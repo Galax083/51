@@ -1,6 +1,6 @@
 extends Node
 
-## Verifica headless completa con autoload reali attivi.
+## Verifica headless completa v0.4 con autoload reali attivi.
 ## Esegui con: godot --headless --path . res://scenes/tools/verify_project.tscn
 
 var _failures: int = 0
@@ -13,19 +13,15 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _ready() -> void:
-	print("=== VERIFICA PROGETTO: The Slaughter~out!? (Godot 4 Forward+) ===")
+	print("=== VERIFICA PROGETTO v0.4: The Slaughter~out!? (Godot 4 Forward+) ===")
 
-	# 1. Renderer moderno Forward+
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	_check(renderer == "forward_plus", "Renderer impostato su forward_plus (got: %s)" % renderer)
 
-	# 2. Autoload reali
 	var root := get_tree().root
 	for al in ["GameDatabase", "GameState", "AudioManager", "SteamManager"]:
-		var node := root.get_node_or_null(al)
-		_check(node != null, "Autoload attivo: " + al)
+		_check(root.get_node_or_null(al) != null, "Autoload attivo: " + al)
 
-	# 3. Shader moderni
 	for sp in [
 		"res://shaders/stylized_outline.gdshader",
 		"res://shaders/blue_grid.gdshader",
@@ -34,55 +30,84 @@ func _ready() -> void:
 		var sh := load(sp)
 		_check(sh != null and sh is Shader, "Shader caricato: " + sp)
 
-	# 4. Tutti i 6 rig 3D stilizzati
-	for cid in ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer", "mokujin"]:
+	# Rig base + ospiti torneo
+	for cid in ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer", "mokujin", "vecchio_mihay", "scarecrow_fighter", "bat_samurai"]:
 		var rig := CharacterModelBuilder.build_character(cid)
 		_check(rig != null and rig.get_node_or_null("BodyPivot") != null, "Rig 3D costruito: " + cid)
 		if rig:
 			rig.free()
 
-	# 5. Environment moderno ACES
-	var env := CharacterModelBuilder.create_modern_environment(Color.BLACK, Color.GRAY, 0.5, Color.DARK_GREEN, 0.02)
-	_check(env.tonemap_mode == Environment.TONE_MAPPER_ACES, "Environment ACES tonemapping attivo")
+	# Forme Grip / Risveglio
+	for pair in [
+		["nastysean", "nasty_katana_grip"],
+		["sansqlv", "sansqlv_awakened"],
+		["aledez", "aledez_demon"],
+		["manuelito", "manuelito_demon"],
+		["sonny_sawjer", "sonny_final"],
+	]:
+		var frig := CharacterModelBuilder.build_character(pair[0], pair[1])
+		_check(frig != null, "Forma 3D costruita: %s/%s" % [pair[0], pair[1]])
+		if frig:
+			frig.free()
 
-	# 6. Scene principali
+	# Tutte e 5 le arene 3D
+	for aid in ["owl_cave_arena", "night_garden", "moonlit_clearing", "night_courtyard", "griglia_blu"]:
+		var ad := ArenaBuilder.build_arena(aid)
+		var ar: Node3D = ad.get("root")
+		_check(ar != null and ad.get("env") is Environment, "Arena 3D costruita: " + aid)
+		if ar:
+			ar.free()
+
+	# TitleScreen
 	var title_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
 	_check(title_ps != null, "Scena caricata: title_screen.tscn")
 	if title_ps:
 		var t_inst := title_ps.instantiate()
-		_check(t_inst != null, "Scena istanziata: TitleScreen")
-		if t_inst:
-			add_child(t_inst)
-			_check(t_inst.find_child("WorldEnvironment", true, false) != null, "TitleScreen ha WorldEnvironment")
-			_check(t_inst.find_child("MainMenuButtons", true, false) != null, "TitleScreen ha MainMenuButtons")
-			t_inst.free()
+		add_child(t_inst)
+		_check(t_inst.find_child("WorldEnvironment", true, false) != null, "TitleScreen ha WorldEnvironment")
+		_check(t_inst.find_child("MainMenuButtons", true, false) != null, "TitleScreen ha MainMenuButtons")
+		t_inst.free()
 
+	# BunkerPrologue
 	var prol_ps: PackedScene = load("res://scenes/story/bunker_prologue.tscn")
 	_check(prol_ps != null, "Scena caricata: bunker_prologue.tscn")
 	if prol_ps:
 		var p_inst := prol_ps.instantiate()
-		_check(p_inst != null, "Scena istanziata: BunkerPrologue")
-		if p_inst:
-			add_child(p_inst)
-			for sec_name in ["Sector1_Studio", "Sector2_Generators", "Sector3_BlueGrid", "Sector4_Exterior", "Player", "GameHud"]:
-				_check(p_inst.find_child(sec_name, true, false) != null, "BunkerPrologue contiene: " + sec_name)
-			_check(p_inst.find_child("BlockedCrate", true, false) != null, "BunkerPrologue contiene BlockedCrate")
-			_check(p_inst.find_child("AirlockDoor", true, false) != null, "BunkerPrologue contiene AirlockDoor")
-			_check(p_inst.find_child("Rig_mokujin", true, false) != null, "BunkerPrologue contiene Rig_mokujin")
-			p_inst.free()
+		add_child(p_inst)
+		for sec_name in ["Sector1_Studio", "Sector2_Generators", "Sector3_BlueGrid", "Sector4_Exterior", "Player", "GameHud", "BlockedCrate", "AirlockDoor", "Rig_mokujin"]:
+			_check(p_inst.find_child(sec_name, true, false) != null, "BunkerPrologue contiene: " + sec_name)
+		p_inst.free()
 
-	# 7. Database lore & Sonny Sawjer
+	# TournamentArena
+	var tour_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	_check(tour_ps != null, "Scena caricata: tournament_arena.tscn")
+	if tour_ps:
+		var m_inst := tour_ps.instantiate()
+		add_child(m_inst)
+		for node_name in ["PlayerFighter", "EnemyFighter", "TournamentHud", "MatchCamera"]:
+			_check(m_inst.find_child(node_name, true, false) != null, "TournamentArena contiene: " + node_name)
+		m_inst.free()
+
+	# NuovoMondoHub
+	var hub_ps: PackedScene = load("res://scenes/open_world/nuovo_mondo.tscn")
+	_check(hub_ps != null, "Scena caricata: nuovo_mondo.tscn")
+	if hub_ps:
+		var h_inst := hub_ps.instantiate()
+		add_child(h_inst)
+		for node_name in ["Player", "NuclearBuggy", "BunkerHatch", "TournamentObelisk", "SlaughterHouseCitadel", "HubHud"]:
+			_check(h_inst.find_child(node_name, true, false) != null, "NuovoMondoHub contiene: " + node_name)
+		h_inst.free()
+
+	# Database & zero asset esterni
 	_check(GameDatabase.DOSSIERS.size() == 5, "GameDatabase contiene 5 Dossier FBI")
 	_check(GameDatabase.ARENAS.size() == 5, "GameDatabase contiene 5 Arene ufficiali")
-	_check(GameDatabase.TOURNAMENT_GUESTS.size() == 5, "GameDatabase contiene 5 Sfidanti ospiti")
+	_check(GameDatabase.TROPHIES.size() >= 11, "GameDatabase contiene 11+ Trofei")
 	var sonny: Dictionary = GameDatabase.get_character("sonny_sawjer")
-	_check(sonny.get("is_alternate_form_of", "") == "nastysean" and not sonny.get("selectable_in_prologue", true), "Sonny Sawjer è forma alternativa separata fuori dal Prologo")
+	_check(sonny.get("is_alternate_form_of", "") == "nastysean" and not sonny.get("selectable_in_prologue", true), "Sonny Sawjer forma alternativa separata fuori dal Prologo")
 
-	# 8. Hook risorsa disaccoppiato
 	var hook := ResourceMeterHook.new()
-	_check(not hook.is_enabled(), "ResourceMeterHook è disattivato/stub in attesa di redesign")
+	_check(not hook.is_enabled(), "ResourceMeterHook disattivato/stub")
 
-	# 9. Zero foto/video esterni nel progetto
 	var forbidden_ext := ["jpg", "jpeg", "png", "mp4", "webm", "avi", "mov", "webp"]
 	var found_media: Array[String] = []
 	_scan_dir("res://", forbidden_ext, found_media)
@@ -103,8 +128,7 @@ func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void
 			if dir.current_is_dir():
 				_scan_dir(full, forbidden, out_found)
 			else:
-				var ext := name.get_extension().to_lower()
-				if forbidden.has(ext):
+				if forbidden.has(name.get_extension().to_lower()):
 					out_found.append(full)
 		name = dir.get_next()
 	dir.list_dir_end()

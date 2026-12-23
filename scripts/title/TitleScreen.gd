@@ -4,6 +4,8 @@ extends Node3D
 ## con nebbia volumetrica, illuminazione drammatica verde/rossa e turntable 3D nel roster.
 
 const STORY_SCENE_PATH := "res://scenes/story/bunker_prologue.tscn"
+const HUB_SCENE_PATH := "res://scenes/open_world/nuovo_mondo.tscn"
+const TOURNAMENT_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
 
 var _env: Environment
 var _camera: Camera3D
@@ -20,6 +22,9 @@ var _id_badge_btn: Button
 var _preview_rig: Node3D
 var _preview_mount: Node3D
 var _selected_roster_id: String = "nastysean"
+var _selected_form_id: String = ""
+var _selected_opponent_id: String = "vecchio_mihay"
+var _selected_arena_id: String = "owl_cave_arena"
 var _vignette_rect: ColorRect
 
 func _ready() -> void:
@@ -222,7 +227,7 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.3"
+	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.4"
 	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
@@ -250,9 +255,9 @@ func _build_ui() -> void:
 	left_col.add_child(menu_box)
 
 	var items := [
-		{"label": "~Nuovo Mondo~", "cb": Callable(self, "_open_roadmap_modal").bind("~Nuovo Mondo~", "Hub 3D aperto / Sandbox / Veicoli / Costruzione bunker. Previsto in Milestone 2.")},
+		{"label": "~Nuovo Mondo~  [HUB 3D]", "cb": Callable(self, "_start_nuovo_mondo"), "accent": true},
 		{"label": "Story Mode  [FILE #00]", "cb": Callable(self, "_start_story_mode"), "accent": true},
-		{"label": "Antico torneo Shadow Slug", "cb": Callable(self, "_open_tournament_modal")},
+		{"label": "Antico torneo Shadow Slug  [1v1]", "cb": Callable(self, "_open_tournament_modal"), "accent": true},
 		{"label": "[Stanza Chiusa]", "cb": Callable(self, "_open_locked_room_modal"), "danger": true},
 		{"label": "Minigame online", "cb": Callable(self, "_open_roadmap_modal").bind("Minigame online", "Modalità party multiplayer via GodotSteam P2P Lobby: Demolition Derby, Nuclear Motocross, Riot Survival.")},
 		{"label": "Album, trofei, e altra roba da collezione", "cb": Callable(self, "_open_album_modal")},
@@ -371,12 +376,27 @@ func _close_modal() -> void:
 func _start_story_mode() -> void:
 	get_tree().change_scene_to_file(STORY_SCENE_PATH)
 
+func _start_nuovo_mondo() -> void:
+	get_tree().change_scene_to_file(HUB_SCENE_PATH)
+
+func _start_tournament_match() -> void:
+	var p_id := _selected_roster_id
+	if not GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(p_id):
+		p_id = "nastysean"
+	GameState.pending_match = {
+		"player_id": p_id,
+		"form_id": _selected_form_id,
+		"opponent_id": _selected_opponent_id,
+		"arena_id": _selected_arena_id,
+	}
+	get_tree().change_scene_to_file(TOURNAMENT_SCENE_PATH)
+
 func _open_roadmap_modal(title_text: String, desc_text: String) -> void:
 	_clear_modal_body()
 	_show_modal(title_text)
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.text = desc_text + "\n\nQuesta modalità fa parte della roadmap successiva al vertical slice Story Mode (Prologo FILE #00)."
+	lbl.text = desc_text + "\n\nQuesta modalità fa parte della roadmap successiva alla Milestone 2."
 	_modal_body.add_child(lbl)
 
 func _open_locked_room_modal() -> void:
@@ -416,11 +436,13 @@ func _open_id_me_modal() -> void:
 
 	var stats := Label.new()
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats.text = "RANK: %s\nKARMA: %s (%d)\nMAX COMBO MOKUJIN: %d\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s" % [
+	stats.text = "RANK: %s\nKARMA: %s (%d)\nMAX COMBO: %d\nSCONTRI TORNEO VINTI: %d\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s" % [
 		GameState.rank,
 		GameState.karma_label,
 		GameState.karma_value,
 		GameState.max_combo,
+		GameState.tournament_wins,
+		GameState.beacons_activated.size(),
 		GameState.dossiers_found.size(),
 		GameDatabase.DOSSIERS.size(),
 		GameState.trophies_unlocked.size(),
@@ -607,6 +629,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		btn.text = ch["name"] + (" [ALT]" if ch["status"] == "ALT_FORM" else (" [TBD]" if ch["status"] == "COMING_SOON" else ""))
 		btn.pressed.connect(func():
 			_selected_roster_id = cid
+			_selected_form_id = ""
 			AudioManager.play_sfx("ui_select")
 			_open_tournament_modal("roster")
 		)
@@ -639,8 +662,8 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 
 	var cam := Camera3D.new()
 	cam.position = Vector3(0.0, 1.35, 3.35)
-	cam.look_at(Vector3(0.0, 0.95, 0.0), Vector3.UP)
 	svp.add_child(cam)
+	cam.look_at(Vector3(0.0, 0.95, 0.0), Vector3.UP)
 
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-35, 35, 0)
@@ -666,10 +689,10 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_preview_mount = Node3D.new()
 	svp.add_child(_preview_mount)
 	if sel["status"] != "COMING_SOON":
-		_preview_rig = CharacterModelBuilder.build_character(_selected_roster_id)
+		_preview_rig = CharacterModelBuilder.build_character(_selected_roster_id, _selected_form_id)
 		_preview_mount.add_child(_preview_rig)
 
-	# Dettagli testuali personaggio
+	# Dettagli testuali personaggio + selettore Forma / Avversario / Arena
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 8)
@@ -695,6 +718,30 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		st_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		info.add_child(st_lbl)
 
+	var forms: Array = sel.get("alternate_forms", [])
+	if not forms.is_empty():
+		var f_row := HFlowContainer.new()
+		f_row.add_theme_constant_override("h_separation", 6)
+		info.add_child(f_row)
+		var base_b := Button.new()
+		base_b.text = "FORMA BASE" + (" ✓" if _selected_form_id.is_empty() else "")
+		base_b.pressed.connect(func():
+			_selected_form_id = ""
+			AudioManager.play_sfx("ui_beep")
+			_open_tournament_modal("roster")
+		)
+		f_row.add_child(base_b)
+		for f in forms:
+			var fid := str(f["id"])
+			var fb := Button.new()
+			fb.text = str(f["tag"]) + (" ✓" if _selected_form_id == fid else "")
+			fb.pressed.connect(func():
+				_selected_form_id = fid
+				AudioManager.play_sfx("occult")
+				_open_tournament_modal("roster")
+			)
+			f_row.add_child(fb)
+
 	var styles: Array = sel.get("fighting_styles", [])
 	if not styles.is_empty():
 		var sl := Label.new()
@@ -702,12 +749,49 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		sl.text = "STILI DI LOTTA: " + ", ".join(styles)
 		info.add_child(sl)
 
-	var forms: Array = sel.get("alternate_forms", [])
-	if not forms.is_empty():
-		var fl := Label.new()
-		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var f_lines: Array[String] = []
-		for f in forms:
-			f_lines.append("• %s [%s]: %s" % [f["name"], f["tag"], f["description"]])
-		fl.text = "FORME / GRIP:\n" + "\n".join(f_lines)
-		info.add_child(fl)
+	# Pannello lancio scontro 1v1
+	if sel["status"] != "COMING_SOON":
+		var match_box := HBoxContainer.new()
+		match_box.add_theme_constant_override("separation", 10)
+		_modal_body.add_child(match_box)
+
+		var opp_lbl := Label.new()
+		opp_lbl.text = "AVVERSARIO:"
+		match_box.add_child(opp_lbl)
+		var opp_opt := OptionButton.new()
+		var opp_sel_idx := 0
+		for i in range(GameDatabase.TOURNAMENT_OPPONENTS.size()):
+			var op: Dictionary = GameDatabase.TOURNAMENT_OPPONENTS[i]
+			opp_opt.add_item(str(op["name"]), i)
+			if str(op["id"]) == _selected_opponent_id:
+				opp_sel_idx = i
+		opp_opt.selected = opp_sel_idx
+		opp_opt.item_selected.connect(func(idx: int):
+			_selected_opponent_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx]["id"])
+		)
+		match_box.add_child(opp_opt)
+
+		var ar_lbl := Label.new()
+		ar_lbl.text = "ARENA:"
+		match_box.add_child(ar_lbl)
+		var ar_opt := OptionButton.new()
+		var ar_sel_idx := 0
+		for i in range(GameDatabase.ARENAS.size()):
+			var ar: Dictionary = GameDatabase.ARENAS[i]
+			ar_opt.add_item(str(ar["name"]), i)
+			if str(ar["id"]) == _selected_arena_id:
+				ar_sel_idx = i
+		ar_opt.selected = ar_sel_idx
+		ar_opt.item_selected.connect(func(idx: int):
+			_selected_arena_id = str(GameDatabase.ARENAS[idx]["id"])
+		)
+		match_box.add_child(ar_opt)
+
+		var fight_btn := Button.new()
+		fight_btn.text = "⚔  AVVIA SCONTRO 1v1"
+		fight_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
+		fight_btn.pressed.connect(func():
+			AudioManager.play_sfx("ui_select")
+			_start_tournament_match()
+		)
+		match_box.add_child(fight_btn)

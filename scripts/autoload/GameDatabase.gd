@@ -566,10 +566,48 @@ const TROPHIES: Array[Dictionary] = [
 	{"id": "all_relays", "name": "GRID ONLINE", "desc": "Attiva tutti e 3 i Relay del Settore Generatori."},
 	{"id": "all_dossiers", "name": "FBI ARCHIVIST", "desc": "Recupera tutti i 5 Dossier classificati del Bunker."},
 	{"id": "prologue_clear", "name": "WINTER PROTOCOL", "desc": "Completa il Prologo e ottieni RANK: LV. 1."},
+	{"id": "tournament_win", "name": "CAMPIONE SHADOW SLUG", "desc": "Vinci il tuo primo scontro 1v1 nell'Antico Torneo Shadow Slug."},
+	{"id": "sonny_unleashed", "name": "SONNY SAWJER UNLEASHED", "desc": "Vinci un incontro nel Torneo utilizzando Sonny Sawjer."},
+	{"id": "wasteland_driver", "name": "SLUG INTERCEPTOR", "desc": "Metti alla guida il buggy corazzato in ~Nuovo Mondo~."},
+	{"id": "beacons_online", "name": "SEGNALI NEL GELO", "desc": "Attiva tutti e 3 i Radio-Fari nella valle di ~Nuovo Mondo~."},
+]
+
+const TOURNAMENT_PLAYABLE_IDS: Array[String] = [
+	"nastysean",
+	"sansqlv",
+	"aledez",
+	"manuelito",
+	"sonny_sawjer",
+]
+
+const TOURNAMENT_OPPONENTS: Array[Dictionary] = [
+	{"id": "vecchio_mihay", "name": "Vecchio Mihay", "role": "Guardiano — Owl Cave", "stats": {"atk": 4, "def": 4, "st": 3}, "accent_color": Color("#ff9b42")},
+	{"id": "scarecrow_fighter", "name": "Spaventapasseri Slaughterhouse", "role": "Boss Iconico", "stats": {"atk": 5, "def": 3, "st": 4}, "accent_color": Color("#39ff6d")},
+	{"id": "bat_samurai", "name": "Samurai Oscuro (Bat-Ronin)", "role": "Guerriero Corazzato", "stats": {"atk": 4, "def": 5, "st": 3}, "accent_color": Color("#a06bff")},
+	{"id": "mokujin", "name": "Mokujin-X (Infetto)", "role": "Manichino Mutato", "stats": {"atk": 3, "def": 4, "st": 3}, "accent_color": Color("#29a3ff")},
+	{"id": "sonny_sawjer", "name": "Sonny Sawjer", "role": "Forma Alternativa (Nastysean)", "stats": {"atk": 5, "def": 3, "st": 4}, "accent_color": Color("#ff2b4a")},
+	{"id": "nastysean", "name": "Nastysean", "role": "Slaughter-boy", "stats": {"atk": 4, "def": 4, "st": 4}, "accent_color": Color("#ff7b1c")},
+	{"id": "sansqlv", "name": "SansQlv", "role": "Slaughter-boy", "stats": {"atk": 5, "def": 5, "st": 3}, "accent_color": Color("#6bff8a")},
+	{"id": "aledez", "name": "Aledez", "role": "Slaughter-boy", "stats": {"atk": 3, "def": 3, "st": 2}, "accent_color": Color("#d066ff")},
+	{"id": "manuelito", "name": "Manuelito El Cabron", "role": "Slaughter-boy", "stats": {"atk": 4, "def": 3, "st": 4}, "accent_color": Color("#4da8ff")},
 ]
 
 func get_character(id: String) -> Dictionary:
 	return CHARACTERS.get(id, {})
+
+func get_fighter_profile(id: String) -> Dictionary:
+	if CHARACTERS.has(id):
+		return CHARACTERS[id]
+	for op in TOURNAMENT_OPPONENTS:
+		if str(op.get("id", "")) == id:
+			return op
+	return {}
+
+func get_arena(id: String) -> Dictionary:
+	for a in ARENAS:
+		if str(a.get("id", "")) == id:
+			return a
+	return ARENAS[0]
 
 func get_dossier(id: String) -> Dictionary:
 	for d in DOSSIERS:

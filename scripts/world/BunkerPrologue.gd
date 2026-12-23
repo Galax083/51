@@ -175,6 +175,18 @@ func _build_sector_1_studio() -> void:
 	# Muro Nord con varco centrale largo 3.4m
 	_add_solid_box(sec, "WallNorthL", Vector3(5.3, 5.2, 0.5), Vector3(-4.35, 2.6, -7.8), concrete)
 	_add_solid_box(sec, "WallNorthR", Vector3(5.3, 5.2, 0.5), Vector3(4.35, 2.6, -7.8), concrete)
+	# Travi soffitto, strisce neon HDR e tubazioni industriali moderne
+	var neon_mat := CharacterModelBuilder.make_pbr_mat(Color("#7bffaa"), 0.1, 0.0, false, Color("#39ff6d"), 3.2)
+	for bz in [3.2, -1.2, -5.2]:
+		_add_solid_box(sec, "CeilingBeam_%s" % str(bz), Vector3(13.6, 0.45, 0.55), Vector3(0, 4.9, bz), steel)
+		var strip := _add_mesh(sec, BoxMesh.new(), neon_mat, Vector3(0, 4.62, bz))
+		strip.scale = Vector3(4.6, 0.08, 0.14)
+	for py in [3.2, 3.6]:
+		var pipe := CylinderMesh.new()
+		pipe.top_radius = 0.09
+		pipe.bottom_radius = 0.09
+		pipe.height = 14.2
+		_add_mesh(sec, pipe, steel, Vector3(6.45, py, -0.5), Vector3(90, 0, 0))
 
 	# Armadietti in acciaio spazzolato
 	for i in range(3):

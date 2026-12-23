@@ -17,8 +17,18 @@ var karma_value: int = 0
 var karma_label: String = "Normal"
 var prologue_completed: bool = false
 var max_combo: int = 0
+var tournament_wins: int = 0
 var dossiers_found: Array[String] = []
 var trophies_unlocked: Array[String] = []
+var beacons_activated: Array[String] = []
+
+# Match pendente per Antico Torneo Shadow Slug (runtime)
+var pending_match: Dictionary = {
+	"player_id": "nastysean",
+	"form_id": "",
+	"opponent_id": "vecchio_mihay",
+	"arena_id": "owl_cave_arena",
+}
 
 # Impostazioni grafiche moderne (Forward+ PBR) / audio
 var bloom_enabled: bool = true
@@ -43,6 +53,7 @@ func load_data() -> void:
 	karma_label = str(cfg.get_value("profile", "karma_label", karma_label))
 	prologue_completed = bool(cfg.get_value("profile", "prologue_completed", prologue_completed))
 	max_combo = int(cfg.get_value("profile", "max_combo", max_combo))
+	tournament_wins = int(cfg.get_value("profile", "tournament_wins", tournament_wins))
 	var d_arr = cfg.get_value("profile", "dossiers_found", [])
 	dossiers_found.clear()
 	for x in d_arr:
@@ -51,6 +62,10 @@ func load_data() -> void:
 	trophies_unlocked.clear()
 	for x in t_arr:
 		trophies_unlocked.append(str(x))
+	var b_arr = cfg.get_value("profile", "beacons_activated", [])
+	beacons_activated.clear()
+	for x in b_arr:
+		beacons_activated.append(str(x))
 
 	bloom_enabled = bool(cfg.get_value("settings", "bloom_enabled", bloom_enabled))
 	ssao_enabled = bool(cfg.get_value("settings", "ssao_enabled", ssao_enabled))
@@ -69,8 +84,10 @@ func save_data() -> void:
 	cfg.set_value("profile", "karma_label", karma_label)
 	cfg.set_value("profile", "prologue_completed", prologue_completed)
 	cfg.set_value("profile", "max_combo", max_combo)
+	cfg.set_value("profile", "tournament_wins", tournament_wins)
 	cfg.set_value("profile", "dossiers_found", dossiers_found)
 	cfg.set_value("profile", "trophies_unlocked", trophies_unlocked)
+	cfg.set_value("profile", "beacons_activated", beacons_activated)
 
 	cfg.set_value("settings", "bloom_enabled", bloom_enabled)
 	cfg.set_value("settings", "ssao_enabled", ssao_enabled)
@@ -109,6 +126,24 @@ func register_combo(combo_count: int) -> void:
 		profile_changed.emit()
 	if combo_count >= 5:
 		unlock_trophy("fatality_mokujin")
+
+func record_tournament_win(fighter_id: String) -> void:
+	tournament_wins += 1
+	unlock_trophy("tournament_win")
+	if fighter_id == "sonny_sawjer":
+		unlock_trophy("sonny_unleashed")
+	save_data()
+	profile_changed.emit()
+
+func unlock_beacon(beacon_id: String) -> bool:
+	if beacons_activated.has(beacon_id):
+		return false
+	beacons_activated.append(beacon_id)
+	if beacons_activated.size() >= 3:
+		unlock_trophy("beacons_online")
+	save_data()
+	profile_changed.emit()
+	return true
 
 func unlock_dossier(dossier_id: String) -> bool:
 	if dossiers_found.has(dossier_id):
