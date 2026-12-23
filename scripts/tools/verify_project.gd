@@ -13,7 +13,7 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _ready() -> void:
-	print("=== VERIFICA PROGETTO v0.4: The Slaughter~out!? (Godot 4 Forward+) ===")
+	print("=== VERIFICA PROGETTO v0.5: The Slaughter~out!? (Blender GLB + PBR + Combat) ===")
 
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	_check(renderer == "forward_plus", "Renderer impostato su forward_plus (got: %s)" % renderer)
@@ -24,16 +24,25 @@ func _ready() -> void:
 
 	for sp in [
 		"res://shaders/stylized_outline.gdshader",
+		"res://shaders/stylized_pbr.gdshader",
+		"res://shaders/night_sky.gdshader",
+		"res://shaders/volumetric_cone.gdshader",
 		"res://shaders/blue_grid.gdshader",
 		"res://shaders/vignette_grade.gdshader",
 	]:
 		var sh := load(sp)
 		_check(sh != null and sh is Shader, "Shader caricato: " + sp)
 
-	# Rig base + ospiti torneo
+	# Prop 3D scolpiti da Blender
+	for pn in ["owl_statue", "pine_tree", "street_lamp", "buggy"]:
+		var pr := CharacterModelBuilder.instantiate_prop(pn)
+		_check(pr != null and pr.get_child_count() > 0, "Prop GLB caricato: " + pn)
+		if pr: pr.free()
+
+	# Rig base + ospiti torneo (GLB scolpiti)
 	for cid in ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer", "mokujin", "vecchio_mihay", "scarecrow_fighter", "bat_samurai"]:
 		var rig := CharacterModelBuilder.build_character(cid)
-		_check(rig != null and rig.get_node_or_null("BodyPivot") != null, "Rig 3D costruito: " + cid)
+		_check(rig != null and rig.find_child("BodyPivot", true, false) != null, "Rig 3D GLB costruito: " + cid)
 		if rig:
 			rig.free()
 
@@ -49,6 +58,18 @@ func _ready() -> void:
 		_check(frig != null, "Forma 3D costruita: %s/%s" % [pair[0], pair[1]])
 		if frig:
 			frig.free()
+
+	# Verifica diversità moveset per personaggio
+	var m_nasty := CombatDatabase.get_moveset("nastysean")
+	var m_sans := CombatDatabase.get_moveset("sansqlv")
+	var m_aledez := CombatDatabase.get_moveset("aledez")
+	var m_manu := CombatDatabase.get_moveset("manuelito")
+	var m_sonny := CombatDatabase.get_moveset("sonny_sawjer")
+	_check(str(m_nasty["special"]["effect"]) == "SHOCK", "Nastysean infligge SHOCK")
+	_check(str(m_sans["special"]["effect"]) == "ARMOR_BREAK", "SansQlv infligge ARMOR_BREAK")
+	_check(str(m_aledez["special"]["effect"]) == "BURN", "Aledez infligge BURN")
+	_check(str(m_manu["special"]["effect"]) == "CURSE", "Manuelito infligge CURSE")
+	_check(str(m_sonny["special"]["effect"]) == "BLEED", "Sonny Sawjer infligge BLEED")
 
 	# Tutte e 5 le arene 3D
 	for aid in ["owl_cave_arena", "night_garden", "moonlit_clearing", "night_courtyard", "griglia_blu"]:
@@ -82,7 +103,7 @@ func _ready() -> void:
 			_check(p_inst.find_child(sec_name, true, false) != null, "BunkerPrologue contiene: " + sec_name)
 		p_inst.free()
 
-	# TournamentArena — test funzionale completo (opponent wiring, round start, attacco, cambio forma)
+	# TournamentArena — test funzionale v0.5 (opponent, combo 1-2-3, special projectile, status effect, form switch)
 	var tour_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
 	_check(tour_ps != null, "Scena caricata: tournament_arena.tscn")
 	if tour_ps:
@@ -96,13 +117,15 @@ func _ready() -> void:
 		_check(pf != null and ef != null and pf.opponent == ef and ef.opponent == pf, "TournamentArena collega reciprocamente opponent P1 <-> CPU")
 		m_inst._process(1.0)
 		m_inst._process(0.8)
-		_check(m_inst._phase == "fight" and pf.match_active and ef.match_active, "TournamentArena transiziona da intro a fight e attiva combattenti")
+		_check(m_inst._phase == "fight" and pf.match_active and ef.match_active, "TournamentArena transiziona da intro a fight")
 		pf.global_position = Vector3(0.0, 0.0, 0.0)
-		ef.global_position = Vector3(1.4, 0.0, 0.0)
+		ef.global_position = Vector3(1.5, 0.0, 0.0)
 		var prev_hp := ef.hp
-		pf._start_attack(false)
-		pf._check_hit_opponent()
-		_check(ef.hp < prev_hp, "Attacco P1 danneggia correttamente la CPU (HP %.1f -> %.1f)" % [prev_hp, ef.hp])
+		pf._start_light_attack()
+		pf._resolve_active_move()
+		_check(ef.hp < prev_hp and pf._light_step == 1, "Combo leggera step 1 colpisce e avanza catena (HP %.1f -> %.1f)" % [prev_hp, ef.hp])
+		ef.apply_status("BLEED")
+		_check(ef.active_statuses.has("BLEED"), "Effetto stato BLEED applicato")
 		var prev_form := pf.active_form_id
 		pf.cycle_form()
 		_check(pf.active_form_id != prev_form, "Cambio forma Grip/Risveglio funziona (%s -> %s)" % [prev_form, pf.active_form_id])

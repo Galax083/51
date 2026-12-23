@@ -435,28 +435,28 @@ func _build_sector_4_exterior() -> void:
 
 	_add_solid_box(sec, "SnowGround", Vector3(44.0, 0.5, 28.0), Vector3(0, -0.25, -40.0), snow_mat)
 
-	# Lampione arancione solitario + panchina (iconico Night Garden / Winter)
-	_add_solid_box(sec, "LampPost", Vector3(0.22, 5.2, 0.22), Vector3(-2.6, 2.6, -34.0), dark_iron)
-	var bulb := _add_mesh(sec, SphereMesh.new(), CharacterModelBuilder.make_pbr_mat(Color("#ffae33"), 0.1, 0.0, false, Color("#ff9824"), 5.2), Vector3(-2.6, 5.25, -34.0))
-	bulb.scale = Vector3(0.45, 0.45, 0.45)
+	# Lampione arancione solitario scolpito + panchina + luce volumetrica
+	var slamp := CharacterModelBuilder.instantiate_prop("street_lamp", Vector3.ONE)
+	slamp.position = Vector3(-2.8, 0.0, -34.2)
+	slamp.rotation_degrees = Vector3(0, -18, 0)
+	sec.add_child(slamp)
+	CharacterModelBuilder.add_volumetric_cone(sec, Vector3(-2.4, 5.2, -33.0), Color("#ff9d3b"), 3.2, 5.3, 0.22)
 	_add_solid_box(sec, "Bench", Vector3(2.2, 0.55, 0.8), Vector3(0.0, 0.28, -34.0), wood_mat)
 
 	var sodium := OmniLight3D.new()
-	sodium.position = Vector3(-2.6, 4.9, -34.0)
+	sodium.position = Vector3(-2.4, 4.9, -33.0)
 	sodium.light_color = Color("#ff9d3b")
-	sodium.light_energy = 7.2
-	sodium.omni_range = 18.0
+	sodium.light_energy = 7.6
+	sodium.omni_range = 19.0
 	sodium.shadow_enabled = true
 	sec.add_child(sodium)
 
-	# Pini innevati
+	# Pini innevati scolpiti
 	for p in [Vector3(-9, 0, -36), Vector3(-13, 0, -42), Vector3(9, 0, -36), Vector3(13, 0, -41), Vector3(-6, 0, -46), Vector3(7, 0, -45)]:
-		_add_mesh(sec, CylinderMesh.new(), wood_mat, p + Vector3(0, 1.0, 0)).scale = Vector3(0.35, 1.0, 0.35)
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.08
-		cone.bottom_radius = 1.65
-		cone.height = 4.2
-		_add_mesh(sec, cone, pine_mat, p + Vector3(0, 3.6, 0))
+		var pine := CharacterModelBuilder.instantiate_prop("pine_tree", Vector3.ONE * 1.1)
+		pine.position = p
+		pine.rotation_degrees = Vector3(0, p.x * 23.0, 0)
+		sec.add_child(pine)
 
 	# Sagoma monumentale della SlaughterHouse in lontananza
 	_add_solid_box(sec, "SlaughterHouseMain", Vector3(14.0, 12.0, 6.0), Vector3(0.0, 6.0, -52.0), house_mat)

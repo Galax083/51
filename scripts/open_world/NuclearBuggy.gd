@@ -16,7 +16,7 @@ var _speed: float = 0.0
 var _wheels: Array[MeshInstance3D] = []
 var _cam_pivot: Node3D
 var _camera: Camera3D
-var _exhaust_mat: StandardMaterial3D
+var _exhaust_mat: ShaderMaterial
 
 func _ready() -> void:
 	name = "NuclearBuggy"
@@ -40,71 +40,49 @@ func _build_model() -> void:
 	col.position = Vector3(0, 0.95, 0)
 	add_child(col)
 
-	var chassis_mat := CharacterModelBuilder.make_pbr_mat(Color("#2a312d"), 0.36, 0.72, true)
-	var accent_mat := CharacterModelBuilder.make_pbr_mat(Color("#ff7b1c"), 0.32, 0.35, true, Color("#ff7b1c"), 0.45)
-	var tire_mat := CharacterModelBuilder.make_pbr_mat(Color("#121416"), 0.86, 0.05, true)
-	var glass_mat := CharacterModelBuilder.make_pbr_mat(Color("#0e1f1c"), 0.08, 0.85, false, Color("#39ff6d"), 0.85)
-	_exhaust_mat = CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.1, 0.0, false, Color("#39ff6d"), 1.6)
+	var body_mesh := CharacterModelBuilder.instantiate_prop("buggy", Vector3.ONE)
+	body_mesh.name = "SculptedBuggyBody"
+	add_child(body_mesh)
 
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(2.1, 0.72, 3.8)
-	body.mesh = bm
-	body.material_override = chassis_mat
-	body.position = Vector3(0, 0.82, 0)
-	add_child(body)
-
-	var hood := MeshInstance3D.new()
-	var hm := BoxMesh.new()
-	hm.size = Vector3(1.8, 0.32, 1.35)
-	hood.mesh = hm
-	hood.material_override = accent_mat
-	hood.position = Vector3(0, 1.24, -1.05)
-	add_child(hood)
-
-	var cab := MeshInstance3D.new()
-	var cm := BoxMesh.new()
-	cm.size = Vector3(1.78, 0.78, 1.55)
-	cab.mesh = cm
-	cab.material_override = glass_mat
-	cab.position = Vector3(0, 1.48, 0.18)
-	add_child(cab)
-
-	# Roll-bar / Spoiler posteriore
-	var spoiler := MeshInstance3D.new()
-	var sm := BoxMesh.new()
-	sm.size = Vector3(2.15, 0.12, 0.48)
-	spoiler.mesh = sm
-	spoiler.material_override = accent_mat
-	spoiler.position = Vector3(0, 1.68, 1.62)
-	add_child(spoiler)
+	var tire_mat := PbrMaterialFactory.make_material(Color("#121518"), "stone", 0.86, 0.05, Vector2(2.0, 2.0), Color("#66ff9e"), 0.12)
+	_exhaust_mat = PbrMaterialFactory.make_material(Color("#39ff6d"), "metal", 0.12, 0.2, Vector2(1.0, 1.0), Color("#39ff6d"), 0.6, Color("#39ff6d"), 2.0)
 
 	# Scarico turbo luminoso
-	for ex in [-0.55, 0.55]:
+	for ex in [-0.56, 0.56]:
 		var th := MeshInstance3D.new()
 		var tm := CylinderMesh.new()
-		tm.top_radius = 0.16
-		tm.bottom_radius = 0.16
-		tm.height = 0.36
+		tm.top_radius = 0.13
+		tm.bottom_radius = 0.13
+		tm.height = 0.12
 		th.mesh = tm
 		th.material_override = _exhaust_mat
-		th.position = Vector3(ex, 0.72, 1.98)
+		th.position = Vector3(ex, 0.94, 2.06)
 		th.rotation_degrees = Vector3(90, 0, 0)
 		add_child(th)
 
-	# 4 ruote tassellate
+	# 4 ruote tassellate con cerchi metallici
+	var rim_mat := PbrMaterialFactory.make_material(Color("#8c969e"), "metal", 0.22, 0.92, Vector2(1.0, 1.0), Color("#ff8a2e"), 0.2)
 	var wheel_mesh := CylinderMesh.new()
 	wheel_mesh.top_radius = 0.52
 	wheel_mesh.bottom_radius = 0.52
-	wheel_mesh.height = 0.42
-	wheel_mesh.radial_segments = 18
-	for wp in [Vector3(-1.18, 0.52, -1.28), Vector3(1.18, 0.52, -1.28), Vector3(-1.18, 0.52, 1.28), Vector3(1.18, 0.52, 1.28)]:
+	wheel_mesh.height = 0.44
+	wheel_mesh.radial_segments = 20
+	var rim_mesh := CylinderMesh.new()
+	rim_mesh.top_radius = 0.28
+	rim_mesh.bottom_radius = 0.28
+	rim_mesh.height = 0.48
+	rim_mesh.radial_segments = 12
+	for wp in [Vector3(-1.18, 0.52, -1.26), Vector3(1.18, 0.52, -1.26), Vector3(-1.18, 0.52, 1.24), Vector3(1.18, 0.52, 1.24)]:
 		var w := MeshInstance3D.new()
 		w.mesh = wheel_mesh
 		w.material_override = tire_mat
 		w.position = wp
 		w.rotation_degrees = Vector3(0, 0, 90)
 		add_child(w)
+		var rm := MeshInstance3D.new()
+		rm.mesh = rim_mesh
+		rm.material_override = rim_mat
+		w.add_child(rm)
 		_wheels.append(w)
 
 	# Doppio faro SpotLight3D volumetrico
@@ -145,7 +123,7 @@ func _physics_process(delta: float) -> void:
 		_speed = lerpf(_speed, 0.0, minf(1.0, 2.8 * delta))
 
 	if _exhaust_mat:
-		_exhaust_mat.emission_energy_multiplier = 4.6 if boosting else (2.4 if absf(_speed) > 1.0 else 1.0)
+		_exhaust_mat.set_shader_parameter("emission_energy", 4.8 if boosting else (2.6 if absf(_speed) > 1.0 else 1.2))
 
 	if absf(_speed) > 0.4:
 		var sign_dir := 1.0 if _speed >= 0.0 else -1.0

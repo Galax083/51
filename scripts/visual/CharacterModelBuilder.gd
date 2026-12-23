@@ -1,101 +1,65 @@
 class_name CharacterModelBuilder
 extends RefCounted
 
-## Builder procedurale di materiali PBR moderni (Forward+), Environment ACES/Volumetrico,
-## cielo stellato procedurale e rig 3D stilizzati multi-parte per personaggi principali,
-## forme Grip/Risveglio, sfidanti ospiti del Torneo e Mokujin-X.
+## Carica i modelli 3D scolpiti da Blender (.glb) in res://assets/models/,
+## li potenzia con il nostro shader stylized_pbr.gdshader + mappe normal/roughness
+## procedurali + Fresnel Rim Light + hit flash / aura effetti di stato,
+## e gestisce animazioni multi-articolazione (gomiti, ginocchia, busto, arma).
 
+const CHAR_GLB_DIR := "res://assets/models/characters/"
+const PROP_GLB_DIR := "res://assets/models/props/"
 const OUTLINE_SHADER_PATH := "res://shaders/stylized_outline.gdshader"
+
 static var _outline_material: ShaderMaterial = null
-static var _fabric_normal: NoiseTexture2D = null
-static var _concrete_normal: NoiseTexture2D = null
+static var _glb_cache: Dictionary = {}
 
 static func get_outline_material() -> ShaderMaterial:
 	if _outline_material == null:
 		var shader: Shader = load(OUTLINE_SHADER_PATH)
 		_outline_material = ShaderMaterial.new()
 		_outline_material.shader = shader
-		_outline_material.set_shader_parameter("outline_color", Color(0.02, 0.03, 0.03, 1.0))
-		_outline_material.set_shader_parameter("outline_width", 0.015)
+		_outline_material.set_shader_parameter("outline_color", Color(0.015, 0.02, 0.025, 1.0))
+		_outline_material.set_shader_parameter("outline_width", 0.008)
 	return _outline_material
-
-static func get_fabric_normal_tex() -> NoiseTexture2D:
-	if _fabric_normal == null:
-		var noise := FastNoiseLite.new()
-		noise.seed = 42
-		noise.frequency = 0.09
-		noise.fractal_octaves = 3
-		_fabric_normal = NoiseTexture2D.new()
-		_fabric_normal.width = 256
-		_fabric_normal.height = 256
-		_fabric_normal.seamless = true
-		_fabric_normal.as_normal_map = true
-		_fabric_normal.bump_strength = 1.8
-		_fabric_normal.noise = noise
-	return _fabric_normal
-
-static func get_concrete_normal_tex() -> NoiseTexture2D:
-	if _concrete_normal == null:
-		var noise := FastNoiseLite.new()
-		noise.seed = 108
-		noise.frequency = 0.035
-		noise.fractal_octaves = 5
-		_concrete_normal = NoiseTexture2D.new()
-		_concrete_normal.width = 256
-		_concrete_normal.height = 256
-		_concrete_normal.seamless = true
-		_concrete_normal.as_normal_map = true
-		_concrete_normal.bump_strength = 3.2
-		_concrete_normal.noise = noise
-	return _concrete_normal
 
 static func make_pbr_mat(
 	color: Color,
 	roughness: float = 0.55,
 	metallic: float = 0.0,
-	with_outline: bool = true,
+	with_outline: bool = false,
 	emission_color: Color = Color.BLACK,
 	emission_energy: float = 0.0,
 	use_fabric_normal: bool = false,
 	use_concrete_normal: bool = false
-) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = roughness
-	mat.metallic = metallic
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	mat.rim_enabled = true
-	mat.rim = 0.34
-	mat.rim_tint = 0.62
-	if use_fabric_normal:
-		mat.normal_enabled = true
-		mat.normal_scale = 0.52
-		mat.normal_texture = get_fabric_normal_tex()
-	elif use_concrete_normal:
-		mat.normal_enabled = true
-		mat.normal_scale = 0.90
-		mat.normal_texture = get_concrete_normal_tex()
-	if emission_energy > 0.0:
-		mat.emission_enabled = true
-		mat.emission = emission_color
-		mat.emission_energy_multiplier = emission_energy
-	if with_outline:
+) -> Material:
+	var preset := "concrete" if use_concrete_normal else ("fabric" if use_fabric_normal else ("metal" if metallic > 0.5 else "concrete"))
+	var mat := PbrMaterialFactory.make_material(
+		color,
+		preset,
+		roughness,
+		metallic,
+		Vector2(2.0, 2.0),
+		emission_color if emission_energy > 0.0 else Color("#66ff9e"),
+		0.30 if with_outline else 0.14,
+		emission_color,
+		emission_energy
+	)
+	if with_outline and GameState.outline_enabled:
 		mat.set_meta("supports_outline", true)
-		mat.next_pass = get_outline_material() if GameState.outline_enabled else null
+		mat.next_pass = get_outline_material()
+	else:
+		mat.set_meta("supports_outline", with_outline)
 	return mat
 
 static func apply_outline_setting(root: Node, enabled: bool) -> void:
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
-		if mi.material_override is StandardMaterial3D:
-			var sm := mi.material_override as StandardMaterial3D
-			if sm.has_meta("supports_outline"):
-				sm.next_pass = get_outline_material() if enabled else null
-		var mesh := mi.mesh
-		if mesh != null:
-			for i in range(mesh.get_surface_count()):
+		if mi.material_override is Material and mi.material_override.has_meta("supports_outline") and bool(mi.material_override.get_meta("supports_outline")):
+			mi.material_override.next_pass = get_outline_material() if enabled else null
+		if mi.mesh != null:
+			for i in range(mi.mesh.get_surface_count()):
 				var sm := mi.get_active_material(i)
-				if sm is StandardMaterial3D and sm.has_meta("supports_outline"):
+				if sm is Material and sm.has_meta("supports_outline") and bool(sm.get_meta("supports_outline")):
 					sm.next_pass = get_outline_material() if enabled else null
 	for child in root.get_children():
 		apply_outline_setting(child, enabled)
@@ -105,7 +69,7 @@ static func create_modern_environment(
 	ambient_color: Color,
 	ambient_energy: float,
 	fog_color: Color,
-	fog_density: float = 0.018
+	fog_density: float = 0.016
 ) -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -114,26 +78,26 @@ static func create_modern_environment(
 	env.ambient_light_color = ambient_color
 	env.ambient_light_energy = ambient_energy
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.10
+	env.tonemap_exposure = 1.12
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.10
-	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.14
 
 	env.glow_normalized = false
-	env.glow_intensity = 0.78
-	env.glow_strength = 0.98
-	env.glow_bloom = 0.24
-	env.glow_hdr_threshold = 0.90
+	env.glow_intensity = 0.85
+	env.glow_strength = 1.02
+	env.glow_bloom = 0.26
+	env.glow_hdr_threshold = 0.88
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 
-	env.ssao_radius = 1.25
-	env.ssao_intensity = 1.9
+	env.ssao_radius = 1.35
+	env.ssao_intensity = 2.1
 
 	env.volumetric_fog_albedo = fog_color
 	env.volumetric_fog_density = fog_density
-	env.volumetric_fog_emission = fog_color * 0.14
-	env.volumetric_fog_emission_energy = 0.45
-	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_emission = fog_color * 0.16
+	env.volumetric_fog_emission_energy = 0.50
+	env.volumetric_fog_anisotropy = 0.62
 
 	apply_environment_settings(env)
 	return env
@@ -141,18 +105,17 @@ static func create_modern_environment(
 static func create_sky_environment(
 	sky_top: Color,
 	sky_horizon: Color,
-	ground_color: Color,
-	ambient_energy: float = 0.42,
+	_ground_color: Color,
+	ambient_energy: float = 0.48,
 	fog_color: Color = Color("#13222e"),
-	fog_density: float = 0.012
+	fog_density: float = 0.010
 ) -> Environment:
 	var env := create_modern_environment(sky_top, sky_horizon, ambient_energy, fog_color, fog_density)
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = sky_top
-	sky_mat.sky_horizon_color = sky_horizon
-	sky_mat.ground_bottom_color = ground_color
-	sky_mat.ground_horizon_color = sky_horizon * 0.75
-	sky_mat.sun_angle_max = 12.0
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = load("res://shaders/night_sky.gdshader")
+	sky_mat.set_shader_parameter("sky_top", sky_top)
+	sky_mat.set_shader_parameter("sky_mid", sky_top.lerp(sky_horizon, 0.45))
+	sky_mat.set_shader_parameter("horizon_col", sky_horizon)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
@@ -168,428 +131,500 @@ static func apply_environment_settings(env: Environment) -> void:
 	env.ssao_enabled = GameState.ssao_enabled
 	env.volumetric_fog_enabled = GameState.volumetric_fog_enabled
 
-static func _add_part(
-	parent: Node3D,
-	part_name: String,
-	mesh: Mesh,
-	mat: Material,
-	pos: Vector3,
-	rot_deg: Vector3 = Vector3.ZERO
-) -> MeshInstance3D:
+static func add_volumetric_cone(parent: Node3D, pos: Vector3, color: Color, radius: float = 3.2, height: float = 6.2, intensity: float = 0.18) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.name = part_name
-	mi.mesh = mesh
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.18
+	cm.bottom_radius = radius
+	cm.height = height
+	cm.radial_segments = 24
+	mi.mesh = cm
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/volumetric_cone.gdshader")
+	mat.set_shader_parameter("cone_color", color)
+	mat.set_shader_parameter("intensity", intensity)
 	mi.material_override = mat
-	mi.position = pos
-	mi.rotation_degrees = rot_deg
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.position = pos - Vector3(0, height * 0.5, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
-static func _box(size: Vector3) -> BoxMesh:
-	var m := BoxMesh.new()
-	m.size = size
-	return m
+static func _load_packed(path: String) -> PackedScene:
+	if _glb_cache.has(path):
+		return _glb_cache[path]
+	if not ResourceLoader.exists(path):
+		return null
+	var ps := load(path) as PackedScene
+	_glb_cache[path] = ps
+	return ps
 
-static func _capsule(radius: float, height: float, radial_segs: int = 22) -> CapsuleMesh:
-	var m := CapsuleMesh.new()
-	m.radius = radius
-	m.height = height
-	m.radial_segments = radial_segs
-	m.rings = 8
-	return m
+static func instantiate_prop(prop_name: String, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
+	var ps := _load_packed(PROP_GLB_DIR + prop_name + ".glb")
+	if ps == null:
+		var fallback := Node3D.new()
+		fallback.name = "MissingProp_" + prop_name
+		return fallback
+	var node := ps.instantiate() as Node3D
+	node.name = "Prop_" + prop_name
+	node.scale = scale_vec
+	var dummy_mats: Array[ShaderMaterial] = []
+	_upgrade_materials(node, Color("#c8e8d8"), 0.16, dummy_mats, false)
+	return node
 
-static func _sphere(radius: float, segs: int = 22) -> SphereMesh:
-	var m := SphereMesh.new()
-	m.radius = radius
-	m.height = radius * 2.0
-	m.radial_segments = segs
-	m.rings = int(segs / 2)
-	return m
+static func _guess_preset(mat_name: String, rough: float, metal: float) -> String:
+	var ln := mat_name.to_lower()
+	if "wood" in ln or "bark" in ln or "staff" in ln:
+		return "wood"
+	if "stone" in ln or "plinth" in ln:
+		return "stone"
+	if "snow" in ln:
+		return "snow"
+	if "metal" in ln or "steel" in ln or "armor" in ln or "iron" in ln or "gold" in ln or "chain" in ln or "rim" in ln or "blade" in ln or "tsuba" in ln or "gun" in ln or metal > 0.55:
+		return "metal"
+	if "tee" in ln or "hoodie" in ln or "cargo" in ln or "denim" in ln or "robe" in ln or "coat" in ln or "cloak" in ln or "cape" in ln or "beanie" in ln or "burlap" in ln or "bandage" in ln or "vest" in ln or "hat" in ln or rough > 0.72:
+		return "fabric"
+	return "concrete"
 
-static func _cyl(top_r: float, bot_r: float, height: float, segs: int = 20) -> CylinderMesh:
-	var m := CylinderMesh.new()
-	m.top_radius = top_r
-	m.bottom_radius = bot_r
-	m.height = height
-	m.radial_segments = segs
-	return m
+static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_mats: Array[ShaderMaterial], add_outline: bool) -> void:
+	if root is MeshInstance3D:
+		var mi := root as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mesh := mi.mesh
+		if mesh != null:
+			for s in range(mesh.get_surface_count()):
+				var orig := mi.get_active_material(s)
+				var col := Color("#cccccc")
+				var rough := 0.55
+				var metal := 0.0
+				var em_col := Color.BLACK
+				var em_en := 0.0
+				var mname := ""
+				if orig is BaseMaterial3D:
+					var bm := orig as BaseMaterial3D
+					col = bm.albedo_color
+					rough = bm.roughness
+					metal = bm.metallic
+					mname = bm.resource_name
+					if bm.emission_enabled:
+						em_col = bm.emission
+						em_en = maxf(bm.emission_energy_multiplier, 1.4)
+				var preset := _guess_preset(mname, rough, metal)
+				var sm := PbrMaterialFactory.make_material(
+					col,
+					preset,
+					rough,
+					metal,
+					Vector2(2.4, 2.4),
+					rim_col,
+					rim_str if em_en <= 0.0 else 0.12,
+					em_col,
+					em_en
+				)
+				sm.set_meta("supports_outline", add_outline and em_en <= 0.0)
+				if add_outline and em_en <= 0.0 and GameState.outline_enabled:
+					sm.next_pass = get_outline_material()
+				mi.set_surface_override_material(s, sm)
+				out_mats.append(sm)
+	for child in root.get_children():
+		_upgrade_materials(child, rim_col, rim_str, out_mats, add_outline)
 
-static func _add_katana(parent: Node3D, pos: Vector3, rot_deg: Vector3, glow_color: Color = Color("#d8ecff")) -> void:
-	var hilt_mat := make_pbr_mat(Color("#1e1a18"), 0.72, 0.2, true)
-	var guard_mat := make_pbr_mat(Color("#d4af37"), 0.25, 0.9, true)
-	var blade_mat := make_pbr_mat(Color("#dce6f2"), 0.14, 0.95, true, glow_color, 0.45)
+static func _add_form_katana(parent: Node3D, glow_color: Color) -> void:
 	var k := Node3D.new()
-	k.name = "Katana"
-	k.position = pos
-	k.rotation_degrees = rot_deg
+	k.name = "FormKatana"
+	k.position = Vector3(0.02, -0.28, -0.06)
+	k.rotation_degrees = Vector3(12, 0, 0)
 	parent.add_child(k)
-	_add_part(k, "Hilt", _cyl(0.024, 0.026, 0.30, 10), hilt_mat, Vector3(0, 0, 0.06), Vector3(90, 0, 0))
-	_add_part(k, "Tsuba", _cyl(0.075, 0.075, 0.025, 12), guard_mat, Vector3(0, 0, -0.09), Vector3(90, 0, 0))
-	_add_part(k, "Blade", _box(Vector3(0.018, 0.065, 1.15)), blade_mat, Vector3(0, 0, -0.66))
+	var hilt := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.022; hm.bottom_radius = 0.024; hm.height = 0.28
+	hilt.mesh = hm
+	hilt.rotation_degrees = Vector3(90, 0, 0)
+	hilt.material_override = make_pbr_mat(Color("#151314"), 0.72, 0.2, false)
+	k.add_child(hilt)
+	var blade := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.018, 0.056, 1.18)
+	blade.mesh = bm
+	blade.position = Vector3(0, 0, -0.68)
+	blade.material_override = make_pbr_mat(Color("#e8f0ff"), 0.12, 0.96, false, glow_color, 1.6)
+	k.add_child(blade)
 
-static func _add_conical_hat(parent: Node3D, color: Color) -> void:
-	var hat_mat := make_pbr_mat(color, 0.76, 0.05, true, Color.BLACK, 0.0, true)
-	_add_part(parent, "ConicalHat", _cyl(0.04, 0.56, 0.28, 18), hat_mat, Vector3(0, 0.26, 0.0))
+static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]) -> void:
+	var head := rig.find_child("HeadPivot", true, false) as Node3D
+	var body := rig.find_child("BodyPivot", true, false) as Node3D
+	var r_fa := rig.find_child("RightForearm", true, false) as Node3D
+	var l_fa := rig.find_child("LeftForearm", true, false) as Node3D
+	var spikes := rig.find_child("BoneSpikes", true, false) as Node3D
+
+	if spikes:
+		spikes.visible = (form_id == "sansqlv_awakened")
+
+	if form_id.is_empty():
+		return
+
+	var aura_col := Color("#39ff6d")
+	match form_id:
+		"nasty_katana_grip":
+			aura_col = Color("#ff8e2b")
+			if r_fa: _add_form_katana(r_fa, aura_col)
+			if head:
+				var hat := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.04; cm.bottom_radius = 0.48; cm.height = 0.22
+				hat.mesh = cm
+				hat.position = Vector3(0, 0.26, 0)
+				hat.material_override = make_pbr_mat(Color("#c99d4a"), 0.72, 0.05, false, Color.BLACK, 0.0, true)
+				head.add_child(hat)
+		"sansqlv_shadow_grip":
+			aura_col = Color("#6bff8a")
+		"sansqlv_katana_grip":
+			aura_col = Color("#6bff8a")
+			if r_fa: _add_form_katana(r_fa, aura_col)
+		"sansqlv_awakened":
+			aura_col = Color("#39ff6d")
+			if r_fa: _add_form_katana(r_fa, aura_col)
+			if head:
+				var mask := MeshInstance3D.new()
+				var mm := BoxMesh.new()
+				mm.size = Vector3(0.24, 0.16, 0.10)
+				mask.mesh = mm
+				mask.position = Vector3(0.05, 0.02, -0.14)
+				mask.material_override = make_pbr_mat(Color("#e8f2e4"), 0.28, 0.1, false, aura_col, 1.4)
+				head.add_child(mask)
+		"aledez_shadow_grip":
+			aura_col = Color("#d066ff")
+		"aledez_katana_grip":
+			aura_col = Color("#b46bff")
+			if l_fa: _add_form_katana(l_fa, aura_col)
+		"aledez_demon":
+			aura_col = Color("#ff2442")
+			if head:
+				for sx in [-1.0, 1.0]:
+					var horn := MeshInstance3D.new()
+					var hm := CylinderMesh.new()
+					hm.top_radius = 0.01; hm.bottom_radius = 0.048; hm.height = 0.30
+					horn.mesh = hm
+					horn.position = Vector3(sx * 0.12, 0.26, -0.02)
+					horn.rotation_degrees = Vector3(16, 0, -sx * 28)
+					horn.material_override = make_pbr_mat(Color("#22070d"), 0.24, 0.4, false, aura_col, 1.8)
+					head.add_child(horn)
+		"manuelito_demon":
+			aura_col = Color("#ff2b4a")
+			if body:
+				var wm := make_pbr_mat(Color("#0d0810"), 0.42, 0.3, false, aura_col, 1.1)
+				for sx in [-1.0, 1.0]:
+					var wing := MeshInstance3D.new()
+					var bm := BoxMesh.new()
+					bm.size = Vector3(0.92, 0.56, 0.05)
+					wing.mesh = bm
+					wing.position = Vector3(sx * 0.56, 0.36, 0.24)
+					wing.rotation_degrees = Vector3(10, sx * 24, -sx * 24)
+					wing.material_override = wm
+					body.add_child(wing)
+		"sonny_risveglio":
+			aura_col = Color("#ff3b4a")
+		"sonny_final":
+			aura_col = Color("#ff1233")
+			if body: body.scale = Vector3(1.08, 1.06, 1.08)
+
+	# Tint rim glow dei materiali della forma attiva
+	for sm in pbr_mats:
+		sm.set_shader_parameter("rim_color", aura_col)
+		sm.set_shader_parameter("rim_strength", 0.72)
+
+	# Aggiunge luce aura discreta
+	var aura := OmniLight3D.new()
+	aura.name = "FormAuraLight"
+	aura.position = Vector3(0, 1.25, 0)
+	aura.light_color = aura_col
+	aura.light_energy = 1.85
+	aura.omni_range = 3.8
+	rig.add_child(aura)
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
-	var root := Node3D.new()
-	root.name = "Rig_" + char_id
+	var ps := _load_packed(CHAR_GLB_DIR + char_id + ".glb")
+	var rig: Node3D
+	if ps != null:
+		rig = ps.instantiate() as Node3D
+	else:
+		rig = Node3D.new()
+		rig.name = "Fallback_" + char_id
 
-	var body_pivot := Node3D.new()
-	body_pivot.name = "BodyPivot"
-	root.add_child(body_pivot)
+	rig.name = "Rig_" + char_id
+	var prof := GameDatabase.get_fighter_profile(char_id)
+	var rim_col: Color = prof.get("accent_color", Color("#66ff9e"))
 
-	var head_pivot := Node3D.new()
-	head_pivot.name = "HeadPivot"
-	head_pivot.position = Vector3(0.0, 1.48, 0.0)
-	body_pivot.add_child(head_pivot)
+	var pbr_mats: Array[ShaderMaterial] = []
+	_upgrade_materials(rig, rim_col, 0.42, pbr_mats, true)
+	_apply_form_visuals(rig, char_id, form_id, pbr_mats)
 
-	var left_arm := Node3D.new()
-	left_arm.name = "LeftArm"
-	left_arm.position = Vector3(-0.35, 1.20, 0.0)
-	body_pivot.add_child(left_arm)
+	var joints := {
+		"body": rig.find_child("BodyPivot", true, false) as Node3D,
+		"head": rig.find_child("HeadPivot", true, false) as Node3D,
+		"l_arm": rig.find_child("LeftArm", true, false) as Node3D,
+		"r_arm": rig.find_child("RightArm", true, false) as Node3D,
+		"l_fa": rig.find_child("LeftForearm", true, false) as Node3D,
+		"r_fa": rig.find_child("RightForearm", true, false) as Node3D,
+		"l_leg": rig.find_child("LeftLeg", true, false) as Node3D,
+		"r_leg": rig.find_child("RightLeg", true, false) as Node3D,
+		"l_shin": rig.find_child("LeftShin", true, false) as Node3D,
+		"r_shin": rig.find_child("RightShin", true, false) as Node3D,
+		"cape": rig.find_child("CapePivot", true, false) as Node3D,
+	}
+	var body: Node3D = joints["body"]
+	if body:
+		joints["base_y"] = body.position.y
+	else:
+		joints["base_y"] = 0.96
 
-	var right_arm := Node3D.new()
-	right_arm.name = "RightArm"
-	right_arm.position = Vector3(0.35, 1.20, 0.0)
-	body_pivot.add_child(right_arm)
+	rig.set_meta("joints", joints)
+	rig.set_meta("pbr_mats", pbr_mats)
+	return rig
 
-	var left_leg := Node3D.new()
-	left_leg.name = "LeftLeg"
-	left_leg.position = Vector3(-0.14, 0.68, 0.0)
-	body_pivot.add_child(left_leg)
-
-	var right_leg := Node3D.new()
-	right_leg.name = "RightLeg"
-	right_leg.position = Vector3(0.14, 0.68, 0.0)
-	body_pivot.add_child(right_leg)
-
-	var skin_warm := make_pbr_mat(Color("#d9a986"), 0.56, 0.0)
-	var dark_boot := make_pbr_mat(Color("#15181c"), 0.36, 0.18)
-	var white_eye := make_pbr_mat(Color("#f4fbff"), 0.16, 0.0, false, Color("#d8f2ff"), 3.4)
-	var red_eye := make_pbr_mat(Color("#ff1f3d"), 0.10, 0.0, false, Color("#ff1f3d"), 4.6)
-
-	match char_id:
-		"nastysean":
-			var tee := make_pbr_mat(Color("#f0f4f7") if form_id != "nasty_katana_grip" else Color("#d94c1a"), 0.70, 0.0, true, Color.BLACK, 0.0, true)
-			var cargo := make_pbr_mat(Color("#e86614") if form_id != "nasty_katana_grip" else Color("#241b1a"), 0.64, 0.0, true, Color.BLACK, 0.0, true)
-			var beanie := make_pbr_mat(Color("#181a1e"), 0.85, 0.0, true, Color.BLACK, 0.0, true)
-			var gold := make_pbr_mat(Color("#ffd15c"), 0.20, 0.94, true)
-			var straw := make_pbr_mat(Color("#e8c85b"), 0.62, 0.0, false)
-
-			_add_part(body_pivot, "Torso", _capsule(0.24, 0.56), tee, Vector3(0, 1.03, 0))
-			_add_part(body_pivot, "Waist", _cyl(0.21, 0.22, 0.16), dark_boot, Vector3(0, 0.72, 0))
-			_add_part(body_pivot, "ShoulderL", _sphere(0.11, 14), tee, Vector3(-0.30, 1.22, 0))
-			_add_part(body_pivot, "ShoulderR", _sphere(0.11, 14), tee, Vector3(0.30, 1.22, 0))
-			_add_part(body_pivot, "GoldChain", _cyl(0.18, 0.19, 0.055), gold, Vector3(0, 1.25, 0.03), Vector3(14, 0, 0))
-			_add_part(head_pivot, "Head", _sphere(0.22), skin_warm, Vector3(0, 0.05, 0))
-			_add_part(head_pivot, "WheatStraw", _cyl(0.012, 0.012, 0.28, 8), straw, Vector3(0.09, -0.02, -0.25), Vector3(78, 22, 0))
-			_add_part(head_pivot, "EyeL", _sphere(0.026, 12), dark_boot, Vector3(-0.075, 0.05, -0.195))
-			_add_part(head_pivot, "EyeR", _sphere(0.026, 12), dark_boot, Vector3(0.075, 0.05, -0.195))
-			if form_id == "nasty_katana_grip":
-				_add_conical_hat(head_pivot, Color("#c99d4a"))
-				_add_katana(right_arm, Vector3(0.02, -0.46, -0.14), Vector3(10, 0, 0), Color("#ff9833"))
-			else:
-				_add_part(head_pivot, "Beanie", _sphere(0.236), beanie, Vector3(0, 0.12, -0.01))
-			_add_part(left_arm, "Arm", _capsule(0.082, 0.48), skin_warm, Vector3(0, -0.24, 0))
-			_add_part(left_arm, "Fist", _sphere(0.088, 12), skin_warm, Vector3(0, -0.49, 0))
-			_add_part(right_arm, "Arm", _capsule(0.082, 0.48), skin_warm, Vector3(0, -0.24, 0))
-			_add_part(right_arm, "Fist", _sphere(0.088, 12), skin_warm, Vector3(0, -0.49, 0))
-			_add_part(left_leg, "Leg", _capsule(0.112, 0.56), cargo, Vector3(0, -0.28, 0))
-			_add_part(right_leg, "Leg", _capsule(0.112, 0.56), cargo, Vector3(0, -0.28, 0))
-			_add_part(left_leg, "Boot", _box(Vector3(0.18, 0.13, 0.31)), dark_boot, Vector3(0, -0.60, -0.05))
-			_add_part(right_leg, "Boot", _box(Vector3(0.18, 0.13, 0.31)), dark_boot, Vector3(0, -0.60, -0.05))
-
-		"sansqlv":
-			var is_awakened := form_id == "sansqlv_awakened"
-			var is_shadow := form_id == "sansqlv_shadow_grip"
-			var is_katana := form_id == "sansqlv_katana_grip"
-			var hoodie := make_pbr_mat(Color("#0f1512") if is_shadow else Color("#15191c"), 0.78, 0.0, true, Color("#1f6e37") if is_awakened else Color.BLACK, 0.35 if is_awakened else 0.0, true)
-			var pants := make_pbr_mat(Color("#202624"), 0.76, 0.0, true, Color.BLACK, 0.0, true)
-			var shadow_face := make_pbr_mat(Color("#080a0b"), 0.90, 0.0, true)
-			var pale_grin := make_pbr_mat(Color("#b6ffca"), 0.22, 0.0, false, Color("#5cff88"), 3.2 if is_awakened else 2.4)
-			var bone := make_pbr_mat(Color("#e6eedf"), 0.28, 0.12, true, Color("#3bff78"), 1.6 if is_awakened else 0.45)
-
-			body_pivot.scale = Vector3(1.18, 1.08, 1.18)
-			_add_part(body_pivot, "Torso", _capsule(0.28, 0.66), hoodie, Vector3(0, 1.04, 0))
-			_add_part(body_pivot, "ShoulderL", _sphere(0.15, 14), hoodie, Vector3(-0.34, 1.24, 0))
-			_add_part(body_pivot, "ShoulderR", _sphere(0.15, 14), hoodie, Vector3(0.34, 1.24, 0))
-			_add_part(body_pivot, "Hood", _sphere(0.275), hoodie, Vector3(0, 1.48, 0.02))
-			_add_part(head_pivot, "ShadowFace", _sphere(0.205), shadow_face, Vector3(0, 0.04, -0.03))
-			_add_part(head_pivot, "Grin", _box(Vector3(0.19, 0.042, 0.04)), pale_grin, Vector3(0, -0.03, -0.205))
-			if is_shadow:
-				_add_part(body_pivot, "SlugSash", _cyl(0.29, 0.30, 0.10), pale_grin, Vector3(0, 0.78, 0))
-			if is_katana:
-				_add_conical_hat(head_pivot, Color("#1f2622"))
-				_add_katana(right_arm, Vector3(0.02, -0.48, -0.14), Vector3(10, 0, 0), Color("#6bff8a"))
-			if is_awakened:
-				_add_part(head_pivot, "BoneMask", _box(Vector3(0.24, 0.18, 0.10)), bone, Vector3(0.06, 0.02, -0.18))
-				_add_katana(right_arm, Vector3(0.04, -0.48, -0.10), Vector3(0, 0, 0), Color("#39ff6d"))
-			_add_part(left_arm, "Arm", _capsule(0.108, 0.56), hoodie, Vector3(0, -0.24, 0))
-			_add_part(right_arm, "Arm", _capsule(0.108, 0.56), hoodie, Vector3(0, -0.24, 0))
-			_add_part(left_leg, "Leg", _capsule(0.128, 0.58), pants, Vector3(0, -0.28, 0))
-			_add_part(right_leg, "Leg", _capsule(0.128, 0.58), pants, Vector3(0, -0.28, 0))
-			_add_part(left_leg, "Boot", _box(Vector3(0.21, 0.14, 0.34)), dark_boot, Vector3(0, -0.60, -0.05))
-			_add_part(right_leg, "Boot", _box(Vector3(0.21, 0.14, 0.34)), dark_boot, Vector3(0, -0.60, -0.05))
-			var spikes := Node3D.new()
-			spikes.name = "BoneSpikes"
-			spikes.visible = is_awakened
-			body_pivot.add_child(spikes)
-			_add_part(spikes, "SpikeL", _cyl(0.01, 0.075, 0.68, 10), bone, Vector3(-0.34, 1.46, 0.05), Vector3(0, 0, 32))
-			_add_part(spikes, "SpikeR", _cyl(0.01, 0.075, 0.68, 10), bone, Vector3(0.34, 1.46, 0.05), Vector3(0, 0, -32))
-			_add_part(spikes, "SpikeC", _cyl(0.01, 0.06, 0.60, 10), bone, Vector3(0.0, 1.52, 0.28), Vector3(-28, 0, 0))
-
-		"aledez":
-			var is_demon := form_id == "aledez_demon"
-			var is_ronin := form_id == "aledez_katana_grip"
-			var is_shadow := form_id == "aledez_shadow_grip"
-			var top_col := Color("#54101c") if (is_shadow or is_demon) else (Color("#182240") if is_ronin else Color("#f0f0f5"))
-			var tank := make_pbr_mat(top_col, 0.66, 0.05, true, Color("#ff1e3a") if is_demon else Color.BLACK, 0.55 if is_demon else 0.0, true)
-			var jeans := make_pbr_mat(Color("#1f2c48"), 0.74, 0.0, true, Color.BLACK, 0.0, true)
-			var glasses := make_pbr_mat(Color("#12101a"), 0.10, 0.85, false, Color("#ff2442") if is_demon else Color("#c85cff"), 2.6)
-			var plasma_metal := make_pbr_mat(Color("#252936"), 0.24, 0.88, true)
-			var plasma_core := make_pbr_mat(Color("#ff3352") if is_demon else Color("#d966ff"), 0.08, 0.0, false, Color("#ff3352") if is_demon else Color("#d966ff"), 4.2)
-			var hair := make_pbr_mat(Color("#1e1b18"), 0.75, 0.0, true)
-
-			_add_part(body_pivot, "Torso", _capsule(0.215, 0.60), tank, Vector3(0, 1.02, 0))
-			_add_part(body_pivot, "ShoulderL", _sphere(0.095, 14), tank, Vector3(-0.27, 1.22, 0))
-			_add_part(body_pivot, "ShoulderR", _sphere(0.095, 14), tank, Vector3(0.27, 1.22, 0))
-			_add_part(head_pivot, "Head", _sphere(0.21), skin_warm, Vector3(0, 0.05, 0))
-			_add_part(head_pivot, "Hair", _box(Vector3(0.38, 0.16, 0.36)), hair, Vector3(0, 0.20, 0.02))
-			_add_part(head_pivot, "Glasses", _box(Vector3(0.34, 0.095, 0.08)), glasses, Vector3(0, 0.065, -0.19))
-			if is_demon:
-				var horn_mat := make_pbr_mat(Color("#1a070b"), 0.25, 0.4, true, Color("#ff1e3a"), 1.6)
-				_add_part(head_pivot, "HornL", _cyl(0.01, 0.05, 0.32, 10), horn_mat, Vector3(-0.14, 0.30, -0.02), Vector3(16, 0, 28))
-				_add_part(head_pivot, "HornR", _cyl(0.01, 0.05, 0.32, 10), horn_mat, Vector3(0.14, 0.30, -0.02), Vector3(16, 0, -28))
-			_add_part(left_arm, "Arm", _capsule(0.075, 0.50), skin_warm if not is_demon else tank, Vector3(0, -0.22, 0))
-			_add_part(right_arm, "Arm", _capsule(0.075, 0.50), skin_warm if not is_demon else tank, Vector3(0, -0.22, 0))
-			if is_ronin:
-				_add_katana(left_arm, Vector3(-0.02, -0.46, -0.14), Vector3(10, 0, 0), Color("#b46bff"))
-			_add_part(right_arm, "PlasmaGun", _box(Vector3(0.09, 0.13, 0.38)), plasma_metal, Vector3(0.02, -0.44, -0.18))
-			_add_part(right_arm, "PlasmaCoil", _cyl(0.036, 0.036, 0.20, 12), plasma_core, Vector3(0.02, -0.42, -0.28), Vector3(90, 0, 0))
-			_add_part(left_leg, "Leg", _capsule(0.115, 0.56), jeans, Vector3(0, -0.28, 0))
-			_add_part(right_leg, "Leg", _capsule(0.115, 0.56), jeans, Vector3(0, -0.28, 0))
-			_add_part(left_leg, "Shoe", _box(Vector3(0.17, 0.11, 0.28)), plasma_core if is_demon else tank, Vector3(0, -0.60, -0.04))
-			_add_part(right_leg, "Shoe", _box(Vector3(0.17, 0.11, 0.28)), plasma_core if is_demon else tank, Vector3(0, -0.60, -0.04))
-
-		"manuelito":
-			var is_demon := form_id == "manuelito_demon"
-			var cloak := make_pbr_mat(Color("#12131c"), 0.70, 0.06, true, Color.BLACK, 0.0, true)
-			var rune_col := Color("#ff2b4a") if is_demon else Color("#3fa6ff")
-			var rune_trim := make_pbr_mat(rune_col, 0.14, 0.2, false, rune_col, 3.2)
-			var skull_mat := make_pbr_mat(Color("#e8dfd2"), 0.40, 0.05, true)
-			var mullet := make_pbr_mat(Color("#251a14"), 0.75, 0.0, true)
-
-			_add_part(body_pivot, "Torso", _capsule(0.22, 0.60), cloak, Vector3(0, 1.0, 0))
-			_add_part(body_pivot, "Cape", _cyl(0.24, 0.48, 0.98, 12), cloak, Vector3(0, 0.80, 0.15), Vector3(12, 0, 0))
-			_add_part(body_pivot, "RuneBelt", _cyl(0.23, 0.24, 0.055), rune_trim, Vector3(0, 0.76, 0.0))
-			_add_part(body_pivot, "GoatSkull", _sphere(0.10, 12), skull_mat, Vector3(0.14, 0.72, -0.22))
-			_add_part(head_pivot, "Head", _sphere(0.21), skin_warm, Vector3(0, 0.05, 0))
-			_add_part(head_pivot, "Mullet", _box(Vector3(0.36, 0.34, 0.24)), mullet, Vector3(0, 0.02, 0.16))
-			_add_part(head_pivot, "EyeL", _sphere(0.032, 12), red_eye if is_demon else white_eye, Vector3(-0.075, 0.055, -0.19))
-			_add_part(head_pivot, "EyeR", _sphere(0.032, 12), red_eye if is_demon else white_eye, Vector3(0.075, 0.055, -0.19))
-			if is_demon:
-				var wing_mat := make_pbr_mat(Color("#0c0910"), 0.45, 0.25, true, Color("#ff1f3d"), 0.75)
-				_add_part(body_pivot, "WingL", _box(Vector3(0.88, 0.56, 0.06)), wing_mat, Vector3(-0.56, 1.38, 0.26), Vector3(8, -24, 24))
-				_add_part(body_pivot, "WingR", _box(Vector3(0.88, 0.56, 0.06)), wing_mat, Vector3(0.56, 1.38, 0.26), Vector3(8, 24, -24))
-				_add_part(left_arm, "Grimoire", _box(Vector3(0.24, 0.32, 0.06)), rune_trim, Vector3(-0.22, -0.24, -0.32), Vector3(-20, 22, 0))
-			_add_part(left_arm, "Arm", _capsule(0.08, 0.50), cloak, Vector3(0, -0.22, 0))
-			_add_part(right_arm, "Arm", _capsule(0.08, 0.50), cloak, Vector3(0, -0.22, 0))
-			_add_part(right_arm, "RuneOrb", _sphere(0.08, 14), rune_trim, Vector3(0, -0.48, -0.12))
-			_add_part(left_leg, "Leg", _capsule(0.10, 0.56), cloak, Vector3(0, -0.28, 0))
-			_add_part(right_leg, "Leg", _capsule(0.10, 0.56), cloak, Vector3(0, -0.28, 0))
-			_add_part(left_leg, "Boot", _box(Vector3(0.17, 0.12, 0.28)), dark_boot, Vector3(0, -0.60, -0.04))
-			_add_part(right_leg, "Boot", _box(Vector3(0.17, 0.12, 0.28)), dark_boot, Vector3(0, -0.60, -0.04))
-
-		"sonny_sawjer":
-			var is_final := form_id == "sonny_final"
-			var is_risv := form_id == "sonny_risveglio"
-			var dark_jacket := make_pbr_mat(Color("#1f0f14"), 0.48, 0.18, true, Color.BLACK, 0.0, true)
-			var blood_pants := make_pbr_mat(Color("#6b111c"), 0.42, 0.05, true, Color.BLACK, 0.0, true)
-			var pale_skin := make_pbr_mat(Color("#cbb7ad"), 0.50, 0.0, true)
-			var saw_body := make_pbr_mat(Color("#ff5b14"), 0.24, 0.45, true, Color("#ff3b00"), 1.2 if is_final else 0.0)
-			var saw_blade := make_pbr_mat(Color("#b6c0c8"), 0.20, 0.94, true)
-			var mouth_glow := make_pbr_mat(Color("#ff1f3d"), 0.12, 0.0, false, Color("#ff1f3d"), 3.4 if is_final else 2.4)
-			var flesh := make_pbr_mat(Color("#540f1e"), 0.24, 0.12, true, Color("#991128"), 0.65)
-
-			body_pivot.scale = Vector3(1.10 if is_final else 1.06, 1.08 if is_final else 1.04, 1.10 if is_final else 1.06)
-			_add_part(body_pivot, "Torso", _capsule(0.25, 0.64), dark_jacket, Vector3(0, 1.0, 0))
-			_add_part(body_pivot, "ChestMaw", _box(Vector3(0.30 if is_final else 0.26, 0.16 if is_final else 0.10, 0.07)), mouth_glow, Vector3(0, 1.02, -0.24))
-			_add_part(head_pivot, "Head", _sphere(0.225), pale_skin, Vector3(0, 0.05, 0))
-			_add_part(head_pivot, "EyeL", _sphere(0.036, 12), red_eye, Vector3(-0.08, 0.06, -0.20))
-			_add_part(head_pivot, "EyeR", _sphere(0.036, 12), red_eye, Vector3(0.08, 0.06, -0.20))
-			_add_part(head_pivot, "JaggedGrin", _box(Vector3(0.24, 0.052, 0.05)), mouth_glow, Vector3(0, -0.045, -0.21))
-			if is_risv or is_final:
-				_add_part(body_pivot, "TentacleL", _cyl(0.015, 0.065, 0.92, 10), flesh, Vector3(-0.34, 1.28, 0.18), Vector3(-32, -20, 44))
-				_add_part(body_pivot, "TentacleR", _cyl(0.015, 0.065, 0.92, 10), flesh, Vector3(0.34, 1.38, 0.18), Vector3(-36, 18, -42))
-			_add_part(left_arm, "Arm", _capsule(0.09, 0.52), pale_skin, Vector3(0, -0.22, 0))
-			_add_part(right_arm, "Arm", _capsule(0.09, 0.52), pale_skin, Vector3(0, -0.22, 0))
-			_add_part(right_arm, "ChainsawMotor", _box(Vector3(0.20, 0.22, 0.34)), saw_body, Vector3(0.02, -0.44, -0.18))
-			_add_part(right_arm, "ChainsawBlade", _box(Vector3(0.05, 0.17, 0.86 if is_final else 0.78)), saw_blade, Vector3(0.02, -0.42, -0.70))
-			_add_part(left_leg, "Leg", _capsule(0.115, 0.56), blood_pants, Vector3(0, -0.28, 0))
-			_add_part(right_leg, "Leg", _capsule(0.115, 0.56), blood_pants, Vector3(0, -0.28, 0))
-			_add_part(left_leg, "Boot", _box(Vector3(0.19, 0.13, 0.31)), dark_boot, Vector3(0, -0.60, -0.05))
-			_add_part(right_leg, "Boot", _box(Vector3(0.19, 0.13, 0.31)), dark_boot, Vector3(0, -0.60, -0.05))
-
-		"vecchio_mihay":
-			var robe := make_pbr_mat(Color("#3a3128"), 0.82, 0.0, true, Color.BLACK, 0.0, true)
-			var beard := make_pbr_mat(Color("#d8d6cf"), 0.86, 0.0, true)
-			var staff_wood := make_pbr_mat(Color("#543a24"), 0.72, 0.0, true)
-			var amber := make_pbr_mat(Color("#ffaa33"), 0.14, 0.2, false, Color("#ff9b2e"), 3.2)
-
-			_add_part(body_pivot, "Robe", _cyl(0.24, 0.38, 1.18, 14), robe, Vector3(0, 0.82, 0))
-			_add_part(head_pivot, "Head", _sphere(0.21), make_pbr_mat(Color("#c49a7e"), 0.65, 0.0), Vector3(0, 0.04, 0))
-			_add_part(head_pivot, "Beard", _cyl(0.12, 0.04, 0.34, 10), beard, Vector3(0, -0.14, -0.14))
-			_add_part(head_pivot, "EyeL", _sphere(0.028, 12), amber, Vector3(-0.07, 0.06, -0.19))
-			_add_part(head_pivot, "EyeR", _sphere(0.028, 12), amber, Vector3(0.07, 0.06, -0.19))
-			_add_part(left_arm, "Arm", _capsule(0.08, 0.48), robe, Vector3(0, -0.22, 0))
-			_add_part(right_arm, "Arm", _capsule(0.08, 0.48), robe, Vector3(0, -0.22, 0))
-			_add_part(right_arm, "Staff", _cyl(0.032, 0.038, 1.85, 10), staff_wood, Vector3(0.06, -0.26, -0.22))
-			_add_part(right_arm, "StaffOrb", _sphere(0.11, 14), amber, Vector3(0.06, 0.68, -0.22))
-			_add_part(left_leg, "Leg", _capsule(0.095, 0.50), robe, Vector3(0, -0.28, 0))
-			_add_part(right_leg, "Leg", _capsule(0.095, 0.50), robe, Vector3(0, -0.28, 0))
-
-		"scarecrow_fighter":
-			var burlap := make_pbr_mat(Color("#8c734b"), 0.90, 0.0, true, Color.BLACK, 0.0, true)
-			var coat := make_pbr_mat(Color("#1f2920"), 0.80, 0.05, true, Color("#1f6e33"), 0.45, true)
-			var tox := make_pbr_mat(Color("#39ff6d"), 0.12, 0.0, false, Color("#39ff6d"), 4.0)
-
-			body_pivot.scale = Vector3(1.04, 1.12, 1.04)
-			_add_part(body_pivot, "Coat", _cyl(0.24, 0.40, 1.06, 12), coat, Vector3(0, 0.92, 0))
-			_add_part(head_pivot, "SackHead", _sphere(0.235), burlap, Vector3(0, 0.06, 0))
-			_add_part(head_pivot, "Hat", _cyl(0.03, 0.34, 0.38, 12), dark_boot, Vector3(0, 0.34, 0))
-			_add_part(head_pivot, "EyeL", _sphere(0.038, 12), tox, Vector3(-0.08, 0.08, -0.205))
-			_add_part(head_pivot, "EyeR", _sphere(0.038, 12), tox, Vector3(0.08, 0.08, -0.205))
-			_add_part(head_pivot, "Smile", _box(Vector3(0.24, 0.045, 0.05)), tox, Vector3(0, -0.04, -0.21))
-			_add_part(left_arm, "Arm", _capsule(0.082, 0.54), coat, Vector3(0, -0.24, 0))
-			_add_part(right_arm, "Arm", _capsule(0.082, 0.54), coat, Vector3(0, -0.24, 0))
-			_add_part(right_arm, "Claw", _box(Vector3(0.05, 0.08, 0.42)), tox, Vector3(0.0, -0.48, -0.22))
-			_add_part(left_leg, "Leg", _capsule(0.095, 0.56), dark_boot, Vector3(0, -0.28, 0))
-			_add_part(right_leg, "Leg", _capsule(0.095, 0.56), dark_boot, Vector3(0, -0.28, 0))
-
-		"bat_samurai":
-			var armor := make_pbr_mat(Color("#1a1c28"), 0.28, 0.86, true)
-			var skull := make_pbr_mat(Color("#e8e4dc"), 0.38, 0.0, true)
-			var purple_glow := make_pbr_mat(Color("#a06bff"), 0.12, 0.0, false, Color("#a06bff"), 3.6)
-
-			_add_part(body_pivot, "ChestPlate", _box(Vector3(0.54, 0.64, 0.34)), armor, Vector3(0, 1.04, 0))
-			_add_part(body_pivot, "PauldronL", _box(Vector3(0.26, 0.18, 0.32)), armor, Vector3(-0.36, 1.28, 0), Vector3(0, 0, 18))
-			_add_part(body_pivot, "PauldronR", _box(Vector3(0.26, 0.18, 0.32)), armor, Vector3(0.36, 1.28, 0), Vector3(0, 0, -18))
-			_add_part(body_pivot, "BatWingL", _box(Vector3(0.84, 0.52, 0.05)), armor, Vector3(-0.56, 1.38, 0.22), Vector3(6, -22, 20))
-			_add_part(body_pivot, "BatWingR", _box(Vector3(0.84, 0.52, 0.05)), armor, Vector3(0.56, 1.38, 0.22), Vector3(6, 22, -20))
-			_add_part(head_pivot, "SkullMask", _sphere(0.21), skull, Vector3(0, 0.04, 0))
-			_add_conical_hat(head_pivot, Color("#171822"))
-			_add_part(head_pivot, "EyeL", _sphere(0.032, 12), purple_glow, Vector3(-0.075, 0.05, -0.195))
-			_add_part(head_pivot, "EyeR", _sphere(0.032, 12), purple_glow, Vector3(0.075, 0.05, -0.195))
-			_add_part(left_arm, "Arm", _capsule(0.09, 0.50), armor, Vector3(0, -0.22, 0))
-			_add_part(right_arm, "Arm", _capsule(0.09, 0.50), armor, Vector3(0, -0.22, 0))
-			_add_katana(right_arm, Vector3(0.02, -0.46, -0.12), Vector3(8, 0, 0), Color("#a06bff"))
-			_add_part(left_leg, "Leg", _capsule(0.115, 0.56), armor, Vector3(0, -0.28, 0))
-			_add_part(right_leg, "Leg", _capsule(0.115, 0.56), armor, Vector3(0, -0.28, 0))
-
-		"mokujin":
-			var wood := make_pbr_mat(Color("#9e6b3f"), 0.78, 0.0, true, Color.BLACK, 0.0, false, true)
-			var flesh := make_pbr_mat(Color("#541322"), 0.24, 0.10, true, Color("#8a0f2b"), 0.45)
-			var sclera := make_pbr_mat(Color("#f2ece1"), 0.12, 0.0, true, Color("#ffdad0"), 0.45)
-			var iris := make_pbr_mat(Color("#ff2947"), 0.08, 0.0, false, Color("#ff2947"), 3.6)
-
-			_add_part(body_pivot, "Torso", _cyl(0.24, 0.20, 0.78, 16), wood, Vector3(0, 1.0, 0))
-			_add_part(head_pivot, "Head", _cyl(0.20, 0.19, 0.40, 16), wood, Vector3(0, 0.12, 0))
-			_add_part(head_pivot, "Nose", _cyl(0.025, 0.04, 0.14, 10), wood, Vector3(0, 0.10, -0.22), Vector3(90, 0, 0))
-			_add_part(left_arm, "Arm", _cyl(0.085, 0.075, 0.62, 12), wood, Vector3(0, -0.24, 0))
-			_add_part(right_arm, "Arm", _cyl(0.085, 0.075, 0.62, 12), wood, Vector3(0, -0.24, 0))
-			_add_part(left_leg, "Leg", _cyl(0.095, 0.085, 0.66, 12), wood, Vector3(0, -0.32, 0))
-			_add_part(right_leg, "Leg", _cyl(0.095, 0.085, 0.66, 12), wood, Vector3(0, -0.32, 0))
-			_add_part(body_pivot, "InfectedEyeBase", _sphere(0.165, 18), sclera, Vector3(-0.30, 1.38, -0.08))
-			_add_part(body_pivot, "InfectedIris", _sphere(0.075, 14), iris, Vector3(-0.32, 1.38, -0.22))
-			_add_part(body_pivot, "Tentacle1", _cyl(0.015, 0.065, 0.72, 10), flesh, Vector3(0.28, 1.28, 0.16), Vector3(-25, 18, -36))
-			_add_part(body_pivot, "Tentacle2", _cyl(0.012, 0.055, 0.64, 10), flesh, Vector3(-0.24, 0.92, 0.22), Vector3(32, -20, 42))
-			_add_part(body_pivot, "Tentacle3", _cyl(0.015, 0.05, 0.54, 10), flesh, Vector3(0.16, 1.48, 0.22), Vector3(-42, 0, -18))
-
-		_:
-			var fallback := make_pbr_mat(Color("#4e7a5e"), 0.5, 0.2, true)
-			_add_part(body_pivot, "Torso", _capsule(0.24, 0.64), fallback, Vector3(0, 1.0, 0))
-			_add_part(head_pivot, "Head", _sphere(0.22), fallback, Vector3(0, 0.05, 0))
-
-	return root
-
-static func animate_rig(rig: Node3D, state: String, time_sec: float) -> void:
-	if rig == null:
+static func set_hit_flash(rig: Node3D, amount: float) -> void:
+	if rig == null or not rig.has_meta("pbr_mats"):
 		return
-	var body := rig.get_node_or_null("BodyPivot") as Node3D
-	var head := rig.get_node_or_null("BodyPivot/HeadPivot") as Node3D
-	var l_arm := rig.get_node_or_null("BodyPivot/LeftArm") as Node3D
-	var r_arm := rig.get_node_or_null("BodyPivot/RightArm") as Node3D
-	var l_leg := rig.get_node_or_null("BodyPivot/LeftLeg") as Node3D
-	var r_leg := rig.get_node_or_null("BodyPivot/RightLeg") as Node3D
+	var mats: Array = rig.get_meta("pbr_mats")
+	for sm in mats:
+		if sm is ShaderMaterial:
+			sm.set_shader_parameter("hit_flash", clampf(amount, 0.0, 1.0))
+
+static func set_status_visual(rig: Node3D, color: Color, intensity: float) -> void:
+	if rig == null or not rig.has_meta("pbr_mats"):
+		return
+	var mats: Array = rig.get_meta("pbr_mats")
+	for sm in mats:
+		if sm is ShaderMaterial:
+			sm.set_shader_parameter("status_color", color)
+			sm.set_shader_parameter("status_intensity", clampf(intensity, 0.0, 1.0))
+
+static func _reset_joints(j: Dictionary) -> void:
+	for k in ["body", "head", "l_arm", "r_arm", "l_fa", "r_fa", "l_leg", "r_leg", "l_shin", "r_shin", "cape"]:
+		var n: Node3D = j.get(k)
+		if n:
+			n.rotation = Vector3.ZERO
+	var body: Node3D = j.get("body")
+	if body:
+		body.position.y = float(j.get("base_y", 0.96))
+
+static func animate_rig(rig: Node3D, state: String, time_sec: float, idle_style: String = "boxer") -> void:
+	if rig == null or not rig.has_meta("joints"):
+		return
+	var j: Dictionary = rig.get_meta("joints")
+	var body: Node3D = j.get("body")
 	if body == null:
 		return
+	var head: Node3D = j.get("head")
+	var la: Node3D = j.get("l_arm")
+	var ra: Node3D = j.get("r_arm")
+	var lfa: Node3D = j.get("l_fa")
+	var rfa: Node3D = j.get("r_fa")
+	var ll: Node3D = j.get("l_leg")
+	var rl: Node3D = j.get("r_leg")
+	var ls: Node3D = j.get("l_shin")
+	var rs: Node3D = j.get("r_shin")
+	var cape: Node3D = j.get("cape")
+	var base_y := float(j.get("base_y", 0.96))
+
+	_reset_joints(j)
+	if cape:
+		cape.rotation.x = 0.08 + sin(time_sec * 3.0) * 0.08
 
 	match state:
 		"run":
-			var swing := sin(time_sec * 12.0)
-			body.position.y = absf(swing) * 0.065
-			body.rotation = Vector3(-0.14, 0.0, 0.0)
-			if l_arm: l_arm.rotation.x = swing * 0.72
-			if r_arm: r_arm.rotation.x = -swing * 0.72
-			if l_leg: l_leg.rotation.x = -swing * 0.78
-			if r_leg: r_leg.rotation.x = swing * 0.78
-			if head: head.rotation.x = 0.08
+			var sw := sin(time_sec * 13.0)
+			body.position.y = base_y + absf(sw) * 0.065
+			body.rotation = Vector3(-0.18, sw * 0.08, 0.0)
+			if la: la.rotation.x = sw * 0.78
+			if ra: ra.rotation.x = -sw * 0.78
+			if lfa: lfa.rotation.x = -0.75 + maxf(0.0, -sw) * 0.35
+			if rfa: rfa.rotation.x = -0.75 + maxf(0.0, sw) * 0.35
+			if ll: ll.rotation.x = -sw * 0.85
+			if rl: rl.rotation.x = sw * 0.85
+			if ls: ls.rotation.x = maxf(0.0, sw) * 0.85
+			if rs: rs.rotation.x = maxf(0.0, -sw) * 0.85
+			if cape: cape.rotation.x = 0.42 + absf(sw) * 0.14
 		"jump":
-			body.position.y = 0.06
-			body.rotation = Vector3(-0.06, 0.0, 0.0)
-			if l_arm: l_arm.rotation.x = -0.85
-			if r_arm: r_arm.rotation.x = -0.85
-			if l_leg: l_leg.rotation.x = 0.45
-			if r_leg: r_leg.rotation.x = -0.35
-		"attack":
-			body.position.y = -0.04
-			body.rotation = Vector3(-0.20, -0.22, 0.0)
-			if l_arm: l_arm.rotation.x = 0.45
-			if r_arm: r_arm.rotation.x = -1.42
-			if l_leg: l_leg.rotation.x = -0.28
-			if r_leg: r_leg.rotation.x = 0.42
-		"attack_heavy":
-			body.position.y = -0.08
-			body.rotation = Vector3(-0.34, 0.24, 0.0)
-			if l_arm: l_arm.rotation.x = -1.25
-			if r_arm: r_arm.rotation.x = -1.72
-			if l_leg: l_leg.rotation.x = -0.45
-			if r_leg: r_leg.rotation.x = 0.52
+			body.position.y = base_y + 0.06
+			body.rotation.x = -0.10
+			if la: la.rotation = Vector3(-0.9, 0, -0.3)
+			if ra: ra.rotation = Vector3(-0.9, 0, 0.3)
+			if lfa: lfa.rotation.x = -0.6
+			if rfa: rfa.rotation.x = -0.6
+			if ll: ll.rotation.x = -0.55
+			if ls: ls.rotation.x = 0.95
+			if rl: rl.rotation.x = 0.25
+			if rs: rs.rotation.x = 0.55
+		"jab_l":
+			body.rotation = Vector3(-0.12, -0.34, 0.0)
+			if la: la.rotation.x = -1.52
+			if lfa: lfa.rotation.x = -0.12
+			if ra: ra.rotation.x = -0.65
+			if rfa: rfa.rotation.x = -1.15
+		"jab_r", "palm_r":
+			body.rotation = Vector3(-0.14, 0.36, 0.0)
+			if ra: ra.rotation.x = -1.58
+			if rfa: rfa.rotation.x = -0.08
+			if la: la.rotation.x = -0.72
+			if lfa: lfa.rotation.x = -1.12
+		"hook_l", "elbow_l":
+			body.rotation = Vector3(-0.16, -0.52, -0.08)
+			if la: la.rotation = Vector3(-1.25, 0.45, -0.45)
+			if lfa: lfa.rotation.x = -1.10
+		"hook_r":
+			body.rotation = Vector3(-0.16, 0.52, 0.08)
+			if ra: ra.rotation = Vector3(-1.25, -0.45, 0.45)
+			if rfa: rfa.rotation.x = -1.10
+		"kick_l":
+			body.rotation = Vector3(0.24, -0.35, 0.14)
+			if ll: ll.rotation.x = -1.48
+			if ls: ls.rotation.x = 0.12
+			if rl: rl.rotation.x = 0.20
+			if la: la.rotation.x = 0.35
+			if ra: ra.rotation.x = -0.55
+		"kick_r":
+			body.rotation = Vector3(0.24, 0.35, -0.14)
+			if rl: rl.rotation.x = -1.52
+			if rs: rs.rotation.x = 0.12
+			if ll: ll.rotation.x = 0.22
+			if ra: ra.rotation.x = 0.35
+			if la: la.rotation.x = -0.55
+		"spin_kick":
+			body.position.y = base_y + 0.18
+			body.rotation = Vector3(0.18, fmod(time_sec * 16.0, TAU), -0.38)
+			if rl: rl.rotation.x = -1.62
+			if ll: ll.rotation.x = -0.45
+			if ls: ls.rotation.x = 0.9
+		"uppercut":
+			body.position.y = base_y + 0.22
+			body.rotation = Vector3(-0.22, 0.42, 0.0)
+			if ra: ra.rotation.x = -2.45
+			if rfa: rfa.rotation.x = -0.45
+			if rl: rl.rotation.x = -0.75
+			if rs: rs.rotation.x = 1.05
+		"dash_knee":
+			body.position.y = base_y + 0.16
+			body.rotation = Vector3(-0.34, 0.12, 0.0)
+			if rl: rl.rotation.x = -1.35
+			if rs: rs.rotation.x = 1.45
+			if la: la.rotation.x = 0.65
+			if ra: ra.rotation.x = 0.65
+		"slash_h", "dash_slash":
+			body.rotation = Vector3(-0.20, 0.62, 0.0)
+			if ra: ra.rotation = Vector3(-1.35, -0.82, -0.35)
+			if rfa: rfa.rotation.x = -0.25
+			if la: la.rotation.x = 0.35
+		"slash_v":
+			body.rotation = Vector3(-0.26, 0.18, 0.0)
+			if ra: ra.rotation = Vector3(-1.82, 0.0, 0.12)
+			if rfa: rfa.rotation.x = -0.18
+		"spin_slash":
+			body.rotation = Vector3(-0.22, fmod(time_sec * 18.0, TAU), 0.0)
+			if ra: ra.rotation = Vector3(-1.42, -0.55, 0.0)
+			if la: la.rotation = Vector3(-0.85, 0.35, 0.0)
+		"slam_double", "overhead_slam":
+			body.position.y = base_y - 0.08
+			body.rotation = Vector3(-0.42, 0.0, 0.0)
+			if la: la.rotation.x = -1.78
+			if ra: ra.rotation.x = -1.78
+			if lfa: lfa.rotation.x = -0.32
+			if rfa: rfa.rotation.x = -0.32
+		"ground_pound":
+			body.position.y = base_y - 0.24
+			body.rotation = Vector3(-0.52, 0.0, 0.0)
+			if la: la.rotation.x = -1.25
+			if ra: ra.rotation.x = -1.25
+			if ll: ll.rotation.x = -0.78
+			if ls: ls.rotation.x = 1.25
+			if rl: rl.rotation.x = -0.78
+			if rs: rs.rotation.x = 1.25
+		"gun_blast":
+			body.rotation = Vector3(-0.08, 0.42, 0.0)
+			if ra: ra.rotation.x = -1.58
+			if rfa: rfa.rotation.x = -0.04
+			if la: la.rotation.x = 0.28
+		"cast_wave":
+			body.rotation = Vector3(-0.18, 0.0, 0.0)
+			if la: la.rotation = Vector3(-1.45, 0.22, -0.25)
+			if ra: ra.rotation = Vector3(-1.45, -0.22, 0.25)
+			if lfa: lfa.rotation.x = -0.22
+			if rfa: rfa.rotation.x = -0.22
 		"block":
-			body.position.y = -0.06
+			body.position.y = base_y - 0.08
 			body.rotation = Vector3(0.08, 0.0, 0.0)
-			if l_arm: l_arm.rotation.x = -1.18
-			if r_arm: r_arm.rotation.x = -1.18
-			if l_leg: l_leg.rotation.x = 0.18
-			if r_leg: r_leg.rotation.x = -0.18
+			if la: la.rotation = Vector3(-1.08, 0.28, -0.18)
+			if ra: ra.rotation = Vector3(-1.08, -0.28, 0.18)
+			if lfa: lfa.rotation.x = -1.15
+			if rfa: rfa.rotation.x = -1.15
+			if ll: ll.rotation.x = -0.22
+			if ls: ls.rotation.x = 0.36
+			if rl: rl.rotation.x = 0.18
+			if rs: rs.rotation.x = 0.22
 		"hit":
-			body.position.y = 0.02
-			body.rotation = Vector3(0.30, 0.0, sin(time_sec * 35.0) * 0.16)
-			if l_arm: l_arm.rotation.x = -0.45
-			if r_arm: r_arm.rotation.x = -0.65
+			body.position.y = base_y - 0.04
+			body.rotation = Vector3(0.32, sin(time_sec * 38.0) * 0.12, sin(time_sec * 32.0) * 0.10)
+			if la: la.rotation.x = -0.5
+			if ra: ra.rotation.x = -0.6
+			if head: head.rotation.x = 0.24
+		"stun":
+			body.position.y = base_y - 0.06
+			body.rotation = Vector3(0.12, sin(time_sec * 6.0) * 0.14, cos(time_sec * 5.0) * 0.12)
+			if head: head.rotation.z = sin(time_sec * 8.0) * 0.22
+			if la: la.rotation.x = -0.35
+			if ra: ra.rotation.x = -0.35
 		"ko":
-			body.position.y = -0.58
-			body.rotation = Vector3(1.48, 0.0, 0.12)
-			if l_arm: l_arm.rotation.x = -0.6
-			if r_arm: r_arm.rotation.x = -0.2
-			if l_leg: l_leg.rotation.x = 0.15
-			if r_leg: r_leg.rotation.x = -0.1
+			body.position.y = 0.18
+			body.rotation = Vector3(1.52, 0.0, 0.10)
+			if la: la.rotation.x = -0.45
+			if ra: ra.rotation.x = -0.25
 		"victory":
 			var bounce := absf(sin(time_sec * 4.5))
-			body.position.y = bounce * 0.12
-			body.rotation = Vector3(0.0, sin(time_sec * 2.0) * 0.15, 0.0)
-			if l_arm: l_arm.rotation.x = -2.4
-			if r_arm: r_arm.rotation.x = -2.4
-			if l_leg: l_leg.rotation.x = 0.0
-			if r_leg: r_leg.rotation.x = 0.0
+			body.position.y = base_y + bounce * 0.10
+			body.rotation = Vector3(0.0, sin(time_sec * 2.0) * 0.16, 0.0)
+			if la: la.rotation.x = -2.45
+			if ra: ra.rotation.x = -2.45
+		"attack":
+			# Alias legacy per Story Mode / Nuovo Mondo
+			body.rotation = Vector3(-0.18, 0.34, 0.0)
+			if ra: ra.rotation.x = -1.52
+			if rfa: rfa.rotation.x = -0.15
 		_:
-			var breathe := sin(time_sec * 2.4)
-			body.position.y = breathe * 0.024
-			body.rotation = Vector3.ZERO
-			if l_arm: l_arm.rotation.x = breathe * 0.07
-			if r_arm: r_arm.rotation.x = -breathe * 0.07
-			if l_leg: l_leg.rotation.x = 0.0
-			if r_leg: r_leg.rotation.x = 0.0
-			if head: head.rotation.x = breathe * 0.03
+			# Stance idle differenziate per personaggio!
+			var b := sin(time_sec * 2.8)
+			body.position.y = base_y + b * 0.025
+			match idle_style:
+				"grappler":
+					body.rotation = Vector3(-0.14, 0.0, 0.0)
+					if la: la.rotation = Vector3(-0.55, 0.0, -0.28)
+					if ra: ra.rotation = Vector3(-0.55, 0.0, 0.28)
+					if lfa: lfa.rotation.x = -0.95
+					if rfa: rfa.rotation.x = -0.95
+					if ll: ll.rotation.x = -0.18
+					if ls: ls.rotation.x = 0.28
+					if rl: rl.rotation.x = 0.14
+				"gun_kata":
+					body.rotation = Vector3(-0.04, 0.26, 0.0)
+					if ra: ra.rotation.x = -0.88
+					if rfa: rfa.rotation.x = -0.58
+					if la: la.rotation = Vector3(-0.28, 0.0, -0.18)
+					if lfa: lfa.rotation.x = -0.75
+				"occult":
+					body.position.y = base_y + 0.04 + b * 0.038
+					if la: la.rotation = Vector3(-0.35, 0.0, -0.22)
+					if ra: ra.rotation = Vector3(-0.78, 0.0, 0.14)
+					if rfa: rfa.rotation.x = -0.52 + b * 0.10
+				"chainsaw":
+					body.rotation = Vector3(-0.12, 0.18, sin(time_sec * 18.0) * 0.015)
+					if ra: ra.rotation = Vector3(-0.85, 0.0, 0.18)
+					if rfa: rfa.rotation.x = -0.55 + sin(time_sec * 24.0) * 0.03
+					if la: la.rotation = Vector3(-0.42, 0.0, -0.26)
+					if lfa: lfa.rotation.x = -0.68
+				_: # boxer
+					body.position.y = base_y + absf(sin(time_sec * 3.8)) * 0.03
+					body.rotation = Vector3(-0.06, 0.18, 0.0)
+					if la: la.rotation = Vector3(-0.78, 0.14, -0.16)
+					if ra: ra.rotation = Vector3(-0.68, -0.14, 0.16)
+					if lfa: lfa.rotation.x = -1.28
+					if rfa: rfa.rotation.x = -1.20
+			if head:
+				head.rotation.x = b * 0.035

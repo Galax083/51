@@ -227,7 +227,7 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.4.1"
+	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.5"
 	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
@@ -799,3 +799,19 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sl.text = "STILI DI LOTTA: " + ", ".join(styles)
 		info.add_child(sl)
+
+	if sel["status"] != "COMING_SOON":
+		var mv := CombatDatabase.get_moveset(_selected_roster_id, _selected_form_id)
+		var lchain: Array = mv.get("light_combo", [])
+		var hv: Dictionary = mv.get("heavy", {})
+		var sp: Dictionary = mv.get("special", {})
+		var mv_lbl := Label.new()
+		mv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mv_lbl.add_theme_color_override("font_color", Color("#9be8ff"))
+		var lc_str := " → ".join(lchain.map(func(x): return str(x.get("name", ""))))
+		mv_lbl.text = "COMBO [F]: %s\nPESANTE [K]: %s (%d dmg%s)\nSPECIALE [U / Click dx]: %s (%d dmg%s)" % [
+			lc_str,
+			str(hv.get("name", "")), int(hv.get("dmg", 0)), (" • " + str(hv.get("effect", "")) if not str(hv.get("effect", "")).is_empty() else ""),
+			str(sp.get("name", "")), int(sp.get("dmg", 0)), (" • " + str(sp.get("effect", "")) if not str(sp.get("effect", "")).is_empty() else ""),
+		]
+		info.add_child(mv_lbl)

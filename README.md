@@ -18,12 +18,14 @@ Versione nativa per **Steam (Windows 64-bit / Linux / Steam Deck)** costruita co
   - `J` / `L` o Click dx trascinato: Ruota camera • `V`: Movelist • `H`: Guida • `Esc`: Pausa
 - **Guida Buggy (`~Nuovo Mondo~`):**
   - `W/S`: Accelera / Frena • `A/D`: Sterzo • `Shift`: Nitro Boost • `E`: Scendi
-- **Antico Torneo Shadow Slug (`1v1`):**
-  - `WASD`: Muovi • `Spazio`: Salta • `F` / Click sx: Attacco Leggero • `K`: Attacco Pesante
+- **Antico Torneo Shadow Slug (`1v1` v0.5 — Combat System differenziato):**
+  - `WASD`: Muovi • `Spazio`: Salta • `F` / Click sx: Combo leggera 1→2→3 (unica per personaggio)
+  - `K`: Attacco Pesante (lancio / guardia spezzata) • `U` / Click dx: Mossa Speciale (dash, AoE o proiettile 3D)
   - `Shift`: Parata • `R`: Trasforma Forma Grip/Risveglio • `Esc`: Torna al Terminale
+  - Effetti di stato inflitti: `BLEED`, `BURN`, `SHOCK`, `CURSE`, `ARMOR_BREAK`, `POISON`, `STUN`
 
 ## Come avviare su Windows (64-bit)
-- **Eseguibile pronto:** estrai `TheSlaughterOut_Windows64_v0.4.zip` e avvia `TheSlaughterOut.exe` (mantieni `TheSlaughterOut.pck` nella stessa cartella). Richiede GPU **Vulkan 1.2+** o **Direct3D 12**.
+- **Eseguibile pronto:** estrai `TheSlaughterOut_Windows64_v0.5.zip` e avvia `TheSlaughterOut.exe` (mantieni `TheSlaughterOut.pck` nella stessa cartella). Richiede GPU **Vulkan 1.2+** o **Direct3D 12**.
 - **Progetto sorgente:** apri `project.godot` in **Godot 4.8 Standard** e premi **F5**.
 
 ## Verifica headless

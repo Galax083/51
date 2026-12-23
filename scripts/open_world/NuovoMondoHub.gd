@@ -180,8 +180,6 @@ func _build_world() -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	var trunk_mat := CharacterModelBuilder.make_pbr_mat(Color("#473020"), 0.85, 0.0, false)
-	var pine_mat := CharacterModelBuilder.make_pbr_mat(Color("#153026"), 0.86, 0.0, false)
 	for i in range(44):
 		var tx := rng.randf_range(-74.0, 74.0)
 		var tz := rng.randf_range(-68.0, 62.0)
@@ -190,16 +188,10 @@ func _build_world() -> void:
 		if Vector2(tx + 24.0, tz + 6.0).length() < 9.0:
 			continue
 		var hs := rng.randf_range(0.85, 1.55)
-		var tm := CylinderMesh.new()
-		tm.top_radius = 0.18 * hs
-		tm.bottom_radius = 0.30 * hs
-		tm.height = 2.6 * hs
-		_add_mesh(self, tm, trunk_mat, Vector3(tx, 1.3 * hs, tz))
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.08
-		cm.bottom_radius = 2.1 * hs
-		cm.height = 5.0 * hs
-		_add_mesh(self, cm, pine_mat, Vector3(tx, 4.2 * hs, tz))
+		var pine := CharacterModelBuilder.instantiate_prop("pine_tree", Vector3.ONE * hs)
+		pine.position = Vector3(tx, 0.0, tz)
+		pine.rotation_degrees = Vector3(0, rng.randf_range(0.0, 360.0), 0)
+		add_child(pine)
 
 	# Tempesta di neve GPUParticles3D
 	var snow := GPUParticles3D.new()
