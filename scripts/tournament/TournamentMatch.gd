@@ -52,6 +52,7 @@ func _ready() -> void:
 	_camera.name = "MatchCamera"
 	_camera.fov = 52.0
 	_camera.position = Vector3(0, 3.0, 9.8)
+	_camera.current = true
 	add_child(_camera)
 
 	var bounds := float(arena_data.get("bounds_radius", 8.8))
@@ -61,7 +62,10 @@ func _ready() -> void:
 	add_child(_player_fighter)
 	_player_fighter.setup(p_id, p_form, false, bounds)
 	_player_fighter.hp_changed.connect(func(hp: float, _m: float): _p_hp_bar.value = hp)
-	_player_fighter.form_changed.connect(func(_fl: String): _update_name_labels())
+	_player_fighter.form_changed.connect(func(_fl: String):
+		_update_name_labels()
+		_flash_banner("%s!" % _player_fighter.get_form_label(), 0.7)
+	)
 	_player_fighter.attack_landed.connect(_on_attack_landed)
 	_player_fighter.knocked_out.connect(_on_fighter_ko)
 
@@ -73,6 +77,10 @@ func _ready() -> void:
 	_enemy_fighter.form_changed.connect(func(_fl: String): _update_name_labels())
 	_enemy_fighter.attack_landed.connect(_on_attack_landed)
 	_enemy_fighter.knocked_out.connect(_on_fighter_ko)
+
+	# CRITICO: collega reciprocamente i due combattenti per input, IA e collisione colpi
+	_player_fighter.opponent = _enemy_fighter
+	_enemy_fighter.opponent = _player_fighter
 
 	_build_hud(arena_id)
 	_start_round()
@@ -97,6 +105,7 @@ func _build_hud(arena_id: String) -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = UiThemeFactory.create_terminal_theme()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(root)
 
 	# Barra superiore fighting game
@@ -106,8 +115,16 @@ func _build_hud(arena_id: String) -> void:
 	top.offset_right = -36
 	top.offset_top = 22
 	top.offset_bottom = 112
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_theme_constant_override("separation", 18)
 	root.add_child(top)
+
+	var hp_bg := UiThemeFactory.make_panel_style(Color(0.25, 0.35, 0.30, 0.8), Color(0.05, 0.06, 0.07, 0.92), 2)
+	hp_bg.content_margin_left = 0; hp_bg.content_margin_right = 0; hp_bg.content_margin_top = 0; hp_bg.content_margin_bottom = 0
+	var p_fill := UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color("#29d95a"), 0)
+	p_fill.content_margin_left = 0; p_fill.content_margin_right = 0; p_fill.content_margin_top = 0; p_fill.content_margin_bottom = 0
+	var e_fill := UiThemeFactory.make_panel_style(UiThemeFactory.COL_DANGER, Color("#e8233f"), 0)
+	e_fill.content_margin_left = 0; e_fill.content_margin_right = 0; e_fill.content_margin_top = 0; e_fill.content_margin_bottom = 0
 
 	var p_col := VBoxContainer.new()
 	p_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -120,6 +137,8 @@ func _build_hud(arena_id: String) -> void:
 	_p_hp_bar.value = FighterActor.MAX_HP
 	_p_hp_bar.custom_minimum_size = Vector2(0, 26)
 	_p_hp_bar.show_percentage = false
+	_p_hp_bar.add_theme_stylebox_override("background", hp_bg)
+	_p_hp_bar.add_theme_stylebox_override("fill", p_fill)
 	p_col.add_child(_p_hp_bar)
 
 	_timer_lbl = Label.new()
@@ -142,6 +161,8 @@ func _build_hud(arena_id: String) -> void:
 	_e_hp_bar.value = FighterActor.MAX_HP
 	_e_hp_bar.custom_minimum_size = Vector2(0, 26)
 	_e_hp_bar.show_percentage = false
+	_e_hp_bar.add_theme_stylebox_override("background", hp_bg)
+	_e_hp_bar.add_theme_stylebox_override("fill", e_fill)
 	e_col.add_child(_e_hp_bar)
 
 	_banner_lbl = Label.new()
@@ -206,11 +227,20 @@ func _build_hud(arena_id: String) -> void:
 
 	_update_name_labels()
 
+var _flash_timer: float = 0.0
+
+func _flash_banner(text: String, dur: float = 0.7) -> void:
+	if _banner_lbl == null or _phase != "fight":
+		return
+	_banner_lbl.text = text
+	_banner_lbl.visible = true
+	_flash_timer = dur
+
 func _update_name_labels() -> void:
 	var pp := GameDatabase.get_fighter_profile(_player_fighter.fighter_id)
 	var ep := GameDatabase.get_fighter_profile(_enemy_fighter.fighter_id)
-	_p_info_lbl.text = "%s [%s]  •  %s" % [str(pp.get("name", "P1")), _player_fighter.get_form_label(), "●".repeat(_p_rounds) + "○".repeat(2 - _p_rounds)]
-	_e_info_lbl.text = "%s  •  %s [%s]" % ["●".repeat(_e_rounds) + "○".repeat(2 - _e_rounds), str(ep.get("name", "CPU")), _enemy_fighter.get_form_label()]
+	_p_info_lbl.text = "%s [%s]  •  %s" % [str(pp.get("name", "P1")), _player_fighter.get_form_label(), "●".repeat(mini(2, _p_rounds)) + "○".repeat(maxi(0, 2 - _p_rounds))]
+	_e_info_lbl.text = "%s  •  %s [%s]" % ["●".repeat(mini(2, _e_rounds)) + "○".repeat(maxi(0, 2 - _e_rounds)), str(ep.get("name", "CPU")), _enemy_fighter.get_form_label()]
 
 func _start_round() -> void:
 	_round_timer = 99.0
@@ -311,6 +341,10 @@ func _process(delta: float) -> void:
 				_player_fighter.match_active = true
 				_enemy_fighter.match_active = true
 		"fight":
+			if _flash_timer > 0.0:
+				_flash_timer -= delta
+				if _flash_timer <= 0.0 and _banner_lbl.visible:
+					_banner_lbl.visible = false
 			_round_timer = maxf(0.0, _round_timer - delta)
 			_timer_lbl.text = str(int(ceilf(_round_timer)))
 			if _round_timer <= 0.0:

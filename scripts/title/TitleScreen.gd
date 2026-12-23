@@ -227,7 +227,7 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.4"
+	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.4.1"
 	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
@@ -636,23 +636,74 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		slot_row.add_child(btn)
 
 	var sel := GameDatabase.get_character(_selected_roster_id)
+	# Barra scontro 1v1 sempre visibile in alto senza dover scorrere
+	if sel["status"] != "COMING_SOON":
+		var match_box := HBoxContainer.new()
+		match_box.name = "TournamentLaunchBar"
+		match_box.add_theme_constant_override("separation", 10)
+		_modal_body.add_child(match_box)
+
+		var opp_lbl := Label.new()
+		opp_lbl.text = "AVVERSARIO:"
+		match_box.add_child(opp_lbl)
+		var opp_opt := OptionButton.new()
+		opp_opt.name = "OpponentSelect"
+		var opp_sel_idx := 0
+		for i in range(GameDatabase.TOURNAMENT_OPPONENTS.size()):
+			var op: Dictionary = GameDatabase.TOURNAMENT_OPPONENTS[i]
+			opp_opt.add_item(str(op["name"]), i)
+			if str(op["id"]) == _selected_opponent_id:
+				opp_sel_idx = i
+		opp_opt.selected = opp_sel_idx
+		opp_opt.item_selected.connect(func(idx: int):
+			_selected_opponent_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx]["id"])
+		)
+		match_box.add_child(opp_opt)
+
+		var ar_lbl := Label.new()
+		ar_lbl.text = "ARENA:"
+		match_box.add_child(ar_lbl)
+		var ar_opt := OptionButton.new()
+		ar_opt.name = "ArenaSelect"
+		var ar_sel_idx := 0
+		for i in range(GameDatabase.ARENAS.size()):
+			var ar: Dictionary = GameDatabase.ARENAS[i]
+			ar_opt.add_item(str(ar["name"]), i)
+			if str(ar["id"]) == _selected_arena_id:
+				ar_sel_idx = i
+		ar_opt.selected = ar_sel_idx
+		ar_opt.item_selected.connect(func(idx: int):
+			_selected_arena_id = str(GameDatabase.ARENAS[idx]["id"])
+		)
+		match_box.add_child(ar_opt)
+
+		var fight_btn := Button.new()
+		fight_btn.name = "StartTournamentButton"
+		fight_btn.text = "⚔  AVVIA SCONTRO 1v1"
+		fight_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
+		fight_btn.pressed.connect(func():
+			AudioManager.play_sfx("ui_select")
+			_start_tournament_match()
+		)
+		match_box.add_child(fight_btn)
+
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
 	_modal_body.add_child(split)
 
 	# Viewport 3D turntable moderno
 	var vp_frame := PanelContainer.new()
-	vp_frame.custom_minimum_size = Vector2(300, 320)
+	vp_frame.custom_minimum_size = Vector2(280, 260)
 	split.add_child(vp_frame)
 
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
-	svc.custom_minimum_size = Vector2(272, 296)
+	svc.custom_minimum_size = Vector2(252, 236)
 	vp_frame.add_child(svc)
 
 	var svp := SubViewport.new()
 	svp.own_world_3d = true
-	svp.size = Vector2i(272, 296)
+	svp.size = Vector2i(252, 236)
 	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	svc.add_child(svp)
 
@@ -692,7 +743,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		_preview_rig = CharacterModelBuilder.build_character(_selected_roster_id, _selected_form_id)
 		_preview_mount.add_child(_preview_rig)
 
-	# Dettagli testuali personaggio + selettore Forma / Avversario / Arena
+	# Dettagli testuali personaggio + selettore Forma
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 8)
@@ -748,50 +799,3 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sl.text = "STILI DI LOTTA: " + ", ".join(styles)
 		info.add_child(sl)
-
-	# Pannello lancio scontro 1v1
-	if sel["status"] != "COMING_SOON":
-		var match_box := HBoxContainer.new()
-		match_box.add_theme_constant_override("separation", 10)
-		_modal_body.add_child(match_box)
-
-		var opp_lbl := Label.new()
-		opp_lbl.text = "AVVERSARIO:"
-		match_box.add_child(opp_lbl)
-		var opp_opt := OptionButton.new()
-		var opp_sel_idx := 0
-		for i in range(GameDatabase.TOURNAMENT_OPPONENTS.size()):
-			var op: Dictionary = GameDatabase.TOURNAMENT_OPPONENTS[i]
-			opp_opt.add_item(str(op["name"]), i)
-			if str(op["id"]) == _selected_opponent_id:
-				opp_sel_idx = i
-		opp_opt.selected = opp_sel_idx
-		opp_opt.item_selected.connect(func(idx: int):
-			_selected_opponent_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx]["id"])
-		)
-		match_box.add_child(opp_opt)
-
-		var ar_lbl := Label.new()
-		ar_lbl.text = "ARENA:"
-		match_box.add_child(ar_lbl)
-		var ar_opt := OptionButton.new()
-		var ar_sel_idx := 0
-		for i in range(GameDatabase.ARENAS.size()):
-			var ar: Dictionary = GameDatabase.ARENAS[i]
-			ar_opt.add_item(str(ar["name"]), i)
-			if str(ar["id"]) == _selected_arena_id:
-				ar_sel_idx = i
-		ar_opt.selected = ar_sel_idx
-		ar_opt.item_selected.connect(func(idx: int):
-			_selected_arena_id = str(GameDatabase.ARENAS[idx]["id"])
-		)
-		match_box.add_child(ar_opt)
-
-		var fight_btn := Button.new()
-		fight_btn.text = "⚔  AVVIA SCONTRO 1v1"
-		fight_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
-		fight_btn.pressed.connect(func():
-			AudioManager.play_sfx("ui_select")
-			_start_tournament_match()
-		)
-		match_box.add_child(fight_btn)

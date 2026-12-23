@@ -58,7 +58,7 @@ func _ready() -> void:
 		if ar:
 			ar.free()
 
-	# TitleScreen
+	# TitleScreen + modale Torneo
 	var title_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
 	_check(title_ps != null, "Scena caricata: title_screen.tscn")
 	if title_ps:
@@ -66,6 +66,10 @@ func _ready() -> void:
 		add_child(t_inst)
 		_check(t_inst.find_child("WorldEnvironment", true, false) != null, "TitleScreen ha WorldEnvironment")
 		_check(t_inst.find_child("MainMenuButtons", true, false) != null, "TitleScreen ha MainMenuButtons")
+		t_inst._open_tournament_modal("roster")
+		_check(t_inst.find_child("StartTournamentButton", true, false) != null, "Modale Torneo ha StartTournamentButton")
+		_check(t_inst.find_child("OpponentSelect", true, false) != null, "Modale Torneo ha OpponentSelect")
+		_check(t_inst.find_child("ArenaSelect", true, false) != null, "Modale Torneo ha ArenaSelect")
 		t_inst.free()
 
 	# BunkerPrologue
@@ -78,14 +82,30 @@ func _ready() -> void:
 			_check(p_inst.find_child(sec_name, true, false) != null, "BunkerPrologue contiene: " + sec_name)
 		p_inst.free()
 
-	# TournamentArena
+	# TournamentArena — test funzionale completo (opponent wiring, round start, attacco, cambio forma)
 	var tour_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
 	_check(tour_ps != null, "Scena caricata: tournament_arena.tscn")
 	if tour_ps:
+		GameState.pending_match = {"player_id": "sonny_sawjer", "form_id": "", "opponent_id": "scarecrow_fighter", "arena_id": "owl_cave_arena"}
 		var m_inst := tour_ps.instantiate()
 		add_child(m_inst)
 		for node_name in ["PlayerFighter", "EnemyFighter", "TournamentHud", "MatchCamera"]:
 			_check(m_inst.find_child(node_name, true, false) != null, "TournamentArena contiene: " + node_name)
+		var pf: FighterActor = m_inst.find_child("PlayerFighter", true, false) as FighterActor
+		var ef: FighterActor = m_inst.find_child("EnemyFighter", true, false) as FighterActor
+		_check(pf != null and ef != null and pf.opponent == ef and ef.opponent == pf, "TournamentArena collega reciprocamente opponent P1 <-> CPU")
+		m_inst._process(1.0)
+		m_inst._process(0.8)
+		_check(m_inst._phase == "fight" and pf.match_active and ef.match_active, "TournamentArena transiziona da intro a fight e attiva combattenti")
+		pf.global_position = Vector3(0.0, 0.0, 0.0)
+		ef.global_position = Vector3(1.4, 0.0, 0.0)
+		var prev_hp := ef.hp
+		pf._start_attack(false)
+		pf._check_hit_opponent()
+		_check(ef.hp < prev_hp, "Attacco P1 danneggia correttamente la CPU (HP %.1f -> %.1f)" % [prev_hp, ef.hp])
+		var prev_form := pf.active_form_id
+		pf.cycle_form()
+		_check(pf.active_form_id != prev_form, "Cambio forma Grip/Risveglio funziona (%s -> %s)" % [prev_form, pf.active_form_id])
 		m_inst.free()
 
 	# NuovoMondoHub

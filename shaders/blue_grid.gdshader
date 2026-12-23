@@ -22,8 +22,8 @@ void fragment() {
 	vec2 sub_grid = abs(fract(sub_coord - 0.5) - 0.5) / max(fwidth(sub_coord), vec2(0.001));
 	float sub_line = (1.0 - min(min(sub_grid.x, sub_grid.y), 1.0)) * 0.22;
 
-	float pulse = 0.88 + 0.12 * sin(TIME * 2.1 + length(world_pos.xz) * 0.25);
-	float dist_fade = clamp(1.0 - length(world_pos.xz - vec2(20.0, -19.0)) / 42.0, 0.4, 1.0);
+	float pulse = 0.90 + 0.10 * sin(TIME * 2.1 + length(world_pos.xz) * 0.25);
+	float dist_fade = clamp(1.0 - length(world_pos.xz) / 90.0, 0.72, 1.0);
 
 	float mask = clamp(max(line * (0.75 + line_thickness * 5.0), sub_line), 0.0, 1.0) * dist_fade;
 

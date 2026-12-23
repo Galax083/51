@@ -106,6 +106,12 @@ static func build_arena(arena_id: String) -> Dictionary:
 				flame.omni_range = 16.0
 				flame.shadow_enabled = true
 				root.add_child(flame)
+			var ring_fill := OmniLight3D.new()
+			ring_fill.position = Vector3(0.0, 5.4, 4.2)
+			ring_fill.light_color = Color("#ffcf99")
+			ring_fill.light_energy = 4.2
+			ring_fill.omni_range = 20.0
+			root.add_child(ring_fill)
 			var cave_wall := CylinderMesh.new()
 			cave_wall.top_radius = 18.0
 			cave_wall.bottom_radius = 16.5

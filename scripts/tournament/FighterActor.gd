@@ -107,6 +107,11 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_state_timer = 0.0
 	_is_blocking = false
 	_attack_hit_done = false
+	if _rig_mount != null and opponent != null and is_instance_valid(opponent):
+		var to_opp := opponent.global_position - global_position
+		to_opp.y = 0.0
+		if to_opp.length_squared() > 0.01:
+			_rig_mount.rotation.y = atan2(-to_opp.x, -to_opp.z)
 	hp_changed.emit(hp, MAX_HP)
 
 func cycle_form() -> void:
