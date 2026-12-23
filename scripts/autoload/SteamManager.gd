@@ -1,0 +1,47 @@
+extends Node
+
+## Wrapper pronto per GodotSteam (GDExtension).
+## Finché l'addon GodotSteam non è installato nel progetto, opera in modalità fallback
+## locale senza errori in console o crash.
+
+var steam_available: bool = false
+var _steam_singleton: Object = null
+
+func _ready() -> void:
+	if Engine.has_singleton("Steam"):
+		_steam_singleton = Engine.get_singleton("Steam")
+		var init_result: Dictionary = _steam_singleton.call("steamInitEx")
+		steam_available = int(init_result.get("status", 1)) == 0
+		if steam_available:
+			set_rich_presence("Nel Terminale Slug Bunker")
+	else:
+		steam_available = false
+
+func _process(_delta: float) -> void:
+	if steam_available and _steam_singleton != null:
+		_steam_singleton.call("run_callbacks")
+
+func is_online() -> bool:
+	return steam_available
+
+func get_player_name() -> String:
+	if steam_available and _steam_singleton != null:
+		return str(_steam_singleton.call("getPersonaName"))
+	return GameState.agent_tag
+
+func unlock_achievement(achievement_id: String) -> void:
+	if not steam_available or _steam_singleton == null:
+		return
+	var api_name := "ACH_" + achievement_id.to_upper()
+	_steam_singleton.call("setAchievement", api_name)
+	_steam_singleton.call("storeStats")
+
+func set_rich_presence(status_text: String) -> void:
+	if not steam_available or _steam_singleton == null:
+		return
+	_steam_singleton.call("setRichPresence", "steam_display", "#Status_Main")
+	_steam_singleton.call("setRichPresence", "status", status_text)
+
+func sync_cloud() -> void:
+	# Predisposto per Steam Cloud Auto-Cloud (user://save_profile.cfg) o ISteamRemoteStorage.
+	pass

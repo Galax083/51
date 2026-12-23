@@ -1,0 +1,584 @@
+extends Node
+
+## Database centrale di lore, personaggi, forme, sfidanti, arene, dossier e dialoghi.
+## Nota di design: tutti i file multimediali esterni sono stati usati solo come ispirazione
+## artistica; nessun percorso a foto o video esterni compare nel gioco.
+
+const PLAYABLE_PROLOGUE_IDS: Array[String] = [
+	"nastysean",
+	"sansqlv",
+	"aledez",
+	"manuelito",
+]
+
+const ROSTER_ORDER: Array[String] = [
+	"nastysean",
+	"sansqlv",
+	"aledez",
+	"manuelito",
+	"sonny_sawjer",
+	"slaughter_05",
+	"slaughter_06",
+	"slaughter_07",
+]
+
+const CHARACTERS: Dictionary = {
+	"nastysean": {
+		"id": "nastysean",
+		"name": "Nastysean",
+		"slot_key": "1",
+		"role": "Rushdown / Agile",
+		"archetype": "All-Rounder Acrobatico",
+		"accent_color": Color("#ff7b1c"),
+		"stats": {"atk": 4, "def": 4, "st": 4},
+		"ability_name": "Scatto & Salto Acrobatico",
+		"ability_hint": "[Spazio] Salto alto • [F] Splitter Kick",
+		"signature_move": "Splitter Kick / Wall Combo",
+		"bio": "Rapper agile in cargo arancioni con spiga di grano in bocca. Nel Bunker Slug copre le piattaforme più alte. (La sua risorsa Fumo/Vibe è in fase di redesign.)",
+		"fighting_styles": [
+			"Rufy (One Piece)",
+			"Karate Stile Mishima (Mishima-ryu Karate)",
+			"Karate Stile Kyokushin",
+			"Arti Marziali Tradizionali stile Kazama",
+			"Judo",
+			"Muay Thai",
+			"Boxe",
+			"Kick boxing",
+		],
+		"combo_notation": "[□] → [□] → [△] → [□] (Pressione prolungata)",
+		"movelist": [
+			{"title": "Base String", "notation": "[□] → [□] → [△] → [□] (Hold)", "note": "Sequenza rapida frontale ad alta pressione."},
+			{"title": "Splitter & Wall Combo", "notation": "[□] → [×] → [○] → [R3] Wall Finish", "note": "Proiezione acrobatica ideale per chiudere a muro."},
+			{"title": "Mishima Rush Finisher", "notation": "→ [□] → [□] → [△] → → [□] (Hold)", "note": "Affondo pesante con spinta da impatto."},
+		],
+		"alternate_forms": [
+			{
+				"id": "nasty_katana_grip",
+				"name": "Nastysean Katana-grip",
+				"tag": "STANCE SAMURAI",
+				"styles": ["Stile Samurai booshido", "Mishima-ryu Karate", "Kick boxing"],
+				"description": "Variante armata con cappello di paglia e kimono arancione-rosso decorato.",
+			},
+		],
+		"status": "ACTIVE",
+		"selectable_in_prologue": true,
+		"unlocked_in_roster": true,
+		"is_alternate_form_of": "",
+		"move_speed": 7.6,
+		"jump_velocity": 10.6,
+	},
+	"sansqlv": {
+		"id": "sansqlv",
+		"name": "SansQlv",
+		"slot_key": "2",
+		"role": "Heavy Grappler / Tank",
+		"archetype": "Forza Pesante & Spine d'Osso",
+		"accent_color": Color("#6bff8a"),
+		"stats": {"atk": 5, "def": 5, "st": 3},
+		"ability_name": "Sfondamento Pesante",
+		"ability_hint": "[F] Sfonda casse e ostacoli • Bone Slam",
+		"signature_move": "Kimimaro Bone Slam",
+		"bio": "Antico Albero delle arti marziali della dinastia ShadowSlug. Presa, corpo a corpo pesante e proiezioni: assorbe i colpi diretti per travolgere la guardia e abbatte le barriere del bunker.",
+		"fighting_styles": [
+			"Street Brawling & CQC",
+			"Armi Contundenti / Street Weapons",
+			"Wrestling di Strada",
+			"Judo",
+			"Boxe",
+		],
+		"combo_notation": "[□] → [□] → [△] → [○] (Grab & Slam)",
+		"movelist": [
+			{"title": "Heavy Grappler & Rage", "notation": "1 → 2 → 3 → 4 → 4 → [R3]+[R3]", "note": "Presa blindata con scarica d'urto ad area."},
+			{"title": "Ground & Pound Throw", "notation": "LP / LK / HK • GRAB → THROW → SLAM", "note": "Atterra l'avversario e schiaccia al suolo."},
+			{"title": "ShadowSlug Combo Starter", "notation": "[□] → [□] → [△] → [○]", "note": "Apertura solida con spine d'osso."},
+		],
+		"alternate_forms": [
+			{
+				"id": "sansqlv_shadow_grip",
+				"name": "SansQlv Shadow-grip",
+				"tag": "STANCE SHADOW",
+				"styles": ["Street Brawling & CQC", "Kung fu shaolin veloce e silenzioso", "Armi Contundenti", "Judo", "Boxe"],
+				"description": "Tunica nera con stemma della lumaca Slug: attacchi rapidi e silenziosi in stile Shaolin.",
+			},
+			{
+				"id": "sansqlv_katana_grip",
+				"name": "SansQlv Katana-grip",
+				"tag": "STANCE KATANA",
+				"styles": ["Stile Samurai booshido", "Street Brawling & CQC", "Wrestling di Strada", "Judo", "Boxe"],
+				"description": "Hakama scuro, cappello conico e katana per fendenti lenti e letali.",
+			},
+			{
+				"id": "sansqlv_awakened",
+				"name": "SansQlv (Risvegliato / Marchiato)",
+				"tag": "RISVEGLIO",
+				"styles": ["Stile Kimimaro (Naruto)", "Stile Demone", "Street Brawling & CQC", "Stile Samurai booshido"],
+				"description": "Mezza maschera d'osso e lame scheletriche con aura verde acido per il Kimimaro Style Finisher.",
+			},
+		],
+		"status": "ACTIVE",
+		"selectable_in_prologue": true,
+		"unlocked_in_roster": true,
+		"is_alternate_form_of": "",
+		"move_speed": 5.8,
+		"jump_velocity": 8.4,
+	},
+	"aledez": {
+		"id": "aledez",
+		"name": "Aledez",
+		"slot_key": "3",
+		"role": "Zoner / Acrobata",
+		"archetype": "Armi al Plasma & Wall Trick",
+		"accent_color": Color("#d066ff"),
+		"stats": {"atk": 3, "def": 3, "st": 2},
+		"ability_name": "Colpo Plasma",
+		"ability_hint": "[F] Spara proiettile plasma ai bersagli remoti",
+		"signature_move": "Point-Blank Execution / R2 Rapid",
+		"bio": "Occhiali pixelati e stile freddo. Combina Gun Kata a bruciapelo, acrobazie a muro e raggi energetici. Dispone delle varianti Shadow-grip, Katana-grip (Ronin) e Risveglio dal Coma.",
+		"fighting_styles": [
+			"Gun Kata / Tattico a Bruciapelo",
+			"Arti Marziali Acrobatiche / Capoeira",
+			"Kickboxing Acrobatica",
+			"Street Brawling Agile",
+			"Tiro di Precisione & Raggio energetico",
+		],
+		"combo_notation": "[R1] Point-Blank → [R3] Muro → [R2] Raffica",
+		"movelist": [
+			{"title": "Point-Blank & Wall Flip", "notation": "[R1] Point-Blank → [R3] Muro → [L1] Demoniaca", "note": "Scambio ravvicinato con rimbalzo agile."},
+			{"title": "Rapid Fire & Acrobatic Kick", "notation": "[□] → [×] → [R2] Raffica Plasma", "note": "Pressione dalla media distanza con dardi energetici."},
+		],
+		"alternate_forms": [
+			{
+				"id": "aledez_shadow_grip",
+				"name": "Aledez Shadow-grip",
+				"tag": "STANCE SHADOW",
+				"styles": ["Gun Kata / Tattico a Bruciapelo", "Kung fu shaolin veloce e silenzioso", "Capoeira", "Kickboxing Acrobatica"],
+				"description": "Tunica cremisi con fascia Slug: fonde Kung Fu silenzioso e colpi tattici.",
+			},
+			{
+				"id": "aledez_katana_grip",
+				"name": "Aledez Katana-grip (Ronin)",
+				"tag": "STANCE SAMURAI",
+				"styles": ["Gun Kata / Tattico a Bruciapelo", "Stile Samurai booshido", "Capoeira", "Tiro di Precisione"],
+				"description": "Versione Ronin armata di katana e kimono blu notte.",
+			},
+			{
+				"id": "aledez_demon",
+				"name": "Aledez (Risveglio dal Coma)",
+				"tag": "RISVEGLIO 10s",
+				"styles": ["Stile Demone", "Gun Kata / Tattico a Bruciapelo", "Kickboxing Acrobatica"],
+				"description": "Corna oscure, aura cremisi e scariche incandescenti per Fatality devastanti.",
+			},
+		],
+		"status": "ACTIVE",
+		"selectable_in_prologue": true,
+		"unlocked_in_roster": true,
+		"is_alternate_form_of": "",
+		"move_speed": 6.6,
+		"jump_velocity": 9.3,
+	},
+	"manuelito": {
+		"id": "manuelito",
+		"name": "Manuelito El Cabron",
+		"slot_key": "4",
+		"role": "Occultista / Control",
+		"archetype": "Sigilli & Rune Demoniache",
+		"accent_color": Color("#4da8ff"),
+		"stats": {"atk": 4, "def": 3, "st": 4},
+		"ability_name": "Sigillo Occulto",
+		"ability_hint": "[F] Onda runica: rivela sigilli nascosti & console",
+		"signature_move": "Sigillo di Compressione / Rune Blast",
+		"bio": "Cappa nera, occhi bianchi e teschio di capra alla cintura. Percepisce le anomalie Dreamcore e attiva i terminali corrotti della SlaughterHouse con rune blu e demoniache.",
+		"fighting_styles": [
+			"Sigillo di Compressione (Occultismo Runico)",
+			"Rune Blast & Controllo Area",
+			"Satanic Finisher / Mosse Demoniache",
+			"Axe Swing & Proiezioni Ambientali",
+		],
+		"combo_notation": "[□] → [△] → [□] → [+L2] (Rune Blast)",
+		"movelist": [
+			{"title": "Occult Chain (+L2)", "notation": "[□] → [△] → [□] → [+L2] Rune Blast", "note": "Onda runica che estende la catena a distanza."},
+			{"title": "Sigillo di Compressione", "notation": "[R1] + [△] • [L2] + [R2] + [×] Demoniaca", "note": "Compressione dell'area e rilascio cremisi."},
+		],
+		"alternate_forms": [
+			{
+				"id": "manuelito_demon",
+				"name": "Manuelito (Forma Demoniaca)",
+				"tag": "RISVEGLIO",
+				"styles": ["Arti Demoniache", "Grimorio Rosso", "Sigillo di Compressione"],
+				"description": "Spiega ali nere, occhi cremisi e grimorio fluttuante per scatenare i sigilli proibiti.",
+			},
+		],
+		"status": "ACTIVE",
+		"selectable_in_prologue": true,
+		"unlocked_in_roster": true,
+		"is_alternate_form_of": "",
+		"move_speed": 6.3,
+		"jump_velocity": 9.0,
+	},
+	"sonny_sawjer": {
+		"id": "sonny_sawjer",
+		"name": "Sonny Sawjer",
+		"slot_key": "",
+		"role": "Forma Alternativa (Nastysean)",
+		"archetype": "Horror / Splatter Chainsaw",
+		"accent_color": Color("#ff2b4a"),
+		"stats": {"atk": 5, "def": 3, "st": 4},
+		"ability_name": "Sawjer Combo",
+		"ability_hint": "Selezionabile fuori partita come personaggio separato",
+		"signature_move": "Chainsaw Fatality / Sawjer Combo",
+		"bio": "Alter-ego oscuro e feroce di Nastysean. Sorriso seghettato, occhi rossi, motosega arancione e combo body-horror. Nel gioco è un vero slot separato del roster fuori dal Prologo.",
+		"fighting_styles": [
+			"Stile Sawjer / Chainsawman",
+			"Kid Buu (Elasticità Horror)",
+			"Alex Mercer (Prototype — Tentacoli)",
+			"Rufy (One Piece)",
+			"Karate Stile Mishima & Kyokushin",
+			"Judo / Muay Thai / Boxe / Kick boxing",
+		],
+		"combo_notation": "[R1] Chainsaw Rush → Sawjer Combo (45 HIT)",
+		"movelist": [
+			{"title": "Chainsaw Rush", "notation": "[R1] → [□] → [△] (Hold)", "note": "Carica frontale con lama rotante arancione."},
+			{"title": "Sawjer Combo (45 HIT)", "notation": "[L2] + [R2] → Tentacle Finisher", "note": "Raffica body-horror ispirata allo Stadio Finale."},
+		],
+		"alternate_forms": [
+			{
+				"id": "sonny_risveglio",
+				"name": "Sonny Sawjer (Risveglio)",
+				"tag": "TENTACOLI",
+				"styles": ["Stile Sawjer / Chainsawman", "Kid Buu / Tentacoli"],
+				"description": "Fauci estensibili e lingue tentacolari body-horror con Sawjer Combo da 45 colpi.",
+			},
+			{
+				"id": "sonny_final",
+				"name": "Sonny Sawjer (Stadio Finale)",
+				"tag": "STADIO FINALE",
+				"styles": ["Alex Mercer (Prototype)", "Stile Sawjer / Chainsawman", "Tentacoli Biomeccanici"],
+				"description": "Torace squarciato da fauci viventi e motosega insanguinata: il picco horror del personaggio.",
+			},
+		],
+		"status": "ALT_FORM",
+		"selectable_in_prologue": false,
+		"unlocked_in_roster": true,
+		"is_alternate_form_of": "nastysean",
+		"move_speed": 7.2,
+		"jump_velocity": 10.0,
+	},
+	"slaughter_05": {
+		"id": "slaughter_05",
+		"name": "Slaughter-Boy #05",
+		"slot_key": "",
+		"role": "Slot Riservato",
+		"archetype": "Dati Criptati",
+		"accent_color": Color("#567058"),
+		"stats": {},
+		"ability_name": "TBD",
+		"ability_hint": "In arrivo nei prossimi aggiornamenti",
+		"signature_move": "TBD",
+		"bio": "Quinto sopravvissuto del Bunker Slug. File FBI ancora sigillato.",
+		"fighting_styles": [],
+		"combo_notation": "TBD",
+		"movelist": [],
+		"alternate_forms": [],
+		"status": "COMING_SOON",
+		"selectable_in_prologue": false,
+		"unlocked_in_roster": false,
+		"is_alternate_form_of": "",
+		"move_speed": 6.0,
+		"jump_velocity": 9.0,
+	},
+	"slaughter_06": {
+		"id": "slaughter_06",
+		"name": "Slaughter-Boy #06",
+		"slot_key": "",
+		"role": "Slot Riservato",
+		"archetype": "Dati Criptati",
+		"accent_color": Color("#567058"),
+		"stats": {},
+		"ability_name": "TBD",
+		"ability_hint": "In arrivo nei prossimi aggiornamenti",
+		"signature_move": "TBD",
+		"bio": "Sesto sopravvissuto del Bunker Slug. File FBI ancora sigillato.",
+		"fighting_styles": [],
+		"combo_notation": "TBD",
+		"movelist": [],
+		"alternate_forms": [],
+		"status": "COMING_SOON",
+		"selectable_in_prologue": false,
+		"unlocked_in_roster": false,
+		"is_alternate_form_of": "",
+		"move_speed": 6.0,
+		"jump_velocity": 9.0,
+	},
+	"slaughter_07": {
+		"id": "slaughter_07",
+		"name": "Slaughter-Boy #07",
+		"slot_key": "",
+		"role": "Slot Riservato",
+		"archetype": "Dati Criptati",
+		"accent_color": Color("#567058"),
+		"stats": {},
+		"ability_name": "TBD",
+		"ability_hint": "In arrivo nei prossimi aggiornamenti",
+		"signature_move": "TBD",
+		"bio": "Settimo sopravvissuto del Bunker Slug. File FBI ancora sigillato.",
+		"fighting_styles": [],
+		"combo_notation": "TBD",
+		"movelist": [],
+		"alternate_forms": [],
+		"status": "COMING_SOON",
+		"selectable_in_prologue": false,
+		"unlocked_in_roster": false,
+		"is_alternate_form_of": "",
+		"move_speed": 6.0,
+		"jump_velocity": 9.0,
+	},
+}
+
+const TOURNAMENT_GUESTS: Array[Dictionary] = [
+	{
+		"id": "vecchio_mihay",
+		"name": "Vecchio Mihay",
+		"role": "Guardiano — Owl Cave Arena",
+		"description": "Maestro anziano armato di bastone nella caverna dei gufi: avvistato in scontro diretto contro Sonny Sawjer.",
+	},
+	{
+		"id": "dog_brawler",
+		"name": "Brawler & Mastino",
+		"role": "Coppia Pesante da Strada",
+		"description": "Combattente fasciato con sigaro in bocca accompagnato da un mastino mutato dalle spore della SlaughterHouse.",
+	},
+	{
+		"id": "bat_samurai",
+		"name": "Samurai Oscuro (Bat-Ronin)",
+		"role": "Guerriero Corazzato",
+		"description": "Armatura scura, ali di pipistrello e teschio sotto il cappello conico da samurai.",
+	},
+	{
+		"id": "scarecrow_fighter",
+		"name": "Spaventapasseri Slaughterhouse",
+		"role": "Icona / Boss del Roster",
+		"description": "Aura verde radioattiva e sorriso demoniaco ispirato al ciondolo Slaughterhouse Records Empire.",
+	},
+	{
+		"id": "street_white",
+		"name": "Street Fighter #01",
+		"role": "Sfidante Urbano",
+		"description": "Brawler in canotta bianca e jeans larghi con pettine afro, agile nelle combo ravvicinate.",
+	},
+]
+
+const ARENAS: Array[Dictionary] = [
+	{
+		"id": "owl_cave_arena",
+		"name": "OWL CAVE ARENA",
+		"subtitle": "Caverna dei Gufi — Torneo Shadow Slug",
+		"accent": Color("#ff9b42"),
+		"lore": "Antico ring circolare inciso di rune sotto due statue di gufi giganti illuminate da torce. Teatro dello scontro tra Sonny Sawjer e Vecchio Mihay.",
+		"stage_feature": "Ring ottagonale con incisi runici e muri in pietra.",
+	},
+	{
+		"id": "night_garden",
+		"name": "STAGE: NIGHT GARDEN",
+		"subtitle": "Giardino Notturno — Lampione & Panchina",
+		"accent": Color("#ffb347"),
+		"lore": "La location iconica delle schede statistiche dei Slaughter-boy: cielo stellato, vegetazione selvatica, panchina in legno e lampione arancione solitario.",
+		"stage_feature": "Mood Dreamcore / Twin Peaks con illuminazione calda artificiale.",
+	},
+	{
+		"id": "moonlit_clearing",
+		"name": "MOONLIT CLEARING",
+		"subtitle": "Radura al Chiaro di Luna",
+		"accent": Color("#88b8ff"),
+		"lore": "Radura boschiva recintata da pali di legno e segnali stradali di divieto sotto una luna piena monumentale.",
+		"stage_feature": "Spazio aperto circolare adatto a zoner e wall-bounce sul perimetro.",
+	},
+	{
+		"id": "night_courtyard",
+		"name": "NIGHT VILLAGE RING",
+		"subtitle": "Cortile Notturno del Villaggio",
+		"accent": Color("#75d9a8"),
+		"lore": "Pedana circolare in pietra accanto a una tettoia in lamiera e a una casa isolata illuminata nella notte.",
+		"stage_feature": "Piattaforma rialzata stile Tekken classico con fondale suburbano.",
+	},
+	{
+		"id": "griglia_blu",
+		"name": "GRIGLIA BLU // MOKUJIN-X",
+		"subtitle": "Sala Simulazione Virtuale (Giocabile ora!)",
+		"accent": Color("#29a3ff"),
+		"lore": "L'arena neon blu del Bunker Slug dedicata alle combo e al test del manichino infetto Mokujin-X.",
+		"stage_feature": "Attualmente esplorabile nel Settore 3 dello Story Mode!",
+	},
+]
+
+const DOSSIERS: Array[Dictionary] = [
+	{
+		"id": "slug_bunker_protocol",
+		"code": "FILE #00-A",
+		"title": "SLUG BUNKER PROTOCOL",
+		"classification": "TOP SECRET",
+		"sector": "Settore 1 — Studio Slaughterhouse Records",
+		"summary": "Direttiva d'emergenza che ha isolato i 7 rapper sotto la valle innevata.",
+		"body": [
+			"DATA: [REDATTO] — Livello di radiazione in superficie: CRITICO.",
+			"Il Bunker Slug non è un rifugio civile: le fondamenta risultano precedenti all'inverno nucleare e recano il sigillo dello spaventapasseri \"Slaughterhouse Records Empire\".",
+			"Solo quattro segnali biometrici risultano svegli al piano -2: Nastysean, SansQlv, Aledez e Manuelito El Cabron. Gli altri tre loculi risultano ancora in stasi.",
+			"NOTA DI CAMPO: Evitare la porta rossa nel corridoio Ovest finché l'autorizzazione non viene sbloccata.",
+		],
+	},
+	{
+		"id": "slaughterhouse_research",
+		"code": "FILE #00-B",
+		"title": "SLAUGHTERHOUSE RESEARCH FILES",
+		"classification": "CLASSIFIED",
+		"sector": "Settore 2 — Passerella Generatori Est",
+		"summary": "Registrazione parziale sugli accordi tra Corporazioni e strutture sotterranee.",
+		"body": [
+			"Le Corporazioni hanno sfruttato il blackout post-nucleare per testare organismi ibridi nei sotterranei della SlaughterHouse.",
+			"Un testimone segnala la presenza di una figura identica a Nastysean armata di motosega: nome in codice \"SONNY SAWJER\".",
+			"Se vedete un lampione arancione acceso in mezzo alla bufera, non spegnetelo: funge da faro di sintonizzazione per l'Airlock.",
+		],
+	},
+	{
+		"id": "project_shadow_slug",
+		"code": "FILE #00-C",
+		"title": "PROJECT SHADOW SLUG",
+		"classification": "EYES ONLY",
+		"sector": "Settore 2 — Console Occulta",
+		"summary": "Frammento recuperato tramite Sigillo di Compressione.",
+		"body": [
+			"TRASCRIZIONE AUDIO DISTORTA: \"...i gufi non sono ciò che sembrano, e nemmeno il torneo lo è...\"",
+			"L'Antico Torneo Shadow Slug non mette in palio la libertà, ma il diritto di aprire la [Stanza Chiusa].",
+			"Le rune tracciate sul cemento rispondono solo alla frequenza del sangue o della magia di Manuelito.",
+		],
+	},
+	{
+		"id": "mokujin_x",
+		"code": "FILE #00-D",
+		"title": "TOP SECRET: MOKUJIN-X",
+		"classification": "TOP SECRET",
+		"sector": "Settore 3 — Sala Simulazione Griglia Blu",
+		"summary": "Rapporto sull'unità da addestramento infetta.",
+		"body": [
+			"Modello originale: manichino ligneo arcade per simulazioni 1v1.",
+			"ANOMALIA: esposto alle spore della SlaughterHouse, il legno ha sviluppato tessuto organico e un occhio senziente sulla spalla sinistra.",
+			"Ricorda ogni combo subita. Non smette mai di fissare il giocatore attraverso lo schermo.",
+		],
+	},
+	{
+		"id": "shadowslug_owl_cave",
+		"code": "FILE #00-E",
+		"title": "DINASTIA SHADOWSLUG & OWL CAVE",
+		"classification": "TOP SECRET",
+		"sector": "Ingresso Settore 3 — Archivio Torneo",
+		"summary": "Appunti sulle forme Shadow-grip, Katana-grip e sullo scontro nella caverna dei gufi.",
+		"body": [
+			"L'Antico Albero delle arti marziali della dinastia ShadowSlug si dirama in stance distinte: Shadow-grip (Shaolin silenzioso) e Katana-grip (Samurai Booshido).",
+			"Avvistamento confermato presso la OWL CAVE ARENA: il guardiano anziano \"Vecchio Mihay\" affronta Sonny Sawjer su una pedana circondata da statue di gufi.",
+			"Le sequenze tecniche catalogate per ciascun lottatore sono consultabili nel Terminale della Griglia Blu [V] e nella scheda Torneo.",
+		],
+	},
+]
+
+const INTRO_DIALOGUE: Array[Dictionary] = [
+	{
+		"speaker": "Nastysean",
+		"tone": "normal",
+		"text": "Yo... che botta. Il generatore principale è giù e fuori c'è ancora l'inverno nucleare.",
+	},
+	{
+		"speaker": "SansQlv",
+		"tone": "normal",
+		"text": "La porta Nord è bloccata da una cassa rinforzata. Passami davanti [2] e la sfondo io [F].",
+	},
+	{
+		"speaker": "Aledez",
+		"tone": "normal",
+		"text": "Ottimo. Io copro la distanza con il colpo al plasma [3]+[F], e Manuelito [4] legge quella roba strana sui muri.",
+	},
+	{
+		"speaker": "TERMINALE SLUG",
+		"tone": "system",
+		"text": "OBIETTIVO: Attiva i 3 Relay nel Settore Generatori per sbloccare l'Airlock. Visita la Sala Griglia Blu per testare Mokujin-X.",
+	},
+]
+
+const STANZA_CHIUSA_WHISPER: Array[Dictionary] = [
+	{
+		"speaker": "[STANZA CHIUSA]",
+		"tone": "dreamcore",
+		"text": "...Non è ancora il momento di entrare. Il nastro gira al contrario...",
+	},
+	{
+		"speaker": "Manuelito El Cabron",
+		"tone": "dreamcore",
+		"text": "Questa porta non è fatta di acciaio. Respira.",
+	},
+]
+
+const CRATE_CLEARED_LINE: Array[Dictionary] = [
+	{
+		"speaker": "SansQlv",
+		"tone": "normal",
+		"text": "Pulito. Cassa sbriciolata — il Settore Generatori è aperto.",
+	},
+]
+
+const RELAY_COMPLETE_LINE: Array[Dictionary] = [
+	{
+		"speaker": "TERMINALE SLUG",
+		"tone": "alert",
+		"text": "3/3 RELAY ATTIVI. Sblocco idraulico dell'Airlock Nord completato. Superficie accessibile.",
+	},
+]
+
+const KARMA_CHOICES: Array[Dictionary] = [
+	{
+		"id": "pure",
+		"label": "Accendi il segnale di soccorso",
+		"delta": 1,
+		"karma_label": "Pure",
+		"subtitle": "Karma +1 (Puro) • Condividi le coordinate del Bunker con eventuali sopravvissuti.",
+		"outcome": "Il lampione arancione pulsa più forte nella neve. In lontananza una finestra della SlaughterHouse si spegne.",
+	},
+	{
+		"id": "normal",
+		"label": "Osserva in silenzio e registra",
+		"delta": 0,
+		"karma_label": "Normal",
+		"subtitle": "Karma Neutro (Normal) • Compila il Dossier FBI e mantieni il protocollo segreto.",
+		"outcome": "Il vento copre le impronte mentre annoti le coordinate nel terminale Id|me. La neve non smette di cadere.",
+	},
+	{
+		"id": "slaughter",
+		"label": "Sovraccarica il faro verso la SlaughterHouse",
+		"delta": -1,
+		"karma_label": "Slaughter",
+		"subtitle": "Karma -1 (Slaughter) • Attira i mostri allo scoperto: lascia che il caos cominci.",
+		"outcome": "Una scarica cremisi lacera la nebbia. Qualcosa di antico si muove dentro la SlaughterHouse... e Nastysean sorride nel buio.",
+	},
+]
+
+const TROPHIES: Array[Dictionary] = [
+	{"id": "first_step", "name": "PROTOCOL: AWAKE", "desc": "Avvia il Prologo FILE #00 nel Bunker Slug."},
+	{"id": "crate_smash", "name": "BONE BREAKER", "desc": "Sfonda la cassa rinforzata del Settore 1 con SansQlv."},
+	{"id": "red_room_whisper", "name": "THE OWLS LISTEN", "desc": "Ispeziona la porta [Stanza Chiusa] nell'alcova rossa."},
+	{"id": "fatality_mokujin", "name": "BRUTAL // MOKUJIN-X", "desc": "Infliggi una combo da 5+ colpi o una Fatality a Mokujin-X."},
+	{"id": "all_relays", "name": "GRID ONLINE", "desc": "Attiva tutti e 3 i Relay del Settore Generatori."},
+	{"id": "all_dossiers", "name": "FBI ARCHIVIST", "desc": "Recupera tutti i 5 Dossier classificati del Bunker."},
+	{"id": "prologue_clear", "name": "WINTER PROTOCOL", "desc": "Completa il Prologo e ottieni RANK: LV. 1."},
+]
+
+func get_character(id: String) -> Dictionary:
+	return CHARACTERS.get(id, {})
+
+func get_dossier(id: String) -> Dictionary:
+	for d in DOSSIERS:
+		if d.get("id", "") == id:
+			return d
+	return {}
+
+func get_trophy(id: String) -> Dictionary:
+	for t in TROPHIES:
+		if t.get("id", "") == id:
+			return t
+	return {}
