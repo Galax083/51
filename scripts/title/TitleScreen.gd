@@ -1,11 +1,21 @@
 extends Node3D
 
-## Schermata iniziale: Terminale Bunker Slug moderno su scena 3D Forward+ PBR
-## con nebbia volumetrica, illuminazione drammatica verde/rossa e turntable 3D nel roster.
+## Schermata iniziale: Terminale Bunker Slug moderno su scena 3D Forward+ PBR (v0.6 unificata).
+## Integra TitleKeyArt, RosterBackdrop, card/ritratti HD dei lottatori accanto al turntable 3D,
+## Jukebox Audio Terminal, toggle Auto-Cam, Punti Combo / Combo Sbloccate in Id|me
+## e movelist 4-tasti con prompt adattivi InputPromptManager.
 
 const STORY_SCENE_PATH := "res://scenes/story/bunker_prologue.tscn"
 const HUB_SCENE_PATH := "res://scenes/open_world/nuovo_mondo.tscn"
 const TOURNAMENT_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
+
+const FIGHTER_CARDS := {
+	"nastysean": "res://assets/ui/portrait_nastysean.jpg",
+	"sansqlv": "res://assets/ui/portrait_sansqlv.jpg",
+	"aledez": "res://assets/ui/card_aledez.jpg",
+	"manuelito": "res://assets/ui/card_manuelito.jpg",
+	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
+}
 
 var _env: Environment
 var _camera: Camera3D
@@ -15,6 +25,7 @@ var _time_acc: float = 0.0
 
 var _ui_root: Control
 var _modal_layer: Control
+var _modal_backdrop: TextureRect
 var _modal_title: Label
 var _modal_body: VBoxContainer
 var _modal_container: PanelContainer
@@ -50,7 +61,7 @@ func _process(delta: float) -> void:
 		_green_light.light_energy = 5.4 + sin(_time_acc * 5.2) * 0.35 + (0.0 if fmod(_time_acc, 4.7) > 0.08 else -1.8)
 	if _preview_rig and is_instance_valid(_preview_rig):
 		_preview_rig.rotation.y += delta * 0.55
-		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc)
+		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, "boxer", 0.5, delta)
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
@@ -77,7 +88,6 @@ func _build_3d_backdrop() -> void:
 	_camera.position = Vector3(0.0, 2.0, 5.2)
 	add_child(_camera)
 
-	# Pavimento in cemento umido riflettente
 	var floor_mi := MeshInstance3D.new()
 	floor_mi.name = "BunkerFloor"
 	var floor_mesh := BoxMesh.new()
@@ -87,7 +97,6 @@ func _build_3d_backdrop() -> void:
 	floor_mi.material_override = CharacterModelBuilder.make_pbr_mat(Color("#121916"), 0.28, 0.14, false, Color.BLACK, 0.0, false, true)
 	add_child(floor_mi)
 
-	# Muri e pilastri moderni in cemento/acciaio
 	var wall_mat := CharacterModelBuilder.make_pbr_mat(Color("#18201c"), 0.68, 0.08, false, Color.BLACK, 0.0, false, true)
 	var steel_mat := CharacterModelBuilder.make_pbr_mat(Color("#2a3430"), 0.36, 0.82, false)
 	for side in [-1.0, 1.0]:
@@ -107,7 +116,6 @@ func _build_3d_backdrop() -> void:
 			pillar.material_override = steel_mat
 			add_child(pillar)
 
-	# Soffitto
 	var ceil_mi := MeshInstance3D.new()
 	var cm := BoxMesh.new()
 	cm.size = Vector3(14.0, 0.3, 28.0)
@@ -116,7 +124,6 @@ func _build_3d_backdrop() -> void:
 	ceil_mi.material_override = wall_mat
 	add_child(ceil_mi)
 
-	# Porta rossa Dreamcore in fondo al corridoio
 	var red_door_mat := CharacterModelBuilder.make_pbr_mat(Color("#36070d"), 0.35, 0.25, false, Color("#ff1e3a"), 1.8)
 	var red_door := MeshInstance3D.new()
 	var dm := BoxMesh.new()
@@ -126,7 +133,6 @@ func _build_3d_backdrop() -> void:
 	red_door.material_override = red_door_mat
 	add_child(red_door)
 
-	# Emblema 3D fluttuante stilizzato (SlaughterHouse Monolith)
 	_emblem_pivot = Node3D.new()
 	_emblem_pivot.name = "EmblemPivot"
 	_emblem_pivot.position = Vector3(2.35, 1.95, -4.6)
@@ -161,7 +167,6 @@ func _build_3d_backdrop() -> void:
 		eye.material_override = red_mat
 		_emblem_pivot.add_child(eye)
 
-	# Luci drammatiche Forward+
 	_green_light = SpotLight3D.new()
 	_green_light.position = Vector3(1.8, 5.2, -2.5)
 	_green_light.rotation_degrees = Vector3(-68, 12, 0)
@@ -192,7 +197,6 @@ func _build_ui() -> void:
 	canvas.name = "UiCanvas"
 	add_child(canvas)
 
-	# Sottile vignetta cinematografica moderna (no scanline CRT)
 	_vignette_rect = ColorRect.new()
 	_vignette_rect.name = "VignetteOverlay"
 	_vignette_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -202,13 +206,23 @@ func _build_ui() -> void:
 	_vignette_rect.material = vmat
 	canvas.add_child(_vignette_rect)
 
+	if ResourceLoader.exists("res://assets/ui/title_keyart.jpg"):
+		var ka := TextureRect.new()
+		ka.name = "TitleKeyArt"
+		ka.texture = load("res://assets/ui/title_keyart.jpg")
+		ka.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ka.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ka.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ka.modulate = Color(1, 1, 1, 0.24)
+		ka.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		canvas.add_child(ka)
+
 	_ui_root = Control.new()
 	_ui_root.name = "UiRoot"
 	_ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui_root.theme = UiThemeFactory.create_terminal_theme()
 	canvas.add_child(_ui_root)
 
-	# Pannello sinistro con titolo e 7 voci di menu ufficiali
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 48)
@@ -227,7 +241,7 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.5"
+	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.6"
 	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
@@ -249,27 +263,55 @@ func _build_ui() -> void:
 	sep.custom_minimum_size = Vector2(420, 2)
 	left_col.add_child(sep)
 
+	var top_right_hud := VBoxContainer.new()
+	top_right_hud.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	top_right_hud.offset_left = -310
+	top_right_hud.offset_right = 0
+	top_right_hud.offset_top = 0
+	top_right_hud.offset_bottom = 96
+	top_right_hud.add_theme_constant_override("separation", 6)
+	top_right_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(top_right_hud)
+
+	var bar_a := UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(290, 18))
+	bar_a.ratio = 0.68
+	top_right_hud.add_child(bar_a)
+
+	var bar_b := UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT_SOFT, Vector2(290, 18))
+	bar_b.ratio = 0.52
+	top_right_hud.add_child(bar_b)
+
+	var tr_tag_row := HBoxContainer.new()
+	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
+	top_right_hud.add_child(tr_tag_row)
+	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // TOP SECRET"))
+
+	var menu_frame := PanelContainer.new()
+	menu_frame.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color(0.018, 0.048, 0.024, 0.88), 2))
+	left_col.add_child(menu_frame)
+	UiThemeFactory.add_corner_brackets(menu_frame, UiThemeFactory.COL_ACCENT, 18.0, 2.8)
+
 	var menu_box := VBoxContainer.new()
 	menu_box.name = "MainMenuButtons"
-	menu_box.add_theme_constant_override("separation", 8)
-	left_col.add_child(menu_box)
+	menu_box.add_theme_constant_override("separation", 6)
+	menu_frame.add_child(menu_box)
 
 	var items := [
-		{"label": "~Nuovo Mondo~  [HUB 3D]", "cb": Callable(self, "_start_nuovo_mondo"), "accent": true},
-		{"label": "Story Mode  [FILE #00]", "cb": Callable(self, "_start_story_mode"), "accent": true},
-		{"label": "Antico torneo Shadow Slug  [1v1]", "cb": Callable(self, "_open_tournament_modal"), "accent": true},
-		{"label": "[Stanza Chiusa]", "cb": Callable(self, "_open_locked_room_modal"), "danger": true},
-		{"label": "Minigame online", "cb": Callable(self, "_open_roadmap_modal").bind("Minigame online", "Modalità party multiplayer via GodotSteam P2P Lobby: Demolition Derby, Nuclear Motocross, Riot Survival.")},
-		{"label": "Album, trofei, e altra roba da collezione", "cb": Callable(self, "_open_album_modal")},
-		{"label": "Impostazioni", "cb": Callable(self, "_open_settings_modal")},
+		{"label": "•  ~Nuovo Mondo~  [HUB 3D]", "cb": Callable(self, "_start_nuovo_mondo"), "accent": true},
+		{"label": "•  Story Mode  [FILE #00]", "cb": Callable(self, "_start_story_mode"), "accent": true},
+		{"label": "•  Antico torneo Shadow Slug  [1v1]", "cb": Callable(self, "_open_tournament_modal"), "accent": true},
+		{"label": "•  [Stanza Chiusa]", "cb": Callable(self, "_open_locked_room_modal"), "danger": true},
+		{"label": "•  Minigame online", "cb": Callable(self, "_open_roadmap_modal").bind("Minigame online", "Modalità party multiplayer via GodotSteam P2P Lobby: Demolition Derby, Nuclear Motocross, Riot Survival.")},
+		{"label": "•  Album, trofei, e altra roba da collezione", "cb": Callable(self, "_open_album_modal")},
+		{"label": "•  Impostazioni", "cb": Callable(self, "_open_settings_modal")},
 	]
 	for item in items:
 		var btn := Button.new()
 		btn.text = item["label"]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(450, 44)
+		btn.custom_minimum_size = Vector2(450, 42)
 		if item.get("accent", false):
-			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.24, 0.13, 0.94), 2))
+			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT_DIM, Color(0.035, 0.11, 0.048, 0.86), 1))
 		elif item.get("danger", false):
 			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.18, 0.04, 0.06, 0.88), 1))
 			btn.add_theme_color_override("font_color", Color("#ff8a9b"))
@@ -279,7 +321,6 @@ func _build_ui() -> void:
 		)
 		menu_box.add_child(btn)
 
-	# Badge • Id|me in basso a destra
 	_id_badge_btn = Button.new()
 	_id_badge_btn.name = "IdMeButton"
 	_id_badge_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -292,6 +333,7 @@ func _build_ui() -> void:
 		_open_id_me_modal()
 	)
 	layout.add_child(_id_badge_btn)
+	UiThemeFactory.add_corner_brackets(_id_badge_btn, UiThemeFactory.COL_ACCENT, 12.0, 2.0)
 
 	var steam_lbl := Label.new()
 	steam_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -302,7 +344,6 @@ func _build_ui() -> void:
 	steam_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	layout.add_child(steam_lbl)
 
-	# Layer Modale condiviso
 	_modal_layer = Control.new()
 	_modal_layer.name = "ModalLayer"
 	_modal_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -310,18 +351,31 @@ func _build_ui() -> void:
 	_ui_root.add_child(_modal_layer)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.68)
+	dim.color = Color(0.0, 0.0, 0.0, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_modal_layer.add_child(dim)
 
+	_modal_backdrop = TextureRect.new()
+	_modal_backdrop.name = "RosterBackdrop"
+	_modal_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_modal_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_modal_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_modal_backdrop.modulate = Color(1, 1, 1, 0.22)
+	_modal_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_modal_backdrop.visible = false
+	if ResourceLoader.exists("res://assets/ui/roster_backdrop.jpg"):
+		_modal_backdrop.texture = load("res://assets/ui/roster_backdrop.jpg")
+	_modal_layer.add_child(_modal_backdrop)
+
 	_modal_container = PanelContainer.new()
 	_modal_container.set_anchors_preset(Control.PRESET_CENTER)
-	_modal_container.offset_left = -520
-	_modal_container.offset_right = 520
-	_modal_container.offset_top = -305
-	_modal_container.offset_bottom = 305
+	_modal_container.offset_left = -540
+	_modal_container.offset_right = 540
+	_modal_container.offset_top = -310
+	_modal_container.offset_bottom = 310
 	_modal_container.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
 	_modal_layer.add_child(_modal_container)
+	UiThemeFactory.add_corner_brackets(_modal_container, UiThemeFactory.COL_ACCENT, 20.0, 2.8)
 
 	var m_vbox := VBoxContainer.new()
 	m_vbox.add_theme_constant_override("separation", 12)
@@ -364,13 +418,17 @@ func _clear_modal_body() -> void:
 	for c in _modal_body.get_children():
 		c.queue_free()
 
-func _show_modal(title_text: String) -> void:
+func _show_modal(title_text: String, show_roster_bg: bool = false) -> void:
 	_modal_title.text = title_text
+	if _modal_backdrop:
+		_modal_backdrop.visible = show_roster_bg and _modal_backdrop.texture != null
 	_modal_layer.visible = true
 
 func _close_modal() -> void:
 	AudioManager.play_sfx("ui_beep")
 	_clear_modal_body()
+	if _modal_backdrop:
+		_modal_backdrop.visible = false
 	_modal_layer.visible = false
 
 func _start_story_mode() -> void:
@@ -436,11 +494,13 @@ func _open_id_me_modal() -> void:
 
 	var stats := Label.new()
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats.text = "RANK: %s\nKARMA: %s (%d)\nMAX COMBO: %d\nSCONTRI TORNEO VINTI: %d\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s" % [
+	stats.text = "RANK: %s\nKARMA: %s (%d)\nMAX COMBO: %d\nPUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\nSCONTRI TORNEO VINTI: %d\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s" % [
 		GameState.rank,
 		GameState.karma_label,
 		GameState.karma_value,
 		GameState.max_combo,
+		GameState.combo_points,
+		GameState.unlocked_combos.size(),
 		GameState.tournament_wins,
 		GameState.beacons_activated.size(),
 		GameState.dossiers_found.size(),
@@ -456,6 +516,7 @@ func _open_settings_modal() -> void:
 	_show_modal("IMPOSTAZIONI — GRAFICA MODERNA & AUDIO")
 
 	var toggles := [
+		{"key": "auto_camera", "label": "Auto-Cam Fluida (Attiva di default)", "val": GameState.auto_camera},
 		{"key": "bloom_enabled", "label": "HDR Glow / Bloom (Forward+)", "val": GameState.bloom_enabled},
 		{"key": "ssao_enabled", "label": "SSAO (Occlusione Ambientale)", "val": GameState.ssao_enabled},
 		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica", "val": GameState.volumetric_fog_enabled},
@@ -545,6 +606,14 @@ func _open_album_modal(active_tab: String = "dossiers") -> void:
 				l.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if got else UiThemeFactory.COL_MUTED)
 				card.add_child(l)
 		"jukebox":
+			if ResourceLoader.exists("res://assets/ui/jukebox_audio_terminal.png"):
+				var jt := TextureRect.new()
+				jt.name = "JukeboxTerminalBanner"
+				jt.texture = load("res://assets/ui/jukebox_audio_terminal.png")
+				jt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				jt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				jt.custom_minimum_size = Vector2(0, 150)
+				_modal_body.add_child(jt)
 			for track in AudioManager.get_track_list():
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 10)
@@ -580,7 +649,7 @@ func _open_album_modal(active_tab: String = "dossiers") -> void:
 
 func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_clear_modal_body()
-	_show_modal("ANTICO TORNEO SHADOW SLUG — PREVIEW 3D")
+	_show_modal("ANTICO TORNEO SHADOW SLUG — PREVIEW 3D", true)
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
@@ -617,7 +686,6 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 			card.add_child(l)
 		return
 
-	# Tab Roster con live turntable 3D SubViewport
 	var slot_row := HFlowContainer.new()
 	slot_row.add_theme_constant_override("h_separation", 8)
 	slot_row.add_theme_constant_override("v_separation", 6)
@@ -636,7 +704,6 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		slot_row.add_child(btn)
 
 	var sel := GameDatabase.get_character(_selected_roster_id)
-	# Barra scontro 1v1 sempre visibile in alto senza dover scorrere
 	if sel["status"] != "COMING_SOON":
 		var match_box := HBoxContainer.new()
 		match_box.name = "TournamentLaunchBar"
@@ -691,7 +758,6 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	split.add_theme_constant_override("separation", 18)
 	_modal_body.add_child(split)
 
-	# Viewport 3D turntable moderno
 	var vp_frame := PanelContainer.new()
 	vp_frame.custom_minimum_size = Vector2(280, 260)
 	split.add_child(vp_frame)
@@ -741,9 +807,24 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	svp.add_child(_preview_mount)
 	if sel["status"] != "COMING_SOON":
 		_preview_rig = CharacterModelBuilder.build_character(_selected_roster_id, _selected_form_id)
+		_preview_rig.rotation.y = PI
 		_preview_mount.add_child(_preview_rig)
 
-	# Dettagli testuali personaggio + selettore Forma
+	# Card / Ritratto HD del personaggio (v5.1.4)
+	var card_key := _selected_form_id if not _selected_form_id.is_empty() and FIGHTER_CARDS.has(_selected_form_id) else _selected_roster_id
+	if FIGHTER_CARDS.has(card_key) and ResourceLoader.exists(str(FIGHTER_CARDS[card_key])):
+		var cframe := PanelContainer.new()
+		cframe.custom_minimum_size = Vector2(180, 260)
+		split.add_child(cframe)
+		UiThemeFactory.add_corner_brackets(cframe, sel.get("accent_color", UiThemeFactory.COL_ACCENT), 10.0, 2.0)
+		var crect := TextureRect.new()
+		crect.name = "FighterCardPortrait"
+		crect.texture = load(str(FIGHTER_CARDS[card_key]))
+		crect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		crect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		crect.custom_minimum_size = Vector2(164, 244)
+		cframe.add_child(crect)
+
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 8)
@@ -763,9 +844,9 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	var st: Dictionary = sel.get("stats", {})
 	if not st.is_empty():
 		var st_lbl := Label.new()
-		st_lbl.text = "STATS  |  ATK: %d/5   DEF: %d/5   ST: %d/5\nCOMBO BASE: %s\nABILITÀ: %s" % [
+		st_lbl.text = InputPromptManager.format_tokens("STATS  |  ATK: %d/5   DEF: %d/5   ST: %d/5\nCOMBO BASE: %s\nABILITÀ: %s" % [
 			int(st["atk"]), int(st["def"]), int(st["st"]), sel["combo_notation"], sel["ability_name"]
-		]
+		])
 		st_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		info.add_child(st_lbl)
 
@@ -802,16 +883,23 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 
 	if sel["status"] != "COMING_SOON":
 		var mv := CombatDatabase.get_moveset(_selected_roster_id, _selected_form_id)
-		var lchain: Array = mv.get("light_combo", [])
-		var hv: Dictionary = mv.get("heavy", {})
-		var sp: Dictionary = mv.get("special", {})
+		var btns: Dictionary = mv.get("buttons", {})
+		var combos: Dictionary = mv.get("combos", {})
+		var gr: Dictionary = mv.get("grab", {})
+		var sp: Dictionary = mv.get("super", {})
 		var mv_lbl := Label.new()
 		mv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		mv_lbl.add_theme_color_override("font_color", Color("#9be8ff"))
-		var lc_str := " → ".join(lchain.map(func(x): return str(x.get("name", ""))))
-		mv_lbl.text = "COMBO [F]: %s\nPESANTE [K]: %s (%d dmg%s)\nSPECIALE [U / Click dx]: %s (%d dmg%s)" % [
-			lc_str,
-			str(hv.get("name", "")), int(hv.get("dmg", 0)), (" • " + str(hv.get("effect", "")) if not str(hv.get("effect", "")).is_empty() else ""),
-			str(sp.get("name", "")), int(sp.get("dmg", 0)), (" • " + str(sp.get("effect", "")) if not str(sp.get("effect", "")).is_empty() else ""),
-		]
+		var combo_strs: Array[String] = []
+		for ck in combos.keys():
+			combo_strs.append("%s (%s)" % [str(ck), str(combos[ck].get("name", ""))])
+		mv_lbl.text = InputPromptManager.format_tokens("{ATK1}: %s  |  {ATK2}: %s\n{ATK3}: %s  |  {ATK4}: %s\nCOMBO: %s\nPRESA {GRAB}: %s  •  SUPER {SUPER}: %s" % [
+			str(btns.get("1", {}).get("name", "-")),
+			str(btns.get("2", {}).get("name", "-")),
+			str(btns.get("3", {}).get("name", "-")),
+			str(btns.get("4", {}).get("name", "-")),
+			"  •  ".join(combo_strs),
+			str(gr.get("name", "-")),
+			str(sp.get("name", "-")),
+		])
 		info.add_child(mv_lbl)

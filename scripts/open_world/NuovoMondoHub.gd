@@ -1,8 +1,10 @@
 extends Node3D
 
-## Hub 3D aperto ~Nuovo Mondo~ — Valle post-nucleare invernale (180x180m).
-## Contiene: Bunker Slug Hatch (-> Story Mode), Obelisco Shadow Slug (-> Torneo 3D),
-## Buggy corazzato guidabile, 3 Radio-Fari da attivare e la cittadella SlaughterHouse.
+## Hub 3D aperto ~Nuovo Mondo~ — Valle post-nucleare invernale unificata (180x180m, v0.6).
+## Combina terreno ondulato PBR (TerrainBuilder), 2 rampe stunt e ~24 prop fisici
+## distruttibili (InteractivePhysicsProp) con tutti i modelli GLB texturizzati v5.1.4,
+## Poligono // Mokujin-X a Est, Jukebox WAV, collisori solidi su alberi/rocce/edifici,
+## PerimeterMountains MultiMesh, proiettili plasma/runa Overworld e HUD Slug Bunker.
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
 const STORY_SCENE_PATH := "res://scenes/story/bunker_prologue.tscn"
@@ -15,46 +17,85 @@ var _in_vehicle: bool = false
 var _interactables: Array[Dictionary] = []
 var _active_interactable: Dictionary = {}
 var _beacon_beams: Dictionary = {}
+var _projectiles: Array[Dictionary] = []
+var _vfx_list: Array[Dictionary] = []
+var _flicker_lights: Array[Dictionary] = []
 
+var _mokujin_rig: Node3D
+var _mokujin_pos := Vector3(19.0, 0.0, -14.0)
+var _mokujin_hit_timer: float = 0.0
+var _combo_count: int = 0
+var _combo_decay: float = 0.0
+var _time_acc: float = 0.0
+var _last_speed_kmh: int = -1
+
+var _hud_root: Control
+var _active_char_lbl: Label
+var _ability_hint_lbl: Label
+var _points_lbl: Label
+var _device_lbl: Label
 var _status_lbl: Label
+var _beacon_bar: UiThemeFactory.SegmentedBar
+var _energy_bar: UiThemeFactory.SegmentedBar
+var _party_btns: Dictionary = {}
+var _combo_lbl: Label
+var _move_toast_lbl: Label
+var _move_toast_timer: float = 0.0
 var _prompt_panel: PanelContainer
 var _prompt_lbl: Label
 var _speed_lbl: Label
-var _pause_panel: PanelContainer
+var _overlay_layer: Control
+var _overlay_title: Label
+var _overlay_tag: Label
+var _overlay_body: VBoxContainer
+var _overlay_kind: String = ""
 var _paused: bool = false
+var _last_prompt_raw: String = ""
 
 func _ready() -> void:
 	SteamManager.set_rich_presence("~Nuovo Mondo~ — Esplorazione Valle Post-Nucleare")
 	AudioManager.play_music("winter_wind")
 	GameState.settings_changed.connect(_on_settings_changed)
+	if has_node("/root/InputPromptManager"):
+		InputPromptManager.input_device_changed.connect(func(_d: String): _refresh_all_hud())
+	GameState.combo_points_changed.connect(func(_p: int):
+		if _points_lbl:
+			_points_lbl.text = "PT COMBO: %d" % GameState.combo_points
+	)
 
 	_build_world()
 	_spawn_actors()
 	_build_hud()
-	_refresh_status()
+	_refresh_all_hud()
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
 
-func _add_solid_box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> StaticBody3D:
-	var b := StaticBody3D.new()
-	b.name = node_name
-	b.position = pos
-	b.rotation_degrees = rot_deg
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	b.add_child(mi)
+func _add_cylinder_collider(parent: Node3D, node_name: String, pos: Vector3, radius: float, height: float) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	sb.name = node_name
+	sb.position = pos + Vector3(0.0, height * 0.5, 0.0)
+	var col := CollisionShape3D.new()
+	var cs := CylinderShape3D.new()
+	cs.radius = radius
+	cs.height = height
+	col.shape = cs
+	sb.add_child(col)
+	parent.add_child(sb)
+	return sb
+
+func _add_box_collider(parent: Node3D, node_name: String, pos: Vector3, size: Vector3) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	sb.name = node_name
+	sb.position = pos + Vector3(0.0, size.y * 0.5, 0.0)
 	var col := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = size
 	col.shape = bs
-	b.add_child(col)
-	parent.add_child(b)
-	return b
+	sb.add_child(col)
+	parent.add_child(sb)
+	return sb
 
 func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -65,14 +106,30 @@ func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg:
 	parent.add_child(mi)
 	return mi
 
+func _place_prop(prop_name: String, node_name: String, x: float, z: float, scale_val: float = 1.0, yaw_deg: float = 0.0, y_offset: float = 0.0) -> Node3D:
+	var p := CharacterModelBuilder.instantiate_prop(prop_name, Vector3.ONE * scale_val)
+	p.name = node_name
+	p.position = Vector3(x, TerrainBuilder.get_height_at(x, z) + y_offset, z)
+	p.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(p)
+	return p
+
+func _spawn_physics_prop(kind: String, x: float, z: float, y_extra: float = 0.05, scale_val: float = 1.0, yaw_deg: float = 0.0) -> InteractivePhysicsProp:
+	var prop := InteractivePhysicsProp.new()
+	var y := TerrainBuilder.get_height_at(x, z) + y_extra
+	prop.setup(kind, Vector3(x, y, z), scale_val)
+	prop.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(prop)
+	return prop
+
 func _build_world() -> void:
 	_env = CharacterModelBuilder.create_sky_environment(
-		Color("#050a14"),
-		Color("#1e2d3b"),
+		Color("#060c18"),
+		Color("#213444"),
 		Color("#151f28"),
-		0.54,
-		Color("#182b33"),
-		0.0085
+		0.58,
+		Color("#182c36"),
+		0.0072
 	)
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
@@ -80,128 +137,325 @@ func _build_world() -> void:
 	add_child(we)
 
 	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-40, 28, 0)
-	moon.light_color = Color("#b8dcff")
-	moon.light_energy = 1.45
+	moon.rotation_degrees = Vector3(-38, 30, 0)
+	moon.light_color = Color("#c2e0ff")
+	moon.light_energy = 1.65
 	moon.shadow_enabled = true
 	add_child(moon)
 
-	# Terreno innevato 180x180m
-	var snow_mat := CharacterModelBuilder.make_pbr_mat(Color("#cad8e6"), 0.80, 0.0, false, Color("#182633"), 0.08, false, true)
-	_add_solid_box(self, "ValleyFloor", Vector3(180.0, 1.0, 180.0), Vector3(0, -0.5, 0), snow_mat)
+	var rim_fill := DirectionalLight3D.new()
+	rim_fill.rotation_degrees = Vector3(-22, -142, 0)
+	rim_fill.light_color = Color("#39ff6d")
+	rim_fill.light_energy = 0.28
+	rim_fill.shadow_enabled = false
+	add_child(rim_fill)
 
-	# Strada asfaltata ghiacciata verso la SlaughterHouse
-	var road_mat := CharacterModelBuilder.make_pbr_mat(Color("#1f2428"), 0.42, 0.12, false, Color.BLACK, 0.0, false, true)
-	_add_mesh(self, BoxMesh.new(), road_mat, Vector3(0, 0.02, -20.0)).scale = Vector3(8.5, 0.04, 128.0)
+	# Terreno ondulato 180x180m PBR con shader neve/roccia/strada asfaltata
+	var terrain := TerrainBuilder.build_valley_terrain()
+	add_child(terrain)
 
-	# 1. Bunker Slug Surface Hatch (origine Sud)
-	var bunker_mat := CharacterModelBuilder.make_pbr_mat(Color("#2a3630"), 0.44, 0.72, true, Color("#39ff6d"), 0.45)
-	_add_solid_box(self, "BunkerHatch", Vector3(6.8, 2.2, 5.2), Vector3(0.0, 1.1, 18.0), bunker_mat)
+	# Segnaletica stradale tratteggiata e piloni guida verdi lungo l'asse piatto centrale
+	var dash_mat := CharacterModelBuilder.make_pbr_mat(Color("#c4ab4b"), 0.55, 0.05, false, Color("#d4b445"), 0.22)
+	var dash_mesh := BoxMesh.new()
+	dash_mesh.size = Vector3(0.28, 0.05, 3.4)
+	for zi in range(13):
+		var dz := 12.0 - float(zi) * 5.6
+		_add_mesh(self, dash_mesh, dash_mat, Vector3(0.0, TerrainBuilder.get_height_at(0.0, dz) + 0.04, dz))
+
+	var curb_mat := CharacterModelBuilder.make_pbr_mat(Color("#3a4448"), 0.65, 0.1, false, Color.BLACK, 0.0, false, true)
+	var pylon_mat := CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.15, 0.2, false, Color("#39ff6d"), 2.4)
+	var pylon_mesh := CylinderMesh.new()
+	pylon_mesh.top_radius = 0.08
+	pylon_mesh.bottom_radius = 0.11
+	pylon_mesh.height = 1.0
+	for sx in [-4.95, 4.95]:
+		for pz in [6.0, -8.0, -24.0, -40.0, -56.0]:
+			_add_mesh(self, pylon_mesh, pylon_mat, Vector3(sx, TerrainBuilder.get_height_at(sx, pz) + 0.5, pz))
+
+	# 1. Bunker Hatch (Story Mode entrance)
+	var bh_x := 0.0
+	var bh_z := 18.0
+	var bh_y := TerrainBuilder.get_height_at(bh_x, bh_z)
+	_place_prop("bunker_hatch", "BunkerHatch", bh_x, bh_z, 1.0, 180.0)
+	_add_box_collider(self, "BunkerHatchCol", Vector3(bh_x, bh_y, bh_z), Vector3(7.0, 2.4, 5.4))
+	var b_light := OmniLight3D.new()
+	b_light.position = Vector3(bh_x, bh_y + 2.6, bh_z - 3.2)
+	b_light.light_color = Color("#39ff6d")
+	b_light.light_energy = 4.2
+	b_light.omni_range = 14.0
+	add_child(b_light)
 	var hatch_lbl := Label3D.new()
 	hatch_lbl.text = "BUNKER SLUG // STORY MODE"
-	hatch_lbl.position = Vector3(0.0, 3.3, 18.0)
-	hatch_lbl.modulate = Color("#39ff6d")
+	hatch_lbl.position = Vector3(bh_x, bh_y + 3.9, bh_z)
+	hatch_lbl.modulate = Color("#66ff33")
 	hatch_lbl.font_size = 46
 	hatch_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(hatch_lbl)
 	_interactables.append({
 		"id": "bunker_hatch",
-		"pos": Vector3(0.0, 0.0, 14.5),
+		"pos": Vector3(bh_x, bh_y, 14.5),
 		"radius": 4.2,
-		"prompt": "[E] Entra nel Bunker Slug (Story Mode FILE #00)",
+		"prompt": "{INTERACT} Entra nel Bunker Slug (Story Mode FILE #00)",
 		"type": "story",
 	})
 
-	# 2. Obelisco Antico Torneo Shadow Slug (Ovest)
-	var obelisk_mat := CharacterModelBuilder.make_pbr_mat(Color("#2b2320"), 0.56, 0.25, true, Color("#ff8e2b"), 1.2)
-	_add_solid_box(self, "TournamentObelisk", Vector3(2.8, 7.6, 2.8), Vector3(-24.0, 3.8, -6.0), obelisk_mat)
+	# 2. Obelisco Torneo + Statue Gufo
+	var ob_x := -24.0
+	var ob_z := -6.0
+	var ob_y := TerrainBuilder.get_height_at(ob_x, ob_z)
+	_place_prop("tournament_obelisk", "TournamentObelisk", ob_x, ob_z, 1.0, 0.0)
+	_add_box_collider(self, "TournamentObeliskCol", Vector3(ob_x, ob_y, ob_z), Vector3(3.2, 7.2, 3.2))
 	var ob_lbl := Label3D.new()
 	ob_lbl.text = "TORNEO SHADOW SLUG // 1v1"
-	ob_lbl.position = Vector3(-24.0, 8.8, -6.0)
+	ob_lbl.position = Vector3(ob_x, ob_y + 9.2, ob_z)
 	ob_lbl.modulate = Color("#ff9d2e")
 	ob_lbl.font_size = 44
 	ob_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(ob_lbl)
 	var ob_light := OmniLight3D.new()
-	ob_light.position = Vector3(-24.0, 4.2, -3.5)
+	ob_light.position = Vector3(ob_x, ob_y + 4.4, ob_z + 2.8)
 	ob_light.light_color = Color("#ff9433")
-	ob_light.light_energy = 6.5
-	ob_light.omni_range = 18.0
+	ob_light.light_energy = 7.4
+	ob_light.omni_range = 22.0
 	add_child(ob_light)
 	_interactables.append({
 		"id": "tournament_obelisk",
-		"pos": Vector3(-24.0, 0.0, -3.2),
-		"radius": 4.4,
-		"prompt": "[E] Entra nell'Antico Torneo Shadow Slug (1v1)",
+		"pos": Vector3(ob_x, ob_y, -2.5),
+		"radius": 4.6,
+		"prompt": "{INTERACT} Entra nell'Antico Torneo Shadow Slug (1v1)",
 		"type": "tournament",
 	})
 
-	# 3. Cittadella SlaughterHouse all'orizzonte Nord
-	var house_mat := CharacterModelBuilder.make_pbr_mat(Color("#0c1015"), 0.65, 0.25, false)
-	var red_win := CharacterModelBuilder.make_pbr_mat(Color("#ff2442"), 0.1, 0.0, false, Color("#ff2442"), 4.2)
-	_add_solid_box(self, "SlaughterHouseCitadel", Vector3(26.0, 22.0, 12.0), Vector3(0.0, 11.0, -76.0), house_mat)
-	for wx in [-7.0, 0.0, 7.0]:
-		_add_mesh(self, BoxMesh.new(), red_win, Vector3(wx, 14.0, -69.8)).scale = Vector3(1.8, 3.2, 0.18)
+	for os_pos in [Vector2(-29.0, -3.5), Vector2(-19.0, -3.5)]:
+		var oy := TerrainBuilder.get_height_at(os_pos.x, os_pos.y)
+		var owl_p := Vector3(os_pos.x, oy, os_pos.y)
+		_place_prop("owl_statue", "OwlStatue_%d" % int(os_pos.x), os_pos.x, os_pos.y, 0.72, 15.0 if os_pos.x < -24.0 else -15.0)
+		_add_cylinder_collider(self, "OwlCol_%d" % int(os_pos.x), owl_p, 0.9, 3.2)
 
-	# 4. Tre Radio-Fari sparsi nella valle
+	# 3. Lampioni stradali arancioni con coni volumetrici e collisori
+	for ld in [
+		{"pos": Vector2(-5.8, 2.0), "rot": 90.0},
+		{"pos": Vector2(5.8, -16.0), "rot": -90.0},
+		{"pos": Vector2(-5.8, -34.0), "rot": 90.0},
+		{"pos": Vector2(5.8, -52.0), "rot": -90.0},
+		{"pos": Vector2(-14.0, -4.0), "rot": 180.0},
+	]:
+		var lp2: Vector2 = ld["pos"]
+		var ly := TerrainBuilder.get_height_at(lp2.x, lp2.y)
+		var lp := Vector3(lp2.x, ly, lp2.y)
+		_place_prop("street_lamp", "StreetLamp_%d_%d" % [int(lp2.x), int(lp2.y)], lp2.x, lp2.y, 1.0, float(ld["rot"]))
+		_add_cylinder_collider(self, "LampCol_%d_%d" % [int(lp2.x), int(lp2.y)], lp, 0.25, 4.8)
+		CharacterModelBuilder.add_volumetric_cone(self, lp + Vector3(0.0, 5.1, 0.0), Color("#ff9d3b"), 3.2, 5.2, 0.16)
+		var nl := OmniLight3D.new()
+		nl.position = lp + Vector3(0.0, 4.6, 0.0)
+		nl.light_color = Color("#ff9d3b")
+		nl.light_energy = 5.2
+		nl.omni_range = 16.0
+		add_child(nl)
+
+	# 4. Bracieri in pietra tremolanti lungo Obelisco, Poligono e Cittadella
+	var flame_mat := CharacterModelBuilder.make_pbr_mat(Color("#ff8c2e"), 0.1, 0.0, false, Color("#ff6a18"), 4.2)
+	var flame_mesh := SphereMesh.new()
+	flame_mesh.radius = 0.26
+	flame_mesh.height = 0.56
+	for bp2 in [
+		Vector2(-20.2, -0.5), Vector2(-27.8, -0.5),
+		Vector2(-6.2, -64.0), Vector2(6.2, -64.0),
+		Vector2(14.5, -10.0), Vector2(23.5, -10.0),
+	]:
+		var by := TerrainBuilder.get_height_at(bp2.x, bp2.y)
+		var bp := Vector3(bp2.x, by, bp2.y)
+		_place_prop("stone_brazier", "Brazier_%d_%d" % [int(bp2.x), int(bp2.y)], bp2.x, bp2.y, 1.05, 0.0)
+		_add_cylinder_collider(self, "BrazierCol_%d_%d" % [int(bp2.x), int(bp2.y)], bp, 0.52, 1.5)
+		_add_mesh(self, flame_mesh, flame_mat, bp + Vector3(0.0, 1.38, 0.0))
+		var fl := OmniLight3D.new()
+		fl.position = bp + Vector3(0.0, 1.75, 0.0)
+		fl.light_color = Color("#ff7c29")
+		fl.light_energy = 4.0
+		fl.omni_range = 11.0
+		add_child(fl)
+		_flicker_lights.append({"light": fl, "base": 4.0, "phase": bp.x * 0.7 + bp.z * 0.4})
+
+	# 5. Cittadella SlaughterHouse con collisore solido
+	var cit_y := TerrainBuilder.get_height_at(0.0, -78.0)
+	_place_prop("slaughter_citadel", "SlaughterHouseCitadel", 0.0, -78.0, 1.45, 0.0)
+	_add_box_collider(self, "CitadelCol", Vector3(0.0, cit_y, -78.0), Vector3(28.0, 26.0, 16.0))
+	var sh_light := OmniLight3D.new()
+	sh_light.position = Vector3(0.0, cit_y + 12.0, -64.0)
+	sh_light.light_color = Color("#ff2442")
+	sh_light.light_energy = 9.5
+	sh_light.omni_range = 36.0
+	add_child(sh_light)
+
+	# 6. Poligono di combattimento Est // Mokujin-X + Monolite Lista Mosse
+	var mk_y := TerrainBuilder.get_height_at(19.0, -14.0)
+	_mokujin_pos = Vector3(19.0, mk_y, -14.0)
+	var outpost_pad := _add_mesh(self, CylinderMesh.new(), curb_mat, Vector3(19.0, mk_y + 0.04, -14.0))
+	outpost_pad.scale = Vector3(11.0, 0.08, 11.0)
+	_mokujin_rig = CharacterModelBuilder.build_character("mokujin")
+	_mokujin_rig.position = _mokujin_pos
+	add_child(_mokujin_rig)
+	_add_cylinder_collider(self, "MokujinCol", _mokujin_pos, 0.48, 1.85)
+	var mk_lbl := Label3D.new()
+	mk_lbl.text = "POLIGONO // MOKUJIN-X"
+	mk_lbl.position = _mokujin_pos + Vector3(0.0, 2.8, 0.0)
+	mk_lbl.modulate = Color("#5ce1ff")
+	mk_lbl.font_size = 38
+	mk_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(mk_lbl)
+	_interactables.append({
+		"id": "mokujin_hub_hint",
+		"pos": _mokujin_pos,
+		"radius": 4.5,
+		"prompt": "{LIGHT} / {HEAVY} Testa Combo su Mokujin-X  •  {MOVELIST} Lista Mosse",
+		"type": "hint",
+	})
+
+	var tm_y := TerrainBuilder.get_height_at(13.5, -14.0)
+	_place_prop("cyber_monolith", "MovelistMonolith", 13.5, -14.0, 0.58, 0.0)
+	_add_cylinder_collider(self, "MonolithCol", Vector3(13.5, tm_y, -14.0), 0.75, 3.0)
+	_interactables.append({
+		"id": "hub_movelist_term",
+		"pos": Vector3(13.5, tm_y, -14.0),
+		"radius": 3.0,
+		"prompt": "{INTERACT} Apri Lista Mosse & Combo Sbloccabili",
+		"type": "movelist",
+	})
+
+	# Panchina, Console e Jukebox WAV vicino all'ingresso del Bunker
+	var bench_pos := Vector3(-6.8, TerrainBuilder.get_height_at(-6.8, 8.5), 8.5)
+	_place_prop("park_bench", "ParkBench", bench_pos.x, bench_pos.z, 1.0, 90.0)
+	_add_box_collider(self, "BenchCol", bench_pos, Vector3(0.9, 1.0, 2.2))
+
+	var console_pos := Vector3(5.6, TerrainBuilder.get_height_at(5.6, 14.0), 14.0)
+	_place_prop("bunker_console", "BunkerConsole", console_pos.x, console_pos.z, 1.0, -145.0)
+	_add_box_collider(self, "ConsoleCol", console_pos, Vector3(1.8, 1.6, 1.2))
+
+	var juke_pos := Vector3(3.4, TerrainBuilder.get_height_at(3.4, 9.8), 9.8)
+	_place_prop("bunker_jukebox", "BunkerJukebox", juke_pos.x, juke_pos.z, 1.1, -162.0)
+	_add_box_collider(self, "JukeboxCol", juke_pos, Vector3(1.1, 1.9, 0.9))
+	var juke_light := OmniLight3D.new()
+	juke_light.position = juke_pos + Vector3(-0.3, 1.5, -0.8)
+	juke_light.light_color = Color("#39ff6d")
+	juke_light.light_energy = 2.6
+	juke_light.omni_range = 7.5
+	add_child(juke_light)
+	_interactables.append({
+		"id": "hub_jukebox",
+		"pos": juke_pos,
+		"radius": 3.2,
+		"prompt": "{INTERACT} Cambia Traccia Audio (Slug Bunker Jukebox)",
+		"type": "jukebox",
+	})
+
+	# 7. Radio-Fari con collisori solidi
 	var beacon_defs := [
-		{"id": "beacon_east", "pos": Vector3(32.0, 0.0, 6.0), "name": "Radio-Faro Est"},
-		{"id": "beacon_west", "pos": Vector3(-44.0, 0.0, -28.0), "name": "Radio-Faro Ovest"},
-		{"id": "beacon_north", "pos": Vector3(26.0, 0.0, -48.0), "name": "Radio-Faro Nord"},
+		{"id": "beacon_east", "x": 32.0, "z": 6.0, "name": "Radio-Faro Est"},
+		{"id": "beacon_west", "x": -44.0, "z": -28.0, "name": "Radio-Faro Ovest"},
+		{"id": "beacon_north", "x": 26.0, "z": -48.0, "name": "Radio-Faro Nord"},
 	]
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 0.22
+	beam_mesh.bottom_radius = 0.22
+	beam_mesh.height = 46.0
 	for bd in beacon_defs:
 		var bid := str(bd["id"])
-		var bpos: Vector3 = bd["pos"]
+		var bx := float(bd["x"])
+		var bz := float(bd["z"])
+		var by := TerrainBuilder.get_height_at(bx, bz)
+		var bpos := Vector3(bx, by, bz)
 		var active := GameState.beacons_activated.has(bid)
-		var bcol := Color("#39ff6d") if active else Color("#ff2b4a")
-		var pole_mat := CharacterModelBuilder.make_pbr_mat(Color("#2d363a"), 0.32, 0.85, true)
-		_add_solid_box(self, bid + "_Pole", Vector3(0.8, 9.0, 0.8), bpos + Vector3(0, 4.5, 0), pole_mat)
+		var bcol := Color("#66ff33") if active else Color("#ff2b4a")
+		_place_prop("radio_beacon", bid + "_Tower", bx, bz, 1.0, 0.0)
+		_add_cylinder_collider(self, bid + "_Col", bpos, 0.92, 8.5)
 		var beam_mat := CharacterModelBuilder.make_pbr_mat(bcol, 0.1, 0.0, false, bcol, 3.8)
-		var beam_mesh := CylinderMesh.new()
-		beam_mesh.top_radius = 0.22
-		beam_mesh.bottom_radius = 0.22
-		beam_mesh.height = 48.0
-		var beam := _add_mesh(self, beam_mesh, beam_mat, bpos + Vector3(0, 26.0, 0))
+		var beam := _add_mesh(self, beam_mesh, beam_mat, bpos + Vector3(0, 32.0, 0))
 		_beacon_beams[bid] = beam
 		_interactables.append({
 			"id": bid,
 			"pos": bpos,
-			"radius": 4.2,
-			"prompt": "[E] Attiva %s" % str(bd["name"]),
+			"radius": 4.8,
+			"prompt": "{INTERACT} Attiva %s" % str(bd["name"]),
 			"type": "beacon",
 			"beacon_id": bid,
 		})
 
-	# 5. Pilastri autostrada distrutti & foreste di pini innevati
-	var pillar_mat := CharacterModelBuilder.make_pbr_mat(Color("#474d52"), 0.78, 0.05, true, Color.BLACK, 0.0, false, true)
+	# 8. Pilastri in rovina con collisori solidi
 	for px in [-14.0, 14.0]:
 		for pz in [-14.0, -34.0, -54.0]:
-			_add_solid_box(self, "RuinedPillar_%d_%d" % [int(px), int(pz)], Vector3(1.8, 7.2, 1.8), Vector3(px, 3.6, pz), pillar_mat)
+			if px == 14.0 and pz == -14.0:
+				continue
+			var py := TerrainBuilder.get_height_at(px, pz)
+			var ppos := Vector3(px, py, pz)
+			_place_prop("ruined_pillar", "RuinedPillar_%d_%d" % [int(px), int(pz)], px, pz, 1.0, (px + pz) * 7.0)
+			_add_cylinder_collider(self, "PillarCol_%d_%d" % [int(px), int(pz)], ppos, 0.95, 7.0)
 
+	# 9. Due Rampe stunt per il Buggy corazzato
+	add_child(TerrainBuilder.build_stunt_ramp(Vector3(0.0, TerrainBuilder.get_height_at(0.0, -24.0), -24.0), 0.0, 5.8, 9.2, 2.1))
+	add_child(TerrainBuilder.build_stunt_ramp(Vector3(24.0, TerrainBuilder.get_height_at(24.0, -28.0), -28.0), -35.0, 5.4, 8.6, 2.0))
+
+	# 10. ~24 Oggetti fisici interattivi (casse, barili esplosivi, barricate)
+	var prop_layout := [
+		["crate", 3.6, 4.0], ["crate", 3.6, 2.6], ["explosive_barrel", 2.1, 3.3],
+		["crate", -3.4, -2.5], ["explosive_barrel", -2.1, -2.5], ["barricade", 0.0, -9.5],
+		["crate", -2.0, -36.0], ["crate", 0.0, -36.0], ["crate", 2.0, -36.0],
+		["explosive_barrel", -1.0, -37.5], ["explosive_barrel", 1.1, -37.5],
+		["crate", 28.5, 4.5], ["explosive_barrel", 29.8, 4.2], ["crate", 30.2, 6.8],
+		["barricade", 25.0, 8.5],
+		["crate", -19.5, -2.0], ["explosive_barrel", -18.2, -3.2], ["crate", -28.0, -10.0],
+		["explosive_barrel", -40.5, -26.0], ["crate", -41.5, -24.5], ["barricade", -38.0, -29.0],
+		["crate", 22.0, -45.0], ["explosive_barrel", 23.2, -46.2], ["barricade", 0.0, -52.0],
+	]
+	for p in prop_layout:
+		_spawn_physics_prop(str(p[0]), float(p[1]), float(p[2]), 0.05, 1.0, randf_range(-18.0, 18.0))
+
+	# 11. Foreste di 52 pini innevati con collisori solidi sul tronco
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	for i in range(44):
-		var tx := rng.randf_range(-74.0, 74.0)
-		var tz := rng.randf_range(-68.0, 62.0)
-		if absf(tx) < 10.0 and tz > -62.0 and tz < 26.0:
+	for i in range(52):
+		var tx := rng.randf_range(-78.0, 78.0)
+		var tz := rng.randf_range(-70.0, 64.0)
+		if absf(tx) < 10.5 and tz > -64.0 and tz < 26.0:
 			continue
-		if Vector2(tx + 24.0, tz + 6.0).length() < 9.0:
+		if Vector2(tx + 24.0, tz + 6.0).length() < 9.5:
 			continue
-		var hs := rng.randf_range(0.85, 1.55)
-		var pine := CharacterModelBuilder.instantiate_prop("pine_tree", Vector3.ONE * hs)
-		pine.position = Vector3(tx, 0.0, tz)
-		pine.rotation_degrees = Vector3(0, rng.randf_range(0.0, 360.0), 0)
-		add_child(pine)
+		if Vector2(tx - 19.0, tz + 14.0).length() < 11.5:
+			continue
+		if Vector2(tx - 32.0, tz - 6.0).length() < 6.0 or Vector2(tx + 44.0, tz + 28.0).length() < 6.0 or Vector2(tx - 26.0, tz + 48.0).length() < 6.0:
+			continue
+		var hs := rng.randf_range(0.85, 1.58)
+		var ty := TerrainBuilder.get_height_at(tx, tz)
+		_place_prop("pine_tree", "Pine_%d" % i, tx, tz, hs, rng.randf_range(0.0, 360.0))
+		_add_cylinder_collider(self, "PineCol_%d" % i, Vector3(tx, ty, tz), 0.48 * hs, 4.6 * hs)
+
+	# 12. 26 ammassi di rocce con collisori solidi
+	for i in range(26):
+		var rx := rng.randf_range(-74.0, 74.0)
+		var rz := rng.randf_range(-64.0, 58.0)
+		if absf(rx) < 9.5 and rz > -58.0 and rz < 24.0:
+			continue
+		if Vector2(rx + 24.0, rz + 6.0).length() < 8.5:
+			continue
+		if Vector2(rx - 19.0, rz + 14.0).length() < 10.0:
+			continue
+		var rs := rng.randf_range(0.9, 2.15)
+		var ry := TerrainBuilder.get_height_at(rx, rz)
+		_place_prop("rock_cluster", "Rock_%d" % i, rx, rz, rs, rng.randf_range(0.0, 360.0))
+		_add_cylinder_collider(self, "RockCol_%d" % i, Vector3(rx, ry, rz), 1.15 * rs, 2.2 * rs)
+
+	# 13. Catena montuosa perimetrale MultiMesh
+	var snow_mat := CharacterModelBuilder.make_pbr_mat(Color("#cedde9"), 0.78, 0.0, false, Color("#1a2a38"), 0.08, false, true)
+	_build_mountain_ring(rng, snow_mat)
 
 	# Tempesta di neve GPUParticles3D
 	var snow := GPUParticles3D.new()
 	snow.name = "BlizzardParticles"
-	snow.position = Vector3(0, 14, -10)
+	snow.position = Vector3(0, 18, -10)
 	snow.amount = 720
 	snow.lifetime = 5.5
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(62.0, 3.0, 62.0)
+	pm.emission_box_extents = Vector3(64.0, 3.0, 64.0)
 	pm.direction = Vector3(0.22, -1.0, 0.08)
 	pm.spread = 22.0
 	pm.initial_velocity_min = 2.2
@@ -214,91 +468,538 @@ func _build_world() -> void:
 	snow.draw_pass_1 = flake
 	add_child(snow)
 
+func _build_mountain_ring(rng: RandomNumberGenerator, snow_mat: Material) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var cone := CylinderMesh.new()
+	cone.top_radius = 2.4
+	cone.bottom_radius = 18.0
+	cone.height = 28.0
+	cone.radial_segments = 6
+	cone.material = snow_mat
+	mm.mesh = cone
+	var peak_count := 28
+	mm.instance_count = peak_count
+	for i in range(peak_count):
+		var ang := (float(i) / float(peak_count)) * TAU
+		var rad := rng.randf_range(92.0, 118.0)
+		var sc := Vector3(rng.randf_range(0.85, 1.65), rng.randf_range(0.75, 1.9), rng.randf_range(0.85, 1.65))
+		var basis := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(sc)
+		var pos := Vector3(cos(ang) * rad, 9.0 * sc.y - 4.0, sin(ang) * rad - 8.0)
+		mm.set_instance_transform(i, Transform3D(basis, pos))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "PerimeterMountains"
+	mmi.multimesh = mm
+	add_child(mmi)
+
 func _spawn_actors() -> void:
 	_player = PlayerController.new()
-	_player.position = Vector3(0.0, 0.2, 10.0)
+	_player.position = Vector3(0.0, TerrainBuilder.get_height_at(0.0, 10.0) + 0.25, 10.0)
+	_player.character_switched.connect(_on_character_switched)
+	_player.attack_performed.connect(_on_player_attack)
+	_player.auto_cam_changed.connect(func(on: bool):
+		_show_move_toast("AUTO-CAM: %s" % ("ATTIVA" if on else "DISATTIVA"), 1.6)
+	)
 	add_child(_player)
 
 	_buggy = NuclearBuggy.new()
-	_buggy.position = Vector3(9.5, 0.3, 8.5)
+	_buggy.position = Vector3(9.5, TerrainBuilder.get_height_at(9.5, 8.5) + 0.35, 8.5)
 	_buggy.rotation_degrees = Vector3(0, 18, 0)
 	add_child(_buggy)
+
+func _on_character_switched(_char_id: String) -> void:
+	_refresh_active_char_hud()
+
+func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, forward: Vector3) -> void:
+	var mname := str(move_info.get("name", ""))
+	if not mname.is_empty():
+		_show_move_toast("» %s" % mname.to_upper(), 1.1)
+
+	var proj_count := int(move_info.get("proj_count", 0))
+	var dmg := float(move_info.get("dmg", 10.0))
+	var reach := float(move_info.get("reach", 3.4))
+
+	if char_id == "aledez" and proj_count > 0:
+		_spawn_muzzle_flash(origin, Color("#d066ff"))
+		for pi in range(proj_count):
+			var spread := (float(pi) - float(proj_count - 1) * 0.5) * 0.11
+			var dir := forward.rotated(Vector3.UP, spread).normalized()
+			_spawn_energy_bolt(origin + dir * 0.35, dir, Color("#d066ff"), 30.0, dmg)
+	elif char_id == "manuelito" and proj_count > 0:
+		_spawn_muzzle_flash(origin, Color("#4da8ff"))
+		for pi in range(proj_count):
+			var spread := (float(pi) - float(proj_count - 1) * 0.5) * 0.16
+			var dir := forward.rotated(Vector3.UP, spread).normalized()
+			_spawn_energy_bolt(origin + dir * 0.4, dir, Color("#4da8ff"), 24.0, dmg)
+	else:
+		var ring_col := Color("#66ff33") if char_id == "sansqlv" else (Color("#ff8a24") if char_id == "nastysean" else (Color("#4da8ff") if char_id == "manuelito" else Color("#d066ff")))
+		_spawn_ring_vfx(origin - Vector3(0.0, 0.75, 0.0), ring_col, reach * 1.15)
+		_resolve_melee_world_hit(origin, forward, reach, dmg, char_id)
+
+func _spawn_muzzle_flash(pos: Vector3, col: Color) -> void:
+	var flash := OmniLight3D.new()
+	flash.position = pos
+	flash.light_color = col
+	flash.light_energy = 8.5
+	flash.omni_range = 8.0
+	add_child(flash)
+	_vfx_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.12})
+
+	var sp := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.24
+	sm.height = 0.48
+	sp.mesh = sm
+	sp.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.05, 0.0, false, col, 6.5)
+	sp.position = pos
+	add_child(sp)
+	_vfx_list.append({"kind": "ring", "node": sp, "t": 0.0, "dur": 0.12, "target": 1.8})
+
+func _spawn_energy_bolt(pos: Vector3, dir: Vector3, col: Color, speed: float, dmg: float) -> void:
+	var bolt := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = 0.12
+	cm.height = 0.78
+	bolt.mesh = cm
+	bolt.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.06, 0.0, false, col, 6.0)
+	bolt.position = pos
+	add_child(bolt)
+	if dir.length_squared() > 0.001:
+		bolt.look_at(pos + dir, Vector3.UP)
+		bolt.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	var pl := OmniLight3D.new()
+	pl.light_color = col
+	pl.light_energy = 3.2
+	pl.omni_range = 5.8
+	bolt.add_child(pl)
+	_projectiles.append({
+		"node": bolt, "vel": dir * speed, "life": 2.0,
+		"col": col, "dmg": dmg, "char_id": _player.active_char_id,
+	})
+
+func _spawn_ring_vfx(pos: Vector3, col: Color, target_scale: float) -> void:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.78
+	tm.outer_radius = 0.96
+	mi.mesh = tm
+	mi.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.1, 0.0, false, col, 4.4)
+	mi.position = pos
+	mi.scale = Vector3(0.3, 0.3, 0.3)
+	add_child(mi)
+	_vfx_list.append({"kind": "ring", "node": mi, "t": 0.0, "dur": 0.38, "target": target_scale})
+
+func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 8) -> void:
+	var mat := CharacterModelBuilder.make_pbr_mat(col, 0.12, 0.0, false, col, 4.8)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.10, 0.10, 0.10)
+	for i in range(count):
+		var mi := MeshInstance3D.new()
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = pos
+		add_child(mi)
+		var v := Vector3(randf_range(-1.0, 1.0), randf_range(0.3, 1.4), randf_range(-1.0, 1.0)).normalized() * randf_range(4.0, 9.5)
+		_vfx_list.append({"kind": "spark", "node": mi, "vel": v, "life": 0.42})
+
+func _resolve_melee_world_hit(origin: Vector3, forward: Vector3, reach: float, dmg: float, char_id: String) -> void:
+	if origin.distance_squared_to(_mokujin_pos + Vector3(0, 1.0, 0)) < (reach + 1.1) * (reach + 1.1):
+		_hit_mokujin(char_id, dmg)
+	var space := get_world_3d().direct_space_state
+	if space:
+		var q := PhysicsShapeQueryParameters3D.new()
+		var sph := SphereShape3D.new()
+		sph.radius = reach * 0.9
+		q.shape = sph
+		q.transform = Transform3D(Basis.IDENTITY, origin + forward * 0.85)
+		q.exclude = [_player.get_rid()]
+		var hits := space.intersect_shape(q, 16)
+		for h in hits:
+			var col = h.get("collider")
+			if col is RigidBody3D:
+				var rb := col as RigidBody3D
+				var push := (rb.global_position - origin)
+				push.y = 0.4
+				if rb.has_method("take_damage"):
+					rb.call_deferred("take_damage", dmg, push.normalized() * 160.0)
+				else:
+					rb.apply_central_impulse(push.normalized() * 14.0)
+
+func _hit_mokujin(char_id: String, _dmg: float) -> void:
+	_combo_count += 1
+	_combo_decay = 2.6
+	_mokujin_hit_timer = 0.28
+	GameState.record_char_hit(char_id, 1)
+	GameState.register_combo(_combo_count)
+	AudioManager.play_sfx("fatality" if _combo_count >= 5 else "hit")
+	_spawn_spark_burst(_mokujin_pos + Vector3(0, 1.2, 0), Color("#ff182e") if GameState.gore_enabled else Color("#66ff33"), 12 if _combo_count >= 5 else 7)
+	if _combo_lbl:
+		_combo_lbl.visible = true
+		_combo_lbl.text = ("%d HIT COMBO!\nBRUTAL!" % _combo_count) if _combo_count >= 5 else ("%d HIT COMBO!" % _combo_count)
 
 func _build_hud() -> void:
 	var canvas := CanvasLayer.new()
 	canvas.name = "HubHud"
 	add_child(canvas)
 
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.theme = UiThemeFactory.create_terminal_theme()
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(root)
+	var vig := ColorRect.new()
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vmat := ShaderMaterial.new()
+	vmat.shader = load("res://shaders/vignette_grade.gdshader")
+	vig.material = vmat
+	canvas.add_child(vig)
 
-	var top_panel := PanelContainer.new()
-	top_panel.position = Vector2(20, 18)
-	root.add_child(top_panel)
+	_hud_root = Control.new()
+	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud_root.theme = UiThemeFactory.create_terminal_theme()
+	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(_hud_root)
+
+	var tl := PanelContainer.new()
+	tl.position = Vector2(20, 18)
+	tl.custom_minimum_size = Vector2(390, 0)
+	_hud_root.add_child(tl)
+	UiThemeFactory.add_corner_brackets(tl, UiThemeFactory.COL_ACCENT, 14.0, 2.5)
+
+	var tl_vb := VBoxContainer.new()
+	tl_vb.add_theme_constant_override("separation", 5)
+	tl.add_child(tl_vb)
+
+	var hdr := HBoxContainer.new()
+	tl_vb.add_child(hdr)
+	_active_char_lbl = Label.new()
+	_active_char_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_active_char_lbl.add_theme_font_size_override("font_size", 17)
+	_active_char_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	hdr.add_child(_active_char_lbl)
+
+	_points_lbl = Label.new()
+	_points_lbl.text = "PT COMBO: %d" % GameState.combo_points
+	_points_lbl.add_theme_font_size_override("font_size", 12)
+	_points_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	hdr.add_child(_points_lbl)
+
+	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(340, 14))
+	_energy_bar.ratio = 1.0
+	tl_vb.add_child(_energy_bar)
+
+	_ability_hint_lbl = Label.new()
+	_ability_hint_lbl.add_theme_font_size_override("font_size", 12)
+	_ability_hint_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	tl_vb.add_child(_ability_hint_lbl)
+
+	var party_row := HBoxContainer.new()
+	party_row.add_theme_constant_override("separation", 6)
+	tl_vb.add_child(party_row)
+	for i in range(GameDatabase.PLAYABLE_PROLOGUE_IDS.size()):
+		var cid := GameDatabase.PLAYABLE_PROLOGUE_IDS[i]
+		var ch := GameDatabase.get_character(cid)
+		var btn := Button.new()
+		btn.text = "%d:%s" % [i + 1, str(ch["name"]).split(" ")[0]]
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 12)
+		party_row.add_child(btn)
+		_party_btns[cid] = btn
+
+	var tr := PanelContainer.new()
+	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	tr.offset_left = -380
+	tr.offset_right = -20
+	tr.offset_top = 18
+	tr.offset_bottom = 132
+	_hud_root.add_child(tr)
+	UiThemeFactory.add_corner_brackets(tr, UiThemeFactory.COL_ACCENT, 14.0, 2.5)
+
+	var tr_vb := VBoxContainer.new()
+	tr_vb.add_theme_constant_override("separation", 5)
+	tr.add_child(tr_vb)
+
+	var tr_hdr := HBoxContainer.new()
+	tr_vb.add_child(tr_hdr)
+	var tr_title := Label.new()
+	tr_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tr_title.text = "~NUOVO MONDO~ // v0.6 VALLE FISICA"
+	tr_title.add_theme_font_size_override("font_size", 12)
+	tr_title.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	tr_hdr.add_child(tr_title)
+
+	_beacon_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(320, 14))
+	_beacon_bar.ratio = float(GameState.beacons_activated.size()) / 3.0
+	tr_vb.add_child(_beacon_bar)
+
 	_status_lbl = Label.new()
-	_status_lbl.add_theme_font_size_override("font_size", 14)
+	_status_lbl.add_theme_font_size_override("font_size", 12)
 	_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-	top_panel.add_child(_status_lbl)
+	tr_vb.add_child(_status_lbl)
+
+	_device_lbl = Label.new()
+	_device_lbl.add_theme_font_size_override("font_size", 11)
+	_device_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	tr_vb.add_child(_device_lbl)
+
+	_combo_lbl = Label.new()
+	_combo_lbl.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_combo_lbl.offset_left = -360
+	_combo_lbl.offset_right = -26
+	_combo_lbl.offset_top = -40
+	_combo_lbl.offset_bottom = 40
+	_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_combo_lbl.add_theme_font_size_override("font_size", 30)
+	_combo_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	_combo_lbl.visible = false
+	_hud_root.add_child(_combo_lbl)
+
+	_move_toast_lbl = Label.new()
+	_move_toast_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_move_toast_lbl.offset_left = -260
+	_move_toast_lbl.offset_right = 260
+	_move_toast_lbl.offset_top = 136
+	_move_toast_lbl.offset_bottom = 172
+	_move_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_move_toast_lbl.add_theme_font_size_override("font_size", 16)
+	_move_toast_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_move_toast_lbl.visible = false
+	_hud_root.add_child(_move_toast_lbl)
 
 	_speed_lbl = Label.new()
 	_speed_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_speed_lbl.offset_left = -260
+	_speed_lbl.offset_left = -340
 	_speed_lbl.offset_right = -24
 	_speed_lbl.offset_top = -68
 	_speed_lbl.offset_bottom = -20
 	_speed_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_speed_lbl.add_theme_font_size_override("font_size", 24)
+	_speed_lbl.add_theme_font_size_override("font_size", 22)
 	_speed_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	_speed_lbl.visible = false
-	root.add_child(_speed_lbl)
+	_hud_root.add_child(_speed_lbl)
 
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_panel.offset_left = -260
-	_prompt_panel.offset_right = 260
-	_prompt_panel.offset_top = -90
-	_prompt_panel.offset_bottom = -40
+	_prompt_panel.offset_left = -290
+	_prompt_panel.offset_right = 290
+	_prompt_panel.offset_top = -94
+	_prompt_panel.offset_bottom = -42
 	_prompt_panel.visible = false
-	root.add_child(_prompt_panel)
+	_hud_root.add_child(_prompt_panel)
+	UiThemeFactory.add_corner_brackets(_prompt_panel, UiThemeFactory.COL_ACCENT, 12.0, 2.0)
 	_prompt_lbl = Label.new()
 	_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	_prompt_panel.add_child(_prompt_lbl)
 
-	_pause_panel = PanelContainer.new()
-	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_pause_panel.offset_left = -220
-	_pause_panel.offset_right = 220
-	_pause_panel.offset_top = -100
-	_pause_panel.offset_bottom = 100
-	_pause_panel.visible = false
-	root.add_child(_pause_panel)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	_pause_panel.add_child(vb)
-	var pt := Label.new()
-	pt.text = "~NUOVO MONDO~ — PAUSA"
-	pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(pt)
+	_overlay_layer = Control.new()
+	_overlay_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay_layer.visible = false
+	_hud_root.add_child(_overlay_layer)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.02, 0.01, 0.76)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay_layer.add_child(dim)
+
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -440
+	panel.offset_right = 440
+	panel.offset_top = -255
+	panel.offset_bottom = 255
+	panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
+	_overlay_layer.add_child(panel)
+	UiThemeFactory.add_corner_brackets(panel, UiThemeFactory.COL_ACCENT, 20.0, 3.0)
+
+	var ov_vb := VBoxContainer.new()
+	ov_vb.add_theme_constant_override("separation", 10)
+	panel.add_child(ov_vb)
+
+	var ov_hdr := HBoxContainer.new()
+	ov_hdr.add_theme_constant_override("separation", 10)
+	ov_vb.add_child(ov_hdr)
+	var tag_p := UiThemeFactory.make_dossier_tag("BUNKER FILE")
+	_overlay_tag = tag_p.get_child(0) as Label
+	ov_hdr.add_child(tag_p)
+	_overlay_title = Label.new()
+	_overlay_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_overlay_title.add_theme_font_size_override("font_size", 19)
+	_overlay_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	ov_hdr.add_child(_overlay_title)
+	var close_btn := Button.new()
+	close_btn.text = "CHIUDI"
+	close_btn.pressed.connect(_close_overlay)
+	ov_hdr.add_child(close_btn)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ov_vb.add_child(scroll)
+	_overlay_body = VBoxContainer.new()
+	_overlay_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_overlay_body.add_theme_constant_override("separation", 8)
+	scroll.add_child(_overlay_body)
+
+func _show_move_toast(text: String, dur: float = 1.6) -> void:
+	if _move_toast_lbl:
+		_move_toast_lbl.text = text
+		_move_toast_lbl.visible = true
+		_move_toast_timer = dur
+
+func _refresh_all_hud() -> void:
+	_refresh_active_char_hud()
+	_refresh_status()
+	if _device_lbl:
+		_device_lbl.text = InputPromptManager.get_compact_device_hint()
+	if _overlay_layer and _overlay_layer.visible:
+		if _overlay_kind == "movelist":
+			_show_movelist()
+		elif _overlay_kind == "help":
+			_show_help()
+
+func _refresh_active_char_hud() -> void:
+	if not _player or not _active_char_lbl:
+		return
+	var cid := _player.active_char_id
+	var ch := GameDatabase.get_character(cid)
+	if ch.is_empty():
+		return
+	_active_char_lbl.text = "• %s  (%s)" % [ch["name"], ch["role"]]
+	_ability_hint_lbl.text = InputPromptManager.format_tokens("%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])])
+	if _energy_bar:
+		_energy_bar.fill_color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+		_energy_bar.queue_redraw()
+	for k in _party_btns.keys():
+		var b: Button = _party_btns[k]
+		var sel: bool = str(k) == cid
+		if sel:
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_ACCENT, 2))
+			b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT_DARK)
+		else:
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT_DIM, Color(0.03, 0.08, 0.04, 0.8), 1))
+			b.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+
+func _refresh_status() -> void:
+	if _beacon_bar:
+		_beacon_bar.ratio = float(GameState.beacons_activated.size()) / 3.0
+	if _status_lbl:
+		_status_lbl.text = InputPromptManager.format_tokens(
+			"RADIO-FARI: %d/3  •  {MOVELIST} Lista Mosse\n{HELP} Comandi  {INTERACT} Buggy/Fari  {PAUSE} Pausa" % GameState.beacons_activated.size()
+		)
+
+func _clear_overlay() -> void:
+	for c in _overlay_body.get_children():
+		c.queue_free()
+
+func _close_overlay() -> void:
+	_overlay_layer.visible = false
+	_overlay_kind = ""
+	_paused = false
+	_player.movement_locked = _in_vehicle
+
+func _toggle_pause() -> void:
+	if _overlay_layer.visible:
+		_close_overlay()
+		return
+	_clear_overlay()
+	_overlay_kind = "pause"
+	_paused = true
+	_player.movement_locked = true
+	_overlay_tag.text = "IMPOSTAZIONI"
+	_overlay_title.text = "~NUOVO MONDO~ — PAUSA"
+	for t in [
+		{"key": "auto_camera", "label": "Auto-Cam Fluida (Consigliata)", "val": GameState.auto_camera},
+		{"key": "bloom_enabled", "label": "HDR Glow / Bloom", "val": GameState.bloom_enabled},
+		{"key": "ssao_enabled", "label": "SSAO", "val": GameState.ssao_enabled},
+		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica", "val": GameState.volumetric_fog_enabled},
+		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati", "val": GameState.outline_enabled},
+	]:
+		var chk := CheckButton.new()
+		chk.text = t["label"]
+		chk.button_pressed = t["val"]
+		chk.toggled.connect(func(v: bool): GameState.set_setting(t["key"], v))
+		_overlay_body.add_child(chk)
 	var resume := Button.new()
 	resume.text = "RIPRENDI"
-	resume.pressed.connect(_toggle_pause)
-	vb.add_child(resume)
+	resume.pressed.connect(_close_overlay)
+	_overlay_body.add_child(resume)
 	var back := Button.new()
 	back.text = "TORNA AL TERMINALE"
 	back.pressed.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
-	vb.add_child(back)
+	_overlay_body.add_child(back)
+	_overlay_layer.visible = true
 
-func _refresh_status() -> void:
-	_status_lbl.text = "~NUOVO MONDO~ // VALLE INNEVATA\nRADIO-FARI: %d/3  •  [1-4] Switch  [E] Interagisci / Buggy  [Esc] Pausa" % GameState.beacons_activated.size()
+func _show_movelist() -> void:
+	_clear_overlay()
+	_overlay_kind = "movelist"
+	_player.movement_locked = true
+	var cid := _player.active_char_id
+	var ch := GameDatabase.get_character(cid)
+	_overlay_tag.text = InputPromptManager.get_device_label()
+	_overlay_title.text = "LISTA MOSSE & COMBO — %s" % str(ch.get("name", "")).to_upper()
+	var hdr := Label.new()
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hdr.text = "Punti Combo disponibili: %d  |  Spara ai barili o colpisci Mokujin-X nel poligono a Est per guadagnare punti!" % GameState.combo_points
+	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	_overlay_body.add_child(hdr)
 
-func _toggle_pause() -> void:
-	_paused = not _paused
-	_pause_panel.visible = _paused
-	_player.movement_locked = _paused or _in_vehicle
+	for combo in CombatDatabase.get_combos_for_character(cid):
+		var combo_id := str(combo["id"])
+		var unlocked := GameState.is_combo_unlocked(combo_id)
+		var cost := int(combo.get("cost", 0))
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT if unlocked else UiThemeFactory.COL_DOSSIER_DARK, Color(0.03, 0.085, 0.045, 0.92) if unlocked else Color(0.025, 0.045, 0.03, 0.88), 1))
+		_overlay_body.add_child(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		card.add_child(row)
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(vb)
+		var t_lbl := Label.new()
+		t_lbl.text = "• %s  —  %s" % [str(combo["name"]), "SBLOCCATA" if unlocked else ("BLOCCATA (%d PT)" % cost)]
+		t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if unlocked else UiThemeFactory.COL_WARN)
+		vb.add_child(t_lbl)
+		var c_lbl := Label.new()
+		c_lbl.text = "COMANDO: %s  |  DMG: %.0f" % [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
+		c_lbl.add_theme_font_size_override("font_size", 13)
+		vb.add_child(c_lbl)
+		var d_lbl := Label.new()
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d_lbl.text = str(combo.get("desc", ""))
+		d_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		d_lbl.add_theme_font_size_override("font_size", 12)
+		vb.add_child(d_lbl)
+		if not unlocked:
+			var ub := Button.new()
+			ub.text = "SBLOCCA (%d PT)" % cost
+			ub.disabled = GameState.combo_points < cost
+			ub.pressed.connect(func():
+				if GameState.unlock_combo(combo_id, true):
+					AudioManager.play_sfx("relay_on")
+					_show_move_toast("SBLOCCATA: %s!" % str(combo["name"]), 2.0)
+					_show_movelist()
+			)
+			row.add_child(ub)
+	_overlay_layer.visible = true
+
+func _show_help() -> void:
+	_clear_overlay()
+	_overlay_kind = "help"
+	_player.movement_locked = true
+	_overlay_tag.text = InputPromptManager.get_device_label()
+	_overlay_title.text = "COMANDI — ~NUOVO MONDO~"
+	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text = InputPromptManager.format_tokens(
+		"• {MOVE}: Movimento   • {JUMP}: Salto\n"
+		+ "• [1-4] / {SWITCH_NEXT}: Switch Personaggi\n"
+		+ "• {LIGHT}: Attacco Leggero / Sparo Plasma (AleDez)\n"
+		+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
+		+ "• {DASH}: Scatto rapido\n"
+		+ "• {CAM_HOLD} o {CAM_ROT}: Ruota camera (tasto dedicato)\n"
+		+ "• {AUTO_CAM}: Attiva/Disattiva Auto-Cam\n"
+		+ "• {INTERACT}: Radio-Fari, Buggy, Bunker, Torneo, Jukebox\n"
+		+ "• {MOVELIST}: Lista Mosse & Combo sbloccabili"
+	)
+	_overlay_body.add_child(l)
+	_overlay_layer.visible = true
 
 func _toggle_vehicle() -> void:
 	_in_vehicle = not _in_vehicle
@@ -309,37 +1010,154 @@ func _toggle_vehicle() -> void:
 	if pcam:
 		pcam.current = not _in_vehicle
 	if not _in_vehicle:
-		_player.global_position = _buggy.global_position + _buggy.transform.basis.x * 3.0 + Vector3(0, 0.5, 0)
+		_player.global_position = _buggy.global_position + _buggy.transform.basis.x * 3.0 + Vector3(0, 0.8, 0)
 	_speed_lbl.visible = _in_vehicle
+	_last_speed_kmh = -1
 	AudioManager.play_sfx("switch")
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_time_acc += delta
+
+	if _move_toast_timer > 0.0:
+		_move_toast_timer -= delta
+		if _move_toast_timer <= 0.0:
+			_move_toast_lbl.visible = false
+
+	for fl_info in _flicker_lights:
+		var fl: OmniLight3D = fl_info["light"]
+		if is_instance_valid(fl):
+			fl.light_energy = float(fl_info["base"]) + sin(_time_acc * 7.5 + float(fl_info["phase"])) * 0.6
+
+	if _mokujin_rig:
+		if _mokujin_hit_timer > 0.0:
+			_mokujin_hit_timer -= delta
+			CharacterModelBuilder.animate_rig(_mokujin_rig, "hit", _time_acc, "grappler", 0.5, delta)
+		else:
+			CharacterModelBuilder.animate_rig(_mokujin_rig, "idle", _time_acc, "grappler", 0.5, delta)
+	if _combo_decay > 0.0:
+		_combo_decay -= delta
+		if _combo_decay <= 0.0:
+			_combo_count = 0
+			if _combo_lbl:
+				_combo_lbl.visible = false
+
+	var space := get_world_3d().direct_space_state
+	for i in range(_projectiles.size() - 1, -1, -1):
+		var p: Dictionary = _projectiles[i]
+		p["life"] = float(p["life"]) - delta
+		var n: Node3D = p["node"]
+		if is_instance_valid(n):
+			var prev_pos: Vector3 = n.global_position
+			var p_vel: Vector3 = p["vel"]
+			var next_pos: Vector3 = prev_pos + p_vel * delta
+			var hit_something := false
+			if next_pos.distance_squared_to(_mokujin_pos + Vector3(0.0, 1.1, 0.0)) < 1.9:
+				_hit_mokujin(str(p.get("char_id", "aledez")), float(p.get("dmg", 10.0)))
+				_spawn_spark_burst(next_pos, p["col"], 10)
+				hit_something = true
+			elif space:
+				var rq := PhysicsRayQueryParameters3D.create(prev_pos, next_pos)
+				rq.exclude = [_player.get_rid()]
+				var rhit := space.intersect_ray(rq)
+				if not rhit.is_empty():
+					var hpos: Vector3 = rhit["position"]
+					_spawn_spark_burst(hpos, p["col"], 9)
+					var col = rhit.get("collider")
+					if col is RigidBody3D:
+						var rb := col as RigidBody3D
+						if rb.has_method("take_damage"):
+							rb.call_deferred("take_damage", float(p.get("dmg", 18.0)), p_vel.normalized() * 180.0 + Vector3(0, 20.0, 0))
+						else:
+							rb.apply_central_impulse(p_vel.normalized() * 14.0 + Vector3(0, 2.0, 0))
+							if rb.has_meta("explosive") and rb.has_method("trigger_explode"):
+								rb.call_deferred("trigger_explode")
+					hit_something = true
+			if hit_something:
+				p["life"] = 0.0
+			else:
+				n.global_position = next_pos
+		if float(p["life"]) <= 0.0:
+			if is_instance_valid(n):
+				n.queue_free()
+			_projectiles.remove_at(i)
+
+	for i in range(_vfx_list.size() - 1, -1, -1):
+		var v: Dictionary = _vfx_list[i]
+		var kind := str(v.get("kind", "spark"))
+		var n: Node = v["node"]
+		if kind == "spark":
+			v["life"] = float(v["life"]) - delta
+			var vel: Vector3 = v["vel"]
+			vel.y -= 16.0 * delta
+			v["vel"] = vel
+			if is_instance_valid(n):
+				(n as Node3D).position += vel * delta
+			if float(v["life"]) <= 0.0:
+				if is_instance_valid(n):
+					n.queue_free()
+				_vfx_list.remove_at(i)
+		elif kind == "flash":
+			v["t"] = float(v["t"]) + delta
+			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
+			if is_instance_valid(n):
+				(n as OmniLight3D).light_energy = lerpf(8.5, 0.0, prog)
+			if prog >= 1.0:
+				if is_instance_valid(n):
+					n.queue_free()
+				_vfx_list.remove_at(i)
+		else:
+			v["t"] = float(v["t"]) + delta
+			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
+			if is_instance_valid(n):
+				var s := lerpf(0.32, float(v["target"]), prog)
+				(n as Node3D).scale = Vector3(s, s, s)
+			if prog >= 1.0:
+				if is_instance_valid(n):
+					n.queue_free()
+				_vfx_list.remove_at(i)
+
 	if _in_vehicle:
-		_speed_lbl.text = "%d KM/H  [Shift] Boost  [E] Scendi" % _buggy.get_speed_kmh()
+		var kmh := _buggy.get_speed_kmh()
+		if kmh != _last_speed_kmh:
+			_last_speed_kmh = kmh
+			_speed_lbl.text = InputPromptManager.format_tokens("%d KM/H  {BLOCK} Boost  {INTERACT} Scendi" % kmh)
 		_prompt_panel.visible = false
 		return
 
 	var best: Dictionary = {}
-	var best_d := 999.0
-	if _player.global_position.distance_to(_buggy.global_position) < 4.8:
-		best = {"type": "buggy", "prompt": "[E] Guida Buggy Corazzato — Slug Interceptor"}
-		best_d = 0.0
+	var best_d2 := 999999.0
+	if _player.global_position.distance_squared_to(_buggy.global_position) < 4.8 * 4.8:
+		best = {"type": "buggy", "prompt": "{INTERACT} Guida Buggy Corazzato — Slug Interceptor"}
 	else:
 		for item in _interactables:
 			if item["type"] == "beacon" and GameState.beacons_activated.has(item["beacon_id"]):
 				continue
-			var d := _player.global_position.distance_to(item["pos"])
-			if d < float(item["radius"]) and d < best_d:
+			var r := float(item["radius"])
+			var d2: float = _player.global_position.distance_squared_to(item["pos"])
+			if d2 < r * r and d2 < best_d2:
 				best = item
-				best_d = d
+				best_d2 = d2
 	_active_interactable = best
-	_prompt_panel.visible = not best.is_empty() and not _paused
-	_prompt_lbl.text = str(best.get("prompt", ""))
+	var p_raw := str(best.get("prompt", ""))
+	if p_raw != _last_prompt_raw:
+		_last_prompt_raw = p_raw
+		_prompt_lbl.text = InputPromptManager.format_tokens(p_raw) if not p_raw.is_empty() else ""
+	_prompt_panel.visible = not p_raw.is_empty() and not _overlay_layer.visible
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		_toggle_pause()
-	elif event.is_action_pressed("interact") and not _paused:
+	elif event.is_action_pressed("movelist") and not _in_vehicle:
+		if _overlay_layer.visible and _overlay_kind == "movelist":
+			_close_overlay()
+		else:
+			_show_movelist()
+	elif event.is_action_pressed("help") and not _in_vehicle:
+		if _overlay_layer.visible and _overlay_kind == "help":
+			_close_overlay()
+		else:
+			_show_help()
+	elif event.is_action_pressed("interact") and not _overlay_layer.visible:
 		if _in_vehicle:
 			_toggle_vehicle()
 		elif not _active_interactable.is_empty():
@@ -350,11 +1168,25 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_tree().change_scene_to_file(STORY_SCENE_PATH)
 				"tournament":
 					get_tree().change_scene_to_file(TOURNAMENT_SCENE_PATH)
+				"movelist":
+					_show_movelist()
+				"jukebox":
+					var tracks := AudioManager.get_track_list()
+					var cur := AudioManager.get_current_track()
+					var idx := 0
+					for i in range(tracks.size()):
+						if str(tracks[i]["id"]) == cur:
+							idx = (i + 1) % tracks.size()
+							break
+					AudioManager.play_music(str(tracks[idx]["id"]))
+					AudioManager.play_sfx("relay_on")
+					_show_move_toast("JUKEBOX: %s" % str(tracks[idx]["title"]), 2.2)
 				"beacon":
 					var bid := str(_active_interactable["beacon_id"])
 					if GameState.unlock_beacon(bid):
 						AudioManager.play_sfx("relay_on")
 						var bm: MeshInstance3D = _beacon_beams.get(bid)
 						if bm:
-							bm.material_override = CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.1, 0.0, false, Color("#39ff6d"), 4.0)
+							bm.material_override = CharacterModelBuilder.make_pbr_mat(Color("#66ff33"), 0.1, 0.0, false, Color("#66ff33"), 4.0)
+						_show_move_toast("RADIO-FARO ATTIVO! +3 PT COMBO", 2.2)
 						_refresh_status()

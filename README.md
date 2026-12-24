@@ -1,31 +1,38 @@
-# The Slaughter~out!? Retrogame's (v0.4 — Godot 4.8 Forward+ PBR)
+# The Slaughter~out!? Retrogame's (v0.6 — Godot 4.8 Forward+ PBR)
 
-Versione nativa per **Steam (Windows 64-bit / Linux / Steam Deck)** costruita con **Godot 4.8 (GDScript)** e renderer moderno **Forward+ PBR** (ACES Tonemapping, HDR Glow/Bloom, SSAO, Nebbia Volumetrica, 4× MSAA).
+Versione nativa unificata per **Steam (Windows 64-bit / Linux / Steam Deck)** costruita con **Godot 4.8 (GDScript)** e renderer moderno **Forward+ PBR** (ACES Tonemapping, HDR Glow/Bloom, SSAO, Nebbia Volumetrica, 4× MSAA).
 
-> **Nota asset:** I file presenti su Google Drive sono usati **solo come ispirazione**. Nessuna immagine o video Drive è presente nel progetto: tutti i modelli 3D, forme Grip/Risveglio, 5 arene, veicolo buggy, shader e tracce audio sono generati nativamente in Godot.
+> **Nota asset:** La release unificata `v0.6` integra i modelli 3D texturizzati, le armi, le texture PBR, l'icona e la grafica UI HD prodotti dai sottoprogetti ufficiali `5.1.4` e `Preview`. Nessun video grezzo o foto non autorizzata è incluso nel progetto (`res://`).
 
-## Modalità giocabili in v0.4
-1. **Story Mode (`FILE #00: WINTER PROTOCOL`)** — Prologo 3D a 4 settori nel Bunker Slug con 5 Dossier FBI, Red Room `[Stanza Chiusa]`, Griglia Blu `Mokujin-X` e scelta Karma finale.
-2. **Antico Torneo Shadow Slug (`1v1`)** — Picchiaduro 3D Best-of-3 con IA, **Sonny Sawjer**, forme **Grip/Risveglio** (`[R]`), 3 sfidanti ospiti (`Vecchio Mihay`, `Spaventapasseri`, `Samurai Oscuro`), `Mokujin-X` e **5 arene 3D**.
-3. **`~Nuovo Mondo~` (Hub 3D aperto)** — Valle innevata post-nucleare `180×180m` con **buggy corazzato guidabile**, 3 Radio-Fari da riattivare e accessi diretti a Bunker Slug e Torneo.
-4. **Album, Trofei, Impostazioni & `• Id|me`** — Profilo persistente pronto per Steam Cloud e GodotSteam.
+## Novità principali in v0.6 (Unificata con 5.1.x & Preview)
+- **Grafica & Asset 3D texturizzati (`5.1.4`):** 9 personaggi GLB con texture PBR incorporate ed espressioni facciali animate (respiro, blinking `Eye_L/R`, sopracciglia, paglia `WheatStraw`), **8 armi 3D esterne** (`plasma_pistol` con `TipAnchor` forward `-Z`, `brass_knuckles`, `katana_shadow`, `bone_blade`, `occult_grimoire`, `chainsaw_sawjer`, `owl_staff`, `slaughter_scythe`), **25 prop GLB** (`19` v5.1.4 + `6` v0.6), key art HD (`title_keyart.jpg`, `roster_backdrop.jpg`, `vs_owl_cave.jpg`, ritratti/dossier card lottatori, `jukebox_audio_terminal.png`) e `icon.png`.
+- **Animazioni biomeccanicamente corrette (`-Z` forward):** hard-clamp su gomiti (`>= 0`), ginocchia (`<= 0`) e mantello (`<= 0`), blending fluido `lerp_angle`, fix anti-volo per Nastysean (niente boost verticale in aria) e **levitazione signature con `FloatHalo` per Manuelito**.
+- **Combat System 1v1 a 4 pulsanti + Rage/Overdrive:** 4 attacchi unici (`[J/F/LMB]`, `[K/RMB]`, `[L]`, `[U/I]`), **≥4 combo** concatenabili, **Presa imparabile** (`[G]` / `[J+K]`), **Super Art** (`[L+U]`), barra **Rage / Overdrive**, **3 modalità camera** (`[T]`), **caduta fisica dell'arma 3D al KO** (`RigidBody3D`), `VsSplashBanner`, `SegmentedBar` HUD e 7 effetti di stato (`BLEED`, `BURN`, `SHOCK`, `CURSE`, `ARMOR_BREAK`, `POISON`, `STUN`).
+- **Combo sbloccabili & Prompt adattivi:** sistema `PT COMBO` persistente e **Lista Mosse & Combo (`[V]`)** sbloccabile con punti in Story Mode e `~Nuovo Mondo~`; **`InputPromptManager`** rileva automaticamente Tastiera/Mouse, PlayStation, Xbox e Switch.
+- **Mondo 3D interattivo con fisica reale:** terreno ondulato `180×180m` (`TerrainBuilder`, shader PBR neve/roccia/asfalto), 2 rampe stunt, **Buggy corazzato** con allineamento pitch/roll ai pendii, sterzo ruote anteriori, camera raycast dinamica e speronamento, **~24 `InteractivePhysicsProp`** (casse distruttibili in schegge e barili esplosivi a catena), collisori solidi su **52 pini, 26 rocce** e tutti gli edifici, **`PerimeterMountains`**, **Poligono Est `Mokujin-X`**, **`bunker_jukebox` WAV** e **proiettili plasma/runa in Overworld** (AleDez / Manuelito).
 
 ## Comandi principali
 - **Esplorazione (`Story Mode` / `~Nuovo Mondo~`):**
-  - `WASD` / `Frecce`: Movimento • `Spazio`: Salto
-  - `1`–`4` / `Q`: Tag-Switch Slaughter-boy • `F` / Click sx: Abilità
-  - `E`: Interagisci (Dossier, Jukebox, Relay, Porta, Radio-Fari, **Entra/Esci Buggy**)
-  - `J` / `L` o Click dx trascinato: Ruota camera • `V`: Movelist • `H`: Guida • `Esc`: Pausa
+  - `WASD` / `Frecce`: Movimento • `Spazio`: Salto • `C`: Scatto rapido (Dash)
+  - `1`–`4` / `Q`: Tag-Switch Slaughter-boy
+  - `Click Sx` / `F`: Attacco leggero / Sparo Plasma (AleDez) • `Click Dx` / `K`: Attacco pesante / Finisher
+  - `E`: Interagisci (Dossier, Jukebox, Relay, Radio-Fari, Lista Mosse, **Entra/Esci Buggy**)
+  - `T`: Attiva/Disattiva **Auto-Cam Fluida** (ON di default)
+  - `Rotella / Alt + Mouse` o `J` / `L`: Ruota camera manualmente (nessuna camera libera accidentale)
+  - `V`: Lista Mosse & Combo • `H`: Guida comandi • `Esc`: Pausa
 - **Guida Buggy (`~Nuovo Mondo~`):**
   - `W/S`: Accelera / Frena • `A/D`: Sterzo • `Shift`: Nitro Boost • `E`: Scendi
-- **Antico Torneo Shadow Slug (`1v1` v0.5 — Combat System differenziato):**
-  - `WASD`: Muovi • `Spazio`: Salta • `F` / Click sx: Combo leggera 1→2→3 (unica per personaggio)
-  - `K`: Attacco Pesante (lancio / guardia spezzata) • `U` / Click dx: Mossa Speciale (dash, AoE o proiettile 3D)
-  - `Shift`: Parata • `R`: Trasforma Forma Grip/Risveglio • `Esc`: Torna al Terminale
-  - Effetti di stato inflitti: `BLEED`, `BURN`, `SHOCK`, `CURSE`, `ARMOR_BREAK`, `POISON`, `STUN`
+  - `Rotella / Alt + Mouse` o `J` / `L`: Ruota camera
+- **Antico Torneo Shadow Slug (`1v1` v0.6):**
+  - `WASD`: Muovi • `Spazio`: Salta • `C`: Dash
+  - `J/F/LMB`: Atk 1 • `K/RMB`: Atk 2 • `L`: Atk 3 • `U/I`: Atk 4
+  - `G` / `J+K`: **Presa imparabile** • `L+U`: **Super Art** (potenziata in **Rage 100%**)
+  - `Shift`: Parata • `R`: Forma Grip / Risveglio • `T`: Cambia camera Arena (3 modalità) • `V`: Movelist • `Esc`: Terminale
+
+*(I glifi su schermo si adattano automaticamente quando colleghi un controller PlayStation, Xbox o Switch.)*
 
 ## Come avviare su Windows (64-bit)
-- **Eseguibile pronto:** estrai `TheSlaughterOut_Windows64_v0.5.zip` e avvia `TheSlaughterOut.exe` (mantieni `TheSlaughterOut.pck` nella stessa cartella). Richiede GPU **Vulkan 1.2+** o **Direct3D 12**.
+- **Eseguibile pronto:** estrai `TheSlaughterOut_Windows64_v0.6.zip` e avvia `TheSlaughterOut.exe` (mantieni `TheSlaughterOut.pck` nella stessa cartella). Richiede GPU **Vulkan 1.2+** o **Direct3D 12**.
 - **Progetto sorgente:** apri `project.godot` in **Godot 4.8 Standard** e premi **F5**.
 
 ## Verifica headless

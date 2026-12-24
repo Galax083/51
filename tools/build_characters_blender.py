@@ -625,6 +625,108 @@ def build_all_props():
         beveled_box("SpoilerStrut", (0.09, 0.22, 0.56), chassis, loc=(sx, -1.62, 1.38), parent=root, bevel=0.015)
     export_glb(os.path.join(OUT_PROPS, "buggy.glb"))
 
+    # 5. Fortified Nuclear Bunker Entrance
+    clear_scene()
+    b_conc = make_mat("BunkerConcrete", (0.28, 0.31, 0.30), roughness=0.78)
+    b_dark = make_mat("BlastSteel", (0.14, 0.17, 0.18), roughness=0.34, metallic=0.86)
+    b_haz = make_mat("HazardYellow", (0.94, 0.68, 0.12), roughness=0.45, metallic=0.25)
+    b_green = make_mat("BunkerGlow", (0.22, 1.0, 0.43), roughness=0.12, emission=(0.22, 1.0, 0.43), emission_strength=4.5)
+    root = make_empty("BunkerEntrance")
+    beveled_box("BunkerBase", (8.8, 6.2, 3.6), b_conc, loc=(0, 0, 1.8), parent=root, bevel=0.16)
+    loft("BunkerDome", [(3.5, 4.4, 3.1, 0, 0), (4.5, 3.8, 2.7, 0, 0), (5.0, 2.4, 1.8, 0, 0)], b_conc, segs=10, parent=root, smooth=False)
+    for sx in (-3.6, 3.6):
+        beveled_box("Buttress_" + str(sx), (1.1, 3.4, 3.8), b_conc, loc=(sx, 2.2, 1.6), rot=(0.32, 0, 0), parent=root, bevel=0.08)
+        beveled_box("Vent_" + str(sx), (1.2, 0.6, 1.0), b_dark, loc=(sx, 3.1, 2.2), parent=root, bevel=0.04)
+    beveled_box("DoorFrame", (3.6, 0.7, 3.0), b_haz, loc=(0, 3.1, 1.5), parent=root, bevel=0.06)
+    beveled_box("BlastDoor", (2.8, 0.5, 2.55), b_dark, loc=(0, 3.25, 1.28), parent=root, bevel=0.08)
+    loft("DoorWheel", [(-0.08, 0.42, 0.42, 0, 0), (0.08, 0.42, 0.42, 0, 0)], b_haz, segs=12, loc=(0.55, 3.56, 1.3), rot=(math.pi / 2, 0, 0), parent=root)
+    beveled_box("BeaconStrip", (3.0, 0.16, 0.18), b_green, loc=(0, 3.48, 2.86), parent=root, bevel=0.02)
+    curved_tube("RadioMast", [(2.8, -1.2, 4.2), (2.8, -1.2, 7.6), (2.8, -1.2, 9.2)], [0.10, 0.06, 0.025], b_dark, segs=8, parent=root)
+    loft("MastTip", [(-0.12, 0.12, 0.12, 0, 0), (0.12, 0.12, 0.12, 0, 0)], b_green, segs=10, loc=(2.8, -1.2, 9.3), parent=root)
+    export_glb(os.path.join(OUT_PROPS, "bunker_entrance.glb"))
+
+    # 6. Gothic-Industrial SlaughterHouse Citadel
+    clear_scene()
+    s_wall = make_mat("CitadelStone", (0.11, 0.12, 0.15), roughness=0.72, metallic=0.18)
+    s_iron = make_mat("CitadelIron", (0.07, 0.08, 0.10), roughness=0.36, metallic=0.82)
+    s_red = make_mat("CrimsonWin", (1.0, 0.12, 0.22), roughness=0.10, emission=(1.0, 0.12, 0.22), emission_strength=5.2)
+    root = make_empty("SlaughterHouseCitadel")
+    beveled_box("MainHall", (24.0, 12.0, 16.0), s_wall, loc=(0, 0, 8.0), parent=root, bevel=0.22)
+    loft("PitchedRoof", [(0, 13.0, 7.4, 0, 0), (4.8, 12.2, 1.4, 0, 0)], s_iron, segs=4, loc=(0, 0, 16.0), rot=(0, 0, math.pi / 4), parent=root, smooth=False)
+    for sx in (-10.0, -5.0, 5.0, 10.0):
+        beveled_box("Buttress_" + str(sx), (1.6, 3.2, 14.5), s_iron, loc=(sx, 6.2, 7.25), rot=(0.08, 0, 0), parent=root, bevel=0.12)
+    for sx in (-7.2, 7.2):
+        loft("Stack_" + str(sx), [(0, 1.8, 1.8, 0, 0), (14.0, 1.25, 1.25, 0, 0)], s_iron, segs=12, loc=(sx, -2.5, 16.0), parent=root)
+        loft("StackGlow_" + str(sx), [(0, 1.32, 1.32, 0, 0), (0.8, 1.32, 1.32, 0, 0)], s_red, segs=12, loc=(sx, -2.5, 29.8), parent=root)
+    for wx in (-7.0, 0.0, 7.0):
+        beveled_box("Win_" + str(wx), (2.2, 0.4, 5.0), s_red, loc=(wx, 6.1, 10.2), parent=root, bevel=0.06)
+        beveled_box("WinFrame_" + str(wx), (2.8, 0.6, 0.45), s_iron, loc=(wx, 6.2, 7.55), parent=root, bevel=0.05)
+    beveled_box("GrandArch", (6.2, 1.8, 6.4), s_iron, loc=(0, 6.4, 3.2), parent=root, bevel=0.16)
+    beveled_box("ArchVoid", (4.2, 0.8, 5.2), s_red, loc=(0, 6.9, 2.6), parent=root, bevel=0.08)
+    export_glb(os.path.join(OUT_PROPS, "slaughterhouse_citadel.glb"))
+
+    # 7. Lattice Radio Tower with Parabolic Dish
+    clear_scene()
+    r_steel = make_mat("TowerSteel", (0.28, 0.32, 0.36), roughness=0.38, metallic=0.86)
+    r_box = make_mat("RadioCabinet", (0.20, 0.24, 0.25), roughness=0.52, metallic=0.45)
+    r_red = make_mat("TowerBeacon", (1.0, 0.16, 0.26), roughness=0.10, emission=(1.0, 0.16, 0.26), emission_strength=5.2)
+    root = make_empty("RadioTower")
+    beveled_box("EqBox", (2.2, 1.6, 1.8), r_box, loc=(0, 0, 0.9), parent=root, bevel=0.08)
+    for sx in (-0.95, 0.95):
+        for sy in (-0.95, 0.95):
+            curved_tube("Leg_%d_%d" % (int(sx * 10), int(sy * 10)),
+                        [(sx, sy, 0.0), (sx * 0.65, sy * 0.65, 5.5), (sx * 0.32, sy * 0.32, 11.2)],
+                        [0.09, 0.075, 0.055], r_steel, segs=6, parent=root)
+    for hz in (2.5, 5.0, 7.5, 9.8):
+        s = 1.9 - hz * 0.11
+        beveled_box("Brace_" + str(hz), (s, s, 0.12), r_steel, loc=(0, 0, hz), parent=root, bevel=0.02)
+    loft("Dish", [(0.0, 0.18, 0.18, 0, 0), (0.38, 1.15, 1.15, 0, 0)], r_steel, segs=16, loc=(0, 0.88, 7.8), rot=(-1.22, 0, 0), parent=root, smooth=False)
+    curved_tube("Antenna", [(0, 0, 11.0), (0, 0, 13.8)], [0.06, 0.025], r_steel, segs=6, parent=root)
+    loft("BeaconOrb", [(-0.18, 0.18, 0.18, 0, 0), (0.18, 0.18, 0.18, 0, 0)], r_red, segs=12, loc=(0, 0, 13.9), parent=root)
+    export_glb(os.path.join(OUT_PROPS, "radio_tower.glb"))
+
+    # 8. Shattered Concrete Highway Ruin with Rebar
+    clear_scene()
+    c_conc = make_mat("RuinConcrete", (0.34, 0.36, 0.38), roughness=0.84)
+    c_rebar = make_mat("RustRebar", (0.36, 0.18, 0.12), roughness=0.65, metallic=0.80)
+    root = make_empty("ConcreteRuin")
+    beveled_box("Footing", (3.2, 3.2, 0.9), c_conc, loc=(0, 0, 0.45), parent=root, bevel=0.10)
+    beveled_box("Column", (1.9, 1.7, 6.4), c_conc, loc=(0, 0, 3.8), parent=root, bevel=0.12)
+    beveled_box("BrokenDeck", (5.4, 2.8, 0.95), c_conc, loc=(0.6, 0, 7.2), rot=(0.06, 0.16, 0), parent=root, bevel=0.10)
+    for rx in (-1.4, -0.4, 0.8, 1.8):
+        curved_tube("Rebar_" + str(rx), [(rx + 1.8, 0.0, 7.2), (rx + 2.8, 0.15, 7.45), (rx + 3.4, 0.25, 7.0)], [0.04, 0.035, 0.025], c_rebar, segs=6, parent=root)
+    export_glb(os.path.join(OUT_PROPS, "concrete_ruin.glb"))
+
+    # 9. Industrial Hazard Oil Barrel (Explosive RigidBody3D)
+    clear_scene()
+    o_red = make_mat("BarrelRed", (0.78, 0.12, 0.14), roughness=0.38, metallic=0.65)
+    o_band = make_mat("BarrelHazard", (0.96, 0.72, 0.10), roughness=0.40, metallic=0.30, emission=(0.96, 0.52, 0.08), emission_strength=0.45)
+    o_rim = make_mat("BarrelSteel", (0.34, 0.36, 0.38), roughness=0.30, metallic=0.90)
+    root = make_empty("OilBarrel")
+    loft("Drum", [(-0.56, 0.37, 0.37, 0, 0), (0.56, 0.37, 0.37, 0, 0)], o_red, segs=18, parent=root)
+    loft("HazardBand", [(-0.14, 0.378, 0.378, 0, 0), (0.14, 0.378, 0.378, 0, 0)], o_band, segs=18, parent=root)
+    for rz in (-0.54, -0.22, 0.22, 0.54):
+        loft("Rim_" + str(rz), [(rz - 0.028, 0.395, 0.395, 0, 0), (rz + 0.028, 0.395, 0.395, 0, 0)], o_rim, segs=18, parent=root)
+    export_glb(os.path.join(OUT_PROPS, "oil_barrel.glb"))
+
+    # 10. Framed Wooden Supply Crate (Breakable RigidBody3D)
+    clear_scene()
+    w_plank = make_mat("CrateWood", (0.52, 0.34, 0.18), roughness=0.82)
+    w_frame = make_mat("CrateFrame", (0.34, 0.22, 0.11), roughness=0.86)
+    w_iron = make_mat("CrateBracket", (0.20, 0.22, 0.24), roughness=0.32, metallic=0.88)
+    root = make_empty("WoodenCrate")
+    beveled_box("Core", (1.06, 1.06, 1.06), w_plank, loc=(0, 0, 0), parent=root, bevel=0.03)
+    for s in (-0.54, 0.54):
+        beveled_box("BraceX_" + str(s), (1.16, 0.12, 0.14), w_frame, loc=(0, s, 0.48), parent=root, bevel=0.015)
+        beveled_box("BraceY_" + str(s), (1.16, 0.12, 0.14), w_frame, loc=(0, s, -0.48), parent=root, bevel=0.015)
+        beveled_box("Diag_" + str(s), (1.32, 0.09, 0.12), w_frame, loc=(0, s, 0), rot=(0, 0.78, 0), parent=root, bevel=0.015)
+    for sx in (-0.52, 0.52):
+        for sy in (-0.52, 0.52):
+            for sz in (-0.52, 0.52):
+                beveled_box("Brk_%d_%d_%d" % (int(sx * 10), int(sy * 10), int(sz * 10)),
+                            (0.14, 0.14, 0.14), w_iron, loc=(sx, sy, sz), parent=root, bevel=0.015)
+    export_glb(os.path.join(OUT_PROPS, "wooden_crate.glb"))
+
 
 if __name__ == "__main__":
     build_all_characters()

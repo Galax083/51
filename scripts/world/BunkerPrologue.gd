@@ -1,8 +1,9 @@
 extends Node3D
 
-## Prologo Story Mode — FILE #00: WINTER PROTOCOL
-## 4 settori interconnessi in Forward+ PBR con illuminazione volumetrica,
-## shader HDR, 5 Dossier FBI, 3 Relay, Mokujin-X con Gore On/Off e scelta Karma.
+## Prologo Story Mode — FILE #00: WINTER PROTOCOL (v0.6 unificata).
+## Combina ventilatore rotante, neon tremolante, rottura cassa in 10 schegge fisiche,
+## 8 InteractivePhysicsProp nei settori 1-3 e Mokujin-X orientato verso -X con tutti
+## i prop GLB texturizzati v5.1.4, prompt adattivi InputPromptManager e proiettili multipli.
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
 
@@ -30,6 +31,14 @@ var _plasma_target: Node3D
 var _karma_triggered: bool = false
 var _active_interactable: Dictionary = {}
 var _time_acc: float = 0.0
+var _ceiling_fan: Node3D
+var _flicker_light: OmniLight3D
+
+func _spawn_physics_prop(parent: Node3D, kind: String, pos: Vector3, scale_val: float = 1.0) -> InteractivePhysicsProp:
+	var prop := InteractivePhysicsProp.new()
+	prop.setup(kind, pos, scale_val)
+	parent.add_child(prop)
+	return prop
 
 func _ready() -> void:
 	SteamManager.set_rich_presence("Story Mode — FILE #00: Bunker Slug")
@@ -99,10 +108,10 @@ func _add_dossier_pickup(parent: Node3D, dossier_id: String, pos: Vector3) -> vo
 	marker.position = pos
 	parent.add_child(marker)
 
-	var mat := CharacterModelBuilder.make_pbr_mat(Color("#e8f2ff"), 0.25, 0.1, true, Color("#39ff6d"), 2.1)
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.42, 0.08, 0.56)
-	_add_mesh(marker, bm, mat, Vector3(0, 0.65, 0), Vector3(12, 24, 0))
+	var folder := CharacterModelBuilder.instantiate_prop("dossier_folder", Vector3.ONE * 1.1)
+	folder.position = Vector3(0, 0.65, 0)
+	folder.rotation_degrees = Vector3(12, 24, 0)
+	marker.add_child(folder)
 
 	var light := OmniLight3D.new()
 	light.position = Vector3(0, 1.0, 0)
@@ -115,7 +124,7 @@ func _add_dossier_pickup(parent: Node3D, dossier_id: String, pos: Vector3) -> vo
 		"id": "dossier_" + dossier_id,
 		"pos": pos,
 		"radius": 2.4,
-		"prompt": "[E] Leggi %s — %s" % [d["code"], d["title"]],
+		"prompt": "{INTERACT} Leggi %s — %s" % [d["code"], d["title"]],
 		"type": "dossier",
 		"dossier_id": dossier_id,
 		"node": marker,
@@ -172,10 +181,9 @@ func _build_sector_1_studio() -> void:
 	_add_solid_box(sec, "WallSouth", Vector3(14.0, 5.2, 0.5), Vector3(0, 2.6, 6.8), concrete)
 	_add_solid_box(sec, "WallWest", Vector3(0.5, 5.2, 15.0), Vector3(-6.8, 2.6, -0.5), concrete)
 	_add_solid_box(sec, "WallEast", Vector3(0.5, 5.2, 15.0), Vector3(6.8, 2.6, -0.5), concrete)
-	# Muro Nord con varco centrale largo 3.4m
 	_add_solid_box(sec, "WallNorthL", Vector3(5.3, 5.2, 0.5), Vector3(-4.35, 2.6, -7.8), concrete)
 	_add_solid_box(sec, "WallNorthR", Vector3(5.3, 5.2, 0.5), Vector3(4.35, 2.6, -7.8), concrete)
-	# Travi soffitto, strisce neon HDR e tubazioni industriali moderne
+
 	var neon_mat := CharacterModelBuilder.make_pbr_mat(Color("#7bffaa"), 0.1, 0.0, false, Color("#39ff6d"), 3.2)
 	for bz in [3.2, -1.2, -5.2]:
 		_add_solid_box(sec, "CeilingBeam_%s" % str(bz), Vector3(13.6, 0.45, 0.55), Vector3(0, 4.9, bz), steel)
@@ -188,18 +196,19 @@ func _build_sector_1_studio() -> void:
 		pipe.height = 14.2
 		_add_mesh(sec, pipe, steel, Vector3(6.45, py, -0.5), Vector3(90, 0, 0))
 
-	# Armadietti in acciaio spazzolato
 	for i in range(3):
-		_add_solid_box(sec, "Locker_%d" % i, Vector3(0.95, 2.4, 0.65), Vector3(-5.8, 1.2, 1.2 - i * 1.1), steel)
+		var lk := CharacterModelBuilder.instantiate_prop("bunker_locker", Vector3.ONE)
+		lk.name = "Locker_%d" % i
+		lk.position = Vector3(-5.8, 0.0, 1.2 - i * 1.1)
+		lk.rotation_degrees = Vector3(0, 90, 0)
+		sec.add_child(lk)
 
-	# Scala / Botola sul soffitto (omaggio al risveglio nel Bunker)
 	var ladder_mat := CharacterModelBuilder.make_pbr_mat(Color("#525e58"), 0.38, 0.85, false)
 	for sx in [-0.35, 0.35]:
 		_add_mesh(sec, BoxMesh.new(), ladder_mat, Vector3(-5.6 + sx, 2.5, 4.6)).scale = Vector3(0.08, 4.8, 0.08)
 	for i in range(8):
 		_add_mesh(sec, BoxMesh.new(), ladder_mat, Vector3(-5.6, 0.5 + i * 0.56, 4.6)).scale = Vector3(0.75, 0.07, 0.07)
 
-	# Teschio stilizzato verde infuocato sopra console
 	var skull_mat := CharacterModelBuilder.make_pbr_mat(Color("#d9ebe0"), 0.35, 0.0, true, Color("#39ff6d"), 0.8)
 	var flame_mat := CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.1, 0.0, false, Color("#39ff6d"), 3.6)
 	var sm := SphereMesh.new()
@@ -212,45 +221,76 @@ func _build_sector_1_studio() -> void:
 	fm.height = 0.72
 	_add_mesh(sec, fm, flame_mat, Vector3(5.3, 2.25, 2.4))
 
-	# Monitor TV moderno con schermata verde statica
-	var crt_frame := _add_solid_box(sec, "MonitorDesk", Vector3(1.4, 1.0, 1.6), Vector3(5.2, 0.5, -1.2), steel)
-	var screen_mat := CharacterModelBuilder.make_pbr_mat(Color("#123b22"), 0.12, 0.2, false, Color("#39ff6d"), 2.1)
-	var screen := _add_mesh(sec, BoxMesh.new(), screen_mat, Vector3(4.9, 1.5, -1.2))
-	screen.scale = Vector3(0.14, 0.95, 1.45)
-	crt_frame.visible = true
+	var desk := CharacterModelBuilder.instantiate_prop("bunker_console", Vector3.ONE)
+	desk.name = "MonitorDesk"
+	desk.position = Vector3(5.2, 0.0, -1.2)
+	desk.rotation_degrees = Vector3(0, -90, 0)
+	sec.add_child(desk)
 
-	# Jukebox interattivo Slaughterhouse Records
-	var juke_mat := CharacterModelBuilder.make_pbr_mat(Color("#2a161f"), 0.28, 0.65, true, Color("#ff6e2b"), 0.85)
-	_add_solid_box(sec, "Jukebox", Vector3(1.15, 1.85, 0.8), Vector3(-4.4, 0.92, -3.5), juke_mat)
+	var juke := CharacterModelBuilder.instantiate_prop("bunker_jukebox", Vector3.ONE)
+	juke.name = "Jukebox"
+	juke.position = Vector3(-4.4, 0.0, -3.5)
+	juke.rotation_degrees = Vector3(0, 35, 0)
+	sec.add_child(juke)
 	_interactables.append({
 		"id": "jukebox",
 		"pos": Vector3(-4.4, 0.0, -3.5),
 		"radius": 2.6,
-		"prompt": "[E] Cambia Traccia — Jukebox Slaughterhouse Records",
+		"prompt": "{INTERACT} Cambia Traccia — Jukebox Slaughterhouse Records",
 		"type": "jukebox",
 	})
 
-	# Dossier #1
 	_add_dossier_pickup(sec, "slug_bunker_protocol", Vector3(3.4, 0.0, -1.2))
 
-	# Cassa pesante rinforzata che blocca il varco Nord (da sfondare con SansQlv [2]+[F])
-	var crate_mat := CharacterModelBuilder.make_pbr_mat(Color("#6b4b2a"), 0.66, 0.25, true, Color("#ff8a2b"), 0.22)
-	_crate_node = _add_solid_box(sec, "BlockedCrate", Vector3(3.0, 2.2, 1.4), Vector3(0.0, 1.1, -7.2), crate_mat)
+	_ceiling_fan = Node3D.new()
+	_ceiling_fan.name = "CeilingFan"
+	_ceiling_fan.position = Vector3(0.0, 4.45, -1.0)
+	var hub := CylinderMesh.new()
+	hub.top_radius = 0.22
+	hub.bottom_radius = 0.22
+	hub.height = 0.35
+	_add_mesh(_ceiling_fan, hub, steel, Vector3.ZERO)
+	for bi in range(4):
+		var blade := _add_mesh(_ceiling_fan, BoxMesh.new(), steel, Vector3.ZERO)
+		blade.scale = Vector3(2.4, 0.04, 0.24)
+		blade.rotation_degrees = Vector3(0.0, float(bi) * 90.0, 0.0)
+		blade.position = Vector3(cos(deg_to_rad(float(bi) * 90.0)) * 1.15, -0.05, sin(deg_to_rad(float(bi) * 90.0)) * 1.15)
+	sec.add_child(_ceiling_fan)
+
+	var crate_body := StaticBody3D.new()
+	crate_body.name = "BlockedCrate"
+	crate_body.position = Vector3(0.0, 1.1, -7.2)
+	var crate_cs := CollisionShape3D.new()
+	var crate_bs := BoxShape3D.new()
+	crate_bs.size = Vector3(3.0, 2.2, 1.4)
+	crate_cs.shape = crate_bs
+	crate_body.add_child(crate_cs)
+	for cx in [-0.95, 0.0, 0.95]:
+		var wc := CharacterModelBuilder.instantiate_prop("wood_crate", Vector3(1.05, 2.1, 1.35))
+		wc.position = Vector3(cx, -1.05, 0.0)
+		crate_body.add_child(wc)
+	sec.add_child(crate_body)
+	_crate_node = crate_body
+
+	_spawn_physics_prop(sec, "crate", Vector3(-3.9, 0.04, 2.8))
+	_spawn_physics_prop(sec, "crate", Vector3(-3.9, 0.04, 1.3))
+	_spawn_physics_prop(sec, "explosive_barrel", Vector3(4.2, 0.04, 3.8))
+
 	_interactables.append({
 		"id": "crate_hint",
 		"pos": Vector3(0.0, 0.0, -6.2),
 		"radius": 2.8,
-		"prompt": "[2] SansQlv + [F] Sfondamento Pesante per abbattere la cassa",
+		"prompt": "[2] SansQlv + {LIGHT}/{HEAVY} Sfondamento Pesante per abbattere la cassa",
 		"type": "hint",
 	})
 
-	var key_light := OmniLight3D.new()
-	key_light.position = Vector3(0.0, 4.4, -0.5)
-	key_light.light_color = Color("#b8ffd0")
-	key_light.light_energy = 4.2
-	key_light.omni_range = 15.0
-	key_light.shadow_enabled = true
-	sec.add_child(key_light)
+	_flicker_light = OmniLight3D.new()
+	_flicker_light.position = Vector3(0.0, 4.4, -0.5)
+	_flicker_light.light_color = Color("#b8ffd0")
+	_flicker_light.light_energy = 4.2
+	_flicker_light.omni_range = 15.0
+	_flicker_light.shadow_enabled = true
+	sec.add_child(_flicker_light)
 
 	var warm_fill := OmniLight3D.new()
 	warm_fill.position = Vector3(-4.0, 2.6, -3.2)
@@ -270,23 +310,18 @@ func _build_sector_2_generators() -> void:
 
 	_add_solid_box(sec, "Floor", Vector3(22.0, 0.4, 18.0), Vector3(0, -0.2, -17.0), floor_mat)
 	_add_solid_box(sec, "WallWest", Vector3(0.5, 6.0, 18.0), Vector3(-11.0, 3.0, -17.0), concrete)
-	# Muro Est con varco verso Settore 3 Griglia Blu (z da -16 a -22)
 	_add_solid_box(sec, "WallEastS", Vector3(0.5, 6.0, 8.0), Vector3(11.0, 3.0, -12.0), concrete)
 	_add_solid_box(sec, "WallEastN", Vector3(0.5, 6.0, 4.0), Vector3(11.0, 3.0, -24.0), concrete)
-	# Muro Nord con Airlock
 	_add_solid_box(sec, "WallNorthL", Vector3(9.0, 6.0, 0.5), Vector3(-6.5, 3.0, -26.0), concrete)
 	_add_solid_box(sec, "WallNorthR", Vector3(9.0, 6.0, 0.5), Vector3(6.5, 3.0, -26.0), concrete)
 
-	# Porta Airlock (si alza a 3/3 Relay)
 	var airlock_mat := CharacterModelBuilder.make_pbr_mat(Color("#2d393f"), 0.28, 0.88, true, Color("#ffaa33"), 0.45)
 	_airlock_door = _add_solid_box(sec, "AirlockDoor", Vector3(4.0, 4.4, 0.55), Vector3(0.0, 2.2, -26.0), airlock_mat)
 
-	# Alcova Ovest: Twin Peaks Red Room + Porta [Stanza Chiusa]
 	var curtain_mat := CharacterModelBuilder.make_pbr_mat(Color("#6b0714"), 0.72, 0.0, false, Color("#40030a"), 0.4, true)
 	var red_door_mat := CharacterModelBuilder.make_pbr_mat(Color("#2a0408"), 0.26, 0.35, true, Color("#ff1e3d"), 1.6)
 	_add_mesh(sec, BoxMesh.new(), curtain_mat, Vector3(-10.4, 2.5, -17.0)).scale = Vector3(0.25, 5.0, 5.6)
 	_add_solid_box(sec, "StanzaChiusaDoor", Vector3(0.45, 3.2, 1.9), Vector3(-10.1, 1.6, -17.0), red_door_mat)
-	# Chevron pavimento rosso/bianco
 	for i in range(6):
 		var cmat := CharacterModelBuilder.make_pbr_mat(Color("#eaeaea") if i % 2 == 0 else Color("#120608"), 0.18, 0.1, false)
 		var stripe := _add_mesh(sec, BoxMesh.new(), cmat, Vector3(-8.8, 0.02, -19.2 + i * 0.85))
@@ -302,11 +337,10 @@ func _build_sector_2_generators() -> void:
 		"id": "stanza_chiusa",
 		"pos": Vector3(-8.5, 0.0, -17.0),
 		"radius": 2.6,
-		"prompt": "[E] Ispeziona porta [Stanza Chiusa]",
+		"prompt": "{INTERACT} Ispeziona porta [Stanza Chiusa]",
 		"type": "stanza_chiusa",
 	})
 
-	# RELAY 1 (Est — Piattaforme acrobatiche Nastysean + Dossier #2)
 	_add_solid_box(sec, "Plat1", Vector3(2.8, 0.4, 2.8), Vector3(4.8, 1.3, -11.5), plat_mat)
 	_add_solid_box(sec, "Plat2", Vector3(2.8, 0.4, 2.8), Vector3(7.4, 2.6, -14.2), plat_mat)
 	_add_solid_box(sec, "Plat3", Vector3(3.4, 0.4, 3.4), Vector3(7.4, 3.6, -18.5), plat_mat)
@@ -315,12 +349,11 @@ func _build_sector_2_generators() -> void:
 		"id": "relay_platform",
 		"pos": Vector3(7.4, 3.8, -18.5),
 		"radius": 2.4,
-		"prompt": "[E] Attiva Relay Piattaforme (1/3)",
+		"prompt": "{INTERACT} Attiva Relay Piattaforme (1/3)",
 		"type": "relay_platform",
 	})
 	_add_dossier_pickup(sec, "slaughterhouse_research", Vector3(7.4, 3.8, -19.8))
 
-	# RELAY 2 (Ovest alto — Bersaglio Plasma per Aledez [3]+[F])
 	var target_mat := CharacterModelBuilder.make_pbr_mat(Color("#d066ff"), 0.14, 0.4, true, Color("#d066ff"), 3.4)
 	var tm := SphereMesh.new()
 	tm.radius = 0.55
@@ -331,24 +364,24 @@ func _build_sector_2_generators() -> void:
 		"id": "plasma_hint",
 		"pos": Vector3(-5.2, 0.0, -22.2),
 		"radius": 3.0,
-		"prompt": "[3] Aledez + [F] Colpo Plasma verso il bersaglio viola in alto",
+		"prompt": "[3] Aledez + {LIGHT} Colpo Plasma verso il bersaglio viola in alto",
 		"type": "hint",
 	})
 
-	# RELAY 3 (Centro — Console Occulta Manuelito [4]+[F] + scritte nascoste + Dossier #3)
-	var console_mat := CharacterModelBuilder.make_pbr_mat(Color("#182438"), 0.28, 0.72, true, Color("#4da8ff"), 1.2)
-	_add_solid_box(sec, "OccultConsole", Vector3(1.5, 1.35, 1.0), Vector3(0.0, 0.67, -18.2), console_mat)
+	var oc_desk := CharacterModelBuilder.instantiate_prop("bunker_console", Vector3.ONE * 1.05)
+	oc_desk.name = "OccultConsole"
+	oc_desk.position = Vector3(0.0, 0.0, -18.2)
+	sec.add_child(oc_desk)
 	_add_relay_indicator(sec, "occult", Vector3(0.0, 2.1, -18.2))
 	_add_dossier_pickup(sec, "project_shadow_slug", Vector3(-2.0, 0.0, -18.2))
 	_interactables.append({
 		"id": "occult_hint",
 		"pos": Vector3(0.0, 0.0, -16.8),
 		"radius": 2.6,
-		"prompt": "[4] Manuelito + [F] Sigillo Occulto sulla console blu",
+		"prompt": "[4] Manuelito + {LIGHT}/{HEAVY} Sigillo Occulto sulla console blu",
 		"type": "hint",
 	})
 
-	# Scritte/Rune nascoste rivelate da Manuelito
 	var rune_mat := CharacterModelBuilder.make_pbr_mat(Color("#4da8ff"), 0.1, 0.0, false, Color("#4da8ff"), 3.6)
 	for pos in [Vector3(-1.8, 2.4, -25.6), Vector3(0.0, 3.2, -25.6), Vector3(1.8, 2.4, -25.6)]:
 		var lbl := Label3D.new()
@@ -363,6 +396,10 @@ func _build_sector_2_generators() -> void:
 		ring.scale = Vector3(0.5, 0.5, 0.5)
 		ring.visible = false
 		_occult_runes.append(ring)
+
+	_spawn_physics_prop(sec, "crate", Vector3(-4.2, 0.04, -12.0))
+	_spawn_physics_prop(sec, "explosive_barrel", Vector3(2.4, 0.04, -14.2))
+	_spawn_physics_prop(sec, "crate", Vector3(3.8, 0.04, -14.2))
 
 	var gen_light := OmniLight3D.new()
 	gen_light.position = Vector3(0.0, 5.2, -17.0)
@@ -386,27 +423,32 @@ func _build_sector_3_blue_grid() -> void:
 	_add_solid_box(sec, "GridWallN", Vector3(19.0, 6.0, 0.5), Vector3(20.5, 3.0, -27.0), wall_mat)
 	_add_solid_box(sec, "GridWallS", Vector3(19.0, 6.0, 0.5), Vector3(20.5, 3.0, -11.0), wall_mat)
 
-	# Mokujin-X infetto
+	# Mokujin-X orientato verso l'ingresso Ovest (-X)
 	_mokujin_rig = CharacterModelBuilder.build_character("mokujin")
 	_mokujin_rig.position = _mokujin_pos
+	_mokujin_rig.rotation.y = PI * 0.5
 	sec.add_child(_mokujin_rig)
+
+	_spawn_physics_prop(sec, "crate", Vector3(24.5, 0.04, -22.5))
+	_spawn_physics_prop(sec, "explosive_barrel", Vector3(26.0, 0.04, -22.0))
 
 	_interactables.append({
 		"id": "mokujin_hint",
 		"pos": _mokujin_pos,
 		"radius": 3.4,
-		"prompt": "[F] Colpisci Mokujin-X (5+ hit = FATALITY!)",
+		"prompt": "{LIGHT}/{HEAVY} Colpisci Mokujin-X (5+ hit = FATALITY!)",
 		"type": "hint",
 	})
 
-	# Terminale Movelist [V]
-	var term_mat := CharacterModelBuilder.make_pbr_mat(Color("#122640"), 0.2, 0.7, true, Color("#29a3ff"), 1.8)
-	_add_solid_box(sec, "MovelistTerminal", Vector3(1.1, 1.8, 0.7), Vector3(14.0, 0.9, -15.0), term_mat)
+	var term_m := CharacterModelBuilder.instantiate_prop("cyber_monolith", Vector3.ONE * 0.55)
+	term_m.name = "MovelistTerminal"
+	term_m.position = Vector3(14.0, 0.0, -15.0)
+	sec.add_child(term_m)
 	_interactables.append({
 		"id": "movelist_term",
 		"pos": Vector3(14.0, 0.0, -15.0),
 		"radius": 2.4,
-		"prompt": "[E] Terminale Movelist & Tecniche",
+		"prompt": "{INTERACT} Terminale Lista Mosse & Combo",
 		"type": "movelist",
 	})
 
@@ -427,21 +469,23 @@ func _build_sector_4_exterior() -> void:
 	add_child(sec)
 
 	var snow_mat := CharacterModelBuilder.make_pbr_mat(Color("#cfdbe6"), 0.78, 0.0, false, Color("#213044"), 0.12, false, true)
-	var wood_mat := CharacterModelBuilder.make_pbr_mat(Color("#4c3220"), 0.82, 0.0, true)
-	var dark_iron := CharacterModelBuilder.make_pbr_mat(Color("#1b2024"), 0.34, 0.85, true)
-	var pine_mat := CharacterModelBuilder.make_pbr_mat(Color("#153024"), 0.85, 0.0, true)
-	var house_mat := CharacterModelBuilder.make_pbr_mat(Color("#0c0f14"), 0.7, 0.2, false)
-	var win_mat := CharacterModelBuilder.make_pbr_mat(Color("#ff3a4d"), 0.1, 0.0, false, Color("#ff2b4a"), 3.6)
-
 	_add_solid_box(sec, "SnowGround", Vector3(44.0, 0.5, 28.0), Vector3(0, -0.25, -40.0), snow_mat)
 
-	# Lampione arancione solitario scolpito + panchina + luce volumetrica
+	var bunker_ext := CharacterModelBuilder.instantiate_prop("bunker_entrance", Vector3.ONE * 1.1)
+	bunker_ext.name = "BunkerExteriorHatch"
+	bunker_ext.position = Vector3(0.0, 0.0, -27.2)
+	bunker_ext.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	sec.add_child(bunker_ext)
+
 	var slamp := CharacterModelBuilder.instantiate_prop("street_lamp", Vector3.ONE)
 	slamp.position = Vector3(-2.8, 0.0, -34.2)
 	slamp.rotation_degrees = Vector3(0, -18, 0)
 	sec.add_child(slamp)
 	CharacterModelBuilder.add_volumetric_cone(sec, Vector3(-2.4, 5.2, -33.0), Color("#ff9d3b"), 3.2, 5.3, 0.22)
-	_add_solid_box(sec, "Bench", Vector3(2.2, 0.55, 0.8), Vector3(0.0, 0.28, -34.0), wood_mat)
+	var bench := CharacterModelBuilder.instantiate_prop("park_bench", Vector3.ONE)
+	bench.name = "Bench"
+	bench.position = Vector3(0.0, 0.0, -34.0)
+	sec.add_child(bench)
 
 	var sodium := OmniLight3D.new()
 	sodium.position = Vector3(-2.4, 4.9, -33.0)
@@ -451,19 +495,26 @@ func _build_sector_4_exterior() -> void:
 	sodium.shadow_enabled = true
 	sec.add_child(sodium)
 
-	# Pini innevati scolpiti
 	for p in [Vector3(-9, 0, -36), Vector3(-13, 0, -42), Vector3(9, 0, -36), Vector3(13, 0, -41), Vector3(-6, 0, -46), Vector3(7, 0, -45)]:
 		var pine := CharacterModelBuilder.instantiate_prop("pine_tree", Vector3.ONE * 1.1)
 		pine.position = p
 		pine.rotation_degrees = Vector3(0, p.x * 23.0, 0)
 		sec.add_child(pine)
+		var tcol := StaticBody3D.new()
+		tcol.position = p + Vector3(0, 2.2, 0)
+		var tcs := CollisionShape3D.new()
+		var tcyl := CylinderShape3D.new()
+		tcyl.radius = 0.52
+		tcyl.height = 4.4
+		tcs.shape = tcyl
+		tcol.add_child(tcs)
+		sec.add_child(tcol)
 
-	# Sagoma monumentale della SlaughterHouse in lontananza
-	_add_solid_box(sec, "SlaughterHouseMain", Vector3(14.0, 12.0, 6.0), Vector3(0.0, 6.0, -52.0), house_mat)
-	for wx in [-3.5, 0.0, 3.5]:
-		_add_mesh(sec, BoxMesh.new(), win_mat, Vector3(wx, 7.6, -48.9)).scale = Vector3(0.9, 1.5, 0.1)
+	var cit := CharacterModelBuilder.instantiate_prop("slaughter_citadel", Vector3.ONE * 0.92)
+	cit.name = "SlaughterHouseMain"
+	cit.position = Vector3(0.0, 0.0, -54.0)
+	sec.add_child(cit)
 
-	# Particelle neve radioattiva (GPUParticles3D moderna)
 	var snow_fx := GPUParticles3D.new()
 	snow_fx.name = "RadioactiveSnow"
 	snow_fx.position = Vector3(0.0, 9.0, -38.0)
@@ -489,7 +540,7 @@ func _build_sector_4_exterior() -> void:
 		"id": "karma_trigger",
 		"pos": Vector3(0.0, 0.0, -34.0),
 		"radius": 3.4,
-		"prompt": "[E] Osserva la SlaughterHouse (Scelta Karma finale)",
+		"prompt": "{INTERACT} Osserva la SlaughterHouse (Scelta Karma finale)",
 		"type": "karma",
 	})
 
@@ -497,7 +548,11 @@ func _spawn_player_and_hud() -> void:
 	_player = PlayerController.new()
 	_player.position = Vector3(0.0, 0.2, 3.6)
 	_player.character_switched.connect(_on_character_switched)
-	_player.ability_used.connect(_on_player_ability)
+	_player.attack_performed.connect(_on_player_attack)
+	_player.auto_cam_changed.connect(func(on: bool):
+		if _hud:
+			_hud.show_toast("AUTO-CAM: %s" % ("ATTIVA" if on else "DISATTIVA"), 1.6)
+	)
 	add_child(_player)
 
 	var hud_scene: PackedScene = load("res://scenes/ui/game_hud.tscn")
@@ -512,33 +567,90 @@ func _on_character_switched(char_id: String) -> void:
 	if _hud:
 		_hud.update_active_character(char_id)
 
-func _on_player_ability(char_id: String, origin: Vector3, forward: Vector3) -> void:
-	# VFX ad hoc e interazioni con puzzle / Mokujin
+func _spawn_crate_shatter(origin: Vector3) -> void:
+	var mat := CharacterModelBuilder.make_pbr_mat(Color("#7d522c"), 0.80, 0.05, false)
+	for i in range(10):
+		var rb := RigidBody3D.new()
+		rb.mass = 2.4
+		rb.position = origin + Vector3(randf_range(-1.1, 1.1), randf_range(-0.6, 0.7), randf_range(-0.4, 0.4))
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		var sz := Vector3(randf_range(0.32, 0.68), randf_range(0.14, 0.28), randf_range(0.20, 0.42))
+		bs.size = sz
+		cs.shape = bs
+		rb.add_child(cs)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = sz
+		mi.mesh = bm
+		mi.material_override = mat
+		rb.add_child(mi)
+		add_child(rb)
+		rb.apply_central_impulse(Vector3(randf_range(-6.0, 6.0), randf_range(4.0, 8.5), randf_range(-7.5, -1.5)))
+		rb.apply_torque_impulse(Vector3(randf_range(-7, 7), randf_range(-7, 7), randf_range(-7, 7)))
+		get_tree().create_timer(5.5).timeout.connect(func():
+			if is_instance_valid(rb):
+				rb.queue_free()
+		)
+
+func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, forward: Vector3) -> void:
+	var mname := str(move_info.get("name", ""))
+	var proj_count := int(move_info.get("proj_count", 0))
+	if not mname.is_empty() and _hud:
+		_hud.show_toast("» %s" % mname.to_upper(), 0.95)
+
 	match char_id:
 		"sansqlv":
-			_spawn_ring_vfx(origin - Vector3(0, 0.8, 0), Color("#6bff8a"), 4.2)
-			if _crate_intact and origin.distance_to(_crate_node.global_position) < 4.2:
+			_spawn_ring_vfx(origin - Vector3(0, 0.8, 0), Color("#66ff33"), float(move_info.get("reach", 4.2)))
+			if _crate_intact and origin.distance_squared_to(_crate_node.global_position) < 4.4 * 4.4:
 				_crate_intact = false
+				var cpos := _crate_node.global_position
 				_crate_node.queue_free()
+				_spawn_crate_shatter(cpos)
+				GameState.add_combo_points(2)
 				GameState.unlock_trophy("crate_smash")
 				AudioManager.play_sfx("fatality")
 				_hud.start_dialogue(GameDatabase.CRATE_CLEARED_LINE)
 		"aledez":
-			var orb_mat := CharacterModelBuilder.make_pbr_mat(Color("#e08cff"), 0.08, 0.0, false, Color("#d066ff"), 5.0)
-			var sm := SphereMesh.new()
-			sm.radius = 0.22
-			sm.height = 0.44
-			var orb := _add_mesh(self, sm, orb_mat, origin + forward * 0.7)
-			_projectiles.append({"node": orb, "vel": forward * 24.0, "life": 2.2})
+			if proj_count > 0:
+				var orb_mat := CharacterModelBuilder.make_pbr_mat(Color("#e08cff"), 0.08, 0.0, false, Color("#d066ff"), 5.5)
+				for pi in range(proj_count):
+					var spread := (float(pi) - float(proj_count - 1) * 0.5) * 0.12
+					var dir := forward.rotated(Vector3.UP, spread).normalized()
+					var cm := CapsuleMesh.new()
+					cm.radius = 0.11
+					cm.height = 0.72
+					var bolt := _add_mesh(self, cm, orb_mat, origin + dir * 0.45)
+					bolt.look_at(origin + dir * 2.0, Vector3.UP)
+					bolt.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+					var pl := OmniLight3D.new()
+					pl.light_color = Color("#d066ff")
+					pl.light_energy = 3.0
+					pl.omni_range = 5.5
+					bolt.add_child(pl)
+					_projectiles.append({"node": bolt, "vel": dir * 26.0, "life": 2.2})
+			else:
+				_spawn_ring_vfx(origin - Vector3(0, 0.7, 0), Color("#d066ff"), 3.2)
 		"manuelito":
 			_spawn_ring_vfx(origin - Vector3(0, 0.8, 0), Color("#4da8ff"), 6.5)
-			if origin.distance_to(Vector3(0.0, 1.0, -18.2)) < 6.8:
+			if origin.distance_squared_to(Vector3(0.0, 1.0, -18.2)) < 6.8 * 6.8:
 				for r in _occult_runes:
 					r.visible = true
 				_mark_relay_done("occult")
+			if proj_count > 0:
+				var rmat := CharacterModelBuilder.make_pbr_mat(Color("#4da8ff"), 0.08, 0.0, false, Color("#4da8ff"), 5.0)
+				for pi in range(proj_count):
+					var spread := (float(pi) - float(proj_count - 1) * 0.5) * 0.16
+					var dir := forward.rotated(Vector3.UP, spread).normalized()
+					var sm := SphereMesh.new()
+					sm.radius = 0.2
+					sm.height = 0.4
+					var orb := _add_mesh(self, sm, rmat, origin + dir * 0.55)
+					_projectiles.append({"node": orb, "vel": dir * 22.0, "life": 2.0})
+		_:
+			_spawn_ring_vfx(origin - Vector3(0, 0.7, 0), Color("#ff8a24"), 2.9)
 
-	# Controllo attacco corpo a corpo su Mokujin-X
-	if char_id != "aledez" and origin.distance_to(_mokujin_pos + Vector3(0, 1.0, 0)) < 3.6:
+	if char_id != "aledez" and origin.distance_squared_to(_mokujin_pos + Vector3(0, 1.0, 0)) < 3.8 * 3.8:
 		_hit_mokujin(char_id)
 
 func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
@@ -550,10 +662,11 @@ func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
 	mi.scale = Vector3(0.3, 0.3, 0.3)
 	_ring_vfx.append({"node": mi, "t": 0.0, "dur": 0.42, "target": target_scale})
 
-func _hit_mokujin(_char_id: String) -> void:
+func _hit_mokujin(char_id: String) -> void:
 	_combo_count += 1
 	_combo_decay = 2.6
 	_mokujin_hit_timer = 0.26
+	GameState.record_char_hit(char_id, 1)
 	GameState.register_combo(_combo_count)
 	AudioManager.play_sfx("fatality" if _combo_count >= 5 else "hit")
 	_spawn_impact_burst(_mokujin_pos + Vector3(0, 1.2, 0), _combo_count >= 5)
@@ -575,23 +688,26 @@ func _process(delta: float) -> void:
 	if _player and _hud:
 		_player.movement_locked = _hud.is_blocking_input()
 
+	if _ceiling_fan and is_instance_valid(_ceiling_fan):
+		_ceiling_fan.rotation.y += delta * 2.2
+	if _flicker_light and is_instance_valid(_flicker_light):
+		_flicker_light.light_energy = 4.2 + sin(_time_acc * 9.0) * 0.18 + (-1.6 if fmod(_time_acc, 5.3) < 0.06 else 0.0)
+
 	if _plasma_target and is_instance_valid(_plasma_target):
 		_plasma_target.position.y = 4.3 + sin(_time_acc * 2.5) * 0.25
 
-	# Aggiorna Mokujin-X
 	if _mokujin_rig:
 		if _mokujin_hit_timer > 0.0:
 			_mokujin_hit_timer -= delta
-			CharacterModelBuilder.animate_rig(_mokujin_rig, "hit", _time_acc)
+			CharacterModelBuilder.animate_rig(_mokujin_rig, "hit", _time_acc, "grappler", 0.5, delta)
 		else:
-			CharacterModelBuilder.animate_rig(_mokujin_rig, "idle", _time_acc)
+			CharacterModelBuilder.animate_rig(_mokujin_rig, "idle", _time_acc, "grappler", 0.5, delta)
 	if _combo_decay > 0.0:
 		_combo_decay -= delta
 		if _combo_decay <= 0.0:
 			_combo_count = 0
 			_hud.show_combo(0)
 
-	# Aggiorna proiettili plasma & particelle impatto
 	for i in range(_projectiles.size() - 1, -1, -1):
 		var p: Dictionary = _projectiles[i]
 		p["life"] = float(p["life"]) - delta
@@ -610,12 +726,18 @@ func _process(delta: float) -> void:
 				elif node.global_position.distance_to(_mokujin_pos + Vector3(0, 1.1, 0)) < 1.4:
 					_hit_mokujin("aledez")
 					p["life"] = 0.0
+				else:
+					for pp in get_tree().get_nodes_in_group("physics_props"):
+						if is_instance_valid(pp) and pp is RigidBody3D and node.global_position.distance_to(pp.global_position + Vector3(0, 0.55, 0)) < 1.1:
+							if pp.has_method("take_damage"):
+								pp.call("take_damage", 20.0, vel.normalized() * 180.0)
+							p["life"] = 0.0
+							break
 		if float(p["life"]) <= 0.0:
 			if is_instance_valid(node):
 				node.queue_free()
 			_projectiles.remove_at(i)
 
-	# Aggiorna onde VFX
 	for i in range(_ring_vfx.size() - 1, -1, -1):
 		var r: Dictionary = _ring_vfx[i]
 		r["t"] = float(r["t"]) + delta

@@ -1,7 +1,10 @@
 extends Node
 
-## Verifica headless completa v0.4 con autoload reali attivi.
-## Esegui con: godot --headless --path . res://scenes/tools/verify_project.tscn
+## Verifica headless completa v0.6 unificata con autoload reali attivi.
+## Controlla GLB (9 personaggi, 8 armi, 25 prop), texture PBR v5.1.4, UI HD,
+## biomeccanica (12 stati), AleDez pistol forward, Manuelito float/halo,
+## Nastysean anti-fly, combo sbloccabili, InputPromptManager, combat 4 tasti + Rage + weapon drop,
+## terreno PBR, collisori Overworld e zero video non autorizzati.
 
 var _failures: int = 0
 
@@ -13,13 +16,13 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _ready() -> void:
-	print("=== VERIFICA PROGETTO v0.5: The Slaughter~out!? (Blender GLB + PBR + Combat) ===")
+	print("=== VERIFICA PROGETTO v0.6 UNIFICATA: The Slaughter~out!? ===")
 
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	_check(renderer == "forward_plus", "Renderer impostato su forward_plus (got: %s)" % renderer)
 
 	var root := get_tree().root
-	for al in ["GameDatabase", "GameState", "AudioManager", "SteamManager"]:
+	for al in ["GameDatabase", "GameState", "AudioManager", "SteamManager", "InputPromptManager"]:
 		_check(root.get_node_or_null(al) != null, "Autoload attivo: " + al)
 
 	for sp in [
@@ -29,22 +32,141 @@ func _ready() -> void:
 		"res://shaders/volumetric_cone.gdshader",
 		"res://shaders/blue_grid.gdshader",
 		"res://shaders/vignette_grade.gdshader",
+		"res://shaders/terrain_snow_rock.gdshader",
 	]:
 		var sh := load(sp)
 		_check(sh != null and sh is Shader, "Shader caricato: " + sp)
 
-	# Prop 3D scolpiti da Blender
-	for pn in ["owl_statue", "pine_tree", "street_lamp", "buggy"]:
+	# Tutti i 25 prop 3D (19 v5.1.4 + 6 v0.6)
+	var all_props := [
+		"owl_statue", "pine_tree", "street_lamp", "buggy",
+		"bunker_entrance", "slaughterhouse_citadel", "radio_tower",
+		"concrete_ruin", "oil_barrel", "wooden_crate",
+		"bunker_console", "bunker_hatch", "bunker_jukebox", "bunker_locker",
+		"cyber_monolith", "dossier_folder", "fuel_barrel", "park_bench",
+		"radio_beacon", "rock_cluster", "ruined_pillar", "slaughter_citadel",
+		"stone_brazier", "tournament_obelisk", "wood_crate",
+	]
+	var props_ok := true
+	for pn in all_props:
 		var pr := CharacterModelBuilder.instantiate_prop(pn)
-		_check(pr != null and pr.get_child_count() > 0, "Prop GLB caricato: " + pn)
-		if pr: pr.free()
+		if pr == null or pr.get_child_count() == 0:
+			printerr("  [PROP] Mancante o vuoto: ", pn)
+			props_ok = false
+		if pr:
+			pr.free()
+	_check(props_ok, "Tutti i %d prop GLB caricati" % all_props.size())
 
-	# Rig base + ospiti torneo (GLB scolpiti)
-	for cid in ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer", "mokujin", "vecchio_mihay", "scarecrow_fighter", "bat_samurai"]:
+	# 8 armi GLB esterne
+	var weapon_files := ["bone_blade", "brass_knuckles", "chainsaw_sawjer", "katana_shadow", "occult_grimoire", "owl_staff", "plasma_pistol", "slaughter_scythe"]
+	var wep_ok := true
+	for wn in weapon_files:
+		var wp := "res://assets/models/weapons/%s.glb" % wn
+		if not ResourceLoader.exists(wp):
+			printerr("  [WEAPON] Mancante: ", wp)
+			wep_ok = false
+	_check(wep_ok, "Tutte le %d armi GLB presenti" % weapon_files.size())
+
+	# HD UI art & icon.png
+	var ui_ok := ResourceLoader.exists("res://icon.png")
+	for uf in [
+		"title_keyart.jpg", "roster_backdrop.jpg", "vs_owl_cave.jpg",
+		"portrait_nastysean.jpg", "portrait_sansqlv.jpg", "card_aledez.jpg",
+		"card_manuelito.jpg", "card_sonny_sawjer.jpg", "jukebox_audio_terminal.png",
+	]:
+		if not ResourceLoader.exists("res://assets/ui/" + uf):
+			printerr("  [UI] Mancante: ", uf)
+			ui_ok = false
+	_check(ui_ok, "Asset UI HD v5.1.4 e icon.png presenti")
+
+	# Tutti i 9 rig personaggi GLB
+	var all_chars := ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer", "mokujin", "vecchio_mihay", "scarecrow_fighter", "bat_samurai"]
+	for cid in all_chars:
 		var rig := CharacterModelBuilder.build_character(cid)
 		_check(rig != null and rig.find_child("BodyPivot", true, false) != null, "Rig 3D GLB costruito: " + cid)
 		if rig:
 			rig.free()
+
+	# Audit biomeccanica animazioni su 12 stati
+	var test_rig := CharacterModelBuilder.build_character("manuelito")
+	var j: Dictionary = test_rig.get_meta("joints")
+	var lfa: Node3D = j["l_fa"]
+	var rfa: Node3D = j["r_fa"]
+	var ls: Node3D = j["l_shin"]
+	var rs: Node3D = j["r_shin"]
+	var ra: Node3D = j["r_arm"]
+	var cape: Node3D = j["cape"]
+	var body_node: Node3D = j["body"]
+	var base_y := float(test_rig.get_meta("base_body_y", 0.0))
+	var anim_states := [
+		"run", "jump", "block", "jab_l", "jab_r", "kick_high", "overhead_slam",
+		"sans_quake_slam", "occult_palm_slash", "occult_nova", "gun_blast", "super_art",
+	]
+	var bio_ok := true
+	for st_name in anim_states:
+		for prog in [0.15, 0.45, 0.78]:
+			CharacterModelBuilder.animate_rig(test_rig, st_name, prog * 0.8, "occult", prog, 0.0)
+			if lfa.rotation.x < -0.05 or rfa.rotation.x < -0.05:
+				printerr("  [BIO] Gomito invertito in %s @%.2f: lfa=%.2f rfa=%.2f" % [st_name, prog, lfa.rotation.x, rfa.rotation.x])
+				bio_ok = false
+			if ls.rotation.x > 0.05 or rs.rotation.x > 0.05:
+				printerr("  [BIO] Ginocchio invertito in %s @%.2f: ls=%.2f rs=%.2f" % [st_name, prog, ls.rotation.x, rs.rotation.x])
+				bio_ok = false
+			if cape and cape.rotation.x > 0.05:
+				printerr("  [BIO] Mantello invertito in %s @%.2f: cape=%.2f" % [st_name, prog, cape.rotation.x])
+				bio_ok = false
+	CharacterModelBuilder.animate_rig(test_rig, "jab_r", 0.5, "boxer", 0.45, 0.0)
+	_check(bio_ok, "Audit biomeccanico gomiti/ginocchia/mantello superato su 12 animazioni")
+	_check(ra.rotation.x > 0.8, "jab_r @0.45 estende RightArm in avanti (-Z): rx=%.2f" % ra.rotation.x)
+
+	# Manuelito floating + FloatHalo
+	var halo := test_rig.find_child("FloatHalo", true, false)
+	CharacterModelBuilder.animate_rig(test_rig, "run", 0.5, "occult", 0.5, 0.0)
+	_check(halo != null and body_node.position.y > base_y + 0.18, "Manuelito levita in run (y=%.2f > %.2f) e ha FloatHalo" % [body_node.position.y, base_y + 0.18])
+	test_rig.free()
+
+	# AleDez pistol TipAnchor forward (-Z)
+	var ale_rig := CharacterModelBuilder.build_character("aledez")
+	add_child(ale_rig)
+	CharacterModelBuilder.animate_rig(ale_rig, "gun_blast", 0.5, "gunner", 0.45, 0.0)
+	var rel_tip := CharacterModelBuilder.get_weapon_tip_global(ale_rig) - ale_rig.global_position
+	_check(rel_tip.z < -0.25, "AleDez plasma_pistol TipAnchor punta in avanti (-Z): z=%.2f" % rel_tip.z)
+	ale_rig.free()
+
+	# Nastysean anti-fly test
+	var pc := PlayerController.new()
+	add_child(pc)
+	pc.switch_character("nastysean", true)
+	pc.velocity.y = 0.0
+	pc._trigger_attack(false)
+	_check(pc.velocity.y <= 0.01, "Nastysean anti-fly: attacco in aria non aumenta velocity.y (vy=%.2f)" % pc.velocity.y)
+	pc.free()
+
+	# Unlockable combos test
+	var nasty_combos := CombatDatabase.get_combos_for_character("nastysean")
+	var locked_count := 0
+	for c in nasty_combos:
+		if int(c.get("cost", 0)) > 0:
+			locked_count += 1
+	_check(nasty_combos.size() == 6 and locked_count == 4, "Nastysean ha 6 combo (4 bloccate): tot=%d locked=%d" % [nasty_combos.size(), locked_count])
+	var old_pts := GameState.combo_points
+	var old_unlocked := GameState.unlocked_combos.duplicate()
+	GameState.add_combo_points(20)
+	var unlocked_ok := GameState.unlock_combo("nasty_kazama_blitz", true)
+	_check(unlocked_ok and GameState.is_combo_unlocked("nasty_kazama_blitz"), "Sblocco combo via punti funziona (nasty_kazama_blitz)")
+	GameState.combo_points = old_pts
+	GameState.unlocked_combos = old_unlocked
+	GameState.save_data()
+
+	# InputPromptManager test
+	InputPromptManager.current_device = "kbm"
+	var s_kbm := InputPromptManager.format_tokens("{LIGHT} {HEAVY}")
+	InputPromptManager.current_device = "ps"
+	var s_ps := InputPromptManager.format_tokens("{LIGHT} {HEAVY}")
+	InputPromptManager.current_device = "xbox"
+	var s_xb := InputPromptManager.format_tokens("{LIGHT} {HEAVY}")
+	InputPromptManager.current_device = "kbm"
+	_check(s_kbm != s_ps and s_ps != s_xb, "InputPromptManager adatta glifi kbm/ps/xbox: '%s' | '%s' | '%s'" % [s_kbm, s_ps, s_xb])
 
 	# Forme Grip / Risveglio
 	for pair in [
@@ -59,17 +181,29 @@ func _ready() -> void:
 		if frig:
 			frig.free()
 
-	# Verifica diversità moveset per personaggio
-	var m_nasty := CombatDatabase.get_moveset("nastysean")
-	var m_sans := CombatDatabase.get_moveset("sansqlv")
-	var m_aledez := CombatDatabase.get_moveset("aledez")
-	var m_manu := CombatDatabase.get_moveset("manuelito")
-	var m_sonny := CombatDatabase.get_moveset("sonny_sawjer")
-	_check(str(m_nasty["special"]["effect"]) == "SHOCK", "Nastysean infligge SHOCK")
-	_check(str(m_sans["special"]["effect"]) == "ARMOR_BREAK", "SansQlv infligge ARMOR_BREAK")
-	_check(str(m_aledez["special"]["effect"]) == "BURN", "Aledez infligge BURN")
-	_check(str(m_manu["special"]["effect"]) == "CURSE", "Manuelito infligge CURSE")
-	_check(str(m_sonny["special"]["effect"]) == "BLEED", "Sonny Sawjer infligge BLEED")
+	# Verifica moveset 4 pulsanti + combo + Presa + Super per tutti i 9 personaggi
+	var movesets_ok := true
+	for cid in all_chars:
+		var mv := CombatDatabase.get_moveset(cid)
+		var btns: Dictionary = mv.get("buttons", {})
+		var combos: Dictionary = mv.get("combos", {})
+		var gr: Dictionary = mv.get("grab", {})
+		var sp: Dictionary = mv.get("super", {})
+		if not (btns.has("1") and btns.has("2") and btns.has("3") and btns.has("4")):
+			printerr("  [MOVESET] Mancano pulsanti 1-4 su ", cid)
+			movesets_ok = false
+		if combos.size() < 4:
+			printerr("  [MOVESET] Meno di 4 combo su ", cid)
+			movesets_ok = false
+		if gr.is_empty() or sp.is_empty():
+			printerr("  [MOVESET] Manca grab o super su ", cid)
+			movesets_ok = false
+	_check(movesets_ok, "Tutti i 9 lottatori hanno 4 pulsanti, >=4 combo, Presa e Super")
+	_check(str(CombatDatabase.get_moveset("nastysean")["buttons"]["4"]["effect"]) == "SHOCK", "Nastysean usa SHOCK")
+	_check(str(CombatDatabase.get_moveset("sansqlv")["buttons"]["2"]["effect"]) == "ARMOR_BREAK", "SansQlv usa ARMOR_BREAK")
+	_check(str(CombatDatabase.get_moveset("aledez")["buttons"]["2"]["effect"]) == "BURN", "Aledez usa BURN")
+	_check(str(CombatDatabase.get_moveset("manuelito")["buttons"]["4"]["effect"]) == "CURSE", "Manuelito usa CURSE")
+	_check(str(CombatDatabase.get_moveset("sonny_sawjer")["buttons"]["1"]["effect"]) == "BLEED", "Sonny Sawjer usa BLEED")
 
 	# Tutte e 5 le arene 3D
 	for aid in ["owl_cave_arena", "night_garden", "moonlit_clearing", "night_courtyard", "griglia_blu"]:
@@ -79,69 +213,126 @@ func _ready() -> void:
 		if ar:
 			ar.free()
 
-	# TitleScreen + modale Torneo
+	# TitleScreen + HD art + modale Torneo + orientamento turntable
 	var title_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
 	_check(title_ps != null, "Scena caricata: title_screen.tscn")
 	if title_ps:
 		var t_inst := title_ps.instantiate()
 		add_child(t_inst)
-		_check(t_inst.find_child("WorldEnvironment", true, false) != null, "TitleScreen ha WorldEnvironment")
+		_check(t_inst.find_child("TitleKeyArt", true, false) != null, "TitleScreen ha TitleKeyArt")
 		_check(t_inst.find_child("MainMenuButtons", true, false) != null, "TitleScreen ha MainMenuButtons")
 		t_inst._open_tournament_modal("roster")
 		_check(t_inst.find_child("StartTournamentButton", true, false) != null, "Modale Torneo ha StartTournamentButton")
-		_check(t_inst.find_child("OpponentSelect", true, false) != null, "Modale Torneo ha OpponentSelect")
-		_check(t_inst.find_child("ArenaSelect", true, false) != null, "Modale Torneo ha ArenaSelect")
+		_check(t_inst.find_child("FighterCardPortrait", true, false) != null, "Modale Torneo ha FighterCardPortrait")
+		_check(t_inst._preview_rig != null and absf(t_inst._preview_rig.rotation.y - PI) < 0.05, "Turntable orientato verso la camera (PI)")
 		t_inst.free()
 
-	# BunkerPrologue
+	# BunkerPrologue + CeilingFan + physics props + orientamento Mokujin
 	var prol_ps: PackedScene = load("res://scenes/story/bunker_prologue.tscn")
 	_check(prol_ps != null, "Scena caricata: bunker_prologue.tscn")
 	if prol_ps:
 		var p_inst := prol_ps.instantiate()
 		add_child(p_inst)
-		for sec_name in ["Sector1_Studio", "Sector2_Generators", "Sector3_BlueGrid", "Sector4_Exterior", "Player", "GameHud", "BlockedCrate", "AirlockDoor", "Rig_mokujin"]:
+		for sec_name in ["Sector1_Studio", "Sector2_Generators", "Sector3_BlueGrid", "Sector4_Exterior", "Player", "GameHud", "BlockedCrate", "AirlockDoor", "Rig_mokujin", "CeilingFan"]:
 			_check(p_inst.find_child(sec_name, true, false) != null, "BunkerPrologue contiene: " + sec_name)
+		var mk: Node3D = p_inst.find_child("Rig_mokujin", true, false) as Node3D
+		_check(mk != null and absf(mk.rotation.y - PI * 0.5) < 0.05, "Mokujin orientato verso ingresso Settore 3 (PI/2)")
+		var p_props := _count_type(p_inst, InteractivePhysicsProp)
+		_check(p_props >= 6, "BunkerPrologue ha >= 6 InteractivePhysicsProp (trovati: %d)" % p_props)
 		p_inst.free()
 
-	# TournamentArena — test funzionale v0.5 (opponent, combo 1-2-3, special projectile, status effect, form switch)
+	# TournamentArena — 4-button combo, grab vs block, super/rage, signals, weapon drop on KO
 	var tour_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
 	_check(tour_ps != null, "Scena caricata: tournament_arena.tscn")
 	if tour_ps:
-		GameState.pending_match = {"player_id": "sonny_sawjer", "form_id": "", "opponent_id": "scarecrow_fighter", "arena_id": "owl_cave_arena"}
+		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "scarecrow_fighter", "arena_id": "owl_cave_arena"}
 		var m_inst := tour_ps.instantiate()
 		add_child(m_inst)
-		for node_name in ["PlayerFighter", "EnemyFighter", "TournamentHud", "MatchCamera"]:
-			_check(m_inst.find_child(node_name, true, false) != null, "TournamentArena contiene: " + node_name)
 		var pf: FighterActor = m_inst.find_child("PlayerFighter", true, false) as FighterActor
 		var ef: FighterActor = m_inst.find_child("EnemyFighter", true, false) as FighterActor
 		_check(pf != null and ef != null and pf.opponent == ef and ef.opponent == pf, "TournamentArena collega reciprocamente opponent P1 <-> CPU")
 		m_inst._process(1.0)
 		m_inst._process(0.8)
 		_check(m_inst._phase == "fight" and pf.match_active and ef.match_active, "TournamentArena transiziona da intro a fight")
+
 		pf.global_position = Vector3(0.0, 0.0, 0.0)
 		ef.global_position = Vector3(1.5, 0.0, 0.0)
-		var prev_hp := ef.hp
-		pf._start_light_attack()
-		pf._resolve_active_move()
-		_check(ef.hp < prev_hp and pf._light_step == 1, "Combo leggera step 1 colpisce e avanza catena (HP %.1f -> %.1f)" % [prev_hp, ef.hp])
-		ef.apply_status("BLEED")
-		_check(ef.active_statuses.has("BLEED"), "Effetto stato BLEED applicato")
-		var prev_form := pf.active_form_id
-		pf.cycle_form()
-		_check(pf.active_form_id != prev_form, "Cambio forma Grip/Risveglio funziona (%s -> %s)" % [prev_form, pf.active_form_id])
+		pf.perform_button("1")
+		var mv2 := pf.perform_button("2")
+		var mv3 := pf.perform_button("3")
+		pf._resolve_active_move(1, 1)
+		_check(str(mv3.get("name", "")) == "Splitter Roundhouse" and ef.hp < FighterActor.MAX_HP, "Combo 1→2→3 esegue Splitter Roundhouse e infligge danno (HP=%.1f)" % ef.hp)
+		assert(not mv2.is_empty())
+
+		var hp_before_grab := ef.hp
+		ef._is_blocking = true
+		pf.perform_grab()
+		pf._resolve_active_move(1, 1)
+		_check(ef.hp < hp_before_grab - 8.0, "Presa imparabile bypassa parata (%.1f -> %.1f)" % [hp_before_grab, ef.hp])
+
+		ef._is_blocking = false
+		ef.active_statuses.clear()
+		pf.perform_super()
+		pf._resolve_active_move(1, 1)
+		_check(pf.super_cd > 0.0 and not ef.active_statuses.is_empty(), "Super Art attiva cooldown (%.1fs) e infligge stato %s" % [pf.super_cd, str(ef.active_statuses.keys())])
+
+		var flags := {"proj": false, "trap": false, "pull": false, "wdrop": false}
+		pf.projectile_requested.connect(func(_a, _m, _o, _f): flags["proj"] = true)
+		pf.trap_requested.connect(func(_a, _m, _t): flags["trap"] = true)
+		pf.pull_requested.connect(func(_a, _m, _o, _t): flags["pull"] = true)
+		ef.weapon_dropped.connect(func(_f, _w): flags["wdrop"] = true)
+
+		pf.setup("aledez", "", false, 8.8)
+		pf.perform_button("2")
+		pf._resolve_active_move(1, 1)
+		_check(flags["proj"], "Aledez pulsante 2 emette projectile_requested")
+
+		pf.setup("manuelito", "", false, 8.8)
+		pf.perform_button("3")
+		pf._resolve_active_move(1, 1)
+		_check(flags["trap"], "Manuelito pulsante 3 emette trap_requested")
+
+		pf.setup("sonny_sawjer", "", false, 8.8)
+		pf.perform_button("3")
+		pf._resolve_active_move(1, 1)
+		_check(flags["pull"], "Sonny Sawjer pulsante 3 emette pull_requested")
+
+		ef.receive_damage(999.0, Vector3.ZERO, 2.0, 0.0, false)
+		_check(ef._state == "ko" and ef.hp <= 0.0 and flags["wdrop"], "KO su avversario emette weapon_dropped")
+
 		m_inst.free()
 
-	# NuovoMondoHub
+	# TerrainBuilder height variance + road flat + outpost flat
+	var h_min := 999.0
+	var h_max := -999.0
+	for gx in range(-80, 81, 16):
+		for gz in range(-80, 41, 16):
+			var h := TerrainBuilder.get_height_at(float(gx), float(gz))
+			h_min = minf(h_min, h)
+			h_max = maxf(h_max, h)
+	_check((h_max - h_min) > 4.0, "TerrainBuilder ha rilievo vallivo > 4m (span: %.2fm)" % (h_max - h_min))
+	var road_flat := absf(TerrainBuilder.get_height_at(19.0, -14.0)) < 0.05
+	for rz in [-40.0, -20.0, 0.0, 18.0]:
+		if absf(TerrainBuilder.get_height_at(0.0, rz)) > 0.05:
+			road_flat = false
+	_check(road_flat, "Strada centrale e piazzola Poligono (19,-14) piatte")
+
+	# NuovoMondoHub + Terrain + Colliders + PerimeterMountains + Physics Props
 	var hub_ps: PackedScene = load("res://scenes/open_world/nuovo_mondo.tscn")
 	_check(hub_ps != null, "Scena caricata: nuovo_mondo.tscn")
 	if hub_ps:
 		var h_inst := hub_ps.instantiate()
 		add_child(h_inst)
-		for node_name in ["Player", "NuclearBuggy", "BunkerHatch", "TournamentObelisk", "SlaughterHouseCitadel", "HubHud"]:
+		for node_name in ["ValleyTerrain", "Player", "NuclearBuggy", "BunkerHatch", "TournamentObelisk", "SlaughterHouseCitadel", "MokujinCol", "PerimeterMountains", "BunkerJukebox", "HubHud"]:
 			_check(h_inst.find_child(node_name, true, false) != null, "NuovoMondoHub contiene: " + node_name)
+		var pine_cols := _count_prefix(h_inst, "PineCol_")
+		var rock_cols := _count_prefix(h_inst, "RockCol_")
+		_check(pine_cols >= 20 and rock_cols >= 10, "NuovoMondoHub ha collisori alberi (%d) e rocce (%d)" % [pine_cols, rock_cols])
+		var h_props := _count_type(h_inst, InteractivePhysicsProp)
+		_check(h_props >= 15, "NuovoMondoHub ha >= 15 InteractivePhysicsProp (trovati: %d)" % h_props)
 		h_inst.free()
 
-	# Database & zero asset esterni
+	# Database & zero video esterni non autorizzati
 	_check(GameDatabase.DOSSIERS.size() == 5, "GameDatabase contiene 5 Dossier FBI")
 	_check(GameDatabase.ARENAS.size() == 5, "GameDatabase contiene 5 Arene ufficiali")
 	_check(GameDatabase.TROPHIES.size() >= 11, "GameDatabase contiene 11+ Trofei")
@@ -151,13 +342,25 @@ func _ready() -> void:
 	var hook := ResourceMeterHook.new()
 	_check(not hook.is_enabled(), "ResourceMeterHook disattivato/stub")
 
-	var forbidden_ext := ["jpg", "jpeg", "png", "mp4", "webm", "avi", "mov", "webp"]
-	var found_media: Array[String] = []
-	_scan_dir("res://", forbidden_ext, found_media)
-	_check(found_media.is_empty(), "Zero foto/video esterni nel progetto (trovati: %s)" % str(found_media))
+	var forbidden_ext := ["mp4", "webm", "avi", "mov"]
+	var found_videos: Array[String] = []
+	_scan_dir("res://", forbidden_ext, found_videos)
+	_check(found_videos.is_empty(), "Zero video esterni non autorizzati nel progetto (trovati: %s)" % str(found_videos))
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+func _count_type(root: Node, cls: Variant) -> int:
+	var c := 1 if is_instance_of(root, cls) else 0
+	for ch in root.get_children():
+		c += _count_type(ch, cls)
+	return c
+
+func _count_prefix(root: Node, prefix: String) -> int:
+	var c := 1 if str(root.name).begins_with(prefix) else 0
+	for ch in root.get_children():
+		c += _count_prefix(ch, prefix)
+	return c
 
 func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void:
 	var dir := DirAccess.open(path)

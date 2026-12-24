@@ -2,15 +2,16 @@ class_name PbrMaterialFactory
 extends RefCounted
 
 ## Generatore procedurale di mappe PBR seamless (Albedo + Normal + Roughness)
-## a 256-512px per eliminare l'aspetto piatto "plastica/Roblox" dai materiali.
+## a 128px con caching shader per eliminare l'aspetto piatto e velocizzare il caricamento.
 
 static var _cache: Dictionary = {}
+static var _pbr_shader: Shader = null
 
 static func _get_textures(preset: String) -> Dictionary:
 	if _cache.has(preset):
 		return _cache[preset]
 
-	var size := 256
+	var size := 128
 	var n1 := FastNoiseLite.new()
 	var n2 := FastNoiseLite.new()
 	n1.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -47,7 +48,6 @@ static func _get_textures(preset: String) -> Dictionary:
 		for x in range(size):
 			var u := float(x) / float(size)
 			var v := float(y) / float(size)
-			# Campionamento approssimato seamless con wrapping sinusoidale
 			var nx := n1.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
 			var ny := n2.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
 			var a := 0.85
@@ -77,13 +77,13 @@ static func _get_textures(preset: String) -> Dictionary:
 					var brush := 0.5 + 0.5 * sin(v * TAU * 36.0 + nx * 4.5)
 					var scratch := clampf(absf(n1.get_noise_2d(float(x) * 3.0, float(y) * 0.4)), 0.0, 1.0)
 					h = clampf(brush * 0.45 + scratch * 0.55, 0.0, 1.0)
-					a = clampf(0.80 + brush * 0.16 - scratch * 0.14, 0.5, 1.0)
+					a = clampf(0.8 + brush * 0.16 - scratch * 0.14, 0.5, 1.0)
 					r = clampf(0.22 + scratch * 0.42, 0.08, 0.85)
 				"wood":
 					var grain := 0.5 + 0.5 * sin(u * TAU * 10.0 + nx * 9.0)
 					h = clampf(grain * 0.65 + nx * 0.35, 0.0, 1.0)
 					a = clampf(0.68 + grain * 0.32, 0.38, 1.0)
-					r = clampf(0.60 + (1.0 - grain) * 0.32, 0.35, 0.95)
+					r = clampf(0.6 + (1.0 - grain) * 0.32, 0.35, 0.95)
 				"snow":
 					var drift := nx * 0.78 + 0.22 * sin(u * TAU * 2.0 + v * TAU * 1.5)
 					var sparkle := 1.0 if ny > 0.94 else 0.0
@@ -125,7 +125,9 @@ static func make_material(
 	emission_energy: float = 0.0
 ) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/stylized_pbr.gdshader")
+	if _pbr_shader == null:
+		_pbr_shader = load("res://shaders/stylized_pbr.gdshader")
+	mat.shader = _pbr_shader
 	var tex := _get_textures(preset)
 	mat.set_shader_parameter("albedo_color", color)
 	mat.set_shader_parameter("albedo_tex", tex["albedo"])

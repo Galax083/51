@@ -3,6 +3,8 @@ extends Node
 ## Database centrale di lore, personaggi, forme, sfidanti, arene, dossier e dialoghi.
 ## Nota di design: tutti i file multimediali esterni sono stati usati solo come ispirazione
 ## artistica; nessun percorso a foto o video esterni compare nel gioco.
+## v0.6: notazioni adattative tramite InputPromptManager ({LIGHT}, {HEAVY}, {SPECIAL}, {DASH}, {INTERACT}).
+
 
 const PLAYABLE_PROLOGUE_IDS: Array[String] = [
 	"nastysean",
@@ -32,8 +34,8 @@ const CHARACTERS: Dictionary = {
 		"accent_color": Color("#ff7b1c"),
 		"stats": {"atk": 4, "def": 4, "st": 4},
 		"ability_name": "Scatto & Salto Acrobatico",
-		"ability_hint": "[Spazio] Salto alto • [F] Splitter Kick",
-		"signature_move": "Splitter Kick / Wall Combo",
+		"ability_hint": "{JUMP} Salto • {LIGHT} Combo • {HEAVY} Heavy",
+		"signature_move": "Splitter Kick / Dragon Uppercut",
 		"bio": "Rapper agile in cargo arancioni con spiga di grano in bocca. Nel Bunker Slug copre le piattaforme più alte. (La sua risorsa Fumo/Vibe è in fase di redesign.)",
 		"fighting_styles": [
 			"Rufy (One Piece)",
@@ -45,11 +47,11 @@ const CHARACTERS: Dictionary = {
 			"Boxe",
 			"Kick boxing",
 		],
-		"combo_notation": "[□] → [□] → [△] → [□] (Pressione prolungata)",
+		"combo_notation": "{LIGHT} → {LIGHT} → {LIGHT} → {HEAVY}",
 		"movelist": [
-			{"title": "Base String", "notation": "[□] → [□] → [△] → [□] (Hold)", "note": "Sequenza rapida frontale ad alta pressione."},
-			{"title": "Splitter & Wall Combo", "notation": "[□] → [×] → [○] → [R3] Wall Finish", "note": "Proiezione acrobatica ideale per chiudere a muro."},
-			{"title": "Mishima Rush Finisher", "notation": "→ [□] → [□] → [△] → → [□] (Hold)", "note": "Affondo pesante con spinta da impatto."},
+			{"title": "Catena Mishima", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Sequenza rapida frontale: Jab, Calcio Basso e Splitter Electric Kick."},
+			{"title": "Kazama Hook Blitz", "notation": "{LIGHT} → {HEAVY}", "note": "Proiezione fulminea elettrificata ideale per rompere il ritmo."},
+			{"title": "Hell Axle Launcher", "notation": "{LIGHT} → {LIGHT} → {HEAVY}", "note": "Affondo ascendente con scarica SHOCK garantita."},
 		],
 		"alternate_forms": [
 			{
@@ -76,7 +78,7 @@ const CHARACTERS: Dictionary = {
 		"accent_color": Color("#6bff8a"),
 		"stats": {"atk": 5, "def": 5, "st": 3},
 		"ability_name": "Sfondamento Pesante",
-		"ability_hint": "[F] Sfonda casse e ostacoli • Bone Slam",
+		"ability_hint": "{LIGHT} Combo • {HEAVY} Bone Slam (sfonda casse)",
 		"signature_move": "Kimimaro Bone Slam",
 		"bio": "Antico Albero delle arti marziali della dinastia ShadowSlug. Presa, corpo a corpo pesante e proiezioni: assorbe i colpi diretti per travolgere la guardia e abbatte le barriere del bunker.",
 		"fighting_styles": [
@@ -86,11 +88,11 @@ const CHARACTERS: Dictionary = {
 			"Judo",
 			"Boxe",
 		],
-		"combo_notation": "[□] → [□] → [△] → [○] (Grab & Slam)",
+		"combo_notation": "{LIGHT} → {LIGHT} → {LIGHT} → {HEAVY}",
 		"movelist": [
-			{"title": "Heavy Grappler & Rage", "notation": "1 → 2 → 3 → 4 → 4 → [R3]+[R3]", "note": "Presa blindata con scarica d'urto ad area."},
-			{"title": "Ground & Pound Throw", "notation": "LP / LK / HK • GRAB → THROW → SLAM", "note": "Atterra l'avversario e schiaccia al suolo."},
-			{"title": "ShadowSlug Combo Starter", "notation": "[□] → [□] → [△] → [○]", "note": "Apertura solida con spine d'osso."},
+			{"title": "Combo Grappler", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Gancio Pesante, Gomitata Brutale e Gut Crusher finale."},
+			{"title": "Wrecking Shoulder", "notation": "{LIGHT} → {HEAVY}", "note": "Spallata blindata con iper-armatura che spacca la guardia."},
+			{"title": "Bone Spire Eruption", "notation": "{LIGHT} → {LIGHT} → {HEAVY}", "note": "Schianto al suolo con spine d'osso ad area."},
 		],
 		"alternate_forms": [
 			{
@@ -131,8 +133,8 @@ const CHARACTERS: Dictionary = {
 		"accent_color": Color("#d066ff"),
 		"stats": {"atk": 3, "def": 3, "st": 2},
 		"ability_name": "Colpo Plasma",
-		"ability_hint": "[F] Spara proiettile plasma ai bersagli remoti",
-		"signature_move": "Point-Blank Execution / R2 Rapid",
+		"ability_hint": "{LIGHT} Spara plasma • {HEAVY} Flash Kick",
+		"signature_move": "Point-Blank Execution / Raffica Plasma",
 		"bio": "Occhiali pixelati e stile freddo. Combina Gun Kata a bruciapelo, acrobazie a muro e raggi energetici. Dispone delle varianti Shadow-grip, Katana-grip (Ronin) e Risveglio dal Coma.",
 		"fighting_styles": [
 			"Gun Kata / Tattico a Bruciapelo",
@@ -141,10 +143,11 @@ const CHARACTERS: Dictionary = {
 			"Street Brawling Agile",
 			"Tiro di Precisione & Raggio energetico",
 		],
-		"combo_notation": "[R1] Point-Blank → [R3] Muro → [R2] Raffica",
+		"combo_notation": "{LIGHT} → {LIGHT} → {HEAVY} → {SPECIAL}",
 		"movelist": [
-			{"title": "Point-Blank & Wall Flip", "notation": "[R1] Point-Blank → [R3] Muro → [L1] Demoniaca", "note": "Scambio ravvicinato con rimbalzo agile."},
-			{"title": "Rapid Fire & Acrobatic Kick", "notation": "[□] → [×] → [R2] Raffica Plasma", "note": "Pressione dalla media distanza con dardi energetici."},
+			{"title": "Gun-Kata Snap", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Scambio ravvicinato con spazzata e tiro al plasma."},
+			{"title": "Recoil Plasma Double", "notation": "{LIGHT} → {HEAVY}", "note": "Doppio colpo plasma con rotazione tattica."},
+			{"title": "Raffica Plasma (3x)", "notation": "{DASH} → {LIGHT}", "note": "Pressione dalla media distanza con tre dardi energetici."},
 		],
 		"alternate_forms": [
 			{
@@ -185,19 +188,20 @@ const CHARACTERS: Dictionary = {
 		"accent_color": Color("#4da8ff"),
 		"stats": {"atk": 4, "def": 3, "st": 4},
 		"ability_name": "Sigillo Occulto",
-		"ability_hint": "[F] Onda runica: rivela sigilli nascosti & console",
+		"ability_hint": "{LIGHT} Onda runica • {HEAVY} Sigillo (fluttua)",
 		"signature_move": "Sigillo di Compressione / Rune Blast",
-		"bio": "Cappa nera, occhi bianchi e teschio di capra alla cintura. Percepisce le anomalie Dreamcore e attiva i terminali corrotti della SlaughterHouse con rune blu e demoniache.",
+		"bio": "Cappa nera, occhi bianchi e teschio di capra alla cintura. Fluttua sopra il terreno percependo le anomalie Dreamcore e attiva i terminali corrotti della SlaughterHouse con rune blu e demoniache.",
 		"fighting_styles": [
 			"Sigillo di Compressione (Occultismo Runico)",
 			"Rune Blast & Controllo Area",
 			"Satanic Finisher / Mosse Demoniache",
 			"Axe Swing & Proiezioni Ambientali",
 		],
-		"combo_notation": "[□] → [△] → [□] → [+L2] (Rune Blast)",
+		"combo_notation": "{LIGHT} → {LIGHT} → {HEAVY} → {SPECIAL}",
 		"movelist": [
-			{"title": "Occult Chain (+L2)", "notation": "[□] → [△] → [□] → [+L2] Rune Blast", "note": "Onda runica che estende la catena a distanza."},
-			{"title": "Sigillo di Compressione", "notation": "[R1] + [△] • [L2] + [R2] + [×] Demoniaca", "note": "Compressione dell'area e rilascio cremisi."},
+			{"title": "Catena Runica", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Taglio runico, frusta del mantello e onda occulta."},
+			{"title": "Grimorio Vortice", "notation": "{LIGHT} → {HEAVY}", "note": "Vortice demoniaco che applica CURSE ad area."},
+			{"title": "Giudizio Astrale", "notation": "{LIGHT} → {LIGHT} → {HEAVY}", "note": "Doppio raggio astrale dal grimorio fluttuante."},
 		],
 		"alternate_forms": [
 			{
@@ -235,10 +239,10 @@ const CHARACTERS: Dictionary = {
 			"Karate Stile Mishima & Kyokushin",
 			"Judo / Muay Thai / Boxe / Kick boxing",
 		],
-		"combo_notation": "[R1] Chainsaw Rush → Sawjer Combo (45 HIT)",
+		"combo_notation": "{SPECIAL} Chainsaw Rush → Sawjer Combo (45 HIT)",
 		"movelist": [
-			{"title": "Chainsaw Rush", "notation": "[R1] → [□] → [△] (Hold)", "note": "Carica frontale con lama rotante arancione."},
-			{"title": "Sawjer Combo (45 HIT)", "notation": "[L2] + [R2] → Tentacle Finisher", "note": "Raffica body-horror ispirata allo Stadio Finale."},
+			{"title": "Chainsaw Rush", "notation": "{SPECIAL} → {LIGHT} → {HEAVY}", "note": "Carica frontale con lama rotante arancione."},
+			{"title": "Sawjer Combo (45 HIT)", "notation": "{SUPER} → Tentacle Finisher", "note": "Raffica body-horror ispirata allo Stadio Finale."},
 		],
 		"alternate_forms": [
 			{
