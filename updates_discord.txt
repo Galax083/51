@@ -1,12 +1,13 @@
-🚀 **The Slaughter~out!? — `Alpha 0.1` è live!**
+🚀 **The Slaughter~out!? — `Alpha 0.2` è live!**
 
-Nuovo ciclo sequenziale **`Alpha 0.1 → Alpha 0.10`** avviato sopra la base stabile `Beta 1.01` (`beta-1.01`)!
+Avanti tutta nel ciclo **`Alpha 0.1 → Alpha 0.10`**: il gioco ora si apre direttamente nell'**Hub 3D esplorabile (`SlugBunkerHub.tscn`)**!
 
-✅ **Novità principali (`Alpha 0.1`):**
-- **Nuova architettura documentale:** `GDD.md` riscritto da zero (via tutti i vecchi residui `v0.6`), `DRIVE_INDEX.md` ultra-compatto su `Preview/`, regole Godot 4.8 aggiornate (tipizzazione statica, loop puliti, fisica corretta).
-- **Core Autoload nuovi:** `EventBus.gd` (segnali tipizzati per combat, trofei e match) e `TimeScaleManager.gd` (hit-stop e KO slow-mo a priorità con reset garantito a `1.0`).
-- **AI & UI più snelle:** Utility AI estratta in `FighterUtilityAI.gd` (tick ~13 Hz, zero allocazioni per-frame) e sottopannelli di `TitleScreen.gd` predisposti come overlay modulari per il futuro Hub 3D `SlugBunkerHub.tscn`.
-- **4 Preset Grafici 2026 (`SETTINGS_VERSION = 3`):** `Low` (FSR 2.2 0.75), `Medium` (default 60 FPS nativo), `High` (SSAO + Fog leggera + 2 luci + MSAA 4×) e `Ultra` (SSAO + SSIL + SDFGI + Fog completa + 3 luci).
-- **CI & Verifica:** workflow Windows esteso ai tag `alpha-*` (`TheSlaughterOut_Windows64_alpha-0.1.zip`) e `verify_project.gd` potenziato con audit 7×15 mosse (105), orfani, materiali inline arene e hook `SlugBunkerHub.tscn`.
+✅ **Novità principali (`Alpha 0.2`):**
+- **Slug Bunker Void Hub (`21 m`):** piattaforma circolare sospesa nel vuoto con estetica Twin Peaks / Red Room × bunker industriale, tendaggi cremisi, materiali condivisi `res://assets/library/`, 24 barriere perimetrali continue e la sagoma esterna della **Slaughter House** oltre le balaustre.
+- **Meteo & Terreno:** neve post-nucleare in `GPUParticles3D` scalabile per preset grafico (`Low` off / `Medium` 240 / `High` 520 / `Ultra` 880) e terreno roccioso innevato con shader dedicato.
+- **10 Varchi / Terminali diegetici:** `Antico Torneo ShadowSlug` (arco monumentale centrale), `Top Secret Bunker File`, `Id|me`, `Album, Trofei & Prove`, `Slaughterhouse Research Files`, `Impostazioni` e i 4 varchi classificati sigillati (`~Nuovo Mondo~`, `Story Mode`, `Slug Bunker Protocol`, `Minigame Offline / Online`).
+- **Controller 3a Persona (`HubPlayerController.gd`):** isolato dal Combat Core, movimento 360° camera-relative esclusivo via `velocity` + `move_and_slide()`, camminata/scatto, mesh del fighter attivo (fallback `Nastysean`), `SpringArm3D` anti-clipping e zoom automatico sui terminali.
+- **Interazione Contestuale & Quick Menu:** `HubInteractable.gd` (`Area3D` radiale con rim light & marker olografico), banner HUD Dark Glass Industrial reattivo al dispositivo (`InputPromptManager`) e Menu Rapido di teletrasporto (`Tab` / `M` / `Esc`).
+- **QA:** `SlugBunkerHub.tscn` bootato con **0 errori** e **0 nodi orfani**, 9/9 check `Alpha 0.2` superati e risolti 3 errori di parse pre-esistenti in `verify_project.gd`.
 
-➡️ **Prossima fermata:** `Alpha 0.2` (Hub 3D & Anomalie Red Room)!
+➡️ **Prossima fermata:** `Alpha 0.3`!

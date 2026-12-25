@@ -1,19 +1,19 @@
 # HANDOFF — The Slaughter~out!?
 
-- **Versione chiusa:** **`Alpha 0.1`** (`tag: alpha-0.1`, costruita sopra **`Beta 1.01`** / `beta-1.01`).
+- **Versione chiusa:** **`Alpha 0.2`** (`tag: alpha-0.2`, costruita sopra **`Alpha 0.1`** / **`Beta 1.01`**).
 - **Coda roadmap attiva:** Google Drive `Preview/` (`readonly`, solo doc `Bug e Miglioramenti Videogioco Alpha 0.*`; vietato scaricare `.zip` e ignorati `v1.1–v1.11` / `.smaltimento Ai`). GitHub (`Galax083/51`) è unica fonte di verità.
 - **Automazione release:** `python3 tools/release_sync.py --version 0.X --tag alpha-0.X --title "Alpha 0.X" --all --export-win` + workflow CI `.github/workflows/release-windows.yml` esteso a `alpha-*`.
 
-## Moduli Stabili da NON riscrivere (`Beta 1.01`)
-- Combat core `1000 HP / SP (0-100) / JP (0-100)` (`FP` disabilitata), 7 fighter ufficiali × 15 mosse data-driven (`105`), 10 arene buildate, Torneo `4/8/12(bye)/16`, 2P locale, Armadio 21 accessori (`ON/OFF`), Utility AI 4 difficoltà, `PerfLogger.gd` e `DevOverlay.gd` (`F3`/`F9`).
+## Moduli Stabili da NON riscrivere (`Beta 1.01` + `Alpha 0.1`)
+- Combat core `1000 HP / SP (0-100) / JP (0-100)` (`FP` disabilitata), 7 fighter ufficiali × 15 mosse data-driven (`105`), 10 arene buildate, Torneo `4/8/12(bye)/16`, 2P locale, Armadio 21 accessori (`ON/OFF`), Utility AI 4 difficoltà (`FighterUtilityAI.gd`), `EventBus.gd`, `TimeScaleManager.gd`, `SETTINGS_VERSION = 3`, `PerfLogger.gd` e `DevOverlay.gd` (`F3`/`F9`).
 
-## Riepilogo `Alpha 0.1`
-- **Docs & Regole:** `docs/DRIVE_INDEX.md` compattato in 2 tabelle; `docs/AGENT_RULES.md` e `.agents/rules/godot-48.md` allineati a `Preview/`, tipizzazione statica, zero alloc in loop critici, fisica `velocity` + `move_and_slide()` e doppia verifica headless; `docs/GDD.md` riscritto (via residui `v0.6`, aggiunta sezione `Alpha 0.2 → Alpha 0.10`).
-- **Infrastruttura & CI:** `project.godot` `config/version="Alpha 0.1"`, `export_presets.cfg` `0.1.0.0`, CI `.github/workflows/release-windows.yml` con trigger `alpha-*`.
-- **Nuovi Autoload Core:** [EventBus.gd](file:///home/antigravity/Galax083/51/scripts/core/EventBus.gd) (segnali tipizzati cablati su combat, trofei e fine match) e [TimeScaleManager.gd](file:///home/antigravity/Galax083/51/scripts/core/TimeScaleManager.gd) (coda a priorità + reset `1.0` su cambio scena in [TournamentMatch.gd](file:///home/antigravity/Galax083/51/scripts/tournament/TournamentMatch.gd)).
-- **De-monolitizzazione & AI:** estratto [FighterUtilityAI.gd](file:///home/antigravity/Galax083/51/scripts/tournament/FighterUtilityAI.gd) (tick accumulatore `0.075 s`, ~13.3 Hz) da `FighterActor.gd`; esposti entry-point overlay modulari in [TitleScreen.gd](file:///home/antigravity/Galax083/51/scripts/title/TitleScreen.gd) per riuso futuro in `SlugBunkerHub.tscn`.
-- **Grafica 2026:** `SETTINGS_VERSION = 3` in [GameState.gd](file:///home/antigravity/Galax083/51/scripts/autoload/GameState.gd) con migrazione da `v2` e 4 preset (`Low` 0.75 FSR2 / `Medium` 1.0 default 60 FPS / `High` SSAO+Fog+2 luci+MSAA4× / `Ultra` SSAO+SSIL+SDFGI+Fog+3 luci) in [RenderPipeline2026.gd](file:///home/antigravity/Galax083/51/scripts/visual/RenderPipeline2026.gd).
-- **QA:** [verify_project.gd](file:///home/antigravity/Galax083/51/scripts/tools/verify_project.gd) rimosso check rigido `0 Node3D`, aggiunti check orfani (`OBJECT_ORPHAN_NODE_COUNT == 0`), audit 7×15 mosse, materiali inline arene e hook `SlugBunkerHub.tscn`.
+## Riepilogo `Alpha 0.2`
+- **`project.godot`:** `config/version="Alpha 0.2"`, `run/main_scene="res://scenes/hub/SlugBunkerHub.tscn"`, nuove azioni `InputMap`: `hub_interact` (`E` / `×` PS / `A` Xbox) e `hub_quick_menu` (`Tab` / `M` / `View` / `Touchpad`).
+- **Hub 3D Esplorabile:** [SlugBunkerHub.tscn](file:///C:/SLA/scenes/hub/SlugBunkerHub.tscn) e [SlugBunkerHub.gd](file:///C:/SLA/scripts/hub/SlugBunkerHub.gd) — piattaforma circolare sospesa nel vuoto (raggio `21 m`), pavimento geometrico Twin Peaks / Red Room + materiali condivisi `res://assets/library/`, tendaggi cremisi, 24 barriere perimetrali continue senza fessure, sagoma esterna della **Slaughter House**, terreno neve/roccia con `terrain_snow_rock.gdshader` e neve post-nucleare `GPUParticles3D` scalabile (`Low` off, `Medium` 240, `High` 520, `Ultra` 880).
+- **10 Varchi / Terminali:** Centro (`Antico Torneo ShadowSlug`), Ala Sinistra (`Top Secret Bunker File`, `Id|me`, `Album, Trofei & Prove`), Ala Destra (`Slaughterhouse Research Files`, `Impostazioni`) e Ala Classificata sigillata (`01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol (Trama)`, `Minigame Offline / Online`).
+- **Controller 3a Persona:** [HubPlayerController.gd](file:///C:/SLA/scripts/hub/HubPlayerController.gd) isolato da `FighterActor.gd`, locomozione camera-relative esclusiva via `velocity` + `move_and_slide()`, camminata/scatto, mesh del combattente attivo (fallback `Nastysean`), stati `idle`/`walk`/`run`, `SpringArm3D` con `CAMERA_MASK`, panning 2 assi (mouse/stick dx) e zoom automatico vicino ai varchi.
+- **Interazione Contestuale & Quick Menu:** [HubInteractable.gd](file:///C:/SLA/scripts/hub/HubInteractable.gd) (`Area3D` radiale con rim light volumetrica e marker olografico), banner HUD Dark Glass Industrial con glifi reattivi da `InputPromptManager`, overlay riutilizzabile `TitleScreen.gd` e Quick Menu di teletrasporto istantaneo (`Tab` / `M` / `Esc`).
+- **QA:** [verify_project.gd](file:///C:/SLA/scripts/tools/verify_project.gd) esteso con 9 check `Alpha 0.2` (tutti **`PASS`**, `HUB_ORPHANS_BEFORE=0 AFTER=0 DELTA=0`) e corretti 3 errori di parse pre-esistenti (`reset_ok`, `sh_ok`, `hub_ps`) + eccezione danno `0.0` per `m15_substitution`. Nota residua pre-esistente da `Alpha 0.1`: `OBJECT_ORPHAN_NODE_COUNT == 789` nei test precedenti eseguiti senza `await process_frame`.
 
 ## Prossimo Step
-- **`Alpha 0.2 [ORCHESTRATOR]`** — apri una nuova chat pulita per leggere SOLO `Bug e Miglioramenti Videogioco Alpha 0.2` da `Preview/`.
+- **`Alpha 0.3 [ORCHESTRATOR]`** — apri una nuova chat pulita per leggere SOLO `Bug e Miglioramenti Videogioco Alpha 0.3` da `Preview/`.

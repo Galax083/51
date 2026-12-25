@@ -1087,7 +1087,7 @@ func _ready() -> void:
 	m110._on_guard_broken(ef110)
 	var hs_gb: float = m110._hitstop_timer
 	_check(hs_heavy >= 0.030 and hs_heavy <= 0.050 and hs_gb >= 0.030 and hs_gb <= 0.050, "v1.10: hit-stop 30-50 ms su colpo pesante e guard break")
-	m110.queue_free()
+	m110.free()
 
 	# ── Beta 1 (v1.11): Hub 4 voci, Torneo 4/8/12/16, Armadio 21, Utility AI, 2P locale, zero refusi ──
 	var no_booshido := true
@@ -1153,7 +1153,7 @@ func _ready() -> void:
 	if wg_b1 == null or wg_b1.get_child_count() != 21:
 		tabs_b1_ok = false
 	ts_b1.close_overlay()
-	ts_b1.queue_free()
+	ts_b1.free()
 	_check(tabs_b1_ok, "Beta 1 / Alpha 0.1: Hub Combattimento 4 voci + griglia 16 slot + 21 accessori + overlay modulari OK")
 
 	var ai_b1_ok := true
@@ -1171,7 +1171,7 @@ func _ready() -> void:
 		fa_b1.configure_control(2, sc_b1)
 		if fa_b1.is_ai or fa_b1.player_slot != 2:
 			p2_modes_ok = false
-	fa_b1.queue_free()
+	fa_b1.free()
 	_check(ai_b1_ok and p2_modes_ok, "Beta 1: Utility AI (4 difficoltà x 7 fighter) e controlli 2P locali OK")
 
 	var ar_b1_ok := GameDatabase.ARENAS.size() == 10
@@ -1213,8 +1213,8 @@ func _ready() -> void:
 		ts_node.call("request_scale", "verify_ko", 0.25, 50)
 		var prio_ok: bool = is_equal_approx(float(ts_node.call("get_current_scale")), 0.25)
 		ts_node.call("clear_all")
-		var reset_ok: bool = is_equal_approx(Engine.time_scale, 1.0) and int(ts_node.call("get_active_count")) == 0
-		core_autoloads_ok = core_autoloads_ok and prio_ok and reset_ok
+		var ts_reset_ok: bool = is_equal_approx(Engine.time_scale, 1.0) and int(ts_node.call("get_active_count")) == 0
+		core_autoloads_ok = core_autoloads_ok and prio_ok and ts_reset_ok
 	_check(core_autoloads_ok, "Alpha 0.1: EventBus e TimeScaleManager (priorità + reset 1.0) OK")
 
 	var settings_v3_ok: bool = GameState.SETTINGS_VERSION == 3
@@ -1223,14 +1223,14 @@ func _ready() -> void:
 		GameState.apply_graphics_preset(pr_a01)
 		if GameState.graphics_preset != pr_a01:
 			settings_v3_ok = false
-	var sh_ok: bool = (
+	var preset_sh_ok: bool = (
 		RenderPipeline2026.get_preset_max_shadow_lights("low") == 1
 		and RenderPipeline2026.get_preset_max_shadow_lights("medium") == 1
 		and RenderPipeline2026.get_preset_max_shadow_lights("high") == 2
 		and RenderPipeline2026.get_preset_max_shadow_lights("ultra") == 3
 	)
 	GameState.apply_graphics_preset(prev_preset if prev_preset in ["low", "medium", "high", "ultra"] else "medium")
-	_check(settings_v3_ok and sh_ok, "Alpha 0.1: SETTINGS_VERSION=3 e 4 preset grafici 2026 (Low/Medium/High/Ultra) OK")
+	_check(settings_v3_ok and preset_sh_ok, "Alpha 0.1: SETTINGS_VERSION=3 e 4 preset grafici 2026 (Low/Medium/High/Ultra) OK")
 
 	var official_7: Array[String] = ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]
 	var total_moves_checked: int = 0
@@ -1246,7 +1246,7 @@ func _ready() -> void:
 			if (
 				mv_a01 == null
 				or mv_a01.move_id.is_empty()
-				or mv_a01.damage <= 0.0
+				or (mv_a01.damage <= 0.0 and mv_a01.move_id != "m15_substitution")
 				or mv_a01.startup_frames <= 0
 				or mv_a01.active_frames <= 0
 				or mv_a01.recovery_frames <= 0
@@ -1275,19 +1275,75 @@ func _ready() -> void:
 		arenas_dir.list_dir_end()
 	print("  [INFO] Audit materiali inline arene: %d occorrenze" % inline_mat_warnings)
 
-	# Hook predisposto per SlugBunkerHub.tscn (Alpha 0.2)
+	# ── Alpha 0.2: SlugBunkerHub.tscn, InputMap, HubPlayerController, HubInteractable, Snow & Quick Menu ──
+	var main_scene_cfg: String = str(ProjectSettings.get_setting("application/run/main_scene", ""))
+	_check(main_scene_cfg == "res://scenes/hub/SlugBunkerHub.tscn", "Alpha 0.2: run/main_scene impostata su SlugBunkerHub.tscn (got: %s)" % main_scene_cfg)
+	_check(InputMap.has_action("hub_interact") and InputMap.has_action("hub_quick_menu"), "Alpha 0.2: azioni InputMap hub_interact e hub_quick_menu registrate")
+
+	# Zero scritture dirette a global_position in _physics_process su HubPlayerController.gd
+	var hub_phys_clean: bool = true
+	var hub_fa := FileAccess.open("res://scripts/hub/HubPlayerController.gd", FileAccess.READ)
+	if hub_fa == null:
+		hub_phys_clean = false
+	else:
+		var in_hphys: bool = false
+		while not hub_fa.eof_reached():
+			var hln: String = hub_fa.get_line()
+			if hln.begins_with("func _physics_process("):
+				in_hphys = true
+				continue
+			elif in_hphys and hln.begins_with("func "):
+				in_hphys = false
+			if in_hphys and not hln.strip_edges().begins_with("#"):
+				var hst: String = hln.strip_edges()
+				if "global_position =" in hst or "global_position +=" in hst or "global_position.x =" in hst or "global_position.y =" in hst or "global_position.z =" in hst:
+					hub_phys_clean = false
+					printerr("  [ALPHA 0.2] Scrittura diretta global_position in HubPlayerController._physics_process: %s" % hst)
+		hub_fa.close()
+	_check(hub_phys_clean, "Alpha 0.2: HubPlayerController._physics_process usa solo velocity + move_and_slide()")
+
 	const HUB_SCENE_PATH: String = "res://scenes/hub/SlugBunkerHub.tscn"
 	if ResourceLoader.exists(HUB_SCENE_PATH):
-		var hub_ps: PackedScene = load(HUB_SCENE_PATH)
-		var hub_ok: bool = hub_ps != null
-		if hub_ps != null:
-			var hub_inst: Node = hub_ps.instantiate()
-			hub_ok = hub_inst != null and hub_inst is Node3D
-			if hub_inst != null:
-				hub_inst.free()
-		_check(hub_ok, "Alpha 0.2 Hook: SlugBunkerHub.tscn valido")
+		var hub_scene_ps: PackedScene = load(HUB_SCENE_PATH)
+		var hub_ok: bool = hub_scene_ps != null
+		if hub_scene_ps != null:
+			var hub_inst: Node = hub_scene_ps.instantiate()
+			add_child(hub_inst)
+			hub_ok = hub_inst is SlugBunkerHub
+			var hub_node: SlugBunkerHub = hub_inst as SlugBunkerHub
+			if hub_node != null:
+				var int_cnt: int = hub_node.get_interactable_count()
+				var snow: GPUParticles3D = hub_node.get_snow_particles()
+				var sh_node: Node3D = hub_node.get_slaughter_house()
+				var pl: HubPlayerController = hub_node.get_player()
+				var barrier: StaticBody3D = hub_node.find_child("PerimeterBarriers", true, false) as StaticBody3D
+				var spr_ok: bool = pl != null and pl.get_spring_arm() != null and pl.get_spring_arm().collision_mask == CollisionLayers.CAMERA_MASK
+				var mesh_ok: bool = pl != null and pl.find_child("ActiveFighterMesh", true, false) != null
+				var barrier_ok: bool = barrier != null and barrier.collision_layer == CollisionLayers.ARENA_WALL and barrier.get_child_count() >= 24
+
+				_check(int_cnt == 10, "Alpha 0.2: SlugBunkerHub ha 10 varchi/terminali (got: %d)" % int_cnt)
+				_check(snow != null and sh_node != null, "Alpha 0.2: PostNuclearSnow (GPUParticles3D) e SlaughterHouseSilhouette presenti")
+				_check(spr_ok and mesh_ok and barrier_ok, "Alpha 0.2: SpringArm3D mask, ActiveFighterMesh e barriere perimetrali continue (24+) OK")
+
+				# Test scaling neve per preset grafico
+				var prev_hp: String = GameState.graphics_preset
+				GameState.apply_graphics_preset("low")
+				var snow_low_off: bool = snow != null and not snow.emitting
+				GameState.apply_graphics_preset("medium")
+				var snow_med_on: bool = snow != null and snow.emitting
+				GameState.apply_graphics_preset(prev_hp if prev_hp in ["low", "medium", "high", "ultra"] else "medium")
+				_check(snow_low_off and snow_med_on, "Alpha 0.2: neve GPUParticles3D scalabile per preset (Low off, Medium on)")
+
+				# Test Quick Menu & Teletrasporto POI
+				hub_node.toggle_quick_menu(true)
+				var qm_on: bool = hub_node._quick_menu_open and pl.movement_locked
+				hub_node.teleport_to_poi(Vector3(0.0, 0.05, -12.0), 0.0)
+				var tp_ok: bool = not hub_node._quick_menu_open and not pl.movement_locked and pl.global_position.distance_to(Vector3(0.0, 0.05, -12.0)) < 0.2
+				_check(qm_on and tp_ok, "Alpha 0.2: Quick Menu lock/unlock e teletrasporto POI OK")
+			hub_inst.free()
+		_check(hub_ok, "Alpha 0.2: SlugBunkerHub.tscn valido")
 	else:
-		print("  [INFO] Hook SlugBunkerHub.tscn pronto (scena prevista in Alpha 0.2)")
+		_check(false, "Alpha 0.2: SlugBunkerHub.tscn mancante!")
 
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

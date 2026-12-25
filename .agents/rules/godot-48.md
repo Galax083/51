@@ -1,8 +1,6 @@
 ---
 trigger: glob
-globs:
-  - "**/*.gd"
-  - "**/*.gdshader"
+globs: "**/*.gd, **/*.gdshader"
 ---
 
 # Regole Godot 4.8 Forward+ & GDScript 4 (`Alpha 0.1 → Alpha 0.10`)
