@@ -1,32 +1,21 @@
-# The Slaughter~out!? — Update v1.1 (Godot 4.8 Forward+)
+🚀 **The Slaughter~out!? — Update v1.2 (Motore 2026, Forward+ & Libreria PBR)** 🎮🔥
 
-Ciao ragazzi! È uscita la nuova build **v1.1** con un grosso salto di qualità su prestazioni, combattimento, forme, interfaccia e Story Mode.
+Ciao ragazzi! È pronta la nuova release **v1.2**, che posa le fondamenta grafiche 2026 del progetto su **Godot 4.8 Forward+**! ✨
 
-### Prestazioni & Overworld (`~Nuovo Mondo~`)
-- Mappa ripulita e riorganizzata con coerenza visiva: 4 lampioni, 4 bracieri, 4 pilastri monumentali, 28 pini in 4 boschetti, 14 rocce e 16 prop tattici.
-- Disattivate le ombre dinamiche su luci secondarie e VFX, aggiunto `distance_fade` e alleggerita la neve radioattiva per frame rate molto più stabile.
+### 🎨 Pipeline Rendering 2026 (`RenderPipeline2026`)
+- Attivato renderer nativo **Forward+** con **MSAA + Screen-Space AA** e ombre morbide ad alta qualità!
+- Nuovo `WorldEnvironment` unificato per le arene con **AgX / ACES Tonemapping**, **SDFGI / LightmapGI**, **SSAO / SSIL**, **Volumetric Fog** leggera e **Glow HDR** calibrato.
+- Budget prestazioni ottimizzato con **OccluderInstance3D**, **VisibilityRange** automatico e tetto massimo a **2 luci con ombra attiva** per scena.
 
-### Combattimento, Armi Dinamiche & Combo
-- Armi animate dinamicamente durante ogni mossa e in idle per tutti i personaggi.
-- **SansQlv:** nuovo attacco pesante (`RMB`) *Quake Slam* con pilastri ossei al posto della capriola.
-- **AleDez:** confermati i colpi dritti su `LMB`; nuovo `RMB` *Cannone Rail al Plasma* a raggio perforante.
-- **Manuelito:** mantiene la levitazione costante; `LMB` e `RMB` ridisegnati (dardi runici, onda occulta e implosione del sigillo).
-- Albero combo uniforme a **4 tier** (6 combo per personaggio) e fix al ciclo `LMB` (`1/3 -> 2/3 -> 3/3`).
+### 🧱 Libreria Materiali PBR & Prefab (`res://assets/library/`)
+- Creati **11 `StandardMaterial3D` condivisi (`.tres`)** in formato 2K/1K con texture seamless, **compressione VRAM BPTC** e **Mipmaps** obbligatorie (cemento, asfalto, pietra, marmo, legno monastero, ferro arrugginito, vegetazione, tessuti/pelle/metalli personaggi).
+- Introdotti **10 prefab standard (`prop_*.tscn`)** con **LOD automatici** e **collider 1:1**, azzerando i materiali duplicati inline nelle scene.
 
-### Antico Torneo Shadow Slug & Forme
-- Forme **Samurai / Katana-grip / Shadow-grip** aggiornate con equipaggiamento visivo (Kasa, Sode, Obi, Saya, sciarpe) e moveset/archetipi distinti.
-- **Sonny Sawjer:** `TentacleL`/`TentacleR` e `ChestMaw` ora seguono correttamente lo stadio (`BASE` / `Risveglio` / `Stadio Finale`); motosega orientata in avanti con **denti animati**, vibrazioni e scintille in attacco.
+### 🛠️ Dev Overlay `[F3]` & Automazione Release
+- Aggiunto il pannello diagnostico **[F3]** (visibile solo nelle build dev/debug) con **FPS, frame time, draw calls, VRAM, luci ombra e scena attiva** a zero overhead quando chiuso.
+- Nuova automazione di rilascio per mantenere sempre allineati **GitHub, Google Drive e Discord** ad ogni versione!
 
-### Nuovo HUD stile iOS (Liquid Glass)
-- Ridisegnate tutte le schermate (Titolo, Story Mode, Overworld, Torneo) con card in vetro satinato, barre a capsula lucide, notifiche `DynamicIslandToast`, dock pillola e badge Tier.
-
-### Story Mode — SlaughterHouse ("Strager House") ricostruita
-- Settore 4 rifatto da zero: `MoonLight` dedicata, viale lastricato con lampioni, cancello in ferro con gufi e bracieri, sala monumentale esplorabile (18×18×6.5m) con **Ala Ovest (Archivio & cilindri specimen)**, **Ala Est (Nastro Inverso & Jukebox)**, **Altare del Gufo** e **Abside Nord (Monolite finale)**.
-- 6 nuovi eventi interattivi, 12 prop fisici distruttibili e neve ottimizzata attiva solo all'esterno.
-
-> **Nota:** La **[Stanza Chiusa]** nel Settore 2 resta sigillata.
-
-### Download & Verifica
-- Build Windows 64-bit: `TheSlaughterOut_Windows64_v1.1.zip` (47.5 MB) caricata in `The Slaughter~out!/Preview/`.
-- Estrai lo zip in una cartella e avvia `TheSlaughterOut.exe`.
-- Verifica headless: **0 errori**, **0 ObjectDB leak**.
+### 📦 Download & Verifica
+- Windows 64-bit: `TheSlaughterOut_Windows64_v1.2.zip` (`103.2 MB`) + sorgenti `TheSlaughterOut_src_v1.2.zip` in `The Slaughter~out!/Preview/`.
+- Estrai lo `.zip` Windows e avvia `TheSlaughterOut.exe`.
+- Prossima tappa: **v1.3** (Fisica `move_and_slide()`, 9 Collision Layer, Auto-Cam 3D & `InputManager` Pad/PC)! ⚡

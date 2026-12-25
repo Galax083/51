@@ -1,24 +1,19 @@
 # HANDOFF — The Slaughter~out!?
 
-- **Versione:** `v1.1.1` + modifiche locali non committate (audio ambientale & 2 indizi Strager House); build Drive ferma a `v1.1` (Godot `4.8.stable` Forward+ PBR, export Windows `1.1.0.0`).
-- **Stato verifica:** `--quit` `CLEAN`, `verify_project.tscn` PASS (`0` errori, `0` `ERROR:`, `0` ObjectDB leak), `check_strager_audio.gd` PASS (`0` errori, sintesi loop `243 ms`).
-- **Release & Drive:** `TheSlaughterOut_Windows64_v1.1.zip` (`47.5 MB`) caricato in `Preview/` (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`), ID: `1grkc2FSBxsCYZiUiYYeeiU3GKqDEm3OL`; changelog pronto in [updates_discord.txt](file:///home/antigravity/the-slaughter-out/updates_discord.txt).
-- **Toolchain VM:** `~/tools/godot/godot` (`4.8.stable`), template Windows in `~/.local/share/godot/export_templates/4.8.stable/`.
-- **Vincolo attivo:** **`[Stanza Chiusa]` resta bloccata** fino a diversa indicazione.
+- **Versione chiusa:** `v1.2` (Godot `4.8.stable` Forward+ PBR, export Windows `1.2.0.0`, commit base `919bb76` + sync doc/automazione).
+- **Perimetro Beta attivo (`Note AI` prioritario):** solo **Antico Torneo ShadowSlug** e **Scontro Diretto 1v1**; esclusi `01 ~Nuovo Mondo`, `02 Story Mode`, `Minigame`, `Final Bar (FP)` e **`[Stanza Chiusa]` resta bloccata**.
+- **Release & Drive (`Preview/` `1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`):**
+  - `TheSlaughterOut_Windows64_v1.2.zip` (`103.2 MB`, ID `1LDD8dZzcjlWEVtHXiS5jqoTY7o6RWTws`).
+  - `TheSlaughterOut_src_v1.2.zip` caricato in `Preview/`; `HANDOFF.md` (`1qfkgFz7-StFbHCB7O69-0EGucBrRlNp_`) e `AGENT_RULES.md` (`1EYhdmgVnhBp0SOnmX4tWwjXw4oR9j3eN`) sincronizzati su Drive; [updates_discord.txt](file:///home/antigravity/Galax083/51/updates_discord.txt) aggiornato e inviato su Discord.
+- **Automazione release:** [release_sync.py](file:///home/antigravity/Galax083/51/tools/release_sync.py) automatizza check Godot, export/zip Windows + sorgenti, upload/update Drive (`Preview/`, `HANDOFF.md`, `AGENT_RULES.md`), invio webhook Discord e `git push`.
+- **Toolchain VM:** `~/tools/godot` non ancora installato su questa VM (installare Godot `4.8.stable` + template Windows prima dei check `v1.3`).
 
-## Riepilogo `v1.1` / `v1.1.1` / WIP
-- **Regole & Drive:** auto-esecuzione di futuri `Bug e Miglioramenti Videogioco v*` in [AGENT_RULES.md](file:///home/antigravity/the-slaughter-out/docs/AGENT_RULES.md); indice aggiornato in [DRIVE_INDEX.md](file:///home/antigravity/the-slaughter-out/docs/DRIVE_INDEX.md).
-- **Overworld & Performance:** ripulito [NuovoMondoHub.gd](file:///home/antigravity/the-slaughter-out/scripts/open_world/NuovoMondoHub.gd) (4 lampioni/bracieri/pilastri, 28 pini, 14 rocce, 16 prop, neve 280), `distance_fade` + ombre off su luci/VFX ([VfxFactory.gd](file:///home/antigravity/the-slaughter-out/scripts/visual/VfxFactory.gd)).
-- **Combattimento, Armi & Forme:** armi dinamiche per-frame, gear Samurai/Shadow, tentacoli/`ChestMaw` Sonny e denti motosega (`10+10+5`), RMB Sans `quake_slam`, RMB AleDez `gun_rail_beam`, levitazione Manuelito ([CharacterModelBuilder.gd](file:///home/antigravity/the-slaughter-out/scripts/visual/CharacterModelBuilder.gd)); moveset distinti + 6 combo/4 tier per PG e fix ciclo LMB ([CombatDatabase.gd](file:///home/antigravity/the-slaughter-out/scripts/tournament/CombatDatabase.gd), [PlayerController.gd](file:///home/antigravity/the-slaughter-out/scripts/player/PlayerController.gd), [TournamentMatch.gd](file:///home/antigravity/the-slaughter-out/scripts/tournament/TournamentMatch.gd)).
-- **HUD iOS Liquid Glass:** card satinate, barre a capsula, `DynamicIslandToast`, dock pillola e badge Tier ([UiThemeFactory.gd](file:///home/antigravity/the-slaughter-out/scripts/ui/UiThemeFactory.gd), [GameHud.gd](file:///home/antigravity/the-slaughter-out/scripts/ui/GameHud.gd), [TitleScreen.gd](file:///home/antigravity/the-slaughter-out/scripts/title/TitleScreen.gd)).
-- **Story Mode — Strager House:** Settore 4 in [BunkerPrologue.gd](file:///home/antigravity/the-slaughter-out/scripts/world/BunkerPrologue.gd) (`MoonLight`, sala 18×18×6.5m, Archivio, Nastro Inverso, Jukebox, Altare del Gufo, Monolite, 8 eventi, 12 prop, neve 220 per `z < -25`).
-- **WIP (non committato):** mixer ambientale 3-layer (`strager_wind`, `strager_tape`, `strager_shrine`), ducking musica, 3 SFX (`tape_reverse`, `shrine_chime`, `radio_static`) in [AudioManager.gd](file:///home/antigravity/the-slaughter-out/scripts/autoload/AudioManager.gd); LED nastro, luce/rune Altare, override jukebox, `_exit_tree()` e 2 indizi (`strager_gate_owl`, `strager_specimen`) in [BunkerPrologue.gd](file:///home/antigravity/the-slaughter-out/scripts/world/BunkerPrologue.gd).
-
-## Mini-audit / Note aperte
-- **Chiuse in `v1.1.1`:** cache `StyleBoxFlat` in `SegmentedBar`; cache lista `physics_props` (refresh 0,35s) in `BunkerPrologue.gd`; ombre off sulle `OmniLight3D` fiamma di `owl_cave_arena`. Nessuna voce aperta.
-- `[Stanza Chiusa]` resta bloccata; `Minigame online` in roadmap.
+## Riepilogo `v1.2` — Fondamenta Motore 2026, Forward+ & Libreria PBR
+- **`project.godot` & `export_presets.cfg`:** attivato renderer `forward_plus`, `msaa_3d=2`, `screen_space_aa=1`, `soft_shadow_filter_quality=3` (direzionali e posizionali) e versione export `1.2.0.0`.
+- **Pipeline Rendering 2026:** [RenderPipeline2026.gd](file:///home/antigravity/Galax083/51/scripts/visual/RenderPipeline2026.gd) unifica `WorldEnvironment` (`AgX`/`ACES`, `SDFGI`/`LightmapGI` per arena, `SSAO`/`SSIL`, `VolumetricFog` leggera, `Glow HDR`) con tetto rigido a `2` luci con ombra attiva, `OccluderInstance3D` e `VisibilityRange`.
+- **Libreria PBR & Prefab:** [MaterialLibrary.gd](file:///home/antigravity/Galax083/51/scripts/visual/MaterialLibrary.gd), [LibraryPrefab.gd](file:///home/antigravity/Galax083/51/scripts/visual/LibraryPrefab.gd), [generate_pbr_library.py](file:///home/antigravity/Galax083/51/tools/generate_pbr_library.py) e `assets/library/` introducono `11` `.tres` condivisi (texture 2K/1K con compressione VRAM BPTC + Mipmaps) e `10` prefab `prop_*.tscn` (Mesh + LOD + Collider 1:1 + Occluder), integrati in [ArenaBuilder.gd](file:///home/antigravity/Galax083/51/scripts/tournament/ArenaBuilder.gd) e [CharacterModelBuilder.gd](file:///home/antigravity/Galax083/51/scripts/visual/CharacterModelBuilder.gd).
+- **Dev Overlay (`F3`):** [DevOverlay.gd](file:///home/antigravity/Galax083/51/scripts/ui/DevOverlay.gd) mostra FPS, frame time, draw calls, VRAM, luci ombra e scena attiva solo in build debug/dev (`0` overhead da chiuso).
 
 ## Prossimi step
-- `[HYDROGEN]` Commit `v1.1.2` (o tuning volumi/raggi audio Strager House e micro-ritocchi HUD/VFX).
-- `[ORCHESTRATOR]` Scansione `Crazy/` e nuovi `Bug e Miglioramenti Videogioco v*` su Drive.
-- `[ORCHESTRATOR]` Nuove arene Torneo 1v1 o rilascio pipeline Windows `v1.2`.
+- `[ORCHESTRATOR]` Installare Godot `4.8.stable` + template Windows in `~/tools/godot` ed eseguire `Bug e Miglioramenti Videogioco v1.3` (ID Drive `1C3n60od1BcyJ_TaAYLNq1tZm6Cp7lsBr7Ce-QDUn4G4`): 9 Collision Layer in `project.godot`, movimento/knockback solo `CharacterBody3D.move_and_slide()`, Auto-Cam 3D `SpringArm3D` + `Camera Cut`, Autoload `InputManager` Pad/PC.
+- `[HYDROGEN]` A chiusura `v1.3`, eseguire `python3 tools/release_sync.py --version 1.3 --all` per chiudere GitHub, Drive e Discord senza disallineamenti.
