@@ -12,6 +12,10 @@ var _sfx_cache: Dictionary = {}
 var _music_tracks: Dictionary = {}
 var _current_track: String = ""
 var _sfx_cursor: int = 0
+var _ambient_players: Dictionary = {}
+var _ambient_streams: Dictionary = {}
+var _ambient_weights: Dictionary = {}
+var _music_duck_db: float = 0.0
 
 func _ready() -> void:
 	_music_player = AudioStreamPlayer.new()
@@ -33,9 +37,94 @@ func _apply_volumes() -> void:
 	var master_lin := clampf(GameState.master_volume, 0.0001, 1.0)
 	var music_lin := maxf(master_lin * GameState.music_volume, 0.0001)
 	var sfx_lin := maxf(master_lin * GameState.sfx_volume, 0.0001)
-	_music_player.volume_db = linear_to_db(music_lin) - 8.0
+	_music_player.volume_db = linear_to_db(music_lin) - 8.0 + _music_duck_db
 	for p in _sfx_players:
 		p.volume_db = linear_to_db(sfx_lin) - 4.0
+	_refresh_ambient_volumes()
+
+func set_music_duck(duck_db: float) -> void:
+	var clamped := clampf(duck_db, -24.0, 0.0)
+	if is_equal_approx(_music_duck_db, clamped):
+		return
+	_music_duck_db = clamped
+	var master_lin := clampf(GameState.master_volume, 0.0001, 1.0)
+	var music_lin := maxf(master_lin * GameState.music_volume, 0.0001)
+	_music_player.volume_db = linear_to_db(music_lin) - 8.0 + _music_duck_db
+
+func get_music_duck() -> float:
+	return _music_duck_db
+
+func set_ambient_layer(layer_id: String, weight: float) -> void:
+	var w := clampf(weight, 0.0, 1.0)
+	if w <= 0.005:
+		_ambient_weights[layer_id] = 0.0
+		if _ambient_players.has(layer_id):
+			var existing: AudioStreamPlayer = _ambient_players[layer_id]
+			if is_instance_valid(existing) and existing.playing:
+				existing.stop()
+		return
+	var stream := _ensure_ambient_stream(layer_id)
+	if stream == null:
+		return
+	var p: AudioStreamPlayer
+	if _ambient_players.has(layer_id):
+		p = _ambient_players[layer_id]
+	else:
+		p = AudioStreamPlayer.new()
+		p.name = "AmbientPlayer_" + layer_id
+		add_child(p)
+		_ambient_players[layer_id] = p
+	_ambient_weights[layer_id] = w
+	if p.stream != stream:
+		p.stream = stream
+	_apply_ambient_player_volume(layer_id, p)
+	if DisplayServer.get_name() != "headless" and not p.playing:
+		p.play()
+
+func get_ambient_weight(layer_id: String) -> float:
+	return float(_ambient_weights.get(layer_id, 0.0))
+
+func stop_all_ambient() -> void:
+	for k in _ambient_players.keys():
+		var p: AudioStreamPlayer = _ambient_players[k]
+		if is_instance_valid(p) and p.playing:
+			p.stop()
+		_ambient_weights[k] = 0.0
+
+func _apply_ambient_player_volume(layer_id: String, p: AudioStreamPlayer) -> void:
+	var master_lin := clampf(GameState.master_volume, 0.0001, 1.0)
+	var amb_base := maxf(master_lin * maxf(GameState.sfx_volume * 0.9, GameState.music_volume * 0.65), 0.0001)
+	var base_db: float = -6.0
+	match layer_id:
+		"strager_wind":
+			base_db = -7.0
+		"strager_tape":
+			base_db = -5.5
+		"strager_shrine":
+			base_db = -5.0
+	var w := clampf(float(_ambient_weights.get(layer_id, 0.0)), 0.0001, 1.0)
+	p.volume_db = linear_to_db(amb_base * w) + base_db
+
+func _refresh_ambient_volumes() -> void:
+	for k in _ambient_players.keys():
+		var p: AudioStreamPlayer = _ambient_players[k]
+		if is_instance_valid(p):
+			_apply_ambient_player_volume(str(k), p)
+
+func _ensure_ambient_stream(layer_id: String) -> AudioStreamWAV:
+	if _ambient_streams.has(layer_id):
+		return _ambient_streams[layer_id]
+	var wav: AudioStreamWAV = null
+	match layer_id:
+		"strager_wind":
+			wav = _gen_strager_wind()
+		"strager_tape":
+			wav = _gen_strager_tape()
+		"strager_shrine":
+			wav = _gen_strager_shrine()
+	if wav != null:
+		_ambient_streams[layer_id] = wav
+	return wav
 
 func play_sfx(sfx_name: String) -> void:
 	if not _sfx_cache.has(sfx_name):
@@ -99,6 +188,9 @@ func _build_sfx_cache() -> void:
 	_sfx_cache["relay_on"] = _gen_chord([330.0, 440.0, 659.2], 0.42, 0.26)
 	_sfx_cache["glitch"] = _gen_glitch(0.28, 0.35)
 	_sfx_cache["dossier"] = _gen_chord([523.2, 659.2, 783.9], 0.24, 0.22)
+	_sfx_cache["tape_reverse"] = _gen_tape_reverse_sfx(0.55, 0.34)
+	_sfx_cache["shrine_chime"] = _gen_shrine_chime(0.95, 0.38)
+	_sfx_cache["radio_static"] = _gen_radio_static(0.36, 0.28)
 
 func _build_music_tracks() -> void:
 	_music_tracks["slug_lofi"] = _gen_lofi_beat()
@@ -237,3 +329,143 @@ func _gen_wind(dur: float, amp: float) -> AudioStreamWAV:
 		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.04 + mod * 0.05)
 		_push_i16(buf, i, lp * amp * (0.65 + mod * 0.35))
 	return _make_wav(buf, true)
+
+func _crossfade_loop(samples_f: PackedFloat32Array, loop_count: int, fade_samples: int) -> PackedByteArray:
+	for i in range(fade_samples):
+		var alpha := float(i) / float(fade_samples)
+		samples_f[i] = lerpf(samples_f[loop_count + i], samples_f[i], alpha)
+	var buf := PackedByteArray()
+	buf.resize(loop_count * 2)
+	for i in range(loop_count):
+		_push_i16(buf, i, samples_f[i])
+	return buf
+
+func _gen_strager_wind() -> AudioStreamWAV:
+	var dur := 3.0
+	var loop_count := int(SAMPLE_RATE * dur)
+	var fade_samples := 1800
+	var total := loop_count + fade_samples
+	var samples_f := PackedFloat32Array()
+	samples_f.resize(total)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4109
+	var lp1 := 0.0
+	var lp2 := 0.0
+	var w_phase := 0.0
+	for i in range(total):
+		var t := float(i) / float(SAMPLE_RATE)
+		var gust := 0.5 + 0.5 * sin(TAU * t / dur)
+		var n := rng.randf_range(-1.0, 1.0)
+		lp1 = lerpf(lp1, n, 0.015 + gust * 0.012)
+		lp2 = lerpf(lp2, n, 0.08 + gust * 0.06)
+		var air := lp2 - lp1
+		var w_freq := 310.0 + 95.0 * sin(TAU * t / dur)
+		w_phase += TAU * w_freq / float(SAMPLE_RATE)
+		var whistle := sin(w_phase) * 0.075 * gust * gust
+		var s := (lp1 * (0.55 + 0.45 * gust) + air * (0.40 + 0.70 * gust) + whistle) * 0.34
+		samples_f[i] = s
+	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
+
+func _gen_strager_tape() -> AudioStreamWAV:
+	var dur := 2.8
+	var note_dur := 0.7
+	var loop_count := int(SAMPLE_RATE * dur)
+	var fade_samples := 1600
+	var total := loop_count + fade_samples
+	var samples_f := PackedFloat32Array()
+	samples_f.resize(total)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2077
+	var notes: Array[float] = [146.83, 174.61, 207.65, 261.63]
+	var phase := 0.0
+	var hiss_lp := 0.0
+	for i in range(total):
+		var t := float(i) / float(SAMPLE_RATE)
+		var t_loop := fmod(t, dur)
+		var note_idx := int(floorf(t_loop / note_dur)) % notes.size()
+		var nt := fmod(t_loop, note_dur) / note_dur
+		var env := pow(nt, 2.5) * (1.0 - clampf((nt - 0.90) / 0.10, 0.0, 1.0))
+		var wow := 1.0 + 0.018 * sin(TAU * 0.85 * t) + 0.008 * sin(TAU * 5.7 * t)
+		var freq: float = notes[note_idx] * wow
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var tone := sin(phase) * 0.65 + sin(phase * 2.0) * 0.22 + sin(phase * 0.5) * 0.18
+		hiss_lp = lerpf(hiss_lp, rng.randf_range(-1.0, 1.0), 0.18)
+		var hiss := hiss_lp * 0.075
+		var click := 0.0
+		if nt < 0.014:
+			click = rng.randf_range(-1.0, 1.0) * (1.0 - nt / 0.014) * 0.16
+		samples_f[i] = (tone * env * 0.28 + hiss + click)
+	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
+
+func _gen_strager_shrine() -> AudioStreamWAV:
+	var dur := 3.2
+	var loop_count := int(SAMPLE_RATE * dur)
+	var fade_samples := 1800
+	var total := loop_count + fade_samples
+	var samples_f := PackedFloat32Array()
+	samples_f.resize(total)
+	var freqs: Array[float] = [110.0, 165.0, 220.0, 261.5625, 330.0, 440.625]
+	var weights: Array[float] = [0.34, 0.24, 0.18, 0.10, 0.09, 0.05]
+	for i in range(total):
+		var t := float(i) / float(SAMPLE_RATE)
+		var breath := 0.72 + 0.28 * sin(TAU * t / dur)
+		var s := 0.0
+		for fi in range(freqs.size()):
+			var f: float = freqs[fi]
+			var wt: float = weights[fi]
+			s += sin(TAU * f * t) * wt
+		samples_f[i] = s * breath * 0.28
+	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
+
+func _gen_tape_reverse_sfx(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 313
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var freq := lerpf(160.0, 460.0, t) * (1.0 + 0.06 * sin(TAU * 14.0 * t))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := pow(t, 2.2) * (1.0 - clampf((t - 0.88) / 0.12, 0.0, 1.0))
+		var s := (sin(phase) * 0.65 + sin(phase * 1.98) * 0.25 + rng.randf_range(-1.0, 1.0) * 0.18) * env
+		if t > 0.90 and t < 0.94:
+			s += rng.randf_range(-1.0, 1.0) * 0.45
+		_push_i16(buf, i, s * amp)
+	return _make_wav(buf, false)
+
+func _gen_shrine_chime(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var freqs: Array[float] = [110.0, 165.0, 220.0, 329.6, 440.0, 587.3]
+	var decays: Array[float] = [1.1, 1.35, 1.6, 2.0, 2.4, 2.9]
+	var n := maxf(1.0, float(freqs.size()))
+	for i in range(count):
+		var t := float(i) / float(count)
+		var attack := sin(minf(t * 14.0, 1.0) * PI * 0.5)
+		var s := 0.0
+		for fi in range(freqs.size()):
+			var f: float = freqs[fi]
+			var dc: float = decays[fi]
+			s += sin(TAU * f * float(i) / float(SAMPLE_RATE)) * pow(1.0 - t, dc)
+		_push_i16(buf, i, (s / n) * attack * 1.45 * amp)
+	return _make_wav(buf, false)
+
+func _gen_radio_static(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1448
+	var lp := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		var t_sec := float(i) / float(SAMPLE_RATE)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.28)
+		var squelch := 1.0 if (t < 0.72) else (1.0 - (t - 0.72) / 0.28)
+		var carrier := sin(TAU * 1448.0 * t_sec) * 0.16 + sin(TAU * 724.0 * t_sec) * 0.20
+		var burst := 1.0 if (int(i / 650) % 3 != 1) else 0.45
+		_push_i16(buf, i, (lp * 0.78 * burst + carrier) * squelch * amp)
+	return _make_wav(buf, false)

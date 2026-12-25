@@ -40,7 +40,20 @@ var _strager_radio_lamp: MeshInstance3D
 var _strager_runes: Array[Node3D] = []
 var _strager_shrine_on: bool = false
 var _exterior_snow_fx: GPUParticles3D
+const STRAGER_TAPE_POS := Vector3(7.2, 0.16, -53.0)
+const STRAGER_SHRINE_POS := Vector3(0.0, 0.16, -54.0)
+
 var _strager_flicker_lights: Array[Dictionary] = []
+var _strager_tape_lamp: MeshInstance3D
+var _strager_shrine_light: OmniLight3D
+var _ambient_timer: float = 0.0
+var _ambient_weights_cur: Dictionary = {"strager_wind": 0.0, "strager_tape": 0.0, "strager_shrine": 0.0}
+var _strager_jukebox_manual: bool = false
+
+func _exit_tree() -> void:
+	if is_instance_valid(AudioManager):
+		AudioManager.stop_all_ambient()
+		AudioManager.set_music_duck(0.0)
 
 func _configure_omni_perf(l: OmniLight3D, fade_begin: float = 24.0, fade_len: float = 8.0) -> void:
 	l.shadow_enabled = false
@@ -576,6 +589,19 @@ func _build_sector_4_exterior() -> void:
 		sec.add_child(bl)
 		_strager_flicker_lights.append({"light": bl, "base": 3.6, "phase": side * 1.7})
 
+	# Placca runica emissiva sul pilastro Ovest del cancello (indizio gufi)
+	var owl_plaque_mesh := BoxMesh.new()
+	owl_plaque_mesh.size = Vector3(0.06, 0.72, 0.56)
+	var owl_plaque := _add_mesh(sec, owl_plaque_mesh, CharacterModelBuilder.make_pbr_mat(Color("#4da8ff"), 0.2, 0.3, false, Color("#4da8ff"), 2.4), Vector3(-4.18, 1.55, -42.0))
+	owl_plaque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_interactables.append({
+		"id": "strager_gate_owl",
+		"pos": Vector3(-3.6, 0.0, -42.0),
+		"radius": 2.4,
+		"prompt": "{INTERACT} Leggi Iscrizione dei Gufi — Cancello (+1 PT)",
+		"type": "strager_gate_owl",
+	})
+
 	# Interactables del cortile esterno
 	var bench := CharacterModelBuilder.instantiate_prop("park_bench", Vector3.ONE)
 	bench.name = "Bench"
@@ -706,6 +732,13 @@ func _build_sector_4_exterior() -> void:
 		cyl.height = 2.4
 		var pod := _add_mesh(sec, cyl, spec_mat, Vector3(-7.4, 1.36, sz))
 		pod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_interactables.append({
+		"id": "strager_specimen",
+		"pos": Vector3(-6.2, 0.16, -49.5),
+		"radius": 2.4,
+		"prompt": "{INTERACT} Ispeziona Cilindri Specimen — Ala Ovest (+2 PT)",
+		"type": "strager_specimen",
+	})
 	_spawn_physics_prop(sec, "crate", Vector3(-5.6, 0.22, -57.2))
 
 	# Ala Est: Registratore Inverso & Jukebox
@@ -714,6 +747,11 @@ func _build_sector_4_exterior() -> void:
 	tape_deck.position = Vector3(7.2, 0.16, -53.0)
 	tape_deck.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 	sec.add_child(tape_deck)
+	var tl_mesh := SphereMesh.new()
+	tl_mesh.radius = 0.14
+	tl_mesh.height = 0.28
+	_strager_tape_lamp = _add_mesh(sec, tl_mesh, CharacterModelBuilder.make_pbr_mat(Color("#ff9d3b"), 0.2, 0.2, false, Color("#ff9d3b"), 3.0), Vector3(7.2, 1.55, -53.0))
+	_strager_tape_lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_interactables.append({
 		"id": "strager_tape",
 		"pos": Vector3(6.2, 0.16, -53.0),
@@ -759,6 +797,14 @@ func _build_sector_4_exterior() -> void:
 	shrine_lbl.visible = false
 	sec.add_child(shrine_lbl)
 	_strager_runes.append(shrine_lbl)
+	_strager_shrine_light = OmniLight3D.new()
+	_strager_shrine_light.name = "StragerShrineLight"
+	_strager_shrine_light.position = Vector3(0.0, 2.2, -54.0)
+	_strager_shrine_light.light_color = Color("#4da8ff")
+	_strager_shrine_light.light_energy = 0.35
+	_strager_shrine_light.omni_range = 10.0
+	_configure_omni_perf(_strager_shrine_light, 22.0, 8.0)
+	sec.add_child(_strager_shrine_light)
 	_interactables.append({
 		"id": "strager_shrine",
 		"pos": Vector3(0.0, 0.16, -54.0),
@@ -859,8 +905,10 @@ func _activate_strager_shrine() -> void:
 	for rn in _strager_runes:
 		if is_instance_valid(rn):
 			rn.visible = true
+	if _strager_shrine_light and is_instance_valid(_strager_shrine_light):
+		_strager_shrine_light.light_energy = 4.5
 	GameState.add_combo_points(3)
-	AudioManager.play_sfx("relay_on")
+	AudioManager.play_sfx("shrine_chime")
 	if _hud:
 		_hud.show_toast("ALTARE DEL GUFO IN RISONANZA (+3 PT)!", 2.4)
 
@@ -1005,6 +1053,22 @@ func _process(delta: float) -> void:
 			var fl: OmniLight3D = fl_info["light"]
 			if is_instance_valid(fl):
 				fl.light_energy = float(fl_info["base"]) + sin(_time_acc * 8.2 + float(fl_info["phase"])) * 0.55
+		if _strager_shrine_on:
+			if _strager_runes.size() >= 1 and is_instance_valid(_strager_runes[0]):
+				_strager_runes[0].rotation.y += delta * 0.75
+			if _strager_runes.size() >= 2 and is_instance_valid(_strager_runes[1]):
+				_strager_runes[1].position.y = 3.3 + sin(_time_acc * 2.2) * 0.14
+			if _strager_shrine_light and is_instance_valid(_strager_shrine_light):
+				_strager_shrine_light.light_energy = 4.2 + sin(_time_acc * 3.1) * 0.75
+		elif _strager_shrine_light and is_instance_valid(_strager_shrine_light):
+			_strager_shrine_light.light_energy = 0.35 + sin(_time_acc * 1.4) * 0.15
+		if _strager_tape_lamp and is_instance_valid(_strager_tape_lamp) and _strager_events.has("strager_tape"):
+			_strager_tape_lamp.scale = Vector3.ONE * (1.0 + sin(_time_acc * 6.5) * 0.16)
+
+	_ambient_timer -= delta
+	if _ambient_timer <= 0.0:
+		_ambient_timer = 0.06
+		_update_strager_ambient(0.06)
 
 	if _plasma_target and is_instance_valid(_plasma_target):
 		_plasma_target.position.y = 4.3 + sin(_time_acc * 2.5) * 0.25
@@ -1120,6 +1184,45 @@ func _process(delta: float) -> void:
 		_interact_timer = 0.08
 		_update_nearest_interactable()
 
+func _update_strager_ambient(step_dt: float) -> void:
+	if not _player:
+		return
+	var p: Vector3 = _player.global_position
+	var t_wind: float = 0.0
+	var t_tape: float = 0.0
+	var t_shrine: float = 0.0
+	if p.z >= -24.0:
+		_strager_jukebox_manual = false
+		if not is_zero_approx(AudioManager.get_music_duck()):
+			AudioManager.set_music_duck(0.0)
+	else:
+		var ext_f := clampf((-24.0 - p.z) / 5.0, 0.0, 1.0)
+		var indoor_f := clampf((-45.0 - p.z) / 3.5, 0.0, 1.0) if absf(p.x) < 9.2 else 0.0
+		t_wind = ext_f * lerpf(0.92, 0.30, indoor_f)
+		var tape_prox := clampf(1.0 - p.distance_to(STRAGER_TAPE_POS) / 13.5, 0.0, 1.0)
+		tape_prox *= tape_prox
+		t_tape = tape_prox * (0.95 if _strager_events.has("strager_tape") else 0.34 * maxf(indoor_f, 0.25))
+		var shrine_prox := pow(clampf(1.0 - p.distance_to(STRAGER_SHRINE_POS) / 15.5, 0.0, 1.0), 1.5)
+		t_shrine = maxf(shrine_prox * 0.96, indoor_f * 0.28) if _strager_shrine_on else shrine_prox * 0.28 * indoor_f
+		if not _strager_jukebox_manual:
+			AudioManager.set_music_duck(lerpf(0.0, -7.5, ext_f))
+	var targets: Dictionary = {
+		"strager_wind": t_wind,
+		"strager_tape": t_tape,
+		"strager_shrine": t_shrine,
+	}
+	var alpha := minf(1.0, step_dt * 4.5)
+	for k in targets.keys():
+		var lid: String = str(k)
+		var cur: float = float(_ambient_weights_cur.get(lid, 0.0))
+		var tgt: float = float(targets[lid])
+		var next_w := lerpf(cur, tgt, alpha)
+		if next_w < 0.004 and tgt <= 0.004:
+			next_w = 0.0
+		_ambient_weights_cur[lid] = next_w
+		if absf(next_w - cur) > 0.002 or (next_w == 0.0 and cur > 0.0):
+			AudioManager.set_ambient_layer(lid, next_w)
+
 func _update_nearest_interactable() -> void:
 	if not _player or not _hud:
 		return
@@ -1176,6 +1279,9 @@ func _execute_interaction() -> void:
 			_refresh_objectives()
 			_hud.show_dossier(did)
 		"jukebox":
+			if str(_active_interactable.get("id", "")) == "strager_jukebox":
+				_strager_jukebox_manual = true
+				AudioManager.set_music_duck(0.0)
 			var tracks := AudioManager.get_track_list()
 			var cur := AudioManager.get_current_track()
 			var idx := 0
@@ -1199,6 +1305,14 @@ func _execute_interaction() -> void:
 			_hud.start_dialogue([
 				{"speaker": "APPUNTO INCISO", "tone": "normal", "text": "Sulla panchina è incisa una data: 'Settore 4 — Strager House'. Qualcuno ha osservato il cancello per giorni prima del protocollo invernale."},
 			])
+		"strager_gate_owl":
+			_strager_events["strager_gate_owl"] = true
+			GameState.add_combo_points(1)
+			AudioManager.play_sfx("shrine_chime")
+			_hud.show_toast("ISCRIZIONE DEI GUFI DECIFRATA (+1 PT)")
+			_hud.start_dialogue([
+				{"speaker": "ISCRIZIONE DEI GUFI — CANCELLO", "tone": "dreamcore", "text": "Il vento che fischia tra le sbarre porta l'eco di un nastro nell'Ala Est. Se l'Altare del Gufo dorme, sveglialo o spezza il silenzio col Sigillo di Manuelito."},
+			])
 		"strager_blueprint":
 			_strager_events["strager_blueprint"] = true
 			GameState.add_combo_points(2)
@@ -1210,12 +1324,20 @@ func _execute_interaction() -> void:
 		"strager_radio":
 			_strager_events["strager_radio"] = true
 			GameState.add_combo_points(2)
-			AudioManager.play_sfx("relay_on")
+			AudioManager.play_sfx("radio_static")
 			if _strager_radio_lamp and is_instance_valid(_strager_radio_lamp):
 				_strager_radio_lamp.material_override = CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.2, 0.2, false, Color("#39ff6d"), 3.6)
 			_hud.show_toast("RADIO EMERGENZA ONLINE (+2 PT)")
 			_hud.start_dialogue([
 				{"speaker": "RADIO — FREQUENZA 144.8", "tone": "alert", "text": "...qui avamposto esterno. Se ricevete dalla Strager House, NON aprite la Stanza Chiusa nel Settore 2."},
+			])
+		"strager_specimen":
+			_strager_events["strager_specimen"] = true
+			GameState.add_combo_points(2)
+			AudioManager.play_sfx("occult")
+			_hud.show_toast("CAMPIONE SHADOW SLUG ANALIZZATO (+2 PT)")
+			_hud.start_dialogue([
+				{"speaker": "REGISTRO SPECIMEN #04 — ALA OVEST", "tone": "alert", "text": "Il fluido reattivo nei cilindri vibra alla stessa frequenza del Nastro Inverso a Est e dell'Altare del Gufo. Ogni impulso avvicina il risveglio del Monolite."},
 			])
 		"strager_archive":
 			_strager_events["strager_archive"] = true
@@ -1228,7 +1350,9 @@ func _execute_interaction() -> void:
 		"strager_tape":
 			_strager_events["strager_tape"] = true
 			GameState.add_combo_points(2)
-			AudioManager.play_sfx("glitch")
+			AudioManager.play_sfx("tape_reverse")
+			if _strager_tape_lamp and is_instance_valid(_strager_tape_lamp):
+				_strager_tape_lamp.material_override = CharacterModelBuilder.make_pbr_mat(Color("#b466ff"), 0.16, 0.2, false, Color("#b466ff"), 3.8)
 			_hud.show_toast("NASTRO INVERSO RIPRODOTTO (+2 PT)")
 			_hud.start_dialogue([
 				{"speaker": "NASTRO INVERSO — ALA EST", "tone": "dreamcore", "text": "...a-a-ascoltano i gufi... il monolite decide chi varca la soglia... tornate al torneo se cercate la forma vera..."},
@@ -1239,6 +1363,7 @@ func _execute_interaction() -> void:
 				{"speaker": "ALTARE DEL GUFO", "tone": "dreamcore", "text": "Le rune azzurre si accendono sul pavimento. L'Abside Nord è pronta: avvicinati al Monolite per la scelta finale."},
 			])
 		"karma":
+			AudioManager.set_music_duck(0.0)
 			AudioManager.play_music("winter_wind")
 			_hud.show_karma_choice()
 
