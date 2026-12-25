@@ -29,6 +29,7 @@ var _bounds_radius: float = 8.8
 var _arena_name_cached: String = "ARENA"
 var _arena_id_cached: String = "owl_cave_arena"
 var _arena_root: Node3D
+var _arena_ground_fx_color: Color = Color("#b8afa2")
 
 # Match config & Round State Machine
 var _is_training: bool = false
@@ -156,6 +157,8 @@ func _ready() -> void:
 	_arena_root = arena_data["root"]
 	add_child(_arena_root)
 	_env = arena_data["env"]
+	var ar_meta_init := GameDatabase.get_arena(_arena_id_cached)
+	_arena_ground_fx_color = ar_meta_init.get("ground_fx_color", Color("#b8afa2"))
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	we.environment = _env
@@ -1168,6 +1171,11 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if attacker.fighter_id == "sansqlv" and (an == "sans_quake_slam" or an == "ground_pound"):
 		var fwd := (attacker.opponent.global_position - attacker.global_position).normalized() if attacker.opponent else Vector3.FORWARD
 		VfxFactory.spawn_bone_pillars(self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), fwd, trail_col, 5)
+	var mv_id_fx := str(mv.get("move_id", ""))
+	if mv_id_fx.is_empty() and attacker.sim.active_move != null:
+		mv_id_fx = attacker.sim.active_move.move_id
+	if mv_id_fx == "m10_air_slam" or an == "overhead_slam" or an == "sans_quake_slam" or an == "ground_pound":
+		spawn_ground_impact_vfx(attacker.global_position, 1.35)
 	if attacker.fighter_id == "manuelito" and an == "occult_nova":
 		VfxFactory.spawn_occult_seal(self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), trail_col, 2.8)
 	if kind == "aoe":
@@ -1277,6 +1285,8 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 		if not applied_status.is_empty():
 			var meta: Dictionary = CombatDatabase.STATUS_META.get(applied_status, {})
 			_spawn_popup(victim.global_position + Vector3(0, 0.35, 0), "%s!" % str(meta.get("label", applied_status)), meta.get("color", Color.YELLOW))
+		if is_heavy or is_finisher or is_super or str(mv.get("move_id", "")) == "m10_air_slam":
+			spawn_ground_impact_vfx(victim.global_position, 1.45 if (is_finisher or is_super) else 1.0)
 
 	if attacker == _player_fighter or victim == _player_fighter:
 		var r_weak := 0.55 if (is_finisher or is_super) else (0.35 if is_heavy else 0.18)
@@ -1310,6 +1320,24 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 
 func _spawn_burst(pos: Vector3, color: Color, count: int) -> void:
 	VfxFactory.spawn_spark_burst(self, _vfx_list, pos, color, count, 0.45, false, true)
+
+func spawn_ground_impact_vfx(world_pos: Vector3, intensity: float = 1.0) -> void:
+	var ground_pos := Vector3(world_pos.x, 0.08, world_pos.z)
+	_spawn_ring_vfx(ground_pos, _arena_ground_fx_color, 1.8 + intensity * 1.4)
+	VfxFactory.spawn_spark_burst(self, _vfx_list, ground_pos + Vector3(0.0, 0.12, 0.0), _arena_ground_fx_color, maxi(6, int(10.0 * intensity)), 0.48, false, false)
+	VfxFactory.spawn_debris_chunks(self, ground_pos + Vector3(0.0, 0.18, 0.0), _arena_ground_fx_color, clampi(int(roundf(4.0 * intensity)), 3, 8), 0.0, 3.2 + intensity, 0.35)
+	if is_inside_tree():
+		for node in get_tree().get_nodes_in_group("physics_props"):
+			if not is_instance_valid(node) or not (node is RigidBody3D):
+				continue
+			var rb := node as RigidBody3D
+			var d_vec := rb.global_position - ground_pos
+			var dist := d_vec.length()
+			if dist <= 4.5 and dist > 0.01:
+				rb.sleeping = false
+				var falloff := 1.0 - (dist / 4.5)
+				var push := (d_vec.normalized() + Vector3(0.0, 0.45, 0.0)).normalized() * (14.0 * intensity * falloff)
+				rb.apply_central_impulse(push)
 
 func _on_fighter_ko(victim: FighterActor) -> void:
 	if _is_training:

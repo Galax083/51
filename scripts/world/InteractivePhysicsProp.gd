@@ -13,7 +13,7 @@ var max_hp: float = 20.0
 var hp: float = 20.0
 var _dead: bool = false
 
-func setup(kind: String, pos: Vector3, scale_val: float = 1.0) -> void:
+func setup(kind: String, pos: Vector3, scale_val: float = 1.0, start_sleeping: bool = false) -> void:
 	prop_kind = kind
 	position = pos
 	add_to_group("physics_props")
@@ -21,6 +21,8 @@ func setup(kind: String, pos: Vector3, scale_val: float = 1.0) -> void:
 	collision_mask = CollisionLayers.DESTRUCTIBLE_MASK
 	contact_monitor = true
 	max_contacts_reported = 4
+	can_sleep = true
+	sleeping = start_sleeping
 
 	var col := CollisionShape3D.new()
 	var model: Node3D

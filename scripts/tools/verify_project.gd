@@ -509,7 +509,7 @@ func _ready() -> void:
 
 	# Database & zero video esterni non autorizzati
 	_check(GameDatabase.DOSSIERS.size() == 5, "GameDatabase contiene 5 Dossier FBI")
-	_check(GameDatabase.ARENAS.size() == 5, "GameDatabase contiene 5 Arene ufficiali")
+	_check(GameDatabase.ARENAS.size() == 10, "GameDatabase contiene 10 Arene ufficiali (Batch A + B)")
 	_check(GameDatabase.TROPHIES.size() >= 11, "GameDatabase contiene 11+ Trofei")
 	var sonny: Dictionary = GameDatabase.get_character("sonny_sawjer")
 	_check(sonny.get("is_alternate_form_of", "") == "nastysean" and not sonny.get("selectable_in_prologue", true), "Sonny Sawjer forma alternativa separata fuori dal Prologo")
@@ -920,6 +920,54 @@ func _ready() -> void:
 	_check(batch_a_ok, "Tutte e 5 le arene Batch A hanno Greybox CSGBox3D, ArenaFloor, ArenaWalls e budget ombre <= 2")
 	_check(cage_runtime_ok, "Owl Cave: toggle modulare gabbia metallica / aperta (ArenaBuilder + TournamentMatch) OK")
 	_check(cam_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch A (spring >= 3.5, zero NaN)")
+
+	# === v1.8 Checks: Batch B (5 Arene), MultiMeshInstance3D, Shader Vento/Nebbia, RigidBody3D can_sleep & Ground Impact VFX ===
+	var batch_b_ids := ["sparkwood_esterna", "silence_forest", "ny_piazza_centrale", "ny_cimitero", "ny_madonnina"]
+	var batch_b_ok := true
+	var cam_b_ok := true
+	var ground_fx_ok := false
+	for aid in batch_b_ids:
+		var ad8 := ArenaBuilder.build_arena(aid)
+		var ar8: Node3D = ad8.get("root")
+		var gb8 := ar8.find_child("GreyboxArchitecture", true, false)
+		var csg8 := _count_type(gb8, CSGBox3D) if gb8 != null else 0
+		var fl8 := ar8.find_child("ArenaFloor", true, false) as StaticBody3D
+		var wl8 := ar8.find_child("ArenaWalls", true, false) as StaticBody3D
+		var sh8 := RenderPipeline2026.count_active_shadow_lights(ar8)
+		var mm_cnt := _count_type(ar8, MultiMeshInstance3D)
+		var prop_ok := false
+		for ch in ar8.get_children():
+			if ch is InteractivePhysicsProp:
+				var p8 := ch as InteractivePhysicsProp
+				if p8.can_sleep and p8.sleeping:
+					prop_ok = true
+					break
+		if csg8 < 1 or fl8 == null or fl8.collision_layer != CollisionLayers.WORLD or wl8 == null or wl8.collision_layer != CollisionLayers.ARENA_WALL or sh8 > RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA or mm_cnt < 1 or not prop_ok:
+			printerr("  [V18] Arena %s invalida: csg=%d mm=%d prop_sleep=%s shadows=%d" % [aid, csg8, mm_cnt, str(prop_ok), sh8])
+			batch_b_ok = false
+		ar8.free()
+
+		if t_ps_v16:
+			GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": aid, "mode": "match", "cage_enabled": false}
+			var m8 := t_ps_v16.instantiate()
+			add_child(m8)
+			m8._update_tournament_camera(0.016)
+			var spr8: SpringArm3D = m8._cam_spring
+			if spr8 == null or spr8.spring_length < 3.5 or is_nan(m8._camera.global_position.x) or is_nan(m8._camera.global_position.y) or is_nan(m8._camera.global_position.z):
+				printerr("  [V18] Auto-cam invalida su arena ", aid)
+				cam_b_ok = false
+			if aid == "sparkwood_esterna":
+				var before_vfx: int = m8._vfx_list.size()
+				var test_prop := InteractivePhysicsProp.new()
+				test_prop.setup("crate", Vector3(1.8, 0.2, 0.0), 0.75, true)
+				m8.add_child(test_prop)
+				var was_sleeping := test_prop.sleeping
+				m8.spawn_ground_impact_vfx(Vector3.ZERO, 1.35)
+				ground_fx_ok = (m8._vfx_list.size() > before_vfx) and was_sleeping and (not test_prop.sleeping)
+			m8.free()
+	_check(batch_b_ok, "Tutte e 5 le arene Batch B hanno CSGBox3D, MultiMeshInstance3D, RigidBody3D sleeping e ombre <= 2")
+	_check(cam_b_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch B (spring >= 3.5, zero NaN)")
+	_check(ground_fx_ok, "Ground impact VFX su impatti pesanti genera particelle e sveglia i RigidBody3D vicini")
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

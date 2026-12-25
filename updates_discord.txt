@@ -1,13 +1,18 @@
-🏟️ **The Slaughter~out!? — Aggiornamento `v1.7`!** 🔥
+🌍 **The Slaughter~out!? — Aggiornamento `v1.8`!** 🔥
 
-È arrivato il **Batch A delle Arene Ufficiali Beta**, ricostruite da zero con **greyboxing `CSGBox3D`**, dressing PBR da libreria condivisa e **gabbia modulare per Owl Cave**! ⚡
+Il roster sale a **10/10 Arene Ufficiali Beta** con il **Batch B** e arriva la **dinamicità ambientale GPU-first**! ⚡
 
-✨ **Le 5 nuove Arene Core / Interne:**
-• **`01. Parcheggio Slug`:** piazzale notturno con linee parcheggio, tettoia in lamiera arrugginita, serra orto recintata e casa illuminata sullo sfondo! 🌙
-• **`02. Waiting Room`** *(addio refuso `Wheiting room`!)*: radura boschiva notturna con panchina, faretto volumetrico, cactus e attrezzi! 🌿
-• **`05. Sala d'attesa`:** loggia fluttuante nella nebbia con pavimento **chevron zig-zag** procedurale, tende cremisi, torre ascensore e sguardi rossi nel vuoto! 👁️
-• **`06. Owl Cave: Arena`:** ring ottagonale runico con due statue di gufi giganti, bracieri e **toggle modulare Gabbia Metallica / Aperta** selezionabile dal menu e live in Stanza Allenamento! 🦉🔒
-• **`07. Antico Monastero ShadowSlug ~Sala Addestramento`:** colonnato in legno con fasce rosse, doppia porta aperta, sacchi, rastrelliere armi e *Mook Yan Jong*! 🥋
+✨ **Le 5 nuove Arene Esterne / NY:**
+• **`03. Sparkwood ~esterna`:** radura recintata con pali di legno, luna piena, canneti al vento (`MultiMeshInstance3D`) e barili fisici! 🌙
+• **`04. Silence Forest`:** albero millenario, totem di pietra, bracieri dalla fiamma blu, betulle e felci nella nebbia! 💙🌲
+• **`08. Ny: ~piazza centrale`:** ampia piazza lastricata con gradinate in terracotta, stemma in marmo, lampioni e casse distruttibili! 🏛️
+• **`09. Ny: ~cimitero`:** cancello in ferro battuto aperto, faro volumetrico, **32 lapidi** e **18 cipressi** mossi dal vento via GPU! 🪦
+• **`10. Ny: ~madonnina`:** curva asfaltata notturna con edicola votiva illuminata, guardrail e pendio di arbusti dinamici! 🕯️
 
-✅ Auto-cam *Naruto Storm* validata su tutte e 5 le arene, budget ombre `<= 2` e verifica headless Godot 4.8: **0 errori**!
-📦 Build Windows 64-bit (`TheSlaughterOut_Windows64_v1.7.zip`) in arrivo su GitHub Releases! 🚀
+⚙️ **Dinamicità Ambientale GPU-First:**
+• Nuovi shader `.gdshader` per **vento su fogliame/alberi** e **nebbia rasoterra** senza peso CPU!
+• **`RigidBody3D` con `can_sleep = true`:** casse, barili e barricate restano dormienti finché l'azione non arriva vicino!
+• **Feedback particellare del terreno:** gli impatti pesanti e le schiacciate aeree (`Salto + △`) sollevano polvere e detriti del colore specifico dell'arena, svegliando gli oggetti circostanti! 💥
+
+✅ Verifica headless Godot 4.8 su tutte e **10 le arene**: **0 errori**!
+📦 Build Windows 64-bit (`TheSlaughterOut_Windows64_v1.8.zip`) in arrivo su GitHub Releases! 🚀

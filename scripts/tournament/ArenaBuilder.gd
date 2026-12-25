@@ -132,6 +132,64 @@ static func _add_embers(parent: Node3D, color: Color, amount: int = 75, box_exte
 	fx.draw_pass_1 = speck
 	parent.add_child(fx)
 
+static func _make_wind_material(albedo: Color, strength: float = 0.16, speed: float = 1.6) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/wind_foliage.gdshader")
+	mat.set_shader_parameter("albedo_color", albedo)
+	mat.set_shader_parameter("wind_strength", strength)
+	mat.set_shader_parameter("wind_speed", speed)
+	return mat
+
+static func _add_ground_fog_plane(parent: Node3D, radius: float, color: Color, opacity: float = 0.22, y_pos: float = 0.35) -> MeshInstance3D:
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(radius * 2.2, radius * 2.2)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/ground_fog_drift.gdshader")
+	mat.set_shader_parameter("fog_color", color)
+	mat.set_shader_parameter("opacity", opacity)
+	mat.set_shader_parameter("drift_speed", 0.055)
+	var mi := MeshInstance3D.new()
+	mi.name = "GroundFogDrift"
+	mi.mesh = pm
+	mi.material_override = mat
+	mi.position = Vector3(0.0, y_pos, -1.5)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+static func _add_multimesh_scatter(
+	parent: Node3D,
+	node_name: String,
+	mesh: Mesh,
+	mat: Material,
+	transforms: Array[Transform3D],
+	colors: Array[Color] = [],
+	cast_shadows: bool = false
+) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colors.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+		if i < colors.size():
+			mm.set_instance_color(i, colors[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
+	return mmi
+
+static func _add_arena_physics_prop(parent: Node3D, kind: String, pos: Vector3, scale_val: float = 0.85) -> InteractivePhysicsProp:
+	var prop := InteractivePhysicsProp.new()
+	prop.name = "ArenaProp_%s" % kind
+	prop.setup(kind, pos, scale_val, true)
+	parent.add_child(prop)
+	return prop
+
 static func _build_owl_cage_module(parent: Node3D, radius: float = 9.45, height: float = 5.6, sides: int = 8) -> Node3D:
 	var cage := Node3D.new()
 	cage.name = "OwlCageModule"
@@ -584,6 +642,439 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			RenderPipeline2026.add_box_occluder(root, "Occ_MonasteryBackL", Vector3(10.5, 7.2, 1.0), Vector3(-8.4, 3.6, -12.6))
 			RenderPipeline2026.add_box_occluder(root, "Occ_MonasteryBackR", Vector3(10.5, 7.2, 1.0), Vector3(8.4, 3.6, -12.6))
 			_add_embers(root, Color("#ffdca6"), 40, Vector3(10.0, 2.0, 8.0), Vector3(0.0, 1.6, -3.5))
+
+		"sparkwood_esterna":
+			env = RenderPipeline2026.create_environment({
+				"use_sky": true,
+				"sky_top": profile["sky_top"],
+				"sky_horizon": profile["sky_horizon"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var dirt := MaterialLibrary.get_material("stone")
+			var veg := MaterialLibrary.get_material("vegetation")
+			var wood := MaterialLibrary.get_material("wood_monastery")
+			var iron := MaterialLibrary.get_material("rusted_iron")
+			var sign_red := CharacterModelBuilder.make_pbr_mat(Color("#d92a2a"), 0.5, 0.0, false)
+			var sign_white := CharacterModelBuilder.make_pbr_mat(Color("#f0f0f0"), 0.5, 0.0, false)
+
+			_add_floor_disc(root, 12.6, dirt, 32)
+			_add_csg_box(greybox, "OuterTurfBack", Vector3(26.0, 0.14, 7.5), veg, Vector3(0.0, 0.02, -13.2), Vector3.ZERO, false)
+			# Pointed wooden fence posts & wires around rear semicircle (-Z and flanks)
+			for i in range(9):
+				var ang := PI + float(i) * (PI / 8.0)
+				var px := cos(ang) * 10.6
+				var pz := sin(ang) * 10.6
+				_add_csg_box(greybox, "FencePost_%d" % i, Vector3(0.32, 2.25, 0.32), wood, Vector3(px, 1.12, pz), Vector3.ZERO, false)
+				if i == 1 or i == 5:
+					_add_csg_box(dressing, "NoEntrySign_%d" % i, Vector3(0.62, 0.62, 0.06), sign_white, Vector3(px, 1.55, pz + 0.2))
+					_add_csg_box(dressing, "NoEntryBar_%d" % i, Vector3(0.46, 0.12, 0.07), sign_red, Vector3(px, 1.55, pz + 0.22))
+				if i < 8:
+					var ang_n := PI + float(i + 1) * (PI / 8.0)
+					var mx := (px + cos(ang_n) * 10.6) * 0.5
+					var mz := (pz + sin(ang_n) * 10.6) * 0.5
+					var rot_y := -rad_to_deg(atan2(sin(ang_n) * 10.6 - pz, cos(ang_n) * 10.6 - px))
+					_add_csg_box(greybox, "FenceWire_%d" % i, Vector3(4.15, 0.05, 0.05), iron, Vector3(mx, 1.35, mz), Vector3(0.0, rot_y, 0.0), false)
+
+			# Big gnarled tree backdrop
+			_add_csg_box(greybox, "HeroTreeTrunk", Vector3(1.5, 8.2, 1.5), wood, Vector3(1.2, 4.1, -13.8), Vector3(0.0, 12.0, -4.0), false)
+			var canopy_mesh := BoxMesh.new()
+			canopy_mesh.size = Vector3(1.8, 1.25, 1.8)
+			var canopy_xforms: Array[Transform3D] = []
+			var canopy_cols: Array[Color] = []
+			for ci in range(18):
+				var ca := float(ci) * 1.15
+				var cr := 1.4 + float(ci % 4) * 1.05
+				var pos := Vector3(1.2 + cos(ca) * cr, 6.2 + float(ci % 3) * 1.4, -13.4 + sin(ca) * (cr * 0.7))
+				var b := Basis().rotated(Vector3.UP, ca).scaled(Vector3(1.2 + float(ci % 2) * 0.3, 0.9, 1.2))
+				canopy_xforms.append(Transform3D(b, pos))
+				canopy_cols.append(Color("#7c9c64").lerp(Color("#4c6e44"), float(ci % 5) / 4.0))
+			_add_multimesh_scatter(dressing, "HeroCanopyMM", canopy_mesh, _make_wind_material(Color.WHITE, 0.22, 1.35), canopy_xforms, canopy_cols, false)
+
+			# GPU-driven swaying reeds & tall grass MultiMesh
+			var reed_mesh := BoxMesh.new()
+			reed_mesh.size = Vector3(0.14, 1.85, 0.14)
+			var reed_xforms: Array[Transform3D] = []
+			var reed_cols: Array[Color] = []
+			for ri in range(48):
+				var ra := PI * 0.9 + float(ri) * (PI * 1.2 / 47.0)
+				var rr := 11.1 + fmod(float(ri) * 1.37, 2.8)
+				var rpos := Vector3(cos(ra) * rr, 0.85, sin(ra) * rr)
+				var rb := Basis().rotated(Vector3.UP, float(ri) * 0.7).scaled(Vector3(1.0, 0.7 + fmod(float(ri) * 0.23, 0.8), 1.0))
+				reed_xforms.append(Transform3D(rb, rpos))
+				reed_cols.append(Color("#6b8c4e").lerp(Color("#a89a56"), fmod(float(ri) * 0.31, 1.0)))
+			_add_multimesh_scatter(dressing, "FoliageReedsMM", reed_mesh, _make_wind_material(Color.WHITE, 0.26, 1.9), reed_xforms, reed_cols, false)
+
+			_add_prefab(dressing, "park_bench", Vector3(2.8, 0.0, -10.8), Vector3(0.0, -10.0, 0.0), Vector3.ONE)
+			_add_prefab(dressing, "stone_brazier", Vector3(-6.2, 0.0, -9.8), Vector3.ZERO, Vector3.ONE * 0.85)
+			_add_prefab(dressing, "stone_brazier", Vector3(6.8, 0.0, -9.6), Vector3.ZERO, Vector3.ONE * 0.85)
+			for p in [Vector3(-12.5, 0.0, -11.5), Vector3(-7.5, 0.0, -14.8), Vector3(9.0, 0.0, -13.6), Vector3(13.5, 0.0, -9.8)]:
+				_add_prefab(dressing, "pine_tree", p, Vector3(0.0, p.x * 11.0, 0.0), Vector3.ONE * 1.15)
+
+			_add_arena_physics_prop(root, "explosive_barrel", Vector3(-6.8, 0.05, -2.8), 0.82)
+			_add_arena_physics_prop(root, "crate", Vector3(6.6, 0.05, -3.2), 0.82)
+			_add_arena_physics_prop(root, "crate", Vector3(-5.8, 0.05, 4.4), 0.78)
+			_add_ground_fog_plane(root, 12.5, Color("#6a7d96"), 0.20, 0.32)
+
+			var moon_dir := DirectionalLight3D.new()
+			moon_dir.name = "SparkwoodMoonLight"
+			moon_dir.rotation_degrees = Vector3(-36.0, -28.0, 0.0)
+			moon_dir.light_color = Color("#bdd8ff")
+			moon_dir.light_energy = 1.75
+			moon_dir.shadow_enabled = true
+			root.add_child(moon_dir)
+			var torch_fill := OmniLight3D.new()
+			torch_fill.position = Vector3(-6.0, 2.5, -9.6)
+			torch_fill.light_color = Color("#ffa44a")
+			torch_fill.light_energy = 4.2
+			torch_fill.omni_range = 16.0
+			torch_fill.shadow_enabled = false
+			root.add_child(torch_fill)
+			RenderPipeline2026.add_box_occluder(root, "Occ_SparkwoodBack", Vector3(22.0, 4.5, 1.2), Vector3(0.0, 2.25, -16.2))
+			_add_embers(root, Color("#d8f0ff"), 55)
+
+		"silence_forest":
+			env = RenderPipeline2026.create_environment({
+				"use_sky": true,
+				"sky_top": profile["sky_top"],
+				"sky_horizon": profile["sky_horizon"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var veg := MaterialLibrary.get_material("vegetation")
+			var stone := MaterialLibrary.get_material("stone")
+			var wood := MaterialLibrary.get_material("wood_monastery")
+			var birch_mat := _make_tinted_library_mat("wood_monastery", Color("#d2ccc0"), 0.88)
+			var blue_flame_mat := CharacterModelBuilder.make_pbr_mat(Color("#5ce1ff"), 0.08, 0.0, false, Color("#2da8ff"), 6.5)
+
+			_add_floor_disc(root, 12.6, veg, 32)
+			_add_csg_box(greybox, "ForestPath", Vector3(11.0, 0.04, 6.2), stone, Vector3(0.0, 0.015, 0.4))
+			# Monumental ancient tree trunk & flanking stone totems
+			_add_csg_box(greybox, "AncientTreeTrunk", Vector3(2.8, 10.5, 2.6), wood, Vector3(0.0, 5.25, -13.2), Vector3.ZERO, false)
+			_add_csg_box(greybox, "AncientRootL", Vector3(3.4, 0.85, 1.1), wood, Vector3(-2.4, 0.35, -12.0), Vector3(0.0, 24.0, -12.0), false)
+			_add_csg_box(greybox, "AncientRootR", Vector3(3.4, 0.85, 1.1), wood, Vector3(2.4, 0.35, -12.0), Vector3(0.0, -24.0, -12.0), false)
+			for tx in [-4.4, 4.4]:
+				_add_csg_box(greybox, "TotemBase_%.1f" % tx, Vector3(1.8, 0.7, 1.6), stone, Vector3(tx, 0.35, -10.8), Vector3.ZERO, false)
+				_add_csg_box(greybox, "TotemPillar_%.1f" % tx, Vector3(1.25, 4.2, 1.15), stone, Vector3(tx, 2.8, -10.8), Vector3.ZERO, false)
+				_add_prefab(dressing, "rock_cluster", Vector3(tx * 1.9, 0.0, -9.8), Vector3(0.0, tx * 8.0, 0.0), Vector3.ONE * 1.1)
+
+			# Four blue-flame braziers
+			for bp in [Vector3(-6.2, 0.0, -7.8), Vector3(6.2, 0.0, -7.8), Vector3(-9.4, 0.0, -2.6), Vector3(9.4, 0.0, -2.6)]:
+				_add_prefab(dressing, "stone_brazier", bp, Vector3.ZERO, Vector3.ONE * 0.88)
+				_add_csg_box(dressing, "BlueFlameCore", Vector3(0.32, 0.52, 0.32), blue_flame_mat, bp + Vector3(0.0, 1.25, 0.0))
+				CharacterModelBuilder.add_volumetric_cone(root, bp + Vector3(0.0, 2.6, 0.0), Color("#3ea8ff"), 1.6, 3.8, 0.16)
+			var blue_light := OmniLight3D.new()
+			blue_light.position = Vector3(0.0, 3.8, -7.2)
+			blue_light.light_color = Color("#48b4ff")
+			blue_light.light_energy = 5.0
+			blue_light.omni_range = 20.0
+			blue_light.shadow_enabled = false
+			root.add_child(blue_light)
+
+			# MultiMesh birch trunks, swaying ferns & rocks
+			var birch_mesh := CylinderMesh.new()
+			birch_mesh.top_radius = 0.24
+			birch_mesh.bottom_radius = 0.34
+			birch_mesh.height = 10.0
+			birch_mesh.radial_segments = 8
+			var birch_xforms: Array[Transform3D] = []
+			for bi in range(28):
+				var ba := PI * 0.88 + float(bi) * (PI * 1.24 / 27.0)
+				var br := 12.2 + fmod(float(bi) * 2.13, 6.0)
+				birch_xforms.append(Transform3D(Basis(), Vector3(cos(ba) * br, 4.8, sin(ba) * br)))
+			_add_multimesh_scatter(dressing, "ForestBirchMM", birch_mesh, birch_mat, birch_xforms, [], true)
+
+			var fern_mesh := BoxMesh.new()
+			fern_mesh.size = Vector3(0.68, 0.72, 0.18)
+			var fern_xforms: Array[Transform3D] = []
+			var fern_cols: Array[Color] = []
+			for fi in range(42):
+				var fa := PI * 0.85 + float(fi) * (PI * 1.3 / 41.0)
+				var fr := 9.8 + fmod(float(fi) * 1.19, 3.8)
+				var fb := Basis().rotated(Vector3.UP, float(fi) * 1.4).scaled(Vector3(1.0, 0.65 + fmod(float(fi) * 0.19, 0.75), 1.0))
+				fern_xforms.append(Transform3D(fb, Vector3(cos(fa) * fr, 0.32, sin(fa) * fr)))
+				fern_cols.append(Color("#4f7a44").lerp(Color("#7aa458"), fmod(float(fi) * 0.29, 1.0)))
+			_add_multimesh_scatter(dressing, "ForestFernsMM", fern_mesh, _make_wind_material(Color.WHITE, 0.20, 1.5), fern_xforms, fern_cols, false)
+
+			var rock_mesh := BoxMesh.new()
+			rock_mesh.size = Vector3(0.85, 0.52, 0.75)
+			var rock_xforms: Array[Transform3D] = []
+			for ri in range(24):
+				var ra := PI * 0.9 + float(ri) * (PI * 1.2 / 23.0)
+				var rr := 10.2 + fmod(float(ri) * 1.63, 4.2)
+				var rb := Basis().rotated(Vector3.UP, float(ri) * 0.9).scaled(Vector3(0.6 + fmod(float(ri) * 0.21, 0.8), 0.7, 0.7))
+				rock_xforms.append(Transform3D(rb, Vector3(cos(ra) * rr, 0.2, sin(ra) * rr)))
+			_add_multimesh_scatter(dressing, "ForestRocksMM", rock_mesh, stone, rock_xforms, [], false)
+
+			_add_arena_physics_prop(root, "crate", Vector3(-6.4, 0.05, -2.4), 0.8)
+			_add_arena_physics_prop(root, "crate", Vector3(6.4, 0.05, -2.8), 0.8)
+			_add_ground_fog_plane(root, 13.0, Color("#5a8aa0"), 0.26, 0.36)
+
+			var moon_dir := DirectionalLight3D.new()
+			moon_dir.name = "ForestMoonLight"
+			moon_dir.rotation_degrees = Vector3(-40.0, 18.0, 0.0)
+			moon_dir.light_color = Color("#a8d4ff")
+			moon_dir.light_energy = 1.45
+			moon_dir.shadow_enabled = true
+			root.add_child(moon_dir)
+			RenderPipeline2026.add_box_occluder(root, "Occ_ForestBack", Vector3(24.0, 5.0, 1.4), Vector3(0.0, 2.5, -16.8))
+			_add_embers(root, Color("#62d4ff"), 65)
+
+		"ny_piazza_centrale":
+			env = RenderPipeline2026.create_environment({
+				"use_sky": true,
+				"sky_top": profile["sky_top"],
+				"sky_horizon": profile["sky_horizon"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var stone := MaterialLibrary.get_material("stone")
+			var marble := MaterialLibrary.get_material("marble")
+			var concrete := MaterialLibrary.get_material("concrete")
+			var iron := MaterialLibrary.get_material("rusted_iron")
+			var terracotta := _make_tinted_library_mat("concrete", Color("#9e6c64"), 0.86)
+			var win_glow := CharacterModelBuilder.make_pbr_mat(Color("#ffd898"), 0.12, 0.0, false, Color("#ffaa42"), 4.2)
+
+			_add_floor_disc(root, 13.2, stone, 32)
+			# Central emblem medallion
+			var emblem := CylinderMesh.new()
+			emblem.top_radius = 2.6
+			emblem.bottom_radius = 2.6
+			emblem.height = 0.04
+			_add_mesh(dressing, emblem, marble, Vector3(0.0, 0.02, 0.0), Vector3.ZERO, "PiazzaEmblem")
+
+			# Terracotta amphitheater steps & side stairs on -Z
+			for si in range(3):
+				_add_csg_box(greybox, "PiazzaStep_%d" % si, Vector3(18.0, 0.55, 1.6), terracotta, Vector3(0.0, 0.28 + float(si) * 0.55, -11.4 - float(si) * 1.4), Vector3.ZERO, false)
+			for sx in [-10.8, 10.8]:
+				_add_csg_box(greybox, "RailPost_%.1f" % sx, Vector3(0.2, 1.1, 4.4), iron, Vector3(sx, 1.2, -12.6), Vector3.ZERO, false)
+			# Background Italian town buildings
+			for bdef in [
+				{"pos": Vector3(-11.0, 4.6, -20.0), "size": Vector3(8.5, 9.2, 5.5)},
+				{"pos": Vector3(0.0, 3.6, -21.5), "size": Vector3(10.5, 7.2, 5.0)},
+				{"pos": Vector3(11.5, 5.0, -20.0), "size": Vector3(8.2, 10.0, 5.5)},
+			]:
+				_add_csg_box(greybox, "TownBuilding", bdef["size"], concrete, bdef["pos"], Vector3.ZERO, false)
+				_add_csg_box(dressing, "BuildingWindow", Vector3(1.1, 1.3, 0.14), win_glow, bdef["pos"] + Vector3(0.0, 0.6, 2.8))
+
+			for lx in [-8.4, 8.4]:
+				_add_prefab(dressing, "street_lamp", Vector3(lx, 0.0, -9.8), Vector3(0.0, 0.0 if lx < 0.0 else 180.0, 0.0), Vector3.ONE)
+
+			# MultiMesh planters foliage & urban stone debris
+			var shrub_mesh := BoxMesh.new()
+			shrub_mesh.size = Vector3(0.9, 0.78, 0.9)
+			var sh_xforms: Array[Transform3D] = []
+			var sh_cols: Array[Color] = []
+			for i in range(24):
+				var side := -1.0 if i < 12 else 1.0
+				var zoff := -10.0 + float(i % 12) * 0.95
+				sh_xforms.append(Transform3D(Basis().rotated(Vector3.UP, float(i) * 0.6), Vector3(side * (11.8 + fmod(float(i) * 0.4, 1.2)), 0.42, zoff)))
+				sh_cols.append(Color("#3e6438").lerp(Color("#628848"), fmod(float(i) * 0.27, 1.0)))
+			_add_multimesh_scatter(dressing, "PiazzaFoliageMM", shrub_mesh, _make_wind_material(Color.WHITE, 0.12, 1.4), sh_xforms, sh_cols, false)
+
+			var deb_mesh := BoxMesh.new()
+			deb_mesh.size = Vector3(0.32, 0.18, 0.28)
+			var deb_xforms: Array[Transform3D] = []
+			for di in range(20):
+				var da := float(di) * TAU / 20.0
+				deb_xforms.append(Transform3D(Basis().rotated(Vector3.UP, da), Vector3(cos(da) * 9.8, 0.09, sin(da) * 9.8)))
+			_add_multimesh_scatter(dressing, "PiazzaDebrisMM", deb_mesh, concrete, deb_xforms, [], false)
+
+			_add_arena_physics_prop(root, "barricade", Vector3(-6.4, 0.05, -5.2), 0.72)
+			_add_arena_physics_prop(root, "crate", Vector3(6.6, 0.05, -4.6), 0.82)
+			_add_arena_physics_prop(root, "crate", Vector3(-6.2, 0.05, 4.2), 0.78)
+
+			var moon_dir := DirectionalLight3D.new()
+			moon_dir.name = "PiazzaMoonLight"
+			moon_dir.rotation_degrees = Vector3(-40.0, 22.0, 0.0)
+			moon_dir.light_color = Color("#bdd4ff")
+			moon_dir.light_energy = 1.45
+			moon_dir.shadow_enabled = true
+			root.add_child(moon_dir)
+			var lamp_key := OmniLight3D.new()
+			lamp_key.name = "PiazzaLampLight"
+			lamp_key.position = Vector3(-7.4, 4.9, -9.2)
+			lamp_key.light_color = Color("#ffd598")
+			lamp_key.light_energy = 6.2
+			lamp_key.omni_range = 24.0
+			lamp_key.shadow_enabled = true
+			root.add_child(lamp_key)
+			RenderPipeline2026.add_box_occluder(root, "Occ_PiazzaTown", Vector3(24.0, 7.0, 2.0), Vector3(0.0, 3.5, -18.5))
+			_add_embers(root, Color("#ffe4b0"), 35)
+
+		"ny_cimitero":
+			env = RenderPipeline2026.create_environment({
+				"use_sky": true,
+				"sky_top": profile["sky_top"],
+				"sky_horizon": profile["sky_horizon"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var stone := MaterialLibrary.get_material("stone")
+			var concrete := MaterialLibrary.get_material("concrete")
+			var iron := MaterialLibrary.get_material("rusted_iron")
+			var ochre_wall := _make_tinted_library_mat("concrete", Color("#b8934a"), 0.88)
+			var roof_tile := _make_tinted_library_mat("rusted_iron", Color("#6a3f2d"), 0.78)
+			var bulb_glow := CharacterModelBuilder.make_pbr_mat(Color("#fff2c2"), 0.1, 0.0, false, Color("#ffd36e"), 6.5)
+
+			_add_floor_disc(root, 12.8, stone, 32)
+			# Ochre cemetery perimeter walls framing central wrought-iron gate
+			_add_csg_box(greybox, "CemeteryWallL", Vector3(11.5, 3.4, 0.9), ochre_wall, Vector3(-7.6, 1.7, -11.4), Vector3.ZERO, false)
+			_add_csg_box(greybox, "CemeteryWallR", Vector3(11.5, 3.4, 0.9), ochre_wall, Vector3(7.6, 1.7, -11.4), Vector3.ZERO, false)
+			_add_csg_box(greybox, "WallCapL", Vector3(11.8, 0.45, 1.25), roof_tile, Vector3(-7.6, 3.55, -11.4), Vector3.ZERO, false)
+			_add_csg_box(greybox, "WallCapR", Vector3(11.8, 0.45, 1.25), roof_tile, Vector3(7.6, 3.55, -11.4), Vector3.ZERO, false)
+			_add_csg_box(greybox, "GatePillarL", Vector3(0.95, 4.1, 0.95), stone, Vector3(-1.85, 2.05, -11.4), Vector3.ZERO, false)
+			_add_csg_box(greybox, "GatePillarR", Vector3(0.95, 4.1, 0.95), stone, Vector3(1.85, 2.05, -11.4), Vector3.ZERO, false)
+			_add_csg_box(greybox, "GateDoorL", Vector3(1.5, 3.2, 0.12), iron, Vector3(-1.1, 1.6, -11.0), Vector3(0.0, 28.0, 0.0), false)
+			_add_csg_box(greybox, "GateDoorR", Vector3(1.5, 3.2, 0.12), iron, Vector3(1.1, 1.6, -10.8), Vector3(0.0, -48.0, 0.0), false)
+			# High cemetery floodlight pole & chapel silhouette
+			_add_csg_box(greybox, "FloodPole", Vector3(0.24, 9.8, 0.24), iron, Vector3(2.4, 4.9, -14.8), Vector3.ZERO, false)
+			_add_csg_box(dressing, "FloodHead", Vector3(1.2, 0.35, 0.55), bulb_glow, Vector3(2.4, 9.6, -14.6))
+			CharacterModelBuilder.add_volumetric_cone(root, Vector3(2.4, 7.6, -13.4), Color("#ffe4a8"), 5.8, 9.5, 0.15)
+			_add_csg_box(greybox, "ChapelBody", Vector3(5.6, 5.2, 5.2), concrete, Vector3(9.8, 2.6, -18.5), Vector3.ZERO, false)
+
+			# MultiMesh gravestones beyond the gate & swaying cypress trees
+			var grave_mesh := BoxMesh.new()
+			grave_mesh.size = Vector3(0.68, 1.25, 0.24)
+			var grave_xforms: Array[Transform3D] = []
+			for gi in range(32):
+				var gx := -10.5 + float(gi % 8) * 3.0
+				var gz := -13.6 - float(gi / 8) * 2.2
+				grave_xforms.append(Transform3D(Basis().rotated(Vector3.UP, fmod(float(gi) * 0.21, 0.35) - 0.17), Vector3(gx, 0.62, gz)))
+			_add_multimesh_scatter(dressing, "GravestonesMM", grave_mesh, stone, grave_xforms, [], false)
+
+			var cypress_mesh := CylinderMesh.new()
+			cypress_mesh.top_radius = 0.22
+			cypress_mesh.bottom_radius = 1.05
+			cypress_mesh.height = 6.8
+			cypress_mesh.radial_segments = 8
+			var cypress_xforms: Array[Transform3D] = []
+			var cypress_cols: Array[Color] = []
+			for ci in range(18):
+				var cx := -14.0 + float(ci) * 1.65
+				var cz := -15.5 - fmod(float(ci) * 1.3, 4.5)
+				cypress_xforms.append(Transform3D(Basis(), Vector3(cx, 3.4, cz)))
+				cypress_cols.append(Color("#2d472c").lerp(Color("#446238"), fmod(float(ci) * 0.37, 1.0)))
+			_add_multimesh_scatter(dressing, "CypressTreesMM", cypress_mesh, _make_wind_material(Color.WHITE, 0.18, 1.45), cypress_xforms, cypress_cols, true)
+
+			_add_arena_physics_prop(root, "crate", Vector3(-6.4, 0.05, -3.4), 0.8)
+			_add_arena_physics_prop(root, "crate", Vector3(6.6, 0.05, -3.0), 0.8)
+			_add_ground_fog_plane(root, 12.8, Color("#7d8694"), 0.22, 0.34)
+
+			var moon_dir := DirectionalLight3D.new()
+			moon_dir.name = "CemeteryMoonLight"
+			moon_dir.rotation_degrees = Vector3(-38.0, -20.0, 0.0)
+			moon_dir.light_color = Color("#b8ceff")
+			moon_dir.light_energy = 1.35
+			moon_dir.shadow_enabled = true
+			root.add_child(moon_dir)
+			var flood := OmniLight3D.new()
+			flood.name = "CemeteryFloodLight"
+			flood.position = Vector3(2.4, 8.8, -11.8)
+			flood.light_color = Color("#ffe09e")
+			flood.light_energy = 7.2
+			flood.omni_range = 28.0
+			flood.shadow_enabled = true
+			root.add_child(flood)
+			RenderPipeline2026.add_box_occluder(root, "Occ_CemeteryWallL", Vector3(11.0, 3.2, 0.8), Vector3(-7.6, 1.6, -11.4))
+			RenderPipeline2026.add_box_occluder(root, "Occ_CemeteryWallR", Vector3(11.0, 3.2, 0.8), Vector3(7.6, 1.6, -11.4))
+			_add_embers(root, Color("#d4d8e4"), 45)
+
+		"ny_madonnina":
+			env = RenderPipeline2026.create_environment({
+				"use_sky": true,
+				"sky_top": profile["sky_top"],
+				"sky_horizon": profile["sky_horizon"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var asphalt := MaterialLibrary.get_material("asphalt")
+			var stone := MaterialLibrary.get_material("stone")
+			var iron := MaterialLibrary.get_material("rusted_iron")
+			var veg := MaterialLibrary.get_material("vegetation")
+			var stripe_mat := _make_tinted_library_mat("concrete", Color("#dcd8cc"), 0.88)
+			var lantern_glow := CharacterModelBuilder.make_pbr_mat(Color("#ffe2a0"), 0.12, 0.0, false, Color("#ffb040"), 5.6)
+
+			_add_floor_disc(root, 12.6, asphalt, 32)
+			# Road edge painted stripes
+			_add_csg_box(greybox, "RoadStripeL", Vector3(0.22, 0.03, 18.0), stripe_mat, Vector3(-5.8, 0.015, -1.5))
+			_add_csg_box(greybox, "RoadStripeR", Vector3(0.22, 0.03, 18.0), stripe_mat, Vector3(5.8, 0.015, -1.5))
+			# Madonnina roadside shrine on left flank
+			_add_csg_box(greybox, "ShrineTerrace", Vector3(5.2, 0.35, 8.8), stone, Vector3(-11.2, 0.17, -4.6), Vector3.ZERO, false)
+			_add_csg_box(greybox, "ShrineBase", Vector3(2.2, 1.9, 1.8), stone, Vector3(-11.0, 1.25, -4.6), Vector3.ZERO, false)
+			_add_csg_box(greybox, "ShrineRoof", Vector3(2.6, 0.65, 2.2), stone, Vector3(-11.0, 2.55, -4.6), Vector3.ZERO, false)
+			_add_csg_box(greybox, "ShrineFence", Vector3(0.14, 1.25, 8.4), iron, Vector3(-8.7, 0.82, -4.6), Vector3.ZERO, false)
+			_add_csg_box(dressing, "ShrineLanternL", Vector3(0.28, 0.36, 0.28), lantern_glow, Vector3(-9.9, 1.45, -3.9))
+			_add_csg_box(dressing, "ShrineLanternR", Vector3(0.28, 0.36, 0.28), lantern_glow, Vector3(-9.9, 1.45, -5.3))
+			_add_prefab(dressing, "park_bench", Vector3(-11.6, 0.35, -7.2), Vector3(0.0, 90.0, 0.0), Vector3.ONE * 0.9)
+
+			# Curved metal guardrail along back curve & solitary lamp
+			for gi in range(6):
+				var ga := PI * 1.15 + float(gi) * 0.22
+				var gx := cos(ga) * 10.8
+				var gz := sin(ga) * 10.8
+				_add_csg_box(greybox, "Guardrail_%d" % gi, Vector3(2.8, 0.42, 0.18), iron, Vector3(gx, 0.85, gz), Vector3(0.0, -rad_to_deg(ga) + 90.0, 0.0), false)
+			_add_prefab(dressing, "street_lamp", Vector3(-2.6, 0.0, -11.4), Vector3(0.0, -15.0, 0.0), Vector3.ONE)
+			CharacterModelBuilder.add_volumetric_cone(root, Vector3(-2.2, 5.0, -10.2), Color("#ffd898"), 3.6, 5.8, 0.20)
+			_add_prefab(dressing, "rock_cluster", Vector3(11.4, 0.0, -6.4), Vector3(0.0, -24.0, 0.0), Vector3.ONE * 1.35)
+
+			# Hillside swaying shrubs & loose road pebbles via MultiMesh
+			var bush_mesh := BoxMesh.new()
+			bush_mesh.size = Vector3(1.1, 0.85, 1.1)
+			var b_xforms: Array[Transform3D] = []
+			var b_cols: Array[Color] = []
+			for bi in range(36):
+				var bz := -13.0 + float(bi % 12) * 1.65
+				var bx := 10.4 + float(bi / 12) * 2.1
+				var by := 0.45 + float(bi / 12) * 1.35
+				b_xforms.append(Transform3D(Basis().rotated(Vector3.UP, float(bi) * 0.8), Vector3(bx, by, bz)))
+				b_cols.append(Color("#365432").lerp(Color("#587846"), fmod(float(bi) * 0.23, 1.0)))
+			_add_multimesh_scatter(dressing, "HillsideShrubsMM", bush_mesh, _make_wind_material(Color.WHITE, 0.18, 1.55), b_xforms, b_cols, false)
+
+			var peb_mesh := BoxMesh.new()
+			peb_mesh.size = Vector3(0.24, 0.12, 0.22)
+			var p_xforms: Array[Transform3D] = []
+			for pi in range(22):
+				var pa := float(pi) * TAU / 22.0
+				p_xforms.append(Transform3D(Basis().rotated(Vector3.UP, pa), Vector3(cos(pa) * 9.4, 0.06, sin(pa) * 9.4)))
+			_add_multimesh_scatter(dressing, "RoadDebrisMM", peb_mesh, stone, p_xforms, [], false)
+
+			_add_arena_physics_prop(root, "barricade", Vector3(6.8, 0.05, -5.0), 0.72)
+			_add_arena_physics_prop(root, "explosive_barrel", Vector3(-6.4, 0.05, -2.6), 0.8)
+			_add_ground_fog_plane(root, 12.2, Color("#637282"), 0.20, 0.30)
+
+			var moon_dir := DirectionalLight3D.new()
+			moon_dir.name = "MadonninaMoonLight"
+			moon_dir.rotation_degrees = Vector3(-42.0, 26.0, 0.0)
+			moon_dir.light_color = Color("#aecaff")
+			moon_dir.light_energy = 1.25
+			moon_dir.shadow_enabled = true
+			root.add_child(moon_dir)
+			var street_spot := OmniLight3D.new()
+			street_spot.name = "MadonninaLampLight"
+			street_spot.position = Vector3(-2.0, 4.9, -10.0)
+			street_spot.light_color = Color("#ffcf87")
+			street_spot.light_energy = 6.8
+			street_spot.omni_range = 24.0
+			street_spot.shadow_enabled = true
+			root.add_child(street_spot)
+			RenderPipeline2026.add_box_occluder(root, "Occ_MadonninaHill", Vector3(4.0, 5.5, 16.0), Vector3(13.5, 2.75, -5.0))
+			_add_embers(root, Color("#ffdca6"), 40)
 
 	_add_arena_walls(root, bounds)
 	RenderPipeline2026.attach_arena_gi_nodes(root, env, resolved_id)

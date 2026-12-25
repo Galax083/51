@@ -39,8 +39,8 @@ Root Folder ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`
 | `Bug e Miglioramenti Videogioco v1.5` | `Preview/` | `2026-12-25T01:56:23.693Z` | `1-ccZvCwe1c7KpRPnGBJ7x5fOTTsdMEwaEeBDbWELqRQ` | Chiuso (verificato `0 errori`) |
 | `Bug e Miglioramenti Videogioco v1.6` | `Preview/` | `2026-12-25T01:56:24.188Z` | `1KEkf49_Hhy_cUWPsnIWA0OEuCzq4PD2j7m43-eN4MDM` | Chiuso (verificato `0 errori`) |
 | `Bug e Miglioramenti Videogioco v1.7` | `Preview/` | `2026-12-25T01:56:36.974Z` | `1lhz0PjtEci8PRwDOMGlTi_uN5hAJSx1MWX1M-mZkdSc` | Chiuso (verificato `0 errori`) |
-| `Bug e Miglioramenti Videogioco v1.8` | `Preview/` | `2026-12-25T01:56:37.404Z` | `1BYBrLZeiQqI2UE1EXNIU2bZqvFrgpqYcDd7nO2CNKXg` | **Prossimo** |
-| `Bug e Miglioramenti Videogioco v1.9` | `Preview/` | `2026-12-25T01:56:37.434Z` | `1Z6aiGb8xQ0AWLJADbtQofql-gWseMw90ryuiK5VBPzg` | In coda |
+| `Bug e Miglioramenti Videogioco v1.8` | `Preview/` | `2026-12-25T01:56:37.404Z` | `1BYBrLZeiQqI2UE1EXNIU2bZqvFrgpqYcDd7nO2CNKXg` | Chiuso (verificato `0 errori`) |
+| `Bug e Miglioramenti Videogioco v1.9` | `Preview/` | `2026-12-25T01:56:37.434Z` | `1Z6aiGb8xQ0AWLJADbtQofql-gWseMw90ryuiK5VBPzg` | **Prossimo** |
 | `Bug e Miglioramenti Videogioco v1.10` | `Preview/` | `2026-12-25T01:56:37.816Z` | `1Waq3rXE3kg0sPmwRbrTyDxiyXrBOe-SJqIrEoj56P9o` | In coda |
 | `Bug e Miglioramenti Videogioco v1.11` | `Preview/` | `2026-12-25T01:56:38.286Z` | `1xeVY4Ub5CEEJBC6Gk_nNjtyKBjt-209XJpyQ93bAJ1o` | In coda |
 
