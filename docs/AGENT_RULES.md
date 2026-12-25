@@ -37,3 +37,4 @@
 3. Aggiorna `docs/HANDOFF.md` e fai commit Git pulito con numero versione.
 4. Export Windows 64-bit (installa Godot 4.8-stable + template in `~/tools/godot` e `~/.local/share/godot/export_templates/4.8.stable/` se assenti), crea lo `.zip` e caricalo in `Preview/` (ID: `1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`) via `gdrive mutate upload`.
 5. Crea/aggiorna `~/the-slaughter-out/updates_discord.txt` in italiano pronto per Discord con changelog riassuntivo.
+6. Invio update Discord (obbligatorio a ogni aggiornamento di versione): manda un messaggio con numero di versione e changelog sintetico ma allegro (italiano, tono vivace, qualche emoji) usando come webhook l'URL contenuto in `UrlDiscordUpdate.txt` su Drive (scaricalo in `/tmp`, leggilo a runtime, non stamparlo in chat e non salvarlo mai su Git né in `updates_discord.txt`). Il testo inviato è quello di `updates_discord.txt`; elimina il file temporaneo dopo l'invio.

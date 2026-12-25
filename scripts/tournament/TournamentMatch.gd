@@ -66,6 +66,7 @@ func _ready() -> void:
 	var e_id := str(match_cfg.get("opponent_id", "vecchio_mihay"))
 	var arena_id := str(match_cfg.get("arena_id", "owl_cave_arena"))
 
+	RenderPipeline2026.configure_viewport(get_viewport())
 	SteamManager.set_rich_presence("Torneo Shadow Slug — %s vs %s" % [p_id.to_upper(), e_id.to_upper()])
 	AudioManager.play_music("slug_lofi")
 	GameState.settings_changed.connect(_on_settings_changed)
@@ -510,6 +511,10 @@ func _on_projectile_requested(attacker: FighterActor, mv: Dictionary, origin: Ve
 		if b == 0:
 			var pl := OmniLight3D.new()
 			pl.light_color = col; pl.light_energy = 2.8; pl.omni_range = 5.5
+			pl.shadow_enabled = false
+			pl.distance_fade_enabled = true
+			pl.distance_fade_begin = 18.0
+			pl.distance_fade_length = 6.0
 			mi.add_child(pl)
 		_projectiles.append({"node": mi, "vel": dir * spd, "attacker": attacker, "move": mv, "dmg_scale": 1.0 / float(burst), "life": 1.6})
 

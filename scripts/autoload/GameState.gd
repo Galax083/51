@@ -34,10 +34,13 @@ var pending_match: Dictionary = {
 	"arena_id": "owl_cave_arena",
 }
 
-# Impostazioni grafiche moderne (Forward+ PBR) & audio
+# Impostazioni grafiche moderne (Forward+ PBR 2026) & audio
 var bloom_enabled: bool = true
 var ssao_enabled: bool = true
+var ssil_enabled: bool = true
+var sdfgi_enabled: bool = true
 var volumetric_fog_enabled: bool = true
+var tonemap_mode: String = "agx"
 var outline_enabled: bool = true
 var gore_enabled: bool = true
 var auto_camera: bool = true
@@ -45,9 +48,18 @@ var tournament_cam_mode: int = 0
 var master_volume: float = 0.85
 var music_volume: float = 0.55
 var sfx_volume: float = 0.85
+var dev_overlay: DevOverlay = null
 
 func _ready() -> void:
 	load_data()
+	if DevOverlay.is_dev_build():
+		call_deferred("_attach_dev_overlay")
+
+func _attach_dev_overlay() -> void:
+	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
+		return
+	dev_overlay = DevOverlay.new()
+	add_child(dev_overlay)
 
 func load_data() -> void:
 	var cfg := ConfigFile.new()
@@ -83,7 +95,10 @@ func load_data() -> void:
 
 	bloom_enabled = bool(cfg.get_value("settings", "bloom_enabled", bloom_enabled))
 	ssao_enabled = bool(cfg.get_value("settings", "ssao_enabled", ssao_enabled))
+	ssil_enabled = bool(cfg.get_value("settings", "ssil_enabled", ssil_enabled))
+	sdfgi_enabled = bool(cfg.get_value("settings", "sdfgi_enabled", sdfgi_enabled))
 	volumetric_fog_enabled = bool(cfg.get_value("settings", "volumetric_fog_enabled", volumetric_fog_enabled))
+	tonemap_mode = str(cfg.get_value("settings", "tonemap_mode", tonemap_mode))
 	outline_enabled = bool(cfg.get_value("settings", "outline_enabled", outline_enabled))
 	gore_enabled = bool(cfg.get_value("settings", "gore_enabled", gore_enabled))
 	auto_camera = bool(cfg.get_value("settings", "auto_camera", true))

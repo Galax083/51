@@ -39,13 +39,13 @@ static func _add_box(parent: Node3D, size: Vector3, mat: Material, pos: Vector3,
 	return _add_mesh(parent, bm, mat, pos, rot_deg)
 
 static func _add_pine(parent: Node3D, pos: Vector3, height_scale: float = 1.0) -> void:
-	var tree := CharacterModelBuilder.instantiate_prop("pine_tree", Vector3.ONE * height_scale)
+	var tree := MaterialLibrary.instantiate_prefab("pine_tree", Vector3.ONE * height_scale)
 	tree.position = pos
 	tree.rotation_degrees = Vector3(0, pos.x * 17.0, 0)
 	parent.add_child(tree)
 
 static func _add_owl_statue(parent: Node3D, pos: Vector3, rot_y: float) -> void:
-	var owl := CharacterModelBuilder.instantiate_prop("owl_statue", Vector3.ONE)
+	var owl := MaterialLibrary.instantiate_prefab("owl_statue", Vector3.ONE)
 	owl.position = pos
 	owl.rotation_degrees = Vector3(0, rot_y, 0)
 	parent.add_child(owl)
@@ -74,12 +74,22 @@ static func build_arena(arena_id: String) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "Arena_" + arena_id
 	var bounds := 9.2
+	var profile := RenderPipeline2026.get_arena_profile(arena_id)
 	var env: Environment
 
 	match arena_id:
 		"owl_cave_arena":
-			env = CharacterModelBuilder.create_modern_environment(Color("#0c0908"), Color("#291c14"), 0.56, Color("#24150e"), 0.022)
-			var stone := PbrMaterialFactory.make_material(Color("#36302b"), "stone", 0.66, 0.08, Vector2(4.0, 4.0), Color("#ff9b42"), 0.16)
+			env = RenderPipeline2026.create_environment({
+				"use_sky": false,
+				"bg_color": profile["bg_color"],
+				"ambient_color": profile["ambient_color"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var stone := MaterialLibrary.get_material("stone")
 			var rune_ring := CharacterModelBuilder.make_pbr_mat(Color("#ff8e2b"), 0.14, 0.2, false, Color("#ff8e2b"), 3.2)
 			_add_floor_disc(root, 10.6, stone, 8)
 			var torus := TorusMesh.new()
@@ -103,45 +113,64 @@ static func build_arena(arena_id: String) -> Dictionary:
 			ring_fill.light_color = Color("#ffd09b")
 			ring_fill.light_energy = 4.6
 			ring_fill.omni_range = 22.0
+			ring_fill.shadow_enabled = true
 			root.add_child(ring_fill)
 			var cave_wall := CylinderMesh.new()
 			cave_wall.top_radius = 18.5
 			cave_wall.bottom_radius = 16.5
 			cave_wall.height = 13.0
-			var wall_mat := StandardMaterial3D.new()
-			wall_mat.albedo_color = Color("#1f1916")
-			wall_mat.roughness = 0.88
-			wall_mat.cull_mode = BaseMaterial3D.CULL_FRONT
+			var wall_mat := MaterialLibrary.get_material("stone_interior")
 			_add_mesh(root, cave_wall, wall_mat, Vector3(0, 6.0, 0))
+			RenderPipeline2026.add_box_occluder(root, "Occ_CaveBack", Vector3(26.0, 12.0, 1.4), Vector3(0.0, 6.0, -16.8))
 			_add_embers(root, Color("#ff942e"), 85)
 
 		"night_garden":
-			env = CharacterModelBuilder.create_sky_environment(Color("#030714"), Color("#182236"), Color("#09100e"), 0.48, Color("#151f2b"), 0.012)
-			var grass := PbrMaterialFactory.make_material(Color("#193020"), "concrete", 0.80, 0.0, Vector2(5.0, 5.0), Color("#ffb84d"), 0.12)
-			_add_floor_disc(root, 12.4, grass, 32)
-			var slamp := CharacterModelBuilder.instantiate_prop("street_lamp", Vector3.ONE)
-			slamp.position = Vector3(-4.2, 0.0, -7.2)
+			env = RenderPipeline2026.create_environment({
+				"use_sky": true,
+				"sky_top": profile["sky_top"],
+				"sky_horizon": profile["sky_horizon"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var ground_mat := MaterialLibrary.get_material("vegetation")
+			_add_floor_disc(root, 12.4, ground_mat, 32)
+			var slamp := MaterialLibrary.instantiate_prefab("street_lamp", Vector3.ONE)
+			slamp.position = Vector3(-4.2, 0.0, -10.2)
 			slamp.rotation_degrees = Vector3(0, -18, 0)
 			root.add_child(slamp)
-			CharacterModelBuilder.add_volumetric_cone(root, Vector3(-3.8, 5.2, -5.9), Color("#ffaa42"), 3.6, 5.4, 0.22)
-			var wood := PbrMaterialFactory.make_material(Color("#5e3c24"), "wood", 0.78, 0.0, Vector2(2.0, 2.0), Color("#ffaa42"), 0.14)
-			_add_box(root, Vector3(2.9, 0.62, 0.85), wood, Vector3(0.0, 0.31, -6.8))
+			CharacterModelBuilder.add_volumetric_cone(root, Vector3(-3.8, 5.2, -8.9), Color("#ffaa42"), 3.6, 5.4, 0.22)
+			var bench := MaterialLibrary.instantiate_prefab("park_bench", Vector3.ONE)
+			bench.position = Vector3(0.0, 0.0, -10.8)
+			root.add_child(bench)
 			var lamp := OmniLight3D.new()
-			lamp.position = Vector3(-3.6, 4.9, -5.8)
+			lamp.position = Vector3(-3.6, 4.9, -8.8)
 			lamp.light_color = Color("#ffa03b")
 			lamp.light_energy = 8.4
 			lamp.omni_range = 22.0
 			lamp.shadow_enabled = true
 			root.add_child(lamp)
-			for p in [Vector3(-9.5, 0, -7.5), Vector3(9.5, 0, -7.2), Vector3(-6.2, 0, -11.5), Vector3(6.8, 0, -11.0)]:
+			for p in [Vector3(-9.8, 0, -8.2), Vector3(9.8, 0, -8.0), Vector3(-6.4, 0, -12.0), Vector3(6.8, 0, -11.6)]:
 				_add_pine(root, p, 1.1)
+			RenderPipeline2026.add_box_occluder(root, "Occ_GardenWall", Vector3(22.0, 4.5, 1.2), Vector3(0.0, 2.25, -14.5))
 			_add_embers(root, Color("#ffdf7a"), 65)
 
 		"moonlit_clearing":
-			env = CharacterModelBuilder.create_sky_environment(Color("#060e24"), Color("#243e66"), Color("#10171f"), 0.56, Color("#1c2d45"), 0.010)
-			var dirt := PbrMaterialFactory.make_material(Color("#2a312c"), "stone", 0.84, 0.0, Vector2(5.0, 5.0), Color("#b8d8ff"), 0.14)
+			env = RenderPipeline2026.create_environment({
+				"use_sky": true,
+				"sky_top": profile["sky_top"],
+				"sky_horizon": profile["sky_horizon"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var dirt := MaterialLibrary.get_material("stone")
 			_add_floor_disc(root, 12.4, dirt, 28)
-			var post_mat := PbrMaterialFactory.make_material(Color("#543d28"), "wood", 0.82, 0.0, Vector2(1.0, 2.0), Color("#b8d8ff"), 0.12)
+			var post_mat := MaterialLibrary.get_material("wood_monastery")
 			for i in range(16):
 				var ang := float(i) * TAU / 16.0
 				_add_box(root, Vector3(0.28, 1.55, 0.28), post_mat, Vector3(cos(ang) * 10.6, 0.77, sin(ang) * 10.6))
@@ -151,21 +180,32 @@ static func build_arena(arena_id: String) -> Dictionary:
 			moon_light.light_energy = 1.95
 			moon_light.shadow_enabled = true
 			root.add_child(moon_light)
-			for p in [Vector3(-12.0, 0, -8.0), Vector3(12.0, 0, -8.0), Vector3(-3.0, 0, -14.5), Vector3(5.0, 0, -14.0)]:
+			for p in [Vector3(-12.2, 0, -8.4), Vector3(12.2, 0, -8.4), Vector3(-3.2, 0, -14.5), Vector3(5.2, 0, -14.0)]:
 				_add_pine(root, p, 1.25)
+			RenderPipeline2026.add_box_occluder(root, "Occ_ClearingRidge", Vector3(24.0, 4.0, 1.4), Vector3(0.0, 2.0, -16.5))
 			_add_embers(root, Color("#c8e4ff"), 70)
 
 		"night_courtyard":
-			env = CharacterModelBuilder.create_sky_environment(Color("#070b14"), Color("#202a38"), Color("#121518"), 0.48, Color("#1c242e"), 0.012)
-			var stone := PbrMaterialFactory.make_material(Color("#44494d"), "concrete", 0.58, 0.08, Vector2(4.5, 4.5), Color("#ffd59c"), 0.14)
-			var metal := PbrMaterialFactory.make_material(Color("#4b555c"), "metal", 0.34, 0.85, Vector2(3.0, 2.0), Color("#ffd59c"), 0.18)
+			env = RenderPipeline2026.create_environment({
+				"use_sky": true,
+				"sky_top": profile["sky_top"],
+				"sky_horizon": profile["sky_horizon"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
+			var asphalt := MaterialLibrary.get_material("asphalt")
+			var stone := MaterialLibrary.get_material("concrete")
+			var metal := MaterialLibrary.get_material("rusted_iron")
 			var win_glow := CharacterModelBuilder.make_pbr_mat(Color("#ffd17a"), 0.1, 0.0, false, Color("#ffb84d"), 4.2)
-			_add_floor_disc(root, 11.2, stone, 16)
+			_add_floor_disc(root, 11.2, asphalt, 16)
 			_add_box(root, Vector3(8.5, 5.2, 4.0), stone, Vector3(-5.0, 2.6, -12.5))
 			_add_box(root, Vector3(1.5, 1.5, 0.15), win_glow, Vector3(-5.0, 3.0, -10.4))
 			_add_box(root, Vector3(6.2, 3.2, 3.2), metal, Vector3(6.2, 1.6, -11.5))
-			var slamp := CharacterModelBuilder.instantiate_prop("street_lamp", Vector3.ONE)
-			slamp.position = Vector3(4.5, 0.0, -6.5)
+			var slamp := MaterialLibrary.instantiate_prefab("street_lamp", Vector3.ONE)
+			slamp.position = Vector3(4.5, 0.0, -10.2)
 			slamp.rotation_degrees = Vector3(0, 155, 0)
 			root.add_child(slamp)
 			var key := OmniLight3D.new()
@@ -175,13 +215,24 @@ static func build_arena(arena_id: String) -> Dictionary:
 			key.omni_range = 24.0
 			key.shadow_enabled = true
 			root.add_child(key)
+			RenderPipeline2026.add_box_occluder(root, "Occ_CourtyardLeft", Vector3(8.0, 4.8, 3.2), Vector3(-5.0, 2.4, -12.5))
+			RenderPipeline2026.add_box_occluder(root, "Occ_CourtyardRight", Vector3(5.6, 2.8, 2.6), Vector3(6.2, 1.4, -11.5))
 
 		_: # griglia_blu
-			env = CharacterModelBuilder.create_modern_environment(Color("#030a18"), Color("#122d54"), 0.68, Color("#0a2042"), 0.014)
+			env = RenderPipeline2026.create_environment({
+				"use_sky": false,
+				"bg_color": profile["bg_color"],
+				"ambient_color": profile["ambient_color"],
+				"ambient_energy": profile["ambient_energy"],
+				"fog_color": profile["fog_color"],
+				"fog_density": profile["fog_density"],
+				"gi_mode": profile["gi_mode"],
+				"tonemap": profile["tonemap"],
+			})
 			var grid_mat := ShaderMaterial.new()
 			grid_mat.shader = load("res://shaders/blue_grid.gdshader")
 			_add_floor_disc(root, 12.2, grid_mat, 24)
-			var mono_mat := PbrMaterialFactory.make_material(Color("#0c1f3c"), "metal", 0.22, 0.72, Vector2(2.0, 4.0), Color("#29a3ff"), 0.45, Color("#1c7fff"), 1.6)
+			var mono_mat := MaterialLibrary.get_material("marble")
 			for p in [Vector3(-8.5, 2.5, -8.5), Vector3(8.5, 2.5, -8.5), Vector3(-8.5, 2.5, 8.5), Vector3(8.5, 2.5, 8.5)]:
 				_add_box(root, Vector3(0.85, 5.2, 0.85), mono_mat, p)
 				CharacterModelBuilder.add_volumetric_cone(root, p + Vector3(0, 3.0, 0), Color("#29a3ff"), 2.0, 5.5, 0.14)
@@ -192,6 +243,10 @@ static func build_arena(arena_id: String) -> Dictionary:
 			blue.omni_range = 24.0
 			blue.shadow_enabled = true
 			root.add_child(blue)
+			RenderPipeline2026.add_box_occluder(root, "Occ_GridNorth", Vector3(18.0, 4.0, 1.0), Vector3(0.0, 2.0, -14.0))
 			_add_embers(root, Color("#40b8ff"), 70)
 
+	RenderPipeline2026.attach_arena_gi_nodes(root, env, arena_id)
+	RenderPipeline2026.apply_visibility_range(root, 88.0, 10.0)
+	RenderPipeline2026.enforce_shadow_light_budget(root, RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA)
 	return {"root": root, "env": env, "bounds_radius": bounds}

@@ -1,0 +1,26 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/visual/LibraryPrefab.gd" id="1_prefab"]
+[ext_resource type="Material" path="res://assets/library/materials/stone.tres" id="2_mat"]
+[ext_resource type="PackedScene" path="res://assets/models/props/rock_cluster.glb" id="3_glb"]
+
+[sub_resource type="BoxShape3D" id="Shape_col"]
+size = Vector3(3.1814, 1.8200, 2.2329)
+
+[sub_resource type="BoxOccluder3D" id="Occ_box"]
+size = Vector3(2.5451, 1.4560, 1.7863)
+
+[node name="Prop_RockCluster" type="StaticBody3D"]
+script = ExtResource("1_prefab")
+shared_material = ExtResource("2_mat")
+visibility_range_end_m = 85.0
+
+[node name="Visual" parent="." instance=ExtResource("3_glb")]
+
+[node name="Collider" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3293, 0.9100, -0.0440)
+shape = SubResource("Shape_col")
+
+[node name="Occluder" type="OccluderInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3293, 0.9100, -0.0440)
+occluder = SubResource("Occ_box")

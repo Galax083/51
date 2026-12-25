@@ -1,0 +1,282 @@
+class_name RenderPipeline2026
+extends RefCounted
+
+## Pipeline di rendering unificata v1.2 (Godot 4.8 Forward+).
+## Centralizza WorldEnvironment (AgX/ACES, SSIL, SSAO, VolumetricFog, Glow HDR, SDFGI/LightmapGI),
+## occluder architettonici, visibility range e tetto rigido alle luci con ombra attiva.
+
+const MAX_SHADOW_LIGHTS_ARENA: int = 2
+const MAX_SHADOW_LIGHTS_SCENE: int = 2
+const MAX_FOG_DENSITY: float = 0.022
+const MAX_DIR_SHADOW_DIST: float = 64.0
+
+const ARENA_RENDER_PROFILES: Dictionary = {
+	"owl_cave_arena": {
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.014,
+		"bg_color": Color("#0c0908"),
+		"ambient_color": Color("#291c14"),
+		"ambient_energy": 0.56,
+		"fog_color": Color("#24150e"),
+	},
+	"night_garden": {
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.010,
+		"sky_top": Color("#030714"),
+		"sky_horizon": Color("#182236"),
+		"ambient_energy": 0.48,
+		"fog_color": Color("#151f2b"),
+	},
+	"moonlit_clearing": {
+		"gi_mode": "lightmap",
+		"tonemap": "agx",
+		"fog_density": 0.008,
+		"sky_top": Color("#060e24"),
+		"sky_horizon": Color("#243e66"),
+		"ambient_energy": 0.56,
+		"fog_color": Color("#1c2d45"),
+	},
+	"night_courtyard": {
+		"gi_mode": "lightmap",
+		"tonemap": "agx",
+		"fog_density": 0.010,
+		"sky_top": Color("#070b14"),
+		"sky_horizon": Color("#202a38"),
+		"ambient_energy": 0.48,
+		"fog_color": Color("#1c242e"),
+	},
+	"griglia_blu": {
+		"gi_mode": "sdfgi",
+		"tonemap": "aces",
+		"fog_density": 0.011,
+		"bg_color": Color("#030a18"),
+		"ambient_color": Color("#122d54"),
+		"ambient_energy": 0.68,
+		"fog_color": Color("#0a2042"),
+	},
+}
+
+static func get_arena_profile(arena_id: String) -> Dictionary:
+	if ARENA_RENDER_PROFILES.has(arena_id):
+		return ARENA_RENDER_PROFILES[arena_id]
+	return ARENA_RENDER_PROFILES["griglia_blu"]
+
+static func create_environment(cfg: Dictionary = {}) -> Environment:
+	var env := Environment.new()
+	var use_sky := bool(cfg.get("use_sky", false))
+	var bg_col: Color = cfg.get("bg_color", Color("#050908"))
+	var amb_col: Color = cfg.get("ambient_color", Color("#162320"))
+	var amb_en: float = float(cfg.get("ambient_energy", 0.50))
+	var fog_col: Color = cfg.get("fog_color", Color("#122026"))
+	var fog_den: float = clampf(float(cfg.get("fog_density", 0.012)), 0.0, MAX_FOG_DENSITY)
+	var gi_mode := str(cfg.get("gi_mode", "sdfgi")).to_lower()
+	var tonemap_def := str(cfg.get("tonemap", "agx")).to_lower()
+	var is_preview := bool(cfg.get("is_preview", false))
+
+	if use_sky:
+		var sky_top: Color = cfg.get("sky_top", bg_col)
+		var sky_horizon: Color = cfg.get("sky_horizon", amb_col)
+		var sky_mat := ShaderMaterial.new()
+		sky_mat.shader = load("res://shaders/night_sky.gdshader")
+		sky_mat.set_shader_parameter("sky_top", sky_top)
+		sky_mat.set_shader_parameter("sky_mid", sky_top.lerp(sky_horizon, 0.45))
+		sky_mat.set_shader_parameter("horizon_col", sky_horizon)
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_energy = amb_en
+	else:
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = bg_col
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = amb_col
+		env.ambient_light_energy = amb_en
+
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.08
+
+	# Calibrated HDR Glow
+	env.glow_normalized = false
+	env.glow_intensity = 0.68
+	env.glow_strength = 0.92
+	env.glow_bloom = 0.18
+	env.glow_hdr_threshold = 1.05
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+
+	# SSAO & SSIL
+	env.ssao_radius = 1.25
+	env.ssao_intensity = 1.85
+	env.ssil_radius = 3.5
+	env.ssil_intensity = 0.75
+	env.ssil_sharpness = 0.92
+
+	# Lightweight Volumetric Fog
+	env.volumetric_fog_albedo = fog_col
+	env.volumetric_fog_density = fog_den
+	env.volumetric_fog_emission = fog_col * 0.14
+	env.volumetric_fog_emission_energy = 0.42
+	env.volumetric_fog_anisotropy = 0.60
+	env.volumetric_fog_length = 48.0
+	env.volumetric_fog_temporal_reprojection_enabled = true
+
+	# SDFGI baseline tuning (active only when gi_mode == "sdfgi" and not preview)
+	env.sdfgi_cascades = 4
+	env.sdfgi_min_cell_size = 0.25
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_bounce_feedback = 0.45
+	env.sdfgi_energy = 0.85
+
+	env.set_meta("gi_mode", gi_mode)
+	env.set_meta("tonemap_default", tonemap_def)
+	env.set_meta("is_preview", is_preview)
+
+	apply_environment_settings(env)
+	return env
+
+static func apply_environment_settings(env: Environment) -> void:
+	if env == null:
+		return
+	var is_preview := bool(env.get_meta("is_preview", false))
+	var gi_mode := str(env.get_meta("gi_mode", "sdfgi"))
+	var tmode := str(GameState.tonemap_mode).to_lower()
+	if tmode != "agx" and tmode != "aces":
+		tmode = str(env.get_meta("tonemap_default", "agx")).to_lower()
+
+	if tmode == "aces":
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 1.12
+	else:
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.tonemap_exposure = 1.08
+
+	env.glow_enabled = GameState.bloom_enabled
+	env.ssao_enabled = (not is_preview) and GameState.ssao_enabled
+	env.ssil_enabled = (not is_preview) and GameState.ssil_enabled
+	env.volumetric_fog_enabled = (not is_preview) and GameState.volumetric_fog_enabled
+	env.sdfgi_enabled = (not is_preview) and (gi_mode == "sdfgi") and GameState.sdfgi_enabled
+
+static func attach_arena_gi_nodes(root: Node3D, env: Environment, arena_id: String) -> void:
+	if root == null or env == null:
+		return
+	var profile := get_arena_profile(arena_id)
+	var gi_mode := str(profile.get("gi_mode", "sdfgi"))
+	env.set_meta("gi_mode", gi_mode)
+	apply_environment_settings(env)
+
+	var existing := root.get_node_or_null("ArenaLightmapGI")
+	if gi_mode == "lightmap":
+		if existing == null:
+			var lm := LightmapGI.new()
+			lm.name = "ArenaLightmapGI"
+			lm.quality = LightmapGI.BAKE_QUALITY_MEDIUM
+			lm.bounces = 2
+			lm.directional = true
+			lm.use_denoiser = true
+			lm.max_texture_size = 2048
+			root.add_child(lm)
+	elif existing != null:
+		existing.queue_free()
+
+static func add_box_occluder(
+	parent: Node3D,
+	node_name: String,
+	size: Vector3,
+	pos: Vector3,
+	rot_deg: Vector3 = Vector3.ZERO
+) -> OccluderInstance3D:
+	var occ := OccluderInstance3D.new()
+	occ.name = node_name
+	var box := BoxOccluder3D.new()
+	box.size = size
+	occ.occluder = box
+	occ.position = pos
+	occ.rotation_degrees = rot_deg
+	parent.add_child(occ)
+	return occ
+
+static func apply_visibility_range(root: Node, range_end: float, fade_margin: float = 8.0) -> void:
+	if root is MeshInstance3D:
+		var mi := root as MeshInstance3D
+		if mi.visibility_range_end <= 0.0:
+			mi.visibility_range_end = range_end
+			mi.visibility_range_end_margin = fade_margin
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	for child in root.get_children():
+		apply_visibility_range(child, range_end, fade_margin)
+
+static func _collect_lights(node: Node, out_lights: Array[Light3D]) -> void:
+	if node is Light3D:
+		out_lights.append(node as Light3D)
+	for child in node.get_children():
+		_collect_lights(child, out_lights)
+
+static func _light_priority(light: Light3D) -> int:
+	if light is DirectionalLight3D:
+		return 3
+	if light is SpotLight3D:
+		return 2
+	return 1
+
+static func enforce_shadow_light_budget(root: Node, max_shadow_lights: int = MAX_SHADOW_LIGHTS_ARENA) -> Dictionary:
+	var lights: Array[Light3D] = []
+	_collect_lights(root, lights)
+
+	# Keep directional shadow cascades bounded for predictable Forward+ frame time
+	for l in lights:
+		if l is DirectionalLight3D:
+			var dl := l as DirectionalLight3D
+			dl.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			dl.directional_shadow_max_distance = MAX_DIR_SHADOW_DIST
+
+	var shadow_candidates: Array[Light3D] = []
+	for l in lights:
+		if l.shadow_enabled:
+			shadow_candidates.append(l)
+
+	shadow_candidates.sort_custom(func(a: Light3D, b: Light3D) -> bool:
+		var pa := _light_priority(a)
+		var pb := _light_priority(b)
+		if pa != pb:
+			return pa > pb
+		return a.light_energy > b.light_energy
+	)
+
+	var kept := 0
+	var clamped := 0
+	for i in range(shadow_candidates.size()):
+		var l := shadow_candidates[i]
+		if i < max_shadow_lights:
+			kept += 1
+		else:
+			l.shadow_enabled = false
+			if l is OmniLight3D or l is SpotLight3D:
+				l.distance_fade_enabled = true
+				l.distance_fade_begin = 28.0
+				l.distance_fade_length = 10.0
+			clamped += 1
+
+	return {
+		"total_lights": lights.size(),
+		"shadow_lights": kept,
+		"clamped": clamped,
+	}
+
+static func count_active_shadow_lights(root: Node) -> int:
+	if root == null:
+		return 0
+	var lights: Array[Light3D] = []
+	_collect_lights(root, lights)
+	var count := 0
+	for l in lights:
+		if l.visible and l.shadow_enabled:
+			count += 1
+	return count
+
+static func configure_viewport(vp: Viewport) -> void:
+	if vp != null:
+		vp.use_occlusion_culling = true

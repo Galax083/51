@@ -99,36 +99,16 @@ static func create_modern_environment(
 	fog_color: Color,
 	fog_density: float = 0.016
 ) -> Environment:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = bg_color
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = ambient_color
-	env.ambient_light_energy = ambient_energy
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.14
-	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 1.14
-
-	env.glow_normalized = false
-	env.glow_intensity = 0.85
-	env.glow_strength = 1.02
-	env.glow_bloom = 0.25
-	env.glow_hdr_threshold = 0.88
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-
-	env.ssao_radius = 1.35
-	env.ssao_intensity = 2.1
-
-	env.volumetric_fog_albedo = fog_color
-	env.volumetric_fog_density = fog_density
-	env.volumetric_fog_emission = fog_color * 0.16
-	env.volumetric_fog_emission_energy = 0.5
-	env.volumetric_fog_anisotropy = 0.62
-
-	apply_environment_settings(env)
-	return env
+	return RenderPipeline2026.create_environment({
+		"use_sky": false,
+		"bg_color": bg_color,
+		"ambient_color": ambient_color,
+		"ambient_energy": ambient_energy,
+		"fog_color": fog_color,
+		"fog_density": fog_density,
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+	})
 
 static func create_sky_environment(
 	sky_top: Color,
@@ -138,26 +118,19 @@ static func create_sky_environment(
 	fog_color: Color = Color("#13222e"),
 	fog_density: float = 0.01
 ) -> Environment:
-	var env := create_modern_environment(sky_top, sky_horizon, ambient_energy, fog_color, fog_density)
-	var sky_mat := ShaderMaterial.new()
-	sky_mat.shader = load("res://shaders/night_sky.gdshader")
-	sky_mat.set_shader_parameter("sky_top", sky_top)
-	sky_mat.set_shader_parameter("sky_mid", sky_top.lerp(sky_horizon, 0.45))
-	sky_mat.set_shader_parameter("horizon_col", sky_horizon)
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = ambient_energy
-	return env
+	return RenderPipeline2026.create_environment({
+		"use_sky": true,
+		"sky_top": sky_top,
+		"sky_horizon": sky_horizon,
+		"ambient_energy": ambient_energy,
+		"fog_color": fog_color,
+		"fog_density": fog_density,
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+	})
 
 static func apply_environment_settings(env: Environment) -> void:
-	if env == null:
-		return
-	env.glow_enabled = GameState.bloom_enabled
-	env.ssao_enabled = GameState.ssao_enabled
-	env.volumetric_fog_enabled = GameState.volumetric_fog_enabled
+	RenderPipeline2026.apply_environment_settings(env)
 
 static func add_volumetric_cone(parent: Node3D, pos: Vector3, color: Color, radius: float = 3.2, height: float = 6.2, intensity: float = 0.18) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

@@ -1,0 +1,19 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/visual/LibraryPrefab.gd" id="1_prefab"]
+[ext_resource type="Material" path="res://assets/library/materials/wood_monastery.tres" id="2_mat"]
+[ext_resource type="PackedScene" path="res://assets/models/props/park_bench.glb" id="3_glb"]
+
+[sub_resource type="BoxShape3D" id="Shape_col"]
+size = Vector3(2.4200, 1.0133, 0.7093)
+
+[node name="Prop_ParkBench" type="StaticBody3D"]
+script = ExtResource("1_prefab")
+shared_material = ExtResource("2_mat")
+visibility_range_end_m = 60.0
+
+[node name="Visual" parent="." instance=ExtResource("3_glb")]
+
+[node name="Collider" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 0.5067, 0.0297)
+shape = SubResource("Shape_col")

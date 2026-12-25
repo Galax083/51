@@ -53,6 +53,7 @@ func _get_card_texture(card_key: String) -> Texture2D:
 	return tex
 
 func _ready() -> void:
+	RenderPipeline2026.configure_viewport(get_viewport())
 	SteamManager.set_rich_presence("Nel Terminale Slug Bunker")
 	AudioManager.play_music("slug_lofi")
 	GameState.settings_changed.connect(_on_settings_changed)
