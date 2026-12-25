@@ -969,6 +969,68 @@ func _ready() -> void:
 	_check(cam_b_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch B (spring >= 3.5, zero NaN)")
 	_check(ground_fx_ok, "Ground impact VFX su impatti pesanti genera particelle e sveglia i RigidBody3D vicini")
 
+	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid), AnimationTree, Facial/Eye Swap, Signature Kits & 105 Mosse ===
+	var v19_expected := {
+		"nastysean": {"uid": "15120031570", "sig": "Sequenza del Cortile"},
+		"sonny_sawjer": {"uid": "17120031570", "sig": "Sgasata Sawjer"},
+		"sansqlv": {"uid": "29040073754", "sig": "Colpo d'Oggetto"},
+		"sansqlv_awakened": {"uid": "29040073757", "sig": "Ventaglio di Spine"},
+		"aledez": {"uid": "16070030333", "sig": "Esecuzione Gun Kata"},
+		"dazz": {"uid": "16070060666", "sig": "Frenesia Alpha"},
+		"manuelito": {"uid": "08050097132", "sig": "Patto col Diavolo"},
+	}
+	var total_moves_v19 := 0
+	var uids_and_sigs_ok := true
+	var rigs_v19_ok := true
+	var modules_v19_ok := true
+	for fid in v19_expected.keys():
+		var fd9 := CombatDatabase.get_fighter_data(str(fid))
+		if fd9 == null:
+			uids_and_sigs_ok = false
+			continue
+		total_moves_v19 += fd9.moves.size()
+		var exp: Dictionary = v19_expected[fid]
+		var found_sig := false
+		for mv9 in fd9.moves:
+			if mv9 != null and mv9.move_name == str(exp["sig"]):
+				found_sig = true
+				break
+		if fd9.character_uid != str(exp["uid"]) or not found_sig:
+			printerr("  [V19] UID o mossa firma mancante per ", fid, " uid=", fd9.character_uid, " sig=", found_sig)
+			uids_and_sigs_ok = false
+
+		var rig9 := CharacterModelBuilder.build_character(str(fid))
+		var prof_ok: bool = rig9.has_meta("skeleton_profile") and (rig9.get_meta("skeleton_profile") is SkeletonProfileHumanoid) and rig9.has_meta("bone_map") and (rig9.get_meta("bone_map") is BoneMap)
+		var tree_ok: bool = (rig9.get_node_or_null("FighterAnimationTree") is AnimationTree) and (rig9.get_node_or_null("FighterAnimationPlayer") is AnimationPlayer)
+		CharacterModelBuilder.animate_rig(rig9, "overdrive_pose", 1.0, "boxer", 0.5, 0.016)
+		var fw: Dictionary = rig9.get_meta("facial_weights", {})
+		var face_ok := float(fw.get("overdrive", 0.0)) > 0.5 and str(rig9.get_meta("eye_emissive_state", "")) == "overdrive" and str(rig9.get_meta("anim_state_machine_state", "")) == "overdrive"
+		if not (prof_ok and tree_ok and face_ok):
+			printerr("  [V19] Rig invalido per %s: prof=%s tree=%s face=%s" % [fid, str(prof_ok), str(tree_ok), str(face_ok)])
+			rigs_v19_ok = false
+
+		match str(fid):
+			"sansqlv":
+				if rig9.find_child("BluntObjectModule", true, false) == null:
+					modules_v19_ok = false
+			"sansqlv_awakened":
+				if rig9.find_child("BoneBladesModule", true, false) == null:
+					modules_v19_ok = false
+			"aledez":
+				if rig9.find_child("EnergyRifleModule", true, false) == null:
+					modules_v19_ok = false
+			"dazz":
+				if rig9.find_child("WolfMaskModule", true, false) == null or rig9.find_child("WolfClawsModule", true, false) == null:
+					modules_v19_ok = false
+			"manuelito":
+				if rig9.find_child("OccultChainsModule", true, false) == null:
+					modules_v19_ok = false
+		rig9.free()
+
+	_check(total_moves_v19 == 105 and uids_and_sigs_ok, "7 fighter ufficiali Beta: 105 mosse totali, UID ufficiali e mosse firma presenti")
+	_check(rigs_v19_ok, "Rig condiviso (SkeletonProfileHumanoid + BoneMap), AnimationTree & facial/eye swap OK su tutti e 7 i fighter")
+	_check(modules_v19_ok, "Moduli firma dedicati (BluntObject, BoneBlades, EnergyRifle, WolfMask/Claws, OccultChains) OK")
+
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
 

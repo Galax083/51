@@ -1,18 +1,19 @@
-🌍 **The Slaughter~out!? — Aggiornamento `v1.8`!** 🔥
+🧬 **The Slaughter~out!? — Aggiornamento `v1.9`!** 🔥
 
-Il roster sale a **10/10 Arene Ufficiali Beta** con il **Batch B** e arriva la **dinamicità ambientale GPU-first**! ⚡
+Grande upgrade per il **Roster Beta completo (7 Fighter / 105 Mosse)** con **rig condiviso**, **Cel/Toon-PBR evoluto** e **`AnimationTree`**! ⚡
 
-✨ **Le 5 nuove Arene Esterne / NY:**
-• **`03. Sparkwood ~esterna`:** radura recintata con pali di legno, luna piena, canneti al vento (`MultiMeshInstance3D`) e barili fisici! 🌙
-• **`04. Silence Forest`:** albero millenario, totem di pietra, bracieri dalla fiamma blu, betulle e felci nella nebbia! 💙🌲
-• **`08. Ny: ~piazza centrale`:** ampia piazza lastricata con gradinate in terracotta, stemma in marmo, lampioni e casse distruttibili! 🏛️
-• **`09. Ny: ~cimitero`:** cancello in ferro battuto aperto, faro volumetrico, **32 lapidi** e **18 cipressi** mossi dal vento via GPU! 🪦
-• **`10. Ny: ~madonnina`:** curva asfaltata notturna con edicola votiva illuminata, guardrail e pendio di arbusti dinamici! 🕯️
+✨ **Novità principali:**
+• **Rig Condiviso & `AnimationTree`:** introdotti `SkeletonProfileHumanoid`, `BoneMap` e StateMachine a 8 stati (`idle`, `run`, `attack`, `block`, `hit`, `jump`, `overdrive`, `ko`) con transizioni fluide! 🦴
+• **Shader Cel/Toon-PBR 2026:** nuove bande di luce morbide e rim lighting evoluto in `stylized_pbr.gdshader`! 🎨
+• **Espressioni Facciali & Swap Emissivo Occhi:** occhi dinamici che cambiano intensità e colore in base allo stato (`idle`, `attack`, `overdrive`, `hit`/`ko`) + supporto blend shape! 👁️
+• **Kit Firma dei 7 Fighter (`15 × 7 = 105 mosse`):**
+  - `Nastysean` • `Sonny Sawjer` (*Ombra di Paglia*)
+  - `SansQlv` (**oggetto contundente** su *Colpo d'Oggetto*!)
+  - `SansQlv (Risvegliato)` (**lame ossee modulari**!)
+  - `Aledez` (**doppia pistola al plasma + fucile energetico**!)
+  - `DazZ` (**maschera & artigli lupo neon magenta**!)
+  - `Manuelito El Cabron` (**catene/sigilli occulti rotanti** & levitazione!)
+• **VFX Sostituzioni Personalizzati:** colori firma dedicati per ogni fighter! 💥
 
-⚙️ **Dinamicità Ambientale GPU-First:**
-• Nuovi shader `.gdshader` per **vento su fogliame/alberi** e **nebbia rasoterra** senza peso CPU!
-• **`RigidBody3D` con `can_sleep = true`:** casse, barili e barricate restano dormienti finché l'azione non arriva vicino!
-• **Feedback particellare del terreno:** gli impatti pesanti e le schiacciate aeree (`Salto + △`) sollevano polvere e detriti del colore specifico dell'arena, svegliando gli oggetti circostanti! 💥
-
-✅ Verifica headless Godot 4.8 su tutte e **10 le arene**: **0 errori**!
-📦 Build Windows 64-bit (`TheSlaughterOut_Windows64_v1.8.zip`) in arrivo su GitHub Releases! 🚀
+✅ Verifica headless Godot 4.8: **0 errori**!
+📦 Build Windows 64-bit (`TheSlaughterOut_Windows64_v1.9.zip`) in arrivo su GitHub Releases! 🚀

@@ -330,7 +330,7 @@ static func get_weapon_loadout(char_id: String, form_id: String = "") -> Diction
 		"sansqlv":
 			return {"socket": "RightWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#6bff8a"), "glow": 0.0, "rot": Vector3(0, 0, 0), "scale": 1.24, "secondary": {"socket": "LeftWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#6bff8a"), "glow": 0.0}}
 		"aledez":
-			return {"socket": "RightWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#d066ff"), "glow": 3.6, "rot": Vector3(-90, 0, 0), "scale": 1.06}
+			return {"socket": "RightWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#d066ff"), "glow": 3.6, "rot": Vector3(-90, 0, 0), "scale": 1.06, "secondary": {"socket": "LeftWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#ff7b1c"), "glow": 3.2, "rot": Vector3(-90, 0, 0), "scale": 1.04}}
 		"manuelito":
 			return {"socket": "FloatingSocket_R", "weapon": "occult_grimoire", "tint": Color("#4da8ff"), "glow": 3.4, "rot": Vector3(14, -22, 0), "scale": 1.08}
 		"sonny_sawjer":
@@ -919,11 +919,205 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	joints["eye_r_sy"] = eye_r.scale.y if eye_r else 1.0
 	joints["blink_offset"] = float(abs(char_id.hash()) % 100) * 0.037
 
+	# v1.9: Eye material collection for dynamic emissive swap
+	var eye_mats: Array[ShaderMaterial] = []
+	for enode in [eye_l, eye_r]:
+		if enode is MeshInstance3D:
+			var emi := enode as MeshInstance3D
+			if emi.mesh != null:
+				for es in range(emi.mesh.get_surface_count()):
+					var esm := emi.get_active_material(es)
+					if esm is ShaderMaterial:
+						eye_mats.append(esm as ShaderMaterial)
+			if emi.material_override is ShaderMaterial:
+				eye_mats.append(emi.material_override as ShaderMaterial)
+	joints["eye_mats"] = eye_mats
+	joints["eye_base_col"] = rim_col
+
+	# v1.9: Signature modular kits for the 7 official Beta fighters
+	var head_p: Node3D = joints["head"]
+	var lfa_p: Node3D = joints["l_fa"]
+	var rfa_p: Node3D = joints["r_fa"]
+	if char_id == "sansqlv" and form_id.is_empty():
+		var blunt := Node3D.new()
+		blunt.name = "BluntObjectModule"
+		var pipe := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.045
+		pm.bottom_radius = 0.055
+		pm.height = 0.95
+		pipe.mesh = pm
+		pipe.material_override = make_pbr_mat(Color("#7a828a"), 0.42, 0.82, true, Color("#6bff8a"), 0.35)
+		pipe.position = Vector3(0.0, 0.0, -0.32)
+		pipe.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		blunt.add_child(pipe)
+		blunt.visible = false
+		if rfa_p:
+			rfa_p.add_child(blunt)
+		else:
+			rig.add_child(blunt)
+		joints["blunt_module"] = blunt
+	elif form_id == "sansqlv_awakened" or char_id == "sansqlv_awakened":
+		if bone_spikes:
+			bone_spikes.visible = true
+		var blades_root := Node3D.new()
+		blades_root.name = "BoneBladesModule"
+		var bone_mat := make_pbr_mat(Color("#e8f5e6"), 0.32, 0.12, true, Color("#39ff6d"), 2.4)
+		for side in [-1.0, 1.0]:
+			var bm := MeshInstance3D.new()
+			var bmesh := BoxMesh.new()
+			bmesh.size = Vector3(0.06, 0.10, 0.62)
+			bm.mesh = bmesh
+			bm.material_override = bone_mat
+			bm.position = Vector3(side * 0.24, 0.0, -0.26)
+			blades_root.add_child(bm)
+		if body:
+			body.add_child(blades_root)
+		else:
+			rig.add_child(blades_root)
+		joints["bone_blades_module"] = blades_root
+	elif char_id == "aledez":
+		var rifle := Node3D.new()
+		rifle.name = "EnergyRifleModule"
+		var rbody := MeshInstance3D.new()
+		var rmesh := BoxMesh.new()
+		rmesh.size = Vector3(0.11, 0.16, 1.08)
+		rbody.mesh = rmesh
+		rbody.material_override = make_pbr_mat(Color("#282238"), 0.36, 0.78, true, Color("#d066ff"), 2.6)
+		rifle.add_child(rbody)
+		rifle.position = Vector3(0.16, 0.18, 0.24)
+		rifle.rotation_degrees = Vector3(-18.0, 8.0, 26.0)
+		if body:
+			body.add_child(rifle)
+		else:
+			rig.add_child(rifle)
+		joints["energy_rifle_module"] = rifle
+	elif char_id == "dazz":
+		var mask := Node3D.new()
+		mask.name = "WolfMaskModule"
+		var dark_mat := make_pbr_mat(Color("#1c1a24"), 0.48, 0.25, true, Color("#ff4d8d"), 0.9)
+		var neon_mat := make_pbr_mat(Color("#ff4d8d"), 0.18, 0.1, false, Color("#ff4d8d"), 3.2)
+		for sx in [-1.0, 1.0]:
+			var ear := MeshInstance3D.new()
+			var em := CylinderMesh.new()
+			em.top_radius = 0.01
+			em.bottom_radius = 0.075
+			em.height = 0.22
+			ear.mesh = em
+			ear.position = Vector3(sx * 0.14, 0.24, -0.02)
+			ear.rotation_degrees = Vector3(12.0, 0.0, -sx * 18.0)
+			ear.material_override = dark_mat
+			mask.add_child(ear)
+		var visor := MeshInstance3D.new()
+		var vm := BoxMesh.new()
+		vm.size = Vector3(0.28, 0.07, 0.08)
+		visor.mesh = vm
+		visor.position = Vector3(0.0, 0.06, -0.17)
+		visor.material_override = neon_mat
+		mask.add_child(visor)
+		if head_p:
+			head_p.add_child(mask)
+		else:
+			rig.add_child(mask)
+		joints["wolf_mask_module"] = mask
+
+		var claws := Node3D.new()
+		claws.name = "WolfClawsModule"
+		for sx in [-1.0, 1.0]:
+			var claw := MeshInstance3D.new()
+			var cm := BoxMesh.new()
+			cm.size = Vector3(0.09, 0.05, 0.34)
+			claw.mesh = cm
+			claw.position = Vector3(sx * 0.26, -0.04, -0.22)
+			claw.material_override = neon_mat
+			claws.add_child(claw)
+		if body:
+			body.add_child(claws)
+		else:
+			rig.add_child(claws)
+		joints["wolf_claws_module"] = claws
+	elif char_id == "manuelito":
+		var chains := Node3D.new()
+		chains.name = "OccultChainsModule"
+		var cmat := make_pbr_mat(Color("#b466ff"), 0.22, 0.45, false, Color("#4da8ff"), 2.8)
+		var c_torus := TorusMesh.new()
+		c_torus.inner_radius = 0.56
+		c_torus.outer_radius = 0.61
+		c_torus.rings = 24
+		c_torus.ring_segments = 8
+		var ring_mi := MeshInstance3D.new()
+		ring_mi.mesh = c_torus
+		ring_mi.material_override = cmat
+		ring_mi.position = Vector3(0.0, 0.08, 0.0)
+		chains.add_child(ring_mi)
+		if body:
+			body.add_child(chains)
+		else:
+			rig.add_child(chains)
+		joints["occult_chains_module"] = chains
+
 	rig.set_meta("joints", joints)
 	rig.set_meta("pbr_mats", pbr_mats)
 	rig.set_meta("char_id", char_id)
 	rig.set_meta("form_id", form_id)
+	CharacterRigProfile.attach_animation_tree(rig)
+	apply_facial_expression(rig, "idle", 0.0)
 	return rig
+
+static func apply_facial_expression(rig: Node3D, state: String, time_sec: float) -> Dictionary:
+	if rig == null or not rig.has_meta("joints"):
+		return {}
+	var j: Dictionary = rig.get_meta("joints")
+	var is_overdrive := (state == "overdrive_pose" or state == "super_art" or state == "jankie_link")
+	var is_atk := ATTACK_BROW_STATES.has(state)
+	var is_hit := HIT_BROW_STATES.has(state) or state == "ko"
+	var blink_phase := fmod(time_sec + float(j.get("blink_offset", 0.0)), 3.8)
+	var blink_val := 1.0 if (blink_phase > 3.66 and not is_atk and not is_overdrive) else 0.0
+	var weights := {
+		"angry": 1.0 if (is_atk and not is_overdrive) else (0.75 if is_overdrive else 0.0),
+		"pain": 1.0 if is_hit else 0.0,
+		"focus": 0.85 if (state == "block" or state == "run" or is_atk) else 0.25,
+		"overdrive": 1.0 if is_overdrive else 0.0,
+		"blink": blink_val,
+	}
+	var eye_state := "idle"
+	var eye_col: Color = j.get("eye_base_col", Color("#66ff9e"))
+	var eye_energy := 1.2
+	if is_overdrive:
+		eye_state = "overdrive"
+		eye_col = Color("#fff4c4")
+		eye_energy = 4.8
+	elif is_atk:
+		eye_state = "attack"
+		eye_energy = 2.8
+	elif is_hit:
+		eye_state = "dim"
+		eye_energy = 0.15
+
+	var eye_mats: Array = j.get("eye_mats", [])
+	for em in eye_mats:
+		if em is ShaderMaterial:
+			(em as ShaderMaterial).set_shader_parameter("emission_color", eye_col)
+			(em as ShaderMaterial).set_shader_parameter("emission_energy", eye_energy)
+
+	for mesh_n in rig.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh_n as MeshInstance3D
+		if mi.mesh is ArrayMesh:
+			var am := mi.mesh as ArrayMesh
+			for bi in range(am.get_blend_shape_count()):
+				var bname: String = str(am.get_blend_shape_name(bi)).to_lower()
+				if "blink" in bname:
+					mi.set_blend_shape_value(bi, weights["blink"])
+				elif "angry" in bname or "brow" in bname:
+					mi.set_blend_shape_value(bi, weights["angry"])
+				elif "pain" in bname or "hit" in bname:
+					mi.set_blend_shape_value(bi, weights["pain"])
+				elif "overdrive" in bname or "rage" in bname:
+					mi.set_blend_shape_value(bi, weights["overdrive"])
+
+	rig.set_meta("facial_weights", weights)
+	rig.set_meta("eye_emissive_state", eye_state)
+	return weights
 
 static func set_hit_flash(rig: Node3D, amount: float) -> void:
 	if rig == null or not rig.has_meta("pbr_mats"):
@@ -979,6 +1173,8 @@ static func animate_rig(
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
+	CharacterRigProfile.travel_state(rig, state)
+	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
 	var body: Node3D = j.get("body")
 	if body == null:
@@ -1753,4 +1949,29 @@ static func _animate_dynamic_weapons(
 		elif state == "gun_shot" or state == "gun_blast" or state == "gun_spin":
 			recoil = maxf(0.0, sin(clampf((p - 0.22) * 2.4, 0.0, 1.0) * PI))
 		slide.position = Vector3(sb.x, sb.y, sb.z + 0.075 * recoil)
+
+	# 5. Moduli firma v1.9 dei 7 fighter ufficiali
+	var blunt_mod: Node3D = j.get("blunt_module")
+	if blunt_mod and is_instance_valid(blunt_mod):
+		blunt_mod.visible = (state == "overhead_slam" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art")
+	var blades_mod: Node3D = j.get("bone_blades_module")
+	if blades_mod and is_instance_valid(blades_mod):
+		var bsc := 1.28 if (state == "spin_slash" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art") else 1.0
+		blades_mod.scale = blades_mod.scale.lerp(Vector3(bsc, 1.0, bsc), 0.25)
+	var rifle_mod: Node3D = j.get("energy_rifle_module")
+	if rifle_mod and is_instance_valid(rifle_mod):
+		var active_rifle := (state == "gun_rail_beam" or state == "overdrive_pose" or state == "super_art")
+		rifle_mod.position = rifle_mod.position.lerp(Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), 0.22)
+		rifle_mod.rotation_degrees = Vector3(0.0, 0.0, 0.0) if active_rifle else Vector3(-18.0, 8.0, 26.0)
+	var claws_mod: Node3D = j.get("wolf_claws_module")
+	if claws_mod and is_instance_valid(claws_mod):
+		var c_sc := 1.25 if ATTACK_BROW_STATES.has(state) else 0.95
+		claws_mod.scale = claws_mod.scale.lerp(Vector3.ONE * c_sc, 0.25)
+	var chains_mod: Node3D = j.get("occult_chains_module")
+	if chains_mod and is_instance_valid(chains_mod):
+		var c_atk := (state == "cast_wave" or state == "cast_rune" or state == "tentacle_whip" or state == "overdrive_pose" or state == "super_art")
+		chains_mod.rotation.y = time_sec * (5.2 if c_atk else 1.6)
+		var ch_sc := 1.22 if c_atk else (1.0 + sin(time_sec * 2.8) * 0.06)
+		chains_mod.scale = Vector3(ch_sc, 1.0, ch_sc)
+
 

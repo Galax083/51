@@ -26,6 +26,10 @@ uniform float hit_flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 status_color : source_color = vec4(0.0);
 uniform float status_intensity : hint_range(0.0, 1.0) = 0.0;
 
+uniform float cel_strength : hint_range(0.0, 1.0) = 0.42;
+uniform float cel_bands : hint_range(2.0, 5.0) = 3.0;
+uniform float cel_rim_boost : hint_range(0.0, 2.0) = 0.65;
+
 void fragment() {
 	vec2 uv = UV * uv_scale;
 	vec3 base = albedo_color.rgb;
@@ -53,4 +57,17 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metallic_val;
 	EMISSION = emission_color.rgb * emission_energy + rim + status_glow + flash;
+}
+
+void light() {
+	float ndotl = max(dot(NORMAL, LIGHT), 0.0);
+	float quant = floor(ndotl * cel_bands + 0.35) / cel_bands;
+	float cel_lit = mix(ndotl, quant, cel_strength);
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (ATTENUATION * cel_lit * 0.318309886);
+
+	vec3 half_v = normalize(LIGHT + VIEW);
+	float spec_dot = max(dot(NORMAL, half_v), 0.0);
+	float spec_band = smoothstep(0.62, 0.72, pow(spec_dot, mix(6.0, 48.0, 1.0 - ROUGHNESS)));
+	float rim_mask = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * (spec_band * 0.28 + rim_mask * ndotl * cel_rim_boost * 0.16);
 }

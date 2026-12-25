@@ -1124,8 +1124,20 @@ func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
 	_dropped_weapons.append(rb)
 
 func _on_substitution_triggered(actor: FighterActor) -> void:
-	_spawn_burst(actor.global_position + Vector3(0, 1.0, 0), Color("#b0f0ff"), 12)
-	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), Color("#5ce1ff"), 2.4)
+	var sub_col := Color("#5ce1ff")
+	match actor.fighter_id:
+		"sonny_sawjer":
+			sub_col = Color("#d8b85c") # Ombra di Paglia
+		"sansqlv_awakened":
+			sub_col = Color("#a2ffbd") # Sostituzione Ossea
+		"manuelito":
+			sub_col = Color("#b466ff") # Sostituzione d'Ombra
+		"dazz":
+			sub_col = Color("#ff4d8d") # Passo d'Ombra
+		"aledez":
+			sub_col = Color("#d066ff") # Ribaltamento d'Angolo
+	_spawn_burst(actor.global_position + Vector3(0, 1.0, 0), sub_col, 14)
+	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), sub_col, 2.5)
 	_flash_banner("SOSTITUZIONE!", 0.45)
 	if _is_training and actor == _player_fighter:
 		_mark_training_move_done("m15_substitution")
