@@ -1737,3 +1737,33 @@ func _build_wardrobe_tab() -> void:
 			_open_tournament_modal("wardrobe")
 		)
 		grid.add_child(b)
+
+# ── Modular Overlay Entry-Points (Alpha 0.1 — riuso da SlugBunkerHub.tscn in Alpha 0.2–0.3) ──
+
+func open_combat_hub_overlay(active_tab: String = "roster") -> void:
+	_open_tournament_modal(active_tab)
+
+func open_character_select_overlay() -> void:
+	_open_tournament_modal("roster")
+
+func open_arena_select_overlay() -> void:
+	_open_tournament_modal("arenas")
+
+func open_tournament_bracket_overlay() -> void:
+	_open_tournament_modal("bracket")
+
+func open_wardrobe_overlay() -> void:
+	_open_tournament_modal("wardrobe")
+
+func open_settings_overlay(active_tab: String = "video") -> void:
+	_open_settings_modal(active_tab)
+
+func open_album_overlay(active_tab: String = "dossiers") -> void:
+	_open_album_modal(active_tab)
+
+func open_id_me_overlay() -> void:
+	_open_id_me_modal()
+
+func close_overlay() -> void:
+	_close_modal()
+

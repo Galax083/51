@@ -140,13 +140,19 @@ var _debug_boxes_enabled: bool = false
 var _training_auto_regen: bool = true
 
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0
+	_reset_time_scale()
+
+func _reset_time_scale() -> void:
+	if has_node("/root/TimeScaleManager"):
+		get_node("/root/TimeScaleManager").clear_all()
+	else:
+		Engine.time_scale = 1.0
 
 func _on_input_device_changed(_d: String) -> void:
 	_refresh_controls_and_movelist()
 
 func _ready() -> void:
-	Engine.time_scale = 1.0
+	_reset_time_scale()
 	var match_cfg := GameState.pending_match
 	var p_id := str(match_cfg.get("player_id", "nastysean"))
 	var p_form := str(match_cfg.get("form_id", ""))
@@ -1108,7 +1114,7 @@ func _clear_dynamic_entities() -> void:
 	_vfx_list.clear()
 
 func _start_round() -> void:
-	Engine.time_scale = 1.0
+	_reset_time_scale()
 	_end_camera_cut()
 	_manual_yaw_offset = 0.0
 	_manual_pitch_offset = 0.0
@@ -1143,7 +1149,7 @@ func _start_round() -> void:
 	_update_name_labels()
 
 func instant_rematch() -> void:
-	Engine.time_scale = 1.0
+	_reset_time_scale()
 	if _match_mode == "tournament_bracket":
 		if bool(GameState.active_tournament.get("active", false)):
 			var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
@@ -1477,14 +1483,20 @@ func _on_fighter_ko(victim: FighterActor) -> void:
 	_hitstop_timer = 0.0
 	_phase = "ko_slowmo"
 	_ko_slowmo_timer = 0.85
-	Engine.time_scale = 0.25
+	if has_node("/root/TimeScaleManager"):
+		get_node("/root/TimeScaleManager").request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO)
+	else:
+		Engine.time_scale = 0.25
 	var focus_att := _player_fighter if victim == _enemy_fighter else _enemy_fighter
 	trigger_camera_cut(focus_att, victim, "ko", 1.1)
 	_banner_lbl.text = "DOUBLE K.O.!" if (_pending_ko_p1 and _pending_ko_p2) else "K.O.!"
 	_banner_lbl.visible = true
 
 func _finalize_ko_slowmo() -> void:
-	Engine.time_scale = 1.0
+	if has_node("/root/TimeScaleManager"):
+		get_node("/root/TimeScaleManager").release_scale("ko_slowmo")
+	else:
+		Engine.time_scale = 1.0
 	_end_camera_cut()
 	if _pending_ko_p1 and _pending_ko_p2:
 		_banner_lbl.text = "DOUBLE K.O.!"
@@ -1867,7 +1879,7 @@ func _process(delta: float) -> void:
 					_start_round()
 
 func _finish_match() -> void:
-	Engine.time_scale = 1.0
+	_reset_time_scale()
 	_end_camera_cut()
 	_phase = "match_end"
 	_banner_lbl.visible = false
@@ -1876,6 +1888,10 @@ func _finish_match() -> void:
 	_end_panel.visible = true
 	var p2_tag := "P2" if _p2_is_local else "CPU"
 	var p1_won := _p_rounds >= _rounds_to_win
+	if has_node("/root/EventBus"):
+		var win_id: String = _player_fighter.fighter_id if p1_won else _enemy_fighter.fighter_id
+		var lose_id: String = _enemy_fighter.fighter_id if p1_won else _player_fighter.fighter_id
+		get_node("/root/EventBus").emit_match_finished(win_id, lose_id, _match_mode, p1_won, _p_rounds, _e_rounds)
 	var extra_note := ""
 	if _match_mode == "tournament_bracket" and bool(GameState.active_tournament.get("active", false)):
 		GameState.active_tournament = TournamentBracket.report_player_result(GameState.active_tournament, p1_won)
@@ -1925,7 +1941,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_manual_pitch_offset = clampf(_manual_pitch_offset + mm.relative.y * 0.0038, -0.22, 0.56)
 		_manual_cam_timer = 2.2
 	elif event.is_action_pressed("pause"):
-		Engine.time_scale = 1.0
+		_reset_time_scale()
 		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 	elif event.is_action_pressed("movelist"):
 		if _movelist_panel:

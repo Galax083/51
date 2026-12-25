@@ -1,9 +1,12 @@
-⚡ **The Slaughter~out!? — Hotfix `Beta 1.01`!** 🚀
+🚀 **The Slaughter~out!? — `Alpha 0.1` è live!**
 
-Aggiornamento mirato alle prestazioni in arena e agli strumenti diagnostici in-game! 🎮
+Nuovo ciclo sequenziale **`Alpha 0.1 → Alpha 0.10`** avviato sopra la base stabile `Beta 1.01` (`beta-1.01`)!
 
-✨ **Novità di `Beta 1.01`:**
-• **Fix Lag Arena (60 FPS):** nuovo profilo `medium` fluido di default (`SSAO`, `SSIL`, `SDFGI` e `Volumetric Fog` disattivati di base, `MSAA` calibrato per preset, `MAX_SHADOW_LIGHTS_ARENA = 1`) con migrazione automatica delle vecchie configurazioni! 🏎️
-• **Log Diagnostico (`PerfLogger`):** registrazione automatica su `user://logs/slaughter_perf.log` con tempo di build arena, hardware GPU e rilevamento frame spike! 📝
-• **Pannello Dev Op (`F3` / `F9`):** ora accessibile anche nella build Windows finale con metriche FPS/VRAM/Draw Calls live, toggle istantanei effetti, scala 3D, preset rapido **TURBO 60 FPS** e pulsante snapshot log! 🛠️
-• **Verifica headless:** `0 errori` su tutti i test + nuovo export Windows 64-bit! ✅
+✅ **Novità principali (`Alpha 0.1`):**
+- **Nuova architettura documentale:** `GDD.md` riscritto da zero (via tutti i vecchi residui `v0.6`), `DRIVE_INDEX.md` ultra-compatto su `Preview/`, regole Godot 4.8 aggiornate (tipizzazione statica, loop puliti, fisica corretta).
+- **Core Autoload nuovi:** `EventBus.gd` (segnali tipizzati per combat, trofei e match) e `TimeScaleManager.gd` (hit-stop e KO slow-mo a priorità con reset garantito a `1.0`).
+- **AI & UI più snelle:** Utility AI estratta in `FighterUtilityAI.gd` (tick ~13 Hz, zero allocazioni per-frame) e sottopannelli di `TitleScreen.gd` predisposti come overlay modulari per il futuro Hub 3D `SlugBunkerHub.tscn`.
+- **4 Preset Grafici 2026 (`SETTINGS_VERSION = 3`):** `Low` (FSR 2.2 0.75), `Medium` (default 60 FPS nativo), `High` (SSAO + Fog leggera + 2 luci + MSAA 4×) e `Ultra` (SSAO + SSIL + SDFGI + Fog completa + 3 luci).
+- **CI & Verifica:** workflow Windows esteso ai tag `alpha-*` (`TheSlaughterOut_Windows64_alpha-0.1.zip`) e `verify_project.gd` potenziato con audit 7×15 mosse (105), orfani, materiali inline arene e hook `SlugBunkerHub.tscn`.
+
+➡️ **Prossima fermata:** `Alpha 0.2` (Hub 3D & Anomalie Red Room)!

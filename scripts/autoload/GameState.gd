@@ -13,7 +13,7 @@ signal combo_points_changed(points: int)
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DATA_PATH := "user://save_data.json"
 const LEGACY_SAVE_PATH := "user://save_profile.cfg"
-const SETTINGS_VERSION := 2
+const SETTINGS_VERSION := 3
 const SAVE_VERSION := 1
 
 const VIDEO_RESOLUTIONS: Array[Vector2i] = [
@@ -68,8 +68,8 @@ var tournament_cam_mode: int = 0
 # Video (v1.4)
 var resolution_index: int = 0
 var window_mode: String = "windowed" # windowed | borderless | fullscreen
-var scaling_3d_mode: String = "bilinear" # bilinear | fsr | fsr2
-var scaling_3d_scale: float = 0.85
+var scaling_3d_mode: String = "fsr2" # bilinear | fsr | fsr2
+var scaling_3d_scale: float = 1.0
 var graphics_preset: String = "medium" # low | medium | high | ultra
 var vsync_enabled: bool = true
 var fps_cap: int = 0
@@ -189,8 +189,8 @@ func _load_settings_cfg(path: String) -> void:
 		ssil_enabled = false
 		sdfgi_enabled = false
 		volumetric_fog_enabled = false
-		scaling_3d_mode = "bilinear"
-		scaling_3d_scale = 0.85
+		scaling_3d_mode = "fsr2"
+		scaling_3d_scale = 1.0
 		save_settings()
 
 func _load_progress_json(path: String) -> void:
@@ -347,17 +347,17 @@ func save_data() -> void:
 		get_node("/root/SteamManager").sync_cloud()
 
 func apply_graphics_preset(preset: String) -> void:
-	var p := preset.to_lower()
+	var p: String = preset.to_lower()
 	match p:
 		"low":
 			graphics_preset = "low"
-			bloom_enabled = false
+			bloom_enabled = true
 			ssao_enabled = false
 			ssil_enabled = false
 			sdfgi_enabled = false
 			volumetric_fog_enabled = false
-			scaling_3d_mode = "bilinear"
-			scaling_3d_scale = 0.70
+			scaling_3d_mode = "fsr2"
+			scaling_3d_scale = 0.75
 		"medium":
 			graphics_preset = "medium"
 			bloom_enabled = true
@@ -365,8 +365,9 @@ func apply_graphics_preset(preset: String) -> void:
 			ssil_enabled = false
 			sdfgi_enabled = false
 			volumetric_fog_enabled = false
-			scaling_3d_mode = "bilinear"
-			scaling_3d_scale = 0.85
+			scaling_3d_mode = "fsr2"
+			scaling_3d_scale = 1.0
+			tonemap_mode = "agx"
 		"ultra":
 			graphics_preset = "ultra"
 			bloom_enabled = true
@@ -383,10 +384,12 @@ func apply_graphics_preset(preset: String) -> void:
 			ssil_enabled = false
 			sdfgi_enabled = false
 			volumetric_fog_enabled = true
-			scaling_3d_mode = "fsr"
-			scaling_3d_scale = 0.90
+			scaling_3d_mode = "fsr2"
+			scaling_3d_scale = 1.0
 	apply_video_settings()
 	settings_changed.emit()
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").emit_settings_applied(graphics_preset)
 
 func apply_video_settings(vp: Viewport = null) -> void:
 	Engine.max_fps = maxi(0, fps_cap)
@@ -516,6 +519,8 @@ func unlock_trophy(trophy_id: String) -> bool:
 	save_progress()
 	trophy_unlocked.emit(trophy_id)
 	profile_changed.emit()
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").emit_trophy_unlocked(trophy_id)
 	if has_node("/root/SteamManager"):
 		get_node("/root/SteamManager").unlock_achievement(trophy_id)
 	return true

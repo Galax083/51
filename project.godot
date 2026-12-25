@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="The Slaughter~out!? Retrogame's"
-config/description="Ibrido multi-genere 3D stilizzato moderno / Dreamcore ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR v0.6 — Unificazione 5.1.x + Combat 4 Pulsanti + Mondo Fisico PBR)."
-config/version="Beta 1.01"
+config/description="Ibrido investigativo 3D & picchiaduro ambientato nel Bunker Slug (Godot 4.8 Forward+ — Alpha 0.1)."
+config/version="Alpha 0.1"
 run/main_scene="res://scenes/title/title_screen.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.png"
@@ -23,6 +23,8 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 
 [autoload]
 
+EventBus="*res://scripts/core/EventBus.gd"
+TimeScaleManager="*res://scripts/core/TimeScaleManager.gd"
 GameDatabase="*res://scripts/autoload/GameDatabase.gd"
 GameState="*res://scripts/autoload/GameState.gd"
 AudioManager="*res://scripts/autoload/AudioManager.gd"

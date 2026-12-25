@@ -1,46 +1,62 @@
-# The Slaughter~out!? Retrogame's — Game Design Document (v0.6 Unificata)
+# The Slaughter~out!? — Game Design Document (`Alpha 0.1 Baseline`)
 
-> **Sottotitolo:** `POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL`  
-> **Engine attivo:** **Godot 4.8 (GDScript, Forward+ PBR)** — target **Steam (Windows 64-bit / Linux / Steam Deck)**  
-> **Regola asset:** La release `v0.6` unifica i contenuti originali `v0.6` con gli asset 3D texturizzati, le armi e la grafica UI HD prodotti dai sottoprogetti ufficiali `5.1.4` e `Preview`. Nessun video grezzo o foto non autorizzata è incluso in `res://`.
-
----
-
-## 1. Direzione Visiva, Animazioni & Fisica (v0.6 Unificata)
-
-- Renderer **Godot 4 Forward+ PBR** con ACES Filmic Tonemapping, HDR Glow/Bloom, SSAO, Nebbia Volumetrica, 4× MSAA e sky shader notturno.
-- **9 personaggi GLB texturizzati** con espressioni facciali animate (respiro, blinking `Eye_L/R`, inclinazione `Brow_L/R`, `WheatStraw`), **8 armi 3D esterne** (`plasma_pistol` con `TipAnchor` orientato `-Z`, `brass_knuckles`, `katana_shadow`, `bone_blade`, `occult_grimoire`, `chainsaw_sawjer`, `owl_staff`, `slaughter_scythe`), **25 prop GLB** (`19` v5.1.4 + `6` v0.6) e `22` texture PBR in `assets/textures_v514/`.
-- **UI HD & Tema Terminale:** `title_keyart.jpg`, `roster_backdrop.jpg`, `vs_owl_cave.jpg`, portrait/dossier card (`portrait_nastysean.jpg`, `portrait_sansqlv.jpg`, `card_aledez.jpg`, `card_manuelito.jpg`, `card_sonny_sawjer.jpg`), `jukebox_audio_terminal.png`, `icon.png`, `CornerBracketOverlay` e `SegmentedBar`.
-- **Animazioni biomeccaniche corrette (`-Z` forward):** limiti anatomici su gomiti (`>= 0`), ginocchia (`<= 0`) e mantello (`<= 0`), blending `lerp_angle`, fix anti-volo per Nastysean e levitazione signature con `FloatHalo` per Manuelito.
-- **Terreno PBR & Fisica:** `TerrainBuilder` genera la valle `180×180m` ondulata (`terrain_snow_rock.gdshader`) con piazzola piatta Est `(19, -14)` per `Poligono // Mokujin-X`, 2 rampe stunt e oggetti `RigidBody3D` distruttibili/esplosivi (`InteractivePhysicsProp` con `wood_crate`, `fuel_barrel` esplosivo e `concrete_ruin`).
+> **Engine:** **Godot 4.8 (GDScript, Forward+)** · **Target:** Windows 64-bit / Linux / Steam Deck (60 FPS default su `Medium`)  
+> **Base:** costruito sopra **`Beta 1.01`** (`tag: beta-1.01`) · **Fonte di verità:** GitHub `Galax083/51` (Drive `readonly`)
 
 ---
 
-## 2. Stato Modalità di Gioco (v0.6 Unificata)
+## 1. Premessa Narrativa & Nuovo Entry Point (`SlugBunkerHub.tscn`)
 
-| Voce Menu | Stato v0.6 (Godot 4.8) |
-| :--- | :--- |
-| **`~Nuovo Mondo~`** | **GIOCABILE** — Valle ondulata `180×180m`, `bunker_hatch`, `tournament_obelisk` + 2 statue gufo, `slaughter_citadel`, 3 `radio_beacon`, 5 `street_lamp` volumetrici, 6 bracieri tremolanti, `bunker_jukebox` WAV, **2 rampe stunt**, **Buggy corazzato** (pitch/roll, sterzo ruote anteriori, camera raycast dinamica), **~24 `InteractivePhysicsProp`**, collisori solidi su **52 pini / 26 rocce** / edifici, `PerimeterMountains`, **Poligono Est `Mokujin-X`**, proiettili plasma/runa Overworld, HUD `SegmentedBar` & **`[V]` Lista Mosse & Combo** |
-| **`Story Mode [FILE #00]`** | **GIOCABILE** — Prologo 4 settori con prop v5.1.4 texturizzati, ventilatore rotante, neon flicker, `BlockedCrate` che esplode in 10 schegge fisiche (`+2 PT COMBO`), 8 `InteractivePhysicsProp`, Red Room `[Stanza Chiusa]`, Griglia Blu `Mokujin-X` orientato correttamente (`PI/2`), 5 Dossier FBI, scelta Karma (`LV. 1`) |
-| **`Antico torneo Shadow Slug`** | **GIOCABILE** — Picchiaduro 3D Best-of-3 con **4 pulsanti unici**, **≥4 combo** per personaggio, **Presa imparabile `[G]/[J+K]`**, **Super Art `[L+U]`**, barra **Rage / Overdrive**, **3 modalità camera `[T]`**, **caduta fisica arma 3D al KO**, `VsSplashBanner`, raggi `beam`, trappole `trap`, fruste `pull`, raffiche, `Super Armor`, multi-hit, 7 effetti di stato, movelist `[V]`, forme Grip/Risveglio `[R]` e 5 arene 3D |
-| **`[Stanza Chiusa]`** | Bloccata con glitch nel terminale + porta fisica nel Settore 2 |
-| **`Minigame online`** | Roadmap successiva (GodotSteam P2P Lobby) |
-| **`Album, trofei, e altra roba da collezione`** | **FUNZIONANTE** — 5 Dossier FBI, 11+ Trofei/Achievement Steam, Jukebox Records con banner `jukebox_audio_terminal.png`, Codex Arene |
-| **`Impostazioni`** | **FUNZIONANTE** — **Auto-Cam Fluida** (ON di default), Bloom HDR, SSAO, Nebbia Volumetrica, Contorni 3D, Gore On/Off, Volumi |
-| **`• Id\|me`** | **FUNZIONANTE** — Tag, Rank, Karma, Max Combo, **Punti Combo & Combo Sbloccate**, Scontri Torneo vinti, Radio-Fari, Dossier, Trofei |
-
----
-
-## 3. Hook Architetturale, Input Adattivi & Roster Futuro
-
-- **Sistema Risorse Combattimento (v1.5):** `1000 HP` base, barre **`SP` (`0–100`)** per speciali direzionali (`25 / 35 / 30 SP`) e **`JP` (`0–100`)** per *Jankie Link* (`100 JP` ~`260 HP`). **`Final Bar (FP)`** predisposta con `enabled = false` per la Beta. Risorsa Fumo/Vibe (`ResourceMeterHook`) rimossa definitivamente.
-- **Input Adattivi:** `res://scripts/ui/InputPromptManager.gd` adatta automaticamente i glifi tra Tastiera/Mouse, PlayStation, Xbox, Switch e Gamepad generico.
-- **Slaughter-boy futuri:** `slaughter_05`, `slaughter_06`, `slaughter_07` riservati.
-- **Sonny Sawjer:** forma alternativa di Nastysean selezionabile solo fuori dal Prologo.
+- **Identità narrativa:** il giocatore è un **investigatore esterno** (profilo agente federale/analista FBI) che accede a un terminale sotterraneo per esaminare fascicoli, simulazioni di combattimento e prove di un mondo post-nucleare.
+- **Entry Point — Hub 3D Esplorabile (`SlugBunkerHub.tscn`):** spazio concettuale sospeso nel vuoto con estetica *Twin Peaks / Red Room / Goofy* (raggio `18–25 m`), esterni visibili oltre la vetrata con il capannone *Slaughter House* e neve volumetrica.
+- **Stanze fisiche attive:**
+  - `Antico Torneo ShadowSlug` — Hub Combattimento (Scontro Diretto 1v1, Torneo `4/8/12(bye)/16`, Armadio 21 accessori con toggle `ON/OFF`, Stanza dell'Allenamento `04`).
+  - `Top Secret Bunker File` — database investigativo dei 7 fighter ufficiali con anteprima/test combo rapido.
+  - `ID Me` — profilo e configurazione identità iniziale dell'investigatore.
+  - `Album, Trofei & Prove` — dossier, reperti raccolti, jukebox e achievement.
+  - `Slaughterhouse Research Files` — archivio lore, info, social e merchandising.
+  - `Impostazioni` — preset grafici 2026 (`Low/Medium/High/Ultra`), audio 5 bus, accessibilità e controlli.
+- **Varchi fisicamente sigillati (`LOCKED`):** `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol`, `Minigame Offline` e `Minigame Online`.
 
 ---
 
-## 4. Pacchetti di Consegna Windows 64-bit
-Esportazione release via `export_presets.cfg` (`Windows Desktop`, x86_64):
-- `TheSlaughterOut_Windows64_v0.6.zip` — eseguibile pronto (`TheSlaughterOut.exe` + `TheSlaughterOut.pck` + `LEGGIMI_WINDOWS.txt`).
-- `TheSlaughterOut_Godot4_Project_v0.6.zip` — sorgente completo apribile in Godot 4.8.
+## 2. Combat System Ufficiale
+
+- **Risorse:** **`1000 HP`** base, **`SP` (`0–100`)** per mosse speciali direzionali e **`JP` (`0–100`)** per *Jankie Link*. **`FP` (Final Bar)** disabilitata (`enabled = false`).
+- **Roster ufficiale (7 fighter × 15 mosse data-driven = 105 mosse):** `Nastysean`, `Sonny Sawjer`, `SansQlv`, `SansQlv Risvegliato`, `Aledez`, `DazZ`, `Manuelito El Cabron`.
+- **Difesa & Mobilità:** Parata su `L2`, sistema **Guard Break** progressivo, **Sostituzione** difensiva su `L1` con cooldown stile *Naruto Storm*.
+- **Fisica & Collisioni:** 9 `CollisionLayer` dedicati (`World`, `ArenaWall`, `PlayerBody`, `EnemyBody`, `PlayerHurtbox`, `EnemyHurtbox`, `PlayerHitbox`, `EnemyHitbox`, `Destructibles`), Pushbox e Hurtbox separate; movimento, dash e knockback gestiti solo via `CharacterBody3D.velocity` + `move_and_slide()`.
+- **Controlli ergonomici:** mappatura adattiva Pad/PC con calcolo `dot product` relativo al bersaglio.
+- **Modalità stabili ereditate da `Beta 1.01`:** 10 arene buildate, Torneo `4/8/12(bye)/16`, 2P locale (`1P vs CPU`, `Pad vs Pad`, `KB+Mouse vs Pad`, `Tastiera Condivisa`), Armadio 21 accessori (`ON/OFF`), Utility AI a 4 difficoltà (`easy`/`normal`/`hard`/`master`), `PerfLogger.gd` e `DevOverlay.gd` (`F3`/`F9`).
+
+---
+
+## 3. Standard Visivo, Audio & Prestazioni 2026
+
+- **UI:** tema unificato **Dark Glass Industrial** con copia conforme **1:1** delle reference Drive su 7 fighter e 10 arene.
+- **Selezione Personaggi 3D:** presentazione scenica stile *Naruto Storm*.
+- **Rendering:** **Cel/Toon-PBR 2026** + `Blend Shapes` facciali, **Shader Pre-Warming** all'avvio, 4 preset grafici scalabili (`SETTINGS_VERSION = 3`: `Low` 0.75 FSR 2.2, `Medium` default 60 FPS nativo, `High` SSAO + Fog leggera + 2 shadow lights + MSAA/TAA, `Ultra` SSAO + SSIL + SDFGI + Fog completa + 3 shadow lights).
+- **Audio:** 5 Audio Bus con ducking dinamico su impatti, voci e transizioni.
+
+---
+
+## 4. Architettura Core (`Alpha 0.1`)
+
+- **`EventBus.gd`** (Autoload): bus segnali tipizzati (`move_landed`, `jankie_link_started`, `substitution_triggered`, `match_finished`, `trophy_unlocked`, `evidence_collected`, `input_device_changed`, `settings_applied`).
+- **`TimeScaleManager.gd`** (Autoload): gestione centralizzata di `Engine.time_scale` (hit-stop, KO slow-mo) con coda a priorità e reset garantito a `1.0` su cambio scena / `tree_exited`.
+- **`FighterUtilityAI.gd`**: logica decisionale IA estratta da `FighterActor.gd`, eseguita a **10–15 Hz** (accumulatore `0.075 s`).
+- **`TitleScreen.gd` modularizzato:** sottopannelli logici (Hub Combattimento, Selezione Personaggi, Selezione Arene) separati in componenti riutilizzabili per il futuro richiamo da `SlugBunkerHub.tscn` (`Alpha 0.2–0.3`).
+- **`verify_project.gd`:** check orfani (`OBJECT_ORPHAN_NODE_COUNT == 0`), audit 7×15 mosse / 21 accessori / 10 arene / materiali inline, hook predisposto per `SlugBunkerHub.tscn`.
+
+---
+
+## 5. Estensioni Pianificate per Milestone (Alpha 0.2 → Alpha 0.10)
+
+> Queste funzionalità sono **vincolate alla rispettiva milestone** e **NON vanno implementate in `Alpha 0.1`**:
+
+- **`Alpha 0.2`:** *Anomalie Ambientali Red Room* nell'Hub 3D (micro-eventi atmosferici rari ogni 90–150 s: neon flicker + glitch CRT, sussurro spazializzato 3D o silhouette dietro la vetrata innevata).
+- **`Alpha 0.5`:** *Input History Tape* (ultimi 12 input con icone adattive + durata frame) e *Frame Data Bar* (`Startup`/`Active`/`Recovery` + vantaggio hit/block) nella Stanza dell'Allenamento insieme al Drill Guidato.
+- **`Alpha 0.6`:** *Hub 3D Reattivo ai Progressi (`DynamicHubProps.gd`)* (oggetti fisici persistenti nell'Hub legati ai progressi `ID Me`: trofei, polaroid sulla lavagna FBI, monitor campione) + *Incarichi Investigativi (`Bunker Contracts`)* (3 obiettivi dinamici che alzano il Rank Investigatore).
+- **`Alpha 0.7`:** *Assegnazione Dispositivi 2P Locale + Controller Hot-Plug* (pausa automatica immediata su disconnessione gamepad durante un match).
+- **`Alpha 0.9`:** *AssetPoolManager.gd* unificato (VFX/Decal/proiettili) + *Hot-Reload Bilanciamento JSON (`DevBalanceLoader.gd`)* richiamabile da `DevOverlay` (`F9`) tramite `user://balance_override.json`.
+- **`Alpha 0.10`:** Audit *Safe-Zone* responsive su `1280×720`, `1920×1080`, `1920×1200` (16:10 handheld) e `21:9` + predisposizione leggera dell'interfaccia input-log per futuro `ReplayRecorder.gd` (post-Alpha).

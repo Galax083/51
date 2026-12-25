@@ -1,0 +1,89 @@
+extends Node
+
+## Autoload TimeScaleManager (`Alpha 0.1`).
+## Centralizza ogni modifica a Engine.time_scale (hit-stop, KO slow-mo) tramite coda a priorità
+## con reset garantito a 1.0 su cambio scena, tree_exited o clear_all().
+
+const PRIORITY_HITSTOP: int = 10
+const PRIORITY_KO_SLOWMO: int = 50
+const PRIORITY_SYSTEM: int = 100
+
+var _entries: Dictionary = {}
+var _current_scale: float = 1.0
+var _last_scene_id: int = 0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_sync_scene_guard()
+
+func _exit_tree() -> void:
+	clear_all()
+
+func _process(delta: float) -> void:
+	_sync_scene_guard()
+	if _entries.is_empty():
+		return
+	var unscaled_dt: float = delta / maxf(0.05, _current_scale)
+	var expired_keys: Array[String] = []
+	for key_variant: Variant in _entries.keys():
+		var key: String = str(key_variant)
+		var entry: Dictionary = _entries[key]
+		var remaining: float = float(entry["remaining"])
+		if remaining >= 0.0:
+			remaining -= unscaled_dt
+			entry["remaining"] = remaining
+			if remaining <= 0.0:
+				expired_keys.append(key)
+	for expired_key: String in expired_keys:
+		_entries.erase(expired_key)
+	if not expired_keys.is_empty():
+		_recompute_scale()
+
+func _sync_scene_guard() -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var current_id: int = tree.current_scene.get_instance_id()
+	if _last_scene_id != 0 and current_id != _last_scene_id:
+		clear_all()
+	_last_scene_id = current_id
+
+func request_scale(tag: String, scale: float, priority: int = PRIORITY_HITSTOP, duration_sec: float = -1.0) -> void:
+	var clamped_scale: float = clampf(scale, 0.05, 4.0)
+	_entries[tag] = {
+		"scale": clamped_scale,
+		"priority": priority,
+		"remaining": duration_sec,
+	}
+	_recompute_scale()
+
+func release_scale(tag: String) -> void:
+	if _entries.erase(tag):
+		_recompute_scale()
+
+func clear_all() -> void:
+	_entries.clear()
+	_current_scale = 1.0
+	Engine.time_scale = 1.0
+
+func get_current_scale() -> float:
+	return _current_scale
+
+func get_active_count() -> int:
+	return _entries.size()
+
+func _recompute_scale() -> void:
+	if _entries.is_empty():
+		_current_scale = 1.0
+		Engine.time_scale = 1.0
+		return
+	var best_priority: int = -1
+	var best_scale: float = 1.0
+	for key_variant: Variant in _entries.keys():
+		var entry: Dictionary = _entries[key_variant]
+		var prio: int = int(entry["priority"])
+		if prio > best_priority:
+			best_priority = prio
+			best_scale = float(entry["scale"])
+	_current_scale = best_scale
+	Engine.time_scale = best_scale

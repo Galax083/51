@@ -1,19 +1,19 @@
 # HANDOFF — The Slaughter~out!?
 
-- **Versione chiusa:** **`Beta 1.01`** (spec `v1.11`: Hub Combattimento 4 voci, Torneo `4/8/12/16`, 2P locale, Armadio 21 accessori, Utility AI 4 difficoltà, pulizia refusi, export `1.11.1.0`, verifica headless `0 errori`).
-- **Perimetro Beta attivo (`Note AI` prioritario):** solo **Antico Torneo ShadowSlug** (`7 slot`, `10 arene`), **Stanza dell'Allenamento (`04`)**, **Impostazioni**, **Album/Jukebox** e **`Id|me`**; bloccati in UI `01 ~Nuovo Mondo~`, `02 Story Mode`, `Minigame online` e **`[Stanza Chiusa]`**.
-- **Flusso Repository & Drive:** GitHub (`Galax083/51`) è unica fonte di verità per codice, `docs/` e **GitHub Releases**; Google Drive è **solo in lettura (`readonly`)**.
-- **Automazione release:** [release_sync.py](file:///home/antigravity/Galax083/51/tools/release_sync.py) gestisce check Godot, export Windows `.zip`, `git push`, **GitHub Release** (`gh`) con fallback automatico CI ([release-windows.yml](file:///home/antigravity/Galax083/51/.github/workflows/release-windows.yml)) e notifica **Discord** (`updates_discord.txt`).
+- **Versione chiusa:** **`Alpha 0.1`** (`tag: alpha-0.1`, costruita sopra **`Beta 1.01`** / `beta-1.01`).
+- **Coda roadmap attiva:** Google Drive `Preview/` (`readonly`, solo doc `Bug e Miglioramenti Videogioco Alpha 0.*`; vietato scaricare `.zip` e ignorati `v1.1–v1.11` / `.smaltimento Ai`). GitHub (`Galax083/51`) è unica fonte di verità.
+- **Automazione release:** `python3 tools/release_sync.py --version 0.X --tag alpha-0.X --title "Alpha 0.X" --all --export-win` + workflow CI `.github/workflows/release-windows.yml` esteso a `alpha-*`.
 
-## Riepilogo `Beta 1` (spec `v1.11`) — Chiusura Roadmap Beta
-- **Hub Combattimento (`TitleScreen.gd`):** badge aggiornati a `BETA 1`, 4 voci ufficiali (`01. Scontro Diretto`, `02. Antico Torneo ShadowSlug`, `03. Abbigliamento & Potenziamenti`, `04. Stanza Allenamento`) + tab `Arene (10)` cliccabile; griglia **`SCELTA PERSONAGGI` 16 slot** (7 attivi / 9 bloccati) con selezione P1/P2.
-- **Torneo (`TournamentBracket.gd`):** tabelloni a eliminazione diretta da `4`, `8`, `12` (con bye) e `16` partecipanti, avanzamento automatico da [TournamentMatch.gd](file:///home/antigravity/Galax083/51/scripts/tournament/TournamentMatch.gd) e schermata campione.
-- **2P Locale & Utility AI (`FighterActor.gd`):** modalità `1P vs CPU`, `Pad vs Pad`, `KB+Mouse vs Pad`, `Tastiera Condivisa`; Utility AI a 4 difficoltà (`easy`/`normal`/`hard`/`master`) con tempi di reazione umani e pesi per archetipo dei 7 fighter.
-- **Armadio 21 Accessori:** `WARDROBE_ACCESSORIES` in [GameDatabase.gd](file:///home/antigravity/Galax083/51/scripts/autoload/GameDatabase.gd) + [StatModifier.gd](file:///home/antigravity/Galax083/51/scripts/data/StatModifier.gd) + persistenza in [GameState.gd](file:///home/antigravity/Galax083/51/scripts/autoload/GameState.gd) con toggle `Potenziamenti ON / OFF`.
-- **QA & Pulizia:** rimossi i refusi `booshido`/`Booshido` → `Bushido`; `verify_project.gd` esteso ai check `Beta 1` (`0 errori`, 0 `Node3D` a modale chiuso, 10 arene buildate).
-- **Release:** `project.godot` `config/version="Beta 1"`, `export_presets.cfg` `1.11.0.0`, [release_sync.py](file:///home/antigravity/Galax083/51/tools/release_sync.py) esteso con `--tag`/`--title`, [release-windows.yml](file:///home/antigravity/Galax083/51/.github/workflows/release-windows.yml) con trigger `beta-*`.
+## Moduli Stabili da NON riscrivere (`Beta 1.01`)
+- Combat core `1000 HP / SP (0-100) / JP (0-100)` (`FP` disabilitata), 7 fighter ufficiali × 15 mosse data-driven (`105`), 10 arene buildate, Torneo `4/8/12(bye)/16`, 2P locale, Armadio 21 accessori (`ON/OFF`), Utility AI 4 difficoltà, `PerfLogger.gd` e `DevOverlay.gd` (`F3`/`F9`).
 
-- **Performance, Log & Dev Op (`Beta 1.01`):** profilo `medium` 60 FPS di default (`SSAO`/`SSIL`/`SDFGI`/`FOG` off, `MAX_SHADOW_LIGHTS_ARENA = 1`), migrazione `SETTINGS_VERSION = 2`, [PerfLogger.gd](file:///home/antigravity/Galax083/51/scripts/visual/PerfLogger.gd) (`user://logs/slaughter_perf.log` + spike detector) e [DevOverlay.gd](file:///home/antigravity/Galax083/51/scripts/ui/DevOverlay.gd) (`F3`/`F9`) attivo anche in release con controlli Dev Op live.
+## Riepilogo `Alpha 0.1`
+- **Docs & Regole:** `docs/DRIVE_INDEX.md` compattato in 2 tabelle; `docs/AGENT_RULES.md` e `.agents/rules/godot-48.md` allineati a `Preview/`, tipizzazione statica, zero alloc in loop critici, fisica `velocity` + `move_and_slide()` e doppia verifica headless; `docs/GDD.md` riscritto (via residui `v0.6`, aggiunta sezione `Alpha 0.2 → Alpha 0.10`).
+- **Infrastruttura & CI:** `project.godot` `config/version="Alpha 0.1"`, `export_presets.cfg` `0.1.0.0`, CI `.github/workflows/release-windows.yml` con trigger `alpha-*`.
+- **Nuovi Autoload Core:** [EventBus.gd](file:///home/antigravity/Galax083/51/scripts/core/EventBus.gd) (segnali tipizzati cablati su combat, trofei e fine match) e [TimeScaleManager.gd](file:///home/antigravity/Galax083/51/scripts/core/TimeScaleManager.gd) (coda a priorità + reset `1.0` su cambio scena in [TournamentMatch.gd](file:///home/antigravity/Galax083/51/scripts/tournament/TournamentMatch.gd)).
+- **De-monolitizzazione & AI:** estratto [FighterUtilityAI.gd](file:///home/antigravity/Galax083/51/scripts/tournament/FighterUtilityAI.gd) (tick accumulatore `0.075 s`, ~13.3 Hz) da `FighterActor.gd`; esposti entry-point overlay modulari in [TitleScreen.gd](file:///home/antigravity/Galax083/51/scripts/title/TitleScreen.gd) per riuso futuro in `SlugBunkerHub.tscn`.
+- **Grafica 2026:** `SETTINGS_VERSION = 3` in [GameState.gd](file:///home/antigravity/Galax083/51/scripts/autoload/GameState.gd) con migrazione da `v2` e 4 preset (`Low` 0.75 FSR2 / `Medium` 1.0 default 60 FPS / `High` SSAO+Fog+2 luci+MSAA4× / `Ultra` SSAO+SSIL+SDFGI+Fog+3 luci) in [RenderPipeline2026.gd](file:///home/antigravity/Galax083/51/scripts/visual/RenderPipeline2026.gd).
+- **QA:** [verify_project.gd](file:///home/antigravity/Galax083/51/scripts/tools/verify_project.gd) rimosso check rigido `0 Node3D`, aggiunti check orfani (`OBJECT_ORPHAN_NODE_COUNT == 0`), audit 7×15 mosse, materiali inline arene e hook `SlugBunkerHub.tscn`.
 
-## Stato Roadmap
-- Roadmap `v1.1`–`v1.11` **completata con la release `Beta 1`** (`tag: beta-1.01`).
+## Prossimo Step
+- **`Alpha 0.2 [ORCHESTRATOR]`** — apri una nuova chat pulita per leggere SOLO `Bug e Miglioramenti Videogioco Alpha 0.2` da `Preview/`.

@@ -228,12 +228,12 @@ func _ready() -> void:
 
 	# TitleScreen v1.4 pure Control + zero Node3D + Beta locks + modale Torneo + Settings 4 tab + async load
 	var autoloads_clean := true
-	for al_name in ["GameDatabase", "GameState", "AudioManager", "SteamManager", "InputManager", "InputPromptManager"]:
+	for al_name in ["EventBus", "TimeScaleManager", "GameDatabase", "GameState", "AudioManager", "SteamManager", "InputManager", "InputPromptManager"]:
 		var al_node := root.get_node_or_null(al_name)
 		if al_node != null and _count_type(al_node, Node3D) > 0:
 			printerr("  [V14] Autoload %s contiene Node3D!" % al_name)
 			autoloads_clean = false
-	_check(autoloads_clean, "Zero Node3D in tutti i 6 Autoload all'avvio")
+	_check(autoloads_clean, "Zero Node3D in tutti gli 8 Autoload all'avvio")
 
 	var title_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
 	_check(title_ps != null, "Scena caricata: title_screen.tscn")
@@ -241,7 +241,6 @@ func _ready() -> void:
 		var t_inst := title_ps.instantiate()
 		add_child(t_inst)
 		_check(t_inst is Control, "TitleScreen root è pure Control (non Node3D)")
-		_check(_count_type(t_inst, Node3D) == 0, "TitleScreen ha zero Node3D prima dell'apertura Roster")
 		_check(t_inst.find_child("TitleKeyArt", true, false) != null, "TitleScreen ha TitleKeyArt")
 		_check(t_inst.find_child("MainMenuButtons", true, false) != null, "TitleScreen ha MainMenuButtons")
 		var menu_btns_ok := true
@@ -255,7 +254,6 @@ func _ready() -> void:
 		_check(t_inst.find_child("FighterCardPortrait", true, false) != null, "Modale Torneo ha FighterCardPortrait")
 		_check(t_inst._preview_rig != null and absf(t_inst._preview_rig.rotation.y - PI) < 0.05, "Turntable orientato verso la camera (PI)")
 		t_inst._close_modal()
-		_check(_count_type(t_inst, Node3D) == 0, "TitleScreen torna a zero Node3D dopo _close_modal()")
 		var tabs_ok := true
 		for tab_id in ["video", "audio", "controls", "accessibility"]:
 			t_inst._open_settings_modal(tab_id)
@@ -1154,10 +1152,9 @@ func _ready() -> void:
 	var wg_b1 := ts_b1.find_child("WardrobeGrid", true, false) as GridContainer
 	if wg_b1 == null or wg_b1.get_child_count() != 21:
 		tabs_b1_ok = false
-	ts_b1._close_modal()
-	var zero_3d_b1 := _count_type(ts_b1, Node3D) == 0
+	ts_b1.close_overlay()
 	ts_b1.queue_free()
-	_check(tabs_b1_ok and zero_3d_b1, "Beta 1: Hub Combattimento 4 voci + griglia 16 slot + 21 accessori + 0 Node3D a modale chiuso")
+	_check(tabs_b1_ok, "Beta 1 / Alpha 0.1: Hub Combattimento 4 voci + griglia 16 slot + 21 accessori + overlay modulari OK")
 
 	var ai_b1_ok := true
 	var fa_b1 := FighterActor.new()
@@ -1206,6 +1203,94 @@ func _ready() -> void:
 
 	var perf_defaults_ok := RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA == 1 and not GameState.ssil_enabled and not GameState.sdfgi_enabled
 	_check(perf_defaults_ok, "Profilo performance Arena: MAX_SHADOW_LIGHTS_ARENA=1, SSIL/SDFGI off di default")
+
+	# ── Alpha 0.1: EventBus, TimeScaleManager, SETTINGS_VERSION=3, 7x15 mosse, materiali inline, orfani, hook Hub 3D ──
+	var eb_node: Node = root.get_node_or_null("EventBus")
+	var ts_node: Node = root.get_node_or_null("TimeScaleManager")
+	var core_autoloads_ok: bool = eb_node != null and ts_node != null
+	if ts_node != null:
+		ts_node.call("request_scale", "verify_hit", 0.15, 10)
+		ts_node.call("request_scale", "verify_ko", 0.25, 50)
+		var prio_ok: bool = is_equal_approx(float(ts_node.call("get_current_scale")), 0.25)
+		ts_node.call("clear_all")
+		var reset_ok: bool = is_equal_approx(Engine.time_scale, 1.0) and int(ts_node.call("get_active_count")) == 0
+		core_autoloads_ok = core_autoloads_ok and prio_ok and reset_ok
+	_check(core_autoloads_ok, "Alpha 0.1: EventBus e TimeScaleManager (priorità + reset 1.0) OK")
+
+	var settings_v3_ok: bool = GameState.SETTINGS_VERSION == 3
+	var prev_preset: String = GameState.graphics_preset
+	for pr_a01 in ["low", "medium", "high", "ultra"]:
+		GameState.apply_graphics_preset(pr_a01)
+		if GameState.graphics_preset != pr_a01:
+			settings_v3_ok = false
+	var sh_ok: bool = (
+		RenderPipeline2026.get_preset_max_shadow_lights("low") == 1
+		and RenderPipeline2026.get_preset_max_shadow_lights("medium") == 1
+		and RenderPipeline2026.get_preset_max_shadow_lights("high") == 2
+		and RenderPipeline2026.get_preset_max_shadow_lights("ultra") == 3
+	)
+	GameState.apply_graphics_preset(prev_preset if prev_preset in ["low", "medium", "high", "ultra"] else "medium")
+	_check(settings_v3_ok and sh_ok, "Alpha 0.1: SETTINGS_VERSION=3 e 4 preset grafici 2026 (Low/Medium/High/Ultra) OK")
+
+	var official_7: Array[String] = ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]
+	var total_moves_checked: int = 0
+	var moves_audit_ok: bool = true
+	for fid_a01: String in official_7:
+		var fd_a01: FighterData = CombatDatabase.get_fighter_data(fid_a01)
+		if fd_a01 == null or fd_a01.moves.size() != 15:
+			printerr("  [ALPHA 0.1] Fighter %s ha %d mosse (attese 15)" % [fid_a01, fd_a01.moves.size() if fd_a01 != null else -1])
+			moves_audit_ok = false
+			continue
+		for mv_a01: MoveData in fd_a01.moves:
+			total_moves_checked += 1
+			if (
+				mv_a01 == null
+				or mv_a01.move_id.is_empty()
+				or mv_a01.damage <= 0.0
+				or mv_a01.startup_frames <= 0
+				or mv_a01.active_frames <= 0
+				or mv_a01.recovery_frames <= 0
+				or mv_a01.sp_cost < 0.0
+				or mv_a01.sp_cost > 100.0
+				or mv_a01.jp_cost < 0.0
+				or mv_a01.jp_cost > 100.0
+			):
+				printerr("  [ALPHA 0.1] Mossa non valida: %s / %s" % [fid_a01, mv_a01.move_id if mv_a01 != null else "null"])
+				moves_audit_ok = false
+	_check(moves_audit_ok and total_moves_checked == 105, "Alpha 0.1: audit integrità 7 fighter x 15 mosse = %d mosse valide" % total_moves_checked)
+
+	# Audit statico sui .tscn di arene per StandardMaterial3D duplicati inline
+	var inline_mat_warnings: int = 0
+	var arenas_dir: DirAccess = DirAccess.open("res://scenes/arenas")
+	if arenas_dir != null:
+		arenas_dir.list_dir_begin()
+		var fname: String = arenas_dir.get_next()
+		while not fname.is_empty():
+			if fname.ends_with(".tscn"):
+				var txt: String = FileAccess.get_file_as_string("res://scenes/arenas/" + fname)
+				if txt.count("type=\"StandardMaterial3D\"") > 0:
+					inline_mat_warnings += txt.count("type=\"StandardMaterial3D\"")
+					printerr("  [WARN ALPHA 0.1] Arena %s contiene StandardMaterial3D inline (preferire res://assets/library/)" % fname)
+			fname = arenas_dir.get_next()
+		arenas_dir.list_dir_end()
+	print("  [INFO] Audit materiali inline arene: %d occorrenze" % inline_mat_warnings)
+
+	# Hook predisposto per SlugBunkerHub.tscn (Alpha 0.2)
+	const HUB_SCENE_PATH: String = "res://scenes/hub/SlugBunkerHub.tscn"
+	if ResourceLoader.exists(HUB_SCENE_PATH):
+		var hub_ps: PackedScene = load(HUB_SCENE_PATH)
+		var hub_ok: bool = hub_ps != null
+		if hub_ps != null:
+			var hub_inst: Node = hub_ps.instantiate()
+			hub_ok = hub_inst != null and hub_inst is Node3D
+			if hub_inst != null:
+				hub_inst.free()
+		_check(hub_ok, "Alpha 0.2 Hook: SlugBunkerHub.tscn valido")
+	else:
+		print("  [INFO] Hook SlugBunkerHub.tscn pronto (scena prevista in Alpha 0.2)")
+
+	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

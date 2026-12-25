@@ -10,6 +10,18 @@ const MAX_SHADOW_LIGHTS_SCENE: int = 1
 const MAX_FOG_DENSITY: float = 0.022
 const MAX_DIR_SHADOW_DIST: float = 48.0
 
+static func get_preset_max_shadow_lights(preset: String = "") -> int:
+	var p: String = preset.to_lower()
+	if p.is_empty() and has_class_gamestate():
+		p = str(GameState.graphics_preset).to_lower()
+	match p:
+		"high":
+			return 2
+		"ultra":
+			return 3
+		_:
+			return 1
+
 const ARENA_RENDER_PROFILES: Dictionary = {
 	"parcheggio_slug": {
 		"gi_mode": "lightmap",
@@ -342,6 +354,9 @@ static func configure_viewport(vp: Viewport) -> void:
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			"medium":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			"high":
+				vp.msaa_3d = Viewport.MSAA_4X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 			"ultra":
 				vp.msaa_3d = Viewport.MSAA_4X

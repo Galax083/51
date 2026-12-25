@@ -88,6 +88,7 @@ var _is_blocking: bool = false
 var _hit_flash: float = 0.0
 var _anim_time: float = 0.0
 var _clash_cooldown: float = 0.0
+var _ai: FighterUtilityAI = FighterUtilityAI.new()
 var _ai_decision_timer: float = 0.30
 var _ai_action: String = "approach"
 var _ai_combo_queue: Array[String] = []
@@ -95,24 +96,11 @@ var ai_difficulty: String = "normal"
 var player_slot: int = 1
 var control_scheme: String = "p1_default"
 
-const AI_DIFFICULTY_PROFILES: Dictionary = {
-	"easy": {"reaction_min": 0.42, "reaction_max": 0.68, "block_chance": 0.14, "combo_chance": 0.25, "jankie_chance": 0.30, "sub_chance": 0.0, "aggression": 0.45},
-	"normal": {"reaction_min": 0.26, "reaction_max": 0.44, "block_chance": 0.24, "combo_chance": 0.42, "jankie_chance": 0.55, "sub_chance": 0.08, "aggression": 0.65},
-	"hard": {"reaction_min": 0.18, "reaction_max": 0.30, "block_chance": 0.34, "combo_chance": 0.62, "jankie_chance": 0.78, "sub_chance": 0.22, "aggression": 0.82},
-	"master": {"reaction_min": 0.14, "reaction_max": 0.22, "block_chance": 0.44, "combo_chance": 0.78, "jankie_chance": 0.92, "sub_chance": 0.38, "aggression": 0.94},
-}
-const AI_ARCHETYPE_WEIGHTS: Dictionary = {
-	"nastysean": {"rush": 1.25, "zone": 0.75, "heavy": 1.0, "grab": 0.95},
-	"dazz": {"rush": 1.35, "zone": 0.80, "heavy": 0.85, "grab": 0.90},
-	"aledez": {"rush": 0.75, "zone": 1.40, "heavy": 0.85, "grab": 0.70},
-	"manuelito": {"rush": 0.85, "zone": 1.30, "heavy": 0.95, "grab": 1.05},
-	"sonny_sawjer": {"rush": 0.90, "zone": 0.70, "heavy": 1.30, "grab": 1.35},
-	"sansqlv": {"rush": 0.95, "zone": 0.85, "heavy": 1.25, "grab": 1.15},
-	"sansqlv_awakened": {"rush": 1.10, "zone": 1.05, "heavy": 1.35, "grab": 1.10},
-}
+const AI_DIFFICULTY_PROFILES: Dictionary = FighterUtilityAI.DIFFICULTY_PROFILES
+const AI_ARCHETYPE_WEIGHTS: Dictionary = FighterUtilityAI.ARCHETYPE_WEIGHTS
 
 func set_ai_difficulty(diff: String) -> void:
-	ai_difficulty = diff if AI_DIFFICULTY_PROFILES.has(diff) else "normal"
+	ai_difficulty = diff if FighterUtilityAI.DIFFICULTY_PROFILES.has(diff) else "normal"
 
 func configure_control(slot: int, scheme: String) -> void:
 	player_slot = clampi(slot, 1, 2)
@@ -1010,6 +998,8 @@ func perform_substitution() -> bool:
 	combo_sequence_changed.emit("SOSTITUZIONE (L1)!")
 	AudioManager.play_sfx("switch")
 	substitution_triggered.emit(self)
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").emit_substitution_triggered(fighter_id, player_slot)
 	return true
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1147,21 +1137,21 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 			"S": perform_special()
 		return
 
-	var prof: Dictionary = AI_DIFFICULTY_PROFILES.get(ai_difficulty, AI_DIFFICULTY_PROFILES["normal"])
+	var prof: Dictionary = FighterUtilityAI.get_profile(ai_difficulty)
 	if (sim.state == FighterSimulation.State.HITSTUN or sim.state == FighterSimulation.State.AIRBORNE_JUGGLED) and sim.sub_cd <= 0.0:
 		var sub_p: float = float(prof.get("sub_chance", 0.0))
 		if sub_p > 0.0 and randf() < sub_p * delta * 3.0:
 			perform_substitution()
 			return
 
-	_ai_decision_timer -= delta
-	if _ai_decision_timer <= 0.0:
-		_ai_decision_timer = randf_range(float(prof["reaction_min"]), float(prof["reaction_max"]))
-		_ai_action = _select_ai_utility_action(dist)
+	var armor_broken: bool = active_statuses.has("ARMOR_BREAK")
+	var opp_blocking: bool = opponent != null and opponent._is_blocking
+	if _ai.step(delta, ai_difficulty, fighter_id, dist, sim.sp, sim.jp, sim.max_jp, armor_broken, opp_blocking):
+		_ai_action = _ai.current_action
 		if _forms_list.size() > 1 and sim.hp < 520.0 and _form_index == 0 and randf() < 0.25 * float(prof["aggression"]):
 			cycle_form()
 
-	var want_block := _ai_action == "block" and not active_statuses.has("ARMOR_BREAK")
+	var want_block: bool = _ai_action == "block" and not armor_broken
 	if want_block:
 		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
@@ -1218,28 +1208,16 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 	_state = "run" if dir.length() > 0.1 else "idle"
 
 func _select_ai_utility_action(dist: float) -> String:
-	var prof: Dictionary = AI_DIFFICULTY_PROFILES.get(ai_difficulty, AI_DIFFICULTY_PROFILES["normal"])
-	var arch: Dictionary = AI_ARCHETYPE_WEIGHTS.get(fighter_id, {"rush": 1.0, "zone": 1.0, "heavy": 1.0, "grab": 1.0})
-	var agg: float = float(prof["aggression"])
-	var scores: Dictionary = {
-		"approach": (0.85 if dist > 2.8 else 0.15) * float(arch["rush"]) * agg,
-		"strafe": 0.35 + (0.25 if dist > 3.2 else 0.10) * float(arch["zone"]),
-		"light": (0.55 if dist <= 3.1 else 0.05) * float(arch["rush"]) * agg,
-		"combo": (0.65 * float(prof["combo_chance"]) if dist <= 3.0 else 0.02) * float(arch["rush"]),
-		"block": (0.65 * float(prof["block_chance"]) if (dist <= 3.6 and not active_statuses.has("ARMOR_BREAK")) else 0.0),
-		"special": (0.60 if (sim.sp >= 25.0 and dist < 4.8) else 0.0) * float(arch["zone"]),
-		"special_up": (0.72 if (sim.sp >= 35.0 and dist > 4.2) else 0.0) * float(arch["zone"]),
-		"guard_break": (0.78 if (opponent != null and opponent._is_blocking and dist < 3.4) else 0.0) * float(arch["grab"]),
-		"jankie": (1.15 * float(prof["jankie_chance"]) if (sim.jp >= sim.max_jp and dist < 5.6) else 0.0) * float(arch["heavy"]),
-	}
-	var best_action: String = "strafe"
-	var best_score: float = -1.0
-	for act_name in scores.keys():
-		var sc: float = float(scores[act_name]) * randf_range(0.72, 1.28)
-		if sc > best_score:
-			best_score = sc
-			best_action = String(act_name)
-	return best_action
+	return FighterUtilityAI.select_utility_action(
+		ai_difficulty,
+		fighter_id,
+		dist,
+		sim.sp,
+		sim.jp,
+		sim.max_jp,
+		active_statuses.has("ARMOR_BREAK"),
+		opponent != null and opponent._is_blocking
+	)
 
 func _is_airborne_for_attack() -> bool:
 	return not is_on_floor() and (global_position.y > 0.35 or absf(velocity.y) > 0.25)
@@ -1331,6 +1309,9 @@ func perform_jankie_link() -> MoveData:
 	jp_changed.emit(sim.jp, sim.max_jp)
 	sim.combo_seq.clear()
 	combo_sequence_changed.emit("JANKIE LINK: %s!" % md.move_name)
+	if has_node("/root/EventBus"):
+		var opp_id: String = opponent.fighter_id if opponent != null else ""
+		get_node("/root/EventBus").emit_jankie_link_started(fighter_id, opp_id)
 	_begin_move_data(md, true)
 	return md
 
@@ -1544,6 +1525,8 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 	var is_finisher := will_ko and (bool(mv.get("is_jankie_link", false)) or float(mv.get("dmg", 0.0)) >= 140.0 or sim.combo_hits_dealt >= 3)
 	victim.receive_damage(final_dmg, global_position, knock, launch_v, is_blocked, is_pull, hit_stun_s, block_stun_s, hard_kd)
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").emit_move_landed(fighter_id, victim.fighter_id, str(mv.get("id", "")), final_dmg, is_blocked, is_finisher)
 
 func receive_damage(
 	amount: float,
