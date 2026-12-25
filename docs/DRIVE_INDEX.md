@@ -3,7 +3,7 @@
 Ultimo controllo: 2026-12-25T03:45:00Z
 Root Folder ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`
 
-> Nota: `Preview/` (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`) è esclusa da download e ispezione dei `.zip`/vecchi doc (salvo lettura diretta dei documenti di versione `Bug e Miglioramenti Videogioco v*`).
+> Nota: Google Drive è usato **solo in lettura (`readonly`)** come fonte di design/roadmap/asset. `Preview/` (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`) contiene vecchie build archiviate + doc `v1.1`–`v1.3`; non scaricare mai gli `.zip`.
 
 ## Root (`The Slaughter~out!/`)
 | Nome | Tipo | ModifiedTime | ID | Note |
@@ -20,9 +20,9 @@ Root Folder ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`
 | `~ TOP SECRET BUNKER FILE (database personaggi)` | `folder` | `2026-12-24T13:41:00.286Z` | `1H-hMyWvceL7l82f3nS67oeNJCUL4WhG0` | **7 schede fighter Beta** |
 | `~ SLUG BUNKER PROTOCOL (Trama)` | `folder` | `2026-12-24T13:41:53.429Z` | `1bwqVdJwJdk692_cHXv7YFMWcVuCvxOZC` | Lore |
 | `~ SLAUGHTERHOUSE RESEARCH FILES (Social, Info, Merchandising) ` | `folder` | `2026-12-24T13:42:53.633Z` | `1KnI_ncuuRUpLROpqI_s1KtIGxydlyKQg` | Ricerca |
-| `Preview` | `folder` | `2026-12-24T18:47:25.508Z` | `1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB` | Build `.zip` + doc `v1.1`–`v1.3` |
-| `AGENT_RULES.md` | `text/markdown` | `2026-12-25T02:05:05.988Z` | `1EYhdmgVnhBp0SOnmX4tWwjXw4oR9j3eN` | Sincronizzato da `release_sync.py` |
-| `HANDOFF.md` | `text/markdown` | `2026-12-25T02:05:04.353Z` | `1qfkgFz7-StFbHCB7O69-0EGucBrRlNp_` | Sincronizzato da `release_sync.py` |
+| `Preview` | `folder` | `2026-12-24T18:47:25.508Z` | `1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB` | Vecchie build `.zip` + doc `v1.1`–`v1.3` |
+| `AGENT_RULES.md` | `text/markdown` | `2026-12-25T02:05:05.988Z` | `1EYhdmgVnhBp0SOnmX4tWwjXw4oR9j3eN` | Copia archiviata (attiva su GitHub) |
+| `HANDOFF.md` | `text/markdown` | `2026-12-25T02:05:04.353Z` | `1qfkgFz7-StFbHCB7O69-0EGucBrRlNp_` | Copia archiviata (attiva su GitHub) |
 | `Note AI` | `document` | `2026-12-25T01:19:08.879Z` | `1EKSVD6rK12C_OCuj9dC7U81WW3-ysNATxW4FoKQf_AM` | Prioritaria: perimetro Beta |
 | `Schizzo Schermata Iniziale.JPG` | `image/jpeg` | `2026-12-25T01:25:31.381Z` | `1GrYFhBXWFpWcCGQ6DlHWlWytXrVSRSDY` | Mockup schermata titolo |
 | `UrlDiscordUpdate.txt` | `text/plain` | `2026-12-25T01:25:44.788Z` | `1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p` | **RISERVATO** (solo `/tmp` runtime) |

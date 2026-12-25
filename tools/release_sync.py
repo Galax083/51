@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Automazione post-release per The Slaughter~out!? (Godot 4.8 + GitHub + Drive + Discord).
+"""Automazione post-release per The Slaughter~out!? (Godot 4.8 + GitHub Releases + Discord).
 
+Google Drive è usato SOLO in lettura (es. UrlDiscordUpdate.txt per il webhook Discord).
 Esempi:
-  python3 tools/release_sync.py --version 1.2 --build-src-zip --upload-drive --discord --git-push
   python3 tools/release_sync.py --version 1.3 --all --export-win
+  python3 tools/release_sync.py --version 1.3 --godot-check --git-push --github-release --discord
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
@@ -23,14 +23,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GODOT_BIN = Path.home() / "tools" / "godot" / "godot"
 
-# Google Drive IDs (The Slaughter~out!)
-DRIVE_PREVIEW_FOLDER_ID = "1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB"
-DRIVE_HANDOFF_FILE_ID = "1qfkgFz7-StFbHCB7O69-0EGucBrRlNp_"
-DRIVE_AGENT_RULES_FILE_ID = "1EYhdmgVnhBp0SOnmX4tWwjXw4oR9j3eN"
+# Google Drive ID (SOLO LETTURA) per il webhook Discord riservato
 DRIVE_DISCORD_URL_FILE_ID = "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"
-
-EXCLUDED_DIRS = {".git", ".godot", "builds", "__pycache__", ".venv", "venv"}
-EXCLUDED_EXTS = {".zip", ".tmp", ".swp"}
 
 
 def run(
@@ -127,114 +121,49 @@ def export_windows(version: str) -> Path:
     return zip_path
 
 
-def build_source_zip(version: str) -> Path:
-    zip_path = Path(tempfile.gettempdir()) / f"TheSlaughterOut_src_v{version}.zip"
-    if zip_path.exists():
-        zip_path.unlink()
-    count = 0
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for root, dirs, files in os.walk(REPO_ROOT):
-            dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_DIRS)
-            root_path = Path(root)
-            for fname in sorted(files):
-                fpath = root_path / fname
-                if fpath.suffix.lower() in EXCLUDED_EXTS:
-                    continue
-                rel = fpath.relative_to(REPO_ROOT)
-                zf.write(fpath, rel)
-                count += 1
-    print(
-        f"[OK] Archivio sorgenti creato: {zip_path} ({count} file, {zip_path.stat().st_size} bytes)"
-    )
-    return zip_path
-
-
-def list_preview_files() -> dict[str, str]:
-    res = run(
-        [
-            "gdrive",
-            "readonly",
-            "ls",
-            DRIVE_PREVIEW_FOLDER_ID,
-            "--max",
-            "0",
-            "--json",
-        ],
-        capture=True,
-    )
-    items = json.loads(res.stdout or "[]")
-    return {item["name"]: item["id"] for item in items if "name" in item and "id" in item}
-
-
-def upsert_preview_file(local_path: Path, existing: dict[str, str], mime: str) -> None:
-    name = local_path.name
-    if name in existing:
-        file_id = existing[name]
-        run(
-            [
-                "gdrive",
-                "mutate",
-                "update",
-                file_id,
-                str(local_path),
-                "--mime-type",
-                mime,
-            ]
+def git_push() -> None:
+    status = run(["git", "status", "--porcelain"], capture=True)
+    if status.stdout.strip():
+        raise SystemExit(
+            "Working tree non pulito: fai prima git commit e poi esegui --git-push."
         )
-        print(f"[OK] Drive Preview aggiornato in-place: {name} ({file_id})")
+    run(["git", "push", "origin", "HEAD"])
+    print("[OK] Push su origin completato.")
+
+
+def publish_github_release(version: str, win_zip: Path | None) -> None:
+    tag = f"v{version}"
+    notes_file = REPO_ROOT / "updates_discord.txt"
+    if win_zip is None:
+        candidate = REPO_ROOT / "builds" / f"TheSlaughterOut_Windows64_v{version}.zip"
+        if candidate.exists():
+            win_zip = candidate
+
+    exists = run(["gh", "release", "view", tag], capture=True, check=False).returncode == 0
+    if exists:
+        if notes_file.exists():
+            run(["gh", "release", "edit", tag, "--notes-file", str(notes_file)])
+        if win_zip and win_zip.exists():
+            run(["gh", "release", "upload", tag, str(win_zip), "--clobber"])
+        print(f"[OK] GitHub Release {tag} aggiornata.")
+        return
+
+    cmd = [
+        "gh",
+        "release",
+        "create",
+        tag,
+        "--title",
+        f"The Slaughter~out!? {tag}",
+    ]
+    if notes_file.exists():
+        cmd += ["--notes-file", str(notes_file)]
     else:
-        run(
-            [
-                "gdrive",
-                "mutate",
-                "upload",
-                str(local_path),
-                "--parent",
-                DRIVE_PREVIEW_FOLDER_ID,
-                "--mime-type",
-                mime,
-            ]
-        )
-        print(f"[OK] Drive Preview caricato nuovo file: {name}")
-
-
-def sync_drive(version: str, src_zip: Path | None, win_zip: Path | None) -> None:
-    handoff = REPO_ROOT / "docs" / "HANDOFF.md"
-    rules = REPO_ROOT / "docs" / "AGENT_RULES.md"
-    if handoff.exists():
-        run(
-            [
-                "gdrive",
-                "mutate",
-                "update",
-                DRIVE_HANDOFF_FILE_ID,
-                str(handoff),
-                "--mime-type",
-                "text/markdown",
-            ]
-        )
-    if rules.exists():
-        run(
-            [
-                "gdrive",
-                "mutate",
-                "update",
-                DRIVE_AGENT_RULES_FILE_ID,
-                str(rules),
-                "--mime-type",
-                "text/markdown",
-            ]
-        )
-
-    existing_preview = list_preview_files()
-    if src_zip and src_zip.exists():
-        upsert_preview_file(src_zip, existing_preview, "application/zip")
+        cmd += ["--generate-notes"]
     if win_zip and win_zip.exists():
-        upsert_preview_file(win_zip, existing_preview, "application/zip")
-    else:
-        local_win = REPO_ROOT / "builds" / f"TheSlaughterOut_Windows64_v{version}.zip"
-        if local_win.exists():
-            upsert_preview_file(local_win, existing_preview, "application/zip")
+        cmd.append(str(win_zip))
+    run(cmd)
+    print(f"[OK] GitHub Release {tag} pubblicata.")
 
 
 def chunk_discord_text(text: str, max_len: int = 1950) -> list[str]:
@@ -300,7 +229,7 @@ def send_discord_update() -> None:
             method="POST",
             headers={
                 "Content-Type": "application/json",
-                "User-Agent": "TheSlaughterOut-ReleaseSync/1.0",
+                "User-Agent": "TheSlaughterOut-ReleaseSync/1.1",
             },
         )
         try:
@@ -312,49 +241,35 @@ def send_discord_update() -> None:
         print(f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato.")
 
 
-def git_push() -> None:
-    status = run(["git", "status", "--porcelain"], capture=True)
-    if status.stdout.strip():
-        raise SystemExit(
-            "Working tree non pulito: fai prima git commit e poi esegui --git-push."
-        )
-    run(["git", "push", "origin", "HEAD"])
-    print("[OK] Push su origin completato.")
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Automazione rilascio The Slaughter~out!?")
-    parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 1.2)")
+    parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 1.3)")
     parser.add_argument("--godot-check", action="store_true", help="Esegue check headless Godot")
     parser.add_argument("--export-win", action="store_true", help="Esporta e zippa build Windows 64-bit")
-    parser.add_argument("--build-src-zip", action="store_true", help="Crea TheSlaughterOut_src_v<VER>.zip")
-    parser.add_argument("--upload-drive", action="store_true", help="Sincronizza Drive (Preview + HANDOFF + AGENT_RULES)")
-    parser.add_argument("--discord", action="store_true", help="Invia updates_discord.txt al webhook Discord")
     parser.add_argument("--git-push", action="store_true", help="Esegue git push su origin")
-    parser.add_argument("--all", action="store_true", help="Esegue check, src-zip, upload-drive, discord, git-push")
+    parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release con eventuale .zip Windows")
+    parser.add_argument("--discord", action="store_true", help="Invia updates_discord.txt al webhook Discord")
+    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, github-release e discord")
     args = parser.parse_args()
 
     ver = args.version.lstrip("vV")
     do_check = args.godot_check or args.all
-    do_src_zip = args.build_src_zip or args.all
-    do_drive = args.upload_drive or args.all
-    do_discord = args.discord or args.all
     do_push = args.git_push or args.all
+    do_gh_release = args.github_release or args.all
+    do_discord = args.discord or args.all
 
     if do_check:
         verify_godot()
     win_zip = export_windows(ver) if args.export_win else None
-    src_zip = build_source_zip(ver) if do_src_zip else None
-    if do_drive:
-        sync_drive(ver, src_zip, win_zip)
-    if do_discord:
-        send_discord_update()
     if do_push:
         git_push()
+    if do_gh_release:
+        publish_github_release(ver, win_zip)
+    if do_discord:
+        send_discord_update()
 
-    for tmp_zip in (src_zip, win_zip):
-        if tmp_zip and tmp_zip.exists() and str(tmp_zip).startswith(tempfile.gettempdir()):
-            tmp_zip.unlink()
+    if win_zip and win_zip.exists() and str(win_zip).startswith(tempfile.gettempdir()):
+        win_zip.unlink()
 
     print(f"[DONE] Release sync v{ver} completata.")
     return 0
