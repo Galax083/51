@@ -1,23 +1,22 @@
-🔥 **The Slaughter~out!? — Update v1.4 (Menu Pure Control, Roster Beta 7 Slot, Salvataggi & Impostazioni)** 🎮⚡
+⚔️ **The Slaughter~out!? — Update v1.5 (Core Combat Engine: 1000 HP, SP/JP, Frame Data & 15 Mosse!)** 🔥🎮
 
-Ciao ragazzi! Ecco la **v1.4 BETA** su **Godot 4.8 Forward+**: menu iniziale rifatto da zero, perimetro Beta pulito, impostazioni complete e salvataggi sicuri! 🚀
+Ciao ragazzi! Arriva la **v1.5 BETA** su **Godot 4.8 Forward+**: il cuore del sistema di combattimento dell'**Antico Torneo ShadowSlug** è stato completamente ricostruito! 💥
 
-### 🖥️ Menu Iniziale Leggero & Caricamento Asincrono
-- Schermata titolo convertita in **pure `Control` UI** (**zero `Node3D`** all'avvio e negli autoload): avvio istantaneo! Il turntable 3D è isolato nel `SubViewport` della modale Roster.
-- Aggiunto **caricamento asincrono dell'arena** (`load_threaded_request`) con barra di avanzamento e pulsante Annulla.
-- Perimetro Beta chiaro: attivi **Antico Torneo ShadowSlug (1v1)**, **Impostazioni**, **Album/Jukebox** e **`Id|me`**; bloccati in UI `01 ~Nuovo Mondo~`, `02 Story Mode`, `Minigame online` e `[Stanza Chiusa]`.
+### ❤️ Risorse Ufficiali: `1000 HP`, `SP` & `JP`
+- Vita base portata a **`1000 HP`**, barra **`SP` (`0–100`)** per le speciali direzionali (**`25 / 35 / 30 SP`**) e barra **`JP` (`0–100`)** per scatenare il **`Jankie Link`** (**`100 JP`**, ~**`260 HP`**!).
+- **`Final Bar (FP)`** predisposta in codice ma disabilitata nella Beta.
+- **Rimossi definitivamente** la vecchia Barra del Fumo e le Tacche Vibe (`ResourceMeterHook`).
 
-### 🥊 Roster Ufficiale Beta (7 Slot)
-- Roster e avversari bloccati esattamente ai **7 lottatori ufficiali**: **Nastysean**, **Sonny Sawjer**, **SansQlv**, **SansQlv (Risvegliato)** (slot autonomo!), **Aledez**, **DazZ** e **Manuelito El Cabron**!
-- **DazZ** entra nel torneo con moveset dedicato stile lupo/vortice (**`Fionda del Lupo`**, **`Morso Rotante`**, **`FRENESIA ALPHA`**) su rig provvisorio `nastysean.glb` (senza spiga, aura `#ff4d8d`) in attesa del `.glb` dedicato.
+### 📜 15 Mosse Ufficiali × 7 Lottatori Beta (`.tres` & Frame Data 60 FPS)
+- Nuove risorse data-driven **`MoveData`**, **`FighterData`** e **`StatModifier`** (`resources/fighters/*.tres`) con frame data reale (`startup`, `active`, `recovery`, `hit_stun`, `block_stun`, curve di velocità, knockback, launcher) e tutte le **15 mosse ufficiali** per **Nastysean**, **Sonny Sawjer**, **SansQlv**, **SansQlv (Risvegliato)**, **Aledez**, **DazZ** e **Manuelito El Cabron**!
+- **`StatModifier`** attivo: malus stamina di **Nastysean** mappato sul cooldown di **`L1` Sostituzione / Dash** (`+25%` / `+22%`), più predisposizione per gli accessori Armadio (**Trilly**, **Goccia di Mare**, **Jeff**).
 
-### ⚙️ Impostazioni Complete (4 Schede), Audio 5 Bus & Salvataggi Atomici
-- **Video:** preset (`Basso/Medio/Alto/Ultra`), risoluzione, Finestra/Senza bordi/Schermo intero, upscaling **FSR 2.2 / FSR 1.0 / Bilinear** + scala 3D, VSync, limite FPS, Auto-Cam, Outlines e Gore.
-- **Audio:** 5 bus `AudioServer` reali (**`Master`**, **`Music`**, **`SFX`**, **`Ambience`**, **`UI`**).
-- **Controlli:** preset Solo Tastiera, **deadzone stick**, **vibrazione gamepad**, **rimappatura tasti PC** + ripristino predefiniti.
-- **Accessibilità:** intensità **Screen-Shake (`0–100%`)** e **Riduci Flash / Lampi Visivi** su luci, hit-flash e scintille.
-- **Salvataggi atomici separati:** `user://settings.cfg` e `user://save_data.json` con `save_version`, scrittura `.tmp` + rename e migrazione automatica dal vecchio `save_profile.cfg`.
+### 🧠 Macchina a 10 Stati, Input Buffer & Bilanciamento
+- Nuova simulazione pura **`FighterSimulation`** (separata dal rendering con snapshot deterministico per il futuro online!).
+- Tutti i **10 stati ufficiali**: `Idle/Move`, `Dash`, `Attacking`, `Blocking (L2)`, `GuardBroken`, `Hitstun`, `Airborne/Juggled`, `Grabbed` (`GrabSocket` + collision exception), `Grounded/Wakeup` (con **i-frames**) e **`Substitution (L1)`** con teletrasporto alle spalle.
+- Aggiunti **Input Buffer**, **Hold Heavy (`RMB`/`△` tenuto → Guard Break)**, **Spazzata bassa** contro parata alta, **Damage & Gravity Scaling** anti-infinite e **Clash / Trade**!
+- **HUD 1v1** aggiornato (`1000 HP`, barre `SP`/`JP`, stato `L1` e movelist scrollabile delle **15 mosse** con frame data!).
 
 ### 📦 Download & Verifica
-- Codice sorgente & note su **GitHub Release `v1.4`** (`Galax083/51`) — la build Windows 64-bit `.zip` (`1.4.0.0`) è pronta per essere caricata manualmente tra gli allegati della release.
-- Verifica headless completa: **`0 errori`**! Prossima tappa: **`v1.5`**! 💥
+- Verifica headless completa: **`0 errori`**! Build Windows 64-bit **`TheSlaughterOut_Windows64_v1.5.zip`** (`1.5.0.0`) compilata in locale e allegata automaticamente su **GitHub Release `v1.5`** tramite CI!
+- Prossima tappa: **`v1.6`**! 🚀

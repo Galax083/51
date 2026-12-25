@@ -48,9 +48,14 @@ var _dropped_weapons: Array[RigidBody3D] = []
 
 var _p_hp_bar: UiThemeFactory.SegmentedBar
 var _e_hp_bar: UiThemeFactory.SegmentedBar
-var _p_super_bar: UiThemeFactory.SegmentedBar
-var _p_rage_bar: UiThemeFactory.SegmentedBar
-var _e_rage_bar: UiThemeFactory.SegmentedBar
+var _p_hp_lbl: Label
+var _e_hp_lbl: Label
+var _p_sp_bar: UiThemeFactory.SegmentedBar
+var _e_sp_bar: UiThemeFactory.SegmentedBar
+var _p_jp_bar: UiThemeFactory.SegmentedBar
+var _e_jp_bar: UiThemeFactory.SegmentedBar
+var _p_sub_lbl: Label
+var _e_sub_lbl: Label
 var _p_info_lbl: Label
 var _e_info_lbl: Label
 var _p_status_lbl: Label
@@ -75,7 +80,7 @@ func _ready() -> void:
 	var match_cfg := GameState.pending_match
 	var p_id := str(match_cfg.get("player_id", "nastysean"))
 	var p_form := str(match_cfg.get("form_id", ""))
-	var e_id := str(match_cfg.get("opponent_id", "vecchio_mihay"))
+	var e_id := str(match_cfg.get("opponent_id", "sonny_sawjer"))
 	var arena_id := str(match_cfg.get("arena_id", "owl_cave_arena"))
 
 	RenderPipeline2026.configure_viewport(get_viewport())
@@ -139,9 +144,17 @@ func _ready() -> void:
 	_player_fighter.opponent = _enemy_fighter
 	_enemy_fighter.opponent = _player_fighter
 
-	_player_fighter.hp_changed.connect(func(hp: float, mx: float): _p_hp_bar.ratio = hp / maxf(1.0, mx))
-	_player_fighter.super_cd_changed.connect(func(r: float): _p_super_bar.ratio = r)
-	_player_fighter.rage_changed.connect(func(rg: float): _p_rage_bar.ratio = rg / FighterActor.MAX_RAGE)
+	_player_fighter.hp_changed.connect(func(hp_v: float, mx: float):
+		_p_hp_bar.ratio = hp_v / maxf(1.0, mx)
+		if _p_hp_lbl: _p_hp_lbl.text = "%d / %d HP" % [int(roundf(hp_v)), int(roundf(mx))]
+	)
+	_player_fighter.sp_changed.connect(func(sp_v: float, mx: float): _p_sp_bar.ratio = sp_v / maxf(1.0, mx))
+	_player_fighter.jp_changed.connect(func(jp_v: float, mx: float): _p_jp_bar.ratio = jp_v / maxf(1.0, mx))
+	_player_fighter.sub_cd_changed.connect(func(r: float):
+		if _p_sub_lbl:
+			_p_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
+			_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if r >= 0.99 else UiThemeFactory.COL_MUTED)
+	)
 	_player_fighter.combo_sequence_changed.connect(func(txt: String): _p_chain_lbl.text = txt)
 	_player_fighter.statuses_changed.connect(func(st: Array): _update_status_label(_p_status_lbl, st))
 	_player_fighter.form_changed.connect(func(_fl: String):
@@ -151,8 +164,17 @@ func _ready() -> void:
 	)
 	_connect_fighter_vfx(_player_fighter)
 
-	_enemy_fighter.hp_changed.connect(func(hp: float, mx: float): _e_hp_bar.ratio = hp / maxf(1.0, mx))
-	_enemy_fighter.rage_changed.connect(func(rg: float): _e_rage_bar.ratio = rg / FighterActor.MAX_RAGE)
+	_enemy_fighter.hp_changed.connect(func(hp_v: float, mx: float):
+		_e_hp_bar.ratio = hp_v / maxf(1.0, mx)
+		if _e_hp_lbl: _e_hp_lbl.text = "%d / %d HP" % [int(roundf(hp_v)), int(roundf(mx))]
+	)
+	_enemy_fighter.sp_changed.connect(func(sp_v: float, mx: float): _e_sp_bar.ratio = sp_v / maxf(1.0, mx))
+	_enemy_fighter.jp_changed.connect(func(jp_v: float, mx: float): _e_jp_bar.ratio = jp_v / maxf(1.0, mx))
+	_enemy_fighter.sub_cd_changed.connect(func(r: float):
+		if _e_sub_lbl:
+			_e_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
+			_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if r >= 0.99 else UiThemeFactory.COL_MUTED)
+	)
 	_enemy_fighter.statuses_changed.connect(func(st: Array): _update_status_label(_e_status_lbl, st))
 	_enemy_fighter.form_changed.connect(func(_fl: String): _update_name_labels())
 	_connect_fighter_vfx(_enemy_fighter)
@@ -172,6 +194,8 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 	f.knocked_out.connect(_on_fighter_ko)
 	f.weapon_dropped.connect(_on_weapon_dropped)
 	f.substitution_triggered.connect(_on_substitution_triggered)
+	f.guard_broken.connect(_on_guard_broken)
+	f.clash_occurred.connect(_on_clash_occurred)
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
@@ -216,33 +240,47 @@ func _build_hud(arena_id: String) -> void:
 	p_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p_col.add_theme_constant_override("separation", 5)
 	p_card.add_child(p_col)
+	var p_head_row := HBoxContainer.new()
+	p_col.add_child(p_head_row)
 	_p_info_lbl = Label.new()
+	_p_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_p_info_lbl.add_theme_font_size_override("font_size", 14)
 	_p_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-	p_col.add_child(_p_info_lbl)
+	p_head_row.add_child(_p_info_lbl)
+	_p_hp_lbl = Label.new()
+	_p_hp_lbl.text = "1000 / 1000 HP"
+	_p_hp_lbl.add_theme_font_size_override("font_size", 12)
+	_p_hp_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	p_head_row.add_child(_p_hp_lbl)
+
 	_p_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_ACCENT, Vector2(0, 20))
 	_p_hp_bar.ratio = 1.0
 	p_col.add_child(_p_hp_bar)
 
 	var p_sub := HBoxContainer.new()
-	p_sub.add_theme_constant_override("separation", 10)
+	p_sub.add_theme_constant_override("separation", 8)
 	p_col.add_child(p_sub)
-	var sup_tag := Label.new()
-	sup_tag.text = "SUPER"
-	sup_tag.add_theme_font_size_override("font_size", 10)
-	sup_tag.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-	p_sub.add_child(sup_tag)
-	_p_super_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(124, 9))
-	_p_super_bar.ratio = 1.0
-	p_sub.add_child(_p_super_bar)
-	var rg_tag := Label.new()
-	rg_tag.text = "RAGE"
-	rg_tag.add_theme_font_size_override("font_size", 10)
-	rg_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
-	p_sub.add_child(rg_tag)
-	_p_rage_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(124, 9))
-	_p_rage_bar.ratio = 0.0
-	p_sub.add_child(_p_rage_bar)
+	var sp_tag := Label.new()
+	sp_tag.text = "SP"
+	sp_tag.add_theme_font_size_override("font_size", 10)
+	sp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	p_sub.add_child(sp_tag)
+	_p_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(106, 9))
+	_p_sp_bar.ratio = 0.0
+	p_sub.add_child(_p_sp_bar)
+	var jp_tag := Label.new()
+	jp_tag.text = "JP"
+	jp_tag.add_theme_font_size_override("font_size", 10)
+	jp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	p_sub.add_child(jp_tag)
+	_p_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(106, 9))
+	_p_jp_bar.ratio = 0.0
+	p_sub.add_child(_p_jp_bar)
+	_p_sub_lbl = Label.new()
+	_p_sub_lbl.text = "L1 PRONTA"
+	_p_sub_lbl.add_theme_font_size_override("font_size", 10)
+	_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	p_sub.add_child(_p_sub_lbl)
 
 	_p_status_lbl = Label.new()
 	_p_status_lbl.add_theme_font_size_override("font_size", 11)
@@ -278,26 +316,48 @@ func _build_hud(arena_id: String) -> void:
 	e_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	e_col.add_theme_constant_override("separation", 5)
 	e_card.add_child(e_col)
+	var e_head_row := HBoxContainer.new()
+	e_col.add_child(e_head_row)
+	_e_hp_lbl = Label.new()
+	_e_hp_lbl.text = "1000 / 1000 HP"
+	_e_hp_lbl.add_theme_font_size_override("font_size", 12)
+	_e_hp_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	e_head_row.add_child(_e_hp_lbl)
 	_e_info_lbl = Label.new()
+	_e_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_e_info_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_e_info_lbl.add_theme_font_size_override("font_size", 14)
 	_e_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-	e_col.add_child(_e_info_lbl)
+	e_head_row.add_child(_e_info_lbl)
+
 	_e_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_DANGER, Vector2(0, 20))
 	_e_hp_bar.ratio = 1.0
 	e_col.add_child(_e_hp_bar)
 	var e_sub := HBoxContainer.new()
 	e_sub.alignment = BoxContainer.ALIGNMENT_END
-	e_sub.add_theme_constant_override("separation", 10)
+	e_sub.add_theme_constant_override("separation", 8)
 	e_col.add_child(e_sub)
-	var erg_tag := Label.new()
-	erg_tag.text = "RAGE"
-	erg_tag.add_theme_font_size_override("font_size", 10)
-	erg_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
-	e_sub.add_child(erg_tag)
-	_e_rage_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(150, 9))
-	_e_rage_bar.ratio = 0.0
-	e_sub.add_child(_e_rage_bar)
+	_e_sub_lbl = Label.new()
+	_e_sub_lbl.text = "L1 PRONTA"
+	_e_sub_lbl.add_theme_font_size_override("font_size", 10)
+	_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	e_sub.add_child(_e_sub_lbl)
+	var esp_tag := Label.new()
+	esp_tag.text = "SP"
+	esp_tag.add_theme_font_size_override("font_size", 10)
+	esp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	e_sub.add_child(esp_tag)
+	_e_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(106, 9))
+	_e_sp_bar.ratio = 0.0
+	e_sub.add_child(_e_sp_bar)
+	var ejp_tag := Label.new()
+	ejp_tag.text = "JP"
+	ejp_tag.add_theme_font_size_override("font_size", 10)
+	ejp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	e_sub.add_child(ejp_tag)
+	_e_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(106, 9))
+	_e_jp_bar.ratio = 0.0
+	e_sub.add_child(_e_jp_bar)
 	_e_status_lbl = Label.new()
 	_e_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_e_status_lbl.add_theme_font_size_override("font_size", 11)
@@ -347,19 +407,24 @@ func _build_hud(arena_id: String) -> void:
 
 	_movelist_panel = PanelContainer.new()
 	_movelist_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	_movelist_panel.offset_left = -410
+	_movelist_panel.offset_left = -460
 	_movelist_panel.offset_right = -22
-	_movelist_panel.offset_top = -196
-	_movelist_panel.offset_bottom = 196
+	_movelist_panel.offset_top = -250
+	_movelist_panel.offset_bottom = 250
 	_movelist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
 	_movelist_panel.visible = false
 	root.add_child(_movelist_panel)
 	UiThemeFactory.add_corner_brackets(_movelist_panel, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
+	var mv_scroll := ScrollContainer.new()
+	mv_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mv_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_movelist_panel.add_child(mv_scroll)
 	_movelist_body = Label.new()
-	_movelist_body.add_theme_font_size_override("font_size", 13)
+	_movelist_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_movelist_body.add_theme_font_size_override("font_size", 12)
 	_movelist_body.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_movelist_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_movelist_panel.add_child(_movelist_body)
+	mv_scroll.add_child(_movelist_body)
 
 	var arena_info := GameDatabase.get_arena(arena_id)
 	_arena_name_cached = str(arena_info.get("name", "ARENA"))
@@ -414,7 +479,7 @@ func _build_hud(arena_id: String) -> void:
 func _refresh_controls_and_movelist() -> void:
 	if _controls_bar:
 		_controls_bar.text = InputPromptManager.format_tokens(
-			"%s  •  {MOVE} Muovi  {LIGHT} Legg  {HEAVY} Pes  {SUBSTITUTION} Sost  {SPECIAL} Spec/JL  {GRAB} Presa  {BLOCK} Parata  {DASH} Dash  {CAM_HOLD} Cam  {MOVELIST} Mosse" % _arena_name_cached
+			"%s  •  {MOVE} Muovi  {LIGHT} Legg  {HEAVY} Pes(Ten=GB)  {SUBSTITUTION} Sost(L1)  {SPECIAL} Spec/JL  {GRAB} Presa  {BLOCK} Parata  {DASH} Dash  {MOVELIST} 15 Mosse" % _arena_name_cached
 		)
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()])
@@ -424,25 +489,41 @@ func _refresh_movelist_text() -> void:
 	if _movelist_body == null or _player_fighter == null:
 		return
 	var ms := _player_fighter.moveset
-	var btns: Dictionary = ms.get("buttons", {})
-	var combos: Dictionary = ms.get("combos", {})
+	var fd: FighterData = _player_fighter.fighter_data
 	var lines: Array[String] = []
-	lines.append("LISTA MOSSE — %s [%s]" % [_player_fighter.fighter_id.to_upper(), _player_fighter.get_form_label()])
+	lines.append("15 MOSSE — %s [%s]" % [_player_fighter.fighter_id.to_upper(), _player_fighter.get_form_label()])
 	lines.append("%s  •  %s" % [str(ms.get("archetype", "")), InputPromptManager.get_device_label()])
-	lines.append("────────────────────────────")
-	lines.append(InputPromptManager.format_tokens("1 {LIGHT}: %s" % str(btns.get("1", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("2 {HEAVY}: %s" % str(btns.get("2", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("3 {SUBSTITUTION}: %s (Sostituzione in hit)" % str(btns.get("3", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("4 {SPECIAL}: %s (Jankie Link in Rage)" % str(btns.get("4", {}).get("name", "-"))))
+	var eff_mod := _player_fighter.get_effective_stat_modifier()
+	if not eff_mod.label.is_empty():
+		lines.append("MOD: %s" % eff_mod.label)
+	lines.append("──────────────────────────────")
+	if fd != null and not fd.moves.is_empty():
+		lines.append("1000 HP • SP 0-100 • JP 0-100 (S/A/R frame)")
+		for mv in fd.moves:
+			if mv == null:
+				continue
+			var tag := ""
+			if mv.sp_cost > 0.0:
+				tag = " [%d SP]" % int(mv.sp_cost)
+			elif mv.jp_cost > 0.0:
+				tag = " [%d JP]" % int(mv.jp_cost)
+			var flags := ""
+			if mv.breaks_guard: flags += " GB"
+			if mv.hits_low: flags += " LOW"
+			if mv.launch_velocity > 0.0: flags += " LAUNCH"
+			lines.append("%02d. %s — %s%s%s (%d/%d/%df)" % [
+				mv.slot_index, mv.input_notation, mv.move_name, tag, flags,
+				mv.startup_frames, mv.active_frames, mv.recovery_frames
+			])
+	else:
+		var btns: Dictionary = ms.get("buttons", {})
+		lines.append("1 {LIGHT}: %s" % str(btns.get("1", {}).get("name", "-")))
+		lines.append("2 {HEAVY}: %s" % str(btns.get("2", {}).get("name", "-")))
+		lines.append("3 {SUBSTITUTION}: Sostituzione L1")
+		lines.append("4 {SPECIAL}: %s" % str(btns.get("4", {}).get("name", "-")))
 	lines.append("")
-	lines.append("COMBO:")
-	for k in combos.keys():
-		lines.append("  %s → %s" % [str(k), str(combos[k].get("name", ""))])
-	lines.append("")
-	lines.append(InputPromptManager.format_tokens("PRESA {GRAB}: %s" % str(ms.get("grab", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("SUPER / JL {SUPER}: %s" % str(ms.get("super", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("PARATA {BLOCK}  •  DASH {DASH}  •  {CAM_HOLD}"))
-	_movelist_body.text = "\n".join(lines)
+	lines.append("PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}")
+	_movelist_body.text = InputPromptManager.format_tokens("\n".join(lines))
 
 func _update_status_label(lbl: Label, statuses: Array) -> void:
 	if lbl == null:
@@ -518,6 +599,23 @@ func _on_substitution_triggered(actor: FighterActor) -> void:
 	_spawn_burst(actor.global_position + Vector3(0, 1.0, 0), Color("#b0f0ff"), 12)
 	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), Color("#5ce1ff"), 2.4)
 	_flash_banner("SOSTITUZIONE!", 0.45)
+
+func _on_guard_broken(victim: FighterActor) -> void:
+	_spawn_burst(victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"), 16)
+	_spawn_popup(victim.global_position + Vector3(0, 0.5, 0), "GUARD BREAK!", Color("#ffb833"))
+	_shake_strength = maxf(_shake_strength, 0.35)
+	_hitstop_timer = 0.09
+	_flash_banner("GUARD BREAK!", 0.65)
+	AudioManager.play_sfx("slam")
+
+func _on_clash_occurred(_a: FighterActor, _b: FighterActor, midpoint: Vector3) -> void:
+	_spawn_burst(midpoint, Color("#5ce1ff"), 18)
+	_spawn_ring_vfx(midpoint, Color("#5ce1ff"), 2.8)
+	_spawn_popup(midpoint, "CLASH!", Color("#5ce1ff"))
+	_shake_strength = maxf(_shake_strength, 0.30)
+	_hitstop_timer = 0.08
+	_flash_banner("CLASH!", 0.50)
+	AudioManager.play_sfx("switch")
 
 func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	var trail_col: Color = mv.get("trail", Color.WHITE)
@@ -621,10 +719,9 @@ func _on_status_tick(victim: FighterActor, dmg: float, status_id: String) -> voi
 
 func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float, mv: Dictionary, is_blocked: bool, is_finisher: bool, applied_status: String) -> void:
 	var pos := victim.global_position + Vector3(0, 1.15, 0)
-	var base_dmg := float(mv.get("dmg", 7.0))
-	var is_heavy := base_dmg >= 14.0
-	var an := str(mv.get("anim", ""))
-	var is_super := an == "super_art" or an == "overdrive_pose"
+	var base_dmg := float(mv.get("dmg", 80.0))
+	var is_heavy := base_dmg >= 110.0
+	var is_super := bool(mv.get("is_jankie_link", false)) or base_dmg >= 200.0
 	_shake_strength = maxf(_shake_strength, 0.46 if (is_finisher or is_super) else (0.22 if is_heavy else 0.10))
 	_hitstop_timer = 0.15 if (is_finisher or is_super) else (0.065 if is_heavy else 0.030)
 

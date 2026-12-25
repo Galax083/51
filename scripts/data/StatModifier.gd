@@ -1,0 +1,74 @@
+class_name StatModifier
+extends Resource
+
+## Modificatore dati per tradurre bonus/malus dal Database personaggi e dall'Armadio
+## (es. malus stamina di Nastysean mappato sul cooldown L1/Dash, Trilly +15% Vel, Goccia di Mare +7% SP/JP).
+
+@export var modifier_id: String = ""
+@export var label: String = ""
+@export var source: String = "database"
+@export var move_speed_mult: float = 1.0
+@export var atk_mult: float = 1.0
+@export var def_mult: float = 1.0
+@export var sp_gain_mult: float = 1.0
+@export var jp_gain_mult: float = 1.0
+@export var sub_cooldown_mult: float = 1.0
+@export var dash_cooldown_mult: float = 1.0
+
+static func compose(mods: Array[StatModifier]) -> StatModifier:
+	var out := StatModifier.new()
+	out.modifier_id = "composed"
+	out.source = "composed"
+	var labels: Array[String] = []
+	for m in mods:
+		if m == null:
+			continue
+		out.move_speed_mult *= m.move_speed_mult
+		out.atk_mult *= m.atk_mult
+		out.def_mult *= m.def_mult
+		out.sp_gain_mult *= m.sp_gain_mult
+		out.jp_gain_mult *= m.jp_gain_mult
+		out.sub_cooldown_mult *= m.sub_cooldown_mult
+		out.dash_cooldown_mult *= m.dash_cooldown_mult
+		if not m.label.is_empty():
+			labels.append(m.label)
+	out.move_speed_mult = clampf(out.move_speed_mult, 0.4, 2.5)
+	out.atk_mult = clampf(out.atk_mult, 0.4, 2.5)
+	out.def_mult = clampf(out.def_mult, 0.4, 2.5)
+	out.sp_gain_mult = clampf(out.sp_gain_mult, 0.4, 2.5)
+	out.jp_gain_mult = clampf(out.jp_gain_mult, 0.4, 2.5)
+	out.sub_cooldown_mult = clampf(out.sub_cooldown_mult, 0.4, 2.5)
+	out.dash_cooldown_mult = clampf(out.dash_cooldown_mult, 0.4, 2.5)
+	out.label = " • ".join(labels)
+	return out
+
+static func make_nastysean_stamina_malus() -> StatModifier:
+	var m := StatModifier.new()
+	m.modifier_id = "nastysean_stamina_malus"
+	m.label = "Malus Stamina (+25% CD L1/Dash)"
+	m.source = "database"
+	m.sub_cooldown_mult = 1.25
+	m.dash_cooldown_mult = 1.22
+	return m
+
+static func make_wardrobe_accessory(acc_id: String) -> StatModifier:
+	var m := StatModifier.new()
+	m.source = "wardrobe"
+	match acc_id.to_lower():
+		"trilly":
+			m.modifier_id = "trilly"
+			m.label = "Trilly (+15% Vel)"
+			m.move_speed_mult = 1.15
+		"goccia_di_mare":
+			m.modifier_id = "goccia_di_mare"
+			m.label = "Goccia di Mare (+7% SP/JP)"
+			m.sp_gain_mult = 1.07
+			m.jp_gain_mult = 1.07
+		"jeff":
+			m.modifier_id = "jeff"
+			m.label = "Jeff (Borraccia)"
+			m.def_mult = 1.05
+		_:
+			m.modifier_id = "neutral"
+			m.label = ""
+	return m

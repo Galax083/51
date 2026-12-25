@@ -7,14 +7,110 @@ extends RefCounted
 ## UNLOCKABLE_COMBOS sbloccabile con Punti Combo in Story Mode e ~Nuovo Mondo~.
 
 const STATUS_META: Dictionary = {
-	"BLEED": {"label": "SANGUINAMENTO", "short": "BLEED", "color": Color("#ff2442"), "dur": 4.2, "tick_dmg": 3.2, "tick_int": 0.75},
-	"BURN": {"label": "USTIONE PLASMA", "short": "BURN", "color": Color("#ff7b1c"), "dur": 3.5, "tick_dmg": 4.0, "tick_int": 0.68},
+	"BLEED": {"label": "SANGUINAMENTO", "short": "BLEED", "color": Color("#ff2442"), "dur": 4.2, "tick_dmg": 28.0, "tick_int": 0.75},
+	"BURN": {"label": "USTIONE PLASMA", "short": "BURN", "color": Color("#ff7b1c"), "dur": 3.5, "tick_dmg": 35.0, "tick_int": 0.68},
 	"SHOCK": {"label": "SHOCK ELETTRICO", "short": "SHOCK", "color": Color("#5ce1ff"), "dur": 3.0, "slow": 0.62},
 	"CURSE": {"label": "MALEDIZIONE", "short": "CURSE", "color": Color("#b466ff"), "dur": 4.8, "dmg_taken_mult": 1.30},
 	"ARMOR_BREAK": {"label": "GUARDIA SPEZZATA", "short": "BREAK", "color": Color("#ffb833"), "dur": 2.6, "no_block": true},
-	"POISON": {"label": "SPORE TOSSICHE", "short": "POISON", "color": Color("#52ff4d"), "dur": 4.5, "tick_dmg": 2.6, "tick_int": 0.8, "atk_mult": 0.78},
+	"POISON": {"label": "SPORE TOSSICHE", "short": "POISON", "color": Color("#52ff4d"), "dur": 4.5, "tick_dmg": 24.0, "tick_int": 0.8, "atk_mult": 0.78},
 	"STUN": {"label": "STORDITO", "short": "STUN", "color": Color("#fff066"), "dur": 1.15, "locked": true},
 }
+
+const FIGHTER_RES_DIR := "res://resources/fighters/"
+static var _fighter_data_cache: Dictionary = {}
+
+static func get_fighter_data(fighter_id: String) -> FighterData:
+	if _fighter_data_cache.has(fighter_id):
+		return _fighter_data_cache[fighter_id]
+	var path := FIGHTER_RES_DIR + fighter_id + ".tres"
+	if not ResourceLoader.exists(path):
+		return null
+	var res := load(path) as FighterData
+	if res != null:
+		_fighter_data_cache[fighter_id] = res
+	return res
+
+static func _build_moveset_from_fighter_data(fd: FighterData, form_id: String) -> Dictionary:
+	var move_by_id: Dictionary = {}
+	for mv in fd.moves:
+		if mv != null:
+			move_by_id[mv.move_id] = mv
+	var m1: Dictionary = (move_by_id.get("m01_light_combo") as MoveData).to_dict() if move_by_id.has("m01_light_combo") else {}
+	var m2: Dictionary = (move_by_id.get("m02_heavy_combo") as MoveData).to_dict() if move_by_id.has("m02_heavy_combo") else {}
+	var m3: Dictionary = (move_by_id.get("m03_launcher") as MoveData).to_dict() if move_by_id.has("m03_launcher") else {}
+	var m4: Dictionary = (move_by_id.get("m04_guard_breaker") as MoveData).to_dict() if move_by_id.has("m04_guard_breaker") else {}
+	var m11: Dictionary = (move_by_id.get("m11_special_neutral") as MoveData).to_dict() if move_by_id.has("m11_special_neutral") else {}
+	var m12: Dictionary = (move_by_id.get("m12_special_offensive") as MoveData).to_dict() if move_by_id.has("m12_special_offensive") else {}
+	var m13: Dictionary = (move_by_id.get("m13_special_tactical") as MoveData).to_dict() if move_by_id.has("m13_special_tactical") else {}
+	var m14: Dictionary = (move_by_id.get("m14_jankie_link") as MoveData).to_dict() if move_by_id.has("m14_jankie_link") else {}
+
+	var grab_mv := _mv("Presa Ravvicinata", 135.0, 2.95, 0.50, 0.14, 4.8, 11.5, "grab_throw", fd.accent_color, {"kind": "grab", "launch": 4.2, "breaks_guard": true})
+	grab_mv["move_id"] = "grab_base"
+	grab_mv["startup_frames"] = 7
+	grab_mv["active_frames"] = 7
+	grab_mv["recovery_frames"] = 16
+	grab_mv["hit_stun_frames"] = 26
+	grab_mv["block_stun_frames"] = 12
+	grab_mv["sp_gain"] = 12.0
+	grab_mv["jp_gain"] = 12.0
+
+	var mod := fd.get_effective_modifier()
+	var passive := mod.label if not mod.label.is_empty() else "1000 HP • Barre SP (25/35/30) & JP (100 Jankie Link)"
+
+	var m := {
+		"fighter_data": fd,
+		"moves_15": fd.moves,
+		"move_by_id": move_by_id,
+		"idle_style": fd.idle_style,
+		"archetype": fd.archetype,
+		"passive_label": passive,
+		"weapon_id": fd.weapon_id,
+		"accent": fd.accent_color,
+		"buttons": {
+			"1": m1,
+			"2": m2,
+			"3": m13,
+			"4": m11,
+		},
+		"combos": {
+			"1-1-1": m1,
+			"1-1-2": m3,
+			"1-2-2": m4,
+			"2-2-2": m2,
+			"4-UP": m12,
+		},
+		"grab": grab_mv,
+		"super": m14,
+	}
+
+	match form_id:
+		"nasty_katana_grip":
+			m["idle_style"] = "samurai"
+			m["archetype"] = "SAMURAI BOOSHIDO"
+			m["weapon_id"] = "katana_shadow"
+		"sansqlv_shadow_grip":
+			m["idle_style"] = "boxer"
+			m["archetype"] = "STANCE SHADOW"
+		"sansqlv_katana_grip":
+			m["idle_style"] = "samurai"
+			m["archetype"] = "STANCE KATANA"
+			m["weapon_id"] = "katana_shadow"
+		"aledez_shadow_grip":
+			m["archetype"] = "STANCE SHADOW"
+		"aledez_katana_grip":
+			m["idle_style"] = "samurai"
+			m["archetype"] = "STANCE SAMURAI"
+			m["weapon_id"] = "katana_shadow"
+		"aledez_demon":
+			m["archetype"] = "RISVEGLIO DEMONE"
+		"manuelito_demon":
+			m["archetype"] = "FORMA DEMONIACA"
+		"sonny_risveglio":
+			m["archetype"] = "RISVEGLIO TENTACOLARE"
+		"sonny_final":
+			m["archetype"] = "STADIO FINALE BIOMECCANICO"
+
+	return m
 
 static func _mv(
 	move_name: String,
@@ -55,6 +151,9 @@ static func _mv(
 	}
 
 static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
+	var fd := get_fighter_data(fighter_id)
+	if fd != null:
+		return _build_moveset_from_fighter_data(fd, form_id)
 	if fighter_id == "sansqlv_awakened":
 		return get_moveset("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
 	var m: Dictionary

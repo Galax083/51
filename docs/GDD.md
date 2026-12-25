@@ -33,7 +33,7 @@
 
 ## 3. Hook Architetturale, Input Adattivi & Roster Futuro
 
-- **Risorsa Fumo / Vibe:** isolata in `res://scripts/data/ResourceMeterHook.gd` (in attesa di redesign).
+- **Sistema Risorse Combattimento (v1.5):** `1000 HP` base, barre **`SP` (`0–100`)** per speciali direzionali (`25 / 35 / 30 SP`) e **`JP` (`0–100`)** per *Jankie Link* (`100 JP` ~`260 HP`). **`Final Bar (FP)`** predisposta con `enabled = false` per la Beta. Risorsa Fumo/Vibe (`ResourceMeterHook`) rimossa definitivamente.
 - **Input Adattivi:** `res://scripts/ui/InputPromptManager.gd` adatta automaticamente i glifi tra Tastiera/Mouse, PlayStation, Xbox, Switch e Gamepad generico.
 - **Slaughter-boy futuri:** `slaughter_05`, `slaughter_06`, `slaughter_07` riservati.
 - **Sonny Sawjer:** forma alternativa di Nastysean selezionabile solo fuori dal Prologo.

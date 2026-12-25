@@ -36,6 +36,7 @@ const ROSTER_ORDER: Array[String] = [
 const CHARACTERS: Dictionary = {
 	"nastysean": {
 		"id": "nastysean",
+		"character_uid": "15120031570",
 		"name": "Nastysean",
 		"slot_key": "1",
 		"role": "Rushdown / Agile",
@@ -45,7 +46,7 @@ const CHARACTERS: Dictionary = {
 		"ability_name": "Scatto & Salto Acrobatico",
 		"ability_hint": "{JUMP} Salto • {LIGHT} Combo • {HEAVY} Heavy",
 		"signature_move": "Splitter Kick / Dragon Uppercut",
-		"bio": "Rapper agile in cargo arancioni con spiga di grano in bocca. Nel Bunker Slug copre le piattaforme più alte. (La sua risorsa Fumo/Vibe è in fase di redesign.)",
+		"bio": "Rapper agile in cargo arancioni con spiga di grano in bocca. Nel Bunker Slug copre le piattaforme più alte.",
 		"fighting_styles": [
 			"Rufy (One Piece)",
 			"Karate Stile Mishima (Mishima-ryu Karate)",
@@ -80,6 +81,7 @@ const CHARACTERS: Dictionary = {
 	},
 	"sansqlv": {
 		"id": "sansqlv",
+		"character_uid": "29040073754",
 		"name": "SansQlv",
 		"slot_key": "2",
 		"role": "Heavy Grappler / Tank",
@@ -121,6 +123,7 @@ const CHARACTERS: Dictionary = {
 			},
 			{
 				"id": "sansqlv_awakened",
+		"character_uid": "29040073757",
 				"name": "SansQlv (Risvegliato / Marchiato)",
 				"tag": "RISVEGLIO",
 				"styles": ["Stile Kimimaro (Naruto)", "Stile Demone", "Street Brawling & CQC", "Stile Samurai booshido"],
@@ -136,6 +139,7 @@ const CHARACTERS: Dictionary = {
 	},
 	"aledez": {
 		"id": "aledez",
+		"character_uid": "16070030333",
 		"name": "Aledez",
 		"slot_key": "3",
 		"role": "Zoner / Acrobata",
@@ -192,6 +196,7 @@ const CHARACTERS: Dictionary = {
 	},
 	"manuelito": {
 		"id": "manuelito",
+		"character_uid": "08050097132",
 		"name": "Manuelito El Cabron",
 		"slot_key": "4",
 		"role": "Occultista / Control",
@@ -233,6 +238,7 @@ const CHARACTERS: Dictionary = {
 	},
 	"sonny_sawjer": {
 		"id": "sonny_sawjer",
+		"character_uid": "17120031570",
 		"name": "Sonny Sawjer",
 		"slot_key": "",
 		"role": "Forma Alternativa (Nastysean)",
@@ -315,6 +321,7 @@ const CHARACTERS: Dictionary = {
 	},
 	"dazz": {
 		"id": "dazz",
+		"character_uid": "16070060666",
 		"name": "DazZ",
 		"slot_key": "",
 		"role": "Rushdown / Caotico Acrobatico",

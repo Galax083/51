@@ -21,7 +21,6 @@ const BASE_FOV := 58.0
 
 var active_char_id: String = "nastysean"
 var movement_locked: bool = false
-var resource_meter: ResourceMeterHook = ResourceMeterHook.new()
 
 var _rig_container: Node3D
 var _active_rig: Node3D
@@ -365,8 +364,6 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 
 func _trigger_attack(is_heavy: bool) -> void:
 	if _cooldown_timer > 0.0:
-		return
-	if not resource_meter.consume(0.0, "heavy" if is_heavy else "ability"):
 		return
 
 	var move_info := _select_combo_move(is_heavy)

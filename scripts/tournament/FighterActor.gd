@@ -1,17 +1,22 @@
 class_name FighterActor
 extends CharacterBody3D
 
-## Combattente 3D unificato v0.6 (4 pulsanti + combo + Presa + Super/Rage + drop arma al K.O.).
-##  - Pulsanti: "1" (J/F/LMB), "2" (K/RMB), "3" (L), "4" (U/I)
-##  - Chord 80ms: 1+2 = Presa (o [G] diretto), 3+4 = Super Art (o con RAGE 100% istantanea!)
-##  - Dash evasivo [C], weapon TipAnchor per proiettili/raggi, heal_self, pull_victim
-##  - Super Armor, multi-hit, 7 effetti di stato, hit flash PBR, drop arma fisica al K.O.
+## Combattente 3D v1.5 Core Combat Engine:
+##  - 1000 HP base, SP (0-100) speciali direzionali (25/35/30), JP (0-100) Jankie Link (100 JP ~260 HP)
+##  - Final Bar (FP) predisposta con enabled = false per la Beta
+##  - Simulazione separata in FighterSimulation (macchina a 10 stati ufficiali, snapshot, scaling, clash/trade)
+##  - Input Buffer, Hold Heavy (RMB/△ tenuto → Guard Break), GrabSocket + collision exception, Wakeup i-frames
+##  - StatModifier da Database/Armadio (es. malus stamina Nastysean su cooldown L1/Dash)
 
 signal hp_changed(hp: float, max_hp: float)
-signal rage_changed(rage: float)
+signal sp_changed(sp: float, max_sp: float)
+signal jp_changed(jp: float, max_jp: float)
+signal fp_changed(fp: float, max_fp: float)
+signal sub_cd_changed(ratio: float)
+signal combat_state_changed(state_name: String)
+signal guard_broken(victim: FighterActor)
+signal clash_occurred(actor_a: FighterActor, actor_b: FighterActor, midpoint: Vector3)
 signal form_changed(form_label: String)
-signal super_cd_changed(ratio: float)
-signal special_cd_changed(ratio: float)
 signal combo_sequence_changed(seq_text: String)
 signal statuses_changed(active_statuses: Array)
 signal move_triggered(attacker: FighterActor, move_data: Dictionary)
@@ -26,13 +31,14 @@ signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
 
 const GRAVITY := 25.0
-const MAX_HP := 100.0
-const MAX_RAGE := 100.0
-const CHORD_WINDOW := 0.08
-const COMBO_WINDOW := 0.88
+const MAX_HP := 1000.0
+const MAX_SP := 100.0
+const MAX_JP := 100.0
+const MAX_FP := 100.0
 const STEP_HEIGHT := 0.32
+const COMBO_WINDOW := 0.92
 const SUB_COOLDOWN := 4.0
-const SUB_INVULN_TIME := 0.35
+const SUB_INVULN_TIME := 0.40
 
 var fighter_id: String = "nastysean"
 var active_form_id: String = ""
@@ -41,23 +47,31 @@ var opponent: FighterActor = null
 var bounds_radius: float = 8.6
 var match_active: bool = false
 
+var fighter_data: FighterData = null
+var extra_modifiers: Array[StatModifier] = []
+var sim: FighterSimulation = FighterSimulation.new()
+
+# Mirror sincronizzati da sim per retrocompatibilità / HUD / test
 var hp: float = MAX_HP
-var rage: float = 0.0
+var sp: float = 0.0
+var jp: float = 0.0
+var fp: float = 0.0
+var final_bar_enabled: bool = false
+var combo_hits: int = 0
+
 var atk_stat: float = 4.0
 var def_stat: float = 4.0
-var speed: float = 6.4
-var combo_hits: int = 0
-var combo_reset_timer: float = 0.0
-var resource_meter: ResourceMeterHook = ResourceMeterHook.new()
+var speed: float = 6.6
+var base_sub_cooldown: float = SUB_COOLDOWN
+var base_dash_cooldown: float = 0.58
+var jump_velocity: float = 10.4
 
 var moveset: Dictionary = {}
 var idle_style: String = "boxer"
 var active_statuses: Dictionary = {}
-var super_cd: float = 0.0
-var super_max_cd: float = 6.0
-var btn_cds: Dictionary = {"1": 0.0, "2": 0.0, "3": 0.0, "4": 0.0}
 
 var _rig_mount: Node3D
+var _grab_socket: Node3D
 var _rig: Node3D
 var _hurtbox: Area3D
 var _weapon_hitbox: Area3D
@@ -66,27 +80,19 @@ var _form_index: int = 0
 
 var _state: String = "idle"
 var _anim_override: String = ""
-var _state_timer: float = 0.0
-var _move_dur: float = 0.30
 var _active_move: Dictionary = {}
-var _hit_ticks_done: int = 0
-var _hit_ticks_total: int = 1
-var _combo_seq: Array[String] = []
-var _combo_window_timer: float = 0.0
-var _pending_btn: String = ""
-var _chord_timer: float = 0.0
-var _queued_btn: String = ""
-var _dash_cd: float = 0.0
-var _sub_cd: float = 0.0
-var _invuln_timer: float = 0.0
+var _grabbed_victim: FighterActor = null
+var _grabbed_by: FighterActor = null
 var _last_relative_dir: String = "neutral"
 var _is_blocking: bool = false
 var _hit_flash: float = 0.0
 var _anim_time: float = 0.0
-var _ai_decision_timer: float = 0.32
+var _clash_cooldown: float = 0.0
+var _ai_decision_timer: float = 0.30
 var _ai_action: String = "approach"
 var _ai_combo_queue: Array[String] = []
 var _damage_mult: float = 1.0
+var _last_emitted_state: FighterSimulation.State = FighterSimulation.State.IDLE_MOVE
 
 func _apply_collision_layers() -> void:
 	collision_layer = CollisionLayers.ENEMY_BODY if is_ai else CollisionLayers.PLAYER_BODY
@@ -95,17 +101,54 @@ func _apply_collision_layers() -> void:
 		_hurtbox.collision_layer = CollisionLayers.ENEMY_HURTBOX if is_ai else CollisionLayers.PLAYER_HURTBOX
 		_hurtbox.collision_mask = CollisionLayers.PLAYER_HITBOX if is_ai else CollisionLayers.ENEMY_HITBOX
 
+func _sync_mirrors() -> void:
+	hp = sim.hp
+	sp = sim.sp
+	jp = sim.jp
+	fp = sim.fp
+	final_bar_enabled = sim.final_bar_enabled
+	combo_hits = sim.combo_hits_dealt
+	_is_blocking = (sim.state == FighterSimulation.State.BLOCKING)
+	match sim.state:
+		FighterSimulation.State.KO: _state = "ko"
+		FighterSimulation.State.VICTORY: _state = "victory"
+		FighterSimulation.State.ATTACKING: _state = "attack"
+		FighterSimulation.State.DASH, FighterSimulation.State.SUBSTITUTION: _state = "dash"
+		FighterSimulation.State.BLOCKING: _state = "block"
+		FighterSimulation.State.GUARD_BROKEN: _state = "guard_broken"
+		FighterSimulation.State.HITSTUN, FighterSimulation.State.AIRBORNE_JUGGLED: _state = "hit"
+		FighterSimulation.State.GRABBED: _state = "grabbed"
+		FighterSimulation.State.GROUNDED_WAKEUP: _state = "wakeup" if sim.is_wakeup_phase else "grounded"
+		_: _state = "idle"
+	if sim.state != _last_emitted_state:
+		_last_emitted_state = sim.state
+		combat_state_changed.emit(FighterSimulation.state_to_string(sim.state))
+
 func setup(f_id: String, initial_form_id: String, ai_controlled: bool, arena_bounds: float) -> void:
 	fighter_id = f_id
 	is_ai = ai_controlled
 	bounds_radius = arena_bounds
 	_apply_collision_layers()
 
+	fighter_data = CombatDatabase.get_fighter_data(fighter_id)
+	sim.configure(fighter_data, extra_modifiers)
+
 	var prof := GameDatabase.get_fighter_profile(fighter_id)
-	var stats: Dictionary = prof.get("stats", {"atk": 4, "def": 4, "st": 4})
-	atk_stat = float(stats.get("atk", 4))
-	def_stat = float(stats.get("def", 4))
-	speed = 5.4 + float(stats.get("st", 4)) * 0.44
+	if fighter_data != null:
+		atk_stat = float(fighter_data.atk_stat)
+		def_stat = float(fighter_data.def_stat)
+		speed = fighter_data.base_move_speed * sim.effective_modifier.move_speed_mult
+		jump_velocity = fighter_data.jump_velocity
+		base_sub_cooldown = fighter_data.base_sub_cooldown
+		base_dash_cooldown = fighter_data.base_dash_cooldown
+	else:
+		var stats: Dictionary = prof.get("stats", {"atk": 4, "def": 4, "st": 4})
+		atk_stat = float(stats.get("atk", 4))
+		def_stat = float(stats.get("def", 4))
+		speed = (5.4 + float(stats.get("st", 4)) * 0.44) * sim.effective_modifier.move_speed_mult
+		jump_velocity = 10.4
+		base_sub_cooldown = SUB_COOLDOWN
+		base_dash_cooldown = 0.58
 
 	_forms_list.clear()
 	_forms_list.append({"id": "", "name": "BASE"})
@@ -119,16 +162,33 @@ func setup(f_id: String, initial_form_id: String, ai_controlled: bool, arena_bou
 			_form_index = i
 			break
 	active_form_id = str(_forms_list[_form_index]["id"])
-	_damage_mult = 1.0 if active_form_id.is_empty() else 1.20
+	_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
 	_refresh_moveset()
 	_rebuild_rig()
+	sim.reset_round()
+	_sync_mirrors()
 	form_changed.emit(get_form_label())
+
+func apply_stat_modifier(mod: StatModifier) -> void:
+	if mod == null:
+		return
+	extra_modifiers.append(mod)
+	sim.configure(fighter_data, extra_modifiers)
+	var base_spd := fighter_data.base_move_speed if fighter_data != null else 6.6
+	speed = base_spd * sim.effective_modifier.move_speed_mult
+
+func clear_extra_modifiers() -> void:
+	extra_modifiers.clear()
+	sim.configure(fighter_data, extra_modifiers)
+	var base_spd := fighter_data.base_move_speed if fighter_data != null else 6.6
+	speed = base_spd * sim.effective_modifier.move_speed_mult
+
+func get_effective_stat_modifier() -> StatModifier:
+	return sim.effective_modifier
 
 func _refresh_moveset() -> void:
 	moveset = CombatDatabase.get_moveset(fighter_id, active_form_id)
 	idle_style = str(moveset.get("idle_style", "boxer"))
-	var sp: Dictionary = moveset.get("super", {})
-	super_max_cd = float(sp.get("cooldown", 6.0))
 
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
@@ -166,10 +226,17 @@ func _ready() -> void:
 	_rig_mount.name = "RigMount"
 	add_child(_rig_mount)
 
+	_grab_socket = Node3D.new()
+	_grab_socket.name = "GrabSocket"
+	_grab_socket.position = Vector3(0.0, 0.0, -1.05)
+	_rig_mount.add_child(_grab_socket)
+
 func _rebuild_rig() -> void:
 	if _rig_mount == null:
 		return
 	for c in _rig_mount.get_children():
+		if c == _grab_socket:
+			continue
 		c.queue_free()
 	_weapon_hitbox = null
 	_rig = CharacterModelBuilder.build_character(fighter_id, active_form_id)
@@ -199,7 +266,7 @@ func get_current_move() -> Dictionary:
 	return _active_move
 
 func get_last_combo_seq() -> Array[String]:
-	return _combo_seq.duplicate()
+	return sim.combo_seq.duplicate()
 
 func get_relative_dir() -> String:
 	return _last_relative_dir
@@ -216,74 +283,79 @@ func get_hurtbox() -> Area3D:
 func get_weapon_hitbox() -> Area3D:
 	return _weapon_hitbox
 
-func _add_rage(amount: float) -> void:
-	rage = clampf(rage + amount, 0.0, MAX_RAGE)
-	rage_changed.emit(rage)
+func get_grab_socket() -> Node3D:
+	return _grab_socket
+
+func get_state_name() -> String:
+	return FighterSimulation.state_to_string(sim.state)
+
+func add_sp(amount: float) -> void:
+	if sim.add_sp(amount) > 0.0:
+		sp = sim.sp
+		sp_changed.emit(sim.sp, sim.max_sp)
+
+func add_jp(amount: float) -> void:
+	if sim.add_jp(amount) > 0.0:
+		jp = sim.jp
+		jp_changed.emit(sim.jp, sim.max_jp)
+
+func add_fp(amount: float) -> void:
+	if sim.add_fp(amount) > 0.0:
+		fp = sim.fp
+		fp_changed.emit(sim.fp, sim.max_fp)
 
 func reset_for_round(spawn_pos: Vector3) -> void:
+	_release_grab()
+	if _grabbed_by != null and is_instance_valid(_grabbed_by):
+		_grabbed_by._release_grab()
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
-	hp = MAX_HP
-	rage = 0.0
-	combo_hits = 0
-	combo_reset_timer = 0.0
-	super_cd = 0.0
-	_dash_cd = 0.0
-	_sub_cd = 0.0
-	_invuln_timer = 0.0
+	sim.reset_round()
+	_clash_cooldown = 0.0
 	_last_relative_dir = InputManager.DIR_NEUTRAL
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
-	for k in btn_cds.keys():
-		btn_cds[k] = 0.0
-	_combo_seq.clear()
-	_combo_window_timer = 0.0
-	_pending_btn = ""
-	_chord_timer = 0.0
-	_queued_btn = ""
 	_ai_combo_queue.clear()
-	_state = "idle"
 	_anim_override = ""
-	_state_timer = 0.0
-	_move_dur = 0.30
 	_active_move = {}
-	_is_blocking = false
-	_hit_ticks_done = 0
-	_hit_ticks_total = 1
 	_hit_flash = 0.0
 	active_statuses.clear()
 	_rebuild_rig()
 	_update_status_visuals()
+	_sync_mirrors()
 	if _rig_mount != null and opponent != null and is_instance_valid(opponent):
 		var to_opp := opponent.global_position - global_position
 		to_opp.y = 0.0
 		if to_opp.length_squared() > 0.01:
 			_rig_mount.rotation.y = atan2(-to_opp.x, -to_opp.z)
-	hp_changed.emit(hp, MAX_HP)
-	rage_changed.emit(rage)
-	super_cd_changed.emit(1.0)
-	special_cd_changed.emit(1.0)
+	hp_changed.emit(sim.hp, sim.max_hp)
+	sp_changed.emit(sim.sp, sim.max_sp)
+	jp_changed.emit(sim.jp, sim.max_jp)
+	fp_changed.emit(sim.fp, sim.max_fp)
+	sub_cd_changed.emit(1.0)
 	combo_sequence_changed.emit("")
 	statuses_changed.emit(get_active_status_list())
 
 func cycle_form() -> void:
-	if _forms_list.size() <= 1 or _state == "ko":
+	if _forms_list.size() <= 1 or sim.state == FighterSimulation.State.KO:
 		return
 	_form_index = (_form_index + 1) % _forms_list.size()
 	active_form_id = str(_forms_list[_form_index]["id"])
-	_damage_mult = 1.0 if active_form_id.is_empty() else 1.20
+	_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
 	_refresh_moveset()
 	_rebuild_rig()
 	AudioManager.play_sfx("occult")
 	form_changed.emit(get_form_label())
 
 func set_victory() -> void:
-	_state = "victory"
+	_release_grab()
+	sim.state = FighterSimulation.State.VICTORY
+	sim.state_timer = 99.0
 	_anim_override = "victory"
-	_state_timer = 99.0
+	_sync_mirrors()
 
 func apply_status(status_id: String) -> void:
-	if status_id.is_empty() or not CombatDatabase.STATUS_META.has(status_id) or _state == "ko":
+	if status_id.is_empty() or not CombatDatabase.STATUS_META.has(status_id) or sim.state == FighterSimulation.State.KO:
 		return
 	var meta: Dictionary = CombatDatabase.STATUS_META[status_id]
 	active_statuses[status_id] = {
@@ -291,14 +363,60 @@ func apply_status(status_id: String) -> void:
 		"tick": float(meta.get("tick_int", 0.75)),
 	}
 	if bool(meta.get("locked", false)):
-		_state = "stun"
+		sim.state = FighterSimulation.State.HITSTUN
+		sim.state_timer = maxf(sim.state_timer, float(meta.get("dur", 1.1)))
 		_anim_override = "stun"
-		_state_timer = maxf(_state_timer, float(meta.get("dur", 1.1)))
-		_is_blocking = false
-	elif bool(meta.get("no_block", false)):
-		_is_blocking = false
+	elif bool(meta.get("no_block", false)) and sim.state == FighterSimulation.State.BLOCKING:
+		_enter_guard_broken()
+	_sync_mirrors()
 	_update_status_visuals()
 	statuses_changed.emit(get_active_status_list())
+
+func _enter_guard_broken() -> void:
+	sim.state = FighterSimulation.State.GUARD_BROKEN
+	sim.state_timer = FighterSimulation.GUARD_BREAK_STUN
+	_anim_override = "guard_broken"
+	_is_blocking = false
+	_sync_mirrors()
+	AudioManager.play_sfx("slam")
+	guard_broken.emit(self)
+
+func _enter_grounded_wakeup() -> void:
+	_release_grab()
+	sim.state = FighterSimulation.State.GROUNDED_WAKEUP
+	sim.is_wakeup_phase = false
+	sim.grounded_timer = FighterSimulation.WAKEUP_GROUND_TIME
+	sim.state_timer = FighterSimulation.WAKEUP_GROUND_TIME + FighterSimulation.WAKEUP_RISE_TIME
+	sim.invuln_timer = FighterSimulation.WAKEUP_GROUND_TIME + FighterSimulation.WAKEUP_RISE_TIME
+	_anim_override = "grounded"
+	_sync_mirrors()
+
+func _start_grab_hold(victim: FighterActor) -> void:
+	if victim == null or not is_instance_valid(victim) or victim == self:
+		return
+	_release_grab()
+	_grabbed_victim = victim
+	victim._grabbed_by = self
+	add_collision_exception_with(victim)
+	victim.add_collision_exception_with(self)
+	victim.sim.state = FighterSimulation.State.GRABBED
+	victim.sim.state_timer = maxf(0.35, sim.move_duration)
+	victim._anim_override = "grabbed"
+	victim._sync_mirrors()
+
+func _release_grab(apply_post_state: bool = true) -> void:
+	if _grabbed_victim != null and is_instance_valid(_grabbed_victim):
+		var v := _grabbed_victim
+		_grabbed_victim = null
+		remove_collision_exception_with(v)
+		v.remove_collision_exception_with(self)
+		if v._grabbed_by == self:
+			v._grabbed_by = null
+		if apply_post_state and v.sim.state == FighterSimulation.State.GRABBED:
+			v.sim.state = FighterSimulation.State.HITSTUN
+			v.sim.state_timer = 0.25
+			v._anim_override = "hit"
+			v._sync_mirrors()
 
 func _update_status_visuals() -> void:
 	if _rig == null:
@@ -311,11 +429,15 @@ func _update_status_visuals() -> void:
 	CharacterModelBuilder.set_status_visual(_rig, meta.get("color", Color.WHITE), 0.75)
 
 func _trigger_ko() -> void:
-	if _state == "ko":
+	if sim.state == FighterSimulation.State.KO:
 		return
-	_state = "ko"
+	_release_grab(false)
+	if _grabbed_by != null and is_instance_valid(_grabbed_by):
+		_grabbed_by._release_grab(false)
+	sim.state = FighterSimulation.State.KO
+	sim.state_timer = 99.0
 	_anim_override = "ko"
-	_state_timer = 99.0
+	_sync_mirrors()
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
 	var dropped := CharacterModelBuilder.detach_primary_weapon(_rig)
@@ -325,7 +447,7 @@ func _trigger_ko() -> void:
 	knocked_out.emit(self)
 
 func _tick_statuses(delta: float) -> void:
-	if active_statuses.is_empty() or _state == "ko":
+	if active_statuses.is_empty() or sim.state == FighterSimulation.State.KO:
 		return
 	var changed := false
 	for sid in active_statuses.keys():
@@ -337,10 +459,11 @@ func _tick_statuses(delta: float) -> void:
 			if float(st["tick"]) <= 0.0:
 				st["tick"] = float(meta.get("tick_int", 0.75))
 				var td := float(meta["tick_dmg"])
-				hp = maxf(0.0, hp - td)
-				hp_changed.emit(hp, MAX_HP)
+				sim.hp = maxf(0.0, sim.hp - td)
+				hp = sim.hp
+				hp_changed.emit(sim.hp, sim.max_hp)
 				status_tick_damaged.emit(self, td, str(sid))
-				if hp <= 0.0:
+				if sim.hp <= 0.0:
 					_trigger_ko()
 					return
 		if float(st["timer"]) <= 0.0:
@@ -350,55 +473,108 @@ func _tick_statuses(delta: float) -> void:
 		_update_status_visuals()
 		statuses_changed.emit(get_active_status_list())
 
+func _can_accept_attack() -> bool:
+	return (
+		sim.state == FighterSimulation.State.IDLE_MOVE
+		or sim.state == FighterSimulation.State.DASH
+		or (sim.state == FighterSimulation.State.ATTACKING and sim.state_timer <= 0.10)
+	)
+
+func _resolve_move_by_id(mid: String) -> MoveData:
+	if fighter_data != null:
+		var mv := fighter_data.get_move_by_id(mid)
+		if mv != null:
+			return mv
+	var mbid: Dictionary = moveset.get("move_by_id", {})
+	if mbid.has(mid) and mbid[mid] is MoveData:
+		return mbid[mid] as MoveData
+	# Fallback legacy non-Beta
+	var legacy_map := {
+		"m01_light_combo": "1",
+		"m02_heavy_combo": "2",
+		"m03_launcher": "2",
+		"m04_guard_breaker": "2",
+		"m05_charged_heavy": "2",
+		"m06_low_sweep": "3",
+		"m07_advancing_heavy": "4",
+		"m08_dash_attack": "1",
+		"m09_air_combo": "1",
+		"m10_air_slam": "2",
+		"m11_special_neutral": "4",
+		"m12_special_offensive": "4",
+		"m13_special_tactical": "3",
+	}
+	var btns: Dictionary = moveset.get("buttons", {})
+	var key := str(legacy_map.get(mid, "1"))
+	var d: Dictionary = btns.get(key, {})
+	if mid == "m14_jankie_link":
+		d = moveset.get("super", d)
+	if d.is_empty():
+		return null
+	var md := MoveData.from_dict(d)
+	md.move_id = mid
+	if md.damage < 45.0:
+		md.damage *= 10.0
+	if mid == "m05_charged_heavy" or mid == "m04_guard_breaker":
+		md.breaks_guard = true
+	if mid == "m06_low_sweep":
+		md.hits_low = true
+	if mid == "m14_jankie_link":
+		md.is_jankie_link = true
+		md.jp_cost = 100.0
+	return md
+
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	if _hit_flash > 0.0:
 		_hit_flash = maxf(0.0, _hit_flash - delta * 6.5)
 		CharacterModelBuilder.set_hit_flash(_rig, _hit_flash)
 
-	if super_cd > 0.0:
-		super_cd = maxf(0.0, super_cd - delta)
-		var r := 1.0 - (super_cd / maxf(0.01, super_max_cd))
-		super_cd_changed.emit(r)
-		special_cd_changed.emit(r)
+	if _clash_cooldown > 0.0:
+		_clash_cooldown = maxf(0.0, _clash_cooldown - delta)
 
-	if _dash_cd > 0.0:
-		_dash_cd = maxf(0.0, _dash_cd - delta)
-	if _sub_cd > 0.0:
-		_sub_cd = maxf(0.0, _sub_cd - delta)
-	if _invuln_timer > 0.0:
-		_invuln_timer = maxf(0.0, _invuln_timer - delta)
+	if sim.sub_cd > 0.0:
+		sim.sub_cd = maxf(0.0, sim.sub_cd - delta)
+		var eff_sub := sim.get_sub_cooldown(base_sub_cooldown)
+		sub_cd_changed.emit(1.0 - (sim.sub_cd / maxf(0.01, eff_sub)))
 
-	for k in btn_cds.keys():
-		if float(btn_cds[k]) > 0.0:
-			btn_cds[k] = maxf(0.0, float(btn_cds[k]) - delta)
+	if sim.dash_cd > 0.0:
+		sim.dash_cd = maxf(0.0, sim.dash_cd - delta)
+	if sim.invuln_timer > 0.0:
+		sim.invuln_timer = maxf(0.0, sim.invuln_timer - delta)
 
-	if combo_reset_timer > 0.0:
-		combo_reset_timer -= delta
-		if combo_reset_timer <= 0.0:
+	sim.tick_buffer(delta)
+
+	if sim.combo_reset_timer > 0.0:
+		sim.combo_reset_timer -= delta
+		if sim.combo_reset_timer <= 0.0:
+			sim.combo_hits_dealt = 0
 			combo_hits = 0
 
-	if _combo_window_timer > 0.0:
-		_combo_window_timer -= delta
-		if _combo_window_timer <= 0.0:
-			_combo_seq.clear()
+	if sim.combo_window_timer > 0.0:
+		sim.combo_window_timer -= delta
+		if sim.combo_window_timer <= 0.0:
+			sim.combo_seq.clear()
 			combo_sequence_changed.emit("")
 
-	if not _pending_btn.is_empty():
-		_chord_timer -= delta
-		if _chord_timer <= 0.0:
-			var b := _pending_btn
-			_pending_btn = ""
-			if _state == "idle" or _state == "run":
-				perform_button(b)
+	# Hold heavy detection (RMB / △ tenuto per Guard Break)
+	if sim.heavy_held and not is_ai and match_active:
+		sim.heavy_hold_time += delta
+		if sim.heavy_hold_time >= FighterSimulation.HEAVY_HOLD_THRESHOLD and not sim.heavy_charge_triggered and _can_accept_attack():
+			sim.heavy_charge_triggered = true
+			perform_heavy(_last_relative_dir, true)
 
 	if match_active:
 		_tick_statuses(delta)
+		if sim.state != FighterSimulation.State.KO and sim.state != FighterSimulation.State.VICTORY:
+			add_sp(FighterSimulation.SP_PASSIVE_PER_SEC * delta)
 
-	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
+	# Gravità con Gravity Scaling anti-infinite su Airborne/Juggled
+	if sim.state != FighterSimulation.State.GRABBED and not is_on_floor():
+		var g_mult := sim.get_gravity_scaling(sim.juggle_hits) if sim.state == FighterSimulation.State.AIRBORNE_JUGGLED else 1.0
+		velocity.y -= GRAVITY * g_mult * delta
 
-	if _state == "ko" or _state == "victory":
+	if sim.state == FighterSimulation.State.KO or sim.state == FighterSimulation.State.VICTORY:
 		if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 			_weapon_hitbox.monitoring = false
 		velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
@@ -407,44 +583,127 @@ func _physics_process(delta: float) -> void:
 		CharacterModelBuilder.animate_rig(_rig, _state, _anim_time, idle_style, 0.5, delta)
 		return
 
-	if _state_timer > 0.0:
-		_state_timer -= delta
-		if _state == "attack" and _hit_ticks_done < _hit_ticks_total:
-			var dur := maxf(0.05, _move_dur)
-			var progress := 1.0 - clampf(_state_timer / dur, 0.0, 1.0)
-			var hit_start := clampf(float(_active_move.get("hit_t", dur * 0.4)) / dur, 0.15, 0.85)
-			var span := maxf(0.05, 0.84 - hit_start)
-			var tick_frac := hit_start + (float(_hit_ticks_done) / maxf(1.0, float(_hit_ticks_total))) * span
-			if progress >= tick_frac:
-				_hit_ticks_done += 1
-				_resolve_active_move(_hit_ticks_done, _hit_ticks_total)
-		if _state == "attack" and not _queued_btn.is_empty() and _state_timer <= 0.08:
-			var qb := _queued_btn
-			_queued_btn = ""
-			perform_button(qb)
-		elif _state_timer <= 0.0:
-			_state = "idle"
+	# Stato Grabbed: segue GrabSocket tramite velocity fisica (mai global_position diretto!)
+	if sim.state == FighterSimulation.State.GRABBED:
+		if _grabbed_by != null and is_instance_valid(_grabbed_by) and _grabbed_by._grab_socket != null:
+			var sock_pos := _grabbed_by._grab_socket.global_position
+			var to_sock := sock_pos - global_position
+			to_sock.y = maxf(-4.0, sock_pos.y - global_position.y)
+			velocity = to_sock / maxf(delta, 0.016)
+		sim.state_timer -= delta
+		if sim.state_timer <= 0.0 or _grabbed_by == null or not is_instance_valid(_grabbed_by):
+			if _grabbed_by != null and is_instance_valid(_grabbed_by):
+				_grabbed_by._release_grab()
+			else:
+				sim.state = FighterSimulation.State.IDLE_MOVE
+				_anim_override = ""
+				_sync_mirrors()
+		move_and_slide()
+		CharacterModelBuilder.animate_rig(_rig, "grabbed", _anim_time, idle_style, 0.5, delta)
+		return
+
+	# Stato Grounded / Wakeup con i-frames
+	if sim.state == FighterSimulation.State.GROUNDED_WAKEUP:
+		velocity.x = lerpf(velocity.x, 0.0, 9.0 * delta)
+		velocity.z = lerpf(velocity.z, 0.0, 9.0 * delta)
+		if sim.grounded_timer > 0.0:
+			sim.grounded_timer -= delta
+			_anim_override = "grounded"
+			if sim.grounded_timer <= 0.0:
+				sim.is_wakeup_phase = true
+				_anim_override = "wakeup"
+		sim.state_timer -= delta
+		var wake_prog := 1.0 - clampf(sim.state_timer / FighterSimulation.WAKEUP_RISE_TIME, 0.0, 1.0)
+		if sim.state_timer <= 0.0:
+			sim.state = FighterSimulation.State.IDLE_MOVE
+			sim.is_wakeup_phase = false
+			sim.combo_hits_taken = 0
+			sim.juggle_hits = 0
 			_anim_override = ""
+		_sync_mirrors()
+		move_and_slide()
+		CharacterModelBuilder.animate_rig(_rig, _anim_override, _anim_time, idle_style, wake_prog if sim.is_wakeup_phase else 0.5, delta)
+		return
+
+	# Stato Attacking guidato da Frame Data 60 FPS + velocity_curve
+	if sim.state == FighterSimulation.State.ATTACKING and sim.active_move != null:
+		var mv := sim.active_move
+		sim.move_elapsed += delta
+		sim.state_timer = maxf(0.0, sim.move_duration - sim.move_elapsed)
+		sim.move_frame = int(floor(sim.move_elapsed * FighterSimulation.FRAME_RATE))
+		var start_f := mv.startup_frames
+		var end_f := mv.startup_frames + mv.active_frames
+		sim.in_active_window = (sim.move_frame >= start_f and sim.move_frame < end_f)
+
+		var prog := clampf(sim.move_elapsed / maxf(0.05, sim.move_duration), 0.0, 1.0)
+		if opponent and is_instance_valid(opponent) and absf(mv.dash_speed) > 0.05 and sim.move_frame < end_f + 4:
+			var fwd := opponent.global_position - global_position
+			fwd.y = 0.0
+			if fwd.length() > 0.25:
+				fwd = fwd.normalized()
+				var spd_c := mv.sample_velocity_curve(prog)
+				velocity.x = fwd.x * spd_c
+				velocity.z = fwd.z * spd_c
+
+		if sim.hit_ticks_done < sim.hit_ticks_total and sim.move_frame >= start_f:
+			var span := maxf(1.0, float(mv.active_frames))
+			var frac := float(sim.hit_ticks_done) / maxf(1.0, float(sim.hit_ticks_total))
+			if float(sim.move_frame - start_f) >= frac * span:
+				sim.hit_ticks_done += 1
+				_resolve_active_move(sim.hit_ticks_done, sim.hit_ticks_total)
+
+		# Input buffer cancel nella coda della recovery
+		if sim.state_timer <= 0.10:
+			var buf := sim.consume_buffered_input()
+			if not buf.is_empty():
+				_execute_buffered(buf)
+		if sim.state_timer <= 0.0:
+			_release_grab()
+			sim.state = FighterSimulation.State.IDLE_MOVE
+			sim.active_move = null
+			sim.in_active_window = false
+			_anim_override = ""
+			_sync_mirrors()
+			var next_buf := sim.consume_buffered_input()
+			if not next_buf.is_empty():
+				_execute_buffered(next_buf)
+	elif sim.state_timer > 0.0:
+		sim.state_timer -= delta
+		if sim.state == FighterSimulation.State.AIRBORNE_JUGGLED and is_on_floor() and velocity.y <= 0.0:
+			_enter_grounded_wakeup()
+		elif sim.state_timer <= 0.0:
+			if sim.state == FighterSimulation.State.AIRBORNE_JUGGLED:
+				_enter_grounded_wakeup()
+			else:
+				sim.state = FighterSimulation.State.IDLE_MOVE
+				_anim_override = ""
+				_sync_mirrors()
+				var next_buf := sim.consume_buffered_input()
+				if not next_buf.is_empty():
+					_execute_buffered(next_buf)
+	elif sim.state == FighterSimulation.State.AIRBORNE_JUGGLED and is_on_floor() and velocity.y <= 0.0:
+		_enter_grounded_wakeup()
 
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox) and _weapon_hitbox.is_inside_tree():
-		_weapon_hitbox.monitoring = (_state == "attack")
+		_weapon_hitbox.monitoring = (sim.state == FighterSimulation.State.ATTACKING and sim.in_active_window)
 
 	if match_active and opponent and is_instance_valid(opponent):
 		var to_opp := opponent.global_position - global_position
 		to_opp.y = 0.0
-		if to_opp.length_squared() > 0.01 and _state != "stun":
+		if to_opp.length_squared() > 0.01 and sim.state != FighterSimulation.State.GUARD_BROKEN:
 			var target_yaw := atan2(-to_opp.x, -to_opp.z)
 			_rig_mount.rotation.y = lerp_angle(_rig_mount.rotation.y, target_yaw, minf(1.0, 15.0 * delta))
 
-		if _state == "idle" or _state == "run" or _state == "block":
+		if sim.state == FighterSimulation.State.IDLE_MOVE or sim.state == FighterSimulation.State.BLOCKING:
 			if is_ai:
 				_process_ai(delta, to_opp)
 			else:
 				_process_player_input(delta)
 		else:
-			var drag := 4.5 if _state == "dash" else (6.2 if _state == "hit" else (8.5 if _state == "attack" else 10.0))
-			velocity.x = lerpf(velocity.x, 0.0, drag * delta)
-			velocity.z = lerpf(velocity.z, 0.0, drag * delta)
+			var drag := 4.5 if sim.state == FighterSimulation.State.DASH else (6.2 if sim.state == FighterSimulation.State.HITSTUN else 8.5)
+			if sim.state != FighterSimulation.State.ATTACKING:
+				velocity.x = lerpf(velocity.x, 0.0, drag * delta)
+				velocity.z = lerpf(velocity.z, 0.0, drag * delta)
 	else:
 		velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = lerpf(velocity.z, 0.0, 10.0 * delta)
@@ -454,13 +713,25 @@ func _physics_process(delta: float) -> void:
 
 	var anim := _anim_override if not _anim_override.is_empty() else _state
 	var move_prog := 0.5
-	if _state == "attack":
-		move_prog = 1.0 - clampf(_state_timer / maxf(0.05, _move_dur), 0.0, 1.0)
+	if sim.state == FighterSimulation.State.ATTACKING:
+		move_prog = clampf(sim.move_elapsed / maxf(0.05, sim.move_duration), 0.0, 1.0)
+	elif sim.heavy_held and sim.heavy_hold_time >= 0.10 and sim.state == FighterSimulation.State.IDLE_MOVE:
+		anim = "charge_heavy"
 	elif anim == "idle" and not is_on_floor():
 		anim = "jump"
 	elif anim == "idle" and Vector2(velocity.x, velocity.z).length() > 0.45:
 		anim = "run"
 	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta)
+
+func _execute_buffered(buf: Dictionary) -> void:
+	var action := str(buf.get("action", ""))
+	var rdir := str(buf.get("dir", _last_relative_dir))
+	match action:
+		"light": perform_light(rdir)
+		"heavy": perform_heavy(rdir, false)
+		"heavy_charged": perform_heavy(rdir, true)
+		"special": perform_special(rdir)
+		"grab": perform_grab()
 
 func _apply_step_assist() -> void:
 	if not is_on_floor():
@@ -478,58 +749,20 @@ func _apply_step_assist() -> void:
 func _effective_speed() -> float:
 	return speed * (0.62 if active_statuses.has("SHOCK") else 1.0)
 
-func _pressed_btn_from_event(event: InputEvent) -> String:
-	if event.is_action_pressed("atk_1") or event.is_action_pressed("attack_light"):
-		return "1"
-	elif event.is_action_pressed("atk_2") or event.is_action_pressed("attack_heavy"):
-		return "2"
-	elif event.is_action_pressed("substitution") or event.is_action_pressed("atk_3"):
-		return "3"
-	elif event.is_action_pressed("special_move") or event.is_action_pressed("jankie_link") or event.is_action_pressed("atk_4"):
-		return "4"
-	return ""
-
-func _handle_button_tap(btn: String) -> void:
-	if (_pending_btn == "1" and btn == "2") or (_pending_btn == "2" and btn == "1"):
-		_pending_btn = ""
-		_chord_timer = 0.0
-		perform_grab()
-		return
-	if (_pending_btn == "3" and btn == "4") or (_pending_btn == "4" and btn == "3"):
-		_pending_btn = ""
-		_chord_timer = 0.0
-		if super_cd <= 0.0 or rage >= MAX_RAGE:
-			perform_super()
-		return
-
-	if (btn == "1" and (Input.is_action_pressed("atk_2") or Input.is_action_pressed("attack_heavy"))) or (btn == "2" and (Input.is_action_pressed("atk_1") or Input.is_action_pressed("attack_light"))):
-		_pending_btn = ""
-		perform_grab()
-		return
-	if (btn == "3" and (Input.is_action_pressed("atk_4") or Input.is_action_pressed("special_move") or Input.is_action_pressed("jankie_link"))) or (btn == "4" and (Input.is_action_pressed("atk_3") or Input.is_action_pressed("substitution"))):
-		_pending_btn = ""
-		if super_cd <= 0.0 or rage >= MAX_RAGE:
-			perform_super()
-		return
-
-	if _state == "attack":
-		_queued_btn = btn
-		return
-
-	_pending_btn = btn
-	_chord_timer = CHORD_WINDOW
-
 func _process_player_input(delta: float) -> void:
-	var no_block := active_statuses.has("ARMOR_BREAK")
-	_is_blocking = Input.is_action_pressed("block") and not no_block
-	if _is_blocking:
-		_state = "block"
+	var no_block := active_statuses.has("ARMOR_BREAK") or sim.state == FighterSimulation.State.GUARD_BROKEN
+	var block_pressed := Input.is_action_pressed("block") and not no_block
+	if block_pressed:
+		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
+		_sync_mirrors()
 		velocity.x = lerpf(velocity.x, 0.0, 14.0 * delta)
 		velocity.z = lerpf(velocity.z, 0.0, 14.0 * delta)
 		return
-	elif _anim_override == "block":
+	elif sim.state == FighterSimulation.State.BLOCKING:
+		sim.state = FighterSimulation.State.IDLE_MOVE
 		_anim_override = ""
+		_sync_mirrors()
 
 	if Input.is_action_just_pressed("transform_form"):
 		cycle_form()
@@ -537,7 +770,7 @@ func _process_player_input(delta: float) -> void:
 		perform_grab()
 		return
 	if Input.is_action_just_pressed("jump") and is_on_floor():
-		velocity.y = 10.4
+		velocity.y = jump_velocity
 		AudioManager.play_sfx("jump")
 
 	var active_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() else null
@@ -547,10 +780,10 @@ func _process_player_input(delta: float) -> void:
 	else:
 		_last_relative_dir = InputManager.DIR_NEUTRAL
 
-	if Input.is_action_just_pressed("dash_step") and _dash_cd <= 0.0:
+	if Input.is_action_just_pressed("dash_step") and sim.dash_cd <= 0.0:
 		var d_dir := wish
 		if d_dir.length_squared() < 0.05 and opponent and is_instance_valid(opponent):
-			d_dir = (opponent.global_position - global_position)
+			d_dir = opponent.global_position - global_position
 			d_dir.y = 0.0
 			d_dir = d_dir.normalized()
 		_start_dash_step(d_dir)
@@ -562,109 +795,167 @@ func _process_player_input(delta: float) -> void:
 	_state = "run" if wish.length() > 0.1 else "idle"
 
 func _start_dash_step(dir: Vector3) -> void:
-	_dash_cd = 0.62
-	_state = "dash"
+	sim.dash_cd = sim.get_dash_cooldown(base_dash_cooldown)
+	sim.state = FighterSimulation.State.DASH
+	sim.state_timer = 0.22
 	_anim_override = "dash_step"
-	_state_timer = 0.22
+	_sync_mirrors()
 	velocity.x = dir.x * 16.5
 	velocity.z = dir.z * 16.5
 	AudioManager.play_sfx("jump")
 
-func perform_substitution() -> void:
-	if _sub_cd > 0.0 or _state == "ko":
-		return
-	_sub_cd = SUB_COOLDOWN
-	_invuln_timer = SUB_INVULN_TIME
-	_state = "dash"
+func perform_substitution() -> bool:
+	if sim.sub_cd > 0.0 or sim.state == FighterSimulation.State.KO or sim.state == FighterSimulation.State.VICTORY:
+		return false
+	var can_escape := (
+		sim.state == FighterSimulation.State.HITSTUN
+		or sim.state == FighterSimulation.State.AIRBORNE_JUGGLED
+		or sim.state == FighterSimulation.State.GRABBED
+		or sim.state == FighterSimulation.State.GUARD_BROKEN
+		or sim.state == FighterSimulation.State.IDLE_MOVE
+		or sim.state == FighterSimulation.State.BLOCKING
+	)
+	if not can_escape:
+		return false
+	if _grabbed_by != null and is_instance_valid(_grabbed_by):
+		_grabbed_by._release_grab(false)
+	_release_grab(false)
+	sim.sub_cd = sim.get_sub_cooldown(base_sub_cooldown)
+	sim.invuln_timer = SUB_INVULN_TIME
+	sim.state = FighterSimulation.State.SUBSTITUTION
+	sim.state_timer = 0.20
+	sim.combo_hits_taken = 0
+	sim.juggle_hits = 0
 	_anim_override = "dash_step"
-	_state_timer = 0.24
-	_is_blocking = false
-	var escape_dir := Vector3.BACK
 	if opponent and is_instance_valid(opponent):
-		var away := global_position - opponent.global_position
-		away.y = 0.0
-		if away.length_squared() > 0.01:
-			escape_dir = away.normalized().rotated(Vector3.UP, 0.65)
-	velocity.x = escape_dir.x * 15.5
-	velocity.z = escape_dir.z * 15.5
-	combo_sequence_changed.emit("SOSTITUZIONE!")
+		var opp_fwd := -opponent._rig_mount.global_transform.basis.z
+		opp_fwd.y = 0.0
+		if opp_fwd.length_squared() < 0.01:
+			opp_fwd = Vector3.FORWARD
+		opp_fwd = opp_fwd.normalized()
+		var behind := opponent.global_position - opp_fwd * 1.85
+		behind.y = maxf(0.0, behind.y)
+		var flat := Vector2(behind.x, behind.z)
+		var max_r := maxf(1.0, bounds_radius - 0.65)
+		if flat.length() > max_r:
+			flat = flat.normalized() * max_r
+		global_position = Vector3(flat.x, behind.y, flat.y)
+		velocity = Vector3.ZERO
+	_sync_mirrors()
+	sub_cd_changed.emit(0.0)
+	combo_sequence_changed.emit("SOSTITUZIONE (L1)!")
 	AudioManager.play_sfx("switch")
 	substitution_triggered.emit(self)
+	return true
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_ai or not match_active:
 		return
-	if (event.is_action_pressed("substitution") or event.is_action_pressed("atk_3")) and (_state == "hit" or _state == "stun") and _sub_cd <= 0.0:
+	if event.is_action_pressed("substitution") or event.is_action_pressed("atk_3"):
 		perform_substitution()
 		return
-	if (event.is_action_pressed("jankie_link") or event.is_action_pressed("special_move") or event.is_action_pressed("atk_4")) and rage >= MAX_RAGE:
-		perform_super()
+	if event.is_action_pressed("attack_light") or event.is_action_pressed("atk_1"):
+		if _can_accept_attack():
+			perform_light(_last_relative_dir)
+		else:
+			sim.queue_input("light", _last_relative_dir)
 		return
-	var btn := _pressed_btn_from_event(event)
-	if not btn.is_empty():
-		_handle_button_tap(btn)
+	if event.is_action_pressed("attack_heavy") or event.is_action_pressed("atk_2"):
+		sim.heavy_held = true
+		sim.heavy_hold_time = 0.0
+		sim.heavy_charge_triggered = false
+		return
+	if event.is_action_released("attack_heavy") or event.is_action_released("atk_2"):
+		if sim.heavy_held and not sim.heavy_charge_triggered:
+			if _can_accept_attack():
+				perform_heavy(_last_relative_dir, false)
+			else:
+				sim.queue_input("heavy", _last_relative_dir)
+		sim.heavy_held = false
+		sim.heavy_hold_time = 0.0
+		return
+	if event.is_action_pressed("special_move") or event.is_action_pressed("jankie_link") or event.is_action_pressed("atk_4"):
+		if _can_accept_attack():
+			perform_special(_last_relative_dir)
+		else:
+			sim.queue_input("special", _last_relative_dir)
+		return
 
 func _process_ai(delta: float, to_opp: Vector3) -> void:
 	var dist := to_opp.length()
 	if not _ai_combo_queue.is_empty():
-		var next_b: String = _ai_combo_queue.pop_front()
-		perform_button(next_b)
+		var next_a: String = _ai_combo_queue.pop_front()
+		match next_a:
+			"L": perform_light()
+			"H": perform_heavy()
+			"S": perform_special()
 		return
 
 	_ai_decision_timer -= delta
 	if _ai_decision_timer <= 0.0:
-		_ai_decision_timer = randf_range(0.24, 0.54)
+		_ai_decision_timer = randf_range(0.24, 0.56)
 		var roll := randf()
-		if rage >= MAX_RAGE and dist < 5.5 and roll < 0.65:
-			_ai_action = "super"
-		elif dist > 4.6 and roll < 0.45:
-			_ai_action = "ranged"
-		elif dist > 2.65:
+		if sim.jp >= sim.max_jp and dist < 5.5 and roll < 0.70:
+			_ai_action = "jankie"
+		elif dist > 4.6 and sim.sp >= 35.0 and roll < 0.45:
+			_ai_action = "special_up"
+		elif dist > 2.8:
 			_ai_action = "approach"
-		elif opponent and opponent._is_blocking and roll < 0.42:
-			_ai_action = "grab"
-		elif super_cd <= 0.0 and dist < 5.2 and roll < 0.24:
-			_ai_action = "super"
-		elif roll < 0.48:
+		elif opponent and opponent._is_blocking and roll < 0.35:
+			_ai_action = "guard_break"
+		elif sim.sp >= 25.0 and dist < 4.4 and roll < 0.28:
+			_ai_action = "special"
+		elif roll < 0.52:
 			_ai_action = "combo"
-		elif roll < 0.72:
-			_ai_action = "single_btn"
-		elif roll < 0.86 and not active_statuses.has("ARMOR_BREAK"):
+		elif roll < 0.74:
+			_ai_action = "light"
+		elif roll < 0.87 and not active_statuses.has("ARMOR_BREAK"):
 			_ai_action = "block"
 		else:
 			_ai_action = "strafe"
-		if _forms_list.size() > 1 and hp < 58.0 and _form_index == 0 and randf() < 0.35:
+		if _forms_list.size() > 1 and sim.hp < 520.0 and _form_index == 0 and randf() < 0.25:
 			cycle_form()
 
-	_is_blocking = _ai_action == "block" and not active_statuses.has("ARMOR_BREAK")
-	if _ai_action == "grab":
-		perform_grab()
+	var want_block := _ai_action == "block" and not active_statuses.has("ARMOR_BREAK")
+	if want_block:
+		sim.state = FighterSimulation.State.BLOCKING
+		_anim_override = "block"
+		_sync_mirrors()
+		velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
+		velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+		return
+	elif sim.state == FighterSimulation.State.BLOCKING:
+		sim.state = FighterSimulation.State.IDLE_MOVE
+		_anim_override = ""
+		_sync_mirrors()
+
+	if _ai_action == "jankie":
+		perform_jankie_link()
 		_ai_action = "strafe"
 		return
-	if _ai_action == "super" and (super_cd <= 0.0 or rage >= MAX_RAGE):
-		perform_super()
+	if _ai_action == "guard_break":
+		if randf() < 0.5:
+			perform_heavy("neutral", true)
+		else:
+			perform_grab()
 		_ai_action = "strafe"
 		return
-	if _ai_action == "ranged":
-		var r_btn := "4" if float(btn_cds.get("4", 0.0)) <= 0.0 else "3"
-		perform_button(r_btn)
+	if _ai_action == "special_up":
+		perform_special("up")
 		_ai_action = "approach"
 		return
-	if _ai_action == "combo":
-		var combos: Dictionary = moveset.get("combos", {})
-		var keys := combos.keys()
-		if not keys.is_empty():
-			var pick := str(keys[randi() % keys.size()])
-			var parts := pick.split("-")
-			for p in parts:
-				_ai_combo_queue.append(str(p))
-			var first_b: String = _ai_combo_queue.pop_front()
-			perform_button(first_b)
+	if _ai_action == "special":
+		perform_special("neutral")
 		_ai_action = "strafe"
 		return
-	if _ai_action == "single_btn":
-		var pick_btn := str(["1", "2", "3", "4"][randi() % 4])
-		perform_button(pick_btn)
+	if _ai_action == "combo":
+		_ai_combo_queue = ["L", "L", "H"] if randf() < 0.5 else ["L", "H", "H"]
+		_ai_combo_queue.pop_front()
+		perform_light()
+		_ai_action = "strafe"
+		return
+	if _ai_action == "light":
+		perform_light()
 		_ai_action = "strafe"
 		return
 
@@ -676,82 +967,143 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 	var spd := _effective_speed() * 0.84
 	velocity.x = lerpf(velocity.x, dir.x * spd, 10.0 * delta)
 	velocity.z = lerpf(velocity.z, dir.z * spd, 10.0 * delta)
-	_state = "block" if _is_blocking else ("run" if dir.length() > 0.1 else "idle")
-	_anim_override = "block" if _is_blocking else ""
+	_state = "run" if dir.length() > 0.1 else "idle"
+
+func _is_airborne_for_attack() -> bool:
+	return not is_on_floor() and (global_position.y > 0.35 or absf(velocity.y) > 0.25)
+
+func perform_light(rel_dir: String = "") -> MoveData:
+	var rdir := _last_relative_dir if rel_dir.is_empty() else rel_dir
+	var mid := "m01_light_combo"
+	if _is_airborne_for_attack():
+		mid = "m09_air_combo"
+		sim.combo_seq.clear()
+	elif sim.state == FighterSimulation.State.DASH:
+		mid = "m08_dash_attack"
+		sim.combo_seq.clear()
+	elif rdir == InputManager.DIR_DOWN:
+		mid = "m06_low_sweep"
+		sim.combo_seq.clear()
+	else:
+		sim.combo_seq.append("L")
+		if sim.combo_seq.size() > 4:
+			sim.combo_seq.pop_front()
+		sim.combo_window_timer = COMBO_WINDOW
+		combo_sequence_changed.emit(" → ".join(sim.combo_seq))
+	var md := _resolve_move_by_id(mid)
+	if md != null:
+		_begin_move_data(md, false)
+	return md
+
+func perform_heavy(rel_dir: String = "", charged: bool = false) -> MoveData:
+	var rdir := _last_relative_dir if rel_dir.is_empty() else rel_dir
+	var mid := "m02_heavy_combo"
+	if charged:
+		mid = "m05_charged_heavy"
+		sim.combo_seq.clear()
+	elif _is_airborne_for_attack():
+		mid = "m10_air_slam"
+		sim.combo_seq.clear()
+	elif rdir == InputManager.DIR_UP:
+		mid = "m07_advancing_heavy"
+		sim.combo_seq.clear()
+	else:
+		sim.combo_seq.append("H")
+		var joined := "-".join(sim.combo_seq)
+		if joined.ends_with("L-L-H"):
+			mid = "m03_launcher"
+			sim.combo_seq.clear()
+		elif joined.ends_with("L-H-H"):
+			mid = "m04_guard_breaker"
+			sim.combo_seq.clear()
+		else:
+			if sim.combo_seq.size() > 3:
+				sim.combo_seq.pop_front()
+			sim.combo_window_timer = COMBO_WINDOW
+	var md := _resolve_move_by_id(mid)
+	if md != null:
+		_begin_move_data(md, true)
+		combo_sequence_changed.emit(md.move_name)
+	return md
+
+func perform_special(rel_dir: String = "") -> MoveData:
+	var rdir := _last_relative_dir if rel_dir.is_empty() else rel_dir
+	if sim.jp >= sim.max_jp:
+		return perform_jankie_link()
+	var mid := "m11_special_neutral"
+	if rdir == InputManager.DIR_UP:
+		mid = "m12_special_offensive"
+	elif rdir == InputManager.DIR_DOWN:
+		mid = "m13_special_tactical"
+	var md := _resolve_move_by_id(mid)
+	if md == null:
+		return null
+	if not sim.spend_sp(md.sp_cost):
+		return null
+	sp = sim.sp
+	sp_changed.emit(sim.sp, sim.max_sp)
+	sim.combo_seq.clear()
+	combo_sequence_changed.emit("%s (-%d SP)" % [md.move_name, int(md.sp_cost)])
+	_begin_move_data(md, true)
+	return md
+
+func perform_jankie_link() -> MoveData:
+	if sim.jp < sim.max_jp:
+		return null
+	var md := _resolve_move_by_id("m14_jankie_link")
+	if md == null:
+		return null
+	if not sim.spend_jp(md.jp_cost):
+		return null
+	jp = sim.jp
+	jp_changed.emit(sim.jp, sim.max_jp)
+	sim.combo_seq.clear()
+	combo_sequence_changed.emit("JANKIE LINK: %s!" % md.move_name)
+	_begin_move_data(md, true)
+	return md
 
 func perform_button(btn: String) -> Dictionary:
-	var buttons: Dictionary = moveset.get("buttons", {})
-	if not buttons.has(btn):
-		return {}
-	if float(btn_cds.get(btn, 0.0)) > 0.0 and _combo_seq.is_empty():
-		return {}
-
-	_combo_seq.append(btn)
-	while _combo_seq.size() > 4:
-		_combo_seq.pop_front()
-	_combo_window_timer = COMBO_WINDOW
-
-	var combos: Dictionary = moveset.get("combos", {})
-	var matched_key := ""
-	var matched_move: Dictionary = {}
-	for length in range(_combo_seq.size(), 1, -1):
-		var start_idx := _combo_seq.size() - length
-		var slice := _combo_seq.slice(start_idx, _combo_seq.size())
-		var key := "-".join(slice)
-		if combos.has(key):
-			matched_key = key
-			matched_move = combos[key]
-			break
-
-	var mv: Dictionary
-	var is_combo_finisher := false
-	if not matched_move.is_empty():
-		mv = matched_move
-		is_combo_finisher = true
-		combo_sequence_changed.emit("%s: %s" % [matched_key.replace("-", " → "), str(mv.get("name", ""))])
-		var has_longer := false
-		for ck in combos.keys():
-			if str(ck).begins_with(matched_key + "-"):
-				has_longer = true
-				break
-		if not has_longer:
-			_combo_seq.clear()
-	else:
-		mv = buttons[btn]
-		combo_sequence_changed.emit(" → ".join(_combo_seq))
-		var cd := float(mv.get("cooldown", 0.0))
-		if cd > 0.0:
-			btn_cds[btn] = cd
-
-	_begin_move(mv, is_combo_finisher or float(mv.get("dmg", 0.0)) >= 10.5)
-	return mv
+	match btn:
+		"1":
+			var m1 := perform_light(_last_relative_dir)
+			return m1.to_dict() if m1 != null else {}
+		"2":
+			var m2 := perform_heavy(_last_relative_dir, false)
+			return m2.to_dict() if m2 != null else {}
+		"3":
+			if (
+				sim.state == FighterSimulation.State.HITSTUN
+				or sim.state == FighterSimulation.State.AIRBORNE_JUGGLED
+				or sim.state == FighterSimulation.State.GRABBED
+				or sim.state == FighterSimulation.State.GUARD_BROKEN
+			):
+				perform_substitution()
+				return {}
+			var m3 := perform_special(InputManager.DIR_DOWN)
+			return m3.to_dict() if m3 != null else {}
+		"4":
+			var m4 := perform_special(_last_relative_dir)
+			return m4.to_dict() if m4 != null else {}
+		_:
+			return {}
 
 func perform_grab() -> Dictionary:
-	var mv: Dictionary = moveset.get("grab", {})
-	if mv.is_empty():
-		return {}
-	_combo_seq.clear()
-	combo_sequence_changed.emit("PRESA: %s" % str(mv.get("name", "")))
-	_begin_move(mv, true)
-	return mv
+	var gdict: Dictionary = moveset.get("grab", {})
+	var md := MoveData.from_dict(gdict) if not gdict.is_empty() else MoveData.new()
+	md.move_id = "grab_base"
+	md.kind = "grab"
+	md.breaks_guard = true
+	if md.damage < 50.0:
+		md.damage = 135.0
+	md.reach = maxf(md.reach, 2.95)
+	sim.combo_seq.clear()
+	combo_sequence_changed.emit("PRESA: %s" % md.move_name)
+	_begin_move_data(md, true)
+	return md.to_dict()
 
 func perform_super() -> Dictionary:
-	var mv: Dictionary = moveset.get("super", {})
-	if mv.is_empty():
-		return {}
-	var is_jankie := rage >= MAX_RAGE
-	if is_jankie:
-		mv = mv.duplicate()
-		mv["is_jankie_link"] = true
-		rage = 0.0
-		rage_changed.emit(rage)
-	super_cd = super_max_cd
-	super_cd_changed.emit(0.0)
-	special_cd_changed.emit(0.0)
-	_combo_seq.clear()
-	combo_sequence_changed.emit(("JANKIE LINK: %s" if is_jankie else "SUPER / OVERDRIVE: %s") % str(mv.get("name", "")))
-	_begin_move(mv, true)
-	return mv
+	var md := perform_jankie_link()
+	return md.to_dict() if md != null else {}
 
 func _hitbox_overlaps_opponent() -> bool:
 	if _weapon_hitbox == null or not is_instance_valid(_weapon_hitbox) or not _weapon_hitbox.monitoring:
@@ -760,33 +1112,29 @@ func _hitbox_overlaps_opponent() -> bool:
 		return false
 	return _weapon_hitbox.overlaps_area(opponent._hurtbox)
 
-func _begin_move(mv: Dictionary, heavy_sfx: bool) -> void:
-	if not resource_meter.consume(0.0, str(mv.get("name", "move"))):
-		return
-	_active_move = mv
-	_hit_ticks_done = 0
-	_hit_ticks_total = maxi(1, int(mv.get("multi_hit", 1)))
-	_is_blocking = false
-	_state = "attack"
-	_anim_override = str(mv.get("anim", "jab_r"))
-	_move_dur = maxf(0.18, float(mv.get("dur", 0.30)))
-	_state_timer = _move_dur
-
-	var dash := float(mv.get("dash", 0.0))
-	if opponent and is_instance_valid(opponent) and absf(dash) > 0.01:
-		var fwd := opponent.global_position - global_position
-		fwd.y = 0.0
-		if fwd.length() > 0.15:
-			fwd = fwd.normalized()
-			velocity.x = fwd.x * dash
-			velocity.z = fwd.z * dash
+func _begin_move_data(md: MoveData, heavy_sfx: bool) -> void:
+	sim.active_move = md
+	sim.move_elapsed = 0.0
+	sim.move_duration = md.get_total_duration()
+	sim.move_frame = 0
+	sim.in_active_window = false
+	sim.state_timer = sim.move_duration
+	sim.hit_ticks_done = 0
+	sim.hit_ticks_total = maxi(1, md.multi_hit)
+	sim.state = FighterSimulation.State.ATTACKING
+	_active_move = md.to_dict()
+	_anim_override = md.anim
+	_sync_mirrors()
 	AudioManager.play_sfx("slam" if heavy_sfx else "switch")
-	move_triggered.emit(self, mv)
+	move_triggered.emit(self, _active_move)
 
 func _resolve_active_move(tick_idx: int, tick_total: int) -> void:
-	if opponent == null or not is_instance_valid(opponent) or opponent._state == "ko":
+	if opponent == null or not is_instance_valid(opponent) or opponent.sim.state == FighterSimulation.State.KO:
 		return
-	var kind := str(_active_move.get("kind", "melee"))
+	var md := sim.active_move
+	if md == null:
+		return
+	var kind := md.kind
 	var fwd := opponent.global_position - global_position
 	fwd.y = 0.0
 	var dir := fwd.normalized() if fwd.length() > 0.1 else Vector3.FORWARD
@@ -797,56 +1145,106 @@ func _resolve_active_move(tick_idx: int, tick_total: int) -> void:
 		AudioManager.play_sfx("plasma" if fighter_id == "aledez" else "occult")
 		return
 	if kind == "beam":
-		var reach := float(_active_move.get("reach", 12.0))
+		var reach := md.reach if md.reach > 0.0 else 14.0
 		var end_p := origin + dir * reach
 		beam_requested.emit(self, _active_move, origin, end_p)
 		AudioManager.play_sfx("plasma")
 		if fwd.length() <= reach:
-			apply_move_to_victim(_active_move, opponent, 1.0 / float(tick_total))
+			apply_move_to_victim(_active_move, opponent, 1.0 / float(tick_total), tick_idx == tick_total)
 		return
 	if kind == "trap":
 		trap_requested.emit(self, _active_move, opponent.global_position)
 		AudioManager.play_sfx("occult")
 		return
 	if kind == "pull":
-		var reach := float(_active_move.get("reach", 6.2))
+		var reach := md.reach if md.reach > 0.0 else 6.4
 		pull_requested.emit(self, _active_move, origin, opponent.global_position + Vector3(0, 1.1, 0))
 		AudioManager.play_sfx("switch")
 		if fwd.length() <= reach:
-			apply_move_to_victim(_active_move, opponent, 1.0 / float(tick_total))
+			apply_move_to_victim(_active_move, opponent, 1.0 / float(tick_total), tick_idx == tick_total)
 		return
 
 	var dist := global_position.distance_to(opponent.global_position)
-	if _hitbox_overlaps_opponent() or dist <= float(_active_move.get("reach", 2.6)):
-		apply_move_to_victim(_active_move, opponent, 1.0 / float(tick_total), tick_idx == tick_total)
+	if not (_hitbox_overlaps_opponent() or dist <= maxf(2.6, md.reach)):
+		return
+
+	# Clash / Trade check su scontri simultanei
+	if _clash_cooldown <= 0.0 and opponent.sim.state == FighterSimulation.State.ATTACKING and opponent.sim.in_active_window:
+		var ct := FighterSimulation.resolve_clash_or_trade(sim, opponent.sim)
+		if ct == "clash":
+			_clash_cooldown = 0.35
+			opponent._clash_cooldown = 0.35
+			var push_dir := (global_position - opponent.global_position)
+			push_dir.y = 0.0
+			if push_dir.length_squared() < 0.01:
+				push_dir = Vector3.LEFT
+			push_dir = push_dir.normalized()
+			velocity = push_dir * 7.5
+			opponent.velocity = -push_dir * 7.5
+			sim.state = FighterSimulation.State.IDLE_MOVE
+			sim.active_move = null
+			sim.in_active_window = false
+			opponent.sim.state = FighterSimulation.State.IDLE_MOVE
+			opponent.sim.active_move = null
+			opponent.sim.in_active_window = false
+			_anim_override = ""
+			opponent._anim_override = ""
+			_sync_mirrors()
+			opponent._sync_mirrors()
+			clash_occurred.emit(self, opponent, (global_position + opponent.global_position) * 0.5 + Vector3(0, 1.2, 0))
+			return
+		elif ct == "trade":
+			apply_move_to_victim(_active_move, opponent, (1.0 / float(tick_total)) * 0.85, tick_idx == tick_total)
+			return
+
+	if kind == "grab":
+		_start_grab_hold(opponent)
+	apply_move_to_victim(_active_move, opponent, 1.0 / float(tick_total), tick_idx == tick_total)
 
 func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float = 1.0, allow_status: bool = true) -> void:
-	var base_dmg := float(mv.get("dmg", 7.0)) * dmg_scale
+	if victim == null or not is_instance_valid(victim) or victim.sim.state == FighterSimulation.State.KO:
+		return
+	var base_dmg := float(mv.get("dmg", 80.0)) * dmg_scale
 	var atk_weak := 0.78 if active_statuses.has("POISON") else 1.0
-	var raw_dmg := base_dmg * (0.86 + atk_stat * 0.10) * _damage_mult * atk_weak
+	var combo_scaling := victim.sim.get_damage_scaling(victim.sim.combo_hits_taken)
+	var raw_dmg := base_dmg * (0.88 + atk_stat * 0.04) * _damage_mult * atk_weak * sim.effective_modifier.atk_mult * combo_scaling
 	var curse_mult := 1.30 if victim.active_statuses.has("CURSE") else 1.0
 	var kind := str(mv.get("kind", "melee"))
 	var breaks_guard := bool(mv.get("breaks_guard", false)) or kind == "grab"
-	var is_blocked := victim._is_blocking and not breaks_guard
-	var final_dmg := (raw_dmg * curse_mult) / (0.88 + victim.def_stat * 0.08)
-	if victim._state == "attack" and bool(victim._active_move.get("super_armor", false)) and not breaks_guard:
+	var hits_low := bool(mv.get("hits_low", false))
+	var victim_blocking := (victim._is_blocking or victim.sim.state == FighterSimulation.State.BLOCKING) and not victim.active_statuses.has("ARMOR_BREAK") and victim.sim.state != FighterSimulation.State.GUARD_BROKEN
+	var is_blocked := victim_blocking and not breaks_guard and not hits_low
+	var def_denom := maxf(0.55, (0.90 + victim.def_stat * 0.03) * victim.sim.effective_modifier.def_mult)
+	var final_dmg := (raw_dmg * curse_mult) / def_denom
+
+	if victim.sim.state == FighterSimulation.State.ATTACKING and bool(victim._active_move.get("super_armor", false)) and not breaks_guard:
 		final_dmg *= 0.50
 
+	var mv_sp_gain := float(mv.get("sp_gain", 10.0)) * dmg_scale
+	var mv_jp_gain := float(mv.get("jp_gain", 10.0)) * dmg_scale
+
 	if is_blocked:
-		final_dmg *= 0.22
-		_add_rage(4.0)
-		victim._add_rage(6.0)
+		final_dmg *= 0.18
+		add_sp(mv_sp_gain * 0.45)
+		victim.add_sp(5.0)
 	else:
-		combo_hits += 1
-		combo_reset_timer = 2.2
-		_add_rage(9.0 if base_dmg < 13.0 else 14.0)
-		victim._add_rage(10.0)
+		if victim_blocking and breaks_guard:
+			victim._enter_guard_broken()
+		sim.combo_hits_dealt += 1
+		combo_hits = sim.combo_hits_dealt
+		sim.combo_reset_timer = 2.4
+		victim.sim.combo_hits_taken += 1
+		add_sp(mv_sp_gain)
+		add_jp(mv_jp_gain)
+		victim.add_sp(3.5)
+		victim.add_jp(4.5)
 		var heal_amt := float(mv.get("heal_self", 0.0)) * dmg_scale
 		if heal_amt > 0.0:
-			hp = minf(MAX_HP, hp + heal_amt)
-			hp_changed.emit(hp, MAX_HP)
+			sim.hp = minf(sim.max_hp, sim.hp + heal_amt)
+			hp = sim.hp
+			hp_changed.emit(sim.hp, sim.max_hp)
 		if not is_ai:
-			GameState.register_combo(combo_hits)
+			GameState.register_combo(sim.combo_hits_dealt)
 			GameState.record_char_hit(fighter_id, 1)
 
 	var applied_status := ""
@@ -862,25 +1260,40 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 			applied_status = "ARMOR_BREAK"
 
 	var knock := float(mv.get("knock", 5.5))
+	var launch_v := float(mv.get("launch", 0.0))
+	var hard_kd := bool(mv.get("hard_knockdown", false))
+	var hit_stun_s := maxf(0.14, float(mv.get("hit_stun_frames", 18)) / FighterSimulation.FRAME_RATE)
+	var block_stun_s := maxf(0.10, float(mv.get("block_stun_frames", 10)) / FighterSimulation.FRAME_RATE)
 	var is_pull := kind == "pull" or bool(mv.get("pull_victim", false))
 	if is_pull:
 		knock = -absf(knock) if knock >= 0.0 else knock
 
-	var will_ko := victim.hp - final_dmg <= 0.0
-	var is_finisher := will_ko and (float(mv.get("dmg", 7.0)) >= 14.0 or combo_hits >= 3)
-	victim.receive_damage(final_dmg, global_position, knock, float(mv.get("launch", 0.0)), is_blocked, is_pull)
+	var will_ko := victim.sim.hp - final_dmg <= 0.0
+	var is_finisher := will_ko and (bool(mv.get("is_jankie_link", false)) or float(mv.get("dmg", 0.0)) >= 140.0 or sim.combo_hits_dealt >= 3)
+	victim.receive_damage(final_dmg, global_position, knock, launch_v, is_blocked, is_pull, hit_stun_s, block_stun_s, hard_kd)
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
 
-func receive_damage(amount: float, from_pos: Vector3, knock: float, launch: float, blocked: bool, pull_victim: bool = false) -> void:
-	if _invuln_timer > 0.0:
+func receive_damage(
+	amount: float,
+	from_pos: Vector3,
+	knock: float,
+	launch: float,
+	blocked: bool,
+	pull_victim: bool = false,
+	hit_stun_sec: float = 0.28,
+	block_stun_sec: float = 0.16,
+	hard_knockdown: bool = false
+) -> void:
+	if sim.invuln_timer > 0.0 or sim.state == FighterSimulation.State.KO:
 		return
-	hp = maxf(0.0, hp - amount)
-	hp_changed.emit(hp, MAX_HP)
+	sim.hp = maxf(0.0, sim.hp - amount)
+	hp = sim.hp
+	hp_changed.emit(sim.hp, sim.max_hp)
 	var raw_flash := 0.25 if blocked else 1.0
 	_hit_flash = minf(raw_flash, 0.20) if GameState.reduce_flash_enabled else raw_flash
 	CharacterModelBuilder.set_hit_flash(_rig, _hit_flash)
 
-	var has_armor := _state == "attack" and bool(_active_move.get("super_armor", false))
+	var has_armor := sim.state == FighterSimulation.State.ATTACKING and bool(_active_move.get("super_armor", false))
 	var push := (global_position - from_pos)
 	push.y = 0.0
 	if push.length() > 0.05:
@@ -892,16 +1305,38 @@ func receive_damage(amount: float, from_pos: Vector3, knock: float, launch: floa
 			var mult := 0.22 if has_armor else (0.35 if blocked else 1.0)
 			velocity.x = push.x * knock * mult
 			velocity.z = push.z * knock * mult
-	if not blocked and not has_armor and launch > 0.0 and is_on_floor():
-		velocity.y = launch
 
-	if hp <= 0.0:
+	if sim.hp <= 0.0:
 		_trigger_ko()
-	elif not blocked and not has_armor:
-		if _state != "stun":
-			_state = "hit"
+		return
+
+	if blocked:
+		sim.state_timer = maxf(sim.state_timer, block_stun_sec)
+		AudioManager.play_sfx("ui_beep")
+		return
+
+	if sim.state == FighterSimulation.State.GRABBED:
+		AudioManager.play_sfx("hit")
+		return
+
+	if not has_armor:
+		if hard_knockdown:
+			_enter_grounded_wakeup()
+			AudioManager.play_sfx("slam")
+			return
+		var eff_launch := launch * sim.get_launch_scaling(sim.juggle_hits) if launch > 0.0 else 0.0
+		if eff_launch > 0.0 or (not is_on_floor() and sim.state == FighterSimulation.State.AIRBORNE_JUGGLED):
+			if eff_launch > 0.0:
+				velocity.y = eff_launch
+			sim.juggle_hits += 1
+			sim.state = FighterSimulation.State.AIRBORNE_JUGGLED
+			sim.state_timer = maxf(0.45, hit_stun_sec)
 			_anim_override = "hit"
-			_state_timer = 0.28 if absf(knock) >= 9.0 else 0.18
+		elif sim.state != FighterSimulation.State.GRABBED and sim.state != FighterSimulation.State.GUARD_BROKEN:
+			sim.state = FighterSimulation.State.HITSTUN
+			sim.state_timer = maxf(sim.state_timer, hit_stun_sec)
+			_anim_override = "hit"
+		_sync_mirrors()
 		AudioManager.play_sfx("hit")
 	else:
 		AudioManager.play_sfx("ui_beep")

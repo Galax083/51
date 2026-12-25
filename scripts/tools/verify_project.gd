@@ -16,7 +16,7 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _ready() -> void:
-	print("=== VERIFICA PROGETTO v1.4 BETA: The Slaughter~out!? ===")
+	print("=== VERIFICA PROGETTO v1.5 CORE COMBAT: The Slaughter~out!? ===")
 
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	_check(renderer == "forward_plus", "Renderer impostato su forward_plus (got: %s)" % renderer)
@@ -113,6 +113,7 @@ func _ready() -> void:
 	var anim_states := [
 		"run", "jump", "block", "jab_l", "jab_r", "kick_high", "overhead_slam",
 		"sans_quake_slam", "occult_palm_slash", "occult_nova", "gun_blast", "super_art",
+		"guard_broken", "grabbed", "grounded", "wakeup", "charge_heavy",
 	]
 	var bio_ok := true
 	for st_name in anim_states:
@@ -302,25 +303,94 @@ func _ready() -> void:
 
 		pf.global_position = Vector3(0.0, 0.0, 0.0)
 		ef.global_position = Vector3(1.5, 0.0, 0.0)
-		pf.perform_button("1")
-		var mv2 := pf.perform_button("2")
-		var mv3 := pf.perform_button("3")
-		pf._resolve_active_move(1, 1)
-		_check(str(mv3.get("name", "")) == "Splitter Roundhouse" and ef.hp < FighterActor.MAX_HP, "Combo 1→2→3 esegue Splitter Roundhouse e infligge danno (HP=%.1f)" % ef.hp)
-		assert(not mv2.is_empty())
+		_check(is_equal_approx(pf.hp, 1000.0) and is_equal_approx(ef.hp, 1000.0), "HP base ufficiali 1000 HP (P1=%.1f, CPU=%.1f)" % [pf.hp, ef.hp])
+		pf.add_fp(50.0)
+		_check(not pf.final_bar_enabled and is_equal_approx(pf.fp, 0.0) and not pf.sim.can_use_final_bar(), "Final Bar (FP) disabilitata in Beta (add_fp non carica FP)")
 
-		var hp_before_grab := ef.hp
+		# Combo L -> L -> H (Launcher) -> Airborne/Juggled
+		pf.perform_light()
+		pf.perform_light()
+		var mv_launch := pf.perform_heavy()
+		pf._resolve_active_move(1, 1)
+		_check(mv_launch != null and mv_launch.move_id == "m03_launcher" and ef.hp < 1000.0 and ef.sim.state == FighterSimulation.State.AIRBORNE_JUGGLED, "Combo L→L→H esegue Launcher (%s) e porta CPU in Airborne/Juggled (HP=%.1f)" % [mv_launch.move_name if mv_launch else "null", ef.hp])
+
+		# Reset pos & test Low Sweep bypass standing guard
+		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
+		ef.sim.state = FighterSimulation.State.BLOCKING
 		ef._is_blocking = true
+		var hp_before_low := ef.hp
+		var mv_low := pf.perform_light("down")
+		pf._resolve_active_move(1, 1)
+		_check(mv_low != null and mv_low.hits_low and ef.hp < hp_before_low - 40.0, "Spazzata bassa (↓+□) bypassa parata alta (%.1f -> %.1f)" % [hp_before_low, ef.hp])
+
+		# Hold Heavy -> GuardBroken
+		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
+		ef.sim.state = FighterSimulation.State.BLOCKING
+		ef._is_blocking = true
+		var mv_gb := pf.perform_heavy("neutral", true)
+		pf._resolve_active_move(1, 1)
+		_check(mv_gb != null and mv_gb.breaks_guard and ef.sim.state == FighterSimulation.State.GUARD_BROKEN, "Hold Heavy (△ tenuto) spezza la guardia -> GuardBroken")
+
+		# Presa -> Grabbed + collision exception -> release clears exception
+		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
+		ef.sim.state = FighterSimulation.State.BLOCKING
+		ef._is_blocking = true
+		var hp_before_grab := ef.hp
 		pf.perform_grab()
 		pf._resolve_active_move(1, 1)
-		_check(ef.hp < hp_before_grab - 8.0, "Presa imparabile bypassa parata (%.1f -> %.1f)" % [hp_before_grab, ef.hp])
+		var grab_exc_on := pf.get_collision_exceptions().has(ef) and ef.sim.state == FighterSimulation.State.GRABBED
+		pf._release_grab()
+		var grab_exc_off := not pf.get_collision_exceptions().has(ef)
+		_check(grab_exc_on and grab_exc_off and ef.hp < hp_before_grab - 80.0, "Presa impone Grabbed + collision exception e la rimuove al rilascio (%.1f -> %.1f)" % [hp_before_grab, ef.hp])
 
-		ef._is_blocking = false
+		# Grounded/Wakeup con i-frames
+		ef._enter_grounded_wakeup()
+		var hp_wakeup := ef.hp
+		ef.receive_damage(200.0, Vector3.ZERO, 4.0, 0.0, false)
+		_check(ef.sim.state == FighterSimulation.State.GROUNDED_WAKEUP and is_equal_approx(ef.hp, hp_wakeup), "Grounded/Wakeup concede i-frames (danno bloccato)")
+
+		# Substitution L1 escape da Hitstun + cooldown + behind opponent
+		pf.reset_for_round(Vector3(0.0, 0.0, 0.0))
+		ef.reset_for_round(Vector3(3.0, 0.0, 0.0))
+		pf.sim.state = FighterSimulation.State.HITSTUN
+		pf.sim.state_timer = 0.5
+		var sub_ok := pf.perform_substitution()
+		_check(sub_ok and pf.sim.sub_cd > 0.0 and pf.sim.invuln_timer > 0.0 and pf.global_position.length() <= pf.bounds_radius, "Sostituzione L1 esce da Hitstun, attiva cooldown (%.2fs) e i-frames" % pf.sim.sub_cd)
+
+		# Jankie Link (100 JP -> ~260 HP)
+		pf.reset_for_round(Vector3(0.0, 0.0, 0.0))
+		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
 		ef.active_statuses.clear()
-		pf.perform_super()
+		var jp_fail := pf.perform_jankie_link()
+		pf.add_jp(100.0)
+		var hp_before_jl := ef.hp
+		var jl_mv := pf.perform_jankie_link()
 		pf._resolve_active_move(1, 1)
-		_check(pf.super_cd > 0.0 and not ef.active_statuses.is_empty(), "Super Art attiva cooldown (%.1fs) e infligge stato %s" % [pf.super_cd, str(ef.active_statuses.keys())])
+		_check(jp_fail == null and jl_mv != null and jl_mv.is_jankie_link and is_equal_approx(pf.jp, 0.0) and ef.hp < hp_before_jl and not ef.active_statuses.is_empty(), "Jankie Link richiede/consuma 100 JP, infligge danno e stato %s" % str(ef.active_statuses.keys()))
 
+		# Clash/Trade, Damage/Gravity Scaling e Snapshot
+		var sim_a := FighterSimulation.new()
+		var sim_b := FighterSimulation.new()
+		sim_a.state = FighterSimulation.State.ATTACKING
+		sim_b.state = FighterSimulation.State.ATTACKING
+		sim_a.in_active_window = true
+		sim_b.in_active_window = true
+		var ma := MoveData.new(); ma.move_id = "ma"; ma.kind = "melee"; ma.damage = 100.0
+		var mb := MoveData.new(); mb.move_id = "mb"; mb.kind = "melee"; mb.damage = 110.0
+		var mc := MoveData.new(); mc.move_id = "mc"; mc.kind = "melee"; mc.damage = 200.0
+		sim_a.active_move = ma; sim_b.active_move = mb
+		var res_clash := FighterSimulation.resolve_clash_or_trade(sim_a, sim_b)
+		sim_b.active_move = mc
+		var res_trade := FighterSimulation.resolve_clash_or_trade(sim_a, sim_b)
+		var scaling_ok := sim_a.get_damage_scaling(4) < sim_a.get_damage_scaling(0) and sim_a.get_gravity_scaling(3) > sim_a.get_gravity_scaling(0)
+		sim_a.hp = 642.0; sim_a.sp = 55.0; sim_a.jp = 33.0
+		var snap := sim_a.to_snapshot()
+		sim_a.hp = 1.0; sim_a.sp = 0.0; sim_a.jp = 0.0
+		sim_a.apply_snapshot(snap)
+		var snap_ok := is_equal_approx(sim_a.hp, 642.0) and is_equal_approx(sim_a.sp, 55.0) and is_equal_approx(sim_a.jp, 33.0)
+		_check(res_clash == "clash" and res_trade == "trade" and scaling_ok and snap_ok, "Clash/Trade, Damage/Gravity Scaling e Snapshot deterministico OK")
+
+		# Segnali speciali 25/35/30 SP + KO weapon_dropped
 		var flags := {"proj": false, "trap": false, "pull": false, "wdrop": false}
 		pf.projectile_requested.connect(func(_a, _m, _o, _f): flags["proj"] = true)
 		pf.trap_requested.connect(func(_a, _m, _t): flags["trap"] = true)
@@ -328,22 +398,46 @@ func _ready() -> void:
 		ef.weapon_dropped.connect(func(_f, _w): flags["wdrop"] = true)
 
 		pf.setup("aledez", "", false, 8.8)
-		pf.perform_button("2")
+		pf.add_sp(100.0)
+		pf.perform_special("neutral")
 		pf._resolve_active_move(1, 1)
-		_check(flags["proj"], "Aledez pulsante 2 emette projectile_requested")
+		_check(flags["proj"] and is_equal_approx(pf.sp, 75.0), "Aledez speciale neutra (25 SP) emette projectile_requested (SP=%.0f)" % pf.sp)
 
 		pf.setup("manuelito", "", false, 8.8)
-		pf.perform_button("3")
+		pf.add_sp(100.0)
+		pf.perform_special("down")
 		pf._resolve_active_move(1, 1)
-		_check(flags["trap"], "Manuelito pulsante 3 emette trap_requested")
+		_check(flags["trap"] and is_equal_approx(pf.sp, 70.0), "Manuelito speciale ↓+○ (30 SP) emette trap_requested (SP=%.0f)" % pf.sp)
 
 		pf.setup("sonny_sawjer", "", false, 8.8)
-		pf.perform_button("3")
+		pf.add_sp(100.0)
+		pf.perform_special("up")
 		pf._resolve_active_move(1, 1)
-		_check(flags["pull"], "Sonny Sawjer pulsante 3 emette pull_requested")
+		_check(flags["pull"] and is_equal_approx(pf.sp, 65.0), "Sonny Sawjer speciale ↑+○ (35 SP) emette pull_requested (SP=%.0f)" % pf.sp)
 
-		ef.receive_damage(999.0, Vector3.ZERO, 2.0, 0.0, false)
-		_check(ef._state == "ko" and ef.hp <= 0.0 and flags["wdrop"], "KO su avversario emette weapon_dropped")
+		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
+		ef.receive_damage(1500.0, Vector3.ZERO, 2.0, 0.0, false)
+		_check(ef._state == "ko" and ef.hp <= 0.0 and flags["wdrop"], "KO su avversario (1000 HP) emette weapon_dropped")
+
+		# Verifica risorse FighterData (.tres) & StatModifier
+		var res_ok := true
+		for beta_id in ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]:
+			var bfd := CombatDatabase.get_fighter_data(beta_id)
+			if bfd == null or not is_equal_approx(bfd.max_hp, 1000.0) or bfd.final_bar_enabled or bfd.moves.size() != 15:
+				printerr("  [V15] FighterData invalido: ", beta_id)
+				res_ok = false
+				continue
+			for mv in bfd.moves:
+				if mv == null or mv.startup_frames <= 0 or mv.active_frames <= 0 or mv.recovery_frames <= 0:
+					printerr("  [V15] Frame data invalido su %s/%s" % [beta_id, mv.move_id if mv else "null"])
+					res_ok = false
+		_check(res_ok, "Tutte e 7 le risorse .tres hanno 1000 HP, FP=false, 15 mosse e frame data valido")
+
+		var nasty_fd := CombatDatabase.get_fighter_data("nastysean")
+		var nasty_mod := nasty_fd.get_effective_modifier() if nasty_fd else StatModifier.new()
+		var trilly := StatModifier.make_wardrobe_accessory("trilly")
+		var composed_mod := nasty_fd.get_effective_modifier([trilly]) if nasty_fd else StatModifier.new()
+		_check(nasty_mod.sub_cooldown_mult > 1.0 and is_equal_approx(composed_mod.move_speed_mult, 1.15), "StatModifier Nastysean malus stamina + accessorio Trilly (+15% Vel) OK")
 
 		m_inst.free()
 
@@ -383,9 +477,7 @@ func _ready() -> void:
 	_check(GameDatabase.TROPHIES.size() >= 11, "GameDatabase contiene 11+ Trofei")
 	var sonny: Dictionary = GameDatabase.get_character("sonny_sawjer")
 	_check(sonny.get("is_alternate_form_of", "") == "nastysean" and not sonny.get("selectable_in_prologue", true), "Sonny Sawjer forma alternativa separata fuori dal Prologo")
-
-	var hook := ResourceMeterHook.new()
-	_check(not hook.is_enabled(), "ResourceMeterHook disattivato/stub")
+	_check(not ResourceLoader.exists("res://scripts/data/ResourceMeterHook.gd"), "ResourceMeterHook (Fumo/Vibe) rimosso definitivamente")
 
 	var forbidden_ext := ["mp4", "webm", "avi", "mov"]
 	var found_videos: Array[String] = []
@@ -560,7 +652,7 @@ func _ready() -> void:
 		sqa_rig != null and sqa_rig.name == "Rig_sansqlv_awakened" and sqa_mv.get("buttons", {}).size() == 4
 		and dazz_rig != null and dazz_rig.name == "Rig_dazz" and dazz_aura != null
 		and (dazz_wheat == null or not dazz_wheat.visible)
-		and str(dazz_mv.get("super", {}).get("name", "")) == "FRENESIA ALPHA"
+		and str(dazz_mv.get("super", {}).get("name", "")).to_upper() == "FRENESIA ALPHA"
 		and dazz_mv.get("buttons", {}).size() == 4 and dazz_mv.get("combos", {}).size() >= 4,
 		"Rig e moveset dedicati per sansqlv_awakened e dazz OK"
 	)

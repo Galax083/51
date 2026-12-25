@@ -1402,6 +1402,48 @@ static func animate_rig(
 			t_la = Vector3(0.35, 0.0, -0.22); t_ra = Vector3(0.35, 0.0, 0.22)
 			t_lfa = Vector3(0.48, 0.0, 0.0); t_rfa = Vector3(0.48, 0.0, 0.0)
 			t_ls = Vector3(-0.28, 0.0, 0.0); t_rs = Vector3(-0.28, 0.0, 0.0)
+		"guard_broken":
+			t_by = (base_y + 0.10) if is_floater else (base_y - 0.14)
+			t_body = Vector3(0.36, sin(time_sec * 12.0) * 0.14, sin(time_sec * 9.0) * 0.12)
+			t_head = Vector3(0.26, 0.0, sin(time_sec * 14.0) * 0.18)
+			t_la = Vector3(0.42, -0.25, -0.92); t_ra = Vector3(0.42, 0.25, 0.92)
+			t_lfa = Vector3(0.38, 0.0, 0.0); t_rfa = Vector3(0.38, 0.0, 0.0)
+			t_ll = Vector3(0.24, 0.0, -0.10); t_rl = Vector3(-0.18, 0.0, 0.10)
+			t_ls = Vector3(-0.34, 0.0, 0.0); t_rs = Vector3(-0.38, 0.0, 0.0)
+		"grabbed":
+			t_by = base_y + 0.12
+			t_body = Vector3(0.28, 0.0, sin(time_sec * 20.0) * 0.06)
+			t_head = Vector3(0.24, 0.0, 0.0)
+			t_la = Vector3(0.28, 0.0, -0.58); t_ra = Vector3(0.28, 0.0, 0.58)
+			t_lfa = Vector3(0.54, 0.0, 0.0); t_rfa = Vector3(0.54, 0.0, 0.0)
+			t_ll = Vector3(0.32, 0.0, 0.0); t_rl = Vector3(0.22, 0.0, 0.0)
+			t_ls = Vector3(-0.62, 0.0, 0.0); t_rs = Vector3(-0.55, 0.0, 0.0)
+		"grounded":
+			t_by = 0.24
+			t_body = Vector3(1.45, 0.0, 0.06)
+			t_head = Vector3(0.12, 0.0, 0.0)
+			t_la = Vector3(0.28, 0.0, -0.45); t_ra = Vector3(0.22, 0.0, 0.42)
+			t_lfa = Vector3(0.18, 0.0, 0.0); t_rfa = Vector3(0.18, 0.0, 0.0)
+			t_ls = Vector3(-0.10, 0.0, 0.0); t_rs = Vector3(-0.14, 0.0, 0.0)
+			t_cape = Vector3(-0.08, 0.0, 0.0)
+		"wakeup":
+			t_by = lerpf(0.35, base_y, p)
+			t_body = Vector3(lerpf(-0.58, -0.06, p), 0.0, 0.0)
+			t_head = Vector3(lerpf(0.36, 0.04, p), 0.0, 0.0)
+			t_la = Vector3(lerpf(1.12, 0.65, p), -0.14, -0.22); t_ra = Vector3(lerpf(1.12, 0.65, p), 0.14, 0.22)
+			t_lfa = Vector3(lerpf(0.86, 1.05, p), 0.0, 0.0); t_rfa = Vector3(lerpf(0.86, 1.05, p), 0.0, 0.0)
+			t_ll = Vector3(lerpf(0.85, 0.18, p), 0.0, 0.0); t_rl = Vector3(lerpf(0.55, -0.12, p), 0.0, 0.0)
+			t_ls = Vector3(lerpf(-1.25, -0.22, p), 0.0, 0.0); t_rs = Vector3(lerpf(-1.05, -0.20, p), 0.0, 0.0)
+			t_cape = Vector3(-0.16, 0.0, 0.0)
+		"charge_heavy":
+			t_by = (base_y + 0.18) if is_floater else (base_y - 0.14)
+			t_body = Vector3(-0.18, -0.46, 0.06)
+			t_head = Vector3(0.14, 0.36, 0.0)
+			t_ra = Vector3(-0.34, 0.22, 0.36); t_rfa = Vector3(1.12, 0.0, 0.0)
+			t_la = Vector3(0.88, -0.20, -0.24); t_lfa = Vector3(0.95, 0.0, 0.0)
+			t_ll = Vector3(0.32, 0.0, -0.10); t_rl = Vector3(-0.28, 0.0, 0.10)
+			t_ls = Vector3(-0.42, 0.0, 0.0); t_rs = Vector3(-0.36, 0.0, 0.0)
+			t_cape = Vector3(-0.28, 0.0, 0.0)
 		"ko":
 			t_by = 0.22
 			t_body = Vector3(1.50, 0.0, 0.10)

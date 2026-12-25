@@ -1,0 +1,179 @@
+class_name MoveData
+extends Resource
+
+## Risorsa data-driven v1.5 per singola mossa/combo con frame data a 60 FPS,
+## curva di velocità, costi/guadagni SP & JP, priorità e flag di bilanciamento.
+
+const FRAME_RATE := 60.0
+
+@export var move_id: String = ""
+@export var slot_index: int = 1
+@export var move_name: String = ""
+@export var category: String = "base"
+@export var input_notation: String = ""
+@export_multiline var description: String = ""
+
+# Frame Data (60 FPS)
+@export var startup_frames: int = 8
+@export var active_frames: int = 6
+@export var recovery_frames: int = 14
+@export var hit_stun_frames: int = 18
+@export var block_stun_frames: int = 10
+
+# Danno & Fisica
+@export var damage: float = 100.0
+@export var multi_hit: int = 1
+@export var reach: float = 2.8
+@export var velocity_curve: PackedFloat32Array = PackedFloat32Array([0.0, 1.0, 0.3, 0.0])
+@export var dash_speed: float = 6.0
+@export var knockback: float = 6.0
+@export var launch_velocity: float = 0.0
+@export var hard_knockdown: bool = false
+
+# Risorse v1.5 (SP 0-100, JP 0-100)
+@export var sp_cost: float = 0.0
+@export var jp_cost: float = 0.0
+@export var sp_gain: float = 8.0
+@export var jp_gain: float = 8.0
+@export var cooldown: float = 0.0
+
+# Combat & VFX
+@export var kind: String = "melee"
+@export var anim: String = "jab_r"
+@export var trail_color: Color = Color.WHITE
+@export var proj_color: Color = Color.WHITE
+@export var proj_speed: float = 22.0
+@export var burst_count: int = 1
+@export var trap_radius: float = 2.9
+@export var breaks_guard: bool = false
+@export var hits_low: bool = false
+@export var super_armor: bool = false
+@export var pull_victim: bool = false
+@export var heal_self: float = 0.0
+@export var is_jankie_link: bool = false
+@export var effect: String = ""
+@export var effect_chance: float = 0.0
+
+func get_total_frames() -> int:
+	return maxi(1, startup_frames + active_frames + recovery_frames)
+
+func get_total_duration() -> float:
+	return float(get_total_frames()) / FRAME_RATE
+
+func get_startup_duration() -> float:
+	return float(maxi(0, startup_frames)) / FRAME_RATE
+
+func get_active_end_duration() -> float:
+	return float(maxi(1, startup_frames + active_frames)) / FRAME_RATE
+
+func get_hit_stun_sec() -> float:
+	return maxf(0.10, float(maxi(1, hit_stun_frames)) / FRAME_RATE)
+
+func get_block_stun_sec() -> float:
+	return maxf(0.08, float(maxi(1, block_stun_frames)) / FRAME_RATE)
+
+func sample_velocity_curve(t: float) -> float:
+	var n := velocity_curve.size()
+	if n == 0:
+		return 0.0
+	if n == 1:
+		return velocity_curve[0] * dash_speed
+	var ct := clampf(t, 0.0, 1.0)
+	var scaled := ct * float(n - 1)
+	var i0 := clampi(int(floor(scaled)), 0, n - 1)
+	var i1 := clampi(i0 + 1, 0, n - 1)
+	var frac := scaled - float(i0)
+	return lerpf(velocity_curve[i0], velocity_curve[i1], frac) * dash_speed
+
+func to_dict() -> Dictionary:
+	return {
+		"move_id": move_id,
+		"slot_index": slot_index,
+		"name": move_name,
+		"category": category,
+		"input_notation": input_notation,
+		"description": description,
+		"startup_frames": startup_frames,
+		"active_frames": active_frames,
+		"recovery_frames": recovery_frames,
+		"hit_stun_frames": hit_stun_frames,
+		"block_stun_frames": block_stun_frames,
+		"dur": get_total_duration(),
+		"hit_t": get_startup_duration(),
+		"dmg": damage,
+		"multi_hit": multi_hit,
+		"reach": reach,
+		"velocity_curve": velocity_curve,
+		"dash": dash_speed,
+		"knock": knockback,
+		"launch": launch_velocity,
+		"hard_knockdown": hard_knockdown,
+		"sp_cost": sp_cost,
+		"jp_cost": jp_cost,
+		"sp_gain": sp_gain,
+		"jp_gain": jp_gain,
+		"cooldown": cooldown,
+		"kind": kind,
+		"anim": anim,
+		"trail": trail_color,
+		"proj_color": proj_color,
+		"proj_speed": proj_speed,
+		"burst_count": burst_count,
+		"trap_radius": trap_radius,
+		"breaks_guard": breaks_guard,
+		"hits_low": hits_low,
+		"super_armor": super_armor,
+		"pull_victim": pull_victim,
+		"heal_self": heal_self,
+		"is_jankie_link": is_jankie_link,
+		"effect": effect,
+		"effect_chance": effect_chance,
+	}
+
+static func from_dict(d: Dictionary) -> MoveData:
+	var mv := MoveData.new()
+	mv.move_id = str(d.get("move_id", ""))
+	mv.slot_index = int(d.get("slot_index", 1))
+	mv.move_name = str(d.get("name", d.get("move_name", "")))
+	mv.category = str(d.get("category", "base"))
+	mv.input_notation = str(d.get("input_notation", ""))
+	mv.description = str(d.get("description", ""))
+	var dur := maxf(0.18, float(d.get("dur", 0.35)))
+	var hit_t := clampf(float(d.get("hit_t", dur * 0.35)), 0.03, dur * 0.75)
+	mv.startup_frames = int(d.get("startup_frames", maxi(2, int(roundf(hit_t * FRAME_RATE)))))
+	mv.active_frames = int(d.get("active_frames", maxi(4, int(roundf(dur * 0.22 * FRAME_RATE)))))
+	var total_f := maxi(mv.startup_frames + mv.active_frames + 4, int(roundf(dur * FRAME_RATE)))
+	mv.recovery_frames = int(d.get("recovery_frames", maxi(4, total_f - mv.startup_frames - mv.active_frames)))
+	mv.hit_stun_frames = int(d.get("hit_stun_frames", 18))
+	mv.block_stun_frames = int(d.get("block_stun_frames", 10))
+	mv.damage = float(d.get("dmg", d.get("damage", 100.0)))
+	mv.multi_hit = maxi(1, int(d.get("multi_hit", 1)))
+	mv.reach = float(d.get("reach", 2.8))
+	var vc: Variant = d.get("velocity_curve", null)
+	if vc is PackedFloat32Array:
+		mv.velocity_curve = vc
+	mv.dash_speed = float(d.get("dash", d.get("dash_speed", 6.0)))
+	mv.knockback = float(d.get("knock", d.get("knockback", 6.0)))
+	mv.launch_velocity = float(d.get("launch", d.get("launch_velocity", 0.0)))
+	mv.hard_knockdown = bool(d.get("hard_knockdown", false))
+	mv.sp_cost = float(d.get("sp_cost", 0.0))
+	mv.jp_cost = float(d.get("jp_cost", 0.0))
+	mv.sp_gain = float(d.get("sp_gain", 8.0))
+	mv.jp_gain = float(d.get("jp_gain", 8.0))
+	mv.cooldown = float(d.get("cooldown", 0.0))
+	mv.kind = str(d.get("kind", "melee"))
+	mv.anim = str(d.get("anim", "jab_r"))
+	mv.trail_color = d.get("trail", d.get("trail_color", Color.WHITE))
+	mv.proj_color = d.get("proj_color", mv.trail_color)
+	mv.proj_speed = float(d.get("proj_speed", 22.0))
+	mv.burst_count = maxi(1, int(d.get("burst_count", 1)))
+	mv.trap_radius = float(d.get("trap_radius", 2.9))
+	mv.breaks_guard = bool(d.get("breaks_guard", false))
+	mv.hits_low = bool(d.get("hits_low", false))
+	mv.super_armor = bool(d.get("super_armor", false))
+	mv.pull_victim = bool(d.get("pull_victim", false))
+	mv.heal_self = float(d.get("heal_self", 0.0))
+	mv.is_jankie_link = bool(d.get("is_jankie_link", false))
+	mv.effect = str(d.get("effect", ""))
+	mv.effect_chance = float(d.get("effect_chance", 0.0))
+	return mv

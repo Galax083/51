@@ -1313,23 +1313,39 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		info.add_child(sl)
 
 	if not sel_mv.is_empty():
-		var btns: Dictionary = sel_mv.get("buttons", {})
-		var combos: Dictionary = sel_mv.get("combos", {})
-		var gr: Dictionary = sel_mv.get("grab", {})
-		var sp: Dictionary = sel_mv.get("super", {})
+		var fd: FighterData = sel_mv.get("fighter_data") as FighterData
 		var mv_lbl := Label.new()
 		mv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mv_lbl.add_theme_font_size_override("font_size", 12)
 		mv_lbl.add_theme_color_override("font_color", Color("#b8e5ff"))
-		var combo_strs: Array[String] = []
-		for ck in combos.keys():
-			combo_strs.append("%s (%s)" % [str(ck), str(combos[ck].get("name", ""))])
-		mv_lbl.text = InputPromptManager.format_tokens("{ATK1}: %s  |  {ATK2}: %s\n{ATK3}: %s  |  {ATK4}: %s\nCOMBO: %s\nPRESA {GRAB}: %s  •  SUPER {SUPER}: %s" % [
-			str(btns.get("1", {}).get("name", "-")),
-			str(btns.get("2", {}).get("name", "-")),
-			str(btns.get("3", {}).get("name", "-")),
-			str(btns.get("4", {}).get("name", "-")),
-			"  •  ".join(combo_strs),
-			str(gr.get("name", "-")),
-			str(sp.get("name", "-")),
-		])
+		if fd != null:
+			var lines: Array[String] = []
+			var mod := fd.get_effective_modifier()
+			var mod_txt := ("  •  " + mod.label) if not mod.label.is_empty() else ""
+			lines.append("RISORSE: %d HP  •  SP 0-100 (25/35/30)  •  JP 0-100 (100 Jankie Link)%s" % [int(fd.max_hp), mod_txt])
+			for mv in fd.moves:
+				if mv == null:
+					continue
+				var cost_s := ""
+				if mv.sp_cost > 0.0:
+					cost_s = " [%d SP]" % int(mv.sp_cost)
+				elif mv.jp_cost > 0.0:
+					cost_s = " [%d JP]" % int(mv.jp_cost)
+				lines.append("%02d. %s — %s%s  (%d/%d/%df)" % [
+					mv.slot_index, mv.input_notation, mv.move_name, cost_s,
+					mv.startup_frames, mv.active_frames, mv.recovery_frames
+				])
+			mv_lbl.text = InputPromptManager.format_tokens("\n".join(lines))
+		else:
+			var btns: Dictionary = sel_mv.get("buttons", {})
+			var gr: Dictionary = sel_mv.get("grab", {})
+			var sp_mv: Dictionary = sel_mv.get("super", {})
+			mv_lbl.text = InputPromptManager.format_tokens("{ATK1}: %s | {ATK2}: %s | {ATK3}: %s | {ATK4}: %s\nPRESA {GRAB}: %s • JANKIE {SUPER}: %s" % [
+				str(btns.get("1", {}).get("name", "-")),
+				str(btns.get("2", {}).get("name", "-")),
+				str(btns.get("3", {}).get("name", "-")),
+				str(btns.get("4", {}).get("name", "-")),
+				str(gr.get("name", "-")),
+				str(sp_mv.get("name", "-")),
+			])
 		info.add_child(mv_lbl)
