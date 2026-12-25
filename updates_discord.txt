@@ -17,6 +17,5 @@ Ciao ragazzi! È pronta la release **v1.3** su **Godot 4.8 Forward+**, un salto 
 - Direzioni relative al bersaglio su piano XZ (`dot product` `±0.55`), **anti-flicker** (`stick < 0.25`, `mouse < 4 px`) e glifi automatici **`KB/M`**, **PlayStation**, **Xbox** e **Switch**!
 
 ### 📦 Download & Verifica
-- Windows 64-bit: **`TheSlaughterOut_Windows64_v1.3.zip`** nella **GitHub Release `v1.3`** su `Galax083/51`.
-- Estrai lo `.zip` e avvia `TheSlaughterOut.exe` (mantieni `TheSlaughterOut.pck` nella stessa cartella).
+- Codice sorgente & note di rilascio: **GitHub Release `v1.3`** su `Galax083/51` (build Windows 64-bit `TheSlaughterOut_Windows64_v1.3.zip` esportata e in arrivo tra gli allegati della release!).
 - Verifica headless completa: **`0 errori`**! Prossima tappa: **`v1.4`**! 🔥
