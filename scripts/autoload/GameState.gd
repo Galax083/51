@@ -13,7 +13,7 @@ signal combo_points_changed(points: int)
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DATA_PATH := "user://save_data.json"
 const LEGACY_SAVE_PATH := "user://save_profile.cfg"
-const SETTINGS_VERSION := 1
+const SETTINGS_VERSION := 2
 const SAVE_VERSION := 1
 
 const VIDEO_RESOLUTIONS: Array[Vector2i] = [
@@ -53,12 +53,12 @@ var wardrobe_boosts_enabled: bool = true
 var ai_difficulty: String = "normal" # easy | normal | hard | master
 var active_tournament: Dictionary = {}
 
-# Impostazioni grafiche moderne (Forward+ PBR 2026)
+# Impostazioni grafiche moderne (Forward+ PBR 2026) — default fluidi 60 FPS
 var bloom_enabled: bool = true
-var ssao_enabled: bool = true
-var ssil_enabled: bool = true
-var sdfgi_enabled: bool = true
-var volumetric_fog_enabled: bool = true
+var ssao_enabled: bool = false
+var ssil_enabled: bool = false
+var sdfgi_enabled: bool = false
+var volumetric_fog_enabled: bool = false
 var tonemap_mode: String = "agx"
 var outline_enabled: bool = true
 var gore_enabled: bool = true
@@ -68,9 +68,9 @@ var tournament_cam_mode: int = 0
 # Video (v1.4)
 var resolution_index: int = 0
 var window_mode: String = "windowed" # windowed | borderless | fullscreen
-var scaling_3d_mode: String = "fsr2" # bilinear | fsr | fsr2
-var scaling_3d_scale: float = 1.0
-var graphics_preset: String = "high" # low | medium | high | ultra
+var scaling_3d_mode: String = "bilinear" # bilinear | fsr | fsr2
+var scaling_3d_scale: float = 0.85
+var graphics_preset: String = "medium" # low | medium | high | ultra
 var vsync_enabled: bool = true
 var fps_cap: int = 0
 
@@ -95,9 +95,9 @@ var dev_overlay: DevOverlay = null
 
 func _ready() -> void:
 	load_data()
+	PerfLogger.init_session()
 	call_deferred("apply_video_settings")
-	if DevOverlay.is_dev_build():
-		call_deferred("_attach_dev_overlay")
+	call_deferred("_attach_dev_overlay")
 
 func _attach_dev_overlay() -> void:
 	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
@@ -180,6 +180,18 @@ func _load_settings_cfg(path: String) -> void:
 
 	screen_shake_percent = clampf(float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
+
+	var loaded_ver: int = int(cfg.get_value("meta", "save_version", 1))
+	if loaded_ver < SETTINGS_VERSION:
+		graphics_preset = "medium"
+		bloom_enabled = true
+		ssao_enabled = false
+		ssil_enabled = false
+		sdfgi_enabled = false
+		volumetric_fog_enabled = false
+		scaling_3d_mode = "bilinear"
+		scaling_3d_scale = 0.85
+		save_settings()
 
 func _load_progress_json(path: String) -> void:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -344,6 +356,7 @@ func apply_graphics_preset(preset: String) -> void:
 			ssil_enabled = false
 			sdfgi_enabled = false
 			volumetric_fog_enabled = false
+			scaling_3d_mode = "bilinear"
 			scaling_3d_scale = 0.70
 		"medium":
 			graphics_preset = "medium"
@@ -351,7 +364,8 @@ func apply_graphics_preset(preset: String) -> void:
 			ssao_enabled = false
 			ssil_enabled = false
 			sdfgi_enabled = false
-			volumetric_fog_enabled = true
+			volumetric_fog_enabled = false
+			scaling_3d_mode = "bilinear"
 			scaling_3d_scale = 0.85
 		"ultra":
 			graphics_preset = "ultra"
@@ -360,16 +374,19 @@ func apply_graphics_preset(preset: String) -> void:
 			ssil_enabled = true
 			sdfgi_enabled = true
 			volumetric_fog_enabled = true
+			scaling_3d_mode = "fsr2"
 			scaling_3d_scale = 1.0
 		_:
 			graphics_preset = "high"
 			bloom_enabled = true
 			ssao_enabled = true
-			ssil_enabled = true
-			sdfgi_enabled = true
+			ssil_enabled = false
+			sdfgi_enabled = false
 			volumetric_fog_enabled = true
-			scaling_3d_scale = 1.0
+			scaling_3d_mode = "fsr"
+			scaling_3d_scale = 0.90
 	apply_video_settings()
+	settings_changed.emit()
 
 func apply_video_settings(vp: Viewport = null) -> void:
 	Engine.max_fps = maxi(0, fps_cap)

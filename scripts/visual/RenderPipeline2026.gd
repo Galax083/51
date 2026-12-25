@@ -5,10 +5,10 @@ extends RefCounted
 ## Centralizza WorldEnvironment (AgX/ACES, SSIL, SSAO, VolumetricFog, Glow HDR, SDFGI/LightmapGI),
 ## occluder architettonici, visibility range e tetto rigido alle luci con ombra attiva.
 
-const MAX_SHADOW_LIGHTS_ARENA: int = 2
-const MAX_SHADOW_LIGHTS_SCENE: int = 2
+const MAX_SHADOW_LIGHTS_ARENA: int = 1
+const MAX_SHADOW_LIGHTS_SCENE: int = 1
 const MAX_FOG_DENSITY: float = 0.022
-const MAX_DIR_SHADOW_DIST: float = 64.0
+const MAX_DIR_SHADOW_DIST: float = 48.0
 
 const ARENA_RENDER_PROFILES: Dictionary = {
 	"parcheggio_slug": {
@@ -166,14 +166,14 @@ static func create_environment(cfg: Dictionary = {}) -> Environment:
 	env.volumetric_fog_emission = fog_col * 0.14
 	env.volumetric_fog_emission_energy = 0.42
 	env.volumetric_fog_anisotropy = 0.60
-	env.volumetric_fog_length = 48.0
+	env.volumetric_fog_length = 32.0
 	env.volumetric_fog_temporal_reprojection_enabled = true
 
 	# SDFGI baseline tuning (active only when gi_mode == "sdfgi" and not preview)
-	env.sdfgi_cascades = 4
-	env.sdfgi_min_cell_size = 0.25
-	env.sdfgi_use_occlusion = true
-	env.sdfgi_bounce_feedback = 0.45
+	env.sdfgi_cascades = 2
+	env.sdfgi_min_cell_size = 0.40
+	env.sdfgi_use_occlusion = false
+	env.sdfgi_bounce_feedback = 0.40
 	env.sdfgi_energy = 0.85
 
 	env.set_meta("gi_mode", gi_mode)
@@ -339,12 +339,16 @@ static func configure_viewport(vp: Viewport) -> void:
 		match str(GameState.graphics_preset).to_lower():
 			"low":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			"medium":
-				vp.msaa_3d = Viewport.MSAA_2X
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 			"ultra":
-				vp.msaa_3d = Viewport.MSAA_8X
-			_:
 				vp.msaa_3d = Viewport.MSAA_4X
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			_:
+				vp.msaa_3d = Viewport.MSAA_2X
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 
 static func has_class_gamestate() -> bool:
 	return GameState != null

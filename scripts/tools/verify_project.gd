@@ -1187,6 +1187,26 @@ func _ready() -> void:
 			r_b1.free()
 	_check(ar_b1_ok, "Beta 1: audit build delle 10 arene ufficiali OK")
 
+	# ── Perf & Dev Op + PerfLogger ──
+	PerfLogger.init_session()
+	PerfLogger.log_event("TEST", "verify_project PerfLogger check")
+	var snap_path := PerfLogger.dump_snapshot({"fps": 60, "frame_time_ms": 16.6, "draw_calls": 100, "primitives": 1000, "vram_mb": 10.0, "shadow_lights": 1, "active_scene": "verify"})
+	var log_ok := FileAccess.file_exists(PerfLogger.LOG_PATH) and not snap_path.is_empty() and PerfLogger.get_recent_lines(5).size() >= 1
+	_check(log_ok, "PerfLogger scrive su user://logs/slaughter_perf.log e buffer live")
+
+	if GameState.dev_overlay == null:
+		GameState._attach_dev_overlay()
+	var dev_ok := GameState.dev_overlay != null and GameState.dev_overlay.find_child("DevTurbo60Button", true, false) != null and GameState.dev_overlay.find_child("DevSaveLogButton", true, false) != null
+	if dev_ok:
+		GameState.dev_overlay.set_overlay_visible(true)
+		var dev_vis := GameState.dev_overlay.is_overlay_visible()
+		GameState.dev_overlay.set_overlay_visible(false)
+		dev_ok = dev_vis and not GameState.dev_overlay.is_overlay_visible()
+	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
+
+	var perf_defaults_ok := RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA == 1 and not GameState.ssil_enabled and not GameState.sdfgi_enabled
+	_check(perf_defaults_ok, "Profilo performance Arena: MAX_SHADOW_LIGHTS_ARENA=1, SSIL/SDFGI off di default")
+
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
 

@@ -173,12 +173,18 @@ func _ready() -> void:
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 
+	var t_build0 := Time.get_ticks_usec()
 	var arena_data := ArenaBuilder.build_arena(_arena_id_cached, {
 		"cage_enabled": bool(match_cfg.get("cage_enabled", GameState.owl_cave_cage_enabled)),
 	})
+	var build_ms := float(Time.get_ticks_usec() - t_build0) / 1000.0
 	_arena_root = arena_data["root"]
 	add_child(_arena_root)
 	_env = arena_data["env"]
+	PerfLogger.log_event("ARENA", "Built %s in %.1f ms (preset=%s scale=%.2f ssao=%s ssil=%s sdfgi=%s fog=%s)" % [
+		_arena_id_cached, build_ms, GameState.graphics_preset, GameState.scaling_3d_scale,
+		str(GameState.ssao_enabled), str(GameState.ssil_enabled), str(GameState.sdfgi_enabled), str(GameState.volumetric_fog_enabled)
+	])
 	var ar_meta_init := GameDatabase.get_arena(_arena_id_cached)
 	_arena_ground_fx_color = ar_meta_init.get("ground_fx_color", Color("#b8afa2"))
 	var we := WorldEnvironment.new()
