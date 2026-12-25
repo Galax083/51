@@ -1,0 +1,329 @@
+class_name VfxFactory
+extends RefCounted
+
+## Factory statica condivisa per mesh primitive VFX (scintille, ring, slash, raggi, proiettili, detriti).
+## Elimina le allocazioni di Mesh ad ogni colpo/esplosione e deduplica gli helper tra Hub, Prologo e Torneo.
+
+static var _spark_box_sm: BoxMesh = null
+static var _spark_box_lg: BoxMesh = null
+static var _unit_box: BoxMesh = null
+static var _ring_torus: TorusMesh = null
+static var _slash_torus: TorusMesh = null
+static var _exp_torus: TorusMesh = null
+static var _muzzle_sphere: SphereMesh = null
+static var _orb_sphere: SphereMesh = null
+static var _proj_sphere_sm: SphereMesh = null
+static var _proj_sphere_lg: SphereMesh = null
+static var _exp_sphere: SphereMesh = null
+static var _bolt_capsule: CapsuleMesh = null
+static var _unit_cyl: CylinderMesh = null
+static var _spike_cone: CylinderMesh = null
+
+static func get_spike_cone() -> CylinderMesh:
+	if _spike_cone == null:
+		_spike_cone = CylinderMesh.new()
+		_spike_cone.top_radius = 0.02
+		_spike_cone.bottom_radius = 0.22
+		_spike_cone.height = 1.8
+		_spike_cone.radial_segments = 6
+	return _spike_cone
+
+static func get_spark_box(large: bool = false) -> BoxMesh:
+	if large:
+		if _spark_box_lg == null:
+			_spark_box_lg = BoxMesh.new()
+			_spark_box_lg.size = Vector3(0.14, 0.14, 0.14)
+		return _spark_box_lg
+	if _spark_box_sm == null:
+		_spark_box_sm = BoxMesh.new()
+		_spark_box_sm.size = Vector3(0.10, 0.10, 0.10)
+	return _spark_box_sm
+
+static func get_unit_box() -> BoxMesh:
+	if _unit_box == null:
+		_unit_box = BoxMesh.new()
+		_unit_box.size = Vector3.ONE
+	return _unit_box
+
+static func get_ring_torus() -> TorusMesh:
+	if _ring_torus == null:
+		_ring_torus = TorusMesh.new()
+		_ring_torus.inner_radius = 0.78
+		_ring_torus.outer_radius = 0.96
+	return _ring_torus
+
+static func get_slash_torus() -> TorusMesh:
+	if _slash_torus == null:
+		_slash_torus = TorusMesh.new()
+		_slash_torus.inner_radius = 0.95
+		_slash_torus.outer_radius = 1.18
+	return _slash_torus
+
+static func get_explosion_torus() -> TorusMesh:
+	if _exp_torus == null:
+		_exp_torus = TorusMesh.new()
+		_exp_torus.inner_radius = 1.0
+		_exp_torus.outer_radius = 1.35
+	return _exp_torus
+
+static func get_muzzle_sphere() -> SphereMesh:
+	if _muzzle_sphere == null:
+		_muzzle_sphere = SphereMesh.new()
+		_muzzle_sphere.radius = 0.24
+		_muzzle_sphere.height = 0.48
+	return _muzzle_sphere
+
+static func get_orb_sphere() -> SphereMesh:
+	if _orb_sphere == null:
+		_orb_sphere = SphereMesh.new()
+		_orb_sphere.radius = 0.20
+		_orb_sphere.height = 0.40
+	return _orb_sphere
+
+static func get_proj_sphere(is_burst: bool) -> SphereMesh:
+	if is_burst:
+		if _proj_sphere_sm == null:
+			_proj_sphere_sm = SphereMesh.new()
+			_proj_sphere_sm.radius = 0.25
+			_proj_sphere_sm.height = 0.50
+		return _proj_sphere_sm
+	if _proj_sphere_lg == null:
+		_proj_sphere_lg = SphereMesh.new()
+		_proj_sphere_lg.radius = 0.30
+		_proj_sphere_lg.height = 0.60
+	return _proj_sphere_lg
+
+static func get_explosion_sphere() -> SphereMesh:
+	if _exp_sphere == null:
+		_exp_sphere = SphereMesh.new()
+		_exp_sphere.radius = 1.65
+		_exp_sphere.height = 3.30
+	return _exp_sphere
+
+static func get_bolt_capsule() -> CapsuleMesh:
+	if _bolt_capsule == null:
+		_bolt_capsule = CapsuleMesh.new()
+		_bolt_capsule.radius = 0.12
+		_bolt_capsule.height = 0.78
+	return _bolt_capsule
+
+static func get_unit_cylinder() -> CylinderMesh:
+	if _unit_cyl == null:
+		_unit_cyl = CylinderMesh.new()
+		_unit_cyl.top_radius = 1.0
+		_unit_cyl.bottom_radius = 1.15
+		_unit_cyl.height = 1.0
+	return _unit_cyl
+
+static func spawn_spark_burst(
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	pos: Vector3,
+	color: Color,
+	count: int,
+	life: float = 0.44,
+	large: bool = false,
+	use_kind: bool = true
+) -> void:
+	var mat := CharacterModelBuilder.make_pbr_mat(color, 0.12, 0.0, false, color, 4.6)
+	var mesh := get_spark_box(large)
+	for i in range(count):
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = pos
+		parent.add_child(mi)
+		var v := Vector3(randf_range(-1.0, 1.0), randf_range(0.3, 1.6), randf_range(-1.0, 1.0)).normalized() * randf_range(4.0, 10.0)
+		if use_kind:
+			out_list.append({"kind": "spark", "node": mi, "vel": v, "life": life})
+		else:
+			out_list.append({"node": mi, "vel": v, "life": life, "gravity": true})
+
+static func spawn_ring(
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	pos: Vector3,
+	color: Color,
+	target_scale: float,
+	dur: float = 0.40,
+	emission_energy: float = 4.4
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = get_ring_torus()
+	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.1, 0.0, false, color, emission_energy)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	mi.scale = Vector3(0.3, 0.3, 0.3)
+	parent.add_child(mi)
+	out_list.append({"kind": "ring", "node": mi, "t": 0.0, "dur": dur, "target": target_scale})
+	return mi
+
+static func spawn_slash_arc(
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	origin: Vector3,
+	color: Color,
+	target: Vector3
+) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = get_slash_torus()
+	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.08, 0.0, false, color, 4.4)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = origin
+	mi.rotation_degrees = Vector3(randf_range(-30, 30), atan2(target.x - origin.x, target.z - origin.z) * 57.3, randf_range(-40, 40))
+	mi.scale = Vector3(0.65, 0.28, 0.65)
+	parent.add_child(mi)
+	out_list.append({"kind": "slash", "node": mi, "t": 0.0, "dur": 0.16, "target": 1.35})
+
+static func spawn_muzzle_flash(
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	pos: Vector3,
+	color: Color
+) -> void:
+	var flash := OmniLight3D.new()
+	flash.position = pos
+	flash.light_color = color
+	flash.light_energy = 8.5
+	flash.omni_range = 8.0
+	flash.shadow_enabled = false
+	parent.add_child(flash)
+	out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.12})
+
+	var sp := MeshInstance3D.new()
+	sp.mesh = get_muzzle_sphere()
+	sp.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.05, 0.0, false, color, 6.5)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sp.position = pos
+	parent.add_child(sp)
+	out_list.append({"kind": "ring", "node": sp, "t": 0.0, "dur": 0.12, "target": 1.8})
+
+static func spawn_bolt_node(
+	parent: Node3D,
+	pos: Vector3,
+	dir: Vector3,
+	color: Color,
+	with_light: bool = true
+) -> MeshInstance3D:
+	var bolt := MeshInstance3D.new()
+	bolt.mesh = get_bolt_capsule()
+	bolt.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.06, 0.0, false, color, 6.0)
+	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bolt.position = pos
+	parent.add_child(bolt)
+	if dir.length_squared() > 0.001:
+		bolt.look_at(pos + dir, Vector3.UP)
+		bolt.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	if with_light:
+		var pl := OmniLight3D.new()
+		pl.light_color = color
+		pl.light_energy = 3.2
+		pl.omni_range = 5.8
+		pl.shadow_enabled = false
+		bolt.add_child(pl)
+	return bolt
+
+static func spawn_line_beam(
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	origin: Vector3,
+	end_pos: Vector3,
+	color: Color,
+	radius: float,
+	dur: float
+) -> void:
+	var vec := end_pos - origin
+	var length := maxf(0.1, vec.length())
+	var mi := MeshInstance3D.new()
+	mi.mesh = get_unit_cylinder()
+	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.06, 0.0, false, color, 6.2)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.global_position = (origin + end_pos) * 0.5
+	var up := vec.normalized()
+	if absf(up.dot(Vector3.UP)) < 0.99:
+		mi.look_at(end_pos, Vector3.UP)
+		mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	mi.scale = Vector3(radius, length, radius)
+	out_list.append({"kind": "beam", "node": mi, "t": 0.0, "dur": dur, "target": 0.05, "base_r": radius, "base_len": length})
+
+static func spawn_bone_pillars(
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	center: Vector3,
+	forward: Vector3,
+	color: Color,
+	count: int = 5
+) -> void:
+	var fwd := Vector3(forward.x, 0.0, forward.z).normalized()
+	if fwd.length_squared() < 0.01:
+		fwd = Vector3.FORWARD
+	var mat := CharacterModelBuilder.make_pbr_mat(Color("#e8f7e4"), 0.30, 0.08, false, color, 2.8)
+	var mesh := get_spike_cone()
+	for i in range(count):
+		var spread := (float(i) - float(count - 1) * 0.5) * 0.34
+		var dir := fwd.rotated(Vector3.UP, spread)
+		var dist := 1.4 + absf(float(i) - float(count - 1) * 0.5) * 0.45
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = center + dir * dist + Vector3(0.0, 0.55, 0.0)
+		mi.rotation_degrees = Vector3(-16.0, atan2(dir.x, dir.z) * 57.3, spread * 24.0)
+		mi.scale = Vector3(1.0, 0.1, 1.0)
+		parent.add_child(mi)
+		out_list.append({"kind": "pillar", "node": mi, "t": 0.0, "dur": 0.52, "target": 1.35})
+
+static func spawn_occult_seal(
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	center: Vector3,
+	color: Color,
+	radius: float = 2.6
+) -> void:
+	spawn_ring(parent, out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
+	spawn_ring(parent, out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
+	spawn_line_beam(parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48)
+	var flash := OmniLight3D.new()
+	flash.position = center + Vector3(0.0, 1.1, 0.0)
+	flash.light_color = color
+	flash.light_energy = 7.0
+	flash.omni_range = radius * 3.0
+	flash.shadow_enabled = false
+	parent.add_child(flash)
+	out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.24})
+
+static func spawn_debris_chunks(
+	parent: Node,
+	origin: Vector3,
+	color: Color,
+	count: int,
+	z_bias: float = 0.0,
+	lifetime: float = 4.5,
+	spread_xy: float = 0.4
+) -> void:
+	var mat := CharacterModelBuilder.make_pbr_mat(color, 0.82, 0.05, false)
+	var mesh := get_unit_box()
+	for i in range(count):
+		var rb := RigidBody3D.new()
+		rb.mass = 2.0
+		rb.position = origin + Vector3(randf_range(-spread_xy, spread_xy), randf_range(-0.2, 0.45), randf_range(-spread_xy, spread_xy))
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		var sz := Vector3(randf_range(0.28, 0.56), randf_range(0.10, 0.24), randf_range(0.16, 0.36))
+		bs.size = sz
+		cs.shape = bs
+		rb.add_child(cs)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.scale = sz
+		mi.material_override = mat
+		rb.add_child(mi)
+		parent.add_child(rb)
+		rb.apply_central_impulse(Vector3(randf_range(-5.8, 5.8), randf_range(4.0, 8.4), randf_range(-5.8, 5.8) + z_bias))
+		rb.apply_torque_impulse(Vector3(randf_range(-6.5, 6.5), randf_range(-6.5, 6.5), randf_range(-6.5, 6.5)))
+		parent.get_tree().create_timer(lifetime).timeout.connect(func():
+			if is_instance_valid(rb):
+				rb.queue_free()
+		)

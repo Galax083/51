@@ -83,12 +83,18 @@ static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
 			}
 			if form_id == "nasty_katana_grip":
 				m["idle_style"] = "samurai"
+				m["archetype"] = "SAMURAI BOOSHIDO"
+				m["passive_label"] = "Katana Iai: fendenti rapidi che infliggono BLEED!"
 				m["weapon_id"] = "katana_shadow"
-				m["buttons"]["2"] = _mv("Iai Draw Cut", 9.6, 3.15, 0.30, 0.13, 6.8, 5.8, "iaido_draw", Color("#ff4726"), {"effect": "BLEED", "effect_chance": 0.75})
-				m["buttons"]["4"] = _mv("Crimson Flash Dash", 14.0, 3.80, 0.40, 0.14, 21.0, 9.4, "dash_slash", Color("#ff2442"), {"kind": "dash", "effect": "BLEED", "effect_chance": 1.0, "cooldown": 1.5})
-				m["combos"]["1-1-2"]["name"] = "Ronin Rising Blade"
-				m["combos"]["1-1-2"]["effect"] = "BLEED"
-				m["combos"]["1-1-2"]["dmg"] = 18.8
+				m["buttons"]["1"] = _mv("Taglio Rapido", 7.2, 3.05, 0.25, 0.11, 5.2, 4.2, "slash_h", Color("#ff9c42"), {"effect": "BLEED", "effect_chance": 0.45})
+				m["buttons"]["2"] = _mv("Iai Draw Cut", 9.8, 3.25, 0.30, 0.13, 6.8, 5.8, "iaido_draw", Color("#ff4726"), {"effect": "BLEED", "effect_chance": 0.78})
+				m["buttons"]["3"] = _mv("Spazzata Katana", 8.6, 3.10, 0.29, 0.12, 5.6, 5.2, "slash_v", Color("#ff7b1c"), {"effect": "BLEED", "effect_chance": 0.55})
+				m["buttons"]["4"] = _mv("Crimson Flash Dash", 14.2, 3.85, 0.40, 0.14, 21.0, 9.4, "dash_slash", Color("#ff2442"), {"kind": "dash", "effect": "BLEED", "effect_chance": 1.0, "cooldown": 1.5})
+				m["combos"]["1-1-1"] = _mv("Triplo Fendente", 14.2, 3.25, 0.38, 0.15, 7.6, 8.8, "spin_slash", Color("#ff9c42"), {"multi_hit": 3, "effect": "BLEED", "effect_chance": 0.85})
+				m["combos"]["1-1-2"] = _mv("Ronin Rising Blade", 18.8, 3.30, 0.44, 0.18, 8.2, 9.2, "uppercut", Color("#ff4726"), {"launch": 8.6, "effect": "BLEED", "effect_chance": 1.0})
+				m["combos"]["1-2-3"] = _mv("Splitter Iaido", 19.0, 3.45, 0.42, 0.17, 8.6, 10.6, "spin_slash", Color("#ff2442"), {"launch": 6.4, "effect": "BLEED", "effect_chance": 1.0})
+				m["combos"]["2-3"] = _mv("Taglio Spezza-Guardia", 16.2, 3.35, 0.42, 0.18, 6.8, 9.8, "overhead_slam", Color("#ff8e2b"), {"breaks_guard": true, "effect": "ARMOR_BREAK", "effect_chance": 0.85})
+				m["grab"]["name"] = "Pommel Throw"
 				m["super"]["name"] = "BLADE OF THE SLUG"
 				m["super"]["effect"] = "BLEED"
 
@@ -118,13 +124,46 @@ static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
 			}
 			if form_id == "sansqlv_katana_grip":
 				m["idle_style"] = "samurai"
+				m["archetype"] = "SAMURAI PESANTE ODACHI"
+				m["passive_label"] = "Odachi Bushido: portata ampia, ARMOR_BREAK e BLEED!"
 				m["weapon_id"] = "katana_shadow"
+				m["buttons"]["1"] = _mv("Taglio Odachi", 9.6, 3.25, 0.32, 0.14, 4.4, 6.2, "slash_h", c, {"effect": "BLEED", "effect_chance": 0.45})
+				m["buttons"]["2"] = _mv("Spacca-Elmi Verticale", 13.4, 3.35, 0.40, 0.18, 4.8, 8.8, "slash_v", br, {"super_armor": true, "breaks_guard": true, "effect": "ARMOR_BREAK", "effect_chance": 0.85})
+				m["buttons"]["3"] = _mv("Affondo Iai Pesante", 11.4, 3.45, 0.36, 0.15, 6.2, 8.0, "iaido_draw", Color("#46e06b"), {"effect": "BLEED", "effect_chance": 0.75})
+				m["buttons"]["4"] = _mv("Carica Samurai", 14.8, 4.10, 0.44, 0.17, 15.5, 10.6, "dash_slash", br, {"kind": "dash", "super_armor": true, "effect": "BLEED", "effect_chance": 0.90, "cooldown": 1.9})
+				m["combos"]["1-1-1"] = _mv("Tempesta Odachi", 17.5, 3.40, 0.42, 0.17, 6.0, 11.0, "spin_slash", c, {"multi_hit": 2, "super_armor": true, "effect": "BLEED", "effect_chance": 0.85})
+				m["combos"]["1-1-2"] = _mv("Fendente Sismico", 20.4, 3.55, 0.48, 0.22, 6.2, 12.6, "overhead_slam", br, {"breaks_guard": true, "super_armor": true, "effect": "STUN", "effect_chance": 0.75})
+				m["combos"]["1-2-3"] = _mv("Ghigliottina Bushido", 22.8, 3.70, 0.50, 0.22, 6.8, 13.8, "slash_v", Color("#a2ffbd"), {"launch": 7.4, "breaks_guard": true, "super_armor": true, "effect": "BLEED", "effect_chance": 1.0})
+				m["combos"]["1-4"] = _mv("Onda Katana", 17.0, 4.50, 0.48, 0.20, 2.5, 11.8, "ground_pound", br, {"kind": "aoe", "launch": 6.4, "effect": "ARMOR_BREAK", "effect_chance": 0.90})
+				m["super"]["name"] = "TAGLIO DEL COLOSSO SLUG"
+				m["super"]["effect"] = "BLEED"
+			elif form_id == "sansqlv_shadow_grip":
+				m["idle_style"] = "boxer"
+				m["archetype"] = "SHAOLIN SILENZIOSO"
+				m["passive_label"] = "Stance Shaolin: frame rapidi, colpi silenziosi e STUN!"
+				m["buttons"]["1"] = _mv("Palmo Shaolin", 7.8, 2.65, 0.26, 0.11, 4.8, 4.8, "jab_l", c)
+				m["buttons"]["2"] = _mv("Gomitata Fulminea", 10.6, 2.80, 0.30, 0.13, 5.8, 7.0, "elbow_l", br, {"super_armor": true, "breaks_guard": true, "effect": "ARMOR_BREAK", "effect_chance": 0.72})
+				m["buttons"]["3"] = _mv("Spazzata d'Ombra", 9.0, 2.95, 0.29, 0.12, 5.2, 7.4, "sweep_low", Color("#46e06b"))
+				m["buttons"]["4"] = _mv("Scatto Fantasma", 12.6, 4.10, 0.38, 0.15, 16.5, 9.2, "dash_knee", br, {"kind": "dash", "effect": "STUN", "effect_chance": 0.68, "cooldown": 1.6})
+				m["combos"]["1-1-1"] = _mv("Raffica del Loto", 15.8, 3.00, 0.36, 0.14, 6.4, 9.8, "jab_r", c, {"multi_hit": 3, "effect": "ARMOR_BREAK", "effect_chance": 0.65})
+				m["combos"]["1-1-2"] = _mv("Pugno del Silenzio", 18.8, 3.15, 0.40, 0.17, 7.0, 11.4, "elbow_l", br, {"breaks_guard": true, "effect": "STUN", "effect_chance": 0.85})
+				m["combos"]["1-2-3"] = _mv("Ciclone Shaolin", 20.5, 3.45, 0.44, 0.18, 7.6, 12.6, "spin_kick", Color("#a2ffbd"), {"launch": 7.4, "effect": "ARMOR_BREAK", "effect_chance": 0.90})
+				m["combos"]["1-4"] = _mv("Colpo del Vuoto", 16.0, 4.20, 0.42, 0.18, 3.5, 11.0, "ground_pound", br, {"kind": "aoe", "effect": "STUN", "effect_chance": 0.80})
+				m["super"]["name"] = "TEMPESTA SHAOLIN SLUG"
+				m["super"]["effect"] = "STUN"
 			elif form_id == "sansqlv_awakened":
 				m["idle_style"] = "samurai"
+				m["archetype"] = "KIMIMARO RISVEGLIATO"
+				m["passive_label"] = "Lama d'Osso: spine estensibili, BLEED e ARMOR_BREAK!"
 				m["weapon_id"] = "bone_blade"
-				m["buttons"]["2"]["dmg"] = 13.6
+				m["buttons"]["1"] = _mv("Fendente d'Osso", 10.2, 3.15, 0.30, 0.14, 4.4, 6.4, "slash_h", br, {"effect": "BLEED", "effect_chance": 0.60})
+				m["buttons"]["2"] = _mv("Perforazione Spinale", 14.2, 3.30, 0.38, 0.17, 5.2, 8.8, "slash_v", br, {"super_armor": true, "breaks_guard": true, "effect": "ARMOR_BREAK", "effect_chance": 0.90})
+				m["combos"]["1-1-1"]["name"] = "Danza della Camelia"
+				m["combos"]["1-1-1"]["effect"] = "BLEED"
+				m["combos"]["1-2-3"]["name"] = "Bone Blade Forest"
 				m["combos"]["1-2-3"]["effect"] = "BLEED"
 				m["combos"]["1-2-3"]["dmg"] = 24.0
+				m["super"]["name"] = "FORESTA DI OSSA SLUG"
 				m["super"]["effect"] = "BLEED"
 
 		"aledez":
@@ -144,14 +183,42 @@ static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
 				},
 				"combos": {
 					"1-1-1": _mv("Point-Blank Triplet", 12.6, 3.65, 0.36, 0.14, -2.5, 7.6, "gun_spin", f, {"multi_hit": 3, "effect": "BURN", "effect_chance": 0.75}),
-					"1-1-2": _mv("Rail Plasma Burst", 15.8, 12.0, 0.44, 0.18, -3.0, 9.2, "gun_blast", Color("#ff47c8"), {"kind": "beam", "effect": "BURN", "effect_chance": 0.90}),
+					"1-1-2": _mv("Rail Plasma Burst", 15.8, 12.0, 0.44, 0.18, -3.0, 9.2, "gun_rail_beam", Color("#ff47c8"), {"kind": "beam", "effect": "BURN", "effect_chance": 0.90}),
 					"1-2-3": _mv("Acrobatic Flash Kick", 15.4, 3.20, 0.42, 0.17, 7.0, 9.8, "spin_kick", Color("#5ce1ff"), {"launch": 7.4, "effect": "SHOCK", "effect_chance": 0.80}),
 					"2-3": _mv("Ricochet Slide Shot", 13.4, 16.0, 0.38, 0.15, 6.0, 7.2, "gun_spin", c, {"kind": "projectile", "proj_color": c, "proj_speed": 28.0, "burst_count": 2, "effect": "SHOCK", "effect_chance": 0.75}),
 				},
 				"grab": _mv("Tactical Pistol Whip", 13.5, 2.75, 0.46, 0.18, 3.2, 11.8, "grab_throw", c, {"kind": "grab", "effect": "BURN", "effect_chance": 0.85, "breaks_guard": true}),
 				"super": _mv("SUPERGLOCK ORBITAL BEAM", 26.0, 14.0, 0.68, 0.24, -4.0, 13.8, "overdrive_pose", Color("#ff5b14"), {"kind": "beam", "breaks_guard": true, "super_armor": true, "cooldown": 6.0, "effect": "BURN", "effect_chance": 1.0}),
 			}
-			if form_id == "aledez_demon":
+			if form_id == "aledez_katana_grip":
+				m["idle_style"] = "samurai"
+				m["archetype"] = "RONIN GUN-BLADE"
+				m["passive_label"] = "Ibrido Katana + Plasma: BLEED ravvicinato e BURN a distanza!"
+				m["weapon_id"] = "katana_shadow"
+				m["buttons"]["1"] = _mv("Taglio Ronin", 7.6, 3.10, 0.26, 0.11, 5.2, 4.6, "slash_h", Color("#b46bff"), {"effect": "BLEED", "effect_chance": 0.55})
+				m["buttons"]["2"] = _mv("Raffica Ronin", 9.2, 16.0, 0.34, 0.13, -1.6, 5.8, "gun_blast", Color("#b46bff"), {"kind": "projectile", "proj_color": Color("#b46bff"), "proj_speed": 26.0, "burst_count": 2, "effect": "BURN", "effect_chance": 0.68})
+				m["buttons"]["3"] = _mv("Fendente Basso", 8.8, 3.15, 0.30, 0.13, 6.0, 6.2, "iaido_draw", Color("#d066ff"), {"effect": "BLEED", "effect_chance": 0.72})
+				m["buttons"]["4"] = _mv("Scatto Katana-Plasma", 13.2, 3.90, 0.40, 0.15, 19.0, 9.2, "dash_slash", Color("#b46bff"), {"kind": "dash", "effect": "BLEED", "effect_chance": 0.95, "cooldown": 1.7})
+				m["combos"]["1-1-1"] = _mv("Danza Ronin", 14.8, 3.35, 0.38, 0.15, 6.6, 8.8, "spin_slash", Color("#b46bff"), {"multi_hit": 3, "effect": "BLEED", "effect_chance": 0.90})
+				m["combos"]["1-1-2"] = _mv("Rail Blade Burst", 17.5, 13.0, 0.44, 0.18, -2.2, 10.2, "gun_rail_beam", Color("#d066ff"), {"kind": "beam", "effect": "BURN", "effect_chance": 0.95})
+				m["combos"]["1-2-3"] = _mv("Taglio Cremisi", 17.8, 3.45, 0.42, 0.17, 7.6, 10.6, "slash_v", Color("#ff47c8"), {"launch": 7.6, "effect": "BLEED", "effect_chance": 1.0})
+				m["combos"]["2-3"] = _mv("Iai Plasma Shot", 14.8, 16.0, 0.38, 0.15, 5.2, 8.2, "gun_rail_beam", Color("#b46bff"), {"kind": "projectile", "proj_color": Color("#b46bff"), "proj_speed": 30.0, "burst_count": 2, "effect": "BURN", "effect_chance": 0.85})
+				m["super"]["name"] = "ECLIPSE RONIN BEAM"
+			elif form_id == "aledez_shadow_grip":
+				m["idle_style"] = "gun_kata"
+				m["archetype"] = "OMBRA TATTICA"
+				m["passive_label"] = "Gun-Kata Silenzioso: frame rapidi, SHOCK e CURSE!"
+				m["buttons"]["1"] = _mv("Colpo Silenzioso", 6.8, 2.75, 0.21, 0.09, 4.4, 4.0, "jab_l", c)
+				m["buttons"]["2"] = _mv("Dardi Ombra", 8.8, 16.0, 0.30, 0.12, -1.4, 5.6, "gun_blast", c, {"kind": "projectile", "proj_color": Color("#5ce1ff"), "proj_speed": 28.0, "burst_count": 2, "effect": "SHOCK", "effect_chance": 0.72})
+				m["buttons"]["3"] = _mv("Spazzata Shaolin", 8.2, 3.00, 0.26, 0.11, 5.8, 6.0, "sweep_low", Color("#e196ff"))
+				m["buttons"]["4"] = _mv("Passo d'Ombra", 12.0, 3.85, 0.36, 0.14, 18.0, 8.4, "dash_knee", Color("#b466ff"), {"kind": "dash", "effect": "CURSE", "effect_chance": 0.88, "cooldown": 1.5})
+				m["combos"]["1-1-1"] = _mv("Triplo Eco Tattico", 13.8, 3.55, 0.32, 0.13, -1.8, 8.2, "gun_spin", Color("#5ce1ff"), {"multi_hit": 3, "effect": "SHOCK", "effect_chance": 0.80})
+				m["combos"]["1-1-2"] = _mv("Raggio d'Ombra", 16.8, 13.0, 0.40, 0.16, -2.5, 9.6, "gun_rail_beam", Color("#b466ff"), {"kind": "beam", "effect": "CURSE", "effect_chance": 0.95})
+				m["combos"]["1-2-3"] = _mv("Calcio Eclisse", 16.0, 3.25, 0.38, 0.15, 7.2, 10.0, "spin_kick", Color("#5ce1ff"), {"launch": 7.4, "effect": "SHOCK", "effect_chance": 0.90})
+				m["combos"]["2-3"] = _mv("Proiettile Silenzioso", 14.2, 16.0, 0.34, 0.14, 5.4, 7.8, "gun_blast", c, {"kind": "projectile", "proj_color": Color("#b466ff"), "proj_speed": 30.0, "burst_count": 3, "effect": "CURSE", "effect_chance": 0.85})
+				m["super"]["name"] = "RAIL SILENZIOSO SLUG"
+				m["super"]["effect"] = "CURSE"
+			elif form_id == "aledez_demon":
 				m["buttons"]["2"]["proj_color"] = Color("#ff2442")
 				m["buttons"]["4"]["proj_color"] = Color("#ff2442")
 				m["combos"]["1-1-2"]["dmg"] = 18.8
@@ -194,7 +261,7 @@ static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
 			m = {
 				"idle_style": "chainsaw",
 				"archetype": "BERSERKER MOTOSEGA",
-				"passive_label": "Tentacle Yank: attira il nemico per massacrarlo di BLEED!",
+				"passive_label": "Motosega & Tentacoli: raffiche BLEED e trazione brutale!",
 				"weapon_id": "chainsaw_sawjer",
 				"accent": c,
 				"buttons": {
@@ -212,10 +279,24 @@ static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
 				"grab": _mv("Tentacle Yank (ATTIRA!)", 16.5, 4.80, 0.46, 0.18, 4.0, -9.0, "grab_throw", c, {"kind": "grab", "pull_victim": true, "effect": "BLEED", "effect_chance": 1.0, "breaks_guard": true}),
 				"super": _mv("BLACKLIGHT OVERDRIVE", 29.0, 5.40, 0.72, 0.24, 15.0, 15.0, "overdrive_pose", Color("#ff1233"), {"kind": "aoe", "launch": 8.6, "breaks_guard": true, "super_armor": true, "multi_hit": 3, "cooldown": 6.2, "effect": "BLEED", "effect_chance": 1.0}),
 			}
-			if form_id == "sonny_final":
-				m["buttons"]["2"]["dmg"] = 12.8
-				m["combos"]["1-2-3"]["dmg"] = 23.0
-				m["super"]["effect"] = "STUN"
+			if form_id == "sonny_risveglio":
+				m["idle_style"] = "chainsaw"
+				m["archetype"] = "RISVEGLIO TENTACOLARE"
+				m["passive_label"] = "Tentacoli Estensibili: frustate lunghe, Pull e 4-hit BLEED!"
+				m["buttons"]["1"] = _mv("Frustata Tentacolare", 8.8, 3.80, 0.28, 0.12, 5.6, 4.8, "tentacle_whip", c, {"effect": "BLEED", "effect_chance": 0.72})
+				m["buttons"]["3"] = _mv("Mercer Mega-Pull", 10.6, 7.40, 0.40, 0.15, 2.5, -12.0, "tentacle_whip", Color("#ff1233"), {"kind": "pull", "pull_victim": true, "effect": "BLEED", "effect_chance": 0.90, "cooldown": 1.4})
+				m["combos"]["1-1-1"] = _mv("Sawjer Tentacle Flurry", 17.6, 3.90, 0.46, 0.15, 7.6, 10.4, "spin_slash", c, {"multi_hit": 4, "effect": "BLEED", "effect_chance": 1.0})
+				m["combos"]["1-2-3"] = _mv("Morsa Tentacolare", 20.8, 4.40, 0.50, 0.20, 9.8, 12.2, "overhead_slam", Color("#ff1233"), {"breaks_guard": true, "effect": "ARMOR_BREAK", "effect_chance": 1.0})
+				m["super"] = _mv("SAWJER COMBO 45-HIT", 31.0, 5.80, 0.76, 0.22, 16.0, 15.2, "overdrive_pose", Color("#ff1233"), {"kind": "aoe", "launch": 8.8, "breaks_guard": true, "super_armor": true, "multi_hit": 4, "cooldown": 6.2, "effect": "BLEED", "effect_chance": 1.0})
+			elif form_id == "sonny_final":
+				m["idle_style"] = "chainsaw"
+				m["archetype"] = "STADIO FINALE BIOMECCANICO"
+				m["passive_label"] = "Fauci Toraciche + Motosega Cremisi: drenaggio HP e 5-hit!"
+				m["buttons"]["2"] = _mv("Squarcio Cremisi", 13.5, 3.45, 0.34, 0.15, 6.8, 7.6, "chainsaw_rip", Color("#ff1233"), {"super_armor": true, "effect": "BLEED", "effect_chance": 1.0})
+				m["buttons"]["4"] = _mv("Carica Sventratrice", 16.5, 4.10, 0.44, 0.16, 22.0, 11.4, "dash_slash", Color("#ff1233"), {"kind": "dash", "breaks_guard": true, "super_armor": true, "effect": "ARMOR_BREAK", "effect_chance": 1.0, "cooldown": 1.9})
+				m["combos"]["1-2-3"] = _mv("Ghigliottina Biomeccanica", 23.5, 4.40, 0.50, 0.20, 10.2, 12.8, "overhead_slam", Color("#ff1233"), {"breaks_guard": true, "super_armor": true, "effect": "ARMOR_BREAK", "effect_chance": 1.0})
+				m["grab"] = _mv("Morso del Torace (+8 HP)", 18.0, 5.10, 0.48, 0.18, 4.5, -10.5, "grab_throw", Color("#ff1233"), {"kind": "grab", "pull_victim": true, "heal_self": 8.0, "effect": "BLEED", "effect_chance": 1.0, "breaks_guard": true})
+				m["super"] = _mv("APOCALISSE SAWJER 45-HIT", 33.5, 6.00, 0.78, 0.22, 16.5, 16.0, "overdrive_pose", Color("#ff1233"), {"kind": "aoe", "launch": 9.2, "breaks_guard": true, "super_armor": true, "multi_hit": 5, "cooldown": 6.4, "effect": "STUN", "effect_chance": 1.0})
 
 		"vecchio_mihay":
 			var c := Color("#ff9b42")
@@ -316,151 +397,176 @@ static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
 			}
 	return m
 
-# Tabella Combo sbloccabili (v5.1.4) per Story Mode & ~Nuovo Mondo~
+# Tabella Combo sbloccabili (v1.1) — Progressione coerente a 4 livelli per tutti i 4 personaggi:
+# BASE: L→L→L, H  |  TIER I (3 PT): L→H  |  TIER II (4 PT): DASH→L  |  TIER III (5 PT): L→L→H  |  FINISHER (8 PT): L→L→L→H
 const UNLOCKABLE_COMBOS: Dictionary = {
 	"nasty_base_light": {
 		"id": "nasty_base_light", "char_id": "nastysean", "name": "Catena Mishima",
+		"tier": "BASE", "step_names": ["Jab Mishima", "Calcio Basso", "Splitter Kick"],
 		"steps": ["LIGHT", "LIGHT", "LIGHT"], "anim_seq": ["jab_l", "kick_r", "spin_kick"],
-		"kind": "light_chain", "dmg": 11.0, "default_unlocked": true, "cost": 0,
+		"kind": "light_chain", "vfx_kind": "melee", "dmg": 11.0, "default_unlocked": true, "cost": 0,
 		"desc": "Serie rapida Jab → Calcio Basso → Splitter Electric Kick."
 	},
 	"nasty_base_heavy": {
 		"id": "nasty_base_heavy", "char_id": "nastysean", "name": "Dragon Uppercut",
+		"tier": "BASE",
 		"steps": ["HEAVY"], "anim_seq": ["uppercut"],
-		"kind": "heavy", "dmg": 15.5, "default_unlocked": true, "cost": 0,
+		"kind": "heavy", "vfx_kind": "melee", "dmg": 15.5, "default_unlocked": true, "cost": 0,
 		"desc": "Montante acrobatico ad alto impatto con possibile Stun."
 	},
 	"nasty_kazama_blitz": {
 		"id": "nasty_kazama_blitz", "char_id": "nastysean", "name": "Kazama Hook Blitz",
+		"tier": "TIER I • 3 PT",
 		"steps": ["LIGHT", "HEAVY"], "anim_seq": ["hook_r"],
-		"kind": "branch_fk", "dmg": 13.8, "default_unlocked": false, "cost": 3,
+		"kind": "branch_fk", "vfx_kind": "melee", "dmg": 13.8, "default_unlocked": false, "cost": 3,
 		"effect": "SHOCK", "desc": "Gancio fulmineo elettrificato che spezza il ritmo."
-	},
-	"nasty_hell_axle": {
-		"id": "nasty_hell_axle", "char_id": "nastysean", "name": "Hell Axle Launcher",
-		"steps": ["LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["uppercut"],
-		"kind": "branch_ffk", "dmg": 17.5, "default_unlocked": false, "cost": 5,
-		"effect": "SHOCK", "desc": "Calcio rotante ascendente con scarica SHOCK garantita."
 	},
 	"nasty_flash_dash": {
 		"id": "nasty_flash_dash", "char_id": "nastysean", "name": "Scatto Lampo Mishima",
+		"tier": "TIER II • 4 PT",
 		"steps": ["DASH", "LIGHT"], "anim_seq": ["dash_knee"],
-		"kind": "dash_light", "dmg": 14.5, "default_unlocked": false, "cost": 4,
+		"kind": "dash_light", "vfx_kind": "melee", "dmg": 14.5, "default_unlocked": false, "cost": 4,
 		"effect": "SHOCK", "desc": "Ginocchiata orizzontale esplosiva dopo lo scatto."
+	},
+	"nasty_hell_axle": {
+		"id": "nasty_hell_axle", "char_id": "nastysean", "name": "Hell Axle Launcher",
+		"tier": "TIER III • 5 PT",
+		"steps": ["LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["uppercut"],
+		"kind": "branch_ffk", "vfx_kind": "melee", "dmg": 17.5, "default_unlocked": false, "cost": 5,
+		"effect": "SHOCK", "desc": "Calcio rotante ascendente con scarica SHOCK garantita."
 	},
 	"nasty_thunder_drive": {
 		"id": "nasty_thunder_drive", "char_id": "nastysean", "name": "Thunder God Finisher",
+		"tier": "FINISHER • 8 PT",
 		"steps": ["LIGHT", "LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["overdrive_pose"],
-		"kind": "finisher", "dmg": 24.0, "default_unlocked": false, "cost": 8,
+		"kind": "finisher", "vfx_kind": "melee", "dmg": 24.0, "default_unlocked": false, "cost": 8,
 		"effect": "STUN", "desc": "Scarica elettrica devastante in chiusura di combo."
 	},
 	"sans_base_light": {
 		"id": "sans_base_light", "char_id": "sansqlv", "name": "Combo Grappler",
+		"tier": "BASE", "step_names": ["Gancio Pesante", "Gomitata Brutale", "Gut Crusher"],
 		"steps": ["LIGHT", "LIGHT", "LIGHT"], "anim_seq": ["hook_r", "elbow_l", "slam_double"],
-		"kind": "light_chain", "dmg": 16.0, "default_unlocked": true, "cost": 0,
+		"kind": "light_chain", "vfx_kind": "melee", "dmg": 16.0, "default_unlocked": true, "cost": 0,
 		"desc": "Gancio Pesante → Gomitata Brutale → Gut Crusher."
 	},
 	"sans_base_heavy": {
-		"id": "sans_base_heavy", "char_id": "sansqlv", "name": "Kimimaro Bone Slam",
+		"id": "sans_base_heavy", "char_id": "sansqlv", "name": "Frantuma-Ossa Sismico",
+		"tier": "BASE",
 		"steps": ["HEAVY"], "anim_seq": ["sans_quake_slam"],
-		"kind": "heavy", "dmg": 20.5, "default_unlocked": true, "cost": 0,
-		"desc": "Impatto d'ossa discendente che spacca la guardia e casse rinforzate."
+		"kind": "heavy", "vfx_kind": "quake_slam", "dmg": 20.5, "default_unlocked": true, "cost": 0,
+		"desc": "Schianto sismico a due pugni che fa eruttare spine d'osso e sfonda guardia e casse."
 	},
 	"sans_wrecking_shoulder": {
 		"id": "sans_wrecking_shoulder", "char_id": "sansqlv", "name": "Wrecking Shoulder",
+		"tier": "TIER I • 3 PT",
 		"steps": ["LIGHT", "HEAVY"], "anim_seq": ["sans_shoulder_ram"],
-		"kind": "branch_fk", "dmg": 16.5, "default_unlocked": false, "cost": 3,
+		"kind": "branch_fk", "vfx_kind": "melee", "dmg": 16.5, "default_unlocked": false, "cost": 3,
 		"effect": "ARMOR_BREAK", "desc": "Spallata blindata con iper-armatura che sfonda la difesa."
-	},
-	"sans_bone_eruption": {
-		"id": "sans_bone_eruption", "char_id": "sansqlv", "name": "Bone Spire Eruption",
-		"steps": ["LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["ground_pound"],
-		"kind": "branch_ffk", "dmg": 21.0, "default_unlocked": false, "cost": 5,
-		"effect": "BLEED", "desc": "Schianto al suolo che fa eruttare spine d'osso ad area."
 	},
 	"sans_shadow_upper": {
 		"id": "sans_shadow_upper", "char_id": "sansqlv", "name": "ShadowSlug Uppercut",
-		"steps": ["DASH", "HEAVY"], "anim_seq": ["sans_bone_upper"],
-		"kind": "dash_heavy", "dmg": 19.0, "default_unlocked": false, "cost": 4,
-		"effect": "STUN", "desc": "Montante osseo brutale lanciato in corsa."
+		"tier": "TIER II • 4 PT",
+		"steps": ["DASH", "LIGHT"], "anim_seq": ["sans_bone_upper"],
+		"kind": "dash_light", "vfx_kind": "quake_slam", "dmg": 19.0, "default_unlocked": false, "cost": 4,
+		"effect": "STUN", "desc": "Montante osseo brutale lanciato in corsa dopo lo scatto."
+	},
+	"sans_bone_eruption": {
+		"id": "sans_bone_eruption", "char_id": "sansqlv", "name": "Bone Spire Eruption",
+		"tier": "TIER III • 5 PT",
+		"steps": ["LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["ground_pound"],
+		"kind": "branch_ffk", "vfx_kind": "quake_slam", "dmg": 21.0, "default_unlocked": false, "cost": 5,
+		"effect": "BLEED", "desc": "Schianto al suolo che fa eruttare spine d'osso ad area."
 	},
 	"sans_forest_bones": {
 		"id": "sans_forest_bones", "char_id": "sansqlv", "name": "Forest of Bones",
+		"tier": "FINISHER • 8 PT",
 		"steps": ["LIGHT", "LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["sans_quake_slam"],
-		"kind": "finisher", "dmg": 26.5, "default_unlocked": false, "cost": 8,
+		"kind": "finisher", "vfx_kind": "quake_slam", "dmg": 26.5, "default_unlocked": false, "cost": 8,
 		"effect": "ARMOR_BREAK", "desc": "Onda d'urto sismica totale che devasta ogni ostacolo vicino."
 	},
 	"aledez_base_light": {
-		"id": "aledez_base_light", "char_id": "aledez", "name": "Gun-Kata Snap",
-		"steps": ["LIGHT", "LIGHT", "LIGHT"], "anim_seq": ["gun_blast", "sweep_low", "gun_blast"],
-		"kind": "light_chain", "dmg": 11.8, "default_unlocked": true, "cost": 0,
-		"desc": "Colpo rapido al plasma → Spazzata Capoeira → Tiro a bruciapelo."
+		"id": "aledez_base_light", "char_id": "aledez", "name": "Gun-Kata Precisione",
+		"tier": "BASE", "step_names": ["Tiro Rapido I", "Doppio Scatto Plasma", "Colpo Critico Dritto"],
+		"steps": ["LIGHT", "LIGHT", "LIGHT"], "anim_seq": ["gun_blast", "gun_blast", "gun_blast"],
+		"kind": "light_chain", "vfx_kind": "bolt", "dmg": 11.8, "default_unlocked": true, "cost": 0,
+		"desc": "Tre colpi dritti consecutivi con la pistola al plasma."
 	},
 	"aledez_base_heavy": {
-		"id": "aledez_base_heavy", "char_id": "aledez", "name": "Acrobatic Flash Kick",
-		"steps": ["HEAVY"], "anim_seq": ["spin_kick"],
-		"kind": "heavy", "dmg": 14.5, "default_unlocked": true, "cost": 0,
-		"desc": "Calcio acrobatico elettrizzato ad ampia portata."
+		"id": "aledez_base_heavy", "char_id": "aledez", "name": "Cannone Rail al Plasma",
+		"tier": "BASE",
+		"steps": ["HEAVY"], "anim_seq": ["gun_rail_beam"],
+		"kind": "heavy", "vfx_kind": "beam", "dmg": 16.5, "default_unlocked": true, "cost": 0,
+		"effect": "BURN", "desc": "Raggio rail perforante a lunga gittata con postura a due mani e ustione BURN."
 	},
 	"aledez_recoil_double": {
-		"id": "aledez_recoil_double", "char_id": "aledez", "name": "Recoil Plasma Double",
-		"steps": ["LIGHT", "HEAVY"], "anim_seq": ["gun_spin"],
-		"kind": "branch_fk", "dmg": 16.0, "default_unlocked": false, "cost": 3,
-		"effect": "BURN", "desc": "Doppio colpo al plasma con rotazione tattica e rinculo."
-	},
-	"aledez_wall_flip": {
-		"id": "aledez_wall_flip", "char_id": "aledez", "name": "Wall-Flip Execution",
-		"steps": ["LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["spin_kick"],
-		"kind": "branch_ffk", "dmg": 16.2, "default_unlocked": false, "cost": 5,
-		"effect": "BURN", "desc": "Raffica a bruciapelo seguita da calcio rotante infuocato."
+		"id": "aledez_recoil_double", "char_id": "aledez", "name": "Doppio Scatto Rail",
+		"tier": "TIER I • 3 PT",
+		"steps": ["LIGHT", "HEAVY"], "anim_seq": ["gun_rail_beam"],
+		"kind": "branch_fk", "vfx_kind": "beam", "dmg": 17.5, "default_unlocked": false, "cost": 3,
+		"effect": "BURN", "desc": "Scarica rail ad alta energia dopo un colpo rapido dritto."
 	},
 	"aledez_plasma_burst": {
 		"id": "aledez_plasma_burst", "char_id": "aledez", "name": "Raffica Plasma (3x)",
+		"tier": "TIER II • 4 PT",
 		"steps": ["DASH", "LIGHT"], "anim_seq": ["gun_blast"],
-		"kind": "dash_light", "dmg": 18.6, "default_unlocked": false, "cost": 4,
+		"kind": "dash_light", "vfx_kind": "bolt", "dmg": 18.6, "default_unlocked": false, "cost": 4,
 		"effect": "BURN", "desc": "Tre dardi plasma a ventaglio dopo uno scatto laterale."
+	},
+	"aledez_wall_flip": {
+		"id": "aledez_wall_flip", "char_id": "aledez", "name": "Calcio Acrobatico Plasma",
+		"tier": "TIER III • 5 PT",
+		"steps": ["LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["spin_kick"],
+		"kind": "branch_ffk", "vfx_kind": "melee", "dmg": 17.2, "default_unlocked": false, "cost": 5,
+		"effect": "SHOCK", "desc": "Chiusura acrobatica ravvicinata distinta dal raggio rail."
 	},
 	"aledez_eclipse_barrage": {
 		"id": "aledez_eclipse_barrage", "char_id": "aledez", "name": "Eclipse Barrage",
+		"tier": "FINISHER • 8 PT",
 		"steps": ["LIGHT", "LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["overdrive_pose"],
-		"kind": "finisher", "dmg": 26.0, "default_unlocked": false, "cost": 8,
+		"kind": "finisher", "vfx_kind": "bolt", "dmg": 26.0, "default_unlocked": false, "cost": 8,
 		"effect": "BURN", "desc": "Scarica di 5 sfere al plasma incandescenti a ventaglio."
 	},
 	"man_base_light": {
-		"id": "man_base_light", "char_id": "manuelito", "name": "Catena Runica",
+		"id": "man_base_light", "char_id": "manuelito", "name": "Lame Runiche del Grimorio",
+		"tier": "BASE", "step_names": ["Fendente Runico", "Arco del Grimorio", "Onda Occulta"],
 		"steps": ["LIGHT", "LIGHT", "LIGHT"], "anim_seq": ["occult_palm_slash", "occult_whip_arc", "cast_wave"],
-		"kind": "light_chain", "dmg": 12.0, "default_unlocked": true, "cost": 0,
-		"desc": "Taglio Runico → Frusta del Mantello → Onda Occulta."
+		"kind": "light_chain", "vfx_kind": "rune_dart", "dmg": 12.6, "default_unlocked": true, "cost": 0,
+		"desc": "Fendente Runico → Arco del Grimorio → Onda Occulta in levitazione costante."
 	},
 	"man_base_heavy": {
-		"id": "man_base_heavy", "char_id": "manuelito", "name": "Sigillo di Compressione",
+		"id": "man_base_heavy", "char_id": "manuelito", "name": "Sigillo Gravitazionale",
+		"tier": "BASE",
 		"steps": ["HEAVY"], "anim_seq": ["occult_nova"],
-		"kind": "heavy", "dmg": 16.5, "default_unlocked": true, "cost": 0,
-		"desc": "Compressione gravitazionale runica attorno al personaggio."
+		"kind": "heavy", "vfx_kind": "seal_implosion", "dmg": 17.5, "default_unlocked": true, "cost": 0,
+		"effect": "CURSE", "desc": "Compressione runica in levitazione costante: genera un sigillo a terra che attira e fa implodere i bersagli."
 	},
 	"man_grimoire_vortex": {
 		"id": "man_grimoire_vortex", "char_id": "manuelito", "name": "Grimorio Vortice",
+		"tier": "TIER I • 3 PT",
 		"steps": ["LIGHT", "HEAVY"], "anim_seq": ["occult_whip_arc"],
-		"kind": "branch_fk", "dmg": 14.5, "default_unlocked": false, "cost": 3,
+		"kind": "branch_fk", "vfx_kind": "seal_implosion", "dmg": 15.0, "default_unlocked": false, "cost": 3,
 		"effect": "CURSE", "desc": "Vortice demoniaco lanciato dal grimorio che maledice l'area."
-	},
-	"man_astral_judgment": {
-		"id": "man_astral_judgment", "char_id": "manuelito", "name": "Giudizio Astrale",
-		"steps": ["LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["grimoire_beam"],
-		"kind": "branch_ffk", "dmg": 20.4, "default_unlocked": false, "cost": 5,
-		"effect": "STUN", "desc": "Doppio raggio astrale che trafigge e stordisce il bersaglio."
 	},
 	"man_rune_lance": {
 		"id": "man_rune_lance", "char_id": "manuelito", "name": "Lancia Occulta",
+		"tier": "TIER II • 4 PT",
 		"steps": ["DASH", "LIGHT"], "anim_seq": ["occult_palm_slash"],
-		"kind": "dash_light", "dmg": 15.0, "default_unlocked": false, "cost": 4,
-		"effect": "CURSE", "desc": "Affondo fluttuante seguito da un proiettile runico perforante."
+		"kind": "dash_light", "vfx_kind": "rune_dart", "dmg": 15.5, "default_unlocked": false, "cost": 4,
+		"effect": "CURSE", "desc": "Affondo fluttuante seguito da dardi runici perforanti."
+	},
+	"man_astral_judgment": {
+		"id": "man_astral_judgment", "char_id": "manuelito", "name": "Giudizio Astrale",
+		"tier": "TIER III • 5 PT",
+		"steps": ["LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["grimoire_beam"],
+		"kind": "branch_ffk", "vfx_kind": "beam", "dmg": 20.4, "default_unlocked": false, "cost": 5,
+		"effect": "STUN", "desc": "Doppio raggio astrale che trafigge e stordisce il bersaglio."
 	},
 	"man_pact_baphomet": {
 		"id": "man_pact_baphomet", "char_id": "manuelito", "name": "Pact of Baphomet",
+		"tier": "FINISHER • 8 PT",
 		"steps": ["LIGHT", "LIGHT", "LIGHT", "HEAVY"], "anim_seq": ["overdrive_pose"],
-		"kind": "finisher", "dmg": 27.5, "default_unlocked": false, "cost": 8,
-		"effect": "CURSE", "desc": "Esplosione esagonale cremisi in levitazione con CURSE garantito."
+		"kind": "finisher", "vfx_kind": "seal_implosion", "dmg": 27.5, "default_unlocked": false, "cost": 8,
+		"effect": "CURSE", "desc": "Implosione esagonale cremisi in levitazione con CURSE garantito."
 	},
 }
 

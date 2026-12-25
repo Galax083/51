@@ -16,6 +16,7 @@ func _ready() -> void:
 			set_rich_presence("Nel Terminale Slug Bunker")
 	else:
 		steam_available = false
+	set_process(steam_available and _steam_singleton != null)
 
 func _process(_delta: float) -> void:
 	if steam_available and _steam_singleton != null:

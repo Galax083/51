@@ -78,8 +78,8 @@ const CHARACTERS: Dictionary = {
 		"accent_color": Color("#6bff8a"),
 		"stats": {"atk": 5, "def": 5, "st": 3},
 		"ability_name": "Sfondamento Pesante",
-		"ability_hint": "{LIGHT} Combo • {HEAVY} Bone Slam (sfonda casse)",
-		"signature_move": "Kimimaro Bone Slam",
+		"ability_hint": "{LIGHT} Catena Grappler • {HEAVY} Frantuma-Ossa Sismico",
+		"signature_move": "Frantuma-Ossa Sismico",
 		"bio": "Antico Albero delle arti marziali della dinastia ShadowSlug. Presa, corpo a corpo pesante e proiezioni: assorbe i colpi diretti per travolgere la guardia e abbatte le barriere del bunker.",
 		"fighting_styles": [
 			"Street Brawling & CQC",
@@ -92,6 +92,7 @@ const CHARACTERS: Dictionary = {
 		"movelist": [
 			{"title": "Combo Grappler", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Gancio Pesante, Gomitata Brutale e Gut Crusher finale."},
 			{"title": "Wrecking Shoulder", "notation": "{LIGHT} → {HEAVY}", "note": "Spallata blindata con iper-armatura che spacca la guardia."},
+			{"title": "ShadowSlug Uppercut", "notation": "{DASH} → {LIGHT}", "note": "Montante osseo brutale lanciato in corsa."},
 			{"title": "Bone Spire Eruption", "notation": "{LIGHT} → {LIGHT} → {HEAVY}", "note": "Schianto al suolo con spine d'osso ad area."},
 		],
 		"alternate_forms": [
@@ -133,8 +134,8 @@ const CHARACTERS: Dictionary = {
 		"accent_color": Color("#d066ff"),
 		"stats": {"atk": 3, "def": 3, "st": 2},
 		"ability_name": "Colpo Plasma",
-		"ability_hint": "{LIGHT} Spara plasma • {HEAVY} Flash Kick",
-		"signature_move": "Point-Blank Execution / Raffica Plasma",
+		"ability_hint": "{LIGHT} Tiro Dritto • {HEAVY} Cannone Rail al Plasma",
+		"signature_move": "Cannone Rail al Plasma / Raffica Plasma",
 		"bio": "Occhiali pixelati e stile freddo. Combina Gun Kata a bruciapelo, acrobazie a muro e raggi energetici. Dispone delle varianti Shadow-grip, Katana-grip (Ronin) e Risveglio dal Coma.",
 		"fighting_styles": [
 			"Gun Kata / Tattico a Bruciapelo",
@@ -143,11 +144,12 @@ const CHARACTERS: Dictionary = {
 			"Street Brawling Agile",
 			"Tiro di Precisione & Raggio energetico",
 		],
-		"combo_notation": "{LIGHT} → {LIGHT} → {HEAVY} → {SPECIAL}",
+		"combo_notation": "{LIGHT} → {LIGHT} → {LIGHT} → {HEAVY}",
 		"movelist": [
-			{"title": "Gun-Kata Snap", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Scambio ravvicinato con spazzata e tiro al plasma."},
-			{"title": "Recoil Plasma Double", "notation": "{LIGHT} → {HEAVY}", "note": "Doppio colpo plasma con rotazione tattica."},
+			{"title": "Gun-Kata Precisione", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Tre colpi dritti consecutivi con la pistola al plasma."},
+			{"title": "Doppio Scatto Rail", "notation": "{LIGHT} → {HEAVY}", "note": "Scarica rail perforante in linea retta con BURN."},
 			{"title": "Raffica Plasma (3x)", "notation": "{DASH} → {LIGHT}", "note": "Pressione dalla media distanza con tre dardi energetici."},
+			{"title": "Calcio Acrobatico Plasma", "notation": "{LIGHT} → {LIGHT} → {HEAVY}", "note": "Chiusura acrobatica ravvicinata con scarica infuocata."},
 		],
 		"alternate_forms": [
 			{
@@ -188,8 +190,8 @@ const CHARACTERS: Dictionary = {
 		"accent_color": Color("#4da8ff"),
 		"stats": {"atk": 4, "def": 3, "st": 4},
 		"ability_name": "Sigillo Occulto",
-		"ability_hint": "{LIGHT} Onda runica • {HEAVY} Sigillo (fluttua)",
-		"signature_move": "Sigillo di Compressione / Rune Blast",
+		"ability_hint": "{LIGHT} Lame Runiche • {HEAVY} Sigillo Gravitazionale",
+		"signature_move": "Sigillo Gravitazionale / Rune Blast",
 		"bio": "Cappa nera, occhi bianchi e teschio di capra alla cintura. Fluttua sopra il terreno percependo le anomalie Dreamcore e attiva i terminali corrotti della SlaughterHouse con rune blu e demoniache.",
 		"fighting_styles": [
 			"Sigillo di Compressione (Occultismo Runico)",
@@ -197,10 +199,11 @@ const CHARACTERS: Dictionary = {
 			"Satanic Finisher / Mosse Demoniache",
 			"Axe Swing & Proiezioni Ambientali",
 		],
-		"combo_notation": "{LIGHT} → {LIGHT} → {HEAVY} → {SPECIAL}",
+		"combo_notation": "{LIGHT} → {LIGHT} → {LIGHT} → {HEAVY}",
 		"movelist": [
-			{"title": "Catena Runica", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Taglio runico, frusta del mantello e onda occulta."},
-			{"title": "Grimorio Vortice", "notation": "{LIGHT} → {HEAVY}", "note": "Vortice demoniaco che applica CURSE ad area."},
+			{"title": "Lame Runiche del Grimorio", "notation": "{LIGHT} → {LIGHT} → {LIGHT}", "note": "Fendente Runico, Arco del Grimorio e Onda Occulta in levitazione costante."},
+			{"title": "Grimorio Vortice", "notation": "{LIGHT} → {HEAVY}", "note": "Vortice demoniaco dal grimorio che applica CURSE ad area."},
+			{"title": "Lancia Occulta", "notation": "{DASH} → {LIGHT}", "note": "Affondo fluttuante seguito da un proiettile runico perforante."},
 			{"title": "Giudizio Astrale", "notation": "{LIGHT} → {LIGHT} → {HEAVY}", "note": "Doppio raggio astrale dal grimorio fluttuante."},
 		],
 		"alternate_forms": [

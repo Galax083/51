@@ -54,6 +54,10 @@ var _movelist_panel: PanelContainer
 var _movelist_body: Label
 var _end_panel: PanelContainer
 var _end_title: Label
+var _last_round_sec: int = -1
+
+func _on_input_device_changed(_d: String) -> void:
+	_refresh_controls_and_movelist()
 
 func _ready() -> void:
 	var match_cfg := GameState.pending_match
@@ -66,7 +70,7 @@ func _ready() -> void:
 	AudioManager.play_music("slug_lofi")
 	GameState.settings_changed.connect(_on_settings_changed)
 	if has_node("/root/InputPromptManager"):
-		InputPromptManager.input_device_changed.connect(func(_d: String): _refresh_controls_and_movelist())
+		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 
 	var arena_data := ArenaBuilder.build_arena(arena_id)
 	add_child(arena_data["root"])
@@ -156,58 +160,69 @@ func _build_hud(arena_id: String) -> void:
 
 	var top := HBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 30
-	top.offset_right = -30
+	top.offset_left = 24
+	top.offset_right = -24
 	top.offset_top = 16
-	top.offset_bottom = 136
+	top.offset_bottom = 128
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_constant_override("separation", 18)
+	top.add_theme_constant_override("separation", 14)
 	root.add_child(top)
+
+	var p_card := PanelContainer.new()
+	p_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p_card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
+	top.add_child(p_card)
+	UiThemeFactory.add_corner_brackets(p_card, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
 
 	var p_col := VBoxContainer.new()
 	p_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p_col.add_theme_constant_override("separation", 4)
-	top.add_child(p_col)
+	p_col.add_theme_constant_override("separation", 5)
+	p_card.add_child(p_col)
 	_p_info_lbl = Label.new()
-	_p_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_p_info_lbl.add_theme_font_size_override("font_size", 14)
+	_p_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	p_col.add_child(_p_info_lbl)
-	_p_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_ACCENT, Vector2(0, 24))
+	_p_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_ACCENT, Vector2(0, 20))
 	_p_hp_bar.ratio = 1.0
 	p_col.add_child(_p_hp_bar)
 
 	var p_sub := HBoxContainer.new()
-	p_sub.add_theme_constant_override("separation", 12)
+	p_sub.add_theme_constant_override("separation", 10)
 	p_col.add_child(p_sub)
 	var sup_tag := Label.new()
 	sup_tag.text = "SUPER"
-	sup_tag.add_theme_font_size_override("font_size", 11)
+	sup_tag.add_theme_font_size_override("font_size", 10)
 	sup_tag.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	p_sub.add_child(sup_tag)
-	_p_super_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(130, 10))
+	_p_super_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(124, 9))
 	_p_super_bar.ratio = 1.0
 	p_sub.add_child(_p_super_bar)
 	var rg_tag := Label.new()
 	rg_tag.text = "RAGE"
-	rg_tag.add_theme_font_size_override("font_size", 11)
+	rg_tag.add_theme_font_size_override("font_size", 10)
 	rg_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	p_sub.add_child(rg_tag)
-	_p_rage_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(130, 10))
+	_p_rage_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(124, 9))
 	_p_rage_bar.ratio = 0.0
 	p_sub.add_child(_p_rage_bar)
 
 	_p_status_lbl = Label.new()
-	_p_status_lbl.add_theme_font_size_override("font_size", 12)
+	_p_status_lbl.add_theme_font_size_override("font_size", 11)
+	_p_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	p_col.add_child(_p_status_lbl)
 
+	var mid_panel := PanelContainer.new()
+	mid_panel.custom_minimum_size = Vector2(148, 0)
+	mid_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_ACCENT))
+	top.add_child(mid_panel)
 	var mid_col := VBoxContainer.new()
-	mid_col.custom_minimum_size = Vector2(118, 0)
-	mid_col.add_theme_constant_override("separation", 2)
-	top.add_child(mid_col)
+	mid_col.add_theme_constant_override("separation", 1)
+	mid_panel.add_child(mid_col)
 	_timer_lbl = Label.new()
 	_timer_lbl.text = "99"
 	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_timer_lbl.add_theme_font_size_override("font_size", 38)
-	_timer_lbl.add_theme_color_override("font_color", Color.WHITE)
+	UiThemeFactory.style_outlined_label(_timer_lbl, 38, Color.WHITE, 4)
 	mid_col.add_child(_timer_lbl)
 	_cam_mode_lbl = Label.new()
 	_cam_mode_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -215,42 +230,55 @@ func _build_hud(arena_id: String) -> void:
 	_cam_mode_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	mid_col.add_child(_cam_mode_lbl)
 
+	var e_card := PanelContainer.new()
+	e_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e_card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 0.45, 0.52, 0.28), UiThemeFactory.COL_BG, 1))
+	top.add_child(e_card)
+	UiThemeFactory.add_corner_brackets(e_card, UiThemeFactory.COL_DANGER, 18.0, 1.2)
+
 	var e_col := VBoxContainer.new()
 	e_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	e_col.add_theme_constant_override("separation", 4)
-	top.add_child(e_col)
+	e_col.add_theme_constant_override("separation", 5)
+	e_card.add_child(e_col)
 	_e_info_lbl = Label.new()
 	_e_info_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_e_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	_e_info_lbl.add_theme_font_size_override("font_size", 14)
+	_e_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	e_col.add_child(_e_info_lbl)
-	_e_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_DANGER, Vector2(0, 24))
+	_e_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_DANGER, Vector2(0, 20))
 	_e_hp_bar.ratio = 1.0
 	e_col.add_child(_e_hp_bar)
-	_e_rage_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(160, 10))
+	var e_sub := HBoxContainer.new()
+	e_sub.alignment = BoxContainer.ALIGNMENT_END
+	e_sub.add_theme_constant_override("separation", 10)
+	e_col.add_child(e_sub)
+	var erg_tag := Label.new()
+	erg_tag.text = "RAGE"
+	erg_tag.add_theme_font_size_override("font_size", 10)
+	erg_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	e_sub.add_child(erg_tag)
+	_e_rage_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(150, 9))
 	_e_rage_bar.ratio = 0.0
-	_e_rage_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
-	e_col.add_child(_e_rage_bar)
+	e_sub.add_child(_e_rage_bar)
 	_e_status_lbl = Label.new()
 	_e_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_e_status_lbl.add_theme_font_size_override("font_size", 12)
+	_e_status_lbl.add_theme_font_size_override("font_size", 11)
+	_e_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	e_col.add_child(_e_status_lbl)
 
 	_p_move_lbl = Label.new()
-	_p_move_lbl.position = Vector2(36, 128)
-	_p_move_lbl.add_theme_font_size_override("font_size", 16)
-	_p_move_lbl.add_theme_color_override("font_color", Color("#9be8ff"))
+	_p_move_lbl.position = Vector2(30, 140)
+	UiThemeFactory.style_outlined_label(_p_move_lbl, 16, Color("#9be8ff"), 4)
 	root.add_child(_p_move_lbl)
 
 	_p_chain_lbl = Label.new()
-	_p_chain_lbl.position = Vector2(36, 152)
-	_p_chain_lbl.add_theme_font_size_override("font_size", 14)
-	_p_chain_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_p_chain_lbl.position = Vector2(30, 164)
+	UiThemeFactory.style_outlined_label(_p_chain_lbl, 14, UiThemeFactory.COL_ACCENT, 4)
 	root.add_child(_p_chain_lbl)
 
 	_combo_lbl = Label.new()
-	_combo_lbl.position = Vector2(36, 178)
-	_combo_lbl.add_theme_font_size_override("font_size", 28)
-	_combo_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	_combo_lbl.position = Vector2(30, 190)
+	UiThemeFactory.style_combo_label(_combo_lbl, 30, UiThemeFactory.COL_WARN)
 	root.add_child(_combo_lbl)
 
 	_banner_lbl = Label.new()
@@ -260,8 +288,7 @@ func _build_hud(arena_id: String) -> void:
 	_banner_lbl.offset_top = -50
 	_banner_lbl.offset_bottom = 50
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_lbl.add_theme_font_size_override("font_size", 46)
-	_banner_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	UiThemeFactory.style_outlined_label(_banner_lbl, 46, UiThemeFactory.COL_ACCENT, 6)
 	root.add_child(_banner_lbl)
 
 	# Poster intro VS Owl Cave (v5.1.4)
@@ -282,42 +309,48 @@ func _build_hud(arena_id: String) -> void:
 
 	_movelist_panel = PanelContainer.new()
 	_movelist_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	_movelist_panel.offset_left = -400
-	_movelist_panel.offset_right = -24
-	_movelist_panel.offset_top = -190
-	_movelist_panel.offset_bottom = 190
-	_movelist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color(0.02, 0.06, 0.03, 0.94), 2))
+	_movelist_panel.offset_left = -410
+	_movelist_panel.offset_right = -22
+	_movelist_panel.offset_top = -196
+	_movelist_panel.offset_bottom = 196
+	_movelist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
 	_movelist_panel.visible = false
 	root.add_child(_movelist_panel)
-	UiThemeFactory.add_corner_brackets(_movelist_panel, UiThemeFactory.COL_ACCENT, 16.0, 2.5)
+	UiThemeFactory.add_corner_brackets(_movelist_panel, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
 	_movelist_body = Label.new()
 	_movelist_body.add_theme_font_size_override("font_size", 13)
+	_movelist_body.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_movelist_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_movelist_panel.add_child(_movelist_body)
 
 	var arena_info := GameDatabase.get_arena(arena_id)
 	_arena_name_cached = str(arena_info.get("name", "ARENA"))
+	var dock_panel := PanelContainer.new()
+	dock_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	dock_panel.offset_left = -560
+	dock_panel.offset_right = 560
+	dock_panel.offset_top = -46
+	dock_panel.offset_bottom = -12
+	dock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(Color(1.0, 1.0, 1.0, 0.16)))
+	root.add_child(dock_panel)
 	_controls_bar = Label.new()
-	_controls_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_controls_bar.offset_left = 14
-	_controls_bar.offset_right = -14
-	_controls_bar.offset_top = -34
-	_controls_bar.offset_bottom = -6
 	_controls_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_controls_bar.add_theme_font_size_override("font_size", 12)
-	_controls_bar.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	root.add_child(_controls_bar)
+	_controls_bar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_controls_bar.add_theme_font_size_override("font_size", 11)
+	_controls_bar.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	dock_panel.add_child(_controls_bar)
 
 	_end_panel = PanelContainer.new()
 	_end_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_end_panel.offset_left = -260
 	_end_panel.offset_right = 260
-	_end_panel.offset_top = -120
-	_end_panel.offset_bottom = 120
-	_end_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
+	_end_panel.offset_top = -128
+	_end_panel.offset_bottom = 128
+	_end_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
 	_end_panel.visible = false
 	root.add_child(_end_panel)
-	UiThemeFactory.add_corner_brackets(_end_panel, UiThemeFactory.COL_ACCENT, 18.0, 2.5)
+	UiThemeFactory.add_corner_brackets(_end_panel, UiThemeFactory.COL_ACCENT, 20.0, 1.2)
 
 	var evb := VBoxContainer.new()
 	evb.add_theme_constant_override("separation", 12)
@@ -325,13 +358,16 @@ func _build_hud(arena_id: String) -> void:
 	_end_title = Label.new()
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_title.add_theme_font_size_override("font_size", 28)
+	_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	evb.add_child(_end_title)
 	var rematch := Button.new()
 	rematch.text = "RIVINCITA"
+	rematch.custom_minimum_size = Vector2(0, 42)
 	rematch.pressed.connect(func(): get_tree().reload_current_scene())
 	evb.add_child(rematch)
 	var back := Button.new()
 	back.text = "TORNA AL TERMINALE"
+	back.custom_minimum_size = Vector2(0, 42)
 	back.pressed.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
 	evb.add_child(back)
 
@@ -400,6 +436,7 @@ func _start_round() -> void:
 			dw.queue_free()
 	_dropped_weapons.clear()
 	_round_timer = 99.0
+	_last_round_sec = -1
 	_phase = "intro"
 	_phase_timer = 1.6
 	_player_fighter.match_active = false
@@ -443,6 +480,13 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if an == "super_art" or an == "overdrive_pose":
 		_super_zoom_timer = 0.55
 		_flash_banner(mv_name + "!", 0.75)
+	if attacker.fighter_id == "sonny_sawjer" and (an == "slash_h" or an == "chainsaw_rip" or an == "dash_slash" or an == "spin_slash" or an == "overdrive_pose"):
+		VfxFactory.spawn_spark_burst(self, _vfx_list, attacker.get_weapon_tip_pos(), Color("#ff7b1c"), 10, 0.34, false, true)
+	if attacker.fighter_id == "sansqlv" and (an == "sans_quake_slam" or an == "ground_pound"):
+		var fwd := (attacker.opponent.global_position - attacker.global_position).normalized() if attacker.opponent else Vector3.FORWARD
+		VfxFactory.spawn_bone_pillars(self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), fwd, trail_col, 5)
+	if attacker.fighter_id == "manuelito" and an == "occult_nova":
+		VfxFactory.spawn_occult_seal(self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), trail_col, 2.8)
 	if kind == "aoe":
 		_spawn_ring_vfx(attacker.global_position + Vector3(0, 0.2, 0), trail_col, float(mv.get("reach", 4.6)))
 	elif kind == "melee" or kind == "dash" or kind == "grab":
@@ -453,39 +497,24 @@ func _on_projectile_requested(attacker: FighterActor, mv: Dictionary, origin: Ve
 	var col: Color = mv.get("proj_color", Color("#d066ff"))
 	var spd := float(mv.get("proj_speed", 20.0))
 	var burst := maxi(1, int(mv.get("burst_count", 1)))
+	var sm := VfxFactory.get_proj_sphere(burst > 1)
+	var mat := CharacterModelBuilder.make_pbr_mat(col, 0.08, 0.0, false, col, 5.5)
 	for b in range(burst):
 		var spread := (float(b) - float(burst - 1) * 0.5) * 0.08
 		var dir := forward.rotated(Vector3.UP, spread)
 		var mi := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.25 if burst > 1 else 0.30
-		sm.height = sm.radius * 2.0
 		mi.mesh = sm
-		mi.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.08, 0.0, false, col, 5.5)
+		mi.material_override = mat
 		mi.position = origin + dir * (float(b) * 0.45)
 		add_child(mi)
-		var pl := OmniLight3D.new()
-		pl.light_color = col; pl.light_energy = 2.8; pl.omni_range = 5.5
-		mi.add_child(pl)
+		if b == 0:
+			var pl := OmniLight3D.new()
+			pl.light_color = col; pl.light_energy = 2.8; pl.omni_range = 5.5
+			mi.add_child(pl)
 		_projectiles.append({"node": mi, "vel": dir * spd, "attacker": attacker, "move": mv, "dmg_scale": 1.0 / float(burst), "life": 1.6})
 
 func _spawn_line_fx(origin: Vector3, end_pos: Vector3, color: Color, radius: float, dur: float) -> void:
-	var vec := end_pos - origin
-	var length := maxf(0.1, vec.length())
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius * 1.15
-	cm.height = length
-	mi.mesh = cm
-	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.06, 0.0, false, color, 6.2)
-	add_child(mi)
-	mi.global_position = (origin + end_pos) * 0.5
-	var up := vec.normalized()
-	if absf(up.dot(Vector3.UP)) < 0.99:
-		mi.look_at(end_pos, Vector3.UP)
-		mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-	_vfx_list.append({"kind": "beam", "node": mi, "t": 0.0, "dur": dur, "target": 0.05})
+	VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, color, radius, dur)
 
 func _on_beam_requested(_attacker: FighterActor, mv: Dictionary, origin: Vector3, end_pos: Vector3) -> void:
 	var col: Color = mv.get("trail", Color("#5ce1ff"))
@@ -511,29 +540,10 @@ func _on_trap_requested(attacker: FighterActor, mv: Dictionary, target_pos: Vect
 	_traps.append({"node": mi, "pos": Vector3(target_pos.x, 0.0, target_pos.z), "radius": rad, "timer": 0.55, "attacker": attacker, "move": mv, "color": col})
 
 func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
-	var mi := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.78
-	tm.outer_radius = 0.96
-	mi.mesh = tm
-	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.1, 0.0, false, color, 4.6)
-	mi.position = pos
-	mi.scale = Vector3(0.3, 0.3, 0.3)
-	add_child(mi)
-	_vfx_list.append({"kind": "ring", "node": mi, "t": 0.0, "dur": 0.42, "target": target_scale})
+	VfxFactory.spawn_ring(self, _vfx_list, pos, color, target_scale, 0.42, 4.6)
 
 func _spawn_slash_arc(origin: Vector3, color: Color, target: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.95
-	tm.outer_radius = 1.18
-	mi.mesh = tm
-	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.08, 0.0, false, color, 4.4)
-	mi.position = origin
-	mi.rotation_degrees = Vector3(randf_range(-30, 30), atan2(target.x - origin.x, target.z - origin.z) * 57.3, randf_range(-40, 40))
-	mi.scale = Vector3(0.65, 0.28, 0.65)
-	add_child(mi)
-	_vfx_list.append({"kind": "slash", "node": mi, "t": 0.0, "dur": 0.16, "target": 1.35})
+	VfxFactory.spawn_slash_arc(self, _vfx_list, origin, color, target)
 
 func _spawn_popup(pos: Vector3, text: String, color: Color) -> void:
 	var lbl := Label3D.new()
@@ -581,17 +591,7 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 		_banner_lbl.visible = true
 
 func _spawn_burst(pos: Vector3, color: Color, count: int) -> void:
-	var mat := CharacterModelBuilder.make_pbr_mat(color, 0.12, 0.0, false, color, 4.4)
-	for i in range(count):
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.10, 0.10, 0.10)
-		mi.mesh = bm
-		mi.material_override = mat
-		mi.position = pos
-		add_child(mi)
-		var v := Vector3(randf_range(-1.0, 1.0), randf_range(0.3, 1.6), randf_range(-1.0, 1.0)).normalized() * randf_range(4.2, 10.5)
-		_vfx_list.append({"kind": "spark", "node": mi, "vel": v, "life": 0.45})
+	VfxFactory.spawn_spark_burst(self, _vfx_list, pos, color, count, 0.45, false, true)
 
 func _on_fighter_ko(victim: FighterActor) -> void:
 	if _phase != "fight":
@@ -723,15 +723,32 @@ func _process(delta: float) -> void:
 	for i in range(_vfx_list.size() - 1, -1, -1):
 		var p: Dictionary = _vfx_list[i]
 		var kind := str(p.get("kind", "spark"))
-		var n: Node3D = p["node"]
+		var n: Node = p["node"]
 		if kind == "spark":
 			p["life"] = float(p["life"]) - delta
 			var vel: Vector3 = p["vel"]
 			vel.y -= 16.0 * delta
 			p["vel"] = vel
 			if is_instance_valid(n):
-				n.position += vel * delta
+				(n as Node3D).position += vel * delta
 			if float(p["life"]) <= 0.0:
+				if is_instance_valid(n): n.queue_free()
+				_vfx_list.remove_at(i)
+		elif kind == "flash":
+			p["t"] = float(p["t"]) + delta
+			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
+			if is_instance_valid(n) and n is OmniLight3D:
+				(n as OmniLight3D).light_energy = lerpf(7.5, 0.0, prog)
+			if prog >= 1.0:
+				if is_instance_valid(n): n.queue_free()
+				_vfx_list.remove_at(i)
+		elif kind == "pillar":
+			p["t"] = float(p["t"]) + delta
+			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
+			if is_instance_valid(n):
+				var sy := sin(prog * PI) * float(p.get("target", 1.35))
+				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
+			if prog >= 1.0:
 				if is_instance_valid(n): n.queue_free()
 				_vfx_list.remove_at(i)
 		elif kind == "beam":
@@ -739,7 +756,8 @@ func _process(delta: float) -> void:
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var thin := lerpf(1.0, 0.08, prog)
-				n.scale = Vector3(thin, 1.0, thin)
+				var br := float(p.get("base_r", 0.14)) * thin
+				(n as Node3D).scale = Vector3(br, float(p.get("base_len", 1.0)), br)
 			if prog >= 1.0:
 				if is_instance_valid(n): n.queue_free()
 				_vfx_list.remove_at(i)
@@ -748,7 +766,7 @@ func _process(delta: float) -> void:
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var s := lerpf(0.35, float(p["target"]), prog)
-				n.scale = Vector3(s, s if kind == "ring" else 0.25, s)
+				(n as Node3D).scale = Vector3(s, s if kind == "ring" else 0.25, s)
 			if prog >= 1.0:
 				if is_instance_valid(n): n.queue_free()
 				_vfx_list.remove_at(i)
@@ -772,7 +790,10 @@ func _process(delta: float) -> void:
 				if _flash_timer <= 0.0 and _banner_lbl.visible:
 					_banner_lbl.visible = false
 			_round_timer = maxf(0.0, _round_timer - delta)
-			_timer_lbl.text = str(int(ceilf(_round_timer)))
+			var sec := int(ceilf(_round_timer))
+			if sec != _last_round_sec:
+				_last_round_sec = sec
+				_timer_lbl.text = str(sec)
 			if _round_timer <= 0.0:
 				_on_fighter_ko(_enemy_fighter if _player_fighter.hp >= _enemy_fighter.hp else _player_fighter)
 		"round_end":

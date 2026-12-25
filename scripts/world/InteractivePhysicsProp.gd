@@ -99,30 +99,7 @@ func _shatter_or_explode() -> void:
 func _spawn_wood_chunks(parent: Node, origin: Vector3, count: int) -> void:
 	AudioManager.play_sfx("slam")
 	var col := Color("#8a5d32") if prop_kind == "crate" else Color("#5e646a")
-	var mat := CharacterModelBuilder.make_pbr_mat(col, 0.82, 0.05, false)
-	for i in range(count):
-		var rb := RigidBody3D.new()
-		rb.mass = 2.0
-		rb.position = origin + Vector3(randf_range(-0.4, 0.4), randf_range(-0.2, 0.35), randf_range(-0.4, 0.4))
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		var sz := Vector3(randf_range(0.28, 0.52), randf_range(0.10, 0.22), randf_range(0.16, 0.34))
-		bs.size = sz
-		cs.shape = bs
-		rb.add_child(cs)
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = sz
-		mi.mesh = bm
-		mi.material_override = mat
-		rb.add_child(mi)
-		parent.add_child(rb)
-		rb.apply_central_impulse(Vector3(randf_range(-5.5, 5.5), randf_range(4.2, 8.2), randf_range(-5.5, 5.5)))
-		rb.apply_torque_impulse(Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6)))
-		parent.get_tree().create_timer(4.5).timeout.connect(func():
-			if is_instance_valid(rb):
-				rb.queue_free()
-		)
+	VfxFactory.spawn_debris_chunks(parent, origin, col, count, 0.0, 4.5, 0.4)
 
 func _spawn_explosion(parent: Node, origin: Vector3) -> void:
 	AudioManager.play_sfx("fatality")
@@ -141,12 +118,9 @@ func _spawn_explosion(parent: Node, origin: Vector3) -> void:
 			else:
 				rb.apply_central_impulse(imp)
 
-	# Fireball HDR + luce arancione + anello espansivo temporanei
+	# Fireball HDR + luce arancione + anello espansivo temporanei (mesh condivise VfxFactory)
 	var ball := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.65
-	sm.height = 3.3
-	ball.mesh = sm
+	ball.mesh = VfxFactory.get_explosion_sphere()
 	ball.position = origin
 	ball.material_override = CharacterModelBuilder.make_pbr_mat(Color("#ff7b1c"), 0.12, 0.0, false, Color("#ff4714"), 7.5)
 	parent.add_child(ball)
@@ -159,10 +133,7 @@ func _spawn_explosion(parent: Node, origin: Vector3) -> void:
 	parent.add_child(light)
 
 	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 1.0
-	tm.outer_radius = 1.35
-	ring.mesh = tm
+	ring.mesh = VfxFactory.get_explosion_torus()
 	ring.position = Vector3(origin.x, origin.y - 0.3, origin.z)
 	ring.material_override = CharacterModelBuilder.make_pbr_mat(Color("#ffb833"), 0.15, 0.0, false, Color("#ff7b1c"), 5.5)
 	parent.add_child(ring)

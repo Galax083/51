@@ -32,11 +32,25 @@ var _modal_container: PanelContainer
 var _id_badge_btn: Button
 var _preview_rig: Node3D
 var _preview_mount: Node3D
+var _preview_idle_style: String = "boxer"
 var _selected_roster_id: String = "nastysean"
 var _selected_form_id: String = ""
 var _selected_opponent_id: String = "vecchio_mihay"
 var _selected_arena_id: String = "owl_cave_arena"
 var _vignette_rect: ColorRect
+var _card_tex_cache: Dictionary = {}
+
+func _get_card_texture(card_key: String) -> Texture2D:
+	if _card_tex_cache.has(card_key):
+		return _card_tex_cache[card_key]
+	if not FIGHTER_CARDS.has(card_key):
+		return null
+	var path := str(FIGHTER_CARDS[card_key])
+	if not ResourceLoader.exists(path):
+		return null
+	var tex := load(path) as Texture2D
+	_card_tex_cache[card_key] = tex
+	return tex
 
 func _ready() -> void:
 	SteamManager.set_rich_presence("Nel Terminale Slug Bunker")
@@ -61,7 +75,7 @@ func _process(delta: float) -> void:
 		_green_light.light_energy = 5.4 + sin(_time_acc * 5.2) * 0.35 + (0.0 if fmod(_time_acc, 4.7) > 0.08 else -1.8)
 	if _preview_rig and is_instance_valid(_preview_rig):
 		_preview_rig.rotation.y += delta * 0.55
-		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, "boxer", 0.5, delta)
+		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, delta)
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
@@ -182,7 +196,7 @@ func _build_3d_backdrop() -> void:
 	red_back.light_color = Color("#ff2442")
 	red_back.light_energy = 4.6
 	red_back.omni_range = 14.0
-	red_back.shadow_enabled = true
+	red_back.shadow_enabled = false
 	add_child(red_back)
 
 	var rim_key := OmniLight3D.new()
@@ -241,8 +255,8 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG BUNKER TERMINAL // v0.6"
-	badge.add_theme_font_size_override("font_size", 12)
+	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // v1.1"
+	badge.add_theme_font_size_override("font_size", 11)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
 
@@ -253,14 +267,14 @@ func _build_ui() -> void:
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Retrogame's  •  GODOT 4 FORWARD+ PBR"
-	subtitle.add_theme_font_size_override("font_size", 18)
+	subtitle.text = "Retrogame's  •  GODOT 4.8 FORWARD+ PBR"
+	subtitle.add_theme_font_size_override("font_size", 17)
 	subtitle.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	left_col.add_child(subtitle)
 
 	var sep := ColorRect.new()
-	sep.color = UiThemeFactory.COL_ACCENT
-	sep.custom_minimum_size = Vector2(420, 2)
+	sep.color = Color(1.0, 1.0, 1.0, 0.16)
+	sep.custom_minimum_size = Vector2(420, 1)
 	left_col.add_child(sep)
 
 	var top_right_hud := VBoxContainer.new()
@@ -273,11 +287,11 @@ func _build_ui() -> void:
 	top_right_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.add_child(top_right_hud)
 
-	var bar_a := UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(290, 18))
+	var bar_a := UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(290, 12))
 	bar_a.ratio = 0.68
 	top_right_hud.add_child(bar_a)
 
-	var bar_b := UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT_SOFT, Vector2(290, 18))
+	var bar_b := UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_CYAN, Vector2(290, 12))
 	bar_b.ratio = 0.52
 	top_right_hud.add_child(bar_b)
 
@@ -286,14 +300,19 @@ func _build_ui() -> void:
 	top_right_hud.add_child(tr_tag_row)
 	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // TOP SECRET"))
 
+	var arcade_row := HBoxContainer.new()
+	arcade_row.alignment = BoxContainer.ALIGNMENT_END
+	top_right_hud.add_child(arcade_row)
+	arcade_row.add_child(UiThemeFactory.make_status_pill("ARCADE MODE // ACTIVE", UiThemeFactory.COL_ACCENT))
+
 	var menu_frame := PanelContainer.new()
-	menu_frame.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color(0.018, 0.048, 0.024, 0.88), 2))
+	menu_frame.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
 	left_col.add_child(menu_frame)
-	UiThemeFactory.add_corner_brackets(menu_frame, UiThemeFactory.COL_ACCENT, 18.0, 2.8)
+	UiThemeFactory.add_corner_brackets(menu_frame, UiThemeFactory.COL_ACCENT, 20.0, 1.2)
 
 	var menu_box := VBoxContainer.new()
 	menu_box.name = "MainMenuButtons"
-	menu_box.add_theme_constant_override("separation", 6)
+	menu_box.add_theme_constant_override("separation", 7)
 	menu_frame.add_child(menu_box)
 
 	var items := [
@@ -309,12 +328,16 @@ func _build_ui() -> void:
 		var btn := Button.new()
 		btn.text = item["label"]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(450, 42)
+		btn.custom_minimum_size = Vector2(450, 44)
 		if item.get("accent", false):
-			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT_DIM, Color(0.035, 0.11, 0.048, 0.86), 1))
+			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(0.20, 0.85, 0.48, 0.42), Color(0.14, 0.42, 0.28, 0.34), 1))
+			btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		elif item.get("danger", false):
-			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.18, 0.04, 0.06, 0.88), 1))
-			btn.add_theme_color_override("font_color", Color("#ff8a9b"))
+			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 0.23, 0.36, 0.45), Color(0.42, 0.08, 0.14, 0.38), 1))
+			btn.add_theme_color_override("font_color", Color("#ffb0bc"))
+		else:
+			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.16), Color(1.0, 1.0, 1.0, 0.08), 1))
+			btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		btn.pressed.connect(func():
 			AudioManager.play_sfx("ui_select")
 			item["cb"].call()
@@ -324,23 +347,25 @@ func _build_ui() -> void:
 	_id_badge_btn = Button.new()
 	_id_badge_btn.name = "IdMeButton"
 	_id_badge_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_id_badge_btn.offset_left = -280
+	_id_badge_btn.offset_left = -290
 	_id_badge_btn.offset_top = -68
 	_id_badge_btn.offset_right = 0
 	_id_badge_btn.offset_bottom = 0
+	_id_badge_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
+	_id_badge_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_id_badge_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_beep")
 		_open_id_me_modal()
 	)
 	layout.add_child(_id_badge_btn)
-	UiThemeFactory.add_corner_brackets(_id_badge_btn, UiThemeFactory.COL_ACCENT, 12.0, 2.0)
+	UiThemeFactory.add_corner_brackets(_id_badge_btn, UiThemeFactory.COL_ACCENT, 14.0, 1.2)
 
 	var steam_lbl := Label.new()
 	steam_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	steam_lbl.offset_top = -28
 	steam_lbl.offset_right = 460
 	steam_lbl.text = "STEAM: %s  •  GRAFICA: FORWARD+ PBR" % ("CONNESSO" if SteamManager.is_online() else "MODALITÀ LOCALE (GodotSteam Ready)")
-	steam_lbl.add_theme_font_size_override("font_size", 12)
+	steam_lbl.add_theme_font_size_override("font_size", 11)
 	steam_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	layout.add_child(steam_lbl)
 
@@ -351,7 +376,7 @@ func _build_ui() -> void:
 	_ui_root.add_child(_modal_layer)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.72)
+	dim.color = Color(0.01, 0.02, 0.04, 0.62)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_modal_layer.add_child(dim)
 
@@ -373,9 +398,9 @@ func _build_ui() -> void:
 	_modal_container.offset_right = 540
 	_modal_container.offset_top = -310
 	_modal_container.offset_bottom = 310
-	_modal_container.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
+	_modal_container.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
 	_modal_layer.add_child(_modal_container)
-	UiThemeFactory.add_corner_brackets(_modal_container, UiThemeFactory.COL_ACCENT, 20.0, 2.8)
+	UiThemeFactory.add_corner_brackets(_modal_container, UiThemeFactory.COL_ACCENT, 22.0, 1.2)
 
 	var m_vbox := VBoxContainer.new()
 	m_vbox.add_theme_constant_override("separation", 12)
@@ -387,7 +412,7 @@ func _build_ui() -> void:
 	_modal_title = Label.new()
 	_modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_modal_title.add_theme_font_size_override("font_size", 22)
-	_modal_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_modal_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	m_header.add_child(_modal_title)
 
 	var close_btn := Button.new()
@@ -770,11 +795,15 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	var svp := SubViewport.new()
 	svp.own_world_3d = true
 	svp.size = Vector2i(252, 236)
+	svp.msaa_3d = Viewport.MSAA_DISABLED
 	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	svc.add_child(svp)
 
 	var wenv := WorldEnvironment.new()
-	wenv.environment = CharacterModelBuilder.create_modern_environment(Color("#090f0d"), Color("#1b2a24"), 0.7, Color("#11261e"), 0.0)
+	var prev_env := CharacterModelBuilder.create_modern_environment(Color("#090f16"), Color("#1b2634"), 0.72, Color("#12202d"), 0.0)
+	prev_env.ssao_enabled = false
+	prev_env.volumetric_fog_enabled = false
+	wenv.environment = prev_env
 	svp.add_child(wenv)
 
 	var cam := Camera3D.new()
@@ -791,6 +820,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	rim.position = Vector3(-1.8, 2.2, -1.6)
 	rim.light_color = sel.get("accent_color", UiThemeFactory.COL_ACCENT)
 	rim.light_energy = 3.2
+	rim.shadow_enabled = false
 	svp.add_child(rim)
 
 	var ped := MeshInstance3D.new()
@@ -800,15 +830,20 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	pm.height = 0.14
 	ped.mesh = pm
 	ped.position = Vector3(0, -0.07, 0)
-	ped.material_override = CharacterModelBuilder.make_pbr_mat(Color("#1b2622"), 0.3, 0.7, false)
+	ped.material_override = CharacterModelBuilder.make_pbr_mat(Color("#1b2430"), 0.3, 0.7, false)
 	svp.add_child(ped)
 
+	var sel_mv: Dictionary = {}
+	_preview_idle_style = "boxer"
 	_preview_mount = Node3D.new()
 	svp.add_child(_preview_mount)
 	if sel["status"] != "COMING_SOON":
+		sel_mv = CombatDatabase.get_moveset(_selected_roster_id, _selected_form_id)
+		_preview_idle_style = str(sel_mv.get("idle_style", "boxer"))
 		_preview_rig = CharacterModelBuilder.build_character(_selected_roster_id, _selected_form_id)
 		_preview_rig.rotation.y = PI
 		_preview_mount.add_child(_preview_rig)
+		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, 0.0)
 
 	# Card / Ritratto HD del personaggio (v5.1.4)
 	var card_key := _selected_form_id if not _selected_form_id.is_empty() and FIGHTER_CARDS.has(_selected_form_id) else _selected_roster_id
@@ -819,7 +854,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		UiThemeFactory.add_corner_brackets(cframe, sel.get("accent_color", UiThemeFactory.COL_ACCENT), 10.0, 2.0)
 		var crect := TextureRect.new()
 		crect.name = "FighterCardPortrait"
-		crect.texture = load(str(FIGHTER_CARDS[card_key]))
+		crect.texture = _get_card_texture(card_key)
 		crect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		crect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		crect.custom_minimum_size = Vector2(164, 244)
@@ -836,6 +871,13 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	head.add_theme_color_override("font_color", sel.get("accent_color", UiThemeFactory.COL_ACCENT))
 	info.add_child(head)
 
+	if not sel_mv.is_empty():
+		var arch_pill := UiThemeFactory.make_status_pill(
+			"%s  •  %s" % [str(sel_mv.get("archetype", "")), str(sel_mv.get("passive_label", ""))],
+			sel.get("accent_color", UiThemeFactory.COL_CYAN)
+		)
+		info.add_child(arch_pill)
+
 	var bio := Label.new()
 	bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bio.text = sel["bio"]
@@ -844,11 +886,32 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	var st: Dictionary = sel.get("stats", {})
 	if not st.is_empty():
 		var st_lbl := Label.new()
-		st_lbl.text = InputPromptManager.format_tokens("STATS  |  ATK: %d/5   DEF: %d/5   ST: %d/5\nCOMBO BASE: %s\nABILITÀ: %s" % [
-			int(st["atk"]), int(st["def"]), int(st["st"]), sel["combo_notation"], sel["ability_name"]
+		st_lbl.text = InputPromptManager.format_tokens("COMBO BASE: %s\nABILITÀ: %s" % [
+			sel["combo_notation"], sel["ability_name"]
 		])
 		st_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		info.add_child(st_lbl)
+
+		var bar_grid := VBoxContainer.new()
+		bar_grid.add_theme_constant_override("separation", 3)
+		info.add_child(bar_grid)
+		for stat_def in [
+			{"label": "ATK", "val": int(st["atk"]), "col": UiThemeFactory.COL_DANGER},
+			{"label": "DEF", "val": int(st["def"]), "col": UiThemeFactory.COL_ACCENT},
+			{"label": "ST ", "val": int(st["st"]), "col": UiThemeFactory.COL_CYAN},
+		]:
+			var srow := HBoxContainer.new()
+			srow.add_theme_constant_override("separation", 8)
+			bar_grid.add_child(srow)
+			var slbl := Label.new()
+			slbl.text = "%s %d/5" % [str(stat_def["label"]), int(stat_def["val"])]
+			slbl.custom_minimum_size = Vector2(72, 0)
+			slbl.add_theme_font_size_override("font_size", 12)
+			slbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+			srow.add_child(slbl)
+			var sbar := UiThemeFactory.SegmentedBar.new(5, stat_def["col"], Vector2(140, 12))
+			sbar.ratio = float(stat_def["val"]) / 5.0
+			srow.add_child(sbar)
 
 	var forms: Array = sel.get("alternate_forms", [])
 	if not forms.is_empty():
@@ -881,15 +944,14 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		sl.text = "STILI DI LOTTA: " + ", ".join(styles)
 		info.add_child(sl)
 
-	if sel["status"] != "COMING_SOON":
-		var mv := CombatDatabase.get_moveset(_selected_roster_id, _selected_form_id)
-		var btns: Dictionary = mv.get("buttons", {})
-		var combos: Dictionary = mv.get("combos", {})
-		var gr: Dictionary = mv.get("grab", {})
-		var sp: Dictionary = mv.get("super", {})
+	if not sel_mv.is_empty():
+		var btns: Dictionary = sel_mv.get("buttons", {})
+		var combos: Dictionary = sel_mv.get("combos", {})
+		var gr: Dictionary = sel_mv.get("grab", {})
+		var sp: Dictionary = sel_mv.get("super", {})
 		var mv_lbl := Label.new()
 		mv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		mv_lbl.add_theme_color_override("font_color", Color("#9be8ff"))
+		mv_lbl.add_theme_color_override("font_color", Color("#b8e5ff"))
 		var combo_strs: Array[String] = []
 		for ck in combos.keys():
 			combo_strs.append("%s (%s)" % [str(ck), str(combos[ck].get("name", ""))])

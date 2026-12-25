@@ -1,0 +1,32 @@
+# The Slaughter~out!? — Update v1.1 (Godot 4.8 Forward+)
+
+Ciao ragazzi! È uscita la nuova build **v1.1** con un grosso salto di qualità su prestazioni, combattimento, forme, interfaccia e Story Mode.
+
+### Prestazioni & Overworld (`~Nuovo Mondo~`)
+- Mappa ripulita e riorganizzata con coerenza visiva: 4 lampioni, 4 bracieri, 4 pilastri monumentali, 28 pini in 4 boschetti, 14 rocce e 16 prop tattici.
+- Disattivate le ombre dinamiche su luci secondarie e VFX, aggiunto `distance_fade` e alleggerita la neve radioattiva per frame rate molto più stabile.
+
+### Combattimento, Armi Dinamiche & Combo
+- Armi animate dinamicamente durante ogni mossa e in idle per tutti i personaggi.
+- **SansQlv:** nuovo attacco pesante (`RMB`) *Quake Slam* con pilastri ossei al posto della capriola.
+- **AleDez:** confermati i colpi dritti su `LMB`; nuovo `RMB` *Cannone Rail al Plasma* a raggio perforante.
+- **Manuelito:** mantiene la levitazione costante; `LMB` e `RMB` ridisegnati (dardi runici, onda occulta e implosione del sigillo).
+- Albero combo uniforme a **4 tier** (6 combo per personaggio) e fix al ciclo `LMB` (`1/3 -> 2/3 -> 3/3`).
+
+### Antico Torneo Shadow Slug & Forme
+- Forme **Samurai / Katana-grip / Shadow-grip** aggiornate con equipaggiamento visivo (Kasa, Sode, Obi, Saya, sciarpe) e moveset/archetipi distinti.
+- **Sonny Sawjer:** `TentacleL`/`TentacleR` e `ChestMaw` ora seguono correttamente lo stadio (`BASE` / `Risveglio` / `Stadio Finale`); motosega orientata in avanti con **denti animati**, vibrazioni e scintille in attacco.
+
+### Nuovo HUD stile iOS (Liquid Glass)
+- Ridisegnate tutte le schermate (Titolo, Story Mode, Overworld, Torneo) con card in vetro satinato, barre a capsula lucide, notifiche `DynamicIslandToast`, dock pillola e badge Tier.
+
+### Story Mode — SlaughterHouse ("Strager House") ricostruita
+- Settore 4 rifatto da zero: `MoonLight` dedicata, viale lastricato con lampioni, cancello in ferro con gufi e bracieri, sala monumentale esplorabile (18×18×6.5m) con **Ala Ovest (Archivio & cilindri specimen)**, **Ala Est (Nastro Inverso & Jukebox)**, **Altare del Gufo** e **Abside Nord (Monolite finale)**.
+- 6 nuovi eventi interattivi, 12 prop fisici distruttibili e neve ottimizzata attiva solo all'esterno.
+
+> **Nota:** La **[Stanza Chiusa]** nel Settore 2 resta sigillata.
+
+### Download & Verifica
+- Build Windows 64-bit: `TheSlaughterOut_Windows64_v1.1.zip` (47.5 MB) caricata in `The Slaughter~out!/Preview/`.
+- Estrai lo zip in una cartella e avvia `TheSlaughterOut.exe`.
+- Verifica headless: **0 errori**, **0 ObjectDB leak**.

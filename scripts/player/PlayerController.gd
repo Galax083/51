@@ -47,6 +47,10 @@ var _dash_cd: float = 0.0
 var _last_wish_dir: Vector3 = Vector3.ZERO
 var _landing_squash: float = 0.0
 var _was_on_floor: bool = true
+var _move_speed: float = 6.4
+var _jump_vel: float = 9.4
+var _bone_spikes_node: Node3D = null
+var _bone_spikes_timer: float = 0.0
 
 func _ready() -> void:
 	name = "Player"
@@ -132,10 +136,15 @@ func switch_character(char_id: String, silent: bool = false) -> void:
 	_attack_timer = 0.0
 	for c in _rig_container.get_children():
 		c.queue_free()
+	var ch := GameDatabase.get_character(char_id)
+	_move_speed = float(ch.get("move_speed", 6.4))
+	_jump_vel = float(ch.get("jump_velocity", 9.4))
 	var mv := CombatDatabase.get_moveset(char_id)
 	_idle_style = str(mv.get("idle_style", "boxer"))
 	_active_rig = CharacterModelBuilder.build_character(char_id)
 	_rig_container.add_child(_active_rig)
+	_bone_spikes_node = _active_rig.find_child("BoneSpikes", true, false) as Node3D if _active_rig else null
+	_bone_spikes_timer = 0.0
 	if not silent:
 		AudioManager.play_sfx("switch")
 	character_switched.emit(char_id)
@@ -150,10 +159,10 @@ func get_forward_dir() -> Vector3:
 
 func _compute_muzzle_origin(forward: Vector3) -> Vector3:
 	var chest := global_position + Vector3(0.0, 1.32, 0.0) + forward * 0.88
-	if active_char_id == "aledez" and _active_rig:
+	if (active_char_id == "aledez" or active_char_id == "manuelito") and _active_rig:
 		var tip := CharacterModelBuilder.get_weapon_tip_global(_active_rig)
 		var rel := tip - global_position
-		if rel.length_squared() < 4.0 and rel.dot(forward) > 0.25 and rel.y > 0.7 and rel.y < 1.9:
+		if rel.length_squared() < 4.5 and rel.dot(forward) > 0.15 and rel.y > 0.7 and rel.y < 2.2:
 			return tip
 		return chest
 	return global_position + Vector3(0.0, 1.05, 0.0) + forward * 0.55
@@ -223,8 +232,10 @@ func _smash_nearby_props(origin: Vector3, forward: Vector3, is_heavy: bool) -> v
 				rb.apply_central_impulse(imp_dir * power)
 
 func _select_combo_move(is_heavy: bool) -> Dictionary:
-	var mvset := CombatDatabase.get_moveset(active_char_id)
-	var lc: Array = mvset.get("light_combo", [])
+	var light_id := CombatDatabase.get_branch_combo_id(active_char_id, "light_chain")
+	var heavy_id := CombatDatabase.get_branch_combo_id(active_char_id, "heavy")
+	var lc_info := CombatDatabase.get_combo_info(light_id)
+	var hv_info := CombatDatabase.get_combo_info(heavy_id)
 
 	if not is_heavy:
 		if _dash_window > 0.0:
@@ -235,51 +246,47 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 				_light_step = 0
 				return {
 					"name": str(ci["name"]), "anim": str(ci["anim_seq"][0]),
-					"dmg": float(ci["dmg"]), "reach": 3.4, "dur": 0.34, "dash": 11.0,
-					"kind": "dash_light", "effect": str(ci.get("effect", "")),
-					"proj_count": 3 if active_char_id == "aledez" else (1 if active_char_id == "manuelito" else 0),
+					"dmg": float(ci["dmg"]), "reach": 3.8, "dur": 0.36, "dash": 11.0,
+					"kind": "dash_light", "vfx_kind": str(ci.get("vfx_kind", "melee")),
+					"effect": str(ci.get("effect", "")),
+					"proj_count": 3 if active_char_id == "aledez" else (2 if active_char_id == "manuelito" else 0),
 				}
-		var step := _light_step % maxi(1, lc.size())
+		var anim_seq: Array = lc_info.get("anim_seq", ["jab_l", "jab_r", "hook_r"])
+		var step_names: Array = lc_info.get("step_names", ["Colpo I", "Colpo II", "Colpo III"])
+		var step := _light_step % maxi(1, anim_seq.size())
 		_light_step = step + 1
-		_combo_window = 0.92
-		var base_mv: Dictionary = lc[step] if not lc.is_empty() else {}
-		var anim_name := str(base_mv.get("anim", "jab_l"))
-		if active_char_id == "sansqlv":
-			var sans_seq := ["hook_r", "elbow_l", "slam_double"]
-			anim_name = sans_seq[step % sans_seq.size()]
+		_combo_window = 1.05
+		var dmg_mults: Array[float] = [0.75, 0.90, 1.15]
+		var step_dmg: float = float(lc_info.get("dmg", 11.0)) * dmg_mults[step % 3]
+		var vfx_kind := str(lc_info.get("vfx_kind", "melee"))
+		var proj_cnt := 0
+		if active_char_id == "aledez":
+			proj_cnt = 1
+			vfx_kind = "bolt"
 		elif active_char_id == "manuelito":
-			var man_seq := ["occult_palm_slash", "occult_whip_arc", "cast_wave"]
-			anim_name = man_seq[step % man_seq.size()]
-		elif active_char_id == "nastysean":
-			var nasty_seq := ["jab_l", "kick_r", "spin_kick"]
-			anim_name = nasty_seq[step % nasty_seq.size()]
-		elif active_char_id == "aledez":
-			var ale_seq := ["gun_blast", "sweep_low", "gun_blast"]
-			anim_name = ale_seq[step % ale_seq.size()]
+			if step == 0:
+				proj_cnt = 1
+				vfx_kind = "rune_dart"
+			elif step == 1:
+				proj_cnt = 2
+				vfx_kind = "rune_dart"
+			else:
+				proj_cnt = 0
+				vfx_kind = "occult_wave"
 		return {
-			"name": str(base_mv.get("name", "Attacco")),
-			"anim": anim_name,
-			"dmg": float(base_mv.get("dmg", 7.0)),
-			"reach": float(base_mv.get("reach", 2.8)),
-			"dur": float(base_mv.get("dur", 0.28)),
-			"dash": float(base_mv.get("dash", 4.0)),
+			"name": str(step_names[step % step_names.size()]),
+			"anim": str(anim_seq[step]),
+			"dmg": step_dmg,
+			"reach": 3.8 if active_char_id == "manuelito" else (3.1 if step == 2 else 2.8),
+			"dur": 0.34 if step == 2 else 0.28,
+			"dash": 5.2 if step == 2 else 3.8,
 			"kind": "light",
+			"vfx_kind": vfx_kind,
 			"step": step,
-			"effect": str(base_mv.get("effect", "")),
-			"proj_count": 1 if active_char_id == "aledez" and (step == 0 or step == 2) else 0,
+			"step_label": "%d/3" % (step + 1),
+			"effect": str(lc_info.get("effect", "")),
+			"proj_count": proj_cnt,
 		}
-
-	if _dash_window > 0.0:
-		var dh_id := CombatDatabase.get_branch_combo_id(active_char_id, "dash_heavy")
-		if not dh_id.is_empty() and GameState.is_combo_unlocked(dh_id):
-			var dci := CombatDatabase.get_combo_info(dh_id)
-			_dash_window = 0.0
-			_light_step = 0
-			return {
-				"name": str(dci["name"]), "anim": str(dci["anim_seq"][0]),
-				"dmg": float(dci["dmg"]), "reach": 3.6, "dur": 0.42, "dash": 9.5,
-				"kind": "heavy", "effect": str(dci.get("effect", "")), "proj_count": 0,
-			}
 
 	if _light_step >= 3:
 		var fin_id := CombatDatabase.get_branch_combo_id(active_char_id, "finisher")
@@ -288,8 +295,9 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 			_light_step = 0
 			return {
 				"name": str(fci["name"]), "anim": str(fci["anim_seq"][0]),
-				"dmg": float(fci["dmg"]), "reach": 4.6, "dur": 0.52, "dash": 6.5,
-				"kind": "finisher", "effect": str(fci.get("effect", "")),
+				"dmg": float(fci["dmg"]), "reach": 4.8, "dur": 0.54, "dash": 6.5,
+				"kind": "finisher", "vfx_kind": str(fci.get("vfx_kind", "melee")),
+				"effect": str(fci.get("effect", "")),
 				"proj_count": 5 if active_char_id == "aledez" else (2 if active_char_id == "manuelito" else 0),
 			}
 
@@ -300,9 +308,11 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 			_light_step = 0
 			return {
 				"name": str(b2["name"]), "anim": str(b2["anim_seq"][0]),
-				"dmg": float(b2["dmg"]), "reach": 4.0, "dur": 0.44, "dash": 7.0,
-				"kind": "branch_ffk", "effect": str(b2.get("effect", "")),
-				"proj_count": 2 if active_char_id == "manuelito" else 0,
+				"dmg": float(b2["dmg"]), "reach": 14.0 if str(b2.get("vfx_kind", "")) == "beam" else 4.2,
+				"dur": 0.46, "dash": 5.5,
+				"kind": "branch_ffk", "vfx_kind": str(b2.get("vfx_kind", "melee")),
+				"effect": str(b2.get("effect", "")),
+				"proj_count": 0,
 			}
 
 	if _light_step == 1:
@@ -312,32 +322,52 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 			_light_step = 0
 			return {
 				"name": str(b1["name"]), "anim": str(b1["anim_seq"][0]),
-				"dmg": float(b1["dmg"]), "reach": 3.5, "dur": 0.38, "dash": 6.5,
-				"kind": "branch_fk", "effect": str(b1.get("effect", "")),
-				"proj_count": 2 if active_char_id == "aledez" else 0,
+				"dmg": float(b1["dmg"]), "reach": 14.0 if str(b1.get("vfx_kind", "")) == "beam" else 3.8,
+				"dur": 0.42, "dash": 4.5,
+				"kind": "branch_fk", "vfx_kind": str(b1.get("vfx_kind", "melee")),
+				"effect": str(b1.get("effect", "")),
+				"proj_count": 0,
 			}
 
 	_light_step = 0
-	var hv: Dictionary = mvset.get("heavy", {})
-	var hv_anim := str(hv.get("anim", "overhead_slam"))
+	var hv_anim_seq: Array = hv_info.get("anim_seq", ["overhead_slam"])
+	var hv_anim := str(hv_anim_seq[0])
+	var hv_vfx := str(hv_info.get("vfx_kind", "melee"))
+	var hv_reach := 3.6
+	var hv_dur := 0.46
+	var hv_dash := 4.8
 	if active_char_id == "sansqlv":
 		hv_anim = "sans_quake_slam"
+		hv_vfx = "quake_slam"
+		hv_reach = 4.6
+		hv_dur = 0.56
+		hv_dash = 3.2
+	elif active_char_id == "aledez":
+		hv_anim = "gun_rail_beam"
+		hv_vfx = "beam"
+		hv_reach = 14.0
+		hv_dur = 0.48
+		hv_dash = -1.2
 	elif active_char_id == "manuelito":
 		hv_anim = "occult_nova"
-	elif active_char_id == "aledez":
-		hv_anim = "spin_kick"
+		hv_vfx = "seal_implosion"
+		hv_reach = 4.5
+		hv_dur = 0.52
+		hv_dash = 0.0
 	elif active_char_id == "nastysean":
 		hv_anim = "uppercut"
+		hv_vfx = "melee"
 	return {
-		"name": str(hv.get("name", "Attacco Pesante")),
+		"name": str(hv_info.get("name", "Attacco Pesante")),
 		"anim": hv_anim,
-		"dmg": float(hv.get("dmg", 15.0)),
-		"reach": float(hv.get("reach", 3.4)),
-		"dur": float(hv.get("dur", 0.44)),
-		"dash": float(hv.get("dash", 5.5)),
+		"dmg": float(hv_info.get("dmg", 15.5)),
+		"reach": hv_reach,
+		"dur": hv_dur,
+		"dash": hv_dash,
 		"kind": "heavy",
-		"effect": str(hv.get("effect", "")),
-		"proj_count": 1 if active_char_id == "aledez" else 0,
+		"vfx_kind": hv_vfx,
+		"effect": str(hv_info.get("effect", "")),
+		"proj_count": 0,
 	}
 
 func _trigger_attack(is_heavy: bool) -> void:
@@ -350,7 +380,7 @@ func _trigger_attack(is_heavy: bool) -> void:
 	_attack_dur = float(move_info.get("dur", 0.32))
 	_attack_timer = _attack_dur
 	_attack_anim_state = str(move_info.get("anim", "jab_l"))
-	_cooldown_timer = 0.24 if not is_heavy else 0.34
+	_cooldown_timer = 0.24 if not is_heavy else 0.36
 
 	var forward := get_forward_dir()
 	var dash_force := float(move_info.get("dash", 0.0))
@@ -371,15 +401,11 @@ func _trigger_attack(is_heavy: bool) -> void:
 			velocity.x += forward.x * minf(dash_force * 0.65, 5.5)
 			velocity.z += forward.z * minf(dash_force * 0.65, 5.5)
 			AudioManager.play_sfx("slam")
-			var spikes := _active_rig.find_child("BoneSpikes", true, false) as Node3D if _active_rig else null
-			if spikes:
-				spikes.visible = true
-				get_tree().create_timer(0.45).timeout.connect(func():
-					if is_instance_valid(spikes):
-						spikes.visible = false
-				)
+			if is_instance_valid(_bone_spikes_node):
+				_bone_spikes_node.visible = true
+				_bone_spikes_timer = 0.55 if is_heavy else 0.40
 		"aledez":
-			if int(move_info.get("proj_count", 0)) > 0:
+			if int(move_info.get("proj_count", 0)) > 0 or str(move_info.get("vfx_kind", "")) == "beam":
 				AudioManager.play_sfx("plasma")
 			else:
 				AudioManager.play_sfx("slam" if is_heavy else "switch")
@@ -398,6 +424,10 @@ func _physics_process(delta: float) -> void:
 	_manual_cam_timer = maxf(0.0, _manual_cam_timer - delta)
 	_dash_cd = maxf(0.0, _dash_cd - delta)
 	_dash_window = maxf(0.0, _dash_window - delta)
+	if _bone_spikes_timer > 0.0:
+		_bone_spikes_timer -= delta
+		if _bone_spikes_timer <= 0.0 and is_instance_valid(_bone_spikes_node):
+			_bone_spikes_node.visible = false
 	if _combo_window > 0.0:
 		_combo_window -= delta
 		if _combo_window <= 0.0:
@@ -409,9 +439,8 @@ func _physics_process(delta: float) -> void:
 			_cam_yaw += cam_rot * delta * 2.25
 			_manual_cam_timer = 1.6
 
-	var ch := GameDatabase.get_character(active_char_id)
-	var move_speed := float(ch.get("move_speed", 6.4))
-	var jump_vel := float(ch.get("jump_velocity", 9.4))
+	var move_speed := _move_speed
+	var jump_vel := _jump_vel
 
 	var on_floor_now := is_on_floor()
 	if on_floor_now:

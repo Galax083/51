@@ -18,6 +18,8 @@ var _relay_bar: UiThemeFactory.SegmentedBar
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 var _combo_label: Label
+var _combo_tween: Tween
+var _rank_label: Label
 var _toast_label: Label
 var _toast_timer: float = 0.0
 
@@ -57,11 +59,16 @@ func _on_combo_points_changed(_pts: int) -> void:
 	if _points_label:
 		_points_label.text = "PT COMBO: %d" % GameState.combo_points
 
+func _refresh_rank_label() -> void:
+	if _rank_label:
+		_rank_label.text = "RANK: %s  •  KARMA: %s" % [GameState.rank, GameState.karma_label]
+
 func _refresh_device_ui() -> void:
 	if _device_label:
 		_device_label.text = InputPromptManager.get_compact_device_hint()
 	if _dialogue_next_btn:
 		_dialogue_next_btn.text = InputPromptManager.format_tokens("AVANTI {INTERACT}")
+	_refresh_rank_label()
 	update_active_character(_last_char_id)
 	update_objectives(_last_relays_on, _last_relays_total, _last_dossiers_on, _last_dossiers_total)
 	if not _last_prompt_raw.is_empty():
@@ -77,6 +84,10 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_toast_label.visible = false
+			if _toast_label.has_meta("island_panel"):
+				var ip: PanelContainer = _toast_label.get_meta("island_panel")
+				if is_instance_valid(ip):
+					ip.visible = false
 
 func is_blocking_input() -> bool:
 	return _dialogue_panel.visible or _overlay_layer.visible
@@ -96,15 +107,16 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
-	# Top-left character terminal frame (inspired by Slug Bunker Terminal)
+	# Top-left iOS frosted glass fighter card
 	var top_left := PanelContainer.new()
 	top_left.position = Vector2(20, 18)
 	top_left.custom_minimum_size = Vector2(390, 0)
+	top_left.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
 	_root.add_child(top_left)
-	UiThemeFactory.add_corner_brackets(top_left, UiThemeFactory.COL_ACCENT, 14.0, 2.5)
+	UiThemeFactory.add_corner_brackets(top_left, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
 
 	var tl_vb := VBoxContainer.new()
-	tl_vb.add_theme_constant_override("separation", 5)
+	tl_vb.add_theme_constant_override("separation", 6)
 	top_left.add_child(tl_vb)
 
 	var tl_hdr := HBoxContainer.new()
@@ -113,77 +125,92 @@ func _build_ui() -> void:
 
 	_active_label = Label.new()
 	_active_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_active_label.text = "• ATTIVO: Nastysean"
+	_active_label.text = "Nastysean"
 	_active_label.add_theme_font_size_override("font_size", 17)
-	_active_label.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_active_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	tl_hdr.add_child(_active_label)
 
+	var pt_chip := PanelContainer.new()
+	pt_chip.add_theme_stylebox_override("panel", UiThemeFactory.make_capsule_chip_style(Color(1.0, 1.0, 1.0, 0.12), Color(1.0, 1.0, 1.0, 0.22)))
+	tl_hdr.add_child(pt_chip)
 	_points_label = Label.new()
 	_points_label.text = "PT COMBO: %d" % GameState.combo_points
-	_points_label.add_theme_font_size_override("font_size", 12)
-	_points_label.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
-	tl_hdr.add_child(_points_label)
+	_points_label.add_theme_font_size_override("font_size", 11)
+	_points_label.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	pt_chip.add_child(_points_label)
 
-	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(340, 14))
+	_rank_label = Label.new()
+	_rank_label.text = "RANK: %s  •  KARMA: %s" % [GameState.rank, GameState.karma_label]
+	_rank_label.add_theme_font_size_override("font_size", 11)
+	_rank_label.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	tl_vb.add_child(_rank_label)
+
+	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(340, 12))
 	_energy_bar.ratio = 1.0
 	tl_vb.add_child(_energy_bar)
 
 	_ability_label = Label.new()
 	_ability_label.text = ""
 	_ability_label.add_theme_font_size_override("font_size", 12)
-	_ability_label.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	_ability_label.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	tl_vb.add_child(_ability_label)
 
+	var seg_wrap := PanelContainer.new()
+	var seg_sb := UiThemeFactory.make_capsule_chip_style(Color(0.02, 0.03, 0.05, 0.56), Color(1.0, 1.0, 1.0, 0.14))
+	seg_sb.content_margin_left = 4
+	seg_sb.content_margin_right = 4
+	seg_sb.content_margin_top = 4
+	seg_sb.content_margin_bottom = 4
+	seg_wrap.add_theme_stylebox_override("panel", seg_sb)
+	tl_vb.add_child(seg_wrap)
 	var party_row := HBoxContainer.new()
-	party_row.add_theme_constant_override("separation", 6)
-	tl_vb.add_child(party_row)
+	party_row.add_theme_constant_override("separation", 4)
+	seg_wrap.add_child(party_row)
 
 	for i in range(GameDatabase.PLAYABLE_PROLOGUE_IDS.size()):
 		var cid := GameDatabase.PLAYABLE_PROLOGUE_IDS[i]
 		var ch := GameDatabase.get_character(cid)
 		var btn := Button.new()
-		btn.text = "%d:%s" % [i + 1, str(ch["name"]).split(" ")[0]]
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.add_theme_font_size_override("font_size", 12)
 		party_row.add_child(btn)
 		_party_buttons[cid] = btn
 
-	# Top-right dossier protocol & segmented relay gauge
+	# Top-right iOS frosted glass protocol card
 	var top_right := PanelContainer.new()
 	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	top_right.offset_left = -360
 	top_right.offset_right = -20
 	top_right.offset_top = 18
-	top_right.offset_bottom = 132
+	top_right.offset_bottom = 138
+	top_right.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
 	_root.add_child(top_right)
-	UiThemeFactory.add_corner_brackets(top_right, UiThemeFactory.COL_ACCENT, 14.0, 2.5)
+	UiThemeFactory.add_corner_brackets(top_right, UiThemeFactory.COL_CYAN, 18.0, 1.2)
 
 	var tr_vb := VBoxContainer.new()
-	tr_vb.add_theme_constant_override("separation", 5)
+	tr_vb.add_theme_constant_override("separation", 6)
 	top_right.add_child(tr_vb)
 
 	var tr_hdr := HBoxContainer.new()
 	tr_vb.add_child(tr_hdr)
 	var obj_hdr := Label.new()
 	obj_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	obj_hdr.text = "FILE #00 // BUNKER PROTOCOL"
-	obj_hdr.add_theme_font_size_override("font_size", 12)
-	obj_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	obj_hdr.text = "SLAUGHTER PROTOCOL"
+	obj_hdr.add_theme_font_size_override("font_size", 13)
+	obj_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	tr_hdr.add_child(obj_hdr)
+	tr_hdr.add_child(UiThemeFactory.make_status_pill("FILE #00", UiThemeFactory.COL_CYAN))
 
-	var cls_tag := Label.new()
-	cls_tag.text = "[CLASSIFIED]"
-	cls_tag.add_theme_font_size_override("font_size", 10)
-	cls_tag.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-	tr_hdr.add_child(cls_tag)
-
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 14))
+	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12))
 	_relay_bar.ratio = 0.0
 	tr_vb.add_child(_relay_bar)
 
 	_objective_label = Label.new()
 	_objective_label.text = ""
 	_objective_label.add_theme_font_size_override("font_size", 12)
+	_objective_label.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	tr_vb.add_child(_objective_label)
 
 	_device_label = Label.new()
@@ -200,58 +227,65 @@ func _build_ui() -> void:
 	_combo_label.offset_top = -44
 	_combo_label.offset_bottom = 44
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_combo_label.add_theme_font_size_override("font_size", 32)
-	_combo_label.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	UiThemeFactory.style_combo_label(_combo_label, 34, UiThemeFactory.COL_DANGER)
 	_combo_label.visible = false
 	_root.add_child(_combo_label)
 
-	# Toast
+	# Dynamic Island toast (top-center)
+	var island := PanelContainer.new()
+	island.name = "DynamicIslandToast"
+	island.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	island.offset_left = -210
+	island.offset_right = 210
+	island.offset_top = 18
+	island.offset_bottom = 58
+	island.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_ACCENT))
+	island.visible = false
+	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(island)
 	_toast_label = Label.new()
-	_toast_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast_label.offset_left = -300
-	_toast_label.offset_right = 300
-	_toast_label.offset_top = 136
-	_toast_label.offset_bottom = 176
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_size_override("font_size", 16)
-	_toast_label.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_toast_label.add_theme_font_size_override("font_size", 13)
+	_toast_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_toast_label.visible = false
-	_root.add_child(_toast_label)
+	island.add_child(_toast_label)
+	_toast_label.set_meta("island_panel", island)
 
-	# Context prompt
+	# Context prompt pill
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_panel.offset_left = -280
-	_prompt_panel.offset_right = 280
-	_prompt_panel.offset_top = -98
-	_prompt_panel.offset_bottom = -44
+	_prompt_panel.offset_left = -290
+	_prompt_panel.offset_right = 290
+	_prompt_panel.offset_top = -94
+	_prompt_panel.offset_bottom = -42
+	_prompt_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_ACCENT))
 	_prompt_panel.visible = false
 	_root.add_child(_prompt_panel)
-	UiThemeFactory.add_corner_brackets(_prompt_panel, UiThemeFactory.COL_ACCENT, 12.0, 2.0)
 
 	_prompt_label = Label.new()
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_prompt_label.add_theme_font_size_override("font_size", 13)
+	_prompt_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_prompt_panel.add_child(_prompt_label)
 
-	# Dialogue box
+	# Dialogue frosted glass sheet
 	_dialogue_panel = PanelContainer.new()
 	_dialogue_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_dialogue_panel.offset_left = 110
 	_dialogue_panel.offset_right = -110
 	_dialogue_panel.offset_top = -176
 	_dialogue_panel.offset_bottom = -28
-	_dialogue_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
+	_dialogue_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
 	_dialogue_panel.visible = false
 	_root.add_child(_dialogue_panel)
-	UiThemeFactory.add_corner_brackets(_dialogue_panel, UiThemeFactory.COL_ACCENT, 18.0, 3.0)
+	UiThemeFactory.add_corner_brackets(_dialogue_panel, UiThemeFactory.COL_ACCENT, 22.0, 1.2)
 
 	var d_vb := VBoxContainer.new()
 	d_vb.add_theme_constant_override("separation", 6)
 	_dialogue_panel.add_child(d_vb)
 
 	_dialogue_speaker = Label.new()
-	_dialogue_speaker.add_theme_font_size_override("font_size", 16)
+	_dialogue_speaker.add_theme_font_size_override("font_size", 15)
 	_dialogue_speaker.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	d_vb.add_child(_dialogue_speaker)
 
@@ -266,14 +300,14 @@ func _build_ui() -> void:
 	_dialogue_next_btn.pressed.connect(advance_dialogue)
 	d_vb.add_child(_dialogue_next_btn)
 
-	# Modal overlay (Dossier / Lista Mosse / Comandi / Pausa / Karma)
+	# Modal overlay sheet (Dossier / Lista Mosse / Comandi / Pausa / Karma)
 	_overlay_layer = Control.new()
 	_overlay_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay_layer.visible = false
 	_root.add_child(_overlay_layer)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.02, 0.01, 0.76)
+	dim.color = Color(0.01, 0.02, 0.04, 0.62)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay_layer.add_child(dim)
 
@@ -283,9 +317,9 @@ func _build_ui() -> void:
 	panel.offset_right = 460
 	panel.offset_top = -270
 	panel.offset_bottom = 270
-	panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
+	panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
 	_overlay_layer.add_child(panel)
-	UiThemeFactory.add_corner_brackets(panel, UiThemeFactory.COL_ACCENT, 20.0, 3.0)
+	UiThemeFactory.add_corner_brackets(panel, UiThemeFactory.COL_ACCENT, 22.0, 1.2)
 
 	var ov_vb := VBoxContainer.new()
 	ov_vb.add_theme_constant_override("separation", 10)
@@ -295,14 +329,14 @@ func _build_ui() -> void:
 	hdr.add_theme_constant_override("separation", 10)
 	ov_vb.add_child(hdr)
 
-	var tag_panel := UiThemeFactory.make_dossier_tag("TOP SECRET // BUNKER FILE")
+	var tag_panel := UiThemeFactory.make_dossier_tag("BUNKER FILE")
 	_overlay_tag = tag_panel.get_child(0) as Label
 	hdr.add_child(tag_panel)
 
 	_overlay_title = Label.new()
 	_overlay_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_overlay_title.add_theme_font_size_override("font_size", 19)
-	_overlay_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_overlay_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	hdr.add_child(_overlay_title)
 
 	var close_btn := Button.new()
@@ -324,21 +358,22 @@ func update_active_character(char_id: String) -> void:
 	var ch := GameDatabase.get_character(char_id)
 	if ch.is_empty():
 		return
-	_active_label.text = "• %s  (%s)" % [ch["name"], ch["role"]]
-	_active_label.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	var acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+	_active_label.text = "%s  ·  %s" % [ch["name"], ch["role"]]
+	_active_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_ability_label.text = InputPromptManager.format_tokens("%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])])
 	if _energy_bar:
-		_energy_bar.fill_color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+		_energy_bar.fill_color = acc
 		_energy_bar.queue_redraw()
 	for cid in _party_buttons.keys():
 		var b: Button = _party_buttons[cid]
 		var is_sel: bool = str(cid) == char_id
 		if is_sel:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_ACCENT, 2))
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(acc, acc, 1))
 			b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT_DARK)
 		else:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT_DIM, Color(0.03, 0.08, 0.04, 0.8), 1))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 0.06), 1))
+			b.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
 	_last_relays_on = relays_on
@@ -360,6 +395,15 @@ func set_prompt(text: String) -> void:
 func show_toast(text: String, duration: float = 2.6) -> void:
 	_toast_label.text = InputPromptManager.format_tokens(text)
 	_toast_label.visible = true
+	if _toast_label.has_meta("island_panel"):
+		var ip: PanelContainer = _toast_label.get_meta("island_panel")
+		if is_instance_valid(ip):
+			ip.visible = true
+			if is_inside_tree():
+				ip.pivot_offset = ip.size * 0.5
+				ip.scale = Vector2(0.88, 0.88)
+				var tw := create_tween()
+				tw.tween_property(ip, "scale", Vector2.ONE, 0.16)
 	_toast_timer = duration
 
 func show_combo(count: int, finisher_text: String = "") -> void:
@@ -368,6 +412,13 @@ func show_combo(count: int, finisher_text: String = "") -> void:
 		return
 	_combo_label.visible = true
 	_combo_label.text = ("%s\n%d HIT COMBO" % [finisher_text, count]) if not finisher_text.is_empty() else ("%d HIT COMBO" % count)
+	if is_inside_tree():
+		if _combo_tween != null and _combo_tween.is_valid():
+			_combo_tween.kill()
+		_combo_label.pivot_offset = _combo_label.size * 0.5
+		_combo_label.scale = Vector2(1.22, 1.22)
+		_combo_tween = create_tween()
+		_combo_tween.tween_property(_combo_label, "scale", Vector2.ONE, 0.14)
 
 func start_dialogue(lines: Array[Dictionary], on_complete: Callable = Callable()) -> void:
 	if lines.is_empty():
@@ -452,8 +503,9 @@ func show_movelist(active_char_id: String) -> void:
 		var unlocked := GameState.is_combo_unlocked(cid)
 		var cost := int(combo.get("cost", 0))
 		var card := PanelContainer.new()
-		var border_col := UiThemeFactory.COL_ACCENT if unlocked else UiThemeFactory.COL_DOSSIER_DARK
-		card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(border_col, Color(0.03, 0.085, 0.045, 0.92) if unlocked else Color(0.025, 0.045, 0.03, 0.88), 1))
+		var border_col := Color(0.20, 0.85, 0.48, 0.42) if unlocked else Color(1.0, 1.0, 1.0, 0.16)
+		var fill_col := Color(0.08, 0.18, 0.16, 0.72) if unlocked else Color(0.075, 0.095, 0.135, 0.76)
+		card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(border_col, fill_col, 1))
 		_overlay_body.add_child(card)
 
 		var row := HBoxContainer.new()
@@ -462,19 +514,28 @@ func show_movelist(active_char_id: String) -> void:
 
 		var vb := VBoxContainer.new()
 		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vb.add_theme_constant_override("separation", 2)
+		vb.add_theme_constant_override("separation", 3)
 		row.add_child(vb)
+
+		var hdr_row := HBoxContainer.new()
+		hdr_row.add_theme_constant_override("separation", 8)
+		vb.add_child(hdr_row)
+		var tier_str := str(combo.get("tier", "BASE"))
+		var tier_col := UiThemeFactory.COL_CYAN if tier_str.begins_with("T1") else (UiThemeFactory.COL_ACCENT if tier_str.begins_with("T2") else (UiThemeFactory.COL_WARN if tier_str.begins_with("T3") else UiThemeFactory.COL_DANGER))
+		if tier_str == "BASE":
+			tier_col = UiThemeFactory.COL_MUTED
+		hdr_row.add_child(UiThemeFactory.make_status_pill(tier_str, tier_col))
 
 		var eff_str := ("  [%s]" % str(combo["effect"])) if combo.has("effect") else ""
 		var title := Label.new()
-		title.text = "• %s%s   —   %s" % [str(combo["name"]), eff_str, "SBLOCCATA" if unlocked else ("BLOCCATA (%d PT)" % cost)]
-		title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if unlocked else UiThemeFactory.COL_WARN)
+		title.text = "%s%s   —   %s" % [str(combo["name"]), eff_str, "SBLOCCATA" if unlocked else ("BLOCCATA (%d PT)" % cost)]
+		title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT if unlocked else UiThemeFactory.COL_WARN)
 		title.add_theme_font_size_override("font_size", 15)
-		vb.add_child(title)
+		hdr_row.add_child(title)
 
 		var seq := Label.new()
 		seq.text = "COMANDO: %s   |   DMG: %.0f" % [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
-		seq.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		seq.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 		seq.add_theme_font_size_override("font_size", 13)
 		vb.add_child(seq)
 

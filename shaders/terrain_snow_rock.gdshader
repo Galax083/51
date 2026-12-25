@@ -25,15 +25,43 @@ float noise2d(vec2 p) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-float fbm(vec2 p) {
+float fbm3(vec2 p) {
 	float v = 0.0;
 	float amp = 0.5;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 3; i++) {
 		v += amp * noise2d(p);
 		p = p * 2.07 + vec2(13.1, 7.7);
 		amp *= 0.5;
 	}
 	return v;
+}
+
+vec3 noise2d_grad(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	float val = mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+	vec2 grad = du * vec2(
+		(b - a) + (a - b - c + d) * u.y,
+		(c - a) + (a - b - c + d) * u.x
+	);
+	return vec3(val, grad.x, grad.y);
+}
+
+vec3 fbm2_grad(vec2 p) {
+	vec3 g1 = noise2d_grad(p);
+	vec2 p2 = p * 2.07 + vec2(13.1, 7.7);
+	vec3 g2 = noise2d_grad(p2);
+	return vec3(
+		g1.x * 0.5 + g2.x * 0.25,
+		g1.y * 0.5 + g2.y * 0.25 * 2.07,
+		g1.z * 0.5 + g2.z * 0.25 * 2.07
+	);
 }
 
 void vertex() {
@@ -43,8 +71,9 @@ void vertex() {
 
 void fragment() {
 	vec2 wp = v_world_pos.xz;
-	float n_macro = fbm(wp * 0.085);
-	float n_micro = fbm(wp * 0.65);
+	float n_macro = fbm3(wp * 0.085);
+	vec3 micro_g = fbm2_grad(wp * 0.65);
+	float n_micro = micro_g.x;
 	float n_fine = noise2d(wp * 3.8);
 
 	// Base neve post-nucleare leggermente cinerea con creste ghiacciate
@@ -69,9 +98,9 @@ void fragment() {
 
 	if (road_mask > 0.01) {
 		vec3 asphalt = mix(vec3(0.08, 0.09, 0.10), vec3(0.16, 0.18, 0.20), n_micro);
-		// Crepe e chiazze di ghiaccio
+		// Crepe e chiazze di ghiaccio (riusa macro/micro senza ulteriore fbm)
 		float crack = smoothstep(0.78, 0.90, abs(noise2d(wp * 0.55) - 0.5) * 2.0);
-		float ice_patch = smoothstep(0.62, 0.82, fbm(wp * 0.22));
+		float ice_patch = smoothstep(0.56, 0.80, n_macro * 0.65 + n_micro * 0.35);
 		asphalt = mix(asphalt, vec3(0.32, 0.42, 0.48), ice_patch * 0.55);
 		asphalt *= (1.0 - crack * 0.42);
 		// Strisce centrali giallastre sbiadite
@@ -85,15 +114,13 @@ void fragment() {
 		metal = mix(metal, 0.16 * ice_patch, road_mask);
 	}
 
-	// Micro-bump per la luce radente (no aspetto piatto/plastica)
-	float bump_h = fbm(wp * 0.85 + vec2(0.0, 0.0));
-	float bump_dx = fbm(wp * 0.85 + vec2(0.18, 0.0)) - bump_h;
-	float bump_dz = fbm(wp * 0.85 + vec2(0.0, 0.18)) - bump_h;
-	vec3 perturbed = normalize(vec3(-bump_dx * 0.9, 1.0, -bump_dz * 0.9));
+	// Micro-bump analitico da fbm2_grad (elimina 3 fbm() extra per pixel)
+	vec3 perturbed = normalize(vec3(-micro_g.y * 0.65, 1.0, -micro_g.z * 0.65));
+	float snow_glint = smoothstep(0.86, 0.98, n_fine) * (1.0 - rock_mask) * (1.0 - road_mask);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(rough + (n_fine - 0.5) * 0.08, 0.15, 0.96);
+	ROUGHNESS = clamp(rough + (n_fine - 0.5) * 0.08 - snow_glint * 0.28, 0.15, 0.96);
 	METALLIC = metal;
-	SPECULAR = mix(0.45, 0.65, road_mask);
+	SPECULAR = mix(0.45, 0.65, road_mask) + snow_glint * 0.22;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_world_normal + perturbed * 0.24), 0.0)).xyz);
 }

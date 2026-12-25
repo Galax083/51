@@ -43,16 +43,18 @@ func play_sfx(sfx_name: String) -> void:
 	var p := _sfx_players[_sfx_cursor]
 	_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
 	p.stream = _sfx_cache[sfx_name]
-	p.play()
+	if DisplayServer.get_name() != "headless":
+		p.play()
 
 func play_music(track_id: String) -> void:
-	if track_id == _current_track and _music_player.playing:
+	if track_id == _current_track and (_music_player.playing or DisplayServer.get_name() == "headless"):
 		return
 	if not _music_tracks.has(track_id):
 		return
 	_current_track = track_id
 	_music_player.stream = _music_tracks[track_id]
-	_music_player.play()
+	if DisplayServer.get_name() != "headless":
+		_music_player.play()
 
 func stop_music() -> void:
 	_music_player.stop()

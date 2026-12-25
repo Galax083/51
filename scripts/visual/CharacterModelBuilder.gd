@@ -14,6 +14,24 @@ const OUTLINE_SHADER_PATH := "res://shaders/stylized_outline.gdshader"
 static var _outline_material: ShaderMaterial = null
 static var _glb_cache: Dictionary = {}
 static var _pbr_mat_cache: Dictionary = {}
+static var _prop_mat_cache: Dictionary = {}
+
+const ATTACK_BROW_STATES: Dictionary = {
+	"jab_l": true, "jab_r": true, "palm_r": true, "attack": true,
+	"hook_l": true, "hook_r": true, "elbow_l": true,
+	"kick_l": true, "kick_r": true, "kick_low": true, "kick_high": true, "spin_kick": true,
+	"sweep_low": true, "dash_knee": true,
+	"uppercut": true, "slam_double": true, "overhead_slam": true, "ground_pound": true,
+	"sans_shoulder_ram": true, "sans_bone_upper": true, "sans_quake_slam": true,
+	"slash_h": true, "dash_slash": true, "iaido_draw": true, "slash_v": true,
+	"chainsaw_rip": true, "spin_slash": true, "scythe_reap": true, "grab_throw": true,
+	"gun_shot": true, "gun_blast": true, "gun_spin": true, "gun_rail_beam": true,
+	"occult_palm_slash": true, "occult_whip_arc": true, "occult_nova": true,
+	"cast_rune": true, "cast_wave": true, "grimoire_beam": true,
+	"super_art": true, "overdrive_pose": true,
+}
+const HIT_BROW_STATES: Dictionary = {"hit": true, "stun": true}
+const UP_BROW_STATES: Dictionary = {"jump": true, "victory": true}
 
 static func get_outline_material() -> ShaderMaterial:
 	if _outline_material == null:
@@ -178,7 +196,7 @@ static func instantiate_prop(prop_name: String, scale_vec: Vector3 = Vector3.ONE
 	node.name = "Prop_" + prop_name
 	node.scale = scale_vec
 	var dummy_mats: Array[ShaderMaterial] = []
-	_upgrade_materials(node, Color("#c8e8d8"), 0.16, dummy_mats, false)
+	_upgrade_materials(node, Color("#c8e8d8"), 0.16, dummy_mats, false, true)
 	return node
 
 static func instantiate_weapon(weapon_id: String, glow_tint: Color = Color.BLACK, glow_boost: float = 0.0) -> Node3D:
@@ -215,7 +233,7 @@ static func _guess_preset(mat_name: String, rough: float, metal: float) -> Strin
 		return "fabric"
 	return "concrete"
 
-static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_mats: Array[ShaderMaterial], add_outline: bool) -> void:
+static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_mats: Array[ShaderMaterial], add_outline: bool, cache_materials: bool = false) -> void:
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -242,16 +260,30 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					if bm.emission_enabled:
 						em_col = bm.emission
 						em_en = maxf(bm.emission_energy_multiplier, 1.4)
+				var preset := _guess_preset(mname, rough, metal)
+				var eff_rim_str := rim_str if em_en <= 0.0 else 0.12
+				var outline_flag := add_outline and em_en <= 0.0
 				# Preserva le texture PBR incorporate nei GLB v5.1.4 (personaggi, armi, jukebox WAV)
 				if orig_tex != null or orig_em_tex != null:
+					var tex_id := orig_tex.get_instance_id() if orig_tex != null else 0
+					var em_tex_id := orig_em_tex.get_instance_id() if orig_em_tex != null else 0
+					var tkey := "T|%d|%d|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
+						tex_id, em_tex_id, preset, col.to_html(true), rough, metal,
+						rim_col.to_html(true), eff_rim_str, em_col.to_html(true), em_en, 1 if outline_flag else 0
+					]
+					if cache_materials and _prop_mat_cache.has(tkey):
+						var cached_tex: ShaderMaterial = _prop_mat_cache[tkey]
+						mi.set_surface_override_material(s, cached_tex)
+						out_mats.append(cached_tex)
+						continue
 					var sm_tex := PbrMaterialFactory.make_material(
 						Color.WHITE if orig_tex != null else col,
-						_guess_preset(mname, rough, metal),
+						preset,
 						rough,
 						metal,
 						Vector2(1.0, 1.0),
 						rim_col,
-						rim_str if em_en <= 0.0 else 0.12,
+						eff_rim_str,
 						em_col,
 						em_en
 					)
@@ -263,13 +295,23 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					if orig_em_tex != null and em_en <= 0.0:
 						sm_tex.set_shader_parameter("emission_color", Color.WHITE)
 						sm_tex.set_shader_parameter("emission_energy", 1.35)
-					sm_tex.set_meta("supports_outline", add_outline and em_en <= 0.0)
-					if add_outline and em_en <= 0.0 and GameState.outline_enabled:
+					sm_tex.set_meta("supports_outline", outline_flag)
+					if outline_flag and GameState.outline_enabled:
 						sm_tex.next_pass = get_outline_material()
+					if cache_materials:
+						_prop_mat_cache[tkey] = sm_tex
 					mi.set_surface_override_material(s, sm_tex)
 					out_mats.append(sm_tex)
 					continue
-				var preset := _guess_preset(mname, rough, metal)
+				var nkey := "N|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
+					preset, col.to_html(true), rough, metal,
+					rim_col.to_html(true), eff_rim_str, em_col.to_html(true), em_en, 1 if outline_flag else 0
+				]
+				if cache_materials and _prop_mat_cache.has(nkey):
+					var cached_sm: ShaderMaterial = _prop_mat_cache[nkey]
+					mi.set_surface_override_material(s, cached_sm)
+					out_mats.append(cached_sm)
+					continue
 				var sm := PbrMaterialFactory.make_material(
 					col,
 					preset,
@@ -277,33 +319,37 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					metal,
 					Vector2(2.4, 2.4),
 					rim_col,
-					rim_str if em_en <= 0.0 else 0.12,
+					eff_rim_str,
 					em_col,
 					em_en
 				)
-				sm.set_meta("supports_outline", add_outline and em_en <= 0.0)
-				if add_outline and em_en <= 0.0 and GameState.outline_enabled:
+				sm.set_meta("supports_outline", outline_flag)
+				if outline_flag and GameState.outline_enabled:
 					sm.next_pass = get_outline_material()
+				if cache_materials:
+					_prop_mat_cache[nkey] = sm
 				mi.set_surface_override_material(s, sm)
 				out_mats.append(sm)
 	for child in root.get_children():
-		_upgrade_materials(child, rim_col, rim_str, out_mats, add_outline)
+		_upgrade_materials(child, rim_col, rim_str, out_mats, add_outline, cache_materials)
 
 static func get_weapon_loadout(char_id: String, form_id: String = "") -> Dictionary:
 	if form_id == "nasty_katana_grip":
-		return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#ff8e2b"), "glow": 2.4, "rot": Vector3(0, 0, 0), "scale": 1.04}
+		return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#ff8e2b"), "glow": 2.4, "rot": Vector3(-74, 0, 0), "scale": 1.04}
 	if form_id == "sansqlv_katana_grip":
-		return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#6bff8a"), "glow": 2.4, "rot": Vector3(0, 0, 0), "scale": 1.12}
+		return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#6bff8a"), "glow": 2.6, "rot": Vector3(-74, 0, 0), "scale": 1.12}
 	if form_id == "sansqlv_awakened":
-		return {"socket": "RightWeaponSocket", "weapon": "bone_blade", "tint": Color("#39ff6d"), "glow": 3.0, "rot": Vector3(0, 0, 0), "scale": 1.14}
+		return {"socket": "RightWeaponSocket", "weapon": "bone_blade", "tint": Color("#39ff6d"), "glow": 3.0, "rot": Vector3(-74, 0, 0), "scale": 1.14}
 	if form_id == "aledez_katana_grip":
-		return {"socket": "LeftWeaponSocket", "weapon": "katana_shadow", "tint": Color("#b46bff"), "glow": 2.4, "rot": Vector3(0, 0, 0), "scale": 1.02, "secondary": {"socket": "RightWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#b46bff"), "glow": 3.0, "rot": Vector3(-90, 0, 0), "scale": 1.06}}
+		return {"socket": "LeftWeaponSocket", "weapon": "katana_shadow", "tint": Color("#b46bff"), "glow": 2.6, "rot": Vector3(-74, 0, 0), "scale": 1.02, "secondary": {"socket": "RightWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#b46bff"), "glow": 3.0, "rot": Vector3(-90, 0, 0), "scale": 1.06}}
 	if form_id == "aledez_demon":
 		return {"socket": "RightWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#ff2442"), "glow": 4.2, "rot": Vector3(-90, 0, 0), "scale": 1.1}
 	if form_id == "manuelito_demon":
 		return {"socket": "FloatingSocket_R", "weapon": "occult_grimoire", "tint": Color("#ff2b4a"), "glow": 4.0, "rot": Vector3(12, -20, 0), "scale": 1.18}
+	if form_id == "sonny_risveglio":
+		return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff2b4a"), "glow": 3.0, "rot": Vector3(-72, 0, 0), "scale": 1.12}
 	if form_id == "sonny_final":
-		return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff1233"), "glow": 3.6, "rot": Vector3(0, 0, 0), "scale": 1.16}
+		return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff1233"), "glow": 4.2, "rot": Vector3(-72, 0, 0), "scale": 1.20}
 
 	match char_id:
 		"nastysean":
@@ -315,13 +361,13 @@ static func get_weapon_loadout(char_id: String, form_id: String = "") -> Diction
 		"manuelito":
 			return {"socket": "FloatingSocket_R", "weapon": "occult_grimoire", "tint": Color("#4da8ff"), "glow": 3.4, "rot": Vector3(14, -22, 0), "scale": 1.08}
 		"sonny_sawjer":
-			return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff3b4a"), "glow": 2.4, "rot": Vector3(0, 0, 0), "scale": 1.08}
+			return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff3b4a"), "glow": 2.4, "rot": Vector3(-72, 0, 0), "scale": 1.08}
 		"vecchio_mihay":
 			return {"socket": "RightWeaponSocket", "weapon": "owl_staff", "tint": Color("#ff9b42"), "glow": 3.6, "rot": Vector3(-78, 0, 0), "scale": 1.02}
 		"scarecrow_fighter":
-			return {"socket": "RightWeaponSocket", "weapon": "slaughter_scythe", "tint": Color("#39ff6d"), "glow": 3.4, "rot": Vector3(0, 0, 0), "scale": 1.06}
+			return {"socket": "RightWeaponSocket", "weapon": "slaughter_scythe", "tint": Color("#39ff6d"), "glow": 3.4, "rot": Vector3(-70, 0, 0), "scale": 1.06}
 		"bat_samurai":
-			return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#a06bff"), "glow": 2.8, "rot": Vector3(0, 0, 0), "scale": 1.12}
+			return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#a06bff"), "glow": 2.8, "rot": Vector3(-74, 0, 0), "scale": 1.12}
 		_:
 			return {}
 
@@ -354,7 +400,7 @@ static func attach_character_weapons(rig: Node3D, char_id: String, form_id: Stri
 	)
 	if loadout.has("secondary"):
 		var sec: Dictionary = loadout["secondary"]
-		_attach_single_weapon(
+		var secondary := _attach_single_weapon(
 			rig,
 			str(sec.get("socket", "LeftWeaponSocket")),
 			str(sec.get("weapon", "")),
@@ -364,6 +410,8 @@ static func attach_character_weapons(rig: Node3D, char_id: String, form_id: Stri
 			float(sec.get("scale", 1.0)),
 			pbr_mats
 		)
+		if secondary:
+			rig.set_meta("secondary_weapon", secondary)
 	if primary:
 		rig.set_meta("primary_weapon", primary)
 		var tip := primary.find_child("TipAnchor", true, false) as Node3D
@@ -393,16 +441,136 @@ static func detach_primary_weapon(rig: Node3D) -> Node3D:
 	w.set_meta("detached_global_transform", gt)
 	return w
 
-static func _apply_form_visuals(rig: Node3D, _char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]) -> void:
+static func _add_samurai_gear(head: Node3D, body: Node3D, hat_col: Color, armor_col: Color, trim_col: Color) -> void:
+	var hat_mat := make_pbr_mat(hat_col, 0.58, 0.14, true, trim_col, 0.35, true)
+	var armor_mat := make_pbr_mat(armor_col, 0.38, 0.45, true, trim_col, 0.55)
+	var trim_mat := make_pbr_mat(trim_col, 0.24, 0.2, false, trim_col, 1.8)
+	if head:
+		var hat := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.04
+		cm.bottom_radius = 0.50
+		cm.height = 0.23
+		cm.radial_segments = 16
+		hat.mesh = cm
+		hat.position = Vector3(0, 0.26, 0)
+		hat.material_override = hat_mat
+		head.add_child(hat)
+
+		var band := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.17
+		tm.outer_radius = 0.21
+		tm.rings = 16
+		tm.ring_segments = 8
+		band.mesh = tm
+		band.position = Vector3(0, 0.15, 0)
+		band.material_override = trim_mat
+		head.add_child(band)
+	if body:
+		for sx in [-1.0, 1.0]:
+			var sode := MeshInstance3D.new()
+			var sm := BoxMesh.new()
+			sm.size = Vector3(0.24, 0.20, 0.30)
+			sode.mesh = sm
+			sode.position = Vector3(sx * 0.30, 0.24, 0.0)
+			sode.rotation_degrees = Vector3(0, 0, -sx * 24.0)
+			sode.material_override = armor_mat
+			body.add_child(sode)
+
+			var edge := MeshInstance3D.new()
+			var em := BoxMesh.new()
+			em.size = Vector3(0.25, 0.035, 0.31)
+			edge.mesh = em
+			edge.position = Vector3(sx * 0.31, 0.15, 0.0)
+			edge.rotation_degrees = Vector3(0, 0, -sx * 24.0)
+			edge.material_override = trim_mat
+			body.add_child(edge)
+
+		var obi := MeshInstance3D.new()
+		var om := CylinderMesh.new()
+		om.top_radius = 0.24
+		om.bottom_radius = 0.25
+		om.height = 0.11
+		obi.mesh = om
+		obi.position = Vector3(0, -0.02, 0.0)
+		obi.material_override = trim_mat
+		body.add_child(obi)
+
+		var saya := MeshInstance3D.new()
+		var sym := CylinderMesh.new()
+		sym.top_radius = 0.026
+		sym.bottom_radius = 0.020
+		sym.height = 1.05
+		saya.mesh = sym
+		saya.position = Vector3(-0.22, 0.06, 0.22)
+		saya.rotation_degrees = Vector3(58, -14, 34)
+		saya.material_override = armor_mat
+		body.add_child(saya)
+
+static func _add_shadow_gear(head: Node3D, body: Node3D, cloth_col: Color, accent_col: Color) -> void:
+	var cloth_mat := make_pbr_mat(cloth_col, 0.72, 0.08, true, accent_col, 0.45, true)
+	var accent_mat := make_pbr_mat(accent_col, 0.20, 0.1, false, accent_col, 2.2)
+	if head:
+		var band := MeshInstance3D.new()
+		var bm := TorusMesh.new()
+		bm.inner_radius = 0.15
+		bm.outer_radius = 0.19
+		bm.rings = 16
+		bm.ring_segments = 8
+		band.mesh = bm
+		band.position = Vector3(0, 0.10, 0.0)
+		band.material_override = accent_mat
+		head.add_child(band)
+	if body:
+		for sx in [-1.0, 1.0]:
+			var tail := MeshInstance3D.new()
+			var tm := BoxMesh.new()
+			tm.size = Vector3(0.09, 0.56, 0.03)
+			tail.mesh = tm
+			tail.position = Vector3(sx * 0.08, 0.10, 0.23)
+			tail.rotation_degrees = Vector3(22.0, sx * 12.0, sx * 8.0)
+			tail.material_override = cloth_mat
+			body.add_child(tail)
+		var sash := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.top_radius = 0.25
+		sm.bottom_radius = 0.26
+		sm.height = 0.10
+		sash.mesh = sm
+		sash.position = Vector3(0, 0.0, 0.0)
+		sash.material_override = accent_mat
+		body.add_child(sash)
+
+static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]) -> void:
 	var head := rig.find_child("HeadPivot", true, false) as Node3D
 	var body := rig.find_child("BodyPivot", true, false) as Node3D
 	var spikes := rig.find_child("BoneSpikes", true, false) as Node3D
+	var tent_l := rig.find_child("TentacleL", true, false) as Node3D
+	var tent_r := rig.find_child("TentacleR", true, false) as Node3D
+	var chest_maw := rig.find_child("ChestMaw", true, false) as Node3D
 
 	if spikes:
 		spikes.visible = (form_id == "sansqlv_awakened")
 	var skull_mask := rig.find_child("V514_SkullHalfMask", true, false) as Node3D
 	if skull_mask:
 		skull_mask.visible = (form_id == "sansqlv_awakened")
+
+	# Nascondi il grimorio statico integrato se è montato l'external occult_grimoire animato
+	if char_id == "manuelito":
+		var builtin_grim := rig.find_child("V514_FloatingGrimoire", true, false) as Node3D
+		if builtin_grim:
+			builtin_grim.visible = false
+
+	# Gestione esplicita di Tentacoli e ChestMaw su Sonny Sawjer (BASE pulita vs RISVEGLIO vs FINALE)
+	if char_id == "sonny_sawjer":
+		var show_tents := (form_id == "sonny_risveglio" or form_id == "sonny_final")
+		if tent_l:
+			tent_l.visible = show_tents
+		if tent_r:
+			tent_r.visible = show_tents
+		if chest_maw:
+			chest_maw.visible = (form_id == "sonny_final")
 
 	if form_id.is_empty():
 		return
@@ -411,18 +579,15 @@ static func _apply_form_visuals(rig: Node3D, _char_id: String, form_id: String, 
 	match form_id:
 		"nasty_katana_grip":
 			aura_col = Color("#ff8e2b")
-			if head:
-				var hat := MeshInstance3D.new()
-				var cm := CylinderMesh.new()
-				cm.top_radius = 0.04; cm.bottom_radius = 0.48; cm.height = 0.22
-				hat.mesh = cm
-				hat.position = Vector3(0, 0.26, 0)
-				hat.material_override = make_pbr_mat(Color("#c99d4a"), 0.72, 0.05, false, Color.BLACK, 0.0, true)
-				head.add_child(hat)
+			_add_samurai_gear(head, body, Color("#d4a84f"), Color("#cc3a18"), Color("#ff9c42"))
 		"sansqlv_shadow_grip":
-			aura_col = Color("#6bff8a")
+			aura_col = Color("#39ff6d")
+			_add_shadow_gear(head, body, Color("#111714"), aura_col)
 		"sansqlv_katana_grip":
 			aura_col = Color("#6bff8a")
+			_add_samurai_gear(head, body, Color("#1d2822"), Color("#18291f"), Color("#6bff8a"))
+			if body:
+				body.scale = Vector3(1.06, 1.03, 1.06)
 		"sansqlv_awakened":
 			aura_col = Color("#39ff6d")
 			if head and skull_mask == null:
@@ -435,8 +600,10 @@ static func _apply_form_visuals(rig: Node3D, _char_id: String, form_id: String, 
 				head.add_child(mask)
 		"aledez_shadow_grip":
 			aura_col = Color("#d066ff")
+			_add_shadow_gear(head, body, Color("#240b18"), aura_col)
 		"aledez_katana_grip":
 			aura_col = Color("#b46bff")
+			_add_samurai_gear(head, body, Color("#182038"), Color("#20183a"), Color("#b46bff"))
 		"aledez_demon":
 			aura_col = Color("#ff2442")
 			if head:
@@ -464,10 +631,39 @@ static func _apply_form_visuals(rig: Node3D, _char_id: String, form_id: String, 
 					body.add_child(wing)
 		"sonny_risveglio":
 			aura_col = Color("#ff3b4a")
+			if tent_l:
+				tent_l.scale = Vector3(1.28, 1.32, 1.28)
+			if tent_r:
+				tent_r.scale = Vector3(1.28, 1.32, 1.28)
+			if body:
+				var sp_mat := make_pbr_mat(Color("#380a12"), 0.30, 0.25, false, aura_col, 2.4)
+				for sx in [-1.0, 1.0]:
+					var sp := MeshInstance3D.new()
+					var cm := CylinderMesh.new()
+					cm.top_radius = 0.015; cm.bottom_radius = 0.065; cm.height = 0.42
+					sp.mesh = cm
+					sp.position = Vector3(sx * 0.28, 0.38, 0.16)
+					sp.rotation_degrees = Vector3(36, 0, -sx * 32)
+					sp.material_override = sp_mat
+					body.add_child(sp)
 		"sonny_final":
 			aura_col = Color("#ff1233")
 			if body:
-				body.scale = Vector3(1.08, 1.06, 1.08)
+				body.scale = Vector3(1.10, 1.08, 1.10)
+			if tent_l:
+				tent_l.scale = Vector3(1.52, 1.55, 1.52)
+			if tent_r:
+				tent_r.scale = Vector3(1.52, 1.55, 1.52)
+			if chest_maw:
+				chest_maw.scale = Vector3(1.28, 1.28, 1.28)
+				var maw_core := MeshInstance3D.new()
+				var mm := SphereMesh.new()
+				mm.radius = 0.095
+				mm.height = 0.14
+				maw_core.mesh = mm
+				maw_core.position = Vector3(0.0, 0.0, -0.02)
+				maw_core.material_override = make_pbr_mat(Color("#ff1233"), 0.12, 0.0, false, Color("#ff1233"), 4.2)
+				chest_maw.add_child(maw_core)
 
 	for sm in pbr_mats:
 		sm.set_shader_parameter("rim_color", aura_col)
@@ -479,6 +675,10 @@ static func _apply_form_visuals(rig: Node3D, _char_id: String, form_id: String, 
 	aura.light_color = aura_col
 	aura.light_energy = 1.9
 	aura.omni_range = 3.9
+	aura.shadow_enabled = false
+	aura.distance_fade_enabled = true
+	aura.distance_fade_begin = 28.0
+	aura.distance_fade_length = 10.0
 	rig.add_child(aura)
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
@@ -511,6 +711,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		float_halo.mesh = tm
 		var hcol := Color("#ff2b4a") if form_id == "manuelito_demon" else Color("#4da8ff")
 		float_halo.material_override = make_pbr_mat(hcol, 0.1, 0.0, false, hcol, 3.4)
+		float_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		float_halo.position = Vector3(0.0, 0.08, 0.0)
 		rig.add_child(float_halo)
 
@@ -518,6 +719,13 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var brow_r := rig.find_child("Brow_R", true, false) as Node3D
 	var eye_l := rig.find_child("Eye_L", true, false) as Node3D
 	var eye_r := rig.find_child("Eye_R", true, false) as Node3D
+	var primary_w: Node3D = (rig.get_meta("primary_weapon") as Node3D) if rig.has_meta("primary_weapon") else null
+	var secondary_w: Node3D = (rig.get_meta("secondary_weapon") as Node3D) if rig.has_meta("secondary_weapon") else null
+	var tent_l := rig.find_child("TentacleL", true, false) as Node3D
+	var tent_r := rig.find_child("TentacleR", true, false) as Node3D
+	var chest_maw := rig.find_child("ChestMaw", true, false) as Node3D
+	var bone_spikes := rig.find_child("BoneSpikes", true, false) as Node3D
+
 	var joints := {
 		"body": rig.find_child("BodyPivot", true, false) as Node3D,
 		"head": rig.find_child("HeadPivot", true, false) as Node3D,
@@ -532,13 +740,78 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		"cape": rig.find_child("CapePivot", true, false) as Node3D,
 		"float_r": rig.find_child("FloatingSocket_R", true, false) as Node3D,
 		"w_sock_r": rig.find_child("RightWeaponSocket", true, false) as Node3D,
+		"w_sock_l": rig.find_child("LeftWeaponSocket", true, false) as Node3D,
 		"brow_l": brow_l,
 		"brow_r": brow_r,
 		"eye_l": eye_l,
 		"eye_r": eye_r,
 		"wheat": rig.find_child("WheatStraw", true, false) as Node3D,
 		"float_halo": float_halo,
+		"bone_spikes": bone_spikes,
+		"bone_spikes_base_sc": bone_spikes.scale if bone_spikes else Vector3.ONE,
+		"tentacle_l": tent_l,
+		"tentacle_r": tent_r,
+		"tent_l_base_sc": tent_l.scale if tent_l else Vector3.ONE,
+		"tent_r_base_sc": tent_r.scale if tent_r else Vector3.ONE,
+		"chest_maw": chest_maw,
+		"chest_maw_base_sc": chest_maw.scale if chest_maw else Vector3.ONE,
+		"primary_w": primary_w,
+		"primary_w_id": str(primary_w.get_meta("weapon_id")) if primary_w and primary_w.has_meta("weapon_id") else "",
+		"primary_w_base_rot": primary_w.rotation if primary_w else Vector3.ZERO,
+		"primary_w_base_pos": primary_w.position if primary_w else Vector3.ZERO,
+		"secondary_w": secondary_w,
+		"secondary_w_id": str(secondary_w.get_meta("weapon_id")) if secondary_w and secondary_w.has_meta("weapon_id") else "",
+		"secondary_w_base_rot": secondary_w.rotation if secondary_w else Vector3.ZERO,
+		"secondary_w_base_pos": secondary_w.position if secondary_w else Vector3.ZERO,
 	}
+
+	if primary_w:
+		var pw_id: String = joints["primary_w_id"]
+		if pw_id == "chainsaw_sawjer":
+			var t_top: Array = []
+			var t_bot: Array = []
+			var t_tip: Array = []
+			for i in range(10):
+				var nt := primary_w.find_child("ToothT_%d" % i, true, false) as Node3D
+				if nt:
+					t_top.append({"node": nt, "base": nt.position})
+				var nb := primary_w.find_child("ToothB_%d" % i, true, false) as Node3D
+				if nb:
+					t_bot.append({"node": nb, "base": nb.position})
+			for i in range(5):
+				var ntp := primary_w.find_child("ToothTip_%d" % i, true, false) as Node3D
+				if ntp:
+					t_tip.append({"node": ntp, "base": ntp.position})
+			joints["saw_teeth_t"] = t_top
+			joints["saw_teeth_b"] = t_bot
+			joints["saw_teeth_tip"] = t_tip
+		elif pw_id == "occult_grimoire":
+			var cl := primary_w.find_child("Cover_-1_0", true, false) as Node3D
+			var cr := primary_w.find_child("Cover_1_0", true, false) as Node3D
+			var pl := primary_w.find_child("Pages_-1_0", true, false) as Node3D
+			var pr := primary_w.find_child("Pages_1_0", true, false) as Node3D
+			joints["grim_cov_l"] = cl
+			joints["grim_cov_r"] = cr
+			joints["grim_pg_l"] = pl
+			joints["grim_pg_r"] = pr
+			joints["grim_cov_l_rz"] = cl.rotation.z if cl else -0.34
+			joints["grim_cov_r_rz"] = cr.rotation.z if cr else 0.34
+			joints["grim_ring"] = primary_w.find_child("RuneRing", true, false) as Node3D
+			joints["grim_core"] = primary_w.find_child("RuneCore", true, false) as Node3D
+		elif pw_id == "owl_staff":
+			joints["staff_orb"] = primary_w.find_child("AmberOrb", true, false) as Node3D
+
+	var pistol_node: Node3D = null
+	if joints["primary_w_id"] == "plasma_pistol":
+		pistol_node = primary_w
+	elif joints["secondary_w_id"] == "plasma_pistol":
+		pistol_node = secondary_w
+	if pistol_node:
+		var slide := pistol_node.find_child("UpperSlide", true, false) as Node3D
+		if slide:
+			joints["pistol_slide"] = slide
+			joints["pistol_slide_base_pos"] = slide.position
+
 	var body: Node3D = joints["body"]
 	joints["base_y"] = body.position.y if body else 0.96
 	joints["base_scale"] = body.scale if body else Vector3.ONE
@@ -747,14 +1020,18 @@ static func animate_rig(
 			t_rl = Vector3(-0.18, 0.0, 0.0); t_rs = Vector3(-0.35, 0.0, 0.0)
 			t_cape = Vector3(-0.18, 0.0, 0.0)
 		"jab_l":
+			t_by = base_y - hit * 0.05
 			t_body = Vector3(-0.06 - hit * 0.10, wind * 0.28 - hit * 0.38, 0.0)
+			t_head = Vector3(0.06 * hit, -t_body.y * 0.55, 0.0)
 			t_la = Vector3(0.45 - wind * 0.25 + hit * 1.15, 0.0, -0.10)
 			t_lfa = Vector3(lerpf(0.95, 0.08, hit), 0.0, 0.0)
 			t_ra = Vector3(0.68, 0.12, 0.16); t_rfa = Vector3(1.18, 0.0, 0.0)
 			t_ll = Vector3(0.20, 0.0, 0.0); t_ls = Vector3(-0.26, 0.0, 0.0)
 			t_rl = Vector3(-0.18, 0.0, 0.0); t_rs = Vector3(-0.22, 0.0, 0.0)
 		"jab_r", "palm_r", "attack":
+			t_by = base_y - hit * 0.05
 			t_body = Vector3(-0.06 - hit * 0.10, -wind * 0.28 + hit * 0.40, 0.0)
+			t_head = Vector3(0.06 * hit, -t_body.y * 0.55, 0.0)
 			t_ra = Vector3(0.45 - wind * 0.25 + hit * 1.18, 0.0, 0.10)
 			t_rfa = Vector3(lerpf(0.95, 0.08, hit), 0.0, 0.0)
 			t_la = Vector3(0.68, -0.12, -0.16); t_lfa = Vector3(1.18, 0.0, 0.0)
@@ -781,24 +1058,31 @@ static func animate_rig(
 			t_rl = Vector3(hit * 0.72, 0.0, 0.0); t_rs = Vector3(-0.35 - hit * 0.72, 0.0, 0.0)
 			t_ll = Vector3(-hit * 0.25, 0.0, 0.0); t_ls = Vector3(-0.20, 0.0, 0.0)
 		"sans_shoulder_ram":
-			t_by = base_y - 0.14
-			t_body = Vector3(-0.36, -0.62 * hit + 0.28 * (1.0 - p), -0.14)
-			t_head = Vector3(0.22, 0.42 * hit, 0.0)
+			t_by = base_y - 0.17
+			t_body = Vector3(-0.42, -0.68 * hit + 0.30 * (1.0 - p), -0.18)
+			t_head = Vector3(0.28, 0.46 * hit, 0.0)
 			t_ra = Vector3(1.18, 0.52, 0.42); t_rfa = Vector3(1.48, 0.0, 0.0)
 			t_la = Vector3(-0.42, -0.18, -0.34); t_lfa = Vector3(0.75, 0.0, 0.0)
 			t_ll = Vector3(0.62, 0.0, -0.1); t_ls = Vector3(-0.56, 0.0, 0.0)
 			t_rl = Vector3(-0.58, 0.0, 0.1); t_rs = Vector3(-0.32, 0.0, 0.0)
 		"sans_quake_slam":
-			var phase_slam := clampf((p - 0.12) / 0.42, 0.0, 1.0)
-			var follow := clampf((p - 0.54) / 0.46, 0.0, 1.0)
-			t_by = base_y + (0.18 * sin(phase_slam * PI)) - (0.34 * maxf(phase_slam, 1.0 - follow) if p > 0.35 else 0.12)
-			t_body = Vector3(lerpf(0.28, -0.68, phase_slam), 0.35 * sin(p * PI), 0.0)
-			t_ra = Vector3(lerpf(1.75, 0.82, phase_slam), 0.18, 0.32)
-			t_la = Vector3(lerpf(1.65, 0.78, phase_slam), -0.18, -0.32)
-			t_rfa = Vector3(lerpf(1.15, 0.28, phase_slam), 0.0, 0.0)
-			t_lfa = Vector3(lerpf(1.15, 0.28, phase_slam), 0.0, 0.0)
-			t_ll = Vector3(0.78, 0.0, -0.14); t_ls = Vector3(-1.24, 0.0, 0.0)
-			t_rl = Vector3(-0.52, 0.0, 0.14); t_rs = Vector3(-0.62, 0.0, 0.0)
+			# Schianto sismico pesante a terra (nessuna capriola in avanti)
+			var wind_up := clampf(p / 0.36, 0.0, 1.0)
+			var slam_t := clampf((p - 0.34) / 0.22, 0.0, 1.0)
+			var slam_e := slam_t * slam_t * (3.0 - 2.0 * slam_t)
+			var rec := clampf((p - 0.68) / 0.32, 0.0, 1.0)
+			var down := slam_e * (1.0 - rec)
+			t_by = base_y + 0.04 * (wind_up * (1.0 - slam_e)) - 0.14 * down
+			t_body = Vector3(lerpf(0.14 * wind_up, -0.32, down), -0.06 * sin(p * PI), 0.0)
+			t_head = Vector3(lerpf(-0.12 * wind_up, 0.22, down), 0.0, 0.0)
+			t_ra = Vector3(lerpf(2.12 * wind_up + 0.65 * (1.0 - wind_up), 0.88, down), 0.12, 0.34)
+			t_la = Vector3(lerpf(2.12 * wind_up + 0.65 * (1.0 - wind_up), 0.88, down), -0.12, -0.34)
+			t_rfa = Vector3(lerpf(0.58, 0.24, down), 0.0, 0.0)
+			t_lfa = Vector3(lerpf(0.58, 0.24, down), 0.0, 0.0)
+			t_ll = Vector3(lerpf(0.24, 0.42, down), 0.0, -0.18)
+			t_ls = Vector3(lerpf(-0.22, -0.58, down), 0.0, 0.0)
+			t_rl = Vector3(lerpf(-0.20, -0.32, down), 0.0, 0.18)
+			t_rs = Vector3(lerpf(-0.22, -0.54, down), 0.0, 0.0)
 		"kick_low", "kick_l", "sweep_low":
 			t_body = Vector3(hit * 0.20, -hit * 0.34, hit * 0.12)
 			t_ll = Vector3(-wind * 0.32 + hit * 1.15, 0.0, 0.0)
@@ -807,7 +1091,9 @@ static func animate_rig(
 			t_la = Vector3(-hit * 0.35, 0.0, -0.28); t_ra = Vector3(0.60, 0.0, 0.22)
 			t_lfa = Vector3(0.85, 0.0, 0.0); t_rfa = Vector3(0.92, 0.0, 0.0)
 		"kick_high", "kick_r":
+			t_by = base_y + hit * 0.10
 			t_body = Vector3(hit * 0.28, hit * 0.38, -hit * 0.18)
+			t_head = Vector3(-0.12 * hit, -hit * 0.25, hit * 0.10)
 			t_rl = Vector3(-wind * 0.35 + hit * 1.62, 0.0, 0.0)
 			t_rs = Vector3(-0.75 * wind - 0.08, 0.0, 0.0)
 			t_ll = Vector3(-hit * 0.22, 0.0, 0.0); t_ls = Vector3(-0.16, 0.0, 0.0)
@@ -829,19 +1115,32 @@ static func animate_rig(
 			t_la = Vector3(-0.48, 0.0, -0.22); t_ra = Vector3(-0.48, 0.0, 0.22)
 			t_lfa = Vector3(0.65, 0.0, 0.0); t_rfa = Vector3(0.65, 0.0, 0.0)
 			t_cape = Vector3(-0.58, 0.0, 0.0)
-		"slash_h", "dash_slash", "iaido_draw":
-			t_body = Vector3(-0.18 * hit, -wind * 0.58 + hit * 0.72, 0.0)
-			t_ra = Vector3(0.95 + hit * 0.55, wind * 0.72 - hit * 0.68, 0.35)
-			t_rfa = Vector3(0.28 + wind * 0.42, 0.0, 0.0)
-			t_la = Vector3(-0.28, 0.0, -0.26); t_lfa = Vector3(0.62, 0.0, 0.0)
-			t_ll = Vector3(0.22, 0.0, 0.0); t_ls = Vector3(-0.28, 0.0, 0.0)
-			t_cape = Vector3(-0.42, 0.0, 0.0)
+		"slash_h", "iaido_draw":
+			t_body = Vector3(-0.18 * hit, -wind * 0.62 + hit * 0.78, 0.0)
+			t_ra = Vector3(1.02 + hit * 0.50, wind * 0.76 - hit * 0.72, 0.34)
+			t_rfa = Vector3(0.24 + wind * 0.36, 0.0, 0.0)
+			t_la = Vector3(-0.24 if state == "iaido_draw" else 0.72, -0.34, -0.20)
+			t_lfa = Vector3(0.58, 0.0, 0.0)
+			t_ll = Vector3(0.24, 0.0, 0.0); t_ls = Vector3(-0.28, 0.0, 0.0)
+			t_cape = Vector3(-0.44, 0.0, 0.0)
+		"dash_slash":
+			t_by = base_y - 0.10
+			t_body = Vector3(-0.30, -wind * 0.30 + hit * 0.48, 0.0)
+			t_head = Vector3(0.20, -t_body.y * 0.5, 0.0)
+			t_ra = Vector3(1.45, wind * 0.42 - hit * 0.26, 0.18)
+			t_rfa = Vector3(0.12, 0.0, 0.0)
+			t_la = Vector3(0.95, -0.46, -0.14); t_lfa = Vector3(0.52, 0.0, 0.0)
+			t_ll = Vector3(0.56, 0.0, 0.0); t_ls = Vector3(-0.58, 0.0, 0.0)
+			t_rl = Vector3(-0.48, 0.0, 0.0); t_rs = Vector3(-0.30, 0.0, 0.0)
+			t_cape = Vector3(-0.72, 0.0, 0.0)
 		"slash_v", "chainsaw_rip":
-			var arc := lerpf(2.35, 0.68, clampf(p * 1.4, 0.0, 1.0))
-			t_body = Vector3(0.18 - 0.52 * p, 0.22, 0.0)
-			t_ra = Vector3(arc, 0.0, -0.10)
-			t_rfa = Vector3(0.28, 0.0, 0.0)
-			t_la = Vector3(0.45, 0.0, -0.18); t_lfa = Vector3(0.68, 0.0, 0.0)
+			var arc := lerpf(2.15, 0.72, clampf(p * 1.45, 0.0, 1.0))
+			t_by = base_y - 0.06 * hit
+			t_body = Vector3(0.14 - 0.46 * p, -wind * 0.22 + hit * 0.34, 0.0)
+			t_ra = Vector3(arc, 0.08 * wind - 0.16 * hit, -0.06)
+			t_rfa = Vector3(0.24 + 0.16 * wind, 0.0, 0.0)
+			t_la = Vector3(lerpf(1.42, 0.74, clampf(p * 1.35, 0.0, 1.0)), -0.42, -0.12)
+			t_lfa = Vector3(0.62, 0.0, 0.0)
 			t_ls = Vector3(-0.28, 0.0, 0.0); t_rs = Vector3(-0.24, 0.0, 0.0)
 		"spin_slash", "scythe_reap":
 			t_body = Vector3(-0.20, p * TAU, 0.0)
@@ -879,6 +1178,18 @@ static func animate_rig(
 			t_la = Vector3(0.74, -0.26, -0.22); t_lfa = Vector3(0.98, 0.0, 0.0)
 			t_ll = Vector3(0.22, 0.0, -0.06); t_ls = Vector3(-0.24, 0.0, 0.0)
 			t_rl = Vector3(-0.24, 0.0, 0.06); t_rs = Vector3(-0.18, 0.0, 0.0)
+		"gun_rail_beam":
+			# Stance tattica a due mani stabile per il Cannone Rail al Plasma
+			var rail_rec := maxf(0.0, sin(clampf((p - 0.32) * 2.2, 0.0, 1.0) * PI))
+			t_by = base_y - 0.08
+			t_body = Vector3(-0.04 + rail_rec * 0.06, 0.44, 0.0)
+			t_head = Vector3(0.0, -0.34, 0.0)
+			t_ra = Vector3(1.56 + rail_rec * 0.10, 0.04, 0.0)
+			t_rfa = Vector3(0.04 + rail_rec * 0.06, 0.0, 0.0)
+			t_la = Vector3(1.32, -0.44, -0.14)
+			t_lfa = Vector3(0.72, 0.0, 0.0)
+			t_ll = Vector3(0.28, 0.0, -0.08); t_ls = Vector3(-0.34, 0.0, 0.0)
+			t_rl = Vector3(-0.30, 0.0, 0.08); t_rs = Vector3(-0.24, 0.0, 0.0)
 		"gun_backflip":
 			t_by = base_y + sin(p * PI) * 0.36
 			t_body = Vector3(p * TAU * 0.5, 0.25, 0.0)
@@ -887,42 +1198,66 @@ static func animate_rig(
 			t_ll = Vector3(0.65, 0.0, 0.0); t_ls = Vector3(-1.10, 0.0, 0.0)
 			t_rl = Vector3(0.32, 0.0, 0.0); t_rs = Vector3(-0.82, 0.0, 0.0)
 		"occult_palm_slash":
+			# Levitazione costante: gesto rituale di taglio destro guidando il grimorio
 			var swp := clampf((p - 0.10) / 0.55, 0.0, 1.0)
 			var cs := swp * swp * (3.0 - 2.0 * swp)
-			t_by = base_y + 0.30 + sin(p * PI) * 0.08
-			t_body = Vector3(-0.26, lerpf(-0.72, 0.78, cs), -0.08)
-			t_head = Vector3(0.12, lerpf(0.38, -0.44, cs), 0.0)
-			t_ra = Vector3(lerpf(1.22, 1.56, cs), lerpf(-0.85, 0.96, cs), 0.34)
-			t_rfa = Vector3(lerpf(0.95, 0.18, cs), 0.0, 0.0)
-			t_la = Vector3(0.34, -0.26, -0.46); t_lfa = Vector3(0.84, 0.0, 0.0)
+			t_by = base_y + 0.26 + sin(time_sec * 4.0) * 0.025
+			t_body = Vector3(-0.18, lerpf(-0.56, 0.62, cs), -0.05)
+			t_head = Vector3(0.10, lerpf(0.28, -0.32, cs), 0.0)
+			t_ra = Vector3(lerpf(1.26, 1.58, cs), lerpf(-0.68, 0.82, cs), 0.32)
+			t_rfa = Vector3(lerpf(0.84, 0.16, cs), 0.0, 0.0)
+			t_la = Vector3(0.88, 0.26, -0.22); t_lfa = Vector3(1.06, 0.0, 0.0)
 			t_ll = Vector3(-0.22, 0.0, -0.08); t_ls = Vector3(-0.44, 0.0, 0.0)
-			t_rl = Vector3(-0.36, 0.0, 0.08); t_rs = Vector3(-0.56, 0.0, 0.0)
-			t_cape = Vector3(-0.82, lerpf(0.32, -0.32, cs), 0.0)
+			t_rl = Vector3(-0.34, 0.0, 0.08); t_rs = Vector3(-0.52, 0.0, 0.0)
+			t_cape = Vector3(-0.68, lerpf(0.26, -0.26, cs), 0.0)
 		"occult_whip_arc":
+			# Levitazione costante: taglio incrociato sinistro + frusta del mantello
 			var swl := clampf((p - 0.10) / 0.55, 0.0, 1.0)
 			var cl := swl * swl * (3.0 - 2.0 * swl)
-			t_by = base_y + 0.34 + sin(p * PI) * 0.10
-			t_body = Vector3(-0.24, lerpf(0.76, -0.78, cl), 0.10)
-			t_head = Vector3(0.10, lerpf(-0.38, 0.42, cl), 0.0)
-			t_la = Vector3(lerpf(1.18, 1.62, cl), lerpf(0.88, -0.92, cl), -0.38)
-			t_lfa = Vector3(lerpf(1.02, 0.16, cl), 0.0, 0.0)
-			t_ra = Vector3(0.68, 0.28, 0.38); t_rfa = Vector3(0.74, 0.0, 0.0)
-			t_ll = Vector3(-0.34, 0.0, -0.06); t_ls = Vector3(-0.52, 0.0, 0.0)
-			t_rl = Vector3(-0.20, 0.0, 0.06); t_rs = Vector3(-0.42, 0.0, 0.0)
-			t_cape = Vector3(-0.88, lerpf(-0.36, 0.36, cl), 0.0)
+			t_by = base_y + 0.26 + sin(time_sec * 4.0) * 0.025
+			t_body = Vector3(-0.18, lerpf(0.62, -0.62, cl), 0.06)
+			t_head = Vector3(0.10, lerpf(-0.30, 0.32, cl), 0.0)
+			t_la = Vector3(lerpf(1.22, 1.60, cl), lerpf(0.72, -0.82, cl), -0.34)
+			t_lfa = Vector3(lerpf(0.92, 0.16, cl), 0.0, 0.0)
+			t_ra = Vector3(0.84, -0.24, 0.26); t_rfa = Vector3(0.88, 0.0, 0.0)
+			t_ll = Vector3(-0.32, 0.0, -0.06); t_ls = Vector3(-0.50, 0.0, 0.0)
+			t_rl = Vector3(-0.20, 0.0, 0.06); t_rs = Vector3(-0.40, 0.0, 0.0)
+			t_cape = Vector3(-0.78, lerpf(-0.32, 0.32, cl), 0.0)
 		"occult_nova":
-			t_by = base_y + 0.38 + sin(p * PI) * 0.22
-			t_body = Vector3(-0.18, p * TAU, 0.0)
-			t_head = Vector3(-0.10, 0.0, 0.0)
-			t_la = Vector3(1.56, -0.45, -0.62); t_ra = Vector3(1.56, 0.45, 0.62)
-			t_lfa = Vector3(0.26, 0.0, 0.0); t_rfa = Vector3(0.26, 0.0, 0.0)
-			t_ll = Vector3(-0.28, 0.0, -0.14); t_ls = Vector3(-0.68, 0.0, 0.0)
-			t_rl = Vector3(-0.28, 0.0, 0.14); t_rs = Vector3(-0.68, 0.0, 0.0)
-			t_cape = Vector3(-0.98, 0.0, 0.0)
-		"cast_rune", "cast_wave", "grimoire_beam":
+			# Sigillo Gravitazionale in levitazione fissa: apertura carica -> chiusura/applauso runico
+			var seal_t := clampf((p - 0.38) / 0.20, 0.0, 1.0)
+			var seal_e := seal_t * seal_t * (3.0 - 2.0 * seal_t)
+			t_by = base_y + 0.26 + sin(time_sec * 4.0) * 0.025
+			t_body = Vector3(lerpf(0.08, -0.24, seal_e), 0.0, 0.0)
+			t_head = Vector3(lerpf(-0.08, 0.14, seal_e), 0.0, 0.0)
+			t_la = Vector3(lerpf(1.38, 1.54, seal_e), lerpf(-0.18, 0.36, seal_e), lerpf(-0.62, -0.08, seal_e))
+			t_ra = Vector3(lerpf(1.38, 1.54, seal_e), lerpf(0.18, -0.36, seal_e), lerpf(0.62, 0.08, seal_e))
+			t_lfa = Vector3(lerpf(0.28, 0.62, seal_e), 0.0, 0.0)
+			t_rfa = Vector3(lerpf(0.28, 0.62, seal_e), 0.0, 0.0)
+			t_ll = Vector3(-0.26, 0.0, -0.10); t_ls = Vector3(-0.56, 0.0, 0.0)
+			t_rl = Vector3(-0.26, 0.0, 0.10); t_rs = Vector3(-0.56, 0.0, 0.0)
+			t_cape = Vector3(lerpf(-0.42, -0.92, seal_e), 0.0, 0.0)
+			if float_halo:
+				var hpulse := 1.0 + sin(p * PI) * 0.55
+				float_halo.scale = Vector3(hpulse, 1.0, hpulse)
+		"cast_wave":
+			# Spinta runica a doppio palmo con levitazione costante
+			var cw_t := clampf((p - 0.16) / 0.38, 0.0, 1.0)
+			var cw_e := cw_t * cw_t * (3.0 - 2.0 * cw_t)
+			t_by = base_y + (0.26 + sin(time_sec * 4.0) * 0.025 if is_floater else 0.04)
+			t_body = Vector3(lerpf(0.14, -0.26, cw_e), 0.0, 0.0)
+			t_head = Vector3(lerpf(-0.08, 0.14, cw_e), 0.0, 0.0)
+			t_la = Vector3(lerpf(0.92, 1.48, cw_e), lerpf(-0.18, 0.10, cw_e), -0.18)
+			t_ra = Vector3(lerpf(0.92, 1.48, cw_e), lerpf(0.18, -0.10, cw_e), 0.18)
+			t_lfa = Vector3(lerpf(1.12, 0.20, cw_e), 0.0, 0.0)
+			t_rfa = Vector3(lerpf(1.12, 0.20, cw_e), 0.0, 0.0)
+			t_ll = Vector3(-0.22, 0.0, -0.08); t_ls = Vector3(-0.46, 0.0, 0.0)
+			t_rl = Vector3(-0.30, 0.0, 0.08); t_rs = Vector3(-0.50, 0.0, 0.0)
+			t_cape = Vector3(lerpf(-0.34, -0.84, cw_e), 0.0, 0.0)
+		"cast_rune", "grimoire_beam":
 			var cast_t := clampf((p - 0.18) / 0.44, 0.0, 1.0)
 			var thrust := cast_t * cast_t * (3.0 - 2.0 * cast_t)
-			t_by = base_y + (0.30 if is_floater else 0.08) + 0.12 * sin(p * PI)
+			t_by = base_y + (0.26 + sin(time_sec * 4.0) * 0.025 if is_floater else 0.06)
 			t_body = Vector3(lerpf(0.20, -0.34, thrust), lerpf(0.42, -0.46, thrust), 0.0)
 			t_head = Vector3(lerpf(-0.10, 0.18, thrust), lerpf(-0.26, 0.28, thrust), 0.0)
 			t_ra = Vector3(lerpf(0.62, 1.62, thrust), lerpf(0.35, -0.12, thrust), 0.22)
@@ -947,7 +1282,7 @@ static func animate_rig(
 			t_ll = Vector3(0.32, 0.0, 0.0); t_ls = Vector3(-0.48, 0.0, 0.0)
 			t_rl = Vector3(-0.24, 0.0, 0.0); t_rs = Vector3(-0.22, 0.0, 0.0)
 		"super_art", "overdrive_pose":
-			t_by = base_y + (0.42 if is_floater else 0.26) * sin(p * PI)
+			t_by = base_y + (0.30 if is_floater else 0.26 * sin(p * PI))
 			t_body = Vector3(wind * 0.24 - hit * 0.26, sin(p * PI * 2.0) * 0.25, 0.0)
 			t_la = Vector3(lerpf(1.95, 1.62, hit), -0.35, -0.58 * wind - 0.15)
 			t_ra = Vector3(lerpf(1.95, 1.62, hit), 0.35, 0.58 * wind + 0.15)
@@ -1015,11 +1350,13 @@ static func animate_rig(
 					t_rl = Vector3(0.06, 0.0, 0.04); t_rs = Vector3(-0.40, 0.0, 0.0)
 					t_cape = Vector3(-0.22 - absf(b) * 0.12, sway * 0.06, 0.0)
 				"chainsaw":
-					t_body = Vector3(-0.12, 0.18, sin(time_sec * 18.0) * 0.012)
-					t_ra = Vector3(0.88, 0.10, 0.18)
-					t_rfa = Vector3(0.58 + sin(time_sec * 24.0) * 0.03, 0.0, 0.0)
-					t_la = Vector3(0.42, -0.10, -0.24); t_lfa = Vector3(0.72, 0.0, 0.0)
-					t_ls = Vector3(-0.18, 0.0, 0.0); t_rs = Vector3(-0.14, 0.0, 0.0)
+					t_body = Vector3(-0.14, 0.22, sin(time_sec * 22.0) * 0.015)
+					t_ra = Vector3(0.98, 0.10, 0.16)
+					t_rfa = Vector3(0.48 + sin(time_sec * 28.0) * 0.03, 0.0, 0.0)
+					t_la = Vector3(0.86, -0.42, -0.14)
+					t_lfa = Vector3(0.62, 0.0, 0.0)
+					t_ll = Vector3(0.20, 0.0, -0.08); t_ls = Vector3(-0.22, 0.0, 0.0)
+					t_rl = Vector3(-0.18, 0.0, 0.08); t_rs = Vector3(-0.18, 0.0, 0.0)
 				"samurai":
 					t_body = Vector3(-0.08, -0.26 + sway * 0.03, 0.0)
 					t_ra = Vector3(0.78, 0.30, 0.18); t_rfa = Vector3(0.92, 0.0, 0.0)
@@ -1079,11 +1416,11 @@ static func animate_rig(
 		var bl_base: Vector3 = j.get("brow_l_base", Vector3.ZERO)
 		var br_base: Vector3 = j.get("brow_r_base", Vector3.ZERO)
 		var brow_tilt := 0.0
-		if state in ["jab_l", "jab_r", "hook_l", "hook_r", "kick_l", "kick_r", "kick_low", "kick_high", "spin_kick", "uppercut", "slam_double", "overhead_slam", "ground_pound", "sans_shoulder_ram", "sans_bone_upper", "sans_quake_slam", "gun_shot", "gun_blast", "gun_spin", "occult_palm_slash", "occult_whip_arc", "occult_nova", "cast_rune", "cast_wave", "grimoire_beam", "super_art", "overdrive_pose"]:
+		if ATTACK_BROW_STATES.has(state):
 			brow_tilt = -0.32
-		elif state in ["hit", "stun"]:
+		elif HIT_BROW_STATES.has(state):
 			brow_tilt = 0.28
-		elif state in ["jump", "victory"]:
+		elif UP_BROW_STATES.has(state):
 			brow_tilt = 0.14
 		if brow_l:
 			brow_l.rotation.z = lerpf(brow_l.rotation.z, bl_base.z + brow_tilt, 0.35)
@@ -1092,4 +1429,189 @@ static func animate_rig(
 
 	var wheat: Node3D = j.get("wheat")
 	if wheat:
-		wheat.rotation.z = sin(time_sec * 5.2) * 0.08
+		var wheat_freq := 8.5 if (state == "run" or ATTACK_BROW_STATES.has(state)) else 5.2
+		wheat.rotation.z = sin(time_sec * wheat_freq) * 0.08
+
+	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, wind, hit, delta)
+
+static func _animate_dynamic_weapons(
+	j: Dictionary,
+	state: String,
+	time_sec: float,
+	_idle_style: String,
+	p: float,
+	wind: float,
+	hit: float,
+	delta: float
+) -> void:
+	var is_atk := ATTACK_BROW_STATES.has(state)
+	var ww := 1.0 if delta <= 0.0 else clampf(delta * 22.0, 0.0, 1.0)
+
+	# 1. Spine ossee di SansQlv: si espandono durante sans_quake_slam / attacchi
+	var bone_spikes: Node3D = j.get("bone_spikes")
+	if bone_spikes and bone_spikes.visible:
+		var bsc: Vector3 = j.get("bone_spikes_base_sc", Vector3.ONE)
+		var flare := 1.0 + (sin(p * PI) * 0.38 if state == "sans_quake_slam" or state == "ground_pound" else (0.14 if is_atk else 0.0))
+		bone_spikes.scale = bsc * flare
+
+	# 2. Tentacoli e fauci toraciche di Sonny Sawjer
+	var tent_l: Node3D = j.get("tentacle_l")
+	var tent_r: Node3D = j.get("tentacle_r")
+	if tent_l and tent_l.visible:
+		var tl_sc: Vector3 = j.get("tent_l_base_sc", Vector3.ONE)
+		var lash := hit * 0.95 if (state == "tentacle_whip" or state == "grab_throw" or state == "chainsaw_rip" or state == "overdrive_pose") else 0.0
+		tent_l.rotation = Vector3(sin(time_sec * 3.8) * 0.14 + lash, cos(time_sec * 2.9) * 0.16, -0.10 - lash * 0.25)
+		tent_l.scale = Vector3(tl_sc.x, tl_sc.y, tl_sc.z * (1.0 + lash * 0.45))
+	if tent_r and tent_r.visible:
+		var tr_sc: Vector3 = j.get("tent_r_base_sc", Vector3.ONE)
+		var lash_r := hit * 0.95 if (state == "tentacle_whip" or state == "grab_throw" or state == "chainsaw_rip" or state == "overdrive_pose") else 0.0
+		tent_r.rotation = Vector3(cos(time_sec * 4.1) * 0.14 + lash_r, -sin(time_sec * 3.2) * 0.16, 0.10 + lash_r * 0.25)
+		tent_r.scale = Vector3(tr_sc.x, tr_sc.y, tr_sc.z * (1.0 + lash_r * 0.45))
+	var chest_maw: Node3D = j.get("chest_maw")
+	if chest_maw and chest_maw.visible:
+		var cm_sc: Vector3 = j.get("chest_maw_base_sc", Vector3.ONE)
+		var pulse := 1.0 + absf(sin(time_sec * 6.0)) * 0.24 + (0.20 * hit if is_atk else 0.0)
+		chest_maw.scale = Vector3(cm_sc.x * (1.0 + (pulse - 1.0) * 0.25), cm_sc.y * pulse, cm_sc.z)
+
+	# 3. Arma primaria dinamica
+	var pw: Node3D = j.get("primary_w")
+	var pw_id: String = str(j.get("primary_w_id", ""))
+	if pw and is_instance_valid(pw):
+		var base_rot: Vector3 = j.get("primary_w_base_rot", Vector3.ZERO)
+		var base_pos: Vector3 = j.get("primary_w_base_pos", Vector3.ZERO)
+		var tgt_rot := base_rot
+		var tgt_pos := base_pos
+
+		if pw_id == "chainsaw_sawjer":
+			var chain_spd := 1.65 if is_atk else 0.38
+			var off := fmod(time_sec * chain_spd, 0.078)
+			var teeth_t: Array = j.get("saw_teeth_t", [])
+			for td in teeth_t:
+				var tn: Node3D = td["node"]
+				var tb: Vector3 = td["base"]
+				if is_instance_valid(tn):
+					tn.position = Vector3(tb.x, tb.y, tb.z - off)
+			var teeth_b: Array = j.get("saw_teeth_b", [])
+			for bd in teeth_b:
+				var bn: Node3D = bd["node"]
+				var bb: Vector3 = bd["base"]
+				if is_instance_valid(bn):
+					bn.position = Vector3(bb.x, bb.y, bb.z + off)
+			var teeth_tip: Array = j.get("saw_teeth_tip", [])
+			for tid in teeth_tip:
+				var tpn: Node3D = tid["node"]
+				var tpb: Vector3 = tid["base"]
+				if is_instance_valid(tpn):
+					var jit := sin(time_sec * (48.0 if is_atk else 14.0)) * 0.014
+					tpn.position = Vector3(tpb.x, tpb.y + jit, tpb.z)
+
+			var vib := 0.018 if is_atk else 0.006
+			tgt_pos += Vector3(sin(time_sec * 62.0) * vib, cos(time_sec * 54.0) * vib, 0.0)
+			if state == "slash_h" or state == "spin_slash":
+				tgt_rot.z += PI * 0.42
+				tgt_rot.y += -wind * 0.55 + hit * 0.62
+				tgt_pos.z -= hit * 0.10
+			elif state == "chainsaw_rip" or state == "overhead_slam":
+				tgt_rot.x += lerpf(-0.28, 0.48, clampf(p * 1.4, 0.0, 1.0))
+				tgt_pos.z -= hit * 0.14
+			elif state == "dash_slash":
+				tgt_rot.x = deg_to_rad(-86.0)
+				tgt_pos.z -= 0.16
+			elif state == "block":
+				tgt_rot.z += 0.65
+				tgt_rot.y += 0.42
+
+		elif pw_id == "katana_shadow" or pw_id == "bone_blade":
+			if state == "iaido_draw":
+				tgt_rot.y += lerpf(1.15, -0.85, hit)
+				tgt_rot.z += lerpf(1.10, 0.25, hit)
+				tgt_pos.z -= hit * 0.12
+			elif state == "slash_h" or state == "dash_slash" or state == "spin_slash":
+				tgt_rot.z += 0.95
+				tgt_rot.y += -wind * 0.58 + hit * 0.68
+				tgt_pos.z -= hit * 0.10
+			elif state == "slash_v" or state == "overhead_slam" or state == "uppercut":
+				tgt_rot.x += -wind * 0.45 + hit * 0.52
+				tgt_pos.z -= hit * 0.08
+			elif state == "block":
+				tgt_rot.z += 0.72
+				tgt_rot.y += 0.45
+
+		elif pw_id == "plasma_pistol":
+			if state == "gun_rail_beam":
+				var charge_jit := 0.008 * sin(time_sec * 85.0) if p < 0.35 else 0.0
+				var rail_rec := maxf(0.0, sin(clampf((p - 0.32) * 2.2, 0.0, 1.0) * PI))
+				tgt_pos += Vector3(charge_jit, charge_jit, rail_rec * 0.06)
+				tgt_rot.x += rail_rec * 0.10
+			elif state == "gun_shot" or state == "gun_blast" or state == "gun_spin":
+				var g_rec := maxf(0.0, sin(clampf((p - 0.22) * 2.4, 0.0, 1.0) * PI))
+				tgt_rot.x += g_rec * 0.12
+
+		elif pw_id == "occult_grimoire":
+			var ring: Node3D = j.get("grim_ring")
+			if ring and is_instance_valid(ring):
+				ring.rotation.y = time_sec * (7.5 if is_atk else 2.2)
+			var core: Node3D = j.get("grim_core")
+			if core and is_instance_valid(core):
+				core.position.y = 0.12 + sin(time_sec * (8.0 if is_atk else 3.2)) * 0.025
+				var cs := 1.0 + (0.35 * sin(p * PI) if is_atk else sin(time_sec * 3.0) * 0.08)
+				core.scale = Vector3.ONE * cs
+			var open_amt := 0.52 if is_atk else 0.18 + sin(time_sec * 2.6) * 0.06
+			var cl: Node3D = j.get("grim_cov_l")
+			var cr: Node3D = j.get("grim_cov_r")
+			var pl: Node3D = j.get("grim_pg_l")
+			var pr: Node3D = j.get("grim_pg_r")
+			var base_l_rz := float(j.get("grim_cov_l_rz", -0.34))
+			var base_r_rz := float(j.get("grim_cov_r_rz", 0.34))
+			if cl: cl.rotation.z = lerpf(cl.rotation.z, base_l_rz - open_amt, ww)
+			if pl: pl.rotation.z = lerpf(pl.rotation.z, base_l_rz - open_amt * 0.85, ww)
+			if cr: cr.rotation.z = lerpf(cr.rotation.z, base_r_rz + open_amt, ww)
+			if pr: pr.rotation.z = lerpf(pr.rotation.z, base_r_rz + open_amt * 0.85, ww)
+
+			var float_r: Node3D = j.get("float_r")
+			if float_r and is_instance_valid(float_r):
+				var fb: Vector3 = j.get("float_r_base", Vector3(0.48, 0.28, -0.24))
+				if state == "occult_palm_slash":
+					float_r.position = fb + Vector3(0.18, 0.06, -0.45 * hit)
+					float_r.rotation = Vector3(-0.35 * hit, 0.45 * hit, 0.25)
+				elif state == "occult_whip_arc":
+					float_r.position = fb + Vector3(lerpf(-0.65, 0.35, p), 0.10, -0.42)
+					float_r.rotation = Vector3(-0.20, lerpf(0.75, -0.75, p), -0.30)
+				elif state == "cast_wave" or state == "cast_rune" or state == "grimoire_beam":
+					float_r.position = Vector3(0.0, fb.y + 0.14, -0.68)
+					float_r.rotation = Vector3(0.48, 0.0, 0.0)
+				elif state == "occult_nova":
+					var ang := p * TAU * 2.0
+					float_r.position = Vector3(cos(ang) * 0.68, fb.y + 0.08, sin(ang) * 0.68)
+					float_r.rotation = Vector3(0.25, -ang, 0.0)
+
+		elif pw_id == "brass_knuckles":
+			if state == "jab_l" or state == "jab_r" or state == "hook_l" or state == "hook_r" or state == "uppercut" or state == "sans_quake_slam" or state == "slam_double":
+				tgt_rot.y += hit * 0.32
+				tgt_pos.z -= hit * 0.06
+
+		elif pw_id == "owl_staff" or pw_id == "slaughter_scythe":
+			var orb: Node3D = j.get("staff_orb")
+			if orb and is_instance_valid(orb):
+				orb.rotation.y = time_sec * (5.0 if is_atk else 1.8)
+				orb.scale = Vector3.ONE * (1.0 + (0.25 * hit if is_atk else sin(time_sec * 3.0) * 0.05))
+			if state == "slash_h" or state == "scythe_reap" or state == "spin_slash":
+				tgt_rot.z += 0.78
+				tgt_rot.y += -wind * 0.50 + hit * 0.65
+			elif state == "staff_smash" or state == "ground_pound" or state == "cast_rune":
+				tgt_rot.x += -wind * 0.35 + hit * 0.58
+
+		_blend_vec3(pw, tgt_rot, ww)
+		pw.position = pw.position.lerp(tgt_pos, ww)
+
+	# 4. Carrello della plasma_pistol (primary o secondary, es. AleDez Katana-grip)
+	var slide: Node3D = j.get("pistol_slide")
+	if slide and is_instance_valid(slide):
+		var sb: Vector3 = j.get("pistol_slide_base_pos", slide.position)
+		var recoil := 0.0
+		if state == "gun_rail_beam":
+			recoil = maxf(0.0, sin(clampf((p - 0.32) * 2.2, 0.0, 1.0) * PI))
+		elif state == "gun_shot" or state == "gun_blast" or state == "gun_spin":
+			recoil = maxf(0.0, sin(clampf((p - 0.22) * 2.4, 0.0, 1.0) * PI))
+		slide.position = Vector3(sb.x, sb.y, sb.z + 0.075 * recoil)
+
