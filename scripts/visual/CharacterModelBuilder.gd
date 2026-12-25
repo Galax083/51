@@ -753,6 +753,9 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		awakened_rig.name = "Rig_sansqlv_awakened"
 		return awakened_rig
 
+	if char_id == "nastysean" and ResourceLoader.exists(CHAR_GLB_DIR + "nastysean_streetwear.glb"):
+		return _build_streetwear_nastysean(form_id)
+
 	var model_id := "nastysean" if char_id == "dazz" else char_id
 	var ps := _load_packed(CHAR_GLB_DIR + model_id + ".glb")
 	var rig: Node3D
@@ -1055,6 +1058,8 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		else:
 			rig.add_child(chains)
 		joints["occult_chains_module"] = chains
+	elif char_id == "nastysean":
+		_apply_nastysean_reference_look(rig, joints)
 
 	rig.set_meta("joints", joints)
 	rig.set_meta("pbr_mats", pbr_mats)
@@ -1063,6 +1068,383 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	CharacterRigProfile.attach_animation_tree(rig)
 	apply_facial_expression(rig, "idle", 0.0)
 	return rig
+
+static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
+	var ps: PackedScene = _load_packed(CHAR_GLB_DIR + "nastysean_streetwear.glb")
+	var rig := Node3D.new()
+	rig.name = "Rig_nastysean"
+	if ps == null:
+		return rig
+
+	var model_root: Node3D = ps.instantiate() as Node3D
+	model_root.name = "StreetwearModel"
+	# GLB faces +Z; Godot fighters face -Z -> rotate PI around Y and scale to ~1.75m
+	model_root.rotation.y = PI
+	model_root.scale = Vector3.ONE * 1.12
+	rig.add_child(model_root)
+
+	var skel: Skeleton3D = model_root.find_child("Skeleton3D", true, false) as Skeleton3D
+	var proxy_root := Node3D.new()
+	proxy_root.name = "RigProxy"
+	proxy_root.visible = false
+	rig.add_child(proxy_root)
+
+	var body_p := Node3D.new()
+	body_p.name = "BodyPivot"
+	body_p.position = Vector3(0.0, 0.96, 0.0)
+	proxy_root.add_child(body_p)
+
+	var head_p := Node3D.new()
+	head_p.name = "HeadPivot"
+	body_p.add_child(head_p)
+
+	var l_arm_p := Node3D.new()
+	l_arm_p.name = "LeftArm"
+	body_p.add_child(l_arm_p)
+	var r_arm_p := Node3D.new()
+	r_arm_p.name = "RightArm"
+	body_p.add_child(r_arm_p)
+	var l_fa_p := Node3D.new()
+	l_fa_p.name = "LeftForearm"
+	l_arm_p.add_child(l_fa_p)
+	var r_fa_p := Node3D.new()
+	r_fa_p.name = "RightForearm"
+	r_arm_p.add_child(r_fa_p)
+	var l_leg_p := Node3D.new()
+	l_leg_p.name = "LeftLeg"
+	body_p.add_child(l_leg_p)
+	var r_leg_p := Node3D.new()
+	r_leg_p.name = "RightLeg"
+	body_p.add_child(r_leg_p)
+	var l_shin_p := Node3D.new()
+	l_shin_p.name = "LeftShin"
+	l_leg_p.add_child(l_shin_p)
+	var r_shin_p := Node3D.new()
+	r_shin_p.name = "RightShin"
+	r_leg_p.add_child(r_shin_p)
+
+	var w_sock_r: Node3D = null
+	var w_sock_l: Node3D = null
+	var bone_ids: Dictionary = {}
+	if skel != null:
+		for bname: String in [
+			"Hips", "Spine", "Chest", "Neck", "Head",
+			"RightUpperArm", "RightLowerArm", "RightHand",
+			"LeftUpperArm", "LeftLowerArm", "LeftHand",
+			"RightUpperLeg", "RightLowerLeg", "RightFoot",
+			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+		]:
+			bone_ids[bname] = skel.find_bone(bname)
+
+		if int(bone_ids.get("RightHand", -1)) >= 0:
+			var ba_r := BoneAttachment3D.new()
+			ba_r.name = "RightHandAttach"
+			ba_r.bone_name = "RightHand"
+			skel.add_child(ba_r)
+			w_sock_r = Node3D.new()
+			w_sock_r.name = "RightWeaponSocket"
+			w_sock_r.scale = Vector3.ONE * 0.72
+			ba_r.add_child(w_sock_r)
+
+		if int(bone_ids.get("LeftHand", -1)) >= 0:
+			var ba_l := BoneAttachment3D.new()
+			ba_l.name = "LeftHandAttach"
+			ba_l.bone_name = "LeftHand"
+			skel.add_child(ba_l)
+			w_sock_l = Node3D.new()
+			w_sock_l.name = "LeftWeaponSocket"
+			w_sock_l.scale = Vector3.ONE * 0.72
+			ba_l.add_child(w_sock_l)
+
+		# Solleva leggermente la collana/bracciale d'argento per evitare clipping sul colletto in idle
+		var jewelry_mi := skel.get_node_or_null("SilverJewelry") as MeshInstance3D
+		if jewelry_mi != null:
+			jewelry_mi.position = Vector3(0.0, 0.018, 0.022)
+		# Rifinitura leggera dei materiali PBR per la resa Forward+
+		var shirt_mi := skel.get_node_or_null("ShirtWhite") as MeshInstance3D
+		if shirt_mi != null and shirt_mi.mesh != null and shirt_mi.mesh.get_surface_count() > 0:
+			var sm_shirt := shirt_mi.get_active_material(0) as BaseMaterial3D
+			if sm_shirt != null:
+				sm_shirt.roughness = 0.88
+
+	var pbr_mats: Array[ShaderMaterial] = []
+	attach_character_weapons(rig, "nastysean", form_id, pbr_mats)
+	_apply_form_visuals(rig, "nastysean", form_id, pbr_mats)
+
+	var primary_w: Node3D = (rig.get_meta("primary_weapon") as Node3D) if rig.has_meta("primary_weapon") else null
+	var secondary_w: Node3D = (rig.get_meta("secondary_weapon") as Node3D) if rig.has_meta("secondary_weapon") else null
+
+	var joints := {
+		"body": body_p,
+		"head": head_p,
+		"l_arm": l_arm_p,
+		"r_arm": r_arm_p,
+		"l_fa": l_fa_p,
+		"r_fa": r_fa_p,
+		"l_leg": l_leg_p,
+		"r_leg": r_leg_p,
+		"l_shin": l_shin_p,
+		"r_shin": r_shin_p,
+		"cape": null,
+		"float_r": null,
+		"w_sock_r": w_sock_r,
+		"w_sock_l": w_sock_l,
+		"brow_l": null,
+		"brow_r": null,
+		"eye_l": null,
+		"eye_r": null,
+		"wheat": null,
+		"float_halo": null,
+		"primary_w": primary_w,
+		"primary_w_id": str(primary_w.get_meta("weapon_id")) if primary_w and primary_w.has_meta("weapon_id") else "",
+		"primary_w_base_rot": primary_w.rotation if primary_w else Vector3.ZERO,
+		"primary_w_base_pos": primary_w.position if primary_w else Vector3.ZERO,
+		"secondary_w": secondary_w,
+		"secondary_w_id": str(secondary_w.get_meta("weapon_id")) if secondary_w and secondary_w.has_meta("weapon_id") else "",
+		"secondary_w_base_rot": secondary_w.rotation if secondary_w else Vector3.ZERO,
+		"secondary_w_base_pos": secondary_w.position if secondary_w else Vector3.ZERO,
+		"base_y": 0.96,
+		"base_scale": Vector3.ONE,
+		"float_r_base": Vector3.ZERO,
+		"brow_l_base": Vector3.ZERO,
+		"brow_r_base": Vector3.ZERO,
+		"eye_l_sy": 1.0,
+		"eye_r_sy": 1.0,
+		"blink_offset": 0.13,
+		"eye_mats": [],
+		"eye_base_col": Color.WHITE,
+		"skel": skel,
+		"sw_bones": bone_ids,
+		"sw_model_root": model_root,
+	}
+
+	rig.set_meta("joints", joints)
+	rig.set_meta("pbr_mats", pbr_mats)
+	rig.set_meta("char_id", "nastysean")
+	rig.set_meta("form_id", form_id)
+	rig.set_meta("base_body_y", 0.96)
+	CharacterRigProfile.attach_animation_tree(rig)
+	_sync_streetwear_skeleton_from_proxy(joints)
+	return rig
+
+static func _sync_streetwear_skeleton_from_proxy(j: Dictionary) -> void:
+	var skel: Skeleton3D = j.get("skel") as Skeleton3D
+	if skel == null or not is_instance_valid(skel):
+		return
+	var bm: Dictionary = j.get("sw_bones", {})
+	var body_p: Node3D = j.get("body") as Node3D
+	var head_p: Node3D = j.get("head") as Node3D
+	var l_arm_p: Node3D = j.get("l_arm") as Node3D
+	var r_arm_p: Node3D = j.get("r_arm") as Node3D
+	var l_fa_p: Node3D = j.get("l_fa") as Node3D
+	var r_fa_p: Node3D = j.get("r_fa") as Node3D
+	var l_leg_p: Node3D = j.get("l_leg") as Node3D
+	var r_leg_p: Node3D = j.get("r_leg") as Node3D
+	var l_shin_p: Node3D = j.get("l_shin") as Node3D
+	var r_shin_p: Node3D = j.get("r_shin") as Node3D
+
+	var hips_id: int = int(bm.get("Hips", -1))
+	if hips_id >= 0 and body_p != null:
+		skel.set_bone_pose_rotation(hips_id, Quaternion.from_euler(Vector3(-body_p.rotation.x * 0.45, body_p.rotation.y, -body_p.rotation.z * 0.45)))
+		var base_y: float = float(j.get("base_y", 0.96))
+		var dy: float = body_p.position.y - base_y
+		var rest_pos: Vector3 = skel.get_bone_rest(hips_id).origin
+		skel.set_bone_pose_position(hips_id, rest_pos + Vector3(0.0, dy * 0.55, 0.0))
+
+	var chest_id: int = int(bm.get("Chest", -1))
+	if chest_id >= 0 and body_p != null:
+		skel.set_bone_pose_rotation(chest_id, Quaternion.from_euler(Vector3(-body_p.rotation.x * 0.15, body_p.rotation.y * 0.25, -body_p.rotation.z * 0.25)))
+
+	var head_id: int = int(bm.get("Head", -1))
+	if head_id >= 0 and head_p != null:
+		skel.set_bone_pose_rotation(head_id, Quaternion.from_euler(Vector3(-head_p.rotation.x, head_p.rotation.y, -head_p.rotation.z)))
+
+	# In streetwear_character.glb (+Z forward): Right is -X, Left is +X.
+	# Relax arms inward from A-pose toward torso (+Z brings RightUpperArm down, -Z brings LeftUpperArm down).
+	var r_arm_id: int = int(bm.get("RightUpperArm", -1))
+	if r_arm_id >= 0 and r_arm_p != null:
+		skel.set_bone_pose_rotation(r_arm_id, Quaternion.from_euler(Vector3(-r_arm_p.rotation.x, r_arm_p.rotation.y, r_arm_p.rotation.z + 0.34)))
+	var l_arm_id: int = int(bm.get("LeftUpperArm", -1))
+	if l_arm_id >= 0 and l_arm_p != null:
+		skel.set_bone_pose_rotation(l_arm_id, Quaternion.from_euler(Vector3(-l_arm_p.rotation.x, l_arm_p.rotation.y, l_arm_p.rotation.z - 0.34)))
+
+	var r_fa_id: int = int(bm.get("RightLowerArm", -1))
+	if r_fa_id >= 0 and r_fa_p != null:
+		skel.set_bone_pose_rotation(r_fa_id, Quaternion.from_euler(Vector3(-r_fa_p.rotation.x, 0.0, 0.0)))
+	var l_fa_id: int = int(bm.get("LeftLowerArm", -1))
+	if l_fa_id >= 0 and l_fa_p != null:
+		skel.set_bone_pose_rotation(l_fa_id, Quaternion.from_euler(Vector3(-l_fa_p.rotation.x, 0.0, 0.0)))
+
+	var r_leg_id: int = int(bm.get("RightUpperLeg", -1))
+	if r_leg_id >= 0 and r_leg_p != null:
+		skel.set_bone_pose_rotation(r_leg_id, Quaternion.from_euler(Vector3(-r_leg_p.rotation.x, 0.0, -r_leg_p.rotation.z)))
+	var l_leg_id: int = int(bm.get("LeftUpperLeg", -1))
+	if l_leg_id >= 0 and l_leg_p != null:
+		skel.set_bone_pose_rotation(l_leg_id, Quaternion.from_euler(Vector3(-l_leg_p.rotation.x, 0.0, -l_leg_p.rotation.z)))
+
+	var r_shin_id: int = int(bm.get("RightLowerLeg", -1))
+	if r_shin_id >= 0 and r_shin_p != null:
+		skel.set_bone_pose_rotation(r_shin_id, Quaternion.from_euler(Vector3(-r_shin_p.rotation.x, 0.0, 0.0)))
+	var l_shin_id: int = int(bm.get("LeftLowerLeg", -1))
+	if l_shin_id >= 0 and l_shin_p != null:
+		skel.set_bone_pose_rotation(l_shin_id, Quaternion.from_euler(Vector3(-l_shin_p.rotation.x, 0.0, 0.0)))
+
+static func _apply_nastysean_reference_look(rig: Node3D, joints: Dictionary) -> void:
+	# Allineamento visivo alle 3 reference ufficiali (docs/references/nastysean/):
+	# t-shirt bianca opaca, cargo arancio saturo, sneaker nero/arancio, occhi bianchi,
+	# catena d'argento al collo (senza medaglione), bracciale destro e visiera snapback arancio.
+	var mat_tee := StandardMaterial3D.new()
+	mat_tee.albedo_color = Color(0.95, 0.95, 0.96, 1.0)
+	mat_tee.roughness = 0.84
+	mat_tee.metallic = 0.0
+
+	var mat_cargo := StandardMaterial3D.new()
+	mat_cargo.albedo_color = Color(0.94, 0.36, 0.07, 1.0)
+	mat_cargo.roughness = 0.80
+	mat_cargo.metallic = 0.0
+
+	var mat_black := StandardMaterial3D.new()
+	mat_black.albedo_color = Color(0.09, 0.09, 0.11, 1.0)
+	mat_black.roughness = 0.72
+	mat_black.metallic = 0.04
+
+	var mat_orange_accent := StandardMaterial3D.new()
+	mat_orange_accent.albedo_color = Color(0.96, 0.39, 0.07, 1.0)
+	mat_orange_accent.roughness = 0.55
+	mat_orange_accent.metallic = 0.0
+
+	var mat_silver := StandardMaterial3D.new()
+	mat_silver.albedo_color = Color(0.84, 0.87, 0.90, 1.0)
+	mat_silver.metallic = 0.94
+	mat_silver.roughness = 0.22
+
+	var mat_white_eye := StandardMaterial3D.new()
+	mat_white_eye.albedo_color = Color(0.97, 0.97, 0.99, 1.0)
+	mat_white_eye.roughness = 0.35
+	mat_white_eye.emission_enabled = true
+	mat_white_eye.emission = Color(0.92, 0.94, 0.98, 1.0)
+	mat_white_eye.emission_energy_multiplier = 0.45
+
+	var mat_skin := StandardMaterial3D.new()
+	mat_skin.albedo_color = Color(0.90, 0.72, 0.58, 1.0)
+	mat_skin.roughness = 0.68
+	mat_skin.metallic = 0.0
+
+	var skin_names: Array[String] = ["HeadMesh", "Neck", "Nose", "Forearm_L", "Forearm_R", "Fist_L", "Fist_R"]
+	for nm: String in skin_names:
+		var smi := rig.find_child(nm, true, false) as MeshInstance3D
+		if smi != null:
+			smi.material_override = mat_skin
+
+	var tee_names: Array[String] = ["Torso", "UpperArm_L", "UpperArm_R"]
+	for nm: String in tee_names:
+		var mi := rig.find_child(nm, true, false) as MeshInstance3D
+		if mi != null:
+			mi.material_override = mat_tee
+
+	var cargo_names: Array[String] = ["Thigh_L", "Thigh_R", "Calf_L", "Calf_R", "Knee_L", "Knee_R", "Pocket", "Pocket_001"]
+	for nm: String in cargo_names:
+		var mi := rig.find_child(nm, true, false) as MeshInstance3D
+		if mi != null:
+			mi.material_override = mat_cargo
+
+	var blk_names: Array[String] = ["BeanieCuff", "BeanieDome", "Belt", "BootUpper", "BootUpper_001", "BootSole", "BootSole_001"]
+	for nm: String in blk_names:
+		var mi := rig.find_child(nm, true, false) as MeshInstance3D
+		if mi != null:
+			mi.material_override = mat_black
+
+	for en_nm: String in ["Eye_L", "Eye_R"]:
+		var emi := rig.find_child(en_nm, true, false) as MeshInstance3D
+		if emi != null:
+			emi.material_override = mat_white_eye
+			emi.position.y -= 0.014
+			emi.position.z -= 0.008
+
+	# Nascondi GoldChain e medaglione originali per usare la catena d'argento Cuban-link pulita
+	var gold_chain := rig.find_child("GoldChain", true, false) as MeshInstance3D
+	if gold_chain != null:
+		gold_chain.visible = false
+	var medallion := rig.find_child("V514_ChainMedallion", true, false) as Node3D
+	if medallion != null:
+		medallion.visible = false
+
+	# Catena d'argento Cuban-link stratificata sul collo
+	var body_p: Node3D = joints.get("body") as Node3D
+	if body_p != null:
+		var neck_chain := MeshInstance3D.new()
+		neck_chain.name = "NastyNeckChain"
+		var ntm := TorusMesh.new()
+		ntm.inner_radius = 0.095
+		ntm.outer_radius = 0.128
+		ntm.rings = 24
+		ntm.ring_segments = 10
+		neck_chain.mesh = ntm
+		neck_chain.material_override = mat_silver
+		neck_chain.position = Vector3(0.0, 0.435, -0.048)
+		neck_chain.rotation_degrees = Vector3(24.0, 0.0, 0.0)
+		body_p.add_child(neck_chain)
+
+	# Bracciale a catena d'argento sul polso destro
+	var rfa_p: Node3D = joints.get("r_fa") as Node3D
+	if rfa_p != null:
+		var wrist := MeshInstance3D.new()
+		wrist.name = "NastyWristBracelet"
+		var wtm := TorusMesh.new()
+		wtm.inner_radius = 0.036
+		wtm.outer_radius = 0.056
+		wtm.rings = 18
+		wtm.ring_segments = 8
+		wrist.mesh = wtm
+		wrist.material_override = mat_silver
+		wrist.position = Vector3(0.0, -0.225, -0.005)
+		rfa_p.add_child(wrist)
+
+	# Dettagli snapback nero/arancio girato all'indietro (visiera sul retro +Z, bottone sopra, cinturino davanti -Z)
+	var head_p: Node3D = joints.get("head") as Node3D
+	if head_p != null:
+		var brim := MeshInstance3D.new()
+		brim.name = "NastyCapBrim"
+		var bbm := BoxMesh.new()
+		bbm.size = Vector3(0.24, 0.018, 0.14)
+		brim.mesh = bbm
+		brim.material_override = mat_orange_accent
+		brim.position = Vector3(0.0, 0.115, 0.165)
+		brim.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
+		head_p.add_child(brim)
+
+		var cap_btn := MeshInstance3D.new()
+		cap_btn.name = "NastyCapButton"
+		var cbm := SphereMesh.new()
+		cbm.radius = 0.018
+		cbm.height = 0.022
+		cap_btn.mesh = cbm
+		cap_btn.material_override = mat_orange_accent
+		cap_btn.position = Vector3(0.0, 0.295, 0.0)
+		head_p.add_child(cap_btn)
+
+		var strap := MeshInstance3D.new()
+		strap.name = "NastyCapStrap"
+		var sbm := BoxMesh.new()
+		sbm.size = Vector3(0.11, 0.022, 0.018)
+		strap.mesh = sbm
+		strap.material_override = mat_orange_accent
+		strap.position = Vector3(0.0, 0.125, -0.138)
+		head_p.add_child(strap)
+
+	# Accenti lacci arancioni sulle sneaker
+	for sh_nm: String in ["LeftShin", "RightShin"]:
+		var sh := rig.find_child(sh_nm, true, false) as Node3D
+		if sh != null:
+			var laces := MeshInstance3D.new()
+			laces.name = "NastyLaces_" + sh_nm
+			var lbm := BoxMesh.new()
+			lbm.size = Vector3(0.075, 0.045, 0.095)
+			laces.mesh = lbm
+			laces.material_override = mat_orange_accent
+			laces.position = Vector3(0.0, -0.39, -0.068)
+			laces.rotation_degrees = Vector3(22.0, 0.0, 0.0)
+			sh.add_child(laces)
 
 static func apply_facial_expression(rig: Node3D, state: String, time_sec: float) -> Dictionary:
 	if rig == null or not rig.has_meta("joints"):
@@ -1973,5 +2355,8 @@ static func _animate_dynamic_weapons(
 		chains_mod.rotation.y = time_sec * (5.2 if c_atk else 1.6)
 		var ch_sc := 1.22 if c_atk else (1.0 + sin(time_sec * 2.8) * 0.06)
 		chains_mod.scale = Vector3(ch_sc, 1.0, ch_sc)
+
+	if j.has("skel"):
+		_sync_streetwear_skeleton_from_proxy(j)
 
 
