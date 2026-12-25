@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -25,6 +26,7 @@ GODOT_BIN = Path.home() / "tools" / "godot" / "godot"
 
 # Google Drive ID (SOLO LETTURA) per il webhook Discord riservato
 DRIVE_DISCORD_URL_FILE_ID = "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"
+WINDOWS_WORKFLOW_FILE = "release-windows.yml"
 
 
 def run(
@@ -129,7 +131,85 @@ def git_push() -> None:
     print("[OK] Push su origin completato.")
 
 
-def publish_github_release(version: str, win_zip: Path | None) -> None:
+def trigger_windows_release_workflow(
+    tag: str,
+    wait: bool = False,
+    wait_before_check: bool = False,
+) -> None:
+    if wait_before_check:
+        time.sleep(3)
+
+    run_id: int | None = None
+    run_url = ""
+    res = run(
+        [
+            "gh",
+            "run",
+            "list",
+            f"--workflow={WINDOWS_WORKFLOW_FILE}",
+            "--limit",
+            "5",
+            "--json",
+            "databaseId,status,event,headBranch,url",
+        ],
+        capture=True,
+        check=False,
+    )
+    if res.returncode == 0 and (res.stdout or "").strip():
+        try:
+            runs = json.loads(res.stdout)
+        except json.JSONDecodeError:
+            runs = []
+        for entry in runs:
+            status = str(entry.get("status", ""))
+            head_branch = str(entry.get("headBranch", ""))
+            if status in ("queued", "in_progress") and head_branch == tag:
+                run_id = int(entry["databaseId"])
+                run_url = str(entry.get("url", ""))
+                print(
+                    f"[OK] Workflow CI {WINDOWS_WORKFLOW_FILE} già attivo per {tag}: {run_url}"
+                )
+                break
+
+    if run_id is None:
+        run(["gh", "workflow", "run", WINDOWS_WORKFLOW_FILE, "-f", f"tag={tag}"])
+        time.sleep(4)
+        latest = run(
+            [
+                "gh",
+                "run",
+                "list",
+                f"--workflow={WINDOWS_WORKFLOW_FILE}",
+                "--limit",
+                "1",
+                "--json",
+                "databaseId,url",
+            ],
+            capture=True,
+            check=False,
+        )
+        if latest.returncode == 0 and (latest.stdout or "").strip():
+            try:
+                rows = json.loads(latest.stdout)
+            except json.JSONDecodeError:
+                rows = []
+            if rows:
+                run_id = int(rows[0]["databaseId"])
+                run_url = str(rows[0].get("url", ""))
+        print(
+            f"[OK] Workflow CI {WINDOWS_WORKFLOW_FILE} avviato per {tag}: {run_url}"
+        )
+
+    if wait and run_id is not None:
+        run(["gh", "run", "watch", str(run_id), "--exit-status"])
+
+
+def publish_github_release(
+    version: str,
+    win_zip: Path | None,
+    ci_win: bool = False,
+    wait_ci: bool = False,
+) -> None:
     tag = f"v{version}"
     notes_file = REPO_ROOT / "updates_discord.txt"
     if win_zip is None:
@@ -138,30 +218,48 @@ def publish_github_release(version: str, win_zip: Path | None) -> None:
             win_zip = candidate
 
     exists = run(["gh", "release", "view", tag], capture=True, check=False).returncode == 0
+    created_new = not exists
     if exists:
         if notes_file.exists():
             run(["gh", "release", "edit", tag, "--notes-file", str(notes_file)])
-        if win_zip and win_zip.exists():
-            run(["gh", "release", "upload", tag, str(win_zip), "--clobber"])
-        print(f"[OK] GitHub Release {tag} aggiornata.")
-        return
-
-    cmd = [
-        "gh",
-        "release",
-        "create",
-        tag,
-        "--title",
-        f"The Slaughter~out!? {tag}",
-    ]
-    if notes_file.exists():
-        cmd += ["--notes-file", str(notes_file)]
     else:
-        cmd += ["--generate-notes"]
+        cmd = [
+            "gh",
+            "release",
+            "create",
+            tag,
+            "--title",
+            f"The Slaughter~out!? {tag}",
+        ]
+        if notes_file.exists():
+            cmd += ["--notes-file", str(notes_file)]
+        else:
+            cmd += ["--generate-notes"]
+        run(cmd)
+
+    uploaded_direct = False
     if win_zip and win_zip.exists():
-        cmd.append(str(win_zip))
-    run(cmd)
-    print(f"[OK] GitHub Release {tag} pubblicata.")
+        up_res = run(
+            ["gh", "release", "upload", tag, str(win_zip), "--clobber"],
+            capture=True,
+            check=False,
+        )
+        if up_res.returncode == 0:
+            uploaded_direct = True
+            print(f"[OK] Asset Windows caricato direttamente su GitHub Release {tag}.")
+        else:
+            print(
+                f"[INFO] Upload diretto asset bloccato dall'ambiente (code={up_res.returncode}); delego a GitHub Actions ({WINDOWS_WORKFLOW_FILE})."
+            )
+
+    if not uploaded_direct and (ci_win or win_zip is not None or created_new):
+        trigger_windows_release_workflow(
+            tag,
+            wait=wait_ci,
+            wait_before_check=created_new,
+        )
+
+    print(f"[OK] GitHub Release {tag} pubblicata/aggiornata.")
 
 
 def chunk_discord_text(text: str, max_len: int = 1950) -> list[str]:
@@ -244,6 +342,8 @@ def main() -> int:
     parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 1.3)")
     parser.add_argument("--godot-check", action="store_true", help="Esegue check headless Godot")
     parser.add_argument("--export-win", action="store_true", help="Esporta e zippa build Windows 64-bit")
+    parser.add_argument("--ci-win", action="store_true", help="Avvia il workflow GitHub Actions per compilare e allegare lo .zip Windows alla Release")
+    parser.add_argument("--wait-ci", action="store_true", help="Attende il completamento del workflow GitHub Actions")
     parser.add_argument("--git-push", action="store_true", help="Esegue git push su origin")
     parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release con eventuale .zip Windows")
     parser.add_argument("--discord", action="store_true", help="Invia updates_discord.txt al webhook Discord")
@@ -255,6 +355,7 @@ def main() -> int:
     do_push = args.git_push or args.all
     do_gh_release = args.github_release or args.all
     do_discord = args.discord or args.all
+    do_ci_win = args.ci_win or args.all or args.export_win
 
     if do_check:
         verify_godot()
@@ -262,7 +363,9 @@ def main() -> int:
     if do_push:
         git_push()
     if do_gh_release:
-        publish_github_release(ver, win_zip)
+        publish_github_release(ver, win_zip, ci_win=do_ci_win, wait_ci=args.wait_ci)
+    elif args.ci_win:
+        trigger_windows_release_workflow(f"v{ver}", wait=args.wait_ci)
     if do_discord:
         send_discord_update()
 
