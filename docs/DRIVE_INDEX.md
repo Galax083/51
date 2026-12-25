@@ -41,8 +41,8 @@ Root Folder ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`
 | `Bug e Miglioramenti Videogioco v1.7` | `Preview/` | `2026-12-25T01:56:36.974Z` | `1lhz0PjtEci8PRwDOMGlTi_uN5hAJSx1MWX1M-mZkdSc` | Chiuso (verificato `0 errori`) |
 | `Bug e Miglioramenti Videogioco v1.8` | `Preview/` | `2026-12-25T01:56:37.404Z` | `1BYBrLZeiQqI2UE1EXNIU2bZqvFrgpqYcDd7nO2CNKXg` | Chiuso (verificato `0 errori`) |
 | `Bug e Miglioramenti Videogioco v1.9` | `Preview/` | `2026-12-25T01:56:37.434Z` | `1Z6aiGb8xQ0AWLJADbtQofql-gWseMw90ryuiK5VBPzg` | Chiuso (verificato `0 errori`) |
-| `Bug e Miglioramenti Videogioco v1.10` | `Preview/` | `2026-12-25T01:56:37.816Z` | `1Waq3rXE3kg0sPmwRbrTyDxiyXrBOe-SJqIrEoj56P9o` | **Prossimo** |
-| `Bug e Miglioramenti Videogioco v1.11` | `Preview/` | `2026-12-25T01:56:38.286Z` | `1xeVY4Ub5CEEJBC6Gk_nNjtyKBjt-209XJpyQ93bAJ1o` | In coda |
+| `Bug e Miglioramenti Videogioco v1.10` | `Preview/` | `2026-12-25T01:56:37.816Z` | `1Waq3rXE3kg0sPmwRbrTyDxiyXrBOe-SJqIrEoj56P9o` | Chiuso (verificato `0 errori`) |
+| `Bug e Miglioramenti Videogioco v1.11` | `Preview/` | `2026-12-25T01:56:38.286Z` | `1xeVY4Ub5CEEJBC6Gk_nNjtyKBjt-209XJpyQ93bAJ1o` | **Prossimo** |
 
 ## `03 Antico Torneo ShadowSlug/` (`1zj59pmDeSywWSEDIMzk3ygUZYxIWxlBJ`)
 - `📋 Info & Panoramica (Antico Torneo ShadowSlug)`: `135u_fHat1EiuBYOKMvMwEW4xPpjQT32Gw9q7pmFeAYY`

@@ -5,7 +5,7 @@ extends Node
 ## senza dipendere da file audio esterni.
 
 const SAMPLE_RATE := 22050
-const AUDIO_BUSES: Array[String] = ["Master", "Music", "SFX", "Ambience", "UI"]
+const AUDIO_BUSES: Array[String] = ["Master", "BGM", "SFX", "UI", "Voice", "Music", "Ambience"]
 const UI_SFX_IDS: Dictionary = {
 	"ui_beep": true,
 	"ui_select": true,
@@ -25,6 +25,28 @@ var _ambient_players: Dictionary = {}
 var _ambient_streams: Dictionary = {}
 var _ambient_weights: Dictionary = {}
 var _music_duck_db: float = 0.0
+var _voice_player: AudioStreamPlayer
+var _duck_tween: Tween
+
+const ARENA_MUSIC: Dictionary = {
+	"menu": "slug_lofi",
+	"parcheggio_slug": "slug_lofi",
+	"waiting_room": "red_room_drone",
+	"sparkwood_esterna": "winter_wind",
+	"silence_forest": "winter_wind",
+	"sala_attesa": "red_room_drone",
+	"owl_cave_arena": "cemetery_drone",
+	"monastero_shadowslug": "monastery_pulse",
+	"ny_piazza_centrale": "ny_night_beat",
+	"ny_cimitero": "cemetery_drone",
+	"ny_madonnina": "ny_night_beat",
+}
+const ANNOUNCER_CUES: Dictionary = {
+	"round": "ui_select",
+	"fight": "plasma",
+	"ko": "fatality",
+	"jankie_link": "occult",
+}
 
 func _setup_audio_buses() -> void:
 	for bus_name in AUDIO_BUSES:
@@ -48,8 +70,12 @@ func _ready() -> void:
 	_setup_audio_buses()
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "MusicPlayer"
-	_music_player.bus = "Music"
+	_music_player.bus = "BGM"
 	add_child(_music_player)
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.name = "VoicePlayer"
+	_voice_player.bus = "Voice"
+	add_child(_voice_player)
 
 	for i in range(6):
 		var p := AudioStreamPlayer.new()
@@ -73,6 +99,8 @@ func _ready() -> void:
 func _apply_volumes() -> void:
 	_set_bus_volume("Master", GameState.master_volume)
 	_set_bus_volume("Music", GameState.music_volume)
+	_set_bus_volume("BGM", GameState.music_volume)
+	_set_bus_volume("Voice", GameState.sfx_volume)
 	_set_bus_volume("SFX", GameState.sfx_volume)
 	_set_bus_volume("Ambience", GameState.ambience_volume)
 	_set_bus_volume("UI", GameState.ui_volume)
@@ -89,6 +117,47 @@ func set_music_duck(duck_db: float) -> void:
 		return
 	_music_duck_db = clamped
 	_music_player.volume_db = -8.0 + _music_duck_db
+
+func duck_bgm_temporarily(duck_db: float = -12.0, duration: float = 1.0) -> void:
+	set_music_duck(duck_db)
+	if _duck_tween != null and _duck_tween.is_valid():
+		_duck_tween.kill()
+	_duck_tween = create_tween()
+	_duck_tween.tween_interval(maxf(duration, 0.05))
+	_duck_tween.tween_method(set_music_duck, _music_duck_db, 0.0, 0.35)
+
+func play_announcer(cue_id: String) -> void:
+	if not ANNOUNCER_CUES.has(cue_id):
+		return
+	var sfx_id: String = ANNOUNCER_CUES[cue_id]
+	if not _sfx_cache.has(sfx_id):
+		return
+	_voice_player.stream = _sfx_cache[sfx_id]
+	_voice_player.volume_db = -2.0
+	if DisplayServer.get_name() != "headless":
+		_voice_player.play()
+
+func play_arena_music(arena_id: String) -> void:
+	play_music(ARENA_MUSIC.get(arena_id, ARENA_MUSIC["menu"]))
+
+func play_sfx_3d(parent: Node, sfx_name: String, world_pos: Vector3) -> AudioStreamPlayer3D:
+	if parent == null or not _sfx_cache.has(sfx_name):
+		return null
+	var p := AudioStreamPlayer3D.new()
+	p.bus = "SFX"
+	p.max_distance = 28.0
+	p.stream = _sfx_cache[sfx_name]
+	parent.add_child(p)
+	p.global_position = world_pos
+	if DisplayServer.get_name() != "headless":
+		p.finished.connect(p.queue_free)
+		p.play()
+	else:
+		p.queue_free.call_deferred()
+	return p
+
+func get_music_duck_target() -> float:
+	return _music_duck_db
 
 func get_music_duck() -> float:
 	return _music_duck_db
@@ -239,6 +308,9 @@ func _build_music_tracks() -> void:
 	_music_tracks["slug_lofi"] = _gen_lofi_beat()
 	_music_tracks["red_room_drone"] = _gen_drone(55.0, 82.4, 3.0, 0.20)
 	_music_tracks["winter_wind"] = _gen_wind(3.2, 0.18)
+	_music_tracks["monastery_pulse"] = _gen_drone(73.4, 110.0, 3.0, 0.18)
+	_music_tracks["cemetery_drone"] = _gen_drone(41.2, 61.7, 3.0, 0.20)
+	_music_tracks["ny_night_beat"] = _gen_lofi_beat()
 
 func _gen_tone_sweep(f0: float, f1: float, dur: float, amp: float, wave: String) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)

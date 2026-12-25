@@ -1031,6 +1031,66 @@ func _ready() -> void:
 	_check(rigs_v19_ok, "Rig condiviso (SkeletonProfileHumanoid + BoneMap), AnimationTree & facial/eye swap OK su tutti e 7 i fighter")
 	_check(modules_v19_ok, "Moduli firma dedicati (BluntObject, BoneBlades, EnergyRifle, WolfMask/Claws, OccultChains) OK")
 
+	# ── v1.10: Audio 5-bus, VFX pool, shader warmup, camera cuts ──
+	var bus_ok := FileAccess.file_exists("res://default_bus_layout.tres")
+	for bn in ["Master", "BGM", "SFX", "UI", "Voice"]:
+		if AudioServer.get_bus_index(bn) < 0:
+			bus_ok = false
+	_check(bus_ok, "v1.10: default_bus_layout.tres e bus Master/BGM/SFX/UI/Voice presenti")
+	AudioManager.duck_bgm_temporarily(-12.0, 0.3)
+	var duck_applied: bool = AudioManager.get_music_duck() <= -11.5
+	AudioManager.set_music_duck(0.0)
+	_check(duck_applied and is_zero_approx(AudioManager.get_music_duck()), "v1.10: ducking BGM applicato (<= -11.5 dB) e ripristinabile a 0")
+	var music_ok := true
+	for aid110 in ["menu", "parcheggio_slug", "waiting_room", "sparkwood_esterna", "silence_forest", "sala_attesa", "owl_cave_arena", "monastero_shadowslug", "ny_piazza_centrale", "ny_cimitero", "ny_madonnina"]:
+		AudioManager.play_arena_music(aid110)
+		if AudioManager.get_current_track().is_empty():
+			music_ok = false
+	_check(music_ok, "v1.10: play_arena_music funziona per le 10 arene + menu")
+	var p3d: AudioStreamPlayer3D = AudioManager.play_sfx_3d(self, "hit", Vector3.ZERO)
+	_check(p3d != null and p3d.bus == &"SFX", "v1.10: play_sfx_3d restituisce AudioStreamPlayer3D su bus SFX")
+	var sh_ok := true
+	for sp in VfxPool.SHADER_PATHS:
+		if load(sp) as Shader == null:
+			sh_ok = false
+	_check(sh_ok, "v1.10: 5 shader VFX parametrici caricati")
+	var t_ps110: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var m110 := t_ps110.instantiate()
+	add_child(m110)
+	var pool110 := m110.find_child("VfxPool", true, false) as VfxPool
+	var pool_ok := pool110 != null and pool110.shaders_warmed_up and pool110.emit_particles("sparks", Vector3.ZERO, Color.WHITE) and pool110.spawn_decal(Vector3.ZERO) != null
+	_check(pool_ok, "v1.10: VfxPool con shader pre-warming, particelle e decal OK")
+	var pf110: FighterActor = m110.find_child("PlayerFighter", true, false) as FighterActor
+	var ef110: FighterActor = m110.find_child("EnemyFighter", true, false) as FighterActor
+	var cuts_ok := true
+	var patto_ok := false
+	for fid110 in ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]:
+		var old_id: String = pf110.fighter_id
+		pf110.fighter_id = fid110
+		m110.trigger_camera_cut(pf110, ef110, "jankie_link", 0.5)
+		if not m110._cut_camera.current:
+			cuts_ok = false
+		if fid110 == "manuelito":
+			patto_ok = m110._patto_overlay != null and m110._patto_overlay.visible
+		m110._end_camera_cut()
+		pf110.fighter_id = old_id
+	m110.trigger_camera_cut(pf110, ef110, "grab", 0.5)
+	cuts_ok = cuts_ok and m110._cut_camera.current
+	m110._end_camera_cut()
+	m110.trigger_camera_cut(pf110, ef110, "substitution", 0.28)
+	cuts_ok = cuts_ok and m110._cut_camera.current
+	m110._end_camera_cut()
+	AudioManager.set_music_duck(0.0)
+	_check(cuts_ok, "v1.10: Camera Cuts per 7 Jankie Link, grab e sostituzione OK")
+	_check(patto_ok and not m110._patto_overlay.visible, "v1.10: filtro Patto col diavolo (manuelito) attivo e nascosto a fine cut")
+	var mv110 := {"dmg": 120.0, "kind": "melee"}
+	m110._on_attack_landed(pf110, ef110, 120.0, mv110, false, false, "")
+	var hs_heavy: float = m110._hitstop_timer
+	m110._on_guard_broken(ef110)
+	var hs_gb: float = m110._hitstop_timer
+	_check(hs_heavy >= 0.030 and hs_heavy <= 0.050 and hs_gb >= 0.030 and hs_gb <= 0.050, "v1.10: hit-stop 30-50 ms su colpo pesante e guard break")
+	m110.queue_free()
+
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
 

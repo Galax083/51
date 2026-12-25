@@ -1,19 +1,13 @@
-🧬 **The Slaughter~out!? — Aggiornamento `v1.9`!** 🔥
+🎬 **The Slaughter~out!? — Aggiornamento `v1.10`!** 💥
 
-Grande upgrade per il **Roster Beta completo (7 Fighter / 105 Mosse)** con **rig condiviso**, **Cel/Toon-PBR evoluto** e **`AnimationTree`**! ⚡
+Gli scontri diventano **cinema puro**: nuova **libreria VFX**, **camera cut** da urlo e **audio a 5 canali**! 🔊
 
 ✨ **Novità principali:**
-• **Rig Condiviso & `AnimationTree`:** introdotti `SkeletonProfileHumanoid`, `BoneMap` e StateMachine a 8 stati (`idle`, `run`, `attack`, `block`, `hit`, `jump`, `overdrive`, `ko`) con transizioni fluide! 🦴
-• **Shader Cel/Toon-PBR 2026:** nuove bande di luce morbide e rim lighting evoluto in `stylized_pbr.gdshader`! 🎨
-• **Espressioni Facciali & Swap Emissivo Occhi:** occhi dinamici che cambiano intensità e colore in base allo stato (`idle`, `attack`, `overdrive`, `hit`/`ko`) + supporto blend shape! 👁️
-• **Kit Firma dei 7 Fighter (`15 × 7 = 105 mosse`):**
-  - `Nastysean` • `Sonny Sawjer` (*Ombra di Paglia*)
-  - `SansQlv` (**oggetto contundente** su *Colpo d'Oggetto*!)
-  - `SansQlv (Risvegliato)` (**lame ossee modulari**!)
-  - `Aledez` (**doppia pistola al plasma + fucile energetico**!)
-  - `DazZ` (**maschera & artigli lupo neon magenta**!)
-  - `Manuelito El Cabron` (**catene/sigilli occulti rotanti** & levitazione!)
-• **VFX Sostituzioni Personalizzati:** colori firma dedicati per ogni fighter! 💥
+• **VFX a pool:** scintille ⚡, fumo nero 🌫️ e polvere/sangue 🩸 + decal a terra, tutto riciclato per zero scatti!
+• **5 nuovi shader:** slash arc, raggi d'energia, onde d'urto, aura Fresnel e il filtro **B/N + rosso** del *Patto col diavolo* 😈
+• **Shader pre-warming:** niente più stutter al primo colpo, compilazione invisibile al caricamento! 🚀
+• **Camera Cuts:** inquadrature dedicate per i **7 Jankie Link**, prese e sostituzioni, con ritorno morbido all'auto-cam 🎥
+• **Audio:** bus `Master/BGM/SFX/UI/Voice`, **ducking** automatico della musica su Jankie Link e K.O., colonna sonora per ogni arena 🎶
+• **Hit-stop 30–50 ms** sui colpi pesanti e guard break per un impatto *crunchy* 👊
 
-✅ Verifica headless Godot 4.8: **0 errori**!
-📦 Build Windows 64-bit (`TheSlaughterOut_Windows64_v1.9.zip`) in arrivo su GitHub Releases! 🚀
+🔜 Prossimo: **v1.11**!

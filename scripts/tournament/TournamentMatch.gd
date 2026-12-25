@@ -46,6 +46,19 @@ var _pending_ko_p1: bool = false
 var _pending_ko_p2: bool = false
 var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
+var _vfx_pool: VfxPool = null
+var _patto_overlay: ColorRect = null
+var _cam_return_blend: float = 0.0
+
+const JANKIE_CUT_PROFILES: Dictionary = {
+	"nastysean": {"fov": 34.0, "dist": 3.0, "height": 0.30, "side_sign": 1.0, "axis_bias": 1.10},
+	"sonny_sawjer": {"fov": 38.0, "dist": 3.4, "height": 0.20, "side_sign": -1.0, "axis_bias": 1.25},
+	"sansqlv": {"fov": 36.0, "dist": 3.1, "height": 0.35, "side_sign": 1.0, "axis_bias": 1.00},
+	"sansqlv_awakened": {"fov": 32.0, "dist": 2.8, "height": 0.40, "side_sign": -1.0, "axis_bias": 0.90},
+	"aledez": {"fov": 37.0, "dist": 3.3, "height": 0.15, "side_sign": 1.0, "axis_bias": 1.30},
+	"dazz": {"fov": 35.0, "dist": 2.9, "height": 0.28, "side_sign": -1.0, "axis_bias": 1.05},
+	"manuelito": {"fov": 33.0, "dist": 2.7, "height": 0.45, "side_sign": 1.0, "axis_bias": 0.85},
+}
 var _shake_strength: float = 0.0
 var _super_zoom_timer: float = 0.0
 var _cut_timer: float = 0.0
@@ -146,7 +159,13 @@ func _ready() -> void:
 		("Stanza Allenamento — %s" % p_id.to_upper()) if _is_training
 		else ("Torneo Shadow Slug — %s vs %s" % [p_id.to_upper(), e_id.to_upper()])
 	)
-	AudioManager.play_music("slug_lofi")
+	AudioManager.play_arena_music(_arena_id_cached)
+	_vfx_pool = VfxPool.new()
+	_vfx_pool.name = "VfxPool"
+	add_child(_vfx_pool)
+	_vfx_pool.initialize_pools()
+	_vfx_pool.prewarm_shaders()
+	_build_patto_overlay()
 	GameState.settings_changed.connect(_on_settings_changed)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
@@ -1123,6 +1142,22 @@ func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
 	rb.apply_torque_impulse(Vector3(randf_range(-4.0, 4.0), randf_range(-4.0, 4.0), randf_range(-4.0, 4.0)))
 	_dropped_weapons.append(rb)
 
+func _build_patto_overlay() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "PattoFilterLayer"
+	layer.layer = 4
+	add_child(layer)
+	_patto_overlay = ColorRect.new()
+	_patto_overlay.name = "PattoFilterOverlay"
+	_patto_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_patto_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/library/vfx/vfx_patto_bw_red.gdshader") as Shader
+	mat.set_shader_parameter("intensity", 0.92)
+	_patto_overlay.material = mat
+	_patto_overlay.visible = false
+	layer.add_child(_patto_overlay)
+
 func _on_substitution_triggered(actor: FighterActor) -> void:
 	var sub_col := Color("#5ce1ff")
 	match actor.fighter_id:
@@ -1139,6 +1174,12 @@ func _on_substitution_triggered(actor: FighterActor) -> void:
 	_spawn_burst(actor.global_position + Vector3(0, 1.0, 0), sub_col, 14)
 	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), sub_col, 2.5)
 	_flash_banner("SOSTITUZIONE!", 0.45)
+	if _vfx_pool != null:
+		_vfx_pool.emit_particles("smoke", actor.global_position + Vector3(0, 0.6, 0), sub_col)
+	AudioManager.play_sfx_3d(self, "switch", actor.global_position)
+	var sub_victim := _enemy_fighter if actor == _player_fighter else _player_fighter
+	if not _is_training:
+		trigger_camera_cut(actor, sub_victim, "substitution", 0.28)
 	if _is_training and actor == _player_fighter:
 		_mark_training_move_done("m15_substitution")
 
@@ -1146,7 +1187,9 @@ func _on_guard_broken(victim: FighterActor) -> void:
 	_spawn_burst(victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"), 16)
 	_spawn_popup(victim.global_position + Vector3(0, 0.5, 0), "GUARD BREAK!", Color("#ffb833"))
 	_shake_strength = maxf(_shake_strength, 0.35)
-	_hitstop_timer = 0.09
+	_hitstop_timer = 0.048
+	if _vfx_pool != null:
+		_vfx_pool.emit_particles("sparks", victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"))
 	_flash_banner("GUARD BREAK!", 0.65)
 	AudioManager.play_sfx("slam")
 
@@ -1155,7 +1198,7 @@ func _on_clash_occurred(_a: FighterActor, _b: FighterActor, midpoint: Vector3) -
 	_spawn_ring_vfx(midpoint, Color("#5ce1ff"), 2.8)
 	_spawn_popup(midpoint, "CLASH!", Color("#5ce1ff"))
 	_shake_strength = maxf(_shake_strength, 0.30)
-	_hitstop_timer = 0.08
+	_hitstop_timer = 0.032
 	_flash_banner("CLASH!", 0.50)
 	AudioManager.play_sfx("switch")
 
@@ -1275,7 +1318,7 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 	var is_heavy := base_dmg >= 110.0
 	var is_super := bool(mv.get("is_jankie_link", false)) or base_dmg >= 200.0
 	_shake_strength = maxf(_shake_strength, 0.46 if (is_finisher or is_super) else (0.22 if is_heavy else 0.10))
-	_hitstop_timer = 0.15 if (is_finisher or is_super) else (0.065 if is_heavy else 0.030)
+	_hitstop_timer = 0.050 if (is_finisher or is_super) else (0.040 if is_heavy else 0.032)
 
 	if attacker == _player_fighter:
 		_p_total_dmg_dealt += dmg
@@ -1299,6 +1342,11 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 			_spawn_popup(victim.global_position + Vector3(0, 0.35, 0), "%s!" % str(meta.get("label", applied_status)), meta.get("color", Color.YELLOW))
 		if is_heavy or is_finisher or is_super or str(mv.get("move_id", "")) == "m10_air_slam":
 			spawn_ground_impact_vfx(victim.global_position, 1.45 if (is_finisher or is_super) else 1.0)
+			if _vfx_pool != null:
+				_vfx_pool.emit_particles("sparks", pos, Color("#ffd27a"))
+				_vfx_pool.emit_particles("blood_dust" if GameState.gore_enabled else "smoke", pos, burst_col)
+				_vfx_pool.spawn_decal(Vector3(victim.global_position.x, 0.05, victim.global_position.z), burst_col.darkened(0.5), 0.8, 4.0)
+			AudioManager.play_sfx_3d(self, "hit", pos)
 
 	if attacker == _player_fighter or victim == _player_fighter:
 		var r_weak := 0.55 if (is_finisher or is_super) else (0.35 if is_heavy else 0.18)
@@ -1437,10 +1485,21 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	_cut_focus_victim = victim
 	_cut_kind = cut_kind
 	_cut_timer = maxf(0.15, duration)
+	_cam_return_blend = 0.0
 	if cut_kind == "ko":
 		_cut_camera.fov = 34.0
+		AudioManager.duck_bgm_temporarily(-14.0, 1.4)
+		AudioManager.play_announcer("ko")
 	elif cut_kind == "jankie_link":
-		_cut_camera.fov = 36.0
+		var prof: Dictionary = JANKIE_CUT_PROFILES.get(attacker.fighter_id if attacker != null else "", {})
+		_cut_camera.fov = float(prof.get("fov", 36.0))
+		AudioManager.duck_bgm_temporarily(-12.0, duration + 0.35)
+		AudioManager.play_announcer("jankie_link")
+		if attacker != null and attacker.fighter_id == "manuelito" and _patto_overlay != null:
+			_patto_overlay.visible = true
+			(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
+	elif cut_kind == "substitution":
+		_cut_camera.fov = 44.0
 	else:
 		_cut_camera.fov = 42.0
 	_update_cut_camera()
@@ -1450,6 +1509,11 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 func _end_camera_cut() -> void:
 	_cut_timer = 0.0
 	_cut_kind = ""
+	if _patto_overlay != null:
+		_patto_overlay.visible = false
+	if _cut_camera != null:
+		_cam_fov_smooth = _cut_camera.fov
+		_cam_return_blend = 1.0
 	_cut_focus_attacker = null
 	_cut_focus_victim = null
 	if _cut_camera != null:
@@ -1469,9 +1533,17 @@ func _update_cut_camera() -> void:
 	axis = axis.normalized()
 	var side := Vector3(-axis.z, 0.0, axis.x)
 	var focus := a_pos.lerp(v_pos, 0.55 if _cut_kind == "ko" else 0.35) + Vector3(0.0, 1.32, 0.0)
-	var dist := 2.7 if _cut_kind == "ko" else (3.1 if _cut_kind == "jankie_link" else 3.7)
+	var dist := 2.7 if _cut_kind == "ko" else (3.1 if _cut_kind == "jankie_link" else (3.6 if _cut_kind == "substitution" else 3.7))
 	var h := 0.18 if _cut_kind == "ko" else (0.25 if _cut_kind == "jankie_link" else 0.55)
-	var desired := focus + side * dist - axis * 1.15 + Vector3(0.0, h, 0.0)
+	var side_sign := 1.0
+	var axis_bias := 1.15
+	if _cut_kind == "jankie_link":
+		var prof: Dictionary = JANKIE_CUT_PROFILES.get(_cut_focus_attacker.fighter_id, {})
+		dist = float(prof.get("dist", dist))
+		h = float(prof.get("height", h))
+		side_sign = float(prof.get("side_sign", 1.0))
+		axis_bias = float(prof.get("axis_bias", 1.15))
+	var desired := focus + side * dist * side_sign - axis * axis_bias + Vector3(0.0, h, 0.0)
 	var world := get_world_3d()
 	if world != null and world.direct_space_state != null:
 		var q := PhysicsRayQueryParameters3D.create(focus, desired, CollisionLayers.CAMERA_MASK)
@@ -1561,6 +1633,8 @@ func _update_tournament_camera(delta: float) -> void:
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
 
+	if _cam_return_blend > 0.0:
+		_cam_return_blend = maxf(0.0, _cam_return_blend - delta * 2.5)
 	if _cut_timer > 0.0:
 		_cut_timer -= delta
 		if _cut_timer <= 0.0:
