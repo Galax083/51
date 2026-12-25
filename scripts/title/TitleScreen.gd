@@ -52,6 +52,8 @@ var _selected_roster_id: String = "nastysean"
 var _selected_form_id: String = ""
 var _selected_opponent_id: String = "sonny_sawjer"
 var _selected_arena_id: String = "owl_cave_arena"
+var _selected_best_of: int = 3
+var _selected_dummy_mode: String = "stand"
 var _card_tex_cache: Dictionary = {}
 
 # Overlay di caricamento asincrono arena
@@ -565,7 +567,7 @@ func _close_modal() -> void:
 		_modal_backdrop.visible = false
 	_modal_layer.visible = false
 
-func _start_tournament_match() -> void:
+func _start_tournament_match(mode: String = "match") -> void:
 	var p_id := _selected_roster_id
 	if not GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(p_id):
 		p_id = "nastysean"
@@ -582,15 +584,21 @@ func _start_tournament_match() -> void:
 		"form_id": _selected_form_id,
 		"opponent_id": opp_id,
 		"arena_id": _selected_arena_id,
+		"mode": mode,
+		"best_of": _selected_best_of,
+		"dummy_mode": _selected_dummy_mode,
 	}
 	var err := request_async_scene_load(TOURNAMENT_SCENE_PATH)
 	if err != OK:
 		_open_beta_locked_modal("Errore Avvio Match", "Impossibile avviare il caricamento asincrono dell'arena (codice %d)." % err)
 
+func _start_training_room() -> void:
+	_start_tournament_match("training")
+
 func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
 	_clear_modal_body()
 	_show_modal(title_text + " — BLOCCATO IN BETA")
-	var tag := UiThemeFactory.make_status_pill("PERIMETRO BETA v1.5", UiThemeFactory.COL_CYAN)
+	var tag := UiThemeFactory.make_status_pill("PERIMETRO BETA v1.6", UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(tag)
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -604,7 +612,7 @@ func _open_locked_room_modal() -> void:
 	var warn := Label.new()
 	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
-	warn.text = "ERRORE 0x00RED: \"...I gufi non sono ciò che sembrano. Il nastro gira al contrario...\"\n\n[Stanza Chiusa] è sigillata nella Beta v1.5."
+	warn.text = "ERRORE 0x00RED: \"...I gufi non sono ciò che sembrano. Il nastro gira al contrario...\"\n\n[Stanza Chiusa] è sigillata nella Beta v1.6."
 	_modal_body.add_child(warn)
 
 func _open_id_me_modal() -> void:
@@ -1059,11 +1067,14 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_modal_body.add_child(tabs)
 	for t in [
 		{"id": "roster", "label": "Roster Beta (7)"},
+		{"id": "training", "label": "04 Stanza Allenamento"},
 		{"id": "arenas", "label": "Arene Ufficiali"},
 	]:
 		var tid := str(t["id"])
 		var b := Button.new()
 		b.text = str(t["label"])
+		if active_tab == tid:
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN if tid == "training" else UiThemeFactory.COL_ACCENT, Color(0.08, 0.24, 0.30, 0.85), 1))
 		b.pressed.connect(func():
 			AudioManager.play_sfx("ui_beep")
 			_open_tournament_modal(tid)
@@ -1078,6 +1089,101 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.text = "%s — %s\n%s" % [a["name"], a["subtitle"], a["lore"]]
 			card.add_child(l)
+		return
+
+	if active_tab == "training":
+		var tr_card := PanelContainer.new()
+		tr_card.name = "TrainingSetupCard"
+		tr_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
+		_modal_body.add_child(tr_card)
+		var tr_vb := VBoxContainer.new()
+		tr_vb.add_theme_constant_override("separation", 10)
+		tr_card.add_child(tr_vb)
+
+		var tr_hdr := Label.new()
+		tr_hdr.text = "04 STANZA DELL'ALLENAMENTO — LAB COMBAT & 15 MOSSE"
+		tr_hdr.add_theme_font_size_override("font_size", 16)
+		tr_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		tr_vb.add_child(tr_hdr)
+
+		var tr_desc := Label.new()
+		tr_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tr_desc.text = "Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ([Backspace]), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse."
+		tr_vb.add_child(tr_desc)
+
+		var tr_row := HFlowContainer.new()
+		tr_row.add_theme_constant_override("h_separation", 12)
+		tr_row.add_theme_constant_override("v_separation", 8)
+		tr_vb.add_child(tr_row)
+
+		var tp_opt := OptionButton.new()
+		var tp_idx := 0
+		for i in range(GameDatabase.ROSTER_ORDER.size()):
+			var cid := GameDatabase.ROSTER_ORDER[i]
+			tp_opt.add_item("P1: %s" % str(GameDatabase.get_fighter_profile(cid).get("name", cid)), i)
+			if cid == _selected_roster_id:
+				tp_idx = i
+		tp_opt.selected = tp_idx
+		tp_opt.item_selected.connect(func(idx: int):
+			_selected_roster_id = GameDatabase.ROSTER_ORDER[idx]
+			_selected_form_id = ""
+		)
+		tr_row.add_child(tp_opt)
+
+		var td_opt := OptionButton.new()
+		var td_idx := 0
+		for i in range(GameDatabase.TOURNAMENT_OPPONENTS.size()):
+			var op: Dictionary = GameDatabase.TOURNAMENT_OPPONENTS[i]
+			td_opt.add_item("Dummy: %s" % str(op["name"]), i)
+			if str(op["id"]) == _selected_opponent_id:
+				td_idx = i
+		td_opt.selected = td_idx
+		td_opt.item_selected.connect(func(idx: int):
+			_selected_opponent_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx]["id"])
+		)
+		tr_row.add_child(td_opt)
+
+		var dm_defs := [
+			{"id": "stand", "label": "Fermo"},
+			{"id": "block", "label": "Parata"},
+			{"id": "counter", "label": "Contrattacca"},
+			{"id": "cpu", "label": "CPU"},
+		]
+		var dm_opt := OptionButton.new()
+		var dm_idx := 0
+		for i in range(dm_defs.size()):
+			dm_opt.add_item("Comportamento: %s" % str(dm_defs[i]["label"]), i)
+			if str(dm_defs[i]["id"]) == _selected_dummy_mode:
+				dm_idx = i
+		dm_opt.selected = dm_idx
+		dm_opt.item_selected.connect(func(idx: int):
+			_selected_dummy_mode = str(dm_defs[idx]["id"])
+		)
+		tr_row.add_child(dm_opt)
+
+		var ta_opt := OptionButton.new()
+		var ta_idx := 0
+		for i in range(GameDatabase.ARENAS.size()):
+			var ar: Dictionary = GameDatabase.ARENAS[i]
+			ta_opt.add_item("Arena: %s" % str(ar["name"]), i)
+			if str(ar["id"]) == _selected_arena_id:
+				ta_idx = i
+		ta_opt.selected = ta_idx
+		ta_opt.item_selected.connect(func(idx: int):
+			_selected_arena_id = str(GameDatabase.ARENAS[idx]["id"])
+		)
+		tr_row.add_child(ta_opt)
+
+		var go_tr := Button.new()
+		go_tr.name = "StartTrainingModalButton"
+		go_tr.text = "🎯  AVVIA STANZA ALLENAMENTO (04)"
+		go_tr.custom_minimum_size = Vector2(0, 44)
+		go_tr.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), 2))
+		go_tr.pressed.connect(func():
+			AudioManager.play_sfx("ui_select")
+			_start_training_room()
+		)
+		tr_vb.add_child(go_tr)
 		return
 
 	var slot_row := HFlowContainer.new()
@@ -1101,9 +1207,10 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		slot_row.add_child(btn)
 
 	var sel := GameDatabase.get_character(_selected_roster_id)
-	var match_box := HBoxContainer.new()
+	var match_box := HFlowContainer.new()
 	match_box.name = "TournamentLaunchBar"
-	match_box.add_theme_constant_override("separation", 10)
+	match_box.add_theme_constant_override("h_separation", 10)
+	match_box.add_theme_constant_override("v_separation", 6)
 	_modal_body.add_child(match_box)
 
 	var opp_lbl := Label.new()
@@ -1140,15 +1247,35 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	)
 	match_box.add_child(ar_opt)
 
+	var bo_opt := OptionButton.new()
+	bo_opt.name = "BestOfSelect"
+	bo_opt.add_item("Best of 3 (2 Round)", 0)
+	bo_opt.add_item("Best of 5 (3 Round)", 1)
+	bo_opt.selected = 1 if _selected_best_of == 5 else 0
+	bo_opt.item_selected.connect(func(idx: int):
+		_selected_best_of = 5 if idx == 1 else 3
+	)
+	match_box.add_child(bo_opt)
+
 	var fight_btn := Button.new()
 	fight_btn.name = "StartTournamentButton"
 	fight_btn.text = "⚔  AVVIA SCONTRO 1v1"
 	fight_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
 	fight_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_select")
-		_start_tournament_match()
+		_start_tournament_match("match")
 	)
 	match_box.add_child(fight_btn)
+
+	var train_btn := Button.new()
+	train_btn.name = "StartTrainingButton"
+	train_btn.text = "🎯  ALLENAMENTO 04"
+	train_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.94), 1))
+	train_btn.pressed.connect(func():
+		AudioManager.play_sfx("ui_select")
+		_start_training_room()
+	)
+	match_box.add_child(train_btn)
 
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)

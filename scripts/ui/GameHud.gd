@@ -50,7 +50,7 @@ func _ready() -> void:
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	GameState.combo_points_changed.connect(_on_combo_points_changed)
 	_refresh_device_ui()
-	set_process(true)
+	set_process(false)
 
 func _on_input_device_changed(_dev: String) -> void:
 	_refresh_device_ui()
@@ -80,14 +80,17 @@ func _refresh_device_ui() -> void:
 			show_help()
 
 func _process(delta: float) -> void:
-	if _toast_timer > 0.0:
-		_toast_timer -= delta
-		if _toast_timer <= 0.0:
-			_toast_label.visible = false
-			if _toast_label.has_meta("island_panel"):
-				var ip: PanelContainer = _toast_label.get_meta("island_panel")
-				if is_instance_valid(ip):
-					ip.visible = false
+	if _toast_timer <= 0.0:
+		set_process(false)
+		return
+	_toast_timer -= delta
+	if _toast_timer <= 0.0:
+		_toast_label.visible = false
+		if _toast_label.has_meta("island_panel"):
+			var ip: PanelContainer = _toast_label.get_meta("island_panel")
+			if is_instance_valid(ip):
+				ip.visible = false
+		set_process(false)
 
 func is_blocking_input() -> bool:
 	return _dialogue_panel.visible or _overlay_layer.visible
@@ -405,6 +408,7 @@ func show_toast(text: String, duration: float = 2.6) -> void:
 				var tw := create_tween()
 				tw.tween_property(ip, "scale", Vector2.ONE, 0.16)
 	_toast_timer = duration
+	set_process(true)
 
 func show_combo(count: int, finisher_text: String = "") -> void:
 	if count <= 0 and finisher_text.is_empty():

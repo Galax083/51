@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="InputGlyphSet" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/InputGlyphSet.gd" id="1_6fifc"]
+
+[resource]
+script = ExtResource("1_6fifc")
+glyphs = {
+"ATK1": "[LMB]",
+"ATK2": "[RMB]",
+"ATK3": "[F / M4]",
+"ATK4": "[E / M5]",
+"AUTO_CAM": "[T]",
+"BACK": "[S / ↓]",
+"BLOCK": "[Q]",
+"CAM_HOLD": "[Alt SX / MMB + Mouse]",
+"CAM_ROT": "[Alt SX / MMB + Mouse]",
+"DASH": "[Shift SX]",
+"DEVICE_LABEL": "TASTIERA / MOUSE",
+"FWD": "[W / ↑]",
+"GRAB": "[G / LMB+RMB]",
+"HEAVY": "[RMB]",
+"HELP": "[H]",
+"HOLD": "(Tieni)",
+"INTERACT": "[E]",
+"JANKIE_LINK": "[E / M5]",
+"JUMP": "[Spazio]",
+"LIGHT": "[LMB]",
+"MOVE": "[WASD]",
+"MOVELIST": "[Tab / V]",
+"PAUSE": "[Esc]",
+"SPECIAL": "[E / M5]",
+"SUBSTITUTION": "[F / M4]",
+"SUPER": "[E / M5 / RAGE 100%]",
+"SWITCH_NEXT": "[Q]",
+"TRANSFORM": "[R]"
+}

@@ -28,21 +28,21 @@ Root Folder ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`
 | `UrlDiscordUpdate.txt` | `text/plain` | `2026-12-25T01:25:44.788Z` | `1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p` | **RISERVATO** (solo `/tmp` runtime) |
 | `📋 Info & Panoramica Generale` | `document` | `2026-12-24T14:20:41.457Z` | `10eT_p9jnuPcGFwDWy8dPxPSnNict5GsuiAagbhi6lDM` | Overview progetto |
 
-## Roadmap Versioni (`Preview/` + `Versioni/` ID `1t8qcL5TZjNYYfB64PcrwKjb0I2G88PXO`)
+## Roadmap Versioni (`Preview/` ID `1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB` — ospita `v1.1`–`v1.11`; `Versioni/` risulta vuota)
 | Documento | Cartella | ModifiedTime | ID | Stato |
 | :--- | :--- | :--- | :--- | :--- |
 | `Bug e Miglioramenti Videogioco` | `Preview/` | `2026-12-24T16:32:32.010Z` | `1OfRzxnf-LWfAa_8YbMmORrBp4FKf6om1MvdkZV_xx9A` | Chiuso |
 | `Bug e Miglioramenti Videogioco v1.1` | `Preview/` | `2026-12-24T23:47:00.664Z` | `1Xd93YAv5kFGZIIwUanpuNwd0-LIqgc8RWNXvQ50k13M` | Chiuso |
 | `Bug e Miglioramenti Videogioco v1.2` | `Preview/` | `2026-12-25T01:56:22.745Z` | `1kgQ1cYnfP4IBZG-ADZSdiUAnh7YrVa2JMVNdiP7AbOI` | Chiuso (`919bb76`) |
 | `Bug e Miglioramenti Videogioco v1.3` | `Preview/` | `2026-12-25T01:56:23.119Z` | `1C3n60od1BcyJ_TaAYLNq1tZm6Cp7lsBr7Ce-QDUn4G4` | Chiuso (verificato `0 errori`) |
-| `Bug e Miglioramenti Videogioco v1.4` | `Versioni/` | `2026-12-25T01:56:23.543Z` | `10ZhDPF8QMlBPo0Bty_vdkDjb0WTAQoBuCv1nHuh68ho` | Chiuso (verificato `0 errori`) |
-| `Bug e Miglioramenti Videogioco v1.5` | `Versioni/` | `2026-12-25T01:56:23.693Z` | `1-ccZvCwe1c7KpRPnGBJ7x5fOTTsdMEwaEeBDbWELqRQ` | Chiuso (verificato `0 errori`) |
-| `Bug e Miglioramenti Videogioco v1.6` | `Versioni/` | `2026-12-25T01:56:24.188Z` | `1KEkf49_Hhy_cUWPsnIWA0OEuCzq4PD2j7m43-eN4MDM` | **Prossimo** |
-| `Bug e Miglioramenti Videogioco v1.7` | `Versioni/` | `2026-12-25T01:56:36.974Z` | `1lhz0PjtEci8PRwDOMGlTi_uN5hAJSx1MWX1M-mZkdSc` | In coda |
-| `Bug e Miglioramenti Videogioco v1.8` | `Versioni/` | `2026-12-25T01:56:37.404Z` | `1BYBrLZeiQqI2UE1EXNIU2bZqvFrgpqYcDd7nO2CNKXg` | In coda |
-| `Bug e Miglioramenti Videogioco v1.9` | `Versioni/` | `2026-12-25T01:56:37.434Z` | `1Z6aiGb8xQ0AWLJADbtQofql-gWseMw90ryuiK5VBPzg` | In coda |
-| `Bug e Miglioramenti Videogioco v1.10` | `Versioni/` | `2026-12-25T01:56:37.816Z` | `1Waq3rXE3kg0sPmwRbrTyDxiyXrBOe-SJqIrEoj56P9o` | In coda |
-| `Bug e Miglioramenti Videogioco v1.11` | `Versioni/` | `2026-12-25T01:56:38.286Z` | `1xeVY4Ub5CEEJBC6Gk_nNjtyKBjt-209XJpyQ93bAJ1o` | In coda |
+| `Bug e Miglioramenti Videogioco v1.4` | `Preview/` | `2026-12-25T01:56:23.543Z` | `10ZhDPF8QMlBPo0Bty_vdkDjb0WTAQoBuCv1nHuh68ho` | Chiuso (verificato `0 errori`) |
+| `Bug e Miglioramenti Videogioco v1.5` | `Preview/` | `2026-12-25T01:56:23.693Z` | `1-ccZvCwe1c7KpRPnGBJ7x5fOTTsdMEwaEeBDbWELqRQ` | Chiuso (verificato `0 errori`) |
+| `Bug e Miglioramenti Videogioco v1.6` | `Preview/` | `2026-12-25T01:56:24.188Z` | `1KEkf49_Hhy_cUWPsnIWA0OEuCzq4PD2j7m43-eN4MDM` | Chiuso (verificato `0 errori`) |
+| `Bug e Miglioramenti Videogioco v1.7` | `Preview/` | `2026-12-25T01:56:36.974Z` | `1lhz0PjtEci8PRwDOMGlTi_uN5hAJSx1MWX1M-mZkdSc` | **Prossimo** |
+| `Bug e Miglioramenti Videogioco v1.8` | `Preview/` | `2026-12-25T01:56:37.404Z` | `1BYBrLZeiQqI2UE1EXNIU2bZqvFrgpqYcDd7nO2CNKXg` | In coda |
+| `Bug e Miglioramenti Videogioco v1.9` | `Preview/` | `2026-12-25T01:56:37.434Z` | `1Z6aiGb8xQ0AWLJADbtQofql-gWseMw90ryuiK5VBPzg` | In coda |
+| `Bug e Miglioramenti Videogioco v1.10` | `Preview/` | `2026-12-25T01:56:37.816Z` | `1Waq3rXE3kg0sPmwRbrTyDxiyXrBOe-SJqIrEoj56P9o` | In coda |
+| `Bug e Miglioramenti Videogioco v1.11` | `Preview/` | `2026-12-25T01:56:38.286Z` | `1xeVY4Ub5CEEJBC6Gk_nNjtyKBjt-209XJpyQ93bAJ1o` | In coda |
 
 ## `03 Antico Torneo ShadowSlug/` (`1zj59pmDeSywWSEDIMzk3ygUZYxIWxlBJ`)
 - `📋 Info & Panoramica (Antico Torneo ShadowSlug)`: `135u_fHat1EiuBYOKMvMwEW4xPpjQT32Gw9q7pmFeAYY`

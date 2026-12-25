@@ -1,12 +1,22 @@
 extends Node3D
 
-## Controller principale degli scontri 1v1 nell'Antico Torneo Shadow Slug (v0.6 unificata).
-## Combina: 4 pulsanti + combo, Presa (G / J+K), Super/Rage (L+U), raggi beam,
-## trappole runiche, fruste pull, raffiche, VS Splash Owl Cave, HUD a segmenti,
-## 3 modalità camera ([T]), drop fisico dell'arma al K.O. e Lista Mosse [V] adattativa.
+## Controller principale degli scontri 1v1 e Stanza dell'Allenamento (04) — v1.6:
+##  - HUD Dark Glass Industrial responsive (MarginContainer, zero taglio/duplicazione Player 2)
+##  - Glifi dinamici InputGlyphSet (.tres) aggiornati live su input_device_changed
+##  - Round State Machine: vs_intro -> intro -> fight -> ko_slowmo -> round_end -> match_end
+##  - Slow-Motion + Zoom Camera al K.O., Double K.O., Time Over, Best of 3 / Best of 5
+##  - Riepilogo match e Rivincita Istantanea in RAM (zero reload scena)
+##  - Stanza dell'Allenamento (04): dummy (Fermo/Parata/Contrattacca/CPU), reset rapido,
+##    toggle Hitbox/Hurtbox 3D, swap fighter/dummy e checklist live delle 15 mosse.
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
 const CAM_MODE_NAMES := ["STORM AUTO-CAM", "CLASSICA 2.5D", "SPALLA P1"]
+const DUMMY_MODES := [
+	{"id": "stand", "label": "Fermo"},
+	{"id": "block", "label": "Parata"},
+	{"id": "counter", "label": "Contrattacca"},
+	{"id": "cpu", "label": "CPU"},
+]
 
 var _env: Environment
 var _cam_pivot: Node3D
@@ -17,13 +27,21 @@ var _player_fighter: FighterActor
 var _enemy_fighter: FighterActor
 var _bounds_radius: float = 8.8
 var _arena_name_cached: String = "ARENA"
+var _arena_id_cached: String = "owl_cave_arena"
 
+# Match config & Round State Machine
+var _is_training: bool = false
+var _best_of: int = 3
+var _rounds_to_win: int = 2
 var _p_rounds: int = 0
 var _e_rounds: int = 0
 var _round_num: int = 1
 var _round_timer: float = 99.0
-var _phase: String = "intro"
-var _phase_timer: float = 1.6
+var _phase: String = "vs_intro"
+var _phase_timer: float = 0.65
+var _ko_slowmo_timer: float = 0.0
+var _pending_ko_p1: bool = false
+var _pending_ko_p2: bool = false
 var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _shake_strength: float = 0.0
@@ -46,6 +64,20 @@ var _traps: Array[Dictionary] = []
 var _popups: Array[Dictionary] = []
 var _dropped_weapons: Array[RigidBody3D] = []
 
+# Match telemetry (for Combo/Damage HUD & End Summary)
+var _p_combo_hits: int = 0
+var _p_combo_damage: float = 0.0
+var _p_combo_display_timer: float = 0.0
+var _p_total_dmg_dealt: float = 0.0
+var _e_total_dmg_dealt: float = 0.0
+var _p_max_combo: int = 0
+var _match_elapsed: float = 0.0
+
+# HUD refs
+var _p_card: PanelContainer
+var _e_card: PanelContainer
+var _p_portrait_slot: Control
+var _e_portrait_slot: Control
 var _p_hp_bar: UiThemeFactory.SegmentedBar
 var _e_hp_bar: UiThemeFactory.SegmentedBar
 var _p_hp_lbl: Label
@@ -62,35 +94,62 @@ var _p_status_lbl: Label
 var _e_status_lbl: Label
 var _p_move_lbl: Label
 var _p_chain_lbl: Label
+var _round_pill_lbl: Label
+var _device_pill_lbl: Label
 var _cam_mode_lbl: Label
 var _controls_bar: Label
 var _timer_lbl: Label
 var _banner_lbl: Label
+var _combo_panel: PanelContainer
 var _combo_lbl: Label
+var _combo_dmg_lbl: Label
+var _combo_tween: Tween
 var _movelist_panel: PanelContainer
 var _movelist_body: Label
 var _end_panel: PanelContainer
 var _end_title: Label
+var _end_summary_lbl: Label
 var _last_round_sec: int = -1
+
+# Training Room (04) state & UI
+var _training_panel: PanelContainer
+var _training_checklist_panel: PanelContainer
+var _training_checklist_hdr: Label
+var _training_checklist_box: VBoxContainer
+var _training_move_labels: Dictionary = {}
+var _completed_moves: Dictionary = {}
+var _debug_boxes_enabled: bool = false
+var _training_auto_regen: bool = true
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 func _on_input_device_changed(_d: String) -> void:
 	_refresh_controls_and_movelist()
 
 func _ready() -> void:
+	Engine.time_scale = 1.0
 	var match_cfg := GameState.pending_match
 	var p_id := str(match_cfg.get("player_id", "nastysean"))
 	var p_form := str(match_cfg.get("form_id", ""))
 	var e_id := str(match_cfg.get("opponent_id", "sonny_sawjer"))
-	var arena_id := str(match_cfg.get("arena_id", "owl_cave_arena"))
+	_arena_id_cached = str(match_cfg.get("arena_id", "owl_cave_arena"))
+	_is_training = (str(match_cfg.get("mode", "match")) == "training")
+	_best_of = 5 if int(match_cfg.get("best_of", 3)) == 5 else 3
+	_rounds_to_win = (_best_of / 2) + 1
+	var initial_dummy_mode := str(match_cfg.get("dummy_mode", "stand"))
 
 	RenderPipeline2026.configure_viewport(get_viewport())
-	SteamManager.set_rich_presence("Torneo Shadow Slug — %s vs %s" % [p_id.to_upper(), e_id.to_upper()])
+	SteamManager.set_rich_presence(
+		("Stanza Allenamento — %s" % p_id.to_upper()) if _is_training
+		else ("Torneo Shadow Slug — %s vs %s" % [p_id.to_upper(), e_id.to_upper()])
+	)
 	AudioManager.play_music("slug_lofi")
 	GameState.settings_changed.connect(_on_settings_changed)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 
-	var arena_data := ArenaBuilder.build_arena(arena_id)
+	var arena_data := ArenaBuilder.build_arena(_arena_id_cached)
 	add_child(arena_data["root"])
 	_env = arena_data["env"]
 	var we := WorldEnvironment.new()
@@ -144,44 +203,70 @@ func _ready() -> void:
 	_player_fighter.opponent = _enemy_fighter
 	_enemy_fighter.opponent = _player_fighter
 
-	_player_fighter.hp_changed.connect(func(hp_v: float, mx: float):
-		_p_hp_bar.ratio = hp_v / maxf(1.0, mx)
-		if _p_hp_lbl: _p_hp_lbl.text = "%d / %d HP" % [int(roundf(hp_v)), int(roundf(mx))]
-	)
-	_player_fighter.sp_changed.connect(func(sp_v: float, mx: float): _p_sp_bar.ratio = sp_v / maxf(1.0, mx))
-	_player_fighter.jp_changed.connect(func(jp_v: float, mx: float): _p_jp_bar.ratio = jp_v / maxf(1.0, mx))
-	_player_fighter.sub_cd_changed.connect(func(r: float):
-		if _p_sub_lbl:
-			_p_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
-			_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if r >= 0.99 else UiThemeFactory.COL_MUTED)
-	)
-	_player_fighter.combo_sequence_changed.connect(func(txt: String): _p_chain_lbl.text = txt)
-	_player_fighter.statuses_changed.connect(func(st: Array): _update_status_label(_p_status_lbl, st))
-	_player_fighter.form_changed.connect(func(_fl: String):
-		_update_name_labels()
-		_refresh_movelist_text()
-		_flash_banner("%s!" % _player_fighter.get_form_label(), 0.7)
-	)
-	_connect_fighter_vfx(_player_fighter)
+	_connect_fighter_signals(_player_fighter, false)
+	_connect_fighter_signals(_enemy_fighter, true)
 
-	_enemy_fighter.hp_changed.connect(func(hp_v: float, mx: float):
-		_e_hp_bar.ratio = hp_v / maxf(1.0, mx)
-		if _e_hp_lbl: _e_hp_lbl.text = "%d / %d HP" % [int(roundf(hp_v)), int(roundf(mx))]
-	)
-	_enemy_fighter.sp_changed.connect(func(sp_v: float, mx: float): _e_sp_bar.ratio = sp_v / maxf(1.0, mx))
-	_enemy_fighter.jp_changed.connect(func(jp_v: float, mx: float): _e_jp_bar.ratio = jp_v / maxf(1.0, mx))
-	_enemy_fighter.sub_cd_changed.connect(func(r: float):
-		if _e_sub_lbl:
-			_e_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
-			_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if r >= 0.99 else UiThemeFactory.COL_MUTED)
-	)
-	_enemy_fighter.statuses_changed.connect(func(st: Array): _update_status_label(_e_status_lbl, st))
-	_enemy_fighter.form_changed.connect(func(_fl: String): _update_name_labels())
-	_connect_fighter_vfx(_enemy_fighter)
+	if _is_training:
+		_player_fighter.training_mode = true
+		_player_fighter.training_auto_regen = _training_auto_regen
+		_enemy_fighter.training_mode = true
+		_enemy_fighter.training_auto_regen = _training_auto_regen
+		_enemy_fighter.set_training_dummy_mode(initial_dummy_mode)
 
-	_build_hud(arena_id)
+	_build_hud(_arena_id_cached)
 	_refresh_controls_and_movelist()
-	_start_round()
+	if _is_training:
+		_rebuild_training_checklist()
+		reset_training_state()
+	else:
+		_start_round()
+
+func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
+	if not is_enemy:
+		f.hp_changed.connect(func(hp_v: float, mx: float):
+			if _p_hp_bar: _p_hp_bar.ratio = hp_v / maxf(1.0, mx)
+			if _p_hp_lbl: _p_hp_lbl.text = "%d / %d HP" % [int(roundf(hp_v)), int(roundf(mx))]
+		)
+		f.sp_changed.connect(func(sp_v: float, mx: float):
+			if _p_sp_bar: _p_sp_bar.ratio = sp_v / maxf(1.0, mx)
+		)
+		f.jp_changed.connect(func(jp_v: float, mx: float):
+			if _p_jp_bar: _p_jp_bar.ratio = jp_v / maxf(1.0, mx)
+		)
+		f.sub_cd_changed.connect(func(r: float):
+			if _p_sub_lbl:
+				_p_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
+				_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if r >= 0.99 else UiThemeFactory.COL_MUTED)
+		)
+		f.combo_sequence_changed.connect(func(txt: String):
+			if _p_chain_lbl: _p_chain_lbl.text = txt
+		)
+		f.statuses_changed.connect(func(st: Array): _update_status_label(_p_status_lbl, st))
+		f.form_changed.connect(func(_fl: String):
+			_update_name_labels()
+			_refresh_movelist_text()
+			_flash_banner("%s!" % f.get_form_label(), 0.7)
+		)
+	else:
+		f.hp_changed.connect(func(hp_v: float, mx: float):
+			if _e_hp_bar: _e_hp_bar.ratio = hp_v / maxf(1.0, mx)
+			if _e_hp_lbl: _e_hp_lbl.text = "%d / %d HP" % [int(roundf(hp_v)), int(roundf(mx))]
+		)
+		f.sp_changed.connect(func(sp_v: float, mx: float):
+			if _e_sp_bar: _e_sp_bar.ratio = sp_v / maxf(1.0, mx)
+		)
+		f.jp_changed.connect(func(jp_v: float, mx: float):
+			if _e_jp_bar: _e_jp_bar.ratio = jp_v / maxf(1.0, mx)
+		)
+		f.sub_cd_changed.connect(func(r: float):
+			if _e_sub_lbl:
+				_e_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
+				_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if r >= 0.99 else UiThemeFactory.COL_MUTED)
+		)
+		f.statuses_changed.connect(func(st: Array): _update_status_label(_e_status_lbl, st))
+		f.form_changed.connect(func(_fl: String): _update_name_labels())
+
+	_connect_fighter_vfx(f)
 
 func _connect_fighter_vfx(f: FighterActor) -> void:
 	f.move_triggered.connect(_on_move_triggered)
@@ -220,31 +305,67 @@ func _build_hud(arena_id: String) -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(root)
 
-	var top := HBoxContainer.new()
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 24
-	top.offset_right = -24
-	top.offset_top = 16
-	top.offset_bottom = 128
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_constant_override("separation", 14)
-	root.add_child(top)
+	# Responsive MarginContainer wrapper (zero clipping/duplication on Player 2)
+	var safe_margin := MarginContainer.new()
+	safe_margin.name = "HudSafeMargin"
+	safe_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	safe_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	safe_margin.add_theme_constant_override("margin_left", 18)
+	safe_margin.add_theme_constant_override("margin_right", 18)
+	safe_margin.add_theme_constant_override("margin_top", 12)
+	safe_margin.add_theme_constant_override("margin_bottom", 12)
+	root.add_child(safe_margin)
 
-	var p_card := PanelContainer.new()
-	p_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p_card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
-	top.add_child(p_card)
-	UiThemeFactory.add_corner_brackets(p_card, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
+	var hud_vbox := VBoxContainer.new()
+	hud_vbox.name = "HudRootLayout"
+	hud_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_vbox.add_theme_constant_override("separation", 8)
+	safe_margin.add_child(hud_vbox)
+
+	# Top row: P1 Card | Center Island | P2 Card
+	var top := HBoxContainer.new()
+	top.name = "TopHudBar"
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 12)
+	hud_vbox.add_child(top)
+
+	# --- P1 DARK GLASS CARD ---
+	_p_card = PanelContainer.new()
+	_p_card.name = "P1HudCard"
+	_p_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_p_card.size_flags_stretch_ratio = 1.0
+	_p_card.custom_minimum_size = Vector2(280, 0)
+	_p_card.clip_contents = false
+	_p_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_p_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	UiThemeFactory.attach_glass_blur_backdrop(_p_card, Color(0.032, 0.048, 0.068, 0.70), 2.4)
+	top.add_child(_p_card)
+
+	var p_row := HBoxContainer.new()
+	p_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_row.add_theme_constant_override("separation", 10)
+	_p_card.add_child(p_row)
+
+	_p_portrait_slot = Control.new()
+	_p_portrait_slot.custom_minimum_size = Vector2(54, 54)
+	_p_portrait_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_p_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_row.add_child(_p_portrait_slot)
 
 	var p_col := VBoxContainer.new()
 	p_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p_col.add_theme_constant_override("separation", 5)
-	p_card.add_child(p_col)
+	p_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_col.add_theme_constant_override("separation", 4)
+	p_row.add_child(p_col)
+
 	var p_head_row := HBoxContainer.new()
+	p_head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_head_row.add_theme_constant_override("separation", 8)
 	p_col.add_child(p_head_row)
 	_p_info_lbl = Label.new()
 	_p_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_p_info_lbl.add_theme_font_size_override("font_size", 14)
+	_p_info_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_p_info_lbl.add_theme_font_size_override("font_size", 13)
 	_p_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	p_head_row.add_child(_p_info_lbl)
 	_p_hp_lbl = Label.new()
@@ -253,19 +374,22 @@ func _build_hud(arena_id: String) -> void:
 	_p_hp_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	p_head_row.add_child(_p_hp_lbl)
 
-	_p_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_ACCENT, Vector2(0, 20))
+	_p_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_ACCENT, Vector2(0, 18))
+	_p_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_p_hp_bar.ratio = 1.0
 	p_col.add_child(_p_hp_bar)
 
 	var p_sub := HBoxContainer.new()
-	p_sub.add_theme_constant_override("separation", 8)
+	p_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_sub.add_theme_constant_override("separation", 6)
 	p_col.add_child(p_sub)
 	var sp_tag := Label.new()
 	sp_tag.text = "SP"
 	sp_tag.add_theme_font_size_override("font_size", 10)
 	sp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	p_sub.add_child(sp_tag)
-	_p_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(106, 9))
+	_p_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(48, 9))
+	_p_sp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_p_sp_bar.ratio = 0.0
 	p_sub.add_child(_p_sp_bar)
 	var jp_tag := Label.new()
@@ -273,7 +397,8 @@ func _build_hud(arena_id: String) -> void:
 	jp_tag.add_theme_font_size_override("font_size", 10)
 	jp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	p_sub.add_child(jp_tag)
-	_p_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(106, 9))
+	_p_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(48, 9))
+	_p_jp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_p_jp_bar.ratio = 0.0
 	p_sub.add_child(_p_jp_bar)
 	_p_sub_lbl = Label.new()
@@ -283,40 +408,71 @@ func _build_hud(arena_id: String) -> void:
 	p_sub.add_child(_p_sub_lbl)
 
 	_p_status_lbl = Label.new()
-	_p_status_lbl.add_theme_font_size_override("font_size", 11)
+	_p_status_lbl.add_theme_font_size_override("font_size", 10)
 	_p_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	p_col.add_child(_p_status_lbl)
 
+	# --- CENTER MATCH ISLAND ---
 	var mid_panel := PanelContainer.new()
-	mid_panel.custom_minimum_size = Vector2(148, 0)
+	mid_panel.name = "CenterMatchIsland"
+	mid_panel.custom_minimum_size = Vector2(142, 0)
 	mid_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mid_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_ACCENT))
+	mid_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.025, 0.036, 0.052, 0.90), 1))
+	UiThemeFactory.attach_glass_blur_backdrop(mid_panel, Color(0.02, 0.03, 0.045, 0.78), 2.8)
 	top.add_child(mid_panel)
 	var mid_col := VBoxContainer.new()
+	mid_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid_col.add_theme_constant_override("separation", 1)
 	mid_panel.add_child(mid_col)
+	_round_pill_lbl = Label.new()
+	_round_pill_lbl.text = "TRAINING 04" if _is_training else ("ROUND 1 • BO%d" % _best_of)
+	_round_pill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_round_pill_lbl.add_theme_font_size_override("font_size", 10)
+	_round_pill_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN if _is_training else UiThemeFactory.COL_ACCENT)
+	mid_col.add_child(_round_pill_lbl)
 	_timer_lbl = Label.new()
-	_timer_lbl.text = "99"
+	_timer_lbl.text = "∞" if _is_training else "99"
 	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiThemeFactory.style_outlined_label(_timer_lbl, 38, Color.WHITE, 4)
+	UiThemeFactory.style_outlined_label(_timer_lbl, 34, Color.WHITE, 4)
 	mid_col.add_child(_timer_lbl)
 	_cam_mode_lbl = Label.new()
 	_cam_mode_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cam_mode_lbl.add_theme_font_size_override("font_size", 10)
+	_cam_mode_lbl.add_theme_font_size_override("font_size", 9)
 	_cam_mode_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	mid_col.add_child(_cam_mode_lbl)
+	_device_pill_lbl = Label.new()
+	_device_pill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_device_pill_lbl.add_theme_font_size_override("font_size", 9)
+	_device_pill_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	mid_col.add_child(_device_pill_lbl)
 
-	var e_card := PanelContainer.new()
-	e_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	e_card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 0.45, 0.52, 0.28), UiThemeFactory.COL_BG, 1))
-	top.add_child(e_card)
-	UiThemeFactory.add_corner_brackets(e_card, UiThemeFactory.COL_DANGER, 18.0, 1.2)
+	# --- P2 DARK GLASS CARD (mirrored, zero clipping) ---
+	_e_card = PanelContainer.new()
+	_e_card.name = "P2HudCard"
+	_e_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_e_card.size_flags_stretch_ratio = 1.0
+	_e_card.custom_minimum_size = Vector2(280, 0)
+	_e_card.clip_contents = false
+	_e_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_e_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	UiThemeFactory.attach_glass_blur_backdrop(_e_card, Color(0.050, 0.032, 0.044, 0.70), 2.4)
+	top.add_child(_e_card)
+
+	var e_row := HBoxContainer.new()
+	e_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	e_row.add_theme_constant_override("separation", 10)
+	_e_card.add_child(e_row)
 
 	var e_col := VBoxContainer.new()
 	e_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	e_col.add_theme_constant_override("separation", 5)
-	e_card.add_child(e_col)
+	e_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	e_col.add_theme_constant_override("separation", 4)
+	e_row.add_child(e_col)
+
 	var e_head_row := HBoxContainer.new()
+	e_head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	e_head_row.add_theme_constant_override("separation", 8)
 	e_col.add_child(e_head_row)
 	_e_hp_lbl = Label.new()
 	_e_hp_lbl.text = "1000 / 1000 HP"
@@ -326,16 +482,20 @@ func _build_hud(arena_id: String) -> void:
 	_e_info_lbl = Label.new()
 	_e_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_e_info_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_e_info_lbl.add_theme_font_size_override("font_size", 14)
+	_e_info_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_e_info_lbl.add_theme_font_size_override("font_size", 13)
 	_e_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	e_head_row.add_child(_e_info_lbl)
 
-	_e_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_DANGER, Vector2(0, 20))
+	_e_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_DANGER, Vector2(0, 18))
+	_e_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_e_hp_bar.ratio = 1.0
 	e_col.add_child(_e_hp_bar)
+
 	var e_sub := HBoxContainer.new()
 	e_sub.alignment = BoxContainer.ALIGNMENT_END
-	e_sub.add_theme_constant_override("separation", 8)
+	e_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	e_sub.add_theme_constant_override("separation", 6)
 	e_col.add_child(e_sub)
 	_e_sub_lbl = Label.new()
 	_e_sub_lbl.text = "L1 PRONTA"
@@ -347,7 +507,8 @@ func _build_hud(arena_id: String) -> void:
 	esp_tag.add_theme_font_size_override("font_size", 10)
 	esp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	e_sub.add_child(esp_tag)
-	_e_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(106, 9))
+	_e_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(48, 9))
+	_e_sp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_e_sp_bar.ratio = 0.0
 	e_sub.add_child(_e_sp_bar)
 	var ejp_tag := Label.new()
@@ -355,42 +516,100 @@ func _build_hud(arena_id: String) -> void:
 	ejp_tag.add_theme_font_size_override("font_size", 10)
 	ejp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	e_sub.add_child(ejp_tag)
-	_e_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(106, 9))
+	_e_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(48, 9))
+	_e_jp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_e_jp_bar.ratio = 0.0
 	e_sub.add_child(_e_jp_bar)
+
 	_e_status_lbl = Label.new()
 	_e_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_e_status_lbl.add_theme_font_size_override("font_size", 11)
+	_e_status_lbl.add_theme_font_size_override("font_size", 10)
 	_e_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	e_col.add_child(_e_status_lbl)
 
+	_e_portrait_slot = Control.new()
+	_e_portrait_slot.custom_minimum_size = Vector2(54, 54)
+	_e_portrait_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_e_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	e_row.add_child(_e_portrait_slot)
+
+	# --- SUB-TOP FEEDBACK & COMBO / DAMAGE PANEL ---
+	var mid_row := HBoxContainer.new()
+	mid_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hud_vbox.add_child(mid_row)
+
+	var left_col := VBoxContainer.new()
+	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_col.add_theme_constant_override("separation", 4)
+	mid_row.add_child(left_col)
+
 	_p_move_lbl = Label.new()
-	_p_move_lbl.position = Vector2(30, 140)
-	UiThemeFactory.style_outlined_label(_p_move_lbl, 16, Color("#9be8ff"), 4)
-	root.add_child(_p_move_lbl)
+	UiThemeFactory.style_outlined_label(_p_move_lbl, 15, Color("#9be8ff"), 4)
+	left_col.add_child(_p_move_lbl)
 
 	_p_chain_lbl = Label.new()
-	_p_chain_lbl.position = Vector2(30, 164)
-	UiThemeFactory.style_outlined_label(_p_chain_lbl, 14, UiThemeFactory.COL_ACCENT, 4)
-	root.add_child(_p_chain_lbl)
+	UiThemeFactory.style_outlined_label(_p_chain_lbl, 13, UiThemeFactory.COL_ACCENT, 4)
+	left_col.add_child(_p_chain_lbl)
 
+	_combo_panel = PanelContainer.new()
+	_combo_panel.name = "ComboDamagePanel"
+	_combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_combo_panel.visible = false
+	_combo_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN, Color(0.06, 0.045, 0.025, 0.84), 1))
+	left_col.add_child(_combo_panel)
+	var combo_vb := VBoxContainer.new()
+	combo_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo_vb.add_theme_constant_override("separation", 1)
+	_combo_panel.add_child(combo_vb)
 	_combo_lbl = Label.new()
-	_combo_lbl.position = Vector2(30, 190)
-	UiThemeFactory.style_combo_label(_combo_lbl, 30, UiThemeFactory.COL_WARN)
-	root.add_child(_combo_lbl)
+	UiThemeFactory.style_combo_label(_combo_lbl, 26, UiThemeFactory.COL_WARN)
+	combo_vb.add_child(_combo_lbl)
+	_combo_dmg_lbl = Label.new()
+	_combo_dmg_lbl.add_theme_font_size_override("font_size", 13)
+	_combo_dmg_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	combo_vb.add_child(_combo_dmg_lbl)
 
+	if _is_training:
+		_build_training_controls(left_col)
+
+	var mid_spacer := Control.new()
+	mid_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid_row.add_child(mid_spacer)
+
+	if _is_training:
+		_build_training_checklist_panel(mid_row)
+
+	# --- BOTTOM CONTROLS DOCK ---
+	var arena_info := GameDatabase.get_arena(arena_id)
+	_arena_name_cached = str(arena_info.get("name", "ARENA"))
+	var dock_panel := PanelContainer.new()
+	dock_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	dock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(Color(1.0, 1.0, 1.0, 0.16)))
+	hud_vbox.add_child(dock_panel)
+	_controls_bar = Label.new()
+	_controls_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_controls_bar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_controls_bar.add_theme_font_size_override("font_size", 11)
+	_controls_bar.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	dock_panel.add_child(_controls_bar)
+
+	# --- CENTER BANNER (VS / ROUND / FIGHT / KO / DOUBLE KO / TIME OVER) ---
 	_banner_lbl = Label.new()
 	_banner_lbl.set_anchors_preset(Control.PRESET_CENTER)
-	_banner_lbl.offset_left = -380
-	_banner_lbl.offset_right = 380
-	_banner_lbl.offset_top = -50
-	_banner_lbl.offset_bottom = 50
+	_banner_lbl.offset_left = -420
+	_banner_lbl.offset_right = 420
+	_banner_lbl.offset_top = -56
+	_banner_lbl.offset_bottom = 56
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiThemeFactory.style_outlined_label(_banner_lbl, 46, UiThemeFactory.COL_ACCENT, 6)
+	_banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UiThemeFactory.style_outlined_label(_banner_lbl, 48, UiThemeFactory.COL_ACCENT, 6)
 	root.add_child(_banner_lbl)
 
-	# Poster intro VS Owl Cave (v5.1.4)
-	if ResourceLoader.exists("res://assets/ui/vs_owl_cave.jpg") and _round_num == 1:
+	# Poster intro VS Owl Cave (non-training round 1)
+	if not _is_training and ResourceLoader.exists("res://assets/ui/vs_owl_cave.jpg") and _round_num == 1:
 		var vs_rect := TextureRect.new()
 		vs_rect.name = "VsSplashBanner"
 		vs_rect.texture = load("res://assets/ui/vs_owl_cave.jpg")
@@ -401,20 +620,20 @@ func _build_hud(arena_id: String) -> void:
 		vs_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(vs_rect)
 		var tw := create_tween()
-		tw.tween_interval(0.9)
-		tw.tween_property(vs_rect, "modulate:a", 0.0, 0.55)
+		tw.tween_interval(0.55)
+		tw.tween_property(vs_rect, "modulate:a", 0.0, 0.45)
 		tw.tween_callback(vs_rect.queue_free)
 
+	# --- MOVELIST PANEL ---
 	_movelist_panel = PanelContainer.new()
 	_movelist_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	_movelist_panel.offset_left = -460
 	_movelist_panel.offset_right = -22
 	_movelist_panel.offset_top = -250
 	_movelist_panel.offset_bottom = 250
-	_movelist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
+	_movelist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 1))
 	_movelist_panel.visible = false
 	root.add_child(_movelist_panel)
-	UiThemeFactory.add_corner_brackets(_movelist_panel, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
 	var mv_scroll := ScrollContainer.new()
 	mv_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mv_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -426,63 +645,291 @@ func _build_hud(arena_id: String) -> void:
 	_movelist_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mv_scroll.add_child(_movelist_body)
 
-	var arena_info := GameDatabase.get_arena(arena_id)
-	_arena_name_cached = str(arena_info.get("name", "ARENA"))
-	var dock_panel := PanelContainer.new()
-	dock_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	dock_panel.offset_left = -560
-	dock_panel.offset_right = 560
-	dock_panel.offset_top = -46
-	dock_panel.offset_bottom = -12
-	dock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(Color(1.0, 1.0, 1.0, 0.16)))
-	root.add_child(dock_panel)
-	_controls_bar = Label.new()
-	_controls_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_controls_bar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_controls_bar.add_theme_font_size_override("font_size", 11)
-	_controls_bar.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
-	dock_panel.add_child(_controls_bar)
-
+	# --- END MATCH SUMMARY & INSTANT REMATCH ---
 	_end_panel = PanelContainer.new()
+	_end_panel.name = "MatchEndPanel"
 	_end_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_end_panel.offset_left = -260
-	_end_panel.offset_right = 260
-	_end_panel.offset_top = -128
-	_end_panel.offset_bottom = 128
-	_end_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
+	_end_panel.offset_left = -280
+	_end_panel.offset_right = 280
+	_end_panel.offset_top = -170
+	_end_panel.offset_bottom = 170
+	_end_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
 	_end_panel.visible = false
 	root.add_child(_end_panel)
-	UiThemeFactory.add_corner_brackets(_end_panel, UiThemeFactory.COL_ACCENT, 20.0, 1.2)
 
 	var evb := VBoxContainer.new()
-	evb.add_theme_constant_override("separation", 12)
+	evb.add_theme_constant_override("separation", 10)
 	_end_panel.add_child(evb)
 	_end_title = Label.new()
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_title.add_theme_font_size_override("font_size", 28)
+	_end_title.add_theme_font_size_override("font_size", 26)
 	_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	evb.add_child(_end_title)
+	_end_summary_lbl = Label.new()
+	_end_summary_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_end_summary_lbl.add_theme_font_size_override("font_size", 13)
+	_end_summary_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	evb.add_child(_end_summary_lbl)
 	var rematch := Button.new()
-	rematch.text = "RIVINCITA"
+	rematch.name = "InstantRematchButton"
+	rematch.text = "↺  RIVINCITA ISTANTANEA"
 	rematch.custom_minimum_size = Vector2(0, 42)
-	rematch.pressed.connect(func(): get_tree().reload_current_scene())
+	rematch.pressed.connect(instant_rematch)
 	evb.add_child(rematch)
 	var back := Button.new()
 	back.text = "TORNA AL TERMINALE"
-	back.custom_minimum_size = Vector2(0, 42)
+	back.custom_minimum_size = Vector2(0, 40)
 	back.pressed.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
 	evb.add_child(back)
 
+	_rebuild_portraits()
+	_update_name_labels()
+
+func _rebuild_portraits() -> void:
+	if _p_portrait_slot != null:
+		for c in _p_portrait_slot.get_children():
+			c.queue_free()
+		_p_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(_player_fighter.fighter_id, UiThemeFactory.COL_ACCENT, Vector2(54, 54)))
+	if _e_portrait_slot != null:
+		for c in _e_portrait_slot.get_children():
+			c.queue_free()
+		_e_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(_enemy_fighter.fighter_id, UiThemeFactory.COL_DANGER, Vector2(54, 54)))
+
+func _build_training_controls(parent: Control) -> void:
+	_training_panel = PanelContainer.new()
+	_training_panel.name = "TrainingControlPanel"
+	_training_panel.custom_minimum_size = Vector2(248, 0)
+	_training_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN, Color(0.032, 0.048, 0.072, 0.86), 1))
+	parent.add_child(_training_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 5)
+	_training_panel.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "04 STANZA ALLENAMENTO [F1]"
+	hdr.add_theme_font_size_override("font_size", 11)
+	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	vb.add_child(hdr)
+
+	var p_opt := OptionButton.new()
+	p_opt.name = "TrainingP1Select"
+	var p_idx := 0
+	for i in range(GameDatabase.ROSTER_ORDER.size()):
+		var cid := GameDatabase.ROSTER_ORDER[i]
+		p_opt.add_item("P1: %s" % str(GameDatabase.get_fighter_profile(cid).get("name", cid)), i)
+		if cid == _player_fighter.fighter_id:
+			p_idx = i
+	p_opt.selected = p_idx
+	p_opt.item_selected.connect(func(idx: int):
+		swap_training_fighter(false, GameDatabase.ROSTER_ORDER[idx])
+	)
+	vb.add_child(p_opt)
+
+	var d_opt := OptionButton.new()
+	d_opt.name = "TrainingDummySelect"
+	var d_idx := 0
+	for i in range(GameDatabase.ROSTER_ORDER.size()):
+		var cid := GameDatabase.ROSTER_ORDER[i]
+		d_opt.add_item("Dummy: %s" % str(GameDatabase.get_fighter_profile(cid).get("name", cid)), i)
+		if cid == _enemy_fighter.fighter_id:
+			d_idx = i
+	d_opt.selected = d_idx
+	d_opt.item_selected.connect(func(idx: int):
+		swap_training_fighter(true, GameDatabase.ROSTER_ORDER[idx])
+	)
+	vb.add_child(d_opt)
+
+	var m_opt := OptionButton.new()
+	m_opt.name = "TrainingDummyModeSelect"
+	var m_idx := 0
+	for i in range(DUMMY_MODES.size()):
+		m_opt.add_item("Dummy: %s" % str(DUMMY_MODES[i]["label"]), i)
+		if str(DUMMY_MODES[i]["id"]) == _enemy_fighter.training_dummy_mode:
+			m_idx = i
+	m_opt.selected = m_idx
+	m_opt.item_selected.connect(func(idx: int):
+		set_training_dummy_behavior(str(DUMMY_MODES[idx]["id"]))
+	)
+	vb.add_child(m_opt)
+
+	var reset_btn := Button.new()
+	reset_btn.name = "TrainingResetButton"
+	reset_btn.text = "↺ RESET [Backspace]"
+	reset_btn.add_theme_font_size_override("font_size", 11)
+	reset_btn.pressed.connect(reset_training_state)
+	vb.add_child(reset_btn)
+
+	var hb_chk := CheckButton.new()
+	hb_chk.name = "ToggleHitboxButton"
+	hb_chk.text = "Hitbox / Hurtbox 3D"
+	hb_chk.add_theme_font_size_override("font_size", 11)
+	hb_chk.button_pressed = _debug_boxes_enabled
+	hb_chk.toggled.connect(toggle_debug_boxes)
+	vb.add_child(hb_chk)
+
+	var regen_chk := CheckButton.new()
+	regen_chk.text = "Auto-Rigenera Barre"
+	regen_chk.add_theme_font_size_override("font_size", 11)
+	regen_chk.button_pressed = _training_auto_regen
+	regen_chk.toggled.connect(func(on: bool):
+		_training_auto_regen = on
+		_player_fighter.training_auto_regen = on
+		_enemy_fighter.training_auto_regen = on
+	)
+	vb.add_child(regen_chk)
+
+func _build_training_checklist_panel(parent: Control) -> void:
+	_training_checklist_panel = PanelContainer.new()
+	_training_checklist_panel.name = "TrainingChecklistPanel"
+	_training_checklist_panel.custom_minimum_size = Vector2(276, 0)
+	_training_checklist_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_training_checklist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.032, 0.048, 0.072, 0.84), 1))
+	parent.add_child(_training_checklist_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 5)
+	_training_checklist_panel.add_child(vb)
+
+	var hdr_row := HBoxContainer.new()
+	vb.add_child(hdr_row)
+	_training_checklist_hdr = Label.new()
+	_training_checklist_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_training_checklist_hdr.text = "CHECKLIST 15 MOSSE (0 / 15)"
+	_training_checklist_hdr.add_theme_font_size_override("font_size", 11)
+	_training_checklist_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	hdr_row.add_child(_training_checklist_hdr)
+
+	var clr_btn := Button.new()
+	clr_btn.text = "↺"
+	clr_btn.add_theme_font_size_override("font_size", 11)
+	clr_btn.pressed.connect(func():
+		_completed_moves.clear()
+		_rebuild_training_checklist()
+	)
+	hdr_row.add_child(clr_btn)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(sc)
+
+	_training_checklist_box = VBoxContainer.new()
+	_training_checklist_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_training_checklist_box.add_theme_constant_override("separation", 2)
+	sc.add_child(_training_checklist_box)
+
+func _rebuild_training_checklist() -> void:
+	if _training_checklist_box == null or _player_fighter == null:
+		return
+	for c in _training_checklist_box.get_children():
+		c.queue_free()
+	_training_move_labels.clear()
+	var fd: FighterData = _player_fighter.fighter_data
+	if fd == null or fd.moves.is_empty():
+		return
+	for mv in fd.moves:
+		if mv == null:
+			continue
+		var lbl := Label.new()
+		var done := _completed_moves.has(mv.move_id)
+		lbl.text = "%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, mv.input_notation]
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if done else UiThemeFactory.COL_DOSSIER)
+		_training_checklist_box.add_child(lbl)
+		_training_move_labels[mv.move_id] = lbl
+	_update_training_checklist_header()
+
+func _mark_training_move_done(move_id: String) -> void:
+	if not _is_training or move_id.is_empty():
+		return
+	if _completed_moves.has(move_id):
+		return
+	_completed_moves[move_id] = true
+	if _training_move_labels.has(move_id):
+		var lbl: Label = _training_move_labels[move_id]
+		if is_instance_valid(lbl):
+			lbl.text = lbl.text.replace("[ ]", "[✓]")
+			lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_update_training_checklist_header()
+
+func _update_training_checklist_header() -> void:
+	if _training_checklist_hdr == null:
+		return
+	var total := maxi(1, _training_move_labels.size())
+	_training_checklist_hdr.text = "CHECKLIST 15 MOSSE (%d / %d)" % [_completed_moves.size(), total]
+
+func set_training_dummy_behavior(mode: String) -> void:
+	if _enemy_fighter == null:
+		return
+	_enemy_fighter.set_training_dummy_mode(mode)
+	_flash_banner("DUMMY: %s" % mode.to_upper(), 0.7)
+
+func toggle_debug_boxes(enabled: bool) -> void:
+	_debug_boxes_enabled = enabled
+	if _player_fighter:
+		_player_fighter.set_debug_boxes_visible(enabled)
+	if _enemy_fighter:
+		_enemy_fighter.set_debug_boxes_visible(enabled)
+
+func swap_training_fighter(is_dummy: bool, new_fighter_id: String) -> void:
+	if not _is_training:
+		return
+	var target := _enemy_fighter if is_dummy else _player_fighter
+	if target == null:
+		return
+	var prev_dummy_mode := target.training_dummy_mode
+	target.setup(new_fighter_id, "", is_dummy, _bounds_radius)
+	target.training_mode = true
+	target.training_auto_regen = _training_auto_regen
+	if is_dummy:
+		target.set_training_dummy_mode(prev_dummy_mode)
+	target.set_debug_boxes_visible(_debug_boxes_enabled)
+	if not is_dummy:
+		_completed_moves.clear()
+		_rebuild_training_checklist()
+	_rebuild_portraits()
+	_update_name_labels()
+	_refresh_movelist_text()
+	reset_training_state()
+
+func reset_training_state() -> void:
+	_clear_dynamic_entities()
+	_p_combo_hits = 0
+	_p_combo_damage = 0.0
+	_p_combo_display_timer = 0.0
+	if _combo_panel:
+		_combo_panel.visible = false
+	_phase = "fight"
+	_timer_lbl.text = "∞"
+	if _banner_lbl:
+		_banner_lbl.visible = false
+	if _end_panel:
+		_end_panel.visible = false
+	_player_fighter.reset_for_round(Vector3(-2.8, 0.2, 0.0))
+	_enemy_fighter.reset_for_round(Vector3(2.8, 0.2, 0.0))
+	_player_fighter.add_sp(_player_fighter.sim.max_sp)
+	_player_fighter.add_jp(_player_fighter.sim.max_jp)
+	_enemy_fighter.add_sp(_enemy_fighter.sim.max_sp)
+	_enemy_fighter.add_jp(_enemy_fighter.sim.max_jp)
+	_player_fighter.match_active = true
+	_enemy_fighter.match_active = true
 	_update_name_labels()
 
 func _refresh_controls_and_movelist() -> void:
 	if _controls_bar:
+		var extra := "  •  [F1] Training  [Backspace] Reset" if _is_training else ""
 		_controls_bar.text = InputPromptManager.format_tokens(
-			"%s  •  {MOVE} Muovi  {LIGHT} Legg  {HEAVY} Pes(Ten=GB)  {SUBSTITUTION} Sost(L1)  {SPECIAL} Spec/JL  {GRAB} Presa  {BLOCK} Parata  {DASH} Dash  {MOVELIST} 15 Mosse" % _arena_name_cached
+			"%s  •  {MOVE} Muovi  {LIGHT} Legg  {HEAVY} Pes(Ten=GB)  {SUBSTITUTION} Sost(L1)  {SPECIAL} Spec/JL  {GRAB} Presa  {BLOCK} Parata  {DASH} Dash  {MOVELIST} 15 Mosse%s" % [_arena_name_cached, extra]
 		)
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()])
+	if _device_pill_lbl:
+		var gset := InputPromptManager.get_active_glyph_set()
+		_device_pill_lbl.text = InputPromptManager.get_device_label()
+		if gset != null:
+			_device_pill_lbl.add_theme_color_override("font_color", gset.accent_color)
 	_refresh_movelist_text()
 
 func _refresh_movelist_text() -> void:
@@ -547,32 +994,88 @@ func _flash_banner(text: String, dur: float = 0.7) -> void:
 func _update_name_labels() -> void:
 	var pp := GameDatabase.get_fighter_profile(_player_fighter.fighter_id)
 	var ep := GameDatabase.get_fighter_profile(_enemy_fighter.fighter_id)
-	_p_info_lbl.text = "%s [%s]  •  %s" % [str(pp.get("name", "P1")), _player_fighter.get_form_label(), "●".repeat(mini(2, _p_rounds)) + "○".repeat(maxi(0, 2 - _p_rounds))]
-	_e_info_lbl.text = "%s  •  %s [%s]" % ["●".repeat(mini(2, _e_rounds)) + "○".repeat(maxi(0, 2 - _e_rounds)), str(ep.get("name", "CPU")), _enemy_fighter.get_form_label()]
+	if _is_training:
+		_p_info_lbl.text = "%s [%s]  •  P1" % [str(pp.get("name", "P1")), _player_fighter.get_form_label()]
+		_e_info_lbl.text = "DUMMY  •  %s [%s]" % [str(ep.get("name", "DUMMY")), _enemy_fighter.get_form_label()]
+		if _round_pill_lbl:
+			_round_pill_lbl.text = "TRAINING 04"
+	else:
+		var p_pips := "●".repeat(mini(_rounds_to_win, _p_rounds)) + "○".repeat(maxi(0, _rounds_to_win - _p_rounds))
+		var e_pips := "●".repeat(mini(_rounds_to_win, _e_rounds)) + "○".repeat(maxi(0, _rounds_to_win - _e_rounds))
+		_p_info_lbl.text = "%s [%s]  %s" % [str(pp.get("name", "P1")), _player_fighter.get_form_label(), p_pips]
+		_e_info_lbl.text = "%s  %s [%s]" % [e_pips, str(ep.get("name", "CPU")), _enemy_fighter.get_form_label()]
+		if _round_pill_lbl:
+			_round_pill_lbl.text = "ROUND %d • BO%d" % [_round_num, _best_of]
 
-func _start_round() -> void:
-	_end_camera_cut()
-	_manual_yaw_offset = 0.0
-	_manual_pitch_offset = 0.0
-	_manual_cam_timer = 0.0
+func _clear_dynamic_entities() -> void:
 	for dw in _dropped_weapons:
 		if is_instance_valid(dw):
 			dw.queue_free()
 	_dropped_weapons.clear()
+	for pr in _projectiles:
+		if is_instance_valid(pr.get("node")):
+			(pr["node"] as Node).queue_free()
+	_projectiles.clear()
+	for tr in _traps:
+		if is_instance_valid(tr.get("node")):
+			(tr["node"] as Node).queue_free()
+	_traps.clear()
+	for pop in _popups:
+		if is_instance_valid(pop.get("node")):
+			(pop["node"] as Node).queue_free()
+	_popups.clear()
+	for vf in _vfx_list:
+		if is_instance_valid(vf.get("node")):
+			(vf["node"] as Node).queue_free()
+	_vfx_list.clear()
+
+func _start_round() -> void:
+	Engine.time_scale = 1.0
+	_end_camera_cut()
+	_manual_yaw_offset = 0.0
+	_manual_pitch_offset = 0.0
+	_manual_cam_timer = 0.0
+	_clear_dynamic_entities()
 	_round_timer = 99.0
 	_last_round_sec = -1
-	_phase = "intro"
-	_phase_timer = 1.6
+	_pending_ko_p1 = false
+	_pending_ko_p2 = false
+	_ko_slowmo_timer = 0.0
+	_p_combo_hits = 0
+	_p_combo_damage = 0.0
+	_p_combo_display_timer = 0.0
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
 	_player_fighter.reset_for_round(Vector3(-3.0, 0.2, 0.0))
 	_enemy_fighter.reset_for_round(Vector3(3.0, 0.2, 0.0))
-	_banner_lbl.text = "ROUND %d" % _round_num
-	_banner_lbl.visible = true
-	_combo_lbl.text = ""
+	if _combo_panel:
+		_combo_panel.visible = false
 	_p_move_lbl.text = ""
 	_p_chain_lbl.text = ""
+	_timer_lbl.text = "99"
+	if _round_num == 1:
+		_phase = "vs_intro"
+		_phase_timer = 0.65
+		_banner_lbl.text = "VS"
+	else:
+		_phase = "intro"
+		_phase_timer = 1.2
+		_banner_lbl.text = "ROUND %d" % _round_num
+	_banner_lbl.visible = true
 	_update_name_labels()
+
+func instant_rematch() -> void:
+	Engine.time_scale = 1.0
+	_p_rounds = 0
+	_e_rounds = 0
+	_round_num = 1
+	_p_total_dmg_dealt = 0.0
+	_e_total_dmg_dealt = 0.0
+	_p_max_combo = 0
+	_match_elapsed = 0.0
+	if _end_panel:
+		_end_panel.visible = false
+	_start_round()
 
 func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
 	var gt: Transform3D = w_node.get_meta("detached_global_transform", Transform3D.IDENTITY)
@@ -599,6 +1102,8 @@ func _on_substitution_triggered(actor: FighterActor) -> void:
 	_spawn_burst(actor.global_position + Vector3(0, 1.0, 0), Color("#b0f0ff"), 12)
 	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), Color("#5ce1ff"), 2.4)
 	_flash_banner("SOSTITUZIONE!", 0.45)
+	if _is_training and actor == _player_fighter:
+		_mark_training_move_done("m15_substitution")
 
 func _on_guard_broken(victim: FighterActor) -> void:
 	_spawn_burst(victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"), 16)
@@ -624,6 +1129,11 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if attacker == _player_fighter:
 		_p_move_lbl.text = "» " + mv_name
 		_p_move_lbl.add_theme_color_override("font_color", trail_col)
+		if _is_training:
+			var mv_id := str(mv.get("move_id", ""))
+			if mv_id.is_empty() and attacker.sim.active_move != null:
+				mv_id = attacker.sim.active_move.move_id
+			_mark_training_move_done(mv_id)
 	var an := str(mv.get("anim", ""))
 	if kind == "grab":
 		trigger_camera_cut(attacker, attacker.opponent, "grab", 0.55)
@@ -725,6 +1235,11 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 	_shake_strength = maxf(_shake_strength, 0.46 if (is_finisher or is_super) else (0.22 if is_heavy else 0.10))
 	_hitstop_timer = 0.15 if (is_finisher or is_super) else (0.065 if is_heavy else 0.030)
 
+	if attacker == _player_fighter:
+		_p_total_dmg_dealt += dmg
+	elif attacker == _enemy_fighter:
+		_e_total_dmg_dealt += dmg
+
 	if is_blocked:
 		_spawn_burst(pos, Color("#88c8ff"), 6)
 		_spawn_popup(victim.global_position, "PARATA -%d" % int(roundf(dmg)), Color("#88c8ff"))
@@ -747,21 +1262,76 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 		var r_dur := 0.28 if (is_finisher or is_super) else (0.16 if is_heavy else 0.08)
 		InputManager.play_rumble(r_weak * (0.45 if is_blocked else 1.0), r_strong * (0.45 if is_blocked else 1.0), r_dur)
 
-	if attacker == _player_fighter and not is_blocked and attacker.combo_hits >= 2:
-		_combo_lbl.text = "%d HIT COMBO!" % attacker.combo_hits
-	if is_finisher:
-		_banner_lbl.text = "BRUTAL! / FATALITY!"
+	if attacker == _player_fighter and not is_blocked:
+		if attacker.combo_hits <= 1:
+			_p_combo_damage = dmg
+		else:
+			_p_combo_damage += dmg
+		_p_combo_hits = attacker.combo_hits
+		_p_max_combo = maxi(_p_max_combo, _p_combo_hits)
+		_p_combo_display_timer = 2.4
+		if _combo_panel and _combo_lbl and _combo_dmg_lbl:
+			_combo_lbl.text = "%d HIT COMBO" % _p_combo_hits if _p_combo_hits >= 2 else "COLPO!"
+			_combo_dmg_lbl.text = "DAMAGE: %d HP" % int(roundf(_p_combo_damage))
+			_combo_panel.visible = true
+			if is_inside_tree():
+				if _combo_tween != null and _combo_tween.is_valid():
+					_combo_tween.kill()
+				_combo_panel.pivot_offset = _combo_panel.size * 0.5
+				_combo_panel.scale = Vector2(1.14, 1.14)
+				_combo_tween = create_tween()
+				_combo_tween.tween_property(_combo_panel, "scale", Vector2.ONE, 0.14)
+
+	if is_finisher and not _is_training:
+		_banner_lbl.text = "BRUTAL! / K.O.!"
 		_banner_lbl.visible = true
 
 func _spawn_burst(pos: Vector3, color: Color, count: int) -> void:
 	VfxFactory.spawn_spark_burst(self, _vfx_list, pos, color, count, 0.45, false, true)
 
 func _on_fighter_ko(victim: FighterActor) -> void:
+	if _is_training:
+		return
+	if victim == _player_fighter:
+		_pending_ko_p1 = true
+	else:
+		_pending_ko_p2 = true
+
+	if _phase == "ko_slowmo":
+		# Double KO detected inside slow-mo window
+		return
 	if _phase != "fight":
 		return
+
+	if _player_fighter.hp <= 0.0:
+		_pending_ko_p1 = true
+	if _enemy_fighter.hp <= 0.0:
+		_pending_ko_p2 = true
+
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
-	if victim == _enemy_fighter:
+	_phase = "ko_slowmo"
+	_ko_slowmo_timer = 0.85
+	Engine.time_scale = 0.25
+	var focus_att := _player_fighter if victim == _enemy_fighter else _enemy_fighter
+	trigger_camera_cut(focus_att, victim, "ko", 1.1)
+	_banner_lbl.text = "DOUBLE K.O.!" if (_pending_ko_p1 and _pending_ko_p2) else "K.O.!"
+	_banner_lbl.visible = true
+
+func _finalize_ko_slowmo() -> void:
+	Engine.time_scale = 1.0
+	_end_camera_cut()
+	if _pending_ko_p1 and _pending_ko_p2:
+		_banner_lbl.text = "DOUBLE K.O.!"
+		if _p_rounds + 1 < _rounds_to_win and _e_rounds + 1 < _rounds_to_win:
+			_p_rounds += 1
+			_e_rounds += 1
+		else:
+			if _p_rounds < _rounds_to_win - 1:
+				_p_rounds += 1
+			if _e_rounds < _rounds_to_win - 1:
+				_e_rounds += 1
+	elif _pending_ko_p2:
 		_p_rounds += 1
 		_player_fighter.set_victory()
 		_banner_lbl.text = "K.O.! — PUNTO P1"
@@ -772,7 +1342,30 @@ func _on_fighter_ko(victim: FighterActor) -> void:
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"
-	_phase_timer = 2.0
+	_phase_timer = 1.6
+
+func resolve_time_over() -> void:
+	if _is_training or _phase != "fight":
+		return
+	_player_fighter.match_active = false
+	_enemy_fighter.match_active = false
+	if is_equal_approx(_player_fighter.hp, _enemy_fighter.hp):
+		_banner_lbl.text = "TIME OVER — PAREGGIO!"
+		if _p_rounds + 1 < _rounds_to_win and _e_rounds + 1 < _rounds_to_win:
+			_p_rounds += 1
+			_e_rounds += 1
+	elif _player_fighter.hp > _enemy_fighter.hp:
+		_p_rounds += 1
+		_player_fighter.set_victory()
+		_banner_lbl.text = "TIME OVER — PUNTO P1"
+	else:
+		_e_rounds += 1
+		_enemy_fighter.set_victory()
+		_banner_lbl.text = "TIME OVER — PUNTO CPU"
+	_banner_lbl.visible = true
+	_update_name_labels()
+	_phase = "round_end"
+	_phase_timer = 1.8
 
 func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: String, duration: float = 0.55) -> void:
 	if _cut_camera == null or _camera == null:
@@ -781,7 +1374,12 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	_cut_focus_victim = victim
 	_cut_kind = cut_kind
 	_cut_timer = maxf(0.15, duration)
-	_cut_camera.fov = 36.0 if cut_kind == "jankie_link" else 42.0
+	if cut_kind == "ko":
+		_cut_camera.fov = 34.0
+	elif cut_kind == "jankie_link":
+		_cut_camera.fov = 36.0
+	else:
+		_cut_camera.fov = 42.0
 	_update_cut_camera()
 	_camera.current = false
 	_cut_camera.current = true
@@ -807,9 +1405,9 @@ func _update_cut_camera() -> void:
 		axis = Vector3.FORWARD
 	axis = axis.normalized()
 	var side := Vector3(-axis.z, 0.0, axis.x)
-	var focus := a_pos.lerp(v_pos, 0.35) + Vector3(0.0, 1.32, 0.0)
-	var dist := 3.1 if _cut_kind == "jankie_link" else 3.7
-	var h := 0.25 if _cut_kind == "jankie_link" else 0.55
+	var focus := a_pos.lerp(v_pos, 0.55 if _cut_kind == "ko" else 0.35) + Vector3(0.0, 1.32, 0.0)
+	var dist := 2.7 if _cut_kind == "ko" else (3.1 if _cut_kind == "jankie_link" else 3.7)
+	var h := 0.18 if _cut_kind == "ko" else (0.25 if _cut_kind == "jankie_link" else 0.55)
 	var desired := focus + side * dist - axis * 1.15 + Vector3(0.0, h, 0.0)
 	var world := get_world_3d()
 	if world != null and world.direct_space_state != null:
@@ -915,6 +1513,13 @@ func _process(delta: float) -> void:
 	if _super_zoom_timer > 0.0:
 		_super_zoom_timer -= delta
 
+	if _p_combo_display_timer > 0.0:
+		_p_combo_display_timer -= delta
+		if _p_combo_display_timer <= 0.0 and _combo_panel:
+			_combo_panel.visible = false
+			_p_combo_damage = 0.0
+			_p_combo_hits = 0
+
 	for i in range(_traps.size() - 1, -1, -1):
 		var tr: Dictionary = _traps[i]
 		tr["timer"] = float(tr["timer"]) - delta
@@ -1019,10 +1624,23 @@ func _process(delta: float) -> void:
 	_update_tournament_camera(delta)
 
 	match _phase:
+		"vs_intro":
+			_phase_timer -= delta
+			if _phase_timer <= 0.0:
+				var excess := -_phase_timer
+				_phase = "intro"
+				_phase_timer = maxf(0.0, 0.95 - excess)
+				_banner_lbl.text = "ROUND %d" % _round_num
+				_banner_lbl.visible = true
+				if _phase_timer <= 0.0:
+					_banner_lbl.visible = false
+					_phase = "fight"
+					_player_fighter.match_active = true
+					_enemy_fighter.match_active = true
 		"intro":
 			_phase_timer -= delta
-			if _phase_timer <= 0.7 and _banner_lbl.text != "FIGHT!":
-				_banner_lbl.text = "FIGHT!"
+			if _phase_timer <= 0.45 and not _banner_lbl.text.ends_with("FIGHT!"):
+				_banner_lbl.text = "ROUND %d — FIGHT!" % _round_num
 				AudioManager.play_sfx("relay_on")
 			if _phase_timer <= 0.0:
 				_banner_lbl.visible = false
@@ -1034,36 +1652,58 @@ func _process(delta: float) -> void:
 				_flash_timer -= delta
 				if _flash_timer <= 0.0 and _banner_lbl.visible:
 					_banner_lbl.visible = false
-			_round_timer = maxf(0.0, _round_timer - delta)
-			var sec := int(ceilf(_round_timer))
-			if sec != _last_round_sec:
-				_last_round_sec = sec
-				_timer_lbl.text = str(sec)
-			if _round_timer <= 0.0:
-				_on_fighter_ko(_enemy_fighter if _player_fighter.hp >= _enemy_fighter.hp else _player_fighter)
+			if not _is_training:
+				_match_elapsed += delta
+				_round_timer = maxf(0.0, _round_timer - delta)
+				var sec := int(ceilf(_round_timer))
+				if sec != _last_round_sec:
+					_last_round_sec = sec
+					_timer_lbl.text = str(sec)
+				if _round_timer <= 0.0:
+					resolve_time_over()
+		"ko_slowmo":
+			var unscaled_delta := delta / maxf(0.05, Engine.time_scale)
+			_ko_slowmo_timer -= unscaled_delta
+			if _ko_slowmo_timer <= 0.0:
+				_finalize_ko_slowmo()
 		"round_end":
 			_phase_timer -= delta
 			if _phase_timer <= 0.0:
-				if _p_rounds >= 2 or _e_rounds >= 2:
+				if _p_rounds >= _rounds_to_win or _e_rounds >= _rounds_to_win:
 					_finish_match()
 				else:
 					_round_num += 1
 					_start_round()
 
 func _finish_match() -> void:
+	Engine.time_scale = 1.0
 	_end_camera_cut()
 	_phase = "match_end"
 	_banner_lbl.visible = false
 	_end_panel.visible = true
-	if _p_rounds >= 2:
+	if _p_rounds >= _rounds_to_win:
 		_end_title.text = "VITTORIA! — CAMPIONE"
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		GameState.record_tournament_win(_player_fighter.fighter_id)
 	else:
 		_end_title.text = "SCONFITTA — RITENTA"
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	if _end_summary_lbl:
+		_end_summary_lbl.text = "Formato: Best of %d  •  Punteggio: %d - %d\nMax Combo P1: %d HIT  •  Durata: %ds\nDanni Inflitti — P1: %d HP  |  CPU: %d HP" % [
+			_best_of, _p_rounds, _e_rounds, _p_max_combo, int(roundf(_match_elapsed)),
+			int(roundf(_p_total_dmg_dealt)), int(roundf(_e_total_dmg_dealt))
+		]
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_training and event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			if ke.physical_keycode == KEY_BACKSPACE:
+				reset_training_state()
+				return
+			elif ke.physical_keycode == KEY_F1 and _training_panel:
+				_training_panel.visible = not _training_panel.visible
+				return
 	if event.is_action_pressed("cam_orbit_hold"):
 		_cam_orbit_held = true
 	elif event.is_action_released("cam_orbit_hold"):
@@ -1074,6 +1714,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_manual_pitch_offset = clampf(_manual_pitch_offset + mm.relative.y * 0.0038, -0.22, 0.56)
 		_manual_cam_timer = 2.2
 	elif event.is_action_pressed("pause"):
+		Engine.time_scale = 1.0
 		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 	elif event.is_action_pressed("movelist"):
 		if _movelist_panel:

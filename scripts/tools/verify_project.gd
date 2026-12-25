@@ -16,7 +16,7 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _ready() -> void:
-	print("=== VERIFICA PROGETTO v1.5 CORE COMBAT: The Slaughter~out!? ===")
+	print("=== VERIFICA PROGETTO v1.6 HUD DARK GLASS / MATCH FLOW / TRAINING: The Slaughter~out!? ===")
 
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	_check(renderer == "forward_plus", "Renderer impostato su forward_plus (got: %s)" % renderer)
@@ -777,6 +777,97 @@ func _ready() -> void:
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
 	GameState.save_data()
+
+	# === v1.6 Checks: GameHud idle _process, InputGlyphSet .tres, Dark Glass HUD, Round State Machine & Training Room (04) ===
+	var hud_v16 := GameHud.new()
+	add_child(hud_v16)
+	var hud_idle_boot := not hud_v16.is_processing()
+	hud_v16.show_toast("TEST V16", 0.2)
+	var hud_active_toast := hud_v16.is_processing()
+	hud_v16._process(0.3)
+	var hud_idle_after := not hud_v16.is_processing()
+	hud_v16.free()
+	_check(hud_idle_boot and hud_active_toast and hud_idle_after, "GameHud idle _process fix OK (boot=%s active=%s after=%s)" % [str(hud_idle_boot), str(hud_active_toast), str(hud_idle_after)])
+
+	var gkeys := ["kbm", "kbm_only", "ps", "xbox", "switch", "gamepad"]
+	var glyphs_ok := true
+	for gk in gkeys:
+		var gs := InputManager.get_glyph_set(gk)
+		if gs == null or gs.glyphs.is_empty():
+			printerr("  [V16] InputGlyphSet mancante/vuoto: ", gk)
+			glyphs_ok = false
+	var old_dev_v16 := InputPromptManager.current_device
+	InputPromptManager.current_device = "ps"
+	var ps_set := InputPromptManager.get_active_glyph_set()
+	InputPromptManager.current_device = "switch"
+	var sw_set := InputPromptManager.get_active_glyph_set()
+	InputPromptManager.current_device = old_dev_v16
+	_check(glyphs_ok and ps_set != null and ps_set.device_id == "ps" and sw_set != null and sw_set.device_id == "switch", "6 risorse InputGlyphSet (.tres) caricate e live-switch OK")
+
+	# Dark Glass HUD + Best of 5 + KO slow-mo + Double KO + Time Over + Instant Rematch
+	var t_ps_v16: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	if t_ps_v16:
+		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": "owl_cave_arena", "mode": "match", "best_of": 5}
+		var mv16 := t_ps_v16.instantiate()
+		add_child(mv16)
+		var hud_ok: bool = (
+			mv16.find_child("HudSafeMargin", true, false) is MarginContainer
+			and mv16.find_child("P1HudCard", true, false) != null
+			and mv16.find_child("P2HudCard", true, false) != null
+			and mv16.find_child("ComboDamagePanel", true, false) != null
+			and mv16._rounds_to_win == 3
+		)
+		_check(hud_ok, "Dark Glass HUD responsive (MarginContainer, P1/P2 card, ComboDamagePanel) e Best of 5 OK")
+		mv16._process(1.0)
+		mv16._process(0.8)
+		var pf16: FighterActor = mv16._player_fighter
+		var ef16: FighterActor = mv16._enemy_fighter
+		# KO Slow-Mo + Engine.time_scale restore
+		mv16._on_fighter_ko(ef16)
+		var slowmo_on: bool = mv16._phase == "ko_slowmo" and Engine.time_scale < 0.5
+		mv16._finalize_ko_slowmo()
+		var slowmo_off: bool = is_equal_approx(Engine.time_scale, 1.0) and mv16._p_rounds == 1
+		# Double KO
+		mv16._phase = "fight"
+		mv16._pending_ko_p1 = false
+		mv16._pending_ko_p2 = false
+		mv16._on_fighter_ko(pf16)
+		mv16._on_fighter_ko(ef16)
+		var dbl_ko: bool = mv16._pending_ko_p1 and mv16._pending_ko_p2
+		mv16._finalize_ko_slowmo()
+		# Time Over
+		mv16._phase = "fight"
+		pf16.hp = 900.0; pf16.sim.hp = 900.0
+		ef16.hp = 400.0; ef16.sim.hp = 400.0
+		var rounds_before_to: int = mv16._p_rounds
+		mv16.resolve_time_over()
+		var to_ok: bool = mv16._p_rounds == rounds_before_to + 1 and mv16._phase == "round_end"
+		# Instant Rematch in RAM
+		mv16.instant_rematch()
+		var rematch_ok: bool = mv16._p_rounds == 0 and mv16._e_rounds == 0 and mv16._round_num == 1 and mv16._phase == "vs_intro" and is_equal_approx(Engine.time_scale, 1.0)
+		_check(slowmo_on and slowmo_off and dbl_ko and to_ok and rematch_ok, "Round State Machine: KO slow-mo, Double KO, Time Over e Rivincita Istantanea OK")
+		mv16.free()
+
+		# Training Room (04)
+		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": "owl_cave_arena", "mode": "training", "dummy_mode": "stand"}
+		var tr16 := t_ps_v16.instantiate()
+		add_child(tr16)
+		var tr_pf: FighterActor = tr16._player_fighter
+		var tr_ef: FighterActor = tr16._enemy_fighter
+		var modes_ok := true
+		for dm in ["stand", "block", "counter", "cpu"]:
+			tr16.set_training_dummy_behavior(dm)
+			if tr_ef.training_dummy_mode != dm:
+				modes_ok = false
+		tr16.toggle_debug_boxes(true)
+		var dbg_ok := tr_pf.find_child("DebugHurtboxMesh", true, false) != null and tr_ef.find_child("DebugHitboxMesh", true, false) != null
+		tr_pf.perform_light()
+		var chk_ok: bool = tr16._completed_moves.size() >= 1
+		tr16.swap_training_fighter(true, "aledez")
+		var swap_ok := tr_ef.fighter_id == "aledez" and tr_ef.training_mode
+		tr16.reset_training_state()
+		_check(tr16._is_training and modes_ok and dbg_ok and chk_ok and swap_ok, "Stanza Allenamento (04): dummy 4 modi, debug Hitbox/Hurtbox 3D, checklist 15 mosse e swap live OK")
+		tr16.free()
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

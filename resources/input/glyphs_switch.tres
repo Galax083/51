@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="InputGlyphSet" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/InputGlyphSet.gd" id="1_bsc8i"]
+
+[resource]
+script = ExtResource("1_bsc8i")
+device_id = "switch"
+device_label = "NINTENDO SWITCH"
+accent_color = Color(1, 0.23137255, 0.36078432, 1)
+glyphs = {
+"ATK1": "[Y]",
+"ATK2": "[X]",
+"ATK3": "[A]",
+"ATK4": "[R]",
+"AUTO_CAM": "[R-Stick]",
+"BACK": "[↓ / Stick]",
+"BLOCK": "[L]",
+"CAM_HOLD": "[Stick Dx]",
+"CAM_ROT": "[Stick Dx]",
+"DASH": "[L-Stick]",
+"DEVICE_LABEL": "NINTENDO SWITCH",
+"FWD": "[↑ / Stick]",
+"GRAB": "[A / Y+X]",
+"HEAVY": "[X]",
+"HELP": "[+]",
+"HOLD": "(Tieni)",
+"INTERACT": "[A]",
+"JANKIE_LINK": "[R / ZR]",
+"JUMP": "[B]",
+"LIGHT": "[Y]",
+"MOVE": "[Stick Sx]",
+"MOVELIST": "[-]",
+"PAUSE": "[+]",
+"SPECIAL": "[ZR]",
+"SUBSTITUTION": "[A]",
+"SUPER": "[ZR / A+R]",
+"SWITCH_NEXT": "[R]",
+"TRANSFORM": "[ZL]"
+}

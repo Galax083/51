@@ -45,6 +45,16 @@ var stick_deadzone: float = STICK_DEADZONE
 var vibration_enabled: bool = true
 var custom_bindings: Dictionary = {}
 
+const GLYPH_SET_PATHS: Dictionary = {
+	"kbm": "res://resources/input/glyphs_kbm.tres",
+	"kbm_only": "res://resources/input/glyphs_kbm_only.tres",
+	"ps": "res://resources/input/glyphs_ps.tres",
+	"xbox": "res://resources/input/glyphs_xbox.tres",
+	"switch": "res://resources/input/glyphs_switch.tres",
+	"gamepad": "res://resources/input/glyphs_gamepad.tres",
+}
+var _glyph_sets: Dictionary = {}
+
 const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"LIGHT": "[LMB]",
 	"HEAVY": "[RMB]",
@@ -251,6 +261,34 @@ func _ready() -> void:
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
 		last_joy_id = pads[0]
+	_load_glyph_sets()
+
+func _load_glyph_sets() -> void:
+	_glyph_sets.clear()
+	for k in GLYPH_SET_PATHS.keys():
+		var path := str(GLYPH_SET_PATHS[k])
+		if ResourceLoader.exists(path):
+			var res := load(path)
+			if res is InputGlyphSet:
+				_glyph_sets[str(k)] = res
+
+func get_glyph_set(key: String) -> InputGlyphSet:
+	var res: Variant = _glyph_sets.get(key)
+	if res is InputGlyphSet:
+		return res as InputGlyphSet
+	return null
+
+func get_active_glyph_set() -> InputGlyphSet:
+	if current_device == DEVICE_KBM:
+		var k := "kbm_only" if current_preset == PRESET_KEYBOARD_ONLY else "kbm"
+		var gs := get_glyph_set(k)
+		if gs != null:
+			return gs
+	else:
+		var gs := get_glyph_set(current_device)
+		if gs != null:
+			return gs
+	return get_glyph_set("kbm")
 
 func _input(event: InputEvent) -> void:
 	process_input_event(event)
@@ -555,10 +593,16 @@ func get_relative_direction_symbol(move_world_xz: Vector3, actor_pos: Vector3, t
 		_: return "N"
 
 func _get_glyph_table() -> Dictionary:
-	if current_device == DEVICE_KBM:
-		var base_tbl: Dictionary = GLYPHS_KBM_KB_ONLY if current_preset == PRESET_KEYBOARD_ONLY else GLYPHS_KBM_PRIMARY
-		if custom_bindings.is_empty():
-			return base_tbl
+	var active_set := get_active_glyph_set()
+	var base_tbl: Dictionary = {}
+	if active_set != null and not active_set.glyphs.is_empty():
+		base_tbl = active_set.glyphs
+	elif current_device == DEVICE_KBM:
+		base_tbl = GLYPHS_KBM_KB_ONLY if current_preset == PRESET_KEYBOARD_ONLY else GLYPHS_KBM_PRIMARY
+	else:
+		base_tbl = GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY)
+
+	if current_device == DEVICE_KBM and not custom_bindings.is_empty():
 		var merged := base_tbl.duplicate()
 		for entry in REMAPPABLE_ACTIONS:
 			var act := str(entry.get("action", ""))
@@ -567,7 +611,7 @@ func _get_glyph_table() -> Dictionary:
 				for tok in entry.get("tokens", []):
 					merged[str(tok)] = lbl
 		return merged
-	return GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY)
+	return base_tbl
 
 func get_device_label() -> String:
 	return str(_get_glyph_table().get("DEVICE_LABEL", "TASTIERA / MOUSE"))

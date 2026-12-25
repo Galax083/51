@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="InputGlyphSet" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/InputGlyphSet.gd" id="1_wtfx1"]
+
+[resource]
+script = ExtResource("1_wtfx1")
+device_id = "ps"
+device_label = "PLAYSTATION"
+accent_color = Color(0.3019608, 0.6509804, 1, 1)
+glyphs = {
+"ATK1": "[□]",
+"ATK2": "[△]",
+"ATK3": "[○]",
+"ATK4": "[R1]",
+"AUTO_CAM": "[R3]",
+"BACK": "[↓ / Stick]",
+"BLOCK": "[L1]",
+"CAM_HOLD": "[Stick Dx]",
+"CAM_ROT": "[Stick Dx]",
+"DASH": "[L3]",
+"DEVICE_LABEL": "PLAYSTATION",
+"FWD": "[↑ / Stick]",
+"GRAB": "[○ / □+△]",
+"HEAVY": "[△]",
+"HELP": "[Options]",
+"HOLD": "(Tieni)",
+"INTERACT": "[○]",
+"JANKIE_LINK": "[R1 / R2]",
+"JUMP": "[×]",
+"LIGHT": "[□]",
+"MOVE": "[Stick Sx]",
+"MOVELIST": "[Share]",
+"PAUSE": "[Options]",
+"SPECIAL": "[R2]",
+"SUBSTITUTION": "[○]",
+"SUPER": "[R2 / ○+R1]",
+"SWITCH_NEXT": "[R1]",
+"TRANSFORM": "[L2]"
+}

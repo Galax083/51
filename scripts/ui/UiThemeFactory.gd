@@ -16,6 +16,8 @@ const COL_MUTED := Color("#98a8be")
 const COL_DANGER := Color("#ff3b5c")
 const COL_WARN := Color("#ffbe3b")
 const COL_CYAN := Color("#38b6ff")
+const COL_GLASS_BG := Color(0.042, 0.056, 0.080, 0.82)
+const COL_GLASS_RIM := Color(0.20, 0.85, 0.48, 0.34)
 
 class CornerBracketOverlay extends Control:
 	## iOS Liquid Glass specular top-edge sheen + subtle bottom lip (preserves class name for compatibility).
@@ -297,3 +299,95 @@ static func create_terminal_theme() -> Theme:
 	theme.set_color("font_color", "LineEdit", COL_TEXT)
 
 	return theme
+
+const FIGHTER_PORTRAIT_PATHS: Dictionary = {
+	"nastysean": "res://assets/ui/portrait_nastysean.jpg",
+	"sansqlv": "res://assets/ui/portrait_sansqlv.jpg",
+	"sansqlv_awakened": "res://assets/ui/portrait_sansqlv.jpg",
+	"aledez": "res://assets/ui/card_aledez.jpg",
+	"manuelito": "res://assets/ui/card_manuelito.jpg",
+	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
+}
+
+static func make_dark_glass_panel_style(accent: Color = COL_ACCENT, bg: Color = COL_GLASS_BG, border_w: int = 1) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	var rim := accent.lerp(Color(1.0, 1.0, 1.0, 0.35), 0.25)
+	rim.a = clampf(maxf(accent.a * 0.48, 0.28), 0.22, 0.62)
+	sb.border_color = rim
+	var bw := maxi(1, mini(border_w, 2))
+	sb.border_width_left = bw
+	sb.border_width_right = bw
+	sb.border_width_top = bw
+	sb.border_width_bottom = bw
+	sb.corner_radius_top_left = 14
+	sb.corner_radius_top_right = 14
+	sb.corner_radius_bottom_left = 14
+	sb.corner_radius_bottom_right = 14
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
+	sb.shadow_size = 16
+	sb.shadow_offset = Vector2(0, 6)
+	sb.anti_aliasing = true
+	return sb
+
+static func attach_glass_blur_backdrop(target: Control, tint: Color = Color(0.035, 0.048, 0.068, 0.72), blur_lod: float = 2.4) -> ColorRect:
+	var shader_path := "res://shaders/dark_glass_blur.gdshader"
+	if not ResourceLoader.exists(shader_path):
+		return null
+	var sh := load(shader_path)
+	if not (sh is Shader):
+		return null
+	var rect := ColorRect.new()
+	rect.name = "GlassBlurBackdrop"
+	rect.show_behind_parent = true
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("tint_color", tint)
+	mat.set_shader_parameter("blur_lod", blur_lod)
+	rect.material = mat
+	target.add_child(rect)
+	target.move_child(rect, 0)
+	return rect
+
+static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54)) -> PanelContainer:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = sz
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.07, 0.10, 0.92)
+	sb.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 2
+	sb.content_margin_right = 2
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	sb.anti_aliasing = true
+	frame.add_theme_stylebox_override("panel", sb)
+
+	var tex_path := str(FIGHTER_PORTRAIT_PATHS.get(fighter_id, ""))
+	if not tex_path.is_empty() and ResourceLoader.exists(tex_path):
+		var tr := TextureRect.new()
+		tr.texture = load(tex_path)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.custom_minimum_size = sz - Vector2(4, 4)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(tr)
+	else:
+		var lbl := Label.new()
+		var clean := fighter_id.strip_edges().to_upper()
+		lbl.text = clean.substr(0, mini(2, clean.length())) if not clean.is_empty() else "??"
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 18)
+		lbl.add_theme_color_override("font_color", accent.lightened(0.25))
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(lbl)
+	return frame

@@ -67,3 +67,10 @@ func get_compact_device_hint() -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("get_compact_device_hint"))
 	return "INPUT: TASTIERA / MOUSE"
+
+func get_active_glyph_set() -> InputGlyphSet:
+	if has_node("/root/InputManager"):
+		var res: Variant = get_node("/root/InputManager").call("get_active_glyph_set")
+		if res is InputGlyphSet:
+			return res as InputGlyphSet
+	return null

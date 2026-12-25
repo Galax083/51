@@ -1,22 +1,13 @@
-⚔️ **The Slaughter~out!? — Update v1.5 (Core Combat Engine: 1000 HP, SP/JP, Frame Data & 15 Mosse!)** 🔥🎮
+🚀 **The Slaughter~out!? — Aggiornamento `v1.6`!** 🎉
 
-Ciao ragazzi! Arriva la **v1.5 BETA** su **Godot 4.8 Forward+**: il cuore del sistema di combattimento dell'**Antico Torneo ShadowSlug** è stato completamente ricostruito! 💥
+Arriva il restyling **Dark Glass Industrial**, il nuovo **flusso match** e la **Stanza dell'Allenamento (`04`)**! 🔥
 
-### ❤️ Risorse Ufficiali: `1000 HP`, `SP` & `JP`
-- Vita base portata a **`1000 HP`**, barra **`SP` (`0–100`)** per le speciali direzionali (**`25 / 35 / 30 SP`**) e barra **`JP` (`0–100`)** per scatenare il **`Jankie Link`** (**`100 JP`**, ~**`260 HP`**!).
-- **`Final Bar (FP)`** predisposta in codice ma disabilitata nella Beta.
-- **Rimossi definitivamente** la vecchia Barra del Fumo e le Tacche Vibe (`ResourceMeterHook`).
+✨ **Novità principali:**
+• **HUD Dark Glass Industrial & Glifi Dinamici:** pannelli sfocati in vetro scuro con palette Slug Bunker Terminal, ritratti fighter, barre `1000 HP` / `SP` / `JP` / `L1`, `COMBO / DAMAGE` live e layout `MarginContainer` responsive (zero tagli su Player 2!). 💎
+• **`InputGlyphSet` (`.tres`):** 6 set di glifi data-driven (`KBM`, `Solo Tastiera`, `PlayStation`, `Xbox`, `Switch`, `Gamepad`) aggiornati in tempo reale quando cambi dispositivo! 🎮
+• **Round State Machine completa:** intro `VS`, `ROUND X — FIGHT!`, **K.O. con Slow-Motion + zoom camera**, `Double K.O.`, `Time Over`, scelta **Best of 3 / Best of 5**, riepilogo danni/max combo e **Rivincita Istantanea in RAM**! ⚡
+• **Stanza dell'Allenamento (`04`):** scegli fighter e dummy dal vivo, imposta il comportamento (`Fermo`, `Parata`, `Contrattacca`, `CPU`), resetta tutto al volo con `Backspace`, attiva **Hitbox/Hurtbox 3D** e completa la **checklist live delle 15 mosse**! 🎯
+• **Ottimizzazione Audit `v1.5`:** rimosso il `_process` idle in `GameHud.gd` (si attiva solo durante i toast!). 🧹
 
-### 📜 15 Mosse Ufficiali × 7 Lottatori Beta (`.tres` & Frame Data 60 FPS)
-- Nuove risorse data-driven **`MoveData`**, **`FighterData`** e **`StatModifier`** (`resources/fighters/*.tres`) con frame data reale (`startup`, `active`, `recovery`, `hit_stun`, `block_stun`, curve di velocità, knockback, launcher) e tutte le **15 mosse ufficiali** per **Nastysean**, **Sonny Sawjer**, **SansQlv**, **SansQlv (Risvegliato)**, **Aledez**, **DazZ** e **Manuelito El Cabron**!
-- **`StatModifier`** attivo: malus stamina di **Nastysean** mappato sul cooldown di **`L1` Sostituzione / Dash** (`+25%` / `+22%`), più predisposizione per gli accessori Armadio (**Trilly**, **Goccia di Mare**, **Jeff**).
-
-### 🧠 Macchina a 10 Stati, Input Buffer & Bilanciamento
-- Nuova simulazione pura **`FighterSimulation`** (separata dal rendering con snapshot deterministico per il futuro online!).
-- Tutti i **10 stati ufficiali**: `Idle/Move`, `Dash`, `Attacking`, `Blocking (L2)`, `GuardBroken`, `Hitstun`, `Airborne/Juggled`, `Grabbed` (`GrabSocket` + collision exception), `Grounded/Wakeup` (con **i-frames**) e **`Substitution (L1)`** con teletrasporto alle spalle.
-- Aggiunti **Input Buffer**, **Hold Heavy (`RMB`/`△` tenuto → Guard Break)**, **Spazzata bassa** contro parata alta, **Damage & Gravity Scaling** anti-infinite e **Clash / Trade**!
-- **HUD 1v1** aggiornato (`1000 HP`, barre `SP`/`JP`, stato `L1` e movelist scrollabile delle **15 mosse** con frame data!).
-
-### 📦 Download & Verifica
-- Verifica headless completa: **`0 errori`**! Build Windows 64-bit **`TheSlaughterOut_Windows64_v1.5.zip`** (`1.5.0.0`) compilata in locale e allegata automaticamente su **GitHub Release `v1.5`** tramite CI!
-- Prossima tappa: **`v1.6`**! 🚀
+✅ Verifica headless Godot 4.8: **0 errori**!
+📦 Build Windows 64-bit (`TheSlaughterOut_Windows64_v1.6.zip`) in arrivo su GitHub Releases!

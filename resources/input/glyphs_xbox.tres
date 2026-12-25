@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="InputGlyphSet" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/InputGlyphSet.gd" id="1_autow"]
+
+[resource]
+script = ExtResource("1_autow")
+device_id = "xbox"
+device_label = "XBOX"
+glyphs = {
+"ATK1": "[X]",
+"ATK2": "[Y]",
+"ATK3": "[B]",
+"ATK4": "[RB]",
+"AUTO_CAM": "[RS]",
+"BACK": "[↓ / Stick]",
+"BLOCK": "[LB]",
+"CAM_HOLD": "[Stick Dx]",
+"CAM_ROT": "[Stick Dx]",
+"DASH": "[LS]",
+"DEVICE_LABEL": "XBOX",
+"FWD": "[↑ / Stick]",
+"GRAB": "[B / X+Y]",
+"HEAVY": "[Y]",
+"HELP": "[Menu]",
+"HOLD": "(Tieni)",
+"INTERACT": "[B]",
+"JANKIE_LINK": "[RB / RT]",
+"JUMP": "[A]",
+"LIGHT": "[X]",
+"MOVE": "[Stick Sx]",
+"MOVELIST": "[View]",
+"PAUSE": "[Menu]",
+"SPECIAL": "[RT]",
+"SUBSTITUTION": "[B]",
+"SUPER": "[RT / B+RB]",
+"SWITCH_NEXT": "[RB]",
+"TRANSFORM": "[LT]"
+}

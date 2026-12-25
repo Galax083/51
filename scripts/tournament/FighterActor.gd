@@ -94,6 +94,17 @@ var _ai_combo_queue: Array[String] = []
 var _damage_mult: float = 1.0
 var _last_emitted_state: FighterSimulation.State = FighterSimulation.State.IDLE_MOVE
 
+# Training Room (v1.6)
+var training_mode: bool = false
+var training_dummy_mode: String = "cpu" # stand | block | counter | cpu
+var training_auto_regen: bool = false
+var _counter_pending: bool = false
+var _counter_delay: float = 0.0
+var _training_idle_regen_timer: float = 0.0
+var _debug_boxes_visible: bool = false
+var _debug_hurtbox_mesh: MeshInstance3D = null
+var _debug_hitbox_mesh: MeshInstance3D = null
+
 func _apply_collision_layers() -> void:
 	collision_layer = CollisionLayers.ENEMY_BODY if is_ai else CollisionLayers.PLAYER_BODY
 	collision_mask = CollisionLayers.ENEMY_BODY_MASK if is_ai else CollisionLayers.PLAYER_BODY_MASK
@@ -242,6 +253,73 @@ func _rebuild_rig() -> void:
 	_rig = CharacterModelBuilder.build_character(fighter_id, active_form_id)
 	_rig_mount.add_child(_rig)
 	_weapon_hitbox = CharacterModelBuilder.attach_weapon_hitbox(_rig, is_ai)
+	_refresh_debug_boxes()
+
+func set_training_dummy_mode(mode: String) -> void:
+	var norm := mode.to_lower()
+	if not ["stand", "block", "counter", "cpu"].has(norm):
+		norm = "cpu"
+	training_dummy_mode = norm
+	_ai_combo_queue.clear()
+	_counter_pending = false
+	_counter_delay = 0.0
+	if norm != "block" and sim.state == FighterSimulation.State.BLOCKING:
+		sim.state = FighterSimulation.State.IDLE_MOVE
+		_anim_override = ""
+		_sync_mirrors()
+
+func set_debug_boxes_visible(enabled: bool) -> void:
+	_debug_boxes_visible = enabled
+	_refresh_debug_boxes()
+
+func _make_debug_box_mat(col: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = col
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = false
+	return mat
+
+func _refresh_debug_boxes() -> void:
+	if _hurtbox != null and is_instance_valid(_hurtbox):
+		if _debug_hurtbox_mesh == null or not is_instance_valid(_debug_hurtbox_mesh):
+			_debug_hurtbox_mesh = MeshInstance3D.new()
+			_debug_hurtbox_mesh.name = "DebugHurtboxMesh"
+			var cm := CapsuleMesh.new()
+			cm.radius = 0.46
+			cm.height = 1.78
+			_debug_hurtbox_mesh.mesh = cm
+			_debug_hurtbox_mesh.position = Vector3(0.0, 0.88, 0.0)
+			_debug_hurtbox_mesh.material_override = _make_debug_box_mat(Color(0.20, 0.95, 0.48, 0.24))
+			_debug_hurtbox_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_hurtbox.add_child(_debug_hurtbox_mesh)
+		_debug_hurtbox_mesh.visible = _debug_boxes_visible
+
+	var hb_parent: Node3D = _weapon_hitbox if (_weapon_hitbox != null and is_instance_valid(_weapon_hitbox)) else _rig_mount
+	if hb_parent != null and is_instance_valid(hb_parent):
+		if _debug_hitbox_mesh != null and is_instance_valid(_debug_hitbox_mesh) and _debug_hitbox_mesh.get_parent() != hb_parent:
+			_debug_hitbox_mesh.queue_free()
+			_debug_hitbox_mesh = null
+		if _debug_hitbox_mesh == null or not is_instance_valid(_debug_hitbox_mesh):
+			_debug_hitbox_mesh = MeshInstance3D.new()
+			_debug_hitbox_mesh.name = "DebugHitboxMesh"
+			var sm := SphereMesh.new()
+			sm.radius = 0.34
+			sm.height = 0.68
+			_debug_hitbox_mesh.mesh = sm
+			if hb_parent == _rig_mount:
+				_debug_hitbox_mesh.position = Vector3(0.0, 1.15, -0.75)
+			_debug_hitbox_mesh.material_override = _make_debug_box_mat(Color(1.0, 0.24, 0.30, 0.32))
+			_debug_hitbox_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hb_parent.add_child(_debug_hitbox_mesh)
+		_debug_hitbox_mesh.visible = _debug_boxes_visible
+		if _debug_boxes_visible:
+			var is_active := sim.in_active_window or (_weapon_hitbox != null and is_instance_valid(_weapon_hitbox) and _weapon_hitbox.monitoring)
+			_debug_hitbox_mesh.scale = Vector3.ONE * (1.35 if is_active else 0.72)
+			var mat := _debug_hitbox_mesh.material_override as StandardMaterial3D
+			if mat:
+				mat.albedo_color = Color(1.0, 0.16, 0.22, 0.62) if is_active else Color(1.0, 0.35, 0.25, 0.20)
 
 func get_form_label() -> String:
 	if _form_index >= 0 and _form_index < _forms_list.size():
@@ -568,6 +646,24 @@ func _physics_process(delta: float) -> void:
 		_tick_statuses(delta)
 		if sim.state != FighterSimulation.State.KO and sim.state != FighterSimulation.State.VICTORY:
 			add_sp(FighterSimulation.SP_PASSIVE_PER_SEC * delta)
+		if training_mode and training_auto_regen:
+			if _training_idle_regen_timer > 0.0:
+				_training_idle_regen_timer -= delta
+			elif sim.state == FighterSimulation.State.IDLE_MOVE or sim.state == FighterSimulation.State.BLOCKING:
+				if sim.hp < sim.max_hp:
+					sim.hp = sim.max_hp
+					hp = sim.hp
+					hp_changed.emit(sim.hp, sim.max_hp)
+				if sim.sp < sim.max_sp:
+					sim.sp = sim.max_sp
+					sp = sim.sp
+					sp_changed.emit(sim.sp, sim.max_sp)
+				if sim.jp < sim.max_jp:
+					sim.jp = sim.max_jp
+					jp = sim.jp
+					jp_changed.emit(sim.jp, sim.max_jp)
+	if _debug_boxes_visible:
+		_refresh_debug_boxes()
 
 	# Gravità con Gravity Scaling anti-infinite su Airborne/Juggled
 	if sim.state != FighterSimulation.State.GRABBED and not is_on_floor():
@@ -883,6 +979,44 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process_ai(delta: float, to_opp: Vector3) -> void:
 	var dist := to_opp.length()
+	if training_mode:
+		if training_dummy_mode == "stand":
+			if sim.state == FighterSimulation.State.BLOCKING:
+				sim.state = FighterSimulation.State.IDLE_MOVE
+				_anim_override = ""
+				_sync_mirrors()
+			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
+			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			_state = "idle"
+			return
+		elif training_dummy_mode == "block":
+			if (
+				sim.state != FighterSimulation.State.GUARD_BROKEN
+				and sim.state != FighterSimulation.State.HITSTUN
+				and sim.state != FighterSimulation.State.AIRBORNE_JUGGLED
+				and sim.state != FighterSimulation.State.GRABBED
+				and not active_statuses.has("ARMOR_BREAK")
+			):
+				sim.state = FighterSimulation.State.BLOCKING
+				_anim_override = "block"
+				_sync_mirrors()
+			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
+			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			return
+		elif training_dummy_mode == "counter":
+			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
+			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			_state = "idle"
+			if _counter_pending and _can_accept_attack():
+				_counter_delay -= delta
+				if _counter_delay <= 0.0:
+					_counter_pending = false
+					if dist < 3.6:
+						perform_light()
+					else:
+						perform_heavy()
+			return
+
 	if not _ai_combo_queue.is_empty():
 		var next_a: String = _ai_combo_queue.pop_front()
 		match next_a:
@@ -1289,7 +1423,14 @@ func receive_damage(
 ) -> void:
 	if sim.invuln_timer > 0.0 or sim.state == FighterSimulation.State.KO:
 		return
-	sim.hp = maxf(0.0, sim.hp - amount)
+	if training_mode:
+		sim.hp = maxf(1.0, sim.hp - amount)
+		_training_idle_regen_timer = 1.6
+		if is_ai and training_dummy_mode == "counter":
+			_counter_pending = true
+			_counter_delay = 0.14
+	else:
+		sim.hp = maxf(0.0, sim.hp - amount)
 	hp = sim.hp
 	hp_changed.emit(sim.hp, sim.max_hp)
 	var raw_flash := 0.25 if blocked else 1.0

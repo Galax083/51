@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="InputGlyphSet" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/InputGlyphSet.gd" id="1_a3dk3"]
+
+[resource]
+script = ExtResource("1_a3dk3")
+device_id = "kbm_only"
+device_label = "SOLO TASTIERA"
+accent_color = Color(0.21960784, 0.7137255, 1, 1)
+glyphs = {
+"ATK1": "[J]",
+"ATK2": "[K]",
+"ATK3": "[L]",
+"ATK4": "[U]",
+"AUTO_CAM": "[T]",
+"BACK": "[S / ↓]",
+"BLOCK": "[I]",
+"CAM_HOLD": "[Alt SX / MMB + Mouse]",
+"CAM_ROT": "[Alt SX / MMB + Mouse]",
+"DASH": "[Shift SX]",
+"DEVICE_LABEL": "SOLO TASTIERA",
+"FWD": "[W / ↑]",
+"GRAB": "[G / J+K]",
+"HEAVY": "[K]",
+"HELP": "[H]",
+"HOLD": "(Tieni)",
+"INTERACT": "[E]",
+"JANKIE_LINK": "[U]",
+"JUMP": "[Spazio]",
+"LIGHT": "[J]",
+"MOVE": "[WASD]",
+"MOVELIST": "[Tab / V]",
+"PAUSE": "[Esc]",
+"SPECIAL": "[U]",
+"SUBSTITUTION": "[L]",
+"SUPER": "[U / L+U / RAGE 100%]",
+"SWITCH_NEXT": "[Q]",
+"TRANSFORM": "[R]"
+}
