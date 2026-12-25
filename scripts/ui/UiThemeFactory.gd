@@ -64,36 +64,35 @@ class SegmentedBar extends Control:
 		custom_minimum_size = min_sz
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	var _track_sb: StyleBoxFlat = null
+	var _fill_sb: StyleBoxFlat = null
+
+	func _ensure_styleboxes() -> void:
+		if _track_sb == null:
+			_track_sb = StyleBoxFlat.new()
+			_track_sb.border_color = Color(1.0, 1.0, 1.0, 0.14)
+			_track_sb.set_border_width_all(1)
+			_track_sb.anti_aliasing = true
+		if _fill_sb == null:
+			_fill_sb = StyleBoxFlat.new()
+			_fill_sb.anti_aliasing = true
+
 	func _draw() -> void:
+		_ensure_styleboxes()
 		var r := Rect2(Vector2.ZERO, size)
 		var rad := int(maxf(4.0, floorf(size.y * 0.5)))
-		var track := StyleBoxFlat.new()
-		track.bg_color = empty_color
-		track.border_color = Color(1.0, 1.0, 1.0, 0.14)
-		track.border_width_left = 1
-		track.border_width_right = 1
-		track.border_width_top = 1
-		track.border_width_bottom = 1
-		track.corner_radius_top_left = rad
-		track.corner_radius_top_right = rad
-		track.corner_radius_bottom_left = rad
-		track.corner_radius_bottom_right = rad
-		track.anti_aliasing = true
-		draw_style_box(track, r)
+		_track_sb.bg_color = empty_color
+		_track_sb.set_corner_radius_all(rad)
+		draw_style_box(_track_sb, r)
 
 		var pad := 2.0
 		var fill_w := maxf(0.0, (size.x - pad * 2.0) * ratio)
 		if fill_w >= 4.0:
 			var frect := Rect2(Vector2(pad, pad), Vector2(fill_w, maxf(2.0, size.y - pad * 2.0)))
 			var frad := int(maxf(3.0, floorf(frect.size.y * 0.5)))
-			var fill_sb := StyleBoxFlat.new()
-			fill_sb.bg_color = fill_color
-			fill_sb.corner_radius_top_left = frad
-			fill_sb.corner_radius_top_right = frad
-			fill_sb.corner_radius_bottom_left = frad
-			fill_sb.corner_radius_bottom_right = frad
-			fill_sb.anti_aliasing = true
-			draw_style_box(fill_sb, frect)
+			_fill_sb.bg_color = fill_color
+			_fill_sb.set_corner_radius_all(frad)
+			draw_style_box(_fill_sb, frect)
 			# Subtle top specular sheen
 			var sheen_w := maxf(0.0, fill_w - float(frad))
 			if sheen_w > 4.0:

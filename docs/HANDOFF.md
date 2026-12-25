@@ -1,6 +1,6 @@
 # HANDOFF — The Slaughter~out!?
 
-- **Versione:** `v1.1` rilasciata & committata su Git (Godot `4.8.stable` Forward+ PBR, export Windows `1.1.0.0`).
+- **Versione:** `v1.1.1` (patch perf, solo Git; build Drive ferma a `v1.1`) — base `v1.1` rilasciata (Godot `4.8.stable` Forward+ PBR, export Windows `1.1.0.0`).
 - **Stato verifica:** `--quit` `CLEAN`, `verify_project.tscn` PASS (`0` errori, `0` `ERROR:`, `0` ObjectDB leak), `check_v11.gd` PASS (`0` errori).
 - **Release & Drive:** `TheSlaughterOut_Windows64_v1.1.zip` (`47.5 MB`) caricato in `Preview/` (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`), ID: `1grkc2FSBxsCYZiUiYYeeiU3GKqDEm3OL`; changelog pronto in [updates_discord.txt](file:///home/antigravity/the-slaughter-out/updates_discord.txt).
 - **Toolchain VM:** `~/tools/godot/godot` (`4.8.stable`), template Windows in `~/.local/share/godot/export_templates/4.8.stable/`.
@@ -14,10 +14,10 @@
 - **Story Mode — Strager House:** Settore 4 ricostruito in [BunkerPrologue.gd](file:///home/antigravity/the-slaughter-out/scripts/world/BunkerPrologue.gd) (`MoonLight`, sala 18×18×6.5m, Archivio, Nastro Inverso, Jukebox, Altare del Gufo, Monolite, 6 eventi, 12 prop, neve 220 per `z < -25`).
 
 ## Mini-audit / Note aperte
-- **Alta:** nessuna. **Media:** `SegmentedBar._draw()` alloca `StyleBoxFlat` al cambio ratio; `get_nodes_in_group` con proiettili attivi in `BunkerPrologue.gd`. **Bassa:** 2 `OmniLight3D` con ombre in `owl_cave_arena`.
+- **Chiuse in `v1.1.1`:** cache `StyleBoxFlat` in `SegmentedBar`; cache lista `physics_props` (refresh 0,35s) in `BunkerPrologue.gd`; ombre off sulle `OmniLight3D` fiamma di `owl_cave_arena`. Nessuna voce aperta.
 - `[Stanza Chiusa]` resta bloccata; `Minigame online` in roadmap.
 
 ## Prossimi step
-- `[HYDROGEN]` Cache `StyleBoxFlat` in `SegmentedBar` (`UiThemeFactory.gd`) o micro-tuning HUD/VFX/motosega.
+- `[HYDROGEN]` Micro-tuning HUD/VFX/motosega o nuovi bug segnalati.
 - `[ORCHESTRATOR]` Audio ambientale dedicato (vento, nastro, risonanza altare) e nuovi indizi in Strager House.
 - `[ORCHESTRATOR]` Nuove arene Torneo 1v1 o modalità successive (o scansione `Crazy/` / nuovi `Bug e Miglioramenti Videogioco v*`).

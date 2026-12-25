@@ -95,7 +95,7 @@ static func build_arena(arena_id: String) -> Dictionary:
 				flame.light_color = Color("#ff8a2e")
 				flame.light_energy = 6.2
 				flame.omni_range = 18.0
-				flame.shadow_enabled = true
+				flame.shadow_enabled = false
 				root.add_child(flame)
 				CharacterModelBuilder.add_volumetric_cone(root, Vector3(tx, 4.6, -5.4), Color("#ff9d3b"), 2.4, 5.2, 0.16)
 			var ring_fill := OmniLight3D.new()

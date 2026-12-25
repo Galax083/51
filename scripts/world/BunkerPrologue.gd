@@ -984,6 +984,9 @@ func _spawn_impact_burst(pos: Vector3, is_finisher: bool) -> void:
 	var count := 16 if is_finisher else 7
 	VfxFactory.spawn_spark_burst(self, _projectiles, pos, burst_col, count, 0.55, is_finisher, false)
 
+var _phys_props_cache: Array = []
+var _phys_props_refresh: float = 0.0
+
 func _process(delta: float) -> void:
 	_time_acc += delta
 	if _player and _hud:
@@ -1018,7 +1021,15 @@ func _process(delta: float) -> void:
 			_combo_count = 0
 			_hud.show_combo(0)
 
-	var phys_props: Array = get_tree().get_nodes_in_group("physics_props") if not _projectiles.is_empty() else []
+	var phys_props: Array = []
+	if not _projectiles.is_empty():
+		_phys_props_refresh -= delta
+		if _phys_props_refresh <= 0.0:
+			_phys_props_refresh = 0.35
+			_phys_props_cache = get_tree().get_nodes_in_group("physics_props")
+		phys_props = _phys_props_cache
+	else:
+		_phys_props_refresh = 0.0
 	for i in range(_projectiles.size() - 1, -1, -1):
 		var p: Dictionary = _projectiles[i]
 		p["life"] = float(p["life"]) - delta
