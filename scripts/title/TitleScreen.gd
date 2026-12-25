@@ -80,7 +80,7 @@ func _get_card_texture(card_key: String) -> Texture2D:
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	RenderPipeline2026.configure_viewport(get_viewport())
-	SteamManager.set_rich_presence("Nel Terminale Slug Bunker (Beta v1.4)")
+	SteamManager.set_rich_presence("Nel Terminale Slug Bunker (Beta v1.5)")
 	AudioManager.play_music("slug_lofi")
 	GameState.settings_changed.connect(_on_settings_changed)
 	GameState.profile_changed.connect(_update_id_badge)
@@ -220,7 +220,7 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // v1.4 BETA"
+	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // v1.5 BETA"
 	badge.add_theme_font_size_override("font_size", 11)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
@@ -232,7 +232,7 @@ func _build_ui() -> void:
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Retrogame's  •  BETA BUILD v1.4  •  PURE CONTROL UI"
+	subtitle.text = "Retrogame's  •  BETA BUILD v1.5  •  PURE CONTROL UI"
 	subtitle.add_theme_font_size_override("font_size", 16)
 	subtitle.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	left_col.add_child(subtitle)
@@ -263,7 +263,7 @@ func _build_ui() -> void:
 	var tr_tag_row := HBoxContainer.new()
 	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
 	top_right_hud.add_child(tr_tag_row)
-	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // BETA v1.4"))
+	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // BETA v1.5"))
 
 	var arcade_row := HBoxContainer.new()
 	arcade_row.alignment = BoxContainer.ALIGNMENT_END
@@ -304,7 +304,7 @@ func _build_ui() -> void:
 			"label": "🔒  01 ~Nuovo Mondo~  [BLOCCATO IN BETA]",
 			"cb": Callable(self, "_open_beta_locked_modal").bind(
 				"01 ~Nuovo Mondo~",
-				"L'hub open-world 3D non è incluso nel perimetro pubblico della Beta v1.4. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
+				"L'hub open-world 3D non è incluso nel perimetro pubblico della Beta v1.5. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
 			),
 			"style": "locked",
 		},
@@ -590,7 +590,7 @@ func _start_tournament_match() -> void:
 func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
 	_clear_modal_body()
 	_show_modal(title_text + " — BLOCCATO IN BETA")
-	var tag := UiThemeFactory.make_status_pill("PERIMETRO BETA v1.4", UiThemeFactory.COL_CYAN)
+	var tag := UiThemeFactory.make_status_pill("PERIMETRO BETA v1.5", UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(tag)
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -604,7 +604,7 @@ func _open_locked_room_modal() -> void:
 	var warn := Label.new()
 	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
-	warn.text = "ERRORE 0x00RED: \"...I gufi non sono ciò che sembrano. Il nastro gira al contrario...\"\n\n[Stanza Chiusa] è sigillata nella Beta v1.4."
+	warn.text = "ERRORE 0x00RED: \"...I gufi non sono ciò che sembrano. Il nastro gira al contrario...\"\n\n[Stanza Chiusa] è sigillata nella Beta v1.5."
 	_modal_body.add_child(warn)
 
 func _open_id_me_modal() -> void:

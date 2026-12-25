@@ -439,6 +439,42 @@ func _ready() -> void:
 		var composed_mod := nasty_fd.get_effective_modifier([trilly]) if nasty_fd else StatModifier.new()
 		_check(nasty_mod.sub_cooldown_mult > 1.0 and is_equal_approx(composed_mod.move_speed_mult, 1.15), "StatModifier Nastysean malus stamina + accessorio Trilly (+15% Vel) OK")
 
+		# Regressione AI combo queue (Array[String]) & Hold Heavy _physics_process
+		ef.setup("dazz", "", true, m_inst._bounds_radius)
+		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
+		ef.match_active = true
+		var ai_combo_ok := true
+		for _c in range(12):
+			ef._ai_combo_queue.clear()
+			ef._ai_action = "combo"
+			ef._ai_decision_timer = 1.0
+			ef.sim.state = FighterSimulation.State.IDLE_MOVE
+			ef._process_ai(1.0 / 60.0, Vector3(-1.5, 0.0, 0.0))
+			if ef._ai_combo_queue.size() != 2:
+				ai_combo_ok = false
+				break
+			ef.sim.state = FighterSimulation.State.IDLE_MOVE
+			ef._process_ai(1.0 / 60.0, Vector3(-1.5, 0.0, 0.0))
+			ef.sim.state = FighterSimulation.State.IDLE_MOVE
+			ef._process_ai(1.0 / 60.0, Vector3(-1.5, 0.0, 0.0))
+		_check(ai_combo_ok, "AI _process_ai combo queue (Array[String]) + follow-up L/H OK")
+
+		pf.setup("nastysean", "", false, m_inst._bounds_radius)
+		pf.reset_for_round(Vector3(-0.7, 0.0, 0.0))
+		ef.reset_for_round(Vector3(0.7, 0.0, 0.0))
+		pf.match_active = true
+		ef.match_active = false
+		ef.sim.state = FighterSimulation.State.BLOCKING
+		ef._is_blocking = true
+		pf.sim.heavy_held = true
+		pf.sim.heavy_hold_time = 0.0
+		pf.sim.heavy_charge_triggered = false
+		for _hf in range(42):
+			pf._physics_process(1.0 / 60.0)
+			ef._physics_process(1.0 / 60.0)
+		pf.sim.heavy_held = false
+		_check(ef.sim.state == FighterSimulation.State.GUARD_BROKEN, "Hold Heavy in _physics_process attiva Guard Break automatico")
+
 		m_inst.free()
 
 	# TerrainBuilder height variance + road flat + outpost flat

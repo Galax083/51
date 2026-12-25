@@ -949,7 +949,10 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 		_ai_action = "strafe"
 		return
 	if _ai_action == "combo":
-		_ai_combo_queue = ["L", "L", "H"] if randf() < 0.5 else ["L", "H", "H"]
+		if randf() < 0.5:
+			_ai_combo_queue.assign(["L", "L", "H"])
+		else:
+			_ai_combo_queue.assign(["L", "H", "H"])
 		_ai_combo_queue.pop_front()
 		perform_light()
 		_ai_action = "strafe"
