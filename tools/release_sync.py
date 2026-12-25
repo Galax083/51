@@ -108,7 +108,7 @@ def export_windows(version: str) -> Path:
             str(exe_path),
         ]
     )
-    zip_path = Path(tempfile.gettempdir()) / f"TheSlaughterOut_Windows64_v{version}.zip"
+    zip_path = REPO_ROOT / "builds" / f"TheSlaughterOut_Windows64_v{version}.zip"
     if zip_path.exists():
         zip_path.unlink()
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
