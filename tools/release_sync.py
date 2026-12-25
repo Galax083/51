@@ -93,10 +93,11 @@ def verify_godot() -> None:
         print("[OK] Verifica Godot --quit completata (verify_project.tscn non presente).")
 
 
-def export_windows(version: str) -> Path:
+def export_windows(version: str, tag: str | None = None) -> Path:
     if not GODOT_BIN.exists():
         raise SystemExit(f"Godot non trovato in {GODOT_BIN}: impossibile esportare Windows.")
-    build_dir = REPO_ROOT / "builds" / f"win64_v{version}"
+    label = tag or f"v{version}"
+    build_dir = REPO_ROOT / "builds" / f"win64_{label}"
     build_dir.mkdir(parents=True, exist_ok=True)
     exe_path = build_dir / "TheSlaughterOut.exe"
     run(
@@ -110,7 +111,7 @@ def export_windows(version: str) -> Path:
             str(exe_path),
         ]
     )
-    zip_path = REPO_ROOT / "builds" / f"TheSlaughterOut_Windows64_v{version}.zip"
+    zip_path = REPO_ROOT / "builds" / f"TheSlaughterOut_Windows64_{label}.zip"
     if zip_path.exists():
         zip_path.unlink()
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -209,11 +210,14 @@ def publish_github_release(
     win_zip: Path | None,
     ci_win: bool = False,
     wait_ci: bool = False,
+    tag_override: str | None = None,
+    title_override: str | None = None,
 ) -> None:
-    tag = f"v{version}"
+    tag = tag_override or f"v{version}"
+    rel_title = title_override or f"The Slaughter~out!? {tag}"
     notes_file = REPO_ROOT / "updates_discord.txt"
     if win_zip is None:
-        candidate = REPO_ROOT / "builds" / f"TheSlaughterOut_Windows64_v{version}.zip"
+        candidate = REPO_ROOT / "builds" / f"TheSlaughterOut_Windows64_{tag}.zip"
         if candidate.exists():
             win_zip = candidate
 
@@ -229,7 +233,7 @@ def publish_github_release(
             "create",
             tag,
             "--title",
-            f"The Slaughter~out!? {tag}",
+            rel_title,
         ]
         if notes_file.exists():
             cmd += ["--notes-file", str(notes_file)]
@@ -340,6 +344,8 @@ def send_discord_update() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Automazione rilascio The Slaughter~out!?")
     parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 1.3)")
+    parser.add_argument("--tag", default=None, help="Tag release personalizzato (es. beta-1)")
+    parser.add_argument("--title", default=None, help="Titolo GitHub Release personalizzato")
     parser.add_argument("--godot-check", action="store_true", help="Esegue check headless Godot")
     parser.add_argument("--export-win", action="store_true", help="Esporta e zippa build Windows 64-bit")
     parser.add_argument("--ci-win", action="store_true", help="Avvia il workflow GitHub Actions per compilare e allegare lo .zip Windows alla Release")
@@ -351,6 +357,7 @@ def main() -> int:
     args = parser.parse_args()
 
     ver = args.version.lstrip("vV")
+    tag = args.tag or f"v{ver}"
     do_check = args.godot_check or args.all
     do_push = args.git_push or args.all
     do_gh_release = args.github_release or args.all
@@ -359,20 +366,20 @@ def main() -> int:
 
     if do_check:
         verify_godot()
-    win_zip = export_windows(ver) if args.export_win else None
+    win_zip = export_windows(ver, tag=tag) if args.export_win else None
     if do_push:
         git_push()
     if do_gh_release:
-        publish_github_release(ver, win_zip, ci_win=do_ci_win, wait_ci=args.wait_ci)
+        publish_github_release(ver, win_zip, ci_win=do_ci_win, wait_ci=args.wait_ci, tag_override=tag, title_override=args.title)
     elif args.ci_win:
-        trigger_windows_release_workflow(f"v{ver}", wait=args.wait_ci)
+        trigger_windows_release_workflow(tag, wait=args.wait_ci)
     if do_discord:
         send_discord_update()
 
     if win_zip and win_zip.exists() and str(win_zip).startswith(tempfile.gettempdir()):
         win_zip.unlink()
 
-    print(f"[DONE] Release sync v{ver} completata.")
+    print(f"[DONE] Release sync {tag} completata.")
     return 0
 
 

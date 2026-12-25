@@ -122,6 +122,9 @@ var _combo_tween: Tween
 var _movelist_panel: PanelContainer
 var _movelist_body: Label
 var _end_panel: PanelContainer
+var _rematch_btn: Button
+var _p2_is_local: bool = false
+var _match_mode: String = "match"
 var _end_title: Label
 var _end_summary_lbl: Label
 var _last_round_sec: int = -1
@@ -213,15 +216,40 @@ func _ready() -> void:
 
 	_bounds_radius = float(arena_data.get("bounds_radius", 8.8))
 
+	_match_mode = str(match_cfg.get("mode", "match"))
+	var p2_mode: String = str(match_cfg.get("p2_control_mode", "cpu"))
+	var diff: String = str(match_cfg.get("ai_difficulty", GameState.ai_difficulty))
+	var p1_scheme := "p1_default"
+	var p2_scheme := "cpu"
+	match p2_mode:
+		"pad_vs_pad":
+			p1_scheme = "pad_0"
+			p2_scheme = "pad_1"
+		"kbm_vs_pad":
+			p1_scheme = "p1_default"
+			p2_scheme = "pad_0"
+		"shared_kb":
+			p1_scheme = "kb_shared_p1"
+			p2_scheme = "kb_shared_p2"
+		_:
+			p1_scheme = "p1_default"
+			p2_scheme = "cpu"
+	_p2_is_local = (p2_scheme != "cpu")
+
 	_player_fighter = FighterActor.new()
 	_player_fighter.name = "PlayerFighter"
 	add_child(_player_fighter)
 	_player_fighter.setup(p_id, p_form, false, _bounds_radius)
+	_player_fighter.configure_control(1, p1_scheme)
+	for mod in GameState.get_active_wardrobe_modifiers():
+		_player_fighter.apply_stat_modifier(mod)
 
 	_enemy_fighter = FighterActor.new()
 	_enemy_fighter.name = "EnemyFighter"
 	add_child(_enemy_fighter)
-	_enemy_fighter.setup(e_id, "", true, _bounds_radius)
+	_enemy_fighter.setup(e_id, "", not _p2_is_local, _bounds_radius)
+	_enemy_fighter.configure_control(2, p2_scheme)
+	_enemy_fighter.set_ai_difficulty(diff)
 
 	_cam_spring.add_excluded_object(_player_fighter.get_rid())
 	_cam_spring.add_excluded_object(_enemy_fighter.get_rid())
@@ -697,12 +725,12 @@ func _build_hud(arena_id: String) -> void:
 	_end_summary_lbl.add_theme_font_size_override("font_size", 13)
 	_end_summary_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	evb.add_child(_end_summary_lbl)
-	var rematch := Button.new()
-	rematch.name = "InstantRematchButton"
-	rematch.text = "↺  RIVINCITA ISTANTANEA"
-	rematch.custom_minimum_size = Vector2(0, 42)
-	rematch.pressed.connect(instant_rematch)
-	evb.add_child(rematch)
+	_rematch_btn = Button.new()
+	_rematch_btn.name = "InstantRematchButton"
+	_rematch_btn.text = "↺  RIVINCITA ISTANTANEA"
+	_rematch_btn.custom_minimum_size = Vector2(0, 42)
+	_rematch_btn.pressed.connect(instant_rematch)
+	evb.add_child(_rematch_btn)
 	var back := Button.new()
 	back.text = "TORNA AL TERMINALE"
 	back.custom_minimum_size = Vector2(0, 40)
@@ -1110,6 +1138,26 @@ func _start_round() -> void:
 
 func instant_rematch() -> void:
 	Engine.time_scale = 1.0
+	if _match_mode == "tournament_bracket":
+		if bool(GameState.active_tournament.get("active", false)):
+			var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
+			if not nxt.is_empty():
+				GameState.pending_match = {
+					"player_id": str(nxt["player_id"]),
+					"form_id": str(GameState.active_tournament.get("player_form", "")),
+					"opponent_id": str(nxt["opponent_id"]),
+					"arena_id": str(nxt["arena_id"]),
+					"mode": "tournament_bracket",
+					"best_of": _best_of,
+					"dummy_mode": "stand",
+					"cage_enabled": GameState.owl_cave_cage_enabled,
+					"p2_control_mode": "cpu",
+					"ai_difficulty": str(GameState.active_tournament.get("difficulty", GameState.ai_difficulty)),
+				}
+				get_tree().reload_current_scene()
+				return
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+		return
 	_p_rounds = 0
 	_e_rounds = 0
 	_round_num = 1
@@ -1820,17 +1868,35 @@ func _finish_match() -> void:
 	if _movelist_panel:
 		_movelist_panel.visible = false
 	_end_panel.visible = true
-	if _p_rounds >= _rounds_to_win:
+	var p2_tag := "P2" if _p2_is_local else "CPU"
+	var p1_won := _p_rounds >= _rounds_to_win
+	var extra_note := ""
+	if _match_mode == "tournament_bracket" and bool(GameState.active_tournament.get("active", false)):
+		GameState.active_tournament = TournamentBracket.report_player_result(GameState.active_tournament, p1_won)
+		if bool(GameState.active_tournament.get("completed", false)):
+			var champ: String = str(GameState.active_tournament.get("champion", ""))
+			extra_note = "\nCampione Torneo: %s" % champ.to_upper()
+			if _rematch_btn:
+				_rematch_btn.text = "↩  NUOVO TABELLONE"
+		else:
+			var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
+			extra_note = "\nProssimo turno: %s vs %s" % [str(nxt.get("round_label", "")), str(nxt.get("opponent_id", "")).to_upper()]
+			if _rematch_btn:
+				_rematch_btn.text = "▶  PROSSIMO TURNO"
+	elif _rematch_btn:
+		_rematch_btn.text = "↺  RIVINCITA ISTANTANEA"
+
+	if p1_won:
 		_end_title.text = "VITTORIA! — CAMPIONE"
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		GameState.record_tournament_win(_player_fighter.fighter_id)
 	else:
-		_end_title.text = "SCONFITTA — RITENTA"
+		_end_title.text = ("VITTORIA P2!" if _p2_is_local else "SCONFITTA — RITENTA")
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	if _end_summary_lbl:
-		_end_summary_lbl.text = "Formato: Best of %d  •  Punteggio: %d - %d\nMax Combo P1: %d HIT  •  Durata: %ds\nDanni Inflitti — P1: %d HP  |  CPU: %d HP" % [
+		_end_summary_lbl.text = "Formato: Best of %d  •  Punteggio: %d - %d\nMax Combo P1: %d HIT  •  Durata: %ds\nDanni Inflitti — P1: %d HP  |  %s: %d HP%s" % [
 			_best_of, _p_rounds, _e_rounds, _p_max_combo, int(roundf(_match_elapsed)),
-			int(roundf(_p_total_dmg_dealt)), int(roundf(_e_total_dmg_dealt))
+			int(roundf(_p_total_dmg_dealt)), p2_tag, int(roundf(_e_total_dmg_dealt)), extra_note
 		]
 
 func _unhandled_input(event: InputEvent) -> void:

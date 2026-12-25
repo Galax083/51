@@ -69,6 +69,19 @@ static func make_wardrobe_accessory(acc_id: String) -> StatModifier:
 			m.label = "Jeff (Borraccia)"
 			m.def_mult = 1.05
 		_:
-			m.modifier_id = "neutral"
-			m.label = ""
+			var acc: Dictionary = GameDatabase.get_wardrobe_accessory(acc_id)
+			if acc.is_empty():
+				m.modifier_id = "neutral"
+				m.label = ""
+			else:
+				m.modifier_id = str(acc.get("id", acc_id))
+				m.label = "%s (%s)" % [str(acc.get("name", acc_id)), str(acc.get("stat_label", ""))]
+				var mods: Dictionary = acc.get("mods", {})
+				m.move_speed_mult = float(mods.get("move_speed_mult", 1.0))
+				m.atk_mult = float(mods.get("atk_mult", 1.0))
+				m.def_mult = float(mods.get("def_mult", 1.0))
+				m.sp_gain_mult = float(mods.get("sp_gain_mult", 1.0))
+				m.jp_gain_mult = float(mods.get("jp_gain_mult", 1.0))
+				m.sub_cooldown_mult = float(mods.get("sub_cooldown_mult", 1.0))
+				m.dash_cooldown_mult = float(mods.get("dash_cooldown_mult", 1.0))
 	return m

@@ -1,13 +1,14 @@
-🎬 **The Slaughter~out!? — Aggiornamento `v1.10`!** 💥
+🏆 **The Slaughter~out!? — BETA 1 È UFFICIALE!** 🔥
 
-Gli scontri diventano **cinema puro**: nuova **libreria VFX**, **camera cut** da urlo e **audio a 5 canali**! 🔊
+È il gran finale della roadmap Beta! Arriva **`Beta 1`** (spec `v1.11`) con l'Hub Combattimento completo, i tabelloni del torneo, il 2P locale, l'Armadio e la nuova Utility AI! ⚡
 
-✨ **Novità principali:**
-• **VFX a pool:** scintille ⚡, fumo nero 🌫️ e polvere/sangue 🩸 + decal a terra, tutto riciclato per zero scatti!
-• **5 nuovi shader:** slash arc, raggi d'energia, onde d'urto, aura Fresnel e il filtro **B/N + rosso** del *Patto col diavolo* 😈
-• **Shader pre-warming:** niente più stutter al primo colpo, compilazione invisibile al caricamento! 🚀
-• **Camera Cuts:** inquadrature dedicate per i **7 Jankie Link**, prese e sostituzioni, con ritorno morbido all'auto-cam 🎥
-• **Audio:** bus `Master/BGM/SFX/UI/Voice`, **ducking** automatico della musica su Jankie Link e K.O., colonna sonora per ogni arena 🎶
-• **Hit-stop 30–50 ms** sui colpi pesanti e guard break per un impatto *crunchy* 👊
+✨ **Novità principali di `Beta 1`:**
+• **Hub Combattimento a 4 voci:** `01. Scontro Diretto`, `02. Antico Torneo ShadowSlug`, `03. Abbigliamento & Potenziamenti`, `04. Stanza dell'Allenamento` + selezione cliccabile di tutte le **10 Arene**! 🗺️
+• **Griglia `SCELTA PERSONAGGI` 16 slot:** 7 fighter Beta attivi (con selezione P1/P2) e 9 slot sigillati! 🥊
+• **2P Locale:** `Pad vs Pad`, `KB+Mouse vs Pad` e `Tastiera Condivisa`! 🎮
+• **Antico Torneo ShadowSlug:** tabelloni da **4, 8, 12 e 16 partecipanti** con avanzamento turni e schermata campione! 🏆
+• **Armadio & Potenziamenti:** **21 accessori** equipaggiabili (fino a 3) con toggle **`Potenziamenti ON / OFF`**! 🎒
+• **Utility AI a 4 difficoltà:** Facile, Normale, Difficile e Master con tempi di reazione umani e stili per archetipo! 🧠
+• **QA Finale Beta 1:** pulizia refusi (`Bushido`), verifica headless **`0 errori`**, audit delle 10 arene ed export Windows 64-bit finale! ✅
 
-🔜 Prossimo: **v1.11**!
+🎉 Grazie per aver seguito lo sviluppo fino a **`Beta 1`**!

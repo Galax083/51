@@ -48,6 +48,10 @@ var pending_match: Dictionary = {
 	"cage_enabled": false,
 }
 var owl_cave_cage_enabled: bool = false
+var equipped_accessories: Array[String] = []
+var wardrobe_boosts_enabled: bool = true
+var ai_difficulty: String = "normal" # easy | normal | hard | master
+var active_tournament: Dictionary = {}
 
 # Impostazioni grafiche moderne (Forward+ PBR 2026)
 var bloom_enabled: bool = true
@@ -201,6 +205,11 @@ func _load_progress_json(path: String) -> void:
 	unlocked_combos = _parse_string_array(d.get("unlocked_combos", []))
 	var hc: Variant = d.get("hits_by_char", {})
 	hits_by_char = (hc as Dictionary).duplicate(true) if hc is Dictionary else {}
+	equipped_accessories = _parse_string_array(d.get("equipped_accessories", []))
+	wardrobe_boosts_enabled = bool(d.get("wardrobe_boosts_enabled", wardrobe_boosts_enabled))
+	var saved_diff: String = str(d.get("ai_difficulty", ai_difficulty))
+	if saved_diff in ["easy", "normal", "hard", "master"]:
+		ai_difficulty = saved_diff
 
 func _load_legacy_cfg(path: String) -> void:
 	var cfg := ConfigFile.new()
@@ -291,8 +300,33 @@ func save_progress() -> Error:
 		"beacons_activated": beacons_activated,
 		"unlocked_combos": unlocked_combos,
 		"hits_by_char": hits_by_char,
+		"equipped_accessories": equipped_accessories,
+		"wardrobe_boosts_enabled": wardrobe_boosts_enabled,
+		"ai_difficulty": ai_difficulty,
 	}
 	return _atomic_write_text(SAVE_DATA_PATH, JSON.stringify(data, "\t"))
+
+func toggle_accessory(acc_id: String) -> bool:
+	var target := acc_id.to_lower()
+	if equipped_accessories.has(target):
+		equipped_accessories.erase(target)
+		save_progress()
+		return false
+	if equipped_accessories.size() >= 3:
+		return false
+	if GameDatabase.get_wardrobe_accessory(target).is_empty():
+		return false
+	equipped_accessories.append(target)
+	save_progress()
+	return true
+
+func get_active_wardrobe_modifiers() -> Array[StatModifier]:
+	var out: Array[StatModifier] = []
+	if not wardrobe_boosts_enabled:
+		return out
+	for acc_id in equipped_accessories:
+		out.append(StatModifier.make_wardrobe_accessory(acc_id))
+	return out
 
 func save_data() -> void:
 	save_progress()

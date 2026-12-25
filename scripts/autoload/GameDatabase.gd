@@ -68,7 +68,7 @@ const CHARACTERS: Dictionary = {
 				"id": "nasty_katana_grip",
 				"name": "Nastysean Katana-grip",
 				"tag": "STANCE SAMURAI",
-				"styles": ["Stile Samurai booshido", "Mishima-ryu Karate", "Kick boxing"],
+				"styles": ["Stile Samurai Bushido", "Mishima-ryu Karate", "Kick boxing"],
 				"description": "Variante armata con cappello di paglia e kimono arancione-rosso decorato.",
 			},
 		],
@@ -118,7 +118,7 @@ const CHARACTERS: Dictionary = {
 				"id": "sansqlv_katana_grip",
 				"name": "SansQlv Katana-grip",
 				"tag": "STANCE KATANA",
-				"styles": ["Stile Samurai booshido", "Street Brawling & CQC", "Wrestling di Strada", "Judo", "Boxe"],
+				"styles": ["Stile Samurai Bushido", "Street Brawling & CQC", "Wrestling di Strada", "Judo", "Boxe"],
 				"description": "Hakama scuro, cappello conico e katana per fendenti lenti e letali.",
 			},
 			{
@@ -126,7 +126,7 @@ const CHARACTERS: Dictionary = {
 		"character_uid": "29040073757",
 				"name": "SansQlv (Risvegliato / Marchiato)",
 				"tag": "RISVEGLIO",
-				"styles": ["Stile Kimimaro (Naruto)", "Stile Demone", "Street Brawling & CQC", "Stile Samurai booshido"],
+				"styles": ["Stile Kimimaro (Naruto)", "Stile Demone", "Street Brawling & CQC", "Stile Samurai Bushido"],
 				"description": "Mezza maschera d'osso e lame scheletriche con aura verde acido per il Kimimaro Style Finisher.",
 			},
 		],
@@ -176,7 +176,7 @@ const CHARACTERS: Dictionary = {
 				"id": "aledez_katana_grip",
 				"name": "Aledez Katana-grip (Ronin)",
 				"tag": "STANCE SAMURAI",
-				"styles": ["Gun Kata / Tattico a Bruciapelo", "Stile Samurai booshido", "Capoeira", "Tiro di Precisione"],
+				"styles": ["Gun Kata / Tattico a Bruciapelo", "Stile Samurai Bushido", "Capoeira", "Tiro di Precisione"],
 				"description": "Versione Ronin armata di katana e kimono blu notte.",
 			},
 			{
@@ -301,7 +301,7 @@ const CHARACTERS: Dictionary = {
 			"Stile Kimimaro (Naruto)",
 			"Stile Demone",
 			"Street Brawling & CQC",
-			"Stile Samurai booshido",
+			"Stile Samurai Bushido",
 		],
 		"combo_notation": "{LIGHT} → {LIGHT} → {LIGHT} → {HEAVY}",
 		"movelist": [
@@ -543,7 +543,7 @@ const DOSSIERS: Array[Dictionary] = [
 		"sector": "Ingresso Settore 3 — Archivio Torneo",
 		"summary": "Appunti sulle forme Shadow-grip, Katana-grip e sullo scontro nella caverna dei gufi.",
 		"body": [
-			"L'Antico Albero delle arti marziali della dinastia ShadowSlug si dirama in stance distinte: Shadow-grip (Shaolin silenzioso) e Katana-grip (Samurai Booshido).",
+			"L'Antico Albero delle arti marziali della dinastia ShadowSlug si dirama in stance distinte: Shadow-grip (Shaolin silenzioso) e Katana-grip (Samurai Bushido).",
 			"Avvistamento confermato presso la OWL CAVE ARENA: il guardiano anziano \"Vecchio Mihay\" affronta Sonny Sawjer su una pedana circondata da statue di gufi.",
 			"Le sequenze tecniche catalogate per ciascun lottatore sono consultabili nel Terminale della Griglia Blu [V] e nella scheda Torneo.",
 		],
@@ -690,4 +690,35 @@ func get_trophy(id: String) -> Dictionary:
 	for t in TROPHIES:
 		if t.get("id", "") == id:
 			return t
+	return {}
+
+const WARDROBE_ACCESSORIES: Array[Dictionary] = [
+	{"id": "trilly", "name": "Trilly", "slot": "compagno", "desc": "Spilla/talismano alato ultra-leggero.", "stat_label": "+15% Vel", "mods": {"move_speed_mult": 1.15}},
+	{"id": "goccia_di_mare", "name": "Goccia di Mare", "slot": "collana", "desc": "Ciondolo abissale che amplifica il flusso SP/JP.", "stat_label": "+7% SP/JP", "mods": {"sp_gain_mult": 1.07, "jp_gain_mult": 1.07}},
+	{"id": "jeff", "name": "Jeff (Borraccia)", "slot": "cintura", "desc": "Borraccia da battaglia ammaccata ma fidata.", "stat_label": "+5% DEF", "mods": {"def_mult": 1.05}},
+	{"id": "bandana_slug", "name": "Bandana Slug", "slot": "testa", "desc": "Fascia consunta del Parcheggio Slug.", "stat_label": "+4% ATK", "mods": {"atk_mult": 1.04}},
+	{"id": "guanti_saldatore", "name": "Guanti da Saldatore", "slot": "mani", "desc": "Presa solida e nocche rinforzate.", "stat_label": "+6% ATK / -2% Vel", "mods": {"atk_mult": 1.06, "move_speed_mult": 0.98}},
+	{"id": "occhiali_crt", "name": "Occhiali CRT", "slot": "viso", "desc": "Lenti verdi anti-glitch della Waiting Room.", "stat_label": "+6% SP", "mods": {"sp_gain_mult": 1.06}},
+	{"id": "mantello_nebbia", "name": "Mantello di Nebbia", "slot": "spalle", "desc": "Tessuto idrorepellente della Silence Forest.", "stat_label": "+6% Vel", "mods": {"move_speed_mult": 1.06}},
+	{"id": "catena_ruggine", "name": "Catena di Ruggine", "slot": "vita", "desc": "Maglia pesante del cimitero di NY.", "stat_label": "+8% DEF / -4% Vel", "mods": {"def_mult": 1.08, "move_speed_mult": 0.96}},
+	{"id": "talismano_gufo", "name": "Talismano del Gufo", "slot": "collana", "desc": "Sigillo scolpito nella Owl Cave.", "stat_label": "+8% JP", "mods": {"jp_gain_mult": 1.08}},
+	{"id": "fasce_monaco", "name": "Fasce del Monastero", "slot": "mani", "desc": "Bende tradizionali ShadowSlug.", "stat_label": "-10% CD L1", "mods": {"sub_cooldown_mult": 0.90}},
+	{"id": "stivali_bunker", "name": "Stivali del Bunker", "slot": "piedi", "desc": "Suola antiscivolo da scatto rapido.", "stat_label": "-10% CD Dash", "mods": {"dash_cooldown_mult": 0.90}},
+	{"id": "anello_patto", "name": "Anello del Patto", "slot": "dita", "desc": "Fede scarlatta ad alto rischio.", "stat_label": "+9% ATK / -4% DEF", "mods": {"atk_mult": 1.09, "def_mult": 0.96}},
+	{"id": "giubba_kevlar", "name": "Giubba Kevlar Lite", "slot": "busto", "desc": "Protezione tattica leggera.", "stat_label": "+7% DEF", "mods": {"def_mult": 1.07}},
+	{"id": "nastro_rosso", "name": "Nastro Rosso Tape #01", "slot": "testa", "desc": "Nastro VHS annodato come fascia.", "stat_label": "+5% SP / +5% JP", "mods": {"sp_gain_mult": 1.05, "jp_gain_mult": 1.05}},
+	{"id": "fibbia_teschio", "name": "Fibbia Teschio", "slot": "cintura", "desc": "Placca d'ottone da rissa di strada.", "stat_label": "+5% ATK", "mods": {"atk_mult": 1.05}},
+	{"id": "sciarpa_invernale", "name": "Sciarpa -22°C", "slot": "collo", "desc": "Lana pesante contro il gelo nucleare.", "stat_label": "+4% DEF / -6% CD L1", "mods": {"def_mult": 1.04, "sub_cooldown_mult": 0.94}},
+	{"id": "orologio_fermo", "name": "Orologio Fermo", "slot": "polso", "desc": "Segna sempre la mezzanotte della sala d'attesa.", "stat_label": "+10% JP", "mods": {"jp_gain_mult": 1.10}},
+	{"id": "piastrina_04", "name": "Piastrina Stanza 04", "slot": "collana", "desc": "Medaglietta dell'allenamento intensivo.", "stat_label": "+3% ATK / +3% DEF / +3% Vel", "mods": {"atk_mult": 1.03, "def_mult": 1.03, "move_speed_mult": 1.03}},
+	{"id": "maschera_neon", "name": "Maschera Neon", "slot": "viso", "desc": "Visiera fluorescente ispirata a DazZ.", "stat_label": "+8% Vel / -8% CD Dash", "mods": {"move_speed_mult": 1.08, "dash_cooldown_mult": 0.92}},
+	{"id": "spilla_madonnina", "name": "Spilla Madonnina", "slot": "spalle", "desc": "Ex-voto metallico del quartiere nord.", "stat_label": "+6% DEF / +4% SP", "mods": {"def_mult": 1.06, "sp_gain_mult": 1.04}},
+	{"id": "chiave_chiusa", "name": "Chiave Stanza Chiusa", "slot": "cintura", "desc": "Reliquia enigmatica che pulsa debolmente.", "stat_label": "+4% ATK / +6% JP / -6% CD L1", "mods": {"atk_mult": 1.04, "jp_gain_mult": 1.06, "sub_cooldown_mult": 0.94}},
+]
+
+func get_wardrobe_accessory(acc_id: String) -> Dictionary:
+	var target := acc_id.to_lower()
+	for a in WARDROBE_ACCESSORIES:
+		if str(a.get("id", "")).to_lower() == target:
+			return a
 	return {}

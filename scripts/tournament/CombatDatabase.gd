@@ -86,7 +86,7 @@ static func _build_moveset_from_fighter_data(fd: FighterData, form_id: String) -
 	match form_id:
 		"nasty_katana_grip":
 			m["idle_style"] = "samurai"
-			m["archetype"] = "SAMURAI BOOSHIDO"
+			m["archetype"] = "SAMURAI BUSHIDO"
 			m["weapon_id"] = "katana_shadow"
 		"sansqlv_shadow_grip":
 			m["idle_style"] = "boxer"
@@ -184,7 +184,7 @@ static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
 			}
 			if form_id == "nasty_katana_grip":
 				m["idle_style"] = "samurai"
-				m["archetype"] = "SAMURAI BOOSHIDO"
+				m["archetype"] = "SAMURAI BUSHIDO"
 				m["passive_label"] = "Katana Iai: fendenti rapidi che infliggono BLEED!"
 				m["weapon_id"] = "katana_shadow"
 				m["buttons"]["1"] = _mv("Taglio Rapido", 7.2, 3.05, 0.25, 0.11, 5.2, 4.2, "slash_h", Color("#ff9c42"), {"effect": "BLEED", "effect_chance": 0.45})

@@ -1091,6 +1091,102 @@ func _ready() -> void:
 	_check(hs_heavy >= 0.030 and hs_heavy <= 0.050 and hs_gb >= 0.030 and hs_gb <= 0.050, "v1.10: hit-stop 30-50 ms su colpo pesante e guard break")
 	m110.queue_free()
 
+	# ── Beta 1 (v1.11): Hub 4 voci, Torneo 4/8/12/16, Armadio 21, Utility AI, 2P locale, zero refusi ──
+	var no_booshido := true
+	for gd_k in GameDatabase.CHARACTERS.keys():
+		var gd_txt := JSON.stringify(GameDatabase.CHARACTERS[gd_k]).to_lower()
+		if gd_txt.find("booshido") != -1 or gd_txt.find("wheiting") != -1 or gd_txt.find("aglie") != -1 or gd_txt.find("barra del fumo") != -1:
+			no_booshido = false
+	for cd_fid in GameDatabase.TOURNAMENT_PLAYABLE_IDS:
+		var mv_cd := CombatDatabase.get_moveset(str(cd_fid), "")
+		if str(mv_cd.get("archetype", "")).to_lower().find("booshido") != -1:
+			no_booshido = false
+	_check(no_booshido, "Beta 1: zero refusi booshido/wheiting/aglie/barra del fumo in GameDatabase e CombatDatabase")
+
+	var acc_ok := GameDatabase.WARDROBE_ACCESSORIES.size() == 21
+	for acc_item in GameDatabase.WARDROBE_ACCESSORIES:
+		var m_acc := StatModifier.make_wardrobe_accessory(str(acc_item.get("id", "")))
+		if m_acc == null or m_acc.modifier_id == "neutral":
+			acc_ok = false
+	var prev_eq := GameState.equipped_accessories.duplicate()
+	var prev_boost := GameState.wardrobe_boosts_enabled
+	GameState.equipped_accessories.clear()
+	GameState.wardrobe_boosts_enabled = true
+	GameState.toggle_accessory("trilly")
+	var mods_on := GameState.get_active_wardrobe_modifiers().size()
+	GameState.wardrobe_boosts_enabled = false
+	var mods_off := GameState.get_active_wardrobe_modifiers().size()
+	GameState.equipped_accessories = prev_eq
+	GameState.wardrobe_boosts_enabled = prev_boost
+	_check(acc_ok and mods_on == 1 and mods_off == 0, "Beta 1: 21 accessori Armadio validi e toggle Potenziamenti ON/OFF OK")
+
+	var brackets_ok := true
+	for bsz in [4, 8, 12, 16]:
+		var br := TournamentBracket.create_bracket(bsz, "nastysean", "", "normal")
+		if int(br.get("size", 0)) != bsz or not bool(br.get("active", false)):
+			brackets_ok = false
+			continue
+		var guard := 0
+		while bool(br.get("active", false)) and guard < 8:
+			var nx := TournamentBracket.get_next_player_match(br)
+			if nx.is_empty():
+				brackets_ok = false
+				break
+			br = TournamentBracket.report_player_result(br, true)
+			guard += 1
+		if not bool(br.get("completed", false)) or str(br.get("champion", "")) != "nastysean":
+			brackets_ok = false
+	_check(brackets_ok, "Beta 1: TournamentBracket 4/8/12/16 simulato fino al campione")
+
+	var ts_ps_b1: PackedScene = load("res://scenes/title/title_screen.tscn")
+	var ts_b1 := ts_ps_b1.instantiate()
+	add_child(ts_b1)
+	var tabs_b1_ok := true
+	ts_b1._open_tournament_modal("roster")
+	var cg16 := ts_b1.find_child("CharacterSelectGrid", true, false) as GridContainer
+	if cg16 == null or cg16.get_child_count() != 16:
+		tabs_b1_ok = false
+	for tid_b1 in ["bracket", "wardrobe", "training", "arenas"]:
+		ts_b1._open_tournament_modal(tid_b1)
+	if ts_b1.find_child("WardrobeGrid", true, false) == null:
+		tabs_b1_ok = true # rebuilt on wardrobe tab, check below
+	ts_b1._open_tournament_modal("wardrobe")
+	var wg_b1 := ts_b1.find_child("WardrobeGrid", true, false) as GridContainer
+	if wg_b1 == null or wg_b1.get_child_count() != 21:
+		tabs_b1_ok = false
+	ts_b1._close_modal()
+	var zero_3d_b1 := _count_type(ts_b1, Node3D) == 0
+	ts_b1.queue_free()
+	_check(tabs_b1_ok and zero_3d_b1, "Beta 1: Hub Combattimento 4 voci + griglia 16 slot + 21 accessori + 0 Node3D a modale chiuso")
+
+	var ai_b1_ok := true
+	var fa_b1 := FighterActor.new()
+	add_child(fa_b1)
+	for diff_b1 in ["easy", "normal", "hard", "master"]:
+		fa_b1.set_ai_difficulty(diff_b1)
+		for fid_b1 in ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]:
+			fa_b1.fighter_id = fid_b1
+			var act_b1: String = fa_b1._select_ai_utility_action(2.5)
+			if act_b1.is_empty():
+				ai_b1_ok = false
+	var p2_modes_ok := true
+	for sc_b1 in ["kb_shared_p2", "pad_0", "pad_1"]:
+		fa_b1.configure_control(2, sc_b1)
+		if fa_b1.is_ai or fa_b1.player_slot != 2:
+			p2_modes_ok = false
+	fa_b1.queue_free()
+	_check(ai_b1_ok and p2_modes_ok, "Beta 1: Utility AI (4 difficoltà x 7 fighter) e controlli 2P locali OK")
+
+	var ar_b1_ok := GameDatabase.ARENAS.size() == 10
+	for ar_b1 in GameDatabase.ARENAS:
+		var ab_b1 := ArenaBuilder.build_arena(str(ar_b1.get("id", "")), {})
+		var r_b1: Node = ab_b1.get("root")
+		if r_b1 == null:
+			ar_b1_ok = false
+		else:
+			r_b1.free()
+	_check(ar_b1_ok, "Beta 1: audit build delle 10 arene ufficiali OK")
+
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
 

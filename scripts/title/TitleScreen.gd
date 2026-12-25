@@ -53,6 +53,9 @@ var _selected_form_id: String = ""
 var _selected_opponent_id: String = "sonny_sawjer"
 var _selected_arena_id: String = "owl_cave_arena"
 var _selected_best_of: int = 3
+var _selected_p2_mode: String = "cpu"
+var _selected_pick_target: String = "p1"
+var _selected_bracket_size: int = 8
 var _selected_dummy_mode: String = "stand"
 var _card_tex_cache: Dictionary = {}
 
@@ -222,7 +225,7 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // v1.5 BETA"
+	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // BETA 1"
 	badge.add_theme_font_size_override("font_size", 11)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
@@ -234,7 +237,7 @@ func _build_ui() -> void:
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Retrogame's  •  BETA BUILD v1.5  •  PURE CONTROL UI"
+	subtitle.text = "Retrogame's  •  BETA 1  •  PURE CONTROL UI"
 	subtitle.add_theme_font_size_override("font_size", 16)
 	subtitle.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	left_col.add_child(subtitle)
@@ -265,7 +268,7 @@ func _build_ui() -> void:
 	var tr_tag_row := HBoxContainer.new()
 	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
 	top_right_hud.add_child(tr_tag_row)
-	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // BETA v1.5"))
+	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // BETA 1"))
 
 	var arcade_row := HBoxContainer.new()
 	arcade_row.alignment = BoxContainer.ALIGNMENT_END
@@ -306,7 +309,7 @@ func _build_ui() -> void:
 			"label": "🔒  01 ~Nuovo Mondo~  [BLOCCATO IN BETA]",
 			"cb": Callable(self, "_open_beta_locked_modal").bind(
 				"01 ~Nuovo Mondo~",
-				"L'hub open-world 3D non è incluso nel perimetro pubblico della Beta v1.5. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
+				"L'hub open-world 3D non è incluso nel perimetro pubblico della Beta 1. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
 			),
 			"style": "locked",
 		},
@@ -588,6 +591,8 @@ func _start_tournament_match(mode: String = "match") -> void:
 		"best_of": _selected_best_of,
 		"dummy_mode": _selected_dummy_mode,
 		"cage_enabled": GameState.owl_cave_cage_enabled,
+		"p2_control_mode": _selected_p2_mode if mode == "match" else "cpu",
+		"ai_difficulty": GameState.ai_difficulty,
 	}
 	var err := request_async_scene_load(TOURNAMENT_SCENE_PATH)
 	if err != OK:
@@ -599,7 +604,7 @@ func _start_training_room() -> void:
 func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
 	_clear_modal_body()
 	_show_modal(title_text + " — BLOCCATO IN BETA")
-	var tag := UiThemeFactory.make_status_pill("PERIMETRO BETA v1.6", UiThemeFactory.COL_CYAN)
+	var tag := UiThemeFactory.make_status_pill("PERIMETRO BETA 1", UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(tag)
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1050,7 +1055,7 @@ func _open_album_modal(active_tab: String = "dossiers") -> void:
 
 func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_clear_modal_body()
-	_show_modal("ANTICO TORNEO SHADOW SLUG — BETA 7 SLOT", true)
+	_show_modal("HUB COMBATTIMENTO — BETA 1 (16 SLOT: 7 ATTIVI)", true)
 
 	if not GameDatabase.ROSTER_ORDER.has(_selected_roster_id):
 		_selected_roster_id = "nastysean"
@@ -1067,9 +1072,11 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	tabs.add_theme_constant_override("separation", 8)
 	_modal_body.add_child(tabs)
 	for t in [
-		{"id": "roster", "label": "Roster Beta (7)"},
-		{"id": "training", "label": "04 Stanza Allenamento"},
-		{"id": "arenas", "label": "Arene Ufficiali"},
+		{"id": "roster", "label": "01. Scontro Diretto"},
+		{"id": "bracket", "label": "02. Antico Torneo ShadowSlug"},
+		{"id": "wardrobe", "label": "03. Abbigliamento & Potenziamenti"},
+		{"id": "training", "label": "04. Stanza Allenamento"},
+		{"id": "arenas", "label": "Arene (10)"},
 	]:
 		var tid := str(t["id"])
 		var b := Button.new()
@@ -1083,13 +1090,38 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		tabs.add_child(b)
 
 	if active_tab == "arenas":
+		var ahdr := Label.new()
+		ahdr.text = "SCELTA ARENA DI COMBATTIMENTO (10 LOCATION UFFICIALI)"
+		ahdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		_modal_body.add_child(ahdr)
 		for a in GameDatabase.ARENAS:
+			var aid_str := str(a.get("id", ""))
 			var card := PanelContainer.new()
 			_modal_body.add_child(card)
+			var hb := HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 10)
+			card.add_child(hb)
 			var l := Label.new()
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.text = "%s — %s\n%s\n[%s]" % [a["name"], a["subtitle"], a["lore"], a.get("stage_feature", "")]
-			card.add_child(l)
+			hb.add_child(l)
+			var sel_b := Button.new()
+			sel_b.text = "SELEZIONATA ✓" if _selected_arena_id == aid_str else "USA ARENA"
+			sel_b.pressed.connect(func():
+				_selected_arena_id = aid_str
+				AudioManager.play_sfx("ui_select")
+				_open_tournament_modal("arenas")
+			)
+			hb.add_child(sel_b)
+		return
+
+	if active_tab == "bracket":
+		_build_tournament_bracket_tab()
+		return
+
+	if active_tab == "wardrobe":
+		_build_wardrobe_tab()
 		return
 
 	if active_tab == "training":
@@ -1198,25 +1230,106 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		tr_vb.add_child(go_tr)
 		return
 
-	var slot_row := HFlowContainer.new()
-	slot_row.add_theme_constant_override("h_separation", 8)
-	slot_row.add_theme_constant_override("v_separation", 6)
-	_modal_body.add_child(slot_row)
+	var pick_bar := HBoxContainer.new()
+	pick_bar.add_theme_constant_override("separation", 10)
+	_modal_body.add_child(pick_bar)
+	var p1_pick := Button.new()
+	p1_pick.text = "SELEZIONA P1 (%s)" % _selected_roster_id.to_upper()
+	if _selected_pick_target == "p1":
+		p1_pick.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.9), 1))
+	p1_pick.pressed.connect(func():
+		_selected_pick_target = "p1"
+		_open_tournament_modal("roster")
+	)
+	pick_bar.add_child(p1_pick)
+	var p2_pick := Button.new()
+	p2_pick.text = "SELEZIONA P2 (%s)" % _selected_opponent_id.to_upper()
+	if _selected_pick_target == "p2":
+		p2_pick.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.9), 1))
+	p2_pick.pressed.connect(func():
+		_selected_pick_target = "p2"
+		_open_tournament_modal("roster")
+	)
+	pick_bar.add_child(p2_pick)
 
-	for cid in GameDatabase.ROSTER_ORDER:
-		var ch := GameDatabase.get_character(cid)
-		if ch.is_empty():
-			continue
+	var p2_mode_opt := OptionButton.new()
+	p2_mode_opt.name = "LocalModeSelect"
+	var p2_modes := [
+		{"id": "cpu", "label": "1P vs CPU"},
+		{"id": "pad_vs_pad", "label": "2P: Pad vs Pad"},
+		{"id": "kbm_vs_pad", "label": "2P: KB+Mouse vs Pad"},
+		{"id": "shared_kb", "label": "2P: Tastiera Condivisa"},
+	]
+	var pm_sel := 0
+	for i in range(p2_modes.size()):
+		p2_mode_opt.add_item(str(p2_modes[i]["label"]), i)
+		if str(p2_modes[i]["id"]) == _selected_p2_mode:
+			pm_sel = i
+	p2_mode_opt.selected = pm_sel
+	p2_mode_opt.item_selected.connect(func(idx: int):
+		_selected_p2_mode = str(p2_modes[idx]["id"])
+	)
+	pick_bar.add_child(p2_mode_opt)
+
+	var diff_opt := OptionButton.new()
+	diff_opt.name = "AiDifficultySelect"
+	var diffs := [
+		{"id": "easy", "label": "IA: Facile"},
+		{"id": "normal", "label": "IA: Normale"},
+		{"id": "hard", "label": "IA: Difficile"},
+		{"id": "master", "label": "IA: Master"},
+	]
+	var d_sel := 1
+	for i in range(diffs.size()):
+		diff_opt.add_item(str(diffs[i]["label"]), i)
+		if str(diffs[i]["id"]) == GameState.ai_difficulty:
+			d_sel = i
+	diff_opt.selected = d_sel
+	diff_opt.item_selected.connect(func(idx: int):
+		GameState.ai_difficulty = str(diffs[idx]["id"])
+		GameState.save_progress()
+	)
+	pick_bar.add_child(diff_opt)
+
+	var grid_hdr := Label.new()
+	grid_hdr.text = "SCELTA PERSONAGGI — GRIGLIA 16 SLOT (7 ATTIVI / 9 BLOCCATI)"
+	grid_hdr.add_theme_font_size_override("font_size", 12)
+	grid_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	_modal_body.add_child(grid_hdr)
+
+	var slot_grid := GridContainer.new()
+	slot_grid.name = "CharacterSelectGrid"
+	slot_grid.columns = 4
+	slot_grid.add_theme_constant_override("h_separation", 8)
+	slot_grid.add_theme_constant_override("v_separation", 6)
+	_modal_body.add_child(slot_grid)
+
+	for i in range(16):
 		var btn := Button.new()
-		var suffix := " [ALT]" if ch["status"] == "ALT_FORM" else ""
-		btn.text = str(ch["name"]) + suffix + (" ✓" if _selected_roster_id == cid else "")
-		btn.pressed.connect(func():
-			_selected_roster_id = cid
-			_selected_form_id = ""
-			AudioManager.play_sfx("ui_select")
-			_open_tournament_modal("roster")
-		)
-		slot_row.add_child(btn)
+		btn.custom_minimum_size = Vector2(180, 34)
+		if i < GameDatabase.ROSTER_ORDER.size():
+			var cid := GameDatabase.ROSTER_ORDER[i]
+			var ch := GameDatabase.get_character(cid)
+			var suffix := " [ALT]" if ch.get("status", "") == "ALT_FORM" else ""
+			var tag := ""
+			if _selected_roster_id == cid:
+				tag += " [P1]"
+			if _selected_opponent_id == cid:
+				tag += " [P2]"
+			btn.text = str(ch.get("name", cid)) + suffix + tag
+			btn.pressed.connect(func():
+				if _selected_pick_target == "p2":
+					_selected_opponent_id = cid
+				else:
+					_selected_roster_id = cid
+					_selected_form_id = ""
+				AudioManager.play_sfx("ui_select")
+				_open_tournament_modal("roster")
+			)
+		else:
+			btn.text = "🔒 SLOT #%02d" % (i + 1)
+			btn.disabled = true
+		slot_grid.add_child(btn)
 
 	var sel := GameDatabase.get_character(_selected_roster_id)
 	var match_box := HFlowContainer.new()
@@ -1499,3 +1612,128 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 				str(sp_mv.get("name", "-")),
 			])
 		info.add_child(mv_lbl)
+
+
+func _build_tournament_bracket_tab() -> void:
+	var card := PanelContainer.new()
+	card.name = "TournamentBracketCard"
+	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	_modal_body.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	card.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "02. ANTICO TORNEO SHADOWSLUG — TABELLONI 4 / 8 / 12 / 16"
+	hdr.add_theme_font_size_override("font_size", 16)
+	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	vb.add_child(hdr)
+
+	var size_row := HBoxContainer.new()
+	size_row.add_theme_constant_override("separation", 8)
+	vb.add_child(size_row)
+	for sz in TournamentBracket.SUPPORTED_SIZES:
+		var sb := Button.new()
+		sb.text = "%d PARTECIPANTI" % sz + (" ✓" if _selected_bracket_size == sz else "")
+		sb.pressed.connect(func():
+			_selected_bracket_size = sz
+			AudioManager.play_sfx("ui_beep")
+			_open_tournament_modal("bracket")
+		)
+		size_row.add_child(sb)
+
+	var start_b := Button.new()
+	start_b.name = "StartBracketButton"
+	start_b.text = "🏆  AVVIA NUOVO TORNEO (%d)" % _selected_bracket_size
+	start_b.custom_minimum_size = Vector2(0, 42)
+	start_b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
+	start_b.pressed.connect(func():
+		GameState.active_tournament = TournamentBracket.create_bracket(_selected_bracket_size, _selected_roster_id, _selected_form_id, GameState.ai_difficulty)
+		var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
+		if nxt.is_empty():
+			return
+		GameState.pending_match = {
+			"player_id": str(nxt["player_id"]),
+			"form_id": _selected_form_id,
+			"opponent_id": str(nxt["opponent_id"]),
+			"arena_id": str(nxt["arena_id"]),
+			"mode": "tournament_bracket",
+			"best_of": _selected_best_of,
+			"dummy_mode": "stand",
+			"cage_enabled": GameState.owl_cave_cage_enabled,
+			"p2_control_mode": "cpu",
+			"ai_difficulty": GameState.ai_difficulty,
+		}
+		AudioManager.play_sfx("ui_select")
+		request_async_scene_load(TOURNAMENT_SCENE_PATH)
+	)
+	vb.add_child(start_b)
+
+	if not GameState.active_tournament.is_empty():
+		var br: Dictionary = GameState.active_tournament
+		var st_lbl := Label.new()
+		st_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if bool(br.get("completed", false)):
+			st_lbl.text = "TORNEO COMPLETATO (%d) — CAMPIONE: %s" % [int(br.get("size", 8)), str(br.get("champion", "")).to_upper()]
+			st_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		else:
+			var nxt_m: Dictionary = TournamentBracket.get_next_player_match(br)
+			st_lbl.text = "TORNEO IN CORSO (%d) — %s: %s vs %s" % [
+				int(br.get("size", 8)),
+				str(nxt_m.get("round_label", "")),
+				str(nxt_m.get("player_id", "")).to_upper(),
+				str(nxt_m.get("opponent_id", "")).to_upper(),
+			]
+		vb.add_child(st_lbl)
+
+func _build_wardrobe_tab() -> void:
+	var card := PanelContainer.new()
+	card.name = "WardrobeCard"
+	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
+	_modal_body.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	vb.add_child(top)
+	var hdr := Label.new()
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.text = "03. ABBIGLIAMENTO & POTENZIAMENTI (%d/3 EQUIPAGGIATI)" % GameState.equipped_accessories.size()
+	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	top.add_child(hdr)
+
+	var boost_chk := CheckButton.new()
+	boost_chk.name = "WardrobeBoostToggle"
+	boost_chk.text = "Potenziamenti ON" if GameState.wardrobe_boosts_enabled else "Potenziamenti OFF"
+	boost_chk.button_pressed = GameState.wardrobe_boosts_enabled
+	boost_chk.toggled.connect(func(on: bool):
+		GameState.wardrobe_boosts_enabled = on
+		GameState.save_progress()
+		_open_tournament_modal("wardrobe")
+	)
+	top.add_child(boost_chk)
+
+	var grid := GridContainer.new()
+	grid.name = "WardrobeGrid"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	vb.add_child(grid)
+	for acc in GameDatabase.WARDROBE_ACCESSORIES:
+		var aid := str(acc.get("id", ""))
+		var eq := GameState.equipped_accessories.has(aid)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(220, 48)
+		b.text = "%s%s
+[%s]" % [str(acc.get("name", aid)), (" ✓" if eq else ""), str(acc.get("stat_label", ""))]
+		b.tooltip_text = str(acc.get("desc", ""))
+		if eq:
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.92), 1))
+		b.pressed.connect(func():
+			GameState.toggle_accessory(aid)
+			AudioManager.play_sfx("ui_beep")
+			_open_tournament_modal("wardrobe")
+		)
+		grid.add_child(b)
