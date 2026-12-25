@@ -13,6 +13,7 @@ signal interacted(interactable: HubInteractable)
 @export var subtitle: String = ""
 @export var sector_label: String = "SETTORE"
 @export var is_sealed: bool = false
+@export var sealed_message: String = ""
 @export var target_overlay: String = ""
 @export var accent_color: Color = Color("#34d97b")
 @export var radius: float = 3.2
@@ -25,6 +26,12 @@ var _rim_light: OmniLight3D = null
 var _holo_marker: Node3D = null
 var _holo_base_y: float = 2.65
 var _pulse_time: float = 0.0
+var _warn_beacon: OmniLight3D = null
+var _crt_mat: StandardMaterial3D = null
+var _shake_target: Node3D = null
+var _shake_base_pos: Vector3 = Vector3.ZERO
+var _shake_tween: Tween = null
+var _warn_phase: float = 0.0
 
 func _ready() -> void:
 	collision_layer = 0
@@ -36,7 +43,7 @@ func _ready() -> void:
 	_ensure_holo_marker()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
-	set_process(false)
+	set_process(is_sealed)
 
 func _ensure_trigger_shape() -> void:
 	var existing: CollisionShape3D = get_node_or_null("InteractShape") as CollisionShape3D
@@ -86,6 +93,29 @@ func _ensure_holo_marker() -> void:
 	_holo_marker.add_child(lbl)
 	add_child(_holo_marker)
 
+func set_sealed_visuals(shake_target: Node3D, warn_beacon: OmniLight3D, crt_mat: StandardMaterial3D) -> void:
+	_shake_target = shake_target
+	if _shake_target != null:
+		_shake_base_pos = _shake_target.position
+	_warn_beacon = warn_beacon
+	_crt_mat = crt_mat
+	if is_sealed:
+		set_process(true)
+
+func play_denied_feedback() -> void:
+	if has_node("/root/AudioManager"):
+		get_node("/root/AudioManager").call("play_sfx", "glitch")
+	if _shake_target == null or not is_instance_valid(_shake_target):
+		return
+	if _shake_tween != null and is_instance_valid(_shake_tween):
+		_shake_tween.kill()
+	_shake_target.position = _shake_base_pos
+	_shake_tween = create_tween()
+	_shake_tween.tween_property(_shake_target, "position", _shake_base_pos + Vector3(0.06, 0.015, 0.0), 0.04)
+	_shake_tween.tween_property(_shake_target, "position", _shake_base_pos + Vector3(-0.06, -0.015, 0.0), 0.04)
+	_shake_tween.tween_property(_shake_target, "position", _shake_base_pos + Vector3(0.04, 0.0, 0.0), 0.04)
+	_shake_tween.tween_property(_shake_target, "position", _shake_base_pos, 0.04)
+
 func trigger_interact() -> void:
 	interacted.emit(self)
 
@@ -98,16 +128,23 @@ func _set_visual_active(active: bool) -> void:
 		_holo_marker.visible = active
 		if not active:
 			_holo_marker.position.y = _holo_base_y
-	set_process(active)
+	set_process(active or is_sealed)
 
 func _process(delta: float) -> void:
-	if not is_active:
-		return
-	_pulse_time += delta
-	if _rim_light != null:
-		_rim_light.light_energy = 2.1 + sin(_pulse_time * 4.5) * 0.45
-	if _holo_marker != null:
-		_holo_marker.position.y = _holo_base_y + sin(_pulse_time * 3.2) * 0.14
+	if is_active:
+		_pulse_time += delta
+		if _rim_light != null:
+			_rim_light.light_energy = 2.1 + sin(_pulse_time * 4.5) * 0.45
+		if _holo_marker != null:
+			_holo_marker.position.y = _holo_base_y + sin(_pulse_time * 3.2) * 0.14
+	if is_sealed:
+		_warn_phase += delta
+		if _warn_beacon != null:
+			var blink: float = 1.85 if fmod(_warn_phase, 1.3) < 0.42 else 0.15
+			_warn_beacon.light_energy = blink
+		if _crt_mat != null:
+			_crt_mat.uv1_offset.y = fmod(_warn_phase * 2.7, 1.0)
+			_crt_mat.uv1_offset.x = sin(_warn_phase * 17.0) * 0.08
 
 func _on_body_entered(body: Node3D) -> void:
 	if body is HubPlayerController:

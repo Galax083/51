@@ -5,6 +5,8 @@ extends Control
 ## Include perimetro Beta bloccato, caricamento asincrono arena (load_threaded_request),
 ## roster ufficiale a 7 slot e Impostazioni complete a 4 schede (Video, Audio, Controlli, Accessibilità).
 
+signal overlay_closed
+
 const TOURNAMENT_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
 
 const FIGHTER_CARDS := {
@@ -37,11 +39,15 @@ const SCALING_MODE_OPTIONS: Array[Dictionary] = [
 
 var _time_acc: float = 0.0
 var _ui_root: Control
+var _bg_fill: ColorRect = null
+var _title_keyart: TextureRect = null
+var _overlay_mode: bool = false
 var _modal_layer: Control
 var _modal_backdrop: TextureRect
 var _modal_title: Label
 var _modal_body: VBoxContainer
 var _modal_container: PanelContainer
+var _modal_close_btn: Button = null
 var _id_badge_btn: Button
 var _vignette_rect: ColorRect
 
@@ -138,6 +144,10 @@ func _poll_async_loading() -> void:
 			_open_beta_locked_modal("Errore Caricamento", "Impossibile caricare l'arena in modo asincrono:\n%s" % failed_path)
 
 func request_async_scene_load(scene_path: String) -> Error:
+	if _overlay_mode and has_node("/root/HubSceneRouter"):
+		var router: Node = get_node("/root/HubSceneRouter")
+		var r_err: Error = router.call("go_to_scene_async", scene_path, true) as Error
+		return r_err
 	if _loading_active:
 		return ERR_BUSY
 	if not ResourceLoader.exists(scene_path):
@@ -171,23 +181,23 @@ func _on_settings_changed() -> void:
 		CharacterModelBuilder.apply_outline_setting(_preview_rig, GameState.outline_enabled)
 
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.name = "BackgroundFill"
-	bg.color = Color("#050908")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	_bg_fill = ColorRect.new()
+	_bg_fill.name = "BackgroundFill"
+	_bg_fill.color = Color("#050908")
+	_bg_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg_fill)
 
 	if ResourceLoader.exists("res://assets/ui/title_keyart.jpg"):
-		var ka := TextureRect.new()
-		ka.name = "TitleKeyArt"
-		ka.texture = load("res://assets/ui/title_keyart.jpg")
-		ka.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ka.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		ka.set_anchors_preset(Control.PRESET_FULL_RECT)
-		ka.modulate = Color(1, 1, 1, 0.36)
-		ka.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(ka)
+		_title_keyart = TextureRect.new()
+		_title_keyart.name = "TitleKeyArt"
+		_title_keyart.texture = load("res://assets/ui/title_keyart.jpg")
+		_title_keyart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_title_keyart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_title_keyart.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_title_keyart.modulate = Color(1, 1, 1, 0.36)
+		_title_keyart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_title_keyart)
 
 	_vignette_rect = ColorRect.new()
 	_vignette_rect.name = "VignetteOverlay"
@@ -393,7 +403,7 @@ func _build_ui() -> void:
 	_modal_layer.name = "ModalLayer"
 	_modal_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_modal_layer.visible = false
-	_ui_root.add_child(_modal_layer)
+	add_child(_modal_layer)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.01, 0.02, 0.04, 0.68)
@@ -435,10 +445,10 @@ func _build_ui() -> void:
 	_modal_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	m_header.add_child(_modal_title)
 
-	var close_btn := Button.new()
-	close_btn.text = "CHIUDI [ESC]"
-	close_btn.pressed.connect(_close_modal)
-	m_header.add_child(close_btn)
+	_modal_close_btn = Button.new()
+	_modal_close_btn.text = "CHIUDI [ESC]"
+	_modal_close_btn.pressed.connect(_close_modal)
+	m_header.add_child(_modal_close_btn)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -454,7 +464,7 @@ func _build_loading_overlay() -> void:
 	_loading_layer.name = "AsyncLoadingOverlay"
 	_loading_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_loading_layer.visible = false
-	_ui_root.add_child(_loading_layer)
+	add_child(_loading_layer)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.01, 0.02, 0.03, 0.88)
@@ -562,6 +572,29 @@ func _show_modal(title_text: String, show_roster_bg: bool = false) -> void:
 	if _modal_backdrop:
 		_modal_backdrop.visible = show_roster_bg and _modal_backdrop.texture != null
 	_modal_layer.visible = true
+	call_deferred("_focus_modal_default")
+
+func _focus_modal_default() -> void:
+	if _modal_layer == null or not _modal_layer.visible:
+		return
+	var first_ctrl: Control = _find_first_focusable(_modal_body)
+	if first_ctrl != null and is_instance_valid(first_ctrl):
+		first_ctrl.grab_focus()
+	elif _modal_close_btn != null and is_instance_valid(_modal_close_btn):
+		_modal_close_btn.grab_focus()
+
+func _find_first_focusable(root_ctrl: Node) -> Control:
+	if root_ctrl == null:
+		return null
+	for ch: Node in root_ctrl.get_children():
+		if ch is Control:
+			var c: Control = ch as Control
+			if c.visible and c.focus_mode != Control.FOCUS_NONE and not (c is BaseButton and (c as BaseButton).disabled):
+				return c
+		var nested: Control = _find_first_focusable(ch)
+		if nested != null:
+			return nested
+	return null
 
 func _close_modal() -> void:
 	AudioManager.play_sfx("ui_beep")
@@ -569,6 +602,7 @@ func _close_modal() -> void:
 	if _modal_backdrop:
 		_modal_backdrop.visible = false
 	_modal_layer.visible = false
+	overlay_closed.emit()
 
 func _start_tournament_match(mode: String = "match") -> void:
 	var p_id := _selected_roster_id
@@ -1740,8 +1774,25 @@ func _build_wardrobe_tab() -> void:
 
 # ── Modular Overlay Entry-Points (Alpha 0.1 — riuso da SlugBunkerHub.tscn in Alpha 0.2–0.3) ──
 
+func set_overlay_mode(enabled: bool) -> void:
+	_overlay_mode = enabled
+	if _ui_root != null:
+		_ui_root.visible = not enabled
+	if _bg_fill != null:
+		_bg_fill.visible = not enabled
+	if _title_keyart != null:
+		_title_keyart.visible = not enabled
+	if _vignette_rect != null:
+		_vignette_rect.visible = not enabled
+
 func open_combat_hub_overlay(active_tab: String = "roster") -> void:
 	_open_tournament_modal(active_tab)
+
+func open_bunker_files_overlay() -> void:
+	_open_bunker_files_modal()
+
+func open_research_overlay() -> void:
+	_open_research_modal()
 
 func open_character_select_overlay() -> void:
 	_open_tournament_modal("roster")
@@ -1766,4 +1817,97 @@ func open_id_me_overlay() -> void:
 
 func close_overlay() -> void:
 	_close_modal()
+
+func _open_bunker_files_modal() -> void:
+	_clear_modal_body()
+	_show_modal("TOP SECRET BUNKER FILE  —  DATABASE PERSONAGGI")
+	var intro := Label.new()
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	intro.text = "ARCHIVIO INVESTIGATIVO FEDERALE // 7 FIGHTER UFFICIALI (Predisposto per anteprima combo in Alpha 0.5)"
+	_modal_body.add_child(intro)
+
+	var grid := GridContainer.new()
+	grid.name = "BunkerFilesGrid"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	_modal_body.add_child(grid)
+
+	for fid: String in GameDatabase.TOURNAMENT_PLAYABLE_IDS:
+		var ch_info: Dictionary = GameDatabase.get_character(fid)
+		var fd: FighterData = CombatDatabase.get_fighter_data(fid)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
+		grid.add_child(card)
+
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 10)
+		card.add_child(hb)
+		hb.add_child(UiThemeFactory.make_portrait_badge(fid, UiThemeFactory.COL_CYAN, Vector2(64, 64)))
+
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_theme_constant_override("separation", 4)
+		hb.add_child(vb)
+
+		var title := Label.new()
+		title.text = "%s  [%s]" % [str(ch_info.get("name", fid)).to_upper(), str(ch_info.get("archetype", "Fighter"))]
+		title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		vb.add_child(title)
+
+		var bio := Label.new()
+		bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bio.add_theme_font_size_override("font_size", 12)
+		bio.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		var moves_cnt: int = fd.moves.size() if fd != null else 15
+		bio.text = "%s\nMosse registrate: %d · Stato dossier: CLASSIFICATO" % [str(ch_info.get("bio", "")), moves_cnt]
+		vb.add_child(bio)
+
+		var open_btn := Button.new()
+		open_btn.text = "Apri Scheda Combattimento"
+		open_btn.pressed.connect(func() -> void:
+			_selected_roster_id = fid
+			AudioManager.play_sfx("ui_select")
+			_open_tournament_modal("roster")
+		)
+		vb.add_child(open_btn)
+
+func _open_research_modal() -> void:
+	_clear_modal_body()
+	_show_modal("SLAUGHTERHOUSE RESEARCH FILES  —  INFO & BRAND HUB")
+	var pill := UiThemeFactory.make_status_pill("ARCHIVE // ALPHA 0.3 (ESPANSIONE IN ALPHA 0.6)", UiThemeFactory.COL_CYAN)
+	_modal_body.add_child(pill)
+
+	var sections: Array[Dictionary] = [
+		{
+			"title": "IDENTITÀ PROGETTO // THE SLAUGHTER~OUT!?",
+			"body": "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Base combattimento stabile Beta 1.01 con 7 fighter ufficiali x 15 mosse data-driven.",
+		},
+		{
+			"title": "CANALI UFFICIALI & COMMUNITY",
+			"body": "Repository di riferimento: GitHub Galax083/51 · Aggiornamenti di sviluppo automatici su Discord ufficiale Slaughterhouse.",
+		},
+		{
+			"title": "NOTE DI RICERCA & MERCHANDISING",
+			"body": "Catalogo lore, reperti fisici dell'Hub, collezione album e linea merchandising Slug Bunker saranno popolati nella milestone Alpha 0.6.",
+		},
+	]
+	for sec: Dictionary in sections:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
+		_modal_body.add_child(card)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 4)
+		card.add_child(vb)
+		var h := Label.new()
+		h.text = str(sec["title"])
+		h.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		vb.add_child(h)
+		var b := Label.new()
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		b.text = str(sec["body"])
+		vb.add_child(b)
 

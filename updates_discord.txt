@@ -1,13 +1,7 @@
-🚀 **The Slaughter~out!? — `Alpha 0.2` è live!**
+🚀 **The Slaughter~out!? — Alpha 0.3**
 
-Avanti tutta nel ciclo **`Alpha 0.1 → Alpha 0.10`**: il gioco ora si apre direttamente nell'**Hub 3D esplorabile (`SlugBunkerHub.tscn`)**!
-
-✅ **Novità principali (`Alpha 0.2`):**
-- **Slug Bunker Void Hub (`21 m`):** piattaforma circolare sospesa nel vuoto con estetica Twin Peaks / Red Room × bunker industriale, tendaggi cremisi, materiali condivisi `res://assets/library/`, 24 barriere perimetrali continue e la sagoma esterna della **Slaughter House** oltre le balaustre.
-- **Meteo & Terreno:** neve post-nucleare in `GPUParticles3D` scalabile per preset grafico (`Low` off / `Medium` 240 / `High` 520 / `Ultra` 880) e terreno roccioso innevato con shader dedicato.
-- **10 Varchi / Terminali diegetici:** `Antico Torneo ShadowSlug` (arco monumentale centrale), `Top Secret Bunker File`, `Id|me`, `Album, Trofei & Prove`, `Slaughterhouse Research Files`, `Impostazioni` e i 4 varchi classificati sigillati (`~Nuovo Mondo~`, `Story Mode`, `Slug Bunker Protocol`, `Minigame Offline / Online`).
-- **Controller 3a Persona (`HubPlayerController.gd`):** isolato dal Combat Core, movimento 360° camera-relative esclusivo via `velocity` + `move_and_slide()`, camminata/scatto, mesh del fighter attivo (fallback `Nastysean`), `SpringArm3D` anti-clipping e zoom automatico sui terminali.
-- **Interazione Contestuale & Quick Menu:** `HubInteractable.gd` (`Area3D` radiale con rim light & marker olografico), banner HUD Dark Glass Industrial reattivo al dispositivo (`InputPromptManager`) e Menu Rapido di teletrasporto (`Tab` / `M` / `Esc`).
-- **QA:** `SlugBunkerHub.tscn` bootato con **0 errori** e **0 nodi orfani**, 9/9 check `Alpha 0.2` superati e risolti 3 errori di parse pre-esistenti in `verify_project.gd`.
-
-➡️ **Prossima fermata:** `Alpha 0.3`!
+- **Scene Router Asincrono (`HubSceneRouter.gd`):** transizioni fluide `Hub 3D ↔ Sotto-stanze ↔ Arena` con `ResourceLoader.load_threaded_request()`, dissolvenza Dark Glass + scanline (`0.35s`), scaricamento dell'Hub dalla RAM durante i match e ripristino automatico del giocatore davanti al varco d'origine (`last_hub_portal_id`) al rientro.
+- **Tutti i 6 Varchi Attivi Collegati:** `Antico Torneo ShadowSlug`, `Top Secret Bunker File` (Database Personaggi), `Id|me`, `Album, Trofei & Prove`, `Slaughterhouse Research Files` (Info & Brand Hub) e `Impostazioni` live in overlay Dark Glass con flusso bidirezionale pulito.
+- **5 Varchi Fisicamente Sigillati:** `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol (Trama)`, `Minigame Offline` e `Minigame Online` ora presentano catene, nastro segnaletico, luce rossa intermittente, monitor CRT a neve statica, micro-shake/SFX di accesso negato e popup informativo non bloccante.
+- **Porta di Uscita & Focus Pad/PC:** aggiunta soglia fisica *Disconnetti Terminale / Esci dal Gioco* nell'Hub 3D e focus automatico (`grab_focus`) su tutti i menu e popup.
+- **Verifica Headless:** `verify_project.tscn` superato con **0 errori** e **0 nodi orfani**.

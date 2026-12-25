@@ -746,7 +746,7 @@ func _build_hud(arena_id: String) -> void:
 	var back := Button.new()
 	back.text = "TORNA AL TERMINALE"
 	back.custom_minimum_size = Vector2(0, 40)
-	back.pressed.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
+	back.pressed.connect(_return_to_hub_or_title)
 	evb.add_child(back)
 
 	_rebuild_portraits()
@@ -1168,7 +1168,7 @@ func instant_rematch() -> void:
 				}
 				get_tree().reload_current_scene()
 				return
-		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+		_return_to_hub_or_title()
 		return
 	_p_rounds = 0
 	_e_rounds = 0
@@ -1942,7 +1942,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_manual_cam_timer = 2.2
 	elif event.is_action_pressed("pause"):
 		_reset_time_scale()
-		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+		_return_to_hub_or_title()
 	elif event.is_action_pressed("movelist"):
 		if _movelist_panel:
 			_movelist_panel.visible = not _movelist_panel.visible
@@ -1950,3 +1950,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode])
 		_flash_banner("CAMERA: %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode], 0.8)
+
+func _return_to_hub_or_title() -> void:
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("return_to_hub")
+	else:
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)

@@ -33,7 +33,7 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"pos": Vector3(-13.4, 0.0, -8.8),
 		"yaw": -0.95,
 		"sealed": false,
-		"overlay": "roster",
+		"overlay": "bunker_files",
 		"color": "#38b6ff",
 		"kind": "bay",
 	},
@@ -88,10 +88,11 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	{
 		"id": "sealed_nuovo_mondo",
 		"title": "01 ~Nuovo Mondo~",
-		"subtitle": "Varco blindato sbarrato — Fuori perimetro Alpha",
+		"subtitle": "Settore Sigillato — Open World Online in costruzione",
+		"sealed_msg": "SETTORE SIGILLATO — PROTOCOLLO OPEN WORLD ONLINE IN COSTRUZIONE",
 		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(-8.8, 0.0, 14.0),
-		"yaw": 2.55,
+		"pos": Vector3(-10.2, 0.0, 13.0),
+		"yaw": 2.48,
 		"sealed": true,
 		"overlay": "sealed",
 		"color": "#ff3b5c",
@@ -100,10 +101,11 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	{
 		"id": "sealed_story",
 		"title": "02 Story Mode",
-		"subtitle": "Portale d'accesso sbarrato — Fuori perimetro Alpha",
+		"subtitle": "Fascicolo #00 Sigillato — Campagna a capitoli in arrivo",
+		"sealed_msg": "FASCICOLO #00 SIGILLATO — CAMPAGNA A CAPITOLI IN ARRIVO",
 		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(-3.0, 0.0, 15.8),
-		"yaw": 2.95,
+		"pos": Vector3(-5.2, 0.0, 15.2),
+		"yaw": 2.82,
 		"sealed": true,
 		"overlay": "sealed",
 		"color": "#ff3b5c",
@@ -112,26 +114,53 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	{
 		"id": "sealed_protocol",
 		"title": "Slug Bunker Protocol (Trama)",
-		"subtitle": "Sezione documentale sbarrata — Fuori perimetro Alpha",
+		"subtitle": "Archivio Lore Classificato — Accesso negato in Alpha",
+		"sealed_msg": "ARCHIVIO LORE CLASSIFICATO — ACCESSO NEGATO IN ALPHA",
 		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(3.0, 0.0, 15.8),
-		"yaw": -2.95,
+		"pos": Vector3(5.2, 0.0, 15.2),
+		"yaw": -2.82,
 		"sealed": true,
 		"overlay": "sealed",
 		"color": "#ff3b5c",
 		"kind": "sealed",
 	},
 	{
-		"id": "sealed_minigames",
-		"title": "Minigame Offline / Online",
-		"subtitle": "Varchi intrattenimento sbarrati — Fuori perimetro Alpha",
+		"id": "sealed_minigame_offline",
+		"title": "Minigame Offline",
+		"subtitle": "Modulo Arcade Offline disattivato — Neve statica",
+		"sealed_msg": "MODULO ARCADE OFFLINE/ONLINE NON ATTIVO",
 		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(8.8, 0.0, 14.0),
-		"yaw": -2.55,
+		"pos": Vector3(9.6, 0.0, 13.2),
+		"yaw": -2.52,
 		"sealed": true,
 		"overlay": "sealed",
 		"color": "#ff3b5c",
-		"kind": "sealed",
+		"kind": "arcade",
+	},
+	{
+		"id": "sealed_minigame_online",
+		"title": "Minigame Online",
+		"subtitle": "Modulo Arcade Online disattivato — Neve statica",
+		"sealed_msg": "MODULO ARCADE OFFLINE/ONLINE NON ATTIVO",
+		"sector": "ALA CLASSIFICATA",
+		"pos": Vector3(13.0, 0.0, 9.2),
+		"yaw": -2.18,
+		"sealed": true,
+		"overlay": "sealed",
+		"color": "#ff3b5c",
+		"kind": "arcade",
+	},
+	{
+		"id": "exit_terminal",
+		"title": "Disconnetti Terminale",
+		"subtitle": "Esci dal Gioco / Chiudi Sessione Bunker",
+		"sector": "SOGLIA USCITA",
+		"pos": Vector3(0.0, 0.0, 16.4),
+		"yaw": PI,
+		"sealed": false,
+		"overlay": "exit",
+		"color": "#ff8844",
+		"kind": "exit_door",
 	},
 ]
 
@@ -155,6 +184,15 @@ var _toast_lbl: Label = null
 var _toast_timer: float = 0.0
 var _quick_menu: Control = null
 var _quick_menu_open: bool = false
+var _quick_first_btn: Button = null
+var _sealed_popup: Control = null
+var _sealed_popup_open: bool = false
+var _sealed_popup_title: Label = null
+var _sealed_popup_msg: Label = null
+var _sealed_popup_close_btn: Button = null
+var _exit_modal: Control = null
+var _exit_modal_open: bool = false
+var _exit_cancel_btn: Button = null
 var _hint_bar_lbl: Label = null
 
 # Overlay riutilizzabile (TitleScreen.gd) per Alpha 0.2 -> 0.3
@@ -185,6 +223,8 @@ func _ready() -> void:
 	_setup_player()
 	_build_hud()
 	_build_quick_menu()
+	_build_sealed_popup()
+	_build_exit_modal()
 
 	RenderPipeline2026.configure_viewport(get_viewport())
 	var max_sh: int = RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
@@ -543,9 +583,6 @@ func _build_sector_portals() -> void:
 		station.rotation.y = yaw
 		root_int.add_child(station)
 
-		# Greybox + base dressing per typology
-		_dress_station_structure(station, kind, sealed, accent)
-
 		# Diegetic Slug Bunker Terminal signage
 		var sign_lbl := Label3D.new()
 		sign_lbl.name = "Sign_" + str(def["id"])
@@ -569,6 +606,7 @@ func _build_sector_portals() -> void:
 		inter.subtitle = str(def["subtitle"])
 		inter.sector_label = str(def["sector"])
 		inter.is_sealed = sealed
+		inter.sealed_message = str(def.get("sealed_msg", ""))
 		inter.target_overlay = str(def["overlay"])
 		inter.accent_color = accent
 		inter.radius = 3.6 if kind == "arch" else 2.85
@@ -581,13 +619,20 @@ func _build_sector_portals() -> void:
 		station.add_child(inter)
 		_interactables.append(inter)
 
-func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accent: Color) -> void:
+		# Greybox + base dressing per typology (passes inter for sealed visuals)
+		_dress_station_structure(station, kind, sealed, accent, inter)
+
+func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accent: Color, inter: HubInteractable = null) -> void:
 	var frame_mat: StandardMaterial3D = _mat_iron if _mat_iron != null else _mat_concrete
 	var trim_mat := StandardMaterial3D.new()
 	trim_mat.albedo_color = accent
 	trim_mat.emission_enabled = true
 	trim_mat.emission = accent
 	trim_mat.emission_energy_multiplier = 1.65
+
+	var visual_root := Node3D.new()
+	visual_root.name = "VisualRoot"
+	station.add_child(visual_root)
 
 	if kind == "arch":
 		# Monumental entry arch for Antico Torneo ShadowSlug
@@ -598,21 +643,21 @@ func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accen
 			pillar.mesh = pm
 			pillar.position = Vector3(side, 2.6, 0.0)
 			pillar.material_override = frame_mat
-			station.add_child(pillar)
+			visual_root.add_child(pillar)
 		var lintel := MeshInstance3D.new()
 		var lm := BoxMesh.new()
 		lm.size = Vector3(6.8, 0.85, 1.15)
 		lintel.mesh = lm
 		lintel.position = Vector3(0.0, 5.35, 0.0)
 		lintel.material_override = frame_mat
-		station.add_child(lintel)
+		visual_root.add_child(lintel)
 		var strip := MeshInstance3D.new()
 		var sm := BoxMesh.new()
 		sm.size = Vector3(5.6, 0.14, 0.25)
 		strip.mesh = sm
 		strip.position = Vector3(0.0, 4.9, 0.55)
 		strip.material_override = trim_mat
-		station.add_child(strip)
+		visual_root.add_child(strip)
 		return
 
 	if kind == "terminal":
@@ -622,14 +667,55 @@ func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accen
 		desk.mesh = dm
 		desk.position = Vector3(0.0, 0.62, 0.0)
 		desk.material_override = frame_mat
-		station.add_child(desk)
+		visual_root.add_child(desk)
 		var screen := MeshInstance3D.new()
 		var scm := BoxMesh.new()
 		scm.size = Vector3(1.5, 0.85, 0.12)
 		screen.mesh = scm
 		screen.position = Vector3(0.0, 1.65, 0.15)
 		screen.material_override = trim_mat
-		station.add_child(screen)
+		visual_root.add_child(screen)
+		return
+
+	if kind == "arcade":
+		# Disactivated arcade cabinet with CRT static snow + red beacon + hazard tape
+		var cab := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(1.45, 2.35, 1.05)
+		cab.mesh = cm
+		cab.position = Vector3(0.0, 1.18, 0.0)
+		cab.material_override = frame_mat
+		visual_root.add_child(cab)
+
+		var crt_mat := _make_crt_static_material()
+		var crt := MeshInstance3D.new()
+		var crtm := BoxMesh.new()
+		crtm.size = Vector3(1.05, 0.72, 0.08)
+		crt.mesh = crtm
+		crt.position = Vector3(0.0, 1.55, 0.53)
+		crt.material_override = crt_mat
+		visual_root.add_child(crt)
+
+		var warn_light := _attach_sealed_dressing(visual_root, Vector3(1.45, 2.35, 0.6))
+		if inter != null:
+			inter.set_sealed_visuals(visual_root, warn_light, crt_mat)
+		return
+
+	if kind == "exit_door":
+		var door_exit := MeshInstance3D.new()
+		var edm := BoxMesh.new()
+		edm.size = Vector3(2.4, 3.1, 0.45)
+		door_exit.mesh = edm
+		door_exit.position = Vector3(0.0, 1.55, 0.0)
+		door_exit.material_override = frame_mat
+		visual_root.add_child(door_exit)
+		var exit_strip := MeshInstance3D.new()
+		var esm := BoxMesh.new()
+		esm.size = Vector3(2.1, 0.18, 0.52)
+		exit_strip.mesh = esm
+		exit_strip.position = Vector3(0.0, 3.0, 0.05)
+		exit_strip.material_override = trim_mat
+		visual_root.add_child(exit_strip)
 		return
 
 	# Bay or sealed blast door
@@ -639,7 +725,7 @@ func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accen
 	door.mesh = dmm
 	door.position = Vector3(0.0, 1.65, 0.0)
 	door.material_override = _mat_concrete if not sealed else frame_mat
-	station.add_child(door)
+	visual_root.add_child(door)
 
 	var bar := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -647,7 +733,93 @@ func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accen
 	bar.mesh = bm
 	bar.position = Vector3(0.0, 2.35 if sealed else 3.2, 0.05)
 	bar.material_override = trim_mat
-	station.add_child(bar)
+	visual_root.add_child(bar)
+
+	if sealed:
+		var crt_mat := _make_crt_static_material()
+		var aux_mon := MeshInstance3D.new()
+		var amm := BoxMesh.new()
+		amm.size = Vector3(0.85, 0.55, 0.1)
+		aux_mon.mesh = amm
+		aux_mon.position = Vector3(1.55, 1.45, 0.35)
+		aux_mon.material_override = crt_mat
+		visual_root.add_child(aux_mon)
+		var warn_light := _attach_sealed_dressing(visual_root, Vector3(2.8, 3.1, 0.45))
+		if inter != null:
+			inter.set_sealed_visuals(visual_root, warn_light, crt_mat)
+
+func _make_crt_static_material() -> StandardMaterial3D:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y: int in range(32):
+		for x: int in range(32):
+			var v: float = 0.12 if ((x * 7 + y * 13) % 5 == 0) else (0.55 if ((x + y * 3) % 4 == 0) else 0.28)
+			img.set_pixel(x, y, Color(v, v * 0.92, v * 0.95, 1.0))
+	var tex := ImageTexture.create_from_image(img)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.emission_enabled = true
+	mat.emission_texture = tex
+	mat.emission_energy_multiplier = 0.85
+	mat.uv1_scale = Vector3(3.0, 3.0, 1.0)
+	return mat
+
+func _attach_sealed_dressing(parent: Node3D, bounds: Vector3) -> OmniLight3D:
+	var chain_mat := StandardMaterial3D.new()
+	chain_mat.albedo_color = Color(0.18, 0.19, 0.22, 1.0)
+	chain_mat.metallic = 0.85
+	chain_mat.roughness = 0.35
+
+	var tape_mat := StandardMaterial3D.new()
+	tape_mat.albedo_color = Color(0.95, 0.72, 0.08, 1.0)
+	tape_mat.emission_enabled = true
+	tape_mat.emission = Color(0.95, 0.68, 0.06, 1.0)
+	tape_mat.emission_energy_multiplier = 0.55
+
+	# Crossed physical iron chains
+	for rot_z: float in [0.42, -0.42]:
+		var chain := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(bounds.x * 0.92, 0.09, 0.09)
+		chain.mesh = cm
+		chain.position = Vector3(0.0, bounds.y * 0.48, bounds.z * 0.5 + 0.08)
+		chain.rotation.z = rot_z
+		chain.material_override = chain_mat
+		parent.add_child(chain)
+
+	# FBI/Slug hazard warning tape
+	var tape := MeshInstance3D.new()
+	var tm := BoxMesh.new()
+	tm.size = Vector3(bounds.x * 0.98, 0.14, 0.04)
+	tape.mesh = tm
+	tape.position = Vector3(0.0, bounds.y * 0.34, bounds.z * 0.5 + 0.14)
+	tape.rotation.z = -0.08
+	tape.material_override = tape_mat
+	parent.add_child(tape)
+
+	# Intermittent red warning beacon
+	var beacon_mat := StandardMaterial3D.new()
+	beacon_mat.albedo_color = Color(1.0, 0.15, 0.22, 1.0)
+	beacon_mat.emission_enabled = true
+	beacon_mat.emission = Color(1.0, 0.12, 0.2, 1.0)
+	beacon_mat.emission_energy_multiplier = 2.2
+	var beacon_mesh := MeshInstance3D.new()
+	var bm := SphereMesh.new()
+	bm.radius = 0.12
+	bm.height = 0.24
+	beacon_mesh.mesh = bm
+	beacon_mesh.position = Vector3(0.0, bounds.y + 0.15, 0.1)
+	beacon_mesh.material_override = beacon_mat
+	parent.add_child(beacon_mesh)
+
+	var warn_light := OmniLight3D.new()
+	warn_light.name = "SealedWarningBeacon"
+	warn_light.position = Vector3(0.0, bounds.y + 0.22, 0.35)
+	warn_light.light_color = Color(1.0, 0.15, 0.22, 1.0)
+	warn_light.light_energy = 1.6
+	warn_light.omni_range = 4.5
+	warn_light.shadow_enabled = false
+	parent.add_child(warn_light)
+	return warn_light
 
 func _setup_player() -> void:
 	_player = get_node_or_null("Player") as HubPlayerController
@@ -655,7 +827,19 @@ func _setup_player() -> void:
 		_player = HubPlayerController.new()
 		_player.name = "Player"
 		add_child(_player)
-	_player.position = Vector3(0.0, 0.15, 2.5)
+
+	var spawn_pos: Vector3 = Vector3(0.0, 0.15, 2.5)
+	var spawn_yaw: float = 0.0
+	if has_node("/root/HubSceneRouter"):
+		var last_pid: String = str(get_node("/root/HubSceneRouter").get("last_hub_portal_id"))
+		if not last_pid.is_empty():
+			for inter: HubInteractable in _interactables:
+				if inter.interact_id == last_pid:
+					spawn_pos = inter.anchor_position
+					# Orient toward Hub center (0, 0, 0)
+					spawn_yaw = atan2(-spawn_pos.x, -spawn_pos.z)
+					break
+	_player.teleport_to_anchor(spawn_pos, spawn_yaw)
 	var cam: Camera3D = _player.get_camera()
 	if cam != null:
 		cam.current = true
@@ -679,7 +863,7 @@ func _build_hud() -> void:
 	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.2"
+	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.3"
 	tb_lbl.add_theme_font_size_override("font_size", 13)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)
@@ -782,8 +966,9 @@ func _build_quick_menu() -> void:
 	sub.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vb.add_child(sub)
 
+	_quick_first_btn = null
 	for inter: HubInteractable in _interactables:
-		if inter.is_sealed:
+		if inter.is_sealed or inter.target_overlay == "exit":
 			continue
 		var btn := Button.new()
 		btn.name = "TpBtn_" + inter.interact_id
@@ -794,6 +979,8 @@ func _build_quick_menu() -> void:
 			teleport_to_poi(target_pos, target_yaw)
 		)
 		vb.add_child(btn)
+		if _quick_first_btn == null:
+			_quick_first_btn = btn
 
 	var sep := HSeparator.new()
 	vb.add_child(sep)
@@ -803,9 +990,20 @@ func _build_quick_menu() -> void:
 	combat_btn.text = "Apri Hub Combattimento (Torneo / Roster)"
 	combat_btn.pressed.connect(func() -> void:
 		toggle_quick_menu(false)
+		if has_node("/root/HubSceneRouter"):
+			get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
 		_open_title_overlay("combat_hub")
 	)
 	vb.add_child(combat_btn)
+
+	var exit_btn := Button.new()
+	exit_btn.name = "QuickExitGameBtn"
+	exit_btn.text = "Disconnetti / Esci dal Gioco"
+	exit_btn.pressed.connect(func() -> void:
+		toggle_quick_menu(false)
+		_open_exit_modal()
+	)
+	vb.add_child(exit_btn)
 
 	var close_btn := Button.new()
 	close_btn.name = "QuickCloseBtn"
@@ -814,6 +1012,109 @@ func _build_quick_menu() -> void:
 		toggle_quick_menu(false)
 	)
 	vb.add_child(close_btn)
+
+func _build_sealed_popup() -> void:
+	_sealed_popup = Control.new()
+	_sealed_popup.name = "SealedPopupOverlay"
+	_sealed_popup.theme = _ui_theme
+	_sealed_popup.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sealed_popup.visible = false
+	_hud_layer.add_child(_sealed_popup)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.01, 0.02, 0.56)
+	_sealed_popup.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sealed_popup.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(520, 0)
+	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	card.add_child(vb)
+
+	_sealed_popup_title = Label.new()
+	_sealed_popup_title.text = "ACCESSO NEGATO"
+	_sealed_popup_title.add_theme_font_size_override("font_size", 18)
+	_sealed_popup_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	vb.add_child(_sealed_popup_title)
+
+	_sealed_popup_msg = Label.new()
+	_sealed_popup_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sealed_popup_msg.add_theme_font_size_override("font_size", 14)
+	_sealed_popup_msg.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	vb.add_child(_sealed_popup_msg)
+
+	_sealed_popup_close_btn = Button.new()
+	_sealed_popup_close_btn.name = "SealedPopupCloseBtn"
+	_sealed_popup_close_btn.text = "CHIUDI AVVISO [Esc / E]"
+	_sealed_popup_close_btn.pressed.connect(_close_sealed_popup)
+	vb.add_child(_sealed_popup_close_btn)
+
+func _build_exit_modal() -> void:
+	_exit_modal = Control.new()
+	_exit_modal.name = "ExitConfirmOverlay"
+	_exit_modal.theme = _ui_theme
+	_exit_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_exit_modal.visible = false
+	_hud_layer.add_child(_exit_modal)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.02, 0.03, 0.05, 0.68)
+	_exit_modal.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_exit_modal.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(460, 0)
+	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(Color("#ff8844")))
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	card.add_child(vb)
+
+	var title := Label.new()
+	title.text = "DISCONNETTI TERMINALE // USCIRE?"
+	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_color_override("font_color", Color("#ff8844"))
+	vb.add_child(title)
+
+	var desc := Label.new()
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.text = "Vuoi disconnetterti dal Bunker Slug e chiudere The Slaughter~out!?"
+	desc.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	vb.add_child(desc)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	vb.add_child(row)
+
+	_exit_cancel_btn = Button.new()
+	_exit_cancel_btn.name = "ExitCancelBtn"
+	_exit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_exit_cancel_btn.text = "RESTA NEL BUNKER"
+	_exit_cancel_btn.pressed.connect(_close_exit_modal)
+	row.add_child(_exit_cancel_btn)
+
+	var confirm_btn := Button.new()
+	confirm_btn.name = "ExitConfirmBtn"
+	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	confirm_btn.text = "DISCONNETTI ED ESCI"
+	confirm_btn.pressed.connect(func() -> void:
+		if get_tree() != null:
+			get_tree().quit(0)
+	)
+	row.add_child(confirm_btn)
 
 func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	if _player != null:
@@ -827,9 +1128,49 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 	if _quick_menu != null:
 		_quick_menu.visible = next
 	if _player != null:
-		_player.set_movement_locked(next or _overlay_open)
+		_player.set_movement_locked(next or _overlay_open or _sealed_popup_open or _exit_modal_open)
 		if next:
 			_player.set_mouse_capture(false)
+	if next and _quick_first_btn != null and is_instance_valid(_quick_first_btn):
+		_quick_first_btn.call_deferred("grab_focus")
+
+func _open_sealed_popup(title_text: String, msg_text: String) -> void:
+	_sealed_popup_open = true
+	if _sealed_popup_title != null:
+		_sealed_popup_title.text = "SETTORE SIGILLATO // %s" % title_text.to_upper()
+	if _sealed_popup_msg != null:
+		_sealed_popup_msg.text = msg_text if not msg_text.is_empty() else "ACCESSO NEGATO IN ALPHA"
+	if _sealed_popup != null:
+		_sealed_popup.visible = true
+	if _player != null:
+		_player.set_movement_locked(true)
+		_player.set_mouse_capture(false)
+	if _sealed_popup_close_btn != null and is_instance_valid(_sealed_popup_close_btn):
+		_sealed_popup_close_btn.call_deferred("grab_focus")
+
+func _close_sealed_popup() -> void:
+	_sealed_popup_open = false
+	if _sealed_popup != null:
+		_sealed_popup.visible = false
+	if _player != null:
+		_player.set_movement_locked(_quick_menu_open or _overlay_open or _exit_modal_open)
+
+func _open_exit_modal() -> void:
+	_exit_modal_open = true
+	if _exit_modal != null:
+		_exit_modal.visible = true
+	if _player != null:
+		_player.set_movement_locked(true)
+		_player.set_mouse_capture(false)
+	if _exit_cancel_btn != null and is_instance_valid(_exit_cancel_btn):
+		_exit_cancel_btn.call_deferred("grab_focus")
+
+func _close_exit_modal() -> void:
+	_exit_modal_open = false
+	if _exit_modal != null:
+		_exit_modal.visible = false
+	if _player != null:
+		_player.set_movement_locked(_quick_menu_open or _overlay_open or _sealed_popup_open)
 
 func show_toast(msg: String, duration: float = 2.4) -> void:
 	if _toast_panel == null or _toast_lbl == null:
@@ -849,6 +1190,18 @@ func _process(delta: float) -> void:
 			set_process(false)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _sealed_popup_open:
+		if event.is_action_pressed("pause") or event.is_action_pressed("hub_interact"):
+			_close_sealed_popup()
+			get_viewport().set_input_as_handled()
+		return
+
+	if _exit_modal_open:
+		if event.is_action_pressed("pause"):
+			_close_exit_modal()
+			get_viewport().set_input_as_handled()
+		return
+
 	if _overlay_open:
 		if event.is_action_pressed("pause"):
 			_close_title_overlay()
@@ -880,14 +1233,17 @@ func _on_interactable_exited(inter: HubInteractable) -> void:
 
 func _on_interactable_triggered(inter: HubInteractable) -> void:
 	if inter.is_sealed:
-		show_toast("VARCO SIGILLATO — Fuori perimetro Alpha 0.2")
+		inter.play_denied_feedback()
+		_open_sealed_popup(inter.display_title, inter.sealed_message)
 		return
+	if inter.target_overlay == "exit":
+		_open_exit_modal()
+		return
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("set_last_portal", inter.interact_id)
 	_open_title_overlay(inter.target_overlay)
 
 func _open_title_overlay(overlay_id: String) -> void:
-	if overlay_id == "research":
-		show_toast("Slaughterhouse Research Files — Collegamento completo in Alpha 0.3")
-		return
 	if _overlay_layer == null:
 		_overlay_layer = CanvasLayer.new()
 		_overlay_layer.name = "HubOverlayLayer"
@@ -900,6 +1256,9 @@ func _open_title_overlay(overlay_id: String) -> void:
 			return
 		_overlay_host = ps.instantiate() as Control
 		_overlay_layer.add_child(_overlay_host)
+		_overlay_host.call("set_overlay_mode", true)
+		if _overlay_host.has_signal("overlay_closed"):
+			_overlay_host.connect("overlay_closed", Callable(self, "_on_title_overlay_closed"))
 
 	_overlay_open = true
 	_overlay_layer.visible = true
@@ -910,10 +1269,14 @@ func _open_title_overlay(overlay_id: String) -> void:
 	match overlay_id:
 		"combat_hub":
 			_overlay_host.call("open_combat_hub_overlay", "roster")
+		"bunker_files":
+			_overlay_host.call("open_bunker_files_overlay")
 		"roster":
 			_overlay_host.call("open_character_select_overlay")
 		"album":
 			_overlay_host.call("open_album_overlay", "dossiers")
+		"research":
+			_overlay_host.call("open_research_overlay")
 		"settings":
 			_overlay_host.call("open_settings_overlay", "video")
 		"id_me":
@@ -921,14 +1284,17 @@ func _open_title_overlay(overlay_id: String) -> void:
 		_:
 			_overlay_host.call("open_combat_hub_overlay", "roster")
 
-func _close_title_overlay() -> void:
-	if _overlay_host != null and is_instance_valid(_overlay_host):
-		_overlay_host.call("close_overlay")
+func _on_title_overlay_closed() -> void:
 	if _overlay_layer != null:
 		_overlay_layer.visible = false
 	_overlay_open = false
 	if _player != null:
-		_player.set_movement_locked(_quick_menu_open)
+		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
+
+func _close_title_overlay() -> void:
+	if _overlay_host != null and is_instance_valid(_overlay_host):
+		_overlay_host.call("close_overlay")
+	_on_title_overlay_closed()
 
 func _refresh_interact_banner() -> void:
 	if _interact_banner == null:
