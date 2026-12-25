@@ -218,8 +218,8 @@ func _ready() -> void:
 	_check(str(CombatDatabase.get_moveset("manuelito")["buttons"]["4"]["effect"]) == "CURSE", "Manuelito usa CURSE")
 	_check(str(CombatDatabase.get_moveset("sonny_sawjer")["buttons"]["1"]["effect"]) == "BLEED", "Sonny Sawjer usa BLEED")
 
-	# Tutte e 5 le arene 3D
-	for aid in ["owl_cave_arena", "night_garden", "moonlit_clearing", "night_courtyard", "griglia_blu"]:
+	# Tutte e 5 le arene 3D Batch A
+	for aid in ["parcheggio_slug", "waiting_room", "sala_attesa", "owl_cave_arena", "monastero_shadowslug"]:
 		var ad := ArenaBuilder.build_arena(aid)
 		var ar: Node3D = ad.get("root")
 		_check(ar != null and ad.get("env") is Environment, "Arena 3D costruita: " + aid)
@@ -579,9 +579,9 @@ func _ready() -> void:
 	_check(attach_res is BoneAttachment3D and (attach_res as BoneAttachment3D).bone_name == "RightHand", "CharacterModelBuilder crea BoneAttachment3D reale su Skeleton3D")
 	dummy_rig.free()
 
-	# ArenaWalls & ArenaFloor layers su tutte e 5 le arene
+	# ArenaWalls & ArenaFloor layers su tutte e 5 le arene Batch A
 	var arena_layers_ok := true
-	for aid in ["owl_cave_arena", "night_garden", "moonlit_clearing", "night_courtyard", "griglia_blu"]:
+	for aid in ["parcheggio_slug", "waiting_room", "sala_attesa", "owl_cave_arena", "monastero_shadowslug"]:
 		var ad2 := ArenaBuilder.build_arena(aid)
 		var ar2: Node3D = ad2.get("root")
 		var fl := ar2.find_child("ArenaFloor", true, false) as StaticBody3D
@@ -590,7 +590,7 @@ func _ready() -> void:
 			printerr("  [ARENA_LAYER] Arena %s mancante/errata: fl=%s wl=%s" % [aid, str(fl), str(wl)])
 			arena_layers_ok = false
 		ar2.free()
-	_check(arena_layers_ok, "Tutte e 5 le arene hanno ArenaFloor (World) e ArenaWalls (ArenaWall)")
+	_check(arena_layers_ok, "Tutte e 5 le arene Batch A hanno ArenaFloor (World) e ArenaWalls (ArenaWall)")
 
 	# FighterActor capsule/layers/hurtbox/hitbox + TournamentMatch SpringArm3D/CameraCut
 	var t_ps2: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
@@ -868,6 +868,58 @@ func _ready() -> void:
 		tr16.reset_training_state()
 		_check(tr16._is_training and modes_ok and dbg_ok and chk_ok and swap_ok, "Stanza Allenamento (04): dummy 4 modi, debug Hitbox/Hurtbox 3D, checklist 15 mosse e swap live OK")
 		tr16.free()
+
+	# === v1.7 Checks: 5 Arene Batch A, Greybox CSGBox3D, Auto-Cam Storm & Owl Cave Cage Toggle ===
+	var no_typo := true
+	var has_waiting_room := false
+	for ar_meta in GameDatabase.ARENAS:
+		var ar_name := str(ar_meta.get("name", ""))
+		if ar_name.to_lower().find("wheiting") != -1:
+			no_typo = false
+		if str(ar_meta.get("id", "")) == "waiting_room" and ar_name == "02. WAITING ROOM":
+			has_waiting_room = true
+	_check(no_typo and has_waiting_room, "Batch A naming: zero refuso 'Wheiting' e '02. WAITING ROOM' presente")
+
+	var batch_a_ids := ["parcheggio_slug", "waiting_room", "sala_attesa", "owl_cave_arena", "monastero_shadowslug"]
+	var batch_a_ok := true
+	var cam_ok := true
+	var cage_runtime_ok := false
+	for aid in batch_a_ids:
+		var ad7 := ArenaBuilder.build_arena(aid, {"cage_enabled": false})
+		var ar7: Node3D = ad7.get("root")
+		var gb7 := ar7.find_child("GreyboxArchitecture", true, false)
+		var csg_cnt := _count_type(gb7, CSGBox3D) if gb7 != null else 0
+		var fl7 := ar7.find_child("ArenaFloor", true, false) as StaticBody3D
+		var wl7 := ar7.find_child("ArenaWalls", true, false) as StaticBody3D
+		var sh_cnt := RenderPipeline2026.count_active_shadow_lights(ar7)
+		if csg_cnt < 1 or fl7 == null or fl7.collision_layer != CollisionLayers.WORLD or wl7 == null or wl7.collision_layer != CollisionLayers.ARENA_WALL or sh_cnt > RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA:
+			printerr("  [V17] Arena %s invalida: csg=%d fl=%s wl=%s shadows=%d" % [aid, csg_cnt, str(fl7), str(wl7), sh_cnt])
+			batch_a_ok = false
+		if aid == "owl_cave_arena":
+			var cage_n := ar7.find_child("OwlCageModule", true, false) as Node3D
+			var off_ok := cage_n != null and not cage_n.visible
+			var toggled := ArenaBuilder.set_owl_cage_enabled(ar7, true)
+			var on_ok := cage_n != null and cage_n.visible
+			cage_runtime_ok = off_ok and toggled and on_ok
+		ar7.free()
+
+		if t_ps_v16:
+			GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": aid, "mode": "match", "cage_enabled": false}
+			var m7 := t_ps_v16.instantiate()
+			add_child(m7)
+			m7._update_tournament_camera(0.016)
+			var spr: SpringArm3D = m7._cam_spring
+			if spr == null or spr.spring_length < 3.5 or is_nan(m7._camera.global_position.x) or is_nan(m7._camera.global_position.y) or is_nan(m7._camera.global_position.z):
+				printerr("  [V17] Auto-cam invalida su arena ", aid)
+				cam_ok = false
+			if aid == "owl_cave_arena":
+				var rt_on: bool = m7.set_owl_cave_cage_enabled(true)
+				var rt_off: bool = m7.set_owl_cave_cage_enabled(false)
+				cage_runtime_ok = cage_runtime_ok and rt_on and rt_off
+			m7.free()
+	_check(batch_a_ok, "Tutte e 5 le arene Batch A hanno Greybox CSGBox3D, ArenaFloor, ArenaWalls e budget ombre <= 2")
+	_check(cage_runtime_ok, "Owl Cave: toggle modulare gabbia metallica / aperta (ArenaBuilder + TournamentMatch) OK")
+	_check(cam_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch A (spring >= 3.5, zero NaN)")
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

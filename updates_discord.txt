@@ -1,13 +1,13 @@
-🚀 **The Slaughter~out!? — Aggiornamento `v1.6`!** 🎉
+🏟️ **The Slaughter~out!? — Aggiornamento `v1.7`!** 🔥
 
-Arriva il restyling **Dark Glass Industrial**, il nuovo **flusso match** e la **Stanza dell'Allenamento (`04`)**! 🔥
+È arrivato il **Batch A delle Arene Ufficiali Beta**, ricostruite da zero con **greyboxing `CSGBox3D`**, dressing PBR da libreria condivisa e **gabbia modulare per Owl Cave**! ⚡
 
-✨ **Novità principali:**
-• **HUD Dark Glass Industrial & Glifi Dinamici:** pannelli sfocati in vetro scuro con palette Slug Bunker Terminal, ritratti fighter, barre `1000 HP` / `SP` / `JP` / `L1`, `COMBO / DAMAGE` live e layout `MarginContainer` responsive (zero tagli su Player 2!). 💎
-• **`InputGlyphSet` (`.tres`):** 6 set di glifi data-driven (`KBM`, `Solo Tastiera`, `PlayStation`, `Xbox`, `Switch`, `Gamepad`) aggiornati in tempo reale quando cambi dispositivo! 🎮
-• **Round State Machine completa:** intro `VS`, `ROUND X — FIGHT!`, **K.O. con Slow-Motion + zoom camera**, `Double K.O.`, `Time Over`, scelta **Best of 3 / Best of 5**, riepilogo danni/max combo e **Rivincita Istantanea in RAM**! ⚡
-• **Stanza dell'Allenamento (`04`):** scegli fighter e dummy dal vivo, imposta il comportamento (`Fermo`, `Parata`, `Contrattacca`, `CPU`), resetta tutto al volo con `Backspace`, attiva **Hitbox/Hurtbox 3D** e completa la **checklist live delle 15 mosse**! 🎯
-• **Ottimizzazione Audit `v1.5`:** rimosso il `_process` idle in `GameHud.gd` (si attiva solo durante i toast!). 🧹
+✨ **Le 5 nuove Arene Core / Interne:**
+• **`01. Parcheggio Slug`:** piazzale notturno con linee parcheggio, tettoia in lamiera arrugginita, serra orto recintata e casa illuminata sullo sfondo! 🌙
+• **`02. Waiting Room`** *(addio refuso `Wheiting room`!)*: radura boschiva notturna con panchina, faretto volumetrico, cactus e attrezzi! 🌿
+• **`05. Sala d'attesa`:** loggia fluttuante nella nebbia con pavimento **chevron zig-zag** procedurale, tende cremisi, torre ascensore e sguardi rossi nel vuoto! 👁️
+• **`06. Owl Cave: Arena`:** ring ottagonale runico con due statue di gufi giganti, bracieri e **toggle modulare Gabbia Metallica / Aperta** selezionabile dal menu e live in Stanza Allenamento! 🦉🔒
+• **`07. Antico Monastero ShadowSlug ~Sala Addestramento`:** colonnato in legno con fasce rosse, doppia porta aperta, sacchi, rastrelliere armi e *Mook Yan Jong*! 🥋
 
-✅ Verifica headless Godot 4.8: **0 errori**!
-📦 Build Windows 64-bit (`TheSlaughterOut_Windows64_v1.6.zip`) in arrivo su GitHub Releases!
+✅ Auto-cam *Naruto Storm* validata su tutte e 5 le arene, budget ombre `<= 2` e verifica headless Godot 4.8: **0 errori**!
+📦 Build Windows 64-bit (`TheSlaughterOut_Windows64_v1.7.zip`) in arrivo su GitHub Releases! 🚀

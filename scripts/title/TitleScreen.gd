@@ -587,6 +587,7 @@ func _start_tournament_match(mode: String = "match") -> void:
 		"mode": mode,
 		"best_of": _selected_best_of,
 		"dummy_mode": _selected_dummy_mode,
+		"cage_enabled": GameState.owl_cave_cage_enabled,
 	}
 	var err := request_async_scene_load(TOURNAMENT_SCENE_PATH)
 	if err != OK:
@@ -1087,7 +1088,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 			_modal_body.add_child(card)
 			var l := Label.new()
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.text = "%s — %s\n%s" % [a["name"], a["subtitle"], a["lore"]]
+			l.text = "%s — %s\n%s\n[%s]" % [a["name"], a["subtitle"], a["lore"], a.get("stage_feature", "")]
 			card.add_child(l)
 		return
 
@@ -1161,6 +1162,15 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		)
 		tr_row.add_child(dm_opt)
 
+		var ta_cage_chk := CheckButton.new()
+		ta_cage_chk.name = "OwlCageToggle"
+		ta_cage_chk.text = "Gabbia Metallica (Owl Cave)"
+		ta_cage_chk.button_pressed = GameState.owl_cave_cage_enabled
+		ta_cage_chk.visible = (_selected_arena_id == "owl_cave_arena")
+		ta_cage_chk.toggled.connect(func(on: bool):
+			GameState.owl_cave_cage_enabled = on
+		)
+
 		var ta_opt := OptionButton.new()
 		var ta_idx := 0
 		for i in range(GameDatabase.ARENAS.size()):
@@ -1171,8 +1181,10 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		ta_opt.selected = ta_idx
 		ta_opt.item_selected.connect(func(idx: int):
 			_selected_arena_id = str(GameDatabase.ARENAS[idx]["id"])
+			ta_cage_chk.visible = (_selected_arena_id == "owl_cave_arena")
 		)
 		tr_row.add_child(ta_opt)
+		tr_row.add_child(ta_cage_chk)
 
 		var go_tr := Button.new()
 		go_tr.name = "StartTrainingModalButton"
@@ -1233,6 +1245,15 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	var ar_lbl := Label.new()
 	ar_lbl.text = "ARENA:"
 	match_box.add_child(ar_lbl)
+	var ar_cage_chk := CheckButton.new()
+	ar_cage_chk.name = "OwlCageToggle"
+	ar_cage_chk.text = "Gabbia Metallica (Owl Cave)"
+	ar_cage_chk.button_pressed = GameState.owl_cave_cage_enabled
+	ar_cage_chk.visible = (_selected_arena_id == "owl_cave_arena")
+	ar_cage_chk.toggled.connect(func(on: bool):
+		GameState.owl_cave_cage_enabled = on
+	)
+
 	var ar_opt := OptionButton.new()
 	ar_opt.name = "ArenaSelect"
 	var ar_sel_idx := 0
@@ -1244,8 +1265,10 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	ar_opt.selected = ar_sel_idx
 	ar_opt.item_selected.connect(func(idx: int):
 		_selected_arena_id = str(GameDatabase.ARENAS[idx]["id"])
+		ar_cage_chk.visible = (_selected_arena_id == "owl_cave_arena")
 	)
 	match_box.add_child(ar_opt)
+	match_box.add_child(ar_cage_chk)
 
 	var bo_opt := OptionButton.new()
 	bo_opt.name = "BestOfSelect"

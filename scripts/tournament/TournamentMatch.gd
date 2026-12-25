@@ -28,6 +28,7 @@ var _enemy_fighter: FighterActor
 var _bounds_radius: float = 8.8
 var _arena_name_cached: String = "ARENA"
 var _arena_id_cached: String = "owl_cave_arena"
+var _arena_root: Node3D
 
 # Match config & Round State Machine
 var _is_training: bool = false
@@ -149,8 +150,11 @@ func _ready() -> void:
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 
-	var arena_data := ArenaBuilder.build_arena(_arena_id_cached)
-	add_child(arena_data["root"])
+	var arena_data := ArenaBuilder.build_arena(_arena_id_cached, {
+		"cage_enabled": bool(match_cfg.get("cage_enabled", GameState.owl_cave_cage_enabled)),
+	})
+	_arena_root = arena_data["root"]
+	add_child(_arena_root)
 	_env = arena_data["env"]
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
@@ -780,6 +784,17 @@ func _build_training_controls(parent: Control) -> void:
 	)
 	vb.add_child(regen_chk)
 
+	if _arena_id_cached == "owl_cave_arena":
+		var cage_chk := CheckButton.new()
+		cage_chk.name = "TrainingOwlCageToggle"
+		cage_chk.text = "Gabbia Metallica (Owl Cave)"
+		cage_chk.add_theme_font_size_override("font_size", 11)
+		cage_chk.button_pressed = GameState.owl_cave_cage_enabled
+		cage_chk.toggled.connect(func(on: bool):
+			set_owl_cave_cage_enabled(on)
+		)
+		vb.add_child(cage_chk)
+
 func _build_training_checklist_panel(parent: Control) -> void:
 	_training_checklist_panel = PanelContainer.new()
 	_training_checklist_panel.name = "TrainingChecklistPanel"
@@ -872,6 +887,13 @@ func toggle_debug_boxes(enabled: bool) -> void:
 		_player_fighter.set_debug_boxes_visible(enabled)
 	if _enemy_fighter:
 		_enemy_fighter.set_debug_boxes_visible(enabled)
+
+func set_owl_cave_cage_enabled(enabled: bool) -> bool:
+	GameState.owl_cave_cage_enabled = enabled
+	var changed := ArenaBuilder.set_owl_cage_enabled(_arena_root, enabled)
+	if changed:
+		_flash_banner("OWL CAVE: GABBIA ATTIVA" if enabled else "OWL CAVE: ARENA APERTA", 0.9)
+	return changed
 
 func swap_training_fighter(is_dummy: bool, new_fighter_id: String) -> void:
 	if not _is_training:

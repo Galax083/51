@@ -45,7 +45,9 @@ var pending_match: Dictionary = {
 	"form_id": "",
 	"opponent_id": "sonny_sawjer",
 	"arena_id": "owl_cave_arena",
+	"cage_enabled": false,
 }
+var owl_cave_cage_enabled: bool = false
 
 # Impostazioni grafiche moderne (Forward+ PBR 2026)
 var bloom_enabled: bool = true

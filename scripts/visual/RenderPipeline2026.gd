@@ -11,6 +11,33 @@ const MAX_FOG_DENSITY: float = 0.022
 const MAX_DIR_SHADOW_DIST: float = 64.0
 
 const ARENA_RENDER_PROFILES: Dictionary = {
+	"parcheggio_slug": {
+		"gi_mode": "lightmap",
+		"tonemap": "agx",
+		"fog_density": 0.009,
+		"sky_top": Color("#050916"),
+		"sky_horizon": Color("#1a2438"),
+		"ambient_energy": 0.46,
+		"fog_color": Color("#151e2c"),
+	},
+	"waiting_room": {
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.010,
+		"sky_top": Color("#040914"),
+		"sky_horizon": Color("#142420"),
+		"ambient_energy": 0.48,
+		"fog_color": Color("#13221c"),
+	},
+	"sala_attesa": {
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.016,
+		"bg_color": Color("#07080a"),
+		"ambient_color": Color("#221214"),
+		"ambient_energy": 0.50,
+		"fog_color": Color("#181a1e"),
+	},
 	"owl_cave_arena": {
 		"gi_mode": "sdfgi",
 		"tonemap": "agx",
@@ -20,48 +47,21 @@ const ARENA_RENDER_PROFILES: Dictionary = {
 		"ambient_energy": 0.56,
 		"fog_color": Color("#24150e"),
 	},
-	"night_garden": {
+	"monastero_shadowslug": {
 		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-		"fog_density": 0.010,
-		"sky_top": Color("#030714"),
-		"sky_horizon": Color("#182236"),
-		"ambient_energy": 0.48,
-		"fog_color": Color("#151f2b"),
-	},
-	"moonlit_clearing": {
-		"gi_mode": "lightmap",
 		"tonemap": "agx",
 		"fog_density": 0.008,
-		"sky_top": Color("#060e24"),
-		"sky_horizon": Color("#243e66"),
-		"ambient_energy": 0.56,
-		"fog_color": Color("#1c2d45"),
-	},
-	"night_courtyard": {
-		"gi_mode": "lightmap",
-		"tonemap": "agx",
-		"fog_density": 0.010,
-		"sky_top": Color("#070b14"),
-		"sky_horizon": Color("#202a38"),
-		"ambient_energy": 0.48,
-		"fog_color": Color("#1c242e"),
-	},
-	"griglia_blu": {
-		"gi_mode": "sdfgi",
-		"tonemap": "aces",
-		"fog_density": 0.011,
-		"bg_color": Color("#030a18"),
-		"ambient_color": Color("#122d54"),
-		"ambient_energy": 0.68,
-		"fog_color": Color("#0a2042"),
+		"bg_color": Color("#13110e"),
+		"ambient_color": Color("#3a3228"),
+		"ambient_energy": 0.62,
+		"fog_color": Color("#2c2720"),
 	},
 }
 
 static func get_arena_profile(arena_id: String) -> Dictionary:
 	if ARENA_RENDER_PROFILES.has(arena_id):
 		return ARENA_RENDER_PROFILES[arena_id]
-	return ARENA_RENDER_PROFILES["griglia_blu"]
+	return ARENA_RENDER_PROFILES["owl_cave_arena"]
 
 static func create_environment(cfg: Dictionary = {}) -> Environment:
 	var env := Environment.new()
