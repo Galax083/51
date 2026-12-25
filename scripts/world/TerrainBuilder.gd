@@ -112,6 +112,8 @@ static func build_valley_terrain() -> StaticBody3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	body.add_child(mi)
 
+	body.collision_layer = CollisionLayers.WORLD
+	body.collision_mask = 0
 	var shape := arr_mesh.create_trimesh_shape()
 	var col := CollisionShape3D.new()
 	col.name = "TerrainCollision"
@@ -125,6 +127,8 @@ static func build_stunt_ramp(pos: Vector3, yaw_deg: float, width: float = 5.4, l
 	body.name = "StuntRamp"
 	body.position = pos
 	body.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	body.collision_layer = CollisionLayers.WORLD
+	body.collision_mask = 0
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -168,6 +172,6 @@ static func build_stunt_ramp(pos: Vector3, yaw_deg: float, width: float = 5.4, l
 	body.add_child(stripe)
 
 	var col := CollisionShape3D.new()
-	col.shape = mesh.create_trimesh_shape()
+	col.shape = mesh.create_convex_shape()
 	body.add_child(col)
 	return body

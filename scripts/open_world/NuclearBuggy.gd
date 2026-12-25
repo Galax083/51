@@ -30,6 +30,8 @@ var _exhaust_mat: ShaderMaterial
 
 func _ready() -> void:
 	name = "NuclearBuggy"
+	collision_layer = CollisionLayers.PLAYER_BODY
+	collision_mask = CollisionLayers.PLAYER_BODY_MASK
 	floor_max_angle = deg_to_rad(52.0)
 	floor_snap_length = 0.45
 	_build_model()
@@ -162,7 +164,7 @@ func _physics_process(delta: float) -> void:
 	if is_driven:
 		throttle = Input.get_axis("move_back", "move_forward")
 		steer = Input.get_axis("move_right", "move_left")
-		boosting = Input.is_action_pressed("block") and throttle > 0.1
+		boosting = Input.is_action_pressed("dash_step") and throttle > 0.1
 		var cam_rot := Input.get_axis("cam_right", "cam_left")
 		if absf(cam_rot) > 0.05:
 			_cam_yaw_offset += cam_rot * delta * 2.1
@@ -215,9 +217,6 @@ func _physics_process(delta: float) -> void:
 		_chassis.rotation.x = lerp_angle(_chassis.rotation.x, target_pitch, minf(1.0, 9.0 * delta))
 		_chassis.rotation.z = lerp_angle(_chassis.rotation.z, target_roll, minf(1.0, 9.0 * delta))
 		_chassis.position.y = _bounce_offset
-
-	global_position.x = clampf(global_position.x, -82.0, 82.0)
-	global_position.z = clampf(global_position.z, -82.0, 82.0)
 
 	_steer_vis = lerpf(_steer_vis, steer * 0.42, minf(1.0, 10.0 * delta))
 	for fp in _front_pivots:

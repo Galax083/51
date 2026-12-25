@@ -605,6 +605,14 @@ func show_pause() -> void:
 		chk.toggled.connect(func(v: bool): GameState.set_setting(t["key"], v))
 		_overlay_body.add_child(chk)
 
+	var preset_chk := CheckButton.new()
+	preset_chk.text = "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
+	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
+	preset_chk.toggled.connect(func(v: bool):
+		GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
+	)
+	_overlay_body.add_child(preset_chk)
+
 	var res_btn := Button.new()
 	res_btn.text = "RIPRENDI"
 	res_btn.pressed.connect(close_overlay)

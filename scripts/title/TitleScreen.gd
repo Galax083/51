@@ -559,6 +559,16 @@ func _open_settings_modal() -> void:
 		)
 		_modal_body.add_child(chk)
 
+	var preset_chk := CheckButton.new()
+	preset_chk.text = "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
+	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
+	preset_chk.toggled.connect(func(pressed: bool):
+		var preset_id := "keyboard_only" if pressed else "pc_primary"
+		GameState.set_setting("input_preset", preset_id)
+		AudioManager.play_sfx("ui_beep")
+	)
+	_modal_body.add_child(preset_chk)
+
 	var sliders := [
 		{"key": "master_volume", "label": "Volume Generale", "val": GameState.master_volume},
 		{"key": "music_volume", "label": "Volume Musica / Jukebox", "val": GameState.music_volume},

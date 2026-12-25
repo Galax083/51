@@ -22,8 +22,20 @@ func _ready() -> void:
 	_check(renderer == "forward_plus", "Renderer impostato su forward_plus (got: %s)" % renderer)
 
 	var root := get_tree().root
-	for al in ["GameDatabase", "GameState", "AudioManager", "SteamManager", "InputPromptManager"]:
+	for al in ["GameDatabase", "GameState", "AudioManager", "SteamManager", "InputManager", "InputPromptManager"]:
 		_check(root.get_node_or_null(al) != null, "Autoload attivo: " + al)
+
+	var expected_layers := [
+		"World", "ArenaWall", "PlayerBody", "EnemyBody",
+		"PlayerHurtbox", "EnemyHurtbox", "PlayerHitbox", "EnemyHitbox", "Destructibles"
+	]
+	var layers_ok := true
+	for li in range(expected_layers.size()):
+		var lname := str(ProjectSettings.get_setting("layer_names/3d_physics/layer_%d" % (li + 1), ""))
+		if lname != expected_layers[li]:
+			printerr("  [LAYER] layer_%d atteso='%s' got='%s'" % [li + 1, expected_layers[li], lname])
+			layers_ok = false
+	_check(layers_ok, "9 Collision Layer 3D nominati correttamente in project.godot")
 
 	for sp in [
 		"res://shaders/stylized_outline.gdshader",
@@ -346,6 +358,147 @@ func _ready() -> void:
 	var found_videos: Array[String] = []
 	_scan_dir("res://", forbidden_ext, found_videos)
 	_check(found_videos.is_empty(), "Zero video esterni non autorizzati nel progetto (trovati: %s)" % str(found_videos))
+
+	# === v1.3 Checks: InputManager, CollisionLayers, BoneAttachment3D, ArenaWalls, SpringArm3D & CameraCut ===
+	var old_preset := GameState.input_preset
+	InputManager.set_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
+	var kb_light_ok := false
+	for ev in InputMap.action_get_events("attack_light"):
+		if ev is InputEventKey and (ev as InputEventKey).physical_keycode == KEY_J:
+			kb_light_ok = true
+	var kb_blk_ok := false
+	for ev in InputMap.action_get_events("block"):
+		if ev is InputEventKey and (ev as InputEventKey).physical_keycode == KEY_I:
+			kb_blk_ok = true
+	var kb_glyph := InputManager.glyph("LIGHT")
+	InputManager.set_pc_preset(InputManager.PRESET_PC_PRIMARY)
+	var pc_light_ok := false
+	for ev in InputMap.action_get_events("attack_light"):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			pc_light_ok = true
+	var pc_tab_ok := false
+	for ev in InputMap.action_get_events("movelist"):
+		if ev is InputEventKey and (ev as InputEventKey).physical_keycode == KEY_TAB:
+			pc_tab_ok = true
+	var pc_glyph := InputManager.glyph("LIGHT")
+	_check(kb_light_ok and kb_blk_ok and pc_light_ok and pc_tab_ok and kb_glyph != pc_glyph, "InputManager preset pc_primary vs keyboard_only aggiorna InputMap e glifi ('%s' vs '%s')" % [pc_glyph, kb_glyph])
+	GameState.set_setting("input_preset", old_preset)
+
+	# Direzioni XZ relative al bersaglio via dot product
+	var dir_up := InputManager.get_relative_direction(Vector3(0.0, 0.0, -1.0), Vector3.ZERO, Vector3(0.0, 0.0, -5.0))
+	var dir_down := InputManager.get_relative_direction(Vector3(0.0, 0.0, 1.0), Vector3.ZERO, Vector3(0.0, 0.0, -5.0))
+	var dir_side := InputManager.get_relative_direction(Vector3(1.0, 0.0, 0.0), Vector3.ZERO, Vector3(0.0, 0.0, -5.0))
+	var dir_idle := InputManager.get_relative_direction(Vector3(0.0, 0.0, -0.1), Vector3.ZERO, Vector3(0.0, 0.0, -5.0))
+	_check(dir_up == "up" and dir_down == "down" and dir_side == "neutral" and dir_idle == "neutral", "InputManager direzioni XZ relative al bersaglio (up=%s down=%s side=%s idle=%s)" % [dir_up, dir_down, dir_side, dir_idle])
+
+	# Anti-flicker stick < 0.25 e mouse < 4px
+	InputManager.set_device(InputManager.DEVICE_PS)
+	var tiny_mouse := InputEventMouseMotion.new()
+	tiny_mouse.relative = Vector2(2.5, 1.0)
+	InputManager.process_input_event(tiny_mouse)
+	var stayed_ps := InputManager.current_device == InputManager.DEVICE_PS
+	var big_mouse := InputEventMouseMotion.new()
+	big_mouse.relative = Vector2(5.0, 0.0)
+	InputManager.process_input_event(big_mouse)
+	var switched_kbm := InputManager.current_device == InputManager.DEVICE_KBM
+	var tiny_axis := InputEventJoypadMotion.new()
+	tiny_axis.axis = JOY_AXIS_LEFT_X
+	tiny_axis.axis_value = 0.20
+	InputManager.process_input_event(tiny_axis)
+	var stayed_kbm := InputManager.current_device == InputManager.DEVICE_KBM
+	_check(stayed_ps and switched_kbm and stayed_kbm, "InputManager anti-flicker (mouse <4px, stick <0.25, switch >=4px)")
+
+	# BoneAttachment3D test su Skeleton3D sintetico
+	var dummy_rig := Node3D.new()
+	var skel := Skeleton3D.new()
+	skel.add_bone("RightHand")
+	dummy_rig.add_child(skel)
+	var dummy_wep := Node3D.new()
+	var attach_res := CharacterModelBuilder.attach_via_bone_or_socket(dummy_rig, "RightWeaponSocket", ["RightHand"], dummy_wep)
+	_check(attach_res is BoneAttachment3D and (attach_res as BoneAttachment3D).bone_name == "RightHand", "CharacterModelBuilder crea BoneAttachment3D reale su Skeleton3D")
+	dummy_rig.free()
+
+	# ArenaWalls & ArenaFloor layers su tutte e 5 le arene
+	var arena_layers_ok := true
+	for aid in ["owl_cave_arena", "night_garden", "moonlit_clearing", "night_courtyard", "griglia_blu"]:
+		var ad2 := ArenaBuilder.build_arena(aid)
+		var ar2: Node3D = ad2.get("root")
+		var fl := ar2.find_child("ArenaFloor", true, false) as StaticBody3D
+		var wl := ar2.find_child("ArenaWalls", true, false) as StaticBody3D
+		if fl == null or fl.collision_layer != CollisionLayers.WORLD or wl == null or wl.collision_layer != CollisionLayers.ARENA_WALL:
+			printerr("  [ARENA_LAYER] Arena %s mancante/errata: fl=%s wl=%s" % [aid, str(fl), str(wl)])
+			arena_layers_ok = false
+		ar2.free()
+	_check(arena_layers_ok, "Tutte e 5 le arene hanno ArenaFloor (World) e ArenaWalls (ArenaWall)")
+
+	# FighterActor capsule/layers/hurtbox/hitbox + TournamentMatch SpringArm3D/CameraCut
+	var t_ps2: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	if t_ps2:
+		var m2 := t_ps2.instantiate()
+		add_child(m2)
+		var pf2: FighterActor = m2.find_child("PlayerFighter", true, false) as FighterActor
+		var ef2: FighterActor = m2.find_child("EnemyFighter", true, false) as FighterActor
+		var p_col := pf2.find_child("BodyCollision", true, false) as CollisionShape3D
+		var p_cap := p_col.shape as CapsuleShape3D if p_col else null
+		var p_hb := pf2.get_hurtbox()
+		var p_whb := pf2.get_weapon_hitbox()
+		var e_whb := ef2.get_weapon_hitbox()
+		var pf_ok := (
+			p_cap != null and is_equal_approx(p_cap.radius, 0.38) and is_equal_approx(p_cap.height, 1.72)
+			and pf2.floor_max_angle > 0.7 and pf2.floor_max_angle < 0.9
+			and pf2.collision_layer == CollisionLayers.PLAYER_BODY
+			and ef2.collision_layer == CollisionLayers.ENEMY_BODY
+			and p_hb != null and p_hb.collision_layer == CollisionLayers.PLAYER_HURTBOX
+			and p_whb != null and p_whb.collision_layer == CollisionLayers.PLAYER_HITBOX
+			and (p_whb.collision_layer & CollisionLayers.CAMERA_MASK) == 0
+			and (p_whb.collision_mask & CollisionLayers.CAMERA_MASK) == 0
+			and e_whb != null and e_whb.collision_layer == CollisionLayers.ENEMY_HITBOX
+			and (e_whb.collision_mask & CollisionLayers.CAMERA_MASK) == 0
+		)
+		_check(pf_ok, "FighterActor Capsule, floor_max_angle, layer Body/Hurtbox/Hitbox non-bloccanti OK")
+
+		var spring := m2.find_child("MatchCameraSpring", true, false) as SpringArm3D
+		var main_cam := m2.find_child("MatchCamera", true, false) as Camera3D
+		var cut_cam := m2.find_child("CameraCut", true, false) as Camera3D
+		var cam_ok := (
+			spring != null and spring.collision_mask == CollisionLayers.CAMERA_MASK
+			and main_cam != null and cut_cam != null
+		)
+		m2.trigger_camera_cut(pf2, ef2, "grab", 0.5)
+		var cut_on := cut_cam != null and cut_cam.current and main_cam != null and not main_cam.current
+		m2._end_camera_cut()
+		var cut_off := main_cam != null and main_cam.current and cut_cam != null and not cut_cam.current
+		_check(cam_ok and cut_on and cut_off, "TournamentMatch SpringArm3D (CAMERA_MASK) e CameraCut toggle OK")
+		m2.free()
+
+	# Verifica assenza scritture dirette a global_position in _physics_process
+	var phys_clean := true
+	for sp_path in [
+		"res://scripts/tournament/FighterActor.gd",
+		"res://scripts/player/PlayerController.gd",
+		"res://scripts/open_world/NuclearBuggy.gd",
+	]:
+		var fa := FileAccess.open(sp_path, FileAccess.READ)
+		if fa == null:
+			phys_clean = false
+			continue
+		var in_phys := false
+		while not fa.eof_reached():
+			var ln := fa.get_line()
+			if ln.begins_with("func _physics_process("):
+				in_phys = true
+				continue
+			elif in_phys and ln.begins_with("func "):
+				in_phys = false
+			if in_phys and not ln.strip_edges().begins_with("#"):
+				var stripped := ln.strip_edges()
+				if stripped.begins_with("_camera.") or stripped.begins_with("_cam_pivot."):
+					continue
+				if "global_position =" in stripped or "global_position.x =" in stripped or "global_position.z =" in stripped or "global_position.y =" in stripped or "global_position +=" in stripped:
+					printerr("  [PHYS] Scrittura diretta global_position in %s: %s" % [sp_path, stripped])
+					phys_clean = false
+		fa.close()
+	_check(phys_clean, "Zero scritture dirette a global_position in _physics_process (Fighter/Player/Buggy)")
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

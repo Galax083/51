@@ -18,6 +18,8 @@ static func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, r
 static func _add_floor_disc(parent: Node3D, radius: float, mat: Material, sides: int = 32) -> void:
 	var body := StaticBody3D.new()
 	body.name = "ArenaFloor"
+	body.collision_layer = CollisionLayers.WORLD
+	body.collision_mask = 0
 	var cm := CylinderMesh.new()
 	cm.top_radius = radius
 	cm.bottom_radius = radius + 0.65
@@ -26,7 +28,7 @@ static func _add_floor_disc(parent: Node3D, radius: float, mat: Material, sides:
 	_add_mesh(body, cm, mat, Vector3(0, -0.3, 0))
 	var col := CollisionShape3D.new()
 	var cs := CylinderShape3D.new()
-	cs.radius = radius + 2.0
+	cs.radius = radius
 	cs.height = 0.6
 	col.shape = cs
 	col.position = Vector3(0, -0.3, 0)
@@ -37,6 +39,45 @@ static func _add_box(parent: Node3D, size: Vector3, mat: Material, pos: Vector3,
 	var bm := BoxMesh.new()
 	bm.size = size
 	return _add_mesh(parent, bm, mat, pos, rot_deg)
+
+static func _add_solid_box(parent: Node3D, size: Vector3, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, layer: int = CollisionLayers.WORLD, body_name: String = "SolidBox") -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = body_name
+	body.position = pos
+	body.rotation_degrees = rot_deg
+	body.collision_layer = layer
+	body.collision_mask = 0
+	var bm := BoxMesh.new()
+	bm.size = size
+	_add_mesh(body, bm, mat, Vector3.ZERO)
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	col.shape = bs
+	body.add_child(col)
+	parent.add_child(body)
+	return body
+
+static func _add_arena_walls(parent: Node3D, radius: float, height: float = 8.0, segments: int = 16) -> StaticBody3D:
+	var walls := StaticBody3D.new()
+	walls.name = "ArenaWalls"
+	walls.collision_layer = CollisionLayers.ARENA_WALL
+	walls.collision_mask = 0
+	var wall_thick := 0.8
+	var seg_len := 2.0 * (radius + wall_thick * 0.5) * tan(PI / float(segments)) + 0.15
+	var center_r := radius + wall_thick * 0.5
+	for i in range(segments):
+		var ang := float(i) * TAU / float(segments)
+		var col := CollisionShape3D.new()
+		col.name = "Wall_%d" % i
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(wall_thick, height, seg_len)
+		col.shape = bs
+		col.position = Vector3(cos(ang) * center_r, height * 0.5 - 0.5, sin(ang) * center_r)
+		col.rotation.y = -ang
+		walls.add_child(col)
+	parent.add_child(walls)
+	return walls
 
 static func _add_pine(parent: Node3D, pos: Vector3, height_scale: float = 1.0) -> void:
 	var tree := MaterialLibrary.instantiate_prefab("pine_tree", Vector3.ONE * height_scale)
@@ -99,7 +140,7 @@ static func build_arena(arena_id: String) -> Dictionary:
 			_add_owl_statue(root, Vector3(-5.8, 0, -9.8), 24.0)
 			_add_owl_statue(root, Vector3(5.8, 0, -9.8), -24.0)
 			for tx in [-7.4, 7.4]:
-				_add_box(root, Vector3(0.8, 3.6, 0.8), stone, Vector3(tx, 1.8, -5.4))
+				_add_solid_box(root, Vector3(0.8, 3.6, 0.8), stone, Vector3(tx, 1.8, -5.4), Vector3.ZERO, CollisionLayers.WORLD, "CavePillar")
 				var flame := OmniLight3D.new()
 				flame.position = Vector3(tx, 4.2, -5.4)
 				flame.light_color = Color("#ff8a2e")
@@ -201,9 +242,9 @@ static func build_arena(arena_id: String) -> Dictionary:
 			var metal := MaterialLibrary.get_material("rusted_iron")
 			var win_glow := CharacterModelBuilder.make_pbr_mat(Color("#ffd17a"), 0.1, 0.0, false, Color("#ffb84d"), 4.2)
 			_add_floor_disc(root, 11.2, asphalt, 16)
-			_add_box(root, Vector3(8.5, 5.2, 4.0), stone, Vector3(-5.0, 2.6, -12.5))
+			_add_solid_box(root, Vector3(8.5, 5.2, 4.0), stone, Vector3(-5.0, 2.6, -12.5), Vector3.ZERO, CollisionLayers.WORLD, "CourtyardBuilding")
 			_add_box(root, Vector3(1.5, 1.5, 0.15), win_glow, Vector3(-5.0, 3.0, -10.4))
-			_add_box(root, Vector3(6.2, 3.2, 3.2), metal, Vector3(6.2, 1.6, -11.5))
+			_add_solid_box(root, Vector3(6.2, 3.2, 3.2), metal, Vector3(6.2, 1.6, -11.5), Vector3.ZERO, CollisionLayers.WORLD, "CourtyardShed")
 			var slamp := MaterialLibrary.instantiate_prefab("street_lamp", Vector3.ONE)
 			slamp.position = Vector3(4.5, 0.0, -10.2)
 			slamp.rotation_degrees = Vector3(0, 155, 0)
@@ -234,7 +275,7 @@ static func build_arena(arena_id: String) -> Dictionary:
 			_add_floor_disc(root, 12.2, grid_mat, 24)
 			var mono_mat := MaterialLibrary.get_material("marble")
 			for p in [Vector3(-8.5, 2.5, -8.5), Vector3(8.5, 2.5, -8.5), Vector3(-8.5, 2.5, 8.5), Vector3(8.5, 2.5, 8.5)]:
-				_add_box(root, Vector3(0.85, 5.2, 0.85), mono_mat, p)
+				_add_solid_box(root, Vector3(0.85, 5.2, 0.85), mono_mat, p, Vector3.ZERO, CollisionLayers.WORLD, "GridMonolith")
 				CharacterModelBuilder.add_volumetric_cone(root, p + Vector3(0, 3.0, 0), Color("#29a3ff"), 2.0, 5.5, 0.14)
 			var blue := OmniLight3D.new()
 			blue.position = Vector3(0.0, 6.2, 1.5)
@@ -246,6 +287,7 @@ static func build_arena(arena_id: String) -> Dictionary:
 			RenderPipeline2026.add_box_occluder(root, "Occ_GridNorth", Vector3(18.0, 4.0, 1.0), Vector3(0.0, 2.0, -14.0))
 			_add_embers(root, Color("#40b8ff"), 70)
 
+	_add_arena_walls(root, bounds)
 	RenderPipeline2026.attach_arena_gi_nodes(root, env, arena_id)
 	RenderPipeline2026.apply_visibility_range(root, 88.0, 10.0)
 	RenderPipeline2026.enforce_shadow_light_budget(root, RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA)

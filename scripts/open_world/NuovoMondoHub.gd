@@ -546,6 +546,27 @@ func _build_mountain_ring(rng: RandomNumberGenerator, snow_mat: Material) -> voi
 	mmi.multimesh = mm
 	add_child(mmi)
 
+	var walls := StaticBody3D.new()
+	walls.name = "PerimeterArenaWalls"
+	walls.collision_layer = CollisionLayers.ARENA_WALL
+	walls.collision_mask = 0
+	var wall_defs := [
+		{"pos": Vector3(-82.5, 10.0, 0.0), "size": Vector3(1.2, 24.0, 166.2)},
+		{"pos": Vector3(82.5, 10.0, 0.0), "size": Vector3(1.2, 24.0, 166.2)},
+		{"pos": Vector3(0.0, 10.0, -82.5), "size": Vector3(166.2, 24.0, 1.2)},
+		{"pos": Vector3(0.0, 10.0, 82.5), "size": Vector3(166.2, 24.0, 1.2)},
+	]
+	for i in range(wall_defs.size()):
+		var wd: Dictionary = wall_defs[i]
+		var col := CollisionShape3D.new()
+		col.name = "Wall_%d" % i
+		var bs := BoxShape3D.new()
+		bs.size = wd["size"]
+		col.shape = bs
+		col.position = wd["pos"]
+		walls.add_child(col)
+	add_child(walls)
+
 func _spawn_actors() -> void:
 	_player = PlayerController.new()
 	_player.position = Vector3(0.0, TerrainBuilder.get_height_at(0.0, 10.0) + 0.25, 10.0)
@@ -1318,7 +1339,7 @@ func _process(delta: float) -> void:
 		var kmh := _buggy.get_speed_kmh()
 		if kmh != _last_speed_kmh:
 			_last_speed_kmh = kmh
-			_speed_lbl.text = InputPromptManager.format_tokens("%d KM/H  {BLOCK} Boost  {INTERACT} Scendi" % kmh)
+			_speed_lbl.text = InputPromptManager.format_tokens("%d KM/H  {DASH} Boost  {INTERACT} Scendi" % kmh)
 		_prompt_panel.visible = false
 		return
 

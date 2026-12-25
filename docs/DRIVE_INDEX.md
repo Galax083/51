@@ -1,9 +1,9 @@
 # Google Drive Index — The Slaughter~out!
 
-Ultimo controllo: 2026-12-25T03:45:00Z
+Ultimo controllo: 2026-12-25T04:02:00Z
 Root Folder ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`
 
-> Nota: Google Drive è usato **solo in lettura (`readonly`)** come fonte di design/roadmap/asset. `Preview/` (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`) contiene vecchie build archiviate + doc `v1.1`–`v1.3`; non scaricare mai gli `.zip`.
+> Nota: Google Drive è usato **solo in lettura (`readonly`)** come fonte di design/roadmap/asset. `Preview/` (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`) contiene vecchie build archiviate (`TheSlaughterOut_src_v1.1.2.zip`, `TheSlaughterOut_src_v1.2.zip`, `TheSlaughterOut_Windows64_v1.2.zip`) + doc `v1.1`–`v1.3`; non scaricare mai gli `.zip`.
 
 ## Root (`The Slaughter~out!/`)
 | Nome | Tipo | ModifiedTime | ID | Note |
@@ -21,8 +21,8 @@ Root Folder ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`
 | `~ SLUG BUNKER PROTOCOL (Trama)` | `folder` | `2026-12-24T13:41:53.429Z` | `1bwqVdJwJdk692_cHXv7YFMWcVuCvxOZC` | Lore |
 | `~ SLAUGHTERHOUSE RESEARCH FILES (Social, Info, Merchandising) ` | `folder` | `2026-12-24T13:42:53.633Z` | `1KnI_ncuuRUpLROpqI_s1KtIGxydlyKQg` | Ricerca |
 | `Preview` | `folder` | `2026-12-24T18:47:25.508Z` | `1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB` | Vecchie build `.zip` + doc `v1.1`–`v1.3` |
-| `AGENT_RULES.md` | `text/markdown` | `2026-12-25T02:05:05.988Z` | `1EYhdmgVnhBp0SOnmX4tWwjXw4oR9j3eN` | Copia archiviata (attiva su GitHub) |
-| `HANDOFF.md` | `text/markdown` | `2026-12-25T02:05:04.353Z` | `1qfkgFz7-StFbHCB7O69-0EGucBrRlNp_` | Copia archiviata (attiva su GitHub) |
+| `AGENT_RULES.md` | `text/markdown` | `2026-12-25T03:44:21.159Z` | `1EYhdmgVnhBp0SOnmX4tWwjXw4oR9j3eN` | Copia archiviata (attiva su GitHub) |
+| `HANDOFF.md` | `text/markdown` | `2026-12-25T03:44:18.990Z` | `1qfkgFz7-StFbHCB7O69-0EGucBrRlNp_` | Copia archiviata (attiva su GitHub) |
 | `Note AI` | `document` | `2026-12-25T01:19:08.879Z` | `1EKSVD6rK12C_OCuj9dC7U81WW3-ysNATxW4FoKQf_AM` | Prioritaria: perimetro Beta |
 | `Schizzo Schermata Iniziale.JPG` | `image/jpeg` | `2026-12-25T01:25:31.381Z` | `1GrYFhBXWFpWcCGQ6DlHWlWytXrVSRSDY` | Mockup schermata titolo |
 | `UrlDiscordUpdate.txt` | `text/plain` | `2026-12-25T01:25:44.788Z` | `1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p` | **RISERVATO** (solo `/tmp` runtime) |
@@ -34,8 +34,8 @@ Root Folder ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`
 | `Bug e Miglioramenti Videogioco` | `Preview/` | `2026-12-24T16:32:32.010Z` | `1OfRzxnf-LWfAa_8YbMmORrBp4FKf6om1MvdkZV_xx9A` | Chiuso |
 | `Bug e Miglioramenti Videogioco v1.1` | `Preview/` | `2026-12-24T23:47:00.664Z` | `1Xd93YAv5kFGZIIwUanpuNwd0-LIqgc8RWNXvQ50k13M` | Chiuso |
 | `Bug e Miglioramenti Videogioco v1.2` | `Preview/` | `2026-12-25T01:56:22.745Z` | `1kgQ1cYnfP4IBZG-ADZSdiUAnh7YrVa2JMVNdiP7AbOI` | Chiuso (`919bb76`) |
-| `Bug e Miglioramenti Videogioco v1.3` | `Preview/` | `2026-12-25T01:56:23.119Z` | `1C3n60od1BcyJ_TaAYLNq1tZm6Cp7lsBr7Ce-QDUn4G4` | **Prossimo** |
-| `Bug e Miglioramenti Videogioco v1.4` | `Versioni/` | `2026-12-25T01:56:23.543Z` | `10ZhDPF8QMlBPo0Bty_vdkDjb0WTAQoBuCv1nHuh68ho` | In coda |
+| `Bug e Miglioramenti Videogioco v1.3` | `Preview/` | `2026-12-25T01:56:23.119Z` | `1C3n60od1BcyJ_TaAYLNq1tZm6Cp7lsBr7Ce-QDUn4G4` | Chiuso (verificato `0 errori`) |
+| `Bug e Miglioramenti Videogioco v1.4` | `Versioni/` | `2026-12-25T01:56:23.543Z` | `10ZhDPF8QMlBPo0Bty_vdkDjb0WTAQoBuCv1nHuh68ho` | **Prossimo** |
 | `Bug e Miglioramenti Videogioco v1.5` | `Versioni/` | `2026-12-25T01:56:23.693Z` | `1-ccZvCwe1c7KpRPnGBJ7x5fOTTsdMEwaEeBDbWELqRQ` | In coda |
 | `Bug e Miglioramenti Videogioco v1.6` | `Versioni/` | `2026-12-25T01:56:24.188Z` | `1KEkf49_Hhy_cUWPsnIWA0OEuCzq4PD2j7m43-eN4MDM` | In coda |
 | `Bug e Miglioramenti Videogioco v1.7` | `Versioni/` | `2026-12-25T01:56:36.974Z` | `1lhz0PjtEci8PRwDOMGlTi_uN5hAJSx1MWX1M-mZkdSc` | In coda |

@@ -15,6 +15,8 @@ func _ready() -> void:
 	apply_prefab_settings()
 
 func apply_prefab_settings() -> void:
+	collision_layer = CollisionLayers.WORLD
+	collision_mask = 0
 	_configure_node(self)
 
 func _configure_node(node: Node) -> void:

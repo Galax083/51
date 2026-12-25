@@ -23,12 +23,16 @@ signal attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float, m
 signal status_tick_damaged(victim: FighterActor, dmg: float, status_id: String)
 signal knocked_out(victim: FighterActor)
 signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
+signal substitution_triggered(actor: FighterActor)
 
 const GRAVITY := 25.0
 const MAX_HP := 100.0
 const MAX_RAGE := 100.0
 const CHORD_WINDOW := 0.08
 const COMBO_WINDOW := 0.88
+const STEP_HEIGHT := 0.32
+const SUB_COOLDOWN := 4.0
+const SUB_INVULN_TIME := 0.35
 
 var fighter_id: String = "nastysean"
 var active_form_id: String = ""
@@ -55,6 +59,8 @@ var btn_cds: Dictionary = {"1": 0.0, "2": 0.0, "3": 0.0, "4": 0.0}
 
 var _rig_mount: Node3D
 var _rig: Node3D
+var _hurtbox: Area3D
+var _weapon_hitbox: Area3D
 var _forms_list: Array[Dictionary] = []
 var _form_index: int = 0
 
@@ -71,6 +77,9 @@ var _pending_btn: String = ""
 var _chord_timer: float = 0.0
 var _queued_btn: String = ""
 var _dash_cd: float = 0.0
+var _sub_cd: float = 0.0
+var _invuln_timer: float = 0.0
+var _last_relative_dir: String = "neutral"
 var _is_blocking: bool = false
 var _hit_flash: float = 0.0
 var _anim_time: float = 0.0
@@ -79,10 +88,18 @@ var _ai_action: String = "approach"
 var _ai_combo_queue: Array[String] = []
 var _damage_mult: float = 1.0
 
+func _apply_collision_layers() -> void:
+	collision_layer = CollisionLayers.ENEMY_BODY if is_ai else CollisionLayers.PLAYER_BODY
+	collision_mask = CollisionLayers.ENEMY_BODY_MASK if is_ai else CollisionLayers.PLAYER_BODY_MASK
+	if _hurtbox != null and is_instance_valid(_hurtbox):
+		_hurtbox.collision_layer = CollisionLayers.ENEMY_HURTBOX if is_ai else CollisionLayers.PLAYER_HURTBOX
+		_hurtbox.collision_mask = CollisionLayers.PLAYER_HITBOX if is_ai else CollisionLayers.ENEMY_HITBOX
+
 func setup(f_id: String, initial_form_id: String, ai_controlled: bool, arena_bounds: float) -> void:
 	fighter_id = f_id
 	is_ai = ai_controlled
 	bounds_radius = arena_bounds
+	_apply_collision_layers()
 
 	var prof := GameDatabase.get_fighter_profile(fighter_id)
 	var stats: Dictionary = prof.get("stats", {"atk": 4, "def": 4, "st": 4})
@@ -114,13 +131,36 @@ func _refresh_moveset() -> void:
 	super_max_cd = float(sp.get("cooldown", 6.0))
 
 func _ready() -> void:
+	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	up_direction = Vector3.UP
+	floor_max_angle = deg_to_rad(46.0)
+	floor_snap_length = 0.25
+	floor_stop_on_slope = true
+	floor_block_on_wall = true
+	safe_margin = 0.002
+
 	var col := CollisionShape3D.new()
+	col.name = "BodyCollision"
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.42
-	cap.height = 1.78
+	cap.radius = 0.38
+	cap.height = 1.72
 	col.shape = cap
-	col.position = Vector3(0, 0.89, 0)
+	col.position = Vector3(0.0, 0.86, 0.0)
 	add_child(col)
+
+	_hurtbox = Area3D.new()
+	_hurtbox.name = "Hurtbox"
+	_hurtbox.monitoring = false
+	_hurtbox.monitorable = true
+	var hb_col := CollisionShape3D.new()
+	var hb_cap := CapsuleShape3D.new()
+	hb_cap.radius = 0.44
+	hb_cap.height = 1.76
+	hb_col.shape = hb_cap
+	hb_col.position = Vector3(0.0, 0.88, 0.0)
+	_hurtbox.add_child(hb_col)
+	add_child(_hurtbox)
+	_apply_collision_layers()
 
 	_rig_mount = Node3D.new()
 	_rig_mount.name = "RigMount"
@@ -131,8 +171,10 @@ func _rebuild_rig() -> void:
 		return
 	for c in _rig_mount.get_children():
 		c.queue_free()
+	_weapon_hitbox = null
 	_rig = CharacterModelBuilder.build_character(fighter_id, active_form_id)
 	_rig_mount.add_child(_rig)
+	_weapon_hitbox = CharacterModelBuilder.attach_weapon_hitbox(_rig, is_ai)
 
 func get_form_label() -> String:
 	if _form_index >= 0 and _form_index < _forms_list.size():
@@ -159,6 +201,21 @@ func get_current_move() -> Dictionary:
 func get_last_combo_seq() -> Array[String]:
 	return _combo_seq.duplicate()
 
+func get_relative_dir() -> String:
+	return _last_relative_dir
+
+func get_relative_dir_symbol() -> String:
+	match _last_relative_dir:
+		InputManager.DIR_UP: return "↑"
+		InputManager.DIR_DOWN: return "↓"
+		_: return "N"
+
+func get_hurtbox() -> Area3D:
+	return _hurtbox
+
+func get_weapon_hitbox() -> Area3D:
+	return _weapon_hitbox
+
 func _add_rage(amount: float) -> void:
 	rage = clampf(rage + amount, 0.0, MAX_RAGE)
 	rage_changed.emit(rage)
@@ -172,6 +229,11 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	combo_reset_timer = 0.0
 	super_cd = 0.0
 	_dash_cd = 0.0
+	_sub_cd = 0.0
+	_invuln_timer = 0.0
+	_last_relative_dir = InputManager.DIR_NEUTRAL
+	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
+		_weapon_hitbox.monitoring = false
 	for k in btn_cds.keys():
 		btn_cds[k] = 0.0
 	_combo_seq.clear()
@@ -254,6 +316,8 @@ func _trigger_ko() -> void:
 	_state = "ko"
 	_anim_override = "ko"
 	_state_timer = 99.0
+	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
+		_weapon_hitbox.monitoring = false
 	var dropped := CharacterModelBuilder.detach_primary_weapon(_rig)
 	if dropped != null:
 		weapon_dropped.emit(self, dropped)
@@ -300,6 +364,10 @@ func _physics_process(delta: float) -> void:
 
 	if _dash_cd > 0.0:
 		_dash_cd = maxf(0.0, _dash_cd - delta)
+	if _sub_cd > 0.0:
+		_sub_cd = maxf(0.0, _sub_cd - delta)
+	if _invuln_timer > 0.0:
+		_invuln_timer = maxf(0.0, _invuln_timer - delta)
 
 	for k in btn_cds.keys():
 		if float(btn_cds[k]) > 0.0:
@@ -331,6 +399,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 
 	if _state == "ko" or _state == "victory":
+		if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
+			_weapon_hitbox.monitoring = false
 		velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = lerpf(velocity.z, 0.0, 10.0 * delta)
 		move_and_slide()
@@ -356,6 +426,9 @@ func _physics_process(delta: float) -> void:
 			_state = "idle"
 			_anim_override = ""
 
+	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox) and _weapon_hitbox.is_inside_tree():
+		_weapon_hitbox.monitoring = (_state == "attack")
+
 	if match_active and opponent and is_instance_valid(opponent):
 		var to_opp := opponent.global_position - global_position
 		to_opp.y = 0.0
@@ -369,19 +442,15 @@ func _physics_process(delta: float) -> void:
 			else:
 				_process_player_input(delta)
 		else:
-			velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
-			velocity.z = lerpf(velocity.z, 0.0, 10.0 * delta)
+			var drag := 4.5 if _state == "dash" else (6.2 if _state == "hit" else (8.5 if _state == "attack" else 10.0))
+			velocity.x = lerpf(velocity.x, 0.0, drag * delta)
+			velocity.z = lerpf(velocity.z, 0.0, drag * delta)
 	else:
 		velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = lerpf(velocity.z, 0.0, 10.0 * delta)
 
+	_apply_step_assist()
 	move_and_slide()
-
-	var flat := Vector2(global_position.x, global_position.z)
-	if flat.length() > bounds_radius:
-		flat = flat.normalized() * bounds_radius
-		global_position.x = flat.x
-		global_position.z = flat.y
 
 	var anim := _anim_override if not _anim_override.is_empty() else _state
 	var move_prog := 0.5
@@ -393,17 +462,30 @@ func _physics_process(delta: float) -> void:
 		anim = "run"
 	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta)
 
+func _apply_step_assist() -> void:
+	if not is_on_floor():
+		return
+	var horiz := Vector3(velocity.x, 0.0, velocity.z)
+	if horiz.length_squared() <= 0.04:
+		return
+	var step_probe := horiz.normalized() * 0.30
+	if test_move(global_transform, step_probe):
+		var lifted := global_transform
+		lifted.origin.y += STEP_HEIGHT
+		if not test_move(lifted, step_probe):
+			velocity.y = maxf(velocity.y, 4.6)
+
 func _effective_speed() -> float:
 	return speed * (0.62 if active_statuses.has("SHOCK") else 1.0)
 
 func _pressed_btn_from_event(event: InputEvent) -> String:
-	if event.is_action_pressed("atk_1"):
+	if event.is_action_pressed("atk_1") or event.is_action_pressed("attack_light"):
 		return "1"
-	if event.is_action_pressed("atk_2"):
+	elif event.is_action_pressed("atk_2") or event.is_action_pressed("attack_heavy"):
 		return "2"
-	if event.is_action_pressed("atk_3"):
+	elif event.is_action_pressed("substitution") or event.is_action_pressed("atk_3"):
 		return "3"
-	if event.is_action_pressed("atk_4"):
+	elif event.is_action_pressed("special_move") or event.is_action_pressed("jankie_link") or event.is_action_pressed("atk_4"):
 		return "4"
 	return ""
 
@@ -420,11 +502,11 @@ func _handle_button_tap(btn: String) -> void:
 			perform_super()
 		return
 
-	if (btn == "1" and Input.is_action_pressed("atk_2")) or (btn == "2" and Input.is_action_pressed("atk_1")):
+	if (btn == "1" and (Input.is_action_pressed("atk_2") or Input.is_action_pressed("attack_heavy"))) or (btn == "2" and (Input.is_action_pressed("atk_1") or Input.is_action_pressed("attack_light"))):
 		_pending_btn = ""
 		perform_grab()
 		return
-	if (btn == "3" and Input.is_action_pressed("atk_4")) or (btn == "4" and Input.is_action_pressed("atk_3")):
+	if (btn == "3" and (Input.is_action_pressed("atk_4") or Input.is_action_pressed("special_move") or Input.is_action_pressed("jankie_link"))) or (btn == "4" and (Input.is_action_pressed("atk_3") or Input.is_action_pressed("substitution"))):
 		_pending_btn = ""
 		if super_cd <= 0.0 or rage >= MAX_RAGE:
 			perform_super()
@@ -458,8 +540,13 @@ func _process_player_input(delta: float) -> void:
 		velocity.y = 10.4
 		AudioManager.play_sfx("jump")
 
-	var move_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var wish := Vector3(move_vec.x, 0.0, move_vec.y).normalized()
+	var active_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() else null
+	var wish := InputManager.get_camera_relative_move_xz(active_cam)
+	if opponent and is_instance_valid(opponent):
+		_last_relative_dir = InputManager.get_relative_direction(wish, global_position, opponent.global_position)
+	else:
+		_last_relative_dir = InputManager.DIR_NEUTRAL
+
 	if Input.is_action_just_pressed("dash_step") and _dash_cd <= 0.0:
 		var d_dir := wish
 		if d_dir.length_squared() < 0.05 and opponent and is_instance_valid(opponent):
@@ -483,8 +570,35 @@ func _start_dash_step(dir: Vector3) -> void:
 	velocity.z = dir.z * 16.5
 	AudioManager.play_sfx("jump")
 
+func perform_substitution() -> void:
+	if _sub_cd > 0.0 or _state == "ko":
+		return
+	_sub_cd = SUB_COOLDOWN
+	_invuln_timer = SUB_INVULN_TIME
+	_state = "dash"
+	_anim_override = "dash_step"
+	_state_timer = 0.24
+	_is_blocking = false
+	var escape_dir := Vector3.BACK
+	if opponent and is_instance_valid(opponent):
+		var away := global_position - opponent.global_position
+		away.y = 0.0
+		if away.length_squared() > 0.01:
+			escape_dir = away.normalized().rotated(Vector3.UP, 0.65)
+	velocity.x = escape_dir.x * 15.5
+	velocity.z = escape_dir.z * 15.5
+	combo_sequence_changed.emit("SOSTITUZIONE!")
+	AudioManager.play_sfx("switch")
+	substitution_triggered.emit(self)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if is_ai or not match_active:
+		return
+	if (event.is_action_pressed("substitution") or event.is_action_pressed("atk_3")) and (_state == "hit" or _state == "stun") and _sub_cd <= 0.0:
+		perform_substitution()
+		return
+	if (event.is_action_pressed("jankie_link") or event.is_action_pressed("special_move") or event.is_action_pressed("atk_4")) and rage >= MAX_RAGE:
+		perform_super()
 		return
 	var btn := _pressed_btn_from_event(event)
 	if not btn.is_empty():
@@ -625,16 +739,26 @@ func perform_super() -> Dictionary:
 	var mv: Dictionary = moveset.get("super", {})
 	if mv.is_empty():
 		return {}
-	if rage >= MAX_RAGE:
+	var is_jankie := rage >= MAX_RAGE
+	if is_jankie:
+		mv = mv.duplicate()
+		mv["is_jankie_link"] = true
 		rage = 0.0
 		rage_changed.emit(rage)
 	super_cd = super_max_cd
 	super_cd_changed.emit(0.0)
 	special_cd_changed.emit(0.0)
 	_combo_seq.clear()
-	combo_sequence_changed.emit("SUPER / OVERDRIVE: %s" % str(mv.get("name", "")))
+	combo_sequence_changed.emit(("JANKIE LINK: %s" if is_jankie else "SUPER / OVERDRIVE: %s") % str(mv.get("name", "")))
 	_begin_move(mv, true)
 	return mv
+
+func _hitbox_overlaps_opponent() -> bool:
+	if _weapon_hitbox == null or not is_instance_valid(_weapon_hitbox) or not _weapon_hitbox.monitoring:
+		return false
+	if opponent == null or not is_instance_valid(opponent) or opponent._hurtbox == null or not is_instance_valid(opponent._hurtbox):
+		return false
+	return _weapon_hitbox.overlaps_area(opponent._hurtbox)
 
 func _begin_move(mv: Dictionary, heavy_sfx: bool) -> void:
 	if not resource_meter.consume(0.0, str(mv.get("name", "move"))):
@@ -693,7 +817,7 @@ func _resolve_active_move(tick_idx: int, tick_total: int) -> void:
 		return
 
 	var dist := global_position.distance_to(opponent.global_position)
-	if dist <= float(_active_move.get("reach", 2.6)):
+	if _hitbox_overlaps_opponent() or dist <= float(_active_move.get("reach", 2.6)):
 		apply_move_to_victim(_active_move, opponent, 1.0 / float(tick_total), tick_idx == tick_total)
 
 func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float = 1.0, allow_status: bool = true) -> void:
@@ -748,6 +872,8 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
 
 func receive_damage(amount: float, from_pos: Vector3, knock: float, launch: float, blocked: bool, pull_victim: bool = false) -> void:
+	if _invuln_timer > 0.0:
+		return
 	hp = maxf(0.0, hp - amount)
 	hp_changed.emit(hp, MAX_HP)
 	_hit_flash = 0.25 if blocked else 1.0

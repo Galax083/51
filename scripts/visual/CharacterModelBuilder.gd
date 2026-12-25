@@ -344,18 +344,106 @@ static func get_weapon_loadout(char_id: String, form_id: String = "") -> Diction
 		_:
 			return {}
 
-static func _attach_single_weapon(rig: Node3D, socket_name: String, weapon_id: String, tint: Color, glow: float, rot_deg: Vector3, sc: float, pbr_mats: Array[ShaderMaterial]) -> Node3D:
+static func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for c in node.get_children():
+		var found := _find_skeleton(c)
+		if found != null:
+			return found
+	return null
+
+static func _strip_blocking_colliders(node: Node) -> void:
+	if node is StaticBody3D or node is RigidBody3D or node is CharacterBody3D:
+		var po := node as CollisionObject3D
+		po.collision_layer = 0
+		po.collision_mask = 0
+	for c in node.get_children():
+		_strip_blocking_colliders(c)
+
+static func attach_via_bone_or_socket(rig: Node3D, socket_name: String, bone_candidates: Array[String], child: Node3D) -> Node3D:
+	if rig == null or child == null:
+		return null
+	var skel := _find_skeleton(rig)
+	if skel != null:
+		for bone_cand in bone_candidates:
+			var b_idx := skel.find_bone(bone_cand)
+			if b_idx >= 0:
+				var attach := BoneAttachment3D.new()
+				attach.name = "BoneAttach_" + socket_name
+				attach.bone_name = bone_cand
+				skel.add_child(attach)
+				attach.add_child(child)
+				return attach
 	var sock := rig.find_child(socket_name, true, false) as Node3D
-	if sock == null:
+	if sock != null:
+		sock.add_child(child)
+		return sock
+	return null
+
+static func _bone_candidates_for_socket(socket_name: String) -> Array[String]:
+	match socket_name:
+		"RightWeaponSocket":
+			return ["RightHand", "hand.R", "mixamorig:RightHand"]
+		"LeftWeaponSocket":
+			return ["LeftHand", "hand.L", "mixamorig:LeftHand"]
+		"FloatingSocket_R":
+			return ["Spine2", "Chest", "UpperChest"]
+		_:
+			return []
+
+static func _attach_single_weapon(rig: Node3D, socket_name: String, weapon_id: String, tint: Color, glow: float, rot_deg: Vector3, sc: float, pbr_mats: Array[ShaderMaterial]) -> Node3D:
+	if weapon_id.is_empty():
 		return null
 	var w := instantiate_weapon(weapon_id, tint, glow)
+	_strip_blocking_colliders(w)
 	w.rotation_degrees = rot_deg
 	w.scale = Vector3.ONE * sc
-	sock.add_child(w)
+	var parent_anchor := attach_via_bone_or_socket(rig, socket_name, _bone_candidates_for_socket(socket_name), w)
+	if parent_anchor == null:
+		w.free()
+		return null
 	if w.has_meta("weapon_mats"):
 		for sm in w.get_meta("weapon_mats"):
 			pbr_mats.append(sm)
 	return w
+
+static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool) -> Area3D:
+	if rig == null:
+		return null
+	if rig.has_meta("weapon_hitbox"):
+		var old_hb: Variant = rig.get_meta("weapon_hitbox")
+		if old_hb is Area3D and is_instance_valid(old_hb):
+			old_hb.queue_free()
+	var area := Area3D.new()
+	area.name = "WeaponHitbox"
+	area.collision_layer = CollisionLayers.ENEMY_HITBOX if is_enemy else CollisionLayers.PLAYER_HITBOX
+	area.collision_mask = (CollisionLayers.PLAYER_HURTBOX if is_enemy else CollisionLayers.ENEMY_HURTBOX) | CollisionLayers.DESTRUCTIBLES
+	area.monitoring = false
+	area.monitorable = true
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.32, 0.32, 1.15)
+	cs.shape = bs
+	cs.position = Vector3(0.0, 0.0, -0.45)
+	area.add_child(cs)
+	var mounted := false
+	if rig.has_meta("primary_weapon"):
+		var pw: Variant = rig.get_meta("primary_weapon")
+		if pw is Node3D and is_instance_valid(pw):
+			(pw as Node3D).add_child(area)
+			mounted = true
+	if not mounted:
+		var anchor := attach_via_bone_or_socket(rig, "RightWeaponSocket", _bone_candidates_for_socket("RightWeaponSocket"), area)
+		if anchor == null:
+			var rfa := rig.find_child("RightForearm", true, false) as Node3D
+			if rfa != null:
+				rfa.add_child(area)
+			else:
+				rig.add_child(area)
+				area.position = Vector3(0.3, 1.1, -0.5)
+	rig.set_meta("weapon_hitbox", area)
+	return area
 
 static func attach_character_weapons(rig: Node3D, char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]) -> Node3D:
 	var loadout := get_weapon_loadout(char_id, form_id)
@@ -411,6 +499,7 @@ static func detach_primary_weapon(rig: Node3D) -> Node3D:
 	w.get_parent().remove_child(w)
 	rig.remove_meta("primary_weapon")
 	rig.remove_meta("weapon_tip")
+	rig.remove_meta("weapon_hitbox")
 	w.set_meta("detached_global_transform", gt)
 	return w
 

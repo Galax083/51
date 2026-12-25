@@ -17,6 +17,8 @@ func setup(kind: String, pos: Vector3, scale_val: float = 1.0) -> void:
 	prop_kind = kind
 	position = pos
 	add_to_group("physics_props")
+	collision_layer = CollisionLayers.DESTRUCTIBLES
+	collision_mask = CollisionLayers.DESTRUCTIBLE_MASK
 	contact_monitor = true
 	max_contacts_reported = 4
 

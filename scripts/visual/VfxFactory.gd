@@ -308,6 +308,8 @@ static func spawn_debris_chunks(
 	for i in range(count):
 		var rb := RigidBody3D.new()
 		rb.mass = 2.0
+		rb.collision_layer = CollisionLayers.DESTRUCTIBLES
+		rb.collision_mask = CollisionLayers.DEBRIS_MASK
 		rb.position = origin + Vector3(randf_range(-spread_xy, spread_xy), randf_range(-0.2, 0.45), randf_range(-spread_xy, spread_xy))
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()

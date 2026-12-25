@@ -6,10 +6,13 @@ extends Node3D
 ## 3 modalità camera ([T]), drop fisico dell'arma al K.O. e Lista Mosse [V] adattativa.
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
-const CAM_MODE_NAMES := ["AUTO-ORBITA", "CLASSICA 2.5D", "DINAMICA SPALLA"]
+const CAM_MODE_NAMES := ["STORM AUTO-CAM", "CLASSICA 2.5D", "SPALLA P1"]
 
 var _env: Environment
+var _cam_pivot: Node3D
+var _cam_spring: SpringArm3D
 var _camera: Camera3D
+var _cut_camera: Camera3D
 var _player_fighter: FighterActor
 var _enemy_fighter: FighterActor
 var _bounds_radius: float = 8.8
@@ -25,9 +28,18 @@ var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _shake_strength: float = 0.0
 var _super_zoom_timer: float = 0.0
+var _cut_timer: float = 0.0
+var _cut_kind: String = ""
+var _cut_focus_attacker: FighterActor = null
+var _cut_focus_victim: FighterActor = null
 var _cam_side_sign: float = 1.0
-var _cam_pos_smooth := Vector3(0, 2.8, 9.2)
-var _cam_look_smooth := Vector3(0, 1.2, 0)
+var _cam_orbit_held: bool = false
+var _manual_yaw_offset: float = 0.0
+var _manual_pitch_offset: float = 0.0
+var _manual_cam_timer: float = 0.0
+var _cam_spring_len_smooth: float = 7.4
+var _cam_fov_smooth: float = 50.0
+var _cam_look_smooth := Vector3(0, 1.25, 0)
 var _vfx_list: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _traps: Array[Dictionary] = []
@@ -81,12 +93,33 @@ func _ready() -> void:
 	we.environment = _env
 	add_child(we)
 
+	_cam_pivot = Node3D.new()
+	_cam_pivot.name = "MatchCameraPivot"
+	_cam_pivot.position = _cam_look_smooth
+	add_child(_cam_pivot)
+
+	_cam_spring = SpringArm3D.new()
+	_cam_spring.name = "MatchCameraSpring"
+	_cam_spring.collision_mask = CollisionLayers.CAMERA_MASK
+	var sp := SphereShape3D.new()
+	sp.radius = 0.28
+	_cam_spring.shape = sp
+	_cam_spring.margin = 0.25
+	_cam_spring.spring_length = _cam_spring_len_smooth
+	_cam_pivot.add_child(_cam_spring)
+
 	_camera = Camera3D.new()
 	_camera.name = "MatchCamera"
-	_camera.fov = 50.0
-	_camera.position = _cam_pos_smooth
+	_camera.fov = _cam_fov_smooth
+	_camera.position = Vector3.ZERO
 	_camera.current = true
-	add_child(_camera)
+	_cam_spring.add_child(_camera)
+
+	_cut_camera = Camera3D.new()
+	_cut_camera.name = "CameraCut"
+	_cut_camera.fov = 40.0
+	_cut_camera.current = false
+	add_child(_cut_camera)
 
 	_bounds_radius = float(arena_data.get("bounds_radius", 8.8))
 
@@ -99,6 +132,9 @@ func _ready() -> void:
 	_enemy_fighter.name = "EnemyFighter"
 	add_child(_enemy_fighter)
 	_enemy_fighter.setup(e_id, "", true, _bounds_radius)
+
+	_cam_spring.add_excluded_object(_player_fighter.get_rid())
+	_cam_spring.add_excluded_object(_enemy_fighter.get_rid())
 
 	_player_fighter.opponent = _enemy_fighter
 	_enemy_fighter.opponent = _player_fighter
@@ -135,6 +171,7 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 	f.status_tick_damaged.connect(_on_status_tick)
 	f.knocked_out.connect(_on_fighter_ko)
 	f.weapon_dropped.connect(_on_weapon_dropped)
+	f.substitution_triggered.connect(_on_substitution_triggered)
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
@@ -377,7 +414,7 @@ func _build_hud(arena_id: String) -> void:
 func _refresh_controls_and_movelist() -> void:
 	if _controls_bar:
 		_controls_bar.text = InputPromptManager.format_tokens(
-			"%s  •  {MOVE} Muovi  {DASH} Dash  {ATK1} A1  {ATK2} A2  {ATK3} A3  {ATK4} A4  {GRAB} Presa  {SUPER} Super  {BLOCK} Parata  {TRANSFORM} Forma  {AUTO_CAM} Cam  {MOVELIST} Mosse" % _arena_name_cached
+			"%s  •  {MOVE} Muovi  {LIGHT} Legg  {HEAVY} Pes  {SUBSTITUTION} Sost  {SPECIAL} Spec/JL  {GRAB} Presa  {BLOCK} Parata  {DASH} Dash  {CAM_HOLD} Cam  {MOVELIST} Mosse" % _arena_name_cached
 		)
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()])
@@ -393,17 +430,18 @@ func _refresh_movelist_text() -> void:
 	lines.append("LISTA MOSSE — %s [%s]" % [_player_fighter.fighter_id.to_upper(), _player_fighter.get_form_label()])
 	lines.append("%s  •  %s" % [str(ms.get("archetype", "")), InputPromptManager.get_device_label()])
 	lines.append("────────────────────────────")
-	lines.append(InputPromptManager.format_tokens("1 {ATK1}: %s" % str(btns.get("1", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("2 {ATK2}: %s" % str(btns.get("2", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("3 {ATK3}: %s" % str(btns.get("3", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("4 {ATK4}: %s" % str(btns.get("4", {}).get("name", "-"))))
+	lines.append(InputPromptManager.format_tokens("1 {LIGHT}: %s" % str(btns.get("1", {}).get("name", "-"))))
+	lines.append(InputPromptManager.format_tokens("2 {HEAVY}: %s" % str(btns.get("2", {}).get("name", "-"))))
+	lines.append(InputPromptManager.format_tokens("3 {SUBSTITUTION}: %s (Sostituzione in hit)" % str(btns.get("3", {}).get("name", "-"))))
+	lines.append(InputPromptManager.format_tokens("4 {SPECIAL}: %s (Jankie Link in Rage)" % str(btns.get("4", {}).get("name", "-"))))
 	lines.append("")
 	lines.append("COMBO:")
 	for k in combos.keys():
 		lines.append("  %s → %s" % [str(k), str(combos[k].get("name", ""))])
 	lines.append("")
 	lines.append(InputPromptManager.format_tokens("PRESA {GRAB}: %s" % str(ms.get("grab", {}).get("name", "-"))))
-	lines.append(InputPromptManager.format_tokens("SUPER {SUPER}: %s" % str(ms.get("super", {}).get("name", "-"))))
+	lines.append(InputPromptManager.format_tokens("SUPER / JL {SUPER}: %s" % str(ms.get("super", {}).get("name", "-"))))
+	lines.append(InputPromptManager.format_tokens("PARATA {BLOCK}  •  DASH {DASH}  •  {CAM_HOLD}"))
 	_movelist_body.text = "\n".join(lines)
 
 func _update_status_label(lbl: Label, statuses: Array) -> void:
@@ -432,6 +470,10 @@ func _update_name_labels() -> void:
 	_e_info_lbl.text = "%s  •  %s [%s]" % ["●".repeat(mini(2, _e_rounds)) + "○".repeat(maxi(0, 2 - _e_rounds)), str(ep.get("name", "CPU")), _enemy_fighter.get_form_label()]
 
 func _start_round() -> void:
+	_end_camera_cut()
+	_manual_yaw_offset = 0.0
+	_manual_pitch_offset = 0.0
+	_manual_cam_timer = 0.0
 	for dw in _dropped_weapons:
 		if is_instance_valid(dw):
 			dw.queue_free()
@@ -455,6 +497,8 @@ func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
 	var gt: Transform3D = w_node.get_meta("detached_global_transform", Transform3D.IDENTITY)
 	var rb := RigidBody3D.new()
 	rb.name = "DroppedWeapon"
+	rb.collision_layer = CollisionLayers.DESTRUCTIBLES
+	rb.collision_mask = CollisionLayers.DEBRIS_MASK
 	rb.global_transform = gt
 	rb.mass = 2.0
 	var col := CollisionShape3D.new()
@@ -470,6 +514,11 @@ func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
 	rb.apply_torque_impulse(Vector3(randf_range(-4.0, 4.0), randf_range(-4.0, 4.0), randf_range(-4.0, 4.0)))
 	_dropped_weapons.append(rb)
 
+func _on_substitution_triggered(actor: FighterActor) -> void:
+	_spawn_burst(actor.global_position + Vector3(0, 1.0, 0), Color("#b0f0ff"), 12)
+	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), Color("#5ce1ff"), 2.4)
+	_flash_banner("SOSTITUZIONE!", 0.45)
+
 func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	var trail_col: Color = mv.get("trail", Color.WHITE)
 	var kind := str(mv.get("kind", "melee"))
@@ -478,8 +527,11 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 		_p_move_lbl.text = "» " + mv_name
 		_p_move_lbl.add_theme_color_override("font_color", trail_col)
 	var an := str(mv.get("anim", ""))
-	if an == "super_art" or an == "overdrive_pose":
+	if kind == "grab":
+		trigger_camera_cut(attacker, attacker.opponent, "grab", 0.55)
+	elif an == "super_art" or an == "overdrive_pose" or bool(mv.get("is_jankie_link", false)):
 		_super_zoom_timer = 0.55
+		trigger_camera_cut(attacker, attacker.opponent, "jankie_link", 0.75)
 		_flash_banner(mv_name + "!", 0.75)
 	if attacker.fighter_id == "sonny_sawjer" and (an == "slash_h" or an == "chainsaw_rip" or an == "dash_slash" or an == "spin_slash" or an == "overdrive_pose"):
 		VfxFactory.spawn_spark_burst(self, _vfx_list, attacker.get_weapon_tip_pos(), Color("#ff7b1c"), 10, 0.34, false, true)
@@ -616,8 +668,57 @@ func _on_fighter_ko(victim: FighterActor) -> void:
 	_phase = "round_end"
 	_phase_timer = 2.0
 
+func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: String, duration: float = 0.55) -> void:
+	if _cut_camera == null or _camera == null:
+		return
+	_cut_focus_attacker = attacker
+	_cut_focus_victim = victim
+	_cut_kind = cut_kind
+	_cut_timer = maxf(0.15, duration)
+	_cut_camera.fov = 36.0 if cut_kind == "jankie_link" else 42.0
+	_update_cut_camera()
+	_camera.current = false
+	_cut_camera.current = true
+
+func _end_camera_cut() -> void:
+	_cut_timer = 0.0
+	_cut_kind = ""
+	_cut_focus_attacker = null
+	_cut_focus_victim = null
+	if _cut_camera != null:
+		_cut_camera.current = false
+	if _camera != null:
+		_camera.current = true
+
+func _update_cut_camera() -> void:
+	if _cut_camera == null or _cut_focus_attacker == null or not is_instance_valid(_cut_focus_attacker):
+		return
+	var a_pos := _cut_focus_attacker.global_position
+	var v_pos := _cut_focus_victim.global_position if (_cut_focus_victim != null and is_instance_valid(_cut_focus_victim)) else (a_pos + Vector3.FORWARD * 2.0)
+	var axis := v_pos - a_pos
+	axis.y = 0.0
+	if axis.length_squared() < 0.01:
+		axis = Vector3.FORWARD
+	axis = axis.normalized()
+	var side := Vector3(-axis.z, 0.0, axis.x)
+	var focus := a_pos.lerp(v_pos, 0.35) + Vector3(0.0, 1.32, 0.0)
+	var dist := 3.1 if _cut_kind == "jankie_link" else 3.7
+	var h := 0.25 if _cut_kind == "jankie_link" else 0.55
+	var desired := focus + side * dist - axis * 1.15 + Vector3(0.0, h, 0.0)
+	var world := get_world_3d()
+	if world != null and world.direct_space_state != null:
+		var q := PhysicsRayQueryParameters3D.create(focus, desired, CollisionLayers.CAMERA_MASK)
+		var hit := world.direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var hit_p: Vector3 = hit["position"]
+			var back := (focus - hit_p).normalized()
+			desired = hit_p + back * 0.35
+	_cut_camera.global_position = desired
+	if _cut_camera.global_position.distance_squared_to(focus) > 0.04:
+		_cut_camera.look_at(focus, Vector3.UP)
+
 func _update_tournament_camera(delta: float) -> void:
-	if not (_player_fighter and _enemy_fighter and _camera):
+	if not (_player_fighter and _enemy_fighter and _camera and _cam_pivot and _cam_spring):
 		return
 	var p1 := _player_fighter.global_position
 	var p2 := _enemy_fighter.global_position
@@ -626,11 +727,23 @@ func _update_tournament_camera(delta: float) -> void:
 	sep_vec.y = 0.0
 	var dist := maxf(1.8, sep_vec.length())
 	var mode := GameState.tournament_cam_mode % CAM_MODE_NAMES.size()
-	var zoom_bias := -1.8 if _super_zoom_timer > 0.0 else 0.0
+	var zoom_bias := -1.6 if _super_zoom_timer > 0.0 else 0.0
 
-	var cam_dir := Vector3(0, 0, 1)
-	var cam_dist := clampf(5.6 + dist * 0.65 + zoom_bias, 4.8, 12.6)
-	var cam_h := 2.45 + maxf(p1.y, p2.y) * 0.45 + dist * 0.09
+	var cam_rot := Input.get_axis("cam_right", "cam_left")
+	if absf(cam_rot) > InputManager.STICK_DEADZONE:
+		_manual_yaw_offset += cam_rot * delta * 1.9
+		_manual_cam_timer = 2.0
+
+	if _manual_cam_timer > 0.0:
+		_manual_cam_timer -= delta
+	elif not _cam_orbit_held:
+		_manual_yaw_offset = lerp_angle(_manual_yaw_offset, 0.0, minf(1.0, 2.8 * delta))
+		_manual_pitch_offset = lerpf(_manual_pitch_offset, 0.0, minf(1.0, 2.8 * delta))
+
+	var base_dir := Vector3(0.0, 0.0, 1.0)
+	var target_len := clampf(5.0 + dist * 0.62 + zoom_bias, 4.2, 10.6)
+	var height_bias := maxf(p1.y, p2.y) * 0.35 + dist * 0.04
+	var elev_angle := 0.32
 
 	if mode == 0 and sep_vec.length_squared() > 0.25:
 		var axis := sep_vec.normalized()
@@ -639,33 +752,53 @@ func _update_tournament_camera(delta: float) -> void:
 			_cam_side_sign = -1.0
 		elif auto_side.dot(Vector3(0, 0, 1)) > 0.55 and _cam_side_sign < 0.0:
 			_cam_side_sign = 1.0
-		cam_dir = (auto_side * _cam_side_sign).normalized()
+		base_dir = (auto_side * _cam_side_sign * 0.86 - axis * 0.30).normalized()
+		elev_angle = 0.28 + clampf(dist * 0.012, 0.0, 0.14)
 	elif mode == 2 and sep_vec.length_squared() > 0.25:
 		var axis := sep_vec.normalized()
 		var side := Vector3(-axis.z, 0.0, axis.x)
-		cam_dir = (side * 0.78 - axis * 0.62).normalized()
-		cam_dist = clampf(4.9 + dist * 0.58 + zoom_bias, 4.4, 11.4)
-		cam_h = 2.65 + dist * 0.08
+		base_dir = (side * 0.72 - axis * 0.69).normalized()
+		target_len = clampf(4.6 + dist * 0.55 + zoom_bias, 4.0, 9.8)
+		elev_angle = 0.34
 
-	var target_pos := mid + cam_dir * cam_dist
-	target_pos.y = maxf(1.45, cam_h)
-	var flat_cam := Vector2(target_pos.x, target_pos.z)
-	var max_cam_r := _bounds_radius + 3.2
-	if flat_cam.length() > max_cam_r:
-		flat_cam = flat_cam.normalized() * max_cam_r
-		target_pos.x = flat_cam.x
-		target_pos.z = flat_cam.y
+	var yawed_dir := base_dir.rotated(Vector3.UP, _manual_yaw_offset)
+	yawed_dir.y = 0.0
+	if yawed_dir.length_squared() < 0.001:
+		yawed_dir = Vector3.BACK
+	yawed_dir = yawed_dir.normalized()
 
-	_cam_pos_smooth = _cam_pos_smooth.lerp(target_pos, minf(1.0, 5.5 * delta))
-	_cam_look_smooth = _cam_look_smooth.lerp(mid + Vector3(0, 1.25, 0), minf(1.0, 8.0 * delta))
+	var pitch := clampf(elev_angle + _manual_pitch_offset, 0.08, 0.92)
+	var cam_dir := (yawed_dir * cos(pitch) + Vector3.UP * sin(pitch)).normalized()
+	var look_dir := -cam_dir
+	if absf(look_dir.dot(Vector3.UP)) >= 0.96:
+		look_dir = (look_dir + Vector3(0.0, 0.0, -0.25)).normalized()
 
-	var final_pos := _cam_pos_smooth
+	_cam_look_smooth = _cam_look_smooth.lerp(mid + Vector3(0.0, 1.25 + height_bias, 0.0), minf(1.0, 8.0 * delta))
+	_cam_pivot.global_position = _cam_look_smooth
+	_cam_spring.global_basis = Basis.looking_at(look_dir, Vector3.UP)
+
+	_cam_spring_len_smooth = lerpf(_cam_spring_len_smooth, target_len, minf(1.0, 6.0 * delta))
+	_cam_spring.spring_length = _cam_spring_len_smooth
+
+	var fov_kick := -4.0 if _super_zoom_timer > 0.0 else 0.0
+	var target_fov := clampf(48.0 + dist * 1.35 + fov_kick, 44.0, 64.0)
+	_cam_fov_smooth = lerpf(_cam_fov_smooth, target_fov, minf(1.0, 5.5 * delta))
+	_camera.fov = _cam_fov_smooth
+
 	if _shake_strength > 0.0:
-		final_pos += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake_strength
+		_camera.h_offset = randf_range(-1.0, 1.0) * _shake_strength * 0.45
+		_camera.v_offset = randf_range(-1.0, 1.0) * _shake_strength * 0.45
 		_shake_strength = maxf(0.0, _shake_strength - delta * 1.8)
-	_camera.global_position = final_pos
-	if _camera.global_position.distance_to(_cam_look_smooth) > 0.1:
-		_camera.look_at(_cam_look_smooth, Vector3.UP)
+	else:
+		_camera.h_offset = 0.0
+		_camera.v_offset = 0.0
+
+	if _cut_timer > 0.0:
+		_cut_timer -= delta
+		if _cut_timer <= 0.0:
+			_end_camera_cut()
+		else:
+			_update_cut_camera()
 
 func _process(delta: float) -> void:
 	if _hitstop_timer > 0.0:
@@ -811,6 +944,7 @@ func _process(delta: float) -> void:
 					_start_round()
 
 func _finish_match() -> void:
+	_end_camera_cut()
 	_phase = "match_end"
 	_banner_lbl.visible = false
 	_end_panel.visible = true
@@ -823,7 +957,16 @@ func _finish_match() -> void:
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
+	if event.is_action_pressed("cam_orbit_hold"):
+		_cam_orbit_held = true
+	elif event.is_action_released("cam_orbit_hold"):
+		_cam_orbit_held = false
+	elif event is InputEventMouseMotion and _cam_orbit_held:
+		var mm := event as InputEventMouseMotion
+		_manual_yaw_offset -= mm.relative.x * 0.0052
+		_manual_pitch_offset = clampf(_manual_pitch_offset + mm.relative.y * 0.0038, -0.22, 0.56)
+		_manual_cam_timer = 2.2
+	elif event.is_action_pressed("pause"):
 		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 	elif event.is_action_pressed("movelist"):
 		if _movelist_panel:

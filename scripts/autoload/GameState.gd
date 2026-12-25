@@ -45,6 +45,7 @@ var outline_enabled: bool = true
 var gore_enabled: bool = true
 var auto_camera: bool = true
 var tournament_cam_mode: int = 0
+var input_preset: String = "pc_primary"
 var master_volume: float = 0.85
 var music_volume: float = 0.55
 var sfx_volume: float = 0.85
@@ -103,6 +104,7 @@ func load_data() -> void:
 	gore_enabled = bool(cfg.get_value("settings", "gore_enabled", gore_enabled))
 	auto_camera = bool(cfg.get_value("settings", "auto_camera", true))
 	tournament_cam_mode = int(cfg.get_value("settings", "tournament_cam_mode", tournament_cam_mode))
+	input_preset = str(cfg.get_value("settings", "input_preset", input_preset))
 	master_volume = float(cfg.get_value("settings", "master_volume", master_volume))
 	music_volume = float(cfg.get_value("settings", "music_volume", music_volume))
 	sfx_volume = float(cfg.get_value("settings", "sfx_volume", sfx_volume))
@@ -125,11 +127,15 @@ func save_data() -> void:
 
 	cfg.set_value("settings", "bloom_enabled", bloom_enabled)
 	cfg.set_value("settings", "ssao_enabled", ssao_enabled)
+	cfg.set_value("settings", "ssil_enabled", ssil_enabled)
+	cfg.set_value("settings", "sdfgi_enabled", sdfgi_enabled)
 	cfg.set_value("settings", "volumetric_fog_enabled", volumetric_fog_enabled)
+	cfg.set_value("settings", "tonemap_mode", tonemap_mode)
 	cfg.set_value("settings", "outline_enabled", outline_enabled)
 	cfg.set_value("settings", "gore_enabled", gore_enabled)
 	cfg.set_value("settings", "auto_camera", auto_camera)
 	cfg.set_value("settings", "tournament_cam_mode", tournament_cam_mode)
+	cfg.set_value("settings", "input_preset", input_preset)
 	cfg.set_value("settings", "master_volume", master_volume)
 	cfg.set_value("settings", "music_volume", music_volume)
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
@@ -255,6 +261,12 @@ func set_setting(key: String, value: Variant) -> void:
 		"gore_enabled": gore_enabled = bool(value)
 		"auto_camera": auto_camera = bool(value)
 		"tournament_cam_mode": tournament_cam_mode = int(value)
+		"input_preset":
+			input_preset = "keyboard_only" if str(value) == "keyboard_only" else "pc_primary"
+			if has_node("/root/InputManager"):
+				var im := get_node("/root/InputManager")
+				if str(im.get("current_preset")) != input_preset:
+					im.call("set_pc_preset", input_preset)
 		"master_volume": master_volume = clampf(float(value), 0.0, 1.0)
 		"music_volume": music_volume = clampf(float(value), 0.0, 1.0)
 		"sfx_volume": sfx_volume = clampf(float(value), 0.0, 1.0)

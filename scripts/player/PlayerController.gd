@@ -13,6 +13,7 @@ signal auto_cam_changed(enabled: bool)
 
 const GRAVITY := 22.0
 const COYOTE_TIME := 0.14
+const STEP_HEIGHT := 0.32
 const CAMERA_DISTANCE := 6.4
 const CAMERA_MIN_DIST := 1.65
 const CAMERA_HEIGHT := 1.55
@@ -25,10 +26,10 @@ var resource_meter: ResourceMeterHook = ResourceMeterHook.new()
 var _rig_container: Node3D
 var _active_rig: Node3D
 var _cam_pivot: Node3D
+var _cam_spring: SpringArm3D
 var _camera: Camera3D
 var _cam_yaw: float = 0.0
 var _cam_pitch: float = -0.26
-var _cam_dist_cur: float = CAMERA_DISTANCE
 var _cam_pivot_y_smooth: float = CAMERA_HEIGHT
 var _manual_cam_timer: float = 0.0
 var _coyote_timer: float = 0.0
@@ -54,6 +55,15 @@ var _bone_spikes_timer: float = 0.0
 
 func _ready() -> void:
 	name = "Player"
+	collision_layer = CollisionLayers.PLAYER_BODY
+	collision_mask = CollisionLayers.PLAYER_BODY_MASK
+	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	up_direction = Vector3.UP
+	floor_max_angle = deg_to_rad(46.0)
+	floor_snap_length = 0.30
+	floor_stop_on_slope = true
+	floor_block_on_wall = true
+	safe_margin = 0.002
 	_setup_collision_and_camera()
 	switch_character("nastysean", true)
 
@@ -62,9 +72,9 @@ func _setup_collision_and_camera() -> void:
 	col.name = "BodyCollision"
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.36
-	cap.height = 1.65
+	cap.height = 1.70
 	col.shape = cap
-	col.position = Vector3(0, 0.85, 0)
+	col.position = Vector3(0.0, 0.85, 0.0)
 	add_child(col)
 
 	_rig_container = Node3D.new()
@@ -73,8 +83,19 @@ func _setup_collision_and_camera() -> void:
 
 	_cam_pivot = Node3D.new()
 	_cam_pivot.name = "CameraPivot"
-	_cam_pivot.position = Vector3(0, CAMERA_HEIGHT, 0)
+	_cam_pivot.position = Vector3(0.0, CAMERA_HEIGHT, 0.0)
 	add_child(_cam_pivot)
+
+	_cam_spring = SpringArm3D.new()
+	_cam_spring.name = "PlayerCameraSpring"
+	_cam_spring.collision_mask = CollisionLayers.CAMERA_MASK
+	var sp := SphereShape3D.new()
+	sp.radius = 0.25
+	_cam_spring.shape = sp
+	_cam_spring.margin = 0.2
+	_cam_spring.spring_length = CAMERA_DISTANCE
+	_cam_spring.add_excluded_object(get_rid())
+	_cam_pivot.add_child(_cam_spring)
 
 	_camera = Camera3D.new()
 	_camera.name = "PlayerCamera"
@@ -82,46 +103,18 @@ func _setup_collision_and_camera() -> void:
 	_camera.near = 0.15
 	_camera.far = 360.0
 	_camera.current = true
-	_cam_pivot.add_child(_camera)
+	_cam_spring.add_child(_camera)
 	_update_camera_transform(1.0)
 
 func _update_camera_transform(delta: float) -> void:
-	if _camera == null or _cam_pivot == null:
+	if _camera == null or _cam_pivot == null or _cam_spring == null:
 		return
 	var target_pivot_y := global_position.y + CAMERA_HEIGHT
 	_cam_pivot_y_smooth = lerpf(_cam_pivot_y_smooth, target_pivot_y, 1.0 - exp(-10.0 * delta))
-	_cam_pivot.global_position = Vector3(global_position.x, _cam_pivot_y_smooth, global_position.z)
+	_cam_pivot.position.y = _cam_pivot_y_smooth - global_position.y
 
-	var hor := cos(_cam_pitch) * CAMERA_DISTANCE
-	var ver := sin(-_cam_pitch) * CAMERA_DISTANCE + 0.35
-	var local_dir := Vector3(sin(_cam_yaw) * hor, ver, cos(_cam_yaw) * hor)
-	var desired_dist := local_dir.length()
-	var dir_norm := local_dir / maxf(0.001, desired_dist)
-
-	var target_dist := desired_dist
-	var pivot_world := _cam_pivot.global_position
-	var world := get_world_3d()
-	if world != null:
-		var space := world.direct_space_state
-		if space != null:
-			var q := PhysicsRayQueryParameters3D.create(pivot_world, pivot_world + dir_norm * (desired_dist + 0.25))
-			q.exclude = [get_rid()]
-			var hit := space.intersect_ray(q)
-			if not hit.is_empty():
-				var hit_dist := pivot_world.distance_to(hit["position"]) - 0.38
-				target_dist = clampf(hit_dist, CAMERA_MIN_DIST, desired_dist)
-
-	var pull_rate := 18.0 if target_dist < _cam_dist_cur else 6.0
-	_cam_dist_cur = lerpf(_cam_dist_cur, target_dist, 1.0 - exp(-pull_rate * delta))
-
-	var cam_world := pivot_world + dir_norm * _cam_dist_cur
-	if cam_world.y < global_position.y + 0.55:
-		cam_world.y = global_position.y + 0.55
-	_camera.global_position = cam_world
-
-	var look_target := pivot_world + Vector3(0, 0.16, 0)
-	if cam_world.distance_squared_to(look_target) > 0.01:
-		_camera.look_at(look_target, Vector3.UP)
+	_cam_spring.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+	_cam_spring.spring_length = CAMERA_DISTANCE
 
 	var speed_xz := Vector2(velocity.x, velocity.z).length()
 	var target_fov := BASE_FOV + clampf(speed_xz - 4.0, 0.0, 10.0) * 0.85
@@ -199,7 +192,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		cycle_character()
 	elif event.is_action_pressed("dash_step") and _dash_cd <= 0.0:
 		_trigger_dash()
-	elif event.is_action_pressed("ability"):
+	elif event.is_action_pressed("ability") or event.is_action_pressed("attack_light"):
 		_trigger_attack(false)
 	elif event.is_action_pressed("attack_heavy"):
 		_trigger_attack(true)
@@ -482,6 +475,7 @@ func _physics_process(delta: float) -> void:
 			var follow_rate := lerpf(1.6, 3.8, clampf(angle_diff / 1.4, 0.0, 1.0))
 			_cam_yaw = lerp_angle(_cam_yaw, target_yaw, 1.0 - exp(-follow_rate * delta))
 
+	_apply_step_assist()
 	move_and_slide()
 
 	# Spinta fisica su casse e barili RigidBody3D durante il movimento
@@ -512,3 +506,16 @@ func _physics_process(delta: float) -> void:
 		elif Vector2(velocity.x, velocity.z).length() > 0.4:
 			anim_state = "run"
 		CharacterModelBuilder.animate_rig(_active_rig, anim_state, _anim_time, _idle_style, prog, delta)
+
+func _apply_step_assist() -> void:
+	if not is_on_floor():
+		return
+	var horiz := Vector3(velocity.x, 0.0, velocity.z)
+	if horiz.length_squared() <= 0.04:
+		return
+	var step_probe := horiz.normalized() * 0.30
+	if test_move(global_transform, step_probe):
+		var lifted := global_transform
+		lifted.origin.y += STEP_HEIGHT
+		if not test_move(lifted, step_probe):
+			velocity.y = maxf(velocity.y, 4.6)
