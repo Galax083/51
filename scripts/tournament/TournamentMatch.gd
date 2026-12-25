@@ -1310,6 +1310,7 @@ func _on_fighter_ko(victim: FighterActor) -> void:
 
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
+	_hitstop_timer = 0.0
 	_phase = "ko_slowmo"
 	_ko_slowmo_timer = 0.85
 	Engine.time_scale = 0.25
@@ -1680,6 +1681,8 @@ func _finish_match() -> void:
 	_end_camera_cut()
 	_phase = "match_end"
 	_banner_lbl.visible = false
+	if _movelist_panel:
+		_movelist_panel.visible = false
 	_end_panel.visible = true
 	if _p_rounds >= _rounds_to_win:
 		_end_title.text = "VITTORIA! — CAMPIONE"
