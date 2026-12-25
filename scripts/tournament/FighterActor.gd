@@ -876,7 +876,8 @@ func receive_damage(amount: float, from_pos: Vector3, knock: float, launch: floa
 		return
 	hp = maxf(0.0, hp - amount)
 	hp_changed.emit(hp, MAX_HP)
-	_hit_flash = 0.25 if blocked else 1.0
+	var raw_flash := 0.25 if blocked else 1.0
+	_hit_flash = minf(raw_flash, 0.20) if GameState.reduce_flash_enabled else raw_flash
 	CharacterModelBuilder.set_hit_flash(_rig, _hit_flash)
 
 	var has_armor := _state == "attack" and bool(_active_move.get("super_armor", false))

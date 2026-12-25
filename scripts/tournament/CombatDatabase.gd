@@ -55,6 +55,8 @@ static func _mv(
 	}
 
 static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
+	if fighter_id == "sansqlv_awakened":
+		return get_moveset("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
 	var m: Dictionary
 	match fighter_id:
 		"nastysean":
@@ -297,6 +299,31 @@ static func get_moveset(fighter_id: String, form_id: String = "") -> Dictionary:
 				m["combos"]["1-2-3"] = _mv("Ghigliottina Biomeccanica", 23.5, 4.40, 0.50, 0.20, 10.2, 12.8, "overhead_slam", Color("#ff1233"), {"breaks_guard": true, "super_armor": true, "effect": "ARMOR_BREAK", "effect_chance": 1.0})
 				m["grab"] = _mv("Morso del Torace (+8 HP)", 18.0, 5.10, 0.48, 0.18, 4.5, -10.5, "grab_throw", Color("#ff1233"), {"kind": "grab", "pull_victim": true, "heal_self": 8.0, "effect": "BLEED", "effect_chance": 1.0, "breaks_guard": true})
 				m["super"] = _mv("APOCALISSE SAWJER 45-HIT", 33.5, 6.00, 0.78, 0.22, 16.5, 16.0, "overdrive_pose", Color("#ff1233"), {"kind": "aoe", "launch": 9.2, "breaks_guard": true, "super_armor": true, "multi_hit": 5, "cooldown": 6.4, "effect": "STUN", "effect_chance": 1.0})
+
+		"dazz":
+			var c := Color("#ff4d8d")
+			var w := Color("#ff9dc4")
+			m = {
+				"idle_style": "boxer",
+				"archetype": "RUSHDOWN / CAOTICO ACROBATICO",
+				"passive_label": "Stile Lupo & Vortice: scatti rapidi, schivata selvaggia e Morso Rotante!",
+				"weapon_id": "brass_knuckles",
+				"accent": c,
+				"buttons": {
+					"1": _mv("Graffi di Strada", 6.2, 2.55, 0.22, 0.09, 5.2, 3.8, "jab_l", c, {"effect": "BLEED", "effect_chance": 0.40}),
+					"2": _mv("Zanna & Ruota", 8.6, 2.85, 0.30, 0.13, 6.6, 5.6, "spin_kick", w, {"multi_hit": 2, "effect": "BLEED", "effect_chance": 0.55}),
+					"3": _mv("Spazzata Ferale", 7.8, 2.95, 0.29, 0.12, 5.8, 5.4, "sweep_low", c, {"effect": "SHOCK", "effect_chance": 0.35}),
+					"4": _mv("Fionda del Lupo", 12.2, 3.80, 0.38, 0.14, 21.5, 9.2, "dash_knee", w, {"kind": "dash", "effect": "BLEED", "effect_chance": 0.85, "cooldown": 1.45}),
+				},
+				"combos": {
+					"1-1-1": _mv("Capriola del Branco", 13.4, 3.05, 0.36, 0.13, 8.2, 8.8, "spin_kick", c, {"multi_hit": 2, "effect": "BLEED", "effect_chance": 0.72}),
+					"1-1-2": _mv("Spaccamascella", 16.0, 3.05, 0.42, 0.16, 8.0, 9.4, "uppercut", w, {"launch": 8.8, "effect": "STUN", "effect_chance": 0.60}),
+					"1-2-3": _mv("Balzo del Diavolo", 17.2, 3.55, 0.42, 0.16, 15.0, 10.6, "dash_knee", c, {"kind": "dash", "launch": 6.2, "effect": "BLEED", "effect_chance": 0.90}),
+					"2-3": _mv("Morso Rotante", 15.8, 3.25, 0.40, 0.16, 7.6, 10.2, "spin_slash", w, {"breaks_guard": true, "multi_hit": 2, "effect": "ARMOR_BREAK", "effect_chance": 0.90}),
+				},
+				"grab": _mv("Passo d'Ombra", 14.2, 2.85, 0.42, 0.16, 6.2, 11.4, "grab_throw", c, {"kind": "grab", "launch": 5.0, "breaks_guard": true, "effect": "BLEED", "effect_chance": 0.65}),
+				"super": _mv("FRENESIA ALPHA", 27.5, 5.10, 0.66, 0.22, 17.0, 14.8, "overdrive_pose", c, {"kind": "aoe", "launch": 8.4, "breaks_guard": true, "super_armor": true, "multi_hit": 4, "cooldown": 5.8, "effect": "BLEED", "effect_chance": 1.0}),
+			}
 
 		"vecchio_mihay":
 			var c := Color("#ff9b42")

@@ -335,6 +335,10 @@ static func get_weapon_loadout(char_id: String, form_id: String = "") -> Diction
 			return {"socket": "FloatingSocket_R", "weapon": "occult_grimoire", "tint": Color("#4da8ff"), "glow": 3.4, "rot": Vector3(14, -22, 0), "scale": 1.08}
 		"sonny_sawjer":
 			return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff3b4a"), "glow": 2.4, "rot": Vector3(-72, 0, 0), "scale": 1.08}
+		"sansqlv_awakened":
+			return {"socket": "RightWeaponSocket", "weapon": "bone_blade", "tint": Color("#39ff6d"), "glow": 3.0, "rot": Vector3(-74, 0, 0), "scale": 1.14}
+		"dazz":
+			return {"socket": "RightWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#ff4d8d"), "glow": 1.6, "rot": Vector3(0, 0, 0), "scale": 1.05, "secondary": {"socket": "LeftWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#ff4d8d"), "glow": 1.6}}
 		"vecchio_mihay":
 			return {"socket": "RightWeaponSocket", "weapon": "owl_staff", "tint": Color("#ff9b42"), "glow": 3.6, "rot": Vector3(-78, 0, 0), "scale": 1.02}
 		"scarecrow_fighter":
@@ -744,7 +748,13 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 	rig.add_child(aura)
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
-	var ps := _load_packed(CHAR_GLB_DIR + char_id + ".glb")
+	if char_id == "sansqlv_awakened":
+		var awakened_rig := build_character("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
+		awakened_rig.name = "Rig_sansqlv_awakened"
+		return awakened_rig
+
+	var model_id := "nastysean" if char_id == "dazz" else char_id
+	var ps := _load_packed(CHAR_GLB_DIR + model_id + ".glb")
 	var rig: Node3D
 	if ps != null:
 		rig = ps.instantiate() as Node3D
@@ -760,6 +770,31 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	_upgrade_materials(rig, rim_col, 0.38, pbr_mats, true)
 	attach_character_weapons(rig, char_id, form_id, pbr_mats)
 	_apply_form_visuals(rig, char_id, form_id, pbr_mats)
+
+	if char_id == "dazz":
+		var wheat := rig.find_child("WheatStraw", true, false) as Node3D
+		if wheat:
+			wheat.visible = false
+		else:
+			for node in rig.find_children("*", "Node3D", true, false):
+				var lname := node.name.to_lower()
+				if "wheat" in lname or "straw" in lname:
+					(node as Node3D).visible = false
+		var dazz_col := Color("#ff4d8d")
+		for sm in pbr_mats:
+			sm.set_shader_parameter("rim_color", dazz_col)
+			sm.set_shader_parameter("rim_strength", 0.68)
+		var dazz_aura := OmniLight3D.new()
+		dazz_aura.name = "FormAuraLight"
+		dazz_aura.position = Vector3(0, 1.2, 0)
+		dazz_aura.light_color = dazz_col
+		dazz_aura.light_energy = 1.45
+		dazz_aura.omni_range = 3.6
+		dazz_aura.shadow_enabled = false
+		dazz_aura.distance_fade_enabled = true
+		dazz_aura.distance_fade_begin = 28.0
+		dazz_aura.distance_fade_length = 10.0
+		rig.add_child(dazz_aura)
 
 	var float_halo: MeshInstance3D = null
 	if char_id == "manuelito":

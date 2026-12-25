@@ -16,7 +16,7 @@ func _check(cond: bool, msg: String) -> void:
 		_failures += 1
 
 func _ready() -> void:
-	print("=== VERIFICA PROGETTO v0.6 UNIFICATA: The Slaughter~out!? ===")
+	print("=== VERIFICA PROGETTO v1.4 BETA: The Slaughter~out!? ===")
 
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	_check(renderer == "forward_plus", "Renderer impostato su forward_plus (got: %s)" % renderer)
@@ -225,18 +225,51 @@ func _ready() -> void:
 		if ar:
 			ar.free()
 
-	# TitleScreen + HD art + modale Torneo + orientamento turntable
+	# TitleScreen v1.4 pure Control + zero Node3D + Beta locks + modale Torneo + Settings 4 tab + async load
+	var autoloads_clean := true
+	for al_name in ["GameDatabase", "GameState", "AudioManager", "SteamManager", "InputManager", "InputPromptManager"]:
+		var al_node := root.get_node_or_null(al_name)
+		if al_node != null and _count_type(al_node, Node3D) > 0:
+			printerr("  [V14] Autoload %s contiene Node3D!" % al_name)
+			autoloads_clean = false
+	_check(autoloads_clean, "Zero Node3D in tutti i 6 Autoload all'avvio")
+
 	var title_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
 	_check(title_ps != null, "Scena caricata: title_screen.tscn")
 	if title_ps:
 		var t_inst := title_ps.instantiate()
 		add_child(t_inst)
+		_check(t_inst is Control, "TitleScreen root è pure Control (non Node3D)")
+		_check(_count_type(t_inst, Node3D) == 0, "TitleScreen ha zero Node3D prima dell'apertura Roster")
 		_check(t_inst.find_child("TitleKeyArt", true, false) != null, "TitleScreen ha TitleKeyArt")
 		_check(t_inst.find_child("MainMenuButtons", true, false) != null, "TitleScreen ha MainMenuButtons")
+		var menu_btns_ok := true
+		for bn in ["BtnTournament", "BtnSettings", "BtnLockedNuovoMondo", "BtnLockedStory", "BtnLockedMinigame", "BtnLockedRoom"]:
+			if t_inst.find_child(bn, true, false) == null:
+				printerr("  [V14] Bottone menu mancante: ", bn)
+				menu_btns_ok = false
+		_check(menu_btns_ok, "TitleScreen contiene tutti i bottoni Beta attivi e bloccati")
 		t_inst._open_tournament_modal("roster")
 		_check(t_inst.find_child("StartTournamentButton", true, false) != null, "Modale Torneo ha StartTournamentButton")
 		_check(t_inst.find_child("FighterCardPortrait", true, false) != null, "Modale Torneo ha FighterCardPortrait")
 		_check(t_inst._preview_rig != null and absf(t_inst._preview_rig.rotation.y - PI) < 0.05, "Turntable orientato verso la camera (PI)")
+		t_inst._close_modal()
+		_check(_count_type(t_inst, Node3D) == 0, "TitleScreen torna a zero Node3D dopo _close_modal()")
+		var tabs_ok := true
+		for tab_id in ["video", "audio", "controls", "accessibility"]:
+			t_inst._open_settings_modal(tab_id)
+			if t_inst.find_child("SettingsTab_" + tab_id, true, false) == null:
+				printerr("  [V14] Tab Impostazioni mancante: ", tab_id)
+				tabs_ok = false
+			if tab_id == "controls" and t_inst.find_child("ResetPredefinitiBtn", true, false) == null:
+				printerr("  [V14] ResetPredefinitiBtn mancante nel tab controls")
+				tabs_ok = false
+		_check(tabs_ok, "Modale Impostazioni apre tutte e 4 le schede (video/audio/controls/accessibility)")
+		t_inst._close_modal()
+		var async_err: Error = t_inst.request_async_scene_load(t_inst.TOURNAMENT_SCENE_PATH)
+		_check(async_err == OK and t_inst._loading_active, "Async loader avvia load_threaded_request (err=%d)" % async_err)
+		t_inst.cancel_async_scene_load()
+		_check(not t_inst._loading_active, "Async loader si annulla correttamente")
 		t_inst.free()
 
 	# BunkerPrologue + CeilingFan + physics props + orientamento Mokujin
@@ -257,7 +290,7 @@ func _ready() -> void:
 	var tour_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
 	_check(tour_ps != null, "Scena caricata: tournament_arena.tscn")
 	if tour_ps:
-		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "scarecrow_fighter", "arena_id": "owl_cave_arena"}
+		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": "owl_cave_arena"}
 		var m_inst := tour_ps.instantiate()
 		add_child(m_inst)
 		var pf: FighterActor = m_inst.find_child("PlayerFighter", true, false) as FighterActor
@@ -499,6 +532,123 @@ func _ready() -> void:
 					phys_clean = false
 		fa.close()
 	_check(phys_clean, "Zero scritture dirette a global_position in _physics_process (Fighter/Player/Buggy)")
+
+	# === v1.4 Checks: 7 slot Beta, sansqlv_awakened/dazz rig & moveset, 5 bus audio, salvataggio atomico, remap, accessibilità ===
+	var expected_beta := ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]
+	var beta_match := (
+		GameDatabase.ROSTER_ORDER == expected_beta
+		and GameDatabase.TOURNAMENT_PLAYABLE_IDS == expected_beta
+		and GameDatabase.BETA_ROSTER_IDS == expected_beta
+		and GameDatabase.TOURNAMENT_OPPONENTS.size() == 7
+	)
+	var forbidden_beta := ["slaughter_05", "slaughter_06", "slaughter_07", "vecchio_mihay", "scarecrow_fighter", "bat_samurai", "mokujin"]
+	for fid in forbidden_beta:
+		if GameDatabase.ROSTER_ORDER.has(fid) or GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(fid):
+			beta_match = false
+		for op in GameDatabase.TOURNAMENT_OPPONENTS:
+			if str(op.get("id", "")) == fid:
+				beta_match = false
+	_check(beta_match, "Roster & avversari Beta bloccati esattamente ai 7 slot ufficiali")
+
+	var sqa_rig := CharacterModelBuilder.build_character("sansqlv_awakened")
+	var sqa_mv := CombatDatabase.get_moveset("sansqlv_awakened")
+	var dazz_rig := CharacterModelBuilder.build_character("dazz")
+	var dazz_mv := CombatDatabase.get_moveset("dazz")
+	var dazz_aura := dazz_rig.find_child("FormAuraLight", true, false) as OmniLight3D if dazz_rig else null
+	var dazz_wheat := dazz_rig.find_child("WheatStraw", true, false) as Node3D if dazz_rig else null
+	_check(
+		sqa_rig != null and sqa_rig.name == "Rig_sansqlv_awakened" and sqa_mv.get("buttons", {}).size() == 4
+		and dazz_rig != null and dazz_rig.name == "Rig_dazz" and dazz_aura != null
+		and (dazz_wheat == null or not dazz_wheat.visible)
+		and str(dazz_mv.get("super", {}).get("name", "")) == "FRENESIA ALPHA"
+		and dazz_mv.get("buttons", {}).size() == 4 and dazz_mv.get("combos", {}).size() >= 4,
+		"Rig e moveset dedicati per sansqlv_awakened e dazz OK"
+	)
+	if sqa_rig:
+		sqa_rig.free()
+	if dazz_rig:
+		dazz_rig.free()
+
+	# 5 AudioServer buses
+	var buses_ok := true
+	for bname in ["Master", "Music", "SFX", "Ambience", "UI"]:
+		if AudioServer.get_bus_index(bname) < 0:
+			printerr("  [V14] Bus audio mancante: ", bname)
+			buses_ok = false
+	var old_amb := GameState.ambience_volume
+	var old_ui := GameState.ui_volume
+	GameState.set_setting("ambience_volume", 0.35)
+	GameState.set_setting("ui_volume", 0.45)
+	var amb_idx := AudioServer.get_bus_index("Ambience")
+	var ui_idx := AudioServer.get_bus_index("UI")
+	var bus_resp_ok := buses_ok and amb_idx >= 0 and ui_idx >= 0 and absf(db_to_linear(AudioServer.get_bus_volume_db(amb_idx)) - 0.35) < 0.05 and absf(db_to_linear(AudioServer.get_bus_volume_db(ui_idx)) - 0.45) < 0.05
+	GameState.set_setting("ambience_volume", old_amb)
+	GameState.set_setting("ui_volume", old_ui)
+	_check(bus_resp_ok, "5 bus AudioServer (Master/Music/SFX/Ambience/UI) attivi e collegati a GameState")
+
+	# InputManager remap + deadzone + reset
+	var old_dz := GameState.stick_deadzone
+	var old_bindings := GameState.custom_bindings.duplicate(true)
+	var old_preset_v14 := GameState.input_preset
+	var fake_key := InputEventKey.new()
+	fake_key.physical_keycode = KEY_P
+	var remap_ok := InputManager.remap_action("attack_light", fake_key) and InputManager.get_action_binding_label("attack_light").contains("P")
+	InputManager.set_stick_deadzone(0.40)
+	var dz_ok := is_equal_approx(GameState.stick_deadzone, 0.40)
+	InputManager.reset_bindings_to_default()
+	var reset_ok := InputManager.custom_bindings.is_empty() and is_equal_approx(GameState.stick_deadzone, InputManager.STICK_DEADZONE)
+	_check(remap_ok and dz_ok and reset_ok, "InputManager remap_action, deadzone e reset_bindings_to_default OK")
+	GameState.set_setting("input_preset", old_preset_v14)
+	GameState.set_setting("stick_deadzone", old_dz)
+	GameState.set_setting("custom_bindings", old_bindings)
+	InputManager.apply_pc_preset(old_preset_v14)
+	if not old_bindings.is_empty():
+		InputManager.apply_custom_bindings(old_bindings)
+
+	# Accessibilità
+	var old_shake := GameState.screen_shake_percent
+	var old_flash := GameState.reduce_flash_enabled
+	GameState.set_setting("screen_shake_percent", 0.25)
+	GameState.set_setting("reduce_flash_enabled", true)
+	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled) OK")
+
+	# Salvataggio atomico separato (settings.cfg + save_data.json)
+	var old_tag := GameState.agent_tag
+	var old_scale := GameState.scaling_3d_scale
+	GameState.agent_tag = "TEST-V14"
+	GameState.scaling_3d_scale = 0.75
+	GameState.save_data()
+	var files_exist := FileAccess.file_exists(GameState.SETTINGS_PATH) and FileAccess.file_exists(GameState.SAVE_DATA_PATH)
+	var json_ok := false
+	if FileAccess.file_exists(GameState.SAVE_DATA_PATH):
+		var jf := FileAccess.open(GameState.SAVE_DATA_PATH, FileAccess.READ)
+		var parsed: Variant = JSON.parse_string(jf.get_as_text())
+		jf.close()
+		json_ok = parsed is Dictionary and int((parsed as Dictionary).get("save_version", 0)) == GameState.SAVE_VERSION
+	var cfg_ok := false
+	var test_cfg := ConfigFile.new()
+	if test_cfg.load(GameState.SETTINGS_PATH) == OK:
+		cfg_ok = int(test_cfg.get_value("meta", "save_version", 0)) == GameState.SETTINGS_VERSION
+	var no_tmp := not FileAccess.file_exists(GameState.SETTINGS_PATH + ".tmp") and not FileAccess.file_exists(GameState.SAVE_DATA_PATH + ".tmp")
+	GameState.agent_tag = "CORRUPTED"
+	GameState.scaling_3d_scale = 1.0
+	GameState.screen_shake_percent = 1.0
+	GameState.reduce_flash_enabled = false
+	GameState.load_data()
+	var roundtrip_ok := (
+		GameState.agent_tag == "TEST-V14"
+		and is_equal_approx(GameState.scaling_3d_scale, 0.75)
+		and is_equal_approx(GameState.screen_shake_percent, 0.25)
+		and GameState.reduce_flash_enabled
+	)
+	_check(files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok, "Salvataggio atomico separato (settings.cfg + save_data.json, save_version, zero .tmp, round-trip)")
+
+	# Ripristino valori originali
+	GameState.agent_tag = old_tag
+	GameState.scaling_3d_scale = old_scale
+	GameState.screen_shake_percent = old_shake
+	GameState.reduce_flash_enabled = old_flash
+	GameState.save_data()
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

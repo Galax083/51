@@ -278,5 +278,28 @@ static func count_active_shadow_lights(root: Node) -> int:
 	return count
 
 static func configure_viewport(vp: Viewport) -> void:
-	if vp != null:
-		vp.use_occlusion_culling = true
+	if vp == null:
+		return
+	vp.use_occlusion_culling = true
+	if has_class_gamestate():
+		var mode := str(GameState.scaling_3d_mode).to_lower()
+		match mode:
+			"bilinear":
+				vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			"fsr":
+				vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			_:
+				vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+		vp.scaling_3d_scale = clampf(GameState.scaling_3d_scale, 0.5, 1.0)
+		match str(GameState.graphics_preset).to_lower():
+			"low":
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+			"medium":
+				vp.msaa_3d = Viewport.MSAA_2X
+			"ultra":
+				vp.msaa_3d = Viewport.MSAA_8X
+			_:
+				vp.msaa_3d = Viewport.MSAA_4X
+
+static func has_class_gamestate() -> bool:
+	return GameState != null

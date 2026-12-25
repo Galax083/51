@@ -633,13 +633,22 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 		_spawn_popup(victim.global_position, "PARATA -%d" % int(roundf(dmg)), Color("#88c8ff"))
 	else:
 		var burst_col := Color("#ff182e") if GameState.gore_enabled else Color("#39ff6d")
-		_spawn_burst(pos, burst_col, 22 if (is_finisher or is_super) else (12 if is_heavy else 6))
+		var burst_count := 22 if (is_finisher or is_super) else (12 if is_heavy else 6)
+		if GameState.reduce_flash_enabled:
+			burst_count = maxi(3, burst_count / 2)
+		_spawn_burst(pos, burst_col, burst_count)
 		_spawn_popup(victim.global_position, "-%d" % int(roundf(dmg)), mv.get("trail", Color.WHITE))
 		if str(mv.get("kind", "")) == "grab":
 			_spawn_popup(victim.global_position + Vector3(0, 0.65, 0), "PRESA!", Color("#ffb833"))
 		if not applied_status.is_empty():
 			var meta: Dictionary = CombatDatabase.STATUS_META.get(applied_status, {})
 			_spawn_popup(victim.global_position + Vector3(0, 0.35, 0), "%s!" % str(meta.get("label", applied_status)), meta.get("color", Color.YELLOW))
+
+	if attacker == _player_fighter or victim == _player_fighter:
+		var r_weak := 0.55 if (is_finisher or is_super) else (0.35 if is_heavy else 0.18)
+		var r_strong := 0.85 if (is_finisher or is_super) else (0.55 if is_heavy else 0.25)
+		var r_dur := 0.28 if (is_finisher or is_super) else (0.16 if is_heavy else 0.08)
+		InputManager.play_rumble(r_weak * (0.45 if is_blocked else 1.0), r_strong * (0.45 if is_blocked else 1.0), r_dur)
 
 	if attacker == _player_fighter and not is_blocked and attacker.combo_hits >= 2:
 		_combo_lbl.text = "%d HIT COMBO!" % attacker.combo_hits
@@ -786,8 +795,9 @@ func _update_tournament_camera(delta: float) -> void:
 	_camera.fov = _cam_fov_smooth
 
 	if _shake_strength > 0.0:
-		_camera.h_offset = randf_range(-1.0, 1.0) * _shake_strength * 0.45
-		_camera.v_offset = randf_range(-1.0, 1.0) * _shake_strength * 0.45
+		var shake_scale := GameState.screen_shake_percent
+		_camera.h_offset = randf_range(-1.0, 1.0) * _shake_strength * 0.45 * shake_scale
+		_camera.v_offset = randf_range(-1.0, 1.0) * _shake_strength * 0.45 * shake_scale
 		_shake_strength = maxf(0.0, _shake_strength - delta * 1.8)
 	else:
 		_camera.h_offset = 0.0
@@ -876,7 +886,7 @@ func _process(delta: float) -> void:
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n) and n is OmniLight3D:
-				(n as OmniLight3D).light_energy = lerpf(7.5, 0.0, prog)
+				(n as OmniLight3D).light_energy = lerpf(1.8 if GameState.reduce_flash_enabled else 7.5, 0.0, prog)
 			if prog >= 1.0:
 				if is_instance_valid(n): n.queue_free()
 				_vfx_list.remove_at(i)

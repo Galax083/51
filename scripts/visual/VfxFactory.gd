@@ -185,7 +185,7 @@ static func spawn_muzzle_flash(
 	var flash := OmniLight3D.new()
 	flash.position = pos
 	flash.light_color = color
-	flash.light_energy = 8.5
+	flash.light_energy = 8.5 * (0.22 if GameState.reduce_flash_enabled else 1.0)
 	flash.omni_range = 8.0
 	flash.shadow_enabled = false
 	parent.add_child(flash)
@@ -288,7 +288,7 @@ static func spawn_occult_seal(
 	var flash := OmniLight3D.new()
 	flash.position = center + Vector3(0.0, 1.1, 0.0)
 	flash.light_color = color
-	flash.light_energy = 7.0
+	flash.light_energy = 7.0 * (0.22 if GameState.reduce_flash_enabled else 1.0)
 	flash.omni_range = radius * 3.0
 	flash.shadow_enabled = false
 	parent.add_child(flash)

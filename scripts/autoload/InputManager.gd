@@ -1,7 +1,8 @@
 extends Node
 
-## Autoload InputManager (v1.3) — Traduzione ergonomica Pad/PC, preset configurabili,
-## direzioni relative al bersaglio su piano XZ, anti-flicker stick/mouse e glifi adattivi.
+## Autoload InputManager (v1.4) — Traduzione ergonomica Pad/PC, preset configurabili,
+## rimappatura tasti con reset, deadzone stick, vibrazione gamepad, direzioni XZ,
+## anti-flicker stick/mouse e glifi adattivi.
 
 signal input_device_changed(device_type: String)
 signal preset_changed(preset_id: String)
@@ -24,9 +25,25 @@ const DIR_DOT_DOWN := -0.55
 const STICK_DEADZONE := 0.25
 const MOUSE_FLICKER_PX := 4.0
 
+const REMAPPABLE_ACTIONS: Array[Dictionary] = [
+	{"action": "attack_light", "label": "Attacco Leggero", "aliases": ["atk_1", "ability"], "tokens": ["LIGHT", "ATK1"]},
+	{"action": "attack_heavy", "label": "Attacco Pesante", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
+	{"action": "substitution", "label": "Sostituzione / A3", "aliases": ["atk_3"], "tokens": ["SUBSTITUTION", "ATK3"]},
+	{"action": "special_move", "label": "Speciale / Jankie Link", "aliases": ["atk_4", "jankie_link"], "tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]},
+	{"action": "jump", "label": "Salto", "aliases": [], "tokens": ["JUMP"]},
+	{"action": "dash_step", "label": "Dash", "aliases": [], "tokens": ["DASH"]},
+	{"action": "block", "label": "Parata", "aliases": [], "tokens": ["BLOCK"]},
+	{"action": "grab_move", "label": "Presa", "aliases": [], "tokens": ["GRAB"]},
+	{"action": "movelist", "label": "Lista Mosse", "aliases": [], "tokens": ["MOVELIST"]},
+	{"action": "pause", "label": "Pausa / Indietro", "aliases": [], "tokens": ["PAUSE"]},
+]
+
 var current_device: String = DEVICE_KBM
 var current_preset: String = PRESET_PC_PRIMARY
 var last_joy_id: int = -1
+var stick_deadzone: float = STICK_DEADZONE
+var vibration_enabled: bool = true
+var custom_bindings: Dictionary = {}
 
 const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"LIGHT": "[LMB]",
@@ -219,7 +236,18 @@ func _ready() -> void:
 		var gs := get_node("/root/GameState")
 		if "input_preset" in gs:
 			initial_preset = str(gs.get("input_preset"))
+		if "stick_deadzone" in gs:
+			stick_deadzone = clampf(float(gs.get("stick_deadzone")), 0.10, 0.50)
+		if "vibration_enabled" in gs:
+			vibration_enabled = bool(gs.get("vibration_enabled"))
+		if "custom_bindings" in gs:
+			var cb: Variant = gs.get("custom_bindings")
+			if cb is Dictionary:
+				custom_bindings = (cb as Dictionary).duplicate(true)
 	apply_pc_preset(initial_preset)
+	_apply_deadzone_to_input_map()
+	if not custom_bindings.is_empty():
+		apply_custom_bindings(custom_bindings)
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
 		last_joy_id = pads[0]
@@ -247,7 +275,7 @@ func process_input_event(event: InputEvent) -> void:
 			detected = _classify_joypad(jb.device)
 	elif event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
-		if absf(jm.axis_value) >= STICK_DEADZONE:
+		if absf(jm.axis_value) >= stick_deadzone:
 			last_joy_id = jm.device
 			detected = _classify_joypad(jm.device)
 
@@ -290,6 +318,144 @@ func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadz
 			InputMap.action_erase_event(action_name, ev)
 	for ev in pc_events:
 		InputMap.action_add_event(action_name, ev)
+
+func _apply_deadzone_to_input_map() -> void:
+	for act in ["move_left", "move_right", "move_forward", "move_back", "cam_left", "cam_right"]:
+		if InputMap.has_action(act):
+			InputMap.action_set_deadzone(act, stick_deadzone)
+
+func set_stick_deadzone(val: float) -> void:
+	stick_deadzone = clampf(val, 0.10, 0.50)
+	_apply_deadzone_to_input_map()
+	if has_node("/root/GameState"):
+		var gs := get_node("/root/GameState")
+		if "stick_deadzone" in gs and not is_equal_approx(float(gs.get("stick_deadzone")), stick_deadzone):
+			gs.set_setting("stick_deadzone", stick_deadzone)
+
+func set_vibration_enabled(enabled: bool) -> void:
+	vibration_enabled = enabled
+	if has_node("/root/GameState"):
+		var gs := get_node("/root/GameState")
+		if "vibration_enabled" in gs and bool(gs.get("vibration_enabled")) != vibration_enabled:
+			gs.set_setting("vibration_enabled", vibration_enabled)
+
+func play_rumble(weak: float = 0.25, strong: float = 0.5, duration: float = 0.14) -> void:
+	if not vibration_enabled or last_joy_id < 0 or DisplayServer.get_name() == "headless":
+		return
+	Input.start_joy_vibration(last_joy_id, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), maxf(0.02, duration))
+
+func _find_remap_entry(action_name: String) -> Dictionary:
+	for entry in REMAPPABLE_ACTIONS:
+		if str(entry.get("action", "")) == action_name:
+			return entry
+	return {}
+
+func _serialize_pc_event(event: InputEvent) -> Dictionary:
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		var code: int = int(ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode)
+		if code == 0:
+			return {}
+		return {"type": "key", "code": code}
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == 0:
+			return {}
+		return {"type": "mouse", "button": int(mb.button_index)}
+	return {}
+
+func _deserialize_pc_event(data: Variant) -> InputEvent:
+	if not (data is Dictionary):
+		return null
+	var d: Dictionary = data
+	var t := str(d.get("type", ""))
+	if t == "key":
+		return _make_key_event(int(d.get("code", 0)) as Key)
+	if t == "mouse":
+		return _make_mouse_event(int(d.get("button", 0)) as MouseButton)
+	return null
+
+func remap_action(action_name: String, event: InputEvent) -> bool:
+	var entry := _find_remap_entry(action_name)
+	if entry.is_empty():
+		return false
+	var serialized := _serialize_pc_event(event)
+	if serialized.is_empty():
+		return false
+	var rebuilt := _deserialize_pc_event(serialized)
+	if rebuilt == null:
+		return false
+	var targets: Array[String] = [action_name]
+	for al in entry.get("aliases", []):
+		targets.append(str(al))
+	for tgt in targets:
+		_replace_pc_events(tgt, [rebuilt])
+	custom_bindings[action_name] = serialized
+	if has_node("/root/GameState"):
+		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
+	preset_changed.emit(current_preset)
+	input_device_changed.emit(current_device)
+	return true
+
+func apply_custom_bindings(bindings: Dictionary) -> void:
+	for k in bindings.keys():
+		var action_name := str(k)
+		var entry := _find_remap_entry(action_name)
+		if entry.is_empty():
+			continue
+		var ev := _deserialize_pc_event(bindings[k])
+		if ev == null:
+			continue
+		_replace_pc_events(action_name, [ev])
+		for al in entry.get("aliases", []):
+			_replace_pc_events(str(al), [ev])
+
+func reset_bindings_to_default() -> void:
+	custom_bindings.clear()
+	stick_deadzone = STICK_DEADZONE
+	apply_pc_preset(current_preset)
+	_apply_deadzone_to_input_map()
+	if has_node("/root/GameState"):
+		var gs := get_node("/root/GameState")
+		gs.set_setting("custom_bindings", {})
+		gs.set_setting("stick_deadzone", STICK_DEADZONE)
+	preset_changed.emit(current_preset)
+	input_device_changed.emit(current_device)
+
+func _format_pc_event_label(event: InputEvent) -> String:
+	if event is InputEventMouseButton:
+		match (event as InputEventMouseButton).button_index:
+			MOUSE_BUTTON_LEFT: return "[LMB]"
+			MOUSE_BUTTON_RIGHT: return "[RMB]"
+			MOUSE_BUTTON_MIDDLE: return "[MMB]"
+			MOUSE_BUTTON_XBUTTON1: return "[M4]"
+			MOUSE_BUTTON_XBUTTON2: return "[M5]"
+			var bi: return "[M%d]" % int(bi)
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
+		match code:
+			KEY_SPACE: return "[Spazio]"
+			KEY_SHIFT: return "[Shift SX]"
+			KEY_TAB: return "[Tab]"
+			KEY_ESCAPE: return "[Esc]"
+			KEY_ALT: return "[Alt SX]"
+			KEY_ENTER: return "[Invio]"
+			_:
+				var s := OS.get_keycode_string(code)
+				return "[%s]" % (s if not s.is_empty() else str(int(code)))
+	return "[?]"
+
+func get_action_binding_label(action_name: String) -> String:
+	if not InputMap.has_action(action_name):
+		return "[-]"
+	var parts: Array[String] = []
+	for ev in InputMap.action_get_events(action_name):
+		if ev is InputEventKey or ev is InputEventMouseButton:
+			parts.append(_format_pc_event_label(ev))
+	if parts.is_empty():
+		return "[-]"
+	return " / ".join(parts)
 
 func apply_pc_preset(preset_id: String) -> void:
 	var normalized := PRESET_KEYBOARD_ONLY if preset_id == PRESET_KEYBOARD_ONLY else PRESET_PC_PRIMARY
@@ -339,6 +505,8 @@ func apply_pc_preset(preset_id: String) -> void:
 
 func set_pc_preset(preset_id: String) -> void:
 	apply_pc_preset(preset_id)
+	if not custom_bindings.is_empty():
+		apply_custom_bindings(custom_bindings)
 	if has_node("/root/GameState"):
 		var gs := get_node("/root/GameState")
 		if "input_preset" in gs and str(gs.get("input_preset")) != current_preset:
@@ -346,7 +514,7 @@ func set_pc_preset(preset_id: String) -> void:
 	preset_changed.emit(current_preset)
 
 func get_move_vector_2d() -> Vector2:
-	return Input.get_vector("move_left", "move_right", "move_forward", "move_back", STICK_DEADZONE)
+	return Input.get_vector("move_left", "move_right", "move_forward", "move_back", stick_deadzone)
 
 func get_camera_relative_move_xz(camera: Camera3D = null) -> Vector3:
 	var move_vec := get_move_vector_2d()
@@ -368,7 +536,7 @@ func get_camera_relative_move_xz(camera: Camera3D = null) -> Vector3:
 
 func get_relative_direction(move_world_xz: Vector3, actor_pos: Vector3, target_pos: Vector3) -> String:
 	var flat_move := Vector2(move_world_xz.x, move_world_xz.z)
-	if flat_move.length() < STICK_DEADZONE:
+	if flat_move.length() < stick_deadzone:
 		return DIR_NEUTRAL
 	var to_target := Vector2(target_pos.x - actor_pos.x, target_pos.z - actor_pos.z)
 	if to_target.length() < 0.01:
@@ -388,7 +556,17 @@ func get_relative_direction_symbol(move_world_xz: Vector3, actor_pos: Vector3, t
 
 func _get_glyph_table() -> Dictionary:
 	if current_device == DEVICE_KBM:
-		return GLYPHS_KBM_KB_ONLY if current_preset == PRESET_KEYBOARD_ONLY else GLYPHS_KBM_PRIMARY
+		var base_tbl: Dictionary = GLYPHS_KBM_KB_ONLY if current_preset == PRESET_KEYBOARD_ONLY else GLYPHS_KBM_PRIMARY
+		if custom_bindings.is_empty():
+			return base_tbl
+		var merged := base_tbl.duplicate()
+		for entry in REMAPPABLE_ACTIONS:
+			var act := str(entry.get("action", ""))
+			if custom_bindings.has(act):
+				var lbl := get_action_binding_label(act)
+				for tok in entry.get("tokens", []):
+					merged[str(tok)] = lbl
+		return merged
 	return GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY)
 
 func get_device_label() -> String:

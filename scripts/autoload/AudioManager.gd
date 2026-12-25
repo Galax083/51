@@ -5,28 +5,65 @@ extends Node
 ## senza dipendere da file audio esterni.
 
 const SAMPLE_RATE := 22050
+const AUDIO_BUSES: Array[String] = ["Master", "Music", "SFX", "Ambience", "UI"]
+const UI_SFX_IDS: Dictionary = {
+	"ui_beep": true,
+	"ui_select": true,
+	"glitch": true,
+	"dossier": true,
+}
 
 var _music_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
+var _ui_players: Array[AudioStreamPlayer] = []
 var _sfx_cache: Dictionary = {}
 var _music_tracks: Dictionary = {}
 var _current_track: String = ""
 var _sfx_cursor: int = 0
+var _ui_cursor: int = 0
 var _ambient_players: Dictionary = {}
 var _ambient_streams: Dictionary = {}
 var _ambient_weights: Dictionary = {}
 var _music_duck_db: float = 0.0
 
+func _setup_audio_buses() -> void:
+	for bus_name in AUDIO_BUSES:
+		if bus_name == "Master":
+			continue
+		if AudioServer.get_bus_index(bus_name) < 0:
+			var idx := AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+
+func _set_bus_volume(bus_name: String, lin: float) -> void:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return
+	var clamped := clampf(lin, 0.0, 1.0)
+	AudioServer.set_bus_mute(idx, clamped <= 0.001)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(clamped, 0.0001)))
+
 func _ready() -> void:
+	_setup_audio_buses()
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "MusicPlayer"
+	_music_player.bus = "Music"
 	add_child(_music_player)
 
 	for i in range(6):
 		var p := AudioStreamPlayer.new()
 		p.name = "SfxPlayer_%d" % i
+		p.bus = "SFX"
 		add_child(p)
 		_sfx_players.append(p)
+
+	for i in range(2):
+		var up := AudioStreamPlayer.new()
+		up.name = "UiPlayer_%d" % i
+		up.bus = "UI"
+		add_child(up)
+		_ui_players.append(up)
 
 	_build_sfx_cache()
 	_build_music_tracks()
@@ -34,12 +71,16 @@ func _ready() -> void:
 	_apply_volumes()
 
 func _apply_volumes() -> void:
-	var master_lin := clampf(GameState.master_volume, 0.0001, 1.0)
-	var music_lin := maxf(master_lin * GameState.music_volume, 0.0001)
-	var sfx_lin := maxf(master_lin * GameState.sfx_volume, 0.0001)
-	_music_player.volume_db = linear_to_db(music_lin) - 8.0 + _music_duck_db
+	_set_bus_volume("Master", GameState.master_volume)
+	_set_bus_volume("Music", GameState.music_volume)
+	_set_bus_volume("SFX", GameState.sfx_volume)
+	_set_bus_volume("Ambience", GameState.ambience_volume)
+	_set_bus_volume("UI", GameState.ui_volume)
+	_music_player.volume_db = -8.0 + _music_duck_db
 	for p in _sfx_players:
-		p.volume_db = linear_to_db(sfx_lin) - 4.0
+		p.volume_db = -4.0
+	for up in _ui_players:
+		up.volume_db = -4.0
 	_refresh_ambient_volumes()
 
 func set_music_duck(duck_db: float) -> void:
@@ -47,9 +88,7 @@ func set_music_duck(duck_db: float) -> void:
 	if is_equal_approx(_music_duck_db, clamped):
 		return
 	_music_duck_db = clamped
-	var master_lin := clampf(GameState.master_volume, 0.0001, 1.0)
-	var music_lin := maxf(master_lin * GameState.music_volume, 0.0001)
-	_music_player.volume_db = linear_to_db(music_lin) - 8.0 + _music_duck_db
+	_music_player.volume_db = -8.0 + _music_duck_db
 
 func get_music_duck() -> float:
 	return _music_duck_db
@@ -72,6 +111,7 @@ func set_ambient_layer(layer_id: String, weight: float) -> void:
 	else:
 		p = AudioStreamPlayer.new()
 		p.name = "AmbientPlayer_" + layer_id
+		p.bus = "Ambience"
 		add_child(p)
 		_ambient_players[layer_id] = p
 	_ambient_weights[layer_id] = w
@@ -92,8 +132,6 @@ func stop_all_ambient() -> void:
 		_ambient_weights[k] = 0.0
 
 func _apply_ambient_player_volume(layer_id: String, p: AudioStreamPlayer) -> void:
-	var master_lin := clampf(GameState.master_volume, 0.0001, 1.0)
-	var amb_base := maxf(master_lin * maxf(GameState.sfx_volume * 0.9, GameState.music_volume * 0.65), 0.0001)
 	var base_db: float = -6.0
 	match layer_id:
 		"strager_wind":
@@ -103,7 +141,7 @@ func _apply_ambient_player_volume(layer_id: String, p: AudioStreamPlayer) -> voi
 		"strager_shrine":
 			base_db = -5.0
 	var w := clampf(float(_ambient_weights.get(layer_id, 0.0)), 0.0001, 1.0)
-	p.volume_db = linear_to_db(amb_base * w) + base_db
+	p.volume_db = linear_to_db(w) + base_db
 
 func _refresh_ambient_volumes() -> void:
 	for k in _ambient_players.keys():
@@ -129,8 +167,13 @@ func _ensure_ambient_stream(layer_id: String) -> AudioStreamWAV:
 func play_sfx(sfx_name: String) -> void:
 	if not _sfx_cache.has(sfx_name):
 		return
-	var p := _sfx_players[_sfx_cursor]
-	_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
+	var p: AudioStreamPlayer
+	if UI_SFX_IDS.has(sfx_name) and not _ui_players.is_empty():
+		p = _ui_players[_ui_cursor]
+		_ui_cursor = (_ui_cursor + 1) % _ui_players.size()
+	else:
+		p = _sfx_players[_sfx_cursor]
+		_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
 	p.stream = _sfx_cache[sfx_name]
 	if DisplayServer.get_name() != "headless":
 		p.play()

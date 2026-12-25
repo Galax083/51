@@ -1,21 +1,23 @@
-⚡ **The Slaughter~out!? — Update v1.3 (Fisica, 9 Layer, Auto-Cam 3D & InputManager Pad/PC)** 🎮🔥
+🔥 **The Slaughter~out!? — Update v1.4 (Menu Pure Control, Roster Beta 7 Slot, Salvataggi & Impostazioni)** 🎮⚡
 
-Ciao ragazzi! È pronta la release **v1.3** su **Godot 4.8 Forward+**, un salto enorme per fluidità, telecamera e comandi! 🚀
+Ciao ragazzi! Ecco la **v1.4 BETA** su **Godot 4.8 Forward+**: menu iniziale rifatto da zero, perimetro Beta pulito, impostazioni complete e salvataggi sicuri! 🚀
 
-### 🧱 Fisica Solida & 9 Collision Layer (`CollisionLayers`)
-- Introdotta la matrice ufficiale a **9 Collision Layer 3D** (`World`, `ArenaWall`, `PlayerBody`, `EnemyBody`, `PlayerHurtbox`, `EnemyHurtbox`, `PlayerHitbox`, `EnemyHitbox`, `Destructibles`).
-- Movimento, dash, affondi e knockback ora passano **solo da `CharacterBody3D.velocity` + `move_and_slide()`**, con muri fisici perimetrali su tutte le arene e su `~Nuovo Mondo~`!
-- **`CapsuleShape3D` calibrata** + gestione gradini fluida, rampe stunt con collider **`ConvexPolygonShape3D`**, armi agganciate via **`BoneAttachment3D`/socket** e **`Area3D` Hitbox/Hurtbox** mai bloccanti sui muri.
+### 🖥️ Menu Iniziale Leggero & Caricamento Asincrono
+- Schermata titolo convertita in **pure `Control` UI** (**zero `Node3D`** all'avvio e negli autoload): avvio istantaneo! Il turntable 3D è isolato nel `SubViewport` della modale Roster.
+- Aggiunto **caricamento asincrono dell'arena** (`load_threaded_request`) con barra di avanzamento e pulsante Annulla.
+- Perimetro Beta chiaro: attivi **Antico Torneo ShadowSlug (1v1)**, **Impostazioni**, **Album/Jukebox** e **`Id|me`**; bloccati in UI `01 ~Nuovo Mondo~`, `02 Story Mode`, `Minigame online` e `[Stanza Chiusa]`.
 
-### 🎥 Auto-Cam 3D Stile Naruto Storm & Camera Cut
-- Nuovo rig **`SpringArm3D` anti-compenetrazione** che inquadra dinamicamente P1+P2 adattando distanza e **FOV**, con screen shake pulito e orbita manuale PC solo tenendo **`Alt SX` o `MMB`**.
-- Nuova **`CameraCut` secondaria** per prese e **Jankie Link / Super Art**!
+### 🥊 Roster Ufficiale Beta (7 Slot)
+- Roster e avversari bloccati esattamente ai **7 lottatori ufficiali**: **Nastysean**, **Sonny Sawjer**, **SansQlv**, **SansQlv (Risvegliato)** (slot autonomo!), **Aledez**, **DazZ** e **Manuelito El Cabron**!
+- **DazZ** entra nel torneo con moveset dedicato stile lupo/vortice (**`Fionda del Lupo`**, **`Morso Rotante`**, **`FRENESIA ALPHA`**) su rig provvisorio `nastysean.glb` (senza spiga, aura `#ff4d8d`) in attesa del `.glb` dedicato.
 
-### 🎛️ Nuovo Autoload `InputManager` (PC & Gamepad)
-- Mapping PC ergonomico di default: **`WASD`** muovi, **`LMB`** Leggero, **`RMB`** Pesante, **`F` / `Mouse 4`** Sostituzione, **`E` / `Mouse 5`** Speciale / Jankie Link, **`Spazio`** Salto, **`Shift SX`** Dash, **`Q`** Parata, **`Tab` / `V`** Lista Mosse, **`Esc`** Pausa.
-- Preset opzionale **Solo Tastiera (`WASD + J/K/L/U/I`)** attivabile dalle **Impostazioni** e dal menu **Pausa**!
-- Direzioni relative al bersaglio su piano XZ (`dot product` `±0.55`), **anti-flicker** (`stick < 0.25`, `mouse < 4 px`) e glifi automatici **`KB/M`**, **PlayStation**, **Xbox** e **Switch**!
+### ⚙️ Impostazioni Complete (4 Schede), Audio 5 Bus & Salvataggi Atomici
+- **Video:** preset (`Basso/Medio/Alto/Ultra`), risoluzione, Finestra/Senza bordi/Schermo intero, upscaling **FSR 2.2 / FSR 1.0 / Bilinear** + scala 3D, VSync, limite FPS, Auto-Cam, Outlines e Gore.
+- **Audio:** 5 bus `AudioServer` reali (**`Master`**, **`Music`**, **`SFX`**, **`Ambience`**, **`UI`**).
+- **Controlli:** preset Solo Tastiera, **deadzone stick**, **vibrazione gamepad**, **rimappatura tasti PC** + ripristino predefiniti.
+- **Accessibilità:** intensità **Screen-Shake (`0–100%`)** e **Riduci Flash / Lampi Visivi** su luci, hit-flash e scintille.
+- **Salvataggi atomici separati:** `user://settings.cfg` e `user://save_data.json` con `save_version`, scrittura `.tmp` + rename e migrazione automatica dal vecchio `save_profile.cfg`.
 
 ### 📦 Download & Verifica
-- Codice sorgente & note di rilascio: **GitHub Release `v1.3`** su `Galax083/51` (build Windows 64-bit `TheSlaughterOut_Windows64_v1.3.zip` esportata e in arrivo tra gli allegati della release!).
-- Verifica headless completa: **`0 errori`**! Prossima tappa: **`v1.4`**! 🔥
+- Codice sorgente & note su **GitHub Release `v1.4`** (`Galax083/51`) — la build Windows 64-bit `.zip` (`1.4.0.0`) è pronta per essere caricata manualmente tra gli allegati della release.
+- Verifica headless completa: **`0 errori`**! Prossima tappa: **`v1.5`**! 💥
