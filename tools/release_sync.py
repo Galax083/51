@@ -64,18 +64,15 @@ def verify_godot() -> None:
         print("\n".join(errors) if errors else combined)
         raise SystemExit(f"Verifica Godot --quit fallita (code={res.returncode}).")
 
-    gd_files = sorted((REPO_ROOT / "scripts").rglob("*.gd"))
-    for gd in gd_files:
-        rel = gd.relative_to(REPO_ROOT).as_posix()
+    verify_scene = REPO_ROOT / "scenes" / "tools" / "verify_project.tscn"
+    if verify_scene.exists():
         chk = run(
             [
                 str(GODOT_BIN),
                 "--headless",
                 "--path",
                 str(REPO_ROOT),
-                "--script",
-                f"res://{rel}",
-                "--check-only",
+                "res://scenes/tools/verify_project.tscn",
             ],
             capture=True,
             check=False,
@@ -84,13 +81,14 @@ def verify_godot() -> None:
         bad = [
             line
             for line in out.splitlines()
-            if re.search(r"SCRIPT ERROR|Parse Error", line)
+            if re.search(r"SCRIPT ERROR|Parse Error|\[FAIL\]", line)
         ]
         if chk.returncode != 0 or bad:
-            print(f"[FAIL] {rel}")
             print("\n".join(bad) if bad else out)
-            raise SystemExit(f"Syntax check fallito su {rel}")
-    print(f"[OK] Verifica Godot completata ({len(gd_files)} script).")
+            raise SystemExit(f"Verifica verify_project.tscn fallita (code={chk.returncode}).")
+        print("[OK] Verifica Godot completata (--quit + verify_project.tscn).")
+    else:
+        print("[OK] Verifica Godot --quit completata (verify_project.tscn non presente).")
 
 
 def export_windows(version: str) -> Path:

@@ -4,8 +4,7 @@
 - **Perimetro Beta attivo (`Note AI` prioritario):** solo **Antico Torneo ShadowSlug** e **Scontro Diretto 1v1**; esclusi `01 ~Nuovo Mondo`, `02 Story Mode`, `Minigame`, `Final Bar (FP)` e **`[Stanza Chiusa]` resta bloccata**.
 - **Flusso Repository & Drive:** GitHub (`Galax083/51`) è unica fonte di verità per codice, `docs/`, e **GitHub Releases**; Google Drive è **solo in lettura (`readonly`)**.
 - **Toolchain VM:** Godot `4.8.stable` (`~/tools/godot/godot`) + template Windows 64-bit (`~/.local/share/godot/export_templates/4.8.stable/`) installati e testati (dry-run export OK).
-- **Automazione release:** [release_sync.py](file:///home/antigravity/Galax083/51/tools/release_sync.py) gestisce export Windows `.zip`, `git push`, **GitHub Release** (`gh`) e notifica **Discord** (`updates_discord.txt`).
-  - Nota audit: `verify_godot()` in `release_sync.py` usa `--script --check-only` (in Godot 4.8 non carica gli autoload); usare `--godot-check` solo dopo fix allo script oppure verificare con `verify_project.tscn` e lanciare `--export-win --git-push --github-release --discord`.
+- **Automazione release:** [release_sync.py](file:///home/antigravity/Galax083/51/tools/release_sync.py) gestisce check Godot (`--quit` + `verify_project.tscn`), export Windows `.zip`, `git push`, **GitHub Release** (`gh`) e notifica **Discord** (`updates_discord.txt`). (Nota: dalla VM `uploads.github.com` restituisce `401`, quindi lo `.zip` Windows va allegato manualmente sulla Release.)
 
 ## Riepilogo `v1.3` — Fisica, Collision Layer, Auto-Cam 3D & `InputManager`
 - **9 Collision Layer & `project.godot`:** aggiunto [CollisionLayers.gd](file:///home/antigravity/Galax083/51/scripts/data/CollisionLayers.gd) + `[layer_names]` (`World`..`Destructibles`), Autoload `InputManager`, `InputMap` PC primario (`WASD`, `LMB/RMB`, `F/M4`, `E/M5`, `Spazio`, `Shift SX`, `Q`, `Tab/V`, `Esc`), `config/version="1.3.0"`, export `1.3.0.0`.
@@ -14,6 +13,4 @@
 - **`InputManager` Pad/PC:** [InputManager.gd](file:///home/antigravity/Galax083/51/scripts/autoload/InputManager.gd) + facade [InputPromptManager.gd](file:///home/antigravity/Galax083/51/scripts/ui/InputPromptManager.gd) con preset `pc_primary` / `keyboard_only` (toggle in Impostazioni & Pausa), direzioni XZ via `dot product` (`±0.55`), anti-flicker (`stick < 0.25`, `mouse < 4 px`) e glifi `KB/M`, `PlayStation`, `Xbox`, `Switch`.
 
 ## Prossimi step
-- `[HYDROGEN]` Pubblicare `v1.3` (push GitHub + GitHub Release Windows + Discord): `python3 tools/release_sync.py --version 1.3 --export-win --git-push --github-release --discord` (vedi nota `--check-only` sopra).
-- `[HYDROGEN]` Fix rapido in `tools/release_sync.py` per sostituire il loop `--script --check-only` con `verify_project.tscn` (evita falsi errori autoload).
-- `[ORCHESTRATOR]` Avviare `Bug e Miglioramenti Videogioco v1.4` (ID Drive `10ZhDPF8QMlBPo0Bty_vdkDjb0WTAQoBuCv1nHuh68ho`) dopo il rilascio `v1.3`.
+- `[ORCHESTRATOR]` Avviare `Bug e Miglioramenti Videogioco v1.4` (ID Drive `10ZhDPF8QMlBPo0Bty_vdkDjb0WTAQoBuCv1nHuh68ho`) su una nuova chat pulita.
