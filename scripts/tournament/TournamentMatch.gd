@@ -139,8 +139,41 @@ var _completed_moves: Dictionary = {}
 var _debug_boxes_enabled: bool = false
 var _training_auto_regen: bool = true
 
+# Training Combo Drill HUD (Alpha 0.6)
+const DRILL_TAPE_SLOTS: int = 8
+var _combo_drill: TrainingComboDrill = null
+var _drill_hud_panel: PanelContainer = null
+var _drill_title_lbl: Label = null
+var _drill_input_lbl: Label = null
+var _drill_badge_lbl: Label = null
+var _drill_tape_labels: Array[Label] = []
+var _drill_fd_track: Control = null
+var _drill_fd_startup: ColorRect = null
+var _drill_fd_active: ColorRect = null
+var _drill_fd_recovery: ColorRect = null
+var _drill_fd_cursor: ColorRect = null
+var _drill_fd_lbl: Label = null
+var _drill_fd_phase_lbl: Label = null
+var _last_fd_s: int = -1
+var _last_fd_a: int = -1
+var _last_fd_r: int = -1
+var _last_fd_ah: int = -999
+var _last_fd_ab: int = -999
+var _last_fd_phase: String = ""
+var _last_fd_cur: int = -1
+
 func _exit_tree() -> void:
 	_reset_time_scale()
+	if _combo_drill != null and is_instance_valid(_combo_drill):
+		var cb_ds := Callable(self, "_on_drill_state_changed")
+		if _combo_drill.drill_state_changed.is_connected(cb_ds):
+			_combo_drill.drill_state_changed.disconnect(cb_ds)
+		var cb_dc := Callable(self, "_on_drill_completed")
+		if _combo_drill.drill_completed.is_connected(cb_dc):
+			_combo_drill.drill_completed.disconnect(cb_dc)
+		var cb_di := Callable(self, "_on_drill_input_recorded")
+		if _combo_drill.input_recorded.is_connected(cb_di):
+			_combo_drill.input_recorded.disconnect(cb_di)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		var cb_settings := Callable(self, "_on_settings_changed")
@@ -295,6 +328,19 @@ func _ready() -> void:
 		_enemy_fighter.training_mode = true
 		_enemy_fighter.training_auto_regen = _training_auto_regen
 		_enemy_fighter.set_training_dummy_mode(initial_dummy_mode)
+		var drill_cfg_raw: Variant = match_cfg.get("combo_drill", {})
+		var drill_cfg: Dictionary = drill_cfg_raw as Dictionary if drill_cfg_raw is Dictionary else {}
+		if not drill_cfg.is_empty():
+			_combo_drill = TrainingComboDrill.new()
+			_combo_drill.name = "TrainingComboDrill"
+			add_child(_combo_drill)
+			if _combo_drill.setup(self, _player_fighter, _enemy_fighter, drill_cfg):
+				_combo_drill.drill_state_changed.connect(_on_drill_state_changed)
+				_combo_drill.drill_completed.connect(_on_drill_completed)
+				_combo_drill.input_recorded.connect(_on_drill_input_recorded)
+			else:
+				_combo_drill.queue_free()
+				_combo_drill = null
 
 	_build_hud(_arena_id_cached)
 	_refresh_controls_and_movelist()
@@ -656,10 +702,16 @@ func _build_hud(arena_id: String) -> void:
 	if _is_training:
 		_build_training_controls(left_col)
 
-	var mid_spacer := Control.new()
-	mid_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid_row.add_child(mid_spacer)
+	var mid_center := VBoxContainer.new()
+	mid_center.name = "CenterDrillSlot"
+	mid_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid_center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	mid_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid_center.alignment = BoxContainer.ALIGNMENT_BEGIN
+	mid_row.add_child(mid_center)
+
+	if _is_training and _combo_drill != null:
+		_build_training_drill_hud(mid_center)
 
 	if _is_training:
 		_build_training_checklist_panel(mid_row)
@@ -998,20 +1050,20 @@ func _clear_training_spawn_zone() -> void:
 		return
 	var p1_spawn: Vector2 = Vector2(-2.8, 0.0)
 	var p2_spawn: Vector2 = Vector2(2.8, 0.0)
-	var radius_sq: float = 1.6 * 1.6
+	var radius_sq: float = 2.4 * 2.4
 	var nodes: Array[Node] = _arena_root.find_children("*", "RigidBody3D", true, false)
 	for node: Node in nodes:
 		var rb: RigidBody3D = node as RigidBody3D
 		if rb == null or not is_instance_valid(rb):
 			continue
+		rb.linear_velocity = Vector3.ZERO
+		rb.angular_velocity = Vector3.ZERO
 		var pos: Vector3 = rb.global_position
 		var pos_xz: Vector2 = Vector2(pos.x, pos.z)
 		if pos_xz.distance_squared_to(p1_spawn) <= radius_sq or pos_xz.distance_squared_to(p2_spawn) <= radius_sq:
-			rb.linear_velocity = Vector3.ZERO
-			rb.angular_velocity = Vector3.ZERO
-			pos.z = 3.6 if pos.z >= 0.0 else -3.6
+			pos.z = 4.2 if pos.z >= 0.0 else -4.2
 			rb.global_position = pos
-			rb.sleeping = true
+		rb.sleeping = true
 
 func reset_training_state() -> void:
 	_clear_dynamic_entities()
@@ -1036,6 +1088,270 @@ func reset_training_state() -> void:
 	_player_fighter.match_active = true
 	_enemy_fighter.match_active = true
 	_update_name_labels()
+	if _combo_drill != null and is_instance_valid(_combo_drill):
+		_combo_drill.apply_drill_setup()
+		_refresh_drill_tape_ui()
+		_update_drill_frame_data_ui()
+
+func _build_training_drill_hud(parent: Control) -> void:
+	_drill_hud_panel = PanelContainer.new()
+	_drill_hud_panel.name = "TrainingDrillHudPanel"
+	_drill_hud_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_drill_hud_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_drill_hud_panel.custom_minimum_size = Vector2(360, 0)
+	_drill_hud_panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN, Color(0.028, 0.044, 0.068, 0.88), 1)
+	)
+	parent.add_child(_drill_hud_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	_drill_hud_panel.add_child(vb)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 8)
+	vb.add_child(top_row)
+
+	_drill_title_lbl = Label.new()
+	_drill_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drill_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_drill_title_lbl.add_theme_font_size_override("font_size", 12)
+	_drill_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	top_row.add_child(_drill_title_lbl)
+
+	_drill_badge_lbl = Label.new()
+	_drill_badge_lbl.text = "IN CORSO"
+	_drill_badge_lbl.add_theme_font_size_override("font_size", 10)
+	_drill_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	top_row.add_child(_drill_badge_lbl)
+
+	_drill_input_lbl = Label.new()
+	_drill_input_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_drill_input_lbl.add_theme_font_size_override("font_size", 11)
+	_drill_input_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	vb.add_child(_drill_input_lbl)
+
+	# Input History Tape (8 slot pre-allocati)
+	var tape_row := HBoxContainer.new()
+	tape_row.name = "InputHistoryTape"
+	tape_row.add_theme_constant_override("separation", 3)
+	vb.add_child(tape_row)
+	var tape_tag := Label.new()
+	tape_tag.text = "INPUT"
+	tape_tag.add_theme_font_size_override("font_size", 9)
+	tape_tag.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	tape_row.add_child(tape_tag)
+
+	_drill_tape_labels.clear()
+	var chip_sb := StyleBoxFlat.new()
+	chip_sb.bg_color = Color(0.08, 0.11, 0.16, 0.88)
+	chip_sb.border_color = Color(0.32, 0.50, 0.68, 0.45)
+	chip_sb.set_border_width_all(1)
+	chip_sb.set_corner_radius_all(3)
+	chip_sb.content_margin_left = 4
+	chip_sb.content_margin_right = 4
+	chip_sb.content_margin_top = 1
+	chip_sb.content_margin_bottom = 1
+
+	for i in range(DRILL_TAPE_SLOTS):
+		var chip := Label.new()
+		chip.name = "TapeSlot_%d" % i
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size = Vector2(36, 18)
+		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		chip.clip_text = true
+		chip.text = "·"
+		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		chip.add_theme_stylebox_override("normal", chip_sb)
+		tape_row.add_child(chip)
+		_drill_tape_labels.append(chip)
+
+	# Frame Data Bar segmentata (Startup | Active | Recovery) + cursore live
+	_drill_fd_track = Control.new()
+	_drill_fd_track.name = "FrameDataBarTrack"
+	_drill_fd_track.custom_minimum_size = Vector2(0, 10)
+	_drill_fd_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drill_fd_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_drill_fd_track)
+
+	var fd_hbox := HBoxContainer.new()
+	fd_hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fd_hbox.add_theme_constant_override("separation", 1)
+	fd_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drill_fd_track.add_child(fd_hbox)
+
+	_drill_fd_startup = ColorRect.new()
+	_drill_fd_startup.color = Color("#38b6ff")
+	_drill_fd_startup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drill_fd_startup.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_drill_fd_startup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fd_hbox.add_child(_drill_fd_startup)
+
+	_drill_fd_active = ColorRect.new()
+	_drill_fd_active.color = Color("#ff3b5c")
+	_drill_fd_active.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drill_fd_active.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_drill_fd_active.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fd_hbox.add_child(_drill_fd_active)
+
+	_drill_fd_recovery = ColorRect.new()
+	_drill_fd_recovery.color = Color("#7c899c")
+	_drill_fd_recovery.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drill_fd_recovery.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_drill_fd_recovery.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fd_hbox.add_child(_drill_fd_recovery)
+
+	_drill_fd_cursor = ColorRect.new()
+	_drill_fd_cursor.color = Color(1.0, 1.0, 1.0, 0.95)
+	_drill_fd_cursor.size = Vector2(3, 12)
+	_drill_fd_cursor.position = Vector2(0, -1)
+	_drill_fd_cursor.visible = false
+	_drill_fd_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drill_fd_track.add_child(_drill_fd_cursor)
+
+	var fd_row := HBoxContainer.new()
+	fd_row.add_theme_constant_override("separation", 6)
+	vb.add_child(fd_row)
+	_drill_fd_lbl = Label.new()
+	_drill_fd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drill_fd_lbl.add_theme_font_size_override("font_size", 9)
+	_drill_fd_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	fd_row.add_child(_drill_fd_lbl)
+	_drill_fd_phase_lbl = Label.new()
+	_drill_fd_phase_lbl.text = "IDLE"
+	_drill_fd_phase_lbl.add_theme_font_size_override("font_size", 9)
+	_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	fd_row.add_child(_drill_fd_phase_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 6)
+	vb.add_child(btn_row)
+
+	var retry_btn := Button.new()
+	retry_btn.name = "DrillRetryButton"
+	retry_btn.text = "Ripeti Drill [Backspace]"
+	retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	retry_btn.add_theme_font_size_override("font_size", 10)
+	retry_btn.pressed.connect(reset_training_state)
+	btn_row.add_child(retry_btn)
+
+	var back_btn := Button.new()
+	back_btn.name = "DrillReturnDossierButton"
+	back_btn.text = "Torna al Fascicolo"
+	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back_btn.add_theme_font_size_override("font_size", 10)
+	back_btn.pressed.connect(return_to_dossier_from_drill)
+	btn_row.add_child(back_btn)
+
+	_on_drill_state_changed(_combo_drill.get_state_dict())
+
+func _on_drill_state_changed(state: Dictionary) -> void:
+	if _drill_hud_panel == null:
+		return
+	var slot_num: int = int(state.get("target_move_index", 0)) + 1
+	var mv_name: String = str(state.get("move_name", "MOSSA"))
+	var nota: String = str(state.get("input_notation", ""))
+	var done: bool = bool(state.get("completed", false))
+	if _drill_title_lbl != null:
+		_drill_title_lbl.text = "DRILL %02d • %s" % [slot_num, mv_name]
+	if _drill_input_lbl != null:
+		_drill_input_lbl.text = InputPromptManager.format_tokens(nota)
+	if _drill_badge_lbl != null:
+		if done:
+			_drill_badge_lbl.text = "✓ COMPLETATA!"
+			_drill_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		else:
+			_drill_badge_lbl.text = "IN CORSO"
+			_drill_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+
+func _on_drill_completed(_fighter_id: String, _move_index: int, move_id: String) -> void:
+	_mark_training_move_done(move_id)
+	if _combo_drill != null:
+		_on_drill_state_changed(_combo_drill.get_state_dict())
+	_flash_banner("✓ DRILL COMPLETATA!", 1.2)
+
+func _on_drill_input_recorded(_entry: Dictionary) -> void:
+	_refresh_drill_tape_ui()
+
+func _refresh_drill_tape_ui() -> void:
+	if _combo_drill == null or _drill_tape_labels.is_empty():
+		return
+	var hist: Array[Dictionary] = _combo_drill.get_input_history()
+	var count: int = mini(hist.size(), DRILL_TAPE_SLOTS)
+	var offset: int = DRILL_TAPE_SLOTS - count
+	var start_idx: int = hist.size() - count
+	for i in range(DRILL_TAPE_SLOTS):
+		var lbl: Label = _drill_tape_labels[i]
+		if i < offset:
+			lbl.text = "·"
+			lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		else:
+			var entry: Dictionary = hist[start_idx + (i - offset)]
+			lbl.text = str(entry.get("label", entry.get("token", "")))
+			lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT if i == DRILL_TAPE_SLOTS - 1 else UiThemeFactory.COL_DOSSIER)
+
+func _update_drill_frame_data_ui() -> void:
+	if _combo_drill == null or _drill_fd_track == null:
+		return
+	_combo_drill.refresh_live_frame_data()
+	var s_f: int = _combo_drill.live_startup_frames
+	var a_f: int = _combo_drill.live_active_frames
+	var r_f: int = _combo_drill.live_recovery_frames
+	var ah: int = _combo_drill.live_advantage_hit
+	var ab: int = _combo_drill.live_advantage_block
+	var cur: int = _combo_drill.live_current_frame
+	var ph: String = _combo_drill.live_phase
+
+	if s_f != _last_fd_s or a_f != _last_fd_a or r_f != _last_fd_r or ah != _last_fd_ah or ab != _last_fd_ab:
+		_last_fd_s = s_f
+		_last_fd_a = a_f
+		_last_fd_r = r_f
+		_last_fd_ah = ah
+		_last_fd_ab = ab
+		_drill_fd_startup.size_flags_stretch_ratio = float(maxi(1, s_f))
+		_drill_fd_active.size_flags_stretch_ratio = float(maxi(1, a_f))
+		_drill_fd_recovery.size_flags_stretch_ratio = float(maxi(1, r_f))
+		if _drill_fd_lbl != null:
+			_drill_fd_lbl.text = "S:%d A:%d R:%d  |  HIT %+d  BLK %+d" % [s_f, a_f, r_f, ah, ab]
+
+	if ph != _last_fd_phase:
+		_last_fd_phase = ph
+		if _drill_fd_phase_lbl != null:
+			_drill_fd_phase_lbl.text = ph
+			if ph == "STARTUP":
+				_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+			elif ph == "ACTIVE":
+				_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+			elif ph == "RECOVERY":
+				_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+			else:
+				_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+
+	if cur != _last_fd_cur:
+		_last_fd_cur = cur
+		var total_f: int = maxi(1, s_f + a_f + r_f)
+		if ph == "IDLE":
+			_drill_fd_cursor.visible = false
+		else:
+			_drill_fd_cursor.visible = true
+			var frac: float = clampf(float(cur) / float(total_f), 0.0, 1.0)
+			_drill_fd_cursor.position.x = clampf(frac * _drill_fd_track.size.x - 1.5, 0.0, maxf(0.0, _drill_fd_track.size.x - 3.0))
+
+func return_to_dossier_from_drill() -> void:
+	_reset_time_scale()
+	var fid: String = _combo_drill.get_fighter_id() if (_combo_drill != null and is_instance_valid(_combo_drill)) else _player_fighter.fighter_id
+	var target_scene: String = _combo_drill.get_return_to() if (_combo_drill != null and is_instance_valid(_combo_drill)) else TrainingComboDrill.DEFAULT_RETURN_SCENE
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if "pending_dossier_state" in gs:
+			gs.set("pending_dossier_state", {"fighter_id": fid, "tab": 2})
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("go_to_scene_async", target_scene, false)
+	else:
+		get_tree().change_scene_to_file(target_scene)
 
 func _refresh_controls_and_movelist() -> void:
 	if _controls_bar:
@@ -1051,6 +1367,8 @@ func _refresh_controls_and_movelist() -> void:
 		if gset != null:
 			_device_pill_lbl.add_theme_color_override("font_color", gset.accent_color)
 	_refresh_movelist_text()
+	if _combo_drill != null and is_instance_valid(_combo_drill) and _drill_input_lbl != null:
+		_drill_input_lbl.text = InputPromptManager.format_tokens(_combo_drill.get_target_move_notation())
 
 func _refresh_movelist_text() -> void:
 	if _movelist_body == null or _player_fighter == null:
@@ -1867,6 +2185,9 @@ func _process(delta: float) -> void:
 				_vfx_list.remove_at(i)
 
 	_update_tournament_camera(delta)
+
+	if _is_training and _combo_drill != null and is_instance_valid(_combo_drill):
+		_update_drill_frame_data_ui()
 
 	match _phase:
 		"vs_intro":

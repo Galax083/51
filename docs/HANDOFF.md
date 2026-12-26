@@ -1,16 +1,13 @@
 # HANDOFF — The Slaughter~out!? (`Galax083/51`)
 
 ## Versione Chiusa
-- **Milestone:** `Alpha 0.5.1` (`tag: alpha-0.5.1`)
-- **Focus:** Patch di hardening QA (`--suite gameplay`, 3 bug reali risolti in Bugfix Loop) e consolidamento documentazione tecnica post-`Alpha 0.5`.
+- **Milestone:** `Alpha 0.6` (`tag: alpha-0.6`)
+- **Focus:** Stanza **Top Secret Bunker File** + Protocollo **TrainingComboDrill** + **Input History Tape & Frame Data Bar**.
 
-## Riepilogo Alpha 0.5.1
-- **Nuova Suite Live QA `--suite gameplay`:** 5 test E2E Vulkan Forward+ (`gameplay_arena01_bounds_bounce`, `gameplay_ai_vs_props`, `gameplay_alpha05_data_merge`, `gameplay_tournament_4slot_multimatch`, `gameplay_training04_mokujin_reset`).
-- **Bugfix Loop (3 bug reali risolti):**
-  1. `mokujin_stage2.glb` (`3DForge`) senza `BodyPivot` → fallback + pulizia `owner` in `CharacterModelBuilder.gd` e asserzione permanente in `verify_project.gd`.
-  2. Drift Mokujin (`0.38m`) dopo reset training → `_clear_training_spawn_zone()` + spawn `y=0.02` in `TournamentMatch.gd` e asserzione `drift < 0.15m` in `LiveQaRunner.gd`.
-  3. `ERROR: Lambda capture at index 0 was freed` al cambio scena dopo VFX detriti → sostituiti `SceneTreeTimer`/lambda con `Tween` legati ai nodi in `VfxFactory.gd`, `InteractivePhysicsProp.gd`, `VfxPool.gd`.
-- **QA:** 100% verde su headless (`--check-only --quit`, `--quit`, `verify_project.tscn` 0 errori / 0 orfani) e Live QA Vulkan Forward+.
+## Riepilogo Alpha 0.6
+- **Stanza Top Secret Bunker File:** nuova scena `res://scenes/dossier/TopSecretBunkerFile.tscn` + `scripts/dossier/TopSecretBunkerFile.gd` collegata al varco `bunker_files` dell'Hub 3D (griglia 16 slot: 7 fighter attivi con UID ufficiali + 9 `CLASSIFIED`, viewport 3D interattivo yaw 360°/zoom `[2.1, 4.6]`, 3 tab con normalizzazione ortografica `Agile`/`Bushido`, Lista 15 mosse con prompt dinamici `InputPromptManager` e pulsante `"Prova questa Combo in Allenamento"`).
+- **Protocollo TrainingComboDrill:** nuovo `scripts/tournament/TrainingComboDrill.gd` integrato in `TournamentMatch.gd` con 5 tipologie drill (`base`, `guard_break`, `special_sp`, `jankie_link`, `substitution_l1` + prossimità prese), setup automatico dummy/SP/JP, HUD drill compatto con **Input History Tape** (buffer 10/8 slot) e **Frame Data Bar** (`Startup / Active / Recovery`), SFX + salvataggio atomico `combo_trials_completed` su `GameState` / `IdMeTerminalOverlay` e ritorno diretto `"Torna al Fascicolo"` senza ricaricare l'Hub.
+- **QA:** Headless (`verify_project.tscn` 0 errori / 0 orfani) + Live QA Vulkan Forward+ (`--suite full` su `1280x720` + `--suite ui` su `1920x1080,1920x1200`) **PASS** con ispezione visiva superata e fix `_clear_training_spawn_zone()` (`RigidBody3D` freeze al reset training).
 
 ## Documentazione Tecnica
 - [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -20,6 +17,5 @@
 - [GDD.md](GDD.md)
 - [DRIVE_INDEX.md](DRIVE_INDEX.md)
 
-## Roadmap Ufficiale (`Alpha 0.6`–`Alpha 0.11`)
-- **`Alpha 0.6` (Prossimo step, doc Drive ID `1uo8es8HcRrUUiTplnvB6kZSNQRcvnni64Ul6QZ-DqUE`):** Stanza Top Secret Bunker File + Prova Rapida Combo + Input History Tape / Frame Data Bar.
-- **`Alpha 0.7`–`Alpha 0.11`:** milestone successive già scalate in modo definitivo (nota: i titoli dei vecchi doc Drive non vengono rinominati).
+## Roadmap Ufficiale (`Alpha 0.7`–`Alpha 0.11`)
+- **`Alpha 0.7` (Prossimo step):** milestone successiva in coda della roadmap `Alpha 0.7`–`Alpha 0.11`.

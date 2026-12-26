@@ -11,6 +11,7 @@ const HUB_RADIUS: float = 21.0
 const BARRIER_RADIUS: float = 20.1
 const BARRIER_SEGMENTS: int = 24
 const TITLE_OVERLAY_PATH: String = "res://scenes/title/title_screen.tscn"
+const BUNKER_FILE_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
 
 const SECTOR_DEFS: Array[Dictionary] = [
 	{
@@ -206,6 +207,11 @@ var _id_me_terminal: IdMeTerminalOverlay = null
 var _id_me_open: bool = false
 var _id_me_onboarding_active: bool = false
 
+# Overlay Top Secret Bunker File
+var _bunker_file_layer: CanvasLayer = null
+var _bunker_file_view: Control = null
+var _bunker_file_open: bool = false
+
 # Shared material cache (res://assets/library/)
 var _mat_concrete: StandardMaterial3D = null
 var _mat_marble: StandardMaterial3D = null
@@ -250,7 +256,7 @@ func _ready() -> void:
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
-		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.5.1)")
+		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.6)")
 
 	set_process(false)
 
@@ -282,6 +288,13 @@ func _exit_tree() -> void:
 			_id_me_terminal.overlay_closed.disconnect(_on_id_me_closed)
 	_id_me_terminal = null
 	_id_me_layer = null
+	if _bunker_file_view != null and is_instance_valid(_bunker_file_view):
+		var bf_close_cb := Callable(self, "_on_bunker_file_closed")
+		if _bunker_file_view.has_signal("overlay_closed") and _bunker_file_view.is_connected("overlay_closed", bf_close_cb):
+			_bunker_file_view.disconnect("overlay_closed", bf_close_cb)
+		_bunker_file_view.queue_free()
+	_bunker_file_view = null
+	_bunker_file_layer = null
 
 func _init_shared_materials() -> void:
 	_mat_concrete = MaterialLibrary.get_material("concrete")
@@ -941,7 +954,7 @@ func _build_hud() -> void:
 	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.5.1"
+	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.6"
 	tb_lbl.add_theme_font_size_override("font_size", 13)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)
@@ -1328,6 +1341,9 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 	_open_title_overlay(inter.target_overlay)
 
 func _open_title_overlay(overlay_id: String) -> void:
+	if overlay_id == "bunker_files":
+		_open_bunker_file_overlay()
+		return
 	if _overlay_layer == null:
 		_overlay_layer = CanvasLayer.new()
 		_overlay_layer.name = "HubOverlayLayer"
@@ -1375,9 +1391,50 @@ func _on_title_overlay_closed() -> void:
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
 
+func _open_bunker_file_overlay() -> void:
+	if _bunker_file_layer == null or not is_instance_valid(_bunker_file_layer):
+		_bunker_file_layer = CanvasLayer.new()
+		_bunker_file_layer.name = "HubBunkerFileLayer"
+		_bunker_file_layer.layer = 14
+		add_child(_bunker_file_layer)
+	if _bunker_file_view == null or not is_instance_valid(_bunker_file_view):
+		var ps: PackedScene = load(BUNKER_FILE_SCENE_PATH) as PackedScene
+		if ps == null:
+			show_toast("Top Secret Bunker File non disponibile")
+			return
+		_bunker_file_view = ps.instantiate() as Control
+		_bunker_file_layer.add_child(_bunker_file_view)
+		_bunker_file_view.call("set_overlay_mode", true)
+		var cb := Callable(self, "_on_bunker_file_closed")
+		if _bunker_file_view.has_signal("overlay_closed") and not _bunker_file_view.is_connected("overlay_closed", cb):
+			_bunker_file_view.connect("overlay_closed", cb)
+	_bunker_file_open = true
+	_overlay_open = true
+	_bunker_file_layer.visible = true
+	_bunker_file_view.visible = true
+	if _player != null:
+		_player.set_movement_locked(true)
+		_player.set_mouse_capture(false)
+
+func _on_bunker_file_closed() -> void:
+	if _bunker_file_layer != null and is_instance_valid(_bunker_file_layer):
+		_bunker_file_layer.visible = false
+	if _bunker_file_view != null and is_instance_valid(_bunker_file_view):
+		_bunker_file_view.visible = false
+	_bunker_file_open = false
+	_overlay_open = false
+	if _player != null:
+		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+
 func _close_title_overlay() -> void:
 	if _id_me_open:
 		close_id_me_terminal()
+		return
+	if _bunker_file_open:
+		if _bunker_file_view != null and is_instance_valid(_bunker_file_view):
+			_bunker_file_view.call("close_dossier")
+		else:
+			_on_bunker_file_closed()
 		return
 	if _overlay_host != null and is_instance_valid(_overlay_host):
 		_overlay_host.call("close_overlay")

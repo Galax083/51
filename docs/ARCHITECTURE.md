@@ -3,7 +3,7 @@
 ## 1. Panoramica & Stack
 
 - **Engine:** Godot 4.8 (`Forward Plus`, PBR)
-- **Versione progetto:** `Alpha 0.5` (`project.godot`)
+- **Versione progetto:** `Alpha 0.6` (`project.godot`)
 - **Risoluzione base:** `1280×720` (`canvas_items`, aspect `expand`)
 - **Convenzioni spaziali 3D:** `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`
 - **Pipeline 3D esclusiva:** `3DForge` (`C:\3DForge`) — normali OpenGL (`+Y` up), texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`), sidecar `.blueprint.json` obbligatorio per ogni `.glb`.
@@ -18,12 +18,14 @@
 | `scenes/tournament/` | `tournament_arena.tscn` (Versus, Torneo, Stanza Allenamento 04) |
 | `scenes/title/` | Overlay `TitleScreen` |
 | `scenes/ui/` | Interfacce e terminali UI (es. `IdMeTerminalOverlay`) |
+| `scenes/dossier/` | `TopSecretBunkerFile.tscn` (Stanza Top Secret Bunker File 16 slot + viewport 3D) |
 | `scenes/open_world/`, `scenes/story/`, `scenes/tools/` | Scene ausiliarie e strumenti |
 | `scripts/autoload/` | Singleton globali (`GameDatabase`, `GameState`, `AudioManager`, `InputManager`, `SteamManager`) |
 | `scripts/core/` | `EventBus`, `TimeScaleManager`, utility e layer condivisi (`CollisionLayers`) |
 | `scripts/data/` | Definizioni dati e risorse |
 | `scripts/hub/` | Logica Hub 3D e routing (`HubSceneRouter.gd`) |
-| `scripts/tournament/` | Combat core (`FighterActor`, `FighterSimulation`, `CombatDatabase`, `FighterUtilityAI`, `TournamentBracket`, `TournamentMatch`, `ArenaBuilder`) |
+| `scripts/dossier/` | `TopSecretBunkerFile.gd` (fascicolo fighter, tab, lista 15 mosse e lancio drill) |
+| `scripts/tournament/` | Combat core (`FighterActor`, `FighterSimulation`, `CombatDatabase`, `FighterUtilityAI`, `TournamentBracket`, `TournamentMatch`, `ArenaBuilder`, `TrainingComboDrill.gd`) |
 | `scripts/visual/` | Costruzione modelli e visual (`CharacterModelBuilder.gd`, ecc.) |
 | `scripts/title/`, `scripts/ui/`, `scripts/tools/` | Menu titolo, `InputPromptManager`, `LiveQaRunner` |
 | `resources/fighters/` | Schede lottatori (`*.tres`) |

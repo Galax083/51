@@ -527,6 +527,24 @@ func _suite_ui() -> void:
 	if _failed:
 		return
 
+	_set_step("ui_bunker_file")
+	hub.call("_open_title_overlay", "bunker_files")
+	await _wait_frames(4)
+	await _capture("ui_bunker_file_lore")
+	if _failed:
+		return
+	var bunker_file: Node = hub.find_child("TopSecretBunkerFile", true, false)
+	if bunker_file == null:
+		_fail("TopSecretBunkerFile node not found in hub overlay")
+		return
+	bunker_file.call("select_tab", 2)
+	await _wait_frames(3)
+	await _capture("ui_bunker_file_moves")
+	if _failed:
+		return
+	hub.call("_close_title_overlay")
+	await _wait_frames(3)
+
 	_set_step("ui_settings")
 	if host != null and host.has_method("open_settings_overlay"):
 		host.call("open_settings_overlay", "video")
@@ -728,43 +746,59 @@ func _suite_gameplay() -> void:
 	var saved_accessories: Array[String] = GameState.equipped_accessories.duplicate()
 	var saved_boosts_enabled: bool = GameState.wardrobe_boosts_enabled
 	var saved_tournament: Dictionary = GameState.active_tournament.duplicate(true)
+	var saved_trials: Dictionary = GameState.combo_trials_completed.duplicate(true)
+	var saved_dossier_state: Dictionary = GameState.pending_dossier_state.duplicate(true)
+	var saved_bunker_examined: Array[String] = GameState.bunker_files_examined.duplicate()
 
 	await _gameplay_arena01_bounds_bounce()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_ai_vs_props()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_alpha05_data_merge()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_tournament_4slot_multimatch()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_training04_mokujin_reset()
 	_reset_qa_time_scale()
-	_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+	if _failed:
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		return
+
+	await _gameplay_alpha06_dossier_and_drills()
+	_reset_qa_time_scale()
+	_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 
 func _restore_gameplay_sandbox(
 	saved_accessories: Array[String],
 	saved_boosts_enabled: bool,
-	saved_tournament: Dictionary
+	saved_tournament: Dictionary,
+	saved_trials: Dictionary,
+	saved_dossier_state: Dictionary,
+	saved_bunker_examined: Array[String]
 ) -> void:
 	GameState.equipped_accessories = saved_accessories
 	GameState.wardrobe_boosts_enabled = saved_boosts_enabled
 	GameState.active_tournament = saved_tournament
+	GameState.combo_trials_completed = saved_trials
+	GameState.pending_dossier_state = saved_dossier_state
+	GameState.bunker_files_examined = saved_bunker_examined
+	GameState.save_progress()
 
 func _gameplay_arena01_bounds_bounce() -> void:
 	_set_step("gameplay_arena01_bounds_bounce")
@@ -1325,3 +1359,209 @@ func _gameplay_training04_mokujin_reset() -> void:
 	if _failed:
 		return
 	await _return_to_hub_and_verify()
+
+func _gameplay_alpha06_dossier_and_drills() -> void:
+	const DOSSIER_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
+
+	# Step 1: Dossier TopSecretBunkerFile stand-alone checks + launch drill 0
+	_set_step("gameplay_alpha06_dossier")
+	GameState.combo_trials_completed.clear()
+	GameState.pending_dossier_state.clear()
+	get_tree().change_scene_to_file(DOSSIER_SCENE_PATH)
+	var dossier_scene: Node = await _wait_for_scene(DOSSIER_SCENE_PATH)
+	if dossier_scene == null:
+		return
+	var dossier: TopSecretBunkerFile = dossier_scene as TopSecretBunkerFile
+	if dossier == null:
+		_fail("TopSecretBunkerFile scene root has unexpected type")
+		return
+	if TopSecretBunkerFile.ROSTER_SLOTS.size() != 16:
+		_fail("Expected 16 ROSTER_SLOTS, got %d" % TopSecretBunkerFile.ROSTER_SLOTS.size())
+		return
+	var slot_grid: Node = dossier.find_child("SlotGrid", true, false)
+	if slot_grid == null or slot_grid.get_child_count() != 16:
+		_fail("Expected 16 rendered slots in SlotGrid")
+		return
+
+	var yaw_before: float = float(dossier.get_preview_state().get("yaw_rad", 0.0))
+	dossier.rotate_preview_yaw(1.2)
+	var yaw_after: float = float(dossier.get_preview_state().get("yaw_rad", yaw_before))
+	if absf(wrapf(yaw_after - yaw_before, -PI, PI) - 1.2) > 0.03:
+		_fail("rotate_preview_yaw(1.2) failed: before=%.3f after=%.3f" % [yaw_before, yaw_after])
+		return
+	dossier.zoom_preview(-3.0)
+	var dist_min: float = float(dossier.get_preview_state().get("cam_dist", 0.0))
+	if not is_equal_approx(dist_min, 2.1):
+		_fail("zoom_preview(-3.0) did not clamp to 2.1 (got %.3f)" % dist_min)
+		return
+	dossier.zoom_preview(10.0)
+	var dist_max: float = float(dossier.get_preview_state().get("cam_dist", 0.0))
+	if not is_equal_approx(dist_max, 4.6):
+		_fail("zoom_preview(10.0) did not clamp to 4.6 (got %.3f)" % dist_max)
+		return
+
+	dossier.select_fighter("nastysean")
+	dossier.select_tab(2)
+	await _wait_frames(3)
+	if int(dossier.get_preview_state().get("tab", -1)) != 2:
+		_fail("TopSecretBunkerFile select_tab(2) failed")
+		return
+
+	dossier.launch_combo_drill("nastysean", 0)
+	var match_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if match_scene == null:
+		return
+
+	# Step 2: All 5 drill categories on nastysean (0=base, 4=guard_break, 10=special_sp, 13=jankie_link, 14=substitution_l1)
+	_set_step("gameplay_alpha06_5_drills")
+	var drill_specs: Array[Dictionary] = [
+		{"idx": 0, "move_id": "m01_light_combo", "type": "base"},
+		{"idx": 4, "move_id": "m05_charged_heavy", "type": "guard_break"},
+		{"idx": 10, "move_id": "m11_special_neutral", "type": "special_sp"},
+		{"idx": 13, "move_id": "m14_jankie_link", "type": "jankie_link"},
+		{"idx": 14, "move_id": "m15_substitution", "type": "substitution_l1"},
+	]
+
+	var last_match_scene: Node = match_scene
+	for i: int in range(drill_specs.size()):
+		var spec: Dictionary = drill_specs[i]
+		var idx: int = int(spec["idx"])
+		var expected_move_id: String = str(spec["move_id"])
+		var expected_type: String = str(spec["type"])
+
+		if i > 0:
+			GameState.pending_match = {
+				"mode": "training",
+				"player_id": "nastysean",
+				"form_id": "",
+				"opponent_id": "mokujin",
+				"arena_id": "monastero_shadowslug",
+				"cage_enabled": false,
+				"combo_drill": {
+					"fighter_id": "nastysean",
+					"target_move_index": idx,
+					"return_to": DOSSIER_SCENE_PATH,
+					"return_fighter_id": "nastysean",
+					"return_tab": 2,
+				},
+			}
+			get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+			last_match_scene = await _wait_for_scene(ARENA_SCENE_PATH)
+			if last_match_scene == null:
+				return
+
+		await _wait_frames(3)
+		var drill: TrainingComboDrill = last_match_scene.get_node_or_null("TrainingComboDrill") as TrainingComboDrill
+		var hud_panel: Node = last_match_scene.find_child("TrainingDrillHudPanel", true, false)
+		var p1: FighterActor = last_match_scene.get_node_or_null("PlayerFighter") as FighterActor
+		var p2: FighterActor = last_match_scene.get_node_or_null("EnemyFighter") as FighterActor
+		if drill == null or hud_panel == null or p1 == null or p2 == null:
+			_fail("Missing TrainingComboDrill/HUD/fighters for drill idx=%d (%s)" % [idx, expected_type])
+			return
+		if drill.get_drill_type() != expected_type:
+			_fail("Unexpected drill type for idx=%d: expected=%s got=%s" % [idx, expected_type, drill.get_drill_type()])
+			return
+
+		var fd_live: Dictionary = drill.get_live_frame_data()
+		if not (fd_live.has("startup_frames") and fd_live.has("active_frames") and fd_live.has("recovery_frames")):
+			_fail("get_live_frame_data missing frame keys on drill idx=%d" % idx)
+			return
+		if int(fd_live["startup_frames"]) <= 0 or int(fd_live["active_frames"]) <= 0 or int(fd_live["recovery_frames"]) <= 0:
+			_fail("Invalid live frame data on drill idx=%d: %s" % [idx, str(fd_live)])
+			return
+
+		match expected_type:
+			"guard_break":
+				if p2.training_dummy_mode != "block":
+					_fail("Expected EnemyFighter.training_dummy_mode=='block' for guard_break (got %s)" % p2.training_dummy_mode)
+					return
+			"special_sp":
+				if p1.sp < 99.0:
+					_fail("Expected PlayerFighter.sp >= 99.0 for special_sp (got %.2f)" % p1.sp)
+					return
+			"jankie_link":
+				if p1.jp < 99.0:
+					_fail("Expected PlayerFighter.jp >= 99.0 for jankie_link (got %.2f)" % p1.jp)
+					return
+			"substitution_l1":
+				if p2.training_dummy_mode != "counter" and p1.sim.sub_cd > 0.01:
+					_fail("Expected counter dummy or ready L1 sub for substitution_l1 (mode=%s cd=%.2f)" % [p2.training_dummy_mode, p1.sim.sub_cd])
+					return
+
+		if expected_type == "guard_break":
+			await _capture("gameplay_alpha06_drill_hud")
+			if _failed:
+				return
+
+		p1.match_active = true
+		p2.match_active = true
+		match expected_type:
+			"base":
+				p1.perform_light("neutral")
+				p1._resolve_active_move(1, 1)
+			"guard_break":
+				p2.sim.state = FighterSimulation.State.BLOCKING
+				p2._is_blocking = true
+				p1.perform_heavy("neutral", true)
+				p1._resolve_active_move(1, 1)
+			"special_sp":
+				p1.sim.jp = 0.0
+				p1.jp = 0.0
+				p1.perform_special("neutral")
+				p1._resolve_active_move(1, 1)
+			"jankie_link":
+				p1.perform_jankie_link()
+				p1._resolve_active_move(1, 1)
+			"substitution_l1":
+				p1.sim.sub_cd = 0.0
+				p1.perform_substitution()
+
+		await _wait_frames(3)
+		if not drill.is_completed():
+			_fail("Drill did not complete for idx=%d (%s)" % [idx, expected_type])
+			return
+		if not GameState.is_combo_trial_completed("nastysean", idx, expected_move_id):
+			_fail("GameState.is_combo_trial_completed false for nastysean idx=%d (%s)" % [idx, expected_move_id])
+			return
+		print("[LIVE_QA] Alpha 0.6 drill OK idx=%d type=%s move=%s" % [idx, expected_type, expected_move_id])
+
+	# Step 3: Direct return to dossier + Id|Me PROVE COMBO check
+	_set_step("gameplay_alpha06_return_dossier_and_idme")
+	last_match_scene.call("return_to_dossier_from_drill")
+	var ret_scene: Node = await _wait_for_scene(DOSSIER_SCENE_PATH)
+	if ret_scene == null:
+		return
+	var trials_cnt: int = GameState.get_fighter_trials_completed_count("nastysean")
+	if trials_cnt < 5:
+		_fail("Expected >= 5 completed trials for nastysean after 5 drills (got %d)" % trials_cnt)
+		return
+	await _capture("gameplay_alpha06_dossier_return")
+	if _failed:
+		return
+
+	var hub: Node = await _return_to_hub_and_verify()
+	if hub == null:
+		return
+	hub.call("open_id_me_dossier", "telemetry")
+	await _wait_frames(4)
+	var prove_found: bool = false
+	var term: Node = hub.call("get_id_me_terminal")
+	if term != null:
+		prove_found = _has_label_containing(term, "PROVE COMBO") and _has_label_containing(term, "%d / 105" % GameState.get_total_trials_completed_count())
+	if not prove_found:
+		_fail("Id|Me telemetry missing 'PROVE COMBO' card with updated count (>= 5)")
+		return
+	await _capture("gameplay_alpha06_idme_trials")
+	if _failed:
+		return
+	hub.call("close_id_me_terminal")
+	await _wait_frames(3)
+	print("[LIVE_QA] Alpha 0.6 return to dossier & Id|Me PROVE COMBO OK (trials=%d)" % trials_cnt)
+
+func _has_label_containing(root_node: Node, needle: String) -> bool:
+	if root_node is Label and (root_node as Label).text.contains(needle):
+		return true
+	for child: Node in root_node.get_children():
+		if _has_label_containing(child, needle):
+			return true
+	return false

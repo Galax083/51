@@ -1,9 +1,7 @@
-**The Slaughter~out!? — Alpha 0.5.1 (`alpha-0.5.1`)** 🛠️
+**The Slaughter~out!? — Alpha 0.6 (`alpha-0.6`)** 📂
 
-- **Nuova Suite Live QA `--suite gameplay`:** 5 test E2E su Vulkan Forward+ (`arena01_bounds_bounce`, `ai_vs_props`, `alpha05_data_merge`, `tournament_4slot_multimatch`, `training04_mokujin_reset`).
-- **3 Bugfix reali (Bugfix Loop):**
-  - Fallback `BodyPivot` e pulizia `owner` per `mokujin_stage2.glb` (`3DForge`).
-  - Fix drift Mokujin (`0.38m` → `< 0.15m`) dopo reset della Stanza Allenamento `04`.
-  - Eliminato errore `Lambda capture at index 0 was freed` al cambio scena sostituendo `SceneTreeTimer`/lambda con `Tween` legati ai nodi VFX.
-- **Documentazione Tecnica consolidata:** aggiunti `docs/ARCHITECTURE.md`, `docs/ASSET_CATALOG.md` e `docs/QA_MATRIX.md`.
-- **QA:** 100% verde su controlli headless (`0` errori / `0` orfani) e Live QA Vulkan Forward+.
+- **Stanza Top Secret Bunker File:** nuova scena `TopSecretBunkerFile.tscn` collegata al varco `bunker_files` dell'Hub 3D — griglia 16 slot (7 fighter attivi con UID ufficiali + 9 `CLASSIFIED`), viewport 3D interattivo (yaw 360° / zoom), 3 tab schede e Lista 15 mosse con prompt dinamici `InputPromptManager`.
+- **Prova Rapida Combo (`TrainingComboDrill`):** avvio diretto dal fascicolo in Stanza Allenamento `04` con 5 tipologie drill (`base`, `guard_break`, `special_sp`, `jankie_link`, `substitution_l1`), setup automatico dummy/SP/JP e ritorno diretto `"Torna al Fascicolo"`.
+- **Input History Tape & Frame Data Bar:** HUD drill compatto con storico input (buffer 10/8 slot) e barra `Startup / Active / Recovery`.
+- **Tracciamento `PROVE COMBO` in `ID | ME`:** salvataggio atomico `combo_trials_completed` su `GameState` / `IdMeTerminalOverlay`.
+- **QA:** Headless (`0` errori / `0` orfani) e Live QA Vulkan Forward+ (`--suite full` `1280x720` + `--suite ui` `1920x1080,1920x1200`) **PASS**.

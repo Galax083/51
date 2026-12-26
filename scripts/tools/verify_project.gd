@@ -1580,6 +1580,82 @@ func _ready() -> void:
 		GameState.slug_uid = ""
 		GameState.profile_registered = prev_reg
 
+	# ── Alpha 0.6: TopSecretBunkerFile.tscn & persistenza combo_trials_completed ──
+	var saved_bunker_examined_a06: Array[String] = GameState.bunker_files_examined.duplicate()
+	var saved_dossier_state_a06: Dictionary = GameState.pending_dossier_state.duplicate(true)
+	var saved_trials_a06: Dictionary = GameState.combo_trials_completed.duplicate(true)
+	var saved_rank_a06: String = GameState.rank
+
+	var bf_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
+	_check(bf_ps != null, "Alpha 0.6: Scena caricata: TopSecretBunkerFile.tscn")
+	if bf_ps != null:
+		var bf_node: Node = bf_ps.instantiate()
+		add_child(bf_node)
+		var bf_inst: TopSecretBunkerFile = bf_node as TopSecretBunkerFile
+		var slots_ok: bool = bf_inst != null and TopSecretBunkerFile.ROSTER_SLOTS.size() == 16
+		var active_uids: Array[String] = []
+		var classified_cnt: int = 0
+		var active_cnt: int = 0
+		for slot_d: Dictionary in TopSecretBunkerFile.ROSTER_SLOTS:
+			if bool(slot_d.get("classified", false)):
+				classified_cnt += 1
+			else:
+				active_cnt += 1
+				active_uids.append(str(slot_d.get("uid", "")))
+		var expected_uids: Array[String] = [
+			"15120031570", "17120031570", "29040073754", "29040073757",
+			"16070030333", "16070060666", "08050097132",
+		]
+		var slot_grid: Node = bf_node.find_child("SlotGrid", true, false)
+		var grid_ok: bool = slot_grid != null and slot_grid.get_child_count() == 16
+		_check(
+			slots_ok and grid_ok and active_cnt == 7 and classified_cnt == 9 and active_uids == expected_uids,
+			"Alpha 0.6: TopSecretBunkerFile 16 slot (7 attivi + 9 CLASSIFIED) e UID canonici OK"
+		)
+
+		var yaw_ok: bool = false
+		var zoom_ok: bool = false
+		var tab3_ok: bool = false
+		if bf_inst != null:
+			var st0: Dictionary = bf_inst.get_preview_state()
+			var yaw0: float = float(st0.get("yaw_rad", 0.0))
+			bf_inst.rotate_preview_yaw(1.35)
+			var yaw1: float = float(bf_inst.get_preview_state().get("yaw_rad", yaw0))
+			bf_inst.rotate_preview_yaw(TAU)
+			var yaw2: float = float(bf_inst.get_preview_state().get("yaw_rad", yaw0))
+			yaw_ok = absf(wrapf(yaw1 - yaw0, -PI, PI) - 1.35) < 0.02 and absf(wrapf(yaw2 - yaw1, -PI, PI)) < 0.02
+
+			bf_inst.zoom_preview(-10.0)
+			var d_min: float = float(bf_inst.get_preview_state().get("cam_dist", 0.0))
+			bf_inst.zoom_preview(20.0)
+			var d_max: float = float(bf_inst.get_preview_state().get("cam_dist", 0.0))
+			zoom_ok = is_equal_approx(d_min, 2.1) and is_equal_approx(d_max, 4.6)
+
+			bf_inst.select_tab(2)
+			var st_tab3: Dictionary = bf_inst.get_preview_state()
+			tab3_ok = (
+				int(st_tab3.get("tab", -1)) == 2
+				and bf_inst.find_child("LaunchComboDrillBtn", true, false) != null
+				and bf_inst.find_child("MovesFooter", true, false) != null
+			)
+		_check(yaw_ok and zoom_ok, "Alpha 0.6: TopSecretBunkerFile rotazione yaw 360° e zoom clamp [2.1, 4.6] OK")
+		_check(tab3_ok, "Alpha 0.6: TopSecretBunkerFile Tab 3 (Lista 15 Mosse) costruita senza errori")
+		remove_child(bf_node)
+		bf_node.free()
+
+	# Check persistenza combo_trials_completed su GameState (con ripristino pulito)
+	GameState.mark_combo_trial_completed("nastysean", 0, "m01_base")
+	var trial_marked_ok: bool = (
+		GameState.is_combo_trial_completed("nastysean", 0, "m01_base")
+		and GameState.get_fighter_trials_completed_count("nastysean") >= 1
+	)
+	GameState.combo_trials_completed = saved_trials_a06
+	GameState.bunker_files_examined = saved_bunker_examined_a06
+	GameState.pending_dossier_state = saved_dossier_state_a06
+	GameState.rank = saved_rank_a06
+	GameState.save_progress()
+	_check(trial_marked_ok, "Alpha 0.6: Persistenza combo_trials_completed su GameState OK (ripristinata)")
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

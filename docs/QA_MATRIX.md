@@ -1,6 +1,6 @@
 # QA_MATRIX — The Slaughter~out!? (`Galax083/51`)
 
-Matrice di verifica automatizzata e regressioni per **Alpha 0.5.1** (`Godot 4.8`, renderer `Forward+`).
+Matrice di verifica automatizzata e regressioni per **Alpha 0.6** (`Godot 4.8`, renderer `Forward+`).
 
 ---
 
@@ -58,9 +58,15 @@ Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
 
 ---
 
-## 5. Gap Noti per `Alpha 0.6+`
+## 5. Copertura `Alpha 0.6`
+
+- **`verify_project.gd`:** 5 check su `TopSecretBunkerFile` + persistenza `combo_trials_completed`.
+- **`LiveQaRunner.gd`:** `ui_bunker_file` su 3 risoluzioni (`1280x720`, `1920x1080`, `1920x1200`) + `_gameplay_alpha06_dossier_and_drills` su 5 tipologie drill (`base`, `guard_break`, `special_sp`, `jankie_link`, `substitution_l1`), ritorno diretto al Fascicolo e persistenza su `ID | ME`.
+
+---
+
+## 6. Gap Noti per `Alpha 0.7+`
 
 - Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
-- Test Stanza **Top Secret Bunker File**, **Prova Rapida Combo** e **Input History Tape / Frame Data Bar** (in arrivo in `Alpha 0.6`).
 - Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
 - Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.

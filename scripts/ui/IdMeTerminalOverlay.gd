@@ -492,6 +492,13 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 		UiThemeFactory.COL_DANGER
 	))
 
+	var trials_done: int = GameState.get_total_trials_completed_count()
+	parent.add_child(_make_stat_tile(
+		"PROVE COMBO",
+		"%d / 105 COMPLETATE" % trials_done,
+		UiThemeFactory.COL_CYAN
+	))
+
 	# Bracket Tornei
 	var bracket_panel := PanelContainer.new()
 	bracket_panel.add_theme_stylebox_override(

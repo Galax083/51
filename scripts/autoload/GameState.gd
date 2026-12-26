@@ -101,6 +101,8 @@ var substitutions_total: int = 0
 var bunker_files_examined: Array[String] = []
 var training_combos_certified: Array[String] = []
 var evidence_collected: Array[String] = []
+var combo_trials_completed: Dictionary = {}
+var pending_dossier_state: Dictionary = {}
 
 # Configurazione scontro pendente per Antico Torneo Shadow Slug (roster Beta 7 slot)
 var pending_match: Dictionary = {
@@ -364,6 +366,25 @@ func _normalize_bracket_dict(raw: Variant) -> Dictionary:
 			out[k] = int(src[key_var])
 	return out
 
+func _normalize_combo_trials(raw: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not (raw is Dictionary):
+		return out
+	var src: Dictionary = raw as Dictionary
+	for fid_v: Variant in src.keys():
+		var fid: String = str(fid_v).strip_edges().to_lower()
+		if fid.is_empty():
+			continue
+		var val: Variant = src[fid_v]
+		if val is Array:
+			var arr: Array[String] = []
+			for item: Variant in (val as Array):
+				var entry: String = str(item).strip_edges()
+				if not entry.is_empty() and not arr.has(entry):
+					arr.append(entry)
+			out[fid] = arr
+	return out
+
 func _reset_profile_state() -> void:
 	slug_uid = ""
 	agent_tag = "AGENT-00"
@@ -401,6 +422,7 @@ func _reset_profile_state() -> void:
 	bunker_files_examined.clear()
 	training_combos_certified.clear()
 	evidence_collected.clear()
+	combo_trials_completed.clear()
 
 func get_profile_save_path(uid: String = "") -> String:
 	var target_uid: String = uid if not uid.is_empty() else slug_uid
@@ -566,6 +588,7 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	bunker_files_examined = _parse_string_array(d.get("bunker_files_examined", []))
 	training_combos_certified = _parse_string_array(d.get("training_combos_certified", []))
 	evidence_collected = _parse_string_array(d.get("evidence_collected", []))
+	combo_trials_completed = _normalize_combo_trials(d.get("combo_trials_completed", {}))
 
 func _load_progress_json(path: String) -> void:
 	var d: Dictionary = _read_json_dict_with_bak_recovery(path)
@@ -682,6 +705,7 @@ func _build_state_dict() -> Dictionary:
 		"bunker_files_examined": bunker_files_examined,
 		"training_combos_certified": training_combos_certified,
 		"evidence_collected": evidence_collected,
+		"combo_trials_completed": combo_trials_completed,
 	}
 
 func save_progress() -> Error:
@@ -897,6 +921,69 @@ func certify_training_combo(combo_id: String) -> void:
 		compute_investigator_rank()
 		save_progress()
 		profile_changed.emit()
+
+func _resolve_combo_trial_key(fighter_id: String, move_index: int, move_id: String = "") -> String:
+	var clean_id: String = move_id.strip_edges()
+	if not clean_id.is_empty():
+		return clean_id
+	if move_index >= 0:
+		var fd: FighterData = CombatDatabase.get_fighter_data(fighter_id)
+		if fd != null and move_index < fd.moves.size() and fd.moves[move_index] != null:
+			var resolved_id: String = fd.moves[move_index].move_id.strip_edges()
+			if not resolved_id.is_empty():
+				return resolved_id
+	return "idx_%d" % move_index
+
+func mark_combo_trial_completed(fighter_id: String, move_index: int, move_id: String = "") -> bool:
+	var fid: String = fighter_id.strip_edges().to_lower()
+	if fid.is_empty():
+		return false
+	var key: String = _resolve_combo_trial_key(fid, move_index, move_id)
+	var list: Array = []
+	var existing: Variant = combo_trials_completed.get(fid, null)
+	if existing is Array:
+		list = existing as Array
+	else:
+		combo_trials_completed[fid] = list
+	if list.has(key):
+		return false
+	list.append(key)
+	compute_investigator_rank()
+	save_progress()
+	profile_changed.emit()
+	return true
+
+func is_combo_trial_completed(fighter_id: String, move_index: int, move_id: String = "") -> bool:
+	var fid: String = fighter_id.strip_edges().to_lower()
+	if fid.is_empty() or not combo_trials_completed.has(fid):
+		return false
+	var existing: Variant = combo_trials_completed.get(fid, null)
+	if not (existing is Array):
+		return false
+	var list: Array = existing as Array
+	var key: String = _resolve_combo_trial_key(fid, move_index, move_id)
+	if list.has(key):
+		return true
+	if move_index >= 0 and list.has("idx_%d" % move_index):
+		return true
+	return false
+
+func get_fighter_trials_completed_count(fighter_id: String) -> int:
+	var fid: String = fighter_id.strip_edges().to_lower()
+	if fid.is_empty() or not combo_trials_completed.has(fid):
+		return 0
+	var existing: Variant = combo_trials_completed.get(fid, null)
+	if existing is Array:
+		return (existing as Array).size()
+	return 0
+
+func get_total_trials_completed_count() -> int:
+	var total: int = 0
+	for fid_v: Variant in combo_trials_completed.keys():
+		var existing: Variant = combo_trials_completed.get(fid_v, null)
+		if existing is Array:
+			total += (existing as Array).size()
+	return total
 
 func record_evidence(evidence_id: String) -> void:
 	if evidence_id.is_empty():
