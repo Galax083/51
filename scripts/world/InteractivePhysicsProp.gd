@@ -42,12 +42,13 @@ func setup(kind: String, pos: Vector3, scale_val: float = 1.0, start_sleeping: b
 			mass = 48.0
 			max_hp = 90.0
 			hp = 90.0
+			var ruin_scale := Vector3(0.45 * scale_val, 0.36 * scale_val, 0.38 * scale_val)
 			var bm := BoxShape3D.new()
-			bm.size = Vector3(2.4 * scale_val, 0.96 * scale_val, 0.58 * scale_val)
+			bm.size = Vector3(6.908 * ruin_scale.x, 8.16 * ruin_scale.y, 3.079 * ruin_scale.z)
 			col.shape = bm
-			col.position = Vector3(0, 0.48 * scale_val, 0)
-			model = CharacterModelBuilder.instantiate_prop("concrete_ruin", Vector3(0.45 * scale_val, 0.36 * scale_val, 0.38 * scale_val))
-			model.position = Vector3(0, -0.05, 0)
+			col.position = Vector3(0, bm.size.y * 0.5, 0)
+			model = CharacterModelBuilder.instantiate_prop("concrete_ruin", ruin_scale)
+			model.position = Vector3.ZERO
 		_: # crate
 			prop_kind = "crate"
 			mass = 18.0

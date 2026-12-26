@@ -1,0 +1,218 @@
+{
+  "version": "1.0",
+  "name": "concrete_ruin",
+  "seed": 5103,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 8.16,
+  "palette": {
+    "primary": "#6e7378",
+    "secondary": "#43474d",
+    "accent": "#5b554c",
+    "emissive": "#ff8822",
+    "metal": "#4a4e54"
+  },
+  "primaryMaterialPattern": "stone",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "stone": {
+      "pattern": "stone",
+      "baseColor": "#6e7378",
+      "secondaryColor": "#41454b",
+      "roughness": 0.88,
+      "metalness": 0.04,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.34,
+      "dirt": 0.38,
+      "normalStrength": 1.15,
+      "textureResolution": 256,
+      "tiling": [
+        2,
+        2
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": true,
+    "hasTailOrAntenna": true,
+    "hasBackpackOrWings": true,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "base_wall",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 7,
+        "height": 3.6,
+        "depth": 2.6,
+        "bevel": 0.12
+      },
+      "material": "stone",
+      "position": [
+        0,
+        1.8,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "pillar_left",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 2.2,
+        "height": 5.52,
+        "depth": 2.8,
+        "bevel": 0.12
+      },
+      "material": "stone",
+      "position": [
+        -2.3,
+        5.4,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "pillar_right",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 2,
+        "height": 3.4,
+        "depth": 2.4,
+        "bevel": 0.1
+      },
+      "material": "stone",
+      "position": [
+        2.2,
+        4.3,
+        -0.1
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "broken_slab",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 5.6,
+        "height": 0.85,
+        "depth": 3.04,
+        "bevel": 0.08
+      },
+      "material": "stone",
+      "position": [
+        -0.3,
+        3.85,
+        0.2
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        -5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rubble_a",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.5,
+        "height": 1.1,
+        "depth": 1.2,
+        "bevel": 0.08
+      },
+      "material": "stone",
+      "position": [
+        0.9,
+        0.55,
+        0.9
+      ],
+      "rotationDeg": [
+        0,
+        22,
+        8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 4000
+  }
+}

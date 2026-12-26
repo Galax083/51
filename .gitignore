@@ -12,3 +12,8 @@ Thumbs.db
 __pycache__/
 *.pyc
 
+# 3DForge staging & smoke tests
+assets/generated/_smoke_test/
+_drive_import/
+
+

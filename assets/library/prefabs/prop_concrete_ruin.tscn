@@ -5,10 +5,10 @@
 [ext_resource type="PackedScene" path="res://assets/models/props/concrete_ruin.glb" id="3_glb"]
 
 [sub_resource type="BoxShape3D" id="Shape_col"]
-size = Vector3(7.3692, 8.1811, 3.2000)
+size = Vector3(6.9080, 8.1600, 3.0790)
 
 [sub_resource type="BoxOccluder3D" id="Occ_box"]
-size = Vector3(5.8954, 6.5449, 2.5600)
+size = Vector3(5.5264, 6.5280, 2.4632)
 
 [node name="Prop_ConcreteRuin" type="StaticBody3D"]
 script = ExtResource("1_prefab")
@@ -18,9 +18,9 @@ visibility_range_end_m = 90.0
 [node name="Visual" parent="." instance=ExtResource("3_glb")]
 
 [node name="Collider" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5302, 4.0906, 0.0000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 4.0800, 0.0000)
 shape = SubResource("Shape_col")
 
 [node name="Occluder" type="OccluderInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5302, 4.0906, 0.0000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 4.0800, 0.0000)
 occluder = SubResource("Occ_box")

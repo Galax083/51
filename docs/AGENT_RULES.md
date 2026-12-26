@@ -26,6 +26,12 @@
 - Non toccare `project.godot`, `Autoload`, `InputMap`, `export_presets.cfg`, percorsi risorse o UID scene se non esplicitamente autorizzato dalla `Alpha 0.X` attiva; mai tracciare `.godot/` o `builds/` su Git.
 - A fine versione aggiorna `docs/HANDOFF.md` (max 28–30 righe), pusha su `origin/main` e chiudi invitando ad aprire una **nuova chat pulita**.
 
+## 4b. Pipeline 3D Unica (`3DForge`)
+- **`3DForge`** è l'unica pipeline 3D autorizzata (vietato Blender legacy o script `.glb` esterni).
+- Ciclo obbligatorio: `schema -> validate -> generate -> preview Contact Sheet PNG -> ispezione visiva -> export`.
+- Vincoli Godot 4.8: `Y-Up`, `-Z Forward`, `1u = 1m`, `minY = 0`, normal map OpenGL (`+Y` up), texture ORM condivisa, sidecar `.blueprint.json` obbligatorio accanto al `.glb`.
+- I commit Git devono essere **sempre separati** tra `51` e `3DForge`.
+
 ## 5. Pipeline Fine Versione (`Alpha 0.1 → Alpha 0.10`)
 1. Mini-audit prestazioni/pulizia (segnala eventuali residui Alta/Media/Bassa).
 2. **Doppia verifica headless obbligatoria** (dalla root del repo):

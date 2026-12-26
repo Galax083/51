@@ -17,3 +17,4 @@ globs: "**/*.gd, **/*.gdshader"
   2. Check sintassi mirato su ogni `.gd` modificato/creato: `~/tools/godot/godot --headless --path . --script res://<percorso>.gd --check-only 2>&1 | grep -E "SCRIPT ERROR|Parse Error"`
   3. Suite integrità progetto: `~/tools/godot/godot --headless --path . res://scenes/tools/verify_project.tscn` (**0 errori**, **0 nodi orfani**).
 - Tutti i controlli devono restituire zero errori prima di procedere al rilascio `python3 tools/release_sync.py --version 0.X --tag alpha-0.X --title "Alpha 0.X" --all --export-win`.
+- **Pipeline 3D (`3DForge`):** unica fonte autorizzata per nuovi `.glb` (`schema -> validate -> generate -> preview Contact Sheet PNG -> ispezione visiva -> export`). Vincoli: `Y-Up`, `-Z Forward`, `1u = 1m`, `minY = 0`, normal map OpenGL (`+Y` up), ORM packing, sidecar `.blueprint.json`. Commit sempre separati tra `51` e `3DForge`.

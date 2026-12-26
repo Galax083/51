@@ -1,0 +1,414 @@
+{
+  "version": "1.0",
+  "name": "wooden_crate",
+  "seed": 5102,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 1.18,
+  "palette": {
+    "primary": "#8a6239",
+    "secondary": "#5c3f22",
+    "accent": "#3e4247",
+    "emissive": "#ff8822",
+    "metal": "#4a4e54"
+  },
+  "primaryMaterialPattern": "wood",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "primary": {
+      "pattern": "wood",
+      "baseColor": "#8a6239",
+      "secondaryColor": "#593c1f",
+      "roughness": 0.84,
+      "metalness": 0.02,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.28,
+      "dirt": 0.3,
+      "normalStrength": 1,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "secondary": {
+      "pattern": "wood",
+      "baseColor": "#6a4828",
+      "secondaryColor": "#452e18",
+      "roughness": 0.88,
+      "metalness": 0.02,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.22,
+      "dirt": 0.34,
+      "normalStrength": 1,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": true,
+    "hasTailOrAntenna": true,
+    "hasBackpackOrWings": true,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "core_box",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.08,
+        "height": 1.08,
+        "depth": 1.1,
+        "bevel": 0.02
+      },
+      "material": "primary",
+      "position": [
+        0,
+        0.59,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rail_top_x",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.18,
+        "height": 0.1,
+        "depth": 0.08,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        0,
+        1.13,
+        0.54
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rail_top_xn",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.18,
+        "height": 0.1,
+        "depth": 0.08,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        0,
+        1.13,
+        -0.54
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rail_bot_x",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.18,
+        "height": 0.1,
+        "depth": 0.08,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        0,
+        0.05,
+        0.54
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rail_bot_xn",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.18,
+        "height": 0.1,
+        "depth": 0.08,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        0,
+        0.05,
+        -0.54
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rail_side_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.08,
+        "height": 0.1,
+        "depth": 1,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        -0.54,
+        1.13,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rail_side_r",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.08,
+        "height": 0.1,
+        "depth": 1,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        0.54,
+        1.13,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "corner_fl",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.1,
+        "height": 0.98,
+        "depth": 0.1,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        -0.54,
+        0.59,
+        0.55
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "corner_fr",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.1,
+        "height": 0.98,
+        "depth": 0.1,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        0.54,
+        0.59,
+        0.55
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "corner_bl",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.1,
+        "height": 0.98,
+        "depth": 0.1,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        -0.54,
+        0.59,
+        -0.55
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "corner_br",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.1,
+        "height": 0.98,
+        "depth": 0.1,
+        "bevel": 0.01
+      },
+      "material": "secondary",
+      "position": [
+        0.54,
+        0.59,
+        -0.55
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "convex",
+    "colliderSuffix": "-convcol",
+    "externalCollider": false,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}
