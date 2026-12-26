@@ -27,4 +27,5 @@ Ultimo controllo: `2026-12-26T16:21:00Z` · Root ID: `1ApyJP411PjAWKtHFEGKgENs2e
 | `06 Album, trofei...` & `~ SLAUGHTERHOUSE RESEARCH FILES` | `1n_Q0BGg_00U185TYKHddXYJSsFsMh9nX` · `1KnI_ncuuRUpLROpqI_s1KtIGxydlyKQg` | On-demand su **`Alpha 0.6`** |
 | `07 Impostazioni`, `~ Id\|me`, `📋 Info & Panoramica Generale` | `1Iy-4leABkcDFYD3DAKWxvV2tZgcY7LIT` · `1ES3Gh7TYZV756YPVjrSIL7BWmgnxqDZB` · `10eT_p9jnuPcGFwDWy8dPxPSnNict5GsuiAagbhi6lDM` | On-demand (se richiesto da task) |
 | `UrlDiscordUpdate.txt` | `1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p` | **SOLO `/tmp` runtime** (mai Git/chat) |
+| `AI_SYNC_BRIDGE` | `1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig` | **`READ/WRITE` (Ponte sync Gemini ↔ Antigravity)** |
 | `01 ~Nuovo Mondo`, `02 Story Mode`, `04/05 Minigame`, `~ SLUG BUNKER PROTOCOL`, `.smaltimento Ai` | `1JOmFJOutx8kujaApcLeMVcGBcJ-jfNnD` · `1Y1_0HGzfomzRVw4iPIg6ILyCEEDnaZxg` · `1f3OnFoFQ56p6kVncITGufHuG-hyInIr8` · `12hxOXzhjGm15Cx1sgeHHQSEq2JfFIcD9` · `1bwqVdJwJdk692_cHXv7YFMWcVuCvxOZC` · `1hhxx0Shi9y4Dnbm90lr1qM_rUnnIWghj` | **`NEVER`** (sigillati / scartati) |

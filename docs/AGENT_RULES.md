@@ -5,8 +5,9 @@
 - Non aprire `task_logs/`, `.godot/`, `builds/` né file binari senza richiesta esplicita.
 - **Delega subagenti (`GEMINI.md`):** non scrivere codice ripetitivo nella chat principale — delega gli script GDScript a `godot-coder` (`flash`) e JSON/CSV/`.tres`/piccoli tweak a `godot-fast` (`flash_lite`).
 
-## 2. Google Drive (`readonly`) & Coda Sequenziale `Alpha 0.*`
-- **Google Drive è rigorosamente `readonly`:** usato solo per consultare roadmap, design e asset. Non caricare mai codice, `HANDOFF.md`, `AGENT_RULES.md` o `.zip` su Drive.
+## 2. Google Drive (`readonly` + Ponte `AI_SYNC_BRIDGE`) & Coda Sequenziale `Alpha 0.*`
+- **Google Drive è rigorosamente `readonly`** su tutte le cartelle/file di roadmap, design e asset: non caricare mai codice, `HANDOFF.md`, `AGENT_RULES.md` o `.zip` su Drive.
+  - **Unica eccezione autorizzata (ponte sync):** il solo Google Doc `AI_SYNC_BRIDGE` può essere letto e aggiornato in-place da Antigravity (a fine sessione o su richiesta) per mantenere sincronizzati stato progetto e prompt operativi con Gemini.
 - **GitHub (`Galax083/51`) è l'unica fonte di verità** per codice, `docs/` e GitHub Releases.
 - **Unica coda operativa:** cartella Drive **`Preview/`** (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`) filtrata sui soli Google Docs `Bug e Miglioramenti Videogioco Alpha 0.*`.
   - Vietato scaricare file `.zip` da `Preview/`.
