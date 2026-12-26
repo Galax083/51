@@ -143,13 +143,16 @@ func _spawn_explosion(parent: Node, origin: Vector3) -> void:
 	ring.material_override = CharacterModelBuilder.make_pbr_mat(Color("#ffb833"), 0.15, 0.0, false, Color("#ff7b1c"), 5.5)
 	parent.add_child(ring)
 
-	var tw := parent.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(ball, "scale", Vector3(2.8, 2.8, 2.8), 0.34)
-	tw.tween_property(ring, "scale", Vector3(6.5, 0.4, 6.5), 0.45)
-	tw.tween_property(light, "light_energy", 0.0, 0.55)
-	tw.finished.connect(func():
-		if is_instance_valid(ball): ball.queue_free()
-		if is_instance_valid(ring): ring.queue_free()
-		if is_instance_valid(light): light.queue_free()
-	)
+	var tw_ball: Tween = ball.create_tween()
+	tw_ball.tween_property(ball, "scale", Vector3(2.8, 2.8, 2.8), 0.34)
+	tw_ball.tween_interval(0.21)
+	tw_ball.tween_callback(ball.queue_free)
+
+	var tw_ring: Tween = ring.create_tween()
+	tw_ring.tween_property(ring, "scale", Vector3(6.5, 0.4, 6.5), 0.45)
+	tw_ring.tween_interval(0.10)
+	tw_ring.tween_callback(ring.queue_free)
+
+	var tw_light: Tween = light.create_tween()
+	tw_light.tween_property(light, "light_energy", 0.0, 0.55)
+	tw_light.tween_callback(light.queue_free)

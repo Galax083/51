@@ -1,8 +1,9 @@
-**The Slaughter~out!? — Alpha 0.5 (`alpha-0.5`)** 🚀
+**The Slaughter~out!? — Alpha 0.5.1 (`alpha-0.5.1`)** 🛠️
 
-- **Pipeline `3DForge`:** aggiunti 18 nuovi asset 3D `.glb` (con sidecar `.blueprint.json`) per arene, Hub 3D, Stanza Allenamento, accessori e armi.
-- **Arena 01 — Parcheggio Slug:** ricostruita secondo canone (`15m x 10m`) con portone azzurro, tettoia con *ceiling bounce* pulito, fichi d'india, buca solo visiva, auto bianca e barricate.
-- **Arene 02–10 & Hub 3D:** nomi canonici (`02. WAITING ROOM`, `05. SALA D'ATTESA BUNKER`), landmark `3DForge`, terminale bunker FED nell'Hub e fix agli anelli runici piatti in `Owl Cave`.
-- **Stanza Allenamento 04:** aggiunti pedana e **Mokujin Infetto (2° Stadio)** come unico dummy immobile canonico.
-- **Canone Dati:** mossa 11 di DazZ `"Mossa firma"`, accessori `Trilly`, `Jeff` (`-15%` dreno trasformazione), `Goccia di Mare` e `Silvio come il gatto (Orologio)`. Zero regressioni su 7 fighter × 15 mosse (`105`).
-- **QA:** controlli headless (0 errori / 0 orfani) e Live QA Vulkan Forward+ verdi su `1280x720`, `1920x1080` e `1920x1200`.
+- **Nuova Suite Live QA `--suite gameplay`:** 5 test E2E su Vulkan Forward+ (`arena01_bounds_bounce`, `ai_vs_props`, `alpha05_data_merge`, `tournament_4slot_multimatch`, `training04_mokujin_reset`).
+- **3 Bugfix reali (Bugfix Loop):**
+  - Fallback `BodyPivot` e pulizia `owner` per `mokujin_stage2.glb` (`3DForge`).
+  - Fix drift Mokujin (`0.38m` → `< 0.15m`) dopo reset della Stanza Allenamento `04`.
+  - Eliminato errore `Lambda capture at index 0 was freed` al cambio scena sostituendo `SceneTreeTimer`/lambda con `Tween` legati ai nodi VFX.
+- **Documentazione Tecnica consolidata:** aggiunti `docs/ARCHITECTURE.md`, `docs/ASSET_CATALOG.md` e `docs/QA_MATRIX.md`.
+- **QA:** 100% verde su controlli headless (`0` errori / `0` orfani) e Live QA Vulkan Forward+.

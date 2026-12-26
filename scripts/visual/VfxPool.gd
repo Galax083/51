@@ -129,7 +129,7 @@ func spawn_decal(pos: Vector3, color: Color = Color(0.4, 0.0, 0.0), radius: floa
 	d.global_position = pos
 	d.modulate = color
 	d.visible = true
-	var tw := create_tween()
+	var tw: Tween = d.create_tween()
 	tw.tween_interval(lifetime)
-	tw.tween_callback(func() -> void: d.visible = false)
+	tw.tween_property(d, "visible", false, 0.0)
 	return d

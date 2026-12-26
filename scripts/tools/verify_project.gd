@@ -99,6 +99,14 @@ func _ready() -> void:
 		if rig:
 			rig.free()
 
+	# Regressione: mokujin (mokujin_stage2.glb 3DForge) deve avere BodyPivot e joints["body"] validi
+	var mokujin_rig: Node3D = CharacterModelBuilder.build_character("mokujin")
+	var mokujin_body_pivot: Node = mokujin_rig.find_child("BodyPivot", true, false) if mokujin_rig != null else null
+	var mokujin_joints: Dictionary = mokujin_rig.get_meta("joints", {}) if mokujin_rig != null else {}
+	_check(mokujin_rig != null and mokujin_body_pivot != null and mokujin_joints.get("body") != null, "Regressione mokujin: BodyPivot e joints[body] validi")
+	if mokujin_rig != null:
+		mokujin_rig.free()
+
 	# Audit biomeccanica animazioni su 12 stati
 	var test_rig := CharacterModelBuilder.build_character("manuelito")
 	var j: Dictionary = test_rig.get_meta("joints")

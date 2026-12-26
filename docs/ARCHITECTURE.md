@@ -1,0 +1,83 @@
+# Architettura — The Slaughter~out!? (`Galax083/51`)
+
+## 1. Panoramica & Stack
+
+- **Engine:** Godot 4.8 (`Forward Plus`, PBR)
+- **Versione progetto:** `Alpha 0.5` (`project.godot`)
+- **Risoluzione base:** `1280×720` (`canvas_items`, aspect `expand`)
+- **Convenzioni spaziali 3D:** `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`
+- **Pipeline 3D esclusiva:** `3DForge` (`C:\3DForge`) — normali OpenGL (`+Y` up), texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`), sidecar `.blueprint.json` obbligatorio per ogni `.glb`.
+
+---
+
+## 2. Albero del Progetto (essenziale)
+
+| Percorso | Contenuto principale |
+| :--- | :--- |
+| `scenes/hub/` | Scena principale `SlugBunkerHub.tscn` (Hub 3D + onboarding `ID Me`) |
+| `scenes/tournament/` | `tournament_arena.tscn` (Versus, Torneo, Stanza Allenamento 04) |
+| `scenes/title/` | Overlay `TitleScreen` |
+| `scenes/ui/` | Interfacce e terminali UI (es. `IdMeTerminalOverlay`) |
+| `scenes/open_world/`, `scenes/story/`, `scenes/tools/` | Scene ausiliarie e strumenti |
+| `scripts/autoload/` | Singleton globali (`GameDatabase`, `GameState`, `AudioManager`, `InputManager`, `SteamManager`) |
+| `scripts/core/` | `EventBus`, `TimeScaleManager`, utility e layer condivisi (`CollisionLayers`) |
+| `scripts/data/` | Definizioni dati e risorse |
+| `scripts/hub/` | Logica Hub 3D e routing (`HubSceneRouter.gd`) |
+| `scripts/tournament/` | Combat core (`FighterActor`, `FighterSimulation`, `CombatDatabase`, `FighterUtilityAI`, `TournamentBracket`, `TournamentMatch`, `ArenaBuilder`) |
+| `scripts/visual/` | Costruzione modelli e visual (`CharacterModelBuilder.gd`, ecc.) |
+| `scripts/title/`, `scripts/ui/`, `scripts/tools/` | Menu titolo, `InputPromptManager`, `LiveQaRunner` |
+| `resources/fighters/` | Schede lottatori (`*.tres`) |
+| `resources/input/`, `resources/ui/` | Configurazioni input e tema UI (`slaughter_theme.tres`) |
+| `assets/models/` | Modelli `.glb` e sidecar `.blueprint.json` (`accessories/`, `characters/`, `props/`, `weapons/`) |
+| `tools/` | Script esterni di automazione (es. `run_live_qa.py`) |
+| `docs/` | Documentazione tecnica (`ARCHITECTURE.md`, `ASSET_CATALOG.md`, `references/`) |
+
+---
+
+## 3. Autoload (`project.godot`)
+
+| Singleton | Script | Responsabilità |
+| :--- | :--- | :--- |
+| `EventBus` | `res://scripts/core/EventBus.gd` | Segnali globali disaccoppiati tra moduli |
+| `TimeScaleManager` | `res://scripts/core/TimeScaleManager.gd` | Controllo `Engine.time_scale` (hitstop, slow-mo, pausa) |
+| `GameDatabase` | `res://scripts/autoload/GameDatabase.gd` | Catalogo centralizzato di fighter, mosse, accessori e asset |
+| `GameState` | `res://scripts/autoload/GameState.gd` | Stato di sessione e salvataggio atomico v3 su `user://` |
+| `AudioManager` | `res://scripts/autoload/AudioManager.gd` | Gestione SFX, musica e bus audio |
+| `SteamManager` | `res://scripts/autoload/SteamManager.gd` | Integrazione Steam opzionale |
+| `InputManager` | `res://scripts/autoload/InputManager.gd` | Astrazione input multi-device (Tastiera/Mouse, Joypad, 2P locale) |
+| `InputPromptManager` | `res://scripts/ui/InputPromptManager.gd` | Glifi dinamici e prompt UI in base al dispositivo attivo |
+| `HubSceneRouter` | `res://scripts/hub/HubSceneRouter.gd` | Transizioni e routing pulito tra Hub, overlay e arene |
+| `LiveQaRunner` | `res://scripts/tools/LiveQaRunner.gd` | Runner in-engine per il ciclo automatizzato Live-First QA |
+
+### Moduli Core Congelati (Read-only)
+
+- **Combat (`1000 HP / SP / JP`):** `FighterActor`, `FighterSimulation`, `CombatDatabase`
+- **Roster & Mosse:** 7 fighter × 15 mosse (`105` totali)
+- **Arene:** 10 arene (`ArenaBuilder`)
+- **Torneo & Modalità:** Torneo `4/8/12/16` (`TournamentBracket`), 2P locale
+- **Accessori:** 21 accessori (`StatModifier`)
+- **IA:** Utility AI (`FighterUtilityAI`)
+- **Persistenza:** salvataggio v3 atomico (`GameState.gd`)
+- **Onboarding & Routing:** `IdMeTerminalOverlay.gd`, `HubSceneRouter.gd`
+
+---
+
+## 4. Flussi Core
+
+1. **Avvio e Onboarding:**
+   `SlugBunkerHub.tscn` (Hub 3D + terminale `ID Me`) → `HubSceneRouter` / `TitleScreen` overlay → `tournament_arena.tscn` (`TournamentMatch.gd` per Versus, Torneo o Stanza Allenamento 04) → ritorno pulito all'Hub.
+2. **Pipeline Input & Collisioni:**
+   Azioni unificate in `project.godot` (`move_*`, `jump`, `attack_light`, `attack_heavy`, `substitution`, `jankie_link`, `atk_1..4`, `interact`, `switch_*`), layer fisici centralizzati (`CollisionLayers`) e prompt aggiornati da `InputPromptManager`.
+3. **Ciclo Live-First QA:**
+   `tools/run_live_qa.py` avvia il gioco con sandbox isolata e dialoga con l'autoload `LiveQaRunner.gd`, salvando log/artefatti in `tmp/live_qa/`.
+
+---
+
+## 5. Percorsi Dati & Persistenza
+
+- `user://` — salvataggio v3 atomico gestito da `GameState.gd`
+- `user://live_qa_sandbox` — profilo isolato per test QA automatizzati
+- `res://resources/fighters/*.tres` — definizioni fighter
+- `res://assets/models/**` — modelli 3D e sidecar `.blueprint.json`
+- `tmp/live_qa/` — output temporanei QA (ignorato da Git)
+- `builds/` — export/build locali (ignorato da Git)

@@ -250,7 +250,7 @@ func _ready() -> void:
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
-		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.5)")
+		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.5.1)")
 
 	set_process(false)
 
@@ -941,7 +941,7 @@ func _build_hud() -> void:
 	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.5"
+	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.5.1"
 	tb_lbl.add_theme_font_size_override("font_size", 13)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)

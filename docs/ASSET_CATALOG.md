@@ -1,0 +1,58 @@
+# Catalogo Asset 3D — The Slaughter~out!? (`Galax083/51`)
+
+## 1. Pipeline 3D Obbligatoria (`3DForge`)
+
+L'unica pipeline autorizzata per creare o rigenerare modelli `.glb` è **`3DForge`** (`C:\3DForge`).
+
+1. `schema` (`npm run cli -- schema`)
+2. `validate` (`npm run cli -- validate <blueprint.json>`)
+3. `generate` (`npm run cli -- generate <blueprint.json|preset_id>`)
+4. `preview` (`npm run cli -- preview <blueprint.json|preset_id> --out <relative.png>`)
+5. **Ispezione visiva** del Contact Sheet PNG
+6. `export` (`npm run cli -- export <blueprint.json|preset_id> --out <relative.glb>`)
+
+**Vincoli Godot 4.8 (Forward+):**
+- Coordinate `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`.
+- Normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`).
+- Ogni `.glb` esportato deve mantenere il proprio sidecar **`.blueprint.json`** nella stessa cartella.
+- Personaggi/creature: 1 solo `SkinnedMesh` multi-gruppo, 1 sola `Skin`, `colliderMode: "none"`.
+
+---
+
+## 2. Tabella Completa Asset `3DForge` (21 modelli)
+
+I valori `Bounds (m)` riportano `targetHeightMeters` estratto dal rispettivo `.blueprint.json`.
+
+| Asset ID | Categoria | Percorso `.glb` | Sidecar `.blueprint.json` | Arena / Scena d'uso | Bounds (m) | Collider |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `goccia_di_mare` | `accessories` | `assets/models/accessories/goccia_di_mare.glb` (530 KB) | `assets/models/accessories/goccia_di_mare.blueprint.json` | `GameDatabase.gd` (accessori equipaggiabili) | 0.26 m H | — |
+| `jeff` | `accessories` | `assets/models/accessories/jeff.glb` (724 KB) | `assets/models/accessories/jeff.blueprint.json` | `GameDatabase.gd` (accessori equipaggiabili) | 0.30 m H | — |
+| `silvio_orologio` | `accessories` | `assets/models/accessories/silvio_orologio.glb` (802 KB) | `assets/models/accessories/silvio_orologio.blueprint.json` | `GameDatabase.gd` (accessori equipaggiabili) | 0.24 m H | — |
+| `trilly` | `accessories` | `assets/models/accessories/trilly.glb` (552 KB) | `assets/models/accessories/trilly.blueprint.json` | `GameDatabase.gd` (accessori equipaggiabili) | 0.28 m H | — |
+| `mokujin_stage2` | `characters` | `assets/models/characters/mokujin_stage2.glb` (1313 KB) | `assets/models/characters/mokujin_stage2.blueprint.json` | `CharacterModelBuilder.gd` (fighter / allenamento) | 1.88 m H | — |
+| `blue_drum` | `props` | `assets/models/props/blue_drum.glb` (818 KB) | `assets/models/props/blue_drum.blueprint.json` | Non referenziato (pronto per `ArenaBuilder` / Hub) | 0.96 m H | — |
+| `bunker_terminal_fed` | `props` | `assets/models/props/bunker_terminal_fed.glb` (977 KB) | `assets/models/props/bunker_terminal_fed.blueprint.json` | Non referenziato (pronto per Hub Bunker) | 1.88 m H | — |
+| `car_white_parked` | `props` | `assets/models/props/car_white_parked.glb` (1351 KB) | `assets/models/props/car_white_parked.blueprint.json` | Non referenziato (pronto per `ArenaBuilder` / esterni) | 1.48 m H | — |
+| `concrete_ruin` | `props` | `assets/models/props/concrete_ruin.glb` (341 KB) | `assets/models/props/concrete_ruin.blueprint.json` | Non referenziato (pronto per `ArenaBuilder`) | 8.16 m H | — |
+| `gravestone_monolith` | `props` | `assets/models/props/gravestone_monolith.glb` (647 KB) | `assets/models/props/gravestone_monolith.blueprint.json` | Non referenziato (pronto per `ArenaBuilder`) | 1.48 m H | — |
+| `green_chair` | `props` | `assets/models/props/green_chair.glb` (386 KB) | `assets/models/props/green_chair.blueprint.json` | Non referenziato (pronto per Hub / interni) | 0.84 m H | — |
+| `lodge_floor_lamp` | `props` | `assets/models/props/lodge_floor_lamp.glb` (546 KB) | `assets/models/props/lodge_floor_lamp.blueprint.json` | Non referenziato (pronto per Hub / interni) | 2.08 m H | — |
+| `mook_yan_jong` | `props` | `assets/models/props/mook_yan_jong.glb` (901 KB) | `assets/models/props/mook_yan_jong.blueprint.json` | Non referenziato (pronto per Stanza Allenamento 04) | 1.76 m H | — |
+| `oil_barrel` | `props` | `assets/models/props/oil_barrel.glb` (514 KB) | `assets/models/props/oil_barrel.blueprint.json` | Non referenziato (pronto per `ArenaBuilder` / Hub) | 1.14 m H | — |
+| `pallet_barricade` | `props` | `assets/models/props/pallet_barricade.glb` (788 KB) | `assets/models/props/pallet_barricade.blueprint.json` | Non referenziato (pronto per `ArenaBuilder`) | 1.18 m H | — |
+| `pedana_allenamento` | `props` | `assets/models/props/pedana_allenamento.glb` (684 KB) | `assets/models/props/pedana_allenamento.blueprint.json` | Non referenziato (pronto per Stanza Allenamento 04) | 0.18 m H | — |
+| `shrine_madonnina` | `props` | `assets/models/props/shrine_madonnina.glb` (1341 KB) | `assets/models/props/shrine_madonnina.blueprint.json` | Non referenziato (pronto per `ArenaBuilder` / esterni) | 2.85 m H | — |
+| `totem_pillar` | `props` | `assets/models/props/totem_pillar.glb` (958 KB) | `assets/models/props/totem_pillar.blueprint.json` | Non referenziato (pronto per `ArenaBuilder`) | 3.90 m H | — |
+| `wooden_crate` | `props` | `assets/models/props/wooden_crate.glb` (573 KB) | `assets/models/props/wooden_crate.blueprint.json` | Non referenziato (pronto per `ArenaBuilder` / Hub) | 1.18 m H | — |
+| `chainsaw_sawjer` | `weapons` | `assets/models/weapons/chainsaw_sawjer.glb` (779 KB) | `assets/models/weapons/chainsaw_sawjer.blueprint.json` | Non referenziato (arma `sonny_sawjer`) | 0.42 m H | — |
+| `katana_shadow` | `weapons` | `assets/models/weapons/katana_shadow.glb` (716 KB) | `assets/models/weapons/katana_shadow.blueprint.json` | Non referenziato (arma ninja / `bat_samurai`) | 1.15 m H | — |
+
+---
+
+## 3. Asset Legacy Residui (pre-`3DForge`)
+
+Modelli `.glb` senza sidecar `.blueprint.json` presenti in `assets/models/`, in attesa di migrazione futura a `3DForge`:
+
+- **`characters/` (10 file):** `aledez.glb`, `bat_samurai.glb`, `manuelito.glb`, `mokujin.glb`, `nastysean.glb`, `nastysean_streetwear.glb`, `sansqlv.glb`, `scarecrow_fighter.glb`, `sonny_sawjer.glb`, `vecchio_mihay.glb`
+- **`props/` (27 file):** `buggy.glb`, `bunker_console.glb`, `bunker_entrance.glb`, `bunker_hatch.glb`, `bunker_jukebox.glb`, `bunker_locker.glb`, `cyber_monolith.glb`, `dossier_folder.glb`, `fuel_barrel.glb`, `owl_statue.glb`, `park_bench.glb`, `pine_tree.glb`, `radio_beacon.glb`, `radio_tower.glb`, `rock_cluster.glb`, `ruined_pillar.glb`, `slaughter_citadel.glb`, `slaughterhouse_citadel.glb`, `stone_brazier.glb`, `street_lamp.glb`, `tournament_obelisk.glb`, `wood_crate.glb` *(+ eventuali duplicati/varianti legacy)*
+- **`weapons/` (6 file):** `bone_blade.glb`, `brass_knuckles.glb`, `occult_grimoire.glb`, `owl_staff.glb`, `plasma_pistol.glb`, `slaughter_scythe.glb`

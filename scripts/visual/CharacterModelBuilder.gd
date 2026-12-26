@@ -766,6 +766,12 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 	aura.distance_fade_length = 10.0
 	rig.add_child(aura)
 
+static func _clear_owner_matching(node: Node, target_owner: Node) -> void:
+	if node.owner == target_owner:
+		node.owner = null
+	for child: Node in node.get_children():
+		_clear_owner_matching(child, target_owner)
+
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	if char_id == "sansqlv_awakened":
 		var awakened_rig := build_character("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
@@ -789,6 +795,15 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		rig.name = "Fallback_" + char_id
 
 	rig.name = "Rig_" + char_id
+	if rig.find_child("BodyPivot", true, false) == null:
+		var body_pivot := Node3D.new()
+		body_pivot.name = "BodyPivot"
+		var existing_children: Array[Node] = rig.get_children()
+		for child: Node in existing_children:
+			_clear_owner_matching(child, rig)
+			rig.remove_child(child)
+			body_pivot.add_child(child)
+		rig.add_child(body_pivot)
 	var prof := GameDatabase.get_fighter_profile(char_id)
 	var rim_col: Color = prof.get("accent_color", Color("#66ff9e"))
 

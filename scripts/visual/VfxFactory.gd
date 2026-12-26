@@ -325,7 +325,6 @@ static func spawn_debris_chunks(
 		parent.add_child(rb)
 		rb.apply_central_impulse(Vector3(randf_range(-5.8, 5.8), randf_range(4.0, 8.4), randf_range(-5.8, 5.8) + z_bias))
 		rb.apply_torque_impulse(Vector3(randf_range(-6.5, 6.5), randf_range(-6.5, 6.5), randf_range(-6.5, 6.5)))
-		parent.get_tree().create_timer(lifetime).timeout.connect(func():
-			if is_instance_valid(rb):
-				rb.queue_free()
-		)
+		var tw: Tween = rb.create_tween()
+		tw.tween_interval(lifetime)
+		tw.tween_callback(rb.queue_free)

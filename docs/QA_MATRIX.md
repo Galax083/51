@@ -1,0 +1,66 @@
+# QA_MATRIX — The Slaughter~out!? (`Galax083/51`)
+
+Matrice di verifica automatizzata e regressioni per **Alpha 0.5.1** (`Godot 4.8`, renderer `Forward+`).
+
+---
+
+## 1. Suite Headless (`Godot 4.8`)
+
+| Verifica | Comando / Scena | Copertura |
+| :--- | :--- | :--- |
+| **Sintassi / Parse GDScript** | `godot --headless --check-only --quit` | Validazione sintassi e tipizzazione di tutti gli script GDScript. |
+| **Boot Pulito** | `godot --headless --quit` | Inizializzazione autoload, risorse globali e chiusura senza errori. |
+| **Verify Project** | `res://scenes/tools/verify_project.tscn` | Renderer `forward_plus`; **8 autoload** (zero `Node3D`); **7 shader**; **25 prop GLB**; **8 armi GLB**; **9 rig personaggi GLB**; audit biomeccanico **12 animazioni**; **7 fighter × 15 mosse = 105 mosse**; **10 arene** Batch A+B; Hub 3D `SlugBunkerHub` (**12 varchi**); `IdMeTerminalOverlay` v3 atomico + crash recovery `.bak`; `OBJECT_ORPHAN_NODE_COUNT == 0`. |
+
+---
+
+## 2. Suite Live QA Vulkan Forward+
+
+Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
+
+- **Sandbox isolata:** `user://live_qa_sandbox`
+- **Watchdog:** `STEP_TIMEOUT_SEC = 20.0`
+- **Sanity 3D:** rilevamento valori `NaN` e cadute fuori mappa (`y < -2.0`).
+- **Sanity UI:** rilevamento anomalie tramite marker `[LIVE_QA_UI_ISSUE]`.
+
+| Suite | Scopo | Risoluzioni Testate |
+| :--- | :--- | :--- |
+| `hub` | Navigazione Hub 3D `SlugBunkerHub`, varchi e interazioni principali | `1280x720` |
+| `ui` | Integrità layout, leggibilità, focus e overlay UI | `1280x720`, `1920x1080`, `1920x1200` |
+| `versus` | Flusso scontro 1v1 rapido, HUD e fine match | `1280x720` |
+| `tournament` | Progressione torneo e transizioni tra round/match | `1280x720` |
+| `training` | Stanza Allenamento `04`, dummy Mokujin e reset stato | `1280x720` |
+| `arenas` | Caricamento e sanity visiva delle 10 arene canoniche | `1280x720` |
+| `gameplay` | Asserzioni E2E meccaniche `Alpha 0.5.1` (vedi Sezione 3) | `1280x720` |
+| `full` | Esecuzione completa di tutte le suite Live QA | `1280x720` (full) + `1920x1080`, `1920x1200` (UI) |
+
+---
+
+## 3. Nuova Suite `--suite gameplay` (`Alpha 0.5.1`)
+
+| Test Case | Arena / Contesto | Asserzioni Principali |
+| :--- | :--- | :--- |
+| `gameplay_arena01_bounds_bounce` | `parcheggio_slug` (`15m × 10m`) | *Wall bounce* ai confini, *ceiling bounce* sotto `canopy_ceiling_zone`, attraversamento fluido di `GroundPotholeDecal` (solo visivo). |
+| `gameplay_ai_vs_props` | `parcheggio_slug`, `sala_attesa`, `owl_cave_arena`, `ny_piazza_centrale`, `ny_madonnina` (+ check rapido `silence_forest`, `ny_cimitero`) | Simulazione CPU vs CPU accelerata `2.5x`; controllo assenza stallo prolungato e validità inquadratura `MatchCamera`. |
+| `gameplay_alpha05_data_merge` | Database & loadout fighter | DazZ mossa 11 `"Mossa firma"`; `Jeff` `-15%` `transform_drain_mult` su `SansQlv (Risvegliato)` (`1.00 -> 0.85`); caricamento ed equipaggiamento pulito di `trilly`, `goccia_di_mare`, `orologio_fermo`, `jeff`. |
+| `gameplay_tournament_4slot_multimatch` | Torneo 4-slot | Esecuzione semifinale + finale; reset completo `HP=1000 / SP=0 / JP=0 / timer`; persistenza modificatori; `orphans 0->0`. |
+| `gameplay_training04_mokujin_reset` | Stanza Allenamento `04` | 2 cicli di raffica colpi + `reset_training_state()`; `drift < 0.15m`, `HP=1000`, stato finale `IDLE_MOVE`. |
+
+---
+
+## 4. Asserzioni di Regressione & Bugfix Loop (`Alpha 0.5.1`)
+
+| # | Bug Rilevato | Fix Applicato | Asserzione Permanente |
+| :--- | :--- | :--- | :--- |
+| **1** | `mokujin_stage2.glb` (`3DForge`) privo di nodo `BodyPivot` | Fallback automatico `BodyPivot` + pulizia `owner` in `scripts/visuals/CharacterModelBuilder.gd` | Check dedicato in `verify_project.gd`. |
+| **2** | Drift del dummy Mokujin (`0.38m`) dopo reset training | `_clear_training_spawn_zone()` + spawn `y=0.02` in `TournamentMatch.gd` | `drift < 0.15m` in `LiveQaRunner.gd` (`gameplay_training04_mokujin_reset`). |
+| **3** | `ERROR: Lambda capture at index 0 was freed` al cambio scena dopo VFX detriti | Sostituiti `SceneTreeTimer` / lambda con `Tween` legati ai nodi in `VfxFactory.gd`, `InteractivePhysicsProp.gd`, `VfxPool.gd` | Verifica log puliti al cambio scena in Live QA (`0` errori lambda). |
+
+---
+
+## 5. Gap Noti per `Alpha 0.6+`
+
+- Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
+- Test Stanza **Top Secret Bunker File**, **Prova Rapida Combo** e **Input History Tape / Frame Data Bar** (in arrivo in `Alpha 0.6`).
+- Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
+- Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.

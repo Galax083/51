@@ -993,8 +993,29 @@ func swap_training_fighter(is_dummy: bool, new_fighter_id: String) -> void:
 	_refresh_movelist_text()
 	reset_training_state()
 
+func _clear_training_spawn_zone() -> void:
+	if _arena_root == null:
+		return
+	var p1_spawn: Vector2 = Vector2(-2.8, 0.0)
+	var p2_spawn: Vector2 = Vector2(2.8, 0.0)
+	var radius_sq: float = 1.6 * 1.6
+	var nodes: Array[Node] = _arena_root.find_children("*", "RigidBody3D", true, false)
+	for node: Node in nodes:
+		var rb: RigidBody3D = node as RigidBody3D
+		if rb == null or not is_instance_valid(rb):
+			continue
+		var pos: Vector3 = rb.global_position
+		var pos_xz: Vector2 = Vector2(pos.x, pos.z)
+		if pos_xz.distance_squared_to(p1_spawn) <= radius_sq or pos_xz.distance_squared_to(p2_spawn) <= radius_sq:
+			rb.linear_velocity = Vector3.ZERO
+			rb.angular_velocity = Vector3.ZERO
+			pos.z = 3.6 if pos.z >= 0.0 else -3.6
+			rb.global_position = pos
+			rb.sleeping = true
+
 func reset_training_state() -> void:
 	_clear_dynamic_entities()
+	_clear_training_spawn_zone()
 	_p_combo_hits = 0
 	_p_combo_damage = 0.0
 	_p_combo_display_timer = 0.0
@@ -1006,8 +1027,8 @@ func reset_training_state() -> void:
 		_banner_lbl.visible = false
 	if _end_panel:
 		_end_panel.visible = false
-	_player_fighter.reset_for_round(Vector3(-2.8, 0.2, 0.0))
-	_enemy_fighter.reset_for_round(Vector3(2.8, 0.2, 0.0))
+	_player_fighter.reset_for_round(Vector3(-2.8, 0.02, 0.0))
+	_enemy_fighter.reset_for_round(Vector3(2.8, 0.02, 0.0))
 	_player_fighter.add_sp(_player_fighter.sim.max_sp)
 	_player_fighter.add_jp(_player_fighter.sim.max_jp)
 	_enemy_fighter.add_sp(_enemy_fighter.sim.max_sp)

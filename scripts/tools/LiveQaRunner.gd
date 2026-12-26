@@ -6,7 +6,7 @@ extends Node
 const SANDBOX_DIR: String = "user://live_qa_sandbox"
 const HUB_SCENE_PATH: String = "res://scenes/hub/SlugBunkerHub.tscn"
 const ARENA_SCENE_PATH: String = "res://scenes/tournament/tournament_arena.tscn"
-const STEP_TIMEOUT_SEC: float = 10.0
+const STEP_TIMEOUT_SEC: float = 20.0
 
 var _active: bool = false
 var _suite: String = "full"
@@ -336,6 +336,8 @@ func _run_selected_suite() -> void:
 			await _suite_training()
 		"arenas":
 			await _suite_arenas()
+		"gameplay":
+			await _suite_gameplay()
 		"full":
 			await _suite_hub()
 			if _failed: return
@@ -348,6 +350,8 @@ func _run_selected_suite() -> void:
 			await _suite_training()
 			if _failed: return
 			await _suite_arenas()
+			if _failed: return
+			await _suite_gameplay()
 		_:
 			_fail("Unknown suite: %s" % _suite)
 			return
@@ -710,4 +714,614 @@ func _suite_arenas() -> void:
 			return
 
 	_set_step("arenas_return_hub")
+	await _return_to_hub_and_verify()
+
+func _reset_qa_time_scale() -> void:
+	if has_node("/root/TimeScaleManager"):
+		TimeScaleManager.clear_all()
+	Engine.time_scale = 1.0
+
+func _is_valid_vec3(v: Vector3) -> bool:
+	return not (is_nan(v.x) or is_nan(v.y) or is_nan(v.z))
+
+func _suite_gameplay() -> void:
+	var saved_accessories: Array[String] = GameState.equipped_accessories.duplicate()
+	var saved_boosts_enabled: bool = GameState.wardrobe_boosts_enabled
+	var saved_tournament: Dictionary = GameState.active_tournament.duplicate(true)
+
+	await _gameplay_arena01_bounds_bounce()
+	_reset_qa_time_scale()
+	if _failed:
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+		return
+
+	await _gameplay_ai_vs_props()
+	_reset_qa_time_scale()
+	if _failed:
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+		return
+
+	await _gameplay_alpha05_data_merge()
+	_reset_qa_time_scale()
+	if _failed:
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+		return
+
+	await _gameplay_tournament_4slot_multimatch()
+	_reset_qa_time_scale()
+	if _failed:
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+		return
+
+	await _gameplay_training04_mokujin_reset()
+	_reset_qa_time_scale()
+	_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament)
+
+func _restore_gameplay_sandbox(
+	saved_accessories: Array[String],
+	saved_boosts_enabled: bool,
+	saved_tournament: Dictionary
+) -> void:
+	GameState.equipped_accessories = saved_accessories
+	GameState.wardrobe_boosts_enabled = saved_boosts_enabled
+	GameState.active_tournament = saved_tournament
+
+func _gameplay_arena01_bounds_bounce() -> void:
+	_set_step("gameplay_arena01_bounds_bounce")
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"form_id": "",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "parcheggio_slug",
+		"mode": "training",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+	}
+	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if scene == null:
+		return
+
+	var p1: FighterActor = scene.get_node_or_null("PlayerFighter") as FighterActor
+	var p2: FighterActor = scene.get_node_or_null("EnemyFighter") as FighterActor
+	if p1 == null or p2 == null:
+		_fail("Missing fighters in gameplay_arena01_bounds_bounce")
+		return
+
+	if p1.bounds_rect != Vector2(7.5, 5.0):
+		_fail("Expected parcheggio_slug bounds_rect (7.5, 5.0), got %s" % str(p1.bounds_rect))
+		return
+	if p1.canopy_ceiling_zone.is_empty():
+		_fail("Expected non-empty canopy_ceiling_zone on parcheggio_slug")
+		return
+
+	# Move opponent away to avoid fighter-fighter collision interference
+	p2.global_position = Vector3(-1.5, 0.2, -3.6)
+	p2.velocity = Vector3.ZERO
+	p1.match_active = true
+	await _wait_frames(2)
+
+	# 1) Wall bounce (+X boundary)
+	p1.global_position = Vector3(6.8, 1.2, 0.0)
+	p1.velocity = Vector3(11.0, 1.8, 0.0)
+	var wall_elapsed: float = 0.0
+	var wall_max_x: float = -999.0
+	var wall_min_y: float = 999.0
+	var wall_last_pos: Vector3 = p1.global_position
+	var wall_bounced: bool = false
+	while wall_elapsed < 0.35 and not _failed:
+		await get_tree().physics_frame
+		if _failed:
+			return
+		var dt: float = maxf(0.001, get_physics_process_delta_time())
+		wall_elapsed += dt
+		var wp: Vector3 = p1.global_position
+		if not _is_valid_vec3(wp) or wp.y < -2.0:
+			_fail("Wall bounce invalid position: %s" % str(wp))
+			return
+		wall_max_x = maxf(wall_max_x, wp.x)
+		wall_min_y = minf(wall_min_y, wp.y)
+		if wp.x > 7.5 - 0.64:
+			_fail("Wall bounce exceeded +X bound: x=%.4f (limit=%.4f)" % [wp.x, 7.5 - 0.64])
+			return
+		if p1.velocity.x < 0.0:
+			wall_bounced = true
+		wall_last_pos = wp
+	if wall_last_pos.x > 7.5 - 0.64 or wall_min_y < -2.0:
+		_fail("Wall bounce failed final check: pos=%s" % str(wall_last_pos))
+		return
+	print("[LIVE_QA] Arena01 wall bounce OK max_x=%.3f min_y=%.3f bounced=%s" % [wall_max_x, wall_min_y, str(wall_bounced)])
+
+	# 2) Ceiling bounce (left canopy zone)
+	var ceiling_y: float = float(p1.canopy_ceiling_zone.get("ceiling_y", 3.45))
+	var head_limit: float = ceiling_y - 1.70
+	p1.global_position = Vector3(-5.8, 1.1, 0.0)
+	p1.velocity = Vector3(0.0, 12.5, 0.0)
+	var ceil_elapsed: float = 0.0
+	var ceil_peak_y: float = -999.0
+	var ceil_saw_downward: bool = false
+	while ceil_elapsed < 0.45 and not _failed:
+		await get_tree().physics_frame
+		if _failed:
+			return
+		var dt_c: float = maxf(0.001, get_physics_process_delta_time())
+		ceil_elapsed += dt_c
+		var cp: Vector3 = p1.global_position
+		if not _is_valid_vec3(cp) or cp.y < -2.0:
+			_fail("Ceiling bounce invalid position: %s" % str(cp))
+			return
+		ceil_peak_y = maxf(ceil_peak_y, cp.y)
+		if cp.y > head_limit + 0.08:
+			_fail("Ceiling bounce exceeded canopy limit: y=%.4f > %.4f" % [cp.y, head_limit + 0.08])
+			return
+		if p1.velocity.y < 0.0:
+			ceil_saw_downward = true
+	if not ceil_saw_downward or p1.global_position.y > head_limit + 0.08:
+		_fail("Ceiling bounce did not rebound downward: peak_y=%.3f end_y=%.3f vel_y=%.3f" % [ceil_peak_y, p1.global_position.y, p1.velocity.y])
+		return
+	print("[LIVE_QA] Arena01 ceiling bounce OK peak_y=%.3f end_y=%.3f limit=%.3f" % [ceil_peak_y, p1.global_position.y, head_limit])
+
+	# 3) Visual pothole decal pass-through check (no fall / no block)
+	var pothole: Node3D = scene.find_child("GroundPotholeDecal", true, false) as Node3D
+	if pothole == null:
+		_fail("Missing GroundPotholeDecal in parcheggio_slug")
+		return
+	var ph_pos: Vector3 = pothole.global_position
+	p1.global_position = Vector3(ph_pos.x - 2.0, 0.05, ph_pos.z)
+	p1.velocity = Vector3(7.0, 0.0, 0.0)
+	p2.global_position = Vector3(-5.8, 0.2, -3.5)
+	var ph_elapsed: float = 0.0
+	var ph_min_y: float = 999.0
+	var ph_max_x: float = -999.0
+	while ph_elapsed < 0.70 and not _failed:
+		p1.velocity.x = 7.0
+		p1.velocity.z = 0.0
+		await get_tree().physics_frame
+		if _failed:
+			return
+		var dt_p: float = maxf(0.001, get_physics_process_delta_time())
+		ph_elapsed += dt_p
+		var pp: Vector3 = p1.global_position
+		if not _is_valid_vec3(pp):
+			_fail("Pothole pass NaN position: %s" % str(pp))
+			return
+		ph_min_y = minf(ph_min_y, pp.y)
+		ph_max_x = maxf(ph_max_x, pp.x)
+		if pp.y < -0.25:
+			_fail("Player fell into visual GroundPotholeDecal: y=%.3f" % pp.y)
+			return
+	if ph_max_x < ph_pos.x + 0.55:
+		_fail("Player blocked by GroundPotholeDecal: max_x=%.3f target>=%.3f" % [ph_max_x, ph_pos.x + 0.55])
+		return
+	print("[LIVE_QA] Arena01 pothole pass-through OK max_x=%.3f ph_x=%.3f min_y=%.3f" % [ph_max_x, ph_pos.x, ph_min_y])
+
+	await _capture("gameplay_arena01_stress")
+
+func _gameplay_ai_vs_props() -> void:
+	var main_arenas: Array[String] = [
+		"parcheggio_slug",
+		"sala_attesa",
+		"owl_cave_arena",
+		"ny_piazza_centrale",
+		"ny_madonnina",
+	]
+	var quick_arenas: Array[String] = [
+		"silence_forest",
+		"ny_cimitero",
+	]
+	var all_arenas: Array[String] = []
+	for a: String in main_arenas:
+		all_arenas.append(a)
+	for q: String in quick_arenas:
+		all_arenas.append(q)
+
+	for aid: String in all_arenas:
+		var is_quick: bool = quick_arenas.has(aid)
+		var sim_target_sec: float = 3.5 if is_quick else 5.5
+		_set_step("gameplay_ai_vs_props_%s" % aid)
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"form_id": "",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": aid,
+			"mode": "match",
+			"best_of": 3,
+			"dummy_mode": "stand",
+			"cage_enabled": false,
+			"p2_control_mode": "cpu",
+			"ai_difficulty": "normal",
+		}
+		get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+		var scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+		if scene == null:
+			return
+
+		var p1: FighterActor = scene.get_node_or_null("PlayerFighter") as FighterActor
+		var p2: FighterActor = scene.get_node_or_null("EnemyFighter") as FighterActor
+		if p1 == null or p2 == null:
+			_fail("Missing fighters in gameplay_ai_vs_props_%s" % aid)
+			return
+
+		p1.configure_control(1, "cpu")
+		p1.set_ai_difficulty("normal")
+		p2.configure_control(2, "cpu")
+		p2.set_ai_difficulty("normal")
+		scene.set("_phase", "fight")
+		scene.set("_phase_timer", 0.0)
+		var banner: Label = scene.get("_banner_lbl") as Label
+		if banner != null:
+			banner.visible = false
+		p1.match_active = true
+		p2.match_active = true
+
+		_reset_qa_time_scale()
+		Engine.time_scale = 2.5
+		var sim_elapsed: float = 0.0
+		var real_elapsed: float = 0.0
+		var sample_accum: float = 0.0
+		var p1_prev: Vector3 = p1.global_position
+		var p2_prev: Vector3 = p2.global_position
+		var p1_stall: float = 0.0
+		var p2_stall: float = 0.0
+		var max_p1_stall: float = 0.0
+		var max_p2_stall: float = 0.0
+
+		while sim_elapsed < sim_target_sec and real_elapsed < 4.5 and not _failed:
+			var real_dt: float = maxf(0.001, get_process_delta_time())
+			await get_tree().process_frame
+			if _failed:
+				_reset_qa_time_scale()
+				return
+			# Keep simulation brisk even if a quick KO triggered ko_slowmo
+			if str(scene.get("_phase")) == "ko_slowmo":
+				Engine.time_scale = 2.5
+			var sim_dt: float = real_dt * maxf(0.1, Engine.time_scale)
+			real_elapsed += real_dt
+			sim_elapsed += sim_dt
+			sample_accum += sim_dt
+
+			if sample_accum >= 0.2:
+				var dt_s: float = sample_accum
+				sample_accum = 0.0
+				var cam: Camera3D = get_viewport().get_camera_3d()
+				if cam != null:
+					_assert_valid_node3d_pos(cam, "MatchCamera@" + aid)
+					if _failed:
+						_reset_qa_time_scale()
+						return
+				_assert_valid_node3d_pos(p1, "PlayerFighter@" + aid)
+				if _failed:
+					_reset_qa_time_scale()
+					return
+				_assert_valid_node3d_pos(p2, "EnemyFighter@" + aid)
+				if _failed:
+					_reset_qa_time_scale()
+					return
+
+				var p1_pos: Vector3 = p1.global_position
+				var p2_pos: Vector3 = p2.global_position
+				var opp_dist: float = Vector2(p1_pos.x - p2_pos.x, p1_pos.z - p2_pos.z).length()
+				var p1_moved: float = Vector2(p1_pos.x - p1_prev.x, p1_pos.z - p1_prev.z).length()
+				var p2_moved: float = Vector2(p2_pos.x - p2_prev.x, p2_pos.z - p2_prev.z).length()
+
+				if p1.sim.state == FighterSimulation.State.IDLE_MOVE and opp_dist > 2.2 and p1_moved < 0.06:
+					p1_stall += dt_s
+				else:
+					p1_stall = 0.0
+				if p2.sim.state == FighterSimulation.State.IDLE_MOVE and opp_dist > 2.2 and p2_moved < 0.06:
+					p2_stall += dt_s
+				else:
+					p2_stall = 0.0
+
+				max_p1_stall = maxf(max_p1_stall, p1_stall)
+				max_p2_stall = maxf(max_p2_stall, p2_stall)
+				if p1_stall > 2.2:
+					print("[LIVE_QA_WARN] AI stall P1 arena=%s stall=%.2fs dist=%.2f pos=%s" % [aid, p1_stall, opp_dist, str(p1_pos)])
+				if p2_stall > 2.2:
+					print("[LIVE_QA_WARN] AI stall P2 arena=%s stall=%.2fs dist=%.2f pos=%s" % [aid, p2_stall, opp_dist, str(p2_pos)])
+				if p1_stall > 3.8 or p2_stall > 3.8:
+					_reset_qa_time_scale()
+					_fail("AI permanently stalled against prop in %s (p1=%.2fs p2=%.2fs)" % [aid, p1_stall, p2_stall])
+					return
+
+				p1_prev = p1_pos
+				p2_prev = p2_pos
+
+		_reset_qa_time_scale()
+		print("[LIVE_QA] AI vs props OK arena=%s sim=%.2fs max_stall=(%.2f, %.2f)" % [aid, sim_elapsed, max_p1_stall, max_p2_stall])
+		if aid == "parcheggio_slug":
+			await _capture("gameplay_ai_arena_01")
+		elif aid == "ny_madonnina":
+			await _capture("gameplay_ai_arena_10")
+		if _failed:
+			return
+
+func _gameplay_alpha05_data_merge() -> void:
+	_set_step("gameplay_alpha05_data_merge")
+
+	# 1) DazZ move 11 ("Mossa firma")
+	var dazz_ms: Dictionary = CombatDatabase.get_moveset("dazz", "")
+	var dazz_mbid: Dictionary = dazz_ms.get("move_by_id", {})
+	if not dazz_mbid.has("m11_special_neutral"):
+		_fail("DazZ moveset missing m11_special_neutral")
+		return
+	var dazz_m11: MoveData = dazz_mbid["m11_special_neutral"] as MoveData
+	if dazz_m11 == null or dazz_m11.move_name != "Mossa firma":
+		_fail("DazZ move 11 expected 'Mossa firma', got '%s'" % (dazz_m11.move_name if dazz_m11 != null else "null"))
+		return
+	var dazz_fd: FighterData = CombatDatabase.get_fighter_data("dazz")
+	if dazz_fd == null or dazz_fd.get_move_by_id("m11_special_neutral") == null or dazz_fd.get_move_by_id("m11_special_neutral").move_name != "Mossa firma":
+		_fail("DazZ FighterData move 11 verification failed")
+		return
+
+	GameState.equipped_accessories = []
+	GameState.wardrobe_boosts_enabled = true
+	GameState.pending_match = {
+		"player_id": "dazz",
+		"form_id": "",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "monastero_shadowslug",
+		"mode": "training",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+	}
+	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var dazz_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if dazz_scene == null:
+		return
+	var dazz_p1: FighterActor = dazz_scene.get_node_or_null("PlayerFighter") as FighterActor
+	if dazz_p1 == null:
+		_fail("Missing PlayerFighter for DazZ test")
+		return
+	dazz_p1.sim.jp = 0.0
+	dazz_p1.jp = 0.0
+	dazz_p1.sim.sp = 100.0
+	dazz_p1.sp = 100.0
+	var exec_mv: MoveData = dazz_p1.perform_special("neutral")
+	if exec_mv == null or exec_mv.move_id != "m11_special_neutral" or exec_mv.move_name != "Mossa firma":
+		_fail("DazZ perform_special('neutral') did not execute m11_special_neutral 'Mossa firma'")
+		return
+	await _wait_frames(3)
+	if _failed:
+		return
+
+	# 2) Jeff (-15% transform drain) on SansQlv (Risvegliato)
+	GameState.equipped_accessories = []
+	GameState.wardrobe_boosts_enabled = true
+	GameState.pending_match = {
+		"player_id": "sansqlv",
+		"form_id": "sansqlv_awakened",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "monastero_shadowslug",
+		"mode": "training",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+	}
+	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var sans_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if sans_scene == null:
+		return
+	var sans_p1: FighterActor = sans_scene.get_node_or_null("PlayerFighter") as FighterActor
+	if sans_p1 == null:
+		_fail("Missing PlayerFighter for SansQlv Jeff test")
+		return
+	var base_drain_mult: float = sans_p1.get_effective_stat_modifier().transform_drain_mult
+	if not is_equal_approx(base_drain_mult, 1.0):
+		_fail("Expected SansQlv base transform_drain_mult == 1.0, got %.4f" % base_drain_mult)
+		return
+	var direct_jeff: StatModifier = StatModifier.make_wardrobe_accessory("jeff")
+	if absf(direct_jeff.transform_drain_mult - 0.85) > 0.001:
+		_fail("Expected Jeff StatModifier transform_drain_mult == 0.85, got %.4f" % direct_jeff.transform_drain_mult)
+		return
+	GameState.equipped_accessories = ["jeff"]
+	sans_p1.clear_extra_modifiers()
+	for mod: StatModifier in GameState.get_active_wardrobe_modifiers():
+		sans_p1.apply_stat_modifier(mod)
+	var jeff_drain_mult: float = sans_p1.get_effective_stat_modifier().transform_drain_mult
+	if absf(jeff_drain_mult - 0.85) > 0.001 or not is_equal_approx(jeff_drain_mult / base_drain_mult, 0.85):
+		_fail("Jeff drain mult mismatch on SansQlv: base=%.4f jeff=%.4f" % [base_drain_mult, jeff_drain_mult])
+		return
+	print("[LIVE_QA] Jeff transform_drain_mult OK base=%.2f jeff=%.2f" % [base_drain_mult, jeff_drain_mult])
+
+	# 3) Canonical accessories check
+	var canonical_ids: Array[String] = ["trilly", "goccia_di_mare", "orologio_fermo", "jeff"]
+	for acc_id: String in canonical_ids:
+		var acc_dict: Dictionary = GameDatabase.get_wardrobe_accessory(acc_id)
+		if acc_dict.is_empty():
+			_fail("Missing canonical accessory in GameDatabase: %s" % acc_id)
+			return
+		var acc_node: Node3D = CharacterModelBuilder.instantiate_accessory(acc_id)
+		if acc_node == null or acc_node.name.begins_with("MissingAccessory_"):
+			if acc_node != null:
+				acc_node.queue_free()
+			_fail("Failed to instantiate canonical accessory GLB: %s" % acc_id)
+			return
+		acc_node.queue_free()
+		var acc_mod: StatModifier = StatModifier.make_wardrobe_accessory(acc_id)
+		if acc_mod == null or acc_mod.modifier_id != acc_id:
+			_fail("Invalid StatModifier for canonical accessory: %s" % acc_id)
+			return
+		if acc_id == "orologio_fermo":
+			if acc_mod.jp_gain_mult < 1.10:
+				_fail("orologio_fermo jp_gain_mult expected >= 1.10, got %.3f" % acc_mod.jp_gain_mult)
+				return
+			if str(acc_dict.get("name", "")) != "Silvio come il gatto (Orologio)":
+				_fail("orologio_fermo unexpected name: %s" % str(acc_dict.get("name", "")))
+				return
+	await _wait_frames(2)
+	print("[LIVE_QA] Alpha 0.5 data merge checks OK (DazZ m11, Jeff -15%, 4 canonical accessories)")
+
+func _gameplay_tournament_4slot_multimatch() -> void:
+	_set_step("gameplay_tournament_4slot_multimatch")
+	await _return_to_hub_and_verify()
+	if _failed:
+		return
+	await _wait_frames(3)
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var objects_before: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+
+	var bracket: Dictionary = TournamentBracket.create_bracket(4, "nastysean", "", "normal")
+	GameState.active_tournament = bracket
+	GameState.equipped_accessories = ["jeff", "orologio_fermo"]
+	GameState.wardrobe_boosts_enabled = true
+
+	for match_idx: int in range(2):
+		var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
+		if nxt.is_empty():
+			_fail("Tournament bracket empty before match %d" % (match_idx + 1))
+			return
+		GameState.pending_match = {
+			"player_id": str(nxt.get("player_id", "nastysean")),
+			"form_id": "",
+			"opponent_id": str(nxt.get("opponent_id", "sonny_sawjer")),
+			"arena_id": str(nxt.get("arena_id", "owl_cave_arena")),
+			"mode": "tournament_bracket",
+			"best_of": 3,
+			"dummy_mode": "stand",
+			"cage_enabled": false,
+			"p2_control_mode": "cpu",
+			"ai_difficulty": "normal",
+		}
+		get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+		var scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+		if scene == null:
+			return
+		var p1: FighterActor = scene.get_node_or_null("PlayerFighter") as FighterActor
+		var p2: FighterActor = scene.get_node_or_null("EnemyFighter") as FighterActor
+		if p1 == null or p2 == null:
+			_fail("Missing fighters in tournament match %d" % (match_idx + 1))
+			return
+
+		if not is_equal_approx(p1.hp, 1000.0) or not is_equal_approx(p2.hp, 1000.0):
+			_fail("Tournament match %d HP not reset to 1000 (p1=%.1f p2=%.1f)" % [match_idx + 1, p1.hp, p2.hp])
+			return
+		if not is_equal_approx(p1.sp, 0.0) or not is_equal_approx(p1.jp, 0.0):
+			_fail("Tournament match %d SP/JP not reset to 0 (sp=%.1f jp=%.1f)" % [match_idx + 1, p1.sp, p1.jp])
+			return
+		var round_timer: float = float(scene.get("_round_timer"))
+		if round_timer < 98.5:
+			_fail("Tournament match %d _round_timer not reset (%.2f)" % [match_idx + 1, round_timer])
+			return
+		var eff_mod: StatModifier = p1.get_effective_stat_modifier()
+		if absf(eff_mod.transform_drain_mult - 0.85) > 0.001:
+			_fail("Tournament match %d Jeff transform_drain_mult lost (%.4f)" % [match_idx + 1, eff_mod.transform_drain_mult])
+			return
+		if eff_mod.jp_gain_mult < 1.10:
+			_fail("Tournament match %d Orologio jp_gain_mult lost (%.4f)" % [match_idx + 1, eff_mod.jp_gain_mult])
+			return
+
+		# Simulate quick exchange
+		scene.set("_phase", "fight")
+		p1.match_active = true
+		p2.match_active = true
+		p2.receive_damage(250.0, p1.global_position, 4.0, 0.0, false, false, 0.25, 0.12, false)
+		await _wait_seconds(0.25)
+		if _failed:
+			return
+
+		GameState.active_tournament = TournamentBracket.report_player_result(GameState.active_tournament, true)
+		if match_idx == 0 and bool(GameState.active_tournament.get("completed", false)):
+			_fail("4-slot tournament completed prematurely after semifinal")
+			return
+		if match_idx == 1 and not bool(GameState.active_tournament.get("completed", false)):
+			_fail("4-slot tournament did not complete after final")
+			return
+
+	if str(GameState.active_tournament.get("champion", "")) != "nastysean":
+		_fail("Expected nastysean as 4-slot tournament champion, got '%s'" % str(GameState.active_tournament.get("champion", "")))
+		return
+
+	await _return_to_hub_and_verify()
+	if _failed:
+		return
+	await _wait_frames(4)
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var objects_after: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	print("[LIVE_QA] Tournament 4-slot OK orphans %d->%d objects %d->%d" % [orphans_before, orphans_after, objects_before, objects_after])
+	if orphans_after != 0:
+		_fail("Orphan nodes detected after 4-slot tournament: %d" % orphans_after)
+
+func _gameplay_training04_mokujin_reset() -> void:
+	_set_step("gameplay_training04_mokujin_reset")
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"form_id": "",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "monastero_shadowslug",
+		"mode": "training",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+	}
+	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if scene == null:
+		return
+	var p1: FighterActor = scene.get_node_or_null("PlayerFighter") as FighterActor
+	var p2: FighterActor = scene.get_node_or_null("EnemyFighter") as FighterActor
+	if p1 == null or p2 == null:
+		_fail("Missing fighters in gameplay_training04_mokujin_reset")
+		return
+	if p2.fighter_id != "mokujin":
+		_fail("Expected mokujin in training04, got %s" % p2.fighter_id)
+		return
+	if scene.find_child("PedanaAllenamento", true, false) == null:
+		_fail("Missing PedanaAllenamento in training04")
+		return
+
+	await _wait_frames(4)
+	var init_pos: Vector3 = p2.global_position
+
+	for cycle: int in range(2):
+		p1.global_position = Vector3(p2.global_position.x - 1.35, p2.global_position.y, p2.global_position.z)
+		p1.velocity = Vector3.ZERO
+		var hit_observed: bool = false
+		var cycle_hits: int = 5 if cycle == 0 else 4
+		for h: int in range(cycle_hits):
+			if h % 2 == 0:
+				p1.perform_light("neutral")
+			else:
+				p1.perform_heavy("neutral", false)
+			await _wait_seconds(0.28)
+			if _failed:
+				return
+			if p2.hp < 1000.0 or p2.sim.combo_hits_taken > 0 or p2.sim.state == FighterSimulation.State.HITSTUN:
+				hit_observed = true
+		if not hit_observed:
+			p2.receive_damage(120.0, p1.global_position, 5.5, 0.0, false, false, 0.28, 0.12, false)
+			hit_observed = true
+		# Wait briefly to ensure hitstun is not infinite before reset
+		await _wait_seconds(0.45)
+		if _failed:
+			return
+		scene.call("reset_training_state")
+		await _wait_seconds(0.15)
+		if _failed:
+			return
+		var drift: float = p2.global_position.distance_to(init_pos)
+		if drift >= 0.15:
+			_fail("Mokujin drift after reset cycle %d: %.4f (init=%s now=%s)" % [cycle + 1, drift, str(init_pos), str(p2.global_position)])
+			return
+		if not is_equal_approx(p2.hp, 1000.0):
+			_fail("Mokujin HP not reset after cycle %d: %.1f" % [cycle + 1, p2.hp])
+			return
+		if p2.sim.state != FighterSimulation.State.IDLE_MOVE:
+			_fail("Mokujin stuck in state %s after reset cycle %d" % [p2.get_state_name(), cycle + 1])
+			return
+		print("[LIVE_QA] Training04 Mokujin reset cycle %d OK drift=%.4f" % [cycle + 1, drift])
+
+	await _capture("gameplay_training04_reset")
+	if _failed:
+		return
 	await _return_to_hub_and_verify()

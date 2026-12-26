@@ -10,9 +10,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SUITES = ("full", "ui", "hub", "versus", "tournament", "training", "arenas")
+SUITES = ("full", "ui", "hub", "versus", "tournament", "training", "arenas", "gameplay")
 ERROR_PATTERNS = ("SCRIPT ERROR", "ERROR:", "Parser Error", "[LIVE_QA_FAIL]")
-TIMEOUT_SECONDS = 240
+TIMEOUT_SECONDS = 360
 
 
 def find_godot() -> str | None:
