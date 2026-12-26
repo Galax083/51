@@ -1,15 +1,15 @@
 # HANDOFF — The Slaughter~out!? (`Galax083/51`)
 
 ## Versione Chiusa
-- **Milestone:** `Alpha 0.6.1` (`tag: alpha-0.6.1`)
-- **Focus:** Patch infrastrutturale **"SLA Studio Ecosystem & Auto-Sync Bridge"** (`Alpha 0.6` invariata).
+- **Milestone:** `Alpha 0.6.2` (`tag: alpha-0.6.2`)
+- **Focus:** Patch infrastrutturale **"SIAG Scene Analyzer & Visual Capture Pipeline"** (`Alpha 0.6` e `0.6.1` invariate).
 
-## Riepilogo Alpha 0.6.1
-- **Ecosistema `C:\SLA_Studio\` & Auto-Sync:** aggiunti `tools/studio_sync.py` + `tools/studio_repos.json` per gestire i 3 repo esterni separati (mai annidati in `C:\SLA`).
-- **Importer/Validatore Sicuro:** `tools/import_studio_bundle.py` (staging `tmp/studio_inbox/`, guardie anti-zip-slip, anti-`NaN`/`Inf`, divieto mesh 3D fuori `3DForge`, validazione `sla_bundle_manifest.json`, self-test `9/9` PASS con zero residui su disco).
-- **Layer Runtime & Audio:** `scripts/core/StudioOverridesLoader.gd` non distruttivo, hook opzionale in `scripts/autoload/AudioManager.gd` e 5° bus audio `Ambient` (`Master/SFX/BGM/UI/Ambient`) in `default_bus_layout.tres`.
-- **Allineamento Contrattuale Repo:** `SIAG-Visual-Physics-Studio` @ `0efc0cf`, `SIAG-Core-World-Architect` @ `c867604`, `SLIAG-Audio-Lab` @ `e392646`. `C:\3DForge` invariato @ `d32d475`.
-- **QA:** Headless (`verify_project.tscn` blocco `Alpha 0.6.1`, 0 errori / 0 orfani) + Live Vulkan Forward+ **PASS**.
+## Riepilogo Alpha 0.6.2
+- **4° Repo Studio (`C:\SLA_Studio\`):** integrato `SIAG-Scene-Analyzer` (`e05a071`, `CLEAN`, `tsc`+`vite build` OK, `scope: "read-only-visual-audit"`); `studio_sync.py` `4/4 [OK]`.
+- **Visual Capture Pipeline:** `tools/run_live_qa.py --suite scene-capture` genera `21` PNG su `720p`/`1080p`/`1200p` → `tmp/scene_captures/sla_scene_capture.zip` + `capture_index.json`.
+- **Importer Read-Only:** profilo `read-only-visual-audit` in `tools/import_studio_bundle.py` verso `tmp/studio_audits/` (mai in `res://`), self-test `14/14 PASS`.
+- **Repo Esterni:** `C:\3DForge` invariato @ `d32d475`.
+- **QA:** 4 check `Alpha 0.6.2` in `verify_project.gd` (`0` errori / `0` orfani) + Live Vulkan Forward+ **PASS**.
 
 ## Documentazione Tecnica
 - [ARCHITECTURE.md](ARCHITECTURE.md)

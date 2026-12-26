@@ -3,7 +3,7 @@
 ## 1. Panoramica & Stack
 
 - **Engine:** Godot 4.8 (`Forward Plus`, PBR)
-- **Versione progetto:** `Alpha 0.6.1` (`project.godot`)
+- **Versione progetto:** `Alpha 0.6.2` (`project.godot`)
 - **Risoluzione base:** `1280×720` (`canvas_items`, aspect `expand`)
 - **Convenzioni spaziali 3D:** `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`
 - **Pipeline 3D esclusiva:** `3DForge` (`C:\3DForge`) — normali OpenGL (`+Y` up), texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`), sidecar `.blueprint.json` obbligatorio per ogni `.glb`.
@@ -86,8 +86,9 @@
 
 ---
 
-## 6. Ecosistema `C:\SLA_Studio\` & Bridge (`Alpha 0.6.1`)
+## 6. Ecosistema `C:\SLA_Studio\` & Bridge (`Alpha 0.6.1` / `Alpha 0.6.2`)
 
-- **3 repo esterni separati in `C:\SLA_Studio\`** (mai annidati in `C:\SLA`): `SIAG-Visual-Physics-Studio`, `SIAG-Core-World-Architect`, `SLIAG-Audio-Lab`, gestiti tramite `tools/studio_sync.py` + `tools/studio_repos.json`.
-- **Importazione & validazione sicura (`tools/import_studio_bundle.py`):** staging in `tmp/studio_inbox/`, guardie anti-zip-slip, anti-`NaN`/`Inf`, divieto mesh 3D fuori `3DForge` e validazione di `sla_bundle_manifest.json`.
+- **4 repo esterni separati in `C:\SLA_Studio\`** (mai annidati in `C:\SLA`): `SIAG-Visual-Physics-Studio`, `SIAG-Core-World-Architect`, `SLIAG-Audio-Lab` e **`SIAG-Scene-Analyzer`** (`e05a071`, `scope: "read-only-visual-audit"`), gestiti tramite `tools/studio_sync.py` + `tools/studio_repos.json`.
+- **Visual Capture Pipeline (`Alpha 0.6.2`):** `tools/run_live_qa.py --suite scene-capture` → `tmp/scene_captures/sla_scene_capture.zip` (`capture_index.json` + PNG `1280×720` / `1920×1080` / `1920×1200`) → `SIAG-Scene-Analyzer` → `tools/import_studio_bundle.py` (profilo `read-only-visual-audit` verso `tmp/studio_audits/`, mai in `res://`).
+- **Importazione & validazione sicura (`tools/import_studio_bundle.py`):** staging in `tmp/studio_inbox/` (e `tmp/studio_audits/` per gli audit read-only), guardie anti-zip-slip, anti-`NaN`/`Inf`, divieto mesh 3D fuori `3DForge` e validazione di `sla_bundle_manifest.json`.
 - **Layer runtime non distruttivo:** `scripts/core/StudioOverridesLoader.gd` + hook opzionale in `scripts/autoload/AudioManager.gd` + 5 bus audio (`Master`, `SFX`, `BGM`, `UI`, `Ambient`) in `default_bus_layout.tres`.

@@ -4,15 +4,19 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
-SUITES = ("full", "ui", "hub", "versus", "tournament", "training", "arenas", "gameplay")
+SUITES = ("full", "ui", "hub", "versus", "tournament", "training", "arenas", "gameplay", "scene-capture")
 ERROR_PATTERNS = ("SCRIPT ERROR", "ERROR:", "Parser Error", "[LIVE_QA_FAIL]")
 TIMEOUT_SECONDS = 360
+SCENE_CAPTURE_BUILD_VERSION = "Alpha 0.6.2"
+SCENE_CAPTURE_DEFAULT_RESOLUTIONS = "1280x720,1920x1080,1920x1200"
 
 
 def find_godot() -> str | None:
@@ -39,10 +43,104 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--resolutions",
-        default="1280x720",
-        help="Risoluzioni separate da virgola, es. 1280x720,1920x1080,1920x1200.",
+        default=None,
+        help="Risoluzioni separate da virgola (default: 1280x720,1920x1080,1920x1200 per scene-capture; 1280x720 per le altre suite).",
     )
     return parser.parse_args()
+
+
+def package_scene_captures(repo_root: Path, raw_dir: Path, resolutions: list[str]) -> tuple[bool, str]:
+    captures_root = repo_root / "tmp" / "scene_captures"
+    captures_root.mkdir(parents=True, exist_ok=True)
+    index_path = captures_root / "capture_index.json"
+    zip_path = captures_root / "sla_scene_capture.zip"
+
+    aggregated_entries: list[dict[str, object]] = []
+    png_sources: list[tuple[str, Path]] = []
+    seen_names: set[str] = set()
+
+    for res in resolutions:
+        res_dir = raw_dir / res
+        manifest_path = res_dir / "capture_manifest.json"
+        if not manifest_path.exists():
+            return False, f"Manifest mancante: {manifest_path}"
+        try:
+            manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            return False, f"Manifest non valido ({manifest_path}): {exc}"
+        if not isinstance(manifest_data, list):
+            return False, f"Manifest non e' una lista JSON: {manifest_path}"
+
+        for raw_entry in manifest_data:
+            if not isinstance(raw_entry, dict):
+                return False, f"Entry manifest non valida in {manifest_path}"
+            entry = dict(raw_entry)
+            declared_name = str(entry.get("file") or entry.get("filename") or "").strip()
+            if not declared_name:
+                return False, f"Entry priva di file/filename in {manifest_path}"
+
+            base_name = Path(declared_name).name
+            res_prefix = f"{res}_"
+            raw_base = base_name[len(res_prefix):] if base_name.startswith(res_prefix) else base_name
+            archive_name = f"{res}_{raw_base}"
+
+            candidate_paths = (res_dir / base_name, res_dir / raw_base)
+            src_png = next((p for p in candidate_paths if p.exists() and p.is_file()), None)
+            if src_png is None:
+                return False, f"PNG mancante per entry '{declared_name}' in {res_dir}"
+            if src_png.stat().st_size <= 0:
+                return False, f"PNG vuoto: {src_png}"
+            if archive_name in seen_names:
+                return False, f"Nome duplicato nello zip: {archive_name}"
+
+            entry["file"] = archive_name
+            entry["filename"] = archive_name
+            entry["resolution"] = res
+            entry["build_version"] = SCENE_CAPTURE_BUILD_VERSION
+            aggregated_entries.append(entry)
+            png_sources.append((archive_name, src_png))
+            seen_names.add(archive_name)
+
+    if not aggregated_entries:
+        return False, "Nessuno screenshot catturato per scene-capture."
+
+    index_payload = {
+        "project": "The Slaughter~out!?",
+        "engine": "Godot 4.8",
+        "build_version": SCENE_CAPTURE_BUILD_VERSION,
+        "captures": aggregated_entries,
+    }
+    index_json_text = json.dumps(index_payload, indent=2, ensure_ascii=False)
+    index_path.write_text(index_json_text, encoding="utf-8")
+
+    with zipfile.ZipFile(zip_path, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(index_path, arcname="capture_index.json")
+        for archive_name, src_png in png_sources:
+            zf.write(src_png, arcname=archive_name)
+
+    # Verifica integrita' dello zip
+    if not zip_path.exists() or zip_path.stat().st_size <= 0:
+        return False, f"Archivio zip non creato o vuoto: {zip_path}"
+
+    with zipfile.ZipFile(zip_path, mode="r") as zf:
+        names = set(zf.namelist())
+        if "capture_index.json" not in names:
+            return False, "capture_index.json assente nello zip."
+        try:
+            parsed_index = json.loads(zf.read("capture_index.json").decode("utf-8"))
+        except (KeyError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            return False, f"capture_index.json non valido nello zip: {exc}"
+        listed = parsed_index.get("captures")
+        if not isinstance(listed, list) or len(listed) != len(aggregated_entries):
+            return False, "Conteggio captures incoerente nello zip."
+        for item in listed:
+            fname = str(item.get("file", ""))
+            if fname not in names:
+                return False, f"PNG elencato assente nello zip: {fname}"
+            if zf.getinfo(fname).file_size <= 0:
+                return False, f"PNG nello zip con dimensione 0: {fname}"
+
+    return True, f"zip={zip_path} index={index_path} captures={len(aggregated_entries)}"
 
 
 def main() -> int:
@@ -53,10 +151,19 @@ def main() -> int:
         return 1
 
     repo_root = Path(__file__).resolve().parent.parent
-    out_dir = repo_root / "tmp" / "live_qa"
+    is_scene_capture = args.suite == "scene-capture"
+    if is_scene_capture:
+        qa_out_rel = "tmp/scene_captures/raw"
+        out_dir = repo_root / "tmp" / "scene_captures" / "raw"
+        resolutions_raw = args.resolutions if args.resolutions is not None else SCENE_CAPTURE_DEFAULT_RESOLUTIONS
+    else:
+        qa_out_rel = "tmp/live_qa"
+        out_dir = repo_root / "tmp" / "live_qa"
+        resolutions_raw = args.resolutions if args.resolutions is not None else "1280x720"
+
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    resolutions = [r.strip() for r in args.resolutions.split(",") if r.strip()]
+    resolutions = [r.strip() for r in resolutions_raw.split(",") if r.strip()]
     if not resolutions:
         print("[LIVE_QA_FAIL] Nessuna risoluzione valida specificata.", file=sys.stderr)
         return 1
@@ -74,7 +181,7 @@ def main() -> int:
             res,
             "--",
             f"--live-qa={args.suite}",
-            "--qa-out=tmp/live_qa",
+            f"--qa-out={qa_out_rel}",
             f"--qa-res={res}",
         ]
         print(f"[RUN] suite={args.suite} res={res} -> {log_path}")
@@ -129,6 +236,15 @@ def main() -> int:
     print("\n=== RIEPILOGO LIVE QA ===")
     for res, status, detail in results:
         print(f"  [{status}] {res} — {detail}")
+
+    if is_scene_capture and all_passed:
+        ok, pkg_detail = package_scene_captures(repo_root, out_dir, resolutions)
+        if ok:
+            print(f"  [PASS] package — {pkg_detail}")
+        else:
+            print(f"  [FAIL] package — {pkg_detail}")
+            return 1
+
     return 0 if all_passed else 1
 
 

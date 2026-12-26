@@ -6,6 +6,8 @@ extends Node
 const SANDBOX_DIR: String = "user://live_qa_sandbox"
 const HUB_SCENE_PATH: String = "res://scenes/hub/SlugBunkerHub.tscn"
 const ARENA_SCENE_PATH: String = "res://scenes/tournament/tournament_arena.tscn"
+const DOSSIER_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const BUILD_VERSION: String = "Alpha 0.6.2"
 const STEP_TIMEOUT_SEC: float = 20.0
 
 var _active: bool = false
@@ -18,6 +20,7 @@ var _current_step: String = "boot"
 var _step_elapsed: float = 0.0
 var _failed: bool = false
 var _ui_issues_count: int = 0
+var _capture_manifest: Array[Dictionary] = []
 
 func _ready() -> void:
 	set_physics_process(false)
@@ -338,6 +341,8 @@ func _run_selected_suite() -> void:
 			await _suite_arenas()
 		"gameplay":
 			await _suite_gameplay()
+		"scene-capture":
+			await _suite_scene_capture()
 		"full":
 			await _suite_hub()
 			if _failed: return
@@ -1565,3 +1570,265 @@ func _has_label_containing(root_node: Node, needle: String) -> bool:
 		if _has_label_containing(child, needle):
 			return true
 	return false
+
+func _capture_scene_entry(
+	shot_name: String,
+	scene_path: String,
+	category: String,
+	assets_visible: Array[String],
+	extra_flags: Array[String]
+) -> void:
+	var issues_before: int = _ui_issues_count
+	await _capture(shot_name)
+	if _failed:
+		return
+	var qa_flags: Array[String] = ["vulkan_forward_plus"]
+	if _ui_issues_count == issues_before:
+		qa_flags.append("ui_audit_clean")
+	for flag: String in extra_flags:
+		qa_flags.append(flag)
+	var out_file: String = "%s_%s.png" % [_qa_res, shot_name]
+	_capture_manifest.append({
+		"file": out_file,
+		"filename": out_file,
+		"scene_path": scene_path,
+		"category": category,
+		"resolution": _qa_res,
+		"build_version": BUILD_VERSION,
+		"assets_visible": assets_visible,
+		"qa_flags": qa_flags,
+		"captured_at": Time.get_datetime_string_from_system(true) + "Z",
+	})
+
+func _write_capture_manifest() -> void:
+	DirAccess.make_dir_recursive_absolute(_out_dir_abs)
+	var manifest_path: String = _out_dir_abs.path_join("capture_manifest.json")
+	var file: FileAccess = FileAccess.open(manifest_path, FileAccess.WRITE)
+	if file == null:
+		_fail("Failed to open capture_manifest.json for write (err=%d)" % FileAccess.get_open_error())
+		return
+	file.store_string(JSON.stringify(_capture_manifest, "  "))
+	file.close()
+	print("[LIVE_QA] Saved capture_manifest.json entries=%d path=%s" % [_capture_manifest.size(), manifest_path])
+
+func _suite_scene_capture() -> void:
+	_capture_manifest.clear()
+	var ui_category: String = "UI_" + _qa_res
+
+	# 1. Hub_3D
+	_set_step("scene_capture_hub_3d")
+	var hub: Node = await _wait_for_scene(HUB_SCENE_PATH)
+	if hub == null:
+		return
+	await _ensure_onboarded_in_hub(hub)
+	if _failed:
+		return
+	await _wait_frames(5)
+	var hub_assets: Array[String] = ["slug_bunker_hub", "id_me_terminal", "bunker_files_portal", "nastysean"]
+	var hub_flags: Array[String] = ["minY_ground_check"]
+	await _capture_scene_entry("scene_hub_3d", HUB_SCENE_PATH, "Hub_3D", hub_assets, hub_flags)
+	if _failed:
+		return
+
+	# 2. Terminale ID | ME
+	_set_step("scene_capture_id_me")
+	hub.call("open_id_me_dossier", "identity")
+	await _wait_frames(4)
+	var id_me_assets: Array[String] = ["id_me_terminal", "slug_bunker_hub"]
+	var id_me_flags: Array[String] = []
+	await _capture_scene_entry("scene_id_me_terminal", HUB_SCENE_PATH, ui_category, id_me_assets, id_me_flags)
+	if _failed:
+		return
+	hub.call("close_id_me_terminal")
+	await _wait_frames(3)
+
+	# 3. Top Secret Bunker File (Scheda Dossier + Viewport 3D Fighter)
+	_set_step("scene_capture_bunker_file")
+	GameState.pending_dossier_state.clear()
+	get_tree().change_scene_to_file(DOSSIER_SCENE_PATH)
+	var dossier_scene: Node = await _wait_for_scene(DOSSIER_SCENE_PATH)
+	if dossier_scene == null:
+		return
+	var dossier: TopSecretBunkerFile = dossier_scene as TopSecretBunkerFile
+	if dossier == null:
+		_fail("TopSecretBunkerFile scene root has unexpected type in scene-capture")
+		return
+	dossier.select_fighter("nastysean")
+	dossier.select_tab(0)
+	await _wait_frames(5)
+	var dossier_assets: Array[String] = ["top_secret_bunker_file", "nastysean", "slot_grid_16"]
+	var dossier_flags: Array[String] = []
+	await _capture_scene_entry("scene_bunker_file_dossier", DOSSIER_SCENE_PATH, ui_category, dossier_assets, dossier_flags)
+	if _failed:
+		return
+
+	_set_step("scene_capture_fighter_3dforge")
+	dossier.rotate_preview_yaw(0.32)
+	dossier.zoom_preview(-1.5)
+	await _wait_frames(5)
+	var fighter_assets: Array[String] = ["nastysean", "3dforge_rig", "top_secret_bunker_file"]
+	var fighter_flags: Array[String] = ["minY_ground_check"]
+	await _capture_scene_entry("scene_fighter_3dforge", DOSSIER_SCENE_PATH, "Fighter_3DForge", fighter_assets, fighter_flags)
+	if _failed:
+		return
+
+	# 4. Training_Drill (Input History Tape + Frame Data Bar visibili)
+	_set_step("scene_capture_training_drill")
+	GameState.pending_match = {
+		"mode": "training",
+		"player_id": "nastysean",
+		"form_id": "",
+		"opponent_id": "mokujin",
+		"arena_id": "monastero_shadowslug",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+		"combo_drill": {
+			"fighter_id": "nastysean",
+			"target_move_index": 0,
+			"return_to": DOSSIER_SCENE_PATH,
+			"return_fighter_id": "nastysean",
+			"return_tab": 2,
+		},
+	}
+	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var drill_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if drill_scene == null:
+		return
+	await _wait_frames(4)
+	var drill_node: TrainingComboDrill = drill_scene.get_node_or_null("TrainingComboDrill") as TrainingComboDrill
+	var drill_panel: Node = drill_scene.find_child("TrainingDrillHudPanel", true, false)
+	var drill_p1: FighterActor = drill_scene.get_node_or_null("PlayerFighter") as FighterActor
+	var drill_p2: FighterActor = drill_scene.get_node_or_null("EnemyFighter") as FighterActor
+	if drill_node == null or drill_panel == null or drill_p1 == null or drill_p2 == null:
+		_fail("Missing TrainingComboDrill/HUD/fighters in scene_capture_training_drill")
+		return
+	drill_scene.set("_phase", "fight")
+	var drill_banner: Label = drill_scene.get("_banner_lbl") as Label
+	if drill_banner != null:
+		drill_banner.visible = false
+	drill_p1.match_active = true
+	drill_p2.match_active = true
+	drill_p1.perform_light("neutral")
+	await _wait_seconds(0.14)
+	if _failed:
+		return
+	var drill_assets: Array[String] = [
+		"monastero_shadowslug",
+		"nastysean",
+		"mokujin",
+		"pedana_allenamento",
+		"training_drill_hud",
+		"input_history_tape",
+		"frame_data_bar",
+	]
+	var drill_flags: Array[String] = ["minY_ground_check"]
+	await _capture_scene_entry("scene_training_drill", ARENA_SCENE_PATH, "Training_Drill", drill_assets, drill_flags)
+	if _failed:
+		return
+
+	# 5. Combat_HUD (Match attivo con HP/SP/JP)
+	_set_step("scene_capture_combat_hud")
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"form_id": "",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+	}
+	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var match_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if match_scene == null:
+		return
+	var combat_p1: FighterActor = match_scene.get_node_or_null("PlayerFighter") as FighterActor
+	var combat_p2: FighterActor = match_scene.get_node_or_null("EnemyFighter") as FighterActor
+	if combat_p1 == null or combat_p2 == null:
+		_fail("Missing fighters in scene_capture_combat_hud")
+		return
+	match_scene.set("_phase", "fight")
+	match_scene.set("_phase_timer", 0.0)
+	var match_banner: Label = match_scene.get("_banner_lbl") as Label
+	if match_banner != null:
+		match_banner.visible = false
+	combat_p1.match_active = true
+	combat_p2.match_active = true
+	combat_p1.sim.sp = 68.0
+	combat_p1.sp = 68.0
+	combat_p1.sp_changed.emit(68.0, 100.0)
+	combat_p1.sim.jp = 45.0
+	combat_p1.jp = 45.0
+	combat_p1.jp_changed.emit(45.0, 100.0)
+	combat_p2.sim.sp = 52.0
+	combat_p2.sp = 52.0
+	combat_p2.sp_changed.emit(52.0, 100.0)
+	combat_p2.sim.jp = 30.0
+	combat_p2.jp = 30.0
+	combat_p2.jp_changed.emit(30.0, 100.0)
+	combat_p2.receive_damage(210.0, combat_p1.global_position, 2.5, 0.0, false, false, 0.18, 0.08, false)
+	combat_p1.receive_damage(120.0, combat_p2.global_position, 1.8, 0.0, false, false, 0.12, 0.05, false)
+	await _wait_seconds(0.32)
+	if _failed:
+		return
+	var combat_assets: Array[String] = ["owl_cave_arena", "nastysean", "sonny_sawjer", "combat_hud_hp_sp_jp"]
+	var combat_flags: Array[String] = ["minY_ground_check"]
+	await _capture_scene_entry("scene_combat_hud", ARENA_SCENE_PATH, "Combat_HUD", combat_assets, combat_flags)
+	if _failed:
+		return
+
+	# 6. Arena 01 Parcheggio Slug (vista pulita con prop 3DForge)
+	_set_step("scene_capture_arena_01")
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"form_id": "",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "parcheggio_slug",
+		"mode": "training",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+	}
+	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var arena_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if arena_scene == null:
+		return
+	await _wait_seconds(0.30)
+	if _failed:
+		return
+	var hidden_layers: Array[CanvasLayer] = []
+	for child: Node in arena_scene.get_children():
+		if child is CanvasLayer:
+			var layer: CanvasLayer = child as CanvasLayer
+			if layer.visible:
+				layer.visible = false
+				hidden_layers.append(layer)
+	await _wait_frames(3)
+	var arena_assets: Array[String] = [
+		"parcheggio_slug",
+		"car_white_parked",
+		"pallet_barricade",
+		"blue_drum",
+		"green_chair",
+		"oil_barrel",
+		"wooden_crate",
+		"nastysean",
+		"sonny_sawjer",
+	]
+	var arena_flags: Array[String] = ["minY_ground_check"]
+	await _capture_scene_entry("scene_arena_01", ARENA_SCENE_PATH, "Arena", arena_assets, arena_flags)
+	for layer: CanvasLayer in hidden_layers:
+		if is_instance_valid(layer):
+			layer.visible = true
+	if _failed:
+		return
+
+	_set_step("scene_capture_manifest")
+	_write_capture_manifest()

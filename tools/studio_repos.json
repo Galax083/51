@@ -46,6 +46,20 @@
       ],
       "allowed_extensions": [".wav", ".json", ".md"],
       "forbidden_extensions": [".glb", ".gltf", ".obj", ".fbx", ".blend", ".gd", ".tscn", ".js", ".cs", ".exe", ".bat", ".ps1"]
+    },
+    {
+      "id": "SIAG-Scene-Analyzer",
+      "url": "https://github.com/manzuweek-web/SIAG-Scene-Analyzer",
+      "folder": "SIAG-Scene-Analyzer",
+      "branch": "main",
+      "scope": "read-only-visual-audit",
+      "expected_outputs": [
+        "sla_bundle_manifest.json",
+        "scene_audit_report.json",
+        "SCENE_FIX_BACKLOG.md"
+      ],
+      "allowed_extensions": [".json", ".md"],
+      "forbidden_extensions": [".glb", ".gltf", ".obj", ".fbx", ".blend", ".gd", ".tscn", ".js", ".cs", ".exe", ".bat", ".ps1"]
     }
   ]
 }

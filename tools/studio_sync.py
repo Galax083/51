@@ -42,6 +42,24 @@ SEARCH_EXTENSIONS = CODE_EXTENSIONS | frozenset({".json", ".html"})
 LOCK_FILENAMES = frozenset({"package-lock.json", "yarn.lock", "pnpm-lock.yaml"})
 
 DEFAULT_FORBIDDEN_PATTERNS: tuple[str, ...] = ("GLTFExporter", ".glb")
+READ_ONLY_AUDIT_SCOPE = "read-only-visual-audit"
+READ_ONLY_AUDIT_REQUIRED_TOKENS: tuple[str, ...] = (
+    "read-only-visual-audit",
+    "capture_index.json",
+)
+FORBIDDEN_ZIP_WRITE_EXTENSIONS: tuple[str, ...] = (
+    "glb",
+    "gltf",
+    "obj",
+    "fbx",
+    "blend",
+    "gd",
+    "tscn",
+)
+ZIP_FILE_FORBIDDEN_WRITE_RE = re.compile(
+    rf"zip\.file\s*\([^)]*\.(?:{'|'.join(FORBIDDEN_ZIP_WRITE_EXTENSIONS)})\b",
+    re.IGNORECASE | re.DOTALL,
+)
 EXPORT_FALLBACK_TOKENS: tuple[str, ...] = (
     "jszip",
     "zip",
@@ -475,6 +493,8 @@ def check_contracts(
             or default_manifest
         )
         source_app = str(repo.get("source_app") or rid)
+        scope = str(repo.get("scope") or "").strip()
+        is_read_only_audit = scope == READ_ONLY_AUDIT_SCOPE
         expected_outputs = _find_expected_outputs(repo)
         forbidden_patterns = _find_forbidden_patterns(config, repo)
 
@@ -544,29 +564,76 @@ def check_contracts(
 
         # d2) Export vietati per Godot 4.8 (GLTFExporter / .glb nei sorgenti codice)
         forbidden_hits: list[dict[str, Any]] = []
-        compiled_forbidden = [
-            (pat, _build_forbidden_regex(pat)) for pat in forbidden_patterns
-        ]
         code_set = set(code_files)
-        for fpath, content in file_contents:
-            if fpath not in code_set and fpath.suffix.lower() != ".html":
-                continue
-            rel = str(fpath.relative_to(dest)).replace("\\", "/")
-            for line_no, line in enumerate(content.splitlines(), start=1):
-                for pat, regex in compiled_forbidden:
-                    if regex.search(line):
+        if is_read_only_audit:
+            # Per tool read-only-visual-audit evita falsi positivi sui metadati descrittivi
+            # (.glb citati in assets_visible, affectedFile, placeholder) controllando comunque
+            # GLTFExporter e scritture/export vietati tramite zip.file(...).
+            gltf_exporter_re = _build_forbidden_regex("GLTFExporter")
+            for fpath, content in file_contents:
+                if fpath not in code_set and fpath.suffix.lower() != ".html":
+                    continue
+                rel = str(fpath.relative_to(dest)).replace("\\", "/")
+                for line_no, line in enumerate(content.splitlines(), start=1):
+                    if gltf_exporter_re.search(line):
                         if (
-                            sum(1 for h in forbidden_hits if h["pattern"] == pat)
+                            sum(
+                                1
+                                for h in forbidden_hits
+                                if h["pattern"] == "GLTFExporter"
+                            )
                             < MAX_MATCHES_PER_PATTERN
                         ):
                             forbidden_hits.append(
                                 {
-                                    "pattern": pat,
+                                    "pattern": "GLTFExporter",
                                     "file": rel,
                                     "line": line_no,
                                     "snippet": line.strip()[:120],
                                 }
                             )
+                for match in ZIP_FILE_FORBIDDEN_WRITE_RE.finditer(content):
+                    if (
+                        sum(
+                            1
+                            for h in forbidden_hits
+                            if h["pattern"] == "zip.file(forbidden)"
+                        )
+                        < MAX_MATCHES_PER_PATTERN
+                    ):
+                        line_no = content.count("\n", 0, match.start()) + 1
+                        snippet = " ".join(match.group(0).split())[:120]
+                        forbidden_hits.append(
+                            {
+                                "pattern": "zip.file(forbidden)",
+                                "file": rel,
+                                "line": line_no,
+                                "snippet": snippet,
+                            }
+                        )
+        else:
+            compiled_forbidden = [
+                (pat, _build_forbidden_regex(pat)) for pat in forbidden_patterns
+            ]
+            for fpath, content in file_contents:
+                if fpath not in code_set and fpath.suffix.lower() != ".html":
+                    continue
+                rel = str(fpath.relative_to(dest)).replace("\\", "/")
+                for line_no, line in enumerate(content.splitlines(), start=1):
+                    for pat, regex in compiled_forbidden:
+                        if regex.search(line):
+                            if (
+                                sum(1 for h in forbidden_hits if h["pattern"] == pat)
+                                < MAX_MATCHES_PER_PATTERN
+                            ):
+                                forbidden_hits.append(
+                                    {
+                                        "pattern": pat,
+                                        "file": rel,
+                                        "line": line_no,
+                                        "snippet": line.strip()[:120],
+                                    }
+                                )
         no_forbidden = len(forbidden_hits) == 0
 
         report["checks"] = {
@@ -582,6 +649,15 @@ def check_contracts(
         }
         report["forbidden_hits"] = forbidden_hits
 
+        missing_audit_tokens: list[str] = []
+        if is_read_only_audit:
+            for token in READ_ONLY_AUDIT_REQUIRED_TOKENS:
+                present = token.lower() in combined_lower
+                key = f"has_{token.replace('-', '_').replace('.', '_')}"
+                report["checks"][key] = present
+                if not present:
+                    missing_audit_tokens.append(token)
+
         if not has_manifest:
             report["issues"].append(f"Manca riferimento a '{manifest_name}'.")
         if not has_project:
@@ -590,6 +666,10 @@ def check_contracts(
             report["issues"].append(f"Manca riferimento a '{target_engine}'.")
         if not has_source_app:
             report["issues"].append(f"Manca riferimento a source_app '{source_app}'.")
+        for token in missing_audit_tokens:
+            report["issues"].append(
+                f"Manca riferimento richiesto per scope '{READ_ONLY_AUDIT_SCOPE}': '{token}'."
+            )
         if not outputs_ok:
             if expected_outputs:
                 report["issues"].append(

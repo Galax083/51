@@ -1695,6 +1695,63 @@ func _ready() -> void:
 	var a061_ov_count: int = AudioManager.get_studio_audio_override_count()
 	_check(a061_ov_count >= 0, "Alpha 0.6.1: AudioManager.get_studio_audio_override_count() == %d (>= 0)" % a061_ov_count)
 
+	# --- Alpha 0.6.2: SIAG-Scene-Analyzer & Scene Capture Audit Bridge ---
+	var a062_repos_path: String = "res://tools/studio_repos.json"
+	var a062_repos_ok: bool = false
+	var a062_repos_count: int = 0
+	var a062_analyzer_ok: bool = false
+	if FileAccess.file_exists(a062_repos_path):
+		var a062_rf: FileAccess = FileAccess.open(a062_repos_path, FileAccess.READ)
+		if a062_rf != null:
+			var a062_parsed: Variant = JSON.parse_string(a062_rf.get_as_text())
+			a062_rf.close()
+			if a062_parsed is Dictionary:
+				var a062_dict: Dictionary = a062_parsed as Dictionary
+				var a062_repos_raw: Variant = a062_dict.get("repos", null)
+				if a062_repos_raw is Array:
+					var a062_repos: Array = a062_repos_raw as Array
+					a062_repos_count = a062_repos.size()
+					a062_repos_ok = a062_repos_count == 4
+					for a062_entry: Variant in a062_repos:
+						if a062_entry is Dictionary:
+							var a062_ed: Dictionary = a062_entry as Dictionary
+							if str(a062_ed.get("id", "")) == "SIAG-Scene-Analyzer" and str(a062_ed.get("scope", "")) == "read-only-visual-audit":
+								a062_analyzer_ok = true
+	_check(
+		a062_repos_ok and a062_analyzer_ok,
+		"Alpha 0.6.2: studio_repos.json valido con %d repo e SIAG-Scene-Analyzer (read-only-visual-audit)" % a062_repos_count
+	)
+
+	var a062_imp_path: String = "res://tools/import_studio_bundle.py"
+	var a062_imp_ok: bool = false
+	if FileAccess.file_exists(a062_imp_path):
+		var a062_if: FileAccess = FileAccess.open(a062_imp_path, FileAccess.READ)
+		if a062_if != null:
+			var a062_imp_txt: String = a062_if.get_as_text()
+			a062_if.close()
+			a062_imp_ok = a062_imp_txt.contains("SIAG-Scene-Analyzer") and a062_imp_txt.contains("studio_audits")
+	_check(a062_imp_ok, "Alpha 0.6.2: import_studio_bundle.py include profilo read-only SIAG-Scene-Analyzer / studio_audits")
+
+	var a062_qa_path: String = "res://tools/run_live_qa.py"
+	var a062_qa_ok: bool = false
+	if FileAccess.file_exists(a062_qa_path):
+		var a062_qf: FileAccess = FileAccess.open(a062_qa_path, FileAccess.READ)
+		if a062_qf != null:
+			var a062_qa_txt: String = a062_qf.get_as_text()
+			a062_qf.close()
+			a062_qa_ok = a062_qa_txt.contains("scene-capture") and a062_qa_txt.contains("sla_scene_capture.zip")
+	_check(a062_qa_ok, "Alpha 0.6.2: run_live_qa.py supporta scene-capture e sla_scene_capture.zip")
+
+	var a062_gi_path: String = "res://.gitignore"
+	var a062_gi_ok: bool = false
+	if FileAccess.file_exists(a062_gi_path):
+		var a062_gf: FileAccess = FileAccess.open(a062_gi_path, FileAccess.READ)
+		if a062_gf != null:
+			var a062_gi_txt: String = a062_gf.get_as_text()
+			a062_gf.close()
+			a062_gi_ok = a062_gi_txt.contains("tmp/scene_captures/") and a062_gi_txt.contains("tmp/studio_audits/")
+	_check(a062_gi_ok, "Alpha 0.6.2: .gitignore esclude tmp/scene_captures/ e tmp/studio_audits/")
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

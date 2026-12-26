@@ -19,6 +19,7 @@ import wave
 import zipfile
 import zlib
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,22 @@ ALLOWED_SOURCE_APPS = {
     "SIAG-Visual-Physics-Studio",
     "SIAG-Core-World-Architect",
     "SLIAG-Audio-Lab",
+    "SIAG-Scene-Analyzer",
 }
+
+READ_ONLY_AUDIT_SCOPE = "read-only-visual-audit"
+SCENE_ANALYZER_REQUIRED_FILES = {
+    "scene_audit_report.json",
+    "SCENE_FIX_BACKLOG.md",
+}
+ALLOWED_FINDING_CATEGORIES = {
+    "BUG_VISIVO",
+    "INCOERENZA_STILE",
+    "INCERTEZZA_DESIGN",
+}
+AUDIT_OUTPUT_ROOT_REL = "tmp/studio_audits"
+AUDIT_PROTECTED_PREFIXES = ("assets/", "scenes/", "scripts/", "data/")
+SAFE_STEM_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 FORBIDDEN_MESH_EXTENSIONS = {".glb", ".gltf", ".obj", ".fbx", ".blend"}
 FORBIDDEN_CODE_EXTENSIONS = {".gd", ".tscn", ".js", ".cs", ".exe", ".bat", ".ps1"}
@@ -724,6 +740,111 @@ def _validate_audio_bundle(
     return planned
 
 
+def _assert_audit_write_isolated(dest_rel: str, label: str) -> None:
+    if any(dest_rel.startswith(prefix) for prefix in AUDIT_PROTECTED_PREFIXES):
+        raise BundleValidationError(
+            f"{label}: read-only audit destination '{dest_rel}' must not touch protected project dirs "
+            f"({', '.join(AUDIT_PROTECTED_PREFIXES)})"
+        )
+    if not dest_rel.startswith(f"{AUDIT_OUTPUT_ROOT_REL}/"):
+        raise BundleValidationError(
+            f"{label}: read-only audit destination '{dest_rel}' must stay inside '{AUDIT_OUTPUT_ROOT_REL}/'"
+        )
+
+
+def _validate_scene_audit_bundle(
+    bundle_path: Path,
+    project_root: Path,
+    manifest: dict[str, Any],
+    manifest_raw: bytes,
+    entries: dict[str, bytes],
+) -> list[PlannedWrite]:
+    if manifest.get("scope") != READ_ONLY_AUDIT_SCOPE:
+        raise BundleValidationError(
+            f"{MANIFEST_FILENAME}: 'scope' must be {READ_ONLY_AUDIT_SCOPE!r} for SIAG-Scene-Analyzer "
+            f"(got {manifest.get('scope')!r})"
+        )
+
+    entry_keys = set(entries.keys())
+    if entry_keys != SCENE_ANALYZER_REQUIRED_FILES:
+        extra = sorted(entry_keys - SCENE_ANALYZER_REQUIRED_FILES)
+        missing = sorted(SCENE_ANALYZER_REQUIRED_FILES - entry_keys)
+        parts: list[str] = []
+        if extra:
+            parts.append(f"unexpected files {extra}")
+        if missing:
+            parts.append(f"missing required files {missing}")
+        raise BundleValidationError(
+            f"SIAG-Scene-Analyzer: payload must contain exactly "
+            f"{sorted(SCENE_ANALYZER_REQUIRED_FILES)} ({'; '.join(parts)})"
+        )
+
+    # Validate scene_audit_report.json strictly
+    report_bytes = entries["scene_audit_report.json"]
+    report = _parse_json_strict(report_bytes, "scene_audit_report.json")
+    if not isinstance(report, dict):
+        raise BundleValidationError("scene_audit_report.json: expected JSON object")
+    if report.get("source_app") != "SIAG-Scene-Analyzer":
+        raise BundleValidationError(
+            f"scene_audit_report.json: 'source_app' must be 'SIAG-Scene-Analyzer' "
+            f"(got {report.get('source_app')!r})"
+        )
+    if report.get("scope") != READ_ONLY_AUDIT_SCOPE:
+        raise BundleValidationError(
+            f"scene_audit_report.json: 'scope' must be {READ_ONLY_AUDIT_SCOPE!r} "
+            f"(got {report.get('scope')!r})"
+        )
+
+    findings = report.get("findings")
+    if not isinstance(findings, list):
+        raise BundleValidationError(
+            "scene_audit_report.json: 'findings' must be a list"
+        )
+    for idx, item in enumerate(findings):
+        f_label = f"scene_audit_report.json.findings[{idx}]"
+        if not isinstance(item, dict):
+            raise BundleValidationError(f"{f_label}: expected JSON object")
+        category = item.get("category")
+        if not isinstance(category, str) or category not in ALLOWED_FINDING_CATEGORIES:
+            raise BundleValidationError(
+                f"{f_label}: invalid 'category' {category!r} "
+                f"(allowed: {sorted(ALLOWED_FINDING_CATEGORIES)})"
+            )
+        if "confidence" in item:
+            conf = item["confidence"]
+            if not _is_real_number(conf) or not (0.0 <= float(conf) <= 100.0):
+                raise BundleValidationError(
+                    f"{f_label}: 'confidence' must be a finite number in [0, 100] (got {conf!r})"
+                )
+
+    # Validate SCENE_FIX_BACKLOG.md
+    backlog_bytes = entries["SCENE_FIX_BACKLOG.md"]
+    try:
+        backlog_text = backlog_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise BundleValidationError(f"SCENE_FIX_BACKLOG.md: invalid UTF-8 ({exc})") from exc
+    if not backlog_text.strip():
+        raise BundleValidationError("SCENE_FIX_BACKLOG.md: content must not be empty")
+
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    safe_stem = SAFE_STEM_RE.sub("_", bundle_path.stem).strip("._") or "audit"
+    target_dir_rel = f"{AUDIT_OUTPUT_ROOT_REL}/{timestamp}_{safe_stem}"
+
+    planned: list[PlannedWrite] = []
+    out_items = (
+        ("scene_audit_report.json", report_bytes),
+        ("SCENE_FIX_BACKLOG.md", backlog_bytes),
+        (MANIFEST_FILENAME, manifest_raw),
+    )
+    for zip_name, data in out_items:
+        dest_rel = f"{target_dir_rel}/{zip_name}"
+        _assert_audit_write_isolated(dest_rel, zip_name)
+        dest_abs = _ensure_within_root(project_root, project_root / dest_rel, zip_name)
+        planned.append(PlannedWrite(bundle_path, zip_name, dest_rel, dest_abs, data))
+
+    return planned
+
+
 def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
     result = ValidationResult(bundle_path=bundle_path)
 
@@ -813,6 +934,14 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
             result.planned_writes = _validate_audio_bundle(
                 bundle_path, project_root, payload_entries, manifest_meta
             )
+        elif source_app == "SIAG-Scene-Analyzer":
+            result.planned_writes = _validate_scene_audit_bundle(
+                bundle_path,
+                project_root,
+                manifest,
+                raw_entries[MANIFEST_FILENAME],
+                payload_entries,
+            )
     except BundleValidationError as exc:
         result.errors.append(str(exc))
 
@@ -892,7 +1021,6 @@ def _json_bytes(obj: Any) -> bytes:
 
 def run_self_test(project_root: Path) -> int:
     qa_parent = project_root / "tmp" / "studio_qa"
-    qa_parent_existed = qa_parent.exists()
     test_dir = qa_parent / "self_test"
     all_ok = True
     checks: list[tuple[str, bool, str]] = []
@@ -1005,19 +1133,160 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        scene_audit_zip = test_dir / "valid_scene_audit.zip"
+        _write_zip(
+            scene_audit_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "generated_at": "2026-12-26T22:00:00.000Z",
+                        "files": [
+                            {
+                                "path": "scene_audit_report.json",
+                                "role": "machine-readable-audit",
+                                "media_type": "application/json",
+                            },
+                            {
+                                "path": "SCENE_FIX_BACKLOG.md",
+                                "role": "human-and-prompt-architect-backlog",
+                                "media_type": "text/markdown",
+                            },
+                            {
+                                "path": MANIFEST_FILENAME,
+                                "role": "bundle-manifest",
+                                "media_type": "application/json",
+                            },
+                        ],
+                    }
+                ),
+                "scene_audit_report.json": _json_bytes(
+                    {
+                        "schema_version": "1.0.0",
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "generated_at": "2026-12-26T22:00:00.000Z",
+                        "summary": {
+                            "total_captures_inspected": 1,
+                            "total_actionable_findings": 1,
+                            "confirmed_count": 1,
+                            "uncertainty_count": 0,
+                            "by_priority": {"Critico": 1, "Medio": 0, "Polish": 0},
+                            "by_destination": {
+                                "C:\\SLA_UI": 0,
+                                "C:\\SLA_Arena_Lighting": 0,
+                                "C:\\3DForge_Asset": 1,
+                            },
+                            "by_category": {
+                                "BUG_VISIVO": 1,
+                                "INCOERENZA_STILE": 0,
+                                "INCERTEZZA_DESIGN": 0,
+                            },
+                        },
+                        "findings": [
+                            {
+                                "id": "f-001",
+                                "triage_status": "confirmed",
+                                "category": "BUG_VISIVO",
+                                "priority": "Critico",
+                                "confidence": 92,
+                                "target_destination": "C:\\3DForge_Asset",
+                                "scene_path": "res://scenes/arenas/foundry_pit.tscn",
+                                "affected_file": "res://assets/fighters/kairo.glb",
+                                "build_version": "Alpha 0.7",
+                                "resolution": "1920x1080",
+                                "capture_category": "Arena",
+                                "capture_filename": "foundry_pit_1080p.png",
+                                "title": "Piedi leggermente affondati nel pavimento",
+                                "description": "Offset verticale rilevato sul fighter P1.",
+                                "visual_suggestion": "Verificare minY = 0 in 3DForge.",
+                                "human_notes": "Confermato in self-test.",
+                                "region_percent": {"x": 20, "y": 60, "width": 18, "height": 22},
+                            }
+                        ],
+                    }
+                ),
+                "SCENE_FIX_BACKLOG.md": (
+                    "# SCENE FIX BACKLOG — The Slaughter~out!?\n\n"
+                    "- **[BUG_VISIVO] Piedi leggermente affondati** (CONFERMATO · Confidenza 92%)\n"
+                ).encode("utf-8"),
+            },
+        )
+
         valid_cases = [
             ("valid_visual", visual_zip),
             ("valid_core", core_zip),
             ("valid_audio", audio_zip),
+            ("valid_scene_audit", scene_audit_zip),
         ]
         for label, zpath in valid_cases:
             res = validate_bundle(zpath, project_root)
             passed = res.ok and len(res.planned_writes) > 0
-            detail = (
-                f"dry-run OK ({len(res.planned_writes)} files)"
-                if passed
-                else "; ".join(res.errors)
-            )
+            if passed and label == "valid_scene_audit":
+                audit_dests = [pw.dest_rel for pw in res.planned_writes]
+                expected_names = {
+                    "scene_audit_report.json",
+                    "SCENE_FIX_BACKLOG.md",
+                    MANIFEST_FILENAME,
+                }
+                isolated = (
+                    len(res.planned_writes) == 3
+                    and {posixpath.basename(d) for d in audit_dests} == expected_names
+                    and all(d.startswith(f"{AUDIT_OUTPUT_ROOT_REL}/") for d in audit_dests)
+                    and not any(
+                        d.startswith(p)
+                        for d in audit_dests
+                        for p in AUDIT_PROTECTED_PREFIXES
+                    )
+                )
+                if not isolated:
+                    passed = False
+                    detail = f"ISOLATION VIOLATION: {audit_dests}"
+                else:
+                    # Verifica anche --apply su root isolata sotto tmp/studio_qa
+                    mock_root = test_dir / "mock_audit_project"
+                    mock_root.mkdir(parents=True, exist_ok=True)
+                    rc = main(
+                        [
+                            "--bundle",
+                            str(scene_audit_zip),
+                            "--apply",
+                            "--project-root",
+                            str(mock_root),
+                        ]
+                    )
+                    written = sorted(
+                        str(p.relative_to(mock_root)).replace("\\", "/")
+                        for p in mock_root.rglob("*")
+                        if p.is_file()
+                    )
+                    touched_protected = any(
+                        (mock_root / p.rstrip("/")).exists()
+                        for p in AUDIT_PROTECTED_PREFIXES
+                    )
+                    apply_ok = (
+                        rc == 0
+                        and len(written) == 3
+                        and all(w.startswith(f"{AUDIT_OUTPUT_ROOT_REL}/") for w in written)
+                        and not touched_protected
+                    )
+                    passed = apply_ok
+                    detail = (
+                        f"apply OK ({len(written)} files isolated under {AUDIT_OUTPUT_ROOT_REL}/)"
+                        if apply_ok
+                        else f"APPLY CHECK FAILED (rc={rc}, written={written}, protected={touched_protected})"
+                    )
+            else:
+                detail = (
+                    f"dry-run OK ({len(res.planned_writes)} files)"
+                    if passed
+                    else "; ".join(res.errors)
+                )
             checks.append((label, passed, detail))
             if not passed:
                 all_ok = False
@@ -1144,6 +1413,118 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        hostile_scene_gd = test_dir / "hostile_scene_gd.zip"
+        _write_zip(
+            hostile_scene_gd,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "files": [
+                            "scene_audit_report.json",
+                            "SCENE_FIX_BACKLOG.md",
+                            "inject.gd",
+                        ],
+                    }
+                ),
+                "scene_audit_report.json": _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "findings": [],
+                    }
+                ),
+                "SCENE_FIX_BACKLOG.md": b"# Backlog\n- ok\n",
+                "inject.gd": b"extends Node\n",
+            },
+        )
+
+        hostile_scene_glb = test_dir / "hostile_scene_glb.zip"
+        _write_zip(
+            hostile_scene_glb,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "files": [
+                            "scene_audit_report.json",
+                            "SCENE_FIX_BACKLOG.md",
+                            "smuggled.glb",
+                        ],
+                    }
+                ),
+                "scene_audit_report.json": _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "findings": [],
+                    }
+                ),
+                "SCENE_FIX_BACKLOG.md": b"# Backlog\n- ok\n",
+                "smuggled.glb": b"glTF",
+            },
+        )
+
+        hostile_scene_nan = test_dir / "hostile_scene_nan.zip"
+        _write_zip(
+            hostile_scene_nan,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "files": [
+                            "scene_audit_report.json",
+                            "SCENE_FIX_BACKLOG.md",
+                        ],
+                    }
+                ),
+                "scene_audit_report.json": (
+                    b'{"source_app":"SIAG-Scene-Analyzer",'
+                    b'"scope":"read-only-visual-audit",'
+                    b'"findings":[{"category":"BUG_VISIVO","confidence":NaN}]}'
+                ),
+                "SCENE_FIX_BACKLOG.md": b"# Backlog\n- nan test\n",
+            },
+        )
+
+        hostile_scene_category = test_dir / "hostile_scene_category.zip"
+        _write_zip(
+            hostile_scene_category,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "files": [
+                            "scene_audit_report.json",
+                            "SCENE_FIX_BACKLOG.md",
+                        ],
+                    }
+                ),
+                "scene_audit_report.json": _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "findings": [
+                            {"category": "NON_AMMESSA", "confidence": 50}
+                        ],
+                    }
+                ),
+                "SCENE_FIX_BACKLOG.md": b"# Backlog\n- category test\n",
+            },
+        )
+
         hostile_cases = [
             ("hostile_glb", hostile_glb, "3DForge"),
             ("hostile_nan", hostile_nan, "NaN"),
@@ -1151,11 +1532,19 @@ def run_self_test(project_root: Path) -> int:
             ("hostile_zipslip", hostile_zipslip, "traversal"),
             ("hostile_shader", hostile_shader, "shader_type"),
             ("hostile_bus", hostile_bus, "InvalidBus"),
+            ("hostile_scene_gd", hostile_scene_gd, ".gd"),
+            ("hostile_scene_glb", hostile_scene_glb, "3DForge"),
+            ("hostile_scene_nan", hostile_scene_nan, "NaN"),
+            ("hostile_scene_category", hostile_scene_category, "category"),
         ]
         for label, zpath, expected_hint in hostile_cases:
             res = validate_bundle(zpath, project_root)
             err_text = "; ".join(res.errors)
-            passed = (not res.ok) and (expected_hint.lower() in err_text.lower())
+            passed = (
+                (not res.ok)
+                and (len(res.planned_writes) == 0)
+                and (expected_hint.lower() in err_text.lower())
+            )
             detail = f"REJECTED ({err_text})" if passed else (
                 "UNEXPECTED PASS" if res.ok else f"WRONG ERROR ({err_text})"
             )
@@ -1163,14 +1552,8 @@ def run_self_test(project_root: Path) -> int:
             if not passed:
                 all_ok = False
     finally:
-        if test_dir.exists():
-            shutil.rmtree(test_dir, ignore_errors=False)
-        if not qa_parent_existed and qa_parent.exists():
-            try:
-                if not any(qa_parent.iterdir()):
-                    qa_parent.rmdir()
-            except OSError:
-                pass
+        if qa_parent.exists():
+            shutil.rmtree(qa_parent, ignore_errors=False)
 
     print("=== import_studio_bundle.py --self-test ===")
     for label, passed, detail in checks:
@@ -1211,7 +1594,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run synthetic self-test suite (3 valid + 6 hostile bundles) and clean up.",
+        help="Run synthetic self-test suite (4 valid + 10 hostile bundles) and clean up.",
     )
     parser.add_argument(
         "--project-root",

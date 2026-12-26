@@ -1,6 +1,6 @@
-**The Slaughter~out!? — Alpha 0.6.1 (`alpha-0.6.1`)** 🛠️
+**The Slaughter~out!? — Alpha 0.6.2 (`alpha-0.6.2`)** 🔍
 
-- **SLA Studio Ecosystem & Auto-Sync Bridge:** sync automatico dei 3 repo AI Studio esterni in `C:\SLA_Studio\` (`SIAG-Visual-Physics-Studio`, `SIAG-Core-World-Architect`, `SLIAG-Audio-Lab`) tramite `tools/studio_sync.py` + `tools/studio_repos.json` (`Alpha 0.6` invariata).
-- **Validatore/Importer Sicuro (`import_studio_bundle.py`):** staging in `tmp/studio_inbox/` con guardie anti-mesh fuori `3DForge`, anti-`NaN`/`Inf` e anti-zip-slip (`9/9` self-test PASS, zero residui).
-- **Layer Runtime Non Distruttivo & Audio:** aggiunto `StudioOverridesLoader.gd` con hook opzionale in `AudioManager.gd` e 5° bus audio `Ambient` (`Master/SFX/BGM/UI/Ambient`) in `default_bus_layout.tres`.
-- **QA:** Headless (`verify_project.tscn` + blocco `Alpha 0.6.1`) e Live Vulkan Forward+ **100% PASS**.
+- **SIAG Scene Analyzer (`C:\SLA_Studio\`):** integrato il 4° repo esterno `SIAG-Scene-Analyzer` (`e05a071`, `read-only-visual-audit`, `tsc` + `vite build` OK) con `tools/studio_sync.py` **4/4 `[OK]`**.
+- **Visual Capture Pipeline:** `tools/run_live_qa.py --suite scene-capture` cattura **21 scatti** Vulkan Forward+ su `1280×720`, `1920×1080` e `1920×1200` in `tmp/scene_captures/sla_scene_capture.zip` + `capture_index.json`.
+- **Import Audit Read-Only (`import_studio_bundle.py`):** nuovo profilo `read-only-visual-audit` diretto esclusivamente a `tmp/studio_audits/` (mai in `res://`), con blocco `.gd`/`.glb`/`NaN`/categorie invalide (**14/14 self-test PASS**).
+- **QA:** Headless (`verify_project.gd` + 4 check `Alpha 0.6.2`, `0` errori / `0` orfani), Live Vulkan Forward+ e sync **4/4 repo Studio** **100% PASS**.

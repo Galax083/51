@@ -22,5 +22,7 @@ tmp/
 # SLA Studio Bridge temporary staging
 tmp/studio_inbox/
 tmp/studio_qa/
+tmp/scene_captures/
+tmp/studio_audits/
 
 

@@ -1,6 +1,6 @@
 # QA_MATRIX — The Slaughter~out!? (`Galax083/51`)
 
-Matrice di verifica automatizzata e regressioni per **Alpha 0.6.1** (`Godot 4.8`, renderer `Forward+`).
+Matrice di verifica automatizzata e regressioni per **Alpha 0.6.2** (`Godot 4.8`, renderer `Forward+`).
 
 ---
 
@@ -73,7 +73,16 @@ Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
 
 ---
 
-## 7. Gap Noti per `Alpha 0.7+`
+## 7. Copertura `Alpha 0.6.2`
+
+- **`tools/studio_sync.py --sync --check-contracts`:** `4/4 [OK]`, inclusa `SIAG-Scene-Analyzer` (`read-only-visual-audit`).
+- **`tools/import_studio_bundle.py --self-test`:** `14/14 PASS` (inclusi 1 valido e 4 ostili per `SIAG-Scene-Analyzer` con blocco `.gd`/`.glb`/`NaN`/categoria invalida).
+- **`tools/run_live_qa.py --suite scene-capture`:** 21 scatti Vulkan Forward+ su `1280x720`, `1920x1080`, `1920x1200` impacchettati in `tmp/scene_captures/sla_scene_capture.zip`.
+- **`verify_project.gd`:** 4 check dedicati `Alpha 0.6.2`.
+
+---
+
+## 8. Gap Noti per `Alpha 0.7+`
 
 - Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
