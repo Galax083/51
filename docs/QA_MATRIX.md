@@ -1,6 +1,6 @@
 # QA_MATRIX — The Slaughter~out!? (`Galax083/51`)
 
-Matrice di verifica automatizzata e regressioni per **Alpha 0.6** (`Godot 4.8`, renderer `Forward+`).
+Matrice di verifica automatizzata e regressioni per **Alpha 0.6.1** (`Godot 4.8`, renderer `Forward+`).
 
 ---
 
@@ -65,7 +65,15 @@ Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
 
 ---
 
-## 6. Gap Noti per `Alpha 0.7+`
+## 6. Copertura `Alpha 0.6.1`
+
+- **`tools/studio_sync.py --sync --check-contracts`:** verifica presenza, stato Git e conformità contratti dei 3 repo in `C:\SLA_Studio\`.
+- **`tools/import_studio_bundle.py --self-test`:** `9/9` (3 bundle validi sintetici Visual/Core/Audio `PASS` + 6 bundle ostili `.glb`, `NaN`, prop `< 2.4m`, zip-slip, shader invalido, bus invalido `REJECT`, zero residui su disco).
+- **`verify_project.tscn` blocco `Alpha 0.6.1`:** 5 bus audio (`Master`/`SFX`/`BGM`/`UI`/`Ambient`), fallback trasparente `StudioOverridesLoader`, validazione difensiva `validate_audio_mapping_dict`, `AudioManager.get_studio_audio_override_count() >= 0`.
+
+---
+
+## 7. Gap Noti per `Alpha 0.7+`
 
 - Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).

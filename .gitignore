@@ -19,4 +19,8 @@ _drive_import/
 # Live QA temporary output
 tmp/
 
+# SLA Studio Bridge temporary staging
+tmp/studio_inbox/
+tmp/studio_qa/
+
 

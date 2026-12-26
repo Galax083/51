@@ -1,13 +1,15 @@
 # HANDOFF — The Slaughter~out!? (`Galax083/51`)
 
 ## Versione Chiusa
-- **Milestone:** `Alpha 0.6` (`tag: alpha-0.6`)
-- **Focus:** Stanza **Top Secret Bunker File** + Protocollo **TrainingComboDrill** + **Input History Tape & Frame Data Bar**.
+- **Milestone:** `Alpha 0.6.1` (`tag: alpha-0.6.1`)
+- **Focus:** Patch infrastrutturale **"SLA Studio Ecosystem & Auto-Sync Bridge"** (`Alpha 0.6` invariata).
 
-## Riepilogo Alpha 0.6
-- **Stanza Top Secret Bunker File:** nuova scena `res://scenes/dossier/TopSecretBunkerFile.tscn` + `scripts/dossier/TopSecretBunkerFile.gd` collegata al varco `bunker_files` dell'Hub 3D (griglia 16 slot: 7 fighter attivi con UID ufficiali + 9 `CLASSIFIED`, viewport 3D interattivo yaw 360°/zoom `[2.1, 4.6]`, 3 tab con normalizzazione ortografica `Agile`/`Bushido`, Lista 15 mosse con prompt dinamici `InputPromptManager` e pulsante `"Prova questa Combo in Allenamento"`).
-- **Protocollo TrainingComboDrill:** nuovo `scripts/tournament/TrainingComboDrill.gd` integrato in `TournamentMatch.gd` con 5 tipologie drill (`base`, `guard_break`, `special_sp`, `jankie_link`, `substitution_l1` + prossimità prese), setup automatico dummy/SP/JP, HUD drill compatto con **Input History Tape** (buffer 10/8 slot) e **Frame Data Bar** (`Startup / Active / Recovery`), SFX + salvataggio atomico `combo_trials_completed` su `GameState` / `IdMeTerminalOverlay` e ritorno diretto `"Torna al Fascicolo"` senza ricaricare l'Hub.
-- **QA:** Headless (`verify_project.tscn` 0 errori / 0 orfani) + Live QA Vulkan Forward+ (`--suite full` su `1280x720` + `--suite ui` su `1920x1080,1920x1200`) **PASS** con ispezione visiva superata e fix `_clear_training_spawn_zone()` (`RigidBody3D` freeze al reset training).
+## Riepilogo Alpha 0.6.1
+- **Ecosistema `C:\SLA_Studio\` & Auto-Sync:** aggiunti `tools/studio_sync.py` + `tools/studio_repos.json` per gestire i 3 repo esterni separati (mai annidati in `C:\SLA`).
+- **Importer/Validatore Sicuro:** `tools/import_studio_bundle.py` (staging `tmp/studio_inbox/`, guardie anti-zip-slip, anti-`NaN`/`Inf`, divieto mesh 3D fuori `3DForge`, validazione `sla_bundle_manifest.json`, self-test `9/9` PASS con zero residui su disco).
+- **Layer Runtime & Audio:** `scripts/core/StudioOverridesLoader.gd` non distruttivo, hook opzionale in `scripts/autoload/AudioManager.gd` e 5° bus audio `Ambient` (`Master/SFX/BGM/UI/Ambient`) in `default_bus_layout.tres`.
+- **Allineamento Contrattuale Repo:** `SIAG-Visual-Physics-Studio` @ `0efc0cf`, `SIAG-Core-World-Architect` @ `c867604`, `SLIAG-Audio-Lab` @ `e392646`. `C:\3DForge` invariato @ `d32d475`.
+- **QA:** Headless (`verify_project.tscn` blocco `Alpha 0.6.1`, 0 errori / 0 orfani) + Live Vulkan Forward+ **PASS**.
 
 ## Documentazione Tecnica
 - [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -17,5 +19,5 @@
 - [GDD.md](GDD.md)
 - [DRIVE_INDEX.md](DRIVE_INDEX.md)
 
-## Roadmap Ufficiale (`Alpha 0.7`–`Alpha 0.11`)
-- **`Alpha 0.7` (Prossimo step):** milestone successiva in coda della roadmap `Alpha 0.7`–`Alpha 0.11`.
+## Prossimo Step
+- **`Alpha 0.7 [NEON + SUBAGENTI]`** — milestone successiva in coda della roadmap `Alpha 0.7`–`Alpha 0.11`.

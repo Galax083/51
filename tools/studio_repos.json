@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "default_root": "C:\\SLA_Studio",
+  "env_root_var": "SLA_STUDIO_ROOT",
+  "project_name": "The Slaughter~out!?",
+  "target_engine": "Godot 4.8",
+  "manifest_filename": "sla_bundle_manifest.json",
+  "repos": [
+    {
+      "id": "SIAG-Visual-Physics-Studio",
+      "url": "https://github.com/vhluche-commits/SIAG-Visual-Physics-Studio",
+      "folder": "SIAG-Visual-Physics-Studio",
+      "branch": "main",
+      "expected_outputs": [
+        "sla_bundle_manifest.json",
+        "combat_timings.json",
+        "vfx_presets.json",
+        "hitfeel_physics.json"
+      ],
+      "allowed_extensions": [".png", ".gdshader", ".json", ".md"],
+      "forbidden_extensions": [".glb", ".gltf", ".obj", ".fbx", ".blend", ".gd", ".tscn", ".js", ".cs", ".exe", ".bat", ".ps1"]
+    },
+    {
+      "id": "SIAG-Core-World-Architect",
+      "url": "https://github.com/vhluche-commits/SIAG-Core-World-Architect",
+      "folder": "SIAG-Core-World-Architect",
+      "branch": "main",
+      "expected_outputs": [
+        "sla_bundle_manifest.json",
+        "moveset_balance.json",
+        "accessories_balance.json",
+        "utility_ai_profiles.json",
+        "BALANCE_DELTA.md"
+      ],
+      "allowed_extensions": [".json", ".md"],
+      "forbidden_extensions": [".glb", ".gltf", ".obj", ".fbx", ".blend", ".gd", ".tscn", ".js", ".cs", ".exe", ".bat", ".ps1"]
+    },
+    {
+      "id": "SLIAG-Audio-Lab",
+      "url": "https://github.com/manzuweek-web/SLIAG-Audio-Lab",
+      "folder": "SLIAG-Audio-Lab",
+      "branch": "main",
+      "expected_outputs": [
+        "sla_bundle_manifest.json",
+        "audio_mapping.json"
+      ],
+      "allowed_extensions": [".wav", ".json", ".md"],
+      "forbidden_extensions": [".glb", ".gltf", ".obj", ".fbx", ".blend", ".gd", ".tscn", ".js", ".cs", ".exe", ".bat", ".ps1"]
+    }
+  ]
+}

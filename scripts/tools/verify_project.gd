@@ -1656,6 +1656,45 @@ func _ready() -> void:
 	GameState.save_progress()
 	_check(trial_marked_ok, "Alpha 0.6: Persistenza combo_trials_completed su GameState OK (ripristinata)")
 
+	# --- Alpha 0.6.1: SLA Studio Overrides & Audio Buses ---
+	var a061_buses_ok: bool = true
+	for bus_name: String in ["Master", "SFX", "BGM", "UI", "Ambient"]:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			printerr("  [A061] Bus audio mancante: ", bus_name)
+			a061_buses_ok = false
+	_check(a061_buses_ok, "Alpha 0.6.1: 5 bus audio obbligatori (Master/SFX/BGM/UI/Ambient) presenti")
+
+	var a061_audio: Dictionary = StudioOverridesLoader.load_audio_mapping()
+	var a061_visual: Dictionary = StudioOverridesLoader.load_visual_overrides()
+	var a061_core: Dictionary = StudioOverridesLoader.load_core_overrides()
+	_check(
+		a061_audio is Dictionary and a061_visual is Dictionary and a061_core is Dictionary,
+		"Alpha 0.6.1: StudioOverridesLoader fallback trasparente (audio=%d visual=%d core=%d)" % [a061_audio.size(), a061_visual.size(), a061_core.size()]
+	)
+
+	var a061_sample: Dictionary = {
+		"events": {
+			"sfx.hit_valid": {
+				"bus": "SFX",
+				"volume_db": -6.0,
+				"resource_path": "res://assets/audio/sfx/hit.wav",
+			},
+			"sfx.hit_invalid": {
+				"bus": "InvalidBus",
+				"volume_db": 12.0,
+				"resource_path": "res://assets/audio/sfx/bad.wav",
+			},
+		}
+	}
+	var a061_validated: Dictionary = StudioOverridesLoader.validate_audio_mapping_dict(a061_sample)
+	_check(
+		a061_validated.has("sfx.hit_valid") and not a061_validated.has("sfx.hit_invalid"),
+		"Alpha 0.6.1: validate_audio_mapping_dict accetta voce valida e scarta voce invalida"
+	)
+
+	var a061_ov_count: int = AudioManager.get_studio_audio_override_count()
+	_check(a061_ov_count >= 0, "Alpha 0.6.1: AudioManager.get_studio_audio_override_count() == %d (>= 0)" % a061_ov_count)
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

@@ -5,7 +5,7 @@ extends Node
 ## senza dipendere da file audio esterni.
 
 const SAMPLE_RATE := 22050
-const AUDIO_BUSES: Array[String] = ["Master", "BGM", "SFX", "UI", "Voice", "Music", "Ambience"]
+const AUDIO_BUSES: Array[String] = ["Master", "BGM", "SFX", "UI", "Voice", "Music", "Ambience", "Ambient"]
 const UI_SFX_IDS: Dictionary = {
 	"ui_beep": true,
 	"ui_select": true,
@@ -27,6 +27,8 @@ var _ambient_weights: Dictionary = {}
 var _music_duck_db: float = 0.0
 var _voice_player: AudioStreamPlayer
 var _duck_tween: Tween
+var _studio_audio_overrides: Dictionary = {}
+var _studio_stream_cache: Dictionary = {}
 
 const ARENA_MUSIC: Dictionary = {
 	"menu": "slug_lofi",
@@ -93,8 +95,41 @@ func _ready() -> void:
 
 	_build_sfx_cache()
 	_build_music_tracks()
+	_studio_audio_overrides = StudioOverridesLoader.load_audio_mapping()
+	_studio_stream_cache = {}
 	GameState.settings_changed.connect(_apply_volumes)
 	_apply_volumes()
+
+func get_studio_audio_override_count() -> int:
+	return _studio_audio_overrides.size()
+
+func _resolve_studio_override(id: String) -> Dictionary:
+	if _studio_audio_overrides.is_empty():
+		return {}
+	var candidates: Array[String] = [id, "sfx." + id, "ui." + id, "bgm." + id]
+	var entry: Dictionary = {}
+	for key: String in candidates:
+		if _studio_audio_overrides.has(key):
+			entry = _studio_audio_overrides[key]
+			break
+	if entry.is_empty():
+		return {}
+	var res_path: String = str(entry.get("resource_path", ""))
+	if res_path.is_empty() or not ResourceLoader.exists(res_path):
+		return {}
+	var stream: AudioStream = null
+	if _studio_stream_cache.has(res_path):
+		stream = _studio_stream_cache[res_path] as AudioStream
+	else:
+		var loaded: Resource = ResourceLoader.load(res_path)
+		if loaded is AudioStream:
+			stream = loaded as AudioStream
+			_studio_stream_cache[res_path] = stream
+	if stream == null:
+		return {}
+	var resolved: Dictionary = entry.duplicate()
+	resolved["stream"] = stream
+	return resolved
 
 func _apply_volumes() -> void:
 	_set_bus_volume("Master", GameState.master_volume)
@@ -103,6 +138,7 @@ func _apply_volumes() -> void:
 	_set_bus_volume("Voice", GameState.sfx_volume)
 	_set_bus_volume("SFX", GameState.sfx_volume)
 	_set_bus_volume("Ambience", GameState.ambience_volume)
+	_set_bus_volume("Ambient", GameState.ambience_volume)
 	_set_bus_volume("UI", GameState.ui_volume)
 	_music_player.volume_db = -8.0 + _music_duck_db
 	for p in _sfx_players:
@@ -234,15 +270,38 @@ func _ensure_ambient_stream(layer_id: String) -> AudioStreamWAV:
 	return wav
 
 func play_sfx(sfx_name: String) -> void:
+	var ov: Dictionary = _resolve_studio_override(sfx_name)
+	if not ov.is_empty():
+		var ov_bus: String = str(ov.get("bus", "SFX"))
+		var ov_player: AudioStreamPlayer
+		if (ov_bus == "UI" or UI_SFX_IDS.has(sfx_name)) and not _ui_players.is_empty():
+			ov_player = _ui_players[_ui_cursor]
+			_ui_cursor = (_ui_cursor + 1) % _ui_players.size()
+		else:
+			ov_player = _sfx_players[_sfx_cursor]
+			_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
+		ov_player.bus = ov_bus
+		ov_player.volume_db = float(ov.get("volume_db", -4.0))
+		var p_min: float = float(ov.get("pitch_min", 1.0))
+		var p_max: float = float(ov.get("pitch_max", 1.0))
+		ov_player.pitch_scale = randf_range(p_min, p_max) if p_max > p_min else p_min
+		ov_player.stream = ov["stream"] as AudioStream
+		if DisplayServer.get_name() != "headless":
+			ov_player.play()
+		return
 	if not _sfx_cache.has(sfx_name):
 		return
 	var p: AudioStreamPlayer
 	if UI_SFX_IDS.has(sfx_name) and not _ui_players.is_empty():
 		p = _ui_players[_ui_cursor]
 		_ui_cursor = (_ui_cursor + 1) % _ui_players.size()
+		p.bus = "UI"
 	else:
 		p = _sfx_players[_sfx_cursor]
 		_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
+		p.bus = "SFX"
+	p.volume_db = -4.0
+	p.pitch_scale = 1.0
 	p.stream = _sfx_cache[sfx_name]
 	if DisplayServer.get_name() != "headless":
 		p.play()
@@ -250,9 +309,20 @@ func play_sfx(sfx_name: String) -> void:
 func play_music(track_id: String) -> void:
 	if track_id == _current_track and (_music_player.playing or DisplayServer.get_name() == "headless"):
 		return
+	var ov: Dictionary = _resolve_studio_override(track_id)
+	if not ov.is_empty():
+		_current_track = track_id
+		_music_player.bus = str(ov.get("bus", "BGM"))
+		_music_player.volume_db = float(ov.get("volume_db", -8.0)) + _music_duck_db
+		_music_player.stream = ov["stream"] as AudioStream
+		if DisplayServer.get_name() != "headless":
+			_music_player.play()
+		return
 	if not _music_tracks.has(track_id):
 		return
 	_current_track = track_id
+	_music_player.bus = "BGM"
+	_music_player.volume_db = -8.0 + _music_duck_db
 	_music_player.stream = _music_tracks[track_id]
 	if DisplayServer.get_name() != "headless":
 		_music_player.play()
