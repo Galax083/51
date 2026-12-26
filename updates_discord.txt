@@ -1,7 +1,8 @@
-🚀 **The Slaughter~out!? — Alpha 0.3**
+🚀 **The Slaughter~out!? — Alpha 0.3 + Update Nastysean**
 
-- **Scene Router Asincrono (`HubSceneRouter.gd`):** transizioni fluide `Hub 3D ↔ Sotto-stanze ↔ Arena` con `ResourceLoader.load_threaded_request()`, dissolvenza Dark Glass + scanline (`0.35s`), scaricamento dell'Hub dalla RAM durante i match e ripristino automatico del giocatore davanti al varco d'origine (`last_hub_portal_id`) al rientro.
-- **Tutti i 6 Varchi Attivi Collegati:** `Antico Torneo ShadowSlug`, `Top Secret Bunker File` (Database Personaggi), `Id|me`, `Album, Trofei & Prove`, `Slaughterhouse Research Files` (Info & Brand Hub) e `Impostazioni` live in overlay Dark Glass con flusso bidirezionale pulito.
-- **5 Varchi Fisicamente Sigillati:** `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol (Trama)`, `Minigame Offline` e `Minigame Online` ora presentano catene, nastro segnaletico, luce rossa intermittente, monitor CRT a neve statica, micro-shake/SFX di accesso negato e popup informativo non bloccante.
+- **Scene Router Asincrono (`HubSceneRouter.gd`):** transizioni `Hub 3D ↔ Sotto-stanze ↔ Arena` con `ResourceLoader.load_threaded_request()`, dissolvenza Dark Glass + scanline (`0.35s`), scaricamento dell'Hub dalla RAM durante i match e ripristino automatico del giocatore davanti al varco d'origine (`last_hub_portal_id`).
+- **6 Varchi Attivi & 5 Varchi Sigillati:** collegati `Antico Torneo ShadowSlug`, `Top Secret Bunker File`, `Id|me`, `Album, Trofei & Prove`, `Slaughterhouse Research Files` e `Impostazioni`. Sigillati con catene, nastro segnaletico, luce rossa intermittente, neve statica CRT e popup non bloccante `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol`, `Minigame Offline` e `Minigame Online`.
 - **Porta di Uscita & Focus Pad/PC:** aggiunta soglia fisica *Disconnetti Terminale / Esci dal Gioco* nell'Hub 3D e focus automatico (`grab_focus`) su tutti i menu e popup.
+- **Nuovo Modello 3D Nastysean (`nastysean_streetwear.glb`):** integrato il nuovo rig `Skeleton3D` basato sulle 3 reference ufficiali (snapback nero/arancio girato, capelli a punte, occhi bianchi anime, t-shirt oversized, catena e bracciale d'argento, cargo arancioni e sneaker nero/arancio) con armi collegate via `BoneAttachment3D` e pose rifinite.
 - **Verifica Headless:** `verify_project.tscn` superato con **0 errori** e **0 nodi orfani**.
+- **Download Windows 64-bit:** https://github.com/Galax083/51/releases/download/alpha-0.3/TheSlaughterOut_Windows64_alpha-0.3.zip
