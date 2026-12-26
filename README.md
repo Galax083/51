@@ -1,10 +1,18 @@
-# The Slaughter~out!? Retrogame's (v0.6 — Godot 4.8 Forward+ PBR)
+# The Slaughter~out!? Retrogame's (`Alpha 0.3` — Godot 4.8 Forward+ PBR)
 
 Versione nativa unificata per **Steam (Windows 64-bit / Linux / Steam Deck)** costruita con **Godot 4.8 (GDScript)** e renderer moderno **Forward+ PBR** (ACES Tonemapping, HDR Glow/Bloom, SSAO, Nebbia Volumetrica, 4× MSAA).
 
-> **Nota asset:** La release unificata `v0.6` integra i modelli 3D texturizzati, le armi, le texture PBR, l'icona e la grafica UI HD prodotti dai sottoprogetti ufficiali `5.1.4` e `Preview`. Nessun video grezzo o foto non autorizzata è incluso nel progetto (`res://`).
+> **Download Windows (64-bit):** [`TheSlaughterOut_Windows64_alpha-0.3.zip`](https://github.com/Galax083/51/releases/download/alpha-0.3/TheSlaughterOut_Windows64_alpha-0.3.zip)
 
-## Novità principali in v0.6 (Unificata con 5.1.x & Preview)
+## Novità principali (`Alpha 0.3` + `3DForge`)
+- **Hub 3D & Router Asincrono (`SlugBunkerHub.tscn` + `HubSceneRouter.gd`):** transizioni `Hub 3D ↔ Sotto-stanze ↔ Arena` con caricamento asincrono, dissolvenza Dark Glass + scanline (`0.35 s`) e ripristino esatto dello spawn sul varco di provenienza.
+- **12 Varchi nell'Hub:** 6 attivi bidirezionali (`Antico Torneo ShadowSlug`, `Top Secret Bunker File`, `Id|me`, `Album, Trofei & Prove`, `Slaughterhouse Research Files`, `Impostazioni`), 5 sigillati con catene/beacon/popup non bloccante e porta uscita diegetica.
+- **Pipeline 3D `3DForge`:** unica pipeline autorizzata per asset `.glb` (`Y-Up`, `-Z Forward`, normal map OpenGL `+Y`, texture ORM condivise, sidecar `.blueprint.json`); migrati i primi 3 prop pilota (`oil_barrel`, `wooden_crate`, `concrete_ruin`).
+- **Base stabile (`Beta 1.01` / `Alpha 0.1–0.2`):** combat core `1000 HP / SP / JP`, 7 fighter × 15 mosse data-driven (`105`), 10 arene buildate, Torneo `4/8/12(bye)/16`, 2P locale, Armadio 21 accessori (`ON/OFF`), Utility AI a 4 difficoltà, `PerfLogger.gd` e `DevOverlay.gd` (`F3`/`F9`).
+
+> **Nota asset:** La build integra i modelli 3D texturizzati, le armi, le texture PBR, l'icona e la grafica UI HD prodotti dai sottoprogetti ufficiali `5.1.4` e `Preview`. Nessun video grezzo o foto non autorizzata è incluso nel progetto (`res://`).
+
+## Dettagli precedenti (`v0.6` Unificata con 5.1.x & Preview)
 - **Grafica & Asset 3D texturizzati (`5.1.4`):** 9 personaggi GLB con texture PBR incorporate ed espressioni facciali animate (respiro, blinking `Eye_L/R`, sopracciglia, paglia `WheatStraw`), **8 armi 3D esterne** (`plasma_pistol` con `TipAnchor` forward `-Z`, `brass_knuckles`, `katana_shadow`, `bone_blade`, `occult_grimoire`, `chainsaw_sawjer`, `owl_staff`, `slaughter_scythe`), **25 prop GLB** (`19` v5.1.4 + `6` v0.6), key art HD (`title_keyart.jpg`, `roster_backdrop.jpg`, `vs_owl_cave.jpg`, ritratti/dossier card lottatori, `jukebox_audio_terminal.png`) e `icon.png`.
 - **Animazioni biomeccanicamente corrette (`-Z` forward):** hard-clamp su gomiti (`>= 0`), ginocchia (`<= 0`) e mantello (`<= 0`), blending fluido `lerp_angle`, fix anti-volo per Nastysean (niente boost verticale in aria) e **levitazione signature con `FloatHalo` per Manuelito**.
 - **Combat System 1v1 a 4 pulsanti + Rage/Overdrive:** 4 attacchi unici (`[J/F/LMB]`, `[K/RMB]`, `[L]`, `[U/I]`), **≥4 combo** concatenabili, **Presa imparabile** (`[G]` / `[J+K]`), **Super Art** (`[L+U]`), barra **Rage / Overdrive**, **3 modalità camera** (`[T]`), **caduta fisica dell'arma 3D al KO** (`RigidBody3D`), `VsSplashBanner`, `SegmentedBar` HUD e 7 effetti di stato (`BLEED`, `BURN`, `SHOCK`, `CURSE`, `ARMOR_BREAK`, `POISON`, `STUN`).

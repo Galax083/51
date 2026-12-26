@@ -1,8 +1,9 @@
 # Agent Rules — The Slaughter~out!? (Godot 4.8 Forward+)
 
 ## 1. Lettura iniziale (risparmio token)
-- Leggi solo: `docs/HANDOFF.md`, `docs/AGENT_RULES.md`, `docs/GDD.md`, `docs/DRIVE_INDEX.md` e `.agents/rules/godot-48.md`.
+- Leggi solo: `docs/HANDOFF.md`, `docs/AGENT_RULES.md`, `docs/GDD.md`, `docs/DRIVE_INDEX.md`, `AGENTS.md`, `GEMINI.md` e `.agents/rules/godot-48.md`.
 - Non aprire `task_logs/`, `.godot/`, `builds/` né file binari senza richiesta esplicita.
+- **Delega subagenti (`GEMINI.md`):** non scrivere codice ripetitivo nella chat principale — delega gli script GDScript a `godot-coder` (`flash`) e JSON/CSV/`.tres`/piccoli tweak a `godot-fast` (`flash_lite`).
 
 ## 2. Google Drive (`readonly`) & Coda Sequenziale `Alpha 0.*`
 - **Google Drive è rigorosamente `readonly`:** usato solo per consultare roadmap, design e asset. Non caricare mai codice, `HANDOFF.md`, `AGENT_RULES.md` o `.zip` su Drive.

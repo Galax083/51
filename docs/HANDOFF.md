@@ -14,5 +14,9 @@
 - **5 Varchi Sigillati & Porta Uscita Diegetica:** [HubInteractable.gd](file:///C:/SLA/scripts/hub/HubInteractable.gd) aggiunge catene fisiche, nastro segnaletico, beacon rosso intermittente, neve statica CRT, micro-shake + SFX negato e popup Dark Glass non bloccante per `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol (Trama)`, `Minigame Offline` e `Minigame Online`, più la porta fisica `Disconnetti Terminale / Esci dal Gioco` e focus management `grab_focus()` Pad/PC.
 - **QA:** [verify_project.gd](file:///C:/SLA/scripts/tools/verify_project.gd) esteso con i check `Alpha 0.3` (12 varchi, 6 attivi, 5 sigillati, uscita diegetica, `HubSceneRouter` + spawn restore): **`0 errori`**, **`OBJECT_ORPHAN_NODE_COUNT == 0`**.
 
+## Pipeline 3D & Configurazione Agenti (Post `Alpha 0.3`)
+- **`3DForge` integrato:** motore procedurale headless (`C:\3DForge`) come unica pipeline 3D autorizzata; rimosso il legacy `tools/build_characters_blender.py`; migrati i 3 prop pilota (`oil_barrel`, `wooden_crate`, `concrete_ruin` con sidecar `.blueprint.json`) e riallineati `prop_concrete_ruin.tscn` + `InteractivePhysicsProp.gd`.
+- **Subagenti workspace:** [godot-coder.md](file:///C:/SLA/.agents/agents/godot-coder.md) (`flash`), [godot-fast.md](file:///C:/SLA/.agents/agents/godot-fast.md) (`flash_lite`) e regola di delega in [GEMINI.md](file:///C:/SLA/GEMINI.md).
+
 ## Prossimo Step
 - **`Alpha 0.4 [ORCHESTRATOR]`** — apri una nuova chat pulita per leggere SOLO `Bug e Miglioramenti Videogioco Alpha 0.4` da `Preview/`.
