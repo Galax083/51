@@ -250,7 +250,7 @@ func _ready() -> void:
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
-		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.4.1)")
+		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.5)")
 
 	set_process(false)
 
@@ -465,6 +465,29 @@ func _build_hub_platform() -> void:
 	sub_core.position = Vector3(0.0, -4.9, 0.0)
 	sub_core.material_override = _mat_iron if _mat_iron != null else _mat_concrete
 	geo.add_child(sub_core)
+
+	# Perimeter Alpha 0.5 prop dressing (outside walkways, clear of camera)
+	var props_root := Node3D.new()
+	props_root.name = "HubPerimeterProps"
+	geo.add_child(props_root)
+
+	var term_fed: Node3D = CharacterModelBuilder.instantiate_prop("bunker_terminal_fed")
+	term_fed.name = "BunkerTerminalFed"
+	term_fed.position = Vector3(-4.8, 0.0, -7.2)
+	term_fed.rotation.y = atan2(4.8, 7.2)
+	props_root.add_child(term_fed)
+
+	var barrel_prop: Node3D = CharacterModelBuilder.instantiate_prop("oil_barrel")
+	barrel_prop.name = "PerimeterOilBarrel"
+	barrel_prop.position = Vector3(6.8, 0.0, -6.4)
+	barrel_prop.rotation.y = -0.65
+	props_root.add_child(barrel_prop)
+
+	var crate_prop: Node3D = CharacterModelBuilder.instantiate_prop("wooden_crate")
+	crate_prop.name = "PerimeterWoodenCrate"
+	crate_prop.position = Vector3(-6.8, 0.0, -5.8)
+	crate_prop.rotation.y = 0.48
+	props_root.add_child(crate_prop)
 
 func _build_perimeter_barriers_and_balustrades() -> void:
 	var barriers := StaticBody3D.new()
@@ -918,7 +941,7 @@ func _build_hud() -> void:
 	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.4.1"
+	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.5"
 	tb_lbl.add_theme_font_size_override("font_size", 13)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)

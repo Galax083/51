@@ -426,7 +426,7 @@ const ARENAS: Array[Dictionary] = [
 	},
 	{
 		"id": "sala_attesa",
-		"name": "05. SALA D'ATTESA",
+		"name": "05. SALA D'ATTESA BUNKER",
 		"subtitle": "Loggia Sospesa — Tende Cremisi & Pavimento Chevron",
 		"accent": Color("#e04343"),
 		"ground_fx_color": Color("#d4c4b8"),
@@ -693,9 +693,9 @@ func get_trophy(id: String) -> Dictionary:
 	return {}
 
 const WARDROBE_ACCESSORIES: Array[Dictionary] = [
-	{"id": "trilly", "name": "Trilly", "slot": "compagno", "desc": "Spilla/talismano alato ultra-leggero.", "stat_label": "+15% Vel", "mods": {"move_speed_mult": 1.15}},
-	{"id": "goccia_di_mare", "name": "Goccia di Mare", "slot": "collana", "desc": "Ciondolo abissale che amplifica il flusso SP/JP.", "stat_label": "+7% SP/JP", "mods": {"sp_gain_mult": 1.07, "jp_gain_mult": 1.07}},
-	{"id": "jeff", "name": "Jeff (Borraccia)", "slot": "cintura", "desc": "Borraccia da battaglia ammaccata ma fidata.", "stat_label": "+5% DEF", "mods": {"def_mult": 1.05}},
+	{"id": "trilly", "name": "Trilly", "slot": "compagno", "desc": "Mazzo di chiavi / talismano alato ultra-leggero (+15% velocità).", "stat_label": "+15% Vel", "mods": {"move_speed_mult": 1.15}, "model_path": "res://assets/models/accessories/trilly.glb"},
+	{"id": "goccia_di_mare", "name": "Goccia di Mare", "slot": "collana", "desc": "Collana abissale (+7% recupero barre SP/JP per colpo a segno).", "stat_label": "+7% SP/JP", "mods": {"sp_gain_mult": 1.07, "jp_gain_mult": 1.07}, "model_path": "res://assets/models/accessories/goccia_di_mare.glb"},
+	{"id": "jeff", "name": "Jeff (Borraccia)", "slot": "cintura", "desc": "Borraccia da battaglia (-15% dreno continuo trasformazione, +5% DEF).", "stat_label": "-15% Dreno / +5% DEF", "mods": {"def_mult": 1.05, "transform_drain_mult": 0.85}, "model_path": "res://assets/models/accessories/jeff.glb"},
 	{"id": "bandana_slug", "name": "Bandana Slug", "slot": "testa", "desc": "Fascia consunta del Parcheggio Slug.", "stat_label": "+4% ATK", "mods": {"atk_mult": 1.04}},
 	{"id": "guanti_saldatore", "name": "Guanti da Saldatore", "slot": "mani", "desc": "Presa solida e nocche rinforzate.", "stat_label": "+6% ATK / -2% Vel", "mods": {"atk_mult": 1.06, "move_speed_mult": 0.98}},
 	{"id": "occhiali_crt", "name": "Occhiali CRT", "slot": "viso", "desc": "Lenti verdi anti-glitch della Waiting Room.", "stat_label": "+6% SP", "mods": {"sp_gain_mult": 1.06}},
@@ -709,7 +709,7 @@ const WARDROBE_ACCESSORIES: Array[Dictionary] = [
 	{"id": "nastro_rosso", "name": "Nastro Rosso Tape #01", "slot": "testa", "desc": "Nastro VHS annodato come fascia.", "stat_label": "+5% SP / +5% JP", "mods": {"sp_gain_mult": 1.05, "jp_gain_mult": 1.05}},
 	{"id": "fibbia_teschio", "name": "Fibbia Teschio", "slot": "cintura", "desc": "Placca d'ottone da rissa di strada.", "stat_label": "+5% ATK", "mods": {"atk_mult": 1.05}},
 	{"id": "sciarpa_invernale", "name": "Sciarpa -22°C", "slot": "collo", "desc": "Lana pesante contro il gelo nucleare.", "stat_label": "+4% DEF / -6% CD L1", "mods": {"def_mult": 1.04, "sub_cooldown_mult": 0.94}},
-	{"id": "orologio_fermo", "name": "Orologio Fermo", "slot": "polso", "desc": "Segna sempre la mezzanotte della sala d'attesa.", "stat_label": "+10% JP", "mods": {"jp_gain_mult": 1.10}},
+	{"id": "orologio_fermo", "name": "Silvio come il gatto (Orologio)", "slot": "polso", "desc": "Orologio da polso fermo alla mezzanotte della sala d'attesa.", "stat_label": "+10% JP", "mods": {"jp_gain_mult": 1.10}, "model_path": "res://assets/models/accessories/silvio_orologio.glb"},
 	{"id": "piastrina_04", "name": "Piastrina Stanza 04", "slot": "collana", "desc": "Medaglietta dell'allenamento intensivo.", "stat_label": "+3% ATK / +3% DEF / +3% Vel", "mods": {"atk_mult": 1.03, "def_mult": 1.03, "move_speed_mult": 1.03}},
 	{"id": "maschera_neon", "name": "Maschera Neon", "slot": "viso", "desc": "Visiera fluorescente ispirata a DazZ.", "stat_label": "+8% Vel / -8% CD Dash", "mods": {"move_speed_mult": 1.08, "dash_cooldown_mult": 0.92}},
 	{"id": "spilla_madonnina", "name": "Spilla Madonnina", "slot": "spalle", "desc": "Ex-voto metallico del quartiere nord.", "stat_label": "+6% DEF / +4% SP", "mods": {"def_mult": 1.06, "sp_gain_mult": 1.04}},

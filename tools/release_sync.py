@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,7 +23,13 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-GODOT_BIN = Path.home() / "tools" / "godot" / "godot"
+_godot_which = shutil.which("godot")
+if _godot_which:
+    GODOT_BIN = Path(_godot_which)
+elif sys.platform == "win32" and Path("C:/Tools/Godot/godot.cmd").exists():
+    GODOT_BIN = Path("C:/Tools/Godot/godot.cmd")
+else:
+    GODOT_BIN = Path.home() / "tools" / "godot" / "godot"
 
 # Google Drive ID (SOLO LETTURA) per il webhook Discord riservato
 DRIVE_DISCORD_URL_FILE_ID = "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"

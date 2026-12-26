@@ -1,0 +1,204 @@
+{
+  "version": "1.0",
+  "name": "katana_shadow",
+  "seed": 5517,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 1.15,
+  "palette": {
+    "primary": "#cfd6de",
+    "secondary": "#1c1e24",
+    "accent": "#a82222",
+    "emissive": "#5ce1ff",
+    "metal": "#cfd6de"
+  },
+  "primaryMaterialPattern": "brushed_metal",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "blade": {
+      "pattern": "brushed_metal",
+      "baseColor": "#cfd6de",
+      "secondaryColor": "#7c8692",
+      "roughness": 0.24,
+      "metalness": 0.92,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "hilt": {
+      "pattern": "fabric",
+      "baseColor": "#1c1e24",
+      "secondaryColor": "#101216",
+      "roughness": 0.85,
+      "metalness": 0.05,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "guard": {
+      "pattern": "brushed_metal",
+      "baseColor": "#a82222",
+      "secondaryColor": "#521010",
+      "roughness": 0.42,
+      "metalness": 0.78,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "tsuka",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.28,
+        "radiusTop": 0.022,
+        "radiusBottom": 0.024,
+        "radialSegments": 10
+      },
+      "material": "hilt",
+      "position": [
+        0,
+        0.14,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "tsuba",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.018,
+        "radiusTop": 0.062,
+        "radiusBottom": 0.062,
+        "radialSegments": 14
+      },
+      "material": "guard",
+      "position": [
+        0,
+        0.29,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "blade",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.016,
+        "height": 0.84,
+        "depth": 0.044,
+        "bevel": 0.004
+      },
+      "material": "blade",
+      "position": [
+        0,
+        0.72,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [
+    {
+      "name": "socket_grip",
+      "position": [
+        0,
+        0.16,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 1500
+  }
+}

@@ -9,6 +9,7 @@ extends RefCounted
 const CHAR_GLB_DIR := "res://assets/models/characters/"
 const WEAPON_GLB_DIR := "res://assets/models/weapons/"
 const PROP_GLB_DIR := "res://assets/models/props/"
+const ACCESSORY_GLB_DIR := "res://assets/models/accessories/"
 const OUTLINE_SHADER_PATH := "res://shaders/stylized_outline.gdshader"
 
 static var _outline_material: ShaderMaterial = null
@@ -170,6 +171,24 @@ static func instantiate_prop(prop_name: String, scale_vec: Vector3 = Vector3.ONE
 	node.scale = scale_vec
 	var dummy_mats: Array[ShaderMaterial] = []
 	_upgrade_materials(node, Color("#c8e8d8"), 0.16, dummy_mats, false, true)
+	return node
+
+static func instantiate_accessory(acc_id: String, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
+	var resolved: String = "silvio_orologio" if acc_id == "orologio_fermo" else acc_id
+	var ps: PackedScene = _load_packed(ACCESSORY_GLB_DIR + resolved + ".glb")
+	if ps == null:
+		var fallback: Node3D = Node3D.new()
+		fallback.name = "MissingAccessory_" + resolved
+		return fallback
+	var node: Node3D = ps.instantiate() as Node3D
+	if node == null:
+		var fallback_inst: Node3D = Node3D.new()
+		fallback_inst.name = "MissingAccessory_" + resolved
+		return fallback_inst
+	node.name = "Accessory_" + resolved
+	node.scale = scale_vec
+	var dummy_mats: Array[ShaderMaterial] = []
+	_upgrade_materials(node, Color("#c8e8d8"), 0.22, dummy_mats, false, true)
 	return node
 
 static func instantiate_weapon(weapon_id: String, glow_tint: Color = Color.BLACK, glow_boost: float = 0.0) -> Node3D:
@@ -756,8 +775,12 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	if char_id == "nastysean" and ResourceLoader.exists(CHAR_GLB_DIR + "nastysean_streetwear.glb"):
 		return _build_streetwear_nastysean(form_id)
 
-	var model_id := "nastysean" if char_id == "dazz" else char_id
-	var ps := _load_packed(CHAR_GLB_DIR + model_id + ".glb")
+	var model_id: String = "nastysean" if char_id == "dazz" else char_id
+	if model_id == "mokujin" and ResourceLoader.exists(CHAR_GLB_DIR + "mokujin_stage2.glb"):
+		model_id = "mokujin_stage2"
+	var ps: PackedScene = _load_packed(CHAR_GLB_DIR + model_id + ".glb")
+	if ps == null and model_id == "mokujin_stage2":
+		ps = _load_packed(CHAR_GLB_DIR + "mokujin.glb")
 	var rig: Node3D
 	if ps != null:
 		rig = ps.instantiate() as Node3D

@@ -1,0 +1,309 @@
+{
+  "version": "1.0",
+  "name": "totem_pillar",
+  "seed": 5505,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 3.9,
+  "palette": {
+    "primary": "#566068",
+    "secondary": "#343c42",
+    "accent": "#3ea8ff",
+    "emissive": "#48b8ff",
+    "metal": "#465058"
+  },
+  "primaryMaterialPattern": "stone",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "stone": {
+      "pattern": "stone",
+      "baseColor": "#566068",
+      "secondaryColor": "#343c42",
+      "roughness": 0.9,
+      "metalness": 0.04,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.45,
+      "normalStrength": 1.15,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "moss": {
+      "pattern": "foliage",
+      "baseColor": "#3b5842",
+      "secondaryColor": "#263a2a",
+      "roughness": 0.88,
+      "metalness": 0,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.3,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "rune": {
+      "pattern": "matte_plastic",
+      "baseColor": "#48b8ff",
+      "secondaryColor": "#1b6aa8",
+      "roughness": 0.2,
+      "metalness": 0,
+      "emissiveIntensity": 2.4,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "plinth",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.38,
+        "height": 0.58,
+        "depth": 1.38,
+        "bevel": 0.08
+      },
+      "material": "stone",
+      "position": [
+        0,
+        0.29,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "shaft_lo",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.96,
+        "height": 1.5,
+        "depth": 0.96,
+        "bevel": 0.08
+      },
+      "material": "stone",
+      "position": [
+        0,
+        1.32,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "mask_mid",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.12,
+        "height": 0.92,
+        "depth": 1.04,
+        "bevel": 0.09
+      },
+      "material": "stone",
+      "position": [
+        0,
+        2.52,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "crown",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.24,
+        "height": 0.62,
+        "depth": 1.12,
+        "bevel": 0.09
+      },
+      "material": "stone",
+      "position": [
+        0,
+        3.28,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "cap",
+      "primitive": "cone",
+      "params": {
+        "height": 0.55,
+        "radius": 0.72,
+        "radialSegments": 6
+      },
+      "material": "moss",
+      "position": [
+        0,
+        3.82,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rune_eye_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.22,
+        "height": 0.12,
+        "depth": 0.08,
+        "bevel": 0.02
+      },
+      "material": "rune",
+      "position": [
+        -0.24,
+        2.62,
+        0.52
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rune_stripe",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.14,
+        "height": 0.95,
+        "depth": 0.06,
+        "bevel": 0.01
+      },
+      "material": "rune",
+      "position": [
+        0,
+        1.35,
+        0.48
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}

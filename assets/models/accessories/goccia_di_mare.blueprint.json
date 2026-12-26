@@ -1,0 +1,202 @@
+{
+  "version": "1.0",
+  "name": "goccia_di_mare",
+  "seed": 5516,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 0.26,
+  "palette": {
+    "primary": "#2aa8ff",
+    "secondary": "#0e4c88",
+    "accent": "#b8e8ff",
+    "emissive": "#44ccff",
+    "metal": "#b8c4d0"
+  },
+  "primaryMaterialPattern": "matte_plastic",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "gem": {
+      "pattern": "matte_plastic",
+      "baseColor": "#2aa8ff",
+      "secondaryColor": "#0e4c88",
+      "roughness": 0.18,
+      "metalness": 0.12,
+      "emissiveIntensity": 1.8,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "silver": {
+      "pattern": "brushed_metal",
+      "baseColor": "#b8c4d0",
+      "secondaryColor": "#6e7a86",
+      "roughness": 0.3,
+      "metalness": 0.9,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "drop_body",
+      "primitive": "sphere",
+      "params": {
+        "radius": 0.062,
+        "widthSegments": 12,
+        "heightSegments": 10
+      },
+      "material": "gem",
+      "position": [
+        0,
+        0.07,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "drop_tip",
+      "primitive": "cone",
+      "params": {
+        "height": 0.095,
+        "radius": 0.056,
+        "radialSegments": 12
+      },
+      "material": "gem",
+      "position": [
+        0,
+        0.14,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "bail",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.025,
+        "radiusTop": 0.024,
+        "radiusBottom": 0.024,
+        "radialSegments": 12
+      },
+      "material": "silver",
+      "position": [
+        0,
+        0.2,
+        0
+      ],
+      "rotationDeg": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "cord_l",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.08,
+        "radiusTop": 0.008,
+        "radiusBottom": 0.008,
+        "radialSegments": 8
+      },
+      "material": "silver",
+      "position": [
+        -0.035,
+        0.23,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        -28
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 1500
+  }
+}

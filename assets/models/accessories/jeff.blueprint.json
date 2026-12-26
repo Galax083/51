@@ -1,0 +1,220 @@
+{
+  "version": "1.0",
+  "name": "jeff",
+  "seed": 5514,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 0.3,
+  "palette": {
+    "primary": "#4e5d44",
+    "secondary": "#2c3626",
+    "accent": "#9a7a4a",
+    "emissive": "#88ff66",
+    "metal": "#707880"
+  },
+  "primaryMaterialPattern": "brushed_metal",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "canteen": {
+      "pattern": "brushed_metal",
+      "baseColor": "#4e5d44",
+      "secondaryColor": "#2c3626",
+      "roughness": 0.56,
+      "metalness": 0.62,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.35,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "cap": {
+      "pattern": "brushed_metal",
+      "baseColor": "#707880",
+      "secondaryColor": "#3d4248",
+      "roughness": 0.42,
+      "metalness": 0.85,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "strap": {
+      "pattern": "fabric",
+      "baseColor": "#6e4e2e",
+      "secondaryColor": "#3e2a16",
+      "roughness": 0.85,
+      "metalness": 0,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "flask",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.22,
+        "radiusTop": 0.09,
+        "radiusBottom": 0.095,
+        "radialSegments": 14
+      },
+      "material": "canteen",
+      "position": [
+        0,
+        0.11,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        0.65
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "neck",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.045,
+        "radiusTop": 0.032,
+        "radiusBottom": 0.036,
+        "radialSegments": 10
+      },
+      "material": "cap",
+      "position": [
+        0,
+        0.24,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "cap",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.032,
+        "radiusTop": 0.038,
+        "radiusBottom": 0.038,
+        "radialSegments": 10
+      },
+      "material": "cap",
+      "position": [
+        0,
+        0.28,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "belt_band",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.2,
+        "height": 0.04,
+        "depth": 0.14,
+        "bevel": 0.008
+      },
+      "material": "strap",
+      "position": [
+        0,
+        0.12,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 1500
+  }
+}

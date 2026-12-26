@@ -14,6 +14,7 @@ extends Resource
 @export var jp_gain_mult: float = 1.0
 @export var sub_cooldown_mult: float = 1.0
 @export var dash_cooldown_mult: float = 1.0
+@export var transform_drain_mult: float = 1.0
 
 static func compose(mods: Array[StatModifier]) -> StatModifier:
 	var out := StatModifier.new()
@@ -30,6 +31,7 @@ static func compose(mods: Array[StatModifier]) -> StatModifier:
 		out.jp_gain_mult *= m.jp_gain_mult
 		out.sub_cooldown_mult *= m.sub_cooldown_mult
 		out.dash_cooldown_mult *= m.dash_cooldown_mult
+		out.transform_drain_mult *= m.transform_drain_mult
 		if not m.label.is_empty():
 			labels.append(m.label)
 	out.move_speed_mult = clampf(out.move_speed_mult, 0.4, 2.5)
@@ -39,6 +41,7 @@ static func compose(mods: Array[StatModifier]) -> StatModifier:
 	out.jp_gain_mult = clampf(out.jp_gain_mult, 0.4, 2.5)
 	out.sub_cooldown_mult = clampf(out.sub_cooldown_mult, 0.4, 2.5)
 	out.dash_cooldown_mult = clampf(out.dash_cooldown_mult, 0.4, 2.5)
+	out.transform_drain_mult = clampf(out.transform_drain_mult, 0.4, 2.5)
 	out.label = " • ".join(labels)
 	return out
 
@@ -66,8 +69,9 @@ static func make_wardrobe_accessory(acc_id: String) -> StatModifier:
 			m.jp_gain_mult = 1.07
 		"jeff":
 			m.modifier_id = "jeff"
-			m.label = "Jeff (Borraccia)"
+			m.label = "Jeff (-15% Dreno / +5% DEF)"
 			m.def_mult = 1.05
+			m.transform_drain_mult = 0.85
 		_:
 			var acc: Dictionary = GameDatabase.get_wardrobe_accessory(acc_id)
 			if acc.is_empty():
@@ -84,4 +88,5 @@ static func make_wardrobe_accessory(acc_id: String) -> StatModifier:
 				m.jp_gain_mult = float(mods.get("jp_gain_mult", 1.0))
 				m.sub_cooldown_mult = float(mods.get("sub_cooldown_mult", 1.0))
 				m.dash_cooldown_mult = float(mods.get("dash_cooldown_mult", 1.0))
+				m.transform_drain_mult = float(mods.get("transform_drain_mult", 1.0))
 	return m

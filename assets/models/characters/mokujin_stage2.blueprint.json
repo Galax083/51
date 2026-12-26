@@ -1,0 +1,410 @@
+{
+  "version": "1.0",
+  "name": "mokujin_stage2",
+  "seed": 5512,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "organic",
+  "targetHeightMeters": 1.88,
+  "palette": {
+    "primary": "#7a5436",
+    "secondary": "#3e2918",
+    "accent": "#52ff4d",
+    "emissive": "#ff3b3b",
+    "metal": "#4a3d2e"
+  },
+  "primaryMaterialPattern": "bark",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "bark": {
+      "pattern": "bark",
+      "baseColor": "#7a5436",
+      "secondaryColor": "#422a18",
+      "roughness": 0.86,
+      "metalness": 0.04,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.42,
+      "normalStrength": 1.25,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "spore": {
+      "pattern": "foliage",
+      "baseColor": "#3b6a30",
+      "secondaryColor": "#1e3c18",
+      "roughness": 0.72,
+      "metalness": 0.06,
+      "emissiveIntensity": 0.65,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "eye_sclera": {
+      "pattern": "matte_plastic",
+      "baseColor": "#f2e8d4",
+      "secondaryColor": "#c8b89a",
+      "roughness": 0.28,
+      "metalness": 0,
+      "emissiveIntensity": 0.9,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "eye_pupil": {
+      "pattern": "matte_plastic",
+      "baseColor": "#ff2233",
+      "secondaryColor": "#990c18",
+      "roughness": 0.15,
+      "metalness": 0,
+      "emissiveIntensity": 2.8,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "leg_l",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.78,
+        "radiusTop": 0.11,
+        "radiusBottom": 0.1,
+        "radialSegments": 10
+      },
+      "material": "bark",
+      "position": [
+        -0.16,
+        0.39,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "pelvis",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.48,
+        "height": 0.22,
+        "depth": 0.28,
+        "bevel": 0.04
+      },
+      "material": "bark",
+      "position": [
+        0,
+        0.84,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "torso",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.56,
+        "radiusTop": 0.24,
+        "radiusBottom": 0.19,
+        "radialSegments": 12
+      },
+      "material": "bark",
+      "position": [
+        0,
+        1.22,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "head",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.34,
+        "radiusTop": 0.145,
+        "radiusBottom": 0.155,
+        "radialSegments": 12
+      },
+      "material": "bark",
+      "position": [
+        0,
+        1.68,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "nose_peg",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.12,
+        "radiusTop": 0.025,
+        "radiusBottom": 0.032,
+        "radialSegments": 8
+      },
+      "material": "bark",
+      "position": [
+        0,
+        1.68,
+        -0.18
+      ],
+      "rotationDeg": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "arm_l",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.64,
+        "radiusTop": 0.085,
+        "radiusBottom": 0.075,
+        "radialSegments": 10
+      },
+      "material": "bark",
+      "position": [
+        -0.34,
+        1.18,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        14
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "spore_shoulder",
+      "primitive": "geodesic_sphere",
+      "params": {
+        "radius": 0.17,
+        "detail": 1
+      },
+      "material": "spore",
+      "position": [
+        -0.26,
+        1.48,
+        -0.04
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "spore_rib",
+      "primitive": "geodesic_sphere",
+      "params": {
+        "radius": 0.12,
+        "detail": 1
+      },
+      "material": "spore",
+      "position": [
+        -0.18,
+        1.26,
+        -0.16
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "sentient_eye_white",
+      "primitive": "sphere",
+      "params": {
+        "radius": 0.085,
+        "widthSegments": 12,
+        "heightSegments": 8
+      },
+      "material": "eye_sclera",
+      "position": [
+        -0.29,
+        1.52,
+        -0.15
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "sentient_eye_pupil",
+      "primitive": "sphere",
+      "params": {
+        "radius": 0.045,
+        "widthSegments": 10,
+        "heightSegments": 8
+      },
+      "material": "eye_pupil",
+      "position": [
+        -0.3,
+        1.52,
+        -0.21
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}

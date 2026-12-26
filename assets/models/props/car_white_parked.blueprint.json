@@ -1,0 +1,492 @@
+{
+  "version": "1.0",
+  "name": "car_white_parked",
+  "seed": 5501,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 1.48,
+  "palette": {
+    "primary": "#d8d6cc",
+    "secondary": "#2d323a",
+    "accent": "#c95c2b",
+    "emissive": "#ffd28a",
+    "metal": "#6a727c"
+  },
+  "primaryMaterialPattern": "matte_plastic",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "body": {
+      "pattern": "matte_plastic",
+      "baseColor": "#d8d6cc",
+      "secondaryColor": "#9c9b92",
+      "roughness": 0.62,
+      "metalness": 0.22,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.42,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "glass": {
+      "pattern": "scifi_panels",
+      "baseColor": "#24303c",
+      "secondaryColor": "#141c24",
+      "roughness": 0.28,
+      "metalness": 0.55,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.18,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "rubber": {
+      "pattern": "matte_plastic",
+      "baseColor": "#222428",
+      "secondaryColor": "#15171a",
+      "roughness": 0.88,
+      "metalness": 0.04,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.48,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "metal": {
+      "pattern": "brushed_metal",
+      "baseColor": "#6a727c",
+      "secondaryColor": "#3c424a",
+      "roughness": 0.46,
+      "metalness": 0.78,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "lamp": {
+      "pattern": "matte_plastic",
+      "baseColor": "#ffd898",
+      "secondaryColor": "#c89240",
+      "roughness": 0.25,
+      "metalness": 0,
+      "emissiveIntensity": 1.4,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "chassis_lower",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.76,
+        "height": 0.58,
+        "depth": 4.15,
+        "bevel": 0.08
+      },
+      "material": "body",
+      "position": [
+        0,
+        0.56,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "cabin",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.54,
+        "height": 0.62,
+        "depth": 2.05,
+        "bevel": 0.09
+      },
+      "material": "body",
+      "position": [
+        0,
+        1.12,
+        -0.15
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "windshield_f",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.42,
+        "height": 0.46,
+        "depth": 0.1,
+        "bevel": 0.02
+      },
+      "material": "glass",
+      "position": [
+        0,
+        1.1,
+        0.88
+      ],
+      "rotationDeg": [
+        -22,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "windshield_r",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.42,
+        "height": 0.44,
+        "depth": 0.1,
+        "bevel": 0.02
+      },
+      "material": "glass",
+      "position": [
+        0,
+        1.1,
+        -1.16
+      ],
+      "rotationDeg": [
+        22,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "side_glass",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.58,
+        "height": 0.42,
+        "depth": 1.65,
+        "bevel": 0.02
+      },
+      "material": "glass",
+      "position": [
+        0,
+        1.12,
+        -0.15
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "bumper_f",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.8,
+        "height": 0.22,
+        "depth": 0.24,
+        "bevel": 0.04
+      },
+      "material": "rubber",
+      "position": [
+        0,
+        0.36,
+        2.06
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "bumper_r",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.8,
+        "height": 0.22,
+        "depth": 0.24,
+        "bevel": 0.04
+      },
+      "material": "rubber",
+      "position": [
+        0,
+        0.36,
+        -2.06
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "headlight_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.32,
+        "height": 0.16,
+        "depth": 0.08,
+        "bevel": 0.02
+      },
+      "material": "lamp",
+      "position": [
+        -0.62,
+        0.64,
+        2.06
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "wheel_fl",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.26,
+        "radiusTop": 0.32,
+        "radiusBottom": 0.32,
+        "radialSegments": 14
+      },
+      "material": "rubber",
+      "position": [
+        -0.84,
+        0.32,
+        1.28
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "wheel_rl",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.26,
+        "radiusTop": 0.32,
+        "radiusBottom": 0.32,
+        "radialSegments": 14
+      },
+      "material": "rubber",
+      "position": [
+        -0.84,
+        0.32,
+        -1.28
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "hub_fl",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.28,
+        "radiusTop": 0.16,
+        "radiusBottom": 0.16,
+        "radialSegments": 10
+      },
+      "material": "metal",
+      "position": [
+        -0.84,
+        0.32,
+        1.28
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "hub_rl",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.28,
+        "radiusTop": 0.16,
+        "radiusBottom": 0.16,
+        "radialSegments": 10
+      },
+      "material": "metal",
+      "position": [
+        -0.84,
+        0.32,
+        -1.28
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}

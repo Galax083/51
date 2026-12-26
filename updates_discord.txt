@@ -1,18 +1,8 @@
-🛠️ **The Slaughter~out!? — Alpha 0.4.1**
+**The Slaughter~out!? — Alpha 0.5 (`alpha-0.5`)** 🚀
 
-- **Stabilizzazione Live Vulkan Forward+:** risolto l'errore Vulkan `SubViewport` e il box 3D nero nella preview del Roster in `TitleScreen.gd`.
-- **Live Playtest Runner:** introdotto `tools/run_live_qa.py` + `LiveQaRunner.gd` con sandbox salvataggi per test live automatici.
-- **Theme Dark Glass Unificato:** nuovo `resources/ui/slaughter_theme.tres` condiviso e verificato in multi-risoluzione `16:9` / `16:10` (`1280x720`, `1920x1080`, `1920x1200`).
-- **Fix HUD & Checklist Allenamento:** corretti overflow HUD e token grezzi in `TournamentMatch.gd`.
-- **Fix Pavimento Hub PBR & Terreno Arene:** sistemati `cull_mode`, texture PBR marmo/tessuto del pavimento Hub e materiali/shader terreno arene.
-- **QA:** `verify_project.tscn` a **0 errori** e **0 nodi orfani**.
-
-🚀 **The Slaughter~out!? — Alpha 0.4**
-
-- **Onboarding `ID Me` & Account Slug (`SLG-XXXX-XXXX`):** registrazione rapida in meno di 20 secondi con Tag validato, scelta tra 6 Avatar e 7 Fighter Hub, e creazione automatica del profilo utente.
-- **Dossier Agente Dark Glass a 4 Tab nell'Hub 3D:** interfacce dedicate a Identità, Telemetria, Archivio e Gestione Account multi-profilo con supporto export/backup.
-- **Salvataggi Atomici v3 & Auto-Recovery:** passaggio a `SAVE_VERSION = 3` in `user://profiles/<slug_uid>/save_data.json` con scrittura sicura via file `.tmp`, `flush()` atomico e backup `.bak` automatico con ripristino trasparente in caso di corruzione.
-- **Cloud Sync Meta (Local Only):** metadati SHA-256 e `cloud_provider = "local_only"` integrati nella gestione dei salvataggi.
-- **Cambio Fighter Hub Live & Telemetria:** interazione dinamica nell'Hub 3D (`SlugBunkerHub.gd`, `HubPlayerController.gd`), banner di benvenuto personalizzato e bracket del torneo estesi (`4/8/12/16`).
-- **QA Headless Superato:** [verify_project.gd](file:///C:/SLA/scripts/tools/verify_project.gd) verificato con successo: **0 errori** e **0 nodi orfani**.
-- **Download Windows 64-bit:** https://github.com/Galax083/51/releases/download/alpha-0.4/TheSlaughterOut_Windows64_alpha-0.4.zip
+- **Pipeline `3DForge`:** aggiunti 18 nuovi asset 3D `.glb` (con sidecar `.blueprint.json`) per arene, Hub 3D, Stanza Allenamento, accessori e armi.
+- **Arena 01 — Parcheggio Slug:** ricostruita secondo canone (`15m x 10m`) con portone azzurro, tettoia con *ceiling bounce* pulito, fichi d'india, buca solo visiva, auto bianca e barricate.
+- **Arene 02–10 & Hub 3D:** nomi canonici (`02. WAITING ROOM`, `05. SALA D'ATTESA BUNKER`), landmark `3DForge`, terminale bunker FED nell'Hub e fix agli anelli runici piatti in `Owl Cave`.
+- **Stanza Allenamento 04:** aggiunti pedana e **Mokujin Infetto (2° Stadio)** come unico dummy immobile canonico.
+- **Canone Dati:** mossa 11 di DazZ `"Mossa firma"`, accessori `Trilly`, `Jeff` (`-15%` dreno trasformazione), `Goccia di Mare` e `Silvio come il gatto (Orologio)`. Zero regressioni su 7 fighter × 15 mosse (`105`).
+- **QA:** controlli headless (0 errori / 0 orfani) e Live QA Vulkan Forward+ verdi su `1280x720`, `1920x1080` e `1920x1200`.

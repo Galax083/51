@@ -1,0 +1,248 @@
+{
+  "version": "1.0",
+  "name": "green_chair",
+  "seed": 5504,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 0.84,
+  "palette": {
+    "primary": "#2d6e44",
+    "secondary": "#1d4b2d",
+    "accent": "#489160",
+    "emissive": "#66ff99",
+    "metal": "#485058"
+  },
+  "primaryMaterialPattern": "matte_plastic",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "green": {
+      "pattern": "matte_plastic",
+      "baseColor": "#2d6e44",
+      "secondaryColor": "#1d4b2d",
+      "roughness": 0.58,
+      "metalness": 0.05,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.35,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "seat",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.46,
+        "height": 0.05,
+        "depth": 0.44,
+        "bevel": 0.015
+      },
+      "material": "green",
+      "position": [
+        0,
+        0.44,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "backrest",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.44,
+        "height": 0.4,
+        "depth": 0.05,
+        "bevel": 0.015
+      },
+      "material": "green",
+      "position": [
+        0,
+        0.64,
+        -0.2
+      ],
+      "rotationDeg": [
+        -10,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "arm_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.06,
+        "height": 0.04,
+        "depth": 0.42,
+        "bevel": 0.01
+      },
+      "material": "green",
+      "position": [
+        -0.23,
+        0.61,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "leg_fl",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.05,
+        "height": 0.45,
+        "depth": 0.05,
+        "bevel": 0.01
+      },
+      "material": "green",
+      "position": [
+        -0.2,
+        0.22,
+        0.18
+      ],
+      "rotationDeg": [
+        5,
+        0,
+        -4
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "leg_bl",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.05,
+        "height": 0.45,
+        "depth": 0.05,
+        "bevel": 0.01
+      },
+      "material": "green",
+      "position": [
+        -0.2,
+        0.22,
+        -0.18
+      ],
+      "rotationDeg": [
+        -6,
+        0,
+        -4
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "arm_post_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.04,
+        "height": 0.18,
+        "depth": 0.04,
+        "bevel": 0.01
+      },
+      "material": "green",
+      "position": [
+        -0.23,
+        0.52,
+        0.17
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}

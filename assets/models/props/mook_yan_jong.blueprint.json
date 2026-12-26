@@ -1,0 +1,400 @@
+{
+  "version": "1.0",
+  "name": "mook_yan_jong",
+  "seed": 5506,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 1.76,
+  "palette": {
+    "primary": "#6e4527",
+    "secondary": "#3e2412",
+    "accent": "#9a2620",
+    "emissive": "#ffaa44",
+    "metal": "#464a50"
+  },
+  "primaryMaterialPattern": "wood",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "wood": {
+      "pattern": "wood",
+      "baseColor": "#6e4527",
+      "secondaryColor": "#3e2412",
+      "roughness": 0.72,
+      "metalness": 0.06,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.38,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "frame": {
+      "pattern": "wood",
+      "baseColor": "#4a2e1a",
+      "secondaryColor": "#2c190c",
+      "roughness": 0.82,
+      "metalness": 0.04,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "sash": {
+      "pattern": "fabric",
+      "baseColor": "#9a2620",
+      "secondaryColor": "#5e1410",
+      "roughness": 0.88,
+      "metalness": 0,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "base_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.16,
+        "height": 0.12,
+        "depth": 1.18,
+        "bevel": 0.02
+      },
+      "material": "frame",
+      "position": [
+        -0.46,
+        0.06,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "post_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.12,
+        "height": 1.42,
+        "depth": 0.12,
+        "bevel": 0.02
+      },
+      "material": "frame",
+      "position": [
+        -0.46,
+        0.76,
+        -0.18
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rail_hi",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.06,
+        "height": 0.1,
+        "depth": 0.1,
+        "bevel": 0.015
+      },
+      "material": "frame",
+      "position": [
+        0,
+        1.24,
+        -0.18
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "rail_lo",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.06,
+        "height": 0.1,
+        "depth": 0.1,
+        "bevel": 0.015
+      },
+      "material": "frame",
+      "position": [
+        0,
+        0.56,
+        -0.18
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "trunk",
+      "primitive": "cylinder",
+      "params": {
+        "height": 1.62,
+        "radiusTop": 0.13,
+        "radiusBottom": 0.14,
+        "radialSegments": 14
+      },
+      "material": "wood",
+      "position": [
+        0,
+        0.94,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "sash_wrap",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.18,
+        "radiusTop": 0.148,
+        "radiusBottom": 0.148,
+        "radialSegments": 14
+      },
+      "material": "sash",
+      "position": [
+        0,
+        1.56,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "arm_hi_l",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.56,
+        "radiusTop": 0.036,
+        "radiusBottom": 0.045,
+        "radialSegments": 10
+      },
+      "material": "wood",
+      "position": [
+        -0.1,
+        1.32,
+        0.24
+      ],
+      "rotationDeg": [
+        82,
+        16,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "arm_hi_r",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.56,
+        "radiusTop": 0.036,
+        "radiusBottom": 0.045,
+        "radialSegments": 10
+      },
+      "material": "wood",
+      "position": [
+        0.1,
+        1.26,
+        0.24
+      ],
+      "rotationDeg": [
+        82,
+        -16,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "arm_mid",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.52,
+        "radiusTop": 0.038,
+        "radiusBottom": 0.046,
+        "radialSegments": 10
+      },
+      "material": "wood",
+      "position": [
+        0,
+        1.02,
+        0.24
+      ],
+      "rotationDeg": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "leg_bar",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.09,
+        "height": 0.1,
+        "depth": 0.58,
+        "bevel": 0.015
+      },
+      "material": "wood",
+      "position": [
+        0,
+        0.52,
+        0.28
+      ],
+      "rotationDeg": [
+        18,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}

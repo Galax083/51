@@ -1,0 +1,325 @@
+{
+  "version": "1.0",
+  "name": "shrine_madonnina",
+  "seed": 5507,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 2.85,
+  "palette": {
+    "primary": "#9a968c",
+    "secondary": "#605d56",
+    "accent": "#ffb040",
+    "emissive": "#ffd27a",
+    "metal": "#4a4e54"
+  },
+  "primaryMaterialPattern": "stone",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "stone": {
+      "pattern": "stone",
+      "baseColor": "#9a968c",
+      "secondaryColor": "#605d56",
+      "roughness": 0.88,
+      "metalness": 0.04,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.4,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "roof": {
+      "pattern": "stone",
+      "baseColor": "#784836",
+      "secondaryColor": "#4a2b20",
+      "roughness": 0.84,
+      "metalness": 0.05,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "statue": {
+      "pattern": "stone",
+      "baseColor": "#dcd8ce",
+      "secondaryColor": "#a8a296",
+      "roughness": 0.62,
+      "metalness": 0.08,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "glow": {
+      "pattern": "matte_plastic",
+      "baseColor": "#ffe29c",
+      "secondaryColor": "#ffaa33",
+      "roughness": 0.2,
+      "metalness": 0,
+      "emissiveIntensity": 2.6,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "pedestal",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.9,
+        "height": 1.05,
+        "depth": 1.35,
+        "bevel": 0.06
+      },
+      "material": "stone",
+      "position": [
+        0,
+        0.525,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "niche_back",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.56,
+        "height": 1.25,
+        "depth": 0.42,
+        "bevel": 0.05
+      },
+      "material": "stone",
+      "position": [
+        0,
+        1.65,
+        -0.34
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "niche_col_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.26,
+        "height": 1.25,
+        "depth": 0.85,
+        "bevel": 0.04
+      },
+      "material": "stone",
+      "position": [
+        -0.68,
+        1.65,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "roof_slab",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 2.15,
+        "height": 0.26,
+        "depth": 1.56,
+        "bevel": 0.05
+      },
+      "material": "roof",
+      "position": [
+        0,
+        2.38,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "gable",
+      "primitive": "cone",
+      "params": {
+        "height": 0.52,
+        "radius": 1.12,
+        "radialSegments": 4
+      },
+      "material": "roof",
+      "position": [
+        0,
+        2.74,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        45,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "statue_body",
+      "primitive": "capsule",
+      "params": {
+        "radius": 0.16,
+        "length": 0.58,
+        "capSegments": 6,
+        "radialSegments": 10
+      },
+      "material": "statue",
+      "position": [
+        0,
+        1.48,
+        0.02
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "lantern_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.2,
+        "height": 0.28,
+        "depth": 0.2,
+        "bevel": 0.02
+      },
+      "material": "glow",
+      "position": [
+        -0.62,
+        1.18,
+        0.52
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}

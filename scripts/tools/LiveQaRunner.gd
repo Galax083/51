@@ -641,6 +641,13 @@ func _suite_training() -> void:
 	if match_scene == null:
 		return
 	await _wait_seconds(0.4)
+	var enemy_fighter: Node = match_scene.get_node_or_null("EnemyFighter")
+	if enemy_fighter == null or str(enemy_fighter.get("fighter_id")) != "mokujin":
+		_fail("Training room EnemyFighter must be mokujin (got %s)" % (str(enemy_fighter.get("fighter_id")) if enemy_fighter != null else "null"))
+		return
+	if match_scene.find_child("PedanaAllenamento", true, false) == null:
+		_fail("Missing PedanaAllenamento node in training_room")
+		return
 	await _capture("training_room")
 	if _failed:
 		return
@@ -672,6 +679,25 @@ func _suite_arenas() -> void:
 		if scene == null:
 			return
 		await _wait_seconds(0.25)
+		if tag == "arena_01_parcheggio_slug":
+			for f_name: String in ["PlayerFighter", "EnemyFighter"]:
+				var f_node: Node = scene.get_node_or_null(f_name)
+				if f_node == null:
+					_fail("Missing %s in %s" % [f_name, tag])
+					return
+				var b_rect_var: Variant = f_node.get("bounds_rect")
+				var canopy_var: Variant = f_node.get("canopy_ceiling_zone")
+				if not (b_rect_var is Vector2) or (b_rect_var as Vector2) == Vector2.ZERO:
+					_fail("%s bounds_rect is ZERO or missing in %s" % [f_name, tag])
+					return
+				var canopy_empty: bool = true
+				if canopy_var is Dictionary:
+					canopy_empty = (canopy_var as Dictionary).is_empty()
+				elif canopy_var is Array:
+					canopy_empty = (canopy_var as Array).is_empty()
+				if canopy_empty:
+					_fail("%s canopy_ceiling_zone is empty or missing in %s" % [f_name, tag])
+					return
 		await _capture(tag)
 		if _failed:
 			return

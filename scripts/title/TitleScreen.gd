@@ -235,7 +235,7 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // ALPHA 0.4.1"
+	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // ALPHA 0.5"
 	badge.add_theme_font_size_override("font_size", 11)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
@@ -247,7 +247,7 @@ func _build_ui() -> void:
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Retrogame's  •  ALPHA 0.4.1  •  PURE CONTROL UI"
+	subtitle.text = "Retrogame's  •  ALPHA 0.5  •  PURE CONTROL UI"
 	subtitle.add_theme_font_size_override("font_size", 16)
 	subtitle.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	left_col.add_child(subtitle)
@@ -278,12 +278,12 @@ func _build_ui() -> void:
 	var tr_tag_row := HBoxContainer.new()
 	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
 	top_right_hud.add_child(tr_tag_row)
-	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // ALPHA 0.4.1"))
+	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // ALPHA 0.5"))
 
 	var arcade_row := HBoxContainer.new()
 	arcade_row.alignment = BoxContainer.ALIGNMENT_END
 	top_right_hud.add_child(arcade_row)
-	arcade_row.add_child(UiThemeFactory.make_status_pill("TORNEO ALPHA 0.4.1 // 7 SLOT", UiThemeFactory.COL_ACCENT))
+	arcade_row.add_child(UiThemeFactory.make_status_pill("TORNEO ALPHA 0.5 // 7 SLOT", UiThemeFactory.COL_ACCENT))
 
 	var menu_frame := PanelContainer.new()
 	menu_frame.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
@@ -319,7 +319,7 @@ func _build_ui() -> void:
 			"label": "🔒  01 ~Nuovo Mondo~  [BLOCCATO IN BETA]",
 			"cb": Callable(self, "_open_beta_locked_modal").bind(
 				"01 ~Nuovo Mondo~",
-				"L'hub open-world 3D non è incluso nel perimetro pubblico della Alpha 0.4.1. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
+				"L'hub open-world 3D non è incluso nel perimetro pubblico della Alpha 0.5. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
 			),
 			"style": "locked",
 		},
@@ -640,7 +640,7 @@ func _start_training_room() -> void:
 func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
 	_clear_modal_body()
 	_show_modal(title_text + " — BLOCCATO IN BETA")
-	var tag := UiThemeFactory.make_status_pill("PERIMETRO ALPHA 0.4.1", UiThemeFactory.COL_CYAN)
+	var tag := UiThemeFactory.make_status_pill("PERIMETRO ALPHA 0.5", UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(tag)
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1117,7 +1117,7 @@ func _open_album_modal(active_tab: String = "dossiers") -> void:
 
 func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_clear_modal_body()
-	_show_modal("HUB COMBATTIMENTO — ALPHA 0.4.1 (16 SLOT: 7 ATTIVI)", true)
+	_show_modal("HUB COMBATTIMENTO — ALPHA 0.5 (16 SLOT: 7 ATTIVI)", true)
 
 	if not GameDatabase.ROSTER_ORDER.has(_selected_roster_id):
 		_selected_roster_id = "nastysean"
@@ -1946,7 +1946,7 @@ func _open_research_modal() -> void:
 	var sections: Array[Dictionary] = [
 		{
 			"title": "IDENTITÀ PROGETTO // THE SLAUGHTER~OUT!?",
-			"body": "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Base combattimento stabile Alpha 0.4.1 con 7 fighter ufficiali x 15 mosse data-driven.",
+			"body": "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Base combattimento stabile Alpha 0.5 con 7 fighter ufficiali x 15 mosse data-driven.",
 		},
 		{
 			"title": "CANALI UFFICIALI & COMMUNITY",

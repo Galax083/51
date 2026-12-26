@@ -1,0 +1,219 @@
+{
+  "version": "1.0",
+  "name": "silvio_orologio",
+  "seed": 5515,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 0.24,
+  "palette": {
+    "primary": "#c8a248",
+    "secondary": "#24201c",
+    "accent": "#f2e8cc",
+    "emissive": "#ffcf66",
+    "metal": "#c8a248"
+  },
+  "primaryMaterialPattern": "brushed_metal",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "gold": {
+      "pattern": "brushed_metal",
+      "baseColor": "#c8a248",
+      "secondaryColor": "#7c6020",
+      "roughness": 0.32,
+      "metalness": 0.88,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "dial": {
+      "pattern": "matte_plastic",
+      "baseColor": "#f2e8cc",
+      "secondaryColor": "#c8bc9a",
+      "roughness": 0.35,
+      "metalness": 0.05,
+      "emissiveIntensity": 0.6,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "band": {
+      "pattern": "fabric",
+      "baseColor": "#2c221c",
+      "secondaryColor": "#18120e",
+      "roughness": 0.82,
+      "metalness": 0.05,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "strap",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.045,
+        "radiusTop": 0.09,
+        "radiusBottom": 0.09,
+        "radialSegments": 16
+      },
+      "material": "band",
+      "position": [
+        0,
+        0.1,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "bezel",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.03,
+        "radiusTop": 0.06,
+        "radiusBottom": 0.06,
+        "radialSegments": 16
+      },
+      "material": "gold",
+      "position": [
+        0,
+        0.1,
+        0.088
+      ],
+      "rotationDeg": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "face",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.012,
+        "radiusTop": 0.048,
+        "radiusBottom": 0.048,
+        "radialSegments": 16
+      },
+      "material": "dial",
+      "position": [
+        0,
+        0.1,
+        0.104
+      ],
+      "rotationDeg": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "cat_ear_l",
+      "primitive": "cone",
+      "params": {
+        "height": 0.038,
+        "radius": 0.018,
+        "radialSegments": 6
+      },
+      "material": "gold",
+      "position": [
+        -0.036,
+        0.165,
+        0.088
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        16
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 1500
+  }
+}

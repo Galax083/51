@@ -1,0 +1,190 @@
+{
+  "version": "1.0",
+  "name": "pedana_allenamento",
+  "seed": 5511,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 0.18,
+  "palette": {
+    "primary": "#343c46",
+    "secondary": "#1c222a",
+    "accent": "#36c5ff",
+    "emissive": "#36c5ff",
+    "metal": "#5a6672"
+  },
+  "primaryMaterialPattern": "brushed_metal",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "steel": {
+      "pattern": "scifi_panels",
+      "baseColor": "#343c46",
+      "secondaryColor": "#1e242c",
+      "roughness": 0.56,
+      "metalness": 0.68,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.38,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "grid": {
+      "pattern": "brushed_metal",
+      "baseColor": "#283038",
+      "secondaryColor": "#181e24",
+      "roughness": 0.64,
+      "metalness": 0.55,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "neon": {
+      "pattern": "matte_plastic",
+      "baseColor": "#36c5ff",
+      "secondaryColor": "#166899",
+      "roughness": 0.2,
+      "metalness": 0,
+      "emissiveIntensity": 2.4,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "platform_base",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.14,
+        "radiusTop": 2.55,
+        "radiusBottom": 2.75,
+        "radialSegments": 8
+      },
+      "material": "steel",
+      "position": [
+        0,
+        0.07,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "platform_mat",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.03,
+        "radiusTop": 2.28,
+        "radiusBottom": 2.28,
+        "radialSegments": 8
+      },
+      "material": "grid",
+      "position": [
+        0,
+        0.155,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "neon_ring",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.025,
+        "radiusTop": 2.44,
+        "radiusBottom": 2.44,
+        "radialSegments": 8
+      },
+      "material": "neon",
+      "position": [
+        0,
+        0.145,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}

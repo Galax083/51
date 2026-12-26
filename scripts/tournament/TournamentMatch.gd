@@ -166,12 +166,12 @@ func _ready() -> void:
 	var match_cfg := GameState.pending_match
 	var p_id := str(match_cfg.get("player_id", "nastysean"))
 	var p_form := str(match_cfg.get("form_id", ""))
-	var e_id := str(match_cfg.get("opponent_id", "sonny_sawjer"))
-	_arena_id_cached = str(match_cfg.get("arena_id", "owl_cave_arena"))
 	_is_training = (str(match_cfg.get("mode", "match")) == "training")
+	var e_id := "mokujin" if _is_training else str(match_cfg.get("opponent_id", "sonny_sawjer"))
+	_arena_id_cached = str(match_cfg.get("arena_id", "owl_cave_arena"))
 	_best_of = 5 if int(match_cfg.get("best_of", 3)) == 5 else 3
 	_rounds_to_win = (_best_of / 2) + 1
-	var initial_dummy_mode := str(match_cfg.get("dummy_mode", "stand"))
+	var initial_dummy_mode := "stand" if _is_training else str(match_cfg.get("dummy_mode", "stand"))
 
 	RenderPipeline2026.configure_viewport(get_viewport())
 	SteamManager.set_rich_presence(
@@ -192,6 +192,7 @@ func _ready() -> void:
 	var t_build0 := Time.get_ticks_usec()
 	var arena_data := ArenaBuilder.build_arena(_arena_id_cached, {
 		"cage_enabled": bool(match_cfg.get("cage_enabled", GameState.owl_cave_cage_enabled)),
+		"is_training": _is_training,
 	})
 	var build_ms := float(Time.get_ticks_usec() - t_build0) / 1000.0
 	_arena_root = arena_data["root"]
@@ -237,6 +238,8 @@ func _ready() -> void:
 	add_child(_cut_camera)
 
 	_bounds_radius = float(arena_data.get("bounds_radius", 8.8))
+	var bounds_rect: Vector2 = arena_data.get("bounds_rect", Vector2.ZERO)
+	var canopy_zone: Dictionary = arena_data.get("canopy_ceiling_zone", {})
 
 	_match_mode = str(match_cfg.get("mode", "match"))
 	var p2_mode: String = str(match_cfg.get("p2_control_mode", "cpu"))
@@ -262,6 +265,8 @@ func _ready() -> void:
 	_player_fighter.name = "PlayerFighter"
 	add_child(_player_fighter)
 	_player_fighter.setup(p_id, p_form, false, _bounds_radius)
+	if _player_fighter.has_method("configure_arena_geometry"):
+		_player_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_player_fighter.configure_control(1, p1_scheme)
 	for mod in GameState.get_active_wardrobe_modifiers():
 		_player_fighter.apply_stat_modifier(mod)
@@ -270,6 +275,8 @@ func _ready() -> void:
 	_enemy_fighter.name = "EnemyFighter"
 	add_child(_enemy_fighter)
 	_enemy_fighter.setup(e_id, "", not _p2_is_local, _bounds_radius)
+	if _enemy_fighter.has_method("configure_arena_geometry"):
+		_enemy_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_enemy_fighter.configure_control(2, p2_scheme)
 	_enemy_fighter.set_ai_difficulty(diff)
 
@@ -809,16 +816,9 @@ func _build_training_controls(parent: Control) -> void:
 
 	var d_opt := OptionButton.new()
 	d_opt.name = "TrainingDummySelect"
-	var d_idx := 0
-	for i in range(GameDatabase.ROSTER_ORDER.size()):
-		var cid := GameDatabase.ROSTER_ORDER[i]
-		d_opt.add_item("Dummy: %s" % str(GameDatabase.get_fighter_profile(cid).get("name", cid)), i)
-		if cid == _enemy_fighter.fighter_id:
-			d_idx = i
-	d_opt.selected = d_idx
-	d_opt.item_selected.connect(func(idx: int):
-		swap_training_fighter(true, GameDatabase.ROSTER_ORDER[idx])
-	)
+	d_opt.add_item("Dummy: Mokujin Infetto (2° Stadio)", 0)
+	d_opt.selected = 0
+	d_opt.disabled = true
 	vb.add_child(d_opt)
 
 	var m_opt := OptionButton.new()
@@ -1095,14 +1095,20 @@ func _update_name_labels() -> void:
 	var ep := GameDatabase.get_fighter_profile(_enemy_fighter.fighter_id)
 	if _is_training:
 		_p_info_lbl.text = "%s [%s]  •  P1" % [str(pp.get("name", "P1")), _player_fighter.get_form_label()]
-		_e_info_lbl.text = "DUMMY  •  %s [%s]" % [str(ep.get("name", "DUMMY")), _enemy_fighter.get_form_label()]
+		if _enemy_fighter.fighter_id == "mokujin":
+			_e_info_lbl.text = "MOKUJIN INFETTO (2° STADIO)"
+		else:
+			_e_info_lbl.text = "DUMMY  •  %s [%s]" % [str(ep.get("name", "DUMMY")), _enemy_fighter.get_form_label()]
 		if _round_pill_lbl:
 			_round_pill_lbl.text = "TRAINING 04"
 	else:
 		var p_pips := "●".repeat(mini(_rounds_to_win, _p_rounds)) + "○".repeat(maxi(0, _rounds_to_win - _p_rounds))
 		var e_pips := "●".repeat(mini(_rounds_to_win, _e_rounds)) + "○".repeat(maxi(0, _rounds_to_win - _e_rounds))
 		_p_info_lbl.text = "%s [%s]  %s" % [str(pp.get("name", "P1")), _player_fighter.get_form_label(), p_pips]
-		_e_info_lbl.text = "%s  %s [%s]" % [e_pips, str(ep.get("name", "CPU")), _enemy_fighter.get_form_label()]
+		if _enemy_fighter.fighter_id == "mokujin":
+			_e_info_lbl.text = "%s  MOKUJIN INFETTO (2° STADIO)" % e_pips
+		else:
+			_e_info_lbl.text = "%s  %s [%s]" % [e_pips, str(ep.get("name", "CPU")), _enemy_fighter.get_form_label()]
 		if _round_pill_lbl:
 			_round_pill_lbl.text = "ROUND %d • BO%d" % [_round_num, _best_of]
 

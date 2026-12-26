@@ -1,0 +1,204 @@
+{
+  "version": "1.0",
+  "name": "trilly",
+  "seed": 5513,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 0.28,
+  "palette": {
+    "primary": "#d4b448",
+    "secondary": "#8a6c22",
+    "accent": "#6be8ff",
+    "emissive": "#6be8ff",
+    "metal": "#d4b448"
+  },
+  "primaryMaterialPattern": "brushed_metal",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "brass": {
+      "pattern": "brushed_metal",
+      "baseColor": "#d4b448",
+      "secondaryColor": "#8a6c22",
+      "roughness": 0.34,
+      "metalness": 0.88,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "wing": {
+      "pattern": "matte_plastic",
+      "baseColor": "#7cecff",
+      "secondaryColor": "#3a9ec8",
+      "roughness": 0.25,
+      "metalness": 0.15,
+      "emissiveIntensity": 1.5,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "ring",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.025,
+        "radiusTop": 0.06,
+        "radiusBottom": 0.06,
+        "radialSegments": 14
+      },
+      "material": "brass",
+      "position": [
+        0,
+        0.22,
+        0
+      ],
+      "rotationDeg": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "key_a",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.032,
+        "height": 0.18,
+        "depth": 0.014,
+        "bevel": 0.004
+      },
+      "material": "brass",
+      "position": [
+        -0.025,
+        0.1,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        -10
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "key_b",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.032,
+        "height": 0.16,
+        "depth": 0.014,
+        "bevel": 0.004
+      },
+      "material": "brass",
+      "position": [
+        0.025,
+        0.11,
+        0.01
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        12
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "wing_l",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.1,
+        "height": 0.06,
+        "depth": 0.012,
+        "bevel": 0.004
+      },
+      "material": "wing",
+      "position": [
+        -0.08,
+        0.22,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        18
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": true,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "none",
+    "colliderSuffix": "-col",
+    "externalCollider": true,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 1500
+  }
+}

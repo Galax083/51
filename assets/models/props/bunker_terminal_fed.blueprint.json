@@ -1,0 +1,296 @@
+{
+  "version": "1.0",
+  "name": "bunker_terminal_fed",
+  "seed": 5510,
+  "archetype": "custom_parts",
+  "detailLevel": "low_poly",
+  "style": "hard_surface",
+  "targetHeightMeters": 1.88,
+  "palette": {
+    "primary": "#384048",
+    "secondary": "#1e242a",
+    "accent": "#52ff9a",
+    "emissive": "#38ff8c",
+    "metal": "#58626c"
+  },
+  "primaryMaterialPattern": "scifi_panels",
+  "textureResolution": 256,
+  "textureSize": 256,
+  "materials": {
+    "casing": {
+      "pattern": "scifi_panels",
+      "baseColor": "#384048",
+      "secondaryColor": "#20262c",
+      "roughness": 0.62,
+      "metalness": 0.58,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.42,
+      "dirt": 0.32,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "metal": {
+      "pattern": "brushed_metal",
+      "baseColor": "#58626c",
+      "secondaryColor": "#2e343c",
+      "roughness": 0.48,
+      "metalness": 0.82,
+      "emissiveIntensity": 0,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "screen": {
+      "pattern": "matte_plastic",
+      "baseColor": "#24583c",
+      "secondaryColor": "#123020",
+      "roughness": 0.22,
+      "metalness": 0.1,
+      "emissiveIntensity": 2.2,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    },
+    "amber": {
+      "pattern": "matte_plastic",
+      "baseColor": "#ff9b30",
+      "secondaryColor": "#994c10",
+      "roughness": 0.25,
+      "metalness": 0,
+      "emissiveIntensity": 2,
+      "edgeWear": 0.32,
+      "dirt": 0.34,
+      "normalStrength": 0.9,
+      "textureResolution": 256,
+      "tiling": [
+        1,
+        1
+      ]
+    }
+  },
+  "archetypeParams": {
+    "bulk": 1,
+    "limbLength": 1,
+    "headScale": 1,
+    "hasPauldrons": false,
+    "hasTailOrAntenna": false,
+    "hasBackpackOrWings": false,
+    "gridSizeMeters": 2,
+    "branchDepth": 3,
+    "foliageDensity": 1,
+    "rockRoughness": 0.32,
+    "bladeLengthRatio": 1,
+    "csgCutouts": true
+  },
+  "parts": [
+    {
+      "id": "base_cab",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.12,
+        "height": 0.92,
+        "depth": 0.78,
+        "bevel": 0.05
+      },
+      "material": "casing",
+      "position": [
+        0,
+        0.46,
+        0
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "keyboard_deck",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.08,
+        "height": 0.14,
+        "depth": 0.42,
+        "bevel": 0.03
+      },
+      "material": "metal",
+      "position": [
+        0,
+        0.94,
+        0.28
+      ],
+      "rotationDeg": [
+        16,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "crt_hood",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 1.04,
+        "height": 0.78,
+        "depth": 0.66,
+        "bevel": 0.06
+      },
+      "material": "casing",
+      "position": [
+        0,
+        1.38,
+        -0.06
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "crt_screen",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.82,
+        "height": 0.54,
+        "depth": 0.06,
+        "bevel": 0.02
+      },
+      "material": "screen",
+      "position": [
+        0,
+        1.38,
+        0.27
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "status_bar",
+      "primitive": "beveled_box",
+      "params": {
+        "width": 0.34,
+        "height": 0.08,
+        "depth": 0.06,
+        "bevel": 0.01
+      },
+      "material": "amber",
+      "position": [
+        -0.24,
+        1.82,
+        0.18
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    },
+    {
+      "id": "antenna_l",
+      "primitive": "cylinder",
+      "params": {
+        "height": 0.34,
+        "radiusTop": 0.018,
+        "radiusBottom": 0.026,
+        "radialSegments": 8
+      },
+      "material": "metal",
+      "position": [
+        0.38,
+        1.92,
+        -0.22
+      ],
+      "rotationDeg": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "mirrorX": false,
+      "modifiers": [],
+      "csg": [],
+      "godotSuffix": ""
+    }
+  ],
+  "sockets": [],
+  "rig": {
+    "enabled": false,
+    "skinningMode": "rigid"
+  },
+  "animations": [],
+  "godot": {
+    "colliderMode": "box",
+    "colliderSuffix": "-col",
+    "externalCollider": false,
+    "generateGuidesNoimp": false,
+    "forwardAxis": "-Z",
+    "originAtFloor": true,
+    "triangleBudget": 2500
+  }
+}

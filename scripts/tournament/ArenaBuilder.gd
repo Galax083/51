@@ -88,6 +88,37 @@ static func _add_arena_walls(parent: Node3D, radius: float, height: float = 8.0,
 	parent.add_child(walls)
 	return walls
 
+static func _add_rect_arena_walls(parent: Node3D, half_w: float, half_d: float, height: float = 8.0) -> StaticBody3D:
+	var walls := StaticBody3D.new()
+	walls.name = "ArenaWalls"
+	walls.collision_layer = CollisionLayers.ARENA_WALL
+	walls.collision_mask = 0
+	var wall_thick: float = 0.8
+	var cy: float = height * 0.5 - 0.5
+	var specs: Array[Dictionary] = [
+		{"name": "Wall_North", "size": Vector3(half_w * 2.0 + wall_thick * 2.0, height, wall_thick), "pos": Vector3(0.0, cy, -(half_d + wall_thick * 0.5))},
+		{"name": "Wall_South", "size": Vector3(half_w * 2.0 + wall_thick * 2.0, height, wall_thick), "pos": Vector3(0.0, cy, half_d + wall_thick * 0.5)},
+		{"name": "Wall_West", "size": Vector3(wall_thick, height, half_d * 2.0 + wall_thick * 2.0), "pos": Vector3(-(half_w + wall_thick * 0.5), cy, 0.0)},
+		{"name": "Wall_East", "size": Vector3(wall_thick, height, half_d * 2.0 + wall_thick * 2.0), "pos": Vector3(half_w + wall_thick * 0.5, cy, 0.0)},
+	]
+	for spec in specs:
+		var col := CollisionShape3D.new()
+		col.name = str(spec["name"])
+		var bs := BoxShape3D.new()
+		bs.size = spec["size"] as Vector3
+		col.shape = bs
+		col.position = spec["pos"] as Vector3
+		walls.add_child(col)
+	parent.add_child(walls)
+	return walls
+
+static func _add_3dforge_prop(parent: Node3D, prop_name: String, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
+	var p: Node3D = CharacterModelBuilder.instantiate_prop(prop_name, scale_vec)
+	p.position = pos
+	p.rotation_degrees = rot_deg
+	parent.add_child(p)
+	return p
+
 static func _make_tinted_library_mat(family: String, tint: Color, roughness_override: float = -1.0, emission_col: Color = Color.BLACK, emission_energy: float = 0.0) -> StandardMaterial3D:
 	var base := MaterialLibrary.get_material(family)
 	var mat: StandardMaterial3D
@@ -242,13 +273,18 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 	dressing.name = "DressingProps"
 	root.add_child(dressing)
 
-	var bounds := 9.2
-	var cage_enabled := bool(options.get("cage_enabled", false))
-	var profile := RenderPipeline2026.get_arena_profile(resolved_id)
+	var bounds: float = 9.2
+	var bounds_rect: Vector2 = Vector2.ZERO
+	var canopy_ceiling_zone: Dictionary = {}
+	var cage_enabled: bool = bool(options.get("cage_enabled", false))
+	var profile: Dictionary = RenderPipeline2026.get_arena_profile(resolved_id)
 	var env: Environment
 
 	match resolved_id:
 		"parcheggio_slug":
+			bounds = 7.5
+			bounds_rect = Vector2(7.5, 5.0)
+			canopy_ceiling_zone = {"min_x": -7.5, "max_x": -4.2, "min_z": -5.0, "max_z": 5.0, "ceiling_y": 3.45}
 			env = RenderPipeline2026.create_environment({
 				"use_sky": true,
 				"sky_top": profile["sky_top"],
@@ -265,6 +301,9 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			var iron := MaterialLibrary.get_material("rusted_iron")
 			var veg := MaterialLibrary.get_material("vegetation")
 			var stripe_mat := _make_tinted_library_mat("concrete", Color("#d8d1be"), 0.88)
+			var blue_door_mat := _make_tinted_library_mat("rusted_iron", Color("#3c7eb8"), 0.58)
+			var cactus_mat := _make_tinted_library_mat("vegetation", Color("#4f7842"), 0.82)
+			var pothole_mat := _make_tinted_library_mat("asphalt", Color("#232528"), 0.96)
 			var win_glow := CharacterModelBuilder.make_pbr_mat(Color("#ffd28a"), 0.12, 0.0, false, Color("#ffa638"), 4.6)
 			var roof_mat := _make_tinted_library_mat("rusted_iron", Color("#5c4a3d"), 0.72)
 
@@ -275,14 +314,24 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_csg_box(greybox, "ParkLine_Right", Vector3(0.24, 0.03, 9.6), stripe_mat, Vector3(5.7, 0.015, 0.0))
 			_add_csg_box(greybox, "ParkEdgeStones", Vector3(4.8, 0.08, 0.9), stone, Vector3(3.4, 0.03, -4.6))
 
-			# Left corrugated metal canopy shed & rusty hoist arm (outside auto-cam corridor)
-			_add_csg_box(greybox, "LeftStoneWall", Vector3(1.2, 2.0, 14.5), concrete, Vector3(-11.4, 1.0, -3.5), Vector3.ZERO, true)
-			_add_csg_box(greybox, "CanopyRoof", Vector3(6.2, 0.22, 13.5), iron, Vector3(-11.6, 5.2, -3.0), Vector3(0.0, 0.0, -14.0), false)
-			_add_csg_box(greybox, "CanopyPost_A", Vector3(0.32, 4.6, 0.32), iron, Vector3(-10.8, 2.3, -8.2), Vector3.ZERO, false)
-			_add_csg_box(greybox, "CanopyPost_B", Vector3(0.32, 4.6, 0.32), iron, Vector3(-10.8, 2.3, 1.8), Vector3.ZERO, false)
-			_add_csg_box(greybox, "HoistArm", Vector3(3.8, 0.22, 0.22), iron, Vector3(-8.4, 4.35, -3.6), Vector3(0.0, -18.0, 12.0), false)
+			# Purely visual pothole decal on asphalt (zero collision)
+			var pothole_mesh := CylinderMesh.new()
+			pothole_mesh.top_radius = 1.05
+			pothole_mesh.bottom_radius = 1.15
+			pothole_mesh.height = 0.02
+			pothole_mesh.radial_segments = 16
+			var pothole_mi := _add_mesh(dressing, pothole_mesh, pothole_mat, Vector3(1.8, 0.012, 1.35), Vector3.ZERO, "GroundPotholeDecal")
+			pothole_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-			# Right fenced Slug greenhouse garden bed & metal hoops
+			# Left corrugated metal canopy shed (3.45m clearance over x in [-7.5, -4.2], z in [-5.0, 5.0]) + BlueMetalDoor
+			_add_csg_box(greybox, "LeftStoneWall", Vector3(1.0, 3.9, 11.4), concrete, Vector3(-8.0, 1.95, 0.0), Vector3.ZERO, false)
+			_add_csg_box(greybox, "BlueMetalDoor", Vector3(0.14, 2.85, 2.55), blue_door_mat, Vector3(-7.48, 1.425, -0.4), Vector3.ZERO, false)
+			_add_csg_box(greybox, "CanopyRoof", Vector3(3.35, 0.20, 10.0), iron, Vector3(-5.85, 3.55, 0.0), Vector3.ZERO, false)
+			_add_csg_box(greybox, "CanopyPost_A", Vector3(0.24, 3.45, 0.24), iron, Vector3(-7.35, 1.725, -4.85), Vector3.ZERO, false)
+			_add_csg_box(greybox, "CanopyPost_B", Vector3(0.24, 3.45, 0.24), iron, Vector3(-7.35, 1.725, 4.85), Vector3.ZERO, false)
+			_add_csg_box(greybox, "HoistArm", Vector3(2.8, 0.18, 0.18), iron, Vector3(-5.95, 3.32, -3.1), Vector3(0.0, -14.0, 8.0), false)
+
+			# Right fenced Slug greenhouse garden bed, metal hoops & prickly pear cacti
 			_add_csg_box(greybox, "GardenBed", Vector3(7.0, 0.35, 11.5), veg, Vector3(13.2, 0.17, -4.8), Vector3.ZERO, false)
 			_add_csg_box(greybox, "GardenFenceBack", Vector3(0.18, 1.5, 11.2), iron, Vector3(10.8, 0.75, -5.0), Vector3.ZERO, false)
 			for hoop_z in [-9.0, -6.5, -4.0, -1.5]:
@@ -291,6 +340,10 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 				_add_csg_box(greybox, "GreenhouseLegR_%.1f" % hoop_z, Vector3(0.08, 2.1, 0.08), iron, Vector3(15.35, 1.05, hoop_z), Vector3.ZERO, false)
 			for row_i in range(4):
 				_add_csg_box(dressing, "CropRow_%d" % row_i, Vector3(0.75, 1.05, 8.2), veg, Vector3(11.6 + float(row_i) * 1.15, 0.72, -4.8))
+			for cz_i in [-7.2, -3.8, -0.4]:
+				_add_csg_box(dressing, "PricklyPearStem_%.1f" % cz_i, Vector3(0.42, 1.15, 0.22), cactus_mat, Vector3(10.2, 0.58, cz_i), Vector3(0.0, 12.0 * signf(cz_i + 3.0), -6.0))
+				_add_csg_box(dressing, "PricklyPearPadL_%.1f" % cz_i, Vector3(0.48, 0.56, 0.18), cactus_mat, Vector3(9.85, 1.18, cz_i + 0.12), Vector3(0.0, 18.0, 22.0))
+				_add_csg_box(dressing, "PricklyPearPadR_%.1f" % cz_i, Vector3(0.46, 0.54, 0.18), cactus_mat, Vector3(10.52, 1.32, cz_i - 0.08), Vector3(0.0, -14.0, -18.0))
 
 			# Distant Italian house with warm glowing windows on -Z right side
 			_add_csg_box(greybox, "HouseBody", Vector3(11.0, 5.4, 7.0), concrete, Vector3(8.5, 2.7, -21.0), Vector3(0.0, -14.0, 0.0), false)
@@ -300,9 +353,16 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_csg_box(greybox, "HouseAtticGlow", Vector3(4.2, 0.55, 0.14), win_glow, Vector3(7.2, 5.1, -17.6), Vector3(0.0, -14.0, 0.0), false)
 			_add_csg_box(greybox, "BackLowWall", Vector3(26.0, 1.8, 0.9), concrete, Vector3(-2.0, 0.9, -14.5), Vector3.ZERO, false)
 
+			# Background parked white car beyond low wall + lateral barricades & 3DForge props
+			_add_3dforge_prop(dressing, "car_white_parked", Vector3(-2.6, 0.0, -16.6), Vector3(0.0, 78.0, 0.0), Vector3.ONE)
+			_add_3dforge_prop(dressing, "pallet_barricade", Vector3(-8.4, 0.0, -0.6), Vector3(0.0, 82.0, 0.0), Vector3.ONE)
+			_add_3dforge_prop(dressing, "pallet_barricade", Vector3(8.5, 0.0, -1.2), Vector3(0.0, -86.0, 0.0), Vector3.ONE)
+			_add_3dforge_prop(dressing, "blue_drum", Vector3(-7.9, 0.0, 2.2), Vector3.ZERO, Vector3.ONE)
+			_add_3dforge_prop(dressing, "green_chair", Vector3(8.0, 0.0, 2.0), Vector3(0.0, -34.0, 0.0), Vector3.ONE)
+			_add_3dforge_prop(dressing, "oil_barrel", Vector3(-8.1, 0.0, -3.4), Vector3.ZERO, Vector3.ONE * 0.92)
+			_add_3dforge_prop(dressing, "wooden_crate", Vector3(8.2, 0.0, -3.6), Vector3(0.0, 14.0, 0.0), Vector3.ONE * 0.85)
+
 			_add_prefab(dressing, "concrete_ruin", Vector3(-11.2, 0.0, -10.8), Vector3(0.0, 22.0, 0.0), Vector3.ONE * 1.1)
-			_add_prefab(dressing, "fuel_barrel", Vector3(-9.8, 0.0, -5.8), Vector3.ZERO, Vector3.ONE)
-			_add_prefab(dressing, "wood_crate", Vector3(-10.1, 0.0, -2.5), Vector3(0.0, 16.0, 0.0), Vector3.ONE)
 			for p in [Vector3(-12.5, 0.0, -14.5), Vector3(-6.0, 0.0, -16.8), Vector3(1.0, 0.0, -18.5), Vector3(16.0, 0.0, -13.5)]:
 				_add_prefab(dressing, "pine_tree", p, Vector3(0.0, p.x * 13.0, 0.0), Vector3.ONE * 1.15)
 
@@ -315,15 +375,26 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			root.add_child(moon_dir)
 			var canopy_lamp := OmniLight3D.new()
 			canopy_lamp.name = "CanopyWarmFill"
-			canopy_lamp.position = Vector3(-7.6, 4.4, -3.2)
+			canopy_lamp.position = Vector3(-6.0, 3.15, -1.6)
 			canopy_lamp.light_color = Color("#ffba6b")
 			canopy_lamp.light_energy = 4.4
 			canopy_lamp.omni_range = 20.0
 			canopy_lamp.shadow_enabled = false
 			root.add_child(canopy_lamp)
+			var right_barricade_lamp := OmniLight3D.new()
+			right_barricade_lamp.name = "RightBarricadeWarmSpot"
+			right_barricade_lamp.position = Vector3(9.4, 2.55, -1.4)
+			right_barricade_lamp.light_color = Color("#ff9c42")
+			right_barricade_lamp.light_energy = 4.0
+			right_barricade_lamp.omni_range = 16.0
+			right_barricade_lamp.shadow_enabled = false
+			root.add_child(right_barricade_lamp)
+			_add_ground_fog_plane(root, 12.0, Color("#56667c"), 0.18, 0.28)
 			RenderPipeline2026.add_box_occluder(root, "Occ_House", Vector3(10.5, 5.2, 6.0), Vector3(8.5, 2.6, -21.0))
-			RenderPipeline2026.add_box_occluder(root, "Occ_LeftWall", Vector3(1.0, 1.9, 13.0), Vector3(-11.4, 0.95, -3.5))
-			_add_embers(root, Color("#d4e4ff"), 45)
+			RenderPipeline2026.add_box_occluder(root, "Occ_LeftWall", Vector3(1.0, 3.6, 11.0), Vector3(-8.0, 1.8, 0.0))
+			_add_embers(root, Color("#d4e4ff"), 38)
+			_add_embers(root, Color("#ffe3a8"), 18, Vector3(1.8, 0.9, 1.8), Vector3(-5.9, 2.8, -1.5))
+			_add_embers(root, Color("#ffd598"), 14, Vector3(1.6, 0.9, 1.6), Vector3(9.1, 2.2, -1.4))
 
 		"waiting_room":
 			env = RenderPipeline2026.create_environment({
@@ -445,8 +516,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 
 			# Two warm floor lamps flanking the elevator approach
 			for lx in [-4.4, 4.4]:
-				_add_csg_box(dressing, "FloorLampStem_%.1f" % lx, Vector3(0.08, 1.85, 0.08), iron, Vector3(lx, 0.92, -6.8))
-				_add_csg_box(dressing, "FloorLampShade_%.1f" % lx, Vector3(0.42, 0.38, 0.42), lamp_glow, Vector3(lx, 1.98, -6.8))
+				_add_3dforge_prop(dressing, "lodge_floor_lamp", Vector3(lx, 0.0, -6.8), Vector3.ZERO, Vector3.ONE)
 				var l_warm := OmniLight3D.new()
 				l_warm.position = Vector3(lx, 2.35, -6.5)
 				l_warm.light_color = Color("#ffcf80")
@@ -497,11 +567,11 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			var torus_outer := TorusMesh.new()
 			torus_outer.inner_radius = 7.45
 			torus_outer.outer_radius = 7.72
-			_add_mesh(dressing, torus_outer, rune_ring, Vector3(0.0, 0.03, 0.0), Vector3(90.0, 0.0, 0.0), "OuterRuneRing")
+			_add_mesh(dressing, torus_outer, rune_ring, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, "OuterRuneRing")
 			var torus_inner := TorusMesh.new()
 			torus_inner.inner_radius = 3.2
 			torus_inner.outer_radius = 3.36
-			_add_mesh(dressing, torus_inner, rune_ring, Vector3(0.0, 0.03, 0.0), Vector3(90.0, 0.0, 0.0), "InnerRuneRing")
+			_add_mesh(dressing, torus_inner, rune_ring, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, "InnerRuneRing")
 
 			# Low carved octagonal curb around the ring outside fighting bounds
 			for i in range(8):
@@ -605,11 +675,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 				_add_csg_box(dressing, "PunchBagChain_%.1f" % bx, Vector3(0.08, 3.0, 0.08), iron, Vector3(bx, 5.2, -10.4))
 
 			# Wooden Wing Chun dummy (Mook Yan Jong) on the right side
-			_add_csg_box(dressing, "MookYanPost", Vector3(0.32, 1.75, 0.32), wood, Vector3(11.4, 0.88, -3.2))
-			_add_csg_box(dressing, "MookYanFrame", Vector3(0.18, 1.25, 1.55), wood, Vector3(11.75, 0.85, -3.2))
-			_add_csg_box(dressing, "MookYanArmA", Vector3(0.75, 0.12, 0.12), wood, Vector3(11.05, 1.32, -3.05), Vector3(0.0, 14.0, 0.0))
-			_add_csg_box(dressing, "MookYanArmB", Vector3(0.75, 0.12, 0.12), wood, Vector3(11.05, 1.15, -3.35), Vector3(0.0, -14.0, 0.0))
-			_add_csg_box(dressing, "MookYanLeg", Vector3(0.72, 0.14, 0.14), wood, Vector3(11.05, 0.56, -3.2), Vector3(0.0, 0.0, -18.0))
+			_add_3dforge_prop(dressing, "mook_yan_jong", Vector3(10.8, 0.0, -3.2), Vector3(0.0, -90.0, 0.0), Vector3.ONE)
 
 			# Weapon racks along left & right walls
 			for rx in [-12.2, 12.2]:
@@ -760,8 +826,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_csg_box(greybox, "AncientRootL", Vector3(3.4, 0.85, 1.1), wood, Vector3(-2.4, 0.35, -12.0), Vector3(0.0, 24.0, -12.0), false)
 			_add_csg_box(greybox, "AncientRootR", Vector3(3.4, 0.85, 1.1), wood, Vector3(2.4, 0.35, -12.0), Vector3(0.0, -24.0, -12.0), false)
 			for tx in [-4.4, 4.4]:
-				_add_csg_box(greybox, "TotemBase_%.1f" % tx, Vector3(1.8, 0.7, 1.6), stone, Vector3(tx, 0.35, -10.8), Vector3.ZERO, false)
-				_add_csg_box(greybox, "TotemPillar_%.1f" % tx, Vector3(1.25, 4.2, 1.15), stone, Vector3(tx, 2.8, -10.8), Vector3.ZERO, false)
+				_add_3dforge_prop(dressing, "totem_pillar", Vector3(tx, 0.0, -10.8), Vector3(0.0, 14.0 if tx < 0.0 else -14.0, 0.0), Vector3.ONE)
 				_add_prefab(dressing, "rock_cluster", Vector3(tx * 1.9, 0.0, -9.8), Vector3(0.0, tx * 8.0, 0.0), Vector3.ONE * 1.1)
 
 			# Four blue-flame braziers
@@ -945,6 +1010,10 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			CharacterModelBuilder.add_volumetric_cone(root, Vector3(2.4, 7.6, -13.4), Color("#ffe4a8"), 5.8, 9.5, 0.15)
 			_add_csg_box(greybox, "ChapelBody", Vector3(5.6, 5.2, 5.2), concrete, Vector3(9.8, 2.6, -18.5), Vector3.ZERO, false)
 
+			# Landmark gravestone monoliths (3DForge)
+			_add_3dforge_prop(dressing, "gravestone_monolith", Vector3(-3.8, 0.0, -9.8), Vector3(0.0, 12.0, 0.0), Vector3.ONE)
+			_add_3dforge_prop(dressing, "gravestone_monolith", Vector3(3.8, 0.0, -9.8), Vector3(0.0, -12.0, 0.0), Vector3.ONE)
+
 			# MultiMesh gravestones beyond the gate & swaying cypress trees
 			var grave_mesh := BoxMesh.new()
 			grave_mesh.size = Vector3(0.68, 1.25, 0.24)
@@ -1016,8 +1085,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_csg_box(greybox, "RoadStripeR", Vector3(0.22, 0.03, 18.0), stripe_mat, Vector3(5.8, 0.015, -1.5))
 			# Madonnina roadside shrine on left flank
 			_add_csg_box(greybox, "ShrineTerrace", Vector3(5.2, 0.35, 8.8), stone, Vector3(-11.2, 0.17, -4.6), Vector3.ZERO, false)
-			_add_csg_box(greybox, "ShrineBase", Vector3(2.2, 1.9, 1.8), stone, Vector3(-11.0, 1.25, -4.6), Vector3.ZERO, false)
-			_add_csg_box(greybox, "ShrineRoof", Vector3(2.6, 0.65, 2.2), stone, Vector3(-11.0, 2.55, -4.6), Vector3.ZERO, false)
+			_add_3dforge_prop(dressing, "shrine_madonnina", Vector3(-10.8, 0.35, -4.6), Vector3(0.0, 90.0, 0.0), Vector3.ONE)
 			_add_csg_box(greybox, "ShrineFence", Vector3(0.14, 1.25, 8.4), iron, Vector3(-8.7, 0.82, -4.6), Vector3.ZERO, false)
 			_add_csg_box(dressing, "ShrineLanternL", Vector3(0.28, 0.36, 0.28), lantern_glow, Vector3(-9.9, 1.45, -3.9))
 			_add_csg_box(dressing, "ShrineLanternR", Vector3(0.28, 0.36, 0.28), lantern_glow, Vector3(-9.9, 1.45, -5.3))
@@ -1076,7 +1144,14 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			RenderPipeline2026.add_box_occluder(root, "Occ_MadonninaHill", Vector3(4.0, 5.5, 16.0), Vector3(13.5, 2.75, -5.0))
 			_add_embers(root, Color("#ffdca6"), 40)
 
-	_add_arena_walls(root, bounds)
+	if bool(options.get("is_training", false)):
+		var pedana := _add_3dforge_prop(dressing, "pedana_allenamento", Vector3(0.0, 0.025, 0.0), Vector3.ZERO, Vector3(1.15, 1.0, 1.15))
+		pedana.name = "PedanaAllenamento"
+
+	if bounds_rect != Vector2.ZERO:
+		_add_rect_arena_walls(root, bounds_rect.x, bounds_rect.y)
+	else:
+		_add_arena_walls(root, bounds)
 	RenderPipeline2026.attach_arena_gi_nodes(root, env, resolved_id)
 	RenderPipeline2026.apply_visibility_range(root, 88.0, 10.0)
 	RenderPipeline2026.enforce_shadow_light_budget(root, RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA)
@@ -1084,6 +1159,8 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 		"root": root,
 		"env": env,
 		"bounds_radius": bounds,
+		"bounds_rect": bounds_rect,
+		"canopy_ceiling_zone": canopy_ceiling_zone,
 		"arena_id": resolved_id,
 		"cage_enabled": cage_enabled if resolved_id == "owl_cave_arena" else false,
 	}

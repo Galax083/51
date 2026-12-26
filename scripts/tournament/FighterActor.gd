@@ -45,6 +45,8 @@ var active_form_id: String = ""
 var is_ai: bool = false
 var opponent: FighterActor = null
 var bounds_radius: float = 8.6
+var bounds_rect: Vector2 = Vector2.ZERO
+var canopy_ceiling_zone: Dictionary = {}
 var match_active: bool = false
 
 var fighter_data: FighterData = null
@@ -106,6 +108,10 @@ func configure_control(slot: int, scheme: String) -> void:
 	player_slot = clampi(slot, 1, 2)
 	control_scheme = scheme
 	is_ai = (scheme == "cpu")
+
+func configure_arena_geometry(rect: Vector2, ceiling_zone: Dictionary) -> void:
+	bounds_rect = rect
+	canopy_ceiling_zone = ceiling_zone
 var _damage_mult: float = 1.0
 var _combo_damage_accum: float = 0.0
 var _last_emitted_state: FighterSimulation.State = FighterSimulation.State.IDLE_MOVE
@@ -823,6 +829,7 @@ func _physics_process(delta: float) -> void:
 
 	_apply_step_assist()
 	move_and_slide()
+	_apply_arena_bounds_and_ceiling()
 
 	var anim := _anim_override if not _anim_override.is_empty() else _state
 	var move_prog := 0.5
@@ -858,6 +865,52 @@ func _apply_step_assist() -> void:
 		lifted.origin.y += STEP_HEIGHT
 		if not test_move(lifted, step_probe):
 			velocity.y = maxf(velocity.y, 4.6)
+
+func _apply_arena_bounds_and_ceiling() -> void:
+	var in_bounce_state: bool = (not is_on_floor()) or sim.state == FighterSimulation.State.HITSTUN or sim.state == FighterSimulation.State.AIRBORNE_JUGGLED
+	if bounds_rect != Vector2.ZERO:
+		var max_x: float = maxf(1.0, bounds_rect.x - 0.65)
+		var max_z: float = maxf(1.0, bounds_rect.y - 0.65)
+		if global_position.x > max_x:
+			global_position.x = max_x
+			if velocity.x > 0.0:
+				velocity.x = -velocity.x * 0.42 if in_bounce_state else 0.0
+		elif global_position.x < -max_x:
+			global_position.x = -max_x
+			if velocity.x < 0.0:
+				velocity.x = -velocity.x * 0.42 if in_bounce_state else 0.0
+		if global_position.z > max_z:
+			global_position.z = max_z
+			if velocity.z > 0.0:
+				velocity.z = -velocity.z * 0.42 if in_bounce_state else 0.0
+		elif global_position.z < -max_z:
+			global_position.z = -max_z
+			if velocity.z < 0.0:
+				velocity.z = -velocity.z * 0.42 if in_bounce_state else 0.0
+	else:
+		var max_r: float = maxf(1.0, bounds_radius - 0.65)
+		var dist_sq: float = global_position.x * global_position.x + global_position.z * global_position.z
+		if dist_sq > max_r * max_r:
+			var inv_d: float = max_r / sqrt(dist_sq)
+			global_position.x *= inv_d
+			global_position.z *= inv_d
+
+	if not canopy_ceiling_zone.is_empty():
+		var min_x: float = float(canopy_ceiling_zone.get("min_x", -999.0))
+		var max_x: float = float(canopy_ceiling_zone.get("max_x", 999.0))
+		var min_z: float = float(canopy_ceiling_zone.get("min_z", -999.0))
+		var max_z: float = float(canopy_ceiling_zone.get("max_z", 999.0))
+		var ceiling_y: float = float(canopy_ceiling_zone.get("ceiling_y", 3.45))
+		if global_position.x >= min_x and global_position.x <= max_x and global_position.z >= min_z and global_position.z <= max_z:
+			var head_limit_y: float = ceiling_y - 1.75
+			if global_position.y > head_limit_y:
+				global_position.y = head_limit_y
+				if velocity.y > 0.0:
+					velocity.y = -maxf(2.2, velocity.y * 0.45)
+
+	if global_position.y < -0.5:
+		global_position.y = 0.0
+		velocity.y = maxf(0.0, velocity.y)
 
 func _effective_speed() -> float:
 	return speed * (0.62 if active_statuses.has("SHOCK") else 1.0)
@@ -989,11 +1042,16 @@ func perform_substitution() -> bool:
 		opp_fwd = opp_fwd.normalized()
 		var behind := opponent.global_position - opp_fwd * 1.85
 		behind.y = maxf(0.0, behind.y)
-		var flat := Vector2(behind.x, behind.z)
-		var max_r := maxf(1.0, bounds_radius - 0.65)
-		if flat.length() > max_r:
-			flat = flat.normalized() * max_r
-		global_position = Vector3(flat.x, behind.y, flat.y)
+		if bounds_rect != Vector2.ZERO:
+			var max_x: float = maxf(1.0, bounds_rect.x - 0.65)
+			var max_z: float = maxf(1.0, bounds_rect.y - 0.65)
+			global_position = Vector3(clampf(behind.x, -max_x, max_x), behind.y, clampf(behind.z, -max_z, max_z))
+		else:
+			var flat := Vector2(behind.x, behind.z)
+			var max_r := maxf(1.0, bounds_radius - 0.65)
+			if flat.length() > max_r:
+				flat = flat.normalized() * max_r
+			global_position = Vector3(flat.x, behind.y, flat.y)
 		velocity = Vector3.ZERO
 	_sync_mirrors()
 	sub_cd_changed.emit(0.0)
