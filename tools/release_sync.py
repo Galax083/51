@@ -303,12 +303,13 @@ def send_discord_update() -> None:
     if not message:
         raise SystemExit("updates_discord.txt è vuoto.")
 
+    gdrive_bin = shutil.which("gdrive") or "gdrive"
     with tempfile.NamedTemporaryFile(prefix="discord_wh_", suffix=".txt", delete=False) as tf:
         tmp_wh = Path(tf.name)
     try:
         subprocess.run(
             [
-                "gdrive",
+                gdrive_bin,
                 "readonly",
                 "download",
                 DRIVE_DISCORD_URL_FILE_ID,
@@ -318,8 +319,21 @@ def send_discord_update() -> None:
             check=True,
             capture_output=True,
             text=True,
+            timeout=30,
         )
         webhook_url = tmp_wh.read_text(encoding="utf-8").strip().splitlines()[0].strip()
+    except FileNotFoundError:
+        raise SystemExit(
+            f"Binario gdrive non trovato ({gdrive_bin}). Verifica che sia nel PATH."
+        ) from None
+    except subprocess.TimeoutExpired:
+        raise SystemExit(
+            "Timeout (30s) durante il download del webhook Discord da Google Drive."
+        ) from None
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(
+            f"Errore download webhook Discord da Google Drive (exit={exc.returncode})."
+        ) from None
     finally:
         if tmp_wh.exists():
             tmp_wh.unlink()

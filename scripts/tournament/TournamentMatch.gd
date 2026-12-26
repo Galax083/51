@@ -1355,10 +1355,11 @@ func return_to_dossier_from_drill() -> void:
 
 func _refresh_controls_and_movelist() -> void:
 	if _controls_bar:
-		var extra := "  •  [F1] Training  [Backspace] Reset" if _is_training else ""
-		_controls_bar.text = InputPromptManager.format_tokens(
-			"%s  •  {MOVE} Muovi  {LIGHT} Legg  {HEAVY} Pes(Ten=GB)  {SUBSTITUTION} Sost(L1)  {SPECIAL} Spec/JL  {GRAB} Presa  {BLOCK} Parata  {DASH} Dash  {MOVELIST} 15 Mosse%s" % [_arena_name_cached, extra]
-		)
+		var arena_label: String = _arena_name_cached.replace("ANTICO MONASTERO SHADOWSLUG", "MONASTERO")
+		var extra: String = " • [F1] Panel [Bksp] Reset" if _is_training else ""
+		var raw_bar: String = "%s • {MOVE} Muovi {LIGHT} Legg {HEAVY} Pes/GB {SUBSTITUTION} L1 {SPECIAL} Spec/JL {GRAB} Presa {BLOCK} Parata {DASH} Dash {MOVELIST} Mosse%s" % [arena_label, extra]
+		var fmt_bar: String = InputPromptManager.format_tokens(raw_bar)
+		_controls_bar.text = fmt_bar.replace(" / ", "/").replace("[G/LMB+RMB]", "[G]").replace("Shift SX", "Shift")
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()])
 	if _device_pill_lbl:
