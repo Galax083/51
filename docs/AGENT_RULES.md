@@ -22,8 +22,8 @@
 - **Fisica corretta:** movimenti, dash, affondi e knockback esclusivamente tramite `CharacterBody3D.velocity` + `move_and_slide()` (mai modifica diretta di `global_position`).
 - **Divieto di riscrittura:** NON riscrivere i moduli stabili `Beta 1.01` (`1000 HP / SP / JP`, 7 fighter, 10 arene, Torneo `4/8/12/16`, 2P locale, 21 accessori, `PerfLogger.gd`, `DevOverlay.gd`) se non esplicitamente richiesto dalla `Alpha 0.X` attiva.
 
-## 4. Modelli `[HYDROGEN]` vs `[ORCHESTRATOR]` & Continuità
-- Etichetta sempre i prossimi passi (in chat e in `docs/HANDOFF.md`) con `[HYDROGEN]` (fix puntuali, singolo script/shader, tuning) o `[ORCHESTRATOR]` (feature multi-file/scene, refactor architetturali).
+## 4. Modelli `[HYDROGEN]` vs `[NEON + SUBAGENTI]` & Continuità
+- Etichetta sempre i prossimi passi (in chat e in `docs/HANDOFF.md`) con `[HYDROGEN]` (fix puntuali, singolo script/shader, tuning) o `[NEON + SUBAGENTI]` (feature multi-file/scene, refactor architetturali). **Evita `Orchestrator`** (evita il rimbalzo della stessa chat tra modelli): usa **Neon fisso** in chat principale delegando a `godot-coder` (`flash`) e `godot-fast` (`flash_lite`).
 - Non toccare `project.godot`, `Autoload`, `InputMap`, `export_presets.cfg`, percorsi risorse o UID scene se non esplicitamente autorizzato dalla `Alpha 0.X` attiva; mai tracciare `.godot/` o `builds/` su Git.
 - A fine versione aggiorna `docs/HANDOFF.md` (max 28–30 righe), pusha su `origin/main` e chiudi invitando ad aprire una **nuova chat pulita**.
 

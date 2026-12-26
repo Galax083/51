@@ -19,4 +19,4 @@
 - **Subagenti workspace:** [godot-coder.md](file:///C:/SLA/.agents/agents/godot-coder.md) (`flash`), [godot-fast.md](file:///C:/SLA/.agents/agents/godot-fast.md) (`flash_lite`) e regola di delega in [GEMINI.md](file:///C:/SLA/GEMINI.md).
 
 ## Prossimo Step
-- **`Alpha 0.4 [ORCHESTRATOR]`** — apri una nuova chat pulita per leggere SOLO `Bug e Miglioramenti Videogioco Alpha 0.4` da `Preview/`.
+- **`Alpha 0.4 [NEON + SUBAGENTI]`** — apri una nuova chat pulita con Neon fisso (delega a `godot-coder`/`godot-fast`) per leggere SOLO `Bug e Miglioramenti Videogioco Alpha 0.4` da `Preview/`.
