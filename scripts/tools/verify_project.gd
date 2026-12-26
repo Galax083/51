@@ -1711,7 +1711,7 @@ func _ready() -> void:
 				if a062_repos_raw is Array:
 					var a062_repos: Array = a062_repos_raw as Array
 					a062_repos_count = a062_repos.size()
-					a062_repos_ok = a062_repos_count == 4
+					a062_repos_ok = a062_repos_count >= 5
 					for a062_entry: Variant in a062_repos:
 						if a062_entry is Dictionary:
 							var a062_ed: Dictionary = a062_entry as Dictionary
@@ -1751,6 +1751,125 @@ func _ready() -> void:
 			a062_gf.close()
 			a062_gi_ok = a062_gi_txt.contains("tmp/scene_captures/") and a062_gi_txt.contains("tmp/studio_audits/")
 	_check(a062_gi_ok, "Alpha 0.6.2: .gitignore esclude tmp/scene_captures/ e tmp/studio_audits/")
+
+	# --- Alpha 0.6.3: SIAG-3D-Asset-Forge, Visual Bible, Video Loop Tool & DiegeticVideoMonitor ---
+	var a063_repos_path: String = "res://tools/studio_repos.json"
+	var a063_repos_count: int = 0
+	var a063_forge_ok: bool = false
+	if FileAccess.file_exists(a063_repos_path):
+		var a063_rf: FileAccess = FileAccess.open(a063_repos_path, FileAccess.READ)
+		if a063_rf != null:
+			var a063_parsed: Variant = JSON.parse_string(a063_rf.get_as_text())
+			a063_rf.close()
+			if a063_parsed is Dictionary:
+				var a063_dict: Dictionary = a063_parsed as Dictionary
+				var a063_repos_raw: Variant = a063_dict.get("repos", null)
+				if a063_repos_raw is Array:
+					var a063_repos: Array = a063_repos_raw as Array
+					a063_repos_count = a063_repos.size()
+					for a063_entry: Variant in a063_repos:
+						if a063_entry is Dictionary:
+							var a063_ed: Dictionary = a063_entry as Dictionary
+							if str(a063_ed.get("id", "")) == "SIAG-3D-Asset-Forge" and str(a063_ed.get("scope", "")) == "3d-asset-forge":
+								a063_forge_ok = true
+	_check(
+		a063_repos_count == 5 and a063_forge_ok,
+		"Alpha 0.6.3: studio_repos.json ha 5 repo e include SIAG-3D-Asset-Forge (3d-asset-forge) (count=%d)" % a063_repos_count
+	)
+
+	var a063_imp_path: String = "res://tools/import_studio_bundle.py"
+	var a063_imp_ok: bool = false
+	if FileAccess.file_exists(a063_imp_path):
+		var a063_if: FileAccess = FileAccess.open(a063_imp_path, FileAccess.READ)
+		if a063_if != null:
+			var a063_imp_txt: String = a063_if.get_as_text()
+			a063_if.close()
+			a063_imp_ok = (
+				a063_imp_txt.contains("SIAG-3D-Asset-Forge")
+				and a063_imp_txt.contains("weapons_catalog.json")
+				and a063_imp_txt.contains("studio_3d")
+			)
+	_check(a063_imp_ok, "Alpha 0.6.3: import_studio_bundle.py include SIAG-3D-Asset-Forge, weapons_catalog.json e studio_3d")
+
+	var a063_vid_tool_path: String = "res://tools/inspect_video_loop.py"
+	var a063_vid_tool_ok: bool = false
+	if FileAccess.file_exists(a063_vid_tool_path):
+		var a063_vf: FileAccess = FileAccess.open(a063_vid_tool_path, FileAccess.READ)
+		if a063_vf != null:
+			var a063_vid_txt: String = a063_vf.get_as_text()
+			a063_vf.close()
+			a063_vid_tool_ok = a063_vid_txt.contains("libtheora") and a063_vid_txt.contains("hub_cctv_bunker.ogv")
+	_check(a063_vid_tool_ok, "Alpha 0.6.3: inspect_video_loop.py esiste e include libtheora e hub_cctv_bunker.ogv")
+
+	var a063_bible_md_ok: bool = FileAccess.file_exists("res://docs/VISUAL_REFERENCE_BIBLE.md")
+	var a063_bible_json_path: String = "res://docs/visual_reference_bible.json"
+	var a063_fighters_count: int = 0
+	var a063_bible_json_ok: bool = false
+	if FileAccess.file_exists(a063_bible_json_path):
+		var a063_bf: FileAccess = FileAccess.open(a063_bible_json_path, FileAccess.READ)
+		if a063_bf != null:
+			var a063_bparsed: Variant = JSON.parse_string(a063_bf.get_as_text())
+			a063_bf.close()
+			if a063_bparsed is Dictionary:
+				var a063_bdict: Dictionary = a063_bparsed as Dictionary
+				var a063_fighters_raw: Variant = a063_bdict.get("fighters", null)
+				if a063_fighters_raw is Array:
+					a063_fighters_count = (a063_fighters_raw as Array).size()
+					a063_bible_json_ok = a063_fighters_count == 7
+	_check(
+		a063_bible_md_ok and a063_bible_json_ok,
+		"Alpha 0.6.3: VISUAL_REFERENCE_BIBLE.md e visual_reference_bible.json validi (%d fighter)" % a063_fighters_count
+	)
+
+	var a063_gi_path: String = "res://.gitignore"
+	var a063_gi_ok: bool = false
+	if FileAccess.file_exists(a063_gi_path):
+		var a063_gf: FileAccess = FileAccess.open(a063_gi_path, FileAccess.READ)
+		if a063_gf != null:
+			var a063_gi_txt: String = a063_gf.get_as_text()
+			a063_gf.close()
+			a063_gi_ok = a063_gi_txt.contains("tmp/drive_refs/") and a063_gi_txt.contains("tmp/video_inbox/")
+	_check(a063_gi_ok, "Alpha 0.6.3: .gitignore include tmp/drive_refs/ e tmp/video_inbox/")
+
+	var a063_mon_ps: PackedScene = load("res://scenes/props/DiegeticVideoMonitor.tscn") as PackedScene
+	var a063_mon_ok: bool = false
+	var a063_vp_ok: bool = false
+	var a063_fb_ok: bool = false
+	var a063_bounds_ok: bool = true
+	var a063_ogv_path: String = "res://assets/video/monitors/hub_cctv_bunker.ogv"
+	if a063_mon_ps != null:
+		var a063_mon_node: Node = a063_mon_ps.instantiate()
+		var a063_mon: DiegeticVideoMonitor = a063_mon_node as DiegeticVideoMonitor
+		if a063_mon != null:
+			a063_mon.video_path = a063_ogv_path
+			add_child(a063_mon)
+			a063_vp_ok = a063_mon.has_valid_viewport_texture()
+			a063_fb_ok = true if FileAccess.file_exists(a063_ogv_path) else a063_mon.is_fallback_active()
+			var a063_fb_root: Control = a063_mon.find_child("DarkGlassFallback", true, false) as Control
+			if a063_fb_root != null:
+				if not a063_fb_root.clip_contents:
+					printerr("  [A063] DarkGlassFallback.clip_contents deve essere true")
+					a063_bounds_ok = false
+				for _i: int in range(5):
+					a063_mon._process(0.25)
+					for child: Node in a063_fb_root.find_children("*", "Control", true, false):
+						var ctrl: Control = child as Control
+						if ctrl == null:
+							continue
+						var pos: Vector2 = ctrl.position
+						var sz: Vector2 = ctrl.size
+						if pos.x < 0.0 or pos.y < 0.0 or pos.x + sz.x > 640.0 or pos.y + sz.y > 360.0:
+							printerr("  [A063] Out-of-bounds %s @ iter %d: pos=%s size=%s" % [ctrl.name, _i, str(pos), str(sz)])
+							a063_bounds_ok = false
+			a063_mon_ok = a063_vp_ok and a063_fb_ok and a063_bounds_ok
+			remove_child(a063_mon)
+			a063_mon.free()
+		elif a063_mon_node != null:
+			a063_mon_node.free()
+	_check(
+		a063_mon_ok,
+		"Alpha 0.6.3: DiegeticVideoMonitor.tscn OK (viewport_tex=%s, fallback_ok=%s, bounds_ok=%s)" % [str(a063_vp_ok), str(a063_fb_ok), str(a063_bounds_ok)]
+	)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

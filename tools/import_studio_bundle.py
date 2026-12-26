@@ -33,7 +33,32 @@ ALLOWED_SOURCE_APPS = {
     "SIAG-Core-World-Architect",
     "SLIAG-Audio-Lab",
     "SIAG-Scene-Analyzer",
+    "SIAG-3D-Asset-Forge",
 }
+
+ASSET_FORGE_APP = "SIAG-3D-Asset-Forge"
+ASSET_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+ALLOWED_3D_ASSET_TYPES = {"fighter", "weapon", "arena_prop", "arena_shell"}
+REQUIRED_3D_SOCKETS = (
+    "Socket_Hand_R",
+    "Socket_Hand_L",
+    "Socket_Back",
+    "Socket_Hip_R",
+    "Socket_Hip_L",
+)
+REQUIRED_3D_SOCKETS_SET = set(REQUIRED_3D_SOCKETS)
+REQUIRED_WEAPON_MARKERS = ("VFX_Base", "VFX_Tip")
+ALLOWED_WEAPON_DRAW_MODES = {"always_held", "draw_on_attack"}
+ALLOWED_WEAPON_IMPACT_CLASSES = {"blade", "blunt", "heavy", "improvised"}
+ALLOWED_3D_PBR_PNG_RE = re.compile(
+    r"^(?:[A-Za-z0-9_-]+_)?(?:albedo|normal_gl|orm)\.png$", re.IGNORECASE
+)
+WEAPONS_CATALOG_REL = "data/studio_overrides/weapons_catalog.json"
+GLB_MAGIC = b"glTF"
+GLB_MIN_BYTES = 12
+MIN_Y_TOLERANCE = 0.01
+GRIP_ORIGIN_TOLERANCE = 0.001
+MIN_SPAWN_CLEAR_RADIUS_M = 2.4
 
 READ_ONLY_AUDIT_SCOPE = "read-only-visual-audit"
 SCENE_ANALYZER_REQUIRED_FILES = {
@@ -103,6 +128,7 @@ class ValidationResult:
     bundle_path: Path
     source_app: str | None = None
     planned_writes: list[PlannedWrite] = field(default_factory=list)
+    catalog_updates: dict[str, dict[str, Any]] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -158,12 +184,14 @@ def _validate_safe_rel_path(raw_path: str, label: str) -> str:
     return norm
 
 
-def _check_forbidden_extension(rel_path: str, label: str) -> None:
+def _check_forbidden_extension(rel_path: str, label: str, allow_glb: bool = False) -> None:
     ext = Path(rel_path).suffix.lower()
     if ext in FORBIDDEN_MESH_EXTENSIONS:
+        if allow_glb and ext == ".glb":
+            return
         raise BundleValidationError(
             f"{label}: forbidden 3D mesh extension '{ext}' in '{rel_path}' "
-            "(3D assets are exclusive to 3DForge)"
+            "(3D assets are exclusive to 3DForge / SIAG-3D-Asset-Forge)"
         )
     if ext in FORBIDDEN_CODE_EXTENSIONS:
         raise BundleValidationError(
@@ -183,7 +211,9 @@ def _ensure_within_root(project_root: Path, candidate: Path, label: str) -> Path
     return cand_resolved
 
 
-def _parse_manifest_files(manifest: dict[str, Any]) -> tuple[list[str], dict[str, dict[str, Any]]]:
+def _parse_manifest_files(
+    manifest: dict[str, Any], allow_glb: bool = False
+) -> tuple[list[str], dict[str, dict[str, Any]]]:
     raw_files = manifest.get("files")
     if not isinstance(raw_files, list) or not raw_files:
         raise BundleValidationError("manifest: 'files' must be a non-empty list")
@@ -208,7 +238,7 @@ def _parse_manifest_files(manifest: dict[str, Any]) -> tuple[list[str], dict[str
             )
 
         norm_path = _validate_safe_rel_path(raw_path, f"manifest.files[{idx}]")
-        _check_forbidden_extension(norm_path, f"manifest.files[{idx}]")
+        _check_forbidden_extension(norm_path, f"manifest.files[{idx}]", allow_glb=allow_glb)
         if norm_path == MANIFEST_FILENAME:
             continue
         if norm_path in seen:
@@ -845,6 +875,365 @@ def _validate_scene_audit_bundle(
     return planned
 
 
+def _is_valid_coord_system(value: Any) -> bool:
+    return isinstance(value, str) and ("Y-Up" in value) and ("-Z" in value)
+
+
+def _extract_min_y(meta: dict[str, Any], label: str) -> float:
+    if "min_y" in meta and meta["min_y"] is not None:
+        val = meta["min_y"]
+        if not _is_real_number(val):
+            raise BundleValidationError(f"{label}: 'min_y' must be a finite number (got {val!r})")
+        return float(val)
+    bounds = meta.get("bounds_meters")
+    if isinstance(bounds, dict):
+        min_vec = bounds.get("min")
+        if isinstance(min_vec, list) and len(min_vec) >= 2 and _is_real_number(min_vec[1]):
+            return float(min_vec[1])
+    raise BundleValidationError(
+        f"{label}: missing finite numeric 'min_y' or 'bounds_meters.min[1]'"
+    )
+
+
+def _extract_named_items(raw: Any, label: str) -> set[str]:
+    if not isinstance(raw, list):
+        raise BundleValidationError(f"{label}: must be a list of strings or objects with 'name'")
+    names: set[str] = set()
+    for idx, item in enumerate(raw):
+        if isinstance(item, str) and item.strip():
+            names.add(item.strip())
+        elif isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"].strip():
+            names.add(item["name"].strip())
+        else:
+            raise BundleValidationError(
+                f"{label}[{idx}]: expected non-empty string or object with non-empty 'name'"
+            )
+    return names
+
+
+def _validate_glb_bytes(data: bytes, label: str) -> None:
+    if len(data) < GLB_MIN_BYTES or data[:4] != GLB_MAGIC:
+        raise BundleValidationError(
+            f"{label}: invalid GLB binary (must be >= {GLB_MIN_BYTES} bytes with 'glTF' magic header)"
+        )
+
+
+def _validate_weapon_spec(spec: Any, label: str) -> tuple[str, dict[str, Any]]:
+    if not isinstance(spec, dict):
+        raise BundleValidationError(f"{label}: expected JSON object")
+
+    weapon_id = spec.get("weapon_id")
+    if not isinstance(weapon_id, str) or not ASSET_ID_RE.fullmatch(weapon_id):
+        raise BundleValidationError(
+            f"{label}: 'weapon_id' must match {ASSET_ID_RE.pattern!r} (got {weapon_id!r})"
+        )
+
+    for text_key in ("display_name", "owner_fighter_id"):
+        val = spec.get(text_key)
+        if not isinstance(val, str) or not val.strip():
+            raise BundleValidationError(
+                f"{label}: '{text_key}' must be a non-empty string (got {val!r})"
+            )
+
+    for sock_key in ("grip_socket", "holster_socket"):
+        sock = spec.get(sock_key)
+        if not isinstance(sock, str) or sock not in REQUIRED_3D_SOCKETS_SET:
+            raise BundleValidationError(
+                f"{label}: invalid '{sock_key}' {sock!r} "
+                f"(allowed: {list(REQUIRED_3D_SOCKETS)})"
+            )
+
+    draw_mode = spec.get("draw_mode")
+    if not isinstance(draw_mode, str) or draw_mode not in ALLOWED_WEAPON_DRAW_MODES:
+        raise BundleValidationError(
+            f"{label}: invalid 'draw_mode' {draw_mode!r} "
+            f"(allowed: {sorted(ALLOWED_WEAPON_DRAW_MODES)})"
+        )
+
+    impact_class = spec.get("impact_class")
+    if not isinstance(impact_class, str) or impact_class not in ALLOWED_WEAPON_IMPACT_CLASSES:
+        raise BundleValidationError(
+            f"{label}: invalid 'impact_class' {impact_class!r} "
+            f"(allowed: {sorted(ALLOWED_WEAPON_IMPACT_CLASSES)})"
+        )
+
+    extents = spec.get("hitbox_extents")
+    if (
+        not isinstance(extents, list)
+        or len(extents) != 3
+        or not all(_is_real_number(v) and float(v) > 0.0 for v in extents)
+    ):
+        raise BundleValidationError(
+            f"{label}: 'hitbox_extents' must be a list of 3 finite numbers > 0 (got {extents!r})"
+        )
+
+    raw_physics = spec.get("physics")
+    if raw_physics is not None and not isinstance(raw_physics, dict):
+        raise BundleValidationError(f"{label}: 'physics' must be a JSON object")
+    phys_src = raw_physics if isinstance(raw_physics, dict) else spec
+    phys_label = f"{label}.physics" if isinstance(raw_physics, dict) else label
+
+    mass_kg = phys_src.get("mass_kg")
+    if not _is_real_number(mass_kg) or float(mass_kg) <= 0.0:
+        raise BundleValidationError(
+            f"{phys_label}: 'mass_kg' must be a finite number > 0 (got {mass_kg!r})"
+        )
+
+    for param in ("friction", "bounce", "linear_damp", "angular_damp", "disarm_impulse"):
+        pval = phys_src.get(param)
+        if not _is_real_number(pval) or float(pval) < 0.0:
+            raise BundleValidationError(
+                f"{phys_label}: '{param}' must be a finite number >= 0 (got {pval!r})"
+            )
+
+    return weapon_id, spec
+
+
+def _validate_3d_asset_bundle(
+    bundle_path: Path,
+    project_root: Path,
+    manifest: dict[str, Any],
+    manifest_raw: bytes,
+    entries: dict[str, bytes],
+) -> tuple[list[PlannedWrite], dict[str, dict[str, Any]]]:
+    asset_id = manifest.get("asset_id")
+    if not isinstance(asset_id, str) or not ASSET_ID_RE.fullmatch(asset_id):
+        raise BundleValidationError(
+            f"{MANIFEST_FILENAME}: 'asset_id' must match {ASSET_ID_RE.pattern!r} (got {asset_id!r})"
+        )
+
+    asset_type = manifest.get("asset_type")
+    if not isinstance(asset_type, str) or asset_type not in ALLOWED_3D_ASSET_TYPES:
+        raise BundleValidationError(
+            f"{MANIFEST_FILENAME}: invalid 'asset_type' {asset_type!r} "
+            f"(allowed: {sorted(ALLOWED_3D_ASSET_TYPES)})"
+        )
+
+    coord_system = manifest.get("coord_system")
+    if not _is_valid_coord_system(coord_system):
+        raise BundleValidationError(
+            f"{MANIFEST_FILENAME}: 'coord_system' must contain 'Y-Up' and '-Z' "
+            f"(got {coord_system!r})"
+        )
+
+    normal_format = manifest.get("normal_format")
+    if normal_format != "OpenGL +Y":
+        raise BundleValidationError(
+            f"{MANIFEST_FILENAME}: 'normal_format' must be 'OpenGL +Y' (got {normal_format!r})"
+        )
+
+    glb_paths: list[str] = []
+    meta_zip_path: str | None = None
+    meta_data: dict[str, Any] | None = None
+    weapon_spec_zip_path: str | None = None
+    weapon_spec_raw: dict[str, Any] | None = None
+
+    for rel_path, data in sorted(entries.items()):
+        basename = posixpath.basename(rel_path)
+        ext = Path(basename).suffix.lower()
+
+        if ext == ".glb":
+            _validate_glb_bytes(data, rel_path)
+            glb_paths.append(rel_path)
+        elif ext == ".png":
+            if not ALLOWED_3D_PBR_PNG_RE.fullmatch(basename):
+                raise BundleValidationError(
+                    f"{rel_path}: PNG texture must be PBR role 'albedo', 'normal_gl', or 'orm'"
+                )
+            _validate_png_bytes(data, rel_path)
+        elif basename == "asset_meta.json":
+            if meta_zip_path is not None:
+                raise BundleValidationError(
+                    f"{rel_path}: duplicate asset_meta.json (already saw '{meta_zip_path}')"
+                )
+            parsed = _parse_json_strict(data, rel_path)
+            if not isinstance(parsed, dict):
+                raise BundleValidationError(f"{rel_path}: expected JSON object")
+            meta_zip_path = rel_path
+            meta_data = parsed
+        elif basename == "weapon_spec.json":
+            if asset_type != "weapon":
+                raise BundleValidationError(
+                    f"{rel_path}: 'weapon_spec.json' is only allowed for asset_type 'weapon' "
+                    f"(got {asset_type!r})"
+                )
+            if weapon_spec_zip_path is not None:
+                raise BundleValidationError(
+                    f"{rel_path}: duplicate weapon_spec.json (already saw '{weapon_spec_zip_path}')"
+                )
+            parsed = _parse_json_strict(data, rel_path)
+            if not isinstance(parsed, dict):
+                raise BundleValidationError(f"{rel_path}: expected JSON object")
+            weapon_spec_zip_path = rel_path
+            weapon_spec_raw = parsed
+        else:
+            raise BundleValidationError(
+                f"{rel_path}: unsupported file for {ASSET_FORGE_APP}"
+            )
+
+    if not glb_paths:
+        raise BundleValidationError(f"{ASSET_FORGE_APP}: bundle must contain at least one .glb file")
+    if meta_zip_path is None or meta_data is None:
+        raise BundleValidationError(f"{ASSET_FORGE_APP}: missing required 'asset_meta.json'")
+
+    if meta_data.get("asset_id") != asset_id:
+        raise BundleValidationError(
+            f"{meta_zip_path}: 'asset_id' {meta_data.get('asset_id')!r} does not match manifest {asset_id!r}"
+        )
+    if meta_data.get("asset_type") != asset_type:
+        raise BundleValidationError(
+            f"{meta_zip_path}: 'asset_type' {meta_data.get('asset_type')!r} does not match manifest {asset_type!r}"
+        )
+
+    catalog_updates: dict[str, dict[str, Any]] = {}
+
+    if asset_type == "fighter":
+        meta_coord = meta_data.get("coord_system")
+        if not _is_valid_coord_system(meta_coord):
+            raise BundleValidationError(
+                f"{meta_zip_path}: fighter 'coord_system' must contain 'Y-Up' and '-Z' "
+                f"(got {meta_coord!r})"
+            )
+        min_y = _extract_min_y(meta_data, meta_zip_path)
+        if abs(min_y) > MIN_Y_TOLERANCE:
+            raise BundleValidationError(
+                f"{meta_zip_path}: fighter min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} "
+                f"(got {min_y!r})"
+            )
+        sockets = _extract_named_items(meta_data.get("sockets"), f"{meta_zip_path}.sockets")
+        missing_sockets = [s for s in REQUIRED_3D_SOCKETS if s not in sockets]
+        if missing_sockets:
+            raise BundleValidationError(
+                f"{meta_zip_path}: fighter missing required sockets: {missing_sockets}"
+            )
+        if meta_data.get("has_fused_weapon") is True or meta_data.get("fused_weapon") is True:
+            raise BundleValidationError(
+                f"{meta_zip_path}: fighter must not contain a fused weapon "
+                "(has_fused_weapon / fused_weapon must be false)"
+            )
+        dest_dir_rel = f"assets/studio_3d/fighters/{asset_id}"
+    elif asset_type == "weapon":
+        grip_origin = meta_data.get("grip_origin")
+        if (
+            not isinstance(grip_origin, list)
+            or len(grip_origin) != 3
+            or not all(
+                _is_real_number(v) and abs(float(v)) <= GRIP_ORIGIN_TOLERANCE
+                for v in grip_origin
+            )
+        ):
+            raise BundleValidationError(
+                f"{meta_zip_path}: weapon 'grip_origin' must be [0, 0, 0] within "
+                f"{GRIP_ORIGIN_TOLERANCE} tolerance (got {grip_origin!r})"
+            )
+        markers = _extract_named_items(meta_data.get("markers"), f"{meta_zip_path}.markers")
+        missing_markers = [m for m in REQUIRED_WEAPON_MARKERS if m not in markers]
+        if missing_markers:
+            raise BundleValidationError(
+                f"{meta_zip_path}: weapon missing required markers: {missing_markers}"
+            )
+        if weapon_spec_zip_path is None or weapon_spec_raw is None:
+            raise BundleValidationError(
+                f"{ASSET_FORGE_APP}: weapon bundle missing required 'weapon_spec.json'"
+            )
+        weapon_id, validated_spec = _validate_weapon_spec(weapon_spec_raw, weapon_spec_zip_path)
+        dest_dir_rel = f"assets/studio_3d/weapons/{weapon_id}"
+        primary_glb_name = posixpath.basename(glb_paths[0])
+        catalog_entry = dict(validated_spec)
+        catalog_entry["asset_id"] = asset_id
+        catalog_entry["asset_dir"] = dest_dir_rel
+        catalog_entry["glb_path"] = f"res://{dest_dir_rel}/{primary_glb_name}"
+        catalog_entry["meta_path"] = f"res://{dest_dir_rel}/asset_meta.json"
+        catalog_entry["spec_path"] = f"res://{dest_dir_rel}/weapon_spec.json"
+        catalog_updates[weapon_id] = catalog_entry
+    elif asset_type == "arena_prop":
+        min_y = _extract_min_y(meta_data, meta_zip_path)
+        if abs(min_y) > MIN_Y_TOLERANCE:
+            raise BundleValidationError(
+                f"{meta_zip_path}: arena_prop min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} "
+                f"(got {min_y!r})"
+            )
+        spawn_radius = meta_data.get("spawn_clear_radius_m")
+        if spawn_radius is None:
+            spawn_radius = meta_data.get("spawn_clear_radius")
+        if not _is_real_number(spawn_radius) or float(spawn_radius) < MIN_SPAWN_CLEAR_RADIUS_M:
+            raise BundleValidationError(
+                f"{meta_zip_path}: arena_prop 'spawn_clear_radius_m' must be a finite number >= "
+                f"{MIN_SPAWN_CLEAR_RADIUS_M} (got {spawn_radius!r})"
+            )
+        dest_dir_rel = f"assets/studio_3d/props/{asset_id}"
+    else:  # arena_shell
+        min_y = _extract_min_y(meta_data, meta_zip_path)
+        if abs(min_y) > MIN_Y_TOLERANCE:
+            raise BundleValidationError(
+                f"{meta_zip_path}: arena_shell min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} "
+                f"(got {min_y!r})"
+            )
+        dest_dir_rel = f"assets/studio_3d/arenas/{asset_id}"
+
+    planned: list[PlannedWrite] = []
+    seen_dests: dict[str, str] = {}
+
+    for rel_path, data in sorted(entries.items()):
+        basename = posixpath.basename(rel_path)
+        dest_rel = f"{dest_dir_rel}/{basename}"
+        if dest_rel in seen_dests:
+            raise BundleValidationError(
+                f"{rel_path}: destination collision on '{dest_rel}' with '{seen_dests[dest_rel]}'"
+            )
+        seen_dests[dest_rel] = rel_path
+        dest_abs = _ensure_within_root(project_root, project_root / dest_rel, rel_path)
+        planned.append(PlannedWrite(bundle_path, rel_path, dest_rel, dest_abs, data))
+
+    manifest_dest_rel = f"{dest_dir_rel}/{MANIFEST_FILENAME}"
+    if manifest_dest_rel in seen_dests:
+        raise BundleValidationError(
+            f"{MANIFEST_FILENAME}: destination collision on '{manifest_dest_rel}'"
+        )
+    manifest_dest_abs = _ensure_within_root(
+        project_root, project_root / manifest_dest_rel, MANIFEST_FILENAME
+    )
+    planned.append(
+        PlannedWrite(
+            bundle_path,
+            MANIFEST_FILENAME,
+            manifest_dest_rel,
+            manifest_dest_abs,
+            manifest_raw,
+        )
+    )
+
+    return planned, catalog_updates
+
+
+def _load_and_merge_weapons_catalog(
+    project_root: Path, updates: dict[str, dict[str, Any]]
+) -> tuple[Path, bytes]:
+    catalog_abs = _ensure_within_root(
+        project_root, project_root / WEAPONS_CATALOG_REL, WEAPONS_CATALOG_REL
+    )
+    if catalog_abs.is_file():
+        existing_raw = catalog_abs.read_bytes()
+        catalog_obj = _parse_json_strict(existing_raw, WEAPONS_CATALOG_REL)
+        if not isinstance(catalog_obj, dict):
+            raise BundleValidationError(f"{WEAPONS_CATALOG_REL}: expected JSON object")
+    else:
+        catalog_obj = {"version": 1, "weapons": {}}
+
+    weapons_map = catalog_obj.get("weapons")
+    if weapons_map is None:
+        weapons_map = {}
+        catalog_obj["weapons"] = weapons_map
+    elif not isinstance(weapons_map, dict):
+        raise BundleValidationError(f"{WEAPONS_CATALOG_REL}: 'weapons' must be a JSON object")
+
+    for weapon_id in sorted(updates):
+        weapons_map[weapon_id] = updates[weapon_id]
+
+    serialized = (json.dumps(catalog_obj, indent=2) + "\n").encode("utf-8")
+    return catalog_abs, serialized
+
+
 def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
     result = ValidationResult(bundle_path=bundle_path)
 
@@ -866,7 +1255,7 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
                 if info.is_dir() or info.filename.endswith("/"):
                     continue
 
-                _check_forbidden_extension(norm_name, f"zip:{norm_name}")
+                _check_forbidden_extension(norm_name, f"zip:{norm_name}", allow_glb=True)
                 if norm_name in raw_entries:
                     raise BundleValidationError(f"zip:{norm_name}: duplicate archive entry")
                 raw_entries[norm_name] = zf.read(info)
@@ -906,7 +1295,12 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
                 f"(got {target_engine!r})"
             )
 
-        manifest_files, manifest_meta = _parse_manifest_files(manifest)
+        allow_glb = source_app == ASSET_FORGE_APP
+        if not allow_glb:
+            for entry_name in sorted(raw_entries):
+                _check_forbidden_extension(entry_name, f"zip:{entry_name}", allow_glb=False)
+
+        manifest_files, manifest_meta = _parse_manifest_files(manifest, allow_glb=allow_glb)
         payload_entries = {k: v for k, v in raw_entries.items() if k != MANIFEST_FILENAME}
 
         manifest_set = set(manifest_files)
@@ -936,6 +1330,14 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
             )
         elif source_app == "SIAG-Scene-Analyzer":
             result.planned_writes = _validate_scene_audit_bundle(
+                bundle_path,
+                project_root,
+                manifest,
+                raw_entries[MANIFEST_FILENAME],
+                payload_entries,
+            )
+        elif source_app == ASSET_FORGE_APP:
+            result.planned_writes, result.catalog_updates = _validate_3d_asset_bundle(
                 bundle_path,
                 project_root,
                 manifest,
@@ -975,6 +1377,7 @@ def _atomic_write_bytes(dest_path: Path, data: bytes) -> None:
 def _check_batch_collisions(results: list[ValidationResult]) -> list[str]:
     collisions: list[str] = []
     seen: dict[str, Path] = {}
+    seen_weapons: dict[str, Path] = {}
     for res in results:
         for pw in res.planned_writes:
             if pw.dest_rel in seen:
@@ -984,7 +1387,20 @@ def _check_batch_collisions(results: list[ValidationResult]) -> list[str]:
                 )
             else:
                 seen[pw.dest_rel] = pw.source_bundle
+        for weapon_id in res.catalog_updates:
+            if weapon_id in seen_weapons:
+                collisions.append(
+                    f"Weapon catalog collision on weapon_id '{weapon_id}' between "
+                    f"'{seen_weapons[weapon_id].name}' and '{res.bundle_path.name}'"
+                )
+            else:
+                seen_weapons[weapon_id] = res.bundle_path
     return collisions
+
+
+def _make_synthetic_glb(payload: bytes = b"\x00\x00\x00\x00") -> bytes:
+    total_len = 12 + len(payload)
+    return struct.pack("<4sII", GLB_MAGIC, 2, total_len) + payload
 
 
 def _make_1x1_png() -> bytes:
@@ -1218,11 +1634,145 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        # --- 3 Valid SIAG-3D-Asset-Forge Bundles (Alpha 0.6.3) ---
+        forge_fighter_zip = test_dir / "valid_3d_fighter.zip"
+        _write_zip(
+            forge_fighter_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "kairo_v2",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": [
+                            "kairo_v2.glb",
+                            "kairo_albedo.png",
+                            "kairo_normal_gl.png",
+                            "kairo_orm.png",
+                            "asset_meta.json",
+                        ],
+                    }
+                ),
+                "kairo_v2.glb": _make_synthetic_glb(),
+                "kairo_albedo.png": _make_1x1_png(),
+                "kairo_normal_gl.png": _make_1x1_png(),
+                "kairo_orm.png": _make_1x1_png(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "kairo_v2",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "sockets": [{"name": s} for s in REQUIRED_3D_SOCKETS],
+                    }
+                ),
+            },
+        )
+
+        forge_weapon_zip = test_dir / "valid_3d_weapon.zip"
+        _write_zip(
+            forge_weapon_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "iron_katana",
+                        "asset_type": "weapon",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": [
+                            "iron_katana.glb",
+                            "albedo.png",
+                            "normal_gl.png",
+                            "orm.png",
+                            "asset_meta.json",
+                            "weapon_spec.json",
+                        ],
+                    }
+                ),
+                "iron_katana.glb": _make_synthetic_glb(),
+                "albedo.png": _make_1x1_png(),
+                "normal_gl.png": _make_1x1_png(),
+                "orm.png": _make_1x1_png(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "iron_katana",
+                        "asset_type": "weapon",
+                        "grip_origin": [0.0, 0.0, 0.0],
+                        "markers": ["VFX_Base", {"name": "VFX_Tip"}],
+                    }
+                ),
+                "weapon_spec.json": _json_bytes(
+                    {
+                        "weapon_id": "iron_katana",
+                        "display_name": "Iron Katana",
+                        "owner_fighter_id": "kairo_v2",
+                        "grip_socket": "Socket_Hand_R",
+                        "holster_socket": "Socket_Back",
+                        "draw_mode": "draw_on_attack",
+                        "impact_class": "blade",
+                        "hitbox_extents": [0.06, 0.08, 1.05],
+                        "physics": {
+                            "mass_kg": 1.4,
+                            "friction": 0.6,
+                            "bounce": 0.15,
+                            "linear_damp": 0.2,
+                            "angular_damp": 0.3,
+                            "disarm_impulse": 6.5,
+                        },
+                    }
+                ),
+            },
+        )
+
+        forge_prop_zip = test_dir / "valid_3d_arena_prop.zip"
+        _write_zip(
+            forge_prop_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "oil_barrel_01",
+                        "asset_type": "arena_prop",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": [
+                            "oil_barrel_01.glb",
+                            "oil_barrel_albedo.png",
+                            "asset_meta.json",
+                        ],
+                    }
+                ),
+                "oil_barrel_01.glb": _make_synthetic_glb(),
+                "oil_barrel_albedo.png": _make_1x1_png(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "oil_barrel_01",
+                        "asset_type": "arena_prop",
+                        "bounds_meters": {"min": [-0.3, 0.0, -0.3], "max": [0.3, 1.0, 0.3]},
+                        "spawn_clear_radius_m": 2.6,
+                    }
+                ),
+            },
+        )
+
         valid_cases = [
             ("valid_visual", visual_zip),
             ("valid_core", core_zip),
             ("valid_audio", audio_zip),
             ("valid_scene_audit", scene_audit_zip),
+            ("valid_3d_fighter", forge_fighter_zip),
+            ("valid_3d_weapon", forge_weapon_zip),
+            ("valid_3d_arena_prop", forge_prop_zip),
         ]
         for label, zpath in valid_cases:
             res = validate_bundle(zpath, project_root)
@@ -1281,6 +1831,122 @@ def run_self_test(project_root: Path) -> int:
                         if apply_ok
                         else f"APPLY CHECK FAILED (rc={rc}, written={written}, protected={touched_protected})"
                     )
+            elif passed and label == "valid_3d_fighter":
+                mock_root = test_dir / "mock_3d_fighter_project"
+                mock_root.mkdir(parents=True, exist_ok=True)
+                rc = main(
+                    [
+                        "--bundle",
+                        str(forge_fighter_zip),
+                        "--apply",
+                        "--project-root",
+                        str(mock_root),
+                    ]
+                )
+                expected_dir = "assets/studio_3d/fighters/kairo_v2"
+                written = sorted(
+                    str(p.relative_to(mock_root)).replace("\\", "/")
+                    for p in mock_root.rglob("*")
+                    if p.is_file()
+                )
+                expected_files = sorted(
+                    [
+                        f"{expected_dir}/asset_meta.json",
+                        f"{expected_dir}/kairo_albedo.png",
+                        f"{expected_dir}/kairo_normal_gl.png",
+                        f"{expected_dir}/kairo_orm.png",
+                        f"{expected_dir}/kairo_v2.glb",
+                        f"{expected_dir}/{MANIFEST_FILENAME}",
+                    ]
+                )
+                apply_ok = rc == 0 and written == expected_files
+                passed = apply_ok
+                detail = (
+                    f"apply OK ({len(written)} files -> {expected_dir}/)"
+                    if apply_ok
+                    else f"APPLY CHECK FAILED (rc={rc}, written={written})"
+                )
+            elif passed and label == "valid_3d_weapon":
+                mock_root = test_dir / "mock_3d_weapon_project"
+                mock_root.mkdir(parents=True, exist_ok=True)
+                rc = main(
+                    [
+                        "--bundle",
+                        str(forge_weapon_zip),
+                        "--apply",
+                        "--project-root",
+                        str(mock_root),
+                    ]
+                )
+                expected_dir = "assets/studio_3d/weapons/iron_katana"
+                catalog_file = mock_root / WEAPONS_CATALOG_REL
+                catalog_ok = False
+                if catalog_file.is_file():
+                    cat = json.loads(catalog_file.read_text(encoding="utf-8"))
+                    w_entry = cat.get("weapons", {}).get("iron_katana")
+                    catalog_ok = (
+                        isinstance(w_entry, dict)
+                        and w_entry.get("weapon_id") == "iron_katana"
+                        and w_entry.get("owner_fighter_id") == "kairo_v2"
+                        and w_entry.get("glb_path") == f"res://{expected_dir}/iron_katana.glb"
+                    )
+                written = sorted(
+                    str(p.relative_to(mock_root)).replace("\\", "/")
+                    for p in mock_root.rglob("*")
+                    if p.is_file()
+                )
+                expected_files = sorted(
+                    [
+                        f"{expected_dir}/albedo.png",
+                        f"{expected_dir}/asset_meta.json",
+                        f"{expected_dir}/iron_katana.glb",
+                        f"{expected_dir}/normal_gl.png",
+                        f"{expected_dir}/orm.png",
+                        f"{expected_dir}/{MANIFEST_FILENAME}",
+                        f"{expected_dir}/weapon_spec.json",
+                        WEAPONS_CATALOG_REL,
+                    ]
+                )
+                apply_ok = rc == 0 and catalog_ok and written == expected_files
+                passed = apply_ok
+                detail = (
+                    f"apply OK ({len(written) - 1} files -> {expected_dir}/ + {WEAPONS_CATALOG_REL})"
+                    if apply_ok
+                    else f"APPLY CHECK FAILED (rc={rc}, catalog_ok={catalog_ok}, written={written})"
+                )
+            elif passed and label == "valid_3d_arena_prop":
+                mock_root = test_dir / "mock_3d_prop_project"
+                mock_root.mkdir(parents=True, exist_ok=True)
+                rc = main(
+                    [
+                        "--bundle",
+                        str(forge_prop_zip),
+                        "--apply",
+                        "--project-root",
+                        str(mock_root),
+                    ]
+                )
+                expected_dir = "assets/studio_3d/props/oil_barrel_01"
+                written = sorted(
+                    str(p.relative_to(mock_root)).replace("\\", "/")
+                    for p in mock_root.rglob("*")
+                    if p.is_file()
+                )
+                expected_files = sorted(
+                    [
+                        f"{expected_dir}/asset_meta.json",
+                        f"{expected_dir}/oil_barrel_01.glb",
+                        f"{expected_dir}/oil_barrel_albedo.png",
+                        f"{expected_dir}/{MANIFEST_FILENAME}",
+                    ]
+                )
+                apply_ok = rc == 0 and written == expected_files
+                passed = apply_ok
+                detail = (
+                    f"apply OK ({len(written)} files -> {expected_dir}/)"
+                    if apply_ok
+                    else f"APPLY CHECK FAILED (rc={rc}, written={written})"
+                )
             else:
                 detail = (
                     f"dry-run OK ({len(res.planned_writes)} files)"
@@ -1525,6 +2191,204 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        hostile_3d_missing_socket = test_dir / "hostile_3d_fighter_missing_socket.zip"
+        _write_zip(
+            hostile_3d_missing_socket,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "kairo_bad",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["kairo_bad.glb", "asset_meta.json"],
+                    }
+                ),
+                "kairo_bad.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "kairo_bad",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "sockets": [s for s in REQUIRED_3D_SOCKETS if s != "Socket_Hip_L"],
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_missing_vfx_tip = test_dir / "hostile_3d_weapon_missing_vfx_tip.zip"
+        _write_zip(
+            hostile_3d_missing_vfx_tip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "bad_blade",
+                        "asset_type": "weapon",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["bad_blade.glb", "asset_meta.json", "weapon_spec.json"],
+                    }
+                ),
+                "bad_blade.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "bad_blade",
+                        "asset_type": "weapon",
+                        "grip_origin": [0, 0, 0],
+                        "markers": ["VFX_Base"],
+                    }
+                ),
+                "weapon_spec.json": _json_bytes(
+                    {
+                        "weapon_id": "bad_blade",
+                        "display_name": "Bad Blade",
+                        "owner_fighter_id": "kairo_v2",
+                        "grip_socket": "Socket_Hand_R",
+                        "holster_socket": "Socket_Hip_R",
+                        "draw_mode": "always_held",
+                        "impact_class": "blade",
+                        "hitbox_extents": [0.05, 0.05, 0.9],
+                        "mass_kg": 1.0,
+                        "friction": 0.5,
+                        "bounce": 0.1,
+                        "linear_damp": 0.1,
+                        "angular_damp": 0.1,
+                        "disarm_impulse": 5.0,
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_weapon_nan = test_dir / "hostile_3d_weapon_spec_nan.zip"
+        _write_zip(
+            hostile_3d_weapon_nan,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "nan_blade",
+                        "asset_type": "weapon",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["nan_blade.glb", "asset_meta.json", "weapon_spec.json"],
+                    }
+                ),
+                "nan_blade.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "nan_blade",
+                        "asset_type": "weapon",
+                        "grip_origin": [0, 0, 0],
+                        "markers": ["VFX_Base", "VFX_Tip"],
+                    }
+                ),
+                "weapon_spec.json": (
+                    b'{"weapon_id":"nan_blade","display_name":"NaN Blade","owner_fighter_id":"kairo_v2",'
+                    b'"grip_socket":"Socket_Hand_R","holster_socket":"Socket_Back",'
+                    b'"draw_mode":"draw_on_attack","impact_class":"blade",'
+                    b'"hitbox_extents":[0.05,0.05,1.0],"mass_kg":NaN,'
+                    b'"friction":0.5,"bounce":0.1,"linear_damp":0.1,"angular_damp":0.1,"disarm_impulse":4.0}'
+                ),
+            },
+        )
+
+        hostile_3d_prop_radius = test_dir / "hostile_3d_arena_prop_spawn_radius.zip"
+        _write_zip(
+            hostile_3d_prop_radius,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "crate_close",
+                        "asset_type": "arena_prop",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["crate_close.glb", "asset_meta.json"],
+                    }
+                ),
+                "crate_close.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "crate_close",
+                        "asset_type": "arena_prop",
+                        "min_y": 0.0,
+                        "spawn_clear_radius_m": 1.8,
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_fused_weapon = test_dir / "hostile_3d_fighter_fused_weapon.zip"
+        _write_zip(
+            hostile_3d_fused_weapon,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "kairo_fused",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["kairo_fused.glb", "asset_meta.json"],
+                    }
+                ),
+                "kairo_fused.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "kairo_fused",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": True,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_gd = test_dir / "hostile_3d_gd_inject.zip"
+        _write_zip(
+            hostile_3d_gd,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "bad_gd",
+                        "asset_type": "arena_prop",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["bad_gd.glb", "asset_meta.json", "hack.gd"],
+                    }
+                ),
+                "bad_gd.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "bad_gd",
+                        "asset_type": "arena_prop",
+                        "min_y": 0.0,
+                        "spawn_clear_radius_m": 2.5,
+                    }
+                ),
+                "hack.gd": b"extends Node\n",
+            },
+        )
+
         hostile_cases = [
             ("hostile_glb", hostile_glb, "3DForge"),
             ("hostile_nan", hostile_nan, "NaN"),
@@ -1536,6 +2400,12 @@ def run_self_test(project_root: Path) -> int:
             ("hostile_scene_glb", hostile_scene_glb, "3DForge"),
             ("hostile_scene_nan", hostile_scene_nan, "NaN"),
             ("hostile_scene_category", hostile_scene_category, "category"),
+            ("hostile_3d_fighter_missing_socket", hostile_3d_missing_socket, "Socket_Hip_L"),
+            ("hostile_3d_weapon_missing_vfx_tip", hostile_3d_missing_vfx_tip, "VFX_Tip"),
+            ("hostile_3d_weapon_spec_nan", hostile_3d_weapon_nan, "NaN"),
+            ("hostile_3d_arena_prop_spawn_radius", hostile_3d_prop_radius, "2.4"),
+            ("hostile_3d_fighter_fused_weapon", hostile_3d_fused_weapon, "fused weapon"),
+            ("hostile_3d_gd_inject", hostile_3d_gd, ".gd"),
         ]
         for label, zpath, expected_hint in hostile_cases:
             res = validate_bundle(zpath, project_root)
@@ -1594,7 +2464,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run synthetic self-test suite (4 valid + 10 hostile bundles) and clean up.",
+        help="Run synthetic self-test suite (7 valid + 16 hostile bundles) and clean up.",
     )
     parser.add_argument(
         "--project-root",
@@ -1638,7 +2508,19 @@ def main(argv: list[str] | None = None) -> int:
     results = [validate_bundle(bundle_path, project_root) for bundle_path in bundles]
     collisions = _check_batch_collisions(results)
 
+    merged_catalog_updates: dict[str, dict[str, Any]] = {}
+    for res in results:
+        merged_catalog_updates.update(res.catalog_updates)
+
     has_errors = any(not res.ok for res in results) or bool(collisions)
+
+    catalog_write: tuple[Path, bytes] | None = None
+    if not has_errors and merged_catalog_updates:
+        try:
+            catalog_write = _load_and_merge_weapons_catalog(project_root, merged_catalog_updates)
+        except BundleValidationError as exc:
+            print(f"[FAIL] {exc}", file=sys.stderr)
+            has_errors = True
 
     for res in results:
         if res.ok:
@@ -1648,6 +2530,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             for pw in res.planned_writes:
                 print(f"  - {pw.zip_path} => {pw.dest_rel}")
+            for wid in sorted(res.catalog_updates):
+                print(f"  - [catalog] {wid} => {WEAPONS_CATALOG_REL}")
         else:
             print(f"[FAIL] {res.bundle_path.name}", file=sys.stderr)
             for err in res.errors:
@@ -1668,7 +2552,13 @@ def main(argv: list[str] | None = None) -> int:
     for pw in all_writes:
         safe_dest = _ensure_within_root(project_root, pw.dest_abs, pw.zip_path)
         _atomic_write_bytes(safe_dest, pw.data)
-    print(f"APPLY complete: atomically wrote {len(all_writes)} file(s) into {project_root}.")
+    written_count = len(all_writes)
+    if catalog_write is not None:
+        cat_abs, cat_bytes = catalog_write
+        safe_cat = _ensure_within_root(project_root, cat_abs, WEAPONS_CATALOG_REL)
+        _atomic_write_bytes(safe_cat, cat_bytes)
+        written_count += 1
+    print(f"APPLY complete: atomically wrote {written_count} file(s) into {project_root}.")
     return 0
 
 

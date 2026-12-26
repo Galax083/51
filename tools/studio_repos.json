@@ -60,6 +60,19 @@
       ],
       "allowed_extensions": [".json", ".md"],
       "forbidden_extensions": [".glb", ".gltf", ".obj", ".fbx", ".blend", ".gd", ".tscn", ".js", ".cs", ".exe", ".bat", ".ps1"]
+    },
+    {
+      "id": "SIAG-3D-Asset-Forge",
+      "url": "https://github.com/manzuweek-web/SIAG-3D-Asset-Forge",
+      "folder": "SIAG-3D-Asset-Forge",
+      "branch": "main",
+      "scope": "3d-asset-forge",
+      "expected_outputs": [
+        "sla_bundle_manifest.json",
+        "asset_meta.json"
+      ],
+      "allowed_extensions": [".glb", ".png", ".json", ".md"],
+      "forbidden_extensions": [".gltf", ".obj", ".fbx", ".blend", ".gd", ".tscn", ".js", ".cs", ".exe", ".bat", ".ps1"]
     }
   ]
 }

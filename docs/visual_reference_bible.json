@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "milestone": "Alpha 0.6.3",
+  "project": "The Slaughter~out!?",
+  "target_apps": [
+    "SIAG-3D-Asset-Forge",
+    "SIAG-Scene-Analyzer"
+  ],
+  "source_images": [
+    "tmp/drive_refs/01_Nastysean_Front.jpg",
+    "tmp/drive_refs/01_Nastysean_Modello3D.jpg",
+    "tmp/drive_refs/02_SonnySawjer_Front.jpg",
+    "tmp/drive_refs/02_SonnySawjer_Back.jpg",
+    "tmp/drive_refs/03_SansQlv_Front.jpg",
+    "tmp/drive_refs/03_SansQlv_Modello3D.jpg",
+    "tmp/drive_refs/04_SansQlvAwakened_Front.jpg",
+    "tmp/drive_refs/05_Aledez_Front.jpg",
+    "tmp/drive_refs/05_Aledez_Modello3D.jpg",
+    "tmp/drive_refs/06_DazZ_Front.jpg",
+    "tmp/drive_refs/06_DazZ_Back.jpg",
+    "tmp/drive_refs/07_Manuelito_Front.jpg",
+    "tmp/drive_refs/07_Manuelito_Modello3D.jpg",
+    "tmp/drive_refs/Schizzo_Schermata_Iniziale.jpg",
+    "tmp/drive_refs/Antico_Torneo_Ref.jpg"
+  ],
+  "art_direction": {
+    "style_3d": {
+      "label": "Low/Mid-Poly PS1-PS2 Streetwear",
+      "tris_target_range": [300, 1400],
+      "texture_resolution": ["128x128", "256x256"],
+      "texture_filtering": "crisp/pixel-aligned",
+      "normal_map_convention": "OpenGL +Y",
+      "orm_packing": {
+        "R": "AO",
+        "G": "Roughness",
+        "B": "Metallic"
+      },
+      "proportions": "compact head ~1:4 body",
+      "rig": "segmented",
+      "standard_sockets": [
+        "Socket_Hand_R",
+        "Socket_Hand_L",
+        "Socket_Back",
+        "Socket_Hip_R",
+        "Socket_Hip_L"
+      ],
+      "weapons_policy": "never fused into character mesh; always separate Level 2 assets attached via sockets"
+    },
+    "environment_themes": [
+      "Dreamcore / Twin Peaks",
+      "Bureau Dossier CLASSIFIED",
+      "CRT Phosphor Terminal / Dark Glass Industrial"
+    ]
+  },
+  "palette_hex": {
+    "ui_crt": {
+      "bg": "#09140E",
+      "phosphor_primary": "#39FF14",
+      "phosphor_soft": "#5CE65C",
+      "accent_cyan": "#2EC4E6"
+    },
+    "bureau_dossier": {
+      "manila_folder": "#D9C59A",
+      "dossier_paper": "#EFE7D3",
+      "stamp_red": "#B82525",
+      "post_it": "#F5E663"
+    },
+    "dreamcore_bunker": {
+      "concrete_moss": "#1A2E25",
+      "velvet_burgundy": "#4A1A1A",
+      "hazard_yellow": "#D4A72C",
+      "hazard_black": "#141414"
+    },
+    "streetwear_accents": {
+      "orange_visor": "#FF6A00",
+      "cargo_orange": "#E85D04",
+      "wheat_gold": "#D9A441",
+      "silver_chain": "#C8CDD4",
+      "blood_red": "#FF1E1E",
+      "bone_white": "#EAE6DF",
+      "demon_red": "#FF2424",
+      "royal_blue": "#2648A8"
+    }
+  },
+  "fighters": [
+    {
+      "id": "nastysean",
+      "name": "01 Nastysean",
+      "dossier_code": "15120031570",
+      "silhouette": "compact streetwear brawler with backward snapback, oversized tee, cargo pants, chunky sneakers",
+      "streetwear": "white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange flames/laces",
+      "palette_hex": ["#FF6A00", "#E85D04", "#EAEAEA", "#D9A441", "#C8CDD4", "#141414"],
+      "accessories": [
+        "backward black snapback with orange visor (#FF6A00) and white graffiti tag",
+        "spiky black hair",
+        "blank white eyes",
+        "smile with wheat stalk (#D9A441)",
+        "silver Cuban chain and bracelet (#C8CDD4)"
+      ],
+      "separated_weapon_spec": null
+    },
+    {
+      "id": "sonny_sawjer",
+      "name": "02 Sonny Sawjer",
+      "dossier_code": "17120031570",
+      "silhouette": "alter-ego of Nastysean with identical streetwear silhouette and glowing blood-red eyes (#FF1E1E)",
+      "streetwear": "white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange accents",
+      "palette_hex": ["#FF1E1E", "#FF6A00", "#E85D04", "#EAEAEA", "#C8CDD4", "#141414"],
+      "accessories": [
+        "backward black snapback with orange visor (#FF6A00)",
+        "glowing blood-red eyes (#FF1E1E)",
+        "silver Cuban chain and bracelet (#C8CDD4)"
+      ],
+      "separated_weapon_spec": {
+        "weapon_id": "chainsaw_sawjer",
+        "description": "bloodstained orange/steel chainsaw",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Back",
+        "draw_mode": "always_held",
+        "impact_class": "blade",
+        "vfx_trail_color": "#FF1E1E"
+      }
+    },
+    {
+      "id": "sansqlv",
+      "name": "03 SansQlv",
+      "dossier_code": "29040073754",
+      "silhouette": "compact hooded fighter with raised hood, grunge jeans, black sneakers",
+      "streetwear": "charcoal/black hoodie (#1C1C1E) with hood up, grunge blue jeans (#2D3A4B), black sneakers (#151517)",
+      "palette_hex": ["#1C1C1E", "#2D3A4B", "#151517", "#EAEAEA"],
+      "accessories": [
+        "black fringe under hood",
+        "scowling white eyes"
+      ],
+      "separated_weapon_spec": null
+    },
+    {
+      "id": "sansqlv_awakened",
+      "name": "04 SansQlv (Risvegliato)",
+      "dossier_code": "29040073757",
+      "silhouette": "black hoodie and dark jeans with right half-skull white bone face and 6 dorsal bone spines",
+      "streetwear": "black hoodie (#1C1C1E), dark jeans (#2D3A4B), black sneakers (#151517)",
+      "palette_hex": ["#EAE6DF", "#1C1C1E", "#2D3A4B", "#151517"],
+      "accessories": [
+        "right half-face white bone skull (#EAE6DF)",
+        "6 dorsal bone spines mounted on Socket_Back"
+      ],
+      "separated_weapon_spec": {
+        "weapon_id": "bone_claws_awakened",
+        "description": "twin white bone claws/blades",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Back",
+        "draw_mode": "always_held",
+        "impact_class": "blade",
+        "vfx_trail_color": "#EAE6DF"
+      }
+    },
+    {
+      "id": "aledez",
+      "name": "05 Aledez",
+      "dossier_code": "16070030333",
+      "silhouette": "agile streetwear brawler in tank top and baggy denim jeans",
+      "streetwear": "white tank top with 'ALEDEZ' print (#F2F2F2), baggy blue denim jeans (#3B587A), chunky black/white sneakers",
+      "palette_hex": ["#6B4423", "#F2F2F2", "#3B587A", "#C8CDD4", "#111111", "#FFFFFF"],
+      "accessories": [
+        "messy brown hair (#6B4423)",
+        "8-bit pixel 'Deal With It' glasses (#111111/#FFFFFF)",
+        "earring",
+        "silver Cuban chain and bracelet (#C8CDD4)"
+      ],
+      "separated_weapon_spec": null
+    },
+    {
+      "id": "dazz",
+      "name": "06 DazZ",
+      "dossier_code": "16070060666",
+      "silhouette": "demonic alter-ego of Aledez with large curved black horns, black smoke aura, clawed hands",
+      "streetwear": "white tank top (#F2F2F2), baggy blue denim jeans (#3B587A), black/white sneakers",
+      "palette_hex": ["#1A171C", "#FF2424", "#4A1820", "#F2F2F2", "#3B587A", "#C8CDD4"],
+      "accessories": [
+        "dark skin",
+        "large curved black horns (#1A171C)",
+        "fiery red eyes and jagged grin (#FF2424)",
+        "black smoke aura",
+        "dark burgundy clawed hands (#4A1820)",
+        "silver Cuban chain"
+      ],
+      "separated_weapon_spec": {
+        "weapon_id": null,
+        "description": "optional claws/aura only; no fused metal weapon",
+        "optional": true
+      }
+    },
+    {
+      "id": "manuelito",
+      "name": "07 Manuelito El Cabron",
+      "dossier_code": "08050097132",
+      "silhouette": "tattered hooded dark olive-brown trench coat with chest/hip chains, black cargos, royal blue sneakers",
+      "streetwear": "tattered dark green-brown hooded trench coat (#2F3329), black t-shirt, studded belt, black cargo pants (#1B1C20), royal blue sneakers with white toe cap (#2648A8)",
+      "palette_hex": ["#2F3329", "#1B1C20", "#2648A8", "#C8CDD4", "#EAE6DF"],
+      "accessories": [
+        "curly/afro black hair with shaved sides",
+        "blank white eyes",
+        "metal chains on chest and hips"
+      ],
+      "separated_weapon_spec": {
+        "weapon_id": "goat_skull_totem",
+        "description": "horned goat skull totem hung at Socket_Hip_L",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Hip_L",
+        "draw_mode": "draw_on_attack",
+        "impact_class": "heavy"
+      }
+    }
+  ],
+  "ui_and_diegetic_monitors": {
+    "title_screen": {
+      "source_ref": "tmp/drive_refs/Schizzo_Schermata_Iniziale.jpg",
+      "logo": "acid green grunge logo",
+      "left_panel": "green phosphor CRT terminal",
+      "right_panel_folders": [
+        "SLAUGHTERHOUSE RESEARCH FILES",
+        "SLUG BUNKER PROTOCOL",
+        "TOP SECRET BUNKER FILE"
+      ],
+      "icon": "Id|me"
+    },
+    "antico_torneo_shadow_slug": {
+      "source_ref": "tmp/drive_refs/Antico_Torneo_Ref.jpg",
+      "crt_menu_items": [
+        "01 Scontro Diretto",
+        "02 Antico Torneo",
+        "03 Abbigliamento & Potenziamenti",
+        "04 Stanza dell'Allenamento"
+      ],
+      "scroll_banner": "蛞蝓 SLUG"
+    },
+    "diegetic_veo_monitors": {
+      "videos": [
+        "hub_cctv_bunker.ogv",
+        "bunker_dreamcore_feed.ogv",
+        "shadow_slug_arena_loop.ogv"
+      ],
+      "fallback": "Dark Glass Industrial (0 errors)"
+    }
+  }
+}

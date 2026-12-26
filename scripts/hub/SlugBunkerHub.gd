@@ -12,6 +12,7 @@ const BARRIER_RADIUS: float = 20.1
 const BARRIER_SEGMENTS: int = 24
 const TITLE_OVERLAY_PATH: String = "res://scenes/title/title_screen.tscn"
 const BUNKER_FILE_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const DIEGETIC_MONITOR_SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
 
 const SECTOR_DEFS: Array[Dictionary] = [
 	{
@@ -233,6 +234,7 @@ func _ready() -> void:
 	_build_exterior_world()
 	_build_snow_particles()
 	_build_sector_portals()
+	_build_diegetic_cctv_monitor()
 	_setup_player()
 	_build_hud()
 	_build_quick_menu()
@@ -712,6 +714,40 @@ func _build_sector_portals() -> void:
 
 		# Greybox + base dressing per typology (passes inter for sealed visuals)
 		_dress_station_structure(station, kind, sealed, accent, inter)
+
+func _build_diegetic_cctv_monitor() -> void:
+	if not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
+		return
+	var packed: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
+	if packed == null:
+		return
+	var monitor_node: Node = packed.instantiate()
+	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
+	if monitor == null:
+		monitor_node.queue_free()
+		return
+	monitor.name = "HubCctvMonitor"
+	monitor.video_path = "res://assets/video/monitors/hub_cctv_bunker.ogv"
+	monitor.monitor_title = "CCTV // BUNKER YARD"
+	monitor.screen_size = Vector2(2.4, 1.35)
+	monitor.accent_color = Color("#34d97b")
+	# Montato in alto sul fianco destro dell'arco torneo, orientato verso lo spawn player, senza collider.
+	var mon_pos := Vector3(5.35, 4.25, -14.55)
+	monitor.position = mon_pos
+	monitor.rotation = Vector3(deg_to_rad(6.0), atan2(-mon_pos.x, 2.5 - mon_pos.z), 0.0)
+	add_child(monitor)
+
+	# Staffa di supporto non-collidente collegata al pilastro destro dell'arco torneo.
+	var bracket := MeshInstance3D.new()
+	bracket.name = "HubCctvMonitorBracket"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.45, 0.14, 0.14)
+	bracket.mesh = bm
+	bracket.position = Vector3(4.05, 4.25, -14.95)
+	bracket.rotation.y = -0.24
+	bracket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bracket.material_override = _mat_iron if _mat_iron != null else _mat_concrete
+	add_child(bracket)
 
 func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accent: Color, inter: HubInteractable = null) -> void:
 	var frame_mat: StandardMaterial3D = _mat_iron if _mat_iron != null else _mat_concrete

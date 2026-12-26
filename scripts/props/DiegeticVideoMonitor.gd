@@ -1,0 +1,401 @@
+class_name DiegeticVideoMonitor
+extends Node3D
+
+## Monitor video diegetico Dark Glass Industrial (Alpha 0.6.3).
+## Riproduce un file .ogv in loop dentro un SubViewport dedicato (640x360)
+## proiettato su una mesh QuadMesh unshaded tramite ViewportTexture.
+## Se il file video non esiste o fallisce il caricamento, attiva senza alcun
+## errore né warning un fallback procedurale Dark Glass con scanline animate.
+
+const VIEWPORT_SIZE: Vector2i = Vector2i(640, 360)
+const SCANLINE_PRIMARY_HEIGHT: float = 42.0
+const SCANLINE_SECONDARY_HEIGHT: float = 14.0
+const SCANLINE_TERTIARY_HEIGHT: float = 3.0
+const BEZEL_PAD_X: float = 0.14
+const BEZEL_PAD_Y: float = 0.14
+const BEZEL_DEPTH: float = 0.10
+const SCREEN_Z_OFFSET: float = 0.058
+const FALLBACK_BG_COLOR: Color = Color("#060A0E")
+const FALLBACK_SUBTITLE: String = "SIGNAL STANDBY // NO FEED"
+
+@export var video_path: String = ""
+@export var monitor_title: String = "SIAG // FEED"
+@export var screen_size: Vector2 = Vector2(1.92, 1.08)
+@export var accent_color: Color = Color(0.18, 0.78, 0.92, 1.0)
+
+var _sub_viewport: SubViewport = null
+var _bezel_mesh: MeshInstance3D = null
+var _screen_mesh: MeshInstance3D = null
+var _screen_material: StandardMaterial3D = null
+var _video_player: VideoStreamPlayer = null
+var _fallback_root: Control = null
+var _scanline_primary: ColorRect = null
+var _scanline_secondary: ColorRect = null
+var _scanline_tertiary: ColorRect = null
+var _signal_fill: ColorRect = null
+var _status_label: Label = null
+var _rec_dot: ColorRect = null
+
+var _is_using_fallback: bool = false
+var _anim_time: float = 0.0
+
+
+func _ready() -> void:
+	_ensure_structure()
+	_configure_media_feed()
+	set_process(_is_using_fallback)
+
+
+func _process(delta: float) -> void:
+	if not _is_using_fallback:
+		return
+	_anim_time += delta
+	if _anim_time > 1000.0:
+		_anim_time -= 1000.0
+
+	var vp_h: float = float(VIEWPORT_SIZE.y)
+	if _scanline_primary != null:
+		var max_y1: float = vp_h - SCANLINE_PRIMARY_HEIGHT
+		var y1: float = fposmod(_anim_time * 48.0, max_y1)
+		_scanline_primary.position.y = y1
+		var edge1: float = minf(y1, max_y1 - y1)
+		var p_mod: Color = _scanline_primary.modulate
+		p_mod.a = clampf(edge1 / 28.0, 0.0, 1.0)
+		_scanline_primary.modulate = p_mod
+	if _scanline_secondary != null:
+		var max_y2: float = vp_h - SCANLINE_SECONDARY_HEIGHT
+		var y2: float = fposmod(_anim_time * 82.0 + 180.0, max_y2)
+		_scanline_secondary.position.y = y2
+		var edge2: float = minf(y2, max_y2 - y2)
+		var s_mod: Color = _scanline_secondary.modulate
+		s_mod.a = clampf(edge2 / 20.0, 0.0, 1.0)
+		_scanline_secondary.modulate = s_mod
+	if _scanline_tertiary != null:
+		var max_y3: float = vp_h - SCANLINE_TERTIARY_HEIGHT
+		var y3: float = fposmod(_anim_time * 27.0 + 95.0, max_y3)
+		_scanline_tertiary.position.y = y3
+		var edge3: float = minf(y3, max_y3 - y3)
+		var t_mod: Color = _scanline_tertiary.modulate
+		t_mod.a = clampf(edge3 / 16.0, 0.0, 1.0)
+		_scanline_tertiary.modulate = t_mod
+
+	if _signal_fill != null:
+		var wave: float = 0.5 + 0.5 * sin(_anim_time * 2.6)
+		var jitter: float = 0.06 * sin(_anim_time * 11.3)
+		_signal_fill.scale.x = clampf(0.18 + 0.72 * wave + jitter, 0.08, 1.0)
+		var c: Color = _signal_fill.color
+		c.a = 0.78 + 0.22 * wave
+		_signal_fill.color = c
+
+	if _status_label != null:
+		var lbl_mod: Color = _status_label.modulate
+		lbl_mod.a = 0.72 + 0.28 * (0.5 + 0.5 * sin(_anim_time * 3.1))
+		_status_label.modulate = lbl_mod
+
+	if _rec_dot != null:
+		var dot_mod: Color = _rec_dot.modulate
+		dot_mod.a = 0.25 if sin(_anim_time * 4.2) < 0.0 else 0.95
+		_rec_dot.modulate = dot_mod
+
+
+func get_video_path() -> String:
+	return video_path
+
+
+func is_fallback_active() -> bool:
+	return _is_using_fallback
+
+
+func has_valid_viewport_texture() -> bool:
+	if _sub_viewport == null or not is_instance_valid(_sub_viewport):
+		return false
+	var vp_tex: ViewportTexture = _sub_viewport.get_texture()
+	if vp_tex == null:
+		return false
+	if _screen_material == null:
+		return false
+	return _screen_material.albedo_texture == vp_tex
+
+
+func _ensure_structure() -> void:
+	_sub_viewport = get_node_or_null("MonitorViewport") as SubViewport
+	if _sub_viewport == null:
+		_sub_viewport = SubViewport.new()
+		_sub_viewport.name = "MonitorViewport"
+		_sub_viewport.size = VIEWPORT_SIZE
+		_sub_viewport.transparent_bg = false
+		_sub_viewport.own_world_3d = false
+		_sub_viewport.disable_3d = true
+		_sub_viewport.handle_input_locally = false
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(_sub_viewport)
+	else:
+		_sub_viewport.size = VIEWPORT_SIZE
+		_sub_viewport.transparent_bg = false
+		_sub_viewport.own_world_3d = false
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+	_bezel_mesh = get_node_or_null("MonitorBezel") as MeshInstance3D
+	if _bezel_mesh == null:
+		_bezel_mesh = MeshInstance3D.new()
+		_bezel_mesh.name = "MonitorBezel"
+		add_child(_bezel_mesh)
+
+	var bezel_box := BoxMesh.new()
+	bezel_box.size = Vector3(screen_size.x + BEZEL_PAD_X, screen_size.y + BEZEL_PAD_Y, BEZEL_DEPTH)
+	_bezel_mesh.mesh = bezel_box
+	_bezel_mesh.position = Vector3.ZERO
+	_bezel_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var bezel_mat := StandardMaterial3D.new()
+	bezel_mat.albedo_color = Color(0.045, 0.055, 0.072, 1.0)
+	bezel_mat.metallic = 0.72
+	bezel_mat.roughness = 0.34
+	_bezel_mesh.material_override = bezel_mat
+
+	var accent_strip: MeshInstance3D = get_node_or_null("MonitorAccentStrip") as MeshInstance3D
+	if accent_strip == null:
+		accent_strip = MeshInstance3D.new()
+		accent_strip.name = "MonitorAccentStrip"
+		add_child(accent_strip)
+
+	var strip_box := BoxMesh.new()
+	strip_box.size = Vector3(screen_size.x * 0.96, 0.022, 0.024)
+	accent_strip.mesh = strip_box
+	accent_strip.position = Vector3(0.0, -(screen_size.y * 0.5 + BEZEL_PAD_Y * 0.34), SCREEN_Z_OFFSET)
+	accent_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var strip_mat := StandardMaterial3D.new()
+	strip_mat.albedo_color = accent_color
+	strip_mat.emission_enabled = true
+	strip_mat.emission = accent_color
+	strip_mat.emission_energy_multiplier = 1.4
+	accent_strip.material_override = strip_mat
+
+	_screen_mesh = get_node_or_null("MonitorScreen") as MeshInstance3D
+	if _screen_mesh == null:
+		_screen_mesh = MeshInstance3D.new()
+		_screen_mesh.name = "MonitorScreen"
+		add_child(_screen_mesh)
+
+	var quad := QuadMesh.new()
+	quad.size = screen_size
+	_screen_mesh.mesh = quad
+	_screen_mesh.position = Vector3(0.0, 0.0, SCREEN_Z_OFFSET)
+	_screen_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var vp_tex: ViewportTexture = _sub_viewport.get_texture()
+	_screen_material = StandardMaterial3D.new()
+	_screen_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_screen_material.albedo_color = Color(0.92, 0.96, 1.0, 1.0)
+	_screen_material.albedo_texture = vp_tex
+	_screen_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	_screen_mesh.material_override = _screen_material
+
+
+func _configure_media_feed() -> void:
+	var stream: VideoStream = _try_load_video_stream(video_path)
+	if stream != null:
+		_is_using_fallback = false
+		_mount_video_player(stream)
+	else:
+		_is_using_fallback = true
+		_mount_procedural_fallback()
+
+
+func _try_load_video_stream(path: String) -> VideoStream:
+	var trimmed: String = path.strip_edges()
+	if trimmed.is_empty():
+		return null
+	if ResourceLoader.exists(trimmed):
+		var res: Resource = load(trimmed)
+		if res is VideoStream:
+			return res as VideoStream
+	if FileAccess.file_exists(trimmed):
+		var theora := VideoStreamTheora.new()
+		theora.file = trimmed
+		return theora
+	return null
+
+
+func _mount_video_player(stream: VideoStream) -> void:
+	if _sub_viewport == null:
+		return
+	_clear_fallback_nodes()
+
+	_video_player = VideoStreamPlayer.new()
+	_video_player.name = "VideoFeedPlayer"
+	_video_player.stream = stream
+	_video_player.loop = true
+	_video_player.autoplay = true
+	_video_player.expand = true
+	_video_player.volume_db = -80.0
+	_video_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sub_viewport.add_child(_video_player)
+
+
+func _mount_procedural_fallback() -> void:
+	if _sub_viewport == null:
+		return
+	_clear_video_node()
+
+	_fallback_root = Control.new()
+	_fallback_root.name = "DarkGlassFallback"
+	_fallback_root.clip_contents = true
+	_fallback_root.position = Vector2.ZERO
+	_fallback_root.size = Vector2(float(VIEWPORT_SIZE.x), float(VIEWPORT_SIZE.y))
+	_fallback_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sub_viewport.add_child(_fallback_root)
+
+	var bg := ColorRect.new()
+	bg.name = "FallbackBg"
+	bg.color = Color(FALLBACK_BG_COLOR.r, FALLBACK_BG_COLOR.g, FALLBACK_BG_COLOR.b, 1.0)
+	bg.position = Vector2.ZERO
+	bg.size = Vector2(float(VIEWPORT_SIZE.x), float(VIEWPORT_SIZE.y))
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fallback_root.add_child(bg)
+
+	var grid_rect := TextureRect.new()
+	grid_rect.name = "StaticScanlines"
+	grid_rect.texture = _create_scanline_texture()
+	grid_rect.stretch_mode = TextureRect.STRETCH_TILE
+	grid_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fallback_root.add_child(grid_rect)
+
+	var border_color := Color(accent_color.r, accent_color.g, accent_color.b, 0.78)
+	_add_frame_bar(_fallback_root, "BorderTop", Vector2(12.0, 12.0), Vector2(616.0, 2.0), border_color)
+	_add_frame_bar(_fallback_root, "BorderBottom", Vector2(12.0, 346.0), Vector2(616.0, 2.0), border_color)
+	_add_frame_bar(_fallback_root, "BorderLeft", Vector2(12.0, 12.0), Vector2(2.0, 336.0), border_color)
+	_add_frame_bar(_fallback_root, "BorderRight", Vector2(626.0, 12.0), Vector2(2.0, 336.0), border_color)
+
+	var header_bar := ColorRect.new()
+	header_bar.name = "HeaderBar"
+	header_bar.color = Color(accent_color.r, accent_color.g, accent_color.b, 0.18)
+	header_bar.position = Vector2(24.0, 24.0)
+	header_bar.size = Vector2(592.0, 42.0)
+	_fallback_root.add_child(header_bar)
+
+	_rec_dot = ColorRect.new()
+	_rec_dot.name = "RecIndicator"
+	_rec_dot.color = accent_color.lightened(0.28)
+	_rec_dot.position = Vector2(40.0, 39.0)
+	_rec_dot.size = Vector2(12.0, 12.0)
+	_fallback_root.add_child(_rec_dot)
+
+	var title_lbl := Label.new()
+	title_lbl.name = "MonitorTitleLabel"
+	title_lbl.text = monitor_title
+	title_lbl.position = Vector2(64.0, 27.0)
+	title_lbl.size = Vector2(460.0, 36.0)
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_size_override("font_size", 22)
+	title_lbl.add_theme_color_override("font_color", accent_color.lightened(0.35))
+	_fallback_root.add_child(title_lbl)
+
+	var ch_lbl := Label.new()
+	ch_lbl.name = "ChannelTagLabel"
+	ch_lbl.text = "CH-01"
+	ch_lbl.position = Vector2(510.0, 27.0)
+	ch_lbl.size = Vector2(92.0, 36.0)
+	ch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ch_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ch_lbl.add_theme_font_size_override("font_size", 16)
+	ch_lbl.add_theme_color_override("font_color", Color(0.46, 0.92, 0.80, 0.95))
+	_fallback_root.add_child(ch_lbl)
+
+	_status_label = Label.new()
+	_status_label.name = "StandbyLabel"
+	_status_label.text = FALLBACK_SUBTITLE
+	_status_label.position = Vector2(36.0, 146.0)
+	_status_label.size = Vector2(568.0, 52.0)
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status_label.add_theme_font_size_override("font_size", 28)
+	_status_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.96, 1.0))
+	_fallback_root.add_child(_status_label)
+
+	var signal_track := ColorRect.new()
+	signal_track.name = "SignalTrack"
+	signal_track.color = Color(0.06, 0.12, 0.16, 1.0)
+	signal_track.position = Vector2(110.0, 224.0)
+	signal_track.size = Vector2(420.0, 16.0)
+	_fallback_root.add_child(signal_track)
+
+	_signal_fill = ColorRect.new()
+	_signal_fill.name = "SignalFill"
+	var fill_col: Color = accent_color.lightened(0.18)
+	fill_col.a = 1.0
+	_signal_fill.color = fill_col
+	_signal_fill.position = Vector2(112.0, 226.0)
+	_signal_fill.size = Vector2(416.0, 12.0)
+	_signal_fill.pivot_offset = Vector2.ZERO
+	_fallback_root.add_child(_signal_fill)
+
+	var foot_lbl := Label.new()
+	foot_lbl.name = "FooterLabel"
+	foot_lbl.text = "DARK GLASS MONITOR // LINK READY"
+	foot_lbl.position = Vector2(36.0, 294.0)
+	foot_lbl.size = Vector2(568.0, 28.0)
+	foot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foot_lbl.add_theme_font_size_override("font_size", 14)
+	foot_lbl.add_theme_color_override("font_color", Color(0.48, 0.76, 0.78, 0.92))
+	_fallback_root.add_child(foot_lbl)
+
+	# Animated horizontal scanline sweeps (moved in _process without allocations)
+	_scanline_primary = ColorRect.new()
+	_scanline_primary.name = "ScanlineSweepPrimary"
+	_scanline_primary.color = Color(accent_color.r, accent_color.g, accent_color.b, 0.08)
+	_scanline_primary.position = Vector2(0.0, 0.0)
+	_scanline_primary.size = Vector2(float(VIEWPORT_SIZE.x), SCANLINE_PRIMARY_HEIGHT)
+	_fallback_root.add_child(_scanline_primary)
+
+	_scanline_secondary = ColorRect.new()
+	_scanline_secondary.name = "ScanlineSweepSecondary"
+	_scanline_secondary.color = Color(0.82, 0.92, 0.98, 0.07)
+	_scanline_secondary.position = Vector2(0.0, 120.0)
+	_scanline_secondary.size = Vector2(float(VIEWPORT_SIZE.x), SCANLINE_SECONDARY_HEIGHT)
+	_fallback_root.add_child(_scanline_secondary)
+
+	_scanline_tertiary = ColorRect.new()
+	_scanline_tertiary.name = "ScanlineSweepTertiary"
+	_scanline_tertiary.color = Color(accent_color.r, accent_color.g, accent_color.b, 0.16)
+	_scanline_tertiary.position = Vector2(0.0, 240.0)
+	_scanline_tertiary.size = Vector2(float(VIEWPORT_SIZE.x), SCANLINE_TERTIARY_HEIGHT)
+	_fallback_root.add_child(_scanline_tertiary)
+
+
+func _create_scanline_texture() -> ImageTexture:
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	for y: int in range(4):
+		var alpha: float = 0.22 if y == 0 else (0.08 if y == 2 else 0.0)
+		var col := Color(0.0, 0.0, 0.0, alpha)
+		for x: int in range(4):
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+
+func _add_frame_bar(parent: Control, node_name: String, pos: Vector2, bar_size: Vector2, col: Color) -> void:
+	var bar := ColorRect.new()
+	bar.name = node_name
+	bar.color = col
+	bar.position = pos
+	bar.size = bar_size
+	parent.add_child(bar)
+
+
+func _clear_video_node() -> void:
+	if _video_player != null and is_instance_valid(_video_player):
+		_video_player.queue_free()
+	_video_player = null
+
+
+func _clear_fallback_nodes() -> void:
+	if _fallback_root != null and is_instance_valid(_fallback_root):
+		_fallback_root.queue_free()
+	_fallback_root = null
+	_scanline_primary = null
+	_scanline_secondary = null
+	_scanline_tertiary = null
+	_signal_fill = null
+	_status_label = null
+	_rec_dot = null

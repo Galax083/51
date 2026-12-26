@@ -47,6 +47,14 @@ READ_ONLY_AUDIT_REQUIRED_TOKENS: tuple[str, ...] = (
     "read-only-visual-audit",
     "capture_index.json",
 )
+ASSET_FORGE_SCOPE = "3d-asset-forge"
+ASSET_FORGE_REQUIRED_TOKENS: tuple[str, ...] = (
+    "sla_bundle_manifest.json",
+    "SIAG-3D-Asset-Forge",
+    "asset_meta.json",
+    "weapon_spec.json",
+    "OpenGL +Y",
+)
 FORBIDDEN_ZIP_WRITE_EXTENSIONS: tuple[str, ...] = (
     "glb",
     "gltf",
@@ -56,8 +64,20 @@ FORBIDDEN_ZIP_WRITE_EXTENSIONS: tuple[str, ...] = (
     "gd",
     "tscn",
 )
+ASSET_FORGE_FORBIDDEN_ZIP_EXTENSIONS: tuple[str, ...] = (
+    "gltf",
+    "obj",
+    "fbx",
+    "blend",
+    "gd",
+    "tscn",
+)
 ZIP_FILE_FORBIDDEN_WRITE_RE = re.compile(
     rf"zip\.file\s*\([^)]*\.(?:{'|'.join(FORBIDDEN_ZIP_WRITE_EXTENSIONS)})\b",
+    re.IGNORECASE | re.DOTALL,
+)
+ASSET_FORGE_ZIP_FILE_FORBIDDEN_WRITE_RE = re.compile(
+    rf"zip\.file\s*\([^)]*\.(?:{'|'.join(ASSET_FORGE_FORBIDDEN_ZIP_EXTENSIONS)})\b",
     re.IGNORECASE | re.DOTALL,
 )
 EXPORT_FALLBACK_TOKENS: tuple[str, ...] = (
@@ -198,6 +218,24 @@ def _read_working_tree_state(git_bin: str, dest: Path) -> tuple[bool, str, str]:
     return True, "CLEAN", ""
 
 
+def _read_ahead_behind(git_bin: str, dest: Path) -> tuple[int, int] | None:
+    """Ritorna (ahead, behind) rispetto al branch upstream, oppure None."""
+    res = run_git(
+        git_bin,
+        ["rev-list", "--left-right", "--count", "HEAD...@{u}"],
+        cwd=dest,
+    )
+    if res.returncode != 0:
+        return None
+    parts = res.stdout.strip().split()
+    if len(parts) != 2:
+        return None
+    try:
+        return int(parts[0]), int(parts[1])
+    except ValueError:
+        return None
+
+
 def sync_repos(
     git_bin: str,
     root: Path,
@@ -296,6 +334,16 @@ def sync_repos(
             entry["status"] = "DIRTY_SKIP_PULL"
             entry["message"] = "Working tree sporco: pull saltato per proteggere modifiche locali."
             print(f"[WARN] {rid}: DIRTY_SKIP_PULL ({dest})")
+            results.append(entry)
+            continue
+
+        ab = _read_ahead_behind(git_bin, dest)
+        if ab is not None and ab[0] > 0 and ab[1] == 0:
+            entry["status"] = "LOCAL_COMMIT_ONLY"
+            entry["message"] = (
+                f"{ab[0]} commit locali non pushati (working tree pulito): pull saltato."
+            )
+            print(f"[WARN] {rid}: LOCAL_COMMIT_ONLY ({ab[0]} commit ahead su upstream)")
             results.append(entry)
             continue
 
@@ -495,6 +543,7 @@ def check_contracts(
         source_app = str(repo.get("source_app") or rid)
         scope = str(repo.get("scope") or "").strip()
         is_read_only_audit = scope == READ_ONLY_AUDIT_SCOPE
+        is_asset_forge = scope == ASSET_FORGE_SCOPE
         expected_outputs = _find_expected_outputs(repo)
         forbidden_patterns = _find_forbidden_patterns(config, repo)
 
@@ -565,7 +614,33 @@ def check_contracts(
         # d2) Export vietati per Godot 4.8 (GLTFExporter / .glb nei sorgenti codice)
         forbidden_hits: list[dict[str, Any]] = []
         code_set = set(code_files)
-        if is_read_only_audit:
+        if is_asset_forge:
+            # Per SIAG-3D-Asset-Forge (.glb e GLTFExporter sono autorizzati),
+            # resta vietato esportare .gltf/.obj/.fbx/.blend/.gd/.tscn via zip.file(...).
+            for fpath, content in file_contents:
+                if fpath not in code_set and fpath.suffix.lower() != ".html":
+                    continue
+                rel = str(fpath.relative_to(dest)).replace("\\", "/")
+                for match in ASSET_FORGE_ZIP_FILE_FORBIDDEN_WRITE_RE.finditer(content):
+                    if (
+                        sum(
+                            1
+                            for h in forbidden_hits
+                            if h["pattern"] == "zip.file(forbidden)"
+                        )
+                        < MAX_MATCHES_PER_PATTERN
+                    ):
+                        line_no = content.count("\n", 0, match.start()) + 1
+                        snippet = " ".join(match.group(0).split())[:120]
+                        forbidden_hits.append(
+                            {
+                                "pattern": "zip.file(forbidden)",
+                                "file": rel,
+                                "line": line_no,
+                                "snippet": snippet,
+                            }
+                        )
+        elif is_read_only_audit:
             # Per tool read-only-visual-audit evita falsi positivi sui metadati descrittivi
             # (.glb citati in assets_visible, affectedFile, placeholder) controllando comunque
             # GLTFExporter e scritture/export vietati tramite zip.file(...).
@@ -658,6 +733,29 @@ def check_contracts(
                 if not present:
                     missing_audit_tokens.append(token)
 
+        missing_forge_tokens: list[str] = []
+        forge_src_missing = False
+        if is_asset_forge:
+            report["checks"]["glb_gltf_exporter_allowed"] = True
+            src_dir = dest / "src"
+            has_src_dir = src_dir.is_dir()
+            report["checks"]["has_src_dir"] = has_src_dir
+            if has_src_dir:
+                src_combined_lower = "\n".join(
+                    text.lower()
+                    for fpath, text in file_contents
+                    if fpath.is_relative_to(src_dir)
+                )
+            else:
+                forge_src_missing = True
+                src_combined_lower = ""
+            for token in ASSET_FORGE_REQUIRED_TOKENS:
+                present = token.lower() in src_combined_lower
+                safe_tok = re.sub(r"[^a-z0-9]+", "_", token.lower()).strip("_")
+                report["checks"][f"has_src_{safe_tok}"] = present
+                if not present:
+                    missing_forge_tokens.append(token)
+
         if not has_manifest:
             report["issues"].append(f"Manca riferimento a '{manifest_name}'.")
         if not has_project:
@@ -670,6 +768,14 @@ def check_contracts(
             report["issues"].append(
                 f"Manca riferimento richiesto per scope '{READ_ONLY_AUDIT_SCOPE}': '{token}'."
             )
+        if forge_src_missing:
+            report["issues"].append(
+                f"Manca la cartella sorgenti 'src/' richiesta per scope '{ASSET_FORGE_SCOPE}'."
+            )
+        for token in missing_forge_tokens:
+            report["issues"].append(
+                f"Manca riferimento in src/ richiesto per scope '{ASSET_FORGE_SCOPE}': '{token}'."
+            )
         if not outputs_ok:
             if expected_outputs:
                 report["issues"].append(
@@ -681,9 +787,14 @@ def check_contracts(
                 )
         if not no_forbidden:
             found_pats = sorted({h["pattern"] for h in forbidden_hits})
-            report["issues"].append(
-                f"Rilevati export 3D vietati (esclusiva 3DForge): {', '.join(found_pats)}."
-            )
+            if is_asset_forge:
+                report["issues"].append(
+                    f"Rilevati export vietati in '{ASSET_FORGE_SCOPE}' (.gltf/.obj/.fbx/.blend/.gd/.tscn): {', '.join(found_pats)}."
+                )
+            else:
+                report["issues"].append(
+                    f"Rilevati export 3D vietati (esclusiva 3DForge): {', '.join(found_pats)}."
+                )
 
         if report["issues"]:
             report["status"] = "CONTRACT_GAP"

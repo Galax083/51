@@ -10,6 +10,7 @@ extends Node3D
 ##    toggle Hitbox/Hurtbox 3D, swap fighter/dummy e checklist live delle 15 mosse.
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
+const DIEGETIC_MONITOR_SCENE_PATH := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const CAM_MODE_NAMES := ["STORM AUTO-CAM", "CLASSICA 2.5D", "SPALLA P1"]
 const DUMMY_MODES := [
 	{"id": "stand", "label": "Fermo"},
@@ -273,6 +274,7 @@ func _ready() -> void:
 	_bounds_radius = float(arena_data.get("bounds_radius", 8.8))
 	var bounds_rect: Vector2 = arena_data.get("bounds_rect", Vector2.ZERO)
 	var canopy_zone: Dictionary = arena_data.get("canopy_ceiling_zone", {})
+	_build_arena_diegetic_monitor(bounds_rect)
 
 	_match_mode = str(match_cfg.get("mode", "match"))
 	var p2_mode: String = str(match_cfg.get("p2_control_mode", "cpu"))
@@ -349,6 +351,29 @@ func _ready() -> void:
 		reset_training_state()
 	else:
 		_start_round()
+
+func _build_arena_diegetic_monitor(bounds_rect: Vector2) -> void:
+	if not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
+		return
+	var packed: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
+	if packed == null:
+		return
+	var monitor_node: Node = packed.instantiate()
+	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
+	if monitor == null:
+		monitor_node.queue_free()
+		return
+	var half_z: float = bounds_rect.y if bounds_rect != Vector2.ZERO else _bounds_radius
+	var outer_z: float = half_z + 1.85
+	monitor.name = "ShadowSlugArenaMonitor"
+	monitor.video_path = "res://assets/video/monitors/shadow_slug_arena_loop.ogv"
+	monitor.monitor_title = "SHADOW SLUG // ARENA FEED"
+	monitor.screen_size = Vector2(3.84, 2.16)
+	monitor.accent_color = Color("#ff3b5c")
+	# Montato in alto sul fondo esterno dell'arena, fuori da bounds_rect e sopra y = 3.6.
+	monitor.position = Vector3(0.0, 4.85, -outer_z)
+	monitor.rotation = Vector3(deg_to_rad(8.0), 0.0, 0.0)
+	add_child(monitor)
 
 func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 	if not is_enemy:

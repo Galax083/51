@@ -1,25 +1,28 @@
 # Catalogo Asset 3D — The Slaughter~out!? (`Galax083/51`)
 
-## 1. Pipeline 3D Obbligatoria (`3DForge`)
+## 1. Pipeline 3D Obbligatoria (`SIAG-3D-Asset-Forge` — Pivot `Alpha 0.6.3`)
 
-L'unica pipeline autorizzata per creare o rigenerare modelli `.glb` è **`3DForge`** (`C:\3DForge`).
+L'unica pipeline autorizzata per creare, validare o rigenerare modelli `.glb` è **`SIAG-3D-Asset-Forge`** (`C:\SLA_Studio\SIAG-3D-Asset-Forge`), importati esclusivamente tramite `tools/import_studio_bundle.py` con sidecar obbligatorio `asset_meta.json` / `weapon_spec.json`.
 
-1. `schema` (`npm run cli -- schema`)
-2. `validate` (`npm run cli -- validate <blueprint.json>`)
-3. `generate` (`npm run cli -- generate <blueprint.json|preset_id>`)
-4. `preview` (`npm run cli -- preview <blueprint.json|preset_id> --out <relative.png>`)
-5. **Ispezione visiva** del Contact Sheet PNG
-6. `export` (`npm run cli -- export <blueprint.json|preset_id> --out <relative.glb>`)
+- **Destinazioni runtime `SIAG-3D-Asset-Forge`:** `res://assets/studio_3d/{fighters,weapons,props,arenas}/` + `res://data/studio_overrides/weapons_catalog.json`.
+- **Stato `C:\3DForge`:** **`DEPRECATED (freeze / read-only fallback fino a sostituzione completa degli asset legacy)`**. Non cancellare i `.glb` legacy ancora referenziati.
 
 **Vincoli Godot 4.8 (Forward+):**
-- Coordinate `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`.
+- Coordinate `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`; `grip_origin = (0,0,0)` per armi separate.
 - Normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`).
-- Ogni `.glb` esportato deve mantenere il proprio sidecar **`.blueprint.json`** nella stessa cartella.
+- 5 socket standard (`Socket_Hand_R`, `Socket_Hand_L`, `Socket_Back`, `Socket_Hip_R`, `Socket_Hip_L`) + marker `VFX_Base`/`VFX_Tip`.
 - Personaggi/creature: 1 solo `SkinnedMesh` multi-gruppo, 1 sola `Skin`, `colliderMode: "none"`.
 
 ---
 
-## 2. Tabella Completa Asset `3DForge` (21 modelli)
+## 2. Monitor Diegetici Veo (`Alpha 0.6.3`)
+
+- **Scena riutilizzabile:** `res://scenes/props/DiegeticVideoMonitor.tscn` (integrata su Hub 3D, Top Secret Bunker File e Antico Torneo Shadow Slug).
+- **Media:** `res://assets/video/monitors/*.ogv` (Theora muto `640×360@24fps`, validati/convertiti tramite `tools/inspect_video_loop.py`).
+
+---
+
+## 3. Tabella Asset Legacy `3DForge` (21 modelli — freeze / read-only fallback)
 
 I valori `Bounds (m)` riportano `targetHeightMeters` estratto dal rispettivo `.blueprint.json`.
 
@@ -49,7 +52,7 @@ I valori `Bounds (m)` riportano `targetHeightMeters` estratto dal rispettivo `.b
 
 ---
 
-## 3. Asset Legacy Residui (pre-`3DForge`)
+## 4. Asset Legacy Residui (pre-`3DForge`)
 
 Modelli `.glb` senza sidecar `.blueprint.json` presenti in `assets/models/`, in attesa di migrazione futura a `3DForge`:
 

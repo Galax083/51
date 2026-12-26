@@ -1,6 +1,7 @@
-**The Slaughter~out!? — Alpha 0.6.2 (`alpha-0.6.2`)** 🔍
+**The Slaughter~out!? — Alpha 0.6.3 (`alpha-0.6.3`)** 🎬
 
-- **SIAG Scene Analyzer (`C:\SLA_Studio\`):** integrato il 4° repo esterno `SIAG-Scene-Analyzer` (`e05a071`, `read-only-visual-audit`, `tsc` + `vite build` OK) con `tools/studio_sync.py` **4/4 `[OK]`**.
-- **Visual Capture Pipeline:** `tools/run_live_qa.py --suite scene-capture` cattura **21 scatti** Vulkan Forward+ su `1280×720`, `1920×1080` e `1920×1200` in `tmp/scene_captures/sla_scene_capture.zip` + `capture_index.json`.
-- **Import Audit Read-Only (`import_studio_bundle.py`):** nuovo profilo `read-only-visual-audit` diretto esclusivamente a `tmp/studio_audits/` (mai in `res://`), con blocco `.gd`/`.glb`/`NaN`/categorie invalide (**14/14 self-test PASS**).
-- **QA:** Headless (`verify_project.gd` + 4 check `Alpha 0.6.2`, `0` errori / `0` orfani), Live Vulkan Forward+ e sync **4/4 repo Studio** **100% PASS**.
+- **3D Pipeline Pivot (`SIAG-3D-Asset-Forge`):** integrato il 5° repo esterno in `C:\SLA_Studio\` (`scope: "3d-asset-forge"`, `tools/studio_sync.py` **5/5 `[OK]`**). `C:\3DForge` è ora **DEPRECATED (freeze / read-only fallback)** fino alla sostituzione degli asset legacy.
+- **Importer Studio Bundle (`import_studio_bundle.py`):** esteso il supporto ai bundle 3D (`asset_meta.json` / `weapon_spec.json` verso `res://assets/studio_3d/`) con **23/23 self-test PASS**.
+- **Visual Reference Bible:** aggiunti `docs/VISUAL_REFERENCE_BIBLE.md` e `docs/VISUAL_REFERENCE_BIBLE.json` come riferimento visivo unificato del progetto.
+- **Monitor Diegetici Veo:** nuova pipeline `tools/inspect_video_loop.py` (`--self-test` PASS) → `.ogv` Theora muto `640×360@24fps` → `DiegeticVideoMonitor.tscn` attivo su **Hub 3D**, **Top Secret Bunker File** e **Antico Torneo Shadow Slug**.
+- **QA:** 6 nuovi check `Alpha 0.6.3` in `verify_project.gd` (incl. `DiegeticVideoMonitor` viewport/fallback/scanline bounds), Live Vulkan Forward+ (`--suite full`, `--suite ui` `1080p`/`1200p`, `--suite scene-capture` **21 PNG**) e sync **5/5 repo Studio** **100% PASS**.
