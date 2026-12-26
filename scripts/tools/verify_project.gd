@@ -269,6 +269,7 @@ func _ready() -> void:
 		_check(async_err == OK and t_inst._loading_active, "Async loader avvia load_threaded_request (err=%d)" % async_err)
 		t_inst.cancel_async_scene_load()
 		_check(not t_inst._loading_active, "Async loader si annulla correttamente")
+		var _drained_async: Resource = ResourceLoader.load_threaded_get(t_inst.TOURNAMENT_SCENE_PATH)
 		t_inst.free()
 
 	# BunkerPrologue + CeilingFan + physics props + orientamento Mokujin

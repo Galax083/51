@@ -141,6 +141,16 @@ var _training_auto_regen: bool = true
 
 func _exit_tree() -> void:
 	_reset_time_scale()
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_settings := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
+			gs.disconnect("settings_changed", cb_settings)
+	if has_node("/root/InputPromptManager"):
+		var ipm: Node = get_node("/root/InputPromptManager")
+		var cb_dev := Callable(self, "_on_input_device_changed")
+		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
+			ipm.disconnect("input_device_changed", cb_dev)
 
 func _reset_time_scale() -> void:
 	if has_node("/root/TimeScaleManager"):

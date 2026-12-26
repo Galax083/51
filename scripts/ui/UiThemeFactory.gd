@@ -173,6 +173,7 @@ static func make_capsule_chip_style(fill_col: Color, border_col: Color) -> Style
 
 static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelContainer:
 	var p := PanelContainer.new()
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var sb := make_capsule_chip_style(Color(color.r, color.g, color.b, 0.16), Color(color.r, color.g, color.b, 0.48))
 	sb.corner_radius_top_left = 12
 	sb.corner_radius_top_right = 12
@@ -185,7 +186,7 @@ static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelCo
 	p.add_theme_stylebox_override("panel", sb)
 	var l := Label.new()
 	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.add_theme_font_size_override("font_size", 11)
 	l.add_theme_color_override("font_color", color.lightened(0.18))
 	p.add_child(l)

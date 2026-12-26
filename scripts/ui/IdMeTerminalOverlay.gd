@@ -57,7 +57,7 @@ var _account_fighter_btns: Dictionary = {}
 
 func _ready() -> void:
 	name = "IdMeTerminalOverlay"
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = UiThemeFactory.create_terminal_theme()
@@ -166,17 +166,18 @@ func _clear_root_children() -> void:
 
 func _build_shell(card_min_size: Vector2) -> VBoxContainer:
 	_clear_root_children()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_backdrop = ColorRect.new()
 	_backdrop.name = "Backdrop"
 	_backdrop.color = BACKDROP_COLOR
-	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_backdrop)
 
 	_center = CenterContainer.new()
 	_center.name = "CenterContainer"
-	_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_center)
 
@@ -638,7 +639,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		var p: Dictionary = prof_v
 		var uid: String = str(p.get("slug_uid", ""))
 		var p_tag: String = str(p.get("agent_tag", "AGENT"))
-		var p_av: Dictionary = _find_avatar_info(str(p.get("avatar_id", "")))
+		var p_av: Dictionary = _find_avatar_info(str(p.get("agent_avatar", p.get("avatar_id", ""))))
 		var is_cur: bool = (uid == active_uid)
 
 		var row := HBoxContainer.new()
@@ -966,7 +967,10 @@ func _on_account_apply_pressed() -> void:
 
 
 func _on_switch_profile_pressed(uid: String) -> void:
-	GameState.switch_profile(uid)
+	if not GameState.switch_profile(uid):
+		_play_sfx("glitch")
+		_set_account_feedback("Errore cambio profilo", UiThemeFactory.COL_DANGER)
+		return
 	_init_default_selections(true)
 	_play_sfx("ui_select")
 	_populate_dossier_tab()

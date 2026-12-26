@@ -114,6 +114,9 @@ func load_active_fighter_mesh(requested_id: String = "") -> void:
 	if target_id.is_empty():
 		target_id = DEFAULT_FIGHTER_ID
 
+	if _rig != null and is_instance_valid(_rig) and active_fighter_id == target_id and form_id.is_empty():
+		return
+
 	var new_rig: Node3D = CharacterModelBuilder.build_character(target_id, form_id)
 	if new_rig == null and target_id != DEFAULT_FIGHTER_ID:
 		target_id = DEFAULT_FIGHTER_ID
@@ -122,6 +125,8 @@ func load_active_fighter_mesh(requested_id: String = "") -> void:
 		return
 
 	if _rig != null and is_instance_valid(_rig):
+		if _rig.get_parent() == _model_pivot:
+			_model_pivot.remove_child(_rig)
 		_rig.queue_free()
 	_rig = new_rig
 	_rig.name = "ActiveFighterMesh"

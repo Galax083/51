@@ -288,7 +288,10 @@ func _try_parse_profile_json(p: String) -> Dictionary:
 	f.close()
 	if txt.strip_edges().is_empty():
 		return {}
-	var parsed: Variant = JSON.parse_string(txt)
+	var parser := JSON.new()
+	if parser.parse(txt) != OK:
+		return {}
+	var parsed: Variant = parser.data
 	if not (parsed is Dictionary):
 		return {}
 	var d: Dictionary = parsed as Dictionary
@@ -885,6 +888,16 @@ func record_evidence(evidence_id: String) -> void:
 		profile_changed.emit()
 
 func get_primary_fighter() -> String:
+	if not fighter_usage.is_empty():
+		var best_id: String = ""
+		var best_count: int = 0
+		for key_var: Variant in fighter_usage.keys():
+			var count: int = int(fighter_usage.get(key_var, 0))
+			if count > best_count:
+				best_count = count
+				best_id = str(key_var)
+		if best_count > 0 and not best_id.is_empty():
+			return _sanitize_hub_fighter(best_id)
 	return _sanitize_hub_fighter(hub_fighter_id)
 
 func get_avatar_info(avatar_id: String = "") -> Dictionary:
