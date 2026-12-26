@@ -1,14 +1,14 @@
-# The Slaughter~out!? Retrogame's (`Alpha 0.3` — Godot 4.8 Forward+ PBR)
+# The Slaughter~out!? Retrogame's (`Alpha 0.4` — Godot 4.8 Forward+ PBR)
 
 Versione nativa unificata per **Steam (Windows 64-bit / Linux / Steam Deck)** costruita con **Godot 4.8 (GDScript)** e renderer moderno **Forward+ PBR** (ACES Tonemapping, HDR Glow/Bloom, SSAO, Nebbia Volumetrica, 4× MSAA).
 
-> **Download Windows (64-bit):** [`TheSlaughterOut_Windows64_alpha-0.3.zip`](https://github.com/Galax083/51/releases/download/alpha-0.3/TheSlaughterOut_Windows64_alpha-0.3.zip)
+> **Download Windows (64-bit):** [`TheSlaughterOut_Windows64_alpha-0.4.zip`](https://github.com/Galax083/51/releases/download/alpha-0.4/TheSlaughterOut_Windows64_alpha-0.4.zip)
 
-## Novità principali (`Alpha 0.3` + `3DForge`)
-- **Hub 3D & Router Asincrono (`SlugBunkerHub.tscn` + `HubSceneRouter.gd`):** transizioni `Hub 3D ↔ Sotto-stanze ↔ Arena` con caricamento asincrono, dissolvenza Dark Glass + scanline (`0.35 s`) e ripristino esatto dello spawn sul varco di provenienza.
-- **12 Varchi nell'Hub:** 6 attivi bidirezionali (`Antico Torneo ShadowSlug`, `Top Secret Bunker File`, `Id|me`, `Album, Trofei & Prove`, `Slaughterhouse Research Files`, `Impostazioni`), 5 sigillati con catene/beacon/popup non bloccante e porta uscita diegetica.
-- **Pipeline 3D `3DForge`:** unica pipeline autorizzata per asset `.glb` (`Y-Up`, `-Z Forward`, normal map OpenGL `+Y`, texture ORM condivise, sidecar `.blueprint.json`); migrati i primi 3 prop pilota (`oil_barrel`, `wooden_crate`, `concrete_ruin`).
-- **Base stabile (`Beta 1.01` / `Alpha 0.1–0.2`):** combat core `1000 HP / SP / JP`, 7 fighter × 15 mosse data-driven (`105`), 10 arene buildate, Torneo `4/8/12(bye)/16`, 2P locale, Armadio 21 accessori (`ON/OFF`), Utility AI a 4 difficoltà, `PerfLogger.gd` e `DevOverlay.gd` (`F3`/`F9`).
+## Novità principali (`Alpha 0.4` + `3DForge`)
+- **Onboarding `ID Me` (Account Slug) & Salvataggi Atomici v3:** registrazione Account Slug `< 20s` con Tag validato, 6 Avatar, 7 Fighter Hub e UID `SLG-XXXX-XXXX`, Dossier Dark Glass a 4 tab (Identità, Telemetria, Archivio, Gestione Account multi-profilo/backup); salvataggi in `user://profiles/<slug_uid>/save_data.json` con scrittura atomica `.tmp` + `flush()` + `.bak` e auto-recovery trasparente da corruzione.
+- **Hub 3D & Telemetria:** banner `"BENTORNATO AGENTE [TAG] // ID CONNESSO"`, cambio fighter Hub live, integrazione con `HubSceneRouter.gd` e i 12 varchi `Alpha 0.3`.
+- **Pipeline 3D `3DForge`:** motore procedurale headless (`C:\3DForge`) come unica pipeline autorizzata per asset `.glb` e sidecar `.blueprint.json`.
+- **Base stabile (`Beta 1.01` / `Alpha 0.1–0.3`):** combat core, 7 fighter × 15 mosse, 10 arene, Torneo `4/8/12/16`, 2P locale, Armadio 21 accessori, Utility AI, `PerfLogger.gd` e `DevOverlay.gd`.
 
 > **Nota asset:** La build integra i modelli 3D texturizzati, le armi, le texture PBR, l'icona e la grafica UI HD prodotti dai sottoprogetti ufficiali `5.1.4` e `Preview`. Nessun video grezzo o foto non autorizzata è incluso nel progetto (`res://`).
 

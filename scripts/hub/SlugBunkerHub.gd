@@ -200,6 +200,12 @@ var _overlay_layer: CanvasLayer = null
 var _overlay_host: Control = null
 var _overlay_open: bool = false
 
+# Overlay ID|Me (Alpha 0.4)
+var _id_me_layer: CanvasLayer = null
+var _id_me_terminal: IdMeTerminalOverlay = null
+var _id_me_open: bool = false
+var _id_me_onboarding_active: bool = false
+
 # Shared material cache (res://assets/library/)
 var _mat_concrete: StandardMaterial3D = null
 var _mat_marble: StandardMaterial3D = null
@@ -232,24 +238,49 @@ func _ready() -> void:
 	_apply_graphics_preset_to_hub()
 
 	if has_node("/root/GameState"):
-		GameState.settings_changed.connect(_on_settings_changed)
+		if not GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.connect(_on_settings_changed)
+		if not GameState.hub_fighter_changed.is_connected(_on_hub_fighter_changed):
+			GameState.hub_fighter_changed.connect(_on_hub_fighter_changed)
+		if not GameState.profile_switched.is_connected(_on_profile_switched):
+			GameState.profile_switched.connect(_on_profile_switched)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
-		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.2)")
+		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.4)")
 
 	set_process(false)
 
+	if has_node("/root/GameState"):
+		if not GameState.profile_registered:
+			open_id_me_onboarding(false)
+		else:
+			var welcome_msg: String = GameState.consume_auto_login_banner()
+			if not welcome_msg.is_empty():
+				show_toast(welcome_msg, 3.6)
+
 func _exit_tree() -> void:
-	if has_node("/root/GameState") and GameState.settings_changed.is_connected(_on_settings_changed):
-		GameState.settings_changed.disconnect(_on_settings_changed)
+	if has_node("/root/GameState"):
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
+		if GameState.hub_fighter_changed.is_connected(_on_hub_fighter_changed):
+			GameState.hub_fighter_changed.disconnect(_on_hub_fighter_changed)
+		if GameState.profile_switched.is_connected(_on_profile_switched):
+			GameState.profile_switched.disconnect(_on_profile_switched)
 	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if _overlay_host != null and is_instance_valid(_overlay_host):
 		_overlay_host.queue_free()
 		_overlay_host = null
+	if _id_me_terminal != null and is_instance_valid(_id_me_terminal):
+		if _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
+			_id_me_terminal.onboarding_completed.disconnect(_on_id_me_onboarding_completed)
+		if _id_me_terminal.overlay_closed.is_connected(_on_id_me_closed):
+			_id_me_terminal.overlay_closed.disconnect(_on_id_me_closed)
+	_id_me_terminal = null
+	_id_me_layer = null
 
 func _init_shared_materials() -> void:
 	_mat_concrete = MaterialLibrary.get_material("concrete")
@@ -1128,7 +1159,7 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 	if _quick_menu != null:
 		_quick_menu.visible = next
 	if _player != null:
-		_player.set_movement_locked(next or _overlay_open or _sealed_popup_open or _exit_modal_open)
+		_player.set_movement_locked(next or _overlay_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
 		if next:
 			_player.set_mouse_capture(false)
 	if next and _quick_first_btn != null and is_instance_valid(_quick_first_btn):
@@ -1153,7 +1184,7 @@ func _close_sealed_popup() -> void:
 	if _sealed_popup != null:
 		_sealed_popup.visible = false
 	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _overlay_open or _exit_modal_open)
+		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _exit_modal_open)
 
 func _open_exit_modal() -> void:
 	_exit_modal_open = true
@@ -1170,7 +1201,7 @@ func _close_exit_modal() -> void:
 	if _exit_modal != null:
 		_exit_modal.visible = false
 	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _overlay_open or _sealed_popup_open)
+		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open)
 
 func show_toast(msg: String, duration: float = 2.4) -> void:
 	if _toast_panel == null or _toast_lbl == null:
@@ -1190,6 +1221,9 @@ func _process(delta: float) -> void:
 			set_process(false)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _id_me_open:
+		return
+
 	if _sealed_popup_open:
 		if event.is_action_pressed("pause") or event.is_action_pressed("hub_interact"):
 			_close_sealed_popup()
@@ -1241,6 +1275,9 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 		return
 	if has_node("/root/HubSceneRouter"):
 		get_node("/root/HubSceneRouter").call("set_last_portal", inter.interact_id)
+	if inter.target_overlay == "id_me":
+		open_id_me_dossier("identity")
+		return
 	_open_title_overlay(inter.target_overlay)
 
 func _open_title_overlay(overlay_id: String) -> void:
@@ -1289,12 +1326,88 @@ func _on_title_overlay_closed() -> void:
 		_overlay_layer.visible = false
 	_overlay_open = false
 	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
+		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
 
 func _close_title_overlay() -> void:
+	if _id_me_open:
+		close_id_me_terminal()
+		return
 	if _overlay_host != null and is_instance_valid(_overlay_host):
 		_overlay_host.call("close_overlay")
 	_on_title_overlay_closed()
+
+func _ensure_id_me_terminal() -> void:
+	if _id_me_layer == null or not is_instance_valid(_id_me_layer):
+		_id_me_layer = CanvasLayer.new()
+		_id_me_layer.name = "HubIdMeLayer"
+		_id_me_layer.layer = 15
+		add_child(_id_me_layer)
+	if _id_me_terminal == null or not is_instance_valid(_id_me_terminal):
+		_id_me_terminal = IdMeTerminalOverlay.new()
+		_id_me_layer.add_child(_id_me_terminal)
+	if not _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
+		_id_me_terminal.onboarding_completed.connect(_on_id_me_onboarding_completed)
+	if not _id_me_terminal.overlay_closed.is_connected(_on_id_me_closed):
+		_id_me_terminal.overlay_closed.connect(_on_id_me_closed)
+
+func open_id_me_onboarding(allow_cancel: bool = false) -> void:
+	_ensure_id_me_terminal()
+	_id_me_open = true
+	_id_me_onboarding_active = true
+	_overlay_open = true
+	_id_me_layer.visible = true
+	if _player != null:
+		_player.set_movement_locked(true)
+		_player.set_mouse_capture(false)
+	_id_me_terminal.open_onboarding(allow_cancel)
+
+func open_id_me_dossier(tab: String = "identity") -> void:
+	_ensure_id_me_terminal()
+	_id_me_open = true
+	_id_me_onboarding_active = false
+	_overlay_open = true
+	_id_me_layer.visible = true
+	if _player != null:
+		_player.set_movement_locked(true)
+		_player.set_mouse_capture(false)
+	_id_me_terminal.open_dossier(tab)
+
+func close_id_me_terminal() -> void:
+	if _id_me_terminal != null and is_instance_valid(_id_me_terminal):
+		_id_me_terminal.close_terminal()
+	if _id_me_layer != null and is_instance_valid(_id_me_layer):
+		_id_me_layer.visible = false
+	_id_me_open = false
+	_id_me_onboarding_active = false
+	_overlay_open = false
+	if _player != null:
+		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
+
+func _on_id_me_onboarding_completed(_uid: String) -> void:
+	close_id_me_terminal()
+	if has_node("/root/GameState"):
+		if _player != null:
+			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+		show_toast("AGENTE %s REGISTRATO // %s" % [GameState.agent_tag, GameState.slug_uid])
+
+func _on_id_me_closed() -> void:
+	if _id_me_layer != null and is_instance_valid(_id_me_layer):
+		_id_me_layer.visible = false
+	_id_me_open = false
+	_id_me_onboarding_active = false
+	_overlay_open = false
+	if _player != null:
+		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
+
+func _on_hub_fighter_changed(fighter_id: String) -> void:
+	if _player != null:
+		_player.load_active_fighter_mesh(fighter_id)
+
+func _on_profile_switched(_uid: String) -> void:
+	if has_node("/root/GameState"):
+		if _player != null:
+			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+		show_toast("BENTORNATO AGENTE %s // ID CONNESSO" % GameState.agent_tag, 3.0)
 
 func _refresh_interact_banner() -> void:
 	if _interact_banner == null:
@@ -1394,3 +1507,9 @@ func get_slaughter_house() -> Node3D:
 
 func get_player() -> HubPlayerController:
 	return _player
+
+func is_id_me_open() -> bool:
+	return _id_me_open
+
+func get_id_me_terminal() -> IdMeTerminalOverlay:
+	return _id_me_terminal

@@ -738,43 +738,78 @@ func _ready() -> void:
 	GameState.set_setting("reduce_flash_enabled", true)
 	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled) OK")
 
-	# Salvataggio atomico separato (settings.cfg + save_data.json)
-	var old_tag := GameState.agent_tag
-	var old_scale := GameState.scaling_3d_scale
+	# Salvataggio atomico separato (settings.cfg + user://profiles/<slug_uid>/save_data.json)
+	var old_uid_v14: String = GameState.slug_uid
+	var old_reg_v14: bool = GameState.profile_registered
+	var old_tag: String = GameState.agent_tag
+	var old_avatar_v14: String = GameState.agent_avatar
+	var old_fighter_v14: String = GameState.hub_fighter_id
+	var old_scale: float = GameState.scaling_3d_scale
+	var had_active_cfg_v14: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var prev_active_cfg_v14: String = ""
+	if had_active_cfg_v14:
+		var af_v14: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if af_v14 != null:
+			prev_active_cfg_v14 = af_v14.get_as_text()
+			af_v14.close()
+
+	var temp_uid_v14: String = ""
+	if GameState.slug_uid.is_empty():
+		var temp_res: Dictionary = GameState.create_profile("TEST-V14", "fbi_shield", "nastysean")
+		temp_uid_v14 = str(temp_res.get("slug_uid", ""))
+
 	GameState.agent_tag = "TEST-V14"
 	GameState.scaling_3d_scale = 0.75
 	GameState.save_data()
-	var files_exist := FileAccess.file_exists(GameState.SETTINGS_PATH) and FileAccess.file_exists(GameState.SAVE_DATA_PATH)
-	var json_ok := false
-	if FileAccess.file_exists(GameState.SAVE_DATA_PATH):
-		var jf := FileAccess.open(GameState.SAVE_DATA_PATH, FileAccess.READ)
-		var parsed: Variant = JSON.parse_string(jf.get_as_text())
-		jf.close()
-		json_ok = parsed is Dictionary and int((parsed as Dictionary).get("save_version", 0)) == GameState.SAVE_VERSION
-	var cfg_ok := false
+	var save_path_v14: String = GameState.get_profile_save_path()
+	var files_exist: bool = (
+		FileAccess.file_exists(GameState.SETTINGS_PATH)
+		and not GameState.slug_uid.is_empty()
+		and FileAccess.file_exists(save_path_v14)
+		and FileAccess.file_exists(save_path_v14 + ".bak")
+	)
+	var json_ok: bool = false
+	if FileAccess.file_exists(save_path_v14):
+		var jf: FileAccess = FileAccess.open(save_path_v14, FileAccess.READ)
+		if jf != null:
+			var parsed: Variant = JSON.parse_string(jf.get_as_text())
+			jf.close()
+			json_ok = parsed is Dictionary and int((parsed as Dictionary).get("save_version", 0)) == GameState.SAVE_VERSION
+	var cfg_ok: bool = false
 	var test_cfg := ConfigFile.new()
 	if test_cfg.load(GameState.SETTINGS_PATH) == OK:
 		cfg_ok = int(test_cfg.get_value("meta", "save_version", 0)) == GameState.SETTINGS_VERSION
-	var no_tmp := not FileAccess.file_exists(GameState.SETTINGS_PATH + ".tmp") and not FileAccess.file_exists(GameState.SAVE_DATA_PATH + ".tmp")
+	var no_tmp: bool = not FileAccess.file_exists(GameState.SETTINGS_PATH + ".tmp") and not FileAccess.file_exists(save_path_v14 + ".tmp")
 	GameState.agent_tag = "CORRUPTED"
 	GameState.scaling_3d_scale = 1.0
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
 	GameState.load_data()
-	var roundtrip_ok := (
+	var roundtrip_ok: bool = (
 		GameState.agent_tag == "TEST-V14"
 		and is_equal_approx(GameState.scaling_3d_scale, 0.75)
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
 	)
-	_check(files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok, "Salvataggio atomico separato (settings.cfg + save_data.json, save_version, zero .tmp, round-trip)")
+	_check(files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok, "Salvataggio atomico separato (settings.cfg + save_data.json + .bak, save_version, zero .tmp, round-trip)")
 
 	# Ripristino valori originali
-	GameState.agent_tag = old_tag
 	GameState.scaling_3d_scale = old_scale
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
-	GameState.save_data()
+	if not temp_uid_v14.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
+		_restore_active_profile_cfg(had_active_cfg_v14, prev_active_cfg_v14)
+		GameState.save_settings()
+		GameState.load_data()
+		GameState.slug_uid = old_uid_v14
+		GameState.profile_registered = old_reg_v14
+		GameState.agent_tag = old_tag
+		GameState.agent_avatar = old_avatar_v14
+		GameState.hub_fighter_id = old_fighter_v14
+	else:
+		GameState.agent_tag = old_tag
+		GameState.save_data()
 
 	# === v1.6 Checks: GameHud idle _process, InputGlyphSet .tres, Dark Glass HUD, Round State Machine & Training Room (04) ===
 	var hud_v16 := GameHud.new()
@@ -1397,6 +1432,145 @@ func _ready() -> void:
 	else:
 		_check(false, "Alpha 0.2: SlugBunkerHub.tscn mancante!")
 
+	# ── Alpha 0.4: Id|Me Account Slug, Profili Multipli, Recovery .bak, Telemetria & Terminal UI ──
+	var prev_uid: String = GameState.slug_uid
+	var prev_reg: bool = GameState.profile_registered
+	var had_active_cfg_a04: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var prev_active_cfg_a04: String = ""
+	if had_active_cfg_a04:
+		var af_a04: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if af_a04 != null:
+			prev_active_cfg_a04 = af_a04.get_as_text()
+			af_a04.close()
+
+	# Check 1: Validazione Tag & Creazione Profilo v3
+	var tag_bad: Dictionary = GameState.validate_agent_tag("A")
+	var tag_good: Dictionary = GameState.validate_agent_tag("TEST-ALPHA04")
+	var res1: Dictionary = GameState.create_profile("TEST-ALPHA04", "red_owl", "aledez")
+	var uid1: String = str(res1.get("slug_uid", ""))
+	var save_path1: String = GameState.get_profile_save_path(uid1)
+	var bak_path1: String = save_path1 + ".bak"
+	var meta_ok1: bool = false
+	if FileAccess.file_exists(save_path1):
+		var pf1: FileAccess = FileAccess.open(save_path1, FileAccess.READ)
+		if pf1 != null:
+			var parsed1: Variant = JSON.parse_string(pf1.get_as_text())
+			pf1.close()
+			if parsed1 is Dictionary:
+				var d1: Dictionary = parsed1 as Dictionary
+				var csm_v: Variant = d1.get("cloud_sync_meta", {})
+				if int(d1.get("save_version", 0)) == 3 and csm_v is Dictionary:
+					var csm: Dictionary = csm_v as Dictionary
+					meta_ok1 = (
+						int(csm.get("schema_version", 0)) == 3
+						and str(csm.get("slug_uid", "")) == uid1
+						and str(csm.get("checksum_sha256", "")).length() == 64
+						and str(csm.get("cloud_provider", "")) == "local_only"
+						and not str(csm.get("last_updated_utc", "")).is_empty()
+					)
+	var c1_ok: bool = (
+		not bool(tag_bad.get("ok", true))
+		and bool(tag_good.get("ok", false))
+		and bool(res1.get("ok", false))
+		and uid1.begins_with("SLG-")
+		and FileAccess.file_exists(save_path1)
+		and FileAccess.file_exists(bak_path1)
+		and not FileAccess.file_exists(save_path1 + ".tmp")
+		and meta_ok1
+	)
+	_check(c1_ok, "Alpha 0.4: Validazione Tag & Creazione Profilo v3 (uid=%s, .bak, cloud_sync_meta) OK" % uid1)
+
+	# Check 2: Resilienza crash / recovery automatico da .bak
+	var corrupt_f: FileAccess = FileAccess.open(save_path1, FileAccess.WRITE)
+	if corrupt_f != null:
+		corrupt_f.store_string("{TRUNCATED_CORRUPT")
+		corrupt_f.flush()
+		corrupt_f.close()
+	GameState.agent_tag = "BROKEN"
+	GameState.load_data()
+	var banner_txt: String = GameState.consume_auto_login_banner()
+	var restored_valid: bool = false
+	if FileAccess.file_exists(save_path1):
+		var rf1: FileAccess = FileAccess.open(save_path1, FileAccess.READ)
+		if rf1 != null:
+			var r_parsed: Variant = JSON.parse_string(rf1.get_as_text())
+			rf1.close()
+			if r_parsed is Dictionary:
+				restored_valid = str((r_parsed as Dictionary).get("agent_tag", "")) == "TEST-ALPHA04"
+	var c2_ok: bool = (
+		GameState.agent_tag == "TEST-ALPHA04"
+		and GameState.hub_fighter_id == "aledez"
+		and banner_txt.contains("TEST-ALPHA04")
+		and restored_valid
+	)
+	_check(c2_ok, "Alpha 0.4: Resilienza crash & recovery automatico da .bak OK")
+
+	# Check 3: Telemetria, EventBus & Rank
+	EventBus.emit_jankie_link_started("aledez", "nastysean")
+	EventBus.emit_substitution_triggered("aledez", 1)
+	GameState.record_combo_damage(340)
+	GameState.mark_bunker_file_examined("nastysean")
+	GameState.record_tournament_bracket_win(8, "aledez")
+	var inv_rank: String = GameState.compute_investigator_rank()
+	var c3_ok: bool = (
+		GameState.jankie_links_total >= 1
+		and GameState.substitutions_total >= 1
+		and GameState.max_combo_damage >= 340
+		and GameState.bunker_files_examined.has("nastysean")
+		and int(GameState.tournament_wins_by_bracket.get("8", 0)) >= 1
+		and not inv_rank.is_empty()
+	)
+	_check(c3_ok, "Alpha 0.4: Telemetria EventBus (Jankie Link/L1 Swap/Combo/Bracket/Rank=%s) OK" % inv_rank)
+
+	# Check 4: Multi-profilo & Export Backup
+	var res2: Dictionary = GameState.create_profile("TEST-AGENT02", "slug_sigil", "dazz")
+	var uid2: String = str(res2.get("slug_uid", ""))
+	var profiles_list: Array[Dictionary] = GameState.list_profiles()
+	var switched_ok: bool = GameState.switch_profile(uid1)
+	var bkp_path: String = GameState.export_profile_backup("user://backups_test_a04")
+	var c4_ok: bool = (
+		bool(res2.get("ok", false))
+		and profiles_list.size() >= 2
+		and switched_ok
+		and GameState.agent_tag == "TEST-ALPHA04"
+		and GameState.hub_fighter_id == "aledez"
+		and not bkp_path.is_empty()
+		and FileAccess.file_exists(bkp_path)
+	)
+	_check(c4_ok, "Alpha 0.4: Multi-profilo (%d profili), switch_profile & export backup JSON OK" % profiles_list.size())
+
+	# Check 5: UI IdMeTerminalOverlay Onboarding & Dossier 4 tab
+	var idme := IdMeTerminalOverlay.new()
+	add_child(idme)
+	idme.open_onboarding(false)
+	var onb_ok: bool = (
+		idme.find_child("OnboardingTagInput", true, false) != null
+		and idme.find_child("OnboardingConfirmBtn", true, false) != null
+	)
+	var tabs_ok: bool = true
+	for tab_id: String in ["identity", "telemetry", "archive", "account"]:
+		idme.open_dossier(tab_id)
+		if idme.find_child("IdMeTab_" + tab_id, true, false) == null:
+			tabs_ok = false
+	idme.close_terminal()
+	var closed_ok: bool = not idme.visible
+	idme.free()
+	_check(onb_ok and tabs_ok and closed_ok, "Alpha 0.4: IdMeTerminalOverlay Onboarding & Dossier 4 tab OK")
+
+	# Pulizia finale rigorosa dei profili e backup di test
+	if not uid1.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, uid1])
+	if not uid2.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, uid2])
+	if not bkp_path.is_empty() and FileAccess.file_exists(bkp_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(bkp_path))
+	_remove_dir_recursive("user://backups_test_a04")
+	_restore_active_profile_cfg(had_active_cfg_a04, prev_active_cfg_a04)
+	GameState.load_data()
+	if prev_uid.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = prev_reg
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)
@@ -1415,6 +1589,36 @@ func _count_prefix(root: Node, prefix: String) -> int:
 	for ch in root.get_children():
 		c += _count_prefix(ch, prefix)
 	return c
+
+func _remove_dir_recursive(path: String) -> void:
+	var abs_path: String = ProjectSettings.globalize_path(path) if (path.begins_with("user://") or path.begins_with("res://")) else path
+	if not DirAccess.dir_exists_absolute(abs_path):
+		return
+	var dir: DirAccess = DirAccess.open(abs_path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while not entry.is_empty():
+		if entry != "." and entry != "..":
+			var child_abs: String = abs_path.path_join(entry)
+			if dir.current_is_dir():
+				_remove_dir_recursive(child_abs)
+			else:
+				DirAccess.remove_absolute(child_abs)
+		entry = dir.get_next()
+	dir.list_dir_end()
+	DirAccess.remove_absolute(abs_path)
+
+func _restore_active_profile_cfg(had_cfg: bool, prev_content: String) -> void:
+	if had_cfg:
+		var f: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.WRITE)
+		if f != null:
+			f.store_string(prev_content)
+			f.flush()
+			f.close()
+	elif FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.ACTIVE_PROFILE_CFG_PATH))
 
 func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void:
 	var dir := DirAccess.open(path)

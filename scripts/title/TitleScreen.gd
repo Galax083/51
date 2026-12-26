@@ -659,6 +659,9 @@ func _open_id_me_modal() -> void:
 	_clear_modal_body()
 	_show_modal("• Id|me  —  SCHEDA AGENTE FBI")
 
+	var status_pill: Control = UiThemeFactory.make_status_pill("MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO", UiThemeFactory.COL_CYAN)
+	_modal_body.add_child(status_pill)
+
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_modal_body.add_child(row)
@@ -674,22 +677,37 @@ func _open_id_me_modal() -> void:
 
 	var save_btn := Button.new()
 	save_btn.text = "SALVA"
-	save_btn.pressed.connect(func():
+	save_btn.pressed.connect(func() -> void:
 		GameState.set_agent_tag(edit.text)
 		AudioManager.play_sfx("ui_select")
 	)
 	row.add_child(save_btn)
 
+	var computed_rank: String = GameState.compute_investigator_rank()
+	var uid_text: String = GameState.slug_uid if not GameState.slug_uid.is_empty() else "NON ASSEGNATO"
+	var avatar_info: Dictionary = GameState.get_avatar_info()
+	var avatar_text: String = "%s %s" % [str(avatar_info.get("glyph", "[FBI]")), str(avatar_info.get("label", GameState.agent_avatar))]
+	var hub_char: Dictionary = GameDatabase.get_character(GameState.hub_fighter_id)
+	var hub_fighter_text: String = str(hub_char.get("name", GameState.hub_fighter_id)).to_upper()
+
 	var stats := Label.new()
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats.text = "RANK: %s\nKARMA: %s (%d)\nMAX COMBO: %d\nPUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\nSCONTRI TORNEO VINTI: %d\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s" % [
-		GameState.rank,
+	stats.text = "SLUG UID: %s\nAVATAR: %s  |  FIGHTER HUB: %s\nRANK: %s\nKARMA: %s (%d)\nSCONTRI: %d / %d\nMAX COMBO: %d  |  PUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\nSCONTRI TORNEO VINTI: %d\nJANKIE LINK: %d  |  SOSTITUZIONI L1: %d\nBUNKER FILE: %d / 7\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s\nSTATO: MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO" % [
+		uid_text,
+		avatar_text,
+		hub_fighter_text,
+		computed_rank,
 		GameState.karma_label,
 		GameState.karma_value,
+		GameState.matches_won,
+		GameState.matches_played,
 		GameState.max_combo,
 		GameState.combo_points,
 		GameState.unlocked_combos.size(),
 		GameState.tournament_wins,
+		GameState.jankie_links_total,
+		GameState.substitutions_total,
+		GameState.bunker_files_examined.size(),
 		GameState.beacons_activated.size(),
 		GameState.dossiers_found.size(),
 		GameDatabase.DOSSIERS.size(),
@@ -1834,6 +1852,9 @@ func _open_bunker_files_modal() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	_modal_body.add_child(grid)
 
+	if not GameDatabase.TOURNAMENT_PLAYABLE_IDS.is_empty():
+		GameState.mark_bunker_file_examined(GameDatabase.TOURNAMENT_PLAYABLE_IDS[0])
+
 	for fid: String in GameDatabase.TOURNAMENT_PLAYABLE_IDS:
 		var ch_info: Dictionary = GameDatabase.get_character(fid)
 		var fd: FighterData = CombatDatabase.get_fighter_data(fid)
@@ -1868,6 +1889,7 @@ func _open_bunker_files_modal() -> void:
 		var open_btn := Button.new()
 		open_btn.text = "Apri Scheda Combattimento"
 		open_btn.pressed.connect(func() -> void:
+			GameState.mark_bunker_file_examined(fid)
 			_selected_roster_id = fid
 			AudioManager.play_sfx("ui_select")
 			_open_tournament_modal("roster")

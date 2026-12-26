@@ -104,7 +104,9 @@ func _ensure_camera_rig() -> void:
 func load_active_fighter_mesh(requested_id: String = "") -> void:
 	var target_id: String = requested_id.strip_edges().to_lower()
 	var form_id: String = ""
-	if target_id.is_empty():
+	if target_id.is_empty() and has_node("/root/GameState"):
+		target_id = str(GameState.hub_fighter_id).strip_edges().to_lower()
+	if target_id.is_empty() and has_node("/root/GameState"):
 		var pm: Variant = GameState.pending_match
 		if pm is Dictionary:
 			target_id = str((pm as Dictionary).get("player_id", DEFAULT_FIGHTER_ID)).strip_edges().to_lower()

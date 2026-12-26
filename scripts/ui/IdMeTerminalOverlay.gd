@@ -1,0 +1,1001 @@
+class_name IdMeTerminalOverlay
+extends Control
+
+## Alpha 0.4 — Onboarding ID|Me (Account Slug) & Terminale Dossier Personale dell'Agente.
+## Overlay modale Dark Glass Industrial costruito su UiThemeFactory.
+
+signal onboarding_completed(slug_uid: String)
+signal overlay_closed
+
+enum Mode { ONBOARDING, DOSSIER }
+
+const BACKDROP_COLOR := Color(0.015, 0.02, 0.035, 0.88)
+const RANDOM_TAG_POOL: Array[String] = [
+	"FOX-07", "OWL-51", "SLUG-99", "RED-13",
+	"HAWK-24", "TWIN-08", "GHOST-42", "PINE-19",
+]
+const DOSSIER_TABS: Array[Dictionary] = [
+	{"id": "identity", "label": "IDENTITÀ AGENTE"},
+	{"id": "telemetry", "label": "TELEMETRIA"},
+	{"id": "archive", "label": "ARCHIVIO"},
+	{"id": "account", "label": "ACCOUNT"},
+]
+const BRACKET_KEYS: Array[int] = [4, 8, 12, 16]
+
+var current_mode: Mode = Mode.DOSSIER
+
+var _allow_cancel: bool = false
+var _active_tab: String = "identity"
+var _selected_avatar: String = ""
+var _selected_fighter: String = ""
+var _random_idx: int = 0
+
+var _backdrop: ColorRect = null
+var _center: CenterContainer = null
+var _card: PanelContainer = null
+
+# Riferimenti Onboarding
+var _tag_input: LineEdit = null
+var _tag_validation_lbl: Label = null
+var _slug_preview_lbl: Label = null
+var _onboarding_error_lbl: Label = null
+var _onboarding_confirm_btn: Button = null
+var _onboarding_avatar_btns: Dictionary = {}
+var _onboarding_fighter_btns: Dictionary = {}
+
+# Riferimenti Dossier
+var _tab_buttons: Dictionary = {}
+var _dossier_body: VBoxContainer = null
+var _close_btn: Button = null
+
+# Riferimenti Tab Account
+var _account_tag_input: LineEdit = null
+var _account_feedback_lbl: Label = null
+var _account_avatar_btns: Dictionary = {}
+var _account_fighter_btns: Dictionary = {}
+
+
+func _ready() -> void:
+	name = "IdMeTerminalOverlay"
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	theme = UiThemeFactory.create_terminal_theme()
+	visible = false
+	set_process(false)
+	set_physics_process(false)
+
+
+func open_onboarding(allow_cancel: bool = false) -> void:
+	current_mode = Mode.ONBOARDING
+	_allow_cancel = allow_cancel
+	_init_default_selections(false)
+	_rebuild_onboarding_ui()
+	visible = true
+	_play_sfx("ui_select")
+	if _onboarding_confirm_btn != null:
+		call_deferred("_safe_grab_focus", _onboarding_confirm_btn)
+
+
+func open_dossier(initial_tab: String = "identity") -> void:
+	current_mode = Mode.DOSSIER
+	_allow_cancel = false
+	_active_tab = _normalize_tab_id(initial_tab)
+	_init_default_selections(true)
+	_rebuild_dossier_ui()
+	visible = true
+	_play_sfx("ui_select")
+	var tab_btn: Button = _tab_buttons.get(_active_tab, null) as Button
+	if tab_btn != null:
+		call_deferred("_safe_grab_focus", tab_btn)
+	elif _close_btn != null:
+		call_deferred("_safe_grab_focus", _close_btn)
+
+
+func close_terminal() -> void:
+	if not visible:
+		return
+	visible = false
+	_clear_root_children()
+	_play_sfx("switch")
+	overlay_closed.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		if current_mode == Mode.DOSSIER:
+			close_terminal()
+		elif current_mode == Mode.ONBOARDING and _allow_cancel:
+			open_dossier("account")
+
+
+func _init_default_selections(from_profile: bool) -> void:
+	var avatars: Array = GameState.AGENT_AVATARS
+	var default_av: String = str(avatars[0].get("id", "owl")) if not avatars.is_empty() else "owl"
+	var fighters: Array = GameState.OFFICIAL_HUB_FIGHTERS
+	var default_f: String = str(fighters[0]) if not fighters.is_empty() else "nastysean"
+	if from_profile:
+		var prof_av: String = str(GameState.agent_avatar)
+		_selected_avatar = prof_av if not prof_av.is_empty() else default_av
+		var prof_f: String = str(GameState.hub_fighter_id)
+		_selected_fighter = prof_f if not prof_f.is_empty() else default_f
+	else:
+		_selected_avatar = default_av
+		_selected_fighter = default_f
+
+
+func _normalize_tab_id(tab_id: String) -> String:
+	for tab_def: Dictionary in DOSSIER_TABS:
+		if str(tab_def.get("id", "")) == tab_id:
+			return tab_id
+	return "identity"
+
+
+func _clear_container_children(container: Node) -> void:
+	if container == null:
+		return
+	var children: Array[Node] = container.get_children()
+	for child: Node in children:
+		container.remove_child(child)
+		child.queue_free()
+
+
+func _clear_root_children() -> void:
+	_tag_input = null
+	_tag_validation_lbl = null
+	_slug_preview_lbl = null
+	_onboarding_error_lbl = null
+	_onboarding_confirm_btn = null
+	_onboarding_avatar_btns.clear()
+	_onboarding_fighter_btns.clear()
+	_tab_buttons.clear()
+	_dossier_body = null
+	_close_btn = null
+	_account_tag_input = null
+	_account_feedback_lbl = null
+	_account_avatar_btns.clear()
+	_account_fighter_btns.clear()
+	_backdrop = null
+	_center = null
+	_card = null
+	_clear_container_children(self)
+
+
+func _build_shell(card_min_size: Vector2) -> VBoxContainer:
+	_clear_root_children()
+
+	_backdrop = ColorRect.new()
+	_backdrop.name = "Backdrop"
+	_backdrop.color = BACKDROP_COLOR
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_backdrop)
+
+	_center = CenterContainer.new()
+	_center.name = "CenterContainer"
+	_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_center)
+
+	_card = PanelContainer.new()
+	_card.name = "TerminalCard"
+	_card.custom_minimum_size = card_min_size
+	_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	_center.add_child(_card)
+	UiThemeFactory.attach_glass_blur_backdrop(_card)
+	UiThemeFactory.add_corner_brackets(_card, UiThemeFactory.COL_ACCENT)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_card.add_child(margin)
+
+	var root_vbox := VBoxContainer.new()
+	root_vbox.add_theme_constant_override("separation", 10)
+	margin.add_child(root_vbox)
+	return root_vbox
+
+
+func _rebuild_onboarding_ui() -> void:
+	var root_vbox: VBoxContainer = _build_shell(Vector2(700, 0))
+
+	var title_lbl := Label.new()
+	title_lbl.text = "SLUG BUNKER // REGISTRAZIONE AGENTE (ID|ME)"
+	UiThemeFactory.style_outlined_label(title_lbl, 20, UiThemeFactory.COL_ACCENT, 4)
+	root_vbox.add_child(title_lbl)
+
+	var sub_lbl := Label.new()
+	sub_lbl.text = "Configura il tuo Account Slug locale (< 20s con Pad, Tastiera o Mouse)"
+	sub_lbl.add_theme_font_size_override("font_size", 13)
+	sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	root_vbox.add_child(sub_lbl)
+
+	root_vbox.add_child(_make_section_divider())
+
+	# Tag Investigatore
+	var tag_header := Label.new()
+	tag_header.text = "TAG INVESTIGATORE"
+	tag_header.add_theme_font_size_override("font_size", 12)
+	tag_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	root_vbox.add_child(tag_header)
+
+	var tag_row := HBoxContainer.new()
+	tag_row.add_theme_constant_override("separation", 8)
+	root_vbox.add_child(tag_row)
+
+	_tag_input = LineEdit.new()
+	_tag_input.name = "OnboardingTagInput"
+	_tag_input.placeholder_text = "ES. AGENT-47"
+	_tag_input.max_length = 16
+	_tag_input.text = "AGENT-01"
+	_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tag_input.text_changed.connect(_on_onboarding_tag_changed)
+	_tag_input.text_submitted.connect(_on_onboarding_tag_submitted)
+	tag_row.add_child(_tag_input)
+
+	var random_btn := Button.new()
+	random_btn.text = "CASUALE"
+	random_btn.pressed.connect(_on_random_tag_pressed)
+	tag_row.add_child(random_btn)
+
+	_tag_validation_lbl = Label.new()
+	_tag_validation_lbl.add_theme_font_size_override("font_size", 12)
+	root_vbox.add_child(_tag_validation_lbl)
+
+	# Badge / Avatar Investigativo
+	var av_header := Label.new()
+	av_header.text = "BADGE / AVATAR INVESTIGATIVO"
+	av_header.add_theme_font_size_override("font_size", 12)
+	av_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	root_vbox.add_child(av_header)
+
+	_onboarding_avatar_btns = _build_avatar_selector(
+		root_vbox, _selected_avatar, "AvatarBtn_", _on_onboarding_avatar_selected
+	)
+
+	# Fighter Preferito in Hub
+	var f_header := Label.new()
+	f_header.text = "FIGHTER PREFERITO IN HUB"
+	f_header.add_theme_font_size_override("font_size", 12)
+	f_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	root_vbox.add_child(f_header)
+
+	_onboarding_fighter_btns = _build_fighter_selector(
+		root_vbox, _selected_fighter, "HubFighterBtn_", _on_onboarding_fighter_selected
+	)
+
+	# Anteprima Codice Univoco
+	var preview_panel := PanelContainer.new()
+	preview_panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
+	root_vbox.add_child(preview_panel)
+
+	_slug_preview_lbl = Label.new()
+	_slug_preview_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiThemeFactory.style_outlined_label(_slug_preview_lbl, 15, UiThemeFactory.COL_CYAN, 3)
+	preview_panel.add_child(_slug_preview_lbl)
+
+	_onboarding_error_lbl = Label.new()
+	_onboarding_error_lbl.visible = false
+	_onboarding_error_lbl.add_theme_font_size_override("font_size", 13)
+	_onboarding_error_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	root_vbox.add_child(_onboarding_error_lbl)
+
+	# Bottoni Azione
+	var action_row := HBoxContainer.new()
+	action_row.add_theme_constant_override("separation", 10)
+	root_vbox.add_child(action_row)
+
+	if _allow_cancel:
+		var cancel_btn := Button.new()
+		cancel_btn.text = "ANNULLA"
+		cancel_btn.pressed.connect(_on_onboarding_cancel_pressed)
+		action_row.add_child(cancel_btn)
+
+	_onboarding_confirm_btn = Button.new()
+	_onboarding_confirm_btn.name = "OnboardingConfirmBtn"
+	_onboarding_confirm_btn.text = "CREA ACCOUNT SLUG & ENTRA NEL BUNKER"
+	_onboarding_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onboarding_confirm_btn.add_theme_stylebox_override(
+		"normal",
+		UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.32, 0.22, 0.90), 1)
+	)
+	_onboarding_confirm_btn.pressed.connect(_on_onboarding_confirm_pressed)
+	action_row.add_child(_onboarding_confirm_btn)
+
+	_refresh_onboarding_tag_feedback(_tag_input.text)
+
+
+func _rebuild_dossier_ui() -> void:
+	var root_vbox: VBoxContainer = _build_shell(Vector2(880, 560))
+
+	# Header
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 12)
+	root_vbox.add_child(header_row)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "ID|ME // DOSSIER PERSONALE AGENTE"
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.style_outlined_label(title_lbl, 20, UiThemeFactory.COL_ACCENT, 4)
+	header_row.add_child(title_lbl)
+
+	_close_btn = Button.new()
+	_close_btn.name = "IdMeCloseBtn"
+	_close_btn.text = "CHIUDI [Esc]"
+	_close_btn.pressed.connect(close_terminal)
+	header_row.add_child(_close_btn)
+
+	# Tab Bar
+	var tab_bar := HBoxContainer.new()
+	tab_bar.add_theme_constant_override("separation", 8)
+	root_vbox.add_child(tab_bar)
+
+	_tab_buttons.clear()
+	for tab_def: Dictionary in DOSSIER_TABS:
+		var tab_id: String = str(tab_def.get("id", ""))
+		var tab_btn := Button.new()
+		tab_btn.name = "IdMeTab_" + tab_id
+		tab_btn.text = str(tab_def.get("label", tab_id.to_upper()))
+		tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_btn.pressed.connect(_on_dossier_tab_pressed.bind(tab_id))
+		tab_bar.add_child(tab_btn)
+		_tab_buttons[tab_id] = tab_btn
+
+	root_vbox.add_child(_make_section_divider())
+
+	# Scrollable Body
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_vbox.add_child(scroll)
+
+	_dossier_body = VBoxContainer.new()
+	_dossier_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dossier_body.add_theme_constant_override("separation", 10)
+	scroll.add_child(_dossier_body)
+
+	_refresh_dossier_tabs_highlight()
+	_populate_dossier_tab()
+
+
+func _refresh_dossier_tabs_highlight() -> void:
+	for tab_id_v: Variant in _tab_buttons.keys():
+		var tab_id: String = str(tab_id_v)
+		var btn: Button = _tab_buttons[tab_id] as Button
+		if btn == null:
+			continue
+		var is_active: bool = (tab_id == _active_tab)
+		_apply_selection_button_style(btn, is_active, UiThemeFactory.COL_ACCENT)
+
+
+func _populate_dossier_tab() -> void:
+	if _dossier_body == null:
+		return
+	_account_tag_input = null
+	_account_feedback_lbl = null
+	_account_avatar_btns.clear()
+	_account_fighter_btns.clear()
+	_clear_container_children(_dossier_body)
+
+	match _active_tab:
+		"identity":
+			_build_tab_identity(_dossier_body)
+		"telemetry":
+			_build_tab_telemetry(_dossier_body)
+		"archive":
+			_build_tab_archive(_dossier_body)
+		"account":
+			_build_tab_account(_dossier_body)
+		_:
+			_build_tab_identity(_dossier_body)
+
+
+func _build_tab_identity(parent: VBoxContainer) -> void:
+	var av_info: Dictionary = _find_avatar_info(str(GameState.agent_avatar))
+	var av_glyph: String = str(av_info.get("glyph", "[ID]"))
+	var av_label: String = str(av_info.get("label", str(GameState.agent_avatar)))
+	var hub_fid: String = str(GameState.hub_fighter_id)
+	var hub_f_name: String = _get_fighter_display_name(hub_fid)
+	var rank_str: String = str(GameState.compute_investigator_rank())
+	var reg_utc: String = str(GameState.registered_at_utc)
+	if reg_utc.is_empty():
+		reg_utc = "N/D"
+
+	# Card intestazione agente
+	var hero := PanelContainer.new()
+	hero.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
+	parent.add_child(hero)
+
+	var hero_row := HBoxContainer.new()
+	hero_row.add_theme_constant_override("separation", 14)
+	hero.add_child(hero_row)
+
+	hero_row.add_child(UiThemeFactory.make_portrait_badge(hub_fid, UiThemeFactory.COL_ACCENT, Vector2(64, 64)))
+
+	var hero_info := VBoxContainer.new()
+	hero_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_info.add_theme_constant_override("separation", 4)
+	hero_row.add_child(hero_info)
+
+	var tag_lbl := Label.new()
+	tag_lbl.text = "%s  %s" % [av_glyph, str(GameState.agent_tag)]
+	UiThemeFactory.style_outlined_label(tag_lbl, 22, UiThemeFactory.COL_TEXT, 4)
+	hero_info.add_child(tag_lbl)
+
+	var uid_lbl := Label.new()
+	uid_lbl.text = "SLUG UID: %s" % str(GameState.slug_uid)
+	uid_lbl.add_theme_font_size_override("font_size", 14)
+	uid_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	hero_info.add_child(uid_lbl)
+
+	hero_row.add_child(UiThemeFactory.make_status_pill(rank_str, UiThemeFactory.COL_WARN))
+
+	# Griglia dettagli identità
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	parent.add_child(grid)
+
+	grid.add_child(_make_stat_tile("TAG INVESTIGATORE", str(GameState.agent_tag), UiThemeFactory.COL_ACCENT))
+	grid.add_child(_make_stat_tile("CODICE ACCOUNT SLUG", str(GameState.slug_uid), UiThemeFactory.COL_CYAN))
+	grid.add_child(_make_stat_tile("AVATAR BADGE", "%s  %s" % [av_glyph, av_label], UiThemeFactory.COL_DOSSIER))
+	grid.add_child(_make_stat_tile("RANK INVESTIGATORE", rank_str, UiThemeFactory.COL_WARN))
+	grid.add_child(_make_stat_tile("DATA DI REGISTRAZIONE (UTC)", reg_utc, UiThemeFactory.COL_MUTED))
+	grid.add_child(_make_stat_tile("FIGHTER ATTIVO HUB", "%s (%s)" % [hub_f_name, hub_fid], UiThemeFactory.COL_ACCENT))
+
+	parent.add_child(UiThemeFactory.make_status_pill("MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO", UiThemeFactory.COL_CYAN))
+
+
+func _build_tab_telemetry(parent: VBoxContainer) -> void:
+	var played: int = int(GameState.matches_played)
+	var won: int = int(GameState.matches_won)
+	var winrate: float = (float(won) / float(played) * 100.0) if played > 0 else 0.0
+	var primary_fid: String = str(GameState.get_primary_fighter())
+	var primary_name: String = _get_fighter_display_name(primary_fid) if not primary_fid.is_empty() else "N/D"
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	parent.add_child(grid)
+
+	grid.add_child(_make_stat_tile(
+		"SCONTRI DIRETTI",
+		"%d VINTI / %d GIOCATI (%.1f%%)" % [won, played, winrate],
+		UiThemeFactory.COL_ACCENT
+	))
+	grid.add_child(_make_stat_tile(
+		"FIGHTER PRIMARIO",
+		primary_name,
+		UiThemeFactory.COL_CYAN
+	))
+	grid.add_child(_make_stat_tile(
+		"COMBO MASSIMA / DANNO PICCO",
+		"%d HIT  •  %d DMG" % [int(GameState.max_combo), int(GameState.max_combo_damage)],
+		UiThemeFactory.COL_WARN
+	))
+	grid.add_child(_make_stat_tile(
+		"JANKIE LINK / SOSTITUZIONI L1",
+		"%d JANKIE LINK  •  %d L1 SWAP" % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
+		UiThemeFactory.COL_DANGER
+	))
+
+	# Bracket Tornei
+	var bracket_panel := PanelContainer.new()
+	bracket_panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_WARN, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
+	parent.add_child(bracket_panel)
+
+	var b_vbox := VBoxContainer.new()
+	b_vbox.add_theme_constant_override("separation", 8)
+	bracket_panel.add_child(b_vbox)
+
+	var b_title := Label.new()
+	b_title.text = "TORNEI VINTI PER BRACKET (TOTALE: %d)" % int(GameState.tournament_wins)
+	b_title.add_theme_font_size_override("font_size", 13)
+	b_title.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	b_vbox.add_child(b_title)
+
+	var b_grid := GridContainer.new()
+	b_grid.columns = 4
+	b_grid.add_theme_constant_override("h_separation", 8)
+	b_vbox.add_child(b_grid)
+
+	var wins_dict: Dictionary = GameState.tournament_wins_by_bracket
+	for b_size: int in BRACKET_KEYS:
+		var count: int = int(wins_dict.get(str(b_size), wins_dict.get(b_size, 0)))
+		b_grid.add_child(_make_stat_tile("BRACKET %d" % b_size, "%d VITTORIE" % count, UiThemeFactory.COL_WARN))
+
+
+func _build_tab_archive(parent: VBoxContainer) -> void:
+	var bunker_cnt: int = GameState.bunker_files_examined.size()
+	var cert_cnt: int = GameState.training_combos_certified.size()
+	var unlocked_cnt: int = GameState.unlocked_combos.size()
+	var dossiers_cnt: int = GameState.dossiers_found.size()
+	var dossiers_total: int = GameDatabase.DOSSIERS.size()
+	var evidence_cnt: int = GameState.evidence_collected.size()
+	var trophies_cnt: int = GameState.trophies_unlocked.size()
+	var trophies_total: int = GameDatabase.TROPHIES.size()
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	parent.add_child(grid)
+
+	grid.add_child(_make_progress_tile(
+		"TOP SECRET BUNKER FILE", "%d / 7 ESAMINATI" % bunker_cnt, float(bunker_cnt) / 7.0, UiThemeFactory.COL_CYAN
+	))
+	grid.add_child(_make_progress_tile(
+		"DOSSIER FBI CLASSIFICATI", "%d / %d TROVATI" % [dossiers_cnt, dossiers_total],
+		float(dossiers_cnt) / maxf(1.0, float(dossiers_total)), UiThemeFactory.COL_ACCENT
+	))
+	grid.add_child(_make_progress_tile(
+		"TROFEI BUNKER SBLOCCATI", "%d / %d SBLOCCATI" % [trophies_cnt, trophies_total],
+		float(trophies_cnt) / maxf(1.0, float(trophies_total)), UiThemeFactory.COL_WARN
+	))
+	grid.add_child(_make_stat_tile(
+		"PROVE INVESTIGATIVE RACCOLTE", "%d PROVE" % evidence_cnt, UiThemeFactory.COL_DOSSIER
+	))
+
+	parent.add_child(_make_stat_tile(
+		"STANZA ALLENAMENTO & ARSENALE COMBO",
+		"%d SEQUENZE CERTIFICATE  •  %d COMBO SBLOCCATE" % [cert_cnt, unlocked_cnt],
+		UiThemeFactory.COL_ACCENT
+	))
+
+
+func _build_tab_account(parent: VBoxContainer) -> void:
+	# Modifica live identità
+	var edit_panel := PanelContainer.new()
+	edit_panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
+	parent.add_child(edit_panel)
+
+	var edit_vbox := VBoxContainer.new()
+	edit_vbox.add_theme_constant_override("separation", 8)
+	edit_panel.add_child(edit_vbox)
+
+	var sec1 := Label.new()
+	sec1.text = "MODIFICA IDENTITÀ ATTIVA"
+	sec1.add_theme_font_size_override("font_size", 13)
+	sec1.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	edit_vbox.add_child(sec1)
+
+	var tag_row := HBoxContainer.new()
+	tag_row.add_theme_constant_override("separation", 8)
+	edit_vbox.add_child(tag_row)
+
+	_account_tag_input = LineEdit.new()
+	_account_tag_input.name = "AccountTagInput"
+	_account_tag_input.max_length = 16
+	_account_tag_input.text = str(GameState.agent_tag)
+	_account_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tag_row.add_child(_account_tag_input)
+
+	var apply_btn := Button.new()
+	apply_btn.text = "APPLICA MODIFICHE"
+	apply_btn.pressed.connect(_on_account_apply_pressed)
+	tag_row.add_child(apply_btn)
+
+	_account_avatar_btns = _build_avatar_selector(
+		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected
+	)
+	_account_fighter_btns = _build_fighter_selector(
+		edit_vbox, _selected_fighter, "AccountHubFighterBtn_", _on_account_fighter_selected
+	)
+
+	_account_feedback_lbl = Label.new()
+	_account_feedback_lbl.visible = false
+	_account_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_account_feedback_lbl.add_theme_font_size_override("font_size", 12)
+	edit_vbox.add_child(_account_feedback_lbl)
+
+	# Profili Locali Multipli
+	var prof_panel := PanelContainer.new()
+	prof_panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_DOSSIER, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
+	parent.add_child(prof_panel)
+
+	var prof_vbox := VBoxContainer.new()
+	prof_vbox.add_theme_constant_override("separation", 6)
+	prof_panel.add_child(prof_vbox)
+
+	var prof_header := HBoxContainer.new()
+	prof_vbox.add_child(prof_header)
+
+	var prof_lbl := Label.new()
+	prof_lbl.text = "PROFILI LOCALI MULTIPLI"
+	prof_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prof_lbl.add_theme_font_size_override("font_size", 13)
+	prof_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	prof_header.add_child(prof_lbl)
+
+	var new_prof_btn := Button.new()
+	new_prof_btn.text = "+ NUOVO PROFILO SLUG"
+	new_prof_btn.pressed.connect(_on_new_profile_pressed)
+	prof_header.add_child(new_prof_btn)
+
+	var active_uid: String = str(GameState.slug_uid)
+	var profiles: Array = GameState.list_profiles()
+	for prof_v: Variant in profiles:
+		if not (prof_v is Dictionary):
+			continue
+		var p: Dictionary = prof_v
+		var uid: String = str(p.get("slug_uid", ""))
+		var p_tag: String = str(p.get("agent_tag", "AGENT"))
+		var p_av: Dictionary = _find_avatar_info(str(p.get("avatar_id", "")))
+		var is_cur: bool = (uid == active_uid)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		prof_vbox.add_child(row)
+
+		var info_lbl := Label.new()
+		info_lbl.text = "%s  %s  •  %s" % [str(p_av.get("glyph", "[ID]")), p_tag, uid]
+		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_lbl.add_theme_font_size_override("font_size", 13)
+		info_lbl.add_theme_color_override(
+			"font_color", UiThemeFactory.COL_ACCENT if is_cur else UiThemeFactory.COL_TEXT
+		)
+		row.add_child(info_lbl)
+
+		if is_cur:
+			row.add_child(UiThemeFactory.make_status_pill("ATTIVO", UiThemeFactory.COL_ACCENT))
+		else:
+			var switch_btn := Button.new()
+			switch_btn.text = "ATTIVA"
+			switch_btn.pressed.connect(_on_switch_profile_pressed.bind(uid))
+			row.add_child(switch_btn)
+
+	# Backup & Diagnostica
+	var diag_row := HBoxContainer.new()
+	diag_row.add_theme_constant_override("separation", 10)
+	parent.add_child(diag_row)
+
+	var export_btn := Button.new()
+	export_btn.text = "ESPORTA BACKUP JSON"
+	export_btn.pressed.connect(_on_export_backup_pressed)
+	diag_row.add_child(export_btn)
+
+	var sha_short: String = str(GameState.last_checksum_sha256).left(16)
+	if sha_short.is_empty():
+		sha_short = "N/D"
+	var diag_text: String = "MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO  •  SHA256: %s" % sha_short
+	var diag_pill := UiThemeFactory.make_status_pill(diag_text, UiThemeFactory.COL_CYAN)
+	diag_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diag_row.add_child(diag_pill)
+
+
+func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	parent.add_child(grid)
+
+	var btn_map: Dictionary = {}
+	var avatars: Array = GameState.AGENT_AVATARS
+	for av_v: Variant in avatars:
+		if not (av_v is Dictionary):
+			continue
+		var av: Dictionary = av_v
+		var av_id: String = str(av.get("id", ""))
+		var glyph: String = str(av.get("glyph", "[ID]"))
+		var lbl_text: String = str(av.get("label", av_id.to_upper()))
+		var btn := Button.new()
+		btn.name = name_prefix + av_id
+		btn.text = "%s\n%s" % [glyph, lbl_text]
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 48)
+		btn.pressed.connect(on_select.bind(av_id))
+		grid.add_child(btn)
+		btn_map[av_id] = btn
+
+	_refresh_selector_highlight(btn_map, selected_id, UiThemeFactory.COL_ACCENT)
+	return btn_map
+
+
+func _build_fighter_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	parent.add_child(grid)
+
+	var btn_map: Dictionary = {}
+	var fighters: Array = GameState.OFFICIAL_HUB_FIGHTERS
+	for fid_v: Variant in fighters:
+		var fid: String = str(fid_v)
+		var btn := Button.new()
+		btn.name = name_prefix + fid
+		btn.text = _get_fighter_display_name(fid)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 38)
+		btn.pressed.connect(on_select.bind(fid))
+		grid.add_child(btn)
+		btn_map[fid] = btn
+
+	_refresh_selector_highlight(btn_map, selected_id, UiThemeFactory.COL_CYAN)
+	return btn_map
+
+
+func _refresh_selector_highlight(btn_map: Dictionary, selected_id: String, accent: Color) -> void:
+	for key_v: Variant in btn_map.keys():
+		var key: String = str(key_v)
+		var btn: Button = btn_map[key] as Button
+		if btn == null:
+			continue
+		_apply_selection_button_style(btn, key == selected_id, accent)
+
+
+func _apply_selection_button_style(btn: Button, is_selected: bool, accent: Color) -> void:
+	if is_selected:
+		btn.add_theme_stylebox_override(
+			"normal",
+			UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.30), 2)
+		)
+		btn.add_theme_color_override("font_color", accent.lightened(0.35))
+	else:
+		btn.remove_theme_stylebox_override("normal")
+		btn.remove_theme_color_override("font_color")
+
+
+func _make_section_divider() -> ColorRect:
+	var div := ColorRect.new()
+	div.custom_minimum_size = Vector2(0, 1)
+	div.color = Color(1.0, 1.0, 1.0, 0.14)
+	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return div
+
+
+func _make_stat_tile(title: String, value: String, accent: Color) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 3)
+	panel.add_child(vbox)
+
+	var t_lbl := Label.new()
+	t_lbl.text = title
+	t_lbl.add_theme_font_size_override("font_size", 11)
+	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	vbox.add_child(t_lbl)
+
+	var v_lbl := Label.new()
+	v_lbl.text = value
+	v_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.style_outlined_label(v_lbl, 15, accent.lightened(0.18), 3)
+	vbox.add_child(v_lbl)
+	return panel
+
+
+func _make_progress_tile(title: String, subtitle: String, ratio: float, accent: Color) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 5)
+	panel.add_child(vbox)
+
+	var t_lbl := Label.new()
+	t_lbl.text = title
+	t_lbl.add_theme_font_size_override("font_size", 11)
+	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	vbox.add_child(t_lbl)
+
+	var s_lbl := Label.new()
+	s_lbl.text = subtitle
+	UiThemeFactory.style_outlined_label(s_lbl, 15, accent.lightened(0.18), 3)
+	vbox.add_child(s_lbl)
+
+	var bar := UiThemeFactory.SegmentedBar.new(12, accent, Vector2(160, 12))
+	bar.ratio = ratio
+	vbox.add_child(bar)
+	return panel
+
+
+func _get_fighter_display_name(fid: String) -> String:
+	var data: Dictionary = GameDatabase.get_character(fid)
+	return str(data.get("name", fid))
+
+
+func _find_avatar_info(av_id: String) -> Dictionary:
+	for av_v: Variant in GameState.AGENT_AVATARS:
+		if av_v is Dictionary:
+			var av: Dictionary = av_v
+			if str(av.get("id", "")) == av_id:
+				return av
+	return {"id": av_id, "glyph": "[ID]", "label": av_id.to_upper()}
+
+
+func _validate_tag_dict(raw_tag: String) -> Dictionary:
+	var res: Variant = GameState.validate_agent_tag(raw_tag)
+	if res is Dictionary:
+		return res
+	if res is bool:
+		var ok_b: bool = bool(res)
+		return {"ok": ok_b, "error": "" if ok_b else "Tag non valido"}
+	if res is String:
+		var err_s: String = str(res)
+		return {"ok": err_s.is_empty(), "error": err_s}
+	return {"ok": false, "error": "Tag non valido"}
+
+
+func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
+	var val_res: Dictionary = _validate_tag_dict(raw_tag)
+	var is_ok: bool = bool(val_res.get("ok", false))
+	if _tag_validation_lbl != null:
+		if is_ok:
+			_tag_validation_lbl.text = "TAG VALIDO — PRONTO ALLA REGISTRAZIONE"
+			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		else:
+			_tag_validation_lbl.text = str(val_res.get("error", "Tag non valido"))
+			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	if _slug_preview_lbl != null:
+		var preview_uid: String = str(GameState.generate_slug_uid(raw_tag, "preview"))
+		_slug_preview_lbl.text = "CODICE ACCOUNT SLUG: %s" % preview_uid
+
+
+func _set_account_feedback(text: String, color: Color) -> void:
+	if _account_feedback_lbl == null:
+		return
+	_account_feedback_lbl.text = text
+	_account_feedback_lbl.add_theme_color_override("font_color", color)
+	_account_feedback_lbl.visible = true
+
+
+func _play_sfx(sfx_name: String) -> void:
+	if has_node("/root/AudioManager"):
+		AudioManager.play_sfx(sfx_name)
+
+
+# --- Callbacks Onboarding ---
+
+func _on_onboarding_tag_changed(new_text: String) -> void:
+	_refresh_onboarding_tag_feedback(new_text)
+
+
+func _on_onboarding_tag_submitted(_text: String) -> void:
+	_on_onboarding_confirm_pressed()
+
+
+func _on_random_tag_pressed() -> void:
+	_random_idx = (_random_idx + 1) % RANDOM_TAG_POOL.size()
+	var tag: String = RANDOM_TAG_POOL[_random_idx]
+	if _tag_input != null:
+		_tag_input.text = tag
+		_refresh_onboarding_tag_feedback(tag)
+	_play_sfx("ui_beep")
+
+
+func _on_onboarding_avatar_selected(av_id: String) -> void:
+	_selected_avatar = av_id
+	_refresh_selector_highlight(_onboarding_avatar_btns, _selected_avatar, UiThemeFactory.COL_ACCENT)
+	_play_sfx("ui_beep")
+
+
+func _on_onboarding_fighter_selected(fid: String) -> void:
+	_selected_fighter = fid
+	_refresh_selector_highlight(_onboarding_fighter_btns, _selected_fighter, UiThemeFactory.COL_CYAN)
+	_play_sfx("ui_beep")
+
+
+func _on_onboarding_cancel_pressed() -> void:
+	_play_sfx("switch")
+	open_dossier("account")
+
+
+func _on_onboarding_confirm_pressed() -> void:
+	var tag: String = _tag_input.text if _tag_input != null else ""
+	var res: Variant = GameState.create_profile(tag, _selected_avatar, _selected_fighter)
+	if res is Dictionary and bool(res.get("ok", false)):
+		var uid: String = str(res.get("slug_uid", ""))
+		visible = false
+		_clear_root_children()
+		_play_sfx("relay_on")
+		onboarding_completed.emit(uid)
+	else:
+		var err_msg: String = str(res.get("error", "Errore")) if res is Dictionary else "Errore"
+		if _onboarding_error_lbl != null:
+			_onboarding_error_lbl.text = err_msg
+			_onboarding_error_lbl.visible = true
+		_play_sfx("glitch")
+
+
+# --- Callbacks Dossier ---
+
+func _on_dossier_tab_pressed(tab_id: String) -> void:
+	var normalized: String = _normalize_tab_id(tab_id)
+	if normalized == _active_tab:
+		return
+	_active_tab = normalized
+	_play_sfx("ui_beep")
+	_refresh_dossier_tabs_highlight()
+	_populate_dossier_tab()
+
+
+func _on_account_avatar_selected(av_id: String) -> void:
+	_selected_avatar = av_id
+	_refresh_selector_highlight(_account_avatar_btns, _selected_avatar, UiThemeFactory.COL_ACCENT)
+	_play_sfx("ui_beep")
+
+
+func _on_account_fighter_selected(fid: String) -> void:
+	_selected_fighter = fid
+	_refresh_selector_highlight(_account_fighter_btns, _selected_fighter, UiThemeFactory.COL_CYAN)
+	_play_sfx("ui_beep")
+
+
+func _on_account_apply_pressed() -> void:
+	var new_tag: String = _account_tag_input.text if _account_tag_input != null else str(GameState.agent_tag)
+	var res: Variant = GameState.update_profile_identity(new_tag, _selected_avatar, _selected_fighter)
+	var ok: bool = false
+	var err_msg: String = "Errore aggiornamento identità"
+	if res is Dictionary:
+		ok = bool(res.get("ok", false))
+		err_msg = str(res.get("error", err_msg))
+	elif res is bool:
+		ok = bool(res)
+	if ok:
+		_play_sfx("dossier")
+		_populate_dossier_tab()
+		_set_account_feedback("IDENTITÀ AGGIORNATA CON SUCCESSO", UiThemeFactory.COL_ACCENT)
+	else:
+		_play_sfx("glitch")
+		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER)
+
+
+func _on_switch_profile_pressed(uid: String) -> void:
+	GameState.switch_profile(uid)
+	_init_default_selections(true)
+	_play_sfx("ui_select")
+	_populate_dossier_tab()
+
+
+func _on_new_profile_pressed() -> void:
+	open_onboarding(true)
+
+
+func _on_export_backup_pressed() -> void:
+	var res: Variant = GameState.export_profile_backup()
+	if res is Dictionary:
+		if bool(res.get("ok", false)):
+			var path_s: String = str(res.get("path", ""))
+			_play_sfx("dossier")
+			_set_account_feedback("BACKUP ESPORTATO: %s" % path_s, UiThemeFactory.COL_ACCENT)
+		else:
+			_play_sfx("glitch")
+			_set_account_feedback(str(res.get("error", "Errore esportazione backup")), UiThemeFactory.COL_DANGER)
+	else:
+		var path_str: String = str(res)
+		if not path_str.is_empty():
+			_play_sfx("dossier")
+			_set_account_feedback("BACKUP ESPORTATO: %s" % path_str, UiThemeFactory.COL_ACCENT)
+		else:
+			_play_sfx("glitch")
+			_set_account_feedback("Errore esportazione backup", UiThemeFactory.COL_DANGER)
+
+
+func _safe_grab_focus(ctrl: Control) -> void:
+	if ctrl != null and is_instance_valid(ctrl) and ctrl.is_inside_tree() and ctrl.is_visible_in_tree():
+		ctrl.grab_focus()

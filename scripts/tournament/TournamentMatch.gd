@@ -1893,11 +1893,15 @@ func _finish_match() -> void:
 		var lose_id: String = _enemy_fighter.fighter_id if p1_won else _player_fighter.fighter_id
 		get_node("/root/EventBus").emit_match_finished(win_id, lose_id, _match_mode, p1_won, _p_rounds, _e_rounds)
 	var extra_note := ""
+	var recorded_bracket_win: bool = false
 	if _match_mode == "tournament_bracket" and bool(GameState.active_tournament.get("active", false)):
 		GameState.active_tournament = TournamentBracket.report_player_result(GameState.active_tournament, p1_won)
 		if bool(GameState.active_tournament.get("completed", false)):
 			var champ: String = str(GameState.active_tournament.get("champion", ""))
 			extra_note = "\nCampione Torneo: %s" % champ.to_upper()
+			if champ == _player_fighter.fighter_id:
+				GameState.record_tournament_bracket_win(int(GameState.active_tournament.get("size", 4)), _player_fighter.fighter_id)
+				recorded_bracket_win = true
 			if _rematch_btn:
 				_rematch_btn.text = "↩  NUOVO TABELLONE"
 		else:
@@ -1911,7 +1915,8 @@ func _finish_match() -> void:
 	if p1_won:
 		_end_title.text = "VITTORIA! — CAMPIONE"
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-		GameState.record_tournament_win(_player_fighter.fighter_id)
+		if not recorded_bracket_win:
+			GameState.record_tournament_win(_player_fighter.fighter_id)
 	else:
 		_end_title.text = ("VITTORIA P2!" if _p2_is_local else "SCONFITTA — RITENTA")
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)

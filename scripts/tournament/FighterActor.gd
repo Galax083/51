@@ -107,6 +107,7 @@ func configure_control(slot: int, scheme: String) -> void:
 	control_scheme = scheme
 	is_ai = (scheme == "cpu")
 var _damage_mult: float = 1.0
+var _combo_damage_accum: float = 0.0
 var _last_emitted_state: FighterSimulation.State = FighterSimulation.State.IDLE_MOVE
 
 # Training Room (v1.6)
@@ -404,6 +405,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	sim.reset_round()
+	_combo_damage_accum = 0.0
 	_clash_cooldown = 0.0
 	_last_relative_dir = InputManager.DIR_NEUTRAL
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
@@ -1485,6 +1487,10 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 			victim._enter_guard_broken()
 		sim.combo_hits_dealt += 1
 		combo_hits = sim.combo_hits_dealt
+		if sim.combo_hits_dealt <= 1:
+			_combo_damage_accum = final_dmg
+		else:
+			_combo_damage_accum += final_dmg
 		sim.combo_reset_timer = 2.4
 		victim.sim.combo_hits_taken += 1
 		add_sp(mv_sp_gain)
@@ -1499,6 +1505,7 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 		if not is_ai:
 			GameState.register_combo(sim.combo_hits_dealt)
 			GameState.record_char_hit(fighter_id, 1)
+			GameState.record_combo_damage(int(roundf(_combo_damage_accum)))
 
 	var applied_status := ""
 	if allow_status:

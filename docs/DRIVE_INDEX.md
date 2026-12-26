@@ -1,15 +1,15 @@
 # Google Drive Index — The Slaughter~out!
 
-Ultimo controllo: `2026-12-25T16:09:00Z` · Root ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X` · Modalità: **`readonly` esclusivo** (GitHub `Galax083/51` unica fonte di verità).
+Ultimo controllo: `2026-12-26T16:21:00Z` · Root ID: `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X` · Modalità: **`readonly` esclusivo** (GitHub `Galax083/51` unica fonte di verità).
 
 ## 1. Coda Roadmap Attiva (`Preview/` — ID `1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`)
 | Documento / Archivio | ModifiedTime | ID | Policy / Stato |
 | :--- | :--- | :--- | :--- |
-| `Bug e Miglioramenti Videogioco Alpha 0.1` | `2026-12-25T14:59:30.825Z` | `19tK-GbVK_rrkDSjByOJ_LeINwTQBmwldxNreGpPt3Tg` | **`ACTIVE`** |
-| `Bug e Miglioramenti Videogioco Alpha 0.2` | `2026-12-25T14:59:31.216Z` | `1BdvUAYNXej8QMGIqCv_ST6jZ_olYm7YtsmS8Gg_OYJY` | `QUEUED / IGNORE_UNTIL_NEXT` |
-| `Bug e Miglioramenti Videogioco Alpha 0.3` | `2026-12-25T14:59:30.763Z` | `1PKjYXxQMXWCIJf8G1mB8qtN-XEnDxm69B2D_67ZQ0lg` | `QUEUED / IGNORE_UNTIL_NEXT` |
-| `Bug e Miglioramenti Videogioco Alpha 0.4` | `2026-12-25T14:59:32.139Z` | `1Tr98WQzNf9bTXhhOHWpudkPpXY09UrZd3MDFBZ90tJw` | `QUEUED / IGNORE_UNTIL_NEXT` |
-| `Bug e Miglioramenti Videogioco Alpha 0.5` | `2026-12-25T14:59:34.603Z` | `1uo8es8HcRrUUiTplnvB6kZSNQRcvnni64Ul6QZ-DqUE` | `QUEUED / IGNORE_UNTIL_NEXT` |
+| `Bug e Miglioramenti Videogioco Alpha 0.1` | `2026-12-25T14:59:30.825Z` | `19tK-GbVK_rrkDSjByOJ_LeINwTQBmwldxNreGpPt3Tg` | **`CLOSED`** |
+| `Bug e Miglioramenti Videogioco Alpha 0.2` | `2026-12-25T14:59:31.216Z` | `1BdvUAYNXej8QMGIqCv_ST6jZ_olYm7YtsmS8Gg_OYJY` | **`CLOSED`** |
+| `Bug e Miglioramenti Videogioco Alpha 0.3` | `2026-12-25T14:59:30.763Z` | `1PKjYXxQMXWCIJf8G1mB8qtN-XEnDxm69B2D_67ZQ0lg` | **`CLOSED`** |
+| `Bug e Miglioramenti Videogioco Alpha 0.4` | `2026-12-25T14:59:32.139Z` | `1Tr98WQzNf9bTXhhOHWpudkPpXY09UrZd3MDFBZ90tJw` | **`CLOSED`** |
+| `Bug e Miglioramenti Videogioco Alpha 0.5` | `2026-12-25T14:59:34.603Z` | `1uo8es8HcRrUUiTplnvB6kZSNQRcvnni64Ul6QZ-DqUE` | **`ACTIVE`** |
 | `Bug e Miglioramenti Videogioco Alpha 0.6` | `2026-12-25T14:59:27.086Z` | `1lWSxFto9-75Y6ngaolE4tVWoWCXqfTAaHe9cVpDMfPk` | `QUEUED / IGNORE_UNTIL_NEXT` |
 | `Bug e Miglioramenti Videogioco Alpha 0.7` | `2026-12-25T14:59:28.111Z` | `1xX4ZaA_m0hHQv7Hgk14BbPlISVmUjIUy9_NbMi2JTC0` | `QUEUED / IGNORE_UNTIL_NEXT` |
 | `Bug e Miglioramenti Videogioco Alpha 0.8` | `2026-12-25T14:59:30.468Z` | `1aohBLo5mEOofCCj0CIWh0MEZB_BY-yp-2sMFc-QeRhc` | `QUEUED / IGNORE_UNTIL_NEXT` |
