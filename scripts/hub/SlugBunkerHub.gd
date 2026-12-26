@@ -209,6 +209,7 @@ var _id_me_onboarding_active: bool = false
 # Shared material cache (res://assets/library/)
 var _mat_concrete: StandardMaterial3D = null
 var _mat_marble: StandardMaterial3D = null
+var _mat_stone: StandardMaterial3D = null
 var _mat_stone_int: StandardMaterial3D = null
 var _mat_iron: StandardMaterial3D = null
 var _mat_velvet: StandardMaterial3D = null
@@ -249,7 +250,7 @@ func _ready() -> void:
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
-		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.4)")
+		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.4.1)")
 
 	set_process(false)
 
@@ -285,23 +286,46 @@ func _exit_tree() -> void:
 func _init_shared_materials() -> void:
 	_mat_concrete = MaterialLibrary.get_material("concrete")
 	_mat_marble = MaterialLibrary.get_material("marble")
+	_mat_stone = MaterialLibrary.get_material("stone")
 	_mat_stone_int = MaterialLibrary.get_material("stone_interior")
 	_mat_iron = MaterialLibrary.get_material("rusted_iron")
 
-	_mat_velvet = StandardMaterial3D.new()
-	_mat_velvet.albedo_color = Color("#5a0c16")
+	var fabric_base: StandardMaterial3D = MaterialLibrary.get_material("char_fabric")
+	if fabric_base != null:
+		_mat_velvet = fabric_base.duplicate() as StandardMaterial3D
+		_mat_velvet.uv1_triplanar = true
+		_mat_velvet.uv1_world_triplanar = true
+		_mat_velvet.uv1_scale = Vector3(0.8, 0.8, 0.8)
+	else:
+		_mat_velvet = StandardMaterial3D.new()
+	_mat_velvet.albedo_color = Color("#66101c")
 	_mat_velvet.roughness = 0.88
 	_mat_velvet.metallic = 0.04
 
-	_mat_floor_dark = StandardMaterial3D.new()
-	_mat_floor_dark.albedo_color = Color("#11161d")
-	_mat_floor_dark.roughness = 0.34
-	_mat_floor_dark.metallic = 0.18
+	var tile_base: StandardMaterial3D = _mat_marble if _mat_marble != null else _mat_stone
+	if tile_base != null:
+		_mat_floor_dark = tile_base.duplicate() as StandardMaterial3D
+		_mat_floor_dark.uv1_triplanar = true
+		_mat_floor_dark.uv1_world_triplanar = true
+		_mat_floor_dark.uv1_scale = Vector3(0.45, 0.45, 0.45)
+		_mat_floor_dark.normal_scale = 0.55
 
-	_mat_floor_light = StandardMaterial3D.new()
-	_mat_floor_light.albedo_color = Color("#c8cfd6")
-	_mat_floor_light.roughness = 0.28
-	_mat_floor_light.metallic = 0.08
+		_mat_floor_light = tile_base.duplicate() as StandardMaterial3D
+		_mat_floor_light.uv1_triplanar = true
+		_mat_floor_light.uv1_world_triplanar = true
+		_mat_floor_light.uv1_scale = Vector3(0.45, 0.45, 0.45)
+		_mat_floor_light.normal_scale = 0.45
+	else:
+		_mat_floor_dark = StandardMaterial3D.new()
+		_mat_floor_light = StandardMaterial3D.new()
+
+	_mat_floor_dark.albedo_color = Color("#1c2430")
+	_mat_floor_dark.roughness = 0.38
+	_mat_floor_dark.metallic = 0.14
+
+	_mat_floor_light.albedo_color = Color("#d8dfe6")
+	_mat_floor_light.roughness = 0.32
+	_mat_floor_light.metallic = 0.06
 
 	_mat_accent_light = StandardMaterial3D.new()
 	_mat_accent_light.albedo_color = Color("#34d97b")
@@ -396,7 +420,7 @@ func _build_hub_platform() -> void:
 	deck_mesh.radial_segments = 48
 	floor_mi.mesh = deck_mesh
 	floor_mi.position = Vector3(0.0, -0.6, 0.0)
-	floor_mi.material_override = _mat_stone_int if _mat_stone_int != null else _mat_concrete
+	floor_mi.material_override = _mat_stone if _mat_stone != null else _mat_concrete
 	floor_body.add_child(floor_mi)
 
 	# Red Room geometric inlay (central chevron/checkerboard strips)
@@ -894,7 +918,7 @@ func _build_hud() -> void:
 	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.4"
+	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.4.1"
 	tb_lbl.add_theme_font_size_override("font_size", 13)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)

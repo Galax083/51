@@ -661,11 +661,15 @@ func _build_hud(arena_id: String) -> void:
 	var arena_info := GameDatabase.get_arena(arena_id)
 	_arena_name_cached = str(arena_info.get("name", "ARENA"))
 	var dock_panel := PanelContainer.new()
-	dock_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	dock_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(Color(1.0, 1.0, 1.0, 0.16)))
 	hud_vbox.add_child(dock_panel)
 	_controls_bar = Label.new()
+	_controls_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_controls_bar.clip_text = true
+	_controls_bar.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_controls_bar.custom_minimum_size = Vector2.ZERO
 	_controls_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_controls_bar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_controls_bar.add_theme_font_size_override("font_size", 11)
@@ -919,8 +923,9 @@ func _rebuild_training_checklist() -> void:
 		if mv == null:
 			continue
 		var lbl := Label.new()
-		var done := _completed_moves.has(mv.move_id)
-		lbl.text = "%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, mv.input_notation]
+		var done: bool = _completed_moves.has(mv.move_id)
+		var notation: String = InputPromptManager.format_tokens(mv.input_notation)
+		lbl.text = "%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, notation]
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.add_theme_font_size_override("font_size", 10)
 		lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if done else UiThemeFactory.COL_DOSSIER)

@@ -235,7 +235,7 @@ func _build_ui() -> void:
 	layout.add_child(left_col)
 
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // BETA 1"
+	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // ALPHA 0.4.1"
 	badge.add_theme_font_size_override("font_size", 11)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
@@ -247,7 +247,7 @@ func _build_ui() -> void:
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Retrogame's  •  BETA 1  •  PURE CONTROL UI"
+	subtitle.text = "Retrogame's  •  ALPHA 0.4.1  •  PURE CONTROL UI"
 	subtitle.add_theme_font_size_override("font_size", 16)
 	subtitle.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	left_col.add_child(subtitle)
@@ -278,12 +278,12 @@ func _build_ui() -> void:
 	var tr_tag_row := HBoxContainer.new()
 	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
 	top_right_hud.add_child(tr_tag_row)
-	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // BETA 1"))
+	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // ALPHA 0.4.1"))
 
 	var arcade_row := HBoxContainer.new()
 	arcade_row.alignment = BoxContainer.ALIGNMENT_END
 	top_right_hud.add_child(arcade_row)
-	arcade_row.add_child(UiThemeFactory.make_status_pill("TORNEO BETA // 7 SLOT", UiThemeFactory.COL_ACCENT))
+	arcade_row.add_child(UiThemeFactory.make_status_pill("TORNEO ALPHA 0.4.1 // 7 SLOT", UiThemeFactory.COL_ACCENT))
 
 	var menu_frame := PanelContainer.new()
 	menu_frame.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
@@ -319,7 +319,7 @@ func _build_ui() -> void:
 			"label": "🔒  01 ~Nuovo Mondo~  [BLOCCATO IN BETA]",
 			"cb": Callable(self, "_open_beta_locked_modal").bind(
 				"01 ~Nuovo Mondo~",
-				"L'hub open-world 3D non è incluso nel perimetro pubblico della Beta 1. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
+				"L'hub open-world 3D non è incluso nel perimetro pubblico della Alpha 0.4.1. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
 			),
 			"style": "locked",
 		},
@@ -441,6 +441,8 @@ func _build_ui() -> void:
 
 	_modal_title = Label.new()
 	_modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modal_title.clip_text = true
+	_modal_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_modal_title.add_theme_font_size_override("font_size", 22)
 	_modal_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	m_header.add_child(_modal_title)
@@ -638,7 +640,7 @@ func _start_training_room() -> void:
 func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
 	_clear_modal_body()
 	_show_modal(title_text + " — BLOCCATO IN BETA")
-	var tag := UiThemeFactory.make_status_pill("PERIMETRO BETA 1", UiThemeFactory.COL_CYAN)
+	var tag := UiThemeFactory.make_status_pill("PERIMETRO ALPHA 0.4.1", UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(tag)
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -746,7 +748,15 @@ func _open_settings_modal(active_tab: String = "video") -> void:
 		b.name = "SettingsTab_" + tid
 		b.text = str(t["label"]) + ("  ●" if active_tab == tid else "")
 		if active_tab == tid:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.30, 0.18, 0.85), 1))
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.30, 0.18, 0.88), 2))
+			b.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.12, 0.36, 0.22, 0.94), 2))
+			b.add_theme_stylebox_override("focus", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.12, 0.34, 0.20, 0.92), 2))
+			b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		else:
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.16), UiThemeFactory.COL_GLASS_BG, 1))
+			b.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.16, 0.22, 0.86), 1))
+			b.add_theme_stylebox_override("focus", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.20, 0.24, 0.90), 2))
+			b.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 		b.pressed.connect(func():
 			AudioManager.play_sfx("ui_beep")
 			_open_settings_modal(tid)
@@ -1107,7 +1117,7 @@ func _open_album_modal(active_tab: String = "dossiers") -> void:
 
 func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_clear_modal_body()
-	_show_modal("HUB COMBATTIMENTO — BETA 1 (16 SLOT: 7 ATTIVI)", true)
+	_show_modal("HUB COMBATTIMENTO — ALPHA 0.4.1 (16 SLOT: 7 ATTIVI)", true)
 
 	if not GameDatabase.ROSTER_ORDER.has(_selected_roster_id):
 		_selected_roster_id = "nastysean"
@@ -1120,8 +1130,9 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	if not opp_ok:
 		_selected_opponent_id = "sonny_sawjer"
 
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 8)
+	tabs.add_theme_constant_override("v_separation", 6)
 	_modal_body.add_child(tabs)
 	for t in [
 		{"id": "roster", "label": "01. Scontro Diretto"},
@@ -1133,8 +1144,17 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		var tid := str(t["id"])
 		var b := Button.new()
 		b.text = str(t["label"])
+		var tab_col: Color = UiThemeFactory.COL_CYAN if tid == "training" else UiThemeFactory.COL_ACCENT
 		if active_tab == tid:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN if tid == "training" else UiThemeFactory.COL_ACCENT, Color(0.08, 0.24, 0.30, 0.85), 1))
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(tab_col, Color(0.08, 0.24, 0.30, 0.88), 2))
+			b.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(tab_col, Color(0.11, 0.31, 0.38, 0.94), 2))
+			b.add_theme_stylebox_override("focus", UiThemeFactory.make_button_style(tab_col, Color(0.10, 0.28, 0.36, 0.92), 2))
+			b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		else:
+			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.16), UiThemeFactory.COL_GLASS_BG, 1))
+			b.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(tab_col, Color(0.08, 0.16, 0.22, 0.86), 1))
+			b.add_theme_stylebox_override("focus", UiThemeFactory.make_button_style(tab_col, Color(0.08, 0.20, 0.26, 0.90), 2))
+			b.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 		b.pressed.connect(func():
 			AudioManager.play_sfx("ui_beep")
 			_open_tournament_modal(tid)
@@ -1364,11 +1384,21 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 			var ch := GameDatabase.get_character(cid)
 			var suffix := " [ALT]" if ch.get("status", "") == "ALT_FORM" else ""
 			var tag := ""
-			if _selected_roster_id == cid:
+			var is_p1: bool = (_selected_roster_id == cid)
+			var is_p2: bool = (_selected_opponent_id == cid)
+			if is_p1:
 				tag += " [P1]"
-			if _selected_opponent_id == cid:
+			if is_p2:
 				tag += " [P2]"
 			btn.text = str(ch.get("name", cid)) + suffix + tag
+			var slot_col: Color = UiThemeFactory.COL_ACCENT if is_p1 else (UiThemeFactory.COL_CYAN if is_p2 else Color(1.0, 1.0, 1.0, 0.18))
+			var slot_bg: Color = Color(0.08, 0.24, 0.16, 0.90) if is_p1 else (Color(0.06, 0.20, 0.28, 0.90) if is_p2 else UiThemeFactory.COL_GLASS_BG)
+			var slot_bw: int = 2 if (is_p1 or is_p2) else 1
+			var focus_col: Color = UiThemeFactory.COL_CYAN if _selected_pick_target == "p2" else UiThemeFactory.COL_ACCENT
+			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(slot_col, slot_bg, slot_bw))
+			btn.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(focus_col, Color(0.10, 0.22, 0.26, 0.94), 2))
+			btn.add_theme_stylebox_override("focus", UiThemeFactory.make_button_style(focus_col, Color(0.10, 0.26, 0.22, 0.96), 2))
+			btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 			btn.pressed.connect(func():
 				if _selected_pick_target == "p2":
 					_selected_opponent_id = cid
@@ -1381,6 +1411,8 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		else:
 			btn.text = "🔒 SLOT #%02d" % (i + 1)
 			btn.disabled = true
+			btn.add_theme_stylebox_override("disabled", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.10), Color(0.04, 0.05, 0.07, 0.48), 1))
+			btn.add_theme_color_override("font_disabled_color", UiThemeFactory.COL_MUTED)
 		slot_grid.add_child(btn)
 
 	var sel := GameDatabase.get_character(_selected_roster_id)
@@ -1470,17 +1502,21 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_modal_body.add_child(split)
 
 	var vp_frame := PanelContainer.new()
-	vp_frame.custom_minimum_size = Vector2(280, 260)
+	vp_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	vp_frame.custom_minimum_size = Vector2(268, 250)
 	split.add_child(vp_frame)
 
 	var svc := SubViewportContainer.new()
-	svc.stretch = true
+	svc.stretch = false
 	svc.custom_minimum_size = Vector2(252, 236)
 	vp_frame.add_child(svc)
 
 	var svp := SubViewport.new()
 	svp.own_world_3d = true
 	svp.size = Vector2i(252, 236)
+	svp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	svp.scaling_3d_scale = 1.0
+	svp.use_hdr_2d = false
 	svp.msaa_3d = Viewport.MSAA_DISABLED
 	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	svc.add_child(svp)
@@ -1488,6 +1524,10 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	var wenv := WorldEnvironment.new()
 	var prev_env := CharacterModelBuilder.create_modern_environment(Color("#090f16"), Color("#1b2634"), 0.72, Color("#12202d"), 0.0)
 	prev_env.ssao_enabled = false
+	prev_env.sdfgi_enabled = false
+	prev_env.ssil_enabled = false
+	prev_env.ssr_enabled = false
+	prev_env.glow_enabled = false
 	prev_env.volumetric_fog_enabled = false
 	wenv.environment = prev_env
 	svp.add_child(wenv)
@@ -1532,7 +1572,8 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	var card_key := _selected_form_id if not _selected_form_id.is_empty() and FIGHTER_CARDS.has(_selected_form_id) else _selected_roster_id
 	if FIGHTER_CARDS.has(card_key) and ResourceLoader.exists(str(FIGHTER_CARDS[card_key])):
 		var cframe := PanelContainer.new()
-		cframe.custom_minimum_size = Vector2(180, 260)
+		cframe.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		cframe.custom_minimum_size = Vector2(180, 250)
 		split.add_child(cframe)
 		UiThemeFactory.add_corner_brackets(cframe, sel.get("accent_color", UiThemeFactory.COL_ACCENT), 10.0, 2.0)
 		var crect := TextureRect.new()
@@ -1540,7 +1581,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		crect.texture = _get_card_texture(card_key)
 		crect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		crect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		crect.custom_minimum_size = Vector2(164, 244)
+		crect.custom_minimum_size = Vector2(164, 236)
 		cframe.add_child(crect)
 
 	var info := VBoxContainer.new()
@@ -1905,7 +1946,7 @@ func _open_research_modal() -> void:
 	var sections: Array[Dictionary] = [
 		{
 			"title": "IDENTITÀ PROGETTO // THE SLAUGHTER~OUT!?",
-			"body": "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Base combattimento stabile Beta 1.01 con 7 fighter ufficiali x 15 mosse data-driven.",
+			"body": "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Base combattimento stabile Alpha 0.4.1 con 7 fighter ufficiali x 15 mosse data-driven.",
 		},
 		{
 			"title": "CANALI UFFICIALI & COMMUNITY",

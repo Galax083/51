@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="The Slaughter~out!? Retrogame's"
-config/description="Ibrido investigativo 3D & picchiaduro ambientato nel Bunker Slug (Godot 4.8 Forward+ — Alpha 0.4)."
-config/version="Alpha 0.4"
+config/description="Ibrido investigativo 3D & picchiaduro ambientato nel Bunker Slug (Godot 4.8 Forward+ — Alpha 0.4.1)."
+config/version="Alpha 0.4.1"
 run/main_scene="res://scenes/hub/SlugBunkerHub.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.png"
@@ -28,6 +28,7 @@ SteamManager="*res://scripts/autoload/SteamManager.gd"
 InputManager="*res://scripts/autoload/InputManager.gd"
 InputPromptManager="*res://scripts/ui/InputPromptManager.gd"
 HubSceneRouter="*res://scripts/hub/HubSceneRouter.gd"
+LiveQaRunner="*res://scripts/tools/LiveQaRunner.gd"
 
 [display]
 
@@ -40,6 +41,10 @@ window/stretch/aspect="expand"
 
 text_editor/behavior/indent/type=0
 text_editor/behavior/indent/size=4
+
+[gui]
+
+theme/custom="res://resources/ui/slaughter_theme.tres"
 
 [input]
 

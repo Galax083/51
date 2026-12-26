@@ -1,3 +1,12 @@
+🛠️ **The Slaughter~out!? — Alpha 0.4.1**
+
+- **Stabilizzazione Live Vulkan Forward+:** risolto l'errore Vulkan `SubViewport` e il box 3D nero nella preview del Roster in `TitleScreen.gd`.
+- **Live Playtest Runner:** introdotto `tools/run_live_qa.py` + `LiveQaRunner.gd` con sandbox salvataggi per test live automatici.
+- **Theme Dark Glass Unificato:** nuovo `resources/ui/slaughter_theme.tres` condiviso e verificato in multi-risoluzione `16:9` / `16:10` (`1280x720`, `1920x1080`, `1920x1200`).
+- **Fix HUD & Checklist Allenamento:** corretti overflow HUD e token grezzi in `TournamentMatch.gd`.
+- **Fix Pavimento Hub PBR & Terreno Arene:** sistemati `cull_mode`, texture PBR marmo/tessuto del pavimento Hub e materiali/shader terreno arene.
+- **QA:** `verify_project.tscn` a **0 errori** e **0 nodi orfani**.
+
 🚀 **The Slaughter~out!? — Alpha 0.4**
 
 - **Onboarding `ID Me` & Account Slug (`SLG-XXXX-XXXX`):** registrazione rapida in meno di 20 secondi con Tag validato, scelta tra 6 Avatar e 7 Fighter Hub, e creazione automatica del profilo utente.

@@ -16,4 +16,7 @@ __pycache__/
 assets/generated/_smoke_test/
 _drive_import/
 
+# Live QA temporary output
+tmp/
+
 

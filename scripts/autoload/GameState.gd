@@ -19,8 +19,11 @@ const LEGACY_SAVE_DATA_PATH := "user://save_data.json"
 const LEGACY_SAVE_PATH := "user://save_profile.cfg"
 const ACTIVE_PROFILE_CFG_PATH := "user://active_profile.cfg"
 const PROFILES_DIR := "user://profiles"
+const QA_SANDBOX_PREFIX := "user://live_qa_sandbox/"
 const SETTINGS_VERSION := 3
 const SAVE_VERSION := 3
+
+var _qa_sandbox: bool = false
 
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
@@ -153,7 +156,23 @@ var reduce_flash_enabled: bool = false
 
 var dev_overlay: DevOverlay = null
 
+func _p_settings() -> String:
+	return (QA_SANDBOX_PREFIX + "settings.cfg") if _qa_sandbox else SETTINGS_PATH
+
+func _p_active_profile() -> String:
+	return (QA_SANDBOX_PREFIX + "active_profile.cfg") if _qa_sandbox else ACTIVE_PROFILE_CFG_PATH
+
+func _p_profiles_dir() -> String:
+	return (QA_SANDBOX_PREFIX + "profiles") if _qa_sandbox else PROFILES_DIR
+
+func _p_save_data() -> String:
+	return (QA_SANDBOX_PREFIX + "save_data.json") if _qa_sandbox else SAVE_DATA_PATH
+
 func _ready() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--live-qa"):
+			_qa_sandbox = true
+			break
 	load_data()
 	_connect_event_bus()
 	PerfLogger.init_session()
@@ -385,18 +404,18 @@ func _reset_profile_state() -> void:
 
 func get_profile_save_path(uid: String = "") -> String:
 	var target_uid: String = uid if not uid.is_empty() else slug_uid
-	return "%s/%s/save_data.json" % [PROFILES_DIR, target_uid]
+	return "%s/%s/save_data.json" % [_p_profiles_dir(), target_uid]
 
 func _write_active_profile_cfg(uid: String) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("active", "slug_uid", uid)
-	return _atomic_write_text(ACTIVE_PROFILE_CFG_PATH, cfg.encode_to_text())
+	return _atomic_write_text(_p_active_profile(), cfg.encode_to_text())
 
 func _read_active_profile_uid() -> String:
-	if not FileAccess.file_exists(ACTIVE_PROFILE_CFG_PATH):
+	if not FileAccess.file_exists(_p_active_profile()):
 		return ""
 	var cfg := ConfigFile.new()
-	if cfg.load(ACTIVE_PROFILE_CFG_PATH) != OK:
+	if cfg.load(_p_active_profile()) != OK:
 		return ""
 	return str(cfg.get_value("active", "slug_uid", "")).strip_edges()
 
@@ -415,8 +434,8 @@ func _load_profile_by_uid(uid: String) -> bool:
 	return true
 
 func load_data() -> void:
-	if FileAccess.file_exists(SETTINGS_PATH):
-		_load_settings_cfg(SETTINGS_PATH)
+	if FileAccess.file_exists(_p_settings()):
+		_load_settings_cfg(_p_settings())
 
 	var active_uid: String = _read_active_profile_uid()
 	if not active_uid.is_empty() and _load_profile_by_uid(active_uid):
@@ -426,19 +445,19 @@ func load_data() -> void:
 		compute_investigator_rank()
 		return
 
-	var has_legacy_json: bool = FileAccess.file_exists(LEGACY_SAVE_DATA_PATH)
-	var has_legacy_cfg: bool = FileAccess.file_exists(LEGACY_SAVE_PATH)
+	var has_legacy_json: bool = FileAccess.file_exists(_p_save_data())
+	var has_legacy_cfg: bool = (not _qa_sandbox) and FileAccess.file_exists(LEGACY_SAVE_PATH)
 	if has_legacy_json or has_legacy_cfg:
 		_reset_profile_state()
 		var loaded_legacy: bool = false
 		if has_legacy_json:
-			var legacy_dict: Dictionary = _read_json_dict_with_bak_recovery(LEGACY_SAVE_DATA_PATH)
+			var legacy_dict: Dictionary = _read_json_dict_with_bak_recovery(_p_save_data())
 			if not legacy_dict.is_empty():
 				_apply_progress_dict(legacy_dict)
 				loaded_legacy = true
 		if not loaded_legacy and has_legacy_cfg:
 			_load_legacy_cfg(LEGACY_SAVE_PATH)
-			if not FileAccess.file_exists(SETTINGS_PATH):
+			if not FileAccess.file_exists(_p_settings()):
 				save_settings()
 		slug_uid = generate_slug_uid(agent_tag, "migrated")
 		if registered_at_utc.is_empty():
@@ -625,7 +644,7 @@ func save_settings() -> Error:
 	cfg.set_value("accessibility", "screen_shake_percent", screen_shake_percent)
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
 
-	return _atomic_write_text(SETTINGS_PATH, cfg.encode_to_text())
+	return _atomic_write_text(_p_settings(), cfg.encode_to_text())
 
 func _build_state_dict() -> Dictionary:
 	return {
@@ -737,7 +756,7 @@ func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> D
 
 	var candidate_uid: String = generate_slug_uid(agent_tag, "new")
 	var attempt: int = 0
-	while DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("%s/%s" % [PROFILES_DIR, candidate_uid])) and attempt < 8:
+	while DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("%s/%s" % [_p_profiles_dir(), candidate_uid])) and attempt < 8:
 		attempt += 1
 		candidate_uid = generate_slug_uid(agent_tag, "retry_%d" % attempt)
 
@@ -776,7 +795,7 @@ func update_profile_identity(new_tag: String, new_avatar: String, new_fighter_id
 
 func list_profiles() -> Array[Dictionary]:
 	var profiles: Array[Dictionary] = []
-	var abs_dir: String = ProjectSettings.globalize_path(PROFILES_DIR)
+	var abs_dir: String = ProjectSettings.globalize_path(_p_profiles_dir())
 	if not DirAccess.dir_exists_absolute(abs_dir):
 		return profiles
 	var dir: DirAccess = DirAccess.open(abs_dir)
@@ -786,7 +805,7 @@ func list_profiles() -> Array[Dictionary]:
 	var entry: String = dir.get_next()
 	while not entry.is_empty():
 		if dir.current_is_dir() and not entry.begins_with("."):
-			var save_path: String = "%s/%s/save_data.json" % [PROFILES_DIR, entry]
+			var save_path: String = "%s/%s/save_data.json" % [_p_profiles_dir(), entry]
 			var d: Dictionary = _read_json_dict_with_bak_recovery(save_path)
 			if not d.is_empty():
 				var uid_val: String = str(d.get("slug_uid", entry))
