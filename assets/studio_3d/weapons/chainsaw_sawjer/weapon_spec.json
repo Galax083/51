@@ -1,0 +1,30 @@
+{
+  "weapon_id": "chainsaw_sawjer",
+  "display_name": "Motosega Sonny Sawjer",
+  "owner_fighter_id": "sonny_sawjer",
+  "grip_socket": "Socket_Hand_R",
+  "holster_socket": "Socket_Back",
+  "draw_mode": "always_held",
+  "impact_class": "blade",
+  "vfx_trail_color": "#FF1E1E",
+  "reach_meters": 0.98,
+  "hitbox_shape": "box",
+  "hitbox_extents": [
+    0.16,
+    0.18,
+    0.72
+  ],
+  "hitbox_offset": [
+    0,
+    0.02,
+    -0.6
+  ],
+  "physics": {
+    "mass_kg": 4.8,
+    "friction": 0.72,
+    "bounce": 0.14,
+    "linear_damp": 0.14,
+    "angular_damp": 0.2,
+    "disarm_impulse": 7.2
+  }
+}

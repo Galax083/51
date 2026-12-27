@@ -4,22 +4,42 @@
   "weapons": {
     "chainsaw_sawjer": {
       "weapon_id": "chainsaw_sawjer",
-      "display_name": "Motosega di Sonny Sawjer",
+      "display_name": "Motosega Sonny Sawjer",
       "owner_fighter_id": "sonny_sawjer",
       "grip_socket": "Socket_Hand_R",
       "holster_socket": "Socket_Back",
       "draw_mode": "always_held",
-      "grip_origin": [0.0, 0.0, 0.0],
-      "vfx_base": [0.0, 0.04, -0.18],
-      "vfx_tip": [0.0, 0.04, -1.12],
-      "reach_m": 1.12,
+      "grip_origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vfx_base": [
+        0.0,
+        0.04,
+        -0.18
+      ],
+      "vfx_tip": [
+        0.0,
+        0.04,
+        -1.12
+      ],
+      "reach_m": 0.98,
       "damage_bonus": 1.08,
-      "impact_class": "chainsaw_rend",
+      "impact_class": "blade",
       "physics": {
-        "mass": 4.2,
-        "friction": 0.65,
-        "bounce": 0.18,
-        "collider_size": [0.22, 0.24, 1.15]
+        "mass": 4.8,
+        "friction": 0.72,
+        "bounce": 0.14,
+        "collider_size": [
+          0.16,
+          0.18,
+          0.72
+        ],
+        "mass_kg": 4.8,
+        "linear_damp": 0.14,
+        "angular_damp": 0.2,
+        "disarm_impulse": 7.2
       },
       "pbr_palette": {
         "primary": "#FF6A00",
@@ -29,26 +49,63 @@
       },
       "glb_path": "res://assets/studio_3d/weapons/chainsaw_sawjer/chainsaw_sawjer.glb",
       "weapon_spec_path": "res://assets/studio_3d/weapons/chainsaw_sawjer/weapon_spec.json",
-      "fallback_style": "chainsaw"
+      "fallback_style": "chainsaw",
+      "vfx_trail_color": "#FF1E1E",
+      "reach_meters": 0.98,
+      "hitbox_shape": "box",
+      "hitbox_extents": [
+        0.16,
+        0.18,
+        0.72
+      ],
+      "hitbox_offset": [
+        0,
+        0.02,
+        -0.6
+      ],
+      "asset_id": "chainsaw_sawjer",
+      "asset_dir": "assets/studio_3d/weapons/chainsaw_sawjer",
+      "meta_path": "res://assets/studio_3d/weapons/chainsaw_sawjer/asset_meta.json",
+      "spec_path": "res://assets/studio_3d/weapons/chainsaw_sawjer/weapon_spec.json"
     },
     "bone_claws_awakened": {
       "weapon_id": "bone_claws_awakened",
-      "display_name": "Artigli Ossei (Risvegliato)",
+      "display_name": "Artigli d\u2019Osso Risvegliati",
       "owner_fighter_id": "sansqlv_awakened",
       "grip_socket": "Socket_Hand_R",
       "holster_socket": "Socket_Back",
       "draw_mode": "always_held",
-      "grip_origin": [0.0, 0.0, 0.0],
-      "vfx_base": [0.0, 0.02, -0.06],
-      "vfx_tip": [0.0, 0.02, -0.68],
-      "reach_m": 0.72,
+      "grip_origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vfx_base": [
+        0.0,
+        0.02,
+        -0.06
+      ],
+      "vfx_tip": [
+        0.0,
+        0.02,
+        -0.68
+      ],
+      "reach_m": 0.64,
       "damage_bonus": 1.06,
-      "impact_class": "bone_slash",
+      "impact_class": "blade",
       "physics": {
-        "mass": 1.8,
-        "friction": 0.55,
-        "bounce": 0.25,
-        "collider_size": [0.18, 0.16, 0.72]
+        "mass": 1.35,
+        "friction": 0.64,
+        "bounce": 0.22,
+        "collider_size": [
+          0.18,
+          0.12,
+          0.54
+        ],
+        "mass_kg": 1.35,
+        "linear_damp": 0.1,
+        "angular_damp": 0.16,
+        "disarm_impulse": 6.8
       },
       "pbr_palette": {
         "primary": "#EAE6DF",
@@ -58,26 +115,63 @@
       },
       "glb_path": "res://assets/studio_3d/weapons/bone_claws_awakened/bone_claws_awakened.glb",
       "weapon_spec_path": "res://assets/studio_3d/weapons/bone_claws_awakened/weapon_spec.json",
-      "fallback_style": "bone_claws"
+      "fallback_style": "bone_claws",
+      "vfx_trail_color": "#EAE6DF",
+      "reach_meters": 0.64,
+      "hitbox_shape": "box",
+      "hitbox_extents": [
+        0.18,
+        0.12,
+        0.54
+      ],
+      "hitbox_offset": [
+        0,
+        0.03,
+        -0.36
+      ],
+      "asset_id": "bone_claws_awakened",
+      "asset_dir": "assets/studio_3d/weapons/bone_claws_awakened",
+      "meta_path": "res://assets/studio_3d/weapons/bone_claws_awakened/asset_meta.json",
+      "spec_path": "res://assets/studio_3d/weapons/bone_claws_awakened/weapon_spec.json"
     },
     "goat_skull_totem": {
       "weapon_id": "goat_skull_totem",
-      "display_name": "Totem Teschio Caprino",
+      "display_name": "Totem Teschio di Capra",
       "owner_fighter_id": "manuelito",
       "grip_socket": "Socket_Hand_R",
       "holster_socket": "Socket_Hip_L",
       "draw_mode": "draw_on_attack",
-      "grip_origin": [0.0, 0.0, 0.0],
-      "vfx_base": [0.0, 0.0, -0.20],
-      "vfx_tip": [0.0, 0.0, -1.28],
-      "reach_m": 1.28,
-      "damage_bonus": 1.10,
-      "impact_class": "heavy_blunt",
+      "grip_origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vfx_base": [
+        0.0,
+        0.0,
+        -0.2
+      ],
+      "vfx_tip": [
+        0.0,
+        0.0,
+        -1.28
+      ],
+      "reach_m": 0.92,
+      "damage_bonus": 1.1,
+      "impact_class": "heavy",
       "physics": {
-        "mass": 3.4,
-        "friction": 0.70,
-        "bounce": 0.20,
-        "collider_size": [0.24, 0.24, 1.30]
+        "mass": 3.9,
+        "friction": 0.74,
+        "bounce": 0.15,
+        "collider_size": [
+          0.16,
+          0.16,
+          0.66
+        ],
+        "mass_kg": 3.9,
+        "linear_damp": 0.15,
+        "angular_damp": 0.22,
+        "disarm_impulse": 6
       },
       "pbr_palette": {
         "primary": "#D8D0C0",
@@ -87,7 +181,24 @@
       },
       "glb_path": "res://assets/studio_3d/weapons/goat_skull_totem/goat_skull_totem.glb",
       "weapon_spec_path": "res://assets/studio_3d/weapons/goat_skull_totem/weapon_spec.json",
-      "fallback_style": "goat_totem"
+      "fallback_style": "goat_totem",
+      "vfx_trail_color": "#2648A8",
+      "reach_meters": 0.92,
+      "hitbox_shape": "capsule",
+      "hitbox_extents": [
+        0.16,
+        0.16,
+        0.66
+      ],
+      "hitbox_offset": [
+        0,
+        0.02,
+        -0.58
+      ],
+      "asset_id": "goat_skull_totem",
+      "asset_dir": "assets/studio_3d/weapons/goat_skull_totem",
+      "meta_path": "res://assets/studio_3d/weapons/goat_skull_totem/asset_meta.json",
+      "spec_path": "res://assets/studio_3d/weapons/goat_skull_totem/weapon_spec.json"
     }
   }
 }

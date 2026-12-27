@@ -1,0 +1,30 @@
+{
+  "weapon_id": "goat_skull_totem",
+  "display_name": "Totem Teschio di Capra",
+  "owner_fighter_id": "manuelito",
+  "grip_socket": "Socket_Hand_R",
+  "holster_socket": "Socket_Hip_L",
+  "draw_mode": "draw_on_attack",
+  "impact_class": "heavy",
+  "vfx_trail_color": "#2648A8",
+  "reach_meters": 0.92,
+  "hitbox_shape": "capsule",
+  "hitbox_extents": [
+    0.16,
+    0.16,
+    0.66
+  ],
+  "hitbox_offset": [
+    0,
+    0.02,
+    -0.58
+  ],
+  "physics": {
+    "mass_kg": 3.9,
+    "friction": 0.74,
+    "bounce": 0.15,
+    "linear_damp": 0.15,
+    "angular_damp": 0.22,
+    "disarm_impulse": 6
+  }
+}

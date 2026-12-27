@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "milestone": "Alpha 0.6.3",
+  "milestone": "Alpha 0.6.7",
   "project": "The Slaughter~out!?",
   "target_apps": [
     "SIAG-3D-Asset-Forge",
@@ -25,10 +25,14 @@
   ],
   "art_direction": {
     "style_3d": {
-      "label": "Low/Mid-Poly PS1-PS2 Streetwear",
-      "tris_target_range": [300, 1400],
-      "texture_resolution": ["128x128", "256x256"],
-      "texture_filtering": "crisp/pixel-aligned",
+      "label": "2026 Stylized PBR 2K Streetwear",
+      "fighter_tris_range": [8000, 25000],
+      "fighter_tris_default": 15000,
+      "weapon_tris_range": [2000, 8000],
+      "weapon_tris_default": 4000,
+      "texture_resolution_default": "2048x2048",
+      "texture_resolution_options": ["1024x1024", "2048x2048", "4096x4096"],
+      "texture_filtering": "mipmap_anisotropic_modern",
       "normal_map_convention": "OpenGL +Y",
       "orm_packing": {
         "R": "AO",
@@ -36,7 +40,8 @@
         "B": "Metallic"
       },
       "proportions": "compact head ~1:4 body",
-      "rig": "segmented",
+      "rig": "1 SkinnedMesh + 1 Skin (16 rig bones + 5 standard sockets, colliderMode: none)",
+      "pipeline": "SIAG-3D-Asset-Forge Reference-to-3D 2026 Dual-Mode (Approved Pack 2K -> Auto-Batch CLI -> Offline Deterministic Fallback)",
       "standard_sockets": [
         "Socket_Hand_R",
         "Socket_Hand_L",

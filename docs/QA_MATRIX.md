@@ -1,6 +1,6 @@
 # QA_MATRIX — The Slaughter~out!? (`Galax083/51`)
 
-Matrice di verifica automatizzata e regressioni per **Alpha 0.6.6** (`Godot 4.8`, renderer `Forward+`).
+Matrice di verifica automatizzata e regressioni per **Alpha 0.6.7** (`Godot 4.8`, renderer `Forward+`).
 
 ---
 
@@ -117,6 +117,16 @@ Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
   - Nuovi flag `--debug-hud` e `--debug-gizmos`.
   - Fase `weapon_and_debug_suite` in `--suite gameplay` e `--suite full`.
   - Auto-snapshot Repro su FAIL e blocco `[SLA_DEBUG_ERR]`.
+
+---
+
+## 11. Copertura `Alpha 0.6.7`
+
+- **`SIAG-3D-Asset-Forge` (`e5d703b`):** `tsc`, `vite build`, `self-test` **`4/4 PASS`**, `validation.test.ts` **`6/6 PASS`**.
+- **`tools/import_studio_bundle.py --self-test`:** **`31/31 PASS`**.
+- **`verify_project.gd` (check `Alpha 0.6.7`):** `0` errori / `0` orfani / `0` ObjectDB leaked.
+- **Live QA Vulkan Forward+:** `--suite full`, `--suite full --debug-hud --debug-gizmos` e `--suite scene-capture` (`21` PNG) **PASS**.
+- **Bugfix Loop Iter 1:** sync proxy `Skeleton3D` verificato in runtime senza regressioni.
 
 ---
 

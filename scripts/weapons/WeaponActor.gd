@@ -11,6 +11,8 @@ signal dropped(weapon_actor: WeaponActor, world_pos: Vector3)
 signal picked_up(weapon_actor: WeaponActor, socket_name: String)
 
 const CATALOG_PATH: String = "res://data/studio_overrides/weapons_catalog.json"
+const STUDIO_WEAPONS_DIR: String = "res://assets/studio_3d/weapons/"
+const LEGACY_WEAPONS_DIR: String = "res://assets/models/weapons/"
 const STANDARD_SOCKETS: Array[String] = [
 	"Socket_Hand_R",
 	"Socket_Hand_L",
@@ -56,8 +58,8 @@ var _vfx_tip_local: Vector3 = Vector3(0.0, 0.0, -0.95)
 var _vfx_color: Color = Color("#ff7b1c")
 
 var _visual_root: Node3D = null
-var _vfx_base: Marker3D = null
-var _vfx_tip: Marker3D = null
+var _vfx_base: Node3D = null
+var _vfx_tip: Node3D = null
 var _trail_mesh: MeshInstance3D = null
 var _pickup_prompt: Label3D = null
 var _dropped_body: RigidBody3D = null
@@ -237,15 +239,29 @@ func setup(
 			"fallback_style": "generic",
 		}
 
+	var clean_id: String = weapon_id.to_lower()
+	var studio_glb_path: String = "%s%s/%s.glb" % [STUDIO_WEAPONS_DIR, clean_id, clean_id]
+	var legacy_glb_path: String = "%s%s.glb" % [LEGACY_WEAPONS_DIR, clean_id]
 	var glb_path: String = str(base_spec.get("glb_path", ""))
-	var sidecar_path: String = str(base_spec.get("weapon_spec_path", ""))
-	if sidecar_path.is_empty() and not glb_path.is_empty():
-		sidecar_path = glb_path.get_base_dir().path_join("weapon_spec.json")
+	var sidecar_path: String = str(base_spec.get("weapon_spec_path", base_spec.get("spec_path", "")))
+	if sidecar_path.is_empty():
+		var studio_sidecar: String = "%s%s/weapon_spec.json" % [STUDIO_WEAPONS_DIR, clean_id]
+		if FileAccess.file_exists(studio_sidecar):
+			sidecar_path = studio_sidecar
+		elif not glb_path.is_empty():
+			sidecar_path = glb_path.get_base_dir().path_join("weapon_spec.json")
 	if not sidecar_path.is_empty() and FileAccess.file_exists(sidecar_path):
 		var sidecar: Dictionary = StudioOverridesLoader.load_json_safe(sidecar_path)
 		if not sidecar.is_empty():
 			for sk: Variant in sidecar.keys():
-				base_spec[sk] = sidecar[sk]
+				if sk == "physics" and sidecar[sk] is Dictionary and base_spec.get("physics") is Dictionary:
+					var merged_phys: Dictionary = (base_spec["physics"] as Dictionary).duplicate(true)
+					var incoming_phys: Dictionary = sidecar[sk] as Dictionary
+					for pk: Variant in incoming_phys.keys():
+						merged_phys[pk] = incoming_phys[pk]
+					base_spec["physics"] = merged_phys
+				else:
+					base_spec[sk] = sidecar[sk]
 
 	_spec = base_spec
 	display_name = str(_spec.get("display_name", weapon_id))
@@ -253,23 +269,29 @@ func setup(
 	holster_socket = str(_spec.get("holster_socket", "Socket_Back"))
 	draw_mode = str(_spec.get("draw_mode", "always_held"))
 	impact_class = str(_spec.get("impact_class", "blade"))
-	reach_m = _safe_float(_spec.get("reach_m", 0.92), 0.92)
+	var raw_reach: Variant = _spec.get("reach_m", _spec.get("reach_meters", 0.92))
+	reach_m = _safe_float(raw_reach, 0.92)
 	damage_bonus = _safe_float(_spec.get("damage_bonus", 1.0), 1.0)
 	active_socket = grip_socket
 
+	var root_hitbox: Variant = _spec.get("hitbox_extents", [0.20, 0.20, 0.95])
+	_collider_size = _parse_vec3(root_hitbox, Vector3(0.20, 0.20, 0.95))
 	var phys_var: Variant = _spec.get("physics", {})
 	if phys_var is Dictionary:
 		var phys: Dictionary = phys_var as Dictionary
-		_mass = maxf(0.25, _safe_float(phys.get("mass", 2.5), 2.5))
+		var raw_mass: Variant = phys.get("mass", phys.get("mass_kg", 2.5))
+		_mass = maxf(0.25, _safe_float(raw_mass, 2.5))
 		_friction = clampf(_safe_float(phys.get("friction", 0.65), 0.65), 0.0, 1.0)
 		_bounce = clampf(_safe_float(phys.get("bounce", 0.20), 0.20), 0.0, 1.0)
-		_collider_size = _parse_vec3(phys.get("collider_size", [0.20, 0.20, 0.95]), Vector3(0.20, 0.20, 0.95))
+		var raw_col_size: Variant = phys.get("collider_size", phys.get("hitbox_extents", root_hitbox))
+		_collider_size = _parse_vec3(raw_col_size, Vector3(0.20, 0.20, 0.95))
 
 	_vfx_base_local = _parse_vec3(_spec.get("vfx_base", [0.0, 0.0, -0.15]), Vector3(0.0, 0.0, -0.15))
 	_vfx_tip_local = _parse_vec3(_spec.get("vfx_tip", [0.0, 0.0, -0.95]), Vector3(0.0, 0.0, -0.95))
 
 	var palette: Dictionary = _spec.get("pbr_palette", {}) as Dictionary if _spec.get("pbr_palette", {}) is Dictionary else {}
-	_vfx_color = _parse_color(str(palette.get("vfx", "#ff7b1c")), Color("#ff7b1c"))
+	var vfx_hex: String = str(palette.get("vfx", _spec.get("vfx_trail_color", "#ff7b1c")))
+	_vfx_color = _parse_color(vfx_hex, Color("#ff7b1c"))
 
 	_clear_visual_and_body()
 	_visual_root = Node3D.new()
@@ -277,8 +299,16 @@ func setup(
 	add_child(_visual_root)
 
 	using_fallback_mesh = true
-	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
-		var loaded_res: Resource = load(glb_path)
+	var glb_candidates: Array[String] = [studio_glb_path]
+	if not glb_path.is_empty() and glb_path != studio_glb_path:
+		glb_candidates.append(glb_path)
+	if legacy_glb_path != studio_glb_path and legacy_glb_path != glb_path:
+		glb_candidates.append(legacy_glb_path)
+
+	for cand_path: String in glb_candidates:
+		if not ResourceLoader.exists(cand_path):
+			continue
+		var loaded_res: Resource = load(cand_path)
 		var inst: Node = null
 		if loaded_res is PackedScene:
 			inst = (loaded_res as PackedScene).instantiate()
@@ -286,8 +316,10 @@ func setup(
 			var model_node: Node3D = inst as Node3D
 			model_node.name = "WeaponModelGLB"
 			_visual_root.add_child(model_node)
-			_apply_optional_pbr_overrides(model_node, glb_path.get_base_dir())
+			if cand_path.begins_with(STUDIO_WEAPONS_DIR):
+				_apply_optional_pbr_overrides(model_node, cand_path.get_base_dir())
 			using_fallback_mesh = false
+			break
 		elif inst != null:
 			inst.queue_free()
 
@@ -658,28 +690,41 @@ func _clamp_pos_xz(pos: Vector3) -> Vector3:
 			out.z *= inv_d
 	return out
 
+static func _local_pos_in_root(node: Node3D, root: Node3D) -> Vector3:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != root:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf.origin
+
 func _ensure_vfx_markers_and_trail() -> void:
 	if _visual_root == null:
 		return
 	var existing_base: Node = _visual_root.find_child("VFX_Base", true, false)
-	if existing_base is Marker3D:
-		_vfx_base = existing_base as Marker3D
+	if existing_base is Node3D:
+		_vfx_base = existing_base as Node3D
 	else:
-		_vfx_base = Marker3D.new()
-		_vfx_base.name = "VFX_Base"
-		_vfx_base.position = _vfx_base_local
-		_visual_root.add_child(_vfx_base)
+		var base_marker: Marker3D = Marker3D.new()
+		base_marker.name = "VFX_Base"
+		base_marker.position = _vfx_base_local
+		_visual_root.add_child(base_marker)
+		_vfx_base = base_marker
 
 	var existing_tip: Node = _visual_root.find_child("VFX_Tip", true, false)
-	if existing_tip is Marker3D:
-		_vfx_tip = existing_tip as Marker3D
+	if existing_tip is Node3D:
+		_vfx_tip = existing_tip as Node3D
 	else:
-		_vfx_tip = Marker3D.new()
-		_vfx_tip.name = "VFX_Tip"
-		_vfx_tip.position = _vfx_tip_local
-		_visual_root.add_child(_vfx_tip)
+		var tip_marker: Marker3D = Marker3D.new()
+		tip_marker.name = "VFX_Tip"
+		tip_marker.position = _vfx_tip_local
+		_visual_root.add_child(tip_marker)
+		_vfx_tip = tip_marker
 
-	var span_vec: Vector3 = _vfx_tip.position - _vfx_base.position
+	var base_local: Vector3 = _local_pos_in_root(_vfx_base, _visual_root)
+	var tip_local: Vector3 = _local_pos_in_root(_vfx_tip, _visual_root)
+	var span_vec: Vector3 = tip_local - base_local
 	var span_len: float = maxf(0.25, span_vec.length())
 	_trail_mesh = MeshInstance3D.new()
 	_trail_mesh.name = "WeaponTrailRibbon"
@@ -696,7 +741,7 @@ func _ensure_vfx_markers_and_trail() -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_trail_mesh.material_override = mat
 	_trail_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_trail_mesh.position = (_vfx_base.position + _vfx_tip.position) * 0.5
+	_trail_mesh.position = (base_local + tip_local) * 0.5
 	_trail_mesh.visible = false
 	_visual_root.add_child(_trail_mesh)
 
@@ -713,41 +758,57 @@ func _ensure_pickup_prompt() -> void:
 	add_child(_pickup_prompt)
 
 func _apply_optional_pbr_overrides(model_node: Node3D, base_dir: String) -> void:
+	var clean_id: String = weapon_id.to_lower()
 	var albedo_tex: Texture2D = _load_first_existing_texture([
-		base_dir.path_join("albedo.png"),
+		base_dir.path_join("%s_albedo.png" % clean_id),
 		base_dir.path_join("%s_albedo.png" % weapon_id),
+		base_dir.path_join("albedo.png"),
 	])
 	var normal_tex: Texture2D = _load_first_existing_texture([
-		base_dir.path_join("normal_gl.png"),
+		base_dir.path_join("%s_normal_gl.png" % clean_id),
 		base_dir.path_join("%s_normal_gl.png" % weapon_id),
+		base_dir.path_join("normal_gl.png"),
 	])
 	var orm_tex: Texture2D = _load_first_existing_texture([
-		base_dir.path_join("orm.png"),
+		base_dir.path_join("%s_orm.png" % clean_id),
 		base_dir.path_join("%s_orm.png" % weapon_id),
+		base_dir.path_join("orm.png"),
 	])
-	if albedo_tex == null and normal_tex == null and orm_tex == null:
-		return
+	var has_ext_tex: bool = albedo_tex != null or normal_tex != null or orm_tex != null
+	var ext_mat: StandardMaterial3D = null
 
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	if albedo_tex != null:
-		mat.albedo_texture = albedo_tex
-	if normal_tex != null:
-		mat.normal_enabled = true
-		mat.normal_texture = normal_tex
-	if orm_tex != null:
-		# Convenzione ORM impacchettata: R=AO, G=Roughness, B=Metallic
-		mat.ao_enabled = true
-		mat.ao_texture = orm_tex
-		mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		mat.roughness_texture = orm_tex
-		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		mat.metallic_texture = orm_tex
-		mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	var meshes: Array[Node] = model_node.find_children("*", "MeshInstance3D", true, false)
 	for m: Node in meshes:
 		var mi: MeshInstance3D = m as MeshInstance3D
-		if mi != null:
-			mi.material_override = mat
+		if mi == null or mi.mesh == null:
+			continue
+		for s: int in range(mi.mesh.get_surface_count()):
+			var cur_mat: Material = mi.get_active_material(s)
+			var has_2k_albedo: bool = false
+			if cur_mat is BaseMaterial3D:
+				var bm: BaseMaterial3D = cur_mat as BaseMaterial3D
+				if bm.albedo_texture != null and bm.albedo_texture.get_width() >= 2048:
+					has_2k_albedo = true
+					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			if not has_2k_albedo and has_ext_tex:
+				if ext_mat == null:
+					ext_mat = StandardMaterial3D.new()
+					ext_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					if albedo_tex != null:
+						ext_mat.albedo_texture = albedo_tex
+					if normal_tex != null:
+						ext_mat.normal_enabled = true
+						ext_mat.normal_texture = normal_tex
+					if orm_tex != null:
+						# Convenzione ORM impacchettata: R=AO, G=Roughness, B=Metallic
+						ext_mat.ao_enabled = true
+						ext_mat.ao_texture = orm_tex
+						ext_mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+						ext_mat.roughness_texture = orm_tex
+						ext_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+						ext_mat.metallic_texture = orm_tex
+						ext_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+				mi.set_surface_override_material(s, ext_mat)
 
 func _load_first_existing_texture(paths: Array[String]) -> Texture2D:
 	for p: String in paths:

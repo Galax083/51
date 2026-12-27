@@ -53,6 +53,10 @@ ALLOWED_WEAPON_IMPACT_CLASSES = {"blade", "blunt", "heavy", "improvised"}
 ALLOWED_3D_PBR_PNG_RE = re.compile(
     r"^(?:[A-Za-z0-9_-]+_)?(?:albedo|normal_gl|orm)\.png$", re.IGNORECASE
 )
+PBR_STANDARD_2026_2K = "2026_stylized_pbr_2k"
+ALLOWED_2026_PBR_RESOLUTIONS = {1024, 2048, 4096}
+FIGHTER_TRIS_RANGE_2026 = (8000, 25000)
+WEAPON_TRIS_RANGE_2026 = (2000, 8000)
 WEAPONS_CATALOG_REL = "data/studio_overrides/weapons_catalog.json"
 GLB_MAGIC = b"glTF"
 GLB_MIN_BYTES = 12
@@ -250,13 +254,77 @@ def _parse_manifest_files(
     return paths, meta_by_path
 
 
-def _validate_png_bytes(data: bytes, label: str) -> None:
+def _validate_png_bytes(data: bytes, label: str) -> tuple[int, int]:
     if len(data) < 24 or not data.startswith(PNG_SIGNATURE):
         raise BundleValidationError(f"{label}: invalid PNG signature or truncated header")
     ihdr_len = struct.unpack(">I", data[8:12])[0]
     ihdr_type = data[12:16]
     if ihdr_type != b"IHDR" or ihdr_len != 13:
         raise BundleValidationError(f"{label}: missing or malformed PNG IHDR chunk")
+    width, height = struct.unpack(">II", data[16:24])
+    if width <= 0 or height <= 0:
+        raise BundleValidationError(f"{label}: invalid PNG dimensions {width}x{height}")
+    return width, height
+
+
+def _is_power_of_two(value: int) -> bool:
+    return value > 0 and (value & (value - 1)) == 0
+
+
+def _requires_2026_pbr_2k(manifest: dict[str, Any], meta_data: dict[str, Any]) -> bool:
+    for src in (manifest, meta_data):
+        if src.get("pbr_standard") == PBR_STANDARD_2026_2K:
+            return True
+        raw_res = src.get("texture_resolution")
+        if _is_real_number(raw_res) and float(raw_res) >= 1024.0:
+            return True
+    return False
+
+
+def _validate_pbr_resolution_2026(dims_by_path: dict[str, tuple[int, int]]) -> None:
+    for rel_path, (width, height) in sorted(dims_by_path.items()):
+        if width < 1024 or height < 1024:
+            raise BundleValidationError(
+                f"{rel_path}: 2026 PBR texture resolution {width}x{height} is below minimum 1024x1024"
+            )
+        if width != height:
+            raise BundleValidationError(
+                f"{rel_path}: 2026 PBR texture must be square (got {width}x{height})"
+            )
+        if not _is_power_of_two(width) or width not in ALLOWED_2026_PBR_RESOLUTIONS:
+            raise BundleValidationError(
+                f"{rel_path}: 2026 PBR texture resolution {width}x{height} must be one of "
+                f"{sorted(ALLOWED_2026_PBR_RESOLUTIONS)} (power of two)"
+            )
+
+
+def _validate_triangle_budget(
+    meta_data: dict[str, Any], asset_type: str, label: str
+) -> None:
+    if "triangle_count" in meta_data and meta_data["triangle_count"] is not None:
+        tris_key = "triangle_count"
+        tris_val = meta_data["triangle_count"]
+    elif "tris" in meta_data and meta_data["tris"] is not None:
+        tris_key = "tris"
+        tris_val = meta_data["tris"]
+    else:
+        return
+
+    if not _is_real_number(tris_val) or int(tris_val) != float(tris_val):
+        raise BundleValidationError(
+            f"{label}: '{tris_key}' must be a finite integer (got {tris_val!r})"
+        )
+    tris = int(tris_val)
+    if asset_type == "fighter":
+        lo, hi = FIGHTER_TRIS_RANGE_2026
+    elif asset_type == "weapon":
+        lo, hi = WEAPON_TRIS_RANGE_2026
+    else:
+        return
+    if not (lo <= tris <= hi):
+        raise BundleValidationError(
+            f"{label}: {asset_type} '{tris_key}'={tris} out of 2026 budget range [{lo}, {hi}]"
+        )
 
 
 def _validate_gdshader_bytes(data: bytes, label: str) -> None:
@@ -1023,6 +1091,7 @@ def _validate_3d_asset_bundle(
         )
 
     glb_paths: list[str] = []
+    png_dims: dict[str, tuple[int, int]] = {}
     meta_zip_path: str | None = None
     meta_data: dict[str, Any] | None = None
     weapon_spec_zip_path: str | None = None
@@ -1040,7 +1109,7 @@ def _validate_3d_asset_bundle(
                 raise BundleValidationError(
                     f"{rel_path}: PNG texture must be PBR role 'albedo', 'normal_gl', or 'orm'"
                 )
-            _validate_png_bytes(data, rel_path)
+            png_dims[rel_path] = _validate_png_bytes(data, rel_path)
         elif basename == "asset_meta.json":
             if meta_zip_path is not None:
                 raise BundleValidationError(
@@ -1085,6 +1154,11 @@ def _validate_3d_asset_bundle(
             f"{meta_zip_path}: 'asset_type' {meta_data.get('asset_type')!r} does not match manifest {asset_type!r}"
         )
 
+    if png_dims and _requires_2026_pbr_2k(manifest, meta_data):
+        _validate_pbr_resolution_2026(png_dims)
+
+    _validate_triangle_budget(meta_data, asset_type, meta_zip_path)
+
     catalog_updates: dict[str, dict[str, Any]] = {}
 
     if asset_type == "fighter":
@@ -1111,6 +1185,13 @@ def _validate_3d_asset_bundle(
                 f"{meta_zip_path}: fighter must not contain a fused weapon "
                 "(has_fused_weapon / fused_weapon must be false)"
             )
+        for count_key in ("skin_count", "skinned_mesh_count"):
+            if count_key in meta_data and meta_data[count_key] is not None:
+                cval = meta_data[count_key]
+                if not _is_real_number(cval) or int(cval) != 1 or float(cval) != 1.0:
+                    raise BundleValidationError(
+                        f"{meta_zip_path}: fighter '{count_key}' must be == 1 (got {cval!r})"
+                    )
         dest_dir_rel = f"assets/studio_3d/fighters/{asset_id}"
     elif asset_type == "weapon":
         grip_origin = meta_data.get("grip_origin")
@@ -1140,9 +1221,28 @@ def _validate_3d_asset_bundle(
         dest_dir_rel = f"assets/studio_3d/weapons/{weapon_id}"
         primary_glb_name = posixpath.basename(glb_paths[0])
         catalog_entry = dict(validated_spec)
+        if "reach_meters" in catalog_entry and _is_real_number(catalog_entry["reach_meters"]):
+            catalog_entry["reach_m"] = float(catalog_entry["reach_meters"])
+        elif "reach_m" in catalog_entry and _is_real_number(catalog_entry["reach_m"]):
+            catalog_entry["reach_meters"] = float(catalog_entry["reach_m"])
+        phys_entry = catalog_entry.get("physics")
+        if isinstance(phys_entry, dict):
+            phys_copy = dict(phys_entry)
+        else:
+            phys_copy = {}
+        if "mass_kg" in phys_copy and _is_real_number(phys_copy["mass_kg"]):
+            phys_copy["mass"] = float(phys_copy["mass_kg"])
+        elif "mass_kg" in catalog_entry and _is_real_number(catalog_entry["mass_kg"]):
+            phys_copy["mass_kg"] = float(catalog_entry["mass_kg"])
+            phys_copy["mass"] = float(catalog_entry["mass_kg"])
+        if "hitbox_extents" in catalog_entry and isinstance(catalog_entry["hitbox_extents"], list):
+            phys_copy["collider_size"] = list(catalog_entry["hitbox_extents"])
+        if phys_copy:
+            catalog_entry["physics"] = phys_copy
         catalog_entry["asset_id"] = asset_id
         catalog_entry["asset_dir"] = dest_dir_rel
         catalog_entry["glb_path"] = f"res://{dest_dir_rel}/{primary_glb_name}"
+        catalog_entry["weapon_spec_path"] = f"res://{dest_dir_rel}/weapon_spec.json"
         catalog_entry["meta_path"] = f"res://{dest_dir_rel}/asset_meta.json"
         catalog_entry["spec_path"] = f"res://{dest_dir_rel}/weapon_spec.json"
         catalog_updates[weapon_id] = catalog_entry
@@ -1228,7 +1328,25 @@ def _load_and_merge_weapons_catalog(
         raise BundleValidationError(f"{WEAPONS_CATALOG_REL}: 'weapons' must be a JSON object")
 
     for weapon_id in sorted(updates):
-        weapons_map[weapon_id] = updates[weapon_id]
+        existing_entry = weapons_map.get(weapon_id)
+        incoming = updates[weapon_id]
+        if isinstance(existing_entry, dict):
+            merged = dict(existing_entry)
+            merged_phys = (
+                dict(existing_entry["physics"])
+                if isinstance(existing_entry.get("physics"), dict)
+                else {}
+            )
+            for k, v in incoming.items():
+                if k == "physics" and isinstance(v, dict):
+                    merged_phys.update(v)
+                else:
+                    merged[k] = v
+            if merged_phys:
+                merged["physics"] = merged_phys
+            weapons_map[weapon_id] = merged
+        else:
+            weapons_map[weapon_id] = incoming
 
     serialized = (json.dumps(catalog_obj, indent=2) + "\n").encode("utf-8")
     return catalog_abs, serialized
@@ -1411,6 +1529,21 @@ def _make_1x1_png() -> bytes:
     ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)
     raw_scanline = b"\x00\x80\x80\xff\xff"
     idat = zlib.compress(raw_scanline)
+    return PNG_SIGNATURE + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+
+def _make_pbr_png(width: int, height: int) -> bytes:
+    def chunk(tag: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+    # Grayscale 8-bit solid PNG compressed incrementally for fast in-memory 2K/4K self-tests.
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    scanline = b"\x00" + (b"\x80" * width)
+    compressor = zlib.compressobj(level=1)
+    idat_parts = [compressor.compress(scanline) for _ in range(height)]
+    idat_parts.append(compressor.flush())
+    idat = b"".join(idat_parts)
     return PNG_SIGNATURE + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
@@ -1765,6 +1898,121 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        png_2048 = _make_pbr_png(2048, 2048)
+        png_4096 = _make_pbr_png(4096, 4096)
+        png_512 = _make_pbr_png(512, 512)
+        png_2048x1024 = _make_pbr_png(2048, 1024)
+
+        forge_fighter_2026_zip = test_dir / "valid_3d_fighter_2026_2k.zip"
+        _write_zip(
+            forge_fighter_2026_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "nastysean_2k",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "pbr_standard": PBR_STANDARD_2026_2K,
+                        "texture_resolution": 2048,
+                        "files": [
+                            "nastysean_2k.glb",
+                            "nastysean_2k_albedo.png",
+                            "nastysean_2k_normal_gl.png",
+                            "nastysean_2k_orm.png",
+                            "asset_meta.json",
+                        ],
+                    }
+                ),
+                "nastysean_2k.glb": _make_synthetic_glb(),
+                "nastysean_2k_albedo.png": png_2048,
+                "nastysean_2k_normal_gl.png": png_2048,
+                "nastysean_2k_orm.png": png_2048,
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "nastysean_2k",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "pbr_standard": PBR_STANDARD_2026_2K,
+                        "texture_resolution": 2048,
+                        "triangle_count": 15000,
+                        "skin_count": 1,
+                        "skinned_mesh_count": 1,
+                        "sockets": [{"name": s} for s in REQUIRED_3D_SOCKETS],
+                    }
+                ),
+            },
+        )
+
+        forge_weapon_2026_zip = test_dir / "valid_3d_weapon_2026_4k.zip"
+        _write_zip(
+            forge_weapon_2026_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "chainsaw_2k",
+                        "asset_type": "weapon",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "pbr_standard": PBR_STANDARD_2026_2K,
+                        "texture_resolution": 4096,
+                        "files": [
+                            "chainsaw_2k.glb",
+                            "chainsaw_2k_albedo.png",
+                            "chainsaw_2k_normal_gl.png",
+                            "chainsaw_2k_orm.png",
+                            "asset_meta.json",
+                            "weapon_spec.json",
+                        ],
+                    }
+                ),
+                "chainsaw_2k.glb": _make_synthetic_glb(),
+                "chainsaw_2k_albedo.png": png_4096,
+                "chainsaw_2k_normal_gl.png": png_4096,
+                "chainsaw_2k_orm.png": png_4096,
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "chainsaw_2k",
+                        "asset_type": "weapon",
+                        "grip_origin": [0.0, 0.0, 0.0],
+                        "pbr_standard": PBR_STANDARD_2026_2K,
+                        "texture_resolution": 4096,
+                        "triangle_count": 4000,
+                        "markers": ["VFX_Base", "VFX_Tip"],
+                    }
+                ),
+                "weapon_spec.json": _json_bytes(
+                    {
+                        "weapon_id": "chainsaw_2k",
+                        "display_name": "Chainsaw 2K",
+                        "owner_fighter_id": "sonny_sawjer",
+                        "grip_socket": "Socket_Hand_R",
+                        "holster_socket": "Socket_Back",
+                        "draw_mode": "always_held",
+                        "impact_class": "heavy",
+                        "reach_meters": 1.12,
+                        "hitbox_extents": [0.22, 0.24, 1.15],
+                        "physics": {
+                            "mass_kg": 4.2,
+                            "friction": 0.65,
+                            "bounce": 0.18,
+                            "linear_damp": 0.2,
+                            "angular_damp": 0.3,
+                            "disarm_impulse": 6.0,
+                        },
+                    }
+                ),
+            },
+        )
+
         valid_cases = [
             ("valid_visual", visual_zip),
             ("valid_core", core_zip),
@@ -1773,6 +2021,8 @@ def run_self_test(project_root: Path) -> int:
             ("valid_3d_fighter", forge_fighter_zip),
             ("valid_3d_weapon", forge_weapon_zip),
             ("valid_3d_arena_prop", forge_prop_zip),
+            ("valid_3d_fighter_2026_2k", forge_fighter_2026_zip),
+            ("valid_3d_weapon_2026_4k", forge_weapon_2026_zip),
         ]
         for label, zpath in valid_cases:
             res = validate_bundle(zpath, project_root)
@@ -1946,6 +2196,41 @@ def run_self_test(project_root: Path) -> int:
                     f"apply OK ({len(written)} files -> {expected_dir}/)"
                     if apply_ok
                     else f"APPLY CHECK FAILED (rc={rc}, written={written})"
+                )
+            elif passed and label == "valid_3d_weapon_2026_4k":
+                mock_root = test_dir / "mock_3d_weapon_2026_project"
+                mock_root.mkdir(parents=True, exist_ok=True)
+                rc = main(
+                    [
+                        "--bundle",
+                        str(forge_weapon_2026_zip),
+                        "--apply",
+                        "--project-root",
+                        str(mock_root),
+                    ]
+                )
+                expected_dir = "assets/studio_3d/weapons/chainsaw_2k"
+                catalog_file = mock_root / WEAPONS_CATALOG_REL
+                catalog_ok = False
+                if catalog_file.is_file():
+                    cat = json.loads(catalog_file.read_text(encoding="utf-8"))
+                    w_entry = cat.get("weapons", {}).get("chainsaw_2k")
+                    phys = w_entry.get("physics", {}) if isinstance(w_entry, dict) else {}
+                    catalog_ok = (
+                        isinstance(w_entry, dict)
+                        and w_entry.get("reach_m") == 1.12
+                        and phys.get("mass") == 4.2
+                        and phys.get("collider_size") == [0.22, 0.24, 1.15]
+                        and w_entry.get("glb_path") == f"res://{expected_dir}/chainsaw_2k.glb"
+                        and w_entry.get("weapon_spec_path") == f"res://{expected_dir}/weapon_spec.json"
+                        and w_entry.get("meta_path") == f"res://{expected_dir}/asset_meta.json"
+                        and w_entry.get("spec_path") == f"res://{expected_dir}/weapon_spec.json"
+                    )
+                passed = rc == 0 and catalog_ok
+                detail = (
+                    f"apply OK (4096x4096 PBR, 4000 tris, catalog synced -> {WEAPONS_CATALOG_REL})"
+                    if passed
+                    else f"APPLY CHECK FAILED (rc={rc}, catalog_ok={catalog_ok})"
                 )
             else:
                 detail = (
@@ -2389,6 +2674,214 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        hostile_3d_fighter_tris_low = test_dir / "hostile_3d_fighter_tris_low.zip"
+        _write_zip(
+            hostile_3d_fighter_tris_low,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "low_tris",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["low_tris.glb", "asset_meta.json"],
+                    }
+                ),
+                "low_tris.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "low_tris",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "triangle_count": 500,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_fighter_tris_high = test_dir / "hostile_3d_fighter_tris_high.zip"
+        _write_zip(
+            hostile_3d_fighter_tris_high,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "high_tris",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["high_tris.glb", "asset_meta.json"],
+                    }
+                ),
+                "high_tris.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "high_tris",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "tris": 50000,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_weapon_tris_high = test_dir / "hostile_3d_weapon_tris_high.zip"
+        _write_zip(
+            hostile_3d_weapon_tris_high,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "heavy_tris_wep",
+                        "asset_type": "weapon",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["heavy_tris_wep.glb", "asset_meta.json", "weapon_spec.json"],
+                    }
+                ),
+                "heavy_tris_wep.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "heavy_tris_wep",
+                        "asset_type": "weapon",
+                        "grip_origin": [0.0, 0.0, 0.0],
+                        "triangle_count": 12000,
+                        "markers": ["VFX_Base", "VFX_Tip"],
+                    }
+                ),
+                "weapon_spec.json": _json_bytes(
+                    {
+                        "weapon_id": "heavy_tris_wep",
+                        "display_name": "Heavy Tris Weapon",
+                        "owner_fighter_id": "sonny_sawjer",
+                        "grip_socket": "Socket_Hand_R",
+                        "holster_socket": "Socket_Back",
+                        "draw_mode": "always_held",
+                        "impact_class": "heavy",
+                        "hitbox_extents": [0.2, 0.2, 1.0],
+                        "mass_kg": 3.0,
+                        "friction": 0.5,
+                        "bounce": 0.1,
+                        "linear_damp": 0.1,
+                        "angular_damp": 0.1,
+                        "disarm_impulse": 5.0,
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_retro_tex_2026 = test_dir / "hostile_3d_retro_tex_2026.zip"
+        _write_zip(
+            hostile_3d_retro_tex_2026,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "retro_2026",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "pbr_standard": PBR_STANDARD_2026_2K,
+                        "files": ["retro_2026.glb", "retro_2026_albedo.png", "asset_meta.json"],
+                    }
+                ),
+                "retro_2026.glb": _make_synthetic_glb(),
+                "retro_2026_albedo.png": png_512,
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "retro_2026",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "pbr_standard": PBR_STANDARD_2026_2K,
+                        "triangle_count": 15000,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_non_square_tex_2026 = test_dir / "hostile_3d_non_square_tex_2026.zip"
+        _write_zip(
+            hostile_3d_non_square_tex_2026,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "nonsq_2026",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "texture_resolution": 2048,
+                        "files": ["nonsq_2026.glb", "nonsq_2026_albedo.png", "asset_meta.json"],
+                    }
+                ),
+                "nonsq_2026.glb": _make_synthetic_glb(),
+                "nonsq_2026_albedo.png": png_2048x1024,
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "nonsq_2026",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "triangle_count": 15000,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_multi_skin = test_dir / "hostile_3d_multi_skin.zip"
+        _write_zip(
+            hostile_3d_multi_skin,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "multi_skin",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["multi_skin.glb", "asset_meta.json"],
+                    }
+                ),
+                "multi_skin.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "multi_skin",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "skin_count": 2,
+                        "triangle_count": 15000,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
         hostile_cases = [
             ("hostile_glb", hostile_glb, "3DForge"),
             ("hostile_nan", hostile_nan, "NaN"),
@@ -2406,6 +2899,12 @@ def run_self_test(project_root: Path) -> int:
             ("hostile_3d_arena_prop_spawn_radius", hostile_3d_prop_radius, "2.4"),
             ("hostile_3d_fighter_fused_weapon", hostile_3d_fused_weapon, "fused weapon"),
             ("hostile_3d_gd_inject", hostile_3d_gd, ".gd"),
+            ("hostile_3d_fighter_tris_low", hostile_3d_fighter_tris_low, "[8000, 25000]"),
+            ("hostile_3d_fighter_tris_high", hostile_3d_fighter_tris_high, "[8000, 25000]"),
+            ("hostile_3d_weapon_tris_high", hostile_3d_weapon_tris_high, "[2000, 8000]"),
+            ("hostile_3d_retro_tex_2026", hostile_3d_retro_tex_2026, "1024x1024"),
+            ("hostile_3d_non_square_tex_2026", hostile_3d_non_square_tex_2026, "square"),
+            ("hostile_3d_multi_skin", hostile_3d_multi_skin, "skin_count"),
         ]
         for label, zpath, expected_hint in hostile_cases:
             res = validate_bundle(zpath, project_root)
@@ -2464,7 +2963,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run synthetic self-test suite (7 valid + 16 hostile bundles) and clean up.",
+        help="Run synthetic self-test suite (9 valid + 22 hostile bundles) and clean up.",
     )
     parser.add_argument(
         "--project-root",

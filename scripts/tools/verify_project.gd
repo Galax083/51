@@ -2046,6 +2046,101 @@ func _ready() -> void:
 		a065_ds_node.call("close_all")
 	_check(a065_snap_ok, "Alpha 0.6.5: trigger_repro_snapshot ok=true e JSON creato su disco (poi ripulito)")
 
+	# === ALPHA 0.6.7: STUDIO 3D LOTTO 1 2K (7 FIGHTER + 3 ARMI LIVELLO 2) ===
+	print("=== ALPHA 0.6.7: STUDIO 3D LOTTO 1 2K ===")
+	var a067_legacy_chars: Array[String] = ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer"]
+	var a067_legacy_weps: Array[String] = ["chainsaw_sawjer", "bone_blade", "occult_grimoire", "brass_knuckles", "plasma_pistol"]
+	var a067_legacy_ok: bool = true
+	for lcid: String in a067_legacy_chars:
+		if not ResourceLoader.exists("res://assets/models/characters/%s.glb" % lcid):
+			printerr("  [A067] Fallback legacy mancante: characters/%s.glb" % lcid)
+			a067_legacy_ok = false
+	for lwid: String in a067_legacy_weps:
+		if not ResourceLoader.exists("res://assets/models/weapons/%s.glb" % lwid):
+			printerr("  [A067] Fallback legacy mancante: weapons/%s.glb" % lwid)
+			a067_legacy_ok = false
+	_check(a067_legacy_ok, "Alpha 0.6.7: Asset fallback legacy in res://assets/models/ intatti")
+
+	var a067_studio_active: bool = DirAccess.dir_exists_absolute("res://assets/studio_3d/fighters")
+	if not a067_studio_active:
+		print("  [INFO] Alpha 0.6.7: res://assets/studio_3d/fighters assente; check Lotto 1 2K in attesa dell'import studio")
+	else:
+		var a067_req_sockets: Array[String] = ["Socket_Hand_R", "Socket_Hand_L", "Socket_Back", "Socket_Hip_R", "Socket_Hip_L"]
+		var a067_fighters: Array[String] = ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]
+		for fid_67: String in a067_fighters:
+			var fdir: String = "res://assets/studio_3d/fighters/%s/" % fid_67
+			var fglb: String = fdir + "%s.glb" % fid_67
+			var fmeta_path: String = fdir + "asset_meta.json"
+			var fmeta: Dictionary = StudioOverridesLoader.load_json_safe(fmeta_path)
+			var ftex_ok: bool = true
+			for role: String in ["albedo", "normal_gl", "orm"]:
+				var tpath: String = fdir + "%s_%s.png" % [fid_67, role]
+				var tsz: Vector2i = _read_png_ihdr_size(tpath)
+				if tsz.x < 2048 or tsz.y < 2048:
+					printerr("  [A067] Texture fighter %s/%s invalida: %s" % [fid_67, role, str(tsz)])
+					ftex_ok = false
+			var fsock_ok: bool = true
+			for sn: String in a067_req_sockets:
+				if not _has_named_entry(fmeta.get("sockets", []), sn):
+					fsock_ok = false
+			var ftris: int = int(fmeta.get("triangle_count", fmeta.get("tris", -1)))
+			var fmin_y: float = float(fmeta.get("min_y", 999.0))
+			var fskin_cnt: int = int(fmeta.get("skin_count", -1))
+			var fmeta_ok: bool = (
+				not fmeta.is_empty()
+				and fsock_ok
+				and absf(fmin_y) <= 0.01
+				and fskin_cnt == 1
+				and ftris >= 8000 and ftris <= 25000
+			)
+			var frig_67: Node3D = CharacterModelBuilder.build_character(fid_67)
+			var fsrc_ok: bool = frig_67 != null and bool(frig_67.get_meta("studio_3d_source", false))
+			if frig_67 != null:
+				frig_67.free()
+			_check(
+				ResourceLoader.exists(fglb) and ftex_ok and fmeta_ok and fsrc_ok,
+				"Alpha 0.6.7: Studio 3D fighter %s (glb/2K/meta/tris=%d/skin=%d/src=%s)" % [fid_67, ftris, fskin_cnt, str(fsrc_ok)]
+			)
+
+		var a067_weapons: Array[String] = ["chainsaw_sawjer", "bone_claws_awakened", "goat_skull_totem"]
+		for wid_67: String in a067_weapons:
+			var wdir: String = "res://assets/studio_3d/weapons/%s/" % wid_67
+			var wglb: String = wdir + "%s.glb" % wid_67
+			var wmeta_path: String = wdir + "asset_meta.json"
+			var wspec_path: String = wdir + "weapon_spec.json"
+			var wmeta: Dictionary = StudioOverridesLoader.load_json_safe(wmeta_path)
+			var wspec: Dictionary = StudioOverridesLoader.load_json_safe(wspec_path)
+			var wtex_ok: bool = true
+			for role: String in ["albedo", "normal_gl", "orm"]:
+				var tpath_pref: String = wdir + "%s_%s.png" % [wid_67, role]
+				var tpath_alt: String = wdir + "%s.png" % role
+				var tsz: Vector2i = _read_png_ihdr_size(tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt)
+				if tsz.x < 2048 or tsz.y < 2048:
+					printerr("  [A067] Texture arma %s/%s invalida: %s" % [wid_67, role, str(tsz)])
+					wtex_ok = false
+			var grip_var: Variant = wmeta.get("grip_origin", [])
+			var grip_ok: bool = false
+			if grip_var is Array and (grip_var as Array).size() == 3:
+				var ga: Array = grip_var as Array
+				grip_ok = absf(float(ga[0])) <= 0.001 and absf(float(ga[1])) <= 0.001 and absf(float(ga[2])) <= 0.001
+			var markers_ok: bool = _has_named_entry(wmeta.get("markers", []), "VFX_Base") and _has_named_entry(wmeta.get("markers", []), "VFX_Tip")
+			var wtris: int = int(wmeta.get("triangle_count", wmeta.get("tris", -1)))
+			var wmeta_ok: bool = (
+				not wmeta.is_empty()
+				and not wspec.is_empty()
+				and grip_ok
+				and markers_ok
+				and wtris >= 2000 and wtris <= 8000
+			)
+			var wa_67: WeaponActor = WeaponActor.new()
+			wa_67.setup(wid_67)
+			var wa_ok: bool = not wa_67.using_fallback_mesh
+			wa_67.free()
+			_check(
+				ResourceLoader.exists(wglb) and wtex_ok and wmeta_ok and wa_ok,
+				"Alpha 0.6.7: Studio 3D arma %s (glb/2K/spec/tris=%d/grip=%s/markers=%s/no_fb=%s)" % [wid_67, wtris, str(grip_ok), str(markers_ok), str(wa_ok)]
+			)
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)
@@ -2094,6 +2189,34 @@ func _restore_active_profile_cfg(had_cfg: bool, prev_content: String) -> void:
 			f.close()
 	elif FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.ACTIVE_PROFILE_CFG_PATH))
+
+func _read_png_ihdr_size(path: String) -> Vector2i:
+	if not FileAccess.file_exists(path):
+		return Vector2i(-1, -1)
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return Vector2i(-1, -1)
+	var hdr: PackedByteArray = f.get_buffer(24)
+	f.close()
+	if hdr.size() < 24:
+		return Vector2i(-1, -1)
+	if hdr[0] != 0x89 or hdr[1] != 0x50 or hdr[2] != 0x4E or hdr[3] != 0x47 or hdr[4] != 0x0D or hdr[5] != 0x0A or hdr[6] != 0x1A or hdr[7] != 0x0A:
+		return Vector2i(-1, -1)
+	if hdr[12] != 0x49 or hdr[13] != 0x48 or hdr[14] != 0x44 or hdr[15] != 0x52:
+		return Vector2i(-1, -1)
+	var w: int = (int(hdr[16]) << 24) | (int(hdr[17]) << 16) | (int(hdr[18]) << 8) | int(hdr[19])
+	var h: int = (int(hdr[20]) << 24) | (int(hdr[21]) << 16) | (int(hdr[22]) << 8) | int(hdr[23])
+	return Vector2i(w, h)
+
+func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
+	if not (arr_var is Array):
+		return false
+	for item: Variant in (arr_var as Array):
+		if item is String and str(item) == target_name:
+			return true
+		if item is Dictionary and str((item as Dictionary).get("name", "")) == target_name:
+			return true
+	return false
 
 func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void:
 	var dir := DirAccess.open(path)

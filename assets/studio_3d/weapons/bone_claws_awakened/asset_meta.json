@@ -1,0 +1,63 @@
+{
+  "asset_id": "bone_claws_awakened",
+  "display_name": "Artigli d’Osso Risvegliati",
+  "asset_type": "weapon",
+  "coord_system": "Y-Up, -Z Forward",
+  "unit_scale": "1 unit = 1 meter",
+  "normal_format": "OpenGL +Y",
+  "orm_channels": "R=AO, G=Roughness, B=Metallic",
+  "triangle_count": 4060,
+  "texture_resolution": 2048,
+  "flat_shading": false,
+  "bounds_meters": {
+    "min": [
+      -0.0892,
+      -0.0855,
+      -0.6386
+    ],
+    "max": [
+      0.0892,
+      0.0855,
+      0.09
+    ],
+    "size": [
+      0.1784,
+      0.171,
+      0.7286
+    ]
+  },
+  "min_y": -0.0855,
+  "sockets": [],
+  "markers": [
+    {
+      "name": "grip_origin",
+      "local_position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "VFX_Base",
+      "local_position": [
+        0,
+        0.025,
+        -0.1
+      ]
+    },
+    {
+      "name": "VFX_Tip",
+      "local_position": [
+        0,
+        0.06,
+        -0.64
+      ]
+    }
+  ],
+  "generated_at": "2026-12-27T02:28:57.860Z",
+  "grip_origin": [
+    0,
+    0,
+    0
+  ]
+}

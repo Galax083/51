@@ -1,0 +1,30 @@
+{
+  "weapon_id": "bone_claws_awakened",
+  "display_name": "Artigli d’Osso Risvegliati",
+  "owner_fighter_id": "sansqlv_awakened",
+  "grip_socket": "Socket_Hand_R",
+  "holster_socket": "Socket_Back",
+  "draw_mode": "always_held",
+  "impact_class": "blade",
+  "vfx_trail_color": "#EAE6DF",
+  "reach_meters": 0.64,
+  "hitbox_shape": "box",
+  "hitbox_extents": [
+    0.18,
+    0.12,
+    0.54
+  ],
+  "hitbox_offset": [
+    0,
+    0.03,
+    -0.36
+  ],
+  "physics": {
+    "mass_kg": 1.35,
+    "friction": 0.64,
+    "bounce": 0.22,
+    "linear_damp": 0.1,
+    "angular_damp": 0.16,
+    "disarm_impulse": 6.8
+  }
+}

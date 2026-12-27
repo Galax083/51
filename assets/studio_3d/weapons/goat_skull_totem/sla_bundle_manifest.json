@@ -1,0 +1,22 @@
+{
+  "source_app": "SIAG-3D-Asset-Forge",
+  "project": "The Slaughter~out!?",
+  "target_engine": "Godot 4.8 Forward+ PBR",
+  "asset_id": "goat_skull_totem",
+  "asset_type": "weapon",
+  "coord_system": "Y-Up, -Z Forward",
+  "normal_format": "OpenGL +Y",
+  "orm_format": "R=AO, G=Roughness, B=Metallic",
+  "import_tool": "tools/import_studio_bundle.py",
+  "files": [
+    "models/goat_skull_totem.glb",
+    "textures/goat_skull_totem_albedo.png",
+    "textures/goat_skull_totem_normal_gl.png",
+    "textures/goat_skull_totem_orm.png",
+    "asset_meta.json",
+    "weapon_spec.json",
+    "sla_bundle_manifest.json"
+  ],
+  "engine_target": "Godot 4.8",
+  "created_at": "2026-12-27T02:29:00.775Z"
+}

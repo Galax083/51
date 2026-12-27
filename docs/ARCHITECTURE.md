@@ -3,7 +3,7 @@
 ## 1. Panoramica & Stack
 
 - **Engine:** Godot 4.8 (`Forward Plus`, PBR)
-- **Versione progetto:** `Alpha 0.6.5` (`project.godot`)
+- **Versione progetto:** `Alpha 0.6.7` (`project.godot`)
 - **Risoluzione base:** `1280×720` (`canvas_items`, aspect `expand`)
 - **Convenzioni spaziali 3D:** `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`
 - **Pipeline 3D esclusiva:** `SIAG-3D-Asset-Forge` (`C:\SLA_Studio\SIAG-3D-Asset-Forge`) — normali OpenGL (`+Y` up), texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`), sidecar `asset_meta.json` / `weapon_spec.json` obbligatorio per ogni asset esportato (`C:\3DForge` è `DEPRECATED (freeze / read-only fallback)`).
@@ -114,3 +114,11 @@
 - **SLA Debug Suite Completa:** Autoload `DebugSuite` (`scripts/debug/DebugSuite.gd`), `scenes/debug/DebugOverlay.tscn`, `DebugGizmos3D.gd`, `RuntimeWatchdog.gd`, `ReproSnapshotExporter.gd`.
   - Hook non distruttivi su `TimeScaleManager.gd`, `EventBus.gd` e `DevOverlay.gd`.
   - Hotkey `F3`/`F4`/`F5`/`F6`/`F7`/`F9`, **default OFF al boot**, dump in `tmp/debug_dumps/`.
+
+---
+
+## 8. Pipeline Reference-to-3D 2026 (`Alpha 0.6.7`)
+
+- **Pipeline Dual-Mode (Stylized PBR 2K):** `SIAG-3D-Asset-Forge` (`https://github.com/Galax083/SIAG-3D-Asset-Forge`, commit `e5d703b`) produce asset 2K con texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`) e normal map OpenGL (`+Y` up), importati tramite `tools/import_studio_bundle.py`.
+- **Switch prioritario non distruttivo:** risoluzione automatica `res://assets/studio_3d/` → fallback `res://assets/models/` senza rimuovere gli asset legacy ancora referenziati.
+- **Bridge `Skeleton3D`:** sincronizzazione proxy `Skeleton3D` e socket standard tra `CharacterModelBuilder.gd` e `WeaponActor.gd`.

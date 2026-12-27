@@ -1,7 +1,7 @@
-# Visual Reference Bible — The Slaughter~out!? (`Alpha 0.6.3`)
+# Visual Reference Bible — The Slaughter~out!? (`Alpha 0.6.7`)
 
 - **Schema Version:** `1`
-- **Milestone:** `Alpha 0.6.3`
+- **Milestone:** `Alpha 0.6.7`
 - **Target Apps:** `SIAG-3D-Asset-Forge`, `SIAG-Scene-Analyzer`
 - **Fonti Canoniche:** 15 immagini di riferimento scaricate in sola lettura in `tmp/drive_refs/` da Google Drive.
 
@@ -28,13 +28,15 @@
 ## 2. Direzione Artistica & Estetica
 
 ### 2.1 Stile 3D (`SIAG-3D-Asset-Forge`)
-- **Estetica:** *Low/Mid-Poly PS1–PS2 Streetwear*
-- **Budget poligonale:** `300–1400` tris target per fighter
-- **Texture:** `128x128`–`256x256` crisp / pixel-aligned
+- **Estetica:** *2026 Stylized PBR 2K Streetwear*
+- **Pipeline:** `SIAG-3D-Asset-Forge Reference-to-3D 2026 Dual-Mode (Approved Pack 2K -> Auto-Batch CLI -> Offline Deterministic Fallback)`
+- **Budget poligonale fighter:** `8000–25000` tris (default `15000`)
+- **Budget poligonale armi separate:** `2000–8000` tris (default `4000`)
+- **Texture:** `2048x2048` default (opzioni: `1024x1024`, `2048x2048`, `4096x4096`), filtro `mipmap_anisotropic_modern`
 - **Normal Map:** `OpenGL +Y`
 - **Materiali PBR impacchettati (ORM):** `R = AO`, `G = Roughness`, `B = Metallic`
 - **Proporzioni:** compatte, testa `~1:4` rispetto al corpo
-- **Rig & Socket:** rig segmentato con 5 socket standard:
+- **Rig & Socket:** `1 SkinnedMesh + 1 Skin (16 rig bones + 5 standard sockets, colliderMode: none)` con 5 socket standard:
   - `Socket_Hand_R`
   - `Socket_Hand_L`
   - `Socket_Back`

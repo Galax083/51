@@ -1,0 +1,63 @@
+{
+  "asset_id": "goat_skull_totem",
+  "display_name": "Totem Teschio di Capra",
+  "asset_type": "weapon",
+  "coord_system": "Y-Up, -Z Forward",
+  "unit_scale": "1 unit = 1 meter",
+  "normal_format": "OpenGL +Y",
+  "orm_channels": "R=AO, G=Roughness, B=Metallic",
+  "triangle_count": 4116,
+  "texture_resolution": 2048,
+  "flat_shading": false,
+  "bounds_meters": {
+    "min": [
+      -0.2847,
+      -0.1148,
+      -0.93
+    ],
+    "max": [
+      0.2847,
+      0.3599,
+      0.108
+    ],
+    "size": [
+      0.5694,
+      0.4747,
+      1.038
+    ]
+  },
+  "min_y": -0.1148,
+  "sockets": [],
+  "markers": [
+    {
+      "name": "grip_origin",
+      "local_position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "VFX_Base",
+      "local_position": [
+        0,
+        0,
+        -0.22
+      ]
+    },
+    {
+      "name": "VFX_Tip",
+      "local_position": [
+        0,
+        0.03,
+        -0.92
+      ]
+    }
+  ],
+  "generated_at": "2026-12-27T02:29:00.775Z",
+  "grip_origin": [
+    0,
+    0,
+    0
+  ]
+}

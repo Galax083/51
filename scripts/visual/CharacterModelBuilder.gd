@@ -10,7 +10,16 @@ const CHAR_GLB_DIR := "res://assets/models/characters/"
 const WEAPON_GLB_DIR := "res://assets/models/weapons/"
 const PROP_GLB_DIR := "res://assets/models/props/"
 const ACCESSORY_GLB_DIR := "res://assets/models/accessories/"
+const STUDIO_FIGHTERS_DIR := "res://assets/studio_3d/fighters/"
+const STUDIO_WEAPONS_DIR := "res://assets/studio_3d/weapons/"
 const OUTLINE_SHADER_PATH := "res://shaders/stylized_outline.gdshader"
+const STANDARD_SOCKETS: Array[String] = [
+	"Socket_Hand_R",
+	"Socket_Hand_L",
+	"Socket_Back",
+	"Socket_Hip_R",
+	"Socket_Hip_L",
+]
 
 static var _outline_material: ShaderMaterial = null
 static var _glb_cache: Dictionary = {}
@@ -387,6 +396,16 @@ static func _strip_blocking_colliders(node: Node) -> void:
 static func attach_via_bone_or_socket(rig: Node3D, socket_name: String, bone_candidates: Array[String], child: Node3D) -> Node3D:
 	if rig == null or child == null:
 		return null
+	var alias_sock_name: String = ""
+	if socket_name == "RightWeaponSocket":
+		alias_sock_name = "Socket_Hand_R"
+	elif socket_name == "LeftWeaponSocket":
+		alias_sock_name = "Socket_Hand_L"
+	if not alias_sock_name.is_empty():
+		var alias_sock: Node3D = rig.find_child(alias_sock_name, true, false) as Node3D
+		if alias_sock != null:
+			alias_sock.add_child(child)
+			return alias_sock
 	var skel := _find_skeleton(rig)
 	if skel != null:
 		for bone_cand in bone_candidates:
@@ -407,9 +426,9 @@ static func attach_via_bone_or_socket(rig: Node3D, socket_name: String, bone_can
 static func _bone_candidates_for_socket(socket_name: String) -> Array[String]:
 	match socket_name:
 		"RightWeaponSocket":
-			return ["RightHand", "hand.R", "mixamorig:RightHand"]
+			return ["RightHand", "Hand_R", "hand.R", "mixamorig:RightHand"]
 		"LeftWeaponSocket":
-			return ["LeftHand", "hand.L", "mixamorig:LeftHand"]
+			return ["LeftHand", "Hand_L", "hand.L", "mixamorig:LeftHand"]
 		"FloatingSocket_R":
 			return ["Spine2", "Chest", "UpperChest"]
 		_:
@@ -772,27 +791,252 @@ static func _clear_owner_matching(node: Node, target_owner: Node) -> void:
 	for child: Node in node.get_children():
 		_clear_owner_matching(child, target_owner)
 
+static func _is_missing_legacy_joints(rig: Node3D) -> bool:
+	for jname: String in ["HeadPivot", "LeftArm", "RightArm", "LeftForearm", "RightForearm", "LeftLeg", "RightLeg", "LeftShin", "RightShin"]:
+		if rig.find_child(jname, true, false) == null:
+			return true
+	return false
+
+static func _ensure_proxy_joint(rig: Node3D, parent: Node3D, node_name: String, skel: Skeleton3D, bone_name: String, fallback_pos: Vector3) -> Node3D:
+	var existing: Node = rig.find_child(node_name, true, false)
+	if existing is Node3D and not (existing is BoneAttachment3D):
+		return existing as Node3D
+	var proxy: Node3D = Node3D.new()
+	proxy.name = node_name
+	var b_idx: int = skel.find_bone(bone_name) if skel != null and not bone_name.is_empty() else -1
+	if b_idx >= 0:
+		proxy.position = skel.get_bone_rest(b_idx).origin
+	else:
+		proxy.position = fallback_pos
+	parent.add_child(proxy)
+	return proxy
+
+static func _ensure_studio_rig_proxies(rig: Node3D, skel: Skeleton3D) -> Dictionary:
+	var body_pivot: Node3D = rig.find_child("BodyPivot", true, false) as Node3D
+	if body_pivot == null:
+		body_pivot = Node3D.new()
+		body_pivot.name = "BodyPivot"
+		var existing_children: Array[Node] = rig.get_children()
+		for child: Node in existing_children:
+			_clear_owner_matching(child, rig)
+			rig.remove_child(child)
+			body_pivot.add_child(child)
+		rig.add_child(body_pivot)
+
+	var pelvis_p: Node3D = _ensure_proxy_joint(rig, body_pivot, "PelvisProxy", skel, "Pelvis", Vector3(0.0, 0.86, 0.0))
+	var torso_p: Node3D = _ensure_proxy_joint(rig, pelvis_p, "TorsoProxy", skel, "Torso", Vector3(0.0, 0.33, 0.0))
+	var head_p: Node3D = _ensure_proxy_joint(rig, torso_p, "HeadPivot", skel, "Head", Vector3(0.0, 0.38, 0.0))
+
+	var l_arm_p: Node3D = _ensure_proxy_joint(rig, torso_p, "LeftArm", skel, "UpperArm_L", Vector3(-0.30, 0.10, 0.0))
+	var l_fa_p: Node3D = _ensure_proxy_joint(rig, l_arm_p, "LeftForearm", skel, "Forearm_L", Vector3(-0.03, -0.24, -0.015))
+	var l_hand_p: Node3D = _ensure_proxy_joint(rig, l_fa_p, "LeftHand", skel, "Hand_L", Vector3(-0.02, -0.23, -0.01))
+
+	var r_arm_p: Node3D = _ensure_proxy_joint(rig, torso_p, "RightArm", skel, "UpperArm_R", Vector3(0.30, 0.10, 0.0))
+	var r_fa_p: Node3D = _ensure_proxy_joint(rig, r_arm_p, "RightForearm", skel, "Forearm_R", Vector3(0.03, -0.24, -0.015))
+	var r_hand_p: Node3D = _ensure_proxy_joint(rig, r_fa_p, "RightHand", skel, "Hand_R", Vector3(0.02, -0.23, -0.01))
+
+	var l_leg_p: Node3D = _ensure_proxy_joint(rig, pelvis_p, "LeftLeg", skel, "Thigh_L", Vector3(-0.12, -0.13, 0.0))
+	var l_shin_p: Node3D = _ensure_proxy_joint(rig, l_leg_p, "LeftShin", skel, "Shin_L", Vector3(0.0, -0.30, 0.01))
+	var r_leg_p: Node3D = _ensure_proxy_joint(rig, pelvis_p, "RightLeg", skel, "Thigh_R", Vector3(0.12, -0.13, 0.0))
+	var r_shin_p: Node3D = _ensure_proxy_joint(rig, r_leg_p, "RightShin", skel, "Shin_R", Vector3(0.0, -0.30, 0.01))
+
+	var float_r_p: Node3D = rig.find_child("FloatingSocket_R", true, false) as Node3D
+	if float_r_p == null:
+		float_r_p = Node3D.new()
+		float_r_p.name = "FloatingSocket_R"
+		float_r_p.position = Vector3(0.48, 1.24, -0.24)
+		body_pivot.add_child(float_r_p)
+
+	var socket_specs: Array[Dictionary] = [
+		{"name": "Socket_Hand_R", "parent": r_hand_p, "pos": Vector3(0.02, -0.02, -0.06)},
+		{"name": "Socket_Hand_L", "parent": l_hand_p, "pos": Vector3(-0.02, -0.02, -0.06)},
+		{"name": "Socket_Back", "parent": torso_p, "pos": Vector3(0.0, 0.08, 0.20)},
+		{"name": "Socket_Hip_R", "parent": pelvis_p, "pos": Vector3(0.22, 0.0, 0.02)},
+		{"name": "Socket_Hip_L", "parent": pelvis_p, "pos": Vector3(-0.22, 0.0, 0.02)},
+	]
+	for spec: Dictionary in socket_specs:
+		var sname: String = spec["name"] as String
+		if rig.find_child(sname, true, false) == null:
+			var marker: Marker3D = Marker3D.new()
+			marker.name = sname
+			marker.position = spec["pos"] as Vector3
+			(spec["parent"] as Node3D).add_child(marker)
+
+	var proxy_joints: Dictionary = {
+		"torso": torso_p,
+		"head": head_p,
+		"l_arm": l_arm_p,
+		"l_fa": l_fa_p,
+		"l_hand": l_hand_p,
+		"r_arm": r_arm_p,
+		"r_fa": r_fa_p,
+		"r_hand": r_hand_p,
+		"l_leg": l_leg_p,
+		"l_shin": l_shin_p,
+		"r_leg": r_leg_p,
+		"r_shin": r_shin_p,
+	}
+
+	var bone_name_map: Dictionary = {
+		"torso": "Torso",
+		"head": "Head",
+		"l_arm": "UpperArm_L",
+		"l_fa": "Forearm_L",
+		"l_hand": "Hand_L",
+		"r_arm": "UpperArm_R",
+		"r_fa": "Forearm_R",
+		"r_hand": "Hand_R",
+		"l_leg": "Thigh_L",
+		"l_shin": "Shin_L",
+		"r_leg": "Thigh_R",
+		"r_shin": "Shin_R",
+	}
+
+	var bone_map: Dictionary = {}
+	var sync_nodes: Array[Node3D] = []
+	var sync_bones: PackedInt32Array = PackedInt32Array()
+	var sync_rests: Array[Quaternion] = []
+
+	for jkey_var: Variant in bone_name_map.keys():
+		var jkey: String = jkey_var as String
+		var bname: String = bone_name_map[jkey] as String
+		var b_idx: int = skel.find_bone(bname) if skel != null else -1
+		if b_idx >= 0:
+			bone_map[jkey] = b_idx
+			sync_nodes.append(proxy_joints[jkey] as Node3D)
+			sync_bones.append(b_idx)
+			sync_rests.append(skel.get_bone_rest(b_idx).basis.get_rotation_quaternion())
+
+	if skel != null:
+		rig.set_meta("studio_skeleton", skel)
+		rig.set_meta("studio_bone_map", bone_map)
+	return {
+		"proxies": proxy_joints,
+		"studio_skeleton": skel,
+		"studio_sync_nodes": sync_nodes,
+		"studio_sync_bones": sync_bones,
+		"studio_sync_rests": sync_rests,
+	}
+
+static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
+	if not j.has("studio_skeleton"):
+		return
+	var skel: Skeleton3D = j["studio_skeleton"] as Skeleton3D
+	if skel == null or not is_instance_valid(skel):
+		return
+	var sync_nodes: Array[Node3D] = j["studio_sync_nodes"]
+	var sync_bones: PackedInt32Array = j["studio_sync_bones"]
+	var sync_rests: Array[Quaternion] = j["studio_sync_rests"]
+	var count: int = mini(sync_nodes.size(), mini(sync_bones.size(), sync_rests.size()))
+	for i: int in range(count):
+		var joint_node: Node3D = sync_nodes[i]
+		var bone_idx: int = sync_bones[i]
+		if joint_node != null and bone_idx >= 0:
+			var rest_rot: Quaternion = sync_rests[i]
+			skel.set_bone_pose_rotation(bone_idx, rest_rot * Quaternion.from_euler(joint_node.rotation))
+	skel.force_update_all_bone_transforms()
+
+static func _ensure_standard_sockets(rig: Node3D) -> void:
+	var anchor: Node3D = rig.find_child("BodyPivot", true, false) as Node3D
+	if anchor == null:
+		anchor = rig
+	var default_offsets: Dictionary = {
+		"Socket_Hand_R": Vector3(0.32, 0.05, -0.25),
+		"Socket_Hand_L": Vector3(-0.32, 0.05, -0.25),
+		"Socket_Back": Vector3(0.0, 0.25, 0.22),
+		"Socket_Hip_R": Vector3(0.24, -0.05, 0.05),
+		"Socket_Hip_L": Vector3(-0.24, -0.05, 0.05),
+	}
+	for sock_name: String in STANDARD_SOCKETS:
+		if rig.find_child(sock_name, true, false) == null:
+			var marker: Marker3D = Marker3D.new()
+			marker.name = sock_name
+			marker.position = default_offsets.get(sock_name, Vector3.ZERO) as Vector3
+			anchor.add_child(marker)
+
+static func _load_studio_texture(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path):
+		return null
+	var res: Resource = load(path)
+	if res is Texture2D:
+		return res as Texture2D
+	return null
+
+static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
+	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")
+	var normal_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
+	var orm_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_orm.png")
+	var ext_mat: StandardMaterial3D = null
+	var has_ext_tex: bool = albedo_tex != null or normal_tex != null or orm_tex != null
+
+	var meshes: Array[Node] = rig.find_children("*", "MeshInstance3D", true, false)
+	for node: Node in meshes:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var surf_count: int = mi.mesh.get_surface_count()
+		for s: int in range(surf_count):
+			var cur_mat: Material = mi.get_active_material(s)
+			var has_2k_albedo: bool = false
+			if cur_mat is BaseMaterial3D:
+				var bm: BaseMaterial3D = cur_mat as BaseMaterial3D
+				if bm.albedo_texture != null and bm.albedo_texture.get_width() >= 2048:
+					has_2k_albedo = true
+					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			if not has_2k_albedo and has_ext_tex:
+				if ext_mat == null:
+					ext_mat = StandardMaterial3D.new()
+					ext_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					if albedo_tex != null:
+						ext_mat.albedo_texture = albedo_tex
+					if normal_tex != null:
+						ext_mat.normal_enabled = true
+						ext_mat.normal_texture = normal_tex
+					if orm_tex != null:
+						ext_mat.ao_enabled = true
+						ext_mat.ao_texture = orm_tex
+						ext_mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+						ext_mat.roughness_texture = orm_tex
+						ext_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+						ext_mat.metallic_texture = orm_tex
+						ext_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+				mi.set_surface_override_material(s, ext_mat)
+
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
-	if char_id == "sansqlv_awakened":
-		var awakened_rig := build_character("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
-		awakened_rig.name = "Rig_sansqlv_awakened"
-		return awakened_rig
+	var clean_id: String = char_id.to_lower()
+	var studio_dir: String = STUDIO_FIGHTERS_DIR + clean_id + "/"
+	var studio_glb_path: String = studio_dir + clean_id + ".glb"
+	var is_studio_3d: bool = false
+	var ps: PackedScene = null
+	if ResourceLoader.exists(studio_glb_path):
+		ps = _load_packed(studio_glb_path)
+		if ps != null:
+			is_studio_3d = true
 
-	if char_id == "nastysean" and ResourceLoader.exists(CHAR_GLB_DIR + "nastysean_streetwear.glb"):
-		return _build_streetwear_nastysean(form_id)
+	if not is_studio_3d:
+		if char_id == "sansqlv_awakened":
+			var awakened_rig := build_character("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
+			awakened_rig.name = "Rig_sansqlv_awakened"
+			return awakened_rig
 
-	var model_id: String = "nastysean" if char_id == "dazz" else char_id
-	if model_id == "mokujin" and ResourceLoader.exists(CHAR_GLB_DIR + "mokujin_stage2.glb"):
-		model_id = "mokujin_stage2"
-	var ps: PackedScene = _load_packed(CHAR_GLB_DIR + model_id + ".glb")
-	if ps == null and model_id == "mokujin_stage2":
-		ps = _load_packed(CHAR_GLB_DIR + "mokujin.glb")
+		if char_id == "nastysean" and ResourceLoader.exists(CHAR_GLB_DIR + "nastysean_streetwear.glb"):
+			return _build_streetwear_nastysean(form_id)
+
+		var model_id: String = "nastysean" if char_id == "dazz" else char_id
+		if model_id == "mokujin" and ResourceLoader.exists(CHAR_GLB_DIR + "mokujin_stage2.glb"):
+			model_id = "mokujin_stage2"
+		ps = _load_packed(CHAR_GLB_DIR + model_id + ".glb")
+		if ps == null and model_id == "mokujin_stage2":
+			ps = _load_packed(CHAR_GLB_DIR + "mokujin.glb")
+
 	var rig: Node3D
 	if ps != null:
 		rig = ps.instantiate() as Node3D
 	else:
 		rig = Node3D.new()
 		rig.name = "Fallback_" + char_id
+		is_studio_3d = false
 
 	rig.name = "Rig_" + char_id
 	if rig.find_child("BodyPivot", true, false) == null:
@@ -804,11 +1048,22 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 			rig.remove_child(child)
 			body_pivot.add_child(child)
 		rig.add_child(body_pivot)
+
 	var prof := GameDatabase.get_fighter_profile(char_id)
 	var rim_col: Color = prof.get("accent_color", Color("#66ff9e"))
 
 	var pbr_mats: Array[ShaderMaterial] = []
-	_upgrade_materials(rig, rim_col, 0.38, pbr_mats, true)
+	var studio_skel: Skeleton3D = _find_skeleton(rig)
+	var studio_proxy_data: Dictionary = {}
+	if is_studio_3d or (studio_skel != null and _is_missing_legacy_joints(rig)):
+		studio_proxy_data = _ensure_studio_rig_proxies(rig, studio_skel)
+	if is_studio_3d:
+		_ensure_standard_sockets(rig)
+		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id)
+		rig.set_meta("studio_3d_source", true)
+		rig.set_meta("studio_3d_path", studio_glb_path)
+	else:
+		_upgrade_materials(rig, rim_col, 0.38, pbr_mats, true)
 	attach_character_weapons(rig, char_id, form_id, pbr_mats)
 	_apply_form_visuals(rig, char_id, form_id, pbr_mats)
 
@@ -864,21 +1119,32 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var chest_maw := rig.find_child("ChestMaw", true, false) as Node3D
 	var bone_spikes := rig.find_child("BoneSpikes", true, false) as Node3D
 
+	var w_sock_r: Node3D = rig.find_child("RightWeaponSocket", true, false) as Node3D
+	if w_sock_r == null:
+		w_sock_r = rig.find_child("Socket_Hand_R", true, false) as Node3D
+	var w_sock_l: Node3D = rig.find_child("LeftWeaponSocket", true, false) as Node3D
+	if w_sock_l == null:
+		w_sock_l = rig.find_child("Socket_Hand_L", true, false) as Node3D
+	var studio_proxies: Dictionary = studio_proxy_data.get("proxies", {}) as Dictionary
+
 	var joints := {
 		"body": rig.find_child("BodyPivot", true, false) as Node3D,
+		"torso": studio_proxies.get("torso", null) as Node3D,
 		"head": rig.find_child("HeadPivot", true, false) as Node3D,
 		"l_arm": rig.find_child("LeftArm", true, false) as Node3D,
 		"r_arm": rig.find_child("RightArm", true, false) as Node3D,
 		"l_fa": rig.find_child("LeftForearm", true, false) as Node3D,
 		"r_fa": rig.find_child("RightForearm", true, false) as Node3D,
+		"l_hand": studio_proxies.get("l_hand", null) as Node3D,
+		"r_hand": studio_proxies.get("r_hand", null) as Node3D,
 		"l_leg": rig.find_child("LeftLeg", true, false) as Node3D,
 		"r_leg": rig.find_child("RightLeg", true, false) as Node3D,
 		"l_shin": rig.find_child("LeftShin", true, false) as Node3D,
 		"r_shin": rig.find_child("RightShin", true, false) as Node3D,
 		"cape": rig.find_child("CapePivot", true, false) as Node3D,
 		"float_r": rig.find_child("FloatingSocket_R", true, false) as Node3D,
-		"w_sock_r": rig.find_child("RightWeaponSocket", true, false) as Node3D,
-		"w_sock_l": rig.find_child("LeftWeaponSocket", true, false) as Node3D,
+		"w_sock_r": w_sock_r,
+		"w_sock_l": w_sock_l,
 		"brow_l": brow_l,
 		"brow_r": brow_r,
 		"eye_l": eye_l,
@@ -1096,9 +1362,16 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		else:
 			rig.add_child(chains)
 		joints["occult_chains_module"] = chains
-	elif char_id == "nastysean":
+	elif char_id == "nastysean" and not is_studio_3d:
 		_apply_nastysean_reference_look(rig, joints)
 
+	if not studio_proxy_data.is_empty() and studio_proxy_data.get("studio_skeleton") != null:
+		joints["studio_skeleton"] = studio_proxy_data["studio_skeleton"]
+		joints["studio_sync_nodes"] = studio_proxy_data["studio_sync_nodes"]
+		joints["studio_sync_bones"] = studio_proxy_data["studio_sync_bones"]
+		joints["studio_sync_rests"] = studio_proxy_data["studio_sync_rests"]
+
+	rig.set_meta("body_pivot", joints.get("body"))
 	rig.set_meta("joints", joints)
 	rig.set_meta("pbr_mats", pbr_mats)
 	rig.set_meta("char_id", char_id)
@@ -2188,6 +2461,8 @@ static func animate_rig(
 		wheat.rotation.z = sin(time_sec * wheat_freq) * 0.08
 
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, wind, hit, delta)
+	if rig.has_meta("studio_skeleton"):
+		_sync_studio_skeleton_from_proxy(j)
 
 static func _animate_dynamic_weapons(
 	j: Dictionary,

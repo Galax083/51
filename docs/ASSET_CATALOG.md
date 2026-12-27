@@ -15,7 +15,26 @@ L'unica pipeline autorizzata per creare, validare o rigenerare modelli `.glb` è
 
 ---
 
-## 2. Monitor Diegetici Veo (`Alpha 0.6.3`)
+## 2. Lotto 1 Canonico 2026 Stylized PBR 2K (`res://assets/studio_3d/`)
+
+Tutti gli asset del Lotto 1 sono esportati da `SIAG-3D-Asset-Forge` (`e5d703b`) con texture **`2048x2048` ORM / OpenGL `+Y`**.
+
+| Asset ID | Categoria | Percorso `.glb` | Tris | Peso | Texture |
+| :--- | :--- | :--- | ---: | ---: | :--- |
+| `nastysean` | `fighter` | `res://assets/studio_3d/fighters/nastysean.glb` | 15.144 | 4.67 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `sonny_sawjer` | `fighter` | `res://assets/studio_3d/fighters/sonny_sawjer.glb` | 15.144 | 4.62 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `sansqlv` | `fighter` | `res://assets/studio_3d/fighters/sansqlv.glb` | 14.792 | 4.43 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `sansqlv_awakened` | `fighter` | `res://assets/studio_3d/fighters/sansqlv_awakened.glb` | 15.116 | 3.24 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `aledez` | `fighter` | `res://assets/studio_3d/fighters/aledez.glb` | 15.174 | 4.86 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `dazz` | `fighter` | `res://assets/studio_3d/fighters/dazz.glb` | 14.886 | 3.37 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `manuelito` | `fighter` | `res://assets/studio_3d/fighters/manuelito.glb` | 15.272 | 3.87 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `chainsaw_sawjer` | `weapon` (Lv.2) | `res://assets/studio_3d/weapons/chainsaw_sawjer.glb` | 3.966 | 2.85 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `bone_claws_awakened` | `weapon` (Lv.2) | `res://assets/studio_3d/weapons/bone_claws_awakened.glb` | 4.060 | 3.04 MB | `2048x2048` ORM/OpenGL `+Y` |
+| `goat_skull_totem` | `weapon` (Lv.2) | `res://assets/studio_3d/weapons/goat_skull_totem.glb` | 4.116 | 4.10 MB | `2048x2048` ORM/OpenGL `+Y` |
+
+---
+
+## 3. Monitor Diegetici Veo (`Alpha 0.6.3`)
 
 - **Scena riutilizzabile:** `res://scenes/props/DiegeticVideoMonitor.tscn` (integrata su Hub 3D, Top Secret Bunker File e Antico Torneo Shadow Slug).
 - **Media:** `res://assets/video/monitors/*.ogv` (Theora muto `640×360@24fps`, validati/convertiti tramite `tools/inspect_video_loop.py`).

@@ -1,6 +1,8 @@
-**The Slaughter~out!? — Alpha 0.6.6 (`alpha-0.6.6`)**
+**The Slaughter~out!? — Alpha 0.6.7 (`alpha-0.6.7`)**
 
-- **Notifiche Release Telegram su Topic:** `tools/release_sync.py` supporta ora la pubblicazione automatica su topic Telegram in parallelo a Discord (`--telegram` e `--all`), con gestione del limite di 4096 caratteri e configurazione runtime temporanea rimossa al termine.
-- **Protezione Segreti Drive:** `TelegramUpdateConfig.txt` è marcato come `BLOCKED` in `tools/drive_sync_analyzer.py` (mai scaricato né sincronizzato in locale) con test dedicato in `--self-test`.
-- **Fix Compilatore `SLA_MASTER_BIBLE`:** ordinamento semver dei tag Git `alpha-*`, parsing pulito della tabella `DELTA_QUEUE.md` (Sez. 5.2), elenco di `TelegramUpdateConfig.txt` in Sez. 1.4 e calcolo dinamico della prossima milestone verso `Alpha 0.7`.
-- **Prossimo step:** `Alpha 0.7`.
+- **Reference-to-3D 2026 Dual-Mode in `SIAG-3D-Asset-Forge`:** introdotta la nuova pipeline Stylized PBR 2K (`e5d703b` su `Galax083/SIAG-3D-Asset-Forge`) con validazione automatica e texture ORM / normali OpenGL `+Y`.
+- **Web App Turnaround Studio 2K:** nuovo workflow per generare e validare turnaround e asset 2K pronti per Godot 4.8 Forward+.
+- **Lotto 1 Canonico 2026 Stylized PBR 2K:** rigenerati e importati in `res://assets/studio_3d/` i 7 fighter (`nastysean`, `sonny_sawjer`, `sansqlv`, `sansqlv_awakened`, `aledez`, `dazz`, `manuelito`) e le 3 armi separate Livello 2 (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`), tutti a `2048x2048`.
+- **Switch Prioritario & Sync `Skeleton3D`:** caricamento prioritario `res://assets/studio_3d/` con fallback protetto su `res://assets/models/` e sincronizzazione proxy `Skeleton3D` tra `CharacterModelBuilder.gd` e `WeaponActor.gd`.
+- **QA Vulkan Forward+ 100% PASS:** `SIAG-3D-Asset-Forge` (`tsc`, `vite build`, `self-test` 4/4, `validation.test.ts` 6/6), `import_studio_bundle.py` (31/31), `verify_project.gd` (0 errori / 0 orfani / 0 ObjectDB leaked), `--suite full`, `--debug-hud --debug-gizmos` e `--suite scene-capture` (21 PNG).
+- **Prossimo step:** `Alpha 0.7` — Lotto 2 prop/arene 2K e consolidamento.

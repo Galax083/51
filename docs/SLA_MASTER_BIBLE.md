@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T01:56:07Z` |
+| **Ultimo Build** | `2026-12-27T02:40:36Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
-| **Milestone Chiusa** | `Alpha 0.6.6` (ultimo tag: `alpha-0.6.5`) |
+| **Milestone Chiusa** | `Alpha 0.6.7` (ultimo tag: `alpha-0.6.6`) |
 | **Prossima Milestone** | **`Alpha 0.7`** — Prossima milestone principale |
-| **HEAD `C:\SLA`** | `081285b` (`main` · `DIRTY`) |
+| **HEAD `C:\SLA`** | `e59f64d` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -98,7 +98,7 @@
 | `10` | `arena_10_slot` | Batch A/B canonico (`ArenaBuilder`) |
 
 ### 2.4 Direzione Artistica PS1–PS2 / Dreamcore / Bureau Dossier
-- **Stile 3D:** `Low/Mid-Poly PS1-PS2 Streetwear` · target **300–1400 tris** · texture **`128x128, 256x256`** crisp/pixel-aligned · proporzioni compatte `~1:4`.
+- **Stile 3D:** `2026 Stylized PBR 2K Streetwear` · target **300–1400 tris** · texture **`128x128, 256x256`** crisp/pixel-aligned · proporzioni compatte `~1:4`.
 - **Convenzioni PBR Godot 4.8:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter.
 - **Temi Ambientali:** `Dreamcore / Twin Peaks` · `Bureau Dossier CLASSIFIED` · `CRT Phosphor Terminal / Dark Glass Industrial`.
 
@@ -127,8 +127,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `081285b` · branch `main` · tag `alpha-0.6.5` · stato `DIRTY`.
-- **Ultimo Commit:** `feat(weapons,debug): Alpha 0.6.5 Level 2 separated weapons, SLA Debug Suite and Drive root Maste`.
+- **Git `C:\SLA`:** commit `e59f64d` · branch `main` · tag `alpha-0.6.6` · stato `DIRTY`.
+- **Ultimo Commit:** `feat(tooling,release): Alpha 0.6.6 Telegram topic notifications, BLOCKED secret guard and SLA_MA`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -154,7 +154,7 @@
 ### 3.3 Percorsi Runtime & Inventario Asset
 | Percorso | Ruolo | Conteggio Locale |
 | :--- | :--- | :--- |
-| `res://assets/studio_3d/` | Destinazione esclusiva asset `SIAG-3D-Asset-Forge` (`fighters/`, `weapons/`, `props/`, `arenas/`) | `0` `.glb` |
+| `res://assets/studio_3d/` | Destinazione esclusiva asset `SIAG-3D-Asset-Forge` (`fighters/`, `weapons/`, `props/`, `arenas/`) | `10` `.glb` |
 | `res://data/studio_overrides/` | Override non distruttivi JSON + `weapons_catalog.json` | `weapons_catalog`: `SI` |
 | `res://assets/models/` | Asset legacy `3DForge` / pre-`3DForge` (read-only fallback, non cancellare) | `59` `.glb` / `21` `.blueprint.json` |
 | `res://assets/video/monitors/` | Loop `.ogv` Theora muti per `DiegeticVideoMonitor.tscn` | `0` `.ogv` |
@@ -190,7 +190,7 @@
 | **`SIAG-Core-World-Architect`** | `https://github.com/vhluche-commits/SIAG-Core-World-Architect` | `main` @ `c867604` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `moveset_balance.json`, `accessories_balance.json`, `utility_ai_profiles.json`, `BALANCE_DELTA.md` | `.json`, `.md` |
 | **`SLIAG-Audio-Lab`** | `https://github.com/manzuweek-web/SLIAG-Audio-Lab` | `main` @ `e392646` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `audio_mapping.json` | `.wav`, `.json`, `.md` |
 | **`SIAG-Scene-Analyzer`** | `https://github.com/manzuweek-web/SIAG-Scene-Analyzer` | `main` @ `e05a071` | `CLEAN` | `read-only-visual-audit` | `sla_bundle_manifest.json`, `scene_audit_report.json`, `SCENE_FIX_BACKLOG.md` | `.json`, `.md` |
-| **`SIAG-3D-Asset-Forge`** | `https://github.com/manzuweek-web/SIAG-3D-Asset-Forge` | `main` @ `0515677` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
+| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `e5d703b` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
 
 ### 4.2 Contratto di Scambio Bundle & Estensioni Vietate
 - **Manifest Obbligatorio:** ogni pacchetto importato include `sla_bundle_manifest.json` (`project_name`, `target_engine: Godot 4.8`, `source_app`).
@@ -234,12 +234,15 @@
 | `LEGACY_ARCHIVE` | `14` |
 
 ### 5.2 Riepilogo `DELTA_QUEUE.md` & Target SIAG
-- **Stato:** presente (`175` righe estratte).
-- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `105`, `Core-World`: `70`.
+- **Stato:** presente (`177` righe estratte).
+- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `107`, `Core-World`: `70`.
 | Voce Delta | Target SIAG | Stato |
 | :--- | :--- | :--- |
+| 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
+| 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/📍 ARENA 0 | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 | SLA_MASTER_BIBLE | `Core-World` | `NEW (METADATA_ONLY)` |
 | TelegramUpdateConfig.txt | `Core-World` | `NEW (SKIPPED_BLOCKED)` |
+| 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu | `3D-Asset-Forge` | `MODIFIED (METADATA_ONLY)` |
 | AI_SYNC_BRIDGE.md | `Core-World` | `MODIFIED (METADATA_ONLY)` |
 | 📋 Info & Panoramica Generale | `Core-World` | `MODIFIED (METADATA_ONLY)` |
 | ~ TOP SECRET BUNKER FILE (database personaggi)/08 Se la Sals ~l’alchimis | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
@@ -247,9 +250,6 @@
 | ~ TOP SECRET BUNKER FILE (database personaggi)/10 Fireman ~Il fuochista  | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
 | ~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
 | ~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
-| 01 ~Nuovo Mondo | `Core-World` | `UNCHANGED (FOLDER)` |
-| 01 ~Nuovo Mondo/📋 Info & Panoramica (Nuovo Mondo) | `Core-World` | `UNCHANGED (SKIPPED_FROZEN)` |
-| 02 Story Mode | `Core-World` | `UNCHANGED (FOLDER)` |
 
 ### 5.3 Stato Fonti Locali Indicizzate
 | Sorgente | Presente | Note |
@@ -273,7 +273,7 @@
 - **[GAP QA]** Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.
 
 ### 5.5 Prossima Milestone — `Alpha 0.7` (Prossima milestone principale)
-- **Obiettivo:** avviare il ciclo **`Alpha 0.7`** sul core stabilizzato post-`Alpha 0.6.6` (catalogo armi Livello 2: integrato (`3` armi)).
+- **Obiettivo:** avviare il ciclo **`Alpha 0.7`** sul core stabilizzato post-`Alpha 0.6.7` (catalogo armi Livello 2: integrato (`3` armi)).
 - **Priorità Pipeline:** nuovi asset `.glb` PBR/ORM da `SIAG-3D-Asset-Forge`, bundle dati SIAG via `tools/import_studio_bundle.py` e audit `SIAG-Scene-Analyzer`.
 - **Gate QA Chiusura:** `verify_project.tscn` (0 orfani, 0 errori), `LiveQaRunner` (`gameplay`, `ui` `1080p`/`1200p`, `scene-capture`), `release_sync.py --master-bible`.
 - **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica GDScript/Python; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).

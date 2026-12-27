@@ -1,8 +1,14 @@
 # HANDOFF — The Slaughter~out!? (`Galax083/51`)
 
 ## Versione Chiusa
-- **Milestone:** `Alpha 0.6.6` (`tag: alpha-0.6.6`)
-- **Focus:** **"Notifica Release Telegram su Topic, Protezione Segreti & Fix Compilatore SLA_MASTER_BIBLE"**.
+- **Milestone:** `Alpha 0.6.7` (`tag: alpha-0.6.7`)
+- **Focus:** **"Pipeline Reference-to-3D 2026 Dual-Mode (Stylized PBR 2K), Lotto 1 Canonico & Sync `Skeleton3D`"**.
+
+## Riepilogo Alpha 0.6.7
+- **`SIAG-3D-Asset-Forge` @ `e5d703b`:** repo privato `Galax083/SIAG-3D-Asset-Forge` con pipeline Reference-to-3D 2026 Dual-Mode (Stylized PBR 2K) e Web App Turnaround Studio 2K.
+- **Lotto 1 2K importato in `res://assets/studio_3d/`:** 7 fighter + 3 armi separate Livello 2 (`2048x2048` ORM/OpenGL `+Y`).
+- **Switch prioritario & bridge `Skeleton3D`:** `res://assets/studio_3d/` → fallback protetto `res://assets/models/` con sync proxy `Skeleton3D` in `CharacterModelBuilder.gd` e `WeaponActor.gd`.
+- **QA Vulkan Forward+:** `tsc`, `vite build`, `self-test` `4/4`, `validation.test.ts` `6/6`, `import_studio_bundle.py` `31/31`, `verify_project.gd` `0` errori / `0` orfani / `0` ObjectDB leaked, `--suite full`, `--debug-hud --debug-gizmos` e `scene-capture` (`21` PNG) **PASS**.
 
 ## Riepilogo Alpha 0.6.6
 - **Notifica release Telegram su topic:** integrata in `tools/release_sync.py` (`--telegram` e `--all`), segreto runtime temporaneo `TelegramUpdateConfig.txt` rimosso in `finally`, token mai loggato e gestione limite 4096 caratteri.
@@ -32,4 +38,4 @@
 - [DRIVE_INDEX.md](DRIVE_INDEX.md)
 
 ## Prossimo Step
-- **`Alpha 0.7 [NEON + SUBAGENTI]`** — Prossima milestone principale.
+- **`Alpha 0.7 [NEON + SUBAGENTI]`** — Lotto 2 prop/arene 2K e consolidamento.

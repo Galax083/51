@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T01:56:07Z",
+  "generated_at": "2026-12-27T02:40:36Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
     "engine": "Godot 4.8 Forward+",
-    "closed_milestone": "Alpha 0.6.6",
+    "closed_milestone": "Alpha 0.6.7",
     "next_milestone": "Alpha 0.7",
     "handoff_next_milestone": "Alpha 0.7",
     "sla_git": {
@@ -13,9 +13,9 @@
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "081285b",
-      "last_tag": "alpha-0.6.5",
-      "last_subject": "feat(weapons,debug): Alpha 0.6.5 Level 2 separated weapons, SLA Debug Suite and Drive root Master Bible sync",
+      "commit": "e59f64d",
+      "last_tag": "alpha-0.6.6",
+      "last_subject": "feat(tooling,release): Alpha 0.6.6 Telegram topic notifications, BLOCKED secret guard and SLA_MASTER_BIBLE compiler fixes",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
     },
@@ -85,16 +85,24 @@
     ],
     "accessories_count": 21,
     "style_3d": {
-      "label": "Low/Mid-Poly PS1-PS2 Streetwear",
-      "tris_target_range": [
-        300,
-        1400
+      "label": "2026 Stylized PBR 2K Streetwear",
+      "fighter_tris_range": [
+        8000,
+        25000
       ],
-      "texture_resolution": [
-        "128x128",
-        "256x256"
+      "fighter_tris_default": 15000,
+      "weapon_tris_range": [
+        2000,
+        8000
       ],
-      "texture_filtering": "crisp/pixel-aligned",
+      "weapon_tris_default": 4000,
+      "texture_resolution_default": "2048x2048",
+      "texture_resolution_options": [
+        "1024x1024",
+        "2048x2048",
+        "4096x4096"
+      ],
+      "texture_filtering": "mipmap_anisotropic_modern",
       "normal_map_convention": "OpenGL +Y",
       "orm_packing": {
         "R": "AO",
@@ -102,7 +110,8 @@
         "B": "Metallic"
       },
       "proportions": "compact head ~1:4 body",
-      "rig": "segmented",
+      "rig": "1 SkinnedMesh + 1 Skin (16 rig bones + 5 standard sockets, colliderMode: none)",
+      "pipeline": "SIAG-3D-Asset-Forge Reference-to-3D 2026 Dual-Mode (Approved Pack 2K -> Auto-Batch CLI -> Offline Deterministic Fallback)",
       "standard_sockets": [
         "Socket_Hand_R",
         "Socket_Hand_L",
@@ -390,7 +399,7 @@
     "counts": {
       "legacy_glb": 59,
       "legacy_blueprints": 21,
-      "studio_3d_glb": 0,
+      "studio_3d_glb": 10,
       "veo_ogv_monitors": 0,
       "fighter_tres": 7
     },
@@ -561,11 +570,11 @@
       },
       {
         "id": "SIAG-3D-Asset-Forge",
-        "url": "https://github.com/manzuweek-web/SIAG-3D-Asset-Forge",
-        "origin_url": "https://github.com/manzuweek-web/SIAG-3D-Asset-Forge.git",
+        "url": "https://github.com/Galax083/SIAG-3D-Asset-Forge",
+        "origin_url": "https://github.com/Galax083/SIAG-3D-Asset-Forge.git",
         "folder": "SIAG-3D-Asset-Forge",
         "branch": "main",
-        "commit": "0515677",
+        "commit": "e5d703b",
         "status": "CLEAN",
         "scope": "3d-asset-forge",
         "expected_outputs": [
@@ -610,6 +619,16 @@
       "present": true,
       "entries": [
         {
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/📍 ARENA 0",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
           "item": "SLA_MASTER_BIBLE",
           "target_siag": "Core-World",
           "status": "NEW (METADATA_ONLY)"
@@ -618,6 +637,11 @@
           "item": "TelegramUpdateConfig.txt",
           "target_siag": "Core-World",
           "status": "NEW (SKIPPED_BLOCKED)"
+        },
+        {
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu",
+          "target_siag": "3D-Asset-Forge",
+          "status": "MODIFIED (METADATA_ONLY)"
         },
         {
           "item": "AI_SYNC_BRIDGE.md",
@@ -693,28 +717,13 @@
           "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219395260.jpg",
           "target_siag": "Core-World",
           "status": "UNCHANGED (METADATA_ONLY)"
-        },
-        {
-          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219546076.jpg",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (METADATA_ONLY)"
-        },
-        {
-          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219703469.jpg",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (METADATA_ONLY)"
-        },
-        {
-          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219870773.jpg",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (METADATA_ONLY)"
         }
       ],
       "target_counts": {
-        "3D-Asset-Forge": 105,
+        "3D-Asset-Forge": 107,
         "Core-World": 70
       },
-      "total_rows": 175,
+      "total_rows": 177,
       "note": "Estratto da tmp/drive_mirror/DELTA_QUEUE.md."
     },
     "knowledge_audit": {
