@@ -2238,6 +2238,24 @@ func _ready() -> void:
 		"Alpha 0.6.8: HubPlayerController.ensure_camera_active() e SlugBunkerHub.ensure_camera_active() OK (pl=%s hub=%s)" % [str(a068_pl_cam_ok), str(a068_hub_cam_ok)]
 	)
 
+	# === ALPHA 0.6.9: VERSION STATE ===
+	var a069_vs_path: String = "res://docs/version_state.json"
+	var a069_vs_ok: bool = false
+	var a069_vs_ver: String = ""
+	if FileAccess.file_exists(a069_vs_path):
+		var a069_vs_dict: Dictionary = StudioOverridesLoader.load_json_safe(a069_vs_path)
+		if not a069_vs_dict.is_empty():
+			var a069_raw_ver: Variant = a069_vs_dict.get("current_version", "")
+			if a069_raw_ver is String:
+				a069_vs_ver = (a069_raw_ver as String).strip_edges()
+				var a069_re: RegEx = RegEx.new()
+				if a069_re.compile("^\\d+\\.\\d+(?:\\.\\d+)?$") == OK:
+					a069_vs_ok = a069_re.search(a069_vs_ver) != null
+	_check(
+		a069_vs_ok,
+		"Alpha 0.6.9: docs/version_state.json valido (current_version='%s')" % a069_vs_ver
+	)
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

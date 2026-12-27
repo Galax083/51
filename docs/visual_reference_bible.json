@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "milestone": "Alpha 0.6.7",
+  "milestone": "Alpha 0.6.9",
   "project": "The Slaughter~out!?",
   "target_apps": [
     "SIAG-3D-Asset-Forge",
@@ -21,7 +21,15 @@
     "tmp/drive_refs/07_Manuelito_Front.jpg",
     "tmp/drive_refs/07_Manuelito_Modello3D.jpg",
     "tmp/drive_refs/Schizzo_Schermata_Iniziale.jpg",
-    "tmp/drive_refs/Antico_Torneo_Ref.jpg"
+    "tmp/drive_refs/Antico_Torneo_Ref.jpg",
+    "tmp/drive_refs/alpha_069/02_sonny_sawjer_ref.jpg",
+    "tmp/drive_refs/alpha_069/03_sansqlv_ref.jpg",
+    "tmp/drive_refs/alpha_069/04_sansqlv_awakened_ref.jpg",
+    "tmp/drive_refs/alpha_069/05_aledez_ref.jpg",
+    "tmp/drive_refs/alpha_069/06_dazz_ref.jpg",
+    "tmp/drive_refs/alpha_069/07_manuelito_ref.jpg",
+    "tmp/drive_refs/alpha_069/arena02_waiting_room_blueprint.jpg",
+    "tmp/drive_refs/alpha_069/arena02_waiting_room_panoramica.jpg"
   ],
   "art_direction": {
     "style_3d": {
@@ -86,6 +94,14 @@
       "bone_white": "#EAE6DF",
       "demon_red": "#FF2424",
       "royal_blue": "#2648A8"
+    },
+    "arena02_waiting_room": {
+      "night_sky": "#101726",
+      "dark_grass": "#233A22",
+      "dirt_ground": "#4C3E2E",
+      "warm_beige_sofa": "#C7A675",
+      "warm_worklight": "#FFE2A8",
+      "weathered_brick": "#7D4E3D"
     }
   },
   "fighters": [
@@ -109,18 +125,23 @@
       "id": "sonny_sawjer",
       "name": "02 Sonny Sawjer",
       "dossier_code": "17120031570",
-      "silhouette": "alter-ego of Nastysean with identical streetwear silhouette and glowing blood-red eyes (#FF1E1E)",
-      "streetwear": "white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange accents",
+      "drive_file_id": "1GBgTLMu5T6Emeing0QZg6o46YJeuSyZd",
+      "local_ref_path": "tmp/drive_refs/alpha_069/02_sonny_sawjer_ref.jpg",
+      "silhouette": "4-view turnaround (Front / 3/4 / Side / Rear); alter-ego of Nastysean with identical streetwear silhouette, glowing blood-red eyes on black sclera (#FF1E1E), fierce grin",
+      "streetwear": "white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange laces/flames",
       "palette_hex": ["#FF1E1E", "#FF6A00", "#E85D04", "#EAEAEA", "#C8CDD4", "#141414"],
       "accessories": [
-        "backward black snapback with orange visor (#FF6A00)",
-        "glowing blood-red eyes (#FF1E1E)",
-        "silver Cuban chain and bracelet (#C8CDD4)"
+        "backward black snapback with orange visor (#FF6A00) and white graffiti",
+        "golden wheat stalk in mouth",
+        "red eyes on black sclera (#FF1E1E)",
+        "fierce grin",
+        "silver chain and bracelet (#C8CDD4)"
       ],
       "separated_weapon_spec": {
         "weapon_id": "chainsaw_sawjer",
-        "description": "bloodstained orange/steel chainsaw",
+        "description": "bloodstained orange chainsaw seen in left hand in ref; always generated separately and attached to Socket_Hand_L/Socket_Hand_R while fighter is generated unarmed with empty open hands",
         "grip_socket": "Socket_Hand_R",
+        "alt_grip_socket": "Socket_Hand_L",
         "holster_socket": "Socket_Back",
         "draw_mode": "always_held",
         "impact_class": "blade",
@@ -131,11 +152,13 @@
       "id": "sansqlv",
       "name": "03 SansQlv",
       "dossier_code": "29040073754",
-      "silhouette": "compact hooded fighter with raised hood, grunge jeans, black sneakers",
-      "streetwear": "charcoal/black hoodie (#1C1C1E) with hood up, grunge blue jeans (#2D3A4B), black sneakers (#151517)",
+      "drive_file_id": "1b5vdiLGXmqnVALdWjYcp0ok40674IRSY",
+      "local_ref_path": "tmp/drive_refs/alpha_069/03_sansqlv_ref.jpg",
+      "silhouette": "4-view turnaround; compact hooded fighter with raised black hood, dark washed blue-grey baggy jeans, black sneakers, unarmed",
+      "streetwear": "black hoodie with raised hood (#1C1C1E), dark washed blue-grey baggy jeans (#2D3A4B), black sneakers (#151517)",
       "palette_hex": ["#1C1C1E", "#2D3A4B", "#151517", "#EAEAEA"],
       "accessories": [
-        "black fringe under hood",
+        "short straight black hair on forehead",
         "scowling white eyes"
       ],
       "separated_weapon_spec": null
@@ -144,17 +167,21 @@
       "id": "sansqlv_awakened",
       "name": "04 SansQlv (Risvegliato)",
       "dossier_code": "29040073757",
-      "silhouette": "black hoodie and dark jeans with right half-skull white bone face and 6 dorsal bone spines",
-      "streetwear": "black hoodie (#1C1C1E), dark jeans (#2D3A4B), black sneakers (#151517)",
+      "drive_file_id": "1XKWc5Cd_Arr76GlQ1AJiwwJIZpKBs07f",
+      "local_ref_path": "tmp/drive_refs/alpha_069/04_sansqlv_awakened_ref.jpg",
+      "silhouette": "4-view turnaround; same black hoodie and dark baggy jeans with white-laced/soled black sneakers; left half of face transformed into white bone skull with glowing white pupil, skeletal left hand, large segmented bone wings/blades on back",
+      "streetwear": "black hoodie (#1C1C1E), dark baggy jeans (#2D3A4B), black sneakers with white laces/sole (#151517)",
       "palette_hex": ["#EAE6DF", "#1C1C1E", "#2D3A4B", "#151517"],
       "accessories": [
-        "right half-face white bone skull (#EAE6DF)",
-        "6 dorsal bone spines mounted on Socket_Back"
+        "left half-face white bone skull (#EAE6DF) with glowing white pupil",
+        "skeletal left hand",
+        "large segmented bone wings/blades on back"
       ],
       "separated_weapon_spec": {
         "weapon_id": "bone_claws_awakened",
-        "description": "twin white bone claws/blades",
+        "description": "segmented bone claws/blades managed separately via Socket_Back / Socket_Hand_L",
         "grip_socket": "Socket_Hand_R",
+        "alt_grip_socket": "Socket_Hand_L",
         "holster_socket": "Socket_Back",
         "draw_mode": "always_held",
         "impact_class": "blade",
@@ -165,14 +192,17 @@
       "id": "aledez",
       "name": "05 Aledez",
       "dossier_code": "16070030333",
-      "silhouette": "agile streetwear brawler in tank top and baggy denim jeans",
-      "streetwear": "white tank top with 'ALEDEZ' print (#F2F2F2), baggy blue denim jeans (#3B587A), chunky black/white sneakers",
+      "drive_file_id": "1JSrxo9afOR0InyGA0BRjEUsF3zBC7kun",
+      "local_ref_path": "tmp/drive_refs/alpha_069/05_aledez_ref.jpg",
+      "silhouette": "4-view turnaround; agile streetwear brawler in tank top and baggy medium light-blue denim jeans, unarmed",
+      "streetwear": "white tank top with 'ALEDEZ' text on chest (#F2F2F2), medium light-blue baggy jeans (#3B587A), chunky black-and-white sneakers",
       "palette_hex": ["#6B4423", "#F2F2F2", "#3B587A", "#C8CDD4", "#111111", "#FFFFFF"],
       "accessories": [
-        "messy brown hair (#6B4423)",
-        "8-bit pixel 'Deal With It' glasses (#111111/#FFFFFF)",
-        "earring",
-        "silver Cuban chain and bracelet (#C8CDD4)"
+        "medium brown hair with middle part (#6B4423)",
+        "black pixelated sunglasses (#111111/#FFFFFF)",
+        "big smile",
+        "hoop earrings",
+        "thick silver chain, bracelet and watch (#C8CDD4)"
       ],
       "separated_weapon_spec": null
     },
@@ -180,16 +210,19 @@
       "id": "dazz",
       "name": "06 DazZ",
       "dossier_code": "16070060666",
-      "silhouette": "demonic alter-ego of Aledez with large curved black horns, black smoke aura, clawed hands",
-      "streetwear": "white tank top (#F2F2F2), baggy blue denim jeans (#3B587A), black/white sneakers",
+      "drive_file_id": "1D14XeGmQ1_-XZR2J23julPFmCJxJ1PJb",
+      "local_ref_path": "tmp/drive_refs/alpha_069/06_dazz_ref.jpg",
+      "note": "Image carries the erroneous text label 'ALEDEZ', but is the canonical DazZ reference.",
+      "silhouette": "4-view turnaround; demonic alter-ego of Aledez with charred dark skin, black smoke aura around shoulders/arms, large curved black horns, spiky black hair, dark claws",
+      "streetwear": "white tank top (#F2F2F2), light-blue baggy jeans (#3B587A), chunky black-and-white sneakers",
       "palette_hex": ["#1A171C", "#FF2424", "#4A1820", "#F2F2F2", "#3B587A", "#C8CDD4"],
       "accessories": [
-        "dark skin",
+        "charred dark skin with black smoke aura around shoulders/arms",
         "large curved black horns (#1A171C)",
-        "fiery red eyes and jagged grin (#FF2424)",
-        "black smoke aura",
-        "dark burgundy clawed hands (#4A1820)",
-        "silver Cuban chain"
+        "spiky black hair",
+        "incandescent neon-red eyes and toothed mouth (#FF2424)",
+        "silver chain and bracelet",
+        "dark claws (#4A1820)"
       ],
       "separated_weapon_spec": {
         "weapon_id": null,
@@ -201,17 +234,20 @@
       "id": "manuelito",
       "name": "07 Manuelito El Cabron",
       "dossier_code": "08050097132",
-      "silhouette": "tattered hooded dark olive-brown trench coat with chest/hip chains, black cargos, royal blue sneakers",
-      "streetwear": "tattered dark green-brown hooded trench coat (#2F3329), black t-shirt, studded belt, black cargo pants (#1B1C20), royal blue sneakers with white toe cap (#2648A8)",
+      "drive_file_id": "1QmS_ILc3vot9j3NDIykYuZrGEdoLdmts",
+      "local_ref_path": "tmp/drive_refs/alpha_069/07_manuelito_ref.jpg",
+      "silhouette": "4-view turnaround; long tattered black overcoat with lowered hood and chest chain, black cargo pants with studded belt and chains, blue sneakers with white toe cap and sole",
+      "streetwear": "long tattered black overcoat with lowered hood (#2F3329), black t-shirt, studded belt with chains, black cargo pants (#1B1C20), blue sneakers with white toe cap and sole (#2648A8)",
       "palette_hex": ["#2F3329", "#1B1C20", "#2648A8", "#C8CDD4", "#EAE6DF"],
       "accessories": [
-        "curly/afro black hair with shaved sides",
-        "blank white eyes",
-        "metal chains on chest and hips"
+        "curly black mullet hair shaved on sides",
+        "blank staring white eyes",
+        "toothpick in mouth",
+        "chest chain, studded belt and chains"
       ],
       "separated_weapon_spec": {
         "weapon_id": "goat_skull_totem",
-        "description": "horned goat skull totem hung at Socket_Hip_L",
+        "description": "horned goat skull hung from belt on left hip in ref; always generated as separate weapon attached to Socket_Hip_L / Socket_Hand_R",
         "grip_socket": "Socket_Hand_R",
         "holster_socket": "Socket_Hip_L",
         "draw_mode": "draw_on_attack",
@@ -248,6 +284,50 @@
         "shadow_slug_arena_loop.ogv"
       ],
       "fallback": "Dark Glass Industrial (0 errors)"
+    }
+  },
+  "arenas": {
+    "arena_02_ny_waiting_room": {
+      "name": "Ny: Waiting Room",
+      "description": "Outdoor night waiting room on grassy/dirt terrain",
+      "combat_zone": "15m x 10m",
+      "spawns": {
+        "p1": "west/blue",
+        "p2": "east/red"
+      },
+      "drive_refs": {
+        "blueprint_top_down": {
+          "drive_file_id": "1IER84d0tJ7gbDxuRdIyNOKyjMxec9M4k",
+          "local_ref_path": "tmp/drive_refs/alpha_069/arena02_waiting_room_blueprint.jpg"
+        },
+        "panoramica_notturna": {
+          "drive_file_id": "15qAh8Vs6gzr4TiJiWohPp_DYzckGPlZs",
+          "local_ref_path": "tmp/drive_refs/alpha_069/arena02_waiting_room_panoramica.jpg"
+        },
+        "doc": {
+          "drive_file_id": "19YkI0PSrA-URgzAhNhfkzl8RtfJBk5KA8WnUVpbdHs4"
+        }
+      },
+      "landmarks_and_props": [
+        "dense forest treeline (north)",
+        "wooden bench (north-center)",
+        "wooden platform/pallet (north-west)",
+        "prickly pear cacti (west)",
+        "warm pole-mounted construction worklights (west and east)",
+        "ruined brick wall (south-west)",
+        "beige sofa / outdoor seating area (east)",
+        "shovels/garden tools planted in ground",
+        "wooden wheel with black tarp (south-east)",
+        "grassy embankment (south)"
+      ],
+      "palette_hex": {
+        "night_sky": "#101726",
+        "dark_grass": "#233A22",
+        "dirt_ground": "#4C3E2E",
+        "warm_beige_sofa": "#C7A675",
+        "warm_worklight": "#FFE2A8",
+        "weathered_brick": "#7D4E3D"
+      }
     }
   }
 }

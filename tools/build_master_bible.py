@@ -30,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCS_DIR = REPO_ROOT / "docs"
 MD_OUT_PATH = DOCS_DIR / "SLA_MASTER_BIBLE.md"
 JSON_OUT_PATH = DOCS_DIR / "sla_master_bible.json"
+VERSION_STATE_PATH = DOCS_DIR / "version_state.json"
 
 LEGACY_FORGE_ROOT = Path(r"C:\3DForge")
 DRIVE_MASTER_BIBLE_ID = "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
@@ -171,7 +172,7 @@ def _collect_git_info(repo_dir: Path) -> dict[str, Any]:
 
 
 def _parse_alpha_semver(ref: str) -> tuple[int, int, int] | None:
-    m = re.search(r"alpha[-_\s]+(\d+)\.(\d+)(?:\.(\d+))?", ref, flags=re.IGNORECASE)
+    m = re.search(r"(?:alpha[-_\s]+)?(\d+)\.(\d+)(?:\.(\d+))?", ref, flags=re.IGNORECASE)
     if not m:
         return None
     major = int(m.group(1))
@@ -180,11 +181,79 @@ def _parse_alpha_semver(ref: str) -> tuple[int, int, int] | None:
     return (major, minor, patch)
 
 
+def _format_alpha_label(ver: tuple[int, int, int]) -> str:
+    major, minor, patch = ver
+    return f"Alpha {major}.{minor}" if patch == 0 else f"Alpha {major}.{minor}.{patch}"
+
+
+def _resolve_version_state(
+    version_state: Any | None,
+    handoff_closed: str,
+    latest_tag: str,
+) -> tuple[str, dict[str, Any]]:
+    state_ver_raw = ""
+    state_label = ""
+    state_type = ""
+    cycle_slot = ""
+    updated_at = ""
+    if isinstance(version_state, dict):
+        state_ver_raw = str(version_state.get("current_version") or "").strip()
+        state_label = str(version_state.get("current_label") or "").strip()
+        state_type = str(version_state.get("release_type") or "").strip()
+        cycle_slot = str(version_state.get("cycle_slot") or "").strip()
+        updated_at = str(version_state.get("updated_at") or "").strip()
+
+    candidates: list[tuple[tuple[int, int, int], str, str]] = []
+    state_sem = _parse_alpha_semver(state_ver_raw) or _parse_alpha_semver(state_label)
+    if state_sem is not None:
+        lbl = state_label or _format_alpha_label(state_sem)
+        candidates.append((state_sem, lbl, "version_state.json"))
+    tag_sem = _parse_alpha_semver(latest_tag) if latest_tag and latest_tag != "n/d" else None
+    if tag_sem is not None:
+        candidates.append((tag_sem, _format_alpha_label(tag_sem), "git_tag"))
+    handoff_sem = _parse_alpha_semver(handoff_closed)
+    if handoff_sem is not None and not candidates:
+        candidates.append((handoff_sem, handoff_closed, "handoff"))
+
+    if candidates:
+        # Ordina per semver; in caso di parità preferisce version_state.json.
+        candidates.sort(key=lambda item: (item[0], 1 if item[2] == "version_state.json" else 0))
+        best_sem, best_label, best_source = candidates[-1]
+        if not state_type or best_source != "version_state.json":
+            state_type = "patch" if best_sem[2] > 0 else "major"
+        if not cycle_slot or best_source != "version_state.json":
+            cycle_slot = f"{best_sem[2] + 1}/10"
+        return best_label, {
+            "current_version": f"{best_sem[0]}.{best_sem[1]}" if best_sem[2] == 0 else f"{best_sem[0]}.{best_sem[1]}.{best_sem[2]}",
+            "current_label": best_label,
+            "release_type": state_type,
+            "cycle_slot": cycle_slot,
+            "source": best_source,
+            "updated_at": updated_at or "n/d",
+        }
+
+    return handoff_closed, {
+        "current_version": "n/d",
+        "current_label": handoff_closed,
+        "release_type": "n/d",
+        "cycle_slot": "n/d",
+        "source": "handoff_fallback",
+        "updated_at": updated_at or "n/d",
+    }
+
+
 def _compute_next_milestone(closed_milestone: str, handoff_next: str = "", latest_tag: str = "") -> str:
     """Regola 10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1)."""
-    parsed = _parse_alpha_semver(latest_tag) or _parse_alpha_semver(closed_milestone)
-    if parsed is not None:
-        major, minor, patch = parsed
+    sem_candidates = [
+        s
+        for s in (
+            _parse_alpha_semver(closed_milestone),
+            _parse_alpha_semver(latest_tag) if latest_tag and latest_tag != "n/d" else None,
+        )
+        if s is not None
+    ]
+    if sem_candidates:
+        major, minor, patch = max(sem_candidates)
         if patch < 9:
             return f"Alpha {major}.{minor}.{patch + 1}"
         return f"Alpha {major}.{minor + 1}"
@@ -479,18 +548,24 @@ def collect_snapshot() -> dict[str, Any]:
     delta_queue_text = _read_text(REPO_ROOT / "tmp" / "drive_mirror" / "DELTA_QUEUE.md")
     studio_repos_json = _read_json(REPO_ROOT / "tools" / "studio_repos.json")
     weapons_catalog_json = _read_json(REPO_ROOT / "data" / "studio_overrides" / "weapons_catalog.json")
+    version_state_json = _read_json(VERSION_STATE_PATH)
 
     sla_git = _collect_git_info(REPO_ROOT)
     legacy_forge_git = _collect_git_info(LEGACY_FORGE_ROOT)
     studio_root, studio_repos = _collect_studio_repos(studio_repos_json)
 
-    closed_milestone, handoff_next = _extract_milestone_from_handoff(handoff_text)
+    handoff_closed, handoff_next = _extract_milestone_from_handoff(handoff_text)
+    closed_milestone, version_state_meta = _resolve_version_state(
+        version_state_json, handoff_closed, sla_git.get("last_tag", "")
+    )
     target_next_milestone = _compute_next_milestone(
         closed_milestone, handoff_next, sla_git.get("last_tag", "")
     )
+    version_state_meta["next_milestone"] = target_next_milestone
 
     source_presence = {
         "docs/HANDOFF.md": handoff_text is not None,
+        "docs/version_state.json": isinstance(version_state_json, dict),
         "docs/ARCHITECTURE.md": arch_text is not None,
         "docs/ASSET_CATALOG.md": asset_catalog_text is not None,
         "docs/QA_MATRIX.md": qa_text is not None,
@@ -552,6 +627,7 @@ def collect_snapshot() -> dict[str, Any]:
             "engine": "Godot 4.8 Forward+",
             "closed_milestone": closed_milestone,
             "next_milestone": target_next_milestone,
+            "version_state": version_state_meta,
             "handoff_next_milestone": handoff_next,
             "sla_git": sla_git,
             "legacy_3dforge": {
@@ -582,8 +658,9 @@ def collect_snapshot() -> dict[str, Any]:
                     "SLA_MASTER_BIBLE": DRIVE_MASTER_BIBLE_ID,
                 },
             },
-            "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; release tramite tools/release_sync.py.",
+            "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; Principali Alpha X.Y (tag Git + GitHub Release + build/CI Windows .zip + Discord/Telegram + Master Bible) vs Patch Alpha X.Y.Z (NO tag Git, NO Release, NO build/zip: solo codice/tooling + Master Bible + avviso Discord/Telegram).",
             "versioning_rule": "10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1).",
+            "local_siag_mode": "Sviluppo 100% locale SIAG: asset/dati nascono in C:\\SLA_Studio\\ e entrano via import_studio_bundle.py; fighter visual_approved=true ammettono solo source_pipeline in {cloud_api, free_bridge}.",
         },
         "creative_bible": {
             "roster_count": len(fighters),
@@ -684,7 +761,10 @@ def render_markdown(snap: dict[str, Any]) -> str:
     a("| :--- | :--- |")
     a(f"| **Ultimo Build** | `{snap['generated_at']}` |")
     a(f"| **Engine Target** | `{proj['engine']}` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |")
-    a(f"| **Milestone Chiusa** | `{proj['closed_milestone']}` (ultimo tag: `{sla_git['last_tag']}`) |")
+    vstate = proj.get("version_state") or {}
+    vtype_lbl = str(vstate.get("release_type") or "n/d")
+    vslot_lbl = str(vstate.get("cycle_slot") or "n/d")
+    a(f"| **Milestone Chiusa** | `{proj['closed_milestone']}` (`{vtype_lbl}` · slot `{vslot_lbl}` · ultimo tag: `{sla_git['last_tag']}`) |")
     next_focus_label = (
         "Armi Separate Livello 2"
         if proj["next_milestone"] == "Alpha 0.6.5"
@@ -734,8 +814,9 @@ def render_markdown(snap: dict[str, Any]) -> str:
     a("")
     a("### 1.5 Policy Git & Release")
     a("- **Repository Separati:** commit **sempre separati** tra `C:\\SLA`, `C:\\3DForge` (read-only) e i 5 repo in `C:\\SLA_Studio\\`.")
-    a("- **Automazione Rilascio:** `tools/release_sync.py` gestisce verifica Godot, `git push`, GitHub Release (fallback CI `release-windows.yml`), Discord e sync `SLA_MASTER_BIBLE`.")
-    a("- **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `alpha-0.6.7` → `Alpha 0.6.8`, `alpha-0.6.8` → `Alpha 0.6.9`, `alpha-0.6.9` → `Alpha 0.7`).")
+    a("- **Release Principali (`Alpha X.Y`, 2 segmenti):** flusso completo via `tools/release_sync.py` (tag Git `alpha-X.Y`, GitHub Release, export/CI `release-windows.yml` `.zip`, Discord, Telegram con link download, sync `SLA_MASTER_BIBLE`).")
+    a("- **Patch (`Alpha X.Y.Z`, 3 segmenti / `--patch-only`):** **nessun** tag Git, **nessuna** GitHub Release, **nessuna** build Windows/`.zip`/CI; solo codice/tooling, `build_master_bible.py --sync-drive`, notifica Discord/Telegram senza link `.zip`.")
+    a("- **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `0.6.8` → `Alpha 0.6.9` → `Alpha 0.7`), tracciata in `docs/version_state.json`.")
     a("- **Staging Ignorato:** `_drive_import/` (con `.gdignore`), `assets/generated/_smoke_test/`, `tmp/live_qa/`, `tmp/studio_inbox/`, `builds/`.")
     a("- **Fonte di Verità Codice:** GitHub `Galax083/51` prevale sempre su qualsiasi bozza documentale esterna.")
     a("")
@@ -816,7 +897,7 @@ def render_markdown(snap: dict[str, Any]) -> str:
     wt_lo = f"{int(weapon_tris[0]):,}".replace(",", ".")
     wt_hi = f"{int(weapon_tris[1]):,}".replace(",", ".")
     a(f"- **Stile 3D:** `{style_lbl}` · budget **{ft_lo}–{ft_hi} tris** fighter / **{wt_lo}–{wt_hi} tris** armi · texture **`{tex_default}`** (`1K/2K/4K`: `{tex_opts}`) · proporzioni compatte `~1:4`.")
-    a("- **Convenzioni PBR Godot 4.8 & Gate `visual_approved`:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter; `CharacterModelBuilder` carica `.glb` da `res://assets/studio_3d/fighters/` **solo** se `asset_meta.json` imposta `visual_approved: true` (booleano), altrimenti fallback automatico su `res://assets/models/`.")
+    a("- **Convenzioni PBR Godot 4.8 & Gate `visual_approved`:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter; sviluppo **100% locale SIAG** (`CharacterModelBuilder` carica `.glb` da `res://assets/studio_3d/fighters/` solo se `visual_approved: true` **e** `source_pipeline` ∈ `{cloud_api, free_bridge}`; `offline_synthesizer` ammesso solo con `visual_approved: false` per smoke test tecnici).")
     themes = creative.get("environment_themes") or ["Dreamcore / Twin Peaks", "Bureau Dossier CLASSIFIED", "CRT Phosphor Terminal / Dark Glass Industrial"]
     a(f"- **Temi Ambientali:** {' · '.join(f'`{t}`' for t in themes)}.")
     a("")
@@ -937,9 +1018,10 @@ def render_markdown(snap: dict[str, Any]) -> str:
         )
     a("")
     a("### 4.2 Contratto di Scambio Bundle & Estensioni Vietate")
+    a("- **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\\SLA_Studio\\`; solo le release principali `Alpha X.Y` pubblicano build Windows/GitHub Release (le patch `Alpha X.Y.Z` aggiornano solo codice/tooling/Master Bible).")
     a("- **Manifest Obbligatorio:** ogni pacchetto importato include `sla_bundle_manifest.json` (`project_name`, `target_engine: Godot 4.8`, `source_app`).")
     a("- **Divieti Trasversali:** mai esportare `.gd`, `.tscn`, `.js`, `.cs`, `.exe`, `.bat`, `.ps1`, `.gltf`, `.obj`, `.fbx`, `.blend` verso `C:\\SLA`.")
-    a("- **Eccezione Unica `.glb`:** solo `SIAG-3D-Asset-Forge` (`scope: 3d-asset-forge`) esporta `.glb` + `.png` PBR/ORM + `asset_meta.json` / `weapon_spec.json`.")
+    a("- **Categorie `SIAG-3D-Asset-Forge` (`4`):** `fighter`, `weapon`, `prop` (`arena_prop`), `arena_material_kit` (texture PBR `albedo`/`normal_gl`/`orm` + `asset_meta.json` → `res://assets/studio_3d/arenas/<arena_id>/materials/`). Blocco importer per fighter `visual_approved: true` con `source_pipeline` assente o `offline_synthesizer`.")
     a("- **Profilo Read-Only Audit:** `SIAG-Scene-Analyzer` (`scope: read-only-visual-audit`) importa esclusivamente in `tmp/studio_audits/`, mai in `res://`.")
     a("")
     a("### 4.3 Workflow Operativo (`studio_sync.py` + `import_studio_bundle.py`)")

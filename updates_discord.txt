@@ -1,3 +1,12 @@
+**The Slaughter~out!? — Patch Alpha 0.6.9 — solo codice/tooling, nessun download build**
+
+- **Slot `10/10` del ciclo `0.6` (patch-only):** nessun tag Git, nessuna GitHub Release e nessun nuovo `.zip` Windows scaricabile (ultimo build precedente: `alpha-0.6.8`). La prossima build Windows scaricabile sarà la milestone **`Alpha 0.7`**.
+- **Politica Release Patch vs Principali:** aggiornati `tools/release_sync.py` (`--patch-only`, auto-detect `X.Y.Z`, `--dry-run`), `.github/workflows/release-windows.yml` (solo tag `alpha-X.Y`), `tools/build_master_bible.py` e `docs/version_state.json`.
+- **Sync Reference Drive:** scaricate e ispezionate 8 nuove reference (`02 Sonny Sawjer`..`07 Manuelito` + `Arena 02: Waiting Room`), con aggiornamento di `VISUAL_REFERENCE_BIBLE.md`/`.json`.
+- **Fabbrica AI/3D 4 Stadi + Flow/Veo (`SIAG-3D-Asset-Forge`):** Gemini Art Director & Vision QA, Nano Banana 3 (4-viste 2K & Material Kit PBR 2K), Doppia Modalità Image-to-3D (Cloud API Tripo/Meshy/Rodin + Free Bridge Pack & Re-Ingest `.glb`), Godot 4.8 Standardizer + Viewport `SocketRigEditor3D`, `FlowVeoMediaHub`, `offline_synthesizer` bloccato su `visual_approved: false`.
+- **Contratti & QA:** `import_studio_bundle.py` (`39/39 PASS`, supporto `arena_material_kit` e blocco `visual_approved: true` da `offline_synthesizer`), `verify_project.tscn` (0 errori/orfani), Live QA Vulkan Forward+ `--suite full` PASS.
+- **Prossimo step:** **`Alpha 0.7`** — produzione reale di tutti gli asset 2K approvati tramite la Fabbrica 4 Stadi (7 fighter, Mokujin, 3 armi, Hub 3D, 10 arene PBR 2K, prop e monitor `.ogv`).
+
 **The Slaughter~out!? — Alpha 0.6.8 (`alpha-0.6.8`)**
 
 - **Camera Hub 3D & Camera Arena dedicata:** aggiornati `HubPlayerController.gd`, `SlugBunkerHub.gd`, `HubSceneRouter.gd` (Hub 3D) e `ArenaCameraController.gd`, `TournamentMatch.gd` (Arena) con gate anti-regressione `[LIVE_QA_CAMERA_ISSUE]` nel Live QA.

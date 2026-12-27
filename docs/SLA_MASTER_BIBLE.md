@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T03:30:37Z` |
+| **Ultimo Build** | `2026-12-27T03:49:10Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
-| **Milestone Chiusa** | `Alpha 0.6.8` (ultimo tag: `alpha-0.6.8`) |
-| **Prossima Milestone** | **`Alpha 0.6.9`** — Prossima milestone principale |
-| **HEAD `C:\SLA`** | `d6abfb2` (`main` · `DIRTY`) |
+| **Milestone Chiusa** | `Alpha 0.6.9` (`patch` · slot `10/10` · ultimo tag: `alpha-0.6.8`) |
+| **Prossima Milestone** | **`Alpha 0.7`** — Prossima milestone principale |
+| **HEAD `C:\SLA`** | `e92d03b` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -50,8 +50,9 @@
 
 ### 1.5 Policy Git & Release
 - **Repository Separati:** commit **sempre separati** tra `C:\SLA`, `C:\3DForge` (read-only) e i 5 repo in `C:\SLA_Studio\`.
-- **Automazione Rilascio:** `tools/release_sync.py` gestisce verifica Godot, `git push`, GitHub Release (fallback CI `release-windows.yml`), Discord e sync `SLA_MASTER_BIBLE`.
-- **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `alpha-0.6.7` → `Alpha 0.6.8`, `alpha-0.6.8` → `Alpha 0.6.9`, `alpha-0.6.9` → `Alpha 0.7`).
+- **Release Principali (`Alpha X.Y`, 2 segmenti):** flusso completo via `tools/release_sync.py` (tag Git `alpha-X.Y`, GitHub Release, export/CI `release-windows.yml` `.zip`, Discord, Telegram con link download, sync `SLA_MASTER_BIBLE`).
+- **Patch (`Alpha X.Y.Z`, 3 segmenti / `--patch-only`):** **nessun** tag Git, **nessuna** GitHub Release, **nessuna** build Windows/`.zip`/CI; solo codice/tooling, `build_master_bible.py --sync-drive`, notifica Discord/Telegram senza link `.zip`.
+- **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `0.6.8` → `Alpha 0.6.9` → `Alpha 0.7`), tracciata in `docs/version_state.json`.
 - **Staging Ignorato:** `_drive_import/` (con `.gdignore`), `assets/generated/_smoke_test/`, `tmp/live_qa/`, `tmp/studio_inbox/`, `builds/`.
 - **Fonte di Verità Codice:** GitHub `Galax083/51` prevale sempre su qualsiasi bozza documentale esterna.
 
@@ -72,12 +73,12 @@
 
 ### 2.2 Silhouette & Dettagli Visivi Chiave per Fighter
 - **01 Nastysean:** white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange flames/laces. *Dettagli:* backward black snapback with orange visor (#FF6A00) and white graffiti tag, spiky black hair, blank white eyes.
-- **02 Sonny Sawjer:** white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange accents. *Dettagli:* backward black snapback with orange visor (#FF6A00), glowing blood-red eyes (#FF1E1E), silver Cuban chain and bracelet (#C8CDD4).
-- **03 SansQlv:** charcoal/black hoodie (#1C1C1E) with hood up, grunge blue jeans (#2D3A4B), black sneakers (#151517). *Dettagli:* black fringe under hood, scowling white eyes.
-- **04 SansQlv (Risvegliato):** black hoodie (#1C1C1E), dark jeans (#2D3A4B), black sneakers (#151517). *Dettagli:* right half-face white bone skull (#EAE6DF), 6 dorsal bone spines mounted on Socket_Back.
-- **05 Aledez:** white tank top with 'ALEDEZ' print (#F2F2F2), baggy blue denim jeans (#3B587A), chunky black/white sneakers. *Dettagli:* messy brown hair (#6B4423), 8-bit pixel 'Deal With It' glasses (#111111/#FFFFFF), earring.
-- **06 DazZ:** white tank top (#F2F2F2), baggy blue denim jeans (#3B587A), black/white sneakers. *Dettagli:* dark skin, large curved black horns (#1A171C), fiery red eyes and jagged grin (#FF2424).
-- **07 Manuelito El Cabron:** tattered dark green-brown hooded trench coat (#2F3329), black t-shirt, studded belt, black cargo pants (#1B1C20), royal blue sneakers with white toe cap (#2648A8). *Dettagli:* curly/afro black hair with shaved sides, blank white eyes, metal chains on chest and hips.
+- **02 Sonny Sawjer:** white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange laces/flames. *Dettagli:* backward black snapback with orange visor (#FF6A00) and white graffiti, golden wheat stalk in mouth, red eyes on black sclera (#FF1E1E).
+- **03 SansQlv:** black hoodie with raised hood (#1C1C1E), dark washed blue-grey baggy jeans (#2D3A4B), black sneakers (#151517). *Dettagli:* short straight black hair on forehead, scowling white eyes.
+- **04 SansQlv (Risvegliato):** black hoodie (#1C1C1E), dark baggy jeans (#2D3A4B), black sneakers with white laces/sole (#151517). *Dettagli:* left half-face white bone skull (#EAE6DF) with glowing white pupil, skeletal left hand, large segmented bone wings/blades on back.
+- **05 Aledez:** white tank top with 'ALEDEZ' text on chest (#F2F2F2), medium light-blue baggy jeans (#3B587A), chunky black-and-white sneakers. *Dettagli:* medium brown hair with middle part (#6B4423), black pixelated sunglasses (#111111/#FFFFFF), big smile.
+- **06 DazZ:** white tank top (#F2F2F2), light-blue baggy jeans (#3B587A), chunky black-and-white sneakers. *Dettagli:* charred dark skin with black smoke aura around shoulders/arms, large curved black horns (#1A171C), spiky black hair.
+- **07 Manuelito El Cabron:** long tattered black overcoat with lowered hood (#2F3329), black t-shirt, studded belt with chains, black cargo pants (#1B1C20), blue sneakers with white toe cap and sole (#2648A8). *Dettagli:* curly black mullet hair shaved on sides, blank staring white eyes, toothpick in mouth.
 
 ### 2.3 Contenuti Gameplay: 105 Mosse, 10 Arene, 21 Accessori
 - **Moveset (105 mosse):** 15 mosse data-driven per ciascuno dei 7 fighter (Light, Heavy, Special `SP`, Jankie Link `JP`, Sostituzione `L1`).
@@ -100,7 +101,7 @@
 
 ### 2.4 Direzione Artistica 2026 Stylized PBR 2K / Dreamcore / Bureau Dossier
 - **Stile 3D:** `2026 Stylized PBR 2K Streetwear` · budget **8.000–25.000 tris** fighter / **2.000–8.000 tris** armi · texture **`2048x2048`** (`1K/2K/4K`: `1024x1024/2048x2048/4096x4096`) · proporzioni compatte `~1:4`.
-- **Convenzioni PBR Godot 4.8 & Gate `visual_approved`:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter; `CharacterModelBuilder` carica `.glb` da `res://assets/studio_3d/fighters/` **solo** se `asset_meta.json` imposta `visual_approved: true` (booleano), altrimenti fallback automatico su `res://assets/models/`.
+- **Convenzioni PBR Godot 4.8 & Gate `visual_approved`:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter; sviluppo **100% locale SIAG** (`CharacterModelBuilder` carica `.glb` da `res://assets/studio_3d/fighters/` solo se `visual_approved: true` **e** `source_pipeline` ∈ `{cloud_api, free_bridge}`; `offline_synthesizer` ammesso solo con `visual_approved: false` per smoke test tecnici).
 - **Temi Ambientali:** `Dreamcore / Twin Peaks` · `Bureau Dossier CLASSIFIED` · `CRT Phosphor Terminal / Dark Glass Industrial`.
 
 | Gruppo Palette | Valori HEX Canonici (`visual_reference_bible.json`) |
@@ -109,6 +110,7 @@
 | `bureau_dossier` | manila_folder: `#D9C59A` · dossier_paper: `#EFE7D3` · stamp_red: `#B82525` · post_it: `#F5E663` |
 | `dreamcore_bunker` | concrete_moss: `#1A2E25` · velvet_burgundy: `#4A1A1A` · hazard_yellow: `#D4A72C` · hazard_black: `#141414` |
 | `streetwear_accents` | orange_visor: `#FF6A00` · cargo_orange: `#E85D04` · wheat_gold: `#D9A441` · silver_chain: `#C8CDD4` · blood_red: `#FF1E1E` · bone_white: `#EAE6DF` · demon_red: `#FF2424` · royal_blue: `#2648A8` |
+| `arena02_waiting_room` | night_sky: `#101726` · dark_grass: `#233A22` · dirt_ground: `#4C3E2E` · warm_beige_sofa: `#C7A675` · warm_worklight: `#FFE2A8` · weathered_brick: `#7D4E3D` |
 
 ### 2.5 UI Diegetica: Schermata Iniziale & Antico Torneo
 - **Schermata Iniziale (`tmp/drive_refs/Schizzo_Schermata_Iniziale.jpg`):** acid green grunge logo, green phosphor CRT terminal, icona `Id|me`.
@@ -128,8 +130,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `d6abfb2` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
-- **Ultimo Commit:** `feat(camera,qa,siag): Alpha 0.6.8 Hub/Arena camera controllers, LIVE_QA_CAMERA_ISSUE gate, visua`.
+- **Git `C:\SLA`:** commit `e92d03b` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
+- **Ultimo Commit:** `docs(bible): sync SLA_MASTER_BIBLE for Alpha 0.6.8 (tag alpha-0.6.8)`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -191,12 +193,13 @@
 | **`SIAG-Core-World-Architect`** | `https://github.com/Galax083/SIAG-Core-World-Architect` | `main` @ `c867604` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `moveset_balance.json`, `accessories_balance.json`, `utility_ai_profiles.json`, `BALANCE_DELTA.md` | `.json`, `.md` |
 | **`SLIAG-Audio-Lab`** | `https://github.com/Galax083/SLIAG-Audio-Lab` | `main` @ `e392646` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `audio_mapping.json` | `.wav`, `.json`, `.md` |
 | **`SIAG-Scene-Analyzer`** | `https://github.com/Galax083/SIAG-Scene-Analyzer` | `main` @ `e05a071` | `CLEAN` | `read-only-visual-audit` | `sla_bundle_manifest.json`, `scene_audit_report.json`, `SCENE_FIX_BACKLOG.md` | `.json`, `.md` |
-| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `e5d703b` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
+| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `c3220d7` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
 
 ### 4.2 Contratto di Scambio Bundle & Estensioni Vietate
+- **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\SLA_Studio\`; solo le release principali `Alpha X.Y` pubblicano build Windows/GitHub Release (le patch `Alpha X.Y.Z` aggiornano solo codice/tooling/Master Bible).
 - **Manifest Obbligatorio:** ogni pacchetto importato include `sla_bundle_manifest.json` (`project_name`, `target_engine: Godot 4.8`, `source_app`).
 - **Divieti Trasversali:** mai esportare `.gd`, `.tscn`, `.js`, `.cs`, `.exe`, `.bat`, `.ps1`, `.gltf`, `.obj`, `.fbx`, `.blend` verso `C:\SLA`.
-- **Eccezione Unica `.glb`:** solo `SIAG-3D-Asset-Forge` (`scope: 3d-asset-forge`) esporta `.glb` + `.png` PBR/ORM + `asset_meta.json` / `weapon_spec.json`.
+- **Categorie `SIAG-3D-Asset-Forge` (`4`):** `fighter`, `weapon`, `prop` (`arena_prop`), `arena_material_kit` (texture PBR `albedo`/`normal_gl`/`orm` + `asset_meta.json` → `res://assets/studio_3d/arenas/<arena_id>/materials/`). Blocco importer per fighter `visual_approved: true` con `source_pipeline` assente o `offline_synthesizer`.
 - **Profilo Read-Only Audit:** `SIAG-Scene-Analyzer` (`scope: read-only-visual-audit`) importa esclusivamente in `tmp/studio_audits/`, mai in `res://`.
 
 ### 4.3 Workflow Operativo (`studio_sync.py` + `import_studio_bundle.py`)
@@ -256,6 +259,7 @@
 | Sorgente | Presente | Note |
 | :--- | :--- | :--- |
 | `docs/HANDOFF.md` | `SI` | attiva |
+| `docs/version_state.json` | `SI` | attiva |
 | `docs/ARCHITECTURE.md` | `SI` | attiva |
 | `docs/ASSET_CATALOG.md` | `SI` | attiva |
 | `docs/QA_MATRIX.md` | `SI` | attiva |
@@ -273,8 +277,8 @@
 - **[GAP QA]** Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
 - **[GAP QA]** Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.
 
-### 5.5 Prossima Milestone — `Alpha 0.6.9` (Prossima milestone principale)
-- **Obiettivo:** avviare il ciclo **`Alpha 0.6.9`** sul core stabilizzato post-`Alpha 0.6.8` (catalogo armi Livello 2: integrato (`3` armi)).
+### 5.5 Prossima Milestone — `Alpha 0.7` (Prossima milestone principale)
+- **Obiettivo:** avviare il ciclo **`Alpha 0.7`** sul core stabilizzato post-`Alpha 0.6.9` (catalogo armi Livello 2: integrato (`3` armi)).
 - **Priorità Pipeline:** nuovi asset `.glb` PBR/ORM da `SIAG-3D-Asset-Forge`, bundle dati SIAG via `tools/import_studio_bundle.py` e audit `SIAG-Scene-Analyzer`.
 - **Gate QA Chiusura:** `verify_project.tscn` (0 orfani, 0 errori), `LiveQaRunner` (`gameplay`, `ui` `1080p`/`1200p`, `scene-capture`), `release_sync.py --master-bible`.
 - **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica GDScript/Python; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).

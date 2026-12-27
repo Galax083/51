@@ -38,7 +38,26 @@ ALLOWED_SOURCE_APPS = {
 
 ASSET_FORGE_APP = "SIAG-3D-Asset-Forge"
 ASSET_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
-ALLOWED_3D_ASSET_TYPES = {"fighter", "weapon", "arena_prop", "arena_shell"}
+ALLOWED_3D_ASSET_TYPES = {
+    "fighter",
+    "weapon",
+    "arena_prop",
+    "arena_shell",
+    "arena_material_kit",
+}
+ALLOWED_3D_ASSET_CATEGORIES = {
+    "fighter",
+    "weapon",
+    "prop",
+    "arena_material_kit",
+}
+ASSET_CATEGORY_TO_TYPE = {
+    "fighter": "fighter",
+    "weapon": "weapon",
+    "prop": "arena_prop",
+    "arena_material_kit": "arena_material_kit",
+}
+ALLOWED_APPROVED_FIGHTER_PIPELINES = {"cloud_api", "free_bridge"}
 REQUIRED_3D_SOCKETS = (
     "Socket_Hand_R",
     "Socket_Hand_L",
@@ -1067,7 +1086,66 @@ def _validate_fighter_visual_approved(meta_data: dict[str, Any], label: str) -> 
             f"{label}: fighter 'visual_approved' must be a boolean "
             f"(got {type(raw_approved).__name__}: {raw_approved!r})"
         )
+    if raw_approved:
+        raw_pipeline = meta_data.get("source_pipeline")
+        if not isinstance(raw_pipeline, str) or not raw_pipeline.strip():
+            raise BundleValidationError(
+                f"{label}: fighter with 'visual_approved': true must declare non-empty "
+                f"'source_pipeline' in {sorted(ALLOWED_APPROVED_FIGHTER_PIPELINES)}"
+            )
+        pipeline = raw_pipeline.strip()
+        if pipeline == "offline_synthesizer":
+            raise BundleValidationError(
+                f"{label}: fighter with 'visual_approved': true cannot use "
+                f"'source_pipeline': 'offline_synthesizer' "
+                f"(allowed: {sorted(ALLOWED_APPROVED_FIGHTER_PIPELINES)})"
+            )
+        if pipeline not in ALLOWED_APPROVED_FIGHTER_PIPELINES:
+            raise BundleValidationError(
+                f"{label}: fighter with 'visual_approved': true has unsupported "
+                f"'source_pipeline' {pipeline!r} "
+                f"(allowed: {sorted(ALLOWED_APPROVED_FIGHTER_PIPELINES)})"
+            )
     return raw_approved
+
+
+def _resolve_3d_asset_type(obj: dict[str, Any], label: str) -> str:
+    raw_cat = obj.get("asset_category")
+    raw_type = obj.get("asset_type")
+    resolved_from_cat: str | None = None
+    resolved_from_type: str | None = None
+
+    if raw_cat is not None:
+        if not isinstance(raw_cat, str) or raw_cat not in ALLOWED_3D_ASSET_CATEGORIES:
+            raise BundleValidationError(
+                f"{label}: invalid 'asset_category' {raw_cat!r} "
+                f"(allowed: {sorted(ALLOWED_3D_ASSET_CATEGORIES)})"
+            )
+        resolved_from_cat = ASSET_CATEGORY_TO_TYPE[raw_cat]
+
+    if raw_type is not None:
+        if not isinstance(raw_type, str) or raw_type not in ALLOWED_3D_ASSET_TYPES:
+            raise BundleValidationError(
+                f"{label}: invalid 'asset_type' {raw_type!r} "
+                f"(allowed: {sorted(ALLOWED_3D_ASSET_TYPES)})"
+            )
+        resolved_from_type = raw_type
+
+    if resolved_from_cat is not None and resolved_from_type is not None:
+        if resolved_from_cat != resolved_from_type:
+            raise BundleValidationError(
+                f"{label}: 'asset_category' {raw_cat!r} conflicts with 'asset_type' {raw_type!r}"
+            )
+        return resolved_from_type
+    if resolved_from_type is not None:
+        return resolved_from_type
+    if resolved_from_cat is not None:
+        return resolved_from_cat
+
+    raise BundleValidationError(
+        f"{label}: missing 'asset_type' or 'asset_category' "
+        f"(allowed categories: {sorted(ALLOWED_3D_ASSET_CATEGORIES)})"
+    )
 
 
 def _validate_3d_asset_bundle(
@@ -1083,15 +1161,16 @@ def _validate_3d_asset_bundle(
             f"{MANIFEST_FILENAME}: 'asset_id' must match {ASSET_ID_RE.pattern!r} (got {asset_id!r})"
         )
 
-    asset_type = manifest.get("asset_type")
-    if not isinstance(asset_type, str) or asset_type not in ALLOWED_3D_ASSET_TYPES:
-        raise BundleValidationError(
-            f"{MANIFEST_FILENAME}: invalid 'asset_type' {asset_type!r} "
-            f"(allowed: {sorted(ALLOWED_3D_ASSET_TYPES)})"
-        )
+    asset_type = _resolve_3d_asset_type(manifest, MANIFEST_FILENAME)
 
     coord_system = manifest.get("coord_system")
-    if not _is_valid_coord_system(coord_system):
+    if asset_type == "arena_material_kit":
+        if coord_system is not None and not _is_valid_coord_system(coord_system):
+            raise BundleValidationError(
+                f"{MANIFEST_FILENAME}: 'coord_system' must contain 'Y-Up' and '-Z' "
+                f"(got {coord_system!r})"
+            )
+    elif not _is_valid_coord_system(coord_system):
         raise BundleValidationError(
             f"{MANIFEST_FILENAME}: 'coord_system' must contain 'Y-Up' and '-Z' "
             f"(got {coord_system!r})"
@@ -1115,6 +1194,10 @@ def _validate_3d_asset_bundle(
         ext = Path(basename).suffix.lower()
 
         if ext == ".glb":
+            if asset_type == "arena_material_kit":
+                raise BundleValidationError(
+                    f"{rel_path}: .glb files are not allowed in 'arena_material_kit' bundles"
+                )
             _validate_glb_bytes(data, rel_path)
             glb_paths.append(rel_path)
         elif ext == ".png":
@@ -1153,7 +1236,13 @@ def _validate_3d_asset_bundle(
                 f"{rel_path}: unsupported file for {ASSET_FORGE_APP}"
             )
 
-    if not glb_paths:
+    if asset_type == "arena_material_kit":
+        if not png_dims:
+            raise BundleValidationError(
+                f"{ASSET_FORGE_APP}: 'arena_material_kit' must contain at least one PBR texture PNG "
+                "(albedo, normal_gl, or orm)"
+            )
+    elif not glb_paths:
         raise BundleValidationError(f"{ASSET_FORGE_APP}: bundle must contain at least one .glb file")
     if meta_zip_path is None or meta_data is None:
         raise BundleValidationError(f"{ASSET_FORGE_APP}: missing required 'asset_meta.json'")
@@ -1162,9 +1251,10 @@ def _validate_3d_asset_bundle(
         raise BundleValidationError(
             f"{meta_zip_path}: 'asset_id' {meta_data.get('asset_id')!r} does not match manifest {asset_id!r}"
         )
-    if meta_data.get("asset_type") != asset_type:
+    meta_asset_type = _resolve_3d_asset_type(meta_data, meta_zip_path)
+    if meta_asset_type != asset_type:
         raise BundleValidationError(
-            f"{meta_zip_path}: 'asset_type' {meta_data.get('asset_type')!r} does not match manifest {asset_type!r}"
+            f"{meta_zip_path}: resolved asset type {meta_asset_type!r} does not match manifest {asset_type!r}"
         )
 
     if png_dims and _requires_2026_pbr_2k(manifest, meta_data):
@@ -1279,6 +1369,29 @@ def _validate_3d_asset_bundle(
                 f"{MIN_SPAWN_CLEAR_RADIUS_M} (got {spawn_radius!r})"
             )
         dest_dir_rel = f"assets/studio_3d/props/{asset_id}"
+    elif asset_type == "arena_material_kit":
+        manifest_arena_id = manifest.get("arena_id")
+        meta_arena_id = meta_data.get("arena_id")
+        if (
+            manifest_arena_id is not None
+            and meta_arena_id is not None
+            and manifest_arena_id != meta_arena_id
+        ):
+            raise BundleValidationError(
+                f"{meta_zip_path}: 'arena_id' {meta_arena_id!r} does not match manifest "
+                f"{manifest_arena_id!r}"
+            )
+        arena_id_raw = (
+            manifest_arena_id
+            if manifest_arena_id is not None
+            else (meta_arena_id if meta_arena_id is not None else asset_id)
+        )
+        if not isinstance(arena_id_raw, str) or not ASSET_ID_RE.fullmatch(arena_id_raw):
+            raise BundleValidationError(
+                f"{meta_zip_path}: 'arena_id' must match {ASSET_ID_RE.pattern!r} "
+                f"(got {arena_id_raw!r})"
+            )
+        dest_dir_rel = f"assets/studio_3d/arenas/{arena_id_raw}/materials"
     else:  # arena_shell
         min_y = _extract_min_y(meta_data, meta_zip_path)
         if abs(min_y) > MIN_Y_TOLERANCE:
@@ -2065,6 +2178,105 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        forge_material_kit_zip = test_dir / "valid_3d_arena_material_kit.zip"
+        _write_zip(
+            forge_material_kit_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "parcheggio_slug_concrete",
+                        "asset_category": "arena_material_kit",
+                        "arena_id": "parcheggio_slug",
+                        "normal_format": "OpenGL +Y",
+                        "files": [
+                            "concrete_albedo.png",
+                            "concrete_normal_gl.png",
+                            "concrete_orm.png",
+                            "asset_meta.json",
+                        ],
+                    }
+                ),
+                "concrete_albedo.png": _make_1x1_png(),
+                "concrete_normal_gl.png": _make_1x1_png(),
+                "concrete_orm.png": _make_1x1_png(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "parcheggio_slug_concrete",
+                        "asset_category": "arena_material_kit",
+                        "arena_id": "parcheggio_slug",
+                        "normal_format": "OpenGL +Y",
+                    }
+                ),
+            },
+        )
+
+        forge_fighter_free_bridge_zip = test_dir / "valid_3d_fighter_approved_free_bridge.zip"
+        _write_zip(
+            forge_fighter_free_bridge_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "kairo_free_bridge",
+                        "asset_category": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["kairo_free_bridge.glb", "asset_meta.json"],
+                    }
+                ),
+                "kairo_free_bridge.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "kairo_free_bridge",
+                        "asset_category": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "visual_approved": True,
+                        "source_pipeline": "free_bridge",
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
+        forge_fighter_cloud_api_zip = test_dir / "valid_3d_fighter_approved_cloud_api.zip"
+        _write_zip(
+            forge_fighter_cloud_api_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "kairo_cloud_api",
+                        "asset_category": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["kairo_cloud_api.glb", "asset_meta.json"],
+                    }
+                ),
+                "kairo_cloud_api.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "kairo_cloud_api",
+                        "asset_category": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "visual_approved": True,
+                        "source_pipeline": "cloud_api",
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
         valid_cases = [
             ("valid_visual", visual_zip),
             ("valid_core", core_zip),
@@ -2072,8 +2284,11 @@ def run_self_test(project_root: Path) -> int:
             ("valid_scene_audit", scene_audit_zip),
             ("valid_3d_fighter", forge_fighter_zip),
             ("valid_3d_fighter_visual_approved_false", forge_fighter_approved_false_zip),
+            ("valid_3d_fighter_approved_free_bridge", forge_fighter_free_bridge_zip),
+            ("valid_3d_fighter_approved_cloud_api", forge_fighter_cloud_api_zip),
             ("valid_3d_weapon", forge_weapon_zip),
             ("valid_3d_arena_prop", forge_prop_zip),
+            ("valid_3d_arena_material_kit", forge_material_kit_zip),
             ("valid_3d_fighter_2026_2k", forge_fighter_2026_zip),
             ("valid_3d_weapon_2026_4k", forge_weapon_2026_zip),
         ]
@@ -2179,6 +2394,56 @@ def run_self_test(project_root: Path) -> int:
                     "dry-run OK (visual_approved=False accepted)"
                     if passed
                     else f"EXPECTED visual_approved=False, got {res.fighter_visual_approved}"
+                )
+            elif passed and label in (
+                "valid_3d_fighter_approved_free_bridge",
+                "valid_3d_fighter_approved_cloud_api",
+            ):
+                fid = (
+                    "kairo_free_bridge"
+                    if label == "valid_3d_fighter_approved_free_bridge"
+                    else "kairo_cloud_api"
+                )
+                pipe = "free_bridge" if fid == "kairo_free_bridge" else "cloud_api"
+                passed = res.fighter_visual_approved.get(fid) is True
+                detail = (
+                    f"dry-run OK (visual_approved=True, source_pipeline={pipe})"
+                    if passed
+                    else f"EXPECTED visual_approved=True, got {res.fighter_visual_approved}"
+                )
+            elif passed and label == "valid_3d_arena_material_kit":
+                mock_root = test_dir / "mock_3d_material_kit_project"
+                mock_root.mkdir(parents=True, exist_ok=True)
+                rc = main(
+                    [
+                        "--bundle",
+                        str(forge_material_kit_zip),
+                        "--apply",
+                        "--project-root",
+                        str(mock_root),
+                    ]
+                )
+                expected_dir = "assets/studio_3d/arenas/parcheggio_slug/materials"
+                written = sorted(
+                    str(p.relative_to(mock_root)).replace("\\", "/")
+                    for p in mock_root.rglob("*")
+                    if p.is_file()
+                )
+                expected_files = sorted(
+                    [
+                        f"{expected_dir}/asset_meta.json",
+                        f"{expected_dir}/concrete_albedo.png",
+                        f"{expected_dir}/concrete_normal_gl.png",
+                        f"{expected_dir}/concrete_orm.png",
+                        f"{expected_dir}/{MANIFEST_FILENAME}",
+                    ]
+                )
+                apply_ok = rc == 0 and written == expected_files
+                passed = apply_ok
+                detail = (
+                    f"apply OK ({len(written)} files -> {expected_dir}/)"
+                    if apply_ok
+                    else f"APPLY CHECK FAILED (rc={rc}, written={written})"
                 )
             elif passed and label == "valid_3d_weapon":
                 mock_root = test_dir / "mock_3d_weapon_project"
@@ -3008,6 +3273,69 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        hostile_3d_approved_offline = test_dir / "hostile_3d_fighter_approved_offline_synth.zip"
+        _write_zip(
+            hostile_3d_approved_offline,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "bad_offline_synth",
+                        "asset_category": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["bad_offline_synth.glb", "asset_meta.json"],
+                    }
+                ),
+                "bad_offline_synth.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "bad_offline_synth",
+                        "asset_category": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "visual_approved": True,
+                        "source_pipeline": "offline_synthesizer",
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_approved_missing_pipeline = test_dir / "hostile_3d_fighter_approved_missing_pipeline.zip"
+        _write_zip(
+            hostile_3d_approved_missing_pipeline,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "bad_missing_pipe",
+                        "asset_category": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["bad_missing_pipe.glb", "asset_meta.json"],
+                    }
+                ),
+                "bad_missing_pipe.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "bad_missing_pipe",
+                        "asset_category": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "visual_approved": True,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
         hostile_cases = [
             ("hostile_glb", hostile_glb, "3DForge"),
             ("hostile_nan", hostile_nan, "NaN"),
@@ -3033,6 +3361,8 @@ def run_self_test(project_root: Path) -> int:
             ("hostile_3d_multi_skin", hostile_3d_multi_skin, "skin_count"),
             ("hostile_3d_fighter_visual_approved_str", hostile_3d_visual_approved_str, "boolean"),
             ("hostile_3d_fighter_visual_approved_int", hostile_3d_visual_approved_int, "boolean"),
+            ("hostile_3d_fighter_approved_offline_synth", hostile_3d_approved_offline, "offline_synthesizer"),
+            ("hostile_3d_fighter_approved_missing_pipeline", hostile_3d_approved_missing_pipeline, "source_pipeline"),
         ]
         for label, zpath, expected_hint in hostile_cases:
             res = validate_bundle(zpath, project_root)
@@ -3091,7 +3421,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run synthetic self-test suite (10 valid + 24 hostile bundles) and clean up.",
+        help="Run synthetic self-test suite (13 valid + 26 hostile bundles) and clean up.",
     )
     parser.add_argument(
         "--project-root",

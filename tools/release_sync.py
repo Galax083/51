@@ -42,6 +42,24 @@ TELEGRAM_MAX_LEN = 4096
 GITHUB_REPO_SLUG = "Galax083/51"
 WINDOWS_WORKFLOW_FILE = "release-windows.yml"
 WINDOWS_GH_EXE = Path(r"C:\Program Files\GitHub CLI\gh.exe")
+PATCH_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+MAJOR_VERSION_RE = re.compile(r"^\d+\.\d+$")
+
+
+def is_patch_version(version: str) -> bool:
+    return bool(PATCH_VERSION_RE.fullmatch(version.strip()))
+
+
+def format_patch_header(version: str) -> str:
+    return f"Patch Alpha {version} — solo codice/tooling, nessun download build"
+
+
+def _apply_patch_header(message: str, version: str) -> str:
+    header = format_patch_header(version)
+    cleaned = message.strip()
+    if cleaned.startswith(header):
+        return cleaned
+    return f"{header}\n\n{cleaned}"
 
 
 def resolve_gh() -> str:
@@ -325,13 +343,15 @@ def chunk_discord_text(text: str, max_len: int = 1950) -> list[str]:
     return chunks
 
 
-def send_discord_update() -> None:
+def send_discord_update(*, patch_only: bool = False, version: str = "") -> None:
     changelog_path = REPO_ROOT / "updates_discord.txt"
     if not changelog_path.exists():
         raise SystemExit(f"Manca {changelog_path}")
     message = changelog_path.read_text(encoding="utf-8").strip()
     if not message:
         raise SystemExit("updates_discord.txt è vuoto.")
+    if patch_only:
+        message = _apply_patch_header(message, version)
 
     gdrive_bin = shutil.which("gdrive") or "gdrive"
     with tempfile.NamedTemporaryFile(prefix="discord_wh_", suffix=".txt", delete=False) as tf:
@@ -489,7 +509,7 @@ def chunk_telegram_text(text: str, max_len: int = TELEGRAM_MAX_LEN) -> list[str]
     return chunk_discord_text(text, max_len=max_len)
 
 
-def send_telegram_update(tag: str) -> None:
+def send_telegram_update(tag: str, *, patch_only: bool = False, version: str = "") -> None:
     changelog_path = REPO_ROOT / "updates_discord.txt"
     if not changelog_path.exists():
         raise SystemExit(f"Manca {changelog_path}")
@@ -497,14 +517,17 @@ def send_telegram_update(tag: str) -> None:
     if not changelog:
         raise SystemExit("updates_discord.txt è vuoto.")
 
-    release_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/tag/{tag}"
-    win_zip_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/download/{tag}/TheSlaughterOut_Windows64_{tag}.zip"
-    footer_lines: list[str] = []
-    if release_url not in changelog:
-        footer_lines.append(f"GitHub Release: {release_url}")
-    if win_zip_url not in changelog:
-        footer_lines.append(f"Windows 64-bit: {win_zip_url}")
-    full_message = changelog if not footer_lines else f"{changelog}\n\n" + "\n".join(footer_lines)
+    if patch_only:
+        full_message = _apply_patch_header(changelog, version)
+    else:
+        release_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/tag/{tag}"
+        win_zip_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/download/{tag}/TheSlaughterOut_Windows64_{tag}.zip"
+        footer_lines: list[str] = []
+        if release_url not in changelog:
+            footer_lines.append(f"GitHub Release: {release_url}")
+        if win_zip_url not in changelog:
+            footer_lines.append(f"Windows 64-bit: {win_zip_url}")
+        full_message = changelog if not footer_lines else f"{changelog}\n\n" + "\n".join(footer_lines)
 
     gdrive_bin = shutil.which("gdrive") or shutil.which("gdrive.cmd") or "gdrive"
     file_id, mime_type = _locate_telegram_config_on_drive(gdrive_bin)
@@ -614,39 +637,73 @@ def main() -> int:
     parser.add_argument("--telegram", action="store_true", help="Invia updates_discord.txt e link release al topic Telegram")
     parser.add_argument("--master-bible", action="store_true", help="Rigenera SLA_MASTER_BIBLE e la sincronizza su Google Drive")
     parser.add_argument("--no-master-bible", action="store_true", help="Salta la rigenerazione/sync di SLA_MASTER_BIBLE anche con --all")
-    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, github-release, discord, telegram e master-bible")
+    parser.add_argument("--patch-only", action="store_true", help="Modalità patch-only (forzata automaticamente per versioni X.Y.Z): nessun tag Git, nessuna GitHub Release, nessun export/CI Windows")
+    parser.add_argument("--dry-run", action="store_true", help="Simula e stampa il piano di esecuzione senza modificare file, Git o servizi remoti")
+    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, github-release (solo release principali X.Y), discord, telegram e master-bible")
     args = parser.parse_args()
 
-    ver = args.version.lstrip("vV")
-    tag = args.tag or f"v{ver}"
-    do_check = args.godot_check or args.all
-    do_push = args.git_push or args.all
-    do_gh_release = args.github_release or args.all
-    do_discord = args.discord or args.all
-    do_telegram = args.telegram or args.all
-    do_ci_win = args.ci_win or args.all or args.export_win
-    do_master_bible = (args.master_bible or args.all) and not args.no_master_bible
+    ver = args.version.lstrip("vV").strip()
+    patch_only = bool(args.patch_only or is_patch_version(ver))
+    mode = "PATCH_ONLY" if patch_only else "MAJOR_RELEASE"
+    tag = args.tag or (f"alpha-{ver}" if MAJOR_VERSION_RE.fullmatch(ver) or PATCH_VERSION_RE.fullmatch(ver) else f"v{ver}")
+
+    do_check = bool(args.godot_check or args.all)
+    do_push = bool(args.git_push or args.all)
+    do_export_win = bool(args.export_win and not patch_only)
+    do_gh_release = bool((args.github_release or args.all) and not patch_only)
+    do_ci_win = bool((args.ci_win or args.all or args.export_win) and not patch_only)
+    do_discord = bool(args.discord or args.all)
+    do_telegram = bool(args.telegram or args.all)
+    do_master_bible = bool((args.master_bible or args.all) and not args.no_master_bible)
+
+    skip_tag = patch_only
+    skip_github_release = not do_gh_release
+    skip_export_win = not do_export_win
+    skip_ci_win = not do_ci_win
+
+    if args.dry_run:
+        print(f"[DRY-RUN] MODE={mode} version={ver} tag={tag}")
+        print(f"  skip_tag={skip_tag}")
+        print(f"  skip_github_release={skip_github_release}")
+        print(f"  skip_export_win={skip_export_win}")
+        print(f"  skip_ci_win={skip_ci_win}")
+        print(f"  godot_check={do_check}")
+        print(f"  git_push={do_push}")
+        print(f"  send_discord={do_discord}")
+        print(f"  send_telegram={do_telegram}")
+        print(f"  sync_bible={do_master_bible}")
+        if patch_only:
+            print(f"  notification_header={format_patch_header(ver)}")
+            print("  telegram_download_links=DISABLED")
+        else:
+            print(f"  telegram_download_links=ENABLED ({GITHUB_REPO_SLUG}/releases/tag/{tag})")
+        print("[DRY-RUN] Nessuna modifica eseguita.")
+        return 0
+
+    if patch_only:
+        print(f"[INFO] Modalità PATCH_ONLY attiva per {ver}: skip tag Git, GitHub Release, export Windows e CI.")
 
     if do_check:
         verify_godot()
-    win_zip = export_windows(ver, tag=tag) if args.export_win else None
+    win_zip = export_windows(ver, tag=tag) if do_export_win else None
     if do_push:
         git_push()
     if do_gh_release:
         publish_github_release(ver, win_zip, ci_win=do_ci_win, wait_ci=args.wait_ci, tag_override=tag, title_override=args.title)
-    elif args.ci_win:
+    elif do_ci_win and args.ci_win:
         trigger_windows_release_workflow(tag, wait=args.wait_ci)
     if do_discord:
-        send_discord_update()
+        send_discord_update(patch_only=patch_only, version=ver)
     if do_telegram:
-        send_telegram_update(tag)
+        send_telegram_update(tag, patch_only=patch_only, version=ver)
     if do_master_bible:
         sync_master_bible(sync_drive=True)
 
     if win_zip and win_zip.exists() and str(win_zip).startswith(tempfile.gettempdir()):
         win_zip.unlink()
 
-    print(f"[DONE] Release sync {tag} completata.")
+    summary_label = f"patch Alpha {ver}" if patch_only else tag
+    print(f"[DONE] Release sync {summary_label} completata.")
     return 0
 
 
