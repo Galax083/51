@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Automazione post-release per The Slaughter~out!? (Godot 4.8 + GitHub Releases + Discord + Telegram).
 
+Politica permanente NO-UPLOAD di default: per TUTTE le versioni (Alpha X.Y e Alpha X.Y.Z)
+il comportamento predefinito e' MODE=NO_UPLOAD_DEFAULT (check Godot, git push, sync
+SLA_MASTER_BIBLE e notifiche Discord/Telegram, SALTANDO tag Git, GitHub Release,
+--export-win e CI Windows). Solo con il flag esplicito --publish-release viene
+abilitato il flusso completo (MODE=MAJOR_RELEASE).
+
 Google Drive è usato SOLO in lettura (es. UrlDiscordUpdate.txt e TelegramUpdateConfig.txt).
 Esempi:
-  python3 tools/release_sync.py --version 1.3 --all --export-win
-  python3 tools/release_sync.py --version 1.3 --godot-check --git-push --github-release --discord --telegram
+  python3 tools/release_sync.py --version 0.7 --all --dry-run
+  python3 tools/release_sync.py --version 0.7 --publish-release --all --export-win
+  python3 tools/release_sync.py --version 0.7 --publish-release --godot-check --git-push --github-release --discord --telegram
 """
 
 from __future__ import annotations
@@ -509,7 +516,13 @@ def chunk_telegram_text(text: str, max_len: int = TELEGRAM_MAX_LEN) -> list[str]
     return chunk_discord_text(text, max_len=max_len)
 
 
-def send_telegram_update(tag: str, *, patch_only: bool = False, version: str = "") -> None:
+def send_telegram_update(
+    tag: str,
+    *,
+    patch_only: bool = False,
+    include_download_links: bool = False,
+    version: str = "",
+) -> None:
     changelog_path = REPO_ROOT / "updates_discord.txt"
     if not changelog_path.exists():
         raise SystemExit(f"Manca {changelog_path}")
@@ -519,7 +532,7 @@ def send_telegram_update(tag: str, *, patch_only: bool = False, version: str = "
 
     if patch_only:
         full_message = _apply_patch_header(changelog, version)
-    else:
+    elif include_download_links:
         release_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/tag/{tag}"
         win_zip_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/download/{tag}/TheSlaughterOut_Windows64_{tag}.zip"
         footer_lines: list[str] = []
@@ -528,6 +541,8 @@ def send_telegram_update(tag: str, *, patch_only: bool = False, version: str = "
         if win_zip_url not in changelog:
             footer_lines.append(f"Windows 64-bit: {win_zip_url}")
         full_message = changelog if not footer_lines else f"{changelog}\n\n" + "\n".join(footer_lines)
+    else:
+        full_message = changelog
 
     gdrive_bin = shutil.which("gdrive") or shutil.which("gdrive.cmd") or "gdrive"
     file_id, mime_type = _locate_telegram_config_on_drive(gdrive_bin)
@@ -623,46 +638,72 @@ def sync_master_bible(sync_drive: bool = True) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Automazione rilascio The Slaughter~out!?")
-    parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 1.3)")
+    parser = argparse.ArgumentParser(
+        description=(
+            "Automazione rilascio The Slaughter~out!? — Politica permanente NO-UPLOAD di default: "
+            "per TUTTE le versioni (Alpha X.Y e Alpha X.Y.Z) esegue check/push/Master Bible/notifiche "
+            "e salta tag Git, GitHub Release, --export-win e CI salvo flag esplicito --publish-release."
+        )
+    )
+    parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 0.7 o 0.6.9)")
     parser.add_argument("--tag", default=None, help="Tag release personalizzato (es. beta-1)")
     parser.add_argument("--title", default=None, help="Titolo GitHub Release personalizzato")
     parser.add_argument("--godot-check", action="store_true", help="Esegue check headless Godot")
-    parser.add_argument("--export-win", action="store_true", help="Esporta e zippa build Windows 64-bit")
-    parser.add_argument("--ci-win", action="store_true", help="Avvia il workflow GitHub Actions per compilare e allegare lo .zip Windows alla Release")
+    parser.add_argument("--export-win", action="store_true", help="Esporta e zippa build Windows 64-bit (attivo SOLO con --publish-release)")
+    parser.add_argument("--ci-win", action="store_true", help="Avvia il workflow GitHub Actions per compilare e allegare lo .zip Windows (attivo SOLO con --publish-release)")
     parser.add_argument("--wait-ci", action="store_true", help="Attende il completamento del workflow GitHub Actions")
     parser.add_argument("--git-push", action="store_true", help="Esegue git push su origin")
-    parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release con eventuale .zip Windows")
+    parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release con eventuale .zip Windows (attivo SOLO con --publish-release)")
     parser.add_argument("--discord", action="store_true", help="Invia updates_discord.txt al webhook Discord")
-    parser.add_argument("--telegram", action="store_true", help="Invia updates_discord.txt e link release al topic Telegram")
+    parser.add_argument("--telegram", action="store_true", help="Invia updates_discord.txt al topic Telegram (link release solo con --publish-release)")
     parser.add_argument("--master-bible", action="store_true", help="Rigenera SLA_MASTER_BIBLE e la sincronizza su Google Drive")
     parser.add_argument("--no-master-bible", action="store_true", help="Salta la rigenerazione/sync di SLA_MASTER_BIBLE anche con --all")
-    parser.add_argument("--patch-only", action="store_true", help="Modalità patch-only (forzata automaticamente per versioni X.Y.Z): nessun tag Git, nessuna GitHub Release, nessun export/CI Windows")
+    parser.add_argument(
+        "--publish-release",
+        action="store_true",
+        help="Abilita esplicitamente il flusso completo MODE=MAJOR_RELEASE (tag Git, GitHub Release, export/CI Windows se richiesti). Senza questo flag resta attiva la politica permanente NO_UPLOAD_DEFAULT.",
+    )
+    parser.add_argument(
+        "--patch-only",
+        action="store_true",
+        help="Retrocompatibilità modalità patch-only (nessun tag Git, nessuna GitHub Release, nessun export/CI Windows, header patch nelle notifiche).",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Simula e stampa il piano di esecuzione senza modificare file, Git o servizi remoti")
-    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, github-release (solo release principali X.Y), discord, telegram e master-bible")
+    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, discord, telegram e master-bible (più github-release/CI SOLO con --publish-release)")
     args = parser.parse_args()
 
     ver = args.version.lstrip("vV").strip()
-    patch_only = bool(args.patch_only or is_patch_version(ver))
-    mode = "PATCH_ONLY" if patch_only else "MAJOR_RELEASE"
+    is_patch_ver = is_patch_version(ver)
+    patch_only = bool(args.patch_only)
+    publish_release = bool(args.publish_release and not patch_only)
+    if patch_only:
+        mode = "PATCH_ONLY"
+    elif publish_release:
+        mode = "MAJOR_RELEASE"
+    else:
+        mode = "NO_UPLOAD_DEFAULT"
+
     tag = args.tag or (f"alpha-{ver}" if MAJOR_VERSION_RE.fullmatch(ver) or PATCH_VERSION_RE.fullmatch(ver) else f"v{ver}")
 
     do_check = bool(args.godot_check or args.all)
     do_push = bool(args.git_push or args.all)
-    do_export_win = bool(args.export_win and not patch_only)
-    do_gh_release = bool((args.github_release or args.all) and not patch_only)
-    do_ci_win = bool((args.ci_win or args.all or args.export_win) and not patch_only)
+    do_export_win = bool(args.export_win and publish_release)
+    do_gh_release = bool((args.github_release or args.all) and publish_release)
+    do_ci_win = bool((args.ci_win or args.all or args.export_win) and publish_release)
     do_discord = bool(args.discord or args.all)
     do_telegram = bool(args.telegram or args.all)
     do_master_bible = bool((args.master_bible or args.all) and not args.no_master_bible)
 
-    skip_tag = patch_only
+    skip_tag = not publish_release
     skip_github_release = not do_gh_release
     skip_export_win = not do_export_win
     skip_ci_win = not do_ci_win
+    apply_patch_header = bool(patch_only or (not publish_release and is_patch_ver))
+    include_download_links = bool(publish_release and do_gh_release)
 
     if args.dry_run:
         print(f"[DRY-RUN] MODE={mode} version={ver} tag={tag}")
+        print(f"  publish_release={publish_release}")
         print(f"  skip_tag={skip_tag}")
         print(f"  skip_github_release={skip_github_release}")
         print(f"  skip_export_win={skip_export_win}")
@@ -672,16 +713,17 @@ def main() -> int:
         print(f"  send_discord={do_discord}")
         print(f"  send_telegram={do_telegram}")
         print(f"  sync_bible={do_master_bible}")
-        if patch_only:
+        if apply_patch_header:
             print(f"  notification_header={format_patch_header(ver)}")
-            print("  telegram_download_links=DISABLED")
-        else:
+        if include_download_links:
             print(f"  telegram_download_links=ENABLED ({GITHUB_REPO_SLUG}/releases/tag/{tag})")
+        else:
+            print("  telegram_download_links=DISABLED")
         print("[DRY-RUN] Nessuna modifica eseguita.")
         return 0
 
-    if patch_only:
-        print(f"[INFO] Modalità PATCH_ONLY attiva per {ver}: skip tag Git, GitHub Release, export Windows e CI.")
+    if not publish_release:
+        print(f"[INFO] Modalità {mode} attiva per {ver}: skip tag Git, GitHub Release, export Windows e CI (passa --publish-release per abilitarli).")
 
     if do_check:
         verify_godot()
@@ -693,16 +735,21 @@ def main() -> int:
     elif do_ci_win and args.ci_win:
         trigger_windows_release_workflow(tag, wait=args.wait_ci)
     if do_discord:
-        send_discord_update(patch_only=patch_only, version=ver)
+        send_discord_update(patch_only=apply_patch_header, version=ver)
     if do_telegram:
-        send_telegram_update(tag, patch_only=patch_only, version=ver)
+        send_telegram_update(tag, patch_only=apply_patch_header, include_download_links=include_download_links, version=ver)
     if do_master_bible:
         sync_master_bible(sync_drive=True)
 
     if win_zip and win_zip.exists() and str(win_zip).startswith(tempfile.gettempdir()):
         win_zip.unlink()
 
-    summary_label = f"patch Alpha {ver}" if patch_only else tag
+    if publish_release:
+        summary_label = tag
+    elif apply_patch_header:
+        summary_label = f"patch Alpha {ver} ({mode})"
+    else:
+        summary_label = f"Alpha {ver} ({mode})"
     print(f"[DONE] Release sync {summary_label} completata.")
     return 0
 

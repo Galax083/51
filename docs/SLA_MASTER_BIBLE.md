@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T03:49:10Z` |
+| **Ultimo Build** | `2026-12-27T04:22:52Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
 | **Milestone Chiusa** | `Alpha 0.6.9` (`patch` · slot `10/10` · ultimo tag: `alpha-0.6.8`) |
 | **Prossima Milestone** | **`Alpha 0.7`** — Prossima milestone principale |
-| **HEAD `C:\SLA`** | `e92d03b` (`main` · `DIRTY`) |
+| **HEAD `C:\SLA`** | `cb97736` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -50,8 +50,9 @@
 
 ### 1.5 Policy Git & Release
 - **Repository Separati:** commit **sempre separati** tra `C:\SLA`, `C:\3DForge` (read-only) e i 5 repo in `C:\SLA_Studio\`.
-- **Release Principali (`Alpha X.Y`, 2 segmenti):** flusso completo via `tools/release_sync.py` (tag Git `alpha-X.Y`, GitHub Release, export/CI `release-windows.yml` `.zip`, Discord, Telegram con link download, sync `SLA_MASTER_BIBLE`).
-- **Patch (`Alpha X.Y.Z`, 3 segmenti / `--patch-only`):** **nessun** tag Git, **nessuna** GitHub Release, **nessuna** build Windows/`.zip`/CI; solo codice/tooling, `build_master_bible.py --sync-drive`, notifica Discord/Telegram senza link `.zip`.
+- **Politica Permanente NO-UPLOAD di Default (tutte le versioni `Alpha X.Y` e `Alpha X.Y.Z`):** `tools/release_sync.py` gira in **`MODE=NO_UPLOAD_DEFAULT`** (check Godot, `git push`, `build_master_bible.py --sync-drive`, notifiche Discord/Telegram senza link `.zip`); **salta** tag Git, GitHub Release, `--export-win` e CI `release-windows.yml`.
+- **Pubblicazione Esplicita (`--publish-release`):** tag Git `alpha-X.Y`, GitHub Release e build/export `.zip` (o CI `release-windows.yml`) sono abilitati **solo** passando esplicitamente `--publish-release` a `tools/release_sync.py` (`MODE=MAJOR_RELEASE`).
+- **Retrocompatibilità Patch (`--patch-only`):** forzata senza upload/tag/Release/export/CI con header patch dedicato nelle notifiche.
 - **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `0.6.8` → `Alpha 0.6.9` → `Alpha 0.7`), tracciata in `docs/version_state.json`.
 - **Staging Ignorato:** `_drive_import/` (con `.gdignore`), `assets/generated/_smoke_test/`, `tmp/live_qa/`, `tmp/studio_inbox/`, `builds/`.
 - **Fonte di Verità Codice:** GitHub `Galax083/51` prevale sempre su qualsiasi bozza documentale esterna.
@@ -130,8 +131,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `e92d03b` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
-- **Ultimo Commit:** `docs(bible): sync SLA_MASTER_BIBLE for Alpha 0.6.8 (tag alpha-0.6.8)`.
+- **Git `C:\SLA`:** commit `cb97736` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
+- **Ultimo Commit:** `feat(tooling,siag,docs): Alpha 0.6.9 patch-only release policy, Drive refs sync, arena_material_`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -193,10 +194,10 @@
 | **`SIAG-Core-World-Architect`** | `https://github.com/Galax083/SIAG-Core-World-Architect` | `main` @ `c867604` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `moveset_balance.json`, `accessories_balance.json`, `utility_ai_profiles.json`, `BALANCE_DELTA.md` | `.json`, `.md` |
 | **`SLIAG-Audio-Lab`** | `https://github.com/Galax083/SLIAG-Audio-Lab` | `main` @ `e392646` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `audio_mapping.json` | `.wav`, `.json`, `.md` |
 | **`SIAG-Scene-Analyzer`** | `https://github.com/Galax083/SIAG-Scene-Analyzer` | `main` @ `e05a071` | `CLEAN` | `read-only-visual-audit` | `sla_bundle_manifest.json`, `scene_audit_report.json`, `SCENE_FIX_BACKLOG.md` | `.json`, `.md` |
-| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `c3220d7` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
+| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `9425ec4` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
 
 ### 4.2 Contratto di Scambio Bundle & Estensioni Vietate
-- **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\SLA_Studio\`; solo le release principali `Alpha X.Y` pubblicano build Windows/GitHub Release (le patch `Alpha X.Y.Z` aggiornano solo codice/tooling/Master Bible).
+- **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\SLA_Studio\`; politica permanente **NO-UPLOAD di default** per tutte le versioni (`Alpha X.Y` e `Alpha X.Y.Z`, tag/GitHub Release/build `.zip` solo con flag esplicito `--publish-release`).
 - **Manifest Obbligatorio:** ogni pacchetto importato include `sla_bundle_manifest.json` (`project_name`, `target_engine: Godot 4.8`, `source_app`).
 - **Divieti Trasversali:** mai esportare `.gd`, `.tscn`, `.js`, `.cs`, `.exe`, `.bat`, `.ps1`, `.gltf`, `.obj`, `.fbx`, `.blend` verso `C:\SLA`.
 - **Categorie `SIAG-3D-Asset-Forge` (`4`):** `fighter`, `weapon`, `prop` (`arena_prop`), `arena_material_kit` (texture PBR `albedo`/`normal_gl`/`orm` + `asset_meta.json` → `res://assets/studio_3d/arenas/<arena_id>/materials/`). Blocco importer per fighter `visual_approved: true` con `source_pipeline` assente o `offline_synthesizer`.

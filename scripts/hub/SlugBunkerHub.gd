@@ -235,6 +235,7 @@ func _ready() -> void:
 	_build_snow_particles()
 	_build_sector_portals()
 	_build_diegetic_cctv_monitor()
+	ArenaMaterialKitLoader.apply_material_kit_if_present(self, "slug_bunker_hub")
 	_setup_player()
 	_build_hud()
 	_build_quick_menu()

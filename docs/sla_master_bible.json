@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T03:49:10Z",
+  "generated_at": "2026-12-27T04:22:52Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
@@ -22,9 +22,9 @@
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "e92d03b",
+      "commit": "cb97736",
       "last_tag": "alpha-0.6.8",
-      "last_subject": "docs(bible): sync SLA_MASTER_BIBLE for Alpha 0.6.8 (tag alpha-0.6.8)",
+      "last_subject": "feat(tooling,siag,docs): Alpha 0.6.9 patch-only release policy, Drive refs sync, arena_material_kit & offline_synthesizer gate",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
     },
@@ -74,7 +74,7 @@
         "SLA_MASTER_BIBLE": "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
       }
     },
-    "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; Principali Alpha X.Y (tag Git + GitHub Release + build/CI Windows .zip + Discord/Telegram + Master Bible) vs Patch Alpha X.Y.Z (NO tag Git, NO Release, NO build/zip: solo codice/tooling + Master Bible + avviso Discord/Telegram).",
+    "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; Politica permanente NO-UPLOAD di default per tutte le versioni (Alpha X.Y e Alpha X.Y.Z): MODE=NO_UPLOAD_DEFAULT (check, git push, Master Bible, Discord/Telegram senza link download; NO tag Git, NO GitHub Release, NO build/zip/CI). Tag Git, GitHub Release ed export/CI Windows .zip abilitati SOLO tramite flag esplicito --publish-release.",
     "versioning_rule": "10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1).",
     "local_siag_mode": "Sviluppo 100% locale SIAG: asset/dati nascono in C:\\SLA_Studio\\ e entrano via import_studio_bundle.py; fighter visual_approved=true ammettono solo source_pipeline in {cloud_api, free_bridge}."
   },
@@ -615,7 +615,7 @@
         "origin_url": "https://github.com/Galax083/SIAG-3D-Asset-Forge.git",
         "folder": "SIAG-3D-Asset-Forge",
         "branch": "main",
-        "commit": "c3220d7",
+        "commit": "9425ec4",
         "status": "CLEAN",
         "scope": "3d-asset-forge",
         "expected_outputs": [

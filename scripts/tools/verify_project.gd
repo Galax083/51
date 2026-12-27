@@ -2256,6 +2256,26 @@ func _ready() -> void:
 		"Alpha 0.6.9: docs/version_state.json valido (current_version='%s')" % a069_vs_ver
 	)
 
+	# === ALPHA 0.7 — STEP 7A: ARENA MATERIAL KIT LOADER FALLBACK ===
+	var a07a_loader_path: String = "res://scripts/world/ArenaMaterialKitLoader.gd"
+	var a07a_script: Script = load(a07a_loader_path) as Script
+	_check(
+		a07a_script != null,
+		"Alpha 0.7 Step 7A: ArenaMaterialKitLoader.gd caricato correttamente"
+	)
+	var a07a_dummy_root: Node3D = Node3D.new()
+	a07a_dummy_root.name = "A07AMaterialKitFallbackTest"
+	for a07a_id: String in ["slug_bunker_hub", "parcheggio_slug", "sala_attesa"]:
+		var a07a_res: Dictionary = ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_dummy_root, a07a_id)
+		var a07a_applied: bool = bool(a07a_res.get("applied", true))
+		var a07a_reason: String = str(a07a_res.get("reason", ""))
+		var a07a_count: int = int(a07a_res.get("meshes_updated", -1))
+		_check(
+			(not a07a_applied) and a07a_reason == "not_present_or_unapproved" and a07a_count == 0,
+			"Alpha 0.7 Step 7A: fallback pulito Material Kit su '%s' (applied=%s reason='%s' meshes=%d)" % [a07a_id, str(a07a_applied), a07a_reason, a07a_count]
+		)
+	a07a_dummy_root.free()
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

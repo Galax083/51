@@ -658,7 +658,7 @@ def collect_snapshot() -> dict[str, Any]:
                     "SLA_MASTER_BIBLE": DRIVE_MASTER_BIBLE_ID,
                 },
             },
-            "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; Principali Alpha X.Y (tag Git + GitHub Release + build/CI Windows .zip + Discord/Telegram + Master Bible) vs Patch Alpha X.Y.Z (NO tag Git, NO Release, NO build/zip: solo codice/tooling + Master Bible + avviso Discord/Telegram).",
+            "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; Politica permanente NO-UPLOAD di default per tutte le versioni (Alpha X.Y e Alpha X.Y.Z): MODE=NO_UPLOAD_DEFAULT (check, git push, Master Bible, Discord/Telegram senza link download; NO tag Git, NO GitHub Release, NO build/zip/CI). Tag Git, GitHub Release ed export/CI Windows .zip abilitati SOLO tramite flag esplicito --publish-release.",
             "versioning_rule": "10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1).",
             "local_siag_mode": "Sviluppo 100% locale SIAG: asset/dati nascono in C:\\SLA_Studio\\ e entrano via import_studio_bundle.py; fighter visual_approved=true ammettono solo source_pipeline in {cloud_api, free_bridge}.",
         },
@@ -814,8 +814,9 @@ def render_markdown(snap: dict[str, Any]) -> str:
     a("")
     a("### 1.5 Policy Git & Release")
     a("- **Repository Separati:** commit **sempre separati** tra `C:\\SLA`, `C:\\3DForge` (read-only) e i 5 repo in `C:\\SLA_Studio\\`.")
-    a("- **Release Principali (`Alpha X.Y`, 2 segmenti):** flusso completo via `tools/release_sync.py` (tag Git `alpha-X.Y`, GitHub Release, export/CI `release-windows.yml` `.zip`, Discord, Telegram con link download, sync `SLA_MASTER_BIBLE`).")
-    a("- **Patch (`Alpha X.Y.Z`, 3 segmenti / `--patch-only`):** **nessun** tag Git, **nessuna** GitHub Release, **nessuna** build Windows/`.zip`/CI; solo codice/tooling, `build_master_bible.py --sync-drive`, notifica Discord/Telegram senza link `.zip`.")
+    a("- **Politica Permanente NO-UPLOAD di Default (tutte le versioni `Alpha X.Y` e `Alpha X.Y.Z`):** `tools/release_sync.py` gira in **`MODE=NO_UPLOAD_DEFAULT`** (check Godot, `git push`, `build_master_bible.py --sync-drive`, notifiche Discord/Telegram senza link `.zip`); **salta** tag Git, GitHub Release, `--export-win` e CI `release-windows.yml`.")
+    a("- **Pubblicazione Esplicita (`--publish-release`):** tag Git `alpha-X.Y`, GitHub Release e build/export `.zip` (o CI `release-windows.yml`) sono abilitati **solo** passando esplicitamente `--publish-release` a `tools/release_sync.py` (`MODE=MAJOR_RELEASE`).")
+    a("- **Retrocompatibilità Patch (`--patch-only`):** forzata senza upload/tag/Release/export/CI con header patch dedicato nelle notifiche.")
     a("- **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `0.6.8` → `Alpha 0.6.9` → `Alpha 0.7`), tracciata in `docs/version_state.json`.")
     a("- **Staging Ignorato:** `_drive_import/` (con `.gdignore`), `assets/generated/_smoke_test/`, `tmp/live_qa/`, `tmp/studio_inbox/`, `builds/`.")
     a("- **Fonte di Verità Codice:** GitHub `Galax083/51` prevale sempre su qualsiasi bozza documentale esterna.")
@@ -1018,7 +1019,7 @@ def render_markdown(snap: dict[str, Any]) -> str:
         )
     a("")
     a("### 4.2 Contratto di Scambio Bundle & Estensioni Vietate")
-    a("- **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\\SLA_Studio\\`; solo le release principali `Alpha X.Y` pubblicano build Windows/GitHub Release (le patch `Alpha X.Y.Z` aggiornano solo codice/tooling/Master Bible).")
+    a("- **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\\SLA_Studio\\`; politica permanente **NO-UPLOAD di default** per tutte le versioni (`Alpha X.Y` e `Alpha X.Y.Z`, tag/GitHub Release/build `.zip` solo con flag esplicito `--publish-release`).")
     a("- **Manifest Obbligatorio:** ogni pacchetto importato include `sla_bundle_manifest.json` (`project_name`, `target_engine: Godot 4.8`, `source_app`).")
     a("- **Divieti Trasversali:** mai esportare `.gd`, `.tscn`, `.js`, `.cs`, `.exe`, `.bat`, `.ps1`, `.gltf`, `.obj`, `.fbx`, `.blend` verso `C:\\SLA`.")
     a("- **Categorie `SIAG-3D-Asset-Forge` (`4`):** `fighter`, `weapon`, `prop` (`arena_prop`), `arena_material_kit` (texture PBR `albedo`/`normal_gl`/`orm` + `asset_meta.json` → `res://assets/studio_3d/arenas/<arena_id>/materials/`). Blocco importer per fighter `visual_approved: true` con `source_pipeline` assente o `offline_synthesizer`.")

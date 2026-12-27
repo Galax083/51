@@ -1152,6 +1152,8 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 		_add_rect_arena_walls(root, bounds_rect.x, bounds_rect.y)
 	else:
 		_add_arena_walls(root, bounds)
+	if resolved_id == "parcheggio_slug" or resolved_id == "sala_attesa":
+		ArenaMaterialKitLoader.apply_material_kit_if_present(root, resolved_id)
 	RenderPipeline2026.attach_arena_gi_nodes(root, env, resolved_id)
 	RenderPipeline2026.apply_visibility_range(root, 88.0, 10.0)
 	RenderPipeline2026.enforce_shadow_light_budget(root, RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA)
