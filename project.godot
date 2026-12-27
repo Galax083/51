@@ -29,6 +29,7 @@ InputManager="*res://scripts/autoload/InputManager.gd"
 InputPromptManager="*res://scripts/ui/InputPromptManager.gd"
 HubSceneRouter="*res://scripts/hub/HubSceneRouter.gd"
 LiveQaRunner="*res://scripts/tools/LiveQaRunner.gd"
+DebugSuite="*res://scripts/debug/DebugSuite.gd"
 
 [display]
 

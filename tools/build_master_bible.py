@@ -921,6 +921,52 @@ def validate_outputs(md_text: str, snap: dict[str, Any]) -> tuple[bool, list[str
 
 def sync_to_drive(md_path: Path) -> None:
     gdrive_bin = shutil.which("gdrive") or shutil.which("gdrive.cmd") or "gdrive"
+    info_cmd = [gdrive_bin, "readonly", "info", DRIVE_MASTER_BIBLE_ID, "--json"]
+    print(f"+ {' '.join(info_cmd)}")
+    try:
+        info_res = subprocess.run(
+            info_cmd,
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
+        )
+    except FileNotFoundError:
+        raise SystemExit(f"[ERR] Binario gdrive non trovato ({gdrive_bin}).") from None
+    except subprocess.TimeoutExpired:
+        raise SystemExit("[ERR] Timeout (60s) durante lettura metadata SLA_MASTER_BIBLE su Google Drive.") from None
+    if info_res.returncode != 0:
+        err = (info_res.stderr or info_res.stdout or "").strip()
+        raise SystemExit(f"[ERR] gdrive readonly info fallito (code={info_res.returncode}): {err}")
+    try:
+        info_json = json.loads(info_res.stdout or "{}")
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"[ERR] Output JSON non valido da gdrive readonly info: {exc}") from None
+    parents = info_json.get("parents") or []
+    if DRIVE_ROOT_ID not in parents:
+        mv_cmd = [gdrive_bin, "mutate", "mv", DRIVE_MASTER_BIBLE_ID, DRIVE_ROOT_ID]
+        print(f"+ {' '.join(mv_cmd)}")
+        try:
+            mv_res = subprocess.run(
+                mv_cmd,
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=60,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            raise SystemExit("[ERR] Timeout (60s) durante spostamento SLA_MASTER_BIBLE nella root Drive.") from None
+        if mv_res.returncode != 0:
+            err = (mv_res.stderr or mv_res.stdout or "").strip()
+            raise SystemExit(f"[ERR] gdrive mutate mv fallito (code={mv_res.returncode}): {err}")
+        print(f"[OK] SLA_MASTER_BIBLE ({DRIVE_MASTER_BIBLE_ID}) spostato in root Drive ({DRIVE_ROOT_ID}).")
+
     cmd = [gdrive_bin, "mutate", "update", DRIVE_MASTER_BIBLE_ID, str(md_path)]
     print(f"+ {' '.join(cmd)}")
     try:

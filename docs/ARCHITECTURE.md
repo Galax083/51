@@ -3,7 +3,7 @@
 ## 1. Panoramica & Stack
 
 - **Engine:** Godot 4.8 (`Forward Plus`, PBR)
-- **Versione progetto:** `Alpha 0.6.4` (`project.godot`)
+- **Versione progetto:** `Alpha 0.6.5` (`project.godot`)
 - **Risoluzione base:** `1280×720` (`canvas_items`, aspect `expand`)
 - **Convenzioni spaziali 3D:** `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`
 - **Pipeline 3D esclusiva:** `SIAG-3D-Asset-Forge` (`C:\SLA_Studio\SIAG-3D-Asset-Forge`) — normali OpenGL (`+Y` up), texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`), sidecar `asset_meta.json` / `weapon_spec.json` obbligatorio per ogni asset esportato (`C:\3DForge` è `DEPRECATED (freeze / read-only fallback)`).
@@ -18,7 +18,11 @@
 | `scenes/tournament/` | `tournament_arena.tscn` (Versus, Torneo, Stanza Allenamento 04) |
 | `scenes/title/` | Overlay `TitleScreen` |
 | `scenes/ui/` | Interfacce e terminali UI (es. `IdMeTerminalOverlay`) |
-| `scenes/dossier/` | `TopSecretBunkerFile.tscn` (Stanza Top Secret Bunker File 16 slot + viewport 3D) |
+| `scenes/weapons/` | `WeaponActor.tscn` (Sistema Armi Separate Livello 2) |
+| `scenes/debug/` | `DebugOverlay.tscn` (SLA Debug Suite Completa) |
+| `scripts/weapons/` | `WeaponActor.gd` (stati `EQUIPPED`/`DROPPED`, disarmo fisico, raccolta) |
+| `scripts/debug/` | `DebugSuite.gd`, `DebugGizmos3D.gd`, `RuntimeWatchdog.gd`, `ReproSnapshotExporter.gd` |
+| `data/studio_overrides/` | `weapons_catalog.json` (3 armi canoniche) |
 | `scenes/open_world/`, `scenes/story/`, `scenes/tools/` | Scene ausiliarie e strumenti |
 | `scripts/autoload/` | Singleton globali (`GameDatabase`, `GameState`, `AudioManager`, `InputManager`, `SteamManager`) |
 | `scripts/core/` | `EventBus`, `TimeScaleManager`, utility e layer condivisi (`CollisionLayers`) |
@@ -50,6 +54,7 @@
 | `InputPromptManager` | `res://scripts/ui/InputPromptManager.gd` | Glifi dinamici e prompt UI in base al dispositivo attivo |
 | `HubSceneRouter` | `res://scripts/hub/HubSceneRouter.gd` | Transizioni e routing pulito tra Hub, overlay e arene |
 | `LiveQaRunner` | `res://scripts/tools/LiveQaRunner.gd` | Runner in-engine per il ciclo automatizzato Live-First QA |
+| `DebugSuite` | `res://scripts/debug/DebugSuite.gd` | SLA Debug Suite Completa (default OFF al boot, hotkey `F3`/`F4`/`F5`/`F6`/`F7`/`F9`) |
 
 ### Moduli Core Congelati (Read-only)
 
@@ -97,3 +102,15 @@
 - **Visual Reference Bible (`Alpha 0.6.3`):** `docs/VISUAL_REFERENCE_BIBLE.md` / `docs/VISUAL_REFERENCE_BIBLE.json`.
 - **Importazione & validazione sicura (`tools/import_studio_bundle.py`):** staging in `tmp/studio_inbox/` (e `tmp/studio_audits/` per gli audit read-only), guardie anti-zip-slip, anti-`NaN`/`Inf`, divieto mesh 3D fuori `SIAG-3D-Asset-Forge` e validazione di `sla_bundle_manifest.json` (`23/23 PASS`).
 - **Layer runtime non distruttivo:** `scripts/core/StudioOverridesLoader.gd` + hook opzionale in `scripts/autoload/AudioManager.gd` + 5 bus audio (`Master`, `SFX`, `BGM`, `UI`, `Ambient`) in `default_bus_layout.tres`.
+
+---
+
+## 7. Moduli `Alpha 0.6.5`
+
+- **Sistema Armi Separate Livello 2:** `scripts/weapons/WeaponActor.gd`, `scenes/weapons/WeaponActor.tscn`, `data/studio_overrides/weapons_catalog.json`.
+  - 3 armi canoniche: `chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`.
+  - Stati `EQUIPPED` / `DROPPED` con `RigidBody3D` su layer `DESTRUCTIBLES`/`DEBRIS_MASK`.
+  - Clamp anti-OOB `y >= -2.0`, raccolta `<= 1.4m` e unarmed fallback `0.78x`.
+- **SLA Debug Suite Completa:** Autoload `DebugSuite` (`scripts/debug/DebugSuite.gd`), `scenes/debug/DebugOverlay.tscn`, `DebugGizmos3D.gd`, `RuntimeWatchdog.gd`, `ReproSnapshotExporter.gd`.
+  - Hook non distruttivi su `TimeScaleManager.gd`, `EventBus.gd` e `DevOverlay.gd`.
+  - Hotkey `F3`/`F4`/`F5`/`F6`/`F7`/`F9`, **default OFF al boot**, dump in `tmp/debug_dumps/`.

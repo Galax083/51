@@ -1871,6 +1871,181 @@ func _ready() -> void:
 		"Alpha 0.6.3: DiegeticVideoMonitor.tscn OK (viewport_tex=%s, fallback_ok=%s, bounds_ok=%s)" % [str(a063_vp_ok), str(a063_fb_ok), str(a063_bounds_ok)]
 	)
 
+	# === ALPHA 0.6.5: WEAPON ACTOR LIVELLO 2 & SLA DEBUG SUITE ===
+	print("=== ALPHA 0.6.5: WEAPON ACTOR LIVELLO 2 & SLA DEBUG SUITE ===")
+
+	var a065_cat: Dictionary = WeaponActor.load_catalog(true)
+	_check(
+		a065_cat.has("chainsaw_sawjer")
+		and a065_cat.has("bone_claws_awakened")
+		and a065_cat.has("goat_skull_totem"),
+		"Alpha 0.6.5: WeaponActor.load_catalog() contiene chainsaw_sawjer, bone_claws_awakened e goat_skull_totem"
+	)
+
+	var a065_arena: Node3D = Node3D.new()
+	a065_arena.name = "A065WeaponTestArena"
+	add_child(a065_arena)
+
+	var a065_sonny: FighterActor = FighterActor.new()
+	a065_sonny.name = "A065Sonny"
+	a065_arena.add_child(a065_sonny)
+	a065_sonny.setup("sonny_sawjer", "", false, 8.6)
+	var a065_sonny_sockets: Dictionary = a065_sonny.get_standard_sockets()
+	var a065_sonny_w: WeaponActor = a065_sonny.weapon_actor
+	var a065_sonny_seg: Dictionary = a065_sonny_w.get_reach_segment_world() if a065_sonny_w != null else {"valid": false}
+	_check(
+		a065_sonny_sockets.size() == 5
+		and a065_sonny_w != null
+		and a065_sonny_w.weapon_id == "chainsaw_sawjer"
+		and a065_sonny_w.is_equipped()
+		and bool(a065_sonny_seg.get("valid", false)),
+		"Alpha 0.6.5: sonny_sawjer ha 5 socket standard, chainsaw_sawjer EQUIPPED e marker VFX_Base/VFX_Tip validi"
+	)
+
+	a065_sonny.force_guard_break()
+	var a065_drop_body: RigidBody3D = a065_sonny_w.get_dropped_body() if a065_sonny_w != null else null
+	_check(
+		a065_sonny.sim.state == FighterSimulation.State.GUARD_BROKEN
+		and a065_sonny.is_disarmed
+		and a065_sonny_w != null
+		and a065_sonny_w.state == WeaponActor.State.DROPPED
+		and a065_drop_body != null
+		and a065_drop_body.collision_layer == CollisionLayers.DESTRUCTIBLES
+		and a065_drop_body.collision_mask == CollisionLayers.DEBRIS_MASK,
+		"Alpha 0.6.5: force_guard_break disarma sonny_sawjer (GUARD_BROKEN, DROPPED, DESTRUCTIBLES/DEBRIS_MASK)"
+	)
+
+	var a065_oob_ok: bool = false
+	if a065_sonny_w != null and a065_drop_body != null:
+		a065_drop_body.global_position = Vector3(40.0, -5.0, 40.0)
+		a065_sonny_w._physics_process(0.016)
+		a065_oob_ok = a065_drop_body.global_position.y >= -2.0 and a065_sonny_w.clamp_count >= 1
+	_check(
+		a065_oob_ok,
+		"Alpha 0.6.5: WeaponActor clamp anti-OOB riporta arma sopra y=-2.0 (clamp_count=%d)" % (a065_sonny_w.clamp_count if a065_sonny_w != null else 0)
+	)
+
+	var a065_pickup_ok: bool = a065_sonny.try_pickup_weapon(true)
+	_check(
+		a065_pickup_ok
+		and not a065_sonny.is_disarmed
+		and a065_sonny_w != null
+		and a065_sonny_w.is_equipped(),
+		"Alpha 0.6.5: try_pickup_weapon(true) riequipaggia chainsaw_sawjer (is_disarmed=false, EQUIPPED)"
+	)
+
+	var a065_man: FighterActor = FighterActor.new()
+	a065_man.name = "A065Manuelito"
+	a065_arena.add_child(a065_man)
+	a065_man.setup("manuelito", "", false, 8.6)
+	var a065_man_w: WeaponActor = a065_man.weapon_actor
+	_check(
+		a065_man_w != null
+		and a065_man_w.weapon_id == "goat_skull_totem"
+		and a065_man_w.draw_mode == "draw_on_attack",
+		"Alpha 0.6.5: manuelito usa goat_skull_totem con draw_mode=draw_on_attack"
+	)
+
+	var a065_sqa: FighterActor = FighterActor.new()
+	a065_sqa.name = "A065SansQlvAwakened"
+	a065_arena.add_child(a065_sqa)
+	a065_sqa.setup("sansqlv_awakened", "", false, 8.6)
+	var a065_sqa_w: WeaponActor = a065_sqa.weapon_actor
+	_check(
+		a065_sqa_w != null
+		and a065_sqa_w.weapon_id == "bone_claws_awakened",
+		"Alpha 0.6.5: sansqlv_awakened usa bone_claws_awakened"
+	)
+
+	remove_child(a065_arena)
+	a065_arena.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var a065_ds_node: Node = root.get_node_or_null("DebugSuite")
+	var a065_ds_gizmos: DebugGizmos3D = a065_ds_node.get("gizmos_3d") as DebugGizmos3D if a065_ds_node != null else null
+	var a065_ds_ok: bool = (
+		a065_ds_node != null
+		and not bool(a065_ds_node.call("is_any_panel_open"))
+		and a065_ds_gizmos != null
+		and not a065_ds_gizmos.is_enabled()
+	)
+	_check(a065_ds_ok, "Alpha 0.6.5: Autoload DebugSuite presente e default OFF (pannelli e gizmos_3d spenti)")
+
+	var a065_ov_ps: PackedScene = load("res://scenes/debug/DebugOverlay.tscn") as PackedScene
+	var a065_ov_ok: bool = false
+	if a065_ov_ps != null:
+		var a065_ov_inst: Node = a065_ov_ps.instantiate()
+		if a065_ov_inst != null:
+			a065_ov_ok = true
+			a065_ov_inst.free()
+	_check(a065_ov_ok, "Alpha 0.6.5: DebugOverlay.tscn caricabile, istanziabile e liberato senza leak")
+
+	TimeScaleManager.set_debug_slowmo(0.25)
+	var a065_sm_on: bool = is_equal_approx(TimeScaleManager.get_debug_slowmo(), 0.25)
+	TimeScaleManager.clear_debug_slowmo()
+	var a065_sm_off: bool = is_equal_approx(TimeScaleManager.get_debug_slowmo(), 1.0)
+	TimeScaleManager.set_debug_paused(true)
+	var a065_pause_on: bool = TimeScaleManager.is_debug_paused()
+	TimeScaleManager.request_frame_step()
+	var a065_step_ok: bool = TimeScaleManager.is_debug_paused() and not get_tree().paused
+	TimeScaleManager.set_debug_paused(false)
+	var a065_pause_off: bool = not TimeScaleManager.is_debug_paused() and not get_tree().paused
+	_check(
+		a065_sm_on and a065_sm_off and a065_pause_on and a065_step_ok and a065_pause_off,
+		"Alpha 0.6.5: TimeScaleManager slow-mo (0.25x/clear), pause e request_frame_step con reset pulito OK"
+	)
+
+	var a065_eb_tag: String = "verify_project_a065"
+	EventBus.record_event("system", a065_eb_tag, {"ok": true})
+	var a065_sys_evs: Array[Dictionary] = EventBus.get_recent_events("system")
+	var a065_eb_found: bool = false
+	for a065_ev: Dictionary in a065_sys_evs:
+		if str(a065_ev.get("signal", "")) == a065_eb_tag:
+			a065_eb_found = true
+			break
+	_check(a065_eb_found, "Alpha 0.6.5: EventBus ring-buffer registra e filtra eventi 'system'")
+
+	var a065_wd_ok: bool = false
+	var a065_wd_err: int = -1
+	if a065_ds_node != null and a065_ds_node.get("watchdog") != null:
+		var a065_wd: RuntimeWatchdog = a065_ds_node.get("watchdog") as RuntimeWatchdog
+		var a065_wd_res: Dictionary = a065_wd.run_immediate_check()
+		a065_wd_err = int(a065_wd_res.get("error_count", -1))
+		a065_wd_ok = a065_wd_err == 0
+	_check(a065_wd_ok, "Alpha 0.6.5: DebugSuite.watchdog.run_immediate_check() error_count == %d (atteso 0)" % a065_wd_err)
+
+	var a065_toggle_ok: bool = false
+	if a065_ds_node != null:
+		a065_ds_node.call("toggle_telemetry")
+		var t_open: bool = bool(a065_ds_node.call("is_any_panel_open"))
+		var g_on: bool = bool(a065_ds_node.call("toggle_gizmos"))
+		a065_ds_node.call("toggle_sandbox")
+		a065_ds_node.call("toggle_inspector")
+		a065_ds_node.call("close_all")
+		a065_toggle_ok = (
+			t_open
+			and g_on
+			and not bool(a065_ds_node.call("is_any_panel_open"))
+			and a065_ds_gizmos != null
+			and not a065_ds_gizmos.is_enabled()
+		)
+	_check(a065_toggle_ok, "Alpha 0.6.5: DebugSuite toggle (telemetry/gizmos/sandbox/inspector) e close_all() tornano OFF")
+
+	var a065_snap_ok: bool = false
+	if a065_ds_node != null:
+		var a065_snap_res: Dictionary = a065_ds_node.call("trigger_repro_snapshot", {"source": "verify_project"}) as Dictionary
+		var a065_json_path: String = str(a065_snap_res.get("json_path", ""))
+		var a065_png_path: String = str(a065_snap_res.get("png_path", ""))
+		var a065_json_exists: bool = not a065_json_path.is_empty() and FileAccess.file_exists(a065_json_path)
+		a065_snap_ok = bool(a065_snap_res.get("ok", false)) and a065_json_exists
+		if a065_json_exists:
+			DirAccess.remove_absolute(a065_json_path)
+		if not a065_png_path.is_empty() and FileAccess.file_exists(a065_png_path):
+			DirAccess.remove_absolute(a065_png_path)
+		a065_ds_node.call("close_all")
+	_check(a065_snap_ok, "Alpha 0.6.5: trigger_repro_snapshot ok=true e JSON creato su disco (poi ripulito)")
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

@@ -14,6 +14,8 @@ var _active: bool = false
 var _suite: String = "full"
 var _qa_out: String = "res://tmp/live_qa"
 var _qa_res: String = "1280x720"
+var _qa_debug_hud: bool = false
+var _qa_debug_gizmos: bool = false
 var _out_dir_abs: String = ""
 
 var _current_step: String = "boot"
@@ -43,6 +45,10 @@ func _ready() -> void:
 			var val: String = raw_arg.substr("--qa-res=".length()).strip_edges()
 			if not val.is_empty():
 				_qa_res = val
+		elif raw_arg == "--qa-debug-hud":
+			_qa_debug_hud = true
+		elif raw_arg == "--qa-debug-gizmos":
+			_qa_debug_gizmos = true
 
 	if not found:
 		set_process(false)
@@ -130,6 +136,14 @@ func _fail(reason: String) -> void:
 		reason, _current_step, scene_file, focus_str, str(Engine.time_scale), str(paused_val)
 	])
 	_save_viewport_png("fail_" + _current_step)
+	if has_node("/root/DebugSuite"):
+		var dbg: Node = get_node("/root/DebugSuite")
+		if dbg != null and dbg.has_method("trigger_repro_snapshot"):
+			dbg.call("trigger_repro_snapshot", {
+				"fail_reason": reason,
+				"step": _current_step,
+				"suite": _suite,
+			})
 	if tree != null:
 		tree.quit(2)
 
@@ -706,6 +720,18 @@ func _suite_arenas() -> void:
 		if scene == null:
 			return
 		await _wait_seconds(0.25)
+		if _qa_debug_hud or _qa_debug_gizmos:
+			_apply_requested_debug_overlays()
+			await _wait_frames(2)
+			if i == 0:
+				if _qa_debug_hud:
+					await _capture("live_qa_debug_hud")
+					if _failed:
+						return
+				if _qa_debug_gizmos:
+					await _capture("live_qa_debug_gizmos")
+					if _failed:
+						return
 		if tag == "arena_01_parcheggio_slug":
 			for f_name: String in ["PlayerFighter", "EnemyFighter"]:
 				var f_node: Node = scene.get_node_or_null(f_name)
@@ -737,7 +763,17 @@ func _suite_arenas() -> void:
 			return
 
 	_set_step("arenas_return_hub")
+	if (_qa_debug_hud or _qa_debug_gizmos) and has_node("/root/DebugSuite"):
+		DebugSuite.close_all()
 	await _return_to_hub_and_verify()
+
+func _apply_requested_debug_overlays() -> void:
+	if not has_node("/root/DebugSuite"):
+		return
+	if _qa_debug_hud:
+		DebugSuite.set_telemetry_visible(true)
+	if _qa_debug_gizmos:
+		DebugSuite.set_gizmos_enabled(true)
 
 func _reset_qa_time_scale() -> void:
 	if has_node("/root/TimeScaleManager"):
@@ -754,6 +790,8 @@ func _suite_gameplay() -> void:
 	var saved_trials: Dictionary = GameState.combo_trials_completed.duplicate(true)
 	var saved_dossier_state: Dictionary = GameState.pending_dossier_state.duplicate(true)
 	var saved_bunker_examined: Array[String] = GameState.bunker_files_examined.duplicate()
+
+	_apply_requested_debug_overlays()
 
 	await _gameplay_arena01_bounds_bounce()
 	_reset_qa_time_scale()
@@ -786,6 +824,12 @@ func _suite_gameplay() -> void:
 		return
 
 	await _gameplay_alpha06_dossier_and_drills()
+	_reset_qa_time_scale()
+	if _failed:
+		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		return
+
+	await _gameplay_alpha065_weapon_and_debug_suite()
 	_reset_qa_time_scale()
 	_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 
@@ -1562,6 +1606,176 @@ func _gameplay_alpha06_dossier_and_drills() -> void:
 	hub.call("close_id_me_terminal")
 	await _wait_frames(3)
 	print("[LIVE_QA] Alpha 0.6 return to dossier & Id|Me PROVE COMBO OK (trials=%d)" % trials_cnt)
+
+func _gameplay_alpha065_weapon_and_debug_suite() -> void:
+	_set_step("weapon_and_debug_suite")
+	GameState.pending_match = {
+		"player_id": "sonny_sawjer",
+		"form_id": "",
+		"opponent_id": "mokujin",
+		"arena_id": "monastero_shadowslug",
+		"mode": "training",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+	}
+	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
+	if scene == null:
+		return
+	await _wait_frames(4)
+
+	var p1: FighterActor = scene.get_node_or_null("PlayerFighter") as FighterActor
+	if p1 == null:
+		_fail("Missing PlayerFighter (sonny_sawjer) in weapon_and_debug_suite")
+		return
+
+	# 1) WeaponActor equip check (chainsaw_sawjer on Socket_Hand_R)
+	var wa: WeaponActor = p1.weapon_actor
+	if wa == null or not is_instance_valid(wa):
+		_fail("sonny_sawjer weapon_actor is null")
+		return
+	if wa.weapon_id != "chainsaw_sawjer":
+		_fail("Expected sonny_sawjer weapon_id='chainsaw_sawjer', got '%s'" % wa.weapon_id)
+		return
+	if wa.state != WeaponActor.State.EQUIPPED or wa.active_socket != "Socket_Hand_R":
+		_fail("Expected chainsaw_sawjer EQUIPPED on Socket_Hand_R (state=%d socket=%s)" % [wa.state, wa.active_socket])
+		return
+	print("[LIVE_QA] Alpha 0.6.5 weapon equipped OK id=%s socket=%s" % [wa.weapon_id, wa.active_socket])
+
+	# 2) Guard break -> DROPPED RigidBody3D & is_disarmed == true
+	p1.force_guard_break()
+	await _wait_frames(2)
+	if _failed:
+		return
+	if not p1.is_disarmed:
+		_fail("Expected PlayerFighter.is_disarmed == true after force_guard_break()")
+		return
+	if wa.state != WeaponActor.State.DROPPED:
+		_fail("Expected WeaponActor.state == DROPPED after force_guard_break() (got %d)" % wa.state)
+		return
+	var dropped_body: RigidBody3D = wa.get_dropped_body()
+	if dropped_body == null or not is_instance_valid(dropped_body) or not dropped_body.is_inside_tree():
+		_fail("Dropped weapon RigidBody3D missing or not in scene tree")
+		return
+	print("[LIVE_QA] Alpha 0.6.5 weapon dropped OK body=%s pos=%s" % [str(dropped_body.name), str(dropped_body.global_position)])
+
+	# 3) Short physics sim + anti-OOB clamp check (y = -5.0 -> y >= -2.0 & clamp_count >= 1)
+	for _i: int in range(4):
+		await get_tree().physics_frame
+		if _failed:
+			return
+	var prev_clamps: int = wa.clamp_count
+	dropped_body.sleeping = false
+	dropped_body.linear_velocity = Vector3.ZERO
+	dropped_body.global_position = Vector3(dropped_body.global_position.x, -5.0, dropped_body.global_position.z)
+	for _i: int in range(4):
+		await get_tree().physics_frame
+		if _failed:
+			return
+	var post_clamp_y: float = dropped_body.global_position.y
+	if post_clamp_y < -2.0 or wa.clamp_count < 1 or wa.clamp_count <= prev_clamps:
+		_fail("Weapon anti-OOB clamp failed: y=%.3f clamp_count=%d (prev=%d)" % [post_clamp_y, wa.clamp_count, prev_clamps])
+		return
+	print("[LIVE_QA] Alpha 0.6.5 weapon anti-OOB clamp OK y=%.3f clamp_count=%d reason=%s" % [post_clamp_y, wa.clamp_count, wa.last_clamp_reason])
+
+	# 4) Forced pickup -> EQUIPPED & is_disarmed == false
+	var picked_ok: bool = p1.try_pickup_weapon(true)
+	await _wait_frames(2)
+	if not picked_ok or p1.is_disarmed or wa.state != WeaponActor.State.EQUIPPED:
+		_fail("try_pickup_weapon(true) failed: ok=%s disarmed=%s state=%d" % [str(picked_ok), str(p1.is_disarmed), wa.state])
+		return
+	print("[LIVE_QA] Alpha 0.6.5 weapon pickup OK socket=%s" % wa.active_socket)
+
+	# 5) SLA Debug Suite verification (F3, F4, F5, F6, F7, F9)
+	if not has_node("/root/DebugSuite"):
+		_fail("DebugSuite autoload missing")
+		return
+	DebugSuite.close_all()
+	TimeScaleManager.clear_all()
+
+	# F3 Telemetry HUD
+	DebugSuite.toggle_telemetry()
+	var tel_panel: Control = DebugSuite.get("_telemetry_panel") as Control
+	if tel_panel == null or not tel_panel.visible:
+		_fail("DebugSuite F3 TelemetryPanel did not open")
+		return
+
+	# F4 Gizmos 3D
+	var gizmos_on: bool = DebugSuite.toggle_gizmos()
+	if not gizmos_on:
+		_fail("DebugSuite F4 Gizmos 3D did not enable")
+		return
+
+	# F5 Sandbox
+	DebugSuite.toggle_sandbox()
+	var sand_panel: Control = DebugSuite.get("_sandbox_panel") as Control
+	if sand_panel == null or not sand_panel.visible:
+		_fail("DebugSuite F5 SandboxPanel did not open")
+		return
+
+	# F6 Frame-Step + resume
+	DebugSuite.trigger_frame_step()
+	await _wait_frames(3)
+	if _failed:
+		return
+	if not TimeScaleManager.is_debug_paused() or not get_tree().paused:
+		_fail("DebugSuite F6 frame-step did not enter debug pause (flag=%s tree=%s)" % [
+			str(TimeScaleManager.is_debug_paused()), str(get_tree().paused)
+		])
+		return
+	TimeScaleManager.set_debug_paused(false)
+	await _wait_frames(2)
+	if TimeScaleManager.is_debug_paused() or get_tree().paused:
+		_fail("TimeScaleManager.set_debug_paused(false) did not resume from F6 pause")
+		return
+
+	# F7 Inspector
+	DebugSuite.toggle_inspector()
+	var insp_panel: Control = DebugSuite.get("_inspector_panel") as Control
+	if insp_panel == null or not insp_panel.visible:
+		_fail("DebugSuite F7 InspectorPanel did not open")
+		return
+
+	# F9 Repro Snapshot
+	var snap_res: Dictionary = DebugSuite.trigger_repro_snapshot({"suite": "live_qa_gameplay"})
+	var json_path: String = str(snap_res.get("json_path", ""))
+	if not bool(snap_res.get("ok", false)) or json_path.is_empty() or not FileAccess.file_exists(json_path):
+		_fail("DebugSuite F9 trigger_repro_snapshot failed: %s" % str(snap_res))
+		return
+	var primary_dump_dir: String = ProjectSettings.globalize_path("res://tmp/debug_dumps").replace("\\", "/")
+	var fallback_dump_dir: String = ProjectSettings.globalize_path("user://debug_dumps").replace("\\", "/")
+	var norm_json_path: String = json_path.replace("\\", "/")
+	if not (norm_json_path.begins_with(primary_dump_dir) or norm_json_path.begins_with(fallback_dump_dir)):
+		_fail("DebugSuite F9 snapshot JSON saved outside expected dump dirs: %s" % json_path)
+		return
+	print("[LIVE_QA] Alpha 0.6.5 DebugSuite F9 snapshot OK path=%s" % json_path)
+
+	# Close Sandbox & Inspector so diagnostic screenshot clearly shows Telemetry HUD + Gizmos 3D
+	if sand_panel != null:
+		sand_panel.visible = false
+	if insp_panel != null:
+		insp_panel.visible = false
+	DebugSuite.set_telemetry_visible(true)
+	DebugSuite.set_gizmos_enabled(true)
+	await _wait_frames(3)
+	if _failed:
+		return
+	await _capture("live_qa_debug_suite_065")
+	if _failed:
+		return
+
+	# Cleanup: close panels unless explicitly kept open by CLI flags
+	DebugSuite.close_all()
+	if _qa_debug_hud:
+		DebugSuite.set_telemetry_visible(true)
+	if _qa_debug_gizmos:
+		DebugSuite.set_gizmos_enabled(true)
+	TimeScaleManager.clear_all()
+	await _wait_frames(2)
+	print("[LIVE_QA] Alpha 0.6.5 weapon_and_debug_suite OK")
 
 func _has_label_containing(root_node: Node, needle: String) -> bool:
 	if root_node is Label and (root_node as Label).text.contains(needle):

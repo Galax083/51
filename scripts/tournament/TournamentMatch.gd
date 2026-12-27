@@ -1568,6 +1568,10 @@ func instant_rematch() -> void:
 	_start_round()
 
 func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
+	if w_node == null or not is_instance_valid(w_node):
+		return
+	if w_node is RigidBody3D and w_node.has_meta("managed_by_weapon_actor"):
+		return
 	var gt: Transform3D = w_node.get_meta("detached_global_transform", Transform3D.IDENTITY)
 	var rb := RigidBody3D.new()
 	rb.name = "DroppedWeapon"
@@ -2350,3 +2354,42 @@ func _return_to_hub_or_title() -> void:
 		get_node("/root/HubSceneRouter").call("return_to_hub")
 	else:
 		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+
+func debug_refill_resources() -> void:
+	for f: FighterActor in [_player_fighter, _enemy_fighter]:
+		if f == null or not is_instance_valid(f):
+			continue
+		f.sim.hp = f.sim.max_hp
+		f.hp = f.sim.hp
+		f.hp_changed.emit(f.sim.hp, f.sim.max_hp)
+		f.add_sp(f.sim.max_sp)
+		f.add_jp(f.sim.max_jp)
+		f.sim.sub_cd = 0.0
+		f.sub_cd_changed.emit(1.0)
+
+func debug_force_guard_break(target_p2: bool = true) -> void:
+	var tgt: FighterActor = _enemy_fighter if target_p2 else _player_fighter
+	if tgt != null and is_instance_valid(tgt):
+		tgt.force_guard_break()
+
+func debug_toggle_ai() -> void:
+	if _enemy_fighter == null or not is_instance_valid(_enemy_fighter):
+		return
+	_enemy_fighter.is_ai = not _enemy_fighter.is_ai
+	if _enemy_fighter.training_mode and _enemy_fighter.is_ai:
+		var next_mode: String = "stand" if _enemy_fighter.training_dummy_mode == "cpu" else "cpu"
+		_enemy_fighter.set_training_dummy_mode(next_mode)
+	_flash_banner("CPU: %s" % ("ON" if _enemy_fighter.is_ai else "OFF"), 0.7)
+
+func debug_reset_round() -> void:
+	if _is_training:
+		reset_training_state()
+	else:
+		_start_round()
+
+func debug_get_fighters() -> Dictionary:
+	return {
+		"p1": _player_fighter,
+		"p2": _enemy_fighter,
+		"bounds_radius": _bounds_radius,
+	}

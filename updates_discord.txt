@@ -1,8 +1,6 @@
-**The Slaughter~out!? — Alpha 0.6.4 (`alpha-0.6.4`)**
+**The Slaughter~out!? — Alpha 0.6.5 (`alpha-0.6.5`)**
 
-- **Migrazione `SIAG-Visual-Physics-Studio`:** spostato su repository privato `Galax083/SIAG-Visual-Physics-Studio` (`origin` scrivibile **5/5**, `upstream-legacy` preservato, `tools/studio_sync.py` **5/5 `[OK]`** / **5/5 CLEAN**).
-- **Drive Full Mirror & Delta Analyzer:** nuovo `tools/drive_sync_analyzer.py` con `--full-sync` (**173 voci**, **0 errori**, **0** file `BLOCKED` scaricati, `tmp/drive_mirror/.gdignore`), `--check` (**0 delta**) e `--self-test` (**43/43 PASS**). Generati `docs/drive_manifest.json` e `docs/DRIVE_KNOWLEDGE_AUDIT.md`.
-- **Master Bible vivente (`SLA_MASTER_BIBLE`):** `tools/build_master_bible.py` compila `docs/SLA_MASTER_BIBLE.md` (**279 righe**, **5 sezioni**) e `docs/sla_master_bible.json`, agganciati a `tools/release_sync.py` (`--sync-drive`).
-- **Customizations SIAG-First:** `GEMINI.md` fuso in `AGENTS.md`, regole `.agents/rules/godot-48.md`, skill `gemini-sync` aggiornata e nuova skill `.agents/skills/siag-studio/SKILL.md`.
-- **QA:** `import_studio_bundle.py` (**23/23 PASS**), Godot 4.8 Headless (`--check-only`, `--quit`, `verify_project.tscn` **0 errori / 0 orfani**) e Live QA Vulkan Forward+ (`--suite full` `1280×720`) **100% PASS**.
-- **Prossimo step:** `Alpha 0.6.5` — Sistema Armi Separate Livello 2 in-game.
+- **Sistema Armi Separate Livello 2:** armi fisiche indipendenti con disarmo su Guard Break/KO e raccolta in arena (`<= 1.4m`, clamp anti-OOB `y >= -2.0`, unarmed fallback `0.78x`) per **Sonny Sawjer** (`chainsaw_sawjer`), **SansQlv Risvegliato** (`bone_claws_awakened`) e **Manuelito** (`goat_skull_totem`).
+- **SLA Debug Suite Completa:** nuova suite in-engine attivabile via **`F3`–`F9`** (default OFF al boot, utilizzabile anche su build Windows Alpha) con overlay HUD, gizmo 3D, controllo tempo (slow-mo/pause/frame-step), ring-buffer eventi `EventBus`, `RuntimeWatchdog` e snapshot di riproduzione JSON in `tmp/debug_dumps/`.
+- **Live QA & Master Bible sync:** nuovi flag `--debug-hud` e `--debug-gizmos` con fase `weapon_and_debug_suite`, auto-snapshot su FAIL e sincronizzazione di `SLA_MASTER_BIBLE` su Google Drive.
+- **Prossimo step:** `Alpha 0.7`.

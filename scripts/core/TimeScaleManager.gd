@@ -6,11 +6,15 @@ extends Node
 
 const PRIORITY_HITSTOP: int = 10
 const PRIORITY_KO_SLOWMO: int = 50
+const PRIORITY_DEBUG: int = 80
 const PRIORITY_SYSTEM: int = 100
 
 var _entries: Dictionary = {}
 var _current_scale: float = 1.0
 var _last_scene_id: int = 0
+var _debug_slowmo: float = 1.0
+var _debug_paused: bool = false
+var _frame_step_pending: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -21,6 +25,12 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_sync_scene_guard()
+	if _frame_step_pending > 0:
+		_frame_step_pending -= 1
+		if _frame_step_pending == 0:
+			var tree: SceneTree = get_tree()
+			if tree != null:
+				tree.paused = true
 	if _entries.is_empty():
 		return
 	var unscaled_dt: float = delta / maxf(0.05, _current_scale)
@@ -64,7 +74,46 @@ func release_scale(tag: String) -> void:
 func clear_all() -> void:
 	_entries.clear()
 	_current_scale = 1.0
+	_debug_slowmo = 1.0
+	_debug_paused = false
+	_frame_step_pending = 0
 	Engine.time_scale = 1.0
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = false
+
+func set_debug_slowmo(scale: float) -> void:
+	if absf(scale - 1.0) < 0.001:
+		_debug_slowmo = 1.0
+		release_scale("debug_slowmo")
+	else:
+		_debug_slowmo = clampf(scale, 0.05, 4.0)
+		request_scale("debug_slowmo", _debug_slowmo, PRIORITY_DEBUG, -1.0)
+
+func clear_debug_slowmo() -> void:
+	_debug_slowmo = 1.0
+	release_scale("debug_slowmo")
+
+func get_debug_slowmo() -> float:
+	return _debug_slowmo
+
+func set_debug_paused(paused: bool) -> void:
+	_debug_paused = paused
+	_frame_step_pending = 0
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = paused
+
+func is_debug_paused() -> bool:
+	return _debug_paused
+
+func request_frame_step() -> void:
+	if not _debug_paused:
+		_debug_paused = true
+	_frame_step_pending = 2
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = false
 
 func get_current_scale() -> float:
 	return _current_scale

@@ -1,8 +1,13 @@
 # HANDOFF — The Slaughter~out!? (`Galax083/51`)
 
 ## Versione Chiusa
-- **Milestone:** `Alpha 0.6.4` (`tag: alpha-0.6.4`)
-- **Focus:** **"Drive Full Mirror, Master Bible vivente, Migrazione SIAG-Visual-Physics-Studio & Customizations SIAG-First"**.
+- **Milestone:** `Alpha 0.6.5` (`tag: alpha-0.6.5`)
+- **Focus:** **"Sistema Armi Separate Livello 2, SLA Debug Suite Completa & Sync Master Bible"**.
+
+## Riepilogo Alpha 0.6.5
+- **Sistema Armi Separate Livello 2:** `WeaponActor.gd`/`WeaponActor.tscn`, `data/studio_overrides/weapons_catalog.json` con 3 armi canoniche (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`), stati `EQUIPPED`/`DROPPED` (`RigidBody3D` `DESTRUCTIBLES`/`DEBRIS_MASK`), clamp anti-OOB `y >= -2.0`, raccolta `<= 1.4m` e unarmed fallback `0.78x`.
+- **SLA Debug Suite Completa:** autoload `DebugSuite` (`DebugSuite.gd`, `DebugOverlay.tscn`, `DebugGizmos3D.gd`, `RuntimeWatchdog.gd`, `ReproSnapshotExporter.gd`), hook non distruttivi su `TimeScaleManager.gd`/`EventBus.gd`/`DevOverlay.gd`, hotkey `F3`/`F4`/`F5`/`F6`/`F7`/`F9` (default OFF al boot), dump in `tmp/debug_dumps/`.
+- **Master Bible sync:** `SLA_MASTER_BIBLE` aggiornata nella cartella Drive root `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X`.
 
 ## Riepilogo Alpha 0.6.4 (4 Pilastri)
 - **Migrazione SIAG-Visual-Physics-Studio:** migrato su repository privato `Galax083/SIAG-Visual-Physics-Studio` (`origin` scrivibile `5/5`, `upstream-legacy` preservato, `studio_sync.py` `5/5 [OK]`).
@@ -22,4 +27,4 @@
 - [DRIVE_INDEX.md](DRIVE_INDEX.md)
 
 ## Prossimo Step
-- **`Alpha 0.6.5 [NEON + SUBAGENTI]`** — Sistema Armi Separate Livello 2 in-game (prima di `Alpha 0.7`).
+- **`Alpha 0.7 [NEON + SUBAGENTI]`** — Prossima milestone principale.

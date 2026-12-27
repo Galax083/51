@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "source_app": "SIAG-3D-Asset-Forge",
+  "weapons": {
+    "chainsaw_sawjer": {
+      "weapon_id": "chainsaw_sawjer",
+      "display_name": "Motosega di Sonny Sawjer",
+      "owner_fighter_id": "sonny_sawjer",
+      "grip_socket": "Socket_Hand_R",
+      "holster_socket": "Socket_Back",
+      "draw_mode": "always_held",
+      "grip_origin": [0.0, 0.0, 0.0],
+      "vfx_base": [0.0, 0.04, -0.18],
+      "vfx_tip": [0.0, 0.04, -1.12],
+      "reach_m": 1.12,
+      "damage_bonus": 1.08,
+      "impact_class": "chainsaw_rend",
+      "physics": {
+        "mass": 4.2,
+        "friction": 0.65,
+        "bounce": 0.18,
+        "collider_size": [0.22, 0.24, 1.15]
+      },
+      "pbr_palette": {
+        "primary": "#FF6A00",
+        "secondary": "#2A2D34",
+        "accent": "#C8CDD4",
+        "vfx": "#FF3B1F"
+      },
+      "glb_path": "res://assets/studio_3d/weapons/chainsaw_sawjer/chainsaw_sawjer.glb",
+      "weapon_spec_path": "res://assets/studio_3d/weapons/chainsaw_sawjer/weapon_spec.json",
+      "fallback_style": "chainsaw"
+    },
+    "bone_claws_awakened": {
+      "weapon_id": "bone_claws_awakened",
+      "display_name": "Artigli Ossei (Risvegliato)",
+      "owner_fighter_id": "sansqlv_awakened",
+      "grip_socket": "Socket_Hand_R",
+      "holster_socket": "Socket_Back",
+      "draw_mode": "always_held",
+      "grip_origin": [0.0, 0.0, 0.0],
+      "vfx_base": [0.0, 0.02, -0.06],
+      "vfx_tip": [0.0, 0.02, -0.68],
+      "reach_m": 0.72,
+      "damage_bonus": 1.06,
+      "impact_class": "bone_slash",
+      "physics": {
+        "mass": 1.8,
+        "friction": 0.55,
+        "bounce": 0.25,
+        "collider_size": [0.18, 0.16, 0.72]
+      },
+      "pbr_palette": {
+        "primary": "#EAE6DF",
+        "secondary": "#2D3A4B",
+        "accent": "#1C1C1E",
+        "vfx": "#A2FFBD"
+      },
+      "glb_path": "res://assets/studio_3d/weapons/bone_claws_awakened/bone_claws_awakened.glb",
+      "weapon_spec_path": "res://assets/studio_3d/weapons/bone_claws_awakened/weapon_spec.json",
+      "fallback_style": "bone_claws"
+    },
+    "goat_skull_totem": {
+      "weapon_id": "goat_skull_totem",
+      "display_name": "Totem Teschio Caprino",
+      "owner_fighter_id": "manuelito",
+      "grip_socket": "Socket_Hand_R",
+      "holster_socket": "Socket_Hip_L",
+      "draw_mode": "draw_on_attack",
+      "grip_origin": [0.0, 0.0, 0.0],
+      "vfx_base": [0.0, 0.0, -0.20],
+      "vfx_tip": [0.0, 0.0, -1.28],
+      "reach_m": 1.28,
+      "damage_bonus": 1.10,
+      "impact_class": "heavy_blunt",
+      "physics": {
+        "mass": 3.4,
+        "friction": 0.70,
+        "bounce": 0.20,
+        "collider_size": [0.24, 0.24, 1.30]
+      },
+      "pbr_palette": {
+        "primary": "#D8D0C0",
+        "secondary": "#2F3329",
+        "accent": "#2648A8",
+        "vfx": "#B466FF"
+      },
+      "glb_path": "res://assets/studio_3d/weapons/goat_skull_totem/goat_skull_totem.glb",
+      "weapon_spec_path": "res://assets/studio_3d/weapons/goat_skull_totem/weapon_spec.json",
+      "fallback_style": "goat_totem"
+    }
+  }
+}

@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T00:39:25Z` |
+| **Ultimo Build** | `2026-12-27T01:29:54Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
-| **Milestone Chiusa** | `Alpha 0.6.4` (ultimo tag: `alpha-0.6`) |
+| **Milestone Chiusa** | `Alpha 0.6.5` (ultimo tag: `alpha-0.6`) |
 | **Prossima Milestone** | **`Alpha 0.6.5`** — Armi Separate Livello 2 |
-| **HEAD `C:\SLA`** | `221f902` (`main` · `DIRTY`) |
+| **HEAD `C:\SLA`** | `1cb7e07` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -116,7 +116,7 @@
 
 ### 2.6 Armi Separate Livello 2 & Monitor Diegetici Veo
 - **Politica Armi Separate:** mai fuse nella mesh personaggio; `grip_origin = (0,0,0)`, sidecar `weapon_spec.json`, aggancio su 5 socket standard (`Socket_Hand_R`, `Socket_Hand_L`, `Socket_Back`, `Socket_Hip_R`, `Socket_Hip_L`) + marker `VFX_Base`/`VFX_Tip`.
-- **Catalogo Armi Override:** `data/studio_overrides/weapons_catalog.json` non ancora importato (previsto per `Alpha 0.6.5`).
+- **Catalogo Armi Override:** presente (`data/studio_overrides/weapons_catalog.json`, `3` armi registrate: `chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`).
 - **Monitor Diegetici Veo (`.ogv`):** Theora muto `640×360@24fps` validato via `tools/inspect_video_loop.py` → `DiegeticVideoMonitor.tscn` su Hub 3D, Top Secret Bunker File e Antico Torneo Shadow Slug.
 - **Loop Previsti:** `hub_cctv_bunker.ogv`, `bunker_dreamcore_feed.ogv`, `shadow_slug_arena_loop.ogv` (`.ogv` presenti su disco: `0`; fallback `Dark Glass Industrial`, 0 errori).
 
@@ -127,8 +127,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `221f902` · branch `main` · tag `alpha-0.6` · stato `DIRTY`.
-- **Ultimo Commit:** `feat(studio-bridge,media): Alpha 0.6.3 3D pipeline pivot (SIAG-3D-Asset-Forge), Visual Reference`.
+- **Git `C:\SLA`:** commit `1cb7e07` · branch `main` · tag `alpha-0.6` · stato `DIRTY`.
+- **Ultimo Commit:** `feat(studio-bridge,docs): Alpha 0.6.4 Drive Full Mirror, SLA_MASTER_BIBLE, SIAG-Visual-Physics-S`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -137,7 +137,7 @@
 - **Collision Layer:** 9 layer dedicati (`World`, `ArenaWall`, `PlayerBody`, `EnemyBody`, `PlayerHurtbox`, `EnemyHurtbox`, `PlayerHitbox`, `EnemyHitbox`, `Destructibles`).
 - **Fisica & Performance:** movimento/dash/knockback solo via `CharacterBody3D.velocity` + `move_and_slide()`; zero allocazioni o lookup in `_process`/`_physics_process`.
 
-| Singleton Autoload (10) | Responsabilità Primaria |
+| Singleton Autoload (11) | Responsabilità Primaria |
 | :--- | :--- |
 | `EventBus` | Segnali globali tipizzati disaccoppiati tra moduli |
 | `TimeScaleManager` | Controllo `Engine.time_scale` (hitstop, slow-mo, pausa) |
@@ -149,12 +149,13 @@
 | `InputPromptManager` | Glifi dinamici UI in base al dispositivo attivo |
 | `HubSceneRouter` | Transizioni e routing pulito tra Hub, overlay e arene |
 | `LiveQaRunner` | Runner in-engine per suite automatizzate Live-First QA |
+| `DebugSuite` | Singleton core progetto |
 
 ### 3.3 Percorsi Runtime & Inventario Asset
 | Percorso | Ruolo | Conteggio Locale |
 | :--- | :--- | :--- |
 | `res://assets/studio_3d/` | Destinazione esclusiva asset `SIAG-3D-Asset-Forge` (`fighters/`, `weapons/`, `props/`, `arenas/`) | `0` `.glb` |
-| `res://data/studio_overrides/` | Override non distruttivi JSON + `weapons_catalog.json` | `weapons_catalog`: `NO` |
+| `res://data/studio_overrides/` | Override non distruttivi JSON + `weapons_catalog.json` | `weapons_catalog`: `SI` |
 | `res://assets/models/` | Asset legacy `3DForge` / pre-`3DForge` (read-only fallback, non cancellare) | `59` `.glb` / `21` `.blueprint.json` |
 | `res://assets/video/monitors/` | Loop `.ogv` Theora muti per `DiegeticVideoMonitor.tscn` | `0` `.ogv` |
 | `res://resources/fighters/` | Definizioni dati lottatori (`*.tres`) | `7` `.tres` |
@@ -241,14 +242,14 @@
 | `3D-Asset-Forge` | `n/d` | `OPEN` |
 | `Core-World` | `n/d` | `OPEN` |
 | :--- | `n/d` | `:---` |
+| `MODIFIED` | `n/d` | ``1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVos` |
+| `REMOVED` | `n/d` | ``1Lr2F3Z26Q-GMa_RfYEGlWBIY1Y1MQsAU`` |
+| `REMOVED` | `n/d` | ``1KRdSAI4ysYnd4JSs3gCJhb2u_lg0iohb`` |
+| `REMOVED` | `n/d` | ``1euJVD85m2If0MFdZ3ubMYNMkfo5UWd8I`` |
+| `REMOVED` | `n/d` | ``12k9t-Vbc7VJJthEPVHPBw_epamqKca07`` |
+| `REMOVED` | `n/d` | ``148_-udvdfq8Gv3ZWIEMexOk856GL134LXZ` |
 | `UNCHANGED` | `n/d` | ``1JOmFJOutx8kujaApcLeMVcGBcJ-jfNnD`` |
 | `UNCHANGED` | `n/d` | ``12K8-gyd63Hb8pOQSIZHmgNN2OLKdHl3BGr` |
-| `UNCHANGED` | `n/d` | ``1Y1_0HGzfomzRVw4iPIg6ILyCEEDnaZxg`` |
-| `UNCHANGED` | `n/d` | ``12uDSiiBZeEFWTcAbsxECGEu3k0bwJXoMb_` |
-| `UNCHANGED` | `n/d` | ``1zj59pmDeSywWSEDIMzk3ygUZYxIWxlBJ`` |
-| `UNCHANGED` | `n/d` | ``1WwytS9eWttQeCvw-fAz3nRCA2RGCN8KK`` |
-| `UNCHANGED` | `n/d` | ``1QgQ7EZgm4vsNfTrtrW62v2Bcc9eREf9E`` |
-| `UNCHANGED` | `n/d` | ``1KDGI8O3sEU0zS-pllS4MveTMwvMi1dxu`` |
 
 ### 5.3 Stato Fonti Locali Indicizzate
 | Sorgente | Presente | Note |
@@ -263,11 +264,10 @@
 | `docs/DRIVE_KNOWLEDGE_AUDIT.md` | `SI` | 53 righe |
 | `tmp/drive_mirror/DELTA_QUEUE.md` | `SI` | attiva |
 | `tools/studio_repos.json` | `SI` | attiva |
-| `data/studio_overrides/weapons_catalog.json` | `NO (fallback)` | file assente al momento della build |
+| `data/studio_overrides/weapons_catalog.json` | `SI` | attiva |
 
 ### 5.4 Conflitti / Gap Aperti
-- **[CONFLITTO/STATO]** Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.6` mentre la pianificazione Master Bible punta a `Alpha 0.6.5` (Armi Separate Livello 2).
-- **[CONFLITTO/STATO]** File `data/studio_overrides/weapons_catalog.json` non ancora importato da `SIAG-3D-Asset-Forge`.
+- **[CONFLITTO/STATO]** Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.7` mentre la pianificazione Master Bible punta a `Alpha 0.6.5` (Armi Separate Livello 2).
 - **[GAP QA]** Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - **[GAP QA]** Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
 - **[GAP QA]** Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.

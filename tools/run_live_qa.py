@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 SUITES = ("full", "ui", "hub", "versus", "tournament", "training", "arenas", "gameplay", "scene-capture")
-ERROR_PATTERNS = ("SCRIPT ERROR", "ERROR:", "Parser Error", "[LIVE_QA_FAIL]")
+ERROR_PATTERNS = ("SCRIPT ERROR", "ERROR:", "Parser Error", "[LIVE_QA_FAIL]", "LIVE_QA_UI_ISSUE", "[SLA_DEBUG_ERR]")
 TIMEOUT_SECONDS = 360
 SCENE_CAPTURE_BUILD_VERSION = "Alpha 0.6.2"
 SCENE_CAPTURE_DEFAULT_RESOLUTIONS = "1280x720,1920x1080,1920x1200"
@@ -45,6 +45,16 @@ def parse_args() -> argparse.Namespace:
         "--resolutions",
         default=None,
         help="Risoluzioni separate da virgola (default: 1280x720,1920x1080,1920x1200 per scene-capture; 1280x720 per le altre suite).",
+    )
+    parser.add_argument(
+        "--debug-hud",
+        action="store_true",
+        help="Attiva Telemetry HUD (F3) della SLA Debug Suite durante i test gameplay/arena.",
+    )
+    parser.add_argument(
+        "--debug-gizmos",
+        action="store_true",
+        help="Attiva Gizmos 3D (F4) della SLA Debug Suite durante i test gameplay/arena.",
     )
     return parser.parse_args()
 
@@ -184,6 +194,10 @@ def main() -> int:
             f"--qa-out={qa_out_rel}",
             f"--qa-res={res}",
         ]
+        if args.debug_hud:
+            cmd.append("--qa-debug-hud")
+        if args.debug_gizmos:
+            cmd.append("--qa-debug-gizmos")
         print(f"[RUN] suite={args.suite} res={res} -> {log_path}")
 
         timed_out = False

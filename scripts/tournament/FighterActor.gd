@@ -77,6 +77,21 @@ var _grab_socket: Node3D
 var _rig: Node3D
 var _hurtbox: Area3D
 var _weapon_hitbox: Area3D
+var weapon_actor: WeaponActor = null
+var is_disarmed: bool = false
+var _standard_sockets: Dictionary = {}
+var _custom_weapon_override_id: String = ""
+var _weapon_prev_attack_active: bool = false
+var _weapon_prev_attacking_state: bool = false
+var _pickup_e_was_down: bool = false
+const WEAPON_ACTOR_SCENE_PATH: String = "res://scenes/weapons/WeaponActor.tscn"
+const STANDARD_SOCKET_NAMES: Array[String] = [
+	"Socket_Hand_R",
+	"Socket_Hand_L",
+	"Socket_Back",
+	"Socket_Hip_R",
+	"Socket_Hip_L",
+]
 var _forms_list: Array[Dictionary] = []
 var _form_index: int = 0
 
@@ -112,6 +127,9 @@ func configure_control(slot: int, scheme: String) -> void:
 func configure_arena_geometry(rect: Vector2, ceiling_zone: Dictionary) -> void:
 	bounds_rect = rect
 	canopy_ceiling_zone = ceiling_zone
+	if weapon_actor != null and is_instance_valid(weapon_actor):
+		weapon_actor.bounds_rect = rect
+		weapon_actor.bounds_radius = bounds_radius
 var _damage_mult: float = 1.0
 var _combo_damage_accum: float = 0.0
 var _last_emitted_state: FighterSimulation.State = FighterSimulation.State.IDLE_MOVE
@@ -197,7 +215,9 @@ func setup(f_id: String, initial_form_id: String, ai_controlled: bool, arena_bou
 	active_form_id = str(_forms_list[_form_index]["id"])
 	_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
 	_refresh_moveset()
+	_custom_weapon_override_id = ""
 	_rebuild_rig()
+	_setup_default_weapon()
 	sim.reset_round()
 	_sync_mirrors()
 	form_changed.emit(get_form_label())
@@ -264,9 +284,23 @@ func _ready() -> void:
 	_grab_socket.position = Vector3(0.0, 0.0, -1.05)
 	_rig_mount.add_child(_grab_socket)
 
+func _exit_tree() -> void:
+	if weapon_actor != null and is_instance_valid(weapon_actor):
+		var wa: WeaponActor = weapon_actor
+		weapon_actor = null
+		if wa.get_parent() != null and not is_ancestor_of(wa):
+			wa.get_parent().remove_child(wa)
+		if not wa.is_queued_for_deletion():
+			wa.queue_free()
+
 func _rebuild_rig() -> void:
 	if _rig_mount == null:
 		return
+	var saved_weapon: WeaponActor = null
+	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
+		saved_weapon = weapon_actor
+		if saved_weapon.get_parent() != null and _rig_mount.is_ancestor_of(saved_weapon):
+			saved_weapon.get_parent().remove_child(saved_weapon)
 	for c in _rig_mount.get_children():
 		if c == _grab_socket:
 			continue
@@ -275,7 +309,179 @@ func _rebuild_rig() -> void:
 	_rig = CharacterModelBuilder.build_character(fighter_id, active_form_id)
 	_rig_mount.add_child(_rig)
 	_weapon_hitbox = CharacterModelBuilder.attach_weapon_hitbox(_rig, is_ai)
+	_ensure_standard_sockets()
+	if saved_weapon != null and is_instance_valid(saved_weapon):
+		var target_sock_name: String = saved_weapon.holster_socket if saved_weapon.draw_mode == "draw_on_attack" else saved_weapon.grip_socket
+		var sock_node: Node3D = _resolve_socket_node(target_sock_name)
+		if sock_node != null:
+			saved_weapon.attach_to_socket(sock_node, target_sock_name)
 	_refresh_debug_boxes()
+
+func _resolve_socket_node(sock_name: String) -> Node3D:
+	var sock_var: Variant = _standard_sockets.get(sock_name, null)
+	if sock_var is Node3D and is_instance_valid(sock_var as Node3D):
+		return sock_var as Node3D
+	var hand_var: Variant = _standard_sockets.get("Socket_Hand_R", null)
+	if hand_var is Node3D and is_instance_valid(hand_var as Node3D):
+		return hand_var as Node3D
+	return _rig_mount
+
+func _ensure_standard_sockets() -> void:
+	_standard_sockets.clear()
+	if _rig_mount == null:
+		return
+	var fallback_offsets: Dictionary = {
+		"Socket_Hand_R": Vector3(0.42, 1.12, -0.35),
+		"Socket_Hand_L": Vector3(-0.42, 1.12, -0.35),
+		"Socket_Back": Vector3(0.0, 1.28, 0.24),
+		"Socket_Hip_R": Vector3(0.28, 0.94, 0.08),
+		"Socket_Hip_L": Vector3(-0.28, 0.94, 0.08),
+	}
+	var legacy_map: Dictionary = {
+		"Socket_Hand_R": "RightWeaponSocket",
+		"Socket_Hand_L": "LeftWeaponSocket",
+	}
+	for sock_name: String in STANDARD_SOCKET_NAMES:
+		var found: Node3D = null
+		if _rig != null and is_instance_valid(_rig):
+			var existing: Node = _rig.find_child(sock_name, true, false)
+			if existing is Node3D:
+				found = existing as Node3D
+			elif legacy_map.has(sock_name):
+				var legacy_node: Node = _rig.find_child(str(legacy_map[sock_name]), true, false)
+				if legacy_node is Node3D:
+					var mk: Marker3D = Marker3D.new()
+					mk.name = sock_name
+					mk.transform = Transform3D.IDENTITY
+					(legacy_node as Node3D).add_child(mk)
+					found = mk
+		if found == null:
+			var mk_fb: Marker3D = Marker3D.new()
+			mk_fb.name = sock_name
+			mk_fb.position = fallback_offsets.get(sock_name, Vector3.ZERO) as Vector3
+			_rig_mount.add_child(mk_fb)
+			found = mk_fb
+		_standard_sockets[sock_name] = found
+
+func _setup_default_weapon() -> void:
+	var target_w_id: String = _custom_weapon_override_id
+	if target_w_id.is_empty():
+		target_w_id = WeaponActor.get_default_weapon_for_fighter(fighter_id, active_form_id)
+	if target_w_id.is_empty():
+		_free_weapon_actor()
+		return
+	equip_weapon(target_w_id)
+
+func _free_weapon_actor() -> void:
+	if weapon_actor != null and is_instance_valid(weapon_actor):
+		var old_wa: WeaponActor = weapon_actor
+		weapon_actor = null
+		old_wa.cleanup_dropped_body()
+		if old_wa.get_parent() != null:
+			old_wa.get_parent().remove_child(old_wa)
+		if not old_wa.is_queued_for_deletion():
+			old_wa.queue_free()
+	is_disarmed = false
+	_weapon_prev_attack_active = false
+	_weapon_prev_attacking_state = false
+
+func equip_weapon(w_id: String) -> WeaponActor:
+	if w_id.is_empty():
+		_custom_weapon_override_id = ""
+		_free_weapon_actor()
+		return null
+	_custom_weapon_override_id = w_id
+	_free_weapon_actor()
+	if _standard_sockets.is_empty():
+		_ensure_standard_sockets()
+	var inst: WeaponActor = null
+	if ResourceLoader.exists(WEAPON_ACTOR_SCENE_PATH):
+		var packed: PackedScene = load(WEAPON_ACTOR_SCENE_PATH) as PackedScene
+		if packed != null:
+			var node: Node = packed.instantiate()
+			if node is WeaponActor:
+				inst = node as WeaponActor
+			elif node != null:
+				node.queue_free()
+	if inst == null:
+		inst = WeaponActor.new()
+	inst.setup(w_id, self, bounds_radius, bounds_rect)
+	weapon_actor = inst
+	is_disarmed = false
+	_weapon_prev_attack_active = false
+	_weapon_prev_attacking_state = false
+	var target_sock_name: String = inst.holster_socket if inst.draw_mode == "draw_on_attack" else inst.grip_socket
+	var sock_node: Node3D = _resolve_socket_node(target_sock_name)
+	if sock_node != null:
+		inst.attach_to_socket(sock_node, target_sock_name)
+	elif _rig_mount != null:
+		_rig_mount.add_child(inst)
+	return inst
+
+func drop_weapon(reason: String = "guard_break") -> Node3D:
+	if weapon_actor == null or not is_instance_valid(weapon_actor):
+		return null
+	if not weapon_actor.is_equipped():
+		return weapon_actor.get_dropped_body()
+	var world_parent: Node3D = get_parent() as Node3D
+	if world_parent == null:
+		world_parent = self
+	var drop_tf: Transform3D = Transform3D.IDENTITY
+	if weapon_actor.is_inside_tree():
+		drop_tf = weapon_actor.global_transform
+	elif is_inside_tree():
+		drop_tf = global_transform
+		drop_tf.origin += Vector3(0.0, 1.05, 0.0)
+	if drop_tf.origin.y < 0.65:
+		drop_tf.origin.y = 0.85
+	var impulse: Vector3 = Vector3(randf_range(-2.2, 2.2), 3.6, randf_range(-2.2, 2.2))
+	if reason == "ko":
+		impulse = Vector3(randf_range(-2.8, 2.8), 4.4, randf_range(-2.8, 2.8))
+	var dropped_body: RigidBody3D = weapon_actor.drop_to_arena(world_parent, drop_tf, impulse)
+	is_disarmed = true
+	_weapon_prev_attack_active = false
+	_weapon_prev_attacking_state = false
+	if dropped_body != null:
+		weapon_dropped.emit(self, dropped_body)
+	return dropped_body
+
+func try_pickup_weapon(force: bool = false) -> bool:
+	if weapon_actor == null or not is_instance_valid(weapon_actor):
+		return false
+	if not weapon_actor.is_dropped():
+		return false
+	if not force and not weapon_actor.can_be_picked_up_by(self):
+		return false
+	var target_sock_name: String = weapon_actor.holster_socket if weapon_actor.draw_mode == "draw_on_attack" else weapon_actor.grip_socket
+	var sock_node: Node3D = _resolve_socket_node(target_sock_name)
+	if sock_node == null:
+		return false
+	var ok: bool = weapon_actor.pickup_by(sock_node, target_sock_name)
+	if ok:
+		is_disarmed = false
+		_weapon_prev_attack_active = false
+		_weapon_prev_attacking_state = false
+	return ok
+
+func force_guard_break() -> void:
+	_enter_guard_broken()
+
+func get_standard_sockets() -> Dictionary:
+	return _standard_sockets
+
+func get_weapon_debug_state() -> Dictionary:
+	if weapon_actor == null or not is_instance_valid(weapon_actor):
+		return {
+			"has_weapon": false,
+			"is_disarmed": is_disarmed,
+			"weapon_id": "",
+			"state": "NONE",
+			"active_socket": "",
+		}
+	var dbg: Dictionary = weapon_actor.get_debug_state()
+	dbg["has_weapon"] = true
+	dbg["is_disarmed"] = is_disarmed
+	return dbg
 
 func set_training_dummy_mode(mode: String) -> void:
 	var norm := mode.to_lower()
@@ -349,6 +555,13 @@ func get_form_label() -> String:
 	return "BASE"
 
 func get_weapon_tip_pos() -> Vector3:
+	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
+		var seg: Dictionary = weapon_actor.get_reach_segment_world()
+		if bool(seg.get("valid", false)):
+			var w_tip: Vector3 = seg.get("tip", Vector3.ZERO) as Vector3
+			var w_rel: Vector3 = w_tip - global_position
+			if w_rel.length_squared() < 6.5 and w_rel.y > 0.35 and w_rel.y < 2.4:
+				return w_tip
 	if _rig and _rig.has_meta("weapon_tip"):
 		var tip := CharacterModelBuilder.get_weapon_tip_global(_rig)
 		var rel := tip - global_position
@@ -422,6 +635,15 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_hit_flash = 0.0
 	active_statuses.clear()
 	_rebuild_rig()
+	if weapon_actor != null and is_instance_valid(weapon_actor) and not weapon_actor.is_equipped():
+		try_pickup_weapon(true)
+	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
+		weapon_actor.set_trail_active(false)
+		if weapon_actor.draw_mode == "draw_on_attack":
+			weapon_actor.set_holstered(true, _standard_sockets)
+	is_disarmed = false
+	_weapon_prev_attack_active = false
+	_weapon_prev_attacking_state = false
 	_update_status_visuals()
 	_sync_mirrors()
 	if _rig_mount != null and opponent != null and is_instance_valid(opponent):
@@ -445,6 +667,8 @@ func cycle_form() -> void:
 	_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
 	_refresh_moveset()
 	_rebuild_rig()
+	if _custom_weapon_override_id.is_empty():
+		_setup_default_weapon()
 	AudioManager.play_sfx("occult")
 	form_changed.emit(get_form_label())
 
@@ -478,6 +702,8 @@ func _enter_guard_broken() -> void:
 	sim.state_timer = FighterSimulation.GUARD_BREAK_STUN
 	_anim_override = "guard_broken"
 	_is_blocking = false
+	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
+		drop_weapon("guard_break")
 	_sync_mirrors()
 	AudioManager.play_sfx("slam")
 	guard_broken.emit(self)
@@ -541,9 +767,12 @@ func _trigger_ko() -> void:
 	_sync_mirrors()
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
-	var dropped := CharacterModelBuilder.detach_primary_weapon(_rig)
-	if dropped != null:
-		weapon_dropped.emit(self, dropped)
+	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
+		drop_weapon("ko")
+	else:
+		var dropped := CharacterModelBuilder.detach_primary_weapon(_rig)
+		if dropped != null:
+			weapon_dropped.emit(self, dropped)
 	AudioManager.play_sfx("fatality")
 	knocked_out.emit(self)
 
@@ -805,6 +1034,28 @@ func _physics_process(delta: float) -> void:
 
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox) and _weapon_hitbox.is_inside_tree():
 		_weapon_hitbox.monitoring = (sim.state == FighterSimulation.State.ATTACKING and sim.in_active_window)
+
+	if weapon_actor != null and is_instance_valid(weapon_actor):
+		var is_att_state: bool = (sim.state == FighterSimulation.State.ATTACKING)
+		var is_att_active: bool = is_att_state and sim.in_active_window
+		if weapon_actor.is_equipped():
+			if is_att_state != _weapon_prev_attacking_state:
+				_weapon_prev_attacking_state = is_att_state
+				if weapon_actor.draw_mode == "draw_on_attack":
+					weapon_actor.set_holstered(not is_att_state, _standard_sockets)
+			if is_att_active != _weapon_prev_attack_active:
+				_weapon_prev_attack_active = is_att_active
+				weapon_actor.set_trail_active(is_att_active)
+		elif not is_ai and is_disarmed and match_active:
+			var e_down: bool = Input.is_physical_key_pressed(KEY_E)
+			var interact_pressed: bool = (InputMap.has_action("interact") and Input.is_action_just_pressed("interact")) or (e_down and not _pickup_e_was_down)
+			_pickup_e_was_down = e_down
+			if interact_pressed and weapon_actor.can_be_picked_up_by(self):
+				try_pickup_weapon()
+		else:
+			_pickup_e_was_down = false
+	else:
+		_pickup_e_was_down = false
 
 	if match_active and opponent and is_instance_valid(opponent):
 		var to_opp := opponent.global_position - global_position
@@ -1478,7 +1729,15 @@ func _resolve_active_move(tick_idx: int, tick_total: int) -> void:
 		return
 
 	var dist := global_position.distance_to(opponent.global_position)
-	if not (_hitbox_overlaps_opponent() or dist <= maxf(2.6, md.reach)):
+	var eff_reach: float = maxf(2.6, md.reach)
+	if weapon_actor != null and is_instance_valid(weapon_actor):
+		if weapon_actor.is_equipped():
+			var seg: Dictionary = weapon_actor.get_reach_segment_world()
+			var seg_len: float = float(seg.get("length", weapon_actor.reach_m)) if bool(seg.get("valid", false)) else weapon_actor.reach_m
+			eff_reach = maxf(eff_reach, 1.85 + maxf(seg_len, weapon_actor.reach_m))
+		elif is_disarmed:
+			eff_reach *= 0.78
+	if not (_hitbox_overlaps_opponent() or dist <= eff_reach):
 		return
 
 	# Clash / Trade check su scontri simultanei
@@ -1589,6 +1848,8 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 	var will_ko := victim.sim.hp - final_dmg <= 0.0
 	var is_finisher := will_ko and (bool(mv.get("is_jankie_link", false)) or float(mv.get("dmg", 0.0)) >= 140.0 or sim.combo_hits_dealt >= 3)
 	victim.receive_damage(final_dmg, global_position, knock, launch_v, is_blocked, is_pull, hit_stun_s, block_stun_s, hard_kd)
+	if not is_blocked and weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
+		weapon_actor.play_impact_sfx(victim.global_position + Vector3(0.0, 1.15, 0.0))
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_move_landed(fighter_id, victim.fighter_id, str(mv.get("id", "")), final_dmg, is_blocked, is_finisher)

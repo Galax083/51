@@ -1,6 +1,6 @@
 # QA_MATRIX — The Slaughter~out!? (`Galax083/51`)
 
-Matrice di verifica automatizzata e regressioni per **Alpha 0.6.4** (`Godot 4.8`, renderer `Forward+`).
+Matrice di verifica automatizzata e regressioni per **Alpha 0.6.5** (`Godot 4.8`, renderer `Forward+`).
 
 ---
 
@@ -105,7 +105,22 @@ Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
 
 ---
 
-## 10. Gap Noti per `Alpha 0.7+`
+## 10. Copertura `Alpha 0.6.5`
+
+- **`verify_project.gd`:**
+  - Catalogo 3 armi canoniche (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`) e 5 socket standard.
+  - Transizione `EQUIPPED -> force_guard_break() -> DROPPED` (`RigidBody3D` `DESTRUCTIBLES`/`DEBRIS_MASK`), clamp anti-OOB (`y >= -2.0`) e raccolta (`<= 1.4m`).
+  - Supporto `manuelito` (`draw_on_attack`) e `sansqlv_awakened`.
+  - `DebugSuite` default OFF al boot, `DebugOverlay.tscn`, `TimeScaleManager` slow-mo/pause/frame-step, `EventBus` ring-buffer `100`, `RuntimeWatchdog` (`0E/0W`), `ReproSnapshotExporter` JSON.
+  - `OBJECT_ORPHAN_NODE_COUNT == 0` e `0` righe `ERROR:`/`WARNING:`.
+- **`tools/run_live_qa.py` + `LiveQaRunner.gd`:**
+  - Nuovi flag `--debug-hud` e `--debug-gizmos`.
+  - Fase `weapon_and_debug_suite` in `--suite gameplay` e `--suite full`.
+  - Auto-snapshot Repro su FAIL e blocco `[SLA_DEBUG_ERR]`.
+
+---
+
+## 11. Gap Noti per `Alpha 0.7+`
 
 - Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).

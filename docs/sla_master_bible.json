@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T00:39:25Z",
+  "generated_at": "2026-12-27T01:29:54Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
     "engine": "Godot 4.8 Forward+",
-    "closed_milestone": "Alpha 0.6.4",
+    "closed_milestone": "Alpha 0.6.5",
     "next_milestone": "Alpha 0.6.5",
-    "handoff_next_milestone": "Alpha 0.6",
+    "handoff_next_milestone": "Alpha 0.7",
     "sla_git": {
       "path": "C:\\SLA",
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "221f902",
+      "commit": "1cb7e07",
       "last_tag": "alpha-0.6",
-      "last_subject": "feat(studio-bridge,media): Alpha 0.6.3 3D pipeline pivot (SIAG-3D-Asset-Forge), Visual Reference Bible and DiegeticVideoMonitor",
+      "last_subject": "feat(studio-bridge,docs): Alpha 0.6.4 Drive Full Mirror, SLA_MASTER_BIBLE, SIAG-Visual-Physics-Studio migration and SIAG-First customizations",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
     },
@@ -37,7 +37,7 @@
     "docs/DRIVE_KNOWLEDGE_AUDIT.md": true,
     "tmp/drive_mirror/DELTA_QUEUE.md": true,
     "tools/studio_repos.json": true,
-    "data/studio_overrides/weapons_catalog.json": false
+    "data/studio_overrides/weapons_catalog.json": true
   },
   "canon_policies": {
     "pipeline_3d": "SIAG-3D-Asset-Forge (unico autorizzato a .glb/PBR/ORM)",
@@ -350,9 +350,13 @@
       }
     },
     "weapons_catalog_override": {
-      "present": false,
-      "count": 0,
-      "weapon_ids": []
+      "present": true,
+      "count": 3,
+      "weapon_ids": [
+        "chainsaw_sawjer",
+        "bone_claws_awakened",
+        "goat_skull_totem"
+      ]
     }
   },
   "technical_sla": {
@@ -369,7 +373,8 @@
       "InputManager",
       "InputPromptManager",
       "HubSceneRouter",
-      "LiveQaRunner"
+      "LiveQaRunner",
+      "DebugSuite"
     ],
     "runtime_paths": {
       "studio_3d": "res://assets/studio_3d/",
@@ -621,6 +626,36 @@
           "status": ":---"
         },
         {
+          "item": "`MODIFIED`",
+          "target_siag": "n/d",
+          "status": "`1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVos"
+        },
+        {
+          "item": "`REMOVED`",
+          "target_siag": "n/d",
+          "status": "`1Lr2F3Z26Q-GMa_RfYEGlWBIY1Y1MQsAU`"
+        },
+        {
+          "item": "`REMOVED`",
+          "target_siag": "n/d",
+          "status": "`1KRdSAI4ysYnd4JSs3gCJhb2u_lg0iohb`"
+        },
+        {
+          "item": "`REMOVED`",
+          "target_siag": "n/d",
+          "status": "`1euJVD85m2If0MFdZ3ubMYNMkfo5UWd8I`"
+        },
+        {
+          "item": "`REMOVED`",
+          "target_siag": "n/d",
+          "status": "`12k9t-Vbc7VJJthEPVHPBw_epamqKca07`"
+        },
+        {
+          "item": "`REMOVED`",
+          "target_siag": "n/d",
+          "status": "`148_-udvdfq8Gv3ZWIEMexOk856GL134LXZ"
+        },
+        {
           "item": "`UNCHANGED`",
           "target_siag": "n/d",
           "status": "`1JOmFJOutx8kujaApcLeMVcGBcJ-jfNnD`"
@@ -669,36 +704,6 @@
           "item": "`UNCHANGED`",
           "target_siag": "n/d",
           "status": "`11rQVHSDGd4jEUkv_2v2DXzc-lpLwbfNI`"
-        },
-        {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1HOZHYi7vfDnxlAAOHkXc6LdPyKeOWN8G`"
-        },
-        {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1HVlrQqkw6tyPbWnkIc4O8ypcA_GhyaVV`"
-        },
-        {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1M2dYRUftdj8xuLwE2xhBoRvi-H3gnNCo`"
-        },
-        {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1APWmf9mq1W4eAIljLucNb3GBAhIdiAeG`"
-        },
-        {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1LRdWA0MIvQbVC5fvhJkRI1WpEVDA55qA`"
-        },
-        {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`13j3cnnPPjbkXR2AHL2IlFLtAloqYksoDiE"
         }
       ],
       "target_counts": {
@@ -720,8 +725,7 @@
       "line_count": 53
     },
     "open_conflicts": [
-      "Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.6` mentre la pianificazione Master Bible punta a `Alpha 0.6.5` (Armi Separate Livello 2).",
-      "File `data/studio_overrides/weapons_catalog.json` non ancora importato da `SIAG-3D-Asset-Forge`."
+      "Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.7` mentre la pianificazione Master Bible punta a `Alpha 0.6.5` (Armi Separate Livello 2)."
     ],
     "qa_gaps": [
       "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",

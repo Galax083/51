@@ -197,6 +197,9 @@ func _build_ui() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _enabled_build:
 		return
+	var tree: SceneTree = get_tree()
+	if tree != null and tree.root.has_node("DebugSuite"):
+		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		var is_key := (ke.physical_keycode == KEY_F3 or ke.keycode == KEY_F3 or ke.physical_keycode == KEY_F9 or ke.keycode == KEY_F9)
