@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T03:25:13Z` |
+| **Ultimo Build** | `2026-12-27T03:30:37Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
-| **Milestone Chiusa** | `Alpha 0.6.8` (ultimo tag: `alpha-0.6.7`) |
-| **Prossima Milestone** | **`Alpha 0.6.8`** — Prossima milestone principale |
-| **HEAD `C:\SLA`** | `59e455b` (`main` · `DIRTY`) |
+| **Milestone Chiusa** | `Alpha 0.6.8` (ultimo tag: `alpha-0.6.8`) |
+| **Prossima Milestone** | **`Alpha 0.6.9`** — Prossima milestone principale |
+| **HEAD `C:\SLA`** | `d6abfb2` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -128,8 +128,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `59e455b` · branch `main` · tag `alpha-0.6.7` · stato `DIRTY`.
-- **Ultimo Commit:** `docs(bible): sync SLA_MASTER_BIBLE for Alpha 0.6.7 (tag alpha-0.6.7)`.
+- **Git `C:\SLA`:** commit `d6abfb2` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
+- **Ultimo Commit:** `feat(camera,qa,siag): Alpha 0.6.8 Hub/Arena camera controllers, LIVE_QA_CAMERA_ISSUE gate, visua`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -268,13 +268,13 @@
 | `data/studio_overrides/weapons_catalog.json` | `SI` | attiva |
 
 ### 5.4 Conflitti / Gap Aperti
-- **[CONFLITTO/STATO]** Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.6.9` mentre la pianificazione Master Bible punta a `Alpha 0.6.8`.
+- Nessun conflitto strutturale rilevato sui file presenti.
 - **[GAP QA]** Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - **[GAP QA]** Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
 - **[GAP QA]** Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.
 
-### 5.5 Prossima Milestone — `Alpha 0.6.8` (Prossima milestone principale)
-- **Obiettivo:** avviare il ciclo **`Alpha 0.6.8`** sul core stabilizzato post-`Alpha 0.6.8` (catalogo armi Livello 2: integrato (`3` armi)).
+### 5.5 Prossima Milestone — `Alpha 0.6.9` (Prossima milestone principale)
+- **Obiettivo:** avviare il ciclo **`Alpha 0.6.9`** sul core stabilizzato post-`Alpha 0.6.8` (catalogo armi Livello 2: integrato (`3` armi)).
 - **Priorità Pipeline:** nuovi asset `.glb` PBR/ORM da `SIAG-3D-Asset-Forge`, bundle dati SIAG via `tools/import_studio_bundle.py` e audit `SIAG-Scene-Analyzer`.
 - **Gate QA Chiusura:** `verify_project.tscn` (0 orfani, 0 errori), `LiveQaRunner` (`gameplay`, `ui` `1080p`/`1200p`, `scene-capture`), `release_sync.py --master-bible`.
 - **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica GDScript/Python; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).

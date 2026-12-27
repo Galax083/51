@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T03:25:13Z",
+  "generated_at": "2026-12-27T03:30:37Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
     "engine": "Godot 4.8 Forward+",
     "closed_milestone": "Alpha 0.6.8",
-    "next_milestone": "Alpha 0.6.8",
+    "next_milestone": "Alpha 0.6.9",
     "handoff_next_milestone": "Alpha 0.6.9",
     "sla_git": {
       "path": "C:\\SLA",
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "59e455b",
-      "last_tag": "alpha-0.6.7",
-      "last_subject": "docs(bible): sync SLA_MASTER_BIBLE for Alpha 0.6.7 (tag alpha-0.6.7)",
+      "commit": "d6abfb2",
+      "last_tag": "alpha-0.6.8",
+      "last_subject": "feat(camera,qa,siag): Alpha 0.6.8 Hub/Arena camera controllers, LIVE_QA_CAMERA_ISSUE gate, visual_approved fallback, 5/5 Galax083 SIAG & Master Bible 2K",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
     },
@@ -740,14 +740,12 @@
       ],
       "line_count": 53
     },
-    "open_conflicts": [
-      "Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.6.9` mentre la pianificazione Master Bible punta a `Alpha 0.6.8`."
-    ],
+    "open_conflicts": [],
     "qa_gaps": [
       "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
       "Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).",
       "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
     ],
-    "next_milestone": "Alpha 0.6.8"
+    "next_milestone": "Alpha 0.6.9"
   }
 }
