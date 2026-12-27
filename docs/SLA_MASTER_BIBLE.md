@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T14:34:40Z` |
+| **Ultimo Build** | `2026-12-27T16:29:04Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
 | **Milestone Chiusa** | `Alpha 0.6.9` (`patch` · slot `10/10` · ultimo tag: `alpha-0.6.8`) |
 | **Prossima Milestone** | **`Alpha 0.7`** — Prossima milestone principale |
-| **HEAD `C:\SLA`** | `cb9c0e6` (`main` · `DIRTY`) |
+| **HEAD `C:\SLA`** | `9063bd6` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -45,7 +45,7 @@
 - **Modalità Default:** `readonly` esclusivo su Root `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X` e coda `Preview/` (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`).
 - **Eccezione Scritta #1 — `AI_SYNC_BRIDGE`:** ID `1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig` (ponte sync operativo Gemini ↔ Antigravity).
 - **Eccezione Scritta #2 — `SLA_MASTER_BIBLE`:** ID `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (aggiornato da `build_master_bible.py --sync-drive`).
-- **Segreti Runtime Temporanei:** `UrlDiscordUpdate.txt` (`1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p`) e `TelegramUpdateConfig.txt` (`1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4`) — entrambi `BLOCKED` nel mirror, letti solo in file temporaneo rimosso in `finally` e mai loggati.
+- **Credenziali Release Off-Drive (`Discord` / `Telegram`):** lette esclusivamente da `C:\SLA\.env.local` (o env var, schema `.env.example`), mai committate su Git; file Drive `UrlDiscordUpdate.txt` e `TelegramUpdateConfig.txt` eliminati/deprecati.
 - **Vietato Caricare:** mai pushare codice, `.zip`, `HANDOFF.md`, `AGENT_RULES.md` o build su Google Drive.
 
 ### 1.5 Policy Git & Release
@@ -131,8 +131,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `cb9c0e6` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
-- **Ultimo Commit:** `feat(release,world,bible): Alpha 0.7 Step 7A no-upload default policy, ArenaMaterialKitLoader PB`.
+- **Git `C:\SLA`:** commit `9063bd6` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
+- **Ultimo Commit:** `docs(handoff,bible): Alpha 0.7 Step 7A.2 Auto-Forge Zero-Cost & pilot #1 status (NO-UPLOAD)`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -167,9 +167,9 @@
 
 ### 3.4 Suite QA (Headless + Live Vulkan Forward+)
 - **Headless Boot & Parse:** `godot --headless --check-only --quit` + `godot --headless --quit` (0 `SCRIPT ERROR` / `Parse Error`).
-- **Integrità Progetto:** `res://scenes/tools/verify_project.tscn` (check renderer `forward_plus`, 105 mosse, 10 arene, 5 bus audio, `Alpha 0.6.1–0.6.3`, `OBJECT_ORPHAN_NODE_COUNT == 0`).
-- **Live Vulkan Forward+:** `tools/run_live_qa.py` + `LiveQaRunner.gd` in sandbox `user://live_qa_sandbox` (watchdog `20s`, anti-`NaN`, anti-fall `y < -2.0`, marker `[LIVE_QA_UI_ISSUE]`).
-- **Self-Test Tooling:** `tools/import_studio_bundle.py --self-test` (`23/23 PASS`), `tools/inspect_video_loop.py --self-test` (`PASS`), `tools/studio_sync.py --sync --check-contracts` (`5/5 [OK]`).
+- **Integrità Progetto:** `res://scenes/tools/verify_project.tscn` (check renderer `forward_plus`, 105 mosse, 10 arene, 5 bus audio, `Alpha 0.6.1–0.7`, `OBJECT_ORPHAN_NODE_COUNT == 0`).
+- **Live Vulkan Forward+:** `tools/run_live_qa.py` + `LiveQaRunner.gd` in sandbox `user://live_qa_sandbox` (watchdog `20s`, anti-`NaN`, anti-fall `y < -2.0`, marker `[LIVE_QA_UI_ISSUE]` / `[LIVE_QA_CAMERA_ISSUE]`).
+- **Self-Test Tooling:** `tools/import_studio_bundle.py --self-test` (`41/41 PASS`), `tools/drive_sync_analyzer.py --self-test` (`49/49 PASS`), `tools/inspect_video_loop.py --self-test` (`PASS`), `tools/studio_sync.py --sync --check-contracts` (`5/5 [OK]`).
 
 | Suite Live QA | Scopo | Risoluzioni |
 | :--- | :--- | :--- |
@@ -193,8 +193,8 @@
 | **`SIAG-Visual-Physics-Studio`** | `https://github.com/Galax083/SIAG-Visual-Physics-Studio` | `main` @ `0efc0cf` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `combat_timings.json`, `vfx_presets.json`, `hitfeel_physics.json` | `.png`, `.gdshader`, `.json`, `.md` |
 | **`SIAG-Core-World-Architect`** | `https://github.com/Galax083/SIAG-Core-World-Architect` | `main` @ `c867604` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `moveset_balance.json`, `accessories_balance.json`, `utility_ai_profiles.json`, `BALANCE_DELTA.md` | `.json`, `.md` |
 | **`SLIAG-Audio-Lab`** | `https://github.com/Galax083/SLIAG-Audio-Lab` | `main` @ `e392646` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `audio_mapping.json` | `.wav`, `.json`, `.md` |
-| **`SIAG-Scene-Analyzer`** | `https://github.com/Galax083/SIAG-Scene-Analyzer` | `main` @ `e05a071` | `CLEAN` | `read-only-visual-audit` | `sla_bundle_manifest.json`, `scene_audit_report.json`, `SCENE_FIX_BACKLOG.md` | `.json`, `.md` |
-| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `a9a90be` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
+| **`SIAG-Scene-Analyzer`** | `https://github.com/Galax083/SIAG-Scene-Analyzer` | `main` @ `c26369b` | `CLEAN` | `read-only-visual-audit` | `sla_bundle_manifest.json`, `scene_audit_report.json`, `SCENE_FIX_BACKLOG.md` | `.json`, `.md` |
+| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `d028da3` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
 
 ### 4.2 Contratto di Scambio Bundle & Estensioni Vietate
 - **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\SLA_Studio\`; politica permanente **NO-UPLOAD di default** per tutte le versioni (`Alpha X.Y` e `Alpha X.Y.Z`, tag/GitHub Release/build `.zip` solo con flag esplicito `--publish-release`).
@@ -230,31 +230,31 @@
 ## 5. Delta Drive & Conflitti Aperti
 
 ### 5.1 Conteggi per Tier (`docs/drive_manifest.json`)
-- **Stato:** presente (`173` voci totali).
+- **Stato:** presente (`172` voci totali).
 | Tier | Conteggio |
 | :--- | :--- |
 | `ACTIVE_BETA` | `144` |
-| `BLOCKED` | `5` |
+| `BLOCKED` | `4` |
 | `FROZEN_REF_ONLY` | `10` |
 | `LEGACY_ARCHIVE` | `14` |
 
 ### 5.2 Riepilogo `DELTA_QUEUE.md` & Target SIAG
-- **Stato:** presente (`184` righe estratte).
-- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `113`, `Core-World`: `71`.
+- **Stato:** presente (`194` righe estratte).
+- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `122`, `Core-World`: `72`.
 | Voce Delta | Target SIAG | Stato |
 | :--- | :--- | :--- |
 | 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 | 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/📍 ARENA 0 | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
+| Copia di SLA_MASTER_BIBLE | `Core-World` | `NEW (METADATA_ONLY)` |
 | schermata iniziale.jpg | `Core-World` | `NEW (METADATA_ONLY)` |
 | SLA_MASTER_BIBLE | `Core-World` | `NEW (METADATA_ONLY)` |
 | TelegramUpdateConfig.txt | `Core-World` | `NEW (SKIPPED_BLOCKED)` |
+| UrlDiscordUpdate.txt | `Core-World` | `NEW (SKIPPED_BLOCKED)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/01 Nastysean [database]/M | `3D-Asset-Forge` | `NEW (FOLDER)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database | `3D-Asset-Forge` | `NEW (FOLDER)` |
 | ~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/58A | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/04 SansQlv (risvegliato)  | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/05 Aledez [database]/1A44 | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/F5FD7E | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/07 Manuelito El Cabron [d | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
-| 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu | `3D-Asset-Forge` | `MODIFIED (METADATA_ONLY)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/Mod | `3D-Asset-Forge` | `NEW (FOLDER)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/Mod | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 
 ### 5.3 Stato Fonti Locali Indicizzate
 | Sorgente | Presente | Note |
@@ -275,7 +275,7 @@
 ### 5.4 Conflitti / Gap Aperti
 - Nessun conflitto strutturale rilevato sui file presenti.
 - **[GAP QA]** Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
-- **[GAP QA]** Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
+- **[GAP QA]** Migrazione dei restanti asset `.glb` legacy da `C:\3DForge` a `SIAG-3D-Asset-Forge`.
 - **[GAP QA]** Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.
 
 ### 5.5 Prossima Milestone — `Alpha 0.7` (Prossima milestone principale)

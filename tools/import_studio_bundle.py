@@ -88,6 +88,12 @@ SCENE_ANALYZER_REQUIRED_FILES = {
     "scene_audit_report.json",
     "SCENE_FIX_BACKLOG.md",
 }
+SCENE_ANALYZER_OPTIONAL_FILES = {
+    "SCENE_AUDIT_LOG.md",
+}
+SCENE_ANALYZER_ALLOWED_FILES = (
+    SCENE_ANALYZER_REQUIRED_FILES | SCENE_ANALYZER_OPTIONAL_FILES
+)
 ALLOWED_FINDING_CATEGORIES = {
     "BUG_VISIVO",
     "INCOERENZA_STILE",
@@ -884,17 +890,18 @@ def _validate_scene_audit_bundle(
         )
 
     entry_keys = set(entries.keys())
-    if entry_keys != SCENE_ANALYZER_REQUIRED_FILES:
-        extra = sorted(entry_keys - SCENE_ANALYZER_REQUIRED_FILES)
-        missing = sorted(SCENE_ANALYZER_REQUIRED_FILES - entry_keys)
+    extra = sorted(entry_keys - SCENE_ANALYZER_ALLOWED_FILES)
+    missing = sorted(SCENE_ANALYZER_REQUIRED_FILES - entry_keys)
+    if extra or missing:
         parts: list[str] = []
         if extra:
             parts.append(f"unexpected files {extra}")
         if missing:
             parts.append(f"missing required files {missing}")
         raise BundleValidationError(
-            f"SIAG-Scene-Analyzer: payload must contain exactly "
-            f"{sorted(SCENE_ANALYZER_REQUIRED_FILES)} ({'; '.join(parts)})"
+            f"SIAG-Scene-Analyzer: payload must contain "
+            f"{sorted(SCENE_ANALYZER_REQUIRED_FILES)} (optional: {sorted(SCENE_ANALYZER_OPTIONAL_FILES)}) "
+            f"({'; '.join(parts)})"
         )
 
     # Validate scene_audit_report.json strictly
@@ -944,16 +951,28 @@ def _validate_scene_audit_bundle(
     if not backlog_text.strip():
         raise BundleValidationError("SCENE_FIX_BACKLOG.md: content must not be empty")
 
+    # Validate optional SCENE_AUDIT_LOG.md
+    audit_log_bytes = entries.get("SCENE_AUDIT_LOG.md")
+    if audit_log_bytes is not None:
+        try:
+            audit_log_text = audit_log_bytes.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise BundleValidationError(f"SCENE_AUDIT_LOG.md: invalid UTF-8 ({exc})") from exc
+        if not audit_log_text.strip():
+            raise BundleValidationError("SCENE_AUDIT_LOG.md: content must not be empty")
+
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     safe_stem = SAFE_STEM_RE.sub("_", bundle_path.stem).strip("._") or "audit"
     target_dir_rel = f"{AUDIT_OUTPUT_ROOT_REL}/{timestamp}_{safe_stem}"
 
     planned: list[PlannedWrite] = []
-    out_items = (
+    out_items: list[tuple[str, bytes]] = [
         ("scene_audit_report.json", report_bytes),
         ("SCENE_FIX_BACKLOG.md", backlog_bytes),
         (MANIFEST_FILENAME, manifest_raw),
-    )
+    ]
+    if audit_log_bytes is not None:
+        out_items.append(("SCENE_AUDIT_LOG.md", audit_log_bytes))
     for zip_name, data in out_items:
         dest_rel = f"{target_dir_rel}/{zip_name}"
         _assert_audit_write_isolated(dest_rel, zip_name)
@@ -1901,6 +1920,56 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        scene_audit_log_zip = test_dir / "valid_scene_audit_with_log.zip"
+        _write_zip(
+            scene_audit_log_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "generated_at": "2026-12-27T15:00:00.000Z",
+                        "files": [
+                            {"path": "scene_audit_report.json", "media_type": "application/json"},
+                            {"path": "SCENE_FIX_BACKLOG.md", "media_type": "text/markdown"},
+                            {"path": "SCENE_AUDIT_LOG.md", "media_type": "text/markdown"},
+                            {"path": MANIFEST_FILENAME, "media_type": "application/json"},
+                        ],
+                    }
+                ),
+                "scene_audit_report.json": _json_bytes(
+                    {
+                        "schema_version": "1.0.0",
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "findings": [
+                            {
+                                "id": "f-002",
+                                "category": "INCOERENZA_STILE",
+                                "priority": "Medio",
+                                "confidence": 85,
+                                "title": "HEX monitor leggermente spento",
+                            }
+                        ],
+                    }
+                ),
+                "SCENE_FIX_BACKLOG.md": (
+                    "# SCENE FIX BACKLOG\n\n"
+                    "| Priorità | Scena | Problema | Target Modulo SIAG / C:\\SLA |\n"
+                    "| --- | --- | --- | --- |\n"
+                    "| P1 | `scene_hub_3d` | HEX monitor spento | `SIAG-Visual-Physics-Studio` |\n"
+                ).encode("utf-8"),
+                "SCENE_AUDIT_LOG.md": (
+                    "# SCENE AUDIT LOG — The Slaughter~out!?\n\n"
+                    "## scene_hub_3d\n- Descrizione oggettiva: Hub bunker 3D.\n"
+                ).encode("utf-8"),
+            },
+        )
+
         # --- 3 Valid SIAG-3D-Asset-Forge Bundles (Alpha 0.6.3) ---
         forge_fighter_zip = test_dir / "valid_3d_fighter.zip"
         _write_zip(
@@ -2282,6 +2351,7 @@ def run_self_test(project_root: Path) -> int:
             ("valid_core", core_zip),
             ("valid_audio", audio_zip),
             ("valid_scene_audit", scene_audit_zip),
+            ("valid_scene_audit_with_log", scene_audit_log_zip),
             ("valid_3d_fighter", forge_fighter_zip),
             ("valid_3d_fighter_visual_approved_false", forge_fighter_approved_false_zip),
             ("valid_3d_fighter_approved_free_bridge", forge_fighter_free_bridge_zip),
@@ -2295,15 +2365,17 @@ def run_self_test(project_root: Path) -> int:
         for label, zpath in valid_cases:
             res = validate_bundle(zpath, project_root)
             passed = res.ok and len(res.planned_writes) > 0
-            if passed and label == "valid_scene_audit":
+            if passed and label in ("valid_scene_audit", "valid_scene_audit_with_log"):
                 audit_dests = [pw.dest_rel for pw in res.planned_writes]
                 expected_names = {
                     "scene_audit_report.json",
                     "SCENE_FIX_BACKLOG.md",
                     MANIFEST_FILENAME,
                 }
+                if label == "valid_scene_audit_with_log":
+                    expected_names.add("SCENE_AUDIT_LOG.md")
                 isolated = (
-                    len(res.planned_writes) == 3
+                    len(res.planned_writes) == len(expected_names)
                     and {posixpath.basename(d) for d in audit_dests} == expected_names
                     and all(d.startswith(f"{AUDIT_OUTPUT_ROOT_REL}/") for d in audit_dests)
                     and not any(
@@ -2317,12 +2389,12 @@ def run_self_test(project_root: Path) -> int:
                     detail = f"ISOLATION VIOLATION: {audit_dests}"
                 else:
                     # Verifica anche --apply su root isolata sotto tmp/studio_qa
-                    mock_root = test_dir / "mock_audit_project"
+                    mock_root = test_dir / f"mock_{label}_project"
                     mock_root.mkdir(parents=True, exist_ok=True)
                     rc = main(
                         [
                             "--bundle",
-                            str(scene_audit_zip),
+                            str(zpath),
                             "--apply",
                             "--project-root",
                             str(mock_root),
@@ -2339,7 +2411,7 @@ def run_self_test(project_root: Path) -> int:
                     )
                     apply_ok = (
                         rc == 0
-                        and len(written) == 3
+                        and len(written) == len(expected_names)
                         and all(w.startswith(f"{AUDIT_OUTPUT_ROOT_REL}/") for w in written)
                         and not touched_protected
                     )
@@ -2802,6 +2874,35 @@ def run_self_test(project_root: Path) -> int:
                     }
                 ),
                 "SCENE_FIX_BACKLOG.md": b"# Backlog\n- category test\n",
+            },
+        )
+
+        hostile_scene_empty_audit_log = test_dir / "hostile_scene_empty_audit_log.zip"
+        _write_zip(
+            hostile_scene_empty_audit_log,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "files": [
+                            "scene_audit_report.json",
+                            "SCENE_FIX_BACKLOG.md",
+                            "SCENE_AUDIT_LOG.md",
+                        ],
+                    }
+                ),
+                "scene_audit_report.json": _json_bytes(
+                    {
+                        "source_app": "SIAG-Scene-Analyzer",
+                        "scope": READ_ONLY_AUDIT_SCOPE,
+                        "findings": [],
+                    }
+                ),
+                "SCENE_FIX_BACKLOG.md": b"# Backlog\n- ok\n",
+                "SCENE_AUDIT_LOG.md": b"   \n",
             },
         )
 
@@ -3347,6 +3448,7 @@ def run_self_test(project_root: Path) -> int:
             ("hostile_scene_glb", hostile_scene_glb, "3DForge"),
             ("hostile_scene_nan", hostile_scene_nan, "NaN"),
             ("hostile_scene_category", hostile_scene_category, "category"),
+            ("hostile_scene_empty_audit_log", hostile_scene_empty_audit_log, "SCENE_AUDIT_LOG.md"),
             ("hostile_3d_fighter_missing_socket", hostile_3d_missing_socket, "Socket_Hip_L"),
             ("hostile_3d_weapon_missing_vfx_tip", hostile_3d_missing_vfx_tip, "VFX_Tip"),
             ("hostile_3d_weapon_spec_nan", hostile_3d_weapon_nan, "NaN"),

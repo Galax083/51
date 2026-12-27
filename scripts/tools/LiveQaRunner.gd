@@ -1959,19 +1959,26 @@ func _capture_scene_entry(
 	assets_visible: Array[String],
 	extra_flags: Array[String]
 ) -> void:
-	var issues_before: int = _ui_issues_count
+	var ui_issues_before: int = _ui_issues_count
+	var cam_issues_before: int = _camera_issues_count
 	await _capture(shot_name)
 	if _failed:
 		return
+	var ui_issues_delta: int = _ui_issues_count - ui_issues_before
+	var cam_issues_delta: int = _camera_issues_count - cam_issues_before
 	var qa_flags: Array[String] = ["vulkan_forward_plus"]
-	if _ui_issues_count == issues_before:
+	if ui_issues_delta == 0:
 		qa_flags.append("ui_audit_clean")
+	if cam_issues_delta == 0:
+		qa_flags.append("camera_audit_clean")
 	for flag: String in extra_flags:
 		qa_flags.append(flag)
+	var telemetry: Dictionary = _collect_scene_telemetry(scene_path, cam_issues_delta, ui_issues_delta)
 	var out_file: String = "%s_%s.png" % [_qa_res, shot_name]
 	_capture_manifest.append({
 		"file": out_file,
 		"filename": out_file,
+		"scene": scene_path,
 		"scene_path": scene_path,
 		"category": category,
 		"resolution": _qa_res,
@@ -1979,7 +1986,269 @@ func _capture_scene_entry(
 		"assets_visible": assets_visible,
 		"qa_flags": qa_flags,
 		"captured_at": Time.get_datetime_string_from_system(true) + "Z",
+		"viewport_size": telemetry.get("viewport_size", []),
+		"camera_bounds": telemetry.get("camera_bounds", {}),
+		"models_loaded": telemetry.get("models_loaded", {}),
+		"tris_skin": telemetry.get("tris_skin", {}),
+		"monitors": telemetry.get("monitors", {}),
+		"frametime": telemetry.get("frametime", {}),
 	})
+
+func _round_vec3_array(v: Vector3) -> Array[float]:
+	return [snappedf(v.x, 0.001), snappedf(v.y, 0.001), snappedf(v.z, 0.001)]
+
+func _count_mesh_tris(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
+	var tris: int = 0
+	var surface_count: int = mesh.get_surface_count()
+	var is_array_mesh: bool = mesh is ArrayMesh
+	var arr_mesh: ArrayMesh = mesh as ArrayMesh if is_array_mesh else null
+	for s: int in range(surface_count):
+		if arr_mesh != null and arr_mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var arrays: Array = mesh.surface_get_arrays(s)
+		if arrays.size() > Mesh.ARRAY_INDEX:
+			var idx_var: Variant = arrays[Mesh.ARRAY_INDEX]
+			if idx_var is PackedInt32Array:
+				var idx_arr: PackedInt32Array = idx_var as PackedInt32Array
+				if not idx_arr.is_empty():
+					tris += idx_arr.size() / 3
+					continue
+		if arrays.size() > Mesh.ARRAY_VERTEX:
+			var vert_var: Variant = arrays[Mesh.ARRAY_VERTEX]
+			if vert_var is PackedVector3Array:
+				tris += (vert_var as PackedVector3Array).size() / 3
+	return tris
+
+func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issues_delta: int) -> Dictionary:
+	var tree: SceneTree = get_tree()
+	var vp: Viewport = get_viewport()
+	var vp_size: Array[int] = [0, 0]
+	if vp != null:
+		var vrect: Rect2 = vp.get_visible_rect()
+		vp_size = [int(roundf(vrect.size.x)), int(roundf(vrect.size.y))]
+
+	var current_scene: Node = tree.current_scene if tree != null else null
+	var main_cam_info: Dictionary = {"present": false}
+	var cam_pos_for_bounds: Vector3 = Vector3.ZERO
+	var has_main_cam: bool = false
+	if vp != null:
+		var cam: Camera3D = vp.get_camera_3d()
+		if cam != null and is_instance_valid(cam):
+			has_main_cam = true
+			cam_pos_for_bounds = cam.global_position
+			main_cam_info = {
+				"present": true,
+				"name": str(cam.name),
+				"current": cam.current,
+				"position": _round_vec3_array(cam.global_position),
+				"rotation_deg": _round_vec3_array(cam.global_rotation_degrees),
+				"fov": snappedf(cam.fov, 0.01),
+				"near": snappedf(cam.near, 0.001),
+				"far": snappedf(cam.far, 0.1),
+				"valid_transform": _is_finite_vec3(cam.global_position) and _is_finite_vec3(cam.global_rotation),
+			}
+
+	var bounds_info: Dictionary = {
+		"bounds_type": "none",
+		"bounds_rect": [0.0, 0.0],
+		"bounds_radius": 0.0,
+		"camera_in_bounds": true,
+		"camera_issues_in_shot": cam_issues_delta,
+		"ui_issues_in_shot": ui_issues_delta,
+	}
+	if current_scene != null:
+		var p1: Node3D = current_scene.get_node_or_null("PlayerFighter") as Node3D
+		var b_rect_var: Variant = p1.get("bounds_rect") if p1 != null else null
+		var b_rect: Vector2 = b_rect_var as Vector2 if b_rect_var is Vector2 else Vector2.ZERO
+		if b_rect.x > 0.5 and b_rect.y > 0.5:
+			bounds_info["bounds_type"] = "rect"
+			bounds_info["bounds_rect"] = [snappedf(b_rect.x, 0.01), snappedf(b_rect.y, 0.01)]
+			if has_main_cam:
+				bounds_info["camera_in_bounds"] = absf(cam_pos_for_bounds.x) <= b_rect.x + 0.6 and absf(cam_pos_for_bounds.z) <= b_rect.y + 0.6
+		else:
+			var b_rad_var: Variant = current_scene.get("_bounds_radius")
+			if b_rad_var != null and float(b_rad_var) > 0.5:
+				var b_rad: float = float(b_rad_var)
+				bounds_info["bounds_type"] = "radius"
+				bounds_info["bounds_radius"] = snappedf(b_rad, 0.01)
+				if has_main_cam:
+					bounds_info["camera_in_bounds"] = Vector2(cam_pos_for_bounds.x, cam_pos_for_bounds.z).length() <= b_rad + 0.6
+
+	var sub_cams: Array[Dictionary] = []
+	var studio_3d_list: Array[String] = []
+	var models_list: Array[String] = []
+	var model_entries: Array[Dictionary] = []
+	var seen_model_ids: Dictionary = {}
+	var total_tris: int = 0
+	var visible_meshes: int = 0
+	var skinned_meshes: int = 0
+	var skeleton_count: int = 0
+	var total_bones: int = 0
+	var monitor_items: Array[Dictionary] = []
+	var ogv_active_count: int = 0
+	var fallback_count: int = 0
+
+	if current_scene != null:
+		var stack: Array[Node] = [current_scene]
+		while not stack.is_empty():
+			var node: Node = stack.pop_back()
+			if not is_instance_valid(node):
+				continue
+
+			if node is SubViewport:
+				var svp: SubViewport = node as SubViewport
+				var svp_cam: Camera3D = svp.get_camera_3d()
+				if svp_cam != null and is_instance_valid(svp_cam):
+					sub_cams.append({
+						"viewport_name": str(svp.name),
+						"camera_name": str(svp_cam.name),
+						"position": _round_vec3_array(svp_cam.global_position),
+						"fov": snappedf(svp_cam.fov, 0.01),
+					})
+
+			if node.has_meta("studio_3d_source"):
+				var is_studio: bool = bool(node.get_meta("studio_3d_source"))
+				var bucket: String = "studio_3d" if is_studio else "models"
+				var char_id_str: String = str(node.get_meta("char_id", node.name))
+				var m_path: String = ""
+				if is_studio and node.has_meta("studio_3d_path"):
+					m_path = str(node.get_meta("studio_3d_path"))
+				elif not node.scene_file_path.is_empty():
+					m_path = node.scene_file_path
+				else:
+					m_path = "res://assets/models/characters/%s.glb" % char_id_str
+				var key: String = "%s:%s:%s" % [bucket, str(node.name), m_path]
+				if not seen_model_ids.has(key):
+					seen_model_ids[key] = true
+					if is_studio:
+						studio_3d_list.append(m_path)
+					else:
+						models_list.append(m_path)
+					model_entries.append({
+						"name": str(node.name),
+						"source": bucket,
+						"kind": "character",
+						"char_id": char_id_str,
+						"path": m_path,
+					})
+			elif not node.scene_file_path.is_empty() and node != current_scene:
+				var sfp: String = node.scene_file_path
+				if "assets/studio_3d/" in sfp or "assets/models/" in sfp:
+					var bucket_sfp: String = "studio_3d" if "assets/studio_3d/" in sfp else "models"
+					var key_sfp: String = "%s:%s:%s" % [bucket_sfp, str(node.name), sfp]
+					if not seen_model_ids.has(key_sfp):
+						seen_model_ids[key_sfp] = true
+						if bucket_sfp == "studio_3d":
+							studio_3d_list.append(sfp)
+						else:
+							models_list.append(sfp)
+						model_entries.append({
+							"name": str(node.name),
+							"source": bucket_sfp,
+							"kind": "scene_or_glb",
+							"path": sfp,
+						})
+			elif node.name.begins_with("Prop_") or node.name.begins_with("Accessory_") or node.name.begins_with("ExternalWeapon_"):
+				var prefix_kind: String = "prop"
+				var sub_dir: String = "props"
+				var item_id: String = str(node.name)
+				if item_id.begins_with("Prop_"):
+					item_id = item_id.substr(5)
+				elif item_id.begins_with("Accessory_"):
+					prefix_kind = "accessory"
+					sub_dir = "accessories"
+					item_id = item_id.substr(10)
+				elif item_id.begins_with("ExternalWeapon_"):
+					prefix_kind = "weapon"
+					sub_dir = "weapons"
+					item_id = item_id.substr(15)
+				var inferred_path: String = "res://assets/models/%s/%s.glb" % [sub_dir, item_id]
+				var key_inf: String = "models:%s:%s" % [str(node.name), inferred_path]
+				if not seen_model_ids.has(key_inf):
+					seen_model_ids[key_inf] = true
+					models_list.append(inferred_path)
+					model_entries.append({
+						"name": str(node.name),
+						"source": "models",
+						"kind": prefix_kind,
+						"path": inferred_path,
+					})
+
+			if node is Skeleton3D:
+				var skel: Skeleton3D = node as Skeleton3D
+				skeleton_count += 1
+				total_bones += skel.get_bone_count()
+
+			if node is MeshInstance3D:
+				var mi: MeshInstance3D = node as MeshInstance3D
+				if mi.is_visible_in_tree() and mi.mesh != null:
+					visible_meshes += 1
+					total_tris += _count_mesh_tris(mi.mesh)
+					if mi.skin != null:
+						skinned_meshes += 1
+
+			if node.has_method("is_fallback_active") and node.has_method("get_video_path"):
+				var is_fb: bool = bool(node.call("is_fallback_active"))
+				var vpath: String = str(node.call("get_video_path"))
+				var vp_tex_ok: bool = bool(node.call("has_valid_viewport_texture")) if node.has_method("has_valid_viewport_texture") else false
+				var ogv_exists: bool = not vpath.is_empty() and FileAccess.file_exists(vpath)
+				if is_fb:
+					fallback_count += 1
+				else:
+					ogv_active_count += 1
+				monitor_items.append({
+					"name": str(node.name),
+					"node_path": str(node.get_path()),
+					"video_path": vpath,
+					"ogv_exists": ogv_exists,
+					"mode": "fallback" if is_fb else "ogv",
+					"is_fallback": is_fb,
+					"viewport_texture_valid": vp_tex_ok,
+				})
+
+			for i: int in range(node.get_child_count()):
+				stack.append(node.get_child(i))
+
+	return {
+		"scene": scene_path,
+		"viewport_size": vp_size,
+		"camera_bounds": {
+			"main_camera": main_cam_info,
+			"subviewport_cameras": sub_cams,
+			"bounds": bounds_info,
+		},
+		"models_loaded": {
+			"studio_3d_count": studio_3d_list.size(),
+			"models_count": models_list.size(),
+			"studio_3d": studio_3d_list,
+			"models": models_list,
+			"entries": model_entries,
+		},
+		"tris_skin": {
+			"total_tris": total_tris,
+			"visible_mesh_instances": visible_meshes,
+			"skinned_meshes": skinned_meshes,
+			"skeletons": skeleton_count,
+			"total_bones": total_bones,
+			"render_primitives_in_frame": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+			"render_draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		},
+		"monitors": {
+			"total": monitor_items.size(),
+			"ogv_active_count": ogv_active_count,
+			"fallback_count": fallback_count,
+			"items": monitor_items,
+		},
+		"frametime": {
+			"fps": snappedf(Performance.get_monitor(Performance.TIME_FPS), 0.1),
+			"frame_time_ms": snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01),
+			"last_delta_ms": snappedf(get_process_delta_time() * 1000.0, 0.01),
+			"physics_time_ms": snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.01),
+			"vram_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+		},
+	}
 
 func _write_capture_manifest() -> void:
 	DirAccess.make_dir_recursive_absolute(_out_dir_abs)

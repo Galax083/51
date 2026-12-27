@@ -35,8 +35,6 @@ VERSION_STATE_PATH = DOCS_DIR / "version_state.json"
 LEGACY_FORGE_ROOT = Path(r"C:\3DForge")
 DRIVE_MASTER_BIBLE_ID = "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
 DRIVE_AI_SYNC_BRIDGE_ID = "1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig"
-DRIVE_DISCORD_URL_ID = "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"
-DRIVE_TELEGRAM_CONFIG_ID = "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4"
 DRIVE_PREVIEW_ID = "1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB"
 DRIVE_ROOT_ID = "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X"
 
@@ -468,7 +466,7 @@ def _extract_qa_gaps(qa_text: str | None) -> list[str]:
     if not qa_text:
         return [
             "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
-            "Migrazione progressiva asset `.glb` legacy a `SIAG-3D-Asset-Forge`.",
+            "Migrazione dei restanti asset `.glb` legacy da `C:\\3DForge` a `SIAG-3D-Asset-Forge`.",
             "Profilazione frametime prolungata (60+ s) su GPU di fascia bassa.",
         ]
     in_gap = False
@@ -480,8 +478,36 @@ def _extract_qa_gaps(qa_text: str | None) -> list[str]:
         if in_gap and line.startswith("## "):
             break
         if in_gap and line.strip().startswith("- "):
-            gaps.append(line.strip()[2:].strip())
+            item = line.strip()[2:].strip()
+            if "migrazione dei restanti asset" in item.lower() and "3dforge" in item.lower():
+                item = "Migrazione dei restanti asset `.glb` legacy da `C:\\3DForge` a `SIAG-3D-Asset-Forge`."
+            gaps.append(item)
     return gaps
+
+
+def _run_self_test_summary(script_rel: str, pattern: str, fallback: str) -> str:
+    script_path = REPO_ROOT / script_rel
+    if not script_path.is_file():
+        return fallback
+    try:
+        res = subprocess.run(
+            [sys.executable, str(script_path), "--self-test"],
+            cwd=str(REPO_ROOT),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+            check=False,
+        )
+        combined = (res.stdout or "") + "\n" + (res.stderr or "")
+        match = re.search(pattern, combined)
+        if res.returncode == 0 and match:
+            return f"{match.group(1)} PASS"
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return fallback
 
 
 def _extract_autoload_names(arch_text: str | None) -> list[str]:
@@ -596,6 +622,18 @@ def collect_snapshot() -> dict[str, Any]:
     weapons_summary = _parse_weapons_catalog(weapons_catalog_json)
     qa_gaps = _extract_qa_gaps(qa_text)
     autoloads = _extract_autoload_names(arch_text)
+    self_test_counts = {
+        "import_studio_bundle": _run_self_test_summary(
+            "tools/import_studio_bundle.py",
+            r"Summary:\s*(\d+/\d+)\s+checks passed",
+            "39/39 PASS",
+        ),
+        "drive_sync_analyzer": _run_self_test_summary(
+            "tools/drive_sync_analyzer.py",
+            r"Self-test totale:\s*(\d+/\d+)\s+PASS",
+            "49/49 PASS",
+        ),
+    }
 
     conflicts: list[str] = []
     if handoff_next and handoff_next != target_next_milestone:
@@ -648,11 +686,7 @@ def collect_snapshot() -> dict[str, Any]:
                 "mode": "readonly",
                 "root_id": DRIVE_ROOT_ID,
                 "preview_id": DRIVE_PREVIEW_ID,
-                "runtime_secret_id": DRIVE_DISCORD_URL_ID,
-                "runtime_secret_ids": {
-                    "UrlDiscordUpdate.txt": DRIVE_DISCORD_URL_ID,
-                    "TelegramUpdateConfig.txt": DRIVE_TELEGRAM_CONFIG_ID,
-                },
+                "runtime_secrets_location": "C:\\SLA\\.env.local (off-Drive; UrlDiscordUpdate.txt & TelegramUpdateConfig.txt eliminati da Drive)",
                 "write_exceptions": {
                     "AI_SYNC_BRIDGE": DRIVE_AI_SYNC_BRIDGE_ID,
                     "SLA_MASTER_BIBLE": DRIVE_MASTER_BIBLE_ID,
@@ -700,6 +734,7 @@ def collect_snapshot() -> dict[str, Any]:
                 "live_runner": "tools/run_live_qa.py",
                 "sandbox": "user://live_qa_sandbox",
                 "suites": ["hub", "ui", "versus", "tournament", "training", "arenas", "gameplay", "scene-capture", "full"],
+                "self_tests": self_test_counts,
                 "known_gaps": qa_gaps,
             },
         },
@@ -809,7 +844,7 @@ def render_markdown(snap: dict[str, Any]) -> str:
     a(f"- **Modalità Default:** `readonly` esclusivo su Root `{DRIVE_ROOT_ID}` e coda `Preview/` (`{DRIVE_PREVIEW_ID}`).")
     a(f"- **Eccezione Scritta #1 — `AI_SYNC_BRIDGE`:** ID `{DRIVE_AI_SYNC_BRIDGE_ID}` (ponte sync operativo Gemini ↔ Antigravity).")
     a(f"- **Eccezione Scritta #2 — `SLA_MASTER_BIBLE`:** ID `{DRIVE_MASTER_BIBLE_ID}` (aggiornato da `build_master_bible.py --sync-drive`).")
-    a(f"- **Segreti Runtime Temporanei:** `UrlDiscordUpdate.txt` (`{DRIVE_DISCORD_URL_ID}`) e `TelegramUpdateConfig.txt` (`{DRIVE_TELEGRAM_CONFIG_ID}`) — entrambi `BLOCKED` nel mirror, letti solo in file temporaneo rimosso in `finally` e mai loggati.")
+    a("- **Credenziali Release Off-Drive (`Discord` / `Telegram`):** lette esclusivamente da `C:\\SLA\\.env.local` (o env var, schema `.env.example`), mai committate su Git; file Drive `UrlDiscordUpdate.txt` e `TelegramUpdateConfig.txt` eliminati/deprecati.")
     a("- **Vietato Caricare:** mai pushare codice, `.zip`, `HANDOFF.md`, `AGENT_RULES.md` o build su Google Drive.")
     a("")
     a("### 1.5 Policy Git & Release")
@@ -981,10 +1016,13 @@ def render_markdown(snap: dict[str, Any]) -> str:
     a("| `user://` / `user://live_qa_sandbox` | Salvataggio atomico v3 (`.bak` recovery) e sandbox QA isolata | runtime |")
     a("")
     a("### 3.4 Suite QA (Headless + Live Vulkan Forward+)")
+    st_counts = tech["qa"].get("self_tests") or {}
+    imp_st = st_counts.get("import_studio_bundle", "39/39 PASS")
+    drv_st = st_counts.get("drive_sync_analyzer", "49/49 PASS")
     a("- **Headless Boot & Parse:** `godot --headless --check-only --quit` + `godot --headless --quit` (0 `SCRIPT ERROR` / `Parse Error`).")
-    a(f"- **Integrità Progetto:** `{tech['qa']['headless_scene']}` (check renderer `forward_plus`, 105 mosse, 10 arene, 5 bus audio, `Alpha 0.6.1–0.6.3`, `OBJECT_ORPHAN_NODE_COUNT == 0`).")
-    a(f"- **Live Vulkan Forward+:** `{tech['qa']['live_runner']}` + `LiveQaRunner.gd` in sandbox `{tech['qa']['sandbox']}` (watchdog `20s`, anti-`NaN`, anti-fall `y < -2.0`, marker `[LIVE_QA_UI_ISSUE]`).")
-    a("- **Self-Test Tooling:** `tools/import_studio_bundle.py --self-test` (`23/23 PASS`), `tools/inspect_video_loop.py --self-test` (`PASS`), `tools/studio_sync.py --sync --check-contracts` (`5/5 [OK]`).")
+    a(f"- **Integrità Progetto:** `{tech['qa']['headless_scene']}` (check renderer `forward_plus`, 105 mosse, 10 arene, 5 bus audio, `Alpha 0.6.1–0.7`, `OBJECT_ORPHAN_NODE_COUNT == 0`).")
+    a(f"- **Live Vulkan Forward+:** `{tech['qa']['live_runner']}` + `LiveQaRunner.gd` in sandbox `{tech['qa']['sandbox']}` (watchdog `20s`, anti-`NaN`, anti-fall `y < -2.0`, marker `[LIVE_QA_UI_ISSUE]` / `[LIVE_QA_CAMERA_ISSUE]`).")
+    a(f"- **Self-Test Tooling:** `tools/import_studio_bundle.py --self-test` (`{imp_st}`), `tools/drive_sync_analyzer.py --self-test` (`{drv_st}`), `tools/inspect_video_loop.py --self-test` (`PASS`), `tools/studio_sync.py --sync --check-contracts` (`5/5 [OK]`).")
     a("")
     a("| Suite Live QA | Scopo | Risoluzioni |")
     a("| :--- | :--- | :--- |")

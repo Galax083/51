@@ -27,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from typing import Any, Callable, Mapping, Sequence
 
@@ -47,11 +48,18 @@ DRIVE_INDEX_PATH: Path = REPO_ROOT / "docs" / "DRIVE_INDEX.md"
 
 SCHEMA_VERSION: int = 1
 DEFAULT_ACTIVE_MINOR: int = 6
-MAX_WORKERS: int = 4
+MAX_WORKERS: int = 2
 MAX_BINARY_BYTES: int = 12 * 1024 * 1024  # 12 MB
 LS_TIMEOUT_SECONDS: int = 60
 TRANSFER_TIMEOUT_SECONDS: int = 180
 LS_MAX_RETRIES: int = 2
+RATE_LIMIT_WAIT_SECONDS: float = 62.0
+RATE_LIMIT_MAX_RETRIES: int = 4
+MIN_CALL_INTERVAL_SECONDS: float = 0.25
+
+_DRIVE_PACE_LOCK = threading.Lock()
+_NEXT_DRIVE_CALL_AT: float = 0.0
+_RATE_LIMIT_PAUSE_UNTIL: float = 0.0
 
 FOLDER_MIME: str = "application/vnd.google-apps.folder"
 GDOC_MIME: str = "application/vnd.google-apps.document"
@@ -71,6 +79,10 @@ BLOCKED_EXACT_NAMES: frozenset[str] = frozenset(
         "telegramupdateconfig.txt",
     }
 )
+# Segreti migrati in C:\SLA\.env.local: se rimossi da Drive non devono risultare
+# mancanti/REMOVED nel manifest, e se ancora presenti restano strettamente BLOCKED.
+MIGRATED_OFF_DRIVE_SECRET_IDS: frozenset[str] = BLOCKED_FILE_IDS
+MIGRATED_OFF_DRIVE_SECRET_NAMES: frozenset[str] = BLOCKED_EXACT_NAMES
 
 TIER_BLOCKED: str = "BLOCKED"
 TIER_FROZEN_REF_ONLY: str = "FROZEN_REF_ONLY"
@@ -478,13 +490,44 @@ def format_bytes(num_bytes: int | None) -> str:
     return f"{num_bytes / (1024 * 1024):.2f} MB"
 
 
+def _is_rate_limit_error(err_text: str) -> bool:
+    """Rileva errori HTTP 403 rateLimitExceeded / userRateLimitExceeded di Google Drive."""
+    low = err_text.lower()
+    return "403" in low and ("ratelimitexceeded" in low or "userratelimitexceeded" in low)
+
+
+def _wait_drive_pace() -> None:
+    """Coordina i worker evitando burst simultanei e rispettando pause 403 condivise."""
+    global _NEXT_DRIVE_CALL_AT
+    while True:
+        with _DRIVE_PACE_LOCK:
+            now = time.monotonic()
+            target = max(_NEXT_DRIVE_CALL_AT, _RATE_LIMIT_PAUSE_UNTIL)
+            if now >= target:
+                _NEXT_DRIVE_CALL_AT = now + MIN_CALL_INTERVAL_SECONDS
+                return
+            sleep_for = target - now
+        time.sleep(sleep_for)
+
+
+def _signal_drive_rate_limit(wait_seconds: float = RATE_LIMIT_WAIT_SECONDS) -> None:
+    """Impone una pausa condivisa tra tutti i worker su 403 rateLimitExceeded."""
+    global _RATE_LIMIT_PAUSE_UNTIL
+    with _DRIVE_PACE_LOCK:
+        candidate = time.monotonic() + wait_seconds
+        if candidate > _RATE_LIMIT_PAUSE_UNTIL:
+            _RATE_LIMIT_PAUSE_UNTIL = candidate
+
+
 def _run_subprocess(
     cmd: list[str],
     timeout_seconds: int,
 ) -> subprocess.CompletedProcess[str]:
+    _wait_drive_pace()
     try:
         return subprocess.run(
             cmd,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -499,10 +542,12 @@ def _run_subprocess(
 
 
 def list_folder_readonly(gdrive_bin: str, folder_id: str) -> list[dict[str, Any]]:
-    """Esegue ``gdrive readonly ls <folder_id> --max 0 --json`` con retry."""
+    """Esegue ``gdrive readonly ls <folder_id> --max 0 --json`` con retry e backoff 403."""
     cmd = [gdrive_bin, "readonly", "ls", folder_id, "--max", "0", "--json"]
     last_err = ""
-    for attempt in range(LS_MAX_RETRIES + 1):
+    rate_retries = 0
+    attempt = 0
+    while True:
         proc = _run_subprocess(cmd, timeout_seconds=LS_TIMEOUT_SECONDS)
         if proc.returncode == 0:
             raw = (proc.stdout or "").strip()
@@ -526,8 +571,22 @@ def list_folder_readonly(gdrive_bin: str, folder_id: str) -> list[dict[str, Any]
             raise DriveCLIError(f"Struttura JSON inattesa da ls {folder_id}: {type(parsed).__name__}")
 
         last_err = (proc.stderr or proc.stdout or "").strip()
+        if _is_rate_limit_error(last_err) and rate_retries < RATE_LIMIT_MAX_RETRIES:
+            rate_retries += 1
+            _signal_drive_rate_limit(RATE_LIMIT_WAIT_SECONDS)
+            print(
+                f"[RATE LIMIT] Drive 403 rateLimitExceeded su ls {folder_id}; "
+                f"attesa {int(RATE_LIMIT_WAIT_SECONDS)}s (retry {rate_retries}/{RATE_LIMIT_MAX_RETRIES})...",
+                file=sys.stderr,
+                flush=True,
+            )
+            _wait_drive_pace()
+            continue
         if attempt < LS_MAX_RETRIES:
-            time.sleep(1.0 * (attempt + 1))
+            attempt += 1
+            time.sleep(1.0 * attempt)
+            continue
+        break
 
     raise DriveCLIError(f"Errore CLI gdrive ls {folder_id}: {last_err}")
 
@@ -634,18 +693,72 @@ def transfer_node_readonly(gdrive_bin: str, node: DriveNode, dest_path: Path) ->
         cmd = [gdrive_bin, "readonly", "download", node.id, "--out", str(tmp_dest)]
         ok_status = "DOWNLOADED"
 
-    proc = _run_subprocess(cmd, timeout_seconds=TRANSFER_TIMEOUT_SECONDS)
-    if proc.returncode != 0 or not tmp_dest.exists():
+    rate_retries = 0
+    while True:
+        proc = _run_subprocess(cmd, timeout_seconds=TRANSFER_TIMEOUT_SECONDS)
+        if proc.returncode == 0 and tmp_dest.exists():
+            break
         if tmp_dest.exists():
             try:
                 tmp_dest.unlink()
             except OSError:
                 pass
         err_msg = (proc.stderr or proc.stdout or f"exit={proc.returncode}").strip()
+        if _is_rate_limit_error(err_msg) and rate_retries < RATE_LIMIT_MAX_RETRIES:
+            rate_retries += 1
+            _signal_drive_rate_limit(RATE_LIMIT_WAIT_SECONDS)
+            print(
+                f"[RATE LIMIT] Drive 403 rateLimitExceeded su transfer {node.id}; "
+                f"attesa {int(RATE_LIMIT_WAIT_SECONDS)}s (retry {rate_retries}/{RATE_LIMIT_MAX_RETRIES})...",
+                file=sys.stderr,
+                flush=True,
+            )
+            _wait_drive_pace()
+            continue
         return "DOWNLOAD_ERROR", err_msg[:300]
 
     tmp_dest.replace(dest_path)
     return ok_status, ""
+
+
+def is_migrated_off_drive_secret(item_id: str, name: str = "") -> bool:
+    """True se il nodo corrisponde ai 2 file segreti migrati in C:\\SLA\\.env.local."""
+    return (
+        item_id in MIGRATED_OFF_DRIVE_SECRET_IDS
+        or name.strip().lower() in MIGRATED_OFF_DRIVE_SECRET_NAMES
+    )
+
+
+def collect_removed_records(
+    prev_manifest: Mapping[str, Mapping[str, Any]],
+    scanned_ids: set[str],
+    drive_index_ids: set[str],
+) -> list[dict[str, Any]]:
+    """Raccoglie i record rimossi da Drive escludendo i segreti migrati off-Drive."""
+    removed_records: list[dict[str, Any]] = []
+    for old_id, old_item in sorted(
+        prev_manifest.items(), key=lambda kv: str(kv[1].get("drive_path", ""))
+    ):
+        if old_id in scanned_ids:
+            continue
+        if is_migrated_off_drive_secret(old_id, str(old_item.get("name", ""))):
+            continue
+        removed_records.append(
+            {
+                "id": old_id,
+                "name": old_item.get("name", ""),
+                "drive_path": old_item.get("drive_path", ""),
+                "is_folder": bool(old_item.get("is_folder", False)),
+                "size": old_item.get("size"),
+                "modified_time": old_item.get("modified_time", ""),
+                "tier": old_item.get("tier", TIER_ACTIVE_BETA),
+                "target_siag": old_item.get("target_siag", SIAG_CORE_WORLD),
+                "sync_status": "REMOVED_REMOTE",
+                "delta_status": "REMOVED",
+                "in_drive_index": old_id in drive_index_ids,
+            }
+        )
+    return removed_records
 
 
 def load_previous_manifest(manifest_path: Path = MANIFEST_PATH) -> dict[str, dict[str, Any]]:
@@ -809,7 +922,9 @@ def build_knowledge_audit_md(
         (rec for rec in records if str(rec["id"]) not in drive_index_ids and rec["tier"] == TIER_ACTIVE_BETA),
         key=lambda r: str(r["drive_path"]).lower(),
     )
-    stale_in_index = sorted(drive_index_ids - scanned_ids)
+    stale_in_index = sorted(
+        i for i in (drive_index_ids - scanned_ids) if i not in MIGRATED_OFF_DRIVE_SECRET_IDS
+    )
 
     lines: list[str] = [
         "# Drive Knowledge Audit — `The Slaughter~out!`",
@@ -952,25 +1067,7 @@ def run_check() -> int:
             }
         )
 
-    removed_records: list[dict[str, Any]] = []
-    for old_id, old_item in sorted(prev_manifest.items(), key=lambda kv: str(kv[1].get("drive_path", ""))):
-        if old_id in scanned_ids:
-            continue
-        removed_records.append(
-            {
-                "id": old_id,
-                "name": old_item.get("name", ""),
-                "drive_path": old_item.get("drive_path", ""),
-                "is_folder": bool(old_item.get("is_folder", False)),
-                "size": old_item.get("size"),
-                "modified_time": old_item.get("modified_time", ""),
-                "tier": old_item.get("tier", TIER_ACTIVE_BETA),
-                "target_siag": old_item.get("target_siag", SIAG_CORE_WORLD),
-                "sync_status": "REMOVED_REMOTE",
-                "delta_status": "REMOVED",
-                "in_drive_index": old_id in drive_index_ids,
-            }
-        )
+    removed_records = collect_removed_records(prev_manifest, scanned_ids, drive_index_ids)
 
     delta_md = build_delta_queue_md(
         records=records,
@@ -1080,25 +1177,7 @@ def run_full_sync(force: bool = False) -> int:
     # Manifest deterministico ordinato per drive_path, id.
     records.sort(key=lambda r: (str(r["drive_path"]), str(r["id"])))
 
-    removed_records: list[dict[str, Any]] = []
-    for old_id, old_item in sorted(prev_manifest.items(), key=lambda kv: str(kv[1].get("drive_path", ""))):
-        if old_id in scanned_ids:
-            continue
-        removed_records.append(
-            {
-                "id": old_id,
-                "name": old_item.get("name", ""),
-                "drive_path": old_item.get("drive_path", ""),
-                "is_folder": bool(old_item.get("is_folder", False)),
-                "size": old_item.get("size"),
-                "modified_time": old_item.get("modified_time", ""),
-                "tier": old_item.get("tier", TIER_ACTIVE_BETA),
-                "target_siag": old_item.get("target_siag", SIAG_CORE_WORLD),
-                "sync_status": "REMOVED_REMOTE",
-                "delta_status": "REMOVED",
-                "in_drive_index": old_id in drive_index_ids,
-            }
-        )
+    removed_records = collect_removed_records(prev_manifest, scanned_ids, drive_index_ids)
 
     manifest_payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -1424,6 +1503,25 @@ def run_self_test() -> int:
         return ok and "📋" not in got, f"got={got!r} (ref={expected!r})"
 
     checks.append(("util:sanitize_windows_segment", _test_sanitize))
+
+    def _test_migrated_secrets_excluded_from_removed() -> tuple[bool, str]:
+        prev = {
+            "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p": {"name": "UrlDiscordUpdate.txt", "drive_path": "UrlDiscordUpdate.txt", "tier": TIER_BLOCKED},
+            "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4": {"name": "TelegramUpdateConfig.txt", "drive_path": "TelegramUpdateConfig.txt", "tier": TIER_BLOCKED},
+            "regular_missing_id": {"name": "RegularDoc.md", "drive_path": "RegularDoc.md", "tier": TIER_ACTIVE_BETA},
+        }
+        removed = collect_removed_records(prev, set(), set())
+        ids = [r["id"] for r in removed]
+        ok = ids == ["regular_missing_id"]
+        return ok, f"removed_ids={ids}"
+
+    checks.append(("guard:migrated_off_drive_secrets_excluded_from_removed", _test_migrated_secrets_excluded_from_removed))
+
+    def _test_rate_limit_detection() -> tuple[bool, str]:
+        ok = _is_rate_limit_error("Error 403: rateLimitExceeded") and not _is_rate_limit_error("Error 404: notFound")
+        return ok, f"ok={ok}"
+
+    checks.append(("util:rate_limit_403_detection", _test_rate_limit_detection))
 
     passed = 0
     failed = 0

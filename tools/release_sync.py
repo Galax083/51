@@ -7,7 +7,8 @@ SLA_MASTER_BIBLE e notifiche Discord/Telegram, SALTANDO tag Git, GitHub Release,
 --export-win e CI Windows). Solo con il flag esplicito --publish-release viene
 abilitato il flusso completo (MODE=MAJOR_RELEASE).
 
-Google Drive è usato SOLO in lettura (es. UrlDiscordUpdate.txt e TelegramUpdateConfig.txt).
+Credenziali Discord/Telegram lette esclusivamente da variabili d'ambiente /
+C:\\SLA\\.env.local (zero fetch Google Drive per segreti runtime).
 Esempi:
   python3 tools/release_sync.py --version 0.7 --all --dry-run
   python3 tools/release_sync.py --version 0.7 --publish-release --all --export-win
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -38,13 +40,7 @@ elif sys.platform == "win32" and Path("C:/Tools/Godot/godot.cmd").exists():
 else:
     GODOT_BIN = Path.home() / "tools" / "godot" / "godot"
 
-# Google Drive ID (SOLO LETTURA) per il webhook Discord riservato
-DRIVE_DISCORD_URL_FILE_ID = "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"
-# Google Drive root e config Telegram riservata (SOLO LETTURA, file temporaneo)
-DRIVE_ROOT_FOLDER_ID = "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X"
-DRIVE_TELEGRAM_CONFIG_NAME = "TelegramUpdateConfig.txt"
-DRIVE_TELEGRAM_CONFIG_FALLBACK_ID = "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4"
-GDOC_MIME = "application/vnd.google-apps.document"
+ENV_LOCAL_PATH = REPO_ROOT / ".env.local"
 TELEGRAM_MAX_LEN = 4096
 GITHUB_REPO_SLUG = "Galax083/51"
 WINDOWS_WORKFLOW_FILE = "release-windows.yml"
@@ -350,6 +346,66 @@ def chunk_discord_text(text: str, max_len: int = 1950) -> list[str]:
     return chunks
 
 
+def _load_env_local(env_path: Path = ENV_LOCAL_PATH) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not env_path.is_file():
+        return values
+    for raw_line in env_path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        norm_key = key.strip()
+        norm_val = val.strip()
+        if len(norm_val) >= 2 and (
+            (norm_val[0] == '"' and norm_val[-1] == '"')
+            or (norm_val[0] == "'" and norm_val[-1] == "'")
+        ):
+            norm_val = norm_val[1:-1]
+        if norm_key:
+            values[norm_key] = norm_val
+    return values
+
+
+def _get_env_value(key: str, dotenv: dict[str, str]) -> str:
+    env_val = os.environ.get(key)
+    if env_val is not None and env_val.strip():
+        return env_val.strip()
+    return dotenv.get(key, "").strip()
+
+
+def _resolve_credentials_source() -> str:
+    if ENV_LOCAL_PATH.is_file():
+        return ".env.local"
+    env_keys = (
+        "DISCORD_WEBHOOK_URLS",
+        "DISCORD_WEBHOOK_URL",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID",
+    )
+    if any((os.environ.get(k) or "").strip() for k in env_keys):
+        return "env"
+    return "missing"
+
+
+def _redact_secret(text: str, secret: str) -> str:
+    if secret and secret in text:
+        return text.replace(secret, "***REDACTED***")
+    return text
+
+
+def _redact_secrets(text: str, secrets: list[str] | tuple[str, ...]) -> str:
+    out = text
+    for secret in secrets:
+        if secret and secret in out:
+            out = out.replace(secret, "***REDACTED***")
+    return out
+
+
 def send_discord_update(*, patch_only: bool = False, version: str = "") -> None:
     changelog_path = REPO_ROOT / "updates_discord.txt"
     if not changelog_path.exists():
@@ -360,69 +416,52 @@ def send_discord_update(*, patch_only: bool = False, version: str = "") -> None:
     if patch_only:
         message = _apply_patch_header(message, version)
 
-    gdrive_bin = shutil.which("gdrive") or "gdrive"
-    with tempfile.NamedTemporaryFile(prefix="discord_wh_", suffix=".txt", delete=False) as tf:
-        tmp_wh = Path(tf.name)
-    try:
-        subprocess.run(
-            [
-                gdrive_bin,
-                "readonly",
-                "download",
-                DRIVE_DISCORD_URL_FILE_ID,
-                "--out",
-                str(tmp_wh),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        webhook_url = tmp_wh.read_text(encoding="utf-8").strip().splitlines()[0].strip()
-    except FileNotFoundError:
-        raise SystemExit(
-            f"Binario gdrive non trovato ({gdrive_bin}). Verifica che sia nel PATH."
-        ) from None
-    except subprocess.TimeoutExpired:
-        raise SystemExit(
-            "Timeout (30s) durante il download del webhook Discord da Google Drive."
-        ) from None
-    except subprocess.CalledProcessError as exc:
-        raise SystemExit(
-            f"Errore download webhook Discord da Google Drive (exit={exc.returncode})."
-        ) from None
-    finally:
-        if tmp_wh.exists():
-            tmp_wh.unlink()
+    dotenv = _load_env_local()
+    raw_urls = _get_env_value("DISCORD_WEBHOOK_URLS", dotenv) or _get_env_value(
+        "DISCORD_WEBHOOK_URL", dotenv
+    )
+    webhook_urls: list[str] = []
+    for part in re.split(r"[\r\n,]+", raw_urls):
+        candidate = part.strip().strip('"').strip("'")
+        if candidate:
+            webhook_urls.append(candidate)
 
-    if not webhook_url.startswith("https://"):
-        raise SystemExit("Webhook Discord non valido.")
+    if not webhook_urls:
+        raise SystemExit(
+            "DISCORD_WEBHOOK_URLS mancante o vuoto (configura C:\\SLA\\.env.local o variabile d'ambiente)."
+        )
+    for url in webhook_urls:
+        if not url.startswith("https://"):
+            raise SystemExit("Webhook Discord non valido in DISCORD_WEBHOOK_URLS.")
 
     chunks = chunk_discord_text(message)
-    for idx, chunk in enumerate(chunks, start=1):
-        payload = json.dumps({"content": chunk}).encode("utf-8")
-        req = urllib.request.Request(
-            webhook_url,
-            data=payload,
-            method="POST",
-            headers={
-                "Content-Type": "application/json",
-                "User-Agent": "TheSlaughterOut-ReleaseSync/1.1",
-            },
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                if resp.status not in (200, 204):
-                    raise SystemExit(f"Discord webhook HTTP {resp.status}")
-        except urllib.error.HTTPError as exc:
-            raise SystemExit(f"Errore invio Discord (HTTP {exc.code})") from None
-        print(f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato.")
-
-
-def _redact_secret(text: str, secret: str) -> str:
-    if secret and secret in text:
-        return text.replace(secret, "***REDACTED***")
-    return text
+    for wh_idx, webhook_url in enumerate(webhook_urls, start=1):
+        for idx, chunk in enumerate(chunks, start=1):
+            payload = json.dumps({"content": chunk}).encode("utf-8")
+            req = urllib.request.Request(
+                webhook_url,
+                data=payload,
+                method="POST",
+                headers={
+                    "Content-Type": "application/json",
+                    "User-Agent": "TheSlaughterOut-ReleaseSync/1.2",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    if resp.status not in (200, 204):
+                        raise SystemExit(f"Discord webhook HTTP {resp.status}")
+            except urllib.error.HTTPError as exc:
+                raise SystemExit(f"Errore invio Discord (HTTP {exc.code})") from None
+            except urllib.error.URLError as exc:
+                reason = _redact_secrets(str(exc.reason), webhook_urls)
+                raise SystemExit(f"Errore rete Discord: {reason}") from None
+            except SystemExit:
+                raise
+            except Exception as exc:
+                err = _redact_secrets(str(exc), webhook_urls)
+                raise SystemExit(f"Errore imprevisto invio Discord: {err}") from None
+            print(f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato (webhook {wh_idx}/{len(webhook_urls)}).")
 
 
 def _parse_telegram_config(raw_text: str) -> tuple[str, str, int]:
@@ -462,56 +501,6 @@ def _parse_telegram_config(raw_text: str) -> tuple[str, str, int]:
     return bot_token, chat_id, message_thread_id
 
 
-def _locate_telegram_config_on_drive(gdrive_bin: str) -> tuple[str, str]:
-    file_id = DRIVE_TELEGRAM_CONFIG_FALLBACK_ID
-    mime_type = ""
-    try:
-        ls_res = subprocess.run(
-            [gdrive_bin, "readonly", "ls", DRIVE_ROOT_FOLDER_ID, "--json"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=30,
-            check=False,
-        )
-        if ls_res.returncode == 0 and (ls_res.stdout or "").strip():
-            parsed = json.loads(ls_res.stdout)
-            entries = parsed if isinstance(parsed, list) else (parsed.get("files", []) if isinstance(parsed, dict) else [])
-            for entry in entries:
-                if not isinstance(entry, dict):
-                    continue
-                name = str(entry.get("name", "")).strip()
-                if name.lower() == DRIVE_TELEGRAM_CONFIG_NAME.lower():
-                    found_id = str(entry.get("id", "")).strip()
-                    if found_id:
-                        file_id = found_id
-                        mime_type = str(entry.get("mimeType", "")).strip()
-                        break
-    except (FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError):
-        pass
-
-    if not mime_type:
-        try:
-            info_res = subprocess.run(
-                [gdrive_bin, "readonly", "info", file_id, "--json"],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=30,
-                check=False,
-            )
-            if info_res.returncode == 0 and (info_res.stdout or "").strip():
-                info_json = json.loads(info_res.stdout)
-                if isinstance(info_json, dict):
-                    mime_type = str(info_json.get("mimeType", "")).strip()
-        except (FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError):
-            pass
-
-    return file_id, mime_type
-
-
 def chunk_telegram_text(text: str, max_len: int = TELEGRAM_MAX_LEN) -> list[str]:
     return chunk_discord_text(text, max_len=max_len)
 
@@ -544,42 +533,26 @@ def send_telegram_update(
     else:
         full_message = changelog
 
-    gdrive_bin = shutil.which("gdrive") or shutil.which("gdrive.cmd") or "gdrive"
-    file_id, mime_type = _locate_telegram_config_on_drive(gdrive_bin)
-    with tempfile.NamedTemporaryFile(prefix="tg_cfg_", suffix=".txt", delete=False) as tf:
-        tmp_cfg = Path(tf.name)
-    try:
-        if GDOC_MIME in mime_type.lower():
-            cmd = [gdrive_bin, "readonly", "export", file_id, str(tmp_cfg), "--format", "txt"]
-        else:
-            cmd = [gdrive_bin, "readonly", "download", file_id, "--out", str(tmp_cfg)]
-        proc = subprocess.run(
-            cmd,
-            check=False,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=30,
-        )
-        if proc.returncode != 0 or not tmp_cfg.exists():
-            raise SystemExit(
-                f"Errore lettura {DRIVE_TELEGRAM_CONFIG_NAME} da Google Drive (exit={proc.returncode})."
-            )
-        raw_cfg = tmp_cfg.read_text(encoding="utf-8-sig", errors="replace")
-    except FileNotFoundError:
-        raise SystemExit(
-            f"Binario gdrive non trovato ({gdrive_bin}). Verifica che sia nel PATH."
-        ) from None
-    except subprocess.TimeoutExpired:
-        raise SystemExit(
-            f"Timeout (30s) durante la lettura di {DRIVE_TELEGRAM_CONFIG_NAME} da Google Drive."
-        ) from None
-    finally:
-        if tmp_cfg.exists():
-            tmp_cfg.unlink()
+    dotenv = _load_env_local()
+    bot_token = _get_env_value("TELEGRAM_BOT_TOKEN", dotenv)
+    chat_id = _get_env_value("TELEGRAM_CHAT_ID", dotenv)
+    thread_raw = _get_env_value("TELEGRAM_THREAD_ID", dotenv)
 
-    bot_token, chat_id, message_thread_id = _parse_telegram_config(raw_cfg)
+    if not bot_token:
+        raise SystemExit("Config Telegram invalida: manca TELEGRAM_BOT_TOKEN (configura C:\\SLA\\.env.local o env var).")
+    if not chat_id:
+        raise SystemExit("Config Telegram invalida: manca TELEGRAM_CHAT_ID (configura C:\\SLA\\.env.local o env var).")
+
+    message_thread_id = 0
+    if thread_raw:
+        try:
+            message_thread_id = int(thread_raw)
+        except ValueError:
+            raise SystemExit("Config Telegram invalida: TELEGRAM_THREAD_ID non è un intero valido.") from None
+        if message_thread_id < 0:
+            raise SystemExit("Config Telegram invalida: TELEGRAM_THREAD_ID non può essere negativo.")
+
+    tg_secrets = [bot_token, chat_id]
     api_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
     chunks = chunk_telegram_text(full_message, max_len=TELEGRAM_MAX_LEN)
 
@@ -610,17 +583,17 @@ def send_telegram_update(
                 except json.JSONDecodeError:
                     parsed = {}
                 if isinstance(parsed, dict) and parsed.get("ok") is False:
-                    desc = _redact_secret(str(parsed.get("description", "errore sconosciuto")), bot_token)
+                    desc = _redact_secrets(str(parsed.get("description", "errore sconosciuto")), tg_secrets)
                     raise SystemExit(f"Errore API Telegram: {desc}")
         except urllib.error.HTTPError as exc:
             raise SystemExit(f"Errore invio Telegram (HTTP {exc.code})") from None
         except urllib.error.URLError as exc:
-            reason = _redact_secret(str(exc.reason), bot_token)
+            reason = _redact_secrets(str(exc.reason), tg_secrets)
             raise SystemExit(f"Errore rete Telegram: {reason}") from None
         except SystemExit:
             raise
         except Exception as exc:
-            err = _redact_secret(str(exc), bot_token)
+            err = _redact_secrets(str(exc), tg_secrets)
             raise SystemExit(f"Errore imprevisto invio Telegram: {err}") from None
         print(f"[OK] Messaggio Telegram {idx}/{len(chunks)} inviato.")
 
@@ -702,7 +675,10 @@ def main() -> int:
     include_download_links = bool(publish_release and do_gh_release)
 
     if args.dry_run:
+        cred_source = _resolve_credentials_source()
         print(f"[DRY-RUN] MODE={mode} version={ver} tag={tag}")
+        print(f"  credentials_source={cred_source}")
+        print("  DRIVE_FETCH=0")
         print(f"  publish_release={publish_release}")
         print(f"  skip_tag={skip_tag}")
         print(f"  skip_github_release={skip_github_release}")

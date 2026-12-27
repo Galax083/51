@@ -6,10 +6,10 @@
   "mode": "full-sync",
   "last_sync_utc": "2026-12-27T00:34:10Z",
   "summary": {
-    "total_items": 173,
+    "total_items": 172,
     "by_tier": {
       "ACTIVE_BETA": 144,
-      "BLOCKED": 5,
+      "BLOCKED": 4,
       "FROZEN_REF_ONLY": 10,
       "LEGACY_ARCHIVE": 14
     },
@@ -17,16 +17,16 @@
       "DOWNLOADED": 68,
       "EXPORTED": 41,
       "FOLDER": 41,
-      "SKIPPED_BLOCKED": 5,
+      "SKIPPED_BLOCKED": 4,
       "SKIPPED_FROZEN": 5,
       "SKIPPED_LEGACY": 13
     },
     "by_target_siag": {
       "3D-Asset-Forge": 105,
-      "Core-World": 68
+      "Core-World": 67
     },
     "delta": {
-      "NEW": 173,
+      "NEW": 172,
       "MODIFIED": 0,
       "UNCHANGED": 0,
       "REMOVED": 0
@@ -1919,22 +1919,6 @@
       "sync_status": "DOWNLOADED",
       "delta_status": "NEW",
       "sha256": "8d648629f85f3186450baa9c4ac0c2c6293bf61a00730f625d279643d4d3eeec",
-      "in_drive_index": true
-    },
-    {
-      "id": "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p",
-      "name": "UrlDiscordUpdate.txt",
-      "drive_path": "UrlDiscordUpdate.txt",
-      "local_path": null,
-      "mime_type": "text/plain",
-      "is_folder": false,
-      "size": 121,
-      "modified_time": "2026-12-25T01:25:44.788Z",
-      "tier": "BLOCKED",
-      "target_siag": "Core-World",
-      "sync_status": "SKIPPED_BLOCKED",
-      "delta_status": "NEW",
-      "sha256": null,
       "in_drive_index": true
     },
     {

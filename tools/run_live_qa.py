@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 SUITES = ("full", "ui", "hub", "versus", "tournament", "training", "arenas", "gameplay", "scene-capture")
@@ -63,6 +64,7 @@ def package_scene_captures(repo_root: Path, raw_dir: Path, resolutions: list[str
     captures_root = repo_root / "tmp" / "scene_captures"
     captures_root.mkdir(parents=True, exist_ok=True)
     index_path = captures_root / "capture_index.json"
+    manifest_out_path = captures_root / "capture_manifest.json"
     zip_path = captures_root / "sla_scene_capture.zip"
 
     aggregated_entries: list[dict[str, object]] = []
@@ -107,6 +109,8 @@ def package_scene_captures(repo_root: Path, raw_dir: Path, resolutions: list[str
             entry["filename"] = archive_name
             entry["resolution"] = res
             entry["build_version"] = SCENE_CAPTURE_BUILD_VERSION
+            if not entry.get("scene") and entry.get("scene_path"):
+                entry["scene"] = entry["scene_path"]
             aggregated_entries.append(entry)
             png_sources.append((archive_name, src_png))
             seen_names.add(archive_name)
@@ -114,6 +118,7 @@ def package_scene_captures(repo_root: Path, raw_dir: Path, resolutions: list[str
     if not aggregated_entries:
         return False, "Nessuno screenshot catturato per scene-capture."
 
+    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     index_payload = {
         "project": "The Slaughter~out!?",
         "engine": "Godot 4.8",
@@ -123,8 +128,21 @@ def package_scene_captures(repo_root: Path, raw_dir: Path, resolutions: list[str
     index_json_text = json.dumps(index_payload, indent=2, ensure_ascii=False)
     index_path.write_text(index_json_text, encoding="utf-8")
 
+    manifest_payload = {
+        "schema_version": 1,
+        "project": "The Slaughter~out!?",
+        "engine": "Godot 4.8",
+        "build_version": SCENE_CAPTURE_BUILD_VERSION,
+        "generated_at": generated_at,
+        "resolutions": resolutions,
+        "captures": aggregated_entries,
+    }
+    manifest_json_text = json.dumps(manifest_payload, indent=2, ensure_ascii=False)
+    manifest_out_path.write_text(manifest_json_text, encoding="utf-8")
+
     with zipfile.ZipFile(zip_path, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.write(index_path, arcname="capture_index.json")
+        zf.write(manifest_out_path, arcname="capture_manifest.json")
         for archive_name, src_png in png_sources:
             zf.write(src_png, arcname=archive_name)
 
@@ -136,13 +154,19 @@ def package_scene_captures(repo_root: Path, raw_dir: Path, resolutions: list[str
         names = set(zf.namelist())
         if "capture_index.json" not in names:
             return False, "capture_index.json assente nello zip."
+        if "capture_manifest.json" not in names:
+            return False, "capture_manifest.json assente nello zip."
         try:
             parsed_index = json.loads(zf.read("capture_index.json").decode("utf-8"))
+            parsed_manifest = json.loads(zf.read("capture_manifest.json").decode("utf-8"))
         except (KeyError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            return False, f"capture_index.json non valido nello zip: {exc}"
+            return False, f"Manifest/Index JSON non valido nello zip: {exc}"
         listed = parsed_index.get("captures")
+        manifest_listed = parsed_manifest.get("captures")
         if not isinstance(listed, list) or len(listed) != len(aggregated_entries):
-            return False, "Conteggio captures incoerente nello zip."
+            return False, "Conteggio captures incoerente in capture_index.json nello zip."
+        if not isinstance(manifest_listed, list) or len(manifest_listed) != len(aggregated_entries):
+            return False, "Conteggio captures incoerente in capture_manifest.json nello zip."
         for item in listed:
             fname = str(item.get("file", ""))
             if fname not in names:
@@ -150,7 +174,7 @@ def package_scene_captures(repo_root: Path, raw_dir: Path, resolutions: list[str
             if zf.getinfo(fname).file_size <= 0:
                 return False, f"PNG nello zip con dimensione 0: {fname}"
 
-    return True, f"zip={zip_path} index={index_path} captures={len(aggregated_entries)}"
+    return True, f"zip={zip_path} index={index_path} manifest={manifest_out_path} captures={len(aggregated_entries)}"
 
 
 def main() -> int:

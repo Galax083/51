@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T14:34:40Z",
+  "generated_at": "2026-12-27T16:29:04Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
@@ -22,9 +22,9 @@
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "cb9c0e6",
+      "commit": "9063bd6",
       "last_tag": "alpha-0.6.8",
-      "last_subject": "feat(release,world,bible): Alpha 0.7 Step 7A no-upload default policy, ArenaMaterialKitLoader PBR 2K & Master Bible sync",
+      "last_subject": "docs(handoff,bible): Alpha 0.7 Step 7A.2 Auto-Forge Zero-Cost & pilot #1 status (NO-UPLOAD)",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
     },
@@ -64,11 +64,7 @@
       "mode": "readonly",
       "root_id": "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X",
       "preview_id": "1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB",
-      "runtime_secret_id": "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p",
-      "runtime_secret_ids": {
-        "UrlDiscordUpdate.txt": "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p",
-        "TelegramUpdateConfig.txt": "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4"
-      },
+      "runtime_secrets_location": "C:\\SLA\\.env.local (off-Drive; UrlDiscordUpdate.txt & TelegramUpdateConfig.txt eliminati da Drive)",
       "write_exceptions": {
         "AI_SYNC_BRIDGE": "1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig",
         "SLA_MASTER_BIBLE": "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
@@ -459,9 +455,13 @@
         "scene-capture",
         "full"
       ],
+      "self_tests": {
+        "import_studio_bundle": "41/41 PASS",
+        "drive_sync_analyzer": "49/49 PASS"
+      },
       "known_gaps": [
         "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
-        "Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).",
+        "Migrazione dei restanti asset `.glb` legacy da `C:\\3DForge` a `SIAG-3D-Asset-Forge`.",
         "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
       ]
     }
@@ -582,7 +582,7 @@
         "origin_url": "https://github.com/Galax083/SIAG-Scene-Analyzer.git",
         "folder": "SIAG-Scene-Analyzer",
         "branch": "main",
-        "commit": "e05a071",
+        "commit": "c26369b",
         "status": "CLEAN",
         "scope": "read-only-visual-audit",
         "expected_outputs": [
@@ -615,7 +615,7 @@
         "origin_url": "https://github.com/Galax083/SIAG-3D-Asset-Forge.git",
         "folder": "SIAG-3D-Asset-Forge",
         "branch": "main",
-        "commit": "a9a90be",
+        "commit": "d028da3",
         "status": "CLEAN",
         "scope": "3d-asset-forge",
         "expected_outputs": [
@@ -647,10 +647,10 @@
   "drive_delta_and_conflicts": {
     "drive_manifest": {
       "present": true,
-      "total_items": 173,
+      "total_items": 172,
       "tier_counts": {
         "ACTIVE_BETA": 144,
-        "BLOCKED": 5,
+        "BLOCKED": 4,
         "FROZEN_REF_ONLY": 10,
         "LEGACY_ARCHIVE": 14
       },
@@ -670,6 +670,11 @@
           "status": "NEW (METADATA_ONLY)"
         },
         {
+          "item": "Copia di SLA_MASTER_BIBLE",
+          "target_siag": "Core-World",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
           "item": "schermata iniziale.jpg",
           "target_siag": "Core-World",
           "status": "NEW (METADATA_ONLY)"
@@ -685,14 +690,39 @@
           "status": "NEW (SKIPPED_BLOCKED)"
         },
         {
+          "item": "UrlDiscordUpdate.txt",
+          "target_siag": "Core-World",
+          "status": "NEW (SKIPPED_BLOCKED)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/01 Nastysean [database]/M",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (FOLDER)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (FOLDER)"
+        },
+        {
           "item": "~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/58A",
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/Mod",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (FOLDER)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/Mod",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/04 SansQlv (risvegliato) ",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (FOLDER)"
         },
         {
           "item": "~ TOP SECRET BUNKER FILE (database personaggi)/04 SansQlv (risvegliato) ",
@@ -700,71 +730,41 @@
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/05 Aledez [database]/1A44",
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/05 Aledez [database]/Mode",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (FOLDER)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/05 Aledez [database]/Mode",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/F5FD7E",
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/Modell",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (FOLDER)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/Modell",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
           "item": "~ TOP SECRET BUNKER FILE (database personaggi)/07 Manuelito El Cabron [d",
           "target_siag": "3D-Asset-Forge",
+          "status": "NEW (FOLDER)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/07 Manuelito El Cabron [d",
+          "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
-        },
-        {
-          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu",
-          "target_siag": "3D-Asset-Forge",
-          "status": "MODIFIED (METADATA_ONLY)"
-        },
-        {
-          "item": "AI_SYNC_BRIDGE.md",
-          "target_siag": "Core-World",
-          "status": "MODIFIED (METADATA_ONLY)"
-        },
-        {
-          "item": "📋 Info & Panoramica Generale",
-          "target_siag": "Core-World",
-          "status": "MODIFIED (METADATA_ONLY)"
-        },
-        {
-          "item": "Schizzo Schermata Iniziale.JPG",
-          "target_siag": "3D-Asset-Forge",
-          "status": "REMOVED (REMOVED_REMOTE)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/08 Se la Sals ~l’alchimis",
-          "target_siag": "3D-Asset-Forge",
-          "status": "REMOVED (REMOVED_REMOTE)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/09 KrChipo [database]",
-          "target_siag": "3D-Asset-Forge",
-          "status": "REMOVED (REMOVED_REMOTE)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/10 Fireman ~Il fuochista ",
-          "target_siag": "3D-Asset-Forge",
-          "status": "REMOVED (REMOVED_REMOTE)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas",
-          "target_siag": "3D-Asset-Forge",
-          "status": "REMOVED (REMOVED_REMOTE)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas",
-          "target_siag": "3D-Asset-Forge",
-          "status": "REMOVED (REMOVED_REMOTE)"
         }
       ],
       "target_counts": {
-        "3D-Asset-Forge": 113,
-        "Core-World": 71
+        "3D-Asset-Forge": 122,
+        "Core-World": 72
       },
-      "total_rows": 184,
+      "total_rows": 194,
       "note": "Estratto da tmp/drive_mirror/DELTA_QUEUE.md."
     },
     "knowledge_audit": {
@@ -782,7 +782,7 @@
     "open_conflicts": [],
     "qa_gaps": [
       "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
-      "Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).",
+      "Migrazione dei restanti asset `.glb` legacy da `C:\\3DForge` a `SIAG-3D-Asset-Forge`.",
       "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
     ],
     "next_milestone": "Alpha 0.7"

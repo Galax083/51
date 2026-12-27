@@ -1,3 +1,6 @@
+# Local secrets / environment overrides (never commit)
+.env.local
+
 # Godot 4+ specific ignores
 .godot/
 /android/

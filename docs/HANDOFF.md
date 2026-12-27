@@ -2,25 +2,19 @@
 
 ## Versione Chiusa
 - **Ultima Versione Completa:** `Alpha 0.6.9` (slot `10/10` del ciclo `0.6`)
-- **Stato Corrente:** **`Alpha 0.7 — Step 7A.2 completato`** (modalità **NO-UPLOAD**, in attesa conferma pilota e Step 7B).
+- **Stato Corrente:** **`Alpha 0.7 — Step 7A.3 completato`** (modalità **NO-UPLOAD**, NO tag/Release/.zip/annunci).
 
-## Riepilogo Step 7A.2
-- **HF_TOKEN & Sicurezza:** configurato in `.env.local` (`whoami-v2` 200 OK, ignorato da Git, `redactSecrets()` esteso a `HF_TOKEN`/`hf_*`, `SECRET_HITS=0`).
-- **Pipeline Auto-Forge:** runner `npm.cmd run auto-forge` + `scripts/hf_bridge.py` (Cloud-Offload 0 € per GPU 2 GB: `FLUX.1-schnell` + Gemini Vision QA `gemini-3.5-flash-lite` + `Hunyuan3D-2`/`TRELLIS`, grounding reale `minY=0` in `godotStandardizer.ts`, Contact Sheet HTML+PNG, `npm.cmd run approve-batch`, quarantena `< 85` senza mai `offline_synthesizer`).
-
-## Esito Pilota #1 (`pilot_sonny_chainsaw`)
-- **`02_sonny_sawjer`:** **`PASSED`** (QA `95/100`, `FLUX.1-schnell` + `tencent/Hunyuan3D-2`, `minY=0`, 5 socket, `visual_approved: false`).
-- **`chainsaw_sawjer`:** `QUARANTINED` (limite ZeroGPU Text-to-Image momentaneo, pronto per rilancio).
-- **Contact Sheet HTML:** `C:\SLA_Studio\SIAG-3D-Asset-Forge\workspace\review\CONTACT_SHEET_pilot_sonny_chainsaw.html`
-- **Contact Sheet PNG:** `C:\SLA_Studio\SIAG-3D-Asset-Forge\workspace\review\CONTACT_SHEET_pilot_sonny_chainsaw.png`
+## Riepilogo Step 7A.3
+- **Credenziali & SIAG Scene Critic:** Discord/Telegram migrati in `.env.local` (`DRIVE_FETCH=0`), rimozione file Drive. SIAG Scene Critic CLI (`npm.cmd run analyze-scenes`, `capture_manifest.json`): audit 21/21 frame (overall 89; 8 P0, 15 P1, 14 P2). Output: `SCENE_AUDIT_LOG.md` / `SCENE_FIX_BACKLOG.md`. Top P0: FPS arena/training/preview 3D (2–18 FPS, 514 draw call su GTX 650 Ti); P1: monitor diegetici Dark Glass anziché `.ogv`.
+- **SIAG-3D-Asset-Forge:** `mesh_processor.py` CPU-only (decimazione UV-preserving, auto-rig 16 ossa `Skin: 1`, render shaded), Hard Gate Stadio 4, Contact Sheet, report cumulativo, Stadio 2 su Pollinations (non-ZeroGPU), Vision QA penalità -25. Contact Sheet: `CONTACT_SHEET_pilot_sonny_chainsaw_7a3_v2.png`. Pilota #1: `sonny_sawjer` (14.997 tris/Skin 1/5 socket, mesh senza texture, QA 96 fittizio → `visual_approved: false`), `chainsaw_sawjer` QUARANTINED (quota ZeroGPU).
+- **QA:** Headless 0 err, verify_project 0 err, Live QA 1280x720 PASS, importer 41/41, drive_sync 49/49, contratti 5/5 OK.
 
 ## Comandi Rapidi (da `C:\SLA_Studio\SIAG-3D-Asset-Forge`)
-- Rilancio `chainsaw_sawjer`: `npm.cmd run auto-forge -- --assets chainsaw_sawjer --batch pilot_chainsaw`
-- Approvazione `sonny_sawjer`: `npm.cmd run approve-batch -- --assets sonny_sawjer --inbox C:\SLA\tmp\studio_inbox`
+- Rilancio pilota a quota ZeroGPU ripristinata: `npm.cmd run auto-forge -- --batch pilot_sonny_chainsaw_7a3`
 
 ## Documentazione Essenziale
 - [SLA_MASTER_BIBLE.md](SLA_MASTER_BIBLE.md) | [ARCHITECTURE.md](ARCHITECTURE.md) | [ASSET_CATALOG.md](ASSET_CATALOG.md)
 - [QA_MATRIX.md](QA_MATRIX.md) | [VISUAL_REFERENCE_BIBLE.md](VISUAL_REFERENCE_BIBLE.md) | [AGENT_RULES.md](AGENT_RULES.md) | [GDD.md](GDD.md)
 
 ## Prossimo Step
-- **`Alpha 0.7 — Step 7B`:** import dei `.glb` approvati e dei 3 `.mp4` Flow/Veo, QA completo e chiusura/annuncio `Alpha 0.7` (modalità No-Upload).
+- **`Alpha 0.7 — Step 7B`:** rilancio pilota a quota ZeroGPU ripristinata (Stadio 3 texturizzato), turnaround coerente, approvazione utente, batch, import `.glb` + 3 `.mp4` Flow/Veo → `.ogv`, fix P0 performance.
