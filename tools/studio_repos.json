@@ -22,7 +22,7 @@
     },
     {
       "id": "SIAG-Core-World-Architect",
-      "url": "https://github.com/vhluche-commits/SIAG-Core-World-Architect",
+      "url": "https://github.com/Galax083/SIAG-Core-World-Architect",
       "folder": "SIAG-Core-World-Architect",
       "branch": "main",
       "expected_outputs": [
@@ -37,7 +37,7 @@
     },
     {
       "id": "SLIAG-Audio-Lab",
-      "url": "https://github.com/manzuweek-web/SLIAG-Audio-Lab",
+      "url": "https://github.com/Galax083/SLIAG-Audio-Lab",
       "folder": "SLIAG-Audio-Lab",
       "branch": "main",
       "expected_outputs": [
@@ -49,7 +49,7 @@
     },
     {
       "id": "SIAG-Scene-Analyzer",
-      "url": "https://github.com/manzuweek-web/SIAG-Scene-Analyzer",
+      "url": "https://github.com/Galax083/SIAG-Scene-Analyzer",
       "folder": "SIAG-Scene-Analyzer",
       "branch": "main",
       "scope": "read-only-visual-audit",

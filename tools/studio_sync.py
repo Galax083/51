@@ -32,6 +32,14 @@ DEFAULT_GIT_FALLBACK = r"C:\Program Files\Git\cmd\git.exe"
 DEFAULT_TARGET_ENGINE = "Godot 4.8"
 DEFAULT_PROJECT_NAME = "The Slaughter~out!?"
 DEFAULT_MANIFEST_FILENAME = "sla_bundle_manifest.json"
+CANONICAL_GITHUB_PREFIX = "https://github.com/galax083/"
+REQUIRED_SIAG_REPOS: tuple[str, ...] = (
+    "SIAG-Visual-Physics-Studio",
+    "SIAG-Core-World-Architect",
+    "SLIAG-Audio-Lab",
+    "SIAG-Scene-Analyzer",
+    "SIAG-3D-Asset-Forge",
+)
 GIT_TIMEOUT_SECONDS = 120
 
 EXCLUDED_DIRS = frozenset({"node_modules", ".git", "dist", "build"})
@@ -198,6 +206,16 @@ def _repo_required(repo: dict[str, Any]) -> bool:
 
 def _is_git_repo(path: Path) -> bool:
     return path.is_dir() and (path / ".git").exists()
+
+
+def _is_canonical_galax083_url(url: str) -> bool:
+    norm = url.strip().lower().rstrip("/")
+    if norm.endswith(".git"):
+        norm = norm[:-4]
+    if not norm.startswith(CANONICAL_GITHUB_PREFIX):
+        return False
+    remainder = norm[len(CANONICAL_GITHUB_PREFIX):]
+    return bool(remainder) and "/" not in remainder
 
 
 def _first_line(text: str) -> str:
@@ -517,11 +535,19 @@ def check_contracts(
     config: dict[str, Any],
     root: Path,
     repos: list[dict[str, Any]],
+    git_bin: str | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Verifica contrattuale dei sorgenti clonati per ciascun repo."""
     print(f"=== CHECK CONTRACTS ({root}) ===")
+    resolved_git = git_bin or resolve_git()
     results: list[dict[str, Any]] = []
     all_required_ok = True
+
+    configured_ids = {_repo_id(repo) for repo in repos}
+    missing_siag_ids = [rid for rid in REQUIRED_SIAG_REPOS if rid not in configured_ids]
+    for missing_id in missing_siag_ids:
+        all_required_ok = False
+        print(f"[FAIL] {missing_id}: assente in studio_repos.json (richiesto sotto {CANONICAL_GITHUB_PREFIX}).")
 
     default_project = str(config.get("project_name") or DEFAULT_PROJECT_NAME)
     default_engine = str(config.get("target_engine") or DEFAULT_TARGET_ENGINE)
@@ -531,8 +557,10 @@ def check_contracts(
 
     for repo in repos:
         rid = _repo_id(repo)
+        cfg_url = _repo_url(repo)
         dest = _repo_dir(root, repo)
         required = _repo_required(repo)
+        is_canonical_siag = rid in REQUIRED_SIAG_REPOS
         project_name = str(repo.get("project_name") or default_project)
         target_engine = str(repo.get("target_engine") or default_engine)
         manifest_name = str(
@@ -551,6 +579,8 @@ def check_contracts(
             "id": rid,
             "path": str(dest),
             "required": required,
+            "config_url": cfg_url,
+            "origin_url": "",
             "status": "OK",
             "source_file_count": 0,
             "checks": {},
@@ -558,10 +588,49 @@ def check_contracts(
             "forbidden_hits": [],
         }
 
+        cfg_url_ok = _is_canonical_galax083_url(cfg_url)
+        report["checks"]["config_url_canonical_galax083"] = cfg_url_ok
+        url_failed_issues: list[str] = []
+        if is_canonical_siag and not cfg_url_ok:
+            msg = (
+                f"URL in studio_repos.json non conforme a 'https://github.com/Galax083/' "
+                f"(trovato: '{cfg_url}')."
+            )
+            url_failed_issues.append(msg)
+            report["issues"].append(msg)
+            all_required_ok = False
+            print(f"[FAIL] {rid}: {msg}")
+
+        origin_url_ok = False
+        origin_url = ""
+        if _is_git_repo(dest):
+            origin_res = run_git(resolved_git, ["remote", "get-url", "origin"], cwd=dest)
+            if origin_res.returncode == 0:
+                origin_url = _first_line(origin_res.stdout)
+                origin_url_ok = _is_canonical_galax083_url(origin_url)
+            report["origin_url"] = origin_url
+            report["checks"]["origin_url_canonical_galax083"] = origin_url_ok
+            if is_canonical_siag and not origin_url_ok:
+                msg = (
+                    f"Remote Git 'origin' non conforme a 'https://github.com/Galax083/' "
+                    f"(trovato: '{origin_url or 'MISSING'}')."
+                )
+                url_failed_issues.append(msg)
+                report["issues"].append(msg)
+                all_required_ok = False
+                print(f"[FAIL] {rid}: {msg}")
+        elif is_canonical_siag:
+            report["checks"]["origin_url_canonical_galax083"] = False
+            msg = f"Repository git assente o non valido in '{dest}': impossibile verificare remote 'origin'."
+            url_failed_issues.append(msg)
+            report["issues"].append(msg)
+            all_required_ok = False
+            print(f"[FAIL] {rid}: {msg}")
+
         if not dest.exists():
             report["status"] = "MISSING"
             report["issues"].append("Repository non clonato.")
-            if required:
+            if required or is_canonical_siag:
                 all_required_ok = False
             print(f"[MISSING] {rid}: cartella assente ({dest})")
             results.append(report)
@@ -573,7 +642,7 @@ def check_contracts(
         if not code_files:
             report["status"] = "CONTRACT_GAP"
             report["issues"].append("Nessun file sorgente trovato nel repository.")
-            if required:
+            if required or is_canonical_siag:
                 all_required_ok = False
             print(f"[CONTRACT_GAP] {rid}: nessun sorgente trovato in {dest}")
             results.append(report)
@@ -712,6 +781,8 @@ def check_contracts(
         no_forbidden = len(forbidden_hits) == 0
 
         report["checks"] = {
+            "config_url_canonical_galax083": cfg_url_ok,
+            "origin_url_canonical_galax083": origin_url_ok,
             "has_sources": has_sources,
             "has_manifest": has_manifest,
             "has_project_name": has_project,
@@ -894,7 +965,9 @@ def main(argv: list[str] | None = None) -> int:
         summary["status"] = status_results
 
     if do_contracts:
-        contract_results, contracts_ok = check_contracts(config, root, repos)
+        contract_results, contracts_ok = check_contracts(
+            config, root, repos, git_bin=git_bin
+        )
         summary["contracts"] = contract_results
         summary["contracts_ok"] = contracts_ok
         if not contracts_ok:

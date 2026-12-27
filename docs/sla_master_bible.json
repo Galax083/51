@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T02:49:07Z",
+  "generated_at": "2026-12-27T03:25:13Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
     "engine": "Godot 4.8 Forward+",
-    "closed_milestone": "Alpha 0.6.7",
-    "next_milestone": "Alpha 0.7",
-    "handoff_next_milestone": "Alpha 0.7",
+    "closed_milestone": "Alpha 0.6.8",
+    "next_milestone": "Alpha 0.6.8",
+    "handoff_next_milestone": "Alpha 0.6.9",
     "sla_git": {
       "path": "C:\\SLA",
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "375761d",
+      "commit": "59e455b",
       "last_tag": "alpha-0.6.7",
-      "last_subject": "feat(3d-pipeline,assets): Alpha 0.6.7 Reference-to-3D 2026 Dual-Mode (Stylized PBR 2K) & Lot 1 (7 fighters + 3 Level 2 weapons)",
+      "last_subject": "docs(bible): sync SLA_MASTER_BIBLE for Alpha 0.6.7 (tag alpha-0.6.7)",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
     },
@@ -64,7 +64,8 @@
         "SLA_MASTER_BIBLE": "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
       }
     },
-    "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; release tramite tools/release_sync.py."
+    "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; release tramite tools/release_sync.py.",
+    "versioning_rule": "10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1)."
   },
   "creative_bible": {
     "roster_count": 7,
@@ -119,7 +120,8 @@
         "Socket_Hip_R",
         "Socket_Hip_L"
       ],
-      "weapons_policy": "never fused into character mesh; always separate Level 2 assets attached via sockets"
+      "weapons_policy": "never fused into character mesh; always separate Level 2 assets attached via sockets",
+      "visual_approved_gate": true
     },
     "environment_themes": [
       "Dreamcore / Twin Peaks",
@@ -469,8 +471,8 @@
       },
       {
         "id": "SIAG-Core-World-Architect",
-        "url": "https://github.com/vhluche-commits/SIAG-Core-World-Architect",
-        "origin_url": "https://github.com/vhluche-commits/SIAG-Core-World-Architect",
+        "url": "https://github.com/Galax083/SIAG-Core-World-Architect",
+        "origin_url": "https://github.com/Galax083/SIAG-Core-World-Architect.git",
         "folder": "SIAG-Core-World-Architect",
         "branch": "main",
         "commit": "c867604",
@@ -504,8 +506,8 @@
       },
       {
         "id": "SLIAG-Audio-Lab",
-        "url": "https://github.com/manzuweek-web/SLIAG-Audio-Lab",
-        "origin_url": "https://github.com/manzuweek-web/SLIAG-Audio-Lab",
+        "url": "https://github.com/Galax083/SLIAG-Audio-Lab",
+        "origin_url": "https://github.com/Galax083/SLIAG-Audio-Lab.git",
         "folder": "SLIAG-Audio-Lab",
         "branch": "main",
         "commit": "e392646",
@@ -537,8 +539,8 @@
       },
       {
         "id": "SIAG-Scene-Analyzer",
-        "url": "https://github.com/manzuweek-web/SIAG-Scene-Analyzer",
-        "origin_url": "https://github.com/manzuweek-web/SIAG-Scene-Analyzer",
+        "url": "https://github.com/Galax083/SIAG-Scene-Analyzer",
+        "origin_url": "https://github.com/Galax083/SIAG-Scene-Analyzer.git",
         "folder": "SIAG-Scene-Analyzer",
         "branch": "main",
         "commit": "e05a071",
@@ -639,6 +641,36 @@
           "status": "NEW (SKIPPED_BLOCKED)"
         },
         {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/58A",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/04 SansQlv (risvegliato) ",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/05 Aledez [database]/1A44",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/F5FD7E",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/07 Manuelito El Cabron [d",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
           "item": "03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu",
           "target_siag": "3D-Asset-Forge",
           "status": "MODIFIED (METADATA_ONLY)"
@@ -687,43 +719,13 @@
           "item": "01 ~Nuovo Mondo/📋 Info & Panoramica (Nuovo Mondo)",
           "target_siag": "Core-World",
           "status": "UNCHANGED (SKIPPED_FROZEN)"
-        },
-        {
-          "item": "02 Story Mode",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (FOLDER)"
-        },
-        {
-          "item": "02 Story Mode/📋 Info & Panoramica (Storymode)",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (SKIPPED_FROZEN)"
-        },
-        {
-          "item": "03 Antico Torneo ShadowSlug",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (FOLDER)"
-        },
-        {
-          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (FOLDER)"
-        },
-        {
-          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219143439.jpg",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (METADATA_ONLY)"
-        },
-        {
-          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219395260.jpg",
-          "target_siag": "Core-World",
-          "status": "UNCHANGED (METADATA_ONLY)"
         }
       ],
       "target_counts": {
-        "3D-Asset-Forge": 107,
+        "3D-Asset-Forge": 113,
         "Core-World": 70
       },
-      "total_rows": 177,
+      "total_rows": 183,
       "note": "Estratto da tmp/drive_mirror/DELTA_QUEUE.md."
     },
     "knowledge_audit": {
@@ -738,12 +740,14 @@
       ],
       "line_count": 53
     },
-    "open_conflicts": [],
+    "open_conflicts": [
+      "Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.6.9` mentre la pianificazione Master Bible punta a `Alpha 0.6.8`."
+    ],
     "qa_gaps": [
       "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
       "Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).",
       "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
     ],
-    "next_milestone": "Alpha 0.7"
+    "next_milestone": "Alpha 0.6.8"
   }
 }

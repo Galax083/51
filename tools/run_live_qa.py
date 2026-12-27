@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 SUITES = ("full", "ui", "hub", "versus", "tournament", "training", "arenas", "gameplay", "scene-capture")
-ERROR_PATTERNS = ("SCRIPT ERROR", "ERROR:", "Parser Error", "[LIVE_QA_FAIL]", "LIVE_QA_UI_ISSUE", "[SLA_DEBUG_ERR]")
+ERROR_PATTERNS = ("SCRIPT ERROR", "ERROR:", "Parser Error", "[LIVE_QA_FAIL]", "LIVE_QA_UI_ISSUE", "[LIVE_QA_CAMERA_ISSUE]", "[SLA_DEBUG_ERR]")
 TIMEOUT_SECONDS = 360
 SCENE_CAPTURE_BUILD_VERSION = "Alpha 0.6.2"
 SCENE_CAPTURE_DEFAULT_RESOLUTIONS = "1280x720,1920x1080,1920x1200"
@@ -227,9 +227,13 @@ def main() -> int:
         log_path.write_text(output_text, encoding="utf-8")
 
         matched_errors: list[str] = []
+        camera_issues: list[str] = []
         for line in output_text.splitlines():
             if any(pat in line for pat in ERROR_PATTERNS):
-                matched_errors.append(line.strip())
+                stripped_line = line.strip()
+                matched_errors.append(stripped_line)
+                if "[LIVE_QA_CAMERA_ISSUE]" in stripped_line:
+                    camera_issues.append(stripped_line)
 
         has_pass = "[LIVE_QA_PASS]" in output_text
         if timed_out:
@@ -237,7 +241,11 @@ def main() -> int:
             results.append((res, "FAIL", f"TIMEOUT ({TIMEOUT_SECONDS}s)"))
         elif exit_code != 0:
             all_passed = False
-            results.append((res, "FAIL", f"EXIT {exit_code} (errors={len(matched_errors)})"))
+            cam_note = f", camera_issues={len(camera_issues)}: {camera_issues[0]}" if camera_issues else ""
+            results.append((res, "FAIL", f"EXIT {exit_code} (errors={len(matched_errors)}{cam_note})"))
+        elif camera_issues:
+            all_passed = False
+            results.append((res, "FAIL", f"CAMERA ISSUES ({len(camera_issues)}): {camera_issues[0]}"))
         elif matched_errors:
             all_passed = False
             results.append((res, "FAIL", f"ERRORS ({len(matched_errors)}): {matched_errors[0]}"))

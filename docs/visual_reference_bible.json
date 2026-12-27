@@ -49,7 +49,8 @@
         "Socket_Hip_R",
         "Socket_Hip_L"
       ],
-      "weapons_policy": "never fused into character mesh; always separate Level 2 assets attached via sockets"
+      "weapons_policy": "never fused into character mesh; always separate Level 2 assets attached via sockets",
+      "visual_approved_gate": true
     },
     "environment_themes": [
       "Dreamcore / Twin Peaks",

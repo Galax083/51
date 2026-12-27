@@ -22,6 +22,8 @@ var _current_step: String = "boot"
 var _step_elapsed: float = 0.0
 var _failed: bool = false
 var _ui_issues_count: int = 0
+var _camera_issues_count: int = 0
+var _camera_issues: Array[String] = []
 var _capture_manifest: Array[Dictionary] = []
 
 func _ready() -> void:
@@ -146,6 +148,73 @@ func _fail(reason: String) -> void:
 			})
 	if tree != null:
 		tree.quit(2)
+
+func _emit_camera_issue(context: String, detail: String) -> void:
+	var msg: String = "%s: %s" % [context, detail]
+	_camera_issues.append(msg)
+	_camera_issues_count += 1
+	print("[LIVE_QA_CAMERA_ISSUE] %s" % msg)
+
+func _is_finite_vec3(v: Vector3) -> bool:
+	return not (is_nan(v.x) or is_inf(v.x) or is_nan(v.y) or is_inf(v.y) or is_nan(v.z) or is_inf(v.z))
+
+func _verify_arena_camera_frame(match_node: Node, tag: String) -> void:
+	if match_node == null or not is_instance_valid(match_node):
+		_emit_camera_issue(tag, "match_node null or invalid")
+		return
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		_emit_camera_issue(tag, "viewport is null")
+		return
+	var cam: Camera3D = vp.get_camera_3d()
+	if cam == null or not is_instance_valid(cam):
+		_emit_camera_issue(tag, "active Camera3D is null")
+		return
+	if not cam.current:
+		_emit_camera_issue(tag, "Camera3D.current is false")
+	var cam_pos: Vector3 = cam.global_position
+	var cam_rot: Vector3 = cam.global_rotation
+	if not _is_finite_vec3(cam_pos) or not _is_finite_vec3(cam_rot):
+		_emit_camera_issue(tag, "NaN/INF on camera transform pos=%s rot=%s" % [str(cam_pos), str(cam_rot)])
+		return
+	if cam_pos.y < 0.55:
+		_emit_camera_issue(tag, "Camera below floor safety height (y=%.3f < 0.55)" % cam_pos.y)
+
+	var p1: Node3D = match_node.get_node_or_null("PlayerFighter") as Node3D
+	var p2: Node3D = match_node.get_node_or_null("EnemyFighter") as Node3D
+
+	var bounds_tol: float = 0.6
+	var bounds_rect_var: Variant = p1.get("bounds_rect") if p1 != null else null
+	var bounds_rect: Vector2 = bounds_rect_var as Vector2 if bounds_rect_var is Vector2 else Vector2.ZERO
+	if bounds_rect.x > 0.5 and bounds_rect.y > 0.5:
+		if absf(cam_pos.x) > bounds_rect.x + bounds_tol or absf(cam_pos.z) > bounds_rect.y + bounds_tol:
+			_emit_camera_issue(tag, "Camera clipped outside bounds_rect=%s pos=%s (tol=%.2f)" % [str(bounds_rect), str(cam_pos), bounds_tol])
+	else:
+		var bounds_rad_var: Variant = match_node.get("_bounds_radius")
+		var bounds_rad: float = float(bounds_rad_var) if bounds_rad_var != null else 8.8
+		var r_xz: float = Vector2(cam_pos.x, cam_pos.z).length()
+		if r_xz > bounds_rad + bounds_tol:
+			_emit_camera_issue(tag, "Camera clipped outside bounds_radius=%.2f r=%.3f pos=%s (tol=%.2f)" % [bounds_rad, r_xz, str(cam_pos), bounds_tol])
+
+	var vp_rect: Rect2 = vp.get_visible_rect()
+	if vp_rect.size.x <= 1.0 or vp_rect.size.y <= 1.0:
+		_emit_camera_issue(tag, "Invalid viewport size=%s" % str(vp_rect.size))
+		return
+	var targets: Array[Array] = [["PlayerFighter", p1], ["EnemyFighter", p2]]
+	for entry: Array in targets:
+		var label: String = str(entry[0])
+		var fighter: Node3D = entry[1] as Node3D
+		if fighter == null or not is_instance_valid(fighter):
+			continue
+		var chest: Vector3 = fighter.global_position + Vector3(0.0, 1.1, 0.0)
+		if cam.is_position_behind(chest):
+			_emit_camera_issue(tag, "%s chest behind camera pos=%s cam=%s" % [label, str(chest), str(cam_pos)])
+			continue
+		var scr: Vector2 = cam.unproject_position(chest)
+		var nx: float = scr.x / vp_rect.size.x
+		var ny: float = scr.y / vp_rect.size.y
+		if nx < 0.02 or nx > 0.98 or ny < 0.02 or ny > 0.98:
+			_emit_camera_issue(tag, "%s chest clipped outside viewport safe zone norm=(%.3f, %.3f) scr=%s vp=%s" % [label, nx, ny, str(scr), str(vp_rect.size)])
 
 func _on_watchdog_timeout() -> void:
 	_fail("Timeout")
@@ -380,7 +449,10 @@ func _run_selected_suite() -> void:
 	if _ui_issues_count > 0:
 		_fail("UI overflow/clipping issues detected: %d" % _ui_issues_count)
 		return
-	print("[LIVE_QA_PASS] suite=%s res=%s ui_issues=%d" % [_suite, _qa_res, _ui_issues_count])
+	if _camera_issues_count > 0:
+		_fail("Camera regression issues detected: %d (first=%s)" % [_camera_issues_count, _camera_issues[0]])
+		return
+	print("[LIVE_QA_PASS] suite=%s res=%s ui_issues=%d camera_issues=%d" % [_suite, _qa_res, _ui_issues_count, _camera_issues_count])
 	get_tree().quit(0)
 
 func _ensure_onboarded_in_hub(hub: Node) -> void:
@@ -443,18 +515,80 @@ func _suite_hub() -> void:
 	if player == null:
 		_fail("Hub player missing")
 		return
-	var start_pos: Vector3 = player.global_position
-	var move_actions: Array[String] = ["move_forward", "move_right"]
-	await _hold_actions(move_actions, 0.42)
-	await _wait_frames(2)
-	var end_pos: Vector3 = player.global_position
-	var moved_dist: float = Vector2(end_pos.x - start_pos.x, end_pos.z - start_pos.z).length()
-	if moved_dist < 0.08:
-		_fail("Hub player did not move (dist=%.3f start=%s end=%s)" % [moved_dist, str(start_pos), str(end_pos)])
+	var hub_cam: Camera3D = player.call("get_camera") as Camera3D if player.has_method("get_camera") else get_viewport().get_camera_3d()
+	if hub_cam == null or not is_instance_valid(hub_cam):
+		_emit_camera_issue("hub_initial", "Hub camera missing")
 		return
+	if not hub_cam.current:
+		_emit_camera_issue("hub_initial", "Hub camera is not current")
+	var cam_pos_0: Vector3 = hub_cam.global_position
+	var cam_rot_0: Vector3 = hub_cam.global_rotation
+	if not _is_finite_vec3(cam_pos_0) or not _is_finite_vec3(cam_rot_0):
+		_emit_camera_issue("hub_initial", "NaN/INF on hub camera pos=%s rot=%s" % [str(cam_pos_0), str(cam_rot_0)])
+		return
+	var player_pos_0: Vector3 = player.global_position
+	await _capture("hub_camera_before")
+	if _failed:
+		return
+
+	var move_actions: Array[String] = ["move_forward", "move_right"]
+	await _hold_actions(move_actions, 0.70)
+	await _wait_frames(3)
+	var player_pos_1: Vector3 = player.global_position
+	var cam_pos_1: Vector3 = hub_cam.global_position
+	var cam_rot_1: Vector3 = hub_cam.global_rotation
+	await _capture("hub_camera_after")
+	if _failed:
+		return
+
+	if not hub_cam.current:
+		_emit_camera_issue("hub_after_move", "Hub camera lost current after movement")
+	if not _is_finite_vec3(cam_pos_1) or not _is_finite_vec3(cam_rot_1):
+		_emit_camera_issue("hub_after_move", "NaN/INF on hub camera after move pos=%s rot=%s" % [str(cam_pos_1), str(cam_rot_1)])
+	else:
+		var player_vec := Vector3(player_pos_1.x - player_pos_0.x, 0.0, player_pos_1.z - player_pos_0.z)
+		var cam_vec := Vector3(cam_pos_1.x - cam_pos_0.x, 0.0, cam_pos_1.z - cam_pos_0.z)
+		var player_delta: float = player_vec.length()
+		var cam_delta: float = cam_vec.length()
+		if player_delta <= 0.4:
+			_emit_camera_issue("hub_after_move", "Hub player moved too little (delta=%.3f <= 0.4)" % player_delta)
+		if cam_delta <= 0.25:
+			_emit_camera_issue("hub_after_move", "Hub camera did not follow player (cam_delta=%.3f <= 0.25 player_delta=%.3f)" % [cam_delta, player_delta])
+		if cam_vec.dot(player_vec) <= 0.0:
+			_emit_camera_issue("hub_after_move", "Hub camera moved opposite to player (dot=%.3f cam_vec=%s player_vec=%s)" % [cam_vec.dot(player_vec), str(cam_vec), str(player_vec)])
+		var cam_dist: float = cam_pos_1.distance_to(player_pos_1)
+		if cam_dist < 1.2 or cam_dist > 7.5:
+			_emit_camera_issue("hub_after_move", "Hub camera distance out of [1.2, 7.5] (dist=%.3f)" % cam_dist)
+		if cam_pos_1.y < 0.40:
+			_emit_camera_issue("hub_after_move", "Hub camera too low (y=%.3f < 0.40)" % cam_pos_1.y)
+		var torso: Vector3 = player_pos_1 + Vector3(0.0, 1.15, 0.0)
+		var hub_vp: Viewport = get_viewport()
+		if hub_cam.is_position_behind(torso):
+			_emit_camera_issue("hub_after_move", "Hub player torso behind camera")
+		elif hub_vp != null:
+			var scr_torso: Vector2 = hub_cam.unproject_position(torso)
+			var vp_rect_hub: Rect2 = hub_vp.get_visible_rect()
+			if not vp_rect_hub.has_point(scr_torso):
+				_emit_camera_issue("hub_after_move", "Hub player torso outside viewport scr=%s vp=%s" % [str(scr_torso), str(vp_rect_hub)])
+
+	var end_pos: Vector3 = player_pos_1
 	if end_pos.y < -0.5:
 		_fail("Hub player fell below floor (y=%.3f)" % end_pos.y)
 		return
+
+	_set_step("hub_overlays_camera")
+	hub.call("open_id_me_dossier", "identity")
+	await _wait_frames(3)
+	hub.call("close_id_me_terminal")
+	await _wait_frames(3)
+	if not is_instance_valid(hub_cam) or not hub_cam.current:
+		_emit_camera_issue("hub_id_me_close", "Hub camera is not current after closing ID | ME")
+	hub.call("_open_title_overlay", "bunker_files")
+	await _wait_frames(4)
+	hub.call("_close_title_overlay")
+	await _wait_frames(3)
+	if not is_instance_valid(hub_cam) or not hub_cam.current:
+		_emit_camera_issue("hub_bunker_file_close", "Hub camera is not current after closing Top Secret Bunker File")
 
 	_set_step("hub_capture")
 	await _capture("hub_overview")
@@ -598,7 +732,7 @@ func _suite_versus() -> void:
 		return
 
 	_set_step("versus_combat")
-	await _wait_seconds(0.8)
+	await _wait_seconds(1.8)
 	var p1: Node3D = match_scene.get_node_or_null("PlayerFighter") as Node3D
 	var p2: Node3D = match_scene.get_node_or_null("EnemyFighter") as Node3D
 	if p1 == null or p2 == null:
@@ -608,11 +742,20 @@ func _suite_versus() -> void:
 	_assert_valid_node3d_pos(p2, "EnemyFighter")
 	if _failed:
 		return
+	_verify_arena_camera_frame(match_scene, "versus_start")
 
 	var combat_move: Array[String] = ["move_right"]
 	await _hold_actions(combat_move, 0.35)
+	_verify_arena_camera_frame(match_scene, "versus_move")
+	var jump_acts: Array[String] = ["jump"]
+	await _hold_actions(jump_acts, 0.16)
+	await _wait_seconds(0.14)
+	_verify_arena_camera_frame(match_scene, "versus_jump")
+	var crossup_acts: Array[String] = ["move_left"]
+	await _hold_actions(crossup_acts, 0.25)
 	_send_action_tap("attack_light")
 	await _wait_seconds(0.25)
+	_verify_arena_camera_frame(match_scene, "versus_crossup_attack")
 	var block_acts: Array[String] = ["block"]
 	await _hold_actions(block_acts, 0.25)
 	await _capture("versus_match")
@@ -689,6 +832,19 @@ func _suite_training() -> void:
 	if match_scene.find_child("PedanaAllenamento", true, false) == null:
 		_fail("Missing PedanaAllenamento node in training_room")
 		return
+	_verify_arena_camera_frame(match_scene, "training_idle")
+	var tr_move: Array[String] = ["move_right"]
+	await _hold_actions(tr_move, 0.30)
+	_verify_arena_camera_frame(match_scene, "training_move")
+	var tr_jump: Array[String] = ["jump"]
+	await _hold_actions(tr_jump, 0.16)
+	await _wait_seconds(0.14)
+	_verify_arena_camera_frame(match_scene, "training_jump")
+	var tr_cross: Array[String] = ["move_left"]
+	await _hold_actions(tr_cross, 0.20)
+	_send_action_tap("attack_light")
+	await _wait_seconds(0.20)
+	_verify_arena_camera_frame(match_scene, "training_attack")
 	await _capture("training_room")
 	if _failed:
 		return
@@ -751,6 +907,17 @@ func _suite_arenas() -> void:
 				if canopy_empty:
 					_fail("%s canopy_ceiling_zone is empty or missing in %s" % [f_name, tag])
 					return
+		_verify_arena_camera_frame(scene, tag + "_idle")
+		var ar_move: Array[String] = ["move_right"]
+		await _hold_actions(ar_move, 0.20)
+		_verify_arena_camera_frame(scene, tag + "_move")
+		var ar_jump: Array[String] = ["jump"]
+		await _hold_actions(ar_jump, 0.14)
+		await _wait_seconds(0.10)
+		_verify_arena_camera_frame(scene, tag + "_jump")
+		_send_action_tap("attack_light")
+		await _wait_seconds(0.12)
+		_verify_arena_camera_frame(scene, tag + "_attack")
 		await _capture(tag)
 		if _failed:
 			return

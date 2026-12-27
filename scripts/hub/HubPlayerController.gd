@@ -17,12 +17,19 @@ const GRAVITY: float = 24.0
 
 const CAM_DEFAULT_LEN: float = 4.6
 const CAM_FOCUS_LEN: float = 3.15
+const CAM_PIVOT_HEIGHT: float = 1.48
+const CAM_LOOK_HEIGHT: float = 1.15
+const CAM_MIN_Y: float = 0.45
 const CAM_MIN_PITCH: float = -0.72
-const CAM_MAX_PITCH: float = 0.28
+const CAM_MAX_PITCH: float = 0.22
 const CAM_DEFAULT_PITCH: float = -0.24
 const CAM_MOUSE_SENS: float = 0.0028
 const CAM_STICK_SENS: float = 2.15
-const CAM_ZOOM_LERP: float = 6.5
+const CAM_ZOOM_SPEED: float = 6.5
+const CAM_FOLLOW_SPEED: float = 12.0
+const CAM_LOOK_SPEED: float = 16.0
+const CAM_AUTO_ALIGN_SPEED: float = 1.85
+const CAM_MANUAL_HOLD_SEC: float = 1.6
 
 var active_fighter_id: String = DEFAULT_FIGHTER_ID
 var movement_locked: bool = false
@@ -36,6 +43,10 @@ var _spring_arm: SpringArm3D = null
 var _camera: Camera3D = null
 var _cam_yaw: float = 0.0
 var _cam_pitch: float = CAM_DEFAULT_PITCH
+var _cam_pivot_pos: Vector3 = Vector3(0.0, CAM_PIVOT_HEIGHT, 0.0)
+var _cam_look_pos: Vector3 = Vector3(0.0, CAM_LOOK_HEIGHT, 0.0)
+var _manual_cam_timer: float = 0.0
+var _cam_initialized: bool = false
 var _anim_time: float = 0.0
 var _idle_style: String = "boxer"
 var _mouse_captured: bool = false
@@ -71,24 +82,27 @@ func _ensure_model_pivot() -> void:
 	add_child(_model_pivot)
 
 func _ensure_camera_rig() -> void:
+	# Rig ancorato al nodo root CharacterBody3D (mai a ModelPivot / ActiveFighterMesh).
 	_cam_pivot = get_node_or_null("CameraPivot") as Node3D
 	if _cam_pivot == null:
 		_cam_pivot = Node3D.new()
 		_cam_pivot.name = "CameraPivot"
-		_cam_pivot.position = Vector3(0.0, 1.55, 0.0)
 		add_child(_cam_pivot)
+	_cam_pivot.top_level = true
 
 	_spring_arm = _cam_pivot.get_node_or_null("SpringArm3D") as SpringArm3D
 	if _spring_arm == null:
 		_spring_arm = SpringArm3D.new()
 		_spring_arm.name = "SpringArm3D"
-		_spring_arm.collision_mask = CollisionLayers.CAMERA_MASK
-		_spring_arm.spring_length = CAM_DEFAULT_LEN
-		_spring_arm.margin = 0.25
 		_cam_pivot.add_child(_spring_arm)
-	else:
-		_spring_arm.collision_mask = CollisionLayers.CAMERA_MASK
-		_spring_arm.spring_length = CAM_DEFAULT_LEN
+	_spring_arm.collision_mask = CollisionLayers.WORLD | CollisionLayers.ARENA_WALL
+	if _spring_arm.shape == null:
+		var sp := SphereShape3D.new()
+		sp.radius = 0.24
+		_spring_arm.shape = sp
+	_spring_arm.margin = 0.22
+	_spring_arm.spring_length = CAM_DEFAULT_LEN
+	_spring_arm.add_excluded_object(get_rid())
 
 	_camera = _spring_arm.get_node_or_null("Camera3D") as Camera3D
 	if _camera == null:
@@ -99,7 +113,61 @@ func _ensure_camera_rig() -> void:
 		_camera.far = 260.0
 		_spring_arm.add_child(_camera)
 
-	_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+	_snap_camera_to_player()
+	_camera.current = true
+
+func _snap_camera_to_player() -> void:
+	_cam_pivot_pos = Vector3(global_position.x, maxf(CAM_MIN_Y + 0.35, global_position.y + CAM_PIVOT_HEIGHT), global_position.z)
+	_cam_look_pos = global_position + Vector3(0.0, CAM_LOOK_HEIGHT, 0.0)
+	_cam_initialized = true
+	if _cam_pivot != null and is_instance_valid(_cam_pivot):
+		_cam_pivot.global_position = _cam_pivot_pos
+		var safe_pitch: float = _compute_safe_pitch(_cam_pitch, _cam_pivot_pos.y, _spring_arm.spring_length if _spring_arm != null else CAM_DEFAULT_LEN)
+		_cam_pivot.rotation = Vector3(safe_pitch, _cam_yaw, 0.0)
+	if _spring_arm != null and is_instance_valid(_spring_arm):
+		_spring_arm.spring_length = CAM_FOCUS_LEN if focus_zoom_active else CAM_DEFAULT_LEN
+	if _camera != null and is_instance_valid(_camera):
+		if _camera.position.length_squared() < 0.01:
+			_camera.position = Vector3(0.0, 0.0, _spring_arm.spring_length if _spring_arm != null else CAM_DEFAULT_LEN)
+		_aim_camera_at(_cam_look_pos)
+
+func _compute_safe_pitch(desired_pitch: float, pivot_y: float, arm_len: float) -> float:
+	var max_safe: float = asin(clampf((pivot_y - CAM_MIN_Y) / maxf(0.25, arm_len), -0.92, 0.92))
+	return clampf(desired_pitch, CAM_MIN_PITCH, minf(CAM_MAX_PITCH, max_safe))
+
+func _aim_camera_at(target: Vector3) -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		return
+	var cam_pos: Vector3 = _camera.global_position
+	var delta_vec: Vector3 = target - cam_pos
+	if delta_vec.length_squared() > 0.09:
+		_camera.look_at(target, Vector3.UP)
+
+func ensure_camera_active() -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		_ensure_camera_rig()
+		return
+	if _spring_arm != null and is_instance_valid(_spring_arm):
+		_spring_arm.collision_mask = CollisionLayers.WORLD | CollisionLayers.ARENA_WALL
+		_spring_arm.add_excluded_object(get_rid())
+	if not _cam_initialized:
+		_snap_camera_to_player()
+	else:
+		_apply_camera_transform()
+	_camera.current = true
+
+func exclude_camera_object(object_rid: RID) -> void:
+	if _spring_arm != null and is_instance_valid(_spring_arm) and object_rid.is_valid():
+		_spring_arm.add_excluded_object(object_rid)
+
+func _apply_camera_transform() -> void:
+	if _cam_pivot == null or not is_instance_valid(_cam_pivot):
+		return
+	var arm_len: float = _spring_arm.spring_length if (_spring_arm != null and is_instance_valid(_spring_arm)) else CAM_DEFAULT_LEN
+	var safe_pitch: float = _compute_safe_pitch(_cam_pitch, _cam_pivot_pos.y, arm_len)
+	_cam_pivot.global_position = _cam_pivot_pos
+	_cam_pivot.rotation = Vector3(safe_pitch, _cam_yaw, 0.0)
+	_aim_camera_at(_cam_look_pos)
 
 func load_active_fighter_mesh(requested_id: String = "") -> void:
 	var target_id: String = requested_id.strip_edges().to_lower()
@@ -173,10 +241,10 @@ func teleport_to_anchor(target_pos: Vector3, yaw_rad: float = 0.0) -> void:
 	global_position = target_pos
 	velocity = Vector3.ZERO
 	_cam_yaw = yaw_rad
+	_manual_cam_timer = 0.0
 	if _model_pivot != null:
 		_model_pivot.rotation.y = yaw_rad
-	if _cam_pivot != null:
-		_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+	_snap_camera_to_player()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if movement_locked:
@@ -187,6 +255,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var sens: float = CAM_MOUSE_SENS * _get_camera_sensitivity_mult()
 			_cam_yaw -= mm.relative.x * sens
 			_cam_pitch = clampf(_cam_pitch - mm.relative.y * sens, CAM_MIN_PITCH, CAM_MAX_PITCH)
+			_manual_cam_timer = CAM_MANUAL_HOLD_SEC
 
 func _get_camera_sensitivity_mult() -> float:
 	if has_node("/root/InputManager"):
@@ -206,7 +275,6 @@ func _is_run_pressed() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_update_camera_stick(delta)
-	_update_camera_rig(delta)
 
 	var move_input: Vector2 = Vector2.ZERO
 	if not movement_locked:
@@ -229,8 +297,8 @@ func _physics_process(delta: float) -> void:
 	var target_vz: float = wish_dir.z * target_speed
 	var blend_rate: float = ACCEL_GROUND if wish_dir.length_squared() > 0.01 else DECEL_GROUND
 
-	velocity.x = lerpf(velocity.x, target_vx, clampf(blend_rate * delta, 0.0, 1.0))
-	velocity.z = lerpf(velocity.z, target_vz, clampf(blend_rate * delta, 0.0, 1.0))
+	velocity.x = lerpf(velocity.x, target_vx, 1.0 - exp(-blend_rate * delta))
+	velocity.z = lerpf(velocity.z, target_vz, 1.0 - exp(-blend_rate * delta))
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
@@ -239,11 +307,21 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
+	# Auto-allineamento fluido lungo lo spostamento laterale quando non c'è input camera manuale.
+	if _manual_cam_timer > 0.0:
+		_manual_cam_timer = maxf(0.0, _manual_cam_timer - delta)
+	elif not movement_locked and wish_dir.length_squared() > 0.01 and move_input.y < 0.45 and absf(move_input.x) > 0.15:
+		var move_yaw: float = atan2(-wish_dir.x, -wish_dir.z)
+		var align_alpha: float = clampf(absf(move_input.x), 0.0, 1.0) * (1.0 - exp(-CAM_AUTO_ALIGN_SPEED * delta))
+		_cam_yaw = lerp_angle(_cam_yaw, move_yaw, align_alpha)
+
+	_update_camera_rig(delta)
+
 	# Rotazione progressiva del modello lungo la direzione di marcia
 	var horiz_speed_sq: float = velocity.x * velocity.x + velocity.z * velocity.z
 	if horiz_speed_sq > 0.04 and _model_pivot != null:
 		var target_yaw: float = atan2(-velocity.x, -velocity.z)
-		_model_pivot.rotation.y = lerp_angle(_model_pivot.rotation.y, target_yaw, clampf(TURN_SPEED * delta, 0.0, 1.0))
+		_model_pivot.rotation.y = lerp_angle(_model_pivot.rotation.y, target_yaw, 1.0 - exp(-TURN_SPEED * delta))
 
 	# Macchina a stati d'animazione pulita (idle / walk / run)
 	if horiz_speed_sq > 28.0:
@@ -282,17 +360,38 @@ func _update_camera_stick(delta: float) -> void:
 	if absf(joy_ry) > deadzone:
 		ry = joy_ry
 	var sens: float = CAM_STICK_SENS * _get_camera_sensitivity_mult()
+	var moved: bool = false
 	if absf(rx) > 0.01:
 		_cam_yaw -= rx * sens * delta
+		moved = true
 	if absf(ry) > 0.01:
 		_cam_pitch = clampf(_cam_pitch - ry * sens * 0.72 * delta, CAM_MIN_PITCH, CAM_MAX_PITCH)
+		moved = true
+	if moved:
+		_manual_cam_timer = CAM_MANUAL_HOLD_SEC
 
 func _update_camera_rig(delta: float) -> void:
-	if _cam_pivot != null:
-		_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
-	if _spring_arm != null:
+	if not _cam_initialized:
+		_snap_camera_to_player()
+		return
+	var target_pivot := Vector3(
+		global_position.x,
+		maxf(CAM_MIN_Y + 0.35, global_position.y + CAM_PIVOT_HEIGHT),
+		global_position.z
+	)
+	var target_look := global_position + Vector3(0.0, CAM_LOOK_HEIGHT, 0.0)
+	var follow_alpha: float = 1.0 - exp(-CAM_FOLLOW_SPEED * delta)
+	var look_alpha: float = 1.0 - exp(-CAM_LOOK_SPEED * delta)
+	_cam_pivot_pos = _cam_pivot_pos.lerp(target_pivot, follow_alpha)
+	_cam_pivot_pos.y = maxf(CAM_MIN_Y + 0.35, _cam_pivot_pos.y)
+	_cam_look_pos = _cam_look_pos.lerp(target_look, look_alpha)
+
+	if _spring_arm != null and is_instance_valid(_spring_arm):
 		var target_len: float = CAM_FOCUS_LEN if focus_zoom_active else CAM_DEFAULT_LEN
-		_spring_arm.spring_length = lerpf(_spring_arm.spring_length, target_len, clampf(CAM_ZOOM_LERP * delta, 0.0, 1.0))
+		var zoom_alpha: float = 1.0 - exp(-CAM_ZOOM_SPEED * delta)
+		_spring_arm.spring_length = lerpf(_spring_arm.spring_length, target_len, zoom_alpha)
+
+	_apply_camera_transform()
 
 func _set_anim_state(next_state: String) -> void:
 	if current_anim_state == next_state:

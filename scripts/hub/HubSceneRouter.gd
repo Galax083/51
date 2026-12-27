@@ -168,6 +168,7 @@ func _run_fade_out() -> void:
 	if DisplayServer.get_name() == "headless":
 		_layer.visible = false
 		_is_transitioning = false
+		_ensure_current_scene_camera()
 		return
 	_fade_tween = create_tween()
 	_fade_tween.set_parallel(true)
@@ -177,7 +178,15 @@ func _run_fade_out() -> void:
 		_layer.visible = false
 		_card.visible = false
 		_is_transitioning = false
+		_ensure_current_scene_camera()
 	)
+
+func _ensure_current_scene_camera() -> void:
+	if get_tree() == null:
+		return
+	var cur: Node = get_tree().current_scene
+	if cur != null and is_instance_valid(cur) and cur.has_method("ensure_camera_active"):
+		cur.call("ensure_camera_active")
 
 func _process(_delta: float) -> void:
 	if not _loading_active:
@@ -202,6 +211,7 @@ func _process(_delta: float) -> void:
 			var packed: PackedScene = ResourceLoader.load_threaded_get(done_path) as PackedScene
 			if packed != null and get_tree() != null:
 				get_tree().change_scene_to_packed(packed)
+				call_deferred("_ensure_current_scene_camera")
 			transition_finished.emit(done_path)
 			_run_fade_out()
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:

@@ -43,6 +43,7 @@
   - `Socket_Hip_R`
   - `Socket_Hip_L`
 - **Regola armi:** mai armi fuse nella mesh del personaggio; sempre asset separati agganciati via socket (Livello 2).
+- **Gate di approvazione visiva:** `visual_approved: true` obbligatorio in `asset_meta.json` per ogni fighter in `res://assets/studio_3d/fighters/`.
 
 ### 2.2 Ambientazione
 - **Dreamcore / Twin Peaks:** stanza bunker in cemento verde-muffa (`#1A2E25`), tendaggi pesanti velluto rosso bordeaux (`#4A1A1A`), segnaletica pavimento giallo/nero (`#D4A72C` / `#141414`).

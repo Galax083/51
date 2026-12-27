@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T02:49:07Z` |
+| **Ultimo Build** | `2026-12-27T03:25:13Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
-| **Milestone Chiusa** | `Alpha 0.6.7` (ultimo tag: `alpha-0.6.7`) |
-| **Prossima Milestone** | **`Alpha 0.7`** — Prossima milestone principale |
-| **HEAD `C:\SLA`** | `375761d` (`main` · `DIRTY`) |
+| **Milestone Chiusa** | `Alpha 0.6.8` (ultimo tag: `alpha-0.6.7`) |
+| **Prossima Milestone** | **`Alpha 0.6.8`** — Prossima milestone principale |
+| **HEAD `C:\SLA`** | `59e455b` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -51,6 +51,7 @@
 ### 1.5 Policy Git & Release
 - **Repository Separati:** commit **sempre separati** tra `C:\SLA`, `C:\3DForge` (read-only) e i 5 repo in `C:\SLA_Studio\`.
 - **Automazione Rilascio:** `tools/release_sync.py` gestisce verifica Godot, `git push`, GitHub Release (fallback CI `release-windows.yml`), Discord e sync `SLA_MASTER_BIBLE`.
+- **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `alpha-0.6.7` → `Alpha 0.6.8`, `alpha-0.6.8` → `Alpha 0.6.9`, `alpha-0.6.9` → `Alpha 0.7`).
 - **Staging Ignorato:** `_drive_import/` (con `.gdignore`), `assets/generated/_smoke_test/`, `tmp/live_qa/`, `tmp/studio_inbox/`, `builds/`.
 - **Fonte di Verità Codice:** GitHub `Galax083/51` prevale sempre su qualsiasi bozza documentale esterna.
 
@@ -97,9 +98,9 @@
 | `09` | `arena_09_slot` | Batch A/B canonico (`ArenaBuilder`) |
 | `10` | `arena_10_slot` | Batch A/B canonico (`ArenaBuilder`) |
 
-### 2.4 Direzione Artistica PS1–PS2 / Dreamcore / Bureau Dossier
-- **Stile 3D:** `2026 Stylized PBR 2K Streetwear` · target **300–1400 tris** · texture **`128x128, 256x256`** crisp/pixel-aligned · proporzioni compatte `~1:4`.
-- **Convenzioni PBR Godot 4.8:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter.
+### 2.4 Direzione Artistica 2026 Stylized PBR 2K / Dreamcore / Bureau Dossier
+- **Stile 3D:** `2026 Stylized PBR 2K Streetwear` · budget **8.000–25.000 tris** fighter / **2.000–8.000 tris** armi · texture **`2048x2048`** (`1K/2K/4K`: `1024x1024/2048x2048/4096x4096`) · proporzioni compatte `~1:4`.
+- **Convenzioni PBR Godot 4.8 & Gate `visual_approved`:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter; `CharacterModelBuilder` carica `.glb` da `res://assets/studio_3d/fighters/` **solo** se `asset_meta.json` imposta `visual_approved: true` (booleano), altrimenti fallback automatico su `res://assets/models/`.
 - **Temi Ambientali:** `Dreamcore / Twin Peaks` · `Bureau Dossier CLASSIFIED` · `CRT Phosphor Terminal / Dark Glass Industrial`.
 
 | Gruppo Palette | Valori HEX Canonici (`visual_reference_bible.json`) |
@@ -127,8 +128,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `375761d` · branch `main` · tag `alpha-0.6.7` · stato `DIRTY`.
-- **Ultimo Commit:** `feat(3d-pipeline,assets): Alpha 0.6.7 Reference-to-3D 2026 Dual-Mode (Stylized PBR 2K) & Lot 1 (`.
+- **Git `C:\SLA`:** commit `59e455b` · branch `main` · tag `alpha-0.6.7` · stato `DIRTY`.
+- **Ultimo Commit:** `docs(bible): sync SLA_MASTER_BIBLE for Alpha 0.6.7 (tag alpha-0.6.7)`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -187,9 +188,9 @@
 | ID Modulo | URL Origin | Branch / Commit | Stato | Scope | Output Attesi | Estensioni Ammesse |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`SIAG-Visual-Physics-Studio`** | `https://github.com/Galax083/SIAG-Visual-Physics-Studio` | `main` @ `0efc0cf` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `combat_timings.json`, `vfx_presets.json`, `hitfeel_physics.json` | `.png`, `.gdshader`, `.json`, `.md` |
-| **`SIAG-Core-World-Architect`** | `https://github.com/vhluche-commits/SIAG-Core-World-Architect` | `main` @ `c867604` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `moveset_balance.json`, `accessories_balance.json`, `utility_ai_profiles.json`, `BALANCE_DELTA.md` | `.json`, `.md` |
-| **`SLIAG-Audio-Lab`** | `https://github.com/manzuweek-web/SLIAG-Audio-Lab` | `main` @ `e392646` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `audio_mapping.json` | `.wav`, `.json`, `.md` |
-| **`SIAG-Scene-Analyzer`** | `https://github.com/manzuweek-web/SIAG-Scene-Analyzer` | `main` @ `e05a071` | `CLEAN` | `read-only-visual-audit` | `sla_bundle_manifest.json`, `scene_audit_report.json`, `SCENE_FIX_BACKLOG.md` | `.json`, `.md` |
+| **`SIAG-Core-World-Architect`** | `https://github.com/Galax083/SIAG-Core-World-Architect` | `main` @ `c867604` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `moveset_balance.json`, `accessories_balance.json`, `utility_ai_profiles.json`, `BALANCE_DELTA.md` | `.json`, `.md` |
+| **`SLIAG-Audio-Lab`** | `https://github.com/Galax083/SLIAG-Audio-Lab` | `main` @ `e392646` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `audio_mapping.json` | `.wav`, `.json`, `.md` |
+| **`SIAG-Scene-Analyzer`** | `https://github.com/Galax083/SIAG-Scene-Analyzer` | `main` @ `e05a071` | `CLEAN` | `read-only-visual-audit` | `sla_bundle_manifest.json`, `scene_audit_report.json`, `SCENE_FIX_BACKLOG.md` | `.json`, `.md` |
 | **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `e5d703b` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
 
 ### 4.2 Contratto di Scambio Bundle & Estensioni Vietate
@@ -234,22 +235,22 @@
 | `LEGACY_ARCHIVE` | `14` |
 
 ### 5.2 Riepilogo `DELTA_QUEUE.md` & Target SIAG
-- **Stato:** presente (`177` righe estratte).
-- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `107`, `Core-World`: `70`.
+- **Stato:** presente (`183` righe estratte).
+- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `113`, `Core-World`: `70`.
 | Voce Delta | Target SIAG | Stato |
 | :--- | :--- | :--- |
 | 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 | 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/📍 ARENA 0 | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 | SLA_MASTER_BIBLE | `Core-World` | `NEW (METADATA_ONLY)` |
 | TelegramUpdateConfig.txt | `Core-World` | `NEW (SKIPPED_BLOCKED)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/58A | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/04 SansQlv (risvegliato)  | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/05 Aledez [database]/1A44 | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/F5FD7E | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/07 Manuelito El Cabron [d | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 | 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu | `3D-Asset-Forge` | `MODIFIED (METADATA_ONLY)` |
 | AI_SYNC_BRIDGE.md | `Core-World` | `MODIFIED (METADATA_ONLY)` |
-| 📋 Info & Panoramica Generale | `Core-World` | `MODIFIED (METADATA_ONLY)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/08 Se la Sals ~l’alchimis | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/09 KrChipo [database] | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/10 Fireman ~Il fuochista  | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
-| ~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
 
 ### 5.3 Stato Fonti Locali Indicizzate
 | Sorgente | Presente | Note |
@@ -267,13 +268,13 @@
 | `data/studio_overrides/weapons_catalog.json` | `SI` | attiva |
 
 ### 5.4 Conflitti / Gap Aperti
-- Nessun conflitto strutturale rilevato sui file presenti.
+- **[CONFLITTO/STATO]** Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.6.9` mentre la pianificazione Master Bible punta a `Alpha 0.6.8`.
 - **[GAP QA]** Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - **[GAP QA]** Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
 - **[GAP QA]** Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.
 
-### 5.5 Prossima Milestone — `Alpha 0.7` (Prossima milestone principale)
-- **Obiettivo:** avviare il ciclo **`Alpha 0.7`** sul core stabilizzato post-`Alpha 0.6.7` (catalogo armi Livello 2: integrato (`3` armi)).
+### 5.5 Prossima Milestone — `Alpha 0.6.8` (Prossima milestone principale)
+- **Obiettivo:** avviare il ciclo **`Alpha 0.6.8`** sul core stabilizzato post-`Alpha 0.6.8` (catalogo armi Livello 2: integrato (`3` armi)).
 - **Priorità Pipeline:** nuovi asset `.glb` PBR/ORM da `SIAG-3D-Asset-Forge`, bundle dati SIAG via `tools/import_studio_bundle.py` e audit `SIAG-Scene-Analyzer`.
 - **Gate QA Chiusura:** `verify_project.tscn` (0 orfani, 0 errori), `LiveQaRunner` (`gameplay`, `ui` `1080p`/`1200p`, `scene-capture`), `release_sync.py --master-bible`.
 - **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica GDScript/Python; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).

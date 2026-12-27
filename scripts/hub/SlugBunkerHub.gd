@@ -261,6 +261,7 @@ func _ready() -> void:
 		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.6)")
 
 	set_process(false)
+	ensure_camera_active()
 
 	if has_node("/root/GameState"):
 		if not GameState.profile_registered:
@@ -967,9 +968,10 @@ func _setup_player() -> void:
 					spawn_yaw = atan2(-spawn_pos.x, -spawn_pos.z)
 					break
 	_player.teleport_to_anchor(spawn_pos, spawn_yaw)
-	var cam: Camera3D = _player.get_camera()
-	if cam != null:
-		cam.current = true
+	for inter: HubInteractable in _interactables:
+		if inter != null and is_instance_valid(inter):
+			_player.exclude_camera_object(inter.get_rid())
+	ensure_camera_active()
 
 func _build_hud() -> void:
 	_hud_layer = get_node_or_null("HubHud") as CanvasLayer
@@ -1247,6 +1249,7 @@ func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	if _player != null:
 		_player.teleport_to_anchor(target_pos, target_yaw)
 	toggle_quick_menu(false)
+	ensure_camera_active()
 	show_toast("Teletrasporto completato")
 
 func toggle_quick_menu(force_state: Variant = null) -> void:
@@ -1258,6 +1261,8 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 		_player.set_movement_locked(next or _overlay_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
 		if next:
 			_player.set_mouse_capture(false)
+		else:
+			ensure_camera_active()
 	if next and _quick_first_btn != null and is_instance_valid(_quick_first_btn):
 		_quick_first_btn.call_deferred("grab_focus")
 
@@ -1281,6 +1286,7 @@ func _close_sealed_popup() -> void:
 		_sealed_popup.visible = false
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _exit_modal_open)
+	ensure_camera_active()
 
 func _open_exit_modal() -> void:
 	_exit_modal_open = true
@@ -1298,6 +1304,7 @@ func _close_exit_modal() -> void:
 		_exit_modal.visible = false
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open)
+	ensure_camera_active()
 
 func show_toast(msg: String, duration: float = 2.4) -> void:
 	if _toast_panel == null or _toast_lbl == null:
@@ -1426,6 +1433,7 @@ func _on_title_overlay_closed() -> void:
 	_overlay_open = false
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+	ensure_camera_active()
 
 func _open_bunker_file_overlay() -> void:
 	if _bunker_file_layer == null or not is_instance_valid(_bunker_file_layer):
@@ -1461,6 +1469,7 @@ func _on_bunker_file_closed() -> void:
 	_overlay_open = false
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+	ensure_camera_active()
 
 func _close_title_overlay() -> void:
 	if _id_me_open:
@@ -1522,6 +1531,7 @@ func close_id_me_terminal() -> void:
 	_overlay_open = false
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
+	ensure_camera_active()
 
 func _on_id_me_onboarding_completed(_uid: String) -> void:
 	close_id_me_terminal()
@@ -1538,6 +1548,7 @@ func _on_id_me_closed() -> void:
 	_overlay_open = false
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
+	ensure_camera_active()
 
 func _on_hub_fighter_changed(fighter_id: String) -> void:
 	if _player != null:
@@ -1647,6 +1658,10 @@ func get_slaughter_house() -> Node3D:
 
 func get_player() -> HubPlayerController:
 	return _player
+
+func ensure_camera_active() -> void:
+	if _player != null and is_instance_valid(_player):
+		_player.ensure_camera_active()
 
 func is_id_me_open() -> bool:
 	return _id_me_open

@@ -2046,8 +2046,8 @@ func _ready() -> void:
 		a065_ds_node.call("close_all")
 	_check(a065_snap_ok, "Alpha 0.6.5: trigger_repro_snapshot ok=true e JSON creato su disco (poi ripulito)")
 
-	# === ALPHA 0.6.7: STUDIO 3D LOTTO 1 2K (7 FIGHTER + 3 ARMI LIVELLO 2) ===
-	print("=== ALPHA 0.6.7: STUDIO 3D LOTTO 1 2K ===")
+	# === ALPHA 0.6.8: GATE VISUAL_APPROVED, ARMI LIVELLO 2 & CAMERA CONTROLLERS ===
+	print("=== ALPHA 0.6.8: VISUAL_APPROVED GATE & CAMERA ANTI-REGRESSION ===")
 	var a067_legacy_chars: Array[String] = ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer"]
 	var a067_legacy_weps: Array[String] = ["chainsaw_sawjer", "bone_blade", "occult_grimoire", "brass_knuckles", "plasma_pistol"]
 	var a067_legacy_ok: bool = true
@@ -2059,11 +2059,11 @@ func _ready() -> void:
 		if not ResourceLoader.exists("res://assets/models/weapons/%s.glb" % lwid):
 			printerr("  [A067] Fallback legacy mancante: weapons/%s.glb" % lwid)
 			a067_legacy_ok = false
-	_check(a067_legacy_ok, "Alpha 0.6.7: Asset fallback legacy in res://assets/models/ intatti")
+	_check(a067_legacy_ok, "Alpha 0.6.8: Asset fallback legacy in res://assets/models/ intatti")
 
 	var a067_studio_active: bool = DirAccess.dir_exists_absolute("res://assets/studio_3d/fighters")
 	if not a067_studio_active:
-		print("  [INFO] Alpha 0.6.7: res://assets/studio_3d/fighters assente; check Lotto 1 2K in attesa dell'import studio")
+		print("  [INFO] Alpha 0.6.8: res://assets/studio_3d/fighters assente; check visual_approved in attesa dell'import studio")
 	else:
 		var a067_req_sockets: Array[String] = ["Socket_Hand_R", "Socket_Hand_L", "Socket_Back", "Socket_Hip_R", "Socket_Hip_L"]
 		var a067_fighters: Array[String] = ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]
@@ -2071,13 +2071,16 @@ func _ready() -> void:
 			var fdir: String = "res://assets/studio_3d/fighters/%s/" % fid_67
 			var fglb: String = fdir + "%s.glb" % fid_67
 			var fmeta_path: String = fdir + "asset_meta.json"
-			var fmeta: Dictionary = StudioOverridesLoader.load_json_safe(fmeta_path)
+			var fmeta_exists: bool = FileAccess.file_exists(fmeta_path)
+			var fmeta: Dictionary = StudioOverridesLoader.load_json_safe(fmeta_path) if fmeta_exists else {}
+			var has_visual_approved: bool = fmeta.has("visual_approved") and typeof(fmeta["visual_approved"]) == TYPE_BOOL
+			var is_visual_approved: bool = has_visual_approved and bool(fmeta["visual_approved"])
 			var ftex_ok: bool = true
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath: String = fdir + "%s_%s.png" % [fid_67, role]
 				var tsz: Vector2i = _read_png_ihdr_size(tpath)
 				if tsz.x < 2048 or tsz.y < 2048:
-					printerr("  [A067] Texture fighter %s/%s invalida: %s" % [fid_67, role, str(tsz)])
+					printerr("  [A068] Texture fighter %s/%s invalida: %s" % [fid_67, role, str(tsz)])
 					ftex_ok = false
 			var fsock_ok: bool = true
 			for sn: String in a067_req_sockets:
@@ -2087,19 +2090,34 @@ func _ready() -> void:
 			var fmin_y: float = float(fmeta.get("min_y", 999.0))
 			var fskin_cnt: int = int(fmeta.get("skin_count", -1))
 			var fmeta_ok: bool = (
-				not fmeta.is_empty()
+				fmeta_exists
+				and not fmeta.is_empty()
+				and has_visual_approved
 				and fsock_ok
 				and absf(fmin_y) <= 0.01
 				and fskin_cnt == 1
 				and ftris >= 8000 and ftris <= 25000
 			)
 			var frig_67: Node3D = CharacterModelBuilder.build_character(fid_67)
-			var fsrc_ok: bool = frig_67 != null and bool(frig_67.get_meta("studio_3d_source", false))
+			var fsrc_flag: bool = frig_67 != null and bool(frig_67.get_meta("studio_3d_source", false))
+			var fsrc_ok: bool = has_visual_approved and (fsrc_flag == is_visual_approved)
+			var frig_socks_ok: bool = frig_67 != null
 			if frig_67 != null:
+				for sn: String in a067_req_sockets:
+					if frig_67.find_child(sn, true, false) == null:
+						printerr("  [A068] Socket mancante sul rig costruito %s: %s" % [fid_67, sn])
+						frig_socks_ok = false
 				frig_67.free()
 			_check(
-				ResourceLoader.exists(fglb) and ftex_ok and fmeta_ok and fsrc_ok,
-				"Alpha 0.6.7: Studio 3D fighter %s (glb/2K/meta/tris=%d/skin=%d/src=%s)" % [fid_67, ftris, fskin_cnt, str(fsrc_ok)]
+				ResourceLoader.exists(fglb) and ftex_ok and fmeta_ok and fsrc_ok and frig_socks_ok,
+				"Alpha 0.6.8: Studio 3D fighter %s (glb/2K/meta/tris=%d/skin=%d/visual_approved=%s/src=%s/sockets5=%s)" % [
+					fid_67,
+					ftris,
+					fskin_cnt,
+					str(is_visual_approved) if has_visual_approved else "MISSING",
+					str(fsrc_flag),
+					str(frig_socks_ok)
+				]
 			)
 
 		var a067_weapons: Array[String] = ["chainsaw_sawjer", "bone_claws_awakened", "goat_skull_totem"]
@@ -2116,7 +2134,7 @@ func _ready() -> void:
 				var tpath_alt: String = wdir + "%s.png" % role
 				var tsz: Vector2i = _read_png_ihdr_size(tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt)
 				if tsz.x < 2048 or tsz.y < 2048:
-					printerr("  [A067] Texture arma %s/%s invalida: %s" % [wid_67, role, str(tsz)])
+					printerr("  [A068] Texture arma %s/%s invalida: %s" % [wid_67, role, str(tsz)])
 					wtex_ok = false
 			var grip_var: Variant = wmeta.get("grip_origin", [])
 			var grip_ok: bool = false
@@ -2138,8 +2156,87 @@ func _ready() -> void:
 			wa_67.free()
 			_check(
 				ResourceLoader.exists(wglb) and wtex_ok and wmeta_ok and wa_ok,
-				"Alpha 0.6.7: Studio 3D arma %s (glb/2K/spec/tris=%d/grip=%s/markers=%s/no_fb=%s)" % [wid_67, wtris, str(grip_ok), str(markers_ok), str(wa_ok)]
+				"Alpha 0.6.8: Studio 3D arma %s (glb/2K/spec/tris=%d/grip=%s/markers=%s/no_fb=%s)" % [wid_67, wtris, str(grip_ok), str(markers_ok), str(wa_ok)]
 			)
+
+	# --- Check strutturali Camera Alpha 0.6.8 ---
+	await get_tree().process_frame
+	var a068_cam_orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var a068_cam_objs_before: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var a068_cam_ctrl: ArenaCameraController = ArenaCameraController.new()
+	a068_cam_ctrl.name = "A068ArenaCameraTest"
+	add_child(a068_cam_ctrl)
+	var a068_methods_ok: bool = (
+		a068_cam_ctrl.has_method("configure_arena_bounds")
+		and a068_cam_ctrl.has_method("update_camera")
+		and a068_cam_ctrl.has_method("ensure_camera_active")
+		and a068_cam_ctrl.has_method("add_shake")
+	)
+	var a068_shake_node: Node3D = a068_cam_ctrl.find_child("ShakeOffset", true, false) as Node3D
+	var a068_main_cam: Camera3D = a068_cam_ctrl.get_camera()
+	var a068_cut_cam: Camera3D = a068_cam_ctrl.get_cut_camera()
+	var a068_shake_isolated: bool = (
+		a068_shake_node != null
+		and a068_main_cam != null
+		and a068_main_cam.get_parent() == a068_shake_node
+		and a068_cut_cam != null
+	)
+	a068_cam_ctrl.configure_arena_bounds(8.8, Vector2(7.5, 5.0), {"min_x": -7.5, "max_x": -2.5, "min_z": -5.0, "max_z": 5.0, "ceiling_y": 3.45})
+	a068_cam_ctrl.add_shake(0.65)
+	if a068_main_cam != null:
+		a068_main_cam.current = false
+	a068_cam_ctrl.ensure_camera_active()
+	var a068_cam_active_ok: bool = (
+		a068_main_cam != null
+		and a068_main_cam.current
+		and a068_cut_cam != null
+		and not a068_cut_cam.current
+		and a068_main_cam.position == Vector3.ZERO
+		and a068_main_cam.rotation == Vector3.ZERO
+		and a068_cam_ctrl.get_shake_strength() >= 0.64
+	)
+	remove_child(a068_cam_ctrl)
+	a068_cam_ctrl.free()
+	await get_tree().process_frame
+	var a068_cam_orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var a068_cam_objs_after: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var a068_no_leak: bool = a068_cam_orphans_after == a068_cam_orphans_before and a068_cam_objs_after <= a068_cam_objs_before
+	_check(
+		a068_methods_ok and a068_shake_isolated and a068_cam_active_ok and a068_no_leak,
+		"Alpha 0.6.8: ArenaCameraController API/ShakeOffset isolato/ensure_camera_active/zero leak (methods=%s shake=%s active=%s orphans=%d->%d objs=%d->%d)" % [
+			str(a068_methods_ok), str(a068_shake_isolated), str(a068_cam_active_ok),
+			a068_cam_orphans_before, a068_cam_orphans_after,
+			a068_cam_objs_before, a068_cam_objs_after
+		]
+	)
+
+	var a068_hub_cam_ok: bool = false
+	var a068_pl_cam_ok: bool = false
+	var a068_hub_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn") as PackedScene
+	if a068_hub_ps != null:
+		var a068_hub_inst: Node = a068_hub_ps.instantiate()
+		add_child(a068_hub_inst)
+		var a068_hub: SlugBunkerHub = a068_hub_inst as SlugBunkerHub
+		if a068_hub != null:
+			var a068_pl: HubPlayerController = a068_hub.get_player()
+			if a068_pl != null and a068_pl.has_method("ensure_camera_active"):
+				var a068_pl_cam: Camera3D = a068_pl.get_camera()
+				if a068_pl_cam != null:
+					a068_pl_cam.current = false
+					a068_pl.ensure_camera_active()
+					a068_pl_cam_ok = a068_pl_cam.current
+			if a068_hub.has_method("ensure_camera_active") and a068_pl != null:
+				var a068_pl_cam2: Camera3D = a068_pl.get_camera()
+				if a068_pl_cam2 != null:
+					a068_pl_cam2.current = false
+					a068_hub.ensure_camera_active()
+					a068_hub_cam_ok = a068_pl_cam2.current
+		remove_child(a068_hub_inst)
+		a068_hub_inst.free()
+	_check(
+		a068_pl_cam_ok and a068_hub_cam_ok,
+		"Alpha 0.6.8: HubPlayerController.ensure_camera_active() e SlugBunkerHub.ensure_camera_active() OK (pl=%s hub=%s)" % [str(a068_pl_cam_ok), str(a068_hub_cam_ok)]
+	)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

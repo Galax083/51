@@ -133,6 +133,7 @@ class ValidationResult:
     source_app: str | None = None
     planned_writes: list[PlannedWrite] = field(default_factory=list)
     catalog_updates: dict[str, dict[str, Any]] = field(default_factory=dict)
+    fighter_visual_approved: dict[str, bool] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -1057,13 +1058,25 @@ def _validate_weapon_spec(spec: Any, label: str) -> tuple[str, dict[str, Any]]:
     return weapon_id, spec
 
 
+def _validate_fighter_visual_approved(meta_data: dict[str, Any], label: str) -> bool:
+    if "visual_approved" not in meta_data:
+        return False
+    raw_approved = meta_data["visual_approved"]
+    if not isinstance(raw_approved, bool):
+        raise BundleValidationError(
+            f"{label}: fighter 'visual_approved' must be a boolean "
+            f"(got {type(raw_approved).__name__}: {raw_approved!r})"
+        )
+    return raw_approved
+
+
 def _validate_3d_asset_bundle(
     bundle_path: Path,
     project_root: Path,
     manifest: dict[str, Any],
     manifest_raw: bytes,
     entries: dict[str, bytes],
-) -> tuple[list[PlannedWrite], dict[str, dict[str, Any]]]:
+) -> tuple[list[PlannedWrite], dict[str, dict[str, Any]], dict[str, bool]]:
     asset_id = manifest.get("asset_id")
     if not isinstance(asset_id, str) or not ASSET_ID_RE.fullmatch(asset_id):
         raise BundleValidationError(
@@ -1160,6 +1173,7 @@ def _validate_3d_asset_bundle(
     _validate_triangle_budget(meta_data, asset_type, meta_zip_path)
 
     catalog_updates: dict[str, dict[str, Any]] = {}
+    fighter_visual_approved: dict[str, bool] = {}
 
     if asset_type == "fighter":
         meta_coord = meta_data.get("coord_system")
@@ -1192,6 +1206,9 @@ def _validate_3d_asset_bundle(
                     raise BundleValidationError(
                         f"{meta_zip_path}: fighter '{count_key}' must be == 1 (got {cval!r})"
                     )
+        fighter_visual_approved[asset_id] = _validate_fighter_visual_approved(
+            meta_data, meta_zip_path
+        )
         dest_dir_rel = f"assets/studio_3d/fighters/{asset_id}"
     elif asset_type == "weapon":
         grip_origin = meta_data.get("grip_origin")
@@ -1303,7 +1320,7 @@ def _validate_3d_asset_bundle(
         )
     )
 
-    return planned, catalog_updates
+    return planned, catalog_updates, fighter_visual_approved
 
 
 def _load_and_merge_weapons_catalog(
@@ -1455,7 +1472,11 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
                 payload_entries,
             )
         elif source_app == ASSET_FORGE_APP:
-            result.planned_writes, result.catalog_updates = _validate_3d_asset_bundle(
+            (
+                result.planned_writes,
+                result.catalog_updates,
+                result.fighter_visual_approved,
+            ) = _validate_3d_asset_bundle(
                 bundle_path,
                 project_root,
                 manifest,
@@ -2013,12 +2034,44 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        forge_fighter_approved_false_zip = test_dir / "valid_3d_fighter_visual_approved_false.zip"
+        _write_zip(
+            forge_fighter_approved_false_zip,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "kairo_unapproved",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["kairo_unapproved.glb", "asset_meta.json"],
+                    }
+                ),
+                "kairo_unapproved.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "kairo_unapproved",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "visual_approved": False,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
         valid_cases = [
             ("valid_visual", visual_zip),
             ("valid_core", core_zip),
             ("valid_audio", audio_zip),
             ("valid_scene_audit", scene_audit_zip),
             ("valid_3d_fighter", forge_fighter_zip),
+            ("valid_3d_fighter_visual_approved_false", forge_fighter_approved_false_zip),
             ("valid_3d_weapon", forge_weapon_zip),
             ("valid_3d_arena_prop", forge_prop_zip),
             ("valid_3d_fighter_2026_2k", forge_fighter_2026_zip),
@@ -2109,12 +2162,23 @@ def run_self_test(project_root: Path) -> int:
                         f"{expected_dir}/{MANIFEST_FILENAME}",
                     ]
                 )
-                apply_ok = rc == 0 and written == expected_files
+                apply_ok = (
+                    rc == 0
+                    and written == expected_files
+                    and res.fighter_visual_approved.get("kairo_v2") is False
+                )
                 passed = apply_ok
                 detail = (
-                    f"apply OK ({len(written)} files -> {expected_dir}/)"
+                    f"apply OK ({len(written)} files -> {expected_dir}/, visual_approved default=False)"
                     if apply_ok
-                    else f"APPLY CHECK FAILED (rc={rc}, written={written})"
+                    else f"APPLY CHECK FAILED (rc={rc}, written={written}, approved={res.fighter_visual_approved})"
+                )
+            elif passed and label == "valid_3d_fighter_visual_approved_false":
+                passed = res.fighter_visual_approved.get("kairo_unapproved") is False
+                detail = (
+                    "dry-run OK (visual_approved=False accepted)"
+                    if passed
+                    else f"EXPECTED visual_approved=False, got {res.fighter_visual_approved}"
                 )
             elif passed and label == "valid_3d_weapon":
                 mock_root = test_dir / "mock_3d_weapon_project"
@@ -2882,6 +2946,68 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        hostile_3d_visual_approved_str = test_dir / "hostile_3d_fighter_visual_approved_str.zip"
+        _write_zip(
+            hostile_3d_visual_approved_str,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "bad_approved_str",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["bad_approved_str.glb", "asset_meta.json"],
+                    }
+                ),
+                "bad_approved_str.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "bad_approved_str",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "visual_approved": "yes",
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
+        hostile_3d_visual_approved_int = test_dir / "hostile_3d_fighter_visual_approved_int.zip"
+        _write_zip(
+            hostile_3d_visual_approved_int,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": ASSET_FORGE_APP,
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "asset_id": "bad_approved_int",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "normal_format": "OpenGL +Y",
+                        "files": ["bad_approved_int.glb", "asset_meta.json"],
+                    }
+                ),
+                "bad_approved_int.glb": _make_synthetic_glb(),
+                "asset_meta.json": _json_bytes(
+                    {
+                        "asset_id": "bad_approved_int",
+                        "asset_type": "fighter",
+                        "coord_system": "Y-Up, -Z Forward",
+                        "min_y": 0.0,
+                        "has_fused_weapon": False,
+                        "visual_approved": 1,
+                        "sockets": list(REQUIRED_3D_SOCKETS),
+                    }
+                ),
+            },
+        )
+
         hostile_cases = [
             ("hostile_glb", hostile_glb, "3DForge"),
             ("hostile_nan", hostile_nan, "NaN"),
@@ -2905,6 +3031,8 @@ def run_self_test(project_root: Path) -> int:
             ("hostile_3d_retro_tex_2026", hostile_3d_retro_tex_2026, "1024x1024"),
             ("hostile_3d_non_square_tex_2026", hostile_3d_non_square_tex_2026, "square"),
             ("hostile_3d_multi_skin", hostile_3d_multi_skin, "skin_count"),
+            ("hostile_3d_fighter_visual_approved_str", hostile_3d_visual_approved_str, "boolean"),
+            ("hostile_3d_fighter_visual_approved_int", hostile_3d_visual_approved_int, "boolean"),
         ]
         for label, zpath, expected_hint in hostile_cases:
             res = validate_bundle(zpath, project_root)
@@ -2963,7 +3091,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run synthetic self-test suite (9 valid + 22 hostile bundles) and clean up.",
+        help="Run synthetic self-test suite (10 valid + 24 hostile bundles) and clean up.",
     )
     parser.add_argument(
         "--project-root",

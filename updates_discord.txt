@@ -1,3 +1,11 @@
+**The Slaughter~out!? — Alpha 0.6.8 (`alpha-0.6.8`)**
+
+- **Camera Hub 3D & Camera Arena dedicata:** aggiornati `HubPlayerController.gd`, `SlugBunkerHub.gd`, `HubSceneRouter.gd` (Hub 3D) e `ArenaCameraController.gd`, `TournamentMatch.gd` (Arena) con gate anti-regressione `[LIVE_QA_CAMERA_ISSUE]` nel Live QA.
+- **Migrazione completa 5/5 repo SIAG su `Galax083/*`:** aggiunti `SIAG-Core-World-Architect`, `SLIAG-Audio-Lab` e `SIAG-Scene-Analyzer` con `upstream-legacy` preservato e vincolo bloccante in `tools/studio_sync.py --check-contracts`.
+- **Gate `visual_approved` & Modelli Coerenti:** attivo in `CharacterModelBuilder.gd` e `import_studio_bundle.py` (`34/34 PASS`); ripristinati i personaggi coerenti da `res://assets/models/` (`visual_approved: false` sui 7 procedurali) preservando i 5 socket e le 3 armi Livello 2 in `res://assets/studio_3d/weapons/`.
+- **Fix `SLA_MASTER_BIBLE` 2026 2K:** `tools/build_master_bible.py` e `VISUAL_REFERENCE_BIBLE` allineati a 2026 Stylized PBR 2K (`8.000-25.000 tris` / `2.000-8.000 tris`, `2048x2048`), regola 10 versioni/ciclo `X.Y` e 5/5 URL `Galax083/*`.
+- **Prossimo step:** `Alpha 0.6.9` (slot 10/10 ciclo 0.6) — potenziamento `SIAG-3D-Asset-Forge` con Gemini + Nano Banana + Flow/Veo + doppia modalità Image-to-3D → poi `Alpha 0.7`.
+
 **The Slaughter~out!? — Alpha 0.6.7 (`alpha-0.6.7`)**
 
 - **Reference-to-3D 2026 Dual-Mode in `SIAG-3D-Asset-Forge`:** introdotta la nuova pipeline Stylized PBR 2K (`e5d703b` su `Galax083/SIAG-3D-Asset-Forge`) con validazione automatica e texture ORM / normali OpenGL `+Y`.

@@ -170,16 +170,26 @@ def _collect_git_info(repo_dir: Path) -> dict[str, Any]:
     }
 
 
-def _compute_next_milestone(closed_milestone: str, handoff_next: str = "") -> str:
+def _parse_alpha_semver(ref: str) -> tuple[int, int, int] | None:
+    m = re.search(r"alpha[-_\s]+(\d+)\.(\d+)(?:\.(\d+))?", ref, flags=re.IGNORECASE)
+    if not m:
+        return None
+    major = int(m.group(1))
+    minor = int(m.group(2))
+    patch = int(m.group(3)) if m.group(3) is not None else 0
+    return (major, minor, patch)
+
+
+def _compute_next_milestone(closed_milestone: str, handoff_next: str = "", latest_tag: str = "") -> str:
+    """Regola 10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1)."""
+    parsed = _parse_alpha_semver(latest_tag) or _parse_alpha_semver(closed_milestone)
+    if parsed is not None:
+        major, minor, patch = parsed
+        if patch < 9:
+            return f"Alpha {major}.{minor}.{patch + 1}"
+        return f"Alpha {major}.{minor + 1}"
     if handoff_next:
         return handoff_next
-    m = re.search(r"Alpha\s+0\.(\d+)(?:\.(\d+))?", closed_milestone, flags=re.IGNORECASE)
-    if m:
-        minor = int(m.group(1))
-        patch = int(m.group(2)) if m.group(2) is not None else 0
-        if minor == 6 and patch < 5:
-            return "Alpha 0.6.5"
-        return f"Alpha 0.{minor + 1}"
     return "Alpha 0.7"
 
 
@@ -475,7 +485,9 @@ def collect_snapshot() -> dict[str, Any]:
     studio_root, studio_repos = _collect_studio_repos(studio_repos_json)
 
     closed_milestone, handoff_next = _extract_milestone_from_handoff(handoff_text)
-    target_next_milestone = _compute_next_milestone(closed_milestone, handoff_next)
+    target_next_milestone = _compute_next_milestone(
+        closed_milestone, handoff_next, sla_git.get("last_tag", "")
+    )
 
     source_presence = {
         "docs/HANDOFF.md": handoff_text is not None,
@@ -526,6 +538,10 @@ def collect_snapshot() -> dict[str, Any]:
     for repo in studio_repos:
         if repo["status"] != "CLEAN":
             conflicts.append(f"Repo SIAG `{repo['id']}` in stato `{repo['status']}` (`{repo['commit']}`).")
+        if not str(repo.get("url") or "").lower().startswith("https://github.com/galax083/"):
+            conflicts.append(
+                f"Repo SIAG `{repo['id']}` in `tools/studio_repos.json` ha URL non canonico (`{repo.get('url')}`)."
+            )
 
     return {
         "schema_version": 1,
@@ -567,6 +583,7 @@ def collect_snapshot() -> dict[str, Any]:
                 },
             },
             "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; release tramite tools/release_sync.py.",
+            "versioning_rule": "10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1).",
         },
         "creative_bible": {
             "roster_count": len(fighters),
@@ -718,6 +735,7 @@ def render_markdown(snap: dict[str, Any]) -> str:
     a("### 1.5 Policy Git & Release")
     a("- **Repository Separati:** commit **sempre separati** tra `C:\\SLA`, `C:\\3DForge` (read-only) e i 5 repo in `C:\\SLA_Studio\\`.")
     a("- **Automazione Rilascio:** `tools/release_sync.py` gestisce verifica Godot, `git push`, GitHub Release (fallback CI `release-windows.yml`), Discord e sync `SLA_MASTER_BIBLE`.")
+    a("- **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `alpha-0.6.7` → `Alpha 0.6.8`, `alpha-0.6.8` → `Alpha 0.6.9`, `alpha-0.6.9` → `Alpha 0.7`).")
     a("- **Staging Ignorato:** `_drive_import/` (con `.gdignore`), `assets/generated/_smoke_test/`, `tmp/live_qa/`, `tmp/studio_inbox/`, `builds/`.")
     a("- **Fonte di Verità Codice:** GitHub `Galax083/51` prevale sempre su qualsiasi bozza documentale esterna.")
     a("")
@@ -780,12 +798,25 @@ def render_markdown(snap: dict[str, Any]) -> str:
     for idx, aid in enumerate(creative["arenas"], start=1):
         a(f"| `{idx:02d}` | `{aid}` | {arena_notes.get(aid, 'Arena canonica Batch A/B')} |")
     a("")
-    a("### 2.4 Direzione Artistica PS1–PS2 / Dreamcore / Bureau Dossier")
-    style_lbl = str(creative.get("style_3d", {}).get("label") or "Low/Mid-Poly PS1-PS2 Streetwear")
-    tris = creative.get("style_3d", {}).get("tris_target_range") or [300, 1400]
-    tex = ", ".join(creative.get("style_3d", {}).get("texture_resolution") or ["128x128", "256x256"])
-    a(f"- **Stile 3D:** `{style_lbl}` · target **{tris[0]}–{tris[1]} tris** · texture **`{tex}`** crisp/pixel-aligned · proporzioni compatte `~1:4`.")
-    a("- **Convenzioni PBR Godot 4.8:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter.")
+    a("### 2.4 Direzione Artistica 2026 Stylized PBR 2K / Dreamcore / Bureau Dossier")
+    style_3d = creative.get("style_3d", {}) if isinstance(creative.get("style_3d"), dict) else {}
+    style_lbl = str(style_3d.get("label") or "2026 Stylized PBR 2K Streetwear")
+    fighter_tris = style_3d.get("fighter_tris_range") or [8000, 25000]
+    weapon_tris = style_3d.get("weapon_tris_range") or [2000, 8000]
+    tex_default = str(style_3d.get("texture_resolution_default") or "2048x2048")
+    tex_opts = "/".join(
+        str(x)
+        for x in (
+            style_3d.get("texture_resolution_options")
+            or ["1024x1024", "2048x2048", "4096x4096"]
+        )
+    )
+    ft_lo = f"{int(fighter_tris[0]):,}".replace(",", ".")
+    ft_hi = f"{int(fighter_tris[1]):,}".replace(",", ".")
+    wt_lo = f"{int(weapon_tris[0]):,}".replace(",", ".")
+    wt_hi = f"{int(weapon_tris[1]):,}".replace(",", ".")
+    a(f"- **Stile 3D:** `{style_lbl}` · budget **{ft_lo}–{ft_hi} tris** fighter / **{wt_lo}–{wt_hi} tris** armi · texture **`{tex_default}`** (`1K/2K/4K`: `{tex_opts}`) · proporzioni compatte `~1:4`.")
+    a("- **Convenzioni PBR Godot 4.8 & Gate `visual_approved`:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter; `CharacterModelBuilder` carica `.glb` da `res://assets/studio_3d/fighters/` **solo** se `asset_meta.json` imposta `visual_approved: true` (booleano), altrimenti fallback automatico su `res://assets/models/`.")
     themes = creative.get("environment_themes") or ["Dreamcore / Twin Peaks", "Bureau Dossier CLASSIFIED", "CRT Phosphor Terminal / Dark Glass Industrial"]
     a(f"- **Temi Ambientali:** {' · '.join(f'`{t}`' for t in themes)}.")
     a("")

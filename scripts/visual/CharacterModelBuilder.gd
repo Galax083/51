@@ -936,6 +936,24 @@ static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
 			skel.set_bone_pose_rotation(bone_idx, rest_rot * Quaternion.from_euler(joint_node.rotation))
 	skel.force_update_all_bone_transforms()
 
+static func _is_studio_fighter_visual_approved(studio_dir: String) -> bool:
+	var meta_path: String = studio_dir + "asset_meta.json"
+	if not FileAccess.file_exists(meta_path):
+		return false
+	var file: FileAccess = FileAccess.open(meta_path, FileAccess.READ)
+	if file == null:
+		return false
+	var raw_text: String = file.get_as_text()
+	file.close()
+	var parsed: Variant = JSON.parse_string(raw_text)
+	if not (parsed is Dictionary):
+		return false
+	var meta: Dictionary = parsed as Dictionary
+	if not meta.has("visual_approved"):
+		return false
+	var approved: Variant = meta["visual_approved"]
+	return typeof(approved) == TYPE_BOOL and (approved as bool)
+
 static func _ensure_standard_sockets(rig: Node3D) -> void:
 	var anchor: Node3D = rig.find_child("BodyPivot", true, false) as Node3D
 	if anchor == null:
@@ -947,12 +965,23 @@ static func _ensure_standard_sockets(rig: Node3D) -> void:
 		"Socket_Hip_R": Vector3(0.24, -0.05, 0.05),
 		"Socket_Hip_L": Vector3(-0.24, -0.05, 0.05),
 	}
+	var alias_parents: Dictionary = {
+		"Socket_Hand_R": "RightWeaponSocket",
+		"Socket_Hand_L": "LeftWeaponSocket",
+	}
 	for sock_name: String in STANDARD_SOCKETS:
 		if rig.find_child(sock_name, true, false) == null:
 			var marker: Marker3D = Marker3D.new()
 			marker.name = sock_name
-			marker.position = default_offsets.get(sock_name, Vector3.ZERO) as Vector3
-			anchor.add_child(marker)
+			var alias_node: Node3D = null
+			if alias_parents.has(sock_name):
+				alias_node = rig.find_child(alias_parents[sock_name] as String, true, false) as Node3D
+			if alias_node != null:
+				marker.position = Vector3.ZERO
+				alias_node.add_child(marker)
+			else:
+				marker.position = default_offsets.get(sock_name, Vector3.ZERO) as Vector3
+				anchor.add_child(marker)
 
 static func _load_studio_texture(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):
@@ -1009,7 +1038,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var studio_glb_path: String = studio_dir + clean_id + ".glb"
 	var is_studio_3d: bool = false
 	var ps: PackedScene = null
-	if ResourceLoader.exists(studio_glb_path):
+	if ResourceLoader.exists(studio_glb_path) and _is_studio_fighter_visual_approved(studio_dir):
 		ps = _load_packed(studio_glb_path)
 		if ps != null:
 			is_studio_3d = true
@@ -1063,8 +1092,11 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		rig.set_meta("studio_3d_source", true)
 		rig.set_meta("studio_3d_path", studio_glb_path)
 	else:
+		rig.set_meta("studio_3d_source", false)
 		_upgrade_materials(rig, rim_col, 0.38, pbr_mats, true)
 	attach_character_weapons(rig, char_id, form_id, pbr_mats)
+	if not is_studio_3d:
+		_ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, char_id, form_id, pbr_mats)
 
 	if char_id == "dazz":
@@ -1480,6 +1512,7 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 
 	var pbr_mats: Array[ShaderMaterial] = []
 	attach_character_weapons(rig, "nastysean", form_id, pbr_mats)
+	_ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, "nastysean", form_id, pbr_mats)
 
 	var primary_w: Node3D = (rig.get_meta("primary_weapon") as Node3D) if rig.has_meta("primary_weapon") else null
