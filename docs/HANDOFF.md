@@ -2,16 +2,21 @@
 
 ## Versione Chiusa
 - **Ultima Versione Completa:** `Alpha 0.6.9` (slot `10/10` del ciclo `0.6`)
-- **Stato Corrente:** **`Alpha 0.7 — Step 7A completato`** (modalità **NO-UPLOAD**, in attesa Step 7B dopo approvazione asset utente).
+- **Stato Corrente:** **`Alpha 0.7 — Step 7A.2 completato`** (modalità **NO-UPLOAD**, in attesa conferma pilota e Step 7B).
 
-## Riepilogo Step 7A
-- **Politica No-Upload Permanente:** default su tutte le versioni (`tools/release_sync.py`, `tools/build_master_bible.py`); tag, Release ed export solo con `--publish-release`.
-- **Runtime Material Kit:** `ArenaMaterialKitLoader.gd` agganciato in modo non distruttivo a `SlugBunkerHub`, Arena 01 (`parcheggio_slug`) e Arena 02 (`sala_attesa`) con fallback silenzioso e check `verify_project.gd`.
-- **Opzione B (Costo Zero) su `SIAG-3D-Asset-Forge`:** `.env.local` sicuro + `redactSecrets()`, backoff `429`, Dropzone manuale Stadio 2 (Nano Banana 3 Web AI Pro) + guida Free Bridge Stadio 3, e **17 Pack Opzione B** pre-compilati in `workspace/INDEX_OPTION_B.md` (`visual_approved: false`).
+## Riepilogo Step 7A.2
+- **HF_TOKEN & Sicurezza:** configurato in `.env.local` (`whoami-v2` 200 OK, ignorato da Git, `redactSecrets()` esteso a `HF_TOKEN`/`hf_*`, `SECRET_HITS=0`).
+- **Pipeline Auto-Forge:** runner `npm.cmd run auto-forge` + `scripts/hf_bridge.py` (Cloud-Offload 0 € per GPU 2 GB: `FLUX.1-schnell` + Gemini Vision QA `gemini-3.5-flash-lite` + `Hunyuan3D-2`/`TRELLIS`, grounding reale `minY=0` in `godotStandardizer.ts`, Contact Sheet HTML+PNG, `npm.cmd run approve-batch`, quarantena `< 85` senza mai `offline_synthesizer`).
 
-## Avvio Rapido Utente (Pilota #1)
-- Comando: `cd C:\SLA_Studio\SIAG-3D-Asset-Forge` poi `npm run dev`
-- Partire dal pilota **`02 Sonny Sawjer` + `chainsaw_sawjer`** (vedi `C:\SLA_Studio\SIAG-3D-Asset-Forge\workspace\INDEX_OPTION_B.md`).
+## Esito Pilota #1 (`pilot_sonny_chainsaw`)
+- **`02_sonny_sawjer`:** **`PASSED`** (QA `95/100`, `FLUX.1-schnell` + `tencent/Hunyuan3D-2`, `minY=0`, 5 socket, `visual_approved: false`).
+- **`chainsaw_sawjer`:** `QUARANTINED` (limite ZeroGPU Text-to-Image momentaneo, pronto per rilancio).
+- **Contact Sheet HTML:** `C:\SLA_Studio\SIAG-3D-Asset-Forge\workspace\review\CONTACT_SHEET_pilot_sonny_chainsaw.html`
+- **Contact Sheet PNG:** `C:\SLA_Studio\SIAG-3D-Asset-Forge\workspace\review\CONTACT_SHEET_pilot_sonny_chainsaw.png`
+
+## Comandi Rapidi (da `C:\SLA_Studio\SIAG-3D-Asset-Forge`)
+- Rilancio `chainsaw_sawjer`: `npm.cmd run auto-forge -- --assets chainsaw_sawjer --batch pilot_chainsaw`
+- Approvazione `sonny_sawjer`: `npm.cmd run approve-batch -- --assets sonny_sawjer --inbox C:\SLA\tmp\studio_inbox`
 
 ## Documentazione Essenziale
 - [SLA_MASTER_BIBLE.md](SLA_MASTER_BIBLE.md) | [ARCHITECTURE.md](ARCHITECTURE.md) | [ASSET_CATALOG.md](ASSET_CATALOG.md)

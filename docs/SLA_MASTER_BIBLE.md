@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T04:22:52Z` |
+| **Ultimo Build** | `2026-12-27T14:34:40Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
 | **Milestone Chiusa** | `Alpha 0.6.9` (`patch` · slot `10/10` · ultimo tag: `alpha-0.6.8`) |
 | **Prossima Milestone** | **`Alpha 0.7`** — Prossima milestone principale |
-| **HEAD `C:\SLA`** | `cb97736` (`main` · `DIRTY`) |
+| **HEAD `C:\SLA`** | `cb9c0e6` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -131,8 +131,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `cb97736` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
-- **Ultimo Commit:** `feat(tooling,siag,docs): Alpha 0.6.9 patch-only release policy, Drive refs sync, arena_material_`.
+- **Git `C:\SLA`:** commit `cb9c0e6` · branch `main` · tag `alpha-0.6.8` · stato `DIRTY`.
+- **Ultimo Commit:** `feat(release,world,bible): Alpha 0.7 Step 7A no-upload default policy, ArenaMaterialKitLoader PB`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -194,7 +194,7 @@
 | **`SIAG-Core-World-Architect`** | `https://github.com/Galax083/SIAG-Core-World-Architect` | `main` @ `c867604` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `moveset_balance.json`, `accessories_balance.json`, `utility_ai_profiles.json`, `BALANCE_DELTA.md` | `.json`, `.md` |
 | **`SLIAG-Audio-Lab`** | `https://github.com/Galax083/SLIAG-Audio-Lab` | `main` @ `e392646` | `CLEAN` | `override-data-bundle` | `sla_bundle_manifest.json`, `audio_mapping.json` | `.wav`, `.json`, `.md` |
 | **`SIAG-Scene-Analyzer`** | `https://github.com/Galax083/SIAG-Scene-Analyzer` | `main` @ `e05a071` | `CLEAN` | `read-only-visual-audit` | `sla_bundle_manifest.json`, `scene_audit_report.json`, `SCENE_FIX_BACKLOG.md` | `.json`, `.md` |
-| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `9425ec4` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
+| **`SIAG-3D-Asset-Forge`** | `https://github.com/Galax083/SIAG-3D-Asset-Forge` | `main` @ `a9a90be` | `CLEAN` | `3d-asset-forge` | `sla_bundle_manifest.json`, `asset_meta.json` | `.glb`, `.png`, `.json`, `.md` |
 
 ### 4.2 Contratto di Scambio Bundle & Estensioni Vietate
 - **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\SLA_Studio\`; politica permanente **NO-UPLOAD di default** per tutte le versioni (`Alpha X.Y` e `Alpha X.Y.Z`, tag/GitHub Release/build `.zip` solo con flag esplicito `--publish-release`).
@@ -239,12 +239,13 @@
 | `LEGACY_ARCHIVE` | `14` |
 
 ### 5.2 Riepilogo `DELTA_QUEUE.md` & Target SIAG
-- **Stato:** presente (`183` righe estratte).
-- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `113`, `Core-World`: `70`.
+- **Stato:** presente (`184` righe estratte).
+- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `113`, `Core-World`: `71`.
 | Voce Delta | Target SIAG | Stato |
 | :--- | :--- | :--- |
 | 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 | 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/📍 ARENA 0 | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
+| schermata iniziale.jpg | `Core-World` | `NEW (METADATA_ONLY)` |
 | SLA_MASTER_BIBLE | `Core-World` | `NEW (METADATA_ONLY)` |
 | TelegramUpdateConfig.txt | `Core-World` | `NEW (SKIPPED_BLOCKED)` |
 | ~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
@@ -254,7 +255,6 @@
 | ~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/F5FD7E | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 | ~ TOP SECRET BUNKER FILE (database personaggi)/07 Manuelito El Cabron [d | `3D-Asset-Forge` | `NEW (METADATA_ONLY)` |
 | 03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu | `3D-Asset-Forge` | `MODIFIED (METADATA_ONLY)` |
-| AI_SYNC_BRIDGE.md | `Core-World` | `MODIFIED (METADATA_ONLY)` |
 
 ### 5.3 Stato Fonti Locali Indicizzate
 | Sorgente | Presente | Note |
