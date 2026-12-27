@@ -58,6 +58,7 @@ func _make_particles(kind: String) -> GPUParticles3D:
 	p.one_shot = true
 	p.emitting = false
 	p.explosiveness = 0.95
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3.UP
 	pm.spread = 70.0

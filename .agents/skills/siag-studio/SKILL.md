@@ -39,5 +39,6 @@ Skill operativa per progettare, sincronizzare e importare asset/dati tramite i 5
 
 ## Regole Operative
 
+- **Standard SIAG Agent-First / Human-Oversight:** tutti i 5 moduli in `C:\SLA_Studio\` espongono CLI headless deterministica, exit code chiari, flag `--json`, log strutturati `.md` + `.json`, sono ospitati al 100% sotto `https://github.com/Galax083/<nome-repo>` e leggono/validano contro `docs/sla_master_bible.json` (incluso `hardware_budget`).
 - **SIAG-First:** prima di creare a mano asset 3D, armi, VFX/shader, bilanciamenti, audio o audit visivi in `C:\SLA`, passa dal modulo SIAG competente e importa tramite `tools/import_studio_bundle.py`.
-- **Commit Git separati:** mai mischiare commit tra `C:\SLA`, `C:\3DForge` (deprecated/read-only) e i 5 repo in `C:\SLA_Studio\`.
+- **Commit Git separati:** mai mischiare commit tra `C:\SLA` e i 5 repo in `C:\SLA_Studio\`.

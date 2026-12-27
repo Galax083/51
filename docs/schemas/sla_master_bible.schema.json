@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Galax083/51/docs/schemas/sla_master_bible.schema.json",
+  "title": "SLA Master Bible (Living Game Design & Version Bible)",
+  "description": "Schema canonico per docs/sla_master_bible.json di The Slaughter~out!? (Godot 4.8 Forward+ + ecosistema SIAG).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at",
+    "project",
+    "at_a_glance",
+    "hardware_budget",
+    "weapons_canonical",
+    "accessories_policy",
+    "release_policy",
+    "sections",
+    "canon_policies",
+    "creative_bible",
+    "technical_sla",
+    "siag_ecosystem",
+    "drive_delta_and_conflicts",
+    "source_presence"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 2
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 10
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "name",
+        "repo",
+        "engine",
+        "closed_milestone",
+        "next_milestone",
+        "version_state",
+        "sla_git"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "type": "string",
+          "const": "The Slaughter~out!?"
+        },
+        "repo": {
+          "type": "string",
+          "const": "Galax083/51"
+        },
+        "engine": {
+          "type": "string",
+          "minLength": 5
+        },
+        "closed_milestone": {
+          "type": "string",
+          "minLength": 3
+        },
+        "next_milestone": {
+          "type": "string",
+          "minLength": 3
+        },
+        "version_state": {
+          "type": "object",
+          "required": ["current_version", "current_label", "release_type", "cycle_slot", "next_milestone"],
+          "additionalProperties": true
+        },
+        "sla_git": {
+          "type": "object",
+          "required": ["branch", "commit", "last_tag", "status"],
+          "additionalProperties": true
+        }
+      }
+    },
+    "at_a_glance": {
+      "type": "object",
+      "required": ["current_state", "in_game_now", "refining_now", "next_step"],
+      "additionalProperties": false,
+      "properties": {
+        "current_state": { "type": "string", "minLength": 20 },
+        "in_game_now": { "type": "string", "minLength": 20 },
+        "refining_now": { "type": "string", "minLength": 20 },
+        "next_step": { "type": "string", "minLength": 20 }
+      }
+    },
+    "hardware_budget": {
+      "type": "object",
+      "required": [
+        "gpu_target",
+        "target_fps",
+        "max_draw_calls",
+        "max_vram_mib",
+        "texture_streaming_mb"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "gpu_target": {
+          "type": "string",
+          "const": "GTX 650 Ti BOOST 2 GB VRAM"
+        },
+        "target_fps": {
+          "type": "integer",
+          "const": 60
+        },
+        "max_draw_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 250
+        },
+        "max_vram_mib": {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 1600
+        },
+        "texture_streaming_mb": {
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 512
+        }
+      }
+    },
+    "weapons_canonical": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["weapon_id", "owner_fighter", "grip_socket", "holster_socket", "draw_mode", "tier"],
+        "additionalProperties": true,
+        "properties": {
+          "weapon_id": {
+            "type": "string",
+            "enum": [
+              "chainsaw_sawjer",
+              "bone_claws_awakened",
+              "goat_skull_totem"
+            ]
+          },
+          "owner_fighter": { "type": "string", "minLength": 2 },
+          "grip_socket": { "type": "string", "minLength": 4 },
+          "holster_socket": { "type": "string", "minLength": 4 },
+          "draw_mode": { "type": "string", "minLength": 4 },
+          "tier": { "type": "integer", "const": 2 }
+        }
+      }
+    },
+    "accessories_policy": {
+      "type": "string",
+      "const": "always_active_with_caps"
+    },
+    "release_policy": {
+      "type": "object",
+      "required": [
+        "local_patch_0xy",
+        "major_release_0x",
+        "local_step",
+        "credentials_source",
+        "drive_fetch"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "local_patch_0xy": {
+          "type": "object",
+          "required": [
+            "mode",
+            "git_push",
+            "git_tag",
+            "github_release",
+            "export_win",
+            "notify_discord_telegram",
+            "changelog_max_chars"
+          ],
+          "properties": {
+            "mode": { "type": "string", "const": "LOCAL_PATCH_0XY" },
+            "git_push": { "type": "boolean", "const": false },
+            "git_tag": { "type": "boolean", "const": false },
+            "github_release": { "type": "boolean", "const": false },
+            "export_win": { "type": "boolean", "const": false },
+            "notify_discord_telegram": { "type": "boolean", "const": true },
+            "changelog_max_chars": { "type": "integer", "const": 950 }
+          }
+        },
+        "major_release_0x": {
+          "type": "object",
+          "required": [
+            "mode",
+            "git_push",
+            "git_tag",
+            "github_release",
+            "export_win",
+            "notify_discord_telegram",
+            "sync_drive_bible",
+            "changelog_max_chars"
+          ],
+          "properties": {
+            "mode": { "type": "string", "const": "MAJOR_RELEASE_0X" },
+            "git_push": { "type": "boolean", "const": true },
+            "git_tag": { "type": "boolean", "const": true },
+            "github_release": { "type": "boolean", "const": true },
+            "export_win": { "type": "boolean", "const": true },
+            "notify_discord_telegram": { "type": "boolean", "const": true },
+            "sync_drive_bible": { "type": "boolean", "const": true },
+            "changelog_max_chars": { "type": "integer", "const": 2000 }
+          }
+        },
+        "local_step": {
+          "type": "object",
+          "required": [
+            "mode",
+            "git_push",
+            "git_tag",
+            "github_release",
+            "export_win",
+            "notify_discord_telegram"
+          ],
+          "properties": {
+            "mode": { "type": "string", "const": "LOCAL_STEP" },
+            "git_push": { "type": "boolean", "const": false },
+            "git_tag": { "type": "boolean", "const": false },
+            "github_release": { "type": "boolean", "const": false },
+            "export_win": { "type": "boolean", "const": false },
+            "notify_discord_telegram": { "type": "boolean", "const": false }
+          }
+        },
+        "credentials_source": {
+          "type": "string",
+          "minLength": 5
+        },
+        "drive_fetch": {
+          "type": "integer",
+          "const": 0
+        }
+      }
+    },
+    "sections": {
+      "type": "object",
+      "required": [
+        "1_visione_pilastri_antipilastri",
+        "2_roster_armi_accessori",
+        "3_arene_hub_atmosfera",
+        "4_combattimento_bilanciamento",
+        "5_roadmap_patch_locali",
+        "6_decision_log_cimitero",
+        "7_appendice_tecnica"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "1_visione_pilastri_antipilastri": { "type": "object", "required": ["title", "pillars", "anti_pillars"] },
+        "2_roster_armi_accessori": { "type": "object", "required": ["title", "fighters_count", "dummy_included", "weapons_count", "accessories_count", "accessories_policy"] },
+        "3_arene_hub_atmosfera": { "type": "object", "required": ["title", "arenas_count", "hub_scene", "atmosphere_themes"] },
+        "4_combattimento_bilanciamento": { "type": "object", "required": ["title", "hp_base", "moves_total", "ai_tiers", "tournament_slots"] },
+        "5_roadmap_patch_locali": { "type": "object", "required": ["title", "option", "milestones", "patch_cards"] },
+        "6_decision_log_cimitero": { "type": "object", "required": ["title", "decisions", "graveyard"] },
+        "7_appendice_tecnica": { "type": "object", "required": ["title", "hardware_budget", "protected_modules", "bundle_contracts"] }
+      }
+    },
+    "siag_ecosystem": {
+      "type": "object",
+      "required": ["studio_root", "repo_count", "sync_tool", "importer_tool", "repos"],
+      "additionalProperties": true,
+      "properties": {
+        "studio_root": { "type": "string", "minLength": 3 },
+        "repo_count": { "type": "integer", "const": 5 },
+        "sync_tool": { "type": "string", "minLength": 3 },
+        "importer_tool": { "type": "string", "minLength": 3 },
+        "repos": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["id", "url", "branch", "commit", "status", "scope"],
+            "additionalProperties": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "SIAG-Visual-Physics-Studio",
+                  "SIAG-Core-World-Architect",
+                  "SLIAG-Audio-Lab",
+                  "SIAG-Scene-Analyzer",
+                  "SIAG-3D-Asset-Forge"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https://github\\.com/Galax083/[^/]+$"
+              },
+              "branch": { "type": "string", "minLength": 1 },
+              "commit": { "type": "string", "minLength": 1 },
+              "status": { "type": "string", "minLength": 1 },
+              "scope": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "creative_bible": {
+      "type": "object",
+      "required": ["roster_count", "moves_total", "arenas_count", "accessories_count", "accessories_policy"],
+      "additionalProperties": true,
+      "properties": {
+        "roster_count": { "type": "integer", "const": 7 },
+        "moves_total": { "type": "integer", "const": 105 },
+        "arenas_count": { "type": "integer", "const": 10 },
+        "accessories_count": { "type": "integer", "const": 21 },
+        "accessories_policy": { "type": "string", "const": "always_active_with_caps" }
+      }
+    },
+    "technical_sla": {
+      "type": "object",
+      "required": ["engine", "hardware_budget", "autoloads", "runtime_paths", "counts", "qa"],
+      "additionalProperties": true
+    },
+    "canon_policies": {
+      "type": "object",
+      "required": ["pipeline_3d", "forbidden_pipelines", "import_tool", "drive_policy", "release_policy"],
+      "additionalProperties": true
+    },
+    "drive_delta_and_conflicts": {
+      "type": "object",
+      "required": ["drive_manifest", "delta_queue", "open_conflicts", "qa_gaps", "next_milestone"],
+      "additionalProperties": true
+    },
+    "source_presence": {
+      "type": "object"
+    }
+  }
+}

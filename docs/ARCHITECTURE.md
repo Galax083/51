@@ -6,7 +6,7 @@
 - **Versione progetto:** `Alpha 0.6.7` (`project.godot`)
 - **Risoluzione base:** `1280×720` (`canvas_items`, aspect `expand`)
 - **Convenzioni spaziali 3D:** `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`
-- **Pipeline 3D esclusiva:** `SIAG-3D-Asset-Forge` (`C:\SLA_Studio\SIAG-3D-Asset-Forge`) — normali OpenGL (`+Y` up), texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`), sidecar `asset_meta.json` / `weapon_spec.json` obbligatorio per ogni asset esportato (`C:\3DForge` è `DEPRECATED (freeze / read-only fallback)`).
+- **Pipeline 3D esclusiva:** `SIAG-3D-Asset-Forge` (`C:\SLA_Studio\SIAG-3D-Asset-Forge`) — normali OpenGL (`+Y` up), texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`), sidecar `asset_meta.json` / `weapon_spec.json` obbligatorio per ogni asset esportato. Restano attivi solo i **59 `.glb` di riserva** già presenti in `res://assets/models/`.
 
 ---
 
@@ -62,7 +62,7 @@
 - **Roster & Mosse:** 7 fighter × 15 mosse (`105` totali)
 - **Arene:** 10 arene (`ArenaBuilder`)
 - **Torneo & Modalità:** Torneo `4/8/12/16` (`TournamentBracket`), 2P locale
-- **Accessori:** 21 accessori (`StatModifier`)
+- **Accessori:** 21 accessori sempre attivi (zero toggle ON/OFF), cap anti-accumulo in `StatModifier.gd` e migrazione salvataggio v3 non distruttiva.
 - **IA:** Utility AI (`FighterUtilityAI`)
 - **Persistenza:** salvataggio v3 atomico (`GameState.gd`)
 - **Onboarding & Routing:** `IdMeTerminalOverlay.gd`, `HubSceneRouter.gd`
@@ -93,9 +93,9 @@
 
 ## 6. Ecosistema `C:\SLA_Studio\` & Bridge (`Alpha 0.6.1`–`Alpha 0.6.4`)
 
-- **5 repo esterni separati in `C:\SLA_Studio\`** (mai annidati in `C:\SLA`, `5/5` scrivibili): `SIAG-Visual-Physics-Studio` (migrato su `Galax083/SIAG-Visual-Physics-Studio`, `upstream-legacy` preservato), `SIAG-Core-World-Architect`, `SLIAG-Audio-Lab`, **`SIAG-Scene-Analyzer`** (`e05a071`, `scope: "read-only-visual-audit"`) e **`SIAG-3D-Asset-Forge`** (`C:\SLA_Studio\SIAG-3D-Asset-Forge`, `scope: "3d-asset-forge"`, unico autorizzato a `.glb` + PBR + `asset_meta.json` / `weapon_spec.json` via `tools/import_studio_bundle.py`), gestiti tramite `tools/studio_sync.py` + `tools/studio_repos.json` (`5/5 [OK]`). **`C:\3DForge`** è **`DEPRECATED (freeze / read-only fallback)`** fino alla sostituzione completa degli asset legacy.
+- **5 repo esterni separati in `C:\SLA_Studio\`** (mai annidati in `C:\SLA`, `5/5` scrivibili): `SIAG-Visual-Physics-Studio` (migrato su `Galax083/SIAG-Visual-Physics-Studio`, `upstream-legacy` preservato), `SIAG-Core-World-Architect`, `SLIAG-Audio-Lab`, **`SIAG-Scene-Analyzer`** (`e05a071`, `scope: "read-only-visual-audit"`, lettura `hardware_budget` da `sla_master_bible.json`) e **`SIAG-3D-Asset-Forge`** (`C:\SLA_Studio\SIAG-3D-Asset-Forge`, `scope: "3d-asset-forge"`, unico autorizzato a `.glb` + PBR + `asset_meta.json` / `weapon_spec.json` via `tools/import_studio_bundle.py`), gestiti tramite `tools/studio_sync.py` + `tools/studio_repos.json` (`5/5 [OK]`). Restano solo i **59 `.glb` di riserva** in `res://assets/models/` finché non sostituiti da asset `SIAG-3D-Asset-Forge` approvati.
 - **Drive Full Mirror & Delta Analyzer (`Alpha 0.6.4`):** `tools/drive_sync_analyzer.py` (`tmp/drive_mirror/` con `.gdignore`, `docs/drive_manifest.json`, `docs/DRIVE_KNOWLEDGE_AUDIT.md`, blocco file `BLOCKED`).
-- **Master Bible vivente (`Alpha 0.6.4`):** `tools/build_master_bible.py` → `docs/SLA_MASTER_BIBLE.md` + `docs/sla_master_bible.json`, con sync Drive agganciato a `tools/release_sync.py`.
+- **Living Game Design & Version Bible (`Alpha 0.7 — Step 7A.4`):** `tools/build_master_bible.py` → `docs/SLA_MASTER_BIBLE.md` (7 sezioni) + `docs/sla_master_bible.json` validato da `docs/schemas/sla_master_bible.schema.json`. Politica release in `tools/release_sync.py`: patch `0.X.Y` / step intermedi (`--local-step`) solo locali (`< 950` car., NO push/tag/Release) vs principali `0.X` complete (`<= 2.000` car.).
 - **Customizations SIAG-First (`Alpha 0.6.4`):** `GEMINI.md` rimosso e fuso in `AGENTS.md`, `.agents/rules/godot-48.md`, skill `gemini-sync` aggiornata e `.agents/skills/siag-studio/SKILL.md`.
 - **Visual Capture Pipeline (`Alpha 0.6.2`):** `tools/run_live_qa.py --suite scene-capture` → `tmp/scene_captures/sla_scene_capture.zip` (`capture_index.json` + PNG `1280×720` / `1920×1080` / `1920×1200`) → `SIAG-Scene-Analyzer` → `tools/import_studio_bundle.py` (profilo `read-only-visual-audit` verso `tmp/studio_audits/`, mai in `res://`).
 - **Pipeline Media Veo (`Alpha 0.6.3`):** `tools/inspect_video_loop.py` valida e converte in `.ogv` Theora muto (`640×360@24fps`, `res://assets/video/monitors/*.ogv`) → `DiegeticVideoMonitor.tscn` su Hub 3D, Top Secret Bunker File e Antico Torneo Shadow Slug.
@@ -122,3 +122,13 @@
 - **Pipeline Dual-Mode (Stylized PBR 2K):** `SIAG-3D-Asset-Forge` (`https://github.com/Galax083/SIAG-3D-Asset-Forge`, commit `e5d703b`) produce asset 2K con texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`) e normal map OpenGL (`+Y` up), importati tramite `tools/import_studio_bundle.py`.
 - **Switch prioritario non distruttivo:** risoluzione automatica `res://assets/studio_3d/` → fallback `res://assets/models/` senza rimuovere gli asset legacy ancora referenziati.
 - **Bridge `Skeleton3D`:** sincronizzazione proxy `Skeleton3D` e socket standard tra `CharacterModelBuilder.gd` e `WeaponActor.gd`.
+
+---
+
+## 9. Budget Prestazioni GTX 650 Ti BOOST 2 GB VRAM (`Alpha 0.7 — Step 7A.4`)
+
+- **`project.godot`:** compressione texture `BPTC/S3TC`, Texture Streaming `448 MB`, `MSAA OFF`.
+- **`RenderPipeline2026.gd`:** `SHADOW_ORTHOGONAL` sui preset Low/Medium (`<= 1` luce con ombre sulle arene).
+- **Batching & Merge:** merge statico in `LibraryPrefab` e batching `MultiMeshInstance3D` in `ArenaBuilder` / `SlugBunkerHub`.
+- **`SubViewport`:** modalità `UPDATE_WHEN_VISIBLE` / `UPDATE_DISABLED` per eliminare render off-screen superflui.
+- **Risultato:** draw call `<= 250` su tutte le scene (`hub_3d` 186, `arena_01` 215, `owl_cave` 206, `training/monastero` 237, `dossier` 214–222), frametime steady-state 48–56 ms.

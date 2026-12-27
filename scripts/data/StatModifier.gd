@@ -4,6 +4,24 @@ extends Resource
 ## Modificatore dati per tradurre bonus/malus dal Database personaggi e dall'Armadio
 ## (es. malus stamina di Nastysean mappato sul cooldown L1/Dash, Trilly +15% Vel, Goccia di Mare +7% SP/JP).
 
+const MAX_EQUIPPED_ACCESSORIES: int = 3
+const MIN_MOVE_SPEED_MULT: float = 0.80
+const MAX_MOVE_SPEED_MULT: float = 1.25
+const MIN_ATK_MULT: float = 0.80
+const MAX_ATK_MULT: float = 1.25
+const MIN_DEF_MULT: float = 0.80
+const MAX_DEF_MULT: float = 1.25
+const MIN_SP_GAIN_MULT: float = 0.80
+const MAX_SP_GAIN_MULT: float = 1.25
+const MIN_JP_GAIN_MULT: float = 0.80
+const MAX_JP_GAIN_MULT: float = 1.25
+const MIN_SUB_COOLDOWN_MULT: float = 0.75
+const MAX_SUB_COOLDOWN_MULT: float = 1.35
+const MIN_DASH_COOLDOWN_MULT: float = 0.75
+const MAX_DASH_COOLDOWN_MULT: float = 1.35
+const MIN_TRANSFORM_DRAIN_MULT: float = 0.75
+const MAX_TRANSFORM_DRAIN_MULT: float = 1.25
+
 @export var modifier_id: String = ""
 @export var label: String = ""
 @export var source: String = "database"
@@ -34,14 +52,14 @@ static func compose(mods: Array[StatModifier]) -> StatModifier:
 		out.transform_drain_mult *= m.transform_drain_mult
 		if not m.label.is_empty():
 			labels.append(m.label)
-	out.move_speed_mult = clampf(out.move_speed_mult, 0.4, 2.5)
-	out.atk_mult = clampf(out.atk_mult, 0.4, 2.5)
-	out.def_mult = clampf(out.def_mult, 0.4, 2.5)
-	out.sp_gain_mult = clampf(out.sp_gain_mult, 0.4, 2.5)
-	out.jp_gain_mult = clampf(out.jp_gain_mult, 0.4, 2.5)
-	out.sub_cooldown_mult = clampf(out.sub_cooldown_mult, 0.4, 2.5)
-	out.dash_cooldown_mult = clampf(out.dash_cooldown_mult, 0.4, 2.5)
-	out.transform_drain_mult = clampf(out.transform_drain_mult, 0.4, 2.5)
+	out.move_speed_mult = clampf(out.move_speed_mult, MIN_MOVE_SPEED_MULT, MAX_MOVE_SPEED_MULT)
+	out.atk_mult = clampf(out.atk_mult, MIN_ATK_MULT, MAX_ATK_MULT)
+	out.def_mult = clampf(out.def_mult, MIN_DEF_MULT, MAX_DEF_MULT)
+	out.sp_gain_mult = clampf(out.sp_gain_mult, MIN_SP_GAIN_MULT, MAX_SP_GAIN_MULT)
+	out.jp_gain_mult = clampf(out.jp_gain_mult, MIN_JP_GAIN_MULT, MAX_JP_GAIN_MULT)
+	out.sub_cooldown_mult = clampf(out.sub_cooldown_mult, MIN_SUB_COOLDOWN_MULT, MAX_SUB_COOLDOWN_MULT)
+	out.dash_cooldown_mult = clampf(out.dash_cooldown_mult, MIN_DASH_COOLDOWN_MULT, MAX_DASH_COOLDOWN_MULT)
+	out.transform_drain_mult = clampf(out.transform_drain_mult, MIN_TRANSFORM_DRAIN_MULT, MAX_TRANSFORM_DRAIN_MULT)
 	out.label = " • ".join(labels)
 	return out
 

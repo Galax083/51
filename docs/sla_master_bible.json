@@ -1,20 +1,20 @@
 {
-  "schema_version": 1,
-  "generated_at": "2026-12-27T16:29:04Z",
+  "schema_version": 2,
+  "generated_at": "2026-12-27T18:39:00Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
     "engine": "Godot 4.8 Forward+",
-    "closed_milestone": "Alpha 0.6.9",
-    "next_milestone": "Alpha 0.7",
+    "closed_milestone": "Beta 1.1",
+    "next_milestone": "Beta 1.1.1",
     "version_state": {
-      "current_version": "0.6.9",
-      "current_label": "Alpha 0.6.9",
-      "release_type": "patch",
-      "cycle_slot": "10/10",
-      "source": "version_state.json",
+      "current_version": "1.1",
+      "current_label": "Beta 1.1",
+      "release_type": "major",
+      "cycle_slot": "1/10",
+      "source": "git_tag",
       "updated_at": "2026-12-27",
-      "next_milestone": "Alpha 0.7"
+      "next_milestone": "Beta 1.1.1"
     },
     "handoff_next_milestone": "Alpha 0.7",
     "sla_git": {
@@ -22,17 +22,356 @@
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "9063bd6",
-      "last_tag": "alpha-0.6.8",
-      "last_subject": "docs(handoff,bible): Alpha 0.7 Step 7A.2 Auto-Forge Zero-Cost & pilot #1 status (NO-UPLOAD)",
+      "commit": "0b3047f",
+      "last_tag": "beta-1.01",
+      "last_subject": "feat(tooling,qa,bible): Alpha 0.7 Step 7A.3 off-Drive Discord/Telegram .env.local, scene-capture manifest, SCENE_AUDIT_LOG importer & Master Bible sync (NO-UPLOAD)",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
+    }
+  },
+  "at_a_glance": {
+    "current_state": "Siamo appena entrati nel ciclo Beta 1.1.1, dopo aver chiuso Beta 1.1. Il cuore del gioco e' gia' giocabile dall'inizio alla fine: puoi entrare nel bunker, esplorare i fascicoli, affrontare incontri singoli, tornei e la stanza d'allenamento.",
+    "in_game_now": "Nel gioco trovi sette lottatori con identita' visiva ben distinta e il manichino da allenamento, centocinque mosse complessive, dieci arene gia' costruite, ventuno accessori sempre attivi con limiti di equilibrio, un torneo fino a sedici partecipanti e sfide in locale anche in due giocatori.",
+    "refining_now": "Stiamo rendendo il gioco fluido e reattivo anche su computer piu' datati, rifinendo i modelli dei personaggi con la nuova fabbrica grafica interna, portando i filmati sui monitor del bunker e adottando una guida piu' chiara per chiunque voglia seguire i progressi.",
+    "next_step": "Il passo successivo consiste nel tagliare le chiamate grafiche superflue nelle arene e nell'allenamento, riprendere la produzione del pilota Sonny Sawjer con la sua motosega e pubblicare aggiornamenti locali leggibili prima del grande pacchetto completo dedicato a questa fase."
+  },
+  "hardware_budget": {
+    "gpu_target": "GTX 650 Ti BOOST 2 GB VRAM",
+    "target_fps": 60,
+    "max_draw_calls": 250,
+    "max_vram_mib": 1600,
+    "texture_streaming_mb": 512
+  },
+  "weapons_canonical": [
+    {
+      "weapon_id": "chainsaw_sawjer",
+      "label": "Motosega di Sawjer",
+      "owner_fighter": "sonny_sawjer",
+      "grip_socket": "Socket_Hand_R",
+      "holster_socket": "Socket_Back",
+      "draw_mode": "always_held",
+      "tier": 2
     },
-    "legacy_3dforge": {
-      "path": "C:\\3DForge",
-      "commit": "d32d475",
-      "branch": "main",
-      "status": "DEPRECATED (freeze / read-only fallback)"
+    {
+      "weapon_id": "bone_claws_awakened",
+      "label": "Artigli d'Osso Risvegliati",
+      "owner_fighter": "sansqlv_awakened",
+      "grip_socket": "Socket_Hand_R",
+      "holster_socket": "Socket_Back",
+      "draw_mode": "always_held",
+      "tier": 2
+    },
+    {
+      "weapon_id": "goat_skull_totem",
+      "label": "Totem Teschio di Capra",
+      "owner_fighter": "manuelito",
+      "grip_socket": "Socket_Hand_R",
+      "holster_socket": "Socket_Hip_L",
+      "draw_mode": "draw_on_attack",
+      "tier": 2
+    }
+  ],
+  "accessories_policy": "always_active_with_caps",
+  "release_policy": {
+    "local_patch_0xy": {
+      "mode": "LOCAL_PATCH_0XY",
+      "git_push": false,
+      "git_tag": false,
+      "github_release": false,
+      "export_win": false,
+      "notify_discord_telegram": true,
+      "changelog_max_chars": 950,
+      "summary": "Patch 0.X.Y solo locali: verifica locale, sync Bibbia/ponte, changelog umano < 950 car. su Discord/Telegram."
+    },
+    "major_release_0x": {
+      "mode": "MAJOR_RELEASE_0X",
+      "git_push": true,
+      "git_tag": true,
+      "github_release": true,
+      "export_win": true,
+      "notify_discord_telegram": true,
+      "sync_drive_bible": true,
+      "changelog_max_chars": 2000,
+      "summary": "Release principali 0.X: push main, tag annotato alpha-0.X/beta-1.0, GitHub Release, export Windows .zip, sync Drive e changelog <= 2.000 car."
+    },
+    "local_step": {
+      "mode": "LOCAL_STEP",
+      "git_push": false,
+      "git_tag": false,
+      "github_release": false,
+      "export_win": false,
+      "notify_discord_telegram": false,
+      "summary": "Step intermedi locali (es. 7A.4): nessun push, tag, Release, export o annuncio esterno."
+    },
+    "credentials_source": "C:\\SLA\\.env.local",
+    "drive_fetch": 0
+  },
+  "sections": {
+    "1_visione_pilastri_antipilastri": {
+      "title": "1. Visione, Pilastri e Anti-Pilastri",
+      "pillars": [
+        "Picchiaduro d'atmosfera sporca e investigativa: il giocatore e' un analista dentro un bunker sospeso nel vuoto.",
+        "Identita' visiva netta e leggibile: streetwear scuro, fascicoli consumati e terminali verdi a fosforo.",
+        "Combattimento diretto ma leggibile: risorse chiare, difese reattive e zero sovraccarico numerico.",
+        "Scorrevolezza garantita anche su schede video storiche grazie a limiti hardware severi."
+      ],
+      "anti_pillars": [
+        "Niente barre superflue o effetti caotici che nascondono la lettura degli attacchi.",
+        "Niente menu complicati con interruttori di attivazione per ogni singolo accessorio.",
+        "Niente strumenti esterni obsoleti o asset artigianali fuori dalla catena di produzione ufficiale.",
+        "Niente riscritture distruttive di scene, impostazioni o moduli stabili senza un motivo preciso."
+      ]
+    },
+    "2_roster_armi_accessori": {
+      "title": "2. Roster, Armi e Accessori",
+      "fighters_count": 7,
+      "dummy_included": true,
+      "dummy_id": "mokujin_stage2",
+      "weapons_count": 3,
+      "weapons": [
+        {
+          "weapon_id": "chainsaw_sawjer",
+          "label": "Motosega di Sawjer",
+          "owner_fighter": "sonny_sawjer",
+          "grip_socket": "Socket_Hand_R",
+          "holster_socket": "Socket_Back",
+          "draw_mode": "always_held",
+          "tier": 2
+        },
+        {
+          "weapon_id": "bone_claws_awakened",
+          "label": "Artigli d'Osso Risvegliati",
+          "owner_fighter": "sansqlv_awakened",
+          "grip_socket": "Socket_Hand_R",
+          "holster_socket": "Socket_Back",
+          "draw_mode": "always_held",
+          "tier": 2
+        },
+        {
+          "weapon_id": "goat_skull_totem",
+          "label": "Totem Teschio di Capra",
+          "owner_fighter": "manuelito",
+          "grip_socket": "Socket_Hand_R",
+          "holster_socket": "Socket_Hip_L",
+          "draw_mode": "draw_on_attack",
+          "tier": 2
+        }
+      ],
+      "accessories_count": 21,
+      "accessories_policy": "always_active_with_caps"
+    },
+    "3_arene_hub_atmosfera": {
+      "title": "3. Arene, Hub 3D e Atmosfera",
+      "arenas_count": 10,
+      "arenas": [
+        "parcheggio_slug",
+        "sala_attesa",
+        "owl_cave_arena",
+        "ny_piazza_centrale",
+        "ny_madonnina",
+        "silence_forest",
+        "ny_cimitero",
+        "arena_08_slot",
+        "arena_09_slot",
+        "arena_10_slot"
+      ],
+      "hub_scene": "SlugBunkerHub.tscn",
+      "hub_portals": 12,
+      "atmosphere_themes": [
+        "Dreamcore / Twin Peaks",
+        "Bureau Dossier CLASSIFIED",
+        "CRT Phosphor Terminal / Dark Glass Industrial"
+      ]
+    },
+    "4_combattimento_bilanciamento": {
+      "title": "4. Regole di Combattimento e Bilanciamento",
+      "hp_base": 1000,
+      "sp_range": [
+        0,
+        100
+      ],
+      "jp_range": [
+        0,
+        100
+      ],
+      "fp_enabled": false,
+      "moves_total": 105,
+      "moves_per_fighter": 15,
+      "ai_tiers": [
+        "easy",
+        "normal",
+        "hard",
+        "master"
+      ],
+      "tournament_slots": [
+        4,
+        8,
+        12,
+        16
+      ],
+      "accessories_policy": "always_active_with_caps"
+    },
+    "5_roadmap_patch_locali": {
+      "title": "5. Roadmap & Registro Schede Patch Locali",
+      "option": "Opzione A",
+      "milestones": [
+        {
+          "milestone": "Alpha 0.7",
+          "focus": "Fabbrica 3D canonica, budget prestazionale su hardware datato, Bibbia vivente e politica release 0.X/0.X.Y."
+        },
+        {
+          "milestone": "Alpha 0.8",
+          "focus": "Completamento modelli 2K approvati, armi separate rifinite, arene PBR 2K e loop video diegetici sui monitor."
+        },
+        {
+          "milestone": "Alpha 0.9",
+          "focus": "Bilanciamento finale 105 mosse e 21 accessori con cap, hot-reload dati, pool VFX/decal e polish audio."
+        },
+        {
+          "milestone": "Beta 1.0",
+          "focus": "Feature freeze, rifinitura responsive 16:9/16:10/21:9, QA E2E completa e prima build pubblica stabile."
+        },
+        {
+          "milestone": "Post-Beta 1.1+",
+          "focus": "Replay, nuovi contenuti narrativi nei varchi oggi sigillati, modalità extra e supporto post-lancio."
+        }
+      ],
+      "patch_cards": [
+        {
+          "slot": "0.7.1",
+          "priority": "P0",
+          "scope": "Ottimizzazione draw call e frame pacing arena/training/preview 3D (target 60 FPS / <= 250 draw call).",
+          "status": "pianificata"
+        },
+        {
+          "slot": "0.7.2",
+          "priority": "P0",
+          "scope": "Rilancio pilota Sonny Sawjer + motosega texturizzati e validazione visiva utente.",
+          "status": "in attesa quota"
+        },
+        {
+          "slot": "0.7.3",
+          "priority": "P1",
+          "scope": "Import batch monitor diegetici video .ogv al posto del fallback Dark Glass.",
+          "status": "pianificata"
+        },
+        {
+          "slot": "0.7.4",
+          "priority": "P1",
+          "scope": "Accessori sempre attivi con cap anti-accumulo e verifica equilibrio in torneo/training.",
+          "status": "pianificata"
+        },
+        {
+          "slot": "0.7.5",
+          "priority": "P1",
+          "scope": "Assegnazione dispositivi 2P locale e pausa automatica su disconnessione gamepad.",
+          "status": "pianificata"
+        },
+        {
+          "slot": "0.7.6",
+          "priority": "P2",
+          "scope": "Polish leggibilità UI su 1280x720, 1920x1080 e 1920x1200.",
+          "status": "pianificata"
+        },
+        {
+          "slot": "0.7.7",
+          "priority": "P2",
+          "scope": "Rifinitura audio dinamico e volumi su 5 bus.",
+          "status": "pianificata"
+        },
+        {
+          "slot": "0.7.8",
+          "priority": "P2",
+          "scope": "Audit visivo completo di chiusura ciclo e pulizia warning minori.",
+          "status": "pianificata"
+        },
+        {
+          "slot": "0.7.9",
+          "priority": "P1",
+          "scope": "Congelamento finale patch e preparazione rilascio principale Alpha 0.8.",
+          "status": "pianificata"
+        }
+      ]
+    },
+    "6_decision_log_cimitero": {
+      "title": "6. Registro delle Decisioni & Cimitero delle Idee Scartate",
+      "decisions": [
+        {
+          "id": "DEC-01",
+          "topic": "Bibbia Vivente",
+          "choice": "7 sezioni canoniche + apertura umana + validazione schema automatica."
+        },
+        {
+          "id": "DEC-02",
+          "topic": "Accessori",
+          "choice": "Tutti e 21 sempre attivi senza toggle ON/OFF, governati da cap anti-accumulo."
+        },
+        {
+          "id": "DEC-03",
+          "topic": "Release 0.X.Y vs 0.X",
+          "choice": "Patch 0.X.Y solo locali (changelog < 950 car.); release 0.X complete (changelog <= 2.000 car.)."
+        },
+        {
+          "id": "DEC-04",
+          "topic": "Segreti release",
+          "choice": "Credenziali Discord/Telegram esclusivamente in C:\\SLA\\.env.local (DRIVE_FETCH=0)."
+        },
+        {
+          "id": "DEC-05",
+          "topic": "Budget hardware",
+          "choice": "Target fisso GTX 650 Ti BOOST 2 GB VRAM: 60 FPS, max 250 draw call, 1600 MiB VRAM, 512 MB streaming."
+        }
+      ],
+      "graveyard": [
+        "Vecchio generatore 3D esterno rimosso definitivamente dal disco locale (i 59 modelli in res://assets/models/ restano come sola riserva).",
+        "Blender legacy e script di generazione mesh esterni fuori dalla pipeline ufficiale.",
+        "Interruttori ON/OFF manuali sui 21 accessori.",
+        "Vecchi documenti di progetto v1.1-v1.11 (Beta 1.01), archivi zip nella coda di anteprima e cartella di smaltimento.",
+        "Barra finale FP disabilitata e varchi narrativi ancora sigillati fino alle milestone dedicate."
+      ]
+    },
+    "7_appendice_tecnica": {
+      "title": "7. Appendice Tecnica (per l'AI)",
+      "hardware_budget": {
+        "gpu_target": "GTX 650 Ti BOOST 2 GB VRAM",
+        "target_fps": 60,
+        "max_draw_calls": 250,
+        "max_vram_mib": 1600,
+        "texture_streaming_mb": 512
+      },
+      "protected_modules": [
+        "FighterActor",
+        "FighterSimulation",
+        "CombatDatabase",
+        "FighterUtilityAI",
+        "TournamentBracket",
+        "ArenaBuilder",
+        "GameState",
+        "IdMeTerminalOverlay",
+        "HubSceneRouter",
+        "EventBus",
+        "TimeScaleManager",
+        "PerfLogger",
+        "DevOverlay"
+      ],
+      "bundle_contracts": {
+        "manifest": "sla_bundle_manifest.json",
+        "importer": "tools/import_studio_bundle.py",
+        "sync": "tools/studio_sync.py",
+        "coords": "Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)",
+        "sockets": [
+          "Socket_Hand_R",
+          "Socket_Hand_L",
+          "Socket_Back",
+          "Socket_Hip_R",
+          "Socket_Hip_L"
+        ],
+        "vfx_markers": [
+          "VFX_Base",
+          "VFX_Tip"
+        ],
+        "pbr": "Normal OpenGL (+Y up), ORM impacchettate (R=AO, G=Roughness, B=Metallic)"
+      }
     }
   },
   "source_presence": {
@@ -47,11 +386,11 @@
     "docs/DRIVE_KNOWLEDGE_AUDIT.md": true,
     "tmp/drive_mirror/DELTA_QUEUE.md": true,
     "tools/studio_repos.json": true,
-    "data/studio_overrides/weapons_catalog.json": true
+    "data/studio_overrides/weapons_catalog.json": true,
+    "docs/schemas/sla_master_bible.schema.json": true
   },
   "canon_policies": {
     "pipeline_3d": "SIAG-3D-Asset-Forge (unico autorizzato a .glb/PBR/ORM)",
-    "legacy_3dforge": "DEPRECATED (freeze / read-only fallback)",
     "forbidden_pipelines": [
       "Blender legacy",
       "build_characters_blender.py",
@@ -64,18 +403,52 @@
       "mode": "readonly",
       "root_id": "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X",
       "preview_id": "1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB",
-      "runtime_secrets_location": "C:\\SLA\\.env.local (off-Drive; UrlDiscordUpdate.txt & TelegramUpdateConfig.txt eliminati da Drive)",
+      "runtime_secrets_location": "C:\\SLA\\.env.local (off-Drive; DRIVE_FETCH=0)",
       "write_exceptions": {
         "AI_SYNC_BRIDGE": "1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig",
         "SLA_MASTER_BIBLE": "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
       }
     },
-    "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; Politica permanente NO-UPLOAD di default per tutte le versioni (Alpha X.Y e Alpha X.Y.Z): MODE=NO_UPLOAD_DEFAULT (check, git push, Master Bible, Discord/Telegram senza link download; NO tag Git, NO GitHub Release, NO build/zip/CI). Tag Git, GitHub Release ed export/CI Windows .zip abilitati SOLO tramite flag esplicito --publish-release.",
-    "versioning_rule": "10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1).",
-    "local_siag_mode": "Sviluppo 100% locale SIAG: asset/dati nascono in C:\\SLA_Studio\\ e entrano via import_studio_bundle.py; fighter visual_approved=true ammettono solo source_pipeline in {cloud_api, free_bridge}."
+    "release_policy": {
+      "local_patch_0xy": {
+        "mode": "LOCAL_PATCH_0XY",
+        "git_push": false,
+        "git_tag": false,
+        "github_release": false,
+        "export_win": false,
+        "notify_discord_telegram": true,
+        "changelog_max_chars": 950,
+        "summary": "Patch 0.X.Y solo locali: verifica locale, sync Bibbia/ponte, changelog umano < 950 car. su Discord/Telegram."
+      },
+      "major_release_0x": {
+        "mode": "MAJOR_RELEASE_0X",
+        "git_push": true,
+        "git_tag": true,
+        "github_release": true,
+        "export_win": true,
+        "notify_discord_telegram": true,
+        "sync_drive_bible": true,
+        "changelog_max_chars": 2000,
+        "summary": "Release principali 0.X: push main, tag annotato alpha-0.X/beta-1.0, GitHub Release, export Windows .zip, sync Drive e changelog <= 2.000 car."
+      },
+      "local_step": {
+        "mode": "LOCAL_STEP",
+        "git_push": false,
+        "git_tag": false,
+        "github_release": false,
+        "export_win": false,
+        "notify_discord_telegram": false,
+        "summary": "Step intermedi locali (es. 7A.4): nessun push, tag, Release, export o annuncio esterno."
+      },
+      "credentials_source": "C:\\SLA\\.env.local",
+      "drive_fetch": 0
+    },
+    "versioning_rule": "Patch locali 0.X.Y (solo verifica/Bibbia/changelog < 950 car.) vs Release principali 0.X (push, tag annotato, Release, export .zip, sync Drive, changelog <= 2.000 car.).",
+    "local_siag_mode": "Sviluppo 100% locale SIAG: asset/dati nascono in C:\\SLA_Studio\\ ed entrano via import_studio_bundle.py; fighter visual_approved=true ammettono solo source_pipeline in {cloud_api, free_bridge}."
   },
   "creative_bible": {
     "roster_count": 7,
+    "dummy_included": true,
     "moves_total": 105,
     "moves_per_fighter": 15,
     "arenas_count": 10,
@@ -92,6 +465,36 @@
       "arena_10_slot"
     ],
     "accessories_count": 21,
+    "accessories_policy": "always_active_with_caps",
+    "weapons_canonical": [
+      {
+        "weapon_id": "chainsaw_sawjer",
+        "label": "Motosega di Sawjer",
+        "owner_fighter": "sonny_sawjer",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Back",
+        "draw_mode": "always_held",
+        "tier": 2
+      },
+      {
+        "weapon_id": "bone_claws_awakened",
+        "label": "Artigli d'Osso Risvegliati",
+        "owner_fighter": "sansqlv_awakened",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Back",
+        "draw_mode": "always_held",
+        "tier": 2
+      },
+      {
+        "weapon_id": "goat_skull_totem",
+        "label": "Totem Teschio di Capra",
+        "owner_fighter": "manuelito",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Hip_L",
+        "draw_mode": "draw_on_attack",
+        "tier": 2
+      }
+    ],
     "style_3d": {
       "label": "2026 Stylized PBR 2K Streetwear",
       "fighter_tris_range": [
@@ -412,6 +815,13 @@
   "technical_sla": {
     "engine": "Godot 4.8 (Forward Plus, PBR)",
     "base_resolution": "1280x720",
+    "hardware_budget": {
+      "gpu_target": "GTX 650 Ti BOOST 2 GB VRAM",
+      "target_fps": 60,
+      "max_draw_calls": 250,
+      "max_vram_mib": 1600,
+      "texture_streaming_mb": 512
+    },
     "coords": "Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)",
     "autoloads": [
       "EventBus",
@@ -431,11 +841,11 @@
       "studio_overrides": "res://data/studio_overrides/",
       "weapons_catalog": "res://data/studio_overrides/weapons_catalog.json",
       "video_monitors": "res://assets/video/monitors/",
-      "legacy_models": "res://assets/models/"
+      "fallback_models": "res://assets/models/"
     },
     "counts": {
-      "legacy_glb": 59,
-      "legacy_blueprints": 21,
+      "fallback_glb": 59,
+      "fallback_blueprints": 21,
       "studio_3d_glb": 10,
       "veo_ogv_monitors": 0,
       "fighter_tres": 7
@@ -461,7 +871,7 @@
       },
       "known_gaps": [
         "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
-        "Migrazione dei restanti asset `.glb` legacy da `C:\\3DForge` a `SIAG-3D-Asset-Forge`.",
+        "Sostituzione dei 59 `.glb` di riserva in `res://assets/models/` con asset `SIAG-3D-Asset-Forge` approvati (`visual_approved: true`).",
         "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
       ]
     }
@@ -582,7 +992,7 @@
         "origin_url": "https://github.com/Galax083/SIAG-Scene-Analyzer.git",
         "folder": "SIAG-Scene-Analyzer",
         "branch": "main",
-        "commit": "c26369b",
+        "commit": "a324904",
         "status": "CLEAN",
         "scope": "read-only-visual-audit",
         "expected_outputs": [
@@ -615,7 +1025,7 @@
         "origin_url": "https://github.com/Galax083/SIAG-3D-Asset-Forge.git",
         "folder": "SIAG-3D-Asset-Forge",
         "branch": "main",
-        "commit": "d028da3",
+        "commit": "7f0cb36",
         "status": "CLEAN",
         "scope": "3d-asset-forge",
         "expected_outputs": [
@@ -665,106 +1075,106 @@
           "status": "NEW (METADATA_ONLY)"
         },
         {
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/Arena Slu",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
           "item": "03 Antico Torneo ShadowSlug/~ location/Arena 02: Whaiting room/📍 ARENA 0",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "Copia di SLA_MASTER_BIBLE",
-          "target_siag": "Core-World",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 03: Sparkwood (esterna)/Are",
+          "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "schermata iniziale.jpg",
-          "target_siag": "Core-World",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 03: Sparkwood (esterna)/Are",
+          "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "SLA_MASTER_BIBLE",
-          "target_siag": "Core-World",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 03: Sparkwood (esterna)/Are",
+          "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "TelegramUpdateConfig.txt",
-          "target_siag": "Core-World",
-          "status": "NEW (SKIPPED_BLOCKED)"
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 03: Sparkwood (esterna)/📍 A",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "UrlDiscordUpdate.txt",
-          "target_siag": "Core-World",
-          "status": "NEW (SKIPPED_BLOCKED)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/01 Nastysean [database]/M",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 05: (Sala d’attesa)",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (FOLDER)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database",
-          "target_siag": "3D-Asset-Forge",
-          "status": "NEW (FOLDER)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/02 Sonny Sawjer [database",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 05: (Sala d’attesa)/Arena 0",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/Mod",
-          "target_siag": "3D-Asset-Forge",
-          "status": "NEW (FOLDER)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/03 SansQlv [database]/Mod",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 05: (Sala d’attesa)/Arena 0",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/04 SansQlv (risvegliato) ",
-          "target_siag": "3D-Asset-Forge",
-          "status": "NEW (FOLDER)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/04 SansQlv (risvegliato) ",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 05: (Sala d’attesa)/Arena 0",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/05 Aledez [database]/Mode",
-          "target_siag": "3D-Asset-Forge",
-          "status": "NEW (FOLDER)"
-        },
-        {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/05 Aledez [database]/Mode",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 05: (Sala d’attesa)/📍 ARENA",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/Modell",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 06: Owl Cave: Arena",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (FOLDER)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/06 DazZ [database]/Modell",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 06: Owl Cave: Arena/Arena 0",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/07 Manuelito El Cabron [d",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 06: Owl Cave: Arena/Arena 0",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 06: Owl Cave: Arena/📍 ARENA",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 07: Monastero Slug ~Sala ad",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (FOLDER)"
         },
         {
-          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/07 Manuelito El Cabron [d",
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 07: Monastero Slug ~Sala ad",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 07: Monastero Slug ~Sala ad",
+          "target_siag": "3D-Asset-Forge",
+          "status": "NEW (METADATA_ONLY)"
+        },
+        {
+          "item": "03 Antico Torneo ShadowSlug/~ location/Arena 07: Monastero Slug ~Sala ad",
           "target_siag": "3D-Asset-Forge",
           "status": "NEW (METADATA_ONLY)"
         }
       ],
       "target_counts": {
-        "3D-Asset-Forge": 122,
+        "3D-Asset-Forge": 163,
         "Core-World": 72
       },
-      "total_rows": 194,
+      "total_rows": 235,
       "note": "Estratto da tmp/drive_mirror/DELTA_QUEUE.md."
     },
     "knowledge_audit": {
@@ -779,12 +1189,14 @@
       ],
       "line_count": 53
     },
-    "open_conflicts": [],
+    "open_conflicts": [
+      "Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.7` mentre la pianificazione punta a `Beta 1.1.1`."
+    ],
     "qa_gaps": [
       "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
-      "Migrazione dei restanti asset `.glb` legacy da `C:\\3DForge` a `SIAG-3D-Asset-Forge`.",
+      "Sostituzione dei 59 `.glb` di riserva in `res://assets/models/` con asset `SIAG-3D-Asset-Forge` approvati (`visual_approved: true`).",
       "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
     ],
-    "next_milestone": "Alpha 0.7"
+    "next_milestone": "Beta 1.1.1"
   }
 }

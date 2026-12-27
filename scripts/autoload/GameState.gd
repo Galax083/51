@@ -114,7 +114,6 @@ var pending_match: Dictionary = {
 }
 var owl_cave_cage_enabled: bool = false
 var equipped_accessories: Array[String] = []
-var wardrobe_boosts_enabled: bool = true
 var ai_difficulty: String = "normal" # easy | normal | hard | master
 var active_tournament: Dictionary = {}
 
@@ -408,7 +407,6 @@ func _reset_profile_state() -> void:
 	unlocked_combos.clear()
 	hits_by_char.clear()
 	equipped_accessories.clear()
-	wardrobe_boosts_enabled = true
 	ai_difficulty = "normal"
 	active_tournament.clear()
 
@@ -571,8 +569,8 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	unlocked_combos = _parse_string_array(d.get("unlocked_combos", []))
 	var hc: Variant = d.get("hits_by_char", {})
 	hits_by_char = (hc as Dictionary).duplicate(true) if hc is Dictionary else {}
-	equipped_accessories = _parse_string_array(d.get("equipped_accessories", []))
-	wardrobe_boosts_enabled = bool(d.get("wardrobe_boosts_enabled", wardrobe_boosts_enabled))
+	# Migrazione non distruttiva: ignora eventuali flag legacy ON/OFF degli accessori (ora sempre attivi).
+	equipped_accessories = _sanitize_equipped_accessories(_parse_string_array(d.get("equipped_accessories", [])))
 	var saved_diff: String = str(d.get("ai_difficulty", ai_difficulty))
 	if saved_diff in ["easy", "normal", "hard", "master"]:
 		ai_difficulty = saved_diff
@@ -693,7 +691,6 @@ func _build_state_dict() -> Dictionary:
 		"unlocked_combos": unlocked_combos,
 		"hits_by_char": hits_by_char,
 		"equipped_accessories": equipped_accessories,
-		"wardrobe_boosts_enabled": wardrobe_boosts_enabled,
 		"ai_difficulty": ai_difficulty,
 		"matches_played": matches_played,
 		"matches_won": matches_won,
@@ -1013,13 +1010,26 @@ func get_avatar_info(avatar_id: String = "") -> Dictionary:
 			return entry
 	return AGENT_AVATARS[0]
 
+func _sanitize_equipped_accessories(raw_ids: Array[String]) -> Array[String]:
+	var clean: Array[String] = []
+	for item: String in raw_ids:
+		var aid: String = item.strip_edges().to_lower()
+		if aid.is_empty() or clean.has(aid):
+			continue
+		if GameDatabase.get_wardrobe_accessory(aid).is_empty():
+			continue
+		clean.append(aid)
+		if clean.size() >= StatModifier.MAX_EQUIPPED_ACCESSORIES:
+			break
+	return clean
+
 func toggle_accessory(acc_id: String) -> bool:
 	var target: String = acc_id.to_lower()
 	if equipped_accessories.has(target):
 		equipped_accessories.erase(target)
 		save_progress()
 		return false
-	if equipped_accessories.size() >= 3:
+	if equipped_accessories.size() >= StatModifier.MAX_EQUIPPED_ACCESSORIES:
 		return false
 	if GameDatabase.get_wardrobe_accessory(target).is_empty():
 		return false
@@ -1029,10 +1039,13 @@ func toggle_accessory(acc_id: String) -> bool:
 
 func get_active_wardrobe_modifiers() -> Array[StatModifier]:
 	var out: Array[StatModifier] = []
-	if not wardrobe_boosts_enabled:
-		return out
 	for acc_id: String in equipped_accessories:
-		out.append(StatModifier.make_wardrobe_accessory(acc_id))
+		var aid: String = acc_id.strip_edges().to_lower()
+		if aid.is_empty() or GameDatabase.get_wardrobe_accessory(aid).is_empty():
+			continue
+		out.append(StatModifier.make_wardrobe_accessory(aid))
+		if out.size() >= StatModifier.MAX_EQUIPPED_ACCESSORIES:
+			break
 	return out
 
 func save_data() -> void:

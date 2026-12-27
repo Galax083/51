@@ -12,7 +12,45 @@ extends RefCounted
 
 const DEFAULT_ARENA_ID := "owl_cave_arena"
 
-static func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, node_name: String = "") -> MeshInstance3D:
+static var _tinted_mat_cache: Dictionary = {}
+static var _wind_mat_cache: Dictionary = {}
+static var _unit_box_mesh: BoxMesh = null
+
+static func _get_unit_box_mesh() -> BoxMesh:
+	if _unit_box_mesh == null:
+		_unit_box_mesh = BoxMesh.new()
+		_unit_box_mesh.size = Vector3.ONE
+	return _unit_box_mesh
+
+static func _add_dressing_box(
+	parent: Node3D,
+	node_name: String,
+	size: Vector3,
+	mat: Material,
+	pos: Vector3,
+	rot_deg: Vector3 = Vector3.ZERO,
+	cast_shadows: bool = false
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = _get_unit_box_mesh()
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.scale = size
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+static func _disable_shadows_recursive(node: Node) -> void:
+	if node is LibraryPrefab:
+		(node as LibraryPrefab).cast_shadows = false
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)
+
+static func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, node_name: String = "", cast_shadows: bool = false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	if not node_name.is_empty():
 		mi.name = node_name
@@ -20,7 +58,7 @@ static func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, r
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -39,6 +77,7 @@ static func _add_csg_box(
 	csg.material = mat
 	csg.position = pos
 	csg.rotation_degrees = rot_deg
+	csg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	csg.use_collision = use_col
 	if use_col:
 		csg.collision_layer = CollisionLayers.WORLD
@@ -116,10 +155,16 @@ static func _add_3dforge_prop(parent: Node3D, prop_name: String, pos: Vector3, r
 	var p: Node3D = CharacterModelBuilder.instantiate_prop(prop_name, scale_vec)
 	p.position = pos
 	p.rotation_degrees = rot_deg
+	_disable_shadows_recursive(p)
 	parent.add_child(p)
 	return p
 
 static func _make_tinted_library_mat(family: String, tint: Color, roughness_override: float = -1.0, emission_col: Color = Color.BLACK, emission_energy: float = 0.0) -> StandardMaterial3D:
+	var cache_key := "%s|%s|%.2f|%s|%.2f" % [
+		family, tint.to_html(true), roughness_override, emission_col.to_html(true), emission_energy
+	]
+	if _tinted_mat_cache.has(cache_key):
+		return _tinted_mat_cache[cache_key] as StandardMaterial3D
 	var base := MaterialLibrary.get_material(family)
 	var mat: StandardMaterial3D
 	if base != null:
@@ -133,12 +178,14 @@ static func _make_tinted_library_mat(family: String, tint: Color, roughness_over
 		mat.emission_enabled = true
 		mat.emission = emission_col
 		mat.emission_energy_multiplier = emission_energy
+	_tinted_mat_cache[cache_key] = mat
 	return mat
 
 static func _add_prefab(parent: Node3D, prefab_id: String, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
 	var p := MaterialLibrary.instantiate_prefab(prefab_id, scale_vec)
 	p.position = pos
 	p.rotation_degrees = rot_deg
+	_disable_shadows_recursive(p)
 	parent.add_child(p)
 	return p
 
@@ -148,6 +195,7 @@ static func _add_embers(parent: Node3D, color: Color, amount: int = 75, box_exte
 	fx.amount = amount
 	fx.lifetime = 3.8
 	fx.position = pos
+	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = box_extents
@@ -164,11 +212,15 @@ static func _add_embers(parent: Node3D, color: Color, amount: int = 75, box_exte
 	parent.add_child(fx)
 
 static func _make_wind_material(albedo: Color, strength: float = 0.16, speed: float = 1.6) -> ShaderMaterial:
+	var cache_key := "%s|%.3f|%.3f" % [albedo.to_html(true), strength, speed]
+	if _wind_mat_cache.has(cache_key):
+		return _wind_mat_cache[cache_key] as ShaderMaterial
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/wind_foliage.gdshader")
 	mat.set_shader_parameter("albedo_color", albedo)
 	mat.set_shader_parameter("wind_strength", strength)
 	mat.set_shader_parameter("wind_speed", speed)
+	_wind_mat_cache[cache_key] = mat
 	return mat
 
 static func _add_ground_fog_plane(parent: Node3D, radius: float, color: Color, opacity: float = 0.22, y_pos: float = 0.35) -> MeshInstance3D:
@@ -226,30 +278,36 @@ static func _build_owl_cage_module(parent: Node3D, radius: float = 9.45, height:
 	cage.name = "OwlCageModule"
 	var iron := MaterialLibrary.get_material("rusted_iron")
 	var beam_dark := _make_tinted_library_mat("rusted_iron", Color("#6a645e"), 0.58)
-	# Keep use_collision=false so SpringArm3D never collapses on the bars; ArenaWalls handles physics.
+	var post_xforms: Array[Transform3D] = []
+	var rail_bar_xforms: Array[Transform3D] = []
+	# MultiMesh batching: 88 CSGBox3D -> 2 draw calls; ArenaWalls handles physics.
 	for i in range(sides):
 		var ang := float(i) * TAU / float(sides) + PI / float(sides)
 		var px := cos(ang) * radius
 		var pz := sin(ang) * radius
-		_add_csg_box(cage, "CagePost_%d" % i, Vector3(0.24, height, 0.24), beam_dark, Vector3(px, height * 0.5, pz), Vector3(0.0, -rad_to_deg(ang), 0.0), false)
+		var post_b := Basis().rotated(Vector3.UP, -ang).scaled(Vector3(0.24, height, 0.24))
+		post_xforms.append(Transform3D(post_b, Vector3(px, height * 0.5, pz)))
 
 		var next_ang := float((i + 1) % sides) * TAU / float(sides) + PI / float(sides)
 		var nx := cos(next_ang) * radius
 		var nz := sin(next_ang) * radius
 		var mid := Vector3((px + nx) * 0.5, 0.0, (pz + nz) * 0.5)
 		var span := Vector2(nx - px, nz - pz).length()
-		var seg_rot_y := -rad_to_deg(atan2(nz - pz, nx - px))
+		var seg_rot_rad := -atan2(nz - pz, nx - px)
+		var seg_rot_basis := Basis().rotated(Vector3.UP, seg_rot_rad)
 
 		for rail_y in [0.95, 2.75, 4.65, height - 0.1]:
-			_add_csg_box(cage, "CageRail_%d_%.1f" % [i, rail_y], Vector3(span, 0.12, 0.12), iron, Vector3(mid.x, rail_y, mid.z), Vector3(0.0, seg_rot_y, 0.0), false)
+			rail_bar_xforms.append(Transform3D(seg_rot_basis.scaled(Vector3(span, 0.12, 0.12)), Vector3(mid.x, rail_y, mid.z)))
 
 		var bar_count := 7
 		for b in range(1, bar_count):
 			var t := float(b) / float(bar_count)
 			var bx := lerpf(px, nx, t)
 			var bz := lerpf(pz, nz, t)
-			_add_csg_box(cage, "CageBar_%d_%d" % [i, b], Vector3(0.045, height - 0.2, 0.045), iron, Vector3(bx, height * 0.5, bz), Vector3(0.0, seg_rot_y, 0.0), false)
+			rail_bar_xforms.append(Transform3D(seg_rot_basis.scaled(Vector3(0.045, height - 0.2, 0.045)), Vector3(bx, height * 0.5, bz)))
 
+	_add_multimesh_scatter(cage, "CagePostsMM", _get_unit_box_mesh(), beam_dark, post_xforms, [], false)
+	_add_multimesh_scatter(cage, "CageRailsBarsMM", _get_unit_box_mesh(), iron, rail_bar_xforms, [], false)
 	parent.add_child(cage)
 	return cage
 
@@ -308,10 +366,13 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			var roof_mat := _make_tinted_library_mat("rusted_iron", Color("#5c4a3d"), 0.72)
 
 			_add_floor_disc(root, 12.6, asphalt, 32)
-			# Painted parking bay border lines (slightly above y=0, non-colliding)
-			_add_csg_box(greybox, "ParkLine_Back", Vector3(11.4, 0.03, 0.24), stripe_mat, Vector3(0.0, 0.015, -4.8))
-			_add_csg_box(greybox, "ParkLine_Left", Vector3(0.24, 0.03, 9.6), stripe_mat, Vector3(-5.7, 0.015, 0.0))
-			_add_csg_box(greybox, "ParkLine_Right", Vector3(0.24, 0.03, 9.6), stripe_mat, Vector3(5.7, 0.015, 0.0))
+			# Painted parking bay border lines (batched MultiMesh, non-colliding)
+			var line_xforms: Array[Transform3D] = [
+				Transform3D(Basis().scaled(Vector3(11.4, 0.03, 0.24)), Vector3(0.0, 0.015, -4.8)),
+				Transform3D(Basis().scaled(Vector3(0.24, 0.03, 9.6)), Vector3(-5.7, 0.015, 0.0)),
+				Transform3D(Basis().scaled(Vector3(0.24, 0.03, 9.6)), Vector3(5.7, 0.015, 0.0)),
+			]
+			_add_multimesh_scatter(dressing, "ParkLinesMM", _get_unit_box_mesh(), stripe_mat, line_xforms, [], false)
 			_add_csg_box(greybox, "ParkEdgeStones", Vector3(4.8, 0.08, 0.9), stone, Vector3(3.4, 0.03, -4.6))
 
 			# Purely visual pothole decal on asphalt (zero collision)
@@ -334,23 +395,33 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			# Right fenced Slug greenhouse garden bed, metal hoops & prickly pear cacti
 			_add_csg_box(greybox, "GardenBed", Vector3(7.0, 0.35, 11.5), veg, Vector3(13.2, 0.17, -4.8), Vector3.ZERO, false)
 			_add_csg_box(greybox, "GardenFenceBack", Vector3(0.18, 1.5, 11.2), iron, Vector3(10.8, 0.75, -5.0), Vector3.ZERO, false)
+			var gh_xforms: Array[Transform3D] = []
 			for hoop_z in [-9.0, -6.5, -4.0, -1.5]:
-				_add_csg_box(greybox, "GreenhouseHoop_%.1f" % hoop_z, Vector3(4.6, 0.08, 0.08), iron, Vector3(13.1, 2.15, hoop_z), Vector3.ZERO, false)
-				_add_csg_box(greybox, "GreenhouseLegL_%.1f" % hoop_z, Vector3(0.08, 2.1, 0.08), iron, Vector3(10.85, 1.05, hoop_z), Vector3.ZERO, false)
-				_add_csg_box(greybox, "GreenhouseLegR_%.1f" % hoop_z, Vector3(0.08, 2.1, 0.08), iron, Vector3(15.35, 1.05, hoop_z), Vector3.ZERO, false)
+				gh_xforms.append(Transform3D(Basis().scaled(Vector3(4.6, 0.08, 0.08)), Vector3(13.1, 2.15, hoop_z)))
+				gh_xforms.append(Transform3D(Basis().scaled(Vector3(0.08, 2.1, 0.08)), Vector3(10.85, 1.05, hoop_z)))
+				gh_xforms.append(Transform3D(Basis().scaled(Vector3(0.08, 2.1, 0.08)), Vector3(15.35, 1.05, hoop_z)))
+			_add_multimesh_scatter(dressing, "GreenhouseFrameMM", _get_unit_box_mesh(), iron, gh_xforms, [], false)
+			var crop_xforms: Array[Transform3D] = []
 			for row_i in range(4):
-				_add_csg_box(dressing, "CropRow_%d" % row_i, Vector3(0.75, 1.05, 8.2), veg, Vector3(11.6 + float(row_i) * 1.15, 0.72, -4.8))
+				crop_xforms.append(Transform3D(Basis().scaled(Vector3(0.75, 1.05, 8.2)), Vector3(11.6 + float(row_i) * 1.15, 0.72, -4.8)))
+			_add_multimesh_scatter(dressing, "CropRowsMM", _get_unit_box_mesh(), veg, crop_xforms, [], false)
+			var cactus_xforms: Array[Transform3D] = []
 			for cz_i in [-7.2, -3.8, -0.4]:
-				_add_csg_box(dressing, "PricklyPearStem_%.1f" % cz_i, Vector3(0.42, 1.15, 0.22), cactus_mat, Vector3(10.2, 0.58, cz_i), Vector3(0.0, 12.0 * signf(cz_i + 3.0), -6.0))
-				_add_csg_box(dressing, "PricklyPearPadL_%.1f" % cz_i, Vector3(0.48, 0.56, 0.18), cactus_mat, Vector3(9.85, 1.18, cz_i + 0.12), Vector3(0.0, 18.0, 22.0))
-				_add_csg_box(dressing, "PricklyPearPadR_%.1f" % cz_i, Vector3(0.46, 0.54, 0.18), cactus_mat, Vector3(10.52, 1.32, cz_i - 0.08), Vector3(0.0, -14.0, -18.0))
+				var s_ang: float = deg_to_rad(12.0 * signf(cz_i + 3.0))
+				cactus_xforms.append(Transform3D(Basis.from_euler(Vector3(0.0, s_ang, deg_to_rad(-6.0))).scaled(Vector3(0.42, 1.15, 0.22)), Vector3(10.2, 0.58, cz_i)))
+				cactus_xforms.append(Transform3D(Basis.from_euler(Vector3(0.0, deg_to_rad(18.0), deg_to_rad(22.0))).scaled(Vector3(0.48, 0.56, 0.18)), Vector3(9.85, 1.18, cz_i + 0.12)))
+				cactus_xforms.append(Transform3D(Basis.from_euler(Vector3(0.0, deg_to_rad(-14.0), deg_to_rad(-18.0))).scaled(Vector3(0.46, 0.54, 0.18)), Vector3(10.52, 1.32, cz_i - 0.08)))
+			_add_multimesh_scatter(dressing, "PricklyPearsMM", _get_unit_box_mesh(), cactus_mat, cactus_xforms, [], false)
 
 			# Distant Italian house with warm glowing windows on -Z right side
 			_add_csg_box(greybox, "HouseBody", Vector3(11.0, 5.4, 7.0), concrete, Vector3(8.5, 2.7, -21.0), Vector3(0.0, -14.0, 0.0), false)
 			_add_csg_box(greybox, "HouseRoof", Vector3(12.2, 1.4, 8.0), roof_mat, Vector3(8.5, 6.0, -21.0), Vector3(0.0, -14.0, 0.0), false)
+			var win_xforms: Array[Transform3D] = []
+			var win_rot: Basis = Basis().rotated(Vector3.UP, deg_to_rad(-14.0))
 			for wx in [5.5, 7.6, 9.6, 11.4]:
-				_add_csg_box(greybox, "HouseWindow_%.1f" % wx, Vector3(1.15, 0.9, 0.14), win_glow, Vector3(wx, 3.6, -17.3), Vector3(0.0, -14.0, 0.0), false)
-			_add_csg_box(greybox, "HouseAtticGlow", Vector3(4.2, 0.55, 0.14), win_glow, Vector3(7.2, 5.1, -17.6), Vector3(0.0, -14.0, 0.0), false)
+				win_xforms.append(Transform3D(win_rot.scaled(Vector3(1.15, 0.9, 0.14)), Vector3(wx, 3.6, -17.3)))
+			win_xforms.append(Transform3D(win_rot.scaled(Vector3(4.2, 0.55, 0.14)), Vector3(7.2, 5.1, -17.6)))
+			_add_multimesh_scatter(dressing, "HouseWindowsMM", _get_unit_box_mesh(), win_glow, win_xforms, [], false)
 			_add_csg_box(greybox, "BackLowWall", Vector3(26.0, 1.8, 0.9), concrete, Vector3(-2.0, 0.9, -14.5), Vector3.ZERO, false)
 
 			# Background parked white car beyond low wall + lateral barricades & 3DForge props
@@ -425,13 +496,13 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_csg_box(greybox, "DistantBrickHouse", Vector3(7.0, 4.8, 5.5), brick_tint, Vector3(-16.5, 2.4, -14.5), Vector3(0.0, 28.0, 0.0))
 			_add_csg_box(greybox, "DistantBrickBase", Vector3(7.2, 1.2, 5.7), concrete, Vector3(-16.5, 0.6, -14.5), Vector3(0.0, 28.0, 0.0))
 			# Cactus / prickly pear silhouette on left edge
-			_add_csg_box(dressing, "CactusStem", Vector3(0.45, 1.4, 0.28), cactus_mat, Vector3(-10.8, 0.7, -5.8), Vector3(0.0, 15.0, -6.0))
-			_add_csg_box(dressing, "CactusPadL", Vector3(0.55, 0.62, 0.22), cactus_mat, Vector3(-11.2, 1.35, -5.7), Vector3(0.0, 20.0, 18.0))
-			_add_csg_box(dressing, "CactusPadR", Vector3(0.52, 0.60, 0.22), cactus_mat, Vector3(-10.4, 1.55, -5.9), Vector3(0.0, 12.0, -16.0))
+			_add_dressing_box(dressing, "CactusStem", Vector3(0.45, 1.4, 0.28), cactus_mat, Vector3(-10.8, 0.7, -5.8), Vector3(0.0, 15.0, -6.0), false)
+			_add_dressing_box(dressing, "CactusPadL", Vector3(0.55, 0.62, 0.22), cactus_mat, Vector3(-11.2, 1.35, -5.7), Vector3(0.0, 20.0, 18.0), false)
+			_add_dressing_box(dressing, "CactusPadR", Vector3(0.52, 0.60, 0.22), cactus_mat, Vector3(-10.4, 1.55, -5.9), Vector3(0.0, 12.0, -16.0), false)
 			# Wooden pallet & tools near bench
-			_add_csg_box(dressing, "WoodPallet", Vector3(2.2, 0.14, 1.2), wood, Vector3(-3.8, 0.07, -10.8), Vector3(0.0, 14.0, 0.0))
-			_add_csg_box(dressing, "ShovelA", Vector3(0.08, 1.85, 0.08), iron, Vector3(3.4, 0.92, -10.2), Vector3(8.0, 0.0, -6.0))
-			_add_csg_box(dressing, "ShovelB", Vector3(0.08, 1.85, 0.08), iron, Vector3(4.1, 0.92, -10.0), Vector3(-5.0, 0.0, 9.0))
+			_add_dressing_box(dressing, "WoodPallet", Vector3(2.2, 0.14, 1.2), wood, Vector3(-3.8, 0.07, -10.8), Vector3(0.0, 14.0, 0.0), false)
+			_add_dressing_box(dressing, "ShovelA", Vector3(0.08, 1.85, 0.08), iron, Vector3(3.4, 0.92, -10.2), Vector3(8.0, 0.0, -6.0), false)
+			_add_dressing_box(dressing, "ShovelB", Vector3(0.08, 1.85, 0.08), iron, Vector3(4.1, 0.92, -10.0), Vector3(-5.0, 0.0, 9.0), false)
 
 			_add_prefab(dressing, "park_bench", Vector3(0.2, 0.0, -11.0), Vector3(0.0, 4.0, 0.0), Vector3.ONE * 1.15)
 			_add_prefab(dressing, "street_lamp", Vector3(-6.2, 0.0, -10.6), Vector3(0.0, -24.0, 0.0), Vector3.ONE)
@@ -448,7 +519,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			moon_dir.rotation_degrees = Vector3(-42.0, -22.0, 0.0)
 			moon_dir.light_color = Color("#b8d6ff")
 			moon_dir.light_energy = 1.15
-			moon_dir.shadow_enabled = false
+			moon_dir.shadow_enabled = true
 			root.add_child(moon_dir)
 			var spot := OmniLight3D.new()
 			spot.name = "WaitingLampLight"
@@ -456,7 +527,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			spot.light_color = Color("#ffcf87")
 			spot.light_energy = 7.8
 			spot.omni_range = 24.0
-			spot.shadow_enabled = true
+			spot.shadow_enabled = false
 			root.add_child(spot)
 			RenderPipeline2026.add_box_occluder(root, "Occ_ClearingBack", Vector3(22.0, 4.2, 1.2), Vector3(0.0, 2.1, -16.5))
 			_add_embers(root, Color("#c8ffb8"), 55)
@@ -511,8 +582,8 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			# Side floating satellite islands in background
 			for sx in [-15.5, 15.5]:
 				_add_csg_box(greybox, "SideIsland_%.0f" % sx, Vector3(5.2, 1.1, 4.4), stone, Vector3(sx, 2.4, -10.0), Vector3.ZERO, false)
-				_add_csg_box(dressing, "SideCurtain_%.0f" % sx, Vector3(4.0, 4.6, 0.25), curtain_mat, Vector3(sx, 5.2, -11.8), Vector3.ZERO, false)
-				_add_csg_box(dressing, "SideLampShade_%.0f" % sx, Vector3(0.55, 0.6, 0.55), lamp_glow, Vector3(sx - signf(sx) * 1.4, 4.1, -9.0))
+				_add_dressing_box(dressing, "SideCurtain_%.0f" % sx, Vector3(4.0, 4.6, 0.25), curtain_mat, Vector3(sx, 5.2, -11.8), Vector3.ZERO, false)
+				_add_dressing_box(dressing, "SideLampShade_%.0f" % sx, Vector3(0.55, 0.6, 0.55), lamp_glow, Vector3(sx - signf(sx) * 1.4, 4.1, -9.0), Vector3.ZERO, false)
 
 			# Two warm floor lamps flanking the elevator approach
 			for lx in [-4.4, 4.4]:
@@ -527,22 +598,32 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_prefab(dressing, "stone_brazier", Vector3(-2.3, 0.0, -11.0), Vector3.ZERO, Vector3.ONE * 0.85)
 			_add_prefab(dressing, "stone_brazier", Vector3(2.3, 0.0, -11.0), Vector3.ZERO, Vector3.ONE * 0.85)
 
-			# Glowing red watcher eyes floating in the fog
+			# Glowing red watcher eyes floating in the fog (batched MultiMesh)
+			var eye_xforms: Array[Transform3D] = []
 			for eye_pos in [
 				Vector3(-9.5, 4.8, -11.5), Vector3(-6.2, 6.2, -12.8), Vector3(-3.0, 3.8, -14.8),
 				Vector3(3.2, 4.2, -14.8), Vector3(6.8, 6.0, -12.6), Vector3(9.8, 4.6, -11.2),
 			]:
-				_add_csg_box(dressing, "WatcherEyeL", Vector3(0.16, 0.09, 0.06), eye_glow, eye_pos + Vector3(-0.14, 0.0, 0.0))
-				_add_csg_box(dressing, "WatcherEyeR", Vector3(0.16, 0.09, 0.06), eye_glow, eye_pos + Vector3(0.14, 0.0, 0.0))
+				var eye_b := Basis().scaled(Vector3(0.16, 0.09, 0.06))
+				eye_xforms.append(Transform3D(eye_b, eye_pos + Vector3(-0.14, 0.0, 0.0)))
+				eye_xforms.append(Transform3D(eye_b, eye_pos + Vector3(0.14, 0.0, 0.0)))
+			_add_multimesh_scatter(dressing, "WatcherEyesMM", _get_unit_box_mesh(), eye_glow, eye_xforms, [], false)
 
-			var key_top := OmniLight3D.new()
+			var key_top := DirectionalLight3D.new()
 			key_top.name = "LodgeKeyLight"
-			key_top.position = Vector3(0.0, 6.2, 2.8)
+			key_top.rotation_degrees = Vector3(-46.0, 12.0, 0.0)
 			key_top.light_color = Color("#ffe5d0")
-			key_top.light_energy = 5.2
-			key_top.omni_range = 24.0
+			key_top.light_energy = 1.45
 			key_top.shadow_enabled = true
 			root.add_child(key_top)
+			var key_fill := OmniLight3D.new()
+			key_fill.name = "LodgeFillOmni"
+			key_fill.position = Vector3(0.0, 6.2, 2.8)
+			key_fill.light_color = Color("#ffe5d0")
+			key_fill.light_energy = 2.8
+			key_fill.omni_range = 24.0
+			key_fill.shadow_enabled = false
+			root.add_child(key_fill)
 			RenderPipeline2026.add_box_occluder(root, "Occ_Elevator", Vector3(3.4, 10.0, 2.2), Vector3(0.0, 5.0, -13.4))
 			_add_embers(root, Color("#d8d8e0"), 60, Vector3(11.0, 2.2, 9.0), Vector3(0.0, 1.0, -3.0))
 
@@ -573,19 +654,25 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			torus_inner.outer_radius = 3.36
 			_add_mesh(dressing, torus_inner, rune_ring, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, "InnerRuneRing")
 
-			# Low carved octagonal curb around the ring outside fighting bounds
+			# Low carved octagonal curb around the ring outside fighting bounds (batched MultiMesh)
+			var curb_xforms: Array[Transform3D] = []
 			for i in range(8):
 				var ang := float(i) * TAU / 8.0 + PI / 8.0
-				_add_csg_box(greybox, "RingCurb_%d" % i, Vector3(0.55, 0.72, 7.6), stone, Vector3(cos(ang) * 10.1, 0.34, sin(ang) * 10.1), Vector3(0.0, -rad_to_deg(ang), 0.0), false)
+				var curb_b := Basis().rotated(Vector3.UP, -ang).scaled(Vector3(0.55, 0.72, 7.6))
+				curb_xforms.append(Transform3D(curb_b, Vector3(cos(ang) * 10.1, 0.34, sin(ang) * 10.1)))
+			_add_multimesh_scatter(dressing, "RingCurbMM", _get_unit_box_mesh(), stone, curb_xforms, [], false)
 
-			# Giant owl statues on pedestals flanking the cave back
+			# Giant owl statues on pedestals flanking the cave back (batched eyes MultiMesh)
+			var owl_eye_xforms: Array[Transform3D] = []
 			for sx in [-5.8, 5.8]:
 				var rot_y := 24.0 if sx < 0.0 else -24.0
 				_add_csg_box(greybox, "OwlPedestal_%.0f" % sx, Vector3(2.8, 0.9, 2.4), stone, Vector3(sx, 0.45, -10.8), Vector3(0.0, rot_y, 0.0), false)
 				var owl := _add_prefab(dressing, "owl_statue", Vector3(sx, 0.9, -10.8), Vector3(0.0, rot_y, 0.0), Vector3.ONE * 1.15)
 				owl.name = "OwlStatue_%s" % ("L" if sx < 0.0 else "R")
-				_add_csg_box(dressing, "OwlEyeGlowL_%.0f" % sx, Vector3(0.18, 0.12, 0.12), owl_eye, Vector3(sx - 0.24, 3.6, -9.9))
-				_add_csg_box(dressing, "OwlEyeGlowR_%.0f" % sx, Vector3(0.18, 0.12, 0.12), owl_eye, Vector3(sx + 0.24, 3.6, -9.9))
+				var e_b := Basis().scaled(Vector3(0.18, 0.12, 0.12))
+				owl_eye_xforms.append(Transform3D(e_b, Vector3(sx - 0.24, 3.6, -9.9)))
+				owl_eye_xforms.append(Transform3D(e_b, Vector3(sx + 0.24, 3.6, -9.9)))
+			_add_multimesh_scatter(dressing, "OwlEyeGlowMM", _get_unit_box_mesh(), owl_eye, owl_eye_xforms, [], false)
 
 			# Carved cave pillars & braziers along -Z and flanks
 			for tx in [-8.6, 8.6]:
@@ -601,13 +688,20 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 				CharacterModelBuilder.add_volumetric_cone(root, Vector3(tx * 0.92, 4.4, -6.2), Color("#ff9d3b"), 2.4, 5.2, 0.16)
 			_add_csg_box(greybox, "CentralStalagmite", Vector3(1.6, 9.5, 1.6), stone, Vector3(0.0, 4.75, -14.2), Vector3.ZERO, false)
 
+			var ring_key := DirectionalLight3D.new()
+			ring_key.name = "CaveRingKey"
+			ring_key.rotation_degrees = Vector3(-48.0, 18.0, 0.0)
+			ring_key.light_color = Color("#ffd09b")
+			ring_key.light_energy = 1.55
+			ring_key.shadow_enabled = true
+			root.add_child(ring_key)
 			var ring_fill := OmniLight3D.new()
-			ring_fill.name = "CaveRingKey"
+			ring_fill.name = "CaveRingFill"
 			ring_fill.position = Vector3(0.0, 5.8, 4.6)
 			ring_fill.light_color = Color("#ffd09b")
-			ring_fill.light_energy = 4.9
+			ring_fill.light_energy = 2.4
 			ring_fill.omni_range = 24.0
-			ring_fill.shadow_enabled = true
+			ring_fill.shadow_enabled = false
 			root.add_child(ring_fill)
 
 			var cave_wall := CylinderMesh.new()
@@ -647,21 +741,30 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_csg_box(greybox, "BackWallLeft", Vector3(11.0, 7.6, 1.1), concrete, Vector3(-8.4, 3.8, -12.6), Vector3.ZERO, false)
 			_add_csg_box(greybox, "BackWallRight", Vector3(11.0, 7.6, 1.1), concrete, Vector3(8.4, 3.8, -12.6), Vector3.ZERO, false)
 			_add_csg_box(greybox, "DoorLintel", Vector3(6.8, 2.2, 1.2), wood, Vector3(0.0, 6.5, -12.6), Vector3.ZERO, false)
-			_add_csg_box(greybox, "OpenDoorL", Vector3(0.18, 4.8, 1.9), wood, Vector3(-2.6, 2.4, -12.0), Vector3(0.0, 26.0, 0.0), false)
-			_add_csg_box(greybox, "OpenDoorR", Vector3(0.18, 4.8, 1.9), wood, Vector3(2.6, 2.4, -12.0), Vector3(0.0, -26.0, 0.0), false)
+			var door_xforms: Array[Transform3D] = [
+				Transform3D(Basis().rotated(Vector3.UP, deg_to_rad(26.0)).scaled(Vector3(0.18, 4.8, 1.9)), Vector3(-2.6, 2.4, -12.0)),
+				Transform3D(Basis().rotated(Vector3.UP, deg_to_rad(-26.0)).scaled(Vector3(0.18, 4.8, 1.9)), Vector3(2.6, 2.4, -12.0)),
+				Transform3D(Basis().scaled(Vector3(27.0, 0.65, 0.7)), Vector3(0.0, 7.6, -10.8)),
+				Transform3D(Basis().scaled(Vector3(27.0, 0.65, 0.7)), Vector3(0.0, 7.6, -5.2)),
+			]
+			_add_multimesh_scatter(dressing, "MonasteryTimberTrimMM", _get_unit_box_mesh(), wood, door_xforms, [], false)
 			# Distant courtyard pagoda silhouette seen through the open door
 			_add_csg_box(greybox, "CourtyardBackdrop", Vector3(14.0, 8.0, 0.8), _make_tinted_library_mat("concrete", Color("#b4bcb8"), 0.92), Vector3(0.0, 4.0, -22.5), Vector3.ZERO, false)
-			_add_csg_box(greybox, "SideWallLeft", Vector3(1.1, 7.6, 20.0), concrete, Vector3(-13.6, 3.8, -4.0), Vector3.ZERO, false)
-			_add_csg_box(greybox, "SideWallRight", Vector3(1.1, 7.6, 20.0), concrete, Vector3(13.6, 3.8, -4.0), Vector3.ZERO, false)
-			# High wooden roof beam crossbars (well above camera spring)
-			_add_csg_box(greybox, "CeilingBeamBack", Vector3(27.0, 0.65, 0.7), wood, Vector3(0.0, 7.6, -10.8), Vector3.ZERO, false)
-			_add_csg_box(greybox, "CeilingBeamMid", Vector3(27.0, 0.65, 0.7), wood, Vector3(0.0, 7.6, -5.2), Vector3.ZERO, false)
+			var side_wall_xforms: Array[Transform3D] = [
+				Transform3D(Basis().scaled(Vector3(1.1, 7.6, 20.0)), Vector3(-13.6, 3.8, -4.0)),
+				Transform3D(Basis().scaled(Vector3(1.1, 7.6, 20.0)), Vector3(13.6, 3.8, -4.0)),
+			]
+			_add_multimesh_scatter(dressing, "MonasterySideWallsMM", _get_unit_box_mesh(), concrete, side_wall_xforms, [], false)
 
-			# Six timber columns wrapped with red sashes
+			# Four timber columns wrapped with red sashes (batched MultiMesh)
+			var col_xforms: Array[Transform3D] = []
+			var sash_xforms: Array[Transform3D] = []
 			for cx in [-8.2, 8.2]:
 				for cz in [-10.8, -5.2]:
-					_add_csg_box(greybox, "TimberCol_%.0f_%.0f" % [cx, cz], Vector3(0.92, 7.6, 0.92), wood, Vector3(cx, 3.8, cz), Vector3.ZERO, false)
-					_add_csg_box(dressing, "ColSash_%.0f_%.0f" % [cx, cz], Vector3(1.02, 0.8, 1.02), sash_red, Vector3(cx, 2.7, cz))
+					col_xforms.append(Transform3D(Basis().scaled(Vector3(0.92, 7.6, 0.92)), Vector3(cx, 3.8, cz)))
+					sash_xforms.append(Transform3D(Basis().scaled(Vector3(1.02, 0.8, 1.02)), Vector3(cx, 2.7, cz)))
+			_add_multimesh_scatter(dressing, "TimberColsMM", _get_unit_box_mesh(), wood, col_xforms, [], false)
+			_add_multimesh_scatter(dressing, "ColSashesMM", _get_unit_box_mesh(), sash_red, sash_xforms, [], false)
 
 			# Guardian statues & incense braziers flanking the open door
 			for sx in [-4.5, 4.5]:
@@ -669,24 +772,36 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 				_add_prefab(dressing, "owl_statue", Vector3(sx, 0.85, -10.6), Vector3(0.0, 12.0 if sx < 0.0 else -12.0, 0.0), Vector3.ONE * 0.95)
 				_add_prefab(dressing, "stone_brazier", Vector3(sx * 0.62, 0.0, -10.4), Vector3.ZERO, Vector3.ONE * 0.82)
 
-			# Hanging training bags
+			# Hanging training bags (batched MultiMesh)
+			var bag_xforms: Array[Transform3D] = []
+			var chain_xforms: Array[Transform3D] = []
 			for bx in [-6.8, 6.8]:
-				_add_csg_box(dressing, "PunchBag_%.1f" % bx, Vector3(0.62, 1.75, 0.62), bag_mat, Vector3(bx, 2.85, -10.4))
-				_add_csg_box(dressing, "PunchBagChain_%.1f" % bx, Vector3(0.08, 3.0, 0.08), iron, Vector3(bx, 5.2, -10.4))
+				bag_xforms.append(Transform3D(Basis().scaled(Vector3(0.62, 1.75, 0.62)), Vector3(bx, 2.85, -10.4)))
+				chain_xforms.append(Transform3D(Basis().scaled(Vector3(0.08, 3.0, 0.08)), Vector3(bx, 5.2, -10.4)))
+			_add_multimesh_scatter(dressing, "PunchBagsMM", _get_unit_box_mesh(), bag_mat, bag_xforms, [], false)
+			_add_multimesh_scatter(dressing, "PunchBagChainsMM", _get_unit_box_mesh(), iron, chain_xforms, [], false)
 
 			# Wooden Wing Chun dummy (Mook Yan Jong) on the right side
 			_add_3dforge_prop(dressing, "mook_yan_jong", Vector3(10.8, 0.0, -3.2), Vector3(0.0, -90.0, 0.0), Vector3.ONE)
 
-			# Weapon racks along left & right walls
+			# Weapon racks along left & right walls (batched poles MultiMesh)
+			var rack_xforms: Array[Transform3D] = []
+			var rack_pole_xforms: Array[Transform3D] = []
 			for rx in [-12.2, 12.2]:
-				_add_csg_box(dressing, "WeaponRack_%.0f" % rx, Vector3(0.45, 1.2, 4.2), wood, Vector3(rx, 0.6, -6.5))
+				rack_xforms.append(Transform3D(Basis().scaled(Vector3(0.45, 1.2, 4.2)), Vector3(rx, 0.6, -6.5)))
 				for wi in range(4):
-					_add_csg_box(dressing, "RackPole_%.0f_%d" % [rx, wi], Vector3(0.07, 2.25, 0.07), iron, Vector3(rx, 1.35, -8.0 + float(wi) * 1.0))
+					rack_pole_xforms.append(Transform3D(Basis().scaled(Vector3(0.07, 2.25, 0.07)), Vector3(rx, 1.35, -8.0 + float(wi) * 1.0)))
+			_add_multimesh_scatter(dressing, "WeaponRacksMM", _get_unit_box_mesh(), wood, rack_xforms, [], false)
+			_add_multimesh_scatter(dressing, "RackPolesMM", _get_unit_box_mesh(), iron, rack_pole_xforms, [], false)
 
-			# Front stone lanterns flanking the foreground
+			# Front stone lanterns flanking the foreground (batched MultiMesh)
+			var lbase_xforms: Array[Transform3D] = []
+			var lglow_xforms: Array[Transform3D] = []
 			for lx in [-9.8, 9.8]:
-				_add_csg_box(dressing, "LanternBase_%.1f" % lx, Vector3(0.55, 1.6, 0.55), stone, Vector3(lx, 0.8, 1.2))
-				_add_csg_box(dressing, "LanternGlow_%.1f" % lx, Vector3(0.38, 0.36, 0.38), lantern_glow, Vector3(lx, 1.75, 1.2))
+				lbase_xforms.append(Transform3D(Basis().scaled(Vector3(0.55, 1.6, 0.55)), Vector3(lx, 0.8, 1.2)))
+				lglow_xforms.append(Transform3D(Basis().scaled(Vector3(0.38, 0.36, 0.38)), Vector3(lx, 1.75, 1.2)))
+			_add_multimesh_scatter(dressing, "LanternBasesMM", _get_unit_box_mesh(), stone, lbase_xforms, [], false)
+			_add_multimesh_scatter(dressing, "LanternGlowsMM", _get_unit_box_mesh(), lantern_glow, lglow_xforms, [], false)
 
 			# Daylight shafts from high side windows & open door
 			var door_sun := DirectionalLight3D.new()
@@ -736,8 +851,8 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 				var pz := sin(ang) * 10.6
 				_add_csg_box(greybox, "FencePost_%d" % i, Vector3(0.32, 2.25, 0.32), wood, Vector3(px, 1.12, pz), Vector3.ZERO, false)
 				if i == 1 or i == 5:
-					_add_csg_box(dressing, "NoEntrySign_%d" % i, Vector3(0.62, 0.62, 0.06), sign_white, Vector3(px, 1.55, pz + 0.2))
-					_add_csg_box(dressing, "NoEntryBar_%d" % i, Vector3(0.46, 0.12, 0.07), sign_red, Vector3(px, 1.55, pz + 0.22))
+					_add_dressing_box(dressing, "NoEntrySign_%d" % i, Vector3(0.62, 0.62, 0.06), sign_white, Vector3(px, 1.55, pz + 0.2), Vector3.ZERO, false)
+					_add_dressing_box(dressing, "NoEntryBar_%d" % i, Vector3(0.46, 0.12, 0.07), sign_red, Vector3(px, 1.55, pz + 0.22), Vector3.ZERO, false)
 				if i < 8:
 					var ang_n := PI + float(i + 1) * (PI / 8.0)
 					var mx := (px + cos(ang_n) * 10.6) * 0.5
@@ -832,7 +947,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			# Four blue-flame braziers
 			for bp in [Vector3(-6.2, 0.0, -7.8), Vector3(6.2, 0.0, -7.8), Vector3(-9.4, 0.0, -2.6), Vector3(9.4, 0.0, -2.6)]:
 				_add_prefab(dressing, "stone_brazier", bp, Vector3.ZERO, Vector3.ONE * 0.88)
-				_add_csg_box(dressing, "BlueFlameCore", Vector3(0.32, 0.52, 0.32), blue_flame_mat, bp + Vector3(0.0, 1.25, 0.0))
+				_add_dressing_box(dressing, "BlueFlameCore", Vector3(0.32, 0.52, 0.32), blue_flame_mat, bp + Vector3(0.0, 1.25, 0.0), Vector3.ZERO, false)
 				CharacterModelBuilder.add_volumetric_cone(root, bp + Vector3(0.0, 2.6, 0.0), Color("#3ea8ff"), 1.6, 3.8, 0.16)
 			var blue_light := OmniLight3D.new()
 			blue_light.position = Vector3(0.0, 3.8, -7.2)
@@ -929,7 +1044,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 				{"pos": Vector3(11.5, 5.0, -20.0), "size": Vector3(8.2, 10.0, 5.5)},
 			]:
 				_add_csg_box(greybox, "TownBuilding", bdef["size"], concrete, bdef["pos"], Vector3.ZERO, false)
-				_add_csg_box(dressing, "BuildingWindow", Vector3(1.1, 1.3, 0.14), win_glow, bdef["pos"] + Vector3(0.0, 0.6, 2.8))
+				_add_dressing_box(dressing, "BuildingWindow", Vector3(1.1, 1.3, 0.14), win_glow, bdef["pos"] + Vector3(0.0, 0.6, 2.8), Vector3.ZERO, false)
 
 			for lx in [-8.4, 8.4]:
 				_add_prefab(dressing, "street_lamp", Vector3(lx, 0.0, -9.8), Vector3(0.0, 0.0 if lx < 0.0 else 180.0, 0.0), Vector3.ONE)
@@ -971,7 +1086,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			lamp_key.light_color = Color("#ffd598")
 			lamp_key.light_energy = 6.2
 			lamp_key.omni_range = 24.0
-			lamp_key.shadow_enabled = true
+			lamp_key.shadow_enabled = false
 			root.add_child(lamp_key)
 			RenderPipeline2026.add_box_occluder(root, "Occ_PiazzaTown", Vector3(24.0, 7.0, 2.0), Vector3(0.0, 3.5, -18.5))
 			_add_embers(root, Color("#ffe4b0"), 35)
@@ -1006,7 +1121,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_csg_box(greybox, "GateDoorR", Vector3(1.5, 3.2, 0.12), iron, Vector3(1.1, 1.6, -10.8), Vector3(0.0, -48.0, 0.0), false)
 			# High cemetery floodlight pole & chapel silhouette
 			_add_csg_box(greybox, "FloodPole", Vector3(0.24, 9.8, 0.24), iron, Vector3(2.4, 4.9, -14.8), Vector3.ZERO, false)
-			_add_csg_box(dressing, "FloodHead", Vector3(1.2, 0.35, 0.55), bulb_glow, Vector3(2.4, 9.6, -14.6))
+			_add_dressing_box(dressing, "FloodHead", Vector3(1.2, 0.35, 0.55), bulb_glow, Vector3(2.4, 9.6, -14.6), Vector3.ZERO, false)
 			CharacterModelBuilder.add_volumetric_cone(root, Vector3(2.4, 7.6, -13.4), Color("#ffe4a8"), 5.8, 9.5, 0.15)
 			_add_csg_box(greybox, "ChapelBody", Vector3(5.6, 5.2, 5.2), concrete, Vector3(9.8, 2.6, -18.5), Vector3.ZERO, false)
 
@@ -1055,7 +1170,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			flood.light_color = Color("#ffe09e")
 			flood.light_energy = 7.2
 			flood.omni_range = 28.0
-			flood.shadow_enabled = true
+			flood.shadow_enabled = false
 			root.add_child(flood)
 			RenderPipeline2026.add_box_occluder(root, "Occ_CemeteryWallL", Vector3(11.0, 3.2, 0.8), Vector3(-7.6, 1.6, -11.4))
 			RenderPipeline2026.add_box_occluder(root, "Occ_CemeteryWallR", Vector3(11.0, 3.2, 0.8), Vector3(7.6, 1.6, -11.4))
@@ -1087,8 +1202,8 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			_add_csg_box(greybox, "ShrineTerrace", Vector3(5.2, 0.35, 8.8), stone, Vector3(-11.2, 0.17, -4.6), Vector3.ZERO, false)
 			_add_3dforge_prop(dressing, "shrine_madonnina", Vector3(-10.8, 0.35, -4.6), Vector3(0.0, 90.0, 0.0), Vector3.ONE)
 			_add_csg_box(greybox, "ShrineFence", Vector3(0.14, 1.25, 8.4), iron, Vector3(-8.7, 0.82, -4.6), Vector3.ZERO, false)
-			_add_csg_box(dressing, "ShrineLanternL", Vector3(0.28, 0.36, 0.28), lantern_glow, Vector3(-9.9, 1.45, -3.9))
-			_add_csg_box(dressing, "ShrineLanternR", Vector3(0.28, 0.36, 0.28), lantern_glow, Vector3(-9.9, 1.45, -5.3))
+			_add_dressing_box(dressing, "ShrineLanternL", Vector3(0.28, 0.36, 0.28), lantern_glow, Vector3(-9.9, 1.45, -3.9), Vector3.ZERO, false)
+			_add_dressing_box(dressing, "ShrineLanternR", Vector3(0.28, 0.36, 0.28), lantern_glow, Vector3(-9.9, 1.45, -5.3), Vector3.ZERO, false)
 			_add_prefab(dressing, "park_bench", Vector3(-11.6, 0.35, -7.2), Vector3(0.0, 90.0, 0.0), Vector3.ONE * 0.9)
 
 			# Curved metal guardrail along back curve & solitary lamp
@@ -1139,7 +1254,7 @@ static func build_arena(arena_id: String, options: Dictionary = {}) -> Dictionar
 			street_spot.light_color = Color("#ffcf87")
 			street_spot.light_energy = 6.8
 			street_spot.omni_range = 24.0
-			street_spot.shadow_enabled = true
+			street_spot.shadow_enabled = false
 			root.add_child(street_spot)
 			RenderPipeline2026.add_box_occluder(root, "Occ_MadonninaHill", Vector3(4.0, 5.5, 16.0), Vector3(13.5, 2.75, -5.0))
 			_add_embers(root, Color("#ffdca6"), 40)

@@ -9,6 +9,7 @@ const MAX_SHADOW_LIGHTS_ARENA: int = 1
 const MAX_SHADOW_LIGHTS_SCENE: int = 1
 const MAX_FOG_DENSITY: float = 0.022
 const MAX_DIR_SHADOW_DIST: float = 48.0
+const COMPACT_DIR_SHADOW_DIST: float = 28.0
 
 static func get_preset_max_shadow_lights(preset: String = "") -> int:
 	var p: String = preset.to_lower()
@@ -284,11 +285,20 @@ static func enforce_shadow_light_budget(root: Node, max_shadow_lights: int = MAX
 	_collect_lights(root, lights)
 
 	# Keep directional shadow cascades bounded for predictable Forward+ frame time
+	var preset_id: String = str(GameState.graphics_preset).to_lower() if has_class_gamestate() else "medium"
+	var use_orthogonal: bool = (preset_id == "low" or preset_id == "medium")
 	for l in lights:
 		if l is DirectionalLight3D:
 			var dl := l as DirectionalLight3D
-			dl.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			dl.directional_shadow_max_distance = MAX_DIR_SHADOW_DIST
+			if use_orthogonal:
+				dl.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+				dl.directional_shadow_max_distance = COMPACT_DIR_SHADOW_DIST
+			else:
+				dl.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+				dl.directional_shadow_max_distance = MAX_DIR_SHADOW_DIST
+		elif l is OmniLight3D:
+			var ol := l as OmniLight3D
+			ol.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 
 	var shadow_candidates: Array[Light3D] = []
 	for l in lights:
@@ -362,7 +372,7 @@ static func configure_viewport(vp: Viewport) -> void:
 				vp.msaa_3d = Viewport.MSAA_4X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 			_:
-				vp.msaa_3d = Viewport.MSAA_2X
+				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 
 static func has_class_gamestate() -> bool:

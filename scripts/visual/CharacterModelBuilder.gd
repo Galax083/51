@@ -1410,7 +1410,80 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	rig.set_meta("form_id", form_id)
 	CharacterRigProfile.attach_animation_tree(rig)
 	apply_facial_expression(rig, "idle", 0.0)
+	if not is_studio_3d:
+		_apply_legacy_drawcall_opt(rig)
 	return rig
+
+static func _apply_legacy_drawcall_opt(root: Node) -> void:
+	if root is MeshInstance3D:
+		var mi: MeshInstance3D = root as MeshInstance3D
+		var nm: String = str(mi.name).to_lower()
+		var is_core_silhouette: bool = (
+			nm.begins_with("torso")
+			or nm.begins_with("head")
+			or nm.begins_with("thigh")
+			or nm.begins_with("calf")
+			or nm.begins_with("upperarm")
+			or nm.begins_with("forearm")
+			or nm.begins_with("pelvis")
+			or nm.contains("bark")
+			or nm.contains("body")
+			or nm.contains("coat")
+			or nm.contains("jacket")
+			or nm.contains("hoodie")
+			or nm.contains("pants")
+		)
+		if not is_core_silhouette:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var low_med_preset: bool = false
+		if GameState != null:
+			var pid: String = str(GameState.graphics_preset).to_lower()
+			low_med_preset = (pid == "low" or pid == "medium")
+		var is_tiny_detail: bool = (
+			low_med_preset
+			or nm.contains("eye")
+			or nm.contains("brow")
+			or nm.contains("grin")
+			or nm.contains("teeth")
+			or nm.contains("pupil")
+			or nm.contains("sclera")
+			or nm.contains("vein")
+			or nm.contains("barb")
+			or nm.contains("spike")
+			or nm.contains("belt")
+			or nm.contains("bootsole")
+			or nm.contains("strap")
+			or nm.contains("button")
+			or nm.contains("pocket")
+			or nm.contains("spore")
+			or nm.contains("neck")
+			or nm.contains("rootcluster")
+		)
+		if is_tiny_detail:
+			if mi.material_override is Material and mi.material_override.next_pass != null:
+				mi.material_override.next_pass = null
+			elif mi.mesh != null:
+				for s: int in range(mi.mesh.get_surface_count()):
+					var sm: Material = mi.get_active_material(s)
+					if sm != null and sm.next_pass != null:
+						sm.next_pass = null
+		elif (
+			nm.begins_with("knee_")
+			or nm.begins_with("fist_")
+			or nm.begins_with("bootupper")
+			or nm.begins_with("hoodcowl")
+			or nm.begins_with("v514_")
+			or nm.begins_with("boneedge")
+		):
+			if mi.material_override is Material and mi.material_override.next_pass != null:
+				mi.material_override.next_pass = null
+			elif mi.mesh != null:
+				for s: int in range(mi.mesh.get_surface_count()):
+					var sm2: Material = mi.get_active_material(s)
+					if sm2 != null and sm2.next_pass != null:
+						sm2.next_pass = null
+	for ch: Node in root.get_children():
+		_apply_legacy_drawcall_opt(ch)
 
 static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 	var ps: PackedScene = _load_packed(CHAR_GLB_DIR + "nastysean_streetwear.glb")
@@ -1569,6 +1642,7 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 	rig.set_meta("base_body_y", 0.96)
 	CharacterRigProfile.attach_animation_tree(rig)
 	_sync_streetwear_skeleton_from_proxy(joints)
+	_apply_legacy_drawcall_opt(rig)
 	return rig
 
 static func _sync_streetwear_skeleton_from_proxy(j: Dictionary) -> void:

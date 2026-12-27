@@ -38,12 +38,27 @@ var _rec_dot: ColorRect = null
 
 var _is_using_fallback: bool = false
 var _anim_time: float = 0.0
+var _monitor_active: bool = true
 
 
 func _ready() -> void:
 	_ensure_structure()
 	_configure_media_feed()
-	set_process(_is_using_fallback)
+	if not visibility_changed.is_connected(_sync_viewport_update_mode):
+		visibility_changed.connect(_sync_viewport_update_mode)
+	_sync_viewport_update_mode()
+
+
+func set_monitor_active(active: bool) -> void:
+	_monitor_active = active
+	_sync_viewport_update_mode()
+
+
+func _sync_viewport_update_mode() -> void:
+	var live: bool = _monitor_active and is_visible_in_tree()
+	set_process(live and _is_using_fallback)
+	if _sub_viewport != null and is_instance_valid(_sub_viewport):
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
 
 
 func _process(delta: float) -> void:
@@ -127,13 +142,13 @@ func _ensure_structure() -> void:
 		_sub_viewport.own_world_3d = false
 		_sub_viewport.disable_3d = true
 		_sub_viewport.handle_input_locally = false
-		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 		add_child(_sub_viewport)
 	else:
 		_sub_viewport.size = VIEWPORT_SIZE
 		_sub_viewport.transparent_bg = false
 		_sub_viewport.own_world_3d = false
-		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 	_bezel_mesh = get_node_or_null("MonitorBezel") as MeshInstance3D
 	if _bezel_mesh == null:

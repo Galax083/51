@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """Automazione post-release per The Slaughter~out!? (Godot 4.8 + GitHub Releases + Discord + Telegram).
 
-Politica permanente NO-UPLOAD di default: per TUTTE le versioni (Alpha X.Y e Alpha X.Y.Z)
-il comportamento predefinito e' MODE=NO_UPLOAD_DEFAULT (check Godot, git push, sync
-SLA_MASTER_BIBLE e notifiche Discord/Telegram, SALTANDO tag Git, GitHub Release,
---export-win e CI Windows). Solo con il flag esplicito --publish-release viene
-abilitato il flusso completo (MODE=MAJOR_RELEASE).
+Politica di rilascio automatica basata sulla versione:
+  - Patch 0.X.Y (3 segmenti, es. 0.7.1-0.7.9) -> MODE=LOCAL_PATCH_0XY:
+      solo verifica locale, sync Bibbia/ponte e changelog compatto < 950 caratteri
+      (italiano umano, senza sigle tecniche) su Discord e Telegram.
+      NESSUN git push, NESSUN tag Git, NESSUNA GitHub Release, NESSUN --export-win.
+  - Principale 0.X (2 segmenti, es. 0.7, 0.8, 0.9, 1.0) -> MODE=MAJOR_RELEASE_0X:
+      verifica locale, git push su main, tag annotato alpha-0.X (o beta-1.0),
+      GitHub Release, export Windows 64-bit .zip, sync Drive SLA_MASTER_BIBLE e
+      changelog completo <= 2.000 caratteri su Discord, Telegram e Release.
+  - Step intermedio (--local-step, es. 7A.4) -> MODE=LOCAL_STEP:
+      nessun push, nessun tag, nessuna Release, nessun export, nessun annuncio Discord/Telegram.
 
 Credenziali Discord/Telegram lette esclusivamente da variabili d'ambiente /
-C:\\SLA\\.env.local (zero fetch Google Drive per segreti runtime).
+C:\\SLA\\.env.local (DRIVE_FETCH=0, redaction ***REDACTED***).
+
 Esempi:
-  python3 tools/release_sync.py --version 0.7 --all --dry-run
-  python3 tools/release_sync.py --version 0.7 --publish-release --all --export-win
-  python3 tools/release_sync.py --version 0.7 --publish-release --godot-check --git-push --github-release --discord --telegram
+  python tools/release_sync.py --version 0.7.1 --dry-run
+  python tools/release_sync.py --version 0.7 --dry-run
+  python tools/release_sync.py --version 0.7 --local-step --dry-run
 """
 
 from __future__ import annotations
@@ -42,6 +49,8 @@ else:
 
 ENV_LOCAL_PATH = REPO_ROOT / ".env.local"
 TELEGRAM_MAX_LEN = 4096
+PATCH_CHANGELOG_MAX_LEN = 950  # strettamente < 950 caratteri
+MAJOR_CHANGELOG_MAX_LEN = 2000  # <= 2.000 caratteri Discord
 GITHUB_REPO_SLUG = "Galax083/51"
 WINDOWS_WORKFLOW_FILE = "release-windows.yml"
 WINDOWS_GH_EXE = Path(r"C:\Program Files\GitHub CLI\gh.exe")
@@ -53,8 +62,34 @@ def is_patch_version(version: str) -> bool:
     return bool(PATCH_VERSION_RE.fullmatch(version.strip()))
 
 
+def is_major_version(version: str) -> bool:
+    return bool(MAJOR_VERSION_RE.fullmatch(version.strip()))
+
+
+def resolve_release_tag(version: str, tag_override: str | None = None) -> str:
+    if tag_override:
+        return tag_override.strip()
+    ver = version.lstrip("vV").strip()
+    m = re.match(r"^(\d+)\.(\d+)(?:\.(\d+))?$", ver)
+    if m:
+        major = int(m.group(1))
+        prefix = "beta" if major >= 1 else "alpha"
+        return f"{prefix}-{ver}"
+    return f"v{ver}"
+
+
+def resolve_mode(version: str, *, local_step: bool = False, patch_only: bool = False) -> str:
+    if local_step:
+        return "LOCAL_STEP"
+    if patch_only or is_patch_version(version):
+        return "LOCAL_PATCH_0XY"
+    if is_major_version(version):
+        return "MAJOR_RELEASE_0X"
+    return "LOCAL_PATCH_0XY"
+
+
 def format_patch_header(version: str) -> str:
-    return f"Patch Alpha {version} — solo codice/tooling, nessun download build"
+    return f"Aggiornamento locale {version} — solo miglioramenti interni, nessun nuovo download"
 
 
 def _apply_patch_header(message: str, version: str) -> str:
@@ -63,6 +98,45 @@ def _apply_patch_header(message: str, version: str) -> str:
     if cleaned.startswith(header):
         return cleaned
     return f"{header}\n\n{cleaned}"
+
+
+def build_changelog_template(version: str, mode: str, tag: str) -> str:
+    ver = version.lstrip("vV").strip()
+    if mode == "LOCAL_PATCH_0XY":
+        return (
+            f"Aggiornamento locale {ver} — solo miglioramenti interni, nessun nuovo download\n\n"
+            "Cosa cambia in questa piccola tappa:\n"
+            "- Miglioramenti alla fluidita' generale del gioco e alla lettura delle schermate.\n"
+            "- Controlli interni completati per mantenere stabili personaggi, arene e allenamento.\n"
+            "- Guida del progetto aggiornata con lo stato reale dei lavori.\n\n"
+            "Nota: questo e' un aggiornamento intermedio locale. "
+            "Il prossimo pacchetto completo scaricabile arrivera' con la versione principale successiva."
+        )
+    if mode == "MAJOR_RELEASE_0X":
+        label = f"Beta {ver}" if ver.startswith("1.") or (ver.split(".")[0].isdigit() and int(ver.split(".")[0]) >= 1) else f"Alpha {ver}"
+        return (
+            f"**The Slaughter~out!? — {label} (`{tag}`)**\n\n"
+            f"Nuova versione principale disponibile con pacchetto Windows 64-bit.\n\n"
+            "**Novita' principali:**\n"
+            "- Aggiornamenti al roster, alle arene e alla qualita' visiva generale del bunker.\n"
+            "- Miglioramenti a fluidita', stabilita' e controlli su tutte le modalita' di gioco.\n"
+            "- Guida del progetto (`SLA_MASTER_BIBLE`) aggiornata e sincronizzata.\n\n"
+            f"**Download Windows 64-bit:**\n"
+            f"- Release: https://github.com/{GITHUB_REPO_SLUG}/releases/tag/{tag}\n"
+            f"- Zip: https://github.com/{GITHUB_REPO_SLUG}/releases/download/{tag}/TheSlaughterOut_Windows64_{tag}.zip"
+        )
+    return f"Step locale intermedio per versione {ver}: nessun annuncio esterno previsto."
+
+
+def validate_changelog_length(text: str, mode: str) -> tuple[bool, int, str]:
+    length = len(text.strip())
+    if mode == "LOCAL_PATCH_0XY":
+        ok = 0 < length < PATCH_CHANGELOG_MAX_LEN
+        return ok, length, f"< {PATCH_CHANGELOG_MAX_LEN}"
+    if mode == "MAJOR_RELEASE_0X":
+        ok = 0 < length <= MAJOR_CHANGELOG_MAX_LEN
+        return ok, length, f"<= {MAJOR_CHANGELOG_MAX_LEN}"
+    return True, length, "N/A (LOCAL_STEP)"
 
 
 def resolve_gh() -> str:
@@ -152,7 +226,7 @@ def verify_godot() -> None:
 def export_windows(version: str, tag: str | None = None) -> Path:
     if not GODOT_BIN.exists():
         raise SystemExit(f"Godot non trovato in {GODOT_BIN}: impossibile esportare Windows.")
-    label = tag or f"v{version}"
+    label = tag or resolve_release_tag(version)
     build_dir = REPO_ROOT / "builds" / f"win64_{label}"
     build_dir.mkdir(parents=True, exist_ok=True)
     exe_path = build_dir / "TheSlaughterOut.exe"
@@ -178,14 +252,25 @@ def export_windows(version: str, tag: str | None = None) -> Path:
     return zip_path
 
 
-def git_push() -> None:
+def git_push_main() -> None:
     status = run(["git", "status", "--porcelain"], capture=True)
     if status.stdout.strip():
         raise SystemExit(
             "Working tree non pulito: fai prima git commit e poi esegui --git-push."
         )
-    run(["git", "push", "origin", "HEAD"])
-    print("[OK] Push su origin completato.")
+    run(["git", "push", "origin", "main"])
+    print("[OK] Push su origin/main completato.")
+
+
+def create_annotated_tag(tag: str, message: str) -> None:
+    exists = run(["git", "tag", "--list", tag], capture=True, check=False)
+    if (exists.stdout or "").strip() == tag:
+        print(f"[INFO] Tag annotato '{tag}' gia' presente localmente.")
+    else:
+        run(["git", "tag", "-a", tag, "-m", message])
+        print(f"[OK] Tag annotato '{tag}' creato.")
+    run(["git", "push", "origin", tag])
+    print(f"[OK] Tag '{tag}' inviato su origin.")
 
 
 def trigger_windows_release_workflow(
@@ -271,7 +356,7 @@ def publish_github_release(
     title_override: str | None = None,
 ) -> None:
     gh_bin = resolve_gh()
-    tag = tag_override or f"v{version}"
+    tag = resolve_release_tag(version, tag_override)
     rel_title = title_override or f"The Slaughter~out!? {tag}"
     notes_file = REPO_ROOT / "updates_discord.txt"
     if win_zip is None:
@@ -324,7 +409,7 @@ def publish_github_release(
     print(f"[OK] GitHub Release {tag} pubblicata/aggiornata.")
 
 
-def chunk_discord_text(text: str, max_len: int = 1950) -> list[str]:
+def chunk_discord_text(text: str, max_len: int = MAJOR_CHANGELOG_MAX_LEN) -> list[str]:
     text = text.strip()
     if len(text) <= max_len:
         return [text]
@@ -392,12 +477,6 @@ def _resolve_credentials_source() -> str:
     return "missing"
 
 
-def _redact_secret(text: str, secret: str) -> str:
-    if secret and secret in text:
-        return text.replace(secret, "***REDACTED***")
-    return text
-
-
 def _redact_secrets(text: str, secrets: list[str] | tuple[str, ...]) -> str:
     out = text
     for secret in secrets:
@@ -406,16 +485,25 @@ def _redact_secrets(text: str, secrets: list[str] | tuple[str, ...]) -> str:
     return out
 
 
-def send_discord_update(*, patch_only: bool = False, version: str = "") -> None:
+def _load_and_validate_changelog(version: str, mode: str) -> str:
     changelog_path = REPO_ROOT / "updates_discord.txt"
     if not changelog_path.exists():
         raise SystemExit(f"Manca {changelog_path}")
     message = changelog_path.read_text(encoding="utf-8").strip()
     if not message:
         raise SystemExit("updates_discord.txt è vuoto.")
-    if patch_only:
+    if mode == "LOCAL_PATCH_0XY":
         message = _apply_patch_header(message, version)
+    ok, length, rule = validate_changelog_length(message, mode)
+    if not ok:
+        raise SystemExit(
+            f"Changelog non conforme per {mode}: lunghezza {length} (richiesto {rule} caratteri)."
+        )
+    return message
 
+
+def send_discord_update(*, mode: str, version: str) -> None:
+    message = _load_and_validate_changelog(version, mode)
     dotenv = _load_env_local()
     raw_urls = _get_env_value("DISCORD_WEBHOOK_URLS", dotenv) or _get_env_value(
         "DISCORD_WEBHOOK_URL", dotenv
@@ -434,7 +522,8 @@ def send_discord_update(*, patch_only: bool = False, version: str = "") -> None:
         if not url.startswith("https://"):
             raise SystemExit("Webhook Discord non valido in DISCORD_WEBHOOK_URLS.")
 
-    chunks = chunk_discord_text(message)
+    max_len = PATCH_CHANGELOG_MAX_LEN - 1 if mode == "LOCAL_PATCH_0XY" else MAJOR_CHANGELOG_MAX_LEN
+    chunks = chunk_discord_text(message, max_len=max_len)
     for wh_idx, webhook_url in enumerate(webhook_urls, start=1):
         for idx, chunk in enumerate(chunks, start=1):
             payload = json.dumps({"content": chunk}).encode("utf-8")
@@ -444,7 +533,7 @@ def send_discord_update(*, patch_only: bool = False, version: str = "") -> None:
                 method="POST",
                 headers={
                     "Content-Type": "application/json",
-                    "User-Agent": "TheSlaughterOut-ReleaseSync/1.2",
+                    "User-Agent": "TheSlaughterOut-ReleaseSync/2.0",
                 },
             )
             try:
@@ -461,44 +550,7 @@ def send_discord_update(*, patch_only: bool = False, version: str = "") -> None:
             except Exception as exc:
                 err = _redact_secrets(str(exc), webhook_urls)
                 raise SystemExit(f"Errore imprevisto invio Discord: {err}") from None
-            print(f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato (webhook {wh_idx}/{len(webhook_urls)}).")
-
-
-def _parse_telegram_config(raw_text: str) -> tuple[str, str, int]:
-    cleaned = raw_text.lstrip("\ufeff")
-    values: dict[str, str] = {}
-    for raw_line in cleaned.splitlines():
-        line = raw_line.strip().lstrip("\ufeff")
-        if not line or line.startswith("#"):
-            continue
-        sep = "=" if "=" in line else (":" if ":" in line else "")
-        if not sep:
-            continue
-        key, val = line.split(sep, 1)
-        norm_key = key.strip().upper().replace(" ", "_")
-        norm_val = val.strip().strip('"').strip("'").strip()
-        if norm_key in ("BOT_TOKEN", "CHAT_ID", "MESSAGE_THREAD_ID"):
-            values[norm_key] = norm_val
-
-    bot_token = values.get("BOT_TOKEN", "").strip()
-    chat_id = values.get("CHAT_ID", "").strip()
-    thread_raw = values.get("MESSAGE_THREAD_ID", "").strip()
-
-    if not bot_token:
-        raise SystemExit("Config Telegram invalida: manca BOT_TOKEN.")
-    if not chat_id:
-        raise SystemExit("Config Telegram invalida: manca CHAT_ID.")
-
-    message_thread_id = 0
-    if thread_raw:
-        try:
-            message_thread_id = int(thread_raw)
-        except ValueError:
-            raise SystemExit("Config Telegram invalida: MESSAGE_THREAD_ID non è un intero valido.") from None
-        if message_thread_id < 0:
-            raise SystemExit("Config Telegram invalida: MESSAGE_THREAD_ID non può essere negativo.")
-
-    return bot_token, chat_id, message_thread_id
+            print(f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato (webhook {wh_idx}/{len(webhook_urls)}, {len(chunk)} car.).")
 
 
 def chunk_telegram_text(text: str, max_len: int = TELEGRAM_MAX_LEN) -> list[str]:
@@ -508,20 +560,12 @@ def chunk_telegram_text(text: str, max_len: int = TELEGRAM_MAX_LEN) -> list[str]
 def send_telegram_update(
     tag: str,
     *,
-    patch_only: bool = False,
+    mode: str,
     include_download_links: bool = False,
     version: str = "",
 ) -> None:
-    changelog_path = REPO_ROOT / "updates_discord.txt"
-    if not changelog_path.exists():
-        raise SystemExit(f"Manca {changelog_path}")
-    changelog = changelog_path.read_text(encoding="utf-8").strip()
-    if not changelog:
-        raise SystemExit("updates_discord.txt è vuoto.")
-
-    if patch_only:
-        full_message = _apply_patch_header(changelog, version)
-    elif include_download_links:
+    changelog = _load_and_validate_changelog(version, mode)
+    if include_download_links and mode == "MAJOR_RELEASE_0X":
         release_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/tag/{tag}"
         win_zip_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/download/{tag}/TheSlaughterOut_Windows64_{tag}.zip"
         footer_lines: list[str] = []
@@ -570,7 +614,7 @@ def send_telegram_update(
             method="POST",
             headers={
                 "Content-Type": "application/json",
-                "User-Agent": "TheSlaughterOut-ReleaseSync/1.2",
+                "User-Agent": "TheSlaughterOut-ReleaseSync/2.0",
             },
         )
         try:
@@ -595,7 +639,7 @@ def send_telegram_update(
         except Exception as exc:
             err = _redact_secrets(str(exc), tg_secrets)
             raise SystemExit(f"Errore imprevisto invio Telegram: {err}") from None
-        print(f"[OK] Messaggio Telegram {idx}/{len(chunks)} inviato.")
+        print(f"[OK] Messaggio Telegram {idx}/{len(chunks)} inviato ({len(chunk)} car.).")
 
 
 def sync_master_bible(sync_drive: bool = True) -> None:
@@ -613,120 +657,151 @@ def sync_master_bible(sync_drive: bool = True) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Automazione rilascio The Slaughter~out!? — Politica permanente NO-UPLOAD di default: "
-            "per TUTTE le versioni (Alpha X.Y e Alpha X.Y.Z) esegue check/push/Master Bible/notifiche "
-            "e salta tag Git, GitHub Release, --export-win e CI salvo flag esplicito --publish-release."
+            "Automazione rilascio The Slaughter~out!?: "
+            "0.X.Y -> LOCAL_PATCH_0XY (solo locale + changelog < 950 car.); "
+            "0.X -> MAJOR_RELEASE_0X (push main, tag annotato, Release, export Windows .zip, sync Drive, changelog <= 2.000 car.); "
+            "--local-step -> LOCAL_STEP (nessun push/tag/Release/export/annunci)."
         )
     )
-    parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 0.7 o 0.6.9)")
-    parser.add_argument("--tag", default=None, help="Tag release personalizzato (es. beta-1)")
+    parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 0.7 o 0.7.1)")
+    parser.add_argument("--tag", default=None, help="Tag release personalizzato (default: alpha-0.X o beta-1.0)")
     parser.add_argument("--title", default=None, help="Titolo GitHub Release personalizzato")
+    parser.add_argument("--local-step", action="store_true", help="Step intermedio locale (es. 7A.4): nessun push, tag, Release, export o annuncio Discord/Telegram")
     parser.add_argument("--godot-check", action="store_true", help="Esegue check headless Godot")
-    parser.add_argument("--export-win", action="store_true", help="Esporta e zippa build Windows 64-bit (attivo SOLO con --publish-release)")
-    parser.add_argument("--ci-win", action="store_true", help="Avvia il workflow GitHub Actions per compilare e allegare lo .zip Windows (attivo SOLO con --publish-release)")
+    parser.add_argument("--export-win", action="store_true", help="Esporta e zippa build Windows 64-bit (attivo solo in MAJOR_RELEASE_0X)")
+    parser.add_argument("--ci-win", action="store_true", help="Avvia il workflow GitHub Actions Windows (attivo solo in MAJOR_RELEASE_0X)")
     parser.add_argument("--wait-ci", action="store_true", help="Attende il completamento del workflow GitHub Actions")
-    parser.add_argument("--git-push", action="store_true", help="Esegue git push su origin")
-    parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release con eventuale .zip Windows (attivo SOLO con --publish-release)")
-    parser.add_argument("--discord", action="store_true", help="Invia updates_discord.txt al webhook Discord")
-    parser.add_argument("--telegram", action="store_true", help="Invia updates_discord.txt al topic Telegram (link release solo con --publish-release)")
-    parser.add_argument("--master-bible", action="store_true", help="Rigenera SLA_MASTER_BIBLE e la sincronizza su Google Drive")
-    parser.add_argument("--no-master-bible", action="store_true", help="Salta la rigenerazione/sync di SLA_MASTER_BIBLE anche con --all")
-    parser.add_argument(
-        "--publish-release",
-        action="store_true",
-        help="Abilita esplicitamente il flusso completo MODE=MAJOR_RELEASE (tag Git, GitHub Release, export/CI Windows se richiesti). Senza questo flag resta attiva la politica permanente NO_UPLOAD_DEFAULT.",
-    )
-    parser.add_argument(
-        "--patch-only",
-        action="store_true",
-        help="Retrocompatibilità modalità patch-only (nessun tag Git, nessuna GitHub Release, nessun export/CI Windows, header patch nelle notifiche).",
-    )
+    parser.add_argument("--git-push", action="store_true", help="Esegue git push su origin/main (attivo solo in MAJOR_RELEASE_0X)")
+    parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release (attivo solo in MAJOR_RELEASE_0X)")
+    parser.add_argument("--discord", action="store_true", help="Invia changelog al webhook Discord")
+    parser.add_argument("--telegram", action="store_true", help="Invia changelog al topic Telegram")
+    parser.add_argument("--master-bible", action="store_true", help="Rigenera SLA_MASTER_BIBLE")
+    parser.add_argument("--no-master-bible", action="store_true", help="Salta la rigenerazione di SLA_MASTER_BIBLE")
+    parser.add_argument("--patch-only", action="store_true", help="Forza modalita' LOCAL_PATCH_0XY anche su versioni a 2 segmenti")
     parser.add_argument("--dry-run", action="store_true", help="Simula e stampa il piano di esecuzione senza modificare file, Git o servizi remoti")
-    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, discord, telegram e master-bible (più github-release/CI SOLO con --publish-release)")
+    parser.add_argument("--all", action="store_true", help="Esegue tutte le azioni consentite dalla modalita' rilevata per la versione")
     args = parser.parse_args()
 
     ver = args.version.lstrip("vV").strip()
-    is_patch_ver = is_patch_version(ver)
-    patch_only = bool(args.patch_only)
-    publish_release = bool(args.publish_release and not patch_only)
-    if patch_only:
-        mode = "PATCH_ONLY"
-    elif publish_release:
-        mode = "MAJOR_RELEASE"
+    mode = resolve_mode(ver, local_step=bool(args.local_step), patch_only=bool(args.patch_only))
+    tag = resolve_release_tag(ver, args.tag)
+
+    is_local_step = mode == "LOCAL_STEP"
+    is_patch_mode = mode == "LOCAL_PATCH_0XY"
+    is_major_mode = mode == "MAJOR_RELEASE_0X"
+
+    explicit_actions = any((
+        args.godot_check,
+        args.export_win,
+        args.ci_win,
+        args.git_push,
+        args.github_release,
+        args.discord,
+        args.telegram,
+        args.master_bible,
+        args.all,
+    ))
+    use_mode_defaults = not explicit_actions or bool(args.all)
+
+    if is_local_step:
+        do_check = bool(args.godot_check)
+        do_push = False
+        do_tag = False
+        do_export_win = False
+        do_gh_release = False
+        do_ci_win = False
+        do_discord = False
+        do_telegram = False
+        do_master_bible = bool(args.master_bible and not args.no_master_bible)
+        sync_bible_drive = False
+        include_download_links = False
+    elif is_patch_mode:
+        do_check = bool(use_mode_defaults or args.godot_check)
+        do_push = False
+        do_tag = False
+        do_export_win = False
+        do_gh_release = False
+        do_ci_win = False
+        do_discord = bool(use_mode_defaults or args.discord)
+        do_telegram = bool(use_mode_defaults or args.telegram)
+        do_master_bible = bool((use_mode_defaults or args.master_bible) and not args.no_master_bible)
+        sync_bible_drive = False
+        include_download_links = False
     else:
-        mode = "NO_UPLOAD_DEFAULT"
+        do_check = bool(use_mode_defaults or args.godot_check)
+        do_push = bool(use_mode_defaults or args.git_push)
+        do_tag = bool(use_mode_defaults or args.github_release or args.git_push)
+        do_export_win = bool(use_mode_defaults or args.export_win)
+        do_gh_release = bool(use_mode_defaults or args.github_release)
+        do_ci_win = bool(args.ci_win)
+        do_discord = bool(use_mode_defaults or args.discord)
+        do_telegram = bool(use_mode_defaults or args.telegram)
+        do_master_bible = bool((use_mode_defaults or args.master_bible) and not args.no_master_bible)
+        sync_bible_drive = bool(do_master_bible)
+        include_download_links = bool(do_gh_release)
 
-    tag = args.tag or (f"alpha-{ver}" if MAJOR_VERSION_RE.fullmatch(ver) or PATCH_VERSION_RE.fullmatch(ver) else f"v{ver}")
-
-    do_check = bool(args.godot_check or args.all)
-    do_push = bool(args.git_push or args.all)
-    do_export_win = bool(args.export_win and publish_release)
-    do_gh_release = bool((args.github_release or args.all) and publish_release)
-    do_ci_win = bool((args.ci_win or args.all or args.export_win) and publish_release)
-    do_discord = bool(args.discord or args.all)
-    do_telegram = bool(args.telegram or args.all)
-    do_master_bible = bool((args.master_bible or args.all) and not args.no_master_bible)
-
-    skip_tag = not publish_release
-    skip_github_release = not do_gh_release
-    skip_export_win = not do_export_win
-    skip_ci_win = not do_ci_win
-    apply_patch_header = bool(patch_only or (not publish_release and is_patch_ver))
-    include_download_links = bool(publish_release and do_gh_release)
+    template_msg = build_changelog_template(ver, mode, tag)
+    tpl_ok, tpl_len, tpl_rule = validate_changelog_length(template_msg, mode)
 
     if args.dry_run:
         cred_source = _resolve_credentials_source()
         print(f"[DRY-RUN] MODE={mode} version={ver} tag={tag}")
         print(f"  credentials_source={cred_source}")
         print("  DRIVE_FETCH=0")
-        print(f"  publish_release={publish_release}")
-        print(f"  skip_tag={skip_tag}")
-        print(f"  skip_github_release={skip_github_release}")
-        print(f"  skip_export_win={skip_export_win}")
-        print(f"  skip_ci_win={skip_ci_win}")
         print(f"  godot_check={do_check}")
-        print(f"  git_push={do_push}")
+        print(f"  git_push={do_push} (target=main)")
+        print(f"  git_tag_annotated={do_tag} (tag={tag if do_tag else 'SKIPPED'})")
+        print(f"  github_release={do_gh_release}")
+        print(f"  export_win={do_export_win}")
+        print(f"  ci_win={do_ci_win}")
         print(f"  send_discord={do_discord}")
         print(f"  send_telegram={do_telegram}")
         print(f"  sync_bible={do_master_bible}")
-        if apply_patch_header:
+        print(f"  sync_bible_drive={sync_bible_drive}")
+        print(f"  telegram_download_links={'ENABLED' if include_download_links else 'DISABLED'}")
+        print(f"  changelog_limit={tpl_rule}")
+        print(f"  template_changelog_len={tpl_len}")
+        print(f"  template_changelog_ok={tpl_ok}")
+        if is_patch_mode:
             print(f"  notification_header={format_patch_header(ver)}")
-        if include_download_links:
-            print(f"  telegram_download_links=ENABLED ({GITHUB_REPO_SLUG}/releases/tag/{tag})")
-        else:
-            print("  telegram_download_links=DISABLED")
+        if not tpl_ok:
+            print("[DRY-RUN] ERRORE: template changelog fuori limite!")
+            return 1
         print("[DRY-RUN] Nessuna modifica eseguita.")
         return 0
 
-    if not publish_release:
-        print(f"[INFO] Modalità {mode} attiva per {ver}: skip tag Git, GitHub Release, export Windows e CI (passa --publish-release per abilitarli).")
+    if not tpl_ok:
+        raise SystemExit(f"Template changelog non valido per {mode}: {tpl_len} ({tpl_rule}).")
+
+    if is_local_step:
+        print(f"[INFO] Modalita' LOCAL_STEP attiva per {ver}: nessun push, tag, Release, export o annuncio Discord/Telegram.")
+    elif is_patch_mode:
+        print(f"[INFO] Modalita' LOCAL_PATCH_0XY attiva per {ver}: solo verifica locale, Bibbia/ponte e changelog < {PATCH_CHANGELOG_MAX_LEN} car.")
+    else:
+        print(f"[INFO] Modalita' MAJOR_RELEASE_0X attiva per {ver} (tag={tag}).")
 
     if do_check:
         verify_godot()
     win_zip = export_windows(ver, tag=tag) if do_export_win else None
     if do_push:
-        git_push()
+        git_push_main()
+    if do_tag:
+        create_annotated_tag(tag, f"Release {tag} — The Slaughter~out!?")
     if do_gh_release:
         publish_github_release(ver, win_zip, ci_win=do_ci_win, wait_ci=args.wait_ci, tag_override=tag, title_override=args.title)
     elif do_ci_win and args.ci_win:
         trigger_windows_release_workflow(tag, wait=args.wait_ci)
     if do_discord:
-        send_discord_update(patch_only=apply_patch_header, version=ver)
+        send_discord_update(mode=mode, version=ver)
     if do_telegram:
-        send_telegram_update(tag, patch_only=apply_patch_header, include_download_links=include_download_links, version=ver)
+        send_telegram_update(tag, mode=mode, include_download_links=include_download_links, version=ver)
     if do_master_bible:
-        sync_master_bible(sync_drive=True)
+        sync_master_bible(sync_drive=sync_bible_drive)
 
     if win_zip and win_zip.exists() and str(win_zip).startswith(tempfile.gettempdir()):
         win_zip.unlink()
 
-    if publish_release:
-        summary_label = tag
-    elif apply_patch_header:
-        summary_label = f"patch Alpha {ver} ({mode})"
-    else:
-        summary_label = f"Alpha {ver} ({mode})"
-    print(f"[DONE] Release sync {summary_label} completata.")
+    print(f"[DONE] Release sync {ver} ({mode}) completata.")
     return 0
 
 

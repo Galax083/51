@@ -438,26 +438,51 @@ func _build_hub_platform() -> void:
 	floor_mi.mesh = deck_mesh
 	floor_mi.position = Vector3(0.0, -0.6, 0.0)
 	floor_mi.material_override = _mat_stone if _mat_stone != null else _mat_concrete
+	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	floor_body.add_child(floor_mi)
 
-	# Red Room geometric inlay (central chevron/checkerboard strips)
+	# Red Room geometric inlay (batched MultiMesh: ~85 tiles -> 2 draw calls)
 	var inlay := Node3D.new()
 	inlay.name = "RedRoomInlay"
 	geo.add_child(inlay)
 
+	var tile_box := BoxMesh.new()
+	tile_box.size = Vector3(1.92, 0.024, 1.92)
+	var light_xforms: Array[Transform3D] = []
+	var dark_xforms: Array[Transform3D] = []
 	for r in range(-5, 6):
 		for c in range(-5, 6):
 			var tile_pos := Vector3(float(c) * 2.0, 0.012, float(r) * 2.0 - 1.5)
 			if tile_pos.length() > 11.2:
 				continue
-			var tile_mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(1.92, 0.024, 1.92)
-			tile_mi.mesh = bm
-			tile_mi.position = tile_pos
-			tile_mi.material_override = _mat_floor_light if ((r + c) % 2 == 0) else _mat_floor_dark
-			tile_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			inlay.add_child(tile_mi)
+			if (r + c) % 2 == 0:
+				light_xforms.append(Transform3D(Basis.IDENTITY, tile_pos))
+			else:
+				dark_xforms.append(Transform3D(Basis.IDENTITY, tile_pos))
+	var mm_light := MultiMesh.new()
+	mm_light.transform_format = MultiMesh.TRANSFORM_3D
+	mm_light.mesh = tile_box
+	mm_light.instance_count = light_xforms.size()
+	for i in range(light_xforms.size()):
+		mm_light.set_instance_transform(i, light_xforms[i])
+	var mmi_light := MultiMeshInstance3D.new()
+	mmi_light.name = "InlayLightMM"
+	mmi_light.multimesh = mm_light
+	mmi_light.material_override = _mat_floor_light
+	mmi_light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inlay.add_child(mmi_light)
+	var mm_dark := MultiMesh.new()
+	mm_dark.transform_format = MultiMesh.TRANSFORM_3D
+	mm_dark.mesh = tile_box
+	mm_dark.instance_count = dark_xforms.size()
+	for i in range(dark_xforms.size()):
+		mm_dark.set_instance_transform(i, dark_xforms[i])
+	var mmi_dark := MultiMeshInstance3D.new()
+	mmi_dark.name = "InlayDarkMM"
+	mmi_dark.multimesh = mm_dark
+	mmi_dark.material_override = _mat_floor_dark
+	mmi_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inlay.add_child(mmi_dark)
 
 	# Central walkway guiding gaze toward Antico Torneo ShadowSlug arch
 	var walkway := MeshInstance3D.new()
@@ -481,6 +506,7 @@ func _build_hub_platform() -> void:
 	sub_core.mesh = scm
 	sub_core.position = Vector3(0.0, -4.9, 0.0)
 	sub_core.material_override = _mat_iron if _mat_iron != null else _mat_concrete
+	sub_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	geo.add_child(sub_core)
 
 	# Perimeter Alpha 0.5 prop dressing (outside walkways, clear of camera)

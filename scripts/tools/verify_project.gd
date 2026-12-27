@@ -1151,16 +1151,51 @@ func _ready() -> void:
 		if m_acc == null or m_acc.modifier_id == "neutral":
 			acc_ok = false
 	var prev_eq := GameState.equipped_accessories.duplicate()
-	var prev_boost := GameState.wardrobe_boosts_enabled
 	GameState.equipped_accessories.clear()
-	GameState.wardrobe_boosts_enabled = true
 	GameState.toggle_accessory("trilly")
-	var mods_on := GameState.get_active_wardrobe_modifiers().size()
-	GameState.wardrobe_boosts_enabled = false
-	var mods_off := GameState.get_active_wardrobe_modifiers().size()
+	var mods_always_on := GameState.get_active_wardrobe_modifiers().size()
+	# Migrazione non distruttiva: un flag legacy wardrobe_boosts_enabled=false nei salvataggi viene ignorato
+	var prev_save_dict: Dictionary = GameState._build_state_dict()
+	var legacy_dict: Dictionary = prev_save_dict.duplicate(true)
+	legacy_dict["wardrobe_boosts_enabled"] = false
+	legacy_dict["equipped_accessories"] = ["trilly", "maschera_neon", "mantello_nebbia", "bandana_slug"]
+	GameState._apply_progress_dict(legacy_dict)
+	var migrated_count: int = GameState.equipped_accessories.size()
+	var migrated_mods: Array[StatModifier] = GameState.get_active_wardrobe_modifiers()
+	var stacked_speed_mod: StatModifier = StatModifier.compose(migrated_mods)
+	var jp_stack_mods: Array[StatModifier] = [
+		StatModifier.make_wardrobe_accessory("orologio_fermo"),
+		StatModifier.make_wardrobe_accessory("talismano_gufo"),
+		StatModifier.make_wardrobe_accessory("goccia_di_mare"),
+	]
+	var stacked_jp_mod: StatModifier = StatModifier.compose(jp_stack_mods)
+	var extreme_mod := StatModifier.new()
+	extreme_mod.atk_mult = 9.0
+	extreme_mod.def_mult = 0.1
+	extreme_mod.move_speed_mult = 5.0
+	extreme_mod.sp_gain_mult = 4.0
+	extreme_mod.jp_gain_mult = 4.0
+	extreme_mod.sub_cooldown_mult = 0.1
+	extreme_mod.dash_cooldown_mult = 0.1
+	extreme_mod.transform_drain_mult = 0.1
+	var extreme_clamped: StatModifier = StatModifier.compose([extreme_mod])
+	var caps_ok: bool = (
+		migrated_count == StatModifier.MAX_EQUIPPED_ACCESSORIES
+		and migrated_mods.size() == StatModifier.MAX_EQUIPPED_ACCESSORIES
+		and is_equal_approx(stacked_speed_mod.move_speed_mult, StatModifier.MAX_MOVE_SPEED_MULT)
+		and is_equal_approx(stacked_jp_mod.jp_gain_mult, StatModifier.MAX_JP_GAIN_MULT)
+		and is_equal_approx(extreme_clamped.atk_mult, StatModifier.MAX_ATK_MULT)
+		and is_equal_approx(extreme_clamped.def_mult, StatModifier.MIN_DEF_MULT)
+		and is_equal_approx(extreme_clamped.move_speed_mult, StatModifier.MAX_MOVE_SPEED_MULT)
+		and is_equal_approx(extreme_clamped.sp_gain_mult, StatModifier.MAX_SP_GAIN_MULT)
+		and is_equal_approx(extreme_clamped.jp_gain_mult, StatModifier.MAX_JP_GAIN_MULT)
+		and is_equal_approx(extreme_clamped.sub_cooldown_mult, StatModifier.MIN_SUB_COOLDOWN_MULT)
+		and is_equal_approx(extreme_clamped.dash_cooldown_mult, StatModifier.MIN_DASH_COOLDOWN_MULT)
+		and is_equal_approx(extreme_clamped.transform_drain_mult, StatModifier.MIN_TRANSFORM_DRAIN_MULT)
+	)
+	GameState._apply_progress_dict(prev_save_dict)
 	GameState.equipped_accessories = prev_eq
-	GameState.wardrobe_boosts_enabled = prev_boost
-	_check(acc_ok and mods_on == 1 and mods_off == 0, "Beta 1: 21 accessori Armadio validi e toggle Potenziamenti ON/OFF OK")
+	_check(acc_ok and mods_always_on == 1 and caps_ok, "Alpha 0.7 Step 7A.4: 21 accessori sempre attivi (no toggle ON/OFF), migrazione legacy e cap anti-accumulo OK")
 
 	var brackets_ok := true
 	for bsz in [4, 8, 12, 16]:
@@ -1194,11 +1229,13 @@ func _ready() -> void:
 		tabs_b1_ok = true # rebuilt on wardrobe tab, check below
 	ts_b1._open_tournament_modal("wardrobe")
 	var wg_b1 := ts_b1.find_child("WardrobeGrid", true, false) as GridContainer
-	if wg_b1 == null or wg_b1.get_child_count() != 21:
+	var no_boost_toggle: bool = ts_b1.find_child("WardrobeBoostToggle", true, false) == null
+	var has_always_active_badge: bool = ts_b1.find_child("WardrobeAlwaysActiveBadge", true, false) != null
+	if wg_b1 == null or wg_b1.get_child_count() != 21 or not no_boost_toggle or not has_always_active_badge:
 		tabs_b1_ok = false
 	ts_b1.close_overlay()
 	ts_b1.free()
-	_check(tabs_b1_ok, "Beta 1 / Alpha 0.1: Hub Combattimento 4 voci + griglia 16 slot + 21 accessori + overlay modulari OK")
+	_check(tabs_b1_ok, "Beta 1 / Alpha 0.7: Hub Combattimento 4 voci + griglia 16 slot + 21 accessori sempre attivi (no toggle) OK")
 
 	var ai_b1_ok := true
 	var fa_b1 := FighterActor.new()
@@ -2275,6 +2312,80 @@ func _ready() -> void:
 			"Alpha 0.7 Step 7A: fallback pulito Material Kit su '%s' (applied=%s reason='%s' meshes=%d)" % [a07a_id, str(a07a_applied), a07a_reason, a07a_count]
 		)
 	a07a_dummy_root.free()
+
+	# === ALPHA 0.7 — STEP 7A.4: TURBO FLUIDITA (GTX 650 Ti BOOST 2 GB VRAM) ===
+	var s3tc_on: bool = bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_s3tc_bptc", false))
+	var stream_on: bool = bool(ProjectSettings.get_setting("rendering/textures/streaming/enabled", false))
+	var stream_budget_on: bool = bool(ProjectSettings.get_setting("rendering/textures/streaming/memory_budget_enabled", false))
+	var stream_budget_mb: int = int(ProjectSettings.get_setting("rendering/textures/streaming/memory_budget_mb", 0))
+	var msaa_default: int = int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", -1))
+	_check(
+		s3tc_on and stream_on and stream_budget_on and stream_budget_mb >= 384 and stream_budget_mb <= 512 and msaa_default == 0,
+		"Alpha 0.7 Step 7A.4: project.godot PBR 2GB VRAM (s3tc_bptc=%s stream=%s budget=%dMB msaa3d=%d)" % [str(s3tc_on), str(stream_on), stream_budget_mb, msaa_default]
+	)
+
+	var mon_scene: PackedScene = load("res://scenes/props/DiegeticVideoMonitor.tscn") as PackedScene
+	var mon_ok: bool = false
+	if mon_scene != null:
+		var mon_inst: DiegeticVideoMonitor = mon_scene.instantiate() as DiegeticVideoMonitor
+		if mon_inst != null:
+			add_child(mon_inst)
+			var mon_vp: SubViewport = mon_inst.get_node_or_null("MonitorViewport") as SubViewport
+			var vis_mode_ok: bool = mon_vp != null and mon_vp.render_target_update_mode == SubViewport.UPDATE_WHEN_VISIBLE
+			mon_inst.visible = false
+			var hid_mode_ok: bool = mon_vp != null and mon_vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
+			mon_ok = vis_mode_ok and hid_mode_ok
+			remove_child(mon_inst)
+			mon_inst.free()
+	_check(mon_ok, "Alpha 0.7 Step 7A.4: DiegeticVideoMonitor SubViewport UPDATE_WHEN_VISIBLE / UPDATE_DISABLED OK")
+
+	var dossier_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
+	var dossier_vp_ok: bool = false
+	if dossier_ps != null:
+		var dossier_inst: TopSecretBunkerFile = dossier_ps.instantiate() as TopSecretBunkerFile
+		if dossier_inst != null:
+			add_child(dossier_inst)
+			var d_vp: SubViewport = dossier_inst.find_child("PreviewSubViewport", true, false) as SubViewport
+			var d_vis_ok: bool = d_vp != null and d_vp.render_target_update_mode == SubViewport.UPDATE_WHEN_VISIBLE
+			dossier_inst.visible = false
+			var d_hid_ok: bool = d_vp != null and d_vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
+			dossier_vp_ok = d_vis_ok and d_hid_ok and RenderPipeline2026.count_active_shadow_lights(d_vp) <= 1
+			remove_child(dossier_inst)
+			dossier_inst.free()
+	_check(dossier_vp_ok, "Alpha 0.7 Step 7A.4: TopSecretBunkerFile SubViewport UPDATE_WHEN_VISIBLE / UPDATE_DISABLED + max 1 shadow light OK")
+
+	var owl_data: Dictionary = ArenaBuilder.build_arena("owl_cave_arena", {"cage_enabled": true})
+	var owl_root: Node3D = owl_data.get("root") as Node3D
+	var owl_cage: Node3D = owl_root.find_child("OwlCageModule", true, false) as Node3D if owl_root != null else null
+	var cage_mm_cnt: int = _count_type(owl_cage, MultiMeshInstance3D) if owl_cage != null else 0
+	var cage_csg_cnt: int = _count_type(owl_cage, CSGBox3D) if owl_cage != null else 99
+	var curb_mm: Node = owl_root.find_child("RingCurbMM", true, false) if owl_root != null else null
+	var has_curb_mm: bool = curb_mm != null
+	var owl_sh_cnt: int = RenderPipeline2026.count_active_shadow_lights(owl_root) if owl_root != null else 99
+	if owl_root != null:
+		owl_root.free()
+	_check(
+		cage_mm_cnt == 2 and cage_csg_cnt == 0 and has_curb_mm and owl_sh_cnt <= 1,
+		"Alpha 0.7 Step 7A.4: Owl Cave batching MultiMesh (cage_mm=%d cage_csg=%d curb_mm=%s shadows=%d)" % [cage_mm_cnt, cage_csg_cnt, str(has_curb_mm), owl_sh_cnt]
+	)
+
+	var all_arena_sh_ok: bool = true
+	for aid_sh: String in RenderPipeline2026.ARENA_RENDER_PROFILES.keys():
+		var ad_sh: Dictionary = ArenaBuilder.build_arena(aid_sh)
+		var ar_sh: Node3D = ad_sh.get("root") as Node3D
+		if ar_sh == null or RenderPipeline2026.count_active_shadow_lights(ar_sh) > 1:
+			all_arena_sh_ok = false
+		if ar_sh != null:
+			ar_sh.free()
+	_check(all_arena_sh_ok, "Alpha 0.7 Step 7A.4: tutte le 10 arene <= 1 luce con ombre")
+
+	var prev_pr_7a4: String = GameState.graphics_preset
+	GameState.apply_graphics_preset("medium")
+	var med_msaa_off: bool = get_viewport().msaa_3d == Viewport.MSAA_DISABLED
+	GameState.apply_graphics_preset("low")
+	var low_msaa_off: bool = get_viewport().msaa_3d == Viewport.MSAA_DISABLED
+	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
+	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

@@ -1518,7 +1518,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	svp.scaling_3d_scale = 1.0
 	svp.use_hdr_2d = false
 	svp.msaa_3d = Viewport.MSAA_DISABLED
-	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	svp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	svc.add_child(svp)
 
 	var wenv := WorldEnvironment.new()
@@ -1797,16 +1797,12 @@ func _build_wardrobe_tab() -> void:
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	top.add_child(hdr)
 
-	var boost_chk := CheckButton.new()
-	boost_chk.name = "WardrobeBoostToggle"
-	boost_chk.text = "Potenziamenti ON" if GameState.wardrobe_boosts_enabled else "Potenziamenti OFF"
-	boost_chk.button_pressed = GameState.wardrobe_boosts_enabled
-	boost_chk.toggled.connect(func(on: bool):
-		GameState.wardrobe_boosts_enabled = on
-		GameState.save_progress()
-		_open_tournament_modal("wardrobe")
-	)
-	top.add_child(boost_chk)
+	var active_badge := Label.new()
+	active_badge.name = "WardrobeAlwaysActiveBadge"
+	active_badge.text = "EFFETTI SEMPRE ATTIVI (CAP BILANCIATO)"
+	active_badge.add_theme_font_size_override("font_size", 12)
+	active_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	top.add_child(active_badge)
 
 	var grid := GridContainer.new()
 	grid.name = "WardrobeGrid"

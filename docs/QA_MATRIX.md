@@ -138,8 +138,26 @@ Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
 
 ---
 
-## 12. Gap Noti per `Alpha 0.7+`
+## 12. Copertura `Alpha 0.7 — Step 7A.4`
+
+- **`verify_project.gd`:**
+  - 21 accessori sempre attivi (zero toggle ON/OFF), migrazione legacy v3 non distruttiva e cap anti-accumulo in `StatModifier.gd`.
+  - Configurazione `project.godot`: BPTC/S3TC, Texture Streaming `448 MB`, `MSAA OFF`.
+  - `SubViewport` in modalità `UPDATE_WHEN_VISIBLE` / `UPDATE_DISABLED`.
+  - Owl Cave `MultiMeshInstance3D` e `<= 1` luce con ombre su tutte le 10 arene.
+- **`LiveQaRunner.gd`:**
+  - Budget permanente draw call **`<= 250`** su tutte le scene (`hub_3d` 328→186, `arena_01` 365→215, `owl_cave` 514→206, `training/monastero` 488→237, `dossier` 214–222).
+- **Tooling & Contratti SIAG:**
+  - `tools/import_studio_bundle.py --self-test`: **`41/41 PASS`**.
+  - `tools/drive_sync_analyzer.py --self-test`: **`49/49 PASS`**.
+  - `SIAG-3D-Asset-Forge`: `self-test` **`16/16 PASS`**, `validation` **`13/13 PASS`**, `hf_bridge` + `mesh_processor`.
+  - `SIAG-Scene-Analyzer`: **`11/11 PASS`** (lettura `hardware_budget` da `sla_master_bible.json`).
+  - Validazione schema JSON `docs/schemas/sla_master_bible.schema.json`: **PASS**.
+
+---
+
+## 13. Gap Noti per `Alpha 0.7+`
 
 - Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
-- Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
+- Sostituzione dei 59 `.glb` di riserva in `res://assets/models/` con asset `SIAG-3D-Asset-Forge` approvati (`visual_approved: true`).
 - Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.

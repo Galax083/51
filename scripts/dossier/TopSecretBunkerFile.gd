@@ -118,7 +118,7 @@ func _ready() -> void:
 	select_fighter(initial_fighter)
 	select_tab(initial_tab)
 	_refresh_total_trials_header()
-	set_process(true)
+	_sync_sub_viewport_state()
 
 
 func _exit_tree() -> void:
@@ -132,11 +132,28 @@ func _exit_tree() -> void:
 
 
 func _connect_signals() -> void:
+	if not visibility_changed.is_connected(_sync_sub_viewport_state):
+		visibility_changed.connect(_sync_sub_viewport_state)
 	if has_node("/root/InputPromptManager"):
 		var ipm: Node = get_node("/root/InputPromptManager")
 		_input_prompt_cb = Callable(self, "_on_input_device_changed")
 		if not ipm.is_connected("input_device_changed", _input_prompt_cb):
 			ipm.connect("input_device_changed", _input_prompt_cb)
+
+
+func _sync_sub_viewport_state() -> void:
+	var active: bool = is_visible_in_tree()
+	set_process(active and not _current_slot_is_classified)
+	if _sub_viewport != null and is_instance_valid(_sub_viewport):
+		if not active:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		elif _current_slot_is_classified:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+		else:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	var mon: DiegeticVideoMonitor = _sub_viewport.get_node_or_null("BunkerDreamcoreMonitor") as DiegeticVideoMonitor if _sub_viewport != null else null
+	if mon != null:
+		mon.set_monitor_active(active)
 
 
 func _process(delta: float) -> void:
@@ -214,6 +231,7 @@ func select_fighter(fighter_id: String) -> void:
 	_refresh_tab_highlights()
 	_populate_active_tab()
 	_refresh_total_trials_header()
+	_sync_sub_viewport_state()
 
 
 func select_tab(tab_idx: int) -> void:
@@ -472,8 +490,9 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	_sub_viewport.own_world_3d = true
 	_sub_viewport.transparent_bg = false
 	_sub_viewport.handle_input_locally = false
-	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_sub_viewport.msaa_3d = Viewport.MSAA_2X
+	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	var preset_id: String = str(GameState.graphics_preset).to_lower() if has_node("/root/GameState") else "medium"
+	_sub_viewport.msaa_3d = Viewport.MSAA_DISABLED if (preset_id == "low" or preset_id == "medium") else Viewport.MSAA_2X
 	_viewport_container.add_child(_sub_viewport)
 
 	# World Environment scuro
@@ -514,6 +533,7 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	fill_light.light_color = Color("#ffcf9e")
 	fill_light.light_energy = 0.75
 	fill_light.omni_range = 8.0
+	fill_light.shadow_enabled = false
 	_sub_viewport.add_child(fill_light)
 
 	# Pedestal

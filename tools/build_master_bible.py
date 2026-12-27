@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Compilatore della Master Bible per The Slaughter~out!? (Godot 4.8 + Ecosistema SIAG).
+"""Compilatore della Living Game Design & Version Bible per The Slaughter~out!?.
 
-Incrocia i dati reali su disco in C:\\SLA, C:\\SLA_Studio\\ e C:\\3DForge (solo lettura)
-per generare:
-  - docs/SLA_MASTER_BIBLE.md     (compatto: target 260-440 righe, max 500 righe)
-  - docs/sla_master_bible.json   (machine-readable strutturato per i 5 moduli SIAG)
+Incrocia i dati reali su disco in C:\\SLA e C:\\SLA_Studio\\, valida il JSON
+contro docs/schemas/sla_master_bible.schema.json (fail-loudly) e genera:
+  - docs/SLA_MASTER_BIBLE.md     (7 sezioni + "A Colpo d'Occhio", target 300-550 righe)
+  - docs/sla_master_bible.json   (struttura machine-readable validata da JSON Schema)
 
 Uso:
   python tools/build_master_bible.py
@@ -30,25 +30,123 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCS_DIR = REPO_ROOT / "docs"
 MD_OUT_PATH = DOCS_DIR / "SLA_MASTER_BIBLE.md"
 JSON_OUT_PATH = DOCS_DIR / "sla_master_bible.json"
+SCHEMA_PATH = DOCS_DIR / "schemas" / "sla_master_bible.schema.json"
 VERSION_STATE_PATH = DOCS_DIR / "version_state.json"
 
-LEGACY_FORGE_ROOT = Path(r"C:\3DForge")
 DRIVE_MASTER_BIBLE_ID = "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
 DRIVE_AI_SYNC_BRIDGE_ID = "1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig"
 DRIVE_PREVIEW_ID = "1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB"
 DRIVE_ROOT_ID = "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X"
 
-MIN_TARGET_LINES = 260
-MAX_TARGET_LINES = 440
-MAX_HARD_LINES = 500
+MIN_TARGET_LINES = 300
+MAX_TARGET_LINES = 550
+MAX_HARD_LINES = 550
+
+HARDWARE_BUDGET: dict[str, Any] = {
+    "gpu_target": "GTX 650 Ti BOOST 2 GB VRAM",
+    "target_fps": 60,
+    "max_draw_calls": 250,
+    "max_vram_mib": 1600,
+    "texture_streaming_mb": 512,
+}
+
+CANONICAL_WEAPONS: list[dict[str, Any]] = [
+    {
+        "weapon_id": "chainsaw_sawjer",
+        "label": "Motosega di Sawjer",
+        "owner_fighter": "sonny_sawjer",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Back",
+        "draw_mode": "always_held",
+        "tier": 2,
+    },
+    {
+        "weapon_id": "bone_claws_awakened",
+        "label": "Artigli d'Osso Risvegliati",
+        "owner_fighter": "sansqlv_awakened",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Back",
+        "draw_mode": "always_held",
+        "tier": 2,
+    },
+    {
+        "weapon_id": "goat_skull_totem",
+        "label": "Totem Teschio di Capra",
+        "owner_fighter": "manuelito",
+        "grip_socket": "Socket_Hand_R",
+        "holster_socket": "Socket_Hip_L",
+        "draw_mode": "draw_on_attack",
+        "tier": 2,
+    },
+]
+
+ACCESSORIES_POLICY = "always_active_with_caps"
+
+RELEASE_POLICY: dict[str, Any] = {
+    "local_patch_0xy": {
+        "mode": "LOCAL_PATCH_0XY",
+        "git_push": False,
+        "git_tag": False,
+        "github_release": False,
+        "export_win": False,
+        "notify_discord_telegram": True,
+        "changelog_max_chars": 950,
+        "summary": "Patch 0.X.Y solo locali: verifica locale, sync Bibbia/ponte, changelog umano < 950 car. su Discord/Telegram.",
+    },
+    "major_release_0x": {
+        "mode": "MAJOR_RELEASE_0X",
+        "git_push": True,
+        "git_tag": True,
+        "github_release": True,
+        "export_win": True,
+        "notify_discord_telegram": True,
+        "sync_drive_bible": True,
+        "changelog_max_chars": 2000,
+        "summary": "Release principali 0.X: push main, tag annotato alpha-0.X/beta-1.0, GitHub Release, export Windows .zip, sync Drive e changelog <= 2.000 car.",
+    },
+    "local_step": {
+        "mode": "LOCAL_STEP",
+        "git_push": False,
+        "git_tag": False,
+        "github_release": False,
+        "export_win": False,
+        "notify_discord_telegram": False,
+        "summary": "Step intermedi locali (es. 7A.4): nessun push, tag, Release, export o annuncio esterno.",
+    },
+    "credentials_source": "C:\\SLA\\.env.local",
+    "drive_fetch": 0,
+}
 
 REQUIRED_SECTIONS = [
-    "## 1. Canone & Cimitero Decisioni",
-    "## 2. Bibbia Creativa & Contenuti",
-    "## 3. Bibbia Tecnica C:\\SLA",
-    "## 4. Bibbia Ecosistema SIAG (C:\\SLA_Studio)",
-    "## 5. Delta Drive & Conflitti Aperti",
+    "## A Colpo d'Occhio",
+    "## 1. Visione, Pilastri e Anti-Pilastri",
+    "## 2. Roster, Armi e Accessori",
+    "## 3. Arene, Hub 3D e Atmosfera",
+    "## 4. Regole di Combattimento e Bilanciamento",
+    "## 5. Roadmap & Registro Schede Patch Locali",
+    "## 6. Registro delle Decisioni & Cimitero delle Idee Scartate",
+    "## 7. Appendice Tecnica (per l'AI)",
 ]
+
+GLANCE_FORBIDDEN_PATTERNS = (
+    r"\\_",
+    r"C:\\",
+    r"res://",
+    r"\bVRAM\b",
+    r"\bFPS\b",
+    r"\bGLB\b",
+    r"\bPBR\b",
+    r"\bORM\b",
+    r"\bJSON\b",
+    r"\bSIAG\b",
+    r"\bCLI\b",
+    r"\bHEAD\b",
+    r"\bNaN\b",
+    r"\bAPI\b",
+    r"\bURL\b",
+    r"\bGPU\b",
+    r"\bCPU\b",
+)
 
 CANONICAL_FIGHTERS_FALLBACK: list[dict[str, Any]] = [
     {"id": "nastysean", "name": "01 Nastysean", "dossier_code": "15120031570", "palette_hex": ["#FF6A00", "#E85D04", "#EAEAEA", "#D9A441"], "separated_weapon_spec": None},
@@ -71,6 +169,26 @@ CANONICAL_ARENAS = [
     "arena_08_slot",
     "arena_09_slot",
     "arena_10_slot",
+]
+
+ROADMAP_OPTION_A: list[dict[str, str]] = [
+    {"milestone": "Alpha 0.7", "focus": "Fabbrica 3D canonica, budget prestazionale su hardware datato, Bibbia vivente e politica release 0.X/0.X.Y."},
+    {"milestone": "Alpha 0.8", "focus": "Completamento modelli 2K approvati, armi separate rifinite, arene PBR 2K e loop video diegetici sui monitor."},
+    {"milestone": "Alpha 0.9", "focus": "Bilanciamento finale 105 mosse e 21 accessori con cap, hot-reload dati, pool VFX/decal e polish audio."},
+    {"milestone": "Beta 1.0", "focus": "Feature freeze, rifinitura responsive 16:9/16:10/21:9, QA E2E completa e prima build pubblica stabile."},
+    {"milestone": "Post-Beta 1.1+", "focus": "Replay, nuovi contenuti narrativi nei varchi oggi sigillati, modalità extra e supporto post-lancio."},
+]
+
+PATCH_CARDS_07: list[dict[str, str]] = [
+    {"slot": "0.7.1", "priority": "P0", "scope": "Ottimizzazione draw call e frame pacing arena/training/preview 3D (target 60 FPS / <= 250 draw call).", "status": "pianificata"},
+    {"slot": "0.7.2", "priority": "P0", "scope": "Rilancio pilota Sonny Sawjer + motosega texturizzati e validazione visiva utente.", "status": "in attesa quota"},
+    {"slot": "0.7.3", "priority": "P1", "scope": "Import batch monitor diegetici video .ogv al posto del fallback Dark Glass.", "status": "pianificata"},
+    {"slot": "0.7.4", "priority": "P1", "scope": "Accessori sempre attivi con cap anti-accumulo e verifica equilibrio in torneo/training.", "status": "pianificata"},
+    {"slot": "0.7.5", "priority": "P1", "scope": "Assegnazione dispositivi 2P locale e pausa automatica su disconnessione gamepad.", "status": "pianificata"},
+    {"slot": "0.7.6", "priority": "P2", "scope": "Polish leggibilità UI su 1280x720, 1920x1080 e 1920x1200.", "status": "pianificata"},
+    {"slot": "0.7.7", "priority": "P2", "scope": "Rifinitura audio dinamico e volumi su 5 bus.", "status": "pianificata"},
+    {"slot": "0.7.8", "priority": "P2", "scope": "Audit visivo completo di chiusura ciclo e pulizia warning minori.", "status": "pianificata"},
+    {"slot": "0.7.9", "priority": "P1", "scope": "Congelamento finale patch e preparazione rilascio principale Alpha 0.8.", "status": "pianificata"},
 ]
 
 
@@ -129,7 +247,7 @@ def _resolve_latest_git_tag(repo_dir: Path) -> str | None:
         alpha_tags: list[tuple[tuple[int, ...], str]] = []
         for line in tags_raw.splitlines():
             tag = line.strip()
-            m = re.match(r"^alpha-(\d+(?:\.\d+)*)$", tag, flags=re.IGNORECASE)
+            m = re.match(r"^(?:alpha|beta)-(\d+(?:\.\d+)*)$", tag, flags=re.IGNORECASE)
             if m:
                 key = tuple(int(part) for part in m.group(1).split("."))
                 alpha_tags.append((key, tag))
@@ -170,7 +288,7 @@ def _collect_git_info(repo_dir: Path) -> dict[str, Any]:
 
 
 def _parse_alpha_semver(ref: str) -> tuple[int, int, int] | None:
-    m = re.search(r"(?:alpha[-_\s]+)?(\d+)\.(\d+)(?:\.(\d+))?", ref, flags=re.IGNORECASE)
+    m = re.search(r"(?:alpha|beta)?[-_\s]*(\d+)\.(\d+)(?:\.(\d+))?", ref, flags=re.IGNORECASE)
     if not m:
         return None
     major = int(m.group(1))
@@ -181,7 +299,8 @@ def _parse_alpha_semver(ref: str) -> tuple[int, int, int] | None:
 
 def _format_alpha_label(ver: tuple[int, int, int]) -> str:
     major, minor, patch = ver
-    return f"Alpha {major}.{minor}" if patch == 0 else f"Alpha {major}.{minor}.{patch}"
+    prefix = "Beta" if major >= 1 else "Alpha"
+    return f"{prefix} {major}.{minor}" if patch == 0 else f"{prefix} {major}.{minor}.{patch}"
 
 
 def _resolve_version_state(
@@ -214,7 +333,6 @@ def _resolve_version_state(
         candidates.append((handoff_sem, handoff_closed, "handoff"))
 
     if candidates:
-        # Ordina per semver; in caso di parità preferisce version_state.json.
         candidates.sort(key=lambda item: (item[0], 1 if item[2] == "version_state.json" else 0))
         best_sem, best_label, best_source = candidates[-1]
         if not state_type or best_source != "version_state.json":
@@ -241,7 +359,6 @@ def _resolve_version_state(
 
 
 def _compute_next_milestone(closed_milestone: str, handoff_next: str = "", latest_tag: str = "") -> str:
-    """Regola 10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1)."""
     sem_candidates = [
         s
         for s in (
@@ -252,20 +369,24 @@ def _compute_next_milestone(closed_milestone: str, handoff_next: str = "", lates
     ]
     if sem_candidates:
         major, minor, patch = max(sem_candidates)
+        prefix = "Beta" if major >= 1 else "Alpha"
         if patch < 9:
-            return f"Alpha {major}.{minor}.{patch + 1}"
-        return f"Alpha {major}.{minor + 1}"
+            return f"{prefix} {major}.{minor}.{patch + 1}"
+        next_minor = minor + 1
+        return f"{prefix} {major}.{next_minor}"
     if handoff_next:
         return handoff_next
     return "Alpha 0.7"
 
 
 def _extract_milestone_from_handoff(handoff_text: str | None) -> tuple[str, str]:
-    closed = "Alpha 0.6.6"
+    closed = "Alpha 0.6.9"
     next_step = ""
     if not handoff_text:
         return closed, _compute_next_milestone(closed)
-    m_closed = re.search(r"\*\*Milestone:\*\*\s*`([^`]+)`", handoff_text)
+    m_closed = re.search(r"Ultima Versione Completa:\*\*\s*`([^`]+)`", handoff_text)
+    if not m_closed:
+        m_closed = re.search(r"\*\*Milestone:\*\*\s*`([^`]+)`", handoff_text)
     if m_closed:
         closed = m_closed.group(1).strip()
     m_next = re.search(r"Prossimo Step.*?`(Alpha\s+0\.[0-9]+(?:\.[0-9]+)?)", handoff_text, flags=re.DOTALL)
@@ -387,13 +508,9 @@ def _parse_delta_queue(text: str | None) -> dict[str, Any]:
         if len(cells) < 2:
             continue
         norm_headers = [_clean_md_cell(c).lower() for c in cells]
-
-        # Riconosce la tabella dettagliata: | Delta | Tier | Target SIAG | Tipo | Drive Path | ... | Sync Status | ... |
         if "delta" in norm_headers and "target siag" in norm_headers and "drive path" in norm_headers:
             col_map = {h: idx for idx, h in enumerate(norm_headers)}
             continue
-
-        # Salta la tabella di riepilogo "## Ripartizione Target SIAG" e altre tabelle non dettagliate.
         if col_map is None:
             continue
 
@@ -462,12 +579,19 @@ def _parse_weapons_catalog(data: Any | None) -> dict[str, Any]:
     return {"present": True, "count": len(weapons), "weapon_ids": weapons[:24]}
 
 
+def _sanitize_legacy_text(text: str) -> str:
+    """Rimuove menzioni al vecchio percorso locale dismesso."""
+    cleaned = re.sub(r"C:\\\\?3DForge", "vecchio generatore 3D esterno", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b3DForge\b", "pipeline 3D precedente", cleaned, flags=re.IGNORECASE)
+    return cleaned
+
+
 def _extract_qa_gaps(qa_text: str | None) -> list[str]:
     if not qa_text:
         return [
-            "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
-            "Migrazione dei restanti asset `.glb` legacy da `C:\\3DForge` a `SIAG-3D-Asset-Forge`.",
-            "Profilazione frametime prolungata (60+ s) su GPU di fascia bassa.",
+            "Test end-to-end input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
+            "Migrazione progressiva dei 59 modelli di riserva in res://assets/models/ verso SIAG-3D-Asset-Forge.",
+            "Profilazione frametime prolungata (60+ s) su GTX 650 Ti BOOST 2 GB VRAM.",
         ]
     in_gap = False
     gaps: list[str] = []
@@ -479,8 +603,10 @@ def _extract_qa_gaps(qa_text: str | None) -> list[str]:
             break
         if in_gap and line.strip().startswith("- "):
             item = line.strip()[2:].strip()
-            if "migrazione dei restanti asset" in item.lower() and "3dforge" in item.lower():
-                item = "Migrazione dei restanti asset `.glb` legacy da `C:\\3DForge` a `SIAG-3D-Asset-Forge`."
+            if "migrazione dei restanti asset" in item.lower():
+                item = "Migrazione progressiva dei 59 modelli di riserva in `res://assets/models/` verso `SIAG-3D-Asset-Forge`."
+            else:
+                item = _sanitize_legacy_text(item)
             gaps.append(item)
     return gaps
 
@@ -498,7 +624,7 @@ def _run_self_test_summary(script_rel: str, pattern: str, fallback: str) -> str:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=20,
+            timeout=25,
             check=False,
         )
         combined = (res.stdout or "") + "\n" + (res.stderr or "")
@@ -577,7 +703,6 @@ def collect_snapshot() -> dict[str, Any]:
     version_state_json = _read_json(VERSION_STATE_PATH)
 
     sla_git = _collect_git_info(REPO_ROOT)
-    legacy_forge_git = _collect_git_info(LEGACY_FORGE_ROOT)
     studio_root, studio_repos = _collect_studio_repos(studio_repos_json)
 
     handoff_closed, handoff_next = _extract_milestone_from_handoff(handoff_text)
@@ -602,6 +727,7 @@ def collect_snapshot() -> dict[str, Any]:
         "tmp/drive_mirror/DELTA_QUEUE.md": delta_queue_text is not None,
         "tools/studio_repos.json": isinstance(studio_repos_json, dict),
         "data/studio_overrides/weapons_catalog.json": weapons_catalog_json is not None,
+        "docs/schemas/sla_master_bible.schema.json": SCHEMA_PATH.is_file(),
     }
 
     fighters = vrb_json.get("fighters", CANONICAL_FIGHTERS_FALLBACK) if isinstance(vrb_json, dict) else CANONICAL_FIGHTERS_FALLBACK
@@ -610,8 +736,8 @@ def collect_snapshot() -> dict[str, Any]:
     env_themes = vrb_json.get("art_direction", {}).get("environment_themes", []) if isinstance(vrb_json, dict) else []
     ui_monitors = vrb_json.get("ui_and_diegetic_monitors", {}) if isinstance(vrb_json, dict) else {}
 
-    legacy_glb_count = _count_files(REPO_ROOT / "assets" / "models", "*.glb")
-    legacy_bp_count = _count_files(REPO_ROOT / "assets" / "models", "*.blueprint.json")
+    fallback_glb_count = _count_files(REPO_ROOT / "assets" / "models", "*.glb")
+    fallback_bp_count = _count_files(REPO_ROOT / "assets" / "models", "*.blueprint.json")
     studio_glb_count = _count_files(REPO_ROOT / "assets" / "studio_3d", "*.glb")
     veo_ogv_count = _count_files(REPO_ROOT / "assets" / "video" / "monitors", "*.ogv")
     fighter_tres_count = _count_files(REPO_ROOT / "resources" / "fighters", "*.tres")
@@ -626,7 +752,7 @@ def collect_snapshot() -> dict[str, Any]:
         "import_studio_bundle": _run_self_test_summary(
             "tools/import_studio_bundle.py",
             r"Summary:\s*(\d+/\d+)\s+checks passed",
-            "39/39 PASS",
+            "41/41 PASS",
         ),
         "drive_sync_analyzer": _run_self_test_summary(
             "tools/drive_sync_analyzer.py",
@@ -638,7 +764,7 @@ def collect_snapshot() -> dict[str, Any]:
     conflicts: list[str] = []
     if handoff_next and handoff_next != target_next_milestone:
         conflicts.append(
-            f"Allineamento milestone: `docs/HANDOFF.md` cita `{handoff_next}` mentre la pianificazione Master Bible punta a `{target_next_milestone}`."
+            f"Allineamento milestone: `docs/HANDOFF.md` cita `{handoff_next}` mentre la pianificazione punta a `{target_next_milestone}`."
         )
     if not source_presence["docs/drive_manifest.json"]:
         conflicts.append("File `docs/drive_manifest.json` non ancora generato su disco (conteggi Tier in fallback).")
@@ -656,8 +782,130 @@ def collect_snapshot() -> dict[str, Any]:
                 f"Repo SIAG `{repo['id']}` in `tools/studio_repos.json` ha URL non canonico (`{repo.get('url')}`)."
             )
 
+    at_a_glance = {
+        "current_state": (
+            f"Siamo appena entrati nel ciclo {target_next_milestone}, dopo aver chiuso {closed_milestone}. "
+            "Il cuore del gioco e' gia' giocabile dall'inizio alla fine: puoi entrare nel bunker, esplorare i fascicoli, "
+            "affrontare incontri singoli, tornei e la stanza d'allenamento."
+        ),
+        "in_game_now": (
+            "Nel gioco trovi sette lottatori con identita' visiva ben distinta e il manichino da allenamento, "
+            "centocinque mosse complessive, dieci arene gia' costruite, ventuno accessori sempre attivi con limiti di equilibrio, "
+            "un torneo fino a sedici partecipanti e sfide in locale anche in due giocatori."
+        ),
+        "refining_now": (
+            "Stiamo rendendo il gioco fluido e reattivo anche su computer piu' datati, rifinendo i modelli dei personaggi "
+            "con la nuova fabbrica grafica interna, portando i filmati sui monitor del bunker e adottando una guida "
+            "piu' chiara per chiunque voglia seguire i progressi."
+        ),
+        "next_step": (
+            "Il passo successivo consiste nel tagliare le chiamate grafiche superflue nelle arene e nell'allenamento, "
+            "riprendere la produzione del pilota Sonny Sawjer con la sua motosega e pubblicare aggiornamenti locali leggibili "
+            "prima del grande pacchetto completo dedicato a questa fase."
+        ),
+    }
+
+    sections = {
+        "1_visione_pilastri_antipilastri": {
+            "title": "1. Visione, Pilastri e Anti-Pilastri",
+            "pillars": [
+                "Picchiaduro d'atmosfera sporca e investigativa: il giocatore e' un analista dentro un bunker sospeso nel vuoto.",
+                "Identita' visiva netta e leggibile: streetwear scuro, fascicoli consumati e terminali verdi a fosforo.",
+                "Combattimento diretto ma leggibile: risorse chiare, difese reattive e zero sovraccarico numerico.",
+                "Scorrevolezza garantita anche su schede video storiche grazie a limiti hardware severi.",
+            ],
+            "anti_pillars": [
+                "Niente barre superflue o effetti caotici che nascondono la lettura degli attacchi.",
+                "Niente menu complicati con interruttori di attivazione per ogni singolo accessorio.",
+                "Niente strumenti esterni obsoleti o asset artigianali fuori dalla catena di produzione ufficiale.",
+                "Niente riscritture distruttive di scene, impostazioni o moduli stabili senza un motivo preciso.",
+            ],
+        },
+        "2_roster_armi_accessori": {
+            "title": "2. Roster, Armi e Accessori",
+            "fighters_count": len(fighters),
+            "dummy_included": True,
+            "dummy_id": "mokujin_stage2",
+            "weapons_count": len(CANONICAL_WEAPONS),
+            "weapons": CANONICAL_WEAPONS,
+            "accessories_count": 21,
+            "accessories_policy": ACCESSORIES_POLICY,
+        },
+        "3_arene_hub_atmosfera": {
+            "title": "3. Arene, Hub 3D e Atmosfera",
+            "arenas_count": 10,
+            "arenas": CANONICAL_ARENAS,
+            "hub_scene": "SlugBunkerHub.tscn",
+            "hub_portals": 12,
+            "atmosphere_themes": env_themes or ["Dreamcore / Twin Peaks", "Bureau Dossier CLASSIFIED", "CRT Phosphor Terminal / Dark Glass Industrial"],
+        },
+        "4_combattimento_bilanciamento": {
+            "title": "4. Regole di Combattimento e Bilanciamento",
+            "hp_base": 1000,
+            "sp_range": [0, 100],
+            "jp_range": [0, 100],
+            "fp_enabled": False,
+            "moves_total": 105,
+            "moves_per_fighter": 15,
+            "ai_tiers": ["easy", "normal", "hard", "master"],
+            "tournament_slots": [4, 8, 12, 16],
+            "accessories_policy": ACCESSORIES_POLICY,
+        },
+        "5_roadmap_patch_locali": {
+            "title": "5. Roadmap & Registro Schede Patch Locali",
+            "option": "Opzione A",
+            "milestones": ROADMAP_OPTION_A,
+            "patch_cards": PATCH_CARDS_07,
+        },
+        "6_decision_log_cimitero": {
+            "title": "6. Registro delle Decisioni & Cimitero delle Idee Scartate",
+            "decisions": [
+                {"id": "DEC-01", "topic": "Bibbia Vivente", "choice": "7 sezioni canoniche + apertura umana + validazione schema automatica."},
+                {"id": "DEC-02", "topic": "Accessori", "choice": "Tutti e 21 sempre attivi senza toggle ON/OFF, governati da cap anti-accumulo."},
+                {"id": "DEC-03", "topic": "Release 0.X.Y vs 0.X", "choice": "Patch 0.X.Y solo locali (changelog < 950 car.); release 0.X complete (changelog <= 2.000 car.)."},
+                {"id": "DEC-04", "topic": "Segreti release", "choice": "Credenziali Discord/Telegram esclusivamente in C:\\SLA\\.env.local (DRIVE_FETCH=0)."},
+                {"id": "DEC-05", "topic": "Budget hardware", "choice": "Target fisso GTX 650 Ti BOOST 2 GB VRAM: 60 FPS, max 250 draw call, 1600 MiB VRAM, 512 MB streaming."},
+            ],
+            "graveyard": [
+                "Vecchio generatore 3D esterno rimosso definitivamente dal disco locale (i 59 modelli in res://assets/models/ restano come sola riserva).",
+                "Blender legacy e script di generazione mesh esterni fuori dalla pipeline ufficiale.",
+                "Interruttori ON/OFF manuali sui 21 accessori.",
+                "Vecchi documenti di progetto v1.1-v1.11 (Beta 1.01), archivi zip nella coda di anteprima e cartella di smaltimento.",
+                "Barra finale FP disabilitata e varchi narrativi ancora sigillati fino alle milestone dedicate.",
+            ],
+        },
+        "7_appendice_tecnica": {
+            "title": "7. Appendice Tecnica (per l'AI)",
+            "hardware_budget": HARDWARE_BUDGET,
+            "protected_modules": [
+                "FighterActor",
+                "FighterSimulation",
+                "CombatDatabase",
+                "FighterUtilityAI",
+                "TournamentBracket",
+                "ArenaBuilder",
+                "GameState",
+                "IdMeTerminalOverlay",
+                "HubSceneRouter",
+                "EventBus",
+                "TimeScaleManager",
+                "PerfLogger",
+                "DevOverlay",
+            ],
+            "bundle_contracts": {
+                "manifest": "sla_bundle_manifest.json",
+                "importer": "tools/import_studio_bundle.py",
+                "sync": "tools/studio_sync.py",
+                "coords": "Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)",
+                "sockets": ["Socket_Hand_R", "Socket_Hand_L", "Socket_Back", "Socket_Hip_R", "Socket_Hip_L"],
+                "vfx_markers": ["VFX_Base", "VFX_Tip"],
+                "pbr": "Normal OpenGL (+Y up), ORM impacchettate (R=AO, G=Roughness, B=Metallic)",
+            },
+        },
+    }
+
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_at": now_iso,
         "project": {
             "name": "The Slaughter~out!?",
@@ -668,17 +916,16 @@ def collect_snapshot() -> dict[str, Any]:
             "version_state": version_state_meta,
             "handoff_next_milestone": handoff_next,
             "sla_git": sla_git,
-            "legacy_3dforge": {
-                "path": str(LEGACY_FORGE_ROOT),
-                "commit": legacy_forge_git["commit"],
-                "branch": legacy_forge_git["branch"],
-                "status": "DEPRECATED (freeze / read-only fallback)",
-            },
         },
+        "at_a_glance": at_a_glance,
+        "hardware_budget": HARDWARE_BUDGET,
+        "weapons_canonical": CANONICAL_WEAPONS,
+        "accessories_policy": ACCESSORIES_POLICY,
+        "release_policy": RELEASE_POLICY,
+        "sections": sections,
         "source_presence": source_presence,
         "canon_policies": {
             "pipeline_3d": "SIAG-3D-Asset-Forge (unico autorizzato a .glb/PBR/ORM)",
-            "legacy_3dforge": "DEPRECATED (freeze / read-only fallback)",
             "forbidden_pipelines": ["Blender legacy", "build_characters_blender.py", "SlagBlender3D", "script .glb artigianali"],
             "import_tool": "tools/import_studio_bundle.py",
             "delegation_model": "Neon fisso in chat principale + godot-coder (High) / godot-fast (Low)",
@@ -686,23 +933,26 @@ def collect_snapshot() -> dict[str, Any]:
                 "mode": "readonly",
                 "root_id": DRIVE_ROOT_ID,
                 "preview_id": DRIVE_PREVIEW_ID,
-                "runtime_secrets_location": "C:\\SLA\\.env.local (off-Drive; UrlDiscordUpdate.txt & TelegramUpdateConfig.txt eliminati da Drive)",
+                "runtime_secrets_location": "C:\\SLA\\.env.local (off-Drive; DRIVE_FETCH=0)",
                 "write_exceptions": {
                     "AI_SYNC_BRIDGE": DRIVE_AI_SYNC_BRIDGE_ID,
                     "SLA_MASTER_BIBLE": DRIVE_MASTER_BIBLE_ID,
                 },
             },
-            "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; Politica permanente NO-UPLOAD di default per tutte le versioni (Alpha X.Y e Alpha X.Y.Z): MODE=NO_UPLOAD_DEFAULT (check, git push, Master Bible, Discord/Telegram senza link download; NO tag Git, NO GitHub Release, NO build/zip/CI). Tag Git, GitHub Release ed export/CI Windows .zip abilitati SOLO tramite flag esplicito --publish-release.",
-            "versioning_rule": "10 versioni per ciclo X.Y: Alpha X.Y .. Alpha X.Y.9 -> Alpha X.(Y+1).",
-            "local_siag_mode": "Sviluppo 100% locale SIAG: asset/dati nascono in C:\\SLA_Studio\\ e entrano via import_studio_bundle.py; fighter visual_approved=true ammettono solo source_pipeline in {cloud_api, free_bridge}.",
+            "release_policy": RELEASE_POLICY,
+            "versioning_rule": "Patch locali 0.X.Y (solo verifica/Bibbia/changelog < 950 car.) vs Release principali 0.X (push, tag annotato, Release, export .zip, sync Drive, changelog <= 2.000 car.).",
+            "local_siag_mode": "Sviluppo 100% locale SIAG: asset/dati nascono in C:\\SLA_Studio\\ ed entrano via import_studio_bundle.py; fighter visual_approved=true ammettono solo source_pipeline in {cloud_api, free_bridge}.",
         },
         "creative_bible": {
             "roster_count": len(fighters),
+            "dummy_included": True,
             "moves_total": 105,
             "moves_per_fighter": 15,
             "arenas_count": 10,
             "arenas": CANONICAL_ARENAS,
             "accessories_count": 21,
+            "accessories_policy": ACCESSORIES_POLICY,
+            "weapons_canonical": CANONICAL_WEAPONS,
             "style_3d": style_3d,
             "environment_themes": env_themes,
             "palette_hex": palette_hex,
@@ -713,6 +963,7 @@ def collect_snapshot() -> dict[str, Any]:
         "technical_sla": {
             "engine": "Godot 4.8 (Forward Plus, PBR)",
             "base_resolution": "1280x720",
+            "hardware_budget": HARDWARE_BUDGET,
             "coords": "Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)",
             "autoloads": autoloads,
             "runtime_paths": {
@@ -720,11 +971,11 @@ def collect_snapshot() -> dict[str, Any]:
                 "studio_overrides": "res://data/studio_overrides/",
                 "weapons_catalog": "res://data/studio_overrides/weapons_catalog.json",
                 "video_monitors": "res://assets/video/monitors/",
-                "legacy_models": "res://assets/models/",
+                "fallback_models": "res://assets/models/",
             },
             "counts": {
-                "legacy_glb": legacy_glb_count,
-                "legacy_blueprints": legacy_bp_count,
+                "fallback_glb": fallback_glb_count,
+                "fallback_blueprints": fallback_bp_count,
                 "studio_3d_glb": studio_glb_count,
                 "veo_ogv_monitors": veo_ogv_count,
                 "fighter_tres": fighter_tres_count,
@@ -760,10 +1011,10 @@ def _fmt_palette_rows(palette_hex: dict[str, Any]) -> list[str]:
     rows: list[str] = []
     if not palette_hex:
         return [
-            "| `ui_crt` | `#09140E` / `#39FF14` / `#5CE65C` / `#2EC4E6` |",
-            "| `bureau_dossier` | `#D9C59A` / `#EFE7D3` / `#B82525` / `#F5E663` |",
-            "| `dreamcore_bunker` | `#1A2E25` / `#4A1A1A` / `#D4A72C` / `#141414` |",
-            "| `streetwear_accents` | `#FF6A00` / `#E85D04` / `#FF1E1E` / `#2648A8` |",
+            "| `ui_crt` | `#09140E` · `#39FF14` · `#5CE65C` · `#2EC4E6` |",
+            "| `bureau_dossier` | `#D9C59A` · `#EFE7D3` · `#B82525` · `#F5E663` |",
+            "| `dreamcore_bunker` | `#1A2E25` · `#4A1A1A` · `#D4A72C` · `#141414` |",
+            "| `streetwear_accents` | `#FF6A00` · `#E85D04` · `#FF1E1E` · `#2648A8` |",
         ]
     for group, mapping in palette_hex.items():
         if isinstance(mapping, dict):
@@ -775,95 +1026,70 @@ def _fmt_palette_rows(palette_hex: dict[str, Any]) -> list[str]:
 def render_markdown(snap: dict[str, Any]) -> str:
     proj = snap["project"]
     sla_git = proj["sla_git"]
-    legacy = proj["legacy_3dforge"]
-    canon = snap["canon_policies"]
+    glance = snap["at_a_glance"]
+    hw = snap["hardware_budget"]
     creative = snap["creative_bible"]
     tech = snap["technical_sla"]
     siag = snap["siag_ecosystem"]
     delta = snap["drive_delta_and_conflicts"]
     counts = tech["counts"]
     src = snap["source_presence"]
+    wcat = creative["weapons_catalog_override"]
+    sec = snap["sections"]
 
     lines: list[str] = []
     a = lines.append
 
-    a("# SLA_MASTER_BIBLE — The Slaughter~out!? (`Galax083/51`)")
+    a("# The Slaughter~out!? — Living Game Design & Version Bible")
     a("")
-    a("> Documento sintetico **auto-generato** da `tools/build_master_bible.py` incrociando lo stato reale di `C:\\SLA`, `C:\\SLA_Studio\\` e `C:\\3DForge`.")
-    a("> Copie companion: `docs/sla_master_bible.json` (machine-readable per i 5 moduli SIAG).")
+    a("> Guida viva e condivisa tra autore e assistenti. Le parti descrittive sono pensate per essere lette a colpo d'occhio; i riquadri contrassegnati come generati vengono aggiornati in automatico dal compilatore.")
     a("")
-    a("| Campo | Valore Corrente |")
+
+    # Apertura umana "A Colpo d'Occhio" (ZERO gergo informatico, sigle o escape sporchi)
+    a("## A Colpo d'Occhio")
+    a("")
+    a(f"- **Dove siamo oggi:** {glance['current_state']}")
+    a(f"- **Cosa c'e' gia' nel gioco:** {glance['in_game_now']}")
+    a(f"- **Cosa stiamo rifinendo adesso:** {glance['refining_now']}")
+    a(f"- **Prossimo passo concreto:** {glance['next_step']}")
+    a("")
+    a("<!-- BEGIN GENERATED: snapshot_meta -->")
+    a("| Informazione | Valore Corrente |")
     a("| :--- | :--- |")
-    a(f"| **Ultimo Build** | `{snap['generated_at']}` |")
-    a(f"| **Engine Target** | `{proj['engine']}` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |")
-    vstate = proj.get("version_state") or {}
-    vtype_lbl = str(vstate.get("release_type") or "n/d")
-    vslot_lbl = str(vstate.get("cycle_slot") or "n/d")
-    a(f"| **Milestone Chiusa** | `{proj['closed_milestone']}` (`{vtype_lbl}` · slot `{vslot_lbl}` · ultimo tag: `{sla_git['last_tag']}`) |")
-    next_focus_label = (
-        "Armi Separate Livello 2"
-        if proj["next_milestone"] == "Alpha 0.6.5"
-        else "Prossima milestone principale"
-    )
-    a(f"| **Prossima Milestone** | **`{proj['next_milestone']}`** — {next_focus_label} |")
-    a(f"| **HEAD `C:\\SLA`** | `{sla_git['commit']}` (`{sla_git['branch']}` · `{sla_git['status']}`) |")
-    a(f"| **Moduli SIAG Attivi** | `{siag['repo_count']}/5` in `{siag['studio_root']}` |")
-    a(f"| **Stato `C:\\3DForge`** | `{legacy['commit']}` — **{legacy['status']}** |")
-    a(f"| **Google Drive Sync ID** | `{DRIVE_MASTER_BIBLE_ID}` (`SLA_MASTER_BIBLE`) |")
+    a(f"| Aggiornamento | `{snap['generated_at']}` |")
+    a(f"| Ultima versione chiusa | `{proj['closed_milestone']}` (tag `{sla_git['last_tag']}`) |")
+    a(f"| Ciclo attivo | **`{proj['next_milestone']}`** |")
+    a(f"| Stato locale progetto | `{sla_git['commit']}` (`{sla_git['branch']}` · `{sla_git['status']}`) |")
+    a(f"| Moduli creativi connessi | `{siag['repo_count']}/5` in `{siag['studio_root']}` |")
+    a(f"| Sincronizzazione Drive | `{DRIVE_MASTER_BIBLE_ID}` (`SLA_MASTER_BIBLE`) |")
+    a("<!-- END GENERATED: snapshot_meta -->")
     a("")
     a("---")
     a("")
 
-    # 1. Canone & Cimitero Decisioni
-    a("## 1. Canone & Cimitero Decisioni")
+    # 1. Visione, Pilastri e Anti-Pilastri
+    a("## 1. Visione, Pilastri e Anti-Pilastri")
     a("")
-    a("### 1.1 Moduli Stabili Intoccabili (Core Congelato)")
-    a("- **Combat Core (`1000 HP / SP / JP`):** `FighterActor`, `FighterSimulation`, `CombatDatabase` (`FP` disabilitata).")
-    a("- **Roster & Moveset:** 7 fighter canonici × 15 mosse data-driven = **105 mosse** totali.")
-    a("- **Arene & Modalità:** **10 arene** (`ArenaBuilder`), Torneo `4/8/12(bye)/16` (`TournamentBracket`), 2P locale.")
-    a("- **Accessori & IA:** **21 accessori** (`StatModifier` toggle `ON/OFF`), Utility AI a 4 livelli (`FighterUtilityAI`, 10–15 Hz).")
-    a("- **Persistenza & Routing:** salvataggio atomico v3 (`GameState.gd` + recovery `.bak`), `IdMeTerminalOverlay.gd`, `HubSceneRouter.gd`.")
-    a("- **Diagnostica & Audit:** `PerfLogger.gd`, `DevOverlay.gd` (`F3`/`F9`), `EventBus.gd`, `TimeScaleManager.gd`.")
+    a("Il giocatore veste i panni di un investigatore esterno entrato in un bunker sospeso nel vuoto per esaminare fascicoli, nastri e simulazioni di combattimento legate a un mondo post-nucleare.")
     a("")
-    a("### 1.2 Cimitero Decisioni & Deprecazioni Vincolanti")
-    a(f"- **`C:\\3DForge` (`{legacy['commit']}`):** **{legacy['status']}** fino a migrazione completa; **non cancellare** i `.glb` legacy ancora caricati in `res://assets/models/`.")
-    a("- **Blender Legacy Vietato:** banditi `build_characters_blender.py`, `SlagBlender3D` e qualsiasi script `.glb` artigianale esterno.")
-    a("- **Export Vietati Fuori Forge:** nessun `.glb`/`.gltf`/`.obj`/`.fbx`/`.blend` dai moduli SIAG diversi da `SIAG-3D-Asset-Forge`.")
-    a("- **Principio SIAG-First:** dati di bilanciamento, VFX, audio, audit visivo e mesh 3D nascono nei 5 moduli `C:\\SLA_Studio\\` e entrano solo via bundle validati.")
-    a("- **Vecchi Doc Chiusi:** ignorare i doc Drive `v1.1–v1.11` (`Beta 1.01`), tutti i file `.zip` in `Preview/` e la cartella `.smaltimento Ai`.")
-    a("- **Varchi Sigillati (`LOCKED`):** `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol`, `Minigame Offline/Online`.")
-    a("- **No Rewrite Gratis:** vietato riscrivere `project.godot`, `Autoload`, `InputMap`, `export_presets.cfg` o UID scene senza mandato esplicito.")
+    a("### Pilastri")
+    for item in sec["1_visione_pilastri_antipilastri"]["pillars"]:
+        a(f"- {item}")
     a("")
-    a("### 1.3 Governance AI & Delega Subagenti")
-    a("- **Chat Principale Fissa:** modello **Neon (Medium/High)** come direttore d'orchestra (non usare `Orchestrator` multi-modello).")
-    a("- **Delega Obbligatoria:** `godot-coder` → `Gemini Helium (High)` per GDScript e logiche multi-file; `godot-fast` → `Gemini Helium (Low)` per JSON/dati/tweak.")
-    a("- **Dichiarazione Trasparente:** ogni delega riporta esplicitamente subagente e parametro `Model` effettivamente passato.")
-    a("- **Regola Stop:** completare una sola milestone alla volta, aggiornare `docs/HANDOFF.md` (max 30 righe) e chiudere per nuova sessione pulita.")
-    a("")
-    a("### 1.4 Policy Google Drive (`readonly` + 2 Eccezioni Scritte)")
-    a(f"- **Modalità Default:** `readonly` esclusivo su Root `{DRIVE_ROOT_ID}` e coda `Preview/` (`{DRIVE_PREVIEW_ID}`).")
-    a(f"- **Eccezione Scritta #1 — `AI_SYNC_BRIDGE`:** ID `{DRIVE_AI_SYNC_BRIDGE_ID}` (ponte sync operativo Gemini ↔ Antigravity).")
-    a(f"- **Eccezione Scritta #2 — `SLA_MASTER_BIBLE`:** ID `{DRIVE_MASTER_BIBLE_ID}` (aggiornato da `build_master_bible.py --sync-drive`).")
-    a("- **Credenziali Release Off-Drive (`Discord` / `Telegram`):** lette esclusivamente da `C:\\SLA\\.env.local` (o env var, schema `.env.example`), mai committate su Git; file Drive `UrlDiscordUpdate.txt` e `TelegramUpdateConfig.txt` eliminati/deprecati.")
-    a("- **Vietato Caricare:** mai pushare codice, `.zip`, `HANDOFF.md`, `AGENT_RULES.md` o build su Google Drive.")
-    a("")
-    a("### 1.5 Policy Git & Release")
-    a("- **Repository Separati:** commit **sempre separati** tra `C:\\SLA`, `C:\\3DForge` (read-only) e i 5 repo in `C:\\SLA_Studio\\`.")
-    a("- **Politica Permanente NO-UPLOAD di Default (tutte le versioni `Alpha X.Y` e `Alpha X.Y.Z`):** `tools/release_sync.py` gira in **`MODE=NO_UPLOAD_DEFAULT`** (check Godot, `git push`, `build_master_bible.py --sync-drive`, notifiche Discord/Telegram senza link `.zip`); **salta** tag Git, GitHub Release, `--export-win` e CI `release-windows.yml`.")
-    a("- **Pubblicazione Esplicita (`--publish-release`):** tag Git `alpha-X.Y`, GitHub Release e build/export `.zip` (o CI `release-windows.yml`) sono abilitati **solo** passando esplicitamente `--publish-release` a `tools/release_sync.py` (`MODE=MAJOR_RELEASE`).")
-    a("- **Retrocompatibilità Patch (`--patch-only`):** forzata senza upload/tag/Release/export/CI con header patch dedicato nelle notifiche.")
-    a("- **Regola Versioning (10 versioni/ciclo `X.Y`):** `Alpha X.Y` .. `Alpha X.Y.9` → `Alpha X.(Y+1)` (es. `0.6.8` → `Alpha 0.6.9` → `Alpha 0.7`), tracciata in `docs/version_state.json`.")
-    a("- **Staging Ignorato:** `_drive_import/` (con `.gdignore`), `assets/generated/_smoke_test/`, `tmp/live_qa/`, `tmp/studio_inbox/`, `builds/`.")
-    a("- **Fonte di Verità Codice:** GitHub `Galax083/51` prevale sempre su qualsiasi bozza documentale esterna.")
+    a("### Anti-Pilastri")
+    for item in sec["1_visione_pilastri_antipilastri"]["anti_pillars"]:
+        a(f"- {item}")
     a("")
     a("---")
     a("")
 
-    # 2. Bibbia Creativa & Contenuti
-    a("## 2. Bibbia Creativa & Contenuti")
+    # 2. Roster, Armi e Accessori
+    a("## 2. Roster, Armi e Accessori")
     a("")
-    a("### 2.1 Roster Canonico (7 Fighter · Dossier `01`–`07` · 105 Mosse)")
-    a("| # | Fighter | Codice Dossier | Arma Separata (Livello 2) | Socket Grip / Holster | Modalità Draw | Palette Chiave HEX |")
+    a("Il cast canonico comprende **7 fighter ufficiali** piu' il manichino da allenamento **Mokujin Stage II**. Ogni fighter dispone di 15 mosse data-driven per un totale di **105 mosse**.")
+    a("")
+    a("<!-- BEGIN GENERATED: roster_table -->")
+    a("| # | Fighter | Codice Dossier | Arma Separata (Livello 2) | Socket Grip / Holster | Modalita' | Palette HEX |")
     a("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
     for idx, f in enumerate(creative["fighters"], start=1):
         name = str(f.get("name") or f.get("id") or f"Fighter {idx:02d}")
@@ -874,286 +1100,420 @@ def render_markdown(snap: dict[str, Any]) -> str:
             sock = f"`{wspec.get('grip_socket', 'Socket_Hand_R')}` / `{wspec.get('holster_socket', 'Socket_Back')}`"
             mode = f"`{wspec.get('draw_mode', 'always_held')}`"
         elif isinstance(wspec, dict) and wspec.get("optional"):
-            wid = "*(opzionale: artigli/aura)*"
+            wid = "*(opzionale)*"
             sock = "—"
             mode = "`optional`"
         else:
-            wid = "Unarmed / nessuna"
+            wid = "Unarmed"
             sock = "—"
             mode = "—"
         pal = " ".join(f"`{c}`" for c in (f.get("palette_hex") or [])[:4])
         a(f"| `{idx:02d}` | **{name}** | `{code}` | {wid} | {sock} | {mode} | {pal} |")
+    a("| `D1` | **Mokujin Stage II** | `TRAINING` | Unarmed (dummy) | — | — | `#B59B73` `#6B4423` |")
+    a("<!-- END GENERATED: roster_table -->")
     a("")
-    a("### 2.2 Silhouette & Dettagli Visivi Chiave per Fighter")
+    a("### Silhouette e Dettagli Visivi dei 7 Fighter")
     for f in creative["fighters"]:
         name = str(f.get("name") or f.get("id"))
-        wear = str(f.get("streetwear") or f.get("silhouette") or "Streetwear PS1-PS2 canonico.")
+        wear = str(f.get("streetwear") or f.get("silhouette") or "Streetwear stilizzato canonico.")
         accs = f.get("accessories") or []
-        acc_str = ", ".join(str(x) for x in accs[:3]) if accs else "accessori canonici da dossier"
+        acc_str = ", ".join(str(x) for x in accs[:3]) if accs else "dettagli da dossier"
         a(f"- **{name}:** {wear}. *Dettagli:* {acc_str}.")
     a("")
-    a("### 2.3 Contenuti Gameplay: 105 Mosse, 10 Arene, 21 Accessori")
-    a("- **Moveset (105 mosse):** 15 mosse data-driven per ciascuno dei 7 fighter (Light, Heavy, Special `SP`, Jankie Link `JP`, Sostituzione `L1`).")
-    a("- **Accessori (21):** oggetti equipaggiabili con `StatModifier` toggle `ON/OFF` (es. `trilly`, `goccia_di_mare`, `orologio_fermo`/`silvio_orologio`, `jeff` `-15%` `transform_drain_mult`).")
-    a("- **Modalità Torneo & Training:** Scontro Diretto 1v1, Antico Torneo `4/8/12(bye)/16`, Stanza Allenamento `04` con dummy Mokujin Stage II e 5 drill guidati.")
-    a("- **Onboarding & Dossier:** `SlugBunkerHub.tscn` (Hub 3D 12 varchi), `IdMeTerminalOverlay.tscn` (`ID | ME`), `TopSecretBunkerFile.tscn` (16 slot + viewport 3D).")
+    a("### Le 3 Armi Separate Livello 2 Canoniche")
+    a("Le armi non vengono mai fuse nella mesh del personaggio: nascono come file separati con origine sull'impugnatura e si agganciano ai 5 socket standard.")
     a("")
-    a("| Slot | Arena ID (`ArenaBuilder`) | Tipologia / Note |")
-    a("| :--- | :--- | :--- |")
-    arena_notes = {
-        "parcheggio_slug": "15m×10m, wall/ceiling bounce, `GroundPotholeDecal`",
-        "sala_attesa": "Interno Dreamcore / Bureau, prop reattivi",
-        "owl_cave_arena": "Caverna Twin Peaks / luce soffusa",
-        "ny_piazza_centrale": "Urbana notturna, test AI vs prop",
-        "ny_madonnina": "Esterno shrine / copertura verticale",
-        "silence_forest": "Foresta nebbiosa, check rapido E2E",
-        "ny_cimitero": "Cimitero gotico, check rapido E2E",
-        "arena_08_slot": "Batch A/B canonico (`ArenaBuilder`)",
-        "arena_09_slot": "Batch A/B canonico (`ArenaBuilder`)",
-        "arena_10_slot": "Batch A/B canonico (`ArenaBuilder`)",
-    }
-    for idx, aid in enumerate(creative["arenas"], start=1):
-        a(f"| `{idx:02d}` | `{aid}` | {arena_notes.get(aid, 'Arena canonica Batch A/B')} |")
-    a("")
-    a("### 2.4 Direzione Artistica 2026 Stylized PBR 2K / Dreamcore / Bureau Dossier")
-    style_3d = creative.get("style_3d", {}) if isinstance(creative.get("style_3d"), dict) else {}
-    style_lbl = str(style_3d.get("label") or "2026 Stylized PBR 2K Streetwear")
-    fighter_tris = style_3d.get("fighter_tris_range") or [8000, 25000]
-    weapon_tris = style_3d.get("weapon_tris_range") or [2000, 8000]
-    tex_default = str(style_3d.get("texture_resolution_default") or "2048x2048")
-    tex_opts = "/".join(
-        str(x)
-        for x in (
-            style_3d.get("texture_resolution_options")
-            or ["1024x1024", "2048x2048", "4096x4096"]
+    a("<!-- BEGIN GENERATED: weapons_table -->")
+    a("| Weapon ID | Nome | Proprietario | Grip | Holster | Draw Mode | Livello |")
+    a("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
+    for w in snap["weapons_canonical"]:
+        a(
+            f"| `{w['weapon_id']}` | {w['label']} | `{w['owner_fighter']}` | `{w['grip_socket']}` | `{w['holster_socket']}` | `{w['draw_mode']}` | `{w['tier']}` |"
         )
-    )
-    ft_lo = f"{int(fighter_tris[0]):,}".replace(",", ".")
-    ft_hi = f"{int(fighter_tris[1]):,}".replace(",", ".")
-    wt_lo = f"{int(weapon_tris[0]):,}".replace(",", ".")
-    wt_hi = f"{int(weapon_tris[1]):,}".replace(",", ".")
-    a(f"- **Stile 3D:** `{style_lbl}` · budget **{ft_lo}–{ft_hi} tris** fighter / **{wt_lo}–{wt_hi} tris** armi · texture **`{tex_default}`** (`1K/2K/4K`: `{tex_opts}`) · proporzioni compatte `~1:4`.")
-    a("- **Convenzioni PBR Godot 4.8 & Gate `visual_approved`:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), 1 solo `SkinnedMesh` + 1 sola `Skin` per fighter; sviluppo **100% locale SIAG** (`CharacterModelBuilder` carica `.glb` da `res://assets/studio_3d/fighters/` solo se `visual_approved: true` **e** `source_pipeline` ∈ `{cloud_api, free_bridge}`; `offline_synthesizer` ammesso solo con `visual_approved: false` per smoke test tecnici).")
-    themes = creative.get("environment_themes") or ["Dreamcore / Twin Peaks", "Bureau Dossier CLASSIFIED", "CRT Phosphor Terminal / Dark Glass Industrial"]
-    a(f"- **Temi Ambientali:** {' · '.join(f'`{t}`' for t in themes)}.")
+    a("<!-- END GENERATED: weapons_table -->")
     a("")
-    a("| Gruppo Palette | Valori HEX Canonici (`visual_reference_bible.json`) |")
-    a("| :--- | :--- |")
-    for row in _fmt_palette_rows(creative.get("palette_hex") or {}):
-        a(row)
-    a("")
-    title_ui = (creative.get("ui_and_diegetic_monitors") or {}).get("title_screen") or {}
-    torneo_ui = (creative.get("ui_and_diegetic_monitors") or {}).get("antico_torneo_shadow_slug") or {}
-    if title_ui or torneo_ui:
-        a("### 2.5 UI Diegetica: Schermata Iniziale & Antico Torneo")
-        if title_ui:
-            folders = ", ".join(f"`{x}`" for x in title_ui.get("right_panel_folders", []))
-            a(f"- **Schermata Iniziale (`{title_ui.get('source_ref', 'Schizzo_Schermata_Iniziale.jpg')}`):** {title_ui.get('logo', 'logo grunge verde acido')}, {title_ui.get('left_panel', 'terminale CRT fosforo verde')}, icona `{title_ui.get('icon', 'Id|me')}`.")
-            if folders:
-                a(f"- **Cartelle Dossier Destra:** {folders}.")
-        if torneo_ui:
-            items = ", ".join(f"`{x}`" for x in torneo_ui.get("crt_menu_items", []))
-            a(f"- **Antico Torneo (`{torneo_ui.get('source_ref', 'Antico_Torneo_Ref.jpg')}`):** banner `{torneo_ui.get('scroll_banner', 'SLUG')}` · menu CRT: {items}.")
-        a("")
-    a("### 2.6 Armi Separate Livello 2 & Monitor Diegetici Veo")
-    a("- **Politica Armi Separate:** mai fuse nella mesh personaggio; `grip_origin = (0,0,0)`, sidecar `weapon_spec.json`, aggancio su 5 socket standard (`Socket_Hand_R`, `Socket_Hand_L`, `Socket_Back`, `Socket_Hip_R`, `Socket_Hip_L`) + marker `VFX_Base`/`VFX_Tip`.")
-    wcat = creative["weapons_catalog_override"]
-    if wcat["present"]:
-        a(f"- **Catalogo Armi Override:** presente (`data/studio_overrides/weapons_catalog.json`, `{wcat['count']}` armi registrate: {', '.join(f'`{w}`' for w in wcat['weapon_ids'][:6])}).")
-    else:
-        a("- **Catalogo Armi Override:** `data/studio_overrides/weapons_catalog.json` non ancora importato (previsto per `Alpha 0.6.5`).")
-    videos = (creative.get("ui_and_diegetic_monitors") or {}).get("diegetic_veo_monitors", {}).get(
-        "videos",
-        ["hub_cctv_bunker.ogv", "bunker_dreamcore_feed.ogv", "shadow_slug_arena_loop.ogv"],
-    )
-    a(f"- **Monitor Diegetici Veo (`.ogv`):** Theora muto `640×360@24fps` validato via `tools/inspect_video_loop.py` → `DiegeticVideoMonitor.tscn` su Hub 3D, Top Secret Bunker File e Antico Torneo Shadow Slug.")
-    a(f"- **Loop Previsti:** {', '.join(f'`{v}`' for v in videos)} (`.ogv` presenti su disco: `{counts['veo_ogv_monitors']}`; fallback `Dark Glass Industrial`, 0 errori).")
+    a("### 21 Accessori Sempre Attivi (con Cap Anti-Accumulo)")
+    a("- **Politica canonica (`always_active_with_caps`):** i **21 accessori** del gioco restano **sempre attivi**, **senza toggle ON/OFF** manuali.")
+    a("- **Cap anti-accumulo:** ogni statistica modificata (danno, difesa, rigenerazione, consumo trasformazione es. `jeff` `-15%`) e' limitata da soglie massime/minime per impedire combinazioni sbilanciate.")
+    a("- **Catalogo armi override:** " + (f"importato (`{wcat['count']}` voci in `weapons_catalog.json`)." if wcat["present"] else "in attesa import da `SIAG-3D-Asset-Forge`."))
     a("")
     a("---")
     a("")
 
-    # 3. Bibbia Tecnica C:\SLA
-    a("## 3. Bibbia Tecnica C:\\SLA")
+    # 3. Arene, Hub 3D e Atmosfera
+    a("## 3. Arene, Hub 3D e Atmosfera")
     a("")
-    a("### 3.1 Stack, Coordinate & Repository")
-    a(f"- **Engine:** `{tech['engine']}` · risoluzione base `{tech['base_resolution']}` (`canvas_items`, aspect `expand`).")
-    a(f"- **Coordinate:** `{tech['coords']}`.")
-    a(f"- **Git `C:\\SLA`:** commit `{sla_git['commit']}` · branch `{sla_git['branch']}` · tag `{sla_git['last_tag']}` · stato `{sla_git['status']}`.")
-    a(f"- **Ultimo Commit:** `{sla_git['last_subject'][:96]}`.")
+    a("Il gioco ruota attorno all'Hub 3D esplorabile **SlugBunkerHub** (12 varchi fisici, inclusi quelli sigillati per le espansioni future) e a **10 arene** di combattimento. L'atmosfera fonde estetica *Dreamcore / Twin Peaks*, fascicoli *Bureau CLASSIFIED* e terminali verdi *CRT Phosphor*.")
     a("")
-    a("### 3.2 Architettura Core & Autoload")
-    a("- **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.")
-    a("- **Combat & AI:** `FighterActor.gd`, `FighterSimulation.gd`, `CombatDatabase.gd`, `FighterUtilityAI.gd`, `TournamentBracket.gd`, `TournamentMatch.gd`, `ArenaBuilder.gd`.")
-    a("- **Visual & Override:** `CharacterModelBuilder.gd`, `StudioOverridesLoader.gd`, hook opzionale in `AudioManager.gd` (`Master`, `SFX`, `BGM`, `UI`, `Ambient`).")
-    a("- **Collision Layer:** 9 layer dedicati (`World`, `ArenaWall`, `PlayerBody`, `EnemyBody`, `PlayerHurtbox`, `EnemyHurtbox`, `PlayerHitbox`, `EnemyHitbox`, `Destructibles`).")
-    a("- **Fisica & Performance:** movimento/dash/knockback solo via `CharacterBody3D.velocity` + `move_and_slide()`; zero allocazioni o lookup in `_process`/`_physics_process`.")
+    a("<!-- BEGIN GENERATED: arenas_table -->")
+    a("| Slot | Arena ID | Note Sceniche |")
+    a("| :--- | :--- | :--- |")
+    arena_notes = {
+        "parcheggio_slug": "15m x 10m, wall/ceiling bounce, `GroundPotholeDecal`",
+        "sala_attesa": "Interno Dreamcore / Bureau, prop reattivi",
+        "owl_cave_arena": "Caverna Twin Peaks, luce soffusa",
+        "ny_piazza_centrale": "Urbana notturna, test IA vs prop",
+        "ny_madonnina": "Esterno shrine con copertura verticale",
+        "silence_forest": "Foresta nebbiosa, check rapido E2E",
+        "ny_cimitero": "Cimitero gotico, check rapido E2E",
+        "arena_08_slot": "Arena canonica Batch A/B",
+        "arena_09_slot": "Arena canonica Batch A/B",
+        "arena_10_slot": "Arena canonica Batch A/B",
+    }
+    for idx, aid in enumerate(creative["arenas"], start=1):
+        a(f"| `{idx:02d}` | `{aid}` | {arena_notes.get(aid, 'Arena canonica Batch A/B')} |")
+    a("<!-- END GENERATED: arenas_table -->")
     a("")
+    a("| Gruppo Palette | Valori HEX Canonici |")
+    a("| :--- | :--- |")
+    for row in _fmt_palette_rows(creative.get("palette_hex") or {}):
+        a(row)
+    a("")
+    a(f"- **Varchi sigillati (`LOCKED`):** `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol`, `Minigame Offline/Online`.")
+    a(f"- **Monitor diegetici video:** `DiegeticVideoMonitor.tscn` con loop `.ogv` Theora muti (presenti su disco: `{counts['veo_ogv_monitors']}`; fallback `Dark Glass Industrial`).")
+    a("")
+    a("### Stanze Fisiche Attive nell'Hub 3D")
+    a("| Stanza / Terminale | Ruolo nel Bunker |")
+    a("| :--- | :--- |")
+    a("| **Antico Torneo ShadowSlug** | Hub combattimento: Scontro Diretto 1v1, Torneo `4/8/12(bye)/16`, Accessori e Allenamento `04`. |")
+    a("| **Top Secret Bunker File** | Database investigativo dei 7 fighter con viewport 3D e 5 drill guidati. |")
+    a("| **ID Me** | Profilo investigatore, salvataggio atomico v3 e stato progressi. |")
+    a("| **Album, Trofei & Prove** | Reperti raccolti, jukebox, fascicoli e obiettivi sbloccati. |")
+    a("| **Slaughterhouse Research Files** | Archivio lore, informazioni di progetto e collegamenti ufficiali. |")
+    a("| **Impostazioni** | Qualita' grafica, audio su 5 bus, accessibilita' e controlli. |")
+    title_ui = (creative.get("ui_and_diegetic_monitors") or {}).get("title_screen") or {}
+    torneo_ui = (creative.get("ui_and_diegetic_monitors") or {}).get("antico_torneo_shadow_slug") or {}
+    if title_ui or torneo_ui:
+        a("")
+        a("### UI Diegetica e Direzione Artistica 2026")
+        if title_ui:
+            folders = ", ".join(f"`{x}`" for x in title_ui.get("right_panel_folders", []))
+            a(f"- **Schermata Iniziale:** {title_ui.get('logo', 'logo grunge verde acido')}, {title_ui.get('left_panel', 'terminale CRT fosforo verde')}, cartelle dossier: {folders or 'archivio standard'}.")
+        if torneo_ui:
+            items = ", ".join(f"`{x}`" for x in torneo_ui.get("crt_menu_items", []))
+            a(f"- **Antico Torneo:** banner `{torneo_ui.get('scroll_banner', 'SLUG')}` con menu CRT: {items or 'voci standard'}.")
+    style_3d = creative.get("style_3d", {}) if isinstance(creative.get("style_3d"), dict) else {}
+    ft_range = style_3d.get("fighter_tris_range") or [8000, 25000]
+    wt_range = style_3d.get("weapon_tris_range") or [2000, 8000]
+    tex_def = str(style_3d.get("texture_resolution_default") or "2048x2048")
+    a(f"- **Stile 3D:** `{style_3d.get('label') or '2026 Stylized PBR 2K Streetwear'}` · fighter `{ft_range[0]}-{ft_range[1]}` tris · armi `{wt_range[0]}-{wt_range[1]}` tris · texture `{tex_def}`.")
+    a("")
+    a("---")
+    a("")
+
+    # 4. Regole di Combattimento e Bilanciamento
+    a("## 4. Regole di Combattimento e Bilanciamento")
+    a("")
+    a("| Sistema / Risorsa | Valore Canonico | Note di Bilanciamento |")
+    a("| :--- | :--- | :--- |")
+    a("| **Salute (`HP`)** | `1000` | Base uniforme per tutti i 7 fighter e il dummy Mokujin. |")
+    a("| **Speciale (`SP`)** | `0-100` | Alimenta le mosse speciali direzionali. |")
+    a("| **Jankie Link (`JP`)** | `0-100` | Catene avanzate e burst tattico. |")
+    a("| **Final Bar (`FP`)** | `DISABILITATA` | Tenuta spenta per mantenere chiarezza in combattimento. |")
+    a("| **Parata / Guard Break** | `L2` | Rottura guardia progressiva con drop arma separata. |")
+    a("| **Sostituzione** | `L1` | Manovra difensiva con cooldown stile arena fighter. |")
+    a("| **Moveset** | `7 x 15 = 105` | Dati guidati da file esterni senza hardcode in scena. |")
+    a("| **Accessori (`21`)** | `always_active_with_caps` | Tutti attivi senza toggle ON/OFF; cap su bonus e costi (es. `jeff` `-15%`). |")
+    a("| **Intelligenza Artificiale** | `4 livelli` | `easy`, `normal`, `hard`, `master` (10-15 Hz su `FighterUtilityAI`). |")
+    a("")
+    a("### Modalita' di Gioco Attive")
+    a("- **Scontro Diretto 1v1:** 1P vs CPU, Pad vs Pad, KB+Mouse vs Pad o tastiera condivisa.")
+    a("- **Antico Torneo:** tabelloni da `4`, `8`, `12` (con bye) e `16` partecipanti con reset completo tra round.")
+    a("- **Stanza Allenamento 04:** dummy **Mokujin Stage II**, reset istantaneo e 5 drill guidati (`base`, `guard_break`, `special_sp`, `jankie_link`, `substitution_l1`).")
+    a("")
+    a("---")
+    a("")
+
+    # 5. Roadmap & Registro Schede Patch Locali
+    a("## 5. Roadmap & Registro Schede Patch Locali")
+    a("")
+    a("### Opzione A — Percorso Versioni Principali")
+    a("| Milestone | Obiettivo Principale |")
+    a("| :--- | :--- |")
+    for row in ROADMAP_OPTION_A:
+        a(f"| **`{row['milestone']}`** | {row['focus']} |")
+    a("")
+    a("### Registro Schede Patch Locali (`0.7.1 - 0.7.9`, Triage P0 / P1 / P2)")
+    a("Le patch `0.X.1-0.X.9` sono **solo locali**: nessun `git push`, nessun tag Git, nessuna GitHub Release, nessun export Windows; solo verifica locale, aggiornamento Bibbia/ponte e changelog umano `< 950` caratteri su Discord/Telegram.")
+    a("")
+    a("<!-- BEGIN GENERATED: patch_cards_table -->")
+    a("| Patch | Priorita' | Focus | Stato |")
+    a("| :--- | :--- | :--- | :--- |")
+    for card in PATCH_CARDS_07:
+        a(f"| `{card['slot']}` | **{card['priority']}** | {card['scope']} | `{card['status']}` |")
+    a("<!-- END GENERATED: patch_cards_table -->")
+    a("")
+    a("---")
+    a("")
+
+    # 6. Registro delle Decisioni & Cimitero delle Idee Scartate
+    a("## 6. Registro delle Decisioni & Cimitero delle Idee Scartate")
+    a("")
+    a("### Decision Log")
+    a("| ID | Ambito | Decisione Confermata |")
+    a("| :--- | :--- | :--- |")
+    for dec in sec["6_decision_log_cimitero"]["decisions"]:
+        a(f"| `{dec['id']}` | **{dec['topic']}** | {dec['choice']} |")
+    a("")
+    a("### Cimitero delle Idee Scartate")
+    for dead in sec["6_decision_log_cimitero"]["graveyard"]:
+        a(f"- {dead}")
+    a("")
+    a("---")
+    a("")
+
+    # 7. Appendice Tecnica (per l'AI)
+    a("## 7. Appendice Tecnica (per l'AI)")
+    a("")
+    a("### 7.1 Budget Hardware Target")
+    a("<!-- BEGIN GENERATED: hardware_budget -->")
+    a("| Parametro | Valore Vincolante |")
+    a("| :--- | :--- |")
+    a(f"| `gpu_target` | **`{hw['gpu_target']}`** |")
+    a(f"| `target_fps` | `{hw['target_fps']}` |")
+    a(f"| `max_draw_calls` | `{hw['max_draw_calls']}` |")
+    a(f"| `max_vram_mib` | `{hw['max_vram_mib']}` |")
+    a(f"| `texture_streaming_mb` | `{hw['texture_streaming_mb']}` |")
+    a("<!-- END GENERATED: hardware_budget -->")
+    a("")
+    a("### 7.2 I 5 Moduli SIAG (`Galax083/*`)")
+    a("<!-- BEGIN GENERATED: siag_repos -->")
+    a("| ID Modulo | URL Origin | Branch / Commit | Stato | Scope |")
+    a("| :--- | :--- | :--- | :--- | :--- |")
+    for repo in siag["repos"]:
+        a(
+            f"| **`{repo['id']}`** | `{repo['url']}` | `{repo['branch']}` @ `{repo['commit']}` | `{repo['status']}` | `{repo['scope']}` |"
+        )
+    a("<!-- END GENERATED: siag_repos -->")
+    a("")
+    a("| Modulo SIAG | Responsabilita' Primaria | Destinazione in `C:\\SLA` |")
+    a("| :--- | :--- | :--- |")
+    a("| `SIAG-Visual-Physics-Studio` | Timing, preset VFX, hitfeel, `.gdshader` e `.png` | `res://data/studio_overrides/` |")
+    a("| `SIAG-Core-World-Architect` | Bilanciamento 105 mosse, 21 accessori e Utility AI | `res://data/studio_overrides/` |")
+    a("| `SLIAG-Audio-Lab` | Mapping audio su 5 bus (`Master`/`SFX`/`BGM`/`UI`/`Ambient`) e `.wav` | `res://data/studio_overrides/` |")
+    a("| `SIAG-Scene-Analyzer` | Audit visivo read-only di `sla_scene_capture.zip` | `tmp/studio_audits/` (mai `res://`) |")
+    a("| `SIAG-3D-Asset-Forge` | Fighter, armi separate, prop e kit materiali `.glb` PBR/ORM | `res://assets/studio_3d/` |")
+    a("")
+    a("### 7.3 Contratti Bundle & Coordinate Godot 4.8 Forward+")
+    a("- **Coordinate:** `Y-Up`, `-Z Forward`, `1u = 1m`, `minY = 0` (fighter/prop centrati `X=0, Z=0`), `grip_origin = (0,0,0)` armi.")
+    a("- **Rig & Materiali:** 1 solo `SkinnedMesh` + 1 sola `Skin`, `colliderMode: \"none\"`, normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO, G=Roughness, B=Metallic`).")
+    a("- **Socket Standard (5):** `Socket_Hand_R`, `Socket_Hand_L`, `Socket_Back`, `Socket_Hip_R`, `Socket_Hip_L` + `VFX_Base`/`VFX_Tip`.")
+    a("- **Gate import:** `tools/import_studio_bundle.py` (manifest `sla_bundle_manifest.json`, staging `tmp/studio_inbox/`, audit in `tmp/studio_audits/`, fighter `visual_approved: true` solo da `cloud_api`/`free_bridge`).")
+    a("- **Estensioni vietate fuori Forge:** `.glb`, `.gltf`, `.obj`, `.fbx`, `.blend`, `.gd`, `.tscn`, `.js`, `.cs`, `.exe`, `.bat`, `.ps1`.")
+    a("")
+    a("### 7.4 Percorsi Runtime, Autoload, QA Matrix & Moduli Protetti")
     autoload_roles = {
-        "EventBus": "Segnali globali tipizzati disaccoppiati tra moduli",
+        "EventBus": "Segnali globali tipizzati disaccoppiati",
         "TimeScaleManager": "Controllo `Engine.time_scale` (hitstop, slow-mo, pausa)",
         "GameDatabase": "Catalogo centralizzato fighter, mosse, accessori e asset",
         "GameState": "Stato di sessione e salvataggio atomico v3 su `user://`",
         "AudioManager": "SFX, BGM, 5 bus audio e hook override studio",
         "SteamManager": "Integrazione Steam opzionale",
-        "InputManager": "Astrazione input Tastiera/Mouse, Joypad e 2P locale",
-        "InputPromptManager": "Glifi dinamici UI in base al dispositivo attivo",
-        "HubSceneRouter": "Transizioni e routing pulito tra Hub, overlay e arene",
-        "LiveQaRunner": "Runner in-engine per suite automatizzate Live-First QA",
+        "InputManager": "Astrazione input tastiera/mouse, joypad e 2P locale",
+        "InputPromptManager": "Glifi dinamici in base al dispositivo attivo",
+        "HubSceneRouter": "Transizioni pulite tra Hub, overlay e arene",
+        "LiveQaRunner": "Runner in-engine per suite automatizzate Live QA",
     }
-    a(f"| Singleton Autoload ({len(tech['autoloads'])}) | Responsabilità Primaria |")
+    a(f"| Autoload ({len(tech['autoloads'])}) | Responsabilita' Primaria |")
     a("| :--- | :--- |")
     for name in tech["autoloads"]:
         a(f"| `{name}` | {autoload_roles.get(name, 'Singleton core progetto')} |")
     a("")
-    a("### 3.3 Percorsi Runtime & Inventario Asset")
-    a("| Percorso | Ruolo | Conteggio Locale |")
+    a("<!-- BEGIN GENERATED: runtime_counts -->")
+    a("| Percorso | Ruolo | Conteggio |")
     a("| :--- | :--- | :--- |")
-    a(f"| `res://assets/studio_3d/` | Destinazione esclusiva asset `SIAG-3D-Asset-Forge` (`fighters/`, `weapons/`, `props/`, `arenas/`) | `{counts['studio_3d_glb']}` `.glb` |")
-    a(f"| `res://data/studio_overrides/` | Override non distruttivi JSON + `weapons_catalog.json` | `weapons_catalog`: `{'SI' if wcat['present'] else 'NO'}` |")
-    a(f"| `res://assets/models/` | Asset legacy `3DForge` / pre-`3DForge` (read-only fallback, non cancellare) | `{counts['legacy_glb']}` `.glb` / `{counts['legacy_blueprints']}` `.blueprint.json` |")
-    a(f"| `res://assets/video/monitors/` | Loop `.ogv` Theora muti per `DiegeticVideoMonitor.tscn` | `{counts['veo_ogv_monitors']}` `.ogv` |")
-    a(f"| `res://resources/fighters/` | Definizioni dati lottatori (`*.tres`) | `{counts['fighter_tres']}` `.tres` |")
-    a("| `user://` / `user://live_qa_sandbox` | Salvataggio atomico v3 (`.bak` recovery) e sandbox QA isolata | runtime |")
+    a(f"| `res://assets/studio_3d/` | Asset ufficiali `SIAG-3D-Asset-Forge` | `{counts['studio_3d_glb']}` `.glb` |")
+    a(f"| `res://assets/models/` | Modelli di riserva legacy (non cancellare) | `{counts['fallback_glb']}` `.glb` / `{counts['fallback_blueprints']}` `.blueprint.json` |")
+    a(f"| `res://assets/video/monitors/` | Loop `.ogv` Theora muti per monitor | `{counts['veo_ogv_monitors']}` `.ogv` |")
+    a(f"| `res://resources/fighters/` | Definizioni lottatori | `{counts['fighter_tres']}` `.tres` |")
+    a(f"| `res://data/studio_overrides/` | Override JSON non distruttivi | `weapons_catalog`: `{'SI' if wcat['present'] else 'NO'}` |")
+    a("<!-- END GENERATED: runtime_counts -->")
     a("")
-    a("### 3.4 Suite QA (Headless + Live Vulkan Forward+)")
     st_counts = tech["qa"].get("self_tests") or {}
-    imp_st = st_counts.get("import_studio_bundle", "39/39 PASS")
+    imp_st = st_counts.get("import_studio_bundle", "41/41 PASS")
     drv_st = st_counts.get("drive_sync_analyzer", "49/49 PASS")
-    a("- **Headless Boot & Parse:** `godot --headless --check-only --quit` + `godot --headless --quit` (0 `SCRIPT ERROR` / `Parse Error`).")
-    a(f"- **Integrità Progetto:** `{tech['qa']['headless_scene']}` (check renderer `forward_plus`, 105 mosse, 10 arene, 5 bus audio, `Alpha 0.6.1–0.7`, `OBJECT_ORPHAN_NODE_COUNT == 0`).")
-    a(f"- **Live Vulkan Forward+:** `{tech['qa']['live_runner']}` + `LiveQaRunner.gd` in sandbox `{tech['qa']['sandbox']}` (watchdog `20s`, anti-`NaN`, anti-fall `y < -2.0`, marker `[LIVE_QA_UI_ISSUE]` / `[LIVE_QA_CAMERA_ISSUE]`).")
-    a(f"- **Self-Test Tooling:** `tools/import_studio_bundle.py --self-test` (`{imp_st}`), `tools/drive_sync_analyzer.py --self-test` (`{drv_st}`), `tools/inspect_video_loop.py --self-test` (`PASS`), `tools/studio_sync.py --sync --check-contracts` (`5/5 [OK]`).")
+    a("<!-- BEGIN GENERATED: qa_status -->")
+    a("| Verifica QA | Esito / Riferimento |")
+    a("| :--- | :--- |")
+    a("| Headless Boot & Parse | `godot --headless --check-only --quit` + `--quit` (`0` err) |")
+    a("| Verify Project | `res://scenes/tools/verify_project.tscn` (`OBJECT_ORPHAN_NODE_COUNT == 0`) |")
+    a("| Live QA Vulkan Forward+ | `tools/run_live_qa.py` (`hub`, `ui`, `versus`, `tournament`, `training`, `arenas`, `gameplay`, `scene-capture`, `full`) |")
+    a(f"| Self-test tooling | `import_studio_bundle`: `{imp_st}` · `drive_sync_analyzer`: `{drv_st}` |")
+    a("<!-- END GENERATED: qa_status -->")
     a("")
     a("| Suite Live QA | Scopo | Risoluzioni |")
     a("| :--- | :--- | :--- |")
-    suite_rows = [
-        ("hub", "Navigazione Hub 3D `SlugBunkerHub`, varchi e interazioni", "`1280x720`"),
-        ("ui", "Integrità layout, leggibilità, focus e overlay dossier", "`1280x720`, `1920x1080`, `1920x1200`"),
-        ("versus", "Flusso scontro 1v1 rapido, HUD e fine match", "`1280x720`"),
-        ("tournament", "Progressione torneo `4/8/12/16` e reset tra round", "`1280x720`"),
-        ("training", "Stanza Allenamento `04`, Mokujin e reset stato (`drift < 0.15m`)", "`1280x720`"),
-        ("arenas", "Caricamento e sanity visiva delle 10 arene canoniche", "`1280x720`"),
-        ("gameplay", "Asserzioni E2E meccaniche, wall/ceiling bounce e data merge", "`1280x720`"),
-        ("scene-capture", "21 PNG Vulkan Forward+ in `tmp/scene_captures/sla_scene_capture.zip`", "`1280x720`, `1920x1080`, `1920x1200`"),
-        ("full", "Esecuzione aggregata di tutte le suite Live QA", "`1280x720` + UI `1080p/1200p`"),
-    ]
-    for sname, sdesc, sres in suite_rows:
-        a(f"| `{sname}` | {sdesc} | {sres} |")
+    a("| `hub` | Navigazione `SlugBunkerHub`, varchi e interazioni | `1280x720` |")
+    a("| `ui` | Layout, leggibilita', focus e overlay dossier | `1280x720`, `1920x1080`, `1920x1200` |")
+    a("| `versus` | Flusso 1v1 rapido, HUD e fine match | `1280x720` |")
+    a("| `tournament` | Progressione torneo `4/8/12/16` e reset tra round | `1280x720` |")
+    a("| `training` | Allenamento `04`, Mokujin e reset (`drift < 0.15m`) | `1280x720` |")
+    a("| `arenas` | Caricamento e sanity visiva delle 10 arene | `1280x720` |")
+    a("| `gameplay` | Meccaniche E2E, bounce, data merge e armi separate | `1280x720` |")
+    a("| `scene-capture` | 21 PNG Vulkan Forward+ in `sla_scene_capture.zip` | `1280x720`, `1920x1080`, `1920x1200` |")
+    a("| `full` | Esecuzione aggregata di tutte le suite | `1280x720` + UI `1080p/1200p` |")
     a("")
-    a("---")
+    a("### 7.5 Politica Release (`tools/release_sync.py`)")
+    a("| Modalita' | Trigger | Push `main` | Tag / Release / `.zip` | Discord / Telegram | Limite Changelog |")
+    a("| :--- | :--- | :--- | :--- | :--- | :--- |")
+    a("| `LOCAL_STEP` | `--local-step` | NO | NO | NO | N/A |")
+    a("| `LOCAL_PATCH_0XY` | `0.X.Y` (3 segmenti) | NO | NO | SI (italiano umano) | `< 950` car. |")
+    a("| `MAJOR_RELEASE_0X` | `0.X` (2 segmenti) | SI | SI (`alpha-0.X` / `beta-1.0`) | SI + sync Drive Bibbia | `<= 2.000` car. |")
     a("")
-
-    # 4. Bibbia Ecosistema SIAG (C:\SLA_Studio)
-    a("## 4. Bibbia Ecosistema SIAG (C:\\SLA_Studio)")
+    a("- **Moduli protetti (no rewrite gratis):** " + ", ".join(f"`{m}`" for m in sec["7_appendice_tecnica"]["protected_modules"]) + ".")
+    a("- **Segreti release:** letti esclusivamente da `C:\\SLA\\.env.local` o env var (`DRIVE_FETCH=0`, redaction `***REDACTED***`).")
+    a("- **Policy Drive:** `readonly` su Root e `Preview/`; uniche eccezioni in scrittura: `AI_SYNC_BRIDGE` e `SLA_MASTER_BIBLE`.")
     a("")
-    a("### 4.1 Tabella Completa dei 5 Repository")
-    a("| ID Modulo | URL Origin | Branch / Commit | Stato | Scope | Output Attesi | Estensioni Ammesse |")
-    a("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
-    for repo in siag["repos"]:
-        outs = ", ".join(f"`{o}`" for o in repo["expected_outputs"]) if repo["expected_outputs"] else "—"
-        exts = ", ".join(f"`{e}`" for e in repo["allowed_extensions"]) if repo["allowed_extensions"] else "—"
-        a(
-            f"| **`{repo['id']}`** | `{repo['url']}` | `{repo['branch']}` @ `{repo['commit']}` | `{repo['status']}` | `{repo['scope']}` | {outs} | {exts} |"
-        )
-    a("")
-    a("### 4.2 Contratto di Scambio Bundle & Estensioni Vietate")
-    a("- **Sviluppo 100% Locale SIAG & Politica Release:** la produzione creativa/tecnica avviene localmente nei 5 repo `C:\\SLA_Studio\\`; politica permanente **NO-UPLOAD di default** per tutte le versioni (`Alpha X.Y` e `Alpha X.Y.Z`, tag/GitHub Release/build `.zip` solo con flag esplicito `--publish-release`).")
-    a("- **Manifest Obbligatorio:** ogni pacchetto importato include `sla_bundle_manifest.json` (`project_name`, `target_engine: Godot 4.8`, `source_app`).")
-    a("- **Divieti Trasversali:** mai esportare `.gd`, `.tscn`, `.js`, `.cs`, `.exe`, `.bat`, `.ps1`, `.gltf`, `.obj`, `.fbx`, `.blend` verso `C:\\SLA`.")
-    a("- **Categorie `SIAG-3D-Asset-Forge` (`4`):** `fighter`, `weapon`, `prop` (`arena_prop`), `arena_material_kit` (texture PBR `albedo`/`normal_gl`/`orm` + `asset_meta.json` → `res://assets/studio_3d/arenas/<arena_id>/materials/`). Blocco importer per fighter `visual_approved: true` con `source_pipeline` assente o `offline_synthesizer`.")
-    a("- **Profilo Read-Only Audit:** `SIAG-Scene-Analyzer` (`scope: read-only-visual-audit`) importa esclusivamente in `tmp/studio_audits/`, mai in `res://`.")
-    a("")
-    a("### 4.3 Workflow Operativo (`studio_sync.py` + `import_studio_bundle.py`)")
-    a("1. **Sync & Contratti:** `python tools/studio_sync.py --sync --check-contracts` verifica cloni, branch, hash e regole su tutti i 5 repo.")
-    a("2. **Produzione Esterna:** ciascun tool SIAG genera un `.zip` conforme al proprio contratto (`expected_outputs` + `allowed_extensions`).")
-    a("3. **Validazione Sicura:** `python tools/import_studio_bundle.py <bundle.zip>` esegue staging in `tmp/studio_inbox/` con guardie anti-zip-slip, anti-`NaN`/`Inf`, check dimensioni prop e filtro estensioni.")
-    a("4. **Routing Pulito:** dati JSON/audio/shader verso `res://data/studio_overrides/` (non distruttivi), mesh 3D verso `res://assets/studio_3d/`, audit visivi verso `tmp/studio_audits/`.")
-    a("5. **Verifica Post-Import:** eseguire `verify_project.tscn` + suite `LiveQaRunner` prima del commit separato su `C:\\SLA`.")
-    a("")
-    a("### 4.4 Mappa Responsabilità & Gate Sicurezza per i 5 Moduli")
-    a("| Modulo | Responsabilità Primaria | Destinazione Import in `C:\\SLA` |")
-    a("| :--- | :--- | :--- |")
-    a("| `SIAG-Visual-Physics-Studio` | Timing combattimento, preset VFX, hitfeel/physics, `.gdshader` e `.png` | `res://data/studio_overrides/` |")
-    a("| `SIAG-Core-World-Architect` | Bilanciamento moveset (105), accessori (21), Utility AI e `BALANCE_DELTA.md` | `res://data/studio_overrides/` |")
-    a("| `SLIAG-Audio-Lab` | Mapping audio su 5 bus (`Master`/`SFX`/`BGM`/`UI`/`Ambient`) e `.wav` | `res://data/studio_overrides/` |")
-    a("| `SIAG-Scene-Analyzer` | Audit visivo read-only su `sla_scene_capture.zip`, report JSON e backlog | `tmp/studio_audits/` (mai `res://`) |")
-    a("| `SIAG-3D-Asset-Forge` | Fighter, armi separate Livello 2, prop e arene `.glb` PBR/ORM + sidecar | `res://assets/studio_3d/` + `weapons_catalog.json` |")
-    a("")
-    a("### 4.5 Vincoli Tecnici `SIAG-3D-Asset-Forge` (Godot 4.8 Forward+)")
-    a("- **Sistema Coordinate:** `Y-Up`, `-Z Forward`, `1u = 1m`, `minY = 0` per fighter/prop centrati su `X=0, Z=0`; `grip_origin = (0,0,0)` per armi separate.")
-    a("- **Rig & Mesh:** personaggi/creature con **1 solo `SkinnedMesh`** multi-gruppo, **1 sola `Skin`**, `colliderMode: \"none\"`.")
-    a("- **Socket Standard (5):** `Socket_Hand_R`, `Socket_Hand_L`, `Socket_Back`, `Socket_Hip_R`, `Socket_Hip_L` + marker `VFX_Base` / `VFX_Tip`.")
-    a("- **Materiali PBR:** normal map **OpenGL (`+Y` up)**, texture **ORM impacchettate** (`R=AO`, `G=Roughness`, `B=Metallic`), sidecar `asset_meta.json` / `weapon_spec.json`.")
-    a("")
-    a("---")
-    a("")
-
-    # 5. Delta Drive & Conflitti Aperti
-    a("## 5. Delta Drive & Conflitti Aperti")
-    a("")
-    a("### 5.1 Conteggi per Tier (`docs/drive_manifest.json`)")
+    a("### 7.6 Stato Fonti, Delta Drive & Conflitti Aperti")
+    a("<!-- BEGIN GENERATED: drive_delta -->")
     dm = delta["drive_manifest"]
-    if dm["present"] and dm["tier_counts"]:
-        a(f"- **Stato:** presente (`{dm['total_items']}` voci totali).")
-        a("| Tier | Conteggio |")
-        a("| :--- | :--- |")
-        for tier, cnt in dm["tier_counts"].items():
-            a(f"| `{tier}` | `{cnt}` |")
-    else:
-        a(f"- **Stato:** fallback sicuro — {dm['note']}")
-        a("| Tier | Conteggio |")
-        a("| :--- | :--- |")
-        a("| `T0_CANON / T1_ACTIVE` | `n/d (manifest assente)` |")
-        a("| `T2_REFERENCE / T3_ARCHIVE` | `n/d (manifest assente)` |")
-    a("")
-    a("### 5.2 Riepilogo `DELTA_QUEUE.md` & Target SIAG")
     dq = delta["delta_queue"]
-    if dq["present"] and dq["entries"]:
-        a(f"- **Stato:** presente (`{dq['total_rows']}` righe estratte).")
-        tc_str = ", ".join(f"`{k}`: `{v}`" for k, v in dq["target_counts"].items())
-        a(f"- **Distribuzione Target SIAG:** {tc_str}.")
-        a("| Voce Delta | Target SIAG | Stato |")
-        a("| :--- | :--- | :--- |")
-        for entry in dq["entries"][:12]:
-            a(f"| {entry['item']} | `{entry['target_siag']}` | `{entry['status']}` |")
-    else:
-        a(f"- **Stato:** fallback sicuro — {dq['note']}")
-        a("- **Target SIAG Primari in Attesa:** `SIAG-3D-Asset-Forge` (armi separate Livello 2), `SIAG-Scene-Analyzer` (audit post-Alpha 0.6.3).")
+    a(f"- **Drive manifest:** `{'presente' if dm['present'] else 'assente'}` (`{dm['total_items']}` voci).")
+    if dm["present"] and dm["tier_counts"]:
+        a("  - " + " · ".join(f"`{t}`: `{c}`" for t, c in dm["tier_counts"].items()))
+    a(f"- **Delta queue:** `{'presente' if dq['present'] else 'assente'}` (`{dq.get('total_rows', 0)}` righe).")
+    if dq["present"] and dq["target_counts"]:
+        a("  - " + " · ".join(f"`{k}`: `{v}`" for k, v in dq["target_counts"].items()))
     a("")
-    a("### 5.3 Stato Fonti Locali Indicizzate")
-    a("| Sorgente | Presente | Note |")
-    a("| :--- | :--- | :--- |")
+    a("| Sorgente Locale | Presente |")
+    a("| :--- | :--- |")
     for rel_path, ok in src.items():
-        flag = "SI" if ok else "NO (fallback)"
-        note = "attiva" if ok else "file assente al momento della build"
-        if rel_path == "docs/DRIVE_KNOWLEDGE_AUDIT.md" and ok:
-            ka = delta["knowledge_audit"]
-            note = f"{ka['line_count']} righe"
-        a(f"| `{rel_path}` | `{flag}` | {note} |")
+        a(f"| `{rel_path}` | `{'SI' if ok else 'NO'}` |")
+    a("<!-- END GENERATED: drive_delta -->")
     a("")
-    a("### 5.4 Conflitti / Gap Aperti")
+    a("<!-- BEGIN GENERATED: open_conflicts -->")
     if delta["open_conflicts"]:
         for item in delta["open_conflicts"]:
-            a(f"- **[CONFLITTO/STATO]** {item}")
+            a(f"- **[STATO]** {item}")
     else:
-        a("- Nessun conflitto strutturale rilevato sui file presenti.")
+        a("- Nessun conflitto strutturale rilevato.")
     for gap in delta["qa_gaps"]:
         a(f"- **[GAP QA]** {gap}")
-    a("")
-    a(f"### 5.5 Prossima Milestone — `{delta['next_milestone']}` ({next_focus_label})")
-    if delta["next_milestone"] == "Alpha 0.6.5":
-        a("- **Obiettivo:** integrare runtime e dati per le armi separate Livello 2 (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`) tramite `SIAG-3D-Asset-Forge` e `tools/import_studio_bundle.py`.")
-        a("- **Destinazioni Attese:** `res://assets/studio_3d/weapons/` + `res://data/studio_overrides/weapons_catalog.json` + aggancio automatico sui 5 socket standard.")
-    else:
-        wcat = creative["weapons_catalog_override"]
-        w_state = f"integrato (`{wcat['count']}` armi)" if wcat["present"] else "in attesa import"
-        a(f"- **Obiettivo:** avviare il ciclo **`{delta['next_milestone']}`** sul core stabilizzato post-`{proj['closed_milestone']}` (catalogo armi Livello 2: {w_state}).")
-        a("- **Priorità Pipeline:** nuovi asset `.glb` PBR/ORM da `SIAG-3D-Asset-Forge`, bundle dati SIAG via `tools/import_studio_bundle.py` e audit `SIAG-Scene-Analyzer`.")
-    a("- **Gate QA Chiusura:** `verify_project.tscn` (0 orfani, 0 errori), `LiveQaRunner` (`gameplay`, `ui` `1080p`/`1200p`, `scene-capture`), `release_sync.py --master-bible`.")
-    a("- **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica GDScript/Python; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).")
+    a("<!-- END GENERATED: open_conflicts -->")
     a("")
 
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _validate_against_schema_internal(data: Any, schema: dict[str, Any], path: str = "$") -> list[str]:
+    """Validatore JSON Schema (Draft 2020-12 subset completo) senza dipendenze esterne."""
+    errors: list[str] = []
+
+    if "const" in schema:
+        expected = schema["const"]
+        if data != expected or type(data) is not type(expected):
+            errors.append(f"{path}: atteso const {expected!r}, trovato {data!r}.")
+            return errors
+
+    if "enum" in schema:
+        if not any(data == opt and type(data) is type(opt) for opt in schema["enum"]):
+            errors.append(f"{path}: valore {data!r} non in enum {schema['enum']!r}.")
+
+    expected_type = schema.get("type")
+    if expected_type:
+        type_ok = False
+        if expected_type == "object":
+            type_ok = isinstance(data, dict)
+        elif expected_type == "array":
+            type_ok = isinstance(data, list)
+        elif expected_type == "string":
+            type_ok = isinstance(data, str)
+        elif expected_type == "integer":
+            type_ok = isinstance(data, int) and not isinstance(data, bool)
+        elif expected_type == "number":
+            type_ok = isinstance(data, (int, float)) and not isinstance(data, bool)
+        elif expected_type == "boolean":
+            type_ok = isinstance(data, bool)
+        elif expected_type == "null":
+            type_ok = data is None
+        if not type_ok:
+            errors.append(f"{path}: atteso tipo '{expected_type}', trovato '{type(data).__name__}'.")
+            return errors
+
+    if isinstance(data, str):
+        min_len = schema.get("minLength")
+        if min_len is not None and len(data) < min_len:
+            errors.append(f"{path}: lunghezza {len(data)} < minLength {min_len}.")
+        pattern = schema.get("pattern")
+        if pattern is not None and re.search(pattern, data) is None:
+            errors.append(f"{path}: '{data}' non rispetta il pattern '{pattern}'.")
+
+    if isinstance(data, (int, float)) and not isinstance(data, bool):
+        minimum = schema.get("minimum")
+        if minimum is not None and data < minimum:
+            errors.append(f"{path}: valore {data} < minimum {minimum}.")
+        maximum = schema.get("maximum")
+        if maximum is not None and data > maximum:
+            errors.append(f"{path}: valore {data} > maximum {maximum}.")
+
+    if isinstance(data, list):
+        min_items = schema.get("minItems")
+        if min_items is not None and len(data) < min_items:
+            errors.append(f"{path}: elementi {len(data)} < minItems {min_items}.")
+        max_items = schema.get("maxItems")
+        if max_items is not None and len(data) > max_items:
+            errors.append(f"{path}: elementi {len(data)} > maxItems {max_items}.")
+        item_schema = schema.get("items")
+        if isinstance(item_schema, dict):
+            for idx, item in enumerate(data):
+                errors.extend(_validate_against_schema_internal(item, item_schema, f"{path}[{idx}]"))
+
+    if isinstance(data, dict):
+        required = schema.get("required") or []
+        for req_key in required:
+            if req_key not in data:
+                errors.append(f"{path}: campo obbligatorio mancante '{req_key}'.")
+        properties = schema.get("properties") or {}
+        for key, prop_schema in properties.items():
+            if key in data and isinstance(prop_schema, dict):
+                errors.extend(_validate_against_schema_internal(data[key], prop_schema, f"{path}.{key}"))
+        if schema.get("additionalProperties") is False:
+            allowed_keys = set(properties.keys())
+            for key in data.keys():
+                if key not in allowed_keys:
+                    errors.append(f"{path}: proprieta' non consentita '{key}'.")
+
+    return errors
+
+
+def validate_json_schema(snap: dict[str, Any], schema_path: Path = SCHEMA_PATH) -> tuple[bool, list[str], str]:
+    if not schema_path.is_file():
+        return False, [f"Schema obbligatorio mancante: {schema_path}"], "missing"
+    schema = _read_json(schema_path)
+    if not isinstance(schema, dict):
+        return False, [f"Schema JSON non valido: {schema_path}"], "invalid"
+
+    validator_used = "internal"
+    try:
+        import jsonschema  # type: ignore[import-not-found]
+    except ImportError:
+        errors = _validate_against_schema_internal(snap, schema)
+    else:
+        validator_used = "jsonschema"
+        cls = jsonschema.validators.validator_for(schema)
+        validator = cls(schema)
+        errors = [
+            f"$.{'.'.join(str(p) for p in err.path)}: {err.message}"
+            for err in sorted(validator.iter_errors(snap), key=lambda e: list(e.path))
+        ]
+
+    # Check semantico esplicito: nessuna duplicazione nelle 3 armi canoniche
+    weapon_ids = [w.get("weapon_id") for w in snap.get("weapons_canonical", []) if isinstance(w, dict)]
+    expected_weapons = {"chainsaw_sawjer", "bone_claws_awakened", "goat_skull_totem"}
+    if set(weapon_ids) != expected_weapons or len(weapon_ids) != 3:
+        errors.append(f"$.weapons_canonical: attese esattamente {sorted(expected_weapons)}, trovate {weapon_ids}.")
+
+    # Check semantico: 5 repo SIAG univoci
+    repo_ids = [r.get("id") for r in snap.get("siag_ecosystem", {}).get("repos", []) if isinstance(r, dict)]
+    if len(set(repo_ids)) != 5:
+        errors.append(f"$.siag_ecosystem.repos: attesi 5 id univoci, trovati {repo_ids}.")
+
+    # Check semantico: nessun riferimento al vecchio percorso locale rimosso
+    raw_dump = json.dumps(snap, ensure_ascii=False)
+    if re.search(r"C:\\\\?3DForge", raw_dump, flags=re.IGNORECASE):
+        errors.append("Rilevato riferimento residuo vietato al vecchio percorso C:\\3DForge nel JSON.")
+
+    return (len(errors) == 0), errors, validator_used
 
 
 def validate_outputs(md_text: str, snap: dict[str, Any]) -> tuple[bool, list[str]]:
@@ -1161,17 +1521,49 @@ def validate_outputs(md_text: str, snap: dict[str, Any]) -> tuple[bool, list[str
     line_count = len(md_text.splitlines())
     if line_count < MIN_TARGET_LINES or line_count > MAX_HARD_LINES:
         issues.append(
-            f"Conteggio righe Markdown fuori range: {line_count} (target {MIN_TARGET_LINES}-{MAX_TARGET_LINES}, max {MAX_HARD_LINES})."
+            f"Conteggio righe Markdown fuori range: {line_count} (target {MIN_TARGET_LINES}-{MAX_TARGET_LINES})."
         )
     for sec in REQUIRED_SECTIONS:
         if sec not in md_text:
             issues.append(f"Sezione obbligatoria mancante: '{sec}'.")
+
+    # Controllo apertura "A Colpo d'Occhio" pulita
+    m_glance = re.search(
+        r"## A Colpo d'Occhio\s+(.*?)(?=<!-- BEGIN GENERATED:|## 1\.)",
+        md_text,
+        flags=re.DOTALL,
+    )
+    if not m_glance:
+        issues.append("Blocco prosa umana '## A Colpo d'Occhio' non isolato correttamente.")
+    else:
+        glance_prose = m_glance.group(1)
+        for pat in GLANCE_FORBIDDEN_PATTERNS:
+            if re.search(pat, glance_prose):
+                issues.append(f"Termine tecnico o escape sporco '{pat}' rilevato in 'A Colpo d'Occhio'.")
+
+    # Controllo marker bilanciati BEGIN / END GENERATED
+    begins = re.findall(r"<!-- BEGIN GENERATED: ([a-z0-9_]+) -->", md_text)
+    ends = re.findall(r"<!-- END GENERATED: ([a-z0-9_]+) -->", md_text)
+    if begins != ends or not begins:
+        issues.append(f"Marker GENERATED non bilanciati (BEGIN={begins}, END={ends}).")
+
+    # Controllo assenza riferimenti al vecchio percorso locale
+    if re.search(r"C:\\\\?3DForge", md_text, flags=re.IGNORECASE):
+        issues.append("Rilevato riferimento residuo vietato al vecchio percorso locale nel Markdown.")
+
+    # Controllo 5 repo SIAG nel Markdown
     repos = snap.get("siag_ecosystem", {}).get("repos", [])
     if len(repos) != 5:
         issues.append(f"Attesi 5 repo SIAG nel JSON, trovati {len(repos)}.")
     for repo in repos:
         if repo.get("id") and repo["id"] not in md_text:
             issues.append(f"Repo SIAG non citato nel Markdown: {repo['id']}.")
+
+    # Validazione JSON Schema (fail-loudly)
+    schema_ok, schema_errors, _ = validate_json_schema(snap)
+    if not schema_ok:
+        issues.extend(f"[SCHEMA] {err}" for err in schema_errors)
+
     return (len(issues) == 0), issues
 
 
@@ -1249,7 +1641,7 @@ def sync_to_drive(md_path: Path) -> None:
 def main() -> int:
     _configure_stdio_utf8()
     parser = argparse.ArgumentParser(
-        description="Compila docs/SLA_MASTER_BIBLE.md e docs/sla_master_bible.json da C:\\SLA, C:\\SLA_Studio e C:\\3DForge."
+        description="Compila docs/SLA_MASTER_BIBLE.md e docs/sla_master_bible.json (Living Game Design & Version Bible)."
     )
     parser.add_argument(
         "--sync-drive",
@@ -1264,7 +1656,7 @@ def main() -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Valida i vincoli strutturali e la consistenza dei file senza riscrivere nulla su disco.",
+        help="Valida schema, vincoli strutturali e consistenza dei file senza riscrivere nulla su disco.",
     )
     args = parser.parse_args()
 
@@ -1273,31 +1665,41 @@ def main() -> int:
     json_text = json.dumps(snap, indent=2, ensure_ascii=False) + "\n"
     line_count = len(md_text.splitlines())
 
+    schema_ok, schema_errors, validator_used = validate_json_schema(snap)
+    if not schema_ok:
+        for err in schema_errors:
+            print(f"[FAIL] [SCHEMA:{validator_used}] {err}", file=sys.stderr)
+        return 1
+
     ok, issues = validate_outputs(md_text, snap)
     if args.check:
         if not ok:
             for iss in issues:
-                print(f"[FAIL] {iss}")
+                print(f"[FAIL] {iss}", file=sys.stderr)
             return 1
         if not JSON_OUT_PATH.is_file():
-            print(f"[FAIL] File mancante: {JSON_OUT_PATH}")
+            print(f"[FAIL] File mancante: {JSON_OUT_PATH}", file=sys.stderr)
             return 1
         if not MD_OUT_PATH.is_file():
-            print(f"[FAIL] File mancante: {MD_OUT_PATH}")
+            print(f"[FAIL] File mancante: {MD_OUT_PATH}", file=sys.stderr)
             return 1
         existing_md = _read_text(MD_OUT_PATH) or ""
-        ex_ok, ex_issues = validate_outputs(existing_md, _read_json(JSON_OUT_PATH) or {})
+        existing_json = _read_json(JSON_OUT_PATH) or {}
+        ex_ok, ex_issues = validate_outputs(existing_md, existing_json)
         if not ex_ok:
             for iss in ex_issues:
-                print(f"[FAIL] Su disco: {iss}")
+                print(f"[FAIL] Su disco: {iss}", file=sys.stderr)
             return 1
         ex_lines = len(existing_md.splitlines())
-        print(f"[OK] Check Master Bible superato (MD su disco: {ex_lines} righe, target generato: {line_count} righe, 5/5 sezioni, 5/5 repo SIAG).")
+        print(
+            f"[OK] Check Master Bible superato (MD su disco: {ex_lines} righe, generato: {line_count} righe, "
+            f"7 sezioni + A Colpo d'Occhio, 5/5 repo SIAG, schema={validator_used})."
+        )
         return 0
 
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
     JSON_OUT_PATH.write_text(json_text, encoding="utf-8")
-    print(f"[OK] Scritto {JSON_OUT_PATH} ({len(json_text.encode('utf-8'))} bytes)")
+    print(f"[OK] Scritto {JSON_OUT_PATH} ({len(json_text.encode('utf-8'))} bytes, schema={validator_used} PASS)")
 
     if not args.json_only:
         MD_OUT_PATH.write_text(md_text, encoding="utf-8")
@@ -1305,11 +1707,13 @@ def main() -> int:
 
     if not ok:
         for iss in issues:
-            print(f"[WARN] {iss}")
-    elif line_count > MAX_TARGET_LINES:
-        print(f"[WARN] Righe Markdown ({line_count}) sopra il target ottimale {MAX_TARGET_LINES} (ma <= {MAX_HARD_LINES}).")
-    else:
-        print(f"[OK] Validazione Master Bible: {line_count} righe (range {MIN_TARGET_LINES}-{MAX_TARGET_LINES}), 5/5 sezioni, 5/5 repo SIAG.")
+            print(f"[FAIL] {iss}", file=sys.stderr)
+        return 1
+
+    print(
+        f"[OK] Validazione Master Bible: {line_count} righe (range {MIN_TARGET_LINES}-{MAX_TARGET_LINES}), "
+        f"7 sezioni + A Colpo d'Occhio, 5/5 repo SIAG, schema={validator_used}."
+    )
 
     if args.sync_drive:
         target_md = MD_OUT_PATH

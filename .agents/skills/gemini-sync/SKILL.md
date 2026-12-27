@@ -11,6 +11,11 @@ Skill operativa per coordinare **Antigravity (`C:\SLA`)** e **Gemini (`@architet
 - **ID `SLA_MASTER_BIBLE`:** `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30`
 - **Policy Drive:** solo `AI_SYNC_BRIDGE` (e sync esplicito `SLA_MASTER_BIBLE`) è `READ/WRITE`; tutto il resto resta **readonly**.
 - **Fonte di verità:** GitHub (`Galax083/51`) e `docs/SLA_MASTER_BIBLE.md`.
+- **Segreti:** credenziali Discord/Telegram/API esclusivamente in `.env.local` (off-Drive, mai committate né caricate su Google Drive).
+- **Master Bible:** `SLA_MASTER_BIBLE` è strutturata come **Living Game Design & Version Bible** a 7 sezioni, validata contro `docs/schemas/sla_master_bible.schema.json`.
+- **Politica release:**
+  - `0.X.Y` (patch e step intermedi): solo locale (no push/tag/Release/export `.zip`), + sync Bibbia/ponte + changelog compatto `< 950` car.; notifiche Discord/Telegram solo a chiusura `0.X.Y`.
+  - `0.X` (milestone principali): completa con `git push`, tag annotato `alpha-0.X`, GitHub Release, export Windows `.zip`, sync Drive e changelog `<= 2.000` car.
 
 ---
 

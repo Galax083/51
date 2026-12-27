@@ -221,7 +221,7 @@ def _check_forbidden_extension(rel_path: str, label: str, allow_glb: bool = Fals
             return
         raise BundleValidationError(
             f"{label}: forbidden 3D mesh extension '{ext}' in '{rel_path}' "
-            "(3D assets are exclusive to 3DForge / SIAG-3D-Asset-Forge)"
+            "(3D assets are exclusive to SIAG-3D-Asset-Forge)"
         )
     if ext in FORBIDDEN_CODE_EXTENSIONS:
         raise BundleValidationError(
@@ -1882,7 +1882,7 @@ def run_self_test(project_root: Path) -> int:
                             "by_destination": {
                                 "C:\\SLA_UI": 0,
                                 "C:\\SLA_Arena_Lighting": 0,
-                                "C:\\3DForge_Asset": 1,
+                                "SIAG-3D-Asset-Forge": 1,
                             },
                             "by_category": {
                                 "BUG_VISIVO": 1,
@@ -1897,7 +1897,7 @@ def run_self_test(project_root: Path) -> int:
                                 "category": "BUG_VISIVO",
                                 "priority": "Critico",
                                 "confidence": 92,
-                                "target_destination": "C:\\3DForge_Asset",
+                                "target_destination": "SIAG-3D-Asset-Forge",
                                 "scene_path": "res://scenes/arenas/foundry_pit.tscn",
                                 "affected_file": "res://assets/fighters/kairo.glb",
                                 "build_version": "Alpha 0.7",
@@ -1906,7 +1906,7 @@ def run_self_test(project_root: Path) -> int:
                                 "capture_filename": "foundry_pit_1080p.png",
                                 "title": "Piedi leggermente affondati nel pavimento",
                                 "description": "Offset verticale rilevato sul fighter P1.",
-                                "visual_suggestion": "Verificare minY = 0 in 3DForge.",
+                                "visual_suggestion": "Verificare minY = 0 in SIAG-3D-Asset-Forge.",
                                 "human_notes": "Confermato in self-test.",
                                 "region_percent": {"x": 20, "y": 60, "width": 18, "height": 22},
                             }
@@ -3438,14 +3438,14 @@ def run_self_test(project_root: Path) -> int:
         )
 
         hostile_cases = [
-            ("hostile_glb", hostile_glb, "3DForge"),
+            ("hostile_glb", hostile_glb, "SIAG-3D-Asset-Forge"),
             ("hostile_nan", hostile_nan, "NaN"),
             ("hostile_spawn_dist", hostile_spawn_dist, "2.4"),
             ("hostile_zipslip", hostile_zipslip, "traversal"),
             ("hostile_shader", hostile_shader, "shader_type"),
             ("hostile_bus", hostile_bus, "InvalidBus"),
             ("hostile_scene_gd", hostile_scene_gd, ".gd"),
-            ("hostile_scene_glb", hostile_scene_glb, "3DForge"),
+            ("hostile_scene_glb", hostile_scene_glb, "SIAG-3D-Asset-Forge"),
             ("hostile_scene_nan", hostile_scene_nan, "NaN"),
             ("hostile_scene_category", hostile_scene_category, "category"),
             ("hostile_scene_empty_audit_log", hostile_scene_empty_audit_log, "SCENE_AUDIT_LOG.md"),

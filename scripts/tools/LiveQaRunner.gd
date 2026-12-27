@@ -730,6 +730,7 @@ func _suite_versus() -> void:
 	var match_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
 	if match_scene == null:
 		return
+	await _wait_frames(5)
 
 	_set_step("versus_combat")
 	await _wait_seconds(1.8)
@@ -798,6 +799,7 @@ func _suite_tournament() -> void:
 	var match_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
 	if match_scene == null:
 		return
+	await _wait_frames(5)
 	await _wait_seconds(0.6)
 	await _capture("tournament_match")
 	if _failed:
@@ -824,6 +826,7 @@ func _suite_training() -> void:
 	var match_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
 	if match_scene == null:
 		return
+	await _wait_frames(5)
 	await _wait_seconds(0.4)
 	var enemy_fighter: Node = match_scene.get_node_or_null("EnemyFighter")
 	if enemy_fighter == null or str(enemy_fighter.get("fighter_id")) != "mokujin":
@@ -952,7 +955,6 @@ func _is_valid_vec3(v: Vector3) -> bool:
 
 func _suite_gameplay() -> void:
 	var saved_accessories: Array[String] = GameState.equipped_accessories.duplicate()
-	var saved_boosts_enabled: bool = GameState.wardrobe_boosts_enabled
 	var saved_tournament: Dictionary = GameState.active_tournament.duplicate(true)
 	var saved_trials: Dictionary = GameState.combo_trials_completed.duplicate(true)
 	var saved_dossier_state: Dictionary = GameState.pending_dossier_state.duplicate(true)
@@ -963,53 +965,51 @@ func _suite_gameplay() -> void:
 	await _gameplay_arena01_bounds_bounce()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_ai_vs_props()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_alpha05_data_merge()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_tournament_4slot_multimatch()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_training04_mokujin_reset()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_alpha06_dossier_and_drills()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 		return
 
 	await _gameplay_alpha065_weapon_and_debug_suite()
 	_reset_qa_time_scale()
-	_restore_gameplay_sandbox(saved_accessories, saved_boosts_enabled, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+	_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
 
 func _restore_gameplay_sandbox(
 	saved_accessories: Array[String],
-	saved_boosts_enabled: bool,
 	saved_tournament: Dictionary,
 	saved_trials: Dictionary,
 	saved_dossier_state: Dictionary,
 	saved_bunker_examined: Array[String]
 ) -> void:
 	GameState.equipped_accessories = saved_accessories
-	GameState.wardrobe_boosts_enabled = saved_boosts_enabled
 	GameState.active_tournament = saved_tournament
 	GameState.combo_trials_completed = saved_trials
 	GameState.pending_dossier_state = saved_dossier_state
@@ -1308,7 +1308,6 @@ func _gameplay_alpha05_data_merge() -> void:
 		return
 
 	GameState.equipped_accessories = []
-	GameState.wardrobe_boosts_enabled = true
 	GameState.pending_match = {
 		"player_id": "dazz",
 		"form_id": "",
@@ -1343,7 +1342,6 @@ func _gameplay_alpha05_data_merge() -> void:
 
 	# 2) Jeff (-15% transform drain) on SansQlv (Risvegliato)
 	GameState.equipped_accessories = []
-	GameState.wardrobe_boosts_enabled = true
 	GameState.pending_match = {
 		"player_id": "sansqlv",
 		"form_id": "sansqlv_awakened",
@@ -1407,8 +1405,34 @@ func _gameplay_alpha05_data_merge() -> void:
 			if str(acc_dict.get("name", "")) != "Silvio come il gatto (Orologio)":
 				_fail("orologio_fermo unexpected name: %s" % str(acc_dict.get("name", "")))
 				return
+
+	# 4) Always-active anti-stack cap check (Alpha 0.7 Step 7A.4)
+	GameState.equipped_accessories = ["trilly", "maschera_neon", "mantello_nebbia"]
+	var speed_stack_mod: StatModifier = StatModifier.compose(GameState.get_active_wardrobe_modifiers())
+	if speed_stack_mod.move_speed_mult > StatModifier.MAX_MOVE_SPEED_MULT + 0.001:
+		_fail("Anti-stack cap violated on move_speed_mult: %.4f > %.4f" % [speed_stack_mod.move_speed_mult, StatModifier.MAX_MOVE_SPEED_MULT])
+		return
+	var arena_shadows: int = RenderPipeline2026.count_active_shadow_lights(sans_scene)
+	if arena_shadows > RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA:
+		_fail("Arena shadow lights exceed budget: %d > %d" % [arena_shadows, RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA])
+		return
+	await _wait_frames(5)
+	var live_dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	if live_dc > 250:
+		_fail("Draw call budget exceeded: %d > 250" % live_dc)
+		return
+	var qa_svp_stack: Array[Node] = [sans_scene]
+	while not qa_svp_stack.is_empty():
+		var qa_n: Node = qa_svp_stack.pop_back()
+		if qa_n is SubViewport:
+			var qa_svp: SubViewport = qa_n as SubViewport
+			if qa_svp.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+				_fail("SubViewport '%s' must not use UPDATE_ALWAYS" % str(qa_svp.name))
+				return
+		for qa_ch: Node in qa_n.get_children():
+			qa_svp_stack.append(qa_ch)
 	await _wait_frames(2)
-	print("[LIVE_QA] Alpha 0.5 data merge checks OK (DazZ m11, Jeff -15%, 4 canonical accessories)")
+	print("[LIVE_QA] Alpha 0.5 + 0.7 Step 7A.4 checks OK (DazZ m11, Jeff -15%%, caps OK, shadows=%d dc=%d)" % [arena_shadows, live_dc])
 
 func _gameplay_tournament_4slot_multimatch() -> void:
 	_set_step("gameplay_tournament_4slot_multimatch")
@@ -1422,8 +1446,6 @@ func _gameplay_tournament_4slot_multimatch() -> void:
 	var bracket: Dictionary = TournamentBracket.create_bracket(4, "nastysean", "", "normal")
 	GameState.active_tournament = bracket
 	GameState.equipped_accessories = ["jeff", "orologio_fermo"]
-	GameState.wardrobe_boosts_enabled = true
-
 	for match_idx: int in range(2):
 		var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
 		if nxt.is_empty():
@@ -1627,6 +1649,7 @@ func _gameplay_alpha06_dossier_and_drills() -> void:
 	var match_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
 	if match_scene == null:
 		return
+	await _wait_frames(5)
 
 	# Step 2: All 5 drill categories on nastysean (0=base, 4=guard_break, 10=special_sp, 13=jankie_link, 14=substitution_l1)
 	_set_step("gameplay_alpha06_5_drills")
@@ -2347,7 +2370,7 @@ func _suite_scene_capture() -> void:
 	var drill_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
 	if drill_scene == null:
 		return
-	await _wait_frames(4)
+	await _wait_frames(5)
 	var drill_node: TrainingComboDrill = drill_scene.get_node_or_null("TrainingComboDrill") as TrainingComboDrill
 	var drill_panel: Node = drill_scene.find_child("TrainingDrillHudPanel", true, false)
 	var drill_p1: FighterActor = drill_scene.get_node_or_null("PlayerFighter") as FighterActor
@@ -2397,6 +2420,7 @@ func _suite_scene_capture() -> void:
 	var match_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
 	if match_scene == null:
 		return
+	await _wait_frames(5)
 	var combat_p1: FighterActor = match_scene.get_node_or_null("PlayerFighter") as FighterActor
 	var combat_p2: FighterActor = match_scene.get_node_or_null("EnemyFighter") as FighterActor
 	if combat_p1 == null or combat_p2 == null:
@@ -2450,6 +2474,7 @@ func _suite_scene_capture() -> void:
 	var arena_scene: Node = await _wait_for_scene(ARENA_SCENE_PATH)
 	if arena_scene == null:
 		return
+	await _wait_frames(5)
 	await _wait_seconds(0.30)
 	if _failed:
 		return
