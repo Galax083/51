@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T02:40:36Z",
+  "generated_at": "2026-12-27T02:49:07Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
@@ -13,9 +13,9 @@
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "e59f64d",
-      "last_tag": "alpha-0.6.6",
-      "last_subject": "feat(tooling,release): Alpha 0.6.6 Telegram topic notifications, BLOCKED secret guard and SLA_MASTER_BIBLE compiler fixes",
+      "commit": "375761d",
+      "last_tag": "alpha-0.6.7",
+      "last_subject": "feat(3d-pipeline,assets): Alpha 0.6.7 Reference-to-3D 2026 Dual-Mode (Stylized PBR 2K) & Lot 1 (7 fighters + 3 Level 2 weapons)",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
     },

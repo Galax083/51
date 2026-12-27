@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T02:40:36Z` |
+| **Ultimo Build** | `2026-12-27T02:49:07Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
-| **Milestone Chiusa** | `Alpha 0.6.7` (ultimo tag: `alpha-0.6.6`) |
+| **Milestone Chiusa** | `Alpha 0.6.7` (ultimo tag: `alpha-0.6.7`) |
 | **Prossima Milestone** | **`Alpha 0.7`** — Prossima milestone principale |
-| **HEAD `C:\SLA`** | `e59f64d` (`main` · `DIRTY`) |
+| **HEAD `C:\SLA`** | `375761d` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -127,8 +127,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `e59f64d` · branch `main` · tag `alpha-0.6.6` · stato `DIRTY`.
-- **Ultimo Commit:** `feat(tooling,release): Alpha 0.6.6 Telegram topic notifications, BLOCKED secret guard and SLA_MA`.
+- **Git `C:\SLA`:** commit `375761d` · branch `main` · tag `alpha-0.6.7` · stato `DIRTY`.
+- **Ultimo Commit:** `feat(3d-pipeline,assets): Alpha 0.6.7 Reference-to-3D 2026 Dual-Mode (Stylized PBR 2K) & Lot 1 (`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
