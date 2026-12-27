@@ -1,8 +1,13 @@
 # HANDOFF — The Slaughter~out!? (`Galax083/51`)
 
 ## Versione Chiusa
-- **Milestone:** `Alpha 0.6.5` (`tag: alpha-0.6.5`)
-- **Focus:** **"Sistema Armi Separate Livello 2, SLA Debug Suite Completa & Sync Master Bible"**.
+- **Milestone:** `Alpha 0.6.6` (`tag: alpha-0.6.6`)
+- **Focus:** **"Notifica Release Telegram su Topic, Protezione Segreti & Fix Compilatore SLA_MASTER_BIBLE"**.
+
+## Riepilogo Alpha 0.6.6
+- **Notifica release Telegram su topic:** integrata in `tools/release_sync.py` (`--telegram` e `--all`), segreto runtime temporaneo `TelegramUpdateConfig.txt` rimosso in `finally`, token mai loggato e gestione limite 4096 caratteri.
+- **Protezione segreti Drive:** `TelegramUpdateConfig.txt` marcato `BLOCKED` in `tools/drive_sync_analyzer.py` con test dedicato in `--self-test`.
+- **Fix compilatore `tools/build_master_bible.py`:** prossima milestone dinamica -> `Alpha 0.7`, ordinamento semver tag Git `alpha-*`, parsing pulito tabella `DELTA_QUEUE.md` (Sez. 5.2) e `TelegramUpdateConfig.txt` elencato in Sez. 1.4.
 
 ## Riepilogo Alpha 0.6.5
 - **Sistema Armi Separate Livello 2:** `WeaponActor.gd`/`WeaponActor.tscn`, `data/studio_overrides/weapons_catalog.json` con 3 armi canoniche (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`), stati `EQUIPPED`/`DROPPED` (`RigidBody3D` `DESTRUCTIBLES`/`DEBRIS_MASK`), clamp anti-OOB `y >= -2.0`, raccolta `<= 1.4m` e unarmed fallback `0.78x`.

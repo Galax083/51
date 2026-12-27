@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Automazione post-release per The Slaughter~out!? (Godot 4.8 + GitHub Releases + Discord).
+"""Automazione post-release per The Slaughter~out!? (Godot 4.8 + GitHub Releases + Discord + Telegram).
 
-Google Drive è usato SOLO in lettura (es. UrlDiscordUpdate.txt per il webhook Discord).
+Google Drive è usato SOLO in lettura (es. UrlDiscordUpdate.txt e TelegramUpdateConfig.txt).
 Esempi:
   python3 tools/release_sync.py --version 1.3 --all --export-win
-  python3 tools/release_sync.py --version 1.3 --godot-check --git-push --github-release --discord
+  python3 tools/release_sync.py --version 1.3 --godot-check --git-push --github-release --discord --telegram
 """
 
 from __future__ import annotations
@@ -33,6 +33,13 @@ else:
 
 # Google Drive ID (SOLO LETTURA) per il webhook Discord riservato
 DRIVE_DISCORD_URL_FILE_ID = "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"
+# Google Drive root e config Telegram riservata (SOLO LETTURA, file temporaneo)
+DRIVE_ROOT_FOLDER_ID = "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X"
+DRIVE_TELEGRAM_CONFIG_NAME = "TelegramUpdateConfig.txt"
+DRIVE_TELEGRAM_CONFIG_FALLBACK_ID = "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4"
+GDOC_MIME = "application/vnd.google-apps.document"
+TELEGRAM_MAX_LEN = 4096
+GITHUB_REPO_SLUG = "Galax083/51"
 WINDOWS_WORKFLOW_FILE = "release-windows.yml"
 WINDOWS_GH_EXE = Path(r"C:\Program Files\GitHub CLI\gh.exe")
 
@@ -385,6 +392,201 @@ def send_discord_update() -> None:
         print(f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato.")
 
 
+def _redact_secret(text: str, secret: str) -> str:
+    if secret and secret in text:
+        return text.replace(secret, "***REDACTED***")
+    return text
+
+
+def _parse_telegram_config(raw_text: str) -> tuple[str, str, int]:
+    cleaned = raw_text.lstrip("\ufeff")
+    values: dict[str, str] = {}
+    for raw_line in cleaned.splitlines():
+        line = raw_line.strip().lstrip("\ufeff")
+        if not line or line.startswith("#"):
+            continue
+        sep = "=" if "=" in line else (":" if ":" in line else "")
+        if not sep:
+            continue
+        key, val = line.split(sep, 1)
+        norm_key = key.strip().upper().replace(" ", "_")
+        norm_val = val.strip().strip('"').strip("'").strip()
+        if norm_key in ("BOT_TOKEN", "CHAT_ID", "MESSAGE_THREAD_ID"):
+            values[norm_key] = norm_val
+
+    bot_token = values.get("BOT_TOKEN", "").strip()
+    chat_id = values.get("CHAT_ID", "").strip()
+    thread_raw = values.get("MESSAGE_THREAD_ID", "").strip()
+
+    if not bot_token:
+        raise SystemExit("Config Telegram invalida: manca BOT_TOKEN.")
+    if not chat_id:
+        raise SystemExit("Config Telegram invalida: manca CHAT_ID.")
+
+    message_thread_id = 0
+    if thread_raw:
+        try:
+            message_thread_id = int(thread_raw)
+        except ValueError:
+            raise SystemExit("Config Telegram invalida: MESSAGE_THREAD_ID non è un intero valido.") from None
+        if message_thread_id < 0:
+            raise SystemExit("Config Telegram invalida: MESSAGE_THREAD_ID non può essere negativo.")
+
+    return bot_token, chat_id, message_thread_id
+
+
+def _locate_telegram_config_on_drive(gdrive_bin: str) -> tuple[str, str]:
+    file_id = DRIVE_TELEGRAM_CONFIG_FALLBACK_ID
+    mime_type = ""
+    try:
+        ls_res = subprocess.run(
+            [gdrive_bin, "readonly", "ls", DRIVE_ROOT_FOLDER_ID, "--json"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            check=False,
+        )
+        if ls_res.returncode == 0 and (ls_res.stdout or "").strip():
+            parsed = json.loads(ls_res.stdout)
+            entries = parsed if isinstance(parsed, list) else (parsed.get("files", []) if isinstance(parsed, dict) else [])
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                name = str(entry.get("name", "")).strip()
+                if name.lower() == DRIVE_TELEGRAM_CONFIG_NAME.lower():
+                    found_id = str(entry.get("id", "")).strip()
+                    if found_id:
+                        file_id = found_id
+                        mime_type = str(entry.get("mimeType", "")).strip()
+                        break
+    except (FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        pass
+
+    if not mime_type:
+        try:
+            info_res = subprocess.run(
+                [gdrive_bin, "readonly", "info", file_id, "--json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+                check=False,
+            )
+            if info_res.returncode == 0 and (info_res.stdout or "").strip():
+                info_json = json.loads(info_res.stdout)
+                if isinstance(info_json, dict):
+                    mime_type = str(info_json.get("mimeType", "")).strip()
+        except (FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError):
+            pass
+
+    return file_id, mime_type
+
+
+def chunk_telegram_text(text: str, max_len: int = TELEGRAM_MAX_LEN) -> list[str]:
+    return chunk_discord_text(text, max_len=max_len)
+
+
+def send_telegram_update(tag: str) -> None:
+    changelog_path = REPO_ROOT / "updates_discord.txt"
+    if not changelog_path.exists():
+        raise SystemExit(f"Manca {changelog_path}")
+    changelog = changelog_path.read_text(encoding="utf-8").strip()
+    if not changelog:
+        raise SystemExit("updates_discord.txt è vuoto.")
+
+    release_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/tag/{tag}"
+    win_zip_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/download/{tag}/TheSlaughterOut_Windows64_{tag}.zip"
+    footer_lines: list[str] = []
+    if release_url not in changelog:
+        footer_lines.append(f"GitHub Release: {release_url}")
+    if win_zip_url not in changelog:
+        footer_lines.append(f"Windows 64-bit: {win_zip_url}")
+    full_message = changelog if not footer_lines else f"{changelog}\n\n" + "\n".join(footer_lines)
+
+    gdrive_bin = shutil.which("gdrive") or shutil.which("gdrive.cmd") or "gdrive"
+    file_id, mime_type = _locate_telegram_config_on_drive(gdrive_bin)
+    with tempfile.NamedTemporaryFile(prefix="tg_cfg_", suffix=".txt", delete=False) as tf:
+        tmp_cfg = Path(tf.name)
+    try:
+        if GDOC_MIME in mime_type.lower():
+            cmd = [gdrive_bin, "readonly", "export", file_id, str(tmp_cfg), "--format", "txt"]
+        else:
+            cmd = [gdrive_bin, "readonly", "download", file_id, "--out", str(tmp_cfg)]
+        proc = subprocess.run(
+            cmd,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+        )
+        if proc.returncode != 0 or not tmp_cfg.exists():
+            raise SystemExit(
+                f"Errore lettura {DRIVE_TELEGRAM_CONFIG_NAME} da Google Drive (exit={proc.returncode})."
+            )
+        raw_cfg = tmp_cfg.read_text(encoding="utf-8-sig", errors="replace")
+    except FileNotFoundError:
+        raise SystemExit(
+            f"Binario gdrive non trovato ({gdrive_bin}). Verifica che sia nel PATH."
+        ) from None
+    except subprocess.TimeoutExpired:
+        raise SystemExit(
+            f"Timeout (30s) durante la lettura di {DRIVE_TELEGRAM_CONFIG_NAME} da Google Drive."
+        ) from None
+    finally:
+        if tmp_cfg.exists():
+            tmp_cfg.unlink()
+
+    bot_token, chat_id, message_thread_id = _parse_telegram_config(raw_cfg)
+    api_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    chunks = chunk_telegram_text(full_message, max_len=TELEGRAM_MAX_LEN)
+
+    for idx, chunk in enumerate(chunks, start=1):
+        payload_dict: dict[str, object] = {
+            "chat_id": chat_id,
+            "text": chunk,
+        }
+        if message_thread_id > 0:
+            payload_dict["message_thread_id"] = message_thread_id
+        payload = json.dumps(payload_dict).encode("utf-8")
+        req = urllib.request.Request(
+            api_url,
+            data=payload,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "TheSlaughterOut-ReleaseSync/1.2",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                body = resp.read().decode("utf-8", errors="replace")
+                if resp.status not in (200, 204):
+                    raise SystemExit(f"Telegram API HTTP {resp.status}")
+                try:
+                    parsed = json.loads(body) if body.strip() else {}
+                except json.JSONDecodeError:
+                    parsed = {}
+                if isinstance(parsed, dict) and parsed.get("ok") is False:
+                    desc = _redact_secret(str(parsed.get("description", "errore sconosciuto")), bot_token)
+                    raise SystemExit(f"Errore API Telegram: {desc}")
+        except urllib.error.HTTPError as exc:
+            raise SystemExit(f"Errore invio Telegram (HTTP {exc.code})") from None
+        except urllib.error.URLError as exc:
+            reason = _redact_secret(str(exc.reason), bot_token)
+            raise SystemExit(f"Errore rete Telegram: {reason}") from None
+        except SystemExit:
+            raise
+        except Exception as exc:
+            err = _redact_secret(str(exc), bot_token)
+            raise SystemExit(f"Errore imprevisto invio Telegram: {err}") from None
+        print(f"[OK] Messaggio Telegram {idx}/{len(chunks)} inviato.")
+
+
 def sync_master_bible(sync_drive: bool = True) -> None:
     builder_script = REPO_ROOT / "tools" / "build_master_bible.py"
     if not builder_script.exists():
@@ -409,9 +611,10 @@ def main() -> int:
     parser.add_argument("--git-push", action="store_true", help="Esegue git push su origin")
     parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release con eventuale .zip Windows")
     parser.add_argument("--discord", action="store_true", help="Invia updates_discord.txt al webhook Discord")
+    parser.add_argument("--telegram", action="store_true", help="Invia updates_discord.txt e link release al topic Telegram")
     parser.add_argument("--master-bible", action="store_true", help="Rigenera SLA_MASTER_BIBLE e la sincronizza su Google Drive")
     parser.add_argument("--no-master-bible", action="store_true", help="Salta la rigenerazione/sync di SLA_MASTER_BIBLE anche con --all")
-    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, github-release, discord e master-bible")
+    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, github-release, discord, telegram e master-bible")
     args = parser.parse_args()
 
     ver = args.version.lstrip("vV")
@@ -420,6 +623,7 @@ def main() -> int:
     do_push = args.git_push or args.all
     do_gh_release = args.github_release or args.all
     do_discord = args.discord or args.all
+    do_telegram = args.telegram or args.all
     do_ci_win = args.ci_win or args.all or args.export_win
     do_master_bible = (args.master_bible or args.all) and not args.no_master_bible
 
@@ -434,6 +638,8 @@ def main() -> int:
         trigger_windows_release_workflow(tag, wait=args.wait_ci)
     if do_discord:
         send_discord_update()
+    if do_telegram:
+        send_telegram_update(tag)
     if do_master_bible:
         sync_master_bible(sync_drive=True)
 

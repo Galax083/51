@@ -1,6 +1,6 @@
-**The Slaughter~out!? — Alpha 0.6.5 (`alpha-0.6.5`)**
+**The Slaughter~out!? — Alpha 0.6.6 (`alpha-0.6.6`)**
 
-- **Sistema Armi Separate Livello 2:** armi fisiche indipendenti con disarmo su Guard Break/KO e raccolta in arena (`<= 1.4m`, clamp anti-OOB `y >= -2.0`, unarmed fallback `0.78x`) per **Sonny Sawjer** (`chainsaw_sawjer`), **SansQlv Risvegliato** (`bone_claws_awakened`) e **Manuelito** (`goat_skull_totem`).
-- **SLA Debug Suite Completa:** nuova suite in-engine attivabile via **`F3`–`F9`** (default OFF al boot, utilizzabile anche su build Windows Alpha) con overlay HUD, gizmo 3D, controllo tempo (slow-mo/pause/frame-step), ring-buffer eventi `EventBus`, `RuntimeWatchdog` e snapshot di riproduzione JSON in `tmp/debug_dumps/`.
-- **Live QA & Master Bible sync:** nuovi flag `--debug-hud` e `--debug-gizmos` con fase `weapon_and_debug_suite`, auto-snapshot su FAIL e sincronizzazione di `SLA_MASTER_BIBLE` su Google Drive.
+- **Notifiche Release Telegram su Topic:** `tools/release_sync.py` supporta ora la pubblicazione automatica su topic Telegram in parallelo a Discord (`--telegram` e `--all`), con gestione del limite di 4096 caratteri e configurazione runtime temporanea rimossa al termine.
+- **Protezione Segreti Drive:** `TelegramUpdateConfig.txt` è marcato come `BLOCKED` in `tools/drive_sync_analyzer.py` (mai scaricato né sincronizzato in locale) con test dedicato in `--self-test`.
+- **Fix Compilatore `SLA_MASTER_BIBLE`:** ordinamento semver dei tag Git `alpha-*`, parsing pulito della tabella `DELTA_QUEUE.md` (Sez. 5.2), elenco di `TelegramUpdateConfig.txt` in Sez. 1.4 e calcolo dinamico della prossima milestone verso `Alpha 0.7`.
 - **Prossimo step:** `Alpha 0.7`.

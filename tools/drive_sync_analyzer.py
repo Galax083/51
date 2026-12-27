@@ -59,8 +59,18 @@ GSHEET_MIME: str = "application/vnd.google-apps.spreadsheet"
 GSLIDES_MIME: str = "application/vnd.google-apps.presentation"
 ZIP_MIME: str = "application/zip"
 
-BLOCKED_FILE_IDS: frozenset[str] = frozenset({"1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"})
-BLOCKED_EXACT_NAMES: frozenset[str] = frozenset({"urldiscordupdate.txt"})
+BLOCKED_FILE_IDS: frozenset[str] = frozenset(
+    {
+        "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p",
+        "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4",
+    }
+)
+BLOCKED_EXACT_NAMES: frozenset[str] = frozenset(
+    {
+        "urldiscordupdate.txt",
+        "telegramupdateconfig.txt",
+    }
+)
 
 TIER_BLOCKED: str = "BLOCKED"
 TIER_FROZEN_REF_ONLY: str = "FROZEN_REF_ONLY"
@@ -1197,6 +1207,53 @@ def run_self_test() -> int:
         TIER_BLOCKED,
         file_id="1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p",
     )
+    add_tier_case("TelegramUpdateConfig.txt by name", "TelegramUpdateConfig.txt", TIER_BLOCKED)
+    add_tier_case(
+        "TelegramUpdateConfig.txt case-insensitive",
+        "telegramupdateconfig.txt",
+        TIER_BLOCKED,
+    )
+    add_tier_case(
+        "TelegramUpdateConfig by id",
+        "renamed_tg.txt",
+        TIER_BLOCKED,
+        file_id="1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4",
+    )
+
+    def _test_telegram_download_blocked() -> tuple[bool, str]:
+        nodes_to_block = (
+            DriveNode(
+                id="1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4",
+                name="TelegramUpdateConfig.txt",
+                mime_type=GDOC_MIME,
+                modified_time="2026-12-27T01:26:18.687Z",
+                size=1024,
+                drive_path="TelegramUpdateConfig.txt",
+                is_folder=False,
+                tier=TIER_BLOCKED,
+                target_siag=SIAG_CORE_WORLD,
+            ),
+            DriveNode(
+                id="fake_id_not_in_set",
+                name="TelegramUpdateConfig.txt",
+                mime_type=GDOC_MIME,
+                modified_time="2026-12-27T01:26:18.687Z",
+                size=1024,
+                drive_path="TelegramUpdateConfig.txt",
+                is_folder=False,
+                tier=TIER_ACTIVE_BETA,
+                target_siag=SIAG_CORE_WORLD,
+            ),
+        )
+        for sample_node in nodes_to_block:
+            try:
+                _assert_download_allowed(sample_node)
+                return False, f"download NOT blocked for tier={sample_node.tier} id={sample_node.id}"
+            except RuntimeError:
+                pass
+        return True, "blocked in _assert_download_allowed (tier=BLOCKED & forced ACTIVE_BETA)"
+
+    checks.append(("guard:TelegramUpdateConfig.txt download blocked", _test_telegram_download_blocked))
     add_tier_case("Preview/foo.zip", "foo.zip", TIER_BLOCKED, parent_parts=("Preview",))
     add_tier_case(
         "Preview/sub/bar mime zip",

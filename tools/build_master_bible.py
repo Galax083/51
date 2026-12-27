@@ -35,6 +35,7 @@ LEGACY_FORGE_ROOT = Path(r"C:\3DForge")
 DRIVE_MASTER_BIBLE_ID = "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
 DRIVE_AI_SYNC_BRIDGE_ID = "1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig"
 DRIVE_DISCORD_URL_ID = "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"
+DRIVE_TELEGRAM_CONFIG_ID = "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4"
 DRIVE_PREVIEW_ID = "1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB"
 DRIVE_ROOT_ID = "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X"
 
@@ -123,12 +124,28 @@ def _run_git(repo_dir: Path, args: list[str]) -> str | None:
         return None
 
 
+def _resolve_latest_git_tag(repo_dir: Path) -> str | None:
+    tags_raw = _run_git(repo_dir, ["tag", "--list"])
+    if tags_raw:
+        alpha_tags: list[tuple[tuple[int, ...], str]] = []
+        for line in tags_raw.splitlines():
+            tag = line.strip()
+            m = re.match(r"^alpha-(\d+(?:\.\d+)*)$", tag, flags=re.IGNORECASE)
+            if m:
+                key = tuple(int(part) for part in m.group(1).split("."))
+                alpha_tags.append((key, tag))
+        if alpha_tags:
+            alpha_tags.sort(key=lambda pair: pair[0])
+            return alpha_tags[-1][1]
+    return _run_git(repo_dir, ["describe", "--tags", "--abbrev=0"])
+
+
 def _collect_git_info(repo_dir: Path) -> dict[str, Any]:
     exists = repo_dir.is_dir()
     is_git = (repo_dir / ".git").exists()
     branch = _run_git(repo_dir, ["branch", "--show-current"]) if is_git else None
     short_hash = _run_git(repo_dir, ["rev-parse", "--short", "HEAD"]) if is_git else None
-    last_tag = _run_git(repo_dir, ["describe", "--tags", "--abbrev=0"]) if is_git else None
+    last_tag = _resolve_latest_git_tag(repo_dir) if is_git else None
     last_subject = _run_git(repo_dir, ["log", "-1", "--format=%s"]) if is_git else None
     origin_url = _run_git(repo_dir, ["remote", "get-url", "origin"]) if is_git else None
     status_raw = _run_git(repo_dir, ["status", "--porcelain"]) if is_git else None
@@ -153,15 +170,28 @@ def _collect_git_info(repo_dir: Path) -> dict[str, Any]:
     }
 
 
+def _compute_next_milestone(closed_milestone: str, handoff_next: str = "") -> str:
+    if handoff_next:
+        return handoff_next
+    m = re.search(r"Alpha\s+0\.(\d+)(?:\.(\d+))?", closed_milestone, flags=re.IGNORECASE)
+    if m:
+        minor = int(m.group(1))
+        patch = int(m.group(2)) if m.group(2) is not None else 0
+        if minor == 6 and patch < 5:
+            return "Alpha 0.6.5"
+        return f"Alpha 0.{minor + 1}"
+    return "Alpha 0.7"
+
+
 def _extract_milestone_from_handoff(handoff_text: str | None) -> tuple[str, str]:
-    closed = "Alpha 0.6.3"
-    next_step = "Alpha 0.6.5"
+    closed = "Alpha 0.6.6"
+    next_step = ""
     if not handoff_text:
-        return closed, next_step
+        return closed, _compute_next_milestone(closed)
     m_closed = re.search(r"\*\*Milestone:\*\*\s*`([^`]+)`", handoff_text)
     if m_closed:
         closed = m_closed.group(1).strip()
-    m_next = re.search(r"Prossimo Step.*?`(Alpha\s+0\.[0-9]+)", handoff_text, flags=re.DOTALL)
+    m_next = re.search(r"Prossimo Step.*?`(Alpha\s+0\.[0-9]+(?:\.[0-9]+)?)", handoff_text, flags=re.DOTALL)
     if m_next:
         next_step = m_next.group(1).strip()
     return closed, next_step
@@ -218,6 +248,45 @@ def _parse_drive_manifest(manifest: Any | None) -> dict[str, Any]:
     }
 
 
+def _split_md_row(line: str) -> list[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|") and not stripped.endswith("\\|"):
+        stripped = stripped[:-1]
+    cells: list[str] = []
+    buf: list[str] = []
+    i = 0
+    length = len(stripped)
+    while i < length:
+        ch = stripped[i]
+        if ch == "\\" and i + 1 < length and stripped[i + 1] == "|":
+            buf.append("|")
+            i += 2
+            continue
+        if ch == "|":
+            cells.append("".join(buf).strip())
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    cells.append("".join(buf).strip())
+    return cells
+
+
+def _clean_md_cell(val: str) -> str:
+    cleaned = val.strip()
+    if len(cleaned) >= 2 and cleaned.startswith("`") and cleaned.endswith("`"):
+        cleaned = cleaned[1:-1].strip()
+    return cleaned.replace("`", "").replace("|", "/").strip()
+
+
+def _is_md_separator_row(line: str) -> bool:
+    inner = line.strip().strip("|").replace(" ", "")
+    return bool(inner) and set(inner) <= {"-", ":", "|"}
+
+
 def _parse_delta_queue(text: str | None) -> dict[str, Any]:
     if not text:
         return {
@@ -228,28 +297,48 @@ def _parse_delta_queue(text: str | None) -> dict[str, Any]:
         }
     entries: list[dict[str, str]] = []
     target_counts: Counter[str] = Counter()
+    col_map: dict[str, int] | None = None
+
     for line in text.splitlines():
         stripped = line.strip()
-        if not stripped.startswith("|") or set(stripped.replace("|", "").strip()) <= {"-", ":"}:
+        if stripped.startswith("#"):
+            col_map = None
             continue
-        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if not stripped.startswith("|") or _is_md_separator_row(stripped):
+            continue
+        cells = _split_md_row(stripped)
         if len(cells) < 2:
             continue
-        joined_low = " ".join(cells).lower()
-        if "target" in joined_low and ("siag" in joined_low or "voce" in joined_low or "item" in joined_low):
+        norm_headers = [_clean_md_cell(c).lower() for c in cells]
+
+        # Riconosce la tabella dettagliata: | Delta | Tier | Target SIAG | Tipo | Drive Path | ... | Sync Status | ... |
+        if "delta" in norm_headers and "target siag" in norm_headers and "drive path" in norm_headers:
+            col_map = {h: idx for idx, h in enumerate(norm_headers)}
             continue
-        target = "n/d"
-        for cell in cells:
-            m = re.search(r"(SIAG-[A-Za-z0-9\-]+|SLIAG-[A-Za-z0-9\-]+|C:\\SLA)", cell)
-            if m:
-                target = m.group(1)
-                break
+
+        # Salta la tabella di riepilogo "## Ripartizione Target SIAG" e altre tabelle non dettagliate.
+        if col_map is None:
+            continue
+
+        def _get_col(name: str, fallback: str = "") -> str:
+            idx = col_map.get(name) if col_map is not None else None
+            if idx is not None and idx < len(cells):
+                return _clean_md_cell(cells[idx])
+            return fallback
+
+        delta_val = _get_col("delta")
+        target = _get_col("target siag") or "n/d"
+        drive_path = _get_col("drive path")
+        sync_status = _get_col("sync status")
+        if not drive_path and not delta_val:
+            continue
+        status_label = f"{delta_val} ({sync_status})" if sync_status else (delta_val or "OPEN")
         target_counts[target] += 1
         entries.append(
             {
-                "item": cells[0][:72],
+                "item": drive_path[:72] if drive_path else delta_val[:72],
                 "target_siag": target,
-                "status": cells[-1][:36] if len(cells) >= 3 else "OPEN",
+                "status": status_label[:36],
             }
         )
     return {
@@ -386,7 +475,7 @@ def collect_snapshot() -> dict[str, Any]:
     studio_root, studio_repos = _collect_studio_repos(studio_repos_json)
 
     closed_milestone, handoff_next = _extract_milestone_from_handoff(handoff_text)
-    target_next_milestone = "Alpha 0.6.5"
+    target_next_milestone = _compute_next_milestone(closed_milestone, handoff_next)
 
     source_presence = {
         "docs/HANDOFF.md": handoff_text is not None,
@@ -422,9 +511,9 @@ def collect_snapshot() -> dict[str, Any]:
     autoloads = _extract_autoload_names(arch_text)
 
     conflicts: list[str] = []
-    if handoff_next != target_next_milestone:
+    if handoff_next and handoff_next != target_next_milestone:
         conflicts.append(
-            f"Allineamento milestone: `docs/HANDOFF.md` cita `{handoff_next}` mentre la pianificazione Master Bible punta a `{target_next_milestone}` (Armi Separate Livello 2)."
+            f"Allineamento milestone: `docs/HANDOFF.md` cita `{handoff_next}` mentre la pianificazione Master Bible punta a `{target_next_milestone}`."
         )
     if not source_presence["docs/drive_manifest.json"]:
         conflicts.append("File `docs/drive_manifest.json` non ancora generato su disco (conteggi Tier in fallback).")
@@ -468,6 +557,10 @@ def collect_snapshot() -> dict[str, Any]:
                 "root_id": DRIVE_ROOT_ID,
                 "preview_id": DRIVE_PREVIEW_ID,
                 "runtime_secret_id": DRIVE_DISCORD_URL_ID,
+                "runtime_secret_ids": {
+                    "UrlDiscordUpdate.txt": DRIVE_DISCORD_URL_ID,
+                    "TelegramUpdateConfig.txt": DRIVE_TELEGRAM_CONFIG_ID,
+                },
                 "write_exceptions": {
                     "AI_SYNC_BRIDGE": DRIVE_AI_SYNC_BRIDGE_ID,
                     "SLA_MASTER_BIBLE": DRIVE_MASTER_BIBLE_ID,
@@ -575,7 +668,12 @@ def render_markdown(snap: dict[str, Any]) -> str:
     a(f"| **Ultimo Build** | `{snap['generated_at']}` |")
     a(f"| **Engine Target** | `{proj['engine']}` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |")
     a(f"| **Milestone Chiusa** | `{proj['closed_milestone']}` (ultimo tag: `{sla_git['last_tag']}`) |")
-    a(f"| **Prossima Milestone** | **`{proj['next_milestone']}`** — Armi Separate Livello 2 |")
+    next_focus_label = (
+        "Armi Separate Livello 2"
+        if proj["next_milestone"] == "Alpha 0.6.5"
+        else "Prossima milestone principale"
+    )
+    a(f"| **Prossima Milestone** | **`{proj['next_milestone']}`** — {next_focus_label} |")
     a(f"| **HEAD `C:\\SLA`** | `{sla_git['commit']}` (`{sla_git['branch']}` · `{sla_git['status']}`) |")
     a(f"| **Moduli SIAG Attivi** | `{siag['repo_count']}/5` in `{siag['studio_root']}` |")
     a(f"| **Stato `C:\\3DForge`** | `{legacy['commit']}` — **{legacy['status']}** |")
@@ -614,7 +712,7 @@ def render_markdown(snap: dict[str, Any]) -> str:
     a(f"- **Modalità Default:** `readonly` esclusivo su Root `{DRIVE_ROOT_ID}` e coda `Preview/` (`{DRIVE_PREVIEW_ID}`).")
     a(f"- **Eccezione Scritta #1 — `AI_SYNC_BRIDGE`:** ID `{DRIVE_AI_SYNC_BRIDGE_ID}` (ponte sync operativo Gemini ↔ Antigravity).")
     a(f"- **Eccezione Scritta #2 — `SLA_MASTER_BIBLE`:** ID `{DRIVE_MASTER_BIBLE_ID}` (aggiornato da `build_master_bible.py --sync-drive`).")
-    a(f"- **Segreto Runtime:** `UrlDiscordUpdate.txt` (`{DRIVE_DISCORD_URL_ID}`) scaricato solo in file temporaneo ed eliminato subito dopo l'invio.")
+    a(f"- **Segreti Runtime Temporanei:** `UrlDiscordUpdate.txt` (`{DRIVE_DISCORD_URL_ID}`) e `TelegramUpdateConfig.txt` (`{DRIVE_TELEGRAM_CONFIG_ID}`) — entrambi `BLOCKED` nel mirror, letti solo in file temporaneo rimosso in `finally` e mai loggati.")
     a("- **Vietato Caricare:** mai pushare codice, `.zip`, `HANDOFF.md`, `AGENT_RULES.md` o build su Google Drive.")
     a("")
     a("### 1.5 Policy Git & Release")
@@ -890,11 +988,17 @@ def render_markdown(snap: dict[str, Any]) -> str:
     for gap in delta["qa_gaps"]:
         a(f"- **[GAP QA]** {gap}")
     a("")
-    a(f"### 5.5 Prossima Milestone — `{delta['next_milestone']}` (Armi Separate Livello 2)")
-    a("- **Obiettivo:** integrare runtime e dati per le armi separate Livello 2 (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`) tramite `SIAG-3D-Asset-Forge` e `tools/import_studio_bundle.py`.")
-    a("- **Destinazioni Attese:** `res://assets/studio_3d/weapons/` + `res://data/studio_overrides/weapons_catalog.json` + aggancio automatico sui 5 socket standard.")
+    a(f"### 5.5 Prossima Milestone — `{delta['next_milestone']}` ({next_focus_label})")
+    if delta["next_milestone"] == "Alpha 0.6.5":
+        a("- **Obiettivo:** integrare runtime e dati per le armi separate Livello 2 (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`) tramite `SIAG-3D-Asset-Forge` e `tools/import_studio_bundle.py`.")
+        a("- **Destinazioni Attese:** `res://assets/studio_3d/weapons/` + `res://data/studio_overrides/weapons_catalog.json` + aggancio automatico sui 5 socket standard.")
+    else:
+        wcat = creative["weapons_catalog_override"]
+        w_state = f"integrato (`{wcat['count']}` armi)" if wcat["present"] else "in attesa import"
+        a(f"- **Obiettivo:** avviare il ciclo **`{delta['next_milestone']}`** sul core stabilizzato post-`{proj['closed_milestone']}` (catalogo armi Livello 2: {w_state}).")
+        a("- **Priorità Pipeline:** nuovi asset `.glb` PBR/ORM da `SIAG-3D-Asset-Forge`, bundle dati SIAG via `tools/import_studio_bundle.py` e audit `SIAG-Scene-Analyzer`.")
     a("- **Gate QA Chiusura:** `verify_project.tscn` (0 orfani, 0 errori), `LiveQaRunner` (`gameplay`, `ui` `1080p`/`1200p`, `scene-capture`), `release_sync.py --master-bible`.")
-    a("- **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica socket/weapon; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).")
+    a("- **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica GDScript/Python; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).")
     a("")
 
     return "\n".join(lines).rstrip() + "\n"

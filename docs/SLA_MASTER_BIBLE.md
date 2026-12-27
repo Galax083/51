@@ -5,11 +5,11 @@
 
 | Campo | Valore Corrente |
 | :--- | :--- |
-| **Ultimo Build** | `2026-12-27T01:29:54Z` |
+| **Ultimo Build** | `2026-12-27T01:56:07Z` |
 | **Engine Target** | `Godot 4.8 Forward+` (`1280x720`, `Y-Up`, `-Z Forward`, `1u = 1m`) |
-| **Milestone Chiusa** | `Alpha 0.6.5` (ultimo tag: `alpha-0.6`) |
-| **Prossima Milestone** | **`Alpha 0.6.5`** — Armi Separate Livello 2 |
-| **HEAD `C:\SLA`** | `1cb7e07` (`main` · `DIRTY`) |
+| **Milestone Chiusa** | `Alpha 0.6.6` (ultimo tag: `alpha-0.6.5`) |
+| **Prossima Milestone** | **`Alpha 0.7`** — Prossima milestone principale |
+| **HEAD `C:\SLA`** | `081285b` (`main` · `DIRTY`) |
 | **Moduli SIAG Attivi** | `5/5` in `C:\SLA_Studio` |
 | **Stato `C:\3DForge`** | `d32d475` — **DEPRECATED (freeze / read-only fallback)** |
 | **Google Drive Sync ID** | `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (`SLA_MASTER_BIBLE`) |
@@ -45,7 +45,7 @@
 - **Modalità Default:** `readonly` esclusivo su Root `1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X` e coda `Preview/` (`1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB`).
 - **Eccezione Scritta #1 — `AI_SYNC_BRIDGE`:** ID `1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig` (ponte sync operativo Gemini ↔ Antigravity).
 - **Eccezione Scritta #2 — `SLA_MASTER_BIBLE`:** ID `1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30` (aggiornato da `build_master_bible.py --sync-drive`).
-- **Segreto Runtime:** `UrlDiscordUpdate.txt` (`1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p`) scaricato solo in file temporaneo ed eliminato subito dopo l'invio.
+- **Segreti Runtime Temporanei:** `UrlDiscordUpdate.txt` (`1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p`) e `TelegramUpdateConfig.txt` (`1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4`) — entrambi `BLOCKED` nel mirror, letti solo in file temporaneo rimosso in `finally` e mai loggati.
 - **Vietato Caricare:** mai pushare codice, `.zip`, `HANDOFF.md`, `AGENT_RULES.md` o build su Google Drive.
 
 ### 1.5 Policy Git & Release
@@ -127,8 +127,8 @@
 ### 3.1 Stack, Coordinate & Repository
 - **Engine:** `Godot 4.8 (Forward Plus, PBR)` · risoluzione base `1280x720` (`canvas_items`, aspect `expand`).
 - **Coordinate:** `Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)`.
-- **Git `C:\SLA`:** commit `1cb7e07` · branch `main` · tag `alpha-0.6` · stato `DIRTY`.
-- **Ultimo Commit:** `feat(studio-bridge,docs): Alpha 0.6.4 Drive Full Mirror, SLA_MASTER_BIBLE, SIAG-Visual-Physics-S`.
+- **Git `C:\SLA`:** commit `081285b` · branch `main` · tag `alpha-0.6.5` · stato `DIRTY`.
+- **Ultimo Commit:** `feat(weapons,debug): Alpha 0.6.5 Level 2 separated weapons, SLA Debug Suite and Drive root Maste`.
 
 ### 3.2 Architettura Core & Autoload
 - **Scene Chiave:** `SlugBunkerHub.tscn`, `tournament_arena.tscn`, `TopSecretBunkerFile.tscn`, `DiegeticVideoMonitor.tscn`, `IdMeTerminalOverlay.tscn`.
@@ -234,22 +234,22 @@
 | `LEGACY_ARCHIVE` | `14` |
 
 ### 5.2 Riepilogo `DELTA_QUEUE.md` & Target SIAG
-- **Stato:** presente (`177` righe estratte).
-- **Distribuzione Target SIAG:** `n/d`: `177`.
+- **Stato:** presente (`175` righe estratte).
+- **Distribuzione Target SIAG:** `3D-Asset-Forge`: `105`, `Core-World`: `70`.
 | Voce Delta | Target SIAG | Stato |
 | :--- | :--- | :--- |
-| :--- | `n/d` | `OPEN` |
-| `3D-Asset-Forge` | `n/d` | `OPEN` |
-| `Core-World` | `n/d` | `OPEN` |
-| :--- | `n/d` | `:---` |
-| `MODIFIED` | `n/d` | ``1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVos` |
-| `REMOVED` | `n/d` | ``1Lr2F3Z26Q-GMa_RfYEGlWBIY1Y1MQsAU`` |
-| `REMOVED` | `n/d` | ``1KRdSAI4ysYnd4JSs3gCJhb2u_lg0iohb`` |
-| `REMOVED` | `n/d` | ``1euJVD85m2If0MFdZ3ubMYNMkfo5UWd8I`` |
-| `REMOVED` | `n/d` | ``12k9t-Vbc7VJJthEPVHPBw_epamqKca07`` |
-| `REMOVED` | `n/d` | ``148_-udvdfq8Gv3ZWIEMexOk856GL134LXZ` |
-| `UNCHANGED` | `n/d` | ``1JOmFJOutx8kujaApcLeMVcGBcJ-jfNnD`` |
-| `UNCHANGED` | `n/d` | ``12K8-gyd63Hb8pOQSIZHmgNN2OLKdHl3BGr` |
+| SLA_MASTER_BIBLE | `Core-World` | `NEW (METADATA_ONLY)` |
+| TelegramUpdateConfig.txt | `Core-World` | `NEW (SKIPPED_BLOCKED)` |
+| AI_SYNC_BRIDGE.md | `Core-World` | `MODIFIED (METADATA_ONLY)` |
+| 📋 Info & Panoramica Generale | `Core-World` | `MODIFIED (METADATA_ONLY)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/08 Se la Sals ~l’alchimis | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/09 KrChipo [database] | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/10 Fireman ~Il fuochista  | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
+| ~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas | `3D-Asset-Forge` | `REMOVED (REMOVED_REMOTE)` |
+| 01 ~Nuovo Mondo | `Core-World` | `UNCHANGED (FOLDER)` |
+| 01 ~Nuovo Mondo/📋 Info & Panoramica (Nuovo Mondo) | `Core-World` | `UNCHANGED (SKIPPED_FROZEN)` |
+| 02 Story Mode | `Core-World` | `UNCHANGED (FOLDER)` |
 
 ### 5.3 Stato Fonti Locali Indicizzate
 | Sorgente | Presente | Note |
@@ -267,13 +267,13 @@
 | `data/studio_overrides/weapons_catalog.json` | `SI` | attiva |
 
 ### 5.4 Conflitti / Gap Aperti
-- **[CONFLITTO/STATO]** Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.7` mentre la pianificazione Master Bible punta a `Alpha 0.6.5` (Armi Separate Livello 2).
+- Nessun conflitto strutturale rilevato sui file presenti.
 - **[GAP QA]** Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - **[GAP QA]** Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).
 - **[GAP QA]** Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa.
 
-### 5.5 Prossima Milestone — `Alpha 0.6.5` (Armi Separate Livello 2)
-- **Obiettivo:** integrare runtime e dati per le armi separate Livello 2 (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`) tramite `SIAG-3D-Asset-Forge` e `tools/import_studio_bundle.py`.
-- **Destinazioni Attese:** `res://assets/studio_3d/weapons/` + `res://data/studio_overrides/weapons_catalog.json` + aggancio automatico sui 5 socket standard.
+### 5.5 Prossima Milestone — `Alpha 0.7` (Prossima milestone principale)
+- **Obiettivo:** avviare il ciclo **`Alpha 0.7`** sul core stabilizzato post-`Alpha 0.6.6` (catalogo armi Livello 2: integrato (`3` armi)).
+- **Priorità Pipeline:** nuovi asset `.glb` PBR/ORM da `SIAG-3D-Asset-Forge`, bundle dati SIAG via `tools/import_studio_bundle.py` e audit `SIAG-Scene-Analyzer`.
 - **Gate QA Chiusura:** `verify_project.tscn` (0 orfani, 0 errori), `LiveQaRunner` (`gameplay`, `ui` `1080p`/`1200p`, `scene-capture`), `release_sync.py --master-bible`.
-- **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica socket/weapon; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).
+- **Delega Consigliata:** `[NEON + SUBAGENTI]` (`godot-coder` → `Gemini Helium (High)` per logica GDScript/Python; `godot-fast` → `Gemini Helium (Low)` per sidecar/JSON).

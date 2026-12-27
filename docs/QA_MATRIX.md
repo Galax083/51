@@ -1,6 +1,6 @@
 # QA_MATRIX — The Slaughter~out!? (`Galax083/51`)
 
-Matrice di verifica automatizzata e regressioni per **Alpha 0.6.5** (`Godot 4.8`, renderer `Forward+`).
+Matrice di verifica automatizzata e regressioni per **Alpha 0.6.6** (`Godot 4.8`, renderer `Forward+`).
 
 ---
 
@@ -120,7 +120,15 @@ Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
 
 ---
 
-## 11. Gap Noti per `Alpha 0.7+`
+## 11. Copertura `Alpha 0.6.6`
+
+- **`tools/drive_sync_analyzer.py --self-test`:** include verifica dedicata di classificazione `BLOCKED` su `TelegramUpdateConfig.txt` (mai scaricato/mirrorato).
+- **`tools/build_master_bible.py --check --sync-drive`:** compilazione pulita della `SLA_MASTER_BIBLE` con prossima milestone dinamica verso `Alpha 0.7`, ordinamento semver tag Git `alpha-*`, parsing pulito tabella `DELTA_QUEUE.md` (Sez. 5.2) e `TelegramUpdateConfig.txt` in Sez. 1.4.
+- **`tools/release_sync.py`:** collaudo notifiche Discord + Telegram su topic (`--telegram` e `--all`), lettura runtime temporanea di `TelegramUpdateConfig.txt` rimossa in `finally`, token mai loggato e gestione limite 4096 caratteri.
+
+---
+
+## 12. Gap Noti per `Alpha 0.7+`
 
 - Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).

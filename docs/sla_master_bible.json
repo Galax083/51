@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T01:29:54Z",
+  "generated_at": "2026-12-27T01:56:07Z",
   "project": {
     "name": "The Slaughter~out!?",
     "repo": "Galax083/51",
     "engine": "Godot 4.8 Forward+",
-    "closed_milestone": "Alpha 0.6.5",
-    "next_milestone": "Alpha 0.6.5",
+    "closed_milestone": "Alpha 0.6.6",
+    "next_milestone": "Alpha 0.7",
     "handoff_next_milestone": "Alpha 0.7",
     "sla_git": {
       "path": "C:\\SLA",
       "exists": true,
       "is_git": true,
       "branch": "main",
-      "commit": "1cb7e07",
-      "last_tag": "alpha-0.6",
-      "last_subject": "feat(studio-bridge,docs): Alpha 0.6.4 Drive Full Mirror, SLA_MASTER_BIBLE, SIAG-Visual-Physics-Studio migration and SIAG-First customizations",
+      "commit": "081285b",
+      "last_tag": "alpha-0.6.5",
+      "last_subject": "feat(weapons,debug): Alpha 0.6.5 Level 2 separated weapons, SLA Debug Suite and Drive root Master Bible sync",
       "origin_url": "https://github.com/Galax083/51.git",
       "status": "DIRTY"
     },
@@ -55,6 +55,10 @@
       "root_id": "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X",
       "preview_id": "1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB",
       "runtime_secret_id": "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p",
+      "runtime_secret_ids": {
+        "UrlDiscordUpdate.txt": "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p",
+        "TelegramUpdateConfig.txt": "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4"
+      },
       "write_exceptions": {
         "AI_SYNC_BRIDGE": "1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig",
         "SLA_MASTER_BIBLE": "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
@@ -606,110 +610,111 @@
       "present": true,
       "entries": [
         {
-          "item": ":---",
-          "target_siag": "n/d",
-          "status": "OPEN"
+          "item": "SLA_MASTER_BIBLE",
+          "target_siag": "Core-World",
+          "status": "NEW (METADATA_ONLY)"
         },
         {
-          "item": "`3D-Asset-Forge`",
-          "target_siag": "n/d",
-          "status": "OPEN"
+          "item": "TelegramUpdateConfig.txt",
+          "target_siag": "Core-World",
+          "status": "NEW (SKIPPED_BLOCKED)"
         },
         {
-          "item": "`Core-World`",
-          "target_siag": "n/d",
-          "status": "OPEN"
+          "item": "AI_SYNC_BRIDGE.md",
+          "target_siag": "Core-World",
+          "status": "MODIFIED (METADATA_ONLY)"
         },
         {
-          "item": ":---",
-          "target_siag": "n/d",
-          "status": ":---"
+          "item": "📋 Info & Panoramica Generale",
+          "target_siag": "Core-World",
+          "status": "MODIFIED (METADATA_ONLY)"
         },
         {
-          "item": "`MODIFIED`",
-          "target_siag": "n/d",
-          "status": "`1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVos"
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/08 Se la Sals ~l’alchimis",
+          "target_siag": "3D-Asset-Forge",
+          "status": "REMOVED (REMOVED_REMOTE)"
         },
         {
-          "item": "`REMOVED`",
-          "target_siag": "n/d",
-          "status": "`1Lr2F3Z26Q-GMa_RfYEGlWBIY1Y1MQsAU`"
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/09 KrChipo [database]",
+          "target_siag": "3D-Asset-Forge",
+          "status": "REMOVED (REMOVED_REMOTE)"
         },
         {
-          "item": "`REMOVED`",
-          "target_siag": "n/d",
-          "status": "`1KRdSAI4ysYnd4JSs3gCJhb2u_lg0iohb`"
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/10 Fireman ~Il fuochista ",
+          "target_siag": "3D-Asset-Forge",
+          "status": "REMOVED (REMOVED_REMOTE)"
         },
         {
-          "item": "`REMOVED`",
-          "target_siag": "n/d",
-          "status": "`1euJVD85m2If0MFdZ3ubMYNMkfo5UWd8I`"
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas",
+          "target_siag": "3D-Asset-Forge",
+          "status": "REMOVED (REMOVED_REMOTE)"
         },
         {
-          "item": "`REMOVED`",
-          "target_siag": "n/d",
-          "status": "`12k9t-Vbc7VJJthEPVHPBw_epamqKca07`"
+          "item": "~ TOP SECRET BUNKER FILE (database personaggi)/~Mokujin Infetto [databas",
+          "target_siag": "3D-Asset-Forge",
+          "status": "REMOVED (REMOVED_REMOTE)"
         },
         {
-          "item": "`REMOVED`",
-          "target_siag": "n/d",
-          "status": "`148_-udvdfq8Gv3ZWIEMexOk856GL134LXZ"
+          "item": "01 ~Nuovo Mondo",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (FOLDER)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1JOmFJOutx8kujaApcLeMVcGBcJ-jfNnD`"
+          "item": "01 ~Nuovo Mondo/📋 Info & Panoramica (Nuovo Mondo)",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (SKIPPED_FROZEN)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`12K8-gyd63Hb8pOQSIZHmgNN2OLKdHl3BGr"
+          "item": "02 Story Mode",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (FOLDER)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1Y1_0HGzfomzRVw4iPIg6ILyCEEDnaZxg`"
+          "item": "02 Story Mode/📋 Info & Panoramica (Storymode)",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (SKIPPED_FROZEN)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`12uDSiiBZeEFWTcAbsxECGEu3k0bwJXoMb_"
+          "item": "03 Antico Torneo ShadowSlug",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (FOLDER)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1zj59pmDeSywWSEDIMzk3ygUZYxIWxlBJ`"
+          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (FOLDER)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1WwytS9eWttQeCvw-fAz3nRCA2RGCN8KK`"
+          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219143439.jpg",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (METADATA_ONLY)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1QgQ7EZgm4vsNfTrtrW62v2Bcc9eREf9E`"
+          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219395260.jpg",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (METADATA_ONLY)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1KDGI8O3sEU0zS-pllS4MveTMwvMi1dxu`"
+          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219546076.jpg",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (METADATA_ONLY)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`1ulm7k7rKSJ2YerJy4gmJb90gkKGJahSK`"
+          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219703469.jpg",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (METADATA_ONLY)"
         },
         {
-          "item": "`UNCHANGED`",
-          "target_siag": "n/d",
-          "status": "`11rQVHSDGd4jEUkv_2v2DXzc-lpLwbfNI`"
+          "item": "03 Antico Torneo ShadowSlug/01 Scontro Diretto: 1 Vs 1/1798219870773.jpg",
+          "target_siag": "Core-World",
+          "status": "UNCHANGED (METADATA_ONLY)"
         }
       ],
       "target_counts": {
-        "n/d": 177
+        "3D-Asset-Forge": 105,
+        "Core-World": 70
       },
-      "total_rows": 177,
+      "total_rows": 175,
       "note": "Estratto da tmp/drive_mirror/DELTA_QUEUE.md."
     },
     "knowledge_audit": {
@@ -724,14 +729,12 @@
       ],
       "line_count": 53
     },
-    "open_conflicts": [
-      "Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.7` mentre la pianificazione Master Bible punta a `Alpha 0.6.5` (Armi Separate Livello 2)."
-    ],
+    "open_conflicts": [],
     "qa_gaps": [
       "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
       "Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).",
       "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
     ],
-    "next_milestone": "Alpha 0.6.5"
+    "next_milestone": "Alpha 0.7"
   }
 }
