@@ -13,3 +13,14 @@
   - Personaggi (`character`/`creature`): 1 solo `SkinnedMesh` multi-gruppo, 1 sola `Skin`, `colliderMode: "none"`.
 - **Staging:** usa `_drive_import/` (ignorato da Git e con `.gdignore`) e `assets/generated/_smoke_test/` (ignorato da Git).
 - **Regola Git:** commit **sempre separati** tra `C:\SLA`, `C:\3DForge` (read-only) e i 5 repo in `C:\SLA_Studio\`.
+
+## Principio SIAG-First & Master Bible (`Alpha 0.6.4`)
+- **Fonte canonica unica:** `docs/SLA_MASTER_BIBLE.md` (e `docs/sla_master_bible.json`).
+- **SIAG-First:** prima di produrre a mano asset 3D, armi, VFX/shader, bilanciamenti, audio o audit visivi, progettare il flusso tramite il modulo SIAG competente (`C:\SLA_Studio\`, `tmp/studio_inbox/` → `tools/import_studio_bundle.py`).
+- **Preflight doppio a ogni sessione:** `python tools/drive_sync_analyzer.py --check` + `python tools/studio_sync.py --sync --check-contracts`.
+
+## Delega Subagenti (`Galax083/51`)
+- Tieni **Neon (Medium/High)** fisso nella chat principale come direttore d'orchestra (no `Orchestrator`).
+- Delega GDScript/Python al subagente `godot-coder` (`Gemini Helium (High)`).
+- Delega file dati, scene, docs e piccoli tweak a `godot-fast` (`Gemini Helium (Low)`).
+- Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).

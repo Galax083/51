@@ -793,7 +793,7 @@ def check_contracts(
                 )
             else:
                 report["issues"].append(
-                    f"Rilevati export 3D vietati (esclusiva 3DForge): {', '.join(found_pats)}."
+                    f"Rilevati export 3D vietati (esclusiva SIAG-3D-Asset-Forge): {', '.join(found_pats)}."
                 )
 
         if report["issues"]:

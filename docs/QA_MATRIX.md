@@ -1,6 +1,6 @@
 # QA_MATRIX — The Slaughter~out!? (`Galax083/51`)
 
-Matrice di verifica automatizzata e regressioni per **Alpha 0.6.3** (`Godot 4.8`, renderer `Forward+`).
+Matrice di verifica automatizzata e regressioni per **Alpha 0.6.4** (`Godot 4.8`, renderer `Forward+`).
 
 ---
 
@@ -92,7 +92,20 @@ Runner: `tools/run_live_qa.py` + `scripts/tools/LiveQaRunner.gd`.
 
 ---
 
-## 9. Gap Noti per `Alpha 0.7+`
+## 9. Copertura `Alpha 0.6.4`
+
+- **`tools/studio_sync.py --sync --check-contracts`:** `5/5 [OK]`, `5/5 CLEAN` (`SIAG-Visual-Physics-Studio` migrato su `Galax083`).
+- **`tools/import_studio_bundle.py --self-test`:** `23/23 PASS`.
+- **`tools/drive_sync_analyzer.py --self-test`:** `43/43 PASS`.
+- **`tools/drive_sync_analyzer.py --full-sync`:** `173` voci, `0` errori, `0` file `BLOCKED` scaricati.
+- **`tools/drive_sync_analyzer.py --check`:** `EXIT 0` (`0` delta).
+- **`tools/build_master_bible.py --check`:** `279` righe, `5/5` sezioni, `5/5` repo SIAG.
+- **Godot 4.8 Headless:** `--check-only`, `--quit`, `verify_project.tscn` (`0` errori / `0` orfani).
+- **Live QA Vulkan Forward+:** `--suite full` `1280x720` **PASS**.
+
+---
+
+## 10. Gap Noti per `Alpha 0.7+`
 
 - Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).
 - Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).

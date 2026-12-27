@@ -1,0 +1,733 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-27T00:39:25Z",
+  "project": {
+    "name": "The Slaughter~out!?",
+    "repo": "Galax083/51",
+    "engine": "Godot 4.8 Forward+",
+    "closed_milestone": "Alpha 0.6.4",
+    "next_milestone": "Alpha 0.6.5",
+    "handoff_next_milestone": "Alpha 0.6",
+    "sla_git": {
+      "path": "C:\\SLA",
+      "exists": true,
+      "is_git": true,
+      "branch": "main",
+      "commit": "221f902",
+      "last_tag": "alpha-0.6",
+      "last_subject": "feat(studio-bridge,media): Alpha 0.6.3 3D pipeline pivot (SIAG-3D-Asset-Forge), Visual Reference Bible and DiegeticVideoMonitor",
+      "origin_url": "https://github.com/Galax083/51.git",
+      "status": "DIRTY"
+    },
+    "legacy_3dforge": {
+      "path": "C:\\3DForge",
+      "commit": "d32d475",
+      "branch": "main",
+      "status": "DEPRECATED (freeze / read-only fallback)"
+    }
+  },
+  "source_presence": {
+    "docs/HANDOFF.md": true,
+    "docs/ARCHITECTURE.md": true,
+    "docs/ASSET_CATALOG.md": true,
+    "docs/QA_MATRIX.md": true,
+    "docs/VISUAL_REFERENCE_BIBLE.md": true,
+    "docs/visual_reference_bible.json": true,
+    "docs/drive_manifest.json": true,
+    "docs/DRIVE_KNOWLEDGE_AUDIT.md": true,
+    "tmp/drive_mirror/DELTA_QUEUE.md": true,
+    "tools/studio_repos.json": true,
+    "data/studio_overrides/weapons_catalog.json": false
+  },
+  "canon_policies": {
+    "pipeline_3d": "SIAG-3D-Asset-Forge (unico autorizzato a .glb/PBR/ORM)",
+    "legacy_3dforge": "DEPRECATED (freeze / read-only fallback)",
+    "forbidden_pipelines": [
+      "Blender legacy",
+      "build_characters_blender.py",
+      "SlagBlender3D",
+      "script .glb artigianali"
+    ],
+    "import_tool": "tools/import_studio_bundle.py",
+    "delegation_model": "Neon fisso in chat principale + godot-coder (High) / godot-fast (Low)",
+    "drive_policy": {
+      "mode": "readonly",
+      "root_id": "1ApyJP411PjAWKtHFEGKgENs2eO-7Kq3X",
+      "preview_id": "1MYJoonKDDkw5tc82h2oKmej0uV6TZWLB",
+      "runtime_secret_id": "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p",
+      "write_exceptions": {
+        "AI_SYNC_BRIDGE": "1YPnG6PtZA_I4mgEH1rcLO7bv5A1e37wVosUP529Xfig",
+        "SLA_MASTER_BIBLE": "1ld0j6fKRGQrjnEI2qm6i21x_a5vtg8Z_DWG8_IbYZ30"
+      }
+    },
+    "git_release_policy": "Commit sempre separati tra C:\\SLA, C:\\3DForge (read-only) e i 5 repo C:\\SLA_Studio\\; release tramite tools/release_sync.py."
+  },
+  "creative_bible": {
+    "roster_count": 7,
+    "moves_total": 105,
+    "moves_per_fighter": 15,
+    "arenas_count": 10,
+    "arenas": [
+      "parcheggio_slug",
+      "sala_attesa",
+      "owl_cave_arena",
+      "ny_piazza_centrale",
+      "ny_madonnina",
+      "silence_forest",
+      "ny_cimitero",
+      "arena_08_slot",
+      "arena_09_slot",
+      "arena_10_slot"
+    ],
+    "accessories_count": 21,
+    "style_3d": {
+      "label": "Low/Mid-Poly PS1-PS2 Streetwear",
+      "tris_target_range": [
+        300,
+        1400
+      ],
+      "texture_resolution": [
+        "128x128",
+        "256x256"
+      ],
+      "texture_filtering": "crisp/pixel-aligned",
+      "normal_map_convention": "OpenGL +Y",
+      "orm_packing": {
+        "R": "AO",
+        "G": "Roughness",
+        "B": "Metallic"
+      },
+      "proportions": "compact head ~1:4 body",
+      "rig": "segmented",
+      "standard_sockets": [
+        "Socket_Hand_R",
+        "Socket_Hand_L",
+        "Socket_Back",
+        "Socket_Hip_R",
+        "Socket_Hip_L"
+      ],
+      "weapons_policy": "never fused into character mesh; always separate Level 2 assets attached via sockets"
+    },
+    "environment_themes": [
+      "Dreamcore / Twin Peaks",
+      "Bureau Dossier CLASSIFIED",
+      "CRT Phosphor Terminal / Dark Glass Industrial"
+    ],
+    "palette_hex": {
+      "ui_crt": {
+        "bg": "#09140E",
+        "phosphor_primary": "#39FF14",
+        "phosphor_soft": "#5CE65C",
+        "accent_cyan": "#2EC4E6"
+      },
+      "bureau_dossier": {
+        "manila_folder": "#D9C59A",
+        "dossier_paper": "#EFE7D3",
+        "stamp_red": "#B82525",
+        "post_it": "#F5E663"
+      },
+      "dreamcore_bunker": {
+        "concrete_moss": "#1A2E25",
+        "velvet_burgundy": "#4A1A1A",
+        "hazard_yellow": "#D4A72C",
+        "hazard_black": "#141414"
+      },
+      "streetwear_accents": {
+        "orange_visor": "#FF6A00",
+        "cargo_orange": "#E85D04",
+        "wheat_gold": "#D9A441",
+        "silver_chain": "#C8CDD4",
+        "blood_red": "#FF1E1E",
+        "bone_white": "#EAE6DF",
+        "demon_red": "#FF2424",
+        "royal_blue": "#2648A8"
+      }
+    },
+    "fighters": [
+      {
+        "id": "nastysean",
+        "name": "01 Nastysean",
+        "dossier_code": "15120031570",
+        "silhouette": "compact streetwear brawler with backward snapback, oversized tee, cargo pants, chunky sneakers",
+        "streetwear": "white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange flames/laces",
+        "palette_hex": [
+          "#FF6A00",
+          "#E85D04",
+          "#EAEAEA",
+          "#D9A441",
+          "#C8CDD4",
+          "#141414"
+        ],
+        "accessories": [
+          "backward black snapback with orange visor (#FF6A00) and white graffiti tag",
+          "spiky black hair",
+          "blank white eyes",
+          "smile with wheat stalk (#D9A441)",
+          "silver Cuban chain and bracelet (#C8CDD4)"
+        ],
+        "separated_weapon_spec": null
+      },
+      {
+        "id": "sonny_sawjer",
+        "name": "02 Sonny Sawjer",
+        "dossier_code": "17120031570",
+        "silhouette": "alter-ego of Nastysean with identical streetwear silhouette and glowing blood-red eyes (#FF1E1E)",
+        "streetwear": "white oversized t-shirt (#EAEAEA), bright orange cargo pants (#E85D04), black sneakers with orange accents",
+        "palette_hex": [
+          "#FF1E1E",
+          "#FF6A00",
+          "#E85D04",
+          "#EAEAEA",
+          "#C8CDD4",
+          "#141414"
+        ],
+        "accessories": [
+          "backward black snapback with orange visor (#FF6A00)",
+          "glowing blood-red eyes (#FF1E1E)",
+          "silver Cuban chain and bracelet (#C8CDD4)"
+        ],
+        "separated_weapon_spec": {
+          "weapon_id": "chainsaw_sawjer",
+          "description": "bloodstained orange/steel chainsaw",
+          "grip_socket": "Socket_Hand_R",
+          "holster_socket": "Socket_Back",
+          "draw_mode": "always_held",
+          "impact_class": "blade",
+          "vfx_trail_color": "#FF1E1E"
+        }
+      },
+      {
+        "id": "sansqlv",
+        "name": "03 SansQlv",
+        "dossier_code": "29040073754",
+        "silhouette": "compact hooded fighter with raised hood, grunge jeans, black sneakers",
+        "streetwear": "charcoal/black hoodie (#1C1C1E) with hood up, grunge blue jeans (#2D3A4B), black sneakers (#151517)",
+        "palette_hex": [
+          "#1C1C1E",
+          "#2D3A4B",
+          "#151517",
+          "#EAEAEA"
+        ],
+        "accessories": [
+          "black fringe under hood",
+          "scowling white eyes"
+        ],
+        "separated_weapon_spec": null
+      },
+      {
+        "id": "sansqlv_awakened",
+        "name": "04 SansQlv (Risvegliato)",
+        "dossier_code": "29040073757",
+        "silhouette": "black hoodie and dark jeans with right half-skull white bone face and 6 dorsal bone spines",
+        "streetwear": "black hoodie (#1C1C1E), dark jeans (#2D3A4B), black sneakers (#151517)",
+        "palette_hex": [
+          "#EAE6DF",
+          "#1C1C1E",
+          "#2D3A4B",
+          "#151517"
+        ],
+        "accessories": [
+          "right half-face white bone skull (#EAE6DF)",
+          "6 dorsal bone spines mounted on Socket_Back"
+        ],
+        "separated_weapon_spec": {
+          "weapon_id": "bone_claws_awakened",
+          "description": "twin white bone claws/blades",
+          "grip_socket": "Socket_Hand_R",
+          "holster_socket": "Socket_Back",
+          "draw_mode": "always_held",
+          "impact_class": "blade",
+          "vfx_trail_color": "#EAE6DF"
+        }
+      },
+      {
+        "id": "aledez",
+        "name": "05 Aledez",
+        "dossier_code": "16070030333",
+        "silhouette": "agile streetwear brawler in tank top and baggy denim jeans",
+        "streetwear": "white tank top with 'ALEDEZ' print (#F2F2F2), baggy blue denim jeans (#3B587A), chunky black/white sneakers",
+        "palette_hex": [
+          "#6B4423",
+          "#F2F2F2",
+          "#3B587A",
+          "#C8CDD4",
+          "#111111",
+          "#FFFFFF"
+        ],
+        "accessories": [
+          "messy brown hair (#6B4423)",
+          "8-bit pixel 'Deal With It' glasses (#111111/#FFFFFF)",
+          "earring",
+          "silver Cuban chain and bracelet (#C8CDD4)"
+        ],
+        "separated_weapon_spec": null
+      },
+      {
+        "id": "dazz",
+        "name": "06 DazZ",
+        "dossier_code": "16070060666",
+        "silhouette": "demonic alter-ego of Aledez with large curved black horns, black smoke aura, clawed hands",
+        "streetwear": "white tank top (#F2F2F2), baggy blue denim jeans (#3B587A), black/white sneakers",
+        "palette_hex": [
+          "#1A171C",
+          "#FF2424",
+          "#4A1820",
+          "#F2F2F2",
+          "#3B587A",
+          "#C8CDD4"
+        ],
+        "accessories": [
+          "dark skin",
+          "large curved black horns (#1A171C)",
+          "fiery red eyes and jagged grin (#FF2424)",
+          "black smoke aura",
+          "dark burgundy clawed hands (#4A1820)",
+          "silver Cuban chain"
+        ],
+        "separated_weapon_spec": {
+          "weapon_id": null,
+          "description": "optional claws/aura only; no fused metal weapon",
+          "optional": true
+        }
+      },
+      {
+        "id": "manuelito",
+        "name": "07 Manuelito El Cabron",
+        "dossier_code": "08050097132",
+        "silhouette": "tattered hooded dark olive-brown trench coat with chest/hip chains, black cargos, royal blue sneakers",
+        "streetwear": "tattered dark green-brown hooded trench coat (#2F3329), black t-shirt, studded belt, black cargo pants (#1B1C20), royal blue sneakers with white toe cap (#2648A8)",
+        "palette_hex": [
+          "#2F3329",
+          "#1B1C20",
+          "#2648A8",
+          "#C8CDD4",
+          "#EAE6DF"
+        ],
+        "accessories": [
+          "curly/afro black hair with shaved sides",
+          "blank white eyes",
+          "metal chains on chest and hips"
+        ],
+        "separated_weapon_spec": {
+          "weapon_id": "goat_skull_totem",
+          "description": "horned goat skull totem hung at Socket_Hip_L",
+          "grip_socket": "Socket_Hand_R",
+          "holster_socket": "Socket_Hip_L",
+          "draw_mode": "draw_on_attack",
+          "impact_class": "heavy"
+        }
+      }
+    ],
+    "ui_and_diegetic_monitors": {
+      "title_screen": {
+        "source_ref": "tmp/drive_refs/Schizzo_Schermata_Iniziale.jpg",
+        "logo": "acid green grunge logo",
+        "left_panel": "green phosphor CRT terminal",
+        "right_panel_folders": [
+          "SLAUGHTERHOUSE RESEARCH FILES",
+          "SLUG BUNKER PROTOCOL",
+          "TOP SECRET BUNKER FILE"
+        ],
+        "icon": "Id|me"
+      },
+      "antico_torneo_shadow_slug": {
+        "source_ref": "tmp/drive_refs/Antico_Torneo_Ref.jpg",
+        "crt_menu_items": [
+          "01 Scontro Diretto",
+          "02 Antico Torneo",
+          "03 Abbigliamento & Potenziamenti",
+          "04 Stanza dell'Allenamento"
+        ],
+        "scroll_banner": "蛞蝓 SLUG"
+      },
+      "diegetic_veo_monitors": {
+        "videos": [
+          "hub_cctv_bunker.ogv",
+          "bunker_dreamcore_feed.ogv",
+          "shadow_slug_arena_loop.ogv"
+        ],
+        "fallback": "Dark Glass Industrial (0 errors)"
+      }
+    },
+    "weapons_catalog_override": {
+      "present": false,
+      "count": 0,
+      "weapon_ids": []
+    }
+  },
+  "technical_sla": {
+    "engine": "Godot 4.8 (Forward Plus, PBR)",
+    "base_resolution": "1280x720",
+    "coords": "Y-Up, -Z Forward, 1u = 1m, minY = 0, grip_origin = (0,0,0)",
+    "autoloads": [
+      "EventBus",
+      "TimeScaleManager",
+      "GameDatabase",
+      "GameState",
+      "AudioManager",
+      "SteamManager",
+      "InputManager",
+      "InputPromptManager",
+      "HubSceneRouter",
+      "LiveQaRunner"
+    ],
+    "runtime_paths": {
+      "studio_3d": "res://assets/studio_3d/",
+      "studio_overrides": "res://data/studio_overrides/",
+      "weapons_catalog": "res://data/studio_overrides/weapons_catalog.json",
+      "video_monitors": "res://assets/video/monitors/",
+      "legacy_models": "res://assets/models/"
+    },
+    "counts": {
+      "legacy_glb": 59,
+      "legacy_blueprints": 21,
+      "studio_3d_glb": 0,
+      "veo_ogv_monitors": 0,
+      "fighter_tres": 7
+    },
+    "qa": {
+      "headless_scene": "res://scenes/tools/verify_project.tscn",
+      "live_runner": "tools/run_live_qa.py",
+      "sandbox": "user://live_qa_sandbox",
+      "suites": [
+        "hub",
+        "ui",
+        "versus",
+        "tournament",
+        "training",
+        "arenas",
+        "gameplay",
+        "scene-capture",
+        "full"
+      ],
+      "known_gaps": [
+        "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
+        "Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).",
+        "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
+      ]
+    }
+  },
+  "siag_ecosystem": {
+    "studio_root": "C:\\SLA_Studio",
+    "repo_count": 5,
+    "sync_tool": "tools/studio_sync.py",
+    "importer_tool": "tools/import_studio_bundle.py",
+    "repos": [
+      {
+        "id": "SIAG-Visual-Physics-Studio",
+        "url": "https://github.com/Galax083/SIAG-Visual-Physics-Studio",
+        "origin_url": "https://github.com/Galax083/SIAG-Visual-Physics-Studio.git",
+        "folder": "SIAG-Visual-Physics-Studio",
+        "branch": "main",
+        "commit": "0efc0cf",
+        "status": "CLEAN",
+        "scope": "override-data-bundle",
+        "expected_outputs": [
+          "sla_bundle_manifest.json",
+          "combat_timings.json",
+          "vfx_presets.json",
+          "hitfeel_physics.json"
+        ],
+        "allowed_extensions": [
+          ".png",
+          ".gdshader",
+          ".json",
+          ".md"
+        ],
+        "forbidden_extensions": [
+          ".glb",
+          ".gltf",
+          ".obj",
+          ".fbx",
+          ".blend",
+          ".gd",
+          ".tscn",
+          ".js",
+          ".cs",
+          ".exe",
+          ".bat",
+          ".ps1"
+        ]
+      },
+      {
+        "id": "SIAG-Core-World-Architect",
+        "url": "https://github.com/vhluche-commits/SIAG-Core-World-Architect",
+        "origin_url": "https://github.com/vhluche-commits/SIAG-Core-World-Architect",
+        "folder": "SIAG-Core-World-Architect",
+        "branch": "main",
+        "commit": "c867604",
+        "status": "CLEAN",
+        "scope": "override-data-bundle",
+        "expected_outputs": [
+          "sla_bundle_manifest.json",
+          "moveset_balance.json",
+          "accessories_balance.json",
+          "utility_ai_profiles.json",
+          "BALANCE_DELTA.md"
+        ],
+        "allowed_extensions": [
+          ".json",
+          ".md"
+        ],
+        "forbidden_extensions": [
+          ".glb",
+          ".gltf",
+          ".obj",
+          ".fbx",
+          ".blend",
+          ".gd",
+          ".tscn",
+          ".js",
+          ".cs",
+          ".exe",
+          ".bat",
+          ".ps1"
+        ]
+      },
+      {
+        "id": "SLIAG-Audio-Lab",
+        "url": "https://github.com/manzuweek-web/SLIAG-Audio-Lab",
+        "origin_url": "https://github.com/manzuweek-web/SLIAG-Audio-Lab",
+        "folder": "SLIAG-Audio-Lab",
+        "branch": "main",
+        "commit": "e392646",
+        "status": "CLEAN",
+        "scope": "override-data-bundle",
+        "expected_outputs": [
+          "sla_bundle_manifest.json",
+          "audio_mapping.json"
+        ],
+        "allowed_extensions": [
+          ".wav",
+          ".json",
+          ".md"
+        ],
+        "forbidden_extensions": [
+          ".glb",
+          ".gltf",
+          ".obj",
+          ".fbx",
+          ".blend",
+          ".gd",
+          ".tscn",
+          ".js",
+          ".cs",
+          ".exe",
+          ".bat",
+          ".ps1"
+        ]
+      },
+      {
+        "id": "SIAG-Scene-Analyzer",
+        "url": "https://github.com/manzuweek-web/SIAG-Scene-Analyzer",
+        "origin_url": "https://github.com/manzuweek-web/SIAG-Scene-Analyzer",
+        "folder": "SIAG-Scene-Analyzer",
+        "branch": "main",
+        "commit": "e05a071",
+        "status": "CLEAN",
+        "scope": "read-only-visual-audit",
+        "expected_outputs": [
+          "sla_bundle_manifest.json",
+          "scene_audit_report.json",
+          "SCENE_FIX_BACKLOG.md"
+        ],
+        "allowed_extensions": [
+          ".json",
+          ".md"
+        ],
+        "forbidden_extensions": [
+          ".glb",
+          ".gltf",
+          ".obj",
+          ".fbx",
+          ".blend",
+          ".gd",
+          ".tscn",
+          ".js",
+          ".cs",
+          ".exe",
+          ".bat",
+          ".ps1"
+        ]
+      },
+      {
+        "id": "SIAG-3D-Asset-Forge",
+        "url": "https://github.com/manzuweek-web/SIAG-3D-Asset-Forge",
+        "origin_url": "https://github.com/manzuweek-web/SIAG-3D-Asset-Forge.git",
+        "folder": "SIAG-3D-Asset-Forge",
+        "branch": "main",
+        "commit": "0515677",
+        "status": "CLEAN",
+        "scope": "3d-asset-forge",
+        "expected_outputs": [
+          "sla_bundle_manifest.json",
+          "asset_meta.json"
+        ],
+        "allowed_extensions": [
+          ".glb",
+          ".png",
+          ".json",
+          ".md"
+        ],
+        "forbidden_extensions": [
+          ".gltf",
+          ".obj",
+          ".fbx",
+          ".blend",
+          ".gd",
+          ".tscn",
+          ".js",
+          ".cs",
+          ".exe",
+          ".bat",
+          ".ps1"
+        ]
+      }
+    ]
+  },
+  "drive_delta_and_conflicts": {
+    "drive_manifest": {
+      "present": true,
+      "total_items": 173,
+      "tier_counts": {
+        "ACTIVE_BETA": 144,
+        "BLOCKED": 5,
+        "FROZEN_REF_ONLY": 10,
+        "LEGACY_ARCHIVE": 14
+      },
+      "note": "Conteggi aggregati da docs/drive_manifest.json."
+    },
+    "delta_queue": {
+      "present": true,
+      "entries": [
+        {
+          "item": ":---",
+          "target_siag": "n/d",
+          "status": "OPEN"
+        },
+        {
+          "item": "`3D-Asset-Forge`",
+          "target_siag": "n/d",
+          "status": "OPEN"
+        },
+        {
+          "item": "`Core-World`",
+          "target_siag": "n/d",
+          "status": "OPEN"
+        },
+        {
+          "item": ":---",
+          "target_siag": "n/d",
+          "status": ":---"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1JOmFJOutx8kujaApcLeMVcGBcJ-jfNnD`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`12K8-gyd63Hb8pOQSIZHmgNN2OLKdHl3BGr"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1Y1_0HGzfomzRVw4iPIg6ILyCEEDnaZxg`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`12uDSiiBZeEFWTcAbsxECGEu3k0bwJXoMb_"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1zj59pmDeSywWSEDIMzk3ygUZYxIWxlBJ`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1WwytS9eWttQeCvw-fAz3nRCA2RGCN8KK`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1QgQ7EZgm4vsNfTrtrW62v2Bcc9eREf9E`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1KDGI8O3sEU0zS-pllS4MveTMwvMi1dxu`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1ulm7k7rKSJ2YerJy4gmJb90gkKGJahSK`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`11rQVHSDGd4jEUkv_2v2DXzc-lpLwbfNI`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1HOZHYi7vfDnxlAAOHkXc6LdPyKeOWN8G`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1HVlrQqkw6tyPbWnkIc4O8ypcA_GhyaVV`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1M2dYRUftdj8xuLwE2xhBoRvi-H3gnNCo`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1APWmf9mq1W4eAIljLucNb3GBAhIdiAeG`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`1LRdWA0MIvQbVC5fvhJkRI1WpEVDA55qA`"
+        },
+        {
+          "item": "`UNCHANGED`",
+          "target_siag": "n/d",
+          "status": "`13j3cnnPPjbkXR2AHL2IlFLtAloqYksoDiE"
+        }
+      ],
+      "target_counts": {
+        "n/d": 177
+      },
+      "total_rows": 177,
+      "note": "Estratto da tmp/drive_mirror/DELTA_QUEUE.md."
+    },
+    "knowledge_audit": {
+      "present": true,
+      "headings": [
+        "Drive Knowledge Audit — `The Slaughter~out!`",
+        "1. Sintesi Censimento",
+        "2. Routing per Modulo `Target SIAG` (solo File)",
+        "3. Elementi `BLOCKED` (Solo Censiti, Mai Scaricati)",
+        "4. File `ACTIVE_BETA` > 12 MB (`INDEXED_LARGE_SKIPPED`)",
+        "6. Incrocio con `docs/DRIVE_INDEX.md`"
+      ],
+      "line_count": 53
+    },
+    "open_conflicts": [
+      "Allineamento milestone: `docs/HANDOFF.md` cita `Alpha 0.6` mentre la pianificazione Master Bible punta a `Alpha 0.6.5` (Armi Separate Livello 2).",
+      "File `data/studio_overrides/weapons_catalog.json` non ancora importato da `SIAG-3D-Asset-Forge`."
+    ],
+    "qa_gaps": [
+      "Test E2E input 2P locale simultaneo (gamepad fisico / tastiera condivisa).",
+      "Migrazione dei restanti asset `.glb` legacy a `3DForge` (personaggi e prop pre-`3DForge`).",
+      "Profilazione *frametime* prolungata (`60+ s`) su GPU di fascia bassa."
+    ],
+    "next_milestone": "Alpha 0.6.5"
+  }
+}

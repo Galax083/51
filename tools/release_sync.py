@@ -34,6 +34,27 @@ else:
 # Google Drive ID (SOLO LETTURA) per il webhook Discord riservato
 DRIVE_DISCORD_URL_FILE_ID = "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p"
 WINDOWS_WORKFLOW_FILE = "release-windows.yml"
+WINDOWS_GH_EXE = Path(r"C:\Program Files\GitHub CLI\gh.exe")
+
+
+def resolve_gh() -> str:
+    default_gh = shutil.which("gh") or "gh"
+    try:
+        res = subprocess.run(
+            [default_gh, "auth", "status"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if res.returncode == 0:
+            return default_gh
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if WINDOWS_GH_EXE.exists():
+        return str(WINDOWS_GH_EXE)
+    return "gh"
 
 
 def run(
@@ -147,11 +168,12 @@ def trigger_windows_release_workflow(
     if wait_before_check:
         time.sleep(3)
 
+    gh_bin = resolve_gh()
     run_id: int | None = None
     run_url = ""
     res = run(
         [
-            "gh",
+            gh_bin,
             "run",
             "list",
             f"--workflow={WINDOWS_WORKFLOW_FILE}",
@@ -180,11 +202,11 @@ def trigger_windows_release_workflow(
                 break
 
     if run_id is None:
-        run(["gh", "workflow", "run", WINDOWS_WORKFLOW_FILE, "-f", f"tag={tag}"])
+        run([gh_bin, "workflow", "run", WINDOWS_WORKFLOW_FILE, "-f", f"tag={tag}"])
         time.sleep(4)
         latest = run(
             [
-                "gh",
+                gh_bin,
                 "run",
                 "list",
                 f"--workflow={WINDOWS_WORKFLOW_FILE}",
@@ -209,7 +231,7 @@ def trigger_windows_release_workflow(
         )
 
     if wait and run_id is not None:
-        run(["gh", "run", "watch", str(run_id), "--exit-status"])
+        run([gh_bin, "run", "watch", str(run_id), "--exit-status"])
 
 
 def publish_github_release(
@@ -220,6 +242,7 @@ def publish_github_release(
     tag_override: str | None = None,
     title_override: str | None = None,
 ) -> None:
+    gh_bin = resolve_gh()
     tag = tag_override or f"v{version}"
     rel_title = title_override or f"The Slaughter~out!? {tag}"
     notes_file = REPO_ROOT / "updates_discord.txt"
@@ -228,14 +251,14 @@ def publish_github_release(
         if candidate.exists():
             win_zip = candidate
 
-    exists = run(["gh", "release", "view", tag], capture=True, check=False).returncode == 0
+    exists = run([gh_bin, "release", "view", tag], capture=True, check=False).returncode == 0
     created_new = not exists
     if exists:
         if notes_file.exists():
-            run(["gh", "release", "edit", tag, "--notes-file", str(notes_file)])
+            run([gh_bin, "release", "edit", tag, "--notes-file", str(notes_file)])
     else:
         cmd = [
-            "gh",
+            gh_bin,
             "release",
             "create",
             tag,
@@ -251,7 +274,7 @@ def publish_github_release(
     uploaded_direct = False
     if win_zip and win_zip.exists():
         up_res = run(
-            ["gh", "release", "upload", tag, str(win_zip), "--clobber"],
+            [gh_bin, "release", "upload", tag, str(win_zip), "--clobber"],
             capture=True,
             check=False,
         )
@@ -362,6 +385,18 @@ def send_discord_update() -> None:
         print(f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato.")
 
 
+def sync_master_bible(sync_drive: bool = True) -> None:
+    builder_script = REPO_ROOT / "tools" / "build_master_bible.py"
+    if not builder_script.exists():
+        print(f"[WARN] {builder_script} non trovato; salto sync SLA_MASTER_BIBLE.")
+        return
+    cmd = [sys.executable, str(builder_script)]
+    if sync_drive:
+        cmd.append("--sync-drive")
+    run(cmd)
+    print("[OK] SLA_MASTER_BIBLE rigenerata" + (" e sincronizzata su Google Drive." if sync_drive else "."))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Automazione rilascio The Slaughter~out!?")
     parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 1.3)")
@@ -374,7 +409,9 @@ def main() -> int:
     parser.add_argument("--git-push", action="store_true", help="Esegue git push su origin")
     parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release con eventuale .zip Windows")
     parser.add_argument("--discord", action="store_true", help="Invia updates_discord.txt al webhook Discord")
-    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, github-release e discord")
+    parser.add_argument("--master-bible", action="store_true", help="Rigenera SLA_MASTER_BIBLE e la sincronizza su Google Drive")
+    parser.add_argument("--no-master-bible", action="store_true", help="Salta la rigenerazione/sync di SLA_MASTER_BIBLE anche con --all")
+    parser.add_argument("--all", action="store_true", help="Esegue check, git-push, github-release, discord e master-bible")
     args = parser.parse_args()
 
     ver = args.version.lstrip("vV")
@@ -384,6 +421,7 @@ def main() -> int:
     do_gh_release = args.github_release or args.all
     do_discord = args.discord or args.all
     do_ci_win = args.ci_win or args.all or args.export_win
+    do_master_bible = (args.master_bible or args.all) and not args.no_master_bible
 
     if do_check:
         verify_godot()
@@ -396,6 +434,8 @@ def main() -> int:
         trigger_windows_release_workflow(tag, wait=args.wait_ci)
     if do_discord:
         send_discord_update()
+    if do_master_bible:
+        sync_master_bible(sync_drive=True)
 
     if win_zip and win_zip.exists() and str(win_zip).startswith(tempfile.gettempdir()):
         win_zip.unlink()

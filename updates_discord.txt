@@ -1,7 +1,8 @@
-**The Slaughter~out!? — Alpha 0.6.3 (`alpha-0.6.3`)** 🎬
+**The Slaughter~out!? — Alpha 0.6.4 (`alpha-0.6.4`)**
 
-- **3D Pipeline Pivot (`SIAG-3D-Asset-Forge`):** integrato il 5° repo esterno in `C:\SLA_Studio\` (`scope: "3d-asset-forge"`, `tools/studio_sync.py` **5/5 `[OK]`**). `C:\3DForge` è ora **DEPRECATED (freeze / read-only fallback)** fino alla sostituzione degli asset legacy.
-- **Importer Studio Bundle (`import_studio_bundle.py`):** esteso il supporto ai bundle 3D (`asset_meta.json` / `weapon_spec.json` verso `res://assets/studio_3d/`) con **23/23 self-test PASS**.
-- **Visual Reference Bible:** aggiunti `docs/VISUAL_REFERENCE_BIBLE.md` e `docs/VISUAL_REFERENCE_BIBLE.json` come riferimento visivo unificato del progetto.
-- **Monitor Diegetici Veo:** nuova pipeline `tools/inspect_video_loop.py` (`--self-test` PASS) → `.ogv` Theora muto `640×360@24fps` → `DiegeticVideoMonitor.tscn` attivo su **Hub 3D**, **Top Secret Bunker File** e **Antico Torneo Shadow Slug**.
-- **QA:** 6 nuovi check `Alpha 0.6.3` in `verify_project.gd` (incl. `DiegeticVideoMonitor` viewport/fallback/scanline bounds), Live Vulkan Forward+ (`--suite full`, `--suite ui` `1080p`/`1200p`, `--suite scene-capture` **21 PNG**) e sync **5/5 repo Studio** **100% PASS**.
+- **Migrazione `SIAG-Visual-Physics-Studio`:** spostato su repository privato `Galax083/SIAG-Visual-Physics-Studio` (`origin` scrivibile **5/5**, `upstream-legacy` preservato, `tools/studio_sync.py` **5/5 `[OK]`** / **5/5 CLEAN**).
+- **Drive Full Mirror & Delta Analyzer:** nuovo `tools/drive_sync_analyzer.py` con `--full-sync` (**173 voci**, **0 errori**, **0** file `BLOCKED` scaricati, `tmp/drive_mirror/.gdignore`), `--check` (**0 delta**) e `--self-test` (**43/43 PASS**). Generati `docs/drive_manifest.json` e `docs/DRIVE_KNOWLEDGE_AUDIT.md`.
+- **Master Bible vivente (`SLA_MASTER_BIBLE`):** `tools/build_master_bible.py` compila `docs/SLA_MASTER_BIBLE.md` (**279 righe**, **5 sezioni**) e `docs/sla_master_bible.json`, agganciati a `tools/release_sync.py` (`--sync-drive`).
+- **Customizations SIAG-First:** `GEMINI.md` fuso in `AGENTS.md`, regole `.agents/rules/godot-48.md`, skill `gemini-sync` aggiornata e nuova skill `.agents/skills/siag-studio/SKILL.md`.
+- **QA:** `import_studio_bundle.py` (**23/23 PASS**), Godot 4.8 Headless (`--check-only`, `--quit`, `verify_project.tscn` **0 errori / 0 orfani**) e Live QA Vulkan Forward+ (`--suite full` `1280×720`) **100% PASS**.
+- **Prossimo step:** `Alpha 0.6.5` — Sistema Armi Separate Livello 2 in-game.

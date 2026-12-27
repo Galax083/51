@@ -3,7 +3,7 @@
 ## 1. Panoramica & Stack
 
 - **Engine:** Godot 4.8 (`Forward Plus`, PBR)
-- **Versione progetto:** `Alpha 0.6.3` (`project.godot`)
+- **Versione progetto:** `Alpha 0.6.4` (`project.godot`)
 - **Risoluzione base:** `1280×720` (`canvas_items`, aspect `expand`)
 - **Convenzioni spaziali 3D:** `Y-Up`, `-Z Forward`, `1u = 1m`, origine a pavimento (`minY = 0`), centrato su `X = 0, Z = 0`
 - **Pipeline 3D esclusiva:** `SIAG-3D-Asset-Forge` (`C:\SLA_Studio\SIAG-3D-Asset-Forge`) — normali OpenGL (`+Y` up), texture ORM impacchettate (`R=AO, G=Roughness, B=Metallic`), sidecar `asset_meta.json` / `weapon_spec.json` obbligatorio per ogni asset esportato (`C:\3DForge` è `DEPRECATED (freeze / read-only fallback)`).
@@ -86,9 +86,12 @@
 
 ---
 
-## 6. Ecosistema `C:\SLA_Studio\` & Bridge (`Alpha 0.6.1`–`Alpha 0.6.3`)
+## 6. Ecosistema `C:\SLA_Studio\` & Bridge (`Alpha 0.6.1`–`Alpha 0.6.4`)
 
-- **5 repo esterni separati in `C:\SLA_Studio\`** (mai annidati in `C:\SLA`): `SIAG-Visual-Physics-Studio`, `SIAG-Core-World-Architect`, `SLIAG-Audio-Lab`, **`SIAG-Scene-Analyzer`** (`e05a071`, `scope: "read-only-visual-audit"`) e **`SIAG-3D-Asset-Forge`** (`C:\SLA_Studio\SIAG-3D-Asset-Forge`, `scope: "3d-asset-forge"`, unico autorizzato a `.glb` + PBR + `asset_meta.json` / `weapon_spec.json` via `tools/import_studio_bundle.py`), gestiti tramite `tools/studio_sync.py` + `tools/studio_repos.json` (`5/5 [OK]`). **`C:\3DForge`** è **`DEPRECATED (freeze / read-only fallback)`** fino alla sostituzione completa degli asset legacy.
+- **5 repo esterni separati in `C:\SLA_Studio\`** (mai annidati in `C:\SLA`, `5/5` scrivibili): `SIAG-Visual-Physics-Studio` (migrato su `Galax083/SIAG-Visual-Physics-Studio`, `upstream-legacy` preservato), `SIAG-Core-World-Architect`, `SLIAG-Audio-Lab`, **`SIAG-Scene-Analyzer`** (`e05a071`, `scope: "read-only-visual-audit"`) e **`SIAG-3D-Asset-Forge`** (`C:\SLA_Studio\SIAG-3D-Asset-Forge`, `scope: "3d-asset-forge"`, unico autorizzato a `.glb` + PBR + `asset_meta.json` / `weapon_spec.json` via `tools/import_studio_bundle.py`), gestiti tramite `tools/studio_sync.py` + `tools/studio_repos.json` (`5/5 [OK]`). **`C:\3DForge`** è **`DEPRECATED (freeze / read-only fallback)`** fino alla sostituzione completa degli asset legacy.
+- **Drive Full Mirror & Delta Analyzer (`Alpha 0.6.4`):** `tools/drive_sync_analyzer.py` (`tmp/drive_mirror/` con `.gdignore`, `docs/drive_manifest.json`, `docs/DRIVE_KNOWLEDGE_AUDIT.md`, blocco file `BLOCKED`).
+- **Master Bible vivente (`Alpha 0.6.4`):** `tools/build_master_bible.py` → `docs/SLA_MASTER_BIBLE.md` + `docs/sla_master_bible.json`, con sync Drive agganciato a `tools/release_sync.py`.
+- **Customizations SIAG-First (`Alpha 0.6.4`):** `GEMINI.md` rimosso e fuso in `AGENTS.md`, `.agents/rules/godot-48.md`, skill `gemini-sync` aggiornata e `.agents/skills/siag-studio/SKILL.md`.
 - **Visual Capture Pipeline (`Alpha 0.6.2`):** `tools/run_live_qa.py --suite scene-capture` → `tmp/scene_captures/sla_scene_capture.zip` (`capture_index.json` + PNG `1280×720` / `1920×1080` / `1920×1200`) → `SIAG-Scene-Analyzer` → `tools/import_studio_bundle.py` (profilo `read-only-visual-audit` verso `tmp/studio_audits/`, mai in `res://`).
 - **Pipeline Media Veo (`Alpha 0.6.3`):** `tools/inspect_video_loop.py` valida e converte in `.ogv` Theora muto (`640×360@24fps`, `res://assets/video/monitors/*.ogv`) → `DiegeticVideoMonitor.tscn` su Hub 3D, Top Secret Bunker File e Antico Torneo Shadow Slug.
 - **Visual Reference Bible (`Alpha 0.6.3`):** `docs/VISUAL_REFERENCE_BIBLE.md` / `docs/VISUAL_REFERENCE_BIBLE.json`.
