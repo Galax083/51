@@ -482,6 +482,7 @@ func _build_ui() -> void:
 		else:
 			btn.text = "%s  %s" % [num, sname]
 			btn.theme_type_variation = &"DossierButton"
+			UiThemeFactory.apply_button_portrait_icon(btn, sid, 36)
 		btn.pressed.connect(_on_slot_pressed.bind(sid))
 		slot_grid.add_child(btn)
 		_slot_buttons[sid] = btn

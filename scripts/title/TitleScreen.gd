@@ -9,15 +9,6 @@ signal overlay_closed
 
 const TOURNAMENT_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
 
-const FIGHTER_CARDS := {
-	"nastysean": "res://assets/ui/portrait_nastysean.jpg",
-	"sansqlv": "res://assets/ui/portrait_sansqlv.jpg",
-	"sansqlv_awakened": "res://assets/ui/portrait_sansqlv.jpg",
-	"aledez": "res://assets/ui/card_aledez.jpg",
-	"manuelito": "res://assets/ui/card_manuelito.jpg",
-	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
-}
-
 const PRESET_OPTIONS: Array[Dictionary] = [
 	{"id": "low", "label": "Basso"},
 	{"id": "medium", "label": "Medio"},
@@ -93,16 +84,18 @@ var _last_remap_info: Dictionary = {}
 var _remap_status_message: String = ""
 var _remap_status_is_swap: bool = false
 
-func _get_card_texture(card_key: String) -> Texture2D:
-	if _card_tex_cache.has(card_key):
-		return _card_tex_cache[card_key]
-	if not FIGHTER_CARDS.has(card_key):
-		return null
-	var path := str(FIGHTER_CARDS[card_key])
-	if not ResourceLoader.exists(path):
-		return null
-	var tex := load(path) as Texture2D
-	_card_tex_cache[card_key] = tex
+func _get_card_texture(card_key: String, form_id: String = "") -> Texture2D:
+	var cache_key := "%s|%s" % [card_key, form_id]
+	if _card_tex_cache.has(cache_key):
+		return _card_tex_cache[cache_key]
+	var tex: Texture2D = null
+	var fd: FighterData = CombatDatabase.get_fighter_data(card_key)
+	if fd != null:
+		tex = fd.get_card_for_form(form_id)
+	if tex == null:
+		tex = GameDatabase.get_card_texture(card_key, form_id)
+	if tex != null:
+		_card_tex_cache[cache_key] = tex
 	return tex
 
 func _get_build_version() -> String:
@@ -257,16 +250,25 @@ func _build_ui() -> void:
 	_bg_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg_fill)
 
-	if ResourceLoader.exists("res://assets/ui/title_keyart.jpg"):
-		_title_keyart = TextureRect.new()
-		_title_keyart.name = "TitleKeyArt"
-		_title_keyart.texture = load("res://assets/ui/title_keyart.jpg")
-		_title_keyart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_title_keyart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		_title_keyart.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_title_keyart.modulate = Color(1, 1, 1, 0.36)
-		_title_keyart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_title_keyart)
+	if ResourceLoader.exists("res://assets/ui/title_keyart.png"):
+		var keyart_tex := UiThemeFactory.get_cached_texture("res://assets/ui/title_keyart.png")
+		if keyart_tex != null:
+			_title_keyart = TextureRect.new()
+			_title_keyart.name = "TitleKeyArt"
+			var bg_atlas := AtlasTexture.new()
+			bg_atlas.atlas = keyart_tex
+			var ksz := keyart_tex.get_size()
+			var crop_y := roundf(ksz.y * 0.307)
+			bg_atlas.region = Rect2(0.0, crop_y, ksz.x, maxf(1.0, ksz.y - crop_y))
+			bg_atlas.filter_clip = true
+			_title_keyart.texture = bg_atlas
+			_title_keyart.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			_title_keyart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_title_keyart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			_title_keyart.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_title_keyart.modulate = Color(1, 1, 1, 0.36)
+			_title_keyart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(_title_keyart)
 
 	_vignette_rect = ColorRect.new()
 	_vignette_rect.name = "VignetteOverlay"
@@ -314,9 +316,10 @@ func _build_ui() -> void:
 	left_col.add_child(badge)
 
 	var title := Label.new()
+	title.name = "TitleLogo"
 	title.text = "The Slaughter~out!?"
 	title.theme_type_variation = &"TitleLabel"
-	UiThemeFactory.apply_font_size(title, 46, 1.35)
+	UiThemeFactory.style_outlined_label(title, 46, UiThemeFactory.COL_ACCENT, 5, 1.35)
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
@@ -468,8 +471,9 @@ func _build_ui() -> void:
 	_modal_backdrop.modulate = Color(1, 1, 1, 0.22)
 	_modal_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_modal_backdrop.visible = false
-	if ResourceLoader.exists("res://assets/ui/roster_backdrop.jpg"):
-		_modal_backdrop.texture = load("res://assets/ui/roster_backdrop.jpg")
+	_modal_backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if ResourceLoader.exists("res://assets/ui/roster_backdrop.png"):
+		_modal_backdrop.texture = load("res://assets/ui/roster_backdrop.png")
 	_modal_layer.add_child(_modal_backdrop)
 
 	_modal_container = PanelContainer.new()
@@ -1640,14 +1644,9 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 				l.theme_type_variation = &"AccentLabel" if got else &"MutedLabel"
 				card.add_child(l)
 		"jukebox":
-			if ResourceLoader.exists("res://assets/ui/jukebox_audio_terminal.png"):
-				var jt := TextureRect.new()
-				jt.name = "JukeboxTerminalBanner"
-				jt.texture = load("res://assets/ui/jukebox_audio_terminal.png")
-				jt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				jt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				jt.custom_minimum_size = Vector2(0, 150)
-				tab_root.add_child(jt)
+			var jukebox_vis := JukeboxVisualizer.new()
+			jukebox_vis.name = "JukeboxTerminalBanner"
+			tab_root.add_child(jukebox_vis)
 			var cur_track: String = AudioManager.get_current_track()
 			var is_playing: bool = AudioManager.is_music_playing()
 			var is_muted: bool = AudioManager.is_music_muted()
@@ -1888,7 +1887,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var tr_desc := Label.new()
 		tr_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tr_desc.text = "Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ([Backspace]), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse."
+		tr_desc.text = InputPromptManager.format_tokens("Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ({TRAINING_RESET}), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse.")
 		tr_vb.add_child(tr_desc)
 
 		var tr_row := HFlowContainer.new()
@@ -2055,10 +2054,12 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	for i in range(16):
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(180, 34)
+		btn.custom_minimum_size = Vector2(180, 46)
 		if i < GameDatabase.ROSTER_ORDER.size():
 			var cid := GameDatabase.ROSTER_ORDER[i]
 			btn.name = "RosterSlotBtn_" + cid
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			UiThemeFactory.apply_button_portrait_icon(btn, cid, 34)
 			var ch := GameDatabase.get_character(cid)
 			var suffix := " [ALT]" if ch.get("status", "") == "ALT_FORM" else ""
 			var tag := ""
@@ -2241,8 +2242,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, 0.0)
 	_sync_process_state()
 
-	var card_key := _selected_form_id if not _selected_form_id.is_empty() and FIGHTER_CARDS.has(_selected_form_id) else _selected_roster_id
-	if FIGHTER_CARDS.has(card_key) and ResourceLoader.exists(str(FIGHTER_CARDS[card_key])):
+	var card_tex: Texture2D = _get_card_texture(_selected_roster_id, _selected_form_id)
+	if card_tex != null:
 		var cframe := PanelContainer.new()
 		cframe.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		cframe.custom_minimum_size = Vector2(180, 250)
@@ -2250,7 +2251,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		UiThemeFactory.add_corner_brackets(cframe, sel.get("accent_color", UiThemeFactory.COL_ACCENT), 10.0, 2.0)
 		var crect := TextureRect.new()
 		crect.name = "FighterCardPortrait"
-		crect.texture = _get_card_texture(card_key)
+		crect.texture = card_tex
+		crect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		crect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		crect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		crect.custom_minimum_size = Vector2(164, 236)

@@ -48,6 +48,7 @@ var _cam_look_pos: Vector3 = Vector3(0.0, CAM_LOOK_HEIGHT, 0.0)
 var _manual_cam_timer: float = 0.0
 var _cam_initialized: bool = false
 var _anim_time: float = 0.0
+var _stride_phase: float = 0.0
 var _idle_style: String = "boxer"
 var _mouse_captured: bool = false
 
@@ -294,8 +295,8 @@ func _physics_process(delta: float) -> void:
 	var target_vz: float = wish_dir.z * target_speed
 	var blend_rate: float = ACCEL_GROUND if wish_dir.length_squared() > 0.01 else DECEL_GROUND
 
-	velocity.x = lerpf(velocity.x, target_vx, 1.0 - exp(-blend_rate * delta))
-	velocity.z = lerpf(velocity.z, target_vz, 1.0 - exp(-blend_rate * delta))
+	velocity.x = ExpDamp.damp_float(velocity.x, target_vx, blend_rate, delta)
+	velocity.z = ExpDamp.damp_float(velocity.z, target_vz, blend_rate, delta)
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
@@ -318,7 +319,7 @@ func _physics_process(delta: float) -> void:
 	var horiz_speed_sq: float = velocity.x * velocity.x + velocity.z * velocity.z
 	if horiz_speed_sq > 0.04 and _model_pivot != null:
 		var target_yaw: float = atan2(-velocity.x, -velocity.z)
-		_model_pivot.rotation.y = lerp_angle(_model_pivot.rotation.y, target_yaw, 1.0 - exp(-TURN_SPEED * delta))
+		_model_pivot.rotation.y = ExpDamp.damp_angle(_model_pivot.rotation.y, target_yaw, TURN_SPEED, delta)
 
 	# Macchina a stati d'animazione pulita (idle / walk / run)
 	if horiz_speed_sq > 28.0:
@@ -328,17 +329,14 @@ func _physics_process(delta: float) -> void:
 	else:
 		_set_anim_state("idle")
 
+	var horiz_speed: float = sqrt(horiz_speed_sq)
+	if horiz_speed > 0.05:
+		_stride_phase += (horiz_speed * delta / CharacterModelBuilder.DEFAULT_STRIDE_LENGTH) * TAU
+
 	_anim_time += delta
 	if _rig != null and is_instance_valid(_rig):
-		var rig_state: String = "idle"
-		var anim_speed_scale: float = 1.0
-		if current_anim_state == "run":
-			rig_state = "run"
-			anim_speed_scale = 1.15
-		elif current_anim_state == "walk":
-			rig_state = "run"
-			anim_speed_scale = 0.62
-		CharacterModelBuilder.animate_rig(_rig, rig_state, _anim_time * anim_speed_scale, _idle_style, 0.5, delta)
+		var rig_state: String = "run" if (current_anim_state == "run" or current_anim_state == "walk") else "idle"
+		CharacterModelBuilder.animate_rig(_rig, rig_state, _anim_time, _idle_style, 0.5, delta, _stride_phase)
 
 func _update_camera_stick(delta: float) -> void:
 	if movement_locked:
