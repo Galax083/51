@@ -4486,8 +4486,8 @@ func _ready() -> void:
 			arena_mon_ok = arena_mon.is_caption_enabled() and not arena_mon.get_caption_text().strip_edges().is_empty() and arena_mon.emit_caption_to_overlay(2.0)
 		var prev_rf_patto: bool = GameState.reduce_flash_enabled
 		GameState.reduce_flash_enabled = true
-		var tm: TournamentMatch = arena_inst as TournamentMatch
-		if tm != null and tm._player_fighter != null and tm._patto_overlay != null and tm._patto_safe_banner != null:
+		var tm := arena_inst
+		if tm != null and tm.get("_player_fighter") != null and tm.get("_patto_overlay") != null and tm.get("_patto_safe_banner") != null:
 			var orig_fid: String = tm._player_fighter.fighter_id
 			tm._player_fighter.fighter_id = "manuelito"
 			tm.trigger_camera_cut(tm._player_fighter, tm._enemy_fighter, "jankie_link", 0.55)
