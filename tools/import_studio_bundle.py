@@ -182,7 +182,7 @@ def _reject_nan_inf(constant: str) -> Any:
 
 def _parse_json_strict(raw: bytes, label: str) -> Any:
     try:
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise BundleValidationError(f"{label}: invalid UTF-8 ({exc})") from exc
     try:
@@ -1306,6 +1306,12 @@ def _validate_3d_asset_bundle(
                 raise BundleValidationError(
                     f"{rel_path}: PNG texture must be PBR role 'albedo', 'normal_gl', or 'orm'"
                 )
+            dup_prefix = f"{asset_id}_{asset_id}_".lower()
+            if basename.lower().startswith(dup_prefix):
+                raise BundleValidationError(
+                    f"{rel_path}: duplicate double-prefixed texture '{basename}' is forbidden "
+                    f"(expected '{asset_id}_<role>.png')"
+                )
             png_dims[rel_path] = _validate_png_bytes(data, rel_path)
         elif basename == "asset_meta.json":
             if meta_zip_path is not None:
@@ -1514,7 +1520,10 @@ def _validate_3d_asset_bundle(
             )
         seen_dests[dest_rel] = rel_path
         dest_abs = _ensure_within_root(project_root, project_root / dest_rel, rel_path)
-        planned.append(PlannedWrite(bundle_path, rel_path, dest_rel, dest_abs, data))
+        write_bytes = data
+        if basename == "asset_meta.json":
+            write_bytes = (json.dumps(meta_data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        planned.append(PlannedWrite(bundle_path, rel_path, dest_rel, dest_abs, write_bytes))
 
         if posixpath.splitext(basename)[1].lower() in TEXTURE_3D_IMPORT_EXTS:
             import_dest_rel = f"{dest_rel}.import"

@@ -202,21 +202,38 @@ static func instantiate_accessory(acc_id: String, scale_vec: Vector3 = Vector3.O
 	return node
 
 static func instantiate_weapon(weapon_id: String, glow_tint: Color = Color.BLACK, glow_boost: float = 0.0) -> Node3D:
-	var ps := _load_packed(WEAPON_GLB_DIR + weapon_id + ".glb")
+	var clean_id: String = weapon_id.to_lower()
+	var studio_dir: String = STUDIO_WEAPONS_DIR + clean_id + "/"
+	var studio_glb_path: String = studio_dir + clean_id + ".glb"
+	var ps: PackedScene = null
+	var is_studio_weapon: bool = false
+	if not clean_id.is_empty() and ResourceLoader.exists(studio_glb_path):
+		ps = _load_packed(studio_glb_path)
+		if ps != null:
+			is_studio_weapon = true
+	if ps == null:
+		ps = _load_packed(WEAPON_GLB_DIR + weapon_id + ".glb")
 	if ps == null:
 		var fb := Node3D.new()
 		fb.name = "MissingWeapon_" + weapon_id
+		fb.set_meta("studio_3d_source", false)
 		return fb
 	var w := ps.instantiate() as Node3D
 	w.name = "ExternalWeapon_" + weapon_id
 	var wmats: Array[ShaderMaterial] = []
-	_upgrade_materials(w, glow_tint if glow_boost > 0.0 else Color("#d8e8ff"), 0.34, wmats, true)
-	if glow_boost > 0.0:
-		for sm in wmats:
-			var cur_e: float = float(sm.get_shader_parameter("emission_energy"))
-			if cur_e > 0.2:
-				sm.set_shader_parameter("emission_color", glow_tint)
-				sm.set_shader_parameter("emission_energy", maxf(cur_e, glow_boost))
+	if is_studio_weapon:
+		_apply_studio_pbr_2k_textures(w, studio_dir, clean_id)
+		w.set_meta("studio_3d_source", true)
+		w.set_meta("studio_3d_path", studio_glb_path)
+	else:
+		_upgrade_materials(w, glow_tint if glow_boost > 0.0 else Color("#d8e8ff"), 0.34, wmats, true)
+		if glow_boost > 0.0:
+			for sm in wmats:
+				var cur_e: float = float(sm.get_shader_parameter("emission_energy"))
+				if cur_e > 0.2:
+					sm.set_shader_parameter("emission_color", glow_tint)
+					sm.set_shader_parameter("emission_energy", maxf(cur_e, glow_boost))
+		w.set_meta("studio_3d_source", false)
 	w.set_meta("weapon_id", weapon_id)
 	w.set_meta("weapon_mats", wmats)
 	return w
@@ -939,18 +956,8 @@ static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
 
 static func _is_studio_fighter_visual_approved(studio_dir: String) -> bool:
 	var meta_path: String = studio_dir + "asset_meta.json"
-	if not FileAccess.file_exists(meta_path):
-		return false
-	var file: FileAccess = FileAccess.open(meta_path, FileAccess.READ)
-	if file == null:
-		return false
-	var raw_text: String = file.get_as_text()
-	file.close()
-	var parsed: Variant = JSON.parse_string(raw_text)
-	if not (parsed is Dictionary):
-		return false
-	var meta: Dictionary = parsed as Dictionary
-	if not meta.has("visual_approved"):
+	var meta: Dictionary = StudioOverridesLoader.load_json_safe(meta_path)
+	if meta.is_empty() or not meta.has("visual_approved"):
 		return false
 	var approved: Variant = meta["visual_approved"]
 	return typeof(approved) == TYPE_BOOL and (approved as bool)
@@ -995,6 +1002,25 @@ static func _load_studio_texture(path: String) -> Texture2D:
 	_studio_texture_cache[path] = tex
 	return tex
 
+static func _load_studio_pbr_role_texture(studio_dir: String, clean_id: String, role: String) -> Texture2D:
+	var tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_" + role + ".png")
+	if tex != null:
+		return tex
+	return _load_studio_texture(studio_dir + role + ".png")
+
+static func _prewarm_weapon(weapon_id: String) -> void:
+	if weapon_id.is_empty():
+		return
+	var clean_id: String = weapon_id.to_lower()
+	var studio_dir: String = STUDIO_WEAPONS_DIR + clean_id + "/"
+	var studio_glb_path: String = studio_dir + clean_id + ".glb"
+	if ResourceLoader.exists(studio_glb_path) and _load_packed(studio_glb_path) != null:
+		_load_studio_pbr_role_texture(studio_dir, clean_id, "albedo")
+		_load_studio_pbr_role_texture(studio_dir, clean_id, "normal_gl")
+		_load_studio_pbr_role_texture(studio_dir, clean_id, "orm")
+		return
+	_load_packed(WEAPON_GLB_DIR + weapon_id + ".glb")
+
 static func prewarm_character(char_id: String, form_id: String = "") -> void:
 	if char_id.is_empty():
 		return
@@ -1025,16 +1051,16 @@ static func prewarm_character(char_id: String, form_id: String = "") -> void:
 	if not loadout.is_empty():
 		var primary_w: String = str(loadout.get("weapon", ""))
 		if not primary_w.is_empty():
-			_load_packed(WEAPON_GLB_DIR + primary_w + ".glb")
+			_prewarm_weapon(primary_w)
 		if loadout.has("secondary") and loadout["secondary"] is Dictionary:
 			var sec_w: String = str((loadout["secondary"] as Dictionary).get("weapon", ""))
 			if not sec_w.is_empty():
-				_load_packed(WEAPON_GLB_DIR + sec_w + ".glb")
+				_prewarm_weapon(sec_w)
 
 static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
-	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")
-	var normal_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
-	var orm_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_orm.png")
+	var albedo_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "albedo")
+	var normal_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "normal_gl")
+	var orm_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "orm")
 	PbrMaterialFactory.apply_studio_glb_pbr_overrides(
 		rig,
 		albedo_tex,
@@ -1307,7 +1333,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		else:
 			rig.add_child(blunt)
 		joints["blunt_module"] = blunt
-	elif form_id == "sansqlv_awakened" or char_id == "sansqlv_awakened":
+	elif (form_id == "sansqlv_awakened" or char_id == "sansqlv_awakened") and not is_studio_3d:
 		if bone_spikes:
 			bone_spikes.visible = true
 		var blades_root := Node3D.new()
@@ -1342,7 +1368,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		else:
 			rig.add_child(rifle)
 		joints["energy_rifle_module"] = rifle
-	elif char_id == "dazz":
+	elif char_id == "dazz" and not is_studio_3d:
 		var mask := Node3D.new()
 		mask.name = "WolfMaskModule"
 		var dark_mat := make_pbr_mat(Color("#1c1a24"), 0.48, 0.25, true, Color("#ff4d8d"), 0.9)

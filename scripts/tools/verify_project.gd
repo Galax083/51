@@ -1155,18 +1155,25 @@ func _ready() -> void:
 			printerr("  [V19] Rig invalido per %s: prof=%s tree=%s face=%s" % [fid, str(prof_ok), str(tree_ok), str(face_ok)])
 			rigs_v19_ok = false
 
+		var rig9_is_studio: bool = bool(rig9.get_meta("studio_3d_source", false))
 		match str(fid):
 			"sansqlv":
 				if rig9.find_child("BluntObjectModule", true, false) == null:
 					modules_v19_ok = false
 			"sansqlv_awakened":
-				if rig9.find_child("BoneBladesModule", true, false) == null:
+				if rig9_is_studio:
+					if rig9.find_child("BoneBladesModule", true, false) != null:
+						modules_v19_ok = false
+				elif rig9.find_child("BoneBladesModule", true, false) == null:
 					modules_v19_ok = false
 			"aledez":
 				if rig9.find_child("EnergyRifleModule", true, false) == null:
 					modules_v19_ok = false
 			"dazz":
-				if rig9.find_child("WolfMaskModule", true, false) == null or rig9.find_child("WolfClawsModule", true, false) == null:
+				if rig9_is_studio:
+					if rig9.find_child("WolfMaskModule", true, false) != null or rig9.find_child("WolfClawsModule", true, false) != null:
+						modules_v19_ok = false
+				elif rig9.find_child("WolfMaskModule", true, false) == null or rig9.find_child("WolfClawsModule", true, false) == null:
 					modules_v19_ok = false
 			"manuelito":
 				if rig9.find_child("OccultChainsModule", true, false) == null:
@@ -2549,6 +2556,28 @@ func _ready() -> void:
 				ResourceLoader.exists(wglb) and wtex_ok and wmeta_ok and wa_ok,
 				"Alpha 0.6.8: Studio 3D arma %s (glb/2K/spec/tris=%d/grip=%s/markers=%s/no_fb=%s)" % [wid_67, wtris, str(grip_ok), str(markers_ok), str(wa_ok)]
 			)
+		var cmb_studio_w: Node3D = CharacterModelBuilder.instantiate_weapon("chainsaw_sawjer")
+		var cmb_studio_w_ok: bool = cmb_studio_w != null and bool(cmb_studio_w.get_meta("studio_3d_source", false))
+		if cmb_studio_w != null:
+			cmb_studio_w.free()
+		var cmb_legacy_w: Node3D = CharacterModelBuilder.instantiate_weapon("plasma_pistol")
+		var cmb_legacy_w_ok: bool = cmb_legacy_w != null and not bool(cmb_legacy_w.get_meta("studio_3d_source", true))
+		if cmb_legacy_w != null:
+			cmb_legacy_w.free()
+		_check(
+			cmb_studio_w_ok and cmb_legacy_w_ok,
+			"Alpha 0.6.8: CharacterModelBuilder.instantiate_weapon preferisce STUDIO_WEAPONS_DIR con fallback legacy OK"
+		)
+		var bom_tmp_path: String = "user://verify_bom_test.json"
+		var bom_f: FileAccess = FileAccess.open(bom_tmp_path, FileAccess.WRITE)
+		var bom_ok: bool = false
+		if bom_f != null:
+			bom_f.store_buffer(PackedByteArray([0xEF, 0xBB, 0xBF]) + "{\"visual_approved\": true}".to_utf8_buffer())
+			bom_f.close()
+			var bom_parsed: Dictionary = StudioOverridesLoader.load_json_safe(bom_tmp_path)
+			bom_ok = bool(bom_parsed.get("visual_approved", false))
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(bom_tmp_path))
+		_check(bom_ok, "Alpha 0.6.8: StudioOverridesLoader.load_json_safe strippa UTF-8 BOM correttamente")
 
 	# --- Check strutturali Camera Alpha 0.6.8 ---
 	await get_tree().process_frame
