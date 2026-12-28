@@ -3509,11 +3509,314 @@ func _ready() -> void:
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
 
+	# ── Combat Feedback HUD & Paused Card Movelist Verification ──
+	var cf_audio_ok: bool = AudioManager.UI_SFX_IDS.has("ui_deny") and AudioManager._sfx_cache.has("ui_deny")
+	_check(cf_audio_ok, "AudioManager: ui_deny registrato su UI bus e presente in _sfx_cache")
+	var cf_prev_pending: Dictionary = GameState.pending_match.duplicate(true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+		"p2_control_mode": "cpu",
+	}
+	var cf_ps: PackedScene = load(SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH) as PackedScene
+	if cf_ps != null:
+		var cf_m: Node = cf_ps.instantiate()
+		add_child(cf_m)
+		await get_tree().process_frame
+		cf_m.set("_phase", "fight")
+		cf_m.set("_round_timer", 77.0)
+		var cf_fighters: Dictionary = cf_m.call("debug_get_fighters")
+		var cf_pf: FighterActor = cf_fighters.get("p1") as FighterActor
+		var cf_ef: FighterActor = cf_fighters.get("p2") as FighterActor
+		cf_pf.match_active = true
+		cf_ef.match_active = false
+
+		var cf_denied: Array[String] = []
+		cf_pf.action_denied.connect(func(aid: String, rsn: String, _det: Dictionary) -> void:
+			cf_denied.append("%s:%s" % [aid, rsn])
+		)
+		cf_pf.sim.sp = 10.0
+		cf_pf.sp = 10.0
+		cf_pf.sim.jp = 0.0
+		cf_pf.jp = 0.0
+		cf_pf.sp_changed.emit(10.0, 100.0)
+		cf_pf.jp_changed.emit(0.0, 100.0)
+		var sp_deny_null: bool = cf_pf.perform_special("neutral") == null
+		var p1_deny_lbl: Label = cf_m.find_child("P1DenyCalloutLabel", true, false) as Label
+		var sp_deny_ui_ok: bool = sp_deny_null and p1_deny_lbl != null and p1_deny_lbl.visible and p1_deny_lbl.text.contains("25 SP")
+
+		cf_pf.sim.sub_cd = 2.4
+		cf_pf.sub_cd_changed.emit(0.4)
+		var sub_cd_false: bool = not cf_pf.perform_substitution()
+		var sub_cd_ui_ok: bool = sub_cd_false and p1_deny_lbl != null and p1_deny_lbl.text.contains("2.4s")
+
+		cf_pf.sim.sub_cd = 0.0
+		cf_pf.sim.state = FighterSimulation.State.ATTACKING
+		var sub_state_false: bool = not cf_pf.perform_substitution()
+		cf_pf.sim.state = FighterSimulation.State.IDLE_MOVE
+		_check(
+			sp_deny_ui_ok and sub_cd_ui_ok and sub_state_false
+			and cf_denied == ["special:low_sp", "substitution:cooldown", "substitution:state_blocked"],
+			"Combat Feedback HUD: action_denied Special low_sp e Substitution cooldown/state_blocked OK"
+		)
+
+		cf_pf.sim.sp = 35.0
+		cf_pf.sp = 35.0
+		cf_pf.sp_changed.emit(35.0, 100.0)
+		cf_pf.sim.jp = 100.0
+		cf_pf.jp = 100.0
+		cf_pf.jp_changed.emit(100.0, 100.0)
+		var p1_sp_bar: UiThemeFactory.SegmentedBar = cf_m.find_child("P1SpBar", true, false) as UiThemeFactory.SegmentedBar
+		var p1_sp_val: Label = cf_m.find_child("P1SpValueLabel", true, false) as Label
+		var p1_jp_val: Label = cf_m.find_child("P1JpValueLabel", true, false) as Label
+		var p1_jl_pill: PanelContainer = cf_m.find_child("P1JankieReadyPill", true, false) as PanelContainer
+		var p2_sp_bar: UiThemeFactory.SegmentedBar = cf_m.find_child("P2SpBar", true, false) as UiThemeFactory.SegmentedBar
+		var expected_thr := PackedFloat32Array([0.25, 0.30, 0.35])
+		_check(
+			p1_sp_bar != null and p2_sp_bar != null
+			and p1_sp_bar.threshold_ratios == expected_thr and p2_sp_bar.threshold_ratios == expected_thr
+			and p1_sp_val != null and p1_sp_val.text == "35/100"
+			and p1_jp_val != null and p1_jp_val.text == "100/100"
+			and p1_jl_pill != null and p1_jl_pill.visible,
+			"Combat Feedback HUD: soglie SP 25/30/35, valori numerici SP/JP e badge JANKIE PRONTO OK"
+		)
+
+		cf_pf.apply_status("BLEED")
+		cf_pf.apply_status("SHOCK")
+		await get_tree().process_frame
+		var p1_pills: HFlowContainer = cf_m.find_child("P1StatusPills", true, false) as HFlowContainer
+		var bleed_pill: PanelContainer = p1_pills.find_child("StatusPill_BLEED", false, false) as PanelContainer if p1_pills != null else null
+		var bleed_lbl: Label = bleed_pill.get_child(0) as Label if (bleed_pill != null and bleed_pill.get_child_count() > 0) else null
+		var status_pills_ok: bool = (
+			p1_pills != null and p1_pills.get_child_count() == 2
+			and bleed_lbl != null and bleed_lbl.text.begins_with("SANGUINAMENTO ")
+		)
+		var dock_flow: HFlowContainer = cf_m.find_child("ControlsBindingsFlow", true, false) as HFlowContainer
+		var mv_hint: Control = cf_m.find_child("MovelistHintChip", true, false) as Control
+		var dock_ok: bool = dock_flow != null and dock_flow.get_child_count() >= 8 and mv_hint != null and mv_hint.visible
+		_check(status_pills_ok and dock_ok, "Combat Feedback HUD: pillole stato italiane con timer e dock controlli responsive OK")
+
+		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+		cf_m.set("_round_timer", 77.0)
+		cf_m.call("_open_movelist", 1)
+		await get_tree().process_frame
+		var cf_ov: TournamentMovelistOverlay = cf_m.call("get_movelist_overlay") as TournamentMovelistOverlay
+		var mv_paused_ok: bool = (
+			get_tree().paused
+			and is_equal_approx(Engine.time_scale, 1.0)
+			and is_equal_approx(float(cf_m.get("_round_timer")), 77.0)
+			and cf_ov != null and cf_ov.visible
+			and cf_ov.find_child("BaseMovesSection", true, false) != null
+			and cf_ov.find_child("SpecialMovesSection", true, false) != null
+			and cf_ov.find_child("JankieLinkSection", true, false) != null
+			and not cf_ov.is_frame_data_visible()
+		)
+		cf_ov.set_frame_data_visible(true)
+		var fd_toggle_ok: bool = cf_ov.is_frame_data_visible()
+		cf_m.call("_close_movelist")
+		var mv_resumed_ok: bool = (
+			not get_tree().paused
+			and not cf_ov.visible
+			and is_equal_approx(Engine.time_scale, 0.25)
+			and is_equal_approx(float(cf_m.get("_round_timer")), 77.0)
+		)
+		_check(mv_paused_ok and fd_toggle_ok and mv_resumed_ok, "Paused Card Movelist: pausa isolata, categorie carte, toggle S/A/R e KO slow-mo preservato OK")
+
+		remove_child(cf_m)
+		cf_m.free()
+		TimeScaleManager.clear_all()
+	GameState.pending_match = cf_prev_pending
+
 	# Restore GameState
 	GameState.profile_registered = guest_prev_reg
 	GameState.is_guest_session = guest_prev_is_guest
 	GameState.slug_uid = guest_prev_uid
 	GameState.agent_tag = guest_prev_tag
+
+	# ── Save checksum verification, backup import round-trip & load error modals ──
+	var chk_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var chk_prev_cfg: String = ""
+	if chk_had_cfg:
+		var chk_af: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if chk_af != null:
+			chk_prev_cfg = chk_af.get_as_text()
+			chk_af.close()
+	var chk_prev_uid: String = GameState.slug_uid
+	var chk_prev_reg: bool = GameState.profile_registered
+	var chk_prev_tag: String = GameState.agent_tag
+
+	var chk_prof: Dictionary = GameState.create_profile("CHK-TEST", "slug_sigil", "nastysean")
+	var chk_uid: String = str(chk_prof.get("slug_uid", ""))
+	GameState.combo_points = 42
+	GameState.save_progress(false, false)
+	var chk_bkp_dir: String = "user://backups_chk_verify"
+	var chk_bkp_path: String = GameState.export_profile_backup(chk_bkp_dir)
+	var chk_save_path: String = GameState.get_profile_save_path(chk_uid)
+	var chk_bak_path: String = chk_save_path + ".bak"
+
+	# 1) Checksum mismatch on primary falls back to .bak and sets recovered_bak notice
+	var chk_orig_txt: String = ""
+	var rf_chk: FileAccess = FileAccess.open(chk_save_path, FileAccess.READ)
+	if rf_chk != null:
+		chk_orig_txt = rf_chk.get_as_text()
+		rf_chk.close()
+	var chk_tampered_txt: String = chk_orig_txt.replace("\"combo_points\": 42", "\"combo_points\": 999")
+	if chk_tampered_txt == chk_orig_txt:
+		chk_tampered_txt = chk_orig_txt.replace("\"combo_points\":42", "\"combo_points\":999")
+	var wf_chk: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_chk != null:
+		wf_chk.store_string(chk_tampered_txt)
+		wf_chk.flush()
+		wf_chk.close()
+	GameState.load_data()
+	var bak_notice: Dictionary = GameState.consume_save_recovery_notice()
+	var bak_notice_cleared: bool = GameState.consume_save_recovery_notice().is_empty()
+	var chk_bak_fallback_ok: bool = (
+		GameState.profile_registered
+		and GameState.agent_tag == "CHK-TEST"
+		and str(bak_notice.get("status", "")) == "recovered_bak"
+		and str(bak_notice.get("reason", "")) == "checksum_mismatch"
+		and bak_notice_cleared
+	)
+	_check(chk_bak_fallback_ok, "Save checksum mismatch: fallback automatico a .bak + consume_save_recovery_notice() OK")
+
+	# 2) Legacy save without last_checksum_sha256 passes validation without false alert
+	if FileAccess.file_exists(chk_bak_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(chk_bak_path))
+	var wf_leg: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_leg != null:
+		wf_leg.store_string(JSON.stringify({"save_version": 2, "slug_uid": chk_uid, "agent_tag": "CHK-LEGACY", "hub_fighter_id": "nastysean"}))
+		wf_leg.flush()
+		wf_leg.close()
+	GameState.load_data()
+	var legacy_no_alert_ok: bool = (
+		GameState.profile_registered
+		and GameState.agent_tag == "CHK-LEGACY"
+		and GameState.consume_save_recovery_notice().is_empty()
+	)
+	_check(legacy_no_alert_ok, "Save checksum legacy: salvataggi senza last_checksum_sha256 caricati senza falsi positivi OK")
+
+	# 3) Total load failure (checksum mismatch on both files) -> failed notice + SlugBunkerHub Save Recovery Modal
+	var wf_both1: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_both1 != null:
+		wf_both1.store_string(chk_tampered_txt)
+		wf_both1.flush()
+		wf_both1.close()
+	var wf_both2: FileAccess = FileAccess.open(chk_bak_path, FileAccess.WRITE)
+	if wf_both2 != null:
+		wf_both2.store_string(chk_tampered_txt)
+		wf_both2.flush()
+		wf_both2.close()
+	GameState.load_data()
+	var fail_pending_ok: bool = (
+		GameState.save_recovery_pending
+		and not GameState.profile_registered
+		and str(GameState.pending_save_recovery.get("status", "")) == "failed"
+		and str(GameState.pending_save_recovery.get("reason", "")) == "checksum_mismatch"
+	)
+	var hub_modal_ok: bool = false
+	var hub_rec_ps: PackedScene = load(HubSceneRouter.HUB_SCENE_PATH) as PackedScene
+	if hub_rec_ps != null:
+		var hub_rec_inst: Node = hub_rec_ps.instantiate()
+		add_child(hub_rec_inst)
+		var hub_rec: SlugBunkerHub = hub_rec_inst as SlugBunkerHub
+		if hub_rec != null:
+			var imp_btn: Node = hub_rec.find_child("SaveRecoveryImportBtn", true, false)
+			var new_btn: Node = hub_rec.find_child("SaveRecoveryNewProfileBtn", true, false)
+			var chk_lbl: Label = hub_rec.find_child("SaveRecoveryChecksumLabel", true, false) as Label
+			hub_modal_ok = (
+				hub_rec._save_recovery_open
+				and imp_btn != null
+				and new_btn != null
+				and chk_lbl != null and chk_lbl.text.contains("ERRORE DI INTEGRITÀ")
+			)
+		hub_rec_inst.free()
+	_check(fail_pending_ok and hub_modal_ok, "Save total failure: pending_save_recovery failed + SlugBunkerHub Save Recovery Modal OK")
+
+	# 4) import_profile_backup round-trip (reject tampered, restore valid) + IdMeTerminalOverlay ImportBackupBtn
+	var chk_bad_bkp: String = chk_bkp_dir + "/tampered_backup.json"
+	var wf_bad_bkp: FileAccess = FileAccess.open(chk_bad_bkp, FileAccess.WRITE)
+	if wf_bad_bkp != null:
+		wf_bad_bkp.store_string(chk_tampered_txt)
+		wf_bad_bkp.flush()
+		wf_bad_bkp.close()
+	var bad_imp_res: Dictionary = GameState.import_profile_backup(chk_bad_bkp)
+	var good_imp_res: Dictionary = GameState.import_profile_backup(chk_bkp_path)
+	var imp_roundtrip_ok: bool = (
+		not bool(bad_imp_res.get("ok", true))
+		and bool(good_imp_res.get("ok", false))
+		and GameState.profile_registered
+		and not GameState.save_recovery_pending
+		and GameState.agent_tag == "CHK-TEST"
+		and GameState.combo_points == 42
+	)
+	var idme_imp_ui_ok: bool = false
+	var idme_chk_ov := IdMeTerminalOverlay.new()
+	add_child(idme_chk_ov)
+	idme_chk_ov.open_dossier("account")
+	var idme_imp_btn: Button = idme_chk_ov.find_child("ImportBackupBtn", true, false) as Button
+	idme_imp_ui_ok = idme_imp_btn != null and idme_imp_btn.text == "IMPORTA BACKUP JSON"
+	idme_chk_ov.free()
+	_check(imp_roundtrip_ok and idme_imp_ui_ok, "Backup import round-trip: rifiuta tamper, ripristina backup valido + IdMeTerminalOverlay ImportBackupBtn OK")
+
+	# 5) HubSceneRouter error transitions & HUB_SCENE_PATH loop guard
+	var router_chk: Node = root.get_node_or_null("HubSceneRouter")
+	var router_err_modal_ok: bool = false
+	if router_chk != null:
+		var failed_signals: Array[String] = []
+		var cb_tf := func(p: String, _r: String) -> void:
+			failed_signals.append(p)
+		router_chk.connect("transition_failed", cb_tf)
+		router_chk.call("_handle_load_failure", "res://scenes/nonexistent_modal_check.tscn", "Test errore scena")
+		var err_hub_btn: Button = router_chk.find_child("RouterErrorHubBtn", true, false) as Button
+		var err_close_btn: Button = router_chk.find_child("RouterErrorCloseBtn", true, false) as Button
+		var non_hub_ok: bool = (
+			bool(router_chk.call("has_load_error"))
+			and err_hub_btn != null and err_hub_btn.visible and not err_hub_btn.disabled
+			and err_close_btn != null and not err_close_btn.visible
+		)
+		router_chk.call("_handle_load_failure", HubSceneRouter.HUB_SCENE_PATH, "Test errore hub")
+		var hub_guard_ok: bool = (
+			bool(router_chk.call("has_load_error"))
+			and err_hub_btn != null and not err_hub_btn.visible and err_hub_btn.disabled
+			and err_close_btn != null and err_close_btn.visible
+		)
+		router_chk.call("dismiss_load_error")
+		router_chk.disconnect("transition_failed", cb_tf)
+		router_err_modal_ok = non_hub_ok and hub_guard_ok and failed_signals.size() == 2
+	_check(router_err_modal_ok, "HubSceneRouter error modal: transition_failed, TORNA ALL'HUB e loop-guard CHIUDI su HUB_SCENE_PATH OK")
+
+	# 6) TitleScreen _open_load_error_modal (danger pill, RIPROVA, TORNA ALL'HUB, no BLOCCATO IN BETA)
+	var ts_err_ok: bool = false
+	var ts_err_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	if ts_err_ps != null:
+		var ts_err_inst: Node = ts_err_ps.instantiate()
+		add_child(ts_err_inst)
+		ts_err_inst.call("_open_load_error_modal", "ERRORE CARICAMENTO SCENA", "Impossibile caricare l'arena.")
+		var ts_retry: Button = ts_err_inst.find_child("LoadErrorRetryBtn", true, false) as Button
+		var ts_hub: Button = ts_err_inst.find_child("LoadErrorHubBtn", true, false) as Button
+		var ts_title_lbl: Label = ts_err_inst.get("_modal_title") as Label
+		ts_err_ok = (
+			ts_retry != null and ts_retry.text == "RIPROVA"
+			and ts_hub != null and ts_hub.text == "TORNA ALL'HUB"
+			and ts_title_lbl != null and not ts_title_lbl.text.contains("BLOCCATO IN BETA")
+		)
+		ts_err_inst.free()
+	_check(ts_err_ok, "TitleScreen _open_load_error_modal: RIPROVA + TORNA ALL'HUB senza BLOCCATO IN BETA OK")
+
+	# Cleanup temporary checksum verification artifacts & restore GameState
+	if not chk_uid.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, chk_uid])
+	_remove_dir_recursive(chk_bkp_dir)
+	_restore_active_profile_cfg(chk_had_cfg, chk_prev_cfg)
+	GameState.load_data()
+	if chk_prev_uid.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = chk_prev_reg
+		GameState.agent_tag = chk_prev_tag
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

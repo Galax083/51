@@ -175,6 +175,10 @@ class SegmentedBar extends Control:
 	var empty_color: Color = Color(0.035, 0.048, 0.072, 0.98)
 	var border_color: Color = Color(0.56, 0.67, 0.78, 1.0)
 	var gap: float = 3.0
+	var threshold_ratios: PackedFloat32Array = PackedFloat32Array():
+		set(v):
+			threshold_ratios = v
+			queue_redraw()
 
 	func _init(seg_count: int = 16, col: Color = Color("#34d97b"), min_sz: Vector2 = Vector2(180, 14)) -> void:
 		segments = maxi(4, seg_count)
@@ -232,6 +236,15 @@ class SegmentedBar extends Control:
 			for i in range(1, segments):
 				var lx := pad + float(i) * step_w
 				draw_line(Vector2(lx, pad + 1.0), Vector2(lx, size.y - pad - 1.0), div_col, 1.5)
+
+		if not threshold_ratios.is_empty() and size.x > 24.0:
+			var inner_w: float = size.x - pad * 2.0
+			for tr: float in threshold_ratios:
+				var clamped_tr: float = clampf(tr, 0.02, 0.98)
+				var tx: float = pad + inner_w * clamped_tr
+				var reached: bool = ratio >= clamped_tr
+				var tick_col: Color = Color(1.0, 1.0, 1.0, 0.96) if hc else (Color(1.0, 0.96, 0.78, 0.92) if reached else Color(0.75, 0.88, 1.0, 0.65))
+				draw_line(Vector2(tx, 1.0), Vector2(tx, size.y - 1.0), tick_col, 1.8, true)
 
 static func add_corner_brackets(target: Control, color: Color = COL_ACCENT, arm: float = 16.0, thick: float = 1.2) -> CornerBracketOverlay:
 	var ov := CornerBracketOverlay.new(color, arm, thick, 1.0)
