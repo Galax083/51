@@ -172,12 +172,18 @@ func _poll_async_loading() -> void:
 				get_tree().change_scene_to_packed(packed)
 			else:
 				printerr("[TitleScreen] Risorsa arena non valida: ", done_path)
-				_emit_scene_load_failure(done_path, "invalid_scene")
+				if has_node("/root/RuntimeRecoveryOverlay"):
+					_emit_scene_load_failure(done_path, "invalid_scene")
+				else:
+					_open_load_error_modal("ERRORE CARICAMENTO SCENA", "Impossibile caricare la scena dell'arena selezionata. Puoi riprovare oppure tornare all'Hub.", done_path)
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			var failed_path := _loading_path
 			cancel_async_scene_load()
 			printerr("[TitleScreen] Errore caricamento asincrono arena: ", failed_path)
-			_emit_scene_load_failure(failed_path, "load_failed")
+			if has_node("/root/RuntimeRecoveryOverlay"):
+				_emit_scene_load_failure(failed_path, "load_failed")
+			else:
+				_open_load_error_modal("ERRORE CARICAMENTO SCENA", "Il caricamento asincrono dell'arena è stato interrotto. Puoi riprovare oppure tornare all'Hub.", failed_path)
 
 func _emit_scene_load_failure(scene_path: String, reason: String, err_code: int = OK) -> void:
 	var details: Dictionary = {
@@ -755,10 +761,53 @@ func _start_tournament_match(mode: String = "match") -> void:
 		if not delegated_to_router:
 			var reason: String = "busy" if err == ERR_BUSY else ("not_found" if err == ERR_FILE_NOT_FOUND else "request_failed")
 			printerr("[TitleScreen] Errore avvio match (%d): %s" % [int(err), TOURNAMENT_SCENE_PATH])
-			_emit_scene_load_failure(TOURNAMENT_SCENE_PATH, reason, err)
+			if has_node("/root/RuntimeRecoveryOverlay"):
+				_emit_scene_load_failure(TOURNAMENT_SCENE_PATH, reason, err)
+			else:
+				_open_load_error_modal("ERRORE CARICAMENTO SCENA", "Impossibile avviare il caricamento dell'arena. Puoi riprovare oppure tornare all'Hub.", TOURNAMENT_SCENE_PATH)
 
 func _start_training_room() -> void:
 	_start_tournament_match("training")
+
+func _open_load_error_modal(title_text: String, desc_text: String, retry_scene_path: String = TOURNAMENT_SCENE_PATH) -> void:
+	_clear_modal_body()
+	_active_modal_kind = "load_error"
+	var pill := UiThemeFactory.make_status_pill("ERRORE CARICAMENTO", UiThemeFactory.COL_DANGER)
+	_modal_body.add_child(pill)
+
+	var lbl := Label.new()
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.text = desc_text
+	lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_modal_body.add_child(lbl)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	_modal_body.add_child(actions)
+
+	var retry_btn := Button.new()
+	retry_btn.name = "LoadErrorRetryBtn"
+	retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	retry_btn.text = "RIPROVA"
+	retry_btn.pressed.connect(func() -> void:
+		_close_modal()
+		if not retry_scene_path.is_empty():
+			request_async_scene_load(retry_scene_path)
+	)
+	actions.add_child(retry_btn)
+
+	var hub_btn := Button.new()
+	hub_btn.name = "LoadErrorHubBtn"
+	hub_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hub_btn.text = "TORNA ALL'HUB"
+	hub_btn.pressed.connect(func() -> void:
+		_close_modal()
+		if not _overlay_mode and has_node("/root/HubSceneRouter"):
+			get_node("/root/HubSceneRouter").call("return_to_hub")
+	)
+	actions.add_child(hub_btn)
+
+	_show_modal(title_text, false, retry_btn)
 
 func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
 	_clear_modal_body()

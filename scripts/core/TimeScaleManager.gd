@@ -15,6 +15,8 @@ var _last_scene_id: int = 0
 var _debug_slowmo: float = 1.0
 var _debug_paused: bool = false
 var _frame_step_pending: int = 0
+var _was_paused: bool = false
+var _expired_keys: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -25,17 +27,25 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_sync_scene_guard()
+	var tree: SceneTree = get_tree()
 	if _frame_step_pending > 0:
 		_frame_step_pending -= 1
-		if _frame_step_pending == 0:
-			var tree: SceneTree = get_tree()
-			if tree != null:
-				tree.paused = true
+		if _frame_step_pending == 0 and tree != null:
+			tree.paused = true
+	var is_paused: bool = (tree != null and tree.paused)
+	if is_paused:
+		if not _was_paused:
+			_was_paused = true
+			Engine.time_scale = 1.0
+		return
+	if _was_paused:
+		_was_paused = false
+		_recompute_scale()
 	if _entries.is_empty():
 		return
 	var unscaled_dt: float = delta / maxf(0.05, _current_scale)
-	var expired_keys: Array[String] = []
-	for key_variant: Variant in _entries.keys():
+	_expired_keys.clear()
+	for key_variant: Variant in _entries:
 		var key: String = str(key_variant)
 		var entry: Dictionary = _entries[key]
 		var remaining: float = float(entry["remaining"])
@@ -43,10 +53,20 @@ func _process(delta: float) -> void:
 			remaining -= unscaled_dt
 			entry["remaining"] = remaining
 			if remaining <= 0.0:
-				expired_keys.append(key)
-	for expired_key: String in expired_keys:
+				_expired_keys.append(key)
+	for expired_key: String in _expired_keys:
 		_entries.erase(expired_key)
-	if not expired_keys.is_empty():
+	if not _expired_keys.is_empty():
+		_recompute_scale()
+
+func sync_pause_state() -> void:
+	var tree: SceneTree = get_tree()
+	var is_paused: bool = (tree != null and tree.paused)
+	if is_paused:
+		_was_paused = true
+		Engine.time_scale = 1.0
+	else:
+		_was_paused = false
 		_recompute_scale()
 
 func _sync_scene_guard() -> void:
@@ -73,9 +93,11 @@ func release_scale(tag: String) -> void:
 
 func clear_all() -> void:
 	_entries.clear()
+	_expired_keys.clear()
 	_current_scale = 1.0
 	_debug_slowmo = 1.0
 	_debug_paused = false
+	_was_paused = false
 	_frame_step_pending = 0
 	Engine.time_scale = 1.0
 	var tree: SceneTree = get_tree()
@@ -128,11 +150,16 @@ func _recompute_scale() -> void:
 		return
 	var best_priority: int = -1
 	var best_scale: float = 1.0
-	for key_variant: Variant in _entries.keys():
+	for key_variant: Variant in _entries:
 		var entry: Dictionary = _entries[key_variant]
 		var prio: int = int(entry["priority"])
 		if prio > best_priority:
 			best_priority = prio
 			best_scale = float(entry["scale"])
 	_current_scale = best_scale
-	Engine.time_scale = best_scale
+	var tree: SceneTree = get_tree()
+	if tree != null and tree.paused:
+		_was_paused = true
+		Engine.time_scale = 1.0
+	else:
+		Engine.time_scale = best_scale
