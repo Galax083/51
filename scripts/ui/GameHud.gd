@@ -10,6 +10,7 @@ signal party_character_selected(char_id: String)
 
 var _root: Control
 var _party_buttons: Dictionary = {}
+var _active_portrait_slot: Control
 var _active_label: Label
 var _ability_label: Label
 var _device_label: Label
@@ -47,6 +48,7 @@ var _overlay_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusSc
 var _overlay_kind: String = ""
 var _paused: bool = false
 var _last_char_id: String = "nastysean"
+var _last_dossier_id: String = ""
 var _last_relays_on: int = 0
 var _last_relays_total: int = 3
 var _last_dossiers_on: int = 0
@@ -68,6 +70,8 @@ func _ready() -> void:
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	GameState.combo_points_changed.connect(_on_combo_points_changed)
+	if GameState.has_signal("locale_changed") and not GameState.is_connected("locale_changed", _on_locale_changed):
+		GameState.locale_changed.connect(_on_locale_changed)
 	if not GameState.settings_changed.is_connected(_on_settings_changed):
 		GameState.settings_changed.connect(_on_settings_changed)
 	_refresh_device_ui()
@@ -80,26 +84,46 @@ func _exit_tree() -> void:
 		var cb := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
 			gs.disconnect("settings_changed", cb)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb_loc):
+			gs.disconnect("locale_changed", cb_loc)
 
 func _on_settings_changed() -> void:
 	UiThemeFactory.refresh_node_high_contrast(self)
+
+func _on_locale_changed(_new_locale: String) -> void:
+	if _overlay_close_btn:
+		_overlay_close_btn.text = tr("UI_CLOSE")
+	_on_combo_points_changed(GameState.combo_points)
+	_refresh_device_ui()
+	if _dialogue_panel and _dialogue_panel.visible:
+		_show_current_dialogue()
+	if _overlay_layer and _overlay_layer.visible:
+		match _overlay_kind:
+			"pause":
+				show_pause()
+			"karma":
+				show_karma_choice()
+			"dossier":
+				if not _last_dossier_id.is_empty():
+					show_dossier(_last_dossier_id)
 
 func _on_input_device_changed(_dev: String) -> void:
 	_refresh_device_ui()
 
 func _on_combo_points_changed(_pts: int) -> void:
 	if _points_label:
-		_points_label.text = "PT COMBO: %d" % GameState.combo_points
+		_points_label.text = tr("HUD_COMBO_POINTS_FMT") % GameState.combo_points
 
 func _refresh_rank_label() -> void:
 	if _rank_label:
-		_rank_label.text = "RANK: %s  •  KARMA: %s" % [GameState.rank, GameState.karma_label]
+		_rank_label.text = tr("HUD_RANK_KARMA_FMT") % [GameState.rank, GameState.karma_label]
 
 func _refresh_device_ui() -> void:
 	if _device_label:
 		_device_label.text = InputPromptManager.get_compact_device_hint()
 	if _dialogue_next_btn:
-		_dialogue_next_btn.text = InputPromptManager.format_tokens("AVANTI {INTERACT}")
+		_dialogue_next_btn.text = InputPromptManager.format_tokens(tr("HUD_DIALOGUE_NEXT"))
 	_refresh_rank_label()
 	update_active_character(_last_char_id)
 	if _use_custom_status:
@@ -159,7 +183,15 @@ func _build_ui() -> void:
 	top_left.add_child(tl_vb)
 
 	var tl_hdr := HBoxContainer.new()
+	tl_hdr.add_theme_constant_override("separation", 8)
 	tl_vb.add_child(tl_hdr)
+
+	_active_portrait_slot = Control.new()
+	_active_portrait_slot.name = "ActivePortraitSlot"
+	_active_portrait_slot.custom_minimum_size = Vector2(44, 44)
+	_active_portrait_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_active_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl_hdr.add_child(_active_portrait_slot)
 
 	_active_label = Label.new()
 	_active_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -172,13 +204,13 @@ func _build_ui() -> void:
 	pt_chip.theme_type_variation = &"CapsuleChip"
 	tl_hdr.add_child(pt_chip)
 	_points_label = Label.new()
-	_points_label.text = "PT COMBO: %d" % GameState.combo_points
+	_points_label.text = tr("HUD_COMBO_POINTS_FMT") % GameState.combo_points
 	_points_label.theme_type_variation = &"WarnLabel"
 	pt_chip.add_child(_points_label)
 
 	_rank_label = Label.new()
 	_rank_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_rank_label.text = "RANK: %s  •  KARMA: %s" % [GameState.rank, GameState.karma_label]
+	_rank_label.text = tr("HUD_RANK_KARMA_FMT") % [GameState.rank, GameState.karma_label]
 	_rank_label.theme_type_variation = &"MutedLabel"
 	tl_vb.add_child(_rank_label)
 
@@ -206,6 +238,7 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
+		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
 		btn.pressed.connect(func():
 			if not is_blocking_input():
 				party_character_selected.emit(cid)
@@ -261,7 +294,7 @@ func _build_ui() -> void:
 
 	_device_label = Label.new()
 	_device_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_device_label.text = "INPUT: TASTIERA / MOUSE"
+	_device_label.text = InputPromptManager.get_compact_device_hint()
 	_device_label.theme_type_variation = &"MutedLabel"
 	tr_vb.add_child(_device_label)
 
@@ -365,7 +398,7 @@ func _build_ui() -> void:
 	d_vb.add_child(_dialogue_text)
 
 	_dialogue_next_btn = Button.new()
-	_dialogue_next_btn.text = InputPromptManager.format_tokens("AVANTI {INTERACT}")
+	_dialogue_next_btn.text = InputPromptManager.format_tokens(tr("HUD_DIALOGUE_NEXT"))
 	_dialogue_next_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_dialogue_next_btn.pressed.connect(advance_dialogue)
 	d_vb.add_child(_dialogue_next_btn)
@@ -408,7 +441,7 @@ func _build_ui() -> void:
 	hdr.add_child(_overlay_title)
 
 	_overlay_close_btn = Button.new()
-	_overlay_close_btn.text = "CHIUDI"
+	_overlay_close_btn.text = tr("UI_CLOSE")
 	_overlay_close_btn.pressed.connect(close_overlay)
 	hdr.add_child(_overlay_close_btn)
 
@@ -426,6 +459,10 @@ func update_active_character(char_id: String) -> void:
 	if ch.is_empty():
 		return
 	var acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+	if _active_portrait_slot != null:
+		for c in _active_portrait_slot.get_children():
+			c.queue_free()
+		_active_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(char_id, acc, Vector2(44, 44)))
 	_active_label.text = "%s  ·  %s" % [ch["name"], ch["role"]]
 	_ability_label.text = InputPromptManager.format_tokens("%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])])
 	if _energy_bar:
@@ -544,13 +581,13 @@ func _show_current_dialogue() -> void:
 			cb.call()
 		return
 	var line: Dictionary = _dialogue_queue[0]
-	_dialogue_speaker.text = str(line.get("speaker", "TERMINALE"))
+	_dialogue_speaker.text = tr(str(line.get("speaker", "HUD_SPEAKER_TERMINAL")))
 	var tone: String = str(line.get("tone", "normal"))
 	match tone:
 		"dreamcore": _dialogue_speaker.theme_type_variation = &"DangerLabel"
 		"alert": _dialogue_speaker.theme_type_variation = &"WarnLabel"
 		_: _dialogue_speaker.theme_type_variation = &"AccentLabel"
-	_dialogue_text.text = InputPromptManager.format_tokens(str(line.get("text", "")))
+	_dialogue_text.text = InputPromptManager.format_tokens(tr(str(line.get("text", ""))))
 
 func advance_dialogue() -> void:
 	if not _dialogue_panel.visible:
@@ -606,13 +643,14 @@ func show_dossier(dossier_id: String) -> void:
 	var d := GameDatabase.get_dossier(dossier_id)
 	if d.is_empty():
 		return
+	_last_dossier_id = dossier_id
 	_clear_overlay()
 	_overlay_kind = "dossier"
 	if _overlay_tag: _overlay_tag.text = str(d["classification"])
 	_overlay_title.text = "%s — %s" % [d["code"], d["title"]]
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.text = "Settore: %s\n\n%s" % [d["sector"], "\n\n".join(d["body"])]
+	lbl.text = tr("HUD_DOSSIER_BODY_FMT") % [d["sector"], "\n\n".join(d["body"])]
 	_overlay_body.add_child(lbl)
 	_set_overlay_open(true)
 	_open_overlay_focus()
@@ -623,13 +661,14 @@ func show_movelist(active_char_id: String) -> void:
 	_overlay_kind = "movelist"
 	var ch := GameDatabase.get_character(active_char_id)
 	if _overlay_tag: _overlay_tag.text = InputPromptManager.get_device_label()
-	_overlay_title.text = "LISTA MOSSE & COMBO — %s" % str(ch.get("name", "")).to_upper()
+	_overlay_title.text = tr("HUD_MOVELIST_TITLE_FMT") % str(ch.get("name", "")).to_upper()
 
 	var hdr := Label.new()
 	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var movelist_hint := _movelist_hint_override if not _movelist_hint_override.is_empty() else "Suggerimento: colpisci nemici/manichini, attiva Radio-Fari o trova Dossier per sbloccare nuove combo."
-	hdr.text = "Punti Combo disponibili: %d  |  Stili: %s\n%s" % [
-		GameState.combo_points, ", ".join(ch.get("fighting_styles", [])), movelist_hint
+	var movelist_hint := _movelist_hint_override if not _movelist_hint_override.is_empty() else tr("HUD_MOVELIST_HINT")
+	hdr.text = "%s\n%s" % [
+		tr("HUD_MOVELIST_HEADER_FMT") % [GameState.combo_points, ", ".join(ch.get("fighting_styles", []))],
+		movelist_hint,
 	]
 	hdr.theme_type_variation = &"DossierLabel"
 	_overlay_body.add_child(hdr)
@@ -663,30 +702,30 @@ func show_movelist(active_char_id: String) -> void:
 		var title := Label.new()
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title.text = "%s%s   —   %s" % [str(combo["name"]), eff_str, "SBLOCCATA" if unlocked else ("BLOCCATA (%d PT)" % cost)]
+		title.text = "%s%s   —   %s" % [str(combo["name"]), eff_str, tr("HUD_COMBO_UNLOCKED") if unlocked else (tr("HUD_COMBO_LOCKED_FMT") % cost)]
 		title.theme_type_variation = &"" if unlocked else &"WarnLabel"
 		hdr_row.add_child(title)
 
 		var seq := Label.new()
 		seq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		seq.text = "COMANDO: %s   |   DMG: %.0f" % [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
+		seq.text = tr("HUD_COMBO_CMD_FMT") % [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
 		seq.theme_type_variation = &"DossierLabel"
 		vb.add_child(seq)
 
 		var desc := Label.new()
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.text = str(combo.get("desc", ""))
+		desc.text = tr(str(combo.get("desc", "")))
 		desc.theme_type_variation = &"MutedLabel"
 		vb.add_child(desc)
 
 		if not unlocked:
 			var ubtn := Button.new()
-			ubtn.text = "SBLOCCA (%d PT)" % cost
+			ubtn.text = tr("HUD_BTN_UNLOCK_FMT") % cost
 			ubtn.disabled = GameState.combo_points < cost
 			ubtn.pressed.connect(func():
 				if GameState.unlock_combo(cid, true):
 					AudioManager.play_sfx("relay_on")
-					show_toast("COMBO SBLOCCATA: %s!" % str(combo["name"]))
+					show_toast(tr("HUD_TOAST_COMBO_UNLOCKED_FMT") % str(combo["name"]))
 					show_movelist(active_char_id)
 			)
 			row.add_child(ubtn)
@@ -698,22 +737,10 @@ func show_help() -> void:
 	_clear_overlay()
 	_overlay_kind = "help"
 	if _overlay_tag: _overlay_tag.text = InputPromptManager.get_device_label()
-	_overlay_title.text = _help_title_override if not _help_title_override.is_empty() else "COMANDI & OBIETTIVI"
+	_overlay_title.text = _help_title_override if not _help_title_override.is_empty() else tr("HUD_HELP_TITLE")
 	var l := Label.new()
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var help_body := _help_body_override if not _help_body_override.is_empty() else (
-		"• {MOVE}: Movimento\n"
-		+ "• {JUMP}: Salto\n"
-		+ "• {SWITCH_TAG}: Cambia Slaughter-boy (Tag-Switch)\n"
-		+ "• {LIGHT}: Attacco Leggero / Abilità (catena combo 1-2-3)\n"
-		+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
-		+ "• {DASH}: Scatto rapido\n"
-		+ "• {INTERACT}: Interagisci (Dossier, Jukebox, Console, Buggy, Radio-Fari)\n"
-		+ "• {CAM_HOLD} o {CAM_ROT}: Ruota telecamera (niente visuale libera da mouse!)\n"
-		+ "• {AUTO_CAM}: Attiva / Disattiva Auto-Cam (attiva di default)\n"
-		+ "• {MOVELIST}: Lista Mosse & Combo sbloccabili\n"
-		+ "• {PAUSE}: Pausa e Impostazioni grafiche"
-	)
+	var help_body := _help_body_override if not _help_body_override.is_empty() else tr("HUD_HELP_BODY")
 	l.text = InputPromptManager.format_tokens(help_body)
 	_overlay_body.add_child(l)
 	_set_overlay_open(true)
@@ -722,19 +749,46 @@ func show_help() -> void:
 func show_pause() -> void:
 	_clear_overlay()
 	_overlay_kind = "pause"
-	_paused = true
-	pause_toggled.emit(true)
-	if _overlay_tag: _overlay_tag.text = "IMPOSTAZIONI"
-	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else "PAUSA — TERMINALE SLUG"
+	if not _paused:
+		_paused = true
+		pause_toggled.emit(true)
+	if _overlay_tag: _overlay_tag.text = tr("HUD_PAUSE_TAG")
+	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else tr("HUD_PAUSE_TITLE")
+
+	var lang_row := HBoxContainer.new()
+	lang_row.add_theme_constant_override("separation", 12)
+	_overlay_body.add_child(lang_row)
+
+	var lang_lbl := Label.new()
+	lang_lbl.text = tr("SETTINGS_LANGUAGE")
+	lang_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lang_row.add_child(lang_lbl)
+
+	var lang_opt := OptionButton.new()
+	lang_opt.name = "LanguageSelect"
+	lang_opt.custom_minimum_size = Vector2(220, 32)
+	var lang_sel := 0
+	for i in range(GameState.LOCALE_OPTIONS.size()):
+		var opt_entry: Dictionary = GameState.LOCALE_OPTIONS[i]
+		lang_opt.add_item(str(opt_entry["label"]), i)
+		if str(opt_entry["id"]) == GameState.locale:
+			lang_sel = i
+	lang_opt.selected = lang_sel
+	lang_opt.item_selected.connect(func(idx: int):
+		var chosen_loc := str(GameState.LOCALE_OPTIONS[idx]["id"])
+		GameState.set_locale(chosen_loc, true)
+		AudioManager.play_sfx("ui_beep")
+	)
+	lang_row.add_child(lang_opt)
 
 	var first_toggle: Control = null
 	for t in [
-		{"key": "auto_camera", "label": "Auto-Cam Fluida (Consigliata)", "val": GameState.auto_camera},
-		{"key": "bloom_enabled", "label": "HDR Glow / Bloom", "val": GameState.bloom_enabled},
-		{"key": "ssao_enabled", "label": "SSAO", "val": GameState.ssao_enabled},
-		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica", "val": GameState.volumetric_fog_enabled},
-		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati", "val": GameState.outline_enabled},
-		{"key": "gore_enabled", "label": "Gore / Fatality Splatter", "val": GameState.gore_enabled},
+		{"key": "auto_camera", "label": tr("SETTINGS_AUTO_CAM_RECOMMENDED"), "val": GameState.auto_camera},
+		{"key": "bloom_enabled", "label": tr("SETTINGS_BLOOM"), "val": GameState.bloom_enabled},
+		{"key": "ssao_enabled", "label": tr("SETTINGS_SSAO_SHORT"), "val": GameState.ssao_enabled},
+		{"key": "volumetric_fog_enabled", "label": tr("SETTINGS_VOLUMETRIC_FOG"), "val": GameState.volumetric_fog_enabled},
+		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
+		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])
@@ -747,7 +801,7 @@ func show_pause() -> void:
 
 	var preset_chk := CheckButton.new()
 	preset_chk.name = "PausePresetCheck"
-	preset_chk.text = "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
+	preset_chk.text = tr("SETTINGS_KB_ONLY_PRESET")
 	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
 	preset_chk.toggled.connect(func(v: bool):
 		GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
@@ -756,13 +810,13 @@ func show_pause() -> void:
 
 	var res_btn := Button.new()
 	res_btn.name = "PauseResumeBtn"
-	res_btn.text = "RIPRENDI"
+	res_btn.text = tr("HUD_BTN_RESUME")
 	res_btn.pressed.connect(close_overlay)
 	_overlay_body.add_child(res_btn)
 
 	var title_btn := Button.new()
 	title_btn.name = "PauseTitleBtn"
-	title_btn.text = "TORNA AL TERMINALE INIZIALE"
+	title_btn.text = tr("HUD_BTN_RETURN_TITLE")
 	title_btn.pressed.connect(func(): return_to_title_requested.emit())
 	_overlay_body.add_child(title_btn)
 
@@ -772,25 +826,30 @@ func show_pause() -> void:
 func show_karma_choice() -> void:
 	_clear_overlay()
 	_overlay_kind = "karma"
-	if _overlay_tag: _overlay_tag.text = "PROTOCOLLO FINALE"
-	_overlay_title.text = "SCELTA KARMA — INVERNO POST-NUCLEARE"
+	if _overlay_tag: _overlay_tag.text = tr("HUD_KARMA_TAG")
+	_overlay_title.text = tr("HUD_KARMA_TITLE")
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	intro.text = "Sei arrivato fuori dal Bunker Slug. Davanti a te la sagoma monumentale della SlaughterHouse. Come rispondi al segnale?"
+	intro.text = tr("HUD_KARMA_INTRO")
 	_overlay_body.add_child(intro)
 	var first_choice_btn: Control = null
 	var choice_idx: int = 0
 	for choice in GameDatabase.KARMA_CHOICES:
+		var loc_choice: Dictionary = choice.duplicate(true)
+		loc_choice["label"] = tr(str(choice["label"]))
+		loc_choice["subtitle"] = tr(str(choice["subtitle"]))
+		loc_choice["outcome"] = tr(str(choice["outcome"]))
 		var btn := Button.new()
 		btn.name = "KarmaChoiceBtn_%d" % choice_idx
 		choice_idx += 1
-		btn.text = "%s\n%s" % [choice["label"], choice["subtitle"]]
+		btn.text = "%s\n%s" % [loc_choice["label"], loc_choice["subtitle"]]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.pressed.connect(func():
 			_overlay_kind = ""
 			_set_overlay_open(false)
 			_overlay_focus_scope.close(true)
-			karma_selected.emit(choice)
+			karma_selected.emit(loc_choice)
 		)
 		_overlay_body.add_child(btn)
 		if first_choice_btn == null:
