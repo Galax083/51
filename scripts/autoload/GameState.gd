@@ -5,6 +5,7 @@ extends Node
 ## con scrittura atomica (.tmp + flush + .bak) e settings separati in user://settings.cfg.
 
 signal settings_changed
+signal locale_changed(new_locale: String)
 signal profile_changed
 signal profile_switched(new_slug_uid: String)
 signal hub_fighter_changed(fighter_id: String)
@@ -53,16 +54,22 @@ const AGENT_AVATARS: Array[Dictionary] = [
 ]
 
 const RANK_THRESHOLDS: Array[Dictionary] = [
-	{"min_score": 245, "label": "LV. 10 // DIRETTORE SHADOWSLUG"},
-	{"min_score": 190, "label": "LV. 9 // VICE DIRETTORE"},
-	{"min_score": 145, "label": "LV. 8 // CAPO SEZIONE"},
-	{"min_score": 110, "label": "LV. 7 // ANALISTA OWL"},
-	{"min_score": 82, "label": "LV. 6 // AGENTE SPECIALE"},
-	{"min_score": 58, "label": "LV. 5 // ISPETTORE"},
-	{"min_score": 38, "label": "LV. 4 // INVESTIGATORE"},
-	{"min_score": 22, "label": "LV. 3 // AGENTE"},
-	{"min_score": 10, "label": "LV. 2 // CADETTO"},
-	{"min_score": 0, "label": "LV. 1 // RECLUTA"},
+	{"min_score": 245, "label": "RANK_LV_10"},
+	{"min_score": 190, "label": "RANK_LV_9"},
+	{"min_score": 145, "label": "RANK_LV_8"},
+	{"min_score": 110, "label": "RANK_LV_7"},
+	{"min_score": 82, "label": "RANK_LV_6"},
+	{"min_score": 58, "label": "RANK_LV_5"},
+	{"min_score": 38, "label": "RANK_LV_4"},
+	{"min_score": 22, "label": "RANK_LV_3"},
+	{"min_score": 10, "label": "RANK_LV_2"},
+	{"min_score": 0, "label": "RANK_LV_1"},
+]
+
+const SUPPORTED_LOCALES: Array[String] = ["en", "it"]
+const LOCALE_OPTIONS: Array[Dictionary] = [
+	{"id": "en", "label": "English"},
+	{"id": "it", "label": "Italiano"},
 ]
 
 const VIDEO_RESOLUTIONS: Array[Vector2i] = [
@@ -72,7 +79,6 @@ const VIDEO_RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(2560, 1440),
 ]
 const FPS_CAP_OPTIONS: Array[int] = [0, 30, 60, 120, 144]
-const SUPPORTED_LOCALES: Array[String] = ["it", "en"]
 
 # Profilo Id|me (Alpha 0.4 + retrocompatibilità Beta 1.01 / Alpha 0.1-0.3)
 var slug_uid: String = ""
@@ -140,7 +146,6 @@ var auto_camera: bool = true
 var tournament_cam_mode: int = 0
 
 # Video (v1.4)
-var locale: String = "it"
 var resolution_index: int = 0
 var window_mode: String = "windowed" # windowed | borderless | fullscreen
 var scaling_3d_mode: String = "fsr2" # bilinear | fsr | fsr2
@@ -165,6 +170,10 @@ var stick_deadzone: float = 0.25
 var vibration_enabled: bool = true
 var custom_bindings: Dictionary = {}
 
+# Localizzazione (TranslationServer + gettext PO)
+var locale: String = "en"
+var locale_is_auto: bool = true
+
 # Accessibilità (v1.4)
 const UI_TEXT_SCALE_MIN: float = 1.0
 const UI_TEXT_SCALE_MAX: float = 2.0
@@ -181,7 +190,9 @@ var captions_enabled: bool = false
 var sfx_captions_enabled: bool = true
 var caption_scale: float = 1.0
 
-var dev_overlay: DevOverlay = null
+const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
+
+var dev_overlay: CanvasLayer = null
 var save_recovery_pending: bool = false
 var pending_save_recovery: Dictionary = {}
 var last_quarantined_files: Array[String] = []
@@ -271,7 +282,15 @@ func _attach_dev_overlay() -> void:
 		return
 	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
 		return
-	dev_overlay = DevOverlay.new()
+	if not ResourceLoader.exists(DEV_OVERLAY_SCRIPT_PATH):
+		return
+	var overlay_script: Resource = ResourceLoader.load(DEV_OVERLAY_SCRIPT_PATH)
+	if not (overlay_script is GDScript):
+		return
+	var inst: Variant = (overlay_script as GDScript).new()
+	if not (inst is CanvasLayer):
+		return
+	dev_overlay = inst as CanvasLayer
 	add_child(dev_overlay)
 
 func _connect_event_bus() -> void:
@@ -547,16 +566,6 @@ func _parse_string_array(raw: Variant) -> Array[String]:
 			out.append(str(x))
 	return out
 
-func _sanitize_locale(raw_locale: String) -> String:
-	var clean: String = raw_locale.strip_edges().to_lower()
-	if clean.begins_with("en"):
-		return "en"
-	return "it"
-
-func apply_locale() -> void:
-	locale = _sanitize_locale(locale)
-	TranslationServer.set_locale(locale)
-
 func _sanitize_hub_fighter(fighter_id: String) -> String:
 	var clean: String = fighter_id.strip_edges().to_lower()
 	if OFFICIAL_HUB_FIGHTERS.has(clean):
@@ -656,7 +665,7 @@ func _reset_profile_state() -> void:
 	cloud_provider = "local_only"
 	last_checksum_sha256 = ""
 
-	rank = "LV. 1 // RECLUTA"
+	rank = tr("RANK_LV_1")
 	karma_value = 0
 	karma_label = "Normal"
 	prologue_completed = false
@@ -866,6 +875,50 @@ func confirm_new_profile_after_corruption() -> void:
 	slug_uid = ""
 	save_recovery_resolved.emit("new_profile")
 
+func normalize_locale(raw_locale: String) -> String:
+	var clean: String = raw_locale.strip_edges().to_lower().replace("-", "_")
+	if clean == "it" or clean.begins_with("it_") or clean == "italian":
+		return "it"
+	return "en"
+
+func detect_initial_locale() -> String:
+	if has_node("/root/SteamManager"):
+		var sm: Node = get_node("/root/SteamManager")
+		if sm.has_method("get_steam_locale"):
+			var steam_loc: String = str(sm.call("get_steam_locale")).strip_edges()
+			if not steam_loc.is_empty():
+				return normalize_locale(steam_loc)
+	var os_loc: String = OS.get_locale_language()
+	if os_loc.is_empty():
+		os_loc = OS.get_locale()
+	return normalize_locale(os_loc)
+
+func _apply_locale_runtime(new_locale: String) -> void:
+	locale = normalize_locale(new_locale)
+	TranslationServer.set_locale(locale)
+	compute_investigator_rank()
+
+func apply_detected_locale(detected_locale: String) -> void:
+	if not locale_is_auto:
+		return
+	var normalized: String = normalize_locale(detected_locale)
+	if normalized == locale and TranslationServer.get_locale().begins_with(normalized):
+		return
+	_apply_locale_runtime(normalized)
+	locale_changed.emit(locale)
+	settings_changed.emit()
+
+func set_locale(new_locale: String, persist: bool = true) -> void:
+	var normalized: String = normalize_locale(new_locale)
+	var changed: bool = (normalized != locale) or locale_is_auto
+	locale_is_auto = false
+	_apply_locale_runtime(normalized)
+	if persist:
+		save_settings()
+	if changed:
+		locale_changed.emit(locale)
+		settings_changed.emit()
+
 func load_data() -> void:
 	wait_for_pending_progress_write()
 	save_recovery_pending = false
@@ -876,7 +929,9 @@ func load_data() -> void:
 	_pending_recovery_is_legacy = false
 	if FileAccess.file_exists(_p_settings()):
 		_load_settings_cfg(_p_settings())
-	apply_locale()
+	else:
+		locale_is_auto = true
+		_apply_locale_runtime(detect_initial_locale())
 
 	var active_uid: String = _read_active_profile_uid()
 	if not active_uid.is_empty():
@@ -979,8 +1034,6 @@ func _load_settings_cfg(path: String) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
-	locale = _sanitize_locale(str(cfg.get_value("general", "locale", locale)))
-	apply_locale()
 	resolution_index = clampi(int(cfg.get_value("video", "resolution_index", resolution_index)), 0, VIDEO_RESOLUTIONS.size() - 1)
 	window_mode = str(cfg.get_value("video", "window_mode", window_mode)).to_lower()
 	scaling_3d_mode = str(cfg.get_value("video", "scaling_3d_mode", scaling_3d_mode)).to_lower()
@@ -1022,6 +1075,18 @@ func _load_settings_cfg(path: String) -> void:
 	captions_enabled = bool(cfg.get_value("accessibility", "captions_enabled", captions_enabled))
 	sfx_captions_enabled = bool(cfg.get_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled))
 	caption_scale = clampf(float(cfg.get_value("accessibility", "caption_scale", caption_scale)), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
+
+	if cfg.has_section_key("general", "locale"):
+		var raw_loc: String = str(cfg.get_value("general", "locale", "")).strip_edges().to_lower()
+		if SUPPORTED_LOCALES.has(raw_loc):
+			locale_is_auto = false
+			_apply_locale_runtime(raw_loc)
+		else:
+			locale_is_auto = true
+			_apply_locale_runtime(detect_initial_locale())
+	else:
+		locale_is_auto = true
+		_apply_locale_runtime(detect_initial_locale())
 
 	var loaded_ver: int = int(cfg.get_value("meta", "save_version", 1))
 	if loaded_ver < SETTINGS_VERSION:
@@ -1124,7 +1189,6 @@ func _load_legacy_cfg(path: String) -> void:
 func save_settings(emit_failure: bool = true) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "save_version", SETTINGS_VERSION)
-	cfg.set_value("general", "locale", locale)
 
 	cfg.set_value("video", "resolution_index", resolution_index)
 	cfg.set_value("video", "window_mode", window_mode)
@@ -1166,6 +1230,9 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("accessibility", "captions_enabled", captions_enabled)
 	cfg.set_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled)
 	cfg.set_value("accessibility", "caption_scale", caption_scale)
+
+	if not locale_is_auto:
+		cfg.set_value("general", "locale", locale)
 
 	var err: Error = _atomic_write_text(_p_settings(), cfg.encode_to_text())
 	if err != OK and emit_failure:
@@ -1268,16 +1335,16 @@ func save_progress(async_write: bool = false, emit_failure: bool = true) -> Erro
 func validate_agent_tag(raw_tag: String) -> Dictionary:
 	var clean: String = raw_tag.strip_edges().to_upper()
 	if clean.length() < 3:
-		return {"ok": false, "clean": clean, "error": "Tag agente troppo corto (min 3 caratteri)."}
+		return {"ok": false, "clean": clean, "error": tr("IDME_ERR_TAG_TOO_SHORT")}
 	if clean.length() > 16:
-		return {"ok": false, "clean": clean.left(16), "error": "Tag agente troppo lungo (max 16 caratteri)."}
+		return {"ok": false, "clean": clean.left(16), "error": tr("IDME_ERR_TAG_TOO_LONG")}
 	for i: int in range(clean.length()):
 		var ch: String = clean[i]
 		var is_upper: bool = ch >= "A" and ch <= "Z"
 		var is_digit: bool = ch >= "0" and ch <= "9"
 		var is_symbol: bool = ch == "-" or ch == "_" or ch == " "
 		if not (is_upper or is_digit or is_symbol):
-			return {"ok": false, "clean": clean, "error": "Usa solo lettere A-Z, numeri 0-9, -, _ o spazi."}
+			return {"ok": false, "clean": clean, "error": tr("IDME_ERR_TAG_INVALID_CHARS")}
 	return {"ok": true, "clean": clean, "error": ""}
 
 func get_build_version() -> String:
@@ -1313,9 +1380,9 @@ func compute_investigator_rank() -> String:
 	)
 	for tier: Dictionary in RANK_THRESHOLDS:
 		if score >= int(tier["min_score"]):
-			rank = str(tier["label"])
+			rank = tr(str(tier["label"]))
 			return rank
-	rank = "LV. 1 // RECLUTA"
+	rank = tr("RANK_LV_1")
 	return rank
 
 func start_guest_session(fighter_id: String = "") -> void:
@@ -1446,7 +1513,7 @@ func list_profiles() -> Array[Dictionary]:
 						"agent_tag": str(d.get("agent_tag", "AGENT-00")),
 						"agent_avatar": _sanitize_avatar_id(str(d.get("agent_avatar", "fbi_shield"))),
 						"hub_fighter_id": _sanitize_hub_fighter(str(d.get("hub_fighter_id", "nastysean"))),
-						"rank": str(d.get("rank", "LV. 1 // RECLUTA")),
+						"rank": str(d.get("rank", tr("RANK_LV_1"))),
 						"last_updated_utc": str(d.get("last_updated_utc", "")),
 						"is_active": uid_val == slug_uid,
 					})
@@ -1680,7 +1747,7 @@ func consume_auto_login_banner() -> String:
 	if not auto_login_banner_pending:
 		return ""
 	auto_login_banner_pending = false
-	return "BENTORNATO AGENTE %s // ID CONNESSO" % agent_tag
+	return tr("IDME_WELCOME_BACK_BANNER") % agent_tag
 
 func record_combo_damage(dmg: int) -> void:
 	if dmg > max_combo_damage:
@@ -2021,13 +2088,6 @@ func unlock_trophy(trophy_id: String) -> bool:
 func set_setting(key: String, value: Variant) -> void:
 	var need_video: bool = false
 	match key:
-		"locale":
-			locale = _sanitize_locale(str(value))
-			apply_locale()
-			if has_node("/root/SteamManager"):
-				var sm: Node = get_node("/root/SteamManager")
-				if sm.has_method("refresh_rich_presence"):
-					sm.call("refresh_rich_presence")
 		"bloom_enabled": bloom_enabled = bool(value)
 		"ssao_enabled": ssao_enabled = bool(value)
 		"ssil_enabled": ssil_enabled = bool(value)
@@ -2091,6 +2151,9 @@ func set_setting(key: String, value: Variant) -> void:
 			screen_shake_percent = clampf(float(value), 0.0, 1.0)
 		"reduce_flash_enabled":
 			reduce_flash_enabled = bool(value)
+		"locale":
+			set_locale(str(value), true)
+			return
 		"high_contrast_enabled":
 			high_contrast_enabled = bool(value)
 		"ui_text_scale":

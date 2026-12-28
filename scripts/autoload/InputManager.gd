@@ -34,7 +34,7 @@ const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "attack_light", "label": "INPUT_ACTION_ATTACK_LIGHT", "aliases": ["atk_1", "ability"], "tokens": ["LIGHT", "ATK1"]},
 	{"action": "attack_heavy", "label": "INPUT_ACTION_ATTACK_HEAVY", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
 	{"action": "substitution", "label": "INPUT_ACTION_SUBSTITUTION", "aliases": ["atk_3"], "tokens": ["SUBSTITUTION", "ATK3"]},
-	{"action": "special_move", "label": "INPUT_ACTION_SPECIAL_MOVE", "aliases": ["atk_4", "jankie_link"], "tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]},
+	{"action": "special_move", "label": "INPUT_ACTION_SPECIAL", "aliases": ["atk_4", "jankie_link"], "tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]},
 	{"action": "transform_form", "label": "INPUT_ACTION_TRANSFORM", "aliases": [], "tokens": ["TRANSFORM"]},
 	{"action": "jump", "label": "INPUT_ACTION_JUMP", "aliases": [], "tokens": ["JUMP"]},
 	{"action": "dash_step", "label": "INPUT_ACTION_DASH", "aliases": [], "tokens": ["DASH"]},
@@ -191,8 +191,8 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"SWITCH_NEXT": "[Q]",
 	"SWITCH_TAG": "[1-4] / [Q]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "INPUT_KEY_CAM_KBM",
-	"CAM_ROT": "INPUT_KEY_CAM_KBM",
+	"CAM_HOLD": "INPUT_KEY_CAM_HOLD_KBM",
+	"CAM_ROT": "INPUT_KEY_CAM_HOLD_KBM",
 	"MOVE": "[WASD]",
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
@@ -227,8 +227,8 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"SWITCH_NEXT": "[Q]",
 	"SWITCH_TAG": "[1-4] / [Q]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "INPUT_KEY_CAM_KBM",
-	"CAM_ROT": "INPUT_KEY_CAM_KBM",
+	"CAM_HOLD": "INPUT_KEY_CAM_HOLD_KBM",
+	"CAM_ROT": "INPUT_KEY_CAM_HOLD_KBM",
 	"MOVE": "[WASD]",
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
@@ -268,7 +268,7 @@ const GLYPHS_SHARED_KB_P1: Dictionary = {
 	"FWD": "[W]",
 	"BACK": "[S]",
 	"HOLD": "INPUT_KEY_HOLD",
-	"DEVICE_LABEL": "INPUT_DEVICE_KB_P1",
+	"DEVICE_LABEL": "INPUT_DEVICE_SHARED_KB_P1",
 }
 
 const GLYPHS_SHARED_KB_P2: Dictionary = {
@@ -299,7 +299,7 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 	"FWD": "[↑]",
 	"BACK": "[↓]",
 	"HOLD": "INPUT_KEY_HOLD",
-	"DEVICE_LABEL": "INPUT_DEVICE_KB_P2",
+	"DEVICE_LABEL": "INPUT_DEVICE_SHARED_KB_P2",
 }
 
 const GLYPHS: Dictionary = {
@@ -431,12 +431,12 @@ const GLYPHS: Dictionary = {
 		"SWITCH_NEXT": "[R1]",
 		"SWITCH_TAG": "[R1]",
 		"AUTO_CAM": "[R3]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
-		"HOLD": "(Tieni)",
+		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_RESET": "[L3]",
 		"TRAINING_PANEL": "[View]",
 		"TRAINING_REC": "[R3]",
@@ -469,8 +469,8 @@ const GLYPHS: Dictionary = {
 		"CAM_HOLD": "INPUT_KEY_STICK_R",
 		"CAM_ROT": "INPUT_KEY_STICK_R",
 		"MOVE": "INPUT_KEY_STICK_L",
-		"FWD": "INPUT_KEY_FWD_PAD",
-		"BACK": "INPUT_KEY_BACK_PAD",
+		"FWD": "INPUT_KEY_FWD",
+		"BACK": "INPUT_KEY_BACK",
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_RESET": "[L3]",
 		"TRAINING_PANEL": "[Select]",
@@ -511,6 +511,16 @@ func _ready() -> void:
 		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	refresh_joypad_slots()
 	_load_glyph_sets()
+	if has_node("/root/GameState"):
+		var gs_node := get_node("/root/GameState")
+		if gs_node.has_signal("locale_changed") and not gs_node.is_connected("locale_changed", _on_locale_changed):
+			gs_node.connect("locale_changed", _on_locale_changed)
+
+func _on_locale_changed(_new_locale: String) -> void:
+	input_device_changed.emit(current_device)
+
+func get_action_label(entry: Dictionary) -> String:
+	return tr(str(entry.get("label", entry.get("action", ""))))
 
 func _exit_tree() -> void:
 	if Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
@@ -1266,7 +1276,7 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 		var prev_rebuilt := _deserialize_event(prev_serialized)
 		if prev_rebuilt != null:
 			swapped_action = str(conflict_entry.get("action", ""))
-			swapped_action_label = tr(str(conflict_entry.get("label", swapped_action)))
+			swapped_action_label = get_action_label(conflict_entry)
 			_apply_event_to_entry(conflict_entry, target_scope, prev_rebuilt)
 			_set_scope_binding(target_scope, swapped_action, prev_serialized)
 			swapped = true
@@ -1284,7 +1294,7 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 	_last_remap_result = {
 		"ok": true,
 		"action": action_name,
-		"action_label": tr(str(entry.get("label", action_name))),
+		"action_label": get_action_label(entry),
 		"scope": target_scope,
 		"new_label": new_label,
 		"swapped": swapped,
@@ -1711,14 +1721,14 @@ func _get_glyph_table() -> Dictionary:
 		base_tbl = fallback_tbl
 	return _resolve_live_glyph_table(current_device, base_tbl)
 
-func get_action_label(entry: Dictionary) -> String:
-	return tr(str(entry.get("label", "")))
+func _translate_glyph_value(raw_val: String) -> String:
+	return tr(raw_val)
 
 func get_device_label() -> String:
-	return tr(str(_get_glyph_table().get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
+	return _translate_glyph_value(str(_get_glyph_table().get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
 
 func glyph(token: String, compact: bool = false) -> String:
-	var raw := tr(str(_get_glyph_table().get(token, "[" + token + "]")))
+	var raw := _translate_glyph_value(str(_get_glyph_table().get(token, "[" + token + "]")))
 	return _compact_glyph(raw) if compact else raw
 
 func format_tokens(template: String, compact: bool = false) -> String:
@@ -1727,7 +1737,7 @@ func format_tokens(template: String, compact: bool = false) -> String:
 	for k in tbl.keys():
 		var placeholder := "{" + str(k) + "}"
 		if placeholder in out:
-			var val := tr(str(tbl[k]))
+			var val := _translate_glyph_value(str(tbl[k]))
 			out = out.replace(placeholder, _compact_glyph(val) if compact else val)
 	return out
 
@@ -1775,14 +1785,14 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 				_:
 					pad_tbl["GRAB"] = "[%s / RS]" % chord_inner
 			var slot_num: int = maxi(1, ch.joypad_slot_index + 1)
-			var base_lbl: String = str(pad_tbl.get("DEVICE_LABEL", "GAMEPAD"))
+			var base_lbl: String = _translate_glyph_value(str(pad_tbl.get("DEVICE_LABEL", "GAMEPAD")))
 			pad_tbl["DEVICE_LABEL"] = "%s (PAD %d)" % [base_lbl, slot_num] if ch.joy_device_id >= 0 else "%s (PAD %d OFF)" % [base_lbl, slot_num]
 			return pad_tbl
 	return _get_glyph_table()
 
 
 func get_device_label_for_channel(ch: PlayerInputChannel) -> String:
-	return tr(str(get_glyph_table_for_channel(ch).get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
+	return _translate_glyph_value(str(get_glyph_table_for_channel(ch).get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
 
 
 func format_tokens_for_channel(template: String, ch: PlayerInputChannel, compact: bool = false) -> String:
@@ -1791,6 +1801,6 @@ func format_tokens_for_channel(template: String, ch: PlayerInputChannel, compact
 	for k in tbl.keys():
 		var placeholder := "{" + str(k) + "}"
 		if placeholder in out:
-			var val := tr(str(tbl[k]))
+			var val := _translate_glyph_value(str(tbl[k]))
 			out = out.replace(placeholder, _compact_glyph(val) if compact else val)
 	return out

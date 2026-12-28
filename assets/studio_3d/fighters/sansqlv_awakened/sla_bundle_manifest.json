@@ -1,21 +1,22 @@
 {
-  "source_app": "SIAG-3D-Asset-Forge",
-  "project": "The Slaughter~out!?",
-  "target_engine": "Godot 4.8 Forward+ PBR",
-  "asset_id": "sansqlv_awakened",
-  "asset_type": "fighter",
-  "coord_system": "Y-Up, -Z Forward",
-  "normal_format": "OpenGL +Y",
-  "orm_format": "R=AO, G=Roughness, B=Metallic",
-  "import_tool": "tools/import_studio_bundle.py",
-  "files": [
-    "models/sansqlv_awakened.glb",
-    "textures/sansqlv_awakened_albedo.png",
-    "textures/sansqlv_awakened_normal_gl.png",
-    "textures/sansqlv_awakened_orm.png",
-    "asset_meta.json",
-    "sla_bundle_manifest.json"
-  ],
-  "engine_target": "Godot 4.8",
-  "created_at": "2026-12-27T02:28:43.239Z"
+    "source_app": "SIAG-3D-Asset-Forge",
+    "project": "The Slaughter~out!?",
+    "target_engine": "Godot 4.8 Forward+ PBR",
+    "asset_id": "sansqlv_awakened",
+    "asset_type": "fighter",
+    "coord_system": "Y-Up, -Z Forward",
+    "normal_format": "OpenGL +Y",
+    "orm_format": "R=AO, G=Roughness, B=Metallic",
+    "import_tool": "tools/import_studio_bundle.py",
+    "files": [
+        "models/sansqlv_awakened.glb",
+        "textures/sansqlv_awakened_albedo.png",
+        "textures/sansqlv_awakened_normal_gl.png",
+        "textures/sansqlv_awakened_orm.png",
+        "asset_meta.json",
+        "sla_bundle_manifest.json",
+        "textures/sansqlv_awakened_emissive_mask.png"
+    ],
+    "engine_target": "Godot 4.8",
+    "created_at": "2026-12-27T02:28:43.239Z"
 }

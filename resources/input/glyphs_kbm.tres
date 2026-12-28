@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1_6fifc")
-device_label = "INPUT_DEVICE_KBM"
 glyphs = {
 "ATK1": "[LMB]",
 "ATK2": "[RMB]",
@@ -13,8 +12,8 @@ glyphs = {
 "AUTO_CAM": "[T]",
 "BACK": "[S / ↓]",
 "BLOCK": "[Q]",
-"CAM_HOLD": "INPUT_KEY_CAM_KBM",
-"CAM_ROT": "INPUT_KEY_CAM_KBM",
+"CAM_HOLD": "INPUT_KEY_CAM_HOLD_KBM",
+"CAM_ROT": "INPUT_KEY_CAM_HOLD_KBM",
 "DASH": "INPUT_KEY_SHIFT_L",
 "DEVICE_LABEL": "INPUT_DEVICE_KBM",
 "FWD": "[W / ↑]",

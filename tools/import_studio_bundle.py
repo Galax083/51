@@ -93,7 +93,7 @@ REQUIRED_WEAPON_MARKERS = ("VFX_Base", "VFX_Tip")
 ALLOWED_WEAPON_DRAW_MODES = {"always_held", "draw_on_attack"}
 ALLOWED_WEAPON_IMPACT_CLASSES = {"blade", "blunt", "heavy", "improvised"}
 ALLOWED_3D_PBR_PNG_RE = re.compile(
-    r"^(?:[A-Za-z0-9_-]+_)?(?:albedo|normal_gl|orm)\.png$", re.IGNORECASE
+    r"^(?:[A-Za-z0-9_-]+_)?(?:albedo|normal_gl|orm|emissive_mask)\.png$", re.IGNORECASE
 )
 TEXTURE_3D_IMPORT_EXTS = {".png", ".jpg", ".jpeg"}
 PBR_STANDARD_2026_2K = "2026_stylized_pbr_2k"
@@ -1477,7 +1477,7 @@ def _validate_3d_asset_bundle(
         elif ext == ".png":
             if not ALLOWED_3D_PBR_PNG_RE.fullmatch(basename):
                 raise BundleValidationError(
-                    f"{rel_path}: PNG texture must be PBR role 'albedo', 'normal_gl', or 'orm'"
+                    f"{rel_path}: PNG texture must be PBR role 'albedo', 'normal_gl', 'orm', or 'emissive_mask'"
                 )
             dup_prefix = f"{asset_id}_{asset_id}_".lower()
             if basename.lower().startswith(dup_prefix):
@@ -2403,6 +2403,7 @@ def run_self_test(project_root: Path) -> int:
                             "kairo_albedo.png",
                             "kairo_normal_gl.png",
                             "kairo_orm.png",
+                            "kairo_emissive_mask.png",
                             "asset_meta.json",
                         ],
                     }
@@ -2411,6 +2412,7 @@ def run_self_test(project_root: Path) -> int:
                 "kairo_albedo.png": _make_1x1_png(),
                 "kairo_normal_gl.png": _make_1x1_png(),
                 "kairo_orm.png": _make_1x1_png(),
+                "kairo_emissive_mask.png": _make_1x1_png(),
                 "asset_meta.json": _json_bytes(
                     {
                         "asset_id": "kairo_v2",
@@ -2865,6 +2867,8 @@ def run_self_test(project_root: Path) -> int:
                         f"{expected_dir}/asset_meta.json",
                         f"{expected_dir}/kairo_albedo.png",
                         f"{expected_dir}/kairo_albedo.png.import",
+                        f"{expected_dir}/kairo_emissive_mask.png",
+                        f"{expected_dir}/kairo_emissive_mask.png.import",
                         f"{expected_dir}/kairo_normal_gl.png",
                         f"{expected_dir}/kairo_normal_gl.png.import",
                         f"{expected_dir}/kairo_orm.png",
@@ -2877,6 +2881,7 @@ def run_self_test(project_root: Path) -> int:
                 albedo_imp = (mock_root / f"{expected_dir}/kairo_albedo.png.import").read_text(encoding="utf-8")
                 normal_imp = (mock_root / f"{expected_dir}/kairo_normal_gl.png.import").read_text(encoding="utf-8")
                 orm_imp = (mock_root / f"{expected_dir}/kairo_orm.png.import").read_text(encoding="utf-8")
+                emissive_imp = (mock_root / f"{expected_dir}/kairo_emissive_mask.png.import").read_text(encoding="utf-8")
                 glb_imp = (mock_root / f"{expected_dir}/kairo_v2.glb.import").read_text(encoding="utf-8")
                 imports_ok = (
                     'uid="uid://test_keep_uid"' in albedo_imp
@@ -2891,6 +2896,9 @@ def run_self_test(project_root: Path) -> int:
                     and "compress/mode=2" in orm_imp
                     and "compress/normal_map=0" in orm_imp
                     and "mipmaps/generate=true" in orm_imp
+                    and "compress/mode=2" in emissive_imp
+                    and "compress/normal_map=0" in emissive_imp
+                    and "mipmaps/generate=true" in emissive_imp
                     and "retarget/bone_map" in glb_imp
                     and SHARED_HUMANOID_BONE_MAP_RES in glb_imp
                 )
