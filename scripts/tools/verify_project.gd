@@ -1770,6 +1770,51 @@ func _ready() -> void:
 	idme.free()
 	_check(onb_ok and tabs_ok and closed_ok, "Alpha 0.4: IdMeTerminalOverlay Onboarding & Dossier 4 tab OK")
 
+	# Check 6: Validazione rigorosa slug_uid e blocco path traversal su profili e backup
+	var sec_valid_uid_ok: bool = (
+		GameState.is_valid_slug_uid("SLG-A1B2-C3D4")
+		and not GameState.is_valid_slug_uid("")
+		and not GameState.is_valid_slug_uid("../../MARKER_TRAVERSAL")
+		and not GameState.is_valid_slug_uid("SLG-0000-0000/..")
+		and not GameState.is_valid_slug_uid("SLG-0000-0000\\..\\evil")
+		and not GameState.is_valid_slug_uid("SLG-0000-0000:evil")
+		and not GameState.is_valid_slug_uid("SLG-a1b2-c3d4")
+		and not GameState.is_valid_slug_uid(" SLG-A1B2-C3D4 ")
+		and not GameState.is_valid_slug_uid("SLG-A1B2-C3D4\n")
+	)
+	var sec_paths_ok: bool = (
+		GameState.get_profile_save_path("SLG-A1B2-C3D4").ends_with("/SLG-A1B2-C3D4/save_data.json")
+		and GameState.get_profile_save_path("../../MARKER_TRAVERSAL").is_empty()
+		and GameState.get_profile_save_path("SLG-0000-0000/..").is_empty()
+		and GameState.get_profile_save_path("SLG-0000-0000\\..\\evil").is_empty()
+	)
+	var sec_load_blocked: bool = (
+		not GameState._load_profile_by_uid("../../MARKER_TRAVERSAL")
+		and not GameState._load_profile_by_uid("SLG-0000-0000/..")
+		and not GameState.switch_profile("../../MARKER_TRAVERSAL")
+	)
+	var sec_saved_uid: String = GameState.slug_uid
+	var sec_saved_tag: String = GameState.agent_tag
+	GameState._apply_progress_dict({"slug_uid": "../../MARKER_TRAVERSAL", "agent_tag": sec_saved_tag})
+	var sec_apply_ok: bool = GameState.slug_uid == sec_saved_uid and GameState.is_valid_slug_uid(GameState.slug_uid)
+	GameState.slug_uid = "../../MARKER_TRAVERSAL"
+	var sec_save_err: Error = GameState.save_progress(false)
+	var sec_bkp_out: String = GameState.export_profile_backup("user://backups_test_a04")
+	var sec_escape_profile_abs: String = ProjectSettings.globalize_path("%s/../../MARKER_TRAVERSAL/save_data.json" % GameState.PROFILES_DIR)
+	var sec_escape_dir_abs: String = ProjectSettings.globalize_path("user://MARKER_TRAVERSAL")
+	var sec_writes_blocked: bool = (
+		sec_save_err == ERR_INVALID_PARAMETER
+		and sec_bkp_out.is_empty()
+		and not FileAccess.file_exists(sec_escape_profile_abs)
+		and not DirAccess.dir_exists_absolute(sec_escape_dir_abs)
+	)
+	GameState.slug_uid = sec_saved_uid
+	GameState.agent_tag = sec_saved_tag
+	_check(
+		sec_valid_uid_ok and sec_paths_ok and sec_load_blocked and sec_apply_ok and sec_writes_blocked,
+		"Alpha 0.4: Validazione slug_uid & blocco path traversal (load/switch/save/backup) OK"
+	)
+
 	# Pulizia finale rigorosa dei profili e backup di test
 	if not uid1.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, uid1])
