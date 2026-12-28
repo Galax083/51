@@ -49,8 +49,22 @@ func _ready() -> void:
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	GameState.combo_points_changed.connect(_on_combo_points_changed)
+	if not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
 	_refresh_device_ui()
 	set_process(false)
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
+			gs.disconnect("settings_changed", cb)
+
+func _on_settings_changed() -> void:
+	if _root and is_instance_valid(_root):
+		_root.theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _on_input_device_changed(_dev: String) -> void:
 	_refresh_device_ui()

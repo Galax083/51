@@ -61,9 +61,32 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = UiThemeFactory.create_terminal_theme()
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
+			gs.connect("settings_changed", cb)
 	visible = false
 	set_process(false)
 	set_physics_process(false)
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
+			gs.disconnect("settings_changed", cb)
+
+
+func _on_settings_changed() -> void:
+	theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.refresh_node_high_contrast(self)
+	if visible:
+		if current_mode == Mode.ONBOARDING:
+			_rebuild_onboarding_ui()
+		elif current_mode == Mode.DOSSIER:
+			_rebuild_dossier_ui()
 
 
 func open_onboarding(allow_cancel: bool = false) -> void:

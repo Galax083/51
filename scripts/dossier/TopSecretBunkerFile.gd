@@ -126,6 +126,11 @@ func _exit_tree() -> void:
 		var ipm: Node = get_node("/root/InputPromptManager")
 		if _input_prompt_cb.is_valid() and ipm.is_connected("input_device_changed", _input_prompt_cb):
 			ipm.disconnect("input_device_changed", _input_prompt_cb)
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_settings := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
+			gs.disconnect("settings_changed", cb_settings)
 	if _preview_rig != null and is_instance_valid(_preview_rig):
 		_preview_rig.queue_free()
 		_preview_rig = null
@@ -134,11 +139,23 @@ func _exit_tree() -> void:
 func _connect_signals() -> void:
 	if not visibility_changed.is_connected(_sync_sub_viewport_state):
 		visibility_changed.connect(_sync_sub_viewport_state)
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_settings := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_settings):
+			gs.connect("settings_changed", cb_settings)
 	if has_node("/root/InputPromptManager"):
 		var ipm: Node = get_node("/root/InputPromptManager")
 		_input_prompt_cb = Callable(self, "_on_input_device_changed")
 		if not ipm.is_connected("input_device_changed", _input_prompt_cb):
 			ipm.connect("input_device_changed", _input_prompt_cb)
+
+
+func _on_settings_changed() -> void:
+	theme = UiThemeFactory.create_terminal_theme()
+	_refresh_slot_highlights()
+	_refresh_tab_highlights()
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 
 func _sync_sub_viewport_state() -> void:
@@ -439,8 +456,12 @@ func _build_ui() -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.add_theme_font_size_override("font_size", 12)
 		if is_cls:
-			btn.text = "%s\nCLASSIFIED" % num
-			btn.modulate = Color(0.72, 0.76, 0.84, 0.62)
+			btn.text = "[LOCK] %s\nCLASSIFIED" % num
+			btn.add_theme_stylebox_override(
+				"normal",
+				UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.08, 0.045, 0.06, 0.96), 1)
+			)
+			btn.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 		else:
 			btn.text = "%s  %s" % [num, sname]
 		btn.pressed.connect(_on_slot_pressed.bind(sid))
@@ -1134,9 +1155,15 @@ func _refresh_slot_highlights() -> void:
 		if is_sel:
 			btn.add_theme_stylebox_override(
 				"normal",
-				UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.28), 2)
+				UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.28).lerp(Color(0.05, 0.07, 0.10, 0.96), 0.72), 2)
 			)
-			btn.add_theme_color_override("font_color", accent.lightened(0.35))
+			btn.add_theme_color_override("font_color", UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else accent.lightened(0.35))
+		elif is_cls:
+			btn.add_theme_stylebox_override(
+				"normal",
+				UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.08, 0.045, 0.06, 0.96), 1)
+			)
+			btn.add_theme_color_override("font_color", UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_DOSSIER)
 		else:
 			btn.remove_theme_stylebox_override("normal")
 			btn.remove_theme_color_override("font_color")

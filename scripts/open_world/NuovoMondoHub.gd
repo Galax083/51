@@ -81,6 +81,9 @@ func _ready() -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	if _hud_root and is_instance_valid(_hud_root):
+		_hud_root.theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _add_cylinder_collider(parent: Node3D, node_name: String, pos: Vector3, radius: float, height: float) -> StaticBody3D:
 	var sb := StaticBody3D.new()

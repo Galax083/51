@@ -91,6 +91,7 @@ var _p_max_combo: int = 0
 var _match_elapsed: float = 0.0
 
 # HUD refs
+var _hud_root: Control
 var _p_card: PanelContainer
 var _e_card: PanelContainer
 var _p_portrait_slot: Control
@@ -420,6 +421,13 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	if _hud_root and is_instance_valid(_hud_root):
+		_hud_root.theme = UiThemeFactory.create_terminal_theme()
+	if _p_card and is_instance_valid(_p_card):
+		_p_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	if _e_card and is_instance_valid(_e_card):
+		_e_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_hud(arena_id: String) -> void:
 	var canvas := CanvasLayer.new()
@@ -439,6 +447,7 @@ func _build_hud(arena_id: String) -> void:
 	root.theme = UiThemeFactory.create_terminal_theme()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(root)
+	_hud_root = root
 
 	# Responsive MarginContainer wrapper (zero clipping/duplication on Player 2)
 	var safe_margin := MarginContainer.new()

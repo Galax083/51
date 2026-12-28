@@ -179,6 +179,9 @@ func _on_settings_changed() -> void:
 	RenderPipeline2026.configure_viewport(get_viewport())
 	if _preview_rig and is_instance_valid(_preview_rig):
 		CharacterModelBuilder.apply_outline_setting(_preview_rig, GameState.outline_enabled)
+	if _ui_root and is_instance_valid(_ui_root):
+		_ui_root.theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_ui() -> void:
 	_bg_fill = ColorRect.new()
@@ -1017,10 +1020,20 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	_modal_body.add_child(flash_chk)
 
+	var hc_chk := CheckButton.new()
+	hc_chk.name = "HighContrastChk"
+	hc_chk.text = "Modalità Alto Contrasto (WCAG AAA — superfici opache, zero blur, bordi netti)"
+	hc_chk.button_pressed = GameState.high_contrast_enabled
+	hc_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("high_contrast_enabled", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	_modal_body.add_child(hc_chk)
+
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	note.text = "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi e dimezzano le scintille."
+	note.text = "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi, dimezzano le scintille e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
 	_modal_body.add_child(note)
 
 func _open_album_modal(active_tab: String = "dossiers") -> void:
