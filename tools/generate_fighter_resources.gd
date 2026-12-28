@@ -160,6 +160,23 @@ func _build_15(cfg: Dictionary) -> FighterData:
 	mv_arr.append(_mv(15, "m15_substitution", names[14], "difesa", "{SUBSTITUTION} (CD)", descs[14], 0.0, 2, 6, 8, 0, 0, 2.0, 0.0, 0.0, 0.0, "dash_step", c, {"kind": "substitution", "cooldown": fd.base_sub_cooldown, "sp_gain": 0.0, "jp_gain": 0.0}))
 
 	fd.moves = mv_arr
+
+	var portrait_path: String = str(cfg.get("portrait_path", "res://assets/ui/portrait_%s.jpg" % fd.fighter_id))
+	var card_path: String = str(cfg.get("card_path", portrait_path))
+	var vs_bust_path: String = str(cfg.get("vs_bust_path", portrait_path))
+	if ResourceLoader.exists(portrait_path):
+		fd.portrait_texture = load(portrait_path) as Texture2D
+	if ResourceLoader.exists(card_path):
+		fd.card_texture = load(card_path) as Texture2D
+	if ResourceLoader.exists(vs_bust_path):
+		fd.vs_bust_texture = load(vs_bust_path) as Texture2D
+	var form_map: Dictionary = {}
+	var raw_forms: Dictionary = cfg.get("form_portraits", {})
+	for fk in raw_forms.keys():
+		var fp: String = str(raw_forms[fk])
+		if ResourceLoader.exists(fp):
+			form_map[fk] = load(fp) as Texture2D
+	fd.form_portraits = form_map
 	return fd
 
 func _build_all_fighters() -> Array[FighterData]:
@@ -194,6 +211,10 @@ func _build_all_fighters() -> Array[FighterData]:
 			"Sostituzione: schiva a tempo e riappare alle spalle.",
 		],
 		"anims": {"1": "jab_l", "2": "hook_r", "3": "uppercut", "4": "dash_knee", "5": "overhead_slam", "11": "kick_high", "12": "dash_knee", "13": "grab_throw"},
+		"portrait_path": "res://assets/ui/portrait_nastysean.jpg",
+		"form_portraits": {
+			"nasty_katana_grip": "res://assets/ui/portrait_form_nasty_katana_grip.jpg",
+		},
 	}))
 	out.append(_build_15({
 		"id": "sonny_sawjer", "uid": "17120031570", "name": "Sonny Sawjer",
@@ -226,6 +247,11 @@ func _build_all_fighters() -> Array[FighterData]:
 		"anims": {"1": "slash_h", "2": "chainsaw_rip", "3": "uppercut", "4": "chainsaw_rip", "5": "overhead_slam", "11": "spin_slash", "12": "tentacle_whip", "13": "grab_throw"},
 		"m11_opts": {"kind": "aoe", "reach": 3.8, "multi_hit": 2},
 		"m12_opts": {"kind": "pull", "pull_victim": true, "reach": 6.4, "dash": 4.0, "knock": -10.0},
+		"portrait_path": "res://assets/ui/portrait_sonny_sawjer.jpg",
+		"form_portraits": {
+			"sonny_risveglio": "res://assets/ui/portrait_form_sonny_risveglio.jpg",
+			"sonny_final": "res://assets/ui/portrait_form_sonny_final.jpg",
+		},
 	}))
 	out.append(_build_15({
 		"id": "sansqlv", "uid": "29040073754", "name": "SansQlv",
@@ -256,6 +282,12 @@ func _build_all_fighters() -> Array[FighterData]:
 			"Sostituzione: schiva e riappare alle spalle.",
 		],
 		"anims": {"1": "hook_l", "2": "sans_shoulder_ram", "3": "sans_bone_upper", "4": "sans_quake_slam", "5": "sans_quake_slam", "11": "overhead_slam", "12": "sans_shoulder_ram", "13": "grab_throw"},
+		"portrait_path": "res://assets/ui/portrait_sansqlv.jpg",
+		"form_portraits": {
+			"sansqlv_shadow_grip": "res://assets/ui/portrait_form_sansqlv_shadow_grip.jpg",
+			"sansqlv_katana_grip": "res://assets/ui/portrait_form_sansqlv_katana_grip.jpg",
+			"sansqlv_awakened": "res://assets/ui/portrait_sansqlv_awakened.jpg",
+		},
 	}))
 	out.append(_build_15({
 		"id": "sansqlv_awakened", "uid": "29040073757", "name": "SansQlv (Risvegliato)",
@@ -287,6 +319,7 @@ func _build_all_fighters() -> Array[FighterData]:
 		],
 		"anims": {"1": "slash_h", "2": "spin_slash", "3": "sans_bone_upper", "4": "sans_quake_slam", "5": "sans_quake_slam", "11": "spin_slash", "12": "dash_slash", "13": "grab_throw"},
 		"m11_opts": {"kind": "aoe", "reach": 4.0, "multi_hit": 2},
+		"portrait_path": "res://assets/ui/portrait_sansqlv_awakened.jpg",
 	}))
 	out.append(_build_15({
 		"id": "aledez", "uid": "16070030333", "name": "Aledez",
@@ -319,6 +352,12 @@ func _build_all_fighters() -> Array[FighterData]:
 		"anims": {"1": "gun_shot", "2": "gun_blast", "3": "spin_kick", "4": "gun_blast", "5": "gun_rail_beam", "11": "gun_blast", "12": "gun_rail_beam", "13": "gun_spin"},
 		"m11_opts": {"kind": "projectile", "burst_count": 2, "reach": 16.0, "proj_speed": 24.0, "dash": 1.0},
 		"m12_opts": {"kind": "beam", "reach": 14.0, "dash": 0.0, "knock": 9.8},
+		"portrait_path": "res://assets/ui/portrait_aledez.jpg",
+		"form_portraits": {
+			"aledez_shadow_grip": "res://assets/ui/portrait_form_aledez_shadow_grip.jpg",
+			"aledez_katana_grip": "res://assets/ui/portrait_form_aledez_katana_grip.jpg",
+			"aledez_demon": "res://assets/ui/portrait_form_aledez_demon.jpg",
+		},
 	}))
 	out.append(_build_15({
 		"id": "dazz", "uid": "16070060666", "name": "DazZ",
@@ -350,6 +389,7 @@ func _build_all_fighters() -> Array[FighterData]:
 		],
 		"anims": {"1": "jab_l", "2": "spin_kick", "3": "uppercut", "4": "overhead_slam", "5": "spin_slash", "11": "spin_kick", "12": "dash_knee", "13": "spin_kick"},
 		"m11_opts": {"kind": "aoe", "reach": 3.8, "multi_hit": 3},
+		"portrait_path": "res://assets/ui/portrait_dazz.jpg",
 	}))
 	out.append(_build_15({
 		"id": "manuelito", "uid": "08050097132", "name": "Manuelito El Cabron",
@@ -382,5 +422,9 @@ func _build_all_fighters() -> Array[FighterData]:
 		"anims": {"1": "occult_palm_slash", "2": "occult_whip_arc", "3": "cast_wave", "4": "grab_throw", "5": "occult_palm_slash", "11": "cast_wave", "12": "tentacle_whip", "13": "cast_rune"},
 		"m12_opts": {"kind": "pull", "pull_victim": true, "reach": 6.4, "dash": 3.5, "knock": -9.5},
 		"m13_opts": {"kind": "trap", "reach": 10.0, "trap_radius": 3.0, "dash": 0.0},
+		"portrait_path": "res://assets/ui/portrait_manuelito.jpg",
+		"form_portraits": {
+			"manuelito_demon": "res://assets/ui/portrait_form_manuelito_demon.jpg",
+		},
 	}))
 	return out
