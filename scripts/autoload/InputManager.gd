@@ -18,6 +18,9 @@ const DEVICE_GAMEPAD := "gamepad"
 const PRESET_PC_PRIMARY := "pc_primary"
 const PRESET_KEYBOARD_ONLY := "keyboard_only"
 
+const BINDING_SCOPE_PC := "pc"
+const BINDING_SCOPE_GAMEPAD := "gamepad"
+
 const DIR_UP := "up"
 const DIR_DOWN := "down"
 const DIR_NEUTRAL := "neutral"
@@ -32,10 +35,15 @@ const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "attack_heavy", "label": "Attacco Pesante", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
 	{"action": "substitution", "label": "Sostituzione / A3", "aliases": ["atk_3"], "tokens": ["SUBSTITUTION", "ATK3"]},
 	{"action": "special_move", "label": "Speciale / Jankie Link", "aliases": ["atk_4", "jankie_link"], "tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]},
+	{"action": "transform_form", "label": "Trasformazione", "aliases": [], "tokens": ["TRANSFORM"]},
 	{"action": "jump", "label": "Salto", "aliases": [], "tokens": ["JUMP"]},
 	{"action": "dash_step", "label": "Dash", "aliases": [], "tokens": ["DASH"]},
 	{"action": "block", "label": "Parata", "aliases": [], "tokens": ["BLOCK"]},
 	{"action": "grab_move", "label": "Presa", "aliases": [], "tokens": ["GRAB"]},
+	{"action": "move_forward", "label": "Muovi Avanti", "aliases": [], "tokens": ["FWD"]},
+	{"action": "move_back", "label": "Muovi Indietro", "aliases": [], "tokens": ["BACK"]},
+	{"action": "move_left", "label": "Muovi Sinistra", "aliases": [], "tokens": []},
+	{"action": "move_right", "label": "Muovi Destra", "aliases": [], "tokens": []},
 	{"action": "movelist", "label": "Lista Mosse", "aliases": [], "tokens": ["MOVELIST"]},
 	{"action": "pause", "label": "Pausa / Indietro", "aliases": [], "tokens": ["PAUSE"]},
 ]
@@ -46,7 +54,9 @@ var last_joy_id: int = -1
 var stick_deadzone: float = STICK_DEADZONE
 var vibration_enabled: bool = true
 var custom_bindings: Dictionary = {}
-var _default_joypad_events: Dictionary = {}
+var _default_pc_events: Dictionary = {}
+var _default_gamepad_events: Dictionary = {}
+var _last_remap_result: Dictionary = {}
 var _connected_joypads: Dictionary = {}
 var _slot_devices: Dictionary = {1: -1, 2: -1}
 var _player_channels: Dictionary = {}
@@ -368,6 +378,8 @@ const GLYPHS: Dictionary = {
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_gamepad_ui_cancel()
+	_snapshot_default_input_map_events()
 	var initial_preset := PRESET_PC_PRIMARY
 	if has_node("/root/GameState"):
 		var gs := get_node("/root/GameState")
@@ -379,11 +391,9 @@ func _ready() -> void:
 			vibration_enabled = bool(gs.get("vibration_enabled"))
 		if "custom_bindings" in gs:
 			var cb: Variant = gs.get("custom_bindings")
-			if cb is Dictionary:
-				custom_bindings = (cb as Dictionary).duplicate(true)
+			custom_bindings = normalize_custom_bindings(cb)
 	apply_pc_preset(initial_preset)
 	_ensure_training_actions()
-	_snapshot_default_joypad_events()
 	_apply_deadzone_to_input_map()
 	if not custom_bindings.is_empty():
 		apply_custom_bindings(custom_bindings)
@@ -679,21 +689,6 @@ func _ensure_action_bindings(action_name: String, events: Array[InputEvent]) -> 
 		for ev: InputEvent in events:
 			InputMap.action_add_event(action_name, ev)
 
-func _snapshot_default_joypad_events() -> void:
-	_default_joypad_events.clear()
-	for entry in REMAPPABLE_ACTIONS:
-		var targets: Array[String] = [str(entry.get("action", ""))]
-		for al in entry.get("aliases", []):
-			targets.append(str(al))
-		for tgt in targets:
-			if tgt.is_empty() or _default_joypad_events.has(tgt) or not InputMap.has_action(tgt):
-				continue
-			var joy_evs: Array[InputEvent] = []
-			for ev in InputMap.action_get_events(tgt):
-				if _is_joypad_event(ev):
-					joy_evs.append(ev.duplicate())
-			_default_joypad_events[tgt] = joy_evs
-
 func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadzone: float = 0.5) -> void:
 	if not InputMap.has_action(action_name):
 		InputMap.add_action(action_name, deadzone)
@@ -702,17 +697,57 @@ func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadz
 		if _is_pc_event(ev):
 			InputMap.action_erase_event(action_name, ev)
 	for ev in pc_events:
-		InputMap.action_add_event(action_name, ev)
+		if ev != null:
+			InputMap.action_add_event(action_name, ev.duplicate())
 
-func _replace_joypad_events(action_name: String, joy_events: Array[InputEvent], deadzone: float = 0.5) -> void:
+func _replace_gamepad_events(action_name: String, gamepad_events: Array[InputEvent], deadzone: float = 0.5) -> void:
 	if not InputMap.has_action(action_name):
 		InputMap.add_action(action_name, deadzone)
 	var existing := InputMap.action_get_events(action_name)
 	for ev in existing:
-		if _is_joypad_event(ev):
+		if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
 			InputMap.action_erase_event(action_name, ev)
-	for ev in joy_events:
-		InputMap.action_add_event(action_name, ev)
+	for ev in gamepad_events:
+		if ev != null:
+			InputMap.action_add_event(action_name, ev.duplicate())
+
+func _ensure_gamepad_ui_cancel() -> void:
+	if not InputMap.has_action("ui_cancel"):
+		return
+	for ev in InputMap.action_get_events("ui_cancel"):
+		if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index == JOY_BUTTON_B:
+			return
+	InputMap.action_add_event("ui_cancel", _make_joy_button_event(JOY_BUTTON_B))
+
+func _snapshot_default_input_map_events() -> void:
+	_default_pc_events.clear()
+	_default_gamepad_events.clear()
+	for entry in REMAPPABLE_ACTIONS:
+		var targets := _get_action_targets(entry)
+		for act_name: String in targets:
+			if not InputMap.has_action(act_name):
+				continue
+			var pc_list: Array[InputEvent] = []
+			var gp_list: Array[InputEvent] = []
+			for ev in InputMap.action_get_events(act_name):
+				if ev is InputEventKey or ev is InputEventMouseButton:
+					pc_list.append(ev.duplicate())
+				elif ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+					gp_list.append(ev.duplicate())
+			_default_pc_events[act_name] = pc_list
+			_default_gamepad_events[act_name] = gp_list
+
+func _restore_default_gamepad_events() -> void:
+	for entry in REMAPPABLE_ACTIONS:
+		var targets := _get_action_targets(entry)
+		for act_name: String in targets:
+			var defaults: Variant = _default_gamepad_events.get(act_name, null)
+			if defaults is Array:
+				var typed_events: Array[InputEvent] = []
+				for ev_v: Variant in (defaults as Array):
+					if ev_v is InputEvent:
+						typed_events.append(ev_v as InputEvent)
+				_replace_gamepad_events(act_name, typed_events)
 
 func _apply_deadzone_to_input_map() -> void:
 	for act in ["move_left", "move_right", "move_forward", "move_back", "cam_left", "cam_right"]:
@@ -907,6 +942,116 @@ func _find_remap_entry(action_name: String) -> Dictionary:
 			return entry
 	return {}
 
+func _get_action_targets(entry: Dictionary) -> Array[String]:
+	var targets: Array[String] = []
+	var primary := str(entry.get("action", ""))
+	if not primary.is_empty():
+		targets.append(primary)
+	for al in entry.get("aliases", []):
+		var alias_str := str(al)
+		if not alias_str.is_empty() and not targets.has(alias_str):
+			targets.append(alias_str)
+	return targets
+
+func normalize_custom_bindings(raw: Variant) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	var src: Dictionary = raw as Dictionary
+	if src.is_empty():
+		return {}
+	var pc_map: Dictionary = {}
+	var gp_map: Dictionary = {}
+	var is_scoped: bool = (src.has(BINDING_SCOPE_PC) and src[BINDING_SCOPE_PC] is Dictionary) or (src.has(BINDING_SCOPE_GAMEPAD) and src[BINDING_SCOPE_GAMEPAD] is Dictionary)
+	if is_scoped:
+		var raw_pc: Variant = src.get(BINDING_SCOPE_PC, {})
+		if raw_pc is Dictionary:
+			for k_v: Variant in (raw_pc as Dictionary).keys():
+				var ev_v: Variant = (raw_pc as Dictionary)[k_v]
+				if ev_v is Dictionary and not (ev_v as Dictionary).is_empty():
+					pc_map[str(k_v)] = (ev_v as Dictionary).duplicate(true)
+		var raw_gp: Variant = src.get(BINDING_SCOPE_GAMEPAD, {})
+		if raw_gp is Dictionary:
+			for k_v: Variant in (raw_gp as Dictionary).keys():
+				var ev_v: Variant = (raw_gp as Dictionary)[k_v]
+				if ev_v is Dictionary and not (ev_v as Dictionary).is_empty():
+					gp_map[str(k_v)] = (ev_v as Dictionary).duplicate(true)
+	else:
+		for k_v: Variant in src.keys():
+			var act_key := str(k_v)
+			if act_key == BINDING_SCOPE_PC or act_key == BINDING_SCOPE_GAMEPAD:
+				continue
+			var ev_v: Variant = src[k_v]
+			if not (ev_v is Dictionary) or (ev_v as Dictionary).is_empty():
+				continue
+			var ev_dict: Dictionary = (ev_v as Dictionary).duplicate(true)
+			if ev_dict.has("pc") or ev_dict.has("joy"):
+				if ev_dict.has("pc") and ev_dict["pc"] is Dictionary and not (ev_dict["pc"] as Dictionary).is_empty():
+					pc_map[act_key] = (ev_dict["pc"] as Dictionary).duplicate(true)
+				if ev_dict.has("joy") and ev_dict["joy"] is Dictionary and not (ev_dict["joy"] as Dictionary).is_empty():
+					gp_map[act_key] = (ev_dict["joy"] as Dictionary).duplicate(true)
+				continue
+			var sc := _serialized_scope(ev_dict)
+			if sc == BINDING_SCOPE_GAMEPAD:
+				gp_map[act_key] = ev_dict
+			elif sc == BINDING_SCOPE_PC:
+				pc_map[act_key] = ev_dict
+	var out: Dictionary = {}
+	if not pc_map.is_empty():
+		out[BINDING_SCOPE_PC] = pc_map
+	if not gp_map.is_empty():
+		out[BINDING_SCOPE_GAMEPAD] = gp_map
+	return out
+
+func _get_scope_bindings(scope: String) -> Dictionary:
+	var scoped: Variant = custom_bindings.get(scope, null)
+	if scoped is Dictionary:
+		return scoped as Dictionary
+	return {}
+
+func _set_scope_binding(scope: String, action_name: String, serialized: Dictionary) -> void:
+	if serialized.is_empty():
+		return
+	var map: Dictionary = {}
+	var existing: Variant = custom_bindings.get(scope, null)
+	if existing is Dictionary:
+		map = (existing as Dictionary).duplicate(true)
+	map[action_name] = serialized.duplicate(true)
+	custom_bindings[scope] = map
+
+func _clear_scope_bindings(scope: String) -> void:
+	custom_bindings.erase(scope)
+
+func _event_scope(event: InputEvent) -> String:
+	if event is InputEventKey or event is InputEventMouseButton:
+		return BINDING_SCOPE_PC
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		return BINDING_SCOPE_GAMEPAD
+	return ""
+
+func _serialized_scope(data: Dictionary) -> String:
+	var t := str(data.get("type", ""))
+	if t == "key" or t == "mouse":
+		return BINDING_SCOPE_PC
+	if t == "joy_button" or t == "joy_axis":
+		return BINDING_SCOPE_GAMEPAD
+	return ""
+
+func _serialized_events_equal(a: Dictionary, b: Dictionary) -> bool:
+	if a.is_empty() or b.is_empty():
+		return false
+	var ta := str(a.get("type", ""))
+	if ta != str(b.get("type", "")):
+		return false
+	match ta:
+		"key":
+			return int(a.get("code", 0)) == int(b.get("code", 0))
+		"mouse":
+			return int(a.get("button", 0)) == int(b.get("button", 0))
+		"joy_button":
+			return int(a.get("button", -1)) == int(b.get("button", -1))
+		"joy_axis":
+			return int(a.get("axis", -1)) == int(b.get("axis", -1)) and int(a.get("dir", 1)) == int(b.get("dir", 1))
+	return false
 func _serialize_event(event: InputEvent) -> Dictionary:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
@@ -921,15 +1066,14 @@ func _serialize_event(event: InputEvent) -> Dictionary:
 		return {"type": "mouse", "button": int(mb.button_index)}
 	if event is InputEventJoypadButton:
 		var jb := event as InputEventJoypadButton
-		if jb.button_index < 0:
+		if int(jb.button_index) < 0:
 			return {}
 		return {"type": "joy_button", "button": int(jb.button_index)}
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
-		if jm.axis < 0 or absf(jm.axis_value) < 0.1:
+		if int(jm.axis) < 0 or absf(jm.axis_value) < 0.001:
 			return {}
-		var dir_val: float = 1.0 if jm.axis_value >= 0.0 else -1.0
-		return {"type": "joy_axis", "axis": int(jm.axis), "axis_value": dir_val}
+		return {"type": "joy_axis", "axis": int(jm.axis), "dir": 1 if jm.axis_value >= 0.0 else -1}
 	return {}
 
 func _deserialize_event(data: Variant) -> InputEvent:
@@ -937,76 +1081,71 @@ func _deserialize_event(data: Variant) -> InputEvent:
 		return null
 	var d: Dictionary = data
 	var t := str(d.get("type", ""))
-	if t == "key":
-		var code: int = int(d.get("code", 0))
-		return _make_key_event(code as Key) if code != 0 else null
-	if t == "mouse":
-		var btn: int = int(d.get("button", 0))
-		return _make_mouse_event(btn as MouseButton) if btn != 0 else null
-	if t == "joy_button":
-		var jbtn: int = int(d.get("button", -1))
-		return _make_joy_button_event(jbtn as JoyButton) if jbtn >= 0 else null
-	if t == "joy_axis":
-		var axis_idx: int = int(d.get("axis", -1))
-		if axis_idx < 0:
-			return null
-		var axis_val: float = float(d.get("axis_value", 1.0))
-		return _make_joy_axis_event(axis_idx as JoyAxis, axis_val)
+	match t:
+		"key":
+			var code := int(d.get("code", 0))
+			return _make_key_event(code as Key) if code != 0 else null
+		"mouse":
+			var btn := int(d.get("button", 0))
+			return _make_mouse_event(btn as MouseButton) if btn != 0 else null
+		"joy_button":
+			var jbtn := int(d.get("button", -1))
+			return _make_joy_button_event(jbtn as JoyButton) if jbtn >= 0 else null
+		"joy_axis":
+			var axis := int(d.get("axis", -1))
+			if axis < 0:
+				return null
+			var raw_dir: Variant = d.get("dir", d.get("axis_value", 1))
+			var dir_val := 1.0 if float(raw_dir) >= 0.0 else -1.0
+			return _make_joy_axis_event(axis as JoyAxis, dir_val)
 	return null
 
 func _serialize_pc_event(event: InputEvent) -> Dictionary:
+	if _event_scope(event) != BINDING_SCOPE_PC:
+		return {}
 	return _serialize_event(event)
 
 func _deserialize_pc_event(data: Variant) -> InputEvent:
+	if not (data is Dictionary) or _serialized_scope(data as Dictionary) != BINDING_SCOPE_PC:
+		return null
 	return _deserialize_event(data)
 
-func _store_custom_binding(action_name: String, serialized: Dictionary, is_joy: bool) -> void:
-	var existing_var: Variant = custom_bindings.get(action_name)
-	if existing_var is Dictionary:
-		var existing: Dictionary = existing_var
-		if existing.has("pc") or existing.has("joy"):
-			var updated: Dictionary = existing.duplicate(true)
-			updated["joy" if is_joy else "pc"] = serialized
-			custom_bindings[action_name] = updated
-			return
-		var existing_type: String = str(existing.get("type", ""))
-		var existing_is_joy: bool = existing_type == "joy_button" or existing_type == "joy_axis"
-		if not existing_type.is_empty() and existing_is_joy != is_joy:
-			var combined: Dictionary = {}
-			combined["joy" if existing_is_joy else "pc"] = existing.duplicate(true)
-			combined["joy" if is_joy else "pc"] = serialized
-			custom_bindings[action_name] = combined
-			return
-	custom_bindings[action_name] = serialized
+func _get_action_serialized_events_in_scope(action_name: String, scope: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not InputMap.has_action(action_name):
+		return out
+	for ev in InputMap.action_get_events(action_name):
+		if _event_scope(ev) == scope:
+			var ser := _serialize_event(ev)
+			if not ser.is_empty():
+				out.append(ser)
+	return out
 
-func _has_custom_binding_for_side(action_name: String, is_joy: bool) -> bool:
-	var entry_var: Variant = custom_bindings.get(action_name)
-	if not (entry_var is Dictionary):
-		return false
-	var d: Dictionary = entry_var
-	if d.has("pc") or d.has("joy"):
-		return d.has("joy" if is_joy else "pc")
-	var t: String = str(d.get("type", ""))
-	if is_joy:
-		return t == "joy_button" or t == "joy_axis"
-	return t == "key" or t == "mouse"
+func _apply_event_to_entry(entry: Dictionary, scope: String, ev: InputEvent) -> void:
+	var targets := _get_action_targets(entry)
+	for tgt in targets:
+		if scope == BINDING_SCOPE_GAMEPAD:
+			_replace_gamepad_events(tgt, [ev])
+		else:
+			_replace_pc_events(tgt, [ev])
 
-func _apply_single_custom_event(action_name: String, aliases: Array, ev: InputEvent) -> void:
-	if ev == null:
-		return
-	var targets: Array[String] = [action_name]
-	for al in aliases:
-		targets.append(str(al))
-	if _is_joypad_event(ev):
-		for tgt in targets:
-			_replace_joypad_events(tgt, [ev.duplicate()])
-	elif _is_pc_event(ev):
-		for tgt in targets:
-			_replace_pc_events(tgt, [ev.duplicate()])
+func get_last_remap_result() -> Dictionary:
+	return _last_remap_result.duplicate(true)
 
-func remap_action(action_name: String, event: InputEvent) -> bool:
+func remap_action(action_name: String, event: InputEvent, scope: String = "") -> bool:
+	_last_remap_result = {"ok": false}
 	var entry := _find_remap_entry(action_name)
 	if entry.is_empty():
+		return false
+	if event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if absf(jm.axis_value) < stick_deadzone:
+			return false
+	var detected_scope := _event_scope(event)
+	if detected_scope.is_empty():
+		return false
+	var target_scope := scope if not scope.is_empty() else detected_scope
+	if target_scope != detected_scope:
 		return false
 	var serialized := _serialize_event(event)
 	if serialized.is_empty():
@@ -1014,51 +1153,112 @@ func remap_action(action_name: String, event: InputEvent) -> bool:
 	var rebuilt := _deserialize_event(serialized)
 	if rebuilt == null:
 		return false
-	var is_joy: bool = _is_joypad_event(rebuilt)
-	_apply_single_custom_event(action_name, entry.get("aliases", []), rebuilt)
-	_store_custom_binding(action_name, serialized, is_joy)
-	_refresh_kbm_channels()
+	# Cattura il binding precedente dell'azione target per eventuale swap
+	var prev_events := _get_action_serialized_events_in_scope(action_name, target_scope)
+	var prev_serialized: Dictionary = prev_events[0] if not prev_events.is_empty() else {}
+
+	# Rileva conflitto nello stesso device scope e scambia automaticamente
+	var conflict_entry: Dictionary = {}
+	for other_entry in REMAPPABLE_ACTIONS:
+		var other_act := str(other_entry.get("action", ""))
+		if other_act == action_name:
+			continue
+		var other_events := _get_action_serialized_events_in_scope(other_act, target_scope)
+		var has_conflict := false
+		for oe in other_events:
+			if _serialized_events_equal(oe, serialized):
+				has_conflict = true
+				break
+		if has_conflict:
+			conflict_entry = other_entry
+			break
+
+	var swapped := false
+	var swapped_action := ""
+	var swapped_action_label := ""
+	var swapped_to_label := ""
+	var preferred_pad_dev := get_preferred_gamepad_device_type()
+
+	if not conflict_entry.is_empty() and not prev_serialized.is_empty() and not _serialized_events_equal(prev_serialized, serialized):
+		var prev_rebuilt := _deserialize_event(prev_serialized)
+		if prev_rebuilt != null:
+			swapped_action = str(conflict_entry.get("action", ""))
+			swapped_action_label = str(conflict_entry.get("label", swapped_action))
+			_apply_event_to_entry(conflict_entry, target_scope, prev_rebuilt)
+			_set_scope_binding(target_scope, swapped_action, prev_serialized)
+			swapped = true
+			swapped_to_label = _format_gamepad_event_label(prev_rebuilt, preferred_pad_dev) if target_scope == BINDING_SCOPE_GAMEPAD else _format_pc_event_label(prev_rebuilt)
+
+	_apply_event_to_entry(entry, target_scope, rebuilt)
+	_set_scope_binding(target_scope, action_name, serialized)
+
+	if target_scope == BINDING_SCOPE_PC:
+		_refresh_kbm_channels()
 	if has_node("/root/GameState"):
 		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
+
+	var new_label := _format_gamepad_event_label(rebuilt, preferred_pad_dev) if target_scope == BINDING_SCOPE_GAMEPAD else _format_pc_event_label(rebuilt)
+	_last_remap_result = {
+		"ok": true,
+		"action": action_name,
+		"action_label": str(entry.get("label", action_name)),
+		"scope": target_scope,
+		"new_label": new_label,
+		"swapped": swapped,
+		"swapped_action": swapped_action,
+		"swapped_action_label": swapped_action_label,
+		"swapped_to_label": swapped_to_label,
+	}
 	preset_changed.emit(current_preset)
 	input_device_changed.emit(current_device)
 	return true
 
 func apply_custom_bindings(bindings: Dictionary) -> void:
-	for k in bindings.keys():
+	var normalized := normalize_custom_bindings(bindings)
+	custom_bindings = normalized.duplicate(true)
+	var pc_map: Dictionary = _get_scope_bindings(BINDING_SCOPE_PC)
+	for k in pc_map.keys():
 		var action_name := str(k)
 		var entry := _find_remap_entry(action_name)
 		if entry.is_empty():
 			continue
-		var aliases: Array = entry.get("aliases", [])
-		var raw_val: Variant = bindings[k]
-		if raw_val is Dictionary:
-			var d: Dictionary = raw_val
-			if d.has("pc") or d.has("joy"):
-				if d.has("pc"):
-					_apply_single_custom_event(action_name, aliases, _deserialize_event(d["pc"]))
-				if d.has("joy"):
-					_apply_single_custom_event(action_name, aliases, _deserialize_event(d["joy"]))
-				continue
-		var ev := _deserialize_event(raw_val)
-		if ev == null:
+		var ev := _deserialize_event(pc_map[k])
+		if ev == null or _event_scope(ev) != BINDING_SCOPE_PC:
 			continue
-		_apply_single_custom_event(action_name, aliases, ev)
+		_apply_event_to_entry(entry, BINDING_SCOPE_PC, ev)
+	var gp_map: Dictionary = _get_scope_bindings(BINDING_SCOPE_GAMEPAD)
+	for k in gp_map.keys():
+		var action_name := str(k)
+		var entry := _find_remap_entry(action_name)
+		if entry.is_empty():
+			continue
+		var ev := _deserialize_event(gp_map[k])
+		if ev == null or _event_scope(ev) != BINDING_SCOPE_GAMEPAD:
+			continue
+		_apply_event_to_entry(entry, BINDING_SCOPE_GAMEPAD, ev)
 	_refresh_kbm_channels()
+
+func reset_pc_bindings_to_default() -> void:
+	_clear_scope_bindings(BINDING_SCOPE_PC)
+	apply_pc_preset(current_preset)
+	if has_node("/root/GameState"):
+		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
+	preset_changed.emit(current_preset)
+	input_device_changed.emit(current_device)
+
+func reset_gamepad_bindings_to_default() -> void:
+	_clear_scope_bindings(BINDING_SCOPE_GAMEPAD)
+	_restore_default_gamepad_events()
+	if has_node("/root/GameState"):
+		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
+	preset_changed.emit(current_preset)
+	input_device_changed.emit(current_device)
 
 func reset_bindings_to_default() -> void:
 	custom_bindings.clear()
 	stick_deadzone = STICK_DEADZONE
 	apply_pc_preset(current_preset)
-	for tgt_v: Variant in _default_joypad_events.keys():
-		var tgt: String = str(tgt_v)
-		var stored_list: Variant = _default_joypad_events[tgt_v]
-		var restored: Array[InputEvent] = []
-		if stored_list is Array:
-			for ev_v: Variant in (stored_list as Array):
-				if ev_v is InputEvent:
-					restored.append((ev_v as InputEvent).duplicate())
-		_replace_joypad_events(tgt, restored)
+	_restore_default_gamepad_events()
 	_apply_deadzone_to_input_map()
 	if has_node("/root/GameState"):
 		var gs := get_node("/root/GameState")
@@ -1066,6 +1266,13 @@ func reset_bindings_to_default() -> void:
 		gs.set_setting("stick_deadzone", STICK_DEADZONE)
 	preset_changed.emit(current_preset)
 	input_device_changed.emit(current_device)
+
+func get_preferred_gamepad_device_type() -> String:
+	if current_device in [DEVICE_PS, DEVICE_XBOX, DEVICE_SWITCH, DEVICE_STEAM_DECK, DEVICE_GAMEPAD]:
+		return current_device
+	if last_joy_id >= 0:
+		return _classify_joypad(last_joy_id)
+	return DEVICE_PS
 
 func _format_pc_event_label(event: InputEvent) -> String:
 	if event is InputEventMouseButton:
@@ -1086,141 +1293,147 @@ func _format_pc_event_label(event: InputEvent) -> String:
 			KEY_ESCAPE: return "[Esc]"
 			KEY_ALT: return "[Alt SX]"
 			KEY_ENTER: return "[Invio]"
+			KEY_UP: return "[↑]"
+			KEY_DOWN: return "[↓]"
+			KEY_LEFT: return "[←]"
+			KEY_RIGHT: return "[→]"
 			_:
 				var s := OS.get_keycode_string(code)
 				return "[%s]" % (s if not s.is_empty() else str(int(code)))
 	return "[?]"
 
-func _resolve_joypad_device_family(device_type: String = "") -> String:
-	if not device_type.is_empty() and device_type != DEVICE_KBM:
-		return device_type
-	if current_device != DEVICE_KBM:
-		return current_device
-	if last_joy_id >= 0:
-		return _classify_joypad(last_joy_id)
-	return DEVICE_GAMEPAD
-
 func _format_joypad_event_label(event: InputEvent, device_type: String = "") -> String:
-	var fam: String = _resolve_joypad_device_family(device_type)
+	return _format_gamepad_event_label(event, device_type)
+
+func _format_gamepad_event_label(event: InputEvent, device_type: String = "") -> String:
+	var dev := device_type if not device_type.is_empty() else get_preferred_gamepad_device_type()
 	if event is InputEventJoypadButton:
 		var btn: JoyButton = (event as InputEventJoypadButton).button_index
 		match btn:
 			JOY_BUTTON_A:
-				match fam:
+				match dev:
 					DEVICE_PS: return "[×]"
-					DEVICE_SWITCH: return "[B]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[A]"
+					DEVICE_SWITCH: return "[B]"
 					_: return "[Btn S]"
 			JOY_BUTTON_B:
-				match fam:
+				match dev:
 					DEVICE_PS: return "[○]"
-					DEVICE_SWITCH: return "[A]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[B]"
+					DEVICE_SWITCH: return "[A]"
 					_: return "[Btn E]"
 			JOY_BUTTON_X:
-				match fam:
+				match dev:
 					DEVICE_PS: return "[□]"
-					DEVICE_SWITCH: return "[Y]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[X]"
+					DEVICE_SWITCH: return "[Y]"
 					_: return "[Btn W]"
 			JOY_BUTTON_Y:
-				match fam:
+				match dev:
 					DEVICE_PS: return "[△]"
-					DEVICE_SWITCH: return "[X]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[Y]"
+					DEVICE_SWITCH: return "[X]"
 					_: return "[Btn N]"
-			JOY_BUTTON_LEFT_SHOULDER:
-				match fam:
-					DEVICE_PS, DEVICE_STEAM_DECK: return "[L1]"
-					DEVICE_SWITCH: return "[L]"
-					_: return "[LB]"
-			JOY_BUTTON_RIGHT_SHOULDER:
-				match fam:
-					DEVICE_PS, DEVICE_STEAM_DECK: return "[R1]"
-					DEVICE_SWITCH: return "[R]"
-					_: return "[RB]"
+			JOY_BUTTON_BACK:
+				match dev:
+					DEVICE_PS: return "[Share]"
+					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[View]"
+					DEVICE_SWITCH: return "[-]"
+					_: return "[Select]"
+			JOY_BUTTON_GUIDE:
+				match dev:
+					DEVICE_PS: return "[PS]"
+					DEVICE_XBOX: return "[Xbox]"
+					DEVICE_STEAM_DECK: return "[Steam]"
+					_: return "[Home]"
+			JOY_BUTTON_START:
+				match dev:
+					DEVICE_PS: return "[Options]"
+					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[Menu]"
+					DEVICE_SWITCH: return "[+]"
+					_: return "[Start]"
 			JOY_BUTTON_LEFT_STICK:
-				match fam:
+				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK: return "[L3]"
 					DEVICE_SWITCH: return "[L-Stick]"
 					_: return "[LS]"
 			JOY_BUTTON_RIGHT_STICK:
-				match fam:
+				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK: return "[R3]"
 					DEVICE_SWITCH: return "[R-Stick]"
 					_: return "[RS]"
-			JOY_BUTTON_BACK:
-				match fam:
-					DEVICE_PS: return "[Share]"
-					DEVICE_SWITCH: return "[-]"
-					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[View]"
-					_: return "[Select]"
-			JOY_BUTTON_START:
-				match fam:
-					DEVICE_PS: return "[Options]"
-					DEVICE_SWITCH: return "[+]"
-					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[Menu]"
-					_: return "[Start]"
-			JOY_BUTTON_DPAD_UP: return "[D-Up]"
-			JOY_BUTTON_DPAD_DOWN: return "[D-Down]"
-			JOY_BUTTON_DPAD_LEFT: return "[D-Left]"
-			JOY_BUTTON_DPAD_RIGHT: return "[D-Right]"
+			JOY_BUTTON_LEFT_SHOULDER:
+				match dev:
+					DEVICE_PS, DEVICE_STEAM_DECK: return "[L1]"
+					DEVICE_SWITCH: return "[L]"
+					_: return "[LB]"
+			JOY_BUTTON_RIGHT_SHOULDER:
+				match dev:
+					DEVICE_PS, DEVICE_STEAM_DECK: return "[R1]"
+					DEVICE_SWITCH: return "[R]"
+					_: return "[RB]"
+			JOY_BUTTON_DPAD_UP: return "[D-Pad ↑]"
+			JOY_BUTTON_DPAD_DOWN: return "[D-Pad ↓]"
+			JOY_BUTTON_DPAD_LEFT: return "[D-Pad ←]"
+			JOY_BUTTON_DPAD_RIGHT: return "[D-Pad →]"
+			JOY_BUTTON_MISC1:
+				match dev:
+					DEVICE_PS: return "[Mic]"
+					DEVICE_XBOX: return "[Share]"
+					DEVICE_SWITCH: return "[Capture]"
+					_: return "[Misc]"
 			_:
-				return "[Joy %d]" % int(btn)
+				return "[Btn %d]" % int(btn)
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
+		var pos := jm.axis_value >= 0.0
 		match jm.axis:
 			JOY_AXIS_TRIGGER_LEFT:
-				match fam:
+				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK: return "[L2]"
 					DEVICE_SWITCH: return "[ZL]"
 					_: return "[LT]"
 			JOY_AXIS_TRIGGER_RIGHT:
-				match fam:
+				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK: return "[R2]"
 					DEVICE_SWITCH: return "[ZR]"
 					_: return "[RT]"
 			JOY_AXIS_LEFT_X:
-				return "[LS →]" if jm.axis_value >= 0.0 else "[LS ←]"
+				return "[Stick Sx →]" if pos else "[Stick Sx ←]"
 			JOY_AXIS_LEFT_Y:
-				return "[LS ↓]" if jm.axis_value >= 0.0 else "[LS ↑]"
+				return "[Stick Sx ↓]" if pos else "[Stick Sx ↑]"
 			JOY_AXIS_RIGHT_X:
-				return "[RS →]" if jm.axis_value >= 0.0 else "[RS ←]"
+				return "[Stick Dx →]" if pos else "[Stick Dx ←]"
 			JOY_AXIS_RIGHT_Y:
-				return "[RS ↓]" if jm.axis_value >= 0.0 else "[RS ↑]"
+				return "[Stick Dx ↓]" if pos else "[Stick Dx ↑]"
 			_:
-				return "[Axis %d%s]" % [int(jm.axis), "+" if jm.axis_value >= 0.0 else "-"]
+				return "[Axis %d %s]" % [int(jm.axis), "+" if pos else "-"]
 	return "[?]"
 
-func get_action_pc_binding_label(action_name: String) -> String:
+func get_action_binding_label(action_name: String, scope: String = BINDING_SCOPE_PC, device_type: String = "") -> String:
 	if not InputMap.has_action(action_name):
 		return "[-]"
 	var parts: Array[String] = []
 	for ev in InputMap.action_get_events(action_name):
-		if _is_pc_event(ev):
-			parts.append(_format_pc_event_label(ev))
+		if scope == BINDING_SCOPE_GAMEPAD:
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				var lbl := _format_gamepad_event_label(ev, device_type)
+				if not parts.has(lbl):
+					parts.append(lbl)
+		else:
+			if ev is InputEventKey or ev is InputEventMouseButton:
+				var lbl := _format_pc_event_label(ev)
+				if not parts.has(lbl):
+					parts.append(lbl)
 	if parts.is_empty():
 		return "[-]"
 	return " / ".join(parts)
+
+func get_action_pc_binding_label(action_name: String) -> String:
+	return get_action_binding_label(action_name, BINDING_SCOPE_PC)
 
 func get_action_joypad_binding_label(action_name: String, device_type: String = "") -> String:
-	if not InputMap.has_action(action_name):
-		return "[-]"
-	var parts: Array[String] = []
-	for ev in InputMap.action_get_events(action_name):
-		if _is_joypad_event(ev):
-			parts.append(_format_joypad_event_label(ev, device_type))
-	if parts.is_empty():
-		return "[-]"
-	return " / ".join(parts)
-
-func get_action_binding_label(action_name: String, device_override: String = "") -> String:
-	var dev: String = device_override if not device_override.is_empty() else current_device
-	if dev != DEVICE_KBM:
-		var joy_lbl: String = get_action_joypad_binding_label(action_name, dev)
-		if joy_lbl != "[-]":
-			return joy_lbl
-	return get_action_pc_binding_label(action_name)
+	return get_action_binding_label(action_name, BINDING_SCOPE_GAMEPAD, device_type)
 
 func apply_pc_preset(preset_id: String) -> void:
 	var normalized := PRESET_KEYBOARD_ONLY if preset_id == PRESET_KEYBOARD_ONLY else PRESET_PC_PRIMARY
@@ -1264,6 +1477,11 @@ func apply_pc_preset(preset_id: String) -> void:
 	_replace_pc_events("jump", [_make_key_event(KEY_SPACE)])
 	_replace_pc_events("dash_step", [_make_key_event(KEY_SHIFT)])
 	_replace_pc_events("grab_move", [_make_key_event(KEY_G)])
+	_replace_pc_events("transform_form", [_make_key_event(KEY_R)])
+	_replace_pc_events("move_forward", [_make_key_event(KEY_W), _make_key_event(KEY_UP)], stick_deadzone)
+	_replace_pc_events("move_back", [_make_key_event(KEY_S), _make_key_event(KEY_DOWN)], stick_deadzone)
+	_replace_pc_events("move_left", [_make_key_event(KEY_A), _make_key_event(KEY_LEFT)], stick_deadzone)
+	_replace_pc_events("move_right", [_make_key_event(KEY_D), _make_key_event(KEY_RIGHT)], stick_deadzone)
 	_replace_pc_events("movelist", [_make_key_event(KEY_TAB), _make_key_event(KEY_V)])
 	_replace_pc_events("pause", [_make_key_event(KEY_ESCAPE)])
 	_replace_pc_events("cam_orbit_hold", [_make_key_event(KEY_ALT), _make_mouse_event(MOUSE_BUTTON_MIDDLE)])
@@ -1271,13 +1489,14 @@ func apply_pc_preset(preset_id: String) -> void:
 
 func set_pc_preset(preset_id: String) -> void:
 	apply_pc_preset(preset_id)
-	if not custom_bindings.is_empty():
-		apply_custom_bindings(custom_bindings)
+	_clear_scope_bindings(BINDING_SCOPE_PC)
 	if has_node("/root/GameState"):
 		var gs := get_node("/root/GameState")
+		gs.set_setting("custom_bindings", custom_bindings)
 		if "input_preset" in gs and str(gs.get("input_preset")) != current_preset:
 			gs.set_setting("input_preset", current_preset)
 	preset_changed.emit(current_preset)
+	input_device_changed.emit(current_device)
 
 func get_move_vector_2d() -> Vector2:
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back", stick_deadzone)
@@ -1329,19 +1548,27 @@ func _get_glyph_table() -> Dictionary:
 	else:
 		base_tbl = fallback_tbl
 
-	if not custom_bindings.is_empty():
-		var is_joy_dev: bool = current_device != DEVICE_KBM
-		var merged := base_tbl.duplicate()
-		var any_override: bool = false
-		for entry in REMAPPABLE_ACTIONS:
-			var act := str(entry.get("action", ""))
-			if _has_custom_binding_for_side(act, is_joy_dev):
-				var lbl := get_action_joypad_binding_label(act, current_device) if is_joy_dev else get_action_pc_binding_label(act)
-				if lbl != "[-]":
-					any_override = true
+	if current_device == DEVICE_KBM:
+		var pc_map := _get_scope_bindings(BINDING_SCOPE_PC)
+		if not pc_map.is_empty():
+			var merged := base_tbl.duplicate()
+			for entry in REMAPPABLE_ACTIONS:
+				var act := str(entry.get("action", ""))
+				if pc_map.has(act):
+					var lbl := get_action_binding_label(act, BINDING_SCOPE_PC)
 					for tok in entry.get("tokens", []):
 						merged[str(tok)] = lbl
-		if any_override:
+			return merged
+	else:
+		var gp_map := _get_scope_bindings(BINDING_SCOPE_GAMEPAD)
+		if not gp_map.is_empty():
+			var merged := base_tbl.duplicate()
+			for entry in REMAPPABLE_ACTIONS:
+				var act := str(entry.get("action", ""))
+				if gp_map.has(act):
+					var lbl := get_action_binding_label(act, BINDING_SCOPE_GAMEPAD, current_device)
+					for tok in entry.get("tokens", []):
+						merged[str(tok)] = lbl
 			return merged
 	return base_tbl
 
@@ -1382,12 +1609,13 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 			var kbm_set := get_glyph_set("kbm_only" if current_preset == PRESET_KEYBOARD_ONLY else "kbm")
 			if kbm_set != null and not kbm_set.glyphs.is_empty():
 				base_tbl = kbm_set.glyphs
-			if not custom_bindings.is_empty():
+			var pc_map := _get_scope_bindings(BINDING_SCOPE_PC)
+			if not pc_map.is_empty():
 				var merged := base_tbl.duplicate()
 				for entry in REMAPPABLE_ACTIONS:
 					var act := str(entry.get("action", ""))
-					if _has_custom_binding_for_side(act, false):
-						var lbl := get_action_pc_binding_label(act)
+					if pc_map.has(act):
+						var lbl := get_action_binding_label(act, BINDING_SCOPE_PC)
 						for tok in entry.get("tokens", []):
 							merged[str(tok)] = lbl
 				return merged
@@ -1407,6 +1635,14 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 					pad_tbl["GRAB"] = "[R-Stick]"
 				_:
 					pad_tbl["GRAB"] = "[RS]"
+			var gp_map := _get_scope_bindings(BINDING_SCOPE_GAMEPAD)
+			if not gp_map.is_empty():
+				for entry in REMAPPABLE_ACTIONS:
+					var act := str(entry.get("action", ""))
+					if gp_map.has(act):
+						var lbl := get_action_binding_label(act, BINDING_SCOPE_GAMEPAD, dev_type)
+						for tok in entry.get("tokens", []):
+							pad_tbl[str(tok)] = lbl
 			var slot_num: int = maxi(1, ch.joypad_slot_index + 1)
 			var base_lbl: String = str(pad_tbl.get("DEVICE_LABEL", "GAMEPAD"))
 			pad_tbl["DEVICE_LABEL"] = "%s (PAD %d)" % [base_lbl, slot_num] if ch.joy_device_id >= 0 else "%s (PAD %d OFF)" % [base_lbl, slot_num]
