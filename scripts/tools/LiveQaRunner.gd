@@ -543,7 +543,7 @@ func _ensure_onboarded_in_hub(hub: Node) -> void:
 					term.call("_on_onboarding_tag_changed", "QA01")
 			var confirm_btn: Button = term.find_child("OnboardingConfirmBtn", true, false) as Button
 			if confirm_btn != null:
-				confirm_btn.emit_signal("pressed")
+				confirm_btn.pressed.emit()
 			elif term.has_method("_on_onboarding_confirm_pressed"):
 				term.call("_on_onboarding_confirm_pressed")
 			await _wait_frames(4)
@@ -698,7 +698,7 @@ func _suite_ui() -> void:
 	if term != null:
 		var tel_btn: Button = term.find_child("IdMeTab_telemetry", true, false) as Button
 		if tel_btn != null:
-			tel_btn.emit_signal("pressed")
+			tel_btn.pressed.emit()
 		elif term.has_method("_on_dossier_tab_pressed"):
 			term.call("_on_dossier_tab_pressed", "telemetry")
 		await _wait_frames(3)

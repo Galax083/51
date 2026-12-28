@@ -309,31 +309,21 @@ func _exit_tree() -> void:
 		if _combo_drill.input_recorded.is_connected(cb_di):
 			_combo_drill.input_recorded.disconnect(cb_di)
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		gs.call("set_combat_active", false)
-		gs.call("flush_progress_if_dirty")
-		var cb_settings := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
-			gs.disconnect("settings_changed", cb_settings)
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		var cb_dev := Callable(self, "_on_input_device_changed")
-		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
-			ipm.disconnect("input_device_changed", cb_dev)
+		GameState.set_combat_active(false)
+		GameState.flush_progress_if_dirty()
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
+	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
-		var eb: Node = get_node("/root/EventBus")
-		var cb_disc := Callable(self, "_on_gamepad_disconnected")
-		if eb.has_signal("gamepad_disconnected") and eb.is_connected("gamepad_disconnected", cb_disc):
-			eb.disconnect("gamepad_disconnected", cb_disc)
-		var cb_rec := Callable(self, "_on_gamepad_reconnected")
-		if eb.has_signal("gamepad_reconnected") and eb.is_connected("gamepad_reconnected", cb_rec):
-			eb.disconnect("gamepad_reconnected", cb_rec)
+		if EventBus.gamepad_disconnected.is_connected(_on_gamepad_disconnected):
+			EventBus.gamepad_disconnected.disconnect(_on_gamepad_disconnected)
+		if EventBus.gamepad_reconnected.is_connected(_on_gamepad_reconnected):
+			EventBus.gamepad_reconnected.disconnect(_on_gamepad_reconnected)
 	if has_node("/root/InputManager"):
-		var im: Node = get_node("/root/InputManager")
-		im.call("clear_all_player_devices")
-		var cb_slots := Callable(self, "_on_joypad_slots_changed")
-		if im.has_signal("joypad_slots_changed") and im.is_connected("joypad_slots_changed", cb_slots):
-			im.disconnect("joypad_slots_changed", cb_slots)
+		InputManager.clear_all_player_devices()
+		if InputManager.joypad_slots_changed.is_connected(_on_joypad_slots_changed):
+			InputManager.joypad_slots_changed.disconnect(_on_joypad_slots_changed)
 	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
 		_reconnect_modal.close_modal()
 		if _reconnect_modal.pad_assigned.is_connected(_on_reconnect_pad_assigned):
