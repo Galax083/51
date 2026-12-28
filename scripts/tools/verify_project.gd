@@ -1750,10 +1750,10 @@ func _ready() -> void:
 		GameState._attach_dev_overlay()
 	var dev_ok := GameState.dev_overlay != null and GameState.dev_overlay.find_child("DevTurbo60Button", true, false) != null and GameState.dev_overlay.find_child("DevSaveLogButton", true, false) != null
 	if dev_ok:
-		GameState.dev_overlay.set_overlay_visible(true)
-		var dev_vis := GameState.dev_overlay.is_overlay_visible()
-		GameState.dev_overlay.set_overlay_visible(false)
-		dev_ok = dev_vis and not GameState.dev_overlay.is_overlay_visible()
+		GameState.dev_overlay.call("set_overlay_visible", true)
+		var dev_vis: bool = bool(GameState.dev_overlay.call("is_overlay_visible"))
+		GameState.dev_overlay.call("set_overlay_visible", false)
+		dev_ok = dev_vis and not bool(GameState.dev_overlay.call("is_overlay_visible"))
 	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
 	var dev_close_btn: Control = GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control if GameState.dev_overlay != null else null
 	_check(dev_close_btn != null and dev_close_btn.custom_minimum_size.x >= 28.0 and dev_close_btn.custom_minimum_size.y >= 28.0, "DevOverlay close button target size >= 28x28px (WCAG 2.5.8) OK")
@@ -3414,23 +3414,35 @@ func _ready() -> void:
 	)
 	remove_child(rel_qa)
 	rel_qa.free()
+	var rel_bootstrap_inactive: bool = (
+		not DevToolsBootstrapper.can_bootstrap_script("res://scripts/debug/DebugSuite.gd")
+		and not DevToolsBootstrapper.can_bootstrap_script("res://scripts/tools/LiveQaRunner.gd")
+	)
 	BuildCapabilities.clear_test_override()
+
+	var dev_bootstrap_active: bool = (
+		root.get_node_or_null("DevToolsBootstrapper") != null
+		and root.get_node_or_null("DebugSuite") != null
+		and root.get_node_or_null("LiveQaRunner") != null
+		and DevToolsBootstrapper.can_bootstrap_script("res://scripts/debug/DebugSuite.gd")
+		and DevToolsBootstrapper.can_bootstrap_script("res://scripts/tools/LiveQaRunner.gd")
+	)
 
 	var qa_user_root: String = ProjectSettings.globalize_path("user://").replace("\\", "/").rstrip("/")
 	var qa_res_tmp_root: String = ProjectSettings.globalize_path("res://tmp").replace("\\", "/").rstrip("/")
-	var qa_out_export_default: String = LiveQaRunner.resolve_safe_out_dir("", "1280x720", false).replace("\\", "/")
-	var qa_out_editor_tmp: String = LiveQaRunner.resolve_safe_out_dir("tmp/live_qa", "1280x720", true).replace("\\", "/")
+	var qa_out_export_default: String = str(qa_script.call("resolve_safe_out_dir", "", "1280x720", false)).replace("\\", "/")
+	var qa_out_editor_tmp: String = str(qa_script.call("resolve_safe_out_dir", "tmp/live_qa", "1280x720", true)).replace("\\", "/")
 	var qa_paths_ok: bool = (
 		qa_out_export_default.begins_with(qa_user_root + "/")
 		and qa_out_editor_tmp.begins_with(qa_res_tmp_root + "/")
-		and LiveQaRunner.resolve_safe_out_dir("/tmp/evil", "1280x720", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("C:/Windows/Temp", "1280x720", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("res://tmp/live_qa", "1280x720", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("user://live_qa/../escape", "1280x720", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("user://live_qa", "../escape", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("res://scripts/evil", "1280x720", true).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "/tmp/evil", "1280x720", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "C:/Windows/Temp", "1280x720", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "res://tmp/live_qa", "1280x720", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "user://live_qa/../escape", "1280x720", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "user://live_qa", "../escape", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "res://scripts/evil", "1280x720", true)).is_empty()
 	)
-	_check(gate_ok and rel_dev_inactive and rel_ds_inactive and rel_qa_inactive and qa_paths_ok, "BuildCapabilities gate: release disabilita DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug abilitati e path QA confinati OK")
+	_check(gate_ok and rel_dev_inactive and rel_ds_inactive and rel_qa_inactive and rel_bootstrap_inactive and dev_bootstrap_active and qa_paths_ok, "BuildCapabilities & DevToolsBootstrapper gate: release disabilita DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug carica dinamicamente e path QA confinati OK")
 
 	# Recovery Check 1: Corruzione save_data.json + .bak -> quarantena & recovery event (no silent onboarding)
 	var rec_overlay: Node = root.get_node_or_null("RuntimeRecoveryOverlay")
