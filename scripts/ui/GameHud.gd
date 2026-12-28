@@ -18,8 +18,9 @@ var _status_pill_label: Label
 var _objective_label: Label
 var _compass_lbl: Label
 var _points_label: Label
+var _energy_title_label: Label
 var _energy_bar: UiThemeFactory.SegmentedBar
-var _energy_label: Label
+var _energy_value_label: Label
 var _energy_ratio: float = 1.0
 var _relay_bar: UiThemeFactory.SegmentedBar
 var _prompt_panel: PanelContainer
@@ -106,8 +107,8 @@ func _refresh_palette_colors() -> void:
 	if _energy_bar:
 		_energy_bar.fill_color = resolved_acc
 		_energy_bar.queue_redraw()
-	if _energy_label:
-		_energy_label.add_theme_color_override("font_color", resolved_acc.lightened(0.22))
+	if _energy_value_label:
+		_energy_value_label.add_theme_color_override("font_color", resolved_acc.lightened(0.22))
 	if _relay_bar:
 		_relay_bar.fill_color = UiThemeFactory.resolve_semantic_color("accent")
 		_relay_bar.queue_redraw()
@@ -247,24 +248,35 @@ func _build_ui() -> void:
 	)
 	tl_vb.add_child(_rank_label)
 
-	var energy_row := HBoxContainer.new()
+	var energy_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_SM)
 	energy_row.name = "EnergyRow"
-	energy_row.add_theme_constant_override("separation", 8)
 	tl_vb.add_child(energy_row)
 
-	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.resolve_semantic_color("accent"), Vector2(228, 12))
+	_energy_title_label = UiThemeFactory.make_label(
+		"ENERGIA", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_energy_title_label.name = "EnergyTitleLabel"
+	energy_row.add_child(_energy_title_label)
+
+	_energy_bar = UiThemeFactory.SegmentedBar.new(
+		16, UiThemeFactory.resolve_semantic_color("accent"), Vector2(200, 12), "Energia combattente"
+	)
+	_energy_bar.name = "EnergyBar"
 	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_energy_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_energy_bar.ratio = _energy_ratio
 	energy_row.add_child(_energy_bar)
 
-	_energy_label = Label.new()
-	_energy_label.name = "EnergyValueLabel"
-	_energy_label.text = "ENERGIA 100%"
-	_energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_energy_label.custom_minimum_size = Vector2(114, 0)
-	UiThemeFactory.apply_caption(_energy_label, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	energy_row.add_child(_energy_label)
+	_energy_value_label = UiThemeFactory.make_label(
+		"100%", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_energy_value_label.name = "EnergyValueLabel"
+	_energy_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_energy_value_label.custom_minimum_size = Vector2(46, 0)
+	energy_row.add_child(_energy_value_label)
+
+	UiThemeFactory.link_labeled_by(_energy_bar, [_energy_title_label, _energy_value_label])
+	_sync_energy_display()
 
 	_ability_label = UiThemeFactory.make_label(
 		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
@@ -287,12 +299,18 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
+		btn.toggle_mode = true
 		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
+		var party_a11y: String = "Personaggio %d: %s" % [i + 1, str(ch["name"])]
+		UiThemeFactory.set_accessible_label(btn, party_a11y, "", party_a11y)
 		btn.pressed.connect(
-			func():
-				if not is_blocking_input():
-					party_character_selected.emit(cid)
+			func() -> void:
+				if is_blocking_input():
+					btn.set_pressed_no_signal(cid == _last_char_id)
+					return
+				party_character_selected.emit(cid)
+				btn.set_pressed_no_signal(cid == _last_char_id)
 		)
 		party_row.add_child(btn)
 		_party_buttons[cid] = btn
@@ -323,8 +341,11 @@ func _build_ui() -> void:
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.resolve_semantic_color("accent"), Vector2(300, 12))
+	_relay_bar = UiThemeFactory.SegmentedBar.new(
+		12, UiThemeFactory.resolve_semantic_color("accent"), Vector2(300, 12), "Progresso Radio-Fari"
+	)
 	_relay_bar.ratio = 0.0
+	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
 	tr_vb.add_child(_relay_bar)
 
 	_objective_label = UiThemeFactory.make_label(
@@ -371,6 +392,9 @@ func _build_ui() -> void:
 	_root.add_child(island)
 	_toast_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.set_accessible_label(_toast_label, "Notifica HUD")
+	UiThemeFactory.set_accessibility_live(_toast_label, AccessibilityServer.LIVE_POLITE)
 	_toast_label.visible = false
 	island.add_child(_toast_label)
 	_toast_label.set_meta("island_panel", island)
@@ -410,6 +434,9 @@ func _build_ui() -> void:
 
 	_prompt_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.set_accessible_label(_prompt_label, "Suggerimento interazione")
+	UiThemeFactory.set_accessibility_live(_prompt_label, AccessibilityServer.LIVE_POLITE)
 	_prompt_panel.add_child(_prompt_label)
 
 	# Dialogue sheet
@@ -510,26 +537,53 @@ func update_active_character(char_id: String) -> void:
 	if _energy_bar:
 		_energy_bar.fill_color = acc
 		_energy_bar.queue_redraw()
-	if _energy_label:
-		_energy_label.add_theme_color_override("font_color", acc.lightened(0.22))
-	update_energy(_energy_ratio)
+	if _energy_value_label:
+		_energy_value_label.add_theme_color_override("font_color", acc.lightened(0.22))
+	_sync_energy_display()
 	for cid in _party_buttons.keys():
 		var b: Button = _party_buttons[cid]
 		var is_sel: bool = str(cid) == char_id
 		if is_sel:
 			UiThemeFactory.style_button(b, "custom", acc, 1, acc)
 			UiThemeFactory.set_text_color(b, UiThemeFactory.COL_TEXT_DARK)
+			UiThemeFactory.apply_toggle_button_state(
+				b,
+				true,
+				b.get_theme_stylebox("normal") if b.has_theme_stylebox_override("normal") else null,
+				UiThemeFactory.COL_TEXT_DARK
+			)
 		else:
 			UiThemeFactory.style_button(b, "custom", Color(1.0, 1.0, 1.0, 0.0), 1, Color(1.0, 1.0, 1.0, 0.06))
 			UiThemeFactory.set_text_color(b, UiThemeFactory.COL_MUTED)
+			UiThemeFactory.apply_toggle_button_state(
+				b,
+				false,
+				null,
+				null,
+				b.get_theme_stylebox("normal") if b.has_theme_stylebox_override("normal") else null,
+				UiThemeFactory.COL_MUTED
+			)
 
 
-func update_energy(ratio: float) -> void:
+func set_energy_ratio(ratio: float) -> void:
 	_energy_ratio = clampf(ratio, 0.0, 1.0)
 	if _energy_bar:
 		_energy_bar.ratio = _energy_ratio
-	if _energy_label:
-		_energy_label.text = "ENERGIA %d%%" % int(roundf(_energy_ratio * 100.0))
+	_sync_energy_display()
+
+
+func _sync_energy_display() -> void:
+	var ratio_val: float = _energy_bar.ratio if _energy_bar else _energy_ratio
+	var pct: int = int(roundf(clampf(ratio_val, 0.0, 1.0) * 100.0))
+	var pct_str := "%d%%" % pct
+	if _energy_value_label:
+		_energy_value_label.text = pct_str
+	if _energy_bar:
+		_energy_bar.set_accessible_value("Energia combattente", pct_str)
+
+
+func update_energy(ratio: float) -> void:
+	set_energy_ratio(ratio)
 
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
@@ -540,6 +594,7 @@ func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, doss
 	_last_dossiers_total = dossiers_total
 	if _relay_bar:
 		_relay_bar.ratio = float(relays_on) / maxf(1.0, float(relays_total))
+		_relay_bar.set_accessible_value("Progresso Radio-Fari", "%d su %d" % [relays_on, relays_total])
 	_objective_label.text = (
 		"RELAY: %d/%d   |   DOSSIER: %d/%d\n%s"
 		% [relays_on, relays_total, dossiers_on, dossiers_total, InputPromptManager.get_hud_quick_bar()]
@@ -647,7 +702,7 @@ func start_dialogue(lines: Array[Dictionary], on_complete: Callable = Callable()
 	_show_current_dialogue()
 
 
-func _dialogue_tone_prefix(tone: String) -> String:
+static func _dialogue_tone_prefix(tone: String) -> String:
 	match tone:
 		"dreamcore":
 			return "[✦ SEGNALE]"
@@ -655,6 +710,10 @@ func _dialogue_tone_prefix(tone: String) -> String:
 			return "[▲ ALLERTA]"
 		_:
 			return "[● COMM]"
+
+
+static func format_dialogue_speaker(speaker: String, tone: String) -> String:
+	return "%s  %s" % [_dialogue_tone_prefix(tone), speaker]
 
 
 func _apply_dialogue_tone_style(tone: String) -> void:
@@ -681,10 +740,10 @@ func _show_current_dialogue() -> void:
 			cb.call()
 		return
 	var line: Dictionary = _dialogue_queue[0]
+	var speaker_txt: String = tr(str(line.get("speaker", "HUD_SPEAKER_TERMINAL")))
 	var tone: String = str(line.get("tone", "normal"))
 	_last_dialogue_tone = tone
-	var speaker_txt: String = tr(str(line.get("speaker", "HUD_SPEAKER_TERMINAL")))
-	_dialogue_speaker.text = "%s  %s" % [_dialogue_tone_prefix(tone), speaker_txt]
+	_dialogue_speaker.text = format_dialogue_speaker(speaker_txt, tone)
 	_apply_dialogue_tone_style(tone)
 	_dialogue_text.text = InputPromptManager.format_tokens(tr(str(line.get("text", ""))))
 
@@ -933,6 +992,7 @@ func show_pause() -> void:
 		},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
+		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])

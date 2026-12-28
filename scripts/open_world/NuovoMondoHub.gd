@@ -70,6 +70,7 @@ func _refresh_beacon_visual(bid: String) -> void:
 		beam.material_override = CharacterModelBuilder.make_pbr_mat(
 			bcol, 0.1, 0.0, false, bcol, 4.0 if active else 3.8
 		)
+		beam.scale = Vector3(1.45, 1.0, 1.45) if active else Vector3(0.75, 1.0, 0.75)
 	var inactive_shape: MeshInstance3D = vis.get("inactive_shape") as MeshInstance3D
 	if inactive_shape != null and is_instance_valid(inactive_shape):
 		inactive_shape.visible = not active
@@ -481,6 +482,7 @@ func _build_world() -> void:
 		_add_cylinder_collider(self, bid + "_Col", bpos, 0.92, 8.5)
 		var beam_mat := CharacterModelBuilder.make_pbr_mat(bcol, 0.1, 0.0, false, bcol, 3.8)
 		var beam := _add_mesh(self, beam_mesh, beam_mat, bpos + Vector3(0, 32.0, 0))
+		beam.name = bid + "_Beam"
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var crown_pos := bpos + Vector3(0.0, 7.8, 0.0)
 		var inactive_shape := _add_mesh(
@@ -867,6 +869,8 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 
 
 func _spawn_muzzle_flash(pos: Vector3, col: Color) -> void:
+	if GameState.reduce_flash_enabled:
+		return
 	if _vfx_pool != null:
 		_vfx_pool.spawn_muzzle_flash(_vfx_list, pos, col)
 	else:
@@ -1118,6 +1122,15 @@ func _process(delta: float) -> void:
 		var fl: OmniLight3D = fl_info["light"]
 		if is_instance_valid(fl) and fl.global_position.distance_squared_to(focus_pos) < 55.0 * 55.0:
 			fl.light_energy = float(fl_info["base"]) + sin(_time_acc * 7.5 + float(fl_info["phase"])) * 0.6
+
+	for vis in _beacon_visuals.values():
+		var ring_h: MeshInstance3D = vis.get("active_ring_h") as MeshInstance3D
+		if ring_h != null and is_instance_valid(ring_h) and ring_h.visible:
+			if ring_h.global_position.distance_squared_to(focus_pos) < 65.0 * 65.0:
+				ring_h.rotation.y += delta * 1.15
+				var ring_v: MeshInstance3D = vis.get("active_ring_v") as MeshInstance3D
+				if ring_v != null and is_instance_valid(ring_v):
+					ring_v.rotation.y += delta * 1.15
 
 	if _mokujin_rig and (_mokujin_hit_timer > 0.0 or focus_pos.distance_squared_to(_mokujin_pos) < 42.0 * 42.0):
 		if _mokujin_hit_timer > 0.0:

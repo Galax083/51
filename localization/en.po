@@ -3280,3 +3280,75 @@ msgstr "Reset Controller"
 
 msgid "SETTINGS_RESET_PC"
 msgstr "Reset PC"
+
+msgid "INPUT_ACTION_CAM_LEFT"
+msgstr "Camera Orbit Left"
+
+msgid "INPUT_ACTION_CAM_RIGHT"
+msgstr "Camera Orbit Right"
+
+msgid "INPUT_ACTION_CAM_UP"
+msgstr "Camera Pitch Up"
+
+msgid "INPUT_ACTION_CAM_DOWN"
+msgstr "Camera Pitch Down"
+
+msgid "INPUT_ACTION_TOGGLE_AUTO_CAM"
+msgstr "Toggle Auto-Cam"
+
+msgid "INPUT_ACTION_INTERACT"
+msgstr "Interact"
+
+msgid "INPUT_ACTION_HUB_INTERACT"
+msgstr "Hub Interact"
+
+msgid "INPUT_ACTION_HUB_QUICK_MENU"
+msgstr "Hub Quick Menu"
+
+msgid "INPUT_ACTION_SWITCH_NEXT"
+msgstr "Switch Next Fighter"
+
+msgid "INPUT_ACTION_SWITCH_1"
+msgstr "Switch Fighter 1"
+
+msgid "INPUT_ACTION_SWITCH_2"
+msgstr "Switch Fighter 2"
+
+msgid "INPUT_ACTION_SWITCH_3"
+msgstr "Switch Fighter 3"
+
+msgid "INPUT_ACTION_SWITCH_4"
+msgstr "Switch Fighter 4"
+
+msgid "INPUT_ACTION_HELP"
+msgstr "Controls Help"
+
+msgid "INPUT_ACTION_TRAINING_RESET"
+msgstr "Training Reset"
+
+msgid "INPUT_ACTION_TRAINING_PANEL"
+msgstr "Training Panel"
+
+msgid "SETTINGS_REMAP_CAT_COMBAT"
+msgstr "COMBAT"
+
+msgid "SETTINGS_REMAP_CAT_MOVEMENT"
+msgstr "MOVEMENT"
+
+msgid "SETTINGS_REMAP_CAT_CAMERA"
+msgstr "CAMERA"
+
+msgid "SETTINGS_REMAP_CAT_HUB_WORLD"
+msgstr "HUB & WORLD"
+
+msgid "SETTINGS_REMAP_CAT_MENUS_TRAINING"
+msgstr "MENUS & TRAINING"
+
+msgid "SETTINGS_REMAP_UNBOUND_FMT"
+msgstr "✓  %s (%s) unbound."
+
+msgid "SETTINGS_REMAP_PAUSE_PROTECTED"
+msgstr "⚠  Pause must keep at least one binding."
+
+msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
+msgstr "Clear binding"

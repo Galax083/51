@@ -54,6 +54,7 @@ var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
+var _patto_safe_banner: PanelContainer = null
 var _cam_orbit_held: bool = false
 var _vfx_list: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
@@ -1485,12 +1486,21 @@ func _build_training_checklist_panel(parent: Control) -> void:
 		"CHECKLIST 15 MOSSE (0 / 15)", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
 	)
 	_training_checklist_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.set_accessible_label(_training_checklist_hdr, "Progresso checklist allenamento")
+	UiThemeFactory.set_accessibility_live(_training_checklist_hdr, AccessibilityServer.LIVE_POLITE)
 	hdr_row.add_child(_training_checklist_hdr)
 
 	var clr_btn := Button.new()
+	clr_btn.name = "TrainingChecklistClearBtn"
 	clr_btn.text = "↺"
 	clr_btn.custom_minimum_size = Vector2(28, 28)
 	UiThemeFactory.apply_caption(clr_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	UiThemeFactory.set_accessible_label(
+		clr_btn,
+		"Azzera checklist allenamento",
+		"Ripristina tutte le 15 mosse della checklist di allenamento",
+		"Azzera checklist allenamento"
+	)
 	clr_btn.pressed.connect(
 		func():
 			_completed_moves.clear()
@@ -2722,6 +2732,36 @@ func _build_patto_overlay() -> void:
 	_patto_overlay.visible = false
 	layer.add_child(_patto_overlay)
 
+	_patto_safe_banner = PanelContainer.new()
+	_patto_safe_banner.name = "PattoSafeBanner"
+	_patto_safe_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_patto_safe_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_patto_safe_banner.offset_left = -280.0
+	_patto_safe_banner.offset_right = 280.0
+	_patto_safe_banner.offset_top = 86.0
+	_patto_safe_banner.offset_bottom = 136.0
+	var safe_sb := StyleBoxFlat.new()
+	safe_sb.bg_color = Color(0.05, 0.06, 0.08, 0.92)
+	safe_sb.border_color = Color(0.68, 0.24, 0.30, 0.90)
+	safe_sb.set_border_width_all(2)
+	safe_sb.border_width_left = 6
+	safe_sb.set_corner_radius_all(6)
+	safe_sb.content_margin_left = 16.0
+	safe_sb.content_margin_right = 16.0
+	safe_sb.content_margin_top = 8.0
+	safe_sb.content_margin_bottom = 8.0
+	_patto_safe_banner.add_theme_stylebox_override("panel", safe_sb)
+	var safe_lbl := Label.new()
+	safe_lbl.name = "PattoSafeBannerLabel"
+	safe_lbl.text = "PATTO // JANKIE LINK — MANUELITO"
+	safe_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	safe_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	safe_lbl.add_theme_font_size_override("font_size", 20)
+	safe_lbl.add_theme_color_override("font_color", Color(0.95, 0.86, 0.88, 1.0))
+	_patto_safe_banner.add_child(safe_lbl)
+	_patto_safe_banner.visible = false
+	layer.add_child(_patto_safe_banner)
+
 
 func _on_substitution_triggered(actor: FighterActor) -> void:
 	var sub_col := Color("#5ce1ff")
@@ -3242,15 +3282,26 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	elif cut_kind == "jankie_link":
 		AudioManager.duck_bgm_temporarily(-12.0, duration + 0.35)
 		AudioManager.play_announcer("jankie_link")
-		if attacker != null and attacker.fighter_id == "manuelito" and _patto_overlay != null:
-			_patto_overlay.visible = true
-			(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
+		if attacker != null and attacker.fighter_id == "manuelito":
+			if GameState.reduce_flash_enabled:
+				if _patto_overlay != null:
+					_patto_overlay.visible = false
+				if _patto_safe_banner != null:
+					_patto_safe_banner.visible = true
+			else:
+				if _patto_safe_banner != null:
+					_patto_safe_banner.visible = false
+				if _patto_overlay != null:
+					_patto_overlay.visible = true
+					(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
 	_arena_cam.trigger_camera_cut(attacker, victim, cut_kind, duration)
 
 
 func _end_camera_cut() -> void:
 	if _patto_overlay != null:
 		_patto_overlay.visible = false
+	if _patto_safe_banner != null:
+		_patto_safe_banner.visible = false
 	if _arena_cam != null:
 		_arena_cam.end_camera_cut()
 
@@ -3259,10 +3310,16 @@ func _update_tournament_camera(delta: float) -> void:
 	if _arena_cam == null:
 		return
 	var mode: int = GameState.tournament_cam_mode % CAM_MODE_NAMES.size()
-	var cam_rot: float = Input.get_axis("cam_right", "cam_left")
-	if absf(cam_rot) <= InputManager.STICK_DEADZONE:
-		cam_rot = 0.0
-	_arena_cam.update_camera(delta, mode, cam_rot)
+	var dz: float = InputManager.stick_deadzone
+	var cam_yaw: float = Input.get_axis("cam_right", "cam_left") if (InputMap.has_action("cam_left") and InputMap.has_action("cam_right")) else 0.0
+	if absf(cam_yaw) <= dz:
+		cam_yaw = 0.0
+	var cam_pitch: float = Input.get_axis("cam_down", "cam_up") if (InputMap.has_action("cam_up") and InputMap.has_action("cam_down")) else 0.0
+	if absf(cam_pitch) <= dz:
+		cam_pitch = 0.0
+	if absf(cam_yaw) > 0.001 or absf(cam_pitch) > 0.001:
+		_arena_cam.add_manual_orbit(cam_yaw * delta * 1.9, cam_pitch * delta * 1.2, 2.0)
+	_arena_cam.update_camera(delta, mode, 0.0)
 
 
 func _process(delta: float) -> void:
@@ -3574,6 +3631,7 @@ func _input(event: InputEvent) -> void:
 		if (
 			event.is_action_pressed("training_panel_toggle")
 			or (InputMap.has_action("training_toggle_panel") and event.is_action_pressed("training_toggle_panel"))
+			or (InputMap.has_action("training_panel") and event.is_action_pressed("training_panel"))
 		):
 			_set_training_panel_open(false)
 			get_viewport().set_input_as_handled()
@@ -3642,6 +3700,7 @@ func _handle_training_shortcut_event(event: InputEvent) -> bool:
 	if (
 		(InputMap.has_action("training_panel_toggle") and event.is_action_pressed("training_panel_toggle"))
 		or (InputMap.has_action("training_toggle_panel") and event.is_action_pressed("training_toggle_panel"))
+		or (InputMap.has_action("training_panel") and event.is_action_pressed("training_panel"))
 	):
 		if _training_panel != null and is_instance_valid(_training_panel):
 			_toggle_training_panel()

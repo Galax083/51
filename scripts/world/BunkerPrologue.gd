@@ -369,6 +369,13 @@ func _mark_relay_done(key: String) -> void:
 		_open_airlock()
 
 
+func _mark_plasma_target_hit() -> void:
+	_mark_relay_done("plasma")
+	if _plasma_target and is_instance_valid(_plasma_target):
+		_plasma_target.position.y = 4.3
+	_refresh_plasma_target_visual()
+
+
 func _count_relays() -> int:
 	var c := 0
 	for v in _relays_done.values():
@@ -1336,8 +1343,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 			var tv := _plasma_target.global_position - origin
 			var tt := clampf(tv.dot(seg_dir), 0.0, seg_len)
 			if (origin + seg_dir * tt).distance_squared_to(_plasma_target.global_position) < 1.9 * 1.9:
-				_mark_relay_done("plasma")
-				_refresh_plasma_target_visual()
+				_mark_plasma_target_hit()
 		var mk_v := (_mokujin_pos + Vector3(0.0, 1.1, 0.0)) - origin
 		var mt := clampf(mk_v.dot(seg_dir), 0.0, seg_len)
 		if (origin + seg_dir * mt).distance_squared_to(_mokujin_pos + Vector3(0.0, 1.1, 0.0)) < 1.8 * 1.8:
@@ -1412,6 +1418,8 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 
 
 func _spawn_muzzle_flash(pos: Vector3, color: Color) -> void:
+	if GameState.reduce_flash_enabled:
+		return
 	if _vfx_pool != null:
 		_vfx_pool.spawn_muzzle_flash(_ring_vfx, pos, color)
 	else:
@@ -1476,13 +1484,15 @@ func _process(delta: float) -> void:
 			_strager_shrine_light.light_energy = 0.35 + sin(_time_acc * 1.4) * 0.15
 		if _strager_tape_lamp and is_instance_valid(_strager_tape_lamp) and _strager_events.has("strager_tape"):
 			_strager_tape_lamp.scale = Vector3.ONE * (1.0 + sin(_time_acc * 6.5) * 0.16)
+		if _strager_tape_ring and is_instance_valid(_strager_tape_ring) and _strager_tape_ring.visible:
+			_strager_tape_ring.rotation.y += delta * 2.4
 
 	_ambient_timer -= delta
 	if _ambient_timer <= 0.0:
 		_ambient_timer = 0.06
 		_update_strager_ambient(0.06)
 
-	if _plasma_target and is_instance_valid(_plasma_target):
+	if _plasma_target and is_instance_valid(_plasma_target) and not _relays_done["plasma"]:
 		_plasma_target.position.y = 4.3 + sin(_time_acc * 2.5) * 0.25
 
 	if (
@@ -1528,8 +1538,7 @@ func _process(delta: float) -> void:
 					and not _relays_done["plasma"]
 					and node.global_position.distance_squared_to(_plasma_target.global_position) < 1.35 * 1.35
 				):
-					_mark_relay_done("plasma")
-					_refresh_plasma_target_visual()
+					_mark_plasma_target_hit()
 					p["life"] = 0.0
 				elif node.global_position.distance_squared_to(_mokujin_pos + Vector3(0, 1.1, 0)) < 1.4 * 1.4:
 					_hit_mokujin("aledez")

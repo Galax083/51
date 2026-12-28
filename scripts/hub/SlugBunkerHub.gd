@@ -137,6 +137,8 @@ var _player: HubPlayerController = null
 var _snow_particles: GPUParticles3D = null
 var _slaughter_house: Node3D = null
 var _interactables: Array[HubInteractable] = []
+var _monitor_interactables: Array[HubInteractable] = []
+var _monitor_by_interactable_id: Dictionary = {}
 var _active_interactable: HubInteractable = null
 
 # UI Dark Glass
@@ -842,6 +844,58 @@ func _build_diegetic_cctv_monitor() -> void:
 	bracket.material_override = _mat_iron if _mat_iron != null else _mat_concrete
 	add_child(bracket)
 
+	_register_monitor_pause_interactable(monitor, Vector3(5.35, 0.0, -13.6))
+
+
+func _register_monitor_pause_interactable(
+	monitor: DiegeticVideoMonitor, control_pos: Vector3
+) -> HubInteractable:
+	var root_int := get_node_or_null("Interactables") as Node3D
+	var parent_node: Node3D = root_int if root_int != null else self
+	var mon_key: String = "monitor_pause_" + str(monitor.name).to_lower()
+
+	var station := Node3D.new()
+	station.name = "MonitorControl_" + str(monitor.name)
+	station.position = control_pos
+	parent_node.add_child(station)
+
+	var sign_lbl := Label3D.new()
+	sign_lbl.name = "Sign_" + mon_key
+	sign_lbl.text = "%s\n[PAUSA / PLAY]" % monitor.monitor_title
+	sign_lbl.position = Vector3(0.0, 1.85, 0.0)
+	sign_lbl.font_size = 18
+	sign_lbl.outline_size = 6
+	sign_lbl.modulate = monitor.accent_color.lightened(0.2)
+	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	station.add_child(sign_lbl)
+
+	var inter := HubInteractable.new()
+	inter.name = "Interact_" + mon_key
+	inter.interact_id = mon_key
+	inter.display_title = monitor.monitor_title
+	inter.subtitle = _get_monitor_pause_subtitle(monitor.is_feed_paused())
+	inter.sector_label = "CONTROLLO MONITOR"
+	inter.is_sealed = false
+	inter.accent_color = monitor.accent_color
+	inter.radius = 2.0
+	inter.anchor_position = control_pos + Vector3(0.0, 0.05, 1.2)
+	inter.anchor_yaw = 0.0
+	inter.position = Vector3.ZERO
+	inter.player_entered.connect(_on_interactable_entered)
+	inter.player_exited.connect(_on_interactable_exited)
+	inter.interacted.connect(_on_interactable_triggered)
+	station.add_child(inter)
+
+	_monitor_interactables.append(inter)
+	_monitor_by_interactable_id[mon_key] = monitor
+	if _player != null and is_instance_valid(_player):
+		_player.exclude_camera_object(inter.get_rid())
+	return inter
+
+
+func _get_monitor_pause_subtitle(is_paused: bool) -> String:
+	return "Riprendi feed video" if is_paused else "Metti in pausa feed video"
+
 
 func _dress_station_structure(
 	station: Node3D, kind: String, sealed: bool, accent: Color, inter: HubInteractable = null
@@ -1069,6 +1123,9 @@ func _setup_player() -> void:
 	for inter: HubInteractable in _interactables:
 		if inter != null and is_instance_valid(inter):
 			_player.exclude_camera_object(inter.get_rid())
+	for mon_inter: HubInteractable in _monitor_interactables:
+		if mon_inter != null and is_instance_valid(mon_inter):
+			_player.exclude_camera_object(mon_inter.get_rid())
 	ensure_camera_active()
 
 
@@ -1952,6 +2009,17 @@ func _on_interactable_exited(inter: HubInteractable) -> void:
 
 
 func _on_interactable_triggered(inter: HubInteractable) -> void:
+	if _monitor_by_interactable_id.has(inter.interact_id):
+		var mon_var: Variant = _monitor_by_interactable_id[inter.interact_id]
+		if is_instance_valid(mon_var) and mon_var is DiegeticVideoMonitor:
+			var mon: DiegeticVideoMonitor = mon_var as DiegeticVideoMonitor
+			var now_paused: bool = mon.toggle_paused()
+			inter.subtitle = _get_monitor_pause_subtitle(now_paused)
+			_refresh_interact_banner()
+			if has_node("/root/AudioManager"):
+				AudioManager.play_sfx("ui_beep")
+			show_toast("%s — %s" % [mon.monitor_title, "IN PAUSA" if now_paused else "IN RIPRODUZIONE"], 2.0)
+		return
 	if inter.is_sealed:
 		inter.play_denied_feedback()
 		_open_sealed_popup(inter.display_title, inter.sealed_message)
@@ -2247,36 +2315,57 @@ func _refresh_interact_banner() -> void:
 		_interact_prompt_lbl.text = "%s Interagisci — %s" % [glyph_txt, _active_interactable.subtitle]
 
 
+func _get_active_binding_scope() -> String:
+	if has_node("/root/InputManager"):
+		var dev: String = str(InputManager.current_device)
+		return (
+			InputManager.BINDING_SCOPE_PC
+			if dev == InputManager.DEVICE_KBM
+			else InputManager.BINDING_SCOPE_GAMEPAD
+		)
+	return "pc"
+
+
 func _get_hub_interact_glyph() -> String:
+	if has_node("/root/InputManager"):
+		var scope: String = _get_active_binding_scope()
+		var dev: String = str(InputManager.current_device)
+		return InputManager.get_action_binding_label("hub_interact", scope, dev)
 	if has_node("/root/InputPromptManager"):
-		return InputPromptManager.glyph("INTERACT")
+		return InputPromptManager.format_tokens("{HUB_INTERACT}")
 	return "[E]"
 
 
 func _get_hub_quick_glyph() -> String:
+	if has_node("/root/InputManager"):
+		var scope: String = _get_active_binding_scope()
+		var dev: String = str(InputManager.current_device)
+		return InputManager.get_action_binding_label("hub_quick_menu", scope, dev)
 	if has_node("/root/InputPromptManager"):
-		var dev: String = str(InputPromptManager.current_device)
-		match dev:
-			"ps":
-				return "[Touchpad]"
-			"xbox":
-				return "[View]"
-			"switch":
-				return "[-]"
-			_:
-				return "[Tab / M]"
+		return InputPromptManager.format_tokens("{HUB_QUICK_MENU}")
 	return "[Tab / M]"
 
 
 func _refresh_input_prompts() -> void:
 	if _hint_bar_lbl != null:
-		_hint_bar_lbl.text = (
-			"[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido"
-			% [
-				_get_hub_interact_glyph(),
-				_get_hub_quick_glyph(),
-			]
-		)
+		if has_node("/root/InputPromptManager"):
+			_hint_bar_lbl.text = InputPromptManager.format_tokens(
+				(
+					"{MOVE} Muovi   {DASH} Corri   %s Interagisci   %s Menu Rapido"
+					% [
+						_get_hub_interact_glyph(),
+						_get_hub_quick_glyph(),
+					]
+				)
+			)
+		else:
+			_hint_bar_lbl.text = (
+				"[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido"
+				% [
+					_get_hub_interact_glyph(),
+					_get_hub_quick_glyph(),
+				]
+			)
 	_refresh_interact_banner()
 
 
@@ -2344,6 +2433,10 @@ func _apply_graphics_preset_to_hub() -> void:
 
 func get_interactable_count() -> int:
 	return _interactables.size()
+
+
+func get_monitor_interactables() -> Array[HubInteractable]:
+	return _monitor_interactables
 
 
 func get_snow_particles() -> GPUParticles3D:
