@@ -471,6 +471,11 @@ func _build_hud(arena_id: String) -> void:
 	vig.material = vmat
 	canvas.add_child(vig)
 
+	var hud_bbc := BackBufferCopy.new()
+	hud_bbc.name = "HudGlassBackBufferCopy"
+	hud_bbc.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	canvas.add_child(hud_bbc)
+
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = UiThemeFactory.create_terminal_theme()
