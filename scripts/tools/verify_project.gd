@@ -48,6 +48,8 @@ func _ready() -> void:
 	]:
 		var sh := load(sp)
 		_check(sh != null and sh is Shader, "Shader caricato: " + sp)
+		if sp == "res://shaders/night_sky.gdshader" and sh is Shader:
+			_check((sh as Shader).code.find("AT_CUBEMAP_PASS") != -1, "Shader night_sky.gdshader contiene AT_CUBEMAP_PASS per cubemap statica")
 
 	# Tutti i 25 prop 3D (19 v5.1.4 + 6 v0.6)
 	var all_props := [
@@ -1426,6 +1428,39 @@ func _ready() -> void:
 
 	var perf_defaults_ok := RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA == 1 and not GameState.ssil_enabled and not GameState.sdfgi_enabled
 	_check(perf_defaults_ok, "Profilo performance Arena: MAX_SHADOW_LIGHTS_ARENA=1, SSIL/SDFGI off di default")
+
+	var prev_sky_preset: String = GameState.graphics_preset
+	GameState.graphics_preset = "medium"
+	var sky_env_med: Environment = RenderPipeline2026.create_environment({"use_sky": true})
+	var sky_med_ok: bool = (
+		sky_env_med != null
+		and sky_env_med.sky != null
+		and sky_env_med.sky.process_mode == Sky.PROCESS_MODE_QUALITY
+		and sky_env_med.sky.radiance_size == Sky.RADIANCE_SIZE_128
+	)
+	GameState.graphics_preset = "low"
+	var sky_env_low: Environment = RenderPipeline2026.create_environment({"use_sky": true})
+	var sky_low_ok: bool = (
+		sky_env_low != null
+		and sky_env_low.sky != null
+		and sky_env_low.sky.process_mode == Sky.PROCESS_MODE_QUALITY
+		and sky_env_low.sky.radiance_size == Sky.RADIANCE_SIZE_64
+	)
+	RenderPipeline2026.apply_environment_settings(sky_env_med)
+	var sky_sync_ok: bool = sky_env_med != null and sky_env_med.sky != null and sky_env_med.sky.radiance_size == Sky.RADIANCE_SIZE_64
+	var sky_env_override: Environment = RenderPipeline2026.create_environment({
+		"use_sky": true,
+		"sky_process_mode": Sky.PROCESS_MODE_INCREMENTAL,
+		"sky_radiance_size": Sky.RADIANCE_SIZE_128,
+	})
+	var sky_override_ok: bool = (
+		sky_env_override != null
+		and sky_env_override.sky != null
+		and sky_env_override.sky.process_mode == Sky.PROCESS_MODE_INCREMENTAL
+		and sky_env_override.sky.radiance_size == Sky.RADIANCE_SIZE_128
+	)
+	GameState.graphics_preset = prev_sky_preset
+	_check(sky_med_ok and sky_low_ok and sky_sync_ok and sky_override_ok, "Sky radiance statico: PROCESS_MODE_QUALITY + RADIANCE_SIZE_128/64 + override cfg OK")
 
 	# ── Alpha 0.1: EventBus, TimeScaleManager, SETTINGS_VERSION=3, 7x15 mosse, materiali inline, orfani, hook Hub 3D ──
 	var eb_node: Node = root.get_node_or_null("EventBus")
