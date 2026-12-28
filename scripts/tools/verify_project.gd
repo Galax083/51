@@ -3448,6 +3448,127 @@ func _ready() -> void:
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
 
+	# ── Combat Feedback HUD & Paused Card Movelist Verification ──
+	var cf_audio_ok: bool = AudioManager.UI_SFX_IDS.has("ui_deny") and AudioManager._sfx_cache.has("ui_deny")
+	_check(cf_audio_ok, "AudioManager: ui_deny registrato su UI bus e presente in _sfx_cache")
+	var cf_prev_pending: Dictionary = GameState.pending_match.duplicate(true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+		"p2_control_mode": "cpu",
+	}
+	var cf_ps: PackedScene = load(SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH) as PackedScene
+	if cf_ps != null:
+		var cf_m: Node = cf_ps.instantiate()
+		add_child(cf_m)
+		await get_tree().process_frame
+		cf_m.set("_phase", "fight")
+		cf_m.set("_round_timer", 77.0)
+		var cf_fighters: Dictionary = cf_m.call("debug_get_fighters")
+		var cf_pf: FighterActor = cf_fighters.get("p1") as FighterActor
+		var cf_ef: FighterActor = cf_fighters.get("p2") as FighterActor
+		cf_pf.match_active = true
+		cf_ef.match_active = false
+
+		var cf_denied: Array[String] = []
+		cf_pf.action_denied.connect(func(aid: String, rsn: String, _det: Dictionary) -> void:
+			cf_denied.append("%s:%s" % [aid, rsn])
+		)
+		cf_pf.sim.sp = 10.0
+		cf_pf.sp = 10.0
+		cf_pf.sim.jp = 0.0
+		cf_pf.jp = 0.0
+		cf_pf.sp_changed.emit(10.0, 100.0)
+		cf_pf.jp_changed.emit(0.0, 100.0)
+		var sp_deny_null: bool = cf_pf.perform_special("neutral") == null
+		var p1_deny_lbl: Label = cf_m.find_child("P1DenyCalloutLabel", true, false) as Label
+		var sp_deny_ui_ok: bool = sp_deny_null and p1_deny_lbl != null and p1_deny_lbl.visible and p1_deny_lbl.text.contains("25 SP")
+
+		cf_pf.sim.sub_cd = 2.4
+		cf_pf.sub_cd_changed.emit(0.4)
+		var sub_cd_false: bool = not cf_pf.perform_substitution()
+		var sub_cd_ui_ok: bool = sub_cd_false and p1_deny_lbl != null and p1_deny_lbl.text.contains("2.4s")
+
+		cf_pf.sim.sub_cd = 0.0
+		cf_pf.sim.state = FighterSimulation.State.ATTACKING
+		var sub_state_false: bool = not cf_pf.perform_substitution()
+		cf_pf.sim.state = FighterSimulation.State.IDLE_MOVE
+		_check(
+			sp_deny_ui_ok and sub_cd_ui_ok and sub_state_false
+			and cf_denied == ["special:low_sp", "substitution:cooldown", "substitution:state_blocked"],
+			"Combat Feedback HUD: action_denied Special low_sp e Substitution cooldown/state_blocked OK"
+		)
+
+		cf_pf.sim.sp = 35.0
+		cf_pf.sp = 35.0
+		cf_pf.sp_changed.emit(35.0, 100.0)
+		cf_pf.sim.jp = 100.0
+		cf_pf.jp = 100.0
+		cf_pf.jp_changed.emit(100.0, 100.0)
+		var p1_sp_bar: UiThemeFactory.SegmentedBar = cf_m.find_child("P1SpBar", true, false) as UiThemeFactory.SegmentedBar
+		var p1_sp_val: Label = cf_m.find_child("P1SpValueLabel", true, false) as Label
+		var p1_jp_val: Label = cf_m.find_child("P1JpValueLabel", true, false) as Label
+		var p1_jl_pill: PanelContainer = cf_m.find_child("P1JankieReadyPill", true, false) as PanelContainer
+		var p2_sp_bar: UiThemeFactory.SegmentedBar = cf_m.find_child("P2SpBar", true, false) as UiThemeFactory.SegmentedBar
+		var expected_thr := PackedFloat32Array([0.25, 0.30, 0.35])
+		_check(
+			p1_sp_bar != null and p2_sp_bar != null
+			and p1_sp_bar.threshold_ratios == expected_thr and p2_sp_bar.threshold_ratios == expected_thr
+			and p1_sp_val != null and p1_sp_val.text == "35/100"
+			and p1_jp_val != null and p1_jp_val.text == "100/100"
+			and p1_jl_pill != null and p1_jl_pill.visible,
+			"Combat Feedback HUD: soglie SP 25/30/35, valori numerici SP/JP e badge JANKIE PRONTO OK"
+		)
+
+		cf_pf.apply_status("BLEED")
+		cf_pf.apply_status("SHOCK")
+		await get_tree().process_frame
+		var p1_pills: HFlowContainer = cf_m.find_child("P1StatusPills", true, false) as HFlowContainer
+		var bleed_pill: PanelContainer = p1_pills.find_child("StatusPill_BLEED", false, false) as PanelContainer if p1_pills != null else null
+		var bleed_lbl: Label = bleed_pill.get_child(0) as Label if (bleed_pill != null and bleed_pill.get_child_count() > 0) else null
+		var status_pills_ok: bool = (
+			p1_pills != null and p1_pills.get_child_count() == 2
+			and bleed_lbl != null and bleed_lbl.text.begins_with("SANGUINAMENTO ")
+		)
+		var dock_flow: HFlowContainer = cf_m.find_child("ControlsBindingsFlow", true, false) as HFlowContainer
+		var mv_hint: Control = cf_m.find_child("MovelistHintChip", true, false) as Control
+		var dock_ok: bool = dock_flow != null and dock_flow.get_child_count() >= 8 and mv_hint != null and mv_hint.visible
+		_check(status_pills_ok and dock_ok, "Combat Feedback HUD: pillole stato italiane con timer e dock controlli responsive OK")
+
+		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+		cf_m.set("_round_timer", 77.0)
+		cf_m.call("_open_movelist", 1)
+		await get_tree().process_frame
+		var cf_ov: TournamentMovelistOverlay = cf_m.call("get_movelist_overlay") as TournamentMovelistOverlay
+		var mv_paused_ok: bool = (
+			get_tree().paused
+			and is_equal_approx(Engine.time_scale, 1.0)
+			and is_equal_approx(float(cf_m.get("_round_timer")), 77.0)
+			and cf_ov != null and cf_ov.visible
+			and cf_ov.find_child("BaseMovesSection", true, false) != null
+			and cf_ov.find_child("SpecialMovesSection", true, false) != null
+			and cf_ov.find_child("JankieLinkSection", true, false) != null
+			and not cf_ov.is_frame_data_visible()
+		)
+		cf_ov.set_frame_data_visible(true)
+		var fd_toggle_ok: bool = cf_ov.is_frame_data_visible()
+		cf_m.call("_close_movelist")
+		var mv_resumed_ok: bool = (
+			not get_tree().paused
+			and not cf_ov.visible
+			and is_equal_approx(Engine.time_scale, 0.25)
+			and is_equal_approx(float(cf_m.get("_round_timer")), 77.0)
+		)
+		_check(mv_paused_ok and fd_toggle_ok and mv_resumed_ok, "Paused Card Movelist: pausa isolata, categorie carte, toggle S/A/R e KO slow-mo preservato OK")
+
+		remove_child(cf_m)
+		cf_m.free()
+		TimeScaleManager.clear_all()
+	GameState.pending_match = cf_prev_pending
+
 	# Restore GameState
 	GameState.profile_registered = guest_prev_reg
 	GameState.is_guest_session = guest_prev_is_guest
