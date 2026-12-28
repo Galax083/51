@@ -36,6 +36,7 @@ var _error_title_lbl: Label = null
 var _error_msg_lbl: Label = null
 var _error_retry_btn: Button = null
 var _error_hub_btn: Button = null
+var _error_close_btn: Button = null
 
 var _is_transitioning: bool = false
 var _loading_active: bool = false
@@ -151,7 +152,7 @@ func _build_transition_ui() -> void:
 	_error_card.add_child(evb)
 
 	_error_title_lbl = Label.new()
-	_error_title_lbl.text = "ERRORE CARICAMENTO SETTORE"
+	_error_title_lbl.text = "ERRORE CARICAMENTO SCENA"
 	_error_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_error_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_font_size(_error_title_lbl, 17)
@@ -179,9 +180,17 @@ func _build_transition_ui() -> void:
 	_error_hub_btn = Button.new()
 	_error_hub_btn.name = "RouterErrorHubBtn"
 	_error_hub_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_error_hub_btn.text = "TORNA AL BUNKER HUB"
+	_error_hub_btn.text = "TORNA ALL'HUB"
 	_error_hub_btn.pressed.connect(_on_error_return_hub_pressed)
 	erow.add_child(_error_hub_btn)
+
+	_error_close_btn = Button.new()
+	_error_close_btn.name = "RouterErrorCloseBtn"
+	_error_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_error_close_btn.text = "CHIUDI"
+	_error_close_btn.visible = false
+	_error_close_btn.pressed.connect(dismiss_load_error)
+	erow.add_child(_error_close_btn)
 
 func resolve_destination_title(scene_path: String, destination_title: String = "") -> String:
 	var explicit: String = destination_title.strip_edges()
@@ -329,9 +338,15 @@ func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 	if _card != null:
 		_card.visible = false
 	if _error_title_lbl != null:
-		_error_title_lbl.text = "ERRORE CARICAMENTO // %s" % _failed_title
+		_error_title_lbl.text = "ERRORE CARICAMENTO SCENA // %s" % _failed_title
 	if _error_msg_lbl != null:
 		_error_msg_lbl.text = "Impossibile completare la transizione verso:\n%s\n%s" % [failed_path, detail]
+	var is_hub_target: bool = (failed_path == HUB_SCENE_PATH)
+	if _error_hub_btn != null:
+		_error_hub_btn.visible = not is_hub_target
+		_error_hub_btn.disabled = is_hub_target
+	if _error_close_btn != null:
+		_error_close_btn.visible = is_hub_target
 	if _error_card != null:
 		_error_card.visible = true
 
