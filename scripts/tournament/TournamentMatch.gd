@@ -23,7 +23,6 @@ const DUMMY_MODES := [
 
 var _env: Environment
 var _arena_cam: ArenaCameraController = null
-var _cam_pivot: Node3D
 var _cam_spring: SpringArm3D
 var _camera: Camera3D
 var _cut_camera: Camera3D
@@ -53,31 +52,7 @@ var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
-var _cam_return_blend: float = 0.0
-
-const JANKIE_CUT_PROFILES: Dictionary = {
-	"nastysean": {"fov": 34.0, "dist": 3.0, "height": 0.30, "side_sign": 1.0, "axis_bias": 1.10},
-	"sonny_sawjer": {"fov": 38.0, "dist": 3.4, "height": 0.20, "side_sign": -1.0, "axis_bias": 1.25},
-	"sansqlv": {"fov": 36.0, "dist": 3.1, "height": 0.35, "side_sign": 1.0, "axis_bias": 1.00},
-	"sansqlv_awakened": {"fov": 32.0, "dist": 2.8, "height": 0.40, "side_sign": -1.0, "axis_bias": 0.90},
-	"aledez": {"fov": 37.0, "dist": 3.3, "height": 0.15, "side_sign": 1.0, "axis_bias": 1.30},
-	"dazz": {"fov": 35.0, "dist": 2.9, "height": 0.28, "side_sign": -1.0, "axis_bias": 1.05},
-	"manuelito": {"fov": 33.0, "dist": 2.7, "height": 0.45, "side_sign": 1.0, "axis_bias": 0.85},
-}
-var _shake_strength: float = 0.0
-var _super_zoom_timer: float = 0.0
-var _cut_timer: float = 0.0
-var _cut_kind: String = ""
-var _cut_focus_attacker: FighterActor = null
-var _cut_focus_victim: FighterActor = null
-var _cam_side_sign: float = 1.0
 var _cam_orbit_held: bool = false
-var _manual_yaw_offset: float = 0.0
-var _manual_pitch_offset: float = 0.0
-var _manual_cam_timer: float = 0.0
-var _cam_spring_len_smooth: float = 7.4
-var _cam_fov_smooth: float = 50.0
-var _cam_look_smooth := Vector3(0, 1.25, 0)
 var _vfx_list: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _traps: Array[Dictionary] = []
@@ -409,7 +384,6 @@ func _ready() -> void:
 	_arena_cam = ArenaCameraController.new()
 	_arena_cam.name = "ArenaCameraController"
 	add_child(_arena_cam)
-	_cam_pivot = _arena_cam.get_pivot()
 	_cam_spring = _arena_cam.get_spring_arm()
 	_camera = _arena_cam.get_camera()
 	_cut_camera = _arena_cam.get_cut_camera()
@@ -2452,9 +2426,6 @@ func _start_round() -> void:
 	_clear_denial_feedback()
 	_reset_time_scale()
 	_end_camera_cut()
-	_manual_yaw_offset = 0.0
-	_manual_pitch_offset = 0.0
-	_manual_cam_timer = 0.0
 	if _arena_cam != null:
 		_arena_cam.reset_for_round()
 	_clear_dynamic_entities()
@@ -2637,7 +2608,6 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if kind == "grab":
 		trigger_camera_cut(attacker, attacker.opponent, "grab", 0.55)
 	elif an == "super_art" or an == "overdrive_pose" or bool(mv.get("is_jankie_link", false)):
-		_super_zoom_timer = 0.55
 		if _arena_cam != null:
 			_arena_cam.trigger_super_zoom(0.55)
 		trigger_camera_cut(attacker, attacker.opponent, "jankie_link", 0.75)
@@ -2939,9 +2909,6 @@ func resolve_time_over() -> void:
 func _add_camera_shake(amount: float) -> void:
 	if _arena_cam != null:
 		_arena_cam.add_shake(amount)
-		_shake_strength = _arena_cam.get_shake_strength()
-	else:
-		_shake_strength = maxf(_shake_strength, amount)
 
 func ensure_camera_active() -> void:
 	if _arena_cam != null:
@@ -2950,11 +2917,6 @@ func ensure_camera_active() -> void:
 func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: String, duration: float = 0.55) -> void:
 	if _arena_cam == null:
 		return
-	_cut_focus_attacker = attacker
-	_cut_focus_victim = victim
-	_cut_kind = cut_kind
-	_cut_timer = maxf(0.15, duration)
-	_cam_return_blend = 0.0
 	if cut_kind == "ko":
 		AudioManager.duck_bgm_temporarily(-14.0, 1.4)
 		AudioManager.play_announcer("ko")
@@ -2967,19 +2929,10 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	_arena_cam.trigger_camera_cut(attacker, victim, cut_kind, duration)
 
 func _end_camera_cut() -> void:
-	_cut_timer = 0.0
-	_cut_kind = ""
 	if _patto_overlay != null:
 		_patto_overlay.visible = false
-	_cut_focus_attacker = null
-	_cut_focus_victim = null
 	if _arena_cam != null:
 		_arena_cam.end_camera_cut()
-		_cam_return_blend = _arena_cam.get_return_blend()
-
-func _update_cut_camera() -> void:
-	if _arena_cam != null:
-		_arena_cam.update_cut_camera()
 
 func _update_tournament_camera(delta: float) -> void:
 	if _arena_cam == null:
@@ -2989,8 +2942,6 @@ func _update_tournament_camera(delta: float) -> void:
 	if absf(cam_rot) <= InputManager.STICK_DEADZONE:
 		cam_rot = 0.0
 	_arena_cam.update_camera(delta, mode, cam_rot)
-	_shake_strength = _arena_cam.get_shake_strength()
-	_cam_return_blend = _arena_cam.get_return_blend()
 
 func _process(delta: float) -> void:
 	_update_pause_hold(delta)
@@ -3008,9 +2959,6 @@ func _process(delta: float) -> void:
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
 		return
-
-	if _super_zoom_timer > 0.0:
-		_super_zoom_timer -= delta
 
 	if _p_deny_timer > 0.0:
 		_p_deny_timer -= delta
