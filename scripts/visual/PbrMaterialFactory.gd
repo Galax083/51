@@ -244,7 +244,9 @@ static func apply_studio_glb_pbr_overrides(
 	rim_strength: float = 0.38,
 	with_outline: bool = true,
 	outline_material: Material = null,
-	outline_enabled: bool = false
+	outline_enabled: bool = false,
+	emissive_mask_tex: Texture2D = null,
+	out_emissive_mats: Array = []
 ) -> Array[ShaderMaterial]:
 	var created_mats: Array[ShaderMaterial] = []
 	if root == null:
@@ -263,6 +265,11 @@ static func apply_studio_glb_pbr_overrides(
 			var cur_mat: Material = mi.get_active_material(s)
 			if cur_mat is ShaderMaterial and (cur_mat as ShaderMaterial).shader == pbr_shader:
 				var existing_sm: ShaderMaterial = cur_mat as ShaderMaterial
+				if emissive_mask_tex != null:
+					existing_sm.set_shader_parameter("emission_mask_tex", emissive_mask_tex)
+					existing_sm.set_shader_parameter("use_emission_mask_tex", true)
+					if not out_emissive_mats.has(existing_sm):
+						out_emissive_mats.append(existing_sm)
 				existing_sm.set_meta("supports_outline", with_outline)
 				if with_outline and outline_enabled and outline_material != null:
 					existing_sm.next_pass = outline_material
@@ -357,6 +364,14 @@ static func apply_studio_glb_pbr_overrides(
 				sm.set_shader_parameter("use_emission_tex", false)
 				sm.set_shader_parameter("emission_color", emb_em_col)
 				sm.set_shader_parameter("emission_energy", emb_em_en)
+
+			if emissive_mask_tex != null:
+				sm.set_shader_parameter("emission_mask_tex", emissive_mask_tex)
+				sm.set_shader_parameter("use_emission_mask_tex", true)
+				if not out_emissive_mats.has(sm):
+					out_emissive_mats.append(sm)
+			else:
+				sm.set_shader_parameter("use_emission_mask_tex", false)
 
 			var eff_rim_str: float = rim_strength if emb_em_en <= 0.0 else 0.12
 			sm.set_shader_parameter("rim_color", rim_color)

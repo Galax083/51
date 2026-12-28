@@ -33,29 +33,34 @@ const MOUSE_FLICKER_PX := 4.0
 const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	{
 		"action": "attack_light",
-		"label": "Attacco Leggero",
+		"label": "INPUT_ACTION_ATTACK_LIGHT",
 		"aliases": ["atk_1", "ability"],
 		"tokens": ["LIGHT", "ATK1"]
 	},
-	{"action": "attack_heavy", "label": "Attacco Pesante", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
-	{"action": "substitution", "label": "Sostituzione / A3", "aliases": ["atk_3"], "tokens": ["SUBSTITUTION", "ATK3"]},
+	{"action": "attack_heavy", "label": "INPUT_ACTION_ATTACK_HEAVY", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
+	{
+		"action": "substitution",
+		"label": "INPUT_ACTION_SUBSTITUTION",
+		"aliases": ["atk_3"],
+		"tokens": ["SUBSTITUTION", "ATK3"]
+	},
 	{
 		"action": "special_move",
-		"label": "Speciale / Jankie Link",
+		"label": "INPUT_ACTION_SPECIAL",
 		"aliases": ["atk_4", "jankie_link"],
 		"tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]
 	},
-	{"action": "transform_form", "label": "Trasformazione", "aliases": [], "tokens": ["TRANSFORM"]},
-	{"action": "jump", "label": "Salto", "aliases": [], "tokens": ["JUMP"]},
-	{"action": "dash_step", "label": "Dash", "aliases": [], "tokens": ["DASH"]},
-	{"action": "block", "label": "Parata", "aliases": [], "tokens": ["BLOCK"]},
-	{"action": "grab_move", "label": "Presa", "aliases": [], "tokens": ["GRAB"]},
-	{"action": "move_forward", "label": "Muovi Avanti", "aliases": [], "tokens": ["FWD"]},
-	{"action": "move_back", "label": "Muovi Indietro", "aliases": [], "tokens": ["BACK"]},
-	{"action": "move_left", "label": "Muovi Sinistra", "aliases": [], "tokens": []},
-	{"action": "move_right", "label": "Muovi Destra", "aliases": [], "tokens": []},
-	{"action": "movelist", "label": "Lista Mosse", "aliases": [], "tokens": ["MOVELIST"]},
-	{"action": "pause", "label": "Pausa / Indietro", "aliases": [], "tokens": ["PAUSE"]},
+	{"action": "transform_form", "label": "INPUT_ACTION_TRANSFORM", "aliases": [], "tokens": ["TRANSFORM"]},
+	{"action": "jump", "label": "INPUT_ACTION_JUMP", "aliases": [], "tokens": ["JUMP"]},
+	{"action": "dash_step", "label": "INPUT_ACTION_DASH", "aliases": [], "tokens": ["DASH"]},
+	{"action": "block", "label": "INPUT_ACTION_BLOCK", "aliases": [], "tokens": ["BLOCK"]},
+	{"action": "grab_move", "label": "INPUT_ACTION_GRAB", "aliases": [], "tokens": ["GRAB"]},
+	{"action": "move_forward", "label": "INPUT_ACTION_MOVE_FORWARD", "aliases": [], "tokens": ["FWD"]},
+	{"action": "move_back", "label": "INPUT_ACTION_MOVE_BACK", "aliases": [], "tokens": ["BACK"]},
+	{"action": "move_left", "label": "INPUT_ACTION_MOVE_LEFT", "aliases": [], "tokens": []},
+	{"action": "move_right", "label": "INPUT_ACTION_MOVE_RIGHT", "aliases": [], "tokens": []},
+	{"action": "movelist", "label": "INPUT_ACTION_MOVELIST", "aliases": [], "tokens": ["MOVELIST"]},
+	{"action": "pause", "label": "INPUT_ACTION_PAUSE", "aliases": [], "tokens": ["PAUSE"]},
 ]
 
 const GLYPH_SET_PATHS: Dictionary = {
@@ -175,13 +180,13 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"ATK4": "[E / M5]",
 	"SUBSTITUTION": "[F / M4]",
 	"JANKIE_LINK": "[E / M5]",
-	"JUMP": "[Spazio]",
+	"JUMP": "INPUT_KEY_SPACE",
 	"INTERACT": "[E]",
 	"GRAB": "[G / LMB+RMB]",
 	"SPECIAL": "[E / M5]",
 	"SUPER": "[E / M5 / RAGE 100%]",
 	"BLOCK": "[Q]",
-	"DASH": "[Shift SX]",
+	"DASH": "INPUT_KEY_SHIFT_L",
 	"TRANSFORM": "[R]",
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
@@ -189,17 +194,17 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"SWITCH_NEXT": "[Q]",
 	"SWITCH_TAG": "[1-4] / [Q]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "[Alt SX / MMB + Mouse]",
-	"CAM_ROT": "[Alt SX / MMB + Mouse]",
+	"CAM_HOLD": "INPUT_KEY_CAM_HOLD_KBM",
+	"CAM_ROT": "INPUT_KEY_CAM_HOLD_KBM",
 	"MOVE": "[WASD]",
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
-	"HOLD": "(Tieni)",
+	"HOLD": "INPUT_KEY_HOLD",
 	"TRAINING_RESET": "[Bksp]",
 	"TRAINING_PANEL": "[F1]",
 	"TRAINING_REC": "[F2]",
 	"TRAINING_PLAY": "[F3]",
-	"DEVICE_LABEL": "TASTIERA / MOUSE",
+	"DEVICE_LABEL": "INPUT_DEVICE_KBM",
 }
 
 const GLYPHS_KBM_KB_ONLY: Dictionary = {
@@ -211,13 +216,13 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"ATK4": "[U]",
 	"SUBSTITUTION": "[L]",
 	"JANKIE_LINK": "[U]",
-	"JUMP": "[Spazio]",
+	"JUMP": "INPUT_KEY_SPACE",
 	"INTERACT": "[E]",
 	"GRAB": "[G / J+K]",
 	"SPECIAL": "[U]",
 	"SUPER": "[U / L+U / RAGE 100%]",
 	"BLOCK": "[I]",
-	"DASH": "[Shift SX]",
+	"DASH": "INPUT_KEY_SHIFT_L",
 	"TRANSFORM": "[R]",
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
@@ -225,17 +230,17 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"SWITCH_NEXT": "[Q]",
 	"SWITCH_TAG": "[1-4] / [Q]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "[Alt SX / MMB + Mouse]",
-	"CAM_ROT": "[Alt SX / MMB + Mouse]",
+	"CAM_HOLD": "INPUT_KEY_CAM_HOLD_KBM",
+	"CAM_ROT": "INPUT_KEY_CAM_HOLD_KBM",
 	"MOVE": "[WASD]",
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
-	"HOLD": "(Tieni)",
+	"HOLD": "INPUT_KEY_HOLD",
 	"TRAINING_RESET": "[Bksp]",
 	"TRAINING_PANEL": "[F1]",
 	"TRAINING_REC": "[F2]",
 	"TRAINING_PLAY": "[F3]",
-	"DEVICE_LABEL": "SOLO TASTIERA",
+	"DEVICE_LABEL": "INPUT_DEVICE_KBM_ONLY",
 }
 
 const GLYPHS_SHARED_KB_P1: Dictionary = {
@@ -247,26 +252,26 @@ const GLYPHS_SHARED_KB_P1: Dictionary = {
 	"ATK4": "[E]",
 	"SUBSTITUTION": "[R]",
 	"JANKIE_LINK": "[E]",
-	"JUMP": "[Spazio]",
+	"JUMP": "INPUT_KEY_SPACE",
 	"INTERACT": "[E]",
 	"GRAB": "[C]",
 	"SPECIAL": "[E]",
 	"SUPER": "[E / RAGE 100%]",
 	"BLOCK": "[Q]",
-	"DASH": "[Shift SX]",
+	"DASH": "INPUT_KEY_SHIFT_L",
 	"TRANSFORM": "[X]",
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
 	"SWITCH_NEXT": "[Q]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "[Alt SX]",
-	"CAM_ROT": "[Alt SX]",
+	"CAM_HOLD": "INPUT_KEY_ALT_L",
+	"CAM_ROT": "INPUT_KEY_ALT_L",
 	"MOVE": "[WASD]",
 	"FWD": "[W]",
 	"BACK": "[S]",
-	"HOLD": "(Tieni)",
-	"DEVICE_LABEL": "TASTIERA P1 (WASD)",
+	"HOLD": "INPUT_KEY_HOLD",
+	"DEVICE_LABEL": "INPUT_DEVICE_SHARED_KB_P1",
 }
 
 const GLYPHS_SHARED_KB_P2: Dictionary = {
@@ -278,7 +283,7 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 	"ATK4": "[L / KP3]",
 	"SUBSTITUTION": "[O / KP4]",
 	"JANKIE_LINK": "[L / KP3]",
-	"JUMP": "[Invio]",
+	"JUMP": "INPUT_KEY_ENTER",
 	"INTERACT": "[I]",
 	"GRAB": "[I / KP6]",
 	"SPECIAL": "[L / KP3]",
@@ -291,13 +296,13 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 	"PAUSE": "[Esc]",
 	"SWITCH_NEXT": "[U]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "[Alt SX]",
-	"CAM_ROT": "[Alt SX]",
-	"MOVE": "[Frecce]",
+	"CAM_HOLD": "INPUT_KEY_ALT_L",
+	"CAM_ROT": "INPUT_KEY_ALT_L",
+	"MOVE": "INPUT_KEY_ARROWS",
 	"FWD": "[↑]",
 	"BACK": "[↓]",
-	"HOLD": "(Tieni)",
-	"DEVICE_LABEL": "TASTIERA P2 (FRECCE)",
+	"HOLD": "INPUT_KEY_HOLD",
+	"DEVICE_LABEL": "INPUT_DEVICE_SHARED_KB_P2",
 }
 
 const GLYPHS: Dictionary = {
@@ -325,12 +330,12 @@ const GLYPHS: Dictionary = {
 		"SWITCH_NEXT": "[R1]",
 		"SWITCH_TAG": "[R1]",
 		"AUTO_CAM": "[R3]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
-		"HOLD": "(Tieni)",
+		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_RESET": "[L3]",
 		"TRAINING_PANEL": "[Share]",
 		"TRAINING_REC": "[R3]",
@@ -361,12 +366,12 @@ const GLYPHS: Dictionary = {
 		"SWITCH_NEXT": "[RB]",
 		"SWITCH_TAG": "[RB]",
 		"AUTO_CAM": "[RS]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
-		"HOLD": "(Tieni)",
+		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_RESET": "[LS]",
 		"TRAINING_PANEL": "[View]",
 		"TRAINING_REC": "[RS]",
@@ -397,12 +402,12 @@ const GLYPHS: Dictionary = {
 		"SWITCH_NEXT": "[R]",
 		"SWITCH_TAG": "[R]",
 		"AUTO_CAM": "[R-Stick]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
-		"HOLD": "(Tieni)",
+		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_RESET": "[L-Stick]",
 		"TRAINING_PANEL": "[-]",
 		"TRAINING_REC": "[R-Stick]",
@@ -433,12 +438,12 @@ const GLYPHS: Dictionary = {
 		"SWITCH_NEXT": "[R1]",
 		"SWITCH_TAG": "[R1]",
 		"AUTO_CAM": "[R3]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
-		"HOLD": "(Tieni)",
+		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_RESET": "[L3]",
 		"TRAINING_PANEL": "[View]",
 		"TRAINING_REC": "[R3]",
@@ -469,12 +474,12 @@ const GLYPHS: Dictionary = {
 		"SWITCH_NEXT": "[RB]",
 		"SWITCH_TAG": "[RB]",
 		"AUTO_CAM": "[RS]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
-		"FWD": "[Avanti]",
-		"BACK": "[Indietro]",
-		"HOLD": "(Tieni)",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
+		"FWD": "INPUT_KEY_FWD",
+		"BACK": "INPUT_KEY_BACK",
+		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_RESET": "[L3]",
 		"TRAINING_PANEL": "[Select]",
 		"TRAINING_REC": "[R3]",
@@ -498,6 +503,7 @@ var _player_channels: Dictionary = {}
 var _joypad_slot_devices: Dictionary = {}
 var _connected_joypads_override: Array[int] = []
 var _use_connected_joypads_override: bool = false
+
 var _glyph_sets: Dictionary = {}
 
 
@@ -532,6 +538,18 @@ func _ready() -> void:
 		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	refresh_joypad_slots()
 	_load_glyph_sets()
+	if has_node("/root/GameState"):
+		var gs_node := get_node("/root/GameState")
+		if gs_node.has_signal("locale_changed") and not gs_node.is_connected("locale_changed", _on_locale_changed):
+			gs_node.connect("locale_changed", _on_locale_changed)
+
+
+func _on_locale_changed(_new_locale: String) -> void:
+	input_device_changed.emit(current_device)
+
+
+func get_action_label(entry: Dictionary) -> String:
+	return tr(str(entry.get("label", entry.get("action", ""))))
 
 
 func _exit_tree() -> void:
@@ -1378,7 +1396,7 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 		var prev_rebuilt := _deserialize_event(prev_serialized)
 		if prev_rebuilt != null:
 			swapped_action = str(conflict_entry.get("action", ""))
-			swapped_action_label = str(conflict_entry.get("label", swapped_action))
+			swapped_action_label = get_action_label(conflict_entry)
 			_apply_event_to_entry(conflict_entry, target_scope, prev_rebuilt)
 			_set_scope_binding(target_scope, swapped_action, prev_serialized)
 			swapped = true
@@ -1404,7 +1422,7 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 	_last_remap_result = {
 		"ok": true,
 		"action": action_name,
-		"action_label": str(entry.get("label", action_name)),
+		"action_label": get_action_label(entry),
 		"scope": target_scope,
 		"new_label": new_label,
 		"swapped": swapped,
@@ -1503,17 +1521,17 @@ func _format_pc_event_raw(event: InputEvent) -> String:
 		var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
 		match code:
 			KEY_SPACE:
-				return "Spazio"
+				return _strip_brackets(tr("INPUT_KEY_SPACE"))
 			KEY_SHIFT:
-				return "Shift SX"
+				return _strip_brackets(tr("INPUT_KEY_SHIFT_L"))
 			KEY_TAB:
 				return "Tab"
 			KEY_ESCAPE:
 				return "Esc"
 			KEY_ALT:
-				return "Alt SX"
+				return _strip_brackets(tr("INPUT_KEY_ALT_L"))
 			KEY_ENTER, KEY_KP_ENTER:
-				return "Invio"
+				return _strip_brackets(tr("INPUT_KEY_ENTER"))
 			KEY_BACKSPACE:
 				return "Backspace"
 			KEY_UP:
@@ -1629,164 +1647,164 @@ func _resolve_live_glyph_table(device_type: String, base_tbl: Dictionary) -> Dic
 
 
 func _format_gamepad_event_label(event: InputEvent, device_type: String = "") -> String:
+	var out_label := "[?]"
 	var dev := device_type if not device_type.is_empty() else get_preferred_gamepad_device_type()
-	var label := "[?]"
 	if event is InputEventJoypadButton:
 		var btn: JoyButton = (event as InputEventJoypadButton).button_index
 		match btn:
 			JOY_BUTTON_A:
 				match dev:
 					DEVICE_PS:
-						label = "[×]"
+						out_label = "[×]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						label = "[A]"
+						out_label = "[A]"
 					DEVICE_SWITCH:
-						label = "[B]"
+						out_label = "[B]"
 					_:
-						label = "[Btn S]"
+						out_label = "[Btn S]"
 			JOY_BUTTON_B:
 				match dev:
 					DEVICE_PS:
-						label = "[○]"
+						out_label = "[○]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						label = "[B]"
+						out_label = "[B]"
 					DEVICE_SWITCH:
-						label = "[A]"
+						out_label = "[A]"
 					_:
-						label = "[Btn E]"
+						out_label = "[Btn E]"
 			JOY_BUTTON_X:
 				match dev:
 					DEVICE_PS:
-						label = "[□]"
+						out_label = "[□]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						label = "[X]"
+						out_label = "[X]"
 					DEVICE_SWITCH:
-						label = "[Y]"
+						out_label = "[Y]"
 					_:
-						label = "[Btn W]"
+						out_label = "[Btn W]"
 			JOY_BUTTON_Y:
 				match dev:
 					DEVICE_PS:
-						label = "[△]"
+						out_label = "[△]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						label = "[Y]"
+						out_label = "[Y]"
 					DEVICE_SWITCH:
-						label = "[X]"
+						out_label = "[X]"
 					_:
-						label = "[Btn N]"
+						out_label = "[Btn N]"
 			JOY_BUTTON_BACK:
 				match dev:
 					DEVICE_PS:
-						label = "[Share]"
+						out_label = "[Share]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						label = "[View]"
+						out_label = "[View]"
 					DEVICE_SWITCH:
-						label = "[-]"
+						out_label = "[-]"
 					_:
-						label = "[Select]"
+						out_label = "[Select]"
 			JOY_BUTTON_GUIDE:
 				match dev:
 					DEVICE_PS:
-						label = "[PS]"
+						out_label = "[PS]"
 					DEVICE_XBOX:
-						label = "[Xbox]"
+						out_label = "[Xbox]"
 					DEVICE_STEAM_DECK:
-						label = "[Steam]"
+						out_label = "[Steam]"
 					_:
-						label = "[Home]"
+						out_label = "[Home]"
 			JOY_BUTTON_START:
 				match dev:
 					DEVICE_PS:
-						label = "[Options]"
+						out_label = "[Options]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						label = "[Menu]"
+						out_label = "[Menu]"
 					DEVICE_SWITCH:
-						label = "[+]"
+						out_label = "[+]"
 					_:
-						label = "[Start]"
+						out_label = "[Start]"
 			JOY_BUTTON_LEFT_STICK:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						label = "[L3]"
+						out_label = "[L3]"
 					DEVICE_SWITCH:
-						label = "[L-Stick]"
+						out_label = "[L-Stick]"
 					_:
-						label = "[LS]"
+						out_label = "[LS]"
 			JOY_BUTTON_RIGHT_STICK:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						label = "[R3]"
+						out_label = "[R3]"
 					DEVICE_SWITCH:
-						label = "[R-Stick]"
+						out_label = "[R-Stick]"
 					_:
-						label = "[RS]"
+						out_label = "[RS]"
 			JOY_BUTTON_LEFT_SHOULDER:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						label = "[L1]"
+						out_label = "[L1]"
 					DEVICE_SWITCH:
-						label = "[L]"
+						out_label = "[L]"
 					_:
-						label = "[LB]"
+						out_label = "[LB]"
 			JOY_BUTTON_RIGHT_SHOULDER:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						label = "[R1]"
+						out_label = "[R1]"
 					DEVICE_SWITCH:
-						label = "[R]"
+						out_label = "[R]"
 					_:
-						label = "[RB]"
+						out_label = "[RB]"
 			JOY_BUTTON_DPAD_UP:
-				label = "[D-Pad ↑]"
+				out_label = "[D-Pad ↑]"
 			JOY_BUTTON_DPAD_DOWN:
-				label = "[D-Pad ↓]"
+				out_label = "[D-Pad ↓]"
 			JOY_BUTTON_DPAD_LEFT:
-				label = "[D-Pad ←]"
+				out_label = "[D-Pad ←]"
 			JOY_BUTTON_DPAD_RIGHT:
-				label = "[D-Pad →]"
+				out_label = "[D-Pad →]"
 			JOY_BUTTON_MISC1:
 				match dev:
 					DEVICE_PS:
-						label = "[Mic]"
+						out_label = "[Mic]"
 					DEVICE_XBOX:
-						label = "[Share]"
+						out_label = "[Share]"
 					DEVICE_SWITCH:
-						label = "[Capture]"
+						out_label = "[Capture]"
 					_:
-						label = "[Misc]"
+						out_label = "[Misc]"
 			_:
-				label = "[Btn %d]" % int(btn)
-	elif event is InputEventJoypadMotion:
+				out_label = "[Btn %d]" % int(btn)
+	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
 		var pos := jm.axis_value >= 0.0
 		match jm.axis:
 			JOY_AXIS_TRIGGER_LEFT:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						label = "[L2]"
+						out_label = "[L2]"
 					DEVICE_SWITCH:
-						label = "[ZL]"
+						out_label = "[ZL]"
 					_:
-						label = "[LT]"
+						out_label = "[LT]"
 			JOY_AXIS_TRIGGER_RIGHT:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						label = "[R2]"
+						out_label = "[R2]"
 					DEVICE_SWITCH:
-						label = "[ZR]"
+						out_label = "[ZR]"
 					_:
-						label = "[RT]"
+						out_label = "[RT]"
 			JOY_AXIS_LEFT_X:
-				label = "[Stick Sx →]" if pos else "[Stick Sx ←]"
+				out_label = "[Stick Sx →]" if pos else "[Stick Sx ←]"
 			JOY_AXIS_LEFT_Y:
-				label = "[Stick Sx ↓]" if pos else "[Stick Sx ↑]"
+				out_label = "[Stick Sx ↓]" if pos else "[Stick Sx ↑]"
 			JOY_AXIS_RIGHT_X:
-				label = "[Stick Dx →]" if pos else "[Stick Dx ←]"
+				out_label = "[Stick Dx →]" if pos else "[Stick Dx ←]"
 			JOY_AXIS_RIGHT_Y:
-				label = "[Stick Dx ↓]" if pos else "[Stick Dx ↑]"
+				out_label = "[Stick Dx ↓]" if pos else "[Stick Dx ↑]"
 			_:
-				label = "[Axis %d %s]" % [int(jm.axis), "+" if pos else "-"]
-	return label
+				out_label = "[Axis %d %s]" % [int(jm.axis), "+" if pos else "-"]
+	return out_label
 
 
 func get_action_binding_label(
@@ -1939,12 +1957,16 @@ func _get_glyph_table() -> Dictionary:
 	return _resolve_live_glyph_table(current_device, base_tbl)
 
 
+func _translate_glyph_value(raw_val: String) -> String:
+	return tr(raw_val)
+
+
 func get_device_label() -> String:
-	return str(_get_glyph_table().get("DEVICE_LABEL", "TASTIERA / MOUSE"))
+	return _translate_glyph_value(str(_get_glyph_table().get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
 
 
 func glyph(token: String, compact: bool = false) -> String:
-	var raw := str(_get_glyph_table().get(token, "[" + token + "]"))
+	var raw := _translate_glyph_value(str(_get_glyph_table().get(token, "[" + token + "]")))
 	return _compact_glyph(raw) if compact else raw
 
 
@@ -1954,7 +1976,7 @@ func format_tokens(template: String, compact: bool = false) -> String:
 	for k in tbl.keys():
 		var placeholder := "{" + str(k) + "}"
 		if placeholder in out:
-			var val := str(tbl[k])
+			var val := _translate_glyph_value(str(tbl[k]))
 			out = out.replace(placeholder, _compact_glyph(val) if compact else val)
 	return out
 
@@ -1971,11 +1993,11 @@ func format_steps(steps: Array) -> String:
 
 
 func get_hud_quick_bar() -> String:
-	return format_tokens("{MOVELIST} Lista Mosse   {HELP} Comandi   {PAUSE} Pausa")
+	return format_tokens(tr("HUD_QUICK_BAR"))
 
 
 func get_compact_device_hint() -> String:
-	return "INPUT: %s" % get_device_label()
+	return tr("HUD_INPUT_HINT") % get_device_label()
 
 
 func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
@@ -2012,7 +2034,7 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 				_:
 					pad_tbl["GRAB"] = "[%s / RS]" % chord_inner
 			var slot_num: int = maxi(1, ch.joypad_slot_index + 1)
-			var base_lbl: String = str(pad_tbl.get("DEVICE_LABEL", "GAMEPAD"))
+			var base_lbl: String = _translate_glyph_value(str(pad_tbl.get("DEVICE_LABEL", "GAMEPAD")))
 			pad_tbl["DEVICE_LABEL"] = (
 				"%s (PAD %d)" % [base_lbl, slot_num]
 				if ch.joy_device_id >= 0
@@ -2023,7 +2045,7 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 
 
 func get_device_label_for_channel(ch: PlayerInputChannel) -> String:
-	return str(get_glyph_table_for_channel(ch).get("DEVICE_LABEL", "TASTIERA / MOUSE"))
+	return _translate_glyph_value(str(get_glyph_table_for_channel(ch).get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
 
 
 func format_tokens_for_channel(template: String, ch: PlayerInputChannel, compact: bool = false) -> String:
@@ -2032,6 +2054,6 @@ func format_tokens_for_channel(template: String, ch: PlayerInputChannel, compact
 	for k in tbl.keys():
 		var placeholder := "{" + str(k) + "}"
 		if placeholder in out:
-			var val := str(tbl[k])
+			var val := _translate_glyph_value(str(tbl[k]))
 			out = out.replace(placeholder, _compact_glyph(val) if compact else val)
 	return out

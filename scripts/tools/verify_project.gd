@@ -809,8 +809,8 @@ func _ready() -> void:
 				and seen_card_paths.size() == GameDatabase.BETA_ROSTER_IDS.size()
 			),
 			(
-				"Tutti i 7 fighter Beta hanno portrait_texture e card_texture validi e unici (inclusi sansqlv != "
-				+ "sansqlv_awakened e dazz)"
+				"Tutti i 7 fighter Beta hanno portrait_texture e card_texture validi e unici "
+				+ "(inclusi sansqlv != sansqlv_awakened e dazz)"
 			)
 		)
 
@@ -1153,8 +1153,8 @@ func _ready() -> void:
 		fa.close()
 	_check(phys_clean, "Zero scritture dirette a global_position in _physics_process (Fighter/Player/Buggy)")
 
-	# === v1.4 Checks: 7 slot Beta, sansqlv_awakened/dazz rig & moveset, 5 bus audio, salvataggio atomico, remap,
-	# accessibilità ===
+	# === v1.4 Checks: 7 slot Beta, sansqlv_awakened/dazz rig & moveset,
+	# 5 bus audio, salvataggio atomico, remap, accessibilità ===
 	var expected_beta := ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]
 	var beta_match := (
 		GameDatabase.ROSTER_ORDER == expected_beta
@@ -1363,8 +1363,8 @@ func _ready() -> void:
 		GameState.agent_tag = old_tag
 		GameState.save_data()
 
-	# === v1.6 Checks: GameHud idle _process, InputGlyphSet .tres, Dark Glass HUD, Round State Machine & Training Room
-	# (04) ===
+	# === v1.6 Checks: GameHud idle _process, InputGlyphSet .tres,
+	# Dark Glass HUD, Round State Machine & Training Room (04) ===
 	var hud_v16 := GameHud.new()
 	add_child(hud_v16)
 	var hud_idle_boot := not hud_v16.is_processing()
@@ -1536,9 +1536,23 @@ func _ready() -> void:
 		add_child(idme_chk)
 		idme_chk.open_dossier("telemetry")
 		InputPromptManager.current_device = "steam_deck"
-		var idme_sd_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == "CHIUDI [Menu]"
+		var idme_sd_ok: bool = (
+			idme_chk._close_btn != null
+			and (
+				idme_chk._close_btn.text
+				== InputPromptManager.format_tokens(TranslationServer.translate("UI_CLOSE_PAUSE"))
+			)
+			and idme_chk._close_btn.text.contains("[Menu]")
+		)
 		InputPromptManager.current_device = "kbm"
-		var idme_kbm_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == "CHIUDI [Esc]"
+		var idme_kbm_ok: bool = (
+			idme_chk._close_btn != null
+			and (
+				idme_chk._close_btn.text
+				== InputPromptManager.format_tokens(TranslationServer.translate("UI_CLOSE_PAUSE"))
+			)
+			and idme_chk._close_btn.text.contains("[Esc]")
+		)
 		idme_chk.free()
 
 		var hud_chk := GameHud.new()
@@ -1627,8 +1641,8 @@ func _ready() -> void:
 		_check(
 			bbc_ok and vig_no_screen_copy,
 			(
-				"TournamentHud usa 1 BackBufferCopy condiviso (COPY_MODE_VIEWPORT) dopo vignette e "
-				+ "vignette_grade.gdshader senza hint_screen_texture"
+				"TournamentHud usa 1 BackBufferCopy condiviso (COPY_MODE_VIEWPORT) "
+				+ "dopo vignette e vignette_grade.gdshader senza hint_screen_texture"
 			)
 		)
 		mv16._process(1.0)
@@ -1705,8 +1719,8 @@ func _ready() -> void:
 			"Stanza Allenamento (04): dummy 4 modi, debug Hitbox/Hurtbox 3D, checklist 15 mosse e swap live OK"
 		)
 
-		# Free Training Suite checks (telemetry, 12-slot tape, dummy roster, guard_after_first, record/playback, corner
-		# resets, independent refills, gamepad actions)
+		# Free Training Suite checks (telemetry, 12-slot tape, dummy roster,
+		# guard_after_first, record/playback, corner resets, independent refills, gamepad actions)
 		var tel_node: TrainingTelemetry = tr16.get_node_or_null("TrainingTelemetry") as TrainingTelemetry
 		var tape_node: Node = tr16.find_child("InputHistoryTape", true, false)
 		var fd_track_node: Node = tr16.find_child("FrameDataBarTrack", true, false)
@@ -1775,8 +1789,8 @@ func _ready() -> void:
 				and actions_ok
 			),
 			(
-				"Free Training Suite: telemetria 12-slot, dummy roster, Guard After First Hit, Record/Playback, corner "
-				+ "resets, refill indipendenti e azioni gamepad OK"
+				"Free Training Suite: telemetria 12-slot, dummy roster, Guard After First Hit, "
+				+ "Record/Playback, corner resets, refill indipendenti e azioni gamepad OK"
 			)
 		)
 		tr16.free()
@@ -1855,8 +1869,8 @@ func _ready() -> void:
 	_check(cage_runtime_ok, "Owl Cave: toggle modulare gabbia metallica / aperta (ArenaBuilder + TournamentMatch) OK")
 	_check(cam_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch A (spring >= 3.5, zero NaN)")
 
-	# === v1.8 Checks: Batch B (5 Arene), MultiMeshInstance3D, Shader Vento/Nebbia, RigidBody3D can_sleep & Ground
-	# Impact VFX ===
+	# === v1.8 Checks: Batch B (5 Arene), MultiMeshInstance3D,
+	# Shader Vento/Nebbia, RigidBody3D can_sleep & Ground Impact VFX ===
 	var batch_b_ids := ["sparkwood_esterna", "silence_forest", "ny_piazza_centrale", "ny_cimitero", "ny_madonnina"]
 	var batch_b_ok := true
 	var cam_b_ok := true
@@ -1933,8 +1947,8 @@ func _ready() -> void:
 	_check(cam_b_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch B (spring >= 3.5, zero NaN)")
 	_check(ground_fx_ok, "Ground impact VFX su impatti pesanti genera particelle e sveglia i RigidBody3D vicini")
 
-	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid), AnimationTree, Facial/Eye Swap, Signature Kits & 105
-	# Mosse ===
+	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid), AnimationTree,
+	# Facial/Eye Swap, Signature Kits & 105 Mosse ===
 	var v19_expected := {
 		"nastysean": {"uid": "15120031570", "sig": "Sequenza del Cortile"},
 		"sonny_sawjer": {"uid": "17120031570", "sig": "Sgasata Sawjer"},
@@ -2406,10 +2420,10 @@ func _ready() -> void:
 		and GameState.dev_overlay.find_child("DevSaveLogButton", true, false) != null
 	)
 	if dev_ok:
-		GameState.dev_overlay.set_overlay_visible(true)
-		var dev_vis := GameState.dev_overlay.is_overlay_visible()
-		GameState.dev_overlay.set_overlay_visible(false)
-		dev_ok = dev_vis and not GameState.dev_overlay.is_overlay_visible()
+		GameState.dev_overlay.call("set_overlay_visible", true)
+		var dev_vis: bool = bool(GameState.dev_overlay.call("is_overlay_visible"))
+		GameState.dev_overlay.call("set_overlay_visible", false)
+		dev_ok = dev_vis and not bool(GameState.dev_overlay.call("is_overlay_visible"))
 	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
 	var dev_close_btn: Control = (
 		GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control
@@ -3879,8 +3893,8 @@ func _ready() -> void:
 		a068_methods_ok and a068_shake_isolated and a068_cam_active_ok and a068_no_leak,
 		(
 			(
-				"Alpha 0.6.8: ArenaCameraController API/ShakeOffset isolato/ensure_camera_active/zero leak (methods=%s "
-				+ "shake=%s active=%s orphans=%d->%d objs=%d->%d)"
+				"Alpha 0.6.8: ArenaCameraController API/ShakeOffset isolato/"
+				+ "ensure_camera_active/zero leak (methods=%s shake=%s active=%s orphans=%d->%d objs=%d->%d)"
 			)
 			% [
 				str(a068_methods_ok),
@@ -4342,29 +4356,51 @@ func _ready() -> void:
 	)
 	remove_child(rel_qa)
 	rel_qa.free()
+	var rel_bootstrap_inactive: bool = (
+		not DevToolsBootstrapper.can_bootstrap_script("res://scripts/debug/DebugSuite.gd")
+		and not DevToolsBootstrapper.can_bootstrap_script("res://scripts/tools/LiveQaRunner.gd")
+	)
 	BuildCapabilities.clear_test_override()
+
+	var dev_bootstrap_active: bool = (
+		root.get_node_or_null("DevToolsBootstrapper") != null
+		and root.get_node_or_null("DebugSuite") != null
+		and root.get_node_or_null("LiveQaRunner") != null
+		and DevToolsBootstrapper.can_bootstrap_script("res://scripts/debug/DebugSuite.gd")
+		and DevToolsBootstrapper.can_bootstrap_script("res://scripts/tools/LiveQaRunner.gd")
+	)
 
 	var qa_user_root: String = ProjectSettings.globalize_path("user://").replace("\\", "/").rstrip("/")
 	var qa_res_tmp_root: String = ProjectSettings.globalize_path("res://tmp").replace("\\", "/").rstrip("/")
-	var qa_out_export_default: String = LiveQaRunner.resolve_safe_out_dir("", "1280x720", false).replace("\\", "/")
-	var qa_out_editor_tmp: String = LiveQaRunner.resolve_safe_out_dir("tmp/live_qa", "1280x720", true).replace(
+	var qa_out_export_default: String = str(qa_script.call("resolve_safe_out_dir", "", "1280x720", false)).replace(
 		"\\", "/"
+	)
+	var qa_out_editor_tmp: String = (
+		str(qa_script.call("resolve_safe_out_dir", "tmp/live_qa", "1280x720", true)).replace("\\", "/")
 	)
 	var qa_paths_ok: bool = (
 		qa_out_export_default.begins_with(qa_user_root + "/")
 		and qa_out_editor_tmp.begins_with(qa_res_tmp_root + "/")
-		and LiveQaRunner.resolve_safe_out_dir("/tmp/evil", "1280x720", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("C:/Windows/Temp", "1280x720", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("res://tmp/live_qa", "1280x720", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("user://live_qa/../escape", "1280x720", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("user://live_qa", "../escape", false).is_empty()
-		and LiveQaRunner.resolve_safe_out_dir("res://scripts/evil", "1280x720", true).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "/tmp/evil", "1280x720", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "C:/Windows/Temp", "1280x720", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "res://tmp/live_qa", "1280x720", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "user://live_qa/../escape", "1280x720", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "user://live_qa", "../escape", false)).is_empty()
+		and str(qa_script.call("resolve_safe_out_dir", "res://scripts/evil", "1280x720", true)).is_empty()
 	)
 	_check(
-		gate_ok and rel_dev_inactive and rel_ds_inactive and rel_qa_inactive and qa_paths_ok,
 		(
-			"BuildCapabilities gate: release disabilita DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug "
-			+ "abilitati e path QA confinati OK"
+			gate_ok
+			and rel_dev_inactive
+			and rel_ds_inactive
+			and rel_qa_inactive
+			and rel_bootstrap_inactive
+			and dev_bootstrap_active
+			and qa_paths_ok
+		),
+		(
+			"BuildCapabilities & DevToolsBootstrapper gate: release disabilita "
+			+ "DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug carica dinamicamente e path QA confinati OK"
 		)
 	)
 
@@ -4514,8 +4550,8 @@ func _ready() -> void:
 	_check(
 		scene_rec_ok,
 		(
-			"Scene load failure recovery: HubSceneRouter -> EventBus -> RuntimeRecoveryOverlay (no res://, no "
-			+ "BLOCCATO IN BETA) OK"
+			"Scene load failure recovery: HubSceneRouter -> EventBus -> "
+			+ "RuntimeRecoveryOverlay (no res://, no BLOCCATO IN BETA) OK"
 		)
 	)
 
@@ -4790,8 +4826,8 @@ func _ready() -> void:
 	rr_sans.setup("sansqlv", "", true, 8.8)
 	rr_ale.setup("aledez", "", true, 8.8)
 
-	# 1) Unchanged reset_for_round preserves _rig instance ID, resets transform/visibility/pose/hitbox, re-attaches
-	# dropped weapon_actor
+	# 1) Unchanged reset_for_round preserves _rig instance ID,
+	# resets transform/visibility/pose/hitbox, re-attaches dropped weapon_actor
 	var sonny_rig_id_0: int = rr_sonny._rig.get_instance_id()
 	var sonny_sock_hand_r_0: int = (
 		(rr_sonny._standard_sockets.get("Socket_Hand_R") as Node).get_instance_id()
@@ -5157,9 +5193,9 @@ func _ready() -> void:
 		)
 		var dock_2p_ok: bool = (
 			p1_dock_lbl != null
-			and p1_dock_lbl.text.contains("P1 (TASTIERA P1")
+			and p1_dock_lbl.text.contains("P1 (%s" % tr("INPUT_DEVICE_SHARED_KB_P1"))
 			and p2_dock_lbl != null
-			and p2_dock_lbl.text.contains("P2 (TASTIERA P2")
+			and p2_dock_lbl.text.contains("P2 (%s" % tr("INPUT_DEVICE_SHARED_KB_P2"))
 		)
 		# Verify PUNTO P2 on K.O. and Time Over + Max Combo P2 in match summary
 		m_2p._pending_ko_p1 = true
@@ -5185,9 +5221,9 @@ func _ready() -> void:
 			mv_tab_p1 != null
 			and mv_tab_p2 != null
 			and mv_txt_p1.contains("NASTYSEAN")
-			and mv_txt_p1.contains("TASTIERA P1")
+			and mv_txt_p1.contains(tr("INPUT_DEVICE_SHARED_KB_P1"))
 			and mv_txt_p2.contains("SONNY_SAWJ")
-			and mv_txt_p2.contains("TASTIERA P2")
+			and mv_txt_p2.contains(tr("INPUT_DEVICE_SHARED_KB_P2"))
 		)
 		# Verify strict key disjointness between P1 and P2 shared_kb clusters under pc_primary as well
 		InputManager.apply_pc_preset(InputManager.PRESET_PC_PRIMARY)
@@ -5227,8 +5263,8 @@ func _ready() -> void:
 				and bindings_preserved
 			),
 			(
-				"Local 2P shared_kb (pc_primary + keyboard_only): zero collisioni, Hold-Heavy P2, HUD P2, Controls Dock "
-				+ "2P, PUNTO P2, Max Combo P2 e Movelist P1/P2 OK"
+				"Local 2P shared_kb (pc_primary + keyboard_only): zero collisioni, Hold-Heavy P2, "
+				+ "HUD P2, Controls Dock 2P, PUNTO P2, Max Combo P2 e Movelist P1/P2 OK"
 			)
 		)
 		m_2p.free()
@@ -5428,8 +5464,8 @@ func _ready() -> void:
 		"VfxFactory.update_vfx_list: ciclo di vita spark/flash/beam/pillar/ring/slash + reduce_flash_enabled OK"
 	)
 
-	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic Monitor
-	# Captions ──
+	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay,
+	# Voice Bus Decoupling, Title Mute & Diegetic Monitor Captions ──
 	var cap_overlay: Node = root.get_node_or_null("CaptionOverlay")
 	_check(
 		cap_overlay != null and _count_type(cap_overlay, Node3D) == 0, "Autoload CaptionOverlay attivo con zero Node3D"
@@ -6313,7 +6349,7 @@ func _ready() -> void:
 	add_child(idme_chk_ov)
 	idme_chk_ov.open_dossier("account")
 	var idme_imp_btn: Button = idme_chk_ov.find_child("ImportBackupBtn", true, false) as Button
-	idme_imp_ui_ok = idme_imp_btn != null and idme_imp_btn.text == "IMPORTA BACKUP JSON"
+	idme_imp_ui_ok = idme_imp_btn != null and idme_imp_btn.text == tr("IDME_BTN_IMPORT_BACKUP")
 	idme_chk_ov.free()
 	_check(
 		imp_roundtrip_ok and idme_imp_ui_ok,
@@ -6407,7 +6443,8 @@ func _ready() -> void:
 		var hint_lbl: Label = ts_remap_inst.find_child("ControlsRemapHintLabel", true, false) as Label
 		var hint_ok: bool = (
 			hint_lbl != null
-			and hint_lbl.text.to_lower().contains("tastiera")
+			and hint_lbl.text == tr("SETTINGS_CONTROLS_REMAP_HINT")
+			and (hint_lbl.text.to_lower().contains("tastiera") or hint_lbl.text.to_lower().contains("keyboard"))
 			and hint_lbl.text.to_lower().contains("controller")
 		)
 		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_pc_attack_light", true, false) as Button
@@ -6683,8 +6720,8 @@ func _ready() -> void:
 		vel_fps_ok and ang_fps_ok and pose_fps_ok and brow_fps_ok and mod_fps_ok,
 		(
 			(
-				"ExpDamp: 30/60/120 FPS convergence matches within 1%% after 0.25s (vel=%.4f/%.4f/%.4f "
-				+ "ang=%.4f/%.4f/%.4f pose=%.4f/%.4f/%.4f)"
+				"ExpDamp: 30/60/120 FPS convergence matches within 1%% after 0.25s "
+				+ "(vel=%.4f/%.4f/%.4f ang=%.4f/%.4f/%.4f pose=%.4f/%.4f/%.4f)"
 			)
 			% [
 				exp_vel_results[0],
@@ -6701,6 +6738,7 @@ func _ready() -> void:
 	)
 
 	_verify_unified_orm_pbr_rigs()
+	await _verify_hitstop_and_anim_curves()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -6710,12 +6748,198 @@ func _ready() -> void:
 	get_tree().quit(0 if _failures == 0 else 1)
 
 
+func _verify_hitstop_and_anim_curves() -> void:
+	# 1. TournamentMatch hitstop routing via TimeScaleManager + priority arbitration
+	var prev_pending_hs: Dictionary = GameState.pending_match.duplicate(true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+	}
+	var hs_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA) as PackedScene
+	var hs_ok: bool = false
+	var hs_prio_ok: bool = false
+	var hs_recoil_ok: bool = false
+	if hs_ps != null:
+		var hs_match: Node = hs_ps.instantiate()
+		get_tree().root.add_child(hs_match)
+		await get_tree().process_frame
+		TimeScaleManager.clear_all()
+		var p1: FighterActor = hs_match.get("_player_fighter") as FighterActor
+		var p2: FighterActor = hs_match.get("_enemy_fighter") as FighterActor
+		if p1 != null and p2 != null:
+			hs_match.call("_on_attack_landed", p1, p2, 80.0, {"dmg": 80.0}, false, false, "")
+			var scale_atk: float = Engine.time_scale
+			var count_atk: int = TimeScaleManager.get_active_count()
+			TimeScaleManager._process(0.05 * 0.040)
+			var scale_after_atk: float = Engine.time_scale
+
+			hs_match.call("_on_guard_broken", p2)
+			var scale_gb: float = Engine.time_scale
+			TimeScaleManager._process(0.05 * 0.060)
+			var scale_after_gb: float = Engine.time_scale
+
+			hs_match.call("_on_clash_occurred", p1, p2, Vector3.ZERO)
+			var scale_clash: float = Engine.time_scale
+			TimeScaleManager._process(0.05 * 0.040)
+			var scale_after_clash: float = Engine.time_scale
+
+			hs_ok = (
+				is_equal_approx(scale_atk, 0.05)
+				and count_atk >= 1
+				and is_equal_approx(scale_after_atk, 1.0)
+				and is_equal_approx(scale_gb, 0.05)
+				and is_equal_approx(scale_after_gb, 1.0)
+				and is_equal_approx(scale_clash, 0.05)
+				and is_equal_approx(scale_after_clash, 1.0)
+			)
+
+			# Higher priorities (KO slowmo / debug) must not be overridden by hitstop
+			TimeScaleManager.clear_all()
+			TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+			hs_match.call("_on_attack_landed", p1, p2, 160.0, {"dmg": 160.0}, false, false, "")
+			var ko_wins: bool = is_equal_approx(Engine.time_scale, 0.25)
+			TimeScaleManager.set_debug_slowmo(0.35)
+			hs_match.call("_on_guard_broken", p2)
+			var dbg_wins: bool = is_equal_approx(Engine.time_scale, 0.35)
+			TimeScaleManager.clear_all()
+			hs_prio_ok = ko_wins and dbg_wins and is_equal_approx(Engine.time_scale, 1.0)
+
+			# Blocked attack triggers _block_recoil that decays to 0 within block_stun_sec
+			p2.reset_for_round(Vector3(2.0, 0.0, 0.0))
+			p2.receive_damage(120.0, Vector3.ZERO, 6.0, 0.0, true, false, 0.28, 0.16, false)
+			var recoil_start: float = float(p2.get("_block_recoil"))
+			for _step in range(10):
+				p2._physics_process(0.016)
+			var recoil_end: float = float(p2.get("_block_recoil"))
+			hs_recoil_ok = recoil_start >= 0.65 and is_equal_approx(recoil_end, 0.0)
+		TimeScaleManager.clear_all()
+		hs_match.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	GameState.pending_match = prev_pending_hs
+	_check(
+		hs_ok,
+		(
+			"Hitstop: _on_attack_landed/_on_guard_broken/_on_clash_occurred "
+			+ "slow Engine.time_scale to 0.05 via TimeScaleManager and expire cleanly"
+		)
+	)
+	_check(
+		hs_prio_ok, "Hitstop: PRIORITY_KO_SLOWMO and PRIORITY_DEBUG override PRIORITY_HITSTOP and restore 1.0 cleanly"
+	)
+	_check(
+		hs_recoil_ok,
+		"Block recoil: FighterActor.receive_damage sets _block_recoil and decays to 0.0 within block_stun_sec"
+	)
+
+	# 2. Parameterized CharacterModelBuilder._attack_phase alignment with MoveData frame counts
+	var def_w: Vector2 = CharacterModelBuilder._attack_phase(0.26)
+	var def_h: Vector2 = CharacterModelBuilder._attack_phase(0.55)
+	var grab_sr: float = 7.0 / 30.0
+	var grab_ae: float = 14.0 / 30.0
+	var grab_snap: Vector2 = CharacterModelBuilder._attack_phase(0.26, grab_sr, grab_ae)
+	var grab_hold: Vector2 = CharacterModelBuilder._attack_phase(0.42, grab_sr, grab_ae)
+	var grab_rec: Vector2 = CharacterModelBuilder._attack_phase(0.55, grab_sr, grab_ae)
+	var light_fd: FighterData = CombatDatabase.get_fighter_data("nastysean")
+	var light_mv: MoveData = light_fd.moves[0] if (light_fd != null and not light_fd.moves.is_empty()) else null
+	var light_ok: bool = false
+	if light_mv != null:
+		var l_sr: float = light_mv.get_startup_duration() / light_mv.get_total_duration()
+		var l_ae: float = light_mv.get_active_end_duration() / light_mv.get_total_duration()
+		var l_wind: Vector2 = CharacterModelBuilder._attack_phase(0.20, l_sr, l_ae)
+		var l_hold: Vector2 = CharacterModelBuilder._attack_phase(0.45, l_sr, l_ae)
+		var l_rec: Vector2 = CharacterModelBuilder._attack_phase(0.55, l_sr, l_ae)
+		light_ok = (
+			l_wind.x > 0.0 and is_equal_approx(l_wind.y, 0.0) and is_equal_approx(l_hold.y, 1.0) and l_rec.y < 1.0
+		)
+	var phase_ok: bool = (
+		def_w.x > 0.0
+		and is_equal_approx(def_w.y, 0.0)
+		and is_equal_approx(def_h.y, 1.0)
+		and grab_snap.y > 0.0
+		and is_equal_approx(grab_hold.y, 1.0)
+		and grab_rec.y < 1.0
+		and light_ok
+	)
+	_check(
+		phase_ok,
+		(
+			"Anim curves: CharacterModelBuilder._attack_phase aligns "
+			+ "wind-up/hold/recovery to MoveData ratios (grab_mv & nastysean)"
+		)
+	)
+
+	# 3. Block recoil & hit intensity/airborne pose scaling with anatomical clamps preserved
+	var prig: Node3D = CharacterModelBuilder.build_character("bat_samurai")
+	var pj: Dictionary = prig.get_meta("joints")
+	var p_body: Node3D = pj.get("body") as Node3D
+	var p_la: Node3D = pj.get("l_arm") as Node3D
+	var p_lfa: Node3D = pj.get("l_fa") as Node3D
+	var p_rfa: Node3D = pj.get("r_fa") as Node3D
+	var p_ls: Node3D = pj.get("l_shin") as Node3D
+	var p_rs: Node3D = pj.get("r_shin") as Node3D
+	var p_cape: Node3D = pj.get("cape") as Node3D
+
+	CharacterModelBuilder.animate_rig(prig, "block", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0)
+	var blk_body_0: float = p_body.rotation.x
+	var blk_la_0: float = p_la.rotation.x
+	CharacterModelBuilder.animate_rig(prig, "block", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 1.0)
+	var blk_body_1: float = p_body.rotation.x
+	var blk_la_1: float = p_la.rotation.x
+	var blk_clamps_ok: bool = (
+		p_lfa.rotation.x >= -0.001
+		and p_rfa.rotation.x >= -0.001
+		and p_ls.rotation.x <= 0.001
+		and p_rs.rotation.x <= 0.001
+		and (p_cape == null or p_cape.rotation.x <= 0.001)
+	)
+	var blk_pose_ok: bool = (blk_body_1 > blk_body_0 + 0.15) and (blk_la_1 < blk_la_0 - 0.15) and blk_clamps_ok
+
+	CharacterModelBuilder.animate_rig(
+		prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 0.85, false
+	)
+	var hit_light_bx: float = p_body.rotation.x
+	var hit_light_az: float = absf(p_la.rotation.z)
+	CharacterModelBuilder.animate_rig(
+		prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 1.45, false
+	)
+	var hit_heavy_bx: float = p_body.rotation.x
+	var hit_heavy_az: float = absf(p_la.rotation.z)
+	CharacterModelBuilder.animate_rig(
+		prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 1.25, true
+	)
+	var hit_air_bx: float = p_body.rotation.x
+	var hit_air_az: float = absf(p_la.rotation.z)
+	var hit_clamps_ok: bool = (
+		p_lfa.rotation.x >= -0.001
+		and p_rfa.rotation.x >= -0.001
+		and p_ls.rotation.x <= 0.001
+		and p_rs.rotation.x <= 0.001
+		and (p_cape == null or p_cape.rotation.x <= 0.001)
+	)
+	var hit_pose_ok: bool = (
+		hit_heavy_bx > hit_light_bx + 0.12
+		and hit_air_bx > hit_light_bx + 0.25
+		and hit_heavy_az > hit_light_az + 0.10
+		and hit_air_az > hit_light_az + 0.25
+		and hit_clamps_ok
+	)
+	prig.free()
+	_check(blk_pose_ok, "Block recoil: 'block' pose kicks torso/arms back with anatomical clamps preserved")
+	_check(
+		hit_pose_ok, "Hit reaction: heavy and airborne hits exaggerate torso lean and arm flare vs light grounded hits"
+	)
+
+
 func _verify_unified_orm_pbr_rigs() -> void:
 	var pbr_shader: Shader = load("res://shaders/stylized_pbr.gdshader") as Shader
 	var outline_shader: Shader = load("res://shaders/stylized_outline.gdshader") as Shader
 
-	# 1. Streetwear Nastysean: all body meshes in pbr_mats, ShirtWhite roughness preserved, hit-flash/status/outline
-	# toggle, per-rig isolation
+	# 1. Streetwear Nastysean: all body meshes in pbr_mats, ShirtWhite roughness preserved,
+	# hit-flash/status/outline toggle, per-rig isolation
 	var sw_rig_a: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
 	var sw_rig_b: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
 	var sw_mats_a: Array = sw_rig_a.get_meta("pbr_mats", []) if sw_rig_a != null else []

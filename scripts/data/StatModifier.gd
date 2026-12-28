@@ -35,6 +35,10 @@ const MAX_TRANSFORM_DRAIN_MULT: float = 1.25
 @export var transform_drain_mult: float = 1.0
 
 
+func get_localized_label() -> String:
+	return TranslationServer.translate(label) if not label.is_empty() else ""
+
+
 static func compose(mods: Array[StatModifier]) -> StatModifier:
 	var out := StatModifier.new()
 	out.modifier_id = "composed"
@@ -51,8 +55,9 @@ static func compose(mods: Array[StatModifier]) -> StatModifier:
 		out.sub_cooldown_mult *= m.sub_cooldown_mult
 		out.dash_cooldown_mult *= m.dash_cooldown_mult
 		out.transform_drain_mult *= m.transform_drain_mult
-		if not m.label.is_empty():
-			labels.append(m.label)
+		var loc_label := m.get_localized_label()
+		if not loc_label.is_empty():
+			labels.append(loc_label)
 	out.move_speed_mult = clampf(out.move_speed_mult, MIN_MOVE_SPEED_MULT, MAX_MOVE_SPEED_MULT)
 	out.atk_mult = clampf(out.atk_mult, MIN_ATK_MULT, MAX_ATK_MULT)
 	out.def_mult = clampf(out.def_mult, MIN_DEF_MULT, MAX_DEF_MULT)
@@ -68,7 +73,7 @@ static func compose(mods: Array[StatModifier]) -> StatModifier:
 static func make_nastysean_stamina_malus() -> StatModifier:
 	var m := StatModifier.new()
 	m.modifier_id = "nastysean_stamina_malus"
-	m.label = "Malus Stamina (+25% CD L1/Dash)"
+	m.label = "MOD_NASTYSEAN_STAMINA_MALUS"
 	m.source = "database"
 	m.sub_cooldown_mult = 1.25
 	m.dash_cooldown_mult = 1.22
@@ -81,16 +86,16 @@ static func make_wardrobe_accessory(acc_id: String) -> StatModifier:
 	match acc_id.to_lower():
 		"trilly":
 			m.modifier_id = "trilly"
-			m.label = "Trilly (+15% Vel)"
+			m.label = "MOD_ACC_TRILLY"
 			m.move_speed_mult = 1.15
 		"goccia_di_mare":
 			m.modifier_id = "goccia_di_mare"
-			m.label = "Goccia di Mare (+7% SP/JP)"
+			m.label = "MOD_ACC_GOCCIA_DI_MARE"
 			m.sp_gain_mult = 1.07
 			m.jp_gain_mult = 1.07
 		"jeff":
 			m.modifier_id = "jeff"
-			m.label = "Jeff (-15% Dreno / +5% DEF)"
+			m.label = "MOD_ACC_JEFF"
 			m.def_mult = 1.05
 			m.transform_drain_mult = 0.85
 		_:

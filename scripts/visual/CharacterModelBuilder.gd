@@ -1535,9 +1535,10 @@ static func prewarm_character(char_id: String, form_id: String = "") -> void:
 	if ResourceLoader.exists(studio_glb_path) and _is_studio_fighter_visual_approved(studio_dir):
 		if _load_packed(studio_glb_path) != null:
 			is_studio_3d = true
-			_load_studio_texture(studio_dir + clean_id + "_albedo.png")
-			_load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
-			_load_studio_texture(studio_dir + clean_id + "_orm.png")
+			_load_studio_pbr_role_texture(studio_dir, clean_id, "albedo")
+			_load_studio_pbr_role_texture(studio_dir, clean_id, "normal_gl")
+			_load_studio_pbr_role_texture(studio_dir, clean_id, "orm")
+			_load_studio_pbr_role_texture(studio_dir, clean_id, "emissive_mask")
 	if not is_studio_3d:
 		if char_id == "sansqlv_awakened":
 			prewarm_character("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
@@ -1569,11 +1570,13 @@ static func _apply_studio_pbr_2k_textures(
 	rim_col: Color = Color("#66ff9e"),
 	rim_str: float = 0.48,
 	out_mats: Array[ShaderMaterial] = [],
-	add_outline: bool = true
+	add_outline: bool = true,
+	out_emissive_mats: Array = []
 ) -> Array[ShaderMaterial]:
 	var albedo_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "albedo")
 	var normal_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "normal_gl")
 	var orm_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "orm")
+	var emissive_mask_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "emissive_mask")
 	var outline_on: bool = add_outline and GameState != null and GameState.outline_enabled
 	var created: Array[ShaderMaterial] = PbrMaterialFactory.apply_studio_glb_pbr_overrides(
 		rig,
@@ -1585,7 +1588,9 @@ static func _apply_studio_pbr_2k_textures(
 		rim_str,
 		add_outline,
 		get_outline_material() if outline_on else null,
-		outline_on
+		outline_on,
+		emissive_mask_tex,
+		out_emissive_mats
 	)
 	for sm: ShaderMaterial in created:
 		out_mats.append(sm)
@@ -1644,6 +1649,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var base_rim_str: float = 0.56 if dark_palette_fighter else 0.48
 
 	var pbr_mats: Array[ShaderMaterial] = []
+	var studio_eye_mats: Array[ShaderMaterial] = []
 	var studio_skel: Skeleton3D = _find_skeleton(rig)
 	var skinned_skel: Skeleton3D = rig.find_child("OriginalSkeleton", true, false) as Skeleton3D
 	if skinned_skel == null:
@@ -1659,7 +1665,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		studio_proxy_data = _ensure_studio_rig_proxies(rig, studio_skel)
 	if is_studio_3d:
 		_ensure_standard_sockets(rig)
-		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id, rim_col, base_rim_str, pbr_mats, true)
+		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id, rim_col, base_rim_str, pbr_mats, true, studio_eye_mats)
 		rig.set_meta("studio_3d_source", true)
 		rig.set_meta("studio_3d_path", studio_glb_path)
 	else:
@@ -1834,18 +1840,34 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	# v1.9: Eye material collection for dynamic emissive swap
 	var eye_mats: Array[ShaderMaterial] = []
+	for sm_studio in studio_eye_mats:
+		if not eye_mats.has(sm_studio):
+			eye_mats.append(sm_studio)
 	for enode in [eye_l, eye_r]:
 		if enode is MeshInstance3D:
 			var emi := enode as MeshInstance3D
 			if emi.mesh != null:
 				for es in range(emi.mesh.get_surface_count()):
 					var esm := emi.get_active_material(es)
-					if esm is ShaderMaterial:
+					if esm is ShaderMaterial and not eye_mats.has(esm):
 						eye_mats.append(esm as ShaderMaterial)
-			if emi.material_override is ShaderMaterial:
+			if emi.material_override is ShaderMaterial and not eye_mats.has(emi.material_override):
 				eye_mats.append(emi.material_override as ShaderMaterial)
 	joints["eye_mats"] = eye_mats
-	joints["eye_base_col"] = rim_col
+	var eye_base_col: Color = rim_col
+	var eye_base_energy: float = 1.2
+	if clean_id == "dazz":
+		eye_base_col = Color("#FF2424")
+		eye_base_energy = 2.6
+	elif clean_id == "sansqlv_awakened" or form_id == "sansqlv_awakened":
+		eye_base_col = Color("#FFFFFF")
+		eye_base_energy = 2.8
+	elif clean_id == "sonny_sawjer":
+		eye_base_col = Color("#FF1E1E")
+		eye_base_energy = 1.6
+	joints["eye_base_col"] = eye_base_col
+	joints["eye_base_energy"] = eye_base_energy
+	_cache_facial_blend_shapes(rig, joints)
 
 	# v1.9: Signature modular kits for the 7 official Beta fighters
 	var head_p: Node3D = joints["head"]
@@ -2230,10 +2252,12 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 		"blink_offset": 0.13,
 		"eye_mats": [],
 		"eye_base_col": Color.WHITE,
+		"eye_base_energy": 1.2,
 		"skel": skel,
 		"sw_bones": bone_ids,
 		"sw_model_root": model_root,
 	}
+	_cache_facial_blend_shapes(rig, joints)
 
 	rig.set_meta("joints", joints)
 	rig.set_meta("pbr_mats", pbr_mats)
@@ -2489,32 +2513,80 @@ static func _apply_nastysean_reference_look(rig: Node3D, joints: Dictionary) -> 
 			sh.add_child(laces)
 
 
+static func _cache_facial_blend_shapes(rig: Node3D, joints: Dictionary) -> void:
+	var cached: Array[Dictionary] = []
+	if rig == null:
+		joints["blend_shape_targets"] = cached
+		return
+	for mesh_n in rig.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh_n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var bs_count: int = mi.get_blend_shape_count()
+		if bs_count <= 0:
+			continue
+		var slots: Dictionary = {}
+		for bi in range(bs_count):
+			var bname: String = str(mi.mesh.get_blend_shape_name(bi)).to_lower()
+			if bname == "blink" or "blink" in bname:
+				slots["blink"] = bi
+			elif bname == "victory" or "smile" in bname or "win" in bname:
+				slots["victory"] = bi
+			elif bname == "ko" or "knockout" in bname:
+				slots["ko"] = bi
+			elif bname == "overdrive" or "rage" in bname:
+				slots["overdrive"] = bi
+			elif bname == "angry" or "brow" in bname:
+				slots["angry"] = bi
+			elif bname == "pain" or "hit" in bname:
+				slots["pain"] = bi
+		if not slots.is_empty():
+			cached.append({"mesh": mi, "slots": slots})
+	joints["blend_shape_targets"] = cached
+
+
 static func apply_facial_expression(rig: Node3D, state: String, time_sec: float) -> Dictionary:
 	if rig == null or not rig.has_meta("joints"):
 		return {}
 	var j: Dictionary = rig.get_meta("joints")
 	var is_overdrive := state == "overdrive_pose" or state == "super_art" or state == "jankie_link"
+	var is_victory := state == "victory"
+	var is_ko := state == "ko"
 	var is_atk := ATTACK_BROW_STATES.has(state)
-	var is_hit := HIT_BROW_STATES.has(state) or state == "ko"
+	var is_hit := HIT_BROW_STATES.has(state)
 	var blink_phase := fmod(time_sec + float(j.get("blink_offset", 0.0)), 3.8)
-	var blink_val := 1.0 if (blink_phase > 3.66 and not is_atk and not is_overdrive) else 0.0
+	var blink_val := (
+		1.0 if (blink_phase > 3.66 and not is_atk and not is_overdrive and not is_ko and not is_hit) else 0.0
+	)
 	var weights := {
 		"angry": 1.0 if (is_atk and not is_overdrive) else (0.75 if is_overdrive else 0.0),
 		"pain": 1.0 if is_hit else 0.0,
-		"focus": 0.85 if (state == "block" or state == "run" or is_atk) else 0.25,
+		"focus": 0.85 if (state == "block" or state == "run" or is_atk) else (0.0 if is_ko else 0.25),
 		"overdrive": 1.0 if is_overdrive else 0.0,
+		"victory": 1.0 if is_victory else 0.0,
+		"ko": 1.0 if is_ko else 0.0,
 		"blink": blink_val,
 	}
+	var base_col: Color = j.get("eye_base_col", Color("#66ff9e"))
+	var base_energy: float = float(j.get("eye_base_energy", 1.2))
 	var eye_state := "idle"
-	var eye_col: Color = j.get("eye_base_col", Color("#66ff9e"))
-	var eye_energy := 1.2
+	var eye_col: Color = base_col
+	var eye_energy := base_energy
 	if is_overdrive:
 		eye_state = "overdrive"
-		eye_col = Color("#fff4c4")
+		eye_col = base_col.lerp(Color("#fff4c4"), 0.55)
 		eye_energy = 4.8
+	elif is_victory:
+		eye_state = "victory"
+		eye_col = base_col.lerp(Color("#fff2b2"), 0.28)
+		eye_energy = maxf(2.2, base_energy * 1.35)
+	elif is_ko:
+		eye_state = "ko"
+		eye_col = base_col.darkened(0.85)
+		eye_energy = 0.0
 	elif is_atk:
 		eye_state = "attack"
-		eye_energy = 2.8
+		eye_energy = maxf(2.8, base_energy * 1.4)
 	elif is_hit:
 		eye_state = "dim"
 		eye_energy = 0.15
@@ -2525,23 +2597,19 @@ static func apply_facial_expression(rig: Node3D, state: String, time_sec: float)
 			(em as ShaderMaterial).set_shader_parameter("emission_color", eye_col)
 			(em as ShaderMaterial).set_shader_parameter("emission_energy", eye_energy)
 
-	for mesh_n in rig.find_children("*", "MeshInstance3D", true, false):
-		var mi := mesh_n as MeshInstance3D
-		if mi.mesh is ArrayMesh:
-			var am := mi.mesh as ArrayMesh
-			for bi in range(am.get_blend_shape_count()):
-				var bname: String = str(am.get_blend_shape_name(bi)).to_lower()
-				if "blink" in bname:
-					mi.set_blend_shape_value(bi, weights["blink"])
-				elif "angry" in bname or "brow" in bname:
-					mi.set_blend_shape_value(bi, weights["angry"])
-				elif "pain" in bname or "hit" in bname:
-					mi.set_blend_shape_value(bi, weights["pain"])
-				elif "overdrive" in bname or "rage" in bname:
-					mi.set_blend_shape_value(bi, weights["overdrive"])
+	var bs_targets: Array = j.get("blend_shape_targets", [])
+	for entry in bs_targets:
+		var mi: MeshInstance3D = entry.get("mesh") as MeshInstance3D
+		if mi == null or not is_instance_valid(mi):
+			continue
+		var slots: Dictionary = entry.get("slots", {})
+		for key: String in slots.keys():
+			var idx: int = int(slots[key])
+			mi.set_blend_shape_value(idx, float(weights.get(key, 0.0)))
 
 	rig.set_meta("facial_weights", weights)
 	rig.set_meta("eye_emissive_state", eye_state)
+	rig.set_meta("eye_emissive_energy", eye_energy)
 	return weights
 
 
@@ -2654,18 +2722,23 @@ static func apply_slot_identity_visuals(rig: Node3D, slot: int, is_mirror: bool)
 				bm.albedo_color = orig_col
 
 
-static func _attack_phase(p: float) -> Vector2:
+static func _attack_phase(p: float, startup_ratio: float = 0.28, active_end_ratio: float = 0.62) -> Vector2:
 	var t := clampf(p, 0.0, 1.0)
-	if t < 0.28:
-		var u := t / 0.28
+	var s_ratio := clampf(startup_ratio, 0.05, 0.85)
+	var ae_ratio := clampf(active_end_ratio, s_ratio + 0.05, 0.96)
+	var active_span := ae_ratio - s_ratio
+	var snap_span := clampf(active_span * (0.16 / 0.34), 0.02, active_span * 0.75)
+	var snap_end := s_ratio + snap_span
+	if t < s_ratio:
+		var u := t / s_ratio
 		return Vector2(sin(u * PI * 0.5), 0.0)  # wind-up 0..1
-	if t < 0.44:
-		var u := (t - 0.28) / 0.16
+	if t < snap_end:
+		var u := (t - s_ratio) / maxf(0.01, snap_span)
 		var e := 1.0 - pow(1.0 - u, 3.0)
 		return Vector2(1.0 - e, e)  # fast strike snap
-	if t < 0.62:
+	if t < ae_ratio:
 		return Vector2(0.0, 1.0)  # impact follow-through
-	var u := (t - 0.62) / 0.38
+	var u := (t - ae_ratio) / maxf(0.01, 1.0 - ae_ratio)
 	return Vector2(0.0, 1.0 - u * u)  # smooth recovery
 
 
@@ -2683,7 +2756,15 @@ static func _blend_vec3(node: Node3D, target: Vector3, w: float) -> void:
 
 
 static func _animate_studio_rig_extras(
-	rig: Node3D, j: Dictionary, state: String, time_sec: float, idle_style: String, move_progress: float, delta: float
+	rig: Node3D,
+	j: Dictionary,
+	state: String,
+	time_sec: float,
+	idle_style: String,
+	move_progress: float,
+	delta: float,
+	startup_ratio: float = 0.28,
+	active_end_ratio: float = 0.62
 ) -> void:
 	var float_r: Node3D = j.get("float_r")
 	if float_r:
@@ -2714,7 +2795,7 @@ static func _animate_studio_rig_extras(
 		else:
 			body.position.y = lerpf(body.position.y, target_y, clampf(delta * 16.0, 0.0, 1.0))
 	var p := clampf(move_progress, 0.0, 1.0)
-	var ph := _attack_phase(p)
+	var ph := _attack_phase(p, startup_ratio, active_end_ratio)
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, ph.x, ph.y, delta)
 	# Drive AnimationTree deterministically when delta <= 0 (immediate pose snapshot) or outside scene tree
 	var tree: AnimationTree = rig.get_meta("anim_tree") as AnimationTree if rig.has_meta("anim_tree") else null
@@ -2738,7 +2819,15 @@ static func animate_rig(
 	idle_style: String = "boxer",
 	move_progress: float = 0.5,
 	delta: float = 0.016,
-	stride_phase: float = -1.0
+	stride_phase: float = -1.0,
+	hp_ratio: float = 1.0,
+	guard_ratio: float = 1.0,
+	is_guard_broken: bool = false,
+	startup_ratio: float = 0.28,
+	active_end_ratio: float = 0.62,
+	block_recoil: float = 0.0,
+	hit_intensity: float = 1.0,
+	hit_airborne: bool = false
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
@@ -2746,7 +2835,9 @@ static func animate_rig(
 	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
 	if bool(rig.get_meta("animation_driven_skeleton", false)):
-		_animate_studio_rig_extras(rig, j, state, time_sec, idle_style, move_progress, delta)
+		_animate_studio_rig_extras(
+			rig, j, state, time_sec, idle_style, move_progress, delta, startup_ratio, active_end_ratio
+		)
 		return
 	var body: Node3D = j.get("body")
 	if body == null:
@@ -2790,7 +2881,7 @@ static func animate_rig(
 		float_r.rotation.y = sin(time_sec * 1.4) * 0.22
 
 	var p := clampf(move_progress, 0.0, 1.0)
-	var ph := _attack_phase(p)
+	var ph := _attack_phase(p, startup_ratio, active_end_ratio)
 	var wind := ph.x
 	var hit := ph.y
 
@@ -2933,17 +3024,19 @@ static func animate_rig(
 			t_rs = Vector3(-0.65, 0.0, 0.0)
 			t_cape = Vector3(-0.55, 0.0, 0.0)
 		"block":
-			t_by = (base_y + 0.20) if is_floater else (base_y - 0.08)
-			t_body = Vector3(-0.08, 0.0, 0.0)
-			t_la = Vector3(1.25, -0.28, -0.18)
-			t_ra = Vector3(1.25, 0.28, 0.18)
-			t_lfa = Vector3(1.35, 0.0, 0.0)
-			t_rfa = Vector3(1.35, 0.0, 0.0)
-			t_ll = Vector3(0.22, 0.0, 0.0)
-			t_ls = Vector3(-0.35, 0.0, 0.0)
-			t_rl = Vector3(-0.18, 0.0, 0.0)
-			t_rs = Vector3(-0.35, 0.0, 0.0)
-			t_cape = Vector3(-0.18, 0.0, 0.0)
+			var br := clampf(block_recoil, 0.0, 1.0)
+			t_by = ((base_y + 0.20) if is_floater else (base_y - 0.08)) - br * 0.05
+			t_body = Vector3(-0.08 + br * 0.26, 0.0, 0.0)
+			t_head = Vector3(br * 0.14, 0.0, 0.0)
+			t_la = Vector3(1.25 - br * 0.24, -0.28 - br * 0.14, -0.18 - br * 0.16)
+			t_ra = Vector3(1.25 - br * 0.24, 0.28 + br * 0.14, 0.18 + br * 0.16)
+			t_lfa = Vector3(1.35 + br * 0.22, 0.0, 0.0)
+			t_rfa = Vector3(1.35 + br * 0.22, 0.0, 0.0)
+			t_ll = Vector3(0.22 + br * 0.08, 0.0, 0.0)
+			t_ls = Vector3(-0.35 - br * 0.12, 0.0, 0.0)
+			t_rl = Vector3(-0.18 - br * 0.08, 0.0, 0.0)
+			t_rs = Vector3(-0.35 - br * 0.12, 0.0, 0.0)
+			t_cape = Vector3(-0.18 - br * 0.18, 0.0, 0.0)
 		"jab_l":
 			t_by = base_y - hit * 0.05
 			t_body = Vector3(-0.06 - hit * 0.10, wind * 0.28 - hit * 0.38, 0.0)
@@ -3288,15 +3381,23 @@ static func animate_rig(
 			t_rs = Vector3(-0.40, 0.0, 0.0)
 			t_cape = Vector3(-0.88, 0.0, 0.0)
 		"hit":
-			t_by = (base_y + 0.16) if is_floater else (base_y - 0.04)
-			t_body = Vector3(0.32, sin(time_sec * 38.0) * 0.12, sin(time_sec * 32.0) * 0.10)
-			t_la = Vector3(0.45, 0.0, -0.28)
-			t_ra = Vector3(0.55, 0.0, 0.28)
-			t_lfa = Vector3(0.65, 0.0, 0.0)
-			t_rfa = Vector3(0.65, 0.0, 0.0)
-			t_head = Vector3(0.24, 0.0, 0.0)
-			t_ls = Vector3(-0.25, 0.0, 0.0)
-			t_rs = Vector3(-0.25, 0.0, 0.0)
+			var hi := clampf(hit_intensity, 0.5, 2.0)
+			var air_bonus := 0.28 if hit_airborne else 0.0
+			var lean_pitch := 0.32 * hi + air_bonus
+			var arm_flare := 0.28 * hi + (0.26 if hit_airborne else 0.0)
+			var air_arm_lift := 0.25 if hit_airborne else 0.0
+			var fa_bend := maxf(0.15, 0.65 - (hi - 1.0) * 0.20 - (0.20 if hit_airborne else 0.0))
+			t_by = (base_y + 0.16) if is_floater else (base_y - 0.04 + (0.08 if hit_airborne else 0.0))
+			t_body = Vector3(lean_pitch, sin(time_sec * 38.0) * 0.12 * hi, sin(time_sec * 32.0) * 0.10 * hi)
+			t_la = Vector3(0.45 + air_arm_lift, 0.0, -arm_flare)
+			t_ra = Vector3(0.55 + air_arm_lift, 0.0, arm_flare)
+			t_lfa = Vector3(fa_bend, 0.0, 0.0)
+			t_rfa = Vector3(fa_bend, 0.0, 0.0)
+			t_head = Vector3(0.24 * hi + (0.14 if hit_airborne else 0.0), 0.0, 0.0)
+			t_ll = Vector3(0.32 if hit_airborne else 0.0, 0.0, 0.0)
+			t_rl = Vector3(-0.22 if hit_airborne else 0.0, 0.0, 0.0)
+			t_ls = Vector3(-0.25 - (0.40 if hit_airborne else 0.0), 0.0, 0.0)
+			t_rs = Vector3(-0.25 - (0.30 if hit_airborne else 0.0), 0.0, 0.0)
 		"stun":
 			t_by = (base_y + 0.14) if is_floater else (base_y - 0.06)
 			t_body = Vector3(0.12, sin(time_sec * 6.0) * 0.14, cos(time_sec * 5.0) * 0.12)
@@ -3453,6 +3554,57 @@ static func animate_rig(
 					t_ls = Vector3(-0.18, 0.0, 0.0)
 					t_rs = Vector3(-0.14, 0.0, 0.0)
 
+	# Modificatori posturali additivi guidati da vitali (low-HP, low-guard, guard_broken, overdrive)
+	var hp_r := clampf(hp_ratio, 0.0, 1.0)
+	var guard_r := clampf(guard_ratio, 0.0, 1.0)
+	var fatigue_amt := 0.0
+	var is_idle_pose := state == "idle" or state == "" or state == "neutral"
+	if is_idle_pose and hp_r < 0.30:
+		fatigue_amt = clampf(0.35 + 0.65 * ((0.30 - hp_r) / 0.30), 0.0, 1.0)
+		var heavy_breath := sin(time_sec * 4.4)
+		t_by -= (0.045 + 0.055 * fatigue_amt) * (0.45 if is_floater else 1.0)
+		t_by += heavy_breath * (0.014 + 0.012 * fatigue_amt)
+		t_body.x -= 0.14 + 0.12 * fatigue_amt
+		t_head.x += 0.08 + 0.08 * fatigue_amt
+		t_la.x -= 0.14 * fatigue_amt
+		t_ra.x -= 0.14 * fatigue_amt
+		t_lfa.x -= 0.10 * fatigue_amt
+		t_rfa.x -= 0.10 * fatigue_amt
+		t_ls.x -= 0.12 * fatigue_amt
+		t_rs.x -= 0.12 * fatigue_amt
+
+	if state == "block" and (guard_r < 0.25 or is_guard_broken):
+		var strain_raw := 1.0 if is_guard_broken else clampf((0.25 - guard_r) / 0.25, 0.0, 1.0)
+		var strain_eff := clampf(0.35 + 0.65 * strain_raw, 0.0, 1.0)
+		var tremor := sin(time_sec * 44.0) * (0.025 + 0.032 * strain_eff)
+		var head_tremor := cos(time_sec * 38.0) * (0.020 * strain_eff)
+		t_by -= (0.045 * strain_eff) * (0.4 if is_floater else 1.0)
+		t_body.x -= 0.10 * strain_eff
+		t_body.z += tremor
+		t_head.z += head_tremor
+		t_la.y -= 0.16 * strain_eff
+		t_ra.y += 0.16 * strain_eff
+		t_la.z += tremor * 0.85
+		t_ra.z -= tremor * 0.85
+		t_lfa.x += 0.18 * strain_eff
+		t_rfa.x += 0.18 * strain_eff
+		t_ls.x -= 0.14 * strain_eff
+		t_rs.x -= 0.14 * strain_eff
+	elif is_guard_broken or state == "guard_broken":
+		var break_tremor := sin(time_sec * 36.0) * 0.045
+		t_body.z += break_tremor
+		t_head.z -= break_tremor * 0.8
+		t_la.z += break_tremor * 0.6
+		t_ra.z -= break_tremor * 0.6
+
+	if state == "overdrive_pose" or state == "super_art" or state == "jankie_link":
+		var od_hum := sin(time_sec * 26.0) * 0.015
+		t_by += 0.025
+		t_body.z += od_hum
+		t_la.z -= 0.08
+		t_ra.z += 0.08
+		t_cape.x -= 0.10
+
 	# Limiti anatomici hard-clamp
 	t_lfa.x = maxf(0.0, t_lfa.x)
 	t_rfa.x = maxf(0.0, t_rfa.x)
@@ -3479,7 +3631,9 @@ static func animate_rig(
 
 	# Espressività corporea e facciale (respiro, battito ciglia, sopracciglia, spiga di grano)
 	var base_sc: Vector3 = j.get("base_scale", Vector3.ONE)
-	var breath := sin(time_sec * 3.0) * 0.014
+	var breath_freq := 3.0 + 1.8 * fatigue_amt
+	var breath_amp := 0.014 * (1.0 + 1.15 * fatigue_amt)
+	var breath := sin(time_sec * breath_freq) * breath_amp
 	body.scale = Vector3(base_sc.x * (1.0 - breath * 0.4), base_sc.y * (1.0 + breath), base_sc.z * (1.0 - breath * 0.4))
 
 	var eye_l: Node3D = j.get("eye_l")

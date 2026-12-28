@@ -44,7 +44,7 @@ func _ready() -> void:
 func get_device_label() -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("get_device_label"))
-	return "TASTIERA / MOUSE"
+	return tr("INPUT_DEVICE_KBM")
 
 
 func glyph(token: String, compact: bool = false) -> String:
@@ -74,13 +74,13 @@ func format_steps(steps: Array) -> String:
 func get_hud_quick_bar() -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("get_hud_quick_bar"))
-	return "[Tab / V] Lista Mosse   [H] Comandi   [Esc] Pausa"
+	return tr("HUD_QUICK_BAR_FALLBACK")
 
 
 func get_compact_device_hint() -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("get_compact_device_hint"))
-	return "INPUT: TASTIERA / MOUSE"
+	return tr("HUD_INPUT_HINT") % tr("INPUT_DEVICE_KBM")
 
 
 func get_active_glyph_set() -> InputGlyphSet:
