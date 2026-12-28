@@ -59,6 +59,7 @@ var _active_settings_tab: String = "video"
 var _active_album_tab: String = "dossiers"
 var _active_tournament_tab: String = "roster"
 var _id_badge_btn: Button
+var _music_mute_btn: Button = null
 var _vignette_rect: ColorRect
 
 var _preview_rig: Node3D
@@ -104,16 +105,34 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	RenderPipeline2026.configure_viewport(get_viewport())
 	SteamManager.set_rich_presence("Nel Terminale Slug Bunker (Beta v1.5)")
-	AudioManager.play_music("slug_lofi")
-	GameState.settings_changed.connect(_on_settings_changed)
-	GameState.profile_changed.connect(_update_id_badge)
+	if GameState.autoplay_title_music and not GameState.music_muted:
+		AudioManager.play_music("slug_lofi")
+	if not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
+	if not GameState.profile_changed.is_connected(_update_id_badge):
+		GameState.profile_changed.connect(_update_id_badge)
+	if not AudioManager.music_track_changed.is_connected(_on_music_track_changed):
+		AudioManager.music_track_changed.connect(_on_music_track_changed)
+	if not AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
+		AudioManager.music_mute_changed.connect(_on_music_mute_changed)
 
 	_build_ui()
 	_build_loading_overlay()
 	_update_id_badge()
+	_update_music_mute_button()
 	_sync_process_state()
 	if not _overlay_mode and _first_menu_btn != null:
 		UiFocusManager.grab_focus_deferred(_first_menu_btn)
+
+func _exit_tree() -> void:
+	if GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
+	if GameState.profile_changed.is_connected(_update_id_badge):
+		GameState.profile_changed.disconnect(_update_id_badge)
+	if AudioManager.music_track_changed.is_connected(_on_music_track_changed):
+		AudioManager.music_track_changed.disconnect(_on_music_track_changed)
+	if AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
+		AudioManager.music_mute_changed.disconnect(_on_music_mute_changed)
 
 func _sync_process_state() -> void:
 	var has_preview := (_preview_rig != null and is_instance_valid(_preview_rig))
@@ -299,10 +318,10 @@ func _build_ui() -> void:
 
 	var top_right_hud := VBoxContainer.new()
 	top_right_hud.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_right_hud.offset_left = -310
+	top_right_hud.offset_left = -330
 	top_right_hud.offset_right = 0
 	top_right_hud.offset_top = 0
-	top_right_hud.offset_bottom = 96
+	top_right_hud.offset_bottom = 148
 	top_right_hud.add_theme_constant_override("separation", 6)
 	top_right_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.add_child(top_right_hud)
@@ -317,13 +336,27 @@ func _build_ui() -> void:
 
 	var tr_tag_row := HBoxContainer.new()
 	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
+	tr_tag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(tr_tag_row)
 	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // ALPHA 0.6"))
 
 	var arcade_row := HBoxContainer.new()
 	arcade_row.alignment = BoxContainer.ALIGNMENT_END
+	arcade_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(arcade_row)
 	arcade_row.add_child(UiThemeFactory.make_status_pill("TORNEO ALPHA 0.6 // 7 SLOT", UiThemeFactory.COL_ACCENT))
+
+	var mute_row := HBoxContainer.new()
+	mute_row.alignment = BoxContainer.ALIGNMENT_END
+	mute_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_right_hud.add_child(mute_row)
+	_music_mute_btn = Button.new()
+	_music_mute_btn.name = "BtnTitleMusicMute"
+	_music_mute_btn.focus_mode = Control.FOCUS_ALL
+	_music_mute_btn.custom_minimum_size = Vector2(260, 36)
+	_music_mute_btn.tooltip_text = "Silenzia o riattiva la musica di sottofondo (Scorciatoia: M)"
+	_music_mute_btn.pressed.connect(_toggle_title_music_mute)
+	mute_row.add_child(_music_mute_btn)
 
 	var menu_frame := PanelContainer.new()
 	menu_frame.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
@@ -603,6 +636,15 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _awaiting_remap_action.is_empty():
 		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and (ke.physical_keycode == KEY_M or ke.keycode == KEY_M):
+			var focus_owner: Control = get_viewport().gui_get_focus_owner()
+			var typing_text: bool = (focus_owner is LineEdit) or (focus_owner is TextEdit)
+			if not typing_text and (_loading_layer == null or not _loading_layer.visible) and (_modal_layer == null or not _modal_layer.visible):
+				get_viewport().set_input_as_handled()
+				_toggle_title_music_mute()
+				return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		if _loading_layer != null and _loading_layer.visible:
 			get_viewport().set_input_as_handled()
@@ -610,6 +652,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _modal_layer != null and _modal_layer.visible:
 			get_viewport().set_input_as_handled()
 			_close_modal()
+
+func _toggle_title_music_mute() -> void:
+	var now_muted: bool = AudioManager.toggle_music_mute()
+	if not now_muted and AudioManager.get_current_track().is_empty():
+		AudioManager.play_music("slug_lofi")
+	_update_music_mute_button()
+
+func _on_music_track_changed(_track_id: String, _is_playing: bool) -> void:
+	_update_music_mute_button()
+	if _active_modal_kind == "album" and _active_album_tab == "jukebox":
+		_refresh_album_tab("jukebox")
+
+func _on_music_mute_changed(_is_muted: bool) -> void:
+	_update_music_mute_button()
+	if _active_modal_kind == "album" and _active_album_tab == "jukebox":
+		_refresh_album_tab("jukebox")
+
+func _update_music_mute_button() -> void:
+	if _music_mute_btn == null or not is_instance_valid(_music_mute_btn):
+		return
+	var playing: bool = AudioManager.is_music_playing()
+	var muted: bool = AudioManager.is_music_muted()
+	if muted or not playing:
+		_music_mute_btn.text = "🔇  MUSICA: MUTO [M]  •  RIATTIVA" if muted else "🔇  MUSICA: FERMA [M]  •  AVVIA"
+		_music_mute_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_WARN, Color(0.16, 0.12, 0.04, 0.88), 1))
+		_music_mute_btn.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	else:
+		_music_mute_btn.text = "🔊  MUSICA: ON [M]  •  SILENZIA"
+		_music_mute_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.18, 0.12, 0.88), 1))
+		_music_mute_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_music_mute_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 10))
 
 func _update_id_badge() -> void:
 	if _id_badge_btn:
@@ -984,28 +1057,41 @@ func _build_settings_audio_tab() -> void:
 	var sliders := [
 		{"key": "master_volume", "label": "Master — Volume Generale", "val": GameState.master_volume},
 		{"key": "music_volume", "label": "Music — Musica / Jukebox", "val": GameState.music_volume},
+		{"key": "voice_volume", "label": "Voice — Annunciatore / Voci", "val": GameState.voice_volume},
 		{"key": "sfx_volume", "label": "SFX — Effetti Combattimento", "val": GameState.sfx_volume},
 		{"key": "ambience_volume", "label": "Ambience — Ambiente", "val": GameState.ambience_volume},
 		{"key": "ui_volume", "label": "UI — Interfaccia", "val": GameState.ui_volume},
 	]
 	for s in sliders:
+		var skey := str(s["key"])
 		var row := _add_settings_row(str(s["label"]))
 		var sl := HSlider.new()
+		sl.name = "AudioSlider_" + skey
 		sl.min_value = 0.0
 		sl.max_value = 1.0
 		sl.step = 0.05
 		sl.value = float(s["val"])
 		sl.custom_minimum_size = Vector2(280, 24)
 		var pct := Label.new()
+		pct.name = "AudioValue_" + skey
 		pct.text = "%d%%" % int(roundf(float(s["val"]) * 100.0))
 		pct.custom_minimum_size = Vector2(60, 0)
-		var skey := str(s["key"])
 		sl.value_changed.connect(func(v: float):
 			pct.text = "%d%%" % int(roundf(v * 100.0))
 			GameState.set_setting(skey, v)
 		)
 		row.add_child(sl)
 		row.add_child(pct)
+
+	var autoplay_chk := CheckButton.new()
+	autoplay_chk.name = "AutoplayTitleMusicCheck"
+	autoplay_chk.text = "Avvia musica automaticamente nella schermata iniziale"
+	autoplay_chk.button_pressed = GameState.autoplay_title_music
+	autoplay_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("autoplay_title_music", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	_tab_content_root().add_child(autoplay_chk)
 
 func _build_settings_controls_tab() -> void:
 	var tab_root: VBoxContainer = _tab_content_root()
@@ -1145,6 +1231,45 @@ func _build_settings_accessibility_tab() -> void:
 	text_scale_row.add_child(text_scale_sl)
 	text_scale_row.add_child(text_scale_lbl)
 
+	var captions_chk := CheckButton.new()
+	captions_chk.name = "CaptionsEnabledChk"
+	captions_chk.text = "Sottotitoli (Closed Captions — Annunciatore e Monitor Video)"
+	captions_chk.button_pressed = GameState.captions_enabled
+	captions_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("captions_enabled", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	tab_root.add_child(captions_chk)
+
+	var sfx_captions_chk := CheckButton.new()
+	sfx_captions_chk.name = "SfxCaptionsEnabledChk"
+	sfx_captions_chk.text = "Indicatori Sonori SFX e Ambiente (con direzione 3D)"
+	sfx_captions_chk.button_pressed = GameState.sfx_captions_enabled
+	sfx_captions_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("sfx_captions_enabled", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	tab_root.add_child(sfx_captions_chk)
+
+	var cap_scale_row: HBoxContainer = _add_settings_row("Scala Sottotitoli (75% - 200%)")
+	var cap_scale_sl: HSlider = HSlider.new()
+	cap_scale_sl.name = "CaptionScaleSlider"
+	cap_scale_sl.min_value = GameState.CAPTION_SCALE_MIN
+	cap_scale_sl.max_value = GameState.CAPTION_SCALE_MAX
+	cap_scale_sl.step = GameState.CAPTION_SCALE_STEP
+	cap_scale_sl.value = GameState.caption_scale
+	cap_scale_sl.custom_minimum_size = Vector2(280, 28)
+	var cap_scale_lbl: Label = Label.new()
+	cap_scale_lbl.name = "CaptionScaleValueLabel"
+	cap_scale_lbl.text = "%d%%" % int(roundf(GameState.caption_scale * 100.0))
+	cap_scale_lbl.custom_minimum_size = Vector2(72, 0)
+	cap_scale_sl.value_changed.connect(func(v: float) -> void:
+		cap_scale_lbl.text = "%d%%" % int(roundf(v * 100.0))
+		GameState.set_setting("caption_scale", v)
+	)
+	cap_scale_row.add_child(cap_scale_sl)
+	cap_scale_row.add_child(cap_scale_lbl)
+
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
@@ -1218,22 +1343,53 @@ func _refresh_album_tab(active_tab: String) -> void:
 				jt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				jt.custom_minimum_size = Vector2(0, 150)
 				tab_root.add_child(jt)
+			var cur_track: String = AudioManager.get_current_track()
+			var is_playing: bool = AudioManager.is_music_playing()
+			var is_muted: bool = AudioManager.is_music_muted()
+			var status_card := PanelContainer.new()
+			status_card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT if is_playing else UiThemeFactory.COL_MUTED, UiThemeFactory.COL_GLASS_BG, 1))
+			tab_root.add_child(status_card)
+			var status_lbl := Label.new()
+			status_lbl.name = "JukeboxStatusLabel"
+			status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if is_playing and not cur_track.is_empty():
+				status_lbl.text = "STATO: IN RIPRODUZIONE  •  %s" % AudioManager.get_track_title(cur_track)
+				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			elif is_muted and not cur_track.is_empty():
+				status_lbl.text = "STATO: FERMO (MUTO)  •  %s" % AudioManager.get_track_title(cur_track)
+				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+			else:
+				status_lbl.text = "STATO: FERMO  •  Nessuna traccia attiva"
+				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			status_card.add_child(status_lbl)
 			for track in AudioManager.get_track_list():
+				var tr_id := str(track["id"])
+				var is_active: bool = (tr_id == cur_track and is_playing)
 				var row := HBoxContainer.new()
+				row.name = "JukeboxTrackRow_" + tr_id
 				row.add_theme_constant_override("separation", 10)
 				tab_root.add_child(row)
 				var l := Label.new()
+				l.name = "JukeboxTrackLabel_" + tr_id
 				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				l.text = "%s  (%s)" % [track["title"], track["bpm"]]
+				l.text = "%s  (%s)%s" % [track["title"], track["bpm"], "  [IN RIPRODUZIONE]" if is_active else ""]
+				if is_active:
+					l.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 				row.add_child(l)
 				var play_b := Button.new()
-				play_b.text = "RIPRODUCI"
-				var tr_id := str(track["id"])
+				play_b.name = "JukeboxPlayBtn_" + tr_id
+				play_b.text = "IN RIPRODUZIONE" if is_active else "RIPRODUCI"
+				if is_active:
+					play_b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.30, 0.18, 0.88), 2))
+					play_b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 				play_b.pressed.connect(func():
+					if AudioManager.is_music_muted():
+						AudioManager.set_music_muted(false)
 					AudioManager.play_music(tr_id)
 				)
 				row.add_child(play_b)
 			var stop_b := Button.new()
+			stop_b.name = "JukeboxStopBtn"
 			stop_b.text = "FERMA AUDIO"
 			stop_b.pressed.connect(func(): AudioManager.stop_music())
 			tab_root.add_child(stop_b)
