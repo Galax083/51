@@ -4006,7 +4006,7 @@ func _ready() -> void:
 		)
 		a07a_meta_file.close()
 
-	var a07a_tex_img: Image = Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var a07a_tex_img: Image = Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
 	a07a_tex_img.fill(Color(0.5, 0.5, 1.0, 1.0))
 	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_ALBEDO_FILE))
 	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_NORMAL_FILE))
