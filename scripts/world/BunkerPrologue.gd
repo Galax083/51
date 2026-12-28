@@ -125,6 +125,21 @@ func _add_solid_box(parent: Node3D, node_name: String, size: Vector3, pos: Vecto
 	parent.add_child(body)
 	return body
 
+func _add_prop_collider(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.collision_layer = CollisionLayers.WORLD
+	body.collision_mask = 0
+	body.position = pos
+	body.rotation_degrees = rot_deg
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	col.shape = bs
+	body.add_child(col)
+	parent.add_child(body)
+	return body
+
 func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -236,6 +251,7 @@ func _build_sector_1_studio() -> void:
 		lk.position = Vector3(-5.8, 0.0, 1.2 - i * 1.1)
 		lk.rotation_degrees = Vector3(0, 90, 0)
 		sec.add_child(lk)
+		_add_prop_collider(lk, "Locker_%d_Col" % i, Vector3(0.9, 2.0, 0.65), Vector3(0.0, 1.0, 0.0))
 
 	var ladder_mat := CharacterModelBuilder.make_pbr_mat(Color("#525e58"), 0.38, 0.85, false)
 	for sx in [-0.35, 0.35]:
@@ -260,12 +276,14 @@ func _build_sector_1_studio() -> void:
 	desk.position = Vector3(5.2, 0.0, -1.2)
 	desk.rotation_degrees = Vector3(0, -90, 0)
 	sec.add_child(desk)
+	_add_prop_collider(desk, "MonitorDesk_Col", Vector3(1.6, 1.5, 0.9), Vector3(0.0, 0.75, 0.0))
 
 	var juke := CharacterModelBuilder.instantiate_prop("bunker_jukebox", Vector3.ONE)
 	juke.name = "Jukebox"
 	juke.position = Vector3(-4.4, 0.0, -3.5)
 	juke.rotation_degrees = Vector3(0, 35, 0)
 	sec.add_child(juke)
+	_add_prop_collider(juke, "Jukebox_Col", Vector3(1.0, 1.9, 0.85), Vector3(0.0, 0.95, 0.0))
 	_interactables.append({
 		"id": "jukebox",
 		"pos": Vector3(-4.4, 0.0, -3.5),
@@ -713,6 +731,7 @@ func _build_sector_4_exterior() -> void:
 	arch_term.position = Vector3(-7.2, 0.16, -53.0)
 	arch_term.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	sec.add_child(arch_term)
+	_add_prop_collider(arch_term, "StragerArchiveTerminal_Col", Vector3(1.6, 1.5, 0.9), Vector3(0.0, 0.75, 0.0))
 	_interactables.append({
 		"id": "strager_archive",
 		"pos": Vector3(-6.2, 0.16, -53.0),
@@ -722,9 +741,11 @@ func _build_sector_4_exterior() -> void:
 	})
 	for li in range(2):
 		var lk := CharacterModelBuilder.instantiate_prop("bunker_locker", Vector3.ONE)
+		lk.name = "StragerLocker_%d" % li
 		lk.position = Vector3(-8.1, 0.16, -56.2 - float(li) * 1.4)
 		lk.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 		sec.add_child(lk)
+		_add_prop_collider(lk, "StragerLocker_%d_Col" % li, Vector3(0.9, 2.0, 0.65), Vector3(0.0, 1.0, 0.0))
 	var spec_mat := StandardMaterial3D.new()
 	spec_mat.albedo_color = Color(0.18, 0.95, 0.56, 0.42)
 	spec_mat.emission_enabled = true
@@ -753,6 +774,7 @@ func _build_sector_4_exterior() -> void:
 	tape_deck.position = Vector3(7.2, 0.16, -53.0)
 	tape_deck.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 	sec.add_child(tape_deck)
+	_add_prop_collider(tape_deck, "StragerTapeDeck_Col", Vector3(1.6, 1.5, 0.9), Vector3(0.0, 0.75, 0.0))
 	var tl_mesh := SphereMesh.new()
 	tl_mesh.radius = 0.14
 	tl_mesh.height = 0.28
@@ -770,6 +792,7 @@ func _build_sector_4_exterior() -> void:
 	ejuke.position = Vector3(7.8, 0.16, -56.6)
 	ejuke.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 	sec.add_child(ejuke)
+	_add_prop_collider(ejuke, "StragerJukebox_Col", Vector3(1.0, 1.9, 0.85), Vector3(0.0, 0.95, 0.0))
 	_interactables.append({
 		"id": "strager_jukebox",
 		"pos": Vector3(7.2, 0.16, -56.6),
@@ -892,7 +915,7 @@ func _spawn_player_and_hud() -> void:
 	_hud = hud_scene.instantiate() as GameHud
 	_hud.pause_toggled.connect(func(paused: bool): _player.movement_locked = paused)
 	_hud.karma_selected.connect(_on_karma_selected)
-	_hud.return_to_title_requested.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
+	_hud.return_to_title_requested.connect(_return_to_hub)
 	add_child(_hud)
 	_hud.update_active_character(_player.active_char_id)
 
@@ -1404,7 +1427,13 @@ func _on_karma_selected(choice: Dictionary) -> void:
 			"tone": "alert",
 			"text": str(choice["outcome"]) + " Profilo Id|me aggiornato: KARMA %s." % str(choice["karma_label"]),
 		},
-	], func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
+	], _return_to_hub)
+
+func _return_to_hub() -> void:
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("return_to_hub", "story_mode")
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 
 func _refresh_objectives() -> void:
 	if _hud:

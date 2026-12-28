@@ -42,14 +42,13 @@ jobs:
       - name: Resolve target tag
         id: meta
         env:
-          EVENT_NAME: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             TAG="$INPUT_TAG"
           else
-            TAG="${GITHUB_REF_NAME}"
+            TAG="${GITHUB_REF_NAME:-}"
           fi
           if [ -z "$TAG" ]; then
             echo "Missing release tag" >&2
@@ -120,12 +119,12 @@ jobs:
 
       - name: Export Windows 64-bit release & zip
         env:
-          TAG: ${{ steps.meta.outputs.tag }}
+          TARGET_TAG: ${{ steps.meta.outputs.tag }}
           ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
         run: |
           set -euo pipefail
           GODOT="${RUNNER_TEMP}/godot/godot"
-          OUT_DIR="builds/win64_${TAG}"
+          OUT_DIR="builds/win64_${TARGET_TAG}"
           mkdir -p "$OUT_DIR" release-artifact
           "$GODOT" --headless --path . --export-release "Windows Desktop" "${OUT_DIR}/TheSlaughterOut.exe"
           test -s "${OUT_DIR}/TheSlaughterOut.exe"
@@ -183,7 +182,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.build-windows.outputs.tag }}
+          TARGET_TAG: ${{ needs.build-windows.outputs.tag }}
           ZIP_NAME: ${{ needs.build-windows.outputs.zip_name }}
         run: |
           set -euo pipefail
@@ -191,16 +190,16 @@ jobs:
           CHECKSUMS_PATH="release-artifact/SHA256SUMS.txt"
           test -s "$ZIP_PATH"
           test -s "$CHECKSUMS_PATH"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" --clobber
+          if gh release view "$TARGET_TAG" >/dev/null 2>&1; then
+            gh release upload "$TARGET_TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" --clobber
           else
             if [ -f release-artifact/updates_discord.txt ]; then
-              gh release create "$TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" \
-                --title "The Slaughter~out!? ${TAG}" \
+              gh release create "$TARGET_TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" \
+                --title "The Slaughter~out!? ${TARGET_TAG}" \
                 --notes-file release-artifact/updates_discord.txt
             else
-              gh release create "$TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" \
-                --title "The Slaughter~out!? ${TAG}" \
+              gh release create "$TARGET_TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" \
+                --title "The Slaughter~out!? ${TARGET_TAG}" \
                 --generate-notes
             fi
           fi
