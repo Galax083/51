@@ -588,6 +588,73 @@ func _normalize_bracket_dict(raw: Variant) -> Dictionary:
 			out[k] = int(src[key_var])
 	return out
 
+func _normalize_serialized_event(raw_ev: Variant) -> Dictionary:
+	if not (raw_ev is Dictionary):
+		return {}
+	var d: Dictionary = raw_ev as Dictionary
+	if d.is_empty():
+		return {}
+	var t: String = str(d.get("type", ""))
+	match t:
+		"key":
+			var code: int = int(d.get("code", 0))
+			if code == 0:
+				return {}
+			return {
+				"type": "key",
+				"code": code,
+				"ctrl_pressed": bool(d.get("ctrl_pressed", false)),
+				"alt_pressed": bool(d.get("alt_pressed", false)),
+				"shift_pressed": bool(d.get("shift_pressed", false)),
+			}
+		"mouse":
+			var btn: int = int(d.get("button", 0))
+			if btn == 0:
+				return {}
+			return {
+				"type": "mouse",
+				"button": btn,
+				"ctrl_pressed": bool(d.get("ctrl_pressed", false)),
+				"alt_pressed": bool(d.get("alt_pressed", false)),
+				"shift_pressed": bool(d.get("shift_pressed", false)),
+			}
+		"joy_button":
+			var jbtn: int = int(d.get("button", -1))
+			if jbtn < 0:
+				return {}
+			return {"type": "joy_button", "button": jbtn}
+		"joy_axis":
+			var axis: int = int(d.get("axis", -1))
+			if axis < 0:
+				return {}
+			return {"type": "joy_axis", "axis": axis, "dir": 1 if int(d.get("dir", 1)) >= 0 else -1}
+	return {}
+
+func _normalize_binding_slots(raw_val: Variant, expected_scope: String) -> Array:
+	var slots: Array = [{}, {}]
+	if raw_val is Array:
+		var arr: Array = raw_val as Array
+		for i in range(mini(arr.size(), 2)):
+			var norm_ev: Dictionary = _normalize_serialized_event(arr[i])
+			if norm_ev.is_empty():
+				continue
+			var ev_t: String = str(norm_ev.get("type", ""))
+			var is_gp: bool = (ev_t == "joy_button" or ev_t == "joy_axis")
+			if (expected_scope == "gamepad" and is_gp) or (expected_scope == "pc" and not is_gp):
+				slots[i] = norm_ev
+		return slots
+	if raw_val is Dictionary:
+		var d: Dictionary = raw_val as Dictionary
+		if bool(d.get("unbound", false)) or d.is_empty():
+			return slots
+		var norm_single: Dictionary = _normalize_serialized_event(d)
+		if not norm_single.is_empty():
+			var ev_t: String = str(norm_single.get("type", ""))
+			var is_gp: bool = (ev_t == "joy_button" or ev_t == "joy_axis")
+			if (expected_scope == "gamepad" and is_gp) or (expected_scope == "pc" and not is_gp):
+				slots[0] = norm_single
+	return slots
+
 func _normalize_custom_bindings(raw: Variant) -> Dictionary:
 	if not (raw is Dictionary):
 		return {}
@@ -606,29 +673,43 @@ func _normalize_custom_bindings(raw: Variant) -> Dictionary:
 		if raw_pc is Dictionary:
 			for k_v: Variant in (raw_pc as Dictionary).keys():
 				var ev_v: Variant = (raw_pc as Dictionary)[k_v]
-				if ev_v is Dictionary and not (ev_v as Dictionary).is_empty():
-					pc_map[str(k_v)] = (ev_v as Dictionary).duplicate(true)
+				if ev_v is Array or ev_v is Dictionary:
+					pc_map[str(k_v)] = _normalize_binding_slots(ev_v, "pc")
 		var raw_gp: Variant = src.get("gamepad", {})
 		if raw_gp is Dictionary:
 			for k_v: Variant in (raw_gp as Dictionary).keys():
 				var ev_v: Variant = (raw_gp as Dictionary)[k_v]
-				if ev_v is Dictionary and not (ev_v as Dictionary).is_empty():
-					gamepad_map[str(k_v)] = (ev_v as Dictionary).duplicate(true)
+				if ev_v is Array or ev_v is Dictionary:
+					gamepad_map[str(k_v)] = _normalize_binding_slots(ev_v, "gamepad")
 	else:
-		# Migrazione trasparente da custom_bindings piatto legacy (pre-dual-column)
+		# Migrazione trasparente da custom_bindings piatto legacy (pre-dual-column / pre-dual-slot)
 		for k_v: Variant in src.keys():
 			var act_key: String = str(k_v)
 			if act_key == "pc" or act_key == "gamepad":
 				continue
 			var ev_v: Variant = src[k_v]
-			if not (ev_v is Dictionary) or (ev_v as Dictionary).is_empty():
+			if ev_v is Array:
+				var pc_slots: Array = _normalize_binding_slots(ev_v, "pc")
+				var gp_slots: Array = _normalize_binding_slots(ev_v, "gamepad")
+				if not (pc_slots[0] as Dictionary).is_empty() or not (pc_slots[1] as Dictionary).is_empty():
+					pc_map[act_key] = pc_slots
+				if not (gp_slots[0] as Dictionary).is_empty() or not (gp_slots[1] as Dictionary).is_empty():
+					gamepad_map[act_key] = gp_slots
 				continue
-			var ev_dict: Dictionary = (ev_v as Dictionary).duplicate(true)
-			var ev_type: String = str(ev_dict.get("type", ""))
+			if not (ev_v is Dictionary):
+				continue
+			var ev_dict: Dictionary = ev_v as Dictionary
+			if bool(ev_dict.get("unbound", false)):
+				pc_map[act_key] = [{}, {}]
+				continue
+			var norm_ev: Dictionary = _normalize_serialized_event(ev_dict)
+			if norm_ev.is_empty():
+				continue
+			var ev_type: String = str(norm_ev.get("type", ""))
 			if ev_type == "joy_button" or ev_type == "joy_axis":
-				gamepad_map[act_key] = ev_dict
+				gamepad_map[act_key] = [norm_ev, {}]
 			else:
-				pc_map[act_key] = ev_dict
+				pc_map[act_key] = [norm_ev, {}]
 	var out: Dictionary = {}
 	if not pc_map.is_empty():
 		out["pc"] = pc_map

@@ -5120,6 +5120,111 @@ func _ready() -> void:
 		ts_remap_inst.free()
 	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, dual-column hint e ripristino focus RemapBtn OK")
 
+	# === WCAG 2.2 SC 2.1.4 & SC 2.1.1 Remapping, Modifiers, Dual-Slot, Unbind, Camera & Hub Prompts Checks ===
+	var prev_wcag_bindings: Dictionary = GameState.custom_bindings.duplicate(true)
+	var prev_wcag_preset: String = InputManager.current_preset
+	var prev_wcag_dev: String = InputManager.current_device
+
+	# 1) Expanded REMAPPABLE_ACTIONS coverage
+	var req_actions: Array[String] = [
+		"interact", "help", "toggle_auto_cam", "transform_form",
+		"switch_next", "switch_1", "switch_2", "switch_3", "switch_4",
+		"hub_interact", "hub_quick_menu",
+		"move_left", "move_right", "move_forward", "move_back",
+		"cam_left", "cam_right", "cam_up", "cam_down",
+		"training_reset", "training_panel",
+	]
+	var remappable_ids: Array[String] = []
+	for re_it: Dictionary in InputManager.REMAPPABLE_ACTIONS:
+		remappable_ids.append(str(re_it.get("action", "")))
+	var all_req_present: bool = true
+	for req_act: String in req_actions:
+		if not remappable_ids.has(req_act):
+			all_req_present = false
+			break
+	_check(all_req_present, "WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK")
+
+	# 2) Modifier serialization/deserialization + dual-slot preservation + gamepad slot separation
+	InputManager.reset_bindings_to_default()
+	var mod_ev := InputEventKey.new()
+	mod_ev.physical_keycode = KEY_E
+	mod_ev.ctrl_pressed = true
+	mod_ev.alt_pressed = true
+	var mod_ser: Dictionary = InputManager._serialize_pc_event(mod_ev)
+	var mod_deser: InputEvent = InputManager._deserialize_pc_event(mod_ser)
+	var mod_roundtrip_ok: bool = (
+		bool(mod_ser.get("ctrl_pressed", false))
+		and bool(mod_ser.get("alt_pressed", false))
+		and not bool(mod_ser.get("shift_pressed", false))
+		and mod_deser is InputEventKey
+		and (mod_deser as InputEventKey).ctrl_pressed
+		and (mod_deser as InputEventKey).alt_pressed
+	)
+	var dual_remap_ok: bool = InputManager.remap_action("move_forward", mod_ev, InputManager.BINDING_SCOPE_PC, 0)
+	var slot0_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 0)
+	var slot1_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 1)
+	var gp_preserved_lbl: String = InputManager.get_action_binding_label("move_forward", InputManager.BINDING_SCOPE_GAMEPAD)
+	var dual_slot_ok: bool = (
+		mod_roundtrip_ok
+		and dual_remap_ok
+		and slot0_lbl.contains("Ctrl+Alt+E")
+		and slot1_lbl.contains("↑")
+		and gp_preserved_lbl != "[-]"
+	)
+	_check(dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK")
+
+	# 3) Unbinding character key shortcut + pause protection + legacy custom_bindings migration
+	var unbind_help_ok: bool = (
+		InputManager.unbind_action("help", InputManager.BINDING_SCOPE_PC, -1)
+		and InputManager.get_action_binding_label("help", InputManager.BINDING_SCOPE_PC) == "[-]"
+		and InputPromptManager.glyph("HELP") == "[-]"
+	)
+	var pause_guard_ok: bool = (
+		not InputManager.unbind_action("pause", InputManager.BINDING_SCOPE_PC, -1)
+		and bool(InputManager.get_last_remap_result().get("blocked", false))
+		and InputManager.get_action_binding_label("pause", InputManager.BINDING_SCOPE_PC) != "[-]"
+	)
+	var legacy_migrated: Dictionary = InputManager.normalize_custom_bindings({
+		"interact": {"type": "key", "code": KEY_E},
+		"jump": {"type": "joy_button", "button": JOY_BUTTON_Y},
+	})
+	var legacy_ok: bool = (
+		legacy_migrated.has("pc")
+		and (legacy_migrated["pc"] as Dictionary).has("interact")
+		and (legacy_migrated["pc"]["interact"] is Array)
+		and legacy_migrated.has("gamepad")
+		and (legacy_migrated["gamepad"] as Dictionary).has("jump")
+		and (legacy_migrated["gamepad"]["jump"] is Array)
+	)
+	_check(unbind_help_ok and pause_guard_ok and legacy_ok, "WCAG 2.1.4: unbind scorciatoie, protezione pause e migrazione legacy custom_bindings OK")
+
+	# 4) Keyboard camera orbit/pitch defaults in keyboard_only preset
+	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
+	var kb_cam_ok: bool = (
+		InputManager.get_action_binding_label("cam_left", InputManager.BINDING_SCOPE_PC) != "[-]"
+		and InputManager.get_action_binding_label("cam_right", InputManager.BINDING_SCOPE_PC) != "[-]"
+		and InputManager.get_action_binding_label("cam_up", InputManager.BINDING_SCOPE_PC) != "[-]"
+		and InputManager.get_action_binding_label("cam_down", InputManager.BINDING_SCOPE_PC) != "[-]"
+	)
+	_check(kb_cam_ok, "WCAG 2.1.1: preset keyboard_only espone tasti camera orbita/pitch (cam_left/right/up/down) OK")
+
+	# 5) Live hub prompts reflect remapped hub_interact and hub_quick_menu
+	InputManager.set_device(InputManager.DEVICE_KBM)
+	var hub_mod_e := InputEventKey.new()
+	hub_mod_e.physical_keycode = KEY_E
+	hub_mod_e.ctrl_pressed = true
+	InputManager.remap_action("hub_interact", hub_mod_e, InputManager.BINDING_SCOPE_PC, 0)
+	var hub_prompt_ok: bool = InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	_check(hub_prompt_ok, "SlugBunkerHub: binding custom hub_interact (Ctrl+E) riflesso nei prompt live OK")
+
+	# Restore previous input state cleanly
+	InputManager.reset_bindings_to_default()
+	InputManager.apply_pc_preset(prev_wcag_preset)
+	if not prev_wcag_bindings.is_empty():
+		InputManager.apply_custom_bindings(prev_wcag_bindings)
+	GameState.set_setting("custom_bindings", prev_wcag_bindings)
+	InputManager.set_device(prev_wcag_dev)
+
 	var bf_focus_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
 	var bf_focus_ok: bool = false
 	if bf_focus_ps != null:
