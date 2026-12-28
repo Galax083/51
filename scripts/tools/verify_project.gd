@@ -968,6 +968,49 @@ func _ready() -> void:
 		var swap_ok := tr_ef.fighter_id == "aledez" and tr_ef.training_mode
 		tr16.reset_training_state()
 		_check(tr16._is_training and modes_ok and dbg_ok and chk_ok and swap_ok, "Stanza Allenamento (04): dummy 4 modi, debug Hitbox/Hurtbox 3D, checklist 15 mosse e swap live OK")
+
+		# Free Training Suite checks (telemetry, 12-slot tape, dummy roster, guard_after_first, record/playback, corner resets, independent refills, gamepad actions)
+		var tel_node: TrainingTelemetry = tr16.get_node_or_null("TrainingTelemetry") as TrainingTelemetry
+		var tape_node: Node = tr16.find_child("InputHistoryTape", true, false)
+		var fd_track_node: Node = tr16.find_child("FrameDataBarTrack", true, false)
+		var dummy_sel: OptionButton = tr16.find_child("TrainingDummySelect", true, false) as OptionButton
+		var dummy_sel_ok: bool = dummy_sel != null and not dummy_sel.disabled and dummy_sel.item_count == GameDatabase.ROSTER_ORDER.size() + 1
+		var extra_modes_ok: bool = true
+		for edm: String in ["guard_after_first", "record_playback"]:
+			tr16.set_training_dummy_behavior(edm)
+			if tr_ef.training_dummy_mode != edm:
+				extra_modes_ok = false
+		tr16.reset_training_state("left_corner")
+		var left_ok: bool = tr_ef.global_position.x < -2.9 and tr_pf.global_position.x > tr_ef.global_position.x
+		tr16.reset_training_state("right_corner")
+		var right_ok: bool = tr_ef.global_position.x > 2.9 and tr_pf.global_position.x < tr_ef.global_position.x
+		tr16.reset_training_state("center")
+		var center_ok: bool = tr_pf.global_position.x < 0.0 and tr_ef.global_position.x > 0.0
+		tr16.set_training_resource_regen("hp", false)
+		tr16.set_training_resource_regen("sp", true)
+		tr16.set_training_resource_regen("jp", false)
+		tr16.set_training_resource_regen("sub", true)
+		var refill_ok: bool = (not tr_pf.training_regen_hp) and tr_pf.training_regen_sp and (not tr_pf.training_regen_jp) and tr_pf.training_regen_sub
+		var rec_ok: bool = false
+		if tr16._dummy_recorder != null:
+			tr16._dummy_recorder.start_recording()
+			tr16._dummy_recorder.push_frame(0.5, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+			var f_cnt: int = tr16._dummy_recorder.stop_recording()
+			var p_started: bool = tr16._dummy_recorder.start_playback(true)
+			var p_stepped: bool = tr16._dummy_recorder.step_playback()
+			rec_ok = f_cnt == 1 and p_started and p_stepped and (tr16._dummy_recorder.cur_buttons & TrainingDummyRecorder.BTN_LIGHT) != 0
+			tr16._dummy_recorder.clear()
+		var actions_ok: bool = (
+			InputMap.has_action("training_quick_reset")
+			and InputMap.has_action("training_toggle_panel")
+			and InputMap.has_action("training_dummy_record")
+			and InputMap.has_action("training_dummy_playback")
+		)
+		_check(
+			tel_node != null and tape_node != null and fd_track_node != null and tr16._drill_tape_labels.size() == 12
+			and dummy_sel_ok and extra_modes_ok and left_ok and right_ok and center_ok and refill_ok and rec_ok and actions_ok,
+			"Free Training Suite: telemetria 12-slot, dummy roster, Guard After First Hit, Record/Playback, corner resets, refill indipendenti e azioni gamepad OK"
+		)
 		tr16.free()
 
 	# === v1.7 Checks: 5 Arene Batch A, Greybox CSGBox3D, Auto-Cam Storm & Owl Cave Cage Toggle ===
@@ -3568,6 +3611,67 @@ func _ready() -> void:
 		var end_visible_ok: bool = pm_m._end_panel != null and pm_m._end_panel.visible
 		pm_m.free()
 		_check(end_panel_ok and end_visible_ok, "TournamentMatch: post-match Rematch/Character/Stage/Return buttons & reveal OK")
+
+		# Guard bar telemetry/colors + dynamic substitution prompts across devices
+		var hud_m: Node = pm_match_ps.instantiate()
+		add_child(hud_m)
+		var guard_bars_exist: bool = (
+			hud_m._p_guard_bar != null
+			and hud_m._e_guard_bar != null
+			and int(hud_m._p_guard_bar.custom_minimum_size.y) == 6
+			and int(hud_m._e_guard_bar.custom_minimum_size.y) == 6
+		)
+		var guard_colors_ok: bool = false
+		if guard_bars_exist and hud_m._player_fighter != null and hud_m._enemy_fighter != null:
+			hud_m._guard_pulse_time = 0.0
+			hud_m._player_fighter.guard_changed.emit(80.0, 100.0)
+			var p_high_ok: bool = is_equal_approx(hud_m._p_guard_bar.ratio, 0.80) and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_ACCENT
+			hud_m._player_fighter.guard_changed.emit(40.0, 100.0)
+			var p_mid_ok: bool = is_equal_approx(hud_m._p_guard_bar.ratio, 0.40) and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_WARN
+			hud_m._player_fighter.guard_changed.emit(15.0, 100.0)
+			var p_low_ok: bool = is_equal_approx(hud_m._p_guard_bar.ratio, 0.15) and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_DANGER
+
+			hud_m._enemy_fighter.guard_changed.emit(85.0, 100.0)
+			var e_high_ok: bool = is_equal_approx(hud_m._e_guard_bar.ratio, 0.85) and hud_m._e_guard_bar.fill_color == UiThemeFactory.COL_ACCENT
+			hud_m._enemy_fighter.sim.state = FighterSimulation.State.BLOCKING
+			hud_m._enemy_fighter._is_blocking = true
+			hud_m._enemy_fighter.sim.guard_meter = 10.0
+			hud_m._player_fighter.apply_move_to_victim({"dmg": 80.0, "kind": "melee"}, hud_m._enemy_fighter)
+			var e_break_ok: bool = (
+				is_equal_approx(hud_m._enemy_fighter.sim.guard_meter, 0.0)
+				and hud_m._enemy_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN
+				and is_equal_approx(hud_m._e_guard_bar.ratio, 0.0)
+				and hud_m._e_guard_bar.fill_color == UiThemeFactory.COL_DANGER
+			)
+			guard_colors_ok = p_high_ok and p_mid_ok and p_low_ok and e_high_ok and e_break_ok
+
+		var sub_prompts_ok: bool = false
+		if hud_m._player_fighter != null and hud_m._enemy_fighter != null and hud_m._p_sub_lbl != null and hud_m._e_sub_lbl != null:
+			var prev_dev_hud: String = InputPromptManager.current_device
+			hud_m._player_fighter.sub_cd_changed.emit(1.0)
+			hud_m._enemy_fighter.sub_cd_changed.emit(0.68)
+
+			InputPromptManager.current_device = "kbm"
+			var expected_kbm: String = InputPromptManager.glyph("SUBSTITUTION")
+			var kbm_ok: bool = hud_m._p_sub_lbl.text == "%s PRONTA" % expected_kbm and hud_m._e_sub_lbl.text == "%s 68%%" % expected_kbm
+
+			InputPromptManager.current_device = "ps"
+			var ps_ok: bool = hud_m._p_sub_lbl.text == "[○] PRONTA" and hud_m._e_sub_lbl.text == "[○] 68%"
+
+			InputPromptManager.current_device = "xbox"
+			var xb_ok: bool = hud_m._p_sub_lbl.text == "[B] PRONTA" and hud_m._e_sub_lbl.text == "[B] 68%"
+
+			InputPromptManager.current_device = "switch"
+			var sw_ok: bool = hud_m._p_sub_lbl.text == "[A] PRONTA" and hud_m._e_sub_lbl.text == "[A] 68%"
+
+			InputPromptManager.current_device = prev_dev_hud
+			sub_prompts_ok = kbm_ok and ps_ok and xb_ok and sw_ok
+
+		if hud_m._enemy_fighter != null and hud_m._enemy_fighter.weapon_actor != null and is_instance_valid(hud_m._enemy_fighter.weapon_actor) and not hud_m._enemy_fighter.weapon_actor.is_equipped():
+			hud_m._enemy_fighter.try_pickup_weapon(true)
+		hud_m.free()
+		_check(guard_bars_exist and guard_colors_ok, "TournamentMatch HUD: compact 6px guard bars, warning colors & blocked-hit Guard Break OK")
+		_check(sub_prompts_ok, "TournamentMatch HUD: dynamic substitution prompts across kbm/ps/xbox/switch OK")
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
 
@@ -4031,6 +4135,107 @@ func _ready() -> void:
 		GameState.slug_uid = ""
 		GameState.profile_registered = chk_prev_reg
 		GameState.agent_tag = chk_prev_tag
+
+	# === Controller Focus Patches & Joypad Remap Guard Checks ===
+	var sd_cls_ok: bool = (
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("Valve Software Steam Deck Controller") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("DualSense Wireless Controller") == InputManager.DEVICE_PS
+		and InputManager.classify_joypad_name("Nintendo Switch Pro Controller") == InputManager.DEVICE_SWITCH
+		and InputManager.classify_joypad_name("Generic USB Pad") == InputManager.DEVICE_GAMEPAD
+	)
+	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> xbox + PS/Switch/generic OK")
+
+	var ts_remap_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	var ts_remap_ok: bool = false
+	if ts_remap_ps != null:
+		var ts_remap_inst: Node = ts_remap_ps.instantiate()
+		add_child(ts_remap_inst)
+		ts_remap_inst.call("_open_settings_modal", "controls")
+		var hint_lbl: Label = ts_remap_inst.find_child("ControlsRemapHintLabel", true, false) as Label
+		var hint_ok: bool = (
+			hint_lbl != null
+			and hint_lbl.text.to_lower().contains("tastiera")
+			and hint_lbl.text.to_lower().contains("controller")
+		)
+		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_pc_attack_light", true, false) as Button
+		if rbtn_light != null:
+			rbtn_light.emit_signal("pressed")
+		var awaiting_before_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+		var joy_cancel_ev := InputEventJoypadButton.new()
+		joy_cancel_ev.button_index = JOY_BUTTON_B
+		joy_cancel_ev.pressed = true
+		ts_remap_inst.call("_input", joy_cancel_ev)
+		var awaiting_after_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+
+		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_gamepad_jump", true, false) as Button
+		if rbtn_jump != null:
+			rbtn_jump.emit_signal("pressed")
+		var esc_ev := InputEventKey.new()
+		esc_ev.physical_keycode = KEY_ESCAPE
+		esc_ev.keycode = KEY_ESCAPE
+		esc_ev.pressed = true
+		ts_remap_inst.call("_input", esc_ev)
+		var awaiting_after_esc: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+		await get_tree().process_frame
+		var focus_after_esc: Control = get_viewport().gui_get_focus_owner()
+		var focus_restored_ok: bool = (focus_after_esc != null and focus_after_esc.name == "RemapBtn_gamepad_jump")
+		ts_remap_ok = (
+			hint_ok
+			and awaiting_before_joy == "attack_light"
+			and awaiting_after_joy.is_empty()
+			and awaiting_after_esc.is_empty()
+			and focus_restored_ok
+		)
+		ts_remap_inst.free()
+	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, dual-column hint e ripristino focus RemapBtn OK")
+
+	var bf_focus_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
+	var bf_focus_ok: bool = false
+	if bf_focus_ps != null:
+		var bf_focus_node: Node = bf_focus_ps.instantiate()
+		add_child(bf_focus_node)
+		await get_tree().process_frame
+		var bf_focus_inst: TopSecretBunkerFile = bf_focus_node as TopSecretBunkerFile
+		if bf_focus_inst != null:
+			var cls_none_count: int = 0
+			var active_all_count: int = 0
+			var slot_map: Dictionary = bf_focus_inst.get("_slot_buttons") as Dictionary
+			for slot_d: Dictionary in TopSecretBunkerFile.ROSTER_SLOTS:
+				var sid: String = str(slot_d.get("id", ""))
+				var sb: Button = slot_map.get(sid, null) as Button
+				if sb == null:
+					continue
+				if bool(slot_d.get("classified", false)):
+					if sb.focus_mode == Control.FOCUS_NONE:
+						cls_none_count += 1
+				else:
+					if sb.focus_mode == Control.FOCUS_ALL:
+						active_all_count += 1
+			var sonny_btn: Button = slot_map.get("sonny_sawjer", null) as Button
+			var tab0_btn: Button = bf_focus_inst.find_child("DossierTab_0", true, false) as Button
+			var neighbor_right_ok: bool = (
+				sonny_btn != null and tab0_btn != null
+				and sonny_btn.get_node_or_null(sonny_btn.focus_neighbor_right) == tab0_btn
+			)
+			var neighbor_left_ok: bool = (
+				tab0_btn != null and slot_map.get("nastysean", null) != null
+				and tab0_btn.get_node_or_null(tab0_btn.focus_neighbor_left) == slot_map.get("nastysean", null)
+			)
+			var prev_last_joy: int = InputManager.last_joy_id
+			InputManager.last_joy_id = 2
+			var resolved_joy_id: int = int(bf_focus_inst.call("_get_active_joypad_id"))
+			InputManager.last_joy_id = prev_last_joy
+			bf_focus_ok = (
+				cls_none_count == 9
+				and active_all_count == 7
+				and neighbor_right_ok
+				and neighbor_left_ok
+				and resolved_joy_id == 2
+			)
+		bf_focus_node.free()
+	_check(bf_focus_ok, "TopSecretBunkerFile: 9 CLASSIFIED FOCUS_NONE, focus_neighbor_* griglia<->tab e InputManager.last_joy_id OK")
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

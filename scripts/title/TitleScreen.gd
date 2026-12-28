@@ -639,7 +639,13 @@ func _input(event: InputEvent) -> void:
 		var is_pad_cancel: bool = false
 		if event is InputEventJoypadButton:
 			var jb_chk := event as InputEventJoypadButton
-			if jb_chk.pressed and jb_chk.button_index == JOY_BUTTON_B:
+			if jb_chk.pressed and (
+				jb_chk.button_index == JOY_BUTTON_B
+				or (
+					_awaiting_remap_scope != InputManager.BINDING_SCOPE_GAMEPAD
+					and (jb_chk.button_index == JOY_BUTTON_BACK or jb_chk.button_index == JOY_BUTTON_START)
+				)
+			):
 				is_pad_cancel = true
 		if is_esc_key or is_ui_cancel or is_pad_cancel:
 			_cancel_remap_capture()
@@ -942,6 +948,12 @@ func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") 
 	if _active_modal_kind != "settings" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
 		_open_settings_modal(active_tab)
 		return
+	var target_focus_name: String = restore_focus_name
+	if target_focus_name.is_empty() and active_tab == _active_settings_tab:
+		var vp: Viewport = get_viewport()
+		var focused: Control = vp.gui_get_focus_owner() if vp != null else null
+		if focused != null and is_instance_valid(focused) and _modal_tab_content.is_ancestor_of(focused):
+			target_focus_name = str(focused.name)
 	_active_settings_tab = active_tab
 	_refresh_settings_tab_styles()
 	_clear_container_children(_modal_tab_content)
@@ -954,9 +966,9 @@ func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") 
 			_build_settings_controls_tab()
 		"accessibility":
 			_build_settings_accessibility_tab()
-	if not restore_focus_name.is_empty():
-		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, restore_focus_name)
-		if target_ctrl != null:
+	if not target_focus_name.is_empty():
+		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_focus_name)
+		if target_ctrl != null and is_instance_valid(target_ctrl):
 			UiFocusManager.grab_focus_deferred(target_ctrl)
 
 func _open_settings_modal(active_tab: String = "video") -> void:
@@ -1241,7 +1253,7 @@ func _build_settings_controls_tab() -> void:
 				break
 		hint.text = "ⓘ  In ascolto per %s (%s) — premi il nuovo input (ESC o Cerchio/B annulla)." % [awaiting_action_lbl, awaiting_scope_lbl]
 	else:
-		hint.text = "ⓘ  Seleziona una cella PC o Controller e premi il nuovo input (ESC o Cerchio/B annulla)."
+		hint.text = "ⓘ  Seleziona una cella Tastiera / Mouse o Controller e premi il nuovo input (ESC o Cerchio/B annulla)."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	UiThemeFactory.apply_label(hint)
@@ -1586,14 +1598,21 @@ func _refresh_album_tab_styles() -> void:
 			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.06, 0.16, 0.18, 0.96), 2, 12))
 			b.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 
-func _refresh_album_tab(active_tab: String) -> void:
+func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "album" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
 		_open_album_modal(active_tab)
 		return
+	var target_focus_name: String = restore_focus_name
+	var same_tab: bool = (active_tab == _active_album_tab)
+	if target_focus_name.is_empty() and same_tab:
+		var vp: Viewport = get_viewport()
+		var focused: Control = vp.gui_get_focus_owner() if vp != null else null
+		if focused != null and is_instance_valid(focused) and _modal_tab_content.is_ancestor_of(focused):
+			target_focus_name = str(focused.name)
 	_active_album_tab = active_tab
 	_refresh_album_tab_styles()
 	_clear_container_children(_modal_tab_content)
-	if _modal_scroll != null:
+	if _modal_scroll != null and not same_tab:
 		_modal_scroll.scroll_vertical = 0
 
 	var tab_root: VBoxContainer = _modal_tab_content
@@ -1696,6 +1715,10 @@ func _refresh_album_tab(active_tab: String) -> void:
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.text = "%s\nCaratteristica: %s" % [a["lore"], a["stage_feature"]]
 				vb.add_child(l)
+	if not target_focus_name.is_empty():
+		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_focus_name)
+		if target_ctrl != null and is_instance_valid(target_ctrl):
+			UiFocusManager.grab_focus_deferred(target_ctrl)
 
 func _open_album_modal(active_tab: String = "dossiers") -> void:
 	if _active_modal_kind == "album" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
