@@ -53,6 +53,7 @@ var _spring_tip: Node3D = null
 var _shake_offset: Node3D = null
 var _camera: Camera3D = null
 var _cut_camera: Camera3D = null
+var _fighter_light_rig: Node3D = null
 
 var _p1: FighterActor = null
 var _p2: FighterActor = null
@@ -142,6 +143,37 @@ func _ensure_rig() -> void:
 		_cut_camera.current = false
 		add_child(_cut_camera)
 
+	if _fighter_light_rig == null or not is_instance_valid(_fighter_light_rig):
+		_fighter_light_rig = Node3D.new()
+		_fighter_light_rig.name = "FighterLightRig"
+		_cam_spring.add_child(_fighter_light_rig)
+
+		var fill_pos := Vector3(-1.2, 2.2, 4.4)
+		var fill_light := SpotLight3D.new()
+		fill_light.name = "FighterFillLight"
+		fill_light.transform = Transform3D(
+			Basis.looking_at((Vector3.ZERO - fill_pos).normalized(), Vector3.UP), fill_pos
+		)
+		fill_light.light_color = Color("#dce8ff")
+		fill_light.light_energy = 0.95
+		fill_light.spot_range = 15.0
+		fill_light.spot_angle = 54.0
+		fill_light.spot_attenuation = 1.15
+		fill_light.shadow_enabled = false
+		_fighter_light_rig.add_child(fill_light)
+
+		var rim_pos := Vector3(0.4, 2.6, -4.2)
+		var rim_light := SpotLight3D.new()
+		rim_light.name = "FighterRimLight"
+		rim_light.transform = Transform3D(Basis.looking_at((Vector3.ZERO - rim_pos).normalized(), Vector3.UP), rim_pos)
+		rim_light.light_color = Color("#e8f2ff")
+		rim_light.light_energy = 1.45
+		rim_light.spot_range = 15.0
+		rim_light.spot_angle = 58.0
+		rim_light.spot_attenuation = 1.0
+		rim_light.shadow_enabled = false
+		_fighter_light_rig.add_child(rim_light)
+
 
 func get_pivot() -> Node3D:
 	return _cam_pivot
@@ -157,6 +189,10 @@ func get_camera() -> Camera3D:
 
 func get_cut_camera() -> Camera3D:
 	return _cut_camera
+
+
+func get_fighter_light_rig() -> Node3D:
+	return _fighter_light_rig
 
 
 func get_shake_strength() -> float:

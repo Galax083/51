@@ -514,6 +514,23 @@ func _build_15(cfg: Dictionary) -> FighterData:
 	)
 
 	fd.moves = mv_arr
+
+	var portrait_path: String = str(cfg.get("portrait_path", "res://assets/ui/portrait_%s.jpg" % fd.fighter_id))
+	var card_path: String = str(cfg.get("card_path", portrait_path))
+	var vs_bust_path: String = str(cfg.get("vs_bust_path", portrait_path))
+	if ResourceLoader.exists(portrait_path):
+		fd.portrait_texture = load(portrait_path) as Texture2D
+	if ResourceLoader.exists(card_path):
+		fd.card_texture = load(card_path) as Texture2D
+	if ResourceLoader.exists(vs_bust_path):
+		fd.vs_bust_texture = load(vs_bust_path) as Texture2D
+	var form_map: Dictionary = {}
+	var raw_forms: Dictionary = cfg.get("form_portraits", {})
+	for fk in raw_forms.keys():
+		var fp: String = str(raw_forms[fk])
+		if ResourceLoader.exists(fp):
+			form_map[fk] = load(fp) as Texture2D
+	fd.form_portraits = form_map
 	return fd
 
 
@@ -585,6 +602,11 @@ func _build_all_fighters() -> Array[FighterData]:
 						"11": "kick_high",
 						"12": "dash_knee",
 						"13": "grab_throw"
+					},
+					"portrait_path": "res://assets/ui/portrait_nastysean.jpg",
+					"form_portraits":
+					{
+						"nasty_katana_grip": "res://assets/ui/portrait_form_nasty_katana_grip.jpg",
 					},
 				}
 			)
@@ -658,6 +680,12 @@ func _build_all_fighters() -> Array[FighterData]:
 					},
 					"m11_opts": {"kind": "aoe", "reach": 3.8, "multi_hit": 2},
 					"m12_opts": {"kind": "pull", "pull_victim": true, "reach": 6.4, "dash": 4.0, "knock": -10.0},
+					"portrait_path": "res://assets/ui/portrait_sonny_sawjer.jpg",
+					"form_portraits":
+					{
+						"sonny_risveglio": "res://assets/ui/portrait_form_sonny_risveglio.jpg",
+						"sonny_final": "res://assets/ui/portrait_form_sonny_final.jpg",
+					},
 				}
 			)
 		)
@@ -727,6 +755,13 @@ func _build_all_fighters() -> Array[FighterData]:
 						"11": "overhead_slam",
 						"12": "sans_shoulder_ram",
 						"13": "grab_throw"
+					},
+					"portrait_path": "res://assets/ui/portrait_sansqlv.jpg",
+					"form_portraits":
+					{
+						"sansqlv_shadow_grip": "res://assets/ui/portrait_form_sansqlv_shadow_grip.jpg",
+						"sansqlv_katana_grip": "res://assets/ui/portrait_form_sansqlv_katana_grip.jpg",
+						"sansqlv_awakened": "res://assets/ui/portrait_sansqlv_awakened.jpg",
 					},
 				}
 			)
@@ -799,6 +834,7 @@ func _build_all_fighters() -> Array[FighterData]:
 						"13": "grab_throw"
 					},
 					"m11_opts": {"kind": "aoe", "reach": 4.0, "multi_hit": 2},
+					"portrait_path": "res://assets/ui/portrait_sansqlv_awakened.jpg",
 				}
 			)
 		)
@@ -872,6 +908,13 @@ func _build_all_fighters() -> Array[FighterData]:
 					"m11_opts":
 					{"kind": "projectile", "burst_count": 2, "reach": 16.0, "proj_speed": 24.0, "dash": 1.0},
 					"m12_opts": {"kind": "beam", "reach": 14.0, "dash": 0.0, "knock": 9.8},
+					"portrait_path": "res://assets/ui/portrait_aledez.jpg",
+					"form_portraits":
+					{
+						"aledez_shadow_grip": "res://assets/ui/portrait_form_aledez_shadow_grip.jpg",
+						"aledez_katana_grip": "res://assets/ui/portrait_form_aledez_katana_grip.jpg",
+						"aledez_demon": "res://assets/ui/portrait_form_aledez_demon.jpg",
+					},
 				}
 			)
 		)
@@ -943,6 +986,7 @@ func _build_all_fighters() -> Array[FighterData]:
 						"13": "spin_kick"
 					},
 					"m11_opts": {"kind": "aoe", "reach": 3.8, "multi_hit": 3},
+					"portrait_path": "res://assets/ui/portrait_dazz.jpg",
 				}
 			)
 		)
@@ -1015,6 +1059,11 @@ func _build_all_fighters() -> Array[FighterData]:
 					},
 					"m12_opts": {"kind": "pull", "pull_victim": true, "reach": 6.4, "dash": 3.5, "knock": -9.5},
 					"m13_opts": {"kind": "trap", "reach": 10.0, "trap_radius": 3.0, "dash": 0.0},
+					"portrait_path": "res://assets/ui/portrait_manuelito.jpg",
+					"form_portraits":
+					{
+						"manuelito_demon": "res://assets/ui/portrait_form_manuelito_demon.jpg",
+					},
 				}
 			)
 		)

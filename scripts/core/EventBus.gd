@@ -10,8 +10,6 @@ signal jankie_link_started(attacker_id: String, victim_id: String)
 signal substitution_triggered(actor_id: String, player_slot: int)
 signal match_finished(winner_id: String, loser_id: String, mode: String, p1_won: bool, p1_rounds: int, p2_rounds: int)
 signal trophy_unlocked(trophy_id: String)
-signal evidence_collected(evidence_id: String)
-signal input_device_changed(device_name: String)
 signal settings_applied(preset: String)
 signal gamepad_disconnected(device_id: int, player_slot: int)
 signal gamepad_reconnected(device_id: int, player_slot: int)
@@ -52,10 +50,6 @@ func get_recent_events(category_filter: String = "") -> Array[Dictionary]:
 		if str(item.get("category", "")) == category_filter:
 			filtered.append(item)
 	return filtered
-
-
-func clear_event_history() -> void:
-	_event_history.clear()
 
 
 func emit_move_landed(
@@ -121,16 +115,6 @@ func emit_match_finished(
 func emit_trophy_unlocked(trophy_id: String) -> void:
 	_push_event("progression", "trophy_unlocked", {"trophy_id": trophy_id})
 	trophy_unlocked.emit(trophy_id)
-
-
-func emit_evidence_collected(evidence_id: String) -> void:
-	_push_event("progression", "evidence_collected", {"evidence_id": evidence_id})
-	evidence_collected.emit(evidence_id)
-
-
-func emit_input_device_changed(device_name: String) -> void:
-	_push_event("system", "input_device_changed", {"device_name": device_name})
-	input_device_changed.emit(device_name)
 
 
 func emit_settings_applied(preset: String) -> void:

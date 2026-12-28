@@ -1,85 +1,84 @@
 {
-    "asset_id":  "manuelito",
-    "display_name":  "07 Manuelito El Cabron",
-    "asset_type":  "fighter",
-    "coord_system":  "Y-Up, -Z Forward",
-    "unit_scale":  "1 unit = 1 meter",
-    "normal_format":  "OpenGL +Y",
-    "orm_channels":  "R=AO, G=Roughness, B=Metallic",
-    "triangle_count":  15272,
-    "texture_resolution":  2048,
-    "flat_shading":  false,
-    "bounds_meters":  {
-                          "min":  [
-                                      -0.4346,
-                                      0,
-                                      -0.2864
-                                  ],
-                          "max":  [
-                                      0.4346,
-                                      1.8257,
-                                      0.2864
-                                  ],
-                          "size":  [
-                                       0.8692,
-                                       1.8257,
-                                       0.5728
-                                   ]
-                      },
-    "min_y":  0,
-    "sockets":  [
-                    {
-                        "name":  "Socket_Hand_R",
-                        "parent":  "Hand_R",
-                        "world_position":  [
-                                               0.3952,
-                                               0.8262,
-                                               -0.085
-                                           ]
-                    },
-                    {
-                        "name":  "Socket_Hand_L",
-                        "parent":  "Hand_L",
-                        "world_position":  [
-                                               -0.3952,
-                                               0.8262,
-                                               -0.085
-                                           ]
-                    },
-                    {
-                        "name":  "Socket_Back",
-                        "parent":  "Torso",
-                        "world_position":  [
-                                               0,
-                                               1.3126,
-                                               0.2
-                                           ]
-                    },
-                    {
-                        "name":  "Socket_Hip_R",
-                        "parent":  "Pelvis",
-                        "world_position":  [
-                                               0.242,
-                                               0.888,
-                                               0.02
-                                           ]
-                    },
-                    {
-                        "name":  "Socket_Hip_L",
-                        "parent":  "Pelvis",
-                        "world_position":  [
-                                               -0.242,
-                                               0.888,
-                                               0.02
-                                           ]
-                    }
-                ],
-    "markers":  [
-
-                ],
-    "generated_at":  "2026-12-27T02:28:51.965Z",
-    "colliderMode":  "none",
-    "single_skinned_mesh":  true,
-    "skin_count":  1,
-    "visual_approved":  false
+  "asset_id": "manuelito",
+  "display_name": "07 Manuelito El Cabron",
+  "asset_type": "fighter",
+  "coord_system": "Y-Up, -Z Forward",
+  "unit_scale": "1 unit = 1 meter",
+  "normal_format": "OpenGL +Y",
+  "orm_channels": "R=AO, G=Roughness, B=Metallic",
+  "triangle_count": 15272,
+  "texture_resolution": 2048,
+  "flat_shading": false,
+  "bounds_meters": {
+    "min": [
+      -0.4346,
+      0,
+      -0.2864
+    ],
+    "max": [
+      0.4346,
+      1.8257,
+      0.2864
+    ],
+    "size": [
+      0.8692,
+      1.8257,
+      0.5728
+    ]
+  },
+  "min_y": 0,
+  "sockets": [
+    {
+      "name": "Socket_Hand_R",
+      "parent": "Hand_R",
+      "world_position": [
+        0.3952,
+        0.8262,
+        -0.085
+      ]
+    },
+    {
+      "name": "Socket_Hand_L",
+      "parent": "Hand_L",
+      "world_position": [
+        -0.3952,
+        0.8262,
+        -0.085
+      ]
+    },
+    {
+      "name": "Socket_Back",
+      "parent": "Torso",
+      "world_position": [
+        0,
+        1.3126,
+        0.2
+      ]
+    },
+    {
+      "name": "Socket_Hip_R",
+      "parent": "Pelvis",
+      "world_position": [
+        0.242,
+        0.888,
+        0.02
+      ]
+    },
+    {
+      "name": "Socket_Hip_L",
+      "parent": "Pelvis",
+      "world_position": [
+        -0.242,
+        0.888,
+        0.02
+      ]
+    }
+  ],
+  "markers": [],
+  "generated_at": "2026-12-27T02:28:51.965Z",
+  "colliderMode": "none",
+  "single_skinned_mesh": true,
+  "skin_count": 1,
+  "visual_approved": true,
+  "source_pipeline": "free_bridge"
 }

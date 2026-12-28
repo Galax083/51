@@ -50,6 +50,7 @@ var _move_speed: float = 6.4
 var _jump_vel: float = 9.4
 var _bone_spikes_node: Node3D = null
 var _bone_spikes_timer: float = 0.0
+var _stride_phase: float = 0.0
 
 
 func _ready() -> void:
@@ -535,6 +536,9 @@ func _physics_process(delta: float) -> void:
 	_rig_container.scale = Vector3(sxz, sy, sxz)
 
 	if _active_rig:
+		var horiz_speed := Vector2(velocity.x, velocity.z).length()
+		if on_floor_now and horiz_speed > 0.05:
+			_stride_phase += (horiz_speed * delta / CharacterModelBuilder.DEFAULT_STRIDE_LENGTH) * TAU
 		var anim_state := "idle"
 		var prog := 0.5
 		if _attack_timer > 0.0:
@@ -542,6 +546,6 @@ func _physics_process(delta: float) -> void:
 			anim_state = _attack_anim_state
 		elif not on_floor_now:
 			anim_state = "jump"
-		elif Vector2(velocity.x, velocity.z).length() > 0.4:
+		elif horiz_speed > 0.4:
 			anim_state = "run"
-		CharacterModelBuilder.animate_rig(_active_rig, anim_state, _anim_time, _idle_style, prog, delta)
+		CharacterModelBuilder.animate_rig(_active_rig, anim_state, _anim_time, _idle_style, prog, delta, _stride_phase)

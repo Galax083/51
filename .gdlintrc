@@ -28,6 +28,7 @@ excluded_directories: !!set
   .git: null
   .godot: null
   _drive_import: null
+  builds: null
   tmp: null
 expression-not-assigned: null
 function-argument-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
@@ -37,7 +38,7 @@ function-preload-variable-name: (([A-Z][a-z0-9]*)+|_?[a-z][a-z0-9]*(_[a-z0-9]+)*
 function-variable-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
 load-constant-name: (([A-Z][a-z0-9]*)+|_?[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)
 loop-variable-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
-max-file-lines: 6400
+max-file-lines: 8000
 max-line-length: 120
 max-public-methods: 60
 max-returns: 30

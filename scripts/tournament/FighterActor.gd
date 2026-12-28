@@ -50,6 +50,17 @@ const GUARD_PASSIVE_REGEN_PER_SEC := 14.0
 const COMBO_WINDOW := 0.92
 const SUB_COOLDOWN := 4.0
 const SUB_INVULN_TIME := 0.40
+
+# Calibrated exponential damping lambdas matching exact 60 FPS decay rates: -60 * ln(1 - K / 60)
+const DAMP_LAMBDA_DASH := 4.677416  # K = 4.5
+const DAMP_LAMBDA_HITSTUN := 6.544369  # K = 6.2
+const DAMP_LAMBDA_AIR_DRAG := 9.167426  # K = 8.5
+const DAMP_LAMBDA_GROUNDED := 9.751135  # K = 9.0
+const DAMP_LAMBDA_MOVE_SLOW := 10.939293  # K = 10.0
+const DAMP_LAMBDA_IDLE_BRAKE := 13.388613  # K = 12.0
+const DAMP_LAMBDA_MOVE := 15.942186  # K = 14.0
+const DAMP_LAMBDA_FACING := 17.260924  # K = 15.0
+const GRAB_CHORD_WINDOW_FRAMES: int = 4
 const WEAPON_ACTOR_SCENE_PATH: String = "res://scenes/weapons/WeaponActor.tscn"
 const STANDARD_SOCKET_NAMES: Array[String] = [
 	"Socket_Hand_R",
@@ -58,6 +69,9 @@ const STANDARD_SOCKET_NAMES: Array[String] = [
 	"Socket_Hip_R",
 	"Socket_Hip_L",
 ]
+const P1_RING_COLOR := Color("#2f9bff")
+const P2_RING_COLOR := Color("#ff3b4e")
+const GROUND_RING_Y_OFFSET := 0.025
 const AI_DIFFICULTY_PROFILES: Dictionary = FighterUtilityAI.DIFFICULTY_PROFILES
 const AI_ARCHETYPE_WEIGHTS: Dictionary = FighterUtilityAI.ARCHETYPE_WEIGHTS
 
@@ -99,6 +113,7 @@ var weapon_actor: WeaponActor = null
 var is_disarmed: bool = false
 var ai_difficulty: String = "normal"
 var player_slot: int = 1
+var is_mirror_match: bool = false
 var control_scheme: String = "p1_default"
 var input_channel: PlayerInputChannel = null
 
@@ -134,6 +149,10 @@ var _custom_weapon_override_id: String = ""
 var _weapon_prev_attack_active: bool = false
 var _weapon_prev_attacking_state: bool = false
 var _pickup_e_was_down: bool = false
+var _chord_light_frames: int = 0
+var _chord_heavy_frames: int = 0
+var _chord_light_dir: String = InputManager.DIR_NEUTRAL
+var _chord_consumed_heavy: bool = false
 var _forms_list: Array[Dictionary] = []
 var _form_index: int = 0
 
@@ -146,11 +165,15 @@ var _last_relative_dir: String = "neutral"
 var _is_blocking: bool = false
 var _hit_flash: float = 0.0
 var _anim_time: float = 0.0
+var _stride_phase: float = 0.0
+var _last_anim_state: String = "idle"
 var _clash_cooldown: float = 0.0
 var _ai: FighterUtilityAI = FighterUtilityAI.new()
 var _ai_decision_timer: float = 0.30
 var _ai_action: String = "approach"
 var _ai_combo_queue: Array[String] = []
+var _ground_ring: MeshInstance3D = null
+var _ground_ring_mat: StandardMaterial3D = null
 var _damage_mult: float = 1.0
 var _combo_damage_accum: float = 0.0
 var _last_emitted_state: FighterSimulation.State = FighterSimulation.State.IDLE_MOVE
@@ -180,6 +203,19 @@ func configure_control(slot: int, scheme: String) -> void:
 	else:
 		input_channel = PlayerInputChannel.new()
 		input_channel.configure_from_scheme(player_slot, scheme)
+	_update_ground_ring_visual()
+	_apply_slot_and_mirror_visuals()
+
+
+func set_match_identity(slot: int, mirror_match: bool) -> void:
+	player_slot = clampi(slot, 1, 2)
+	is_mirror_match = mirror_match
+	_update_ground_ring_visual()
+	_apply_slot_and_mirror_visuals()
+
+
+func get_ground_ring() -> MeshInstance3D:
+	return _ground_ring
 
 
 func configure_arena_geometry(rect: Vector2, ceiling_zone: Dictionary) -> void:
@@ -232,11 +268,24 @@ func _sync_mirrors() -> void:
 		combat_state_changed.emit(FighterSimulation.state_to_string(sim.state))
 
 
-func setup(f_id: String, initial_form_id: String, ai_controlled: bool, arena_bounds: float) -> void:
+func setup(
+	f_id: String,
+	initial_form_id: String,
+	ai_controlled: bool,
+	arena_bounds: float,
+	slot: int = -1,
+	mirror_match: bool = false
+) -> void:
 	fighter_id = f_id
 	is_ai = ai_controlled
 	bounds_radius = arena_bounds
+	if slot >= 1:
+		player_slot = clampi(slot, 1, 2)
+	else:
+		player_slot = 2 if ai_controlled else 1
+	is_mirror_match = mirror_match
 	_apply_collision_layers()
+	_update_ground_ring_visual()
 
 	fighter_data = CombatDatabase.get_fighter_data(fighter_id)
 	sim.configure(fighter_data, extra_modifiers)
@@ -354,6 +403,53 @@ func _ready() -> void:
 	_grab_socket.position = Vector3(0.0, 0.0, -1.05)
 	_rig_mount.add_child(_grab_socket)
 
+	_ensure_ground_ring()
+	_update_ground_ring_visual()
+
+
+func _ensure_ground_ring() -> void:
+	if _ground_ring != null and is_instance_valid(_ground_ring):
+		return
+	_ground_ring = MeshInstance3D.new()
+	_ground_ring.name = "GroundSlotRing"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.48
+	torus.outer_radius = 0.56
+	torus.rings = 32
+	torus.ring_segments = 12
+	_ground_ring.mesh = torus
+	_ground_ring.scale = Vector3(1.0, 0.12, 1.0)
+	_ground_ring.position = Vector3(0.0, GROUND_RING_Y_OFFSET, 0.0)
+	_ground_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ground_ring_mat = StandardMaterial3D.new()
+	_ground_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ground_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ground_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ground_ring_mat.no_depth_test = false
+	_ground_ring.material_override = _ground_ring_mat
+	add_child(_ground_ring)
+
+
+func _update_ground_ring_visual() -> void:
+	if _ground_ring == null or not is_instance_valid(_ground_ring):
+		return
+	var base_col: Color = P1_RING_COLOR if player_slot == 1 else P2_RING_COLOR
+	if _ground_ring_mat != null:
+		_ground_ring_mat.albedo_color = Color(base_col.r * 1.2, base_col.g * 1.2, base_col.b * 1.2, 0.84)
+	_ground_ring.set_meta("slot_color", base_col)
+	_ground_ring.set_meta("player_slot", player_slot)
+
+
+func _sync_ground_ring_height() -> void:
+	if _ground_ring != null and is_instance_valid(_ground_ring):
+		_ground_ring.position.y = GROUND_RING_Y_OFFSET - maxf(0.0, global_position.y)
+
+
+func _apply_slot_and_mirror_visuals() -> void:
+	if _rig == null or not is_instance_valid(_rig):
+		return
+	CharacterModelBuilder.apply_slot_identity_visuals(_rig, player_slot, is_mirror_match)
+
 
 func _exit_tree() -> void:
 	if weapon_actor != null and is_instance_valid(weapon_actor):
@@ -383,6 +479,8 @@ func _rebuild_rig() -> void:
 	_built_fighter_id = fighter_id
 	_built_form_id = active_form_id
 	_rig_dirty = false
+	_apply_slot_and_mirror_visuals()
+	_update_ground_ring_visual()
 	_weapon_hitbox = CharacterModelBuilder.attach_weapon_hitbox(_rig, is_ai)
 	_ensure_standard_sockets()
 	if saved_weapon != null and is_instance_valid(saved_weapon):
@@ -787,6 +885,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_combo_damage_accum = 0.0
 	_clash_cooldown = 0.0
 	_last_relative_dir = InputManager.DIR_NEUTRAL
+	_reset_grab_chord_buffer()
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
 	_ai_combo_queue.clear()
@@ -798,6 +897,8 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_anim_override = ""
 	_active_move = {}
 	_hit_flash = 0.0
+	_stride_phase = 0.0
+	_last_anim_state = "idle"
 	active_statuses.clear()
 	if _can_reuse_rig():
 		_reset_rig_in_place()
@@ -1045,6 +1146,10 @@ func _resolve_move_by_id(mid: String) -> MoveData:
 	return md
 
 
+func _process(_delta: float) -> void:
+	_sync_ground_ring_height()
+
+
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	if _hit_flash > 0.0:
@@ -1077,6 +1182,9 @@ func _physics_process(delta: float) -> void:
 		if sim.combo_window_timer <= 0.0:
 			sim.combo_seq.clear()
 			combo_sequence_changed.emit("")
+
+	if not is_ai and match_active:
+		_tick_grab_chord_buffer()
 
 	# Hold heavy detection (RMB / △ tenuto per Guard Break)
 	var active_human_ctrl: bool = (not is_ai and not training_input_suspended) or (is_ai and training_recording_input)
@@ -1136,8 +1244,8 @@ func _physics_process(delta: float) -> void:
 	if sim.state == FighterSimulation.State.KO or sim.state == FighterSimulation.State.VICTORY:
 		if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 			_weapon_hitbox.monitoring = false
-		velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
-		velocity.z = lerpf(velocity.z, 0.0, 10.0 * delta)
+		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
+		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
 		move_and_slide()
 		CharacterModelBuilder.animate_rig(_rig, _state, _anim_time, idle_style, 0.5, delta)
 		return
@@ -1163,8 +1271,8 @@ func _physics_process(delta: float) -> void:
 
 	# Stato Grounded / Wakeup con i-frames
 	if sim.state == FighterSimulation.State.GROUNDED_WAKEUP:
-		velocity.x = lerpf(velocity.x, 0.0, 9.0 * delta)
-		velocity.z = lerpf(velocity.z, 0.0, 9.0 * delta)
+		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_GROUNDED, delta)
+		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_GROUNDED, delta)
 		if sim.grounded_timer > 0.0:
 			sim.grounded_timer -= delta
 			_anim_override = "grounded"
@@ -1278,7 +1386,7 @@ func _physics_process(delta: float) -> void:
 		to_opp.y = 0.0
 		if to_opp.length_squared() > 0.01 and sim.state != FighterSimulation.State.GUARD_BROKEN:
 			var target_yaw := atan2(-to_opp.x, -to_opp.z)
-			_rig_mount.rotation.y = lerp_angle(_rig_mount.rotation.y, target_yaw, minf(1.0, 15.0 * delta))
+			_rig_mount.rotation.y = ExpDamp.damp_angle(_rig_mount.rotation.y, target_yaw, DAMP_LAMBDA_FACING, delta)
 
 		var is_playback_active: bool = (
 			is_ai
@@ -1316,8 +1424,8 @@ func _physics_process(delta: float) -> void:
 						sim.state = FighterSimulation.State.IDLE_MOVE
 						_anim_override = ""
 						_sync_mirrors()
-					velocity.x = lerpf(velocity.x, 0.0, 14.0 * delta)
-					velocity.z = lerpf(velocity.z, 0.0, 14.0 * delta)
+					velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE, delta)
+					velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE, delta)
 					_state = "idle"
 				else:
 					_process_player_input(delta)
@@ -1326,33 +1434,64 @@ func _physics_process(delta: float) -> void:
 				var rec_rel: int = TrainingDummyRecorder.encode_rel_dir(_last_relative_dir)
 				training_recorder.push_frame(0.0, 0.0, rec_rel, _pending_record_buttons)
 				_pending_record_buttons = 0
-			var drag := (
-				4.5
+			var drag_lambda := (
+				DAMP_LAMBDA_DASH
 				if sim.state == FighterSimulation.State.DASH
-				else (6.2 if sim.state == FighterSimulation.State.HITSTUN else 8.5)
+				else (DAMP_LAMBDA_HITSTUN if sim.state == FighterSimulation.State.HITSTUN else DAMP_LAMBDA_AIR_DRAG)
 			)
 			if sim.state != FighterSimulation.State.ATTACKING:
-				velocity.x = lerpf(velocity.x, 0.0, drag * delta)
-				velocity.z = lerpf(velocity.z, 0.0, drag * delta)
+				velocity.x = ExpDamp.damp_float(velocity.x, 0.0, drag_lambda, delta)
+				velocity.z = ExpDamp.damp_float(velocity.z, 0.0, drag_lambda, delta)
 	else:
-		velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
-		velocity.z = lerpf(velocity.z, 0.0, 10.0 * delta)
+		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
+		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
 
 	StepAssistHelper.apply(self)
 	move_and_slide()
 	_apply_arena_bounds_and_ceiling()
+	_sync_ground_ring_height()
 
+	var horiz_vel := Vector3(velocity.x, 0.0, velocity.z)
+	var horiz_speed := horiz_vel.length()
 	var anim := _anim_override if not _anim_override.is_empty() else _state
 	var move_prog := 0.5
 	if sim.state == FighterSimulation.State.ATTACKING:
 		move_prog = clampf(sim.move_elapsed / maxf(0.05, sim.move_duration), 0.0, 1.0)
 	elif sim.heavy_held and sim.heavy_hold_time >= 0.10 and sim.state == FighterSimulation.State.IDLE_MOVE:
 		anim = "charge_heavy"
-	elif anim == "idle" and not is_on_floor():
+	elif (anim == "idle" or anim == "run") and not is_on_floor():
 		anim = "jump"
-	elif anim == "idle" and Vector2(velocity.x, velocity.z).length() > 0.45:
-		anim = "run"
-	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta)
+	elif anim == "idle" or anim == "run":
+		if horiz_speed > 0.45:
+			anim = _select_locomotion_anim(horiz_vel)
+		else:
+			anim = "idle"
+	if (
+		horiz_speed > 0.05
+		and (is_on_floor() or anim == "run" or anim == "walk_back" or anim == "strafe_l" or anim == "strafe_r")
+	):
+		_stride_phase += (horiz_speed * delta / CharacterModelBuilder.DEFAULT_STRIDE_LENGTH) * TAU
+	_last_anim_state = anim
+	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta, _stride_phase)
+
+
+func _select_locomotion_anim(vel_xz: Vector3) -> String:
+	var ref_basis: Basis = (
+		_rig_mount.global_transform.basis
+		if (_rig_mount != null and is_instance_valid(_rig_mount))
+		else global_transform.basis
+	)
+	var rig_fwd := -ref_basis.z
+	rig_fwd.y = 0.0
+	rig_fwd = rig_fwd.normalized() if rig_fwd.length_squared() > 0.0001 else Vector3.FORWARD
+	var rig_right := ref_basis.x
+	rig_right.y = 0.0
+	rig_right = rig_right.normalized() if rig_right.length_squared() > 0.0001 else Vector3.RIGHT
+	var fwd_dot := vel_xz.dot(rig_fwd)
+	var right_dot := vel_xz.dot(rig_right)
+	if absf(fwd_dot) >= absf(right_dot):
+		return "run" if fwd_dot >= 0.0 else "walk_back"
+	return "strafe_r" if right_dot >= 0.0 else "strafe_l"
 
 
 func _execute_buffered(buf: Dictionary) -> void:
@@ -1481,8 +1620,8 @@ func _process_player_input(delta: float) -> void:
 		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
 		_sync_mirrors()
-		velocity.x = lerpf(velocity.x, 0.0, 14.0 * delta)
-		velocity.z = lerpf(velocity.z, 0.0, 14.0 * delta)
+		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE, delta)
+		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE, delta)
 		return
 	if sim.state == FighterSimulation.State.BLOCKING:
 		sim.state = FighterSimulation.State.IDLE_MOVE
@@ -1547,8 +1686,8 @@ func _process_player_input(delta: float) -> void:
 		)
 
 	var spd := _effective_speed()
-	velocity.x = lerpf(velocity.x, wish.x * spd, 14.0 * delta)
-	velocity.z = lerpf(velocity.z, wish.z * spd, 14.0 * delta)
+	velocity.x = ExpDamp.damp_float(velocity.x, wish.x * spd, DAMP_LAMBDA_MOVE, delta)
+	velocity.z = ExpDamp.damp_float(velocity.z, wish.z * spd, DAMP_LAMBDA_MOVE, delta)
 	_state = "run" if wish.length() > 0.1 else "idle"
 
 
@@ -1604,8 +1743,8 @@ func _process_playback_movement(delta: float) -> void:
 		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
 		_sync_mirrors()
-		velocity.x = lerpf(velocity.x, 0.0, 14.0 * delta)
-		velocity.z = lerpf(velocity.z, 0.0, 14.0 * delta)
+		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE, delta)
+		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE, delta)
 		return
 	if sim.state == FighterSimulation.State.BLOCKING:
 		sim.state = FighterSimulation.State.IDLE_MOVE
@@ -1627,8 +1766,8 @@ func _process_playback_movement(delta: float) -> void:
 		return
 
 	var spd: float = _effective_speed()
-	velocity.x = lerpf(velocity.x, wish.x * spd, 14.0 * delta)
-	velocity.z = lerpf(velocity.z, wish.z * spd, 14.0 * delta)
+	velocity.x = ExpDamp.damp_float(velocity.x, wish.x * spd, DAMP_LAMBDA_MOVE, delta)
+	velocity.z = ExpDamp.damp_float(velocity.z, wish.z * spd, DAMP_LAMBDA_MOVE, delta)
 	_state = "run" if wish.length() > 0.1 else "idle"
 
 
@@ -1683,6 +1822,7 @@ func perform_substitution() -> bool:
 	if _grabbed_by != null and is_instance_valid(_grabbed_by):
 		_grabbed_by._release_grab(false)
 	_release_grab(false)
+	_reset_grab_chord_buffer()
 	sim.sub_cd = sim.get_sub_cooldown(base_sub_cooldown)
 	sim.invuln_timer = SUB_INVULN_TIME
 	sim.state = FighterSimulation.State.SUBSTITUTION
@@ -1711,12 +1851,58 @@ func perform_substitution() -> bool:
 		velocity = Vector3.ZERO
 	_sync_mirrors()
 	sub_cd_changed.emit(0.0)
-	combo_sequence_changed.emit("SOSTITUZIONE (L1)!")
+	var sub_banner := "SOSTITUZIONE!"
+	if not is_ai and has_node("/root/InputManager"):
+		sub_banner = str(
+			get_node("/root/InputManager").call(
+				"format_tokens_for_channel", "SOSTITUZIONE {SUBSTITUTION}!", _get_input_channel(), true
+			)
+		)
+	combo_sequence_changed.emit(sub_banner)
 	AudioManager.play_sfx("switch")
 	substitution_triggered.emit(self)
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_substitution_triggered(fighter_id, player_slot)
 	return true
+
+
+func _reset_grab_chord_buffer() -> void:
+	_chord_light_frames = 0
+	_chord_heavy_frames = 0
+	_chord_consumed_heavy = false
+
+
+func _flush_buffered_light() -> void:
+	if is_ai and training_recording_input:
+		_pending_record_buttons |= TrainingDummyRecorder.BTN_LIGHT
+	if _can_accept_attack():
+		perform_light(_chord_light_dir)
+	else:
+		sim.queue_input("light", _chord_light_dir)
+
+
+func _tick_grab_chord_buffer() -> void:
+	if _chord_heavy_frames > 0:
+		_chord_heavy_frames -= 1
+	if _chord_light_frames > 0:
+		_chord_light_frames -= 1
+		if _chord_light_frames == 0:
+			_flush_buffered_light()
+
+
+func _trigger_chord_grab() -> void:
+	_chord_light_frames = 0
+	_chord_heavy_frames = 0
+	sim.heavy_held = false
+	sim.heavy_hold_time = 0.0
+	sim.heavy_charge_triggered = false
+	_chord_consumed_heavy = true
+	if is_ai and training_recording_input:
+		_pending_record_buttons |= TrainingDummyRecorder.BTN_GRAB
+	if _can_accept_attack():
+		perform_grab()
+	else:
+		sim.queue_input("grab", _last_relative_dir)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1737,19 +1923,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		perform_substitution()
 		return
 	if ch.is_event_light_pressed(event):
-		if is_rec:
-			_pending_record_buttons |= TrainingDummyRecorder.BTN_LIGHT
-		if _can_accept_attack():
-			perform_light(_last_relative_dir)
-		else:
-			sim.queue_input("light", _last_relative_dir)
+		if _chord_heavy_frames > 0:
+			_trigger_chord_grab()
+			return
+		if _chord_light_frames > 0:
+			_flush_buffered_light()
+		_chord_light_frames = GRAB_CHORD_WINDOW_FRAMES
+		_chord_light_dir = _last_relative_dir
 		return
 	if ch.is_event_heavy_pressed(event):
+		_chord_consumed_heavy = false
+		if _chord_light_frames > 0:
+			_trigger_chord_grab()
+			return
 		sim.heavy_held = true
 		sim.heavy_hold_time = 0.0
 		sim.heavy_charge_triggered = false
+		_chord_heavy_frames = GRAB_CHORD_WINDOW_FRAMES
 		return
 	if ch.is_event_heavy_released(event):
+		_chord_heavy_frames = 0
+		if _chord_consumed_heavy:
+			_chord_consumed_heavy = false
+			return
 		if sim.heavy_held and not sim.heavy_charge_triggered:
 			if is_rec:
 				_pending_record_buttons |= TrainingDummyRecorder.BTN_HEAVY
@@ -1778,8 +1974,8 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 				sim.state = FighterSimulation.State.IDLE_MOVE
 				_anim_override = ""
 				_sync_mirrors()
-			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
-			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
+			velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
 			_state = "idle"
 			return
 		if training_dummy_mode == "block":
@@ -1793,12 +1989,12 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 				sim.state = FighterSimulation.State.BLOCKING
 				_anim_override = "block"
 				_sync_mirrors()
-			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
-			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
+			velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
 			return
 		if training_dummy_mode == "guard_after_first":
-			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
-			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
+			velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
 			if _guard_after_first_armed:
 				if (
 					sim.state != FighterSimulation.State.GUARD_BROKEN
@@ -1836,13 +2032,13 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 				sim.state = FighterSimulation.State.IDLE_MOVE
 				_anim_override = ""
 				_sync_mirrors()
-			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
-			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
+			velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
 			_state = "idle"
 			return
 		if training_dummy_mode == "counter":
-			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
-			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
+			velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
 			_state = "idle"
 			if _counter_pending and _can_accept_attack():
 				_counter_delay -= delta
@@ -1892,8 +2088,8 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
 		_sync_mirrors()
-		velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
-		velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
+		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_IDLE_BRAKE, delta)
 		return
 	if sim.state == FighterSimulation.State.BLOCKING:
 		sim.state = FighterSimulation.State.IDLE_MOVE
@@ -1939,8 +2135,8 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 	elif _ai_action == "strafe" and dist > 0.1:
 		dir = Vector3(-to_opp.z, 0.0, to_opp.x).normalized() * (1.0 if sin(_anim_time * 1.4) >= 0.0 else -1.0)
 	var spd := _effective_speed() * 0.84
-	velocity.x = lerpf(velocity.x, dir.x * spd, 10.0 * delta)
-	velocity.z = lerpf(velocity.z, dir.z * spd, 10.0 * delta)
+	velocity.x = ExpDamp.damp_float(velocity.x, dir.x * spd, DAMP_LAMBDA_MOVE_SLOW, delta)
+	velocity.z = ExpDamp.damp_float(velocity.z, dir.z * spd, DAMP_LAMBDA_MOVE_SLOW, delta)
 	_state = "run" if dir.length() > 0.1 else "idle"
 
 
@@ -2099,6 +2295,7 @@ func perform_button(btn: String) -> Dictionary:
 
 
 func perform_grab() -> Dictionary:
+	_reset_grab_chord_buffer()
 	var gdict: Dictionary = moveset.get("grab", {})
 	var md := MoveData.from_dict(gdict) if not gdict.is_empty() else MoveData.new()
 	md.move_id = "grab_base"

@@ -177,9 +177,7 @@ var save_recovery_pending: bool = false
 var pending_save_recovery: Dictionary = {}
 var last_quarantined_files: Array[String] = []
 var last_recovery_context: Dictionary = {}
-var _pending_recovery_uid: String = ""
-var _pending_recovery_is_legacy: bool = false
-var _pending_failed_profile_args: Dictionary = {}
+
 var _qa_sandbox: bool = false
 var _progress_dirty: bool = false
 var _combat_active: bool = false
@@ -187,6 +185,9 @@ var _dirty_flush_timer: Timer = null
 var _save_io_mutex: Mutex = Mutex.new()
 var _pending_save_task_id: int = -1
 var _progress_disk_writes: int = 0
+var _pending_recovery_uid: String = ""
+var _pending_recovery_is_legacy: bool = false
+var _pending_failed_profile_args: Dictionary = {}
 
 
 func _p_settings() -> String:
@@ -297,8 +298,6 @@ func _connect_event_bus() -> void:
 		EventBus.substitution_triggered.connect(_on_eventbus_substitution_triggered)
 	if not EventBus.match_finished.is_connected(_on_eventbus_match_finished):
 		EventBus.match_finished.connect(_on_eventbus_match_finished)
-	if not EventBus.evidence_collected.is_connected(_on_eventbus_evidence_collected):
-		EventBus.evidence_collected.connect(_on_eventbus_evidence_collected)
 
 
 func _on_eventbus_jankie_link_started(_attacker_id: String, _victim_id: String) -> void:
@@ -325,10 +324,6 @@ func _on_eventbus_match_finished(
 	mark_progress_dirty()
 	flush_progress_if_dirty(true)
 	profile_changed.emit()
-
-
-func _on_eventbus_evidence_collected(evidence_id: String) -> void:
-	record_evidence(evidence_id)
 
 
 func _utc_now_iso() -> String:
@@ -1921,15 +1916,6 @@ func get_total_trials_completed_count() -> int:
 		if existing is Array:
 			total += (existing as Array).size()
 	return total
-
-
-func record_evidence(evidence_id: String) -> void:
-	if evidence_id.is_empty():
-		return
-	if not evidence_collected.has(evidence_id):
-		evidence_collected.append(evidence_id)
-		save_progress()
-		profile_changed.emit()
 
 
 func get_primary_fighter() -> String:

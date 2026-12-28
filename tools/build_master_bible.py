@@ -636,12 +636,12 @@ def _parse_delta_queue(text: str | None) -> dict[str, Any]:
         def _get_col(
             name: str,
             fallback: str = "",
-            current_col_map: dict[str, int] = col_map,
-            current_cells: list[str] = cells,
+            _col_map: dict[str, int] = col_map,
+            _cells: list[str] = cells,
         ) -> str:
-            idx = current_col_map.get(name)
-            if idx is not None and idx < len(current_cells):
-                return _clean_md_cell(current_cells[idx])
+            idx = _col_map.get(name) if _col_map is not None else None
+            if idx is not None and idx < len(_cells):
+                return _clean_md_cell(_cells[idx])
             return fallback
 
         delta_val = _get_col("delta")

@@ -753,7 +753,7 @@ func show_help() -> void:
 		else (
 			"• {MOVE}: Movimento\n"
 			+ "• {JUMP}: Salto\n"
-			+ "• [1-4] / {SWITCH_NEXT}: Cambia Slaughter-boy (Tag-Switch)\n"
+			+ "• {SWITCH_TAG}: Cambia Slaughter-boy (Tag-Switch)\n"
 			+ "• {LIGHT}: Attacco Leggero / Abilità (catena combo 1-2-3)\n"
 			+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
 			+ "• {DASH}: Scatto rapido\n"
@@ -824,8 +824,8 @@ func show_karma_choice() -> void:
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.text = (
-		"Sei arrivato fuori dal Bunker Slug. Davanti a te la sagoma monumentale della SlaughterHouse. "
-		+ "Come rispondi al segnale?"
+		"Sei arrivato fuori dal Bunker Slug. Davanti a te la sagoma monumentale "
+		+ "della SlaughterHouse. Come rispondi al segnale?"
 	)
 	_overlay_body.add_child(intro)
 	for choice in GameDatabase.KARMA_CHOICES:

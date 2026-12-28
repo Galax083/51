@@ -52,14 +52,6 @@ const FONT_HEADING: int = 18
 const FONT_TITLE: int = 22
 const HUD_MAX_TEXT_SCALE: float = 1.5
 const MAX_TEXT_SCALE: float = 2.0
-const FIGHTER_PORTRAIT_PATHS: Dictionary = {
-	"nastysean": "res://assets/ui/portrait_nastysean.jpg",
-	"sansqlv": "res://assets/ui/portrait_sansqlv.jpg",
-	"sansqlv_awakened": "res://assets/ui/portrait_sansqlv.jpg",
-	"aledez": "res://assets/ui/card_aledez.jpg",
-	"manuelito": "res://assets/ui/card_manuelito.jpg",
-	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
-}
 
 
 static func get_text_scale(max_scale: float = MAX_TEXT_SCALE) -> float:
@@ -575,7 +567,25 @@ static func attach_glass_blur_backdrop(
 	return rect
 
 
-static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54)) -> PanelContainer:
+static func _resolve_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
+	var fd: FighterData = CombatDatabase.get_fighter_data(fighter_id)
+	if fd != null:
+		var tex: Texture2D = fd.get_portrait_for_form(form_id)
+		if tex != null:
+			return tex
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var gdb := (ml as SceneTree).root.get_node_or_null("GameDatabase")
+		if gdb != null and gdb.has_method("get_portrait_texture"):
+			var fallback_tex: Variant = gdb.call("get_portrait_texture", fighter_id, form_id)
+			if fallback_tex is Texture2D:
+				return fallback_tex as Texture2D
+	return null
+
+
+static func make_portrait_badge(
+	fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54), form_id: String = ""
+) -> PanelContainer:
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = sz
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -591,10 +601,11 @@ static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 =
 	sb.anti_aliasing = true
 	frame.add_theme_stylebox_override("panel", sb)
 
-	var tex_path := str(FIGHTER_PORTRAIT_PATHS.get(fighter_id, ""))
-	if not tex_path.is_empty() and ResourceLoader.exists(tex_path):
+	var portrait_tex: Texture2D = _resolve_portrait_texture(fighter_id, form_id)
+	if portrait_tex != null:
 		var tr := TextureRect.new()
-		tr.texture = load(tex_path)
+		tr.texture = portrait_tex
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tr.custom_minimum_size = sz - Vector2(4, 4)

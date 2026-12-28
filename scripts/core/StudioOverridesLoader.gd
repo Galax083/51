@@ -30,6 +30,8 @@ static func load_json_safe(res_path: String) -> Dictionary:
 		return {}
 	var text: String = file.get_as_text()
 	file.close()
+	while text.begins_with("\ufeff"):
+		text = text.substr(1)
 	if text.strip_edges().is_empty():
 		return {}
 	var json: JSON = JSON.new()

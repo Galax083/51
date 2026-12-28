@@ -1,11 +1,21 @@
 [tool.ruff]
 target-version = "py310"
 line-length = 120
-include = ["tools/**/*.py"]
+exclude = [
+    ".git",
+    ".godot",
+    "_drive_import",
+    "__pycache__",
+    "builds",
+    "tmp",
+]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP"]
 ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["E402"]
 
 [tool.ruff.format]
 quote-style = "double"
