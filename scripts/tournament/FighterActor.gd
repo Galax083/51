@@ -12,6 +12,7 @@ signal hp_changed(hp: float, max_hp: float)
 signal sp_changed(sp: float, max_sp: float)
 signal jp_changed(jp: float, max_jp: float)
 signal fp_changed(fp: float, max_fp: float)
+signal guard_changed(guard: float, max_guard: float)
 signal sub_cd_changed(ratio: float)
 signal combat_state_changed(state_name: String)
 signal guard_broken(victim: FighterActor)
@@ -36,6 +37,8 @@ const MAX_HP := 1000.0
 const MAX_SP := 100.0
 const MAX_JP := 100.0
 const MAX_FP := 100.0
+const MAX_GUARD := 100.0
+const GUARD_PASSIVE_REGEN_PER_SEC := 14.0
 const COMBO_WINDOW := 0.92
 const SUB_COOLDOWN := 4.0
 const SUB_INVULN_TIME := 0.40
@@ -142,10 +145,27 @@ var _damage_mult: float = 1.0
 var _combo_damage_accum: float = 0.0
 var _last_emitted_state: FighterSimulation.State = FighterSimulation.State.IDLE_MOVE
 
-# Training Room (v1.6)
+# Training Room (v1.6 / Free Training Suite)
 var training_mode: bool = false
-var training_dummy_mode: String = "cpu" # stand | block | counter | cpu
-var training_auto_regen: bool = false
+var training_dummy_mode: String = "cpu" # stand | block | guard_after_first | counter | record_playback | cpu
+var training_auto_regen: bool = false:
+	set(val):
+		training_auto_regen = val
+		training_regen_hp = val
+		training_regen_sp = val
+		training_regen_jp = val
+		training_regen_sub = val
+var training_regen_hp: bool = true
+var training_regen_sp: bool = true
+var training_regen_jp: bool = true
+var training_regen_sub: bool = true
+var training_input_suspended: bool = false
+var training_recording_input: bool = false
+var training_remote_channel: PlayerInputChannel = null
+var training_recorder: TrainingDummyRecorder = null
+var _pending_record_buttons: int = 0
+var _guard_after_first_armed: bool = false
+var _guard_after_first_idle_timer: float = 0.0
 var _counter_pending: bool = false
 var _counter_delay: float = 0.0
 var _training_idle_regen_timer: float = 0.0
@@ -492,17 +512,25 @@ func get_weapon_debug_state() -> Dictionary:
 	return dbg
 
 func set_training_dummy_mode(mode: String) -> void:
-	var norm := mode.to_lower()
-	if not ["stand", "block", "counter", "cpu"].has(norm):
+	var norm: String = mode.to_lower()
+	if not ["stand", "block", "guard_after_first", "counter", "record_playback", "cpu"].has(norm):
 		norm = "cpu"
 	training_dummy_mode = norm
 	_ai_combo_queue.clear()
 	_counter_pending = false
 	_counter_delay = 0.0
+	_guard_after_first_armed = false
+	_guard_after_first_idle_timer = 0.0
 	if norm != "block" and sim.state == FighterSimulation.State.BLOCKING:
 		sim.state = FighterSimulation.State.IDLE_MOVE
 		_anim_override = ""
 		_sync_mirrors()
+
+func set_training_resource_refills(hp_on: bool, sp_on: bool, jp_on: bool, sub_on: bool) -> void:
+	training_regen_hp = hp_on
+	training_regen_sp = sp_on
+	training_regen_jp = jp_on
+	training_regen_sub = sub_on
 
 func set_debug_boxes_visible(enabled: bool) -> void:
 	_debug_boxes_visible = enabled
@@ -638,6 +666,11 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
 	_ai_combo_queue.clear()
+	_counter_pending = false
+	_counter_delay = 0.0
+	_guard_after_first_armed = false
+	_guard_after_first_idle_timer = 0.0
+	_pending_record_buttons = 0
 	_anim_override = ""
 	_active_move = {}
 	_hit_flash = 0.0
@@ -663,6 +696,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	sp_changed.emit(sim.sp, sim.max_sp)
 	jp_changed.emit(sim.jp, sim.max_jp)
 	fp_changed.emit(sim.fp, sim.max_fp)
+	guard_changed.emit(sim.guard_meter, MAX_GUARD)
 	sub_cd_changed.emit(1.0)
 	combo_sequence_changed.emit("")
 	statuses_changed.emit(get_active_status_list())
@@ -705,11 +739,18 @@ func apply_status(status_id: String) -> void:
 	_update_status_visuals()
 	statuses_changed.emit(get_active_status_list())
 
+func _set_guard_meter(val: float, force_emit: bool = false) -> void:
+	var clamped := clampf(val, 0.0, MAX_GUARD)
+	if force_emit or not is_equal_approx(sim.guard_meter, clamped):
+		sim.guard_meter = clamped
+		guard_changed.emit(sim.guard_meter, MAX_GUARD)
+
 func _enter_guard_broken() -> void:
 	sim.state = FighterSimulation.State.GUARD_BROKEN
 	sim.state_timer = FighterSimulation.GUARD_BREAK_STUN
 	_anim_override = "guard_broken"
 	_is_blocking = false
+	_set_guard_meter(0.0, true)
 	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		drop_weapon("guard_break")
 	_sync_mirrors()
@@ -896,32 +937,42 @@ func _physics_process(delta: float) -> void:
 			combo_sequence_changed.emit("")
 
 	# Hold heavy detection (RMB / △ tenuto per Guard Break)
-	if sim.heavy_held and not is_ai and match_active:
+	var active_human_ctrl: bool = (not is_ai and not training_input_suspended) or (is_ai and training_recording_input)
+	if sim.heavy_held and active_human_ctrl and match_active:
 		sim.heavy_hold_time += delta
 		if sim.heavy_hold_time >= FighterSimulation.HEAVY_HOLD_THRESHOLD and not sim.heavy_charge_triggered and _can_accept_attack():
 			sim.heavy_charge_triggered = true
+			if is_ai and training_recording_input:
+				_pending_record_buttons |= TrainingDummyRecorder.BTN_HEAVY_CHARGED
 			perform_heavy(_last_relative_dir, true)
 
 	if match_active:
 		_tick_statuses(delta)
 		if sim.state != FighterSimulation.State.KO and sim.state != FighterSimulation.State.VICTORY:
 			add_sp(FighterSimulation.SP_PASSIVE_PER_SEC * delta)
-		if training_mode and training_auto_regen:
+			if sim.state != FighterSimulation.State.BLOCKING and sim.state != FighterSimulation.State.GUARD_BROKEN and sim.guard_meter < MAX_GUARD:
+				_set_guard_meter(sim.guard_meter + GUARD_PASSIVE_REGEN_PER_SEC * delta)
+		if training_mode:
 			if _training_idle_regen_timer > 0.0:
 				_training_idle_regen_timer -= delta
 			elif sim.state == FighterSimulation.State.IDLE_MOVE or sim.state == FighterSimulation.State.BLOCKING:
-				if sim.hp < sim.max_hp:
+				if training_regen_hp and sim.hp < sim.max_hp:
 					sim.hp = sim.max_hp
 					hp = sim.hp
 					hp_changed.emit(sim.hp, sim.max_hp)
-				if sim.sp < sim.max_sp:
+				if training_regen_sp and sim.sp < sim.max_sp:
 					sim.sp = sim.max_sp
 					sp = sim.sp
 					sp_changed.emit(sim.sp, sim.max_sp)
-				if sim.jp < sim.max_jp:
+				if training_regen_jp and sim.jp < sim.max_jp:
 					sim.jp = sim.max_jp
 					jp = sim.jp
 					jp_changed.emit(sim.jp, sim.max_jp)
+				if training_regen_sub and sim.sub_cd > 0.0:
+					sim.sub_cd = 0.0
+					sub_cd_changed.emit(1.0)
+				if training_regen_hp and sim.guard_meter < MAX_GUARD:
+					_set_guard_meter(MAX_GUARD)
 	if _debug_boxes_visible:
 		_refresh_debug_boxes()
 
@@ -1072,12 +1123,49 @@ func _physics_process(delta: float) -> void:
 			var target_yaw := atan2(-to_opp.x, -to_opp.z)
 			_rig_mount.rotation.y = lerp_angle(_rig_mount.rotation.y, target_yaw, minf(1.0, 15.0 * delta))
 
+		var is_playback_active: bool = (
+			is_ai
+			and training_mode
+			and training_dummy_mode == "record_playback"
+			and training_recorder != null
+			and training_recorder.is_playing()
+			and not training_recording_input
+		)
+		var playback_stepped: bool = false
+		if is_playback_active and (
+			sim.state == FighterSimulation.State.IDLE_MOVE
+			or sim.state == FighterSimulation.State.BLOCKING
+			or sim.state == FighterSimulation.State.ATTACKING
+			or sim.state == FighterSimulation.State.DASH
+		):
+			playback_stepped = training_recorder.step_playback()
+			if playback_stepped:
+				_apply_playback_frame_actions()
+
 		if sim.state == FighterSimulation.State.IDLE_MOVE or sim.state == FighterSimulation.State.BLOCKING:
 			if is_ai:
-				_process_ai(delta, to_opp)
+				if training_recording_input:
+					_process_player_input(delta)
+				elif playback_stepped:
+					_process_playback_movement(delta)
+				else:
+					_process_ai(delta, to_opp)
 			else:
-				_process_player_input(delta)
+				if training_input_suspended:
+					if sim.state == FighterSimulation.State.BLOCKING:
+						sim.state = FighterSimulation.State.IDLE_MOVE
+						_anim_override = ""
+						_sync_mirrors()
+					velocity.x = lerpf(velocity.x, 0.0, 14.0 * delta)
+					velocity.z = lerpf(velocity.z, 0.0, 14.0 * delta)
+					_state = "idle"
+				else:
+					_process_player_input(delta)
 		else:
+			if is_ai and training_recording_input and training_recorder != null and training_recorder.is_recording():
+				var rec_rel: int = TrainingDummyRecorder.encode_rel_dir(_last_relative_dir)
+				training_recorder.push_frame(0.0, 0.0, rec_rel, _pending_record_buttons)
+				_pending_record_buttons = 0
 			var drag := 4.5 if sim.state == FighterSimulation.State.DASH else (6.2 if sim.state == FighterSimulation.State.HITSTUN else 8.5)
 			if sim.state != FighterSimulation.State.ATTACKING:
 				velocity.x = lerpf(velocity.x, 0.0, drag * delta)
@@ -1163,7 +1251,7 @@ func _effective_speed() -> float:
 
 func _get_input_channel() -> PlayerInputChannel:
 	if is_ai:
-		return null
+		return training_remote_channel if training_recording_input else null
 	if input_channel == null:
 		if has_node("/root/InputManager"):
 			input_channel = get_node("/root/InputManager").configure_channel_for_scheme(player_slot, control_scheme)
@@ -1192,9 +1280,17 @@ func _process_player_input(delta: float) -> void:
 	var ch: PlayerInputChannel = _get_input_channel()
 	if ch == null:
 		return
+	var is_rec: bool = is_ai and training_recording_input and training_recorder != null and training_recorder.is_recording()
+	var frame_btns: int = _pending_record_buttons if is_rec else 0
+	if is_rec:
+		_pending_record_buttons = 0
+
 	var no_block := active_statuses.has("ARMOR_BREAK") or sim.state == FighterSimulation.State.GUARD_BROKEN
 	var block_pressed := ch.is_block_pressed() and not no_block
 	if block_pressed:
+		if is_rec:
+			frame_btns |= TrainingDummyRecorder.BTN_BLOCK
+			training_recorder.push_frame(0.0, 0.0, TrainingDummyRecorder.encode_rel_dir(_last_relative_dir), frame_btns)
 		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
 		_sync_mirrors()
@@ -1207,11 +1303,18 @@ func _process_player_input(delta: float) -> void:
 		_sync_mirrors()
 
 	if ch.consume_transform_just_pressed():
+		if is_rec:
+			frame_btns |= TrainingDummyRecorder.BTN_TRANSFORM
 		cycle_form()
 	if ch.consume_grab_just_pressed():
+		if is_rec:
+			frame_btns |= TrainingDummyRecorder.BTN_GRAB
+			training_recorder.push_frame(0.0, 0.0, TrainingDummyRecorder.encode_rel_dir(_last_relative_dir), frame_btns)
 		perform_grab()
 		return
 	if ch.consume_jump_just_pressed() and is_on_floor():
+		if is_rec:
+			frame_btns |= TrainingDummyRecorder.BTN_JUMP
 		velocity.y = jump_velocity
 		AudioManager.play_sfx("jump")
 
@@ -1238,6 +1341,9 @@ func _process_player_input(delta: float) -> void:
 		_last_relative_dir = InputManager.DIR_NEUTRAL
 
 	if ch.consume_dash_just_pressed() and sim.dash_cd <= 0.0:
+		if is_rec:
+			frame_btns |= TrainingDummyRecorder.BTN_DASH
+			training_recorder.push_frame(wish.x, wish.z, TrainingDummyRecorder.encode_rel_dir(_last_relative_dir), frame_btns)
 		var d_dir := wish
 		if d_dir.length_squared() < 0.05 and opponent and is_instance_valid(opponent):
 			d_dir = opponent.global_position - global_position
@@ -1246,7 +1352,88 @@ func _process_player_input(delta: float) -> void:
 		_start_dash_step(d_dir)
 		return
 
+	if is_rec:
+		training_recorder.push_frame(wish.x, wish.z, TrainingDummyRecorder.encode_rel_dir(_last_relative_dir), frame_btns)
+
 	var spd := _effective_speed()
+	velocity.x = lerpf(velocity.x, wish.x * spd, 14.0 * delta)
+	velocity.z = lerpf(velocity.z, wish.z * spd, 14.0 * delta)
+	_state = "run" if wish.length() > 0.1 else "idle"
+
+func _apply_playback_frame_actions() -> void:
+	if training_recorder == null:
+		return
+	var btns: int = training_recorder.cur_buttons
+	var rdir: String = TrainingDummyRecorder.decode_rel_dir(training_recorder.cur_rel_dir)
+	_last_relative_dir = rdir
+	if (btns & TrainingDummyRecorder.BTN_SUB) != 0:
+		perform_substitution()
+		return
+	if (btns & TrainingDummyRecorder.BTN_TRANSFORM) != 0:
+		cycle_form()
+	if (btns & TrainingDummyRecorder.BTN_GRAB) != 0:
+		if _can_accept_attack():
+			perform_grab()
+		else:
+			sim.queue_input("grab", rdir)
+		return
+	if (btns & TrainingDummyRecorder.BTN_LIGHT) != 0:
+		if _can_accept_attack():
+			perform_light(rdir)
+		else:
+			sim.queue_input("light", rdir)
+		return
+	if (btns & TrainingDummyRecorder.BTN_HEAVY_CHARGED) != 0:
+		if _can_accept_attack():
+			perform_heavy(rdir, true)
+		else:
+			sim.queue_input("heavy_charged", rdir)
+		return
+	if (btns & TrainingDummyRecorder.BTN_HEAVY) != 0:
+		if _can_accept_attack():
+			perform_heavy(rdir, false)
+		else:
+			sim.queue_input("heavy", rdir)
+		return
+	if (btns & TrainingDummyRecorder.BTN_SPECIAL) != 0:
+		if _can_accept_attack():
+			perform_special(rdir)
+		else:
+			sim.queue_input("special", rdir)
+		return
+
+func _process_playback_movement(delta: float) -> void:
+	if training_recorder == null:
+		return
+	var btns: int = training_recorder.cur_buttons
+	var no_block: bool = active_statuses.has("ARMOR_BREAK") or sim.state == FighterSimulation.State.GUARD_BROKEN
+	if (btns & TrainingDummyRecorder.BTN_BLOCK) != 0 and not no_block:
+		sim.state = FighterSimulation.State.BLOCKING
+		_anim_override = "block"
+		_sync_mirrors()
+		velocity.x = lerpf(velocity.x, 0.0, 14.0 * delta)
+		velocity.z = lerpf(velocity.z, 0.0, 14.0 * delta)
+		return
+	elif sim.state == FighterSimulation.State.BLOCKING:
+		sim.state = FighterSimulation.State.IDLE_MOVE
+		_anim_override = ""
+		_sync_mirrors()
+
+	if (btns & TrainingDummyRecorder.BTN_JUMP) != 0 and is_on_floor():
+		velocity.y = jump_velocity
+		AudioManager.play_sfx("jump")
+
+	var wish: Vector3 = Vector3(training_recorder.cur_move_x, 0.0, training_recorder.cur_move_z)
+	if (btns & TrainingDummyRecorder.BTN_DASH) != 0 and sim.dash_cd <= 0.0:
+		var d_dir: Vector3 = wish
+		if d_dir.length_squared() < 0.05 and opponent and is_instance_valid(opponent):
+			d_dir = opponent.global_position - global_position
+			d_dir.y = 0.0
+			d_dir = d_dir.normalized()
+		_start_dash_step(d_dir)
+		return
+
+	var spd: float = _effective_speed()
 	velocity.x = lerpf(velocity.x, wish.x * spd, 14.0 * delta)
 	velocity.z = lerpf(velocity.z, wish.z * spd, 14.0 * delta)
 	_state = "run" if wish.length() > 0.1 else "idle"
@@ -1323,16 +1510,25 @@ func perform_substitution() -> bool:
 	return true
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_ai or not match_active:
+	if not match_active:
+		return
+	if is_ai and not training_recording_input:
+		return
+	if not is_ai and training_input_suspended:
 		return
 	var ch: PlayerInputChannel = _get_input_channel()
 	if ch == null:
 		return
+	var is_rec: bool = is_ai and training_recording_input
 	ch.record_event(event)
 	if ch.is_event_substitution_pressed(event):
+		if is_rec:
+			_pending_record_buttons |= TrainingDummyRecorder.BTN_SUB
 		perform_substitution()
 		return
 	if ch.is_event_light_pressed(event):
+		if is_rec:
+			_pending_record_buttons |= TrainingDummyRecorder.BTN_LIGHT
 		if _can_accept_attack():
 			perform_light(_last_relative_dir)
 		else:
@@ -1345,6 +1541,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if ch.is_event_heavy_released(event):
 		if sim.heavy_held and not sim.heavy_charge_triggered:
+			if is_rec:
+				_pending_record_buttons |= TrainingDummyRecorder.BTN_HEAVY
 			if _can_accept_attack():
 				perform_heavy(_last_relative_dir, false)
 			else:
@@ -1353,6 +1551,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		sim.heavy_hold_time = 0.0
 		return
 	if ch.is_event_special_pressed(event):
+		if is_rec:
+			_pending_record_buttons |= TrainingDummyRecorder.BTN_SPECIAL
 		if _can_accept_attack():
 			perform_special(_last_relative_dir)
 		else:
@@ -1384,6 +1584,46 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 				_sync_mirrors()
 			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
 			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			return
+		elif training_dummy_mode == "guard_after_first":
+			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
+			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			if _guard_after_first_armed:
+				if (
+					sim.state != FighterSimulation.State.GUARD_BROKEN
+					and sim.state != FighterSimulation.State.HITSTUN
+					and sim.state != FighterSimulation.State.AIRBORNE_JUGGLED
+					and sim.state != FighterSimulation.State.GRABBED
+					and not active_statuses.has("ARMOR_BREAK")
+				):
+					sim.state = FighterSimulation.State.BLOCKING
+					_anim_override = "block"
+					_sync_mirrors()
+				var opp_attacking: bool = opponent != null and is_instance_valid(opponent) and opponent.sim.state == FighterSimulation.State.ATTACKING
+				if not opp_attacking:
+					_guard_after_first_idle_timer -= delta
+					if _guard_after_first_idle_timer <= 0.0:
+						_guard_after_first_armed = false
+						if sim.state == FighterSimulation.State.BLOCKING:
+							sim.state = FighterSimulation.State.IDLE_MOVE
+							_anim_override = ""
+							_sync_mirrors()
+						_state = "idle"
+			else:
+				if sim.state == FighterSimulation.State.BLOCKING:
+					sim.state = FighterSimulation.State.IDLE_MOVE
+					_anim_override = ""
+					_sync_mirrors()
+				_state = "idle"
+			return
+		elif training_dummy_mode == "record_playback":
+			if sim.state == FighterSimulation.State.BLOCKING:
+				sim.state = FighterSimulation.State.IDLE_MOVE
+				_anim_override = ""
+				_sync_mirrors()
+			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
+			velocity.z = lerpf(velocity.z, 0.0, 12.0 * delta)
+			_state = "idle"
 			return
 		elif training_dummy_mode == "counter":
 			velocity.x = lerpf(velocity.x, 0.0, 12.0 * delta)
@@ -1814,6 +2054,11 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 	var will_ko := victim.sim.hp - final_dmg <= 0.0
 	var is_finisher := will_ko and (bool(mv.get("is_jankie_link", false)) or float(mv.get("dmg", 0.0)) >= 140.0 or sim.combo_hits_dealt >= 3)
 	victim.receive_damage(final_dmg, global_position, knock, launch_v, is_blocked, is_pull, hit_stun_s, block_stun_s, hard_kd)
+	if is_blocked and victim.sim.state != FighterSimulation.State.KO:
+		var guard_drain := clampf(base_dmg * 0.28, 6.0, 45.0)
+		victim._set_guard_meter(victim.sim.guard_meter - guard_drain)
+		if victim.sim.guard_meter <= 0.0:
+			victim._enter_guard_broken()
 	if not is_blocked and weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		weapon_actor.play_impact_sfx(victim.global_position + Vector3(0.0, 1.15, 0.0))
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
@@ -1839,6 +2084,9 @@ func receive_damage(
 		if is_ai and training_dummy_mode == "counter":
 			_counter_pending = true
 			_counter_delay = 0.14
+		elif is_ai and training_dummy_mode == "guard_after_first":
+			_guard_after_first_armed = true
+			_guard_after_first_idle_timer = 0.75
 	else:
 		sim.hp = maxf(0.0, sim.hp - amount)
 	hp = sim.hp

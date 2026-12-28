@@ -306,6 +306,7 @@ func select_fighter(fighter_id: String) -> void:
 	_populate_active_tab()
 	_refresh_total_trials_header()
 	_sync_sub_viewport_state()
+	_update_tab_return_neighbor()
 
 
 func select_tab(tab_idx: int) -> void:
@@ -554,6 +555,73 @@ func _build_ui() -> void:
 
 	_build_preview_viewport(right_col)
 	_build_dossier_card(right_col)
+	_wire_dossier_focus_neighbors()
+
+
+func _wire_dossier_focus_neighbors() -> void:
+	var active_btns: Array[Button] = []
+	for slot: Dictionary in ROSTER_SLOTS:
+		if bool(slot.get("classified", false)):
+			continue
+		var sid: String = str(slot.get("id", ""))
+		var btn: Button = _slot_buttons.get(sid, null) as Button
+		if btn != null and is_instance_valid(btn):
+			active_btns.append(btn)
+
+	var first_tab: Button = _tab_buttons[0] if not _tab_buttons.is_empty() else null
+	var has_tabs: bool = (first_tab != null and is_instance_valid(first_tab))
+	var has_close: bool = (_close_btn != null and is_instance_valid(_close_btn))
+
+	for i: int in range(active_btns.size()):
+		var btn: Button = active_btns[i]
+		var col: int = i % 2
+		if col == 0:
+			if i + 1 < active_btns.size():
+				btn.focus_neighbor_right = btn.get_path_to(active_btns[i + 1])
+			elif has_tabs:
+				btn.focus_neighbor_right = btn.get_path_to(first_tab)
+		else:
+			btn.focus_neighbor_left = btn.get_path_to(active_btns[i - 1])
+			if has_tabs:
+				btn.focus_neighbor_right = btn.get_path_to(first_tab)
+
+		if i - 2 >= 0:
+			btn.focus_neighbor_top = btn.get_path_to(active_btns[i - 2])
+		elif has_close:
+			btn.focus_neighbor_top = btn.get_path_to(_close_btn)
+
+		if i + 2 < active_btns.size():
+			btn.focus_neighbor_bottom = btn.get_path_to(active_btns[i + 2])
+		elif col == 1 and i + 1 < active_btns.size():
+			btn.focus_neighbor_bottom = btn.get_path_to(active_btns[i + 1])
+		elif has_tabs:
+			btn.focus_neighbor_bottom = btn.get_path_to(first_tab)
+
+	for ti: int in range(_tab_buttons.size()):
+		var tbtn: Button = _tab_buttons[ti]
+		if tbtn == null or not is_instance_valid(tbtn):
+			continue
+		if ti > 0 and is_instance_valid(_tab_buttons[ti - 1]):
+			tbtn.focus_neighbor_left = tbtn.get_path_to(_tab_buttons[ti - 1])
+		if ti + 1 < _tab_buttons.size() and is_instance_valid(_tab_buttons[ti + 1]):
+			tbtn.focus_neighbor_right = tbtn.get_path_to(_tab_buttons[ti + 1])
+		if has_close:
+			tbtn.focus_neighbor_top = tbtn.get_path_to(_close_btn)
+
+	_update_tab_return_neighbor()
+
+
+func _update_tab_return_neighbor() -> void:
+	if _tab_buttons.is_empty():
+		return
+	var first_tab: Button = _tab_buttons[0]
+	if first_tab == null or not is_instance_valid(first_tab):
+		return
+	var target_slot: Button = _slot_buttons.get(_current_fighter_id, null) as Button
+	if target_slot == null or not is_instance_valid(target_slot) or target_slot.focus_mode == Control.FOCUS_NONE:
+		target_slot = _slot_buttons.get("nastysean", null) as Button
+	if target_slot != null and is_instance_valid(target_slot) and target_slot.focus_mode != Control.FOCUS_NONE:
+		first_tab.focus_neighbor_left = first_tab.get_path_to(target_slot)
 
 
 func _build_preview_viewport(parent: VBoxContainer) -> void:
