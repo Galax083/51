@@ -181,6 +181,8 @@ func _exit_tree() -> void:
 			_combo_drill.input_recorded.disconnect(cb_di)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
+		gs.call("set_combat_active", false)
+		gs.call("flush_progress_if_dirty")
 		var cb_settings := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
 			gs.disconnect("settings_changed", cb_settings)
@@ -1084,6 +1086,7 @@ func reset_training_state() -> void:
 	if _combo_panel:
 		_combo_panel.visible = false
 	_phase = "fight"
+	GameState.set_combat_active(true)
 	_timer_lbl.text = "∞"
 	if _banner_lbl:
 		_banner_lbl.visible = false
@@ -1900,6 +1903,8 @@ func _finalize_ko_slowmo() -> void:
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.6
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 
 func resolve_time_over() -> void:
 	if _is_training or _phase != "fight":
@@ -1923,6 +1928,8 @@ func resolve_time_over() -> void:
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.8
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 
 func _add_camera_shake(amount: float) -> void:
 	if _arena_cam != null:
@@ -2113,6 +2120,7 @@ func _process(delta: float) -> void:
 				if _phase_timer <= 0.0:
 					_banner_lbl.visible = false
 					_phase = "fight"
+					GameState.set_combat_active(true)
 					_player_fighter.match_active = true
 					_enemy_fighter.match_active = true
 		"intro":
@@ -2123,6 +2131,7 @@ func _process(delta: float) -> void:
 			if _phase_timer <= 0.0:
 				_banner_lbl.visible = false
 				_phase = "fight"
+				GameState.set_combat_active(true)
 				_player_fighter.match_active = true
 				_enemy_fighter.match_active = true
 		"fight":
@@ -2256,6 +2265,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_flash_banner("CAMERA: %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode], 0.8)
 
 func _return_to_hub_or_title() -> void:
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 	if has_node("/root/HubSceneRouter"):
 		get_node("/root/HubSceneRouter").call("return_to_hub")
 	else:
