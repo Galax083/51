@@ -2,6 +2,21 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:9f818212e6a13946763107b6aac51367ad4c6956 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 16:07 UTC  |  Integrazioni: 2
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• Enforce zero-flash suppression and per-monitor pause toggles (https://github.com/Galax083/51/commit/c7d6b61cfb414d0d45e90887adce7ab3b6051530)
+• Fix TournamentMatch type parse error in verify_project.gd (https://github.com/Galax083/51/commit/7b4afb9f0282e7a9356a28876c5e17f7f460e383)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/46e9b9b351962ebd8050607e74290a6696e50c76...9f818212e6a13946763107b6aac51367ad4c6956
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52332873995
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:46e9b9b351962ebd8050607e74290a6696e50c76 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 16:06 UTC  |  Integrazioni: 2
