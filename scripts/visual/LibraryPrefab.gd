@@ -4,6 +4,8 @@ extends StaticBody3D
 ## Base standard per i prefab PBR v1.2 (Mesh GLB + LOD + Collider 1:1 + Material .tres).
 ## Applica visibility range, LOD bias, ombre e materiale condiviso senza duplicarlo.
 
+static var _merged_mesh_cache: Dictionary = {}
+
 @export var shared_material: Material
 @export var override_all_surfaces: bool = false
 @export var visibility_range_end_m: float = 72.0
@@ -11,10 +13,10 @@ extends StaticBody3D
 @export var lod_bias_value: float = 1.0
 @export var cast_shadows: bool = true
 
-static var _merged_mesh_cache: Dictionary = {}
 
 func _ready() -> void:
 	apply_prefab_settings()
+
 
 func apply_prefab_settings() -> void:
 	collision_layer = CollisionLayers.WORLD
@@ -22,11 +24,14 @@ func apply_prefab_settings() -> void:
 	_configure_node(self)
 	_try_merge_static_visual()
 
+
 func _try_merge_static_visual() -> void:
 	var visual: Node3D = get_node_or_null("Visual") as Node3D
 	if visual == null:
 		return
-	var cache_key: String = "%s|%s" % [scene_file_path, str(shared_material.get_rid()) if shared_material != null else "none"]
+	var cache_key: String = (
+		"%s|%s" % [scene_file_path, str(shared_material.get_rid()) if shared_material != null else "none"]
+	)
 	if not scene_file_path.is_empty() and _merged_mesh_cache.has(cache_key):
 		_replace_visual_with_merged(visual, _merged_mesh_cache[cache_key] as Array)
 		return
@@ -79,6 +84,7 @@ func _try_merge_static_visual() -> void:
 		_merged_mesh_cache[cache_key] = merged_entries
 	_replace_visual_with_merged(visual, merged_entries)
 
+
 func _replace_visual_with_merged(visual: Node3D, merged_entries: Array) -> void:
 	for ch: Node in visual.get_children():
 		visual.remove_child(ch)
@@ -94,9 +100,14 @@ func _replace_visual_with_merged(visual: Node3D, merged_entries: Array) -> void:
 		mi.visibility_range_end_margin = visibility_fade_margin_m
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		mi.lod_bias = lod_bias_value
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if cast_shadows
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
 		visual.add_child(mi)
 		idx += 1
+
 
 func _collect_static_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:
@@ -105,6 +116,7 @@ func _collect_static_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
 			out.append(mi)
 	for ch: Node in node.get_children():
 		_collect_static_meshes(ch, out)
+
 
 func _compute_relative_transform(node: Node3D, ancestor: Node3D) -> Transform3D:
 	var xf: Transform3D = Transform3D.IDENTITY
@@ -115,6 +127,7 @@ func _compute_relative_transform(node: Node3D, ancestor: Node3D) -> Transform3D:
 		cur = cur.get_parent()
 	return xf
 
+
 func _configure_node(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
@@ -122,7 +135,11 @@ func _configure_node(node: Node) -> void:
 		mi.visibility_range_end_margin = visibility_fade_margin_m
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		mi.lod_bias = lod_bias_value
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if cast_shadows
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
 		if shared_material != null and mi.mesh != null:
 			for s in range(mi.mesh.get_surface_count()):
 				if override_all_surfaces:

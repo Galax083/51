@@ -38,11 +38,7 @@ def audit_glb(glb_path: Path, project_root: Path) -> dict[str, Any]:
     skins = gltf.get("skins", [])
     anims = gltf.get("animations", [])
     meshes = gltf.get("meshes", [])
-    morph_targets = sum(
-        len(prim.get("targets", []))
-        for mesh in meshes
-        for prim in mesh.get("primitives", [])
-    )
+    morph_targets = sum(len(prim.get("targets", [])) for mesh in meshes for prim in mesh.get("primitives", []))
     joint_count = len(skins[0].get("joints", [])) if skins else 0
     anim_names = [str(a.get("name", "")) for a in anims]
     total_channels = sum(len(a.get("channels", [])) for a in anims)
@@ -74,9 +70,7 @@ def run_audit(project_root: Path, csv_out: Path | None = None) -> tuple[bool, li
         errors.append(f"Missing shared animation pack GLB: {pack_rel}")
     else:
         if pack_row["animations"] < 8:
-            errors.append(
-                f"Shared animation pack has only {pack_row['animations']} animations (need >= 8)"
-            )
+            errors.append(f"Shared animation pack has only {pack_row['animations']} animations (need >= 8)")
         missing_states = [s for s in REQUIRED_STATES if s not in pack_row["animation_names"]]
         if missing_states:
             errors.append(f"Shared animation pack missing required states: {missing_states}")

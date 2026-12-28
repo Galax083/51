@@ -26,6 +26,7 @@ var _camera_issues_count: int = 0
 var _camera_issues: Array[String] = []
 var _capture_manifest: Array[Dictionary] = []
 
+
 func _ready() -> void:
 	set_physics_process(false)
 	if not BuildCapabilities.are_dev_tools_enabled():
@@ -81,6 +82,7 @@ func _ready() -> void:
 	print("[LIVE_QA] Start suite=%s res=%s out=%s" % [_suite, _qa_res, _out_dir_abs])
 	call_deferred("_run_selected_suite")
 
+
 func _process(delta: float) -> void:
 	if not _active or _failed:
 		return
@@ -88,8 +90,10 @@ func _process(delta: float) -> void:
 	if _step_elapsed >= STEP_TIMEOUT_SEC:
 		_on_watchdog_timeout()
 
+
 func _resolve_out_dir(base_out: String, res_tag: String) -> String:
 	return resolve_safe_out_dir(base_out, res_tag, OS.has_feature("editor"))
+
 
 static func _is_safe_path_segment(segment: String) -> bool:
 	if segment.is_empty() or segment == "." or segment == "..":
@@ -97,6 +101,7 @@ static func _is_safe_path_segment(segment: String) -> bool:
 	if segment.contains("..") or segment.contains("/") or segment.contains("\\") or segment.contains(":"):
 		return false
 	return true
+
 
 static func _validate_relative_subpath(rel_path: String, allow_empty: bool = false) -> bool:
 	if rel_path.is_empty():
@@ -108,6 +113,7 @@ static func _validate_relative_subpath(rel_path: String, allow_empty: bool = fal
 		if not _is_safe_path_segment(part):
 			return false
 	return true
+
 
 static func resolve_safe_out_dir(base_out: String, res_tag: String, is_editor: bool) -> String:
 	var clean_res: String = res_tag.strip_edges()
@@ -163,11 +169,13 @@ static func resolve_safe_out_dir(base_out: String, res_tag: String, is_editor: b
 		return ""
 	return final_abs
 
+
 func _clean_sandbox() -> void:
 	var abs_sandbox: String = ProjectSettings.globalize_path(SANDBOX_DIR)
 	if DirAccess.dir_exists_absolute(abs_sandbox):
 		_remove_dir_recursive(abs_sandbox)
 	DirAccess.make_dir_recursive_absolute(abs_sandbox)
+
 
 func _remove_dir_recursive(abs_path: String) -> void:
 	var dir: DirAccess = DirAccess.open(abs_path)
@@ -186,10 +194,12 @@ func _remove_dir_recursive(abs_path: String) -> void:
 	dir.list_dir_end()
 	DirAccess.remove_absolute(abs_path)
 
+
 func _set_step(step_name: String) -> void:
 	_current_step = step_name
 	_step_elapsed = 0.0
 	print("[LIVE_QA_STEP] %s" % step_name)
+
 
 func _fail(reason: String) -> void:
 	if _failed:
@@ -209,20 +219,30 @@ func _fail(reason: String) -> void:
 		var fo: Control = vp.gui_get_focus_owner()
 		if fo != null:
 			focus_str = str(fo.get_path())
-	print("[LIVE_QA_FAIL] %s step=%s scene=%s focus=%s time_scale=%s paused=%s" % [
-		reason, _current_step, scene_file, focus_str, str(Engine.time_scale), str(paused_val)
-	])
+	print(
+		(
+			"[LIVE_QA_FAIL] %s step=%s scene=%s focus=%s time_scale=%s paused=%s"
+			% [reason, _current_step, scene_file, focus_str, str(Engine.time_scale), str(paused_val)]
+		)
+	)
 	_save_viewport_png("fail_" + _current_step)
 	if has_node("/root/DebugSuite"):
 		var dbg: Node = get_node("/root/DebugSuite")
 		if dbg != null and dbg.has_method("trigger_repro_snapshot"):
-			dbg.call("trigger_repro_snapshot", {
-				"fail_reason": reason,
-				"step": _current_step,
-				"suite": _suite,
-			})
+			(
+				dbg
+				. call(
+					"trigger_repro_snapshot",
+					{
+						"fail_reason": reason,
+						"step": _current_step,
+						"suite": _suite,
+					}
+				)
+			)
 	if tree != null:
 		tree.quit(2)
+
 
 func _emit_camera_issue(context: String, detail: String) -> void:
 	var msg: String = "%s: %s" % [context, detail]
@@ -230,8 +250,10 @@ func _emit_camera_issue(context: String, detail: String) -> void:
 	_camera_issues_count += 1
 	print("[LIVE_QA_CAMERA_ISSUE] %s" % msg)
 
+
 func _is_finite_vec3(v: Vector3) -> bool:
 	return not (is_nan(v.x) or is_inf(v.x) or is_nan(v.y) or is_inf(v.y) or is_nan(v.z) or is_inf(v.z))
+
 
 func _verify_arena_camera_frame(match_node: Node, tag: String) -> void:
 	if match_node == null or not is_instance_valid(match_node):
@@ -263,13 +285,22 @@ func _verify_arena_camera_frame(match_node: Node, tag: String) -> void:
 	var bounds_rect: Vector2 = bounds_rect_var as Vector2 if bounds_rect_var is Vector2 else Vector2.ZERO
 	if bounds_rect.x > 0.5 and bounds_rect.y > 0.5:
 		if absf(cam_pos.x) > bounds_rect.x + bounds_tol or absf(cam_pos.z) > bounds_rect.y + bounds_tol:
-			_emit_camera_issue(tag, "Camera clipped outside bounds_rect=%s pos=%s (tol=%.2f)" % [str(bounds_rect), str(cam_pos), bounds_tol])
+			_emit_camera_issue(
+				tag,
+				"Camera clipped outside bounds_rect=%s pos=%s (tol=%.2f)" % [str(bounds_rect), str(cam_pos), bounds_tol]
+			)
 	else:
 		var bounds_rad_var: Variant = match_node.get("_bounds_radius")
 		var bounds_rad: float = float(bounds_rad_var) if bounds_rad_var != null else 8.8
 		var r_xz: float = Vector2(cam_pos.x, cam_pos.z).length()
 		if r_xz > bounds_rad + bounds_tol:
-			_emit_camera_issue(tag, "Camera clipped outside bounds_radius=%.2f r=%.3f pos=%s (tol=%.2f)" % [bounds_rad, r_xz, str(cam_pos), bounds_tol])
+			_emit_camera_issue(
+				tag,
+				(
+					"Camera clipped outside bounds_radius=%.2f r=%.3f pos=%s (tol=%.2f)"
+					% [bounds_rad, r_xz, str(cam_pos), bounds_tol]
+				)
+			)
 
 	var vp_rect: Rect2 = vp.get_visible_rect()
 	if vp_rect.size.x <= 1.0 or vp_rect.size.y <= 1.0:
@@ -289,10 +320,18 @@ func _verify_arena_camera_frame(match_node: Node, tag: String) -> void:
 		var nx: float = scr.x / vp_rect.size.x
 		var ny: float = scr.y / vp_rect.size.y
 		if nx < 0.02 or nx > 0.98 or ny < 0.02 or ny > 0.98:
-			_emit_camera_issue(tag, "%s chest clipped outside viewport safe zone norm=(%.3f, %.3f) scr=%s vp=%s" % [label, nx, ny, str(scr), str(vp_rect.size)])
+			_emit_camera_issue(
+				tag,
+				(
+					"%s chest clipped outside viewport safe zone norm=(%.3f, %.3f) scr=%s vp=%s"
+					% [label, nx, ny, str(scr), str(vp_rect.size)]
+				)
+			)
+
 
 func _on_watchdog_timeout() -> void:
 	_fail("Timeout")
+
 
 func _save_viewport_png(shot_name: String) -> void:
 	if _out_dir_abs.is_empty():
@@ -312,6 +351,7 @@ func _save_viewport_png(shot_name: String) -> void:
 	if err != OK:
 		print("[LIVE_QA_WARN] Failed saving PNG %s err=%d" % [out_path, err])
 
+
 func _capture(shot_name: String) -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null or _failed:
@@ -328,6 +368,7 @@ func _capture(shot_name: String) -> void:
 	if _failed:
 		return
 	_run_ui_sanity_check()
+
 
 func _run_3d_sanity_check() -> void:
 	var tree: SceneTree = get_tree()
@@ -348,6 +389,7 @@ func _run_3d_sanity_check() -> void:
 	if p2_node != null:
 		_assert_valid_node3d_pos(p2_node, "EnemyFighter")
 
+
 func _assert_valid_node3d_pos(node: Node3D, label: String) -> void:
 	var p: Vector3 = node.global_position
 	if is_nan(p.x) or is_nan(p.y) or is_nan(p.z):
@@ -355,6 +397,7 @@ func _assert_valid_node3d_pos(node: Node3D, label: String) -> void:
 		return
 	if p.y < -2.0:
 		_fail("Out-of-bounds Y on %s (y=%.3f)" % [label, p.y])
+
 
 func _run_ui_sanity_check() -> void:
 	var vp: Viewport = get_viewport()
@@ -366,11 +409,13 @@ func _run_ui_sanity_check() -> void:
 		return
 	_audit_control_tree(tree.root, vp_rect, false)
 
+
 func _is_fullscreen_bg(ctrl: Control, vp_rect: Rect2) -> bool:
 	if not (ctrl is ColorRect or ctrl is TextureRect):
 		return false
 	var r: Rect2 = ctrl.get_global_rect()
 	return r.size.x >= vp_rect.size.x - 8.0 and r.size.y >= vp_rect.size.y - 8.0
+
 
 func _audit_control_tree(node: Node, vp_rect: Rect2, inside_clipped: bool) -> void:
 	var next_clipped: bool = inside_clipped
@@ -399,9 +444,15 @@ func _audit_control_tree(node: Node, vp_rect: Rect2, inside_clipped: bool) -> vo
 				if not lbl.text.strip_edges().is_empty():
 					if r.size.x < 4.0 or r.size.y < 4.0:
 						_ui_issues_count += 1
-						print("[LIVE_QA_UI_ISSUE] %s rect=%s viewport=%s (collapsed label)" % [str(ctrl.get_path()), str(r), str(vp_rect)])
+						print(
+							(
+								"[LIVE_QA_UI_ISSUE] %s rect=%s viewport=%s (collapsed label)"
+								% [str(ctrl.get_path()), str(r), str(vp_rect)]
+							)
+						)
 	for child: Node in node.get_children():
 		_audit_control_tree(child, vp_rect, next_clipped)
+
 
 func _wait_seconds(sec: float) -> void:
 	var tree: SceneTree = get_tree()
@@ -413,6 +464,7 @@ func _wait_seconds(sec: float) -> void:
 		await tree.process_frame
 		elapsed += dt
 
+
 func _wait_frames(count: int) -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null:
@@ -421,6 +473,7 @@ func _wait_frames(count: int) -> void:
 		if _failed:
 			return
 		await tree.process_frame
+
 
 func _wait_for_scene(expected_path: String, max_wait: float = 8.0) -> Node:
 	var tree: SceneTree = get_tree()
@@ -439,6 +492,7 @@ func _wait_for_scene(expected_path: String, max_wait: float = 8.0) -> Node:
 	_fail("Expected scene not loaded: %s" % expected_path)
 	return null
 
+
 func _send_action_tap(action_name: String) -> void:
 	if not InputMap.has_action(action_name):
 		print("[LIVE_QA_WARN] Missing InputMap action: %s" % action_name)
@@ -452,6 +506,7 @@ func _send_action_tap(action_name: String) -> void:
 	ev_up.pressed = false
 	Input.parse_input_event(ev_up)
 
+
 func _hold_actions(actions: Array[String], duration: float) -> void:
 	for act: String in actions:
 		if InputMap.has_action(act):
@@ -460,6 +515,7 @@ func _hold_actions(actions: Array[String], duration: float) -> void:
 	for act: String in actions:
 		if InputMap.has_action(act):
 			Input.action_release(act)
+
 
 func _capture_floor_closeup(shot_name: String, look_target: Vector3, cam_pos: Vector3) -> void:
 	var vp: Viewport = get_viewport()
@@ -485,6 +541,7 @@ func _capture_floor_closeup(shot_name: String, look_target: Vector3, cam_pos: Ve
 	temp_cam.queue_free()
 	await _wait_frames(1)
 
+
 func _run_selected_suite() -> void:
 	match _suite:
 		"hub":
@@ -505,17 +562,23 @@ func _run_selected_suite() -> void:
 			await _suite_scene_capture()
 		"full":
 			await _suite_hub()
-			if _failed: return
+			if _failed:
+				return
 			await _suite_ui()
-			if _failed: return
+			if _failed:
+				return
 			await _suite_versus()
-			if _failed: return
+			if _failed:
+				return
 			await _suite_tournament()
-			if _failed: return
+			if _failed:
+				return
 			await _suite_training()
-			if _failed: return
+			if _failed:
+				return
 			await _suite_arenas()
-			if _failed: return
+			if _failed:
+				return
 			await _suite_gameplay()
 		_:
 			_fail("Unknown suite: %s" % _suite)
@@ -529,8 +592,14 @@ func _run_selected_suite() -> void:
 	if _camera_issues_count > 0:
 		_fail("Camera regression issues detected: %d (first=%s)" % [_camera_issues_count, _camera_issues[0]])
 		return
-	print("[LIVE_QA_PASS] suite=%s res=%s ui_issues=%d camera_issues=%d" % [_suite, _qa_res, _ui_issues_count, _camera_issues_count])
+	print(
+		(
+			"[LIVE_QA_PASS] suite=%s res=%s ui_issues=%d camera_issues=%d"
+			% [_suite, _qa_res, _ui_issues_count, _camera_issues_count]
+		)
+	)
 	get_tree().quit(0)
+
 
 func _ensure_onboarded_in_hub(hub: Node) -> void:
 	if bool(hub.call("is_id_me_open")):
@@ -556,6 +625,7 @@ func _ensure_onboarded_in_hub(hub: Node) -> void:
 			_fail("Failed to create QA profile")
 			return
 
+
 func _return_to_hub_and_verify() -> Node:
 	if has_node("/root/TimeScaleManager"):
 		TimeScaleManager.clear_all()
@@ -576,6 +646,7 @@ func _return_to_hub_and_verify() -> Node:
 		return null
 	return hub
 
+
 func _suite_hub() -> void:
 	_set_step("hub_load")
 	var hub: Node = await _wait_for_scene(HUB_SCENE_PATH)
@@ -592,7 +663,9 @@ func _suite_hub() -> void:
 	if player == null:
 		_fail("Hub player missing")
 		return
-	var hub_cam: Camera3D = player.call("get_camera") as Camera3D if player.has_method("get_camera") else get_viewport().get_camera_3d()
+	var hub_cam: Camera3D = (
+		player.call("get_camera") as Camera3D if player.has_method("get_camera") else get_viewport().get_camera_3d()
+	)
 	if hub_cam == null or not is_instance_valid(hub_cam):
 		_emit_camera_issue("hub_initial", "Hub camera missing")
 		return
@@ -621,7 +694,9 @@ func _suite_hub() -> void:
 	if not hub_cam.current:
 		_emit_camera_issue("hub_after_move", "Hub camera lost current after movement")
 	if not _is_finite_vec3(cam_pos_1) or not _is_finite_vec3(cam_rot_1):
-		_emit_camera_issue("hub_after_move", "NaN/INF on hub camera after move pos=%s rot=%s" % [str(cam_pos_1), str(cam_rot_1)])
+		_emit_camera_issue(
+			"hub_after_move", "NaN/INF on hub camera after move pos=%s rot=%s" % [str(cam_pos_1), str(cam_rot_1)]
+		)
 	else:
 		var player_vec := Vector3(player_pos_1.x - player_pos_0.x, 0.0, player_pos_1.z - player_pos_0.z)
 		var cam_vec := Vector3(cam_pos_1.x - cam_pos_0.x, 0.0, cam_pos_1.z - cam_pos_0.z)
@@ -630,9 +705,21 @@ func _suite_hub() -> void:
 		if player_delta <= 0.4:
 			_emit_camera_issue("hub_after_move", "Hub player moved too little (delta=%.3f <= 0.4)" % player_delta)
 		if cam_delta <= 0.25:
-			_emit_camera_issue("hub_after_move", "Hub camera did not follow player (cam_delta=%.3f <= 0.25 player_delta=%.3f)" % [cam_delta, player_delta])
+			_emit_camera_issue(
+				"hub_after_move",
+				(
+					"Hub camera did not follow player (cam_delta=%.3f <= 0.25 player_delta=%.3f)"
+					% [cam_delta, player_delta]
+				)
+			)
 		if cam_vec.dot(player_vec) <= 0.0:
-			_emit_camera_issue("hub_after_move", "Hub camera moved opposite to player (dot=%.3f cam_vec=%s player_vec=%s)" % [cam_vec.dot(player_vec), str(cam_vec), str(player_vec)])
+			_emit_camera_issue(
+				"hub_after_move",
+				(
+					"Hub camera moved opposite to player (dot=%.3f cam_vec=%s player_vec=%s)"
+					% [cam_vec.dot(player_vec), str(cam_vec), str(player_vec)]
+				)
+			)
 		var cam_dist: float = cam_pos_1.distance_to(player_pos_1)
 		if cam_dist < 1.2 or cam_dist > 7.5:
 			_emit_camera_issue("hub_after_move", "Hub camera distance out of [1.2, 7.5] (dist=%.3f)" % cam_dist)
@@ -646,7 +733,10 @@ func _suite_hub() -> void:
 			var scr_torso: Vector2 = hub_cam.unproject_position(torso)
 			var vp_rect_hub: Rect2 = hub_vp.get_visible_rect()
 			if not vp_rect_hub.has_point(scr_torso):
-				_emit_camera_issue("hub_after_move", "Hub player torso outside viewport scr=%s vp=%s" % [str(scr_torso), str(vp_rect_hub)])
+				_emit_camera_issue(
+					"hub_after_move",
+					"Hub player torso outside viewport scr=%s vp=%s" % [str(scr_torso), str(vp_rect_hub)]
+				)
 
 	var end_pos: Vector3 = player_pos_1
 	if end_pos.y < -0.5:
@@ -672,10 +762,9 @@ func _suite_hub() -> void:
 	if _failed:
 		return
 	await _capture_floor_closeup(
-		"hub_floor_closeup",
-		Vector3(end_pos.x, 0.0, end_pos.z - 2.0),
-		Vector3(end_pos.x, 1.2, end_pos.z + 1.8)
+		"hub_floor_closeup", Vector3(end_pos.x, 0.0, end_pos.z - 2.0), Vector3(end_pos.x, 1.2, end_pos.z + 1.8)
 	)
+
 
 func _suite_ui() -> void:
 	_set_step("ui_hub_ready")
@@ -789,6 +878,7 @@ func _suite_ui() -> void:
 	hub.call("_close_title_overlay")
 	await _wait_frames(3)
 
+
 func _suite_versus() -> void:
 	_set_step("versus_load")
 	GameState.pending_match = {
@@ -852,6 +942,7 @@ func _suite_versus() -> void:
 	_set_step("versus_return_hub")
 	await _return_to_hub_and_verify()
 
+
 func _suite_tournament() -> void:
 	_set_step("tournament_load")
 	var bracket: Dictionary = TournamentBracket.create_bracket(4, "nastysean", "", "normal")
@@ -885,6 +976,7 @@ func _suite_tournament() -> void:
 	_set_step("tournament_return_hub")
 	await _return_to_hub_and_verify()
 
+
 func _suite_training() -> void:
 	_set_step("training_load")
 	GameState.pending_match = {
@@ -907,7 +999,12 @@ func _suite_training() -> void:
 	await _wait_seconds(0.4)
 	var enemy_fighter: Node = match_scene.get_node_or_null("EnemyFighter")
 	if enemy_fighter == null or str(enemy_fighter.get("fighter_id")) != "mokujin":
-		_fail("Training room EnemyFighter must be mokujin (got %s)" % (str(enemy_fighter.get("fighter_id")) if enemy_fighter != null else "null"))
+		_fail(
+			(
+				"Training room EnemyFighter must be mokujin (got %s)"
+				% (str(enemy_fighter.get("fighter_id")) if enemy_fighter != null else "null")
+			)
+		)
 		return
 	if match_scene.find_child("PedanaAllenamento", true, false) == null:
 		_fail("Missing PedanaAllenamento node in training_room")
@@ -931,6 +1028,7 @@ func _suite_training() -> void:
 
 	_set_step("training_return_hub")
 	await _return_to_hub_and_verify()
+
 
 func _suite_arenas() -> void:
 	var arenas: Array = GameDatabase.ARENAS
@@ -1001,11 +1099,7 @@ func _suite_arenas() -> void:
 		await _capture(tag)
 		if _failed:
 			return
-		await _capture_floor_closeup(
-			tag + "_floor",
-			Vector3(0.0, 0.0, -1.5),
-			Vector3(0.0, 1.25, 4.2)
-		)
+		await _capture_floor_closeup(tag + "_floor", Vector3(0.0, 0.0, -1.5), Vector3(0.0, 1.25, 4.2))
 		if _failed:
 			return
 
@@ -1014,6 +1108,7 @@ func _suite_arenas() -> void:
 	if (_qa_debug_hud or _qa_debug_gizmos) and dbg_arenas != null:
 		dbg_arenas.call("close_all")
 	await _return_to_hub_and_verify()
+
 
 func _apply_requested_debug_overlays() -> void:
 	var dbg: Node = get_node_or_null("/root/DebugSuite")
@@ -1024,13 +1119,16 @@ func _apply_requested_debug_overlays() -> void:
 	if _qa_debug_gizmos:
 		dbg.call("set_gizmos_enabled", true)
 
+
 func _reset_qa_time_scale() -> void:
 	if has_node("/root/TimeScaleManager"):
 		TimeScaleManager.clear_all()
 	Engine.time_scale = 1.0
 
+
 func _is_valid_vec3(v: Vector3) -> bool:
 	return not (is_nan(v.x) or is_nan(v.y) or is_nan(v.z))
+
 
 func _suite_gameplay() -> void:
 	var saved_accessories: Array[String] = GameState.equipped_accessories.duplicate()
@@ -1044,42 +1142,57 @@ func _suite_gameplay() -> void:
 	await _gameplay_arena01_bounds_bounce()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(
+			saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined
+		)
 		return
 
 	await _gameplay_ai_vs_props()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(
+			saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined
+		)
 		return
 
 	await _gameplay_alpha05_data_merge()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(
+			saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined
+		)
 		return
 
 	await _gameplay_tournament_4slot_multimatch()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(
+			saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined
+		)
 		return
 
 	await _gameplay_training04_mokujin_reset()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(
+			saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined
+		)
 		return
 
 	await _gameplay_alpha06_dossier_and_drills()
 	_reset_qa_time_scale()
 	if _failed:
-		_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+		_restore_gameplay_sandbox(
+			saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined
+		)
 		return
 
 	await _gameplay_alpha065_weapon_and_debug_suite()
 	_reset_qa_time_scale()
-	_restore_gameplay_sandbox(saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined)
+	_restore_gameplay_sandbox(
+		saved_accessories, saved_tournament, saved_trials, saved_dossier_state, saved_bunker_examined
+	)
+
 
 func _restore_gameplay_sandbox(
 	saved_accessories: Array[String],
@@ -1094,6 +1207,7 @@ func _restore_gameplay_sandbox(
 	GameState.pending_dossier_state = saved_dossier_state
 	GameState.bunker_files_examined = saved_bunker_examined
 	GameState.save_progress()
+
 
 func _gameplay_arena01_bounds_bounce() -> void:
 	_set_step("gameplay_arena01_bounds_bounce")
@@ -1162,7 +1276,12 @@ func _gameplay_arena01_bounds_bounce() -> void:
 	if wall_last_pos.x > 7.5 - 0.64 or wall_min_y < -2.0:
 		_fail("Wall bounce failed final check: pos=%s" % str(wall_last_pos))
 		return
-	print("[LIVE_QA] Arena01 wall bounce OK max_x=%.3f min_y=%.3f bounced=%s" % [wall_max_x, wall_min_y, str(wall_bounced)])
+	print(
+		(
+			"[LIVE_QA] Arena01 wall bounce OK max_x=%.3f min_y=%.3f bounced=%s"
+			% [wall_max_x, wall_min_y, str(wall_bounced)]
+		)
+	)
 
 	# 2) Ceiling bounce (left canopy zone)
 	var ceiling_y: float = float(p1.canopy_ceiling_zone.get("ceiling_y", 3.45))
@@ -1189,9 +1308,19 @@ func _gameplay_arena01_bounds_bounce() -> void:
 		if p1.velocity.y < 0.0:
 			ceil_saw_downward = true
 	if not ceil_saw_downward or p1.global_position.y > head_limit + 0.08:
-		_fail("Ceiling bounce did not rebound downward: peak_y=%.3f end_y=%.3f vel_y=%.3f" % [ceil_peak_y, p1.global_position.y, p1.velocity.y])
+		_fail(
+			(
+				"Ceiling bounce did not rebound downward: peak_y=%.3f end_y=%.3f vel_y=%.3f"
+				% [ceil_peak_y, p1.global_position.y, p1.velocity.y]
+			)
+		)
 		return
-	print("[LIVE_QA] Arena01 ceiling bounce OK peak_y=%.3f end_y=%.3f limit=%.3f" % [ceil_peak_y, p1.global_position.y, head_limit])
+	print(
+		(
+			"[LIVE_QA] Arena01 ceiling bounce OK peak_y=%.3f end_y=%.3f limit=%.3f"
+			% [ceil_peak_y, p1.global_position.y, head_limit]
+		)
+	)
 
 	# 3) Visual pothole decal pass-through check (no fall / no block)
 	var pothole: Node3D = scene.find_child("GroundPotholeDecal", true, false) as Node3D
@@ -1228,6 +1357,7 @@ func _gameplay_arena01_bounds_bounce() -> void:
 	print("[LIVE_QA] Arena01 pothole pass-through OK max_x=%.3f ph_x=%.3f min_y=%.3f" % [ph_max_x, ph_pos.x, ph_min_y])
 
 	await _capture("gameplay_arena01_stress")
+
 
 func _gameplay_ai_vs_props() -> void:
 	var main_arenas: Array[String] = [
@@ -1348,9 +1478,19 @@ func _gameplay_ai_vs_props() -> void:
 				max_p1_stall = maxf(max_p1_stall, p1_stall)
 				max_p2_stall = maxf(max_p2_stall, p2_stall)
 				if p1_stall > 2.2:
-					print("[LIVE_QA_WARN] AI stall P1 arena=%s stall=%.2fs dist=%.2f pos=%s" % [aid, p1_stall, opp_dist, str(p1_pos)])
+					print(
+						(
+							"[LIVE_QA_WARN] AI stall P1 arena=%s stall=%.2fs dist=%.2f pos=%s"
+							% [aid, p1_stall, opp_dist, str(p1_pos)]
+						)
+					)
 				if p2_stall > 2.2:
-					print("[LIVE_QA_WARN] AI stall P2 arena=%s stall=%.2fs dist=%.2f pos=%s" % [aid, p2_stall, opp_dist, str(p2_pos)])
+					print(
+						(
+							"[LIVE_QA_WARN] AI stall P2 arena=%s stall=%.2fs dist=%.2f pos=%s"
+							% [aid, p2_stall, opp_dist, str(p2_pos)]
+						)
+					)
 				if p1_stall > 3.8 or p2_stall > 3.8:
 					_reset_qa_time_scale()
 					_fail("AI permanently stalled against prop in %s (p1=%.2fs p2=%.2fs)" % [aid, p1_stall, p2_stall])
@@ -1360,13 +1500,19 @@ func _gameplay_ai_vs_props() -> void:
 				p2_prev = p2_pos
 
 		_reset_qa_time_scale()
-		print("[LIVE_QA] AI vs props OK arena=%s sim=%.2fs max_stall=(%.2f, %.2f)" % [aid, sim_elapsed, max_p1_stall, max_p2_stall])
+		print(
+			(
+				"[LIVE_QA] AI vs props OK arena=%s sim=%.2fs max_stall=(%.2f, %.2f)"
+				% [aid, sim_elapsed, max_p1_stall, max_p2_stall]
+			)
+		)
 		if aid == "parcheggio_slug":
 			await _capture("gameplay_ai_arena_01")
 		elif aid == "ny_madonnina":
 			await _capture("gameplay_ai_arena_10")
 		if _failed:
 			return
+
 
 func _gameplay_alpha05_data_merge() -> void:
 	_set_step("gameplay_alpha05_data_merge")
@@ -1382,7 +1528,11 @@ func _gameplay_alpha05_data_merge() -> void:
 		_fail("DazZ move 11 expected 'Mossa firma', got '%s'" % (dazz_m11.move_name if dazz_m11 != null else "null"))
 		return
 	var dazz_fd: FighterData = CombatDatabase.get_fighter_data("dazz")
-	if dazz_fd == null or dazz_fd.get_move_by_id("m11_special_neutral") == null or dazz_fd.get_move_by_id("m11_special_neutral").move_name != "Mossa firma":
+	if (
+		dazz_fd == null
+		or dazz_fd.get_move_by_id("m11_special_neutral") == null
+		or dazz_fd.get_move_by_id("m11_special_neutral").move_name != "Mossa firma"
+	):
 		_fail("DazZ FighterData move 11 verification failed")
 		return
 
@@ -1489,11 +1639,18 @@ func _gameplay_alpha05_data_merge() -> void:
 	GameState.equipped_accessories = ["trilly", "maschera_neon", "mantello_nebbia"]
 	var speed_stack_mod: StatModifier = StatModifier.compose(GameState.get_active_wardrobe_modifiers())
 	if speed_stack_mod.move_speed_mult > StatModifier.MAX_MOVE_SPEED_MULT + 0.001:
-		_fail("Anti-stack cap violated on move_speed_mult: %.4f > %.4f" % [speed_stack_mod.move_speed_mult, StatModifier.MAX_MOVE_SPEED_MULT])
+		_fail(
+			(
+				"Anti-stack cap violated on move_speed_mult: %.4f > %.4f"
+				% [speed_stack_mod.move_speed_mult, StatModifier.MAX_MOVE_SPEED_MULT]
+			)
+		)
 		return
 	var arena_shadows: int = RenderPipeline2026.count_active_shadow_lights(sans_scene)
 	if arena_shadows > RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA:
-		_fail("Arena shadow lights exceed budget: %d > %d" % [arena_shadows, RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA])
+		_fail(
+			"Arena shadow lights exceed budget: %d > %d" % [arena_shadows, RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA]
+		)
 		return
 	await _wait_frames(5)
 	var live_dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -1511,7 +1668,13 @@ func _gameplay_alpha05_data_merge() -> void:
 		for qa_ch: Node in qa_n.get_children():
 			qa_svp_stack.append(qa_ch)
 	await _wait_frames(2)
-	print("[LIVE_QA] Alpha 0.5 + 0.7 Step 7A.4 checks OK (DazZ m11, Jeff -15%%, caps OK, shadows=%d dc=%d)" % [arena_shadows, live_dc])
+	print(
+		(
+			"[LIVE_QA] Alpha 0.5 + 0.7 Step 7A.4 checks OK (DazZ m11, Jeff -15%%, caps OK, shadows=%d dc=%d)"
+			% [arena_shadows, live_dc]
+		)
+	)
+
 
 func _gameplay_tournament_4slot_multimatch() -> void:
 	_set_step("gameplay_tournament_4slot_multimatch")
@@ -1564,7 +1727,12 @@ func _gameplay_tournament_4slot_multimatch() -> void:
 			return
 		var eff_mod: StatModifier = p1.get_effective_stat_modifier()
 		if absf(eff_mod.transform_drain_mult - 0.85) > 0.001:
-			_fail("Tournament match %d Jeff transform_drain_mult lost (%.4f)" % [match_idx + 1, eff_mod.transform_drain_mult])
+			_fail(
+				(
+					"Tournament match %d Jeff transform_drain_mult lost (%.4f)"
+					% [match_idx + 1, eff_mod.transform_drain_mult]
+				)
+			)
 			return
 		if eff_mod.jp_gain_mult < 1.10:
 			_fail("Tournament match %d Orologio jp_gain_mult lost (%.4f)" % [match_idx + 1, eff_mod.jp_gain_mult])
@@ -1588,7 +1756,12 @@ func _gameplay_tournament_4slot_multimatch() -> void:
 			return
 
 	if str(GameState.active_tournament.get("champion", "")) != "nastysean":
-		_fail("Expected nastysean as 4-slot tournament champion, got '%s'" % str(GameState.active_tournament.get("champion", "")))
+		_fail(
+			(
+				"Expected nastysean as 4-slot tournament champion, got '%s'"
+				% str(GameState.active_tournament.get("champion", ""))
+			)
+		)
 		return
 
 	await _return_to_hub_and_verify()
@@ -1597,9 +1770,15 @@ func _gameplay_tournament_4slot_multimatch() -> void:
 	await _wait_frames(4)
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var objects_after: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
-	print("[LIVE_QA] Tournament 4-slot OK orphans %d->%d objects %d->%d" % [orphans_before, orphans_after, objects_before, objects_after])
+	print(
+		(
+			"[LIVE_QA] Tournament 4-slot OK orphans %d->%d objects %d->%d"
+			% [orphans_before, orphans_after, objects_before, objects_after]
+		)
+	)
 	if orphans_after != 0:
 		_fail("Orphan nodes detected after 4-slot tournament: %d" % orphans_after)
+
 
 func _gameplay_training04_mokujin_reset() -> void:
 	_set_step("gameplay_training04_mokujin_reset")
@@ -1662,7 +1841,12 @@ func _gameplay_training04_mokujin_reset() -> void:
 			return
 		var drift: float = p2.global_position.distance_to(init_pos)
 		if drift >= 0.15:
-			_fail("Mokujin drift after reset cycle %d: %.4f (init=%s now=%s)" % [cycle + 1, drift, str(init_pos), str(p2.global_position)])
+			_fail(
+				(
+					"Mokujin drift after reset cycle %d: %.4f (init=%s now=%s)"
+					% [cycle + 1, drift, str(init_pos), str(p2.global_position)]
+				)
+			)
 			return
 		if not is_equal_approx(p2.hp, 1000.0):
 			_fail("Mokujin HP not reset after cycle %d: %.1f" % [cycle + 1, p2.hp])
@@ -1676,6 +1860,7 @@ func _gameplay_training04_mokujin_reset() -> void:
 	if _failed:
 		return
 	await _return_to_hub_and_verify()
+
 
 func _gameplay_alpha06_dossier_and_drills() -> void:
 	const DOSSIER_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
@@ -1730,7 +1915,8 @@ func _gameplay_alpha06_dossier_and_drills() -> void:
 		return
 	await _wait_frames(5)
 
-	# Step 2: All 5 drill categories on nastysean (0=base, 4=guard_break, 10=special_sp, 13=jankie_link, 14=substitution_l1)
+	# Step 2: All 5 drill categories on nastysean (0=base, 4=guard_break, 10=special_sp, 13=jankie_link,
+	# 14=substitution_l1)
 	_set_step("gameplay_alpha06_5_drills")
 	var drill_specs: Array[Dictionary] = [
 		{"idx": 0, "move_id": "m01_light_combo", "type": "base"},
@@ -1755,7 +1941,8 @@ func _gameplay_alpha06_dossier_and_drills() -> void:
 				"opponent_id": "mokujin",
 				"arena_id": "monastero_shadowslug",
 				"cage_enabled": false,
-				"combo_drill": {
+				"combo_drill":
+				{
 					"fighter_id": "nastysean",
 					"target_move_index": idx,
 					"return_to": DOSSIER_SCENE_PATH,
@@ -1784,14 +1971,23 @@ func _gameplay_alpha06_dossier_and_drills() -> void:
 		if not (fd_live.has("startup_frames") and fd_live.has("active_frames") and fd_live.has("recovery_frames")):
 			_fail("get_live_frame_data missing frame keys on drill idx=%d" % idx)
 			return
-		if int(fd_live["startup_frames"]) <= 0 or int(fd_live["active_frames"]) <= 0 or int(fd_live["recovery_frames"]) <= 0:
+		if (
+			int(fd_live["startup_frames"]) <= 0
+			or int(fd_live["active_frames"]) <= 0
+			or int(fd_live["recovery_frames"]) <= 0
+		):
 			_fail("Invalid live frame data on drill idx=%d: %s" % [idx, str(fd_live)])
 			return
 
 		match expected_type:
 			"guard_break":
 				if p2.training_dummy_mode != "block":
-					_fail("Expected EnemyFighter.training_dummy_mode=='block' for guard_break (got %s)" % p2.training_dummy_mode)
+					_fail(
+						(
+							"Expected EnemyFighter.training_dummy_mode=='block' for guard_break (got %s)"
+							% p2.training_dummy_mode
+						)
+					)
 					return
 			"special_sp":
 				if p1.sp < 99.0:
@@ -1803,7 +1999,12 @@ func _gameplay_alpha06_dossier_and_drills() -> void:
 					return
 			"substitution_l1":
 				if p2.training_dummy_mode != "counter" and p1.sim.sub_cd > 0.01:
-					_fail("Expected counter dummy or ready L1 sub for substitution_l1 (mode=%s cd=%.2f)" % [p2.training_dummy_mode, p1.sim.sub_cd])
+					_fail(
+						(
+							"Expected counter dummy or ready L1 sub for substitution_l1 (mode=%s cd=%.2f)"
+							% [p2.training_dummy_mode, p1.sim.sub_cd]
+						)
+					)
 					return
 
 		if expected_type == "guard_break":
@@ -1865,7 +2066,10 @@ func _gameplay_alpha06_dossier_and_drills() -> void:
 	var prove_found: bool = false
 	var term: Node = hub.call("get_id_me_terminal")
 	if term != null:
-		prove_found = _has_label_containing(term, "PROVE COMBO") and _has_label_containing(term, "%d / 105" % GameState.get_total_trials_completed_count())
+		prove_found = (
+			_has_label_containing(term, "PROVE COMBO")
+			and _has_label_containing(term, "%d / 105" % GameState.get_total_trials_completed_count())
+		)
 	if not prove_found:
 		_fail("Id|Me telemetry missing 'PROVE COMBO' card with updated count (>= 5)")
 		return
@@ -1875,6 +2079,7 @@ func _gameplay_alpha06_dossier_and_drills() -> void:
 	hub.call("close_id_me_terminal")
 	await _wait_frames(3)
 	print("[LIVE_QA] Alpha 0.6 return to dossier & Id|Me PROVE COMBO OK (trials=%d)" % trials_cnt)
+
 
 func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 	_set_step("weapon_and_debug_suite")
@@ -1929,7 +2134,12 @@ func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 	if dropped_body == null or not is_instance_valid(dropped_body) or not dropped_body.is_inside_tree():
 		_fail("Dropped weapon RigidBody3D missing or not in scene tree")
 		return
-	print("[LIVE_QA] Alpha 0.6.5 weapon dropped OK body=%s pos=%s" % [str(dropped_body.name), str(dropped_body.global_position)])
+	print(
+		(
+			"[LIVE_QA] Alpha 0.6.5 weapon dropped OK body=%s pos=%s"
+			% [str(dropped_body.name), str(dropped_body.global_position)]
+		)
+	)
 
 	# 3) Short physics sim + anti-OOB clamp check (y = -5.0 -> y >= -2.0 & clamp_count >= 1)
 	for _i: int in range(4):
@@ -1946,15 +2156,30 @@ func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 			return
 	var post_clamp_y: float = dropped_body.global_position.y
 	if post_clamp_y < -2.0 or wa.clamp_count < 1 or wa.clamp_count <= prev_clamps:
-		_fail("Weapon anti-OOB clamp failed: y=%.3f clamp_count=%d (prev=%d)" % [post_clamp_y, wa.clamp_count, prev_clamps])
+		_fail(
+			(
+				"Weapon anti-OOB clamp failed: y=%.3f clamp_count=%d (prev=%d)"
+				% [post_clamp_y, wa.clamp_count, prev_clamps]
+			)
+		)
 		return
-	print("[LIVE_QA] Alpha 0.6.5 weapon anti-OOB clamp OK y=%.3f clamp_count=%d reason=%s" % [post_clamp_y, wa.clamp_count, wa.last_clamp_reason])
+	print(
+		(
+			"[LIVE_QA] Alpha 0.6.5 weapon anti-OOB clamp OK y=%.3f clamp_count=%d reason=%s"
+			% [post_clamp_y, wa.clamp_count, wa.last_clamp_reason]
+		)
+	)
 
 	# 4) Forced pickup -> EQUIPPED & is_disarmed == false
 	var picked_ok: bool = p1.try_pickup_weapon(true)
 	await _wait_frames(2)
 	if not picked_ok or p1.is_disarmed or wa.state != WeaponActor.State.EQUIPPED:
-		_fail("try_pickup_weapon(true) failed: ok=%s disarmed=%s state=%d" % [str(picked_ok), str(p1.is_disarmed), wa.state])
+		_fail(
+			(
+				"try_pickup_weapon(true) failed: ok=%s disarmed=%s state=%d"
+				% [str(picked_ok), str(p1.is_disarmed), wa.state]
+			)
+		)
 		return
 	print("[LIVE_QA] Alpha 0.6.5 weapon pickup OK socket=%s" % wa.active_socket)
 
@@ -1992,9 +2217,12 @@ func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 	if _failed:
 		return
 	if not TimeScaleManager.is_debug_paused() or not get_tree().paused:
-		_fail("DebugSuite F6 frame-step did not enter debug pause (flag=%s tree=%s)" % [
-			str(TimeScaleManager.is_debug_paused()), str(get_tree().paused)
-		])
+		_fail(
+			(
+				"DebugSuite F6 frame-step did not enter debug pause (flag=%s tree=%s)"
+				% [str(TimeScaleManager.is_debug_paused()), str(get_tree().paused)]
+			)
+		)
 		return
 	TimeScaleManager.set_debug_paused(false)
 	await _wait_frames(2)
@@ -2047,6 +2275,7 @@ func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 	await _wait_frames(2)
 	print("[LIVE_QA] Alpha 0.6.5 weapon_and_debug_suite OK")
 
+
 func _has_label_containing(root_node: Node, needle: String) -> bool:
 	if root_node is Label and (root_node as Label).text.contains(needle):
 		return true
@@ -2055,12 +2284,9 @@ func _has_label_containing(root_node: Node, needle: String) -> bool:
 			return true
 	return false
 
+
 func _capture_scene_entry(
-	shot_name: String,
-	scene_path: String,
-	category: String,
-	assets_visible: Array[String],
-	extra_flags: Array[String]
+	shot_name: String, scene_path: String, category: String, assets_visible: Array[String], extra_flags: Array[String]
 ) -> void:
 	var ui_issues_before: int = _ui_issues_count
 	var cam_issues_before: int = _camera_issues_count
@@ -2078,27 +2304,34 @@ func _capture_scene_entry(
 		qa_flags.append(flag)
 	var telemetry: Dictionary = _collect_scene_telemetry(scene_path, cam_issues_delta, ui_issues_delta)
 	var out_file: String = "%s_%s.png" % [_qa_res, shot_name]
-	_capture_manifest.append({
-		"file": out_file,
-		"filename": out_file,
-		"scene": scene_path,
-		"scene_path": scene_path,
-		"category": category,
-		"resolution": _qa_res,
-		"build_version": BUILD_VERSION,
-		"assets_visible": assets_visible,
-		"qa_flags": qa_flags,
-		"captured_at": Time.get_datetime_string_from_system(true) + "Z",
-		"viewport_size": telemetry.get("viewport_size", []),
-		"camera_bounds": telemetry.get("camera_bounds", {}),
-		"models_loaded": telemetry.get("models_loaded", {}),
-		"tris_skin": telemetry.get("tris_skin", {}),
-		"monitors": telemetry.get("monitors", {}),
-		"frametime": telemetry.get("frametime", {}),
-	})
+	(
+		_capture_manifest
+		. append(
+			{
+				"file": out_file,
+				"filename": out_file,
+				"scene": scene_path,
+				"scene_path": scene_path,
+				"category": category,
+				"resolution": _qa_res,
+				"build_version": BUILD_VERSION,
+				"assets_visible": assets_visible,
+				"qa_flags": qa_flags,
+				"captured_at": Time.get_datetime_string_from_system(true) + "Z",
+				"viewport_size": telemetry.get("viewport_size", []),
+				"camera_bounds": telemetry.get("camera_bounds", {}),
+				"models_loaded": telemetry.get("models_loaded", {}),
+				"tris_skin": telemetry.get("tris_skin", {}),
+				"monitors": telemetry.get("monitors", {}),
+				"frametime": telemetry.get("frametime", {}),
+			}
+		)
+	)
+
 
 func _round_vec3_array(v: Vector3) -> Array[float]:
 	return [snappedf(v.x, 0.001), snappedf(v.y, 0.001), snappedf(v.z, 0.001)]
+
 
 func _count_mesh_tris(mesh: Mesh) -> int:
 	if mesh == null:
@@ -2123,6 +2356,7 @@ func _count_mesh_tris(mesh: Mesh) -> int:
 			if vert_var is PackedVector3Array:
 				tris += (vert_var as PackedVector3Array).size() / 3
 	return tris
+
 
 func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issues_delta: int) -> Dictionary:
 	var tree: SceneTree = get_tree()
@@ -2169,7 +2403,9 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 			bounds_info["bounds_type"] = "rect"
 			bounds_info["bounds_rect"] = [snappedf(b_rect.x, 0.01), snappedf(b_rect.y, 0.01)]
 			if has_main_cam:
-				bounds_info["camera_in_bounds"] = absf(cam_pos_for_bounds.x) <= b_rect.x + 0.6 and absf(cam_pos_for_bounds.z) <= b_rect.y + 0.6
+				bounds_info["camera_in_bounds"] = (
+					absf(cam_pos_for_bounds.x) <= b_rect.x + 0.6 and absf(cam_pos_for_bounds.z) <= b_rect.y + 0.6
+				)
 		else:
 			var b_rad_var: Variant = current_scene.get("_bounds_radius")
 			if b_rad_var != null and float(b_rad_var) > 0.5:
@@ -2177,7 +2413,9 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 				bounds_info["bounds_type"] = "radius"
 				bounds_info["bounds_radius"] = snappedf(b_rad, 0.01)
 				if has_main_cam:
-					bounds_info["camera_in_bounds"] = Vector2(cam_pos_for_bounds.x, cam_pos_for_bounds.z).length() <= b_rad + 0.6
+					bounds_info["camera_in_bounds"] = (
+						Vector2(cam_pos_for_bounds.x, cam_pos_for_bounds.z).length() <= b_rad + 0.6
+					)
 
 	var sub_cams: Array[Dictionary] = []
 	var studio_3d_list: Array[String] = []
@@ -2204,12 +2442,17 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 				var svp: SubViewport = node as SubViewport
 				var svp_cam: Camera3D = svp.get_camera_3d()
 				if svp_cam != null and is_instance_valid(svp_cam):
-					sub_cams.append({
-						"viewport_name": str(svp.name),
-						"camera_name": str(svp_cam.name),
-						"position": _round_vec3_array(svp_cam.global_position),
-						"fov": snappedf(svp_cam.fov, 0.01),
-					})
+					(
+						sub_cams
+						. append(
+							{
+								"viewport_name": str(svp.name),
+								"camera_name": str(svp_cam.name),
+								"position": _round_vec3_array(svp_cam.global_position),
+								"fov": snappedf(svp_cam.fov, 0.01),
+							}
+						)
+					)
 
 			if node.has_meta("studio_3d_source"):
 				var is_studio: bool = bool(node.get_meta("studio_3d_source"))
@@ -2229,13 +2472,18 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 						studio_3d_list.append(m_path)
 					else:
 						models_list.append(m_path)
-					model_entries.append({
-						"name": str(node.name),
-						"source": bucket,
-						"kind": "character",
-						"char_id": char_id_str,
-						"path": m_path,
-					})
+					(
+						model_entries
+						. append(
+							{
+								"name": str(node.name),
+								"source": bucket,
+								"kind": "character",
+								"char_id": char_id_str,
+								"path": m_path,
+							}
+						)
+					)
 			elif not node.scene_file_path.is_empty() and node != current_scene:
 				var sfp: String = node.scene_file_path
 				if "assets/studio_3d/" in sfp or "assets/models/" in sfp:
@@ -2247,13 +2495,22 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 							studio_3d_list.append(sfp)
 						else:
 							models_list.append(sfp)
-						model_entries.append({
-							"name": str(node.name),
-							"source": bucket_sfp,
-							"kind": "scene_or_glb",
-							"path": sfp,
-						})
-			elif node.name.begins_with("Prop_") or node.name.begins_with("Accessory_") or node.name.begins_with("ExternalWeapon_"):
+						(
+							model_entries
+							. append(
+								{
+									"name": str(node.name),
+									"source": bucket_sfp,
+									"kind": "scene_or_glb",
+									"path": sfp,
+								}
+							)
+						)
+			elif (
+				node.name.begins_with("Prop_")
+				or node.name.begins_with("Accessory_")
+				or node.name.begins_with("ExternalWeapon_")
+			):
 				var prefix_kind: String = "prop"
 				var sub_dir: String = "props"
 				var item_id: String = str(node.name)
@@ -2272,12 +2529,17 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 				if not seen_model_ids.has(key_inf):
 					seen_model_ids[key_inf] = true
 					models_list.append(inferred_path)
-					model_entries.append({
-						"name": str(node.name),
-						"source": "models",
-						"kind": prefix_kind,
-						"path": inferred_path,
-					})
+					(
+						model_entries
+						. append(
+							{
+								"name": str(node.name),
+								"source": "models",
+								"kind": prefix_kind,
+								"path": inferred_path,
+							}
+						)
+					)
 
 			if node is Skeleton3D:
 				var skel: Skeleton3D = node as Skeleton3D
@@ -2295,21 +2557,30 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 			if node.has_method("is_fallback_active") and node.has_method("get_video_path"):
 				var is_fb: bool = bool(node.call("is_fallback_active"))
 				var vpath: String = str(node.call("get_video_path"))
-				var vp_tex_ok: bool = bool(node.call("has_valid_viewport_texture")) if node.has_method("has_valid_viewport_texture") else false
+				var vp_tex_ok: bool = (
+					bool(node.call("has_valid_viewport_texture"))
+					if node.has_method("has_valid_viewport_texture")
+					else false
+				)
 				var ogv_exists: bool = not vpath.is_empty() and FileAccess.file_exists(vpath)
 				if is_fb:
 					fallback_count += 1
 				else:
 					ogv_active_count += 1
-				monitor_items.append({
-					"name": str(node.name),
-					"node_path": str(node.get_path()),
-					"video_path": vpath,
-					"ogv_exists": ogv_exists,
-					"mode": "fallback" if is_fb else "ogv",
-					"is_fallback": is_fb,
-					"viewport_texture_valid": vp_tex_ok,
-				})
+				(
+					monitor_items
+					. append(
+						{
+							"name": str(node.name),
+							"node_path": str(node.get_path()),
+							"video_path": vpath,
+							"ogv_exists": ogv_exists,
+							"mode": "fallback" if is_fb else "ogv",
+							"is_fallback": is_fb,
+							"viewport_texture_valid": vp_tex_ok,
+						}
+					)
+				)
 
 			for i: int in range(node.get_child_count()):
 				stack.append(node.get_child(i))
@@ -2317,19 +2588,22 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 	return {
 		"scene": scene_path,
 		"viewport_size": vp_size,
-		"camera_bounds": {
+		"camera_bounds":
+		{
 			"main_camera": main_cam_info,
 			"subviewport_cameras": sub_cams,
 			"bounds": bounds_info,
 		},
-		"models_loaded": {
+		"models_loaded":
+		{
 			"studio_3d_count": studio_3d_list.size(),
 			"models_count": models_list.size(),
 			"studio_3d": studio_3d_list,
 			"models": models_list,
 			"entries": model_entries,
 		},
-		"tris_skin": {
+		"tris_skin":
+		{
 			"total_tris": total_tris,
 			"visible_mesh_instances": visible_meshes,
 			"skinned_meshes": skinned_meshes,
@@ -2338,13 +2612,15 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 			"render_primitives_in_frame": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 			"render_draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		},
-		"monitors": {
+		"monitors":
+		{
 			"total": monitor_items.size(),
 			"ogv_active_count": ogv_active_count,
 			"fallback_count": fallback_count,
 			"items": monitor_items,
 		},
-		"frametime": {
+		"frametime":
+		{
 			"fps": snappedf(Performance.get_monitor(Performance.TIME_FPS), 0.1),
 			"frame_time_ms": snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01),
 			"last_delta_ms": snappedf(get_process_delta_time() * 1000.0, 0.01),
@@ -2352,6 +2628,7 @@ func _collect_scene_telemetry(scene_path: String, cam_issues_delta: int, ui_issu
 			"vram_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
 		},
 	}
+
 
 func _write_capture_manifest() -> void:
 	DirAccess.make_dir_recursive_absolute(_out_dir_abs)
@@ -2363,6 +2640,7 @@ func _write_capture_manifest() -> void:
 	file.store_string(JSON.stringify(_capture_manifest, "  "))
 	file.close()
 	print("[LIVE_QA] Saved capture_manifest.json entries=%d path=%s" % [_capture_manifest.size(), manifest_path])
+
 
 func _suite_scene_capture() -> void:
 	_capture_manifest.clear()
@@ -2411,7 +2689,9 @@ func _suite_scene_capture() -> void:
 	await _wait_frames(5)
 	var dossier_assets: Array[String] = ["top_secret_bunker_file", "nastysean", "slot_grid_16"]
 	var dossier_flags: Array[String] = []
-	await _capture_scene_entry("scene_bunker_file_dossier", DOSSIER_SCENE_PATH, ui_category, dossier_assets, dossier_flags)
+	await _capture_scene_entry(
+		"scene_bunker_file_dossier", DOSSIER_SCENE_PATH, ui_category, dossier_assets, dossier_flags
+	)
 	if _failed:
 		return
 
@@ -2421,7 +2701,9 @@ func _suite_scene_capture() -> void:
 	await _wait_frames(5)
 	var fighter_assets: Array[String] = ["nastysean", "3dforge_rig", "top_secret_bunker_file"]
 	var fighter_flags: Array[String] = ["minY_ground_check"]
-	await _capture_scene_entry("scene_fighter_3dforge", DOSSIER_SCENE_PATH, "Fighter_3DForge", fighter_assets, fighter_flags)
+	await _capture_scene_entry(
+		"scene_fighter_3dforge", DOSSIER_SCENE_PATH, "Fighter_3DForge", fighter_assets, fighter_flags
+	)
 	if _failed:
 		return
 
@@ -2438,7 +2720,8 @@ func _suite_scene_capture() -> void:
 		"cage_enabled": false,
 		"p2_control_mode": "cpu",
 		"ai_difficulty": "normal",
-		"combo_drill": {
+		"combo_drill":
+		{
 			"fighter_id": "nastysean",
 			"target_move_index": 0,
 			"return_to": DOSSIER_SCENE_PATH,

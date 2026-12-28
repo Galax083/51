@@ -30,8 +30,10 @@ var _steam_singleton: Object = null
 var _last_presence_token: String = TOKEN_TERMINAL
 var _last_presence_status_key: String = "STEAM_STATUS_TERMINAL"
 
+
 func get_build_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
+
 
 func _ready() -> void:
 	if Engine.has_singleton("Steam"):
@@ -53,15 +55,19 @@ func _ready() -> void:
 			gs_node.connect("locale_changed", _on_locale_changed)
 	set_process(steam_available and _steam_singleton != null)
 
+
 func _on_locale_changed(_new_locale: String) -> void:
 	refresh_rich_presence()
+
 
 func _process(_delta: float) -> void:
 	if steam_available and _steam_singleton != null:
 		_steam_singleton.call("run_callbacks")
 
+
 func is_online() -> bool:
 	return steam_available
+
 
 func get_steam_locale() -> String:
 	if not steam_available or _steam_singleton == null:
@@ -75,10 +81,12 @@ func get_steam_locale() -> String:
 		return ""
 	return str(STEAM_LANGUAGE_MAP.get(raw_lang, raw_lang))
 
+
 func get_player_name() -> String:
 	if steam_available and _steam_singleton != null:
 		return str(_steam_singleton.call("getPersonaName"))
 	return GameState.agent_tag
+
 
 func unlock_achievement(achievement_id: String) -> void:
 	if not steam_available or _steam_singleton == null:
@@ -86,6 +94,7 @@ func unlock_achievement(achievement_id: String) -> void:
 	var api_name := "ACH_" + achievement_id.to_upper()
 	_steam_singleton.call("setAchievement", api_name)
 	_steam_singleton.call("storeStats")
+
 
 func set_rich_presence(status_or_token: String, display_token: String = "") -> void:
 	if status_or_token.begins_with("#"):
@@ -96,6 +105,7 @@ func set_rich_presence(status_or_token: String, display_token: String = "") -> v
 		_last_presence_status_key = status_or_token
 	refresh_rich_presence()
 
+
 func refresh_rich_presence() -> void:
 	if not steam_available or _steam_singleton == null:
 		return
@@ -103,11 +113,14 @@ func refresh_rich_presence() -> void:
 	_steam_singleton.call("setRichPresence", "steam_display", _last_presence_token)
 	_steam_singleton.call("setRichPresence", "status", localized_status)
 
+
 func get_last_presence_token() -> String:
 	return _last_presence_token
 
+
 func get_last_presence_status() -> String:
 	return tr(_last_presence_status_key)
+
 
 func sync_cloud() -> void:
 	# Predisposto per Steam Cloud Auto-Cloud (user://save_profile.cfg) o ISteamRemoteStorage.

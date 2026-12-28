@@ -1,0 +1,26 @@
+title = "The Slaughter~out!? (Galax083/51) Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "discord-webhook-url"
+description = "Discord Webhook URL (including DISCORD_WEBHOOK_URLS from .env.example)"
+regex = '''https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/\d{17,20}/[A-Za-z0-9_-]{32,}'''
+keywords = [
+    "discord.com/api/webhooks",
+    "discordapp.com/api/webhooks",
+    "discord_webhook_urls",
+    "discord_webhook_url",
+]
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Telegram Bot API Token (including TELEGRAM_BOT_TOKEN from .env.example)"
+regex = '''(?i)(?:telegram[_-]?bot[_-]?token\s*[:=]\s*['"]?[0-9]{8,10}:[A-Za-z0-9_-]{35}['"]?|\b[0-9]{8,10}:[A-Za-z0-9_-]{35}\b)'''
+
+[allowlist]
+description = "Allow placeholder environment variable documentation in .env.example only"
+paths = [
+    '''^\.env\.example$''',
+]

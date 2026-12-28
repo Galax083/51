@@ -54,17 +54,22 @@ const FRAME_RATE := 60.0
 @export var effect: String = ""
 @export var effect_chance: float = 0.0
 
+
 func get_total_frames() -> int:
 	return maxi(1, startup_frames + active_frames + recovery_frames)
+
 
 func get_total_duration() -> float:
 	return float(get_total_frames()) / FRAME_RATE
 
+
 func get_startup_duration() -> float:
 	return float(maxi(0, startup_frames)) / FRAME_RATE
 
+
 func get_active_end_duration() -> float:
 	return float(maxi(1, startup_frames + active_frames)) / FRAME_RATE
+
 
 func get_phase_ratios() -> Vector2:
 	var total := float(get_total_frames())
@@ -72,11 +77,14 @@ func get_phase_ratios() -> Vector2:
 	var active_end_ratio := clampf(float(maxi(1, startup_frames + active_frames)) / total, start_ratio + 0.02, 0.98)
 	return Vector2(start_ratio, active_end_ratio)
 
+
 func get_hit_stun_sec() -> float:
 	return maxf(0.10, float(maxi(1, hit_stun_frames)) / FRAME_RATE)
 
+
 func get_block_stun_sec() -> float:
 	return maxf(0.08, float(maxi(1, block_stun_frames)) / FRAME_RATE)
+
 
 func sample_velocity_curve(t: float) -> float:
 	var n := velocity_curve.size()
@@ -91,11 +99,14 @@ func sample_velocity_curve(t: float) -> float:
 	var frac := scaled - float(i0)
 	return lerpf(velocity_curve[i0], velocity_curve[i1], frac) * dash_speed
 
+
 func get_localized_name() -> String:
 	return TranslationServer.translate(move_name) if not move_name.is_empty() else ""
 
+
 func get_localized_description() -> String:
 	return TranslationServer.translate(description) if not description.is_empty() else ""
+
 
 func to_dict() -> Dictionary:
 	return {
@@ -141,6 +152,7 @@ func to_dict() -> Dictionary:
 		"effect": effect,
 		"effect_chance": effect_chance,
 	}
+
 
 static func from_dict(d: Dictionary) -> MoveData:
 	var mv := MoveData.new()

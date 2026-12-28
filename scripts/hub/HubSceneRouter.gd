@@ -52,6 +52,7 @@ var _failed_title: String = ""
 
 var _last_progress_pct: int = 0
 
+
 func _ready() -> void:
 	_build_transition_ui()
 	if has_node("/root/GameState"):
@@ -63,6 +64,7 @@ func _ready() -> void:
 			gs.connect("settings_changed", cb)
 	set_process(false)
 
+
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
@@ -72,10 +74,15 @@ func _exit_tree() -> void:
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
 			gs.disconnect("settings_changed", cb)
 
+
 func _on_locale_changed(_new_locale: String) -> void:
 	if _title_lbl != null:
 		if _loading_active:
-			_title_lbl.text = (tr("ROUTER_LOADING_DEST_FMT") % _loading_title) if _show_progress else (tr("ROUTER_CONNECTING_DEST_FMT") % _loading_title)
+			_title_lbl.text = (
+				(tr("ROUTER_LOADING_DEST_FMT") % _loading_title)
+				if _show_progress
+				else (tr("ROUTER_CONNECTING_DEST_FMT") % _loading_title)
+			)
 		else:
 			_title_lbl.text = tr("ROUTER_CONNECTING")
 	if _status_lbl != null:
@@ -86,6 +93,7 @@ func _on_locale_changed(_new_locale: String) -> void:
 		else:
 			_status_lbl.text = tr("ROUTER_LOADING_RESOURCES") % 0
 
+
 func _on_settings_changed() -> void:
 	UiThemeFactory.refresh_shared_theme()
 	if _root != null and is_instance_valid(_root):
@@ -95,6 +103,7 @@ func _on_settings_changed() -> void:
 	if _error_card != null and is_instance_valid(_error_card):
 		UiThemeFactory.style_panel(_error_card, "glass", UiThemeFactory.COL_DANGER)
 	UiThemeFactory.refresh_node_high_contrast(self)
+
 
 func _build_transition_ui() -> void:
 	_layer = CanvasLayer.new()
@@ -189,6 +198,7 @@ func _build_transition_ui() -> void:
 	_error_close_btn.pressed.connect(dismiss_load_error)
 	erow.add_child(_error_close_btn)
 
+
 func resolve_destination_title(scene_path: String, destination_title: String = "") -> String:
 	var explicit: String = destination_title.strip_edges()
 	if not explicit.is_empty():
@@ -198,38 +208,50 @@ func resolve_destination_title(scene_path: String, destination_title: String = "
 	var fallback: String = scene_path.get_file().get_basename().replace("_", " ").strip_edges().to_upper()
 	return fallback if not fallback.is_empty() else "SETTORE BUNKER"
 
+
 func set_last_portal(portal_id: String) -> void:
 	last_hub_portal_id = portal_id
+
 
 func consume_last_portal() -> String:
 	var pid: String = last_hub_portal_id
 	return pid
 
+
 func clear_last_portal() -> void:
 	last_hub_portal_id = ""
 
+
 func set_pending_hub_overlay(overlay_id: String) -> void:
 	pending_hub_overlay = overlay_id.strip_edges()
+
 
 func consume_pending_hub_overlay() -> String:
 	var ov: String = pending_hub_overlay
 	pending_hub_overlay = ""
 	return ov
 
+
 func clear_pending_hub_overlay() -> void:
 	pending_hub_overlay = ""
+
 
 func is_transitioning() -> bool:
 	return _is_transitioning
 
+
 func has_load_error() -> bool:
 	return _error_visible and _error_card != null and _error_card.visible
+
 
 func dismiss_load_error() -> void:
 	_hide_error_panel()
 	_run_fade_out()
 
-func _emit_scene_load_failure(scene_path: String, reason: String, show_progress: bool, from_portal_id: String, err_code: int = OK) -> void:
+
+func _emit_scene_load_failure(
+	scene_path: String, reason: String, show_progress: bool, from_portal_id: String, err_code: int = OK
+) -> void:
 	var details: Dictionary = {
 		"show_progress": show_progress,
 		"from_portal_id": from_portal_id,
@@ -239,6 +261,7 @@ func _emit_scene_load_failure(scene_path: String, reason: String, show_progress:
 		details["error_code"] = err_code
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").call("emit_scene_load_failed", scene_path, reason, details)
+
 
 func _cancel_transition_ui() -> void:
 	if _fade_tween != null and is_instance_valid(_fade_tween):
@@ -258,7 +281,10 @@ func _cancel_transition_ui() -> void:
 	set_process(false)
 	_ensure_current_scene_camera()
 
-func go_to_scene_async(scene_path: String, show_progress: bool = true, from_portal_id: String = "", destination_title: String = "") -> Error:
+
+func go_to_scene_async(
+	scene_path: String, show_progress: bool = true, from_portal_id: String = "", destination_title: String = ""
+) -> Error:
 	if _is_transitioning or _loading_active:
 		_emit_scene_load_failure(scene_path, "busy", show_progress, from_portal_id, ERR_BUSY)
 		return ERR_BUSY
@@ -295,11 +321,16 @@ func go_to_scene_async(scene_path: String, show_progress: bool = true, from_port
 	if _status_lbl != null:
 		_status_lbl.text = tr("ROUTER_INIT_STREAMING") % 0
 	if _title_lbl != null:
-		_title_lbl.text = (tr("ROUTER_LOADING_DEST_FMT") % _loading_title) if show_progress else (tr("ROUTER_CONNECTING_DEST_FMT") % _loading_title)
+		_title_lbl.text = (
+			(tr("ROUTER_LOADING_DEST_FMT") % _loading_title)
+			if show_progress
+			else (tr("ROUTER_CONNECTING_DEST_FMT") % _loading_title)
+		)
 
 	_run_fade_in()
 	set_process(true)
 	return OK
+
 
 func return_to_hub(portal_id: String = "", overlay_id: String = "") -> Error:
 	if not portal_id.is_empty():
@@ -308,10 +339,12 @@ func return_to_hub(portal_id: String = "", overlay_id: String = "") -> Error:
 		pending_hub_overlay = overlay_id.strip_edges()
 	return go_to_scene_async(HUB_SCENE_PATH, false)
 
+
 func _hide_error_panel() -> void:
 	_error_visible = false
 	if _error_card != null:
 		_error_card.visible = false
+
 
 func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 	_failed_scene_path = failed_path
@@ -339,7 +372,7 @@ func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 		_error_title_lbl.text = "ERRORE CARICAMENTO SCENA // %s" % _failed_title
 	if _error_msg_lbl != null:
 		_error_msg_lbl.text = "Impossibile completare la transizione verso:\n%s\n%s" % [failed_path, detail]
-	var is_hub_target: bool = (failed_path == HUB_SCENE_PATH)
+	var is_hub_target: bool = failed_path == HUB_SCENE_PATH
 	if _error_hub_btn != null:
 		_error_hub_btn.visible = not is_hub_target
 		_error_hub_btn.disabled = is_hub_target
@@ -354,6 +387,7 @@ func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 		if _error_retry_btn != null and is_instance_valid(_error_retry_btn):
 			_error_retry_btn.call_deferred("grab_focus")
 
+
 func _on_error_retry_pressed() -> void:
 	var retry_path: String = _failed_scene_path
 	var retry_progress: bool = _failed_show_progress
@@ -366,6 +400,7 @@ func _on_error_retry_pressed() -> void:
 	if err != OK:
 		_handle_load_failure(retry_path, "Nuovo tentativo fallito (codice errore %d)." % int(err))
 
+
 func _on_error_return_hub_pressed() -> void:
 	_hide_error_panel()
 	if get_tree() != null and get_tree().current_scene is SlugBunkerHub:
@@ -374,6 +409,7 @@ func _on_error_return_hub_pressed() -> void:
 	var err: Error = return_to_hub()
 	if err != OK:
 		_run_fade_out()
+
 
 func _run_fade_in() -> void:
 	if _fade_tween != null and is_instance_valid(_fade_tween):
@@ -389,6 +425,7 @@ func _run_fade_in() -> void:
 	_fade_tween.tween_property(_bg_rect, "color:a", 0.94, FADE_DURATION)
 	_fade_tween.tween_property(_scan_rect, "color:a", 0.02, FADE_DURATION)
 
+
 func _run_fade_out() -> void:
 	if _fade_tween != null and is_instance_valid(_fade_tween):
 		_fade_tween.kill()
@@ -403,12 +440,14 @@ func _run_fade_out() -> void:
 	_fade_tween.set_parallel(true)
 	_fade_tween.tween_property(_bg_rect, "color:a", 0.0, FADE_DURATION)
 	_fade_tween.tween_property(_scan_rect, "color:a", 0.0, FADE_DURATION)
-	_fade_tween.chain().tween_callback(func() -> void:
-		_layer.visible = false
-		_card.visible = false
-		_is_transitioning = false
-		_ensure_current_scene_camera()
+	_fade_tween.chain().tween_callback(
+		func() -> void:
+			_layer.visible = false
+			_card.visible = false
+			_is_transitioning = false
+			_ensure_current_scene_camera()
 	)
+
 
 func _ensure_current_scene_camera() -> void:
 	if get_tree() == null:
@@ -417,11 +456,14 @@ func _ensure_current_scene_camera() -> void:
 	if cur != null and is_instance_valid(cur) and cur.has_method("ensure_camera_active"):
 		cur.call("ensure_camera_active")
 
+
 func _process(_delta: float) -> void:
 	if not _loading_active:
 		set_process(false)
 		return
-	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_loading_path, _loading_progress)
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(
+		_loading_path, _loading_progress
+	)
 	match status:
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			if _show_progress and not _loading_progress.is_empty():

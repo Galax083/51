@@ -78,7 +78,9 @@ var _trigger_right_down: bool = false
 var _trigger_right_just_pressed: bool = false
 
 
-func configure(slot: int, channel_profile: String, pad_slot_idx: int = -1, device_id: int = -1, deadzone: float = 0.25) -> void:
+func configure(
+	slot: int, channel_profile: String, pad_slot_idx: int = -1, device_id: int = -1, deadzone: float = 0.25
+) -> void:
 	player_slot = clampi(slot, 1, 2)
 	profile = channel_profile
 	joypad_slot_index = pad_slot_idx
@@ -175,21 +177,41 @@ func _is_kbm_event(event: InputEvent) -> bool:
 func get_move_vector_2d() -> Vector2:
 	match profile:
 		PROFILE_KBM_ONLY:
-			var mx: float = (1.0 if _is_any_physical_key_pressed(_kbm_move_right_keys) else 0.0) - (1.0 if _is_any_physical_key_pressed(_kbm_move_left_keys) else 0.0)
-			var my: float = (1.0 if _is_any_physical_key_pressed(_kbm_move_down_keys) else 0.0) - (1.0 if _is_any_physical_key_pressed(_kbm_move_up_keys) else 0.0)
+			var mx: float = (
+				(1.0 if _is_any_physical_key_pressed(_kbm_move_right_keys) else 0.0)
+				- (1.0 if _is_any_physical_key_pressed(_kbm_move_left_keys) else 0.0)
+			)
+			var my: float = (
+				(1.0 if _is_any_physical_key_pressed(_kbm_move_down_keys) else 0.0)
+				- (1.0 if _is_any_physical_key_pressed(_kbm_move_up_keys) else 0.0)
+			)
 			return Vector2(mx, my).limit_length(1.0)
 		PROFILE_SHARED_KB_P1:
-			var mx: float = (1.0 if Input.is_physical_key_pressed(SHARED_P1_MOVE_RIGHT) else 0.0) - (1.0 if Input.is_physical_key_pressed(SHARED_P1_MOVE_LEFT) else 0.0)
-			var my: float = (1.0 if Input.is_physical_key_pressed(SHARED_P1_MOVE_DOWN) else 0.0) - (1.0 if Input.is_physical_key_pressed(SHARED_P1_MOVE_UP) else 0.0)
+			var mx: float = (
+				(1.0 if Input.is_physical_key_pressed(SHARED_P1_MOVE_RIGHT) else 0.0)
+				- (1.0 if Input.is_physical_key_pressed(SHARED_P1_MOVE_LEFT) else 0.0)
+			)
+			var my: float = (
+				(1.0 if Input.is_physical_key_pressed(SHARED_P1_MOVE_DOWN) else 0.0)
+				- (1.0 if Input.is_physical_key_pressed(SHARED_P1_MOVE_UP) else 0.0)
+			)
 			return Vector2(mx, my).limit_length(1.0)
 		PROFILE_SHARED_KB_P2:
-			var mx: float = (1.0 if Input.is_physical_key_pressed(SHARED_P2_MOVE_RIGHT) else 0.0) - (1.0 if Input.is_physical_key_pressed(SHARED_P2_MOVE_LEFT) else 0.0)
-			var my: float = (1.0 if Input.is_physical_key_pressed(SHARED_P2_MOVE_DOWN) else 0.0) - (1.0 if Input.is_physical_key_pressed(SHARED_P2_MOVE_UP) else 0.0)
+			var mx: float = (
+				(1.0 if Input.is_physical_key_pressed(SHARED_P2_MOVE_RIGHT) else 0.0)
+				- (1.0 if Input.is_physical_key_pressed(SHARED_P2_MOVE_LEFT) else 0.0)
+			)
+			var my: float = (
+				(1.0 if Input.is_physical_key_pressed(SHARED_P2_MOVE_DOWN) else 0.0)
+				- (1.0 if Input.is_physical_key_pressed(SHARED_P2_MOVE_UP) else 0.0)
+			)
 			return Vector2(mx, my).limit_length(1.0)
 		PROFILE_JOYPAD_SLOT:
 			if joy_device_id < 0:
 				return Vector2.ZERO
-			var v := Vector2(Input.get_joy_axis(joy_device_id, JOY_AXIS_LEFT_X), Input.get_joy_axis(joy_device_id, JOY_AXIS_LEFT_Y))
+			var v := Vector2(
+				Input.get_joy_axis(joy_device_id, JOY_AXIS_LEFT_X), Input.get_joy_axis(joy_device_id, JOY_AXIS_LEFT_Y)
+			)
 			if v.length() < stick_deadzone:
 				return Vector2.ZERO
 			return v.limit_length(1.0)
@@ -204,7 +226,10 @@ func is_block_pressed() -> bool:
 		PROFILE_SHARED_KB_P1:
 			return Input.is_physical_key_pressed(SHARED_P1_BLOCK)
 		PROFILE_SHARED_KB_P2:
-			return Input.is_physical_key_pressed(SHARED_P2_BLOCK_PRIMARY) or Input.is_physical_key_pressed(SHARED_P2_BLOCK_ALT)
+			return (
+				Input.is_physical_key_pressed(SHARED_P2_BLOCK_PRIMARY)
+				or Input.is_physical_key_pressed(SHARED_P2_BLOCK_ALT)
+			)
 		PROFILE_JOYPAD_SLOT:
 			if joy_device_id < 0:
 				return false
@@ -344,7 +369,11 @@ func is_event_substitution_pressed(event: InputEvent) -> bool:
 			if not (event is InputEventKey):
 				return false
 			var ke := event as InputEventKey
-			return ke.pressed and not ke.echo and (ke.physical_keycode == SHARED_P2_SUB_PRIMARY or ke.physical_keycode == SHARED_P2_SUB_ALT)
+			return (
+				ke.pressed
+				and not ke.echo
+				and (ke.physical_keycode == SHARED_P2_SUB_PRIMARY or ke.physical_keycode == SHARED_P2_SUB_ALT)
+			)
 		PROFILE_JOYPAD_SLOT:
 			if joy_device_id < 0 or not (event is InputEventJoypadButton):
 				return false
@@ -372,7 +401,11 @@ func is_event_light_pressed(event: InputEvent) -> bool:
 			if not (event is InputEventKey):
 				return false
 			var ke := event as InputEventKey
-			return ke.pressed and not ke.echo and (ke.physical_keycode == SHARED_P2_LIGHT_PRIMARY or ke.physical_keycode == SHARED_P2_LIGHT_ALT)
+			return (
+				ke.pressed
+				and not ke.echo
+				and (ke.physical_keycode == SHARED_P2_LIGHT_PRIMARY or ke.physical_keycode == SHARED_P2_LIGHT_ALT)
+			)
 		PROFILE_JOYPAD_SLOT:
 			if joy_device_id < 0 or not (event is InputEventJoypadButton):
 				return false
@@ -400,7 +433,11 @@ func is_event_heavy_pressed(event: InputEvent) -> bool:
 			if not (event is InputEventKey):
 				return false
 			var ke := event as InputEventKey
-			return ke.pressed and not ke.echo and (ke.physical_keycode == SHARED_P2_HEAVY_PRIMARY or ke.physical_keycode == SHARED_P2_HEAVY_ALT)
+			return (
+				ke.pressed
+				and not ke.echo
+				and (ke.physical_keycode == SHARED_P2_HEAVY_PRIMARY or ke.physical_keycode == SHARED_P2_HEAVY_ALT)
+			)
 		PROFILE_JOYPAD_SLOT:
 			if joy_device_id < 0 or not (event is InputEventJoypadButton):
 				return false
@@ -428,7 +465,10 @@ func is_event_heavy_released(event: InputEvent) -> bool:
 			if not (event is InputEventKey):
 				return false
 			var ke := event as InputEventKey
-			return (not ke.pressed) and (ke.physical_keycode == SHARED_P2_HEAVY_PRIMARY or ke.physical_keycode == SHARED_P2_HEAVY_ALT)
+			return (
+				(not ke.pressed)
+				and (ke.physical_keycode == SHARED_P2_HEAVY_PRIMARY or ke.physical_keycode == SHARED_P2_HEAVY_ALT)
+			)
 		PROFILE_JOYPAD_SLOT:
 			if joy_device_id < 0 or not (event is InputEventJoypadButton):
 				return false
@@ -442,11 +482,19 @@ func is_event_special_pressed(event: InputEvent) -> bool:
 		return false
 	match profile:
 		PROFILE_DEFAULT_1P:
-			return event.is_action_pressed("special_move") or event.is_action_pressed("jankie_link") or event.is_action_pressed("atk_4")
+			return (
+				event.is_action_pressed("special_move")
+				or event.is_action_pressed("jankie_link")
+				or event.is_action_pressed("atk_4")
+			)
 		PROFILE_KBM_ONLY:
 			if not _is_kbm_event(event):
 				return false
-			return event.is_action_pressed("special_move") or event.is_action_pressed("jankie_link") or event.is_action_pressed("atk_4")
+			return (
+				event.is_action_pressed("special_move")
+				or event.is_action_pressed("jankie_link")
+				or event.is_action_pressed("atk_4")
+			)
 		PROFILE_SHARED_KB_P1:
 			if not (event is InputEventKey):
 				return false
@@ -456,7 +504,11 @@ func is_event_special_pressed(event: InputEvent) -> bool:
 			if not (event is InputEventKey):
 				return false
 			var ke := event as InputEventKey
-			return ke.pressed and not ke.echo and (ke.physical_keycode == SHARED_P2_SPECIAL_PRIMARY or ke.physical_keycode == SHARED_P2_SPECIAL_ALT)
+			return (
+				ke.pressed
+				and not ke.echo
+				and (ke.physical_keycode == SHARED_P2_SPECIAL_PRIMARY or ke.physical_keycode == SHARED_P2_SPECIAL_ALT)
+			)
 		PROFILE_JOYPAD_SLOT:
 			if joy_device_id < 0:
 				return false
@@ -466,5 +518,8 @@ func is_event_special_pressed(event: InputEvent) -> bool:
 			if event is InputEventJoypadMotion:
 				var jm := event as InputEventJoypadMotion
 				if jm.device == joy_device_id and jm.axis == JOY_AXIS_TRIGGER_RIGHT:
-					return _trigger_right_just_pressed or (not _trigger_right_down and jm.axis_value >= TRIGGER_PRESS_THRESHOLD)
+					return (
+						_trigger_right_just_pressed
+						or (not _trigger_right_down and jm.axis_value >= TRIGGER_PRESS_THRESHOLD)
+					)
 	return false

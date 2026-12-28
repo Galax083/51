@@ -67,9 +67,7 @@ def _find_emissive_and_eye_vertices(
         mouth_idx = {
             i
             for i in head_indices
-            if pos[i][2] < -0.135
-            and (eye_y - 0.115) <= pos[i][1] <= (eye_y - 0.040)
-            and abs(pos[i][0]) <= 0.075
+            if pos[i][2] < -0.135 and (eye_y - 0.115) <= pos[i][1] <= (eye_y - 0.040) and abs(pos[i][0]) <= 0.075
         }
         return eye_idx, (eye_idx | mouth_idx), (0.858, 0.874)
 
@@ -99,9 +97,7 @@ def _find_emissive_and_eye_vertices(
             eye_idx = {
                 i
                 for i in head_indices
-                if pos[i][2] < -0.14
-                and abs(pos[i][0]) <= 0.095
-                and abs(pos[i][1] - est_eye_y) <= 0.035
+                if pos[i][2] < -0.14 and abs(pos[i][0]) <= 0.095 and abs(pos[i][1] - est_eye_y) <= 0.035
             }
         return eye_idx, eye_idx, (0.688, 0.708)
 
@@ -126,9 +122,7 @@ def _build_morph_deltas(
         eye_z = min(zs) + 0.02
 
     front_z_cut = eye_z + 0.085
-    deltas: dict[str, list[tuple[float, float, float]]] = {
-        name: [(0.0, 0.0, 0.0)] * n for name in CORE_MORPH_TARGETS
-    }
+    deltas: dict[str, list[tuple[float, float, float]]] = {name: [(0.0, 0.0, 0.0)] * n for name in CORE_MORPH_TARGETS}
 
     for i in head_indices:
         x, y, z = pos[i]
@@ -262,7 +256,9 @@ def enrich_fighter(fighter_dir: Path) -> dict[str, Any]:
     wts = _read_accessor(gltf, bin_buf, prim["attributes"]["WEIGHTS_0"])
 
     head_indices = {
-        i for i, (jt, wt) in enumerate(zip(jts, wts)) if sum(w for j, w in zip(jt, wt) if j == head_ji) >= 0.5
+        i
+        for i, (jt, wt) in enumerate(zip(jts, wts, strict=True))
+        if sum(w for j, w in zip(jt, wt, strict=True) if j == head_ji) >= 0.5
     }
 
     eye_indices, emissive_indices, v_strip = _find_emissive_and_eye_vertices(fid, pos, uvs, head_indices)
@@ -379,7 +375,11 @@ def enrich_fighter(fighter_dir: Path) -> dict[str, Any]:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
         files = manifest.get("files", [])
         if isinstance(files, list):
-            tex_entry = f"textures/{mask_name}" if any(isinstance(f, str) and f.startswith("textures/") for f in files) else mask_name
+            tex_entry = (
+                f"textures/{mask_name}"
+                if any(isinstance(f, str) and f.startswith("textures/") for f in files)
+                else mask_name
+            )
             files = [f for f in files if f not in (mask_name, f"textures/{mask_name}")]
             files.append(tex_entry)
             manifest["files"] = files
