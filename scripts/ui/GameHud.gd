@@ -6,6 +6,7 @@ signal pause_toggled(is_paused: bool)
 signal karma_selected(choice: Dictionary)
 signal return_to_title_requested
 signal overlay_visibility_changed(is_open: bool)
+signal party_character_selected(char_id: String)
 
 var _root: Control
 var _party_buttons: Dictionary = {}
@@ -217,6 +218,10 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
+		btn.pressed.connect(func():
+			if not is_blocking_input():
+				party_character_selected.emit(cid)
+		)
 		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		party_row.add_child(btn)
 		_party_buttons[cid] = btn

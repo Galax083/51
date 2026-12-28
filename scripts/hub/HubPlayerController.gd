@@ -251,16 +251,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		if _mouse_captured or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+		if _mouse_captured or Input.is_action_pressed("cam_orbit_hold") or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
 			var sens: float = CAM_MOUSE_SENS * _get_camera_sensitivity_mult()
 			_cam_yaw -= mm.relative.x * sens
 			_cam_pitch = clampf(_cam_pitch - mm.relative.y * sens, CAM_MIN_PITCH, CAM_MAX_PITCH)
 			_manual_cam_timer = CAM_MANUAL_HOLD_SEC
 
 func _get_camera_sensitivity_mult() -> float:
-	if has_node("/root/InputManager"):
-		var dz: float = float(GameState.stick_deadzone)
-		return clampf(1.25 - dz * 0.5, 0.75, 1.35)
 	return 1.0
 
 func _is_run_pressed() -> bool:

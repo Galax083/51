@@ -718,8 +718,11 @@ func _spawn_hud() -> void:
 	_hud.overlay_visibility_changed.connect(func(is_open: bool):
 		if _player:
 			_player.movement_locked = is_open or _in_vehicle
+		if _buggy != null:
+			_buggy.movement_locked = is_open
 	)
-	_hud.return_to_title_requested.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
+	_hud.party_character_selected.connect(_on_party_btn_pressed)
+	_hud.return_to_title_requested.connect(_return_to_hub)
 	add_child(_hud)
 	_hud.set_status_header("NUOVO MONDO", "VALLE v1.1")
 	_hud.set_compass_text("RADAR: INIZIALIZZAZIONE...")
@@ -747,16 +750,69 @@ func _refresh_status() -> void:
 			"RADIO-FARI: %d/3  •  {MOVELIST} Lista Mosse\n{HELP} Comandi  {INTERACT} Buggy/Fari  {PAUSE} Pausa" % GameState.beacons_activated.size()
 		)
 
+func _on_party_btn_pressed(char_id: String) -> void:
+	if _in_vehicle or _player == null:
+		return
+	if _hud != null and _hud.is_blocking_input():
+		return
+	_player.switch_character(char_id)
+
+func _return_to_hub() -> void:
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("return_to_hub", "nuovo_mondo")
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+
+func _go_to_scene(scene_path: String, destination_title: String = "") -> void:
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("go_to_scene_async", scene_path, true, "", destination_title)
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(scene_path)
+
+func _find_safe_dismount_position() -> Vector3:
+	var bpos: Vector3 = _buggy.global_position
+	var bx: Vector3 = _buggy.transform.basis.x
+	var bz: Vector3 = _buggy.transform.basis.z
+	var offsets: Array[Vector3] = [
+		bx * 3.0,
+		-bx * 3.0,
+		bz * 3.6,
+		-bz * 3.6,
+		(bx + bz).normalized() * 3.4,
+		(-bx + bz).normalized() * 3.4,
+	]
+	var world := get_world_3d()
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state if world != null else null
+	var exclude: Array[RID] = [_buggy.get_rid(), _player.get_rid()]
+	var mask: int = CollisionLayers.WORLD | CollisionLayers.ARENA_WALL | CollisionLayers.DESTRUCTIBLES
+	var origin_ray: Vector3 = bpos + Vector3(0.0, 1.1, 0.0)
+	for off in offsets:
+		var raw: Vector3 = bpos + off
+		var ground_y: float = TerrainBuilder.get_height_at(raw.x, raw.z)
+		if absf(ground_y - bpos.y) > 3.5:
+			continue
+		var candidate := Vector3(raw.x, ground_y + 0.15, raw.z)
+		if space != null:
+			var q_lat := PhysicsRayQueryParameters3D.create(origin_ray, Vector3(raw.x, ground_y + 1.1, raw.z), mask, exclude)
+			if not space.intersect_ray(q_lat).is_empty():
+				continue
+			var q_head := PhysicsRayQueryParameters3D.create(Vector3(raw.x, ground_y + 0.35, raw.z), Vector3(raw.x, ground_y + 1.85, raw.z), mask, exclude)
+			if not space.intersect_ray(q_head).is_empty():
+				continue
+		return candidate
+	return bpos + Vector3(0.0, 2.4, 0.0)
+
 func _toggle_vehicle() -> void:
 	_in_vehicle = not _in_vehicle
 	_buggy.set_driven(_in_vehicle)
 	_player.visible = not _in_vehicle
 	_player.movement_locked = _in_vehicle or (_hud != null and _hud.is_blocking_input())
-	var pcam := _player.get_node_or_null("CameraPivot/PlayerCamera") as Camera3D
+	var pcam := _player.get_node_or_null("CameraPivot/PlayerCameraSpring/PlayerCamera") as Camera3D
 	if pcam:
 		pcam.current = not _in_vehicle
 	if not _in_vehicle:
-		_player.global_position = _buggy.global_position + _buggy.transform.basis.x * 3.0 + Vector3(0, 0.8, 0)
+		_player.velocity = Vector3.ZERO
+		_player.global_position = _find_safe_dismount_position()
 	if _hud:
 		_hud.set_speedometer(_in_vehicle, ("%d KM/H  {DASH} Boost  {INTERACT} Scendi" % _buggy.get_speed_kmh()) if _in_vehicle else "")
 		if _in_vehicle:
@@ -993,9 +1049,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				"buggy":
 					_toggle_vehicle()
 				"story":
-					get_tree().change_scene_to_file(STORY_SCENE_PATH)
+					_go_to_scene(STORY_SCENE_PATH, "02 Story Mode")
 				"tournament":
-					get_tree().change_scene_to_file(TOURNAMENT_SCENE_PATH)
+					_go_to_scene(TOURNAMENT_SCENE_PATH, "Antico Torneo ShadowSlug")
 				"movelist":
 					_hud.show_movelist(_player.active_char_id)
 				"jukebox":
