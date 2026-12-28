@@ -48,6 +48,9 @@ var _overlay_layer: Control
 var _overlay_title: Label
 var _overlay_tag: Label
 var _overlay_body: VBoxContainer
+var _overlay_close_btn: Button
+var _overlay_scroll: ScrollContainer
+var _overlay_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _overlay_kind: String = ""
 var _paused: bool = false
 var _last_prompt_raw: String = ""
@@ -961,18 +964,18 @@ func _build_hud() -> void:
 	_overlay_title.add_theme_font_size_override("font_size", 19)
 	_overlay_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	ov_hdr.add_child(_overlay_title)
-	var close_btn := Button.new()
-	close_btn.text = "CHIUDI"
-	close_btn.pressed.connect(_close_overlay)
-	ov_hdr.add_child(close_btn)
+	_overlay_close_btn = Button.new()
+	_overlay_close_btn.text = "CHIUDI"
+	_overlay_close_btn.pressed.connect(_close_overlay)
+	ov_hdr.add_child(_overlay_close_btn)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	ov_vb.add_child(scroll)
+	_overlay_scroll = ScrollContainer.new()
+	_overlay_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ov_vb.add_child(_overlay_scroll)
 	_overlay_body = VBoxContainer.new()
 	_overlay_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_overlay_body.add_theme_constant_override("separation", 8)
-	scroll.add_child(_overlay_body)
+	_overlay_scroll.add_child(_overlay_body)
 
 func _show_move_toast(text: String, dur: float = 1.6) -> void:
 	if _move_toast_lbl:
@@ -1035,6 +1038,11 @@ func _close_overlay() -> void:
 	_overlay_kind = ""
 	_paused = false
 	_player.movement_locked = _in_vehicle
+	_overlay_focus_scope.close(true)
+
+func _open_overlay_focus() -> void:
+	_overlay_focus_scope.set_scroll_container(_overlay_scroll)
+	_overlay_focus_scope.open(_overlay_layer, null, _overlay_close_btn, [], _overlay_body)
 
 func _toggle_pause() -> void:
 	if _overlay_layer.visible:
@@ -1067,6 +1075,7 @@ func _toggle_pause() -> void:
 	back.pressed.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
 	_overlay_body.add_child(back)
 	_overlay_layer.visible = true
+	_open_overlay_focus()
 
 func _show_movelist() -> void:
 	_clear_overlay()
@@ -1129,6 +1138,7 @@ func _show_movelist() -> void:
 			)
 			row.add_child(ub)
 	_overlay_layer.visible = true
+	_open_overlay_focus()
 
 func _show_help() -> void:
 	_clear_overlay()
@@ -1151,6 +1161,7 @@ func _show_help() -> void:
 	)
 	_overlay_body.add_child(l)
 	_overlay_layer.visible = true
+	_open_overlay_focus()
 
 func _toggle_vehicle() -> void:
 	_in_vehicle = not _in_vehicle
@@ -1366,7 +1377,16 @@ func _process(delta: float) -> void:
 		_prompt_lbl.text = InputPromptManager.format_tokens(p_raw) if not p_raw.is_empty() else ""
 	_prompt_panel.visible = not p_raw.is_empty() and not _overlay_layer.visible
 
+func _input(event: InputEvent) -> void:
+	if _overlay_layer != null and _overlay_layer.visible:
+		if _overlay_focus_scope.handle_input(event, _overlay_scroll):
+			return
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _overlay_layer != null and _overlay_layer.visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_close_overlay()
+		return
 	if event.is_action_pressed("pause"):
 		_toggle_pause()
 	elif event.is_action_pressed("movelist") and not _in_vehicle:
