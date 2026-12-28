@@ -31,6 +31,9 @@ func _process(delta: float) -> void:
 			var tree: SceneTree = get_tree()
 			if tree != null:
 				tree.paused = true
+	var tree_now: SceneTree = get_tree()
+	if tree_now != null and tree_now.paused:
+		return
 	if _entries.is_empty():
 		return
 	var unscaled_dt: float = delta / maxf(0.05, _current_scale)

@@ -123,6 +123,13 @@ var _combo_dmg_lbl: Label
 var _combo_tween: Tween
 var _movelist_panel: PanelContainer
 var _movelist_body: Label
+var _pause_overlay: MatchPauseOverlay = null
+var _pause_hold_panel: PanelContainer = null
+var _pause_hold_bar: UiThemeFactory.SegmentedBar = null
+var _pause_hold_lbl: Label = null
+var _pause_hold_active: bool = false
+var _pause_hold_elapsed: float = 0.0
+const PAUSE_HOLD_DURATION: float = 0.6
 var _end_panel: PanelContainer
 var _rematch_btn: Button
 var _p2_is_local: bool = false
@@ -165,6 +172,9 @@ var _last_fd_phase: String = ""
 var _last_fd_cur: int = -1
 
 func _exit_tree() -> void:
+	_cancel_pause_hold()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay):
+		_pause_overlay.close_immediate(false)
 	_reset_time_scale()
 	if _combo_drill != null and is_instance_valid(_combo_drill):
 		var cb_ds := Callable(self, "_on_drill_state_changed")
@@ -828,6 +838,40 @@ func _build_hud(arena_id: String) -> void:
 	back.pressed.connect(_return_to_hub_or_title)
 	evb.add_child(back)
 
+	# --- 2P HOLD-TO-PAUSE COMPACT BADGE (hidden during active combat unless holding pause) ---
+	_pause_hold_panel = PanelContainer.new()
+	_pause_hold_panel.name = "PauseHoldBadge"
+	_pause_hold_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_pause_hold_panel.offset_left = -310
+	_pause_hold_panel.offset_right = -20
+	_pause_hold_panel.offset_top = -84
+	_pause_hold_panel.offset_bottom = -20
+	_pause_hold_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_hold_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.055, 0.082, 0.072, 0.92), 1))
+	_pause_hold_panel.visible = false
+	root.add_child(_pause_hold_panel)
+
+	var hold_vb := VBoxContainer.new()
+	hold_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hold_vb.add_theme_constant_override("separation", 5)
+	_pause_hold_panel.add_child(hold_vb)
+
+	_pause_hold_lbl = Label.new()
+	_pause_hold_lbl.text = "2P LOCALE · TIENI PREMUTO PAUSA (0.6s)"
+	_pause_hold_lbl.add_theme_font_size_override("font_size", 11)
+	_pause_hold_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	hold_vb.add_child(_pause_hold_lbl)
+
+	_pause_hold_bar = UiThemeFactory.SegmentedBar.new(12, Color("#39ff14"), Vector2(250, 10))
+	_pause_hold_bar.ratio = 0.0
+	hold_vb.add_child(_pause_hold_bar)
+
+	# --- DEDICATED MATCH PAUSE OVERLAY (PROCESS_MODE_WHEN_PAUSED, visible=false during live combat) ---
+	_pause_overlay = MatchPauseOverlay.new()
+	_pause_overlay.restart_requested.connect(_on_pause_restart_requested)
+	_pause_overlay.exit_requested.connect(_on_pause_exit_requested)
+	add_child(_pause_overlay)
+
 	_rebuild_portraits()
 	_update_name_labels()
 
@@ -1374,6 +1418,8 @@ func _refresh_controls_and_movelist() -> void:
 		if gset != null:
 			_device_pill_lbl.add_theme_color_override("font_color", gset.accent_color)
 	_refresh_movelist_text()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
+		_pause_overlay.refresh_live_data(_build_pause_context())
 	if _combo_drill != null and is_instance_valid(_combo_drill) and _drill_input_lbl != null:
 		_drill_input_lbl.text = InputPromptManager.format_tokens(_combo_drill.get_target_move_notation())
 
@@ -1976,6 +2022,7 @@ func _update_tournament_camera(delta: float) -> void:
 	_cam_return_blend = _arena_cam.get_return_blend()
 
 func _process(delta: float) -> void:
+	_update_pause_hold(delta)
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
 		return
@@ -2149,6 +2196,9 @@ func _process(delta: float) -> void:
 					_start_round()
 
 func _finish_match() -> void:
+	_cancel_pause_hold()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay):
+		_pause_overlay.close_immediate(true)
 	_reset_time_scale()
 	_end_camera_cut()
 	_phase = "match_end"
@@ -2219,15 +2269,89 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _arena_cam != null:
 			_arena_cam.add_manual_orbit(-mm.relative.x * 0.0052, mm.relative.y * 0.0038, 2.2)
 	elif event.is_action_pressed("pause"):
-		_reset_time_scale()
-		_return_to_hub_or_title()
+		if event.is_echo() or _phase == "match_end" or (_end_panel != null and _end_panel.visible):
+			return
+		if _p2_is_local:
+			_pause_hold_active = true
+			_pause_hold_elapsed = 0.0
+			if _pause_hold_bar:
+				_pause_hold_bar.ratio = 0.0
+			if _pause_hold_panel:
+				_pause_hold_panel.visible = true
+		else:
+			_open_pause_overlay(MatchPauseOverlay.TAB_RESUME)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("pause"):
+		_cancel_pause_hold()
 	elif event.is_action_pressed("movelist"):
-		if _movelist_panel:
-			_movelist_panel.visible = not _movelist_panel.visible
+		if event.is_echo() or _phase == "match_end" or (_end_panel != null and _end_panel.visible):
+			return
+		_cancel_pause_hold()
+		_open_pause_overlay(MatchPauseOverlay.TAB_MOVELIST)
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_auto_cam"):
 		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode])
 		_flash_banner("CAMERA: %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode], 0.8)
+
+func _build_pause_context() -> Dictionary:
+	return {
+		"match_mode": _match_mode,
+		"is_training": _is_training,
+		"p2_is_local": _p2_is_local,
+		"p1_fighter": _player_fighter,
+		"p2_fighter": _enemy_fighter,
+		"round_num": _round_num,
+		"best_of": _best_of,
+		"p1_rounds": _p_rounds,
+		"p2_rounds": _e_rounds,
+		"arena_name": _arena_name_cached,
+	}
+
+func _open_pause_overlay(initial_tab: int) -> void:
+	if _pause_overlay == null or not is_instance_valid(_pause_overlay):
+		return
+	if _movelist_panel:
+		_movelist_panel.visible = false
+	_pause_overlay.open_overlay(initial_tab, _build_pause_context())
+
+func _update_pause_hold(delta: float) -> void:
+	if not _pause_hold_active:
+		return
+	if not _p2_is_local or _phase == "match_end" or not Input.is_action_pressed("pause"):
+		_cancel_pause_hold()
+		return
+	var unscaled_dt: float = delta / maxf(0.05, Engine.time_scale)
+	_pause_hold_elapsed += unscaled_dt
+	var progress: float = clampf(_pause_hold_elapsed / PAUSE_HOLD_DURATION, 0.0, 1.0)
+	if _pause_hold_bar:
+		_pause_hold_bar.ratio = progress
+	if _pause_hold_lbl:
+		_pause_hold_lbl.text = "2P LOCALE · TIENI PREMUTO PAUSA (%.1fs)" % maxf(0.0, PAUSE_HOLD_DURATION - _pause_hold_elapsed)
+	if _pause_hold_elapsed >= PAUSE_HOLD_DURATION:
+		_cancel_pause_hold()
+		_open_pause_overlay(MatchPauseOverlay.TAB_RESUME)
+
+func _cancel_pause_hold() -> void:
+	_pause_hold_active = false
+	_pause_hold_elapsed = 0.0
+	if _pause_hold_bar:
+		_pause_hold_bar.ratio = 0.0
+	if _pause_hold_panel:
+		_pause_hold_panel.visible = false
+
+func _on_pause_restart_requested() -> void:
+	_cancel_pause_hold()
+	if _is_training:
+		_reset_time_scale()
+		reset_training_state()
+	else:
+		instant_rematch()
+
+func _on_pause_exit_requested() -> void:
+	_cancel_pause_hold()
+	_reset_time_scale()
+	_return_to_hub_or_title()
 
 func _return_to_hub_or_title() -> void:
 	if has_node("/root/HubSceneRouter"):
