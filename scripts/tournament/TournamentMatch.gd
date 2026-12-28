@@ -3311,10 +3311,18 @@ func _update_tournament_camera(delta: float) -> void:
 		return
 	var mode: int = GameState.tournament_cam_mode % CAM_MODE_NAMES.size()
 	var dz: float = InputManager.stick_deadzone
-	var cam_yaw: float = Input.get_axis("cam_right", "cam_left") if (InputMap.has_action("cam_left") and InputMap.has_action("cam_right")) else 0.0
+	var cam_yaw: float = (
+		Input.get_axis("cam_right", "cam_left")
+		if (InputMap.has_action("cam_left") and InputMap.has_action("cam_right"))
+		else 0.0
+	)
 	if absf(cam_yaw) <= dz:
 		cam_yaw = 0.0
-	var cam_pitch: float = Input.get_axis("cam_down", "cam_up") if (InputMap.has_action("cam_up") and InputMap.has_action("cam_down")) else 0.0
+	var cam_pitch: float = (
+		Input.get_axis("cam_down", "cam_up")
+		if (InputMap.has_action("cam_up") and InputMap.has_action("cam_down"))
+		else 0.0
+	)
 	if absf(cam_pitch) <= dz:
 		cam_pitch = 0.0
 	if absf(cam_yaw) > 0.001 or absf(cam_pitch) > 0.001:

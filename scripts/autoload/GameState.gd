@@ -684,7 +684,7 @@ func _normalize_binding_slots(raw_val: Variant, expected_scope: String) -> Array
 			if norm_ev.is_empty():
 				continue
 			var ev_t: String = str(norm_ev.get("type", ""))
-			var is_gp: bool = (ev_t == "joy_button" or ev_t == "joy_axis")
+			var is_gp: bool = ev_t == "joy_button" or ev_t == "joy_axis"
 			if (expected_scope == "gamepad" and is_gp) or (expected_scope == "pc" and not is_gp):
 				slots[i] = norm_ev
 		return slots
@@ -695,7 +695,7 @@ func _normalize_binding_slots(raw_val: Variant, expected_scope: String) -> Array
 		var norm_single: Dictionary = _normalize_serialized_event(d)
 		if not norm_single.is_empty():
 			var ev_t: String = str(norm_single.get("type", ""))
-			var is_gp: bool = (ev_t == "joy_button" or ev_t == "joy_axis")
+			var is_gp: bool = ev_t == "joy_button" or ev_t == "joy_axis"
 			if (expected_scope == "gamepad" and is_gp) or (expected_scope == "pc" and not is_gp):
 				slots[0] = norm_single
 	return slots

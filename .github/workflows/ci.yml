@@ -170,11 +170,50 @@ jobs:
           python3 -m py_compile "${files[@]}"
           echo "Compiled ${#files[@]} Python scripts in tools/ successfully."
 
+  lint-and-guardrails:
+    name: Pre-Commit & Guardrails
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        id: setup-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Install pre-commit
+        run: |
+          set -euo pipefail
+          python3 -m pip install --upgrade pre-commit
+
+      - name: Run pre-commit hooks
+        run: |
+          set -euo pipefail
+          pre-commit run --all-files --show-diff-on-failure
+
+      - name: Run repository guardrail check
+        run: |
+          set -euo pipefail
+          python3 tools/pre_commit_check.py --all
+
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations
     needs:
       - godot-verify
       - python-tools
+      - lint-and-guardrails
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

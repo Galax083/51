@@ -31,7 +31,7 @@
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
 
 ## Parità CI & Release Locale (`.github/workflows/ci.yml` e `.github/workflows/release-windows.yml`)
-Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify` e `python-tools`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
+Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify`, `python-tools` e `lint-and-guardrails`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
 
 1. **Import risorse Godot 4.8 (headless):**
    ```bash
@@ -84,6 +84,11 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
      pip install ruff gdtoolkit
      python tools/pre_commit_check.py --all --strict-tools
      ```
+8. **Parità job `lint-and-guardrails` (eseguito in CI su ogni PR e push su `main`, richiesto da `update-changelog-and-notify`):**
+   ```bash
+   pre-commit run --all-files --show-diff-on-failure
+   python3 tools/pre_commit_check.py --all
+   ```
 
 ## Guardrail Pre-Commit Locale (`.pre-commit-config.yaml`)
 Tutti i commit e le verifiche locali su Windows (`C:\SLA`) e Linux utilizzano `pre-commit` con hook version-pinned (`pre-commit-hooks`, `ruff`, `gdlint`, `gdformat`, `gitleaks`):
