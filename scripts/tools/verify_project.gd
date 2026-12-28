@@ -2355,13 +2355,18 @@ func _ready() -> void:
 
 	var a065_ds_node: Node = root.get_node_or_null("DebugSuite")
 	var a065_ds_gizmos: DebugGizmos3D = a065_ds_node.get("gizmos_3d") as DebugGizmos3D if a065_ds_node != null else null
+	var a065_ds_wd: RuntimeWatchdog = a065_ds_node.get("watchdog") as RuntimeWatchdog if a065_ds_node != null else null
 	var a065_ds_ok: bool = (
 		a065_ds_node != null
 		and not bool(a065_ds_node.call("is_any_panel_open"))
 		and a065_ds_gizmos != null
 		and not a065_ds_gizmos.is_enabled()
+		and a065_ds_wd != null
+		and not a065_ds_wd.is_enabled()
+		and not a065_ds_wd.is_processing()
+		and not bool(a065_ds_node.call("is_watchdog_enabled"))
 	)
-	_check(a065_ds_ok, "Alpha 0.6.5: Autoload DebugSuite presente e default OFF (pannelli e gizmos_3d spenti)")
+	_check(a065_ds_ok, "Alpha 0.6.5: Autoload DebugSuite presente e default OFF (pannelli, gizmos_3d e watchdog spenti)")
 
 	var a065_ov_ps: PackedScene = load("res://scenes/debug/DebugOverlay.tscn") as PackedScene
 	var a065_ov_ok: bool = false
@@ -2399,29 +2404,78 @@ func _ready() -> void:
 
 	var a065_wd_ok: bool = false
 	var a065_wd_err: int = -1
-	if a065_ds_node != null and a065_ds_node.get("watchdog") != null:
-		var a065_wd: RuntimeWatchdog = a065_ds_node.get("watchdog") as RuntimeWatchdog
-		var a065_wd_res: Dictionary = a065_wd.run_immediate_check()
+	var a065_wd_fighters: int = 0
+	var a065_wd_weapons: int = 0
+	var a065_wd_idle_ok: bool = false
+	if a065_ds_wd != null:
+		var wd_probe_arena: Node3D = Node3D.new()
+		wd_probe_arena.name = "A065WatchdogProbeArena"
+		add_child(wd_probe_arena)
+		var wd_fighter: FighterActor = FighterActor.new()
+		wd_fighter.name = "A065WdFighter"
+		wd_probe_arena.add_child(wd_fighter)
+		wd_fighter.setup("sonny_sawjer", "", false, 8.6)
+		var wd_dropped: RigidBody3D = RigidBody3D.new()
+		wd_dropped.name = "DroppedWeapon"
+		wd_dropped.add_to_group("weapons")
+		wd_probe_arena.add_child(wd_dropped)
+		wd_dropped.global_position = Vector3(0.0, 0.5, 0.0)
+
+		var a065_wd_res: Dictionary = a065_ds_wd.run_immediate_check()
 		a065_wd_err = int(a065_wd_res.get("error_count", -1))
-		a065_wd_ok = a065_wd_err == 0
-	_check(a065_wd_ok, "Alpha 0.6.5: DebugSuite.watchdog.run_immediate_check() error_count == %d (atteso 0)" % a065_wd_err)
+		a065_wd_fighters = int(a065_wd_res.get("fighters_checked", 0))
+		a065_wd_weapons = int(a065_wd_res.get("weapons_checked", 0))
+		a065_wd_ok = (
+			a065_wd_err == 0
+			and a065_wd_fighters >= 1
+			and a065_wd_weapons >= 2
+			and wd_fighter.is_in_group("fighters")
+			and wd_fighter.weapon_actor != null
+			and wd_fighter.weapon_actor.is_in_group("weapons")
+		)
+
+		await get_tree().process_frame
+		a065_wd_idle_ok = (not a065_ds_wd.is_processing()) and is_zero_approx(float(a065_ds_wd.get("_accum")))
+
+		remove_child(wd_probe_arena)
+		wd_probe_arena.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_check(
+		a065_wd_ok,
+		"Alpha 0.6.5: DebugSuite.watchdog.run_immediate_check() gruppi fighters=%d weapons=%d error_count=%d (atteso 0)" % [
+			a065_wd_fighters, a065_wd_weapons, a065_wd_err
+		]
+	)
+	_check(a065_wd_idle_ok, "Alpha 0.6.5: RuntimeWatchdog zero _process() ticks a pannelli chiusi")
 
 	var a065_toggle_ok: bool = false
-	if a065_ds_node != null:
+	if a065_ds_node != null and a065_ds_wd != null:
 		a065_ds_node.call("toggle_telemetry")
 		var t_open: bool = bool(a065_ds_node.call("is_any_panel_open"))
+		var wd_on_panel: bool = a065_ds_wd.is_enabled() and a065_ds_wd.is_processing()
 		var g_on: bool = bool(a065_ds_node.call("toggle_gizmos"))
 		a065_ds_node.call("toggle_sandbox")
 		a065_ds_node.call("toggle_inspector")
 		a065_ds_node.call("close_all")
+		var wd_off_after_close: bool = not a065_ds_wd.is_enabled() and not a065_ds_wd.is_processing()
+		a065_ds_node.call("set_watchdog_enabled", true)
+		var wd_on_flag: bool = bool(a065_ds_node.call("is_watchdog_enabled")) and a065_ds_wd.is_enabled() and a065_ds_wd.is_processing()
+		a065_ds_node.call("close_all")
 		a065_toggle_ok = (
 			t_open
+			and wd_on_panel
 			and g_on
+			and wd_off_after_close
+			and wd_on_flag
 			and not bool(a065_ds_node.call("is_any_panel_open"))
+			and not bool(a065_ds_node.call("is_watchdog_enabled"))
 			and a065_ds_gizmos != null
 			and not a065_ds_gizmos.is_enabled()
+			and not a065_ds_wd.is_enabled()
+			and not a065_ds_wd.is_processing()
 		)
-	_check(a065_toggle_ok, "Alpha 0.6.5: DebugSuite toggle (telemetry/gizmos/sandbox/inspector) e close_all() tornano OFF")
+	_check(a065_toggle_ok, "Alpha 0.6.5: DebugSuite toggle (telemetry/gizmos/sandbox/inspector/watchdog) e close_all() tornano OFF")
 
 	var a065_snap_ok: bool = false
 	if a065_ds_node != null:

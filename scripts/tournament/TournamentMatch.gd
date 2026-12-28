@@ -2550,6 +2550,7 @@ func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
 	var gt: Transform3D = w_node.get_meta("detached_global_transform", Transform3D.IDENTITY)
 	var rb := RigidBody3D.new()
 	rb.name = "DroppedWeapon"
+	rb.add_to_group("weapons")
 	rb.collision_layer = CollisionLayers.DESTRUCTIBLES
 	rb.collision_mask = CollisionLayers.DEBRIS_MASK
 	rb.global_transform = gt

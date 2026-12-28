@@ -53,6 +53,7 @@ var _cached_weapon_ids: Array[String] = []
 var _walk_stack: Array[Node] = []
 var _fighters_buf: Array[FighterActor] = []
 var _dev_tools_enabled: bool = false
+var _watchdog_enabled: bool = false
 
 func is_dev_tools_enabled() -> bool:
 	return _dev_tools_enabled
@@ -478,6 +479,8 @@ func _process(delta: float) -> void:
 func _sync_process_state() -> void:
 	var active: bool = is_any_panel_open() or _toast_timer > 0.0
 	set_process(active)
+	if watchdog != null:
+		watchdog.set_enabled(is_any_panel_open() or _watchdog_enabled)
 
 func _show_toast(message: String) -> void:
 	if _toast_lbl == null or _toast_panel == null:
@@ -516,6 +519,15 @@ func set_gizmos_enabled(v: bool) -> void:
 	if gizmos_3d != null:
 		gizmos_3d.set_enabled(v)
 
+func set_watchdog_enabled(v: bool) -> void:
+	if not _dev_tools_enabled:
+		return
+	_watchdog_enabled = v
+	_sync_process_state()
+
+func is_watchdog_enabled() -> bool:
+	return _watchdog_enabled
+
 func toggle_sandbox() -> void:
 	if not _dev_tools_enabled or _sandbox_panel == null:
 		return
@@ -542,6 +554,8 @@ func trigger_frame_step() -> void:
 func trigger_repro_snapshot(extra: Dictionary = {}) -> Dictionary:
 	if not _dev_tools_enabled:
 		return {"ok": false, "error": "dev_tools_disabled"}
+	if watchdog != null and not watchdog.is_enabled():
+		watchdog.run_immediate_check()
 	var ctx: Dictionary = extra.duplicate()
 	ctx["p99_ms"] = _compute_p99_ms()
 	var res: Dictionary = ReproSnapshotExporter.export_snapshot(get_tree(), ctx)
@@ -562,6 +576,7 @@ func close_all() -> void:
 	if _toast_panel != null:
 		_toast_panel.visible = false
 	_toast_timer = 0.0
+	_watchdog_enabled = false
 	set_gizmos_enabled(false)
 	_sync_process_state()
 
