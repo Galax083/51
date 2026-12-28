@@ -1483,13 +1483,14 @@ func _apply_event_to_entry(entry: Dictionary, scope: String, ev: InputEvent) -> 
 func get_last_remap_result() -> Dictionary:
 	return _last_remap_result.duplicate(true)
 
-func remap_action(action_name: String, event: InputEvent, scope: String = "", slot_index: int = 0) -> bool:
+func remap_action(action_name: String, event: InputEvent, scope: String = "", slot_index: int = -1) -> bool:
 	_last_remap_result = {"ok": false}
 	var entry := _find_remap_entry(action_name)
 	if entry.is_empty():
 		return false
 	var canonical_action := str(entry.get("action", action_name))
-	var clamped_slot := clampi(slot_index, 0, BINDING_SLOT_COUNT - 1)
+	var replace_all_slots := slot_index < 0
+	var clamped_slot := 0 if replace_all_slots else clampi(slot_index, 0, BINDING_SLOT_COUNT - 1)
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
 		if absf(jm.axis_value) < stick_deadzone:
@@ -1506,11 +1507,11 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "", sl
 	var rebuilt := _deserialize_event(serialized)
 	if rebuilt == null:
 		return false
-	# Cattura gli slot attuali dell'azione target (preservando lo slot secondario/primario opposto)
+	# Cattura gli slot attuali dell'azione target (preservando lo slot secondario/primario opposto se slot_index >= 0)
 	var target_slots := _get_action_slots_in_scope(canonical_action, target_scope)
 	var prev_serialized: Dictionary = (target_slots[clamped_slot] as Dictionary).duplicate(true) if target_slots[clamped_slot] is Dictionary else {}
 	var other_slot_idx := 1 - clamped_slot
-	if target_slots[other_slot_idx] is Dictionary and _serialized_events_equal(target_slots[other_slot_idx] as Dictionary, serialized):
+	if not replace_all_slots and target_slots[other_slot_idx] is Dictionary and _serialized_events_equal(target_slots[other_slot_idx] as Dictionary, serialized):
 		target_slots[other_slot_idx] = {}
 
 	# Rileva conflitto nello stesso device scope (a livello di singolo slot) e scambia automaticamente
@@ -1553,7 +1554,10 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "", sl
 			_apply_slots_to_entry(conflict_entry, target_scope, conflict_slots)
 			_set_scope_binding_slots(target_scope, conflict_act, conflict_slots)
 
-	target_slots[clamped_slot] = serialized
+	if replace_all_slots:
+		target_slots = [serialized, {}]
+	else:
+		target_slots[clamped_slot] = serialized
 	_apply_slots_to_entry(entry, target_scope, target_slots)
 	_set_scope_binding_slots(target_scope, canonical_action, target_slots)
 

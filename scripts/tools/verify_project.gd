@@ -5440,6 +5440,7 @@ func _ready() -> void:
 		InputManager.apply_custom_bindings(prev_wcag_bindings)
 	GameState.set_setting("custom_bindings", prev_wcag_bindings)
 	InputManager.set_device(prev_wcag_dev)
+	await get_tree().process_frame
 
 	var bf_focus_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
 	var bf_focus_ok: bool = false
