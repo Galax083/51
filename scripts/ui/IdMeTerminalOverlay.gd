@@ -5,6 +5,7 @@ extends Control
 ## Overlay modale Dark Glass Industrial costruito su UiThemeFactory.
 
 signal onboarding_completed(slug_uid: String)
+signal guest_quick_play_selected
 signal overlay_closed
 
 enum Mode { ONBOARDING, DOSSIER }
@@ -40,6 +41,7 @@ var _tag_validation_lbl: Label = null
 var _slug_preview_lbl: Label = null
 var _onboarding_error_lbl: Label = null
 var _onboarding_confirm_btn: Button = null
+var _onboarding_guest_btn: Button = null
 var _onboarding_avatar_btns: Dictionary = {}
 var _onboarding_fighter_btns: Dictionary = {}
 
@@ -55,6 +57,7 @@ var _account_tag_input: LineEdit = null
 var _account_feedback_lbl: Label = null
 var _account_avatar_btns: Dictionary = {}
 var _account_fighter_btns: Dictionary = {}
+var _import_dialog: FileDialog = null
 
 
 func _ready() -> void:
@@ -164,8 +167,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if current_mode == Mode.DOSSIER:
 			close_terminal()
-		elif current_mode == Mode.ONBOARDING and _allow_cancel:
-			open_dossier("account")
+		elif current_mode == Mode.ONBOARDING:
+			if _allow_cancel:
+				_on_onboarding_cancel_pressed()
+			else:
+				_on_onboarding_guest_pressed()
 
 
 func _init_default_selections(from_profile: bool) -> void:
@@ -205,6 +211,7 @@ func _clear_root_children() -> void:
 	_slug_preview_lbl = null
 	_onboarding_error_lbl = null
 	_onboarding_confirm_btn = null
+	_onboarding_guest_btn = null
 	_onboarding_avatar_btns.clear()
 	_onboarding_fighter_btns.clear()
 	_tab_buttons.clear()
@@ -360,9 +367,20 @@ func _rebuild_onboarding_ui() -> void:
 
 	if _allow_cancel:
 		var cancel_btn := Button.new()
+		cancel_btn.name = "OnboardingCancelBtn"
 		cancel_btn.text = "ANNULLA"
 		cancel_btn.pressed.connect(_on_onboarding_cancel_pressed)
 		action_row.add_child(cancel_btn)
+	else:
+		_onboarding_guest_btn = Button.new()
+		_onboarding_guest_btn.name = "OnboardingGuestBtn"
+		_onboarding_guest_btn.text = "GIOCA COME OSPITE (ACCESSO RAPIDO)"
+		_onboarding_guest_btn.add_theme_stylebox_override(
+			"normal",
+			UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.14, 0.22, 0.90), 1)
+		)
+		_onboarding_guest_btn.pressed.connect(_on_onboarding_guest_pressed)
+		action_row.add_child(_onboarding_guest_btn)
 
 	_onboarding_confirm_btn = Button.new()
 	_onboarding_confirm_btn.name = "OnboardingConfirmBtn"
@@ -746,9 +764,16 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	parent.add_child(diag_row)
 
 	var export_btn := Button.new()
+	export_btn.name = "ExportBackupBtn"
 	export_btn.text = "ESPORTA BACKUP JSON"
 	export_btn.pressed.connect(_on_export_backup_pressed)
 	diag_row.add_child(export_btn)
+
+	var import_btn := Button.new()
+	import_btn.name = "ImportBackupBtn"
+	import_btn.text = "IMPORTA BACKUP JSON"
+	import_btn.pressed.connect(_on_import_backup_pressed)
+	diag_row.add_child(import_btn)
 
 	var sha_short: String = str(GameState.last_checksum_sha256).left(16)
 	if sha_short.is_empty():
@@ -983,7 +1008,21 @@ func _on_onboarding_fighter_selected(fid: String) -> void:
 
 func _on_onboarding_cancel_pressed() -> void:
 	_play_sfx("switch")
-	open_dossier("account")
+	if has_node("/root/GameState") and GameState.profile_registered:
+		open_dossier("account")
+	else:
+		close_terminal()
+
+
+func _on_onboarding_guest_pressed() -> void:
+	if has_node("/root/GameState"):
+		GameState.start_guest_session(_selected_fighter)
+	visible = false
+	_clear_root_children()
+	_focus_scope.close(true)
+	_play_sfx("switch")
+	guest_quick_play_selected.emit()
+	overlay_closed.emit()
 
 
 func _on_onboarding_confirm_pressed() -> void:
@@ -1083,6 +1122,40 @@ func _on_export_backup_pressed() -> void:
 		else:
 			_play_sfx("glitch")
 			_set_account_feedback("Errore esportazione backup", UiThemeFactory.COL_DANGER)
+
+
+func _on_import_backup_pressed() -> void:
+	var backups_abs: String = ProjectSettings.globalize_path("user://backups")
+	DirAccess.make_dir_recursive_absolute(backups_abs)
+	if _import_dialog == null or not is_instance_valid(_import_dialog):
+		_import_dialog = FileDialog.new()
+		_import_dialog.name = "ImportBackupFileDialog"
+		_import_dialog.title = "Seleziona Backup Profilo JSON"
+		_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_import_dialog.access = FileDialog.ACCESS_USERDATA
+		_import_dialog.filters = PackedStringArray(["*.json ; Backup JSON"])
+		_import_dialog.file_selected.connect(_on_import_backup_file_selected)
+		add_child(_import_dialog)
+	_import_dialog.current_dir = "user://backups"
+	_play_sfx("ui_beep")
+	if DisplayServer.get_name() != "headless":
+		_import_dialog.popup_centered_ratio(0.65)
+
+
+func _on_import_backup_file_selected(path: String) -> void:
+	var res: Dictionary = GameState.import_profile_backup(path)
+	if bool(res.get("ok", false)):
+		_init_default_selections(true)
+		_play_sfx("dossier")
+		_populate_dossier_tab()
+		var restored_tag: String = str(res.get("agent_tag", GameState.agent_tag))
+		var restored_uid: String = str(res.get("slug_uid", GameState.slug_uid))
+		_set_account_feedback("BACKUP RIPRISTINATO: %s (%s)" % [restored_tag, restored_uid], UiThemeFactory.COL_ACCENT)
+		var fallback_ctrl: Control = _account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
+		UiFocusManager.grab_focus_deferred(fallback_ctrl)
+	else:
+		_play_sfx("glitch")
+		_set_account_feedback(str(res.get("error", "Errore importazione backup")), UiThemeFactory.COL_DANGER)
 
 
 func _safe_grab_focus(ctrl: Control) -> void:
