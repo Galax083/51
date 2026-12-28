@@ -68,6 +68,7 @@ const CHARACTERS: Dictionary = {
 				"id": "nasty_katana_grip",
 				"name": "Nastysean Katana-grip",
 				"tag": "STANCE SAMURAI",
+				"portrait_path": "res://assets/ui/portrait_form_nasty_katana_grip.jpg",
 				"styles": ["Stile Samurai Bushido", "Mishima-ryu Karate", "Kick boxing"],
 				"description": "Variante armata con cappello di paglia e kimono arancione-rosso decorato.",
 			},
@@ -111,6 +112,7 @@ const CHARACTERS: Dictionary = {
 				"id": "sansqlv_shadow_grip",
 				"name": "SansQlv Shadow-grip",
 				"tag": "STANCE SHADOW",
+				"portrait_path": "res://assets/ui/portrait_form_sansqlv_shadow_grip.jpg",
 				"styles": ["Street Brawling & CQC", "Kung fu shaolin veloce e silenzioso", "Armi Contundenti", "Judo", "Boxe"],
 				"description": "Tunica nera con stemma della lumaca Slug: attacchi rapidi e silenziosi in stile Shaolin.",
 			},
@@ -118,14 +120,16 @@ const CHARACTERS: Dictionary = {
 				"id": "sansqlv_katana_grip",
 				"name": "SansQlv Katana-grip",
 				"tag": "STANCE KATANA",
+				"portrait_path": "res://assets/ui/portrait_form_sansqlv_katana_grip.jpg",
 				"styles": ["Stile Samurai Bushido", "Street Brawling & CQC", "Wrestling di Strada", "Judo", "Boxe"],
 				"description": "Hakama scuro, cappello conico e katana per fendenti lenti e letali.",
 			},
 			{
 				"id": "sansqlv_awakened",
-		"character_uid": "29040073757",
+				"character_uid": "29040073757",
 				"name": "SansQlv (Risvegliato / Marchiato)",
 				"tag": "RISVEGLIO",
+				"portrait_path": "res://assets/ui/portrait_sansqlv_awakened.jpg",
 				"styles": ["Stile Kimimaro (Naruto)", "Stile Demone", "Street Brawling & CQC", "Stile Samurai Bushido"],
 				"description": "Mezza maschera d'osso e lame scheletriche con aura verde acido per il Kimimaro Style Finisher.",
 			},
@@ -169,6 +173,7 @@ const CHARACTERS: Dictionary = {
 				"id": "aledez_shadow_grip",
 				"name": "Aledez Shadow-grip",
 				"tag": "STANCE SHADOW",
+				"portrait_path": "res://assets/ui/portrait_form_aledez_shadow_grip.jpg",
 				"styles": ["Gun Kata / Tattico a Bruciapelo", "Kung fu shaolin veloce e silenzioso", "Capoeira", "Kickboxing Acrobatica"],
 				"description": "Tunica cremisi con fascia Slug: fonde Kung Fu silenzioso e colpi tattici.",
 			},
@@ -176,6 +181,7 @@ const CHARACTERS: Dictionary = {
 				"id": "aledez_katana_grip",
 				"name": "Aledez Katana-grip (Ronin)",
 				"tag": "STANCE SAMURAI",
+				"portrait_path": "res://assets/ui/portrait_form_aledez_katana_grip.jpg",
 				"styles": ["Gun Kata / Tattico a Bruciapelo", "Stile Samurai Bushido", "Capoeira", "Tiro di Precisione"],
 				"description": "Versione Ronin armata di katana e kimono blu notte.",
 			},
@@ -183,6 +189,7 @@ const CHARACTERS: Dictionary = {
 				"id": "aledez_demon",
 				"name": "Aledez (Risveglio dal Coma)",
 				"tag": "RISVEGLIO 10s",
+				"portrait_path": "res://assets/ui/portrait_form_aledez_demon.jpg",
 				"styles": ["Stile Demone", "Gun Kata / Tattico a Bruciapelo", "Kickboxing Acrobatica"],
 				"description": "Corna oscure, aura cremisi e scariche incandescenti per Fatality devastanti.",
 			},
@@ -225,6 +232,7 @@ const CHARACTERS: Dictionary = {
 				"id": "manuelito_demon",
 				"name": "Manuelito (Forma Demoniaca)",
 				"tag": "RISVEGLIO",
+				"portrait_path": "res://assets/ui/portrait_form_manuelito_demon.jpg",
 				"styles": ["Arti Demoniache", "Grimorio Rosso", "Sigillo di Compressione"],
 				"description": "Spiega ali nere, occhi cremisi e grimorio fluttuante per scatenare i sigilli proibiti.",
 			},
@@ -267,6 +275,7 @@ const CHARACTERS: Dictionary = {
 				"id": "sonny_risveglio",
 				"name": "Sonny Sawjer (Risveglio)",
 				"tag": "TENTACOLI",
+				"portrait_path": "res://assets/ui/portrait_form_sonny_risveglio.jpg",
 				"styles": ["Stile Sawjer / Chainsawman", "Kid Buu / Tentacoli"],
 				"description": "Fauci estensibili e lingue tentacolari body-horror con Sawjer Combo da 45 colpi.",
 			},
@@ -274,6 +283,7 @@ const CHARACTERS: Dictionary = {
 				"id": "sonny_final",
 				"name": "Sonny Sawjer (Stadio Finale)",
 				"tag": "STADIO FINALE",
+				"portrait_path": "res://assets/ui/portrait_form_sonny_final.jpg",
 				"styles": ["Alex Mercer (Prototype)", "Stile Sawjer / Chainsawman", "Tentacoli Biomeccanici"],
 				"description": "Torace squarciato da fauci viventi e motosega insanguinata: il picco horror del personaggio.",
 			},
@@ -359,30 +369,35 @@ const TOURNAMENT_GUESTS: Array[Dictionary] = [
 		"id": "vecchio_mihay",
 		"name": "Vecchio Mihay",
 		"role": "Guardiano — Owl Cave Arena",
+		"portrait_path": "res://assets/ui/portrait_guest_vecchio_mihay.jpg",
 		"description": "Maestro anziano armato di bastone nella caverna dei gufi: avvistato in scontro diretto contro Sonny Sawjer.",
 	},
 	{
 		"id": "dog_brawler",
 		"name": "Brawler & Mastino",
 		"role": "Coppia Pesante da Strada",
+		"portrait_path": "res://assets/ui/portrait_guest_dog_brawler.jpg",
 		"description": "Combattente fasciato con sigaro in bocca accompagnato da un mastino mutato dalle spore della SlaughterHouse.",
 	},
 	{
 		"id": "bat_samurai",
 		"name": "Samurai Oscuro (Bat-Ronin)",
 		"role": "Guerriero Corazzato",
+		"portrait_path": "res://assets/ui/portrait_guest_bat_samurai.jpg",
 		"description": "Armatura scura, ali di pipistrello e teschio sotto il cappello conico da samurai.",
 	},
 	{
 		"id": "scarecrow_fighter",
 		"name": "Spaventapasseri Slaughterhouse",
 		"role": "Icona / Boss del Roster",
+		"portrait_path": "res://assets/ui/portrait_guest_scarecrow_fighter.jpg",
 		"description": "Aura verde radioattiva e sorriso demoniaco ispirato al ciondolo Slaughterhouse Records Empire.",
 	},
 	{
 		"id": "street_white",
 		"name": "Street Fighter #01",
 		"role": "Sfidante Urbano",
+		"portrait_path": "res://assets/ui/portrait_guest_street_white.jpg",
 		"description": "Brawler in canotta bianca e jeans larghi con pettine afro, agile nelle combo ravvicinate.",
 	},
 ]
@@ -392,6 +407,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "parcheggio_slug",
 		"name": "01. PARCHEGGIO SLUG",
 		"subtitle": "Parcheggio Notturno — Piazzale & Serra Slug",
+		"thumbnail_path": "res://assets/ui/arena_parcheggio_slug.jpg",
 		"accent": Color("#d8b068"),
 		"ground_fx_color": Color("#8a867c"),
 		"lore": "Il piazzale esterno della zona Slug sotto la luna piena: asfalto crepato, tettoia in lamiera arrugginita, serra improvvisata e una casa illuminata in lontananza.",
@@ -401,6 +417,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "waiting_room",
 		"name": "02. WAITING ROOM",
 		"subtitle": "Radura Notturna — Panchina & Faretto",
+		"thumbnail_path": "res://assets/ui/arena_waiting_room.jpg",
 		"accent": Color("#7ad98c"),
 		"ground_fx_color": Color("#6f8a52"),
 		"lore": "Una radura boschiva solitaria (Ny: Waiting Room) illuminata da un solo faretto su palo: panchina metallica, flora selvatica, cactus e attrezzatura abbandonata.",
@@ -410,6 +427,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "sparkwood_esterna",
 		"name": "03. SPARKWOOD ~ESTERNA",
 		"subtitle": "Radura Recintata — Pali & Luna Piena",
+		"thumbnail_path": "res://assets/ui/arena_sparkwood_esterna.jpg",
 		"accent": Color("#88b8ff"),
 		"ground_fx_color": Color("#a8926a"),
 		"lore": "Radura sterrata ai margini della foresta di Sparkwood, delimitata da pali di legno appuntiti e fili metallici sotto una luna piena monumentale.",
@@ -419,6 +437,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "silence_forest",
 		"name": "04. SILENCE FOREST",
 		"subtitle": "Foresta Antica — Albero Millenario & Fuochi Blu",
+		"thumbnail_path": "res://assets/ui/arena_silence_forest.jpg",
 		"accent": Color("#4fb8ff"),
 		"ground_fx_color": Color("#5e7848"),
 		"lore": "Un'antica radura avvolta nella nebbia dove due totem di pietra e bracieri dalla fiamma blu custodiscono l'albero millenario.",
@@ -428,6 +447,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "sala_attesa",
 		"name": "05. SALA D'ATTESA BUNKER",
 		"subtitle": "Loggia Sospesa — Tende Cremisi & Pavimento Chevron",
+		"thumbnail_path": "res://assets/ui/arena_sala_attesa.jpg",
 		"accent": Color("#e04343"),
 		"ground_fx_color": Color("#d4c4b8"),
 		"lore": "Piattaforma circolare sospesa nell'oscurità e nella nebbia: pavimento a zig-zag bianco e nero, pesanti tende rosse cremisi, torre ascensore in pietra e sguardi rossi nel vuoto.",
@@ -437,6 +457,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "owl_cave_arena",
 		"name": "06. OWL CAVE: ARENA",
 		"subtitle": "Caverna dei Gufi — Ring Runico (Gabbia / Aperta)",
+		"thumbnail_path": "res://assets/ui/arena_owl_cave_arena.jpg",
 		"accent": Color("#ff9b42"),
 		"ground_fx_color": Color("#c88d52"),
 		"lore": "Antico ring circolare inciso di rune sotto due statue di gufi giganti illuminate da bracieri. Teatro dello scontro tra Sonny Sawjer e Vecchio Mihay.",
@@ -447,6 +468,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "monastero_shadowslug",
 		"name": "07. ANTICO MONASTERO SHADOWSLUG ~SALA ADDESTRAMENTO",
 		"subtitle": "Sala Addestramento — Colonnato & Manichino Legno",
+		"thumbnail_path": "res://assets/ui/arena_monastero_shadowslug.jpg",
 		"accent": Color("#e8c37e"),
 		"ground_fx_color": Color("#b5a68e"),
 		"lore": "L'antica sala marziale del Monastero ShadowSlug: pavimento in lastroni di pietra, colonne in legno scuro drappeggiate di rosso, statue guardiane, sacchi e Mook Yan Jong.",
@@ -456,6 +478,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "ny_piazza_centrale",
 		"name": "08. NY: ~PIAZZA CENTRALE",
 		"subtitle": "Piazza Notturna — Gradinate & Lampioni",
+		"thumbnail_path": "res://assets/ui/arena_ny_piazza_centrale.jpg",
 		"accent": Color("#e6b07a"),
 		"ground_fx_color": Color("#b8afa2"),
 		"lore": "Il cuore lastricato del quartiere notturno: ampia piazza circondata da gradinate in terracotta, lampioni a globo e palazzi illuminati.",
@@ -465,6 +488,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "ny_cimitero",
 		"name": "09. NY: ~CIMITERO",
 		"subtitle": "Ingresso Cimitero — Cancello & Cipressi",
+		"thumbnail_path": "res://assets/ui/arena_ny_cimitero.jpg",
 		"accent": Color("#d8c27a"),
 		"ground_fx_color": Color("#a8a294"),
 		"lore": "Il piazzale silenzioso davanti al cancello aperto del cimitero, vegliato da un alto faro notturno, lapidi antiche e cipressi piegati dal vento.",
@@ -474,6 +498,7 @@ const ARENAS: Array[Dictionary] = [
 		"id": "ny_madonnina",
 		"name": "10. NY: ~MADONNINA",
 		"subtitle": "Curva Montana — Edicola Votiva & Guardrail",
+		"thumbnail_path": "res://assets/ui/arena_ny_madonnina.jpg",
 		"accent": Color("#ffb968"),
 		"ground_fx_color": Color("#787e86"),
 		"lore": "Una curva asfaltata sospesa sulla valle notturna accanto all'edicola votiva della Madonnina illuminata da lanterne dorate.",
@@ -679,6 +704,67 @@ func get_arena(id: String) -> Dictionary:
 		if str(a.get("id", "")) == id:
 			return a
 	return ARENAS[0]
+
+func get_guest(id: String) -> Dictionary:
+	for g in TOURNAMENT_GUESTS:
+		if str(g.get("id", "")) == id:
+			return g
+	return {}
+
+func get_portrait_path(entity_id: String, form_id: String = "") -> String:
+	var fd: FighterData = CombatDatabase.get_fighter_data(entity_id)
+	if fd != null:
+		if not form_id.is_empty():
+			var form_tex: Texture2D = fd.get_portrait_for_form(form_id)
+			if form_tex != null and not form_tex.resource_path.is_empty():
+				return form_tex.resource_path
+		if fd.portrait_texture != null and not fd.portrait_texture.resource_path.is_empty():
+			return fd.portrait_texture.resource_path
+
+	var lookup_form: String = form_id if not form_id.is_empty() else entity_id
+	for cid in CHARACTERS.keys():
+		var ch: Dictionary = CHARACTERS[cid]
+		var forms: Array = ch.get("alternate_forms", [])
+		for f in forms:
+			if str(f.get("id", "")) == lookup_form:
+				var fp: String = str(f.get("portrait_path", ""))
+				if not fp.is_empty():
+					return fp
+
+	var guest: Dictionary = get_guest(entity_id)
+	if not guest.is_empty():
+		return str(guest.get("portrait_path", ""))
+
+	return ""
+
+func get_portrait_texture(entity_id: String, form_id: String = "") -> Texture2D:
+	var fd: FighterData = CombatDatabase.get_fighter_data(entity_id)
+	if fd != null:
+		var tex: Texture2D = fd.get_portrait_for_form(form_id)
+		if tex != null:
+			return tex
+	var path: String = get_portrait_path(entity_id, form_id)
+	if not path.is_empty() and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+func get_card_texture(entity_id: String, form_id: String = "") -> Texture2D:
+	var fd: FighterData = CombatDatabase.get_fighter_data(entity_id)
+	if fd != null:
+		var tex: Texture2D = fd.get_card_for_form(form_id)
+		if tex != null:
+			return tex
+	return get_portrait_texture(entity_id, form_id)
+
+func get_arena_thumbnail_path(arena_id: String) -> String:
+	var ar: Dictionary = get_arena(arena_id)
+	return str(ar.get("thumbnail_path", ""))
+
+func get_arena_thumbnail_texture(arena_id: String) -> Texture2D:
+	var path: String = get_arena_thumbnail_path(arena_id)
+	if not path.is_empty() and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
 
 func get_dossier(id: String) -> Dictionary:
 	for d in DOSSIERS:

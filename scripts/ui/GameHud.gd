@@ -10,6 +10,7 @@ signal party_character_selected(char_id: String)
 
 var _root: Control
 var _party_buttons: Dictionary = {}
+var _active_portrait_slot: Control
 var _active_label: Label
 var _ability_label: Label
 var _device_label: Label
@@ -158,7 +159,15 @@ func _build_ui() -> void:
 	top_left.add_child(tl_vb)
 
 	var tl_hdr := HBoxContainer.new()
+	tl_hdr.add_theme_constant_override("separation", 8)
 	tl_vb.add_child(tl_hdr)
+
+	_active_portrait_slot = Control.new()
+	_active_portrait_slot.name = "ActivePortraitSlot"
+	_active_portrait_slot.custom_minimum_size = Vector2(44, 44)
+	_active_portrait_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_active_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl_hdr.add_child(_active_portrait_slot)
 
 	_active_label = Label.new()
 	_active_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -206,6 +215,7 @@ func _build_ui() -> void:
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.toggle_mode = true
+		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
 		var party_a11y: String = "Personaggio %d: %s" % [i + 1, str(ch["name"])]
 		UiThemeFactory.set_accessible_label(btn, party_a11y, "", party_a11y)
 		btn.pressed.connect(func() -> void:
@@ -436,6 +446,10 @@ func update_active_character(char_id: String) -> void:
 	if ch.is_empty():
 		return
 	var acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+	if _active_portrait_slot != null:
+		for c in _active_portrait_slot.get_children():
+			c.queue_free()
+		_active_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(char_id, acc, Vector2(44, 44)))
 	_active_label.text = "%s  ·  %s" % [ch["name"], ch["role"]]
 	_ability_label.text = InputPromptManager.format_tokens("%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])])
 	if _energy_bar:
@@ -700,7 +714,7 @@ func show_help() -> void:
 	var help_body := _help_body_override if not _help_body_override.is_empty() else (
 		"• {MOVE}: Movimento\n"
 		+ "• {JUMP}: Salto\n"
-		+ "• [1-4] / {SWITCH_NEXT}: Cambia Slaughter-boy (Tag-Switch)\n"
+		+ "• {SWITCH_TAG}: Cambia Slaughter-boy (Tag-Switch)\n"
 		+ "• {LIGHT}: Attacco Leggero / Abilità (catena combo 1-2-3)\n"
 		+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
 		+ "• {DASH}: Scatto rapido\n"

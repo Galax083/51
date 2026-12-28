@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_0fddw"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_pjg3e"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_0ok3n"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_sonny_sawjer.jpg" id="4_portrait"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_form_sonny_risveglio.jpg" id="5_sonny_risveglio"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_form_sonny_final.jpg" id="6_sonny_final"]
 
 [sub_resource type="Resource" id="Resource_rge2i"]
 script = ExtResource("2_pjg3e")
@@ -402,3 +405,7 @@ def_stat = 3
 base_move_speed = 7.2
 jump_velocity = 10.2
 moves = Array[ExtResource("2_pjg3e")]([SubResource("Resource_rge2i"), SubResource("Resource_6vsm0"), SubResource("Resource_0h8qi"), SubResource("Resource_ohoeg"), SubResource("Resource_d56af"), SubResource("Resource_ebdrk"), SubResource("Resource_csp7h"), SubResource("Resource_ov8vm"), SubResource("Resource_vv8tv"), SubResource("Resource_obupu"), SubResource("Resource_l5bfj"), SubResource("Resource_vwxd8"), SubResource("Resource_jiqkc"), SubResource("Resource_fkket"), SubResource("Resource_jof3p")])
+portrait_texture = ExtResource("4_portrait")
+card_texture = ExtResource("4_portrait")
+vs_bust_texture = ExtResource("4_portrait")
+form_portraits = {"sonny_risveglio": ExtResource("5_sonny_risveglio"), "sonny_final": ExtResource("6_sonny_final")}

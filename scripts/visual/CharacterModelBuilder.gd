@@ -44,6 +44,13 @@ const ATTACK_BROW_STATES: Dictionary = {
 const HIT_BROW_STATES: Dictionary = {"hit": true, "stun": true}
 const UP_BROW_STATES: Dictionary = {"jump": true, "victory": true}
 
+const DEFAULT_STRIDE_LENGTH: float = 3.6 # meters per full 2-step (L+R) stride cycle
+const BODY_BLEND_LAMBDA: float = 24.327906 # calibrated to 20/60 per frame @ 60 FPS
+const WEAPON_BLEND_LAMBDA: float = 27.405044 # calibrated to 22/60 per frame @ 60 FPS
+const BROW_BLEND_LAMBDA: float = 25.846974 # calibrated to 0.35 per frame @ 60 FPS
+const WEAPON_MODULE_SCALE_LAMBDA: float = 17.260924 # calibrated to 0.25 per frame @ 60 FPS
+const WEAPON_MODULE_POS_LAMBDA: float = 14.907731 # calibrated to 0.22 per frame @ 60 FPS
+
 static func get_outline_material() -> ShaderMaterial:
 	if _outline_material == null:
 		var shader: Shader = load(OUTLINE_SHADER_PATH)
@@ -202,21 +209,46 @@ static func instantiate_accessory(acc_id: String, scale_vec: Vector3 = Vector3.O
 	return node
 
 static func instantiate_weapon(weapon_id: String, glow_tint: Color = Color.BLACK, glow_boost: float = 0.0) -> Node3D:
-	var ps := _load_packed(WEAPON_GLB_DIR + weapon_id + ".glb")
+	var clean_id: String = weapon_id.to_lower()
+	var studio_dir: String = STUDIO_WEAPONS_DIR + clean_id + "/"
+	var studio_glb_path: String = studio_dir + clean_id + ".glb"
+	var ps: PackedScene = null
+	var is_studio_weapon: bool = false
+	if not clean_id.is_empty() and ResourceLoader.exists(studio_glb_path):
+		ps = _load_packed(studio_glb_path)
+		if ps != null:
+			is_studio_weapon = true
+	if ps == null:
+		ps = _load_packed(WEAPON_GLB_DIR + weapon_id + ".glb")
 	if ps == null:
 		var fb := Node3D.new()
 		fb.name = "MissingWeapon_" + weapon_id
+		fb.set_meta("studio_3d_source", false)
 		return fb
 	var w := ps.instantiate() as Node3D
 	w.name = "ExternalWeapon_" + weapon_id
 	var wmats: Array[ShaderMaterial] = []
-	_upgrade_materials(w, glow_tint if glow_boost > 0.0 else Color("#d8e8ff"), 0.34, wmats, true)
-	if glow_boost > 0.0:
-		for sm in wmats:
-			var cur_e: float = float(sm.get_shader_parameter("emission_energy"))
-			if cur_e > 0.2:
-				sm.set_shader_parameter("emission_color", glow_tint)
-				sm.set_shader_parameter("emission_energy", maxf(cur_e, glow_boost))
+	if is_studio_weapon:
+		_apply_studio_pbr_2k_textures(
+			w,
+			studio_dir,
+			clean_id,
+			glow_tint if glow_boost > 0.0 else Color("#d8e8ff"),
+			0.34,
+			wmats,
+			true
+		)
+		w.set_meta("studio_3d_source", true)
+		w.set_meta("studio_3d_path", studio_glb_path)
+	else:
+		_upgrade_materials(w, glow_tint if glow_boost > 0.0 else Color("#d8e8ff"), 0.34, wmats, true)
+		if glow_boost > 0.0:
+			for sm in wmats:
+				var cur_e: float = float(sm.get_shader_parameter("emission_energy"))
+				if cur_e > 0.2:
+					sm.set_shader_parameter("emission_color", glow_tint)
+					sm.set_shader_parameter("emission_energy", maxf(cur_e, glow_boost))
+		w.set_meta("studio_3d_source", false)
 	w.set_meta("weapon_id", weapon_id)
 	w.set_meta("weapon_mats", wmats)
 	return w
@@ -250,6 +282,12 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 				var em_en := 0.0
 				var mname := ""
 				var orig_tex: Texture2D = null
+				var orig_normal_tex: Texture2D = null
+				var orig_normal_scale: float = 1.0
+				var orig_rough_tex: Texture2D = null
+				var orig_metal_tex: Texture2D = null
+				var orig_ao_tex: Texture2D = null
+				var orig_orm_tex: Texture2D = null
 				var orig_em_tex: Texture2D = null
 				if orig is BaseMaterial3D:
 					var bm := orig as BaseMaterial3D
@@ -258,6 +296,18 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					metal = bm.metallic
 					mname = bm.resource_name
 					orig_tex = bm.albedo_texture
+					if bm.normal_enabled and bm.normal_texture != null:
+						orig_normal_tex = bm.normal_texture
+						orig_normal_scale = bm.normal_scale
+					orig_rough_tex = bm.roughness_texture
+					orig_metal_tex = bm.metallic_texture
+					orig_ao_tex = bm.ao_texture if bm.ao_enabled else bm.ao_texture
+					if orig_rough_tex != null and (orig_rough_tex == orig_metal_tex or orig_rough_tex == orig_ao_tex or bm.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GREEN):
+						orig_orm_tex = orig_rough_tex
+					elif orig_metal_tex != null and (orig_metal_tex == orig_ao_tex or bm.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_BLUE):
+						orig_orm_tex = orig_metal_tex
+					elif orig_ao_tex != null and bm.ao_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_RED:
+						orig_orm_tex = orig_ao_tex
 					orig_em_tex = bm.emission_texture
 					if bm.emission_enabled:
 						em_col = bm.emission
@@ -265,12 +315,16 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 				var preset := _guess_preset(mname, rough, metal)
 				var eff_rim_str := rim_str if em_en <= 0.0 else 0.12
 				var outline_flag := add_outline and em_en <= 0.0
-				# Preserva le texture PBR incorporate nei GLB v5.1.4 (personaggi, armi, jukebox WAV)
-				if orig_tex != null or orig_em_tex != null:
+				# Preserva le texture PBR incorporate nei GLB (albedo, normal, ORM, emission)
+				if orig_tex != null or orig_normal_tex != null or orig_orm_tex != null or orig_rough_tex != null or orig_em_tex != null:
 					var tex_id := orig_tex.get_instance_id() if orig_tex != null else 0
+					var norm_tex_id := orig_normal_tex.get_instance_id() if orig_normal_tex != null else 0
+					var orm_tex_id := orig_orm_tex.get_instance_id() if orig_orm_tex != null else 0
+					var rough_tex_id := orig_rough_tex.get_instance_id() if orig_rough_tex != null else 0
 					var em_tex_id := orig_em_tex.get_instance_id() if orig_em_tex != null else 0
-					var tkey := "T|%d|%d|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
-						tex_id, em_tex_id, preset, col.to_html(true), rough, metal,
+					var tkey := "T|%d|%d|%d|%d|%d|%s|%s|%.2f|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
+						tex_id, norm_tex_id, orm_tex_id, rough_tex_id, em_tex_id, preset, col.to_html(true),
+						rough, metal, orig_normal_scale,
 						rim_col.to_html(true), eff_rim_str, em_col.to_html(true), em_en, 1 if outline_flag else 0
 					]
 					if cache_materials and _prop_mat_cache.has(tkey):
@@ -292,11 +346,32 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					if orig_tex != null:
 						sm_tex.set_shader_parameter("albedo_tex", orig_tex)
 						sm_tex.set_shader_parameter("use_albedo_tex", true)
-						sm_tex.set_shader_parameter("use_roughness_tex", false)
+					if orig_normal_tex != null:
+						sm_tex.set_shader_parameter("normal_tex", orig_normal_tex)
+						sm_tex.set_shader_parameter("use_normal_tex", true)
+						sm_tex.set_shader_parameter("normal_depth", orig_normal_scale)
+					elif orig_tex != null:
 						sm_tex.set_shader_parameter("use_normal_tex", false)
-					if orig_em_tex != null and em_en <= 0.0:
-						sm_tex.set_shader_parameter("emission_color", Color.WHITE)
-						sm_tex.set_shader_parameter("emission_energy", 1.35)
+					if orig_orm_tex != null:
+						sm_tex.set_shader_parameter("orm_tex", orig_orm_tex)
+						sm_tex.set_shader_parameter("use_orm_tex", true)
+						sm_tex.set_shader_parameter("ao_strength", 1.0)
+						sm_tex.set_shader_parameter("use_roughness_tex", false)
+					elif orig_rough_tex != null:
+						sm_tex.set_shader_parameter("roughness_tex", orig_rough_tex)
+						sm_tex.set_shader_parameter("use_roughness_tex", true)
+						sm_tex.set_shader_parameter("use_orm_tex", false)
+					elif orig_tex != null:
+						sm_tex.set_shader_parameter("use_roughness_tex", false)
+						sm_tex.set_shader_parameter("use_orm_tex", false)
+					if orig_em_tex != null:
+						sm_tex.set_shader_parameter("emission_tex", orig_em_tex)
+						sm_tex.set_shader_parameter("use_emission_tex", true)
+						if em_en <= 0.0:
+							sm_tex.set_shader_parameter("emission_color", Color.WHITE)
+							sm_tex.set_shader_parameter("emission_energy", 1.35)
+						elif em_col.r + em_col.g + em_col.b <= 0.001:
+							sm_tex.set_shader_parameter("emission_color", Color.WHITE)
 					sm_tex.set_meta("supports_outline", outline_flag)
 					if outline_flag and GameState.outline_enabled:
 						sm_tex.next_pass = get_outline_material()
@@ -919,15 +994,108 @@ static func _ensure_studio_rig_proxies(rig: Node3D, skel: Skeleton3D) -> Diction
 		"studio_sync_rests": sync_rests,
 	}
 
+static func _attach_spring_bone_simulator(rig: Node3D, skel: Skeleton3D) -> SpringBoneSimulator3D:
+	if skel == null:
+		return null
+	var existing: SpringBoneSimulator3D = skel.find_child("SpringBoneSimulator3D", false, false) as SpringBoneSimulator3D
+	if existing != null:
+		return existing
+	var sim := SpringBoneSimulator3D.new()
+	sim.name = "SpringBoneSimulator3D"
+	var root_bone := ""
+	var end_bone := ""
+	for pair in [
+		["CapeRoot", "CapeTip"],
+		["Cape", "CapeEnd"],
+		["Coat", "CoatEnd"],
+		["ChainRoot", "ChainTip"],
+		["Spine", "Head"],
+		["Torso", "Head"],
+	]:
+		if skel.find_bone(str(pair[0])) >= 0 and skel.find_bone(str(pair[1])) >= 0:
+			root_bone = str(pair[0])
+			end_bone = str(pair[1])
+			break
+	if not root_bone.is_empty() and not end_bone.is_empty():
+		sim.setting_count = 1
+		sim.set_root_bone_name(0, root_bone)
+		sim.set_end_bone_name(0, end_bone)
+		sim.set_extend_end_bone(0, true)
+		sim.set_end_bone_length(0, 0.18)
+		sim.set_stiffness(0, 0.85)
+		sim.set_drag(0, 0.45)
+		sim.set_gravity(0, 0.25)
+	sim.active = true
+	skel.add_child(sim)
+	if rig != null:
+		rig.set_meta("spring_bone_simulator", sim)
+	return sim
+
+static func _ensure_studio_bone_sockets(rig: Node3D, skel: Skeleton3D) -> Dictionary:
+	var result: Dictionary = {}
+	if skel == null:
+		return result
+	var socket_bone_specs: Array[Dictionary] = [
+		{"name": "Socket_Hand_R", "bones": ["RightHand", "Hand_R"], "pos": Vector3(0.02, -0.02, -0.06)},
+		{"name": "Socket_Hand_L", "bones": ["LeftHand", "Hand_L"], "pos": Vector3(-0.02, -0.02, -0.06)},
+		{"name": "Socket_Back", "bones": ["Spine", "Torso"], "pos": Vector3(0.0, 0.08, 0.20)},
+		{"name": "Socket_Hip_R", "bones": ["Hips", "Pelvis"], "pos": Vector3(0.22, 0.0, 0.02)},
+		{"name": "Socket_Hip_L", "bones": ["Hips", "Pelvis"], "pos": Vector3(-0.22, 0.0, 0.02)},
+	]
+	for spec: Dictionary in socket_bone_specs:
+		var sname: String = spec["name"] as String
+		var existing_sock: Node3D = rig.find_child(sname, true, false) as Node3D
+		if existing_sock != null:
+			result[sname] = existing_sock
+			continue
+		var matched_bone := ""
+		for cand in spec["bones"]:
+			if skel.find_bone(str(cand)) >= 0:
+				matched_bone = str(cand)
+				break
+		if not matched_bone.is_empty():
+			var ba := BoneAttachment3D.new()
+			ba.name = "BoneAttach_" + sname
+			ba.bone_name = matched_bone
+			skel.add_child(ba)
+			var marker := Marker3D.new()
+			marker.name = sname
+			marker.position = spec["pos"] as Vector3
+			ba.add_child(marker)
+			result[sname] = marker
+	# Also ensure Head and RightLowerArm BoneAttachment3D anchors for modular kits
+	for aux in [
+		{"key": "head", "name": "BoneAttach_Head", "bones": ["Head"]},
+		{"key": "r_fa", "name": "BoneAttach_RightForearm", "bones": ["RightLowerArm", "Forearm_R"]},
+		{"key": "l_fa", "name": "BoneAttach_LeftForearm", "bones": ["LeftLowerArm", "Forearm_L"]},
+	]:
+		var matched_aux := ""
+		for cand in aux["bones"]:
+			if skel.find_bone(str(cand)) >= 0:
+				matched_aux = str(cand)
+				break
+		if not matched_aux.is_empty():
+			var existing_ba: Node3D = skel.find_child(str(aux["name"]), false, false) as Node3D
+			if existing_ba == null:
+				var ba_aux := BoneAttachment3D.new()
+				ba_aux.name = str(aux["name"])
+				ba_aux.bone_name = matched_aux
+				skel.add_child(ba_aux)
+				existing_ba = ba_aux
+			result[str(aux["key"])] = existing_ba
+	return result
+
 static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
+	if bool(j.get("animation_driven_skeleton", false)):
+		return
 	if not j.has("studio_skeleton"):
 		return
 	var skel: Skeleton3D = j["studio_skeleton"] as Skeleton3D
 	if skel == null or not is_instance_valid(skel):
 		return
-	var sync_nodes: Array[Node3D] = j["studio_sync_nodes"]
-	var sync_bones: PackedInt32Array = j["studio_sync_bones"]
-	var sync_rests: Array[Quaternion] = j["studio_sync_rests"]
+	var sync_nodes: Array[Node3D] = j.get("studio_sync_nodes", [])
+	var sync_bones: PackedInt32Array = j.get("studio_sync_bones", PackedInt32Array())
+	var sync_rests: Array[Quaternion] = j.get("studio_sync_rests", [])
 	var count: int = mini(sync_nodes.size(), mini(sync_bones.size(), sync_rests.size()))
 	for i: int in range(count):
 		var joint_node: Node3D = sync_nodes[i]
@@ -939,18 +1107,8 @@ static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
 
 static func _is_studio_fighter_visual_approved(studio_dir: String) -> bool:
 	var meta_path: String = studio_dir + "asset_meta.json"
-	if not FileAccess.file_exists(meta_path):
-		return false
-	var file: FileAccess = FileAccess.open(meta_path, FileAccess.READ)
-	if file == null:
-		return false
-	var raw_text: String = file.get_as_text()
-	file.close()
-	var parsed: Variant = JSON.parse_string(raw_text)
-	if not (parsed is Dictionary):
-		return false
-	var meta: Dictionary = parsed as Dictionary
-	if not meta.has("visual_approved"):
+	var meta: Dictionary = StudioOverridesLoader.load_json_safe(meta_path)
+	if meta.is_empty() or not meta.has("visual_approved"):
 		return false
 	var approved: Variant = meta["visual_approved"]
 	return typeof(approved) == TYPE_BOOL and (approved as bool)
@@ -995,6 +1153,25 @@ static func _load_studio_texture(path: String) -> Texture2D:
 	_studio_texture_cache[path] = tex
 	return tex
 
+static func _load_studio_pbr_role_texture(studio_dir: String, clean_id: String, role: String) -> Texture2D:
+	var tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_" + role + ".png")
+	if tex != null:
+		return tex
+	return _load_studio_texture(studio_dir + role + ".png")
+
+static func _prewarm_weapon(weapon_id: String) -> void:
+	if weapon_id.is_empty():
+		return
+	var clean_id: String = weapon_id.to_lower()
+	var studio_dir: String = STUDIO_WEAPONS_DIR + clean_id + "/"
+	var studio_glb_path: String = studio_dir + clean_id + ".glb"
+	if ResourceLoader.exists(studio_glb_path) and _load_packed(studio_glb_path) != null:
+		_load_studio_pbr_role_texture(studio_dir, clean_id, "albedo")
+		_load_studio_pbr_role_texture(studio_dir, clean_id, "normal_gl")
+		_load_studio_pbr_role_texture(studio_dir, clean_id, "orm")
+		return
+	_load_packed(WEAPON_GLB_DIR + weapon_id + ".glb")
+
 static func prewarm_character(char_id: String, form_id: String = "") -> void:
 	if char_id.is_empty():
 		return
@@ -1005,9 +1182,10 @@ static func prewarm_character(char_id: String, form_id: String = "") -> void:
 	if ResourceLoader.exists(studio_glb_path) and _is_studio_fighter_visual_approved(studio_dir):
 		if _load_packed(studio_glb_path) != null:
 			is_studio_3d = true
-			_load_studio_texture(studio_dir + clean_id + "_albedo.png")
-			_load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
-			_load_studio_texture(studio_dir + clean_id + "_orm.png")
+			_load_studio_pbr_role_texture(studio_dir, clean_id, "albedo")
+			_load_studio_pbr_role_texture(studio_dir, clean_id, "normal_gl")
+			_load_studio_pbr_role_texture(studio_dir, clean_id, "orm")
+			_load_studio_pbr_role_texture(studio_dir, clean_id, "emissive_mask")
 	if not is_studio_3d:
 		if char_id == "sansqlv_awakened":
 			prewarm_character("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
@@ -1025,23 +1203,44 @@ static func prewarm_character(char_id: String, form_id: String = "") -> void:
 	if not loadout.is_empty():
 		var primary_w: String = str(loadout.get("weapon", ""))
 		if not primary_w.is_empty():
-			_load_packed(WEAPON_GLB_DIR + primary_w + ".glb")
+			_prewarm_weapon(primary_w)
 		if loadout.has("secondary") and loadout["secondary"] is Dictionary:
 			var sec_w: String = str((loadout["secondary"] as Dictionary).get("weapon", ""))
 			if not sec_w.is_empty():
-				_load_packed(WEAPON_GLB_DIR + sec_w + ".glb")
+				_prewarm_weapon(sec_w)
 
-static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
-	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")
-	var normal_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
-	var orm_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_orm.png")
-	PbrMaterialFactory.apply_studio_glb_pbr_overrides(
+static func _apply_studio_pbr_2k_textures(
+	rig: Node3D,
+	studio_dir: String,
+	clean_id: String,
+	rim_col: Color = Color("#66ff9e"),
+	rim_str: float = 0.48,
+	out_mats: Array[ShaderMaterial] = [],
+	add_outline: bool = true,
+	out_emissive_mats: Array = []
+) -> Array[ShaderMaterial]:
+	var albedo_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "albedo")
+	var normal_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "normal_gl")
+	var orm_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "orm")
+	var emissive_mask_tex: Texture2D = _load_studio_pbr_role_texture(studio_dir, clean_id, "emissive_mask")
+	var outline_on: bool = add_outline and GameState != null and GameState.outline_enabled
+	var created: Array[ShaderMaterial] = PbrMaterialFactory.apply_studio_glb_pbr_overrides(
 		rig,
 		albedo_tex,
 		normal_tex,
 		orm_tex,
-		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		rim_col,
+		rim_str,
+		add_outline,
+		get_outline_material() if outline_on else null,
+		outline_on,
+		emissive_mask_tex,
+		out_emissive_mats
 	)
+	for sm: ShaderMaterial in created:
+		out_mats.append(sm)
+	return created
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var clean_id: String = char_id.to_lower()
@@ -1091,20 +1290,33 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	var prof := GameDatabase.get_fighter_profile(char_id)
 	var rim_col: Color = prof.get("accent_color", Color("#66ff9e"))
+	var dark_palette_fighter: bool = clean_id in ["sansqlv", "sansqlv_awakened", "dazz", "manuelito"]
+	var base_rim_str: float = 0.56 if dark_palette_fighter else 0.48
 
 	var pbr_mats: Array[ShaderMaterial] = []
+	var studio_eye_mats: Array[ShaderMaterial] = []
 	var studio_skel: Skeleton3D = _find_skeleton(rig)
+	var skinned_skel: Skeleton3D = rig.find_child("OriginalSkeleton", true, false) as Skeleton3D
+	if skinned_skel == null:
+		skinned_skel = studio_skel
 	var studio_proxy_data: Dictionary = {}
-	if is_studio_3d or (studio_skel != null and _is_missing_legacy_joints(rig)):
+	var studio_bone_anchors: Dictionary = {}
+	if is_studio_3d and studio_skel != null:
+		studio_bone_anchors = _ensure_studio_bone_sockets(rig, skinned_skel)
+		_attach_spring_bone_simulator(rig, skinned_skel)
+		rig.set_meta("studio_skeleton", studio_skel)
+		rig.set_meta("animation_driven_skeleton", true)
+	elif studio_skel != null and _is_missing_legacy_joints(rig):
 		studio_proxy_data = _ensure_studio_rig_proxies(rig, studio_skel)
 	if is_studio_3d:
 		_ensure_standard_sockets(rig)
-		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id)
+		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id, rim_col, base_rim_str, pbr_mats, true, studio_eye_mats)
 		rig.set_meta("studio_3d_source", true)
 		rig.set_meta("studio_3d_path", studio_glb_path)
 	else:
 		rig.set_meta("studio_3d_source", false)
-		_upgrade_materials(rig, rim_col, 0.38, pbr_mats, true)
+		rig.set_meta("animation_driven_skeleton", false)
+		_upgrade_materials(rig, rim_col, base_rim_str, pbr_mats, true)
 	attach_character_weapons(rig, char_id, form_id, pbr_mats)
 	if not is_studio_3d:
 		_ensure_standard_sockets(rig)
@@ -1173,11 +1385,11 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var joints := {
 		"body": rig.find_child("BodyPivot", true, false) as Node3D,
 		"torso": studio_proxies.get("torso", null) as Node3D,
-		"head": rig.find_child("HeadPivot", true, false) as Node3D,
+		"head": studio_bone_anchors.get("head", rig.find_child("HeadPivot", true, false)) as Node3D,
 		"l_arm": rig.find_child("LeftArm", true, false) as Node3D,
 		"r_arm": rig.find_child("RightArm", true, false) as Node3D,
-		"l_fa": rig.find_child("LeftForearm", true, false) as Node3D,
-		"r_fa": rig.find_child("RightForearm", true, false) as Node3D,
+		"l_fa": studio_bone_anchors.get("l_fa", rig.find_child("LeftForearm", true, false)) as Node3D,
+		"r_fa": studio_bone_anchors.get("r_fa", rig.find_child("RightForearm", true, false)) as Node3D,
 		"l_hand": studio_proxies.get("l_hand", null) as Node3D,
 		"r_hand": studio_proxies.get("r_hand", null) as Node3D,
 		"l_leg": rig.find_child("LeftLeg", true, false) as Node3D,
@@ -1186,6 +1398,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		"r_shin": rig.find_child("RightShin", true, false) as Node3D,
 		"cape": rig.find_child("CapePivot", true, false) as Node3D,
 		"float_r": rig.find_child("FloatingSocket_R", true, false) as Node3D,
+		"animation_driven_skeleton": bool(rig.get_meta("animation_driven_skeleton", false)),
 		"w_sock_r": w_sock_r,
 		"w_sock_l": w_sock_l,
 		"brow_l": brow_l,
@@ -1271,18 +1484,34 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	# v1.9: Eye material collection for dynamic emissive swap
 	var eye_mats: Array[ShaderMaterial] = []
+	for sm_studio in studio_eye_mats:
+		if not eye_mats.has(sm_studio):
+			eye_mats.append(sm_studio)
 	for enode in [eye_l, eye_r]:
 		if enode is MeshInstance3D:
 			var emi := enode as MeshInstance3D
 			if emi.mesh != null:
 				for es in range(emi.mesh.get_surface_count()):
 					var esm := emi.get_active_material(es)
-					if esm is ShaderMaterial:
+					if esm is ShaderMaterial and not eye_mats.has(esm):
 						eye_mats.append(esm as ShaderMaterial)
-			if emi.material_override is ShaderMaterial:
+			if emi.material_override is ShaderMaterial and not eye_mats.has(emi.material_override):
 				eye_mats.append(emi.material_override as ShaderMaterial)
 	joints["eye_mats"] = eye_mats
-	joints["eye_base_col"] = rim_col
+	var eye_base_col: Color = rim_col
+	var eye_base_energy: float = 1.2
+	if clean_id == "dazz":
+		eye_base_col = Color("#FF2424")
+		eye_base_energy = 2.6
+	elif clean_id == "sansqlv_awakened" or form_id == "sansqlv_awakened":
+		eye_base_col = Color("#FFFFFF")
+		eye_base_energy = 2.8
+	elif clean_id == "sonny_sawjer":
+		eye_base_col = Color("#FF1E1E")
+		eye_base_energy = 1.6
+	joints["eye_base_col"] = eye_base_col
+	joints["eye_base_energy"] = eye_base_energy
+	_cache_facial_blend_shapes(rig, joints)
 
 	# v1.9: Signature modular kits for the 7 official Beta fighters
 	var head_p: Node3D = joints["head"]
@@ -1307,7 +1536,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		else:
 			rig.add_child(blunt)
 		joints["blunt_module"] = blunt
-	elif form_id == "sansqlv_awakened" or char_id == "sansqlv_awakened":
+	elif (form_id == "sansqlv_awakened" or char_id == "sansqlv_awakened") and not is_studio_3d:
 		if bone_spikes:
 			bone_spikes.visible = true
 		var blades_root := Node3D.new()
@@ -1342,7 +1571,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		else:
 			rig.add_child(rifle)
 		joints["energy_rifle_module"] = rifle
-	elif char_id == "dazz":
+	elif char_id == "dazz" and not is_studio_3d:
 		var mask := Node3D.new()
 		mask.name = "WolfMaskModule"
 		var dark_mat := make_pbr_mat(Color("#1c1a24"), 0.48, 0.25, true, Color("#ff4d8d"), 0.9)
@@ -1443,6 +1672,13 @@ static func _apply_legacy_drawcall_opt(root: Node) -> void:
 			or nm.contains("jacket")
 			or nm.contains("hoodie")
 			or nm.contains("pants")
+			or nm.contains("shirt")
+			or nm.contains("jeans")
+			or nm.contains("chest")
+			or nm.contains("cloak")
+			or nm.contains("cape")
+			or nm.contains("robe")
+			or nm.contains("vest")
 		)
 		if not is_core_silhouette:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1451,8 +1687,7 @@ static func _apply_legacy_drawcall_opt(root: Node) -> void:
 			var pid: String = str(GameState.graphics_preset).to_lower()
 			low_med_preset = (pid == "low" or pid == "medium")
 		var is_tiny_detail: bool = (
-			low_med_preset
-			or nm.contains("eye")
+			nm.contains("eye")
 			or nm.contains("brow")
 			or nm.contains("grin")
 			or nm.contains("teeth")
@@ -1470,14 +1705,17 @@ static func _apply_legacy_drawcall_opt(root: Node) -> void:
 			or nm.contains("neck")
 			or nm.contains("rootcluster")
 		)
-		if is_tiny_detail:
+		var strip_for_preset: bool = low_med_preset and not is_core_silhouette
+		if is_tiny_detail or strip_for_preset:
 			if mi.material_override is Material and mi.material_override.next_pass != null:
-				mi.material_override.next_pass = null
+				if not (is_core_silhouette and bool(mi.material_override.next_pass.get_meta("is_fresnel_rim", false))):
+					mi.material_override.next_pass = null
 			elif mi.mesh != null:
 				for s: int in range(mi.mesh.get_surface_count()):
 					var sm: Material = mi.get_active_material(s)
 					if sm != null and sm.next_pass != null:
-						sm.next_pass = null
+						if not (is_core_silhouette and bool(sm.next_pass.get_meta("is_fresnel_rim", false))):
+							sm.next_pass = null
 		elif (
 			nm.begins_with("knee_")
 			or nm.begins_with("fist_")
@@ -1594,7 +1832,10 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 			if sm_shirt != null:
 				sm_shirt.roughness = 0.88
 
+	var prof := GameDatabase.get_fighter_profile("nastysean")
+	var rim_col: Color = prof.get("accent_color", Color("#66ff9e"))
 	var pbr_mats: Array[ShaderMaterial] = []
+	_upgrade_materials(model_root, rim_col, 0.48, pbr_mats, true)
 	attach_character_weapons(rig, "nastysean", form_id, pbr_mats)
 	_ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, "nastysean", form_id, pbr_mats)
@@ -1641,10 +1882,12 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 		"blink_offset": 0.13,
 		"eye_mats": [],
 		"eye_base_col": Color.WHITE,
+		"eye_base_energy": 1.2,
 		"skel": skel,
 		"sw_bones": bone_ids,
 		"sw_model_root": model_root,
 	}
+	_cache_facial_blend_shapes(rig, joints)
 
 	rig.set_meta("joints", joints)
 	rig.set_meta("pbr_mats", pbr_mats)
@@ -1875,32 +2118,77 @@ static func _apply_nastysean_reference_look(rig: Node3D, joints: Dictionary) -> 
 			laces.rotation_degrees = Vector3(22.0, 0.0, 0.0)
 			sh.add_child(laces)
 
+static func _cache_facial_blend_shapes(rig: Node3D, joints: Dictionary) -> void:
+	var cached: Array[Dictionary] = []
+	if rig == null:
+		joints["blend_shape_targets"] = cached
+		return
+	for mesh_n in rig.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh_n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var bs_count: int = mi.get_blend_shape_count()
+		if bs_count <= 0:
+			continue
+		var slots: Dictionary = {}
+		for bi in range(bs_count):
+			var bname: String = str(mi.mesh.get_blend_shape_name(bi)).to_lower()
+			if bname == "blink" or "blink" in bname:
+				slots["blink"] = bi
+			elif bname == "victory" or "smile" in bname or "win" in bname:
+				slots["victory"] = bi
+			elif bname == "ko" or "knockout" in bname:
+				slots["ko"] = bi
+			elif bname == "overdrive" or "rage" in bname:
+				slots["overdrive"] = bi
+			elif bname == "angry" or "brow" in bname:
+				slots["angry"] = bi
+			elif bname == "pain" or "hit" in bname:
+				slots["pain"] = bi
+		if not slots.is_empty():
+			cached.append({"mesh": mi, "slots": slots})
+	joints["blend_shape_targets"] = cached
+
 static func apply_facial_expression(rig: Node3D, state: String, time_sec: float) -> Dictionary:
 	if rig == null or not rig.has_meta("joints"):
 		return {}
 	var j: Dictionary = rig.get_meta("joints")
 	var is_overdrive := (state == "overdrive_pose" or state == "super_art" or state == "jankie_link")
+	var is_victory := (state == "victory")
+	var is_ko := (state == "ko")
 	var is_atk := ATTACK_BROW_STATES.has(state)
-	var is_hit := HIT_BROW_STATES.has(state) or state == "ko"
+	var is_hit := HIT_BROW_STATES.has(state)
 	var blink_phase := fmod(time_sec + float(j.get("blink_offset", 0.0)), 3.8)
-	var blink_val := 1.0 if (blink_phase > 3.66 and not is_atk and not is_overdrive) else 0.0
+	var blink_val := 1.0 if (blink_phase > 3.66 and not is_atk and not is_overdrive and not is_ko and not is_hit) else 0.0
 	var weights := {
 		"angry": 1.0 if (is_atk and not is_overdrive) else (0.75 if is_overdrive else 0.0),
 		"pain": 1.0 if is_hit else 0.0,
-		"focus": 0.85 if (state == "block" or state == "run" or is_atk) else 0.25,
+		"focus": 0.85 if (state == "block" or state == "run" or is_atk) else (0.0 if is_ko else 0.25),
 		"overdrive": 1.0 if is_overdrive else 0.0,
+		"victory": 1.0 if is_victory else 0.0,
+		"ko": 1.0 if is_ko else 0.0,
 		"blink": blink_val,
 	}
+	var base_col: Color = j.get("eye_base_col", Color("#66ff9e"))
+	var base_energy: float = float(j.get("eye_base_energy", 1.2))
 	var eye_state := "idle"
-	var eye_col: Color = j.get("eye_base_col", Color("#66ff9e"))
-	var eye_energy := 1.2
+	var eye_col: Color = base_col
+	var eye_energy := base_energy
 	if is_overdrive:
 		eye_state = "overdrive"
-		eye_col = Color("#fff4c4")
+		eye_col = base_col.lerp(Color("#fff4c4"), 0.55)
 		eye_energy = 4.8
+	elif is_victory:
+		eye_state = "victory"
+		eye_col = base_col.lerp(Color("#fff2b2"), 0.28)
+		eye_energy = maxf(2.2, base_energy * 1.35)
+	elif is_ko:
+		eye_state = "ko"
+		eye_col = base_col.darkened(0.85)
+		eye_energy = 0.0
 	elif is_atk:
 		eye_state = "attack"
-		eye_energy = 2.8
+		eye_energy = maxf(2.8, base_energy * 1.4)
 	elif is_hit:
 		eye_state = "dim"
 		eye_energy = 0.15
@@ -1911,23 +2199,19 @@ static func apply_facial_expression(rig: Node3D, state: String, time_sec: float)
 			(em as ShaderMaterial).set_shader_parameter("emission_color", eye_col)
 			(em as ShaderMaterial).set_shader_parameter("emission_energy", eye_energy)
 
-	for mesh_n in rig.find_children("*", "MeshInstance3D", true, false):
-		var mi := mesh_n as MeshInstance3D
-		if mi.mesh is ArrayMesh:
-			var am := mi.mesh as ArrayMesh
-			for bi in range(am.get_blend_shape_count()):
-				var bname: String = str(am.get_blend_shape_name(bi)).to_lower()
-				if "blink" in bname:
-					mi.set_blend_shape_value(bi, weights["blink"])
-				elif "angry" in bname or "brow" in bname:
-					mi.set_blend_shape_value(bi, weights["angry"])
-				elif "pain" in bname or "hit" in bname:
-					mi.set_blend_shape_value(bi, weights["pain"])
-				elif "overdrive" in bname or "rage" in bname:
-					mi.set_blend_shape_value(bi, weights["overdrive"])
+	var bs_targets: Array = j.get("blend_shape_targets", [])
+	for entry in bs_targets:
+		var mi: MeshInstance3D = entry.get("mesh") as MeshInstance3D
+		if mi == null or not is_instance_valid(mi):
+			continue
+		var slots: Dictionary = entry.get("slots", {})
+		for key: String in slots.keys():
+			var idx: int = int(slots[key])
+			mi.set_blend_shape_value(idx, float(weights.get(key, 0.0)))
 
 	rig.set_meta("facial_weights", weights)
 	rig.set_meta("eye_emissive_state", eye_state)
+	rig.set_meta("eye_emissive_energy", eye_energy)
 	return weights
 
 static func set_hit_flash(rig: Node3D, amount: float) -> void:
@@ -1946,6 +2230,95 @@ static func set_status_visual(rig: Node3D, color: Color, intensity: float) -> vo
 		if sm is ShaderMaterial:
 			sm.set_shader_parameter("status_color", color)
 			sm.set_shader_parameter("status_intensity", clampf(intensity, 0.0, 1.0))
+
+static func apply_slot_identity_visuals(rig: Node3D, slot: int, is_mirror: bool) -> void:
+	if rig == null:
+		return
+	var clean_slot: int = clampi(slot, 1, 2)
+	rig.set_meta("player_slot", clean_slot)
+	rig.set_meta("is_mirror_match", is_mirror)
+
+	const P1_COOL_RIM := Color("#5bb4ff")
+	const P2_WARM_RIM := Color("#ff6b57")
+	const P2_MIRROR_RIM := Color("#ff3b3b")
+
+	if rig.has_meta("pbr_mats"):
+		var mats: Array = rig.get_meta("pbr_mats")
+		for m in mats:
+			if not (m is ShaderMaterial):
+				continue
+			var sm: ShaderMaterial = m as ShaderMaterial
+			if not sm.has_meta("base_rim_color"):
+				var cur_rc: Variant = sm.get_shader_parameter("rim_color")
+				sm.set_meta("base_rim_color", cur_rc if cur_rc is Color else Color("#88ccff"))
+			if not sm.has_meta("base_rim_strength"):
+				var cur_rs: Variant = sm.get_shader_parameter("rim_strength")
+				sm.set_meta("base_rim_strength", float(cur_rs) if (cur_rs is float or cur_rs is int) else 0.48)
+			var base_rc: Color = sm.get_meta("base_rim_color") as Color
+			var base_rs: float = float(sm.get_meta("base_rim_strength"))
+
+			var has_albedo_param: bool = not bool(sm.get_meta("is_fresnel_rim", false))
+			if has_albedo_param and not sm.has_meta("base_albedo_color"):
+				var cur_alb: Variant = sm.get_shader_parameter("albedo_color")
+				if cur_alb is Color:
+					sm.set_meta("base_albedo_color", cur_alb)
+
+			if clean_slot == 1:
+				var cool_blend: float = 0.55 if is_mirror else 0.35
+				sm.set_shader_parameter("rim_color", base_rc.lerp(P1_COOL_RIM, cool_blend))
+				sm.set_shader_parameter("rim_strength", maxf(base_rs, 0.50))
+				if sm.has_meta("base_albedo_color"):
+					sm.set_shader_parameter("albedo_color", sm.get_meta("base_albedo_color"))
+			else:
+				if is_mirror:
+					sm.set_shader_parameter("rim_color", P2_MIRROR_RIM)
+					sm.set_shader_parameter("rim_strength", maxf(base_rs, 0.68))
+					if sm.has_meta("base_albedo_color"):
+						var base_alb: Color = sm.get_meta("base_albedo_color") as Color
+						var swapped := Color(
+							clampf(base_alb.r * 1.18 + 0.14, 0.0, 1.0),
+							clampf(base_alb.g * 0.76, 0.0, 1.0),
+							clampf(base_alb.b * 0.72, 0.0, 1.0),
+							base_alb.a
+						)
+						sm.set_shader_parameter("albedo_color", swapped)
+				else:
+					sm.set_shader_parameter("rim_color", base_rc.lerp(P2_WARM_RIM, 0.28))
+					sm.set_shader_parameter("rim_strength", maxf(base_rs, 0.50))
+					if sm.has_meta("base_albedo_color"):
+						sm.set_shader_parameter("albedo_color", sm.get_meta("base_albedo_color"))
+
+	# Also apply reversible albedo tint to BaseMaterial3D surfaces (studio_3d and streetwear rigs)
+	var meshes: Array[Node] = rig.find_children("*", "MeshInstance3D", true, false)
+	for node: Node in meshes:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s: int in range(mi.mesh.get_surface_count()):
+			var surf_mat: Material = mi.get_active_material(s)
+			if not (surf_mat is BaseMaterial3D):
+				continue
+			var bm: BaseMaterial3D = surf_mat as BaseMaterial3D
+			if not bm.has_meta("base_albedo_color"):
+				bm.set_meta("base_albedo_color", bm.albedo_color)
+			var orig_col: Color = bm.get_meta("base_albedo_color") as Color
+			if clean_slot == 2 and is_mirror:
+				if bm.albedo_texture != null:
+					bm.albedo_color = Color(
+						clampf(orig_col.r * 1.05, 0.0, 1.0),
+						clampf(orig_col.g * 0.74, 0.0, 1.0),
+						clampf(orig_col.b * 0.68, 0.0, 1.0),
+						orig_col.a
+					)
+				else:
+					bm.albedo_color = Color(
+						clampf(orig_col.r * 1.18 + 0.14, 0.0, 1.0),
+						clampf(orig_col.g * 0.76, 0.0, 1.0),
+						clampf(orig_col.b * 0.72, 0.0, 1.0),
+						orig_col.a
+					)
+			else:
+				bm.albedo_color = orig_col
 
 static func _attack_phase(p: float) -> Vector2:
 	var t := clampf(p, 0.0, 1.0)
@@ -1974,19 +2347,73 @@ static func _blend_vec3(node: Node3D, target: Vector3, w: float) -> void:
 			lerp_angle(node.rotation.z, target.z, w)
 		)
 
+static func _animate_studio_rig_extras(
+	rig: Node3D,
+	j: Dictionary,
+	state: String,
+	time_sec: float,
+	idle_style: String,
+	move_progress: float,
+	delta: float
+) -> void:
+	var float_r: Node3D = j.get("float_r")
+	if float_r:
+		var fb: Vector3 = j.get("float_r_base", Vector3(0.48, 0.28, -0.24))
+		float_r.position = fb + Vector3(0.0, sin(time_sec * 3.1) * 0.075, cos(time_sec * 2.0) * 0.03)
+		float_r.rotation.y = sin(time_sec * 1.4) * 0.22
+	var float_halo: Node3D = j.get("float_halo")
+	if float_halo:
+		float_halo.rotation.y = time_sec * (2.6 if state == "run" else 1.4)
+		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if state == "run" or state == "dash_step" else 0.0)
+		float_halo.scale = Vector3(hscale, 1.0, hscale)
+		float_halo.position.y = 0.08 + sin(time_sec * 2.8) * 0.03
+	var is_floater: bool = str(rig.get_meta("char_id", "")) == "manuelito"
+	var body: Node3D = j.get("body")
+	if is_floater and body != null:
+		var base_y := float(j.get("base_y", 0.0))
+		var hover := sin(time_sec * 4.2) * 0.06
+		var target_y := base_y + (0.30 + hover if state == "run" or state == "dash_step" else (0.0 if state == "ko" or state == "grounded" else 0.24 + hover * 0.5))
+		if delta <= 0.0:
+			body.position.y = target_y
+		else:
+			body.position.y = lerpf(body.position.y, target_y, clampf(delta * 16.0, 0.0, 1.0))
+	var p := clampf(move_progress, 0.0, 1.0)
+	var ph := _attack_phase(p)
+	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, ph.x, ph.y, delta)
+	# Drive AnimationTree deterministically when delta <= 0 (immediate pose snapshot) or outside scene tree
+	var tree: AnimationTree = rig.get_meta("anim_tree") as AnimationTree if rig.has_meta("anim_tree") else null
+	if tree != null and is_instance_valid(tree) and tree.active:
+		if delta <= 0.0:
+			tree.advance(0.30)
+			var anim_skel: Skeleton3D = rig.find_child("GeneralSkeleton", true, false) as Skeleton3D
+			if anim_skel != null:
+				anim_skel.force_update_all_bone_transforms()
+				for ch in anim_skel.get_children():
+					if ch is BoneAttachment3D:
+						(ch as BoneAttachment3D).on_skeleton_update()
+		elif not rig.is_inside_tree():
+			tree.advance(delta)
+
 static func animate_rig(
 	rig: Node3D,
 	state: String,
 	time_sec: float,
 	idle_style: String = "boxer",
 	move_progress: float = 0.5,
-	delta: float = 0.016
+	delta: float = 0.016,
+	stride_phase: float = -1.0,
+	hp_ratio: float = 1.0,
+	guard_ratio: float = 1.0,
+	is_guard_broken: bool = false
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
 	CharacterRigProfile.travel_state(rig, state)
 	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
+	if bool(rig.get_meta("animation_driven_skeleton", false)):
+		_animate_studio_rig_extras(rig, j, state, time_sec, idle_style, move_progress, delta)
+		return
 	var body: Node3D = j.get("body")
 	if body == null:
 		return
@@ -2033,16 +2460,24 @@ static func animate_rig(
 	var wind := ph.x
 	var hit := ph.y
 
+	var has_explicit_phase: bool = stride_phase >= 0.0
+	var meta_phase: float = float(rig.get_meta("stride_phase", -1.0)) if (not has_explicit_phase and rig.has_meta("stride_phase")) else -1.0
+	var use_stride_phase: bool = has_explicit_phase or meta_phase >= 0.0
+	var active_stride_phase: float = stride_phase if has_explicit_phase else meta_phase
+
 	var is_floater: bool = str(rig.get_meta("char_id", "")) == "manuelito"
+	var is_locomotion: bool = state == "run" or state == "walk_back" or state == "strafe_l" or state == "strafe_r"
 	var float_halo: Node3D = j.get("float_halo")
 	if float_halo:
-		float_halo.rotation.y = time_sec * (2.6 if state == "run" else 1.4)
-		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if state == "run" or state == "dash_step" else 0.0)
+		float_halo.rotation.y = time_sec * (2.6 if is_locomotion else 1.4)
+		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if is_locomotion or state == "dash_step" else 0.0)
 		float_halo.scale = Vector3(hscale, 1.0, hscale)
 		float_halo.position.y = 0.08 + sin(time_sec * 2.8) * 0.03
 
 	match state:
 		"run":
+			var run_phase: float = active_stride_phase if use_stride_phase else time_sec * 11.5
+			rig.set_meta("last_stride_phase", run_phase)
 			if is_floater:
 				# Animazione di fluttuazione distintiva del 4° personaggio (Manuelito)
 				var hover := sin(time_sec * 4.2)
@@ -2060,7 +2495,7 @@ static func animate_rig(
 				t_rfa = Vector3(0.74, 0.0, 0.0)
 				t_cape = Vector3(-0.74 - absf(hover) * 0.18, drift * 0.12, 0.0)
 			else:
-				var phase := time_sec * 11.5
+				var phase := run_phase
 				var s := sin(phase)
 				t_ll = Vector3(s * 0.78, 0.0, 0.0)
 				t_rl = Vector3(-s * 0.78, 0.0, 0.0)
@@ -2075,7 +2510,9 @@ static func animate_rig(
 				t_by = base_y + absf(cos(phase)) * 0.06
 				t_cape = Vector3(-0.45 - absf(s) * 0.14, 0.0, 0.0)
 		"walk_back":
-			var swb := sin(time_sec * 8.5)
+			var wb_phase: float = active_stride_phase if use_stride_phase else time_sec * 8.5
+			rig.set_meta("last_stride_phase", wb_phase)
+			var swb := sin(wb_phase)
 			if is_floater:
 				t_by = base_y + 0.24 + sin(time_sec * 3.6) * 0.07
 				t_body = Vector3(0.12, swb * 0.1, 0.0)
@@ -2095,6 +2532,39 @@ static func animate_rig(
 				t_ra = Vector3(0.68, 0.14, 0.12)
 				t_lfa = Vector3(1.18, 0.0, 0.0); t_rfa = Vector3(1.12, 0.0, 0.0)
 				t_cape = Vector3(-0.05, 0.0, 0.0)
+		"strafe_l", "strafe_r":
+			var dir_sign: float = -1.0 if state == "strafe_l" else 1.0
+			var st_phase: float = active_stride_phase if use_stride_phase else time_sec * 9.5
+			rig.set_meta("last_stride_phase", st_phase)
+			var sst := sin(st_phase)
+			var cst := cos(st_phase)
+			if is_floater:
+				var hover := sin(time_sec * 4.0)
+				t_by = base_y + 0.28 + hover * 0.075
+				t_body = Vector3(-0.14, dir_sign * 0.18, -dir_sign * 0.20)
+				t_head = Vector3(0.12, -dir_sign * 0.14, dir_sign * 0.10)
+				t_ll = Vector3(-0.18 + hover * 0.06, 0.0, -0.08 - dir_sign * 0.08)
+				t_rl = Vector3(-0.32 - hover * 0.06, 0.0, 0.08 - dir_sign * 0.08)
+				t_ls = Vector3(-0.36 - maxf(0.0, hover) * 0.10, 0.0, 0.0)
+				t_rs = Vector3(-0.48 - maxf(0.0, -hover) * 0.10, 0.0, 0.0)
+				t_la = Vector3(0.56 + hover * 0.08, -0.18, -0.32)
+				t_ra = Vector3(0.62 - hover * 0.08, 0.18, 0.32)
+				t_lfa = Vector3(0.78, 0.0, 0.0)
+				t_rfa = Vector3(0.84, 0.0, 0.0)
+				t_cape = Vector3(-0.56 - absf(hover) * 0.14, -dir_sign * 0.26, dir_sign * 0.18)
+			else:
+				t_by = base_y - 0.04 + absf(cst) * 0.04
+				t_body = Vector3(-0.10, dir_sign * 0.16 + sst * 0.08, -dir_sign * 0.12)
+				t_head = Vector3(0.08, -t_body.y * 0.7, -t_body.z * 0.6)
+				t_ll = Vector3(0.16 + sst * 0.28, 0.0, -0.16 - maxf(0.0, -dir_sign * sst) * 0.24)
+				t_rl = Vector3(0.16 - sst * 0.28, 0.0, 0.16 + maxf(0.0, dir_sign * sst) * 0.24)
+				t_ls = Vector3(-0.22 - maxf(0.0, sst) * 0.42, 0.0, 0.0)
+				t_rs = Vector3(-0.22 - maxf(0.0, -sst) * 0.42, 0.0, 0.0)
+				t_la = Vector3(0.72 - sst * 0.16, -0.16, -0.18 - dir_sign * 0.06)
+				t_ra = Vector3(0.68 + sst * 0.16, 0.16, 0.18 - dir_sign * 0.06)
+				t_lfa = Vector3(1.12 + maxf(0.0, -sst) * 0.16, 0.0, 0.0)
+				t_rfa = Vector3(1.08 + maxf(0.0, sst) * 0.16, 0.0, 0.0)
+				t_cape = Vector3(-0.26 - absf(sst) * 0.10, -dir_sign * 0.22, dir_sign * 0.14)
 		"dash_step":
 			t_by = (base_y + 0.26) if is_floater else (base_y - 0.10)
 			t_body = Vector3(-0.46 if is_floater else -0.42, 0.0, 0.0)
@@ -2517,6 +2987,57 @@ static func animate_rig(
 					t_lfa = Vector3(1.28, 0.0, 0.0); t_rfa = Vector3(1.20, 0.0, 0.0)
 					t_ls = Vector3(-0.18, 0.0, 0.0); t_rs = Vector3(-0.14, 0.0, 0.0)
 
+	# Modificatori posturali additivi guidati da vitali (low-HP, low-guard, guard_broken, overdrive)
+	var hp_r := clampf(hp_ratio, 0.0, 1.0)
+	var guard_r := clampf(guard_ratio, 0.0, 1.0)
+	var fatigue_amt := 0.0
+	var is_idle_pose := (state == "idle" or state == "" or state == "neutral")
+	if is_idle_pose and hp_r < 0.30:
+		fatigue_amt = clampf(0.35 + 0.65 * ((0.30 - hp_r) / 0.30), 0.0, 1.0)
+		var heavy_breath := sin(time_sec * 4.4)
+		t_by -= (0.045 + 0.055 * fatigue_amt) * (0.45 if is_floater else 1.0)
+		t_by += heavy_breath * (0.014 + 0.012 * fatigue_amt)
+		t_body.x -= 0.14 + 0.12 * fatigue_amt
+		t_head.x += 0.08 + 0.08 * fatigue_amt
+		t_la.x -= 0.14 * fatigue_amt
+		t_ra.x -= 0.14 * fatigue_amt
+		t_lfa.x -= 0.10 * fatigue_amt
+		t_rfa.x -= 0.10 * fatigue_amt
+		t_ls.x -= 0.12 * fatigue_amt
+		t_rs.x -= 0.12 * fatigue_amt
+
+	if state == "block" and (guard_r < 0.25 or is_guard_broken):
+		var strain_raw := 1.0 if is_guard_broken else clampf((0.25 - guard_r) / 0.25, 0.0, 1.0)
+		var strain_eff := clampf(0.35 + 0.65 * strain_raw, 0.0, 1.0)
+		var tremor := sin(time_sec * 44.0) * (0.025 + 0.032 * strain_eff)
+		var head_tremor := cos(time_sec * 38.0) * (0.020 * strain_eff)
+		t_by -= (0.045 * strain_eff) * (0.4 if is_floater else 1.0)
+		t_body.x -= 0.10 * strain_eff
+		t_body.z += tremor
+		t_head.z += head_tremor
+		t_la.y -= 0.16 * strain_eff
+		t_ra.y += 0.16 * strain_eff
+		t_la.z += tremor * 0.85
+		t_ra.z -= tremor * 0.85
+		t_lfa.x += 0.18 * strain_eff
+		t_rfa.x += 0.18 * strain_eff
+		t_ls.x -= 0.14 * strain_eff
+		t_rs.x -= 0.14 * strain_eff
+	elif is_guard_broken or state == "guard_broken":
+		var break_tremor := sin(time_sec * 36.0) * 0.045
+		t_body.z += break_tremor
+		t_head.z -= break_tremor * 0.8
+		t_la.z += break_tremor * 0.6
+		t_ra.z -= break_tremor * 0.6
+
+	if state == "overdrive_pose" or state == "super_art" or state == "jankie_link":
+		var od_hum := sin(time_sec * 26.0) * 0.015
+		t_by += 0.025
+		t_body.z += od_hum
+		t_la.z -= 0.08
+		t_ra.z += 0.08
+		t_cape.x -= 0.10
+
 	# Limiti anatomici hard-clamp
 	t_lfa.x = maxf(0.0, t_lfa.x)
 	t_rfa.x = maxf(0.0, t_rfa.x)
@@ -2524,7 +3045,7 @@ static func animate_rig(
 	t_rs.x = minf(0.0, t_rs.x)
 	t_cape.x = minf(0.0, t_cape.x)
 
-	var w := 1.0 if delta <= 0.0 else clampf(delta * 20.0, 0.0, 1.0)
+	var w := 1.0 if delta <= 0.0 else ExpDamp.weight(BODY_BLEND_LAMBDA, delta)
 	if w >= 0.999:
 		body.position.y = t_by
 	else:
@@ -2543,7 +3064,9 @@ static func animate_rig(
 
 	# Espressività corporea e facciale (respiro, battito ciglia, sopracciglia, spiga di grano)
 	var base_sc: Vector3 = j.get("base_scale", Vector3.ONE)
-	var breath := sin(time_sec * 3.0) * 0.014
+	var breath_freq := 3.0 + 1.8 * fatigue_amt
+	var breath_amp := 0.014 * (1.0 + 1.15 * fatigue_amt)
+	var breath := sin(time_sec * breath_freq) * breath_amp
 	body.scale = Vector3(base_sc.x * (1.0 - breath * 0.4), base_sc.y * (1.0 + breath), base_sc.z * (1.0 - breath * 0.4))
 
 	var eye_l: Node3D = j.get("eye_l")
@@ -2568,18 +3091,19 @@ static func animate_rig(
 			brow_tilt = 0.28
 		elif UP_BROW_STATES.has(state):
 			brow_tilt = 0.14
+		var brow_w := 1.0 if delta <= 0.0 else ExpDamp.weight(BROW_BLEND_LAMBDA, delta)
 		if brow_l:
-			brow_l.rotation.z = lerpf(brow_l.rotation.z, bl_base.z + brow_tilt, 0.35)
+			brow_l.rotation.z = lerpf(brow_l.rotation.z, bl_base.z + brow_tilt, brow_w)
 		if brow_r:
-			brow_r.rotation.z = lerpf(brow_r.rotation.z, br_base.z - brow_tilt, 0.35)
+			brow_r.rotation.z = lerpf(brow_r.rotation.z, br_base.z - brow_tilt, brow_w)
 
 	var wheat: Node3D = j.get("wheat")
 	if wheat:
-		var wheat_freq := 8.5 if (state == "run" or ATTACK_BROW_STATES.has(state)) else 5.2
+		var wheat_freq := 8.5 if (is_locomotion or ATTACK_BROW_STATES.has(state)) else 5.2
 		wheat.rotation.z = sin(time_sec * wheat_freq) * 0.08
 
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, wind, hit, delta)
-	if rig.has_meta("studio_skeleton"):
+	if rig.has_meta("studio_skeleton") and not bool(rig.get_meta("animation_driven_skeleton", false)):
 		_sync_studio_skeleton_from_proxy(j)
 
 static func _animate_dynamic_weapons(
@@ -2593,7 +3117,7 @@ static func _animate_dynamic_weapons(
 	delta: float
 ) -> void:
 	var is_atk := ATTACK_BROW_STATES.has(state)
-	var ww := 1.0 if delta <= 0.0 else clampf(delta * 22.0, 0.0, 1.0)
+	var ww := 1.0 if delta <= 0.0 else ExpDamp.weight(WEAPON_BLEND_LAMBDA, delta)
 
 	# 1. Spine ossee di SansQlv: si espandono durante sans_quake_slam / attacchi
 	var bone_spikes: Node3D = j.get("bone_spikes")
@@ -2764,22 +3288,24 @@ static func _animate_dynamic_weapons(
 		slide.position = Vector3(sb.x, sb.y, sb.z + 0.075 * recoil)
 
 	# 5. Moduli firma v1.9 dei 7 fighter ufficiali
+	var mod_scale_w := 1.0 if delta <= 0.0 else ExpDamp.weight(WEAPON_MODULE_SCALE_LAMBDA, delta)
+	var mod_pos_w := 1.0 if delta <= 0.0 else ExpDamp.weight(WEAPON_MODULE_POS_LAMBDA, delta)
 	var blunt_mod: Node3D = j.get("blunt_module")
 	if blunt_mod and is_instance_valid(blunt_mod):
 		blunt_mod.visible = (state == "overhead_slam" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art")
 	var blades_mod: Node3D = j.get("bone_blades_module")
 	if blades_mod and is_instance_valid(blades_mod):
 		var bsc := 1.28 if (state == "spin_slash" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art") else 1.0
-		blades_mod.scale = blades_mod.scale.lerp(Vector3(bsc, 1.0, bsc), 0.25)
+		blades_mod.scale = blades_mod.scale.lerp(Vector3(bsc, 1.0, bsc), mod_scale_w)
 	var rifle_mod: Node3D = j.get("energy_rifle_module")
 	if rifle_mod and is_instance_valid(rifle_mod):
 		var active_rifle := (state == "gun_rail_beam" or state == "overdrive_pose" or state == "super_art")
-		rifle_mod.position = rifle_mod.position.lerp(Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), 0.22)
+		rifle_mod.position = rifle_mod.position.lerp(Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), mod_pos_w)
 		rifle_mod.rotation_degrees = Vector3(0.0, 0.0, 0.0) if active_rifle else Vector3(-18.0, 8.0, 26.0)
 	var claws_mod: Node3D = j.get("wolf_claws_module")
 	if claws_mod and is_instance_valid(claws_mod):
 		var c_sc := 1.25 if ATTACK_BROW_STATES.has(state) else 0.95
-		claws_mod.scale = claws_mod.scale.lerp(Vector3.ONE * c_sc, 0.25)
+		claws_mod.scale = claws_mod.scale.lerp(Vector3.ONE * c_sc, mod_scale_w)
 	var chains_mod: Node3D = j.get("occult_chains_module")
 	if chains_mod and is_instance_valid(chains_mod):
 		var c_atk := (state == "cast_wave" or state == "cast_rune" or state == "tentacle_whip" or state == "overdrive_pose" or state == "super_art")

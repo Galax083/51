@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_axouj"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_n76av"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_j88wy"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_manuelito.jpg" id="4_portrait"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_form_manuelito_demon.jpg" id="5_manuelito_demon"]
 
 [sub_resource type="Resource" id="Resource_t11jp"]
 script = ExtResource("2_n76av")
@@ -400,3 +402,7 @@ def_stat = 3
 base_move_speed = 6.5
 jump_velocity = 9.4
 moves = Array[ExtResource("2_n76av")]([SubResource("Resource_t11jp"), SubResource("Resource_phr1t"), SubResource("Resource_3thtq"), SubResource("Resource_th3ud"), SubResource("Resource_wsn67"), SubResource("Resource_tgany"), SubResource("Resource_3e2nw"), SubResource("Resource_srakf"), SubResource("Resource_sq3d5"), SubResource("Resource_etnfq"), SubResource("Resource_bpnr4"), SubResource("Resource_iv21q"), SubResource("Resource_6b5w4"), SubResource("Resource_ayr6c"), SubResource("Resource_1ptsg")])
+portrait_texture = ExtResource("4_portrait")
+card_texture = ExtResource("4_portrait")
+vs_bust_texture = ExtResource("4_portrait")
+form_portraits = {"manuelito_demon": ExtResource("5_manuelito_demon")}

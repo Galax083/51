@@ -105,6 +105,7 @@ var _studio_stream_cache: Dictionary = {}
 var _ambient_caption_active: Dictionary = {}
 var _sfx_caption_last_ms: Dictionary = {}
 var _music_paused: bool = false
+var _bgm_spectrum_effect_idx: int = -1
 
 const ARENA_MUSIC: Dictionary = {
 	"menu": "slug_lofi",
@@ -135,6 +136,22 @@ func _setup_audio_buses() -> void:
 			AudioServer.add_bus(idx)
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, "Master")
+	_ensure_bgm_spectrum_analyzer()
+
+func _ensure_bgm_spectrum_analyzer() -> void:
+	var bgm_idx := AudioServer.get_bus_index("BGM")
+	if bgm_idx < 0:
+		_bgm_spectrum_effect_idx = -1
+		return
+	for i in range(AudioServer.get_bus_effect_count(bgm_idx)):
+		if AudioServer.get_bus_effect(bgm_idx, i) is AudioEffectSpectrumAnalyzer:
+			_bgm_spectrum_effect_idx = i
+			return
+	var analyzer := AudioEffectSpectrumAnalyzer.new()
+	analyzer.buffer_length = 0.15
+	analyzer.fft_size = AudioEffectSpectrumAnalyzer.FFT_SIZE_512
+	AudioServer.add_bus_effect(bgm_idx, analyzer)
+	_bgm_spectrum_effect_idx = AudioServer.get_bus_effect_count(bgm_idx) - 1
 
 func _set_bus_volume(bus_name: String, lin: float) -> void:
 	var idx := AudioServer.get_bus_index(bus_name)
@@ -636,6 +653,94 @@ func is_music_playing() -> bool:
 
 func get_current_track() -> String:
 	return _current_track
+
+func get_bgm_spectrum_analyzer() -> AudioEffectSpectrumAnalyzerInstance:
+	var bgm_idx := AudioServer.get_bus_index("BGM")
+	if bgm_idx < 0:
+		return null
+	if _bgm_spectrum_effect_idx < 0 or _bgm_spectrum_effect_idx >= AudioServer.get_bus_effect_count(bgm_idx):
+		_ensure_bgm_spectrum_analyzer()
+	if _bgm_spectrum_effect_idx < 0 or _bgm_spectrum_effect_idx >= AudioServer.get_bus_effect_count(bgm_idx):
+		return null
+	return AudioServer.get_bus_effect_instance(bgm_idx, _bgm_spectrum_effect_idx) as AudioEffectSpectrumAnalyzerInstance
+
+func get_music_telemetry() -> Dictionary:
+	var stream: AudioStream = _music_player.stream if _music_player != null else null
+	var playing: bool = is_music_playing()
+	var muted: bool = is_music_muted()
+	var sample_rate: int = SAMPLE_RATE
+	var channels: int = 1
+	var bit_depth: int = 16
+	var duration_sec: float = 0.0
+	if stream != null:
+		duration_sec = maxf(0.0, stream.get_length())
+		if stream is AudioStreamWAV:
+			var wav := stream as AudioStreamWAV
+			sample_rate = maxi(1, int(wav.mix_rate))
+			channels = 2 if wav.stereo else 1
+			bit_depth = 8 if wav.format == AudioStreamWAV.FORMAT_8_BITS else 16
+	var pos_sec: float = 0.0
+	if _music_player != null and _music_player.playing:
+		pos_sec = maxf(0.0, _music_player.get_playback_position())
+	var bus_name: String = str(_music_player.bus) if _music_player != null else "BGM"
+	var bus_idx: int = AudioServer.get_bus_index(bus_name)
+	var peak_db: float = -80.0
+	if playing and bus_idx >= 0 and not AudioServer.is_bus_mute(bus_idx):
+		peak_db = maxf(
+			AudioServer.get_bus_peak_volume_left_db(bus_idx, 0),
+			AudioServer.get_bus_peak_volume_right_db(bus_idx, 0)
+		)
+	return {
+		"track_id": _current_track,
+		"track_title": get_track_title(_current_track) if not _current_track.is_empty() else "",
+		"is_playing": playing,
+		"is_muted": muted,
+		"sample_rate": sample_rate,
+		"channels": channels,
+		"bit_depth": bit_depth,
+		"duration_sec": duration_sec,
+		"playback_pos_sec": pos_sec,
+		"bus_name": bus_name,
+		"peak_db": peak_db,
+	}
+
+func sample_music_waveform_bands(band_count: int = 24) -> PackedFloat32Array:
+	var count := maxi(4, band_count)
+	var out := PackedFloat32Array()
+	out.resize(count)
+	if not is_music_playing():
+		return out
+	var analyzer := get_bgm_spectrum_analyzer()
+	var max_energy: float = 0.0
+	if analyzer != null:
+		var min_hz: float = 40.0
+		var max_hz: float = float(SAMPLE_RATE) * 0.45
+		for i in range(count):
+			var t0 := float(i) / float(count)
+			var t1 := float(i + 1) / float(count)
+			var f0 := min_hz * pow(max_hz / min_hz, t0)
+			var f1 := min_hz * pow(max_hz / min_hz, t1)
+			var mag: float = analyzer.get_magnitude_for_frequency_range(f0, f1).length()
+			var db: float = linear_to_db(maxf(mag, 0.00001))
+			var norm: float = clampf((db + 60.0) / 54.0, 0.0, 1.0)
+			out[i] = norm
+			max_energy = maxf(max_energy, norm)
+	if max_energy <= 0.005 and _music_player != null and _music_player.stream is AudioStreamWAV:
+		var wav := _music_player.stream as AudioStreamWAV
+		var raw: PackedByteArray = wav.data
+		var total_samples: int = int(raw.size() / 2)
+		if total_samples > count * 4:
+			var pos_sec: float = _music_player.get_playback_position() if _music_player.playing else fmod(float(Time.get_ticks_msec()) * 0.001, maxf(0.1, wav.get_length()))
+			var base_idx: int = int(pos_sec * float(maxi(1, wav.mix_rate))) % total_samples
+			var window_stride: int = maxi(8, mini(64, int(total_samples / (count * 2))))
+			for i in range(count):
+				var acc: float = 0.0
+				for s in range(8):
+					var sample_idx: int = (base_idx + i * window_stride + s * 4) % total_samples
+					var sample_val: float = absf(float(raw.decode_s16(sample_idx * 2)) / 32767.0)
+					acc += sample_val
+				out[i] = clampf((acc / 8.0) * 3.2, 0.04, 1.0)
+	return out
 
 func get_track_title(track_id: String) -> String:
 	for t: Dictionary in get_track_list():
