@@ -23,6 +23,7 @@ const STANDARD_SOCKETS: Array[String] = [
 
 static var _outline_material: ShaderMaterial = null
 static var _glb_cache: Dictionary = {}
+static var _studio_texture_cache: Dictionary = {}
 static var _pbr_mat_cache: Dictionary = {}
 static var _prop_mat_cache: Dictionary = {}
 
@@ -984,12 +985,51 @@ static func _ensure_standard_sockets(rig: Node3D) -> void:
 				anchor.add_child(marker)
 
 static func _load_studio_texture(path: String) -> Texture2D:
-	if not ResourceLoader.exists(path):
-		return null
-	var res: Resource = load(path)
-	if res is Texture2D:
-		return res as Texture2D
-	return null
+	if _studio_texture_cache.has(path):
+		return _studio_texture_cache[path] as Texture2D
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res: Resource = load(path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	_studio_texture_cache[path] = tex
+	return tex
+
+static func prewarm_character(char_id: String, form_id: String = "") -> void:
+	if char_id.is_empty():
+		return
+	var clean_id: String = char_id.to_lower()
+	var studio_dir: String = STUDIO_FIGHTERS_DIR + clean_id + "/"
+	var studio_glb_path: String = studio_dir + clean_id + ".glb"
+	var is_studio_3d: bool = false
+	if ResourceLoader.exists(studio_glb_path) and _is_studio_fighter_visual_approved(studio_dir):
+		if _load_packed(studio_glb_path) != null:
+			is_studio_3d = true
+			_load_studio_texture(studio_dir + clean_id + "_albedo.png")
+			_load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
+			_load_studio_texture(studio_dir + clean_id + "_orm.png")
+	if not is_studio_3d:
+		if char_id == "sansqlv_awakened":
+			prewarm_character("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
+			return
+		if char_id == "nastysean" and ResourceLoader.exists(CHAR_GLB_DIR + "nastysean_streetwear.glb"):
+			_load_packed(CHAR_GLB_DIR + "nastysean_streetwear.glb")
+		else:
+			var model_id: String = "nastysean" if char_id == "dazz" else char_id
+			if model_id == "mokujin" and ResourceLoader.exists(CHAR_GLB_DIR + "mokujin_stage2.glb"):
+				model_id = "mokujin_stage2"
+			var ps: PackedScene = _load_packed(CHAR_GLB_DIR + model_id + ".glb")
+			if ps == null and model_id == "mokujin_stage2":
+				_load_packed(CHAR_GLB_DIR + "mokujin.glb")
+	var loadout: Dictionary = get_weapon_loadout(char_id, form_id)
+	if not loadout.is_empty():
+		var primary_w: String = str(loadout.get("weapon", ""))
+		if not primary_w.is_empty():
+			_load_packed(WEAPON_GLB_DIR + primary_w + ".glb")
+		if loadout.has("secondary") and loadout["secondary"] is Dictionary:
+			var sec_w: String = str((loadout["secondary"] as Dictionary).get("weapon", ""))
+			if not sec_w.is_empty():
+				_load_packed(WEAPON_GLB_DIR + sec_w + ".glb")
 
 static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
 	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")

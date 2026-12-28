@@ -2387,6 +2387,123 @@ func _ready() -> void:
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
 
+	# === Rig Reuse & Weapon Asset Cache Regression + Benchmark ===
+	var rr_host := Node3D.new()
+	rr_host.name = "RigReuseVerifyHost"
+	add_child(rr_host)
+	var rr_sonny := FighterActor.new()
+	var rr_sans := FighterActor.new()
+	var rr_ale := FighterActor.new()
+	rr_host.add_child(rr_sonny)
+	rr_host.add_child(rr_sans)
+	rr_host.add_child(rr_ale)
+	rr_sonny.opponent = rr_sans
+	rr_sans.opponent = rr_sonny
+	rr_ale.opponent = rr_sonny
+	rr_sonny.setup("sonny_sawjer", "", false, 8.8)
+	rr_sans.setup("sansqlv", "", true, 8.8)
+	rr_ale.setup("aledez", "", true, 8.8)
+
+	# 1) Unchanged reset_for_round preserves _rig instance ID, resets transform/visibility/pose/hitbox, re-attaches dropped weapon_actor
+	var sonny_rig_id_0: int = rr_sonny._rig.get_instance_id()
+	var sonny_sock_hand_r_0: int = (rr_sonny._standard_sockets.get("Socket_Hand_R") as Node).get_instance_id() if rr_sonny._standard_sockets.get("Socket_Hand_R") is Node else -1
+	rr_sonny._rig.transform = Transform3D(Basis(Vector3.UP, 0.7), Vector3(0.4, 0.3, -0.2))
+	rr_sonny._rig.visible = false
+	if rr_sonny._weapon_hitbox != null and is_instance_valid(rr_sonny._weapon_hitbox):
+		rr_sonny._weapon_hitbox.monitoring = true
+	CharacterModelBuilder.animate_rig(rr_sonny._rig, "ko", 0.5, rr_sonny.idle_style, 0.8, 1.0)
+	var dropped_wa: Node3D = rr_sonny.drop_weapon("guard_break")
+	var dropped_ok: bool = dropped_wa != null and rr_sonny.weapon_actor != null and rr_sonny.weapon_actor.is_dropped()
+	rr_sonny.reset_for_round(Vector3(-2.5, 0.0, 0.0))
+	var rig_reused_ok: bool = rr_sonny._rig != null and rr_sonny._rig.get_instance_id() == sonny_rig_id_0
+	var sock_kept_ok: bool = rr_sonny._standard_sockets.get("Socket_Hand_R") is Node and (rr_sonny._standard_sockets.get("Socket_Hand_R") as Node).get_instance_id() == sonny_sock_hand_r_0
+	var tf_reset_ok: bool = rr_sonny._rig.transform.is_equal_approx(Transform3D.IDENTITY) and rr_sonny._rig.visible
+	var hb_off_ok: bool = rr_sonny._weapon_hitbox == null or not rr_sonny._weapon_hitbox.monitoring
+	var wa_reattached_ok: bool = dropped_ok and rr_sonny.weapon_actor != null and rr_sonny.weapon_actor.is_equipped() and not rr_sonny.is_disarmed
+	_check(
+		rig_reused_ok and sock_kept_ok and tf_reset_ok and hb_off_ok and wa_reattached_ok,
+		"Rig reuse on reset_for_round: same _rig ID=%s, sockets kept=%s, tf/vis=%s, hb_off=%s, weapon_actor re-attached=%s" % [
+			str(rig_reused_ok), str(sock_kept_ok), str(tf_reset_ok), str(hb_off_ok), str(wa_reattached_ok)
+		]
+	)
+
+	# 2) _rig_dirty (including legacy KO detach) and active_form_id change force _rebuild_rig
+	var ale_rig_id_0: int = rr_ale._rig.get_instance_id()
+	var ale_detached_nodes: Array[Node] = []
+	rr_ale.weapon_dropped.connect(func(_f, w_node):
+		if w_node is Node:
+			ale_detached_nodes.append(w_node as Node)
+	)
+	rr_ale._trigger_ko()
+	var ale_dirty_after_ko: bool = rr_ale._rig_dirty == (not ale_detached_nodes.is_empty())
+	if not rr_ale._rig_dirty:
+		rr_ale._rig_dirty = true
+	rr_ale.reset_for_round(Vector3(2.5, 0.0, 0.0))
+	var ale_rebuilt_on_dirty: bool = rr_ale._rig != null and rr_ale._rig.get_instance_id() != ale_rig_id_0 and not rr_ale._rig_dirty
+	for dn: Node in ale_detached_nodes:
+		if is_instance_valid(dn) and dn.get_parent() == null:
+			dn.free()
+
+	var sans_rig_id_0: int = rr_sans._rig.get_instance_id()
+	rr_sans.active_form_id = "sansqlv_awakened"
+	rr_sans.reset_for_round(Vector3(2.5, 0.0, 0.0))
+	var sans_rebuilt_on_form: bool = rr_sans._rig != null and rr_sans._rig.get_instance_id() != sans_rig_id_0 and rr_sans._built_form_id == "sansqlv_awakened"
+	rr_sans.active_form_id = ""
+	rr_sans.reset_for_round(Vector3(2.5, 0.0, 0.0))
+	_check(
+		ale_dirty_after_ko and ale_rebuilt_on_dirty and sans_rebuilt_on_form,
+		"Rig rebuild guard: dirty_after_ko=%s, rebuilt_on_dirty=%s, rebuilt_on_form_change=%s" % [
+			str(ale_dirty_after_ko), str(ale_rebuilt_on_dirty), str(sans_rebuilt_on_form)
+		]
+	)
+
+	# 3) Static weapon & studio texture caches populated (including null-miss caching)
+	var miss_tex_path: String = "res://assets/studio_3d/fighters/__nonexistent_cache_miss__.png"
+	var miss_studio_tex: Texture2D = CharacterModelBuilder._load_studio_texture(miss_tex_path)
+	var miss_weapon_tex: Texture2D = WeaponActor._load_first_existing_texture([miss_tex_path])
+	var caches_ok: bool = (
+		FighterActor._weapon_actor_scene != null
+		and not WeaponActor._glb_cache.is_empty()
+		and WeaponActor._texture_cache.has(miss_tex_path)
+		and miss_weapon_tex == null
+		and CharacterModelBuilder._studio_texture_cache.has(miss_tex_path)
+		and miss_studio_tex == null
+	)
+	_check(
+		caches_ok,
+		"Static asset caches populated (weapon_scene=%s glb_cache=%d tex_cache=%d studio_tex_cache=%d)" % [
+			str(FighterActor._weapon_actor_scene != null),
+			WeaponActor._glb_cache.size(),
+			WeaponActor._texture_cache.size(),
+			CharacterModelBuilder._studio_texture_cache.size(),
+		]
+	)
+
+	# 4) Benchmark: 20 repeated reset_for_round calls + 10 cycle_form calls
+	var bench_rig_id: int = rr_sonny._rig.get_instance_id()
+	var bench_reallocs: int = 0
+	var t_reset_start: int = Time.get_ticks_usec()
+	for _ri in range(20):
+		rr_sonny.reset_for_round(Vector3(-2.5, 0.0, 0.0))
+		if rr_sonny._rig == null or rr_sonny._rig.get_instance_id() != bench_rig_id:
+			bench_reallocs += 1
+			if rr_sonny._rig != null:
+				bench_rig_id = rr_sonny._rig.get_instance_id()
+	var reset_20_us: int = Time.get_ticks_usec() - t_reset_start
+
+	var t_cycle_start: int = Time.get_ticks_usec()
+	for _ci in range(10):
+		rr_sans.cycle_form()
+	var cycle_10_us: int = Time.get_ticks_usec() - t_cycle_start
+	_check(
+		bench_reallocs == 0,
+		"Benchmark rig reuse & form cache: 20x reset_for_round=%dus (reallocs=%d), 10x cycle_form=%dus" % [
+			reset_20_us, bench_reallocs, cycle_10_us
+		]
+	)
+	remove_child(rr_host)
+	rr_host.free()
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)
