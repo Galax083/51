@@ -2387,6 +2387,162 @@ func _ready() -> void:
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
 
+	# ── Local 2P Input Channel Router & P2 HUD checks ──
+	var prev_pending_2p: Dictionary = GameState.pending_match.duplicate(true)
+	var prev_preset_2p: String = InputManager.current_preset
+	var prev_custom_2p: Dictionary = GameState.custom_bindings.duplicate(true)
+
+	# 1. pad_vs_pad dynamic non-zero joypad IDs, hotplug reconnect, rumble routing & full move parity
+	InputManager.set_connected_joypads_override([2, 5])
+	var ch_pad1: PlayerInputChannel = InputManager.configure_channel_for_scheme(1, "pad_0")
+	var ch_pad2: PlayerInputChannel = InputManager.configure_channel_for_scheme(2, "pad_1")
+	var pad_init_ok: bool = (
+		ch_pad1 != null and ch_pad1.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT and ch_pad1.joy_device_id == 2
+		and ch_pad2 != null and ch_pad2.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT and ch_pad2.joy_device_id == 5
+		and InputManager.get_rumble_device_for_slot(1) == 2
+		and InputManager.get_rumble_device_for_slot(2) == 5
+	)
+	InputManager.set_connected_joypads_override([2])
+	var pad_disc_ok: bool = (ch_pad1.joy_device_id == 2 and ch_pad2.joy_device_id == -1)
+	InputManager.set_connected_joypads_override([2, 6])
+	var pad_reconn_ok: bool = (ch_pad1.joy_device_id == 2 and ch_pad2.joy_device_id == 6 and InputManager.get_rumble_device_for_slot(2) == 6)
+
+	var ev_p2_x := InputEventJoypadButton.new(); ev_p2_x.device = 6; ev_p2_x.button_index = JOY_BUTTON_X; ev_p2_x.pressed = true
+	var ev_p2_y_dn := InputEventJoypadButton.new(); ev_p2_y_dn.device = 6; ev_p2_y_dn.button_index = JOY_BUTTON_Y; ev_p2_y_dn.pressed = true
+	var ev_p2_y_up := InputEventJoypadButton.new(); ev_p2_y_up.device = 6; ev_p2_y_up.button_index = JOY_BUTTON_Y; ev_p2_y_up.pressed = false
+	var ev_p2_b := InputEventJoypadButton.new(); ev_p2_b.device = 6; ev_p2_b.button_index = JOY_BUTTON_B; ev_p2_b.pressed = true
+	var ev_p2_a := InputEventJoypadButton.new(); ev_p2_a.device = 6; ev_p2_a.button_index = JOY_BUTTON_A; ev_p2_a.pressed = true
+	var ev_p2_ls := InputEventJoypadButton.new(); ev_p2_ls.device = 6; ev_p2_ls.button_index = JOY_BUTTON_LEFT_STICK; ev_p2_ls.pressed = true
+	var ev_p2_rs := InputEventJoypadButton.new(); ev_p2_rs.device = 6; ev_p2_rs.button_index = JOY_BUTTON_RIGHT_STICK; ev_p2_rs.pressed = true
+	var ev_p2_lt := InputEventJoypadMotion.new(); ev_p2_lt.device = 6; ev_p2_lt.axis = JOY_AXIS_TRIGGER_LEFT; ev_p2_lt.axis_value = 0.9
+	var ev_p2_rt := InputEventJoypadMotion.new(); ev_p2_rt.device = 6; ev_p2_rt.axis = JOY_AXIS_TRIGGER_RIGHT; ev_p2_rt.axis_value = 0.9
+
+	ch_pad1.record_event(ev_p2_a)
+	ch_pad1.record_event(ev_p2_ls)
+	ch_pad1.record_event(ev_p2_rs)
+	ch_pad1.record_event(ev_p2_lt)
+	var pad_iso_ok: bool = (
+		not ch_pad1.is_event_light_pressed(ev_p2_x)
+		and not ch_pad1.is_event_heavy_pressed(ev_p2_y_dn)
+		and not ch_pad1.is_event_substitution_pressed(ev_p2_b)
+		and not ch_pad1.consume_jump_just_pressed()
+		and not ch_pad1.consume_dash_just_pressed()
+		and not ch_pad1.consume_grab_just_pressed()
+		and not ch_pad1.consume_transform_just_pressed()
+	)
+	ch_pad2.record_event(ev_p2_a)
+	ch_pad2.record_event(ev_p2_ls)
+	ch_pad2.record_event(ev_p2_rs)
+	ch_pad2.record_event(ev_p2_lt)
+	ch_pad2.record_event(ev_p2_rt)
+	var pad_parity_ok: bool = (
+		ch_pad2.is_event_light_pressed(ev_p2_x)
+		and ch_pad2.is_event_heavy_pressed(ev_p2_y_dn)
+		and ch_pad2.is_event_heavy_released(ev_p2_y_up)
+		and ch_pad2.is_event_substitution_pressed(ev_p2_b)
+		and ch_pad2.is_event_special_pressed(ev_p2_rt)
+		and ch_pad2.consume_jump_just_pressed()
+		and ch_pad2.consume_dash_just_pressed()
+		and ch_pad2.consume_grab_just_pressed()
+		and ch_pad2.consume_transform_just_pressed()
+	)
+	_check(pad_init_ok and pad_disc_ok and pad_reconn_ok and pad_iso_ok and pad_parity_ok, "Local 2P pad_vs_pad: IDs dinamici non-zero, hotplug, rumble per slot, isolamento e parità mosse OK")
+
+	# 2. kbm_vs_pad isolation & rumble
+	InputManager.set_connected_joypads_override([3])
+	var ch_kbm1: PlayerInputChannel = InputManager.configure_channel_for_scheme(1, "kbm_only")
+	var ch_kbm_p2: PlayerInputChannel = InputManager.configure_channel_for_scheme(2, "pad_0")
+	var ev_j3_light := InputEventJoypadButton.new(); ev_j3_light.device = 3; ev_j3_light.button_index = JOY_BUTTON_X; ev_j3_light.pressed = true
+	var ev_j3_heavy := InputEventJoypadButton.new(); ev_j3_heavy.device = 3; ev_j3_heavy.button_index = JOY_BUTTON_Y; ev_j3_heavy.pressed = true
+	var ev_j3_jump := InputEventJoypadButton.new(); ev_j3_jump.device = 3; ev_j3_jump.button_index = JOY_BUTTON_A; ev_j3_jump.pressed = true
+	ch_kbm1.record_event(ev_j3_jump)
+	var kbm_vs_pad_ok: bool = (
+		ch_kbm1.profile == PlayerInputChannel.PROFILE_KBM_ONLY
+		and ch_kbm_p2.joy_device_id == 3
+		and not ch_kbm1.is_event_light_pressed(ev_j3_light)
+		and not ch_kbm1.is_event_heavy_pressed(ev_j3_heavy)
+		and not ch_kbm1.consume_jump_just_pressed()
+		and ch_kbm_p2.is_event_light_pressed(ev_j3_light)
+		and InputManager.get_rumble_device_for_slot(1) == -1
+		and InputManager.get_rumble_device_for_slot(2) == 3
+	)
+	_check(kbm_vs_pad_ok, "Local 2P kbm_vs_pad: isolamento kbm_only vs pad_0 e rumble mirato solo su P2 OK")
+
+	# 3. shared_kb with keyboard_only preset active + P2 HUD (combo panel & movelist tabs)
+	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
+	var tour_2p_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	if tour_2p_ps != null:
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"form_id": "",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "shared_kb",
+		}
+		var m_2p: Node = tour_2p_ps.instantiate()
+		add_child(m_2p)
+		var pf_2p: FighterActor = m_2p.find_child("PlayerFighter", true, false) as FighterActor
+		var ef_2p: FighterActor = m_2p.find_child("EnemyFighter", true, false) as FighterActor
+		var p2_keys: Array[Key] = [KEY_J, KEY_K, KEY_L, KEY_U, KEY_I, KEY_O, KEY_P, KEY_M, KEY_ENTER, KEY_KP_0, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
+		var shared_iso_ok: bool = (pf_2p != null and ef_2p != null and pf_2p.input_channel != null and ef_2p.input_channel != null)
+		if shared_iso_ok:
+			for k_p2: Key in p2_keys:
+				var kev := InputEventKey.new(); kev.physical_keycode = k_p2; kev.pressed = true
+				pf_2p.input_channel.record_event(kev)
+				if (
+					pf_2p.input_channel.is_event_light_pressed(kev)
+					or pf_2p.input_channel.is_event_heavy_pressed(kev)
+					or pf_2p.input_channel.is_event_special_pressed(kev)
+					or pf_2p.input_channel.is_event_substitution_pressed(kev)
+					or pf_2p.input_channel.consume_jump_just_pressed()
+					or pf_2p.input_channel.consume_dash_just_pressed()
+					or pf_2p.input_channel.consume_grab_just_pressed()
+					or pf_2p.input_channel.consume_transform_just_pressed()
+				):
+					shared_iso_ok = false
+					break
+			var ev_shift := InputEventKey.new(); ev_shift.physical_keycode = KEY_SHIFT; ev_shift.pressed = true
+			pf_2p.input_channel.record_event(ev_shift)
+			ef_2p.input_channel.record_event(ev_shift)
+			if not pf_2p.input_channel.consume_dash_just_pressed() or ef_2p.input_channel.consume_grab_just_pressed():
+				shared_iso_ok = false
+
+		# Hold-Heavy on P2 via shared_kb_p2
+		pf_2p.match_active = true
+		ef_2p.match_active = true
+		var ev_p2_h_dn := InputEventKey.new(); ev_p2_h_dn.physical_keycode = KEY_K; ev_p2_h_dn.pressed = true
+		ef_2p._unhandled_input(ev_p2_h_dn)
+		var p2_heavy_held_ok: bool = ef_2p.sim.heavy_held
+		var ev_p2_h_up := InputEventKey.new(); ev_p2_h_up.physical_keycode = KEY_K; ev_p2_h_up.pressed = false
+		ef_2p._unhandled_input(ev_p2_h_up)
+		p2_heavy_held_ok = p2_heavy_held_ok and (not ef_2p.sim.heavy_held)
+
+		# P2 Combo Panel & Movelist P1/P2 Tab Toggle
+		var p2_combo_panel: Control = m_2p.find_child("P2ComboDamagePanel", true, false) as Control
+		var mv_tab_p1: Button = m_2p.find_child("MovelistTabP1", true, false) as Button
+		var mv_tab_p2: Button = m_2p.find_child("MovelistTabP2", true, false) as Button
+		ef_2p.combo_hits = 3
+		m_2p._on_attack_landed(ef_2p, pf_2p, 120.0, {"dmg": 120.0, "trail": Color.RED}, false, false, "")
+		var p2_combo_hud_ok: bool = p2_combo_panel != null and p2_combo_panel.visible and m_2p._e_combo_lbl != null and m_2p._e_combo_lbl.text.contains("3 HIT")
+		m_2p._set_movelist_slot(1)
+		var mv_txt_p1: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
+		m_2p._set_movelist_slot(2)
+		var mv_txt_p2: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
+		var p2_movelist_ok: bool = (
+			mv_tab_p1 != null and mv_tab_p2 != null
+			and mv_txt_p1.contains("NASTYSEAN") and mv_txt_p1.contains("TASTIERA P1")
+			and mv_txt_p2.contains("SONNY_SAWJ") and mv_txt_p2.contains("TASTIERA P2")
+		)
+		var bindings_preserved: bool = GameState.custom_bindings == prev_custom_2p
+		_check(shared_iso_ok and p2_heavy_held_ok and p2_combo_hud_ok and p2_movelist_ok and bindings_preserved, "Local 2P shared_kb (con keyboard_only attivo): zero collisioni, Hold-Heavy P2, Combo HUD P2 e Movelist P1/P2 OK")
+		m_2p.free()
+
+	InputManager.clear_connected_joypads_override()
+	InputManager.apply_pc_preset(prev_preset_2p)
+	if not prev_custom_2p.is_empty():
+		InputManager.apply_custom_bindings(prev_custom_2p)
+	GameState.pending_match = prev_pending_2p
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

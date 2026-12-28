@@ -112,6 +112,7 @@ var _ai_combo_queue: Array[String] = []
 var ai_difficulty: String = "normal"
 var player_slot: int = 1
 var control_scheme: String = "p1_default"
+var input_channel: PlayerInputChannel = null
 
 const AI_DIFFICULTY_PROFILES: Dictionary = FighterUtilityAI.DIFFICULTY_PROFILES
 const AI_ARCHETYPE_WEIGHTS: Dictionary = FighterUtilityAI.ARCHETYPE_WEIGHTS
@@ -123,6 +124,13 @@ func configure_control(slot: int, scheme: String) -> void:
 	player_slot = clampi(slot, 1, 2)
 	control_scheme = scheme
 	is_ai = (scheme == "cpu")
+	if is_ai:
+		input_channel = null
+	elif has_node("/root/InputManager"):
+		input_channel = get_node("/root/InputManager").configure_channel_for_scheme(player_slot, scheme)
+	else:
+		input_channel = PlayerInputChannel.new()
+		input_channel.configure_from_scheme(player_slot, scheme)
 
 func configure_arena_geometry(rect: Vector2, ceiling_zone: Dictionary) -> void:
 	bounds_rect = rect
@@ -1166,35 +1174,35 @@ func _apply_arena_bounds_and_ceiling() -> void:
 func _effective_speed() -> float:
 	return speed * (0.62 if active_statuses.has("SHOCK") else 1.0)
 
+func _get_input_channel() -> PlayerInputChannel:
+	if is_ai:
+		return null
+	if input_channel == null:
+		if has_node("/root/InputManager"):
+			input_channel = get_node("/root/InputManager").configure_channel_for_scheme(player_slot, control_scheme)
+		else:
+			input_channel = PlayerInputChannel.new()
+			input_channel.configure_from_scheme(player_slot, control_scheme)
+	return input_channel
+
 func _get_scheme_joy_id() -> int:
-	if control_scheme == "pad_0":
-		return 0
-	if control_scheme == "pad_1":
-		return 1
+	var ch: PlayerInputChannel = _get_input_channel()
+	if ch != null and ch.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT:
+		return ch.joy_device_id
 	return -1
 
 func _read_scheme_move_2d() -> Vector2:
-	if control_scheme == "kb_shared_p2":
-		var mx := (1.0 if Input.is_physical_key_pressed(KEY_RIGHT) else 0.0) - (1.0 if Input.is_physical_key_pressed(KEY_LEFT) else 0.0)
-		var my := (1.0 if Input.is_physical_key_pressed(KEY_DOWN) else 0.0) - (1.0 if Input.is_physical_key_pressed(KEY_UP) else 0.0)
-		return Vector2(mx, my).limit_length(1.0)
-	var jid := _get_scheme_joy_id()
-	if jid >= 0:
-		var v := Vector2(Input.get_joy_axis(jid, JOY_AXIS_LEFT_X), Input.get_joy_axis(jid, JOY_AXIS_LEFT_Y))
-		if v.length() < InputManager.stick_deadzone:
-			return Vector2.ZERO
-		return v.limit_length(1.0)
-	return InputManager.get_move_vector_2d()
+	var ch: PlayerInputChannel = _get_input_channel()
+	if ch == null:
+		return Vector2.ZERO
+	return ch.get_move_vector_2d()
 
 func _process_player_input(delta: float) -> void:
+	var ch: PlayerInputChannel = _get_input_channel()
+	if ch == null:
+		return
 	var no_block := active_statuses.has("ARMOR_BREAK") or sim.state == FighterSimulation.State.GUARD_BROKEN
-	var block_pressed := false
-	if control_scheme == "kb_shared_p2":
-		block_pressed = (Input.is_physical_key_pressed(KEY_U) or Input.is_physical_key_pressed(KEY_KP_0)) and not no_block
-	elif _get_scheme_joy_id() >= 0:
-		block_pressed = Input.is_joy_button_pressed(_get_scheme_joy_id(), JOY_BUTTON_RIGHT_SHOULDER) and not no_block
-	else:
-		block_pressed = Input.is_action_pressed("block") and not no_block
+	var block_pressed := ch.is_block_pressed() and not no_block
 	if block_pressed:
 		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
@@ -1207,38 +1215,38 @@ func _process_player_input(delta: float) -> void:
 		_anim_override = ""
 		_sync_mirrors()
 
-	if control_scheme == "p1_default" or control_scheme == "kb_shared_p1":
-		if Input.is_action_just_pressed("transform_form"):
-			cycle_form()
-		if Input.is_action_just_pressed("grab_move"):
-			perform_grab()
-			return
-		if Input.is_action_just_pressed("jump") and is_on_floor():
-			velocity.y = jump_velocity
-			AudioManager.play_sfx("jump")
+	if ch.consume_transform_just_pressed():
+		cycle_form()
+	if ch.consume_grab_just_pressed():
+		perform_grab()
+		return
+	if ch.consume_jump_just_pressed() and is_on_floor():
+		velocity.y = jump_velocity
+		AudioManager.play_sfx("jump")
 
 	var active_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() else null
+	var mv2 := _read_scheme_move_2d()
 	var wish := Vector3.ZERO
-	if control_scheme == "kb_shared_p2" or _get_scheme_joy_id() >= 0:
-		var mv2 := _read_scheme_move_2d()
-		if active_cam != null:
+	if mv2.length_squared() >= 0.0001:
+		var mag := minf(1.0, mv2.length())
+		if active_cam != null and is_instance_valid(active_cam):
 			var cf := -active_cam.global_transform.basis.z
 			cf.y = 0.0
 			cf = cf.normalized() if cf.length_squared() > 0.001 else Vector3.FORWARD
 			var cr := active_cam.global_transform.basis.x
 			cr.y = 0.0
 			cr = cr.normalized() if cr.length_squared() > 0.001 else Vector3.RIGHT
-			wish = (cr * mv2.x - cf * mv2.y).limit_length(1.0)
+			var raw_wish := cr * mv2.x - cf * mv2.y
+			if raw_wish.length_squared() > 0.001:
+				wish = raw_wish.normalized() * mag
 		else:
-			wish = Vector3(mv2.x, 0.0, mv2.y).limit_length(1.0)
-	else:
-		wish = InputManager.get_camera_relative_move_xz(active_cam)
+			wish = Vector3(mv2.x, 0.0, mv2.y).normalized() * mag
 	if opponent and is_instance_valid(opponent):
 		_last_relative_dir = InputManager.get_relative_direction(wish, global_position, opponent.global_position)
 	else:
 		_last_relative_dir = InputManager.DIR_NEUTRAL
 
-	if (control_scheme == "p1_default" or control_scheme == "kb_shared_p1") and Input.is_action_just_pressed("dash_step") and sim.dash_cd <= 0.0:
+	if ch.consume_dash_just_pressed() and sim.dash_cd <= 0.0:
 		var d_dir := wish
 		if d_dir.length_squared() < 0.05 and opponent and is_instance_valid(opponent):
 			d_dir = opponent.global_position - global_position
@@ -1316,75 +1324,25 @@ func perform_substitution() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_ai or not match_active:
 		return
-	if control_scheme == "kb_shared_p2":
-		if event is InputEventKey:
-			var ke := event as InputEventKey
-			if not ke.pressed or ke.echo:
-				return
-			match ke.physical_keycode:
-				KEY_J, KEY_KP_1:
-					if _can_accept_attack(): perform_light(_last_relative_dir)
-					else: sim.queue_input("light", _last_relative_dir)
-				KEY_K, KEY_KP_2:
-					if _can_accept_attack(): perform_heavy(_last_relative_dir, false)
-					else: sim.queue_input("heavy", _last_relative_dir)
-				KEY_L, KEY_KP_3:
-					if _can_accept_attack(): perform_special(_last_relative_dir)
-					else: sim.queue_input("special", _last_relative_dir)
-				KEY_I, KEY_SHIFT:
-					perform_grab()
-				KEY_O, KEY_KP_4:
-					perform_substitution()
-				KEY_P, KEY_KP_5:
-					if sim.dash_cd <= 0.0:
-						var dd := (opponent.global_position - global_position) if (opponent and is_instance_valid(opponent)) else Vector3.FORWARD
-						dd.y = 0.0
-						_start_dash_step(dd.normalized() if dd.length_squared() > 0.01 else Vector3.FORWARD)
-				KEY_ENTER:
-					if is_on_floor():
-						velocity.y = jump_velocity
-						AudioManager.play_sfx("jump")
+	var ch: PlayerInputChannel = _get_input_channel()
+	if ch == null:
 		return
-	var jid := _get_scheme_joy_id()
-	if jid >= 0:
-		if event is InputEventJoypadButton:
-			var jb := event as InputEventJoypadButton
-			if jb.device != jid or not jb.pressed:
-				return
-			match jb.button_index:
-				JOY_BUTTON_X:
-					if _can_accept_attack(): perform_light(_last_relative_dir)
-					else: sim.queue_input("light", _last_relative_dir)
-				JOY_BUTTON_Y:
-					if _can_accept_attack(): perform_heavy(_last_relative_dir, false)
-					else: sim.queue_input("heavy", _last_relative_dir)
-				JOY_BUTTON_B:
-					if _can_accept_attack(): perform_special(_last_relative_dir)
-					else: sim.queue_input("special", _last_relative_dir)
-				JOY_BUTTON_A:
-					if is_on_floor():
-						velocity.y = jump_velocity
-						AudioManager.play_sfx("jump")
-				JOY_BUTTON_LEFT_SHOULDER:
-					perform_substitution()
-				JOY_BUTTON_RIGHT_STICK:
-					perform_grab()
-		return
-	if event.is_action_pressed("substitution") or event.is_action_pressed("atk_3"):
+	ch.record_event(event)
+	if ch.is_event_substitution_pressed(event):
 		perform_substitution()
 		return
-	if event.is_action_pressed("attack_light") or event.is_action_pressed("atk_1"):
+	if ch.is_event_light_pressed(event):
 		if _can_accept_attack():
 			perform_light(_last_relative_dir)
 		else:
 			sim.queue_input("light", _last_relative_dir)
 		return
-	if event.is_action_pressed("attack_heavy") or event.is_action_pressed("atk_2"):
+	if ch.is_event_heavy_pressed(event):
 		sim.heavy_held = true
 		sim.heavy_hold_time = 0.0
 		sim.heavy_charge_triggered = false
 		return
-	if event.is_action_released("attack_heavy") or event.is_action_released("atk_2"):
+	if ch.is_event_heavy_released(event):
 		if sim.heavy_held and not sim.heavy_charge_triggered:
 			if _can_accept_attack():
 				perform_heavy(_last_relative_dir, false)
@@ -1393,7 +1351,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		sim.heavy_held = false
 		sim.heavy_hold_time = 0.0
 		return
-	if event.is_action_pressed("special_move") or event.is_action_pressed("jankie_link") or event.is_action_pressed("atk_4"):
+	if ch.is_event_special_pressed(event):
 		if _can_accept_attack():
 			perform_special(_last_relative_dir)
 		else:
