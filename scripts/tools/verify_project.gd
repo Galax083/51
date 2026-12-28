@@ -1461,7 +1461,7 @@ func _ready() -> void:
 				var mesh_ok: bool = pl != null and pl.find_child("ActiveFighterMesh", true, false) != null
 				var barrier_ok: bool = barrier != null and barrier.collision_layer == CollisionLayers.ARENA_WALL and barrier.get_child_count() >= 24
 
-				_check(int_cnt == 12, "Alpha 0.3: SlugBunkerHub ha 12 varchi/terminali (6 attivi + 5 sigillati + 1 uscita, got: %d)" % int_cnt)
+				_check(int_cnt == 9, "Alpha 0.3: SlugBunkerHub ha 9 varchi/terminali attivi (6 overlay + 2 scene + 1 uscita, 0 sigillati, got: %d)" % int_cnt)
 				_check(snow != null and sh_node != null, "Alpha 0.2: PostNuclearSnow (GPUParticles3D) e SlaughterHouseSilhouette presenti")
 				_check(spr_ok and mesh_ok and barrier_ok, "Alpha 0.2: SpringArm3D mask, ActiveFighterMesh e barriere perimetrali continue (24+) OK")
 
@@ -1481,58 +1481,81 @@ func _ready() -> void:
 				var tp_ok: bool = not hub_node._quick_menu_open and not pl.movement_locked and pl.global_position.distance_to(Vector3(0.0, 0.05, -12.0)) < 0.2
 				_check(qm_on and tp_ok, "Alpha 0.2: Quick Menu lock/unlock e teletrasporto POI OK")
 
-				# ── Alpha 0.3: HubSceneRouter, 6 varchi attivi, 5 varchi sigillati, porta uscita, spawn varco ──
+				# ── Alpha 0.3: HubSceneRouter, 6 overlay + 2 scene portals, 0 sigillati, porta uscita, spawn varco ──
 				var router_node: Node = root.get_node_or_null("HubSceneRouter")
 				_check(router_node != null, "Alpha 0.3: Autoload HubSceneRouter attivo")
 
-				var active_tested: int = 0
+				var overlay_tested: int = 0
+				var scene_portal_tested: int = 0
 				var sealed_tested: int = 0
 				var exit_tested: bool = false
-				var active_ok: bool = true
-				var sealed_ok: bool = true
+				var overlay_ok: bool = true
+				var scene_portals_ok: bool = true
 				for inter_a03: HubInteractable in hub_node._interactables:
 					if inter_a03.is_sealed:
 						sealed_tested += 1
-						inter_a03.trigger_interact()
-						if not hub_node._sealed_popup_open or inter_a03.sealed_message.is_empty():
-							sealed_ok = false
-						hub_node._close_sealed_popup()
 					elif inter_a03.target_overlay == "exit":
 						inter_a03.trigger_interact()
 						exit_tested = hub_node._exit_modal_open
 						hub_node._close_exit_modal()
 						exit_tested = exit_tested and not hub_node._exit_modal_open
+					elif not inter_a03.target_scene.is_empty():
+						scene_portal_tested += 1
+						if not ResourceLoader.exists(inter_a03.target_scene):
+							scene_portals_ok = false
 					else:
-						active_tested += 1
+						overlay_tested += 1
 						inter_a03.trigger_interact()
 						if not hub_node._overlay_open:
-							active_ok = false
+							overlay_ok = false
 						hub_node._close_title_overlay()
 						if hub_node._overlay_open:
-							active_ok = false
-				_check(active_ok and active_tested == 6, "Alpha 0.3: 6 varchi attivi bidirezionali apertura/chiusura OK (%d/6)" % active_tested)
-				_check(sealed_ok and sealed_tested == 5, "Alpha 0.3: 5 varchi sigillati trigger popup non bloccante OK (%d/5)" % sealed_tested)
+							overlay_ok = false
+				_check(overlay_ok and overlay_tested == 6, "Alpha 0.3: 6 varchi overlay bidirezionali apertura/chiusura OK (%d/6)" % overlay_tested)
+				_check(scene_portals_ok and scene_portal_tested == 2, "Alpha 0.3: 2 varchi scena (Nuovo Mondo & Story Mode) attivi e validi (%d/2)" % scene_portal_tested)
+				_check(sealed_tested == 0, "Alpha 0.3: zero varchi sigillati dead-end nel Bunker Hub (%d)" % sealed_tested)
 				_check(exit_tested, "Alpha 0.3: porta di uscita diegetica Disconnetti Terminale OK")
+
+				var qm_nuovo: Node = hub_node._quick_menu.find_child("TpBtn_nuovo_mondo", true, false) if hub_node._quick_menu != null else null
+				var qm_story: Node = hub_node._quick_menu.find_child("TpBtn_story_mode", true, false) if hub_node._quick_menu != null else null
+				_check(qm_nuovo != null and qm_story != null, "Alpha 0.3: Quick Teleport Menu include Nuovo Mondo e Story Mode")
+
+				if router_node != null:
+					var nm_title: String = str(router_node.call("resolve_destination_title", SlugBunkerHub.NUOVO_MONDO_SCENE_PATH))
+					var st_title: String = str(router_node.call("resolve_destination_title", SlugBunkerHub.STORY_SCENE_PATH))
+					var titles_ok: bool = nm_title.contains("NUOVO MONDO") and st_title.contains("STORY MODE") and nm_title != st_title
+					_check(titles_ok, "Alpha 0.3: HubSceneRouter risolve titoli destinazione dedicati (%s | %s)" % [nm_title, st_title])
+
+					router_node.call("_handle_load_failure", "res://scenes/missing_test.tscn", "Test headless errore caricamento")
+					var err_ui_ok: bool = bool(router_node.call("has_load_error")) and not bool(router_node.call("is_transitioning"))
+					router_node.call("dismiss_load_error")
+					err_ui_ok = err_ui_ok and not bool(router_node.call("has_load_error"))
+					_check(err_ui_ok, "Alpha 0.3: HubSceneRouter mostra pannello errore con recovery e rimane headless-safe")
 			hub_inst.free()
 
-			# Test ripristino spawn da last_hub_portal_id su HubSceneRouter
+			# Test ripristino spawn da last_hub_portal_id su HubSceneRouter (inclusi Nuovo Mondo & Story Mode)
 			var router_a03: Node = root.get_node_or_null("HubSceneRouter")
-			var spawn_restore_ok: bool = false
+			var spawn_restore_ok: bool = router_a03 != null
 			if router_a03 != null:
-				router_a03.call("set_last_portal", "settings_console")
-				var hub_inst2: Node = hub_scene_ps.instantiate()
-				add_child(hub_inst2)
-				var hub_node2: SlugBunkerHub = hub_inst2 as SlugBunkerHub
-				if hub_node2 != null and hub_node2.get_player() != null:
-					var expected_pos: Vector3 = Vector3.ZERO
-					for inter2: HubInteractable in hub_node2._interactables:
-						if inter2.interact_id == "settings_console":
-							expected_pos = inter2.anchor_position
-							break
-					spawn_restore_ok = hub_node2.get_player().global_position.distance_to(expected_pos) < 0.25
-				hub_inst2.free()
+				for test_portal_id: String in ["settings_console", "nuovo_mondo", "story_mode"]:
+					router_a03.call("set_last_portal", test_portal_id)
+					var hub_inst2: Node = hub_scene_ps.instantiate()
+					add_child(hub_inst2)
+					var hub_node2: SlugBunkerHub = hub_inst2 as SlugBunkerHub
+					var matched_ok: bool = false
+					if hub_node2 != null and hub_node2.get_player() != null:
+						var expected_pos: Vector3 = Vector3.ZERO
+						var found_portal: bool = false
+						for inter2: HubInteractable in hub_node2._interactables:
+							if inter2.interact_id == test_portal_id:
+								expected_pos = inter2.anchor_position
+								found_portal = true
+								break
+						matched_ok = found_portal and hub_node2.get_player().global_position.distance_to(expected_pos) < 0.25
+					hub_inst2.free()
+					spawn_restore_ok = spawn_restore_ok and matched_ok
 				router_a03.call("clear_last_portal")
-			_check(spawn_restore_ok, "Alpha 0.3: ripristino posizione giocatore su last_hub_portal_id OK")
+			_check(spawn_restore_ok, "Alpha 0.3: ripristino posizione giocatore su last_hub_portal_id OK (settings_console, nuovo_mondo, story_mode)")
 		_check(hub_ok, "Alpha 0.2: SlugBunkerHub.tscn valido")
 	else:
 		_check(false, "Alpha 0.2: SlugBunkerHub.tscn mancante!")
@@ -2817,6 +2840,141 @@ func _ready() -> void:
 		]
 	)
 
+	# --- Alpha 0.7: EventBus hot-plug manager, safe rumble, TimeScaleManager pause & Reconnect Modal ---
+	var im_always_ok: bool = (InputManager.process_mode == Node.PROCESS_MODE_ALWAYS)
+	var im_joy_conn_ok: bool = Input.joy_connection_changed.is_connected(Callable(InputManager, "_on_joy_connection_changed"))
+	_check(im_always_ok and im_joy_conn_ok, "Alpha 0.7: InputManager PROCESS_MODE_ALWAYS e joy_connection_changed connesso")
+
+	var eb_has_hotplug: bool = EventBus.has_signal("gamepad_disconnected") and EventBus.has_signal("gamepad_reconnected")
+	var hp_events: Array[String] = []
+	var hp_disc_cb := func(dev_id: int, slot: int) -> void:
+		hp_events.append("disc:%d:%d" % [dev_id, slot])
+	var hp_rec_cb := func(dev_id: int, slot: int) -> void:
+		hp_events.append("rec:%d:%d" % [dev_id, slot])
+	EventBus.gamepad_disconnected.connect(hp_disc_cb)
+	EventBus.gamepad_reconnected.connect(hp_rec_cb)
+
+	InputManager.handle_joy_connection_changed(0, true)
+	InputManager.assign_player_device(1, 0)
+	var rumble_before: bool = InputManager.can_rumble()
+	InputManager.handle_joy_connection_changed(0, false)
+	var rumble_after: bool = InputManager.can_rumble()
+	var last_joy_cleared: bool = (InputManager.last_joy_id == -1)
+	InputManager.play_rumble(0.5, 0.8, 0.2)
+	EventBus.gamepad_disconnected.disconnect(hp_disc_cb)
+	EventBus.gamepad_reconnected.disconnect(hp_rec_cb)
+
+	var input_hist: Array[Dictionary] = EventBus.get_recent_events("input")
+	var hist_has_hp: bool = false
+	for h_item: Dictionary in input_hist:
+		if str(h_item.get("signal", "")) == "gamepad_disconnected":
+			hist_has_hp = true
+			break
+	_check(
+		eb_has_hotplug and rumble_before and (not rumble_after) and last_joy_cleared and hist_has_hp and hp_events.has("rec:0:0") and hp_events.has("disc:0:1"),
+		"Alpha 0.7: EventBus hot-plug signals/history + InputManager rumble guard OK (events=%s)" % str(hp_events)
+	)
+
+	# TimeScaleManager pause preservation test (hitstop + KO slow-mo)
+	TimeScaleManager.clear_all()
+	TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+	TimeScaleManager.request_scale("hitstop_test", 0.10, TimeScaleManager.PRIORITY_HITSTOP, 0.20)
+	get_tree().paused = true
+	TimeScaleManager.sync_pause_state()
+	var ts_paused_engine: bool = is_equal_approx(Engine.time_scale, 1.0)
+	var ts_paused_count: int = TimeScaleManager.get_active_count()
+	await get_tree().process_frame
+	var ts_still_preserved: bool = (TimeScaleManager.get_active_count() == ts_paused_count)
+	get_tree().paused = false
+	TimeScaleManager.sync_pause_state()
+	var ts_restored_ok: bool = is_equal_approx(Engine.time_scale, 0.25)
+	TimeScaleManager.clear_all()
+	_check(
+		ts_paused_engine and ts_still_preserved and ts_restored_ok,
+		"Alpha 0.7: TimeScaleManager preserva hitstop/KO slow-mo in pausa e ripristina al resume"
+	)
+
+	# TournamentMatch hot-plug pause, pad reclaim, keyboard fallback & KO slow-mo preservation
+	var prev_pending_hp: Dictionary = GameState.pending_match.duplicate(true)
+	InputManager.handle_joy_connection_changed(0, true)
+	InputManager.handle_joy_connection_changed(1, true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+		"p2_control_mode": "pad_vs_pad",
+	}
+	var hp_match_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn") as PackedScene
+	var hp_match_ok: bool = false
+	if hp_match_ps != null:
+		var hp_match: Node = hp_match_ps.instantiate()
+		add_child(hp_match)
+		await get_tree().process_frame
+		hp_match.set("_phase", "fight")
+		hp_match.set("_round_timer", 64.0)
+		var fighters_hp: Dictionary = hp_match.call("debug_get_fighters")
+		var p1_hp: FighterActor = fighters_hp.get("p1") as FighterActor
+		var p2_hp: FighterActor = fighters_hp.get("p2") as FighterActor
+		p1_hp.hp = 720.0
+		p1_hp.sim.hp = 720.0
+		var modal_hp: GamepadReconnectModal = hp_match.call("get_reconnect_modal") as GamepadReconnectModal
+
+		# Disconnect P1 pad (device 0) -> immediate pause + modal visible
+		InputManager.handle_joy_connection_changed(0, false)
+		var paused_on_disc: bool = get_tree().paused and modal_hp != null and modal_hp.visible and (not modal_hp.is_all_ready())
+
+		# Reclaim P1 with replacement pad (device 2)
+		InputManager.handle_joy_connection_changed(2, true)
+		var btn_ev := InputEventJoypadButton.new()
+		btn_ev.device = 2
+		btn_ev.button_index = JOY_BUTTON_A
+		btn_ev.pressed = true
+		modal_hp._input(btn_ev)
+		var reclaimed_ok: bool = modal_hp.is_all_ready() and p1_hp.control_scheme == "pad_2"
+
+		# Resume match -> unpaused, HP & timer preserved
+		modal_hp.resume_requested.emit()
+		var resumed_ok: bool = (not get_tree().paused) and (not modal_hp.visible) and is_equal_approx(p1_hp.hp, 720.0) and is_equal_approx(float(hp_match.get("_round_timer")), 64.0)
+
+		# Disconnect P2 pad (device 1) during ko_slowmo -> keyboard fallback -> resume keeps ko_slowmo
+		hp_match.set("_phase", "ko_slowmo")
+		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+		InputManager.handle_joy_connection_changed(1, false)
+		var ko_paused_ok: bool = get_tree().paused and modal_hp.visible
+		modal_hp.keyboard_fallback_requested.emit(2)
+		var kb_fallback_ok: bool = (p2_hp.control_scheme == "kb_shared_p2") and modal_hp.is_all_ready()
+		modal_hp.resume_requested.emit()
+		var ko_resumed_ok: bool = (not get_tree().paused) and is_equal_approx(Engine.time_scale, 0.25)
+
+		hp_match_ok = paused_on_disc and reclaimed_ok and resumed_ok and ko_paused_ok and kb_fallback_ok and ko_resumed_ok
+		remove_child(hp_match)
+		hp_match.free()
+	InputManager.handle_joy_connection_changed(2, false)
+	InputManager.clear_all_player_devices()
+	TimeScaleManager.clear_all()
+	GameState.pending_match = prev_pending_hp
+	_check(hp_match_ok, "Alpha 0.7: TournamentMatch hot-plug pause, pad reclaim, KB fallback e KO slow-mo OK")
+
+	# SlugBunkerHub non-blocking toast on hot-plug
+	var hp_hub_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn") as PackedScene
+	var hp_hub_ok: bool = false
+	if hp_hub_ps != null:
+		var hp_hub: Node = hp_hub_ps.instantiate()
+		add_child(hp_hub)
+		await get_tree().process_frame
+		InputManager.handle_joy_connection_changed(0, true)
+		var toast_panel_hp: Control = hp_hub.get("_toast_panel") as Control
+		var toast_lbl_hp: Label = hp_hub.get("_toast_lbl") as Label
+		var rec_toast_ok: bool = toast_panel_hp != null and toast_panel_hp.visible and ("CONNESSO" in toast_lbl_hp.text) and (not get_tree().paused)
+		InputManager.handle_joy_connection_changed(0, false)
+		var disc_toast_ok: bool = toast_panel_hp != null and toast_panel_hp.visible and ("DISCONNESSO" in toast_lbl_hp.text) and (not get_tree().paused)
+		hp_hub_ok = rec_toast_ok and disc_toast_ok
+		remove_child(hp_hub)
+		hp_hub.free()
+	_check(hp_hub_ok, "Alpha 0.7: SlugBunkerHub toast non bloccante su disconnect/reconnect OK")
+
 	# ── Local 2P Input Channel Router & P2 HUD checks ──
 	var prev_pending_2p: Dictionary = GameState.pending_match.duplicate(true)
 	var prev_preset_2p: String = InputManager.current_preset
@@ -3023,6 +3181,581 @@ func _ready() -> void:
 		pool_nodes_before, pool_nodes_after, match_nodes_before, match_nodes_after, vfx_m._vfx_list.size()
 	])
 	vfx_m.free()
+
+	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic Monitor Captions ──
+	var cap_overlay: Node = root.get_node_or_null("CaptionOverlay")
+	_check(cap_overlay != null and _count_type(cap_overlay, Node3D) == 0, "Autoload CaptionOverlay attivo con zero Node3D")
+
+	var prev_sfx_vol: float = GameState.sfx_volume
+	var prev_voice_vol: float = GameState.voice_volume
+	var prev_music_muted: bool = GameState.music_muted
+	var prev_autoplay_music: bool = GameState.autoplay_title_music
+	var prev_captions_en: bool = GameState.captions_enabled
+	var prev_sfx_cap_en: bool = GameState.sfx_captions_enabled
+	var prev_cap_scale: float = GameState.caption_scale
+
+	# 1) Voice bus decoupled from SFX bus + settings.cfg persistence
+	GameState.set_setting("sfx_volume", 0.25)
+	GameState.set_setting("voice_volume", 0.90)
+	var voice_bus_idx: int = AudioServer.get_bus_index("Voice")
+	var sfx_bus_idx: int = AudioServer.get_bus_index("SFX")
+	var voice_db: float = AudioServer.get_bus_volume_db(voice_bus_idx) if voice_bus_idx >= 0 else -999.0
+	var sfx_db: float = AudioServer.get_bus_volume_db(sfx_bus_idx) if sfx_bus_idx >= 0 else -999.0
+	var voice_decoupled_ok: bool = (
+		voice_bus_idx >= 0 and sfx_bus_idx >= 0
+		and absf(voice_db - linear_to_db(0.90)) < 0.15
+		and absf(sfx_db - linear_to_db(0.25)) < 0.15
+		and voice_db > sfx_db + 5.0
+	)
+	_check(voice_decoupled_ok, "Voice bus disaccoppiato da SFX bus (Voice=%.2f dB, SFX=%.2f dB)" % [voice_db, sfx_db])
+
+	GameState.set_setting("captions_enabled", true)
+	GameState.set_setting("sfx_captions_enabled", true)
+	GameState.set_setting("caption_scale", 1.35)
+	GameState.set_setting("autoplay_title_music", false)
+	var reload_cfg := ConfigFile.new()
+	var cfg_loaded: bool = reload_cfg.load(GameState._p_settings()) == OK
+	var cfg_persist_ok: bool = (
+		cfg_loaded
+		and is_equal_approx(float(reload_cfg.get_value("audio", "voice_volume", -1.0)), 0.90)
+		and bool(reload_cfg.get_value("audio", "autoplay_title_music", true)) == false
+		and bool(reload_cfg.get_value("accessibility", "captions_enabled", false)) == true
+		and bool(reload_cfg.get_value("accessibility", "sfx_captions_enabled", false)) == true
+		and is_equal_approx(float(reload_cfg.get_value("accessibility", "caption_scale", 1.0)), 1.35)
+	)
+	_check(cfg_persist_ok, "Persistenza settings.cfg per voice_volume, autoplay_title_music e opzioni sottotitoli OK")
+
+	# 2) AudioManager caption signals (announcer, 3D SFX, ambient hysteresis) + CaptionOverlay cap (max 3)
+	if cap_overlay != null:
+		cap_overlay.call("clear_captions")
+	AudioManager.reset_caption_cooldowns()
+	var captured_captions: Array[Dictionary] = []
+	var cap_cb := func(cue_id: String, text: String, category: String, world_pos: Variant, duration: float) -> void:
+		captured_captions.append({
+			"cue_id": cue_id,
+			"text": text,
+			"category": category,
+			"world_pos": world_pos,
+			"duration": duration,
+		})
+	AudioManager.caption_emitted.connect(cap_cb)
+	AudioManager.play_announcer("ko")
+	AudioManager.play_announcer("jankie_link")
+	var cap_p3d: AudioStreamPlayer3D = AudioManager.play_sfx_3d(self, "hit", Vector3(4.0, 1.0, 0.0))
+	if cap_p3d != null and is_instance_valid(cap_p3d):
+		cap_p3d.free()
+	AudioManager.set_ambient_layer("strager_wind", 0.15) # below 0.25 -> must not emit
+	AudioManager.set_ambient_layer("strager_wind", 0.45) # crosses 0.25 -> emits once
+	AudioManager.set_ambient_layer("strager_wind", 0.70) # still above -> must not spam
+	AudioManager.set_ambient_layer("strager_wind", 0.0)  # drops to 0.0 -> resets hysteresis
+	AudioManager.set_ambient_layer("strager_wind", 0.35) # crosses 0.25 again -> emits second time
+	AudioManager.stop_all_ambient()
+	AudioManager.caption_emitted.disconnect(cap_cb)
+
+	var got_ko := false
+	var got_jl := false
+	var got_hit_3d := false
+	var wind_count := 0
+	for ce: Dictionary in captured_captions:
+		var cid: String = str(ce.get("cue_id", ""))
+		var cat: String = str(ce.get("category", ""))
+		if cid == "ko" and cat == "voice":
+			got_ko = true
+		elif cid == "jankie_link" and cat == "voice":
+			got_jl = true
+		elif cid == "hit" and cat == "sfx_3d" and (ce.get("world_pos") is Vector3):
+			got_hit_3d = true
+		elif cid == "strager_wind" and cat == "ambient":
+			wind_count += 1
+	var overlay_capped_ok: bool = cap_overlay != null and int(cap_overlay.call("get_visible_entry_count")) <= 3 and int(cap_overlay.call("get_visible_entry_count")) > 0
+	_check(got_ko and got_jl and got_hit_3d and wind_count == 2 and overlay_capped_ok, "AudioManager caption_emitted (voice/sfx_3d/ambient isteresi=%d) e CaptionOverlay cap<=3 OK" % wind_count)
+
+	# 3) TitleScreen direct mute button, Voice slider, caption toggles, and Jukebox active track status
+	GameState.set_setting("autoplay_title_music", true)
+	GameState.set_setting("music_muted", false)
+	var track_signals: Array[Dictionary] = []
+	var tr_cb := func(tid: String, playing: bool) -> void:
+		track_signals.append({"id": tid, "playing": playing})
+	AudioManager.music_track_changed.connect(tr_cb)
+	AudioManager.stop_music()
+	var title_acc_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
+	if title_acc_ps != null:
+		var t_acc := title_acc_ps.instantiate()
+		add_child(t_acc)
+		var mute_btn: Button = t_acc.find_child("BtnTitleMusicMute", true, false) as Button
+		var mute_btn_ok: bool = mute_btn != null and mute_btn.visible and mute_btn.focus_mode == Control.FOCUS_ALL
+		t_acc._toggle_title_music_mute()
+		var muted_ok: bool = AudioManager.is_music_muted() and not AudioManager.is_music_playing()
+		t_acc._open_album_modal("jukebox")
+		var jb_status_muted: Label = t_acc.find_child("JukeboxStatusLabel", true, false) as Label
+		var jb_muted_text_ok: bool = jb_status_muted != null and jb_status_muted.text.contains("FERMO")
+		t_acc._toggle_title_music_mute()
+		var jb_status_play: Label = t_acc.find_child("JukeboxStatusLabel", true, false) as Label
+		var jb_play_text_ok: bool = jb_status_play != null and jb_status_play.text.contains("IN RIPRODUZIONE") and jb_status_play.text.contains("Slug Lo-Fi")
+		t_acc._close_modal()
+		t_acc._open_settings_modal("audio")
+		var voice_sl_ok: bool = t_acc.find_child("AudioSlider_voice_volume", true, false) != null and t_acc.find_child("AutoplayTitleMusicCheck", true, false) != null
+		t_acc._open_settings_modal("accessibility")
+		var cap_ui_ok: bool = (
+			t_acc.find_child("CaptionsEnabledChk", true, false) != null
+			and t_acc.find_child("SfxCaptionsEnabledChk", true, false) != null
+			and t_acc.find_child("CaptionScaleSlider", true, false) != null
+		)
+		t_acc._close_modal()
+		t_acc.free()
+		_check(mute_btn_ok and muted_ok and jb_muted_text_ok and jb_play_text_ok and not track_signals.is_empty(), "TitleScreen BtnTitleMusicMute + Jukebox stato attivo/fermo + music_track_changed OK")
+		_check(voice_sl_ok and cap_ui_ok, "TitleScreen Impostazioni Audio (Voice + Autoplay) e Accessibilità (Captions + SFX + Scale) OK")
+	AudioManager.music_track_changed.disconnect(tr_cb)
+
+	# 4) DiegeticVideoMonitor caption_text metadata in Hub and Arena
+	var hub_mon_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn")
+	var hub_mon_ok: bool = false
+	if hub_mon_ps != null:
+		var hub_inst := hub_mon_ps.instantiate()
+		add_child(hub_inst)
+		var hub_mon: DiegeticVideoMonitor = hub_inst.find_child("HubCctvMonitor", true, false) as DiegeticVideoMonitor
+		if hub_mon != null:
+			hub_mon_ok = hub_mon.is_caption_enabled() and not hub_mon.get_caption_text().strip_edges().is_empty() and hub_mon.emit_caption_to_overlay(2.0)
+		hub_inst.free()
+	var arena_mon_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var arena_mon_ok: bool = false
+	if arena_mon_ps != null:
+		var arena_inst := arena_mon_ps.instantiate()
+		add_child(arena_inst)
+		var arena_mon: DiegeticVideoMonitor = arena_inst.find_child("ShadowSlugArenaMonitor", true, false) as DiegeticVideoMonitor
+		if arena_mon != null:
+			arena_mon_ok = arena_mon.is_caption_enabled() and not arena_mon.get_caption_text().strip_edges().is_empty() and arena_mon.emit_caption_to_overlay(2.0)
+		arena_inst.free()
+	_check(hub_mon_ok and arena_mon_ok, "DiegeticVideoMonitor Hub & Arena espongono caption_text non vuoto e inviano a CaptionOverlay OK")
+
+	# Restore original settings & clear captions so orphan count stays 0
+	if cap_overlay != null:
+		cap_overlay.call("clear_captions")
+	AudioManager.reset_caption_cooldowns()
+	GameState.set_setting("sfx_volume", prev_sfx_vol)
+	GameState.set_setting("voice_volume", prev_voice_vol)
+	GameState.set_setting("music_muted", prev_music_muted)
+	GameState.set_setting("autoplay_title_music", prev_autoplay_music)
+	GameState.set_setting("captions_enabled", prev_captions_en)
+	GameState.set_setting("sfx_captions_enabled", prev_sfx_cap_en)
+	GameState.set_setting("caption_scale", prev_cap_scale)
+
+	# ── Hub Multi-Menu, Guest Quick-Play & Post-Match Select Verification ──
+	var guest_prev_reg: bool = GameState.profile_registered
+	var guest_prev_is_guest: bool = GameState.is_guest_session
+	var guest_prev_uid: String = GameState.slug_uid
+	var guest_prev_tag: String = GameState.agent_tag
+	var writes_before_guest: int = GameState.get_progress_disk_write_count()
+
+	var guest_idme := IdMeTerminalOverlay.new()
+	add_child(guest_idme)
+	guest_idme.open_onboarding(false)
+	var guest_btn: Button = guest_idme.find_child("OnboardingGuestBtn", true, false) as Button
+	var guest_btn_exists: bool = guest_btn != null
+	if guest_btn != null:
+		guest_btn.emit_signal("pressed")
+	GameState.mark_progress_dirty()
+	GameState.save_progress(false, false)
+	var guest_ok: bool = (
+		guest_btn_exists
+		and not guest_idme.visible
+		and GameState.is_guest_session
+		and not GameState.profile_registered
+		and GameState.slug_uid.is_empty()
+		and GameState.get_progress_disk_write_count() == writes_before_guest
+	)
+	guest_idme.free()
+	_check(guest_ok, "Guest Quick-Play: IdMeTerminalOverlay guest button & non-persistent GameState session OK")
+
+	# Hub Multi-Menu direct buttons, collapsible teleports & pending overlay auto-open
+	var mm_hub_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn") as PackedScene
+	if mm_hub_ps != null:
+		var mm_inst: Node = mm_hub_ps.instantiate()
+		add_child(mm_inst)
+		var mm_hub: SlugBunkerHub = mm_inst as SlugBunkerHub
+		var mm_btns_ok: bool = false
+		var mm_tp_toggle_ok: bool = false
+		var mm_direct_ok: bool = false
+		if mm_hub != null:
+			# Guest session should not force onboarding on hub entry
+			var no_forced_onb: bool = not mm_hub.is_id_me_open()
+			mm_hub.toggle_quick_menu(true)
+			var req_btns: Array[String] = [
+				"QuickVersusBtn", "QuickTrainingBtn", "QuickTournamentBtn",
+				"QuickDossierBtn", "QuickIdMeBtn", "QuickSettingsBtn",
+				"QuickExitGameBtn", "QuickTeleportToggleBtn", "QuickCloseBtn"
+			]
+			mm_btns_ok = no_forced_onb
+			for bname: String in req_btns:
+				if mm_hub._quick_menu.find_child(bname, true, false) == null:
+					mm_btns_ok = false
+			var tp_toggle: Button = mm_hub._quick_menu.find_child("QuickTeleportToggleBtn", true, false) as Button
+			var tp_grid: GridContainer = mm_hub._quick_menu.find_child("QuickTeleportGrid", true, false) as GridContainer
+			if tp_toggle != null and tp_grid != null:
+				var collapsed_init: bool = not tp_grid.visible
+				tp_toggle.emit_signal("pressed")
+				var expanded_after: bool = tp_grid.visible
+				mm_tp_toggle_ok = collapsed_init and expanded_after
+
+			# Verify direct overlay launches lock/unlock movement cleanly
+			mm_direct_ok = true
+			for direct_btn_name: String in ["QuickVersusBtn", "QuickTournamentBtn", "QuickDossierBtn", "QuickSettingsBtn", "QuickIdMeBtn"]:
+				mm_hub.toggle_quick_menu(true)
+				var db: Button = mm_hub._quick_menu.find_child(direct_btn_name, true, false) as Button
+				if db == null:
+					mm_direct_ok = false
+					continue
+				db.emit_signal("pressed")
+				if not mm_hub._overlay_open or (mm_hub.get_player() != null and not mm_hub.get_player().movement_locked):
+					mm_direct_ok = false
+				mm_hub._close_title_overlay()
+				if mm_hub._overlay_open or (mm_hub.get_player() != null and mm_hub.get_player().movement_locked):
+					mm_direct_ok = false
+		mm_inst.free()
+		_check(mm_btns_ok and mm_tp_toggle_ok and mm_direct_ok, "Hub Multi-Menu: direct buttons, collapsible teleports & overlay lock/unlock OK")
+
+		# Pending overlay routing from HubSceneRouter
+		var pending_ok: bool = false
+		var router_pm: Node = root.get_node_or_null("HubSceneRouter")
+		if router_pm != null:
+			router_pm.call("set_pending_hub_overlay", "arenas")
+			var mm_inst2: Node = mm_hub_ps.instantiate()
+			add_child(mm_inst2)
+			var mm_hub2: SlugBunkerHub = mm_inst2 as SlugBunkerHub
+			if mm_hub2 != null:
+				pending_ok = mm_hub2._overlay_open and str(router_pm.get("pending_hub_overlay")).is_empty()
+				mm_hub2._close_title_overlay()
+			mm_inst2.free()
+		_check(pending_ok, "HubSceneRouter: pending_hub_overlay auto-opens selection modal on hub return OK")
+
+	# Post-match _end_panel buttons & deferred Rematch focus
+	var pm_match_ps: PackedScene = load(SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH) as PackedScene
+	var pm_loaded_ok: bool = pm_match_ps != null
+	if pm_match_ps != null:
+		GameState.pending_match["mode"] = "match"
+		var pm_m: Node = pm_match_ps.instantiate()
+		add_child(pm_m)
+		var end_panel_ok: bool = (
+			pm_m.find_child("InstantRematchButton", true, false) != null
+			and pm_m.find_child("PostMatchCharSelectButton", true, false) != null
+			and pm_m.find_child("PostMatchStageSelectButton", true, false) != null
+			and pm_m.find_child("PostMatchReturnButton", true, false) != null
+		)
+		pm_m.call("_finish_match")
+		var end_visible_ok: bool = pm_m._end_panel != null and pm_m._end_panel.visible
+		pm_m.free()
+		_check(end_panel_ok and end_visible_ok, "TournamentMatch: post-match Rematch/Character/Stage/Return buttons & reveal OK")
+	else:
+		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
+
+	# ── Combat Feedback HUD & Paused Card Movelist Verification ──
+	var cf_audio_ok: bool = AudioManager.UI_SFX_IDS.has("ui_deny") and AudioManager._sfx_cache.has("ui_deny")
+	_check(cf_audio_ok, "AudioManager: ui_deny registrato su UI bus e presente in _sfx_cache")
+	var cf_prev_pending: Dictionary = GameState.pending_match.duplicate(true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+		"p2_control_mode": "cpu",
+	}
+	var cf_ps: PackedScene = load(SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH) as PackedScene
+	if cf_ps != null:
+		var cf_m: Node = cf_ps.instantiate()
+		add_child(cf_m)
+		await get_tree().process_frame
+		cf_m.set("_phase", "fight")
+		cf_m.set("_round_timer", 77.0)
+		var cf_fighters: Dictionary = cf_m.call("debug_get_fighters")
+		var cf_pf: FighterActor = cf_fighters.get("p1") as FighterActor
+		var cf_ef: FighterActor = cf_fighters.get("p2") as FighterActor
+		cf_pf.match_active = true
+		cf_ef.match_active = false
+
+		var cf_denied: Array[String] = []
+		cf_pf.action_denied.connect(func(aid: String, rsn: String, _det: Dictionary) -> void:
+			cf_denied.append("%s:%s" % [aid, rsn])
+		)
+		cf_pf.sim.sp = 10.0
+		cf_pf.sp = 10.0
+		cf_pf.sim.jp = 0.0
+		cf_pf.jp = 0.0
+		cf_pf.sp_changed.emit(10.0, 100.0)
+		cf_pf.jp_changed.emit(0.0, 100.0)
+		var sp_deny_null: bool = cf_pf.perform_special("neutral") == null
+		var p1_deny_lbl: Label = cf_m.find_child("P1DenyCalloutLabel", true, false) as Label
+		var sp_deny_ui_ok: bool = sp_deny_null and p1_deny_lbl != null and p1_deny_lbl.visible and p1_deny_lbl.text.contains("25 SP")
+
+		cf_pf.sim.sub_cd = 2.4
+		cf_pf.sub_cd_changed.emit(0.4)
+		var sub_cd_false: bool = not cf_pf.perform_substitution()
+		var sub_cd_ui_ok: bool = sub_cd_false and p1_deny_lbl != null and p1_deny_lbl.text.contains("2.4s")
+
+		cf_pf.sim.sub_cd = 0.0
+		cf_pf.sim.state = FighterSimulation.State.ATTACKING
+		var sub_state_false: bool = not cf_pf.perform_substitution()
+		cf_pf.sim.state = FighterSimulation.State.IDLE_MOVE
+		_check(
+			sp_deny_ui_ok and sub_cd_ui_ok and sub_state_false
+			and cf_denied == ["special:low_sp", "substitution:cooldown", "substitution:state_blocked"],
+			"Combat Feedback HUD: action_denied Special low_sp e Substitution cooldown/state_blocked OK"
+		)
+
+		cf_pf.sim.sp = 35.0
+		cf_pf.sp = 35.0
+		cf_pf.sp_changed.emit(35.0, 100.0)
+		cf_pf.sim.jp = 100.0
+		cf_pf.jp = 100.0
+		cf_pf.jp_changed.emit(100.0, 100.0)
+		var p1_sp_bar: UiThemeFactory.SegmentedBar = cf_m.find_child("P1SpBar", true, false) as UiThemeFactory.SegmentedBar
+		var p1_sp_val: Label = cf_m.find_child("P1SpValueLabel", true, false) as Label
+		var p1_jp_val: Label = cf_m.find_child("P1JpValueLabel", true, false) as Label
+		var p1_jl_pill: PanelContainer = cf_m.find_child("P1JankieReadyPill", true, false) as PanelContainer
+		var p2_sp_bar: UiThemeFactory.SegmentedBar = cf_m.find_child("P2SpBar", true, false) as UiThemeFactory.SegmentedBar
+		var expected_thr := PackedFloat32Array([0.25, 0.30, 0.35])
+		_check(
+			p1_sp_bar != null and p2_sp_bar != null
+			and p1_sp_bar.threshold_ratios == expected_thr and p2_sp_bar.threshold_ratios == expected_thr
+			and p1_sp_val != null and p1_sp_val.text == "35/100"
+			and p1_jp_val != null and p1_jp_val.text == "100/100"
+			and p1_jl_pill != null and p1_jl_pill.visible,
+			"Combat Feedback HUD: soglie SP 25/30/35, valori numerici SP/JP e badge JANKIE PRONTO OK"
+		)
+
+		cf_pf.apply_status("BLEED")
+		cf_pf.apply_status("SHOCK")
+		await get_tree().process_frame
+		var p1_pills: HFlowContainer = cf_m.find_child("P1StatusPills", true, false) as HFlowContainer
+		var bleed_pill: PanelContainer = p1_pills.find_child("StatusPill_BLEED", false, false) as PanelContainer if p1_pills != null else null
+		var bleed_lbl: Label = bleed_pill.get_child(0) as Label if (bleed_pill != null and bleed_pill.get_child_count() > 0) else null
+		var status_pills_ok: bool = (
+			p1_pills != null and p1_pills.get_child_count() == 2
+			and bleed_lbl != null and bleed_lbl.text.begins_with("SANGUINAMENTO ")
+		)
+		var dock_flow: HFlowContainer = cf_m.find_child("ControlsBindingsFlow", true, false) as HFlowContainer
+		var mv_hint: Control = cf_m.find_child("MovelistHintChip", true, false) as Control
+		var dock_ok: bool = dock_flow != null and dock_flow.get_child_count() >= 8 and mv_hint != null and mv_hint.visible
+		_check(status_pills_ok and dock_ok, "Combat Feedback HUD: pillole stato italiane con timer e dock controlli responsive OK")
+
+		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+		cf_m.set("_round_timer", 77.0)
+		cf_m.call("_open_movelist", 1)
+		await get_tree().process_frame
+		var cf_ov: TournamentMovelistOverlay = cf_m.call("get_movelist_overlay") as TournamentMovelistOverlay
+		var mv_paused_ok: bool = (
+			get_tree().paused
+			and is_equal_approx(Engine.time_scale, 1.0)
+			and is_equal_approx(float(cf_m.get("_round_timer")), 77.0)
+			and cf_ov != null and cf_ov.visible
+			and cf_ov.find_child("BaseMovesSection", true, false) != null
+			and cf_ov.find_child("SpecialMovesSection", true, false) != null
+			and cf_ov.find_child("JankieLinkSection", true, false) != null
+			and not cf_ov.is_frame_data_visible()
+		)
+		cf_ov.set_frame_data_visible(true)
+		var fd_toggle_ok: bool = cf_ov.is_frame_data_visible()
+		cf_m.call("_close_movelist")
+		var mv_resumed_ok: bool = (
+			not get_tree().paused
+			and not cf_ov.visible
+			and is_equal_approx(Engine.time_scale, 0.25)
+			and is_equal_approx(float(cf_m.get("_round_timer")), 77.0)
+		)
+		_check(mv_paused_ok and fd_toggle_ok and mv_resumed_ok, "Paused Card Movelist: pausa isolata, categorie carte, toggle S/A/R e KO slow-mo preservato OK")
+
+		remove_child(cf_m)
+		cf_m.free()
+		TimeScaleManager.clear_all()
+	GameState.pending_match = cf_prev_pending
+
+	# Restore GameState
+	GameState.profile_registered = guest_prev_reg
+	GameState.is_guest_session = guest_prev_is_guest
+	GameState.slug_uid = guest_prev_uid
+	GameState.agent_tag = guest_prev_tag
+
+	# ── Save checksum verification, backup import round-trip & load error modals ──
+	var chk_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var chk_prev_cfg: String = ""
+	if chk_had_cfg:
+		var chk_af: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if chk_af != null:
+			chk_prev_cfg = chk_af.get_as_text()
+			chk_af.close()
+	var chk_prev_uid: String = GameState.slug_uid
+	var chk_prev_reg: bool = GameState.profile_registered
+	var chk_prev_tag: String = GameState.agent_tag
+
+	var chk_prof: Dictionary = GameState.create_profile("CHK-TEST", "slug_sigil", "nastysean")
+	var chk_uid: String = str(chk_prof.get("slug_uid", ""))
+	GameState.combo_points = 42
+	GameState.save_progress(false, false)
+	var chk_bkp_dir: String = "user://backups_chk_verify"
+	var chk_bkp_path: String = GameState.export_profile_backup(chk_bkp_dir)
+	var chk_save_path: String = GameState.get_profile_save_path(chk_uid)
+	var chk_bak_path: String = chk_save_path + ".bak"
+
+	# 1) Checksum mismatch on primary falls back to .bak and sets recovered_bak notice
+	var chk_orig_txt: String = ""
+	var rf_chk: FileAccess = FileAccess.open(chk_save_path, FileAccess.READ)
+	if rf_chk != null:
+		chk_orig_txt = rf_chk.get_as_text()
+		rf_chk.close()
+	var chk_tampered_txt: String = chk_orig_txt.replace("\"combo_points\": 42", "\"combo_points\": 999")
+	if chk_tampered_txt == chk_orig_txt:
+		chk_tampered_txt = chk_orig_txt.replace("\"combo_points\":42", "\"combo_points\":999")
+	var wf_chk: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_chk != null:
+		wf_chk.store_string(chk_tampered_txt)
+		wf_chk.flush()
+		wf_chk.close()
+	GameState.load_data()
+	var bak_notice: Dictionary = GameState.consume_save_recovery_notice()
+	var bak_notice_cleared: bool = GameState.consume_save_recovery_notice().is_empty()
+	var chk_bak_fallback_ok: bool = (
+		GameState.profile_registered
+		and GameState.agent_tag == "CHK-TEST"
+		and str(bak_notice.get("status", "")) == "recovered_bak"
+		and str(bak_notice.get("reason", "")) == "checksum_mismatch"
+		and bak_notice_cleared
+	)
+	_check(chk_bak_fallback_ok, "Save checksum mismatch: fallback automatico a .bak + consume_save_recovery_notice() OK")
+
+	# 2) Legacy save without last_checksum_sha256 passes validation without false alert
+	if FileAccess.file_exists(chk_bak_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(chk_bak_path))
+	var wf_leg: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_leg != null:
+		wf_leg.store_string(JSON.stringify({"save_version": 2, "slug_uid": chk_uid, "agent_tag": "CHK-LEGACY", "hub_fighter_id": "nastysean"}))
+		wf_leg.flush()
+		wf_leg.close()
+	GameState.load_data()
+	var legacy_no_alert_ok: bool = (
+		GameState.profile_registered
+		and GameState.agent_tag == "CHK-LEGACY"
+		and GameState.consume_save_recovery_notice().is_empty()
+	)
+	_check(legacy_no_alert_ok, "Save checksum legacy: salvataggi senza last_checksum_sha256 caricati senza falsi positivi OK")
+
+	# 3) Total load failure (checksum mismatch on both files) -> failed notice + SlugBunkerHub Save Recovery Modal
+	var wf_both1: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_both1 != null:
+		wf_both1.store_string(chk_tampered_txt)
+		wf_both1.flush()
+		wf_both1.close()
+	var wf_both2: FileAccess = FileAccess.open(chk_bak_path, FileAccess.WRITE)
+	if wf_both2 != null:
+		wf_both2.store_string(chk_tampered_txt)
+		wf_both2.flush()
+		wf_both2.close()
+	GameState.load_data()
+	var fail_pending_ok: bool = (
+		GameState.save_recovery_pending
+		and not GameState.profile_registered
+		and str(GameState.pending_save_recovery.get("status", "")) == "failed"
+		and str(GameState.pending_save_recovery.get("reason", "")) == "checksum_mismatch"
+	)
+	var hub_modal_ok: bool = false
+	var hub_rec_ps: PackedScene = load(HubSceneRouter.HUB_SCENE_PATH) as PackedScene
+	if hub_rec_ps != null:
+		var hub_rec_inst: Node = hub_rec_ps.instantiate()
+		add_child(hub_rec_inst)
+		var hub_rec: SlugBunkerHub = hub_rec_inst as SlugBunkerHub
+		if hub_rec != null:
+			var imp_btn: Node = hub_rec.find_child("SaveRecoveryImportBtn", true, false)
+			var new_btn: Node = hub_rec.find_child("SaveRecoveryNewProfileBtn", true, false)
+			var chk_lbl: Label = hub_rec.find_child("SaveRecoveryChecksumLabel", true, false) as Label
+			hub_modal_ok = (
+				hub_rec._save_recovery_open
+				and imp_btn != null
+				and new_btn != null
+				and chk_lbl != null and chk_lbl.text.contains("ERRORE DI INTEGRITÀ")
+			)
+		hub_rec_inst.free()
+	_check(fail_pending_ok and hub_modal_ok, "Save total failure: pending_save_recovery failed + SlugBunkerHub Save Recovery Modal OK")
+
+	# 4) import_profile_backup round-trip (reject tampered, restore valid) + IdMeTerminalOverlay ImportBackupBtn
+	var chk_bad_bkp: String = chk_bkp_dir + "/tampered_backup.json"
+	var wf_bad_bkp: FileAccess = FileAccess.open(chk_bad_bkp, FileAccess.WRITE)
+	if wf_bad_bkp != null:
+		wf_bad_bkp.store_string(chk_tampered_txt)
+		wf_bad_bkp.flush()
+		wf_bad_bkp.close()
+	var bad_imp_res: Dictionary = GameState.import_profile_backup(chk_bad_bkp)
+	var good_imp_res: Dictionary = GameState.import_profile_backup(chk_bkp_path)
+	var imp_roundtrip_ok: bool = (
+		not bool(bad_imp_res.get("ok", true))
+		and bool(good_imp_res.get("ok", false))
+		and GameState.profile_registered
+		and not GameState.save_recovery_pending
+		and GameState.agent_tag == "CHK-TEST"
+		and GameState.combo_points == 42
+	)
+	var idme_imp_ui_ok: bool = false
+	var idme_chk_ov := IdMeTerminalOverlay.new()
+	add_child(idme_chk_ov)
+	idme_chk_ov.open_dossier("account")
+	var idme_imp_btn: Button = idme_chk_ov.find_child("ImportBackupBtn", true, false) as Button
+	idme_imp_ui_ok = idme_imp_btn != null and idme_imp_btn.text == "IMPORTA BACKUP JSON"
+	idme_chk_ov.free()
+	_check(imp_roundtrip_ok and idme_imp_ui_ok, "Backup import round-trip: rifiuta tamper, ripristina backup valido + IdMeTerminalOverlay ImportBackupBtn OK")
+
+	# 5) HubSceneRouter error transitions & HUB_SCENE_PATH loop guard
+	var router_chk: Node = root.get_node_or_null("HubSceneRouter")
+	var router_err_modal_ok: bool = false
+	if router_chk != null:
+		var failed_signals: Array[String] = []
+		var cb_tf := func(p: String, _r: String) -> void:
+			failed_signals.append(p)
+		router_chk.connect("transition_failed", cb_tf)
+		router_chk.call("_handle_load_failure", "res://scenes/nonexistent_modal_check.tscn", "Test errore scena")
+		var err_hub_btn: Button = router_chk.find_child("RouterErrorHubBtn", true, false) as Button
+		var err_close_btn: Button = router_chk.find_child("RouterErrorCloseBtn", true, false) as Button
+		var non_hub_ok: bool = (
+			bool(router_chk.call("has_load_error"))
+			and err_hub_btn != null and err_hub_btn.visible and not err_hub_btn.disabled
+			and err_close_btn != null and not err_close_btn.visible
+		)
+		router_chk.call("_handle_load_failure", HubSceneRouter.HUB_SCENE_PATH, "Test errore hub")
+		var hub_guard_ok: bool = (
+			bool(router_chk.call("has_load_error"))
+			and err_hub_btn != null and not err_hub_btn.visible and err_hub_btn.disabled
+			and err_close_btn != null and err_close_btn.visible
+		)
+		router_chk.call("dismiss_load_error")
+		router_chk.disconnect("transition_failed", cb_tf)
+		router_err_modal_ok = non_hub_ok and hub_guard_ok and failed_signals.size() == 2
+	_check(router_err_modal_ok, "HubSceneRouter error modal: transition_failed, TORNA ALL'HUB e loop-guard CHIUDI su HUB_SCENE_PATH OK")
+
+	# 6) TitleScreen _open_load_error_modal (danger pill, RIPROVA, TORNA ALL'HUB, no BLOCCATO IN BETA)
+	var ts_err_ok: bool = false
+	var ts_err_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	if ts_err_ps != null:
+		var ts_err_inst: Node = ts_err_ps.instantiate()
+		add_child(ts_err_inst)
+		ts_err_inst.call("_open_load_error_modal", "ERRORE CARICAMENTO SCENA", "Impossibile caricare l'arena.")
+		var ts_retry: Button = ts_err_inst.find_child("LoadErrorRetryBtn", true, false) as Button
+		var ts_hub: Button = ts_err_inst.find_child("LoadErrorHubBtn", true, false) as Button
+		var ts_title_lbl: Label = ts_err_inst.get("_modal_title") as Label
+		ts_err_ok = (
+			ts_retry != null and ts_retry.text == "RIPROVA"
+			and ts_hub != null and ts_hub.text == "TORNA ALL'HUB"
+			and ts_title_lbl != null and not ts_title_lbl.text.contains("BLOCCATO IN BETA")
+		)
+		ts_err_inst.free()
+	_check(ts_err_ok, "TitleScreen _open_load_error_modal: RIPROVA + TORNA ALL'HUB senza BLOCCATO IN BETA OK")
+
+	# Cleanup temporary checksum verification artifacts & restore GameState
+	if not chk_uid.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, chk_uid])
+	_remove_dir_recursive(chk_bkp_dir)
+	_restore_active_profile_cfg(chk_had_cfg, chk_prev_cfg)
+	GameState.load_data()
+	if chk_prev_uid.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = chk_prev_reg
+		GameState.agent_tag = chk_prev_tag
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
