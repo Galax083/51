@@ -15,6 +15,7 @@ signal interacted(interactable: HubInteractable)
 @export var is_sealed: bool = false
 @export var sealed_message: String = ""
 @export var target_overlay: String = ""
+@export var target_scene: String = ""
 @export var accent_color: Color = Color("#34d97b")
 @export var radius: float = 3.2
 @export var anchor_position: Vector3 = Vector3.ZERO
