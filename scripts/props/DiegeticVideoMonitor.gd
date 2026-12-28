@@ -60,21 +60,15 @@ func _ready() -> void:
 	_ensure_caption_bar()
 	if not visibility_changed.is_connected(_sync_viewport_update_mode):
 		visibility_changed.connect(_sync_viewport_update_mode)
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_sync_caption_visibility")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
-			gs.connect("settings_changed", cb)
+	if has_node("/root/GameState") and not GameState.settings_changed.is_connected(_sync_caption_visibility):
+		GameState.settings_changed.connect(_sync_caption_visibility)
 	_sync_caption_visibility()
 	_sync_viewport_update_mode()
 
 
 func _exit_tree() -> void:
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_sync_caption_visibility")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
-			gs.disconnect("settings_changed", cb)
+	if has_node("/root/GameState") and GameState.settings_changed.is_connected(_sync_caption_visibility):
+		GameState.settings_changed.disconnect(_sync_caption_visibility)
 
 
 func set_monitor_active(active: bool) -> void:

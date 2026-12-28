@@ -170,6 +170,11 @@ jobs:
           python3 -m py_compile "${files[@]}"
           echo "Compiled ${#files[@]} Python scripts in tools/ successfully."
 
+      - name: Run repository pre-commit checks
+        run: |
+          set -euo pipefail
+          python3 tools/pre_commit_check.py --all
+
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations
     needs:

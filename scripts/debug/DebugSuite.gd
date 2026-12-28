@@ -85,21 +85,15 @@ func _ready() -> void:
 	add_child(gizmos_3d)
 
 	_build_ui()
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
-			gs.connect("settings_changed", cb)
+	if has_node("/root/GameState") and not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
 	close_all()
 	_sync_process_state()
 
 
 func _exit_tree() -> void:
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
-			gs.disconnect("settings_changed", cb)
+	if has_node("/root/GameState") and GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
 	_fighters_buf.clear()
 	_walk_stack.clear()
 	_gfx_toggle_btns.clear()

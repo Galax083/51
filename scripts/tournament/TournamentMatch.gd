@@ -349,13 +349,10 @@ func _ready() -> void:
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
-		var eb: Node = get_node("/root/EventBus")
-		var cb_disc := Callable(self, "_on_gamepad_disconnected")
-		if eb.has_signal("gamepad_disconnected") and not eb.is_connected("gamepad_disconnected", cb_disc):
-			eb.connect("gamepad_disconnected", cb_disc)
-		var cb_rec := Callable(self, "_on_gamepad_reconnected")
-		if eb.has_signal("gamepad_reconnected") and not eb.is_connected("gamepad_reconnected", cb_rec):
-			eb.connect("gamepad_reconnected", cb_rec)
+		if not EventBus.gamepad_disconnected.is_connected(_on_gamepad_disconnected):
+			EventBus.gamepad_disconnected.connect(_on_gamepad_disconnected)
+		if not EventBus.gamepad_reconnected.is_connected(_on_gamepad_reconnected):
+			EventBus.gamepad_reconnected.connect(_on_gamepad_reconnected)
 	if has_node("/root/InputManager"):
 		InputManager.joypad_slots_changed.connect(_on_joypad_slots_changed)
 

@@ -72,7 +72,7 @@ func _ready() -> void:
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	GameState.combo_points_changed.connect(_on_combo_points_changed)
-	if GameState.has_signal("locale_changed") and not GameState.is_connected("locale_changed", _on_locale_changed):
+	if not GameState.locale_changed.is_connected(_on_locale_changed):
 		GameState.locale_changed.connect(_on_locale_changed)
 	if not GameState.settings_changed.is_connected(_on_settings_changed):
 		GameState.settings_changed.connect(_on_settings_changed)
@@ -83,13 +83,10 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_overlay_focus_scope.close(false)
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
-			gs.disconnect("settings_changed", cb)
-		var cb_loc := Callable(self, "_on_locale_changed")
-		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb_loc):
-			gs.disconnect("locale_changed", cb_loc)
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
+		if GameState.locale_changed.is_connected(_on_locale_changed):
+			GameState.locale_changed.disconnect(_on_locale_changed)
 
 
 func _on_settings_changed() -> void:

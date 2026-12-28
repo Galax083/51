@@ -31,29 +31,17 @@ func _exit_tree() -> void:
 
 
 func _connect_signals() -> void:
-	if has_node("/root/AudioManager"):
-		var am: Node = get_node("/root/AudioManager")
-		var cb_cap := Callable(self, "_on_audio_caption_emitted")
-		if am.has_signal("caption_emitted") and not am.is_connected("caption_emitted", cb_cap):
-			am.connect("caption_emitted", cb_cap)
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb_set := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
-			gs.connect("settings_changed", cb_set)
+	if has_node("/root/AudioManager") and not AudioManager.caption_emitted.is_connected(_on_audio_caption_emitted):
+		AudioManager.caption_emitted.connect(_on_audio_caption_emitted)
+	if has_node("/root/GameState") and not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
 
 
 func _disconnect_signals() -> void:
-	if has_node("/root/AudioManager"):
-		var am: Node = get_node("/root/AudioManager")
-		var cb_cap := Callable(self, "_on_audio_caption_emitted")
-		if am.has_signal("caption_emitted") and am.is_connected("caption_emitted", cb_cap):
-			am.disconnect("caption_emitted", cb_cap)
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb_set := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
-			gs.disconnect("settings_changed", cb_set)
+	if has_node("/root/AudioManager") and AudioManager.caption_emitted.is_connected(_on_audio_caption_emitted):
+		AudioManager.caption_emitted.disconnect(_on_audio_caption_emitted)
+	if has_node("/root/GameState") and GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
 
 
 func _build_ui() -> void:
