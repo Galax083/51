@@ -585,6 +585,22 @@ func _build_loading_overlay() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not _awaiting_remap_action.is_empty():
+		var is_joy_cancel: bool = false
+		if event is InputEventJoypadButton:
+			var jb := event as InputEventJoypadButton
+			if jb.pressed and (
+				jb.button_index == JOY_BUTTON_B
+				or jb.button_index == JOY_BUTTON_BACK
+				or jb.button_index == JOY_BUTTON_START
+			):
+				is_joy_cancel = true
+		if is_joy_cancel or event.is_action_pressed("ui_cancel"):
+			var cancelled_action: String = _awaiting_remap_action
+			_awaiting_remap_action = ""
+			get_viewport().set_input_as_handled()
+			AudioManager.play_sfx("ui_beep")
+			_refresh_settings_tab("controls", "RemapBtn_" + cancelled_action)
+			return
 		if event is InputEventKey:
 			var ke := event as InputEventKey
 			if not ke.pressed or ke.echo:
@@ -613,6 +629,9 @@ func _input(event: InputEvent) -> void:
 				AudioManager.play_sfx("ui_select")
 			get_viewport().set_input_as_handled()
 			_refresh_settings_tab("controls", "RemapBtn_" + target_action)
+		elif event is InputEventJoypadButton:
+			if (event as InputEventJoypadButton).pressed:
+				get_viewport().set_input_as_handled()
 		return
 	if _loading_layer != null and _loading_layer.visible:
 		if _loading_focus_scope.handle_input(event):
@@ -867,6 +886,12 @@ func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") 
 	if _active_modal_kind != "settings" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
 		_open_settings_modal(active_tab)
 		return
+	var target_focus_name: String = restore_focus_name
+	if target_focus_name.is_empty() and active_tab == _active_settings_tab:
+		var vp: Viewport = get_viewport()
+		var focused: Control = vp.gui_get_focus_owner() if vp != null else null
+		if focused != null and is_instance_valid(focused) and _modal_tab_content.is_ancestor_of(focused):
+			target_focus_name = str(focused.name)
 	_active_settings_tab = active_tab
 	_refresh_settings_tab_styles()
 	_clear_container_children(_modal_tab_content)
@@ -879,9 +904,9 @@ func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") 
 			_build_settings_controls_tab()
 		"accessibility":
 			_build_settings_accessibility_tab()
-	if not restore_focus_name.is_empty():
-		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, restore_focus_name)
-		if target_ctrl != null:
+	if not target_focus_name.is_empty():
+		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_focus_name)
+		if target_ctrl != null and is_instance_valid(target_ctrl):
 			UiFocusManager.grab_focus_deferred(target_ctrl)
 
 func _open_settings_modal(active_tab: String = "video") -> void:
@@ -1122,7 +1147,8 @@ func _build_settings_controls_tab() -> void:
 	tab_root.add_child(sep)
 
 	var hint := Label.new()
-	hint.text = "RIMAPPATURA TASTI PC — Clicca un bottone e premi il nuovo tasto o click mouse (ESC annulla)."
+	hint.name = "ControlsRemapHintLabel"
+	hint.text = "RIMAPPATURA TASTI PC (TASTIERA / MOUSE) — La rimappatura personalizzata vale solo per Tastiera e Mouse; i layout predefiniti del controller restano attivi. Premi un tasto o click mouse (ESC o B / Indietro sul pad annulla)."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	UiThemeFactory.apply_label(hint)
@@ -1135,7 +1161,7 @@ func _build_settings_controls_tab() -> void:
 		rbtn.name = "RemapBtn_" + action_id
 		rbtn.custom_minimum_size = Vector2(240, 32)
 		if _awaiting_remap_action == action_id:
-			rbtn.text = "Premi un tasto o bottone..."
+			rbtn.text = "Premi tasto PC / Mouse (ESC / B annulla)..."
 			rbtn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.08, 0.24, 0.34, 0.85), 1))
 		else:
 			rbtn.text = InputManager.get_action_binding_label(action_id)
@@ -1280,14 +1306,21 @@ func _refresh_album_tab_styles() -> void:
 			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.06, 0.16, 0.18, 0.96), 2, 12))
 			b.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 
-func _refresh_album_tab(active_tab: String) -> void:
+func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "album" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
 		_open_album_modal(active_tab)
 		return
+	var target_focus_name: String = restore_focus_name
+	var same_tab: bool = (active_tab == _active_album_tab)
+	if target_focus_name.is_empty() and same_tab:
+		var vp: Viewport = get_viewport()
+		var focused: Control = vp.gui_get_focus_owner() if vp != null else null
+		if focused != null and is_instance_valid(focused) and _modal_tab_content.is_ancestor_of(focused):
+			target_focus_name = str(focused.name)
 	_active_album_tab = active_tab
 	_refresh_album_tab_styles()
 	_clear_container_children(_modal_tab_content)
-	if _modal_scroll != null:
+	if _modal_scroll != null and not same_tab:
 		_modal_scroll.scroll_vertical = 0
 
 	var tab_root: VBoxContainer = _modal_tab_content
@@ -1390,6 +1423,10 @@ func _refresh_album_tab(active_tab: String) -> void:
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.text = "%s\nCaratteristica: %s" % [a["lore"], a["stage_feature"]]
 				vb.add_child(l)
+	if not target_focus_name.is_empty():
+		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_focus_name)
+		if target_ctrl != null and is_instance_valid(target_ctrl):
+			UiFocusManager.grab_focus_deferred(target_ctrl)
 
 func _open_album_modal(active_tab: String = "dossiers") -> void:
 	if _active_modal_kind == "album" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
