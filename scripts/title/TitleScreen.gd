@@ -38,7 +38,6 @@ const SCALING_MODE_OPTIONS: Array[Dictionary] = [
 ]
 
 var _time_acc: float = 0.0
-var _terminal_theme: Theme = null
 var _ui_root: Control
 var _first_menu_btn: Button = null
 var _bg_fill: ColorRect = null
@@ -255,13 +254,7 @@ func _on_settings_changed() -> void:
 	RenderPipeline2026.configure_viewport(get_viewport())
 	if _preview_rig and is_instance_valid(_preview_rig):
 		CharacterModelBuilder.apply_outline_setting(_preview_rig, GameState.outline_enabled)
-	_terminal_theme = UiThemeFactory.create_terminal_theme()
-	if _ui_root and is_instance_valid(_ui_root):
-		_ui_root.theme = _terminal_theme
-	if _modal_layer and is_instance_valid(_modal_layer):
-		_modal_layer.theme = _terminal_theme
-	if _loading_layer and is_instance_valid(_loading_layer):
-		_loading_layer.theme = _terminal_theme
+	UiThemeFactory.refresh_node_typography(self)
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_ui() -> void:
@@ -295,11 +288,9 @@ func _build_ui() -> void:
 		_vignette_rect.color = Color(0.02, 0.04, 0.03, 0.25)
 	add_child(_vignette_rect)
 
-	_terminal_theme = UiThemeFactory.create_terminal_theme()
 	_ui_root = Control.new()
 	_ui_root.name = "UiRoot"
 	_ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_ui_root.theme = _terminal_theme
 	add_child(_ui_root)
 
 	var margin := MarginContainer.new()
@@ -326,22 +317,22 @@ func _build_ui() -> void:
 	_badge_lbl.name = "TitleVersionBadge"
 	_badge_lbl.text = tr("TITLE_BADGE") % ver_upper
 	_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_badge_lbl.theme_type_variation = &"AccentLabel"
 	UiThemeFactory.apply_caption(_badge_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(_badge_lbl)
 
 	var title := Label.new()
 	title.text = "The Slaughter~out!?"
+	title.theme_type_variation = &"TitleLabel"
 	UiThemeFactory.apply_font_size(title, 46, 1.35)
-	title.add_theme_color_override("font_color", Color.WHITE)
 	left_col.add_child(title)
 
 	_subtitle_lbl = Label.new()
 	_subtitle_lbl.name = "TitleSubtitle"
 	_subtitle_lbl.text = tr("TITLE_SUBTITLE") % ver_upper
 	_subtitle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_subtitle_lbl.theme_type_variation = &"MutedLabel"
 	UiThemeFactory.apply_subheading(_subtitle_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_subtitle_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	left_col.add_child(_subtitle_lbl)
 
 	var sep := ColorRect.new()
@@ -392,13 +383,12 @@ func _build_ui() -> void:
 	mute_row.add_child(_music_mute_btn)
 
 	var menu_frame := PanelContainer.new()
-	menu_frame.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
+	menu_frame.theme_type_variation = &"DarkGlassPanel"
 	left_col.add_child(menu_frame)
 	UiThemeFactory.add_corner_brackets(menu_frame, UiThemeFactory.COL_ACCENT, 20.0, 1.2)
 
 	var menu_box := VBoxContainer.new()
 	menu_box.name = "MainMenuButtons"
-	menu_box.add_theme_constant_override("separation", 7)
 	menu_frame.add_child(menu_box)
 
 	var items := [
@@ -433,17 +423,11 @@ func _build_ui() -> void:
 		_menu_buttons[str(item["name"])] = {"btn": btn, "key": str(item["label_key"])}
 		var st := str(item["style"])
 		if st == "accent":
-			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(0.20, 0.85, 0.48, 0.55), Color(0.14, 0.42, 0.28, 0.42), 1))
-			btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+			btn.theme_type_variation = &"PrimaryButton"
 		elif st == "danger":
-			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 0.23, 0.36, 0.42), Color(0.32, 0.06, 0.11, 0.34), 1))
-			btn.add_theme_color_override("font_color", Color("#ffb0bc"))
+			btn.theme_type_variation = &"DangerButton"
 		elif st == "locked":
-			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(0.65, 0.65, 0.65, 0.20), Color(0.08, 0.09, 0.10, 0.45), 1))
-			btn.add_theme_color_override("font_color", Color(0.68, 0.72, 0.70, 0.85))
-		else:
-			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.16), Color(1.0, 1.0, 1.0, 0.08), 1))
-			btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+			btn.modulate = Color(0.82, 0.85, 0.84, 0.82)
 		var cb: Callable = item["cb"]
 		btn.pressed.connect(func():
 			AudioManager.play_sfx("ui_select")
@@ -460,8 +444,6 @@ func _build_ui() -> void:
 	_id_badge_btn.offset_top = -68
 	_id_badge_btn.offset_right = 0
 	_id_badge_btn.offset_bottom = 0
-	_id_badge_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
-	_id_badge_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_id_badge_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_beep")
 		_open_id_me_terminal()
@@ -475,14 +457,13 @@ func _build_ui() -> void:
 	_steam_lbl.offset_right = 680
 	_steam_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_steam_lbl.text = tr("TITLE_STEAM_FOOTER") % [tr("TITLE_STEAM_ONLINE") if SteamManager.is_online() else tr("TITLE_STEAM_OFFLINE"), ver_upper]
+	_steam_lbl.theme_type_variation = &"MutedLabel"
 	UiThemeFactory.apply_caption(_steam_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_steam_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	layout.add_child(_steam_lbl)
 
 	_modal_layer = Control.new()
 	_modal_layer.name = "ModalLayer"
 	_modal_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_modal_layer.theme = _terminal_theme
 	_modal_layer.visible = false
 	add_child(_modal_layer)
 
@@ -509,7 +490,7 @@ func _build_ui() -> void:
 	_modal_container.offset_right = 540
 	_modal_container.offset_top = -310
 	_modal_container.offset_bottom = 310
-	_modal_container.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1))
+	_modal_container.theme_type_variation = &"DarkGlassPanel"
 	_modal_layer.add_child(_modal_container)
 	UiThemeFactory.add_corner_brackets(_modal_container, UiThemeFactory.COL_ACCENT, 22.0, 1.2)
 
@@ -523,8 +504,8 @@ func _build_ui() -> void:
 	_modal_title = Label.new()
 	_modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_modal_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_modal_title.theme_type_variation = &"TitleLabel"
 	UiThemeFactory.apply_title(_modal_title)
-	_modal_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	m_header.add_child(_modal_title)
 
 	_modal_close_btn = Button.new()
@@ -545,7 +526,6 @@ func _build_loading_overlay() -> void:
 	_loading_layer = Control.new()
 	_loading_layer.name = "AsyncLoadingOverlay"
 	_loading_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading_layer.theme = _terminal_theme
 	_loading_layer.visible = false
 	add_child(_loading_layer)
 
@@ -560,7 +540,7 @@ func _build_loading_overlay() -> void:
 	card.offset_right = 260
 	card.offset_top = -95
 	card.offset_bottom = 95
-	card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 1))
+	card.theme_type_variation = &"DarkGlassPanel"
 	_loading_layer.add_child(card)
 	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_ACCENT, 18.0, 1.4)
 
@@ -573,8 +553,8 @@ func _build_loading_overlay() -> void:
 	_loading_head_lbl.text = tr("TITLE_LOADING_HEADER")
 	_loading_head_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loading_head_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_loading_head_lbl.theme_type_variation = &"AccentLabel"
 	UiThemeFactory.apply_heading(_loading_head_lbl)
-	_loading_head_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(_loading_head_lbl)
 
 	_loading_bar = ProgressBar.new()
@@ -587,7 +567,6 @@ func _build_loading_overlay() -> void:
 	_loading_lbl = Label.new()
 	_loading_lbl.text = tr("TITLE_LOADING_PREPARE")
 	_loading_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_loading_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	vb.add_child(_loading_lbl)
 
 	_loading_cancel_btn = Button.new()
@@ -701,13 +680,10 @@ func _update_music_mute_button() -> void:
 	var muted: bool = AudioManager.is_music_muted()
 	if muted or not playing:
 		_music_mute_btn.text = "🔇  MUSICA: MUTO [M]  •  RIATTIVA" if muted else "🔇  MUSICA: FERMA [M]  •  AVVIA"
-		_music_mute_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_WARN, Color(0.16, 0.12, 0.04, 0.88), 1))
-		_music_mute_btn.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+		_music_mute_btn.theme_type_variation = &"DossierButton"
 	else:
 		_music_mute_btn.text = "🔊  MUSICA: ON [M]  •  SILENZIA"
-		_music_mute_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.18, 0.12, 0.88), 1))
-		_music_mute_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-	_music_mute_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 10))
+		_music_mute_btn.theme_type_variation = &"PrimaryButton"
 
 func _update_id_badge() -> void:
 	if _id_badge_btn:
@@ -940,16 +916,7 @@ func _refresh_settings_tab_styles() -> void:
 		if b == null or not is_instance_valid(b):
 			continue
 		b.text = str(tab_def["label"]) + ("  ●" if _active_settings_tab == tid else "")
-		if _active_settings_tab == tid:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.30, 0.18, 0.88), 2))
-			b.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.12, 0.36, 0.22, 0.94), 2))
-			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.10, 0.30, 0.18, 0.96), 2, 12))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-		else:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.16), UiThemeFactory.COL_GLASS_BG, 1))
-			b.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.16, 0.22, 0.86), 1))
-			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.06, 0.16, 0.18, 0.96), 2, 12))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+		b.theme_type_variation = &"PrimaryButton" if _active_settings_tab == tid else &""
 
 func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "settings" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
@@ -1011,7 +978,6 @@ func _open_settings_modal(active_tab: String = "video") -> void:
 	lang_row.add_child(lang_opt)
 
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
 	_modal_body.add_child(tabs)
 
 	for t: Dictionary in [
@@ -1243,7 +1209,7 @@ func _build_settings_controls_tab() -> void:
 	hint.name = "ControlsRemapHintLabel"
 	hint.text = tr("SETTINGS_CONTROLS_REMAP_HINT")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	hint.theme_type_variation = &"CyanLabel"
 	UiThemeFactory.apply_label(hint)
 	tab_root.add_child(hint)
 
@@ -1255,7 +1221,7 @@ func _build_settings_controls_tab() -> void:
 		rbtn.custom_minimum_size = Vector2(240, 32)
 		if _awaiting_remap_action == action_id:
 			rbtn.text = tr("SETTINGS_REMAP_PRESS_KEY")
-			rbtn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.08, 0.24, 0.34, 0.85), 1))
+			rbtn.theme_type_variation = &"PrimaryButton"
 		else:
 			rbtn.text = InputManager.get_action_binding_label(action_id)
 		rbtn.pressed.connect(func():
@@ -1374,7 +1340,7 @@ func _build_settings_accessibility_tab() -> void:
 
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	note.theme_type_variation = &"MutedLabel"
 	note.text = tr("SETTINGS_ACCESS_NOTE")
 	tab_root.add_child(note)
 
@@ -1390,14 +1356,7 @@ func _refresh_album_tab_styles() -> void:
 		if b == null or not is_instance_valid(b):
 			continue
 		b.text = str(tab_def["label"]) + ("  ●" if _active_album_tab == tid else "")
-		if _active_album_tab == tid:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.30, 0.18, 0.88), 2))
-			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.10, 0.30, 0.18, 0.96), 2, 12))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-		else:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.16), UiThemeFactory.COL_GLASS_BG, 1))
-			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.06, 0.16, 0.18, 0.96), 2, 12))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+		b.theme_type_variation = &"PrimaryButton" if _active_album_tab == tid else &""
 
 func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "album" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
@@ -1428,7 +1387,7 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 				card.add_child(vb)
 				var h := Label.new()
 				h.text = "%s — %s  [%s]" % [d["code"], d["title"], tr("ALBUM_DOSSIER_FOUND") if unlocked else tr("ALBUM_DOSSIER_MISSING")]
-				h.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if unlocked else UiThemeFactory.COL_MUTED)
+				h.theme_type_variation = &"AccentLabel" if unlocked else &"MutedLabel"
 				vb.add_child(h)
 				var body_lbl := Label.new()
 				body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1443,7 +1402,7 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 				var l := Label.new()
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.text = "[%s] %s — %s" % ["✓" if got else " ", tr_item["name"], tr_item["desc"]]
-				l.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if got else UiThemeFactory.COL_MUTED)
+				l.theme_type_variation = &"AccentLabel" if got else &"MutedLabel"
 				card.add_child(l)
 		"jukebox":
 			if ResourceLoader.exists("res://assets/ui/jukebox_audio_terminal.png"):
@@ -1458,20 +1417,20 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 			var is_playing: bool = AudioManager.is_music_playing()
 			var is_muted: bool = AudioManager.is_music_muted()
 			var status_card := PanelContainer.new()
-			status_card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT if is_playing else UiThemeFactory.COL_MUTED, UiThemeFactory.COL_GLASS_BG, 1))
+			status_card.theme_type_variation = &"DarkGlassPanel" if is_playing else &""
 			tab_root.add_child(status_card)
 			var status_lbl := Label.new()
 			status_lbl.name = "JukeboxStatusLabel"
 			status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			if is_playing and not cur_track.is_empty():
 				status_lbl.text = "STATO: IN RIPRODUZIONE  •  %s" % AudioManager.get_track_title(cur_track)
-				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+				status_lbl.theme_type_variation = &"AccentLabel"
 			elif is_muted and not cur_track.is_empty():
 				status_lbl.text = "STATO: FERMO (MUTO)  •  %s" % AudioManager.get_track_title(cur_track)
-				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+				status_lbl.theme_type_variation = &"WarnLabel"
 			else:
 				status_lbl.text = "STATO: FERMO  •  Nessuna traccia attiva"
-				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+				status_lbl.theme_type_variation = &"MutedLabel"
 			status_card.add_child(status_lbl)
 			for track in AudioManager.get_track_list():
 				var tr_id := str(track["id"])
@@ -1485,14 +1444,13 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				l.text = "%s  (%s)%s" % [track["title"], track["bpm"], "  [IN RIPRODUZIONE]" if is_active else ""]
 				if is_active:
-					l.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+					l.theme_type_variation = &"AccentLabel"
 				row.add_child(l)
 				var play_b := Button.new()
 				play_b.name = "JukeboxPlayBtn_" + tr_id
 				play_b.text = tr("ALBUM_JUKEBOX_PLAYING") if is_active else tr("ALBUM_JUKEBOX_PLAY")
 				if is_active:
-					play_b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.30, 0.18, 0.88), 2))
-					play_b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+					play_b.theme_type_variation = &"PrimaryButton"
 				play_b.pressed.connect(func():
 					if AudioManager.is_music_muted():
 						AudioManager.set_music_muted(false)
@@ -1533,7 +1491,6 @@ func _open_album_modal(active_tab: String = "dossiers") -> void:
 	_active_album_tab = active_tab
 
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
 	_modal_body.add_child(tabs)
 
 	for t: Dictionary in [
@@ -1575,17 +1532,7 @@ func _refresh_tournament_tab_styles() -> void:
 		if b == null or not is_instance_valid(b):
 			continue
 		b.text = str(t["label"])
-		var tab_col: Color = UiThemeFactory.COL_CYAN if tid == "training" else UiThemeFactory.COL_ACCENT
-		if _active_tournament_tab == tid:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(tab_col, Color(0.08, 0.24, 0.30, 0.88), 2))
-			b.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(tab_col, Color(0.11, 0.31, 0.38, 0.94), 2))
-			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.08, 0.24, 0.30, 0.96), 2, 12))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-		else:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.16), UiThemeFactory.COL_GLASS_BG, 1))
-			b.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(tab_col, Color(0.08, 0.16, 0.22, 0.86), 1))
-			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.06, 0.16, 0.22, 0.96), 2, 12))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+		b.theme_type_variation = &"PrimaryButton" if _active_tournament_tab == tid else &""
 
 func _open_tournament_modal(active_tab: String = "roster") -> void:
 	if _active_modal_kind == "tournament" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
@@ -1653,7 +1600,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	if active_tab == "arenas":
 		var ahdr := Label.new()
 		ahdr.text = tr("TOURNAMENT_ARENAS_HEADER")
-		ahdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		ahdr.theme_type_variation = &"CyanLabel"
 		tab_root.add_child(ahdr)
 		for raw_a in GameDatabase.ARENAS:
 			var a: Dictionary = GameDatabase.localize_entry(raw_a)
@@ -1693,7 +1640,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	if active_tab == "training":
 		var tr_card := PanelContainer.new()
 		tr_card.name = "TrainingSetupCard"
-		tr_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
+		tr_card.theme_type_variation = &"CyanPanel"
 		tab_root.add_child(tr_card)
 		var tr_vb := VBoxContainer.new()
 		tr_vb.add_theme_constant_override("separation", 10)
@@ -1702,8 +1649,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		var tr_hdr := Label.new()
 		tr_hdr.text = tr("TOURNAMENT_TRAINING_HEADER")
 		tr_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tr_hdr.theme_type_variation = &"CyanLabel"
 		UiThemeFactory.apply_subheading(tr_hdr)
-		tr_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 		tr_vb.add_child(tr_hdr)
 
 		var tr_desc := Label.new()
@@ -1789,7 +1736,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		go_tr.name = "StartTrainingModalButton"
 		go_tr.text = tr("TOURNAMENT_START_TRAINING_BTN")
 		go_tr.custom_minimum_size = Vector2(0, 44)
-		go_tr.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), 2))
+		go_tr.theme_type_variation = &"PrimaryButton"
 		go_tr.pressed.connect(func():
 			AudioManager.play_sfx("ui_select")
 			_start_training_room()
@@ -1805,7 +1752,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	p1_pick.name = "PickTargetP1Btn"
 	p1_pick.text = tr("TOURNAMENT_SELECT_P1") % _selected_roster_id.to_upper()
 	if _selected_pick_target == "p1":
-		p1_pick.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.9), 1))
+		p1_pick.theme_type_variation = &"PrimaryButton"
 	p1_pick.pressed.connect(func():
 		_selected_pick_target = "p1"
 		_refresh_tournament_tab("roster", "PickTargetP1Btn")
@@ -1815,7 +1762,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	p2_pick.name = "PickTargetP2Btn"
 	p2_pick.text = tr("TOURNAMENT_SELECT_P2") % _selected_opponent_id.to_upper()
 	if _selected_pick_target == "p2":
-		p2_pick.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.9), 1))
+		p2_pick.theme_type_variation = &"PrimaryButton"
 	p2_pick.pressed.connect(func():
 		_selected_pick_target = "p2"
 		_refresh_tournament_tab("roster", "PickTargetP2Btn")
@@ -1864,15 +1811,13 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	var grid_hdr := Label.new()
 	grid_hdr.text = tr("TOURNAMENT_GRID_HEADER")
 	grid_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	grid_hdr.theme_type_variation = &"MutedLabel"
 	UiThemeFactory.apply_label(grid_hdr)
-	grid_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tab_root.add_child(grid_hdr)
 
 	var slot_grid := GridContainer.new()
 	slot_grid.name = "CharacterSelectGrid"
 	slot_grid.columns = 4
-	slot_grid.add_theme_constant_override("h_separation", 8)
-	slot_grid.add_theme_constant_override("v_separation", 6)
 	tab_root.add_child(slot_grid)
 
 	for i in range(16):
@@ -1891,14 +1836,10 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			if is_p2:
 				tag += " [P2]"
 			btn.text = str(ch.get("name", cid)) + suffix + tag
-			var slot_col: Color = UiThemeFactory.COL_ACCENT if is_p1 else (UiThemeFactory.COL_CYAN if is_p2 else Color(1.0, 1.0, 1.0, 0.18))
-			var slot_bg: Color = Color(0.08, 0.24, 0.16, 0.90) if is_p1 else (Color(0.06, 0.20, 0.28, 0.90) if is_p2 else UiThemeFactory.COL_GLASS_BG)
-			var slot_bw: int = 2 if (is_p1 or is_p2) else 1
-			var focus_col: Color = UiThemeFactory.COL_CYAN if _selected_pick_target == "p2" else UiThemeFactory.COL_ACCENT
-			btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(slot_col, slot_bg, slot_bw))
-			btn.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(focus_col, Color(0.10, 0.22, 0.26, 0.94), 2))
-			btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.10, 0.26, 0.22, 0.96), 2, 12))
-			btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+			if is_p1:
+				btn.theme_type_variation = &"PrimaryButton"
+			elif is_p2:
+				btn.theme_type_variation = &"DossierButton"
 			btn.pressed.connect(func():
 				if _selected_pick_target == "p2":
 					_selected_opponent_id = cid
@@ -1911,8 +1852,6 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		else:
 			btn.text = "🔒 SLOT #%02d" % (i + 1)
 			btn.disabled = true
-			btn.add_theme_stylebox_override("disabled", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.10), Color(0.04, 0.05, 0.07, 0.48), 1))
-			btn.add_theme_color_override("font_disabled_color", UiThemeFactory.COL_MUTED)
 		slot_grid.add_child(btn)
 
 	var sel := GameDatabase.get_character(_selected_roster_id)
@@ -1980,7 +1919,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	var fight_btn := Button.new()
 	fight_btn.name = "StartTournamentButton"
 	fight_btn.text = tr("TOURNAMENT_START_MATCH_BTN")
-	fight_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
+	fight_btn.theme_type_variation = &"PrimaryButton"
 	fight_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_select")
 		_start_tournament_match("match")
@@ -1990,7 +1929,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	var train_btn := Button.new()
 	train_btn.name = "StartTrainingButton"
 	train_btn.text = tr("TOURNAMENT_TRAINING_SHORT_BTN")
-	train_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.94), 1))
+	train_btn.theme_type_variation = &"DossierButton"
 	train_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_select")
 		_start_training_room()
@@ -2086,7 +2025,6 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 8)
 	split.add_child(info)
 
 	var head := Label.new()
@@ -2114,7 +2052,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		st_lbl.text = InputPromptManager.format_tokens(tr("TOURNAMENT_COMBO_ABILITY_FMT") % [
 			sel["combo_notation"], sel["ability_name"]
 		])
-		st_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		st_lbl.theme_type_variation = &"AccentLabel"
 		info.add_child(st_lbl)
 
 		var bar_grid := VBoxContainer.new()
@@ -2126,13 +2064,12 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			{"label": "ST ", "val": int(st["st"]), "col": UiThemeFactory.COL_CYAN},
 		]:
 			var srow := HBoxContainer.new()
-			srow.add_theme_constant_override("separation", 8)
 			bar_grid.add_child(srow)
 			var slbl := Label.new()
 			slbl.text = "%s %d/5" % [str(stat_def["label"]), int(stat_def["val"])]
 			slbl.custom_minimum_size = Vector2(72, 0)
+			slbl.theme_type_variation = &"DossierLabel"
 			UiThemeFactory.apply_label(slbl)
-			slbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 			srow.add_child(slbl)
 			var sbar := UiThemeFactory.SegmentedBar.new(5, stat_def["col"], Vector2(140, 12))
 			sbar.ratio = float(stat_def["val"]) / 5.0
@@ -2175,8 +2112,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		var fd: FighterData = sel_mv.get("fighter_data") as FighterData
 		var mv_lbl := Label.new()
 		mv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mv_lbl.theme_type_variation = &"CyanLabel"
 		UiThemeFactory.apply_label(mv_lbl)
-		mv_lbl.add_theme_color_override("font_color", Color("#b8e5ff"))
 		if fd != null:
 			var lines: Array[String] = []
 			var mod := fd.get_effective_modifier()
@@ -2223,7 +2160,7 @@ func _restore_tab_focus(restore_focus_name: String) -> void:
 func _build_tournament_bracket_tab() -> void:
 	var card := PanelContainer.new()
 	card.name = "TournamentBracketCard"
-	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	card.theme_type_variation = &"DarkGlassPanel"
 	_tab_content_root().add_child(card)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
@@ -2232,12 +2169,11 @@ func _build_tournament_bracket_tab() -> void:
 	var hdr := Label.new()
 	hdr.text = tr("TOURNAMENT_BRACKET_HEADER")
 	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hdr.theme_type_variation = &"AccentLabel"
 	UiThemeFactory.apply_subheading(hdr)
-	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(hdr)
 
 	var size_row := HBoxContainer.new()
-	size_row.add_theme_constant_override("separation", 8)
 	vb.add_child(size_row)
 	for sz in TournamentBracket.SUPPORTED_SIZES:
 		var sb := Button.new()
@@ -2254,7 +2190,7 @@ func _build_tournament_bracket_tab() -> void:
 	start_b.name = "StartBracketButton"
 	start_b.text = tr("TOURNAMENT_BRACKET_START_BTN") % _selected_bracket_size
 	start_b.custom_minimum_size = Vector2(0, 42)
-	start_b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
+	start_b.theme_type_variation = &"PrimaryButton"
 	start_b.pressed.connect(func():
 		GameState.active_tournament = TournamentBracket.create_bracket(_selected_bracket_size, _selected_roster_id, _selected_form_id, GameState.ai_difficulty)
 		var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
@@ -2283,7 +2219,7 @@ func _build_tournament_bracket_tab() -> void:
 		st_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if bool(br.get("completed", false)):
 			st_lbl.text = tr("TOURNAMENT_BRACKET_COMPLETED") % [int(br.get("size", 8)), str(br.get("champion", "")).to_upper()]
-			st_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			st_lbl.theme_type_variation = &"AccentLabel"
 		else:
 			var nxt_m: Dictionary = TournamentBracket.get_next_player_match(br)
 			st_lbl.text = tr("TOURNAMENT_BRACKET_IN_PROGRESS") % [
@@ -2303,7 +2239,7 @@ func _format_mult_delta(mult: float) -> String:
 func _build_wardrobe_tab() -> void:
 	var card := PanelContainer.new()
 	card.name = "WardrobeCard"
-	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
+	card.theme_type_variation = &"CyanPanel"
 	_tab_content_root().add_child(card)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
@@ -2316,15 +2252,15 @@ func _build_wardrobe_tab() -> void:
 	var hdr := Label.new()
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.text = tr("TOURNAMENT_WARDROBE_HEADER") % [total_acc, total_acc]
-	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	hdr.theme_type_variation = &"CyanLabel"
 	top.add_child(hdr)
 
 	var active_badge := Label.new()
 	active_badge.name = "WardrobeAlwaysActiveBadge"
 	active_badge.text = tr("TOURNAMENT_WARDROBE_BADGE")
 	active_badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	active_badge.theme_type_variation = &"AccentLabel"
 	UiThemeFactory.apply_label(active_badge)
-	active_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top.add_child(active_badge)
 
 	var composed: StatModifier = GameState.get_composed_wardrobe_modifier()
@@ -2363,8 +2299,6 @@ func _build_wardrobe_tab() -> void:
 	var grid := GridContainer.new()
 	grid.name = "WardrobeGrid"
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 6)
 	vb.add_child(grid)
 	for raw_acc in GameDatabase.WARDROBE_ACCESSORIES:
 		var acc: Dictionary = GameDatabase.localize_entry(raw_acc)
@@ -2374,7 +2308,7 @@ func _build_wardrobe_tab() -> void:
 		item_panel.custom_minimum_size = Vector2(220, 56)
 		item_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		item_panel.tooltip_text = str(acc.get("desc", ""))
-		item_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.20, 0.12, 0.88), 1))
+		item_panel.theme_type_variation = &"DarkGlassPanel"
 
 		var item_vb := VBoxContainer.new()
 		item_vb.add_theme_constant_override("separation", 2)
@@ -2384,14 +2318,13 @@ func _build_wardrobe_tab() -> void:
 		name_lbl.text = tr("TOURNAMENT_WARDROBE_ACTIVE_FMT") % str(acc.get("name", aid))
 		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UiThemeFactory.apply_caption(name_lbl)
-		name_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		item_vb.add_child(name_lbl)
 
 		var stat_lbl := Label.new()
 		stat_lbl.text = "[%s]" % str(acc.get("stat_label", ""))
 		stat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		stat_lbl.theme_type_variation = &"AccentLabel"
 		UiThemeFactory.apply_caption(stat_lbl)
-		stat_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		item_vb.add_child(stat_lbl)
 
 		grid.add_child(item_panel)
@@ -2452,7 +2385,7 @@ func _open_bunker_files_modal() -> void:
 	_show_modal(tr("BUNKER_FILES_MODAL_TITLE"))
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	intro.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	intro.theme_type_variation = &"CyanLabel"
 	intro.text = tr("BUNKER_FILES_INTRO") % _get_build_version()
 	_modal_body.add_child(intro)
 
@@ -2471,7 +2404,7 @@ func _open_bunker_files_modal() -> void:
 		var fd: FighterData = CombatDatabase.get_fighter_data(fid)
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
+		card.theme_type_variation = &"CyanPanel"
 		grid.add_child(card)
 
 		var hb := HBoxContainer.new()
@@ -2486,13 +2419,12 @@ func _open_bunker_files_modal() -> void:
 
 		var title := Label.new()
 		title.text = "%s  [%s]" % [str(ch_info.get("name", fid)).to_upper(), str(ch_info.get("archetype", "Fighter"))]
-		title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		vb.add_child(title)
 
 		var bio := Label.new()
 		bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bio.theme_type_variation = &"MutedLabel"
 		UiThemeFactory.apply_label(bio)
-		bio.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		var moves_cnt: int = fd.moves.size() if fd != null else 15
 		bio.text = tr("BUNKER_FILES_BIO_FMT") % [str(ch_info.get("bio", "")), moves_cnt]
 		vb.add_child(bio)
@@ -2532,18 +2464,17 @@ func _open_research_modal() -> void:
 	]
 	for sec: Dictionary in sections:
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
+		card.theme_type_variation = &"CyanPanel"
 		_modal_body.add_child(card)
 		var vb := VBoxContainer.new()
 		vb.add_theme_constant_override("separation", 4)
 		card.add_child(vb)
 		var h := Label.new()
 		h.text = str(sec["title"])
-		h.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		h.theme_type_variation = &"AccentLabel"
 		vb.add_child(h)
 		var b := Label.new()
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		b.text = str(sec["body"])
 		vb.add_child(b)
 
