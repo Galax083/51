@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_RELEASE_TAG: "4.8-stable"
+
+jobs:
+  godot-verify:
+    name: Godot 4.8 Headless Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot ${{ env.GODOT_RELEASE_TAG }} Linux editor
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ env.GODOT_RELEASE_TAG }}-linux-x86_64-v1
+
+      - name: Install Godot ${{ env.GODOT_RELEASE_TAG }} Linux editor
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          GODOT_DIR="${{ runner.temp }}/godot"
+          mkdir -p "$GODOT_DIR"
+
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${{ env.GODOT_RELEASE_TAG }}"
+          curl -fsSL -o "${{ runner.temp }}/godot.zip" "${BASE_URL}/Godot_v${{ env.GODOT_RELEASE_TAG }}_linux.x86_64.zip"
+          unzip -q -o "${{ runner.temp }}/godot.zip" -d "$GODOT_DIR"
+          mv "$GODOT_DIR/Godot_v${{ env.GODOT_RELEASE_TAG }}_linux.x86_64" "$GODOT_DIR/godot"
+          chmod +x "$GODOT_DIR/godot"
+          rm -f "${{ runner.temp }}/godot.zip"
+
+      - name: Import Godot project resources
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          "$GODOT" --version
+          "$GODOT" --headless --path . --import --quit
+
+      - name: Boot project headlessly and check for script/parse errors
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          LOG_FILE="${{ runner.temp }}/godot-boot.log"
+          "$GODOT" --headless --path . --quit 2>&1 | tee "$LOG_FILE"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+            echo "::error::Godot headless boot reported SCRIPT ERROR or Parse Error." >&2
+            exit 1
+          fi
+
+      - name: Syntax-check all GDScript files (--check-only)
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          LOG_FILE="${{ runner.temp }}/godot-script-check.log"
+          FAILED=0
+          COUNT=0
+          while IFS= read -r file; do
+            COUNT=$((COUNT + 1))
+            res_path="res://${file#./}"
+            echo "Checking ${res_path}"
+            if ! "$GODOT" --headless --path . --script "$res_path" --check-only >"$LOG_FILE" 2>&1; then
+              cat "$LOG_FILE"
+              echo "::error file=${file#./}::Godot --check-only failed for ${res_path}" >&2
+              FAILED=1
+            elif grep -qE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+              cat "$LOG_FILE"
+              echo "::error file=${file#./}::Godot reported script/parse errors for ${res_path}" >&2
+              FAILED=1
+            fi
+          done < <(find . -type f -name '*.gd' -not -path './.git/*' -not -path './.godot/*' -not -path './_drive_import/*' | sort)
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::No .gd files found to check." >&2
+            exit 1
+          fi
+          echo "Checked ${COUNT} GDScript files."
+          exit "$FAILED"
+
+      - name: Run headless project verification suite (verify_project.tscn)
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          LOG_FILE="${{ runner.temp }}/godot-verify-project.log"
+          "$GODOT" --headless --path . res://scenes/tools/verify_project.tscn 2>&1 | tee "$LOG_FILE"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+            echo "::error::verify_project.tscn reported SCRIPT ERROR or Parse Error." >&2
+            exit 1
+          fi
+
+  python-tools:
+    name: Python Tools Syntax Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile Python scripts in tools/
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(tools/*.py)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Python files found in tools/." >&2
+            exit 1
+          fi
+          python3 -m py_compile "${files[@]}"
+          echo "Compiled ${#files[@]} Python scripts in tools/ successfully."

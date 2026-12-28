@@ -28,3 +28,31 @@
   - Delega GDScript/Python al subagente `godot-coder` (`Gemini Helium (High)`).
   - Delega file dati, scene, docs e piccoli tweak a `godot-fast` (`Gemini Helium (Low)`).
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
+
+## Parità CI Locale (`.github/workflows/ci.yml`)
+Prima di aprire una pull request o fare push su `main`, esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify` e `python-tools`):
+
+1. **Import risorse Godot 4.8 (headless):**
+   ```bash
+   godot --headless --path . --import --quit
+   ```
+2. **Boot progetto headless (deve terminare con exit code `0` e senza `SCRIPT ERROR` / `Parse Error`):**
+   ```bash
+   godot --headless --path . --quit 2>&1 | tee /tmp/godot-boot.log
+   ! grep -E "SCRIPT ERROR|Parse Error" /tmp/godot-boot.log
+   ```
+3. **Check sintassi su tutti gli script `.gd` (`--check-only`):**
+   ```bash
+   find . -type f -name '*.gd' -not -path './.git/*' -not -path './.godot/*' -not -path './_drive_import/*' | sort | while IFS= read -r file; do
+     godot --headless --path . --script "res://${file#./}" --check-only
+   done
+   ```
+4. **Suite integrità progetto (`verify_project.tscn`, `0` errori e `0` nodi orfani):**
+   ```bash
+   godot --headless --path . res://scenes/tools/verify_project.tscn
+   ```
+5. **Compilazione sintattica di tutti gli script Python in `tools/`:**
+   ```bash
+   python3 -m py_compile tools/*.py
+   ```
+
