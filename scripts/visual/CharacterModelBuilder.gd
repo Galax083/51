@@ -257,6 +257,12 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 				var em_en := 0.0
 				var mname := ""
 				var orig_tex: Texture2D = null
+				var orig_normal_tex: Texture2D = null
+				var orig_normal_scale: float = 1.0
+				var orig_rough_tex: Texture2D = null
+				var orig_metal_tex: Texture2D = null
+				var orig_ao_tex: Texture2D = null
+				var orig_orm_tex: Texture2D = null
 				var orig_em_tex: Texture2D = null
 				if orig is BaseMaterial3D:
 					var bm := orig as BaseMaterial3D
@@ -265,6 +271,18 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					metal = bm.metallic
 					mname = bm.resource_name
 					orig_tex = bm.albedo_texture
+					if bm.normal_enabled and bm.normal_texture != null:
+						orig_normal_tex = bm.normal_texture
+						orig_normal_scale = bm.normal_scale
+					orig_rough_tex = bm.roughness_texture
+					orig_metal_tex = bm.metallic_texture
+					orig_ao_tex = bm.ao_texture if bm.ao_enabled else bm.ao_texture
+					if orig_rough_tex != null and (orig_rough_tex == orig_metal_tex or orig_rough_tex == orig_ao_tex or bm.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GREEN):
+						orig_orm_tex = orig_rough_tex
+					elif orig_metal_tex != null and (orig_metal_tex == orig_ao_tex or bm.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_BLUE):
+						orig_orm_tex = orig_metal_tex
+					elif orig_ao_tex != null and bm.ao_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_RED:
+						orig_orm_tex = orig_ao_tex
 					orig_em_tex = bm.emission_texture
 					if bm.emission_enabled:
 						em_col = bm.emission
@@ -272,12 +290,16 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 				var preset := _guess_preset(mname, rough, metal)
 				var eff_rim_str := rim_str if em_en <= 0.0 else 0.12
 				var outline_flag := add_outline and em_en <= 0.0
-				# Preserva le texture PBR incorporate nei GLB v5.1.4 (personaggi, armi, jukebox WAV)
-				if orig_tex != null or orig_em_tex != null:
+				# Preserva le texture PBR incorporate nei GLB (albedo, normal, ORM, emission)
+				if orig_tex != null or orig_normal_tex != null or orig_orm_tex != null or orig_rough_tex != null or orig_em_tex != null:
 					var tex_id := orig_tex.get_instance_id() if orig_tex != null else 0
+					var norm_tex_id := orig_normal_tex.get_instance_id() if orig_normal_tex != null else 0
+					var orm_tex_id := orig_orm_tex.get_instance_id() if orig_orm_tex != null else 0
+					var rough_tex_id := orig_rough_tex.get_instance_id() if orig_rough_tex != null else 0
 					var em_tex_id := orig_em_tex.get_instance_id() if orig_em_tex != null else 0
-					var tkey := "T|%d|%d|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
-						tex_id, em_tex_id, preset, col.to_html(true), rough, metal,
+					var tkey := "T|%d|%d|%d|%d|%d|%s|%s|%.2f|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
+						tex_id, norm_tex_id, orm_tex_id, rough_tex_id, em_tex_id, preset, col.to_html(true),
+						rough, metal, orig_normal_scale,
 						rim_col.to_html(true), eff_rim_str, em_col.to_html(true), em_en, 1 if outline_flag else 0
 					]
 					if cache_materials and _prop_mat_cache.has(tkey):
@@ -299,11 +321,32 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					if orig_tex != null:
 						sm_tex.set_shader_parameter("albedo_tex", orig_tex)
 						sm_tex.set_shader_parameter("use_albedo_tex", true)
-						sm_tex.set_shader_parameter("use_roughness_tex", false)
+					if orig_normal_tex != null:
+						sm_tex.set_shader_parameter("normal_tex", orig_normal_tex)
+						sm_tex.set_shader_parameter("use_normal_tex", true)
+						sm_tex.set_shader_parameter("normal_depth", orig_normal_scale)
+					elif orig_tex != null:
 						sm_tex.set_shader_parameter("use_normal_tex", false)
-					if orig_em_tex != null and em_en <= 0.0:
-						sm_tex.set_shader_parameter("emission_color", Color.WHITE)
-						sm_tex.set_shader_parameter("emission_energy", 1.35)
+					if orig_orm_tex != null:
+						sm_tex.set_shader_parameter("orm_tex", orig_orm_tex)
+						sm_tex.set_shader_parameter("use_orm_tex", true)
+						sm_tex.set_shader_parameter("ao_strength", 1.0)
+						sm_tex.set_shader_parameter("use_roughness_tex", false)
+					elif orig_rough_tex != null:
+						sm_tex.set_shader_parameter("roughness_tex", orig_rough_tex)
+						sm_tex.set_shader_parameter("use_roughness_tex", true)
+						sm_tex.set_shader_parameter("use_orm_tex", false)
+					elif orig_tex != null:
+						sm_tex.set_shader_parameter("use_roughness_tex", false)
+						sm_tex.set_shader_parameter("use_orm_tex", false)
+					if orig_em_tex != null:
+						sm_tex.set_shader_parameter("emission_tex", orig_em_tex)
+						sm_tex.set_shader_parameter("use_emission_tex", true)
+						if em_en <= 0.0:
+							sm_tex.set_shader_parameter("emission_color", Color.WHITE)
+							sm_tex.set_shader_parameter("emission_energy", 1.35)
+						elif em_col.r + em_col.g + em_col.b <= 0.001:
+							sm_tex.set_shader_parameter("emission_color", Color.WHITE)
 					sm_tex.set_meta("supports_outline", outline_flag)
 					if outline_flag and GameState.outline_enabled:
 						sm_tex.next_pass = get_outline_material()
@@ -926,15 +969,108 @@ static func _ensure_studio_rig_proxies(rig: Node3D, skel: Skeleton3D) -> Diction
 		"studio_sync_rests": sync_rests,
 	}
 
+static func _attach_spring_bone_simulator(rig: Node3D, skel: Skeleton3D) -> SpringBoneSimulator3D:
+	if skel == null:
+		return null
+	var existing: SpringBoneSimulator3D = skel.find_child("SpringBoneSimulator3D", false, false) as SpringBoneSimulator3D
+	if existing != null:
+		return existing
+	var sim := SpringBoneSimulator3D.new()
+	sim.name = "SpringBoneSimulator3D"
+	var root_bone := ""
+	var end_bone := ""
+	for pair in [
+		["CapeRoot", "CapeTip"],
+		["Cape", "CapeEnd"],
+		["Coat", "CoatEnd"],
+		["ChainRoot", "ChainTip"],
+		["Spine", "Head"],
+		["Torso", "Head"],
+	]:
+		if skel.find_bone(str(pair[0])) >= 0 and skel.find_bone(str(pair[1])) >= 0:
+			root_bone = str(pair[0])
+			end_bone = str(pair[1])
+			break
+	if not root_bone.is_empty() and not end_bone.is_empty():
+		sim.setting_count = 1
+		sim.set_root_bone_name(0, root_bone)
+		sim.set_end_bone_name(0, end_bone)
+		sim.set_extend_end_bone(0, true)
+		sim.set_end_bone_length(0, 0.18)
+		sim.set_stiffness(0, 0.85)
+		sim.set_drag(0, 0.45)
+		sim.set_gravity(0, 0.25)
+	sim.active = true
+	skel.add_child(sim)
+	if rig != null:
+		rig.set_meta("spring_bone_simulator", sim)
+	return sim
+
+static func _ensure_studio_bone_sockets(rig: Node3D, skel: Skeleton3D) -> Dictionary:
+	var result: Dictionary = {}
+	if skel == null:
+		return result
+	var socket_bone_specs: Array[Dictionary] = [
+		{"name": "Socket_Hand_R", "bones": ["RightHand", "Hand_R"], "pos": Vector3(0.02, -0.02, -0.06)},
+		{"name": "Socket_Hand_L", "bones": ["LeftHand", "Hand_L"], "pos": Vector3(-0.02, -0.02, -0.06)},
+		{"name": "Socket_Back", "bones": ["Spine", "Torso"], "pos": Vector3(0.0, 0.08, 0.20)},
+		{"name": "Socket_Hip_R", "bones": ["Hips", "Pelvis"], "pos": Vector3(0.22, 0.0, 0.02)},
+		{"name": "Socket_Hip_L", "bones": ["Hips", "Pelvis"], "pos": Vector3(-0.22, 0.0, 0.02)},
+	]
+	for spec: Dictionary in socket_bone_specs:
+		var sname: String = spec["name"] as String
+		var existing_sock: Node3D = rig.find_child(sname, true, false) as Node3D
+		if existing_sock != null:
+			result[sname] = existing_sock
+			continue
+		var matched_bone := ""
+		for cand in spec["bones"]:
+			if skel.find_bone(str(cand)) >= 0:
+				matched_bone = str(cand)
+				break
+		if not matched_bone.is_empty():
+			var ba := BoneAttachment3D.new()
+			ba.name = "BoneAttach_" + sname
+			ba.bone_name = matched_bone
+			skel.add_child(ba)
+			var marker := Marker3D.new()
+			marker.name = sname
+			marker.position = spec["pos"] as Vector3
+			ba.add_child(marker)
+			result[sname] = marker
+	# Also ensure Head and RightLowerArm BoneAttachment3D anchors for modular kits
+	for aux in [
+		{"key": "head", "name": "BoneAttach_Head", "bones": ["Head"]},
+		{"key": "r_fa", "name": "BoneAttach_RightForearm", "bones": ["RightLowerArm", "Forearm_R"]},
+		{"key": "l_fa", "name": "BoneAttach_LeftForearm", "bones": ["LeftLowerArm", "Forearm_L"]},
+	]:
+		var matched_aux := ""
+		for cand in aux["bones"]:
+			if skel.find_bone(str(cand)) >= 0:
+				matched_aux = str(cand)
+				break
+		if not matched_aux.is_empty():
+			var existing_ba: Node3D = skel.find_child(str(aux["name"]), false, false) as Node3D
+			if existing_ba == null:
+				var ba_aux := BoneAttachment3D.new()
+				ba_aux.name = str(aux["name"])
+				ba_aux.bone_name = matched_aux
+				skel.add_child(ba_aux)
+				existing_ba = ba_aux
+			result[str(aux["key"])] = existing_ba
+	return result
+
 static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
+	if bool(j.get("animation_driven_skeleton", false)):
+		return
 	if not j.has("studio_skeleton"):
 		return
 	var skel: Skeleton3D = j["studio_skeleton"] as Skeleton3D
 	if skel == null or not is_instance_valid(skel):
 		return
-	var sync_nodes: Array[Node3D] = j["studio_sync_nodes"]
-	var sync_bones: PackedInt32Array = j["studio_sync_bones"]
-	var sync_rests: Array[Quaternion] = j["studio_sync_rests"]
+	var sync_nodes: Array[Node3D] = j.get("studio_sync_nodes", [])
+	var sync_bones: PackedInt32Array = j.get("studio_sync_bones", PackedInt32Array())
+	var sync_rests: Array[Quaternion] = j.get("studio_sync_rests", [])
 	var count: int = mini(sync_nodes.size(), mini(sync_bones.size(), sync_rests.size()))
 	for i: int in range(count):
 		var joint_node: Node3D = sync_nodes[i]
@@ -1038,17 +1174,34 @@ static func prewarm_character(char_id: String, form_id: String = "") -> void:
 			if not sec_w.is_empty():
 				_load_packed(WEAPON_GLB_DIR + sec_w + ".glb")
 
-static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
+static func _apply_studio_pbr_2k_textures(
+	rig: Node3D,
+	studio_dir: String,
+	clean_id: String,
+	rim_col: Color = Color("#66ff9e"),
+	rim_str: float = 0.38,
+	out_mats: Array[ShaderMaterial] = [],
+	add_outline: bool = true
+) -> Array[ShaderMaterial]:
 	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")
 	var normal_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
 	var orm_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_orm.png")
-	PbrMaterialFactory.apply_studio_glb_pbr_overrides(
+	var outline_on: bool = add_outline and GameState != null and GameState.outline_enabled
+	var created: Array[ShaderMaterial] = PbrMaterialFactory.apply_studio_glb_pbr_overrides(
 		rig,
 		albedo_tex,
 		normal_tex,
 		orm_tex,
-		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		rim_col,
+		rim_str,
+		add_outline,
+		get_outline_material() if outline_on else null,
+		outline_on
 	)
+	for sm: ShaderMaterial in created:
+		out_mats.append(sm)
+	return created
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var clean_id: String = char_id.to_lower()
@@ -1101,16 +1254,26 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	var pbr_mats: Array[ShaderMaterial] = []
 	var studio_skel: Skeleton3D = _find_skeleton(rig)
+	var skinned_skel: Skeleton3D = rig.find_child("OriginalSkeleton", true, false) as Skeleton3D
+	if skinned_skel == null:
+		skinned_skel = studio_skel
 	var studio_proxy_data: Dictionary = {}
-	if is_studio_3d or (studio_skel != null and _is_missing_legacy_joints(rig)):
+	var studio_bone_anchors: Dictionary = {}
+	if is_studio_3d and studio_skel != null:
+		studio_bone_anchors = _ensure_studio_bone_sockets(rig, skinned_skel)
+		_attach_spring_bone_simulator(rig, skinned_skel)
+		rig.set_meta("studio_skeleton", studio_skel)
+		rig.set_meta("animation_driven_skeleton", true)
+	elif studio_skel != null and _is_missing_legacy_joints(rig):
 		studio_proxy_data = _ensure_studio_rig_proxies(rig, studio_skel)
 	if is_studio_3d:
 		_ensure_standard_sockets(rig)
-		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id)
+		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id, rim_col, 0.38, pbr_mats, true)
 		rig.set_meta("studio_3d_source", true)
 		rig.set_meta("studio_3d_path", studio_glb_path)
 	else:
 		rig.set_meta("studio_3d_source", false)
+		rig.set_meta("animation_driven_skeleton", false)
 		_upgrade_materials(rig, rim_col, 0.38, pbr_mats, true)
 	attach_character_weapons(rig, char_id, form_id, pbr_mats)
 	if not is_studio_3d:
@@ -1180,11 +1343,11 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var joints := {
 		"body": rig.find_child("BodyPivot", true, false) as Node3D,
 		"torso": studio_proxies.get("torso", null) as Node3D,
-		"head": rig.find_child("HeadPivot", true, false) as Node3D,
+		"head": studio_bone_anchors.get("head", rig.find_child("HeadPivot", true, false)) as Node3D,
 		"l_arm": rig.find_child("LeftArm", true, false) as Node3D,
 		"r_arm": rig.find_child("RightArm", true, false) as Node3D,
-		"l_fa": rig.find_child("LeftForearm", true, false) as Node3D,
-		"r_fa": rig.find_child("RightForearm", true, false) as Node3D,
+		"l_fa": studio_bone_anchors.get("l_fa", rig.find_child("LeftForearm", true, false)) as Node3D,
+		"r_fa": studio_bone_anchors.get("r_fa", rig.find_child("RightForearm", true, false)) as Node3D,
 		"l_hand": studio_proxies.get("l_hand", null) as Node3D,
 		"r_hand": studio_proxies.get("r_hand", null) as Node3D,
 		"l_leg": rig.find_child("LeftLeg", true, false) as Node3D,
@@ -1193,6 +1356,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		"r_shin": rig.find_child("RightShin", true, false) as Node3D,
 		"cape": rig.find_child("CapePivot", true, false) as Node3D,
 		"float_r": rig.find_child("FloatingSocket_R", true, false) as Node3D,
+		"animation_driven_skeleton": bool(rig.get_meta("animation_driven_skeleton", false)),
 		"w_sock_r": w_sock_r,
 		"w_sock_l": w_sock_l,
 		"brow_l": brow_l,
@@ -1601,7 +1765,10 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 			if sm_shirt != null:
 				sm_shirt.roughness = 0.88
 
+	var prof := GameDatabase.get_fighter_profile("nastysean")
+	var rim_col: Color = prof.get("accent_color", Color("#66ff9e"))
 	var pbr_mats: Array[ShaderMaterial] = []
+	_upgrade_materials(model_root, rim_col, 0.38, pbr_mats, true)
 	attach_character_weapons(rig, "nastysean", form_id, pbr_mats)
 	_ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, "nastysean", form_id, pbr_mats)
@@ -1981,6 +2148,53 @@ static func _blend_vec3(node: Node3D, target: Vector3, w: float) -> void:
 			lerp_angle(node.rotation.z, target.z, w)
 		)
 
+static func _animate_studio_rig_extras(
+	rig: Node3D,
+	j: Dictionary,
+	state: String,
+	time_sec: float,
+	idle_style: String,
+	move_progress: float,
+	delta: float
+) -> void:
+	var float_r: Node3D = j.get("float_r")
+	if float_r:
+		var fb: Vector3 = j.get("float_r_base", Vector3(0.48, 0.28, -0.24))
+		float_r.position = fb + Vector3(0.0, sin(time_sec * 3.1) * 0.075, cos(time_sec * 2.0) * 0.03)
+		float_r.rotation.y = sin(time_sec * 1.4) * 0.22
+	var float_halo: Node3D = j.get("float_halo")
+	if float_halo:
+		float_halo.rotation.y = time_sec * (2.6 if state == "run" else 1.4)
+		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if state == "run" or state == "dash_step" else 0.0)
+		float_halo.scale = Vector3(hscale, 1.0, hscale)
+		float_halo.position.y = 0.08 + sin(time_sec * 2.8) * 0.03
+	var is_floater: bool = str(rig.get_meta("char_id", "")) == "manuelito"
+	var body: Node3D = j.get("body")
+	if is_floater and body != null:
+		var base_y := float(j.get("base_y", 0.0))
+		var hover := sin(time_sec * 4.2) * 0.06
+		var target_y := base_y + (0.30 + hover if state == "run" or state == "dash_step" else (0.0 if state == "ko" or state == "grounded" else 0.24 + hover * 0.5))
+		if delta <= 0.0:
+			body.position.y = target_y
+		else:
+			body.position.y = lerpf(body.position.y, target_y, clampf(delta * 16.0, 0.0, 1.0))
+	var p := clampf(move_progress, 0.0, 1.0)
+	var ph := _attack_phase(p)
+	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, ph.x, ph.y, delta)
+	# Drive AnimationTree deterministically when delta <= 0 (immediate pose snapshot) or outside scene tree
+	var tree: AnimationTree = rig.get_meta("anim_tree") as AnimationTree if rig.has_meta("anim_tree") else null
+	if tree != null and is_instance_valid(tree) and tree.active:
+		if delta <= 0.0:
+			tree.advance(0.30)
+			var anim_skel: Skeleton3D = rig.find_child("GeneralSkeleton", true, false) as Skeleton3D
+			if anim_skel != null:
+				anim_skel.force_update_all_bone_transforms()
+				for ch in anim_skel.get_children():
+					if ch is BoneAttachment3D:
+						(ch as BoneAttachment3D).on_skeleton_update()
+		elif not rig.is_inside_tree():
+			tree.advance(delta)
+
 static func animate_rig(
 	rig: Node3D,
 	state: String,
@@ -1995,6 +2209,9 @@ static func animate_rig(
 	CharacterRigProfile.travel_state(rig, state)
 	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
+	if bool(rig.get_meta("animation_driven_skeleton", false)):
+		_animate_studio_rig_extras(rig, j, state, time_sec, idle_style, move_progress, delta)
+		return
 	var body: Node3D = j.get("body")
 	if body == null:
 		return
@@ -2631,7 +2848,7 @@ static func animate_rig(
 		wheat.rotation.z = sin(time_sec * wheat_freq) * 0.08
 
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, wind, hit, delta)
-	if rig.has_meta("studio_skeleton"):
+	if rig.has_meta("studio_skeleton") and not bool(rig.get_meta("animation_driven_skeleton", false)):
 		_sync_studio_skeleton_from_proxy(j)
 
 static func _animate_dynamic_weapons(

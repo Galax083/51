@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://qxlbumhy0dac"
-path="res://.godot/imported/card_manuelito.jpg-ec1ec420562b32cc4b0c79d248bdeec7.ctex"
+uid="uid://bpiqmreyyudfr"
+path="res://.godot/imported/portrait_dazz.jpg-c1877978bc3f813f2509c366a20afbee.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/card_manuelito.jpg"
-dest_files=["res://.godot/imported/card_manuelito.jpg-ec1ec420562b32cc4b0c79d248bdeec7.ctex"]
+source_file="res://assets/ui/portrait_dazz.jpg"
+dest_files=["res://.godot/imported/portrait_dazz.jpg-c1877978bc3f813f2509c366a20afbee.ctex"]
 
 [params]
 
