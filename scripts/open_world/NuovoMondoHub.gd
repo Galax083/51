@@ -54,7 +54,6 @@ func _ready() -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
-	UiThemeFactory.refresh_node_typography(self)
 	UiThemeFactory.refresh_node_high_contrast(self)
 	_refresh_all_beacon_visuals()
 

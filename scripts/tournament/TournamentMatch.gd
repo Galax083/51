@@ -159,43 +159,13 @@ var _char_select_btn: Button
 var _stage_select_btn: Button
 var _end_return_btn: Button
 var _end_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
-var _pause_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
-var _pause_layer: CanvasLayer = null
-var _pause_root: _PauseInputBridge = null
-var _pause_panel: PanelContainer = null
-var _pause_resume_btn: Button = null
-var _pause_movelist_btn: Button = null
-var _pause_restart_btn: Button = null
-var _pause_toggle_training_btn: Button = null
-var _pause_exit_btn: Button = null
-var _pause_exit_confirm_box: VBoxContainer = null
-var _pause_exit_prompt_lbl: Label = null
-var _pause_confirm_exit_btn: Button = null
-var _pause_cancel_exit_btn: Button = null
-var _pause_setting_checks: Dictionary = {}
-var _pause_input_preset_chk: CheckButton = null
+var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _training_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _movelist_opened_from_pause: bool = false
-
-class _PauseInputBridge extends Control:
-	var _match_owner: Node = null
-
-	func _init(owner_node: Node) -> void:
-		_match_owner = owner_node
-		name = "MatchPauseRoot"
-		process_mode = Node.PROCESS_MODE_WHEN_PAUSED
-		set_anchors_preset(Control.PRESET_FULL_RECT)
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		visible = false
-
-	func _input(event: InputEvent) -> void:
-		if _match_owner != null and is_instance_valid(_match_owner):
-			_match_owner.call("_handle_paused_input", event)
-
-	func _unhandled_input(event: InputEvent) -> void:
-		if _match_owner != null and is_instance_valid(_match_owner):
-			_match_owner.call("_handle_paused_unhandled_input", event)
 var _p2_is_local: bool = false
 var _match_mode: String = "match"
+var _pause_layer: CanvasLayer = null
+var _pause_modal: ArenaPauseModal = null
 var _reconnect_layer: CanvasLayer = null
 var _reconnect_modal: GamepadReconnectModal = null
 var _p1_using_gamepad: bool = false
@@ -267,7 +237,7 @@ func _exit_tree() -> void:
 	_cancel_pause_hold()
 	if _pause_overlay != null and is_instance_valid(_pause_overlay):
 		_pause_overlay.close_immediate(false)
-	_pause_focus_scope.close(false)
+	_training_focus_scope.close(false)
 	_end_focus_scope.close(false)
 	_movelist_paused = false
 	_movelist_opened_from_pause = false
@@ -302,6 +272,19 @@ func _exit_tree() -> void:
 		InputManager.clear_all_player_devices()
 		if InputManager.joypad_slots_changed.is_connected(_on_joypad_slots_changed):
 			InputManager.joypad_slots_changed.disconnect(_on_joypad_slots_changed)
+	_end_focus_scope.close(false)
+	_movelist_focus_scope.close(false)
+	_training_focus_scope.close(false)
+	if _pause_modal != null and is_instance_valid(_pause_modal):
+		_pause_modal.close_modal()
+		if _pause_modal.resume_requested.is_connected(_on_pause_resume_requested):
+			_pause_modal.resume_requested.disconnect(_on_pause_resume_requested)
+		if _pause_modal.mode_action_requested.is_connected(_on_pause_mode_action_requested):
+			_pause_modal.mode_action_requested.disconnect(_on_pause_mode_action_requested)
+		if _pause_modal.training_panel_requested.is_connected(_on_pause_training_panel_requested):
+			_pause_modal.training_panel_requested.disconnect(_on_pause_training_panel_requested)
+		if _pause_modal.return_to_hub_requested.is_connected(_on_pause_return_to_hub_requested):
+			_pause_modal.return_to_hub_requested.disconnect(_on_pause_return_to_hub_requested)
 	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
 		_reconnect_modal.close_modal()
 		if _reconnect_modal.pad_assigned.is_connected(_on_reconnect_pad_assigned):
@@ -604,9 +587,17 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	if _hud_root and is_instance_valid(_hud_root):
+		UiThemeFactory.apply_shared_theme(_hud_root)
+	if _movelist_overlay and is_instance_valid(_movelist_overlay):
+		UiThemeFactory.apply_shared_theme(_movelist_overlay)
+	if _p_card and is_instance_valid(_p_card):
+		UiThemeFactory.apply_panel_style(_p_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	if _e_card and is_instance_valid(_e_card):
+		UiThemeFactory.apply_panel_style(_e_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
 	UiThemeFactory.refresh_node_typography(self)
-	if _pause_panel and is_instance_valid(_pause_panel):
-		_apply_pause_button_styles()
+	if _pause_modal != null and is_instance_valid(_pause_modal):
+		_pause_modal.refresh_theme_and_settings()
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_hud(arena_id: String) -> void:
@@ -629,48 +620,42 @@ func _build_hud(arena_id: String) -> void:
 
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiThemeFactory.apply_shared_theme(root)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(root)
 	_hud_root = root
 
 	# Responsive MarginContainer wrapper (zero clipping/duplication on Player 2)
-	var safe_margin := MarginContainer.new()
+	var safe_margin := UiThemeFactory.make_margin(18, 12, 18, 12)
 	safe_margin.name = "HudSafeMargin"
 	safe_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	safe_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	safe_margin.add_theme_constant_override("margin_left", 18)
-	safe_margin.add_theme_constant_override("margin_right", 18)
-	safe_margin.add_theme_constant_override("margin_top", 12)
-	safe_margin.add_theme_constant_override("margin_bottom", 12)
 	root.add_child(safe_margin)
 
-	var hud_vbox := VBoxContainer.new()
+	var hud_vbox := UiThemeFactory.make_vbox(8)
 	hud_vbox.name = "HudRootLayout"
 	hud_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	safe_margin.add_child(hud_vbox)
 
 	# Top row: P1 Card | Center Island | P2 Card
-	var top := HBoxContainer.new()
+	var top := UiThemeFactory.make_hbox(12)
 	top.name = "TopHudBar"
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_constant_override("separation", 12)
 	hud_vbox.add_child(top)
 
 	# --- P1 DARK GLASS CARD ---
-	_p_card = PanelContainer.new()
+	_p_card = UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	_p_card.name = "P1HudCard"
 	_p_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_p_card.size_flags_stretch_ratio = 1.0
 	_p_card.custom_minimum_size = Vector2(280, 0)
 	_p_card.clip_contents = false
 	_p_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_p_card.theme_type_variation = &"DarkGlassPanel"
 	UiThemeFactory.attach_glass_blur_backdrop(_p_card, Color(0.032, 0.048, 0.068, 0.70), 2.4)
 	top.add_child(_p_card)
 
-	var p_row := HBoxContainer.new()
+	var p_row := UiThemeFactory.make_hbox(10)
 	p_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p_row.add_theme_constant_override("separation", 10)
 	_p_card.add_child(p_row)
 
 	_p_portrait_slot = Control.new()
@@ -679,24 +664,18 @@ func _build_hud(arena_id: String) -> void:
 	_p_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p_row.add_child(_p_portrait_slot)
 
-	var p_col := VBoxContainer.new()
+	var p_col := UiThemeFactory.make_vbox(4)
 	p_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p_col.add_theme_constant_override("separation", 4)
 	p_row.add_child(p_col)
 
-	var p_head_row := HBoxContainer.new()
+	var p_head_row := UiThemeFactory.make_hbox(8)
 	p_head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p_col.add_child(p_head_row)
-	_p_info_lbl = Label.new()
+	_p_info_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_p_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_p_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_p_info_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	p_head_row.add_child(_p_info_lbl)
-	_p_hp_lbl = Label.new()
-	_p_hp_lbl.text = "1000 / 1000 HP"
-	_p_hp_lbl.theme_type_variation = &"AccentLabel"
-	UiThemeFactory.apply_caption(_p_hp_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_p_hp_lbl = UiThemeFactory.make_label("1000 / 1000 HP", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	p_head_row.add_child(_p_hp_lbl)
 
 	_p_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_ACCENT, Vector2(0, 18))
@@ -710,14 +689,10 @@ func _build_hud(arena_id: String) -> void:
 	_p_guard_bar.ratio = 1.0
 	p_col.add_child(_p_guard_bar)
 
-	var p_sp_row := HBoxContainer.new()
+	var p_sp_row := UiThemeFactory.make_hbox(6)
 	p_sp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p_sp_row.add_theme_constant_override("separation", 6)
 	p_col.add_child(p_sp_row)
-	var sp_tag := Label.new()
-	sp_tag.text = "SP"
-	sp_tag.theme_type_variation = &"CyanLabel"
-	UiThemeFactory.apply_caption(sp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var sp_tag := UiThemeFactory.make_label("SP", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	p_sp_row.add_child(sp_tag)
 	_p_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(64, 12))
 	_p_sp_bar.name = "P1SpBar"
@@ -726,21 +701,14 @@ func _build_hud(arena_id: String) -> void:
 	_p_sp_bar.threshold_ratios = PackedFloat32Array([0.25, 0.30, 0.35])
 	_p_sp_bar.ratio = 0.0
 	p_sp_row.add_child(_p_sp_bar)
-	_p_sp_val_lbl = Label.new()
+	_p_sp_val_lbl = UiThemeFactory.make_label("0/100", "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	_p_sp_val_lbl.name = "P1SpValueLabel"
-	_p_sp_val_lbl.text = "0/100"
-	_p_sp_val_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_caption(_p_sp_val_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	p_sp_row.add_child(_p_sp_val_lbl)
 
-	var p_jp_row := HBoxContainer.new()
+	var p_jp_row := UiThemeFactory.make_hbox(6)
 	p_jp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p_jp_row.add_theme_constant_override("separation", 6)
 	p_col.add_child(p_jp_row)
-	var jp_tag := Label.new()
-	jp_tag.text = "JP"
-	jp_tag.theme_type_variation = &"WarnLabel"
-	UiThemeFactory.apply_caption(jp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var jp_tag := UiThemeFactory.make_label("JP", "caption", UiThemeFactory.COL_WARN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	p_jp_row.add_child(jp_tag)
 	_p_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(64, 12))
 	_p_jp_bar.name = "P1JpBar"
@@ -748,11 +716,8 @@ func _build_hud(arena_id: String) -> void:
 	_p_jp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_p_jp_bar.ratio = 0.0
 	p_jp_row.add_child(_p_jp_bar)
-	_p_jp_val_lbl = Label.new()
+	_p_jp_val_lbl = UiThemeFactory.make_label("0/100", "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	_p_jp_val_lbl.name = "P1JpValueLabel"
-	_p_jp_val_lbl.text = "0/100"
-	_p_jp_val_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_caption(_p_jp_val_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	p_jp_row.add_child(_p_jp_val_lbl)
 	_p_jl_ready_pill = UiThemeFactory.make_status_pill("JANKIE PRONTO!", UiThemeFactory.COL_WARN)
 	_p_jl_ready_pill.name = "P1JankieReadyPill"
@@ -760,98 +725,82 @@ func _build_hud(arena_id: String) -> void:
 		(_p_jl_ready_pill.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
 	_p_jl_ready_pill.visible = false
 	p_jp_row.add_child(_p_jl_ready_pill)
-	_p_sub_lbl = Label.new()
+	_p_sub_lbl = UiThemeFactory.make_label("L1 PRONTA", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	_p_sub_lbl.name = "P1SubStatusLabel"
-	_p_sub_lbl.theme_type_variation = &"AccentLabel"
-	UiThemeFactory.apply_caption(_p_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	p_jp_row.add_child(_p_sub_lbl)
 
-	_p_deny_lbl = Label.new()
+	_p_deny_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_p_deny_lbl.name = "P1DenyCalloutLabel"
 	_p_deny_lbl.visible = false
-	_p_deny_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_p_deny_lbl.theme_type_variation = &"DangerLabel"
-	UiThemeFactory.apply_caption(_p_deny_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	p_col.add_child(_p_deny_lbl)
 
-	_p_status_flow = HFlowContainer.new()
+	_p_status_flow = UiThemeFactory.make_hflow(6, 4)
 	_p_status_flow.name = "P1StatusPills"
 	_p_status_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_p_status_flow.add_theme_constant_override("h_separation", 6)
-	_p_status_flow.add_theme_constant_override("v_separation", 4)
 	p_col.add_child(_p_status_flow)
 
 	# --- CENTER MATCH ISLAND ---
-	var mid_panel := PanelContainer.new()
+	var mid_panel := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.025, 0.036, 0.052, 0.90), 1)
+	)
 	mid_panel.name = "CenterMatchIsland"
 	mid_panel.custom_minimum_size = Vector2(142, 0)
 	mid_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mid_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid_panel.theme_type_variation = &"DarkGlassPanel"
 	UiThemeFactory.attach_glass_blur_backdrop(mid_panel, Color(0.02, 0.03, 0.045, 0.78), 2.8)
 	top.add_child(mid_panel)
-	var mid_col := VBoxContainer.new()
+	var mid_col := UiThemeFactory.make_vbox(1)
 	mid_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid_col.add_theme_constant_override("separation", 1)
 	mid_panel.add_child(mid_col)
-	_round_pill_lbl = Label.new()
-	_round_pill_lbl.text = "TRAINING 04" if _is_training else ("ROUND 1 • BO%d" % _best_of)
+	_round_pill_lbl = UiThemeFactory.make_label(
+		"TRAINING 04" if _is_training else ("ROUND 1 • BO%d" % _best_of),
+		"caption",
+		UiThemeFactory.COL_CYAN if _is_training else UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	_round_pill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_round_pill_lbl.theme_type_variation = &"CyanLabel" if _is_training else &"AccentLabel"
-	UiThemeFactory.apply_caption(_round_pill_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	mid_col.add_child(_round_pill_lbl)
 	_timer_lbl = Label.new()
 	_timer_lbl.text = "∞" if _is_training else "99"
 	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiThemeFactory.style_outlined_label(_timer_lbl, 34, Color.WHITE, 4, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	mid_col.add_child(_timer_lbl)
-	_cam_mode_lbl = Label.new()
+	_cam_mode_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	_cam_mode_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cam_mode_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_caption(_cam_mode_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	mid_col.add_child(_cam_mode_lbl)
-	_device_pill_lbl = Label.new()
+	_device_pill_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	_device_pill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_device_pill_lbl.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(_device_pill_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	mid_col.add_child(_device_pill_lbl)
 
 	# --- P2 DARK GLASS CARD (mirrored, zero clipping) ---
-	_e_card = PanelContainer.new()
+	_e_card = UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
 	_e_card.name = "P2HudCard"
 	_e_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_e_card.size_flags_stretch_ratio = 1.0
 	_e_card.custom_minimum_size = Vector2(280, 0)
 	_e_card.clip_contents = false
 	_e_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_e_card.theme_type_variation = &"DangerPanel"
 	UiThemeFactory.attach_glass_blur_backdrop(_e_card, Color(0.050, 0.032, 0.044, 0.70), 2.4)
 	top.add_child(_e_card)
 
-	var e_row := HBoxContainer.new()
+	var e_row := UiThemeFactory.make_hbox(10)
 	e_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	e_row.add_theme_constant_override("separation", 10)
 	_e_card.add_child(e_row)
 
-	var e_col := VBoxContainer.new()
+	var e_col := UiThemeFactory.make_vbox(4)
 	e_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	e_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	e_col.add_theme_constant_override("separation", 4)
 	e_row.add_child(e_col)
 
-	var e_head_row := HBoxContainer.new()
+	var e_head_row := UiThemeFactory.make_hbox(8)
 	e_head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	e_col.add_child(e_head_row)
-	_e_hp_lbl = Label.new()
-	_e_hp_lbl.text = "1000 / 1000 HP"
-	_e_hp_lbl.theme_type_variation = &"DangerLabel"
-	UiThemeFactory.apply_caption(_e_hp_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_e_hp_lbl = UiThemeFactory.make_label("1000 / 1000 HP", "caption", UiThemeFactory.COL_DANGER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	e_head_row.add_child(_e_hp_lbl)
-	_e_info_lbl = Label.new()
+	_e_info_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_e_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_e_info_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_e_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_e_info_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	e_head_row.add_child(_e_info_lbl)
 
 	_e_hp_bar = UiThemeFactory.SegmentedBar.new(20, UiThemeFactory.COL_DANGER, Vector2(0, 18))
@@ -865,16 +814,12 @@ func _build_hud(arena_id: String) -> void:
 	_e_guard_bar.ratio = 1.0
 	e_col.add_child(_e_guard_bar)
 
-	var e_sp_row := HBoxContainer.new()
+	var e_sp_row := UiThemeFactory.make_hbox(6)
 	e_sp_row.alignment = BoxContainer.ALIGNMENT_END
 	e_sp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	e_sp_row.add_theme_constant_override("separation", 6)
 	e_col.add_child(e_sp_row)
-	_e_sp_val_lbl = Label.new()
+	_e_sp_val_lbl = UiThemeFactory.make_label("0/100", "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	_e_sp_val_lbl.name = "P2SpValueLabel"
-	_e_sp_val_lbl.text = "0/100"
-	_e_sp_val_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_caption(_e_sp_val_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	e_sp_row.add_child(_e_sp_val_lbl)
 	_e_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(64, 12))
 	_e_sp_bar.name = "P2SpBar"
@@ -883,21 +828,15 @@ func _build_hud(arena_id: String) -> void:
 	_e_sp_bar.threshold_ratios = PackedFloat32Array([0.25, 0.30, 0.35])
 	_e_sp_bar.ratio = 0.0
 	e_sp_row.add_child(_e_sp_bar)
-	var esp_tag := Label.new()
-	esp_tag.text = "SP"
-	esp_tag.theme_type_variation = &"CyanLabel"
-	UiThemeFactory.apply_caption(esp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var esp_tag := UiThemeFactory.make_label("SP", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	e_sp_row.add_child(esp_tag)
 
-	var e_jp_row := HBoxContainer.new()
+	var e_jp_row := UiThemeFactory.make_hbox(6)
 	e_jp_row.alignment = BoxContainer.ALIGNMENT_END
 	e_jp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	e_jp_row.add_theme_constant_override("separation", 6)
 	e_col.add_child(e_jp_row)
-	_e_sub_lbl = Label.new()
+	_e_sub_lbl = UiThemeFactory.make_label("L1 PRONTA", "caption", UiThemeFactory.COL_DANGER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	_e_sub_lbl.name = "P2SubStatusLabel"
-	_e_sub_lbl.theme_type_variation = &"DangerLabel"
-	UiThemeFactory.apply_caption(_e_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	e_jp_row.add_child(_e_sub_lbl)
 	_refresh_substitution_labels()
 	_e_jl_ready_pill = UiThemeFactory.make_status_pill("JANKIE PRONTO!", UiThemeFactory.COL_WARN)
@@ -906,11 +845,8 @@ func _build_hud(arena_id: String) -> void:
 		(_e_jl_ready_pill.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
 	_e_jl_ready_pill.visible = false
 	e_jp_row.add_child(_e_jl_ready_pill)
-	_e_jp_val_lbl = Label.new()
+	_e_jp_val_lbl = UiThemeFactory.make_label("0/100", "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	_e_jp_val_lbl.name = "P2JpValueLabel"
-	_e_jp_val_lbl.text = "0/100"
-	_e_jp_val_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_caption(_e_jp_val_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	e_jp_row.add_child(_e_jp_val_lbl)
 	_e_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(64, 12))
 	_e_jp_bar.name = "P2JpBar"
@@ -918,27 +854,19 @@ func _build_hud(arena_id: String) -> void:
 	_e_jp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_e_jp_bar.ratio = 0.0
 	e_jp_row.add_child(_e_jp_bar)
-	var ejp_tag := Label.new()
-	ejp_tag.text = "JP"
-	ejp_tag.theme_type_variation = &"WarnLabel"
-	UiThemeFactory.apply_caption(ejp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var ejp_tag := UiThemeFactory.make_label("JP", "caption", UiThemeFactory.COL_WARN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	e_jp_row.add_child(ejp_tag)
 
-	_e_deny_lbl = Label.new()
+	_e_deny_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_e_deny_lbl.name = "P2DenyCalloutLabel"
 	_e_deny_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_e_deny_lbl.visible = false
-	_e_deny_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_e_deny_lbl.theme_type_variation = &"DangerLabel"
-	UiThemeFactory.apply_caption(_e_deny_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	e_col.add_child(_e_deny_lbl)
 
-	_e_status_flow = HFlowContainer.new()
+	_e_status_flow = UiThemeFactory.make_hflow(6, 4)
 	_e_status_flow.name = "P2StatusPills"
 	_e_status_flow.alignment = FlowContainer.ALIGNMENT_END
 	_e_status_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_e_status_flow.add_theme_constant_override("h_separation", 6)
-	_e_status_flow.add_theme_constant_override("v_separation", 4)
 	e_col.add_child(_e_status_flow)
 
 	_e_portrait_slot = Control.new()
@@ -953,9 +881,8 @@ func _build_hud(arena_id: String) -> void:
 	mid_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hud_vbox.add_child(mid_row)
 
-	var left_col := VBoxContainer.new()
+	var left_col := UiThemeFactory.make_vbox(4)
 	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_col.add_theme_constant_override("separation", 4)
 	mid_row.add_child(left_col)
 
 	_p_move_lbl = Label.new()
@@ -966,21 +893,20 @@ func _build_hud(arena_id: String) -> void:
 	UiThemeFactory.style_outlined_label(_p_chain_lbl, 13, UiThemeFactory.COL_ACCENT, 4)
 	left_col.add_child(_p_chain_lbl)
 
-	_combo_panel = PanelContainer.new()
+	_combo_panel = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN, Color(0.06, 0.045, 0.025, 0.84), 1)
+	)
 	_combo_panel.name = "ComboDamagePanel"
 	_combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combo_panel.visible = false
-	_combo_panel.theme_type_variation = &"WarnPanel"
 	left_col.add_child(_combo_panel)
-	var combo_vb := VBoxContainer.new()
+	var combo_vb := UiThemeFactory.make_vbox(1)
 	combo_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	combo_vb.add_theme_constant_override("separation", 1)
 	_combo_panel.add_child(combo_vb)
 	_combo_lbl = Label.new()
 	UiThemeFactory.style_combo_label(_combo_lbl, 26, UiThemeFactory.COL_WARN)
 	combo_vb.add_child(_combo_lbl)
-	_combo_dmg_lbl = Label.new()
-	UiThemeFactory.apply_label(_combo_dmg_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_combo_dmg_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	combo_vb.add_child(_combo_dmg_lbl)
 
 	if _is_training:
@@ -1000,10 +926,9 @@ func _build_hud(arena_id: String) -> void:
 	if _is_training:
 		_build_training_checklist_panel(mid_row)
 	elif _p2_is_local:
-		var right_col := VBoxContainer.new()
+		var right_col := UiThemeFactory.make_vbox(4)
 		right_col.name = "P2RightColumn"
 		right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		right_col.add_theme_constant_override("separation", 4)
 		mid_row.add_child(right_col)
 
 		_e_move_lbl = Label.new()
@@ -1016,49 +941,46 @@ func _build_hud(arena_id: String) -> void:
 		UiThemeFactory.style_outlined_label(_e_chain_lbl, 13, UiThemeFactory.COL_DANGER, 4)
 		right_col.add_child(_e_chain_lbl)
 
-		_e_combo_panel = PanelContainer.new()
+		_e_combo_panel = UiThemeFactory.make_styled_panel(
+			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER, Color(0.06, 0.025, 0.035, 0.84), 1)
+		)
 		_e_combo_panel.name = "P2ComboDamagePanel"
 		_e_combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_e_combo_panel.visible = false
-		_e_combo_panel.theme_type_variation = &"DangerPanel"
 		right_col.add_child(_e_combo_panel)
-		var e_combo_vb := VBoxContainer.new()
+		var e_combo_vb := UiThemeFactory.make_vbox(1)
 		e_combo_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		e_combo_vb.add_theme_constant_override("separation", 1)
 		_e_combo_panel.add_child(e_combo_vb)
 		_e_combo_lbl = Label.new()
 		_e_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		UiThemeFactory.style_combo_label(_e_combo_lbl, 26, UiThemeFactory.COL_DANGER)
 		e_combo_vb.add_child(_e_combo_lbl)
-		_e_combo_dmg_lbl = Label.new()
+		_e_combo_dmg_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 		_e_combo_dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		UiThemeFactory.apply_label(_e_combo_dmg_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		e_combo_vb.add_child(_e_combo_dmg_lbl)
 
 	# --- BOTTOM CONTROLS DOCK (Responsive, zero ellipsis truncation) ---
 	var arena_info := GameDatabase.get_arena(arena_id)
 	_arena_name_cached = str(arena_info.get("name", "ARENA"))
-	var dock_panel := PanelContainer.new()
+	var dock_panel := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dynamic_island_style(Color(1.0, 1.0, 1.0, 0.18), 24, 14, 6)
+	)
 	dock_panel.name = "ControlsDockPanel"
 	dock_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock_panel.theme_type_variation = &"DynamicIslandPanel"
 	hud_vbox.add_child(dock_panel)
 
-	var dock_row := HBoxContainer.new()
+	var dock_row := UiThemeFactory.make_hbox(10)
 	dock_row.name = "ControlsDockRow"
 	dock_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock_row.add_theme_constant_override("separation", 10)
 	dock_panel.add_child(dock_row)
 
-	_controls_flow = HFlowContainer.new()
+	_controls_flow = UiThemeFactory.make_hflow(8, 4)
 	_controls_flow.name = "ControlsBindingsFlow"
 	_controls_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_controls_flow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_controls_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_controls_flow.add_theme_constant_override("h_separation", 8)
-	_controls_flow.add_theme_constant_override("v_separation", 4)
 	dock_row.add_child(_controls_flow)
 
 	_movelist_hint_chip = UiThemeFactory.make_status_pill("Mosse", UiThemeFactory.COL_ACCENT)
@@ -1124,7 +1046,9 @@ func _build_hud(arena_id: String) -> void:
 	_movelist_p2_btn = _movelist_overlay.tab_p2_btn
 
 	# --- END MATCH SUMMARY & INSTANT REMATCH ---
-	_end_panel = PanelContainer.new()
+	_end_panel = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2)
+	)
 	_end_panel.name = "MatchEndPanel"
 	_end_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_end_panel.offset_left = -280
@@ -1134,24 +1058,17 @@ func _build_hud(arena_id: String) -> void:
 	_end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_end_panel.custom_minimum_size = Vector2(560, 0)
-	_end_panel.theme_type_variation = &"DarkGlassPanel"
 	_end_panel.visible = false
 	root.add_child(_end_panel)
 
-	var evb := VBoxContainer.new()
-	evb.add_theme_constant_override("separation", 10)
+	var evb := UiThemeFactory.make_vbox(10)
 	_end_panel.add_child(evb)
-	_end_title = Label.new()
+	_end_title = UiThemeFactory.make_label("", "title", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_end_title.theme_type_variation = &"TitleLabel"
 	UiThemeFactory.apply_font_size(_end_title, 26, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	evb.add_child(_end_title)
-	_end_summary_lbl = Label.new()
+	_end_summary_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_end_summary_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_end_summary_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_label(_end_summary_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	evb.add_child(_end_summary_lbl)
 	_rematch_btn = Button.new()
 	_rematch_btn.name = "InstantRematchButton"
@@ -1234,21 +1151,23 @@ func _rebuild_portraits() -> void:
 		_e_portrait_slot.add_child(_e_portrait_badge)
 
 func _build_training_controls(parent: Control) -> void:
-	_training_panel = PanelContainer.new()
+	_training_panel = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.025, 0.045, 0.038, 0.88), 1)
+	)
 	_training_panel.name = "TrainingControlPanel"
 	_training_panel.custom_minimum_size = Vector2(256, 0)
-	_training_panel.theme_type_variation = &"DarkGlassPanel"
 	parent.add_child(_training_panel)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 5)
+	var vb := UiThemeFactory.make_vbox(5)
 	_training_panel.add_child(vb)
 
-	_training_panel_hdr = Label.new()
-	_training_panel_hdr.text = InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}")
-	_training_panel_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_training_panel_hdr.theme_type_variation = &"AccentLabel"
-	UiThemeFactory.apply_caption(_training_panel_hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_training_panel_hdr = UiThemeFactory.make_label(
+		InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}"),
+		"caption",
+		UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		true
+	)
 	vb.add_child(_training_panel_hdr)
 
 	var p_opt := OptionButton.new()
@@ -1264,6 +1183,7 @@ func _build_training_controls(parent: Control) -> void:
 		swap_training_fighter(false, GameDatabase.ROSTER_ORDER[idx])
 	)
 	vb.add_child(p_opt)
+	_training_first_focus = p_opt
 
 	var d_opt := OptionButton.new()
 	d_opt.name = "TrainingDummySelect"
@@ -1445,25 +1365,21 @@ func _build_training_controls(parent: Control) -> void:
 	_refresh_training_panel_buttons()
 
 func _build_training_checklist_panel(parent: Control) -> void:
-	_training_checklist_panel = PanelContainer.new()
+	_training_checklist_panel = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.032, 0.048, 0.072, 0.84), 1)
+	)
 	_training_checklist_panel.name = "TrainingChecklistPanel"
 	_training_checklist_panel.custom_minimum_size = Vector2(276, 0)
 	_training_checklist_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_training_checklist_panel.theme_type_variation = &"DarkGlassPanel"
 	parent.add_child(_training_checklist_panel)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 5)
+	var vb := UiThemeFactory.make_vbox(5)
 	_training_checklist_panel.add_child(vb)
 
 	var hdr_row := HBoxContainer.new()
 	vb.add_child(hdr_row)
-	_training_checklist_hdr = Label.new()
+	_training_checklist_hdr = UiThemeFactory.make_label("CHECKLIST 15 MOSSE (0 / 15)", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_training_checklist_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_training_checklist_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_training_checklist_hdr.text = "CHECKLIST 15 MOSSE (0 / 15)"
-	_training_checklist_hdr.theme_type_variation = &"AccentLabel"
-	UiThemeFactory.apply_caption(_training_checklist_hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	hdr_row.add_child(_training_checklist_hdr)
 
 	var clr_btn := Button.new()
@@ -1480,9 +1396,8 @@ func _build_training_checklist_panel(parent: Control) -> void:
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(sc)
 
-	_training_checklist_box = VBoxContainer.new()
+	_training_checklist_box = UiThemeFactory.make_vbox(2)
 	_training_checklist_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_training_checklist_box.add_theme_constant_override("separation", 2)
 	sc.add_child(_training_checklist_box)
 
 func _rebuild_training_checklist() -> void:
@@ -1497,13 +1412,15 @@ func _rebuild_training_checklist() -> void:
 	for mv in fd.moves:
 		if mv == null:
 			continue
-		var lbl := Label.new()
 		var done: bool = _completed_moves.has(mv.move_id)
 		var notation: String = InputPromptManager.format_tokens(mv.input_notation)
-		lbl.text = "%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, notation]
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.theme_type_variation = &"AccentLabel" if done else &"DossierLabel"
-		UiThemeFactory.apply_caption(lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		var lbl := UiThemeFactory.make_label(
+			"%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, notation],
+			"caption",
+			UiThemeFactory.COL_ACCENT if done else UiThemeFactory.COL_DOSSIER,
+			UiThemeFactory.HUD_MAX_TEXT_SCALE,
+			true
+		)
 		_training_checklist_box.add_child(lbl)
 		_training_move_labels[mv.move_id] = lbl
 	_update_training_checklist_header()
@@ -1518,7 +1435,7 @@ func _mark_training_move_done(move_id: String) -> void:
 		var lbl: Label = _training_move_labels[move_id]
 		if is_instance_valid(lbl):
 			lbl.text = lbl.text.replace("[ ]", "[✓]")
-			lbl.theme_type_variation = &"AccentLabel"
+			UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_ACCENT)
 	_update_training_checklist_header()
 
 func _update_training_checklist_header() -> void:
@@ -1794,89 +1711,84 @@ func reset_training_state(spawn_preset: String = "") -> void:
 
 func _build_training_drill_hud(parent: Control) -> void:
 	var has_drill: bool = (_combo_drill != null and is_instance_valid(_combo_drill))
-	_drill_hud_panel = PanelContainer.new()
+	_drill_hud_panel = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(
+			UiThemeFactory.COL_CYAN if has_drill else UiThemeFactory.COL_ACCENT,
+			Color(0.024, 0.042, 0.036, 0.88) if not has_drill else Color(0.028, 0.044, 0.068, 0.88),
+			1
+		)
+	)
 	_drill_hud_panel.name = "TrainingDrillHudPanel"
 	_drill_hud_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_drill_hud_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_drill_hud_panel.custom_minimum_size = Vector2(460, 0)
 	_drill_hud_panel.visible = _training_telemetry_visible
-	_drill_hud_panel.theme_type_variation = &"CyanPanel" if has_drill else &"DarkGlassPanel"
 	parent.add_child(_drill_hud_panel)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
+	var vb := UiThemeFactory.make_vbox(4)
 	_drill_hud_panel.add_child(vb)
 
-	var top_row := HBoxContainer.new()
+	var top_row := UiThemeFactory.make_hbox(8)
 	vb.add_child(top_row)
 
-	_drill_title_lbl = Label.new()
+	_drill_title_lbl = UiThemeFactory.make_label(
+		"■ TELEMETRIA LIBERA" if not has_drill else "",
+		"caption",
+		UiThemeFactory.COL_TEXT if has_drill else UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		true
+	)
 	_drill_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_drill_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_drill_title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_drill_title_lbl.text = "■ TELEMETRIA LIBERA" if not has_drill else ""
-	if not has_drill:
-		_drill_title_lbl.theme_type_variation = &"AccentLabel"
 	top_row.add_child(_drill_title_lbl)
 
-	_drill_badge_lbl = Label.new()
-	_drill_badge_lbl.text = "IN CORSO" if has_drill else "60 FPS LOCKED"
-	_drill_badge_lbl.theme_type_variation = &"WarnLabel" if has_drill else &"MutedLabel"
-	UiThemeFactory.apply_caption(_drill_badge_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_drill_badge_lbl = UiThemeFactory.make_label(
+		"IN CORSO" if has_drill else "60 FPS LOCKED",
+		"caption",
+		UiThemeFactory.COL_WARN if has_drill else UiThemeFactory.COL_MUTED,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	top_row.add_child(_drill_badge_lbl)
 
 	if has_drill:
-		_drill_input_lbl = Label.new()
-		_drill_input_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_drill_input_lbl.theme_type_variation = &"CyanLabel"
-		UiThemeFactory.apply_caption(_drill_input_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		_drill_input_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 		vb.add_child(_drill_input_lbl)
 	else:
 		_drill_input_lbl = null
 
 	# Input History Tape (12 slot pre-allocati, zero allocazioni per-frame)
-	var tape_row := HBoxContainer.new()
+	var tape_row := UiThemeFactory.make_hbox(3)
 	tape_row.name = "InputHistoryTape"
-	tape_row.add_theme_constant_override("separation", 3)
 	vb.add_child(tape_row)
-	var tape_tag := Label.new()
-	tape_tag.text = "INPUT"
-	tape_tag.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(tape_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var tape_tag := UiThemeFactory.make_label("INPUT", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	tape_row.add_child(tape_tag)
 
 	_drill_tape_labels.clear()
-	_tape_chip_normal_sb = StyleBoxFlat.new()
-	_tape_chip_normal_sb.bg_color = Color(0.07, 0.11, 0.10, 0.88)
-	_tape_chip_normal_sb.border_color = Color(0.20, 0.65, 0.42, 0.35)
-	_tape_chip_normal_sb.set_border_width_all(1)
-	_tape_chip_normal_sb.set_corner_radius_all(3)
-	_tape_chip_normal_sb.content_margin_left = 3
-	_tape_chip_normal_sb.content_margin_right = 3
-	_tape_chip_normal_sb.content_margin_top = 1
-	_tape_chip_normal_sb.content_margin_bottom = 1
-
-	_tape_chip_latest_sb = StyleBoxFlat.new()
-	_tape_chip_latest_sb.bg_color = UiThemeFactory.COL_ACCENT
-	_tape_chip_latest_sb.border_color = UiThemeFactory.COL_ACCENT
-	_tape_chip_latest_sb.set_border_width_all(1)
-	_tape_chip_latest_sb.set_corner_radius_all(3)
-	_tape_chip_latest_sb.content_margin_left = 3
-	_tape_chip_latest_sb.content_margin_right = 3
-	_tape_chip_latest_sb.content_margin_top = 1
-	_tape_chip_latest_sb.content_margin_bottom = 1
+	_tape_chip_normal_sb = UiThemeFactory.make_panel_style(
+		Color(0.20, 0.65, 0.42, 0.35),
+		Color(0.07, 0.11, 0.10, 0.88),
+		1,
+		3,
+		3,
+		1
+	)
+	_tape_chip_latest_sb = UiThemeFactory.make_panel_style(
+		UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.COL_ACCENT,
+		1,
+		3,
+		3,
+		1
+	)
 
 	for i: int in range(DRILL_TAPE_SLOTS):
-		var chip := Label.new()
+		var chip := UiThemeFactory.make_label("·", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 		chip.name = "TapeSlot_%d" % i
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip.custom_minimum_size = Vector2(30, 22)
 		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		chip.autowrap_mode = TextServer.AUTOWRAP_OFF
-		chip.text = "·"
-		UiThemeFactory.apply_caption(chip, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		chip.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		chip.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
 		tape_row.add_child(chip)
 		_drill_tape_labels.append(chip)
@@ -1889,9 +1801,8 @@ func _build_training_drill_hud(parent: Control) -> void:
 	_drill_fd_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_drill_fd_track)
 
-	var fd_hbox := HBoxContainer.new()
+	var fd_hbox := UiThemeFactory.make_hbox(1)
 	fd_hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fd_hbox.add_theme_constant_override("separation", 1)
 	fd_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_drill_fd_track.add_child(fd_hbox)
 
@@ -1924,25 +1835,16 @@ func _build_training_drill_hud(parent: Control) -> void:
 	_drill_fd_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_drill_fd_track.add_child(_drill_fd_cursor)
 
-	var fd_row := HBoxContainer.new()
-	fd_row.add_theme_constant_override("separation", 6)
+	var fd_row := UiThemeFactory.make_hbox(6)
 	vb.add_child(fd_row)
-	_drill_fd_lbl = Label.new()
+	_drill_fd_lbl = UiThemeFactory.make_label("S:0 A:0 R:0  |  HIT +0  BLK +0", "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_drill_fd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_drill_fd_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_drill_fd_lbl.text = "S:0 A:0 R:0  |  HIT +0  BLK +0"
-	_drill_fd_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_caption(_drill_fd_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	fd_row.add_child(_drill_fd_lbl)
-	_drill_fd_phase_lbl = Label.new()
-	_drill_fd_phase_lbl.text = "IDLE"
-	_drill_fd_phase_lbl.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(_drill_fd_phase_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_drill_fd_phase_lbl = UiThemeFactory.make_label("IDLE", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	fd_row.add_child(_drill_fd_phase_lbl)
 
 	if has_drill:
-		var btn_row := HBoxContainer.new()
-		btn_row.add_theme_constant_override("separation", 6)
+		var btn_row := UiThemeFactory.make_hbox(6)
 		vb.add_child(btn_row)
 
 		_drill_retry_btn = Button.new()
@@ -1977,10 +1879,10 @@ func _on_drill_state_changed(state: Dictionary) -> void:
 	if _drill_badge_lbl != null:
 		if done:
 			_drill_badge_lbl.text = "✓ COMPLETATA!"
-			_drill_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_ACCENT)
 		else:
 			_drill_badge_lbl.text = "IN CORSO"
-			_drill_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_WARN)
 
 func _on_drill_completed(_fighter_id: String, _move_index: int, move_id: String) -> void:
 	_mark_training_move_done(move_id)
@@ -2003,7 +1905,7 @@ func _refresh_drill_tape_ui() -> void:
 		var is_latest: bool = (count > 0 and i == DRILL_TAPE_SLOTS - 1)
 		if i < offset:
 			lbl.text = "·"
-			lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_MUTED)
 			if _tape_chip_normal_sb != null:
 				lbl.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
 		else:
@@ -2011,11 +1913,11 @@ func _refresh_drill_tape_ui() -> void:
 			lbl.text = str(entry.get("label", entry.get("token", "")))
 			if is_latest and _tape_chip_latest_sb != null:
 				lbl.add_theme_stylebox_override("normal", _tape_chip_latest_sb)
-				lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT_DARK)
+				UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_TEXT_DARK)
 			else:
 				if _tape_chip_normal_sb != null:
 					lbl.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
-				lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+				UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_DOSSIER)
 
 func _update_drill_frame_data_ui() -> void:
 	if _training_telemetry == null or not is_instance_valid(_training_telemetry) or _drill_fd_track == null:
@@ -2046,13 +1948,13 @@ func _update_drill_frame_data_ui() -> void:
 		if _drill_fd_phase_lbl != null:
 			_drill_fd_phase_lbl.text = ph
 			if ph == "STARTUP":
-				_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+				UiThemeFactory.set_text_color(_drill_fd_phase_lbl, UiThemeFactory.COL_CYAN)
 			elif ph == "ACTIVE":
-				_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+				UiThemeFactory.set_text_color(_drill_fd_phase_lbl, UiThemeFactory.COL_DANGER)
 			elif ph == "RECOVERY":
-				_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+				UiThemeFactory.set_text_color(_drill_fd_phase_lbl, UiThemeFactory.COL_DOSSIER)
 			else:
-				_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+				UiThemeFactory.set_text_color(_drill_fd_phase_lbl, UiThemeFactory.COL_MUTED)
 
 	if cur != _last_fd_cur:
 		_last_fd_cur = cur
@@ -2123,31 +2025,28 @@ func _format_dock_token(raw: String, channel: PlayerInputChannel = null) -> Stri
 	return InputPromptManager.format_tokens_compact(raw)
 
 func _build_dock_text_chip(text_val: String, accent: Color = UiThemeFactory.COL_DOSSIER, chip_name: String = "") -> PanelContainer:
-	var chip := PanelContainer.new()
+	var sb: StyleBoxFlat = UiThemeFactory.make_capsule_chip_style(
+		Color(0.055, 0.075, 0.110, 0.92),
+		Color(accent.r, accent.g, accent.b, 0.45),
+		10,
+		8,
+		2
+	)
+	var chip := UiThemeFactory.make_styled_panel(sb)
 	if not chip_name.is_empty():
 		chip.name = chip_name
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var sb: StyleBoxFlat = UiThemeFactory.make_capsule_chip_style(
-		Color(0.055, 0.075, 0.110, 0.92),
-		Color(accent.r, accent.g, accent.b, 0.45)
-	)
-	sb.corner_radius_top_left = 10
-	sb.corner_radius_top_right = 10
-	sb.corner_radius_bottom_left = 10
-	sb.corner_radius_bottom_right = 10
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 2
-	sb.content_margin_bottom = 2
-	chip.add_theme_stylebox_override("panel", sb)
 
-	var lbl := Label.new()
+	var lbl := UiThemeFactory.make_label(
+		text_val,
+		"caption",
+		UiThemeFactory.COL_TEXT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	lbl.text = text_val
-	UiThemeFactory.apply_caption(lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	chip.add_child(lbl)
 	return chip
 
@@ -2192,7 +2091,11 @@ func _refresh_controls_and_movelist() -> void:
 					_refresh_drill_tape_ui()
 	if _movelist_hint_lbl != null:
 		_movelist_hint_lbl.text = "%s Mosse" % _format_dock_token("{MOVELIST}")
-	if _drill_retry_btn:
+	if _training_panel_hdr != null and is_instance_valid(_training_panel_hdr):
+		_training_panel_hdr.text = InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}")
+	if _training_reset_btn != null and is_instance_valid(_training_reset_btn):
+		_training_reset_btn.text = InputPromptManager.format_tokens("↺ RESET {TRAINING_RESET}")
+	if _drill_retry_btn != null and is_instance_valid(_drill_retry_btn):
 		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()])
@@ -2200,8 +2103,10 @@ func _refresh_controls_and_movelist() -> void:
 		var gset := InputPromptManager.get_active_glyph_set()
 		_device_pill_lbl.text = InputPromptManager.get_device_label()
 		if gset != null:
-			_device_pill_lbl.add_theme_color_override("font_color", gset.accent_color)
+			UiThemeFactory.set_text_color(_device_pill_lbl, gset.accent_color)
 	_refresh_movelist_text()
+	if _pause_modal != null and is_instance_valid(_pause_modal) and _movelist_body != null:
+		_pause_modal.set_movelist_text(_movelist_body.text)
 	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
 		_pause_overlay.refresh_live_data(_build_pause_context())
 	if _combo_drill != null and is_instance_valid(_combo_drill) and _drill_input_lbl != null:
@@ -2223,13 +2128,9 @@ func _open_movelist(requested_slot: int = -1, from_pause: bool = false) -> void:
 		return
 	if _reconnect_modal != null and _reconnect_modal.visible:
 		return
+	if _pause_modal != null and _pause_modal.visible:
+		return
 	_movelist_opened_from_pause = from_pause
-	if from_pause:
-		_pause_focus_scope.close(false)
-		if _pause_root != null and is_instance_valid(_pause_root):
-			_pause_root.visible = false
-		if _pause_layer != null and is_instance_valid(_pause_layer):
-			_pause_layer.visible = false
 	if requested_slot == 1 or requested_slot == 2:
 		_movelist_slot = requested_slot if (_p2_is_local and _enemy_fighter != null) else 1
 	_refresh_movelist_text()
@@ -2246,12 +2147,12 @@ func _close_movelist(allow_return_to_pause: bool = true) -> void:
 		_movelist_overlay.close_overlay(not return_to_pause)
 	_movelist_paused = false
 	if return_to_pause:
-		_open_pause_modal()
+		open_pause_menu()
 		return
 	if not was_open:
 		return
 	var reconnect_active: bool = _reconnect_modal != null and _reconnect_modal.visible
-	var pause_active: bool = _pause_root != null and is_instance_valid(_pause_root) and _pause_root.visible
+	var pause_active: bool = _pause_modal != null and is_instance_valid(_pause_modal) and _pause_modal.visible
 	var debug_paused: bool = has_node("/root/TimeScaleManager") and bool(get_node("/root/TimeScaleManager").call("is_debug_paused"))
 	if not reconnect_active and not pause_active and not debug_paused:
 		_set_match_paused(false)
@@ -2265,20 +2166,20 @@ func _update_sp_display(bar: UiThemeFactory.SegmentedBar, val_lbl: Label, sp_v: 
 		bar.ratio = sp_v / safe_mx
 	if val_lbl != null:
 		val_lbl.text = "%d/%d" % [int(floorf(sp_v)), int(roundf(safe_mx))]
-		val_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN if sp_v >= 25.0 else UiThemeFactory.COL_DOSSIER)
+		UiThemeFactory.set_text_color(val_lbl, UiThemeFactory.COL_CYAN if sp_v >= 25.0 else UiThemeFactory.COL_DOSSIER)
 
 func _update_jp_display(bar: UiThemeFactory.SegmentedBar, val_lbl: Label, ready_pill: PanelContainer, jp_v: float, mx: float) -> void:
 	var safe_mx: float = maxf(1.0, mx)
 	var is_ready: bool = jp_v >= safe_mx - 0.01
 	if bar != null:
 		bar.ratio = jp_v / safe_mx
-		var target_col: Color = Color("#ffe14d") if is_ready else UiThemeFactory.COL_WARN
+		var target_col: Color = UiThemeFactory.COL_DOSSIER_POST_IT if is_ready else UiThemeFactory.COL_WARN
 		if bar.fill_color != target_col:
 			bar.fill_color = target_col
 			bar.queue_redraw()
 	if val_lbl != null:
 		val_lbl.text = "%d/%d" % [int(floorf(jp_v)), int(roundf(safe_mx))]
-		val_lbl.add_theme_color_override("font_color", Color("#ffe14d") if is_ready else UiThemeFactory.COL_DOSSIER)
+		UiThemeFactory.set_text_color(val_lbl, UiThemeFactory.COL_DOSSIER_POST_IT if is_ready else UiThemeFactory.COL_DOSSIER)
 	if ready_pill != null:
 		ready_pill.visible = is_ready
 
@@ -2615,22 +2516,50 @@ func _on_substitution_triggered(actor: FighterActor) -> void:
 	if _is_training and actor == _player_fighter:
 		_mark_training_move_done("m15_substitution")
 
+func _request_hitstop(duration: float) -> void:
+	if duration <= 0.0:
+		return
+	_hitstop_timer = maxf(_hitstop_timer, duration)
+	if has_node("/root/TimeScaleManager"):
+		get_node("/root/TimeScaleManager").request_scale(
+			"hitstop", 0.05, TimeScaleManager.PRIORITY_HITSTOP, duration
+		)
+
+func _trigger_combat_hitstop(duration: float, attacker: FighterActor, defender: FighterActor, shake_both: bool = false, shake_amp: float = 0.045) -> void:
+	if duration <= 0.0 or _phase == "ko_slowmo":
+		return
+	if has_node("/root/TimeScaleManager"):
+		var tsm: Node = get_node("/root/TimeScaleManager")
+		if tsm.has_method("get_highest_priority") and int(tsm.call("get_highest_priority")) >= TimeScaleManager.PRIORITY_KO_SLOWMO:
+			# Allow debug slow-mo (PRIORITY_DEBUG) to coexist, but never trigger hitstop over KO slow-mo
+			if _phase == "ko_slowmo" or int(tsm.call("get_highest_priority")) == TimeScaleManager.PRIORITY_KO_SLOWMO:
+				return
+		tsm.call("request_scale", "hitstop", 0.05, TimeScaleManager.PRIORITY_HITSTOP, duration)
+	_hitstop_timer = maxf(_hitstop_timer, duration)
+	if attacker != null and is_instance_valid(attacker):
+		attacker.trigger_hitstop(duration, shake_both, shake_amp if shake_both else 0.0)
+	if defender != null and is_instance_valid(defender) and defender != attacker:
+		defender.trigger_hitstop(duration, true, shake_amp)
+
 func _on_guard_broken(victim: FighterActor) -> void:
 	_spawn_burst(victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"), 16)
 	_spawn_popup(victim.global_position + Vector3(0, 0.5, 0), "GUARD BREAK!", Color("#ffb833"))
 	_add_camera_shake(0.35)
-	_hitstop_timer = 0.048
+	var gb_attacker: FighterActor = victim.opponent if (victim != null and is_instance_valid(victim)) else null
+	if gb_attacker == null:
+		gb_attacker = _player_fighter if victim == _enemy_fighter else _enemy_fighter
+	_trigger_combat_hitstop(0.048, gb_attacker, victim, false, 0.055)
 	if _vfx_pool != null:
 		_vfx_pool.emit_particles("sparks", victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"))
 	_flash_banner("GUARD BREAK!", 0.65)
 	AudioManager.play_sfx("slam")
 
-func _on_clash_occurred(_a: FighterActor, _b: FighterActor, midpoint: Vector3) -> void:
+func _on_clash_occurred(a: FighterActor, b: FighterActor, midpoint: Vector3) -> void:
 	_spawn_burst(midpoint, Color("#5ce1ff"), 18)
 	_spawn_ring_vfx(midpoint, Color("#5ce1ff"), 2.8)
 	_spawn_popup(midpoint, "CLASH!", Color("#5ce1ff"))
 	_add_camera_shake(0.30)
-	_hitstop_timer = 0.032
+	_trigger_combat_hitstop(0.032, a, b, true, 0.038)
 	_flash_banner("CLASH!", 0.50)
 	AudioManager.play_sfx("switch")
 
@@ -2640,7 +2569,7 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	var mv_name := str(mv.get("name", "")).to_upper()
 	if attacker == _player_fighter:
 		_p_move_lbl.text = "» " + mv_name
-		_p_move_lbl.add_theme_color_override("font_color", trail_col)
+		UiThemeFactory.set_text_color(_p_move_lbl, trail_col)
 		if _is_training:
 			var mv_id := str(mv.get("move_id", ""))
 			if mv_id.is_empty() and attacker.sim.active_move != null:
@@ -2648,7 +2577,7 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 			_mark_training_move_done(mv_id)
 	elif attacker == _enemy_fighter and _p2_is_local and _e_move_lbl != null:
 		_e_move_lbl.text = mv_name + " «"
-		_e_move_lbl.add_theme_color_override("font_color", trail_col)
+		UiThemeFactory.set_text_color(_e_move_lbl, trail_col)
 	var an := str(mv.get("anim", ""))
 	if kind == "grab":
 		trigger_camera_cut(attacker, attacker.opponent, "grab", 0.55)
@@ -2761,7 +2690,9 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 	var is_heavy := base_dmg >= 110.0
 	var is_super := bool(mv.get("is_jankie_link", false)) or base_dmg >= 200.0
 	_add_camera_shake(0.46 if (is_finisher or is_super) else (0.22 if is_heavy else 0.10))
-	_hitstop_timer = 0.050 if (is_finisher or is_super) else (0.040 if is_heavy else 0.032)
+	var hs_dur := 0.050 if (is_finisher or is_super) else (0.040 if is_heavy else 0.032)
+	var hs_shake := (0.025 if is_blocked else (0.055 if (is_finisher or is_super) else (0.045 if is_heavy else 0.032)))
+	_trigger_combat_hitstop(hs_dur, attacker, victim, false, hs_shake)
 	if victim == _player_fighter and _p_portrait_badge != null:
 		_p_portrait_badge.trigger_hit_flash(is_heavy or is_finisher or is_super, is_blocked)
 	elif victim == _enemy_fighter and _e_portrait_badge != null:
@@ -2895,11 +2826,15 @@ func _on_fighter_ko(victim: FighterActor) -> void:
 
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
+	_player_fighter.clear_hitstop()
+	_enemy_fighter.clear_hitstop()
 	_hitstop_timer = 0.0
 	_phase = "ko_slowmo"
 	_ko_slowmo_timer = 0.85
 	if has_node("/root/TimeScaleManager"):
-		get_node("/root/TimeScaleManager").request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO)
+		var tsm: Node = get_node("/root/TimeScaleManager")
+		tsm.call("release_scale", "hitstop")
+		tsm.call("request_scale", "ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO)
 	else:
 		Engine.time_scale = 0.25
 	var focus_att := _player_fighter if victim == _enemy_fighter else _enemy_fighter
@@ -3014,8 +2949,7 @@ func _process(delta: float) -> void:
 	elif _guard_pulse_time != 0.0:
 		_guard_pulse_time = 0.0
 	if _hitstop_timer > 0.0:
-		_hitstop_timer -= delta
-		return
+		_hitstop_timer = maxf(0.0, _hitstop_timer - delta)
 
 	if _p_deny_timer > 0.0:
 		_p_deny_timer -= delta
@@ -3166,7 +3100,8 @@ func _finish_match() -> void:
 	_end_camera_cut()
 	_phase = "match_end"
 	_banner_lbl.visible = false
-	_close_pause_modal(false)
+	if _pause_modal != null and _pause_modal.visible:
+		_pause_modal.close_modal()
 	_end_panel.visible = true
 	_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
 	if _rematch_btn != null and is_instance_valid(_rematch_btn):
@@ -3200,12 +3135,12 @@ func _finish_match() -> void:
 
 	if p1_won:
 		_end_title.text = "VITTORIA! — CAMPIONE"
-		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		UiThemeFactory.set_text_color(_end_title, UiThemeFactory.COL_ACCENT)
 		if not recorded_bracket_win:
 			GameState.record_tournament_win(_player_fighter.fighter_id)
 	else:
 		_end_title.text = ("VITTORIA P2!" if _p2_is_local else "SCONFITTA — RITENTA")
-		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+		UiThemeFactory.set_text_color(_end_title, UiThemeFactory.COL_DANGER)
 	if _end_summary_lbl:
 		var combo_line := ("Max Combo P1: %d HIT  |  Max Combo P2: %d HIT  •  Durata: %ds" % [_p_max_combo, _e_max_combo, int(roundf(_match_elapsed))]) if _p2_is_local else ("Max Combo P1: %d HIT  •  Durata: %ds" % [_p_max_combo, int(roundf(_match_elapsed))])
 		_end_summary_lbl.text = "Formato: Best of %d  •  Punteggio: %d - %d\n%s\nDanni Inflitti — P1: %d HP  |  %s: %d HP%s" % [
@@ -3238,6 +3173,22 @@ func _input(event: InputEvent) -> void:
 				_p1_using_gamepad = false
 	if _end_panel != null and _end_panel.visible:
 		if _end_focus_scope.handle_input(event):
+			return
+	elif _is_training and _training_panel != null and _training_panel.visible and _training_focus_scope.is_open():
+		if event.is_action_pressed("training_panel_toggle") or (InputMap.has_action("training_toggle_panel") and event.is_action_pressed("training_toggle_panel")):
+			_set_training_panel_open(false)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_cancel"):
+			var vp_tr: Viewport = get_viewport()
+			var focus_owner: Control = vp_tr.gui_get_focus_owner() if vp_tr != null else null
+			var opt_popup_open: bool = (focus_owner is OptionButton and (focus_owner as OptionButton).get_popup().visible)
+			if not opt_popup_open:
+				_set_training_panel_open(false)
+				if vp_tr != null:
+					vp_tr.set_input_as_handled()
+				return
+		if _training_focus_scope.handle_input(event):
 			return
 	if _is_training and not _is_pause_or_movelist_open() and (_reconnect_modal == null or not _reconnect_modal.visible):
 		if _handle_training_shortcut_event(event):
@@ -3277,29 +3228,14 @@ func _handle_training_shortcut_event(event: InputEvent) -> bool:
 	if InputMap.has_action("training_dummy_record") and event.is_action_pressed("training_dummy_record"):
 		toggle_dummy_recording()
 		return true
-	if InputMap.has_action("training_quick_reset") and event.is_action_pressed("training_quick_reset"):
+	if (InputMap.has_action("training_reset") and event.is_action_pressed("training_reset")) or (InputMap.has_action("training_quick_reset") and event.is_action_pressed("training_quick_reset")):
 		var dir_preset: String = _resolve_quick_reset_direction()
 		reset_training_state(dir_preset)
 		return true
-	if InputMap.has_action("training_toggle_panel") and event.is_action_pressed("training_toggle_panel"):
+	if (InputMap.has_action("training_panel_toggle") and event.is_action_pressed("training_panel_toggle")) or (InputMap.has_action("training_toggle_panel") and event.is_action_pressed("training_toggle_panel")):
 		if _training_panel != null and is_instance_valid(_training_panel):
-			_training_panel.visible = not _training_panel.visible
+			_toggle_training_panel()
 		return true
-	if event is InputEventKey:
-		var ke: InputEventKey = event as InputEventKey
-		if ke.pressed and not ke.echo:
-			if ke.physical_keycode == KEY_BACKSPACE:
-				reset_training_state(_resolve_quick_reset_direction())
-				return true
-			if ke.physical_keycode == KEY_F1 and _training_panel != null:
-				_training_panel.visible = not _training_panel.visible
-				return true
-			if ke.physical_keycode == KEY_F2:
-				toggle_dummy_recording()
-				return true
-			if ke.physical_keycode == KEY_F3:
-				toggle_dummy_playback()
-				return true
 	return false
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -3322,10 +3258,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_close_movelist()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause"):
-		if event.is_echo() or _phase == "match_end" or (_end_panel != null and _end_panel.visible) or (_reconnect_modal != null and _reconnect_modal.visible):
-			return
-		get_viewport().set_input_as_handled()
-		_open_pause_modal()
+		if not event.is_echo() and _is_pausable_phase() and (_reconnect_modal == null or not _reconnect_modal.visible):
+			open_pause_menu()
+			get_viewport().set_input_as_handled()
 	elif event.is_action_released("pause"):
 		_cancel_pause_hold()
 	elif event.is_action_pressed("movelist"):
@@ -3362,6 +3297,8 @@ func _wire_vertical_focus_chain(controls: Array[Control]) -> void:
 		var next_ctrl: Control = valid[(i + 1) % count]
 		curr.focus_neighbor_top = curr.get_path_to(prev_ctrl)
 		curr.focus_neighbor_bottom = curr.get_path_to(next_ctrl)
+		curr.focus_previous = curr.get_path_to(prev_ctrl)
+		curr.focus_next = curr.get_path_to(next_ctrl)
 
 func _is_active_tournament_bracket_match() -> bool:
 	return _match_mode == "tournament_bracket" and _phase != "match_end"
@@ -3444,6 +3381,9 @@ func _on_pause_exit_requested() -> void:
 	_cancel_pause_hold()
 	_end_focus_scope.close(false)
 	_close_movelist(false)
+	_training_focus_scope.close(false)
+	if _pause_modal != null and _pause_modal.visible:
+		_pause_modal.close_modal()
 	_reset_time_scale()
 	_return_to_hub_or_title()
 
@@ -3451,9 +3391,15 @@ func _return_to_hub_with_overlay(overlay_id: String) -> void:
 	_cancel_pause_hold()
 	if _pause_overlay != null and is_instance_valid(_pause_overlay):
 		_pause_overlay.close_immediate(false)
+	if _pause_modal != null and _pause_modal.visible:
+		_pause_modal.close_modal()
 	_end_focus_scope.close(false)
 	_close_movelist(false)
+	_training_focus_scope.close(false)
 	_reset_time_scale()
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = false
 	GameState.set_combat_active(false)
 	GameState.flush_progress_if_dirty()
 	if has_node("/root/HubSceneRouter"):
@@ -3465,7 +3411,11 @@ func _return_to_hub_or_title() -> void:
 	_end_focus_scope.close(false)
 	_close_pause_modal(false)
 	_close_movelist(false)
+	_training_focus_scope.close(false)
 	_reset_time_scale()
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = false
 	GameState.set_combat_active(false)
 	GameState.flush_progress_if_dirty()
 	if has_node("/root/HubSceneRouter"):
@@ -3643,6 +3593,8 @@ func _on_gamepad_disconnected(device_id: int, player_slot: int) -> void:
 		_slot_disconnected[2] = true
 		_slot_bound_device[2] = -1
 
+	if _pause_modal != null and _pause_modal.visible:
+		_pause_modal.close_modal()
 	var tree: SceneTree = get_tree()
 	if tree != null:
 		tree.paused = true
@@ -3714,260 +3666,16 @@ func _on_reconnect_resume_requested() -> void:
 func _on_reconnect_return_to_hub() -> void:
 	if _reconnect_modal != null:
 		_reconnect_modal.close_modal()
-	_close_pause_modal(false)
+	if _pause_modal != null and _pause_modal.visible:
+		_pause_modal.close_modal()
 	_reset_time_scale()
 	_return_to_hub_or_title()
 
 func get_reconnect_modal() -> GamepadReconnectModal:
 	return _reconnect_modal
 
-func get_pause_layer() -> CanvasLayer:
-	return _pause_layer
-
-func _build_pause_overlay() -> void:
-	_pause_layer = CanvasLayer.new()
-	_pause_layer.name = "MatchPauseLayer"
-	_pause_layer.layer = 15
-	_pause_layer.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
-	_pause_layer.visible = false
-	add_child(_pause_layer)
-
-	_pause_root = _PauseInputBridge.new(self)
-	_pause_layer.add_child(_pause_root)
-
-	var dim := ColorRect.new()
-	dim.name = "PauseDimScrim"
-	dim.color = Color(0.01, 0.02, 0.04, 0.68)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_pause_root.add_child(dim)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pause_root.add_child(center)
-
-	_pause_panel = PanelContainer.new()
-	_pause_panel.name = "MatchPausePanel"
-	_pause_panel.custom_minimum_size = Vector2(460, 0)
-	_pause_panel.theme_type_variation = &"DarkGlassPanel"
-	center.add_child(_pause_panel)
-	UiThemeFactory.add_corner_brackets(_pause_panel, UiThemeFactory.COL_ACCENT, 18.0, 1.4)
-
-	var main_vb := VBoxContainer.new()
-	main_vb.add_theme_constant_override("separation", 8)
-	_pause_panel.add_child(main_vb)
-
-	# Header row: IMPOSTAZIONI tag + PAUSA: TERMINALE SLUG + CHIUDI
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 10)
-	main_vb.add_child(hdr)
-
-	var title_vb := VBoxContainer.new()
-	title_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_vb.add_theme_constant_override("separation", 4)
-	hdr.add_child(title_vb)
-
-	var tag_panel := UiThemeFactory.make_dossier_tag("IMPOSTAZIONI", UiThemeFactory.COL_ACCENT)
-	tag_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var tag_lbl: Label = tag_panel.get_child(0) as Label
-	if tag_lbl != null:
-		tag_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title_vb.add_child(tag_panel)
-
-	var title_lbl := Label.new()
-	title_lbl.name = "PauseTitleLabel"
-	title_lbl.text = "PAUSA: TERMINALE SLUG"
-	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_heading(title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-	title_vb.add_child(title_lbl)
-
-	var close_btn := Button.new()
-	close_btn.name = "PauseCloseButton"
-	close_btn.text = "CHIUDI"
-	close_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	UiThemeFactory.apply_label(close_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	close_btn.pressed.connect(func(): _close_pause_modal(true))
-	hdr.add_child(close_btn)
-
-	var top_sep := HSeparator.new()
-	main_vb.add_child(top_sep)
-
-	# Inline settings toggles (matching GameHud.show_pause pattern)
-	var settings_vb := VBoxContainer.new()
-	settings_vb.name = "PauseSettingsList"
-	settings_vb.add_theme_constant_override("separation", 5)
-	main_vb.add_child(settings_vb)
-
-	_pause_setting_checks.clear()
-	for t: Dictionary in [
-		{"key": "auto_camera", "label": "Auto-Cam Fluida", "val": GameState.auto_camera},
-		{"key": "bloom_enabled", "label": "HDR Glow / Bloom", "val": GameState.bloom_enabled},
-		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati", "val": GameState.outline_enabled},
-		{"key": "gore_enabled", "label": "Gore / Fatality Splatter", "val": GameState.gore_enabled},
-	]:
-		var key: String = str(t["key"])
-		var chk := CheckButton.new()
-		chk.name = "PauseToggle_%s" % key
-		chk.text = str(t["label"])
-		chk.button_pressed = bool(t["val"])
-		chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiThemeFactory.apply_body(chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		chk.toggled.connect(func(v: bool): GameState.set_setting(key, v))
-		settings_vb.add_child(chk)
-		_pause_setting_checks[key] = chk
-
-	_pause_input_preset_chk = CheckButton.new()
-	_pause_input_preset_chk.name = "PauseToggle_input_preset"
-	_pause_input_preset_chk.text = "Preset Comandi: Solo Tastiera"
-	_pause_input_preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
-	_pause_input_preset_chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_body(_pause_input_preset_chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_pause_input_preset_chk.toggled.connect(func(v: bool):
-		GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
-	)
-	settings_vb.add_child(_pause_input_preset_chk)
-
-	var mid_sep := HSeparator.new()
-	main_vb.add_child(mid_sep)
-
-	# Stacked full-width action buttons
-	var actions_vb := VBoxContainer.new()
-	actions_vb.name = "PauseActionsStack"
-	actions_vb.add_theme_constant_override("separation", 6)
-	main_vb.add_child(actions_vb)
-
-	_pause_resume_btn = Button.new()
-	_pause_resume_btn.name = "PauseResumeButton"
-	_pause_resume_btn.text = "RIPRENDI"
-	_pause_resume_btn.custom_minimum_size = Vector2(0, 38)
-	_pause_resume_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_subheading(_pause_resume_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_pause_resume_btn.pressed.connect(func(): _close_pause_modal(true))
-	actions_vb.add_child(_pause_resume_btn)
-
-	_pause_movelist_btn = Button.new()
-	_pause_movelist_btn.name = "PauseMovelistButton"
-	_pause_movelist_btn.text = "LISTA MOSSE"
-	_pause_movelist_btn.custom_minimum_size = Vector2(0, 36)
-	_pause_movelist_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_subheading(_pause_movelist_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_pause_movelist_btn.pressed.connect(func(): _open_movelist(-1, true))
-	actions_vb.add_child(_pause_movelist_btn)
-
-	_pause_restart_btn = Button.new()
-	_pause_restart_btn.name = "PauseRestartButton"
-	_pause_restart_btn.text = "RESET ALLENAMENTO" if _is_training else "RICOMINCIA"
-	_pause_restart_btn.custom_minimum_size = Vector2(0, 36)
-	_pause_restart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_subheading(_pause_restart_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_pause_restart_btn.pressed.connect(_restart_current_match)
-	actions_vb.add_child(_pause_restart_btn)
-
-	var pause_action_buttons: Array[Control] = [_pause_resume_btn, _pause_movelist_btn, _pause_restart_btn]
-
-	if _is_training:
-		_pause_toggle_training_btn = Button.new()
-		_pause_toggle_training_btn.name = "PauseToggleTrainingPanelButton"
-		_pause_toggle_training_btn.text = "NASCONDI PANNELLO ALLENAMENTO"
-		_pause_toggle_training_btn.custom_minimum_size = Vector2(0, 36)
-		_pause_toggle_training_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiThemeFactory.apply_subheading(_pause_toggle_training_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		_pause_toggle_training_btn.pressed.connect(_on_pause_toggle_training_panel_pressed)
-		actions_vb.add_child(_pause_toggle_training_btn)
-		pause_action_buttons.append(_pause_toggle_training_btn)
-
-	_pause_exit_btn = Button.new()
-	_pause_exit_btn.name = "PauseExitButton"
-	_pause_exit_btn.text = "ESCI AL TERMINALE"
-	_pause_exit_btn.custom_minimum_size = Vector2(0, 36)
-	_pause_exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_subheading(_pause_exit_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_pause_exit_btn.pressed.connect(func(): _set_pause_exit_confirm(true))
-	actions_vb.add_child(_pause_exit_btn)
-	pause_action_buttons.append(_pause_exit_btn)
-	_wire_vertical_focus_chain(pause_action_buttons)
-
-	# Inline two-step exit confirmation row (hidden until ESCI AL TERMINALE is clicked)
-	_pause_exit_confirm_box = VBoxContainer.new()
-	_pause_exit_confirm_box.name = "PauseExitConfirmBox"
-	_pause_exit_confirm_box.add_theme_constant_override("separation", 5)
-	_pause_exit_confirm_box.visible = false
-	actions_vb.add_child(_pause_exit_confirm_box)
-
-	_pause_exit_prompt_lbl = Label.new()
-	_pause_exit_prompt_lbl.name = "PauseExitPromptLabel"
-	_pause_exit_prompt_lbl.text = "Sei sicuro di voler uscire?"
-	_pause_exit_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_pause_exit_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_pause_exit_prompt_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_pause_exit_prompt_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
-	_pause_exit_confirm_box.add_child(_pause_exit_prompt_lbl)
-
-	var confirm_row := HBoxContainer.new()
-	confirm_row.add_theme_constant_override("separation", 8)
-	_pause_exit_confirm_box.add_child(confirm_row)
-
-	_pause_confirm_exit_btn = Button.new()
-	_pause_confirm_exit_btn.name = "PauseConfirmExitButton"
-	_pause_confirm_exit_btn.text = "CONFERMA USCITA"
-	_pause_confirm_exit_btn.custom_minimum_size = Vector2(0, 36)
-	_pause_confirm_exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_label(_pause_confirm_exit_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_pause_confirm_exit_btn.pressed.connect(_confirm_exit_match)
-	confirm_row.add_child(_pause_confirm_exit_btn)
-
-	_pause_cancel_exit_btn = Button.new()
-	_pause_cancel_exit_btn.name = "PauseCancelExitButton"
-	_pause_cancel_exit_btn.text = "ANNULLA"
-	_pause_cancel_exit_btn.custom_minimum_size = Vector2(0, 36)
-	_pause_cancel_exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_label(_pause_cancel_exit_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_pause_cancel_exit_btn.pressed.connect(func(): _set_pause_exit_confirm(false))
-	confirm_row.add_child(_pause_cancel_exit_btn)
-
-	_apply_pause_button_styles()
-
-func _apply_pause_button_styles() -> void:
-	if _pause_resume_btn != null and is_instance_valid(_pause_resume_btn):
-		_pause_resume_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_ACCENT, 1))
-		_pause_resume_btn.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(Color.WHITE, UiThemeFactory.COL_ACCENT.lightened(0.12), 1))
-		_pause_resume_btn.add_theme_stylebox_override("pressed", UiThemeFactory.make_button_style(Color.WHITE, UiThemeFactory.COL_ACCENT.lightened(0.22), 2))
-		_pause_resume_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(Color.WHITE, UiThemeFactory.COL_ACCENT, 2, 12))
-		_pause_resume_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT_DARK)
-		_pause_resume_btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT_DARK)
-		_pause_resume_btn.add_theme_color_override("font_focus_color", UiThemeFactory.COL_TEXT_DARK)
-		_pause_resume_btn.add_theme_color_override("font_pressed_color", UiThemeFactory.COL_TEXT_DARK)
-	if _pause_exit_btn != null and is_instance_valid(_pause_exit_btn):
-		_pause_exit_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.16, 0.04, 0.07, 0.92), 1))
-		_pause_exit_btn.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color("#cc003c"), 1))
-		_pause_exit_btn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
-		_pause_exit_btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT)
-	if _pause_confirm_exit_btn != null and is_instance_valid(_pause_confirm_exit_btn):
-		_pause_confirm_exit_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color("#cc003c"), 1))
-		_pause_confirm_exit_btn.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(Color.WHITE, Color("#e0144c"), 1))
-		_pause_confirm_exit_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(Color.WHITE, Color("#cc003c"), 2, 12))
-		_pause_confirm_exit_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-		_pause_confirm_exit_btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT)
-		_pause_confirm_exit_btn.add_theme_color_override("font_focus_color", UiThemeFactory.COL_TEXT)
-
-func _sync_pause_setting_controls() -> void:
-	var values: Dictionary = {
-		"auto_camera": GameState.auto_camera,
-		"bloom_enabled": GameState.bloom_enabled,
-		"outline_enabled": GameState.outline_enabled,
-		"gore_enabled": GameState.gore_enabled,
-	}
-	for key: String in _pause_setting_checks.keys():
-		var chk: CheckButton = _pause_setting_checks[key] as CheckButton
-		if chk != null and is_instance_valid(chk):
-			chk.set_pressed_no_signal(bool(values.get(key, false)))
-	if _pause_input_preset_chk != null and is_instance_valid(_pause_input_preset_chk):
-		_pause_input_preset_chk.set_pressed_no_signal(GameState.input_preset == "keyboard_only")
-
 func _is_pause_or_movelist_open() -> bool:
-	var pause_open: bool = _pause_root != null and is_instance_valid(_pause_root) and _pause_root.visible
+	var pause_open: bool = _pause_modal != null and is_instance_valid(_pause_modal) and _pause_modal.visible
 	var movelist_open: bool = _movelist_paused or (_movelist_overlay != null and is_instance_valid(_movelist_overlay) and _movelist_overlay.visible)
 	return pause_open or movelist_open
 
@@ -3978,61 +3686,67 @@ func _set_match_paused(paused: bool) -> void:
 	if has_node("/root/TimeScaleManager"):
 		get_node("/root/TimeScaleManager").call("sync_pause_state")
 
-func _open_pause_modal() -> void:
-	if _pause_layer == null or _pause_root == null:
+func _build_pause_overlay() -> void:
+	_pause_layer = CanvasLayer.new()
+	_pause_layer.name = "ArenaPauseLayer"
+	_pause_layer.layer = 18
+	_pause_layer.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	add_child(_pause_layer)
+
+	_pause_modal = ArenaPauseModal.new()
+	_pause_modal.resume_requested.connect(_on_pause_resume_requested)
+	_pause_modal.mode_action_requested.connect(_on_pause_mode_action_requested)
+	_pause_modal.training_panel_requested.connect(_on_pause_training_panel_requested)
+	_pause_modal.return_to_hub_requested.connect(_on_pause_return_to_hub_requested)
+	_pause_layer.add_child(_pause_modal)
+
+func _is_pausable_phase() -> bool:
+	if _end_panel != null and _end_panel.visible:
+		return false
+	return _phase == "vs_intro" or _phase == "intro" or _phase == "fight" or _phase == "ko_slowmo" or _phase == "round_end"
+
+func open_pause_menu() -> void:
+	if _pause_modal == null or _pause_modal.visible:
+		return
+	if _reconnect_modal != null and _reconnect_modal.visible:
+		return
+	if not _is_pausable_phase():
 		return
 	if _movelist_overlay != null and _movelist_overlay.visible:
 		_movelist_overlay.close_overlay(false)
 	_movelist_paused = false
-	_movelist_opened_from_pause = false
-	_sync_pause_setting_controls()
-	if _is_training and _pause_toggle_training_btn != null and is_instance_valid(_pause_toggle_training_btn):
-		var panel_shown: bool = _training_panel != null and is_instance_valid(_training_panel) and _training_panel.visible
-		_pause_toggle_training_btn.text = "NASCONDI PANNELLO ALLENAMENTO" if panel_shown else "MOSTRA PANNELLO ALLENAMENTO"
-	_set_pause_exit_confirm(false)
-	_pause_layer.visible = true
-	_pause_root.visible = true
+	if _training_focus_scope.is_open():
+		_training_focus_scope.close(false)
+	_refresh_movelist_text()
+	var mv_text: String = _movelist_body.text if _movelist_body != null else ""
 	_set_match_paused(true)
-	_pause_focus_scope.open(_pause_root, _pause_resume_btn, _pause_resume_btn)
-	if _pause_resume_btn != null and is_instance_valid(_pause_resume_btn):
-		_pause_resume_btn.grab_focus()
-		_pause_resume_btn.call_deferred("grab_focus")
+	_pause_modal.open_modal(_is_training, _match_mode == "tournament_bracket", mv_text)
 
-func _close_pause_modal(unpause_tree: bool = true) -> void:
-	_set_pause_exit_confirm(false)
-	_pause_focus_scope.close(false)
-	if _pause_root != null and is_instance_valid(_pause_root):
-		_pause_root.visible = false
-	if _pause_layer != null and is_instance_valid(_pause_layer):
-		_pause_layer.visible = false
-	if unpause_tree and (_reconnect_modal == null or not _reconnect_modal.visible):
-		var movelist_open: bool = _movelist_paused or (_movelist_overlay != null and is_instance_valid(_movelist_overlay) and _movelist_overlay.visible)
-		var debug_paused: bool = has_node("/root/TimeScaleManager") and bool(get_node("/root/TimeScaleManager").call("is_debug_paused"))
-		if not movelist_open and not debug_paused:
-			_set_match_paused(false)
+func close_pause_menu() -> void:
+	if _pause_modal != null and _pause_modal.visible:
+		_pause_modal.close_modal()
+	_set_match_paused(false)
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.gui_release_focus()
 
-func _set_pause_exit_confirm(show_confirm: bool) -> void:
-	if show_confirm and _pause_exit_prompt_lbl != null and is_instance_valid(_pause_exit_prompt_lbl):
-		if _is_active_tournament_bracket_match():
-			_pause_exit_prompt_lbl.text = "Abbandonare questo match interrompe il torneo in corso.\nSei sicuro di voler uscire?"
-		else:
-			_pause_exit_prompt_lbl.text = "Sei sicuro di voler uscire?"
-	if _pause_exit_btn != null and is_instance_valid(_pause_exit_btn):
-		_pause_exit_btn.visible = not show_confirm
-	if _pause_exit_confirm_box != null and is_instance_valid(_pause_exit_confirm_box):
-		_pause_exit_confirm_box.visible = show_confirm
-	if _pause_root != null and is_instance_valid(_pause_root) and _pause_root.visible:
-		if show_confirm and _pause_cancel_exit_btn != null and is_instance_valid(_pause_cancel_exit_btn):
-			_pause_cancel_exit_btn.call_deferred("grab_focus")
-		elif not show_confirm and _pause_exit_btn != null and is_instance_valid(_pause_exit_btn):
-			_pause_exit_btn.call_deferred("grab_focus")
+func _close_pause_modal(unpause: bool = true) -> void:
+	if _pause_modal != null and is_instance_valid(_pause_modal) and _pause_modal.visible:
+		_pause_modal.close_modal()
+	if unpause:
+		_set_match_paused(false)
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			vp.gui_release_focus()
+
+func get_pause_modal() -> ArenaPauseModal:
+	return _pause_modal
+
+func get_pause_layer() -> CanvasLayer:
+	return _pause_layer
 
 func _restart_current_match() -> void:
-	_close_movelist(false)
-	_close_pause_modal(true)
-	if _is_training:
-		reset_training_state()
-		return
+	_reset_time_scale()
 	_p_rounds = 0
 	_e_rounds = 0
 	_round_num = 1
@@ -4041,43 +3755,61 @@ func _restart_current_match() -> void:
 	_p_max_combo = 0
 	_e_max_combo = 0
 	_match_elapsed = 0.0
-	if _end_panel:
+	if _end_panel != null:
 		_end_panel.visible = false
 	_end_focus_scope.close(false)
 	_start_round()
 
-func _confirm_exit_match() -> void:
-	_close_movelist(false)
-	_end_focus_scope.close(false)
-	_close_pause_modal(false)
+func _on_pause_resume_requested() -> void:
+	close_pause_menu()
+
+func _on_pause_mode_action_requested() -> void:
+	if _pause_modal != null and _pause_modal.visible:
+		_pause_modal.close_modal()
 	_reset_time_scale()
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = false
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.gui_release_focus()
+	if _is_training:
+		reset_training_state()
+	else:
+		_restart_current_match()
+
+func _on_pause_training_panel_requested() -> void:
+	close_pause_menu()
+	if _is_training:
+		_set_training_panel_open(true)
+
+func _on_pause_return_to_hub_requested() -> void:
+	if _pause_modal != null and _pause_modal.visible:
+		_pause_modal.close_modal()
 	_return_to_hub_or_title()
 
-func _handle_paused_input(event: InputEvent) -> void:
-	if _reconnect_modal != null and _reconnect_modal.visible:
+func _set_training_panel_open(open: bool) -> void:
+	if not _is_training or _training_panel == null:
 		return
-	if _pause_root != null and _pause_root.visible:
-		if _pause_focus_scope.handle_input(event):
-			return
+	if open:
+		_training_panel.visible = true
+		var initial_ctrl: Control = _training_first_focus if (_training_first_focus != null and UiFocusManager.is_control_focusable(_training_first_focus)) else UiFocusManager.find_first_focusable(_training_panel)
+		_training_focus_scope.open(_training_panel, initial_ctrl, initial_ctrl)
+		if initial_ctrl != null:
+			UiFocusManager.safe_grab_focus(initial_ctrl)
+	else:
+		_training_panel.visible = false
+		_training_focus_scope.close(false)
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			vp.gui_release_focus()
 
-func _handle_paused_unhandled_input(event: InputEvent) -> void:
-	if _reconnect_modal != null and _reconnect_modal.visible:
+func _toggle_training_panel() -> void:
+	if not _is_training or _training_panel == null:
 		return
-	if _movelist_overlay != null and _movelist_overlay.visible:
-		if event.is_action_pressed("movelist") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
-			get_viewport().set_input_as_handled()
-			_close_movelist()
-		return
-	if _pause_root != null and _pause_root.visible:
-		if event.is_action_pressed("pause"):
-			get_viewport().set_input_as_handled()
-			_close_pause_modal(true)
-		elif event.is_action_pressed("ui_cancel"):
-			get_viewport().set_input_as_handled()
-			if _pause_exit_confirm_box != null and _pause_exit_confirm_box.visible:
-				_set_pause_exit_confirm(false)
-			else:
-				_close_pause_modal(true)
-		elif event.is_action_pressed("movelist"):
-			get_viewport().set_input_as_handled()
-			_open_movelist(-1, true)
+	if _training_panel.visible and _training_focus_scope.is_open():
+		_set_training_panel_open(false)
+	elif not _training_panel.visible:
+		_set_training_panel_open(true)
+	else:
+		_set_training_panel_open(false)
