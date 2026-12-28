@@ -4075,6 +4075,107 @@ func _ready() -> void:
 		GameState.profile_registered = chk_prev_reg
 		GameState.agent_tag = chk_prev_tag
 
+	# === Controller Focus Patches & Joypad Remap Guard Checks ===
+	var sd_cls_ok: bool = (
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("Valve Software Steam Deck Controller") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("DualSense Wireless Controller") == InputManager.DEVICE_PS
+		and InputManager.classify_joypad_name("Nintendo Switch Pro Controller") == InputManager.DEVICE_SWITCH
+		and InputManager.classify_joypad_name("Generic USB Pad") == InputManager.DEVICE_GAMEPAD
+	)
+	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> xbox + PS/Switch/generic OK")
+
+	var ts_remap_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	var ts_remap_ok: bool = false
+	if ts_remap_ps != null:
+		var ts_remap_inst: Node = ts_remap_ps.instantiate()
+		add_child(ts_remap_inst)
+		ts_remap_inst.call("_open_settings_modal", "controls")
+		var hint_lbl: Label = ts_remap_inst.find_child("ControlsRemapHintLabel", true, false) as Label
+		var hint_ok: bool = (
+			hint_lbl != null
+			and hint_lbl.text.to_lower().contains("tastiera")
+			and hint_lbl.text.to_lower().contains("controller")
+		)
+		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_attack_light", true, false) as Button
+		if rbtn_light != null:
+			rbtn_light.emit_signal("pressed")
+		var awaiting_before_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+		var joy_cancel_ev := InputEventJoypadButton.new()
+		joy_cancel_ev.button_index = JOY_BUTTON_B
+		joy_cancel_ev.pressed = true
+		ts_remap_inst.call("_input", joy_cancel_ev)
+		var awaiting_after_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+
+		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_jump", true, false) as Button
+		if rbtn_jump != null:
+			rbtn_jump.emit_signal("pressed")
+		var esc_ev := InputEventKey.new()
+		esc_ev.physical_keycode = KEY_ESCAPE
+		esc_ev.keycode = KEY_ESCAPE
+		esc_ev.pressed = true
+		ts_remap_inst.call("_input", esc_ev)
+		var awaiting_after_esc: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+		await get_tree().process_frame
+		var focus_after_esc: Control = get_viewport().gui_get_focus_owner()
+		var focus_restored_ok: bool = (focus_after_esc != null and focus_after_esc.name == "RemapBtn_jump")
+		ts_remap_ok = (
+			hint_ok
+			and awaiting_before_joy == "attack_light"
+			and awaiting_after_joy.is_empty()
+			and awaiting_after_esc.is_empty()
+			and focus_restored_ok
+		)
+		ts_remap_inst.free()
+	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, PC-only hint e ripristino focus RemapBtn OK")
+
+	var bf_focus_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
+	var bf_focus_ok: bool = false
+	if bf_focus_ps != null:
+		var bf_focus_node: Node = bf_focus_ps.instantiate()
+		add_child(bf_focus_node)
+		await get_tree().process_frame
+		var bf_focus_inst: TopSecretBunkerFile = bf_focus_node as TopSecretBunkerFile
+		if bf_focus_inst != null:
+			var cls_none_count: int = 0
+			var active_all_count: int = 0
+			var slot_map: Dictionary = bf_focus_inst.get("_slot_buttons") as Dictionary
+			for slot_d: Dictionary in TopSecretBunkerFile.ROSTER_SLOTS:
+				var sid: String = str(slot_d.get("id", ""))
+				var sb: Button = slot_map.get(sid, null) as Button
+				if sb == null:
+					continue
+				if bool(slot_d.get("classified", false)):
+					if sb.focus_mode == Control.FOCUS_NONE:
+						cls_none_count += 1
+				else:
+					if sb.focus_mode == Control.FOCUS_ALL:
+						active_all_count += 1
+			var sonny_btn: Button = slot_map.get("sonny_sawjer", null) as Button
+			var tab0_btn: Button = bf_focus_inst.find_child("DossierTab_0", true, false) as Button
+			var neighbor_right_ok: bool = (
+				sonny_btn != null and tab0_btn != null
+				and sonny_btn.get_node_or_null(sonny_btn.focus_neighbor_right) == tab0_btn
+			)
+			var neighbor_left_ok: bool = (
+				tab0_btn != null and slot_map.get("nastysean", null) != null
+				and tab0_btn.get_node_or_null(tab0_btn.focus_neighbor_left) == slot_map.get("nastysean", null)
+			)
+			var prev_last_joy: int = InputManager.last_joy_id
+			InputManager.last_joy_id = 2
+			var resolved_joy_id: int = int(bf_focus_inst.call("_get_active_joypad_id"))
+			InputManager.last_joy_id = prev_last_joy
+			bf_focus_ok = (
+				cls_none_count == 9
+				and active_all_count == 7
+				and neighbor_right_ok
+				and neighbor_left_ok
+				and resolved_joy_id == 2
+			)
+		bf_focus_node.free()
+	_check(bf_focus_ok, "TopSecretBunkerFile: 9 CLASSIFIED FOCUS_NONE, focus_neighbor_* griglia<->tab e InputManager.last_joy_id OK")
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)
