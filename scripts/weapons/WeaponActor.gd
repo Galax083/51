@@ -10,6 +10,11 @@ extends Node3D
 signal dropped(weapon_actor: WeaponActor, world_pos: Vector3)
 signal picked_up(weapon_actor: WeaponActor, socket_name: String)
 
+enum State {
+	EQUIPPED,
+	DROPPED,
+}
+
 const CATALOG_PATH: String = "res://data/studio_overrides/weapons_catalog.json"
 const STUDIO_WEAPONS_DIR: String = "res://assets/studio_3d/weapons/"
 const LEGACY_WEAPONS_DIR: String = "res://assets/models/weapons/"
@@ -24,10 +29,10 @@ const PICKUP_RADIUS_M: float = 1.4
 const KILL_ZONE_Y: float = -2.0
 const SAFE_DROP_Y: float = 0.65
 
-enum State {
-	EQUIPPED,
-	DROPPED,
-}
+static var _catalog_cache: Dictionary = {}
+static var _catalog_loaded: bool = false
+static var _glb_cache: Dictionary = {}
+static var _texture_cache: Dictionary = {}
 
 var weapon_id: String = ""
 var display_name: String = ""
@@ -69,14 +74,11 @@ var _cached_can_pickup: bool = false
 var _cached_speed_mps: float = 0.0
 var _cached_prompt_visible: bool = false
 
-static var _catalog_cache: Dictionary = {}
-static var _catalog_loaded: bool = false
-static var _glb_cache: Dictionary = {}
-static var _texture_cache: Dictionary = {}
 
 static func _build_fallback_catalog() -> Dictionary:
 	return {
-		"chainsaw_sawjer": {
+		"chainsaw_sawjer":
+		{
 			"weapon_id": "chainsaw_sawjer",
 			"display_name": "Motosega di Sonny Sawjer",
 			"owner_fighter_id": "sonny_sawjer",
@@ -89,13 +91,15 @@ static func _build_fallback_catalog() -> Dictionary:
 			"reach_m": 1.12,
 			"damage_bonus": 1.08,
 			"impact_class": "chainsaw_rend",
-			"physics": {
+			"physics":
+			{
 				"mass": 4.2,
 				"friction": 0.65,
 				"bounce": 0.18,
 				"collider_size": [0.22, 0.24, 1.15],
 			},
-			"pbr_palette": {
+			"pbr_palette":
+			{
 				"primary": "#FF6A00",
 				"secondary": "#2A2D34",
 				"accent": "#C8CDD4",
@@ -105,7 +109,8 @@ static func _build_fallback_catalog() -> Dictionary:
 			"weapon_spec_path": "res://assets/studio_3d/weapons/chainsaw_sawjer/weapon_spec.json",
 			"fallback_style": "chainsaw",
 		},
-		"bone_claws_awakened": {
+		"bone_claws_awakened":
+		{
 			"weapon_id": "bone_claws_awakened",
 			"display_name": "Artigli Ossei (Risvegliato)",
 			"owner_fighter_id": "sansqlv_awakened",
@@ -118,13 +123,15 @@ static func _build_fallback_catalog() -> Dictionary:
 			"reach_m": 0.72,
 			"damage_bonus": 1.06,
 			"impact_class": "bone_slash",
-			"physics": {
+			"physics":
+			{
 				"mass": 1.8,
 				"friction": 0.55,
 				"bounce": 0.25,
 				"collider_size": [0.18, 0.16, 0.72],
 			},
-			"pbr_palette": {
+			"pbr_palette":
+			{
 				"primary": "#EAE6DF",
 				"secondary": "#2D3A4B",
 				"accent": "#1C1C1E",
@@ -134,7 +141,8 @@ static func _build_fallback_catalog() -> Dictionary:
 			"weapon_spec_path": "res://assets/studio_3d/weapons/bone_claws_awakened/weapon_spec.json",
 			"fallback_style": "bone_claws",
 		},
-		"goat_skull_totem": {
+		"goat_skull_totem":
+		{
 			"weapon_id": "goat_skull_totem",
 			"display_name": "Totem Teschio Caprino",
 			"owner_fighter_id": "manuelito",
@@ -147,13 +155,15 @@ static func _build_fallback_catalog() -> Dictionary:
 			"reach_m": 1.28,
 			"damage_bonus": 1.10,
 			"impact_class": "heavy_blunt",
-			"physics": {
+			"physics":
+			{
 				"mass": 3.4,
 				"friction": 0.70,
 				"bounce": 0.20,
 				"collider_size": [0.24, 0.24, 1.30],
 			},
-			"pbr_palette": {
+			"pbr_palette":
+			{
 				"primary": "#D8D0C0",
 				"secondary": "#2F3329",
 				"accent": "#2648A8",
@@ -164,6 +174,7 @@ static func _build_fallback_catalog() -> Dictionary:
 			"fallback_style": "goat_totem",
 		},
 	}
+
 
 static func load_catalog(force_reload: bool = false) -> Dictionary:
 	if _catalog_loaded and not force_reload:
@@ -185,6 +196,7 @@ static func load_catalog(force_reload: bool = false) -> Dictionary:
 	_catalog_cache = weapons_dict
 	return _catalog_cache
 
+
 static func _load_cached_glb(path: String) -> PackedScene:
 	if _glb_cache.has(path):
 		return _glb_cache[path] as PackedScene
@@ -196,6 +208,7 @@ static func _load_cached_glb(path: String) -> PackedScene:
 	_glb_cache[path] = packed
 	return packed
 
+
 static func _load_cached_texture(path: String) -> Texture2D:
 	if _texture_cache.has(path):
 		return _texture_cache[path] as Texture2D
@@ -206,6 +219,7 @@ static func _load_cached_texture(path: String) -> Texture2D:
 			tex = res as Texture2D
 	_texture_cache[path] = tex
 	return tex
+
 
 static func prewarm_weapon(w_id: String) -> void:
 	if w_id.is_empty():
@@ -226,22 +240,29 @@ static func prewarm_weapon(w_id: String) -> void:
 		if packed != null:
 			if cand_path.begins_with(STUDIO_WEAPONS_DIR):
 				var base_dir: String = cand_path.get_base_dir()
-				_load_first_existing_texture([
-					base_dir.path_join("%s_albedo.png" % clean_id),
-					base_dir.path_join("%s_albedo.png" % w_id),
-					base_dir.path_join("albedo.png"),
-				])
-				_load_first_existing_texture([
-					base_dir.path_join("%s_normal_gl.png" % clean_id),
-					base_dir.path_join("%s_normal_gl.png" % w_id),
-					base_dir.path_join("normal_gl.png"),
-				])
-				_load_first_existing_texture([
-					base_dir.path_join("%s_orm.png" % clean_id),
-					base_dir.path_join("%s_orm.png" % w_id),
-					base_dir.path_join("orm.png"),
-				])
+				_load_first_existing_texture(
+					[
+						base_dir.path_join("%s_albedo.png" % clean_id),
+						base_dir.path_join("%s_albedo.png" % w_id),
+						base_dir.path_join("albedo.png"),
+					]
+				)
+				_load_first_existing_texture(
+					[
+						base_dir.path_join("%s_normal_gl.png" % clean_id),
+						base_dir.path_join("%s_normal_gl.png" % w_id),
+						base_dir.path_join("normal_gl.png"),
+					]
+				)
+				_load_first_existing_texture(
+					[
+						base_dir.path_join("%s_orm.png" % clean_id),
+						base_dir.path_join("%s_orm.png" % w_id),
+						base_dir.path_join("orm.png"),
+					]
+				)
 			break
+
 
 static func get_default_weapon_for_fighter(f_id: String, form_id: String = "") -> String:
 	var id_low: String = f_id.to_lower()
@@ -256,9 +277,11 @@ static func get_default_weapon_for_fighter(f_id: String, form_id: String = "") -
 		return "goat_skull_totem"
 	return ""
 
+
 func _enter_tree() -> void:
 	if not is_in_group("weapons"):
 		add_to_group("weapons")
+
 
 func setup(
 	w_id: String,
@@ -288,13 +311,15 @@ func setup(
 			"reach_m": 0.92,
 			"damage_bonus": 1.0,
 			"impact_class": "blade",
-			"physics": {
+			"physics":
+			{
 				"mass": 2.4,
 				"friction": 0.65,
 				"bounce": 0.20,
 				"collider_size": [0.18, 0.18, 0.95],
 			},
-			"pbr_palette": {
+			"pbr_palette":
+			{
 				"primary": "#9AA2AD",
 				"secondary": "#282C33",
 				"accent": "#5C6573",
@@ -353,7 +378,9 @@ func setup(
 	_vfx_base_local = _parse_vec3(_spec.get("vfx_base", [0.0, 0.0, -0.15]), Vector3(0.0, 0.0, -0.15))
 	_vfx_tip_local = _parse_vec3(_spec.get("vfx_tip", [0.0, 0.0, -0.95]), Vector3(0.0, 0.0, -0.95))
 
-	var palette: Dictionary = _spec.get("pbr_palette", {}) as Dictionary if _spec.get("pbr_palette", {}) is Dictionary else {}
+	var palette: Dictionary = (
+		_spec.get("pbr_palette", {}) as Dictionary if _spec.get("pbr_palette", {}) is Dictionary else {}
+	)
 	var vfx_hex: String = str(palette.get("vfx", _spec.get("vfx_trail_color", "#ff7b1c")))
 	_vfx_color = _parse_color(vfx_hex, Color("#ff7b1c"))
 
@@ -400,16 +427,20 @@ func setup(
 	_cached_can_pickup = false
 	_cached_prompt_visible = false
 
+
 func is_equipped() -> bool:
 	return state == State.EQUIPPED
 
+
 func is_dropped() -> bool:
 	return state == State.DROPPED
+
 
 func get_dropped_body() -> RigidBody3D:
 	if _dropped_body != null and is_instance_valid(_dropped_body):
 		return _dropped_body
 	return null
+
 
 func attach_to_socket(socket_node: Node3D, socket_name: String = "Socket_Hand_R") -> void:
 	if socket_node == null or not is_instance_valid(socket_node):
@@ -432,6 +463,7 @@ func attach_to_socket(socket_node: Node3D, socket_name: String = "Socket_Hand_R"
 	_cached_prompt_visible = false
 	set_trail_active(false)
 
+
 func set_holstered(holstered: bool, sockets: Dictionary) -> void:
 	if draw_mode != "draw_on_attack" or state != State.EQUIPPED:
 		return
@@ -443,9 +475,11 @@ func set_holstered(holstered: bool, sockets: Dictionary) -> void:
 		attach_to_socket(sock_var as Node3D, target_name)
 		is_holstered = holstered
 
+
 func set_trail_active(active: bool) -> void:
 	if _trail_mesh != null and is_instance_valid(_trail_mesh):
 		_trail_mesh.visible = active and state == State.EQUIPPED and not is_holstered
+
 
 func drop_to_arena(world_parent: Node3D, drop_transform: Transform3D, impulse: Vector3 = Vector3.ZERO) -> RigidBody3D:
 	if state == State.DROPPED and _dropped_body != null and is_instance_valid(_dropped_body):
@@ -484,11 +518,7 @@ func drop_to_arena(world_parent: Node3D, drop_transform: Transform3D, impulse: V
 	var col: CollisionShape3D = CollisionShape3D.new()
 	col.name = "WeaponCollider"
 	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(
-		maxf(0.10, _collider_size.x),
-		maxf(0.10, _collider_size.y),
-		maxf(0.18, _collider_size.z)
-	)
+	box.size = Vector3(maxf(0.10, _collider_size.x), maxf(0.10, _collider_size.y), maxf(0.18, _collider_size.z))
 	col.shape = box
 	rb.add_child(col)
 
@@ -537,6 +567,7 @@ func drop_to_arena(world_parent: Node3D, drop_transform: Transform3D, impulse: V
 	dropped.emit(self, safe_tf.origin)
 	return rb
 
+
 func can_be_picked_up_by(actor: Node3D) -> bool:
 	if state != State.DROPPED:
 		return false
@@ -545,6 +576,7 @@ func can_be_picked_up_by(actor: Node3D) -> bool:
 	var wpos: Vector3 = _get_weapon_world_pos()
 	var apos: Vector3 = actor.global_position if actor.is_inside_tree() else actor.position
 	return wpos.distance_to(apos) <= PICKUP_RADIUS_M
+
 
 func pickup_by(socket_node: Node3D, socket_name: String = "") -> bool:
 	if socket_node == null or not is_instance_valid(socket_node):
@@ -556,10 +588,10 @@ func pickup_by(socket_node: Node3D, socket_name: String = "") -> bool:
 	picked_up.emit(self, target_socket)
 	return true
 
+
 func get_reach_segment_world() -> Dictionary:
 	var has_markers: bool = (
-		_vfx_base != null and is_instance_valid(_vfx_base)
-		and _vfx_tip != null and is_instance_valid(_vfx_tip)
+		_vfx_base != null and is_instance_valid(_vfx_base) and _vfx_tip != null and is_instance_valid(_vfx_tip)
 	)
 	if not has_markers:
 		return {"base": Vector3.ZERO, "tip": Vector3.ZERO, "length": 0.0, "valid": false}
@@ -571,6 +603,7 @@ func get_reach_segment_world() -> Dictionary:
 		"length": bpos.distance_to(tpos),
 		"valid": true,
 	}
+
 
 func play_impact_sfx(world_pos: Vector3) -> void:
 	var sfx_id: String = "hit"
@@ -595,6 +628,7 @@ func play_impact_sfx(world_pos: Vector3) -> void:
 		elif am.has_method("play_sfx_3d"):
 			am.call("play_sfx_3d", self, sfx_id, world_pos)
 
+
 func get_debug_state() -> Dictionary:
 	var seg: Dictionary = get_reach_segment_world()
 	var wpos: Vector3 = _get_weapon_world_pos()
@@ -615,6 +649,7 @@ func get_debug_state() -> Dictionary:
 		"reach_m": float(seg.get("length", reach_m)),
 		"using_fallback_mesh": using_fallback_mesh,
 	}
+
 
 func _physics_process(_delta: float) -> void:
 	if state != State.DROPPED:
@@ -685,11 +720,14 @@ func _physics_process(_delta: float) -> void:
 			_cached_prompt_visible = can_pick
 			_pickup_prompt.visible = can_pick
 
+
 func cleanup_dropped_body() -> void:
 	_cleanup_dropped_body(false)
 
+
 func _exit_tree() -> void:
 	_cleanup_dropped_body(true)
+
 
 func _clear_visual_and_body() -> void:
 	_cleanup_dropped_body()
@@ -703,6 +741,7 @@ func _clear_visual_and_body() -> void:
 		_pickup_prompt.queue_free()
 	_pickup_prompt = null
 
+
 func _ensure_visual_attached_to_self() -> void:
 	if _visual_root != null and is_instance_valid(_visual_root):
 		if _visual_root.get_parent() != self:
@@ -710,6 +749,7 @@ func _ensure_visual_attached_to_self() -> void:
 				_visual_root.get_parent().remove_child(_visual_root)
 			add_child(_visual_root)
 		_visual_root.transform = Transform3D.IDENTITY
+
 
 func _cleanup_dropped_body(defer_parent_removal: bool = false) -> void:
 	if _dropped_body != null and is_instance_valid(_dropped_body):
@@ -731,10 +771,12 @@ func _cleanup_dropped_body(defer_parent_removal: bool = false) -> void:
 	else:
 		_dropped_body = null
 
+
 func _get_weapon_world_pos() -> Vector3:
 	if state == State.DROPPED and _dropped_body != null and is_instance_valid(_dropped_body):
 		return _dropped_body.global_position if _dropped_body.is_inside_tree() else _dropped_body.position
 	return global_position if is_inside_tree() else position
+
 
 func _clamp_pos_xz(pos: Vector3) -> Vector3:
 	var out: Vector3 = pos
@@ -752,6 +794,7 @@ func _clamp_pos_xz(pos: Vector3) -> Vector3:
 			out.z *= inv_d
 	return out
 
+
 static func _local_pos_in_root(node: Node3D, root: Node3D) -> Vector3:
 	var xf: Transform3D = Transform3D.IDENTITY
 	var cur: Node = node
@@ -760,6 +803,7 @@ static func _local_pos_in_root(node: Node3D, root: Node3D) -> Vector3:
 			xf = (cur as Node3D).transform * xf
 		cur = cur.get_parent()
 	return xf.origin
+
 
 func _ensure_vfx_markers_and_trail() -> void:
 	if _visual_root == null:
@@ -807,6 +851,7 @@ func _ensure_vfx_markers_and_trail() -> void:
 	_trail_mesh.visible = false
 	_visual_root.add_child(_trail_mesh)
 
+
 func _ensure_pickup_prompt() -> void:
 	_pickup_prompt = Label3D.new()
 	_pickup_prompt.name = "PickupPrompt"
@@ -819,23 +864,30 @@ func _ensure_pickup_prompt() -> void:
 	_pickup_prompt.visible = false
 	add_child(_pickup_prompt)
 
+
 func _apply_optional_pbr_overrides(model_node: Node3D, base_dir: String) -> void:
 	var clean_id: String = weapon_id.to_lower()
-	var albedo_tex: Texture2D = _load_first_existing_texture([
-		base_dir.path_join("%s_albedo.png" % clean_id),
-		base_dir.path_join("%s_albedo.png" % weapon_id),
-		base_dir.path_join("albedo.png"),
-	])
-	var normal_tex: Texture2D = _load_first_existing_texture([
-		base_dir.path_join("%s_normal_gl.png" % clean_id),
-		base_dir.path_join("%s_normal_gl.png" % weapon_id),
-		base_dir.path_join("normal_gl.png"),
-	])
-	var orm_tex: Texture2D = _load_first_existing_texture([
-		base_dir.path_join("%s_orm.png" % clean_id),
-		base_dir.path_join("%s_orm.png" % weapon_id),
-		base_dir.path_join("orm.png"),
-	])
+	var albedo_tex: Texture2D = _load_first_existing_texture(
+		[
+			base_dir.path_join("%s_albedo.png" % clean_id),
+			base_dir.path_join("%s_albedo.png" % weapon_id),
+			base_dir.path_join("albedo.png"),
+		]
+	)
+	var normal_tex: Texture2D = _load_first_existing_texture(
+		[
+			base_dir.path_join("%s_normal_gl.png" % clean_id),
+			base_dir.path_join("%s_normal_gl.png" % weapon_id),
+			base_dir.path_join("normal_gl.png"),
+		]
+	)
+	var orm_tex: Texture2D = _load_first_existing_texture(
+		[
+			base_dir.path_join("%s_orm.png" % clean_id),
+			base_dir.path_join("%s_orm.png" % weapon_id),
+			base_dir.path_join("orm.png"),
+		]
+	)
 	var outline_on: bool = GameState != null and GameState.outline_enabled
 	PbrMaterialFactory.apply_studio_glb_pbr_overrides(
 		model_node,
@@ -850,6 +902,7 @@ func _apply_optional_pbr_overrides(model_node: Node3D, base_dir: String) -> void
 		outline_on
 	)
 
+
 static func _load_first_existing_texture(paths: Array[String]) -> Texture2D:
 	for p: String in paths:
 		var tex: Texture2D = _load_cached_texture(p)
@@ -857,7 +910,10 @@ static func _load_first_existing_texture(paths: Array[String]) -> Texture2D:
 			return tex
 	return null
 
-func _make_ps2_mat(col: Color, rough: float, metal: float, emissive_col: Color = Color.BLACK, emission_energy: float = 0.0) -> StandardMaterial3D:
+
+func _make_ps2_mat(
+	col: Color, rough: float, metal: float, emissive_col: Color = Color.BLACK, emission_energy: float = 0.0
+) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = col
 	mat.roughness = rough
@@ -868,7 +924,10 @@ func _make_ps2_mat(col: Color, rough: float, metal: float, emissive_col: Color =
 		mat.emission_energy_multiplier = emission_energy
 	return mat
 
-func _add_box_part(parent: Node3D, part_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+
+func _add_box_part(
+	parent: Node3D, part_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = part_name
 	var bm: BoxMesh = BoxMesh.new()
@@ -879,6 +938,7 @@ func _add_box_part(parent: Node3D, part_name: String, size: Vector3, pos: Vector
 	mi.material_override = mat
 	parent.add_child(mi)
 	return mi
+
 
 func _build_fallback_mesh(parent: Node3D, style_id: String, palette: Dictionary) -> void:
 	var c_prim: Color = _parse_color(str(palette.get("primary", "#ff6a00")), Color("#ff6a00"))
@@ -900,8 +960,12 @@ func _build_fallback_mesh(parent: Node3D, style_id: String, palette: Dictionary)
 			_add_box_part(parent, "GuideBar", Vector3(0.035, 0.13, 0.78), Vector3(0.0, 0.04, -0.74), mat_acc)
 			for i: int in range(6):
 				var z_t: float = -0.44 - float(i) * 0.115
-				_add_box_part(parent, "ToothTop_%d" % i, Vector3(0.045, 0.032, 0.055), Vector3(0.0, 0.115, z_t), mat_vfx)
-				_add_box_part(parent, "ToothBot_%d" % i, Vector3(0.045, 0.032, 0.055), Vector3(0.0, -0.035, z_t), mat_acc)
+				_add_box_part(
+					parent, "ToothTop_%d" % i, Vector3(0.045, 0.032, 0.055), Vector3(0.0, 0.115, z_t), mat_vfx
+				)
+				_add_box_part(
+					parent, "ToothBot_%d" % i, Vector3(0.045, 0.032, 0.055), Vector3(0.0, -0.035, z_t), mat_acc
+				)
 		"bone_claws":
 			_add_box_part(parent, "KnuckleBracer", Vector3(0.14, 0.08, 0.16), Vector3(0.0, 0.0, -0.02), mat_sec)
 			_add_box_part(parent, "StrapBand", Vector3(0.15, 0.09, 0.04), Vector3(0.0, 0.0, -0.08), mat_acc)
@@ -909,22 +973,57 @@ func _build_fallback_mesh(parent: Node3D, style_id: String, palette: Dictionary)
 			var lengths_z: Array[float] = [0.54, 0.64, 0.52]
 			for i: int in range(3):
 				var l: float = lengths_z[i]
-				_add_box_part(parent, "ClawBase_%d" % i, Vector3(0.032, 0.045, l * 0.65), Vector3(offsets_x[i], 0.02, -0.08 - l * 0.30), mat_prim)
-				_add_box_part(parent, "ClawTip_%d" % i, Vector3(0.020, 0.028, l * 0.42), Vector3(offsets_x[i], 0.005, -0.08 - l * 0.78), mat_vfx, Vector3(-12.0, 0.0, 0.0))
+				_add_box_part(
+					parent,
+					"ClawBase_%d" % i,
+					Vector3(0.032, 0.045, l * 0.65),
+					Vector3(offsets_x[i], 0.02, -0.08 - l * 0.30),
+					mat_prim
+				)
+				_add_box_part(
+					parent,
+					"ClawTip_%d" % i,
+					Vector3(0.020, 0.028, l * 0.42),
+					Vector3(offsets_x[i], 0.005, -0.08 - l * 0.78),
+					mat_vfx,
+					Vector3(-12.0, 0.0, 0.0)
+				)
 		"goat_totem":
 			_add_box_part(parent, "StaffGrip", Vector3(0.065, 0.065, 0.36), Vector3(0.0, 0.0, -0.04), mat_sec)
 			_add_box_part(parent, "ShaftMain", Vector3(0.055, 0.055, 0.96), Vector3(0.0, 0.0, -0.62), mat_sec)
 			_add_box_part(parent, "CobaltWrap", Vector3(0.082, 0.082, 0.16), Vector3(0.0, 0.0, -0.88), mat_acc)
 			_add_box_part(parent, "GoatSkull", Vector3(0.20, 0.19, 0.24), Vector3(0.0, 0.02, -1.16), mat_prim)
-			_add_box_part(parent, "GoatSnout", Vector3(0.11, 0.09, 0.16), Vector3(0.0, -0.04, -1.29), mat_prim, Vector3(14.0, 0.0, 0.0))
-			_add_box_part(parent, "HornL", Vector3(0.05, 0.05, 0.26), Vector3(-0.12, 0.14, -1.06), mat_prim, Vector3(32.0, -28.0, 0.0))
-			_add_box_part(parent, "HornR", Vector3(0.05, 0.05, 0.26), Vector3(0.12, 0.14, -1.06), mat_prim, Vector3(32.0, 28.0, 0.0))
+			_add_box_part(
+				parent,
+				"GoatSnout",
+				Vector3(0.11, 0.09, 0.16),
+				Vector3(0.0, -0.04, -1.29),
+				mat_prim,
+				Vector3(14.0, 0.0, 0.0)
+			)
+			_add_box_part(
+				parent,
+				"HornL",
+				Vector3(0.05, 0.05, 0.26),
+				Vector3(-0.12, 0.14, -1.06),
+				mat_prim,
+				Vector3(32.0, -28.0, 0.0)
+			)
+			_add_box_part(
+				parent,
+				"HornR",
+				Vector3(0.05, 0.05, 0.26),
+				Vector3(0.12, 0.14, -1.06),
+				mat_prim,
+				Vector3(32.0, 28.0, 0.0)
+			)
 			_add_box_part(parent, "EyeL", Vector3(0.036, 0.028, 0.03), Vector3(-0.06, 0.04, -1.27), mat_vfx)
 			_add_box_part(parent, "EyeR", Vector3(0.036, 0.028, 0.03), Vector3(0.06, 0.04, -1.27), mat_vfx)
 		_:
 			_add_box_part(parent, "Hilt", Vector3(0.05, 0.05, 0.22), Vector3(0.0, 0.0, 0.0), mat_sec)
 			_add_box_part(parent, "Guard", Vector3(0.18, 0.05, 0.05), Vector3(0.0, 0.0, -0.13), mat_acc)
 			_add_box_part(parent, "Blade", Vector3(0.035, 0.08, 0.78), Vector3(0.0, 0.0, -0.54), mat_prim)
+
 
 static func _safe_float(v: Variant, fallback: float) -> float:
 	if v is float:
@@ -935,6 +1034,7 @@ static func _safe_float(v: Variant, fallback: float) -> float:
 		return float(v as int)
 	return fallback
 
+
 static func _parse_vec3(v: Variant, fallback: Vector3) -> Vector3:
 	if v is Vector3:
 		var vv: Vector3 = v as Vector3
@@ -943,12 +1043,11 @@ static func _parse_vec3(v: Variant, fallback: Vector3) -> Vector3:
 		var arr: Array = v as Array
 		if arr.size() >= 3:
 			var out: Vector3 = Vector3(
-				_safe_float(arr[0], fallback.x),
-				_safe_float(arr[1], fallback.y),
-				_safe_float(arr[2], fallback.z)
+				_safe_float(arr[0], fallback.x), _safe_float(arr[1], fallback.y), _safe_float(arr[2], fallback.z)
 			)
 			return out if _is_finite_vec3(out) else fallback
 	return fallback
+
 
 static func _parse_color(hex_str: String, fallback: Color) -> Color:
 	if hex_str.is_empty():
@@ -956,6 +1055,7 @@ static func _parse_color(hex_str: String, fallback: Color) -> Color:
 	if Color.html_is_valid(hex_str):
 		return Color.html(hex_str)
 	return fallback
+
 
 static func _is_finite_vec3(v: Vector3) -> bool:
 	return not (is_nan(v.x) or is_inf(v.x) or is_nan(v.y) or is_inf(v.y) or is_nan(v.z) or is_inf(v.z))

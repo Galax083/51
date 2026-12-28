@@ -21,6 +21,7 @@ const CORE_OVERRIDE_FILES: Array[String] = [
 ]
 const MIN_SPAWN_CLEAR_RADIUS: float = 2.4
 
+
 static func load_json_safe(res_path: String) -> Dictionary:
 	if res_path.is_empty() or not FileAccess.file_exists(res_path):
 		return {}
@@ -43,11 +44,13 @@ static func load_json_safe(res_path: String) -> Dictionary:
 		return {}
 	return data
 
+
 static func load_audio_mapping(res_path: String = AUDIO_MAPPING_PATH) -> Dictionary:
 	var raw: Dictionary = load_json_safe(res_path)
 	if raw.is_empty():
 		return {}
 	return validate_audio_mapping_dict(raw)
+
 
 static func validate_audio_mapping_dict(raw: Dictionary) -> Dictionary:
 	var source: Dictionary = raw
@@ -96,6 +99,7 @@ static func validate_audio_mapping_dict(raw: Dictionary) -> Dictionary:
 		}
 	return validated
 
+
 static func load_visual_overrides() -> Dictionary:
 	var result: Dictionary = {}
 	for key_name: String in VISUAL_OVERRIDE_FILES:
@@ -108,6 +112,7 @@ static func load_visual_overrides() -> Dictionary:
 		result[key_name] = data
 	return result
 
+
 static func load_core_overrides() -> Dictionary:
 	var result: Dictionary = {}
 	for key_name: String in CORE_OVERRIDE_FILES:
@@ -118,12 +123,14 @@ static func load_core_overrides() -> Dictionary:
 		result[key_name] = data
 	return result
 
+
 static func has_any_overrides() -> bool:
 	return (
 		not load_audio_mapping().is_empty()
 		or not load_visual_overrides().is_empty()
 		or not load_core_overrides().is_empty()
 	)
+
 
 static func _extract_resource_path(entry: Dictionary) -> String:
 	var rp_var: Variant = entry.get("resource_path", null)
@@ -138,6 +145,7 @@ static func _extract_resource_path(entry: Dictionary) -> String:
 			return fp
 	return ""
 
+
 static func _is_valid_hitfeel_physics(data: Dictionary) -> bool:
 	var radius_var: Variant = data.get("spawn_clear_radius", null)
 	if not (radius_var is float or radius_var is int):
@@ -150,6 +158,7 @@ static func _is_valid_hitfeel_physics(data: Dictionary) -> bool:
 		return false
 	return true
 
+
 static func _to_finite_float(value: Variant, fallback: float) -> float:
 	if value is float:
 		var f: float = value as float
@@ -158,6 +167,7 @@ static func _to_finite_float(value: Variant, fallback: float) -> float:
 	elif value is int:
 		return float(value as int)
 	return fallback
+
 
 static func _has_invalid_number(value: Variant) -> bool:
 	if value is float:

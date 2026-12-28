@@ -1,7 +1,6 @@
 class_name GameHud
 extends CanvasLayer
 
-
 signal pause_toggled(is_paused: bool)
 signal karma_selected(choice: Dictionary)
 signal return_to_title_requested
@@ -66,6 +65,7 @@ var _movelist_hint_override: String = ""
 var _help_title_override: String = ""
 var _help_body_override: String = ""
 
+
 func _ready() -> void:
 	if str(name).is_empty() or str(name).begins_with("@"):
 		name = "GameHud"
@@ -80,6 +80,7 @@ func _ready() -> void:
 	_refresh_device_ui()
 	set_process(false)
 
+
 func _exit_tree() -> void:
 	_overlay_focus_scope.close(false)
 	if has_node("/root/GameState"):
@@ -90,6 +91,7 @@ func _exit_tree() -> void:
 		var cb_loc := Callable(self, "_on_locale_changed")
 		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb_loc):
 			gs.disconnect("locale_changed", cb_loc)
+
 
 func _on_settings_changed() -> void:
 	if _root and is_instance_valid(_root):
@@ -112,6 +114,7 @@ func _refresh_palette_colors() -> void:
 	if _dialogue_panel and _dialogue_panel.visible:
 		_apply_dialogue_tone_style(_last_dialogue_tone)
 
+
 func _on_locale_changed(_new_locale: String) -> void:
 	if _overlay_close_btn:
 		_overlay_close_btn.text = tr("UI_CLOSE")
@@ -129,16 +132,20 @@ func _on_locale_changed(_new_locale: String) -> void:
 				if not _last_dossier_id.is_empty():
 					show_dossier(_last_dossier_id)
 
+
 func _on_input_device_changed(_dev: String) -> void:
 	_refresh_device_ui()
+
 
 func _on_combo_points_changed(_pts: int) -> void:
 	if _points_label:
 		_points_label.text = tr("HUD_COMBO_POINTS_FMT") % GameState.combo_points
 
+
 func _refresh_rank_label() -> void:
 	if _rank_label:
 		_rank_label.text = tr("HUD_RANK_KARMA_FMT") % [GameState.rank, GameState.karma_label]
+
 
 func _refresh_device_ui() -> void:
 	if _device_label:
@@ -161,6 +168,7 @@ func _refresh_device_ui() -> void:
 		elif _overlay_kind == "help":
 			show_help()
 
+
 func _process(delta: float) -> void:
 	if _toast_timer <= 0.0:
 		set_process(false)
@@ -174,8 +182,10 @@ func _process(delta: float) -> void:
 				ip.visible = false
 		set_process(false)
 
+
 func is_blocking_input() -> bool:
 	return _dialogue_panel.visible or _overlay_layer.visible
+
 
 func _build_ui() -> void:
 	var vig := ColorRect.new()
@@ -212,16 +222,29 @@ func _build_ui() -> void:
 	_active_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tl_hdr.add_child(_active_portrait_slot)
 
-	_active_label = UiThemeFactory.make_label("Nastysean", "17", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_active_label = UiThemeFactory.make_label(
+		"Nastysean", "17", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	_active_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tl_hdr.add_child(_active_label)
 
 	var pt_chip := UiThemeFactory.make_panel("chip", Color(1.0, 1.0, 1.0, 0.22), Color(1.0, 1.0, 1.0, 0.12))
 	tl_hdr.add_child(pt_chip)
-	_points_label = UiThemeFactory.make_label(tr("HUD_COMBO_POINTS_FMT") % GameState.combo_points, "caption", UiThemeFactory.COL_WARN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
+	_points_label = UiThemeFactory.make_label(
+		tr("HUD_COMBO_POINTS_FMT") % GameState.combo_points,
+		"caption",
+		UiThemeFactory.COL_WARN,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	pt_chip.add_child(_points_label)
 
-	_rank_label = UiThemeFactory.make_label(tr("HUD_RANK_KARMA_FMT") % [GameState.rank, GameState.karma_label], "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_rank_label = UiThemeFactory.make_label(
+		tr("HUD_RANK_KARMA_FMT") % [GameState.rank, GameState.karma_label],
+		"caption",
+		UiThemeFactory.COL_MUTED,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	tl_vb.add_child(_rank_label)
 
 	var energy_row := HBoxContainer.new()
@@ -243,11 +266,15 @@ func _build_ui() -> void:
 	UiThemeFactory.apply_caption(_energy_label, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	energy_row.add_child(_energy_label)
 
-	_ability_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_ability_label = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	tl_vb.add_child(_ability_label)
 
 	var seg_wrap := PanelContainer.new()
-	var seg_sb := UiThemeFactory.make_capsule_chip_style(Color(0.02, 0.03, 0.05, 0.56), Color(1.0, 1.0, 1.0, 0.14), 16, 4, 4)
+	var seg_sb := UiThemeFactory.make_capsule_chip_style(
+		Color(0.02, 0.03, 0.05, 0.56), Color(1.0, 1.0, 1.0, 0.14), 16, 4, 4
+	)
 	UiThemeFactory.apply_panel_style(seg_wrap, seg_sb)
 	tl_vb.add_child(seg_wrap)
 	var party_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_XS)
@@ -262,9 +289,10 @@ func _build_ui() -> void:
 		btn.focus_mode = Control.FOCUS_NONE
 		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
-		btn.pressed.connect(func():
-			if not is_blocking_input():
-				party_character_selected.emit(cid)
+		btn.pressed.connect(
+			func():
+				if not is_blocking_input():
+					party_character_selected.emit(cid)
 		)
 		party_row.add_child(btn)
 		_party_buttons[cid] = btn
@@ -286,7 +314,9 @@ func _build_ui() -> void:
 
 	var tr_hdr := HBoxContainer.new()
 	tr_vb.add_child(tr_hdr)
-	_status_title_label = UiThemeFactory.make_label("SLAUGHTER PROTOCOL", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_status_title_label = UiThemeFactory.make_label(
+		"SLAUGHTER PROTOCOL", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	_status_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tr_hdr.add_child(_status_title_label)
 	var status_pill := UiThemeFactory.make_status_pill("FILE #00", UiThemeFactory.resolve_semantic_color("cyan"), "cyan")
@@ -297,14 +327,21 @@ func _build_ui() -> void:
 	_relay_bar.ratio = 0.0
 	tr_vb.add_child(_relay_bar)
 
-	_objective_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_objective_label = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	tr_vb.add_child(_objective_label)
 
 	_compass_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_compass_lbl.visible = false
 	tr_vb.add_child(_compass_lbl)
 
-	_device_label = UiThemeFactory.make_label(InputPromptManager.get_compact_device_hint(), "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_device_label = UiThemeFactory.make_label(
+		InputPromptManager.get_compact_device_hint(),
+		"caption",
+		UiThemeFactory.COL_MUTED,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	tr_vb.add_child(_device_label)
 
 	# Combo readout
@@ -390,7 +427,9 @@ func _build_ui() -> void:
 	var d_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	_dialogue_panel.add_child(d_vb)
 
-	_dialogue_speaker = UiThemeFactory.make_label("", "body", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_dialogue_speaker = UiThemeFactory.make_label(
+		"", "body", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	d_vb.add_child(_dialogue_speaker)
 
 	_dialogue_text = Label.new()
@@ -451,6 +490,7 @@ func _build_ui() -> void:
 	_overlay_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_overlay_scroll.add_child(_overlay_body)
 
+
 func update_active_character(char_id: String) -> void:
 	_last_char_id = char_id
 	var ch := GameDatabase.get_character(char_id)
@@ -464,7 +504,9 @@ func update_active_character(char_id: String) -> void:
 		_active_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(char_id, acc, Vector2(44, 44)))
 	_active_label.text = "%s  ·  %s" % [ch["name"], ch["role"]]
 	UiThemeFactory.set_text_color(_active_label, UiThemeFactory.COL_TEXT)
-	_ability_label.text = InputPromptManager.format_tokens("%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])])
+	_ability_label.text = InputPromptManager.format_tokens(
+		"%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])]
+	)
 	if _energy_bar:
 		_energy_bar.fill_color = acc
 		_energy_bar.queue_redraw()
@@ -481,12 +523,14 @@ func update_active_character(char_id: String) -> void:
 			UiThemeFactory.style_button(b, "custom", Color(1.0, 1.0, 1.0, 0.0), 1, Color(1.0, 1.0, 1.0, 0.06))
 			UiThemeFactory.set_text_color(b, UiThemeFactory.COL_MUTED)
 
+
 func update_energy(ratio: float) -> void:
 	_energy_ratio = clampf(ratio, 0.0, 1.0)
 	if _energy_bar:
 		_energy_bar.ratio = _energy_ratio
 	if _energy_label:
 		_energy_label.text = "ENERGIA %d%%" % int(roundf(_energy_ratio * 100.0))
+
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
 	_use_custom_status = false
@@ -496,15 +540,18 @@ func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, doss
 	_last_dossiers_total = dossiers_total
 	if _relay_bar:
 		_relay_bar.ratio = float(relays_on) / maxf(1.0, float(relays_total))
-	_objective_label.text = "RELAY: %d/%d   |   DOSSIER: %d/%d\n%s" % [
-		relays_on, relays_total, dossiers_on, dossiers_total, InputPromptManager.get_hud_quick_bar()
-	]
+	_objective_label.text = (
+		"RELAY: %d/%d   |   DOSSIER: %d/%d\n%s"
+		% [relays_on, relays_total, dossiers_on, dossiers_total, InputPromptManager.get_hud_quick_bar()]
+	)
+
 
 func set_status_header(title: String, pill_text: String = "") -> void:
 	if _status_title_label and not title.is_empty():
 		_status_title_label.text = title
 	if _status_pill_label and not pill_text.is_empty():
 		_status_pill_label.text = pill_text
+
 
 func set_status_progress(ratio: float, status_text: String) -> void:
 	_use_custom_status = true
@@ -515,10 +562,12 @@ func set_status_progress(ratio: float, status_text: String) -> void:
 	if _objective_label:
 		_objective_label.text = InputPromptManager.format_tokens(status_text)
 
+
 func set_compass_text(text: String) -> void:
 	if _compass_lbl:
 		_compass_lbl.text = text
 		_compass_lbl.visible = not text.is_empty()
+
 
 func set_speedometer(is_visible: bool, text: String = "") -> void:
 	if is_visible or not text.is_empty():
@@ -530,7 +579,10 @@ func set_speedometer(is_visible: bool, text: String = "") -> void:
 		if is_visible:
 			_speed_label.text = InputPromptManager.format_tokens(text)
 
-func configure_overlay_copy(pause_title: String = "", movelist_hint: String = "", help_title: String = "", help_body: String = "") -> void:
+
+func configure_overlay_copy(
+	pause_title: String = "", movelist_hint: String = "", help_title: String = "", help_body: String = ""
+) -> void:
 	if not pause_title.is_empty():
 		_pause_title_override = pause_title
 	if not movelist_hint.is_empty():
@@ -540,14 +592,17 @@ func configure_overlay_copy(pause_title: String = "", movelist_hint: String = ""
 	if not help_body.is_empty():
 		_help_body_override = help_body
 
+
 func get_active_overlay_kind() -> String:
 	return _overlay_kind if (_overlay_layer and _overlay_layer.visible) else ""
+
 
 func set_prompt(text: String) -> void:
 	_last_prompt_raw = text
 	var formatted := InputPromptManager.format_tokens(text) if not text.is_empty() else ""
 	_prompt_panel.visible = not formatted.is_empty() and not is_blocking_input()
 	_prompt_label.text = formatted
+
 
 func show_toast(text: String, duration: float = 2.6) -> void:
 	_toast_label.text = InputPromptManager.format_tokens(text)
@@ -564,12 +619,15 @@ func show_toast(text: String, duration: float = 2.6) -> void:
 	_toast_timer = GameState.get_toast_duration(duration)
 	set_process(true)
 
+
 func show_combo(count: int, finisher_text: String = "") -> void:
 	if count <= 0 and finisher_text.is_empty():
 		_combo_label.visible = false
 		return
 	_combo_label.visible = true
-	_combo_label.text = ("%s\n%d HIT COMBO" % [finisher_text, count]) if not finisher_text.is_empty() else ("%d HIT COMBO" % count)
+	_combo_label.text = (
+		("%s\n%d HIT COMBO" % [finisher_text, count]) if not finisher_text.is_empty() else ("%d HIT COMBO" % count)
+	)
 	if is_inside_tree():
 		if _combo_tween != null and _combo_tween.is_valid():
 			_combo_tween.kill()
@@ -577,6 +635,7 @@ func show_combo(count: int, finisher_text: String = "") -> void:
 		_combo_label.scale = Vector2(1.22, 1.22)
 		_combo_tween = create_tween()
 		_combo_tween.tween_property(_combo_label, "scale", Vector2.ONE, 0.14)
+
 
 func start_dialogue(lines: Array[Dictionary], on_complete: Callable = Callable()) -> void:
 	if lines.is_empty():
@@ -587,6 +646,7 @@ func start_dialogue(lines: Array[Dictionary], on_complete: Callable = Callable()
 	_prompt_panel.visible = false
 	_show_current_dialogue()
 
+
 func _dialogue_tone_prefix(tone: String) -> String:
 	match tone:
 		"dreamcore":
@@ -595,6 +655,7 @@ func _dialogue_tone_prefix(tone: String) -> String:
 			return "[▲ ALLERTA]"
 		_:
 			return "[● COMM]"
+
 
 func _apply_dialogue_tone_style(tone: String) -> void:
 	if _dialogue_speaker == null:
@@ -609,6 +670,7 @@ func _apply_dialogue_tone_style(tone: String) -> void:
 			sem_role = "accent"
 	var col := UiThemeFactory.resolve_semantic_color(sem_role)
 	UiThemeFactory.set_text_color(_dialogue_speaker, col.lightened(0.16))
+
 
 func _show_current_dialogue() -> void:
 	if _dialogue_queue.is_empty():
@@ -626,6 +688,7 @@ func _show_current_dialogue() -> void:
 	_apply_dialogue_tone_style(tone)
 	_dialogue_text.text = InputPromptManager.format_tokens(tr(str(line.get("text", ""))))
 
+
 func advance_dialogue() -> void:
 	if not _dialogue_panel.visible:
 		return
@@ -634,9 +697,11 @@ func advance_dialogue() -> void:
 		_dialogue_queue.pop_front()
 	_show_current_dialogue()
 
+
 func _clear_overlay() -> void:
 	for c in _overlay_body.get_children():
 		c.queue_free()
+
 
 func _set_overlay_open(is_open: bool) -> void:
 	var was_open := _overlay_layer.visible
@@ -645,6 +710,7 @@ func _set_overlay_open(is_open: bool) -> void:
 		_prompt_panel.visible = not _last_prompt_raw.is_empty() and not is_blocking_input()
 	if was_open != is_open:
 		overlay_visibility_changed.emit(is_open)
+
 
 func close_overlay() -> void:
 	if _overlay_kind == "karma":
@@ -656,11 +722,18 @@ func close_overlay() -> void:
 		pause_toggled.emit(false)
 	_set_overlay_open(false)
 
+
 func _wire_overlay_focus_neighbors() -> void:
 	var body_controls: Array[Control] = UiFocusManager.collect_focusables(_overlay_body)
 	UiFocusManager.wire_vertical_chain(body_controls, false)
-	if _overlay_close_btn != null and is_instance_valid(_overlay_close_btn) and _overlay_close_btn.visible and not body_controls.is_empty():
+	if (
+		_overlay_close_btn != null
+		and is_instance_valid(_overlay_close_btn)
+		and _overlay_close_btn.visible
+		and not body_controls.is_empty()
+	):
 		UiFocusManager.link_vertical([_overlay_close_btn], [body_controls[0]])
+
 
 func _open_overlay_focus(initial_focus: Control = null) -> void:
 	var dismissible: bool = _overlay_kind != "karma"
@@ -669,12 +742,9 @@ func _open_overlay_focus(initial_focus: Control = null) -> void:
 	_wire_overlay_focus_neighbors()
 	_overlay_focus_scope.set_scroll_container(_overlay_scroll)
 	_overlay_focus_scope.open(
-		_overlay_layer,
-		initial_focus,
-		_overlay_close_btn if dismissible else null,
-		[],
-		_overlay_body
+		_overlay_layer, initial_focus, _overlay_close_btn if dismissible else null, [], _overlay_body
 	)
+
 
 func show_dossier(dossier_id: String) -> void:
 	var d := GameDatabase.get_dossier(dossier_id)
@@ -683,7 +753,8 @@ func show_dossier(dossier_id: String) -> void:
 	_last_dossier_id = dossier_id
 	_clear_overlay()
 	_overlay_kind = "dossier"
-	if _overlay_tag: _overlay_tag.text = str(d["classification"])
+	if _overlay_tag:
+		_overlay_tag.text = str(d["classification"])
 	_overlay_title.text = "%s — %s" % [d["code"], d["title"]]
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -692,19 +763,31 @@ func show_dossier(dossier_id: String) -> void:
 	_set_overlay_open(true)
 	_open_overlay_focus()
 
+
 func show_movelist(active_char_id: String) -> void:
 	_last_char_id = active_char_id
 	_clear_overlay()
 	_overlay_kind = "movelist"
 	var ch := GameDatabase.get_character(active_char_id)
-	if _overlay_tag: _overlay_tag.text = InputPromptManager.get_device_label()
+	if _overlay_tag:
+		_overlay_tag.text = InputPromptManager.get_device_label()
 	_overlay_title.text = tr("HUD_MOVELIST_TITLE_FMT") % str(ch.get("name", "")).to_upper()
 
 	var movelist_hint := _movelist_hint_override if not _movelist_hint_override.is_empty() else tr("HUD_MOVELIST_HINT")
-	var hdr := UiThemeFactory.make_label("%s\n%s" % [
-		tr("HUD_MOVELIST_HEADER_FMT") % [GameState.combo_points, ", ".join(ch.get("fighting_styles", []))],
-		movelist_hint,
-	], "body", UiThemeFactory.COL_DOSSIER)
+	var hdr := (
+		UiThemeFactory
+		. make_label(
+			(
+				"%s\n%s"
+				% [
+					tr("HUD_MOVELIST_HEADER_FMT") % [GameState.combo_points, ", ".join(ch.get("fighting_styles", []))],
+					movelist_hint,
+				]
+			),
+			"body",
+			UiThemeFactory.COL_DOSSIER
+		)
+	)
 	_overlay_body.add_child(hdr)
 
 	var combos := CombatDatabase.get_combos_for_character(active_char_id)
@@ -727,17 +810,43 @@ func show_movelist(active_char_id: String) -> void:
 		var hdr_row := UiThemeFactory.make_hbox(8)
 		vb.add_child(hdr_row)
 		var tier_str := str(combo.get("tier", "BASE"))
-		var tier_col := UiThemeFactory.COL_CYAN if tier_str.begins_with("T1") else (UiThemeFactory.COL_ACCENT if tier_str.begins_with("T2") else (UiThemeFactory.COL_WARN if tier_str.begins_with("T3") else UiThemeFactory.COL_DANGER))
+		var tier_col := (
+			UiThemeFactory.COL_CYAN
+			if tier_str.begins_with("T1")
+			else (
+				UiThemeFactory.COL_ACCENT
+				if tier_str.begins_with("T2")
+				else (UiThemeFactory.COL_WARN if tier_str.begins_with("T3") else UiThemeFactory.COL_DANGER)
+			)
+		)
 		if tier_str == "BASE":
 			tier_col = UiThemeFactory.COL_MUTED
 		hdr_row.add_child(UiThemeFactory.make_status_pill(tier_str, tier_col))
 
 		var eff_str := ("  [%s]" % str(combo["effect"])) if combo.has("effect") else ""
-		var title := UiThemeFactory.make_label("%s%s   —   %s" % [str(combo["name"]), eff_str, tr("HUD_COMBO_UNLOCKED") if unlocked else (tr("HUD_COMBO_LOCKED_FMT") % cost)], "body", UiThemeFactory.COL_TEXT if unlocked else UiThemeFactory.COL_WARN)
+		var title := UiThemeFactory.make_label(
+			(
+				"%s%s   —   %s"
+				% [
+					str(combo["name"]),
+					eff_str,
+					tr("HUD_COMBO_UNLOCKED") if unlocked else (tr("HUD_COMBO_LOCKED_FMT") % cost)
+				]
+			),
+			"body",
+			UiThemeFactory.COL_TEXT if unlocked else UiThemeFactory.COL_WARN
+		)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hdr_row.add_child(title)
 
-		var seq := UiThemeFactory.make_label(tr("HUD_COMBO_CMD_FMT") % [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))], "label", UiThemeFactory.COL_DOSSIER)
+		var seq := UiThemeFactory.make_label(
+			(
+				tr("HUD_COMBO_CMD_FMT")
+				% [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
+			),
+			"label",
+			UiThemeFactory.COL_DOSSIER
+		)
 		vb.add_child(seq)
 
 		var desc := UiThemeFactory.make_label(tr(str(combo.get("desc", ""))), "caption", UiThemeFactory.COL_MUTED)
@@ -747,21 +856,24 @@ func show_movelist(active_char_id: String) -> void:
 			var ubtn := Button.new()
 			ubtn.text = tr("HUD_BTN_UNLOCK_FMT") % cost
 			ubtn.disabled = GameState.combo_points < cost
-			ubtn.pressed.connect(func():
-				if GameState.unlock_combo(cid, true):
-					AudioManager.play_sfx("relay_on")
-					show_toast(tr("HUD_TOAST_COMBO_UNLOCKED_FMT") % str(combo["name"]))
-					show_movelist(active_char_id)
+			ubtn.pressed.connect(
+				func():
+					if GameState.unlock_combo(cid, true):
+						AudioManager.play_sfx("relay_on")
+						show_toast(tr("HUD_TOAST_COMBO_UNLOCKED_FMT") % str(combo["name"]))
+						show_movelist(active_char_id)
 			)
 			row.add_child(ubtn)
 
 	_set_overlay_open(true)
 	_open_overlay_focus()
 
+
 func show_help() -> void:
 	_clear_overlay()
 	_overlay_kind = "help"
-	if _overlay_tag: _overlay_tag.text = InputPromptManager.get_device_label()
+	if _overlay_tag:
+		_overlay_tag.text = InputPromptManager.get_device_label()
 	_overlay_title.text = _help_title_override if not _help_title_override.is_empty() else tr("HUD_HELP_TITLE")
 	var l := Label.new()
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -771,13 +883,15 @@ func show_help() -> void:
 	_set_overlay_open(true)
 	_open_overlay_focus()
 
+
 func show_pause() -> void:
 	_clear_overlay()
 	_overlay_kind = "pause"
 	if not _paused:
 		_paused = true
 		pause_toggled.emit(true)
-	if _overlay_tag: _overlay_tag.text = tr("HUD_PAUSE_TAG")
+	if _overlay_tag:
+		_overlay_tag.text = tr("HUD_PAUSE_TAG")
 	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else tr("HUD_PAUSE_TITLE")
 
 	var lang_row := HBoxContainer.new()
@@ -799,10 +913,11 @@ func show_pause() -> void:
 		if str(opt_entry["id"]) == GameState.locale:
 			lang_sel = i
 	lang_opt.selected = lang_sel
-	lang_opt.item_selected.connect(func(idx: int):
-		var chosen_loc := str(GameState.LOCALE_OPTIONS[idx]["id"])
-		GameState.set_locale(chosen_loc, true)
-		AudioManager.play_sfx("ui_beep")
+	lang_opt.item_selected.connect(
+		func(idx: int):
+			var chosen_loc := str(GameState.LOCALE_OPTIONS[idx]["id"])
+			GameState.set_locale(chosen_loc, true)
+			AudioManager.play_sfx("ui_beep")
 	)
 	lang_row.add_child(lang_opt)
 
@@ -811,7 +926,11 @@ func show_pause() -> void:
 		{"key": "auto_camera", "label": tr("SETTINGS_AUTO_CAM_RECOMMENDED"), "val": GameState.auto_camera},
 		{"key": "bloom_enabled", "label": tr("SETTINGS_BLOOM"), "val": GameState.bloom_enabled},
 		{"key": "ssao_enabled", "label": tr("SETTINGS_SSAO_SHORT"), "val": GameState.ssao_enabled},
-		{"key": "volumetric_fog_enabled", "label": tr("SETTINGS_VOLUMETRIC_FOG"), "val": GameState.volumetric_fog_enabled},
+		{
+			"key": "volumetric_fog_enabled",
+			"label": tr("SETTINGS_VOLUMETRIC_FOG"),
+			"val": GameState.volumetric_fog_enabled
+		},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
 	]:
@@ -828,8 +947,8 @@ func show_pause() -> void:
 	preset_chk.name = "PausePresetCheck"
 	preset_chk.text = tr("SETTINGS_KB_ONLY_PRESET")
 	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
-	preset_chk.toggled.connect(func(v: bool):
-		GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
+	preset_chk.toggled.connect(
+		func(v: bool): GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
 	)
 	_overlay_body.add_child(preset_chk)
 
@@ -837,9 +956,7 @@ func show_pause() -> void:
 	notif_dur_chk.name = "ExtendedNotificationDurationChk"
 	notif_dur_chk.text = tr("SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS")
 	notif_dur_chk.button_pressed = GameState.extended_notification_duration_enabled
-	notif_dur_chk.toggled.connect(func(v: bool):
-		GameState.set_setting("extended_notification_duration_enabled", v)
-	)
+	notif_dur_chk.toggled.connect(func(v: bool): GameState.set_setting("extended_notification_duration_enabled", v))
 	_overlay_body.add_child(notif_dur_chk)
 
 	var res_btn := Button.new()
@@ -857,10 +974,12 @@ func show_pause() -> void:
 	_set_overlay_open(true)
 	_open_overlay_focus(first_toggle)
 
+
 func show_karma_choice() -> void:
 	_clear_overlay()
 	_overlay_kind = "karma"
-	if _overlay_tag: _overlay_tag.text = tr("HUD_KARMA_TAG")
+	if _overlay_tag:
+		_overlay_tag.text = tr("HUD_KARMA_TAG")
 	_overlay_title.text = tr("HUD_KARMA_TITLE")
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -879,11 +998,12 @@ func show_karma_choice() -> void:
 		btn.text = "%s\n%s" % [loc_choice["label"], loc_choice["subtitle"]]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.pressed.connect(func():
-			_overlay_kind = ""
-			_set_overlay_open(false)
-			_overlay_focus_scope.close(true)
-			karma_selected.emit(loc_choice)
+		btn.pressed.connect(
+			func():
+				_overlay_kind = ""
+				_set_overlay_open(false)
+				_overlay_focus_scope.close(true)
+				karma_selected.emit(loc_choice)
 		)
 		_overlay_body.add_child(btn)
 		if first_choice_btn == null:
@@ -891,13 +1011,19 @@ func show_karma_choice() -> void:
 	_set_overlay_open(true)
 	_open_overlay_focus(first_choice_btn)
 
+
 func _input(event: InputEvent) -> void:
 	if _overlay_layer != null and _overlay_layer.visible:
 		if _overlay_focus_scope.handle_input(event, _overlay_scroll):
 			return
 
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _overlay_layer != null and _overlay_layer.visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+	if (
+		_overlay_layer != null
+		and _overlay_layer.visible
+		and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"))
+	):
 		if _overlay_kind != "karma":
 			get_viewport().set_input_as_handled()
 			close_overlay()

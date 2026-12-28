@@ -120,7 +120,6 @@ const STRUCTURAL_NAME_SUBSTRINGS: PackedStringArray = [
 	"step",
 ]
 
-
 static var _texture_cache: Dictionary = {}
 static var _meta_cache: Dictionary = {}
 static var _material_cache: Dictionary = {}
@@ -153,7 +152,9 @@ static func get_cache_stats() -> Dictionary:
 
 
 static func _is_triplanar_allowed_for_preset() -> bool:
-	var preset_id: String = str(GameState.graphics_preset).to_lower() if RenderPipeline2026.has_class_gamestate() else "medium"
+	var preset_id: String = (
+		str(GameState.graphics_preset).to_lower() if RenderPipeline2026.has_class_gamestate() else "medium"
+	)
 	return preset_id == "high" or preset_id == "ultra"
 
 
@@ -229,7 +230,11 @@ static func _resolve_or_cache_kit_meta(clean_id: String, mat_dir: String) -> Dic
 		return invalid_entry
 
 	var tex_paths: Dictionary = _resolve_texture_paths(mat_dir, files, meta)
-	if str(tex_paths.get("albedo", "")).is_empty() or str(tex_paths.get("normal_gl", "")).is_empty() or str(tex_paths.get("orm", "")).is_empty():
+	if (
+		str(tex_paths.get("albedo", "")).is_empty()
+		or str(tex_paths.get("normal_gl", "")).is_empty()
+		or str(tex_paths.get("orm", "")).is_empty()
+	):
 		_meta_cache[clean_id] = invalid_entry
 		return invalid_entry
 
@@ -291,9 +296,27 @@ static func _resolve_texture_paths(mat_dir: String, files: PackedStringArray, me
 	if raw_textures is Dictionary:
 		textures_meta = raw_textures as Dictionary
 
-	var albedo_path: String = _find_texture_path(mat_dir, files, meta, textures_meta, ["albedo", "albedo_texture", "base_color"], DEFAULT_ALBEDO_FILE, "_albedo.png")
-	var normal_path: String = _find_texture_path(mat_dir, files, meta, textures_meta, ["normal_gl", "normal", "normal_texture"], DEFAULT_NORMAL_FILE, "_normal_gl.png")
-	var orm_path: String = _find_texture_path(mat_dir, files, meta, textures_meta, ["orm", "orm_texture"], DEFAULT_ORM_FILE, "_orm.png")
+	var albedo_path: String = _find_texture_path(
+		mat_dir,
+		files,
+		meta,
+		textures_meta,
+		["albedo", "albedo_texture", "base_color"],
+		DEFAULT_ALBEDO_FILE,
+		"_albedo.png"
+	)
+	var normal_path: String = _find_texture_path(
+		mat_dir,
+		files,
+		meta,
+		textures_meta,
+		["normal_gl", "normal", "normal_texture"],
+		DEFAULT_NORMAL_FILE,
+		"_normal_gl.png"
+	)
+	var orm_path: String = _find_texture_path(
+		mat_dir, files, meta, textures_meta, ["orm", "orm_texture"], DEFAULT_ORM_FILE, "_orm.png"
+	)
 
 	return {
 		"albedo": albedo_path,
@@ -363,11 +386,7 @@ static func _load_texture_silent(res_path: String) -> Texture2D:
 
 
 static func _build_pbr_material(
-	albedo_tex: Texture2D,
-	normal_tex: Texture2D,
-	orm_tex: Texture2D,
-	meta: Dictionary,
-	allow_triplanar: bool = true
+	albedo_tex: Texture2D, normal_tex: Texture2D, orm_tex: Texture2D, meta: Dictionary, allow_triplanar: bool = true
 ) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -434,10 +453,7 @@ static func _is_structural_mesh_name(own_name: String) -> bool:
 	if _mesh_name_structural_cache.has(own_name):
 		return bool(_mesh_name_structural_cache[own_name])
 	_ensure_regex_compiled()
-	var result: bool = (
-		_excluded_name_regex.search(own_name) == null
-		and _structural_name_regex.search(own_name) != null
-	)
+	var result: bool = _excluded_name_regex.search(own_name) == null and _structural_name_regex.search(own_name) != null
 	_mesh_name_structural_cache[own_name] = result
 	return result
 

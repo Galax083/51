@@ -28,8 +28,7 @@ def _git(repo: Path, *args: str, env: dict[str, str] | None = None) -> subproces
         ["git", *args],
         cwd=str(repo),
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -49,17 +48,11 @@ def _init_temp_repo(base: Path) -> Path:
     shutil.copy2(HOOK_PATH, repo / ".githooks" / "pre-commit")
     shutil.copy2(PYPROJECT_PATH, repo / "pyproject.toml")
     shutil.copy2(GDLINTRC_PATH, repo / ".gdlintrc")
-    dummy_webhook = (
-        "https://discord.com/api/webhooks/"
-        + "000000000000000000/"
-        + "placeholder_example_token"
-    )
+    dummy_webhook = "https://discord.com/api/webhooks/" + "000000000000000000/" + "placeholder_example_token"
     dummy_tg_key = "TELEGRAM_BOT_" + "TOKEN"
     dummy_tg_val = "123456789:" + "A" * 35
     (repo / ".env.example").write_text(
-        "# Example only\n"
-        f"DISCORD_WEBHOOK_URLS={dummy_webhook}\n"
-        f"{dummy_tg_key}={dummy_tg_val}\n",
+        f"# Example only\nDISCORD_WEBHOOK_URLS={dummy_webhook}\n{dummy_tg_key}={dummy_tg_val}\n",
         encoding="utf-8",
     )
     _git(repo, "add", ".")
@@ -76,8 +69,7 @@ def _run_checker(
         [sys.executable, str(repo / "tools" / "pre_commit_check.py"), *args],
         cwd=str(repo),
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -189,9 +181,7 @@ class TestPreCommitCheck(unittest.TestCase):
             env = _env_without_linters(Path(tmp))
 
             discord_url = (
-                "https://discord.com/api/webhooks/"
-                + "123456789012345678/"
-                + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
+                "https://discord.com/api/webhooks/" + "123456789012345678/" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
             )
             telegram_tok = "123456789:" + "A" * 35
             priv_key = "-----BEGIN " + "RSA " + "PRIVATE KEY-----"
@@ -264,8 +254,7 @@ class TestPreCommitCheck(unittest.TestCase):
                 ["git", "commit", "-m", "Should be blocked"],
                 cwd=str(repo),
                 env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",

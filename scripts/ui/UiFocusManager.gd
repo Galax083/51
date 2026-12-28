@@ -159,10 +159,7 @@ static func wire_vertical_chain(controls: Array, wrap: bool = false) -> void:
 
 
 static func wire_grid_neighbors(
-	controls: Array,
-	columns: int,
-	wrap_horizontal: bool = false,
-	wrap_vertical: bool = false
+	controls: Array, columns: int, wrap_horizontal: bool = false, wrap_vertical: bool = false
 ) -> void:
 	var valid: Array[Control] = _filter_wireable(controls)
 	var count: int = valid.size()
@@ -299,7 +296,8 @@ static func find_control_by_name(root_node: Node, target_name: String) -> Contro
 	return null
 
 
-class UiFocusScope extends RefCounted:
+class UiFocusScope:
+	extends RefCounted
 	var root: Control = null
 	var _previous_focus: Control = null
 	var _fallback_focus: Control = null
@@ -349,7 +347,9 @@ class UiFocusScope extends RefCounted:
 		if fallback != null and UiFocusManager.safe_grab_focus(fallback):
 			_last_focused_key = str(fallback.name)
 			return true
-		var first_ctrl: Control = UiFocusManager.find_first_focusable(search_root if (search_root != null and is_instance_valid(search_root)) else root)
+		var first_ctrl: Control = UiFocusManager.find_first_focusable(
+			search_root if (search_root != null and is_instance_valid(search_root)) else root
+		)
 		if first_ctrl != null and UiFocusManager.safe_grab_focus(first_ctrl):
 			_last_focused_key = str(first_ctrl.name)
 			return true
@@ -414,7 +414,9 @@ class UiFocusScope extends RefCounted:
 				return
 			var next_scope: UiFocusScope = UiFocusManager.get_active_scope()
 			if next_scope != null and next_scope.root != null and is_instance_valid(next_scope.root):
-				next_scope.restore_focus_by_key(next_scope._search_root, next_scope.get_last_focused_key(), next_scope._fallback_focus)
+				next_scope.restore_focus_by_key(
+					next_scope._search_root, next_scope.get_last_focused_key(), next_scope._fallback_focus
+				)
 
 	func _apply_initial_focus(initial_focus: Control) -> bool:
 		if not _is_open or root == null or not is_instance_valid(root):
@@ -469,10 +471,15 @@ class UiFocusScope extends RefCounted:
 			var iid: int = ctrl.get_instance_id()
 			if not seen.has(iid) and ctrl.focus_mode != Control.FOCUS_NONE:
 				seen[iid] = true
-				_isolated_controls.append({
-					"control": ctrl,
-					"focus_mode": ctrl.focus_mode,
-				})
+				(
+					_isolated_controls
+					. append(
+						{
+							"control": ctrl,
+							"focus_mode": ctrl.focus_mode,
+						}
+					)
+				)
 				ctrl.focus_mode = Control.FOCUS_NONE
 		for child: Node in node.get_children():
 			_isolate_subtree(child, excluded_root, seen)
@@ -514,7 +521,11 @@ class UiFocusScope extends RefCounted:
 		if vp == null:
 			return false
 
-		var active_scroll: ScrollContainer = scroll_container if (scroll_container != null and is_instance_valid(scroll_container)) else _scroll_container
+		var active_scroll: ScrollContainer = (
+			scroll_container
+			if (scroll_container != null and is_instance_valid(scroll_container))
+			else _scroll_container
+		)
 		var owner: Control = vp.gui_get_focus_owner()
 		var owner_in_scope: bool = _is_inside_scope(owner)
 		if owner_in_scope and owner != null and not str(owner.name).is_empty():
@@ -571,7 +582,9 @@ class UiFocusScope extends RefCounted:
 
 		# If focus somehow escaped outside the modal, recapture immediately
 		if not owner_in_scope:
-			var target_ctrl: Control = focusables[focusables.size() - 1] if (is_prev or is_up or is_left) else focusables[0]
+			var target_ctrl: Control = (
+				focusables[focusables.size() - 1] if (is_prev or is_up or is_left) else focusables[0]
+			)
 			target_ctrl.grab_focus()
 			_last_focused_key = str(target_ctrl.name)
 			vp.set_input_as_handled()

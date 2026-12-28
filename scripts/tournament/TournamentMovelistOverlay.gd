@@ -7,7 +7,7 @@ extends Control
 ## - Include toggle opzionale S/A/R Frame Data e supporto tab P1/P2 in locale 2P
 ## - Gira con PROCESS_MODE_WHEN_PAUSED su CanvasLayer dedicato senza corrompere TimeScaleManager
 
-signal close_requested()
+signal close_requested
 signal slot_selected(slot: int)
 
 var panel: PanelContainer = null
@@ -26,6 +26,7 @@ var _show_frame_data: bool = false
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _p2_is_local: bool = false
 
+
 func _init() -> void:
 	name = "TournamentMovelistOverlay"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -33,10 +34,12 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	visible = false
 
+
 func setup(p2_is_local: bool) -> void:
 	_p2_is_local = p2_is_local
 	UiThemeFactory.apply_shared_theme(self)
 	_build_ui()
+
 
 func _make_pill(text: String, color: Color) -> PanelContainer:
 	var p: PanelContainer = UiThemeFactory.make_status_pill(text, color)
@@ -44,11 +47,13 @@ func _make_pill(text: String, color: Color) -> PanelContainer:
 		(p.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
 	return p
 
+
 func _make_tag(text: String, accent: Color) -> PanelContainer:
 	var p: PanelContainer = UiThemeFactory.make_dossier_tag(text, accent)
 	if p.get_child_count() > 0 and p.get_child(0) is Label:
 		(p.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
 	return p
+
 
 func _build_ui() -> void:
 	var backdrop := ColorRect.new()
@@ -78,7 +83,9 @@ func _build_ui() -> void:
 	var header_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
 	root_vb.add_child(header_row)
 
-	var title_lbl := UiThemeFactory.make_label("LISTA MOSSE ARENA", "heading", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
+	var title_lbl := UiThemeFactory.make_label(
+		"LISTA MOSSE ARENA", "heading", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
 	title_lbl.name = "MovelistTitleLabel"
 	header_row.add_child(title_lbl)
 
@@ -126,7 +133,9 @@ func _build_ui() -> void:
 		tab_row.add_child(tab_p2_btn)
 
 	# --- FIGHTER SUMMARY LINE (also preserves _movelist_body compatibility) ---
-	summary_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	summary_label = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	summary_label.name = "MovelistSummaryLabel"
 	summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vb.add_child(summary_label)
@@ -152,6 +161,7 @@ func _build_ui() -> void:
 	_footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root_vb.add_child(_footer_lbl)
 
+
 func set_frame_data_visible(enabled: bool) -> void:
 	_show_frame_data = enabled
 	if frame_data_toggle != null and frame_data_toggle.button_pressed != enabled:
@@ -160,12 +170,15 @@ func set_frame_data_visible(enabled: bool) -> void:
 		if is_instance_valid(lbl):
 			lbl.visible = enabled
 
+
 func is_frame_data_visible() -> bool:
 	return _show_frame_data
+
 
 func _on_frame_data_toggled(toggled_on: bool) -> void:
 	set_frame_data_visible(toggled_on)
 	AudioManager.play_sfx("ui_beep")
+
 
 func open_overlay() -> void:
 	visible = true
@@ -174,15 +187,14 @@ func open_overlay() -> void:
 	_focus_scope.set_scroll_container(scroll_container)
 	_focus_scope.open(panel, close_btn, close_btn, [], _cards_vbox)
 
+
 func close_overlay(restore_focus: bool = true) -> void:
 	visible = false
 	_focus_scope.close(restore_focus)
 
+
 func refresh_for_fighter(
-	target_fighter: FighterActor,
-	active_slot: int,
-	p1_fighter: FighterActor,
-	p2_fighter: FighterActor
+	target_fighter: FighterActor, active_slot: int, p1_fighter: FighterActor, p2_fighter: FighterActor
 ) -> void:
 	if target_fighter == null or summary_label == null or _cards_vbox == null:
 		return
@@ -192,11 +204,17 @@ func refresh_for_fighter(
 		var p2_label: String = "P2: %s" % (p2_fighter.fighter_id.to_upper() if p2_fighter != null else "P2")
 		tab_p1_btn.text = ("▶ " + p1_label) if active_slot == 1 else p1_label
 		tab_p2_btn.text = ("▶ " + p2_label) if active_slot == 2 else p2_label
-		UiThemeFactory.set_text_color(tab_p1_btn, UiThemeFactory.COL_ACCENT if active_slot == 1 else UiThemeFactory.COL_MUTED)
-		UiThemeFactory.set_text_color(tab_p2_btn, UiThemeFactory.COL_DANGER if active_slot == 2 else UiThemeFactory.COL_MUTED)
+		UiThemeFactory.set_text_color(
+			tab_p1_btn, UiThemeFactory.COL_ACCENT if active_slot == 1 else UiThemeFactory.COL_MUTED
+		)
+		UiThemeFactory.set_text_color(
+			tab_p2_btn, UiThemeFactory.COL_DANGER if active_slot == 2 else UiThemeFactory.COL_MUTED
+		)
 
 	var ch: PlayerInputChannel = target_fighter.input_channel
-	var dev_label: String = InputManager.get_device_label_for_channel(ch) if _p2_is_local else InputPromptManager.get_device_label()
+	var dev_label: String = (
+		InputManager.get_device_label_for_channel(ch) if _p2_is_local else InputPromptManager.get_device_label()
+	)
 	var ms: Dictionary = target_fighter.moveset
 	var fd: FighterData = target_fighter.fighter_data
 	var slot_prefix: String = ("P%d • " % active_slot) if _p2_is_local else ""
@@ -214,14 +232,18 @@ func refresh_for_fighter(
 	if close_btn != null:
 		close_btn.text = _format_input("Riprendi {PAUSE}", ch)
 
-	var raw_footer: String = "PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}  •  FORMA {TRANSFORM}  •  Chiudi: {MOVELIST} / {PAUSE}"
+	var raw_footer: String = (
+		"PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}  •  " + "FORMA {TRANSFORM}  •  Chiudi: {MOVELIST} / {PAUSE}"
+	)
 	if _footer_lbl != null:
 		_footer_lbl.text = _format_input(raw_footer, ch)
 
 	_rebuild_move_cards(fd, ms, ch)
 
+
 func _format_input(raw: String, ch: PlayerInputChannel) -> String:
 	return InputManager.format_tokens_for_channel(raw, ch) if _p2_is_local else InputPromptManager.format_tokens(raw)
+
 
 func _clear_cards_sync() -> void:
 	_frame_data_labels.clear()
@@ -231,6 +253,7 @@ func _clear_cards_sync() -> void:
 	for child: Node in existing:
 		_cards_vbox.remove_child(child)
 		child.free()
+
 
 func _rebuild_move_cards(fd: FighterData, ms: Dictionary, ch: PlayerInputChannel) -> void:
 	_clear_cards_sync()
@@ -258,23 +281,44 @@ func _rebuild_move_cards(fd: FighterData, ms: Dictionary, ch: PlayerInputChannel
 				fallback_mv.slot_index = int(key_str)
 				if fallback_mv.input_notation.is_empty():
 					match key_str:
-						"1": fallback_mv.input_notation = "{LIGHT}"
-						"2": fallback_mv.input_notation = "{HEAVY}"
-						"3": fallback_mv.input_notation = "{SUBSTITUTION}"
-						"4": fallback_mv.input_notation = "{SPECIAL}"
+						"1":
+							fallback_mv.input_notation = "{LIGHT}"
+						"2":
+							fallback_mv.input_notation = "{HEAVY}"
+						"3":
+							fallback_mv.input_notation = "{SUBSTITUTION}"
+						"4":
+							fallback_mv.input_notation = "{SPECIAL}"
 				base_moves.append(fallback_mv)
 
-	_add_category_section("MOSSE BASE & COMBO", "Movimenti base, combo, prese e difesa (generano SP e JP)", UiThemeFactory.COL_ACCENT, base_moves, ch, "BaseMovesSection")
-	_add_category_section("MOSSE SPECIALI (SP)", "Tecniche direzionali potenziate da barra SP (soglie 25 / 30 / 35 SP)", UiThemeFactory.COL_CYAN, special_moves, ch, "SpecialMovesSection")
-	_add_category_section("JANKIE LINK (100 JP)", "Tecnica suprema attivabile con barra JP al 100%", UiThemeFactory.COL_WARN, jankie_moves, ch, "JankieLinkSection")
+	_add_category_section(
+		"MOSSE BASE & COMBO",
+		"Movimenti base, combo, prese e difesa (generano SP e JP)",
+		UiThemeFactory.COL_ACCENT,
+		base_moves,
+		ch,
+		"BaseMovesSection"
+	)
+	_add_category_section(
+		"MOSSE SPECIALI (SP)",
+		"Tecniche direzionali potenziate da barra SP (soglie 25 / 30 / 35 SP)",
+		UiThemeFactory.COL_CYAN,
+		special_moves,
+		ch,
+		"SpecialMovesSection"
+	)
+	_add_category_section(
+		"JANKIE LINK (100 JP)",
+		"Tecnica suprema attivabile con barra JP al 100%",
+		UiThemeFactory.COL_WARN,
+		jankie_moves,
+		ch,
+		"JankieLinkSection"
+	)
+
 
 func _add_category_section(
-	title: String,
-	subtitle: String,
-	accent: Color,
-	moves: Array[MoveData],
-	ch: PlayerInputChannel,
-	section_name: String
+	title: String, subtitle: String, accent: Color, moves: Array[MoveData], ch: PlayerInputChannel, section_name: String
 ) -> void:
 	if moves.is_empty():
 		return
@@ -290,19 +334,25 @@ func _add_category_section(
 	var pill := _make_pill(title, accent)
 	hdr_row.add_child(pill)
 
-	var sub_lbl := UiThemeFactory.make_label(subtitle, "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var sub_lbl := UiThemeFactory.make_label(
+		subtitle, "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr_row.add_child(sub_lbl)
 
 	for mv: MoveData in moves:
 		sec_vb.add_child(_build_move_card(mv, accent, ch))
 
+
 func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChannel) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.name = "MoveCard_%s" % (mv.move_id if not mv.move_id.is_empty() else str(mv.slot_index))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var border_col := Color(section_accent.r, section_accent.g, section_accent.b, 0.48)
-	var fill_col := Color(UiThemeFactory.COL_PANEL_ALT.r, UiThemeFactory.COL_PANEL_ALT.g, UiThemeFactory.COL_PANEL_ALT.b, 0.88).lerp(Color(section_accent.r, section_accent.g, section_accent.b, 0.88), 0.06)
+	var fill_col := (
+		Color(UiThemeFactory.COL_PANEL_ALT.r, UiThemeFactory.COL_PANEL_ALT.g, UiThemeFactory.COL_PANEL_ALT.b, 0.88)
+		. lerp(Color(section_accent.r, section_accent.g, section_accent.b, 0.88), 0.06)
+	)
 	var sb: StyleBoxFlat = UiThemeFactory.make_panel_style(border_col, fill_col, 1, 12, 12, 8)
 	UiThemeFactory.apply_panel_style(card, sb)
 
@@ -314,7 +364,9 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 	var top_row := UiThemeFactory.make_hbox(8)
 	vb.add_child(top_row)
 
-	var name_lbl := UiThemeFactory.make_label("%02d. %s" % [mv.slot_index, mv.move_name], "body", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var name_lbl := UiThemeFactory.make_label(
+		"%02d. %s" % [mv.slot_index, mv.move_name], "body", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(name_lbl)
 
@@ -374,19 +426,26 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 
 	# Row 3: Description
 	if not mv.description.is_empty():
-		var desc_lbl := UiThemeFactory.make_label(mv.description, "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		var desc_lbl := UiThemeFactory.make_label(
+			mv.description, "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
+		)
 		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vb.add_child(desc_lbl)
 
 	# Row 4: Optional Frame Data (S / A / R)
-	var fd_text := "Frame Data (60fps):  S:%df  •  A:%df  •  R:%df   |   Hitstun: %df   •   Blockstun: %df" % [
-		mv.startup_frames,
-		mv.active_frames,
-		mv.recovery_frames,
-		mv.hit_stun_frames,
-		mv.block_stun_frames,
-	]
-	var fd_lbl := UiThemeFactory.make_label(fd_text, "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
+	var fd_text := (
+		"Frame Data (60fps):  S:%df  •  A:%df  •  R:%df   |   Hitstun: %df   •   Blockstun: %df"
+		% [
+			mv.startup_frames,
+			mv.active_frames,
+			mv.recovery_frames,
+			mv.hit_stun_frames,
+			mv.block_stun_frames,
+		]
+	)
+	var fd_lbl := UiThemeFactory.make_label(
+		fd_text, "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
 	fd_lbl.name = "FrameDataLabel"
 	fd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fd_lbl.visible = _show_frame_data
@@ -394,6 +453,7 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 	_frame_data_labels.append(fd_lbl)
 
 	return card
+
 
 func _input(event: InputEvent) -> void:
 	if not visible:

@@ -10,6 +10,109 @@ const MAX_SHADOW_LIGHTS_SCENE: int = 1
 const MAX_FOG_DENSITY: float = 0.022
 const MAX_DIR_SHADOW_DIST: float = 48.0
 const COMPACT_DIR_SHADOW_DIST: float = 28.0
+const ARENA_RENDER_PROFILES: Dictionary = {
+	"parcheggio_slug":
+	{
+		"gi_mode": "lightmap",
+		"tonemap": "agx",
+		"fog_density": 0.009,
+		"sky_top": Color("#050916"),
+		"sky_horizon": Color("#1a2438"),
+		"ambient_energy": 0.46,
+		"fog_color": Color("#151e2c"),
+	},
+	"waiting_room":
+	{
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.010,
+		"sky_top": Color("#040914"),
+		"sky_horizon": Color("#142420"),
+		"ambient_energy": 0.48,
+		"fog_color": Color("#13221c"),
+	},
+	"sala_attesa":
+	{
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.016,
+		"bg_color": Color("#07080a"),
+		"ambient_color": Color("#221214"),
+		"ambient_energy": 0.50,
+		"fog_color": Color("#181a1e"),
+	},
+	"owl_cave_arena":
+	{
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.014,
+		"bg_color": Color("#0c0908"),
+		"ambient_color": Color("#291c14"),
+		"ambient_energy": 0.56,
+		"fog_color": Color("#24150e"),
+	},
+	"monastero_shadowslug":
+	{
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.008,
+		"bg_color": Color("#13110e"),
+		"ambient_color": Color("#3a3228"),
+		"ambient_energy": 0.62,
+		"fog_color": Color("#2c2720"),
+	},
+	"sparkwood_esterna":
+	{
+		"gi_mode": "lightmap",
+		"tonemap": "agx",
+		"fog_density": 0.010,
+		"sky_top": Color("#050b1d"),
+		"sky_horizon": Color("#1c2e4a"),
+		"ambient_energy": 0.50,
+		"fog_color": Color("#162336"),
+	},
+	"silence_forest":
+	{
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.015,
+		"sky_top": Color("#050d14"),
+		"sky_horizon": Color("#1a3038"),
+		"ambient_energy": 0.48,
+		"fog_color": Color("#182c32"),
+	},
+	"ny_piazza_centrale":
+	{
+		"gi_mode": "lightmap",
+		"tonemap": "agx",
+		"fog_density": 0.007,
+		"sky_top": Color("#060b1c"),
+		"sky_horizon": Color("#222d44"),
+		"ambient_energy": 0.54,
+		"fog_color": Color("#1c2434"),
+	},
+	"ny_cimitero":
+	{
+		"gi_mode": "sdfgi",
+		"tonemap": "agx",
+		"fog_density": 0.013,
+		"sky_top": Color("#050816"),
+		"sky_horizon": Color("#1c2236"),
+		"ambient_energy": 0.46,
+		"fog_color": Color("#1a1e2a"),
+	},
+	"ny_madonnina":
+	{
+		"gi_mode": "lightmap",
+		"tonemap": "agx",
+		"fog_density": 0.011,
+		"sky_top": Color("#040814"),
+		"sky_horizon": Color("#162230"),
+		"ambient_energy": 0.48,
+		"fog_color": Color("#15202c"),
+	},
+}
+
 
 static func get_preset_max_shadow_lights(preset: String = "") -> int:
 	var p: String = preset.to_lower()
@@ -23,103 +126,12 @@ static func get_preset_max_shadow_lights(preset: String = "") -> int:
 		_:
 			return 1
 
-const ARENA_RENDER_PROFILES: Dictionary = {
-	"parcheggio_slug": {
-		"gi_mode": "lightmap",
-		"tonemap": "agx",
-		"fog_density": 0.009,
-		"sky_top": Color("#050916"),
-		"sky_horizon": Color("#1a2438"),
-		"ambient_energy": 0.46,
-		"fog_color": Color("#151e2c"),
-	},
-	"waiting_room": {
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-		"fog_density": 0.010,
-		"sky_top": Color("#040914"),
-		"sky_horizon": Color("#142420"),
-		"ambient_energy": 0.48,
-		"fog_color": Color("#13221c"),
-	},
-	"sala_attesa": {
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-		"fog_density": 0.016,
-		"bg_color": Color("#07080a"),
-		"ambient_color": Color("#221214"),
-		"ambient_energy": 0.50,
-		"fog_color": Color("#181a1e"),
-	},
-	"owl_cave_arena": {
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-		"fog_density": 0.014,
-		"bg_color": Color("#0c0908"),
-		"ambient_color": Color("#291c14"),
-		"ambient_energy": 0.56,
-		"fog_color": Color("#24150e"),
-	},
-	"monastero_shadowslug": {
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-		"fog_density": 0.008,
-		"bg_color": Color("#13110e"),
-		"ambient_color": Color("#3a3228"),
-		"ambient_energy": 0.62,
-		"fog_color": Color("#2c2720"),
-	},
-	"sparkwood_esterna": {
-		"gi_mode": "lightmap",
-		"tonemap": "agx",
-		"fog_density": 0.010,
-		"sky_top": Color("#050b1d"),
-		"sky_horizon": Color("#1c2e4a"),
-		"ambient_energy": 0.50,
-		"fog_color": Color("#162336"),
-	},
-	"silence_forest": {
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-		"fog_density": 0.015,
-		"sky_top": Color("#050d14"),
-		"sky_horizon": Color("#1a3038"),
-		"ambient_energy": 0.48,
-		"fog_color": Color("#182c32"),
-	},
-	"ny_piazza_centrale": {
-		"gi_mode": "lightmap",
-		"tonemap": "agx",
-		"fog_density": 0.007,
-		"sky_top": Color("#060b1c"),
-		"sky_horizon": Color("#222d44"),
-		"ambient_energy": 0.54,
-		"fog_color": Color("#1c2434"),
-	},
-	"ny_cimitero": {
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-		"fog_density": 0.013,
-		"sky_top": Color("#050816"),
-		"sky_horizon": Color("#1c2236"),
-		"ambient_energy": 0.46,
-		"fog_color": Color("#1a1e2a"),
-	},
-	"ny_madonnina": {
-		"gi_mode": "lightmap",
-		"tonemap": "agx",
-		"fog_density": 0.011,
-		"sky_top": Color("#040814"),
-		"sky_horizon": Color("#162230"),
-		"ambient_energy": 0.48,
-		"fog_color": Color("#15202c"),
-	},
-}
 
 static func get_arena_profile(arena_id: String) -> Dictionary:
 	if ARENA_RENDER_PROFILES.has(arena_id):
 		return ARENA_RENDER_PROFILES[arena_id]
 	return ARENA_RENDER_PROFILES["owl_cave_arena"]
+
 
 static func create_environment(cfg: Dictionary = {}) -> Environment:
 	var env := Environment.new()
@@ -202,6 +214,7 @@ static func create_environment(cfg: Dictionary = {}) -> Environment:
 	apply_environment_settings(env)
 	return env
 
+
 static func apply_environment_settings(env: Environment) -> void:
 	if env == null:
 		return
@@ -226,10 +239,12 @@ static func apply_environment_settings(env: Environment) -> void:
 	if env.sky != null and not bool(env.get_meta("sky_radiance_size_override", false)):
 		env.sky.radiance_size = _get_default_sky_radiance_size()
 
+
 static func _get_default_sky_radiance_size() -> Sky.RadianceSize:
 	if has_class_gamestate() and str(GameState.graphics_preset).to_lower() == "low":
 		return Sky.RADIANCE_SIZE_64
 	return Sky.RADIANCE_SIZE_128
+
 
 static func attach_arena_gi_nodes(root: Node3D, env: Environment, arena_id: String) -> void:
 	if root == null or env == null:
@@ -253,12 +268,9 @@ static func attach_arena_gi_nodes(root: Node3D, env: Environment, arena_id: Stri
 	elif existing != null:
 		existing.queue_free()
 
+
 static func add_box_occluder(
-	parent: Node3D,
-	node_name: String,
-	size: Vector3,
-	pos: Vector3,
-	rot_deg: Vector3 = Vector3.ZERO
+	parent: Node3D, node_name: String, size: Vector3, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO
 ) -> OccluderInstance3D:
 	var occ := OccluderInstance3D.new()
 	occ.name = node_name
@@ -270,6 +282,7 @@ static func add_box_occluder(
 	parent.add_child(occ)
 	return occ
 
+
 static func apply_visibility_range(root: Node, range_end: float, fade_margin: float = 8.0) -> void:
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
@@ -280,11 +293,13 @@ static func apply_visibility_range(root: Node, range_end: float, fade_margin: fl
 	for child in root.get_children():
 		apply_visibility_range(child, range_end, fade_margin)
 
+
 static func _collect_lights(node: Node, out_lights: Array[Light3D]) -> void:
 	if node is Light3D:
 		out_lights.append(node as Light3D)
 	for child in node.get_children():
 		_collect_lights(child, out_lights)
+
 
 static func _light_priority(light: Light3D) -> int:
 	if light is DirectionalLight3D:
@@ -293,13 +308,14 @@ static func _light_priority(light: Light3D) -> int:
 		return 2
 	return 1
 
+
 static func enforce_shadow_light_budget(root: Node, max_shadow_lights: int = MAX_SHADOW_LIGHTS_ARENA) -> Dictionary:
 	var lights: Array[Light3D] = []
 	_collect_lights(root, lights)
 
 	# Keep directional shadow cascades bounded for predictable Forward+ frame time
 	var preset_id: String = str(GameState.graphics_preset).to_lower() if has_class_gamestate() else "medium"
-	var use_orthogonal: bool = (preset_id == "low" or preset_id == "medium")
+	var use_orthogonal: bool = preset_id == "low" or preset_id == "medium"
 	for l in lights:
 		if l is DirectionalLight3D:
 			var dl := l as DirectionalLight3D
@@ -318,12 +334,13 @@ static func enforce_shadow_light_budget(root: Node, max_shadow_lights: int = MAX
 		if l.shadow_enabled:
 			shadow_candidates.append(l)
 
-	shadow_candidates.sort_custom(func(a: Light3D, b: Light3D) -> bool:
-		var pa := _light_priority(a)
-		var pb := _light_priority(b)
-		if pa != pb:
-			return pa > pb
-		return a.light_energy > b.light_energy
+	shadow_candidates.sort_custom(
+		func(a: Light3D, b: Light3D) -> bool:
+			var pa := _light_priority(a)
+			var pb := _light_priority(b)
+			if pa != pb:
+				return pa > pb
+			return a.light_energy > b.light_energy
 	)
 
 	var kept := 0
@@ -346,6 +363,7 @@ static func enforce_shadow_light_budget(root: Node, max_shadow_lights: int = MAX
 		"clamped": clamped,
 	}
 
+
 static func count_active_shadow_lights(root: Node) -> int:
 	if root == null:
 		return 0
@@ -356,6 +374,7 @@ static func count_active_shadow_lights(root: Node) -> int:
 		if l.visible and l.shadow_enabled:
 			count += 1
 	return count
+
 
 static func configure_viewport(vp: Viewport) -> void:
 	if vp == null:
@@ -387,6 +406,7 @@ static func configure_viewport(vp: Viewport) -> void:
 			_:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+
 
 static func has_class_gamestate() -> bool:
 	return GameState != null

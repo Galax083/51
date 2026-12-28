@@ -85,7 +85,9 @@ func _sync_viewport_update_mode() -> void:
 	var need_caption_poll: bool = live and caption_enabled and not caption_text.strip_edges().is_empty()
 	set_process((live and _is_using_fallback) or need_caption_poll)
 	if _sub_viewport != null and is_instance_valid(_sub_viewport):
-		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
+		_sub_viewport.render_target_update_mode = (
+			SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
+		)
 
 
 func _process(delta: float) -> void:
@@ -456,7 +458,9 @@ func _mount_procedural_fallback() -> void:
 	_signal_fill.pivot_offset = Vector2.ZERO
 	_fallback_root.add_child(_signal_fill)
 
-	var foot_lbl := UiThemeFactory.make_label("DARK GLASS MONITOR // LINK READY", "label", UiThemeFactory.COL_MUTED, 1.0, false)
+	var foot_lbl := UiThemeFactory.make_label(
+		"DARK GLASS MONITOR // LINK READY", "label", UiThemeFactory.COL_MUTED, 1.0, false
+	)
 	foot_lbl.name = "FooterLabel"
 	foot_lbl.position = Vector2(36.0, 294.0)
 	foot_lbl.size = Vector2(568.0, 28.0)
