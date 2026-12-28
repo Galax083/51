@@ -2,6 +2,20 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:c0c4590884f862599e05033cb1c3c620b6f0b346 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:47 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• refactor: consolidate standard socket setup in CharacterModelBuilder (https://github.com/Galax083/51/commit/3712780a5361e57834cff28a34987c01a3bdd503)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/398e0f0c349f352d420cafdb52b2aaebeb6ac67d...c0c4590884f862599e05033cb1c3c620b6f0b346
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52411114189
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:47c233d801e51a3fe1b6872905e00c2e35f03d7a -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 23:46 UTC  |  Integrazioni: 1
