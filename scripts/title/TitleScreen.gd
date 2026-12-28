@@ -1613,6 +1613,16 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(hc_chk)
 
+	var notif_dur_chk := CheckButton.new()
+	notif_dur_chk.name = "ExtendedNotificationDurationChk"
+	notif_dur_chk.text = tr("SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS")
+	notif_dur_chk.button_pressed = GameState.extended_notification_duration_enabled
+	notif_dur_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("extended_notification_duration_enabled", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	tab_root.add_child(notif_dur_chk)
+
 	var text_scale_row: HBoxContainer = _add_settings_row("Scala Testo Interfaccia (100% - 200%)")
 	var text_scale_sl: HSlider = HSlider.new()
 	text_scale_sl.name = "UiTextScaleSlider"
