@@ -176,6 +176,7 @@ var _active_interactable: HubInteractable = null
 
 # UI Dark Glass
 var _hud_layer: CanvasLayer = null
+var _hud_root: Control = null
 var _ui_theme: Theme = null
 var _interact_banner: PanelContainer = null
 var _interact_sector_lbl: Label = null
@@ -254,6 +255,8 @@ func _ready() -> void:
 			GameState.hub_fighter_changed.connect(_on_hub_fighter_changed)
 		if not GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.connect(_on_profile_switched)
+		if GameState.has_signal("save_recovery_resolved") and not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved):
+			GameState.save_recovery_resolved.connect(_on_save_recovery_resolved)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/AudioManager"):
@@ -265,7 +268,9 @@ func _ready() -> void:
 	ensure_camera_active()
 
 	if has_node("/root/GameState"):
-		if not GameState.profile_registered:
+		if GameState.save_recovery_pending:
+			pass
+		elif not GameState.profile_registered:
 			open_id_me_onboarding(false)
 		else:
 			var welcome_msg: String = GameState.consume_auto_login_banner()
@@ -280,6 +285,8 @@ func _exit_tree() -> void:
 			GameState.hub_fighter_changed.disconnect(_on_hub_fighter_changed)
 		if GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.disconnect(_on_profile_switched)
+		if GameState.has_signal("save_recovery_resolved") and GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved):
+			GameState.save_recovery_resolved.disconnect(_on_save_recovery_resolved)
 	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if _overlay_host != null and is_instance_valid(_overlay_host):
@@ -1013,6 +1020,7 @@ func _build_hud() -> void:
 	root_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_layer.add_child(root_ui)
+	_hud_root = root_ui
 
 	# Top-left compact badge
 	var top_bar := PanelContainer.new()
@@ -1020,7 +1028,7 @@ func _build_hud() -> void:
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
 	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.6"
-	tb_lbl.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(tb_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)
 	root_ui.add_child(top_bar)
@@ -1031,9 +1039,10 @@ func _build_hud() -> void:
 	hint_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint_panel.offset_left = 20
 	hint_panel.offset_bottom = -18
-	hint_panel.offset_top = -54
+	hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hint_bar_lbl = Label.new()
-	_hint_bar_lbl.add_theme_font_size_override("font_size", 12)
+	_hint_bar_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_hint_bar_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_hint_bar_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	hint_panel.add_child(_hint_bar_lbl)
 	root_ui.add_child(hint_panel)
@@ -1046,18 +1055,23 @@ func _build_hud() -> void:
 	_interact_banner.offset_left = -220
 	_interact_banner.offset_right = 220
 	_interact_banner.offset_bottom = -64
-	_interact_banner.offset_top = -152
+	_interact_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_interact_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_interact_banner.custom_minimum_size = Vector2(440, 0)
 	_interact_banner.visible = false
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
 	_interact_sector_lbl = Label.new()
-	_interact_sector_lbl.add_theme_font_size_override("font_size", 11)
+	_interact_sector_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_interact_sector_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_interact_sector_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	_interact_title_lbl = Label.new()
-	_interact_title_lbl.add_theme_font_size_override("font_size", 18)
+	_interact_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(_interact_title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_interact_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_interact_prompt_lbl = Label.new()
-	_interact_prompt_lbl.add_theme_font_size_override("font_size", 13)
+	_interact_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_interact_prompt_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_interact_prompt_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vb.add_child(_interact_sector_lbl)
 	vb.add_child(_interact_title_lbl)
@@ -1073,11 +1087,14 @@ func _build_hud() -> void:
 	_toast_panel.offset_left = -220
 	_toast_panel.offset_right = 220
 	_toast_panel.offset_top = 68
-	_toast_panel.offset_bottom = 112
+	_toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_panel.grow_vertical = Control.GROW_DIRECTION_END
+	_toast_panel.custom_minimum_size = Vector2(440, 0)
 	_toast_panel.visible = false
 	_toast_lbl = Label.new()
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_lbl.add_theme_font_size_override("font_size", 13)
+	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_toast_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_panel.add_child(_toast_lbl)
 	root_ui.add_child(_toast_panel)
 
@@ -1112,13 +1129,15 @@ func _build_quick_menu() -> void:
 
 	var title := Label.new()
 	title.text = "MENU RAPIDO // TELETRASPORTO VARCHI"
-	title.add_theme_font_size_override("font_size", 17)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(title, 17)
 	title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(title)
 
 	var sub := Label.new()
 	sub.text = "Spostamento istantaneo verso i punti di interesse attivi."
-	sub.add_theme_font_size_override("font_size", 12)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(sub)
 	sub.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vb.add_child(sub)
 
@@ -1197,13 +1216,14 @@ func _build_sealed_popup() -> void:
 
 	_sealed_popup_title = Label.new()
 	_sealed_popup_title.text = "ACCESSO NEGATO"
-	_sealed_popup_title.add_theme_font_size_override("font_size", 18)
+	_sealed_popup_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(_sealed_popup_title)
 	_sealed_popup_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	vb.add_child(_sealed_popup_title)
 
 	_sealed_popup_msg = Label.new()
 	_sealed_popup_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sealed_popup_msg.add_theme_font_size_override("font_size", 14)
+	UiThemeFactory.apply_label(_sealed_popup_msg)
 	_sealed_popup_msg.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	vb.add_child(_sealed_popup_msg)
 
@@ -1241,7 +1261,8 @@ func _build_exit_modal() -> void:
 
 	var title := Label.new()
 	title.text = "DISCONNETTI TERMINALE // USCIRE?"
-	title.add_theme_font_size_override("font_size", 17)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(title, 17)
 	title.add_theme_color_override("font_color", Color("#ff8844"))
 	vb.add_child(title)
 
@@ -1587,6 +1608,18 @@ func _on_profile_switched(_uid: String) -> void:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		show_toast("BENTORNATO AGENTE %s // ID CONNESSO" % GameState.agent_tag, 3.0)
 
+func _on_save_recovery_resolved(choice: String) -> void:
+	if not has_node("/root/GameState"):
+		return
+	if choice == "new_profile" and not GameState.profile_registered:
+		open_id_me_onboarding(false)
+	elif choice == "reloaded" and GameState.profile_registered:
+		if _player != null:
+			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+		var welcome_msg: String = GameState.consume_auto_login_banner()
+		if not welcome_msg.is_empty():
+			show_toast(welcome_msg, 3.6)
+
 func _refresh_interact_banner() -> void:
 	if _interact_banner == null:
 		return
@@ -1645,6 +1678,16 @@ func _on_input_device_changed(_dev: String) -> void:
 
 func _on_settings_changed() -> void:
 	_apply_graphics_preset_to_hub()
+	_ui_theme = UiThemeFactory.create_terminal_theme()
+	if _hud_root and is_instance_valid(_hud_root):
+		_hud_root.theme = _ui_theme
+	if _quick_menu and is_instance_valid(_quick_menu):
+		_quick_menu.theme = _ui_theme
+	if _sealed_popup and is_instance_valid(_sealed_popup):
+		_sealed_popup.theme = _ui_theme
+	if _exit_modal and is_instance_valid(_exit_modal):
+		_exit_modal.theme = _ui_theme
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _apply_graphics_preset_to_hub() -> void:
 	RenderPipeline2026.apply_environment_settings(_env)
