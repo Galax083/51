@@ -892,7 +892,7 @@ func _spawn_player_and_hud() -> void:
 	_hud = hud_scene.instantiate() as GameHud
 	_hud.pause_toggled.connect(func(paused: bool): _player.movement_locked = paused)
 	_hud.karma_selected.connect(_on_karma_selected)
-	_hud.return_to_title_requested.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
+	_hud.return_to_title_requested.connect(_return_to_hub)
 	add_child(_hud)
 	_hud.update_active_character(_player.active_char_id)
 
@@ -1404,7 +1404,13 @@ func _on_karma_selected(choice: Dictionary) -> void:
 			"tone": "alert",
 			"text": str(choice["outcome"]) + " Profilo Id|me aggiornato: KARMA %s." % str(choice["karma_label"]),
 		},
-	], func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
+	], _return_to_hub)
+
+func _return_to_hub() -> void:
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("return_to_hub", "story_mode")
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 
 func _refresh_objectives() -> void:
 	if _hud:
