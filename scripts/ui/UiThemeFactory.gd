@@ -132,6 +132,105 @@ static func refresh_node_high_contrast(root: Node) -> void:
 		for ch in n.get_children():
 			stack.append(ch)
 
+static func set_accessible_label(ctrl: Control, accessible_name: String, accessible_description: String = "", tooltip: String = "") -> void:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
+	if not accessible_name.is_empty():
+		ctrl.accessibility_name = accessible_name
+	if not accessible_description.is_empty():
+		ctrl.accessibility_description = accessible_description
+	if not tooltip.is_empty():
+		ctrl.tooltip_text = tooltip
+
+static func set_accessibility_live(ctrl: Control, live_mode: Control.AccessibilityLiveMode = Control.ACCESSIBILITY_LIVE_POLITE) -> void:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
+	ctrl.accessibility_live = live_mode
+
+static func link_labeled_by(ctrl: Control, label_nodes: Array) -> void:
+	_apply_node_relation(ctrl, label_nodes, true)
+
+static func link_described_by(ctrl: Control, description_nodes: Array) -> void:
+	_apply_node_relation(ctrl, description_nodes, false)
+
+static func _apply_node_relation(ctrl: Control, targets: Array, is_labeled_by: bool) -> void:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
+	var valid_targets: Array[Control] = []
+	var pending_node: Node = null
+	if not ctrl.is_inside_tree():
+		pending_node = ctrl
+	for item: Variant in targets:
+		if item is Control and is_instance_valid(item):
+			var target_ctrl: Control = item as Control
+			valid_targets.append(target_ctrl)
+			if pending_node == null and not target_ctrl.is_inside_tree():
+				pending_node = target_ctrl
+	if valid_targets.is_empty():
+		return
+	if pending_node != null:
+		pending_node.tree_entered.connect(
+			func() -> void:
+				_apply_node_relation.call_deferred(ctrl, valid_targets, is_labeled_by),
+			CONNECT_ONE_SHOT
+		)
+		return
+	var tree: SceneTree = ctrl.get_tree()
+	var paths: Array[NodePath] = []
+	for target_ctrl: Control in valid_targets:
+		if is_instance_valid(target_ctrl) and target_ctrl.is_inside_tree() and target_ctrl.get_tree() == tree:
+			var rel_path: NodePath = ctrl.get_path_to(target_ctrl)
+			if not rel_path.is_empty():
+				paths.append(rel_path)
+	if is_labeled_by:
+		ctrl.accessibility_labeled_by_nodes = paths
+	else:
+		ctrl.accessibility_described_by_nodes = paths
+
+static func apply_toggle_button_state(
+	btn: Button,
+	is_selected: bool,
+	active_style: StyleBox = null,
+	active_font_color: Variant = null,
+	inactive_style: StyleBox = null,
+	inactive_font_color: Variant = null
+) -> void:
+	if btn == null or not is_instance_valid(btn):
+		return
+	btn.toggle_mode = true
+	btn.set_pressed_no_signal(is_selected)
+	if is_selected:
+		if active_style != null:
+			btn.add_theme_stylebox_override("normal", active_style)
+			btn.add_theme_stylebox_override("pressed", active_style)
+			btn.add_theme_stylebox_override("hover_pressed", active_style)
+		else:
+			btn.remove_theme_stylebox_override("normal")
+			btn.remove_theme_stylebox_override("pressed")
+			btn.remove_theme_stylebox_override("hover_pressed")
+		if active_font_color is Color:
+			var col: Color = active_font_color as Color
+			btn.add_theme_color_override("font_color", col)
+			btn.add_theme_color_override("font_pressed_color", col)
+			btn.add_theme_color_override("font_hover_pressed_color", col)
+		else:
+			btn.remove_theme_color_override("font_color")
+			btn.remove_theme_color_override("font_pressed_color")
+			btn.remove_theme_color_override("font_hover_pressed_color")
+	else:
+		btn.remove_theme_stylebox_override("pressed")
+		btn.remove_theme_stylebox_override("hover_pressed")
+		btn.remove_theme_color_override("font_pressed_color")
+		btn.remove_theme_color_override("font_hover_pressed_color")
+		if inactive_style != null:
+			btn.add_theme_stylebox_override("normal", inactive_style)
+		else:
+			btn.remove_theme_stylebox_override("normal")
+		if inactive_font_color is Color:
+			btn.add_theme_color_override("font_color", inactive_font_color as Color)
+		else:
+			btn.remove_theme_color_override("font_color")
+
 class CornerBracketOverlay extends Control:
 	## iOS Liquid Glass specular top-edge sheen + subtle bottom lip (preserves class name for compatibility).
 	var bracket_color: Color = Color(1.0, 1.0, 1.0, 0.22)
@@ -161,24 +260,52 @@ class CornerBracketOverlay extends Control:
 class SegmentedBar extends Control:
 	## Smooth rounded capsule progress bar with opaque dark track, >= 3:1 border, and compliant fills.
 	var segments: int = 16
+	var accessible_label: String = "":
+		set(v):
+			if accessible_label != v:
+				accessible_label = v
+				_sync_accessibility()
+	var accessible_value_text: String = "":
+		set(v):
+			if accessible_value_text != v:
+				accessible_value_text = v
+				_sync_accessibility()
 	var ratio: float = 1.0:
 		set(v):
 			var clamped := clampf(v, 0.0, 1.0)
 			if not is_equal_approx(ratio, clamped):
 				ratio = clamped
+				accessible_value_text = ""
+				_sync_accessibility()
 				queue_redraw()
 	var fill_color: Color = Color("#34d97b")
 	var empty_color: Color = Color(0.035, 0.048, 0.072, 0.98)
 	var border_color: Color = Color(0.56, 0.67, 0.78, 1.0)
 	var gap: float = 3.0
 
-	func _init(seg_count: int = 16, col: Color = Color("#34d97b"), min_sz: Vector2 = Vector2(180, 14)) -> void:
+	func _init(seg_count: int = 16, col: Color = Color("#34d97b"), min_sz: Vector2 = Vector2(180, 14), a11y_label: String = "") -> void:
 		segments = maxi(4, seg_count)
 		fill_color = Color(col.r, col.g, col.b, 1.0)
 		empty_color = Color(0.035, 0.048, 0.072, 0.98)
 		border_color = Color(0.56, 0.67, 0.78, 1.0)
 		custom_minimum_size = min_sz
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		accessible_label = a11y_label
+		_sync_accessibility()
+
+	func set_accessible_value(label_text: String, value_text: String = "") -> void:
+		accessible_label = label_text
+		accessible_value_text = value_text
+		_sync_accessibility()
+
+	func _sync_accessibility() -> void:
+		var pct: int = int(roundf(ratio * 100.0))
+		var val_str: String = accessible_value_text if not accessible_value_text.is_empty() else ("%d%%" % pct)
+		if not accessible_label.is_empty():
+			accessibility_name = accessible_label
+			accessibility_description = "%s: %s" % [accessible_label, val_str]
+		else:
+			accessibility_description = val_str
 
 	var _track_sb: StyleBoxFlat = null
 	var _fill_sb: StyleBoxFlat = null

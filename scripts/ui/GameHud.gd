@@ -167,7 +167,7 @@ func _build_ui() -> void:
 	_rank_label.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tl_vb.add_child(_rank_label)
 
-	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(340, 12))
+	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(340, 12), "Energia combattente")
 	_energy_bar.ratio = 1.0
 	tl_vb.add_child(_energy_bar)
 
@@ -197,6 +197,9 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
+		btn.toggle_mode = true
+		var party_a11y: String = "Personaggio %d: %s" % [i + 1, str(ch["name"])]
+		UiThemeFactory.set_accessible_label(btn, party_a11y, "", party_a11y)
 		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		party_row.add_child(btn)
 		_party_buttons[cid] = btn
@@ -229,8 +232,9 @@ func _build_ui() -> void:
 	tr_hdr.add_child(obj_hdr)
 	tr_hdr.add_child(UiThemeFactory.make_status_pill("FILE #00", UiThemeFactory.COL_CYAN))
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12))
+	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari")
 	_relay_bar.ratio = 0.0
+	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
 	tr_vb.add_child(_relay_bar)
 
 	_objective_label = Label.new()
@@ -278,6 +282,8 @@ func _build_ui() -> void:
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_label(_toast_label, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	UiThemeFactory.set_accessible_label(_toast_label, "Notifica HUD")
+	UiThemeFactory.set_accessibility_live(_toast_label, Control.ACCESSIBILITY_LIVE_POLITE)
 	_toast_label.visible = false
 	island.add_child(_toast_label)
 	_toast_label.set_meta("island_panel", island)
@@ -300,6 +306,8 @@ func _build_ui() -> void:
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_label(_prompt_label, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_prompt_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	UiThemeFactory.set_accessible_label(_prompt_label, "Suggerimento interazione")
+	UiThemeFactory.set_accessibility_live(_prompt_label, Control.ACCESSIBILITY_LIVE_POLITE)
 	_prompt_panel.add_child(_prompt_label)
 
 	# Dialogue frosted glass sheet
@@ -405,12 +413,14 @@ func update_active_character(char_id: String) -> void:
 	for cid in _party_buttons.keys():
 		var b: Button = _party_buttons[cid]
 		var is_sel: bool = str(cid) == char_id
-		if is_sel:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(acc, acc, 1))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT_DARK)
-		else:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 0.06), 1))
-			b.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		UiThemeFactory.apply_toggle_button_state(
+			b,
+			is_sel,
+			UiThemeFactory.make_button_style(acc, acc, 1),
+			UiThemeFactory.COL_TEXT_DARK,
+			UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 0.06), 1),
+			UiThemeFactory.COL_MUTED
+		)
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
 	_last_relays_on = relays_on
@@ -419,6 +429,7 @@ func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, doss
 	_last_dossiers_total = dossiers_total
 	if _relay_bar:
 		_relay_bar.ratio = float(relays_on) / maxf(1.0, float(relays_total))
+		_relay_bar.set_accessible_value("Progresso Radio-Fari", "%d su %d" % [relays_on, relays_total])
 	_objective_label.text = "RELAY: %d/%d   |   DOSSIER: %d/%d\n%s" % [
 		relays_on, relays_total, dossiers_on, dossiers_total, InputPromptManager.get_hud_quick_bar()
 	]

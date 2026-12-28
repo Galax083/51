@@ -22,6 +22,8 @@ const DOSSIER_TABS: Array[Dictionary] = [
 	{"id": "account", "label": "ACCOUNT"},
 ]
 const BRACKET_KEYS: Array[int] = [4, 8, 12, 16]
+const TAG_FORMAT_HINT: String = "Formato: 3–16 caratteri (lettere A-Z, numeri 0-9, -, _ o spazi)."
+const TAG_RECOVERY_HINT: String = "Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, trattino (-), underscore (_) o spazi, poi riprova."
 
 var current_mode: Mode = Mode.DOSSIER
 
@@ -266,6 +268,14 @@ func _rebuild_onboarding_ui() -> void:
 	tag_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(tag_header)
 
+	var tag_hint_lbl := Label.new()
+	tag_hint_lbl.name = "OnboardingTagFormatHint"
+	tag_hint_lbl.text = TAG_FORMAT_HINT
+	tag_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(tag_hint_lbl)
+	tag_hint_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	root_vbox.add_child(tag_hint_lbl)
+
 	var tag_row := HBoxContainer.new()
 	tag_row.add_theme_constant_override("separation", 8)
 	root_vbox.add_child(tag_row)
@@ -278,16 +288,24 @@ func _rebuild_onboarding_ui() -> void:
 	_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tag_input.text_changed.connect(_on_onboarding_tag_changed)
 	_tag_input.text_submitted.connect(_on_onboarding_tag_submitted)
+	UiThemeFactory.set_accessible_label(_tag_input, "Tag investigatore", TAG_FORMAT_HINT)
 	tag_row.add_child(_tag_input)
 
 	var random_btn := Button.new()
 	random_btn.text = "CASUALE"
 	random_btn.pressed.connect(_on_random_tag_pressed)
+	UiThemeFactory.set_accessible_label(
+		random_btn,
+		"Genera tag investigatore casuale",
+		"Compila il campo tag con un identificativo predefinito casuale",
+		"Genera un tag investigatore casuale"
+	)
 	tag_row.add_child(random_btn)
 
 	_tag_validation_lbl = Label.new()
 	_tag_validation_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_tag_validation_lbl)
+	UiThemeFactory.set_accessibility_live(_tag_validation_lbl, Control.ACCESSIBILITY_LIVE_POLITE)
 	root_vbox.add_child(_tag_validation_lbl)
 
 	# Badge / Avatar Investigativo
@@ -299,7 +317,7 @@ func _rebuild_onboarding_ui() -> void:
 	root_vbox.add_child(av_header)
 
 	_onboarding_avatar_btns = _build_avatar_selector(
-		root_vbox, _selected_avatar, "AvatarBtn_", _on_onboarding_avatar_selected
+		root_vbox, _selected_avatar, "AvatarBtn_", _on_onboarding_avatar_selected, av_header
 	)
 
 	# Fighter Preferito in Hub
@@ -311,7 +329,7 @@ func _rebuild_onboarding_ui() -> void:
 	root_vbox.add_child(f_header)
 
 	_onboarding_fighter_btns = _build_fighter_selector(
-		root_vbox, _selected_fighter, "HubFighterBtn_", _on_onboarding_fighter_selected
+		root_vbox, _selected_fighter, "HubFighterBtn_", _on_onboarding_fighter_selected, f_header
 	)
 
 	# Anteprima Codice Univoco
@@ -332,7 +350,11 @@ func _rebuild_onboarding_ui() -> void:
 	_onboarding_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_label(_onboarding_error_lbl)
 	_onboarding_error_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	UiThemeFactory.set_accessibility_live(_onboarding_error_lbl, Control.ACCESSIBILITY_LIVE_ASSERTIVE)
 	root_vbox.add_child(_onboarding_error_lbl)
+
+	UiThemeFactory.link_labeled_by(_tag_input, [tag_header])
+	UiThemeFactory.link_described_by(_tag_input, [tag_hint_lbl, _tag_validation_lbl, _onboarding_error_lbl])
 
 	# Bottoni Azione
 	var action_row := HBoxContainer.new()
@@ -643,15 +665,33 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	sec1.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	edit_vbox.add_child(sec1)
 
+	var acc_tag_lbl := Label.new()
+	acc_tag_lbl.name = "AccountTagLabel"
+	acc_tag_lbl.text = "TAG INVESTIGATORE"
+	acc_tag_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(acc_tag_lbl)
+	acc_tag_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	edit_vbox.add_child(acc_tag_lbl)
+
+	var acc_tag_hint_lbl := Label.new()
+	acc_tag_hint_lbl.name = "AccountTagFormatHint"
+	acc_tag_hint_lbl.text = TAG_FORMAT_HINT
+	acc_tag_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(acc_tag_hint_lbl)
+	acc_tag_hint_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	edit_vbox.add_child(acc_tag_hint_lbl)
+
 	var tag_row := HBoxContainer.new()
 	tag_row.add_theme_constant_override("separation", 8)
 	edit_vbox.add_child(tag_row)
 
 	_account_tag_input = LineEdit.new()
 	_account_tag_input.name = "AccountTagInput"
+	_account_tag_input.placeholder_text = "ES. AGENT-47"
 	_account_tag_input.max_length = 16
 	_account_tag_input.text = str(GameState.agent_tag)
 	_account_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.set_accessible_label(_account_tag_input, "Tag investigatore", TAG_FORMAT_HINT)
 	tag_row.add_child(_account_tag_input)
 
 	var apply_btn := Button.new()
@@ -659,18 +699,39 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(apply_btn)
 
+	var acc_av_lbl := Label.new()
+	acc_av_lbl.name = "AccountAvatarLabel"
+	acc_av_lbl.text = "BADGE / AVATAR INVESTIGATIVO"
+	acc_av_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(acc_av_lbl)
+	acc_av_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	edit_vbox.add_child(acc_av_lbl)
+
 	_account_avatar_btns = _build_avatar_selector(
-		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected
+		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected, acc_av_lbl
 	)
+
+	var acc_f_lbl := Label.new()
+	acc_f_lbl.name = "AccountFighterLabel"
+	acc_f_lbl.text = "FIGHTER PREFERITO IN HUB"
+	acc_f_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(acc_f_lbl)
+	acc_f_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	edit_vbox.add_child(acc_f_lbl)
+
 	_account_fighter_btns = _build_fighter_selector(
-		edit_vbox, _selected_fighter, "AccountHubFighterBtn_", _on_account_fighter_selected
+		edit_vbox, _selected_fighter, "AccountHubFighterBtn_", _on_account_fighter_selected, acc_f_lbl
 	)
 
 	_account_feedback_lbl = Label.new()
 	_account_feedback_lbl.visible = false
 	_account_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_account_feedback_lbl)
+	UiThemeFactory.set_accessibility_live(_account_feedback_lbl, Control.ACCESSIBILITY_LIVE_POLITE)
 	edit_vbox.add_child(_account_feedback_lbl)
+
+	UiThemeFactory.link_labeled_by(_account_tag_input, [acc_tag_lbl])
+	UiThemeFactory.link_described_by(_account_tag_input, [acc_tag_hint_lbl, _account_feedback_lbl])
 
 	# Profili Locali Multipli
 	var prof_panel := PanelContainer.new()
@@ -751,7 +812,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	diag_row.add_child(diag_pill)
 
 
-func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
+func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable, section_label: Label = null) -> Dictionary:
 	var grid := GridContainer.new()
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 6)
@@ -773,14 +834,17 @@ func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: S
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 48)
 		btn.pressed.connect(on_select.bind(av_id))
+		UiThemeFactory.set_accessible_label(btn, "Badge avatar %s" % lbl_text)
 		grid.add_child(btn)
+		if section_label != null:
+			UiThemeFactory.link_labeled_by(btn, [section_label])
 		btn_map[av_id] = btn
 
 	_refresh_selector_highlight(btn_map, selected_id, UiThemeFactory.COL_ACCENT)
 	return btn_map
 
 
-func _build_fighter_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
+func _build_fighter_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable, section_label: Label = null) -> Dictionary:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 6)
@@ -797,7 +861,10 @@ func _build_fighter_selector(parent: Control, selected_id: String, name_prefix: 
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 38)
 		btn.pressed.connect(on_select.bind(fid))
+		UiThemeFactory.set_accessible_label(btn, "Fighter preferito in Hub: %s" % btn.text)
 		grid.add_child(btn)
+		if section_label != null:
+			UiThemeFactory.link_labeled_by(btn, [section_label])
 		btn_map[fid] = btn
 
 	_refresh_selector_highlight(btn_map, selected_id, UiThemeFactory.COL_CYAN)
@@ -814,15 +881,11 @@ func _refresh_selector_highlight(btn_map: Dictionary, selected_id: String, accen
 
 
 func _apply_selection_button_style(btn: Button, is_selected: bool, accent: Color) -> void:
-	if is_selected:
-		btn.add_theme_stylebox_override(
-			"normal",
-			UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.30), 2)
-		)
-		btn.add_theme_color_override("font_color", accent.lightened(0.35))
-	else:
-		btn.remove_theme_stylebox_override("normal")
-		btn.remove_theme_color_override("font_color")
+	var active_sb: StyleBoxFlat = UiThemeFactory.make_button_style(
+		accent, Color(accent.r, accent.g, accent.b, 0.30), 2
+	)
+	var active_font: Color = UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else accent.lightened(0.35)
+	UiThemeFactory.apply_toggle_button_state(btn, is_selected, active_sb, active_font)
 
 
 func _make_section_divider() -> ColorRect:
@@ -883,6 +946,7 @@ func _make_progress_tile(title: String, subtitle: String, ratio: float, accent: 
 
 	var bar := UiThemeFactory.SegmentedBar.new(12, accent, Vector2(160, 12))
 	bar.ratio = ratio
+	bar.set_accessible_value(title, subtitle)
 	vbox.add_child(bar)
 	return panel
 
@@ -907,11 +971,21 @@ func _validate_tag_dict(raw_tag: String) -> Dictionary:
 		return res
 	if res is bool:
 		var ok_b: bool = bool(res)
-		return {"ok": ok_b, "error": "" if ok_b else "Tag non valido"}
+		return {"ok": ok_b, "error": "" if ok_b else ("Tag non valido. " + TAG_RECOVERY_HINT)}
 	if res is String:
 		var err_s: String = str(res)
 		return {"ok": err_s.is_empty(), "error": err_s}
-	return {"ok": false, "error": "Tag non valido"}
+	return {"ok": false, "error": "Tag non valido. " + TAG_RECOVERY_HINT}
+
+
+func _format_error_with_recovery(raw_error: String, fallback_msg: String) -> String:
+	var clean: String = raw_error.strip_edges()
+	if clean.is_empty() or clean == "Errore" or clean == "Errore aggiornamento identità":
+		return fallback_msg
+	var lower: String = clean.to_lower()
+	if lower.contains("riprova") or lower.contains("inserisci") or lower.contains("verifica"):
+		return clean
+	return "%s %s" % [clean, TAG_RECOVERY_HINT]
 
 
 func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
@@ -922,16 +996,23 @@ func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
 			_tag_validation_lbl.text = "TAG VALIDO — PRONTO ALLA REGISTRAZIONE"
 			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		else:
-			_tag_validation_lbl.text = str(val_res.get("error", "Tag non valido"))
+			var raw_err: String = str(val_res.get("error", ""))
+			_tag_validation_lbl.text = _format_error_with_recovery(
+				raw_err, "Tag non valido. " + TAG_RECOVERY_HINT
+			)
 			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	if _slug_preview_lbl != null:
 		var preview_uid: String = str(GameState.generate_slug_uid(raw_tag, "preview"))
 		_slug_preview_lbl.text = "CODICE ACCOUNT SLUG: %s" % preview_uid
 
 
-func _set_account_feedback(text: String, color: Color) -> void:
+func _set_account_feedback(text: String, color: Color, is_error: bool = false) -> void:
 	if _account_feedback_lbl == null:
 		return
+	UiThemeFactory.set_accessibility_live(
+		_account_feedback_lbl,
+		Control.ACCESSIBILITY_LIVE_ASSERTIVE if is_error else Control.ACCESSIBILITY_LIVE_POLITE
+	)
 	_account_feedback_lbl.text = text
 	_account_feedback_lbl.add_theme_color_override("font_color", color)
 	_account_feedback_lbl.visible = true
@@ -1003,7 +1084,11 @@ func _on_onboarding_confirm_pressed() -> void:
 		_play_sfx("relay_on")
 		onboarding_completed.emit(uid)
 	else:
-		var err_msg: String = str(res.get("error", "Errore")) if res is Dictionary else "Errore"
+		var raw_err: String = str(res.get("error", "")) if res is Dictionary else ""
+		var err_msg: String = _format_error_with_recovery(
+			raw_err,
+			"Impossibile creare il profilo. " + TAG_RECOVERY_HINT
+		)
 		if _onboarding_error_lbl != null:
 			_onboarding_error_lbl.text = err_msg
 			_onboarding_error_lbl.visible = true
@@ -1015,6 +1100,7 @@ func _on_onboarding_confirm_pressed() -> void:
 func _on_dossier_tab_pressed(tab_id: String) -> void:
 	var normalized: String = _normalize_tab_id(tab_id)
 	if normalized == _active_tab:
+		_refresh_dossier_tabs_highlight()
 		return
 	_active_tab = normalized
 	_play_sfx("ui_beep")
@@ -1038,27 +1124,35 @@ func _on_account_apply_pressed() -> void:
 	var new_tag: String = _account_tag_input.text if _account_tag_input != null else str(GameState.agent_tag)
 	var res: Variant = GameState.update_profile_identity(new_tag, _selected_avatar, _selected_fighter)
 	var ok: bool = false
-	var err_msg: String = "Errore aggiornamento identità"
+	var raw_err: String = ""
 	if res is Dictionary:
 		ok = bool(res.get("ok", false))
-		err_msg = str(res.get("error", err_msg))
+		raw_err = str(res.get("error", ""))
 	elif res is bool:
 		ok = bool(res)
 	if ok:
 		_play_sfx("dossier")
 		_populate_dossier_tab()
-		_set_account_feedback("IDENTITÀ AGGIORNATA CON SUCCESSO", UiThemeFactory.COL_ACCENT)
+		_set_account_feedback("IDENTITÀ AGGIORNATA CON SUCCESSO", UiThemeFactory.COL_ACCENT, false)
 		var fallback_ctrl: Control = _account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
 		UiFocusManager.grab_focus_deferred(fallback_ctrl)
 	else:
 		_play_sfx("glitch")
-		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER)
+		var err_msg: String = _format_error_with_recovery(
+			raw_err,
+			"Impossibile aggiornare l'identità. " + TAG_RECOVERY_HINT
+		)
+		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER, true)
 
 
 func _on_switch_profile_pressed(uid: String) -> void:
 	if not GameState.switch_profile(uid):
 		_play_sfx("glitch")
-		_set_account_feedback("Errore cambio profilo", UiThemeFactory.COL_DANGER)
+		_set_account_feedback(
+			"Impossibile attivare il profilo selezionato. Verifica che il salvataggio locale sia disponibile e riprova.",
+			UiThemeFactory.COL_DANGER,
+			true
+		)
 		return
 	_init_default_selections(true)
 	_play_sfx("ui_select")
@@ -1073,22 +1167,24 @@ func _on_new_profile_pressed() -> void:
 
 func _on_export_backup_pressed() -> void:
 	var res: Variant = GameState.export_profile_backup()
+	var backup_fallback: String = "Impossibile esportare il backup JSON. Verifica lo spazio su disco e i permessi della cartella salvataggi, poi riprova."
 	if res is Dictionary:
 		if bool(res.get("ok", false)):
 			var path_s: String = str(res.get("path", ""))
 			_play_sfx("dossier")
-			_set_account_feedback("BACKUP ESPORTATO: %s" % path_s, UiThemeFactory.COL_ACCENT)
+			_set_account_feedback("BACKUP ESPORTATO: %s" % path_s, UiThemeFactory.COL_ACCENT, false)
 		else:
 			_play_sfx("glitch")
-			_set_account_feedback(str(res.get("error", "Errore esportazione backup")), UiThemeFactory.COL_DANGER)
+			var err_msg: String = _format_error_with_recovery(str(res.get("error", "")), backup_fallback)
+			_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER, true)
 	else:
 		var path_str: String = str(res)
 		if not path_str.is_empty():
 			_play_sfx("dossier")
-			_set_account_feedback("BACKUP ESPORTATO: %s" % path_str, UiThemeFactory.COL_ACCENT)
+			_set_account_feedback("BACKUP ESPORTATO: %s" % path_str, UiThemeFactory.COL_ACCENT, false)
 		else:
 			_play_sfx("glitch")
-			_set_account_feedback("Errore esportazione backup", UiThemeFactory.COL_DANGER)
+			_set_account_feedback(backup_fallback, UiThemeFactory.COL_DANGER, true)
 
 
 func _safe_grab_focus(ctrl: Control) -> void:
