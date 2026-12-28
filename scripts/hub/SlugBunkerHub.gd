@@ -780,6 +780,8 @@ func _build_diegetic_cctv_monitor() -> void:
 	monitor.name = "HubCctvMonitor"
 	monitor.video_path = "res://assets/video/monitors/hub_cctv_bunker.ogv"
 	monitor.monitor_title = "CCTV // BUNKER YARD"
+	monitor.caption_text = "CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug."
+	monitor.caption_enabled = true
 	monitor.screen_size = Vector2(2.4, 1.35)
 	monitor.accent_color = Color("#34d97b")
 	# Montato in alto sul fianco destro dell'arco torneo, orientato verso lo spawn player, senza collider.

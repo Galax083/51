@@ -381,6 +381,8 @@ func _build_arena_diegetic_monitor(bounds_rect: Vector2) -> void:
 	monitor.name = "ShadowSlugArenaMonitor"
 	monitor.video_path = "res://assets/video/monitors/shadow_slug_arena_loop.ogv"
 	monitor.monitor_title = "SHADOW SLUG // ARENA FEED"
+	monitor.caption_text = "Feed Arena Shadow Slug: trasmissione video ciclica dello scontro nel torneo."
+	monitor.caption_enabled = true
 	monitor.screen_size = Vector2(3.84, 2.16)
 	monitor.accent_color = Color("#ff3b5c")
 	# Montato in alto sul fondo esterno dell'arena, fuori da bounds_rect e sopra y = 3.6.
