@@ -141,6 +141,8 @@ var _movelist_p1_btn: Button
 var _movelist_p2_btn: Button
 var _end_panel: PanelContainer
 var _rematch_btn: Button
+var _char_select_btn: Button
+var _stage_select_btn: Button
 var _end_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _p2_is_local: bool = false
@@ -943,8 +945,11 @@ func _build_hud(arena_id: String) -> void:
 	_end_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_end_panel.offset_left = -280
 	_end_panel.offset_right = 280
-	_end_panel.offset_top = -170
-	_end_panel.offset_bottom = 170
+	_end_panel.offset_top = -220
+	_end_panel.offset_bottom = 220
+	_end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_end_panel.custom_minimum_size = Vector2(560, 0)
 	_end_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
 	_end_panel.visible = false
 	root.add_child(_end_panel)
@@ -970,7 +975,20 @@ func _build_hud(arena_id: String) -> void:
 	_rematch_btn.custom_minimum_size = Vector2(0, 42)
 	_rematch_btn.pressed.connect(instant_rematch)
 	evb.add_child(_rematch_btn)
+	_char_select_btn = Button.new()
+	_char_select_btn.name = "PostMatchCharSelectButton"
+	_char_select_btn.text = "⚔  SELEZIONA PERSONAGGIO"
+	_char_select_btn.custom_minimum_size = Vector2(0, 40)
+	_char_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("roster"))
+	evb.add_child(_char_select_btn)
+	_stage_select_btn = Button.new()
+	_stage_select_btn.name = "PostMatchStageSelectButton"
+	_stage_select_btn.text = "🗺  SELEZIONA ARENA"
+	_stage_select_btn.custom_minimum_size = Vector2(0, 40)
+	_stage_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("arenas"))
+	evb.add_child(_stage_select_btn)
 	var back := Button.new()
+	back.name = "PostMatchReturnButton"
 	back.text = "TORNA AL TERMINALE"
 	back.custom_minimum_size = Vector2(0, 40)
 	back.pressed.connect(_return_to_hub_or_title)
@@ -2394,6 +2412,8 @@ func _finish_match() -> void:
 		_movelist_focus_scope.close(false)
 	_end_panel.visible = true
 	_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
+	if _rematch_btn != null and is_instance_valid(_rematch_btn):
+		_rematch_btn.call_deferred("grab_focus")
 	var p2_tag := "P2" if _p2_is_local else "CPU"
 	var p1_won := _p_rounds >= _rounds_to_win
 	if has_node("/root/EventBus"):
@@ -2515,6 +2535,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode])
 		_flash_banner("CAMERA: %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode], 0.8)
+
+func _return_to_hub_with_overlay(overlay_id: String) -> void:
+	_end_focus_scope.close(false)
+	_movelist_focus_scope.close(false)
+	_reset_time_scale()
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("return_to_hub", "tournament_arch", overlay_id)
+	else:
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 
 func _return_to_hub_or_title() -> void:
 	GameState.set_combat_active(false)
