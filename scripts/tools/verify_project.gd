@@ -1693,6 +1693,113 @@ func _ready() -> void:
 	GameState.save_progress()
 	_check(trial_marked_ok, "Alpha 0.6: Persistenza combo_trials_completed su GameState OK (ripristinata)")
 
+	# Check coalescing salvataggi profilo mid-combat + flush asincrono/sincrono sicuro
+	var coal_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var coal_prev_cfg: String = ""
+	if coal_had_cfg:
+		var coal_rf: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if coal_rf != null:
+			coal_prev_cfg = coal_rf.get_as_text()
+			coal_rf.close()
+	var coal_res: Dictionary = GameState.create_profile("TEST-COALESCE", "fbi_shield", "nastysean")
+	var coal_uid: String = str(coal_res.get("slug_uid", ""))
+	var coal_save_path: String = GameState.get_profile_save_path(coal_uid)
+	var coal_bak_path: String = coal_save_path + ".bak"
+	var coal_writes_before: int = GameState.get_progress_disk_write_count()
+	GameState.set_combat_active(true)
+	var coal_peak_usec: int = 0
+	var coal_burst_t0: int = Time.get_ticks_usec()
+	for coal_hit: int in range(1, 11):
+		var step_t0: int = Time.get_ticks_usec()
+		GameState.register_combo(coal_hit)
+		GameState.record_char_hit("nastysean", 1)
+		GameState.record_combo_damage(coal_hit * 35)
+		var step_dt: int = Time.get_ticks_usec() - step_t0
+		if step_dt > coal_peak_usec:
+			coal_peak_usec = step_dt
+	var sub_t0: int = Time.get_ticks_usec()
+	EventBus.emit_substitution_triggered("nastysean", 1)
+	coal_peak_usec = maxi(coal_peak_usec, Time.get_ticks_usec() - sub_t0)
+	var jl_t0: int = Time.get_ticks_usec()
+	EventBus.emit_jankie_link_started("nastysean", "sonny_sawjer")
+	coal_peak_usec = maxi(coal_peak_usec, Time.get_ticks_usec() - jl_t0)
+	var coal_burst_usec: int = Time.get_ticks_usec() - coal_burst_t0
+	var coal_writes_mid: int = GameState.get_progress_disk_write_count()
+	var coal_dirty_mid: bool = GameState.is_progress_dirty()
+	var coal_disk_unchanged: bool = false
+	if FileAccess.file_exists(coal_save_path):
+		var pre_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if pre_f != null:
+			var pre_parsed: Variant = JSON.parse_string(pre_f.get_as_text())
+			pre_f.close()
+			if pre_parsed is Dictionary:
+				var pre_d: Dictionary = pre_parsed as Dictionary
+				coal_disk_unchanged = (
+					int(pre_d.get("max_combo", -1)) == 0
+					and int(pre_d.get("max_combo_damage", -1)) == 0
+					and int(pre_d.get("substitutions_total", -1)) == 0
+					and int(pre_d.get("jankie_links_total", -1)) == 0
+				)
+	_check(
+		bool(coal_res.get("ok", false))
+		and coal_dirty_mid
+		and coal_writes_mid == coal_writes_before
+		and coal_disk_unchanged,
+		"Coalescing mid-combat: 0 scritture disco su burst 10-hit+sub+jankie (burst=%dus peak=%dus writes=%d->%d)" % [
+			coal_burst_usec, coal_peak_usec, coal_writes_before, coal_writes_mid
+		]
+	)
+	GameState.set_combat_active(false)
+	var coal_flush_err: Error = GameState.flush_progress_if_dirty(false)
+	var coal_writes_after: int = GameState.get_progress_disk_write_count()
+	var coal_flushed_ok: bool = false
+	if coal_flush_err == OK and FileAccess.file_exists(coal_save_path) and FileAccess.file_exists(coal_bak_path) and not FileAccess.file_exists(coal_save_path + ".tmp"):
+		var post_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if post_f != null:
+			var post_parsed: Variant = JSON.parse_string(post_f.get_as_text())
+			post_f.close()
+			if post_parsed is Dictionary:
+				var post_d: Dictionary = post_parsed as Dictionary
+				var post_csm_v: Variant = post_d.get("cloud_sync_meta", {})
+				var post_csm: Dictionary = post_csm_v as Dictionary if post_csm_v is Dictionary else {}
+				var post_trophies: Variant = post_d.get("trophies_unlocked", [])
+				coal_flushed_ok = (
+					not GameState.is_progress_dirty()
+					and coal_writes_after == coal_writes_before + 1
+					and int(post_d.get("max_combo", 0)) == 10
+					and int(post_d.get("max_combo_damage", 0)) == 350
+					and int(post_d.get("substitutions_total", 0)) == 1
+					and int(post_d.get("jankie_links_total", 0)) == 1
+					and (post_trophies is Array and (post_trophies as Array).has("fatality_mokujin"))
+					and str(post_d.get("last_checksum_sha256", "")) == GameState.last_checksum_sha256
+					and str(post_csm.get("checksum_sha256", "")) == GameState.last_checksum_sha256
+					and GameState.last_checksum_sha256.length() == 64
+				)
+	_check(coal_flushed_ok, "Coalescing flush sincrono: .json + .bak validi, checksum SHA-256 coerente, 1 scrittura totale")
+	GameState.record_combo_damage(500)
+	var coal_async_writes_pre: int = GameState.get_progress_disk_write_count()
+	var coal_async_err: Error = GameState.flush_progress_if_dirty(true)
+	GameState.wait_for_pending_progress_write()
+	var coal_async_ok: bool = false
+	if coal_async_err == OK and FileAccess.file_exists(coal_save_path):
+		var async_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if async_f != null:
+			var async_parsed: Variant = JSON.parse_string(async_f.get_as_text())
+			async_f.close()
+			if async_parsed is Dictionary:
+				var async_d: Dictionary = async_parsed as Dictionary
+				coal_async_ok = (
+					not GameState.is_progress_dirty()
+					and GameState.get_progress_disk_write_count() == coal_async_writes_pre + 1
+					and int(async_d.get("max_combo_damage", 0)) == 500
+					and str(async_d.get("last_checksum_sha256", "")) == GameState.last_checksum_sha256
+				)
+	_check(coal_async_ok, "Coalescing flush asincrono WorkerThreadPool: persistenza e checksum OK")
+	if not coal_uid.is_empty():
+		_remove_dir_recursive(ProjectSettings.globalize_path("%s/%s" % [GameState.PROFILES_DIR, coal_uid]))
+	_restore_active_profile_cfg(coal_had_cfg, coal_prev_cfg)
+	GameState.load_data()
+
 	# --- Alpha 0.6.1: SLA Studio Overrides & Audio Buses ---
 	var a061_buses_ok: bool = true
 	for bus_name: String in ["Master", "SFX", "BGM", "UI", "Ambient"]:
