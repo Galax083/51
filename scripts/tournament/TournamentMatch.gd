@@ -23,7 +23,6 @@ const DUMMY_MODES := [
 
 var _env: Environment
 var _arena_cam: ArenaCameraController = null
-var _cam_pivot: Node3D
 var _cam_spring: SpringArm3D
 var _camera: Camera3D
 var _cut_camera: Camera3D
@@ -53,31 +52,7 @@ var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
-var _cam_return_blend: float = 0.0
-
-const JANKIE_CUT_PROFILES: Dictionary = {
-	"nastysean": {"fov": 34.0, "dist": 3.0, "height": 0.30, "side_sign": 1.0, "axis_bias": 1.10},
-	"sonny_sawjer": {"fov": 38.0, "dist": 3.4, "height": 0.20, "side_sign": -1.0, "axis_bias": 1.25},
-	"sansqlv": {"fov": 36.0, "dist": 3.1, "height": 0.35, "side_sign": 1.0, "axis_bias": 1.00},
-	"sansqlv_awakened": {"fov": 32.0, "dist": 2.8, "height": 0.40, "side_sign": -1.0, "axis_bias": 0.90},
-	"aledez": {"fov": 37.0, "dist": 3.3, "height": 0.15, "side_sign": 1.0, "axis_bias": 1.30},
-	"dazz": {"fov": 35.0, "dist": 2.9, "height": 0.28, "side_sign": -1.0, "axis_bias": 1.05},
-	"manuelito": {"fov": 33.0, "dist": 2.7, "height": 0.45, "side_sign": 1.0, "axis_bias": 0.85},
-}
-var _shake_strength: float = 0.0
-var _super_zoom_timer: float = 0.0
-var _cut_timer: float = 0.0
-var _cut_kind: String = ""
-var _cut_focus_attacker: FighterActor = null
-var _cut_focus_victim: FighterActor = null
-var _cam_side_sign: float = 1.0
 var _cam_orbit_held: bool = false
-var _manual_yaw_offset: float = 0.0
-var _manual_pitch_offset: float = 0.0
-var _manual_cam_timer: float = 0.0
-var _cam_spring_len_smooth: float = 7.4
-var _cam_fov_smooth: float = 50.0
-var _cam_look_smooth := Vector3(0, 1.25, 0)
 var _vfx_list: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _traps: Array[Dictionary] = []
@@ -309,31 +284,21 @@ func _exit_tree() -> void:
 		if _combo_drill.input_recorded.is_connected(cb_di):
 			_combo_drill.input_recorded.disconnect(cb_di)
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		gs.call("set_combat_active", false)
-		gs.call("flush_progress_if_dirty")
-		var cb_settings := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
-			gs.disconnect("settings_changed", cb_settings)
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		var cb_dev := Callable(self, "_on_input_device_changed")
-		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
-			ipm.disconnect("input_device_changed", cb_dev)
+		GameState.set_combat_active(false)
+		GameState.flush_progress_if_dirty()
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
+	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
-		var eb: Node = get_node("/root/EventBus")
-		var cb_disc := Callable(self, "_on_gamepad_disconnected")
-		if eb.has_signal("gamepad_disconnected") and eb.is_connected("gamepad_disconnected", cb_disc):
-			eb.disconnect("gamepad_disconnected", cb_disc)
-		var cb_rec := Callable(self, "_on_gamepad_reconnected")
-		if eb.has_signal("gamepad_reconnected") and eb.is_connected("gamepad_reconnected", cb_rec):
-			eb.disconnect("gamepad_reconnected", cb_rec)
+		if EventBus.gamepad_disconnected.is_connected(_on_gamepad_disconnected):
+			EventBus.gamepad_disconnected.disconnect(_on_gamepad_disconnected)
+		if EventBus.gamepad_reconnected.is_connected(_on_gamepad_reconnected):
+			EventBus.gamepad_reconnected.disconnect(_on_gamepad_reconnected)
 	if has_node("/root/InputManager"):
-		var im: Node = get_node("/root/InputManager")
-		im.call("clear_all_player_devices")
-		var cb_slots := Callable(self, "_on_joypad_slots_changed")
-		if im.has_signal("joypad_slots_changed") and im.is_connected("joypad_slots_changed", cb_slots):
-			im.disconnect("joypad_slots_changed", cb_slots)
+		InputManager.clear_all_player_devices()
+		if InputManager.joypad_slots_changed.is_connected(_on_joypad_slots_changed):
+			InputManager.joypad_slots_changed.disconnect(_on_joypad_slots_changed)
 	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
 		_reconnect_modal.close_modal()
 		if _reconnect_modal.pad_assigned.is_connected(_on_reconnect_pad_assigned):
@@ -419,7 +384,6 @@ func _ready() -> void:
 	_arena_cam = ArenaCameraController.new()
 	_arena_cam.name = "ArenaCameraController"
 	add_child(_arena_cam)
-	_cam_pivot = _arena_cam.get_pivot()
 	_cam_spring = _arena_cam.get_spring_arm()
 	_camera = _arena_cam.get_camera()
 	_cut_camera = _arena_cam.get_cut_camera()
@@ -2463,9 +2427,6 @@ func _start_round() -> void:
 	_clear_denial_feedback()
 	_reset_time_scale()
 	_end_camera_cut()
-	_manual_yaw_offset = 0.0
-	_manual_pitch_offset = 0.0
-	_manual_cam_timer = 0.0
 	if _arena_cam != null:
 		_arena_cam.reset_for_round()
 	_clear_dynamic_entities()
@@ -2551,6 +2512,7 @@ func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
 	var gt: Transform3D = w_node.get_meta("detached_global_transform", Transform3D.IDENTITY)
 	var rb := RigidBody3D.new()
 	rb.name = "DroppedWeapon"
+	rb.add_to_group("weapons")
 	rb.collision_layer = CollisionLayers.DESTRUCTIBLES
 	rb.collision_mask = CollisionLayers.DEBRIS_MASK
 	rb.global_transform = gt
@@ -2647,7 +2609,6 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if kind == "grab":
 		trigger_camera_cut(attacker, attacker.opponent, "grab", 0.55)
 	elif an == "super_art" or an == "overdrive_pose" or bool(mv.get("is_jankie_link", false)):
-		_super_zoom_timer = 0.55
 		if _arena_cam != null:
 			_arena_cam.trigger_super_zoom(0.55)
 		trigger_camera_cut(attacker, attacker.opponent, "jankie_link", 0.75)
@@ -2949,9 +2910,6 @@ func resolve_time_over() -> void:
 func _add_camera_shake(amount: float) -> void:
 	if _arena_cam != null:
 		_arena_cam.add_shake(amount)
-		_shake_strength = _arena_cam.get_shake_strength()
-	else:
-		_shake_strength = maxf(_shake_strength, amount)
 
 func ensure_camera_active() -> void:
 	if _arena_cam != null:
@@ -2960,11 +2918,6 @@ func ensure_camera_active() -> void:
 func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: String, duration: float = 0.55) -> void:
 	if _arena_cam == null:
 		return
-	_cut_focus_attacker = attacker
-	_cut_focus_victim = victim
-	_cut_kind = cut_kind
-	_cut_timer = maxf(0.15, duration)
-	_cam_return_blend = 0.0
 	if cut_kind == "ko":
 		AudioManager.duck_bgm_temporarily(-14.0, 1.4)
 		AudioManager.play_announcer("ko")
@@ -2977,19 +2930,10 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	_arena_cam.trigger_camera_cut(attacker, victim, cut_kind, duration)
 
 func _end_camera_cut() -> void:
-	_cut_timer = 0.0
-	_cut_kind = ""
 	if _patto_overlay != null:
 		_patto_overlay.visible = false
-	_cut_focus_attacker = null
-	_cut_focus_victim = null
 	if _arena_cam != null:
 		_arena_cam.end_camera_cut()
-		_cam_return_blend = _arena_cam.get_return_blend()
-
-func _update_cut_camera() -> void:
-	if _arena_cam != null:
-		_arena_cam.update_cut_camera()
 
 func _update_tournament_camera(delta: float) -> void:
 	if _arena_cam == null:
@@ -2999,8 +2943,6 @@ func _update_tournament_camera(delta: float) -> void:
 	if absf(cam_rot) <= InputManager.STICK_DEADZONE:
 		cam_rot = 0.0
 	_arena_cam.update_camera(delta, mode, cam_rot)
-	_shake_strength = _arena_cam.get_shake_strength()
-	_cam_return_blend = _arena_cam.get_return_blend()
 
 func _process(delta: float) -> void:
 	_update_pause_hold(delta)
@@ -3018,9 +2960,6 @@ func _process(delta: float) -> void:
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
 		return
-
-	if _super_zoom_timer > 0.0:
-		_super_zoom_timer -= delta
 
 	if _p_deny_timer > 0.0:
 		_p_deny_timer -= delta
@@ -3101,68 +3040,7 @@ func _process(delta: float) -> void:
 				lbl.queue_free()
 			_popups.remove_at(i)
 
-	for i in range(_vfx_list.size() - 1, -1, -1):
-		var p: Dictionary = _vfx_list[i]
-		var kind := str(p.get("kind", "spark"))
-		var n: Node = p["node"]
-		var is_pooled := bool(p.get("pooled", false))
-		if is_pooled and (not is_instance_valid(n) or int(n.get_meta("pool_gen", -1)) != int(p.get("pool_gen", -2))):
-			var stale_last := _vfx_list.size() - 1
-			if i != stale_last:
-				_vfx_list[i] = _vfx_list[stale_last]
-			_vfx_list.pop_back()
-			continue
-		var expired := false
-		if kind == "spark":
-			p["life"] = float(p["life"]) - delta
-			var vel: Vector3 = p["vel"]
-			vel.y -= 16.0 * delta
-			p["vel"] = vel
-			if is_instance_valid(n):
-				(n as Node3D).position += vel * delta
-			expired = float(p["life"]) <= 0.0
-		elif kind == "flash":
-			p["t"] = float(p["t"]) + delta
-			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
-			if is_instance_valid(n) and n is OmniLight3D:
-				var base_e := float(p.get("base_energy", 1.8 if GameState.reduce_flash_enabled else 7.5))
-				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
-			expired = prog >= 1.0
-		elif kind == "pillar":
-			p["t"] = float(p["t"]) + delta
-			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var sy := sin(prog * PI) * float(p.get("target", 1.35))
-				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			expired = prog >= 1.0
-		elif kind == "beam":
-			p["t"] = float(p["t"]) + delta
-			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var thin := lerpf(1.0, 0.08, prog)
-				var br := float(p.get("base_r", 0.14)) * thin
-				(n as Node3D).scale = Vector3(br, float(p.get("base_len", 1.0)), br)
-			expired = prog >= 1.0
-		else:
-			p["t"] = float(p["t"]) + delta
-			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var s := lerpf(0.35, float(p["target"]), prog)
-				(n as Node3D).scale = Vector3(s, s if kind == "ring" else 0.25, s)
-			expired = prog >= 1.0
-		if expired:
-			if is_pooled:
-				if is_instance_valid(n):
-					if _vfx_pool != null:
-						_vfx_pool.release_node(n)
-					elif n is Node3D:
-						(n as Node3D).visible = false
-			elif is_instance_valid(n):
-				n.queue_free()
-			var last_idx := _vfx_list.size() - 1
-			if i != last_idx:
-				_vfx_list[i] = _vfx_list[last_idx]
-			_vfx_list.pop_back()
+	VfxFactory.update_vfx_list(_vfx_list, delta, _vfx_pool)
 
 	_update_tournament_camera(delta)
 

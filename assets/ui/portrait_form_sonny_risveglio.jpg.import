@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://g7e4a47ru3kp"
-path.s3tc="res://.godot/imported/card_sonny_sawjer.jpg-efdbf248297eeaac77ab3866b5dfc60c.s3tc.ctex"
+uid="uid://bykth0xmrgi0i"
+path.s3tc="res://.godot/imported/portrait_form_sonny_risveglio.jpg-1ddefd6b23866cd585d2523f278965d2.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/ui/card_sonny_sawjer.jpg"
-dest_files=["res://.godot/imported/card_sonny_sawjer.jpg-efdbf248297eeaac77ab3866b5dfc60c.s3tc.ctex"]
+source_file="res://assets/ui/portrait_form_sonny_risveglio.jpg"
+dest_files=["res://.godot/imported/portrait_form_sonny_risveglio.jpg-1ddefd6b23866cd585d2523f278965d2.s3tc.ctex"]
 
 [params]
 
