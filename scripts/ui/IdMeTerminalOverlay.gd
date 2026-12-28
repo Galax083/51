@@ -45,8 +45,10 @@ var _onboarding_fighter_btns: Dictionary = {}
 
 # Riferimenti Dossier
 var _tab_buttons: Dictionary = {}
+var _dossier_scroll: ScrollContainer = null
 var _dossier_body: VBoxContainer = null
 var _close_btn: Button = null
+var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 
 # Riferimenti Tab Account
 var _account_tag_input: LineEdit = null
@@ -73,8 +75,8 @@ func open_onboarding(allow_cancel: bool = false) -> void:
 	_rebuild_onboarding_ui()
 	visible = true
 	_play_sfx("ui_select")
-	if _onboarding_confirm_btn != null:
-		call_deferred("_safe_grab_focus", _onboarding_confirm_btn)
+	_focus_scope.set_scroll_container(null)
+	_focus_scope.open(self, _tag_input, _onboarding_confirm_btn)
 
 
 func open_dossier(initial_tab: String = "identity") -> void:
@@ -86,10 +88,8 @@ func open_dossier(initial_tab: String = "identity") -> void:
 	visible = true
 	_play_sfx("ui_select")
 	var tab_btn: Button = _tab_buttons.get(_active_tab, null) as Button
-	if tab_btn != null:
-		call_deferred("_safe_grab_focus", tab_btn)
-	elif _close_btn != null:
-		call_deferred("_safe_grab_focus", _close_btn)
+	_focus_scope.set_scroll_container(_dossier_scroll)
+	_focus_scope.open(self, tab_btn, _close_btn)
 
 
 func close_terminal() -> void:
@@ -97,14 +97,22 @@ func close_terminal() -> void:
 		return
 	visible = false
 	_clear_root_children()
+	_focus_scope.close(true)
 	_play_sfx("switch")
 	overlay_closed.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _focus_scope.handle_input(event, _dossier_scroll):
+		return
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("pause"):
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if current_mode == Mode.DOSSIER:
 			close_terminal()
@@ -152,6 +160,7 @@ func _clear_root_children() -> void:
 	_onboarding_avatar_btns.clear()
 	_onboarding_fighter_btns.clear()
 	_tab_buttons.clear()
+	_dossier_scroll = null
 	_dossier_body = null
 	_close_btn = null
 	_account_tag_input = null
@@ -352,16 +361,16 @@ func _rebuild_dossier_ui() -> void:
 	root_vbox.add_child(_make_section_divider())
 
 	# Scrollable Body
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root_vbox.add_child(scroll)
+	_dossier_scroll = ScrollContainer.new()
+	_dossier_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_dossier_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dossier_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_vbox.add_child(_dossier_scroll)
 
 	_dossier_body = VBoxContainer.new()
 	_dossier_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dossier_body.add_theme_constant_override("separation", 10)
-	scroll.add_child(_dossier_body)
+	_dossier_scroll.add_child(_dossier_body)
 
 	_refresh_dossier_tabs_highlight()
 	_populate_dossier_tab()
@@ -920,6 +929,7 @@ func _on_onboarding_confirm_pressed() -> void:
 		var uid: String = str(res.get("slug_uid", ""))
 		visible = false
 		_clear_root_children()
+		_focus_scope.close(true)
 		_play_sfx("relay_on")
 		onboarding_completed.emit(uid)
 	else:
@@ -968,6 +978,8 @@ func _on_account_apply_pressed() -> void:
 		_play_sfx("dossier")
 		_populate_dossier_tab()
 		_set_account_feedback("IDENTITÀ AGGIORNATA CON SUCCESSO", UiThemeFactory.COL_ACCENT)
+		var fallback_ctrl: Control = _account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
+		UiFocusManager.grab_focus_deferred(fallback_ctrl)
 	else:
 		_play_sfx("glitch")
 		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER)
@@ -981,6 +993,8 @@ func _on_switch_profile_pressed(uid: String) -> void:
 	_init_default_selections(true)
 	_play_sfx("ui_select")
 	_populate_dossier_tab()
+	var fallback_ctrl: Control = _account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
+	UiFocusManager.grab_focus_deferred(fallback_ctrl)
 
 
 func _on_new_profile_pressed() -> void:

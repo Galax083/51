@@ -1414,6 +1414,8 @@ func _ready() -> void:
 			hub_ok = hub_inst is SlugBunkerHub
 			var hub_node: SlugBunkerHub = hub_inst as SlugBunkerHub
 			if hub_node != null:
+				if hub_node.is_id_me_open():
+					hub_node.close_id_me_terminal()
 				var int_cnt: int = hub_node.get_interactable_count()
 				var snow: GPUParticles3D = hub_node.get_snow_particles()
 				var sh_node: Node3D = hub_node.get_slaughter_house()
@@ -1713,6 +1715,113 @@ func _ready() -> void:
 	GameState.rank = saved_rank_a06
 	GameState.save_progress()
 	_check(trial_marked_ok, "Alpha 0.6: Persistenza combo_trials_completed su GameState OK (ripristinata)")
+
+	# Check coalescing salvataggi profilo mid-combat + flush asincrono/sincrono sicuro
+	var coal_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var coal_prev_cfg: String = ""
+	if coal_had_cfg:
+		var coal_rf: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if coal_rf != null:
+			coal_prev_cfg = coal_rf.get_as_text()
+			coal_rf.close()
+	var coal_res: Dictionary = GameState.create_profile("TEST-COALESCE", "fbi_shield", "nastysean")
+	var coal_uid: String = str(coal_res.get("slug_uid", ""))
+	var coal_save_path: String = GameState.get_profile_save_path(coal_uid)
+	var coal_bak_path: String = coal_save_path + ".bak"
+	var coal_writes_before: int = GameState.get_progress_disk_write_count()
+	GameState.set_combat_active(true)
+	var coal_peak_usec: int = 0
+	var coal_burst_t0: int = Time.get_ticks_usec()
+	for coal_hit: int in range(1, 11):
+		var step_t0: int = Time.get_ticks_usec()
+		GameState.register_combo(coal_hit)
+		GameState.record_char_hit("nastysean", 1)
+		GameState.record_combo_damage(coal_hit * 35)
+		var step_dt: int = Time.get_ticks_usec() - step_t0
+		if step_dt > coal_peak_usec:
+			coal_peak_usec = step_dt
+	var sub_t0: int = Time.get_ticks_usec()
+	EventBus.emit_substitution_triggered("nastysean", 1)
+	coal_peak_usec = maxi(coal_peak_usec, Time.get_ticks_usec() - sub_t0)
+	var jl_t0: int = Time.get_ticks_usec()
+	EventBus.emit_jankie_link_started("nastysean", "sonny_sawjer")
+	coal_peak_usec = maxi(coal_peak_usec, Time.get_ticks_usec() - jl_t0)
+	var coal_burst_usec: int = Time.get_ticks_usec() - coal_burst_t0
+	var coal_writes_mid: int = GameState.get_progress_disk_write_count()
+	var coal_dirty_mid: bool = GameState.is_progress_dirty()
+	var coal_disk_unchanged: bool = false
+	if FileAccess.file_exists(coal_save_path):
+		var pre_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if pre_f != null:
+			var pre_parsed: Variant = JSON.parse_string(pre_f.get_as_text())
+			pre_f.close()
+			if pre_parsed is Dictionary:
+				var pre_d: Dictionary = pre_parsed as Dictionary
+				coal_disk_unchanged = (
+					int(pre_d.get("max_combo", -1)) == 0
+					and int(pre_d.get("max_combo_damage", -1)) == 0
+					and int(pre_d.get("substitutions_total", -1)) == 0
+					and int(pre_d.get("jankie_links_total", -1)) == 0
+				)
+	_check(
+		bool(coal_res.get("ok", false))
+		and coal_dirty_mid
+		and coal_writes_mid == coal_writes_before
+		and coal_disk_unchanged,
+		"Coalescing mid-combat: 0 scritture disco su burst 10-hit+sub+jankie (burst=%dus peak=%dus writes=%d->%d)" % [
+			coal_burst_usec, coal_peak_usec, coal_writes_before, coal_writes_mid
+		]
+	)
+	GameState.set_combat_active(false)
+	var coal_flush_err: Error = GameState.flush_progress_if_dirty(false)
+	var coal_writes_after: int = GameState.get_progress_disk_write_count()
+	var coal_flushed_ok: bool = false
+	if coal_flush_err == OK and FileAccess.file_exists(coal_save_path) and FileAccess.file_exists(coal_bak_path) and not FileAccess.file_exists(coal_save_path + ".tmp"):
+		var post_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if post_f != null:
+			var post_parsed: Variant = JSON.parse_string(post_f.get_as_text())
+			post_f.close()
+			if post_parsed is Dictionary:
+				var post_d: Dictionary = post_parsed as Dictionary
+				var post_csm_v: Variant = post_d.get("cloud_sync_meta", {})
+				var post_csm: Dictionary = post_csm_v as Dictionary if post_csm_v is Dictionary else {}
+				var post_trophies: Variant = post_d.get("trophies_unlocked", [])
+				coal_flushed_ok = (
+					not GameState.is_progress_dirty()
+					and coal_writes_after == coal_writes_before + 1
+					and int(post_d.get("max_combo", 0)) == 10
+					and int(post_d.get("max_combo_damage", 0)) == 350
+					and int(post_d.get("substitutions_total", 0)) == 1
+					and int(post_d.get("jankie_links_total", 0)) == 1
+					and (post_trophies is Array and (post_trophies as Array).has("fatality_mokujin"))
+					and str(post_d.get("last_checksum_sha256", "")) == GameState.last_checksum_sha256
+					and str(post_csm.get("checksum_sha256", "")) == GameState.last_checksum_sha256
+					and GameState.last_checksum_sha256.length() == 64
+				)
+	_check(coal_flushed_ok, "Coalescing flush sincrono: .json + .bak validi, checksum SHA-256 coerente, 1 scrittura totale")
+	GameState.record_combo_damage(500)
+	var coal_async_writes_pre: int = GameState.get_progress_disk_write_count()
+	var coal_async_err: Error = GameState.flush_progress_if_dirty(true)
+	GameState.wait_for_pending_progress_write()
+	var coal_async_ok: bool = false
+	if coal_async_err == OK and FileAccess.file_exists(coal_save_path):
+		var async_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if async_f != null:
+			var async_parsed: Variant = JSON.parse_string(async_f.get_as_text())
+			async_f.close()
+			if async_parsed is Dictionary:
+				var async_d: Dictionary = async_parsed as Dictionary
+				coal_async_ok = (
+					not GameState.is_progress_dirty()
+					and GameState.get_progress_disk_write_count() == coal_async_writes_pre + 1
+					and int(async_d.get("max_combo_damage", 0)) == 500
+					and str(async_d.get("last_checksum_sha256", "")) == GameState.last_checksum_sha256
+				)
+	_check(coal_async_ok, "Coalescing flush asincrono WorkerThreadPool: persistenza e checksum OK")
+	if not coal_uid.is_empty():
+		_remove_dir_recursive(ProjectSettings.globalize_path("%s/%s" % [GameState.PROFILES_DIR, coal_uid]))
+	_restore_active_profile_cfg(coal_had_cfg, coal_prev_cfg)
+	GameState.load_data()
 
 	# --- Alpha 0.6.1: SLA Studio Overrides & Audio Buses ---
 	var a061_buses_ok: bool = true
@@ -2345,6 +2454,31 @@ func _ready() -> void:
 		"Alpha 0.7 Step 7A.4: project.godot PBR 2GB VRAM (s3tc_bptc=%s stream=%s budget=%dMB msaa3d=%d)" % [str(s3tc_on), str(stream_on), stream_budget_mb, msaa_default]
 	)
 
+	var tex_audit: Dictionary = {
+		"checked_3d": 0,
+		"checked_ui": 0,
+		"bad_3d": [],
+		"bad_ui": [],
+	}
+	_audit_texture_imports_recursive("res://assets", tex_audit)
+	var bad_3d_list: Array = tex_audit["bad_3d"]
+	var bad_ui_list: Array = tex_audit["bad_ui"]
+	if not bad_3d_list.is_empty():
+		for b_entry: Variant in bad_3d_list.slice(0, 10):
+			printerr("  [7A.4-VRAM] 3D texture non conforme: %s" % str(b_entry))
+	if not bad_ui_list.is_empty():
+		for u_entry: Variant in bad_ui_list.slice(0, 10):
+			printerr("  [7A.4-VRAM] UI texture non conforme: %s" % str(u_entry))
+	_check(
+		int(tex_audit["checked_3d"]) > 0 and bad_3d_list.is_empty() and bad_ui_list.is_empty(),
+		"Alpha 0.7 Step 7A.4: BC7 VRAM compression guard (3d=%d bad_3d=%d ui=%d bad_ui=%d)" % [
+			int(tex_audit["checked_3d"]),
+			bad_3d_list.size(),
+			int(tex_audit["checked_ui"]),
+			bad_ui_list.size(),
+		]
+	)
+
 	var mon_scene: PackedScene = load("res://scenes/props/DiegeticVideoMonitor.tscn") as PackedScene
 	var mon_ok: bool = false
 	if mon_scene != null:
@@ -2407,6 +2541,86 @@ func _ready() -> void:
 	var low_msaa_off: bool = get_viewport().msaa_3d == Viewport.MSAA_DISABLED
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
+
+	# Verifica StepAssistHelper condiviso (costante STEP_HEIGHT + apply su CharacterBody3D airborne e grounded)
+	StepAssistHelper.apply(null)
+	var step_const_ok: bool = is_equal_approx(StepAssistHelper.STEP_HEIGHT, 0.32)
+	var step_test_root: Node3D = Node3D.new()
+	step_test_root.name = "StepAssistTestRoot"
+	add_child(step_test_root)
+	var step_floor: StaticBody3D = StaticBody3D.new()
+	step_floor.collision_layer = CollisionLayers.WORLD
+	step_floor.collision_mask = 0
+	var step_floor_col: CollisionShape3D = CollisionShape3D.new()
+	var step_floor_box: BoxShape3D = BoxShape3D.new()
+	step_floor_box.size = Vector3(10.0, 1.0, 10.0)
+	step_floor_col.shape = step_floor_box
+	step_floor.add_child(step_floor_col)
+	step_floor.position = Vector3(500.0, -0.5, 500.0)
+	step_test_root.add_child(step_floor)
+
+	var step_ledge: StaticBody3D = StaticBody3D.new()
+	step_ledge.collision_layer = CollisionLayers.WORLD
+	step_ledge.collision_mask = 0
+	var step_ledge_col: CollisionShape3D = CollisionShape3D.new()
+	var step_ledge_box: BoxShape3D = BoxShape3D.new()
+	step_ledge_box.size = Vector3(0.5, 0.24, 2.0)
+	step_ledge_col.shape = step_ledge_box
+	step_ledge.add_child(step_ledge_col)
+	step_ledge.position = Vector3(500.56, 0.12, 500.0)
+	step_test_root.add_child(step_ledge)
+
+	var step_body: CharacterBody3D = CharacterBody3D.new()
+	step_body.collision_layer = CollisionLayers.PLAYER_BODY
+	step_body.collision_mask = CollisionLayers.PLAYER_BODY_MASK
+	step_body.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	step_body.up_direction = Vector3.UP
+	var step_body_col: CollisionShape3D = CollisionShape3D.new()
+	var step_body_cap: CapsuleShape3D = CapsuleShape3D.new()
+	step_body_cap.radius = 0.30
+	step_body_cap.height = 1.60
+	step_body_col.shape = step_body_cap
+	step_body_col.position = Vector3(0.0, 0.80, 0.0)
+	step_body.add_child(step_body_col)
+	step_body.position = Vector3(500.0, 0.0, 500.0)
+	step_test_root.add_child(step_body)
+
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	# Airborne (non a terra): nessuna spinta verticale anche di fronte allo scalino
+	step_body.velocity = Vector3(2.0, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_airborne_ok: bool = (not step_body.is_on_floor()) and is_equal_approx(step_body.velocity.y, 0.0)
+
+	# Grounded: appoggia il CharacterBody3D sul pavimento
+	step_body.velocity = Vector3(0.0, -5.0, 0.0)
+	step_body.move_and_slide()
+	var step_grounded: bool = step_body.is_on_floor()
+
+	# Grounded con velocità orizzontale <= 0.04 (length_squared): nessuna spinta
+	step_body.velocity = Vector3(0.1, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_slow_ok: bool = is_equal_approx(step_body.velocity.y, 0.0)
+
+	# Grounded verso scalino superabile (0.24 < STEP_HEIGHT): boost a 4.6
+	step_body.velocity = Vector3(2.0, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_boost_ok: bool = is_equal_approx(step_body.velocity.y, 4.6)
+
+	# Grounded con velocità verticale già superiore a 4.6: preserva maxf(velocity.y, 4.6)
+	step_body.velocity = Vector3(2.0, 7.5, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_preserve_ok: bool = is_equal_approx(step_body.velocity.y, 7.5)
+
+	remove_child(step_test_root)
+	step_test_root.free()
+	_check(
+		step_const_ok and step_airborne_ok and step_grounded and step_slow_ok and step_boost_ok and step_preserve_ok,
+		"StepAssistHelper.STEP_HEIGHT e apply() OK (const=%s air=%s floor=%s slow=%s boost=%s max=%s)" % [
+			str(step_const_ok), str(step_airborne_ok), str(step_grounded), str(step_slow_ok), str(step_boost_ok), str(step_preserve_ok)
+		]
+	)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -2500,4 +2714,47 @@ func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void
 				if forbidden.has(name.get_extension().to_lower()):
 					out_found.append(full)
 		name = dir.get_next()
+	dir.list_dir_end()
+
+func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		if not entry.begins_with("."):
+			var full := path.path_join(entry)
+			if dir.current_is_dir():
+				_audit_texture_imports_recursive(full, stats)
+			else:
+				var lower := entry.to_lower()
+				if lower.ends_with(".png.import") or lower.ends_with(".jpg.import") or lower.ends_with(".jpeg.import") or lower.ends_with(".webp.import"):
+					var cfg := ConfigFile.new()
+					var err := cfg.load(full)
+					var is_ui := full.begins_with("res://assets/ui/")
+					if is_ui:
+						stats["checked_ui"] = int(stats["checked_ui"]) + 1
+						if err != OK:
+							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
+						else:
+							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
+							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", true))
+							if ui_mode != 0 or ui_mip:
+								(stats["bad_ui"] as Array).append("%s (mode=%d mip=%s)" % [full, ui_mode, str(ui_mip)])
+					else:
+						stats["checked_3d"] = int(stats["checked_3d"]) + 1
+						if err != OK:
+							(stats["bad_3d"] as Array).append("%s (parse_err=%d)" % [full, err])
+						else:
+							var mode := int(cfg.get_value("params", "compress/mode", -1))
+							var mip := bool(cfg.get_value("params", "mipmaps/generate", false))
+							var norm := int(cfg.get_value("params", "compress/normal_map", 0))
+							var meta_var: Variant = cfg.get_value("remap", "metadata", {})
+							var vram_ok := (meta_var is Dictionary) and bool((meta_var as Dictionary).get("vram_texture", false))
+							var is_normal := ("_normal" in lower) or lower.begins_with("normal_") or lower.begins_with("normal.")
+							var norm_ok := (not is_normal) or norm == 1
+							if mode != 2 or not mip or not vram_ok or not norm_ok:
+								(stats["bad_3d"] as Array).append("%s (mode=%d mip=%s vram=%s norm=%d)" % [full, mode, str(mip), str(vram_ok), norm])
+		entry = dir.get_next()
 	dir.list_dir_end()
