@@ -12,6 +12,7 @@ const HUB_SCENE_PATH: String = "res://scenes/hub/SlugBunkerHub.tscn"
 const FADE_DURATION: float = 0.35
 
 var last_hub_portal_id: String = ""
+var pending_hub_overlay: String = ""
 
 var _layer: CanvasLayer = null
 var _root: Control = null
@@ -127,6 +128,17 @@ func consume_last_portal() -> String:
 func clear_last_portal() -> void:
 	last_hub_portal_id = ""
 
+func set_pending_hub_overlay(overlay_id: String) -> void:
+	pending_hub_overlay = overlay_id.strip_edges()
+
+func consume_pending_hub_overlay() -> String:
+	var ov: String = pending_hub_overlay
+	pending_hub_overlay = ""
+	return ov
+
+func clear_pending_hub_overlay() -> void:
+	pending_hub_overlay = ""
+
 func is_transitioning() -> bool:
 	return _is_transitioning
 
@@ -198,9 +210,11 @@ func go_to_scene_async(scene_path: String, show_progress: bool = true, from_port
 	set_process(true)
 	return OK
 
-func return_to_hub(portal_id: String = "") -> Error:
+func return_to_hub(portal_id: String = "", overlay_id: String = "") -> Error:
 	if not portal_id.is_empty():
 		last_hub_portal_id = portal_id
+	if not overlay_id.is_empty():
+		pending_hub_overlay = overlay_id.strip_edges()
 	return go_to_scene_async(HUB_SCENE_PATH, false)
 
 func _run_fade_in() -> void:

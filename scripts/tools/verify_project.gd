@@ -3024,6 +3024,120 @@ func _ready() -> void:
 	])
 	vfx_m.free()
 
+	# ── Hub Multi-Menu, Guest Quick-Play & Post-Match Select Verification ──
+	var guest_prev_reg: bool = GameState.profile_registered
+	var guest_prev_is_guest: bool = GameState.is_guest_session
+	var guest_prev_uid: String = GameState.slug_uid
+	var guest_prev_tag: String = GameState.agent_tag
+	var writes_before_guest: int = GameState.get_progress_disk_write_count()
+
+	var guest_idme := IdMeTerminalOverlay.new()
+	add_child(guest_idme)
+	guest_idme.open_onboarding(false)
+	var guest_btn: Button = guest_idme.find_child("OnboardingGuestBtn", true, false) as Button
+	var guest_btn_exists: bool = guest_btn != null
+	if guest_btn != null:
+		guest_btn.emit_signal("pressed")
+	GameState.mark_progress_dirty()
+	GameState.save_progress(false, false)
+	var guest_ok: bool = (
+		guest_btn_exists
+		and not guest_idme.visible
+		and GameState.is_guest_session
+		and not GameState.profile_registered
+		and GameState.slug_uid.is_empty()
+		and GameState.get_progress_disk_write_count() == writes_before_guest
+	)
+	guest_idme.free()
+	_check(guest_ok, "Guest Quick-Play: IdMeTerminalOverlay guest button & non-persistent GameState session OK")
+
+	# Hub Multi-Menu direct buttons, collapsible teleports & pending overlay auto-open
+	var mm_hub_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn") as PackedScene
+	if mm_hub_ps != null:
+		var mm_inst: Node = mm_hub_ps.instantiate()
+		add_child(mm_inst)
+		var mm_hub: SlugBunkerHub = mm_inst as SlugBunkerHub
+		var mm_btns_ok: bool = false
+		var mm_tp_toggle_ok: bool = false
+		var mm_direct_ok: bool = false
+		if mm_hub != null:
+			# Guest session should not force onboarding on hub entry
+			var no_forced_onb: bool = not mm_hub.is_id_me_open()
+			mm_hub.toggle_quick_menu(true)
+			var req_btns: Array[String] = [
+				"QuickVersusBtn", "QuickTrainingBtn", "QuickTournamentBtn",
+				"QuickDossierBtn", "QuickIdMeBtn", "QuickSettingsBtn",
+				"QuickExitGameBtn", "QuickTeleportToggleBtn", "QuickCloseBtn"
+			]
+			mm_btns_ok = no_forced_onb
+			for bname: String in req_btns:
+				if mm_hub._quick_menu.find_child(bname, true, false) == null:
+					mm_btns_ok = false
+			var tp_toggle: Button = mm_hub._quick_menu.find_child("QuickTeleportToggleBtn", true, false) as Button
+			var tp_grid: GridContainer = mm_hub._quick_menu.find_child("QuickTeleportGrid", true, false) as GridContainer
+			if tp_toggle != null and tp_grid != null:
+				var collapsed_init: bool = not tp_grid.visible
+				tp_toggle.emit_signal("pressed")
+				var expanded_after: bool = tp_grid.visible
+				mm_tp_toggle_ok = collapsed_init and expanded_after
+
+			# Verify direct overlay launches lock/unlock movement cleanly
+			mm_direct_ok = true
+			for direct_btn_name: String in ["QuickVersusBtn", "QuickTournamentBtn", "QuickDossierBtn", "QuickSettingsBtn", "QuickIdMeBtn"]:
+				mm_hub.toggle_quick_menu(true)
+				var db: Button = mm_hub._quick_menu.find_child(direct_btn_name, true, false) as Button
+				if db == null:
+					mm_direct_ok = false
+					continue
+				db.emit_signal("pressed")
+				if not mm_hub._overlay_open or (mm_hub.get_player() != null and not mm_hub.get_player().movement_locked):
+					mm_direct_ok = false
+				mm_hub._close_title_overlay()
+				if mm_hub._overlay_open or (mm_hub.get_player() != null and mm_hub.get_player().movement_locked):
+					mm_direct_ok = false
+		mm_inst.free()
+		_check(mm_btns_ok and mm_tp_toggle_ok and mm_direct_ok, "Hub Multi-Menu: direct buttons, collapsible teleports & overlay lock/unlock OK")
+
+		# Pending overlay routing from HubSceneRouter
+		var pending_ok: bool = false
+		var router_pm: Node = root.get_node_or_null("HubSceneRouter")
+		if router_pm != null:
+			router_pm.call("set_pending_hub_overlay", "arenas")
+			var mm_inst2: Node = mm_hub_ps.instantiate()
+			add_child(mm_inst2)
+			var mm_hub2: SlugBunkerHub = mm_inst2 as SlugBunkerHub
+			if mm_hub2 != null:
+				pending_ok = mm_hub2._overlay_open and str(router_pm.get("pending_hub_overlay")).is_empty()
+				mm_hub2._close_title_overlay()
+			mm_inst2.free()
+		_check(pending_ok, "HubSceneRouter: pending_hub_overlay auto-opens selection modal on hub return OK")
+
+	# Post-match _end_panel buttons & deferred Rematch focus
+	var pm_match_ps: PackedScene = load(SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH) as PackedScene
+	var pm_loaded_ok: bool = pm_match_ps != null
+	if pm_match_ps != null:
+		GameState.pending_match["mode"] = "match"
+		var pm_m: Node = pm_match_ps.instantiate()
+		add_child(pm_m)
+		var end_panel_ok: bool = (
+			pm_m.find_child("InstantRematchButton", true, false) != null
+			and pm_m.find_child("PostMatchCharSelectButton", true, false) != null
+			and pm_m.find_child("PostMatchStageSelectButton", true, false) != null
+			and pm_m.find_child("PostMatchReturnButton", true, false) != null
+		)
+		pm_m.call("_finish_match")
+		var end_visible_ok: bool = pm_m._end_panel != null and pm_m._end_panel.visible
+		pm_m.free()
+		_check(end_panel_ok and end_visible_ok, "TournamentMatch: post-match Rematch/Character/Stage/Return buttons & reveal OK")
+	else:
+		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
+
+	# Restore GameState
+	GameState.profile_registered = guest_prev_reg
+	GameState.is_guest_session = guest_prev_is_guest
+	GameState.slug_uid = guest_prev_uid
+	GameState.agent_tag = guest_prev_tag
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

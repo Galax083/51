@@ -5,6 +5,7 @@ extends Control
 ## Overlay modale Dark Glass Industrial costruito su UiThemeFactory.
 
 signal onboarding_completed(slug_uid: String)
+signal guest_quick_play_selected
 signal overlay_closed
 
 enum Mode { ONBOARDING, DOSSIER }
@@ -40,6 +41,7 @@ var _tag_validation_lbl: Label = null
 var _slug_preview_lbl: Label = null
 var _onboarding_error_lbl: Label = null
 var _onboarding_confirm_btn: Button = null
+var _onboarding_guest_btn: Button = null
 var _onboarding_avatar_btns: Dictionary = {}
 var _onboarding_fighter_btns: Dictionary = {}
 
@@ -139,8 +141,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if current_mode == Mode.DOSSIER:
 			close_terminal()
-		elif current_mode == Mode.ONBOARDING and _allow_cancel:
-			open_dossier("account")
+		elif current_mode == Mode.ONBOARDING:
+			if _allow_cancel:
+				_on_onboarding_cancel_pressed()
+			else:
+				_on_onboarding_guest_pressed()
 
 
 func _init_default_selections(from_profile: bool) -> void:
@@ -180,6 +185,7 @@ func _clear_root_children() -> void:
 	_slug_preview_lbl = null
 	_onboarding_error_lbl = null
 	_onboarding_confirm_btn = null
+	_onboarding_guest_btn = null
 	_onboarding_avatar_btns.clear()
 	_onboarding_fighter_btns.clear()
 	_tab_buttons.clear()
@@ -335,9 +341,20 @@ func _rebuild_onboarding_ui() -> void:
 
 	if _allow_cancel:
 		var cancel_btn := Button.new()
+		cancel_btn.name = "OnboardingCancelBtn"
 		cancel_btn.text = "ANNULLA"
 		cancel_btn.pressed.connect(_on_onboarding_cancel_pressed)
 		action_row.add_child(cancel_btn)
+	else:
+		_onboarding_guest_btn = Button.new()
+		_onboarding_guest_btn.name = "OnboardingGuestBtn"
+		_onboarding_guest_btn.text = "GIOCA COME OSPITE (ACCESSO RAPIDO)"
+		_onboarding_guest_btn.add_theme_stylebox_override(
+			"normal",
+			UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.14, 0.22, 0.90), 1)
+		)
+		_onboarding_guest_btn.pressed.connect(_on_onboarding_guest_pressed)
+		action_row.add_child(_onboarding_guest_btn)
 
 	_onboarding_confirm_btn = Button.new()
 	_onboarding_confirm_btn.name = "OnboardingConfirmBtn"
@@ -958,7 +975,21 @@ func _on_onboarding_fighter_selected(fid: String) -> void:
 
 func _on_onboarding_cancel_pressed() -> void:
 	_play_sfx("switch")
-	open_dossier("account")
+	if has_node("/root/GameState") and GameState.profile_registered:
+		open_dossier("account")
+	else:
+		close_terminal()
+
+
+func _on_onboarding_guest_pressed() -> void:
+	if has_node("/root/GameState"):
+		GameState.start_guest_session(_selected_fighter)
+	visible = false
+	_clear_root_children()
+	_focus_scope.close(true)
+	_play_sfx("switch")
+	guest_quick_play_selected.emit()
+	overlay_closed.emit()
 
 
 func _on_onboarding_confirm_pressed() -> void:

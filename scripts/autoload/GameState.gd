@@ -81,6 +81,7 @@ var hub_fighter_id: String = "nastysean"
 var registered_at_utc: String = ""
 var last_updated_utc: String = ""
 var profile_registered: bool = false
+var is_guest_session: bool = false
 var auto_login_banner_pending: bool = false
 var cloud_provider: String = "local_only"
 var last_checksum_sha256: String = ""
@@ -230,6 +231,8 @@ func get_progress_disk_write_count() -> int:
 	return _progress_disk_writes
 
 func mark_progress_dirty() -> void:
+	if is_guest_session:
+		return
 	_progress_dirty = true
 	if not _combat_active and _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer) and is_inside_tree():
 		_dirty_flush_timer.start(DIRTY_FLUSH_DEBOUNCE_SEC)
@@ -627,6 +630,7 @@ func retry_save_load() -> bool:
 			_pending_recovery_uid = ""
 			_pending_recovery_is_legacy = false
 			profile_registered = true
+			is_guest_session = false
 			auto_login_banner_pending = true
 			pending_match["player_id"] = hub_fighter_id
 			compute_investigator_rank()
@@ -663,6 +667,7 @@ func confirm_new_profile_after_corruption() -> void:
 	_pending_recovery_is_legacy = false
 	_reset_profile_state()
 	profile_registered = false
+	is_guest_session = false
 	auto_login_banner_pending = false
 	slug_uid = ""
 	save_recovery_resolved.emit("new_profile")
@@ -683,6 +688,7 @@ func load_data() -> void:
 		var active_status: String = str(active_res.get("status", "missing"))
 		if active_status == "ok" or active_status == "recovered_bak":
 			profile_registered = true
+			is_guest_session = false
 			auto_login_banner_pending = true
 			pending_match["player_id"] = hub_fighter_id
 			compute_investigator_rank()
@@ -724,6 +730,7 @@ func load_data() -> void:
 			hub_fighter_id = _sanitize_hub_fighter(str(pending_match.get("player_id", hub_fighter_id)))
 			pending_match["player_id"] = hub_fighter_id
 			profile_registered = true
+			is_guest_session = false
 			auto_login_banner_pending = true
 			var cfg_err: Error = _write_active_profile_cfg(slug_uid)
 			if cfg_err != OK:
@@ -734,6 +741,7 @@ func load_data() -> void:
 
 	_reset_profile_state()
 	profile_registered = false
+	is_guest_session = false
 	auto_login_banner_pending = false
 	slug_uid = ""
 
@@ -964,6 +972,9 @@ func _write_progress_payload_locked(target_path: String, payload: String, emit_f
 func save_progress(async_write: bool = false, emit_failure: bool = true) -> Error:
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
 		_dirty_flush_timer.stop()
+	if is_guest_session:
+		_progress_dirty = false
+		return OK
 	if slug_uid.is_empty():
 		if not profile_registered:
 			_progress_dirty = false
@@ -1037,6 +1048,23 @@ func compute_investigator_rank() -> String:
 	rank = "LV. 1 // RECLUTA"
 	return rank
 
+func start_guest_session(fighter_id: String = "") -> void:
+	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
+		_dirty_flush_timer.stop()
+	_progress_dirty = false
+	_reset_profile_state()
+	is_guest_session = true
+	profile_registered = false
+	slug_uid = ""
+	agent_tag = "OSPITE"
+	agent_avatar = "slug_sigil"
+	hub_fighter_id = _sanitize_hub_fighter(fighter_id) if not fighter_id.is_empty() else "nastysean"
+	pending_match["player_id"] = hub_fighter_id
+	auto_login_banner_pending = false
+	compute_investigator_rank()
+	profile_changed.emit()
+	hub_fighter_changed.emit(hub_fighter_id)
+
 func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> Dictionary:
 	var validation: Dictionary = validate_agent_tag(raw_tag)
 	if not bool(validation["ok"]):
@@ -1058,6 +1086,7 @@ func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> D
 	registered_at_utc = _utc_now_iso()
 	cloud_provider = "local_only"
 	profile_registered = true
+	is_guest_session = false
 	auto_login_banner_pending = false
 
 	var cfg_err: Error = _write_active_profile_cfg(slug_uid)
@@ -1161,6 +1190,7 @@ func switch_profile(target_uid: String) -> bool:
 	if not _load_profile_by_uid(target_uid):
 		return false
 	profile_registered = true
+	is_guest_session = false
 	auto_login_banner_pending = false
 	_write_active_profile_cfg(slug_uid)
 	pending_match["player_id"] = hub_fighter_id
@@ -1171,6 +1201,8 @@ func switch_profile(target_uid: String) -> bool:
 	return true
 
 func export_profile_backup(target_dir: String = "user://backups") -> String:
+	if is_guest_session:
+		return ""
 	flush_progress_if_dirty(false)
 	if slug_uid.is_empty():
 		return ""
