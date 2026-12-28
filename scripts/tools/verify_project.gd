@@ -5340,6 +5340,7 @@ func _ready() -> void:
 	])
 
 	_verify_unified_orm_pbr_rigs()
+	await _verify_hitstop_and_anim_curves()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -5347,6 +5348,159 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+func _verify_hitstop_and_anim_curves() -> void:
+	# 1. TournamentMatch hitstop routing via TimeScaleManager + priority arbitration
+	var prev_pending_hs: Dictionary = GameState.pending_match.duplicate(true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+	}
+	var hs_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn") as PackedScene
+	var hs_ok: bool = false
+	var hs_prio_ok: bool = false
+	var hs_recoil_ok: bool = false
+	if hs_ps != null:
+		var hs_match: Node = hs_ps.instantiate()
+		get_tree().root.add_child(hs_match)
+		await get_tree().process_frame
+		TimeScaleManager.clear_all()
+		var p1: FighterActor = hs_match.get("_player_fighter") as FighterActor
+		var p2: FighterActor = hs_match.get("_enemy_fighter") as FighterActor
+		if p1 != null and p2 != null:
+			hs_match.call("_on_attack_landed", p1, p2, 80.0, {"dmg": 80.0}, false, false, "")
+			var scale_atk: float = Engine.time_scale
+			var count_atk: int = TimeScaleManager.get_active_count()
+			TimeScaleManager._process(0.05 * 0.040)
+			var scale_after_atk: float = Engine.time_scale
+
+			hs_match.call("_on_guard_broken", p2)
+			var scale_gb: float = Engine.time_scale
+			TimeScaleManager._process(0.05 * 0.060)
+			var scale_after_gb: float = Engine.time_scale
+
+			hs_match.call("_on_clash_occurred", p1, p2, Vector3.ZERO)
+			var scale_clash: float = Engine.time_scale
+			TimeScaleManager._process(0.05 * 0.040)
+			var scale_after_clash: float = Engine.time_scale
+
+			hs_ok = (
+				is_equal_approx(scale_atk, 0.05)
+				and count_atk >= 1
+				and is_equal_approx(scale_after_atk, 1.0)
+				and is_equal_approx(scale_gb, 0.05)
+				and is_equal_approx(scale_after_gb, 1.0)
+				and is_equal_approx(scale_clash, 0.05)
+				and is_equal_approx(scale_after_clash, 1.0)
+			)
+
+			# Higher priorities (KO slowmo / debug) must not be overridden by hitstop
+			TimeScaleManager.clear_all()
+			TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+			hs_match.call("_on_attack_landed", p1, p2, 160.0, {"dmg": 160.0}, false, false, "")
+			var ko_wins: bool = is_equal_approx(Engine.time_scale, 0.25)
+			TimeScaleManager.set_debug_slowmo(0.35)
+			hs_match.call("_on_guard_broken", p2)
+			var dbg_wins: bool = is_equal_approx(Engine.time_scale, 0.35)
+			TimeScaleManager.clear_all()
+			hs_prio_ok = ko_wins and dbg_wins and is_equal_approx(Engine.time_scale, 1.0)
+
+			# Blocked attack triggers _block_recoil that decays to 0 within block_stun_sec
+			p2.reset_for_round(Vector3(2.0, 0.0, 0.0))
+			p2.receive_damage(120.0, Vector3.ZERO, 6.0, 0.0, true, false, 0.28, 0.16, false)
+			var recoil_start: float = float(p2.get("_block_recoil"))
+			for _step in range(10):
+				p2._physics_process(0.016)
+			var recoil_end: float = float(p2.get("_block_recoil"))
+			hs_recoil_ok = recoil_start >= 0.65 and is_equal_approx(recoil_end, 0.0)
+		TimeScaleManager.clear_all()
+		hs_match.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	GameState.pending_match = prev_pending_hs
+	_check(hs_ok, "Hitstop: _on_attack_landed/_on_guard_broken/_on_clash_occurred slow Engine.time_scale to 0.05 via TimeScaleManager and expire cleanly")
+	_check(hs_prio_ok, "Hitstop: PRIORITY_KO_SLOWMO and PRIORITY_DEBUG override PRIORITY_HITSTOP and restore 1.0 cleanly")
+	_check(hs_recoil_ok, "Block recoil: FighterActor.receive_damage sets _block_recoil and decays to 0.0 within block_stun_sec")
+
+	# 2. Parameterized CharacterModelBuilder._attack_phase alignment with MoveData frame counts
+	var def_w: Vector2 = CharacterModelBuilder._attack_phase(0.26)
+	var def_h: Vector2 = CharacterModelBuilder._attack_phase(0.55)
+	var grab_sr: float = 7.0 / 30.0
+	var grab_ae: float = 14.0 / 30.0
+	var grab_snap: Vector2 = CharacterModelBuilder._attack_phase(0.26, grab_sr, grab_ae)
+	var grab_hold: Vector2 = CharacterModelBuilder._attack_phase(0.42, grab_sr, grab_ae)
+	var grab_rec: Vector2 = CharacterModelBuilder._attack_phase(0.55, grab_sr, grab_ae)
+	var light_fd: FighterData = CombatDatabase.get_fighter_data("nastysean")
+	var light_mv: MoveData = light_fd.moves[0] if (light_fd != null and not light_fd.moves.is_empty()) else null
+	var light_ok: bool = false
+	if light_mv != null:
+		var l_sr: float = light_mv.get_startup_duration() / light_mv.get_total_duration()
+		var l_ae: float = light_mv.get_active_end_duration() / light_mv.get_total_duration()
+		var l_wind: Vector2 = CharacterModelBuilder._attack_phase(0.20, l_sr, l_ae)
+		var l_hold: Vector2 = CharacterModelBuilder._attack_phase(0.45, l_sr, l_ae)
+		var l_rec: Vector2 = CharacterModelBuilder._attack_phase(0.55, l_sr, l_ae)
+		light_ok = (l_wind.x > 0.0 and is_equal_approx(l_wind.y, 0.0) and is_equal_approx(l_hold.y, 1.0) and l_rec.y < 1.0)
+	var phase_ok: bool = (
+		def_w.x > 0.0 and is_equal_approx(def_w.y, 0.0)
+		and is_equal_approx(def_h.y, 1.0)
+		and grab_snap.y > 0.0
+		and is_equal_approx(grab_hold.y, 1.0)
+		and grab_rec.y < 1.0
+		and light_ok
+	)
+	_check(phase_ok, "Anim curves: CharacterModelBuilder._attack_phase aligns wind-up/hold/recovery to MoveData ratios (grab_mv & nastysean)")
+
+	# 3. Block recoil & hit intensity/airborne pose scaling with anatomical clamps preserved
+	var prig: Node3D = CharacterModelBuilder.build_character("bat_samurai")
+	var pj: Dictionary = prig.get_meta("joints")
+	var p_body: Node3D = pj.get("body") as Node3D
+	var p_la: Node3D = pj.get("l_arm") as Node3D
+	var p_lfa: Node3D = pj.get("l_fa") as Node3D
+	var p_rfa: Node3D = pj.get("r_fa") as Node3D
+	var p_ls: Node3D = pj.get("l_shin") as Node3D
+	var p_rs: Node3D = pj.get("r_shin") as Node3D
+	var p_cape: Node3D = pj.get("cape") as Node3D
+
+	CharacterModelBuilder.animate_rig(prig, "block", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0)
+	var blk_body_0: float = p_body.rotation.x
+	var blk_la_0: float = p_la.rotation.x
+	CharacterModelBuilder.animate_rig(prig, "block", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 1.0)
+	var blk_body_1: float = p_body.rotation.x
+	var blk_la_1: float = p_la.rotation.x
+	var blk_clamps_ok: bool = (
+		p_lfa.rotation.x >= -0.001 and p_rfa.rotation.x >= -0.001
+		and p_ls.rotation.x <= 0.001 and p_rs.rotation.x <= 0.001
+		and (p_cape == null or p_cape.rotation.x <= 0.001)
+	)
+	var blk_pose_ok: bool = (blk_body_1 > blk_body_0 + 0.15) and (blk_la_1 < blk_la_0 - 0.15) and blk_clamps_ok
+
+	CharacterModelBuilder.animate_rig(prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 0.85, false)
+	var hit_light_bx: float = p_body.rotation.x
+	var hit_light_az: float = absf(p_la.rotation.z)
+	CharacterModelBuilder.animate_rig(prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 1.45, false)
+	var hit_heavy_bx: float = p_body.rotation.x
+	var hit_heavy_az: float = absf(p_la.rotation.z)
+	CharacterModelBuilder.animate_rig(prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 1.25, true)
+	var hit_air_bx: float = p_body.rotation.x
+	var hit_air_az: float = absf(p_la.rotation.z)
+	var hit_clamps_ok: bool = (
+		p_lfa.rotation.x >= -0.001 and p_rfa.rotation.x >= -0.001
+		and p_ls.rotation.x <= 0.001 and p_rs.rotation.x <= 0.001
+		and (p_cape == null or p_cape.rotation.x <= 0.001)
+	)
+	var hit_pose_ok: bool = (
+		hit_heavy_bx > hit_light_bx + 0.12
+		and hit_air_bx > hit_light_bx + 0.25
+		and hit_heavy_az > hit_light_az + 0.10
+		and hit_air_az > hit_light_az + 0.25
+		and hit_clamps_ok
+	)
+	prig.free()
+	_check(blk_pose_ok, "Block recoil: 'block' pose kicks torso/arms back with anatomical clamps preserved")
+	_check(hit_pose_ok, "Hit reaction: heavy and airborne hits exaggerate torso lean and arm flare vs light grounded hits")
 
 func _verify_unified_orm_pbr_rigs() -> void:
 	var pbr_shader: Shader = load("res://shaders/stylized_pbr.gdshader") as Shader
