@@ -4,15 +4,18 @@ extends Node3D
 ## Hub 3D Esplorabile "Slug Bunker Void Hub" (`Alpha 0.2`).
 ## Sostituisce la UI statica 2D come scena principale.
 ## Raggio compatto (21 m), Twin Peaks / Red Room x Bunker Industriale,
-## sagoma Slaughter House, neve post-nucleare scalabile, 10 varchi/terminali,
+## sagoma Slaughter House, neve post-nucleare scalabile, 9 varchi/terminali attivi,
 ## HUD Dark Glass contestuale e Quick Menu di teletrasporto.
 
 const HUB_RADIUS: float = 21.0
 const BARRIER_RADIUS: float = 20.1
 const BARRIER_SEGMENTS: int = 24
 const TITLE_OVERLAY_PATH: String = "res://scenes/title/title_screen.tscn"
+const TOURNAMENT_MATCH_SCENE_PATH: String = "res://scenes/tournament/tournament_arena.tscn"
 const BUNKER_FILE_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
 const DIEGETIC_MONITOR_SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
+const NUOVO_MONDO_SCENE_PATH: String = "res://scenes/open_world/nuovo_mondo.tscn"
+const STORY_SCENE_PATH: String = "res://scenes/story/bunker_prologue.tscn"
 
 const SECTOR_DEFS: Array[Dictionary] = [
 	{
@@ -32,8 +35,8 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Top Secret Bunker File",
 		"subtitle": "Database Personaggi & Schede Fighter",
 		"sector": "ALA SINISTRA",
-		"pos": Vector3(-13.4, 0.0, -8.8),
-		"yaw": -0.95,
+		"pos": Vector3(-9.3, 0.0, -12.8),
+		"yaw": 0.63,
 		"sealed": false,
 		"overlay": "bunker_files",
 		"color": "#38b6ff",
@@ -44,8 +47,8 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Id|me",
 		"subtitle": "Terminale di identificazione utente",
 		"sector": "ALA SINISTRA",
-		"pos": Vector3(-15.6, 0.0, -0.5),
-		"yaw": -1.52,
+		"pos": Vector3(-15.0, 0.0, -4.9),
+		"yaw": 1.26,
 		"sealed": false,
 		"overlay": "id_me",
 		"color": "#34d97b",
@@ -56,11 +59,24 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Album, Trofei & Prove",
 		"subtitle": "Stanza archiviazione evidenze & trofei",
 		"sector": "ALA SINISTRA",
-		"pos": Vector3(-12.8, 0.0, 7.6),
-		"yaw": -2.18,
+		"pos": Vector3(-15.0, 0.0, 4.9),
+		"yaw": 1.88,
 		"sealed": false,
 		"overlay": "album",
 		"color": "#ffbe3b",
+		"kind": "bay",
+	},
+	{
+		"id": "nuovo_mondo",
+		"title": "01 ~Nuovo Mondo~",
+		"subtitle": "Valle post-nucleare aperta · Esplorazione & Poligono",
+		"sector": "SETTORE ESPLORAZIONE",
+		"pos": Vector3(-9.3, 0.0, 12.8),
+		"yaw": 2.51,
+		"sealed": false,
+		"overlay": "",
+		"target_scene": NUOVO_MONDO_SCENE_PATH,
+		"color": "#38b6ff",
 		"kind": "bay",
 	},
 	{
@@ -68,8 +84,8 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Slaughterhouse Research Files",
 		"subtitle": "Dati, canali social & merchandising",
 		"sector": "ALA DESTRA",
-		"pos": Vector3(13.4, 0.0, -8.8),
-		"yaw": 0.95,
+		"pos": Vector3(11.2, 0.0, -11.2),
+		"yaw": -0.79,
 		"sealed": false,
 		"overlay": "research",
 		"color": "#38b6ff",
@@ -80,77 +96,25 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Impostazioni",
 		"subtitle": "Console configurazione sistema (Video/Audio/Controlli)",
 		"sector": "ALA DESTRA",
-		"pos": Vector3(15.6, 0.0, -0.5),
-		"yaw": 1.52,
+		"pos": Vector3(15.8, 0.0, 0.0),
+		"yaw": -1.57,
 		"sealed": false,
 		"overlay": "settings",
 		"color": "#34d97b",
 		"kind": "terminal",
 	},
 	{
-		"id": "sealed_nuovo_mondo",
-		"title": "01 ~Nuovo Mondo~",
-		"subtitle": "Settore Sigillato — Open World Online in costruzione",
-		"sealed_msg": "SETTORE SIGILLATO — PROTOCOLLO OPEN WORLD ONLINE IN COSTRUZIONE",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(-10.2, 0.0, 13.0),
-		"yaw": 2.48,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "sealed",
-	},
-	{
-		"id": "sealed_story",
+		"id": "story_mode",
 		"title": "02 Story Mode",
-		"subtitle": "Fascicolo #00 Sigillato — Campagna a capitoli in arrivo",
-		"sealed_msg": "FASCICOLO #00 SIGILLATO — CAMPAGNA A CAPITOLI IN ARRIVO",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(-5.2, 0.0, 15.2),
-		"yaw": 2.82,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "sealed",
-	},
-	{
-		"id": "sealed_protocol",
-		"title": "Slug Bunker Protocol (Trama)",
-		"subtitle": "Archivio Lore Classificato — Accesso negato in Alpha",
-		"sealed_msg": "ARCHIVIO LORE CLASSIFICATO — ACCESSO NEGATO IN ALPHA",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(5.2, 0.0, 15.2),
-		"yaw": -2.82,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "sealed",
-	},
-	{
-		"id": "sealed_minigame_offline",
-		"title": "Minigame Offline",
-		"subtitle": "Modulo Arcade Offline disattivato — Neve statica",
-		"sealed_msg": "MODULO ARCADE OFFLINE/ONLINE NON ATTIVO",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(9.6, 0.0, 13.2),
-		"yaw": -2.52,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "arcade",
-	},
-	{
-		"id": "sealed_minigame_online",
-		"title": "Minigame Online",
-		"subtitle": "Modulo Arcade Online disattivato — Neve statica",
-		"sealed_msg": "MODULO ARCADE OFFLINE/ONLINE NON ATTIVO",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(13.0, 0.0, 9.2),
-		"yaw": -2.18,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "arcade",
+		"subtitle": "Fascicolo #00: Winter Protocol · Prologo investigativo",
+		"sector": "SETTORE STORIA",
+		"pos": Vector3(11.2, 0.0, 11.2),
+		"yaw": -2.36,
+		"sealed": false,
+		"overlay": "",
+		"target_scene": STORY_SCENE_PATH,
+		"color": "#c084fc",
+		"kind": "bay",
 	},
 	{
 		"id": "exit_terminal",
@@ -189,6 +153,13 @@ var _toast_timer: float = 0.0
 var _quick_menu: Control = null
 var _quick_menu_open: bool = false
 var _quick_first_btn: Button = null
+var _quick_close_btn: Button = null
+var _quick_status_badge_lbl: Label = null
+var _quick_teleport_toggle_btn: Button = null
+var _quick_teleport_grid: GridContainer = null
+var _quick_teleport_expanded: bool = false
+var _quick_teleport_count: int = 0
+var _quick_menu_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _sealed_popup: Control = null
 var _sealed_popup_open: bool = false
 var _sealed_popup_title: Label = null
@@ -197,6 +168,15 @@ var _sealed_popup_close_btn: Button = null
 var _exit_modal: Control = null
 var _exit_modal_open: bool = false
 var _exit_cancel_btn: Button = null
+var _save_recovery_modal: Control = null
+var _save_recovery_open: bool = false
+var _save_recovery_body_lbl: Label = null
+var _save_recovery_file_lbl: Label = null
+var _save_recovery_checksum_lbl: Label = null
+var _save_recovery_feedback_lbl: Label = null
+var _save_recovery_import_btn: Button = null
+var _save_recovery_new_btn: Button = null
+var _save_recovery_import_dialog: FileDialog = null
 var _hint_bar_lbl: Label = null
 
 # Overlay riutilizzabile (TitleScreen.gd) per Alpha 0.2 -> 0.3
@@ -243,6 +223,7 @@ func _ready() -> void:
 	_build_quick_menu()
 	_build_sealed_popup()
 	_build_exit_modal()
+	_build_save_recovery_modal()
 
 	RenderPipeline2026.configure_viewport(get_viewport())
 	var max_sh: int = RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
@@ -260,23 +241,52 @@ func _ready() -> void:
 			GameState.save_recovery_resolved.connect(_on_save_recovery_resolved)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
+	if has_node("/root/EventBus"):
+		var eb: Node = get_node("/root/EventBus")
+		var cb_disc := Callable(self, "_on_gamepad_disconnected")
+		if eb.has_signal("gamepad_disconnected") and not eb.is_connected("gamepad_disconnected", cb_disc):
+			eb.connect("gamepad_disconnected", cb_disc)
+		var cb_rec := Callable(self, "_on_gamepad_reconnected")
+		if eb.has_signal("gamepad_reconnected") and not eb.is_connected("gamepad_reconnected", cb_rec):
+			eb.connect("gamepad_reconnected", cb_rec)
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
-		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.6)")
+		SteamManager.set_rich_presence("Slug Bunker Void Hub (%s)" % _get_build_version())
 
 	set_process(false)
 	ensure_camera_active()
 
 	if has_node("/root/GameState"):
-		if GameState.save_recovery_pending:
-			pass
-		elif not GameState.profile_registered:
-			open_id_me_onboarding(false)
+		var recovery_notice: Dictionary = GameState.consume_save_recovery_notice()
+		var recovery_status: String = str(recovery_notice.get("status", ""))
+		if recovery_status == "failed" or GameState.save_recovery_pending:
+			if has_node("/root/RuntimeRecoveryOverlay"):
+				var rro: Node = get_node("/root/RuntimeRecoveryOverlay")
+				if rro.has_method("is_recovery_visible") and bool(rro.call("is_recovery_visible")):
+					rro.call("dismiss", "hub_modal")
+			_open_save_recovery_modal(recovery_notice)
+		elif recovery_status == "recovered_bak":
+			GameState.consume_auto_login_banner()
+			var bak_msg: String = str(recovery_notice.get("message", "AVVISO INTEGRITÀ: profilo ripristinato automaticamente dal backup (.bak)."))
+			show_toast(bak_msg, 5.0)
+		elif not GameState.profile_registered and not GameState.is_guest_session:
+			GameState.start_guest_session()
+			_refresh_quick_menu_status_badge()
+			if _player != null:
+				_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+				_player.set_movement_locked(false)
+			show_toast("SESSIONE OSPITE ATTIVA — Registra il profilo ID|Me in qualsiasi momento dal terminale", 4.2)
 		else:
 			var welcome_msg: String = GameState.consume_auto_login_banner()
 			if not welcome_msg.is_empty():
 				show_toast(welcome_msg, 3.6)
+
+	if not _id_me_open and not _save_recovery_open and not (has_node("/root/GameState") and GameState.save_recovery_pending):
+		if has_node("/root/HubSceneRouter"):
+			var pending_ov: String = str(get_node("/root/HubSceneRouter").call("consume_pending_hub_overlay"))
+			if not pending_ov.is_empty():
+				_open_pending_hub_overlay(pending_ov)
 
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
@@ -290,12 +300,22 @@ func _exit_tree() -> void:
 			GameState.save_recovery_resolved.disconnect(_on_save_recovery_resolved)
 	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
+	if has_node("/root/EventBus"):
+		var eb: Node = get_node("/root/EventBus")
+		var cb_disc := Callable(self, "_on_gamepad_disconnected")
+		if eb.has_signal("gamepad_disconnected") and eb.is_connected("gamepad_disconnected", cb_disc):
+			eb.disconnect("gamepad_disconnected", cb_disc)
+		var cb_rec := Callable(self, "_on_gamepad_reconnected")
+		if eb.has_signal("gamepad_reconnected") and eb.is_connected("gamepad_reconnected", cb_rec):
+			eb.disconnect("gamepad_reconnected", cb_rec)
 	if _overlay_host != null and is_instance_valid(_overlay_host):
 		_overlay_host.queue_free()
 		_overlay_host = null
 	if _id_me_terminal != null and is_instance_valid(_id_me_terminal):
 		if _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
 			_id_me_terminal.onboarding_completed.disconnect(_on_id_me_onboarding_completed)
+		if _id_me_terminal.guest_quick_play_selected.is_connected(_on_id_me_guest_selected):
+			_id_me_terminal.guest_quick_play_selected.disconnect(_on_id_me_guest_selected)
 		if _id_me_terminal.overlay_closed.is_connected(_on_id_me_closed):
 			_id_me_terminal.overlay_closed.disconnect(_on_id_me_closed)
 	_id_me_terminal = null
@@ -736,7 +756,8 @@ func _build_sector_portals() -> void:
 		inter.sector_label = str(def["sector"])
 		inter.is_sealed = sealed
 		inter.sealed_message = str(def.get("sealed_msg", ""))
-		inter.target_overlay = str(def["overlay"])
+		inter.target_overlay = str(def.get("overlay", ""))
+		inter.target_scene = str(def.get("target_scene", ""))
 		inter.accent_color = accent
 		inter.radius = 3.6 if kind == "arch" else 2.85
 		inter.anchor_position = anchor_pos
@@ -765,6 +786,8 @@ func _build_diegetic_cctv_monitor() -> void:
 	monitor.name = "HubCctvMonitor"
 	monitor.video_path = "res://assets/video/monitors/hub_cctv_bunker.ogv"
 	monitor.monitor_title = "CCTV // BUNKER YARD"
+	monitor.caption_text = "CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug."
+	monitor.caption_enabled = true
 	monitor.screen_size = Vector2(2.4, 1.35)
 	monitor.accent_color = Color("#34d97b")
 	# Montato in alto sul fianco destro dell'arco torneo, orientato verso lo spawn player, senza collider.
@@ -1029,7 +1052,8 @@ func _build_hud() -> void:
 	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.6"
+	tb_lbl.name = "HubVersionBadge"
+	tb_lbl.text = "SLUG BUNKER VOID HUB // %s" % _get_build_version().to_upper()
 	UiThemeFactory.apply_label(tb_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)
@@ -1102,93 +1126,363 @@ func _build_hud() -> void:
 
 	_refresh_input_prompts()
 
+func _make_multi_menu_button(
+	btn_name: String,
+	title_text: String,
+	subtitle_text: String = "",
+	accent: Color = UiThemeFactory.COL_ACCENT,
+	is_primary: bool = false,
+	min_height: float = 64.0
+) -> Button:
+	var btn := Button.new()
+	btn.name = btn_name
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(0, min_height)
+	btn.text = ("%s\n%s" % [title_text, subtitle_text]) if not subtitle_text.is_empty() else title_text
+	if is_primary:
+		var normal_sb := UiThemeFactory.make_button_style(accent, Color(0.06, 0.20, 0.12, 0.92), 2)
+		normal_sb.border_width_left = 4
+		btn.add_theme_stylebox_override("normal", normal_sb)
+		var hover_sb := UiThemeFactory.make_button_style(accent.lightened(0.15), Color(0.08, 0.26, 0.16, 0.96), 2)
+		hover_sb.border_width_left = 4
+		btn.add_theme_stylebox_override("hover", hover_sb)
+		btn.add_theme_color_override("font_color", accent.lightened(0.22))
+	else:
+		var normal_sb := UiThemeFactory.make_button_style(Color(0.28, 0.36, 0.42, 0.55), Color(0.055, 0.072, 0.098, 0.90), 1)
+		btn.add_theme_stylebox_override("normal", normal_sb)
+		var hover_sb := UiThemeFactory.make_button_style(accent, Color(0.08, 0.12, 0.16, 0.95), 2)
+		btn.add_theme_stylebox_override("hover", hover_sb)
+		btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	var focus_sb := UiThemeFactory.make_focus_style(accent, Color(0.07, 0.20, 0.14, 0.96), 2, 10)
+	focus_sb.border_width_left = 4
+	btn.add_theme_stylebox_override("focus", focus_sb)
+	return btn
+
+func _refresh_quick_menu_status_badge() -> void:
+	if _quick_status_badge_lbl == null or not is_instance_valid(_quick_status_badge_lbl):
+		return
+	if has_node("/root/GameState") and GameState.profile_registered:
+		_quick_status_badge_lbl.text = "• AGENTE %s // ID CONNESSO" % str(GameState.agent_tag).to_upper()
+	else:
+		_quick_status_badge_lbl.text = "• OSPITE // ACCESSO RAPIDO"
+
+func _set_quick_teleport_expanded(expanded: bool) -> void:
+	_quick_teleport_expanded = expanded
+	if _quick_teleport_grid != null and is_instance_valid(_quick_teleport_grid):
+		_quick_teleport_grid.visible = expanded
+	if _quick_teleport_toggle_btn != null and is_instance_valid(_quick_teleport_toggle_btn):
+		var arrow: String = "▴" if expanded else "▾"
+		_quick_teleport_toggle_btn.text = "Teletrasporto Varchi 3D (%d attivi)  %s" % [_quick_teleport_count, arrow]
+
 func _build_quick_menu() -> void:
 	_quick_menu = Control.new()
 	_quick_menu.name = "QuickMenuOverlay"
 	_quick_menu.theme = _ui_theme
 	_quick_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_quick_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	_quick_menu.visible = false
 	_hud_layer.add_child(_quick_menu)
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.03, 0.05, 0.62)
+	dim.color = Color(0.015, 0.02, 0.032, 0.78)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_quick_menu.add_child(dim)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quick_menu.add_child(center)
 
 	var card := PanelContainer.new()
 	card.name = "QuickMenuCard"
-	card.custom_minimum_size = Vector2(460, 0)
+	card.custom_minimum_size = Vector2(900, 0)
 	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	center.add_child(card)
+	UiThemeFactory.attach_glass_blur_backdrop(card)
+	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_ACCENT)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	card.add_child(margin)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
-	card.add_child(vb)
+	vb.add_theme_constant_override("separation", 10)
+	margin.add_child(vb)
+
+	# Header
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 12)
+	vb.add_child(header_row)
 
 	var title := Label.new()
-	title.text = "MENU RAPIDO // TELETRASPORTO VARCHI"
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_font_size(title, 17)
-	title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-	vb.add_child(title)
+	title.text = "MULTI-MENU BUNKER"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiThemeFactory.style_outlined_label(title, 22, UiThemeFactory.COL_TEXT, 4)
+	header_row.add_child(title)
 
-	var sub := Label.new()
-	sub.text = "Spostamento istantaneo verso i punti di interesse attivi."
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(sub)
-	sub.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	vb.add_child(sub)
+	var status_pill := UiThemeFactory.make_status_pill("• OSPITE // ACCESSO RAPIDO", UiThemeFactory.COL_ACCENT)
+	status_pill.name = "QuickStatusBadge"
+	status_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for ch: Node in status_pill.get_children():
+		if ch is Label:
+			_quick_status_badge_lbl = ch as Label
+			_quick_status_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			break
+	header_row.add_child(status_pill)
 
-	_quick_first_btn = null
+	_quick_close_btn = Button.new()
+	_quick_close_btn.name = "QuickCloseBtn"
+	_quick_close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_quick_close_btn.text = "Chiudi [Tab / Esc]"
+	_quick_close_btn.pressed.connect(func() -> void:
+		toggle_quick_menu(false)
+	)
+	header_row.add_child(_quick_close_btn)
+
+	vb.add_child(HSeparator.new())
+
+	# Two-Column Body: COMBATTIMENTO | TERMINALI & SISTEMA
+	var cols := HBoxContainer.new()
+	cols.name = "MultiMenuColumns"
+	cols.add_theme_constant_override("separation", 18)
+	vb.add_child(cols)
+
+	# Left Column: COMBATTIMENTO
+	var left_col := VBoxContainer.new()
+	left_col.name = "CombatColumn"
+	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_col.add_theme_constant_override("separation", 8)
+	cols.add_child(left_col)
+
+	var left_hdr := Label.new()
+	left_hdr.text = "COMBATTIMENTO"
+	UiThemeFactory.apply_caption(left_hdr)
+	left_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	left_col.add_child(left_hdr)
+
+	var versus_btn := _make_multi_menu_button(
+		"QuickVersusBtn",
+		"VERSUS — SELEZIONA FIGHTER  ›",
+		"Scegli lottatore, arena e avvia il match",
+		UiThemeFactory.COL_ACCENT,
+		true,
+		66.0
+	)
+	versus_btn.pressed.connect(func() -> void:
+		toggle_quick_menu(false)
+		if has_node("/root/HubSceneRouter"):
+			get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
+		_open_title_overlay("roster")
+	)
+	left_col.add_child(versus_btn)
+	_quick_first_btn = versus_btn
+
+	var training_btn := _make_multi_menu_button(
+		"QuickTrainingBtn",
+		"STANZA ALLENAMENTO  ›",
+		"Avvio diretto training room",
+		UiThemeFactory.COL_ACCENT,
+		false,
+		66.0
+	)
+	training_btn.pressed.connect(func() -> void:
+		_launch_training_room_direct()
+	)
+	left_col.add_child(training_btn)
+
+	var tournament_btn := _make_multi_menu_button(
+		"QuickTournamentBtn",
+		"TORNEO SHADOWSLUG  ›",
+		"Tabellone torneo 4 / 8 / 16",
+		UiThemeFactory.COL_ACCENT,
+		false,
+		66.0
+	)
+	tournament_btn.pressed.connect(func() -> void:
+		toggle_quick_menu(false)
+		if has_node("/root/HubSceneRouter"):
+			get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
+		_open_title_overlay("bracket")
+	)
+	left_col.add_child(tournament_btn)
+
+	# Right Column: TERMINALI & SISTEMA
+	var right_col := VBoxContainer.new()
+	right_col.name = "SystemColumn"
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 8)
+	cols.add_child(right_col)
+
+	var right_hdr := Label.new()
+	right_hdr.text = "TERMINALI & SISTEMA"
+	UiThemeFactory.apply_caption(right_hdr)
+	right_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	right_col.add_child(right_hdr)
+
+	var dossier_btn := _make_multi_menu_button(
+		"QuickDossierBtn",
+		"TOP SECRET BUNKER FILE",
+		"Schede fighter e database",
+		UiThemeFactory.COL_CYAN,
+		false,
+		52.0
+	)
+	dossier_btn.pressed.connect(func() -> void:
+		toggle_quick_menu(false)
+		if has_node("/root/HubSceneRouter"):
+			get_node("/root/HubSceneRouter").call("set_last_portal", "bunker_files")
+		_open_title_overlay("bunker_files")
+	)
+	right_col.add_child(dossier_btn)
+
+	var idme_btn := _make_multi_menu_button(
+		"QuickIdMeBtn",
+		"ID|ME — PROFILO AGENTE",
+		"Registra account o dossier",
+		UiThemeFactory.COL_ACCENT,
+		false,
+		52.0
+	)
+	idme_btn.pressed.connect(func() -> void:
+		toggle_quick_menu(false)
+		if has_node("/root/HubSceneRouter"):
+			get_node("/root/HubSceneRouter").call("set_last_portal", "id_me_terminal")
+		_open_id_me_from_hub()
+	)
+	right_col.add_child(idme_btn)
+
+	var settings_btn := _make_multi_menu_button(
+		"QuickSettingsBtn",
+		"IMPOSTAZIONI",
+		"Video, Audio, Controlli",
+		UiThemeFactory.COL_ACCENT,
+		false,
+		52.0
+	)
+	settings_btn.pressed.connect(func() -> void:
+		toggle_quick_menu(false)
+		if has_node("/root/HubSceneRouter"):
+			get_node("/root/HubSceneRouter").call("set_last_portal", "settings_console")
+		_open_title_overlay("settings")
+	)
+	right_col.add_child(settings_btn)
+
+	var exit_btn := _make_multi_menu_button(
+		"QuickExitGameBtn",
+		"DISCONNETTI / ESCI",
+		"",
+		UiThemeFactory.COL_DANGER,
+		false,
+		42.0
+	)
+	exit_btn.pressed.connect(func() -> void:
+		toggle_quick_menu(false)
+		_open_exit_modal()
+	)
+	right_col.add_child(exit_btn)
+
+	# Bottom Collapsible 3D Portal Teleport Bar
+	vb.add_child(HSeparator.new())
+
+	_quick_teleport_count = 0
+	for inter_cnt: HubInteractable in _interactables:
+		if not inter_cnt.is_sealed and inter_cnt.target_overlay != "exit":
+			_quick_teleport_count += 1
+
+	_quick_teleport_toggle_btn = Button.new()
+	_quick_teleport_toggle_btn.name = "QuickTeleportToggleBtn"
+	_quick_teleport_toggle_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_quick_teleport_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quick_teleport_toggle_btn.pressed.connect(func() -> void:
+		_set_quick_teleport_expanded(not _quick_teleport_expanded)
+	)
+	vb.add_child(_quick_teleport_toggle_btn)
+
+	_quick_teleport_grid = GridContainer.new()
+	_quick_teleport_grid.name = "QuickTeleportGrid"
+	_quick_teleport_grid.columns = 2
+	_quick_teleport_grid.add_theme_constant_override("h_separation", 8)
+	_quick_teleport_grid.add_theme_constant_override("v_separation", 6)
+	_quick_teleport_grid.visible = false
+	vb.add_child(_quick_teleport_grid)
+
 	for inter: HubInteractable in _interactables:
 		if inter.is_sealed or inter.target_overlay == "exit":
 			continue
 		var btn := Button.new()
 		btn.name = "TpBtn_" + inter.interact_id
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.text = "%s — %s" % [inter.sector_label, inter.display_title]
 		var target_pos: Vector3 = inter.anchor_position
 		var target_yaw: float = inter.anchor_yaw
 		btn.pressed.connect(func() -> void:
 			teleport_to_poi(target_pos, target_yaw)
 		)
-		vb.add_child(btn)
-		if _quick_first_btn == null:
-			_quick_first_btn = btn
+		_quick_teleport_grid.add_child(btn)
 
-	var sep := HSeparator.new()
-	vb.add_child(sep)
+	_set_quick_teleport_expanded(false)
 
-	var combat_btn := Button.new()
-	combat_btn.name = "QuickCombatHubBtn"
-	combat_btn.text = "Apri Hub Combattimento (Torneo / Roster)"
-	combat_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		if has_node("/root/HubSceneRouter"):
-			get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
-		_open_title_overlay("combat_hub")
-	)
-	vb.add_child(combat_btn)
+	# Footer Prompt Bar
+	vb.add_child(HSeparator.new())
+	var footer_row := HBoxContainer.new()
+	footer_row.add_theme_constant_override("separation", 12)
+	vb.add_child(footer_row)
 
-	var exit_btn := Button.new()
-	exit_btn.name = "QuickExitGameBtn"
-	exit_btn.text = "Disconnetti / Esci dal Gioco"
-	exit_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		_open_exit_modal()
-	)
-	vb.add_child(exit_btn)
+	var prompt_lbl := Label.new()
+	prompt_lbl.text = "[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga"
+	prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(prompt_lbl)
+	prompt_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	footer_row.add_child(prompt_lbl)
 
-	var close_btn := Button.new()
-	close_btn.name = "QuickCloseBtn"
-	close_btn.text = "Chiudi [Tab / Esc]"
-	close_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-	)
-	vb.add_child(close_btn)
+	var bunker_id_lbl := Label.new()
+	bunker_id_lbl.text = "BUNKER-01 // VOID HUB"
+	UiThemeFactory.apply_caption(bunker_id_lbl)
+	bunker_id_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT_DIM)
+	footer_row.add_child(bunker_id_lbl)
+
+	_refresh_quick_menu_status_badge()
+
+func _launch_training_room_direct() -> void:
+	toggle_quick_menu(false)
+	var p_id: String = GameState.hub_fighter_id if has_node("/root/GameState") else "nastysean"
+	if has_node("/root/GameState"):
+		var pm: Dictionary = GameState.pending_match
+		var cand_p: String = str(pm.get("player_id", p_id))
+		if GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(cand_p):
+			p_id = cand_p
+		elif not GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(p_id):
+			p_id = "nastysean"
+		var opp_id: String = str(pm.get("opponent_id", "sonny_sawjer"))
+		if opp_id.is_empty():
+			opp_id = "sonny_sawjer"
+		var arena_id: String = str(pm.get("arena_id", "owl_cave_arena"))
+		if arena_id.is_empty():
+			arena_id = "owl_cave_arena"
+		GameState.pending_match = {
+			"player_id": p_id,
+			"form_id": str(pm.get("form_id", "")),
+			"opponent_id": opp_id,
+			"arena_id": arena_id,
+			"mode": "training",
+			"best_of": int(pm.get("best_of", 3)),
+			"dummy_mode": str(pm.get("dummy_mode", "stand")),
+			"cage_enabled": GameState.owl_cave_cage_enabled,
+			"p2_control_mode": "cpu",
+			"ai_difficulty": GameState.ai_difficulty,
+		}
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("go_to_scene_async", TOURNAMENT_MATCH_SCENE_PATH, true, "tournament_arch")
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(TOURNAMENT_MATCH_SCENE_PATH)
 
 func _build_sealed_popup() -> void:
 	_sealed_popup = Control.new()
@@ -1295,6 +1589,234 @@ func _build_exit_modal() -> void:
 	)
 	row.add_child(confirm_btn)
 
+func _build_save_recovery_modal() -> void:
+	_save_recovery_modal = Control.new()
+	_save_recovery_modal.name = "SaveRecoveryModalOverlay"
+	_save_recovery_modal.theme = _ui_theme
+	_save_recovery_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_save_recovery_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	_save_recovery_modal.visible = false
+	_hud_layer.add_child(_save_recovery_modal)
+
+	var dim := ColorRect.new()
+	dim.name = "SaveRecoveryDim"
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.015, 0.025, 0.02, 0.90)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_save_recovery_modal.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_save_recovery_modal.add_child(center)
+
+	var card := PanelContainer.new()
+	card.name = "SaveRecoveryCard"
+	card.custom_minimum_size = Vector2(560, 0)
+	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(Color("#39ff7a")))
+	center.add_child(card)
+	UiThemeFactory.add_corner_brackets(card, Color("#39ff7a"), 22.0, 1.3)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 22)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	card.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	margin.add_child(vb)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	header.alignment = BoxContainer.ALIGNMENT_BEGIN
+	vb.add_child(header)
+
+	var badge_pill := UiThemeFactory.make_status_pill("ERRORE SALVATAGGIO", UiThemeFactory.COL_DANGER)
+	badge_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	badge_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for ch: Node in badge_pill.get_children():
+		if ch is Label:
+			(ch as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+	header.add_child(badge_pill)
+
+	var heading := Label.new()
+	heading.name = "SaveRecoveryHeading"
+	heading.text = "RECUPERO PROFILO ID|ME"
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(heading)
+	heading.add_theme_color_override("font_color", Color("#39ff7a"))
+	header.add_child(heading)
+
+	_save_recovery_body_lbl = Label.new()
+	_save_recovery_body_lbl.name = "SaveRecoveryBodyLabel"
+	_save_recovery_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_recovery_body_lbl.text = "Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
+	UiThemeFactory.apply_body(_save_recovery_body_lbl)
+	_save_recovery_body_lbl.add_theme_color_override("font_color", Color("#f4efe6"))
+	vb.add_child(_save_recovery_body_lbl)
+
+	var diag_panel := PanelContainer.new()
+	diag_panel.name = "SaveRecoveryDiagBox"
+	var diag_sb := StyleBoxFlat.new()
+	diag_sb.bg_color = Color(0.024, 0.039, 0.031, 0.92)
+	diag_sb.border_color = Color(0.56, 0.66, 0.60, 0.28)
+	diag_sb.set_border_width_all(1)
+	diag_sb.set_corner_radius_all(6)
+	diag_sb.content_margin_left = 14
+	diag_sb.content_margin_right = 14
+	diag_sb.content_margin_top = 10
+	diag_sb.content_margin_bottom = 10
+	diag_panel.add_theme_stylebox_override("panel", diag_sb)
+	vb.add_child(diag_panel)
+
+	var diag_vb := VBoxContainer.new()
+	diag_vb.add_theme_constant_override("separation", 4)
+	diag_panel.add_child(diag_vb)
+
+	_save_recovery_file_lbl = Label.new()
+	_save_recovery_file_lbl.name = "SaveRecoveryFileLabel"
+	_save_recovery_file_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_recovery_file_lbl.text = "FILE: user://save_data.json"
+	UiThemeFactory.apply_caption(_save_recovery_file_lbl)
+	_save_recovery_file_lbl.add_theme_color_override("font_color", Color("#9aa89f"))
+	diag_vb.add_child(_save_recovery_file_lbl)
+
+	_save_recovery_checksum_lbl = Label.new()
+	_save_recovery_checksum_lbl.name = "SaveRecoveryChecksumLabel"
+	_save_recovery_checksum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
+	UiThemeFactory.apply_caption(_save_recovery_checksum_lbl)
+	_save_recovery_checksum_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
+	diag_vb.add_child(_save_recovery_checksum_lbl)
+
+	_save_recovery_feedback_lbl = Label.new()
+	_save_recovery_feedback_lbl.name = "SaveRecoveryFeedbackLabel"
+	_save_recovery_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_recovery_feedback_lbl.visible = false
+	UiThemeFactory.apply_caption(_save_recovery_feedback_lbl)
+	_save_recovery_feedback_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	vb.add_child(_save_recovery_feedback_lbl)
+
+	var actions := HBoxContainer.new()
+	actions.name = "SaveRecoveryActionsRow"
+	actions.add_theme_constant_override("separation", 14)
+	vb.add_child(actions)
+
+	_save_recovery_import_btn = Button.new()
+	_save_recovery_import_btn.name = "SaveRecoveryImportBtn"
+	_save_recovery_import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_save_recovery_import_btn.custom_minimum_size = Vector2(0, 44)
+	_save_recovery_import_btn.text = "IMPORTA BACKUP JSON"
+	_save_recovery_import_btn.add_theme_stylebox_override(
+		"normal",
+		UiThemeFactory.make_button_style(Color("#39ff7a"), Color("#39ff7a"), 1)
+	)
+	_save_recovery_import_btn.add_theme_stylebox_override(
+		"hover",
+		UiThemeFactory.make_button_style(Color("#54ff8e"), Color("#54ff8e"), 1)
+	)
+	_save_recovery_import_btn.add_theme_color_override("font_color", Color("#06100a"))
+	_save_recovery_import_btn.add_theme_color_override("font_hover_color", Color("#06100a"))
+	_save_recovery_import_btn.pressed.connect(_on_save_recovery_import_pressed)
+	actions.add_child(_save_recovery_import_btn)
+
+	_save_recovery_new_btn = Button.new()
+	_save_recovery_new_btn.name = "SaveRecoveryNewProfileBtn"
+	_save_recovery_new_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_save_recovery_new_btn.custom_minimum_size = Vector2(0, 44)
+	_save_recovery_new_btn.text = "CREA NUOVO PROFILO"
+	_save_recovery_new_btn.add_theme_stylebox_override(
+		"normal",
+		UiThemeFactory.make_button_style(Color(0.96, 0.94, 0.90, 0.28), Color(0.09, 0.11, 0.10, 0.78), 1)
+	)
+	_save_recovery_new_btn.add_theme_color_override("font_color", Color("#f4efe6"))
+	_save_recovery_new_btn.pressed.connect(_on_save_recovery_new_profile_pressed)
+	actions.add_child(_save_recovery_new_btn)
+
+	var helper_lbl := Label.new()
+	helper_lbl.name = "SaveRecoveryHelperLabel"
+	helper_lbl.text = "I backup esportati si trovano nella cartella user://backups"
+	helper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	helper_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(helper_lbl)
+	helper_lbl.add_theme_color_override("font_color", Color("#829188"))
+	vb.add_child(helper_lbl)
+
+func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
+	_save_recovery_open = true
+	var file_path: String = str(notice.get("file_path", ""))
+	if file_path.is_empty() and has_node("/root/GameState"):
+		file_path = str(GameState.last_recovery_context.get("file_path", GameState.SAVE_DATA_PATH))
+	var reason: String = str(notice.get("reason", ""))
+	if reason.is_empty() and has_node("/root/GameState"):
+		reason = str(GameState.last_recovery_context.get("reason", "corrupted"))
+	var body_txt: String = str(notice.get("message", ""))
+	if not body_txt.is_empty() and _save_recovery_body_lbl != null:
+		_save_recovery_body_lbl.text = body_txt
+	if _save_recovery_file_lbl != null:
+		_save_recovery_file_lbl.text = "FILE: %s" % (file_path if not file_path.is_empty() else "user://save_data.json")
+	if _save_recovery_checksum_lbl != null:
+		if reason == "checksum_mismatch":
+			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
+		else:
+			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: FILE CORROTTO O NON LEGGIBILE"
+	if _save_recovery_feedback_lbl != null:
+		_save_recovery_feedback_lbl.text = ""
+		_save_recovery_feedback_lbl.visible = false
+	if _save_recovery_modal != null:
+		_save_recovery_modal.visible = true
+	if _player != null:
+		_player.set_movement_locked(true)
+		_player.set_mouse_capture(false)
+	if DisplayServer.get_name() != "headless" and _save_recovery_import_btn != null and is_instance_valid(_save_recovery_import_btn):
+		_save_recovery_import_btn.call_deferred("grab_focus")
+
+func _close_save_recovery_modal() -> void:
+	_save_recovery_open = false
+	if _save_recovery_modal != null:
+		_save_recovery_modal.visible = false
+	if _player != null:
+		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+	ensure_camera_active()
+
+func _on_save_recovery_import_pressed() -> void:
+	var backups_abs: String = ProjectSettings.globalize_path("user://backups")
+	DirAccess.make_dir_recursive_absolute(backups_abs)
+	if _save_recovery_import_dialog == null or not is_instance_valid(_save_recovery_import_dialog):
+		_save_recovery_import_dialog = FileDialog.new()
+		_save_recovery_import_dialog.name = "SaveRecoveryImportDialog"
+		_save_recovery_import_dialog.title = "Seleziona Backup Profilo JSON"
+		_save_recovery_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_save_recovery_import_dialog.access = FileDialog.ACCESS_USERDATA
+		_save_recovery_import_dialog.filters = PackedStringArray(["*.json ; Backup JSON"])
+		_save_recovery_import_dialog.file_selected.connect(_on_save_recovery_file_selected)
+		_save_recovery_modal.add_child(_save_recovery_import_dialog)
+	_save_recovery_import_dialog.current_dir = "user://backups"
+	if DisplayServer.get_name() != "headless":
+		_save_recovery_import_dialog.popup_centered_ratio(0.65)
+
+func _on_save_recovery_file_selected(path: String) -> void:
+	if not has_node("/root/GameState"):
+		return
+	var res: Dictionary = GameState.import_profile_backup(path)
+	if bool(res.get("ok", false)):
+		_close_save_recovery_modal()
+		_refresh_quick_menu_status_badge()
+		if _player != null:
+			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+		show_toast("BACKUP RIPRISTINATO: %s // ID CONNESSO" % GameState.agent_tag, 4.0)
+	elif _save_recovery_feedback_lbl != null:
+		_save_recovery_feedback_lbl.text = str(res.get("error", "Errore importazione backup JSON."))
+		_save_recovery_feedback_lbl.visible = true
+
+func _on_save_recovery_new_profile_pressed() -> void:
+	_close_save_recovery_modal()
+	if has_node("/root/GameState"):
+		GameState.confirm_new_profile_after_corruption()
+
 func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	if _player != null:
 		_player.teleport_to_anchor(target_pos, target_yaw)
@@ -1305,6 +1827,10 @@ func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 func toggle_quick_menu(force_state: Variant = null) -> void:
 	var next: bool = (not _quick_menu_open) if force_state == null else bool(force_state)
 	_quick_menu_open = next
+	if next:
+		_refresh_quick_menu_status_badge()
+	else:
+		_set_quick_teleport_expanded(false)
 	if _quick_menu != null:
 		_quick_menu.visible = next
 	if _player != null:
@@ -1313,8 +1839,12 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 			_player.set_mouse_capture(false)
 		else:
 			ensure_camera_active()
-	if next and _quick_first_btn != null and is_instance_valid(_quick_first_btn):
-		_quick_first_btn.call_deferred("grab_focus")
+	if next:
+		_quick_menu_focus_scope.open(_quick_menu, _quick_first_btn, _quick_close_btn)
+		if _quick_first_btn != null and is_instance_valid(_quick_first_btn):
+			_quick_first_btn.call_deferred("grab_focus")
+	else:
+		_quick_menu_focus_scope.close(false)
 
 func _open_sealed_popup(title_text: String, msg_text: String) -> void:
 	_sealed_popup_open = true
@@ -1373,6 +1903,11 @@ func _process(delta: float) -> void:
 				_toast_panel.visible = false
 			set_process(false)
 
+func _input(event: InputEvent) -> void:
+	if _quick_menu_open and _quick_menu != null and _quick_menu.visible:
+		if _quick_menu_focus_scope.handle_input(event):
+			return
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _id_me_open:
 		return
@@ -1393,6 +1928,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("pause"):
 			_close_title_overlay()
 			get_viewport().set_input_as_handled()
+		return
+
+	if _quick_menu_open and event.is_action_pressed("ui_cancel"):
+		toggle_quick_menu(false)
+		get_viewport().set_input_as_handled()
 		return
 
 	if event.is_action_pressed("hub_quick_menu") or event.is_action_pressed("pause"):
@@ -1426,12 +1966,40 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 	if inter.target_overlay == "exit":
 		_open_exit_modal()
 		return
+	if not inter.target_scene.is_empty():
+		if has_node("/root/HubSceneRouter"):
+			var err: Error = get_node("/root/HubSceneRouter").call(
+				"go_to_scene_async",
+				inter.target_scene,
+				true,
+				inter.interact_id,
+				inter.display_title
+			) as Error
+			if err != OK and err != ERR_BUSY:
+				show_toast("Impossibile aprire %s" % inter.display_title)
+		elif get_tree() != null:
+			get_tree().change_scene_to_file(inter.target_scene)
+		return
 	if has_node("/root/HubSceneRouter"):
 		get_node("/root/HubSceneRouter").call("set_last_portal", inter.interact_id)
 	if inter.target_overlay == "id_me":
-		open_id_me_dossier("identity")
+		_open_id_me_from_hub()
 		return
 	_open_title_overlay(inter.target_overlay)
+
+func _open_id_me_from_hub() -> void:
+	if has_node("/root/GameState") and not GameState.profile_registered:
+		open_id_me_onboarding(true)
+	else:
+		open_id_me_dossier("identity")
+
+func _open_pending_hub_overlay(overlay_id: String) -> void:
+	if overlay_id.is_empty():
+		return
+	if overlay_id == "id_me":
+		_open_id_me_from_hub()
+		return
+	_open_title_overlay(overlay_id)
 
 func _open_title_overlay(overlay_id: String) -> void:
 	if overlay_id == "bunker_files":
@@ -1464,8 +2032,12 @@ func _open_title_overlay(overlay_id: String) -> void:
 			_overlay_host.call("open_combat_hub_overlay", "roster")
 		"bunker_files":
 			_overlay_host.call("open_bunker_files_overlay")
-		"roster":
+		"roster", "character_select":
 			_overlay_host.call("open_character_select_overlay")
+		"arenas", "stage_select":
+			_overlay_host.call("open_arena_select_overlay")
+		"bracket", "tournament_bracket":
+			_overlay_host.call("open_tournament_bracket_overlay")
 		"album":
 			_overlay_host.call("open_album_overlay", "dossiers")
 		"research":
@@ -1546,6 +2118,8 @@ func _ensure_id_me_terminal() -> void:
 		_id_me_layer.add_child(_id_me_terminal)
 	if not _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
 		_id_me_terminal.onboarding_completed.connect(_on_id_me_onboarding_completed)
+	if not _id_me_terminal.guest_quick_play_selected.is_connected(_on_id_me_guest_selected):
+		_id_me_terminal.guest_quick_play_selected.connect(_on_id_me_guest_selected)
 	if not _id_me_terminal.overlay_closed.is_connected(_on_id_me_closed):
 		_id_me_terminal.overlay_closed.connect(_on_id_me_closed)
 
@@ -1585,10 +2159,18 @@ func close_id_me_terminal() -> void:
 
 func _on_id_me_onboarding_completed(_uid: String) -> void:
 	close_id_me_terminal()
+	_refresh_quick_menu_status_badge()
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		show_toast("AGENTE %s REGISTRATO // %s" % [GameState.agent_tag, GameState.slug_uid])
+
+func _on_id_me_guest_selected() -> void:
+	_refresh_quick_menu_status_badge()
+	if has_node("/root/GameState"):
+		if _player != null:
+			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+		show_toast("SESSIONE OSPITE ATTIVA // ACCESSO RAPIDO", 3.0)
 
 func _on_id_me_closed() -> void:
 	if _id_me_layer != null and is_instance_valid(_id_me_layer):
@@ -1605,6 +2187,7 @@ func _on_hub_fighter_changed(fighter_id: String) -> void:
 		_player.load_active_fighter_mesh(fighter_id)
 
 func _on_profile_switched(_uid: String) -> void:
+	_refresh_quick_menu_status_badge()
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
@@ -1613,9 +2196,12 @@ func _on_profile_switched(_uid: String) -> void:
 func _on_save_recovery_resolved(choice: String) -> void:
 	if not has_node("/root/GameState"):
 		return
+	if _save_recovery_open:
+		_close_save_recovery_modal()
 	if choice == "new_profile" and not GameState.profile_registered:
-		open_id_me_onboarding(false)
+		open_id_me_onboarding(true)
 	elif choice == "reloaded" and GameState.profile_registered:
+		_refresh_quick_menu_status_badge()
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		var welcome_msg: String = GameState.consume_auto_login_banner()
@@ -1641,16 +2227,7 @@ func _refresh_interact_banner() -> void:
 
 func _get_hub_interact_glyph() -> String:
 	if has_node("/root/InputPromptManager"):
-		var dev: String = str(InputPromptManager.current_device)
-		match dev:
-			"ps":
-				return "[×]"
-			"xbox":
-				return "[A]"
-			"switch":
-				return "[B]"
-			_:
-				return "[E]"
+		return InputPromptManager.glyph("INTERACT")
 	return "[E]"
 
 func _get_hub_quick_glyph() -> String:
@@ -1676,6 +2253,17 @@ func _refresh_input_prompts() -> void:
 	_refresh_interact_banner()
 
 func _on_input_device_changed(_dev: String) -> void:
+	_refresh_input_prompts()
+
+func _on_gamepad_disconnected(_device_id: int, _player_slot: int) -> void:
+	show_toast("CONTROLLER DISCONNESSO — Passaggio a Tastiera / Mouse", 3.2)
+	_refresh_input_prompts()
+
+func _on_gamepad_reconnected(device_id: int, _player_slot: int) -> void:
+	var pad_name: String = "GAMEPAD"
+	if has_node("/root/InputManager"):
+		pad_name = str(get_node("/root/InputManager").call("get_joypad_display_name", device_id))
+	show_toast("CONTROLLER CONNESSO — %s" % pad_name, 2.8)
 	_refresh_input_prompts()
 
 func _on_settings_changed() -> void:
@@ -1740,6 +2328,9 @@ func get_player() -> HubPlayerController:
 func ensure_camera_active() -> void:
 	if _player != null and is_instance_valid(_player):
 		_player.ensure_camera_active()
+
+func _get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
 
 func is_id_me_open() -> bool:
 	return _id_me_open

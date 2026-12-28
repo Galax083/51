@@ -45,6 +45,8 @@ var last_joy_id: int = -1
 var stick_deadzone: float = STICK_DEADZONE
 var vibration_enabled: bool = true
 var custom_bindings: Dictionary = {}
+var _connected_joypads: Dictionary = {}
+var _slot_devices: Dictionary = {1: -1, 2: -1}
 var _player_channels: Dictionary = {}
 var _joypad_slot_devices: Dictionary = {}
 var _connected_joypads_override: Array[int] = []
@@ -88,6 +90,10 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
 	"HOLD": "(Tieni)",
+	"TRAINING_RESET": "[Bksp]",
+	"TRAINING_PANEL": "[F1]",
+	"TRAINING_REC": "[F2]",
+	"TRAINING_PLAY": "[F3]",
 	"DEVICE_LABEL": "TASTIERA / MOUSE",
 }
 
@@ -119,6 +125,10 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
 	"HOLD": "(Tieni)",
+	"TRAINING_RESET": "[Bksp]",
+	"TRAINING_PANEL": "[F1]",
+	"TRAINING_REC": "[F2]",
+	"TRAINING_PLAY": "[F3]",
 	"DEVICE_LABEL": "SOLO TASTIERA",
 }
 
@@ -213,6 +223,10 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[L3]",
+		"TRAINING_PANEL": "[Share]",
+		"TRAINING_REC": "[R3]",
+		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "PLAYSTATION",
 	},
 	"xbox": {
@@ -243,6 +257,10 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[LS]",
+		"TRAINING_PANEL": "[View]",
+		"TRAINING_REC": "[RS]",
+		"TRAINING_PLAY": "[LS+RS]",
 		"DEVICE_LABEL": "XBOX",
 	},
 	"switch": {
@@ -273,6 +291,10 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[L-Stick]",
+		"TRAINING_PANEL": "[-]",
+		"TRAINING_REC": "[R-Stick]",
+		"TRAINING_PLAY": "[L+R Stick]",
 		"DEVICE_LABEL": "NINTENDO SWITCH",
 	},
 	"gamepad": {
@@ -303,11 +325,16 @@ const GLYPHS: Dictionary = {
 		"FWD": "[Avanti]",
 		"BACK": "[Indietro]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[L3]",
+		"TRAINING_PANEL": "[Select]",
+		"TRAINING_REC": "[R3]",
+		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "GAMEPAD",
 	},
 }
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var initial_preset := PRESET_PC_PRIMARY
 	if has_node("/root/GameState"):
 		var gs := get_node("/root/GameState")
@@ -322,16 +349,150 @@ func _ready() -> void:
 			if cb is Dictionary:
 				custom_bindings = (cb as Dictionary).duplicate(true)
 	apply_pc_preset(initial_preset)
+	_ensure_training_actions()
 	_apply_deadzone_to_input_map()
 	if not custom_bindings.is_empty():
 		apply_custom_bindings(custom_bindings)
-	var pads := Input.get_connected_joypads()
+	_connected_joypads.clear()
+	var pads: Array[int] = Input.get_connected_joypads()
+	for pad_id: int in pads:
+		_connected_joypads[pad_id] = _resolve_joy_display_name(pad_id)
 	if not pads.is_empty():
 		last_joy_id = pads[0]
 	if not Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
 		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	refresh_joypad_slots()
 	_load_glyph_sets()
+
+func _exit_tree() -> void:
+	if Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
+		Input.joy_connection_changed.disconnect(_on_joy_connection_changed)
+
+func _on_joy_connection_changed(device_id: int, connected: bool) -> void:
+	handle_joy_connection_changed(device_id, connected)
+
+func handle_joy_connection_changed(device_id: int, connected: bool) -> void:
+	if device_id < 0:
+		return
+	if connected:
+		_connected_joypads[device_id] = _resolve_joy_display_name(device_id)
+		if last_joy_id < 0:
+			last_joy_id = device_id
+		refresh_joypad_slots()
+		var reconnected_slot: int = get_slot_for_device(device_id)
+		if has_node("/root/EventBus"):
+			get_node("/root/EventBus").call("emit_gamepad_reconnected", device_id, reconnected_slot)
+	else:
+		if DisplayServer.get_name() != "headless":
+			Input.stop_joy_vibration(device_id)
+		_connected_joypads.erase(device_id)
+		var affected_slot: int = get_slot_for_device(device_id)
+		if affected_slot == 0 and device_id == last_joy_id and current_device != DEVICE_KBM:
+			affected_slot = 1
+		if int(_slot_devices.get(1, -1)) == device_id:
+			_slot_devices[1] = -1
+		if int(_slot_devices.get(2, -1)) == device_id:
+			_slot_devices[2] = -1
+		refresh_joypad_slots()
+		if last_joy_id == device_id:
+			last_joy_id = -1
+			if current_device != DEVICE_KBM:
+				set_device(DEVICE_KBM)
+		if has_node("/root/EventBus"):
+			get_node("/root/EventBus").call("emit_gamepad_disconnected", device_id, affected_slot)
+
+func register_connected_joypad(device_id: int, custom_name: String = "") -> void:
+	if device_id < 0:
+		return
+	var label: String = custom_name.strip_edges()
+	if label.is_empty():
+		label = _resolve_joy_display_name(device_id)
+	_connected_joypads[device_id] = label
+	if last_joy_id < 0:
+		last_joy_id = device_id
+
+func assign_player_device(player_slot: int, device_id: int) -> void:
+	var slot: int = clampi(player_slot, 1, 2)
+	if device_id < 0:
+		_slot_devices[slot] = -1
+		return
+	var other_slot: int = 2 if slot == 1 else 1
+	if int(_slot_devices.get(other_slot, -1)) == device_id:
+		_slot_devices[other_slot] = -1
+	_slot_devices[slot] = device_id
+	if not _connected_joypads.has(device_id):
+		_connected_joypads[device_id] = _resolve_joy_display_name(device_id)
+	var slot_idx: int = slot - 1
+	var other_idx: int = 1 - slot_idx
+	if int(_joypad_slot_devices.get(other_idx, -1)) == device_id:
+		_joypad_slot_devices[other_idx] = -1
+	_joypad_slot_devices[slot_idx] = device_id
+	var ch: PlayerInputChannel = _player_channels.get(slot) as PlayerInputChannel
+	if ch != null and ch.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT:
+		ch.joypad_slot_index = slot_idx
+		ch.joy_device_id = device_id
+		ch.reset_latched_inputs()
+	last_joy_id = device_id
+
+func clear_player_device(player_slot: int) -> void:
+	var slot: int = clampi(player_slot, 1, 2)
+	_slot_devices[slot] = -1
+
+func clear_all_player_devices() -> void:
+	_slot_devices[1] = -1
+	_slot_devices[2] = -1
+
+func get_player_device(player_slot: int) -> int:
+	var slot: int = clampi(player_slot, 1, 2)
+	return int(_slot_devices.get(slot, -1))
+
+func get_slot_for_device(device_id: int) -> int:
+	if device_id < 0:
+		return 0
+	if int(_slot_devices.get(1, -1)) == device_id:
+		return 1
+	if int(_slot_devices.get(2, -1)) == device_id:
+		return 2
+	return 0
+
+func is_joypad_connected(device_id: int) -> bool:
+	if device_id < 0:
+		return false
+	if _use_connected_joypads_override:
+		return _connected_joypads_override.has(device_id)
+	return _connected_joypads.has(device_id)
+
+func get_connected_joypad_ids() -> Array[int]:
+	var out: Array[int] = []
+	for key_var: Variant in _connected_joypads:
+		out.append(int(key_var))
+	out.sort()
+	return out
+
+func get_joypad_type(device_id: int) -> String:
+	return _classify_joypad(device_id)
+
+func get_joypad_display_name(device_id: int) -> String:
+	if device_id < 0:
+		return "DISCONNESSO"
+	if _connected_joypads.has(device_id):
+		return str(_connected_joypads[device_id])
+	return _resolve_joy_display_name(device_id)
+
+func _resolve_joy_display_name(device_id: int) -> String:
+	var raw_name: String = Input.get_joy_name(device_id).strip_edges()
+	var kind: String = _classify_joypad(device_id)
+	match kind:
+		DEVICE_XBOX:
+			return "XBOX CONTROLLER"
+		DEVICE_PS:
+			return "PLAYSTATION CONTROLLER"
+		DEVICE_SWITCH:
+			return "NINTENDO SWITCH"
+		_:
+			if not raw_name.is_empty():
+				return raw_name.to_upper()
+			return "GAMEPAD #%d" % (device_id + 1)
 
 func _load_glyph_sets() -> void:
 	_glyph_sets.clear()
@@ -379,11 +540,15 @@ func process_input_event(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton:
 		var jb := event as InputEventJoypadButton
 		if jb.pressed:
+			if not _connected_joypads.has(jb.device):
+				_connected_joypads[jb.device] = _resolve_joy_display_name(jb.device)
 			last_joy_id = jb.device
 			detected = _classify_joypad(jb.device)
 	elif event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
 		if absf(jm.axis_value) >= stick_deadzone:
+			if not _connected_joypads.has(jm.device):
+				_connected_joypads[jm.device] = _resolve_joy_display_name(jm.device)
 			last_joy_id = jm.device
 			detected = _classify_joypad(jm.device)
 
@@ -416,6 +581,37 @@ func _make_mouse_event(button_index: MouseButton) -> InputEventMouseButton:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button_index
 	return ev
+
+func _make_joy_button_event(button_index: JoyButton) -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button_index
+	return ev
+
+func _ensure_training_actions() -> void:
+	_ensure_action_bindings("training_quick_reset", [
+		_make_key_event(KEY_BACKSPACE),
+		_make_joy_button_event(JOY_BUTTON_LEFT_STICK),
+	])
+	_ensure_action_bindings("training_toggle_panel", [
+		_make_key_event(KEY_F1),
+		_make_joy_button_event(JOY_BUTTON_BACK),
+		_make_joy_button_event(JOY_BUTTON_MISC1),
+	])
+	_ensure_action_bindings("training_dummy_record", [
+		_make_key_event(KEY_F2),
+		_make_joy_button_event(JOY_BUTTON_RIGHT_STICK),
+	])
+	_ensure_action_bindings("training_dummy_playback", [
+		_make_key_event(KEY_F3),
+		_make_joy_button_event(JOY_BUTTON_DPAD_UP),
+	])
+
+func _ensure_action_bindings(action_name: String, events: Array[InputEvent]) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name, 0.5)
+	if InputMap.action_get_events(action_name).is_empty():
+		for ev: InputEvent in events:
+			InputMap.action_add_event(action_name, ev)
 
 func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadzone: float = 0.5) -> void:
 	if not InputMap.has_action(action_name):
@@ -450,8 +646,14 @@ func set_vibration_enabled(enabled: bool) -> void:
 		if "vibration_enabled" in gs and bool(gs.get("vibration_enabled")) != vibration_enabled:
 			gs.set_setting("vibration_enabled", vibration_enabled)
 
+func can_rumble(device_id: int = -1) -> bool:
+	if not vibration_enabled:
+		return false
+	var target_id: int = device_id if device_id >= 0 else last_joy_id
+	return target_id >= 0 and is_joypad_connected(target_id)
+
 func play_rumble(weak: float = 0.25, strong: float = 0.5, duration: float = 0.14) -> void:
-	if not vibration_enabled or last_joy_id < 0 or DisplayServer.get_name() == "headless":
+	if not can_rumble(last_joy_id) or DisplayServer.get_name() == "headless":
 		return
 	Input.start_joy_vibration(last_joy_id, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), maxf(0.02, duration))
 
@@ -473,7 +675,7 @@ func play_rumble_for_slot(player_slot: int, weak: float = 0.25, strong: float = 
 	if not vibration_enabled or DisplayServer.get_name() == "headless":
 		return
 	var dev_id: int = get_rumble_device_for_slot(player_slot)
-	if dev_id < 0:
+	if not can_rumble(dev_id):
 		return
 	Input.start_joy_vibration(dev_id, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), maxf(0.02, duration))
 
@@ -500,17 +702,12 @@ func _get_active_joypad_ids() -> Array[int]:
 		for pid: int in Input.get_connected_joypads():
 			if pid >= 0 and not pads.has(pid):
 				pads.append(pid)
+		for key_var: Variant in _connected_joypads:
+			var pid: int = int(key_var)
+			if pid >= 0 and not pads.has(pid):
+				pads.append(pid)
 	pads.sort()
 	return pads
-
-
-func _on_joy_connection_changed(device: int, connected: bool) -> void:
-	if connected and device >= 0 and last_joy_id < 0:
-		last_joy_id = device
-	refresh_joypad_slots()
-	if not connected and last_joy_id == device:
-		var active_pads: Array[int] = _get_active_joypad_ids()
-		last_joy_id = active_pads[0] if not active_pads.is_empty() else -1
 
 
 func refresh_joypad_slots() -> void:
@@ -590,6 +787,14 @@ func configure_channel_for_scheme(player_slot: int, scheme: String) -> PlayerInp
 		"joypad_slot":
 			return configure_player_channel(clamped_slot, PlayerInputChannel.PROFILE_JOYPAD_SLOT, clamped_slot - 1)
 		_:
+			if scheme.begins_with("pad_"):
+				var id_str: String = scheme.substr(4)
+				if id_str.is_valid_int():
+					var explicit_dev: int = int(id_str)
+					var ch: PlayerInputChannel = configure_player_channel(clamped_slot, PlayerInputChannel.PROFILE_JOYPAD_SLOT, clamped_slot - 1)
+					ch.joy_device_id = explicit_dev
+					_joypad_slot_devices[clamped_slot - 1] = explicit_dev
+					return ch
 			return configure_player_channel(clamped_slot, PlayerInputChannel.PROFILE_DEFAULT_1P, -1)
 
 
@@ -821,12 +1026,11 @@ func get_relative_direction_symbol(move_world_xz: Vector3, actor_pos: Vector3, t
 func _get_glyph_table() -> Dictionary:
 	var active_set := get_active_glyph_set()
 	var base_tbl: Dictionary = {}
+	var fallback_tbl: Dictionary = GLYPHS_KBM_KB_ONLY if (current_device == DEVICE_KBM and current_preset == PRESET_KEYBOARD_ONLY) else (GLYPHS_KBM_PRIMARY if current_device == DEVICE_KBM else GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY))
 	if active_set != null and not active_set.glyphs.is_empty():
-		base_tbl = active_set.glyphs
-	elif current_device == DEVICE_KBM:
-		base_tbl = GLYPHS_KBM_KB_ONLY if current_preset == PRESET_KEYBOARD_ONLY else GLYPHS_KBM_PRIMARY
+		base_tbl = fallback_tbl.merged(active_set.glyphs, true)
 	else:
-		base_tbl = GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY)
+		base_tbl = fallback_tbl
 
 	if current_device == DEVICE_KBM and not custom_bindings.is_empty():
 		var merged := base_tbl.duplicate()
