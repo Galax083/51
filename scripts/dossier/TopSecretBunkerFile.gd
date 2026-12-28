@@ -95,10 +95,7 @@ var _move_raw_notations: Array[String] = []
 var _move_names: Array[String] = []
 var _current_moves_cache: Array[Dictionary] = []
 
-var _input_prompt_cb: Callable = Callable()
-var _locale_cb: Callable = Callable()
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
-
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -133,17 +130,13 @@ func _open_dossier_focus() -> void:
 
 func _exit_tree() -> void:
 	_focus_scope.close(false)
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		if _input_prompt_cb.is_valid() and ipm.is_connected("input_device_changed", _input_prompt_cb):
-			ipm.disconnect("input_device_changed", _input_prompt_cb)
+	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		if _locale_cb.is_valid() and gs.is_connected("locale_changed", _locale_cb):
-			gs.disconnect("locale_changed", _locale_cb)
-		var cb_settings := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
-			gs.disconnect("settings_changed", cb_settings)
+		if GameState.locale_changed.is_connected(_on_locale_changed):
+			GameState.locale_changed.disconnect(_on_locale_changed)
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
 	if _preview_rig != null and is_instance_valid(_preview_rig):
 		_preview_rig.queue_free()
 		_preview_rig = null
@@ -153,20 +146,13 @@ func _connect_signals() -> void:
 	if not visibility_changed.is_connected(_sync_sub_viewport_state):
 		visibility_changed.connect(_sync_sub_viewport_state)
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb_settings := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_settings):
-			gs.connect("settings_changed", cb_settings)
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		_input_prompt_cb = Callable(self, "_on_input_device_changed")
-		if not ipm.is_connected("input_device_changed", _input_prompt_cb):
-			ipm.connect("input_device_changed", _input_prompt_cb)
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		_locale_cb = Callable(self, "_on_locale_changed")
-		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", _locale_cb):
-			gs.connect("locale_changed", _locale_cb)
+		if not GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.connect(_on_settings_changed)
+		if not GameState.locale_changed.is_connected(_on_locale_changed):
+			GameState.locale_changed.connect(_on_locale_changed)
+	if has_node("/root/InputPromptManager") and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
+
 
 func _on_locale_changed(_new_locale: String) -> void:
 	if _header_title_lbl != null:
@@ -1296,10 +1282,6 @@ func _format_input_tokens(raw_notation: String) -> String:
 func _record_fighter_examined(fighter_id: String) -> void:
 	if has_node("/root/GameState"):
 		GameState.mark_bunker_file_examined(fighter_id)
-	if has_node("/root/EventBus"):
-		var bus: Node = get_node("/root/EventBus")
-		if bus.has_signal("bunker_file_examined"):
-			bus.emit_signal("bunker_file_examined", fighter_id)
 
 
 func _find_slot_by_id(fighter_id: String) -> Dictionary:

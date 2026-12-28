@@ -2513,7 +2513,7 @@ msgstr "Control Preset: Keyboard Only (WASD + J/K/L/U/I)"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_CONTROLS_REMAP_HINT"
-msgstr "PC KEY REMAPPING (KEYBOARD / MOUSE) — Custom remapping applies only to Keyboard & Mouse; default controller layouts remain active. Press a key or mouse click (ESC or B / Back on pad cancels)."
+msgstr "ⓘ  Select a Keyboard / Mouse or Controller cell and press the new input (ESC or Circle/B cancels)."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_CONTROLS_VIBRATION"
@@ -3185,3 +3185,78 @@ msgstr "ATK %s  •  DEF %s  •  SPD %s  •  SP %s  •  JP %s  •  CD L1 %s 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_WARDROBE_ACTIVE_FMT"
 msgstr "%s  ✓ ACTIVE"
+
+msgid "HUD_MOVELIST_HINT"
+msgstr "Tip: hit enemies/dummies, activate Radio-Beacons, or find Dossiers to unlock new combos."
+
+msgid "INPUT_ACTION_MOVE_BACK"
+msgstr "Move Back"
+
+msgid "INPUT_ACTION_MOVE_FORWARD"
+msgstr "Move Forward"
+
+msgid "INPUT_ACTION_MOVE_LEFT"
+msgstr "Move Left"
+
+msgid "INPUT_ACTION_MOVE_RIGHT"
+msgstr "Move Right"
+
+msgid "INPUT_ACTION_TRANSFORM"
+msgstr "Transformation"
+
+msgid "SETTINGS_PRESET_KBM_SHORT"
+msgstr "Keyboard + Mouse"
+
+msgid "SETTINGS_PRESET_KB_ONLY_SHORT"
+msgstr "Keyboard Only"
+
+msgid "SETTINGS_REMAP_BADGE_SWAPPED"
+msgstr "SWAPPED"
+
+msgid "SETTINGS_REMAP_BADGE_UPDATED"
+msgstr "UPDATED"
+
+msgid "SETTINGS_REMAP_COL_ACTION"
+msgstr "ACTION"
+
+msgid "SETTINGS_REMAP_COL_CONTROLLER"
+msgstr "CONTROLLER"
+
+msgid "SETTINGS_REMAP_COL_PC"
+msgstr "KEYBOARD / MOUSE"
+
+msgid "SETTINGS_REMAP_LISTENING_FMT"
+msgstr "ⓘ  Listening for %s (%s) — press the new input (ESC or Circle/B cancels)."
+
+msgid "SETTINGS_REMAP_PRESET_UPDATED_FMT"
+msgstr "✓  PC preset updated (%s). Custom Controller bindings were preserved."
+
+msgid "SETTINGS_REMAP_RESET_ALL_DONE"
+msgstr "✓  All controls (PC and Controller) and deadzone have been reset."
+
+msgid "SETTINGS_REMAP_RESET_CONTROLLER_DONE"
+msgstr "✓  Controller bindings reset to defaults."
+
+msgid "SETTINGS_REMAP_RESET_PC_DONE"
+msgstr "✓  Keyboard / Mouse bindings reset to active preset."
+
+msgid "SETTINGS_REMAP_SCOPE_CONTROLLER"
+msgstr "Controller"
+
+msgid "SETTINGS_REMAP_SCOPE_PC"
+msgstr "Keyboard / Mouse"
+
+msgid "SETTINGS_REMAP_SWAPPED_FMT"
+msgstr "⇄  Auto-swap: %s and %s swapped %s and %s."
+
+msgid "SETTINGS_REMAP_UPDATED_FMT"
+msgstr "✓  %s (%s) updated to %s."
+
+msgid "SETTINGS_RESET_ALL"
+msgstr "Reset All"
+
+msgid "SETTINGS_RESET_CONTROLLER"
+msgstr "Reset Controller"
+
+msgid "SETTINGS_RESET_PC"
+msgstr "Reset PC"

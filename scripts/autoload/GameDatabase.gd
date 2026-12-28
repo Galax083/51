@@ -84,13 +84,10 @@ const CHARACTERS: Dictionary = {
 			{
 				"id": "nasty_katana_grip",
 				"name": "DB_FORM_NASTY_KATANA_GRIP_NAME",
-
 				"tag": "DB_FORM_NASTY_KATANA_GRIP_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_nasty_katana_grip.jpg",
 				"styles": ["DB_FORM_NASTY_KATANA_GRIP_STYLE1", "DB_FORM_NASTY_KATANA_GRIP_STYLE2", "DB_FORM_NASTY_KATANA_GRIP_STYLE3"],
-
 				"description": "DB_FORM_NASTY_KATANA_GRIP_DESCRIPTION",
-
 			},
 		],
 		"status": "ACTIVE",
@@ -146,36 +143,27 @@ const CHARACTERS: Dictionary = {
 			{
 				"id": "sansqlv_shadow_grip",
 				"name": "DB_FORM_SANSQLV_SHADOW_GRIP_NAME",
-
 				"tag": "DB_FORM_SANSQLV_SHADOW_GRIP_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_sansqlv_shadow_grip.jpg",
 				"styles": ["DB_FORM_SANSQLV_SHADOW_GRIP_STYLE1", "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE2", "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE3", "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE4", "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE5"],
-
 				"description": "DB_FORM_SANSQLV_SHADOW_GRIP_DESCRIPTION",
-
 			},
 			{
 				"id": "sansqlv_katana_grip",
 				"name": "DB_FORM_SANSQLV_KATANA_GRIP_NAME",
-
 				"tag": "DB_FORM_SANSQLV_KATANA_GRIP_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_sansqlv_katana_grip.jpg",
 				"styles": ["DB_FORM_SANSQLV_KATANA_GRIP_STYLE1", "DB_FORM_SANSQLV_KATANA_GRIP_STYLE2", "DB_FORM_SANSQLV_KATANA_GRIP_STYLE3", "DB_FORM_SANSQLV_KATANA_GRIP_STYLE4", "DB_FORM_SANSQLV_KATANA_GRIP_STYLE5"],
-
 				"description": "DB_FORM_SANSQLV_KATANA_GRIP_DESCRIPTION",
-
 			},
 			{
 				"id": "sansqlv_awakened",
-		"character_uid": "29040073757",
+				"character_uid": "29040073757",
 				"name": "DB_FORM_SANSQLV_AWAKENED_NAME",
-
 				"tag": "DB_FORM_SANSQLV_AWAKENED_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_sansqlv_awakened.jpg",
 				"styles": ["DB_FORM_SANSQLV_AWAKENED_STYLE1", "DB_FORM_SANSQLV_AWAKENED_STYLE2", "DB_FORM_SANSQLV_AWAKENED_STYLE3", "DB_FORM_SANSQLV_AWAKENED_STYLE4"],
-
 				"description": "DB_FORM_SANSQLV_AWAKENED_DESCRIPTION",
-
 			},
 		],
 		"status": "ACTIVE",
@@ -231,35 +219,26 @@ const CHARACTERS: Dictionary = {
 			{
 				"id": "aledez_shadow_grip",
 				"name": "DB_FORM_ALEDEZ_SHADOW_GRIP_NAME",
-
 				"tag": "DB_FORM_ALEDEZ_SHADOW_GRIP_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_aledez_shadow_grip.jpg",
 				"styles": ["DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE1", "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE2", "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE3", "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE4"],
-
 				"description": "DB_FORM_ALEDEZ_SHADOW_GRIP_DESCRIPTION",
-
 			},
 			{
 				"id": "aledez_katana_grip",
 				"name": "DB_FORM_ALEDEZ_KATANA_GRIP_NAME",
-
 				"tag": "DB_FORM_ALEDEZ_KATANA_GRIP_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_aledez_katana_grip.jpg",
 				"styles": ["DB_FORM_ALEDEZ_KATANA_GRIP_STYLE1", "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE2", "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE3", "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE4"],
-
 				"description": "DB_FORM_ALEDEZ_KATANA_GRIP_DESCRIPTION",
-
 			},
 			{
 				"id": "aledez_demon",
 				"name": "DB_FORM_ALEDEZ_DEMON_NAME",
-
 				"tag": "DB_FORM_ALEDEZ_DEMON_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_aledez_demon.jpg",
 				"styles": ["DB_FORM_ALEDEZ_DEMON_STYLE1", "DB_FORM_ALEDEZ_DEMON_STYLE2", "DB_FORM_ALEDEZ_DEMON_STYLE3"],
-
 				"description": "DB_FORM_ALEDEZ_DEMON_DESCRIPTION",
-
 			},
 		],
 		"status": "ACTIVE",
@@ -313,13 +292,10 @@ const CHARACTERS: Dictionary = {
 			{
 				"id": "manuelito_demon",
 				"name": "DB_FORM_MANUELITO_DEMON_NAME",
-
 				"tag": "DB_FORM_MANUELITO_DEMON_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_manuelito_demon.jpg",
 				"styles": ["DB_FORM_MANUELITO_DEMON_STYLE1", "DB_FORM_MANUELITO_DEMON_STYLE2", "DB_FORM_MANUELITO_DEMON_STYLE3"],
-
 				"description": "DB_FORM_MANUELITO_DEMON_DESCRIPTION",
-
 			},
 		],
 		"status": "ACTIVE",
@@ -373,24 +349,18 @@ const CHARACTERS: Dictionary = {
 			{
 				"id": "sonny_risveglio",
 				"name": "DB_FORM_SONNY_RISVEGLIO_NAME",
-
 				"tag": "DB_FORM_SONNY_RISVEGLIO_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_sonny_risveglio.jpg",
 				"styles": ["DB_FORM_SONNY_RISVEGLIO_STYLE1", "DB_FORM_SONNY_RISVEGLIO_STYLE2"],
-
 				"description": "DB_FORM_SONNY_RISVEGLIO_DESCRIPTION",
-
 			},
 			{
 				"id": "sonny_final",
 				"name": "DB_FORM_SONNY_FINAL_NAME",
-
 				"tag": "DB_FORM_SONNY_FINAL_TAG",
-
+				"portrait_path": "res://assets/ui/portrait_form_sonny_final.jpg",
 				"styles": ["DB_FORM_SONNY_FINAL_STYLE1", "DB_FORM_SONNY_FINAL_STYLE2", "DB_FORM_SONNY_FINAL_STYLE3"],
-
 				"description": "DB_FORM_SONNY_FINAL_DESCRIPTION",
-
 			},
 		],
 		"status": "ALT_FORM",
@@ -500,47 +470,37 @@ const TOURNAMENT_GUESTS: Array[Dictionary] = [
 	{
 		"id": "vecchio_mihay",
 		"name": "DB_GUEST_VECCHIO_MIHAY_NAME",
-
 		"role": "DB_GUEST_VECCHIO_MIHAY_ROLE",
-
+		"portrait_path": "res://assets/ui/portrait_guest_vecchio_mihay.jpg",
 		"description": "DB_GUEST_VECCHIO_MIHAY_DESCRIPTION",
-
 	},
 	{
 		"id": "dog_brawler",
 		"name": "DB_GUEST_DOG_BRAWLER_NAME",
-
 		"role": "DB_GUEST_DOG_BRAWLER_ROLE",
-
+		"portrait_path": "res://assets/ui/portrait_guest_dog_brawler.jpg",
 		"description": "DB_GUEST_DOG_BRAWLER_DESCRIPTION",
-
 	},
 	{
 		"id": "bat_samurai",
 		"name": "DB_GUEST_BAT_SAMURAI_NAME",
-
 		"role": "DB_GUEST_BAT_SAMURAI_ROLE",
-
+		"portrait_path": "res://assets/ui/portrait_guest_bat_samurai.jpg",
 		"description": "DB_GUEST_BAT_SAMURAI_DESCRIPTION",
-
 	},
 	{
 		"id": "scarecrow_fighter",
 		"name": "DB_GUEST_SCARECROW_FIGHTER_NAME",
-
 		"role": "DB_GUEST_SCARECROW_FIGHTER_ROLE",
-
+		"portrait_path": "res://assets/ui/portrait_guest_scarecrow_fighter.jpg",
 		"description": "DB_GUEST_SCARECROW_FIGHTER_DESCRIPTION",
-
 	},
 	{
 		"id": "street_white",
 		"name": "DB_GUEST_STREET_WHITE_NAME",
-
 		"role": "DB_GUEST_STREET_WHITE_ROLE",
-
+		"portrait_path": "res://assets/ui/portrait_guest_street_white.jpg",
 		"description": "DB_GUEST_STREET_WHITE_DESCRIPTION",
-
 	},
 ]
 
@@ -548,9 +508,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "parcheggio_slug",
 		"name": "DB_ARENA_PARCHEGGIO_SLUG_NAME",
-
 		"subtitle": "DB_ARENA_PARCHEGGIO_SLUG_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_parcheggio_slug.jpg",
 		"accent": Color("#d8b068"),
 		"ground_fx_color": Color("#8a867c"),
 		"lore": "DB_ARENA_PARCHEGGIO_SLUG_LORE",
@@ -561,9 +520,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "waiting_room",
 		"name": "02. WAITING ROOM",
-
 		"subtitle": "DB_ARENA_WAITING_ROOM_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_waiting_room.jpg",
 		"accent": Color("#7ad98c"),
 		"ground_fx_color": Color("#6f8a52"),
 		"lore": "DB_ARENA_WAITING_ROOM_LORE",
@@ -574,9 +532,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "sparkwood_esterna",
 		"name": "DB_ARENA_SPARKWOOD_ESTERNA_NAME",
-
 		"subtitle": "DB_ARENA_SPARKWOOD_ESTERNA_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_sparkwood_esterna.jpg",
 		"accent": Color("#88b8ff"),
 		"ground_fx_color": Color("#a8926a"),
 		"lore": "DB_ARENA_SPARKWOOD_ESTERNA_LORE",
@@ -587,9 +544,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "silence_forest",
 		"name": "DB_ARENA_SILENCE_FOREST_NAME",
-
 		"subtitle": "DB_ARENA_SILENCE_FOREST_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_silence_forest.jpg",
 		"accent": Color("#4fb8ff"),
 		"ground_fx_color": Color("#5e7848"),
 		"lore": "DB_ARENA_SILENCE_FOREST_LORE",
@@ -600,9 +556,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "sala_attesa",
 		"name": "DB_ARENA_SALA_ATTESA_NAME",
-
 		"subtitle": "DB_ARENA_SALA_ATTESA_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_sala_attesa.jpg",
 		"accent": Color("#e04343"),
 		"ground_fx_color": Color("#d4c4b8"),
 		"lore": "DB_ARENA_SALA_ATTESA_LORE",
@@ -613,9 +568,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "owl_cave_arena",
 		"name": "DB_ARENA_OWL_CAVE_ARENA_NAME",
-
 		"subtitle": "DB_ARENA_OWL_CAVE_ARENA_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_owl_cave_arena.jpg",
 		"accent": Color("#ff9b42"),
 		"ground_fx_color": Color("#c88d52"),
 		"lore": "DB_ARENA_OWL_CAVE_ARENA_LORE",
@@ -627,9 +581,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "monastero_shadowslug",
 		"name": "DB_ARENA_MONASTERO_SHADOWSLUG_NAME",
-
 		"subtitle": "DB_ARENA_MONASTERO_SHADOWSLUG_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_monastero_shadowslug.jpg",
 		"accent": Color("#e8c37e"),
 		"ground_fx_color": Color("#b5a68e"),
 		"lore": "DB_ARENA_MONASTERO_SHADOWSLUG_LORE",
@@ -640,9 +593,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "ny_piazza_centrale",
 		"name": "DB_ARENA_NY_PIAZZA_CENTRALE_NAME",
-
 		"subtitle": "DB_ARENA_NY_PIAZZA_CENTRALE_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_ny_piazza_centrale.jpg",
 		"accent": Color("#e6b07a"),
 		"ground_fx_color": Color("#b8afa2"),
 		"lore": "DB_ARENA_NY_PIAZZA_CENTRALE_LORE",
@@ -653,9 +605,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "ny_cimitero",
 		"name": "DB_ARENA_NY_CIMITERO_NAME",
-
 		"subtitle": "DB_ARENA_NY_CIMITERO_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_ny_cimitero.jpg",
 		"accent": Color("#d8c27a"),
 		"ground_fx_color": Color("#a8a294"),
 		"lore": "DB_ARENA_NY_CIMITERO_LORE",
@@ -666,9 +617,8 @@ const ARENAS: Array[Dictionary] = [
 	{
 		"id": "ny_madonnina",
 		"name": "DB_ARENA_NY_MADONNINA_NAME",
-
 		"subtitle": "DB_ARENA_NY_MADONNINA_SUBTITLE",
-
+		"thumbnail_path": "res://assets/ui/arena_ny_madonnina.jpg",
 		"accent": Color("#ffb968"),
 		"ground_fx_color": Color("#787e86"),
 		"lore": "DB_ARENA_NY_MADONNINA_LORE",
@@ -987,6 +937,67 @@ func get_arena(id: String) -> Dictionary:
 		if str(a.get("id", "")) == id:
 			return localize_entry(a)
 	return localize_entry(ARENAS[0])
+
+func get_guest(id: String) -> Dictionary:
+	for g in TOURNAMENT_GUESTS:
+		if str(g.get("id", "")) == id:
+			return g
+	return {}
+
+func get_portrait_path(entity_id: String, form_id: String = "") -> String:
+	var fd: FighterData = CombatDatabase.get_fighter_data(entity_id)
+	if fd != null:
+		if not form_id.is_empty():
+			var form_tex: Texture2D = fd.get_portrait_for_form(form_id)
+			if form_tex != null and not form_tex.resource_path.is_empty():
+				return form_tex.resource_path
+		if fd.portrait_texture != null and not fd.portrait_texture.resource_path.is_empty():
+			return fd.portrait_texture.resource_path
+
+	var lookup_form: String = form_id if not form_id.is_empty() else entity_id
+	for cid in CHARACTERS.keys():
+		var ch: Dictionary = CHARACTERS[cid]
+		var forms: Array = ch.get("alternate_forms", [])
+		for f in forms:
+			if str(f.get("id", "")) == lookup_form:
+				var fp: String = str(f.get("portrait_path", ""))
+				if not fp.is_empty():
+					return fp
+
+	var guest: Dictionary = get_guest(entity_id)
+	if not guest.is_empty():
+		return str(guest.get("portrait_path", ""))
+
+	return ""
+
+func get_portrait_texture(entity_id: String, form_id: String = "") -> Texture2D:
+	var fd: FighterData = CombatDatabase.get_fighter_data(entity_id)
+	if fd != null:
+		var tex: Texture2D = fd.get_portrait_for_form(form_id)
+		if tex != null:
+			return tex
+	var path: String = get_portrait_path(entity_id, form_id)
+	if not path.is_empty() and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+func get_card_texture(entity_id: String, form_id: String = "") -> Texture2D:
+	var fd: FighterData = CombatDatabase.get_fighter_data(entity_id)
+	if fd != null:
+		var tex: Texture2D = fd.get_card_for_form(form_id)
+		if tex != null:
+			return tex
+	return get_portrait_texture(entity_id, form_id)
+
+func get_arena_thumbnail_path(arena_id: String) -> String:
+	var ar: Dictionary = get_arena(arena_id)
+	return str(ar.get("thumbnail_path", ""))
+
+func get_arena_thumbnail_texture(arena_id: String) -> Texture2D:
+	var path: String = get_arena_thumbnail_path(arena_id)
+	if not path.is_empty() and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
 
 func get_dossier(id: String) -> Dictionary:
 	for d in DOSSIERS:

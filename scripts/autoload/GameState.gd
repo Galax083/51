@@ -212,10 +212,12 @@ func _p_save_data() -> String:
 	return (QA_SANDBOX_PREFIX + "save_data.json") if _qa_sandbox else SAVE_DATA_PATH
 
 func _ready() -> void:
-	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--live-qa"):
-			_qa_sandbox = true
-			break
+	var dev_tools_enabled: bool = BuildCapabilities.are_dev_tools_enabled()
+	if dev_tools_enabled:
+		for arg: String in OS.get_cmdline_user_args():
+			if arg.begins_with("--live-qa"):
+				_qa_sandbox = true
+				break
 	_dirty_flush_timer = Timer.new()
 	_dirty_flush_timer.name = "DirtyFlushTimer"
 	_dirty_flush_timer.one_shot = true
@@ -226,7 +228,8 @@ func _ready() -> void:
 	_connect_event_bus()
 	PerfLogger.init_session()
 	call_deferred("apply_video_settings")
-	call_deferred("_attach_dev_overlay")
+	if dev_tools_enabled:
+		call_deferred("_attach_dev_overlay")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
@@ -283,19 +286,14 @@ func _attach_dev_overlay() -> void:
 func _connect_event_bus() -> void:
 	if not has_node("/root/EventBus"):
 		return
-	var bus: Node = get_node("/root/EventBus")
-	var cb_jankie := Callable(self, "_on_eventbus_jankie_link_started")
-	if bus.has_signal("jankie_link_started") and not bus.is_connected("jankie_link_started", cb_jankie):
-		bus.connect("jankie_link_started", cb_jankie)
-	var cb_sub := Callable(self, "_on_eventbus_substitution_triggered")
-	if bus.has_signal("substitution_triggered") and not bus.is_connected("substitution_triggered", cb_sub):
-		bus.connect("substitution_triggered", cb_sub)
-	var cb_match := Callable(self, "_on_eventbus_match_finished")
-	if bus.has_signal("match_finished") and not bus.is_connected("match_finished", cb_match):
-		bus.connect("match_finished", cb_match)
-	var cb_evidence := Callable(self, "_on_eventbus_evidence_collected")
-	if bus.has_signal("evidence_collected") and not bus.is_connected("evidence_collected", cb_evidence):
-		bus.connect("evidence_collected", cb_evidence)
+	if not EventBus.jankie_link_started.is_connected(_on_eventbus_jankie_link_started):
+		EventBus.jankie_link_started.connect(_on_eventbus_jankie_link_started)
+	if not EventBus.substitution_triggered.is_connected(_on_eventbus_substitution_triggered):
+		EventBus.substitution_triggered.connect(_on_eventbus_substitution_triggered)
+	if not EventBus.match_finished.is_connected(_on_eventbus_match_finished):
+		EventBus.match_finished.connect(_on_eventbus_match_finished)
+	if not EventBus.evidence_collected.is_connected(_on_eventbus_evidence_collected):
+		EventBus.evidence_collected.connect(_on_eventbus_evidence_collected)
 
 func _on_eventbus_jankie_link_started(_attacker_id: String, _victim_id: String) -> void:
 	jankie_links_total += 1
@@ -583,6 +581,54 @@ func _normalize_bracket_dict(raw: Variant) -> Dictionary:
 		for key_var in src.keys():
 			var k: String = str(key_var)
 			out[k] = int(src[key_var])
+	return out
+
+func _normalize_custom_bindings(raw: Variant) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	var src: Dictionary = raw as Dictionary
+	if src.is_empty():
+		return {}
+	var pc_map: Dictionary = {}
+	var gamepad_map: Dictionary = {}
+	var is_scoped: bool = false
+	if src.has("pc") and src["pc"] is Dictionary:
+		is_scoped = true
+	if src.has("gamepad") and src["gamepad"] is Dictionary:
+		is_scoped = true
+	if is_scoped:
+		var raw_pc: Variant = src.get("pc", {})
+		if raw_pc is Dictionary:
+			for k_v: Variant in (raw_pc as Dictionary).keys():
+				var ev_v: Variant = (raw_pc as Dictionary)[k_v]
+				if ev_v is Dictionary and not (ev_v as Dictionary).is_empty():
+					pc_map[str(k_v)] = (ev_v as Dictionary).duplicate(true)
+		var raw_gp: Variant = src.get("gamepad", {})
+		if raw_gp is Dictionary:
+			for k_v: Variant in (raw_gp as Dictionary).keys():
+				var ev_v: Variant = (raw_gp as Dictionary)[k_v]
+				if ev_v is Dictionary and not (ev_v as Dictionary).is_empty():
+					gamepad_map[str(k_v)] = (ev_v as Dictionary).duplicate(true)
+	else:
+		# Migrazione trasparente da custom_bindings piatto legacy (pre-dual-column)
+		for k_v: Variant in src.keys():
+			var act_key: String = str(k_v)
+			if act_key == "pc" or act_key == "gamepad":
+				continue
+			var ev_v: Variant = src[k_v]
+			if not (ev_v is Dictionary) or (ev_v as Dictionary).is_empty():
+				continue
+			var ev_dict: Dictionary = (ev_v as Dictionary).duplicate(true)
+			var ev_type: String = str(ev_dict.get("type", ""))
+			if ev_type == "joy_button" or ev_type == "joy_axis":
+				gamepad_map[act_key] = ev_dict
+			else:
+				pc_map[act_key] = ev_dict
+	var out: Dictionary = {}
+	if not pc_map.is_empty():
+		out["pc"] = pc_map
+	if not gamepad_map.is_empty():
+		out["gamepad"] = gamepad_map
 	return out
 
 func _normalize_combo_trials(raw: Variant) -> Dictionary:
@@ -1015,7 +1061,7 @@ func _load_settings_cfg(path: String) -> void:
 	stick_deadzone = clampf(float(cfg.get_value("controls", "stick_deadzone", stick_deadzone)), 0.10, 0.50)
 	vibration_enabled = bool(cfg.get_value("controls", "vibration_enabled", vibration_enabled))
 	var raw_binds: Variant = cfg.get_value("controls", "custom_bindings", {})
-	custom_bindings = (raw_binds as Dictionary).duplicate(true) if raw_binds is Dictionary else {}
+	custom_bindings = _normalize_custom_bindings(raw_binds)
 
 	screen_shake_percent = clampf(float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
@@ -2103,10 +2149,7 @@ func set_setting(key: String, value: Variant) -> void:
 				var im: Node = get_node("/root/InputManager")
 				im.set("vibration_enabled", vibration_enabled)
 		"custom_bindings":
-			if value is Dictionary:
-				custom_bindings = (value as Dictionary).duplicate(true)
-			else:
-				custom_bindings = {}
+			custom_bindings = _normalize_custom_bindings(value)
 		"screen_shake_percent":
 			screen_shake_percent = clampf(float(value), 0.0, 1.0)
 		"reduce_flash_enabled":

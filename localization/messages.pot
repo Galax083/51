@@ -3143,3 +3143,78 @@ msgstr ""
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_WARDROBE_ACTIVE_FMT"
 msgstr ""
+
+msgid "HUD_MOVELIST_HINT"
+msgstr ""
+
+msgid "INPUT_ACTION_MOVE_BACK"
+msgstr ""
+
+msgid "INPUT_ACTION_MOVE_FORWARD"
+msgstr ""
+
+msgid "INPUT_ACTION_MOVE_LEFT"
+msgstr ""
+
+msgid "INPUT_ACTION_MOVE_RIGHT"
+msgstr ""
+
+msgid "INPUT_ACTION_TRANSFORM"
+msgstr ""
+
+msgid "SETTINGS_PRESET_KBM_SHORT"
+msgstr ""
+
+msgid "SETTINGS_PRESET_KB_ONLY_SHORT"
+msgstr ""
+
+msgid "SETTINGS_REMAP_BADGE_SWAPPED"
+msgstr ""
+
+msgid "SETTINGS_REMAP_BADGE_UPDATED"
+msgstr ""
+
+msgid "SETTINGS_REMAP_COL_ACTION"
+msgstr ""
+
+msgid "SETTINGS_REMAP_COL_CONTROLLER"
+msgstr ""
+
+msgid "SETTINGS_REMAP_COL_PC"
+msgstr ""
+
+msgid "SETTINGS_REMAP_LISTENING_FMT"
+msgstr ""
+
+msgid "SETTINGS_REMAP_PRESET_UPDATED_FMT"
+msgstr ""
+
+msgid "SETTINGS_REMAP_RESET_ALL_DONE"
+msgstr ""
+
+msgid "SETTINGS_REMAP_RESET_CONTROLLER_DONE"
+msgstr ""
+
+msgid "SETTINGS_REMAP_RESET_PC_DONE"
+msgstr ""
+
+msgid "SETTINGS_REMAP_SCOPE_CONTROLLER"
+msgstr ""
+
+msgid "SETTINGS_REMAP_SCOPE_PC"
+msgstr ""
+
+msgid "SETTINGS_REMAP_SWAPPED_FMT"
+msgstr ""
+
+msgid "SETTINGS_REMAP_UPDATED_FMT"
+msgstr ""
+
+msgid "SETTINGS_RESET_ALL"
+msgstr ""
+
+msgid "SETTINGS_RESET_CONTROLLER"
+msgstr ""
+
+msgid "SETTINGS_RESET_PC"
+msgstr ""

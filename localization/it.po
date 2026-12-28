@@ -2513,7 +2513,7 @@ msgstr "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_CONTROLS_REMAP_HINT"
-msgstr "RIMAPPATURA TASTI PC (TASTIERA / MOUSE) — La rimappatura personalizzata vale solo per Tastiera e Mouse; i layout predefiniti del controller restano attivi. Premi un tasto o click mouse (ESC o B / Indietro sul pad annulla)."
+msgstr "ⓘ  Seleziona una cella Tastiera / Mouse o Controller e premi il nuovo input (ESC o Cerchio/B annulla)."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_CONTROLS_VIBRATION"
@@ -3185,3 +3185,78 @@ msgstr "ATK %s  •  DEF %s  •  VEL %s  •  SP %s  •  JP %s  •  CD L1 %s 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_WARDROBE_ACTIVE_FMT"
 msgstr "%s  ✓ ATTIVO"
+
+msgid "HUD_MOVELIST_HINT"
+msgstr "Suggerimento: colpisci nemici/manichini, attiva Radio-Fari o trova Dossier per sbloccare nuove combo."
+
+msgid "INPUT_ACTION_MOVE_BACK"
+msgstr "Muovi Indietro"
+
+msgid "INPUT_ACTION_MOVE_FORWARD"
+msgstr "Muovi Avanti"
+
+msgid "INPUT_ACTION_MOVE_LEFT"
+msgstr "Muovi Sinistra"
+
+msgid "INPUT_ACTION_MOVE_RIGHT"
+msgstr "Muovi Destra"
+
+msgid "INPUT_ACTION_TRANSFORM"
+msgstr "Trasformazione"
+
+msgid "SETTINGS_PRESET_KBM_SHORT"
+msgstr "Tastiera + Mouse"
+
+msgid "SETTINGS_PRESET_KB_ONLY_SHORT"
+msgstr "Solo Tastiera"
+
+msgid "SETTINGS_REMAP_BADGE_SWAPPED"
+msgstr "SCAMBIATO"
+
+msgid "SETTINGS_REMAP_BADGE_UPDATED"
+msgstr "AGGIORNATO"
+
+msgid "SETTINGS_REMAP_COL_ACTION"
+msgstr "AZIONE"
+
+msgid "SETTINGS_REMAP_COL_CONTROLLER"
+msgstr "CONTROLLER"
+
+msgid "SETTINGS_REMAP_COL_PC"
+msgstr "TASTIERA / MOUSE"
+
+msgid "SETTINGS_REMAP_LISTENING_FMT"
+msgstr "ⓘ  In ascolto per %s (%s) — premi il nuovo input (ESC o Cerchio/B annulla)."
+
+msgid "SETTINGS_REMAP_PRESET_UPDATED_FMT"
+msgstr "✓  Preset PC aggiornato (%s). I comandi Controller personalizzati sono stati preservati."
+
+msgid "SETTINGS_REMAP_RESET_ALL_DONE"
+msgstr "✓  Tutti i comandi (PC e Controller) e la deadzone sono stati ripristinati."
+
+msgid "SETTINGS_REMAP_RESET_CONTROLLER_DONE"
+msgstr "✓  Comandi Controller ripristinati ai predefiniti."
+
+msgid "SETTINGS_REMAP_RESET_PC_DONE"
+msgstr "✓  Comandi Tastiera / Mouse ripristinati al preset attivo."
+
+msgid "SETTINGS_REMAP_SCOPE_CONTROLLER"
+msgstr "Controller"
+
+msgid "SETTINGS_REMAP_SCOPE_PC"
+msgstr "Tastiera / Mouse"
+
+msgid "SETTINGS_REMAP_SWAPPED_FMT"
+msgstr "⇄  Scambio automatico: %s e %s hanno scambiato %s e %s."
+
+msgid "SETTINGS_REMAP_UPDATED_FMT"
+msgstr "✓  %s (%s) aggiornato a %s."
+
+msgid "SETTINGS_RESET_ALL"
+msgstr "Ripristina Tutto"
+
+msgid "SETTINGS_RESET_CONTROLLER"
+msgstr "Ripristina Controller"
+
+msgid "SETTINGS_RESET_PC"
+msgstr "Ripristina PC"
