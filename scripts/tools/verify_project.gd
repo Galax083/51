@@ -2939,6 +2939,57 @@ func _ready() -> void:
 		InputManager.apply_custom_bindings(prev_custom_2p)
 	GameState.pending_match = prev_pending_2p
 
+	# ── VFX Pool combat bursts, debris shadow-off & swap-remove regression check ──
+	var debris_host := Node3D.new()
+	add_child(debris_host)
+	VfxFactory.spawn_debris_chunks(debris_host, Vector3.ZERO, Color("#8a5d32"), 6, 0.0, 2.0, 0.3)
+	var debris_meshes := 0
+	var debris_shadows_off := true
+	for rb_ch in debris_host.get_children():
+		for sub_ch in rb_ch.get_children():
+			if sub_ch is MeshInstance3D:
+				debris_meshes += 1
+				if (sub_ch as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					debris_shadows_off = false
+	debris_host.free()
+	_check(debris_meshes == 6 and debris_shadows_off, "VfxFactory.spawn_debris_chunks: 6/6 MeshInstance3D con SHADOW_CASTING_SETTING_OFF")
+
+	var vfx_t_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var vfx_m := vfx_t_ps.instantiate()
+	add_child(vfx_m)
+	var vfx_pool_chk := vfx_m.find_child("VfxPool", true, false) as VfxPool
+	var vfx_pf := vfx_m.find_child("PlayerFighter", true, false) as FighterActor
+	var vfx_ef := vfx_m.find_child("EnemyFighter", true, false) as FighterActor
+	var pool_nodes_before: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
+	var match_nodes_before: int = vfx_m.get_child_count()
+	var pool_sizes_ok: bool = (
+		vfx_pool_chk != null
+		and int(VfxPool.POOL_SIZES.get("sparks", 0)) >= 16
+		and vfx_pool_chk._rings.size() == VfxPool.RING_COUNT
+		and vfx_pool_chk._flashes.size() == VfxPool.FLASH_COUNT
+		and vfx_pool_chk._muzzle_spheres.size() == VfxPool.MUZZLE_SPHERE_COUNT
+	)
+	for hit_i in range(24):
+		vfx_m._spawn_burst(vfx_ef.global_position + Vector3(0, 1.1, 0), Color("#ff182e"), 14)
+		vfx_m._spawn_ring_vfx(vfx_ef.global_position + Vector3(0, 0.2, 0), Color("#ff8a24"), 2.8)
+		vfx_pool_chk.spawn_muzzle_flash(vfx_m._vfx_list, vfx_pf.global_position + Vector3(0, 1.1, 0), Color("#5ce1ff"))
+		vfx_m._process(0.15)
+	for settle_i in range(8):
+		vfx_m._process(0.15)
+	var pool_nodes_after: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
+	var match_nodes_after: int = vfx_m.get_child_count()
+	var steady_bounded_ok: bool = (
+		pool_sizes_ok
+		and pool_nodes_before > 0
+		and pool_nodes_after == pool_nodes_before
+		and match_nodes_after == match_nodes_before
+		and vfx_m._vfx_list.is_empty()
+	)
+	_check(steady_bounded_ok, "VfxPool steady-state combat bursts: pool=%d->%d match=%d->%d active_vfx=%d" % [
+		pool_nodes_before, pool_nodes_after, match_nodes_before, match_nodes_after, vfx_m._vfx_list.size()
+	])
+	vfx_m.free()
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)

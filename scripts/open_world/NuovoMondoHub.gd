@@ -19,6 +19,7 @@ var _active_interactable: Dictionary = {}
 var _beacon_beams: Dictionary = {}
 var _projectiles: Array[Dictionary] = []
 var _vfx_list: Array[Dictionary] = []
+var _vfx_pool: VfxPool = null
 var _flicker_lights: Array[Dictionary] = []
 
 var _mokujin_rig: Node3D
@@ -75,6 +76,11 @@ func _ready() -> void:
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	GameState.combo_points_changed.connect(_on_combo_points_changed)
+	_vfx_pool = VfxPool.new()
+	_vfx_pool.name = "VfxPool"
+	add_child(_vfx_pool)
+	_vfx_pool.initialize_pools()
+	_vfx_pool.prewarm_shaders()
 
 	_build_world()
 	_spawn_actors()
@@ -618,7 +624,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 				var col = rhit.get("collider")
 				if col is RigidBody3D and col.has_method("take_damage"):
 					col.call_deferred("take_damage", dmg * 1.4, fwd * 220.0 + Vector3(0, 30.0, 0))
-		VfxFactory.spawn_muzzle_flash(self, _vfx_list, origin, beam_col)
+		_spawn_muzzle_flash(origin, beam_col)
 		VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, beam_col, 0.16, 0.30)
 		_spawn_spark_burst(end_pos, beam_col, 14)
 		# Colpisce Mokujin-X e prop fisici lungo il corridoio del raggio
@@ -646,7 +652,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 	elif vfx_kind == "seal_implosion":
 		var sc := _player.global_position + fwd * 2.8
 		sc.y = TerrainBuilder.get_height_at(sc.x, sc.z) + 0.04
-		VfxFactory.spawn_occult_seal(self, _vfx_list, sc, Color("#b466ff"), 2.8)
+		VfxFactory.spawn_occult_seal(self, _vfx_list, sc, Color("#b466ff"), 2.8, _vfx_pool)
 		_spawn_spark_burst(sc + Vector3(0, 0.8, 0), Color("#4da8ff"), 12)
 		if sc.distance_squared_to(_mokujin_pos) < 3.8 * 3.8:
 			_hit_mokujin(char_id, dmg)
@@ -683,7 +689,10 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		_resolve_melee_world_hit(origin, fwd, reach, dmg, char_id)
 
 func _spawn_muzzle_flash(pos: Vector3, col: Color) -> void:
-	VfxFactory.spawn_muzzle_flash(self, _vfx_list, pos, col)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_muzzle_flash(_vfx_list, pos, col)
+	else:
+		VfxFactory.spawn_muzzle_flash(self, _vfx_list, pos, col)
 
 func _spawn_energy_bolt(pos: Vector3, dir: Vector3, col: Color, speed: float, dmg: float, with_light: bool = true) -> void:
 	var bolt := VfxFactory.spawn_bolt_node(self, pos, dir, col, with_light)
@@ -693,10 +702,17 @@ func _spawn_energy_bolt(pos: Vector3, dir: Vector3, col: Color, speed: float, dm
 	})
 
 func _spawn_ring_vfx(pos: Vector3, col: Color, target_scale: float) -> void:
-	VfxFactory.spawn_ring(self, _vfx_list, pos, col, target_scale, 0.38, 4.4)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_ring(_vfx_list, pos, col, target_scale, 0.38, 4.4)
+	else:
+		VfxFactory.spawn_ring(self, _vfx_list, pos, col, target_scale, 0.38, 4.4)
 
 func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 8) -> void:
-	VfxFactory.spawn_spark_burst(self, _vfx_list, pos, col, count, 0.42, false, true)
+	var eff_count := maxi(3, count / 2) if GameState.reduce_flash_enabled else count
+	if _vfx_pool != null:
+		_vfx_pool.emit_particles("sparks", pos, col, eff_count)
+	else:
+		VfxFactory.spawn_spark_burst(self, _vfx_list, pos, col, eff_count, 0.42, false, true)
 
 func _resolve_melee_world_hit(origin: Vector3, forward: Vector3, reach: float, dmg: float, char_id: String) -> void:
 	if origin.distance_squared_to(_mokujin_pos + Vector3(0, 1.0, 0)) < (reach + 1.1) * (reach + 1.1):
@@ -1314,6 +1330,14 @@ func _process(delta: float) -> void:
 		var v: Dictionary = _vfx_list[i]
 		var kind := str(v.get("kind", "spark"))
 		var n: Node = v["node"]
+		var is_pooled := bool(v.get("pooled", false))
+		if is_pooled and (not is_instance_valid(n) or int(n.get_meta("pool_gen", -1)) != int(v.get("pool_gen", -2))):
+			var stale_last := _vfx_list.size() - 1
+			if i != stale_last:
+				_vfx_list[i] = _vfx_list[stale_last]
+			_vfx_list.pop_back()
+			continue
+		var expired := false
 		if kind == "spark":
 			v["life"] = float(v["life"]) - delta
 			var vel: Vector3 = v["vel"]
@@ -1321,49 +1345,48 @@ func _process(delta: float) -> void:
 			v["vel"] = vel
 			if is_instance_valid(n):
 				(n as Node3D).position += vel * delta
-			if float(v["life"]) <= 0.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = float(v["life"]) <= 0.0
 		elif kind == "flash":
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				(n as OmniLight3D).light_energy = lerpf(8.5, 0.0, prog)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			if is_instance_valid(n) and n is OmniLight3D:
+				var base_e := float(v.get("base_energy", 8.5 * (0.22 if GameState.reduce_flash_enabled else 1.0)))
+				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
+			expired = prog >= 1.0
 		elif kind == "beam":
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var br := float(v.get("base_r", 0.14)) * lerpf(1.0, 0.08, prog)
 				(n as Node3D).scale = Vector3(br, float(v.get("base_len", 1.0)), br)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
 		elif kind == "pillar":
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var sy := sin(prog * PI) * float(v.get("target", 1.35))
 				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
 		else:
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var s := lerpf(0.32, float(v["target"]), prog)
 				(n as Node3D).scale = Vector3(s, s, s)
-			if prog >= 1.0:
+			expired = prog >= 1.0
+		if expired:
+			if is_pooled:
 				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+					if _vfx_pool != null:
+						_vfx_pool.release_node(n)
+					elif n is Node3D:
+						(n as Node3D).visible = false
+			elif is_instance_valid(n):
+				n.queue_free()
+			var last_idx := _vfx_list.size() - 1
+			if i != last_idx:
+				_vfx_list[i] = _vfx_list[last_idx]
+			_vfx_list.pop_back()
 
 	_interact_timer -= delta
 	var do_scan := _interact_timer <= 0.0
