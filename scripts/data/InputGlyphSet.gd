@@ -9,4 +9,4 @@ extends Resource
 @export var glyphs: Dictionary = {}
 
 func get_glyph(token: String) -> String:
-	return str(glyphs.get(token, "[" + token + "]"))
+	return TranslationServer.translate(str(glyphs.get(token, "[" + token + "]")))

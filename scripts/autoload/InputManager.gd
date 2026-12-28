@@ -27,16 +27,16 @@ const STICK_DEADZONE := 0.25
 const MOUSE_FLICKER_PX := 4.0
 
 const REMAPPABLE_ACTIONS: Array[Dictionary] = [
-	{"action": "attack_light", "label": "Attacco Leggero", "aliases": ["atk_1", "ability"], "tokens": ["LIGHT", "ATK1"]},
-	{"action": "attack_heavy", "label": "Attacco Pesante", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
-	{"action": "substitution", "label": "Sostituzione / A3", "aliases": ["atk_3"], "tokens": ["SUBSTITUTION", "ATK3"]},
-	{"action": "special_move", "label": "Speciale / Jankie Link", "aliases": ["atk_4", "jankie_link"], "tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]},
-	{"action": "jump", "label": "Salto", "aliases": [], "tokens": ["JUMP"]},
-	{"action": "dash_step", "label": "Dash", "aliases": [], "tokens": ["DASH"]},
-	{"action": "block", "label": "Parata", "aliases": [], "tokens": ["BLOCK"]},
-	{"action": "grab_move", "label": "Presa", "aliases": [], "tokens": ["GRAB"]},
-	{"action": "movelist", "label": "Lista Mosse", "aliases": [], "tokens": ["MOVELIST"]},
-	{"action": "pause", "label": "Pausa / Indietro", "aliases": [], "tokens": ["PAUSE"]},
+	{"action": "attack_light", "label": "INPUT_ACTION_ATTACK_LIGHT", "aliases": ["atk_1", "ability"], "tokens": ["LIGHT", "ATK1"]},
+	{"action": "attack_heavy", "label": "INPUT_ACTION_ATTACK_HEAVY", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
+	{"action": "substitution", "label": "INPUT_ACTION_SUBSTITUTION", "aliases": ["atk_3"], "tokens": ["SUBSTITUTION", "ATK3"]},
+	{"action": "special_move", "label": "INPUT_ACTION_SPECIAL_MOVE", "aliases": ["atk_4", "jankie_link"], "tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]},
+	{"action": "jump", "label": "INPUT_ACTION_JUMP", "aliases": [], "tokens": ["JUMP"]},
+	{"action": "dash_step", "label": "INPUT_ACTION_DASH", "aliases": [], "tokens": ["DASH"]},
+	{"action": "block", "label": "INPUT_ACTION_BLOCK", "aliases": [], "tokens": ["BLOCK"]},
+	{"action": "grab_move", "label": "INPUT_ACTION_GRAB", "aliases": [], "tokens": ["GRAB"]},
+	{"action": "movelist", "label": "INPUT_ACTION_MOVELIST", "aliases": [], "tokens": ["MOVELIST"]},
+	{"action": "pause", "label": "INPUT_ACTION_PAUSE", "aliases": [], "tokens": ["PAUSE"]},
 ]
 
 var current_device: String = DEVICE_KBM
@@ -69,26 +69,26 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"ATK4": "[E / M5]",
 	"SUBSTITUTION": "[F / M4]",
 	"JANKIE_LINK": "[E / M5]",
-	"JUMP": "[Spazio]",
+	"JUMP": "INPUT_KEY_SPACE",
 	"INTERACT": "[E]",
 	"GRAB": "[G / LMB+RMB]",
 	"SPECIAL": "[E / M5]",
 	"SUPER": "[E / M5 / RAGE 100%]",
 	"BLOCK": "[Q]",
-	"DASH": "[Shift SX]",
+	"DASH": "INPUT_KEY_SHIFT_L",
 	"TRANSFORM": "[R]",
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
 	"SWITCH_NEXT": "[Q]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "[Alt SX / MMB + Mouse]",
-	"CAM_ROT": "[Alt SX / MMB + Mouse]",
+	"CAM_HOLD": "INPUT_KEY_CAM_KBM",
+	"CAM_ROT": "INPUT_KEY_CAM_KBM",
 	"MOVE": "[WASD]",
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
-	"HOLD": "(Tieni)",
-	"DEVICE_LABEL": "TASTIERA / MOUSE",
+	"HOLD": "INPUT_KEY_HOLD",
+	"DEVICE_LABEL": "INPUT_DEVICE_KBM",
 }
 
 const GLYPHS_KBM_KB_ONLY: Dictionary = {
@@ -100,26 +100,26 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"ATK4": "[U]",
 	"SUBSTITUTION": "[L]",
 	"JANKIE_LINK": "[U]",
-	"JUMP": "[Spazio]",
+	"JUMP": "INPUT_KEY_SPACE",
 	"INTERACT": "[E]",
 	"GRAB": "[G / J+K]",
 	"SPECIAL": "[U]",
 	"SUPER": "[U / L+U / RAGE 100%]",
 	"BLOCK": "[I]",
-	"DASH": "[Shift SX]",
+	"DASH": "INPUT_KEY_SHIFT_L",
 	"TRANSFORM": "[R]",
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
 	"SWITCH_NEXT": "[Q]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "[Alt SX / MMB + Mouse]",
-	"CAM_ROT": "[Alt SX / MMB + Mouse]",
+	"CAM_HOLD": "INPUT_KEY_CAM_KBM",
+	"CAM_ROT": "INPUT_KEY_CAM_KBM",
 	"MOVE": "[WASD]",
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
-	"HOLD": "(Tieni)",
-	"DEVICE_LABEL": "SOLO TASTIERA",
+	"HOLD": "INPUT_KEY_HOLD",
+	"DEVICE_LABEL": "INPUT_DEVICE_KBM_ONLY",
 }
 
 const GLYPHS_SHARED_KB_P1: Dictionary = {
@@ -131,26 +131,26 @@ const GLYPHS_SHARED_KB_P1: Dictionary = {
 	"ATK4": "[E]",
 	"SUBSTITUTION": "[R]",
 	"JANKIE_LINK": "[E]",
-	"JUMP": "[Spazio]",
+	"JUMP": "INPUT_KEY_SPACE",
 	"INTERACT": "[E]",
 	"GRAB": "[C]",
 	"SPECIAL": "[E]",
 	"SUPER": "[E / RAGE 100%]",
 	"BLOCK": "[Q]",
-	"DASH": "[Shift SX]",
+	"DASH": "INPUT_KEY_SHIFT_L",
 	"TRANSFORM": "[X]",
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
 	"SWITCH_NEXT": "[Q]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "[Alt SX]",
-	"CAM_ROT": "[Alt SX]",
+	"CAM_HOLD": "INPUT_KEY_ALT_L",
+	"CAM_ROT": "INPUT_KEY_ALT_L",
 	"MOVE": "[WASD]",
 	"FWD": "[W]",
 	"BACK": "[S]",
-	"HOLD": "(Tieni)",
-	"DEVICE_LABEL": "TASTIERA P1 (WASD)",
+	"HOLD": "INPUT_KEY_HOLD",
+	"DEVICE_LABEL": "INPUT_DEVICE_KB_P1",
 }
 
 const GLYPHS_SHARED_KB_P2: Dictionary = {
@@ -162,7 +162,7 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 	"ATK4": "[L / KP3]",
 	"SUBSTITUTION": "[O / KP4]",
 	"JANKIE_LINK": "[L / KP3]",
-	"JUMP": "[Invio]",
+	"JUMP": "INPUT_KEY_ENTER",
 	"INTERACT": "[I]",
 	"GRAB": "[I / KP6]",
 	"SPECIAL": "[L / KP3]",
@@ -175,13 +175,13 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 	"PAUSE": "[Esc]",
 	"SWITCH_NEXT": "[U]",
 	"AUTO_CAM": "[T]",
-	"CAM_HOLD": "[Alt SX]",
-	"CAM_ROT": "[Alt SX]",
-	"MOVE": "[Frecce]",
+	"CAM_HOLD": "INPUT_KEY_ALT_L",
+	"CAM_ROT": "INPUT_KEY_ALT_L",
+	"MOVE": "INPUT_KEY_ARROWS",
 	"FWD": "[↑]",
 	"BACK": "[↓]",
-	"HOLD": "(Tieni)",
-	"DEVICE_LABEL": "TASTIERA P2 (FRECCE)",
+	"HOLD": "INPUT_KEY_HOLD",
+	"DEVICE_LABEL": "INPUT_DEVICE_KB_P2",
 }
 
 const GLYPHS: Dictionary = {
@@ -207,12 +207,12 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[Options]",
 		"SWITCH_NEXT": "[R1]",
 		"AUTO_CAM": "[R3]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
-		"HOLD": "(Tieni)",
+		"HOLD": "INPUT_KEY_HOLD",
 		"DEVICE_LABEL": "PLAYSTATION",
 	},
 	"xbox": {
@@ -237,12 +237,12 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[Menu]",
 		"SWITCH_NEXT": "[RB]",
 		"AUTO_CAM": "[RS]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
-		"HOLD": "(Tieni)",
+		"HOLD": "INPUT_KEY_HOLD",
 		"DEVICE_LABEL": "XBOX",
 	},
 	"switch": {
@@ -267,12 +267,12 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[+]",
 		"SWITCH_NEXT": "[R]",
 		"AUTO_CAM": "[R-Stick]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
-		"HOLD": "(Tieni)",
+		"HOLD": "INPUT_KEY_HOLD",
 		"DEVICE_LABEL": "NINTENDO SWITCH",
 	},
 	"gamepad": {
@@ -297,12 +297,12 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[Start]",
 		"SWITCH_NEXT": "[RB]",
 		"AUTO_CAM": "[RS]",
-		"CAM_HOLD": "[Stick Dx]",
-		"CAM_ROT": "[Stick Dx]",
-		"MOVE": "[Stick Sx]",
-		"FWD": "[Avanti]",
-		"BACK": "[Indietro]",
-		"HOLD": "(Tieni)",
+		"CAM_HOLD": "INPUT_KEY_STICK_R",
+		"CAM_ROT": "INPUT_KEY_STICK_R",
+		"MOVE": "INPUT_KEY_STICK_L",
+		"FWD": "INPUT_KEY_FWD_PAD",
+		"BACK": "INPUT_KEY_BACK_PAD",
+		"HOLD": "INPUT_KEY_HOLD",
 		"DEVICE_LABEL": "GAMEPAD",
 	},
 }
@@ -698,12 +698,12 @@ func _format_pc_event_label(event: InputEvent) -> String:
 		var ke := event as InputEventKey
 		var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
 		match code:
-			KEY_SPACE: return "[Spazio]"
-			KEY_SHIFT: return "[Shift SX]"
+			KEY_SPACE: return tr("INPUT_KEY_SPACE")
+			KEY_SHIFT: return tr("INPUT_KEY_SHIFT_L")
 			KEY_TAB: return "[Tab]"
 			KEY_ESCAPE: return "[Esc]"
-			KEY_ALT: return "[Alt SX]"
-			KEY_ENTER: return "[Invio]"
+			KEY_ALT: return tr("INPUT_KEY_ALT_L")
+			KEY_ENTER: return tr("INPUT_KEY_ENTER")
 			_:
 				var s := OS.get_keycode_string(code)
 				return "[%s]" % (s if not s.is_empty() else str(int(code)))
@@ -839,11 +839,14 @@ func _get_glyph_table() -> Dictionary:
 		return merged
 	return base_tbl
 
+func get_action_label(entry: Dictionary) -> String:
+	return tr(str(entry.get("label", "")))
+
 func get_device_label() -> String:
-	return str(_get_glyph_table().get("DEVICE_LABEL", "TASTIERA / MOUSE"))
+	return tr(str(_get_glyph_table().get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
 
 func glyph(token: String) -> String:
-	return str(_get_glyph_table().get(token, "[" + token + "]"))
+	return tr(str(_get_glyph_table().get(token, "[" + token + "]")))
 
 func format_tokens(template: String) -> String:
 	var out := template
@@ -851,7 +854,7 @@ func format_tokens(template: String) -> String:
 	for k in tbl.keys():
 		var placeholder := "{" + str(k) + "}"
 		if placeholder in out:
-			out = out.replace(placeholder, str(tbl[k]))
+			out = out.replace(placeholder, tr(str(tbl[k])))
 	return out
 
 func format_steps(steps: Array) -> String:
@@ -861,10 +864,10 @@ func format_steps(steps: Array) -> String:
 	return " → ".join(parts)
 
 func get_hud_quick_bar() -> String:
-	return format_tokens("{MOVELIST} Lista Mosse   {HELP} Comandi   {PAUSE} Pausa")
+	return format_tokens(tr("HUD_QUICK_BAR"))
 
 func get_compact_device_hint() -> String:
-	return "INPUT: %s" % get_device_label()
+	return tr("HUD_INPUT_HINT") % get_device_label()
 
 
 func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
@@ -909,7 +912,7 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 
 
 func get_device_label_for_channel(ch: PlayerInputChannel) -> String:
-	return str(get_glyph_table_for_channel(ch).get("DEVICE_LABEL", "TASTIERA / MOUSE"))
+	return tr(str(get_glyph_table_for_channel(ch).get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
 
 
 func format_tokens_for_channel(template: String, ch: PlayerInputChannel) -> String:
@@ -918,5 +921,5 @@ func format_tokens_for_channel(template: String, ch: PlayerInputChannel) -> Stri
 	for k in tbl.keys():
 		var placeholder := "{" + str(k) + "}"
 		if placeholder in out:
-			out = out.replace(placeholder, str(tbl[k]))
+			out = out.replace(placeholder, tr(str(tbl[k])))
 	return out

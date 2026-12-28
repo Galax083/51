@@ -50,9 +50,9 @@ const ROSTER_SLOTS: Array[Dictionary] = [
 ]
 
 const TAB_LABELS: Array[String] = [
-	"Fascicolo & Lore",
-	"Statistiche & Dinamiche",
-	"Lista 15 Mosse",
+	"UI_DOSSIER_TAB_LORE",
+	"UI_DOSSIER_TAB_STATS",
+	"UI_DOSSIER_TAB_MOVES",
 ]
 
 var _overlay_mode: bool = false
@@ -247,7 +247,7 @@ func select_fighter(fighter_id: String) -> void:
 			_preview_badge_lbl.text = "SLOT %s // CLASSIFIED" % str(slot_info.get("num", "??"))
 			_preview_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 		if _preview_status_lbl != null:
-			_preview_status_lbl.text = "ACCESSO NEGATO // FILE SIGILLATO"
+			_preview_status_lbl.text = tr("UI_DOSSIER_ACCESS_DENIED")
 			_preview_status_lbl.visible = true
 	else:
 		var ch_info: Dictionary = GameDatabase.get_character(target_id)
@@ -400,7 +400,7 @@ func _build_ui() -> void:
 
 	var title_lbl := Label.new()
 	title_lbl.name = "HeaderTitle"
-	title_lbl.text = "TOP SECRET BUNKER FILE — ARCHIVIO FIGHTER"
+	title_lbl.text = tr("UI_DOSSIER_HEADER_TITLE")
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.style_outlined_label(title_lbl, 19, UiThemeFactory.COL_CYAN, 4)
@@ -419,7 +419,7 @@ func _build_ui() -> void:
 
 	_trials_total_lbl = Label.new()
 	_trials_total_lbl.name = "TrialsTotalLabel"
-	_trials_total_lbl.text = "PROVE COMBO: 0 / 105"
+	_trials_total_lbl.text = tr("UI_DOSSIER_TRIALS_HEADER") % [0, ACTIVE_FIGHTER_COUNT * MOVES_PER_FIGHTER]
 	_trials_total_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_trials_total_lbl)
 	_trials_total_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT.lightened(0.25))
@@ -427,7 +427,7 @@ func _build_ui() -> void:
 
 	_close_btn = Button.new()
 	_close_btn.name = "CloseDossierBtn"
-	_close_btn.text = "CHIUDI [ESC]"
+	_close_btn.text = tr("UI_COMMON_CLOSE_ESC")
 	_close_btn.focus_mode = Control.FOCUS_ALL
 	_close_btn.custom_minimum_size = Vector2(128, 34)
 	_close_btn.pressed.connect(close_dossier)
@@ -458,7 +458,7 @@ func _build_ui() -> void:
 	left_panel.add_child(left_vbox)
 
 	var left_hdr := Label.new()
-	left_hdr.text = "FASCICOLI [07 ATTIVI / 09 CLASSIFIED]"
+	left_hdr.text = tr("UI_DOSSIER_FILES_HDR")
 	left_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(left_hdr)
 	left_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
@@ -628,7 +628,7 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	# Stato centrale se classified
 	_preview_status_lbl = Label.new()
 	_preview_status_lbl.name = "PreviewClassifiedLabel"
-	_preview_status_lbl.text = "ACCESSO NEGATO // FILE SIGILLATO"
+	_preview_status_lbl.text = tr("UI_DOSSIER_ACCESS_DENIED")
 	_preview_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_preview_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_preview_status_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -711,7 +711,7 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 	for i: int in range(TAB_LABELS.size()):
 		var btn := Button.new()
 		btn.name = "DossierTab_%d" % i
-		btn.text = TAB_LABELS[i]
+		btn.text = tr(TAB_LABELS[i])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -752,7 +752,7 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 
 	_launch_drill_btn = Button.new()
 	_launch_drill_btn.name = "LaunchComboDrillBtn"
-	_launch_drill_btn.text = "Prova questa Combo in Allenamento"
+	_launch_drill_btn.text = tr("UI_DOSSIER_LAUNCH_DRILL")
 	_launch_drill_btn.focus_mode = Control.FOCUS_ALL
 	_launch_drill_btn.custom_minimum_size = Vector2(260, 36)
 	_launch_drill_btn.add_theme_stylebox_override(
@@ -857,13 +857,13 @@ func _build_classified_panel(parent: VBoxContainer) -> void:
 	panel.add_child(vb)
 
 	var title := Label.new()
-	title.text = "CLASSIFIED // ACCESSO NEGATO"
+	title.text = tr("UI_DOSSIER_CLASSIFIED_TITLE")
 	UiThemeFactory.style_outlined_label(title, 20, UiThemeFactory.COL_DANGER, 4)
 	vb.add_child(title)
 
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.text = "Fascicolo %s (%s) sigillato dall'archivio centrale ShadowSlug. Livello di autorizzazione insufficiente in questa build." % [
+	desc.text = tr("UI_DOSSIER_CLASSIFIED_DESC") % [
 		str(slot_info.get("num", "??")),
 		str(slot_info.get("uid", "REDACTED")),
 	]
@@ -889,10 +889,10 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 	info_grid.add_theme_constant_override("v_separation", 6)
 	parent.add_child(info_grid)
 
-	info_grid.add_child(_make_kv_tile("NOME FIGHTER", name_str, _current_accent))
-	info_grid.add_child(_make_kv_tile("UID ARCHIVIO", uid_str, UiThemeFactory.COL_CYAN))
-	info_grid.add_child(_make_kv_tile("RUOLO", role_str, UiThemeFactory.COL_DOSSIER))
-	info_grid.add_child(_make_kv_tile("ARCHETIPO", arch_str, UiThemeFactory.COL_WARN))
+	info_grid.add_child(_make_kv_tile(tr("UI_DOSSIER_FIGHTER_NAME"), name_str, _current_accent))
+	info_grid.add_child(_make_kv_tile(tr("UI_DOSSIER_ARCHIVE_UID"), uid_str, UiThemeFactory.COL_CYAN))
+	info_grid.add_child(_make_kv_tile(tr("UI_DOSSIER_ROLE"), role_str, UiThemeFactory.COL_DOSSIER))
+	info_grid.add_child(_make_kv_tile(tr("UI_DOSSIER_ARCHETYPE"), arch_str, UiThemeFactory.COL_WARN))
 
 	var bio_panel := PanelContainer.new()
 	bio_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -906,14 +906,14 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 	bio_panel.add_child(bio_vb)
 
 	var bio_hdr := Label.new()
-	bio_hdr.text = "DOSSIER & NOTE INVESTIGATIVE"
+	bio_hdr.text = tr("UI_DOSSIER_NOTES_HDR")
 	bio_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(bio_hdr)
 	bio_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	bio_vb.add_child(bio_hdr)
 
 	var bio_lbl := Label.new()
-	bio_lbl.text = bio_str + (("\nNota tattica: %s" % note_str) if not note_str.is_empty() else "")
+	bio_lbl.text = bio_str + ((tr("UI_DOSSIER_TACTICAL_NOTE") % note_str) if not note_str.is_empty() else "")
 	bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_label(bio_lbl)
 	bio_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
@@ -923,7 +923,7 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 	var styles_raw: Variant = ch_info.get("fighting_styles", [])
 	if styles_raw is Array and not (styles_raw as Array).is_empty():
 		var styles_hdr := Label.new()
-		styles_hdr.text = "STILI DI COMBATTIMENTO"
+		styles_hdr.text = tr("UI_DOSSIER_STYLES_HDR")
 		styles_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UiThemeFactory.apply_caption(styles_hdr)
 		styles_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
@@ -979,30 +979,30 @@ func _build_tab_stats(parent: VBoxContainer) -> void:
 	parent.add_child(res_grid)
 
 	res_grid.add_child(_make_kv_tile(
-		"RISORSE COMBATTIMENTO",
+		tr("UI_DOSSIER_COMBAT_RES"),
 		"%d HP / %d SP / %d JP" % [max_hp, max_sp, max_jp],
 		UiThemeFactory.COL_ACCENT
 	))
 	res_grid.add_child(_make_kv_tile(
-		"STATO PROVE COMBO",
-		"%d / %d COMPLETATE" % [trials_done, MOVES_PER_FIGHTER],
+		tr("UI_DOSSIER_TRIALS_STATUS"),
+		tr("UI_DOSSIER_TRIALS_DONE") % [trials_done, MOVES_PER_FIGHTER],
 		UiThemeFactory.COL_CYAN
 	))
 	res_grid.add_child(_make_kv_tile(
-		"MOSSA FIRMA",
-		_normalize_style_text(str(ch_info.get("signature_move", "N/D"))),
+		tr("UI_DOSSIER_SIG_MOVE"),
+		_normalize_style_text(str(ch_info.get("signature_move", tr("UI_COMMON_NA")))),
 		UiThemeFactory.COL_WARN
 	))
 
 	var forms_raw: Variant = ch_info.get("alternate_forms", [])
-	var forms_text: String = "Nessuna forma alternativa"
+	var forms_text: String = tr("UI_DOSSIER_NO_ALT_FORMS")
 	if forms_raw is Array and not (forms_raw as Array).is_empty():
 		var f_names: PackedStringArray = PackedStringArray()
 		for fm_v: Variant in (forms_raw as Array):
 			if fm_v is Dictionary:
 				f_names.append(_normalize_style_text(str((fm_v as Dictionary).get("name", ""))))
 		forms_text = ", ".join(f_names)
-	res_grid.add_child(_make_kv_tile("FORME ALTERNATIVE", forms_text, UiThemeFactory.COL_DOSSIER))
+	res_grid.add_child(_make_kv_tile(tr("UI_DOSSIER_ALT_FORMS"), forms_text, UiThemeFactory.COL_DOSSIER))
 
 
 func _build_tab_moves(parent: VBoxContainer) -> void:
@@ -1242,9 +1242,9 @@ func _refresh_move_row_highlights() -> void:
 
 	if _selected_move_lbl != null:
 		if _selected_move_index >= 0 and _selected_move_index < _move_names.size():
-			_selected_move_lbl.text = "Selezionata: #%02d %s" % [_selected_move_index + 1, _move_names[_selected_move_index]]
+			_selected_move_lbl.text = tr("UI_DOSSIER_SELECTED_MOVE") % [_selected_move_index + 1, _move_names[_selected_move_index]]
 		else:
-			_selected_move_lbl.text = "Nessuna mossa selezionata"
+			_selected_move_lbl.text = tr("UI_DOSSIER_NO_MOVE_SELECTED")
 
 	if _launch_drill_btn != null:
 		_launch_drill_btn.disabled = (_current_slot_is_classified or _move_row_buttons.is_empty())
@@ -1256,7 +1256,7 @@ func _refresh_total_trials_header() -> void:
 	var done: int = 0
 	if has_node("/root/GameState"):
 		done = GameState.get_total_trials_completed_count()
-	_trials_total_lbl.text = "PROVE COMBO: %d / %d" % [done, ACTIVE_FIGHTER_COUNT * MOVES_PER_FIGHTER]
+	_trials_total_lbl.text = tr("UI_DOSSIER_TRIALS_HEADER") % [done, ACTIVE_FIGHTER_COUNT * MOVES_PER_FIGHTER]
 
 
 func _normalize_style_text(raw: String) -> String:

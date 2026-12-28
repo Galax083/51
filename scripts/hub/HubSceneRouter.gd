@@ -17,7 +17,7 @@ const SCENE_TITLES: Dictionary = {
 	"res://scenes/open_world/nuovo_mondo.tscn": "01 ~NUOVO MONDO~",
 	"res://scenes/story/bunker_prologue.tscn": "02 STORY MODE — WINTER PROTOCOL",
 	"res://scenes/dossier/TopSecretBunkerFile.tscn": "TOP SECRET BUNKER FILE",
-	"res://scenes/title/title_screen.tscn": "TERMINALE CENTRALE",
+	"res://scenes/title/title_screen.tscn": "UI_ROUTER_SCENE_TITLE_TERMINAL",
 }
 
 var last_hub_portal_id: String = ""
@@ -71,6 +71,17 @@ func _on_settings_changed() -> void:
 		_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	if _error_card != null and is_instance_valid(_error_card):
 		_error_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	if not _is_transitioning and not _error_visible:
+		if _title_lbl != null and is_instance_valid(_title_lbl):
+			_title_lbl.text = tr("UI_ROUTER_CONNECTING")
+		if _status_lbl != null and is_instance_valid(_status_lbl):
+			_status_lbl.text = tr("UI_ROUTER_LOADING_INIT")
+	if _error_title_lbl != null and is_instance_valid(_error_title_lbl) and not _error_visible:
+		_error_title_lbl.text = tr("UI_ROUTER_ERR_TITLE")
+	if _error_retry_btn != null and is_instance_valid(_error_retry_btn):
+		_error_retry_btn.text = tr("UI_ROUTER_ERR_RETRY")
+	if _error_hub_btn != null and is_instance_valid(_error_hub_btn):
+		_error_hub_btn.text = tr("UI_ROUTER_ERR_HUB")
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_transition_ui() -> void:
@@ -116,7 +127,7 @@ func _build_transition_ui() -> void:
 	_card.add_child(vb)
 
 	_title_lbl = Label.new()
-	_title_lbl.text = "CONNESSIONE TERMINALE..."
+	_title_lbl.text = tr("UI_ROUTER_CONNECTING")
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_subheading(_title_lbl)
@@ -131,7 +142,7 @@ func _build_transition_ui() -> void:
 	vb.add_child(_progress_bar)
 
 	_status_lbl = Label.new()
-	_status_lbl.text = "Caricamento risorse... 0%"
+	_status_lbl.text = tr("UI_ROUTER_LOADING_INIT")
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_label(_status_lbl)
@@ -150,7 +161,7 @@ func _build_transition_ui() -> void:
 	_error_card.add_child(evb)
 
 	_error_title_lbl = Label.new()
-	_error_title_lbl.text = "ERRORE CARICAMENTO SETTORE"
+	_error_title_lbl.text = tr("UI_ROUTER_ERR_TITLE")
 	_error_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_error_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_font_size(_error_title_lbl, 17)
@@ -171,25 +182,25 @@ func _build_transition_ui() -> void:
 	_error_retry_btn = Button.new()
 	_error_retry_btn.name = "RouterErrorRetryBtn"
 	_error_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_error_retry_btn.text = "RIPROVA"
+	_error_retry_btn.text = tr("UI_ROUTER_ERR_RETRY")
 	_error_retry_btn.pressed.connect(_on_error_retry_pressed)
 	erow.add_child(_error_retry_btn)
 
 	_error_hub_btn = Button.new()
 	_error_hub_btn.name = "RouterErrorHubBtn"
 	_error_hub_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_error_hub_btn.text = "TORNA AL BUNKER HUB"
+	_error_hub_btn.text = tr("UI_ROUTER_ERR_HUB")
 	_error_hub_btn.pressed.connect(_on_error_return_hub_pressed)
 	erow.add_child(_error_hub_btn)
 
 func resolve_destination_title(scene_path: String, destination_title: String = "") -> String:
 	var explicit: String = destination_title.strip_edges()
 	if not explicit.is_empty():
-		return explicit.to_upper()
+		return tr(explicit).to_upper()
 	if SCENE_TITLES.has(scene_path):
-		return str(SCENE_TITLES[scene_path])
+		return tr(str(SCENE_TITLES[scene_path]))
 	var fallback: String = scene_path.get_file().get_basename().replace("_", " ").strip_edges().to_upper()
-	return fallback if not fallback.is_empty() else "SETTORE BUNKER"
+	return fallback if not fallback.is_empty() else tr("UI_ROUTER_SECTOR_FALLBACK")
 
 func set_last_portal(portal_id: String) -> void:
 	last_hub_portal_id = portal_id
@@ -274,9 +285,9 @@ func go_to_scene_async(scene_path: String, show_progress: bool = true, from_port
 	if _progress_bar != null:
 		_progress_bar.value = 0.0
 	if _status_lbl != null:
-		_status_lbl.text = "Inizializzazione streaming... 0%"
+		_status_lbl.text = tr("UI_ROUTER_STREAMING_INIT")
 	if _title_lbl != null:
-		_title_lbl.text = ("CARICAMENTO %s..." % _loading_title) if show_progress else ("CONNESSIONE A %s..." % _loading_title)
+		_title_lbl.text = (tr("UI_ROUTER_LOADING_DEST") % _loading_title) if show_progress else (tr("UI_ROUTER_CONNECTING_DEST") % _loading_title)
 
 	_run_fade_in()
 	set_process(true)
@@ -305,7 +316,7 @@ func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 	if _fade_tween != null and is_instance_valid(_fade_tween):
 		_fade_tween.kill()
 
-	var detail: String = reason if not reason.is_empty() else "Risorsa scena non caricabile."
+	var detail: String = reason if not reason.is_empty() else tr("UI_ROUTER_ERR_UNLOADABLE")
 	if _layer != null:
 		_layer.visible = true
 	if _bg_rect != null:
@@ -315,9 +326,9 @@ func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 	if _card != null:
 		_card.visible = false
 	if _error_title_lbl != null:
-		_error_title_lbl.text = "ERRORE CARICAMENTO // %s" % _failed_title
+		_error_title_lbl.text = tr("UI_ROUTER_ERR_TITLE_DEST") % _failed_title
 	if _error_msg_lbl != null:
-		_error_msg_lbl.text = "Impossibile completare la transizione verso:\n%s\n%s" % [failed_path, detail]
+		_error_msg_lbl.text = tr("UI_ROUTER_ERR_MSG") % [failed_path, detail]
 	if _error_card != null:
 		_error_card.visible = true
 
@@ -337,7 +348,7 @@ func _on_error_retry_pressed() -> void:
 		return
 	var err: Error = go_to_scene_async(retry_path, retry_progress, "", retry_title)
 	if err != OK:
-		_handle_load_failure(retry_path, "Nuovo tentativo fallito (codice errore %d)." % int(err))
+		_handle_load_failure(retry_path, tr("UI_ROUTER_ERR_RETRY_FAILED") % int(err))
 
 func _on_error_return_hub_pressed() -> void:
 	_hide_error_panel()
@@ -402,7 +413,7 @@ func _process(_delta: float) -> void:
 				if _progress_bar != null:
 					_progress_bar.value = pct * 100.0
 				if _status_lbl != null:
-					_status_lbl.text = "Caricamento risorse 3D... %d%%" % int(roundf(pct * 100.0))
+					_status_lbl.text = tr("UI_ROUTER_LOADING_3D") % int(roundf(pct * 100.0))
 		ResourceLoader.THREAD_LOAD_LOADED:
 			var done_path: String = _loading_path
 			_loading_active = false
@@ -415,10 +426,10 @@ func _process(_delta: float) -> void:
 				printerr("[HubSceneRouter] Risorsa scena non valida: ", done_path)
 				if has_node("/root/RuntimeRecoveryOverlay") and has_node("/root/EventBus"):
 					_cancel_transition_ui()
-					transition_failed.emit(done_path, "Risorsa scena non valida o corrotta.")
+					transition_failed.emit(done_path, tr("UI_ROUTER_ERR_INVALID_SCENE"))
 					_emit_scene_load_failure(done_path, "invalid_scene", _show_progress, last_hub_portal_id)
 				else:
-					_handle_load_failure(done_path, "Risorsa scena non valida o corrotta.")
+					_handle_load_failure(done_path, tr("UI_ROUTER_ERR_INVALID_SCENE"))
 				return
 			if has_node("/root/GameState"):
 				get_node("/root/GameState").call("flush_progress_if_dirty")
@@ -432,7 +443,7 @@ func _process(_delta: float) -> void:
 			printerr("[HubSceneRouter] Errore caricamento asincrono: ", failed_path)
 			if has_node("/root/RuntimeRecoveryOverlay") and has_node("/root/EventBus"):
 				_cancel_transition_ui()
-				transition_failed.emit(failed_path, "Caricamento asincrono interrotto (stato %d)." % int(status))
+				transition_failed.emit(failed_path, tr("UI_ROUTER_ERR_ASYNC_ABORTED") % int(status))
 				_emit_scene_load_failure(failed_path, "load_failed", failed_show_progress, last_hub_portal_id)
 			else:
-				_handle_load_failure(failed_path, "Caricamento asincrono interrotto (stato %d)." % int(status))
+				_handle_load_failure(failed_path, tr("UI_ROUTER_ERR_ASYNC_ABORTED") % int(status))

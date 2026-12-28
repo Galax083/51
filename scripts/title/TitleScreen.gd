@@ -18,17 +18,22 @@ const FIGHTER_CARDS := {
 	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
 }
 
+const LOCALE_OPTIONS: Array[Dictionary] = [
+	{"id": "it", "label": "Italiano"},
+	{"id": "en", "label": "English"},
+]
+
 const PRESET_OPTIONS: Array[Dictionary] = [
-	{"id": "low", "label": "Basso"},
-	{"id": "medium", "label": "Medio"},
-	{"id": "high", "label": "Alto"},
-	{"id": "ultra", "label": "Ultra"},
+	{"id": "low", "label": "UI_SETTINGS_PRESET_LOW"},
+	{"id": "medium", "label": "UI_SETTINGS_PRESET_MEDIUM"},
+	{"id": "high", "label": "UI_SETTINGS_PRESET_HIGH"},
+	{"id": "ultra", "label": "UI_SETTINGS_PRESET_ULTRA"},
 ]
 
 const WINDOW_MODE_OPTIONS: Array[Dictionary] = [
-	{"id": "windowed", "label": "Finestra"},
-	{"id": "borderless", "label": "Senza bordi"},
-	{"id": "fullscreen", "label": "Schermo intero"},
+	{"id": "windowed", "label": "UI_SETTINGS_WINDOW_WINDOWED"},
+	{"id": "borderless", "label": "UI_SETTINGS_WINDOW_BORDERLESS"},
+	{"id": "fullscreen", "label": "UI_SETTINGS_WINDOW_FULLSCREEN"},
 ]
 
 const SCALING_MODE_OPTIONS: Array[Dictionary] = [
@@ -104,7 +109,7 @@ func _get_card_texture(card_key: String) -> Texture2D:
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	RenderPipeline2026.configure_viewport(get_viewport())
-	SteamManager.set_rich_presence("Nel Terminale Slug Bunker (Beta v1.5)")
+	SteamManager.set_rich_presence(tr("STEAM_RP_TITLE_TERMINAL"))
 	if GameState.autoplay_title_music and not GameState.music_muted:
 		AudioManager.play_music("slug_lofi")
 	if not GameState.settings_changed.is_connected(_on_settings_changed):
@@ -156,7 +161,7 @@ func _poll_async_loading() -> void:
 			if _loading_bar:
 				_loading_bar.value = pct * 100.0
 			if _loading_lbl:
-				_loading_lbl.text = "Caricamento risorse arena... %d%%" % int(roundf(pct * 100.0))
+				_loading_lbl.text = tr("UI_TITLE_LOADING_PROGRESS") % int(roundf(pct * 100.0))
 		ResourceLoader.THREAD_LOAD_LOADED:
 			var done_path := _loading_path
 			_loading_active = false
@@ -207,7 +212,7 @@ func request_async_scene_load(scene_path: String) -> Error:
 	if _loading_bar:
 		_loading_bar.value = 0.0
 	if _loading_lbl:
-		_loading_lbl.text = "Preparazione arena... 0%"
+		_loading_lbl.text = tr("UI_TITLE_LOADING_PREP")
 	if _loading_layer:
 		_loading_layer.visible = true
 		_loading_focus_scope.open(_loading_layer, _loading_cancel_btn, _loading_cancel_btn, [_ui_root, _modal_layer])
@@ -344,7 +349,7 @@ func _build_ui() -> void:
 	arcade_row.alignment = BoxContainer.ALIGNMENT_END
 	arcade_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(arcade_row)
-	arcade_row.add_child(UiThemeFactory.make_status_pill("TORNEO ALPHA 0.6 // 7 SLOT", UiThemeFactory.COL_ACCENT))
+	arcade_row.add_child(UiThemeFactory.make_status_pill(tr("UI_TITLE_STATUS_PILL"), UiThemeFactory.COL_ACCENT))
 
 	var mute_row := HBoxContainer.new()
 	mute_row.alignment = BoxContainer.ALIGNMENT_END
@@ -354,7 +359,7 @@ func _build_ui() -> void:
 	_music_mute_btn.name = "BtnTitleMusicMute"
 	_music_mute_btn.focus_mode = Control.FOCUS_ALL
 	_music_mute_btn.custom_minimum_size = Vector2(260, 36)
-	_music_mute_btn.tooltip_text = "Silenzia o riattiva la musica di sottofondo (Scorciatoia: M)"
+	_music_mute_btn.tooltip_text = tr("UI_TITLE_MUSIC_TOOLTIP")
 	_music_mute_btn.pressed.connect(_toggle_title_music_mute)
 	mute_row.add_child(_music_mute_btn)
 
@@ -371,52 +376,52 @@ func _build_ui() -> void:
 	var items := [
 		{
 			"name": "BtnTournament",
-			"label": "•  Antico torneo Shadow Slug  [1v1 BETA]",
+			"label": tr("UI_TITLE_BTN_TOURNAMENT"),
 			"cb": Callable(self, "_open_tournament_modal").bind("roster"),
 			"style": "accent",
 		},
 		{
 			"name": "BtnSettings",
-			"label": "•  Impostazioni",
+			"label": tr("UI_TITLE_BTN_SETTINGS"),
 			"cb": Callable(self, "_open_settings_modal").bind("video"),
 			"style": "normal",
 		},
 		{
 			"name": "BtnAlbum",
-			"label": "•  Album, trofei & Jukebox",
+			"label": tr("UI_TITLE_BTN_ALBUM"),
 			"cb": Callable(self, "_open_album_modal").bind("dossiers"),
 			"style": "normal",
 		},
 		{
 			"name": "BtnLockedNuovoMondo",
-			"label": "🔒  01 ~Nuovo Mondo~  [BLOCCATO IN BETA]",
+			"label": tr("UI_TITLE_BTN_LOCKED_WORLD"),
 			"cb": Callable(self, "_open_beta_locked_modal").bind(
 				"01 ~Nuovo Mondo~",
-				"L'hub open-world 3D non è incluso nel perimetro pubblico della Alpha 0.6. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
+				tr("UI_TITLE_LOCKED_WORLD_DESC")
 			),
 			"style": "locked",
 		},
 		{
 			"name": "BtnLockedStory",
-			"label": "🔒  02 Story Mode  [BLOCCATO IN BETA]",
+			"label": tr("UI_TITLE_BTN_LOCKED_STORY"),
 			"cb": Callable(self, "_open_beta_locked_modal").bind(
 				"02 Story Mode",
-				"Il prologo FILE #00 nel Bunker Slug è sigillato in questa Beta pubblica dedicata al bilanciamento del torneo 1v1."
+				tr("UI_TITLE_LOCKED_STORY_DESC")
 			),
 			"style": "locked",
 		},
 		{
 			"name": "BtnLockedMinigame",
-			"label": "🔒  Minigame online  [BLOCCATO IN BETA]",
+			"label": tr("UI_TITLE_BTN_LOCKED_MINIGAME"),
 			"cb": Callable(self, "_open_beta_locked_modal").bind(
-				"Minigame online",
-				"Modalità party multiplayer P2P (Demolition Derby, Nuclear Motocross, Riot Survival) prevista nelle milestone post-Beta."
+				tr("UI_TITLE_LOCKED_MINIGAME_TITLE"),
+				tr("UI_TITLE_LOCKED_MINIGAME_DESC")
 			),
 			"style": "locked",
 		},
 		{
 			"name": "BtnLockedRoom",
-			"label": "🔒  [Stanza Chiusa]  [BLOCCATO IN BETA]",
+			"label": tr("UI_TITLE_BTN_LOCKED_ROOM"),
 			"cb": Callable(self, "_open_locked_room_modal"),
 			"style": "danger",
 		},
@@ -470,7 +475,7 @@ func _build_ui() -> void:
 	steam_lbl.offset_top = -32
 	steam_lbl.offset_right = 680
 	steam_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	steam_lbl.text = "STEAM: %s  •  MENU: 2D CONTROL  •  ROSTER: 7 SLOT BETA" % ("CONNESSO" if SteamManager.is_online() else "MODALITÀ LOCALE")
+	steam_lbl.text = tr("UI_TITLE_STEAM_STATUS") % (tr("UI_TITLE_STEAM_ONLINE") if SteamManager.is_online() else tr("UI_TITLE_STEAM_LOCAL"))
 	UiThemeFactory.apply_caption(steam_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	steam_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	layout.add_child(steam_lbl)
@@ -524,7 +529,7 @@ func _build_ui() -> void:
 	m_header.add_child(_modal_title)
 
 	_modal_close_btn = Button.new()
-	_modal_close_btn.text = "CHIUDI [ESC]"
+	_modal_close_btn.text = tr("UI_COMMON_CLOSE_ESC")
 	_modal_close_btn.pressed.connect(_close_modal)
 	m_header.add_child(_modal_close_btn)
 
@@ -566,7 +571,7 @@ func _build_loading_overlay() -> void:
 	card.add_child(vb)
 
 	var head := Label.new()
-	head.text = "CARICAMENTO ARENA SHADOWSLUG..."
+	head.text = tr("UI_TITLE_LOADING_HEADER")
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_heading(head)
@@ -581,13 +586,13 @@ func _build_loading_overlay() -> void:
 	vb.add_child(_loading_bar)
 
 	_loading_lbl = Label.new()
-	_loading_lbl.text = "Preparazione arena... 0%"
+	_loading_lbl.text = tr("UI_TITLE_LOADING_PREP")
 	_loading_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loading_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	vb.add_child(_loading_lbl)
 
 	_loading_cancel_btn = Button.new()
-	_loading_cancel_btn.text = "ANNULLA"
+	_loading_cancel_btn.text = tr("UI_COMMON_CANCEL")
 	_loading_cancel_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_loading_cancel_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_beep")
@@ -675,11 +680,11 @@ func _update_music_mute_button() -> void:
 	var playing: bool = AudioManager.is_music_playing()
 	var muted: bool = AudioManager.is_music_muted()
 	if muted or not playing:
-		_music_mute_btn.text = "🔇  MUSICA: MUTO [M]  •  RIATTIVA" if muted else "🔇  MUSICA: FERMA [M]  •  AVVIA"
+		_music_mute_btn.text = tr("UI_TITLE_MUSIC_MUTED") if muted else tr("UI_TITLE_MUSIC_STOPPED")
 		_music_mute_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_WARN, Color(0.16, 0.12, 0.04, 0.88), 1))
 		_music_mute_btn.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	else:
-		_music_mute_btn.text = "🔊  MUSICA: ON [M]  •  SILENZIA"
+		_music_mute_btn.text = tr("UI_TITLE_MUSIC_ON")
 		_music_mute_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.18, 0.12, 0.88), 1))
 		_music_mute_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_music_mute_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 10))
@@ -762,8 +767,8 @@ func _start_training_room() -> void:
 
 func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
 	_clear_modal_body()
-	_show_modal(title_text + " — BLOCCATO IN BETA")
-	var tag := UiThemeFactory.make_status_pill("PERIMETRO ALPHA 0.6", UiThemeFactory.COL_CYAN)
+	_show_modal(title_text + tr("UI_TITLE_LOCKED_SUFFIX"))
+	var tag := UiThemeFactory.make_status_pill(tr("UI_TITLE_BETA_SCOPE"), UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(tag)
 	var lbl := Label.new()
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -773,18 +778,18 @@ func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
 func _open_locked_room_modal() -> void:
 	AudioManager.play_sfx("glitch")
 	_clear_modal_body()
-	_show_modal("[STANZA CHIUSA] — ACCESSO NEGATO")
+	_show_modal(tr("UI_TITLE_LOCKED_ROOM_TITLE"))
 	var warn := Label.new()
 	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
-	warn.text = "ERRORE 0x00RED: \"...I gufi non sono ciò che sembrano. Il nastro gira al contrario...\"\n\n[Stanza Chiusa] è sigillata nella Beta v1.6."
+	warn.text = tr("UI_TITLE_LOCKED_ROOM_BODY")
 	_modal_body.add_child(warn)
 
 func _open_id_me_modal() -> void:
 	_clear_modal_body()
-	_show_modal("• Id|me  —  SCHEDA AGENTE FBI")
+	_show_modal(tr("UI_TITLE_IDME_TITLE"))
 
-	var status_pill: Control = UiThemeFactory.make_status_pill("MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO", UiThemeFactory.COL_CYAN)
+	var status_pill: Control = UiThemeFactory.make_status_pill(tr("UI_COMMON_LOCAL_CLOUD_PILL"), UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(status_pill)
 
 	var row := HBoxContainer.new()
@@ -792,7 +797,7 @@ func _open_id_me_modal() -> void:
 	_modal_body.add_child(row)
 
 	var tag_lbl := Label.new()
-	tag_lbl.text = "TAG AGENTE:"
+	tag_lbl.text = tr("UI_TITLE_IDME_AGENT_TAG")
 	row.add_child(tag_lbl)
 
 	var edit := LineEdit.new()
@@ -801,7 +806,7 @@ func _open_id_me_modal() -> void:
 	row.add_child(edit)
 
 	var save_btn := Button.new()
-	save_btn.text = "SALVA"
+	save_btn.text = tr("UI_COMMON_SAVE")
 	save_btn.pressed.connect(func() -> void:
 		GameState.set_agent_tag(edit.text)
 		AudioManager.play_sfx("ui_select")
@@ -809,7 +814,7 @@ func _open_id_me_modal() -> void:
 	row.add_child(save_btn)
 
 	var computed_rank: String = GameState.compute_investigator_rank()
-	var uid_text: String = GameState.slug_uid if not GameState.slug_uid.is_empty() else "NON ASSEGNATO"
+	var uid_text: String = GameState.slug_uid if not GameState.slug_uid.is_empty() else tr("UI_TITLE_IDME_UNASSIGNED")
 	var avatar_info: Dictionary = GameState.get_avatar_info()
 	var avatar_text: String = "%s %s" % [str(avatar_info.get("glyph", "[FBI]")), str(avatar_info.get("label", GameState.agent_avatar))]
 	var hub_char: Dictionary = GameDatabase.get_character(GameState.hub_fighter_id)
@@ -817,7 +822,7 @@ func _open_id_me_modal() -> void:
 
 	var stats := Label.new()
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats.text = "SLUG UID: %s\nAVATAR: %s  |  FIGHTER HUB: %s\nRANK: %s\nKARMA: %s (%d)\nSCONTRI: %d / %d\nMAX COMBO: %d  |  PUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\nSCONTRI TORNEO VINTI: %d\nJANKIE LINK: %d  |  SOSTITUZIONI L1: %d\nBUNKER FILE: %d / 7\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s\nSTATO: MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO" % [
+	stats.text = tr("UI_TITLE_IDME_STATS") % [
 		uid_text,
 		avatar_text,
 		hub_fighter_text,
@@ -838,7 +843,7 @@ func _open_id_me_modal() -> void:
 		GameDatabase.DOSSIERS.size(),
 		GameState.trophies_unlocked.size(),
 		GameDatabase.TROPHIES.size(),
-		"SÌ" if GameState.prologue_completed else "NO",
+		tr("UI_COMMON_YES") if GameState.prologue_completed else tr("UI_COMMON_NO"),
 	]
 	_modal_body.add_child(stats)
 
@@ -854,15 +859,16 @@ func _add_settings_row(label_text: String) -> HBoxContainer:
 	var lbl := Label.new()
 	lbl.text = label_text
 	lbl.custom_minimum_size = Vector2(260, 0)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(lbl)
 	return row
 
 func _refresh_settings_tab_styles() -> void:
 	for tab_def: Dictionary in [
-		{"id": "video", "label": "Video"},
-		{"id": "audio", "label": "Audio"},
-		{"id": "controls", "label": "Controlli"},
-		{"id": "accessibility", "label": "Accessibilità"},
+		{"id": "video", "label": tr("UI_SETTINGS_TAB_VIDEO")},
+		{"id": "audio", "label": tr("UI_SETTINGS_TAB_AUDIO")},
+		{"id": "controls", "label": tr("UI_SETTINGS_TAB_CONTROLS")},
+		{"id": "accessibility", "label": tr("UI_SETTINGS_TAB_ACCESSIBILITY")},
 	]:
 		var tid: String = str(tab_def["id"])
 		var b: Button = _modal_tab_buttons.get(tid, null) as Button
@@ -914,10 +920,10 @@ func _open_settings_modal(active_tab: String = "video") -> void:
 	_modal_body.add_child(tabs)
 
 	for t: Dictionary in [
-		{"id": "video", "label": "Video"},
-		{"id": "audio", "label": "Audio"},
-		{"id": "controls", "label": "Controlli"},
-		{"id": "accessibility", "label": "Accessibilità"},
+		{"id": "video", "label": tr("UI_SETTINGS_TAB_VIDEO")},
+		{"id": "audio", "label": tr("UI_SETTINGS_TAB_AUDIO")},
+		{"id": "controls", "label": tr("UI_SETTINGS_TAB_CONTROLS")},
+		{"id": "accessibility", "label": tr("UI_SETTINGS_TAB_ACCESSIBILITY")},
 	]:
 		var tid: String = str(t["id"])
 		var b := Button.new()
@@ -937,16 +943,36 @@ func _open_settings_modal(active_tab: String = "video") -> void:
 
 	_refresh_settings_tab(active_tab)
 	var initial_tab_btn: Control = _modal_tab_buttons.get(_active_settings_tab, null) as Control
-	_show_modal("IMPOSTAZIONI — VIDEO, AUDIO, CONTROLLI & ACCESSIBILITÀ", false, initial_tab_btn)
+	_show_modal(tr("UI_SETTINGS_MODAL_TITLE"), false, initial_tab_btn)
 
 func _build_settings_video_tab() -> void:
-	var preset_row := _add_settings_row("Preset Grafico")
+	var lang_row := _add_settings_row(tr("UI_SETTINGS_LANGUAGE"))
+	var lang_opt := OptionButton.new()
+	lang_opt.name = "LanguageOption"
+	lang_opt.custom_minimum_size = Vector2(240, 32)
+	var lang_sel := 0
+	for i in range(LOCALE_OPTIONS.size()):
+		lang_opt.add_item(str(LOCALE_OPTIONS[i]["label"]), i)
+		if str(LOCALE_OPTIONS[i]["id"]) == GameState.locale:
+			lang_sel = i
+	lang_opt.selected = lang_sel
+	lang_opt.item_selected.connect(func(idx: int):
+		var chosen_locale: String = str(LOCALE_OPTIONS[idx]["id"])
+		if chosen_locale != GameState.locale:
+			GameState.set_setting("locale", chosen_locale)
+			AudioManager.play_sfx("ui_select")
+			if get_tree() != null and get_tree().current_scene != null:
+				get_tree().call_deferred("reload_current_scene")
+	)
+	lang_row.add_child(lang_opt)
+
+	var preset_row := _add_settings_row(tr("UI_SETTINGS_PRESET"))
 	var preset_opt := OptionButton.new()
 	preset_opt.name = "VideoPresetOption"
 	preset_opt.custom_minimum_size = Vector2(240, 32)
 	var p_sel := 2
 	for i in range(PRESET_OPTIONS.size()):
-		preset_opt.add_item(str(PRESET_OPTIONS[i]["label"]), i)
+		preset_opt.add_item(tr(str(PRESET_OPTIONS[i]["label"])), i)
 		if str(PRESET_OPTIONS[i]["id"]) == GameState.graphics_preset:
 			p_sel = i
 	preset_opt.selected = p_sel
@@ -957,7 +983,7 @@ func _build_settings_video_tab() -> void:
 	)
 	preset_row.add_child(preset_opt)
 
-	var res_row := _add_settings_row("Risoluzione Schermo")
+	var res_row := _add_settings_row(tr("UI_SETTINGS_RESOLUTION"))
 	var res_opt := OptionButton.new()
 	res_opt.custom_minimum_size = Vector2(240, 32)
 	for i in range(GameState.VIDEO_RESOLUTIONS.size()):
@@ -970,12 +996,12 @@ func _build_settings_video_tab() -> void:
 	)
 	res_row.add_child(res_opt)
 
-	var wm_row := _add_settings_row("Modalità Finestra")
+	var wm_row := _add_settings_row(tr("UI_SETTINGS_WINDOW_MODE"))
 	var wm_opt := OptionButton.new()
 	wm_opt.custom_minimum_size = Vector2(240, 32)
 	var wm_sel := 0
 	for i in range(WINDOW_MODE_OPTIONS.size()):
-		wm_opt.add_item(str(WINDOW_MODE_OPTIONS[i]["label"]), i)
+		wm_opt.add_item(tr(str(WINDOW_MODE_OPTIONS[i]["label"])), i)
 		if str(WINDOW_MODE_OPTIONS[i]["id"]) == GameState.window_mode:
 			wm_sel = i
 	wm_opt.selected = wm_sel
@@ -985,7 +1011,7 @@ func _build_settings_video_tab() -> void:
 	)
 	wm_row.add_child(wm_opt)
 
-	var sc_row := _add_settings_row("Upscaling 3D")
+	var sc_row := _add_settings_row(tr("UI_SETTINGS_UPSCALING"))
 	var sc_opt := OptionButton.new()
 	sc_opt.custom_minimum_size = Vector2(240, 32)
 	var sc_sel := 2
@@ -1000,7 +1026,7 @@ func _build_settings_video_tab() -> void:
 	)
 	sc_row.add_child(sc_opt)
 
-	var scale_row := _add_settings_row("Scala Risoluzione 3D")
+	var scale_row := _add_settings_row(tr("UI_SETTINGS_SCALE_3D"))
 	var scale_sl := HSlider.new()
 	scale_sl.min_value = 0.50
 	scale_sl.max_value = 1.00
@@ -1017,13 +1043,13 @@ func _build_settings_video_tab() -> void:
 	scale_row.add_child(scale_sl)
 	scale_row.add_child(scale_val)
 
-	var fps_row := _add_settings_row("Limite FPS")
+	var fps_row := _add_settings_row(tr("UI_SETTINGS_FPS_CAP"))
 	var fps_opt := OptionButton.new()
 	fps_opt.custom_minimum_size = Vector2(240, 32)
 	var fps_sel := 0
 	for i in range(GameState.FPS_CAP_OPTIONS.size()):
 		var cap: int = int(GameState.FPS_CAP_OPTIONS[i])
-		fps_opt.add_item("Illimitato" if cap == 0 else ("%d FPS" % cap), i)
+		fps_opt.add_item(tr("UI_SETTINGS_FPS_UNLIMITED") if cap == 0 else ("%d FPS" % cap), i)
 		if cap == GameState.fps_cap:
 			fps_sel = i
 	fps_opt.selected = fps_sel
@@ -1034,13 +1060,13 @@ func _build_settings_video_tab() -> void:
 	fps_row.add_child(fps_opt)
 
 	var toggles := [
-		{"key": "vsync_enabled", "label": "VSync (Sincronizzazione verticale)", "val": GameState.vsync_enabled},
-		{"key": "auto_camera", "label": "Auto-Cam Fluida (Attiva di default)", "val": GameState.auto_camera},
-		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati", "val": GameState.outline_enabled},
-		{"key": "gore_enabled", "label": "Gore / Fatality Splatter", "val": GameState.gore_enabled},
-		{"key": "bloom_enabled", "label": "HDR Glow / Bloom (Forward+)", "val": GameState.bloom_enabled},
-		{"key": "ssao_enabled", "label": "SSAO (Occlusione Ambientale)", "val": GameState.ssao_enabled},
-		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica", "val": GameState.volumetric_fog_enabled},
+		{"key": "vsync_enabled", "label": tr("UI_SETTINGS_VSYNC"), "val": GameState.vsync_enabled},
+		{"key": "auto_camera", "label": tr("UI_SETTINGS_AUTO_CAM"), "val": GameState.auto_camera},
+		{"key": "outline_enabled", "label": tr("UI_SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
+		{"key": "gore_enabled", "label": tr("UI_SETTINGS_GORE"), "val": GameState.gore_enabled},
+		{"key": "bloom_enabled", "label": tr("UI_SETTINGS_BLOOM"), "val": GameState.bloom_enabled},
+		{"key": "ssao_enabled", "label": tr("UI_SETTINGS_SSAO"), "val": GameState.ssao_enabled},
+		{"key": "volumetric_fog_enabled", "label": tr("UI_SETTINGS_VOL_FOG"), "val": GameState.volumetric_fog_enabled},
 	]
 	for t in toggles:
 		var chk := CheckButton.new()
@@ -1055,12 +1081,12 @@ func _build_settings_video_tab() -> void:
 
 func _build_settings_audio_tab() -> void:
 	var sliders := [
-		{"key": "master_volume", "label": "Master — Volume Generale", "val": GameState.master_volume},
-		{"key": "music_volume", "label": "Music — Musica / Jukebox", "val": GameState.music_volume},
-		{"key": "voice_volume", "label": "Voice — Annunciatore / Voci", "val": GameState.voice_volume},
-		{"key": "sfx_volume", "label": "SFX — Effetti Combattimento", "val": GameState.sfx_volume},
-		{"key": "ambience_volume", "label": "Ambience — Ambiente", "val": GameState.ambience_volume},
-		{"key": "ui_volume", "label": "UI — Interfaccia", "val": GameState.ui_volume},
+		{"key": "master_volume", "label": tr("UI_SETTINGS_VOL_MASTER"), "val": GameState.master_volume},
+		{"key": "music_volume", "label": tr("UI_SETTINGS_VOL_MUSIC"), "val": GameState.music_volume},
+		{"key": "voice_volume", "label": tr("UI_SETTINGS_VOL_VOICE"), "val": GameState.voice_volume},
+		{"key": "sfx_volume", "label": tr("UI_SETTINGS_VOL_SFX"), "val": GameState.sfx_volume},
+		{"key": "ambience_volume", "label": tr("UI_SETTINGS_VOL_AMBIENCE"), "val": GameState.ambience_volume},
+		{"key": "ui_volume", "label": tr("UI_SETTINGS_VOL_UI"), "val": GameState.ui_volume},
 	]
 	for s in sliders:
 		var skey := str(s["key"])
@@ -1085,7 +1111,7 @@ func _build_settings_audio_tab() -> void:
 
 	var autoplay_chk := CheckButton.new()
 	autoplay_chk.name = "AutoplayTitleMusicCheck"
-	autoplay_chk.text = "Avvia musica automaticamente nella schermata iniziale"
+	autoplay_chk.text = tr("UI_SETTINGS_AUTOPLAY_MUSIC")
 	autoplay_chk.button_pressed = GameState.autoplay_title_music
 	autoplay_chk.toggled.connect(func(pressed: bool):
 		GameState.set_setting("autoplay_title_music", pressed)
@@ -1097,7 +1123,7 @@ func _build_settings_controls_tab() -> void:
 	var tab_root: VBoxContainer = _tab_content_root()
 	var preset_chk := CheckButton.new()
 	preset_chk.name = "ControlsPresetCheck"
-	preset_chk.text = "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
+	preset_chk.text = tr("UI_SETTINGS_KB_ONLY_PRESET")
 	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
 	preset_chk.toggled.connect(func(pressed: bool):
 		var preset_id := "keyboard_only" if pressed else "pc_primary"
@@ -1107,7 +1133,7 @@ func _build_settings_controls_tab() -> void:
 	)
 	tab_root.add_child(preset_chk)
 
-	var dz_row := _add_settings_row("Deadzone Stick Analogico")
+	var dz_row := _add_settings_row(tr("UI_SETTINGS_DEADZONE"))
 	var dz_sl := HSlider.new()
 	dz_sl.min_value = 0.10
 	dz_sl.max_value = 0.50
@@ -1125,7 +1151,7 @@ func _build_settings_controls_tab() -> void:
 	dz_row.add_child(dz_lbl)
 
 	var vib_chk := CheckButton.new()
-	vib_chk.text = "Vibrazione Controller (Gamepad Rumble)"
+	vib_chk.text = tr("UI_SETTINGS_VIBRATION")
 	vib_chk.button_pressed = GameState.vibration_enabled
 	vib_chk.toggled.connect(func(pressed: bool):
 		GameState.set_setting("vibration_enabled", pressed)
@@ -1139,7 +1165,7 @@ func _build_settings_controls_tab() -> void:
 	tab_root.add_child(sep)
 
 	var hint := Label.new()
-	hint.text = "RIMAPPATURA TASTI PC — Clicca un bottone e premi il nuovo tasto o click mouse (ESC annulla)."
+	hint.text = tr("UI_SETTINGS_REMAP_HINT")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	UiThemeFactory.apply_label(hint)
@@ -1147,12 +1173,12 @@ func _build_settings_controls_tab() -> void:
 
 	for entry in InputManager.REMAPPABLE_ACTIONS:
 		var action_id := str(entry["action"])
-		var row := _add_settings_row(str(entry["label"]))
+		var row := _add_settings_row(tr(str(entry["label"])))
 		var rbtn := Button.new()
 		rbtn.name = "RemapBtn_" + action_id
 		rbtn.custom_minimum_size = Vector2(240, 32)
 		if _awaiting_remap_action == action_id:
-			rbtn.text = "Premi un tasto o bottone..."
+			rbtn.text = tr("UI_SETTINGS_PRESS_KEY")
 			rbtn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.08, 0.24, 0.34, 0.85), 1))
 		else:
 			rbtn.text = InputManager.get_action_binding_label(action_id)
@@ -1165,7 +1191,7 @@ func _build_settings_controls_tab() -> void:
 
 	var reset_btn := Button.new()
 	reset_btn.name = "ResetPredefinitiBtn"
-	reset_btn.text = "Ripristina Predefiniti"
+	reset_btn.text = tr("UI_SETTINGS_RESET_DEFAULTS")
 	reset_btn.custom_minimum_size = Vector2(240, 36)
 	reset_btn.pressed.connect(func():
 		InputManager.reset_bindings_to_default()
@@ -1176,7 +1202,7 @@ func _build_settings_controls_tab() -> void:
 
 func _build_settings_accessibility_tab() -> void:
 	var tab_root: VBoxContainer = _tab_content_root()
-	var shake_row := _add_settings_row("Intensità Screen-Shake")
+	var shake_row := _add_settings_row(tr("UI_SETTINGS_SCREEN_SHAKE"))
 	var shake_sl := HSlider.new()
 	shake_sl.min_value = 0.0
 	shake_sl.max_value = 1.0
@@ -1194,7 +1220,7 @@ func _build_settings_accessibility_tab() -> void:
 	shake_row.add_child(shake_lbl)
 
 	var flash_chk := CheckButton.new()
-	flash_chk.text = "Riduci Flash e Lampi Visivi (fotosensibilità)"
+	flash_chk.text = tr("UI_SETTINGS_REDUCE_FLASH")
 	flash_chk.button_pressed = GameState.reduce_flash_enabled
 	flash_chk.toggled.connect(func(pressed: bool):
 		GameState.set_setting("reduce_flash_enabled", pressed)
@@ -1204,7 +1230,7 @@ func _build_settings_accessibility_tab() -> void:
 
 	var hc_chk := CheckButton.new()
 	hc_chk.name = "HighContrastChk"
-	hc_chk.text = "Modalità Alto Contrasto (WCAG AAA — superfici opache, zero blur, bordi netti)"
+	hc_chk.text = tr("UI_SETTINGS_HIGH_CONTRAST")
 	hc_chk.button_pressed = GameState.high_contrast_enabled
 	hc_chk.toggled.connect(func(pressed: bool):
 		GameState.set_setting("high_contrast_enabled", pressed)
@@ -1212,7 +1238,7 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(hc_chk)
 
-	var text_scale_row: HBoxContainer = _add_settings_row("Scala Testo Interfaccia (100% - 200%)")
+	var text_scale_row: HBoxContainer = _add_settings_row(tr("UI_SETTINGS_UI_TEXT_SCALE"))
 	var text_scale_sl: HSlider = HSlider.new()
 	text_scale_sl.name = "UiTextScaleSlider"
 	text_scale_sl.min_value = GameState.UI_TEXT_SCALE_MIN
@@ -1233,7 +1259,7 @@ func _build_settings_accessibility_tab() -> void:
 
 	var captions_chk := CheckButton.new()
 	captions_chk.name = "CaptionsEnabledChk"
-	captions_chk.text = "Sottotitoli (Closed Captions — Annunciatore e Monitor Video)"
+	captions_chk.text = tr("UI_SETTINGS_CAPTIONS")
 	captions_chk.button_pressed = GameState.captions_enabled
 	captions_chk.toggled.connect(func(pressed: bool):
 		GameState.set_setting("captions_enabled", pressed)
@@ -1243,7 +1269,7 @@ func _build_settings_accessibility_tab() -> void:
 
 	var sfx_captions_chk := CheckButton.new()
 	sfx_captions_chk.name = "SfxCaptionsEnabledChk"
-	sfx_captions_chk.text = "Indicatori Sonori SFX e Ambiente (con direzione 3D)"
+	sfx_captions_chk.text = tr("UI_SETTINGS_SFX_CAPTIONS")
 	sfx_captions_chk.button_pressed = GameState.sfx_captions_enabled
 	sfx_captions_chk.toggled.connect(func(pressed: bool):
 		GameState.set_setting("sfx_captions_enabled", pressed)
@@ -1251,7 +1277,7 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(sfx_captions_chk)
 
-	var cap_scale_row: HBoxContainer = _add_settings_row("Scala Sottotitoli (75% - 200%)")
+	var cap_scale_row: HBoxContainer = _add_settings_row(tr("UI_SETTINGS_CAPTION_SCALE"))
 	var cap_scale_sl: HSlider = HSlider.new()
 	cap_scale_sl.name = "CaptionScaleSlider"
 	cap_scale_sl.min_value = GameState.CAPTION_SCALE_MIN
@@ -1273,15 +1299,15 @@ func _build_settings_accessibility_tab() -> void:
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	note.text = "Le opzioni di accessibilità regolano istantaneamente la scala testo (fino al 200%), riducono la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi, dimezzano le scintille e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
+	note.text = tr("UI_SETTINGS_ACCESSIBILITY_NOTE")
 	tab_root.add_child(note)
 
 func _refresh_album_tab_styles() -> void:
 	for tab_def: Dictionary in [
-		{"id": "dossiers", "label": "Dossier FBI"},
-		{"id": "trophies", "label": "Trofei / Steam"},
-		{"id": "jukebox", "label": "Jukebox Records"},
-		{"id": "arenas", "label": "Codex Arene"},
+		{"id": "dossiers", "label": tr("UI_ALBUM_TAB_DOSSIERS")},
+		{"id": "trophies", "label": tr("UI_ALBUM_TAB_TROPHIES")},
+		{"id": "jukebox", "label": tr("UI_ALBUM_TAB_JUKEBOX")},
+		{"id": "arenas", "label": tr("UI_ALBUM_TAB_ARENAS")},
 	]:
 		var tid: String = str(tab_def["id"])
 		var b: Button = _modal_tab_buttons.get(tid, null) as Button
@@ -1317,12 +1343,12 @@ func _refresh_album_tab(active_tab: String) -> void:
 				var vb := VBoxContainer.new()
 				card.add_child(vb)
 				var h := Label.new()
-				h.text = "%s — %s  [%s]" % [d["code"], d["title"], "RECUPERATO" if unlocked else "NON TROVATO"]
+				h.text = "%s — %s  [%s]" % [d["code"], d["title"], tr("UI_ALBUM_RECOVERED") if unlocked else tr("UI_ALBUM_NOT_FOUND")]
 				h.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if unlocked else UiThemeFactory.COL_MUTED)
 				vb.add_child(h)
 				var body_lbl := Label.new()
 				body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				body_lbl.text = "\n".join(d["body"]) if unlocked else ("Settore: %s — Disponibile nello Story Mode post-Beta." % d["sector"])
+				body_lbl.text = "\n".join(d["body"]) if unlocked else (tr("UI_ALBUM_SECTOR_LOCKED") % d["sector"])
 				vb.add_child(body_lbl)
 		"trophies":
 			for tr in GameDatabase.TROPHIES:
@@ -1353,13 +1379,13 @@ func _refresh_album_tab(active_tab: String) -> void:
 			status_lbl.name = "JukeboxStatusLabel"
 			status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			if is_playing and not cur_track.is_empty():
-				status_lbl.text = "STATO: IN RIPRODUZIONE  •  %s" % AudioManager.get_track_title(cur_track)
+				status_lbl.text = tr("UI_JUKEBOX_PLAYING") % AudioManager.get_track_title(cur_track)
 				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 			elif is_muted and not cur_track.is_empty():
-				status_lbl.text = "STATO: FERMO (MUTO)  •  %s" % AudioManager.get_track_title(cur_track)
+				status_lbl.text = tr("UI_JUKEBOX_MUTED") % AudioManager.get_track_title(cur_track)
 				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 			else:
-				status_lbl.text = "STATO: FERMO  •  Nessuna traccia attiva"
+				status_lbl.text = tr("UI_JUKEBOX_STOPPED")
 				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 			status_card.add_child(status_lbl)
 			for track in AudioManager.get_track_list():
@@ -1372,13 +1398,13 @@ func _refresh_album_tab(active_tab: String) -> void:
 				var l := Label.new()
 				l.name = "JukeboxTrackLabel_" + tr_id
 				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				l.text = "%s  (%s)%s" % [track["title"], track["bpm"], "  [IN RIPRODUZIONE]" if is_active else ""]
+				l.text = "%s  (%s)%s" % [track["title"], track["bpm"], tr("UI_JUKEBOX_PLAYING_TAG") if is_active else ""]
 				if is_active:
 					l.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 				row.add_child(l)
 				var play_b := Button.new()
 				play_b.name = "JukeboxPlayBtn_" + tr_id
-				play_b.text = "IN RIPRODUZIONE" if is_active else "RIPRODUCI"
+				play_b.text = tr("UI_JUKEBOX_BTN_PLAYING") if is_active else tr("UI_JUKEBOX_BTN_PLAY")
 				if is_active:
 					play_b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.30, 0.18, 0.88), 2))
 					play_b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
@@ -1390,7 +1416,7 @@ func _refresh_album_tab(active_tab: String) -> void:
 				row.add_child(play_b)
 			var stop_b := Button.new()
 			stop_b.name = "JukeboxStopBtn"
-			stop_b.text = "FERMA AUDIO"
+			stop_b.text = tr("UI_JUKEBOX_BTN_STOP")
 			stop_b.pressed.connect(func(): AudioManager.stop_music())
 			tab_root.add_child(stop_b)
 		"arenas":
@@ -1405,7 +1431,7 @@ func _refresh_album_tab(active_tab: String) -> void:
 				vb.add_child(h)
 				var l := Label.new()
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				l.text = "%s\nCaratteristica: %s" % [a["lore"], a["stage_feature"]]
+				l.text = "%s\n%s" % [a["lore"], tr("UI_ARENA_FEATURE") % a["stage_feature"]]
 				vb.add_child(l)
 
 func _open_album_modal(active_tab: String = "dossiers") -> void:
@@ -1421,10 +1447,10 @@ func _open_album_modal(active_tab: String = "dossiers") -> void:
 	_modal_body.add_child(tabs)
 
 	for t: Dictionary in [
-		{"id": "dossiers", "label": "Dossier FBI"},
-		{"id": "trophies", "label": "Trofei / Steam"},
-		{"id": "jukebox", "label": "Jukebox Records"},
-		{"id": "arenas", "label": "Codex Arene"},
+		{"id": "dossiers", "label": tr("UI_ALBUM_TAB_DOSSIERS")},
+		{"id": "trophies", "label": tr("UI_ALBUM_TAB_TROPHIES")},
+		{"id": "jukebox", "label": tr("UI_ALBUM_TAB_JUKEBOX")},
+		{"id": "arenas", "label": tr("UI_ALBUM_TAB_ARENAS")},
 	]:
 		var tid: String = str(t["id"])
 		var b := Button.new()
@@ -1444,15 +1470,15 @@ func _open_album_modal(active_tab: String = "dossiers") -> void:
 
 	_refresh_album_tab(active_tab)
 	var initial_tab_btn: Control = _modal_tab_buttons.get(_active_album_tab, null) as Control
-	_show_modal("ALBUM, TROFEI & ARCHIVIO SLAUGHTERHOUSE", false, initial_tab_btn)
+	_show_modal(tr("UI_ALBUM_MODAL_TITLE"), false, initial_tab_btn)
 
 func _refresh_tournament_tab_styles() -> void:
 	for t: Dictionary in [
-		{"id": "roster", "label": "01. Scontro Diretto"},
-		{"id": "bracket", "label": "02. Antico Torneo ShadowSlug"},
-		{"id": "wardrobe", "label": "03. Abbigliamento & Potenziamenti"},
-		{"id": "training", "label": "04. Stanza Allenamento"},
-		{"id": "arenas", "label": "Arene (10)"},
+		{"id": "roster", "label": tr("UI_TOURNAMENT_TAB_ROSTER")},
+		{"id": "bracket", "label": tr("UI_TOURNAMENT_TAB_BRACKET")},
+		{"id": "wardrobe", "label": tr("UI_TOURNAMENT_TAB_WARDROBE")},
+		{"id": "training", "label": tr("UI_TOURNAMENT_TAB_TRAINING")},
+		{"id": "arenas", "label": tr("UI_TOURNAMENT_TAB_ARENAS")},
 	]:
 		var tid: String = str(t["id"])
 		var b: Button = _modal_tab_buttons.get(tid, null) as Button
@@ -1484,11 +1510,11 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	tabs.add_theme_constant_override("v_separation", 6)
 	_modal_body.add_child(tabs)
 	for t: Dictionary in [
-		{"id": "roster", "label": "01. Scontro Diretto"},
-		{"id": "bracket", "label": "02. Antico Torneo ShadowSlug"},
-		{"id": "wardrobe", "label": "03. Abbigliamento & Potenziamenti"},
-		{"id": "training", "label": "04. Stanza Allenamento"},
-		{"id": "arenas", "label": "Arene (10)"},
+		{"id": "roster", "label": tr("UI_TOURNAMENT_TAB_ROSTER")},
+		{"id": "bracket", "label": tr("UI_TOURNAMENT_TAB_BRACKET")},
+		{"id": "wardrobe", "label": tr("UI_TOURNAMENT_TAB_WARDROBE")},
+		{"id": "training", "label": tr("UI_TOURNAMENT_TAB_TRAINING")},
+		{"id": "arenas", "label": tr("UI_TOURNAMENT_TAB_ARENAS")},
 	]:
 		var tid: String = str(t["id"])
 		var b := Button.new()
@@ -1508,7 +1534,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 
 	_refresh_tournament_tab(active_tab)
 	var initial_tab_btn: Control = _modal_tab_buttons.get(_active_tournament_tab, null) as Control
-	_show_modal("HUB COMBATTIMENTO — ALPHA 0.6 (16 SLOT: 7 ATTIVI)", true, initial_tab_btn)
+	_show_modal(tr("UI_TOURNAMENT_MODAL_TITLE"), true, initial_tab_btn)
 
 func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "tournament" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
@@ -1536,7 +1562,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	if active_tab == "arenas":
 		var ahdr := Label.new()
-		ahdr.text = "SCELTA ARENA DI COMBATTIMENTO (10 LOCATION UFFICIALI)"
+		ahdr.text = tr("UI_TOURNAMENT_ARENAS_HDR")
 		ahdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 		tab_root.add_child(ahdr)
 		for a in GameDatabase.ARENAS:
@@ -1553,7 +1579,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			hb.add_child(l)
 			var sel_b := Button.new()
 			sel_b.name = "ArenaSelectBtn_" + aid_str
-			sel_b.text = "SELEZIONATA ✓" if _selected_arena_id == aid_str else "USA ARENA"
+			sel_b.text = tr("UI_TOURNAMENT_ARENA_SELECTED") if _selected_arena_id == aid_str else tr("UI_TOURNAMENT_ARENA_USE")
 			sel_b.pressed.connect(func():
 				_selected_arena_id = aid_str
 				AudioManager.play_sfx("ui_select")
@@ -1583,7 +1609,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		tr_card.add_child(tr_vb)
 
 		var tr_hdr := Label.new()
-		tr_hdr.text = "04 STANZA DELL'ALLENAMENTO — LAB COMBAT & 15 MOSSE"
+		tr_hdr.text = tr("UI_TRAINING_HDR")
 		tr_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UiThemeFactory.apply_subheading(tr_hdr)
 		tr_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
@@ -1591,7 +1617,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var tr_desc := Label.new()
 		tr_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tr_desc.text = "Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ([Backspace]), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse."
+		tr_desc.text = tr("UI_TRAINING_DESC")
 		tr_vb.add_child(tr_desc)
 
 		var tr_row := HFlowContainer.new()
@@ -1627,15 +1653,15 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		tr_row.add_child(td_opt)
 
 		var dm_defs := [
-			{"id": "stand", "label": "Fermo"},
-			{"id": "block", "label": "Parata"},
-			{"id": "counter", "label": "Contrattacca"},
+			{"id": "stand", "label": tr("UI_TRAINING_DUMMY_STAND")},
+			{"id": "block", "label": tr("UI_TRAINING_DUMMY_BLOCK")},
+			{"id": "counter", "label": tr("UI_TRAINING_DUMMY_COUNTER")},
 			{"id": "cpu", "label": "CPU"},
 		]
 		var dm_opt := OptionButton.new()
 		var dm_idx := 0
 		for i in range(dm_defs.size()):
-			dm_opt.add_item("Comportamento: %s" % str(dm_defs[i]["label"]), i)
+			dm_opt.add_item(tr("UI_TRAINING_BEHAVIOR") % str(dm_defs[i]["label"]), i)
 			if str(dm_defs[i]["id"]) == _selected_dummy_mode:
 				dm_idx = i
 		dm_opt.selected = dm_idx
@@ -1646,7 +1672,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var ta_cage_chk := CheckButton.new()
 		ta_cage_chk.name = "OwlCageToggle"
-		ta_cage_chk.text = "Gabbia Metallica (Owl Cave)"
+		ta_cage_chk.text = tr("UI_TRAINING_OWL_CAGE")
 		ta_cage_chk.button_pressed = GameState.owl_cave_cage_enabled
 		ta_cage_chk.visible = (_selected_arena_id == "owl_cave_arena")
 		ta_cage_chk.toggled.connect(func(on: bool):
@@ -1670,7 +1696,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var go_tr := Button.new()
 		go_tr.name = "StartTrainingModalButton"
-		go_tr.text = "🎯  AVVIA STANZA ALLENAMENTO (04)"
+		go_tr.text = tr("UI_TRAINING_START_BTN")
 		go_tr.custom_minimum_size = Vector2(0, 44)
 		go_tr.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), 2))
 		go_tr.pressed.connect(func():
@@ -1686,7 +1712,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	tab_root.add_child(pick_bar)
 	var p1_pick := Button.new()
 	p1_pick.name = "PickTargetP1Btn"
-	p1_pick.text = "SELEZIONA P1 (%s)" % _selected_roster_id.to_upper()
+	p1_pick.text = tr("UI_ROSTER_PICK_P1") % _selected_roster_id.to_upper()
 	if _selected_pick_target == "p1":
 		p1_pick.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.9), 1))
 	p1_pick.pressed.connect(func():
@@ -1696,7 +1722,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	pick_bar.add_child(p1_pick)
 	var p2_pick := Button.new()
 	p2_pick.name = "PickTargetP2Btn"
-	p2_pick.text = "SELEZIONA P2 (%s)" % _selected_opponent_id.to_upper()
+	p2_pick.text = tr("UI_ROSTER_PICK_P2") % _selected_opponent_id.to_upper()
 	if _selected_pick_target == "p2":
 		p2_pick.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.9), 1))
 	p2_pick.pressed.connect(func():
@@ -1711,7 +1737,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		{"id": "cpu", "label": "1P vs CPU"},
 		{"id": "pad_vs_pad", "label": "2P: Pad vs Pad"},
 		{"id": "kbm_vs_pad", "label": "2P: KB+Mouse vs Pad"},
-		{"id": "shared_kb", "label": "2P: Tastiera Condivisa"},
+		{"id": "shared_kb", "label": tr("UI_ROSTER_MODE_SHARED_KB")},
 	]
 	var pm_sel := 0
 	for i in range(p2_modes.size()):
@@ -1727,10 +1753,10 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	var diff_opt := OptionButton.new()
 	diff_opt.name = "AiDifficultySelect"
 	var diffs := [
-		{"id": "easy", "label": "IA: Facile"},
-		{"id": "normal", "label": "IA: Normale"},
-		{"id": "hard", "label": "IA: Difficile"},
-		{"id": "master", "label": "IA: Master"},
+		{"id": "easy", "label": tr("UI_ROSTER_AI_EASY")},
+		{"id": "normal", "label": tr("UI_ROSTER_AI_NORMAL")},
+		{"id": "hard", "label": tr("UI_ROSTER_AI_HARD")},
+		{"id": "master", "label": tr("UI_ROSTER_AI_MASTER")},
 	]
 	var d_sel := 1
 	for i in range(diffs.size()):
@@ -1745,7 +1771,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	pick_bar.add_child(diff_opt)
 
 	var grid_hdr := Label.new()
-	grid_hdr.text = "SCELTA PERSONAGGI — GRIGLIA 16 SLOT (7 ATTIVI / 9 BLOCCATI)"
+	grid_hdr.text = tr("UI_ROSTER_GRID_HDR")
 	grid_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_label(grid_hdr)
 	grid_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
@@ -1806,7 +1832,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	tab_root.add_child(match_box)
 
 	var opp_lbl := Label.new()
-	opp_lbl.text = "AVVERSARIO:"
+	opp_lbl.text = tr("UI_ROSTER_OPPONENT")
 	match_box.add_child(opp_lbl)
 	var opp_opt := OptionButton.new()
 	opp_opt.name = "OpponentSelect"
@@ -1827,7 +1853,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	match_box.add_child(ar_lbl)
 	var ar_cage_chk := CheckButton.new()
 	ar_cage_chk.name = "OwlCageToggle"
-	ar_cage_chk.text = "Gabbia Metallica (Owl Cave)"
+	ar_cage_chk.text = tr("UI_TRAINING_OWL_CAGE")
 	ar_cage_chk.button_pressed = GameState.owl_cave_cage_enabled
 	ar_cage_chk.visible = (_selected_arena_id == "owl_cave_arena")
 	ar_cage_chk.toggled.connect(func(on: bool):
@@ -1852,8 +1878,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var bo_opt := OptionButton.new()
 	bo_opt.name = "BestOfSelect"
-	bo_opt.add_item("Best of 3 (2 Round)", 0)
-	bo_opt.add_item("Best of 5 (3 Round)", 1)
+	bo_opt.add_item(tr("UI_ROSTER_BEST_OF_3"), 0)
+	bo_opt.add_item(tr("UI_ROSTER_BEST_OF_5"), 1)
 	bo_opt.selected = 1 if _selected_best_of == 5 else 0
 	bo_opt.item_selected.connect(func(idx: int):
 		_selected_best_of = 5 if idx == 1 else 3
@@ -1862,7 +1888,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var fight_btn := Button.new()
 	fight_btn.name = "StartTournamentButton"
-	fight_btn.text = "⚔  AVVIA SCONTRO 1v1"
+	fight_btn.text = tr("UI_ROSTER_START_1V1")
 	fight_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
 	fight_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_select")
@@ -1872,7 +1898,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var train_btn := Button.new()
 	train_btn.name = "StartTrainingButton"
-	train_btn.text = "🎯  ALLENAMENTO 04"
+	train_btn.text = tr("UI_ROSTER_START_TRAINING")
 	train_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.94), 1))
 	train_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_select")
@@ -1994,7 +2020,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	var st: Dictionary = sel.get("stats", {})
 	if not st.is_empty():
 		var st_lbl := Label.new()
-		st_lbl.text = InputPromptManager.format_tokens("COMBO BASE: %s\nABILITÀ: %s" % [
+		st_lbl.text = InputPromptManager.format_tokens(tr("UI_ROSTER_BASE_COMBO") % [
 			sel["combo_notation"], sel["ability_name"]
 		])
 		st_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
@@ -2028,7 +2054,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		info.add_child(f_row)
 		var base_b := Button.new()
 		base_b.name = "FormBaseBtn"
-		base_b.text = "FORMA BASE" + (" ✓" if _selected_form_id.is_empty() else "")
+		base_b.text = tr("UI_ROSTER_BASE_FORM") + (" ✓" if _selected_form_id.is_empty() else "")
 		base_b.pressed.connect(func():
 			_selected_form_id = ""
 			AudioManager.play_sfx("ui_beep")
@@ -2051,7 +2077,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	if not styles.is_empty():
 		var sl := Label.new()
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sl.text = "STILI DI LOTTA: " + ", ".join(styles)
+		sl.text = tr("UI_ROSTER_FIGHTING_STYLES") + ", ".join(styles)
 		info.add_child(sl)
 
 	if not sel_mv.is_empty():
@@ -2064,7 +2090,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			var lines: Array[String] = []
 			var mod := fd.get_effective_modifier()
 			var mod_txt := ("  •  " + mod.label) if not mod.label.is_empty() else ""
-			lines.append("RISORSE: %d HP  •  SP 0-100 (25/35/30)  •  JP 0-100 (100 Jankie Link)%s" % [int(fd.max_hp), mod_txt])
+			lines.append(tr("UI_ROSTER_RESOURCES") % [int(fd.max_hp), mod_txt])
 			for mv in fd.moves:
 				if mv == null:
 					continue
@@ -2082,7 +2108,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			var btns: Dictionary = sel_mv.get("buttons", {})
 			var gr: Dictionary = sel_mv.get("grab", {})
 			var sp_mv: Dictionary = sel_mv.get("super", {})
-			mv_lbl.text = InputPromptManager.format_tokens("{ATK1}: %s | {ATK2}: %s | {ATK3}: %s | {ATK4}: %s\nPRESA {GRAB}: %s • JANKIE {SUPER}: %s" % [
+			mv_lbl.text = InputPromptManager.format_tokens(tr("UI_ROSTER_MOVES_FALLBACK") % [
 				str(btns.get("1", {}).get("name", "-")),
 				str(btns.get("2", {}).get("name", "-")),
 				str(btns.get("3", {}).get("name", "-")),
@@ -2112,7 +2138,7 @@ func _build_tournament_bracket_tab() -> void:
 	card.add_child(vb)
 
 	var hdr := Label.new()
-	hdr.text = "02. ANTICO TORNEO SHADOWSLUG — TABELLONI 4 / 8 / 12 / 16"
+	hdr.text = tr("UI_BRACKET_HDR")
 	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_subheading(hdr)
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
@@ -2124,7 +2150,7 @@ func _build_tournament_bracket_tab() -> void:
 	for sz in TournamentBracket.SUPPORTED_SIZES:
 		var sb := Button.new()
 		sb.name = "BracketSizeBtn_" + str(sz)
-		sb.text = "%d PARTECIPANTI" % sz + (" ✓" if _selected_bracket_size == sz else "")
+		sb.text = (tr("UI_BRACKET_PARTICIPANTS") % sz) + (" ✓" if _selected_bracket_size == sz else "")
 		sb.pressed.connect(func():
 			_selected_bracket_size = sz
 			AudioManager.play_sfx("ui_beep")
@@ -2134,7 +2160,7 @@ func _build_tournament_bracket_tab() -> void:
 
 	var start_b := Button.new()
 	start_b.name = "StartBracketButton"
-	start_b.text = "🏆  AVVIA NUOVO TORNEO (%d)" % _selected_bracket_size
+	start_b.text = tr("UI_BRACKET_START_BTN") % _selected_bracket_size
 	start_b.custom_minimum_size = Vector2(0, 42)
 	start_b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), 2))
 	start_b.pressed.connect(func():
@@ -2164,11 +2190,11 @@ func _build_tournament_bracket_tab() -> void:
 		var st_lbl := Label.new()
 		st_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if bool(br.get("completed", false)):
-			st_lbl.text = "TORNEO COMPLETATO (%d) — CAMPIONE: %s" % [int(br.get("size", 8)), str(br.get("champion", "")).to_upper()]
+			st_lbl.text = tr("UI_BRACKET_COMPLETED") % [int(br.get("size", 8)), str(br.get("champion", "")).to_upper()]
 			st_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		else:
 			var nxt_m: Dictionary = TournamentBracket.get_next_player_match(br)
-			st_lbl.text = "TORNEO IN CORSO (%d) — %s: %s vs %s" % [
+			st_lbl.text = tr("UI_BRACKET_IN_PROGRESS") % [
 				int(br.get("size", 8)),
 				str(nxt_m.get("round_label", "")),
 				str(nxt_m.get("player_id", "")).to_upper(),
@@ -2190,13 +2216,13 @@ func _build_wardrobe_tab() -> void:
 	vb.add_child(top)
 	var hdr := Label.new()
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.text = "03. ABBIGLIAMENTO & POTENZIAMENTI (%d/3 EQUIPAGGIATI)" % GameState.equipped_accessories.size()
+	hdr.text = tr("UI_WARDROBE_HDR") % GameState.equipped_accessories.size()
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	top.add_child(hdr)
 
 	var active_badge := Label.new()
 	active_badge.name = "WardrobeAlwaysActiveBadge"
-	active_badge.text = "EFFETTI SEMPRE ATTIVI (CAP BILANCIATO)"
+	active_badge.text = tr("UI_WARDROBE_ALWAYS_ACTIVE")
 	active_badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_label(active_badge)
 	active_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
@@ -2274,11 +2300,11 @@ func close_overlay() -> void:
 
 func _open_bunker_files_modal() -> void:
 	_clear_modal_body()
-	_show_modal("TOP SECRET BUNKER FILE  —  DATABASE PERSONAGGI")
+	_show_modal(tr("UI_BUNKER_FILES_MODAL_TITLE"))
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-	intro.text = "ARCHIVIO INVESTIGATIVO FEDERALE // 7 FIGHTER UFFICIALI (Predisposto per anteprima combo in Alpha 0.6)"
+	intro.text = tr("UI_BUNKER_FILES_MODAL_INTRO")
 	_modal_body.add_child(intro)
 
 	var grid := GridContainer.new()
@@ -2319,11 +2345,11 @@ func _open_bunker_files_modal() -> void:
 		UiThemeFactory.apply_label(bio)
 		bio.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		var moves_cnt: int = fd.moves.size() if fd != null else 15
-		bio.text = "%s\nMosse registrate: %d · Stato dossier: CLASSIFICATO" % [str(ch_info.get("bio", "")), moves_cnt]
+		bio.text = tr("UI_BUNKER_FILES_MOVES_REG") % [str(ch_info.get("bio", "")), moves_cnt]
 		vb.add_child(bio)
 
 		var open_btn := Button.new()
-		open_btn.text = "Apri Scheda Combattimento"
+		open_btn.text = tr("UI_BUNKER_FILES_OPEN_SHEET")
 		open_btn.pressed.connect(func() -> void:
 			GameState.mark_bunker_file_examined(fid)
 			_selected_roster_id = fid
@@ -2334,22 +2360,22 @@ func _open_bunker_files_modal() -> void:
 
 func _open_research_modal() -> void:
 	_clear_modal_body()
-	_show_modal("SLAUGHTERHOUSE RESEARCH FILES  —  INFO & BRAND HUB")
-	var pill := UiThemeFactory.make_status_pill("ARCHIVE // ALPHA 0.3 (ESPANSIONE IN ALPHA 0.6)", UiThemeFactory.COL_CYAN)
+	_show_modal(tr("UI_RESEARCH_MODAL_TITLE"))
+	var pill := UiThemeFactory.make_status_pill(tr("UI_RESEARCH_MODAL_PILL"), UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(pill)
 
 	var sections: Array[Dictionary] = [
 		{
-			"title": "IDENTITÀ PROGETTO // THE SLAUGHTER~OUT!?",
-			"body": "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Base combattimento stabile Alpha 0.6 con 7 fighter ufficiali x 15 mosse data-driven.",
+			"title": tr("UI_RESEARCH_SEC1_TITLE"),
+			"body": tr("UI_RESEARCH_SEC1_BODY"),
 		},
 		{
-			"title": "CANALI UFFICIALI & COMMUNITY",
-			"body": "Repository di riferimento: GitHub Galax083/51 · Aggiornamenti di sviluppo automatici su Discord ufficiale Slaughterhouse.",
+			"title": tr("UI_RESEARCH_SEC2_TITLE"),
+			"body": tr("UI_RESEARCH_SEC2_BODY"),
 		},
 		{
-			"title": "NOTE DI RICERCA & MERCHANDISING",
-			"body": "Catalogo lore, reperti fisici dell'Hub, collezione album e linea merchandising Slug Bunker saranno popolati nella milestone Alpha 0.6.",
+			"title": tr("UI_RESEARCH_SEC3_TITLE"),
+			"body": tr("UI_RESEARCH_SEC3_BODY"),
 		},
 	]
 	for sec: Dictionary in sections:

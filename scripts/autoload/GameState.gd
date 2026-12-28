@@ -72,6 +72,7 @@ const VIDEO_RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(2560, 1440),
 ]
 const FPS_CAP_OPTIONS: Array[int] = [0, 30, 60, 120, 144]
+const SUPPORTED_LOCALES: Array[String] = ["it", "en"]
 
 # Profilo Id|me (Alpha 0.4 + retrocompatibilità Beta 1.01 / Alpha 0.1-0.3)
 var slug_uid: String = ""
@@ -138,6 +139,7 @@ var auto_camera: bool = true
 var tournament_cam_mode: int = 0
 
 # Video (v1.4)
+var locale: String = "it"
 var resolution_index: int = 0
 var window_mode: String = "windowed" # windowed | borderless | fullscreen
 var scaling_3d_mode: String = "fsr2" # bilinear | fsr | fsr2
@@ -490,6 +492,16 @@ func _parse_string_array(raw: Variant) -> Array[String]:
 			out.append(str(x))
 	return out
 
+func _sanitize_locale(raw_locale: String) -> String:
+	var clean: String = raw_locale.strip_edges().to_lower()
+	if clean.begins_with("en"):
+		return "en"
+	return "it"
+
+func apply_locale() -> void:
+	locale = _sanitize_locale(locale)
+	TranslationServer.set_locale(locale)
+
 func _sanitize_hub_fighter(fighter_id: String) -> String:
 	var clean: String = fighter_id.strip_edges().to_lower()
 	if OFFICIAL_HUB_FIGHTERS.has(clean):
@@ -685,6 +697,7 @@ func load_data() -> void:
 	_pending_recovery_is_legacy = false
 	if FileAccess.file_exists(_p_settings()):
 		_load_settings_cfg(_p_settings())
+	apply_locale()
 
 	var active_uid: String = _read_active_profile_uid()
 	if not active_uid.is_empty():
@@ -750,6 +763,8 @@ func _load_settings_cfg(path: String) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
+	locale = _sanitize_locale(str(cfg.get_value("general", "locale", locale)))
+	apply_locale()
 	resolution_index = clampi(int(cfg.get_value("video", "resolution_index", resolution_index)), 0, VIDEO_RESOLUTIONS.size() - 1)
 	window_mode = str(cfg.get_value("video", "window_mode", window_mode)).to_lower()
 	scaling_3d_mode = str(cfg.get_value("video", "scaling_3d_mode", scaling_3d_mode)).to_lower()
@@ -889,6 +904,7 @@ func _load_legacy_cfg(path: String) -> void:
 func save_settings(emit_failure: bool = true) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "save_version", SETTINGS_VERSION)
+	cfg.set_value("general", "locale", locale)
 
 	cfg.set_value("video", "resolution_index", resolution_index)
 	cfg.set_value("video", "window_mode", window_mode)
@@ -1572,6 +1588,13 @@ func unlock_trophy(trophy_id: String) -> bool:
 func set_setting(key: String, value: Variant) -> void:
 	var need_video: bool = false
 	match key:
+		"locale":
+			locale = _sanitize_locale(str(value))
+			apply_locale()
+			if has_node("/root/SteamManager"):
+				var sm: Node = get_node("/root/SteamManager")
+				if sm.has_method("refresh_rich_presence"):
+					sm.call("refresh_rich_presence")
 		"bloom_enabled": bloom_enabled = bool(value)
 		"ssao_enabled": ssao_enabled = bool(value)
 		"ssil_enabled": ssil_enabled = bool(value)

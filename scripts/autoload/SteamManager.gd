@@ -6,6 +6,7 @@ extends Node
 
 var steam_available: bool = false
 var _steam_singleton: Object = null
+var _rich_presence_key: String = "STEAM_RP_BUNKER_TERMINAL"
 
 func _ready() -> void:
 	if Engine.has_singleton("Steam"):
@@ -13,10 +14,16 @@ func _ready() -> void:
 		var init_result: Dictionary = _steam_singleton.call("steamInitEx")
 		steam_available = int(init_result.get("status", 1)) == 0
 		if steam_available:
-			set_rich_presence("Nel Terminale Slug Bunker")
+			set_rich_presence(get_default_rich_presence())
 	else:
 		steam_available = false
 	set_process(steam_available and _steam_singleton != null)
+
+func get_default_rich_presence() -> String:
+	return tr("STEAM_RP_BUNKER_TERMINAL")
+
+func refresh_rich_presence() -> void:
+	set_rich_presence(tr(_rich_presence_key))
 
 func _process(_delta: float) -> void:
 	if steam_available and _steam_singleton != null:

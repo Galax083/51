@@ -49,6 +49,11 @@ text_editor/behavior/indent/size=4
 
 theme/custom="res://resources/ui/slaughter_theme.tres"
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://translations/ui_core.it.translation", "res://translations/ui_core.en.translation")
+locale/fallback="it"
+
 [input]
 
 move_forward={
