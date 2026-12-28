@@ -61,7 +61,6 @@ func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
 	_apply_accessibility_settings()
-	UiThemeFactory.refresh_node_typography(self)
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _apply_accessibility_settings() -> void:
