@@ -12,8 +12,7 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release-windows-${{ inputs.tag || github.ref_name }}
@@ -80,7 +79,7 @@ jobs:
           path: |
             ${{ runner.temp }}/godot
             ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }}
-          key: godot-${{ env.GODOT_RELEASE_TAG }}-win-x86_64-${{ steps.meta.outputs.cache_digest }}-v1
+          key: godot-${{ env.GODOT_RELEASE_TAG }}-win-x86_64-${{ steps.meta.outputs.cache_digest }}-v2
 
       - name: Install Godot ${{ env.GODOT_RELEASE_TAG }} & Windows x86_64 templates
         if: steps.godot-cache.outputs.cache-hit != 'true'
@@ -133,8 +132,11 @@ jobs:
           test -s "${OUT_DIR}/TheSlaughterOut.exe"
           test -s "${OUT_DIR}/TheSlaughterOut.pck"
           (cd "$OUT_DIR" && zip -r9 "../${ZIP_NAME}" .)
+          (cd builds && sha256sum "${ZIP_NAME}" > SHA256SUMS.txt)
           ls -lh "builds/${ZIP_NAME}"
+          cat builds/SHA256SUMS.txt
           cp "builds/${ZIP_NAME}" "release-artifact/${ZIP_NAME}"
+          cp builds/SHA256SUMS.txt release-artifact/SHA256SUMS.txt
           if [ -f updates_discord.txt ]; then
             cp updates_discord.txt release-artifact/updates_discord.txt
           fi
@@ -154,6 +156,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Download Windows release artifact
@@ -161,6 +165,20 @@ jobs:
         with:
           name: windows-release-bundle
           path: release-artifact
+
+      - name: Verify downloaded release artifact checksum
+        env:
+          ZIP_NAME: ${{ needs.build-windows.outputs.zip_name }}
+        run: |
+          set -euo pipefail
+          test -s "release-artifact/${ZIP_NAME}"
+          test -s release-artifact/SHA256SUMS.txt
+          (cd release-artifact && sha256sum -c SHA256SUMS.txt)
+
+      - name: Attest build provenance for Windows release zip
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: release-artifact/${{ needs.build-windows.outputs.zip_name }}
 
       - name: Upload zip to GitHub Release ${{ needs.build-windows.outputs.tag }}
         env:
@@ -171,16 +189,18 @@ jobs:
         run: |
           set -euo pipefail
           ZIP_PATH="release-artifact/${ZIP_NAME}"
+          CHECKSUMS_PATH="release-artifact/SHA256SUMS.txt"
           test -s "$ZIP_PATH"
+          test -s "$CHECKSUMS_PATH"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP_PATH" --clobber
+            gh release upload "$TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" --clobber
           else
             if [ -f release-artifact/updates_discord.txt ]; then
-              gh release create "$TAG" "$ZIP_PATH" \
+              gh release create "$TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" \
                 --title "The Slaughter~out!? ${TAG}" \
                 --notes-file release-artifact/updates_discord.txt
             else
-              gh release create "$TAG" "$ZIP_PATH" \
+              gh release create "$TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" \
                 --title "The Slaughter~out!? ${TAG}" \
                 --generate-notes
             fi

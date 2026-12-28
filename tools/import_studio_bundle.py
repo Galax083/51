@@ -72,6 +72,7 @@ ALLOWED_WEAPON_IMPACT_CLASSES = {"blade", "blunt", "heavy", "improvised"}
 ALLOWED_3D_PBR_PNG_RE = re.compile(
     r"^(?:[A-Za-z0-9_-]+_)?(?:albedo|normal_gl|orm)\.png$", re.IGNORECASE
 )
+TEXTURE_3D_IMPORT_EXTS = {".png", ".jpg", ".jpeg"}
 PBR_STANDARD_2026_2K = "2026_stylized_pbr_2k"
 ALLOWED_2026_PBR_RESOLUTIONS = {1024, 2048, 4096}
 FIGHTER_TRIS_RANGE_2026 = (8000, 25000)
@@ -1167,6 +1168,78 @@ def _resolve_3d_asset_type(obj: dict[str, Any], label: str) -> str:
     )
 
 
+def _is_normal_map_texture_name(filename: str) -> bool:
+    stem = posixpath.splitext(posixpath.basename(filename))[0].lower()
+    return stem == "normal" or stem.startswith("normal_") or "_normal" in stem
+
+
+def _set_import_param(text: str, key: str, value: str) -> str:
+    pattern = re.compile(rf"^{re.escape(key)}=.*$", re.MULTILINE)
+    if pattern.search(text):
+        return pattern.sub(f"{key}={value}", text, count=1)
+    if "[params]" in text:
+        return text.rstrip("\n") + f"\n{key}={value}\n"
+    return text.rstrip("\n") + f"\n\n[params]\n\n{key}={value}\n"
+
+
+def _build_3d_texture_import_bytes(
+    dest_rel: str, existing_import_path: Path | None = None
+) -> bytes:
+    is_normal = _is_normal_map_texture_name(dest_rel)
+    normal_val = "1" if is_normal else "0"
+    if existing_import_path is not None and existing_import_path.is_file():
+        content = existing_import_path.read_text(encoding="utf-8")
+        content = _set_import_param(content, "compress/mode", "2")
+        content = _set_import_param(content, "compress/normal_map", normal_val)
+        content = _set_import_param(content, "mipmaps/generate", "true")
+        content = _set_import_param(content, "detect_3d/compress_to", "0")
+        if not content.endswith("\n"):
+            content += "\n"
+        return content.encode("utf-8")
+
+    lines = [
+        "[remap]",
+        "",
+        'importer="texture"',
+        'type="CompressedTexture2D"',
+        "",
+        "[deps]",
+        "",
+        f'source_file="res://{dest_rel}"',
+        "",
+        "[params]",
+        "",
+        "compress/mode=2",
+        "compress/high_quality=false",
+        "compress/high_quality_mode=0",
+        "compress/lossy_quality=0.7",
+        "compress/uastc_level=0",
+        "compress/rdo_quality_loss=0.0",
+        "compress/hdr_compression=1",
+        f"compress/normal_map={normal_val}",
+        "compress/channel_pack=0",
+        "mipmaps/generate=true",
+        "mipmaps/limit=-1",
+        "mipmaps/preserve_alpha_test_coverage=false",
+        "mipmaps/alpha_test_threshold=0.5",
+        "roughness/mode=0",
+        'roughness/src_normal=""',
+        "process/channel_remap/red=0",
+        "process/channel_remap/green=1",
+        "process/channel_remap/blue=2",
+        "process/channel_remap/alpha=3",
+        "process/fix_alpha_border=true",
+        "process/premult_alpha=false",
+        "process/normal_map_invert_y=false",
+        "process/hdr_as_srgb=false",
+        "process/hdr_clamp_exposure=false",
+        "process/size_limit=0",
+        "detect_3d/compress_to=0",
+        "",
+    ]
+    return "\n".join(lines).encode("utf-8")
+
+
 def _validate_3d_asset_bundle(
     bundle_path: Path,
     project_root: Path,
@@ -1433,6 +1506,27 @@ def _validate_3d_asset_bundle(
         seen_dests[dest_rel] = rel_path
         dest_abs = _ensure_within_root(project_root, project_root / dest_rel, rel_path)
         planned.append(PlannedWrite(bundle_path, rel_path, dest_rel, dest_abs, data))
+
+        if posixpath.splitext(basename)[1].lower() in TEXTURE_3D_IMPORT_EXTS:
+            import_dest_rel = f"{dest_rel}.import"
+            if import_dest_rel in seen_dests:
+                raise BundleValidationError(
+                    f"{rel_path}: destination collision on '{import_dest_rel}' with '{seen_dests[import_dest_rel]}'"
+                )
+            seen_dests[import_dest_rel] = f"{rel_path}.import"
+            import_dest_abs = _ensure_within_root(
+                project_root, project_root / import_dest_rel, f"{rel_path}.import"
+            )
+            import_bytes = _build_3d_texture_import_bytes(dest_rel, import_dest_abs)
+            planned.append(
+                PlannedWrite(
+                    bundle_path,
+                    f"{rel_path}.import",
+                    import_dest_rel,
+                    import_dest_abs,
+                    import_bytes,
+                )
+            )
 
     manifest_dest_rel = f"{dest_dir_rel}/{MANIFEST_FILENAME}"
     if manifest_dest_rel in seen_dests:
@@ -2424,6 +2518,14 @@ def run_self_test(project_root: Path) -> int:
             elif passed and label == "valid_3d_fighter":
                 mock_root = test_dir / "mock_3d_fighter_project"
                 mock_root.mkdir(parents=True, exist_ok=True)
+                expected_dir = "assets/studio_3d/fighters/kairo_v2"
+                # Pre-seed an uncompressed .import file to verify update-in-place preserves uid and switches to BC7
+                pre_import = mock_root / f"{expected_dir}/kairo_albedo.png.import"
+                pre_import.parent.mkdir(parents=True, exist_ok=True)
+                pre_import.write_text(
+                    '[remap]\n\nimporter="texture"\nuid="uid://test_keep_uid"\n\n[params]\n\ncompress/mode=0\ncompress/normal_map=0\nmipmaps/generate=false\ndetect_3d/compress_to=1\n',
+                    encoding="utf-8",
+                )
                 rc = main(
                     [
                         "--bundle",
@@ -2433,7 +2535,6 @@ def run_self_test(project_root: Path) -> int:
                         str(mock_root),
                     ]
                 )
-                expected_dir = "assets/studio_3d/fighters/kairo_v2"
                 written = sorted(
                     str(p.relative_to(mock_root)).replace("\\", "/")
                     for p in mock_root.rglob("*")
@@ -2443,22 +2544,43 @@ def run_self_test(project_root: Path) -> int:
                     [
                         f"{expected_dir}/asset_meta.json",
                         f"{expected_dir}/kairo_albedo.png",
+                        f"{expected_dir}/kairo_albedo.png.import",
                         f"{expected_dir}/kairo_normal_gl.png",
+                        f"{expected_dir}/kairo_normal_gl.png.import",
                         f"{expected_dir}/kairo_orm.png",
+                        f"{expected_dir}/kairo_orm.png.import",
                         f"{expected_dir}/kairo_v2.glb",
                         f"{expected_dir}/{MANIFEST_FILENAME}",
                     ]
                 )
+                albedo_imp = (mock_root / f"{expected_dir}/kairo_albedo.png.import").read_text(encoding="utf-8")
+                normal_imp = (mock_root / f"{expected_dir}/kairo_normal_gl.png.import").read_text(encoding="utf-8")
+                orm_imp = (mock_root / f"{expected_dir}/kairo_orm.png.import").read_text(encoding="utf-8")
+                imports_ok = (
+                    'uid="uid://test_keep_uid"' in albedo_imp
+                    and "compress/mode=2" in albedo_imp
+                    and "compress/normal_map=0" in albedo_imp
+                    and "mipmaps/generate=true" in albedo_imp
+                    and "detect_3d/compress_to=0" in albedo_imp
+                    and "compress/mode=2" in normal_imp
+                    and "compress/normal_map=1" in normal_imp
+                    and "mipmaps/generate=true" in normal_imp
+                    and "detect_3d/compress_to=0" in normal_imp
+                    and "compress/mode=2" in orm_imp
+                    and "compress/normal_map=0" in orm_imp
+                    and "mipmaps/generate=true" in orm_imp
+                )
                 apply_ok = (
                     rc == 0
                     and written == expected_files
+                    and imports_ok
                     and res.fighter_visual_approved.get("kairo_v2") is False
                 )
                 passed = apply_ok
                 detail = (
-                    f"apply OK ({len(written)} files -> {expected_dir}/, visual_approved default=False)"
+                    f"apply OK ({len(written)} files -> {expected_dir}/, BC7 .import defaults verified, visual_approved default=False)"
                     if apply_ok
-                    else f"APPLY CHECK FAILED (rc={rc}, written={written}, approved={res.fighter_visual_approved})"
+                    else f"APPLY CHECK FAILED (rc={rc}, written={written}, imports_ok={imports_ok}, approved={res.fighter_visual_approved})"
                 )
             elif passed and label == "valid_3d_fighter_visual_approved_false":
                 passed = res.fighter_visual_approved.get("kairo_unapproved") is False
@@ -2505,12 +2627,22 @@ def run_self_test(project_root: Path) -> int:
                     [
                         f"{expected_dir}/asset_meta.json",
                         f"{expected_dir}/concrete_albedo.png",
+                        f"{expected_dir}/concrete_albedo.png.import",
                         f"{expected_dir}/concrete_normal_gl.png",
+                        f"{expected_dir}/concrete_normal_gl.png.import",
                         f"{expected_dir}/concrete_orm.png",
+                        f"{expected_dir}/concrete_orm.png.import",
                         f"{expected_dir}/{MANIFEST_FILENAME}",
                     ]
                 )
-                apply_ok = rc == 0 and written == expected_files
+                mk_norm_imp = (mock_root / f"{expected_dir}/concrete_normal_gl.png.import").read_text(encoding="utf-8")
+                apply_ok = (
+                    rc == 0
+                    and written == expected_files
+                    and "compress/mode=2" in mk_norm_imp
+                    and "compress/normal_map=1" in mk_norm_imp
+                    and "mipmaps/generate=true" in mk_norm_imp
+                )
                 passed = apply_ok
                 detail = (
                     f"apply OK ({len(written)} files -> {expected_dir}/)"
@@ -2549,16 +2681,27 @@ def run_self_test(project_root: Path) -> int:
                 expected_files = sorted(
                     [
                         f"{expected_dir}/albedo.png",
+                        f"{expected_dir}/albedo.png.import",
                         f"{expected_dir}/asset_meta.json",
                         f"{expected_dir}/iron_katana.glb",
                         f"{expected_dir}/normal_gl.png",
+                        f"{expected_dir}/normal_gl.png.import",
                         f"{expected_dir}/orm.png",
+                        f"{expected_dir}/orm.png.import",
                         f"{expected_dir}/{MANIFEST_FILENAME}",
                         f"{expected_dir}/weapon_spec.json",
                         WEAPONS_CATALOG_REL,
                     ]
                 )
-                apply_ok = rc == 0 and catalog_ok and written == expected_files
+                w_norm_imp = (mock_root / f"{expected_dir}/normal_gl.png.import").read_text(encoding="utf-8")
+                apply_ok = (
+                    rc == 0
+                    and catalog_ok
+                    and written == expected_files
+                    and "compress/mode=2" in w_norm_imp
+                    and "compress/normal_map=1" in w_norm_imp
+                    and "mipmaps/generate=true" in w_norm_imp
+                )
                 passed = apply_ok
                 detail = (
                     f"apply OK ({len(written) - 1} files -> {expected_dir}/ + {WEAPONS_CATALOG_REL})"
@@ -2588,10 +2731,18 @@ def run_self_test(project_root: Path) -> int:
                         f"{expected_dir}/asset_meta.json",
                         f"{expected_dir}/oil_barrel_01.glb",
                         f"{expected_dir}/oil_barrel_albedo.png",
+                        f"{expected_dir}/oil_barrel_albedo.png.import",
                         f"{expected_dir}/{MANIFEST_FILENAME}",
                     ]
                 )
-                apply_ok = rc == 0 and written == expected_files
+                prop_imp = (mock_root / f"{expected_dir}/oil_barrel_albedo.png.import").read_text(encoding="utf-8")
+                apply_ok = (
+                    rc == 0
+                    and written == expected_files
+                    and "compress/mode=2" in prop_imp
+                    and "compress/normal_map=0" in prop_imp
+                    and "mipmaps/generate=true" in prop_imp
+                )
                 passed = apply_ok
                 detail = (
                     f"apply OK ({len(written)} files -> {expected_dir}/)"

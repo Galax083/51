@@ -18,6 +18,8 @@ const COL_WARN := Color("#ffbe3b")
 const COL_CYAN := Color("#38b6ff")
 const COL_GLASS_BG := Color(0.042, 0.056, 0.080, 0.82)
 const COL_GLASS_RIM := Color(0.20, 0.85, 0.48, 0.34)
+const COL_FOCUS_RING := Color("#149c5e")
+const COL_FOCUS_BG := Color(0.06, 0.16, 0.13, 0.96)
 
 class CornerBracketOverlay extends Control:
 	## iOS Liquid Glass specular top-edge sheen + subtle bottom lip (preserves class name for compatibility).
@@ -258,36 +260,79 @@ static func make_button_style(border_color: Color, bg_color: Color, border_w: in
 	sb.anti_aliasing = true
 	return sb
 
+static func make_focus_style(
+	border_color: Color = COL_FOCUS_RING,
+	bg_color: Color = COL_FOCUS_BG,
+	border_w: int = 2,
+	corner_radius: int = 12
+) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg_color
+	sb.border_color = Color(border_color.r, border_color.g, border_color.b, 1.0)
+	var bw: int = maxi(2, border_w)
+	sb.border_width_left = bw
+	sb.border_width_right = bw
+	sb.border_width_top = bw
+	sb.border_width_bottom = bw
+	sb.corner_radius_top_left = corner_radius
+	sb.corner_radius_top_right = corner_radius
+	sb.corner_radius_bottom_left = corner_radius
+	sb.corner_radius_bottom_right = corner_radius
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.anti_aliasing = true
+	return sb
+
 static func create_terminal_theme() -> Theme:
 	var theme := Theme.new()
 	theme.default_font_size = 15
 
 	var btn_normal := make_button_style(Color(1.0, 1.0, 1.0, 0.18), Color(1.0, 1.0, 1.0, 0.10), 1)
 	var btn_hover := make_button_style(COL_ACCENT, Color(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 0.88), 1)
+	var btn_focus := make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 12)
 	var btn_pressed := make_button_style(Color.WHITE, COL_ACCENT.lightened(0.22), 1)
 	var btn_disabled := make_button_style(Color(1.0, 1.0, 1.0, 0.08), Color(1.0, 1.0, 1.0, 0.04), 1)
 
 	theme.set_stylebox("normal", "Button", btn_normal)
 	theme.set_stylebox("hover", "Button", btn_hover)
-	theme.set_stylebox("focus", "Button", btn_hover)
+	theme.set_stylebox("focus", "Button", btn_focus)
 	theme.set_stylebox("pressed", "Button", btn_pressed)
 	theme.set_stylebox("disabled", "Button", btn_disabled)
 	theme.set_color("font_color", "Button", COL_TEXT)
 	theme.set_color("font_hover_color", "Button", COL_TEXT_DARK)
-	theme.set_color("font_focus_color", "Button", COL_TEXT_DARK)
+	theme.set_color("font_focus_color", "Button", COL_TEXT)
 	theme.set_color("font_pressed_color", "Button", COL_TEXT_DARK)
 	theme.set_color("font_disabled_color", "Button", Color(0.65, 0.72, 0.82, 0.45))
 
 	theme.set_stylebox("normal", "OptionButton", btn_normal)
 	theme.set_stylebox("hover", "OptionButton", btn_hover)
+	theme.set_stylebox("focus", "OptionButton", btn_focus)
 	theme.set_stylebox("pressed", "OptionButton", btn_pressed)
 	theme.set_color("font_color", "OptionButton", COL_TEXT)
 	theme.set_color("font_hover_color", "OptionButton", COL_TEXT_DARK)
+	theme.set_color("font_focus_color", "OptionButton", COL_TEXT)
 
+	var chk_focus := make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 12)
 	theme.set_stylebox("normal", "CheckButton", make_button_style(Color(1.0, 1.0, 1.0, 0.12), Color(1.0, 1.0, 1.0, 0.06), 1))
 	theme.set_stylebox("hover", "CheckButton", make_button_style(Color(1.0, 1.0, 1.0, 0.24), Color(1.0, 1.0, 1.0, 0.12), 1))
+	theme.set_stylebox("focus", "CheckButton", chk_focus)
 	theme.set_stylebox("pressed", "CheckButton", make_button_style(COL_ACCENT, Color(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 0.22), 1))
 	theme.set_color("font_color", "CheckButton", COL_TEXT)
+	theme.set_color("font_focus_color", "CheckButton", COL_TEXT)
+
+	var slider_focus := make_focus_style(COL_FOCUS_RING, Color(0.05, 0.12, 0.10, 0.92), 2, 6)
+	slider_focus.content_margin_left = 4
+	slider_focus.content_margin_right = 4
+	slider_focus.content_margin_top = 4
+	slider_focus.content_margin_bottom = 4
+	slider_focus.expand_margin_left = 3
+	slider_focus.expand_margin_right = 3
+	slider_focus.expand_margin_top = 3
+	slider_focus.expand_margin_bottom = 3
+	theme.set_stylebox("focus", "HSlider", slider_focus)
+	theme.set_stylebox("grabber_area_highlight", "HSlider", slider_focus)
 
 	theme.set_stylebox("panel", "PanelContainer", make_panel_style(Color(1.0, 1.0, 1.0, 0.20), COL_BG, 1))
 	theme.set_color("font_color", "Label", COL_TEXT)
@@ -295,8 +340,11 @@ static func create_terminal_theme() -> Theme:
 	var line_sb := make_button_style(Color(1.0, 1.0, 1.0, 0.20), Color(0.04, 0.06, 0.09, 0.84), 1)
 	line_sb.content_margin_top = 7
 	line_sb.content_margin_bottom = 7
+	var line_focus := make_focus_style(COL_FOCUS_RING, Color(0.05, 0.08, 0.12, 0.96), 2, 12)
+	line_focus.content_margin_top = 7
+	line_focus.content_margin_bottom = 7
 	theme.set_stylebox("normal", "LineEdit", line_sb)
-	theme.set_stylebox("focus", "LineEdit", make_button_style(COL_ACCENT, Color(0.05, 0.08, 0.12, 0.94), 1))
+	theme.set_stylebox("focus", "LineEdit", line_focus)
 	theme.set_color("font_color", "LineEdit", COL_TEXT)
 
 	return theme
