@@ -110,6 +110,8 @@ var _p_jp_bar: UiThemeFactory.SegmentedBar
 var _e_jp_bar: UiThemeFactory.SegmentedBar
 var _p_sub_lbl: Label
 var _e_sub_lbl: Label
+var _p_sub_ratio: float = 1.0
+var _e_sub_ratio: float = 1.0
 var _p_info_lbl: Label
 var _e_info_lbl: Label
 var _p_status_lbl: Label
@@ -151,6 +153,9 @@ var _last_round_sec: int = -1
 
 # Training Room (04) state & UI
 var _training_panel: PanelContainer
+var _training_hdr_lbl: Label = null
+var _training_reset_btn: Button = null
+var _drill_retry_btn: Button = null
 var _training_checklist_panel: PanelContainer
 var _training_checklist_hdr: Label
 var _training_checklist_box: VBoxContainer
@@ -222,6 +227,7 @@ func _on_input_device_changed(_d: String) -> void:
 	_refresh_controls_and_movelist()
 
 func _on_joypad_slots_changed() -> void:
+	_refresh_sub_cooldown_labels()
 	_refresh_movelist_text()
 
 func _ready() -> void:
@@ -401,9 +407,8 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 			if _p_jp_bar: _p_jp_bar.ratio = jp_v / maxf(1.0, mx)
 		)
 		f.sub_cd_changed.connect(func(r: float):
-			if _p_sub_lbl:
-				_p_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
-				_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if r >= 0.99 else UiThemeFactory.COL_MUTED)
+			_p_sub_ratio = r
+			_refresh_sub_cooldown_labels()
 		)
 		f.combo_sequence_changed.connect(func(txt: String):
 			if _p_chain_lbl: _p_chain_lbl.text = txt
@@ -426,9 +431,8 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 			if _e_jp_bar: _e_jp_bar.ratio = jp_v / maxf(1.0, mx)
 		)
 		f.sub_cd_changed.connect(func(r: float):
-			if _e_sub_lbl:
-				_e_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
-				_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if r >= 0.99 else UiThemeFactory.COL_MUTED)
+			_e_sub_ratio = r
+			_refresh_sub_cooldown_labels()
 		)
 		f.combo_sequence_changed.connect(func(txt: String):
 			if _e_chain_lbl: _e_chain_lbl.text = txt
@@ -590,7 +594,7 @@ func _build_hud(arena_id: String) -> void:
 	_p_jp_bar.ratio = 0.0
 	p_sub.add_child(_p_jp_bar)
 	_p_sub_lbl = Label.new()
-	_p_sub_lbl.text = "L1 PRONTA"
+	_p_sub_lbl.text = _format_sub_status_label(_p_sub_ratio, _player_fighter, false)
 	UiThemeFactory.apply_caption(_p_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	p_sub.add_child(_p_sub_lbl)
@@ -687,7 +691,7 @@ func _build_hud(arena_id: String) -> void:
 	e_sub.add_theme_constant_override("separation", 6)
 	e_col.add_child(e_sub)
 	_e_sub_lbl = Label.new()
-	_e_sub_lbl.text = "L1 PRONTA"
+	_e_sub_lbl.text = _format_sub_status_label(_e_sub_ratio, _enemy_fighter, true)
 	UiThemeFactory.apply_caption(_e_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	e_sub.add_child(_e_sub_lbl)
@@ -966,12 +970,12 @@ func _build_training_controls(parent: Control) -> void:
 	vb.add_theme_constant_override("separation", 5)
 	_training_panel.add_child(vb)
 
-	var hdr := Label.new()
-	hdr.text = "04 STANZA ALLENAMENTO [F1]"
-	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-	vb.add_child(hdr)
+	_training_hdr_lbl = Label.new()
+	_training_hdr_lbl.text = InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}")
+	_training_hdr_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_training_hdr_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_training_hdr_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	vb.add_child(_training_hdr_lbl)
 
 	var p_opt := OptionButton.new()
 	p_opt.name = "TrainingP1Select"
@@ -1007,12 +1011,12 @@ func _build_training_controls(parent: Control) -> void:
 	)
 	vb.add_child(m_opt)
 
-	var reset_btn := Button.new()
-	reset_btn.name = "TrainingResetButton"
-	reset_btn.text = "↺ RESET [Backspace]"
-	UiThemeFactory.apply_caption(reset_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	reset_btn.pressed.connect(reset_training_state)
-	vb.add_child(reset_btn)
+	_training_reset_btn = Button.new()
+	_training_reset_btn.name = "TrainingResetButton"
+	_training_reset_btn.text = InputPromptManager.format_tokens("↺ RESET {TRAINING_RESET}")
+	UiThemeFactory.apply_caption(_training_reset_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_training_reset_btn.pressed.connect(reset_training_state)
+	vb.add_child(_training_reset_btn)
 
 	var hb_chk := CheckButton.new()
 	hb_chk.name = "ToggleHitboxButton"
@@ -1355,13 +1359,13 @@ func _build_training_drill_hud(parent: Control) -> void:
 	btn_row.add_theme_constant_override("separation", 6)
 	vb.add_child(btn_row)
 
-	var retry_btn := Button.new()
-	retry_btn.name = "DrillRetryButton"
-	retry_btn.text = "Ripeti Drill [Backspace]"
-	retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_caption(retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	retry_btn.pressed.connect(reset_training_state)
-	btn_row.add_child(retry_btn)
+	_drill_retry_btn = Button.new()
+	_drill_retry_btn.name = "DrillRetryButton"
+	_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+	_drill_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_drill_retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_drill_retry_btn.pressed.connect(reset_training_state)
+	btn_row.add_child(_drill_retry_btn)
 
 	var back_btn := Button.new()
 	back_btn.name = "DrillReturnDossierButton"
@@ -1478,13 +1482,36 @@ func return_to_dossier_from_drill() -> void:
 	else:
 		get_tree().change_scene_to_file(target_scene)
 
+func _format_sub_status_label(ratio: float, fighter: FighterActor, is_enemy: bool) -> String:
+	var tag := "SOST"
+	if not is_enemy or _p2_is_local:
+		if fighter != null and fighter.input_channel != null and _p2_is_local and has_node("/root/InputManager"):
+			tag = str(get_node("/root/InputManager").call("format_tokens_for_channel", "{SUBSTITUTION}", fighter.input_channel, true))
+		else:
+			tag = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
+	return ("%s PRONTA" % tag) if ratio >= 0.99 else ("%s %d%%" % [tag, int(roundf(ratio * 100.0))])
+
+func _refresh_sub_cooldown_labels() -> void:
+	if _p_sub_lbl != null:
+		_p_sub_lbl.text = _format_sub_status_label(_p_sub_ratio, _player_fighter, false)
+		_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if _p_sub_ratio >= 0.99 else UiThemeFactory.COL_MUTED)
+	if _e_sub_lbl != null:
+		_e_sub_lbl.text = _format_sub_status_label(_e_sub_ratio, _enemy_fighter, true)
+		_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if _e_sub_ratio >= 0.99 else UiThemeFactory.COL_MUTED)
+
 func _refresh_controls_and_movelist() -> void:
 	if _controls_bar:
 		var arena_label: String = _arena_name_cached.replace("ANTICO MONASTERO SHADOWSLUG", "MONASTERO")
-		var extra: String = " • [F1] Panel [Bksp] Reset" if _is_training else ""
-		var raw_bar: String = "%s • {MOVE} Muovi {LIGHT} Legg {HEAVY} Pes/GB {SUBSTITUTION} L1 {SPECIAL} Spec/JL {GRAB} Presa {BLOCK} Parata {DASH} Dash {MOVELIST} Mosse%s" % [arena_label, extra]
-		var fmt_bar: String = InputPromptManager.format_tokens(raw_bar)
-		_controls_bar.text = fmt_bar.replace(" / ", "/").replace("[G/LMB+RMB]", "[G]").replace("Shift SX", "Shift")
+		var extra: String = " • {TRAINING_PANEL} Panel {TRAINING_RESET} Reset" if _is_training else ""
+		var raw_bar: String = "%s • {MOVE} Muovi {LIGHT} Legg {HEAVY} Pes/GB {SUBSTITUTION} Sost {SPECIAL} Spec/JL {GRAB} Presa {BLOCK} Parata {DASH} Dash {MOVELIST} Mosse%s" % [arena_label, extra]
+		_controls_bar.text = InputPromptManager.format_tokens_compact(raw_bar)
+	if _training_hdr_lbl:
+		_training_hdr_lbl.text = InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}")
+	if _training_reset_btn:
+		_training_reset_btn.text = InputPromptManager.format_tokens("↺ RESET {TRAINING_RESET}")
+	if _drill_retry_btn:
+		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+	_refresh_sub_cooldown_labels()
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()])
 	if _device_pill_lbl:
@@ -1546,7 +1573,7 @@ func _refresh_movelist_text() -> void:
 		var btns: Dictionary = ms.get("buttons", {})
 		lines.append("1 {LIGHT}: %s" % str(btns.get("1", {}).get("name", "-")))
 		lines.append("2 {HEAVY}: %s" % str(btns.get("2", {}).get("name", "-")))
-		lines.append("3 {SUBSTITUTION}: Sostituzione L1")
+		lines.append("3 {SUBSTITUTION}: Sostituzione")
 		lines.append("4 {SPECIAL}: %s" % str(btns.get("4", {}).get("name", "-")))
 	lines.append("")
 	lines.append("PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}  •  FORMA {TRANSFORM}")

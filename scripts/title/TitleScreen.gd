@@ -817,7 +817,7 @@ func _open_id_me_modal() -> void:
 
 	var stats := Label.new()
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats.text = "SLUG UID: %s\nAVATAR: %s  |  FIGHTER HUB: %s\nRANK: %s\nKARMA: %s (%d)\nSCONTRI: %d / %d\nMAX COMBO: %d  |  PUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\nSCONTRI TORNEO VINTI: %d\nJANKIE LINK: %d  |  SOSTITUZIONI L1: %d\nBUNKER FILE: %d / 7\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s\nSTATO: MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO" % [
+	stats.text = "SLUG UID: %s\nAVATAR: %s  |  FIGHTER HUB: %s\nRANK: %s\nKARMA: %s (%d)\nSCONTRI: %d / %d\nMAX COMBO: %d  |  PUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\nSCONTRI TORNEO VINTI: %d\nJANKIE LINK: %d  |  SOSTITUZIONI: %d\nBUNKER FILE: %d / 7\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s\nSTATO: MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO" % [
 		uid_text,
 		avatar_text,
 		hub_fighter_text,
@@ -1591,7 +1591,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var tr_desc := Label.new()
 		tr_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tr_desc.text = "Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ([Backspace]), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse."
+		tr_desc.text = InputPromptManager.format_tokens("Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ({TRAINING_RESET}), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse.")
 		tr_vb.add_child(tr_desc)
 
 		var tr_row := HFlowContainer.new()

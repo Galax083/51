@@ -20,7 +20,7 @@ glyphs = {
 "DASH": "[LS]",
 "DEVICE_LABEL": "GAMEPAD",
 "FWD": "[Avanti]",
-"GRAB": "[Btn E / W+N]",
+"GRAB": "[Btn W+Btn N]",
 "HEAVY": "[Btn N]",
 "HELP": "[Start]",
 "HOLD": "(Tieni)",
@@ -35,5 +35,8 @@ glyphs = {
 "SUBSTITUTION": "[Btn E]",
 "SUPER": "[RT / E+RB]",
 "SWITCH_NEXT": "[RB]",
+"SWITCH_TAG": "[RB]",
+"TRAINING_PANEL": "[Select]",
+"TRAINING_RESET": "[RS]",
 "TRANSFORM": "[LT]"
 }

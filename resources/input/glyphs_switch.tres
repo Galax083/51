@@ -20,7 +20,7 @@ glyphs = {
 "DASH": "[L-Stick]",
 "DEVICE_LABEL": "NINTENDO SWITCH",
 "FWD": "[↑ / Stick]",
-"GRAB": "[A / Y+X]",
+"GRAB": "[Y+X]",
 "HEAVY": "[X]",
 "HELP": "[+]",
 "HOLD": "(Tieni)",
@@ -35,5 +35,8 @@ glyphs = {
 "SUBSTITUTION": "[A]",
 "SUPER": "[ZR / A+R]",
 "SWITCH_NEXT": "[R]",
+"SWITCH_TAG": "[R]",
+"TRAINING_PANEL": "[-]",
+"TRAINING_RESET": "[R-Stick]",
 "TRANSFORM": "[ZL]"
 }

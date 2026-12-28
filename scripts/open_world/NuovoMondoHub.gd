@@ -1203,7 +1203,7 @@ func _show_help() -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = InputPromptManager.format_tokens(
 		"• {MOVE}: Movimento   • {JUMP}: Salto\n"
-		+ "• [1-4] / {SWITCH_NEXT}: Switch Personaggi\n"
+		+ "• {SWITCH_TAG}: Switch Personaggi\n"
 		+ "• {LIGHT}: Attacco Leggero / Sparo Plasma (AleDez)\n"
 		+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
 		+ "• {DASH}: Scatto rapido\n"

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="InputGlyphSet" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/InputGlyphSet.gd" id="1_stmdk"]
+
+[resource]
+script = ExtResource("1_stmdk")
+device_id = "steam_deck"
+device_label = "STEAM DECK"
+accent_color = Color(0.101960786, 0.62352943, 1, 1)
+glyphs = {
+"ATK1": "[X]",
+"ATK2": "[Y]",
+"ATK3": "[B]",
+"ATK4": "[R1]",
+"AUTO_CAM": "[R3]",
+"BACK": "[↓ / Stick]",
+"BLOCK": "[L1]",
+"CAM_HOLD": "[Stick Dx]",
+"CAM_ROT": "[Stick Dx]",
+"DASH": "[L3]",
+"DEVICE_LABEL": "STEAM DECK",
+"FWD": "[↑ / Stick]",
+"GRAB": "[X+Y]",
+"HEAVY": "[Y]",
+"HELP": "[Menu]",
+"HOLD": "(Tieni)",
+"INTERACT": "[B]",
+"JANKIE_LINK": "[R1 / R2]",
+"JUMP": "[A]",
+"LIGHT": "[X]",
+"MOVE": "[Stick Sx]",
+"MOVELIST": "[View]",
+"PAUSE": "[Menu]",
+"SPECIAL": "[R1 / R2]",
+"SUBSTITUTION": "[B]",
+"SUPER": "[R2 / B+R1]",
+"SWITCH_NEXT": "[R1]",
+"SWITCH_TAG": "[R1]",
+"TRAINING_PANEL": "[View]",
+"TRAINING_RESET": "[R3]",
+"TRANSFORM": "[L2]"
+}
