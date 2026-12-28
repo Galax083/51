@@ -704,7 +704,7 @@ func show_help() -> void:
 	var help_body := _help_body_override if not _help_body_override.is_empty() else (
 		"• {MOVE}: Movimento\n"
 		+ "• {JUMP}: Salto\n"
-		+ "• [1-4] / {SWITCH_NEXT}: Cambia Slaughter-boy (Tag-Switch)\n"
+		+ "• {SWITCH_TAG}: Cambia Slaughter-boy (Tag-Switch)\n"
 		+ "• {LIGHT}: Attacco Leggero / Abilità (catena combo 1-2-3)\n"
 		+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
 		+ "• {DASH}: Scatto rapido\n"

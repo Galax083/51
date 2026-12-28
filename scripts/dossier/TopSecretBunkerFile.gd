@@ -190,6 +190,10 @@ func _get_active_joy_id() -> int:
 	return -1
 
 
+func _get_active_joypad_id() -> int:
+	return _get_active_joy_id()
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return

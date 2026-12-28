@@ -117,6 +117,33 @@ jobs:
           "$GODOT" --version
           "$GODOT" --headless --path . --import --quit
 
+      - name: Verify Godot project headlessly
+        run: |
+          set -euo pipefail
+          GODOT="${RUNNER_TEMP}/godot/godot"
+
+          BOOT_LOG="${RUNNER_TEMP}/godot-boot.log"
+          set +e
+          "$GODOT" --headless --path . --quit >"$BOOT_LOG" 2>&1
+          BOOT_RC=$?
+          set -e
+          cat "$BOOT_LOG"
+          if [ "$BOOT_RC" -ne 0 ] || grep -aqE "SCRIPT ERROR|Parse Error" "$BOOT_LOG"; then
+            echo "::error::Godot headless boot verification failed (exit code: ${BOOT_RC})." >&2
+            exit 1
+          fi
+
+          VERIFY_LOG="${RUNNER_TEMP}/godot-verify-project.log"
+          set +e
+          "$GODOT" --headless --path . res://scenes/tools/verify_project.tscn >"$VERIFY_LOG" 2>&1
+          VERIFY_RC=$?
+          set -e
+          cat "$VERIFY_LOG"
+          if [ "$VERIFY_RC" -ne 0 ] || grep -aqE "SCRIPT ERROR|Parse Error|\[FAIL\]" "$VERIFY_LOG"; then
+            echo "::error::Godot project verification (verify_project.tscn) failed (exit code: ${VERIFY_RC})." >&2
+            exit 1
+          fi
+
       - name: Export Windows 64-bit release & zip
         env:
           TARGET_TAG: ${{ steps.meta.outputs.tag }}

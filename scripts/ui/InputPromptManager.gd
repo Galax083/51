@@ -44,14 +44,19 @@ func get_device_label() -> String:
 		return str(get_node("/root/InputManager").call("get_device_label"))
 	return "TASTIERA / MOUSE"
 
-func glyph(token: String) -> String:
+func glyph(token: String, compact: bool = false) -> String:
 	if has_node("/root/InputManager"):
-		return str(get_node("/root/InputManager").call("glyph", token))
+		return str(get_node("/root/InputManager").call("glyph", token, compact))
 	return "[" + token + "]"
 
-func format_tokens(template: String) -> String:
+func format_tokens(template: String, compact: bool = false) -> String:
 	if has_node("/root/InputManager"):
-		return str(get_node("/root/InputManager").call("format_tokens", template))
+		return str(get_node("/root/InputManager").call("format_tokens", template, compact))
+	return template
+
+func format_tokens_compact(template: String) -> String:
+	if has_node("/root/InputManager"):
+		return str(get_node("/root/InputManager").call("format_tokens_compact", template))
 	return template
 
 func format_steps(steps: Array) -> String:
