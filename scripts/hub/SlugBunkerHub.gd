@@ -11,6 +11,7 @@ const HUB_RADIUS: float = 21.0
 const BARRIER_RADIUS: float = 20.1
 const BARRIER_SEGMENTS: int = 24
 const TITLE_OVERLAY_PATH: String = "res://scenes/title/title_screen.tscn"
+const TitleScreenScript := preload("res://scripts/title/TitleScreen.gd")
 const TOURNAMENT_MATCH_SCENE_PATH: String = "res://scenes/tournament/tournament_arena.tscn"
 const BUNKER_FILE_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
 const DIEGETIC_MONITOR_SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
@@ -179,7 +180,7 @@ var _hint_bar_lbl: Label = null
 
 # Overlay riutilizzabile (TitleScreen.gd) per Alpha 0.2 -> 0.3
 var _overlay_layer: CanvasLayer = null
-var _overlay_host: Control = null
+var _overlay_host: TitleScreenScript = null
 var _overlay_open: bool = false
 
 # Overlay ID|Me (Alpha 0.4)
@@ -190,7 +191,7 @@ var _id_me_onboarding_active: bool = false
 
 # Overlay Top Secret Bunker File
 var _bunker_file_layer: CanvasLayer = null
-var _bunker_file_view: Control = null
+var _bunker_file_view: TopSecretBunkerFile = null
 var _bunker_file_open: bool = false
 
 # Shared material cache (res://assets/library/)
@@ -337,12 +338,8 @@ func _exit_tree() -> void:
 	_id_me_terminal = null
 	_id_me_layer = null
 	if _bunker_file_view != null and is_instance_valid(_bunker_file_view):
-		var bf_close_cb := Callable(self, "_on_bunker_file_closed")
-		if (
-			_bunker_file_view.has_signal("overlay_closed")
-			and _bunker_file_view.is_connected("overlay_closed", bf_close_cb)
-		):
-			_bunker_file_view.disconnect("overlay_closed", bf_close_cb)
+		if _bunker_file_view.overlay_closed.is_connected(_on_bunker_file_closed):
+			_bunker_file_view.overlay_closed.disconnect(_on_bunker_file_closed)
 		_bunker_file_view.queue_free()
 	_bunker_file_view = null
 	_bunker_file_layer = null
@@ -1660,8 +1657,8 @@ func _build_save_recovery_modal() -> void:
 	_save_recovery_body_lbl.name = "SaveRecoveryBodyLabel"
 	_save_recovery_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_save_recovery_body_lbl.text = (
-		"Il file di salvataggio principale risulta danneggiato e il backup automatico "
-		+ "non è valido. Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
+		"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
+		+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
 	)
 	UiThemeFactory.apply_body(_save_recovery_body_lbl)
 	vb.add_child(_save_recovery_body_lbl)
@@ -2026,11 +2023,17 @@ func _open_title_overlay(overlay_id: String) -> void:
 		if ps == null:
 			show_toast("Overlay non disponibile")
 			return
-		_overlay_host = ps.instantiate() as Control
+		var inst: Node = ps.instantiate()
+		_overlay_host = inst as TitleScreenScript
+		if _overlay_host == null:
+			if inst != null:
+				inst.queue_free()
+			show_toast("Overlay non disponibile")
+			return
 		_overlay_layer.add_child(_overlay_host)
 		_overlay_host.call("set_overlay_mode", true)
-		if _overlay_host.has_signal("overlay_closed"):
-			_overlay_host.connect("overlay_closed", Callable(self, "_on_title_overlay_closed"))
+		if not _overlay_host.overlay_closed.is_connected(_on_title_overlay_closed):
+			_overlay_host.overlay_closed.connect(_on_title_overlay_closed)
 
 	_overlay_open = true
 	_overlay_layer.visible = true
@@ -2081,12 +2084,17 @@ func _open_bunker_file_overlay() -> void:
 		if ps == null:
 			show_toast("Top Secret Bunker File non disponibile")
 			return
-		_bunker_file_view = ps.instantiate() as Control
+		var inst: Node = ps.instantiate()
+		_bunker_file_view = inst as TopSecretBunkerFile
+		if _bunker_file_view == null:
+			if inst != null:
+				inst.queue_free()
+			show_toast("Top Secret Bunker File non disponibile")
+			return
 		_bunker_file_layer.add_child(_bunker_file_view)
 		_bunker_file_view.call("set_overlay_mode", true)
-		var cb := Callable(self, "_on_bunker_file_closed")
-		if _bunker_file_view.has_signal("overlay_closed") and not _bunker_file_view.is_connected("overlay_closed", cb):
-			_bunker_file_view.connect("overlay_closed", cb)
+		if not _bunker_file_view.overlay_closed.is_connected(_on_bunker_file_closed):
+			_bunker_file_view.overlay_closed.connect(_on_bunker_file_closed)
 	_bunker_file_open = true
 	_overlay_open = true
 	_bunker_file_layer.visible = true

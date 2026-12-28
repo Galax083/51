@@ -43,7 +43,6 @@ var _strager_radio_lamp: MeshInstance3D
 var _strager_runes: Array[Node3D] = []
 var _strager_shrine_on: bool = false
 var _exterior_snow_fx: GPUParticles3D
-
 var _strager_flicker_lights: Array[Dictionary] = []
 var _strager_tape_lamp: MeshInstance3D
 var _strager_shrine_light: OmniLight3D
@@ -1383,70 +1382,7 @@ func _process(delta: float) -> void:
 				node.queue_free()
 			_projectiles.remove_at(i)
 
-	for i in range(_ring_vfx.size() - 1, -1, -1):
-		var r: Dictionary = _ring_vfx[i]
-		var kind := str(r.get("kind", "ring"))
-		var node: Node = r["node"]
-		var is_pooled := bool(r.get("pooled", false))
-		if (
-			is_pooled
-			and (not is_instance_valid(node) or int(node.get_meta("pool_gen", -1)) != int(r.get("pool_gen", -2)))
-		):
-			var stale_last := _ring_vfx.size() - 1
-			if i != stale_last:
-				_ring_vfx[i] = _ring_vfx[stale_last]
-			_ring_vfx.pop_back()
-			continue
-		var expired := false
-		if kind == "spark":
-			r["life"] = float(r["life"]) - delta
-			var vel: Vector3 = r["vel"]
-			vel.y -= 16.0 * delta
-			r["vel"] = vel
-			if is_instance_valid(node):
-				(node as Node3D).position += vel * delta
-			expired = float(r["life"]) <= 0.0
-		elif kind == "flash":
-			r["t"] = float(r["t"]) + delta
-			var prog := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
-			if is_instance_valid(node) and node is OmniLight3D:
-				var base_e := float(r.get("base_energy", 8.0 * (0.22 if GameState.reduce_flash_enabled else 1.0)))
-				(node as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
-			expired = prog >= 1.0
-		elif kind == "beam":
-			r["t"] = float(r["t"]) + delta
-			var prog := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
-			if is_instance_valid(node):
-				var br := float(r.get("base_r", 0.14)) * lerpf(1.0, 0.08, prog)
-				(node as Node3D).scale = Vector3(br, float(r.get("base_len", 1.0)), br)
-			expired = prog >= 1.0
-		elif kind == "pillar":
-			r["t"] = float(r["t"]) + delta
-			var prog := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
-			if is_instance_valid(node):
-				var sy := sin(prog * PI) * float(r.get("target", 1.35))
-				(node as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			expired = prog >= 1.0
-		else:
-			r["t"] = float(r["t"]) + delta
-			var prog := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
-			if is_instance_valid(node):
-				var s := lerpf(0.3, float(r["target"]), prog)
-				(node as Node3D).scale = Vector3(s, s, s)
-			expired = prog >= 1.0
-		if expired:
-			if is_pooled:
-				if is_instance_valid(node):
-					if _vfx_pool != null:
-						_vfx_pool.release_node(node)
-					elif node is Node3D:
-						(node as Node3D).visible = false
-			elif is_instance_valid(node):
-				node.queue_free()
-			var last_idx := _ring_vfx.size() - 1
-			if i != last_idx:
-				_ring_vfx[i] = _ring_vfx[last_idx]
-			_ring_vfx.pop_back()
+	VfxFactory.update_vfx_list(_ring_vfx, delta, _vfx_pool)
 
 	_interact_timer -= delta
 	if _interact_timer <= 0.0:

@@ -6,11 +6,11 @@ extends Node
 ## Nastysean anti-fly, combo sbloccabili, InputPromptManager, combat 4 tasti + Rage + weapon drop,
 ## terreno PBR, collisori Overworld e zero video non autorizzati.
 
-const SCENE_TOURNAMENT_ARENA := "res://scenes/tournament/tournament_arena.tscn"
-const SCENE_TITLE_SCREEN := "res://scenes/title/title_screen.tscn"
-const SCENE_DIEGETIC_MONITOR := "res://scenes/props/DiegeticVideoMonitor.tscn"
-const SCENE_TOP_SECRET_DOSSIER := "res://scenes/dossier/TopSecretBunkerFile.tscn"
-const SCENE_SLUG_BUNKER_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
+const TOURNAMENT_ARENA_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
+const TITLE_SCREEN_SCENE_PATH := "res://scenes/title/title_screen.tscn"
+const DIEGETIC_MONITOR_SCENE_PATH := "res://scenes/props/DiegeticVideoMonitor.tscn"
+const TOP_SECRET_DOSSIER_SCENE_PATH := "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const SLUG_BUNKER_HUB_SCENE_PATH := "res://scenes/hub/SlugBunkerHub.tscn"
 
 var _failures: int = 0
 
@@ -360,7 +360,7 @@ func _ready() -> void:
 			autoloads_clean = false
 	_check(autoloads_clean, "Zero Node3D in tutti gli 8 Autoload all'avvio")
 
-	var title_ps: PackedScene = load(SCENE_TITLE_SCREEN)
+	var title_ps: PackedScene = load(TITLE_SCREEN_SCENE_PATH)
 	_check(title_ps != null, "Scena caricata: title_screen.tscn")
 	if title_ps:
 		var t_inst := title_ps.instantiate()
@@ -436,7 +436,7 @@ func _ready() -> void:
 		p_inst.free()
 
 	# TournamentArena — 4-button combo, grab vs block, super/rage, signals, weapon drop on KO
-	var tour_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var tour_ps: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	_check(tour_ps != null, "Scena caricata: tournament_arena.tscn")
 	if tour_ps:
 		GameState.pending_match = {
@@ -887,7 +887,7 @@ func _ready() -> void:
 	_check(arena_layers_ok, "Tutte e 5 le arene Batch A hanno ArenaFloor (World) e ArenaWalls (ArenaWall)")
 
 	# FighterActor capsule/layers/hurtbox/hitbox + TournamentMatch SpringArm3D/CameraCut
-	var t_ps2: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var t_ps2: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	if t_ps2:
 		var m2 := t_ps2.instantiate()
 		add_child(m2)
@@ -1216,7 +1216,7 @@ func _ready() -> void:
 	)
 
 	# Dark Glass HUD + Best of 5 + KO slow-mo + Double KO + Time Over + Instant Rematch
-	var t_ps_v16: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var t_ps_v16: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	if t_ps_v16:
 		GameState.pending_match = {
 			"player_id": "nastysean",
@@ -1272,8 +1272,8 @@ func _ready() -> void:
 		_check(
 			bbc_ok and vig_no_screen_copy,
 			(
-				"TournamentHud usa 1 BackBufferCopy condiviso (COPY_MODE_VIEWPORT) "
-				+ "dopo vignette e vignette_grade.gdshader senza hint_screen_texture"
+				"TournamentHud usa 1 BackBufferCopy condiviso (COPY_MODE_VIEWPORT) dopo vignette "
+				+ "e vignette_grade.gdshader senza hint_screen_texture"
 			)
 		)
 		mv16._process(1.0)
@@ -1351,7 +1351,7 @@ func _ready() -> void:
 		)
 
 		# Free Training Suite checks (telemetry, 12-slot tape, dummy roster,
-		# guard_after_first, record/playback, corner resets, refills, gamepad actions)
+		# guard_after_first, record/playback, corner resets, independent refills, gamepad actions)
 		var tel_node: TrainingTelemetry = tr16.get_node_or_null("TrainingTelemetry") as TrainingTelemetry
 		var tape_node: Node = tr16.find_child("InputHistoryTape", true, false)
 		var fd_track_node: Node = tr16.find_child("FrameDataBarTrack", true, false)
@@ -1578,8 +1578,8 @@ func _ready() -> void:
 	_check(cam_b_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch B (spring >= 3.5, zero NaN)")
 	_check(ground_fx_ok, "Ground impact VFX su impatti pesanti genera particelle e sveglia i RigidBody3D vicini")
 
-	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid),
-	# AnimationTree, Facial/Eye Swap, Signature Kits & 105 Mosse ===
+	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid), AnimationTree,
+	# Facial/Eye Swap, Signature Kits & 105 Mosse ===
 	var v19_expected := {
 		"nastysean": {"uid": "15120031570", "sig": "Sequenza del Cortile"},
 		"sonny_sawjer": {"uid": "17120031570", "sig": "Sgasata Sawjer"},
@@ -1740,7 +1740,7 @@ func _ready() -> void:
 		if load(sp) as Shader == null:
 			sh_ok = false
 	_check(sh_ok, "v1.10: 5 shader VFX parametrici caricati")
-	var t_ps110: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var t_ps110: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	var m110 := t_ps110.instantiate()
 	add_child(m110)
 	var pool110 := m110.find_child("VfxPool", true, false) as VfxPool
@@ -1890,7 +1890,7 @@ func _ready() -> void:
 			brackets_ok = false
 	_check(brackets_ok, "Beta 1: TournamentBracket 4/8/12/16 simulato fino al campione")
 
-	var ts_ps_b1: PackedScene = load(SCENE_TITLE_SCREEN)
+	var ts_ps_b1: PackedScene = load(TITLE_SCREEN_SCENE_PATH)
 	var ts_b1 := ts_ps_b1.instantiate()
 	add_child(ts_b1)
 	var tabs_b1_ok := true
@@ -2567,7 +2567,7 @@ func _ready() -> void:
 	var saved_trials_a06: Dictionary = GameState.combo_trials_completed.duplicate(true)
 	var saved_rank_a06: String = GameState.rank
 
-	var bf_ps: PackedScene = load(SCENE_TOP_SECRET_DOSSIER) as PackedScene
+	var bf_ps: PackedScene = load(TOP_SECRET_DOSSIER_SCENE_PATH) as PackedScene
 	_check(bf_ps != null, "Alpha 0.6: Scena caricata: TopSecretBunkerFile.tscn")
 	if bf_ps != null:
 		var bf_node: Node = bf_ps.instantiate()
@@ -2960,7 +2960,7 @@ func _ready() -> void:
 			a063_gi_ok = a063_gi_txt.contains("tmp/drive_refs/") and a063_gi_txt.contains("tmp/video_inbox/")
 	_check(a063_gi_ok, "Alpha 0.6.3: .gitignore include tmp/drive_refs/ e tmp/video_inbox/")
 
-	var a063_mon_ps: PackedScene = load(SCENE_DIEGETIC_MONITOR) as PackedScene
+	var a063_mon_ps: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
 	var a063_mon_ok: bool = false
 	var a063_vp_ok: bool = false
 	var a063_fb_ok: bool = false
@@ -3102,13 +3102,20 @@ func _ready() -> void:
 
 	var a065_ds_node: Node = root.get_node_or_null("DebugSuite")
 	var a065_ds_gizmos: DebugGizmos3D = a065_ds_node.get("gizmos_3d") as DebugGizmos3D if a065_ds_node != null else null
+	var a065_ds_wd: RuntimeWatchdog = a065_ds_node.get("watchdog") as RuntimeWatchdog if a065_ds_node != null else null
 	var a065_ds_ok: bool = (
 		a065_ds_node != null
 		and not bool(a065_ds_node.call("is_any_panel_open"))
 		and a065_ds_gizmos != null
 		and not a065_ds_gizmos.is_enabled()
+		and a065_ds_wd != null
+		and not a065_ds_wd.is_enabled()
+		and not a065_ds_wd.is_processing()
+		and not bool(a065_ds_node.call("is_watchdog_enabled"))
 	)
-	_check(a065_ds_ok, "Alpha 0.6.5: Autoload DebugSuite presente e default OFF (pannelli e gizmos_3d spenti)")
+	_check(
+		a065_ds_ok, "Alpha 0.6.5: Autoload DebugSuite presente e default OFF (pannelli, gizmos_3d e watchdog spenti)"
+	)
 
 	var a065_ov_ps: PackedScene = load("res://scenes/debug/DebugOverlay.tscn") as PackedScene
 	var a065_ov_ok: bool = false
@@ -3146,32 +3153,83 @@ func _ready() -> void:
 
 	var a065_wd_ok: bool = false
 	var a065_wd_err: int = -1
-	if a065_ds_node != null and a065_ds_node.get("watchdog") != null:
-		var a065_wd: RuntimeWatchdog = a065_ds_node.get("watchdog") as RuntimeWatchdog
-		var a065_wd_res: Dictionary = a065_wd.run_immediate_check()
+	var a065_wd_fighters: int = 0
+	var a065_wd_weapons: int = 0
+	var a065_wd_idle_ok: bool = false
+	if a065_ds_wd != null:
+		var wd_probe_arena: Node3D = Node3D.new()
+		wd_probe_arena.name = "A065WatchdogProbeArena"
+		add_child(wd_probe_arena)
+		var wd_fighter: FighterActor = FighterActor.new()
+		wd_fighter.name = "A065WdFighter"
+		wd_probe_arena.add_child(wd_fighter)
+		wd_fighter.setup("sonny_sawjer", "", false, 8.6)
+		var wd_dropped: RigidBody3D = RigidBody3D.new()
+		wd_dropped.name = "DroppedWeapon"
+		wd_dropped.add_to_group("weapons")
+		wd_probe_arena.add_child(wd_dropped)
+		wd_dropped.global_position = Vector3(0.0, 0.5, 0.0)
+
+		var a065_wd_res: Dictionary = a065_ds_wd.run_immediate_check()
 		a065_wd_err = int(a065_wd_res.get("error_count", -1))
-		a065_wd_ok = a065_wd_err == 0
+		a065_wd_fighters = int(a065_wd_res.get("fighters_checked", 0))
+		a065_wd_weapons = int(a065_wd_res.get("weapons_checked", 0))
+		a065_wd_ok = (
+			a065_wd_err == 0
+			and a065_wd_fighters >= 1
+			and a065_wd_weapons >= 2
+			and wd_fighter.is_in_group("fighters")
+			and wd_fighter.weapon_actor != null
+			and wd_fighter.weapon_actor.is_in_group("weapons")
+		)
+
+		await get_tree().process_frame
+		a065_wd_idle_ok = (not a065_ds_wd.is_processing()) and is_zero_approx(float(a065_ds_wd.get("_accum")))
+
+		remove_child(wd_probe_arena)
+		wd_probe_arena.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
 	_check(
-		a065_wd_ok, "Alpha 0.6.5: DebugSuite.watchdog.run_immediate_check() error_count == %d (atteso 0)" % a065_wd_err
+		a065_wd_ok,
+		(
+			"Alpha 0.6.5: DebugSuite.watchdog.run_immediate_check() gruppi fighters=%d weapons=%d error_count=%d (atteso 0)"
+			% [a065_wd_fighters, a065_wd_weapons, a065_wd_err]
+		)
 	)
+	_check(a065_wd_idle_ok, "Alpha 0.6.5: RuntimeWatchdog zero _process() ticks a pannelli chiusi")
 
 	var a065_toggle_ok: bool = false
-	if a065_ds_node != null:
+	if a065_ds_node != null and a065_ds_wd != null:
 		a065_ds_node.call("toggle_telemetry")
 		var t_open: bool = bool(a065_ds_node.call("is_any_panel_open"))
+		var wd_on_panel: bool = a065_ds_wd.is_enabled() and a065_ds_wd.is_processing()
 		var g_on: bool = bool(a065_ds_node.call("toggle_gizmos"))
 		a065_ds_node.call("toggle_sandbox")
 		a065_ds_node.call("toggle_inspector")
 		a065_ds_node.call("close_all")
+		var wd_off_after_close: bool = not a065_ds_wd.is_enabled() and not a065_ds_wd.is_processing()
+		a065_ds_node.call("set_watchdog_enabled", true)
+		var wd_on_flag: bool = (
+			bool(a065_ds_node.call("is_watchdog_enabled")) and a065_ds_wd.is_enabled() and a065_ds_wd.is_processing()
+		)
+		a065_ds_node.call("close_all")
 		a065_toggle_ok = (
 			t_open
+			and wd_on_panel
 			and g_on
+			and wd_off_after_close
+			and wd_on_flag
 			and not bool(a065_ds_node.call("is_any_panel_open"))
+			and not bool(a065_ds_node.call("is_watchdog_enabled"))
 			and a065_ds_gizmos != null
 			and not a065_ds_gizmos.is_enabled()
+			and not a065_ds_wd.is_enabled()
+			and not a065_ds_wd.is_processing()
 		)
 	_check(
-		a065_toggle_ok, "Alpha 0.6.5: DebugSuite toggle (telemetry/gizmos/sandbox/inspector) e close_all() tornano OFF"
+		a065_toggle_ok,
+		"Alpha 0.6.5: DebugSuite toggle (telemetry/gizmos/sandbox/inspector/watchdog) e close_all() tornano OFF"
 	)
 
 	var a065_snap_ok: bool = false
@@ -3374,8 +3432,8 @@ func _ready() -> void:
 		a068_methods_ok and a068_shake_isolated and a068_cam_active_ok and a068_no_leak,
 		(
 			(
-				"Alpha 0.6.8: ArenaCameraController API/ShakeOffset isolato/"
-				+ "ensure_camera_active/zero leak (methods=%s shake=%s active=%s orphans=%d->%d objs=%d->%d)"
+				"Alpha 0.6.8: ArenaCameraController API/ShakeOffset isolato/ensure_camera_active/"
+				+ "zero leak (methods=%s shake=%s active=%s orphans=%d->%d objs=%d->%d)"
 			)
 			% [
 				str(a068_methods_ok),
@@ -3391,7 +3449,7 @@ func _ready() -> void:
 
 	var a068_hub_cam_ok: bool = false
 	var a068_pl_cam_ok: bool = false
-	var a068_hub_ps: PackedScene = load(SCENE_SLUG_BUNKER_HUB) as PackedScene
+	var a068_hub_ps: PackedScene = load(SLUG_BUNKER_HUB_SCENE_PATH) as PackedScene
 	if a068_hub_ps != null:
 		var a068_hub_inst: Node = a068_hub_ps.instantiate()
 		add_child(a068_hub_inst)
@@ -3726,7 +3784,7 @@ func _ready() -> void:
 		)
 	)
 
-	var mon_scene: PackedScene = load(SCENE_DIEGETIC_MONITOR) as PackedScene
+	var mon_scene: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
 	var mon_ok: bool = false
 	if mon_scene != null:
 		var mon_inst: DiegeticVideoMonitor = mon_scene.instantiate() as DiegeticVideoMonitor
@@ -3743,7 +3801,7 @@ func _ready() -> void:
 			mon_inst.free()
 	_check(mon_ok, "Alpha 0.7 Step 7A.4: DiegeticVideoMonitor SubViewport UPDATE_WHEN_VISIBLE / UPDATE_DISABLED OK")
 
-	var dossier_ps: PackedScene = load(SCENE_TOP_SECRET_DOSSIER) as PackedScene
+	var dossier_ps: PackedScene = load(TOP_SECRET_DOSSIER_SCENE_PATH) as PackedScene
 	var dossier_vp_ok: bool = false
 	if dossier_ps != null:
 		var dossier_inst: TopSecretBunkerFile = dossier_ps.instantiate() as TopSecretBunkerFile
@@ -3801,15 +3859,10 @@ func _ready() -> void:
 
 	# ── Runtime Recovery Overlay & Build Capability Gate ──
 	var gate_ok: bool = (
-		not BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(true, false, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(false, true, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(
-			false, false, PackedStringArray(), PackedStringArray(["--live-qa"])
-		)
-		and BuildCapabilities.evaluate_dev_tools_enabled(
-			false, false, PackedStringArray(["--dev-tools"]), PackedStringArray()
-		)
+		not BuildCapabilities.evaluate_dev_tools_enabled(false, false)
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, false)
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, true)
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, true)
 	)
 	BuildCapabilities.set_test_override(0)
 	var rel_dev := DevOverlay.new()
@@ -3833,10 +3886,39 @@ func _ready() -> void:
 	)
 	remove_child(rel_ds)
 	rel_ds.free()
+
+	var qa_script: Script = load("res://scripts/tools/LiveQaRunner.gd") as Script
+	var rel_qa: Node = qa_script.new() as Node
+	add_child(rel_qa)
+	var rel_qa_inactive: bool = (
+		not bool(rel_qa.get("_active")) and not rel_qa.is_processing() and not rel_qa.is_physics_processing()
+	)
+	remove_child(rel_qa)
+	rel_qa.free()
 	BuildCapabilities.clear_test_override()
+
+	var qa_user_root: String = ProjectSettings.globalize_path("user://").replace("\\", "/").rstrip("/")
+	var qa_res_tmp_root: String = ProjectSettings.globalize_path("res://tmp").replace("\\", "/").rstrip("/")
+	var qa_out_export_default: String = LiveQaRunner.resolve_safe_out_dir("", "1280x720", false).replace("\\", "/")
+	var qa_out_editor_tmp: String = LiveQaRunner.resolve_safe_out_dir("tmp/live_qa", "1280x720", true).replace(
+		"\\", "/"
+	)
+	var qa_paths_ok: bool = (
+		qa_out_export_default.begins_with(qa_user_root + "/")
+		and qa_out_editor_tmp.begins_with(qa_res_tmp_root + "/")
+		and LiveQaRunner.resolve_safe_out_dir("/tmp/evil", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("C:/Windows/Temp", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("res://tmp/live_qa", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("user://live_qa/../escape", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("user://live_qa", "../escape", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("res://scripts/evil", "1280x720", true).is_empty()
+	)
 	_check(
-		gate_ok and rel_dev_inactive and rel_ds_inactive,
-		"BuildCapabilities gate: release disabilita DebugSuite/DevOverlay, debug/--live-qa/--dev-tools abilitati OK"
+		gate_ok and rel_dev_inactive and rel_ds_inactive and rel_qa_inactive and qa_paths_ok,
+		(
+			"BuildCapabilities gate: release disabilita DebugSuite/DevOverlay/LiveQaRunner, "
+			+ "debug/alpha_debug abilitati e path QA confinati OK"
+		)
 	)
 
 	# Recovery Check 1: Corruzione save_data.json + .bak -> quarantena & recovery event (no silent onboarding)
@@ -4156,7 +4238,7 @@ func _ready() -> void:
 		"best_of": 3,
 		"p2_control_mode": "pad_vs_pad",
 	}
-	var hp_match_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA) as PackedScene
+	var hp_match_ps: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH) as PackedScene
 	var hp_match_ok: bool = false
 	if hp_match_ps != null:
 		var hp_match: Node = hp_match_ps.instantiate()
@@ -4217,7 +4299,7 @@ func _ready() -> void:
 	_check(hp_match_ok, "Alpha 0.7: TournamentMatch hot-plug pause, pad reclaim, KB fallback e KO slow-mo OK")
 
 	# SlugBunkerHub non-blocking toast on hot-plug
-	var hp_hub_ps: PackedScene = load(SCENE_SLUG_BUNKER_HUB) as PackedScene
+	var hp_hub_ps: PackedScene = load(SLUG_BUNKER_HUB_SCENE_PATH) as PackedScene
 	var hp_hub_ok: bool = false
 	if hp_hub_ps != null:
 		var hp_hub: Node = hp_hub_ps.instantiate()
@@ -4515,7 +4597,7 @@ func _ready() -> void:
 
 	# 3. shared_kb with keyboard_only preset active + P2 HUD (combo panel & movelist tabs)
 	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
-	var tour_2p_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var tour_2p_ps: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	if tour_2p_ps != null:
 		GameState.pending_match = {
 			"player_id": "nastysean",
@@ -4794,7 +4876,7 @@ func _ready() -> void:
 		"VfxFactory.spawn_debris_chunks: 6/6 MeshInstance3D con SHADOW_CASTING_SETTING_OFF"
 	)
 
-	var vfx_t_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var vfx_t_ps: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	var vfx_m := vfx_t_ps.instantiate()
 	add_child(vfx_m)
 	var vfx_pool_chk := vfx_m.find_child("VfxPool", true, false) as VfxPool
@@ -4834,8 +4916,73 @@ func _ready() -> void:
 	)
 	vfx_m.free()
 
-	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay,
-	# Voice Bus Decoupling, Title Mute & Diegetic Monitor Captions ──
+	var prev_reduce_flash: bool = GameState.reduce_flash_enabled
+	var vfx_update_ok := true
+	for reduce_state in [false, true]:
+		GameState.reduce_flash_enabled = reduce_state
+		var vfx_host := Node3D.new()
+		add_child(vfx_host)
+		var vfx_entries: Array[Dictionary] = []
+		VfxFactory.spawn_spark_burst(vfx_host, vfx_entries, Vector3.ZERO, Color("#ff8a24"), 1, 0.20, false, false)
+		var spark_node: Node3D = vfx_entries[0]["node"]
+		var spark_start_pos: Vector3 = spark_node.position
+		VfxFactory.spawn_muzzle_flash(vfx_host, vfx_entries, Vector3(1, 0, 0), Color("#5ce1ff"))
+		var flash_entry: Dictionary = vfx_entries[1]
+		var flash_node: OmniLight3D = flash_entry["node"]
+		var expected_flash_base: float = 8.5 * (0.22 if reduce_state else 1.0)
+		var fallback_flash := OmniLight3D.new()
+		vfx_host.add_child(fallback_flash)
+		vfx_entries.append({"kind": "flash", "node": fallback_flash, "t": 0.0, "dur": 0.12})
+		VfxFactory.spawn_line_beam(vfx_host, vfx_entries, Vector3.ZERO, Vector3(0, 2, 0), Color("#4da8ff"), 0.2, 0.20)
+		var beam_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		VfxFactory.spawn_bone_pillars(vfx_host, vfx_entries, Vector3.ZERO, Vector3.FORWARD, Color("#39ff6d"), 1)
+		var pillar_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		var ring_node: Node3D = VfxFactory.spawn_ring(vfx_host, vfx_entries, Vector3.ZERO, Color("#ff182e"), 2.0, 0.20)
+		VfxFactory.spawn_slash_arc(vfx_host, vfx_entries, Vector3.ZERO, Color("#ffffff"), Vector3.FORWARD)
+		var slash_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		var zero_dur_node := Node3D.new()
+		vfx_host.add_child(zero_dur_node)
+		vfx_entries.append({"kind": "ring", "node": zero_dur_node, "t": 0.0, "dur": 0.0, "target": 1.5})
+		var freed_node := Node3D.new()
+		freed_node.free()
+		vfx_entries.append({"kind": "spark", "node": freed_node, "vel": Vector3.UP, "life": 0.05})
+
+		VfxFactory.update_vfx_list(vfx_entries, 0.06)
+		var expected_fallback_mid: float = lerpf(1.8 if reduce_state else 7.5, 0.0, 0.5)
+		var mid_ok: bool = (
+			is_equal_approx(float(flash_entry.get("base_energy", -1.0)), expected_flash_base)
+			and is_equal_approx(flash_node.light_energy, lerpf(expected_flash_base, 0.0, 0.5))
+			and is_equal_approx(fallback_flash.light_energy, expected_fallback_mid)
+			and spark_node.position != spark_start_pos
+			and beam_node.scale.x < 0.2
+			and pillar_node.scale.y > 0.1
+			and is_equal_approx(ring_node.scale.x, ring_node.scale.y)
+			and is_equal_approx(slash_node.scale.y, 0.25)
+			and slash_node.scale.x > 0.35
+			and zero_dur_node.is_queued_for_deletion()
+		)
+		for _tick in range(10):
+			VfxFactory.update_vfx_list(vfx_entries, 0.10)
+		var done_ok: bool = (
+			vfx_entries.is_empty()
+			and spark_node.is_queued_for_deletion()
+			and flash_node.is_queued_for_deletion()
+			and fallback_flash.is_queued_for_deletion()
+			and beam_node.is_queued_for_deletion()
+			and pillar_node.is_queued_for_deletion()
+			and ring_node.is_queued_for_deletion()
+			and slash_node.is_queued_for_deletion()
+		)
+		vfx_update_ok = vfx_update_ok and mid_ok and done_ok
+		vfx_host.free()
+	GameState.reduce_flash_enabled = prev_reduce_flash
+	_check(
+		vfx_update_ok,
+		"VfxFactory.update_vfx_list: ciclo di vita spark/flash/beam/pillar/ring/slash + reduce_flash_enabled OK"
+	)
+
+	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling,
+	# Title Mute & Diegetic Monitor Captions ──
 	var cap_overlay: Node = root.get_node_or_null("CaptionOverlay")
 	_check(
 		cap_overlay != null and _count_type(cap_overlay, Node3D) == 0, "Autoload CaptionOverlay attivo con zero Node3D"
@@ -4945,7 +5092,7 @@ func _ready() -> void:
 	var tr_cb := func(tid: String, playing: bool) -> void: track_signals.append({"id": tid, "playing": playing})
 	AudioManager.music_track_changed.connect(tr_cb)
 	AudioManager.stop_music()
-	var title_acc_ps: PackedScene = load(SCENE_TITLE_SCREEN)
+	var title_acc_ps: PackedScene = load(TITLE_SCREEN_SCENE_PATH)
 	if title_acc_ps != null:
 		var t_acc := title_acc_ps.instantiate()
 		add_child(t_acc)
@@ -4988,7 +5135,7 @@ func _ready() -> void:
 	AudioManager.music_track_changed.disconnect(tr_cb)
 
 	# 4) DiegeticVideoMonitor caption_text metadata in Hub and Arena
-	var hub_mon_ps: PackedScene = load(SCENE_SLUG_BUNKER_HUB)
+	var hub_mon_ps: PackedScene = load(SLUG_BUNKER_HUB_SCENE_PATH)
 	var hub_mon_ok: bool = false
 	if hub_mon_ps != null:
 		var hub_inst := hub_mon_ps.instantiate()
@@ -5001,7 +5148,7 @@ func _ready() -> void:
 				and hub_mon.emit_caption_to_overlay(2.0)
 			)
 		hub_inst.free()
-	var arena_mon_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var arena_mon_ps: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	var arena_mon_ok: bool = false
 	if arena_mon_ps != null:
 		var arena_inst := arena_mon_ps.instantiate()
@@ -5061,7 +5208,7 @@ func _ready() -> void:
 	_check(guest_ok, "Guest Quick-Play: IdMeTerminalOverlay guest button & non-persistent GameState session OK")
 
 	# Hub Multi-Menu direct buttons, collapsible teleports & pending overlay auto-open
-	var mm_hub_ps: PackedScene = load(SCENE_SLUG_BUNKER_HUB) as PackedScene
+	var mm_hub_ps: PackedScene = load(SLUG_BUNKER_HUB_SCENE_PATH) as PackedScene
 	if mm_hub_ps != null:
 		var mm_inst: Node = mm_hub_ps.instantiate()
 		add_child(mm_inst)
@@ -5391,7 +5538,7 @@ func _ready() -> void:
 	)
 
 	# 3) TitleScreen ID|Me delegation & single synchronized version string
-	var ts_ver_ps: PackedScene = load(SCENE_TITLE_SCREEN) as PackedScene
+	var ts_ver_ps: PackedScene = load(TITLE_SCREEN_SCENE_PATH) as PackedScene
 	if ts_ver_ps != null:
 		var ts_v := ts_ver_ps.instantiate()
 		add_child(ts_v)
@@ -5763,7 +5910,7 @@ func _ready() -> void:
 
 	# 6) TitleScreen _open_load_error_modal (danger pill, RIPROVA, TORNA ALL'HUB, no BLOCCATO IN BETA)
 	var ts_err_ok: bool = false
-	var ts_err_ps: PackedScene = load(SCENE_TITLE_SCREEN) as PackedScene
+	var ts_err_ps: PackedScene = load(TITLE_SCREEN_SCENE_PATH) as PackedScene
 	if ts_err_ps != null:
 		var ts_err_inst: Node = ts_err_ps.instantiate()
 		add_child(ts_err_inst)
@@ -5804,7 +5951,7 @@ func _ready() -> void:
 	)
 	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> xbox + PS/Switch/generic OK")
 
-	var ts_remap_ps: PackedScene = load(SCENE_TITLE_SCREEN) as PackedScene
+	var ts_remap_ps: PackedScene = load(TITLE_SCREEN_SCENE_PATH) as PackedScene
 	var ts_remap_ok: bool = false
 	if ts_remap_ps != null:
 		var ts_remap_inst: Node = ts_remap_ps.instantiate()
@@ -5816,7 +5963,7 @@ func _ready() -> void:
 			and hint_lbl.text.to_lower().contains("tastiera")
 			and hint_lbl.text.to_lower().contains("controller")
 		)
-		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_attack_light", true, false) as Button
+		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_pc_attack_light", true, false) as Button
 		if rbtn_light != null:
 			rbtn_light.emit_signal("pressed")
 		var awaiting_before_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
@@ -5826,7 +5973,7 @@ func _ready() -> void:
 		ts_remap_inst.call("_input", joy_cancel_ev)
 		var awaiting_after_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
 
-		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_jump", true, false) as Button
+		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_gamepad_jump", true, false) as Button
 		if rbtn_jump != null:
 			rbtn_jump.emit_signal("pressed")
 		var esc_ev := InputEventKey.new()
@@ -5837,7 +5984,7 @@ func _ready() -> void:
 		var awaiting_after_esc: String = str(ts_remap_inst.get("_awaiting_remap_action"))
 		await get_tree().process_frame
 		var focus_after_esc: Control = get_viewport().gui_get_focus_owner()
-		var focus_restored_ok: bool = focus_after_esc != null and focus_after_esc.name == "RemapBtn_jump"
+		var focus_restored_ok: bool = focus_after_esc != null and focus_after_esc.name == "RemapBtn_gamepad_jump"
 		ts_remap_ok = (
 			hint_ok
 			and awaiting_before_joy == "attack_light"
@@ -5846,9 +5993,9 @@ func _ready() -> void:
 			and focus_restored_ok
 		)
 		ts_remap_inst.free()
-	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, PC-only hint e ripristino focus RemapBtn OK")
+	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, dual-column hint e ripristino focus RemapBtn OK")
 
-	var bf_focus_ps: PackedScene = load(SCENE_TOP_SECRET_DOSSIER) as PackedScene
+	var bf_focus_ps: PackedScene = load(TOP_SECRET_DOSSIER_SCENE_PATH) as PackedScene
 	var bf_focus_ok: bool = false
 	if bf_focus_ps != null:
 		var bf_focus_node: Node = bf_focus_ps.instantiate()

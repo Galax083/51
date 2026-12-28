@@ -2,7 +2,7 @@ extends CanvasLayer
 
 ## Autoload SLA Debug Suite (`Alpha 0.6.4`, non distruttiva, Dark Glass).
 ## Default OFF al boot (`_process` spento quando pannelli e toast sono inattivi).
-## Attiva in Editor e nelle build Alpha Windows esportate; integra DevOverlay senza conflitti.
+## Attiva solo in Editor/debug o in build Alpha QA con feature `alpha_debug`; inerte nelle build release standard.
 
 const SAMPLE_BUF_SIZE: int = 120
 const UI_REFRESH_INTERVAL: float = 0.15
@@ -53,6 +53,7 @@ var _cached_weapon_ids: Array[String] = []
 var _walk_stack: Array[Node] = []
 var _fighters_buf: Array[FighterActor] = []
 var _dev_tools_enabled: bool = false
+var _watchdog_enabled: bool = false
 
 
 func is_dev_tools_enabled() -> bool:
@@ -67,6 +68,7 @@ func _ready() -> void:
 	if not _dev_tools_enabled:
 		visible = false
 		set_process(false)
+		set_physics_process(false)
 		set_process_unhandled_input(false)
 		return
 
@@ -498,6 +500,8 @@ func _process(delta: float) -> void:
 func _sync_process_state() -> void:
 	var active: bool = is_any_panel_open() or _toast_timer > 0.0
 	set_process(active)
+	if watchdog != null:
+		watchdog.set_enabled(is_any_panel_open() or _watchdog_enabled)
 
 
 func _show_toast(message: String) -> void:
@@ -543,6 +547,17 @@ func set_gizmos_enabled(v: bool) -> void:
 		gizmos_3d.set_enabled(v)
 
 
+func set_watchdog_enabled(v: bool) -> void:
+	if not _dev_tools_enabled:
+		return
+	_watchdog_enabled = v
+	_sync_process_state()
+
+
+func is_watchdog_enabled() -> bool:
+	return _watchdog_enabled
+
+
 func toggle_sandbox() -> void:
 	if not _dev_tools_enabled or _sandbox_panel == null:
 		return
@@ -572,6 +587,8 @@ func trigger_frame_step() -> void:
 func trigger_repro_snapshot(extra: Dictionary = {}) -> Dictionary:
 	if not _dev_tools_enabled:
 		return {"ok": false, "error": "dev_tools_disabled"}
+	if watchdog != null and not watchdog.is_enabled():
+		watchdog.run_immediate_check()
 	var ctx: Dictionary = extra.duplicate()
 	ctx["p99_ms"] = _compute_p99_ms()
 	var res: Dictionary = ReproSnapshotExporter.export_snapshot(get_tree(), ctx)
@@ -593,6 +610,7 @@ func close_all() -> void:
 	if _toast_panel != null:
 		_toast_panel.visible = false
 	_toast_timer = 0.0
+	_watchdog_enabled = false
 	set_gizmos_enabled(false)
 	_sync_process_state()
 

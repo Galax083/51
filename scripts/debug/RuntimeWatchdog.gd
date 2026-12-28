@@ -17,6 +17,7 @@ const STANDARD_SOCKETS: Array[String] = [
 	"Socket_Hip_L",
 ]
 
+var _enabled: bool = false
 var _accum: float = 0.0
 var _alerts: Array[Dictionary] = []
 var _last_alert_ms: Dictionary = {}
@@ -25,16 +26,28 @@ var _warning_count: int = 0
 var _last_scene_id: int = 0
 var _last_override_ok: bool = true
 var _last_override_summary: String = "unchecked"
-var _walk_stack: Array[Node] = []
 
 
 func _ready() -> void:
 	name = "RuntimeWatchdog"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_check_siag_overrides()
+	set_process(_enabled)
+
+
+func is_enabled() -> bool:
+	return _enabled
+
+
+func set_enabled(on: bool) -> void:
+	_enabled = on
+	_accum = 0.0
+	set_process(on)
 
 
 func _process(delta: float) -> void:
+	if not _enabled:
+		return
 	_accum += delta
 	if _accum < CHECK_INTERVAL_SEC:
 		return
@@ -92,33 +105,24 @@ func clear_alerts() -> void:
 func _check_scene_actors(scene_root: Node) -> Vector2i:
 	var fighters_checked: int = 0
 	var weapons_checked: int = 0
-	_walk_stack.clear()
-	_walk_stack.append(scene_root)
-	while not _walk_stack.is_empty():
-		var node: Node = _walk_stack.pop_back()
-		if not is_instance_valid(node):
+	var tree: SceneTree = get_tree()
+	if tree == null or scene_root == null or not is_instance_valid(scene_root):
+		return Vector2i.ZERO
+	for node: Node in tree.get_nodes_in_group("fighters"):
+		if not is_instance_valid(node) or not (node is FighterActor):
 			continue
-		if node is FighterActor:
-			fighters_checked += 1
-			_check_fighter(node as FighterActor)
-		elif _is_weapon_actor(node):
-			weapons_checked += 1
-			_check_weapon_node(node as Node3D)
-		var child_count: int = node.get_child_count()
-		for i: int in range(child_count):
-			_walk_stack.append(node.get_child(i))
+		if node != scene_root and not scene_root.is_ancestor_of(node):
+			continue
+		fighters_checked += 1
+		_check_fighter(node as FighterActor)
+	for node: Node in tree.get_nodes_in_group("weapons"):
+		if not is_instance_valid(node) or not (node is Node3D):
+			continue
+		if node != scene_root and not scene_root.is_ancestor_of(node):
+			continue
+		weapons_checked += 1
+		_check_weapon_node(node as Node3D)
 	return Vector2i(fighters_checked, weapons_checked)
-
-
-func _is_weapon_actor(node: Node) -> bool:
-	if not (node is Node3D):
-		return false
-	if node.name == "DroppedWeapon":
-		return true
-	var scr: Script = node.get_script() as Script
-	if scr != null and scr.get_global_name() == &"WeaponActor":
-		return true
-	return node.has_method("get_weapon_debug_state") and not (node is FighterActor)
 
 
 func _check_fighter(fighter: FighterActor) -> void:

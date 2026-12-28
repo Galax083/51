@@ -278,6 +278,11 @@ static func get_default_weapon_for_fighter(f_id: String, form_id: String = "") -
 	return ""
 
 
+func _enter_tree() -> void:
+	if not is_in_group("weapons"):
+		add_to_group("weapons")
+
+
 func setup(
 	w_id: String,
 	owner_actor: Node3D = null,

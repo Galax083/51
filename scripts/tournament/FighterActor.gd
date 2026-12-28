@@ -313,6 +313,7 @@ func _refresh_moveset() -> void:
 
 
 func _ready() -> void:
+	add_to_group("fighters")
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	up_direction = Vector3.UP
 	floor_max_angle = deg_to_rad(46.0)
