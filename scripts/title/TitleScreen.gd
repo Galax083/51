@@ -52,6 +52,8 @@ var _active_tournament_tab: String = "roster"
 var _id_badge_btn: Button
 var _id_me_terminal: IdMeTerminalOverlay = null
 var _music_mute_btn: Button = null
+var _settings_music_muted_chk: CheckButton = null
+var _settings_music_muted_badge: Label = null
 var _vignette_rect: ColorRect
 var _badge_lbl: Label = null
 var _subtitle_lbl: Label = null
@@ -886,11 +888,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if ke.pressed and not ke.echo and (ke.physical_keycode == KEY_M or ke.keycode == KEY_M):
 			var focus_owner: Control = get_viewport().gui_get_focus_owner()
 			var typing_text: bool = (focus_owner is LineEdit) or (focus_owner is TextEdit)
-			if (
-				not typing_text
-				and (_loading_layer == null or not _loading_layer.visible)
-				and (_modal_layer == null or not _modal_layer.visible)
-			):
+			var allow_modal_mute: bool = (
+				_modal_layer == null
+				or not _modal_layer.visible
+				or (_active_modal_kind == "settings" and _active_settings_tab == "audio")
+			)
+			if not typing_text and (_loading_layer == null or not _loading_layer.visible) and allow_modal_mute:
 				get_viewport().set_input_as_handled()
 				_toggle_title_music_mute()
 				return
@@ -918,8 +921,17 @@ func _on_music_track_changed(_track_id: String, _is_playing: bool) -> void:
 
 func _on_music_mute_changed(_is_muted: bool) -> void:
 	_update_music_mute_button()
+	_sync_settings_audio_mute_ui()
 	if _active_modal_kind == "album" and _active_album_tab == "jukebox":
 		_refresh_album_tab("jukebox")
+
+
+func _sync_settings_audio_mute_ui() -> void:
+	var muted: bool = AudioManager.is_music_muted()
+	if _settings_music_muted_chk != null and is_instance_valid(_settings_music_muted_chk):
+		_settings_music_muted_chk.set_pressed_no_signal(muted)
+	if _settings_music_muted_badge != null and is_instance_valid(_settings_music_muted_badge):
+		_settings_music_muted_badge.visible = muted
 
 
 func _update_music_mute_button() -> void:
@@ -1469,6 +1481,8 @@ func _build_settings_video_tab() -> void:
 
 
 func _build_settings_audio_tab() -> void:
+	_settings_music_muted_chk = null
+	_settings_music_muted_badge = null
 	var sliders := [
 		{"key": "master_volume", "label": tr("SETTINGS_AUDIO_MASTER"), "val": GameState.master_volume},
 		{"key": "music_volume", "label": tr("SETTINGS_AUDIO_MUSIC"), "val": GameState.music_volume},
@@ -1495,9 +1509,36 @@ func _build_settings_audio_tab() -> void:
 			func(v: float):
 				pct.text = "%d%%" % int(roundf(v * 100.0))
 				GameState.set_setting(skey, v)
+				if skey == "music_volume" and v > 0.0 and GameState.music_muted:
+					AudioManager.set_music_muted(false)
+					if AudioManager.get_current_track().is_empty():
+						AudioManager.play_music("slug_lofi")
 		)
 		row.add_child(sl)
 		row.add_child(pct)
+		if skey == "music_volume":
+			var muted_lbl := Label.new()
+			muted_lbl.name = "AudioMusicMutedIndicator"
+			muted_lbl.text = "🔇 MUTO"
+			muted_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			muted_lbl.visible = GameState.music_muted
+			UiThemeFactory.set_text_color(muted_lbl, UiThemeFactory.COL_WARN)
+			row.add_child(muted_lbl)
+			_settings_music_muted_badge = muted_lbl
+
+	var music_muted_chk := CheckButton.new()
+	music_muted_chk.name = "AudioMusicMutedCheck"
+	music_muted_chk.text = "Silenzia musica (Muto) [M]"
+	music_muted_chk.button_pressed = GameState.music_muted
+	music_muted_chk.toggled.connect(
+		func(pressed: bool):
+			AudioManager.set_music_muted(pressed)
+			if not pressed and AudioManager.get_current_track().is_empty():
+				AudioManager.play_music("slug_lofi")
+			AudioManager.play_sfx("ui_beep")
+	)
+	_settings_music_muted_chk = music_muted_chk
+	_tab_content_root().add_child(music_muted_chk)
 
 	var autoplay_chk := CheckButton.new()
 	autoplay_chk.name = "AutoplayTitleMusicCheck"

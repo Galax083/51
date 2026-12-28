@@ -3762,7 +3762,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_movelist(req_slot, false)
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_auto_cam"):
-		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
+		var next_mode: int = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
+		GameState.set_setting("tournament_cam_mode", next_mode)
 		_cam_mode_lbl.text = InputPromptManager.format_tokens(
 			"{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode]
 		)
