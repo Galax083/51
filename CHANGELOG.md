@@ -2,6 +2,20 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:07e927c587ee26534e221fbed7b593f35deb6c03 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:48 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• refactor: extract shared CustomBindingNormalizer in scripts/core (https://github.com/Galax083/51/commit/2b675ccd4a048709b38b64318334a69b0983996d)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/6ad3c101a4c716427a2ffffb99608cafdf57f82a...07e927c587ee26534e221fbed7b593f35deb6c03
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52411254963
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:c0c4590884f862599e05033cb1c3c620b6f0b346 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 23:47 UTC  |  Integrazioni: 1
