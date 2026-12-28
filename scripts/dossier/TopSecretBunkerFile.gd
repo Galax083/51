@@ -69,6 +69,8 @@ var _yaw_rad: float = PI
 var _is_dragging_preview: bool = false
 var _anim_time: float = 0.0
 var _joy_axis_x: float = 0.0
+var _joy_motion_axis_x: float = 0.0
+var _joy_motion_device_id: int = -1
 
 # UI references
 var _header_title_lbl: Label = null
@@ -77,6 +79,7 @@ var _trials_total_lbl: Label = null
 var _close_btn: Button = null
 var _slot_buttons: Dictionary = {}
 var _tab_buttons: Array[Button] = []
+var _cam_buttons: Array[Button] = []
 var _viewport_container: SubViewportContainer = null
 var _sub_viewport: SubViewport = null
 var _preview_cam: Camera3D = null
@@ -199,17 +202,19 @@ func _sync_sub_viewport_state() -> void:
 		_focus_scope.close(true)
 
 
-func _get_active_joypad_id() -> int:
+func _get_active_joy_id() -> int:
 	if has_node("/root/InputManager"):
-		var im: Node = get_node("/root/InputManager")
-		var active_id: int = int(im.get("last_joy_id"))
-		if active_id >= 0:
-			return active_id
-		var pads: Array[int] = Input.get_connected_joypads()
-		if not pads.is_empty():
-			return pads[0]
-		return -1
-	return 0
+		var joy_id: int = int(get_node("/root/InputManager").get("last_joy_id"))
+		if joy_id >= 0:
+			return joy_id
+	var pads: PackedInt32Array = Input.get_connected_joypads()
+	if not pads.is_empty():
+		return int(pads[0])
+	return -1
+
+
+func _get_active_joypad_id() -> int:
+	return _get_active_joy_id()
 
 
 func _process(delta: float) -> void:
@@ -220,9 +225,18 @@ func _process(delta: float) -> void:
 		yaw_delta -= YAW_KEY_SPEED * delta
 	if Input.is_action_pressed("ui_page_down"):
 		yaw_delta += YAW_KEY_SPEED * delta
-	var joy_id: int = _get_active_joypad_id()
-	_joy_axis_x = Input.get_joy_axis(joy_id, JOY_AXIS_RIGHT_X) if joy_id >= 0 else 0.0
-	if absf(_joy_axis_x) > STICK_DEADZONE:
+	var active_joy_id: int = _get_active_joy_id()
+	var deadzone: float = STICK_DEADZONE
+	if has_node("/root/InputManager"):
+		deadzone = float(get_node("/root/InputManager").get("stick_deadzone"))
+	var polled_x: float = Input.get_joy_axis(active_joy_id, JOY_AXIS_RIGHT_X) if active_joy_id >= 0 else 0.0
+	if not is_zero_approx(polled_x):
+		_joy_axis_x = polled_x
+	elif active_joy_id >= 0 and _joy_motion_device_id == active_joy_id:
+		_joy_axis_x = _joy_motion_axis_x
+	else:
+		_joy_axis_x = 0.0
+	if absf(_joy_axis_x) > deadzone:
 		yaw_delta += _joy_axis_x * YAW_KEY_SPEED * delta
 	if not is_zero_approx(yaw_delta):
 		rotate_preview_yaw(yaw_delta)
@@ -234,6 +248,13 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event is InputEventJoypadMotion:
+		var jm: InputEventJoypadMotion = event as InputEventJoypadMotion
+		if jm.axis == JOY_AXIS_RIGHT_X:
+			var active_joy_id: int = _get_active_joy_id()
+			if active_joy_id >= 0 and jm.device == active_joy_id:
+				_joy_motion_device_id = jm.device
+				_joy_motion_axis_x = jm.axis_value
 	if _focus_scope.handle_input(event, _tab_scroll):
 		return
 
@@ -497,16 +518,18 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(128, 56)
 		btn.focus_mode = Control.FOCUS_NONE if is_cls else Control.FOCUS_ALL
+		btn.disabled = is_cls
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if is_cls:
 			btn.text = "[LOCK] %s\nCLASSIFIED" % num
+			btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
 			btn.theme_type_variation = &"DangerButton"
 		else:
 			btn.text = "%s  %s" % [num, sname]
 			btn.theme_type_variation = &"DossierButton"
 			UiThemeFactory.apply_button_portrait_icon(btn, sid, 36)
-		btn.pressed.connect(_on_slot_pressed.bind(sid))
+			btn.pressed.connect(_on_slot_pressed.bind(sid))
 		slot_grid.add_child(btn)
 		_slot_buttons[sid] = btn
 
@@ -735,10 +758,15 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	cam_bar.add_theme_constant_override("separation", 4)
 	vp_overlay_root.add_child(cam_bar)
 
-	cam_bar.add_child(_make_cam_button("RotLeftBtn", "⟲", _on_rotate_left_pressed, "Ruota anteprima 3D a sinistra", "Ruota modello a sinistra"))
-	cam_bar.add_child(_make_cam_button("RotRightBtn", "⟳", _on_rotate_right_pressed, "Ruota anteprima 3D a destra", "Ruota modello a destra"))
-	cam_bar.add_child(_make_cam_button("ZoomOutBtn", "−", _on_zoom_out_pressed, "Riduci zoom anteprima 3D", "Allontana telecamera"))
-	cam_bar.add_child(_make_cam_button("ZoomInBtn", "+", _on_zoom_in_pressed, "Aumenta zoom anteprima 3D", "Avvicina telecamera"))
+	_cam_buttons.clear()
+	for cam_btn: Button in [
+		_make_cam_button("RotLeftBtn", "⟲", _on_rotate_left_pressed, "Ruota anteprima 3D a sinistra", "Ruota modello a sinistra"),
+		_make_cam_button("RotRightBtn", "⟳", _on_rotate_right_pressed, "Ruota anteprima 3D a destra", "Ruota modello a destra"),
+		_make_cam_button("ZoomOutBtn", "−", _on_zoom_out_pressed, "Riduci zoom anteprima 3D", "Allontana telecamera"),
+		_make_cam_button("ZoomInBtn", "+", _on_zoom_in_pressed, "Aumenta zoom anteprima 3D", "Avvicina telecamera"),
+	]:
+		cam_bar.add_child(cam_btn)
+		_cam_buttons.append(cam_btn)
 
 
 func _make_cam_button(btn_name: String, label_txt: String, callback: Callable, a11y_name: String = "", tooltip_txt: String = "") -> Button:
@@ -906,6 +934,71 @@ func _populate_active_tab() -> void:
 			_build_tab_moves(_tab_body)
 		_:
 			_build_tab_lore(_tab_body)
+	_wire_focus_neighbors()
+
+
+func _wire_focus_neighbors() -> void:
+	var active_slots: Array[Control] = []
+	for slot: Dictionary in ROSTER_SLOTS:
+		if bool(slot.get("classified", false)):
+			continue
+		var sid: String = str(slot.get("id", ""))
+		var btn: Button = _slot_buttons.get(sid, null) as Button
+		if btn != null and is_instance_valid(btn):
+			active_slots.append(btn)
+
+	UiFocusManager.wire_grid_neighbors(active_slots, 2, false, false)
+	UiFocusManager.wire_horizontal_chain(_cam_buttons, false)
+	UiFocusManager.wire_horizontal_chain(_tab_buttons, false)
+
+	var active_tab_btn: Control = null
+	if not _tab_buttons.is_empty():
+		active_tab_btn = _tab_buttons[clampi(_current_tab, 0, _tab_buttons.size() - 1)]
+
+	var selected_slot_btn: Control = _slot_buttons.get(_current_fighter_id, null) as Control
+	if selected_slot_btn == null or not active_slots.has(selected_slot_btn):
+		selected_slot_btn = active_slots[0] if not active_slots.is_empty() else null
+
+	# Top row of active roster links up to Close button; right edge links to active tab
+	for i: int in range(active_slots.size()):
+		var slot_ctrl: Control = active_slots[i]
+		if i < 2 and _close_btn != null and is_instance_valid(_close_btn):
+			UiFocusManager.set_neighbor(slot_ctrl, SIDE_TOP, _close_btn)
+		var is_right_edge: bool = (i % 2 == 1) or (i == active_slots.size() - 1)
+		if is_right_edge and active_tab_btn != null:
+			UiFocusManager.set_neighbor(slot_ctrl, SIDE_RIGHT, active_tab_btn)
+
+	if _close_btn != null and is_instance_valid(_close_btn):
+		if not active_slots.is_empty():
+			UiFocusManager.set_neighbor(_close_btn, SIDE_LEFT, active_slots[0])
+		if not _cam_buttons.is_empty():
+			UiFocusManager.link_vertical([_close_btn], _cam_buttons)
+			UiFocusManager.link_vertical(_cam_buttons, _tab_buttons)
+		elif not _tab_buttons.is_empty():
+			UiFocusManager.link_vertical([_close_btn], _tab_buttons)
+
+	if selected_slot_btn != null:
+		if not _cam_buttons.is_empty():
+			UiFocusManager.set_neighbor(_cam_buttons[0], SIDE_LEFT, selected_slot_btn)
+		if not _tab_buttons.is_empty():
+			UiFocusManager.set_neighbor(_tab_buttons[0], SIDE_LEFT, selected_slot_btn)
+
+	if _current_tab == TAB_MOVES and not _move_row_buttons.is_empty():
+		UiFocusManager.wire_vertical_chain(_move_row_buttons, false)
+		for tab_b: Button in _tab_buttons:
+			UiFocusManager.set_neighbor(tab_b, SIDE_BOTTOM, _move_row_buttons[0])
+		if active_tab_btn != null:
+			UiFocusManager.set_neighbor(_move_row_buttons[0], SIDE_TOP, active_tab_btn)
+		if selected_slot_btn != null:
+			for mv_b: Button in _move_row_buttons:
+				UiFocusManager.set_neighbor(mv_b, SIDE_LEFT, selected_slot_btn)
+		if _launch_drill_btn != null and is_instance_valid(_launch_drill_btn) and _launch_drill_btn.visible and not _launch_drill_btn.disabled:
+			UiFocusManager.link_vertical([_move_row_buttons[_move_row_buttons.size() - 1]], [_launch_drill_btn])
+			if selected_slot_btn != null:
+				UiFocusManager.set_neighbor(_launch_drill_btn, SIDE_LEFT, selected_slot_btn)
+	else:
+		for tab_b: Button in _tab_buttons:
+			UiFocusManager.set_neighbor(tab_b, SIDE_BOTTOM, null)
 
 
 func _build_classified_panel(parent: VBoxContainer) -> void:
