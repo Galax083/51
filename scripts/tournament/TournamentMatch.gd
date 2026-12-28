@@ -10,7 +10,6 @@ extends Node3D
 ##    toggle Hitbox/Hurtbox 3D, swap fighter/dummy e checklist live delle 15 mosse.
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
-const DIEGETIC_MONITOR_SCENE_PATH := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const PAUSE_HOLD_DURATION: float = 0.6
 const DRILL_TAPE_SLOTS: int = 12
 const CAM_MODE_NAMES := ["STORM AUTO-CAM", "CLASSICA 2.5D", "SPALLA P1"]
@@ -125,7 +124,6 @@ var _e_chain_lbl: Label
 var _round_pill_lbl: Label
 var _device_pill_lbl: Label
 var _cam_mode_lbl: Label
-var _controls_bar: Label
 var _controls_flow: HFlowContainer
 var _movelist_hint_chip: PanelContainer
 var _movelist_hint_lbl: Label
@@ -143,12 +141,8 @@ var _movelist_layer: CanvasLayer = null
 var _movelist_overlay: TournamentMovelistOverlay = null
 var _movelist_paused: bool = false
 var _movelist_panel: PanelContainer
-var _movelist_scroll: ScrollContainer
 var _movelist_body: Label
 var _movelist_slot: int = 1
-var _movelist_tab_row: HBoxContainer
-var _movelist_p1_btn: Button
-var _movelist_p2_btn: Button
 var _pause_overlay: MatchPauseOverlay = null
 var _pause_hold_panel: PanelContainer = null
 var _pause_hold_bar: UiThemeFactory.SegmentedBar = null
@@ -188,7 +182,6 @@ var _training_checklist_box: VBoxContainer
 var _training_move_labels: Dictionary = {}
 var _completed_moves: Dictionary = {}
 var _debug_boxes_enabled: bool = false
-var _training_auto_regen: bool = true
 var _training_regen_hp: bool = true
 var _training_regen_sp: bool = true
 var _training_regen_jp: bool = true
@@ -504,29 +497,21 @@ func _ready() -> void:
 
 
 func _build_arena_diegetic_monitor(bounds_rect: Vector2) -> void:
-	if not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
-		return
-	var packed: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
-	if packed == null:
-		return
-	var monitor_node: Node = packed.instantiate()
-	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
-	if monitor == null:
-		monitor_node.queue_free()
-		return
 	var half_z: float = bounds_rect.y if bounds_rect != Vector2.ZERO else _bounds_radius
 	var outer_z: float = half_z + 1.85
-	monitor.name = "ShadowSlugArenaMonitor"
-	monitor.video_path = "res://assets/video/monitors/shadow_slug_arena_loop.ogv"
-	monitor.monitor_title = "SHADOW SLUG // ARENA FEED"
-	monitor.caption_text = "Feed Arena Shadow Slug: trasmissione video ciclica dello scontro nel torneo."
-	monitor.caption_enabled = true
-	monitor.screen_size = Vector2(3.84, 2.16)
-	monitor.accent_color = Color("#ff3b5c")
 	# Montato in alto sul fondo esterno dell'arena, fuori da bounds_rect e sopra y = 3.6.
-	monitor.position = Vector3(0.0, 4.85, -outer_z)
-	monitor.rotation = Vector3(deg_to_rad(8.0), 0.0, 0.0)
-	add_child(monitor)
+	DiegeticVideoMonitor.mount(
+		self,
+		"ShadowSlugArenaMonitor",
+		"res://assets/video/monitors/shadow_slug_arena_loop.ogv",
+		"SHADOW SLUG // ARENA FEED",
+		Vector2(3.84, 2.16),
+		Color("#ff3b5c"),
+		Vector3(0.0, 4.85, -outer_z),
+		Vector3(deg_to_rad(8.0), 0.0, 0.0),
+		"Feed Arena Shadow Slug: trasmissione video ciclica dello scontro nel torneo.",
+		true
+	)
 
 
 func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
@@ -1111,7 +1096,6 @@ func _build_hud(arena_id: String) -> void:
 		_movelist_hint_lbl = _movelist_hint_chip.get_child(0) as Label
 		_movelist_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	dock_row.add_child(_movelist_hint_chip)
-	_controls_bar = _movelist_hint_lbl
 
 	# --- CENTER BANNER (VS / ROUND / FIGHT / KO / DOUBLE KO / TIME OVER) ---
 	_banner_lbl = Label.new()
@@ -1161,11 +1145,7 @@ func _build_hud(arena_id: String) -> void:
 	_movelist_layer.add_child(_movelist_overlay)
 
 	_movelist_panel = _movelist_overlay.panel
-	_movelist_scroll = _movelist_overlay.scroll_container
 	_movelist_body = _movelist_overlay.summary_label
-	_movelist_tab_row = _movelist_overlay.tab_row
-	_movelist_p1_btn = _movelist_overlay.tab_p1_btn
-	_movelist_p2_btn = _movelist_overlay.tab_p2_btn
 
 	# --- END MATCH SUMMARY & INSTANT REMATCH ---
 	_end_panel = UiThemeFactory.make_styled_panel(
@@ -1615,7 +1595,6 @@ func set_training_resource_regen(resource_id: String, enabled: bool) -> void:
 			_training_regen_jp = enabled
 		"sub", "l1":
 			_training_regen_sub = enabled
-	_training_auto_regen = _training_regen_hp or _training_regen_sp or _training_regen_jp or _training_regen_sub
 	if _player_fighter != null and is_instance_valid(_player_fighter):
 		_player_fighter.set_training_resource_refills(
 			_training_regen_hp, _training_regen_sp, _training_regen_jp, _training_regen_sub
@@ -2795,14 +2774,6 @@ func _on_substitution_triggered(actor: FighterActor) -> void:
 		_mark_training_move_done("m15_substitution")
 
 
-func _request_hitstop(duration: float) -> void:
-	if duration <= 0.0:
-		return
-	_hitstop_timer = maxf(_hitstop_timer, duration)
-	if has_node("/root/TimeScaleManager"):
-		get_node("/root/TimeScaleManager").request_scale("hitstop", 0.05, TimeScaleManager.PRIORITY_HITSTOP, duration)
-
-
 func _trigger_combat_hitstop(
 	duration: float, attacker: FighterActor, defender: FighterActor, shake_both: bool = false, shake_amp: float = 0.045
 ) -> void:
@@ -3793,29 +3764,6 @@ func _wire_vertical_focus_chain(controls: Array[Control]) -> void:
 		curr.focus_next = curr.get_path_to(next_ctrl)
 
 
-func _is_active_tournament_bracket_match() -> bool:
-	return _match_mode == "tournament_bracket" and _phase != "match_end"
-
-
-func _focus_first_training_control() -> void:
-	if _training_panel == null or not is_instance_valid(_training_panel) or not _training_panel.visible:
-		return
-	var first_ctrl: Control = UiFocusManager.find_first_focusable(_training_panel)
-	if first_ctrl == null and _training_first_focus != null and is_instance_valid(_training_first_focus):
-		first_ctrl = _training_first_focus
-	if first_ctrl != null:
-		first_ctrl.grab_focus()
-		UiFocusManager.grab_focus_deferred(first_ctrl)
-
-
-func _on_pause_toggle_training_panel_pressed() -> void:
-	_close_pause_modal(true)
-	if _training_panel != null and is_instance_valid(_training_panel):
-		_training_panel.visible = not _training_panel.visible
-		if _training_panel.visible:
-			_focus_first_training_control()
-
-
 func _build_pause_context() -> Dictionary:
 	return {
 		"match_mode": _match_mode,
@@ -3927,42 +3875,6 @@ func _return_to_hub_or_title() -> void:
 		get_node("/root/HubSceneRouter").call("return_to_hub")
 	else:
 		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
-
-
-func debug_refill_resources() -> void:
-	for f: FighterActor in [_player_fighter, _enemy_fighter]:
-		if f == null or not is_instance_valid(f):
-			continue
-		f.sim.hp = f.sim.max_hp
-		f.hp = f.sim.hp
-		f.hp_changed.emit(f.sim.hp, f.sim.max_hp)
-		f.add_sp(f.sim.max_sp)
-		f.add_jp(f.sim.max_jp)
-		f.sim.sub_cd = 0.0
-		f.sub_cd_changed.emit(1.0)
-
-
-func debug_force_guard_break(target_p2: bool = true) -> void:
-	var tgt: FighterActor = _enemy_fighter if target_p2 else _player_fighter
-	if tgt != null and is_instance_valid(tgt):
-		tgt.force_guard_break()
-
-
-func debug_toggle_ai() -> void:
-	if _enemy_fighter == null or not is_instance_valid(_enemy_fighter):
-		return
-	_enemy_fighter.is_ai = not _enemy_fighter.is_ai
-	if _enemy_fighter.training_mode and _enemy_fighter.is_ai:
-		var next_mode: String = "stand" if _enemy_fighter.training_dummy_mode == "cpu" else "cpu"
-		_enemy_fighter.set_training_dummy_mode(next_mode)
-	_flash_banner("CPU: %s" % ("ON" if _enemy_fighter.is_ai else "OFF"), 0.7)
-
-
-func debug_reset_round() -> void:
-	if _is_training:
-		reset_training_state()
-	else:
-		_start_round()
 
 
 func debug_get_fighters() -> Dictionary:

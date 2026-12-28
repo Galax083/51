@@ -878,7 +878,6 @@ func _ready() -> void:
 		for _c in range(12):
 			ef._ai_combo_queue.clear()
 			ef._ai_action = "combo"
-			ef._ai_decision_timer = 1.0
 			ef.sim.state = FighterSimulation.State.IDLE_MOVE
 			ef._process_ai(1.0 / 60.0, Vector3(-1.5, 0.0, 0.0))
 			if ef._ai_combo_queue.size() != 2:
@@ -2412,23 +2411,27 @@ func _ready() -> void:
 	)
 	_check(log_ok, "PerfLogger scrive su user://logs/slaughter_perf.log e buffer live")
 
-	if GameState.dev_overlay == null:
-		GameState._attach_dev_overlay()
-	var dev_ok := (
-		GameState.dev_overlay != null
-		and GameState.dev_overlay.find_child("DevTurbo60Button", true, false) != null
-		and GameState.dev_overlay.find_child("DevSaveLogButton", true, false) != null
+	var ds_node: Node = root.get_node_or_null("DebugSuite")
+	if ds_node == null:
+		await get_tree().process_frame
+		ds_node = root.get_node_or_null("DebugSuite")
+	var ds_fx_btns: Dictionary = ds_node.get("_gfx_toggle_btns") as Dictionary if ds_node != null else {}
+	var dev_ok: bool = (
+		ds_node != null
+		and ds_node.find_child("DevTurbo60Button", true, false) != null
+		and ds_node.find_child("DevSaveLogButton", true, false) != null
+		and ds_fx_btns.has("sdfgi_enabled")
+		and ds_fx_btns.has("bloom_enabled")
+		and ds_fx_btns.size() == 6
 	)
 	if dev_ok:
-		GameState.dev_overlay.call("set_overlay_visible", true)
-		var dev_vis: bool = bool(GameState.dev_overlay.call("is_overlay_visible"))
-		GameState.dev_overlay.call("set_overlay_visible", false)
-		dev_ok = dev_vis and not bool(GameState.dev_overlay.call("is_overlay_visible"))
-	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
+		ds_node.call("set_telemetry_visible", true)
+		var dev_vis: bool = bool(ds_node.call("is_telemetry_visible"))
+		ds_node.call("set_telemetry_visible", false)
+		dev_ok = dev_vis and not bool(ds_node.call("is_telemetry_visible"))
+	_check(dev_ok, "DebugSuite TelemetryPanel [F3] attivo con controlli Dev Op e toggle visibilità OK")
 	var dev_close_btn: Control = (
-		GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control
-		if GameState.dev_overlay != null
-		else null
+		ds_node.find_child("DevCloseButton", true, false) as Control if ds_node != null else null
 	)
 	_check(
 		(
@@ -2436,7 +2439,7 @@ func _ready() -> void:
 			and dev_close_btn.custom_minimum_size.x >= 28.0
 			and dev_close_btn.custom_minimum_size.y >= 28.0
 		),
-		"DevOverlay close button target size >= 28x28px (WCAG 2.5.8) OK"
+		"DebugSuite TelemetryPanel close button target size >= 28x28px (WCAG 2.5.8) OK"
 	)
 
 	var perf_defaults_ok := (
@@ -4006,7 +4009,7 @@ func _ready() -> void:
 		)
 		a07a_meta_file.close()
 
-	var a07a_tex_img: Image = Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var a07a_tex_img: Image = Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
 	a07a_tex_img.fill(Color(0.5, 0.5, 1.0, 1.0))
 	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_ALBEDO_FILE))
 	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_NORMAL_FILE))
@@ -4326,17 +4329,6 @@ func _ready() -> void:
 		and BuildCapabilities.evaluate_dev_tools_enabled(true, true)
 	)
 	BuildCapabilities.set_test_override(0)
-	var rel_dev := DevOverlay.new()
-	add_child(rel_dev)
-	var rel_dev_inactive: bool = (
-		not DevOverlay.is_dev_build()
-		and rel_dev.get_child_count() == 0
-		and not rel_dev.is_processing_unhandled_input()
-		and not rel_dev.is_overlay_visible()
-	)
-	remove_child(rel_dev)
-	rel_dev.free()
-
 	var ds_script: Script = load("res://scripts/debug/DebugSuite.gd") as Script
 	var rel_ds: Node = ds_script.new() as Node
 	add_child(rel_ds)
@@ -4344,6 +4336,8 @@ func _ready() -> void:
 		not bool(rel_ds.call("is_dev_tools_enabled"))
 		and rel_ds.get_child_count() == 0
 		and not rel_ds.is_processing_unhandled_input()
+		and not bool(rel_ds.call("is_telemetry_visible"))
+		and rel_ds.get("_spike_timer") == null
 	)
 	remove_child(rel_ds)
 	rel_ds.free()
@@ -4391,7 +4385,6 @@ func _ready() -> void:
 	_check(
 		(
 			gate_ok
-			and rel_dev_inactive
 			and rel_ds_inactive
 			and rel_qa_inactive
 			and rel_bootstrap_inactive
@@ -4400,7 +4393,7 @@ func _ready() -> void:
 		),
 		(
 			"BuildCapabilities & DevToolsBootstrapper gate: release disabilita "
-			+ "DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug carica dinamicamente e path QA "
+			+ "DebugSuite/LiveQaRunner, debug/alpha_debug carica dinamicamente e path QA "
 			+ "confinati OK"
 		)
 	)
@@ -5758,6 +5751,86 @@ func _ready() -> void:
 		hub_mon_pause_ok,
 		"WCAG 2.2.2: SlugBunkerHub controllo interattivo monitor mette in pausa e riprende HubCctvMonitor OK"
 	)
+
+	var mount_null_ok: bool = (
+		DiegeticVideoMonitor.mount(
+			null,
+			"NullParentMonitor",
+			"",
+			"NULL TEST",
+			Vector2(1.92, 1.08),
+			Color.CYAN,
+			Vector3.ZERO
+		)
+		== null
+	)
+	var mount_pre_ready_ok: bool = false
+	var mount_host := Node3D.new()
+	mount_host.name = "DiegeticMonitorMountHost"
+	add_child(mount_host)
+	var custom_sz := Vector2(3.2, 1.8)
+	var custom_pos := Vector3(1.5, 2.0, -3.0)
+	var custom_rot := Vector3(0.1, 0.2, 0.0)
+	var helper_mon: DiegeticVideoMonitor = DiegeticVideoMonitor.mount(
+		mount_host,
+		"HelperMountedMonitor",
+		"res://assets/video/monitors/nonexistent_helper_test.ogv",
+		"HELPER // TEST",
+		custom_sz,
+		Color("#38b6ff"),
+		custom_pos,
+		custom_rot,
+		"Caption di verifica mount helper.",
+		false
+	)
+	if helper_mon != null:
+		var screen_mi: MeshInstance3D = helper_mon.get_node_or_null("MonitorScreen") as MeshInstance3D
+		var screen_quad: QuadMesh = screen_mi.mesh as QuadMesh if screen_mi != null else null
+		var cap_lbl: Label = helper_mon.find_child("MonitorCaptionLabel", true, false) as Label
+		var title_lbl: Label = helper_mon.find_child("MonitorTitleLabel", true, false) as Label
+		mount_pre_ready_ok = (
+			helper_mon.get_parent() == mount_host
+			and helper_mon.name == "HelperMountedMonitor"
+			and helper_mon.get_video_path() == "res://assets/video/monitors/nonexistent_helper_test.ogv"
+			and helper_mon.monitor_title == "HELPER // TEST"
+			and helper_mon.get_caption_text() == "Caption di verifica mount helper."
+			and not helper_mon.is_caption_enabled()
+			and helper_mon.position.is_equal_approx(custom_pos)
+			and helper_mon.rotation.is_equal_approx(custom_rot)
+			and helper_mon.has_valid_viewport_texture()
+			and screen_quad != null
+			and screen_quad.size.is_equal_approx(custom_sz)
+			and cap_lbl != null
+			and cap_lbl.text == "Caption di verifica mount helper."
+			and title_lbl != null
+			and title_lbl.text == "HELPER // TEST"
+		)
+	remove_child(mount_host)
+	mount_host.free()
+
+	var dossier_mon_ok: bool = false
+	var dossier_mon_ps: PackedScene = load(SCENE_TOP_SECRET) as PackedScene
+	if dossier_mon_ps != null:
+		var dossier_mon_inst: TopSecretBunkerFile = dossier_mon_ps.instantiate() as TopSecretBunkerFile
+		if dossier_mon_inst != null:
+			add_child(dossier_mon_inst)
+			var dossier_mon: DiegeticVideoMonitor = (
+				dossier_mon_inst.find_child("BunkerDreamcoreMonitor", true, false) as DiegeticVideoMonitor
+			)
+			if dossier_mon != null:
+				dossier_mon_ok = (
+					dossier_mon.get_video_path() == "res://assets/video/monitors/bunker_dreamcore_feed.ogv"
+					and dossier_mon.monitor_title == "ARCHIVE // DREAMCORE FEED"
+					and dossier_mon.screen_size.is_equal_approx(Vector2(2.4, 1.35))
+					and dossier_mon.get_caption_text().is_empty()
+					and dossier_mon.has_valid_viewport_texture()
+				)
+			remove_child(dossier_mon_inst)
+			dossier_mon_inst.free()
+	_check(
+		mount_null_ok and mount_pre_ready_ok and dossier_mon_ok,
+		"DiegeticVideoMonitor.mount() gestisce parent null, proprieta pre-_ready e montaggio Dossier OK"
+	)
 	_check(
 		patto_safe_ok,
 		"WCAG 2.3.1: TournamentMatch Jankie Link di Manuelito sopprime _patto_overlay e mostra PattoSafeBanner OK"
@@ -6929,10 +7002,13 @@ func _ready() -> void:
 		and bool(InputManager.get_last_remap_result().get("blocked", false))
 		and InputManager.get_action_binding_label("pause", InputManager.BINDING_SCOPE_PC) != "[-]"
 	)
-	var legacy_migrated: Dictionary = InputManager.normalize_custom_bindings({
+	var legacy_flat_raw: Dictionary = {
 		"interact": {"type": "key", "code": KEY_E},
 		"jump": {"type": "joy_button", "button": JOY_BUTTON_Y},
-	})
+	}
+	var legacy_migrated: Dictionary = InputManager.normalize_custom_bindings(legacy_flat_raw)
+	GameState.set_setting("custom_bindings", legacy_flat_raw)
+	var legacy_flat_gs: Dictionary = GameState.custom_bindings.duplicate(true)
 	var legacy_ok: bool = (
 		legacy_migrated.has("pc")
 		and (legacy_migrated["pc"] as Dictionary).has("interact")
@@ -6940,8 +7016,64 @@ func _ready() -> void:
 		and legacy_migrated.has("gamepad")
 		and (legacy_migrated["gamepad"] as Dictionary).has("jump")
 		and (legacy_migrated["gamepad"]["jump"] is Array)
+		and legacy_flat_gs == legacy_migrated
 	)
-	_check(unbind_help_ok and pause_guard_ok and legacy_ok, "WCAG 2.1.4: unbind scorciatoie, protezione pause e migrazione legacy custom_bindings OK")
+	var legacy_pc_joy_raw: Dictionary = {
+		"attack_light": {
+			"pc": {"type": "key", "code": KEY_J},
+			"joy": {"type": "joy_button", "button": JOY_BUTTON_X},
+		},
+		"dash_step": {
+			"pc": {"type": "mouse", "button": MOUSE_BUTTON_RIGHT},
+			"joy": {"type": "joy_axis", "axis": JOY_AXIS_TRIGGER_RIGHT, "dir": 1},
+		},
+	}
+	var legacy_pc_joy_im: Dictionary = InputManager.normalize_custom_bindings(legacy_pc_joy_raw)
+	GameState.set_setting("custom_bindings", legacy_pc_joy_raw)
+	var legacy_pc_joy_gs: Dictionary = GameState.custom_bindings.duplicate(true)
+	var legacy_pc_joy_ok: bool = (
+		legacy_pc_joy_im.has("pc")
+		and legacy_pc_joy_im.has("gamepad")
+		and (legacy_pc_joy_im["pc"] as Dictionary).has("attack_light")
+		and (legacy_pc_joy_im["pc"] as Dictionary).has("dash_step")
+		and (legacy_pc_joy_im["gamepad"] as Dictionary).has("attack_light")
+		and (legacy_pc_joy_im["gamepad"] as Dictionary).has("dash_step")
+		and int((legacy_pc_joy_im["pc"]["attack_light"][0] as Dictionary).get("code", 0)) == KEY_J
+		and int((legacy_pc_joy_im["gamepad"]["attack_light"][0] as Dictionary).get("button", -1)) == JOY_BUTTON_X
+		and int((legacy_pc_joy_im["pc"]["dash_step"][0] as Dictionary).get("button", 0)) == MOUSE_BUTTON_RIGHT
+		and int((legacy_pc_joy_im["gamepad"]["dash_step"][0] as Dictionary).get("axis", -1)) == JOY_AXIS_TRIGGER_RIGHT
+		and legacy_pc_joy_gs == legacy_pc_joy_im
+	)
+	var scoped_dual_raw: Dictionary = {
+		"pc": {
+			"interact": [
+				{"type": "key", "code": KEY_F, "ctrl_pressed": true},
+				{"type": "key", "code": KEY_G},
+			],
+		},
+		"gamepad": {
+			"jump": [
+				{"type": "joy_button", "button": JOY_BUTTON_A},
+				{"type": "joy_axis", "axis": JOY_AXIS_LEFT_Y, "dir": -1},
+			],
+		},
+	}
+	var scoped_dual_im: Dictionary = InputManager.normalize_custom_bindings(scoped_dual_raw)
+	GameState.set_setting("custom_bindings", scoped_dual_raw)
+	var scoped_dual_gs: Dictionary = GameState.custom_bindings.duplicate(true)
+	var scoped_dual_ok: bool = (
+		scoped_dual_im.has("pc")
+		and scoped_dual_im.has("gamepad")
+		and bool((scoped_dual_im["pc"]["interact"][0] as Dictionary).get("ctrl_pressed", false))
+		and int((scoped_dual_im["pc"]["interact"][1] as Dictionary).get("code", 0)) == KEY_G
+		and int((scoped_dual_im["gamepad"]["jump"][0] as Dictionary).get("button", -1)) == JOY_BUTTON_A
+		and int((scoped_dual_im["gamepad"]["jump"][1] as Dictionary).get("dir", 0)) == -1
+		and scoped_dual_gs == scoped_dual_im
+	)
+	_check(
+		unbind_help_ok and pause_guard_ok and legacy_ok and legacy_pc_joy_ok and scoped_dual_ok,
+		"WCAG 2.1.4: unbind scorciatoie, protezione pause e migrazione legacy custom_bindings OK"
+	)
 
 	# 4) Keyboard camera orbit/pitch defaults in keyboard_only preset
 	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
