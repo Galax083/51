@@ -97,15 +97,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		record_action("{SUBSTITUTION}")
 	elif event.is_action_pressed("jump"):
 		record_action("{JUMP}")
-	elif (
-		(InputMap.has_action("move_forward") and event.is_action_pressed("move_forward"))
-		or (InputMap.has_action("move_up") and event.is_action_pressed("move_up"))
-	):
+	elif InputMap.has_action("move_forward") and event.is_action_pressed("move_forward"):
 		record_action("↑")
-	elif (
-		(InputMap.has_action("move_back") and event.is_action_pressed("move_back"))
-		or (InputMap.has_action("move_down") and event.is_action_pressed("move_down"))
-	):
+	elif InputMap.has_action("move_back") and event.is_action_pressed("move_back"):
 		record_action("↓")
 	elif event.is_action_pressed("move_left"):
 		record_action("←")

@@ -185,6 +185,7 @@ jobs:
       - name: Checkout complete commit history
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Set up Python 3
@@ -247,7 +248,20 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add CHANGELOG.md
           git commit -m "docs: record main integration [skip ci]"
-          git push
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo "::error::Could not rebase the changelog update onto the latest main."
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "main advanced during the push attempt ${attempt}; retrying."
+          done
+          echo "::error::Could not push the changelog update after three attempts."
+          exit 1
 
       - name: Notify Discord and Telegram
         env:

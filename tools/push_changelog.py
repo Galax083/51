@@ -15,6 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ZERO_SHA = "0" * 40
+USER_AGENT = "TheSlaughterOut-PushChangelog/1.0"
 
 
 def git_output(*args: str) -> str:
@@ -123,7 +124,10 @@ def post_json(url: str, payload: dict[str, object], service: str) -> None:
     request = Request(
         url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
+        },
         method="POST",
     )
     try:

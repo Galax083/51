@@ -20,6 +20,8 @@ var _airlock_door: Node3D
 var _airlock_open: bool = false
 var _occult_runes: Array[Node3D] = []
 var _relay_lamps: Dictionary = {}
+var _relay_labels: Dictionary = {}
+var _relay_rings: Dictionary = {}
 var _interactables: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _ring_vfx: Array[Dictionary] = []
@@ -31,6 +33,8 @@ var _mokujin_hit_timer: float = 0.0
 var _combo_count: int = 0
 var _combo_decay: float = 0.0
 var _plasma_target: Node3D
+var _plasma_target_label: Label3D
+var _plasma_target_ring: MeshInstance3D
 var _karma_triggered: bool = false
 var _active_interactable: Dictionary = {}
 var _time_acc: float = 0.0
@@ -40,11 +44,15 @@ var _interact_timer: float = 0.0
 var _last_prompt_sent: String = ""
 var _strager_events: Dictionary = {}
 var _strager_radio_lamp: MeshInstance3D
+var _strager_radio_label: Label3D
+var _strager_radio_ring: MeshInstance3D
 var _strager_runes: Array[Node3D] = []
 var _strager_shrine_on: bool = false
 var _exterior_snow_fx: GPUParticles3D
 var _strager_flicker_lights: Array[Dictionary] = []
 var _strager_tape_lamp: MeshInstance3D
+var _strager_tape_label: Label3D
+var _strager_tape_ring: MeshInstance3D
 var _strager_shrine_light: OmniLight3D
 var _ambient_timer: float = 0.0
 var _ambient_weights_cur: Dictionary = {"strager_wind": 0.0, "strager_tape": 0.0, "strager_shrine": 0.0}
@@ -198,6 +206,30 @@ func _add_dossier_pickup(parent: Node3D, dossier_id: String, pos: Vector3) -> vo
 	)
 
 
+func _make_world_state_label(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	text: String,
+	color: Color,
+	max_range: float = 18.0,
+	font_sz: int = 30
+) -> Label3D:
+	var lbl := Label3D.new()
+	lbl.name = node_name
+	lbl.text = text
+	lbl.position = pos
+	lbl.modulate = color
+	lbl.font_size = font_sz
+	lbl.outline_size = 10
+	lbl.outline_modulate = Color("#050a06")
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.visibility_range_end = max_range
+	lbl.visibility_range_end_margin = 3.0
+	parent.add_child(lbl)
+	return lbl
+
+
 func _add_relay_indicator(parent: Node3D, key: String, pos: Vector3) -> void:
 	var mat := CharacterModelBuilder.make_pbr_mat(Color("#ff3044"), 0.2, 0.3, false, Color("#ff3044"), 2.6)
 	var sm := SphereMesh.new()
@@ -206,6 +238,18 @@ func _add_relay_indicator(parent: Node3D, key: String, pos: Vector3) -> void:
 	var lamp := _add_mesh(parent, sm, mat, pos)
 	lamp.name = "RelayLamp_" + key
 	_relay_lamps[key] = lamp
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.28
+	ring_mesh.outer_radius = 0.36
+	var ring_mat := CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.16, 0.2, false, Color("#39ff6d"), 3.2)
+	var ring := _add_mesh(parent, ring_mesh, ring_mat, pos)
+	ring.name = "RelayRing_" + key
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.visible = false
+	_relay_rings[key] = ring
+	_relay_labels[key] = _make_world_state_label(
+		parent, "RelayLabel_" + key, pos + Vector3(0.0, 0.52, 0.0), "○ RELAY: OFF", Color("#ffd6dc"), 18.0, 30
+	)
 
 
 func _mark_relay_done(key: String) -> void:
@@ -218,11 +262,37 @@ func _mark_relay_done(key: String) -> void:
 		lamp.material_override = CharacterModelBuilder.make_pbr_mat(
 			Color("#39ff6d"), 0.2, 0.3, false, Color("#39ff6d"), 3.4
 		)
+		lamp.scale = Vector3.ONE * 1.25
+	var ring: MeshInstance3D = _relay_rings.get(key)
+	if ring and is_instance_valid(ring):
+		ring.visible = true
+	var lbl: Label3D = _relay_labels.get(key)
+	if lbl and is_instance_valid(lbl):
+		lbl.text = "✓ RELAY: ON"
+		lbl.modulate = Color("#d8ffbf")
 	var count := _count_relays()
 	_hud.show_toast("RELAY ATTIVO! (%d/3)" % count)
 	_refresh_objectives()
 	if count >= 3 and not _airlock_open:
 		_open_airlock()
+
+
+func _mark_plasma_target_hit() -> void:
+	_mark_relay_done("plasma")
+	if _plasma_target and is_instance_valid(_plasma_target):
+		_plasma_target.material_override = CharacterModelBuilder.make_pbr_mat(
+			Color("#39ff6d"), 0.14, 0.2, false, Color("#39ff6d"), 3.6
+		)
+		_plasma_target.position.y = 4.3
+		_plasma_target.scale = Vector3.ONE * 0.88
+	if _plasma_target_ring and is_instance_valid(_plasma_target_ring):
+		_plasma_target_ring.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+		_plasma_target_ring.material_override = CharacterModelBuilder.make_pbr_mat(
+			Color("#39ff6d"), 0.14, 0.2, false, Color("#39ff6d"), 3.4
+		)
+	if _plasma_target_label and is_instance_valid(_plasma_target_label):
+		_plasma_target_label.text = "✓ BERSAGLIO PLASMA [COLPITO]"
+		_plasma_target_label.modulate = Color("#d8ffbf")
 
 
 func _count_relays() -> int:
@@ -472,6 +542,24 @@ func _build_sector_2_generators() -> void:
 	tm.radius = 0.55
 	tm.height = 1.1
 	_plasma_target = _add_mesh(sec, tm, target_mat, Vector3(-7.6, 4.3, -22.2))
+	_plasma_target.name = "PlasmaTarget"
+	var pt_ring_mesh := TorusMesh.new()
+	pt_ring_mesh.inner_radius = 0.70
+	pt_ring_mesh.outer_radius = 0.80
+	_plasma_target_ring = _add_mesh(
+		_plasma_target, pt_ring_mesh, target_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0)
+	)
+	_plasma_target_ring.name = "PlasmaTargetRing"
+	_plasma_target_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plasma_target_label = _make_world_state_label(
+		_plasma_target,
+		"PlasmaTargetLabel",
+		Vector3(0.0, -0.82, 0.0),
+		"◎ BERSAGLIO PLASMA [DA COLPIRE]",
+		Color("#f3d4ff"),
+		20.0,
+		28
+	)
 	_add_relay_indicator(sec, "plasma", Vector3(-7.6, 5.6, -22.2))
 	(
 		_interactables
@@ -480,7 +568,7 @@ func _build_sector_2_generators() -> void:
 				"id": "plasma_hint",
 				"pos": Vector3(-5.2, 0.0, -22.2),
 				"radius": 3.0,
-				"prompt": "[3] Aledez + {LIGHT} Colpo Plasma verso il bersaglio viola in alto",
+				"prompt": "[3] Aledez + {LIGHT} Colpo Plasma verso il bersaglio sferico sospeso sul lato ovest",
 				"type": "hint",
 			}
 		)
@@ -499,7 +587,7 @@ func _build_sector_2_generators() -> void:
 				"id": "occult_hint",
 				"pos": Vector3(0.0, 0.0, -16.8),
 				"radius": 2.6,
-				"prompt": "[4] Manuelito + {LIGHT}/{HEAVY} Sigillo Occulto sulla console blu",
+				"prompt": "[4] Manuelito + {LIGHT}/{HEAVY} Sigillo Occulto sulla console occulta al centro sala",
 				"type": "hint",
 			}
 		)
@@ -790,7 +878,29 @@ func _build_sector_4_exterior() -> void:
 		CharacterModelBuilder.make_pbr_mat(Color("#ff3044"), 0.2, 0.2, false, Color("#ff3044"), 3.2),
 		Vector3(7.2, 2.35, -35.8)
 	)
+	_strager_radio_lamp.name = "StragerRadioLamp"
 	_strager_radio_lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sr_ring_mesh := TorusMesh.new()
+	sr_ring_mesh.inner_radius = 0.30
+	sr_ring_mesh.outer_radius = 0.38
+	_strager_radio_ring = _add_mesh(
+		sec,
+		sr_ring_mesh,
+		CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.16, 0.2, false, Color("#39ff6d"), 3.4),
+		Vector3(7.2, 2.35, -35.8)
+	)
+	_strager_radio_ring.name = "StragerRadioRing"
+	_strager_radio_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_strager_radio_ring.visible = false
+	_strager_radio_label = _make_world_state_label(
+		sec,
+		"StragerRadioLabel",
+		Vector3(7.2, 2.85, -35.8),
+		"○ RADIO EMERGENZA [OFF]",
+		Color("#ffd6dc"),
+		20.0,
+		28
+	)
 	(
 		_interactables
 		. append(
@@ -927,7 +1037,29 @@ func _build_sector_4_exterior() -> void:
 		CharacterModelBuilder.make_pbr_mat(Color("#ff9d3b"), 0.2, 0.2, false, Color("#ff9d3b"), 3.0),
 		Vector3(7.2, 1.55, -53.0)
 	)
+	_strager_tape_lamp.name = "StragerTapeLamp"
 	_strager_tape_lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var st_ring_mesh := TorusMesh.new()
+	st_ring_mesh.inner_radius = 0.20
+	st_ring_mesh.outer_radius = 0.27
+	_strager_tape_ring = _add_mesh(
+		sec,
+		st_ring_mesh,
+		CharacterModelBuilder.make_pbr_mat(Color("#b466ff"), 0.16, 0.2, false, Color("#b466ff"), 3.4),
+		Vector3(7.2, 1.55, -53.0)
+	)
+	_strager_tape_ring.name = "StragerTapeRing"
+	_strager_tape_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_strager_tape_ring.visible = false
+	_strager_tape_label = _make_world_state_label(
+		sec,
+		"StragerTapeLabel",
+		Vector3(7.2, 2.02, -53.0),
+		"■ NASTRO INVERSO [FERMO]",
+		Color("#fff1cc"),
+		18.0,
+		28
+	)
 	(
 		_interactables
 		. append(
@@ -1161,10 +1293,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 			var tv := _plasma_target.global_position - origin
 			var tt := clampf(tv.dot(seg_dir), 0.0, seg_len)
 			if (origin + seg_dir * tt).distance_squared_to(_plasma_target.global_position) < 1.9 * 1.9:
-				_mark_relay_done("plasma")
-				_plasma_target.material_override = CharacterModelBuilder.make_pbr_mat(
-					Color("#39ff6d"), 0.14, 0.2, false, Color("#39ff6d"), 3.6
-				)
+				_mark_plasma_target_hit()
 		var mk_v := (_mokujin_pos + Vector3(0.0, 1.1, 0.0)) - origin
 		var mt := clampf(mk_v.dot(seg_dir), 0.0, seg_len)
 		if (origin + seg_dir * mt).distance_squared_to(_mokujin_pos + Vector3(0.0, 1.1, 0.0)) < 1.8 * 1.8:
@@ -1239,6 +1368,8 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 
 
 func _spawn_muzzle_flash(pos: Vector3, color: Color) -> void:
+	if GameState.reduce_flash_enabled:
+		return
 	if _vfx_pool != null:
 		_vfx_pool.spawn_muzzle_flash(_ring_vfx, pos, color)
 	else:
@@ -1303,13 +1434,15 @@ func _process(delta: float) -> void:
 			_strager_shrine_light.light_energy = 0.35 + sin(_time_acc * 1.4) * 0.15
 		if _strager_tape_lamp and is_instance_valid(_strager_tape_lamp) and _strager_events.has("strager_tape"):
 			_strager_tape_lamp.scale = Vector3.ONE * (1.0 + sin(_time_acc * 6.5) * 0.16)
+		if _strager_tape_ring and is_instance_valid(_strager_tape_ring) and _strager_tape_ring.visible:
+			_strager_tape_ring.rotation.y += delta * 2.4
 
 	_ambient_timer -= delta
 	if _ambient_timer <= 0.0:
 		_ambient_timer = 0.06
 		_update_strager_ambient(0.06)
 
-	if _plasma_target and is_instance_valid(_plasma_target):
+	if _plasma_target and is_instance_valid(_plasma_target) and not _relays_done["plasma"]:
 		_plasma_target.position.y = 4.3 + sin(_time_acc * 2.5) * 0.25
 
 	if (
@@ -1355,10 +1488,7 @@ func _process(delta: float) -> void:
 					and not _relays_done["plasma"]
 					and node.global_position.distance_squared_to(_plasma_target.global_position) < 1.35 * 1.35
 				):
-					_mark_relay_done("plasma")
-					_plasma_target.material_override = CharacterModelBuilder.make_pbr_mat(
-						Color("#39ff6d"), 0.14, 0.2, false, Color("#39ff6d"), 3.6
-					)
+					_mark_plasma_target_hit()
 					p["life"] = 0.0
 				elif node.global_position.distance_squared_to(_mokujin_pos + Vector3(0, 1.1, 0)) < 1.4 * 1.4:
 					_hit_mokujin("aledez")
@@ -1577,6 +1707,12 @@ func _execute_interaction() -> void:
 				_strager_radio_lamp.material_override = CharacterModelBuilder.make_pbr_mat(
 					Color("#39ff6d"), 0.2, 0.2, false, Color("#39ff6d"), 3.6
 				)
+				_strager_radio_lamp.scale = Vector3.ONE * 1.25
+			if _strager_radio_ring and is_instance_valid(_strager_radio_ring):
+				_strager_radio_ring.visible = true
+			if _strager_radio_label and is_instance_valid(_strager_radio_label):
+				_strager_radio_label.text = "★ RADIO EMERGENZA [ONLINE]"
+				_strager_radio_label.modulate = Color("#d8ffbf")
 			_hud.show_toast("RADIO EMERGENZA ONLINE (+2 PT)")
 			(
 				_hud
@@ -1641,6 +1777,11 @@ func _execute_interaction() -> void:
 				_strager_tape_lamp.material_override = CharacterModelBuilder.make_pbr_mat(
 					Color("#b466ff"), 0.16, 0.2, false, Color("#b466ff"), 3.8
 				)
+			if _strager_tape_ring and is_instance_valid(_strager_tape_ring):
+				_strager_tape_ring.visible = true
+			if _strager_tape_label and is_instance_valid(_strager_tape_label):
+				_strager_tape_label.text = "▶ NASTRO INVERSO [IN PLAY]"
+				_strager_tape_label.modulate = Color("#e8ccff")
 			_hud.show_toast("NASTRO INVERSO RIPRODOTTO (+2 PT)")
 			(
 				_hud
