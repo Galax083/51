@@ -4006,7 +4006,7 @@ func _ready() -> void:
 		)
 		a07a_meta_file.close()
 
-	var a07a_tex_img: Image = Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var a07a_tex_img: Image = Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
 	a07a_tex_img.fill(Color(0.5, 0.5, 1.0, 1.0))
 	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_ALBEDO_FILE))
 	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_NORMAL_FILE))
@@ -5757,6 +5757,86 @@ func _ready() -> void:
 	_check(
 		hub_mon_pause_ok,
 		"WCAG 2.2.2: SlugBunkerHub controllo interattivo monitor mette in pausa e riprende HubCctvMonitor OK"
+	)
+
+	var mount_null_ok: bool = (
+		DiegeticVideoMonitor.mount(
+			null,
+			"NullParentMonitor",
+			"",
+			"NULL TEST",
+			Vector2(1.92, 1.08),
+			Color.CYAN,
+			Vector3.ZERO
+		)
+		== null
+	)
+	var mount_pre_ready_ok: bool = false
+	var mount_host := Node3D.new()
+	mount_host.name = "DiegeticMonitorMountHost"
+	add_child(mount_host)
+	var custom_sz := Vector2(3.2, 1.8)
+	var custom_pos := Vector3(1.5, 2.0, -3.0)
+	var custom_rot := Vector3(0.1, 0.2, 0.0)
+	var helper_mon: DiegeticVideoMonitor = DiegeticVideoMonitor.mount(
+		mount_host,
+		"HelperMountedMonitor",
+		"res://assets/video/monitors/nonexistent_helper_test.ogv",
+		"HELPER // TEST",
+		custom_sz,
+		Color("#38b6ff"),
+		custom_pos,
+		custom_rot,
+		"Caption di verifica mount helper.",
+		false
+	)
+	if helper_mon != null:
+		var screen_mi: MeshInstance3D = helper_mon.get_node_or_null("MonitorScreen") as MeshInstance3D
+		var screen_quad: QuadMesh = screen_mi.mesh as QuadMesh if screen_mi != null else null
+		var cap_lbl: Label = helper_mon.find_child("MonitorCaptionLabel", true, false) as Label
+		var title_lbl: Label = helper_mon.find_child("MonitorTitleLabel", true, false) as Label
+		mount_pre_ready_ok = (
+			helper_mon.get_parent() == mount_host
+			and helper_mon.name == "HelperMountedMonitor"
+			and helper_mon.get_video_path() == "res://assets/video/monitors/nonexistent_helper_test.ogv"
+			and helper_mon.monitor_title == "HELPER // TEST"
+			and helper_mon.get_caption_text() == "Caption di verifica mount helper."
+			and not helper_mon.is_caption_enabled()
+			and helper_mon.position.is_equal_approx(custom_pos)
+			and helper_mon.rotation.is_equal_approx(custom_rot)
+			and helper_mon.has_valid_viewport_texture()
+			and screen_quad != null
+			and screen_quad.size.is_equal_approx(custom_sz)
+			and cap_lbl != null
+			and cap_lbl.text == "Caption di verifica mount helper."
+			and title_lbl != null
+			and title_lbl.text == "HELPER // TEST"
+		)
+	remove_child(mount_host)
+	mount_host.free()
+
+	var dossier_mon_ok: bool = false
+	var dossier_mon_ps: PackedScene = load(SCENE_TOP_SECRET) as PackedScene
+	if dossier_mon_ps != null:
+		var dossier_mon_inst: TopSecretBunkerFile = dossier_mon_ps.instantiate() as TopSecretBunkerFile
+		if dossier_mon_inst != null:
+			add_child(dossier_mon_inst)
+			var dossier_mon: DiegeticVideoMonitor = (
+				dossier_mon_inst.find_child("BunkerDreamcoreMonitor", true, false) as DiegeticVideoMonitor
+			)
+			if dossier_mon != null:
+				dossier_mon_ok = (
+					dossier_mon.get_video_path() == "res://assets/video/monitors/bunker_dreamcore_feed.ogv"
+					and dossier_mon.monitor_title == "ARCHIVE // DREAMCORE FEED"
+					and dossier_mon.screen_size.is_equal_approx(Vector2(2.4, 1.35))
+					and dossier_mon.get_caption_text().is_empty()
+					and dossier_mon.has_valid_viewport_texture()
+				)
+			remove_child(dossier_mon_inst)
+			dossier_mon_inst.free()
+	_check(
+		mount_null_ok and mount_pre_ready_ok and dossier_mon_ok,
+		"DiegeticVideoMonitor.mount() gestisce parent null, proprieta pre-_ready e montaggio Dossier OK"
 	)
 	_check(
 		patto_safe_ok,
