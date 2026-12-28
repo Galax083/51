@@ -278,6 +278,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		if (
 			_mouse_captured
+			or Input.is_action_pressed("cam_orbit_hold")
 			or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 			or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
 		):
@@ -288,9 +289,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _get_camera_sensitivity_mult() -> float:
-	if has_node("/root/InputManager"):
-		var dz: float = float(GameState.stick_deadzone)
-		return clampf(1.25 - dz * 0.5, 0.75, 1.35)
 	return 1.0
 
 

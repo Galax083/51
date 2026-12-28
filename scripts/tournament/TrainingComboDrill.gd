@@ -10,7 +10,7 @@ signal drill_completed(fighter_id: String, move_index: int, move_id: String)
 signal input_recorded(entry: Dictionary)
 
 const DEFAULT_RETURN_SCENE: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
-const INPUT_HISTORY_MAX: int = 10
+const INPUT_HISTORY_MAX: int = TrainingTelemetry.INPUT_HISTORY_MAX
 const TRIGGER_CONFIRM_WINDOW_MS: int = 1200
 
 const DIST_CLOSE: float = 1.45
@@ -23,7 +23,7 @@ const DRILL_SPECIAL_SP: String = "special_sp"
 const DRILL_JANKIE_LINK: String = "jankie_link"
 const DRILL_SUBSTITUTION_L1: String = "substitution_l1"
 
-# Campi live zero-allocation letti dall'HUD in _process()
+# Campi live zero-allocation mirrorati da TrainingTelemetry per retrocompatibilità
 var live_startup_frames: int = 0
 var live_active_frames: int = 0
 var live_recovery_frames: int = 0
@@ -49,12 +49,56 @@ var _optimal_distance: float = DIST_CLOSE
 var _completed: bool = false
 var _recent_target_trigger_msec: int = -10000
 var _signals_connected: bool = false
-var _input_history: Array[Dictionary] = []
-var _last_frame_count: int = 0
+var _telemetry: TrainingTelemetry = null
+var _owns_telemetry: bool = false
 
 
 func _exit_tree() -> void:
 	_disconnect_fighter_signals()
+	_disconnect_telemetry()
+
+
+func attach_telemetry(telemetry: TrainingTelemetry) -> void:
+	if _telemetry == telemetry:
+		if _telemetry != null and _target_move != null:
+			_telemetry.set_fallback_move(_target_move)
+		return
+	_disconnect_telemetry()
+	if _owns_telemetry and _telemetry != null and is_instance_valid(_telemetry):
+		_telemetry.queue_free()
+	_owns_telemetry = false
+	_telemetry = telemetry
+	if _telemetry != null and is_instance_valid(_telemetry):
+		var cb_in := Callable(self, "_on_telemetry_input_recorded")
+		if not _telemetry.input_recorded.is_connected(cb_in):
+			_telemetry.input_recorded.connect(cb_in)
+		if _target_move != null:
+			_telemetry.set_fallback_move(_target_move)
+
+
+func _ensure_telemetry() -> TrainingTelemetry:
+	if _telemetry != null and is_instance_valid(_telemetry):
+		return _telemetry
+	_telemetry = TrainingTelemetry.new()
+	_telemetry.name = "DrillTelemetryFallback"
+	_owns_telemetry = true
+	add_child(_telemetry)
+	_telemetry.setup(_player, _target_move)
+	var cb_in := Callable(self, "_on_telemetry_input_recorded")
+	if not _telemetry.input_recorded.is_connected(cb_in):
+		_telemetry.input_recorded.connect(cb_in)
+	return _telemetry
+
+
+func _disconnect_telemetry() -> void:
+	if _telemetry != null and is_instance_valid(_telemetry):
+		var cb_in := Callable(self, "_on_telemetry_input_recorded")
+		if _telemetry.input_recorded.is_connected(cb_in):
+			_telemetry.input_recorded.disconnect(cb_in)
+
+
+func _on_telemetry_input_recorded(entry: Dictionary) -> void:
+	input_recorded.emit(entry)
 
 
 func setup(match_node: Node, player: FighterActor, dummy: FighterActor, payload: Dictionary) -> bool:
@@ -64,7 +108,6 @@ func setup(match_node: Node, player: FighterActor, dummy: FighterActor, payload:
 	_dummy = dummy
 	_completed = false
 	_recent_target_trigger_msec = -10000
-	_input_history.clear()
 
 	if _player == null or _dummy == null:
 		return false
@@ -95,6 +138,10 @@ func setup(match_node: Node, player: FighterActor, dummy: FighterActor, payload:
 
 	_classify_drill()
 	_connect_fighter_signals()
+	var tel: TrainingTelemetry = _ensure_telemetry()
+	tel.set_player(_player)
+	tel.set_fallback_move(_target_move)
+	tel.clear_history()
 	refresh_live_frame_data()
 	drill_state_changed.emit(get_state_dict())
 	return true
@@ -297,119 +344,30 @@ func _complete_drill() -> void:
 	drill_completed.emit(_fighter_id, _target_move_index, _target_move_id)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _player == null or not is_instance_valid(_player) or not _player.match_active:
-		return
-	if event.is_echo():
-		return
-	if event.is_action_pressed("attack_light") or event.is_action_pressed("atk_1"):
-		record_action("{LIGHT}")
-	elif event.is_action_pressed("attack_heavy") or event.is_action_pressed("atk_2"):
-		record_action("{HEAVY}")
-	elif (
-		event.is_action_pressed("special_move")
-		or event.is_action_pressed("jankie_link")
-		or event.is_action_pressed("atk_4")
-	):
-		record_action("{SPECIAL}")
-	elif event.is_action_pressed("grab_move"):
-		record_action("{GRAB}")
-	elif event.is_action_pressed("block"):
-		record_action("{BLOCK}")
-	elif event.is_action_pressed("dash_step"):
-		record_action("{DASH}")
-	elif event.is_action_pressed("substitution") or event.is_action_pressed("atk_3"):
-		record_action("{SUBSTITUTION}")
-	elif event.is_action_pressed("move_up"):
-		record_action("↑")
-	elif event.is_action_pressed("move_down"):
-		record_action("↓")
-	elif event.is_action_pressed("move_left"):
-		record_action("←")
-	elif event.is_action_pressed("move_right"):
-		record_action("→")
-
-
 func record_action(token: String) -> void:
-	if token.is_empty():
-		return
-	var fcount: int = Engine.get_physics_frames()
-	var formatted: String = token
-	if has_node("/root/InputPromptManager"):
-		formatted = str(get_node("/root/InputPromptManager").call("format_tokens", token))
-	var entry: Dictionary = {
-		"token": token,
-		"label": formatted,
-		"frame": fcount,
-		"delta_frames": maxi(0, fcount - _last_frame_count) if _last_frame_count > 0 else 0,
-		"time_ms": Time.get_ticks_msec(),
-	}
-	_last_frame_count = fcount
-	_input_history.append(entry)
-	while _input_history.size() > INPUT_HISTORY_MAX:
-		_input_history.pop_front()
-	input_recorded.emit(entry)
+	_ensure_telemetry().record_action(token)
 
 
 func get_input_history() -> Array[Dictionary]:
-	return _input_history.duplicate()
+	return _ensure_telemetry().get_input_history()
 
 
 func refresh_live_frame_data() -> bool:
-	var mv: MoveData = _target_move
-	var cur_frame: int = 0
-	var phase: String = "IDLE"
-
-	if _player != null and is_instance_valid(_player):
-		var p_sim: FighterSimulation = _player.sim
-		if p_sim != null and p_sim.state == FighterSimulation.State.ATTACKING and p_sim.active_move != null:
-			mv = p_sim.active_move
-			cur_frame = p_sim.move_frame
-			var act_end: int = mv.startup_frames + mv.active_frames
-			if cur_frame < mv.startup_frames:
-				phase = "STARTUP"
-			elif cur_frame < act_end:
-				phase = "ACTIVE"
-			else:
-				phase = "RECOVERY"
-
-	var s_f: int = mv.startup_frames if mv != null else 0
-	var a_f: int = mv.active_frames if mv != null else 0
-	var r_f: int = mv.recovery_frames if mv != null else 0
-	var adv_hit: int = (mv.hit_stun_frames - r_f) if mv != null else 0
-	var adv_blk: int = (mv.block_stun_frames - r_f) if mv != null else 0
-
-	var changed: bool = (
-		live_startup_frames != s_f
-		or live_active_frames != a_f
-		or live_recovery_frames != r_f
-		or live_current_frame != cur_frame
-		or live_phase != phase
-		or live_advantage_hit != adv_hit
-		or live_advantage_block != adv_blk
-	)
-	if changed:
-		live_startup_frames = s_f
-		live_active_frames = a_f
-		live_recovery_frames = r_f
-		live_current_frame = cur_frame
-		live_phase = phase
-		live_advantage_hit = adv_hit
-		live_advantage_block = adv_blk
+	var tel: TrainingTelemetry = _ensure_telemetry()
+	var changed: bool = tel.refresh_live_frame_data()
+	live_startup_frames = tel.live_startup_frames
+	live_active_frames = tel.live_active_frames
+	live_recovery_frames = tel.live_recovery_frames
+	live_current_frame = tel.live_current_frame
+	live_phase = tel.live_phase
+	live_advantage_hit = tel.live_advantage_hit
+	live_advantage_block = tel.live_advantage_block
 	return changed
 
 
 func get_live_frame_data() -> Dictionary:
 	refresh_live_frame_data()
-	return {
-		"startup_frames": live_startup_frames,
-		"active_frames": live_active_frames,
-		"recovery_frames": live_recovery_frames,
-		"current_frame": live_current_frame,
-		"phase": live_phase,
-		"advantage_hit": live_advantage_hit,
-		"advantage_block": live_advantage_block,
-	}
+	return _ensure_telemetry().get_live_frame_data()
 
 
 func get_state_dict() -> Dictionary:

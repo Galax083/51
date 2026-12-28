@@ -171,7 +171,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_orbit_hold_cam = true
 	elif event.is_action_released("cam_orbit_hold"):
 		_orbit_hold_cam = false
-	elif event is InputEventMouseMotion and _orbit_hold_cam and not movement_locked:
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_MIDDLE:
+		_orbit_hold_cam = (event as InputEventMouseButton).pressed
+	elif (
+		event is InputEventMouseMotion
+		and (_orbit_hold_cam or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE))
+		and not movement_locked
+	):
 		var mm := event as InputEventMouseMotion
 		_cam_yaw -= mm.relative.x * 0.0052
 		_cam_pitch = clampf(_cam_pitch - mm.relative.y * 0.0040, -0.78, 0.12)
@@ -457,6 +463,12 @@ func _physics_process(delta: float) -> void:
 		var cam_rot := Input.get_axis("cam_right", "cam_left")
 		if absf(cam_rot) > 0.05:
 			_cam_yaw += cam_rot * delta * 2.25
+			_manual_cam_timer = 1.6
+		var deadzone := maxf(0.15, GameState.stick_deadzone)
+		var joy_id := maxi(0, InputManager.last_joy_id) if has_node("/root/InputManager") else 0
+		var joy_ry := Input.get_joy_axis(joy_id, JOY_AXIS_RIGHT_Y)
+		if absf(joy_ry) > deadzone:
+			_cam_pitch = clampf(_cam_pitch - joy_ry * delta * 1.6, -0.78, 0.12)
 			_manual_cam_timer = 1.6
 
 	var move_speed := _move_speed

@@ -255,7 +255,7 @@ func _ready() -> void:
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
-		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.6)")
+		SteamManager.set_rich_presence("Slug Bunker Void Hub (%s)" % _get_build_version())
 
 	set_process(false)
 	ensure_camera_active()
@@ -278,7 +278,12 @@ func _ready() -> void:
 			)
 			show_toast(bak_msg, 5.0)
 		elif not GameState.profile_registered and not GameState.is_guest_session:
-			open_id_me_onboarding(false)
+			GameState.start_guest_session()
+			_refresh_quick_menu_status_badge()
+			if _player != null:
+				_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+				_player.set_movement_locked(false)
+			show_toast("SESSIONE OSPITE ATTIVA — Registra il profilo ID|Me in qualsiasi momento dal terminale", 4.2)
 		else:
 			var welcome_msg: String = GameState.consume_auto_login_banner()
 			if not welcome_msg.is_empty():
@@ -1090,7 +1095,8 @@ func _build_hud() -> void:
 	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.6"
+	tb_lbl.name = "HubVersionBadge"
+	tb_lbl.text = "SLUG BUNKER VOID HUB // %s" % _get_build_version().to_upper()
 	UiThemeFactory.apply_label(tb_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)
@@ -2273,7 +2279,7 @@ func _on_save_recovery_resolved(choice: String) -> void:
 	if _save_recovery_open:
 		_close_save_recovery_modal()
 	if choice == "new_profile" and not GameState.profile_registered:
-		open_id_me_onboarding(false)
+		open_id_me_onboarding(true)
 	elif choice == "reloaded" and GameState.profile_registered:
 		_refresh_quick_menu_status_badge()
 		if _player != null:
@@ -2303,16 +2309,7 @@ func _refresh_interact_banner() -> void:
 
 func _get_hub_interact_glyph() -> String:
 	if has_node("/root/InputPromptManager"):
-		var dev: String = str(InputPromptManager.current_device)
-		match dev:
-			"ps":
-				return "[×]"
-			"xbox":
-				return "[A]"
-			"switch":
-				return "[B]"
-			_:
-				return "[E]"
+		return InputPromptManager.glyph("INTERACT")
 	return "[E]"
 
 
@@ -2422,6 +2419,10 @@ func get_player() -> HubPlayerController:
 func ensure_camera_active() -> void:
 	if _player != null and is_instance_valid(_player):
 		_player.ensure_camera_active()
+
+
+func _get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
 
 
 func is_id_me_open() -> bool:

@@ -1002,6 +1002,7 @@ func _build_hud() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
+		btn.pressed.connect(_on_party_btn_pressed.bind(cid))
 		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		party_row.add_child(btn)
 		_party_btns[cid] = btn
@@ -1252,11 +1253,21 @@ func _clear_overlay() -> void:
 		c.queue_free()
 
 
+func _on_party_btn_pressed(char_id: String) -> void:
+	if _paused or _in_vehicle or _player == null:
+		return
+	if _overlay_layer != null and _overlay_layer.visible:
+		return
+	_player.switch_character(char_id)
+
+
 func _close_overlay() -> void:
 	_overlay_layer.visible = false
 	_overlay_kind = ""
 	_paused = false
 	_player.movement_locked = _in_vehicle
+	if _buggy != null:
+		_buggy.movement_locked = false
 	_overlay_focus_scope.close(true)
 
 
@@ -1273,6 +1284,8 @@ func _toggle_pause() -> void:
 	_overlay_kind = "pause"
 	_paused = true
 	_player.movement_locked = true
+	if _buggy != null:
+		_buggy.movement_locked = true
 	_overlay_tag.text = "IMPOSTAZIONI"
 	_overlay_title.text = "~NUOVO MONDO~ — PAUSA"
 	for t in [
@@ -1317,6 +1330,8 @@ func _show_movelist() -> void:
 	_clear_overlay()
 	_overlay_kind = "movelist"
 	_player.movement_locked = true
+	if _buggy != null:
+		_buggy.movement_locked = true
 	var cid := _player.active_char_id
 	var ch := GameDatabase.get_character(cid)
 	_overlay_tag.text = InputPromptManager.get_device_label()
@@ -1403,6 +1418,8 @@ func _show_help() -> void:
 	_clear_overlay()
 	_overlay_kind = "help"
 	_player.movement_locked = true
+	if _buggy != null:
+		_buggy.movement_locked = true
 	_overlay_tag.text = InputPromptManager.get_device_label()
 	_overlay_title.text = "COMANDI — ~NUOVO MONDO~"
 	var l := Label.new()
@@ -1425,16 +1442,55 @@ func _show_help() -> void:
 	_open_overlay_focus()
 
 
+func _find_safe_dismount_position() -> Vector3:
+	var bpos: Vector3 = _buggy.global_position
+	var bx: Vector3 = _buggy.transform.basis.x
+	var bz: Vector3 = _buggy.transform.basis.z
+	var offsets: Array[Vector3] = [
+		bx * 3.0,
+		-bx * 3.0,
+		bz * 3.6,
+		-bz * 3.6,
+		(bx + bz).normalized() * 3.4,
+		(-bx + bz).normalized() * 3.4,
+	]
+	var world := get_world_3d()
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state if world != null else null
+	var exclude: Array[RID] = [_buggy.get_rid(), _player.get_rid()]
+	var mask: int = CollisionLayers.WORLD | CollisionLayers.ARENA_WALL | CollisionLayers.DESTRUCTIBLES
+	var origin_ray: Vector3 = bpos + Vector3(0.0, 1.1, 0.0)
+	for off in offsets:
+		var raw: Vector3 = bpos + off
+		var ground_y: float = TerrainBuilder.get_height_at(raw.x, raw.z)
+		if absf(ground_y - bpos.y) > 3.5:
+			continue
+		var candidate := Vector3(raw.x, ground_y + 0.15, raw.z)
+		if space != null:
+			var q_lat := PhysicsRayQueryParameters3D.create(
+				origin_ray, Vector3(raw.x, ground_y + 1.1, raw.z), mask, exclude
+			)
+			if not space.intersect_ray(q_lat).is_empty():
+				continue
+			var q_head := PhysicsRayQueryParameters3D.create(
+				Vector3(raw.x, ground_y + 0.35, raw.z), Vector3(raw.x, ground_y + 1.85, raw.z), mask, exclude
+			)
+			if not space.intersect_ray(q_head).is_empty():
+				continue
+		return candidate
+	return bpos + Vector3(0.0, 2.4, 0.0)
+
+
 func _toggle_vehicle() -> void:
 	_in_vehicle = not _in_vehicle
 	_buggy.set_driven(_in_vehicle)
 	_player.visible = not _in_vehicle
 	_player.movement_locked = _in_vehicle
-	var pcam := _player.get_node_or_null("CameraPivot/PlayerCamera") as Camera3D
+	var pcam := _player.get_node_or_null("CameraPivot/PlayerCameraSpring/PlayerCamera") as Camera3D
 	if pcam:
 		pcam.current = not _in_vehicle
 	if not _in_vehicle:
-		_player.global_position = _buggy.global_position + _buggy.transform.basis.x * 3.0 + Vector3(0, 0.8, 0)
+		_player.velocity = Vector3.ZERO
+		_player.global_position = _find_safe_dismount_position()
 	_speed_lbl.visible = _in_vehicle
 	if _speed_lbl.has_meta("speed_pill"):
 		var sp: PanelContainer = _speed_lbl.get_meta("speed_pill")
