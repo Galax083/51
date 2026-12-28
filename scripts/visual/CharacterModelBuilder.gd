@@ -250,6 +250,12 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 				var em_en := 0.0
 				var mname := ""
 				var orig_tex: Texture2D = null
+				var orig_normal_tex: Texture2D = null
+				var orig_normal_scale: float = 1.0
+				var orig_rough_tex: Texture2D = null
+				var orig_metal_tex: Texture2D = null
+				var orig_ao_tex: Texture2D = null
+				var orig_orm_tex: Texture2D = null
 				var orig_em_tex: Texture2D = null
 				if orig is BaseMaterial3D:
 					var bm := orig as BaseMaterial3D
@@ -258,6 +264,18 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					metal = bm.metallic
 					mname = bm.resource_name
 					orig_tex = bm.albedo_texture
+					if bm.normal_enabled and bm.normal_texture != null:
+						orig_normal_tex = bm.normal_texture
+						orig_normal_scale = bm.normal_scale
+					orig_rough_tex = bm.roughness_texture
+					orig_metal_tex = bm.metallic_texture
+					orig_ao_tex = bm.ao_texture if bm.ao_enabled else bm.ao_texture
+					if orig_rough_tex != null and (orig_rough_tex == orig_metal_tex or orig_rough_tex == orig_ao_tex or bm.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GREEN):
+						orig_orm_tex = orig_rough_tex
+					elif orig_metal_tex != null and (orig_metal_tex == orig_ao_tex or bm.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_BLUE):
+						orig_orm_tex = orig_metal_tex
+					elif orig_ao_tex != null and bm.ao_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_RED:
+						orig_orm_tex = orig_ao_tex
 					orig_em_tex = bm.emission_texture
 					if bm.emission_enabled:
 						em_col = bm.emission
@@ -265,12 +283,16 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 				var preset := _guess_preset(mname, rough, metal)
 				var eff_rim_str := rim_str if em_en <= 0.0 else 0.12
 				var outline_flag := add_outline and em_en <= 0.0
-				# Preserva le texture PBR incorporate nei GLB v5.1.4 (personaggi, armi, jukebox WAV)
-				if orig_tex != null or orig_em_tex != null:
+				# Preserva le texture PBR incorporate nei GLB (albedo, normal, ORM, emission)
+				if orig_tex != null or orig_normal_tex != null or orig_orm_tex != null or orig_rough_tex != null or orig_em_tex != null:
 					var tex_id := orig_tex.get_instance_id() if orig_tex != null else 0
+					var norm_tex_id := orig_normal_tex.get_instance_id() if orig_normal_tex != null else 0
+					var orm_tex_id := orig_orm_tex.get_instance_id() if orig_orm_tex != null else 0
+					var rough_tex_id := orig_rough_tex.get_instance_id() if orig_rough_tex != null else 0
 					var em_tex_id := orig_em_tex.get_instance_id() if orig_em_tex != null else 0
-					var tkey := "T|%d|%d|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
-						tex_id, em_tex_id, preset, col.to_html(true), rough, metal,
+					var tkey := "T|%d|%d|%d|%d|%d|%s|%s|%.2f|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
+						tex_id, norm_tex_id, orm_tex_id, rough_tex_id, em_tex_id, preset, col.to_html(true),
+						rough, metal, orig_normal_scale,
 						rim_col.to_html(true), eff_rim_str, em_col.to_html(true), em_en, 1 if outline_flag else 0
 					]
 					if cache_materials and _prop_mat_cache.has(tkey):
@@ -292,11 +314,32 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					if orig_tex != null:
 						sm_tex.set_shader_parameter("albedo_tex", orig_tex)
 						sm_tex.set_shader_parameter("use_albedo_tex", true)
-						sm_tex.set_shader_parameter("use_roughness_tex", false)
+					if orig_normal_tex != null:
+						sm_tex.set_shader_parameter("normal_tex", orig_normal_tex)
+						sm_tex.set_shader_parameter("use_normal_tex", true)
+						sm_tex.set_shader_parameter("normal_depth", orig_normal_scale)
+					elif orig_tex != null:
 						sm_tex.set_shader_parameter("use_normal_tex", false)
-					if orig_em_tex != null and em_en <= 0.0:
-						sm_tex.set_shader_parameter("emission_color", Color.WHITE)
-						sm_tex.set_shader_parameter("emission_energy", 1.35)
+					if orig_orm_tex != null:
+						sm_tex.set_shader_parameter("orm_tex", orig_orm_tex)
+						sm_tex.set_shader_parameter("use_orm_tex", true)
+						sm_tex.set_shader_parameter("ao_strength", 1.0)
+						sm_tex.set_shader_parameter("use_roughness_tex", false)
+					elif orig_rough_tex != null:
+						sm_tex.set_shader_parameter("roughness_tex", orig_rough_tex)
+						sm_tex.set_shader_parameter("use_roughness_tex", true)
+						sm_tex.set_shader_parameter("use_orm_tex", false)
+					elif orig_tex != null:
+						sm_tex.set_shader_parameter("use_roughness_tex", false)
+						sm_tex.set_shader_parameter("use_orm_tex", false)
+					if orig_em_tex != null:
+						sm_tex.set_shader_parameter("emission_tex", orig_em_tex)
+						sm_tex.set_shader_parameter("use_emission_tex", true)
+						if em_en <= 0.0:
+							sm_tex.set_shader_parameter("emission_color", Color.WHITE)
+							sm_tex.set_shader_parameter("emission_energy", 1.35)
+						elif em_col.r + em_col.g + em_col.b <= 0.001:
+							sm_tex.set_shader_parameter("emission_color", Color.WHITE)
 					sm_tex.set_meta("supports_outline", outline_flag)
 					if outline_flag and GameState.outline_enabled:
 						sm_tex.next_pass = get_outline_material()
@@ -1031,17 +1074,34 @@ static func prewarm_character(char_id: String, form_id: String = "") -> void:
 			if not sec_w.is_empty():
 				_load_packed(WEAPON_GLB_DIR + sec_w + ".glb")
 
-static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
+static func _apply_studio_pbr_2k_textures(
+	rig: Node3D,
+	studio_dir: String,
+	clean_id: String,
+	rim_col: Color = Color("#66ff9e"),
+	rim_str: float = 0.38,
+	out_mats: Array[ShaderMaterial] = [],
+	add_outline: bool = true
+) -> Array[ShaderMaterial]:
 	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")
 	var normal_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
 	var orm_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_orm.png")
-	PbrMaterialFactory.apply_studio_glb_pbr_overrides(
+	var outline_on: bool = add_outline and GameState != null and GameState.outline_enabled
+	var created: Array[ShaderMaterial] = PbrMaterialFactory.apply_studio_glb_pbr_overrides(
 		rig,
 		albedo_tex,
 		normal_tex,
 		orm_tex,
-		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		rim_col,
+		rim_str,
+		add_outline,
+		get_outline_material() if outline_on else null,
+		outline_on
 	)
+	for sm: ShaderMaterial in created:
+		out_mats.append(sm)
+	return created
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var clean_id: String = char_id.to_lower()
@@ -1099,7 +1159,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		studio_proxy_data = _ensure_studio_rig_proxies(rig, studio_skel)
 	if is_studio_3d:
 		_ensure_standard_sockets(rig)
-		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id)
+		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id, rim_col, 0.38, pbr_mats, true)
 		rig.set_meta("studio_3d_source", true)
 		rig.set_meta("studio_3d_path", studio_glb_path)
 	else:
@@ -1594,7 +1654,10 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 			if sm_shirt != null:
 				sm_shirt.roughness = 0.88
 
+	var prof := GameDatabase.get_fighter_profile("nastysean")
+	var rim_col: Color = prof.get("accent_color", Color("#66ff9e"))
 	var pbr_mats: Array[ShaderMaterial] = []
+	_upgrade_materials(model_root, rim_col, 0.38, pbr_mats, true)
 	attach_character_weapons(rig, "nastysean", form_id, pbr_mats)
 	_ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, "nastysean", form_id, pbr_mats)
