@@ -329,10 +329,18 @@ func _rebuild_onboarding_ui() -> void:
 
 	# Tag Investigatore
 	var tag_header := Label.new()
+	tag_header.name = "OnboardingTagLabel"
 	tag_header.text = tr("IDME_FIELD_INVESTIGATOR_TAG")
 	tag_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tag_header.theme_type_variation = &"DossierLabel"
 	root_vbox.add_child(tag_header)
+
+	var tag_hint_lbl := Label.new()
+	tag_hint_lbl.name = "OnboardingTagHintLabel"
+	tag_hint_lbl.text = "Formato richiesto: 3-16 caratteri (lettere A-Z, numeri 0-9, '-', '_' o spazi)."
+	tag_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tag_hint_lbl.theme_type_variation = &"MutedLabel"
+	root_vbox.add_child(tag_hint_lbl)
 
 	var tag_row := HBoxContainer.new()
 	root_vbox.add_child(tag_row)
@@ -353,8 +361,10 @@ func _rebuild_onboarding_ui() -> void:
 	tag_row.add_child(random_btn)
 
 	_tag_validation_lbl = Label.new()
+	_tag_validation_lbl.name = "OnboardingTagValidationLabel"
 	_tag_validation_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tag_validation_lbl.theme_type_variation = &"BadgeLabel"
+	_tag_validation_lbl.accessibility_live = DisplayServer.LIVE_POLITE
 	root_vbox.add_child(_tag_validation_lbl)
 
 	# Badge / Avatar Investigativo
@@ -391,10 +401,21 @@ func _rebuild_onboarding_ui() -> void:
 	preview_panel.add_child(_slug_preview_lbl)
 
 	_onboarding_error_lbl = Label.new()
+	_onboarding_error_lbl.name = "OnboardingErrorLabel"
 	_onboarding_error_lbl.visible = false
 	_onboarding_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_onboarding_error_lbl.theme_type_variation = &"DangerLabel"
+	_onboarding_error_lbl.accessibility_live = DisplayServer.LIVE_ASSERTIVE
 	root_vbox.add_child(_onboarding_error_lbl)
+
+	var tag_labeled_by: Array[NodePath] = [_tag_input.get_path_to(tag_header)]
+	_tag_input.accessibility_labeled_by_nodes = tag_labeled_by
+	var tag_described_by: Array[NodePath] = [
+		_tag_input.get_path_to(tag_hint_lbl),
+		_tag_input.get_path_to(_tag_validation_lbl),
+		_tag_input.get_path_to(_onboarding_error_lbl),
+	]
+	_tag_input.accessibility_described_by_nodes = tag_described_by
 
 	# Bottoni Azione
 	var action_row := HBoxContainer.new()
@@ -681,11 +702,26 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	sec1.theme_type_variation = &"AccentLabel"
 	edit_vbox.add_child(sec1)
 
+	var account_tag_lbl := Label.new()
+	account_tag_lbl.name = "AccountTagLabel"
+	account_tag_lbl.text = tr("IDME_FIELD_INVESTIGATOR_TAG")
+	account_tag_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	account_tag_lbl.theme_type_variation = &"DossierLabel"
+	edit_vbox.add_child(account_tag_lbl)
+
+	var account_tag_hint_lbl := Label.new()
+	account_tag_hint_lbl.name = "AccountTagHintLabel"
+	account_tag_hint_lbl.text = "Formato richiesto: 3-16 caratteri (lettere A-Z, numeri 0-9, '-', '_' o spazi)."
+	account_tag_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	account_tag_hint_lbl.theme_type_variation = &"MutedLabel"
+	edit_vbox.add_child(account_tag_hint_lbl)
+
 	var tag_row := HBoxContainer.new()
 	edit_vbox.add_child(tag_row)
 
 	_account_tag_input = LineEdit.new()
 	_account_tag_input.name = "AccountTagInput"
+	_account_tag_input.placeholder_text = tr("IDME_TAG_PLACEHOLDER")
 	_account_tag_input.max_length = 16
 	_account_tag_input.text = str(GameState.agent_tag)
 	_account_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -696,18 +732,43 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(apply_btn)
 
+	var account_av_lbl := Label.new()
+	account_av_lbl.name = "AccountAvatarLabel"
+	account_av_lbl.text = tr("IDME_FIELD_AVATAR_BADGE")
+	account_av_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	account_av_lbl.theme_type_variation = &"DossierLabel"
+	edit_vbox.add_child(account_av_lbl)
+
 	_account_avatar_btns = _build_avatar_selector(
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected
 	)
+
+	var account_fighter_lbl := Label.new()
+	account_fighter_lbl.name = "AccountHubFighterLabel"
+	account_fighter_lbl.text = tr("IDME_FIELD_HUB_FIGHTER")
+	account_fighter_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	account_fighter_lbl.theme_type_variation = &"DossierLabel"
+	edit_vbox.add_child(account_fighter_lbl)
+
 	_account_fighter_btns = _build_fighter_selector(
 		edit_vbox, _selected_fighter, "AccountHubFighterBtn_", _on_account_fighter_selected
 	)
 
 	_account_feedback_lbl = Label.new()
+	_account_feedback_lbl.name = "AccountFeedbackLabel"
 	_account_feedback_lbl.visible = false
 	_account_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_account_feedback_lbl.theme_type_variation = &"BadgeLabel"
+	_account_feedback_lbl.accessibility_live = DisplayServer.LIVE_POLITE
 	edit_vbox.add_child(_account_feedback_lbl)
+
+	var acc_labeled_by: Array[NodePath] = [_account_tag_input.get_path_to(account_tag_lbl)]
+	_account_tag_input.accessibility_labeled_by_nodes = acc_labeled_by
+	var acc_described_by: Array[NodePath] = [
+		_account_tag_input.get_path_to(account_tag_hint_lbl),
+		_account_tag_input.get_path_to(_account_feedback_lbl),
+	]
+	_account_tag_input.accessibility_described_by_nodes = acc_described_by
 
 	# Profili Locali Multipli
 	var prof_panel := PanelContainer.new()
@@ -1029,17 +1090,34 @@ func _find_avatar_info(av_id: String) -> Dictionary:
 	return {"id": av_id, "glyph": "[ID]", "label": av_id.to_upper()}
 
 
+func _format_tag_error_with_guidance(raw_err: String, fallback_prefix: String) -> String:
+	var clean_err: String = raw_err.strip_edges()
+	var lower_err: String = clean_err.to_lower()
+	var is_generic: bool = (
+		clean_err.is_empty()
+		or lower_err == "errore"
+		or clean_err == tr("COMMON_ERROR")
+		or clean_err == tr("IDME_ERR_UPDATE_IDENTITY")
+	)
+	if is_generic:
+		return "%s. Inserisci 3-16 caratteri (lettere A-Z, numeri 0-9, '-', '_' o spazi) e riprova." % fallback_prefix
+	if lower_err.contains("riprova"):
+		return clean_err
+	return "Tag investigatore: %s Usa 3-16 caratteri (A-Z, 0-9, '-', '_' o spazi)." % clean_err
+
+
 func _validate_tag_dict(raw_tag: String) -> Dictionary:
+	var fallback_err: String = "Tag investigatore non valido: usa 3-16 caratteri (A-Z, 0-9, '-', '_' o spazi)."
 	var res: Variant = GameState.validate_agent_tag(raw_tag)
 	if res is Dictionary:
 		return res
 	if res is bool:
 		var ok_b: bool = bool(res)
-		return {"ok": ok_b, "error": "" if ok_b else tr("IDME_ERR_INVALID_TAG")}
+		return {"ok": ok_b, "error": "" if ok_b else fallback_err}
 	if res is String:
 		var err_s: String = str(res)
 		return {"ok": err_s.is_empty(), "error": err_s}
-	return {"ok": false, "error": tr("IDME_ERR_INVALID_TAG")}
+	return {"ok": false, "error": fallback_err}
 
 
 func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
@@ -1050,7 +1128,10 @@ func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
 			_tag_validation_lbl.text = tr("IDME_TAG_VALID_READY")
 			_tag_validation_lbl.theme_type_variation = &"AccentLabel"
 		else:
-			_tag_validation_lbl.text = str(val_res.get("error", tr("IDME_ERR_INVALID_TAG")))
+			var raw_err: String = str(val_res.get("error", ""))
+			_tag_validation_lbl.text = _format_tag_error_with_guidance(
+				raw_err, "Tag investigatore non valido"
+			)
 			_tag_validation_lbl.theme_type_variation = &"DangerLabel"
 	if _slug_preview_lbl != null:
 		if _candidate_slug_uid.is_empty() and has_node("/root/GameState"):
@@ -1061,8 +1142,12 @@ func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
 func _set_account_feedback(text: String, color: Color) -> void:
 	if _account_feedback_lbl == null:
 		return
+	var is_error: bool = (color == UiThemeFactory.COL_DANGER)
+	_account_feedback_lbl.accessibility_live = (
+		DisplayServer.LIVE_ASSERTIVE if is_error else DisplayServer.LIVE_POLITE
+	)
 	_account_feedback_lbl.text = text
-	_account_feedback_lbl.theme_type_variation = &"DangerLabel" if color == UiThemeFactory.COL_DANGER else &"AccentLabel"
+	_account_feedback_lbl.theme_type_variation = &"DangerLabel" if is_error else &"AccentLabel"
 	_account_feedback_lbl.visible = true
 
 
@@ -1133,7 +1218,10 @@ func _on_onboarding_confirm_pressed() -> void:
 		_play_sfx("relay_on")
 		onboarding_completed.emit(uid)
 	else:
-		var err_msg: String = str(res.get("error", tr("COMMON_ERROR"))) if res is Dictionary else tr("COMMON_ERROR")
+		var raw_err: String = str(res.get("error", "")) if res is Dictionary else ""
+		var err_msg: String = _format_tag_error_with_guidance(
+			raw_err, "Registrazione non riuscita: controlla il Tag investigatore"
+		)
 		if _onboarding_error_lbl != null:
 			_onboarding_error_lbl.text = err_msg
 			_onboarding_error_lbl.visible = true
@@ -1168,10 +1256,10 @@ func _on_account_apply_pressed() -> void:
 	var new_tag: String = _account_tag_input.text if _account_tag_input != null else str(GameState.agent_tag)
 	var res: Variant = GameState.update_profile_identity(new_tag, _selected_avatar, _selected_fighter)
 	var ok: bool = false
-	var err_msg: String = tr("IDME_ERR_UPDATE_IDENTITY")
+	var raw_err: String = ""
 	if res is Dictionary:
 		ok = bool(res.get("ok", false))
-		err_msg = str(res.get("error", err_msg))
+		raw_err = str(res.get("error", ""))
 	elif res is bool:
 		ok = bool(res)
 	if ok:
@@ -1181,6 +1269,9 @@ func _on_account_apply_pressed() -> void:
 		var fallback_ctrl: Control = _account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
 		UiFocusManager.grab_focus_deferred(fallback_ctrl)
 	else:
+		var err_msg: String = _format_tag_error_with_guidance(
+			raw_err, "Aggiornamento identità non riuscito: controlla il Tag investigatore"
+		)
 		_play_sfx("glitch")
 		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER)
 

@@ -1468,6 +1468,8 @@ func _build_training_checklist_panel(parent: Control) -> void:
 
 	var clr_btn := Button.new()
 	clr_btn.text = "↺"
+	clr_btn.accessibility_name = "Azzera checklist 15 mosse"
+	clr_btn.tooltip_text = "Azzera checklist 15 mosse"
 	clr_btn.custom_minimum_size = Vector2(28, 28)
 	UiThemeFactory.apply_caption(clr_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	clr_btn.pressed.connect(func():

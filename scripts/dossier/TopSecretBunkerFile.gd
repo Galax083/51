@@ -735,16 +735,26 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	cam_bar.add_theme_constant_override("separation", 4)
 	vp_overlay_root.add_child(cam_bar)
 
-	cam_bar.add_child(_make_cam_button("RotLeftBtn", "⟲", _on_rotate_left_pressed))
-	cam_bar.add_child(_make_cam_button("RotRightBtn", "⟳", _on_rotate_right_pressed))
-	cam_bar.add_child(_make_cam_button("ZoomOutBtn", "−", _on_zoom_out_pressed))
-	cam_bar.add_child(_make_cam_button("ZoomInBtn", "+", _on_zoom_in_pressed))
+	cam_bar.add_child(_make_cam_button(
+		"RotLeftBtn", "⟲", "Ruota anteprima 3D a sinistra", _on_rotate_left_pressed
+	))
+	cam_bar.add_child(_make_cam_button(
+		"RotRightBtn", "⟳", "Ruota anteprima 3D a destra", _on_rotate_right_pressed
+	))
+	cam_bar.add_child(_make_cam_button(
+		"ZoomOutBtn", "−", "Riduci zoom anteprima 3D", _on_zoom_out_pressed
+	))
+	cam_bar.add_child(_make_cam_button(
+		"ZoomInBtn", "+", "Aumenta zoom anteprima 3D", _on_zoom_in_pressed
+	))
 
 
-func _make_cam_button(btn_name: String, label_txt: String, callback: Callable) -> Button:
+func _make_cam_button(btn_name: String, label_txt: String, a11y_label: String, callback: Callable) -> Button:
 	var btn := Button.new()
 	btn.name = btn_name
 	btn.text = label_txt
+	btn.accessibility_name = a11y_label
+	btn.tooltip_text = a11y_label
 	btn.custom_minimum_size = Vector2(36, 30)
 	btn.focus_mode = Control.FOCUS_ALL
 	UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
@@ -1097,8 +1107,9 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(name_lbl)
 
+		var formatted_input: String = _format_input_tokens(raw_input)
 		var input_lbl := Label.new()
-		input_lbl.text = _format_input_tokens(raw_input)
+		input_lbl.text = formatted_input
 		input_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		input_lbl.size_flags_stretch_ratio = 1.15
 		input_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1106,8 +1117,9 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		input_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(input_lbl)
 
+		var frame_text: String = "S%d/A%d/R%d" % [startup_f, active_f, recovery_f]
 		var frame_lbl := Label.new()
-		frame_lbl.text = "S%d/A%d/R%d" % [startup_f, active_f, recovery_f]
+		frame_lbl.text = frame_text
 		frame_lbl.custom_minimum_size = Vector2(96, 0)
 		frame_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		frame_lbl.theme_type_variation = &"DossierLabel"
@@ -1136,6 +1148,10 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		badge_lbl.theme_type_variation = &"AccentLabel" if is_done else &"MutedLabel"
 		badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(badge_lbl)
+
+		row_btn.accessibility_name = _format_move_row_a11y_name(
+			i + 1, mv_name, formatted_input, frame_text, cost_text, is_done
+		)
 
 		parent.add_child(row_btn)
 		_move_row_buttons.append(row_btn)
@@ -1363,9 +1379,51 @@ func _on_preview_gui_input(event: InputEvent) -> void:
 		rotate_preview_yaw(mm.relative.x * YAW_DRAG_SENSITIVITY)
 
 
+func _format_move_row_a11y_name(
+	move_num: int,
+	mv_name: String,
+	formatted_input: String,
+	frame_text: String,
+	cost_text: String,
+	is_done: bool
+) -> String:
+	var cost_a11y: String = "nessun costo" if cost_text == "-" else "costo %s" % cost_text
+	var status_a11y: String = "completata" if is_done else "non completata"
+	return "Mossa %02d: %s, comando %s, frame %s, %s, %s" % [
+		move_num, mv_name, formatted_input, frame_text, cost_a11y, status_a11y
+	]
+
+
 func _on_input_device_changed(_device_name: String) -> void:
 	var count: int = mini(_move_input_labels.size(), _move_raw_notations.size())
 	for i: int in range(count):
+		var formatted_input: String = _format_input_tokens(_move_raw_notations[i])
 		var lbl: Label = _move_input_labels[i]
 		if lbl != null and is_instance_valid(lbl):
-			lbl.text = _format_input_tokens(_move_raw_notations[i])
+			lbl.text = formatted_input
+		if i < _move_row_buttons.size() and i < _current_moves_cache.size():
+			var row_btn: Button = _move_row_buttons[i]
+			if row_btn != null and is_instance_valid(row_btn):
+				var mv: Dictionary = _current_moves_cache[i]
+				var mv_id: String = str(mv.get("move_id", ""))
+				var mv_name: String = _move_names[i] if i < _move_names.size() else ""
+				var frame_text: String = "S%d/A%d/R%d" % [
+					int(mv.get("startup_frames", 0)),
+					int(mv.get("active_frames", 0)),
+					int(mv.get("recovery_frames", 0)),
+				]
+				var sp_cost: int = int(roundf(float(mv.get("sp_cost", 0.0))))
+				var jp_cost: int = int(roundf(float(mv.get("jp_cost", 0.0))))
+				var cost_text: String = "-"
+				if sp_cost > 0 and jp_cost > 0:
+					cost_text = "%dSP/%dJP" % [sp_cost, jp_cost]
+				elif sp_cost > 0:
+					cost_text = "%dSP" % sp_cost
+				elif jp_cost > 0:
+					cost_text = "%dJP" % jp_cost
+				var is_done: bool = false
+				if has_node("/root/GameState"):
+					is_done = GameState.is_combo_trial_completed(_current_fighter_id, i, mv_id)
+				row_btn.accessibility_name = _format_move_row_a11y_name(
+					i + 1, mv_name, formatted_input, frame_text, cost_text, is_done
+				)
