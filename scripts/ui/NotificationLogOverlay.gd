@@ -20,7 +20,6 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-	theme = UiThemeFactory.create_terminal_theme()
 	_build_ui()
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
@@ -150,7 +149,6 @@ func _on_log_updated(_entry: Dictionary) -> void:
 		refresh_entries()
 
 func _on_settings_changed() -> void:
-	theme = UiThemeFactory.create_terminal_theme()
 	UiThemeFactory.refresh_node_high_contrast(self)
 	if visible:
 		refresh_entries()
