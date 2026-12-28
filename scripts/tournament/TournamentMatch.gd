@@ -299,7 +299,7 @@ func _on_input_device_changed(_d: String) -> void:
 	_refresh_controls_and_movelist()
 
 func _on_joypad_slots_changed() -> void:
-	_refresh_movelist_text()
+	_refresh_controls_and_movelist()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -1980,12 +1980,14 @@ func return_to_dossier_from_drill() -> void:
 	else:
 		get_tree().change_scene_to_file(target_scene)
 
-func _format_dock_token(raw: String) -> String:
-	var fmt: String = InputPromptManager.format_tokens(raw)
+func _format_dock_token(raw: String, channel: PlayerInputChannel = null) -> String:
+	var fmt: String = InputManager.format_tokens_for_channel(raw, channel) if channel != null else InputPromptManager.format_tokens(raw)
 	return fmt.replace(" / ", "/").replace("[G/LMB+RMB]", "[G]").replace("Shift SX", "Shift")
 
-func _build_dock_binding_chip(key_token: String, action_label: String, accent: Color = UiThemeFactory.COL_DOSSIER) -> PanelContainer:
+func _build_dock_text_chip(text_val: String, accent: Color = UiThemeFactory.COL_DOSSIER, chip_name: String = "") -> PanelContainer:
 	var chip := PanelContainer.new()
+	if not chip_name.is_empty():
+		chip.name = chip_name
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var sb: StyleBoxFlat = UiThemeFactory.make_capsule_chip_style(
@@ -2005,11 +2007,14 @@ func _build_dock_binding_chip(key_token: String, action_label: String, accent: C
 	var lbl := Label.new()
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	lbl.text = "%s %s" % [_format_dock_token(key_token), action_label]
+	lbl.text = text_val
 	UiThemeFactory.apply_caption(lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	chip.add_child(lbl)
 	return chip
+
+func _build_dock_binding_chip(key_token: String, action_label: String, accent: Color = UiThemeFactory.COL_DOSSIER) -> PanelContainer:
+	return _build_dock_text_chip("%s %s" % [_format_dock_token(key_token), action_label], accent)
 
 func _refresh_controls_and_movelist() -> void:
 	if _controls_flow != null:
@@ -2017,27 +2022,35 @@ func _refresh_controls_and_movelist() -> void:
 		for ch_node: Node in old_chips:
 			_controls_flow.remove_child(ch_node)
 			ch_node.free()
-		var core_bindings: Array[Array] = [
-			["{MOVE}", "Muovi", UiThemeFactory.COL_DOSSIER],
-			["{LIGHT}", "Leggero", UiThemeFactory.COL_DOSSIER],
-			["{HEAVY}", "Pes/GB", UiThemeFactory.COL_DOSSIER],
-			["{SPECIAL}", "Spec/JL", UiThemeFactory.COL_CYAN],
-			["{SUBSTITUTION}", "L1 Sost.", UiThemeFactory.COL_ACCENT],
-			["{GRAB}", "Presa", UiThemeFactory.COL_WARN],
-			["{BLOCK}", "Parata", UiThemeFactory.COL_DOSSIER],
-			["{DASH}", "Dash", UiThemeFactory.COL_DOSSIER],
-		]
-		for entry: Array in core_bindings:
-			_controls_flow.add_child(_build_dock_binding_chip(str(entry[0]), str(entry[1]), entry[2] as Color))
-		if _is_training:
-			_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_PANEL}", "Pannello", UiThemeFactory.COL_CYAN))
-			_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_RESET}", "Reset", UiThemeFactory.COL_WARN))
-			_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_REC}", "Rec", UiThemeFactory.COL_DANGER))
-			_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_PLAY}", "Play", UiThemeFactory.COL_ACCENT))
-			_refresh_training_panel_buttons()
-			if _training_telemetry != null and is_instance_valid(_training_telemetry):
-				_training_telemetry.refresh_input_labels()
-				_refresh_drill_tape_ui()
+		if _p2_is_local and _player_fighter != null and _enemy_fighter != null:
+			var p1_tpl: String = "P1 ({DEVICE_LABEL}): {MOVE} Muovi {LIGHT} Legg {HEAVY} Pes/GB {SUBSTITUTION} Sub {SPECIAL} Spec {GRAB} Presa {BLOCK} Parata {DASH} Dash {TRANSFORM} Forma"
+			var p2_tpl: String = "P2 ({DEVICE_LABEL}): {MOVE} Muovi {LIGHT} Legg {HEAVY} Pes/GB {SUBSTITUTION} Sub {SPECIAL} Spec {GRAB} Presa {BLOCK} Parata {DASH} Dash {TRANSFORM} Forma"
+			var p1_bar: String = _format_dock_token(p1_tpl, _player_fighter.input_channel)
+			var p2_bar: String = _format_dock_token(p2_tpl, _enemy_fighter.input_channel)
+			_controls_flow.add_child(_build_dock_text_chip(p1_bar, UiThemeFactory.COL_CYAN, "P1ControlsSummaryChip"))
+			_controls_flow.add_child(_build_dock_text_chip(p2_bar, UiThemeFactory.COL_DANGER, "P2ControlsSummaryChip"))
+		else:
+			var core_bindings: Array[Array] = [
+				["{MOVE}", "Muovi", UiThemeFactory.COL_DOSSIER],
+				["{LIGHT}", "Leggero", UiThemeFactory.COL_DOSSIER],
+				["{HEAVY}", "Pes/GB", UiThemeFactory.COL_DOSSIER],
+				["{SPECIAL}", "Spec/JL", UiThemeFactory.COL_CYAN],
+				["{SUBSTITUTION}", "L1 Sost.", UiThemeFactory.COL_ACCENT],
+				["{GRAB}", "Presa", UiThemeFactory.COL_WARN],
+				["{BLOCK}", "Parata", UiThemeFactory.COL_DOSSIER],
+				["{DASH}", "Dash", UiThemeFactory.COL_DOSSIER],
+			]
+			for entry: Array in core_bindings:
+				_controls_flow.add_child(_build_dock_binding_chip(str(entry[0]), str(entry[1]), entry[2] as Color))
+			if _is_training:
+				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_PANEL}", "Pannello", UiThemeFactory.COL_CYAN))
+				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_RESET}", "Reset", UiThemeFactory.COL_WARN))
+				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_REC}", "Rec", UiThemeFactory.COL_DANGER))
+				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_PLAY}", "Play", UiThemeFactory.COL_ACCENT))
+				_refresh_training_panel_buttons()
+				if _training_telemetry != null and is_instance_valid(_training_telemetry):
+					_training_telemetry.refresh_input_labels()
+					_refresh_drill_tape_ui()
 	if _movelist_hint_lbl != null:
 		_movelist_hint_lbl.text = "%s Mosse" % _format_dock_token("{MOVELIST}")
 	if _cam_mode_lbl:
@@ -3103,7 +3116,7 @@ func _finish_match() -> void:
 		_end_title.text = ("VITTORIA P2!" if _p2_is_local else "SCONFITTA — RITENTA")
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	if _end_summary_lbl:
-		var combo_line := ("Max Combo P1: %d HIT  |  P2: %d HIT  •  Durata: %ds" % [_p_max_combo, _e_max_combo, int(roundf(_match_elapsed))]) if _p2_is_local else ("Max Combo P1: %d HIT  •  Durata: %ds" % [_p_max_combo, int(roundf(_match_elapsed))])
+		var combo_line := ("Max Combo P1: %d HIT  |  Max Combo P2: %d HIT  •  Durata: %ds" % [_p_max_combo, _e_max_combo, int(roundf(_match_elapsed))]) if _p2_is_local else ("Max Combo P1: %d HIT  •  Durata: %ds" % [_p_max_combo, int(roundf(_match_elapsed))])
 		_end_summary_lbl.text = "Formato: Best of %d  •  Punteggio: %d - %d\n%s\nDanni Inflitti — P1: %d HP  |  %s: %d HP%s" % [
 			_best_of, _p_rounds, _e_rounds, combo_line,
 			int(roundf(_p_total_dmg_dealt)), p2_tag, int(roundf(_e_total_dmg_dealt)), extra_note
@@ -3309,10 +3322,16 @@ func _init_slot_device_bindings(p1_scheme: String, p2_scheme: String) -> void:
 		im.call("clear_all_player_devices")
 
 	if p1_scheme.begins_with("pad_"):
-		var dev1: int = int(p1_scheme.substr(4))
+		var dev1: int = -1
+		if _player_fighter != null and _player_fighter.input_channel != null:
+			dev1 = _player_fighter.input_channel.joy_device_id
+		if dev1 < 0:
+			var slot_str1: String = p1_scheme.substr(4)
+			var slot_idx1: int = int(slot_str1) if slot_str1.is_valid_int() else 0
+			dev1 = int(im.call("get_joypad_device_for_slot", slot_idx1)) if im != null else -1
 		_slot_bound_device[1] = dev1
 		_p1_using_gamepad = true
-		if im != null:
+		if im != null and dev1 >= 0:
 			im.call("assign_player_device", 1, dev1)
 	elif p1_scheme == "p1_default" and not _p2_is_local and im != null:
 		var last_id: int = int(im.get("last_joy_id"))
@@ -3323,9 +3342,15 @@ func _init_slot_device_bindings(p1_scheme: String, p2_scheme: String) -> void:
 			im.call("assign_player_device", 1, last_id)
 
 	if _p2_is_local and p2_scheme.begins_with("pad_"):
-		var dev2: int = int(p2_scheme.substr(4))
+		var dev2: int = -1
+		if _enemy_fighter != null and _enemy_fighter.input_channel != null:
+			dev2 = _enemy_fighter.input_channel.joy_device_id
+		if dev2 < 0:
+			var slot_str2: String = p2_scheme.substr(4)
+			var slot_idx2: int = int(slot_str2) if slot_str2.is_valid_int() else 1
+			dev2 = int(im.call("get_joypad_device_for_slot", slot_idx2)) if im != null else -1
 		_slot_bound_device[2] = dev2
-		if im != null:
+		if im != null and dev2 >= 0:
 			im.call("assign_player_device", 2, dev2)
 
 func _build_reconnect_overlay() -> void:

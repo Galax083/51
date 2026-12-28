@@ -59,6 +59,7 @@ var _active_settings_tab: String = "video"
 var _active_album_tab: String = "dossiers"
 var _active_tournament_tab: String = "roster"
 var _id_badge_btn: Button
+var _id_me_terminal: IdMeTerminalOverlay = null
 var _music_mute_btn: Button = null
 var _vignette_rect: ColorRect
 
@@ -101,10 +102,13 @@ func _get_card_texture(card_key: String) -> Texture2D:
 	_card_tex_cache[card_key] = tex
 	return tex
 
+func _get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	RenderPipeline2026.configure_viewport(get_viewport())
-	SteamManager.set_rich_presence("Nel Terminale Slug Bunker (Beta v1.5)")
+	SteamManager.set_rich_presence("Nel Terminale Slug Bunker (%s)" % _get_build_version())
 	if GameState.autoplay_title_music and not GameState.music_muted:
 		AudioManager.play_music("slug_lofi")
 	if not GameState.settings_changed.is_connected(_on_settings_changed):
@@ -133,6 +137,12 @@ func _exit_tree() -> void:
 		AudioManager.music_track_changed.disconnect(_on_music_track_changed)
 	if AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
 		AudioManager.music_mute_changed.disconnect(_on_music_mute_changed)
+	if _id_me_terminal != null and is_instance_valid(_id_me_terminal):
+		if _id_me_terminal.overlay_closed.is_connected(_on_id_me_terminal_closed):
+			_id_me_terminal.overlay_closed.disconnect(_on_id_me_terminal_closed)
+		if _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
+			_id_me_terminal.onboarding_completed.disconnect(_on_id_me_onboarding_completed)
+	_id_me_terminal = null
 
 func _sync_process_state() -> void:
 	var has_preview := (_preview_rig != null and is_instance_valid(_preview_rig))
@@ -297,8 +307,12 @@ func _build_ui() -> void:
 	left_col.add_theme_constant_override("separation", 12)
 	layout.add_child(left_col)
 
+	var ver_str: String = _get_build_version()
+	var ver_upper: String = ver_str.to_upper()
+
 	var badge := Label.new()
-	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // ALPHA 0.6"
+	badge.name = "TitleVersionBadge"
+	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // %s" % ver_upper
 	badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(badge, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
@@ -311,7 +325,8 @@ func _build_ui() -> void:
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Retrogame's  •  ALPHA 0.6  •  PURE CONTROL UI"
+	subtitle.name = "TitleSubtitle"
+	subtitle.text = "Retrogame's  •  %s" % ver_upper
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_subheading(subtitle, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	subtitle.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
@@ -344,13 +359,13 @@ func _build_ui() -> void:
 	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
 	tr_tag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(tr_tag_row)
-	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // ALPHA 0.6"))
+	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // %s" % ver_upper))
 
 	var arcade_row := HBoxContainer.new()
 	arcade_row.alignment = BoxContainer.ALIGNMENT_END
 	arcade_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(arcade_row)
-	arcade_row.add_child(UiThemeFactory.make_status_pill("TORNEO ALPHA 0.6 // 7 SLOT", UiThemeFactory.COL_ACCENT))
+	arcade_row.add_child(UiThemeFactory.make_status_pill("TORNEO %s // 7 SLOT" % ver_upper, UiThemeFactory.COL_ACCENT))
 
 	var mute_row := HBoxContainer.new()
 	mute_row.alignment = BoxContainer.ALIGNMENT_END
@@ -377,7 +392,7 @@ func _build_ui() -> void:
 	var items := [
 		{
 			"name": "BtnTournament",
-			"label": "•  Antico torneo Shadow Slug  [1v1 BETA]",
+			"label": "•  Antico torneo Shadow Slug  [1v1]",
 			"cb": Callable(self, "_open_tournament_modal").bind("roster"),
 			"style": "accent",
 		},
@@ -392,39 +407,6 @@ func _build_ui() -> void:
 			"label": "•  Album, trofei & Jukebox",
 			"cb": Callable(self, "_open_album_modal").bind("dossiers"),
 			"style": "normal",
-		},
-		{
-			"name": "BtnLockedNuovoMondo",
-			"label": "🔒  01 ~Nuovo Mondo~  [BLOCCATO IN BETA]",
-			"cb": Callable(self, "_open_beta_locked_modal").bind(
-				"01 ~Nuovo Mondo~",
-				"L'hub open-world 3D non è incluso nel perimetro pubblico della Alpha 0.6. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
-			),
-			"style": "locked",
-		},
-		{
-			"name": "BtnLockedStory",
-			"label": "🔒  02 Story Mode  [BLOCCATO IN BETA]",
-			"cb": Callable(self, "_open_beta_locked_modal").bind(
-				"02 Story Mode",
-				"Il prologo FILE #00 nel Bunker Slug è sigillato in questa Beta pubblica dedicata al bilanciamento del torneo 1v1."
-			),
-			"style": "locked",
-		},
-		{
-			"name": "BtnLockedMinigame",
-			"label": "🔒  Minigame online  [BLOCCATO IN BETA]",
-			"cb": Callable(self, "_open_beta_locked_modal").bind(
-				"Minigame online",
-				"Modalità party multiplayer P2P (Demolition Derby, Nuclear Motocross, Riot Survival) prevista nelle milestone post-Beta."
-			),
-			"style": "locked",
-		},
-		{
-			"name": "BtnLockedRoom",
-			"label": "🔒  [Stanza Chiusa]  [BLOCCATO IN BETA]",
-			"cb": Callable(self, "_open_locked_room_modal"),
-			"style": "danger",
 		},
 	]
 	for item in items:
@@ -466,7 +448,7 @@ func _build_ui() -> void:
 	_id_badge_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_id_badge_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_beep")
-		_open_id_me_modal()
+		_open_id_me_terminal()
 	)
 	layout.add_child(_id_badge_btn)
 	UiThemeFactory.add_corner_brackets(_id_badge_btn, UiThemeFactory.COL_ACCENT, 14.0, 1.2)
@@ -476,7 +458,7 @@ func _build_ui() -> void:
 	steam_lbl.offset_top = -32
 	steam_lbl.offset_right = 680
 	steam_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	steam_lbl.text = "STEAM: %s  •  MENU: 2D CONTROL  •  ROSTER: 7 SLOT BETA" % ("CONNESSO" if SteamManager.is_online() else "MODALITÀ LOCALE")
+	steam_lbl.text = "STEAM: %s  •  BUILD: %s  •  ROSTER: 7 SLOT" % ["CONNESSO" if SteamManager.is_online() else "MODALITÀ LOCALE", ver_upper]
 	UiThemeFactory.apply_caption(steam_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	steam_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	layout.add_child(steam_lbl)
@@ -641,6 +623,8 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _awaiting_remap_action.is_empty():
+		return
+	if _id_me_terminal != null and is_instance_valid(_id_me_terminal) and _id_me_terminal.visible:
 		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
@@ -809,87 +793,37 @@ func _open_load_error_modal(title_text: String, desc_text: String, retry_scene_p
 
 	_show_modal(title_text, false, retry_btn)
 
-func _open_beta_locked_modal(title_text: String, desc_text: String) -> void:
-	_clear_modal_body()
-	_show_modal(title_text + " — BLOCCATO IN BETA")
-	var tag := UiThemeFactory.make_status_pill("PERIMETRO ALPHA 0.6", UiThemeFactory.COL_CYAN)
-	_modal_body.add_child(tag)
-	var lbl := Label.new()
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.text = desc_text
-	_modal_body.add_child(lbl)
+func _ensure_id_me_terminal() -> void:
+	if _id_me_terminal == null or not is_instance_valid(_id_me_terminal):
+		_id_me_terminal = IdMeTerminalOverlay.new()
+		_id_me_terminal.z_index = 20
+		add_child(_id_me_terminal)
+	if not _id_me_terminal.overlay_closed.is_connected(_on_id_me_terminal_closed):
+		_id_me_terminal.overlay_closed.connect(_on_id_me_terminal_closed)
+	if not _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
+		_id_me_terminal.onboarding_completed.connect(_on_id_me_onboarding_completed)
 
-func _open_locked_room_modal() -> void:
-	AudioManager.play_sfx("glitch")
-	_clear_modal_body()
-	_show_modal("[STANZA CHIUSA] — ACCESSO NEGATO")
-	var warn := Label.new()
-	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	warn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
-	warn.text = "ERRORE 0x00RED: \"...I gufi non sono ciò che sembrano. Il nastro gira al contrario...\"\n\n[Stanza Chiusa] è sigillata nella Beta v1.6."
-	_modal_body.add_child(warn)
+func _open_id_me_terminal(initial_tab: String = "identity") -> void:
+	_ensure_id_me_terminal()
+	if _modal_layer != null and _modal_layer.visible:
+		_clear_modal_body()
+		_modal_layer.visible = false
+		_modal_focus_scope.close(false)
+	if has_node("/root/GameState") and not GameState.profile_registered:
+		_id_me_terminal.open_onboarding(true)
+	else:
+		_id_me_terminal.open_dossier(initial_tab)
 
-func _open_id_me_modal() -> void:
-	_clear_modal_body()
-	_show_modal("• Id|me  —  SCHEDA AGENTE FBI")
+func _on_id_me_onboarding_completed(_uid: String) -> void:
+	_update_id_badge()
+	overlay_closed.emit()
 
-	var status_pill: Control = UiThemeFactory.make_status_pill("MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO", UiThemeFactory.COL_CYAN)
-	_modal_body.add_child(status_pill)
+func _on_id_me_terminal_closed() -> void:
+	_update_id_badge()
+	overlay_closed.emit()
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_modal_body.add_child(row)
-
-	var tag_lbl := Label.new()
-	tag_lbl.text = "TAG AGENTE:"
-	row.add_child(tag_lbl)
-
-	var edit := LineEdit.new()
-	edit.text = GameState.agent_tag
-	edit.custom_minimum_size = Vector2(220, 36)
-	row.add_child(edit)
-
-	var save_btn := Button.new()
-	save_btn.text = "SALVA"
-	save_btn.pressed.connect(func() -> void:
-		GameState.set_agent_tag(edit.text)
-		AudioManager.play_sfx("ui_select")
-	)
-	row.add_child(save_btn)
-
-	var computed_rank: String = GameState.compute_investigator_rank()
-	var uid_text: String = GameState.slug_uid if not GameState.slug_uid.is_empty() else "NON ASSEGNATO"
-	var avatar_info: Dictionary = GameState.get_avatar_info()
-	var avatar_text: String = "%s %s" % [str(avatar_info.get("glyph", "[FBI]")), str(avatar_info.get("label", GameState.agent_avatar))]
-	var hub_char: Dictionary = GameDatabase.get_character(GameState.hub_fighter_id)
-	var hub_fighter_text: String = str(hub_char.get("name", GameState.hub_fighter_id)).to_upper()
-
-	var stats := Label.new()
-	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats.text = "SLUG UID: %s\nAVATAR: %s  |  FIGHTER HUB: %s\nRANK: %s\nKARMA: %s (%d)\nSCONTRI: %d / %d\nMAX COMBO: %d  |  PUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\nSCONTRI TORNEO VINTI: %d\nJANKIE LINK: %d  |  SOSTITUZIONI L1: %d\nBUNKER FILE: %d / 7\nRADIO-FARI NUOVO MONDO: %d / 3\nDOSSIER FBI: %d / %d\nTROFEI SBLOCCATI: %d / %d\nPROLOGO COMPLETATO: %s\nSTATO: MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO" % [
-		uid_text,
-		avatar_text,
-		hub_fighter_text,
-		computed_rank,
-		GameState.karma_label,
-		GameState.karma_value,
-		GameState.matches_won,
-		GameState.matches_played,
-		GameState.max_combo,
-		GameState.combo_points,
-		GameState.unlocked_combos.size(),
-		GameState.tournament_wins,
-		GameState.jankie_links_total,
-		GameState.substitutions_total,
-		GameState.bunker_files_examined.size(),
-		GameState.beacons_activated.size(),
-		GameState.dossiers_found.size(),
-		GameDatabase.DOSSIERS.size(),
-		GameState.trophies_unlocked.size(),
-		GameDatabase.TROPHIES.size(),
-		"SÌ" if GameState.prologue_completed else "NO",
-	]
-	_modal_body.add_child(stats)
+func get_id_me_terminal() -> IdMeTerminalOverlay:
+	return _id_me_terminal
 
 func _tab_content_root() -> VBoxContainer:
 	if _modal_tab_content != null and is_instance_valid(_modal_tab_content):
@@ -1557,7 +1491,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 
 	_refresh_tournament_tab(active_tab)
 	var initial_tab_btn: Control = _modal_tab_buttons.get(_active_tournament_tab, null) as Control
-	_show_modal("HUB COMBATTIMENTO — ALPHA 0.6 (16 SLOT: 7 ATTIVI)", true, initial_tab_btn)
+	_show_modal("HUB COMBATTIMENTO — %s (16 SLOT: 7 ATTIVI)" % _get_build_version().to_upper(), true, initial_tab_btn)
 
 func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "tournament" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
@@ -2225,6 +2159,12 @@ func _build_tournament_bracket_tab() -> void:
 			]
 		vb.add_child(st_lbl)
 
+func _format_mult_delta(mult: float) -> String:
+	var pct: int = int(roundf((mult - 1.0) * 100.0))
+	if pct > 0:
+		return "+%d%%" % pct
+	return "%d%%" % pct
+
 func _build_wardrobe_tab() -> void:
 	var card := PanelContainer.new()
 	card.name = "WardrobeCard"
@@ -2234,12 +2174,13 @@ func _build_wardrobe_tab() -> void:
 	vb.add_theme_constant_override("separation", 10)
 	card.add_child(vb)
 
+	var total_acc: int = GameDatabase.WARDROBE_ACCESSORIES.size()
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	vb.add_child(top)
 	var hdr := Label.new()
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.text = "03. ABBIGLIAMENTO & POTENZIAMENTI (%d/3 EQUIPAGGIATI)" % GameState.equipped_accessories.size()
+	hdr.text = "03. ABBIGLIAMENTO & POTENZIAMENTI (%d/%d SEMPRE ATTIVI)" % [total_acc, total_acc]
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	top.add_child(hdr)
 
@@ -2251,6 +2192,39 @@ func _build_wardrobe_tab() -> void:
 	active_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top.add_child(active_badge)
 
+	var composed: StatModifier = GameState.get_composed_wardrobe_modifier()
+	var summary_panel := PanelContainer.new()
+	summary_panel.name = "WardrobeSummaryPanel"
+	summary_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color(0.05, 0.14, 0.10, 0.90), 1))
+	vb.add_child(summary_panel)
+
+	var sum_vb := VBoxContainer.new()
+	sum_vb.add_theme_constant_override("separation", 4)
+	summary_panel.add_child(sum_vb)
+
+	var sum_title := Label.new()
+	sum_title.text = "BONUS COMBINATI ATTIVI (LIMITI DI BILANCIAMENTO APPLICATI)"
+	UiThemeFactory.apply_caption(sum_title)
+	sum_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	sum_vb.add_child(sum_title)
+
+	var sum_lbl := Label.new()
+	sum_lbl.name = "WardrobeSummaryTotals"
+	sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(sum_lbl)
+	sum_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	sum_lbl.text = "ATK %s  •  DEF %s  •  VEL %s  •  SP %s  •  JP %s  •  CD L1 %s  •  CD DASH %s  •  DRENO %s" % [
+		_format_mult_delta(composed.atk_mult),
+		_format_mult_delta(composed.def_mult),
+		_format_mult_delta(composed.move_speed_mult),
+		_format_mult_delta(composed.sp_gain_mult),
+		_format_mult_delta(composed.jp_gain_mult),
+		_format_mult_delta(composed.sub_cooldown_mult),
+		_format_mult_delta(composed.dash_cooldown_mult),
+		_format_mult_delta(composed.transform_drain_mult),
+	]
+	sum_vb.add_child(sum_lbl)
+
 	var grid := GridContainer.new()
 	grid.name = "WardrobeGrid"
 	grid.columns = 3
@@ -2258,22 +2232,33 @@ func _build_wardrobe_tab() -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	vb.add_child(grid)
 	for acc in GameDatabase.WARDROBE_ACCESSORIES:
-		var aid := str(acc.get("id", ""))
-		var eq := GameState.equipped_accessories.has(aid)
-		var b := Button.new()
-		b.name = "WardrobeAccBtn_" + aid
-		b.custom_minimum_size = Vector2(220, 48)
-		b.text = "%s%s
-[%s]" % [str(acc.get("name", aid)), (" ✓" if eq else ""), str(acc.get("stat_label", ""))]
-		b.tooltip_text = str(acc.get("desc", ""))
-		if eq:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.92), 1))
-		b.pressed.connect(func():
-			GameState.toggle_accessory(aid)
-			AudioManager.play_sfx("ui_beep")
-			_refresh_tournament_tab("wardrobe", "WardrobeAccBtn_" + aid)
-		)
-		grid.add_child(b)
+		var aid: String = str(acc.get("id", ""))
+		var item_panel := PanelContainer.new()
+		item_panel.name = "WardrobeAccCard_" + aid
+		item_panel.custom_minimum_size = Vector2(220, 56)
+		item_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_panel.tooltip_text = str(acc.get("desc", ""))
+		item_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.20, 0.12, 0.88), 1))
+
+		var item_vb := VBoxContainer.new()
+		item_vb.add_theme_constant_override("separation", 2)
+		item_panel.add_child(item_vb)
+
+		var name_lbl := Label.new()
+		name_lbl.text = "%s  ✓ ATTIVO" % str(acc.get("name", aid))
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_caption(name_lbl)
+		name_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		item_vb.add_child(name_lbl)
+
+		var stat_lbl := Label.new()
+		stat_lbl.text = "[%s]" % str(acc.get("stat_label", ""))
+		stat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_caption(stat_lbl)
+		stat_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		item_vb.add_child(stat_lbl)
+
+		grid.add_child(item_panel)
 
 # ── Modular Overlay Entry-Points (Alpha 0.1 — riuso da SlugBunkerHub.tscn in Alpha 0.2–0.3) ──
 
@@ -2316,9 +2301,12 @@ func open_album_overlay(active_tab: String = "dossiers") -> void:
 	_open_album_modal(active_tab)
 
 func open_id_me_overlay() -> void:
-	_open_id_me_modal()
+	_open_id_me_terminal()
 
 func close_overlay() -> void:
+	if _id_me_terminal != null and is_instance_valid(_id_me_terminal) and _id_me_terminal.visible:
+		_id_me_terminal.close_terminal()
+		return
 	_close_modal()
 
 func _open_bunker_files_modal() -> void:
@@ -2327,7 +2315,7 @@ func _open_bunker_files_modal() -> void:
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-	intro.text = "ARCHIVIO INVESTIGATIVO FEDERALE // 7 FIGHTER UFFICIALI (Predisposto per anteprima combo in Alpha 0.6)"
+	intro.text = "ARCHIVIO INVESTIGATIVO FEDERALE // 7 FIGHTER UFFICIALI (%s)" % _get_build_version()
 	_modal_body.add_child(intro)
 
 	var grid := GridContainer.new()
@@ -2384,21 +2372,22 @@ func _open_bunker_files_modal() -> void:
 func _open_research_modal() -> void:
 	_clear_modal_body()
 	_show_modal("SLAUGHTERHOUSE RESEARCH FILES  —  INFO & BRAND HUB")
-	var pill := UiThemeFactory.make_status_pill("ARCHIVE // ALPHA 0.3 (ESPANSIONE IN ALPHA 0.6)", UiThemeFactory.COL_CYAN)
+	var ver_str: String = _get_build_version()
+	var pill := UiThemeFactory.make_status_pill("ARCHIVE // %s" % ver_str.to_upper(), UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(pill)
 
 	var sections: Array[Dictionary] = [
 		{
 			"title": "IDENTITÀ PROGETTO // THE SLAUGHTER~OUT!?",
-			"body": "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Base combattimento stabile Alpha 0.6 con 7 fighter ufficiali x 15 mosse data-driven.",
+			"body": "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Build %s con 7 fighter ufficiali x 15 mosse data-driven." % ver_str,
 		},
 		{
 			"title": "CANALI UFFICIALI & COMMUNITY",
-			"body": "Repository di riferimento: GitHub Galax083/51 · Aggiornamenti di sviluppo automatici su Discord ufficiale Slaughterhouse.",
+			"body": "Aggiornamenti di sviluppo e note di rilascio disponibili sui canali ufficiali della community Slaughterhouse.",
 		},
 		{
-			"title": "NOTE DI RICERCA & MERCHANDISING",
-			"body": "Catalogo lore, reperti fisici dell'Hub, collezione album e linea merchandising Slug Bunker saranno popolati nella milestone Alpha 0.6.",
+			"title": "NOTE DI RICERCA & ARCHIVIO",
+			"body": "Catalogo lore, reperti fisici dell'Hub, collezione album e archivio Slug Bunker — %s." % ver_str,
 		},
 	]
 	for sec: Dictionary in sections:
