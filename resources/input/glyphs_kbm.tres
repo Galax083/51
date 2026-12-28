@@ -36,6 +36,6 @@ glyphs = {
 "TRAINING_PANEL": "[F1]",
 "TRAINING_PLAY": "[F3]",
 "TRAINING_REC": "[F2]",
-"TRAINING_RESET": "[Bksp]",
+"TRAINING_RESET": "[Backspace]",
 "TRANSFORM": "[R]"
 }
