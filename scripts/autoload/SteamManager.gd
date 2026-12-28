@@ -7,13 +7,16 @@ extends Node
 var steam_available: bool = false
 var _steam_singleton: Object = null
 
+func get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
+
 func _ready() -> void:
 	if Engine.has_singleton("Steam"):
 		_steam_singleton = Engine.get_singleton("Steam")
 		var init_result: Dictionary = _steam_singleton.call("steamInitEx")
 		steam_available = int(init_result.get("status", 1)) == 0
 		if steam_available:
-			set_rich_presence("Nel Terminale Slug Bunker")
+			set_rich_presence("Nel Terminale Slug Bunker (%s)" % get_build_version())
 	else:
 		steam_available = false
 	set_process(steam_available and _steam_singleton != null)

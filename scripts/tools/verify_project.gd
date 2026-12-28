@@ -252,11 +252,15 @@ func _ready() -> void:
 		_check(t_inst.find_child("TitleKeyArt", true, false) != null, "TitleScreen ha TitleKeyArt")
 		_check(t_inst.find_child("MainMenuButtons", true, false) != null, "TitleScreen ha MainMenuButtons")
 		var menu_btns_ok := true
-		for bn in ["BtnTournament", "BtnSettings", "BtnLockedNuovoMondo", "BtnLockedStory", "BtnLockedMinigame", "BtnLockedRoom"]:
+		for bn in ["BtnTournament", "BtnSettings", "BtnAlbum"]:
 			if t_inst.find_child(bn, true, false) == null:
-				printerr("  [V14] Bottone menu mancante: ", bn)
+				printerr("  [V14] Bottone menu attivo mancante: ", bn)
 				menu_btns_ok = false
-		_check(menu_btns_ok, "TitleScreen contiene tutti i bottoni Beta attivi e bloccati")
+		for dead_bn in ["BtnLockedNuovoMondo", "BtnLockedStory", "BtnLockedMinigame", "BtnLockedRoom"]:
+			if t_inst.find_child(dead_bn, true, false) != null:
+				printerr("  [V14] Bottone dead-end Beta ancora presente: ", dead_bn)
+				menu_btns_ok = false
+		_check(menu_btns_ok, "TitleScreen espone solo i 3 flussi attivi (zero bottoni BLOCCATO IN BETA)")
 		t_inst._open_tournament_modal("roster")
 		_check(t_inst.find_child("StartTournamentButton", true, false) != null, "Modale Torneo ha StartTournamentButton")
 		_check(t_inst.find_child("FighterCardPortrait", true, false) != null, "Modale Torneo ha FighterCardPortrait")
@@ -1207,7 +1211,6 @@ func _ready() -> void:
 			acc_ok = false
 	var prev_eq := GameState.equipped_accessories.duplicate()
 	GameState.equipped_accessories.clear()
-	GameState.toggle_accessory("trilly")
 	var mods_always_on := GameState.get_active_wardrobe_modifiers().size()
 	# Migrazione non distruttiva: un flag legacy wardrobe_boosts_enabled=false nei salvataggi viene ignorato
 	var prev_save_dict: Dictionary = GameState._build_state_dict()
@@ -1215,9 +1218,8 @@ func _ready() -> void:
 	legacy_dict["wardrobe_boosts_enabled"] = false
 	legacy_dict["equipped_accessories"] = ["trilly", "maschera_neon", "mantello_nebbia", "bandana_slug"]
 	GameState._apply_progress_dict(legacy_dict)
-	var migrated_count: int = GameState.equipped_accessories.size()
 	var migrated_mods: Array[StatModifier] = GameState.get_active_wardrobe_modifiers()
-	var stacked_speed_mod: StatModifier = StatModifier.compose(migrated_mods)
+	var composed_all_21: StatModifier = StatModifier.compose(migrated_mods)
 	var jp_stack_mods: Array[StatModifier] = [
 		StatModifier.make_wardrobe_accessory("orologio_fermo"),
 		StatModifier.make_wardrobe_accessory("talismano_gufo"),
@@ -1235,9 +1237,23 @@ func _ready() -> void:
 	extreme_mod.transform_drain_mult = 0.1
 	var extreme_clamped: StatModifier = StatModifier.compose([extreme_mod])
 	var caps_ok: bool = (
-		migrated_count == StatModifier.MAX_EQUIPPED_ACCESSORIES
-		and migrated_mods.size() == StatModifier.MAX_EQUIPPED_ACCESSORIES
-		and is_equal_approx(stacked_speed_mod.move_speed_mult, StatModifier.MAX_MOVE_SPEED_MULT)
+		migrated_mods.size() == 21
+		and composed_all_21.move_speed_mult >= StatModifier.MIN_MOVE_SPEED_MULT
+		and composed_all_21.move_speed_mult <= StatModifier.MAX_MOVE_SPEED_MULT
+		and composed_all_21.atk_mult >= StatModifier.MIN_ATK_MULT
+		and composed_all_21.atk_mult <= StatModifier.MAX_ATK_MULT
+		and composed_all_21.def_mult >= StatModifier.MIN_DEF_MULT
+		and composed_all_21.def_mult <= StatModifier.MAX_DEF_MULT
+		and composed_all_21.sp_gain_mult >= StatModifier.MIN_SP_GAIN_MULT
+		and composed_all_21.sp_gain_mult <= StatModifier.MAX_SP_GAIN_MULT
+		and composed_all_21.jp_gain_mult >= StatModifier.MIN_JP_GAIN_MULT
+		and composed_all_21.jp_gain_mult <= StatModifier.MAX_JP_GAIN_MULT
+		and composed_all_21.sub_cooldown_mult >= StatModifier.MIN_SUB_COOLDOWN_MULT
+		and composed_all_21.sub_cooldown_mult <= StatModifier.MAX_SUB_COOLDOWN_MULT
+		and composed_all_21.dash_cooldown_mult >= StatModifier.MIN_DASH_COOLDOWN_MULT
+		and composed_all_21.dash_cooldown_mult <= StatModifier.MAX_DASH_COOLDOWN_MULT
+		and composed_all_21.transform_drain_mult >= StatModifier.MIN_TRANSFORM_DRAIN_MULT
+		and composed_all_21.transform_drain_mult <= StatModifier.MAX_TRANSFORM_DRAIN_MULT
 		and is_equal_approx(stacked_jp_mod.jp_gain_mult, StatModifier.MAX_JP_GAIN_MULT)
 		and is_equal_approx(extreme_clamped.atk_mult, StatModifier.MAX_ATK_MULT)
 		and is_equal_approx(extreme_clamped.def_mult, StatModifier.MIN_DEF_MULT)
@@ -1250,7 +1266,7 @@ func _ready() -> void:
 	)
 	GameState._apply_progress_dict(prev_save_dict)
 	GameState.equipped_accessories = prev_eq
-	_check(acc_ok and mods_always_on == 1 and caps_ok, "Alpha 0.7 Step 7A.4: 21 accessori sempre attivi (no toggle ON/OFF), migrazione legacy e cap anti-accumulo OK")
+	_check(acc_ok and mods_always_on == 21 and caps_ok, "DEC-02: tutti i 21 accessori sempre attivi sotto cap StatModifier.compose e migrazione legacy OK")
 
 	var brackets_ok := true
 	for bsz in [4, 8, 12, 16]:
@@ -1286,11 +1302,13 @@ func _ready() -> void:
 	var wg_b1 := ts_b1.find_child("WardrobeGrid", true, false) as GridContainer
 	var no_boost_toggle: bool = ts_b1.find_child("WardrobeBoostToggle", true, false) == null
 	var has_always_active_badge: bool = ts_b1.find_child("WardrobeAlwaysActiveBadge", true, false) != null
-	if wg_b1 == null or wg_b1.get_child_count() != 21 or not no_boost_toggle or not has_always_active_badge:
+	var has_summary_panel: bool = ts_b1.find_child("WardrobeSummaryPanel", true, false) != null
+	var zero_manual_toggles: bool = wg_b1 != null and _count_type(wg_b1, Button) == 0
+	if wg_b1 == null or wg_b1.get_child_count() != 21 or not no_boost_toggle or not has_always_active_badge or not has_summary_panel or not zero_manual_toggles:
 		tabs_b1_ok = false
 	ts_b1.close_overlay()
 	ts_b1.free()
-	_check(tabs_b1_ok, "Beta 1 / Alpha 0.7: Hub Combattimento 4 voci + griglia 16 slot + 21 accessori sempre attivi (no toggle) OK")
+	_check(tabs_b1_ok, "DEC-02: Hub Combattimento 4 voci + griglia 16 slot + Wardrobe read-only 21 accessori (0 bottoni toggle) OK")
 
 	var ai_b1_ok := true
 	var fa_b1 := FighterActor.new()
@@ -3552,6 +3570,158 @@ func _ready() -> void:
 		_check(end_panel_ok and end_visible_ok, "TournamentMatch: post-match Rematch/Character/Stage/Return buttons & reveal OK")
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
+
+	# ── Guest Onboarding, Stable UID, Profile Controls & Unified Overlays Verification ──
+	# 1) First-run Hub launches into guest session with unlocked movement (no forced onboarding)
+	GameState.profile_registered = false
+	GameState.is_guest_session = false
+	GameState.slug_uid = ""
+	if mm_hub_ps != null:
+		var fr_inst: Node = mm_hub_ps.instantiate()
+		add_child(fr_inst)
+		var fr_hub: SlugBunkerHub = fr_inst as SlugBunkerHub
+		var fr_ok: bool = (
+			fr_hub != null
+			and GameState.is_guest_session
+			and not fr_hub.is_id_me_open()
+			and fr_hub.get_player() != null
+			and not fr_hub.get_player().movement_locked
+		)
+		var fr_ver_lbl: Label = fr_hub.find_child("HubVersionBadge", true, false) as Label if fr_hub != null else null
+		var expected_ver: String = str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+		var fr_ver_ok: bool = fr_ver_lbl != null and fr_ver_lbl.text.contains(expected_ver.to_upper())
+		fr_inst.free()
+		_check(fr_ok and fr_ver_ok, "First-Run Hub: auto-guest con movimento sbloccato e versione sincronizzata (%s) OK" % expected_ver)
+
+	# 2) Stable candidate slug_uid, switch/delete confirmations, backup import, and clean labels
+	var prof_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var prof_prev_cfg: String = ""
+	if prof_had_cfg:
+		var paf: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if paf != null:
+			prof_prev_cfg = paf.get_as_text()
+			paf.close()
+
+	var idme_v := IdMeTerminalOverlay.new()
+	add_child(idme_v)
+	idme_v.open_onboarding(false)
+	var cand_uid_1: String = idme_v.get_candidate_slug_uid()
+	idme_v._on_onboarding_tag_changed("STABLE-1")
+	var cand_uid_2: String = idme_v.get_candidate_slug_uid()
+	idme_v._on_onboarding_tag_changed("STABLE-FINAL")
+	var cand_uid_3: String = idme_v.get_candidate_slug_uid()
+	if idme_v._tag_input != null:
+		idme_v._tag_input.text = "STABLE-FINAL"
+	idme_v._on_onboarding_confirm_pressed()
+	var saved_uid_1: String = GameState.slug_uid
+	var stable_uid_ok: bool = (
+		not cand_uid_1.is_empty()
+		and cand_uid_1 == cand_uid_2
+		and cand_uid_2 == cand_uid_3
+		and saved_uid_1 == cand_uid_1
+	)
+	_check(stable_uid_ok, "IdMeTerminalOverlay: candidate slug_uid stabile durante digitazione e identico a GameState.slug_uid (%s) OK" % saved_uid_1)
+
+	# Create second profile and verify switch confirmation, delete confirmation, backup import & clean labels
+	var p2_res: Dictionary = GameState.create_profile("SECOND-AGENT", "red_owl", "aledez")
+	var saved_uid_2: String = str(p2_res.get("slug_uid", ""))
+	idme_v.open_dossier("identity")
+	var id_labels_clean: bool = true
+	for lbl_node: Node in idme_v.find_children("*", "Label", true, false):
+		var lt: String = (lbl_node as Label).text
+		if lt.contains("aledez") or lt.contains("SHA256") or lt.contains("user://"):
+			id_labels_clean = false
+	idme_v.open_dossier("account")
+	var acc_labels_clean: bool = true
+	for lbl_node2: Node in idme_v.find_children("*", "Label", true, false):
+		var lt2: String = (lbl_node2 as Label).text
+		if lt2.contains("SHA256") or lt2.contains("user://"):
+			acc_labels_clean = false
+
+	# Switch confirmation
+	var sw_btn: Button = idme_v.find_child("SwitchProfileBtn_" + saved_uid_1, true, false) as Button
+	var sw_confirm_shown: bool = false
+	var sw_confirmed_ok: bool = false
+	if sw_btn != null:
+		sw_btn.emit_signal("pressed")
+		sw_confirm_shown = (idme_v.find_child("AccountConfirmPanel", true, false) != null and GameState.slug_uid == saved_uid_2)
+		var c_ok_btn: Button = idme_v.find_child("AccountConfirmActionBtn", true, false) as Button
+		if c_ok_btn != null:
+			c_ok_btn.emit_signal("pressed")
+			sw_confirmed_ok = (GameState.slug_uid == saved_uid_1)
+
+	# Export & Import backup (plain-language feedback, no user://)
+	var exp_path_v: String = GameState.export_profile_backup("user://backups_test_v2")
+	idme_v._on_export_backup_pressed()
+	var exp_fb_clean: bool = idme_v._account_feedback_lbl != null and not idme_v._account_feedback_lbl.text.contains("user://")
+	var prof_bad_imp_res: Dictionary = GameState.import_profile_backup("user://nonexistent_backup.json")
+	var prof_good_imp_res: Dictionary = idme_v.import_backup_from_path(exp_path_v)
+
+	# Delete non-active profile with confirmation
+	var del_btn: Button = idme_v.find_child("DeleteProfileBtn_" + saved_uid_2, true, false) as Button
+	var del_confirm_shown: bool = false
+	var del_confirmed_ok: bool = false
+	if del_btn != null:
+		del_btn.emit_signal("pressed")
+		del_confirm_shown = idme_v.find_child("AccountConfirmPanel", true, false) != null
+		var d_ok_btn: Button = idme_v.find_child("AccountConfirmActionBtn", true, false) as Button
+		if d_ok_btn != null:
+			d_ok_btn.emit_signal("pressed")
+			del_confirmed_ok = not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("%s/%s" % [GameState.PROFILES_DIR, saved_uid_2]))
+	var reject_active_del: Dictionary = GameState.delete_profile(saved_uid_1, false)
+	idme_v.close_terminal()
+	idme_v.free()
+
+	# Clean up test profiles & backups (deleting last profile resets cleanly to guest if none remain)
+	if not saved_uid_1.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, saved_uid_1])
+	if not saved_uid_2.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, saved_uid_2])
+	_remove_dir_recursive("user://backups_test_v2")
+	_remove_dir_recursive("user://backups")
+	_restore_active_profile_cfg(prof_had_cfg, prof_prev_cfg)
+	var profile_controls_ok: bool = (
+		id_labels_clean
+		and acc_labels_clean
+		and exp_fb_clean
+		and sw_confirm_shown
+		and sw_confirmed_ok
+		and not bool(prof_bad_imp_res.get("ok", true))
+		and bool(prof_good_imp_res.get("ok", false))
+		and del_confirm_shown
+		and del_confirmed_ok
+		and not bool(reject_active_del.get("ok", true))
+	)
+	_check(profile_controls_ok, "IdMeTerminalOverlay: conferme switch/delete, import/export JSON backup e label pulite (no SHA256/hub_fid/user://) OK")
+
+	# 3) TitleScreen ID|Me delegation & single synchronized version string
+	var ts_ver_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	if ts_ver_ps != null:
+		var ts_v := ts_ver_ps.instantiate()
+		add_child(ts_v)
+		var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+		var vs_file_ok: bool = false
+		var vs_label: String = ""
+		if FileAccess.file_exists("res://docs/version_state.json"):
+			var vs_f: FileAccess = FileAccess.open("res://docs/version_state.json", FileAccess.READ)
+			if vs_f != null:
+				var vs_parsed: Variant = JSON.parse_string(vs_f.get_as_text())
+				vs_f.close()
+				if vs_parsed is Dictionary:
+					vs_label = str((vs_parsed as Dictionary).get("current_label", "")).strip_edges()
+					vs_file_ok = (vs_label == cfg_ver)
+		ts_v.open_id_me_overlay()
+		var idme_delegated_ok: bool = ts_v.get_id_me_terminal() != null and ts_v.get_id_me_terminal().visible
+		ts_v.close_overlay()
+		ts_v.open_research_overlay()
+		var no_jargon_ok: bool = true
+		for t_lbl: Node in ts_v.find_children("*", "Label", true, false):
+			var txt_v: String = (t_lbl as Label).text
+			if txt_v.contains("PURE CONTROL UI") or txt_v.contains("Galax083/51") or txt_v.contains("Beta v1."):
+				no_jargon_ok = false
+		ts_v.close_overlay()
+		ts_v.free()
+		_check(vs_file_ok and idme_delegated_ok and no_jargon_ok and SteamManager.get_build_version() == cfg_ver, "TitleScreen & SteamManager: delega IdMeTerminalOverlay e versione unica (%s == %s, no jargon) OK" % [cfg_ver, vs_label])
 
 	# ── Combat Feedback HUD & Paused Card Movelist Verification ──
 	var cf_audio_ok: bool = AudioManager.UI_SFX_IDS.has("ui_deny") and AudioManager._sfx_cache.has("ui_deny")
