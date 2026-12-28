@@ -79,7 +79,8 @@
     "colliderMode": "none",
     "single_skinned_mesh": true,
     "skin_count": 1,
-    "visual_approved": false,
+    "visual_approved": true,
+    "source_pipeline": "free_bridge",
     "morph_targets": [
         "blink",
         "angry",

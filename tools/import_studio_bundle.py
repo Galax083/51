@@ -53,19 +53,33 @@ ALLOWED_3D_ASSET_TYPES = {
     "arena_prop",
     "arena_shell",
     "arena_material_kit",
+    "animation_pack",
 }
 ALLOWED_3D_ASSET_CATEGORIES = {
     "fighter",
     "weapon",
     "prop",
     "arena_material_kit",
+    "animation_pack",
 }
 ASSET_CATEGORY_TO_TYPE = {
     "fighter": "fighter",
     "weapon": "weapon",
     "prop": "arena_prop",
     "arena_material_kit": "arena_material_kit",
+    "animation_pack": "animation_pack",
 }
+REQUIRED_ANIMATION_PACK_STATES = (
+    "idle",
+    "run",
+    "attack",
+    "block",
+    "hit",
+    "jump",
+    "overdrive",
+    "ko",
+)
+SHARED_HUMANOID_BONE_MAP_RES = "res://resources/rigs/humanoid_bone_map.tres"
 ALLOWED_APPROVED_FIGHTER_PIPELINES = {"cloud_api", "free_bridge"}
 REQUIRED_3D_SOCKETS = (
     "Socket_Hand_R",
@@ -1191,6 +1205,165 @@ def _set_import_param(text: str, key: str, value: str) -> str:
     return text.rstrip("\n") + f"\n\n[params]\n\n{key}={value}\n"
 
 
+def _validate_animation_pack_glb(data: bytes, label: str) -> list[str]:
+    if len(data) < 20 or data[:4] != GLB_MAGIC:
+        raise BundleValidationError(f"{label}: invalid GLB header for animation_pack")
+    chunk_len, chunk_type = struct.unpack_from("<I4s", data, 12)
+    if chunk_type != b"JSON" or 20 + chunk_len > len(data):
+        raise BundleValidationError(f"{label}: missing or truncated glTF JSON chunk")
+    gltf = _parse_json_strict(data[20 : 20 + chunk_len], f"{label}.gltf")
+    if not isinstance(gltf, dict):
+        raise BundleValidationError(f"{label}: glTF root must be a JSON object")
+    anims = gltf.get("animations")
+    if not isinstance(anims, list) or len(anims) < len(REQUIRED_ANIMATION_PACK_STATES):
+        raise BundleValidationError(
+            f"{label}: animation_pack must contain at least {len(REQUIRED_ANIMATION_PACK_STATES)} "
+            f"baked glTF animations (got {len(anims) if isinstance(anims, list) else 0})"
+        )
+    by_name: dict[str, dict[str, Any]] = {}
+    for idx, anim in enumerate(anims):
+        if not isinstance(anim, dict):
+            raise BundleValidationError(f"{label}: animations[{idx}] must be an object")
+        name = anim.get("name")
+        if isinstance(name, str) and name:
+            by_name[name] = anim
+    missing = [s for s in REQUIRED_ANIMATION_PACK_STATES if s not in by_name]
+    if missing:
+        raise BundleValidationError(
+            f"{label}: animation_pack missing required state clips: {missing}"
+        )
+    for state in REQUIRED_ANIMATION_PACK_STATES:
+        anim = by_name[state]
+        channels = anim.get("channels")
+        samplers = anim.get("samplers")
+        if not isinstance(channels, list) or not channels or not isinstance(samplers, list) or not samplers:
+            raise BundleValidationError(
+                f"{label}: animation '{state}' must have non-empty channels and samplers"
+            )
+    return sorted(by_name.keys())
+
+
+def _build_3d_glb_import_bytes(
+    dest_rel: str, asset_type: str, existing_import_path: Path | None = None
+) -> bytes:
+    retarget_node_block = (
+        '"nodes": {\n'
+        '"PATH:Skeleton3D": {\n'
+        f'"retarget/bone_map": Resource("{SHARED_HUMANOID_BONE_MAP_RES}"),\n'
+        '"retarget/bone_renamer/rename_bones": true,\n'
+        '"retarget/bone_renamer/unique_node/make_unique": true,\n'
+        '"retarget/bone_renamer/unique_node/skeleton_name": "GeneralSkeleton",\n'
+        '"retarget/rest_fixer/apply_node_transforms": true,\n'
+        '"retarget/rest_fixer/normalize_position_tracks": true,\n'
+        '"retarget/rest_fixer/overwrite_axis/fix_silhouette/enable": false,\n'
+        '"retarget/rest_fixer/retarget_method": 1\n'
+        "}\n"
+        "}"
+    )
+    if asset_type == "animation_pack":
+        subres = (
+            "_subresources={\n"
+            '"animations": {\n'
+            '"block": {\n"settings/loop_mode": 1\n},\n'
+            '"idle": {\n"settings/loop_mode": 1\n},\n'
+            '"run": {\n"settings/loop_mode": 1\n}\n'
+            "},\n"
+            + retarget_node_block
+            + "\n}"
+        )
+        lines = [
+            "[remap]",
+            "",
+            'importer="animation_library"',
+            "importer_version=1",
+            'type="AnimationLibrary"',
+            "",
+            "[deps]",
+            "",
+            f'source_file="res://{dest_rel}"',
+            "",
+            "[params]",
+            "",
+            'nodes/root_type=""',
+            'nodes/root_name=""',
+            "nodes/root_script=null",
+            "nodes/apply_root_scale=true",
+            "nodes/root_scale=1.0",
+            "nodes/import_as_skeleton_bones=false",
+            "nodes/use_name_suffixes=true",
+            "nodes/use_node_type_suffixes=true",
+            "skins/use_named_skins=true",
+            "animation/import=true",
+            "animation/fps=30",
+            "animation/trimming=false",
+            "animation/remove_immutable_tracks=true",
+            "animation/import_rest_as_RESET=false",
+            'import_script/path=""',
+            subres,
+            "gltf/naming_version=2",
+            "gltf/embedded_image_handling=1",
+            "gltf/texture_map_mode=1",
+            "",
+        ]
+        return "\n".join(lines).encode("utf-8")
+
+    subres_fighter = "_subresources={\n" + retarget_node_block + "\n}"
+    if existing_import_path is not None and existing_import_path.is_file():
+        content = existing_import_path.read_text(encoding="utf-8")
+        if re.search(r"^_subresources=\{.*?\}", content, flags=re.MULTILINE | re.DOTALL):
+            content = re.sub(
+                r"^_subresources=\{.*?\n?\}",
+                subres_fighter,
+                content,
+                count=1,
+                flags=re.MULTILINE | re.DOTALL,
+            )
+        else:
+            content = _set_import_param(content, "_subresources", subres_fighter.split("=", 1)[1])
+        if not content.endswith("\n"):
+            content += "\n"
+        return content.encode("utf-8")
+
+    lines = [
+        "[remap]",
+        "",
+        'importer="scene"',
+        "importer_version=1",
+        'type="PackedScene"',
+        "",
+        "[deps]",
+        "",
+        f'source_file="res://{dest_rel}"',
+        "",
+        "[params]",
+        "",
+        'nodes/root_type=""',
+        'nodes/root_name=""',
+        "nodes/root_script=null",
+        "nodes/apply_root_scale=true",
+        "nodes/root_scale=1.0",
+        "nodes/import_as_skeleton_bones=false",
+        "nodes/use_name_suffixes=true",
+        "nodes/use_node_type_suffixes=true",
+        "meshes/ensure_tangents=true",
+        "meshes/generate_lods=true",
+        "meshes/create_shadow_meshes=true",
+        "skins/use_named_skins=true",
+        "animation/import=true",
+        "animation/fps=30",
+        "animation/trimming=false",
+        "animation/remove_immutable_tracks=true",
+        "animation/import_rest_as_RESET=false",
+        'import_script/path=""',
+        subres_fighter,
+        "gltf/naming_version=2",
+        "gltf/embedded_image_handling=1",
+        "gltf/texture_map_mode=1",
+        "",
+    ]
+    return "\n".join(lines).encode("utf-8")
+
+
 def _build_3d_texture_import_bytes(
     dest_rel: str, existing_import_path: Path | None = None
 ) -> bytes:
@@ -1493,6 +1666,10 @@ def _validate_3d_asset_bundle(
                 f"(got {arena_id_raw!r})"
             )
         dest_dir_rel = f"assets/studio_3d/arenas/{arena_id_raw}/materials"
+    elif asset_type == "animation_pack":
+        for glb_rel in glb_paths:
+            _validate_animation_pack_glb(entries[glb_rel], glb_rel)
+        dest_dir_rel = f"assets/studio_3d/animations/{asset_id}"
     else:  # arena_shell
         min_y = _extract_min_y(meta_data, meta_zip_path)
         if abs(min_y) > MIN_Y_TOLERANCE:
@@ -1516,7 +1693,8 @@ def _validate_3d_asset_bundle(
         dest_abs = _ensure_within_root(project_root, project_root / dest_rel, rel_path)
         planned.append(PlannedWrite(bundle_path, rel_path, dest_rel, dest_abs, data))
 
-        if posixpath.splitext(basename)[1].lower() in TEXTURE_3D_IMPORT_EXTS:
+        ext_lower = posixpath.splitext(basename)[1].lower()
+        if ext_lower in TEXTURE_3D_IMPORT_EXTS:
             import_dest_rel = f"{dest_rel}.import"
             if import_dest_rel in seen_dests:
                 raise BundleValidationError(
@@ -1527,6 +1705,26 @@ def _validate_3d_asset_bundle(
                 project_root, project_root / import_dest_rel, f"{rel_path}.import"
             )
             import_bytes = _build_3d_texture_import_bytes(dest_rel, import_dest_abs)
+            planned.append(
+                PlannedWrite(
+                    bundle_path,
+                    f"{rel_path}.import",
+                    import_dest_rel,
+                    import_dest_abs,
+                    import_bytes,
+                )
+            )
+        elif ext_lower == ".glb" and asset_type in ("fighter", "animation_pack"):
+            import_dest_rel = f"{dest_rel}.import"
+            if import_dest_rel in seen_dests:
+                raise BundleValidationError(
+                    f"{rel_path}: destination collision on '{import_dest_rel}' with '{seen_dests[import_dest_rel]}'"
+                )
+            seen_dests[import_dest_rel] = f"{rel_path}.import"
+            import_dest_abs = _ensure_within_root(
+                project_root, project_root / import_dest_rel, f"{rel_path}.import"
+            )
+            import_bytes = _build_3d_glb_import_bytes(dest_rel, asset_type, import_dest_abs)
             planned.append(
                 PlannedWrite(
                     bundle_path,
@@ -2667,6 +2865,7 @@ def run_self_test(project_root: Path) -> int:
                         f"{expected_dir}/kairo_orm.png",
                         f"{expected_dir}/kairo_orm.png.import",
                         f"{expected_dir}/kairo_v2.glb",
+                        f"{expected_dir}/kairo_v2.glb.import",
                         f"{expected_dir}/{MANIFEST_FILENAME}",
                     ]
                 )
@@ -2674,6 +2873,7 @@ def run_self_test(project_root: Path) -> int:
                 normal_imp = (mock_root / f"{expected_dir}/kairo_normal_gl.png.import").read_text(encoding="utf-8")
                 orm_imp = (mock_root / f"{expected_dir}/kairo_orm.png.import").read_text(encoding="utf-8")
                 emissive_imp = (mock_root / f"{expected_dir}/kairo_emissive_mask.png.import").read_text(encoding="utf-8")
+                glb_imp = (mock_root / f"{expected_dir}/kairo_v2.glb.import").read_text(encoding="utf-8")
                 imports_ok = (
                     'uid="uid://test_keep_uid"' in albedo_imp
                     and "compress/mode=2" in albedo_imp
@@ -2690,6 +2890,8 @@ def run_self_test(project_root: Path) -> int:
                     and "compress/mode=2" in emissive_imp
                     and "compress/normal_map=0" in emissive_imp
                     and "mipmaps/generate=true" in emissive_imp
+                    and "retarget/bone_map" in glb_imp
+                    and SHARED_HUMANOID_BONE_MAP_RES in glb_imp
                 )
                 apply_ok = (
                     rc == 0

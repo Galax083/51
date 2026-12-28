@@ -154,23 +154,30 @@ static func load_first_existing_texture(paths: Array[String]) -> Texture2D:
 				return res as Texture2D
 	return null
 
+static func _get_pbr_shader() -> Shader:
+	if _pbr_shader == null:
+		_pbr_shader = load("res://shaders/stylized_pbr.gdshader")
+	return _pbr_shader
+
 static func apply_studio_glb_pbr_overrides(
 	root: Node3D,
 	albedo_tex: Texture2D = null,
 	normal_tex: Texture2D = null,
 	orm_tex: Texture2D = null,
 	cast_shadow_mode: int = -1,
+	rim_color: Color = Color("#66ff9e"),
+	rim_strength: float = 0.38,
+	with_outline: bool = true,
+	outline_material: Material = null,
+	outline_enabled: bool = false,
 	emissive_mask_tex: Texture2D = null,
-	out_emissive_mats: Array = [],
-	out_pbr_mats: Array = []
-) -> void:
+	out_emissive_mats: Array = []
+) -> Array[ShaderMaterial]:
+	var created_mats: Array[ShaderMaterial] = []
 	if root == null:
-		return
-	var has_ext_tex: bool = albedo_tex != null or normal_tex != null or orm_tex != null
-	var has_emissive_mask: bool = emissive_mask_tex != null
-	var ext_mat: StandardMaterial3D = null
-	var masked_shader_mat: ShaderMaterial = null
+		return created_mats
 
+	var pbr_shader: Shader = _get_pbr_shader()
 	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
 	for node: Node in meshes:
 		var mi: MeshInstance3D = node as MeshInstance3D
@@ -181,69 +188,116 @@ static func apply_studio_glb_pbr_overrides(
 		var surf_count: int = mi.mesh.get_surface_count()
 		for s: int in range(surf_count):
 			var cur_mat: Material = mi.get_active_material(s)
-			var cur_bm: BaseMaterial3D = cur_mat as BaseMaterial3D
-			if has_emissive_mask:
-				if masked_shader_mat == null:
-					masked_shader_mat = ShaderMaterial.new()
-					if _pbr_shader == null:
-						_pbr_shader = load("res://shaders/stylized_pbr.gdshader")
-					masked_shader_mat.shader = _pbr_shader
-					var eff_albedo: Texture2D = albedo_tex
-					if eff_albedo == null and cur_bm != null:
-						eff_albedo = cur_bm.albedo_texture
-					var eff_normal: Texture2D = normal_tex
-					if eff_normal == null and cur_bm != null:
-						eff_normal = cur_bm.normal_texture
-					var eff_rough: Texture2D = orm_tex
-					if eff_rough == null and cur_bm != null:
-						eff_rough = cur_bm.roughness_texture
-					masked_shader_mat.set_shader_parameter("albedo_color", Color.WHITE)
-					masked_shader_mat.set_shader_parameter("uv_scale", Vector2.ONE)
-					if eff_albedo != null:
-						masked_shader_mat.set_shader_parameter("albedo_tex", eff_albedo)
-						masked_shader_mat.set_shader_parameter("use_albedo_tex", true)
-					if eff_normal != null:
-						masked_shader_mat.set_shader_parameter("normal_tex", eff_normal)
-						masked_shader_mat.set_shader_parameter("use_normal_tex", true)
-						masked_shader_mat.set_shader_parameter("normal_depth", 1.0)
-					if eff_rough != null:
-						masked_shader_mat.set_shader_parameter("roughness_tex", eff_rough)
-						masked_shader_mat.set_shader_parameter("use_roughness_tex", true)
-					masked_shader_mat.set_shader_parameter("roughness_val", 0.62)
-					masked_shader_mat.set_shader_parameter("metallic_val", 0.0)
-					masked_shader_mat.set_shader_parameter("rim_strength", 0.25)
-					masked_shader_mat.set_shader_parameter("emission_color", Color.BLACK)
-					masked_shader_mat.set_shader_parameter("emission_energy", 0.0)
-					masked_shader_mat.set_shader_parameter("emission_mask_tex", emissive_mask_tex)
-					masked_shader_mat.set_shader_parameter("use_emission_mask_tex", true)
-					if not out_emissive_mats.has(masked_shader_mat):
-						out_emissive_mats.append(masked_shader_mat)
-					if not out_pbr_mats.has(masked_shader_mat):
-						out_pbr_mats.append(masked_shader_mat)
-				mi.set_surface_override_material(s, masked_shader_mat)
+			if cur_mat is ShaderMaterial and (cur_mat as ShaderMaterial).shader == pbr_shader:
+				var existing_sm: ShaderMaterial = cur_mat as ShaderMaterial
+				if emissive_mask_tex != null:
+					existing_sm.set_shader_parameter("emission_mask_tex", emissive_mask_tex)
+					existing_sm.set_shader_parameter("use_emission_mask_tex", true)
+					if not out_emissive_mats.has(existing_sm):
+						out_emissive_mats.append(existing_sm)
+				existing_sm.set_meta("supports_outline", with_outline)
+				if with_outline and outline_enabled and outline_material != null:
+					existing_sm.next_pass = outline_material
+				created_mats.append(existing_sm)
 				continue
 
-			var has_2k_albedo: bool = false
-			if cur_bm != null:
-				if cur_bm.albedo_texture != null and cur_bm.albedo_texture.get_width() >= 2048:
-					has_2k_albedo = true
-					cur_bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			if not has_2k_albedo and has_ext_tex:
-				if ext_mat == null:
-					ext_mat = StandardMaterial3D.new()
-					ext_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-					if albedo_tex != null:
-						ext_mat.albedo_texture = albedo_tex
-					if normal_tex != null:
-						ext_mat.normal_enabled = true
-						ext_mat.normal_texture = normal_tex
-					if orm_tex != null:
-						# Convenzione ORM impacchettata: R=AO, G=Roughness, B=Metallic
-						ext_mat.ao_enabled = true
-						ext_mat.ao_texture = orm_tex
-						ext_mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-						ext_mat.roughness_texture = orm_tex
-						ext_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-						ext_mat.metallic_texture = orm_tex
-						ext_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-				mi.set_surface_override_material(s, ext_mat)
+			var base_col: Color = Color.WHITE
+			var rough_val: float = 1.0
+			var metal_val: float = 1.0
+			var normal_depth: float = 1.0
+			var emb_albedo: Texture2D = null
+			var emb_normal: Texture2D = null
+			var emb_orm: Texture2D = null
+			var emb_em_tex: Texture2D = null
+			var emb_em_col: Color = Color.BLACK
+			var emb_em_en: float = 0.0
+
+			if cur_mat is BaseMaterial3D:
+				var bm: BaseMaterial3D = cur_mat as BaseMaterial3D
+				base_col = bm.albedo_color
+				rough_val = bm.roughness
+				metal_val = bm.metallic
+				emb_albedo = bm.albedo_texture
+				if bm.normal_enabled and bm.normal_texture != null:
+					emb_normal = bm.normal_texture
+					normal_depth = bm.normal_scale
+				if bm.roughness_texture != null:
+					emb_orm = bm.roughness_texture
+				elif bm.metallic_texture != null:
+					emb_orm = bm.metallic_texture
+				elif bm.ao_texture != null:
+					emb_orm = bm.ao_texture
+				emb_em_tex = bm.emission_texture
+				if bm.emission_enabled:
+					emb_em_col = bm.emission
+					emb_em_en = maxf(bm.emission_energy_multiplier, 1.0)
+
+			var has_2k_albedo: bool = emb_albedo != null and emb_albedo.get_width() >= 2048
+			var eff_albedo: Texture2D = emb_albedo if has_2k_albedo else (albedo_tex if albedo_tex != null else emb_albedo)
+			var eff_normal: Texture2D = emb_normal if (emb_normal != null and emb_normal.get_width() >= 2048) else (normal_tex if normal_tex != null else emb_normal)
+			var eff_orm: Texture2D = emb_orm if (emb_orm != null and emb_orm.get_width() >= 2048) else (orm_tex if orm_tex != null else emb_orm)
+
+			var sm: ShaderMaterial = ShaderMaterial.new()
+			sm.shader = pbr_shader
+			sm.set_shader_parameter("albedo_color", base_col)
+			sm.set_shader_parameter("uv_scale", Vector2(1.0, 1.0))
+
+			if eff_albedo != null:
+				sm.set_shader_parameter("albedo_tex", eff_albedo)
+				sm.set_shader_parameter("use_albedo_tex", true)
+			else:
+				sm.set_shader_parameter("use_albedo_tex", false)
+
+			if eff_normal != null:
+				sm.set_shader_parameter("normal_tex", eff_normal)
+				sm.set_shader_parameter("use_normal_tex", true)
+				sm.set_shader_parameter("normal_depth", normal_depth)
+			else:
+				sm.set_shader_parameter("use_normal_tex", false)
+
+			if eff_orm != null:
+				# Convenzione ORM impacchettata: R=AO, G=Roughness, B=Metallic
+				sm.set_shader_parameter("orm_tex", eff_orm)
+				sm.set_shader_parameter("use_orm_tex", true)
+				sm.set_shader_parameter("use_roughness_tex", false)
+				sm.set_shader_parameter("ao_strength", 1.0)
+				sm.set_shader_parameter("roughness_val", rough_val)
+				sm.set_shader_parameter("metallic_val", metal_val)
+			else:
+				sm.set_shader_parameter("use_orm_tex", false)
+				sm.set_shader_parameter("use_roughness_tex", false)
+				sm.set_shader_parameter("roughness_val", rough_val)
+				sm.set_shader_parameter("metallic_val", metal_val)
+
+			if emb_em_tex != null:
+				sm.set_shader_parameter("emission_tex", emb_em_tex)
+				sm.set_shader_parameter("use_emission_tex", true)
+				var em_tint: Color = emb_em_col if (emb_em_col.r + emb_em_col.g + emb_em_col.b > 0.001) else Color.WHITE
+				sm.set_shader_parameter("emission_color", em_tint)
+				sm.set_shader_parameter("emission_energy", maxf(emb_em_en, 1.0))
+			else:
+				sm.set_shader_parameter("use_emission_tex", false)
+				sm.set_shader_parameter("emission_color", emb_em_col)
+				sm.set_shader_parameter("emission_energy", emb_em_en)
+
+			if emissive_mask_tex != null:
+				sm.set_shader_parameter("emission_mask_tex", emissive_mask_tex)
+				sm.set_shader_parameter("use_emission_mask_tex", true)
+				if not out_emissive_mats.has(sm):
+					out_emissive_mats.append(sm)
+			else:
+				sm.set_shader_parameter("use_emission_mask_tex", false)
+
+			var eff_rim_str: float = rim_strength if emb_em_en <= 0.0 else 0.12
+			sm.set_shader_parameter("rim_color", rim_color)
+			sm.set_shader_parameter("rim_strength", eff_rim_str)
+
+			var outline_flag: bool = with_outline and emb_em_en <= 0.0
+			sm.set_meta("supports_outline", outline_flag)
+			if outline_flag and outline_enabled and outline_material != null:
+				sm.next_pass = outline_material
+
+			mi.set_surface_override_material(s, sm)
+			created_mats.append(sm)
+
+	return created_mats
