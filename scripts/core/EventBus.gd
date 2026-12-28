@@ -11,6 +11,9 @@ signal trophy_unlocked(trophy_id: String)
 signal evidence_collected(evidence_id: String)
 signal input_device_changed(device_name: String)
 signal settings_applied(preset: String)
+signal save_load_failed(reason: String, details: Dictionary)
+signal save_write_failed(scope: String, reason: String, details: Dictionary)
+signal scene_load_failed(scene_path: String, reason: String, details: Dictionary)
 
 const MAX_EVENT_HISTORY: int = 100
 
@@ -106,3 +109,23 @@ func emit_input_device_changed(device_name: String) -> void:
 func emit_settings_applied(preset: String) -> void:
 	_push_event("system", "settings_applied", {"preset": preset})
 	settings_applied.emit(preset)
+
+func emit_save_load_failed(reason: String, details: Dictionary = {}) -> void:
+	var payload: Dictionary = details.duplicate(true)
+	payload["reason"] = reason
+	_push_event("system", "save_load_failed", payload)
+	save_load_failed.emit(reason, payload)
+
+func emit_save_write_failed(scope: String, reason: String, details: Dictionary = {}) -> void:
+	var payload: Dictionary = details.duplicate(true)
+	payload["scope"] = scope
+	payload["reason"] = reason
+	_push_event("system", "save_write_failed", payload)
+	save_write_failed.emit(scope, reason, payload)
+
+func emit_scene_load_failed(scene_path: String, reason: String, details: Dictionary = {}) -> void:
+	var payload: Dictionary = details.duplicate(true)
+	payload["scene_path"] = scene_path
+	payload["reason"] = reason
+	_push_event("system", "scene_load_failed", payload)
+	scene_load_failed.emit(scene_path, reason, payload)
