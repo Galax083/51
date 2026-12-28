@@ -41,11 +41,10 @@ Prima di aprire una pull request o fare push su `main`, esegui in locale gli ste
    godot --headless --path . --quit 2>&1 | tee /tmp/godot-boot.log
    ! grep -E "SCRIPT ERROR|Parse Error" /tmp/godot-boot.log
    ```
-3. **Check sintassi su tutti gli script `.gd` (`--check-only`):**
+3. **Compilazione sintattica di tutti gli script `.gd` con autoload attivi:**
+   *(Nota: `godot --script <file> --check-only` in modalità standalone non registra gli `[autoload]` di `project.godot`; la CI compila tutti i `.gd` tramite una scena headless temporanea con `ResourceLoader.load(path, "Script", ResourceLoader.CACHE_MODE_IGNORE)`.)*
    ```bash
-   find . -type f -name '*.gd' -not -path './.git/*' -not -path './.godot/*' -not -path './_drive_import/*' | sort | while IFS= read -r file; do
-     godot --headless --path . --script "res://${file#./}" --check-only
-   done
+   # Eseguito automaticamente dallo step "Compile-check all GDScript files (autoload-aware)" in .github/workflows/ci.yml
    ```
 4. **Suite integrità progetto (`verify_project.tscn`, `0` errori e `0` nodi orfani):**
    ```bash
