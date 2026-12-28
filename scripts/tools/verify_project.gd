@@ -7009,10 +7009,13 @@ func _ready() -> void:
 		and bool(InputManager.get_last_remap_result().get("blocked", false))
 		and InputManager.get_action_binding_label("pause", InputManager.BINDING_SCOPE_PC) != "[-]"
 	)
-	var legacy_migrated: Dictionary = InputManager.normalize_custom_bindings({
+	var legacy_flat_raw: Dictionary = {
 		"interact": {"type": "key", "code": KEY_E},
 		"jump": {"type": "joy_button", "button": JOY_BUTTON_Y},
-	})
+	}
+	var legacy_migrated: Dictionary = InputManager.normalize_custom_bindings(legacy_flat_raw)
+	GameState.set_setting("custom_bindings", legacy_flat_raw)
+	var legacy_flat_gs: Dictionary = GameState.custom_bindings.duplicate(true)
 	var legacy_ok: bool = (
 		legacy_migrated.has("pc")
 		and (legacy_migrated["pc"] as Dictionary).has("interact")
@@ -7020,8 +7023,64 @@ func _ready() -> void:
 		and legacy_migrated.has("gamepad")
 		and (legacy_migrated["gamepad"] as Dictionary).has("jump")
 		and (legacy_migrated["gamepad"]["jump"] is Array)
+		and legacy_flat_gs == legacy_migrated
 	)
-	_check(unbind_help_ok and pause_guard_ok and legacy_ok, "WCAG 2.1.4: unbind scorciatoie, protezione pause e migrazione legacy custom_bindings OK")
+	var legacy_pc_joy_raw: Dictionary = {
+		"attack_light": {
+			"pc": {"type": "key", "code": KEY_J},
+			"joy": {"type": "joy_button", "button": JOY_BUTTON_X},
+		},
+		"dash_step": {
+			"pc": {"type": "mouse", "button": MOUSE_BUTTON_RIGHT},
+			"joy": {"type": "joy_axis", "axis": JOY_AXIS_TRIGGER_RIGHT, "dir": 1},
+		},
+	}
+	var legacy_pc_joy_im: Dictionary = InputManager.normalize_custom_bindings(legacy_pc_joy_raw)
+	GameState.set_setting("custom_bindings", legacy_pc_joy_raw)
+	var legacy_pc_joy_gs: Dictionary = GameState.custom_bindings.duplicate(true)
+	var legacy_pc_joy_ok: bool = (
+		legacy_pc_joy_im.has("pc")
+		and legacy_pc_joy_im.has("gamepad")
+		and (legacy_pc_joy_im["pc"] as Dictionary).has("attack_light")
+		and (legacy_pc_joy_im["pc"] as Dictionary).has("dash_step")
+		and (legacy_pc_joy_im["gamepad"] as Dictionary).has("attack_light")
+		and (legacy_pc_joy_im["gamepad"] as Dictionary).has("dash_step")
+		and int((legacy_pc_joy_im["pc"]["attack_light"][0] as Dictionary).get("code", 0)) == KEY_J
+		and int((legacy_pc_joy_im["gamepad"]["attack_light"][0] as Dictionary).get("button", -1)) == JOY_BUTTON_X
+		and int((legacy_pc_joy_im["pc"]["dash_step"][0] as Dictionary).get("button", 0)) == MOUSE_BUTTON_RIGHT
+		and int((legacy_pc_joy_im["gamepad"]["dash_step"][0] as Dictionary).get("axis", -1)) == JOY_AXIS_TRIGGER_RIGHT
+		and legacy_pc_joy_gs == legacy_pc_joy_im
+	)
+	var scoped_dual_raw: Dictionary = {
+		"pc": {
+			"interact": [
+				{"type": "key", "code": KEY_F, "ctrl_pressed": true},
+				{"type": "key", "code": KEY_G},
+			],
+		},
+		"gamepad": {
+			"jump": [
+				{"type": "joy_button", "button": JOY_BUTTON_A},
+				{"type": "joy_axis", "axis": JOY_AXIS_LEFT_Y, "dir": -1},
+			],
+		},
+	}
+	var scoped_dual_im: Dictionary = InputManager.normalize_custom_bindings(scoped_dual_raw)
+	GameState.set_setting("custom_bindings", scoped_dual_raw)
+	var scoped_dual_gs: Dictionary = GameState.custom_bindings.duplicate(true)
+	var scoped_dual_ok: bool = (
+		scoped_dual_im.has("pc")
+		and scoped_dual_im.has("gamepad")
+		and bool((scoped_dual_im["pc"]["interact"][0] as Dictionary).get("ctrl_pressed", false))
+		and int((scoped_dual_im["pc"]["interact"][1] as Dictionary).get("code", 0)) == KEY_G
+		and int((scoped_dual_im["gamepad"]["jump"][0] as Dictionary).get("button", -1)) == JOY_BUTTON_A
+		and int((scoped_dual_im["gamepad"]["jump"][1] as Dictionary).get("dir", 0)) == -1
+		and scoped_dual_gs == scoped_dual_im
+	)
+	_check(
+		unbind_help_ok and pause_guard_ok and legacy_ok and legacy_pc_joy_ok and scoped_dual_ok,
+		"WCAG 2.1.4: unbind scorciatoie, protezione pause e migrazione legacy custom_bindings OK"
+	)
 
 	# 4) Keyboard camera orbit/pitch defaults in keyboard_only preset
 	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
