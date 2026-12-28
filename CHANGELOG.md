@@ -2,6 +2,21 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:46e9b9b351962ebd8050607e74290a6696e50c76 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 16:06 UTC  |  Integrazioni: 2
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• Expand remapping with modifiers, dual slots, gamepad, and keyboard camera (https://github.com/Galax083/51/commit/47757458659fc97217e130a7606a45daf2d7b9ae)
+• Fix Godot 4.8 headless verification failures in remap_action and verify_project (https://github.com/Galax083/51/commit/ffa78e22914c54a0e31b8b55b63c7ef92b3a1985)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/add97232e818fe6ec08598df1035178f9158b50a...46e9b9b351962ebd8050607e74290a6696e50c76
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52332801312
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:a451f22016b615ddcc4f996be11a64c275b0bfd5 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 16:02 UTC  |  Integrazioni: 2
