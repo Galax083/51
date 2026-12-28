@@ -5,18 +5,24 @@ extends CanvasLayer
 signal pause_toggled(is_paused: bool)
 signal karma_selected(choice: Dictionary)
 signal return_to_title_requested
+signal overlay_visibility_changed(is_open: bool)
 
 var _root: Control
 var _party_buttons: Dictionary = {}
 var _active_label: Label
 var _ability_label: Label
 var _device_label: Label
+var _status_title_label: Label
+var _status_pill_label: Label
 var _objective_label: Label
+var _compass_lbl: Label
 var _points_label: Label
 var _energy_bar: UiThemeFactory.SegmentedBar
 var _relay_bar: UiThemeFactory.SegmentedBar
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
+var _speed_pill: PanelContainer
+var _speed_label: Label
 var _combo_label: Label
 var _combo_tween: Tween
 var _rank_label: Label
@@ -41,10 +47,19 @@ var _last_relays_on: int = 0
 var _last_relays_total: int = 3
 var _last_dossiers_on: int = 0
 var _last_dossiers_total: int = 5
+var _use_custom_status: bool = false
+var _last_status_ratio: float = 0.0
+var _last_status_raw: String = ""
 var _last_prompt_raw: String = ""
+var _last_speedometer_raw: String = ""
+var _pause_title_override: String = ""
+var _movelist_hint_override: String = ""
+var _help_title_override: String = ""
+var _help_body_override: String = ""
 
 func _ready() -> void:
-	name = "GameHud"
+	if str(name).is_empty() or str(name).begins_with("@"):
+		name = "GameHud"
 	_build_ui()
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
@@ -70,9 +85,14 @@ func _refresh_device_ui() -> void:
 		_dialogue_next_btn.text = InputPromptManager.format_tokens("AVANTI {INTERACT}")
 	_refresh_rank_label()
 	update_active_character(_last_char_id)
-	update_objectives(_last_relays_on, _last_relays_total, _last_dossiers_on, _last_dossiers_total)
+	if _use_custom_status:
+		set_status_progress(_last_status_ratio, _last_status_raw)
+	else:
+		update_objectives(_last_relays_on, _last_relays_total, _last_dossiers_on, _last_dossiers_total)
 	if not _last_prompt_raw.is_empty():
 		set_prompt(_last_prompt_raw)
+	if _speed_pill and _speed_pill.visible and not _last_speedometer_raw.is_empty():
+		_speed_label.text = InputPromptManager.format_tokens(_last_speedometer_raw)
 	if _overlay_layer and _overlay_layer.visible:
 		if _overlay_kind == "movelist":
 			show_movelist(_last_char_id)
@@ -198,13 +218,15 @@ func _build_ui() -> void:
 
 	var tr_hdr := HBoxContainer.new()
 	tr_vb.add_child(tr_hdr)
-	var obj_hdr := Label.new()
-	obj_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	obj_hdr.text = "SLAUGHTER PROTOCOL"
-	obj_hdr.add_theme_font_size_override("font_size", 13)
-	obj_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-	tr_hdr.add_child(obj_hdr)
-	tr_hdr.add_child(UiThemeFactory.make_status_pill("FILE #00", UiThemeFactory.COL_CYAN))
+	_status_title_label = Label.new()
+	_status_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_title_label.text = "SLAUGHTER PROTOCOL"
+	_status_title_label.add_theme_font_size_override("font_size", 13)
+	_status_title_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	tr_hdr.add_child(_status_title_label)
+	var status_pill := UiThemeFactory.make_status_pill("FILE #00", UiThemeFactory.COL_CYAN)
+	_status_pill_label = status_pill.get_child(0) as Label
+	tr_hdr.add_child(status_pill)
 
 	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12))
 	_relay_bar.ratio = 0.0
@@ -215,6 +237,13 @@ func _build_ui() -> void:
 	_objective_label.add_theme_font_size_override("font_size", 12)
 	_objective_label.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	tr_vb.add_child(_objective_label)
+
+	_compass_lbl = Label.new()
+	_compass_lbl.text = ""
+	_compass_lbl.add_theme_font_size_override("font_size", 11)
+	_compass_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	_compass_lbl.visible = false
+	tr_vb.add_child(_compass_lbl)
 
 	_device_label = Label.new()
 	_device_label.text = "INPUT: TASTIERA / MOUSE"
@@ -253,6 +282,24 @@ func _build_ui() -> void:
 	_toast_label.visible = false
 	island.add_child(_toast_label)
 	_toast_label.set_meta("island_panel", island)
+
+	# Optional bottom-right speedometer pill (hidden by default)
+	_speed_pill = PanelContainer.new()
+	_speed_pill.name = "SpeedometerPill"
+	_speed_pill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_speed_pill.offset_left = -330
+	_speed_pill.offset_right = -22
+	_speed_pill.offset_top = -68
+	_speed_pill.offset_bottom = -20
+	_speed_pill.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_WARN))
+	_speed_pill.visible = false
+	_root.add_child(_speed_pill)
+	_speed_label = Label.new()
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speed_label.add_theme_font_size_override("font_size", 16)
+	_speed_label.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	_speed_label.visible = false
+	_speed_pill.add_child(_speed_label)
 
 	# Context prompt pill
 	_prompt_panel = PanelContainer.new()
@@ -379,6 +426,7 @@ func update_active_character(char_id: String) -> void:
 			b.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
+	_use_custom_status = false
 	_last_relays_on = relays_on
 	_last_relays_total = relays_total
 	_last_dossiers_on = dossiers_on
@@ -388,6 +436,49 @@ func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, doss
 	_objective_label.text = "RELAY: %d/%d   |   DOSSIER: %d/%d\n%s" % [
 		relays_on, relays_total, dossiers_on, dossiers_total, InputPromptManager.get_hud_quick_bar()
 	]
+
+func set_status_header(title: String, pill_text: String = "") -> void:
+	if _status_title_label and not title.is_empty():
+		_status_title_label.text = title
+	if _status_pill_label and not pill_text.is_empty():
+		_status_pill_label.text = pill_text
+
+func set_status_progress(ratio: float, status_text: String) -> void:
+	_use_custom_status = true
+	_last_status_ratio = clampf(ratio, 0.0, 1.0)
+	_last_status_raw = status_text
+	if _relay_bar:
+		_relay_bar.ratio = _last_status_ratio
+	if _objective_label:
+		_objective_label.text = InputPromptManager.format_tokens(status_text)
+
+func set_compass_text(text: String) -> void:
+	if _compass_lbl:
+		_compass_lbl.text = text
+		_compass_lbl.visible = not text.is_empty()
+
+func set_speedometer(is_visible: bool, text: String = "") -> void:
+	if is_visible or not text.is_empty():
+		_last_speedometer_raw = text
+	if _speed_pill:
+		_speed_pill.visible = is_visible
+	if _speed_label:
+		_speed_label.visible = is_visible
+		if is_visible:
+			_speed_label.text = InputPromptManager.format_tokens(text)
+
+func configure_overlay_copy(pause_title: String = "", movelist_hint: String = "", help_title: String = "", help_body: String = "") -> void:
+	if not pause_title.is_empty():
+		_pause_title_override = pause_title
+	if not movelist_hint.is_empty():
+		_movelist_hint_override = movelist_hint
+	if not help_title.is_empty():
+		_help_title_override = help_title
+	if not help_body.is_empty():
+		_help_body_override = help_body
+
+func get_active_overlay_kind() -> String:
+	return _overlay_kind if (_overlay_layer and _overlay_layer.visible) else ""
 
 func set_prompt(text: String) -> void:
 	_last_prompt_raw = text
@@ -462,14 +553,22 @@ func _clear_overlay() -> void:
 	for c in _overlay_body.get_children():
 		c.queue_free()
 
+func _set_overlay_open(is_open: bool) -> void:
+	var was_open := _overlay_layer.visible
+	_overlay_layer.visible = is_open
+	if _prompt_panel:
+		_prompt_panel.visible = not _last_prompt_raw.is_empty() and not is_blocking_input()
+	if was_open != is_open:
+		overlay_visibility_changed.emit(is_open)
+
 func close_overlay() -> void:
 	if _overlay_kind == "karma":
 		return
-	_overlay_layer.visible = false
 	_overlay_kind = ""
 	if _paused:
 		_paused = false
 		pause_toggled.emit(false)
+	_set_overlay_open(false)
 
 func show_dossier(dossier_id: String) -> void:
 	var d := GameDatabase.get_dossier(dossier_id)
@@ -483,7 +582,7 @@ func show_dossier(dossier_id: String) -> void:
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.text = "Settore: %s\n\n%s" % [d["sector"], "\n\n".join(d["body"])]
 	_overlay_body.add_child(lbl)
-	_overlay_layer.visible = true
+	_set_overlay_open(true)
 
 func show_movelist(active_char_id: String) -> void:
 	_last_char_id = active_char_id
@@ -495,8 +594,9 @@ func show_movelist(active_char_id: String) -> void:
 
 	var hdr := Label.new()
 	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hdr.text = "Punti Combo disponibili: %d  |  Stili: %s\nSuggerimento: colpisci nemici/manichini, attiva Radio-Fari o trova Dossier per sbloccare nuove combo." % [
-		GameState.combo_points, ", ".join(ch.get("fighting_styles", []))
+	var movelist_hint := _movelist_hint_override if not _movelist_hint_override.is_empty() else "Suggerimento: colpisci nemici/manichini, attiva Radio-Fari o trova Dossier per sbloccare nuove combo."
+	hdr.text = "Punti Combo disponibili: %d  |  Stili: %s\n%s" % [
+		GameState.combo_points, ", ".join(ch.get("fighting_styles", [])), movelist_hint
 	]
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	_overlay_body.add_child(hdr)
@@ -562,16 +662,16 @@ func show_movelist(active_char_id: String) -> void:
 			)
 			row.add_child(ubtn)
 
-	_overlay_layer.visible = true
+	_set_overlay_open(true)
 
 func show_help() -> void:
 	_clear_overlay()
 	_overlay_kind = "help"
 	if _overlay_tag: _overlay_tag.text = InputPromptManager.get_device_label()
-	_overlay_title.text = "COMANDI & OBIETTIVI"
+	_overlay_title.text = _help_title_override if not _help_title_override.is_empty() else "COMANDI & OBIETTIVI"
 	var l := Label.new()
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.text = InputPromptManager.format_tokens(
+	var help_body := _help_body_override if not _help_body_override.is_empty() else (
 		"• {MOVE}: Movimento\n"
 		+ "• {JUMP}: Salto\n"
 		+ "• [1-4] / {SWITCH_NEXT}: Cambia Slaughter-boy (Tag-Switch)\n"
@@ -584,8 +684,9 @@ func show_help() -> void:
 		+ "• {MOVELIST}: Lista Mosse & Combo sbloccabili\n"
 		+ "• {PAUSE}: Pausa e Impostazioni grafiche"
 	)
+	l.text = InputPromptManager.format_tokens(help_body)
 	_overlay_body.add_child(l)
-	_overlay_layer.visible = true
+	_set_overlay_open(true)
 
 func show_pause() -> void:
 	_clear_overlay()
@@ -593,7 +694,7 @@ func show_pause() -> void:
 	_paused = true
 	pause_toggled.emit(true)
 	if _overlay_tag: _overlay_tag.text = "IMPOSTAZIONI"
-	_overlay_title.text = "PAUSA — TERMINALE SLUG"
+	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else "PAUSA — TERMINALE SLUG"
 
 	for t in [
 		{"key": "auto_camera", "label": "Auto-Cam Fluida (Consigliata)", "val": GameState.auto_camera},
@@ -627,7 +728,7 @@ func show_pause() -> void:
 	title_btn.pressed.connect(func(): return_to_title_requested.emit())
 	_overlay_body.add_child(title_btn)
 
-	_overlay_layer.visible = true
+	_set_overlay_open(true)
 
 func show_karma_choice() -> void:
 	_clear_overlay()
@@ -643,12 +744,12 @@ func show_karma_choice() -> void:
 		btn.text = "%s\n%s" % [choice["label"], choice["subtitle"]]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.pressed.connect(func():
-			_overlay_layer.visible = false
 			_overlay_kind = ""
+			_set_overlay_open(false)
 			karma_selected.emit(choice)
 		)
 		_overlay_body.add_child(btn)
-	_overlay_layer.visible = true
+	_set_overlay_open(true)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _dialogue_panel.visible and (event.is_action_pressed("interact") or event.is_action_pressed("ui_accept")):
