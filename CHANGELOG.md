@@ -2,6 +2,20 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:016f7987bc278a2442fa7e4e19a83e3b21087da1 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:49 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• refactor(gamestate): remove four unused persistence and profile symbols (https://github.com/Galax083/51/commit/78d23367789289d460afcd4e950c1e4906d82698)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/27494cbce165943c373f4dd55a72c5da1f10bb8b...016f7987bc278a2442fa7e4e19a83e3b21087da1
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52411474427
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:07e927c587ee26534e221fbed7b593f35deb6c03 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 23:48 UTC  |  Integrazioni: 1
