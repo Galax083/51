@@ -230,6 +230,7 @@ func refresh_for_fighter(
 
 	if close_btn != null:
 		close_btn.text = _format_input("Riprendi {PAUSE}", ch)
+
 	var raw_footer: String = "PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}  •  FORMA {TRANSFORM}  •  Chiudi: {MOVELIST} / {PAUSE}"
 	if _footer_lbl != null:
 		_footer_lbl.text = _format_input(raw_footer, ch)

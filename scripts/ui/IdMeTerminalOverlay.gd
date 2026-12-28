@@ -105,11 +105,9 @@ func _format_prompt(template: String) -> String:
 
 
 func _on_input_device_changed(_device_type: String) -> void:
-	if not visible:
-		return
 	if _close_btn != null and is_instance_valid(_close_btn):
 		_close_btn.text = _format_prompt("CHIUDI {PAUSE}")
-	if current_mode == Mode.DOSSIER and _active_tab == "telemetry":
+	if visible and current_mode == Mode.DOSSIER and _active_tab == "telemetry":
 		_populate_dossier_tab()
 
 
@@ -576,7 +574,7 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 	))
 	grid.add_child(_make_stat_tile(
 		_format_prompt("JANKIE LINK / SOSTITUZIONI {SUBSTITUTION}"),
-		"%d JANKIE LINK  •  %d SOST." % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
+		"%d JANKIE LINK  •  %d SOSTITUZIONI" % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
 		&"DangerLabel"
 	))
 
