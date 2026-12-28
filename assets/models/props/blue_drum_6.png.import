@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6mnof3v7qd0f"
-path="res://.godot/imported/blue_drum_6.png-84c64fcfe93f3dbb370a3167ea256f00.ctex"
+path.s3tc="res://.godot/imported/blue_drum_6.png-84c64fcfe93f3dbb370a3167ea256f00.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "11177863cb07657a823d547e50370b37"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/blue_drum_6.png"
-dest_files=["res://.godot/imported/blue_drum_6.png-84c64fcfe93f3dbb370a3167ea256f00.ctex"]
+dest_files=["res://.godot/imported/blue_drum_6.png-84c64fcfe93f3dbb370a3167ea256f00.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

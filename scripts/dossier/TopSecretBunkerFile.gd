@@ -93,6 +93,7 @@ var _move_raw_notations: Array[String] = []
 var _move_names: Array[String] = []
 var _current_moves_cache: Array[Dictionary] = []
 
+var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -117,9 +118,18 @@ func _ready() -> void:
 	select_tab(initial_tab)
 	_refresh_total_trials_header()
 	_sync_sub_viewport_state()
+	if is_visible_in_tree():
+		_open_dossier_focus()
+
+
+func _open_dossier_focus() -> void:
+	var initial_ctrl: Control = _slot_buttons.get(_current_fighter_id, null) as Control
+	_focus_scope.set_scroll_container(_tab_scroll)
+	_focus_scope.open(self, initial_ctrl, _close_btn)
 
 
 func _exit_tree() -> void:
+	_focus_scope.close(false)
 	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if _preview_rig != null and is_instance_valid(_preview_rig):
@@ -147,6 +157,11 @@ func _sync_sub_viewport_state() -> void:
 	var mon: DiegeticVideoMonitor = _sub_viewport.get_node_or_null("BunkerDreamcoreMonitor") as DiegeticVideoMonitor if _sub_viewport != null else null
 	if mon != null:
 		mon.set_monitor_active(active)
+	if active:
+		if not _focus_scope.is_open():
+			_open_dossier_focus()
+	elif _focus_scope.is_open():
+		_focus_scope.close(true)
 
 
 func _process(delta: float) -> void:
@@ -165,6 +180,13 @@ func _process(delta: float) -> void:
 	if _preview_rig != null and is_instance_valid(_preview_rig):
 		_anim_time += delta
 		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _anim_time, _current_idle_style, 0.5, delta)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _focus_scope.handle_input(event, _tab_scroll):
+		return
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -292,6 +314,7 @@ func launch_combo_drill(fighter_id: String, target_move_index: int) -> void:
 
 func close_dossier() -> void:
 	_play_sfx("switch")
+	_focus_scope.close(true)
 	if _overlay_mode:
 		visible = false
 		overlay_closed.emit()
