@@ -1135,14 +1135,14 @@ func _ready() -> void:
 	var old_fid_patto: String = pf110.fighter_id
 	pf110.fighter_id = "manuelito"
 	m110.trigger_camera_cut(pf110, ef110, "jankie_link", 0.5)
-	var patto_safe_ok := (
+	var patto_safe_ok: bool = (
 		m110._patto_overlay != null
 		and not m110._patto_overlay.visible
 		and m110._patto_safe_indicator != null
 		and m110._patto_safe_indicator.visible
 	)
 	m110._end_camera_cut()
-	var patto_safe_hidden := m110._patto_safe_indicator != null and not m110._patto_safe_indicator.visible
+	var patto_safe_hidden: bool = m110._patto_safe_indicator != null and not m110._patto_safe_indicator.visible
 	pf110.fighter_id = old_fid_patto
 	GameState.reduce_flash_enabled = old_rf_patto
 	_check(patto_safe_ok and patto_safe_hidden, "Accessibilità: Patto col diavolo usa indicatore statico quando reduce_flash_enabled = true")
