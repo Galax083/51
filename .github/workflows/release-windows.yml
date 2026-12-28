@@ -26,14 +26,15 @@ env:
   GODOT_TEMPLATES_SHA512: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
 
 jobs:
-  windows-release:
-    name: Export Windows 64-bit & Attach to Release
+  build-windows:
+    name: Build Windows 64-bit Release
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      zip_name: ${{ steps.meta.outputs.zip_name }}
 
     steps:
       - name: Resolve target tag
@@ -126,16 +127,61 @@ jobs:
           ls -lh "builds/${ZIP_NAME}"
           cat builds/SHA256SUMS.txt
 
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-${{ steps.meta.outputs.tag }}
+          path: |
+            builds/${{ steps.meta.outputs.zip_name }}
+            builds/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-release:
+    name: Publish Windows Release
+    needs: build-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout release notes at target tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build-windows.outputs.tag }}
+          sparse-checkout: |
+            updates_discord.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Download Windows release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release-${{ needs.build-windows.outputs.tag }}
+          path: builds
+
+      - name: Verify Windows release archive checksum
+        env:
+          ZIP_NAME: ${{ needs.build-windows.outputs.zip_name }}
+        run: |
+          set -euo pipefail
+          test -s "builds/${ZIP_NAME}"
+          test -s "builds/SHA256SUMS.txt"
+          (cd builds && sha256sum --check SHA256SUMS.txt)
+
       - name: Attest build provenance for Windows release zip
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: builds/${{ steps.meta.outputs.zip_name }}
+          subject-path: builds/${{ needs.build-windows.outputs.zip_name }}
 
-      - name: Upload zip to GitHub Release ${{ steps.meta.outputs.tag }}
+      - name: Upload zip to GitHub Release ${{ needs.build-windows.outputs.tag }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build-windows.outputs.tag }}
+          ZIP_NAME: ${{ needs.build-windows.outputs.zip_name }}
         run: |
           set -euo pipefail
           ZIP_PATH="builds/${ZIP_NAME}"

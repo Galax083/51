@@ -280,19 +280,28 @@ static func spawn_occult_seal(
 	out_list: Array[Dictionary],
 	center: Vector3,
 	color: Color,
-	radius: float = 2.6
+	radius: float = 2.6,
+	vfx_pool: VfxPool = null
 ) -> void:
-	spawn_ring(parent, out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
-	spawn_ring(parent, out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
+	if vfx_pool != null:
+		vfx_pool.spawn_ring(out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
+		vfx_pool.spawn_ring(out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
+	else:
+		spawn_ring(parent, out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
+		spawn_ring(parent, out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
 	spawn_line_beam(parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48)
-	var flash := OmniLight3D.new()
-	flash.position = center + Vector3(0.0, 1.1, 0.0)
-	flash.light_color = color
-	flash.light_energy = 7.0 * (0.22 if GameState.reduce_flash_enabled else 1.0)
-	flash.omni_range = radius * 3.0
-	flash.shadow_enabled = false
-	parent.add_child(flash)
-	out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.24})
+	if vfx_pool != null:
+		vfx_pool.spawn_flash(out_list, center + Vector3(0.0, 1.1, 0.0), color, 7.0, radius * 3.0, 0.24)
+	else:
+		var flash := OmniLight3D.new()
+		flash.position = center + Vector3(0.0, 1.1, 0.0)
+		flash.light_color = color
+		var start_energy := 7.0 * (0.22 if GameState.reduce_flash_enabled else 1.0)
+		flash.light_energy = start_energy
+		flash.omni_range = radius * 3.0
+		flash.shadow_enabled = false
+		parent.add_child(flash)
+		out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.24, "base_energy": start_energy})
 
 static func spawn_debris_chunks(
 	parent: Node,
@@ -321,6 +330,7 @@ static func spawn_debris_chunks(
 		mi.mesh = mesh
 		mi.scale = sz
 		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rb.add_child(mi)
 		parent.add_child(rb)
 		rb.apply_central_impulse(Vector3(randf_range(-5.8, 5.8), randf_range(4.0, 8.4), randf_range(-5.8, 5.8) + z_bias))
