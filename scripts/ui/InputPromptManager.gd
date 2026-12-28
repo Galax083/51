@@ -9,6 +9,7 @@ const DEVICE_KBM := "kbm"
 const DEVICE_PS := "ps"
 const DEVICE_XBOX := "xbox"
 const DEVICE_SWITCH := "switch"
+const DEVICE_STEAM_DECK := "steam_deck"
 const DEVICE_GAMEPAD := "gamepad"
 
 var _fallback_device: String = DEVICE_KBM

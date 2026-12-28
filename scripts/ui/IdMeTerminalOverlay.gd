@@ -36,6 +36,8 @@ var _card: PanelContainer = null
 
 # Riferimenti Onboarding
 var _tag_input: LineEdit = null
+var _onboarding_random_btn: Button = null
+var _onboarding_cancel_btn: Button = null
 var _tag_validation_lbl: Label = null
 var _slug_preview_lbl: Label = null
 var _onboarding_error_lbl: Label = null
@@ -52,6 +54,10 @@ var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new(
 
 # Riferimenti Tab Account
 var _account_tag_input: LineEdit = null
+var _account_apply_btn: Button = null
+var _account_new_prof_btn: Button = null
+var _account_switch_btns: Array[Button] = []
+var _account_export_btn: Button = null
 var _account_feedback_lbl: Label = null
 var _account_avatar_btns: Dictionary = {}
 var _account_fighter_btns: Dictionary = {}
@@ -74,6 +80,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_focus_scope.close(false)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		var cb := Callable(self, "_on_settings_changed")
@@ -128,6 +135,16 @@ func close_terminal() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		if current_mode == Mode.DOSSIER:
+			get_viewport().set_input_as_handled()
+			close_terminal()
+			return
+		elif current_mode == Mode.ONBOARDING:
+			get_viewport().set_input_as_handled()
+			if _allow_cancel:
+				open_dossier("account")
+			return
 	if _focus_scope.handle_input(event, _dossier_scroll):
 		return
 
@@ -176,6 +193,8 @@ func _clear_container_children(container: Node) -> void:
 
 func _clear_root_children() -> void:
 	_tag_input = null
+	_onboarding_random_btn = null
+	_onboarding_cancel_btn = null
 	_tag_validation_lbl = null
 	_slug_preview_lbl = null
 	_onboarding_error_lbl = null
@@ -187,6 +206,10 @@ func _clear_root_children() -> void:
 	_dossier_body = null
 	_close_btn = null
 	_account_tag_input = null
+	_account_apply_btn = null
+	_account_new_prof_btn = null
+	_account_switch_btns.clear()
+	_account_export_btn = null
 	_account_feedback_lbl = null
 	_account_avatar_btns.clear()
 	_account_fighter_btns.clear()
@@ -274,10 +297,11 @@ func _rebuild_onboarding_ui() -> void:
 	_tag_input.text_submitted.connect(_on_onboarding_tag_submitted)
 	tag_row.add_child(_tag_input)
 
-	var random_btn := Button.new()
-	random_btn.text = "CASUALE"
-	random_btn.pressed.connect(_on_random_tag_pressed)
-	tag_row.add_child(random_btn)
+	_onboarding_random_btn = Button.new()
+	_onboarding_random_btn.name = "OnboardingRandomBtn"
+	_onboarding_random_btn.text = "CASUALE"
+	_onboarding_random_btn.pressed.connect(_on_random_tag_pressed)
+	tag_row.add_child(_onboarding_random_btn)
 
 	_tag_validation_lbl = Label.new()
 	_tag_validation_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -334,10 +358,11 @@ func _rebuild_onboarding_ui() -> void:
 	root_vbox.add_child(action_row)
 
 	if _allow_cancel:
-		var cancel_btn := Button.new()
-		cancel_btn.text = "ANNULLA"
-		cancel_btn.pressed.connect(_on_onboarding_cancel_pressed)
-		action_row.add_child(cancel_btn)
+		_onboarding_cancel_btn = Button.new()
+		_onboarding_cancel_btn.name = "OnboardingCancelBtn"
+		_onboarding_cancel_btn.text = "ANNULLA"
+		_onboarding_cancel_btn.pressed.connect(_on_onboarding_cancel_pressed)
+		action_row.add_child(_onboarding_cancel_btn)
 
 	_onboarding_confirm_btn = Button.new()
 	_onboarding_confirm_btn.name = "OnboardingConfirmBtn"
@@ -351,6 +376,7 @@ func _rebuild_onboarding_ui() -> void:
 	action_row.add_child(_onboarding_confirm_btn)
 
 	_refresh_onboarding_tag_feedback(_tag_input.text)
+	_wire_onboarding_focus_neighbors()
 
 
 func _rebuild_dossier_ui() -> void:
@@ -421,6 +447,10 @@ func _populate_dossier_tab() -> void:
 	if _dossier_body == null:
 		return
 	_account_tag_input = null
+	_account_apply_btn = null
+	_account_new_prof_btn = null
+	_account_switch_btns.clear()
+	_account_export_btn = null
 	_account_feedback_lbl = null
 	_account_avatar_btns.clear()
 	_account_fighter_btns.clear()
@@ -437,6 +467,7 @@ func _populate_dossier_tab() -> void:
 			_build_tab_account(_dossier_body)
 		_:
 			_build_tab_identity(_dossier_body)
+	_wire_dossier_focus_neighbors()
 
 
 func _build_tab_identity(parent: VBoxContainer) -> void:
@@ -637,10 +668,11 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tag_row.add_child(_account_tag_input)
 
-	var apply_btn := Button.new()
-	apply_btn.text = "APPLICA MODIFICHE"
-	apply_btn.pressed.connect(_on_account_apply_pressed)
-	tag_row.add_child(apply_btn)
+	_account_apply_btn = Button.new()
+	_account_apply_btn.name = "AccountApplyBtn"
+	_account_apply_btn.text = "APPLICA MODIFICHE"
+	_account_apply_btn.pressed.connect(_on_account_apply_pressed)
+	tag_row.add_child(_account_apply_btn)
 
 	_account_avatar_btns = _build_avatar_selector(
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected
@@ -677,10 +709,11 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	prof_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	prof_header.add_child(prof_lbl)
 
-	var new_prof_btn := Button.new()
-	new_prof_btn.text = "+ NUOVO PROFILO SLUG"
-	new_prof_btn.pressed.connect(_on_new_profile_pressed)
-	prof_header.add_child(new_prof_btn)
+	_account_new_prof_btn = Button.new()
+	_account_new_prof_btn.name = "AccountNewProfileBtn"
+	_account_new_prof_btn.text = "+ NUOVO PROFILO SLUG"
+	_account_new_prof_btn.pressed.connect(_on_new_profile_pressed)
+	prof_header.add_child(_account_new_prof_btn)
 
 	var active_uid: String = str(GameState.slug_uid)
 	var profiles: Array = GameState.list_profiles()
@@ -711,19 +744,22 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 			row.add_child(UiThemeFactory.make_status_pill("ATTIVO", UiThemeFactory.COL_ACCENT))
 		else:
 			var switch_btn := Button.new()
+			switch_btn.name = "AccountSwitchBtn_" + uid
 			switch_btn.text = "ATTIVA"
 			switch_btn.pressed.connect(_on_switch_profile_pressed.bind(uid))
 			row.add_child(switch_btn)
+			_account_switch_btns.append(switch_btn)
 
 	# Backup & Diagnostica
 	var diag_row := HBoxContainer.new()
 	diag_row.add_theme_constant_override("separation", 10)
 	parent.add_child(diag_row)
 
-	var export_btn := Button.new()
-	export_btn.text = "ESPORTA BACKUP JSON"
-	export_btn.pressed.connect(_on_export_backup_pressed)
-	diag_row.add_child(export_btn)
+	_account_export_btn = Button.new()
+	_account_export_btn.name = "AccountExportBackupBtn"
+	_account_export_btn.text = "ESPORTA BACKUP JSON"
+	_account_export_btn.pressed.connect(_on_export_backup_pressed)
+	diag_row.add_child(_account_export_btn)
 
 	var sha_short: String = str(GameState.last_checksum_sha256).left(16)
 	if sha_short.is_empty():
@@ -1058,6 +1094,107 @@ func _on_export_backup_pressed() -> void:
 		else:
 			_play_sfx("glitch")
 			_set_account_feedback("Errore esportazione backup", UiThemeFactory.COL_DANGER)
+
+
+func _ordered_avatar_controls(btn_map: Dictionary) -> Array[Control]:
+	var out: Array[Control] = []
+	for av_v: Variant in GameState.AGENT_AVATARS:
+		if av_v is Dictionary:
+			var av_id: String = str((av_v as Dictionary).get("id", ""))
+			var b: Control = btn_map.get(av_id, null) as Control
+			if b != null and is_instance_valid(b):
+				out.append(b)
+	return out
+
+
+func _ordered_fighter_controls(btn_map: Dictionary) -> Array[Control]:
+	var out: Array[Control] = []
+	for fid_v: Variant in GameState.OFFICIAL_HUB_FIGHTERS:
+		var fid: String = str(fid_v)
+		var b: Control = btn_map.get(fid, null) as Control
+		if b != null and is_instance_valid(b):
+			out.append(b)
+	return out
+
+
+func _wire_onboarding_focus_neighbors() -> void:
+	var tag_row: Array[Control] = [_tag_input, _onboarding_random_btn]
+	UiFocusManager.wire_horizontal_chain(tag_row, false)
+
+	var av_ctrls: Array[Control] = _ordered_avatar_controls(_onboarding_avatar_btns)
+	UiFocusManager.wire_grid_neighbors(av_ctrls, 6, false, false)
+
+	var fighter_ctrls: Array[Control] = _ordered_fighter_controls(_onboarding_fighter_btns)
+	UiFocusManager.wire_grid_neighbors(fighter_ctrls, 4, false, false)
+
+	var action_ctrls: Array[Control] = []
+	if _onboarding_cancel_btn != null and is_instance_valid(_onboarding_cancel_btn):
+		action_ctrls.append(_onboarding_cancel_btn)
+	if _onboarding_confirm_btn != null and is_instance_valid(_onboarding_confirm_btn):
+		action_ctrls.append(_onboarding_confirm_btn)
+	UiFocusManager.wire_horizontal_chain(action_ctrls, false)
+
+	if not av_ctrls.is_empty():
+		var av_top: Array[Control] = av_ctrls.slice(0, mini(6, av_ctrls.size()))
+		UiFocusManager.link_vertical(tag_row, av_top)
+		var av_last_start: int = maxi(0, ((av_ctrls.size() - 1) / 6) * 6)
+		var av_bot: Array[Control] = av_ctrls.slice(av_last_start)
+		if not fighter_ctrls.is_empty():
+			var f_top: Array[Control] = fighter_ctrls.slice(0, mini(4, fighter_ctrls.size()))
+			UiFocusManager.link_vertical(av_bot, f_top)
+	if not fighter_ctrls.is_empty() and not action_ctrls.is_empty():
+		var f_last_start: int = maxi(0, ((fighter_ctrls.size() - 1) / 4) * 4)
+		var f_bot: Array[Control] = fighter_ctrls.slice(f_last_start)
+		UiFocusManager.link_vertical(f_bot, action_ctrls)
+
+
+func _wire_dossier_focus_neighbors() -> void:
+	var tab_ctrls: Array[Control] = []
+	for tab_def: Dictionary in DOSSIER_TABS:
+		var tid: String = str(tab_def.get("id", ""))
+		var b: Control = _tab_buttons.get(tid, null) as Control
+		if b != null and is_instance_valid(b):
+			tab_ctrls.append(b)
+	UiFocusManager.wire_horizontal_chain(tab_ctrls, false)
+	if _close_btn != null and is_instance_valid(_close_btn) and not tab_ctrls.is_empty():
+		UiFocusManager.link_vertical([_close_btn], tab_ctrls)
+
+	if _active_tab != "account":
+		for tb: Control in tab_ctrls:
+			UiFocusManager.set_neighbor(tb, SIDE_BOTTOM, null)
+		return
+
+	var tag_row: Array[Control] = [_account_tag_input, _account_apply_btn]
+	UiFocusManager.wire_horizontal_chain(tag_row, false)
+	UiFocusManager.link_vertical(tab_ctrls, tag_row)
+
+	var av_ctrls: Array[Control] = _ordered_avatar_controls(_account_avatar_btns)
+	UiFocusManager.wire_grid_neighbors(av_ctrls, 6, false, false)
+
+	var fighter_ctrls: Array[Control] = _ordered_fighter_controls(_account_fighter_btns)
+	UiFocusManager.wire_grid_neighbors(fighter_ctrls, 4, false, false)
+
+	var prev_row: Array[Control] = tag_row
+	if not av_ctrls.is_empty():
+		UiFocusManager.link_vertical(prev_row, av_ctrls.slice(0, mini(6, av_ctrls.size())))
+		var av_last_start: int = maxi(0, ((av_ctrls.size() - 1) / 6) * 6)
+		prev_row = av_ctrls.slice(av_last_start)
+	if not fighter_ctrls.is_empty():
+		UiFocusManager.link_vertical(prev_row, fighter_ctrls.slice(0, mini(4, fighter_ctrls.size())))
+		var f_last_start: int = maxi(0, ((fighter_ctrls.size() - 1) / 4) * 4)
+		prev_row = fighter_ctrls.slice(f_last_start)
+
+	var tail_chain: Array[Control] = []
+	if _account_new_prof_btn != null and is_instance_valid(_account_new_prof_btn):
+		tail_chain.append(_account_new_prof_btn)
+	for sb: Button in _account_switch_btns:
+		if sb != null and is_instance_valid(sb):
+			tail_chain.append(sb)
+	if _account_export_btn != null and is_instance_valid(_account_export_btn):
+		tail_chain.append(_account_export_btn)
+	UiFocusManager.wire_vertical_chain(tail_chain, false)
+	if not tail_chain.is_empty():
+		UiFocusManager.link_vertical(prev_row, [tail_chain[0]])
 
 
 func _safe_grab_focus(ctrl: Control) -> void:
