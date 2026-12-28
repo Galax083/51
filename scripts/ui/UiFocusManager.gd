@@ -229,6 +229,27 @@ static func link_horizontal(left_controls: Array, right_controls: Array) -> void
 		set_neighbor(right_valid[j], SIDE_LEFT, left_valid[target_idx])
 
 
+static func wire_row_matrix(rows: Array, wrap_vertical: bool = false) -> void:
+	var valid_rows: Array[Array] = []
+	for raw_row: Variant in rows:
+		var row_items: Array = []
+		if raw_row is Array:
+			row_items = raw_row as Array
+		elif raw_row is Control:
+			row_items = [raw_row]
+		var filtered: Array[Control] = _filter_wireable(row_items)
+		if not filtered.is_empty():
+			valid_rows.append(filtered)
+	if valid_rows.is_empty():
+		return
+	for row: Array in valid_rows:
+		wire_horizontal_chain(row, false)
+	for r: int in range(valid_rows.size() - 1):
+		link_vertical(valid_rows[r], valid_rows[r + 1])
+	if wrap_vertical and valid_rows.size() > 1:
+		link_vertical(valid_rows[valid_rows.size() - 1], valid_rows[0])
+
+
 static func safe_grab_focus(ctrl: Control) -> bool:
 	if not is_control_focusable(ctrl):
 		return false

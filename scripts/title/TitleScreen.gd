@@ -308,6 +308,16 @@ func _on_settings_changed() -> void:
 	if _loading_layer and is_instance_valid(_loading_layer):
 		_loading_layer.theme = _terminal_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
+	if (
+		_active_modal_kind == "settings"
+		and _active_settings_tab == "controls"
+		and _modal_tab_content != null
+		and is_instance_valid(_modal_tab_content)
+	):
+		var want_stacked: bool = UiThemeFactory.get_text_scale() > 1.35
+		var was_stacked: bool = bool(_modal_tab_content.get_meta("controls_remap_stacked", false))
+		if want_stacked != was_stacked:
+			call_deferred("_refresh_settings_tab", "controls")
 
 
 func _build_ui() -> void:
@@ -611,6 +621,7 @@ func _build_ui() -> void:
 
 	_modal_body = UiThemeFactory.make_vbox(10)
 	_modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modal_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_modal_scroll.add_child(_modal_body)
 
 
@@ -1329,6 +1340,7 @@ func _open_settings_modal(active_tab: String = "video") -> void:
 	_modal_tab_content = UiThemeFactory.make_vbox(10)
 	_modal_tab_content.name = "SettingsTabContent"
 	_modal_tab_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modal_tab_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_modal_body.add_child(_modal_tab_content)
 
 	_refresh_settings_tab(active_tab)
@@ -1643,13 +1655,16 @@ func _build_settings_controls_tab() -> void:
 	var h_action := Label.new()
 	h_action.text = tr("SETTINGS_REMAP_COL_ACTION")
 	h_action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_action.size_flags_stretch_ratio = 1.35
+	h_action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h_action.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	UiThemeFactory.apply_caption(h_action)
 	header_row.add_child(h_action)
 
 	var h_pc := Label.new()
 	h_pc.text = tr("SETTINGS_REMAP_COL_PC")
-	h_pc.custom_minimum_size = Vector2(256, 0)
+	h_pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_pc.size_flags_stretch_ratio = 1.0
 	h_pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h_pc.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	UiThemeFactory.apply_caption(h_pc)
@@ -1657,7 +1672,8 @@ func _build_settings_controls_tab() -> void:
 
 	var h_gp := Label.new()
 	h_gp.text = tr("SETTINGS_REMAP_COL_CONTROLLER")
-	h_gp.custom_minimum_size = Vector2(256, 0)
+	h_gp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_gp.size_flags_stretch_ratio = 1.0
 	h_gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h_gp.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	UiThemeFactory.apply_caption(h_gp)
@@ -1665,11 +1681,15 @@ func _build_settings_controls_tab() -> void:
 
 	var table_scroll := ScrollContainer.new()
 	table_scroll.name = "ControlsRemapScroll"
-	table_scroll.custom_minimum_size = Vector2(0, 215 if not _remap_status_message.is_empty() else 252)
+	table_scroll.custom_minimum_size = Vector2(0, 180)
 	table_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	table_scroll.follow_focus = true
 	tab_root.add_child(table_scroll)
+
+	var stack_slots: bool = UiThemeFactory.get_text_scale() > 1.35
+	tab_root.set_meta("controls_remap_stacked", stack_slots)
 
 	var table_vb := VBoxContainer.new()
 	table_vb.name = "ControlsRemapTable"
@@ -1722,11 +1742,14 @@ func _build_settings_controls_tab() -> void:
 
 		var label_box := HBoxContainer.new()
 		label_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label_box.size_flags_stretch_ratio = 1.35
 		label_box.add_theme_constant_override("separation", 8)
 		row.add_child(label_box)
 
 		var act_lbl := Label.new()
 		act_lbl.text = InputManager.get_action_label(entry)
+		act_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		act_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		act_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		UiThemeFactory.apply_body(act_lbl)
 		label_box.add_child(act_lbl)
@@ -1746,15 +1769,24 @@ func _build_settings_controls_tab() -> void:
 
 		for scope in [InputManager.BINDING_SCOPE_PC, InputManager.BINDING_SCOPE_GAMEPAD]:
 			var scope_box := HBoxContainer.new()
-			scope_box.custom_minimum_size = Vector2(256, 30)
+			scope_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			scope_box.size_flags_stretch_ratio = 1.0
 			scope_box.add_theme_constant_override("separation", 4)
 			row.add_child(scope_box)
+
+			var slots_box: BoxContainer = VBoxContainer.new() if stack_slots else HBoxContainer.new()
+			slots_box.name = "RemapSlotsBox_%s_%s" % [action_id, scope]
+			slots_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			slots_box.add_theme_constant_override("separation", 4)
+			scope_box.add_child(slots_box)
 
 			for slot_idx in range(InputManager.BINDING_SLOT_COUNT):
 				var rbtn := Button.new()
 				rbtn.name = _remap_button_name(action_id, scope, slot_idx)
-				rbtn.custom_minimum_size = Vector2(110 if slot_idx == 0 else 106, 30)
-				rbtn.clip_text = true
+				rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				rbtn.custom_minimum_size = Vector2(0, 30)
+				rbtn.clip_text = false
+				rbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				var is_listening: bool = (
 					_awaiting_remap_action == action_id
 					and _awaiting_remap_scope == scope
@@ -1821,12 +1853,14 @@ func _build_settings_controls_tab() -> void:
 						AudioManager.play_sfx("ui_beep")
 						_refresh_settings_tab("controls", _remap_button_name(action_id, scope, slot_idx))
 				)
-				scope_box.add_child(rbtn)
+				slots_box.add_child(rbtn)
 
 			var ubtn := Button.new()
 			ubtn.name = _unbind_button_name(action_id, scope)
 			ubtn.text = "×"
 			ubtn.tooltip_text = tr("SETTINGS_REMAP_UNBIND_TOOLTIP")
+			ubtn.size_flags_horizontal = Control.SIZE_SHRINK_END
+			ubtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			ubtn.custom_minimum_size = Vector2(32, 30)
 			ubtn.add_theme_stylebox_override(
 				"normal",
