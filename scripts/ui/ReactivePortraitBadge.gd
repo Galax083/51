@@ -35,10 +35,12 @@ var _shake_duration: float = 0.18
 var _shake_strength: float = 0.0
 var _pulse_time: float = 0.0
 
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	set_process(false)
+
 
 func setup(p_fighter_id: String, p_accent: Color, p_size: Vector2 = Vector2(54, 54)) -> void:
 	fighter_id = p_fighter_id
@@ -47,6 +49,7 @@ func setup(p_fighter_id: String, p_accent: Color, p_size: Vector2 = Vector2(54, 
 	custom_minimum_size = badge_size
 	_rebuild_visuals()
 	reset_combat_state()
+
 
 func _rebuild_visuals() -> void:
 	for c: Node in get_children():
@@ -122,6 +125,7 @@ func _rebuild_visuals() -> void:
 
 	_apply_visual_state()
 
+
 func set_hp_ratio(ratio: float) -> void:
 	hp_ratio = clampf(ratio, 0.0, 1.0)
 	is_low_hp = hp_ratio > 0.0 and hp_ratio <= LOW_HP_THRESHOLD and not is_ko
@@ -131,12 +135,14 @@ func set_hp_ratio(ratio: float) -> void:
 	_apply_visual_state()
 	_sync_process()
 
+
 func set_rage_active(active: bool) -> void:
 	if is_rage == active:
 		return
 	is_rage = active
 	_apply_visual_state()
 	_sync_process()
+
 
 func set_ko(ko: bool) -> void:
 	is_ko = ko
@@ -147,6 +153,7 @@ func set_ko(ko: bool) -> void:
 		_reset_inner_offset()
 	_apply_visual_state()
 	_sync_process()
+
 
 func trigger_hit_flash(is_heavy: bool = false, is_blocked: bool = false) -> void:
 	if is_ko:
@@ -175,6 +182,7 @@ func trigger_hit_flash(is_heavy: bool = false, is_blocked: bool = false) -> void
 		_flash_overlay.color = _hit_flash_color
 	_sync_process()
 
+
 func reset_combat_state() -> void:
 	hp_ratio = 1.0
 	is_low_hp = false
@@ -189,8 +197,10 @@ func reset_combat_state() -> void:
 	_apply_visual_state()
 	_sync_process()
 
+
 func refresh_high_contrast() -> void:
 	_apply_visual_state()
+
 
 func get_visual_state() -> Dictionary:
 	return {
@@ -203,15 +213,18 @@ func get_visual_state() -> Dictionary:
 		"shake_active": _shake_timer > 0.0,
 	}
 
+
 func _sync_process() -> void:
 	var active: bool = (_hit_flash_timer > 0.0) or (_shake_timer > 0.0) or (not is_ko and (is_low_hp or is_rage))
 	set_process(active)
+
 
 func _reset_inner_offset() -> void:
 	if _portrait_rect != null:
 		_portrait_rect.position = Vector2.ZERO
 	if _monogram_lbl != null:
 		_monogram_lbl.position = Vector2.ZERO
+
 
 func _process(delta: float) -> void:
 	_pulse_time += delta
@@ -223,7 +236,9 @@ func _process(delta: float) -> void:
 	if _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
 		var decay := _shake_timer / maxf(0.01, _shake_duration)
-		var off := Vector2(sin(_pulse_time * 75.0) * _shake_strength * decay, cos(_pulse_time * 58.0) * _shake_strength * 0.4 * decay)
+		var off := Vector2(
+			sin(_pulse_time * 75.0) * _shake_strength * decay, cos(_pulse_time * 58.0) * _shake_strength * 0.4 * decay
+		)
 		if _portrait_rect != null:
 			_portrait_rect.position = off
 		if _monogram_lbl != null:
@@ -234,6 +249,7 @@ func _process(delta: float) -> void:
 		_apply_visual_state()
 	_sync_process()
 
+
 func _apply_visual_state() -> void:
 	if _stylebox == null:
 		return
@@ -242,7 +258,9 @@ func _apply_visual_state() -> void:
 
 	_stylebox.bg_color = UiThemeFactory.COL_HC_BG if hc else Color(0.05, 0.07, 0.10, 0.92)
 
-	var target_border := UiThemeFactory.COL_HC_BORDER if hc else Color(base_accent.r, base_accent.g, base_accent.b, 0.80)
+	var target_border := (
+		UiThemeFactory.COL_HC_BORDER if hc else Color(base_accent.r, base_accent.g, base_accent.b, 0.80)
+	)
 	var border_w := 2
 	var target_tint := Color.WHITE
 	var overlay_col := Color(0.0, 0.0, 0.0, 0.0)
@@ -277,7 +295,9 @@ func _apply_visual_state() -> void:
 	if _portrait_rect != null:
 		_portrait_rect.modulate = target_tint
 	if _monogram_lbl != null:
-		_monogram_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_HC_TEXT if hc else base_accent.lightened(0.25))
+		_monogram_lbl.add_theme_color_override(
+			"font_color", UiThemeFactory.COL_HC_TEXT if hc else base_accent.lightened(0.25)
+		)
 		_monogram_lbl.modulate = target_tint
 	if _state_overlay != null:
 		_state_overlay.color = overlay_col

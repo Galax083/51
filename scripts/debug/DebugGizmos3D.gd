@@ -39,6 +39,7 @@ var _vert_count: int = 0
 var _cos_tbl: PackedFloat32Array = PackedFloat32Array()
 var _sin_tbl: PackedFloat32Array = PackedFloat32Array()
 
+
 func _ready() -> void:
 	name = "DebugGizmos3D"
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -62,6 +63,7 @@ func _ready() -> void:
 	visible = false
 	set_process(false)
 
+
 func _build_trig_tables() -> void:
 	_cos_tbl.resize(CIRCLE_SEGMENTS + 1)
 	_sin_tbl.resize(CIRCLE_SEGMENTS + 1)
@@ -70,8 +72,10 @@ func _build_trig_tables() -> void:
 		_cos_tbl[i] = cos(ang)
 		_sin_tbl[i] = sin(ang)
 
+
 func is_enabled() -> bool:
 	return _enabled
+
 
 func set_enabled(on: bool) -> void:
 	_enabled = on
@@ -80,9 +84,11 @@ func set_enabled(on: bool) -> void:
 	if not on and _imm != null:
 		_imm.clear_surfaces()
 
+
 func toggle() -> bool:
 	set_enabled(not _enabled)
 	return _enabled
+
 
 func _process(_delta: float) -> void:
 	if not _enabled or _imm == null:
@@ -115,6 +121,7 @@ func _process(_delta: float) -> void:
 		_imm.surface_add_vertex(_pts[i])
 	_imm.surface_end()
 
+
 func _collect_fighters(scene_root: Node) -> void:
 	_fighters_buf.clear()
 	_walk_stack.clear()
@@ -129,6 +136,7 @@ func _collect_fighters(scene_root: Node) -> void:
 		for i: int in range(cc):
 			_walk_stack.append(n.get_child(i))
 
+
 func _push_line(a: Vector3, b: Vector3, col: Color) -> void:
 	if not a.is_finite() or not b.is_finite():
 		return
@@ -142,6 +150,7 @@ func _push_line(a: Vector3, b: Vector3, col: Color) -> void:
 	_pts[_vert_count + 1] = b
 	_cols[_vert_count + 1] = col
 	_vert_count += 2
+
 
 func _queue_box(xf: Transform3D, half_ext: Vector3, col: Color) -> void:
 	var hx: float = half_ext.x
@@ -168,6 +177,7 @@ func _queue_box(xf: Transform3D, half_ext: Vector3, col: Color) -> void:
 	_push_line(c2, c6, col)
 	_push_line(c3, c7, col)
 
+
 func _queue_circle_xz(center: Vector3, radius: float, col: Color) -> void:
 	if radius <= 0.01:
 		return
@@ -175,6 +185,7 @@ func _queue_circle_xz(center: Vector3, radius: float, col: Color) -> void:
 		var a: Vector3 = Vector3(center.x + _cos_tbl[i] * radius, center.y, center.z + _sin_tbl[i] * radius)
 		var b: Vector3 = Vector3(center.x + _cos_tbl[i + 1] * radius, center.y, center.z + _sin_tbl[i + 1] * radius)
 		_push_line(a, b, col)
+
 
 func _queue_capsule_approx(center_xf: Transform3D, radius: float, total_height: float, col: Color) -> void:
 	var half_h: float = maxf(0.1, total_height * 0.5)
@@ -191,12 +202,14 @@ func _queue_capsule_approx(center_xf: Transform3D, radius: float, total_height: 
 			col
 		)
 
+
 func _queue_axes(xf: Transform3D, axis_len: float) -> void:
 	var o: Vector3 = xf.origin
 	var b: Basis = xf.basis.orthonormalized()
 	_push_line(o, o + b.x * axis_len, COL_AXIS_X)
 	_push_line(o, o + b.y * axis_len, COL_AXIS_Y)
 	_push_line(o, o + b.z * axis_len, COL_AXIS_Z)
+
 
 func _queue_fighter_gizmos(f: FighterActor) -> void:
 	if f == null or not is_instance_valid(f):
@@ -207,7 +220,10 @@ func _queue_fighter_gizmos(f: FighterActor) -> void:
 
 	var hurtbox: Area3D = f.get_hurtbox()
 	if hurtbox != null and is_instance_valid(hurtbox):
-		var hb_xf: Transform3D = Transform3D(Basis.IDENTITY, Vector3(hurtbox.global_position.x, hurtbox.global_position.y + 0.88, hurtbox.global_position.z))
+		var hb_xf: Transform3D = Transform3D(
+			Basis.IDENTITY,
+			Vector3(hurtbox.global_position.x, hurtbox.global_position.y + 0.88, hurtbox.global_position.z)
+		)
 		_queue_capsule_approx(hb_xf, 0.44, 1.76, COL_HURTBOX)
 
 	var weapon_hb: Area3D = f.get_weapon_hitbox()
@@ -241,6 +257,7 @@ func _queue_fighter_gizmos(f: FighterActor) -> void:
 		var tip_pos: Vector3 = f.get_weapon_tip_pos()
 		if tip_pos.distance_squared_to(base_pos + Vector3(0.0, 1.1, 0.0)) > 0.01:
 			_push_line(base_pos + Vector3(0.0, 1.1, 0.0), tip_pos, COL_VFX_SEG)
+
 
 func _queue_arena_gizmos(bounds_radius: float, bounds_rect: Vector2, has_fighters: bool) -> void:
 	if has_fighters:

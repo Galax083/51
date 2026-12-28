@@ -34,17 +34,20 @@ const PREFAB_PATHS: Dictionary = {
 static var _material_cache: Dictionary = {}
 static var _prefab_cache: Dictionary = {}
 
+
 static func get_all_material_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for k in MATERIAL_PATHS.keys():
 		ids.append(str(k))
 	return ids
 
+
 static func get_all_prefab_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for k in PREFAB_PATHS.keys():
 		ids.append(str(k))
 	return ids
+
 
 static func get_material(family: String) -> StandardMaterial3D:
 	if _material_cache.has(family):
@@ -61,6 +64,7 @@ static func get_material(family: String) -> StandardMaterial3D:
 		_material_cache[family] = mat
 	return mat
 
+
 static func get_prefab_scene(prefab_id: String) -> PackedScene:
 	if _prefab_cache.has(prefab_id):
 		return _prefab_cache[prefab_id] as PackedScene
@@ -75,6 +79,7 @@ static func get_prefab_scene(prefab_id: String) -> PackedScene:
 	if ps != null:
 		_prefab_cache[prefab_id] = ps
 	return ps
+
 
 static func instantiate_prefab(prefab_id: String, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
 	var ps := get_prefab_scene(prefab_id)

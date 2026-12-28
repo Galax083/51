@@ -36,6 +36,7 @@ extends Resource
 @export var vs_bust_texture: Texture2D = null
 @export var form_portraits: Dictionary = {}
 
+
 func get_portrait_for_form(form_id: String = "") -> Texture2D:
 	if not form_id.is_empty() and form_portraits.has(form_id):
 		var entry: Variant = form_portraits[form_id]
@@ -47,6 +48,7 @@ func get_portrait_for_form(form_id: String = "") -> Texture2D:
 				return load(p) as Texture2D
 	return portrait_texture
 
+
 func get_card_for_form(form_id: String = "") -> Texture2D:
 	if not form_id.is_empty() and form_portraits.has(form_id):
 		var form_tex: Texture2D = get_portrait_for_form(form_id)
@@ -56,17 +58,20 @@ func get_card_for_form(form_id: String = "") -> Texture2D:
 		return card_texture
 	return portrait_texture
 
+
 func get_move_by_slot(slot: int) -> MoveData:
 	for mv in moves:
 		if mv != null and mv.slot_index == slot:
 			return mv
 	return null
 
+
 func get_move_by_id(mid: String) -> MoveData:
 	for mv in moves:
 		if mv != null and mv.move_id == mid:
 			return mv
 	return null
+
 
 func get_effective_modifier(extra_mods: Array[StatModifier] = []) -> StatModifier:
 	var all_mods: Array[StatModifier] = []

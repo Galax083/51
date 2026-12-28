@@ -1,11 +1,11 @@
 import json
 import struct
+import sys
 import tempfile
 import unittest
 import zipfile
 import zlib
 from pathlib import Path
-import sys
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -46,10 +46,7 @@ def _fighter_meta(asset_id: str, visual_approved: bool = True, source_pipeline: 
         "min_y": 0,
         "skin_count": 1,
         "single_skinned_mesh": True,
-        "sockets": [
-            {"name": s, "parent": "Root", "world_position": [0.0, 1.0, 0.0]}
-            for s in isb.REQUIRED_3D_SOCKETS
-        ],
+        "sockets": [{"name": s, "parent": "Root", "world_position": [0.0, 1.0, 0.0]} for s in isb.REQUIRED_3D_SOCKETS],
         "visual_approved": visual_approved,
     }
     if source_pipeline is not None:

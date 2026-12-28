@@ -77,21 +77,36 @@ var heavy_charge_triggered: bool = false
 
 var effective_modifier: StatModifier = StatModifier.new()
 
+
 static func state_to_string(s: State) -> String:
 	match s:
-		State.IDLE_MOVE: return "Idle/Move"
-		State.DASH: return "Dash"
-		State.ATTACKING: return "Attacking"
-		State.BLOCKING: return "Blocking"
-		State.GUARD_BROKEN: return "GuardBroken"
-		State.HITSTUN: return "Hitstun"
-		State.AIRBORNE_JUGGLED: return "Airborne/Juggled"
-		State.GRABBED: return "Grabbed"
-		State.GROUNDED_WAKEUP: return "Grounded/Wakeup"
-		State.SUBSTITUTION: return "Substitution"
-		State.KO: return "KO"
-		State.VICTORY: return "Victory"
-		_: return "Idle/Move"
+		State.IDLE_MOVE:
+			return "Idle/Move"
+		State.DASH:
+			return "Dash"
+		State.ATTACKING:
+			return "Attacking"
+		State.BLOCKING:
+			return "Blocking"
+		State.GUARD_BROKEN:
+			return "GuardBroken"
+		State.HITSTUN:
+			return "Hitstun"
+		State.AIRBORNE_JUGGLED:
+			return "Airborne/Juggled"
+		State.GRABBED:
+			return "Grabbed"
+		State.GROUNDED_WAKEUP:
+			return "Grounded/Wakeup"
+		State.SUBSTITUTION:
+			return "Substitution"
+		State.KO:
+			return "KO"
+		State.VICTORY:
+			return "Victory"
+		_:
+			return "Idle/Move"
+
 
 func configure(fd: FighterData, extra_mods: Array[StatModifier] = []) -> void:
 	if fd != null:
@@ -108,6 +123,7 @@ func configure(fd: FighterData, extra_mods: Array[StatModifier] = []) -> void:
 		max_fp = MAX_FP
 		final_bar_enabled = false
 		effective_modifier = StatModifier.compose(extra_mods)
+
 
 func reset_round() -> void:
 	state = State.IDLE_MOVE
@@ -142,6 +158,7 @@ func reset_round() -> void:
 	heavy_hold_time = 0.0
 	heavy_charge_triggered = false
 
+
 func add_sp(amount: float) -> float:
 	if amount <= 0.0:
 		return 0.0
@@ -150,11 +167,13 @@ func add_sp(amount: float) -> float:
 	sp = clampf(sp + gain, 0.0, max_sp)
 	return sp - prev
 
+
 func spend_sp(cost: float) -> bool:
 	if sp < cost:
 		return false
 	sp = maxf(0.0, sp - cost)
 	return true
+
 
 func add_jp(amount: float) -> float:
 	if amount <= 0.0:
@@ -164,11 +183,13 @@ func add_jp(amount: float) -> float:
 	jp = clampf(jp + gain, 0.0, max_jp)
 	return jp - prev
 
+
 func spend_jp(cost: float) -> bool:
 	if jp < cost:
 		return false
 	jp = maxf(0.0, jp - cost)
 	return true
+
 
 func add_fp(amount: float) -> float:
 	if not final_bar_enabled or amount <= 0.0:
@@ -177,19 +198,24 @@ func add_fp(amount: float) -> float:
 	fp = clampf(fp + amount, 0.0, max_fp)
 	return fp - prev
 
+
 func can_use_final_bar() -> bool:
 	return final_bar_enabled and fp >= max_fp
+
 
 func get_sub_cooldown(base_cd: float) -> float:
 	return maxf(0.5, base_cd * effective_modifier.sub_cooldown_mult)
 
+
 func get_dash_cooldown(base_cd: float) -> float:
 	return maxf(0.15, base_cd * effective_modifier.dash_cooldown_mult)
+
 
 func queue_input(action: String, rel_dir: String = "neutral") -> void:
 	buffered_action = action
 	buffer_dir = rel_dir
 	buffer_timer = INPUT_BUFFER_WINDOW
+
 
 func tick_buffer(delta: float) -> void:
 	if buffer_timer > 0.0:
@@ -197,6 +223,7 @@ func tick_buffer(delta: float) -> void:
 		if buffer_timer <= 0.0:
 			buffered_action = ""
 			buffer_dir = "neutral"
+
 
 func consume_buffered_input() -> Dictionary:
 	if buffered_action.is_empty() or buffer_timer <= 0.0:
@@ -207,14 +234,18 @@ func consume_buffered_input() -> Dictionary:
 	buffer_timer = 0.0
 	return res
 
+
 func get_damage_scaling(hits_in_combo: int) -> float:
 	return maxf(0.30, 1.0 - float(maxi(0, hits_in_combo)) * 0.10)
+
 
 func get_gravity_scaling(juggle_count: int) -> float:
 	return minf(2.60, 1.0 + float(maxi(0, juggle_count)) * 0.22)
 
+
 func get_launch_scaling(juggle_count: int) -> float:
 	return maxf(0.35, 1.0 - float(maxi(0, juggle_count)) * 0.16)
+
 
 static func resolve_clash_or_trade(a: FighterSimulation, b: FighterSimulation) -> String:
 	if a == null or b == null:
@@ -227,11 +258,12 @@ static func resolve_clash_or_trade(a: FighterSimulation, b: FighterSimulation) -
 		return ""
 	var ka := a.active_move.kind
 	var kb := b.active_move.kind
-	var melee_a := (ka == "melee" or ka == "dash")
-	var melee_b := (kb == "melee" or kb == "dash")
+	var melee_a := ka == "melee" or ka == "dash"
+	var melee_b := kb == "melee" or kb == "dash"
 	if melee_a and melee_b and absf(a.active_move.damage - b.active_move.damage) <= 35.0:
 		return "clash"
 	return "trade"
+
 
 func to_snapshot() -> Dictionary:
 	return {
@@ -259,6 +291,7 @@ func to_snapshot() -> Dictionary:
 		"combo_hits_dealt": combo_hits_dealt,
 		"combo_seq": combo_seq.duplicate(),
 	}
+
 
 func apply_snapshot(snap: Dictionary, fd: FighterData = null) -> void:
 	state = int(snap.get("state", int(State.IDLE_MOVE))) as State

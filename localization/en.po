@@ -2456,6 +2456,11 @@ msgid "Ruggito Kyokushin"
 msgstr "Kyokushin Roar"
 
 #: scripts/title/TitleScreen.gd
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS"
+msgstr "Extended Banner & Toast Duration (2x)"
+
+#: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_HIGH_CONTRAST"
 msgstr "High Contrast Mode (WCAG AAA — opaque surfaces, zero blur, crisp borders)"
 

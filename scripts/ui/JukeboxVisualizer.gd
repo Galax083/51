@@ -15,7 +15,9 @@ var _peaks: PackedFloat32Array = PackedFloat32Array()
 var _is_active: bool = false
 var _is_muted: bool = false
 
-class _SpectrumCanvas extends Control:
+
+class _SpectrumCanvas:
+	extends Control
 	var bars: PackedFloat32Array = PackedFloat32Array()
 	var peaks: PackedFloat32Array = PackedFloat32Array()
 	var is_active: bool = false
@@ -77,6 +79,7 @@ class _SpectrumCanvas extends Control:
 		var rim := UiThemeFactory.COL_HC_BORDER if hc else Color(0.36, 0.90, 0.36, 0.42)
 		draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2(1.0, 1.0)), rim, false, 1.5 if hc else 1.0)
 
+
 func _init() -> void:
 	name = "JukeboxTerminalBanner"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -84,6 +87,7 @@ func _init() -> void:
 	_bars.resize(BAR_COUNT)
 	_peaks.resize(BAR_COUNT)
 	_build_ui()
+
 
 func _ready() -> void:
 	if has_node("/root/AudioManager"):
@@ -93,12 +97,14 @@ func _ready() -> void:
 			AudioManager.music_mute_changed.connect(_on_music_mute_changed)
 	refresh_telemetry()
 
+
 func _exit_tree() -> void:
 	if has_node("/root/AudioManager"):
 		if AudioManager.music_track_changed.is_connected(_on_music_track_changed):
 			AudioManager.music_track_changed.disconnect(_on_music_track_changed)
 		if AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
 			AudioManager.music_mute_changed.disconnect(_on_music_mute_changed)
+
 
 func _build_ui() -> void:
 	var vb := VBoxContainer.new()
@@ -136,15 +142,18 @@ func _build_ui() -> void:
 	UiThemeFactory.apply_caption(_telemetry_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	vb.add_child(_telemetry_lbl)
 
+
 func _on_music_track_changed(_track_id: String, _is_playing: bool) -> void:
 	if not is_inside_tree():
 		return
 	refresh_telemetry()
 
+
 func _on_music_mute_changed(_muted: bool) -> void:
 	if not is_inside_tree():
 		return
 	refresh_telemetry()
+
 
 func refresh_telemetry() -> void:
 	var has_am: bool = is_inside_tree() and has_node("/root/AudioManager")
@@ -162,7 +171,9 @@ func refresh_telemetry() -> void:
 
 	if _track_lbl != null:
 		_track_lbl.text = "AUDIO TERMINAL // %s" % (track_title if not track_title.is_empty() else "STANDBY")
-		_track_lbl.theme_type_variation = &"AccentLabel" if _is_active else (&"WarnLabel" if _is_muted else &"MutedLabel")
+		_track_lbl.theme_type_variation = (
+			&"AccentLabel" if _is_active else (&"WarnLabel" if _is_muted else &"MutedLabel")
+		)
 
 	if _state_lbl != null:
 		if _is_active:
@@ -178,9 +189,10 @@ func refresh_telemetry() -> void:
 	var ch_str := "STEREO" if ch >= 2 else "MONO"
 	var peak_str := "%.1f dB" % peak_db if (_is_active and peak_db > -79.0) else "-- dB"
 	if _telemetry_lbl != null:
-		_telemetry_lbl.text = "%d Hz  •  %d-BIT %s  •  DUR %.2fs  •  POS %.1fs  •  BUS %s  •  PEAK %s" % [
-			sr, bits, ch_str, dur, pos, bus_name, peak_str
-		]
+		_telemetry_lbl.text = (
+			"%d Hz  •  %d-BIT %s  •  DUR %.2fs  •  POS %.1fs  •  BUS %s  •  PEAK %s"
+			% [sr, bits, ch_str, dur, pos, bus_name, peak_str]
+		)
 
 	if _canvas != null:
 		_canvas.is_active = _is_active
@@ -188,11 +200,13 @@ func refresh_telemetry() -> void:
 		_canvas.queue_redraw()
 	set_process(_is_active or _has_residual_energy())
 
+
 func _has_residual_energy() -> bool:
 	for v in _bars:
 		if v > 0.02:
 			return true
 	return false
+
 
 func _process(delta: float) -> void:
 	if not has_node("/root/AudioManager"):
@@ -223,9 +237,10 @@ func _process(delta: float) -> void:
 	var ch_str := "STEREO" if ch >= 2 else "MONO"
 	var peak_str := "%.1f dB" % peak_db if (_is_active and peak_db > -79.0) else "-- dB"
 	if _telemetry_lbl != null:
-		_telemetry_lbl.text = "%d Hz  •  %d-BIT %s  •  DUR %.2fs  •  POS %.1fs  •  BUS %s  •  PEAK %s" % [
-			sr, bits, ch_str, dur, pos, bus_name, peak_str
-		]
+		_telemetry_lbl.text = (
+			"%d Hz  •  %d-BIT %s  •  DUR %.2fs  •  POS %.1fs  •  BUS %s  •  PEAK %s"
+			% [sr, bits, ch_str, dur, pos, bus_name, peak_str]
+		)
 
 	if _canvas != null:
 		_canvas.is_active = _is_active
@@ -236,6 +251,7 @@ func _process(delta: float) -> void:
 
 	if not _is_active and not _has_residual_energy():
 		set_process(false)
+
 
 func refresh_high_contrast() -> void:
 	if _canvas != null:

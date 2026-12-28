@@ -13,6 +13,7 @@ var max_hp: float = 20.0
 var hp: float = 20.0
 var _dead: bool = false
 
+
 func setup(kind: String, pos: Vector3, scale_val: float = 1.0, start_sleeping: bool = false) -> void:
 	prop_kind = kind
 	position = pos
@@ -49,7 +50,7 @@ func setup(kind: String, pos: Vector3, scale_val: float = 1.0, start_sleeping: b
 			col.position = Vector3(0, bm.size.y * 0.5, 0)
 			model = CharacterModelBuilder.instantiate_prop("concrete_ruin", ruin_scale)
 			model.position = Vector3.ZERO
-		_: # crate
+		_:  # crate
 			prop_kind = "crate"
 			mass = 18.0
 			max_hp = 16.0
@@ -65,8 +66,10 @@ func setup(kind: String, pos: Vector3, scale_val: float = 1.0, start_sleeping: b
 	linear_damp = 0.65
 	angular_damp = 0.85
 
+
 func trigger_explode() -> void:
 	_shatter_or_explode()
+
 
 func take_damage(amount: float, impulse: Vector3 = Vector3.ZERO) -> void:
 	if _dead:
@@ -78,6 +81,7 @@ func take_damage(amount: float, impulse: Vector3 = Vector3.ZERO) -> void:
 	if hp <= 0.0:
 		_shatter_or_explode()
 
+
 func take_impact(impact_speed: float, impulse: Vector3) -> void:
 	if _dead:
 		return
@@ -85,6 +89,7 @@ func take_impact(impact_speed: float, impulse: Vector3) -> void:
 		apply_central_impulse(impulse)
 	if impact_speed >= 8.0:
 		take_damage(impact_speed * 2.1, Vector3.ZERO)
+
 
 func _shatter_or_explode() -> void:
 	if _dead:
@@ -101,10 +106,12 @@ func _shatter_or_explode() -> void:
 			_spawn_wood_chunks(parent, wp, 6 if prop_kind == "crate" else 4)
 	queue_free()
 
+
 func _spawn_wood_chunks(parent: Node, origin: Vector3, count: int) -> void:
 	AudioManager.play_sfx("slam")
 	var col := Color("#8a5d32") if prop_kind == "crate" else Color("#5e646a")
 	VfxFactory.spawn_debris_chunks(parent, origin, col, count, 0.0, 4.5, 0.4)
+
 
 func _spawn_explosion(parent: Node, origin: Vector3) -> void:
 	AudioManager.play_sfx("fatality")
@@ -127,7 +134,9 @@ func _spawn_explosion(parent: Node, origin: Vector3) -> void:
 	var ball := MeshInstance3D.new()
 	ball.mesh = VfxFactory.get_explosion_sphere()
 	ball.position = origin
-	ball.material_override = CharacterModelBuilder.make_pbr_mat(Color("#ff7b1c"), 0.12, 0.0, false, Color("#ff4714"), 7.5)
+	ball.material_override = CharacterModelBuilder.make_pbr_mat(
+		Color("#ff7b1c"), 0.12, 0.0, false, Color("#ff4714"), 7.5
+	)
 	parent.add_child(ball)
 
 	var light := OmniLight3D.new()
@@ -140,7 +149,9 @@ func _spawn_explosion(parent: Node, origin: Vector3) -> void:
 	var ring := MeshInstance3D.new()
 	ring.mesh = VfxFactory.get_explosion_torus()
 	ring.position = Vector3(origin.x, origin.y - 0.3, origin.z)
-	ring.material_override = CharacterModelBuilder.make_pbr_mat(Color("#ffb833"), 0.15, 0.0, false, Color("#ff7b1c"), 5.5)
+	ring.material_override = CharacterModelBuilder.make_pbr_mat(
+		Color("#ffb833"), 0.15, 0.0, false, Color("#ff7b1c"), 5.5
+	)
 	parent.add_child(ring)
 
 	var tw_ball: Tween = ball.create_tween()

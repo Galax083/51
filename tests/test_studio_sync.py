@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools import studio_sync
+from tools import studio_sync  # noqa: E402
 
 
 class TestRepoDirValidation(unittest.TestCase):
@@ -54,10 +54,14 @@ class TestRepoDirValidation(unittest.TestCase):
             root.mkdir()
             for folder in unsafe_folders:
                 with self.subTest(folder=folder):
-                    repo = {"id": "", "folder": folder} if not folder.strip() else {
-                        "id": "SIAG-Visual-Physics-Studio",
-                        "folder": folder,
-                    }
+                    repo = (
+                        {"id": "", "folder": folder}
+                        if not folder.strip()
+                        else {
+                            "id": "SIAG-Visual-Physics-Studio",
+                            "folder": folder,
+                        }
+                    )
                     with self.assertRaises(ValueError):
                         studio_sync._repo_dir(root, repo)
 
@@ -182,9 +186,7 @@ class TestSyncStatusContractsFailClosed(unittest.TestCase):
                     "url": url,
                 }
             ]
-            ok_proc = subprocess.CompletedProcess(
-                args=["git", "clone"], returncode=0, stdout="", stderr=""
-            )
+            ok_proc = subprocess.CompletedProcess(args=["git", "clone"], returncode=0, stdout="", stderr="")
 
             buf = io.StringIO()
             with (
@@ -196,9 +198,7 @@ class TestSyncStatusContractsFailClosed(unittest.TestCase):
             self.assertFalse(has_errors)
             self.assertEqual(results[0]["status"], "CLONED")
             expected_dest = (root / "SIAG-Visual-Physics-Studio").resolve()
-            mock_git.assert_called_once_with(
-                "git", ["clone", "--", url, str(expected_dest)], cwd=root
-            )
+            mock_git.assert_called_once_with("git", ["clone", "--", url, str(expected_dest)], cwd=root)
 
     def test_collect_status_fails_closed_on_invalid_path_and_url(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -254,9 +254,7 @@ class TestSyncStatusContractsFailClosed(unittest.TestCase):
                 mock.patch.object(studio_sync, "run_git") as mock_git,
                 contextlib.redirect_stdout(buf),
             ):
-                results, all_ok = studio_sync.check_contracts(
-                    config, root, repos, git_bin="git"
-                )
+                results, all_ok = studio_sync.check_contracts(config, root, repos, git_bin="git")
 
             self.assertFalse(all_ok)
             mock_git.assert_not_called()
@@ -295,9 +293,7 @@ class TestSyncStatusContractsFailClosed(unittest.TestCase):
             ):
                 rc_sync = studio_sync.main(["--sync", "--root", str(studio_root)])
                 rc_status = studio_sync.main(["--status", "--root", str(studio_root)])
-                rc_contracts = studio_sync.main(
-                    ["--check-contracts", "--root", str(studio_root)]
-                )
+                rc_contracts = studio_sync.main(["--check-contracts", "--root", str(studio_root)])
 
             self.assertEqual(rc_sync, 1)
             self.assertEqual(rc_status, 1)

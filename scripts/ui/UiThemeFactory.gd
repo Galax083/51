@@ -62,10 +62,33 @@ const SPACE_MD: int = 10
 const SPACE_LG: int = 14
 const SPACE_XL: int = 20
 
+const FIGHTER_HEAD_PORTRAIT_PATHS: Dictionary = {
+	"nastysean": "res://assets/ui/portraits/head_nastysean.png",
+	"sansqlv": "res://assets/ui/portraits/head_sansqlv.png",
+	"sansqlv_awakened": "res://assets/ui/portraits/head_sansqlv_awakened.png",
+	"aledez": "res://assets/ui/portraits/head_aledez.png",
+	"manuelito": "res://assets/ui/portraits/head_manuelito.png",
+	"sonny_sawjer": "res://assets/ui/portraits/head_sonny_sawjer.png",
+	"dazz": "res://assets/ui/portraits/head_dazz.png",
+}
+
+const FIGHTER_PORTRAIT_HEAD_REGIONS: Dictionary = {
+	"nastysean": Rect2(110.0, 70.0, 360.0, 360.0),
+	"sansqlv": Rect2(202.0, 120.0, 460.0, 460.0),
+	"sansqlv_awakened": Rect2(212.0, 90.0, 440.0, 440.0),
+	"aledez": Rect2(212.0, 130.0, 440.0, 440.0),
+	"manuelito": Rect2(212.0, 120.0, 440.0, 440.0),
+	"sonny_sawjer": Rect2(212.0, 130.0, 440.0, 440.0),
+	"dazz": Rect2(212.0, 120.0, 440.0, 440.0),
+}
+
 # Singleton caches (Theme + StyleBoxFlat)
 static var _shared_theme: Theme = null
 static var _shared_theme_key: String = ""
 static var _stylebox_cache: Dictionary = {}
+static var _source_texture_cache: Dictionary = {}
+static var _head_portrait_cache: Dictionary = {}
+
 
 static func get_text_scale(max_scale: float = MAX_TEXT_SCALE) -> float:
 	var raw_scale: float = 1.0
@@ -79,9 +102,11 @@ static func get_text_scale(max_scale: float = MAX_TEXT_SCALE) -> float:
 	var upper: float = maxf(1.0, max_scale)
 	return clampf(raw_scale, 1.0, upper)
 
+
 static func scaled_font_size(base_px: int, max_scale: float = MAX_TEXT_SCALE) -> int:
 	var safe_base: int = maxi(MIN_FONT_SIZE, base_px)
 	return maxi(MIN_FONT_SIZE, int(roundf(float(safe_base) * get_text_scale(max_scale))))
+
 
 static func apply_font_size(ctrl: Control, base_px: int, max_scale: float = MAX_TEXT_SCALE) -> void:
 	if ctrl == null:
@@ -92,23 +117,30 @@ static func apply_font_size(ctrl: Control, base_px: int, max_scale: float = MAX_
 	ctrl.set_meta("ui_typo_max_scale", safe_max)
 	ctrl.add_theme_font_size_override("font_size", scaled_font_size(safe_base, safe_max))
 
+
 static func apply_caption(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
 	apply_font_size(ctrl, FONT_CAPTION, max_scale)
+
 
 static func apply_label(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
 	apply_font_size(ctrl, FONT_LABEL, max_scale)
 
+
 static func apply_body(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
 	apply_font_size(ctrl, FONT_BODY, max_scale)
+
 
 static func apply_subheading(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
 	apply_font_size(ctrl, FONT_SUBHEADING, max_scale)
 
+
 static func apply_heading(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
 	apply_font_size(ctrl, FONT_HEADING, max_scale)
 
+
 static func apply_title(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
 	apply_font_size(ctrl, FONT_TITLE, max_scale)
+
 
 static func apply_role(ctrl: Control, role: String, max_scale: float = MAX_TEXT_SCALE) -> void:
 	if ctrl == null:
@@ -132,6 +164,7 @@ static func apply_role(ctrl: Control, role: String, max_scale: float = MAX_TEXT_
 			else:
 				apply_body(ctrl, max_scale)
 
+
 static func refresh_node_typography(root: Node) -> void:
 	if root == null or not is_instance_valid(root):
 		return
@@ -145,6 +178,7 @@ static func refresh_node_typography(root: Node) -> void:
 		for ch: Node in n.get_children():
 			stack.append(ch)
 
+
 static func is_high_contrast() -> bool:
 	var ml := Engine.get_main_loop()
 	if ml is SceneTree:
@@ -152,6 +186,7 @@ static func is_high_contrast() -> bool:
 		if gs != null:
 			return bool(gs.get("high_contrast_enabled"))
 	return false
+
 
 static func refresh_node_high_contrast(root: Node) -> void:
 	if root == null or not is_instance_valid(root):
@@ -186,7 +221,9 @@ static func refresh_node_high_contrast(root: Node) -> void:
 		for ch in n.get_children():
 			stack.append(ch)
 
-class CornerBracketOverlay extends Control:
+
+class CornerBracketOverlay:
+	extends Control
 	## CRT phosphor specular top-edge sheen + subtle bottom lip (preserves class name for compatibility).
 	var bracket_color: Color = Color(1.0, 1.0, 1.0, 0.22)
 	var arm_length: float = 18.0
@@ -207,12 +244,16 @@ class CornerBracketOverlay extends Control:
 		var pad_x := clampf(arm_length, 12.0, minf(24.0, w * 0.2))
 		if w <= pad_x * 2.0 + 4.0:
 			return
-		var rim_tint := Color(1.0, 1.0, 1.0, 0.22).lerp(Color(bracket_color.r, bracket_color.g, bracket_color.b, 0.28), 0.25)
+		var rim_tint := Color(1.0, 1.0, 1.0, 0.22).lerp(
+			Color(bracket_color.r, bracket_color.g, bracket_color.b, 0.28), 0.25
+		)
 		draw_line(Vector2(pad_x, 1.5), Vector2(w - pad_x, 1.5), rim_tint, 1.2, true)
 		if h > 16.0:
 			draw_line(Vector2(pad_x, h - 1.5), Vector2(w - pad_x, h - 1.5), Color(0.0, 0.0, 0.0, 0.26), 1.0, true)
 
-class SegmentedBar extends Control:
+
+class SegmentedBar:
+	extends Control
 	## Smooth rounded capsule progress bar with opaque dark CRT track, >= 3:1 border, and compliant fills.
 	var segments: int = 16
 	var ratio: float = 1.0:
@@ -233,6 +274,8 @@ class SegmentedBar extends Control:
 		set(v):
 			threshold_ratios = v
 			queue_redraw()
+	var _track_sb: StyleBoxFlat = null
+	var _fill_sb: StyleBoxFlat = null
 
 	func _init(seg_count: int = 16, col: Color = Color("#39FF14"), min_sz: Vector2 = Vector2(180, 14)) -> void:
 		segments = maxi(4, seg_count)
@@ -241,9 +284,6 @@ class SegmentedBar extends Control:
 		border_color = Color(0.361, 0.902, 0.361, 0.85)
 		custom_minimum_size = min_sz
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var _track_sb: StyleBoxFlat = null
-	var _fill_sb: StyleBoxFlat = null
 
 	func _ensure_styleboxes() -> void:
 		if _track_sb == null:
@@ -281,7 +321,9 @@ class SegmentedBar extends Control:
 				var sheen_w := maxf(0.0, fill_w - float(frad))
 				if sheen_w > 4.0:
 					var sx := pad + float(frad) * 0.5
-					draw_line(Vector2(sx, pad + 2.0), Vector2(sx + sheen_w, pad + 2.0), Color(1.0, 1.0, 1.0, 0.36), 1.5, true)
+					draw_line(
+						Vector2(sx, pad + 2.0), Vector2(sx + sheen_w, pad + 2.0), Color(1.0, 1.0, 1.0, 0.36), 1.5, true
+					)
 
 		if segments <= 6 and size.x > 30.0:
 			var step_w := (size.x - pad * 2.0) / float(segments)
@@ -296,36 +338,51 @@ class SegmentedBar extends Control:
 				var clamped_tr: float = clampf(tr, 0.02, 0.98)
 				var tx: float = pad + inner_w * clamped_tr
 				var reached: bool = ratio >= clamped_tr
-				var tick_col: Color = Color(1.0, 1.0, 1.0, 0.96) if hc else (Color(0.96, 0.90, 0.39, 0.92) if reached else Color(0.85, 0.77, 0.60, 0.65))
+				var tick_col: Color = (
+					Color(1.0, 1.0, 1.0, 0.96)
+					if hc
+					else (Color(0.96, 0.90, 0.39, 0.92) if reached else Color(0.85, 0.77, 0.60, 0.65))
+				)
 				draw_line(Vector2(tx, 1.0), Vector2(tx, size.y - 1.0), tick_col, 1.8, true)
+
 
 static func _color_key(c: Color) -> String:
 	return c.to_html(true)
+
 
 static func _get_cached_stylebox(key: String) -> StyleBoxFlat:
 	if _stylebox_cache.has(key):
 		return _stylebox_cache[key] as StyleBoxFlat
 	return null
 
+
 static func _store_cached_stylebox(key: String, sb: StyleBoxFlat) -> StyleBoxFlat:
 	_stylebox_cache[key] = sb
 	return sb
+
 
 static func clear_cache() -> void:
 	_stylebox_cache.clear()
 	_shared_theme_key = ""
 
-static func add_corner_brackets(target: Control, color: Color = COL_ACCENT, arm: float = 16.0, thick: float = 1.2) -> CornerBracketOverlay:
+
+static func add_corner_brackets(
+	target: Control, color: Color = COL_ACCENT, arm: float = 16.0, thick: float = 1.2
+) -> CornerBracketOverlay:
 	var ov := CornerBracketOverlay.new(color, arm, thick, 1.0)
 	target.add_child(ov)
 	return ov
+
 
 static func set_text_color(ctrl: Control, color: Color, key: String = "font_color") -> void:
 	if ctrl == null:
 		return
 	ctrl.add_theme_color_override(key, color)
 
-static func style_combo_label(lbl: Label, font_size: int = 32, color: Color = COL_DANGER, max_scale: float = HUD_MAX_TEXT_SCALE) -> void:
+
+static func style_combo_label(
+	lbl: Label, font_size: int = 32, color: Color = COL_DANGER, max_scale: float = HUD_MAX_TEXT_SCALE
+) -> void:
 	apply_font_size(lbl, font_size, max_scale)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.92))
@@ -334,7 +391,10 @@ static func style_combo_label(lbl: Label, font_size: int = 32, color: Color = CO
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
 	lbl.add_theme_constant_override("shadow_offset_y", 4)
 
-static func style_outlined_label(lbl: Label, font_size: int, color: Color, outline: int = 4, max_scale: float = MAX_TEXT_SCALE) -> void:
+
+static func style_outlined_label(
+	lbl: Label, font_size: int, color: Color, outline: int = 4, max_scale: float = MAX_TEXT_SCALE
+) -> void:
 	apply_font_size(lbl, font_size, max_scale)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.88))
@@ -343,11 +403,9 @@ static func style_outlined_label(lbl: Label, font_size: int, color: Color, outli
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
 	lbl.add_theme_constant_override("shadow_offset_y", 2)
 
+
 static func make_dynamic_island_style(
-	accent: Color = COL_ACCENT,
-	radius: int = 22,
-	margin_h: int = 18,
-	margin_v: int = 8
+	accent: Color = COL_ACCENT, radius: int = 22, margin_h: int = 18, margin_v: int = 8
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
 	var key := "island|%s|%s|%d|%d|%d" % [str(hc), _color_key(accent), radius, margin_h, margin_v]
@@ -370,15 +428,14 @@ static func make_dynamic_island_style(
 	sb.anti_aliasing = true
 	return _store_cached_stylebox(key, sb)
 
+
 static func make_capsule_chip_style(
-	fill_col: Color,
-	border_col: Color,
-	radius: int = 16,
-	margin_h: int = 12,
-	margin_v: int = 5
+	fill_col: Color, border_col: Color, radius: int = 16, margin_h: int = 12, margin_v: int = 5
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
-	var key := "chip|%s|%s|%s|%d|%d|%d" % [str(hc), _color_key(fill_col), _color_key(border_col), radius, margin_h, margin_v]
+	var key := (
+		"chip|%s|%s|%s|%d|%d|%d" % [str(hc), _color_key(fill_col), _color_key(border_col), radius, margin_h, margin_v]
+	)
 	var cached := _get_cached_stylebox(key)
 	if cached != null:
 		return cached
@@ -387,7 +444,11 @@ static func make_capsule_chip_style(
 		sb.bg_color = COL_HC_BG
 		sb.border_color = COL_HC_BORDER
 	else:
-		sb.bg_color = Color(fill_col.r, fill_col.g, fill_col.b, maxf(fill_col.a, 0.92)) if fill_col.get_luminance() < 0.25 else fill_col
+		sb.bg_color = (
+			Color(fill_col.r, fill_col.g, fill_col.b, maxf(fill_col.a, 0.92))
+			if fill_col.get_luminance() < 0.25
+			else fill_col
+		)
 		sb.border_color = Color(border_col.r, border_col.g, border_col.b, maxf(border_col.a, 0.78))
 	var bw := 2 if hc else 1
 	sb.set_border_width_all(bw)
@@ -399,11 +460,16 @@ static func make_capsule_chip_style(
 	sb.anti_aliasing = true
 	return _store_cached_stylebox(key, sb)
 
+
 static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelContainer:
 	var hc := is_high_contrast()
 	var p := PanelContainer.new()
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var chip_bg := COL_HC_BG if hc else Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.96).lerp(Color(color.r, color.g, color.b, 0.96), 0.16)
+	var chip_bg := (
+		COL_HC_BG
+		if hc
+		else Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.96).lerp(Color(color.r, color.g, color.b, 0.96), 0.16)
+	)
 	var chip_border := COL_HC_BORDER if hc else Color(color.r, color.g, color.b, 0.90)
 	var sb := make_capsule_chip_style(chip_bg, chip_border, 12, 10, 3)
 	p.add_theme_stylebox_override("panel", sb)
@@ -415,10 +481,17 @@ static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelCo
 	p.add_child(l)
 	return p
 
+
 static func make_dossier_tag(text: String, accent: Color = COL_DOSSIER_MANILA) -> PanelContainer:
 	var hc := is_high_contrast()
 	var p := PanelContainer.new()
-	var chip_bg := COL_HC_BG if hc else Color(COL_DOSSIER_DARK.r, COL_DOSSIER_DARK.g, COL_DOSSIER_DARK.b, 0.96).lerp(Color(accent.r, accent.g, accent.b, 0.96), 0.18)
+	var chip_bg := (
+		COL_HC_BG
+		if hc
+		else Color(COL_DOSSIER_DARK.r, COL_DOSSIER_DARK.g, COL_DOSSIER_DARK.b, 0.96).lerp(
+			Color(accent.r, accent.g, accent.b, 0.96), 0.18
+		)
+	)
 	var chip_border := COL_HC_BORDER if hc else Color(accent.r, accent.g, accent.b, 0.86)
 	var sb := make_capsule_chip_style(chip_bg, chip_border, 10, 11, 3)
 	p.add_theme_stylebox_override("panel", sb)
@@ -430,11 +503,18 @@ static func make_dossier_tag(text: String, accent: Color = COL_DOSSIER_MANILA) -
 	p.add_child(l)
 	return p
 
+
 static func make_dossier_stamp_badge(text: String, accent: Color = COL_DOSSIER_STAMP_RED) -> PanelContainer:
 	var hc := is_high_contrast()
 	var p := PanelContainer.new()
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var bg := COL_HC_BG if hc else Color(COL_DOSSIER_DARK.r, COL_DOSSIER_DARK.g, COL_DOSSIER_DARK.b, 0.96).lerp(Color(accent.r, accent.g, accent.b, 0.96), 0.24)
+	var bg := (
+		COL_HC_BG
+		if hc
+		else Color(COL_DOSSIER_DARK.r, COL_DOSSIER_DARK.g, COL_DOSSIER_DARK.b, 0.96).lerp(
+			Color(accent.r, accent.g, accent.b, 0.96), 0.24
+		)
+	)
 	var border := COL_HC_BORDER if hc else Color(accent.r, accent.g, accent.b, 0.92)
 	var sb := make_capsule_chip_style(bg, border, 8, 12, 4)
 	p.add_theme_stylebox_override("panel", sb)
@@ -442,9 +522,13 @@ static func make_dossier_stamp_badge(text: String, accent: Color = COL_DOSSIER_S
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	apply_caption(l)
-	l.add_theme_color_override("font_color", COL_HC_TEXT if hc else (COL_DOSSIER_PAPER if accent == COL_DOSSIER_STAMP_RED else accent.lightened(0.20)))
+	l.add_theme_color_override(
+		"font_color",
+		COL_HC_TEXT if hc else (COL_DOSSIER_PAPER if accent == COL_DOSSIER_STAMP_RED else accent.lightened(0.20))
+	)
 	p.add_child(l)
 	return p
+
 
 static func make_panel_style(
 	border_color: Color = COL_ACCENT,
@@ -455,7 +539,10 @@ static func make_panel_style(
 	margin_v: int = 12
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
-	var key := "panel|%s|%s|%s|%d|%d|%d|%d" % [str(hc), _color_key(border_color), _color_key(bg_color), border_w, radius, margin_h, margin_v]
+	var key := (
+		"panel|%s|%s|%s|%d|%d|%d|%d"
+		% [str(hc), _color_key(border_color), _color_key(bg_color), border_w, radius, margin_h, margin_v]
+	)
 	var cached := _get_cached_stylebox(key)
 	if cached != null:
 		return cached
@@ -481,24 +568,21 @@ static func make_panel_style(
 	sb.anti_aliasing = true
 	return _store_cached_stylebox(key, sb)
 
+
 static func make_dossier_panel_style(
-	accent: Color = COL_DOSSIER_MANILA,
-	bg_color: Color = COL_DOSSIER_DARK,
-	border_w: int = 1,
-	radius: int = 12
+	accent: Color = COL_DOSSIER_MANILA, bg_color: Color = COL_DOSSIER_DARK, border_w: int = 1, radius: int = 12
 ) -> StyleBoxFlat:
 	return make_panel_style(accent, bg_color, border_w, radius, 14, 10)
 
+
 static func make_button_style(
-	border_color: Color,
-	bg_color: Color,
-	border_w: int = 1,
-	radius: int = 10,
-	margin_h: int = 14,
-	margin_v: int = 8
+	border_color: Color, bg_color: Color, border_w: int = 1, radius: int = 10, margin_h: int = 14, margin_v: int = 8
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
-	var key := "btn|%s|%s|%s|%d|%d|%d|%d" % [str(hc), _color_key(border_color), _color_key(bg_color), border_w, radius, margin_h, margin_v]
+	var key := (
+		"btn|%s|%s|%s|%d|%d|%d|%d"
+		% [str(hc), _color_key(border_color), _color_key(bg_color), border_w, radius, margin_h, margin_v]
+	)
 	var cached := _get_cached_stylebox(key)
 	if cached != null:
 		return cached
@@ -521,6 +605,7 @@ static func make_button_style(
 	sb.anti_aliasing = true
 	return _store_cached_stylebox(key, sb)
 
+
 static func make_focus_style(
 	border_color: Color = COL_FOCUS_RING,
 	bg_color: Color = COL_FOCUS_BG,
@@ -531,7 +616,10 @@ static func make_focus_style(
 	expand: int = 0
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
-	var key := "focus|%s|%s|%s|%d|%d|%d|%d|%d" % [str(hc), _color_key(border_color), _color_key(bg_color), border_w, corner_radius, margin_h, margin_v, expand]
+	var key := (
+		"focus|%s|%s|%s|%d|%d|%d|%d|%d"
+		% [str(hc), _color_key(border_color), _color_key(bg_color), border_w, corner_radius, margin_h, margin_v, expand]
+	)
 	var cached := _get_cached_stylebox(key)
 	if cached != null:
 		return cached
@@ -557,28 +645,6 @@ static func make_focus_style(
 	sb.anti_aliasing = true
 	return _store_cached_stylebox(key, sb)
 
-const FIGHTER_HEAD_PORTRAIT_PATHS: Dictionary = {
-	"nastysean": "res://assets/ui/portraits/head_nastysean.png",
-	"sansqlv": "res://assets/ui/portraits/head_sansqlv.png",
-	"sansqlv_awakened": "res://assets/ui/portraits/head_sansqlv_awakened.png",
-	"aledez": "res://assets/ui/portraits/head_aledez.png",
-	"manuelito": "res://assets/ui/portraits/head_manuelito.png",
-	"sonny_sawjer": "res://assets/ui/portraits/head_sonny_sawjer.png",
-	"dazz": "res://assets/ui/portraits/head_dazz.png",
-}
-
-const FIGHTER_PORTRAIT_HEAD_REGIONS: Dictionary = {
-	"nastysean": Rect2(110.0, 70.0, 360.0, 360.0),
-	"sansqlv": Rect2(202.0, 120.0, 460.0, 460.0),
-	"sansqlv_awakened": Rect2(212.0, 90.0, 440.0, 440.0),
-	"aledez": Rect2(212.0, 130.0, 440.0, 440.0),
-	"manuelito": Rect2(212.0, 120.0, 440.0, 440.0),
-	"sonny_sawjer": Rect2(212.0, 130.0, 440.0, 440.0),
-	"dazz": Rect2(212.0, 120.0, 440.0, 440.0),
-}
-
-static var _source_texture_cache: Dictionary = {}
-static var _head_portrait_cache: Dictionary = {}
 
 static func get_cached_texture(res_path: String) -> Texture2D:
 	if res_path.is_empty():
@@ -592,6 +658,7 @@ static func get_cached_texture(res_path: String) -> Texture2D:
 	var tex: Texture2D = loaded as Texture2D
 	_source_texture_cache[res_path] = tex
 	return tex
+
 
 static func _resolve_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
 	var fd: FighterData = CombatDatabase.get_fighter_data(fighter_id)
@@ -608,11 +675,13 @@ static func _resolve_portrait_texture(fighter_id: String, form_id: String = "") 
 				return fallback_tex as Texture2D
 	return null
 
+
 static func get_fighter_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
 	var key := fighter_id.strip_edges().to_lower()
 	if key.is_empty():
 		return null
 	return _resolve_portrait_texture(key, form_id)
+
 
 static func get_fighter_head_portrait(fighter_id: String, form_id: String = "") -> Texture2D:
 	var key := fighter_id.strip_edges().to_lower()
@@ -661,11 +730,15 @@ static func get_fighter_head_portrait(fighter_id: String, form_id: String = "") 
 	_head_portrait_cache[cache_key] = atlas
 	return atlas
 
+
 static func clear_portrait_cache() -> void:
 	_head_portrait_cache.clear()
 	_source_texture_cache.clear()
 
-static func apply_button_portrait_icon(btn: Button, fighter_id: String, icon_px: int = 32, form_id: String = "") -> bool:
+
+static func apply_button_portrait_icon(
+	btn: Button, fighter_id: String, icon_px: int = 32, form_id: String = ""
+) -> bool:
 	if btn == null:
 		return false
 	var head_tex := get_fighter_head_portrait(fighter_id, form_id)
@@ -679,6 +752,7 @@ static func apply_button_portrait_icon(btn: Button, fighter_id: String, icon_px:
 	btn.add_theme_constant_override("h_separation", 8)
 	return true
 
+
 static func make_dark_glass_panel_style(
 	accent: Color = COL_ACCENT,
 	bg: Color = COL_GLASS_BG,
@@ -688,7 +762,10 @@ static func make_dark_glass_panel_style(
 	margin_v: int = 8
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
-	var key := "glass|%s|%s|%s|%d|%d|%d|%d" % [str(hc), _color_key(accent), _color_key(bg), border_w, radius, margin_h, margin_v]
+	var key := (
+		"glass|%s|%s|%s|%d|%d|%d|%d"
+		% [str(hc), _color_key(accent), _color_key(bg), border_w, radius, margin_h, margin_v]
+	)
 	var cached := _get_cached_stylebox(key)
 	if cached != null:
 		return cached
@@ -714,6 +791,7 @@ static func make_dark_glass_panel_style(
 	sb.anti_aliasing = true
 	return _store_cached_stylebox(key, sb)
 
+
 static func _make_progress_bg_style(hc: bool) -> StyleBoxFlat:
 	var key := "prog_bg|%s" % str(hc)
 	var cached := _get_cached_stylebox(key)
@@ -721,11 +799,14 @@ static func _make_progress_bg_style(hc: bool) -> StyleBoxFlat:
 		return cached
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = COL_HC_BG if hc else COL_BG_SOLID
-	sb.border_color = COL_HC_BORDER if hc else Color(COL_CRT_PHOSPHOR_SOFT.r, COL_CRT_PHOSPHOR_SOFT.g, COL_CRT_PHOSPHOR_SOFT.b, 0.85)
+	sb.border_color = (
+		COL_HC_BORDER if hc else Color(COL_CRT_PHOSPHOR_SOFT.r, COL_CRT_PHOSPHOR_SOFT.g, COL_CRT_PHOSPHOR_SOFT.b, 0.85)
+	)
 	sb.set_border_width_all(2 if hc else 1)
 	sb.set_corner_radius_all(8)
 	sb.anti_aliasing = true
 	return _store_cached_stylebox(key, sb)
+
 
 static func _make_progress_fill_style(hc: bool) -> StyleBoxFlat:
 	var key := "prog_fill|%s" % str(hc)
@@ -733,10 +814,15 @@ static func _make_progress_fill_style(hc: bool) -> StyleBoxFlat:
 	if cached != null:
 		return cached
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_CRT_PHOSPHOR_PRIMARY if hc else Color(COL_CRT_PHOSPHOR_PRIMARY.r, COL_CRT_PHOSPHOR_PRIMARY.g, COL_CRT_PHOSPHOR_PRIMARY.b, 0.96)
+	sb.bg_color = (
+		COL_CRT_PHOSPHOR_PRIMARY
+		if hc
+		else Color(COL_CRT_PHOSPHOR_PRIMARY.r, COL_CRT_PHOSPHOR_PRIMARY.g, COL_CRT_PHOSPHOR_PRIMARY.b, 0.96)
+	)
 	sb.set_corner_radius_all(8)
 	sb.anti_aliasing = true
 	return _store_cached_stylebox(key, sb)
+
 
 static func _populate_theme(theme: Theme, hc: bool, body_font_px: int) -> void:
 	theme.default_font_size = body_font_px
@@ -769,7 +855,12 @@ static func _populate_theme(theme: Theme, hc: bool, body_font_px: int) -> void:
 		panel_sb = make_panel_style(COL_HC_BORDER, COL_HC_BG, 2, 14)
 	else:
 		btn_normal = make_button_style(COL_BORDER_NEUTRAL, Color(0.055, 0.115, 0.082, 0.95), 1, 10)
-		btn_hover = make_button_style(COL_DOSSIER_PAPER, Color(COL_CRT_PHOSPHOR_PRIMARY.r, COL_CRT_PHOSPHOR_PRIMARY.g, COL_CRT_PHOSPHOR_PRIMARY.b, 0.94), 1, 10)
+		btn_hover = make_button_style(
+			COL_DOSSIER_PAPER,
+			Color(COL_CRT_PHOSPHOR_PRIMARY.r, COL_CRT_PHOSPHOR_PRIMARY.g, COL_CRT_PHOSPHOR_PRIMARY.b, 0.94),
+			1,
+			10
+		)
 		btn_focus = make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 10)
 		btn_pressed = make_button_style(COL_DOSSIER_PAPER, COL_CRT_PHOSPHOR_SOFT, 2, 10)
 		btn_disabled = make_button_style(Color(0.32, 0.45, 0.37, 0.72), Color(0.04, 0.07, 0.055, 0.90), 1, 10)
@@ -792,7 +883,9 @@ static func _populate_theme(theme: Theme, hc: bool, body_font_px: int) -> void:
 	theme.set_color("font_hover_color", "Button", COL_TEXT_DARK)
 	theme.set_color("font_focus_color", "Button", text_primary)
 	theme.set_color("font_pressed_color", "Button", COL_TEXT_DARK)
-	theme.set_color("font_disabled_color", "Button", Color(0.76, 0.82, 0.90, 0.92) if hc else Color(0.60, 0.72, 0.64, 0.88))
+	theme.set_color(
+		"font_disabled_color", "Button", Color(0.76, 0.82, 0.90, 0.92) if hc else Color(0.60, 0.72, 0.64, 0.88)
+	)
 
 	theme.set_stylebox("normal", "OptionButton", btn_normal)
 	theme.set_stylebox("hover", "OptionButton", btn_hover)
@@ -827,6 +920,7 @@ static func _populate_theme(theme: Theme, hc: bool, body_font_px: int) -> void:
 	theme.set_stylebox("fill", "ProgressBar", _make_progress_fill_style(hc))
 	theme.set_color("font_color", "ProgressBar", COL_TEXT_DARK)
 
+
 static func get_shared_theme() -> Theme:
 	var hc := is_high_contrast()
 	var body_px := scaled_font_size(FONT_BODY)
@@ -839,6 +933,7 @@ static func get_shared_theme() -> Theme:
 	_shared_theme_key = key
 	return _shared_theme
 
+
 static func refresh_shared_theme() -> Theme:
 	var hc := is_high_contrast()
 	var body_px := scaled_font_size(FONT_BODY)
@@ -850,17 +945,21 @@ static func refresh_shared_theme() -> Theme:
 		_shared_theme_key = key
 	return _shared_theme
 
+
 static func apply_shared_theme(ctrl: Control) -> void:
 	if ctrl == null or not is_instance_valid(ctrl):
 		return
 	ctrl.theme = get_shared_theme()
 
+
 static func create_terminal_theme() -> Theme:
 	return get_shared_theme()
+
 
 # ---------------------------------------------------------------------------
 # Semantic Widget Builders & Container Spacing Helpers
 # ---------------------------------------------------------------------------
+
 
 static func apply_spacing(container: Container, separation: int, v_sep: int = -1) -> void:
 	if container == null:
@@ -872,6 +971,7 @@ static func apply_spacing(container: Container, separation: int, v_sep: int = -1
 		container.add_theme_constant_override("v_separation", separation if v_sep < 0 else v_sep)
 	else:
 		container.add_theme_constant_override("separation", separation)
+
 
 static func apply_margins(margin: MarginContainer, left: int, top: int = -1, right: int = -1, bottom: int = -1) -> void:
 	if margin == null:
@@ -885,15 +985,18 @@ static func apply_margins(margin: MarginContainer, left: int, top: int = -1, rig
 	margin.add_theme_constant_override("margin_right", m_right)
 	margin.add_theme_constant_override("margin_bottom", m_bottom)
 
+
 static func make_vbox(separation: int = SPACE_MD) -> VBoxContainer:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", separation)
 	return vb
 
+
 static func make_hbox(separation: int = SPACE_MD) -> HBoxContainer:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", separation)
 	return hb
+
 
 static func make_grid(columns: int = 2, h_sep: int = SPACE_MD, v_sep: int = -1) -> GridContainer:
 	var g := GridContainer.new()
@@ -902,22 +1005,22 @@ static func make_grid(columns: int = 2, h_sep: int = SPACE_MD, v_sep: int = -1) 
 	g.add_theme_constant_override("v_separation", h_sep if v_sep < 0 else v_sep)
 	return g
 
+
 static func make_hflow(h_sep: int = SPACE_SM, v_sep: int = -1) -> HFlowContainer:
 	var f := HFlowContainer.new()
 	f.add_theme_constant_override("h_separation", h_sep)
 	f.add_theme_constant_override("v_separation", h_sep if v_sep < 0 else v_sep)
 	return f
 
+
 static func make_margin(left: int = 12, top: int = -1, right: int = -1, bottom: int = -1) -> MarginContainer:
 	var m := MarginContainer.new()
 	apply_margins(m, left, top, right, bottom)
 	return m
 
+
 static func style_label(
-	lbl: Label,
-	role: String = "body",
-	color: Color = COL_TEXT,
-	max_scale: float = MAX_TEXT_SCALE
+	lbl: Label, role: String = "body", color: Color = COL_TEXT, max_scale: float = MAX_TEXT_SCALE
 ) -> Label:
 	if lbl == null:
 		return null
@@ -925,6 +1028,7 @@ static func style_label(
 		apply_role(lbl, role, max_scale)
 	lbl.add_theme_color_override("font_color", color)
 	return lbl
+
 
 static func make_label(
 	text: String = "",
@@ -940,10 +1044,12 @@ static func make_label(
 	style_label(lbl, role, color, max_scale)
 	return lbl
 
+
 static func apply_panel_style(panel: PanelContainer, sb: StyleBox) -> void:
 	if panel == null or sb == null:
 		return
 	panel.add_theme_stylebox_override("panel", sb)
+
 
 static func style_panel(
 	panel: PanelContainer,
@@ -969,7 +1075,13 @@ static func style_panel(
 			var fill := COL_DOSSIER_PAPER if bg.a <= 0.0 else bg
 			sb = make_dossier_panel_style(accent, fill, border_w)
 		"dossier_stamp":
-			var fill := Color(COL_DOSSIER_DARK.r, COL_DOSSIER_DARK.g, COL_DOSSIER_DARK.b, 0.96).lerp(Color(COL_DOSSIER_STAMP_RED.r, COL_DOSSIER_STAMP_RED.g, COL_DOSSIER_STAMP_RED.b, 0.96), 0.18) if bg.a <= 0.0 else bg
+			var fill := (
+				Color(COL_DOSSIER_DARK.r, COL_DOSSIER_DARK.g, COL_DOSSIER_DARK.b, 0.96).lerp(
+					Color(COL_DOSSIER_STAMP_RED.r, COL_DOSSIER_STAMP_RED.g, COL_DOSSIER_STAMP_RED.b, 0.96), 0.18
+				)
+				if bg.a <= 0.0
+				else bg
+			)
 			sb = make_dossier_panel_style(COL_DOSSIER_STAMP_RED if accent == COL_ACCENT else accent, fill, border_w)
 		"chip":
 			var fill := COL_GLASS_BG if bg.a <= 0.0 else bg
@@ -982,14 +1094,13 @@ static func style_panel(
 	panel.add_theme_stylebox_override("panel", sb)
 	return panel
 
+
 static func make_panel(
-	variant: String = "glass",
-	accent: Color = COL_ACCENT,
-	bg: Color = Color(0.0, 0.0, 0.0, 0.0),
-	border_w: int = 1
+	variant: String = "glass", accent: Color = COL_ACCENT, bg: Color = Color(0.0, 0.0, 0.0, 0.0), border_w: int = 1
 ) -> PanelContainer:
 	var panel := PanelContainer.new()
 	return style_panel(panel, variant, accent, bg, border_w)
+
 
 static func make_styled_panel(sb: StyleBox) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -997,12 +1108,12 @@ static func make_styled_panel(sb: StyleBox) -> PanelContainer:
 		panel.add_theme_stylebox_override("panel", sb)
 	return panel
 
+
 static func make_dossier_panel(
-	accent: Color = COL_DOSSIER_MANILA,
-	variant: String = "dossier",
-	border_w: int = 1
+	accent: Color = COL_DOSSIER_MANILA, variant: String = "dossier", border_w: int = 1
 ) -> PanelContainer:
 	return make_panel(variant, accent, Color(0.0, 0.0, 0.0, 0.0), border_w)
+
 
 static func apply_button_states(
 	btn: Button,
@@ -1024,6 +1135,7 @@ static func apply_button_states(
 		btn.add_theme_stylebox_override("pressed", pressed_sb)
 	if disabled_sb != null:
 		btn.add_theme_stylebox_override("disabled", disabled_sb)
+
 
 static func style_button(
 	btn: Button,
@@ -1056,7 +1168,11 @@ static func style_button(
 			var bw := 1 if border_w <= 0 else border_w
 			btn.add_theme_stylebox_override("normal", make_button_style(col, bg, bw))
 		"ghost":
-			var col := Color(COL_DOSSIER_PAPER.r, COL_DOSSIER_PAPER.g, COL_DOSSIER_PAPER.b, 0.24) if accent.a <= 0.0 else accent
+			var col := (
+				Color(COL_DOSSIER_PAPER.r, COL_DOSSIER_PAPER.g, COL_DOSSIER_PAPER.b, 0.24)
+				if accent.a <= 0.0
+				else accent
+			)
 			var bg := COL_GLASS_BG if bg_override.a <= 0.0 else bg_override
 			var bw := 1 if border_w <= 0 else border_w
 			btn.add_theme_stylebox_override("normal", make_button_style(col, bg, bw))
@@ -1073,12 +1189,9 @@ static func style_button(
 				btn.add_theme_stylebox_override("normal", make_button_style(col, bg, bw))
 	return btn
 
+
 static func style_button_colors(
-	btn: Button,
-	border_col: Color,
-	bg_col: Color,
-	text_col: Color = Color(-1, -1, -1, -1),
-	border_w: int = 1
+	btn: Button, border_col: Color, bg_col: Color, text_col: Color = Color(-1, -1, -1, -1), border_w: int = 1
 ) -> Button:
 	if btn == null:
 		return null
@@ -1087,28 +1200,38 @@ static func style_button_colors(
 		btn.add_theme_color_override("font_color", text_col)
 	return btn
 
+
 static func style_tab_button(
-	btn: Button,
-	active: bool,
-	accent: Color = COL_ACCENT,
-	inactive_text_col: Color = COL_DOSSIER
+	btn: Button, active: bool, accent: Color = COL_ACCENT, inactive_text_col: Color = COL_DOSSIER
 ) -> Button:
 	if btn == null:
 		return null
 	if active:
-		var active_bg := Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.94).lerp(Color(accent.r, accent.g, accent.b, 0.94), 0.24)
-		var hover_bg := Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.96).lerp(Color(accent.r, accent.g, accent.b, 0.96), 0.34)
+		var active_bg := Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.94).lerp(
+			Color(accent.r, accent.g, accent.b, 0.94), 0.24
+		)
+		var hover_bg := Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.96).lerp(
+			Color(accent.r, accent.g, accent.b, 0.96), 0.34
+		)
 		btn.add_theme_stylebox_override("normal", make_button_style(accent, active_bg, 2))
 		btn.add_theme_stylebox_override("hover", make_button_style(accent.lightened(0.15), hover_bg, 2))
 		btn.add_theme_stylebox_override("focus", make_focus_style(COL_FOCUS_RING, active_bg, 2, 10))
 		btn.add_theme_color_override("font_color", COL_TEXT)
 	else:
-		var hover_bg := Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.92).lerp(Color(accent.r, accent.g, accent.b, 0.92), 0.14)
-		btn.add_theme_stylebox_override("normal", make_button_style(Color(COL_DOSSIER_PAPER.r, COL_DOSSIER_PAPER.g, COL_DOSSIER_PAPER.b, 0.22), COL_GLASS_BG, 1))
+		var hover_bg := Color(COL_CRT_BG.r, COL_CRT_BG.g, COL_CRT_BG.b, 0.92).lerp(
+			Color(accent.r, accent.g, accent.b, 0.92), 0.14
+		)
+		btn.add_theme_stylebox_override(
+			"normal",
+			make_button_style(
+				Color(COL_DOSSIER_PAPER.r, COL_DOSSIER_PAPER.g, COL_DOSSIER_PAPER.b, 0.22), COL_GLASS_BG, 1
+			)
+		)
 		btn.add_theme_stylebox_override("hover", make_button_style(accent, hover_bg, 1))
 		btn.add_theme_stylebox_override("focus", make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 10))
 		btn.add_theme_color_override("font_color", inactive_text_col)
 	return btn
+
 
 static func make_button(
 	text: String = "",
@@ -1122,11 +1245,9 @@ static func make_button(
 		btn.custom_minimum_size = min_size
 	return style_button(btn, variant, accent)
 
+
 static func make_progress_bar(
-	min_val: float = 0.0,
-	max_val: float = 100.0,
-	initial_val: float = 0.0,
-	min_size: Vector2 = Vector2(200, 20)
+	min_val: float = 0.0, max_val: float = 100.0, initial_val: float = 0.0, min_size: Vector2 = Vector2(200, 20)
 ) -> ProgressBar:
 	var pb := ProgressBar.new()
 	pb.min_value = min_val
@@ -1136,7 +1257,10 @@ static func make_progress_bar(
 		pb.custom_minimum_size = min_size
 	return pb
 
-static func attach_glass_blur_backdrop(target: Control, tint: Color = Color(0.035294, 0.078431, 0.054902, 0.94), blur_lod: float = 2.4) -> ColorRect:
+
+static func attach_glass_blur_backdrop(
+	target: Control, tint: Color = Color(0.035294, 0.078431, 0.054902, 0.94), blur_lod: float = 2.4
+) -> ColorRect:
 	var shader_path := "res://shaders/dark_glass_blur.gdshader"
 	if not ResourceLoader.exists(shader_path):
 		return null
@@ -1169,7 +1293,10 @@ static func attach_glass_blur_backdrop(target: Control, tint: Color = Color(0.03
 	target.move_child(rect, 0)
 	return rect
 
-static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54), form_id: String = "") -> PanelContainer:
+
+static func make_portrait_badge(
+	fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54), form_id: String = ""
+) -> PanelContainer:
 	var hc := is_high_contrast()
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = sz
