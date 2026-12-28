@@ -35,7 +35,6 @@ func _init() -> void:
 
 func setup(p2_is_local: bool) -> void:
 	_p2_is_local = p2_is_local
-	theme = UiThemeFactory.create_terminal_theme()
 	_build_ui()
 
 func _make_pill(text: String, color: Color) -> PanelContainer:
@@ -71,10 +70,7 @@ func _build_ui() -> void:
 	panel.name = "MovelistCardPanel"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel",
-		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2)
-	)
+	panel.theme_type_variation = &"DarkGlassPanel"
 	margin.add_child(panel)
 
 	var root_vb := VBoxContainer.new()
@@ -91,8 +87,8 @@ func _build_ui() -> void:
 	var title_lbl := Label.new()
 	title_lbl.name = "MovelistTitleLabel"
 	title_lbl.text = "LISTA MOSSE ARENA"
+	title_lbl.theme_type_variation = &"HeadingLabel"
 	UiThemeFactory.apply_heading(title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	header_row.add_child(title_lbl)
 
 	var pause_pill := _make_pill("COMBATTIMENTO IN PAUSA", UiThemeFactory.COL_WARN)
@@ -144,8 +140,8 @@ func _build_ui() -> void:
 	summary_label.name = "MovelistSummaryLabel"
 	summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary_label.theme_type_variation = &"DossierLabel"
 	UiThemeFactory.apply_label(summary_label, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	summary_label.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vb.add_child(summary_label)
 
 	# --- SCROLLABLE CARDS AREA ---
@@ -169,8 +165,8 @@ func _build_ui() -> void:
 	_footer_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_footer_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_footer_lbl.theme_type_variation = &"MutedLabel"
 	UiThemeFactory.apply_caption(_footer_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_footer_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	root_vb.add_child(_footer_lbl)
 
 func set_frame_data_visible(enabled: bool) -> void:
@@ -316,8 +312,8 @@ func _add_category_section(
 	sub_lbl.text = subtitle
 	sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub_lbl.theme_type_variation = &"MutedLabel"
 	UiThemeFactory.apply_caption(sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	hdr_row.add_child(sub_lbl)
 
 	for mv: MoveData in moves:
@@ -355,7 +351,6 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_lbl.text = "%02d. %s" % [mv.slot_index, mv.move_name]
 	UiThemeFactory.apply_body(name_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	name_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	top_row.add_child(name_lbl)
 
 	if not mv.input_notation.is_empty():
@@ -420,8 +415,8 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_lbl.text = mv.description
+		desc_lbl.theme_type_variation = &"DossierLabel"
 		UiThemeFactory.apply_caption(desc_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		desc_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 		vb.add_child(desc_lbl)
 
 	# Row 4: Optional Frame Data (S / A / R)
@@ -435,8 +430,8 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 		mv.hit_stun_frames,
 		mv.block_stun_frames,
 	]
+	fd_lbl.theme_type_variation = &"MutedLabel"
 	UiThemeFactory.apply_caption(fd_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	fd_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	fd_lbl.visible = _show_frame_data
 	vb.add_child(fd_lbl)
 	_frame_data_labels.append(fd_lbl)

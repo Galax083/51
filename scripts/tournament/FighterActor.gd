@@ -12,6 +12,7 @@ signal hp_changed(hp: float, max_hp: float)
 signal sp_changed(sp: float, max_sp: float)
 signal jp_changed(jp: float, max_jp: float)
 signal fp_changed(fp: float, max_fp: float)
+signal guard_changed(guard: float, max_guard: float)
 signal sub_cd_changed(ratio: float)
 signal combat_state_changed(state_name: String)
 signal guard_broken(victim: FighterActor)
@@ -36,6 +37,8 @@ const MAX_HP := 1000.0
 const MAX_SP := 100.0
 const MAX_JP := 100.0
 const MAX_FP := 100.0
+const MAX_GUARD := 100.0
+const GUARD_PASSIVE_REGEN_PER_SEC := 14.0
 const COMBO_WINDOW := 0.92
 const SUB_COOLDOWN := 4.0
 const SUB_INVULN_TIME := 0.40
@@ -75,6 +78,9 @@ var active_statuses: Dictionary = {}
 var _rig_mount: Node3D
 var _grab_socket: Node3D
 var _rig: Node3D
+var _built_fighter_id: String = ""
+var _built_form_id: String = ""
+var _rig_dirty: bool = false
 var _hurtbox: Area3D
 var _weapon_hitbox: Area3D
 var weapon_actor: WeaponActor = null
@@ -85,6 +91,8 @@ var _weapon_prev_attack_active: bool = false
 var _weapon_prev_attacking_state: bool = false
 var _pickup_e_was_down: bool = false
 const WEAPON_ACTOR_SCENE_PATH: String = "res://scenes/weapons/WeaponActor.tscn"
+static var _weapon_actor_scene: PackedScene = null
+static var _weapon_actor_scene_loaded: bool = false
 const STANDARD_SOCKET_NAMES: Array[String] = [
 	"Socket_Hand_R",
 	"Socket_Hand_L",
@@ -241,6 +249,13 @@ func setup(f_id: String, initial_form_id: String, ai_controlled: bool, arena_bou
 	_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
 	_refresh_moveset()
 	_custom_weapon_override_id = ""
+	_get_weapon_actor_scene()
+	for form_entry: Dictionary in _forms_list:
+		var fid: String = str(form_entry.get("id", ""))
+		CharacterModelBuilder.prewarm_character(fighter_id, fid)
+		var form_w_id: String = WeaponActor.get_default_weapon_for_fighter(fighter_id, fid)
+		if not form_w_id.is_empty():
+			WeaponActor.prewarm_weapon(form_w_id)
 	_rebuild_rig()
 	_setup_default_weapon()
 	sim.reset_round()
@@ -333,6 +348,9 @@ func _rebuild_rig() -> void:
 	_weapon_hitbox = null
 	_rig = CharacterModelBuilder.build_character(fighter_id, active_form_id)
 	_rig_mount.add_child(_rig)
+	_built_fighter_id = fighter_id
+	_built_form_id = active_form_id
+	_rig_dirty = false
 	_weapon_hitbox = CharacterModelBuilder.attach_weapon_hitbox(_rig, is_ai)
 	_ensure_standard_sockets()
 	if saved_weapon != null and is_instance_valid(saved_weapon):
@@ -340,6 +358,28 @@ func _rebuild_rig() -> void:
 		var sock_node: Node3D = _resolve_socket_node(target_sock_name)
 		if sock_node != null:
 			saved_weapon.attach_to_socket(sock_node, target_sock_name)
+	_refresh_debug_boxes()
+
+func _can_reuse_rig() -> bool:
+	return (
+		_rig != null
+		and is_instance_valid(_rig)
+		and not _rig.is_queued_for_deletion()
+		and _rig.get_parent() == _rig_mount
+		and not _rig_dirty
+		and _built_fighter_id == fighter_id
+		and _built_form_id == active_form_id
+	)
+
+func _reset_rig_in_place() -> void:
+	if _rig == null or not is_instance_valid(_rig):
+		return
+	_rig.transform = Transform3D.IDENTITY
+	_rig.visible = true
+	CharacterModelBuilder.set_hit_flash(_rig, 0.0)
+	CharacterModelBuilder.animate_rig(_rig, "idle", 0.0, idle_style, 0.0, 1.0)
+	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
+		_weapon_hitbox.monitoring = false
 	_refresh_debug_boxes()
 
 func _resolve_socket_node(sock_name: String) -> Node3D:
@@ -410,6 +450,13 @@ func _free_weapon_actor() -> void:
 	_weapon_prev_attack_active = false
 	_weapon_prev_attacking_state = false
 
+static func _get_weapon_actor_scene() -> PackedScene:
+	if not _weapon_actor_scene_loaded:
+		_weapon_actor_scene_loaded = true
+		if ResourceLoader.exists(WEAPON_ACTOR_SCENE_PATH):
+			_weapon_actor_scene = load(WEAPON_ACTOR_SCENE_PATH) as PackedScene
+	return _weapon_actor_scene
+
 func equip_weapon(w_id: String) -> WeaponActor:
 	if w_id.is_empty():
 		_custom_weapon_override_id = ""
@@ -420,14 +467,13 @@ func equip_weapon(w_id: String) -> WeaponActor:
 	if _standard_sockets.is_empty():
 		_ensure_standard_sockets()
 	var inst: WeaponActor = null
-	if ResourceLoader.exists(WEAPON_ACTOR_SCENE_PATH):
-		var packed: PackedScene = load(WEAPON_ACTOR_SCENE_PATH) as PackedScene
-		if packed != null:
-			var node: Node = packed.instantiate()
-			if node is WeaponActor:
-				inst = node as WeaponActor
-			elif node != null:
-				node.queue_free()
+	var packed: PackedScene = _get_weapon_actor_scene()
+	if packed != null:
+		var node: Node = packed.instantiate()
+		if node is WeaponActor:
+			inst = node as WeaponActor
+		elif node != null:
+			node.queue_free()
 	if inst == null:
 		inst = WeaponActor.new()
 	inst.setup(w_id, self, bounds_radius, bounds_rect)
@@ -672,7 +718,10 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_active_move = {}
 	_hit_flash = 0.0
 	active_statuses.clear()
-	_rebuild_rig()
+	if _can_reuse_rig():
+		_reset_rig_in_place()
+	else:
+		_rebuild_rig()
 	if weapon_actor != null and is_instance_valid(weapon_actor) and not weapon_actor.is_equipped():
 		try_pickup_weapon(true)
 	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
@@ -693,6 +742,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	sp_changed.emit(sim.sp, sim.max_sp)
 	jp_changed.emit(sim.jp, sim.max_jp)
 	fp_changed.emit(sim.fp, sim.max_fp)
+	guard_changed.emit(sim.guard_meter, MAX_GUARD)
 	sub_cd_changed.emit(1.0)
 	combo_sequence_changed.emit("")
 	statuses_changed.emit(get_active_status_list())
@@ -735,11 +785,18 @@ func apply_status(status_id: String) -> void:
 	_update_status_visuals()
 	statuses_changed.emit(get_active_status_list())
 
+func _set_guard_meter(val: float, force_emit: bool = false) -> void:
+	var clamped := clampf(val, 0.0, MAX_GUARD)
+	if force_emit or not is_equal_approx(sim.guard_meter, clamped):
+		sim.guard_meter = clamped
+		guard_changed.emit(sim.guard_meter, MAX_GUARD)
+
 func _enter_guard_broken() -> void:
 	sim.state = FighterSimulation.State.GUARD_BROKEN
 	sim.state_timer = FighterSimulation.GUARD_BREAK_STUN
 	_anim_override = "guard_broken"
 	_is_blocking = false
+	_set_guard_meter(0.0, true)
 	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		drop_weapon("guard_break")
 	_sync_mirrors()
@@ -810,6 +867,7 @@ func _trigger_ko() -> void:
 	else:
 		var dropped := CharacterModelBuilder.detach_primary_weapon(_rig)
 		if dropped != null:
+			_rig_dirty = true
 			weapon_dropped.emit(self, dropped)
 	AudioManager.play_sfx("fatality")
 	knocked_out.emit(self)
@@ -939,6 +997,8 @@ func _physics_process(delta: float) -> void:
 		_tick_statuses(delta)
 		if sim.state != FighterSimulation.State.KO and sim.state != FighterSimulation.State.VICTORY:
 			add_sp(FighterSimulation.SP_PASSIVE_PER_SEC * delta)
+			if sim.state != FighterSimulation.State.BLOCKING and sim.state != FighterSimulation.State.GUARD_BROKEN and sim.guard_meter < MAX_GUARD:
+				_set_guard_meter(sim.guard_meter + GUARD_PASSIVE_REGEN_PER_SEC * delta)
 		if training_mode:
 			if _training_idle_regen_timer > 0.0:
 				_training_idle_regen_timer -= delta
@@ -958,6 +1018,8 @@ func _physics_process(delta: float) -> void:
 				if training_regen_sub and sim.sub_cd > 0.0:
 					sim.sub_cd = 0.0
 					sub_cd_changed.emit(1.0)
+				if training_regen_hp and sim.guard_meter < MAX_GUARD:
+					_set_guard_meter(MAX_GUARD)
 	if _debug_boxes_visible:
 		_refresh_debug_boxes()
 
@@ -2044,6 +2106,11 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 	var will_ko := victim.sim.hp - final_dmg <= 0.0
 	var is_finisher := will_ko and (bool(mv.get("is_jankie_link", false)) or float(mv.get("dmg", 0.0)) >= 140.0 or sim.combo_hits_dealt >= 3)
 	victim.receive_damage(final_dmg, global_position, knock, launch_v, is_blocked, is_pull, hit_stun_s, block_stun_s, hard_kd)
+	if is_blocked and victim.sim.state != FighterSimulation.State.KO:
+		var guard_drain := clampf(base_dmg * 0.28, 6.0, 45.0)
+		victim._set_guard_meter(victim.sim.guard_meter - guard_drain)
+		if victim.sim.guard_meter <= 0.0:
+			victim._enter_guard_broken()
 	if not is_blocked and weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		weapon_actor.play_impact_sfx(victim.global_position + Vector3(0.0, 1.15, 0.0))
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
