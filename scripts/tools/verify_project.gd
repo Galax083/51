@@ -2412,23 +2412,27 @@ func _ready() -> void:
 	)
 	_check(log_ok, "PerfLogger scrive su user://logs/slaughter_perf.log e buffer live")
 
-	if GameState.dev_overlay == null:
-		GameState._attach_dev_overlay()
-	var dev_ok := (
-		GameState.dev_overlay != null
-		and GameState.dev_overlay.find_child("DevTurbo60Button", true, false) != null
-		and GameState.dev_overlay.find_child("DevSaveLogButton", true, false) != null
+	var ds_node: Node = root.get_node_or_null("DebugSuite")
+	if ds_node == null:
+		await get_tree().process_frame
+		ds_node = root.get_node_or_null("DebugSuite")
+	var ds_fx_btns: Dictionary = ds_node.get("_gfx_toggle_btns") as Dictionary if ds_node != null else {}
+	var dev_ok: bool = (
+		ds_node != null
+		and ds_node.find_child("DevTurbo60Button", true, false) != null
+		and ds_node.find_child("DevSaveLogButton", true, false) != null
+		and ds_fx_btns.has("sdfgi_enabled")
+		and ds_fx_btns.has("bloom_enabled")
+		and ds_fx_btns.size() == 6
 	)
 	if dev_ok:
-		GameState.dev_overlay.call("set_overlay_visible", true)
-		var dev_vis: bool = bool(GameState.dev_overlay.call("is_overlay_visible"))
-		GameState.dev_overlay.call("set_overlay_visible", false)
-		dev_ok = dev_vis and not bool(GameState.dev_overlay.call("is_overlay_visible"))
-	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
+		ds_node.call("set_telemetry_visible", true)
+		var dev_vis: bool = bool(ds_node.call("is_telemetry_visible"))
+		ds_node.call("set_telemetry_visible", false)
+		dev_ok = dev_vis and not bool(ds_node.call("is_telemetry_visible"))
+	_check(dev_ok, "DebugSuite TelemetryPanel [F3] attivo con controlli Dev Op e toggle visibilità OK")
 	var dev_close_btn: Control = (
-		GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control
-		if GameState.dev_overlay != null
-		else null
+		ds_node.find_child("DevCloseButton", true, false) as Control if ds_node != null else null
 	)
 	_check(
 		(
@@ -2436,7 +2440,7 @@ func _ready() -> void:
 			and dev_close_btn.custom_minimum_size.x >= 28.0
 			and dev_close_btn.custom_minimum_size.y >= 28.0
 		),
-		"DevOverlay close button target size >= 28x28px (WCAG 2.5.8) OK"
+		"DebugSuite TelemetryPanel close button target size >= 28x28px (WCAG 2.5.8) OK"
 	)
 
 	var perf_defaults_ok := (
@@ -4326,17 +4330,6 @@ func _ready() -> void:
 		and BuildCapabilities.evaluate_dev_tools_enabled(true, true)
 	)
 	BuildCapabilities.set_test_override(0)
-	var rel_dev := DevOverlay.new()
-	add_child(rel_dev)
-	var rel_dev_inactive: bool = (
-		not DevOverlay.is_dev_build()
-		and rel_dev.get_child_count() == 0
-		and not rel_dev.is_processing_unhandled_input()
-		and not rel_dev.is_overlay_visible()
-	)
-	remove_child(rel_dev)
-	rel_dev.free()
-
 	var ds_script: Script = load("res://scripts/debug/DebugSuite.gd") as Script
 	var rel_ds: Node = ds_script.new() as Node
 	add_child(rel_ds)
@@ -4344,6 +4337,8 @@ func _ready() -> void:
 		not bool(rel_ds.call("is_dev_tools_enabled"))
 		and rel_ds.get_child_count() == 0
 		and not rel_ds.is_processing_unhandled_input()
+		and not bool(rel_ds.call("is_telemetry_visible"))
+		and rel_ds.get("_spike_timer") == null
 	)
 	remove_child(rel_ds)
 	rel_ds.free()
@@ -4391,7 +4386,6 @@ func _ready() -> void:
 	_check(
 		(
 			gate_ok
-			and rel_dev_inactive
 			and rel_ds_inactive
 			and rel_qa_inactive
 			and rel_bootstrap_inactive
@@ -4400,7 +4394,7 @@ func _ready() -> void:
 		),
 		(
 			"BuildCapabilities & DevToolsBootstrapper gate: release disabilita "
-			+ "DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug carica dinamicamente e path QA "
+			+ "DebugSuite/LiveQaRunner, debug/alpha_debug carica dinamicamente e path QA "
 			+ "confinati OK"
 		)
 	)

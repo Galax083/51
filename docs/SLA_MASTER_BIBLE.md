@@ -294,7 +294,7 @@ Le patch `0.X.1-0.X.9` sono **solo locali**: nessun `git push`, nessun tag Git, 
 | `LOCAL_PATCH_0XY` | `0.X.Y` (3 segmenti) | NO | NO | SI (italiano umano) | `< 950` car. |
 | `MAJOR_RELEASE_0X` | `0.X` (2 segmenti) | SI | SI (`alpha-0.X` / `beta-1.0`) | SI + sync Drive Bibbia | `<= 2.000` car. |
 
-- **Moduli protetti (no rewrite gratis):** `FighterActor`, `FighterSimulation`, `CombatDatabase`, `FighterUtilityAI`, `TournamentBracket`, `ArenaBuilder`, `GameState`, `IdMeTerminalOverlay`, `HubSceneRouter`, `EventBus`, `TimeScaleManager`, `PerfLogger`, `DevOverlay`.
+- **Moduli protetti (no rewrite gratis):** `FighterActor`, `FighterSimulation`, `CombatDatabase`, `FighterUtilityAI`, `TournamentBracket`, `ArenaBuilder`, `GameState`, `IdMeTerminalOverlay`, `HubSceneRouter`, `EventBus`, `TimeScaleManager`, `PerfLogger`, `DebugSuite`.
 - **Segreti release:** letti esclusivamente da `C:\SLA\.env.local` o env var (`DRIVE_FETCH=0`, redaction `***REDACTED***`).
 - **Policy Drive:** `readonly` su Root e `Preview/`; uniche eccezioni in scrittura: `AI_SYNC_BRIDGE` e `SLA_MASTER_BIBLE`.
 

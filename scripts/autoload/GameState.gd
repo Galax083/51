@@ -34,7 +34,6 @@ const CAPTION_SCALE_STEP: float = 0.05
 const TOAST_MIN_DURATION: float = 3.5
 const BANNER_MIN_DURATION: float = 2.0
 const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
-const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
 
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
@@ -186,7 +185,6 @@ var sfx_captions_enabled: bool = true
 var caption_scale: float = 1.0
 var extended_notification_duration_enabled: bool = false
 
-var dev_overlay: CanvasLayer = null
 var save_recovery_pending: bool = false
 var pending_save_recovery: Dictionary = {}
 var last_quarantined_files: Array[String] = []
@@ -237,8 +235,6 @@ func _ready() -> void:
 	_connect_event_bus()
 	PerfLogger.init_session()
 	call_deferred("apply_video_settings")
-	if dev_tools_enabled:
-		call_deferred("_attach_dev_overlay")
 
 
 func _notification(what: int) -> void:
@@ -292,23 +288,6 @@ func flush_progress_if_dirty(allow_async: bool = true) -> Error:
 			wait_for_pending_progress_write()
 		return OK
 	return save_progress(allow_async)
-
-
-func _attach_dev_overlay() -> void:
-	if not BuildCapabilities.are_dev_tools_enabled():
-		return
-	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
-		return
-	if not ResourceLoader.exists(DEV_OVERLAY_SCRIPT_PATH):
-		return
-	var overlay_script: Resource = ResourceLoader.load(DEV_OVERLAY_SCRIPT_PATH)
-	if not (overlay_script is GDScript):
-		return
-	var inst: Variant = (overlay_script as GDScript).new()
-	if not (inst is CanvasLayer):
-		return
-	dev_overlay = inst as CanvasLayer
-	add_child(dev_overlay)
 
 
 func _connect_event_bus() -> void:
