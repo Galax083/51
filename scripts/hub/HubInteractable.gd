@@ -33,6 +33,7 @@ var _shake_base_pos: Vector3 = Vector3.ZERO
 var _shake_tween: Tween = null
 var _warn_phase: float = 0.0
 
+
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = CollisionLayers.PLAYER_BODY
@@ -44,6 +45,7 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	set_process(is_sealed)
+
 
 func _ensure_trigger_shape() -> void:
 	var existing: CollisionShape3D = get_node_or_null("InteractShape") as CollisionShape3D
@@ -58,6 +60,7 @@ func _ensure_trigger_shape() -> void:
 	col.position = Vector3(0.0, 1.5, 0.0)
 	add_child(col)
 
+
 func _ensure_rim_light() -> void:
 	_rim_light = get_node_or_null("RimLight") as OmniLight3D
 	if _rim_light != null:
@@ -71,6 +74,7 @@ func _ensure_rim_light() -> void:
 	_rim_light.shadow_enabled = false
 	_rim_light.visible = false
 	add_child(_rim_light)
+
 
 func _ensure_holo_marker() -> void:
 	_holo_marker = get_node_or_null("HoloMarker") as Node3D
@@ -93,6 +97,7 @@ func _ensure_holo_marker() -> void:
 	_holo_marker.add_child(lbl)
 	add_child(_holo_marker)
 
+
 func set_sealed_visuals(shake_target: Node3D, warn_beacon: OmniLight3D, crt_mat: StandardMaterial3D) -> void:
 	_shake_target = shake_target
 	if _shake_target != null:
@@ -101,6 +106,7 @@ func set_sealed_visuals(shake_target: Node3D, warn_beacon: OmniLight3D, crt_mat:
 	_crt_mat = crt_mat
 	if is_sealed:
 		set_process(true)
+
 
 func play_denied_feedback() -> void:
 	if has_node("/root/AudioManager"):
@@ -116,8 +122,10 @@ func play_denied_feedback() -> void:
 	_shake_tween.tween_property(_shake_target, "position", _shake_base_pos + Vector3(0.04, 0.0, 0.0), 0.04)
 	_shake_tween.tween_property(_shake_target, "position", _shake_base_pos, 0.04)
 
+
 func trigger_interact() -> void:
 	interacted.emit(self)
+
 
 func _set_visual_active(active: bool) -> void:
 	is_active = active
@@ -129,6 +137,7 @@ func _set_visual_active(active: bool) -> void:
 		if not active:
 			_holo_marker.position.y = _holo_base_y
 	set_process(active or is_sealed)
+
 
 func _process(delta: float) -> void:
 	if is_active:
@@ -146,10 +155,12 @@ func _process(delta: float) -> void:
 			_crt_mat.uv1_offset.y = fmod(_warn_phase * 2.7, 1.0)
 			_crt_mat.uv1_offset.x = sin(_warn_phase * 17.0) * 0.08
 
+
 func _on_body_entered(body: Node3D) -> void:
 	if body is HubPlayerController:
 		_set_visual_active(true)
 		player_entered.emit(self)
+
 
 func _on_body_exited(body: Node3D) -> void:
 	if body is HubPlayerController:

@@ -29,9 +29,11 @@ var _show_progress: bool = true
 var _loading_progress: Array = []
 var _fade_tween: Tween = null
 
+
 func _ready() -> void:
 	_build_transition_ui()
 	set_process(false)
+
 
 func _build_transition_ui() -> void:
 	_layer = CanvasLayer.new()
@@ -95,18 +97,23 @@ func _build_transition_ui() -> void:
 	_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	vb.add_child(_status_lbl)
 
+
 func set_last_portal(portal_id: String) -> void:
 	last_hub_portal_id = portal_id
+
 
 func consume_last_portal() -> String:
 	var pid: String = last_hub_portal_id
 	return pid
 
+
 func clear_last_portal() -> void:
 	last_hub_portal_id = ""
 
+
 func is_transitioning() -> bool:
 	return _is_transitioning
+
 
 func go_to_scene_async(scene_path: String, show_progress: bool = true, from_portal_id: String = "") -> Error:
 	if _is_transitioning or _loading_active:
@@ -143,10 +150,12 @@ func go_to_scene_async(scene_path: String, show_progress: bool = true, from_port
 	set_process(true)
 	return OK
 
+
 func return_to_hub(portal_id: String = "") -> Error:
 	if not portal_id.is_empty():
 		last_hub_portal_id = portal_id
 	return go_to_scene_async(HUB_SCENE_PATH, false)
+
 
 func _run_fade_in() -> void:
 	if _fade_tween != null and is_instance_valid(_fade_tween):
@@ -162,6 +171,7 @@ func _run_fade_in() -> void:
 	_fade_tween.tween_property(_bg_rect, "color:a", 0.94, FADE_DURATION)
 	_fade_tween.tween_property(_scan_rect, "color:a", 0.02, FADE_DURATION)
 
+
 func _run_fade_out() -> void:
 	if _fade_tween != null and is_instance_valid(_fade_tween):
 		_fade_tween.kill()
@@ -174,12 +184,14 @@ func _run_fade_out() -> void:
 	_fade_tween.set_parallel(true)
 	_fade_tween.tween_property(_bg_rect, "color:a", 0.0, FADE_DURATION)
 	_fade_tween.tween_property(_scan_rect, "color:a", 0.0, FADE_DURATION)
-	_fade_tween.chain().tween_callback(func() -> void:
-		_layer.visible = false
-		_card.visible = false
-		_is_transitioning = false
-		_ensure_current_scene_camera()
+	_fade_tween.chain().tween_callback(
+		func() -> void:
+			_layer.visible = false
+			_card.visible = false
+			_is_transitioning = false
+			_ensure_current_scene_camera()
 	)
+
 
 func _ensure_current_scene_camera() -> void:
 	if get_tree() == null:
@@ -188,11 +200,14 @@ func _ensure_current_scene_camera() -> void:
 	if cur != null and is_instance_valid(cur) and cur.has_method("ensure_camera_active"):
 		cur.call("ensure_camera_active")
 
+
 func _process(_delta: float) -> void:
 	if not _loading_active:
 		set_process(false)
 		return
-	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_loading_path, _loading_progress)
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(
+		_loading_path, _loading_progress
+	)
 	match status:
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			if _show_progress and not _loading_progress.is_empty():

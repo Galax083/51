@@ -7,6 +7,7 @@ extends RefCounted
 static var _cache: Dictionary = {}
 static var _pbr_shader: Shader = null
 
+
 static func _get_textures(preset: String) -> Dictionary:
 	if _cache.has(preset):
 		return _cache[preset]
@@ -19,26 +20,49 @@ static func _get_textures(preset: String) -> Dictionary:
 
 	match preset:
 		"concrete":
-			n1.seed = 11; n1.frequency = 0.045; n1.fractal_octaves = 5
-			n2.seed = 22; n2.frequency = 0.032; n2.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+			n1.seed = 11
+			n1.frequency = 0.045
+			n1.fractal_octaves = 5
+			n2.seed = 22
+			n2.frequency = 0.032
+			n2.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
 		"stone":
-			n1.seed = 33; n1.frequency = 0.055; n1.fractal_octaves = 5
-			n2.seed = 44; n2.frequency = 0.025; n2.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+			n1.seed = 33
+			n1.frequency = 0.055
+			n1.fractal_octaves = 5
+			n2.seed = 44
+			n2.frequency = 0.025
+			n2.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
 		"fabric":
-			n1.seed = 55; n1.frequency = 0.14; n1.fractal_octaves = 3
-			n2.seed = 66; n2.frequency = 0.22
+			n1.seed = 55
+			n1.frequency = 0.14
+			n1.fractal_octaves = 3
+			n2.seed = 66
+			n2.frequency = 0.22
 		"metal":
-			n1.seed = 77; n1.frequency = 0.08; n1.fractal_octaves = 4
-			n2.seed = 88; n2.frequency = 0.04
+			n1.seed = 77
+			n1.frequency = 0.08
+			n1.fractal_octaves = 4
+			n2.seed = 88
+			n2.frequency = 0.04
 		"wood":
-			n1.seed = 99; n1.frequency = 0.09; n1.fractal_octaves = 4
-			n2.seed = 101; n2.frequency = 0.03
+			n1.seed = 99
+			n1.frequency = 0.09
+			n1.fractal_octaves = 4
+			n2.seed = 101
+			n2.frequency = 0.03
 		"snow":
-			n1.seed = 111; n1.frequency = 0.04; n1.fractal_octaves = 4
-			n2.seed = 122; n2.frequency = 0.16
+			n1.seed = 111
+			n1.frequency = 0.04
+			n1.fractal_octaves = 4
+			n2.seed = 122
+			n2.frequency = 0.16
 		_:
-			n1.seed = 133; n1.frequency = 0.06; n1.fractal_octaves = 4
-			n2.seed = 144; n2.frequency = 0.04
+			n1.seed = 133
+			n1.frequency = 0.06
+			n1.fractal_octaves = 4
+			n2.seed = 144
+			n2.frequency = 0.04
 
 	var albedo_img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	var rough_img := Image.create(size, size, false, Image.FORMAT_RGBA8)
@@ -112,6 +136,7 @@ static func _get_textures(preset: String) -> Dictionary:
 	}
 	_cache[preset] = result
 	return result
+
 
 static func make_material(
 	color: Color,

@@ -23,6 +23,15 @@ const DRILL_SPECIAL_SP: String = "special_sp"
 const DRILL_JANKIE_LINK: String = "jankie_link"
 const DRILL_SUBSTITUTION_L1: String = "substitution_l1"
 
+# Campi live zero-allocation letti dall'HUD in _process()
+var live_startup_frames: int = 0
+var live_active_frames: int = 0
+var live_recovery_frames: int = 0
+var live_current_frame: int = 0
+var live_phase: String = "IDLE"
+var live_advantage_hit: int = 0
+var live_advantage_block: int = 0
+
 var _match_node: Node = null
 var _player: FighterActor = null
 var _dummy: FighterActor = null
@@ -43,17 +52,10 @@ var _signals_connected: bool = false
 var _input_history: Array[Dictionary] = []
 var _last_frame_count: int = 0
 
-# Campi live zero-allocation letti dall'HUD in _process()
-var live_startup_frames: int = 0
-var live_active_frames: int = 0
-var live_recovery_frames: int = 0
-var live_current_frame: int = 0
-var live_phase: String = "IDLE"
-var live_advantage_hit: int = 0
-var live_advantage_block: int = 0
 
 func _exit_tree() -> void:
 	_disconnect_fighter_signals()
+
 
 func setup(match_node: Node, player: FighterActor, dummy: FighterActor, payload: Dictionary) -> bool:
 	_disconnect_fighter_signals()
@@ -97,6 +99,7 @@ func setup(match_node: Node, player: FighterActor, dummy: FighterActor, payload:
 	drill_state_changed.emit(get_state_dict())
 	return true
 
+
 func _classify_drill() -> void:
 	var kind_l: String = _target_move.kind.to_lower()
 	var name_l: String = _target_move.move_name.to_lower()
@@ -104,7 +107,12 @@ func _classify_drill() -> void:
 
 	_is_grab_drill = (kind_l == "grab" or name_l.contains("presa") or nota_l.contains("presa"))
 
-	if _target_move.slot_index == 15 or kind_l == "sub" or kind_l == "substitution" or _target_move_id == "m15_substitution":
+	if (
+		_target_move.slot_index == 15
+		or kind_l == "sub"
+		or kind_l == "substitution"
+		or _target_move_id == "m15_substitution"
+	):
 		_drill_type = DRILL_SUBSTITUTION_L1
 		_required_dummy_mode = "counter"
 		_optimal_distance = DIST_SUB
@@ -116,7 +124,12 @@ func _classify_drill() -> void:
 		_drill_type = DRILL_SPECIAL_SP
 		_required_dummy_mode = "stand"
 		_optimal_distance = DIST_RANGED
-	elif _target_move.breaks_guard or _target_move.slot_index == 5 or nota_l.contains("tenuto") or name_l.contains("tenuto"):
+	elif (
+		_target_move.breaks_guard
+		or _target_move.slot_index == 5
+		or nota_l.contains("tenuto")
+		or name_l.contains("tenuto")
+	):
 		_drill_type = DRILL_GUARD_BREAK
 		_required_dummy_mode = "block"
 		_optimal_distance = DIST_CLOSE
@@ -127,6 +140,7 @@ func _classify_drill() -> void:
 
 	if _is_grab_drill:
 		_optimal_distance = DIST_CLOSE
+
 
 func _connect_fighter_signals() -> void:
 	if _signals_connected:
@@ -147,6 +161,7 @@ func _connect_fighter_signals() -> void:
 			_dummy.guard_broken.connect(cb_gb)
 	_signals_connected = true
 
+
 func _disconnect_fighter_signals() -> void:
 	if not _signals_connected:
 		return
@@ -165,6 +180,7 @@ func _disconnect_fighter_signals() -> void:
 		if _dummy.guard_broken.is_connected(cb_gb):
 			_dummy.guard_broken.disconnect(cb_gb)
 	_signals_connected = false
+
 
 func apply_drill_setup() -> void:
 	if _player == null or _dummy == null or not is_instance_valid(_player) or not is_instance_valid(_dummy):
@@ -193,6 +209,7 @@ func apply_drill_setup() -> void:
 	refresh_live_frame_data()
 	drill_state_changed.emit(get_state_dict())
 
+
 func _move_matches_target(mv: Dictionary) -> bool:
 	if _target_move == null:
 		return false
@@ -210,6 +227,7 @@ func _move_matches_target(mv: Dictionary) -> bool:
 			return true
 	return false
 
+
 func _on_player_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if attacker != _player or _completed:
 		return
@@ -217,6 +235,7 @@ func _on_player_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 		_recent_target_trigger_msec = Time.get_ticks_msec()
 		if _drill_type == DRILL_SUBSTITUTION_L1 or _drill_type == DRILL_JANKIE_LINK:
 			_complete_drill()
+
 
 func _on_player_attack_landed(
 	attacker: FighterActor,
@@ -242,17 +261,20 @@ func _on_player_attack_landed(
 			if not is_blocked and (matched or within_window):
 				_complete_drill()
 
+
 func _on_player_substitution_triggered(actor: FighterActor) -> void:
 	if actor != _player or _completed:
 		return
 	if _drill_type == DRILL_SUBSTITUTION_L1:
 		_complete_drill()
 
+
 func _on_dummy_guard_broken(victim: FighterActor) -> void:
 	if victim != _dummy or _completed:
 		return
 	if _drill_type == DRILL_GUARD_BREAK:
 		_complete_drill()
+
 
 func _complete_drill() -> void:
 	if _completed:
@@ -274,6 +296,7 @@ func _complete_drill() -> void:
 	drill_state_changed.emit(get_state_dict())
 	drill_completed.emit(_fighter_id, _target_move_index, _target_move_id)
 
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _player == null or not is_instance_valid(_player) or not _player.match_active:
 		return
@@ -283,7 +306,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		record_action("{LIGHT}")
 	elif event.is_action_pressed("attack_heavy") or event.is_action_pressed("atk_2"):
 		record_action("{HEAVY}")
-	elif event.is_action_pressed("special_move") or event.is_action_pressed("jankie_link") or event.is_action_pressed("atk_4"):
+	elif (
+		event.is_action_pressed("special_move")
+		or event.is_action_pressed("jankie_link")
+		or event.is_action_pressed("atk_4")
+	):
 		record_action("{SPECIAL}")
 	elif event.is_action_pressed("grab_move"):
 		record_action("{GRAB}")
@@ -301,6 +328,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		record_action("←")
 	elif event.is_action_pressed("move_right"):
 		record_action("→")
+
 
 func record_action(token: String) -> void:
 	if token.is_empty():
@@ -322,8 +350,10 @@ func record_action(token: String) -> void:
 		_input_history.pop_front()
 	input_recorded.emit(entry)
 
+
 func get_input_history() -> Array[Dictionary]:
 	return _input_history.duplicate()
+
 
 func refresh_live_frame_data() -> bool:
 	var mv: MoveData = _target_move
@@ -368,6 +398,7 @@ func refresh_live_frame_data() -> bool:
 		live_advantage_block = adv_blk
 	return changed
 
+
 func get_live_frame_data() -> Dictionary:
 	refresh_live_frame_data()
 	return {
@@ -379,6 +410,7 @@ func get_live_frame_data() -> Dictionary:
 		"advantage_hit": live_advantage_hit,
 		"advantage_block": live_advantage_block,
 	}
+
 
 func get_state_dict() -> Dictionary:
 	return {
@@ -394,26 +426,34 @@ func get_state_dict() -> Dictionary:
 		"completed": _completed,
 	}
 
+
 func get_fighter_id() -> String:
 	return _fighter_id
+
 
 func get_target_move_index() -> int:
 	return _target_move_index
 
+
 func get_target_move_id() -> String:
 	return _target_move_id
+
 
 func get_target_move_name() -> String:
 	return _target_move_name
 
+
 func get_target_move_notation() -> String:
 	return _target_move_notation
+
 
 func get_drill_type() -> String:
 	return _drill_type
 
+
 func get_return_to() -> String:
 	return _return_to
+
 
 func is_completed() -> bool:
 	return _completed

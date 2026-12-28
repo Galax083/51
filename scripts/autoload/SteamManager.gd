@@ -7,6 +7,7 @@ extends Node
 var steam_available: bool = false
 var _steam_singleton: Object = null
 
+
 func _ready() -> void:
 	if Engine.has_singleton("Steam"):
 		_steam_singleton = Engine.get_singleton("Steam")
@@ -18,17 +19,21 @@ func _ready() -> void:
 		steam_available = false
 	set_process(steam_available and _steam_singleton != null)
 
+
 func _process(_delta: float) -> void:
 	if steam_available and _steam_singleton != null:
 		_steam_singleton.call("run_callbacks")
 
+
 func is_online() -> bool:
 	return steam_available
+
 
 func get_player_name() -> String:
 	if steam_available and _steam_singleton != null:
 		return str(_steam_singleton.call("getPersonaName"))
 	return GameState.agent_tag
+
 
 func unlock_achievement(achievement_id: String) -> void:
 	if not steam_available or _steam_singleton == null:
@@ -37,11 +42,13 @@ func unlock_achievement(achievement_id: String) -> void:
 	_steam_singleton.call("setAchievement", api_name)
 	_steam_singleton.call("storeStats")
 
+
 func set_rich_presence(status_text: String) -> void:
 	if not steam_available or _steam_singleton == null:
 		return
 	_steam_singleton.call("setRichPresence", "steam_display", "#Status_Main")
 	_steam_singleton.call("setRichPresence", "status", status_text)
+
 
 func sync_cloud() -> void:
 	# Predisposto per Steam Cloud Auto-Cloud (user://save_profile.cfg) o ISteamRemoteStorage.

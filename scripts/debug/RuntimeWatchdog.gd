@@ -27,10 +27,12 @@ var _last_override_ok: bool = true
 var _last_override_summary: String = "unchecked"
 var _walk_stack: Array[Node] = []
 
+
 func _ready() -> void:
 	name = "RuntimeWatchdog"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_check_siag_overrides()
+
 
 func _process(delta: float) -> void:
 	_accum += delta
@@ -45,6 +47,7 @@ func _process(delta: float) -> void:
 		_last_scene_id = scene_id
 		_check_siag_overrides()
 	_check_scene_actors(tree.current_scene)
+
 
 func run_immediate_check() -> Dictionary:
 	_check_siag_overrides()
@@ -66,20 +69,25 @@ func run_immediate_check() -> Dictionary:
 		"alert_count": _alerts.size(),
 	}
 
+
 func get_alerts() -> Array[Dictionary]:
 	return _alerts.duplicate()
+
 
 func get_error_count() -> int:
 	return _error_count
 
+
 func get_warning_count() -> int:
 	return _warning_count
+
 
 func clear_alerts() -> void:
 	_alerts.clear()
 	_last_alert_ms.clear()
 	_error_count = 0
 	_warning_count = 0
+
 
 func _check_scene_actors(scene_root: Node) -> Vector2i:
 	var fighters_checked: int = 0
@@ -101,6 +109,7 @@ func _check_scene_actors(scene_root: Node) -> Vector2i:
 			_walk_stack.append(node.get_child(i))
 	return Vector2i(fighters_checked, weapons_checked)
 
+
 func _is_weapon_actor(node: Node) -> bool:
 	if not (node is Node3D):
 		return false
@@ -110,6 +119,7 @@ func _is_weapon_actor(node: Node) -> bool:
 	if scr != null and scr.get_global_name() == &"WeaponActor":
 		return true
 	return node.has_method("get_weapon_debug_state") and not (node is FighterActor)
+
 
 func _check_fighter(fighter: FighterActor) -> void:
 	var tag: String = str(fighter.name)
@@ -136,9 +146,18 @@ func _check_fighter(fighter: FighterActor) -> void:
 			var sockets: Dictionary = sockets_var as Dictionary
 			for socket_name: String in STANDARD_SOCKETS:
 				if not sockets.has(socket_name) or sockets[socket_name] == null:
-					_emit_alert("WARN", "missing_socket_%s_%s" % [tag, socket_name], "Fighter %s missing socket %s" % [tag, socket_name])
+					_emit_alert(
+						"WARN",
+						"missing_socket_%s_%s" % [tag, socket_name],
+						"Fighter %s missing socket %s" % [tag, socket_name]
+					)
 				elif not is_instance_valid(sockets[socket_name]):
-					_emit_alert("WARN", "invalid_socket_%s_%s" % [tag, socket_name], "Fighter %s has freed socket %s" % [tag, socket_name])
+					_emit_alert(
+						"WARN",
+						"invalid_socket_%s_%s" % [tag, socket_name],
+						"Fighter %s has freed socket %s" % [tag, socket_name]
+					)
+
 
 func _check_weapon_node(weapon_node: Node3D) -> void:
 	var tag: String = str(weapon_node.name)
@@ -147,6 +166,7 @@ func _check_weapon_node(weapon_node: Node3D) -> void:
 		_emit_alert("ERR", "nan_weapon_pos_%s" % tag, "NaN/Inf WeaponActor position on %s" % tag)
 	elif pos.y < KILL_ZONE_Y:
 		_emit_alert("WARN", "oob_weapon_%s" % tag, "WeaponActor %s below kill-zone (y=%.2f)" % [tag, pos.y])
+
 
 func _check_siag_overrides() -> void:
 	var catalog_ok: bool = true
@@ -158,24 +178,32 @@ func _check_siag_overrides() -> void:
 			_emit_alert("ERR", "siag_weapons_catalog_invalid", "Invalid JSON or NaN/Inf in %s" % WEAPONS_CATALOG_PATH)
 		elif not (raw.get("weapons", null) is Dictionary):
 			catalog_ok = false
-			_emit_alert("ERR", "siag_weapons_catalog_schema", "Missing 'weapons' Dictionary in %s" % WEAPONS_CATALOG_PATH)
+			_emit_alert(
+				"ERR", "siag_weapons_catalog_schema", "Missing 'weapons' Dictionary in %s" % WEAPONS_CATALOG_PATH
+			)
 		else:
 			var weapons_dict: Dictionary = raw["weapons"] as Dictionary
 			catalog_count = weapons_dict.size()
 			if catalog_count == 0:
-				_emit_alert("WARN", "siag_weapons_catalog_empty", "Empty 'weapons' Dictionary in %s" % WEAPONS_CATALOG_PATH)
+				_emit_alert(
+					"WARN", "siag_weapons_catalog_empty", "Empty 'weapons' Dictionary in %s" % WEAPONS_CATALOG_PATH
+				)
 
 	var visual_ov: Dictionary = StudioOverridesLoader.load_visual_overrides()
 	var core_ov: Dictionary = StudioOverridesLoader.load_core_overrides()
 	var audio_ov: Dictionary = StudioOverridesLoader.load_audio_mapping()
 	_last_override_ok = catalog_ok
-	_last_override_summary = "catalog=%s(%d) visual=%d core=%d audio=%d" % [
-		"OK" if catalog_ok else "ERR",
-		catalog_count,
-		visual_ov.size(),
-		core_ov.size(),
-		audio_ov.size(),
-	]
+	_last_override_summary = (
+		"catalog=%s(%d) visual=%d core=%d audio=%d"
+		% [
+			"OK" if catalog_ok else "ERR",
+			catalog_count,
+			visual_ov.size(),
+			core_ov.size(),
+			audio_ov.size(),
+		]
+	)
+
 
 func _emit_alert(severity: String, key: String, message: String) -> void:
 	var now_ms: int = Time.get_ticks_msec()
@@ -184,19 +212,24 @@ func _emit_alert(severity: String, key: String, message: String) -> void:
 		return
 	_last_alert_ms[key] = now_ms
 
-	var is_err: bool = (severity == "ERR")
+	var is_err: bool = severity == "ERR"
 	if is_err:
 		_error_count += 1
 	else:
 		_warning_count += 1
 
 	var tag: String = "SLA_DEBUG_ERR" if is_err else "SLA_DEBUG_WARN"
-	_alerts.append({
-		"time_ms": now_ms,
-		"severity": severity,
-		"key": key,
-		"message": message,
-	})
+	(
+		_alerts
+		. append(
+			{
+				"time_ms": now_ms,
+				"severity": severity,
+				"key": key,
+				"message": message,
+			}
+		)
+	)
 	while _alerts.size() > MAX_ALERTS:
 		_alerts.remove_at(0)
 

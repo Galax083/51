@@ -30,17 +30,20 @@ extends Resource
 @export var innate_modifiers: Array[StatModifier] = []
 @export var moves: Array[MoveData] = []
 
+
 func get_move_by_slot(slot: int) -> MoveData:
 	for mv in moves:
 		if mv != null and mv.slot_index == slot:
 			return mv
 	return null
 
+
 func get_move_by_id(mid: String) -> MoveData:
 	for mv in moves:
 		if mv != null and mv.move_id == mid:
 			return mv
 	return null
+
 
 func get_effective_modifier(extra_mods: Array[StatModifier] = []) -> StatModifier:
 	var all_mods: Array[StatModifier] = []

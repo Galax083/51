@@ -43,9 +43,7 @@ REQUIRED_SIAG_REPOS: tuple[str, ...] = (
 GIT_TIMEOUT_SECONDS = 120
 
 EXCLUDED_DIRS = frozenset({"node_modules", ".git", "dist", "build"})
-CODE_EXTENSIONS = frozenset(
-    {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".py"}
-)
+CODE_EXTENSIONS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".py"})
 SEARCH_EXTENSIONS = CODE_EXTENSIONS | frozenset({".json", ".html"})
 LOCK_FILENAMES = frozenset({"package-lock.json", "yarn.lock", "pnpm-lock.yaml"})
 
@@ -188,15 +186,11 @@ def _repo_id(repo: dict[str, Any]) -> str:
 
 
 def _repo_url(repo: dict[str, Any]) -> str:
-    return str(
-        repo.get("url") or repo.get("remote") or repo.get("remote_url") or ""
-    ).strip()
+    return str(repo.get("url") or repo.get("remote") or repo.get("remote_url") or "").strip()
 
 
 def _repo_dir(root: Path, repo: dict[str, Any]) -> Path:
-    folder = str(
-        repo.get("folder") or repo.get("dir") or repo.get("local_dir") or _repo_id(repo)
-    ).strip()
+    folder = str(repo.get("folder") or repo.get("dir") or repo.get("local_dir") or _repo_id(repo)).strip()
     return root / folder
 
 
@@ -214,7 +208,7 @@ def _is_canonical_galax083_url(url: str) -> bool:
         norm = norm[:-4]
     if not norm.startswith(CANONICAL_GITHUB_PREFIX):
         return False
-    remainder = norm[len(CANONICAL_GITHUB_PREFIX):]
+    remainder = norm[len(CANONICAL_GITHUB_PREFIX) :]
     return bool(remainder) and "/" not in remainder
 
 
@@ -284,7 +278,7 @@ def sync_repos(
         if not rid:
             entry["status"] = "ERROR"
             entry["message"] = "Configurazione repo priva di 'id'."
-            print(f"[ERROR] Repo senza id in studio_repos.json")
+            print("[ERROR] Repo senza id in studio_repos.json")
             results.append(entry)
             has_errors = True
             continue
@@ -358,9 +352,7 @@ def sync_repos(
         ab = _read_ahead_behind(git_bin, dest)
         if ab is not None and ab[0] > 0 and ab[1] == 0:
             entry["status"] = "LOCAL_COMMIT_ONLY"
-            entry["message"] = (
-                f"{ab[0]} commit locali non pushati (working tree pulito): pull saltato."
-            )
+            entry["message"] = f"{ab[0]} commit locali non pushati (working tree pulito): pull saltato."
             print(f"[WARN] {rid}: LOCAL_COMMIT_ONLY ({ab[0]} commit ahead su upstream)")
             results.append(entry)
             continue
@@ -431,11 +423,7 @@ def collect_status(
         tree = tree_state if ok_tree else "ERROR"
 
         remote_res = run_git(git_bin, ["remote", "get-url", "origin"], cwd=dest)
-        remote = (
-            _first_line(remote_res.stdout)
-            if remote_res.returncode == 0
-            else (cfg_url or "-")
-        )
+        remote = _first_line(remote_res.stdout) if remote_res.returncode == 0 else (cfg_url or "-")
 
         rows.append(
             {
@@ -519,9 +507,7 @@ def _find_expected_outputs(repo: dict[str, Any]) -> list[str]:
     return []
 
 
-def _find_forbidden_patterns(
-    config: dict[str, Any], repo: dict[str, Any]
-) -> list[str]:
+def _find_forbidden_patterns(config: dict[str, Any], repo: dict[str, Any]) -> list[str]:
     raw = repo.get("forbidden_patterns")
     if isinstance(raw, list) and raw:
         return [str(item) for item in raw if str(item)]
@@ -551,9 +537,7 @@ def check_contracts(
 
     default_project = str(config.get("project_name") or DEFAULT_PROJECT_NAME)
     default_engine = str(config.get("target_engine") or DEFAULT_TARGET_ENGINE)
-    default_manifest = str(
-        config.get("manifest_filename") or DEFAULT_MANIFEST_FILENAME
-    )
+    default_manifest = str(config.get("manifest_filename") or DEFAULT_MANIFEST_FILENAME)
 
     for repo in repos:
         rid = _repo_id(repo)
@@ -563,11 +547,7 @@ def check_contracts(
         is_canonical_siag = rid in REQUIRED_SIAG_REPOS
         project_name = str(repo.get("project_name") or default_project)
         target_engine = str(repo.get("target_engine") or default_engine)
-        manifest_name = str(
-            repo.get("manifest_file")
-            or repo.get("manifest_filename")
-            or default_manifest
-        )
+        manifest_name = str(repo.get("manifest_file") or repo.get("manifest_filename") or default_manifest)
         source_app = str(repo.get("source_app") or rid)
         scope = str(repo.get("scope") or "").strip()
         is_read_only_audit = scope == READ_ONLY_AUDIT_SCOPE
@@ -592,10 +572,7 @@ def check_contracts(
         report["checks"]["config_url_canonical_galax083"] = cfg_url_ok
         url_failed_issues: list[str] = []
         if is_canonical_siag and not cfg_url_ok:
-            msg = (
-                f"URL in studio_repos.json non conforme a 'https://github.com/Galax083/' "
-                f"(trovato: '{cfg_url}')."
-            )
+            msg = f"URL in studio_repos.json non conforme a 'https://github.com/Galax083/' (trovato: '{cfg_url}')."
             url_failed_issues.append(msg)
             report["issues"].append(msg)
             all_required_ok = False
@@ -663,21 +640,11 @@ def check_contracts(
         has_source_app = bool(source_app) and source_app.lower() in combined_lower
 
         # d) Output attesi o generatore zip/export
-        matched_outputs = [
-            out for out in expected_outputs if out.lower() in combined_lower
-        ]
-        matched_export_tokens = [
-            tok for tok in EXPORT_FALLBACK_TOKENS if tok in combined_lower
-        ]
-        has_outputs = (
-            bool(matched_outputs)
-            if expected_outputs
-            else len(matched_export_tokens) >= 2
-        )
+        matched_outputs = [out for out in expected_outputs if out.lower() in combined_lower]
+        matched_export_tokens = [tok for tok in EXPORT_FALLBACK_TOKENS if tok in combined_lower]
+        has_outputs = bool(matched_outputs) if expected_outputs else len(matched_export_tokens) >= 2
         # Accetta anche generatore zip/export esplicito se mancano nomi file esatti
-        has_zip_or_export = any(
-            tok in combined_lower for tok in ("jszip", ".zip", "zip", "export")
-        )
+        has_zip_or_export = any(tok in combined_lower for tok in ("jszip", ".zip", "zip", "export"))
         outputs_ok = bool(matched_outputs) or has_zip_or_export if expected_outputs else has_outputs
 
         # d2) Export vietati per Godot 4.8 (GLTFExporter / .glb nei sorgenti codice)
@@ -692,11 +659,7 @@ def check_contracts(
                 rel = str(fpath.relative_to(dest)).replace("\\", "/")
                 for match in ASSET_FORGE_ZIP_FILE_FORBIDDEN_WRITE_RE.finditer(content):
                     if (
-                        sum(
-                            1
-                            for h in forbidden_hits
-                            if h["pattern"] == "zip.file(forbidden)"
-                        )
+                        sum(1 for h in forbidden_hits if h["pattern"] == "zip.file(forbidden)")
                         < MAX_MATCHES_PER_PATTERN
                     ):
                         line_no = content.count("\n", 0, match.start()) + 1
@@ -720,14 +683,7 @@ def check_contracts(
                 rel = str(fpath.relative_to(dest)).replace("\\", "/")
                 for line_no, line in enumerate(content.splitlines(), start=1):
                     if gltf_exporter_re.search(line):
-                        if (
-                            sum(
-                                1
-                                for h in forbidden_hits
-                                if h["pattern"] == "GLTFExporter"
-                            )
-                            < MAX_MATCHES_PER_PATTERN
-                        ):
+                        if sum(1 for h in forbidden_hits if h["pattern"] == "GLTFExporter") < MAX_MATCHES_PER_PATTERN:
                             forbidden_hits.append(
                                 {
                                     "pattern": "GLTFExporter",
@@ -738,11 +694,7 @@ def check_contracts(
                             )
                 for match in ZIP_FILE_FORBIDDEN_WRITE_RE.finditer(content):
                     if (
-                        sum(
-                            1
-                            for h in forbidden_hits
-                            if h["pattern"] == "zip.file(forbidden)"
-                        )
+                        sum(1 for h in forbidden_hits if h["pattern"] == "zip.file(forbidden)")
                         < MAX_MATCHES_PER_PATTERN
                     ):
                         line_no = content.count("\n", 0, match.start()) + 1
@@ -756,9 +708,7 @@ def check_contracts(
                             }
                         )
         else:
-            compiled_forbidden = [
-                (pat, _build_forbidden_regex(pat)) for pat in forbidden_patterns
-            ]
+            compiled_forbidden = [(pat, _build_forbidden_regex(pat)) for pat in forbidden_patterns]
             for fpath, content in file_contents:
                 if fpath not in code_set and fpath.suffix.lower() != ".html":
                     continue
@@ -766,10 +716,7 @@ def check_contracts(
                 for line_no, line in enumerate(content.splitlines(), start=1):
                     for pat, regex in compiled_forbidden:
                         if regex.search(line):
-                            if (
-                                sum(1 for h in forbidden_hits if h["pattern"] == pat)
-                                < MAX_MATCHES_PER_PATTERN
-                            ):
+                            if sum(1 for h in forbidden_hits if h["pattern"] == pat) < MAX_MATCHES_PER_PATTERN:
                                 forbidden_hits.append(
                                     {
                                         "pattern": pat,
@@ -813,9 +760,7 @@ def check_contracts(
             report["checks"]["has_src_dir"] = has_src_dir
             if has_src_dir:
                 src_combined_lower = "\n".join(
-                    text.lower()
-                    for fpath, text in file_contents
-                    if fpath.is_relative_to(src_dir)
+                    text.lower() for fpath, text in file_contents if fpath.is_relative_to(src_dir)
                 )
             else:
                 forge_src_missing = True
@@ -836,26 +781,18 @@ def check_contracts(
         if not has_source_app:
             report["issues"].append(f"Manca riferimento a source_app '{source_app}'.")
         for token in missing_audit_tokens:
-            report["issues"].append(
-                f"Manca riferimento richiesto per scope '{READ_ONLY_AUDIT_SCOPE}': '{token}'."
-            )
+            report["issues"].append(f"Manca riferimento richiesto per scope '{READ_ONLY_AUDIT_SCOPE}': '{token}'.")
         if forge_src_missing:
-            report["issues"].append(
-                f"Manca la cartella sorgenti 'src/' richiesta per scope '{ASSET_FORGE_SCOPE}'."
-            )
+            report["issues"].append(f"Manca la cartella sorgenti 'src/' richiesta per scope '{ASSET_FORGE_SCOPE}'.")
         for token in missing_forge_tokens:
-            report["issues"].append(
-                f"Manca riferimento in src/ richiesto per scope '{ASSET_FORGE_SCOPE}': '{token}'."
-            )
+            report["issues"].append(f"Manca riferimento in src/ richiesto per scope '{ASSET_FORGE_SCOPE}': '{token}'.")
         if not outputs_ok:
             if expected_outputs:
                 report["issues"].append(
                     f"Nessun riferimento agli output attesi ({', '.join(expected_outputs)}) o a export/zip."
                 )
             else:
-                report["issues"].append(
-                    "Nessun riferimento chiaro a export/zip/bundle nei sorgenti."
-                )
+                report["issues"].append("Nessun riferimento chiaro a export/zip/bundle nei sorgenti.")
         if not no_forbidden:
             found_pats = sorted({h["pattern"] for h in forbidden_hits})
             if is_asset_forge:
@@ -875,9 +812,7 @@ def check_contracts(
             for issue in report["issues"]:
                 print(f"  - {issue}")
             for hit in forbidden_hits:
-                print(
-                    f"    * {hit['pattern']} @ {hit['file']}:{hit['line']}: {hit['snippet']}"
-                )
+                print(f"    * {hit['pattern']} @ {hit['file']}:{hit['line']}: {hit['snippet']}")
         else:
             print(f"[OK] {rid} ({len(code_files)} file sorgente) - contratto conforme.")
 
@@ -889,17 +824,13 @@ def check_contracts(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Sincronizza e verifica i contratti dei repository esterni AI Studio "
-            "per The Slaughter~out!? (Godot 4.8)."
+            "Sincronizza e verifica i contratti dei repository esterni AI Studio per The Slaughter~out!? (Godot 4.8)."
         )
     )
     parser.add_argument(
         "--root",
         default=None,
-        help=(
-            "Directory root dei repository AI Studio "
-            "(override di SLA_STUDIO_ROOT e default_root)."
-        ),
+        help=("Directory root dei repository AI Studio (override di SLA_STUDIO_ROOT e default_root)."),
     )
     parser.add_argument(
         "--sync",
@@ -934,9 +865,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 2
 
-    repos: list[dict[str, Any]] = [
-        item for item in config.get("repos", []) if isinstance(item, dict)
-    ]
+    repos: list[dict[str, Any]] = [item for item in config.get("repos", []) if isinstance(item, dict)]
     root = resolve_root(config, args.root)
     git_bin = resolve_git()
 
@@ -965,9 +894,7 @@ def main(argv: list[str] | None = None) -> int:
         summary["status"] = status_results
 
     if do_contracts:
-        contract_results, contracts_ok = check_contracts(
-            config, root, repos, git_bin=git_bin
-        )
+        contract_results, contracts_ok = check_contracts(config, root, repos, git_bin=git_bin)
         summary["contracts"] = contract_results
         summary["contracts_ok"] = contracts_ok
         if not contracts_ok:

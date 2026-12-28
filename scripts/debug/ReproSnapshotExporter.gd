@@ -8,6 +8,7 @@ const PRIMARY_DUMP_DIR: String = "res://tmp/debug_dumps"
 const FALLBACK_DUMP_DIR: String = "user://debug_dumps"
 const WEAPONS_CATALOG_PATH: String = "res://data/studio_overrides/weapons_catalog.json"
 
+
 static func export_snapshot(tree: SceneTree, extra_context: Dictionary = {}) -> Dictionary:
 	var out_dir: String = _resolve_writable_dir()
 	var ts: String = _make_timestamp()
@@ -27,7 +28,9 @@ static func export_snapshot(tree: SceneTree, extra_context: Dictionary = {}) -> 
 	var scene_root: Node = null
 	if tree != null and tree.current_scene != null:
 		scene_root = tree.current_scene
-		active_scene_str = scene_root.scene_file_path if not scene_root.scene_file_path.is_empty() else str(scene_root.name)
+		active_scene_str = (
+			scene_root.scene_file_path if not scene_root.scene_file_path.is_empty() else str(scene_root.name)
+		)
 
 	var metrics: Dictionary = _collect_metrics(active_scene_str, extra_context)
 	var fighters_data: Array[Dictionary] = []
@@ -42,7 +45,7 @@ static func export_snapshot(tree: SceneTree, extra_context: Dictionary = {}) -> 
 		if eb.has_method("get_recent_events"):
 			var raw_events: Variant = eb.call("get_recent_events", "")
 			if raw_events is Array:
-				for item: Variant in (raw_events as Array):
+				for item: Variant in raw_events as Array:
 					if item is Dictionary:
 						eb_events.append(item as Dictionary)
 
@@ -75,6 +78,7 @@ static func export_snapshot(tree: SceneTree, extra_context: Dictionary = {}) -> 
 		"timestamp": ts,
 	}
 
+
 static func _resolve_writable_dir() -> String:
 	var primary_abs: String = ProjectSettings.globalize_path(PRIMARY_DUMP_DIR)
 	if _ensure_dir_writable(primary_abs):
@@ -82,6 +86,7 @@ static func _resolve_writable_dir() -> String:
 	var fallback_abs: String = ProjectSettings.globalize_path(FALLBACK_DUMP_DIR)
 	_ensure_dir_writable(fallback_abs)
 	return fallback_abs
+
 
 static func _ensure_dir_writable(abs_dir: String) -> bool:
 	var mk_err: Error = DirAccess.make_dir_recursive_absolute(abs_dir)
@@ -96,18 +101,23 @@ static func _ensure_dir_writable(abs_dir: String) -> bool:
 	DirAccess.remove_absolute(probe_path)
 	return true
 
+
 static func _make_timestamp() -> String:
 	var dt: Dictionary = Time.get_datetime_dict_from_system()
 	var ms: int = Time.get_ticks_msec() % 1000
-	return "%04d%02d%02d_%02d%02d%02d_%03d" % [
-		int(dt.get("year", 2026)),
-		int(dt.get("month", 1)),
-		int(dt.get("day", 1)),
-		int(dt.get("hour", 0)),
-		int(dt.get("minute", 0)),
-		int(dt.get("second", 0)),
-		ms,
-	]
+	return (
+		"%04d%02d%02d_%02d%02d%02d_%03d"
+		% [
+			int(dt.get("year", 2026)),
+			int(dt.get("month", 1)),
+			int(dt.get("day", 1)),
+			int(dt.get("hour", 0)),
+			int(dt.get("minute", 0)),
+			int(dt.get("second", 0)),
+			ms,
+		]
+	)
+
 
 static func _collect_metrics(active_scene_str: String, extra_context: Dictionary) -> Dictionary:
 	var fps: int = int(Performance.get_monitor(Performance.TIME_FPS))
@@ -131,6 +141,7 @@ static func _collect_metrics(active_scene_str: String, extra_context: Dictionary
 		"active_scene": active_scene_str,
 	}
 
+
 static func _collect_fighters_info(scene_root: Node, out_fighters: Array[Dictionary], arena_bounds: Dictionary) -> void:
 	var stack: Array[Node] = [scene_root]
 	var bounds_captured: bool = false
@@ -152,24 +163,30 @@ static func _collect_fighters_info(scene_root: Node, out_fighters: Array[Diction
 					weapon_dbg = _sanitize_for_json(wvar as Dictionary) as Dictionary
 			var pos: Vector3 = f.global_position
 			var vel: Vector3 = f.velocity
-			out_fighters.append({
-				"name": str(f.name),
-				"fighter_id": f.fighter_id,
-				"player_slot": f.player_slot,
-				"is_ai": f.is_ai,
-				"hp": f.hp,
-				"max_hp": f.sim.max_hp if f.sim != null else 1000.0,
-				"sp": f.sp,
-				"jp": f.jp,
-				"guard_meter": f.sim.guard_meter if f.sim != null else 0.0,
-				"position": [pos.x, pos.y, pos.z],
-				"velocity": [vel.x, vel.y, vel.z],
-				"fsm_state": f.get_state_name(),
-				"move_id": str(mv.get("id", mv.get("move_id", ""))),
-				"weapon": weapon_dbg,
-			})
+			(
+				out_fighters
+				. append(
+					{
+						"name": str(f.name),
+						"fighter_id": f.fighter_id,
+						"player_slot": f.player_slot,
+						"is_ai": f.is_ai,
+						"hp": f.hp,
+						"max_hp": f.sim.max_hp if f.sim != null else 1000.0,
+						"sp": f.sp,
+						"jp": f.jp,
+						"guard_meter": f.sim.guard_meter if f.sim != null else 0.0,
+						"position": [pos.x, pos.y, pos.z],
+						"velocity": [vel.x, vel.y, vel.z],
+						"fsm_state": f.get_state_name(),
+						"move_id": str(mv.get("id", mv.get("move_id", ""))),
+						"weapon": weapon_dbg,
+					}
+				)
+			)
 		for i: int in range(node.get_child_count()):
 			stack.append(node.get_child(i))
+
 
 static func _collect_siag_overrides() -> Dictionary:
 	var visual_ov: Dictionary = StudioOverridesLoader.load_visual_overrides()
@@ -184,7 +201,7 @@ static func _collect_siag_overrides() -> Dictionary:
 			catalog_ok = true
 			catalog_count = (cat["weapons"] as Dictionary).size()
 	return {
-		"has_any": (not visual_ov.is_empty() or not core_ov.is_empty() or not audio_ov.is_empty() or catalog_ok),
+		"has_any": not visual_ov.is_empty() or not core_ov.is_empty() or not audio_ov.is_empty() or catalog_ok,
 		"audio_count": audio_ov.size(),
 		"visual_keys": visual_ov.keys(),
 		"core_keys": core_ov.keys(),
@@ -192,6 +209,7 @@ static func _collect_siag_overrides() -> Dictionary:
 		"weapons_catalog_ok": catalog_ok,
 		"weapons_catalog_count": catalog_count,
 	}
+
 
 static func _collect_watchdog_info(tree: SceneTree) -> Dictionary:
 	if tree == null or tree.root == null or not tree.root.has_node("DebugSuite"):
@@ -208,6 +226,7 @@ static func _collect_watchdog_info(tree: SceneTree) -> Dictionary:
 		"warning_count": warn_c,
 		"recent_alerts": alerts_v if alerts_v is Array else [],
 	}
+
 
 static func _sanitize_for_json(value: Variant) -> Variant:
 	if value is Vector3:
@@ -227,7 +246,7 @@ static func _sanitize_for_json(value: Variant) -> Variant:
 		return d
 	if value is Array:
 		var a: Array = []
-		for item: Variant in (value as Array):
+		for item: Variant in value as Array:
 			a.append(_sanitize_for_json(item))
 		return a
 	if value is Object:

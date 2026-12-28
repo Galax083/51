@@ -8,5 +8,6 @@ extends Resource
 @export var accent_color: Color = Color("#34d97b")
 @export var glyphs: Dictionary = {}
 
+
 func get_glyph(token: String) -> String:
 	return str(glyphs.get(token, "[" + token + "]"))

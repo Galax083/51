@@ -5,6 +5,7 @@ extends SceneTree
 
 const OUT_DIR := "res://resources/input"
 
+
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	var input_mgr_script: GDScript = load("res://scripts/autoload/InputManager.gd")
@@ -13,12 +14,48 @@ func _init() -> void:
 	var pad_tables: Dictionary = input_mgr_script.GLYPHS
 
 	var defs := [
-		{"file": "glyphs_kbm.tres", "id": "kbm", "label": "TASTIERA / MOUSE", "color": Color("#34d97b"), "glyphs": kbm_primary},
-		{"file": "glyphs_kbm_only.tres", "id": "kbm_only", "label": "SOLO TASTIERA", "color": Color("#38b6ff"), "glyphs": kbm_only},
-		{"file": "glyphs_ps.tres", "id": "ps", "label": "PLAYSTATION", "color": Color("#4da6ff"), "glyphs": pad_tables["ps"]},
-		{"file": "glyphs_xbox.tres", "id": "xbox", "label": "XBOX", "color": Color("#34d97b"), "glyphs": pad_tables["xbox"]},
-		{"file": "glyphs_switch.tres", "id": "switch", "label": "NINTENDO SWITCH", "color": Color("#ff3b5c"), "glyphs": pad_tables["switch"]},
-		{"file": "glyphs_gamepad.tres", "id": "gamepad", "label": "GAMEPAD", "color": Color("#ffbe3b"), "glyphs": pad_tables["gamepad"]},
+		{
+			"file": "glyphs_kbm.tres",
+			"id": "kbm",
+			"label": "TASTIERA / MOUSE",
+			"color": Color("#34d97b"),
+			"glyphs": kbm_primary
+		},
+		{
+			"file": "glyphs_kbm_only.tres",
+			"id": "kbm_only",
+			"label": "SOLO TASTIERA",
+			"color": Color("#38b6ff"),
+			"glyphs": kbm_only
+		},
+		{
+			"file": "glyphs_ps.tres",
+			"id": "ps",
+			"label": "PLAYSTATION",
+			"color": Color("#4da6ff"),
+			"glyphs": pad_tables["ps"]
+		},
+		{
+			"file": "glyphs_xbox.tres",
+			"id": "xbox",
+			"label": "XBOX",
+			"color": Color("#34d97b"),
+			"glyphs": pad_tables["xbox"]
+		},
+		{
+			"file": "glyphs_switch.tres",
+			"id": "switch",
+			"label": "NINTENDO SWITCH",
+			"color": Color("#ff3b5c"),
+			"glyphs": pad_tables["switch"]
+		},
+		{
+			"file": "glyphs_gamepad.tres",
+			"id": "gamepad",
+			"label": "GAMEPAD",
+			"color": Color("#ffbe3b"),
+			"glyphs": pad_tables["gamepad"]
+		},
 	]
 
 	var ok := true

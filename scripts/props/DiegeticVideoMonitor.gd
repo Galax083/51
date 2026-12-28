@@ -58,7 +58,9 @@ func _sync_viewport_update_mode() -> void:
 	var live: bool = _monitor_active and is_visible_in_tree()
 	set_process(live and _is_using_fallback)
 	if _sub_viewport != null and is_instance_valid(_sub_viewport):
-		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
+		_sub_viewport.render_target_update_mode = (
+			SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
+		)
 
 
 func _process(delta: float) -> void:

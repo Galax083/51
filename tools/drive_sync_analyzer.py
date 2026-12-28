@@ -16,21 +16,21 @@ Modalita':
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
-from typing import Any, Callable, Mapping, Sequence
-
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+from typing import Any
 
 # --- Costanti & Percorsi ---
 
@@ -112,9 +112,7 @@ FROZEN_FOLDER_MARKERS: tuple[str, ...] = (
     ".smaltimento ai",
 )
 
-LEGACY_FOLDER_MARKERS: tuple[str, ...] = (
-    "modelli 3d (slagblender3d)",
-)
+LEGACY_FOLDER_MARKERS: tuple[str, ...] = ("modelli 3d (slagblender3d)",)
 
 WORKSPACE_EXPORT_MAP: dict[str, tuple[str, str]] = {
     GDOC_MIME: ("md", ".md"),
@@ -125,12 +123,8 @@ WORKSPACE_EXPORT_MAP: dict[str, tuple[str, str]] = {
 TEXT_EXTENSIONS: frozenset[str] = frozenset({".md", ".txt", ".json", ".csv"})
 VIDEO_EXTENSIONS: frozenset[str] = frozenset({".mp4", ".mov", ".webm", ".ogv", ".mkv", ".avi"})
 AUDIO_EXTENSIONS: frozenset[str] = frozenset({".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac"})
-MODEL_3D_EXTENSIONS: frozenset[str] = frozenset(
-    {".glb", ".gltf", ".obj", ".fbx", ".blend", ".stl"}
-)
-IMAGE_EXTENSIONS: frozenset[str] = frozenset(
-    {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tga", ".svg"}
-)
+MODEL_3D_EXTENSIONS: frozenset[str] = frozenset({".glb", ".gltf", ".obj", ".fbx", ".blend", ".stl"})
+IMAGE_EXTENSIONS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tga", ".svg"})
 
 WINDOWS_RESERVED_NAMES: frozenset[str] = frozenset(
     {
@@ -145,9 +139,7 @@ WINDOWS_RESERVED_NAMES: frozenset[str] = frozenset(
 
 # Regex compilate
 RE_ALPHA_MINOR = re.compile(r"\balpha\s+0\.(\d+)\b", re.IGNORECASE)
-RE_HANDOFF_MILESTONE = re.compile(
-    r"milestone:\**\s*`?alpha\s+0\.(\d+)(?:\.\d+)?`?", re.IGNORECASE
-)
+RE_HANDOFF_MILESTONE = re.compile(r"milestone:\**\s*`?alpha\s+0\.(\d+)(?:\.\d+)?`?", re.IGNORECASE)
 RE_HANDOFF_PATCH = re.compile(r"\balpha\s+0\.(\d+)\.\d+\b", re.IGNORECASE)
 RE_PREVIEW_OLD_VERSION = re.compile(r"(?<![a-z0-9])v1\.(?:1[01]|[1-9])(?![0-9])", re.IGNORECASE)
 RE_DRIVE_INDEX_ID = re.compile(r"`([A-Za-z0-9_-]{25,45})`")
@@ -431,9 +423,7 @@ def assign_local_paths(nodes: Sequence[DriveNode], mirror_dir: Path = MIRROR_DIR
     for node in sorted(nodes, key=lambda n: (n.drive_path, n.id)):
         if node.is_folder or node.tier != TIER_ACTIVE_BETA:
             continue
-        if node.mime_type.startswith("application/vnd.google-apps.") and (
-            node.mime_type not in WORKSPACE_EXPORT_MAP
-        ):
+        if node.mime_type.startswith("application/vnd.google-apps.") and (node.mime_type not in WORKSPACE_EXPORT_MAP):
             continue
 
         parts = _split_path_parts(node.drive_path)
@@ -559,9 +549,7 @@ def list_folder_readonly(gdrive_bin: str, folder_id: str) -> list[dict[str, Any]
                 # Alcune versioni stampano testo innocuo per cartelle vuote.
                 if "no files" in raw.lower():
                     return []
-                raise DriveCLIError(
-                    f"Output JSON non valido da ls {folder_id}: {exc} ({raw[:200]})"
-                ) from exc
+                raise DriveCLIError(f"Output JSON non valido da ls {folder_id}: {exc} ({raw[:200]})") from exc
             if parsed is None:
                 return []
             if isinstance(parsed, list):
@@ -723,10 +711,7 @@ def transfer_node_readonly(gdrive_bin: str, node: DriveNode, dest_path: Path) ->
 
 def is_migrated_off_drive_secret(item_id: str, name: str = "") -> bool:
     """True se il nodo corrisponde ai 2 file segreti migrati in C:\\SLA\\.env.local."""
-    return (
-        item_id in MIGRATED_OFF_DRIVE_SECRET_IDS
-        or name.strip().lower() in MIGRATED_OFF_DRIVE_SECRET_NAMES
-    )
+    return item_id in MIGRATED_OFF_DRIVE_SECRET_IDS or name.strip().lower() in MIGRATED_OFF_DRIVE_SECRET_NAMES
 
 
 def collect_removed_records(
@@ -736,9 +721,7 @@ def collect_removed_records(
 ) -> list[dict[str, Any]]:
     """Raccoglie i record rimossi da Drive escludendo i segreti migrati off-Drive."""
     removed_records: list[dict[str, Any]] = []
-    for old_id, old_item in sorted(
-        prev_manifest.items(), key=lambda kv: str(kv[1].get("drive_path", ""))
-    ):
+    for old_id, old_item in sorted(prev_manifest.items(), key=lambda kv: str(kv[1].get("drive_path", ""))):
         if old_id in scanned_ids:
             continue
         if is_migrated_off_drive_secret(old_id, str(old_item.get("name", ""))):
@@ -922,9 +905,7 @@ def build_knowledge_audit_md(
         (rec for rec in records if str(rec["id"]) not in drive_index_ids and rec["tier"] == TIER_ACTIVE_BETA),
         key=lambda r: str(r["drive_path"]).lower(),
     )
-    stale_in_index = sorted(
-        i for i in (drive_index_ids - scanned_ids) if i not in MIGRATED_OFF_DRIVE_SECRET_IDS
-    )
+    stale_in_index = sorted(i for i in (drive_index_ids - scanned_ids) if i not in MIGRATED_OFF_DRIVE_SECRET_IDS)
 
     lines: list[str] = [
         "# Drive Knowledge Audit — `The Slaughter~out!`",
@@ -932,8 +913,8 @@ def build_knowledge_audit_md(
         f"- **Generato (UTC):** `{generated_at}`",
         f"- **Root Drive ID:** `{DRIVE_ROOT_ID}` (`{DRIVE_ROOT_NAME}`)",
         f"- **Milestone Minor Attiva (`HANDOFF.md`):** `Alpha 0.{active_minor}`",
-        f"- **Modalita' Accesso:** `gdrive readonly` esclusivo (zero `mutate`, zero download `BLOCKED`/`FROZEN_REF_ONLY`/`LEGACY_ARCHIVE`)",
-        f"- **Mirror Locale:** `tmp/drive_mirror/` (protetto da `.gdignore`)",
+        "- **Modalita' Accesso:** `gdrive readonly` esclusivo (zero `mutate`, zero download `BLOCKED`/`FROZEN_REF_ONLY`/`LEGACY_ARCHIVE`)",
+        "- **Mirror Locale:** `tmp/drive_mirror/` (protetto da `.gdignore`)",
         "",
         "## 1. Sintesi Censimento",
         "",
@@ -1128,9 +1109,7 @@ def run_full_sync(force: bool = False) -> int:
             sync_status = "FOLDER" if node.is_folder else "SKIPPED_LEGACY"
         elif node.is_folder:
             sync_status = "FOLDER"
-        elif node.mime_type.startswith("application/vnd.google-apps.") and (
-            node.mime_type not in WORKSPACE_EXPORT_MAP
-        ):
+        elif node.mime_type.startswith("application/vnd.google-apps.") and (node.mime_type not in WORKSPACE_EXPORT_MAP):
             sync_status = "WORKSPACE_UNSUPPORTED_SKIPPED"
         elif node.size is not None and node.size > MAX_BINARY_BYTES:
             sync_status = "INDEXED_LARGE_SKIPPED"
@@ -1506,8 +1485,16 @@ def run_self_test() -> int:
 
     def _test_migrated_secrets_excluded_from_removed() -> tuple[bool, str]:
         prev = {
-            "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p": {"name": "UrlDiscordUpdate.txt", "drive_path": "UrlDiscordUpdate.txt", "tier": TIER_BLOCKED},
-            "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4": {"name": "TelegramUpdateConfig.txt", "drive_path": "TelegramUpdateConfig.txt", "tier": TIER_BLOCKED},
+            "1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p": {
+                "name": "UrlDiscordUpdate.txt",
+                "drive_path": "UrlDiscordUpdate.txt",
+                "tier": TIER_BLOCKED,
+            },
+            "1_XUjxkqxDqnNBlZADN3tXP7IMHLyWnlhCY0g3Hk2FJ4": {
+                "name": "TelegramUpdateConfig.txt",
+                "drive_path": "TelegramUpdateConfig.txt",
+                "tier": TIER_BLOCKED,
+            },
             "regular_missing_id": {"name": "RegularDoc.md", "drive_path": "RegularDoc.md", "tier": TIER_ACTIVE_BETA},
         }
         removed = collect_removed_records(prev, set(), set())
@@ -1515,7 +1502,9 @@ def run_self_test() -> int:
         ok = ids == ["regular_missing_id"]
         return ok, f"removed_ids={ids}"
 
-    checks.append(("guard:migrated_off_drive_secrets_excluded_from_removed", _test_migrated_secrets_excluded_from_removed))
+    checks.append(
+        ("guard:migrated_off_drive_secrets_excluded_from_removed", _test_migrated_secrets_excluded_from_removed)
+    )
 
     def _test_rate_limit_detection() -> tuple[bool, str]:
         ok = _is_rate_limit_error("Error 403: rateLimitExceeded") and not _is_rate_limit_error("Error 404: notFound")

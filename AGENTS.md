@@ -20,7 +20,7 @@
 ## Principio SIAG-First & Master Bible (`Alpha 0.6.4`)
 - **Fonte canonica unica:** `docs/SLA_MASTER_BIBLE.md` (e `docs/sla_master_bible.json`).
 - **SIAG-First:** prima di produrre a mano asset 3D, armi, VFX/shader, bilanciamenti, audio o audit visivi, progettare il flusso tramite il modulo SIAG competente (`C:\SLA_Studio\`, `tmp/studio_inbox/` → `tools/import_studio_bundle.py`).
-- **Preflight doppio a ogni sessione:** `python tools/drive_sync_analyzer.py --check` + `python tools/studio_sync.py --sync --check-contracts`.
+- **Preflight doppio a ogni sessione:** `python tools/drive_sync_analyzer.py --check` + `python tools/studio_sync.py --sync --check-contracts` + `pre-commit run --all-files`.
 
 ## Delega Subagenti (`Galax083/51`)
 - Tieni **Neon (Medium/High)** fisso nella chat principale come modello standard, con **Opus (Medium/High)** solo come opzione secondaria per alternare/ruotare i token (no `Orchestrator`).
@@ -55,3 +55,16 @@ Prima di aprire una pull request o fare push su `main`, esegui in locale gli ste
    python3 -m py_compile tools/*.py
    ```
 
+## Guardrail Pre-Commit Locale (`.pre-commit-config.yaml`)
+Tutti i commit e le verifiche locali su Windows (`C:\SLA`) e Linux utilizzano `pre-commit` con hook version-pinned (`pre-commit-hooks`, `ruff`, `gdlint`, `gdformat`, `gitleaks`):
+
+1. **Installazione una tantum degli hook Git locali:**
+   ```bash
+   pip install pre-commit
+   pre-commit install
+   ```
+2. **Esecuzione manuale sull'intero repository (prima di aprire una PR o lanciare `tools/release_sync.py`):**
+   ```bash
+   pre-commit run --all-files
+   ```
+3. **Configurazioni versionate alla root:** `.pre-commit-config.yaml`, `pyproject.toml` (`ruff`), `.gdlintrc` (`gdlint`/`gdformat`), `.gitleaks.toml` (`gitleaks`, con allowlist limitata a `.env.example`).

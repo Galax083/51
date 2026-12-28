@@ -1,7 +1,6 @@
 class_name UiThemeFactory
 extends RefCounted
 
-
 const COL_BG := Color(0.068, 0.086, 0.118, 0.74)
 const COL_BG_SOLID := Color(0.075, 0.096, 0.132, 0.90)
 const COL_PANEL_ALT := Color(0.11, 0.135, 0.18, 0.80)
@@ -20,8 +19,18 @@ const COL_GLASS_BG := Color(0.042, 0.056, 0.080, 0.82)
 const COL_GLASS_RIM := Color(0.20, 0.85, 0.48, 0.34)
 const COL_FOCUS_RING := Color("#149c5e")
 const COL_FOCUS_BG := Color(0.06, 0.16, 0.13, 0.96)
+const FIGHTER_PORTRAIT_PATHS: Dictionary = {
+	"nastysean": "res://assets/ui/portrait_nastysean.jpg",
+	"sansqlv": "res://assets/ui/portrait_sansqlv.jpg",
+	"sansqlv_awakened": "res://assets/ui/portrait_sansqlv.jpg",
+	"aledez": "res://assets/ui/card_aledez.jpg",
+	"manuelito": "res://assets/ui/card_manuelito.jpg",
+	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
+}
 
-class CornerBracketOverlay extends Control:
+
+class CornerBracketOverlay:
+	extends Control
 	## iOS Liquid Glass specular top-edge sheen + subtle bottom lip (preserves class name for compatibility).
 	var bracket_color: Color = Color(1.0, 1.0, 1.0, 0.22)
 	var arm_length: float = 18.0
@@ -42,12 +51,16 @@ class CornerBracketOverlay extends Control:
 		var pad_x := clampf(arm_length, 12.0, minf(24.0, w * 0.2))
 		if w <= pad_x * 2.0 + 4.0:
 			return
-		var rim_tint := Color(1.0, 1.0, 1.0, 0.22).lerp(Color(bracket_color.r, bracket_color.g, bracket_color.b, 0.28), 0.25)
+		var rim_tint := Color(1.0, 1.0, 1.0, 0.22).lerp(
+			Color(bracket_color.r, bracket_color.g, bracket_color.b, 0.28), 0.25
+		)
 		draw_line(Vector2(pad_x, 1.5), Vector2(w - pad_x, 1.5), rim_tint, 1.2, true)
 		if h > 16.0:
 			draw_line(Vector2(pad_x, h - 1.5), Vector2(w - pad_x, h - 1.5), Color(0.0, 0.0, 0.0, 0.26), 1.0, true)
 
-class SegmentedBar extends Control:
+
+class SegmentedBar:
+	extends Control
 	## iOS smooth rounded capsule progress bar with top specular gloss and optional dividers for stat bars.
 	var segments: int = 16
 	var ratio: float = 1.0:
@@ -60,6 +73,8 @@ class SegmentedBar extends Control:
 	var empty_color: Color = Color(1.0, 1.0, 1.0, 0.12)
 	var border_color: Color = Color(1.0, 1.0, 1.0, 0.16)
 	var gap: float = 3.0
+	var _track_sb: StyleBoxFlat = null
+	var _fill_sb: StyleBoxFlat = null
 
 	func _init(seg_count: int = 16, col: Color = Color("#34d97b"), min_sz: Vector2 = Vector2(180, 14)) -> void:
 		segments = maxi(4, seg_count)
@@ -67,9 +82,6 @@ class SegmentedBar extends Control:
 		border_color = Color(1.0, 1.0, 1.0, 0.14)
 		custom_minimum_size = min_sz
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var _track_sb: StyleBoxFlat = null
-	var _fill_sb: StyleBoxFlat = null
 
 	func _ensure_styleboxes() -> void:
 		if _track_sb == null:
@@ -101,7 +113,9 @@ class SegmentedBar extends Control:
 			var sheen_w := maxf(0.0, fill_w - float(frad))
 			if sheen_w > 4.0:
 				var sx := pad + float(frad) * 0.5
-				draw_line(Vector2(sx, pad + 2.0), Vector2(sx + sheen_w, pad + 2.0), Color(1.0, 1.0, 1.0, 0.36), 1.5, true)
+				draw_line(
+					Vector2(sx, pad + 2.0), Vector2(sx + sheen_w, pad + 2.0), Color(1.0, 1.0, 1.0, 0.36), 1.5, true
+				)
 
 		if segments <= 6 and size.x > 30.0:
 			var step_w := (size.x - pad * 2.0) / float(segments)
@@ -109,10 +123,14 @@ class SegmentedBar extends Control:
 				var lx := pad + float(i) * step_w
 				draw_line(Vector2(lx, pad + 1.0), Vector2(lx, size.y - pad - 1.0), Color(0.05, 0.07, 0.10, 0.45), 1.5)
 
-static func add_corner_brackets(target: Control, color: Color = COL_ACCENT, arm: float = 16.0, thick: float = 1.2) -> CornerBracketOverlay:
+
+static func add_corner_brackets(
+	target: Control, color: Color = COL_ACCENT, arm: float = 16.0, thick: float = 1.2
+) -> CornerBracketOverlay:
 	var ov := CornerBracketOverlay.new(color, arm, thick, 1.0)
 	target.add_child(ov)
 	return ov
+
 
 static func style_combo_label(lbl: Label, font_size: int = 32, color: Color = COL_DANGER) -> void:
 	lbl.add_theme_font_size_override("font_size", font_size)
@@ -123,6 +141,7 @@ static func style_combo_label(lbl: Label, font_size: int = 32, color: Color = CO
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
 	lbl.add_theme_constant_override("shadow_offset_y", 4)
 
+
 static func style_outlined_label(lbl: Label, font_size: int, color: Color, outline: int = 4) -> void:
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", color)
@@ -131,6 +150,7 @@ static func style_outlined_label(lbl: Label, font_size: int, color: Color, outli
 	lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.45))
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
 	lbl.add_theme_constant_override("shadow_offset_y", 2)
+
 
 static func make_dynamic_island_style(accent: Color = COL_ACCENT) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -154,6 +174,7 @@ static func make_dynamic_island_style(accent: Color = COL_ACCENT) -> StyleBoxFla
 	sb.anti_aliasing = true
 	return sb
 
+
 static func make_capsule_chip_style(fill_col: Color, border_col: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = fill_col
@@ -172,6 +193,7 @@ static func make_capsule_chip_style(fill_col: Color, border_col: Color) -> Style
 	sb.content_margin_bottom = 5
 	sb.anti_aliasing = true
 	return sb
+
 
 static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -194,6 +216,7 @@ static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelCo
 	p.add_child(l)
 	return p
 
+
 static func make_dossier_tag(text: String, accent: Color = COL_DOSSIER) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := make_capsule_chip_style(Color(accent.r, accent.g, accent.b, 0.22), Color(1.0, 1.0, 1.0, 0.26))
@@ -213,7 +236,10 @@ static func make_dossier_tag(text: String, accent: Color = COL_DOSSIER) -> Panel
 	p.add_child(l)
 	return p
 
-static func make_panel_style(border_color: Color = COL_ACCENT, bg_color: Color = COL_BG, border_w: int = 1) -> StyleBoxFlat:
+
+static func make_panel_style(
+	border_color: Color = COL_ACCENT, bg_color: Color = COL_BG, border_w: int = 1
+) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_color
 	var glass_rim := border_color.lerp(Color(1.0, 1.0, 1.0, 0.26), 0.58)
@@ -238,6 +264,7 @@ static func make_panel_style(border_color: Color = COL_ACCENT, bg_color: Color =
 	sb.anti_aliasing = true
 	return sb
 
+
 static func make_button_style(border_color: Color, bg_color: Color, border_w: int = 1) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_color
@@ -260,11 +287,9 @@ static func make_button_style(border_color: Color, bg_color: Color, border_w: in
 	sb.anti_aliasing = true
 	return sb
 
+
 static func make_focus_style(
-	border_color: Color = COL_FOCUS_RING,
-	bg_color: Color = COL_FOCUS_BG,
-	border_w: int = 2,
-	corner_radius: int = 12
+	border_color: Color = COL_FOCUS_RING, bg_color: Color = COL_FOCUS_BG, border_w: int = 2, corner_radius: int = 12
 ) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_color
@@ -284,6 +309,7 @@ static func make_focus_style(
 	sb.content_margin_bottom = 8
 	sb.anti_aliasing = true
 	return sb
+
 
 static func create_terminal_theme() -> Theme:
 	var theme := Theme.new()
@@ -315,10 +341,18 @@ static func create_terminal_theme() -> Theme:
 	theme.set_color("font_focus_color", "OptionButton", COL_TEXT)
 
 	var chk_focus := make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 12)
-	theme.set_stylebox("normal", "CheckButton", make_button_style(Color(1.0, 1.0, 1.0, 0.12), Color(1.0, 1.0, 1.0, 0.06), 1))
-	theme.set_stylebox("hover", "CheckButton", make_button_style(Color(1.0, 1.0, 1.0, 0.24), Color(1.0, 1.0, 1.0, 0.12), 1))
+	theme.set_stylebox(
+		"normal", "CheckButton", make_button_style(Color(1.0, 1.0, 1.0, 0.12), Color(1.0, 1.0, 1.0, 0.06), 1)
+	)
+	theme.set_stylebox(
+		"hover", "CheckButton", make_button_style(Color(1.0, 1.0, 1.0, 0.24), Color(1.0, 1.0, 1.0, 0.12), 1)
+	)
 	theme.set_stylebox("focus", "CheckButton", chk_focus)
-	theme.set_stylebox("pressed", "CheckButton", make_button_style(COL_ACCENT, Color(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 0.22), 1))
+	theme.set_stylebox(
+		"pressed",
+		"CheckButton",
+		make_button_style(COL_ACCENT, Color(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 0.22), 1)
+	)
 	theme.set_color("font_color", "CheckButton", COL_TEXT)
 	theme.set_color("font_focus_color", "CheckButton", COL_TEXT)
 
@@ -349,16 +383,10 @@ static func create_terminal_theme() -> Theme:
 
 	return theme
 
-const FIGHTER_PORTRAIT_PATHS: Dictionary = {
-	"nastysean": "res://assets/ui/portrait_nastysean.jpg",
-	"sansqlv": "res://assets/ui/portrait_sansqlv.jpg",
-	"sansqlv_awakened": "res://assets/ui/portrait_sansqlv.jpg",
-	"aledez": "res://assets/ui/card_aledez.jpg",
-	"manuelito": "res://assets/ui/card_manuelito.jpg",
-	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
-}
 
-static func make_dark_glass_panel_style(accent: Color = COL_ACCENT, bg: Color = COL_GLASS_BG, border_w: int = 1) -> StyleBoxFlat:
+static func make_dark_glass_panel_style(
+	accent: Color = COL_ACCENT, bg: Color = COL_GLASS_BG, border_w: int = 1
+) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	var rim := accent.lerp(Color(1.0, 1.0, 1.0, 0.35), 0.25)
@@ -383,7 +411,10 @@ static func make_dark_glass_panel_style(accent: Color = COL_ACCENT, bg: Color = 
 	sb.anti_aliasing = true
 	return sb
 
-static func attach_glass_blur_backdrop(target: Control, tint: Color = Color(0.035, 0.048, 0.068, 0.72), blur_lod: float = 2.4) -> ColorRect:
+
+static func attach_glass_blur_backdrop(
+	target: Control, tint: Color = Color(0.035, 0.048, 0.068, 0.72), blur_lod: float = 2.4
+) -> ColorRect:
 	var shader_path := "res://shaders/dark_glass_blur.gdshader"
 	if not ResourceLoader.exists(shader_path):
 		return null
@@ -403,6 +434,7 @@ static func attach_glass_blur_backdrop(target: Control, tint: Color = Color(0.03
 	target.add_child(rect)
 	target.move_child(rect, 0)
 	return rect
+
 
 static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54)) -> PanelContainer:
 	var frame := PanelContainer.new()

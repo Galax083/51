@@ -11,8 +11,6 @@ const DEVICE_XBOX := "xbox"
 const DEVICE_SWITCH := "switch"
 const DEVICE_GAMEPAD := "gamepad"
 
-var _fallback_device: String = DEVICE_KBM
-
 var current_device: String:
 	get:
 		if has_node("/root/InputManager"):
@@ -32,41 +30,51 @@ var last_joy_id: int:
 			return int(get_node("/root/InputManager").get("last_joy_id"))
 		return -1
 
+var _fallback_device: String = DEVICE_KBM
+
+
 func _ready() -> void:
 	if has_node("/root/InputManager"):
 		var im := get_node("/root/InputManager")
 		im.input_device_changed.connect(func(dev: String): input_device_changed.emit(dev))
 		im.preset_changed.connect(func(_p: String): input_device_changed.emit(current_device))
 
+
 func get_device_label() -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("get_device_label"))
 	return "TASTIERA / MOUSE"
+
 
 func glyph(token: String) -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("glyph", token))
 	return "[" + token + "]"
 
+
 func format_tokens(template: String) -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("format_tokens", template))
 	return template
+
 
 func format_steps(steps: Array) -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("format_steps", steps))
 	return " → ".join(steps)
 
+
 func get_hud_quick_bar() -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("get_hud_quick_bar"))
 	return "[Tab / V] Lista Mosse   [H] Comandi   [Esc] Pausa"
 
+
 func get_compact_device_hint() -> String:
 	if has_node("/root/InputManager"):
 		return str(get_node("/root/InputManager").call("get_compact_device_hint"))
 	return "INPUT: TASTIERA / MOUSE"
+
 
 func get_active_glyph_set() -> InputGlyphSet:
 	if has_node("/root/InputManager"):

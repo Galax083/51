@@ -16,12 +16,15 @@ var _debug_slowmo: float = 1.0
 var _debug_paused: bool = false
 var _frame_step_pending: int = 0
 
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_sync_scene_guard()
 
+
 func _exit_tree() -> void:
 	clear_all()
+
 
 func _process(delta: float) -> void:
 	_sync_scene_guard()
@@ -49,6 +52,7 @@ func _process(delta: float) -> void:
 	if not expired_keys.is_empty():
 		_recompute_scale()
 
+
 func _sync_scene_guard() -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null or tree.current_scene == null:
@@ -57,6 +61,7 @@ func _sync_scene_guard() -> void:
 	if _last_scene_id != 0 and current_id != _last_scene_id:
 		clear_all()
 	_last_scene_id = current_id
+
 
 func request_scale(tag: String, scale: float, priority: int = PRIORITY_HITSTOP, duration_sec: float = -1.0) -> void:
 	var clamped_scale: float = clampf(scale, 0.05, 4.0)
@@ -67,9 +72,11 @@ func request_scale(tag: String, scale: float, priority: int = PRIORITY_HITSTOP, 
 	}
 	_recompute_scale()
 
+
 func release_scale(tag: String) -> void:
 	if _entries.erase(tag):
 		_recompute_scale()
+
 
 func clear_all() -> void:
 	_entries.clear()
@@ -82,6 +89,7 @@ func clear_all() -> void:
 	if tree != null:
 		tree.paused = false
 
+
 func set_debug_slowmo(scale: float) -> void:
 	if absf(scale - 1.0) < 0.001:
 		_debug_slowmo = 1.0
@@ -90,12 +98,15 @@ func set_debug_slowmo(scale: float) -> void:
 		_debug_slowmo = clampf(scale, 0.05, 4.0)
 		request_scale("debug_slowmo", _debug_slowmo, PRIORITY_DEBUG, -1.0)
 
+
 func clear_debug_slowmo() -> void:
 	_debug_slowmo = 1.0
 	release_scale("debug_slowmo")
 
+
 func get_debug_slowmo() -> float:
 	return _debug_slowmo
+
 
 func set_debug_paused(paused: bool) -> void:
 	_debug_paused = paused
@@ -104,8 +115,10 @@ func set_debug_paused(paused: bool) -> void:
 	if tree != null:
 		tree.paused = paused
 
+
 func is_debug_paused() -> bool:
 	return _debug_paused
+
 
 func request_frame_step() -> void:
 	if not _debug_paused:
@@ -115,11 +128,14 @@ func request_frame_step() -> void:
 	if tree != null:
 		tree.paused = false
 
+
 func get_current_scale() -> float:
 	return _current_scale
 
+
 func get_active_count() -> int:
 	return _entries.size()
+
 
 func _recompute_scale() -> void:
 	if _entries.is_empty():

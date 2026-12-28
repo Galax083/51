@@ -20,28 +20,57 @@ const STANDARD_SOCKETS: Array[String] = [
 	"Socket_Hip_R",
 	"Socket_Hip_L",
 ]
+const ATTACK_BROW_STATES: Dictionary = {
+	"jab_l": true,
+	"jab_r": true,
+	"palm_r": true,
+	"attack": true,
+	"hook_l": true,
+	"hook_r": true,
+	"elbow_l": true,
+	"kick_l": true,
+	"kick_r": true,
+	"kick_low": true,
+	"kick_high": true,
+	"spin_kick": true,
+	"sweep_low": true,
+	"dash_knee": true,
+	"uppercut": true,
+	"slam_double": true,
+	"overhead_slam": true,
+	"ground_pound": true,
+	"sans_shoulder_ram": true,
+	"sans_bone_upper": true,
+	"sans_quake_slam": true,
+	"slash_h": true,
+	"dash_slash": true,
+	"iaido_draw": true,
+	"slash_v": true,
+	"chainsaw_rip": true,
+	"spin_slash": true,
+	"scythe_reap": true,
+	"grab_throw": true,
+	"gun_shot": true,
+	"gun_blast": true,
+	"gun_spin": true,
+	"gun_rail_beam": true,
+	"occult_palm_slash": true,
+	"occult_whip_arc": true,
+	"occult_nova": true,
+	"cast_rune": true,
+	"cast_wave": true,
+	"grimoire_beam": true,
+	"super_art": true,
+	"overdrive_pose": true,
+}
+const HIT_BROW_STATES: Dictionary = {"hit": true, "stun": true}
+const UP_BROW_STATES: Dictionary = {"jump": true, "victory": true}
 
 static var _outline_material: ShaderMaterial = null
 static var _glb_cache: Dictionary = {}
 static var _pbr_mat_cache: Dictionary = {}
 static var _prop_mat_cache: Dictionary = {}
 
-const ATTACK_BROW_STATES: Dictionary = {
-	"jab_l": true, "jab_r": true, "palm_r": true, "attack": true,
-	"hook_l": true, "hook_r": true, "elbow_l": true,
-	"kick_l": true, "kick_r": true, "kick_low": true, "kick_high": true, "spin_kick": true,
-	"sweep_low": true, "dash_knee": true,
-	"uppercut": true, "slam_double": true, "overhead_slam": true, "ground_pound": true,
-	"sans_shoulder_ram": true, "sans_bone_upper": true, "sans_quake_slam": true,
-	"slash_h": true, "dash_slash": true, "iaido_draw": true, "slash_v": true,
-	"chainsaw_rip": true, "spin_slash": true, "scythe_reap": true, "grab_throw": true,
-	"gun_shot": true, "gun_blast": true, "gun_spin": true, "gun_rail_beam": true,
-	"occult_palm_slash": true, "occult_whip_arc": true, "occult_nova": true,
-	"cast_rune": true, "cast_wave": true, "grimoire_beam": true,
-	"super_art": true, "overdrive_pose": true,
-}
-const HIT_BROW_STATES: Dictionary = {"hit": true, "stun": true}
-const UP_BROW_STATES: Dictionary = {"jump": true, "victory": true}
 
 static func get_outline_material() -> ShaderMaterial:
 	if _outline_material == null:
@@ -51,6 +80,7 @@ static func get_outline_material() -> ShaderMaterial:
 		_outline_material.set_shader_parameter("outline_color", Color(0.015, 0.02, 0.025, 1.0))
 		_outline_material.set_shader_parameter("outline_width", 0.007)
 	return _outline_material
+
 
 static func make_pbr_mat(
 	color: Color,
@@ -62,12 +92,24 @@ static func make_pbr_mat(
 	use_fabric_normal: bool = false,
 	use_concrete_normal: bool = false
 ) -> Material:
-	var preset := "concrete" if use_concrete_normal else ("fabric" if use_fabric_normal else ("metal" if metallic > 0.5 else "concrete"))
+	var preset := (
+		"concrete"
+		if use_concrete_normal
+		else ("fabric" if use_fabric_normal else ("metal" if metallic > 0.5 else "concrete"))
+	)
 	var outline_on := with_outline and GameState.outline_enabled
-	var cache_key := "%s|%s|%.2f|%.2f|%d|%s|%.2f" % [
-		preset, color.to_html(true), roughness, metallic, 1 if outline_on else 0,
-		emission_color.to_html(true), emission_energy
-	]
+	var cache_key := (
+		"%s|%s|%.2f|%.2f|%d|%s|%.2f"
+		% [
+			preset,
+			color.to_html(true),
+			roughness,
+			metallic,
+			1 if outline_on else 0,
+			emission_color.to_html(true),
+			emission_energy
+		]
+	)
 	if _pbr_mat_cache.has(cache_key):
 		return _pbr_mat_cache[cache_key]
 	var mat := PbrMaterialFactory.make_material(
@@ -89,10 +131,15 @@ static func make_pbr_mat(
 	_pbr_mat_cache[cache_key] = mat
 	return mat
 
+
 static func apply_outline_setting(root: Node, enabled: bool) -> void:
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
-		if mi.material_override is Material and mi.material_override.has_meta("supports_outline") and bool(mi.material_override.get_meta("supports_outline")):
+		if (
+			mi.material_override is Material
+			and mi.material_override.has_meta("supports_outline")
+			and bool(mi.material_override.get_meta("supports_outline"))
+		):
 			mi.material_override.next_pass = get_outline_material() if enabled else null
 		if mi.mesh != null:
 			for i in range(mi.mesh.get_surface_count()):
@@ -102,23 +149,26 @@ static func apply_outline_setting(root: Node, enabled: bool) -> void:
 	for child in root.get_children():
 		apply_outline_setting(child, enabled)
 
+
 static func create_modern_environment(
-	bg_color: Color,
-	ambient_color: Color,
-	ambient_energy: float,
-	fog_color: Color,
-	fog_density: float = 0.016
+	bg_color: Color, ambient_color: Color, ambient_energy: float, fog_color: Color, fog_density: float = 0.016
 ) -> Environment:
-	return RenderPipeline2026.create_environment({
-		"use_sky": false,
-		"bg_color": bg_color,
-		"ambient_color": ambient_color,
-		"ambient_energy": ambient_energy,
-		"fog_color": fog_color,
-		"fog_density": fog_density,
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-	})
+	return (
+		RenderPipeline2026
+		. create_environment(
+			{
+				"use_sky": false,
+				"bg_color": bg_color,
+				"ambient_color": ambient_color,
+				"ambient_energy": ambient_energy,
+				"fog_color": fog_color,
+				"fog_density": fog_density,
+				"gi_mode": "sdfgi",
+				"tonemap": "agx",
+			}
+		)
+	)
+
 
 static func create_sky_environment(
 	sky_top: Color,
@@ -128,21 +178,30 @@ static func create_sky_environment(
 	fog_color: Color = Color("#13222e"),
 	fog_density: float = 0.01
 ) -> Environment:
-	return RenderPipeline2026.create_environment({
-		"use_sky": true,
-		"sky_top": sky_top,
-		"sky_horizon": sky_horizon,
-		"ambient_energy": ambient_energy,
-		"fog_color": fog_color,
-		"fog_density": fog_density,
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-	})
+	return (
+		RenderPipeline2026
+		. create_environment(
+			{
+				"use_sky": true,
+				"sky_top": sky_top,
+				"sky_horizon": sky_horizon,
+				"ambient_energy": ambient_energy,
+				"fog_color": fog_color,
+				"fog_density": fog_density,
+				"gi_mode": "sdfgi",
+				"tonemap": "agx",
+			}
+		)
+	)
+
 
 static func apply_environment_settings(env: Environment) -> void:
 	RenderPipeline2026.apply_environment_settings(env)
 
-static func add_volumetric_cone(parent: Node3D, pos: Vector3, color: Color, radius: float = 3.2, height: float = 6.2, intensity: float = 0.18) -> MeshInstance3D:
+
+static func add_volumetric_cone(
+	parent: Node3D, pos: Vector3, color: Color, radius: float = 3.2, height: float = 6.2, intensity: float = 0.18
+) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.18
@@ -160,6 +219,7 @@ static func add_volumetric_cone(parent: Node3D, pos: Vector3, color: Color, radi
 	parent.add_child(mi)
 	return mi
 
+
 static func _load_packed(path: String) -> PackedScene:
 	if _glb_cache.has(path):
 		return _glb_cache[path]
@@ -168,6 +228,7 @@ static func _load_packed(path: String) -> PackedScene:
 	var ps := load(path) as PackedScene
 	_glb_cache[path] = ps
 	return ps
+
 
 static func instantiate_prop(prop_name: String, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
 	var ps := _load_packed(PROP_GLB_DIR + prop_name + ".glb")
@@ -181,6 +242,7 @@ static func instantiate_prop(prop_name: String, scale_vec: Vector3 = Vector3.ONE
 	var dummy_mats: Array[ShaderMaterial] = []
 	_upgrade_materials(node, Color("#c8e8d8"), 0.16, dummy_mats, false, true)
 	return node
+
 
 static func instantiate_accessory(acc_id: String, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
 	var resolved: String = "silvio_orologio" if acc_id == "orologio_fermo" else acc_id
@@ -199,6 +261,7 @@ static func instantiate_accessory(acc_id: String, scale_vec: Vector3 = Vector3.O
 	var dummy_mats: Array[ShaderMaterial] = []
 	_upgrade_materials(node, Color("#c8e8d8"), 0.22, dummy_mats, false, true)
 	return node
+
 
 static func instantiate_weapon(weapon_id: String, glow_tint: Color = Color.BLACK, glow_boost: float = 0.0) -> Node3D:
 	var ps := _load_packed(WEAPON_GLB_DIR + weapon_id + ".glb")
@@ -220,6 +283,7 @@ static func instantiate_weapon(weapon_id: String, glow_tint: Color = Color.BLACK
 	w.set_meta("weapon_mats", wmats)
 	return w
 
+
 static func _guess_preset(mat_name: String, rough: float, metal: float) -> String:
 	var ln := mat_name.to_lower()
 	if "wood" in ln or "bark" in ln or "staff" in ln or "haft" in ln or "crate" in ln:
@@ -228,13 +292,56 @@ static func _guess_preset(mat_name: String, rough: float, metal: float) -> Strin
 		return "stone"
 	if "snow" in ln:
 		return "snow"
-	if "metal" in ln or "steel" in ln or "armor" in ln or "iron" in ln or "gold" in ln or "bronze" in ln or "brass" in ln or "chrome" in ln or "chain" in ln or "rim" in ln or "blade" in ln or "tsuba" in ln or "gun" in ln or "barrel" in ln or "saw" in ln or metal > 0.55:
+	if (
+		"metal" in ln
+		or "steel" in ln
+		or "armor" in ln
+		or "iron" in ln
+		or "gold" in ln
+		or "bronze" in ln
+		or "brass" in ln
+		or "chrome" in ln
+		or "chain" in ln
+		or "rim" in ln
+		or "blade" in ln
+		or "tsuba" in ln
+		or "gun" in ln
+		or "barrel" in ln
+		or "saw" in ln
+		or metal > 0.55
+	):
 		return "metal"
-	if "tee" in ln or "hoodie" in ln or "cargo" in ln or "denim" in ln or "robe" in ln or "coat" in ln or "cloak" in ln or "cape" in ln or "beanie" in ln or "burlap" in ln or "bandage" in ln or "vest" in ln or "hat" in ln or "wrap" in ln or "tape" in ln or "paper" in ln or rough > 0.72:
+	if (
+		"tee" in ln
+		or "hoodie" in ln
+		or "cargo" in ln
+		or "denim" in ln
+		or "robe" in ln
+		or "coat" in ln
+		or "cloak" in ln
+		or "cape" in ln
+		or "beanie" in ln
+		or "burlap" in ln
+		or "bandage" in ln
+		or "vest" in ln
+		or "hat" in ln
+		or "wrap" in ln
+		or "tape" in ln
+		or "paper" in ln
+		or rough > 0.72
+	):
 		return "fabric"
 	return "concrete"
 
-static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_mats: Array[ShaderMaterial], add_outline: bool, cache_materials: bool = false) -> void:
+
+static func _upgrade_materials(
+	root: Node,
+	rim_col: Color,
+	rim_str: float,
+	out_mats: Array[ShaderMaterial],
+	add_outline: bool,
+	cache_materials: bool = false
+) -> void:
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -268,10 +375,22 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 				if orig_tex != null or orig_em_tex != null:
 					var tex_id := orig_tex.get_instance_id() if orig_tex != null else 0
 					var em_tex_id := orig_em_tex.get_instance_id() if orig_em_tex != null else 0
-					var tkey := "T|%d|%d|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
-						tex_id, em_tex_id, preset, col.to_html(true), rough, metal,
-						rim_col.to_html(true), eff_rim_str, em_col.to_html(true), em_en, 1 if outline_flag else 0
-					]
+					var tkey := (
+						"T|%d|%d|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d"
+						% [
+							tex_id,
+							em_tex_id,
+							preset,
+							col.to_html(true),
+							rough,
+							metal,
+							rim_col.to_html(true),
+							eff_rim_str,
+							em_col.to_html(true),
+							em_en,
+							1 if outline_flag else 0
+						]
+					)
 					if cache_materials and _prop_mat_cache.has(tkey):
 						var cached_tex: ShaderMaterial = _prop_mat_cache[tkey]
 						mi.set_surface_override_material(s, cached_tex)
@@ -304,25 +423,27 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 					mi.set_surface_override_material(s, sm_tex)
 					out_mats.append(sm_tex)
 					continue
-				var nkey := "N|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d" % [
-					preset, col.to_html(true), rough, metal,
-					rim_col.to_html(true), eff_rim_str, em_col.to_html(true), em_en, 1 if outline_flag else 0
-				]
+				var nkey := (
+					"N|%s|%s|%.2f|%.2f|%s|%.2f|%s|%.2f|%d"
+					% [
+						preset,
+						col.to_html(true),
+						rough,
+						metal,
+						rim_col.to_html(true),
+						eff_rim_str,
+						em_col.to_html(true),
+						em_en,
+						1 if outline_flag else 0
+					]
+				)
 				if cache_materials and _prop_mat_cache.has(nkey):
 					var cached_sm: ShaderMaterial = _prop_mat_cache[nkey]
 					mi.set_surface_override_material(s, cached_sm)
 					out_mats.append(cached_sm)
 					continue
 				var sm := PbrMaterialFactory.make_material(
-					col,
-					preset,
-					rough,
-					metal,
-					Vector2(2.4, 2.4),
-					rim_col,
-					eff_rim_str,
-					em_col,
-					em_en
+					col, preset, rough, metal, Vector2(2.4, 2.4), rim_col, eff_rim_str, em_col, em_en
 				)
 				sm.set_meta("supports_outline", outline_flag)
 				if outline_flag and GameState.outline_enabled:
@@ -334,47 +455,199 @@ static func _upgrade_materials(root: Node, rim_col: Color, rim_str: float, out_m
 	for child in root.get_children():
 		_upgrade_materials(child, rim_col, rim_str, out_mats, add_outline, cache_materials)
 
+
 static func get_weapon_loadout(char_id: String, form_id: String = "") -> Dictionary:
 	if form_id == "nasty_katana_grip":
-		return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#ff8e2b"), "glow": 2.4, "rot": Vector3(-74, 0, 0), "scale": 1.04}
+		return {
+			"socket": "RightWeaponSocket",
+			"weapon": "katana_shadow",
+			"tint": Color("#ff8e2b"),
+			"glow": 2.4,
+			"rot": Vector3(-74, 0, 0),
+			"scale": 1.04
+		}
 	if form_id == "sansqlv_katana_grip":
-		return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#6bff8a"), "glow": 2.6, "rot": Vector3(-74, 0, 0), "scale": 1.12}
+		return {
+			"socket": "RightWeaponSocket",
+			"weapon": "katana_shadow",
+			"tint": Color("#6bff8a"),
+			"glow": 2.6,
+			"rot": Vector3(-74, 0, 0),
+			"scale": 1.12
+		}
 	if form_id == "sansqlv_awakened":
-		return {"socket": "RightWeaponSocket", "weapon": "bone_blade", "tint": Color("#39ff6d"), "glow": 3.0, "rot": Vector3(-74, 0, 0), "scale": 1.14}
+		return {
+			"socket": "RightWeaponSocket",
+			"weapon": "bone_blade",
+			"tint": Color("#39ff6d"),
+			"glow": 3.0,
+			"rot": Vector3(-74, 0, 0),
+			"scale": 1.14
+		}
 	if form_id == "aledez_katana_grip":
-		return {"socket": "LeftWeaponSocket", "weapon": "katana_shadow", "tint": Color("#b46bff"), "glow": 2.6, "rot": Vector3(-74, 0, 0), "scale": 1.02, "secondary": {"socket": "RightWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#b46bff"), "glow": 3.0, "rot": Vector3(-90, 0, 0), "scale": 1.06}}
+		return {
+			"socket": "LeftWeaponSocket",
+			"weapon": "katana_shadow",
+			"tint": Color("#b46bff"),
+			"glow": 2.6,
+			"rot": Vector3(-74, 0, 0),
+			"scale": 1.02,
+			"secondary":
+			{
+				"socket": "RightWeaponSocket",
+				"weapon": "plasma_pistol",
+				"tint": Color("#b46bff"),
+				"glow": 3.0,
+				"rot": Vector3(-90, 0, 0),
+				"scale": 1.06
+			}
+		}
 	if form_id == "aledez_demon":
-		return {"socket": "RightWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#ff2442"), "glow": 4.2, "rot": Vector3(-90, 0, 0), "scale": 1.1}
+		return {
+			"socket": "RightWeaponSocket",
+			"weapon": "plasma_pistol",
+			"tint": Color("#ff2442"),
+			"glow": 4.2,
+			"rot": Vector3(-90, 0, 0),
+			"scale": 1.1
+		}
 	if form_id == "manuelito_demon":
-		return {"socket": "FloatingSocket_R", "weapon": "occult_grimoire", "tint": Color("#ff2b4a"), "glow": 4.0, "rot": Vector3(12, -20, 0), "scale": 1.18}
+		return {
+			"socket": "FloatingSocket_R",
+			"weapon": "occult_grimoire",
+			"tint": Color("#ff2b4a"),
+			"glow": 4.0,
+			"rot": Vector3(12, -20, 0),
+			"scale": 1.18
+		}
 	if form_id == "sonny_risveglio":
-		return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff2b4a"), "glow": 3.0, "rot": Vector3(-72, 0, 0), "scale": 1.12}
+		return {
+			"socket": "RightWeaponSocket",
+			"weapon": "chainsaw_sawjer",
+			"tint": Color("#ff2b4a"),
+			"glow": 3.0,
+			"rot": Vector3(-72, 0, 0),
+			"scale": 1.12
+		}
 	if form_id == "sonny_final":
-		return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff1233"), "glow": 4.2, "rot": Vector3(-72, 0, 0), "scale": 1.20}
+		return {
+			"socket": "RightWeaponSocket",
+			"weapon": "chainsaw_sawjer",
+			"tint": Color("#ff1233"),
+			"glow": 4.2,
+			"rot": Vector3(-72, 0, 0),
+			"scale": 1.20
+		}
 
 	match char_id:
 		"nastysean":
-			return {"socket": "RightWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#ff9c42"), "glow": 0.0, "rot": Vector3(0, 0, 0), "scale": 1.05, "secondary": {"socket": "LeftWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#ff9c42"), "glow": 0.0}}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "brass_knuckles",
+				"tint": Color("#ff9c42"),
+				"glow": 0.0,
+				"rot": Vector3(0, 0, 0),
+				"scale": 1.05,
+				"secondary":
+				{"socket": "LeftWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#ff9c42"), "glow": 0.0}
+			}
 		"sansqlv":
-			return {"socket": "RightWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#6bff8a"), "glow": 0.0, "rot": Vector3(0, 0, 0), "scale": 1.24, "secondary": {"socket": "LeftWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#6bff8a"), "glow": 0.0}}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "brass_knuckles",
+				"tint": Color("#6bff8a"),
+				"glow": 0.0,
+				"rot": Vector3(0, 0, 0),
+				"scale": 1.24,
+				"secondary":
+				{"socket": "LeftWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#6bff8a"), "glow": 0.0}
+			}
 		"aledez":
-			return {"socket": "RightWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#d066ff"), "glow": 3.6, "rot": Vector3(-90, 0, 0), "scale": 1.06, "secondary": {"socket": "LeftWeaponSocket", "weapon": "plasma_pistol", "tint": Color("#ff7b1c"), "glow": 3.2, "rot": Vector3(-90, 0, 0), "scale": 1.04}}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "plasma_pistol",
+				"tint": Color("#d066ff"),
+				"glow": 3.6,
+				"rot": Vector3(-90, 0, 0),
+				"scale": 1.06,
+				"secondary":
+				{
+					"socket": "LeftWeaponSocket",
+					"weapon": "plasma_pistol",
+					"tint": Color("#ff7b1c"),
+					"glow": 3.2,
+					"rot": Vector3(-90, 0, 0),
+					"scale": 1.04
+				}
+			}
 		"manuelito":
-			return {"socket": "FloatingSocket_R", "weapon": "occult_grimoire", "tint": Color("#4da8ff"), "glow": 3.4, "rot": Vector3(14, -22, 0), "scale": 1.08}
+			return {
+				"socket": "FloatingSocket_R",
+				"weapon": "occult_grimoire",
+				"tint": Color("#4da8ff"),
+				"glow": 3.4,
+				"rot": Vector3(14, -22, 0),
+				"scale": 1.08
+			}
 		"sonny_sawjer":
-			return {"socket": "RightWeaponSocket", "weapon": "chainsaw_sawjer", "tint": Color("#ff3b4a"), "glow": 2.4, "rot": Vector3(-72, 0, 0), "scale": 1.08}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "chainsaw_sawjer",
+				"tint": Color("#ff3b4a"),
+				"glow": 2.4,
+				"rot": Vector3(-72, 0, 0),
+				"scale": 1.08
+			}
 		"sansqlv_awakened":
-			return {"socket": "RightWeaponSocket", "weapon": "bone_blade", "tint": Color("#39ff6d"), "glow": 3.0, "rot": Vector3(-74, 0, 0), "scale": 1.14}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "bone_blade",
+				"tint": Color("#39ff6d"),
+				"glow": 3.0,
+				"rot": Vector3(-74, 0, 0),
+				"scale": 1.14
+			}
 		"dazz":
-			return {"socket": "RightWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#ff4d8d"), "glow": 1.6, "rot": Vector3(0, 0, 0), "scale": 1.05, "secondary": {"socket": "LeftWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#ff4d8d"), "glow": 1.6}}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "brass_knuckles",
+				"tint": Color("#ff4d8d"),
+				"glow": 1.6,
+				"rot": Vector3(0, 0, 0),
+				"scale": 1.05,
+				"secondary":
+				{"socket": "LeftWeaponSocket", "weapon": "brass_knuckles", "tint": Color("#ff4d8d"), "glow": 1.6}
+			}
 		"vecchio_mihay":
-			return {"socket": "RightWeaponSocket", "weapon": "owl_staff", "tint": Color("#ff9b42"), "glow": 3.6, "rot": Vector3(-78, 0, 0), "scale": 1.02}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "owl_staff",
+				"tint": Color("#ff9b42"),
+				"glow": 3.6,
+				"rot": Vector3(-78, 0, 0),
+				"scale": 1.02
+			}
 		"scarecrow_fighter":
-			return {"socket": "RightWeaponSocket", "weapon": "slaughter_scythe", "tint": Color("#39ff6d"), "glow": 3.4, "rot": Vector3(-70, 0, 0), "scale": 1.06}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "slaughter_scythe",
+				"tint": Color("#39ff6d"),
+				"glow": 3.4,
+				"rot": Vector3(-70, 0, 0),
+				"scale": 1.06
+			}
 		"bat_samurai":
-			return {"socket": "RightWeaponSocket", "weapon": "katana_shadow", "tint": Color("#a06bff"), "glow": 2.8, "rot": Vector3(-74, 0, 0), "scale": 1.12}
+			return {
+				"socket": "RightWeaponSocket",
+				"weapon": "katana_shadow",
+				"tint": Color("#a06bff"),
+				"glow": 2.8,
+				"rot": Vector3(-74, 0, 0),
+				"scale": 1.12
+			}
 		_:
 			return {}
+
 
 static func _find_skeleton(node: Node) -> Skeleton3D:
 	if node is Skeleton3D:
@@ -385,6 +658,7 @@ static func _find_skeleton(node: Node) -> Skeleton3D:
 			return found
 	return null
 
+
 static func _strip_blocking_colliders(node: Node) -> void:
 	if node is StaticBody3D or node is RigidBody3D or node is CharacterBody3D:
 		var po := node as CollisionObject3D
@@ -393,7 +667,10 @@ static func _strip_blocking_colliders(node: Node) -> void:
 	for c in node.get_children():
 		_strip_blocking_colliders(c)
 
-static func attach_via_bone_or_socket(rig: Node3D, socket_name: String, bone_candidates: Array[String], child: Node3D) -> Node3D:
+
+static func attach_via_bone_or_socket(
+	rig: Node3D, socket_name: String, bone_candidates: Array[String], child: Node3D
+) -> Node3D:
 	if rig == null or child == null:
 		return null
 	var alias_sock_name: String = ""
@@ -423,6 +700,7 @@ static func attach_via_bone_or_socket(rig: Node3D, socket_name: String, bone_can
 		return sock
 	return null
 
+
 static func _bone_candidates_for_socket(socket_name: String) -> Array[String]:
 	match socket_name:
 		"RightWeaponSocket":
@@ -434,7 +712,17 @@ static func _bone_candidates_for_socket(socket_name: String) -> Array[String]:
 		_:
 			return []
 
-static func _attach_single_weapon(rig: Node3D, socket_name: String, weapon_id: String, tint: Color, glow: float, rot_deg: Vector3, sc: float, pbr_mats: Array[ShaderMaterial]) -> Node3D:
+
+static func _attach_single_weapon(
+	rig: Node3D,
+	socket_name: String,
+	weapon_id: String,
+	tint: Color,
+	glow: float,
+	rot_deg: Vector3,
+	sc: float,
+	pbr_mats: Array[ShaderMaterial]
+) -> Node3D:
 	if weapon_id.is_empty():
 		return null
 	var w := instantiate_weapon(weapon_id, tint, glow)
@@ -450,6 +738,7 @@ static func _attach_single_weapon(rig: Node3D, socket_name: String, weapon_id: S
 			pbr_mats.append(sm)
 	return w
 
+
 static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool) -> Area3D:
 	if rig == null:
 		return null
@@ -460,7 +749,9 @@ static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool) -> Area3D:
 	var area := Area3D.new()
 	area.name = "WeaponHitbox"
 	area.collision_layer = CollisionLayers.ENEMY_HITBOX if is_enemy else CollisionLayers.PLAYER_HITBOX
-	area.collision_mask = (CollisionLayers.PLAYER_HURTBOX if is_enemy else CollisionLayers.ENEMY_HURTBOX) | CollisionLayers.DESTRUCTIBLES
+	area.collision_mask = (
+		(CollisionLayers.PLAYER_HURTBOX if is_enemy else CollisionLayers.ENEMY_HURTBOX) | CollisionLayers.DESTRUCTIBLES
+	)
 	area.monitoring = false
 	area.monitorable = true
 	var cs := CollisionShape3D.new()
@@ -476,7 +767,9 @@ static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool) -> Area3D:
 			(pw as Node3D).add_child(area)
 			mounted = true
 	if not mounted:
-		var anchor := attach_via_bone_or_socket(rig, "RightWeaponSocket", _bone_candidates_for_socket("RightWeaponSocket"), area)
+		var anchor := attach_via_bone_or_socket(
+			rig, "RightWeaponSocket", _bone_candidates_for_socket("RightWeaponSocket"), area
+		)
 		if anchor == null:
 			var rfa := rig.find_child("RightForearm", true, false) as Node3D
 			if rfa != null:
@@ -487,7 +780,10 @@ static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool) -> Area3D:
 	rig.set_meta("weapon_hitbox", area)
 	return area
 
-static func attach_character_weapons(rig: Node3D, char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]) -> Node3D:
+
+static func attach_character_weapons(
+	rig: Node3D, char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]
+) -> Node3D:
 	var loadout := get_weapon_loadout(char_id, form_id)
 	if loadout.is_empty():
 		return null
@@ -522,6 +818,7 @@ static func attach_character_weapons(rig: Node3D, char_id: String, form_id: Stri
 			rig.set_meta("weapon_tip", tip)
 	return primary
 
+
 static func get_weapon_tip_global(rig: Node3D) -> Vector3:
 	if rig == null:
 		return Vector3.ZERO
@@ -530,6 +827,7 @@ static func get_weapon_tip_global(rig: Node3D) -> Vector3:
 		if is_instance_valid(tip):
 			return tip.global_position
 	return rig.global_position + Vector3(0, 1.2, 0)
+
 
 static func detach_primary_weapon(rig: Node3D) -> Node3D:
 	if rig == null or not rig.has_meta("primary_weapon"):
@@ -544,6 +842,7 @@ static func detach_primary_weapon(rig: Node3D) -> Node3D:
 	rig.remove_meta("weapon_hitbox")
 	w.set_meta("detached_global_transform", gt)
 	return w
+
 
 static func _add_samurai_gear(head: Node3D, body: Node3D, hat_col: Color, armor_col: Color, trim_col: Color) -> void:
 	var hat_mat := make_pbr_mat(hat_col, 0.58, 0.14, true, trim_col, 0.35, true)
@@ -612,6 +911,7 @@ static func _add_samurai_gear(head: Node3D, body: Node3D, hat_col: Color, armor_
 		saya.material_override = armor_mat
 		body.add_child(saya)
 
+
 static func _add_shadow_gear(head: Node3D, body: Node3D, cloth_col: Color, accent_col: Color) -> void:
 	var cloth_mat := make_pbr_mat(cloth_col, 0.72, 0.08, true, accent_col, 0.45, true)
 	var accent_mat := make_pbr_mat(accent_col, 0.20, 0.1, false, accent_col, 2.2)
@@ -646,6 +946,7 @@ static func _add_shadow_gear(head: Node3D, body: Node3D, cloth_col: Color, accen
 		sash.material_override = accent_mat
 		body.add_child(sash)
 
+
 static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]) -> void:
 	var head := rig.find_child("HeadPivot", true, false) as Node3D
 	var body := rig.find_child("BodyPivot", true, false) as Node3D
@@ -668,7 +969,7 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 
 	# Gestione esplicita di Tentacoli e ChestMaw su Sonny Sawjer (BASE pulita vs RISVEGLIO vs FINALE)
 	if char_id == "sonny_sawjer":
-		var show_tents := (form_id == "sonny_risveglio" or form_id == "sonny_final")
+		var show_tents := form_id == "sonny_risveglio" or form_id == "sonny_final"
 		if tent_l:
 			tent_l.visible = show_tents
 		if tent_r:
@@ -714,7 +1015,9 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 				for sx in [-1.0, 1.0]:
 					var horn := MeshInstance3D.new()
 					var hm := CylinderMesh.new()
-					hm.top_radius = 0.01; hm.bottom_radius = 0.048; hm.height = 0.32
+					hm.top_radius = 0.01
+					hm.bottom_radius = 0.048
+					hm.height = 0.32
 					horn.mesh = hm
 					horn.position = Vector3(sx * 0.12, 0.26, -0.02)
 					horn.rotation_degrees = Vector3(16, 0, -sx * 28)
@@ -744,7 +1047,9 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 				for sx in [-1.0, 1.0]:
 					var sp := MeshInstance3D.new()
 					var cm := CylinderMesh.new()
-					cm.top_radius = 0.015; cm.bottom_radius = 0.065; cm.height = 0.42
+					cm.top_radius = 0.015
+					cm.bottom_radius = 0.065
+					cm.height = 0.42
 					sp.mesh = cm
 					sp.position = Vector3(sx * 0.28, 0.38, 0.16)
 					sp.rotation_degrees = Vector3(36, 0, -sx * 32)
@@ -785,19 +1090,34 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 	aura.distance_fade_length = 10.0
 	rig.add_child(aura)
 
+
 static func _clear_owner_matching(node: Node, target_owner: Node) -> void:
 	if node.owner == target_owner:
 		node.owner = null
 	for child: Node in node.get_children():
 		_clear_owner_matching(child, target_owner)
 
+
 static func _is_missing_legacy_joints(rig: Node3D) -> bool:
-	for jname: String in ["HeadPivot", "LeftArm", "RightArm", "LeftForearm", "RightForearm", "LeftLeg", "RightLeg", "LeftShin", "RightShin"]:
+	for jname: String in [
+		"HeadPivot",
+		"LeftArm",
+		"RightArm",
+		"LeftForearm",
+		"RightForearm",
+		"LeftLeg",
+		"RightLeg",
+		"LeftShin",
+		"RightShin"
+	]:
 		if rig.find_child(jname, true, false) == null:
 			return true
 	return false
 
-static func _ensure_proxy_joint(rig: Node3D, parent: Node3D, node_name: String, skel: Skeleton3D, bone_name: String, fallback_pos: Vector3) -> Node3D:
+
+static func _ensure_proxy_joint(
+	rig: Node3D, parent: Node3D, node_name: String, skel: Skeleton3D, bone_name: String, fallback_pos: Vector3
+) -> Node3D:
 	var existing: Node = rig.find_child(node_name, true, false)
 	if existing is Node3D and not (existing is BoneAttachment3D):
 		return existing as Node3D
@@ -810,6 +1130,7 @@ static func _ensure_proxy_joint(rig: Node3D, parent: Node3D, node_name: String, 
 		proxy.position = fallback_pos
 	parent.add_child(proxy)
 	return proxy
+
 
 static func _ensure_studio_rig_proxies(rig: Node3D, skel: Skeleton3D) -> Dictionary:
 	var body_pivot: Node3D = rig.find_child("BodyPivot", true, false) as Node3D
@@ -828,11 +1149,15 @@ static func _ensure_studio_rig_proxies(rig: Node3D, skel: Skeleton3D) -> Diction
 	var head_p: Node3D = _ensure_proxy_joint(rig, torso_p, "HeadPivot", skel, "Head", Vector3(0.0, 0.38, 0.0))
 
 	var l_arm_p: Node3D = _ensure_proxy_joint(rig, torso_p, "LeftArm", skel, "UpperArm_L", Vector3(-0.30, 0.10, 0.0))
-	var l_fa_p: Node3D = _ensure_proxy_joint(rig, l_arm_p, "LeftForearm", skel, "Forearm_L", Vector3(-0.03, -0.24, -0.015))
+	var l_fa_p: Node3D = _ensure_proxy_joint(
+		rig, l_arm_p, "LeftForearm", skel, "Forearm_L", Vector3(-0.03, -0.24, -0.015)
+	)
 	var l_hand_p: Node3D = _ensure_proxy_joint(rig, l_fa_p, "LeftHand", skel, "Hand_L", Vector3(-0.02, -0.23, -0.01))
 
 	var r_arm_p: Node3D = _ensure_proxy_joint(rig, torso_p, "RightArm", skel, "UpperArm_R", Vector3(0.30, 0.10, 0.0))
-	var r_fa_p: Node3D = _ensure_proxy_joint(rig, r_arm_p, "RightForearm", skel, "Forearm_R", Vector3(0.03, -0.24, -0.015))
+	var r_fa_p: Node3D = _ensure_proxy_joint(
+		rig, r_arm_p, "RightForearm", skel, "Forearm_R", Vector3(0.03, -0.24, -0.015)
+	)
 	var r_hand_p: Node3D = _ensure_proxy_joint(rig, r_fa_p, "RightHand", skel, "Hand_R", Vector3(0.02, -0.23, -0.01))
 
 	var l_leg_p: Node3D = _ensure_proxy_joint(rig, pelvis_p, "LeftLeg", skel, "Thigh_L", Vector3(-0.12, -0.13, 0.0))
@@ -918,6 +1243,7 @@ static func _ensure_studio_rig_proxies(rig: Node3D, skel: Skeleton3D) -> Diction
 		"studio_sync_rests": sync_rests,
 	}
 
+
 static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
 	if not j.has("studio_skeleton"):
 		return
@@ -936,6 +1262,7 @@ static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
 			skel.set_bone_pose_rotation(bone_idx, rest_rot * Quaternion.from_euler(joint_node.rotation))
 	skel.force_update_all_bone_transforms()
 
+
 static func _is_studio_fighter_visual_approved(studio_dir: String) -> bool:
 	var meta_path: String = studio_dir + "asset_meta.json"
 	if not FileAccess.file_exists(meta_path):
@@ -953,6 +1280,7 @@ static func _is_studio_fighter_visual_approved(studio_dir: String) -> bool:
 		return false
 	var approved: Variant = meta["visual_approved"]
 	return typeof(approved) == TYPE_BOOL and (approved as bool)
+
 
 static func _ensure_standard_sockets(rig: Node3D) -> void:
 	var anchor: Node3D = rig.find_child("BodyPivot", true, false) as Node3D
@@ -983,6 +1311,7 @@ static func _ensure_standard_sockets(rig: Node3D) -> void:
 				marker.position = default_offsets.get(sock_name, Vector3.ZERO) as Vector3
 				anchor.add_child(marker)
 
+
 static func _load_studio_texture(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):
 		return null
@@ -990,6 +1319,7 @@ static func _load_studio_texture(path: String) -> Texture2D:
 	if res is Texture2D:
 		return res as Texture2D
 	return null
+
 
 static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
 	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")
@@ -1031,6 +1361,7 @@ static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean
 						ext_mat.metallic_texture = orm_tex
 						ext_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 				mi.set_surface_override_material(s, ext_mat)
+
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var clean_id: String = char_id.to_lower()
@@ -1196,7 +1527,8 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		"primary_w_base_rot": primary_w.rotation if primary_w else Vector3.ZERO,
 		"primary_w_base_pos": primary_w.position if primary_w else Vector3.ZERO,
 		"secondary_w": secondary_w,
-		"secondary_w_id": str(secondary_w.get_meta("weapon_id")) if secondary_w and secondary_w.has_meta("weapon_id") else "",
+		"secondary_w_id":
+		str(secondary_w.get_meta("weapon_id")) if secondary_w and secondary_w.has_meta("weapon_id") else "",
 		"secondary_w_base_rot": secondary_w.rotation if secondary_w else Vector3.ZERO,
 		"secondary_w_base_pos": secondary_w.position if secondary_w else Vector3.ZERO,
 	}
@@ -1275,7 +1607,6 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	# v1.9: Signature modular kits for the 7 official Beta fighters
 	var head_p: Node3D = joints["head"]
-	var lfa_p: Node3D = joints["l_fa"]
 	var rfa_p: Node3D = joints["r_fa"]
 	if char_id == "sansqlv" and form_id.is_empty():
 		var blunt := Node3D.new()
@@ -1414,6 +1745,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		_apply_legacy_drawcall_opt(rig)
 	return rig
 
+
 static func _apply_legacy_drawcall_opt(root: Node) -> void:
 	if root is MeshInstance3D:
 		var mi: MeshInstance3D = root as MeshInstance3D
@@ -1485,6 +1817,7 @@ static func _apply_legacy_drawcall_opt(root: Node) -> void:
 	for ch: Node in root.get_children():
 		_apply_legacy_drawcall_opt(ch)
 
+
 static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 	var ps: PackedScene = _load_packed(CHAR_GLB_DIR + "nastysean_streetwear.glb")
 	var rig := Node3D.new()
@@ -1544,11 +1877,23 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 	var bone_ids: Dictionary = {}
 	if skel != null:
 		for bname: String in [
-			"Hips", "Spine", "Chest", "Neck", "Head",
-			"RightUpperArm", "RightLowerArm", "RightHand",
-			"LeftUpperArm", "LeftLowerArm", "LeftHand",
-			"RightUpperLeg", "RightLowerLeg", "RightFoot",
-			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+			"Hips",
+			"Spine",
+			"Chest",
+			"Neck",
+			"Head",
+			"RightUpperArm",
+			"RightLowerArm",
+			"RightHand",
+			"LeftUpperArm",
+			"LeftLowerArm",
+			"LeftHand",
+			"RightUpperLeg",
+			"RightLowerLeg",
+			"RightFoot",
+			"LeftUpperLeg",
+			"LeftLowerLeg",
+			"LeftFoot",
 		]:
 			bone_ids[bname] = skel.find_bone(bname)
 
@@ -1617,7 +1962,8 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 		"primary_w_base_rot": primary_w.rotation if primary_w else Vector3.ZERO,
 		"primary_w_base_pos": primary_w.position if primary_w else Vector3.ZERO,
 		"secondary_w": secondary_w,
-		"secondary_w_id": str(secondary_w.get_meta("weapon_id")) if secondary_w and secondary_w.has_meta("weapon_id") else "",
+		"secondary_w_id":
+		str(secondary_w.get_meta("weapon_id")) if secondary_w and secondary_w.has_meta("weapon_id") else "",
 		"secondary_w_base_rot": secondary_w.rotation if secondary_w else Vector3.ZERO,
 		"secondary_w_base_pos": secondary_w.position if secondary_w else Vector3.ZERO,
 		"base_y": 0.96,
@@ -1645,6 +1991,7 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 	_apply_legacy_drawcall_opt(rig)
 	return rig
 
+
 static func _sync_streetwear_skeleton_from_proxy(j: Dictionary) -> void:
 	var skel: Skeleton3D = j.get("skel") as Skeleton3D
 	if skel == null or not is_instance_valid(skel):
@@ -1663,7 +2010,10 @@ static func _sync_streetwear_skeleton_from_proxy(j: Dictionary) -> void:
 
 	var hips_id: int = int(bm.get("Hips", -1))
 	if hips_id >= 0 and body_p != null:
-		skel.set_bone_pose_rotation(hips_id, Quaternion.from_euler(Vector3(-body_p.rotation.x * 0.45, body_p.rotation.y, -body_p.rotation.z * 0.45)))
+		skel.set_bone_pose_rotation(
+			hips_id,
+			Quaternion.from_euler(Vector3(-body_p.rotation.x * 0.45, body_p.rotation.y, -body_p.rotation.z * 0.45))
+		)
 		var base_y: float = float(j.get("base_y", 0.96))
 		var dy: float = body_p.position.y - base_y
 		var rest_pos: Vector3 = skel.get_bone_rest(hips_id).origin
@@ -1671,20 +2021,31 @@ static func _sync_streetwear_skeleton_from_proxy(j: Dictionary) -> void:
 
 	var chest_id: int = int(bm.get("Chest", -1))
 	if chest_id >= 0 and body_p != null:
-		skel.set_bone_pose_rotation(chest_id, Quaternion.from_euler(Vector3(-body_p.rotation.x * 0.15, body_p.rotation.y * 0.25, -body_p.rotation.z * 0.25)))
+		skel.set_bone_pose_rotation(
+			chest_id,
+			Quaternion.from_euler(
+				Vector3(-body_p.rotation.x * 0.15, body_p.rotation.y * 0.25, -body_p.rotation.z * 0.25)
+			)
+		)
 
 	var head_id: int = int(bm.get("Head", -1))
 	if head_id >= 0 and head_p != null:
-		skel.set_bone_pose_rotation(head_id, Quaternion.from_euler(Vector3(-head_p.rotation.x, head_p.rotation.y, -head_p.rotation.z)))
+		skel.set_bone_pose_rotation(
+			head_id, Quaternion.from_euler(Vector3(-head_p.rotation.x, head_p.rotation.y, -head_p.rotation.z))
+		)
 
 	# In streetwear_character.glb (+Z forward): Right is -X, Left is +X.
 	# Relax arms inward from A-pose toward torso (+Z brings RightUpperArm down, -Z brings LeftUpperArm down).
 	var r_arm_id: int = int(bm.get("RightUpperArm", -1))
 	if r_arm_id >= 0 and r_arm_p != null:
-		skel.set_bone_pose_rotation(r_arm_id, Quaternion.from_euler(Vector3(-r_arm_p.rotation.x, r_arm_p.rotation.y, r_arm_p.rotation.z + 0.34)))
+		skel.set_bone_pose_rotation(
+			r_arm_id, Quaternion.from_euler(Vector3(-r_arm_p.rotation.x, r_arm_p.rotation.y, r_arm_p.rotation.z + 0.34))
+		)
 	var l_arm_id: int = int(bm.get("LeftUpperArm", -1))
 	if l_arm_id >= 0 and l_arm_p != null:
-		skel.set_bone_pose_rotation(l_arm_id, Quaternion.from_euler(Vector3(-l_arm_p.rotation.x, l_arm_p.rotation.y, l_arm_p.rotation.z - 0.34)))
+		skel.set_bone_pose_rotation(
+			l_arm_id, Quaternion.from_euler(Vector3(-l_arm_p.rotation.x, l_arm_p.rotation.y, l_arm_p.rotation.z - 0.34))
+		)
 
 	var r_fa_id: int = int(bm.get("RightLowerArm", -1))
 	if r_fa_id >= 0 and r_fa_p != null:
@@ -1695,10 +2056,14 @@ static func _sync_streetwear_skeleton_from_proxy(j: Dictionary) -> void:
 
 	var r_leg_id: int = int(bm.get("RightUpperLeg", -1))
 	if r_leg_id >= 0 and r_leg_p != null:
-		skel.set_bone_pose_rotation(r_leg_id, Quaternion.from_euler(Vector3(-r_leg_p.rotation.x, 0.0, -r_leg_p.rotation.z)))
+		skel.set_bone_pose_rotation(
+			r_leg_id, Quaternion.from_euler(Vector3(-r_leg_p.rotation.x, 0.0, -r_leg_p.rotation.z))
+		)
 	var l_leg_id: int = int(bm.get("LeftUpperLeg", -1))
 	if l_leg_id >= 0 and l_leg_p != null:
-		skel.set_bone_pose_rotation(l_leg_id, Quaternion.from_euler(Vector3(-l_leg_p.rotation.x, 0.0, -l_leg_p.rotation.z)))
+		skel.set_bone_pose_rotation(
+			l_leg_id, Quaternion.from_euler(Vector3(-l_leg_p.rotation.x, 0.0, -l_leg_p.rotation.z))
+		)
 
 	var r_shin_id: int = int(bm.get("RightLowerLeg", -1))
 	if r_shin_id >= 0 and r_shin_p != null:
@@ -1706,6 +2071,7 @@ static func _sync_streetwear_skeleton_from_proxy(j: Dictionary) -> void:
 	var l_shin_id: int = int(bm.get("LeftLowerLeg", -1))
 	if l_shin_id >= 0 and l_shin_p != null:
 		skel.set_bone_pose_rotation(l_shin_id, Quaternion.from_euler(Vector3(-l_shin_p.rotation.x, 0.0, 0.0)))
+
 
 static func _apply_nastysean_reference_look(rig: Node3D, joints: Dictionary) -> void:
 	# Allineamento visivo alle 3 reference ufficiali (docs/references/nastysean/):
@@ -1760,13 +2126,17 @@ static func _apply_nastysean_reference_look(rig: Node3D, joints: Dictionary) -> 
 		if mi != null:
 			mi.material_override = mat_tee
 
-	var cargo_names: Array[String] = ["Thigh_L", "Thigh_R", "Calf_L", "Calf_R", "Knee_L", "Knee_R", "Pocket", "Pocket_001"]
+	var cargo_names: Array[String] = [
+		"Thigh_L", "Thigh_R", "Calf_L", "Calf_R", "Knee_L", "Knee_R", "Pocket", "Pocket_001"
+	]
 	for nm: String in cargo_names:
 		var mi := rig.find_child(nm, true, false) as MeshInstance3D
 		if mi != null:
 			mi.material_override = mat_cargo
 
-	var blk_names: Array[String] = ["BeanieCuff", "BeanieDome", "Belt", "BootUpper", "BootUpper_001", "BootSole", "BootSole_001"]
+	var blk_names: Array[String] = [
+		"BeanieCuff", "BeanieDome", "Belt", "BootUpper", "BootUpper_001", "BootSole", "BootSole_001"
+	]
 	for nm: String in blk_names:
 		var mi := rig.find_child(nm, true, false) as MeshInstance3D
 		if mi != null:
@@ -1864,11 +2234,12 @@ static func _apply_nastysean_reference_look(rig: Node3D, joints: Dictionary) -> 
 			laces.rotation_degrees = Vector3(22.0, 0.0, 0.0)
 			sh.add_child(laces)
 
+
 static func apply_facial_expression(rig: Node3D, state: String, time_sec: float) -> Dictionary:
 	if rig == null or not rig.has_meta("joints"):
 		return {}
 	var j: Dictionary = rig.get_meta("joints")
-	var is_overdrive := (state == "overdrive_pose" or state == "super_art" or state == "jankie_link")
+	var is_overdrive := state == "overdrive_pose" or state == "super_art" or state == "jankie_link"
 	var is_atk := ATTACK_BROW_STATES.has(state)
 	var is_hit := HIT_BROW_STATES.has(state) or state == "ko"
 	var blink_phase := fmod(time_sec + float(j.get("blink_offset", 0.0)), 3.8)
@@ -1919,6 +2290,7 @@ static func apply_facial_expression(rig: Node3D, state: String, time_sec: float)
 	rig.set_meta("eye_emissive_state", eye_state)
 	return weights
 
+
 static func set_hit_flash(rig: Node3D, amount: float) -> void:
 	if rig == null or not rig.has_meta("pbr_mats"):
 		return
@@ -1926,6 +2298,7 @@ static func set_hit_flash(rig: Node3D, amount: float) -> void:
 	for sm in mats:
 		if sm is ShaderMaterial:
 			sm.set_shader_parameter("hit_flash", clampf(amount, 0.0, 1.0))
+
 
 static func set_status_visual(rig: Node3D, color: Color, intensity: float) -> void:
 	if rig == null or not rig.has_meta("pbr_mats"):
@@ -1936,20 +2309,21 @@ static func set_status_visual(rig: Node3D, color: Color, intensity: float) -> vo
 			sm.set_shader_parameter("status_color", color)
 			sm.set_shader_parameter("status_intensity", clampf(intensity, 0.0, 1.0))
 
+
 static func _attack_phase(p: float) -> Vector2:
 	var t := clampf(p, 0.0, 1.0)
 	if t < 0.28:
 		var u := t / 0.28
-		return Vector2(sin(u * PI * 0.5), 0.0) # wind-up 0..1
-	elif t < 0.44:
+		return Vector2(sin(u * PI * 0.5), 0.0)  # wind-up 0..1
+	if t < 0.44:
 		var u := (t - 0.28) / 0.16
 		var e := 1.0 - pow(1.0 - u, 3.0)
-		return Vector2(1.0 - e, e) # fast strike snap
-	elif t < 0.62:
-		return Vector2(0.0, 1.0) # impact follow-through
-	else:
-		var u := (t - 0.62) / 0.38
-		return Vector2(0.0, 1.0 - u * u) # smooth recovery
+		return Vector2(1.0 - e, e)  # fast strike snap
+	if t < 0.62:
+		return Vector2(0.0, 1.0)  # impact follow-through
+	var u := (t - 0.62) / 0.38
+	return Vector2(0.0, 1.0 - u * u)  # smooth recovery
+
 
 static func _blend_vec3(node: Node3D, target: Vector3, w: float) -> void:
 	if node == null:
@@ -1962,6 +2336,7 @@ static func _blend_vec3(node: Node3D, target: Vector3, w: float) -> void:
 			lerp_angle(node.rotation.y, target.y, w),
 			lerp_angle(node.rotation.z, target.z, w)
 		)
+
 
 static func animate_rig(
 	rig: Node3D,
@@ -2068,10 +2443,14 @@ static func animate_rig(
 			if is_floater:
 				t_by = base_y + 0.24 + sin(time_sec * 3.6) * 0.07
 				t_body = Vector3(0.12, swb * 0.1, 0.0)
-				t_ll = Vector3(0.16, 0.0, -0.05); t_rl = Vector3(-0.18, 0.0, 0.05)
-				t_ls = Vector3(-0.32, 0.0, 0.0); t_rs = Vector3(-0.44, 0.0, 0.0)
-				t_la = Vector3(0.84, -0.16, -0.22); t_ra = Vector3(0.76, 0.16, 0.22)
-				t_lfa = Vector3(1.02, 0.0, 0.0); t_rfa = Vector3(0.96, 0.0, 0.0)
+				t_ll = Vector3(0.16, 0.0, -0.05)
+				t_rl = Vector3(-0.18, 0.0, 0.05)
+				t_ls = Vector3(-0.32, 0.0, 0.0)
+				t_rs = Vector3(-0.44, 0.0, 0.0)
+				t_la = Vector3(0.84, -0.16, -0.22)
+				t_ra = Vector3(0.76, 0.16, 0.22)
+				t_lfa = Vector3(1.02, 0.0, 0.0)
+				t_rfa = Vector3(0.96, 0.0, 0.0)
 				t_cape = Vector3(-0.08, 0.0, 0.0)
 			else:
 				t_by = base_y + absf(swb) * 0.035 - 0.015
@@ -2082,35 +2461,46 @@ static func animate_rig(
 				t_rs = Vector3(-maxf(0.0, swb) * 0.46 - 0.08, 0.0, 0.0)
 				t_la = Vector3(0.76, -0.14, -0.12)
 				t_ra = Vector3(0.68, 0.14, 0.12)
-				t_lfa = Vector3(1.18, 0.0, 0.0); t_rfa = Vector3(1.12, 0.0, 0.0)
+				t_lfa = Vector3(1.18, 0.0, 0.0)
+				t_rfa = Vector3(1.12, 0.0, 0.0)
 				t_cape = Vector3(-0.05, 0.0, 0.0)
 		"dash_step":
 			t_by = (base_y + 0.26) if is_floater else (base_y - 0.10)
 			t_body = Vector3(-0.46 if is_floater else -0.42, 0.0, 0.0)
 			t_head = Vector3(0.32, 0.0, 0.0)
-			t_la = Vector3(-0.78, 0.0, -0.28); t_ra = Vector3(-0.78, 0.0, 0.28)
-			t_lfa = Vector3(0.32, 0.0, 0.0); t_rfa = Vector3(0.32, 0.0, 0.0)
+			t_la = Vector3(-0.78, 0.0, -0.28)
+			t_ra = Vector3(-0.78, 0.0, 0.28)
+			t_lfa = Vector3(0.32, 0.0, 0.0)
+			t_rfa = Vector3(0.32, 0.0, 0.0)
 			t_ll = Vector3(-0.35 if is_floater else 0.62, 0.0, 0.0)
 			t_ls = Vector3(-0.52 if is_floater else -0.72, 0.0, 0.0)
-			t_rl = Vector3(-0.68, 0.0, 0.0); t_rs = Vector3(-0.34, 0.0, 0.0)
+			t_rl = Vector3(-0.68, 0.0, 0.0)
+			t_rs = Vector3(-0.34, 0.0, 0.0)
 			t_cape = Vector3(-0.92 if is_floater else -0.82, 0.0, 0.0)
 		"jump":
 			t_by = base_y + (0.28 if is_floater else 0.08)
 			t_body = Vector3(-0.12, 0.0, 0.0)
 			t_head = Vector3(-0.10, 0.0, 0.0)
-			t_la = Vector3(0.75, 0.0, -0.26); t_ra = Vector3(0.75, 0.0, 0.26)
-			t_lfa = Vector3(0.75, 0.0, 0.0); t_rfa = Vector3(0.75, 0.0, 0.0)
+			t_la = Vector3(0.75, 0.0, -0.26)
+			t_ra = Vector3(0.75, 0.0, 0.26)
+			t_lfa = Vector3(0.75, 0.0, 0.0)
+			t_rfa = Vector3(0.75, 0.0, 0.0)
 			t_ll = Vector3(0.22 if is_floater else 0.55, 0.0, 0.0)
 			t_ls = Vector3(-0.55 if is_floater else -1.05, 0.0, 0.0)
-			t_rl = Vector3(0.25, 0.0, 0.0); t_rs = Vector3(-0.65, 0.0, 0.0)
+			t_rl = Vector3(0.25, 0.0, 0.0)
+			t_rs = Vector3(-0.65, 0.0, 0.0)
 			t_cape = Vector3(-0.55, 0.0, 0.0)
 		"block":
 			t_by = (base_y + 0.20) if is_floater else (base_y - 0.08)
 			t_body = Vector3(-0.08, 0.0, 0.0)
-			t_la = Vector3(1.25, -0.28, -0.18); t_ra = Vector3(1.25, 0.28, 0.18)
-			t_lfa = Vector3(1.35, 0.0, 0.0); t_rfa = Vector3(1.35, 0.0, 0.0)
-			t_ll = Vector3(0.22, 0.0, 0.0); t_ls = Vector3(-0.35, 0.0, 0.0)
-			t_rl = Vector3(-0.18, 0.0, 0.0); t_rs = Vector3(-0.35, 0.0, 0.0)
+			t_la = Vector3(1.25, -0.28, -0.18)
+			t_ra = Vector3(1.25, 0.28, 0.18)
+			t_lfa = Vector3(1.35, 0.0, 0.0)
+			t_rfa = Vector3(1.35, 0.0, 0.0)
+			t_ll = Vector3(0.22, 0.0, 0.0)
+			t_ls = Vector3(-0.35, 0.0, 0.0)
+			t_rl = Vector3(-0.18, 0.0, 0.0)
+			t_rs = Vector3(-0.35, 0.0, 0.0)
 			t_cape = Vector3(-0.18, 0.0, 0.0)
 		"jab_l":
 			t_by = base_y - hit * 0.05
@@ -2118,46 +2508,63 @@ static func animate_rig(
 			t_head = Vector3(0.06 * hit, -t_body.y * 0.55, 0.0)
 			t_la = Vector3(0.45 - wind * 0.25 + hit * 1.15, 0.0, -0.10)
 			t_lfa = Vector3(lerpf(0.95, 0.08, hit), 0.0, 0.0)
-			t_ra = Vector3(0.68, 0.12, 0.16); t_rfa = Vector3(1.18, 0.0, 0.0)
-			t_ll = Vector3(0.20, 0.0, 0.0); t_ls = Vector3(-0.26, 0.0, 0.0)
-			t_rl = Vector3(-0.18, 0.0, 0.0); t_rs = Vector3(-0.22, 0.0, 0.0)
+			t_ra = Vector3(0.68, 0.12, 0.16)
+			t_rfa = Vector3(1.18, 0.0, 0.0)
+			t_ll = Vector3(0.20, 0.0, 0.0)
+			t_ls = Vector3(-0.26, 0.0, 0.0)
+			t_rl = Vector3(-0.18, 0.0, 0.0)
+			t_rs = Vector3(-0.22, 0.0, 0.0)
 		"jab_r", "palm_r", "attack":
 			t_by = base_y - hit * 0.05
 			t_body = Vector3(-0.06 - hit * 0.10, -wind * 0.28 + hit * 0.40, 0.0)
 			t_head = Vector3(0.06 * hit, -t_body.y * 0.55, 0.0)
 			t_ra = Vector3(0.45 - wind * 0.25 + hit * 1.18, 0.0, 0.10)
 			t_rfa = Vector3(lerpf(0.95, 0.08, hit), 0.0, 0.0)
-			t_la = Vector3(0.68, -0.12, -0.16); t_lfa = Vector3(1.18, 0.0, 0.0)
-			t_ll = Vector3(0.18, 0.0, 0.0); t_ls = Vector3(-0.24, 0.0, 0.0)
-			t_rl = Vector3(-0.20, 0.0, 0.0); t_rs = Vector3(-0.24, 0.0, 0.0)
+			t_la = Vector3(0.68, -0.12, -0.16)
+			t_lfa = Vector3(1.18, 0.0, 0.0)
+			t_ll = Vector3(0.18, 0.0, 0.0)
+			t_ls = Vector3(-0.24, 0.0, 0.0)
+			t_rl = Vector3(-0.20, 0.0, 0.0)
+			t_rs = Vector3(-0.24, 0.0, 0.0)
 		"hook_l", "elbow_l":
 			t_body = Vector3(-0.14 * hit, wind * 0.46 - hit * 0.62, -0.06 * hit)
 			t_la = Vector3(0.95 + hit * 0.42, -wind * 0.42 + hit * 0.48, -0.45)
 			t_lfa = Vector3(1.15, 0.0, 0.0)
-			t_ra = Vector3(0.62, 0.14, 0.18); t_rfa = Vector3(1.12, 0.0, 0.0)
-			t_ls = Vector3(-0.28, 0.0, 0.0); t_rs = Vector3(-0.22, 0.0, 0.0)
+			t_ra = Vector3(0.62, 0.14, 0.18)
+			t_rfa = Vector3(1.12, 0.0, 0.0)
+			t_ls = Vector3(-0.28, 0.0, 0.0)
+			t_rs = Vector3(-0.22, 0.0, 0.0)
 		"hook_r":
 			t_body = Vector3(-0.14 * hit, -wind * 0.46 + hit * 0.62, 0.06 * hit)
 			t_ra = Vector3(0.95 + hit * 0.42, wind * 0.42 - hit * 0.48, 0.45)
 			t_rfa = Vector3(1.15, 0.0, 0.0)
-			t_la = Vector3(0.62, -0.14, -0.18); t_lfa = Vector3(1.12, 0.0, 0.0)
-			t_ls = Vector3(-0.22, 0.0, 0.0); t_rs = Vector3(-0.28, 0.0, 0.0)
+			t_la = Vector3(0.62, -0.14, -0.18)
+			t_lfa = Vector3(1.12, 0.0, 0.0)
+			t_ls = Vector3(-0.22, 0.0, 0.0)
+			t_rs = Vector3(-0.28, 0.0, 0.0)
 		"uppercut", "sans_bone_upper":
 			t_by = base_y - wind * 0.14 + hit * 0.24
 			t_body = Vector3(wind * 0.10 - hit * 0.24, -wind * 0.32 + hit * 0.48, 0.0)
 			t_ra = Vector3(0.25 - wind * 0.45 + hit * 2.15, 0.0, 0.16)
 			t_rfa = Vector3(lerpf(1.20, 0.48, hit), 0.0, 0.0)
-			t_la = Vector3(0.35 - hit * 0.35, 0.0, -0.22); t_lfa = Vector3(0.95, 0.0, 0.0)
-			t_rl = Vector3(hit * 0.72, 0.0, 0.0); t_rs = Vector3(-0.35 - hit * 0.72, 0.0, 0.0)
-			t_ll = Vector3(-hit * 0.25, 0.0, 0.0); t_ls = Vector3(-0.20, 0.0, 0.0)
+			t_la = Vector3(0.35 - hit * 0.35, 0.0, -0.22)
+			t_lfa = Vector3(0.95, 0.0, 0.0)
+			t_rl = Vector3(hit * 0.72, 0.0, 0.0)
+			t_rs = Vector3(-0.35 - hit * 0.72, 0.0, 0.0)
+			t_ll = Vector3(-hit * 0.25, 0.0, 0.0)
+			t_ls = Vector3(-0.20, 0.0, 0.0)
 		"sans_shoulder_ram":
 			t_by = base_y - 0.17
 			t_body = Vector3(-0.42, -0.68 * hit + 0.30 * (1.0 - p), -0.18)
 			t_head = Vector3(0.28, 0.46 * hit, 0.0)
-			t_ra = Vector3(1.18, 0.52, 0.42); t_rfa = Vector3(1.48, 0.0, 0.0)
-			t_la = Vector3(-0.42, -0.18, -0.34); t_lfa = Vector3(0.75, 0.0, 0.0)
-			t_ll = Vector3(0.62, 0.0, -0.1); t_ls = Vector3(-0.56, 0.0, 0.0)
-			t_rl = Vector3(-0.58, 0.0, 0.1); t_rs = Vector3(-0.32, 0.0, 0.0)
+			t_ra = Vector3(1.18, 0.52, 0.42)
+			t_rfa = Vector3(1.48, 0.0, 0.0)
+			t_la = Vector3(-0.42, -0.18, -0.34)
+			t_lfa = Vector3(0.75, 0.0, 0.0)
+			t_ll = Vector3(0.62, 0.0, -0.1)
+			t_ls = Vector3(-0.56, 0.0, 0.0)
+			t_rl = Vector3(-0.58, 0.0, 0.1)
+			t_rs = Vector3(-0.32, 0.0, 0.0)
 		"sans_quake_slam":
 			# Schianto sismico pesante a terra (nessuna capriola in avanti)
 			var wind_up := clampf(p / 0.36, 0.0, 1.0)
@@ -2180,33 +2587,47 @@ static func animate_rig(
 			t_body = Vector3(hit * 0.20, -hit * 0.34, hit * 0.12)
 			t_ll = Vector3(-wind * 0.32 + hit * 1.15, 0.0, 0.0)
 			t_ls = Vector3(-0.68 * wind - 0.12, 0.0, 0.0)
-			t_rl = Vector3(-hit * 0.20, 0.0, 0.0); t_rs = Vector3(-0.18, 0.0, 0.0)
-			t_la = Vector3(-hit * 0.35, 0.0, -0.28); t_ra = Vector3(0.60, 0.0, 0.22)
-			t_lfa = Vector3(0.85, 0.0, 0.0); t_rfa = Vector3(0.92, 0.0, 0.0)
+			t_rl = Vector3(-hit * 0.20, 0.0, 0.0)
+			t_rs = Vector3(-0.18, 0.0, 0.0)
+			t_la = Vector3(-hit * 0.35, 0.0, -0.28)
+			t_ra = Vector3(0.60, 0.0, 0.22)
+			t_lfa = Vector3(0.85, 0.0, 0.0)
+			t_rfa = Vector3(0.92, 0.0, 0.0)
 		"kick_high", "kick_r":
 			t_by = base_y + hit * 0.10
 			t_body = Vector3(hit * 0.28, hit * 0.38, -hit * 0.18)
 			t_head = Vector3(-0.12 * hit, -hit * 0.25, hit * 0.10)
 			t_rl = Vector3(-wind * 0.35 + hit * 1.62, 0.0, 0.0)
 			t_rs = Vector3(-0.75 * wind - 0.08, 0.0, 0.0)
-			t_ll = Vector3(-hit * 0.22, 0.0, 0.0); t_ls = Vector3(-0.16, 0.0, 0.0)
-			t_ra = Vector3(-hit * 0.38, 0.0, 0.28); t_la = Vector3(0.62, 0.0, -0.22)
-			t_lfa = Vector3(0.85, 0.0, 0.0); t_rfa = Vector3(0.82, 0.0, 0.0)
+			t_ll = Vector3(-hit * 0.22, 0.0, 0.0)
+			t_ls = Vector3(-0.16, 0.0, 0.0)
+			t_ra = Vector3(-hit * 0.38, 0.0, 0.28)
+			t_la = Vector3(0.62, 0.0, -0.22)
+			t_lfa = Vector3(0.85, 0.0, 0.0)
+			t_rfa = Vector3(0.82, 0.0, 0.0)
 		"spin_kick":
 			t_by = base_y + sin(p * PI) * 0.22
 			t_body = Vector3(0.18, p * TAU, -0.32 * sin(p * PI))
-			t_rl = Vector3(0.45 + hit * 1.15, 0.0, 0.0); t_rs = Vector3(-0.15, 0.0, 0.0)
-			t_ll = Vector3(0.32, 0.0, 0.0); t_ls = Vector3(-0.85, 0.0, 0.0)
-			t_la = Vector3(0.48, 0.0, -0.45); t_ra = Vector3(0.48, 0.0, 0.45)
-			t_lfa = Vector3(0.65, 0.0, 0.0); t_rfa = Vector3(0.65, 0.0, 0.0)
+			t_rl = Vector3(0.45 + hit * 1.15, 0.0, 0.0)
+			t_rs = Vector3(-0.15, 0.0, 0.0)
+			t_ll = Vector3(0.32, 0.0, 0.0)
+			t_ls = Vector3(-0.85, 0.0, 0.0)
+			t_la = Vector3(0.48, 0.0, -0.45)
+			t_ra = Vector3(0.48, 0.0, 0.45)
+			t_lfa = Vector3(0.65, 0.0, 0.0)
+			t_rfa = Vector3(0.65, 0.0, 0.0)
 			t_cape = Vector3(-0.62, 0.0, 0.0)
 		"dash_knee":
 			t_by = base_y + hit * 0.16
 			t_body = Vector3(-0.32, hit * 0.14, 0.0)
-			t_rl = Vector3(0.45 + hit * 1.05, 0.0, 0.0); t_rs = Vector3(-1.45, 0.0, 0.0)
-			t_ll = Vector3(-0.35 * hit, 0.0, 0.0); t_ls = Vector3(-0.32, 0.0, 0.0)
-			t_la = Vector3(-0.48, 0.0, -0.22); t_ra = Vector3(-0.48, 0.0, 0.22)
-			t_lfa = Vector3(0.65, 0.0, 0.0); t_rfa = Vector3(0.65, 0.0, 0.0)
+			t_rl = Vector3(0.45 + hit * 1.05, 0.0, 0.0)
+			t_rs = Vector3(-1.45, 0.0, 0.0)
+			t_ll = Vector3(-0.35 * hit, 0.0, 0.0)
+			t_ls = Vector3(-0.32, 0.0, 0.0)
+			t_la = Vector3(-0.48, 0.0, -0.22)
+			t_ra = Vector3(-0.48, 0.0, 0.22)
+			t_lfa = Vector3(0.65, 0.0, 0.0)
+			t_rfa = Vector3(0.65, 0.0, 0.0)
 			t_cape = Vector3(-0.58, 0.0, 0.0)
 		"slash_h", "iaido_draw":
 			t_body = Vector3(-0.18 * hit, -wind * 0.62 + hit * 0.78, 0.0)
@@ -2214,7 +2635,8 @@ static func animate_rig(
 			t_rfa = Vector3(0.24 + wind * 0.36, 0.0, 0.0)
 			t_la = Vector3(-0.24 if state == "iaido_draw" else 0.72, -0.34, -0.20)
 			t_lfa = Vector3(0.58, 0.0, 0.0)
-			t_ll = Vector3(0.24, 0.0, 0.0); t_ls = Vector3(-0.28, 0.0, 0.0)
+			t_ll = Vector3(0.24, 0.0, 0.0)
+			t_ls = Vector3(-0.28, 0.0, 0.0)
 			t_cape = Vector3(-0.44, 0.0, 0.0)
 		"dash_slash":
 			t_by = base_y - 0.10
@@ -2222,9 +2644,12 @@ static func animate_rig(
 			t_head = Vector3(0.20, -t_body.y * 0.5, 0.0)
 			t_ra = Vector3(1.45, wind * 0.42 - hit * 0.26, 0.18)
 			t_rfa = Vector3(0.12, 0.0, 0.0)
-			t_la = Vector3(0.95, -0.46, -0.14); t_lfa = Vector3(0.52, 0.0, 0.0)
-			t_ll = Vector3(0.56, 0.0, 0.0); t_ls = Vector3(-0.58, 0.0, 0.0)
-			t_rl = Vector3(-0.48, 0.0, 0.0); t_rs = Vector3(-0.30, 0.0, 0.0)
+			t_la = Vector3(0.95, -0.46, -0.14)
+			t_lfa = Vector3(0.52, 0.0, 0.0)
+			t_ll = Vector3(0.56, 0.0, 0.0)
+			t_ls = Vector3(-0.58, 0.0, 0.0)
+			t_rl = Vector3(-0.48, 0.0, 0.0)
+			t_rs = Vector3(-0.30, 0.0, 0.0)
 			t_cape = Vector3(-0.72, 0.0, 0.0)
 		"slash_v", "chainsaw_rip":
 			var arc := lerpf(2.15, 0.72, clampf(p * 1.45, 0.0, 1.0))
@@ -2234,12 +2659,16 @@ static func animate_rig(
 			t_rfa = Vector3(0.24 + 0.16 * wind, 0.0, 0.0)
 			t_la = Vector3(lerpf(1.42, 0.74, clampf(p * 1.35, 0.0, 1.0)), -0.42, -0.12)
 			t_lfa = Vector3(0.62, 0.0, 0.0)
-			t_ls = Vector3(-0.28, 0.0, 0.0); t_rs = Vector3(-0.24, 0.0, 0.0)
+			t_ls = Vector3(-0.28, 0.0, 0.0)
+			t_rs = Vector3(-0.24, 0.0, 0.0)
 		"spin_slash", "scythe_reap":
 			t_body = Vector3(-0.20, p * TAU, 0.0)
-			t_ra = Vector3(1.38, -0.45, 0.36); t_rfa = Vector3(0.22, 0.0, 0.0)
-			t_la = Vector3(0.88, 0.35, -0.30); t_lfa = Vector3(0.55, 0.0, 0.0)
-			t_ls = Vector3(-0.32, 0.0, 0.0); t_rs = Vector3(-0.32, 0.0, 0.0)
+			t_ra = Vector3(1.38, -0.45, 0.36)
+			t_rfa = Vector3(0.22, 0.0, 0.0)
+			t_la = Vector3(0.88, 0.35, -0.30)
+			t_lfa = Vector3(0.55, 0.0, 0.0)
+			t_ls = Vector3(-0.32, 0.0, 0.0)
+			t_rs = Vector3(-0.32, 0.0, 0.0)
 			t_cape = Vector3(-0.62, 0.0, 0.0)
 		"overhead_slam", "slam_double", "staff_smash":
 			var swing_t := clampf((p - 0.14) / 0.42, 0.0, 1.0)
@@ -2251,16 +2680,21 @@ static func animate_rig(
 			t_la = Vector3(lerpf(1.48, 0.72, swing_curve), lerpf(-0.32, 0.18, swing_curve), -0.28)
 			t_rfa = Vector3(lerpf(1.38, 0.36, swing_curve), 0.0, 0.0)
 			t_lfa = Vector3(lerpf(1.22, 0.42, swing_curve), 0.0, 0.0)
-			t_ll = Vector3(0.44 * swing_curve + 0.16, 0.0, -0.1); t_ls = Vector3(-0.62 * swing_curve - 0.18, 0.0, 0.0)
-			t_rl = Vector3(-0.34 * swing_curve - 0.12, 0.0, 0.1); t_rs = Vector3(-0.38 * swing_curve - 0.12, 0.0, 0.0)
+			t_ll = Vector3(0.44 * swing_curve + 0.16, 0.0, -0.1)
+			t_ls = Vector3(-0.62 * swing_curve - 0.18, 0.0, 0.0)
+			t_rl = Vector3(-0.34 * swing_curve - 0.12, 0.0, 0.1)
+			t_rs = Vector3(-0.38 * swing_curve - 0.12, 0.0, 0.0)
 		"ground_pound":
 			t_by = base_y + wind * 0.14 - hit * 0.26
 			t_body = Vector3(wind * 0.18 - hit * 0.56, 0.0, 0.0)
 			t_la = Vector3(wind * 2.35 + hit * 1.25, 0.0, -0.18)
 			t_ra = Vector3(wind * 2.35 + hit * 1.25, 0.0, 0.18)
-			t_lfa = Vector3(0.38, 0.0, 0.0); t_rfa = Vector3(0.38, 0.0, 0.0)
-			t_ll = Vector3(hit * 0.78, 0.0, 0.0); t_ls = Vector3(-hit * 1.18 - 0.12, 0.0, 0.0)
-			t_rl = Vector3(hit * 0.78, 0.0, 0.0); t_rs = Vector3(-hit * 1.18 - 0.12, 0.0, 0.0)
+			t_lfa = Vector3(0.38, 0.0, 0.0)
+			t_rfa = Vector3(0.38, 0.0, 0.0)
+			t_ll = Vector3(hit * 0.78, 0.0, 0.0)
+			t_ls = Vector3(-hit * 1.18 - 0.12, 0.0, 0.0)
+			t_rl = Vector3(hit * 0.78, 0.0, 0.0)
+			t_rs = Vector3(-hit * 1.18 - 0.12, 0.0, 0.0)
 			t_cape = Vector3(-0.48, 0.0, 0.0)
 		"gun_shot", "gun_blast", "gun_spin":
 			var recoil := maxf(0.0, sin(clampf((p - 0.22) * 2.4, 0.0, 1.0) * PI))
@@ -2268,9 +2702,12 @@ static func animate_rig(
 			t_head = Vector3(-0.04 * recoil, -0.24, 0.0)
 			t_ra = Vector3(1.54 + 0.16 * recoil, 0.04, 0.0)
 			t_rfa = Vector3(0.04 + 0.10 * recoil, 0.0, 0.0)
-			t_la = Vector3(0.74, -0.26, -0.22); t_lfa = Vector3(0.98, 0.0, 0.0)
-			t_ll = Vector3(0.22, 0.0, -0.06); t_ls = Vector3(-0.24, 0.0, 0.0)
-			t_rl = Vector3(-0.24, 0.0, 0.06); t_rs = Vector3(-0.18, 0.0, 0.0)
+			t_la = Vector3(0.74, -0.26, -0.22)
+			t_lfa = Vector3(0.98, 0.0, 0.0)
+			t_ll = Vector3(0.22, 0.0, -0.06)
+			t_ls = Vector3(-0.24, 0.0, 0.0)
+			t_rl = Vector3(-0.24, 0.0, 0.06)
+			t_rs = Vector3(-0.18, 0.0, 0.0)
 		"gun_rail_beam":
 			# Stance tattica a due mani stabile per il Cannone Rail al Plasma
 			var rail_rec := maxf(0.0, sin(clampf((p - 0.32) * 2.2, 0.0, 1.0) * PI))
@@ -2281,15 +2718,21 @@ static func animate_rig(
 			t_rfa = Vector3(0.04 + rail_rec * 0.06, 0.0, 0.0)
 			t_la = Vector3(1.32, -0.44, -0.14)
 			t_lfa = Vector3(0.72, 0.0, 0.0)
-			t_ll = Vector3(0.28, 0.0, -0.08); t_ls = Vector3(-0.34, 0.0, 0.0)
-			t_rl = Vector3(-0.30, 0.0, 0.08); t_rs = Vector3(-0.24, 0.0, 0.0)
+			t_ll = Vector3(0.28, 0.0, -0.08)
+			t_ls = Vector3(-0.34, 0.0, 0.0)
+			t_rl = Vector3(-0.30, 0.0, 0.08)
+			t_rs = Vector3(-0.24, 0.0, 0.0)
 		"gun_backflip":
 			t_by = base_y + sin(p * PI) * 0.36
 			t_body = Vector3(p * TAU * 0.5, 0.25, 0.0)
-			t_ra = Vector3(1.52, 0.0, 0.08); t_rfa = Vector3(0.08, 0.0, 0.0)
-			t_la = Vector3(1.18, 0.0, -0.22); t_lfa = Vector3(0.28, 0.0, 0.0)
-			t_ll = Vector3(0.65, 0.0, 0.0); t_ls = Vector3(-1.10, 0.0, 0.0)
-			t_rl = Vector3(0.32, 0.0, 0.0); t_rs = Vector3(-0.82, 0.0, 0.0)
+			t_ra = Vector3(1.52, 0.0, 0.08)
+			t_rfa = Vector3(0.08, 0.0, 0.0)
+			t_la = Vector3(1.18, 0.0, -0.22)
+			t_lfa = Vector3(0.28, 0.0, 0.0)
+			t_ll = Vector3(0.65, 0.0, 0.0)
+			t_ls = Vector3(-1.10, 0.0, 0.0)
+			t_rl = Vector3(0.32, 0.0, 0.0)
+			t_rs = Vector3(-0.82, 0.0, 0.0)
 		"occult_palm_slash":
 			# Levitazione costante: gesto rituale di taglio destro guidando il grimorio
 			var swp := clampf((p - 0.10) / 0.55, 0.0, 1.0)
@@ -2299,9 +2742,12 @@ static func animate_rig(
 			t_head = Vector3(0.10, lerpf(0.28, -0.32, cs), 0.0)
 			t_ra = Vector3(lerpf(1.26, 1.58, cs), lerpf(-0.68, 0.82, cs), 0.32)
 			t_rfa = Vector3(lerpf(0.84, 0.16, cs), 0.0, 0.0)
-			t_la = Vector3(0.88, 0.26, -0.22); t_lfa = Vector3(1.06, 0.0, 0.0)
-			t_ll = Vector3(-0.22, 0.0, -0.08); t_ls = Vector3(-0.44, 0.0, 0.0)
-			t_rl = Vector3(-0.34, 0.0, 0.08); t_rs = Vector3(-0.52, 0.0, 0.0)
+			t_la = Vector3(0.88, 0.26, -0.22)
+			t_lfa = Vector3(1.06, 0.0, 0.0)
+			t_ll = Vector3(-0.22, 0.0, -0.08)
+			t_ls = Vector3(-0.44, 0.0, 0.0)
+			t_rl = Vector3(-0.34, 0.0, 0.08)
+			t_rs = Vector3(-0.52, 0.0, 0.0)
 			t_cape = Vector3(-0.68, lerpf(0.26, -0.26, cs), 0.0)
 		"occult_whip_arc":
 			# Levitazione costante: taglio incrociato sinistro + frusta del mantello
@@ -2312,9 +2758,12 @@ static func animate_rig(
 			t_head = Vector3(0.10, lerpf(-0.30, 0.32, cl), 0.0)
 			t_la = Vector3(lerpf(1.22, 1.60, cl), lerpf(0.72, -0.82, cl), -0.34)
 			t_lfa = Vector3(lerpf(0.92, 0.16, cl), 0.0, 0.0)
-			t_ra = Vector3(0.84, -0.24, 0.26); t_rfa = Vector3(0.88, 0.0, 0.0)
-			t_ll = Vector3(-0.32, 0.0, -0.06); t_ls = Vector3(-0.50, 0.0, 0.0)
-			t_rl = Vector3(-0.20, 0.0, 0.06); t_rs = Vector3(-0.40, 0.0, 0.0)
+			t_ra = Vector3(0.84, -0.24, 0.26)
+			t_rfa = Vector3(0.88, 0.0, 0.0)
+			t_ll = Vector3(-0.32, 0.0, -0.06)
+			t_ls = Vector3(-0.50, 0.0, 0.0)
+			t_rl = Vector3(-0.20, 0.0, 0.06)
+			t_rs = Vector3(-0.40, 0.0, 0.0)
 			t_cape = Vector3(-0.78, lerpf(-0.32, 0.32, cl), 0.0)
 		"occult_nova":
 			# Sigillo Gravitazionale in levitazione fissa: apertura carica -> chiusura/applauso runico
@@ -2327,8 +2776,10 @@ static func animate_rig(
 			t_ra = Vector3(lerpf(1.38, 1.54, seal_e), lerpf(0.18, -0.36, seal_e), lerpf(0.62, 0.08, seal_e))
 			t_lfa = Vector3(lerpf(0.28, 0.62, seal_e), 0.0, 0.0)
 			t_rfa = Vector3(lerpf(0.28, 0.62, seal_e), 0.0, 0.0)
-			t_ll = Vector3(-0.26, 0.0, -0.10); t_ls = Vector3(-0.56, 0.0, 0.0)
-			t_rl = Vector3(-0.26, 0.0, 0.10); t_rs = Vector3(-0.56, 0.0, 0.0)
+			t_ll = Vector3(-0.26, 0.0, -0.10)
+			t_ls = Vector3(-0.56, 0.0, 0.0)
+			t_rl = Vector3(-0.26, 0.0, 0.10)
+			t_rs = Vector3(-0.56, 0.0, 0.0)
 			t_cape = Vector3(lerpf(-0.42, -0.92, seal_e), 0.0, 0.0)
 			if float_halo:
 				var hpulse := 1.0 + sin(p * PI) * 0.55
@@ -2344,8 +2795,10 @@ static func animate_rig(
 			t_ra = Vector3(lerpf(0.92, 1.48, cw_e), lerpf(0.18, -0.10, cw_e), 0.18)
 			t_lfa = Vector3(lerpf(1.12, 0.20, cw_e), 0.0, 0.0)
 			t_rfa = Vector3(lerpf(1.12, 0.20, cw_e), 0.0, 0.0)
-			t_ll = Vector3(-0.22, 0.0, -0.08); t_ls = Vector3(-0.46, 0.0, 0.0)
-			t_rl = Vector3(-0.30, 0.0, 0.08); t_rs = Vector3(-0.50, 0.0, 0.0)
+			t_ll = Vector3(-0.22, 0.0, -0.08)
+			t_ls = Vector3(-0.46, 0.0, 0.0)
+			t_rl = Vector3(-0.30, 0.0, 0.08)
+			t_rs = Vector3(-0.50, 0.0, 0.0)
 			t_cape = Vector3(lerpf(-0.34, -0.84, cw_e), 0.0, 0.0)
 		"cast_rune", "grimoire_beam":
 			var cast_t := clampf((p - 0.18) / 0.44, 0.0, 1.0)
@@ -2357,8 +2810,10 @@ static func animate_rig(
 			t_rfa = Vector3(lerpf(1.24, 0.12, thrust), 0.0, 0.0)
 			t_la = Vector3(lerpf(1.12, -0.36, thrust), -0.32, -0.48)
 			t_lfa = Vector3(lerpf(0.55, 0.92, thrust), 0.0, 0.0)
-			t_ll = Vector3(-0.24, 0.0, -0.08); t_ls = Vector3(-0.48, 0.0, 0.0)
-			t_rl = Vector3(-0.32, 0.0, 0.08); t_rs = Vector3(-0.52, 0.0, 0.0)
+			t_ll = Vector3(-0.24, 0.0, -0.08)
+			t_ls = Vector3(-0.48, 0.0, 0.0)
+			t_rl = Vector3(-0.32, 0.0, 0.08)
+			t_rs = Vector3(-0.52, 0.0, 0.0)
 			t_cape = Vector3(lerpf(-0.28, -0.88, thrust), 0.18 * sin(p * PI), 0.0)
 		"tentacle_whip":
 			t_body = Vector3(-0.16 * hit, -wind * 0.44 + hit * 0.52, 0.0)
@@ -2366,14 +2821,18 @@ static func animate_rig(
 			t_rfa = Vector3(lerpf(0.85, 0.08, hit), 0.0, 0.0)
 			t_la = Vector3(lerpf(0.55, 1.38, hit), 0.0, -0.26)
 			t_lfa = Vector3(lerpf(0.88, 0.22, hit), 0.0, 0.0)
-			t_ls = Vector3(-0.28, 0.0, 0.0); t_rs = Vector3(-0.22, 0.0, 0.0)
+			t_ls = Vector3(-0.28, 0.0, 0.0)
+			t_rs = Vector3(-0.22, 0.0, 0.0)
 		"grab_throw":
 			t_body = Vector3(-0.26 * hit, -wind * 0.25 + hit * 0.65, 0.0)
-			t_la = Vector3(1.52, -0.22, -0.18); t_ra = Vector3(1.52, 0.22, 0.18)
+			t_la = Vector3(1.52, -0.22, -0.18)
+			t_ra = Vector3(1.52, 0.22, 0.18)
 			t_lfa = Vector3(lerpf(0.78, 0.20, hit), 0.0, 0.0)
 			t_rfa = Vector3(lerpf(0.78, 0.20, hit), 0.0, 0.0)
-			t_ll = Vector3(0.32, 0.0, 0.0); t_ls = Vector3(-0.48, 0.0, 0.0)
-			t_rl = Vector3(-0.24, 0.0, 0.0); t_rs = Vector3(-0.22, 0.0, 0.0)
+			t_ll = Vector3(0.32, 0.0, 0.0)
+			t_ls = Vector3(-0.48, 0.0, 0.0)
+			t_rl = Vector3(-0.24, 0.0, 0.0)
+			t_rs = Vector3(-0.22, 0.0, 0.0)
 		"super_art", "overdrive_pose":
 			t_by = base_y + (0.30 if is_floater else 0.26 * sin(p * PI))
 			t_body = Vector3(wind * 0.24 - hit * 0.26, sin(p * PI * 2.0) * 0.25, 0.0)
@@ -2381,78 +2840,110 @@ static func animate_rig(
 			t_ra = Vector3(lerpf(1.95, 1.62, hit), 0.35, 0.58 * wind + 0.15)
 			t_lfa = Vector3(lerpf(0.45, 0.10, hit), 0.0, 0.0)
 			t_rfa = Vector3(lerpf(0.45, 0.10, hit), 0.0, 0.0)
-			t_ll = Vector3(0.28, 0.0, 0.0); t_ls = Vector3(-0.45, 0.0, 0.0)
-			t_rl = Vector3(-0.20, 0.0, 0.0); t_rs = Vector3(-0.40, 0.0, 0.0)
+			t_ll = Vector3(0.28, 0.0, 0.0)
+			t_ls = Vector3(-0.45, 0.0, 0.0)
+			t_rl = Vector3(-0.20, 0.0, 0.0)
+			t_rs = Vector3(-0.40, 0.0, 0.0)
 			t_cape = Vector3(-0.88, 0.0, 0.0)
 		"hit":
 			t_by = (base_y + 0.16) if is_floater else (base_y - 0.04)
 			t_body = Vector3(0.32, sin(time_sec * 38.0) * 0.12, sin(time_sec * 32.0) * 0.10)
-			t_la = Vector3(0.45, 0.0, -0.28); t_ra = Vector3(0.55, 0.0, 0.28)
-			t_lfa = Vector3(0.65, 0.0, 0.0); t_rfa = Vector3(0.65, 0.0, 0.0)
+			t_la = Vector3(0.45, 0.0, -0.28)
+			t_ra = Vector3(0.55, 0.0, 0.28)
+			t_lfa = Vector3(0.65, 0.0, 0.0)
+			t_rfa = Vector3(0.65, 0.0, 0.0)
 			t_head = Vector3(0.24, 0.0, 0.0)
-			t_ls = Vector3(-0.25, 0.0, 0.0); t_rs = Vector3(-0.25, 0.0, 0.0)
+			t_ls = Vector3(-0.25, 0.0, 0.0)
+			t_rs = Vector3(-0.25, 0.0, 0.0)
 		"stun":
 			t_by = (base_y + 0.14) if is_floater else (base_y - 0.06)
 			t_body = Vector3(0.12, sin(time_sec * 6.0) * 0.14, cos(time_sec * 5.0) * 0.12)
 			t_head = Vector3(0.10, 0.0, sin(time_sec * 8.0) * 0.22)
-			t_la = Vector3(0.35, 0.0, -0.22); t_ra = Vector3(0.35, 0.0, 0.22)
-			t_lfa = Vector3(0.48, 0.0, 0.0); t_rfa = Vector3(0.48, 0.0, 0.0)
-			t_ls = Vector3(-0.28, 0.0, 0.0); t_rs = Vector3(-0.28, 0.0, 0.0)
+			t_la = Vector3(0.35, 0.0, -0.22)
+			t_ra = Vector3(0.35, 0.0, 0.22)
+			t_lfa = Vector3(0.48, 0.0, 0.0)
+			t_rfa = Vector3(0.48, 0.0, 0.0)
+			t_ls = Vector3(-0.28, 0.0, 0.0)
+			t_rs = Vector3(-0.28, 0.0, 0.0)
 		"guard_broken":
 			t_by = (base_y + 0.10) if is_floater else (base_y - 0.14)
 			t_body = Vector3(0.36, sin(time_sec * 12.0) * 0.14, sin(time_sec * 9.0) * 0.12)
 			t_head = Vector3(0.26, 0.0, sin(time_sec * 14.0) * 0.18)
-			t_la = Vector3(0.42, -0.25, -0.92); t_ra = Vector3(0.42, 0.25, 0.92)
-			t_lfa = Vector3(0.38, 0.0, 0.0); t_rfa = Vector3(0.38, 0.0, 0.0)
-			t_ll = Vector3(0.24, 0.0, -0.10); t_rl = Vector3(-0.18, 0.0, 0.10)
-			t_ls = Vector3(-0.34, 0.0, 0.0); t_rs = Vector3(-0.38, 0.0, 0.0)
+			t_la = Vector3(0.42, -0.25, -0.92)
+			t_ra = Vector3(0.42, 0.25, 0.92)
+			t_lfa = Vector3(0.38, 0.0, 0.0)
+			t_rfa = Vector3(0.38, 0.0, 0.0)
+			t_ll = Vector3(0.24, 0.0, -0.10)
+			t_rl = Vector3(-0.18, 0.0, 0.10)
+			t_ls = Vector3(-0.34, 0.0, 0.0)
+			t_rs = Vector3(-0.38, 0.0, 0.0)
 		"grabbed":
 			t_by = base_y + 0.12
 			t_body = Vector3(0.28, 0.0, sin(time_sec * 20.0) * 0.06)
 			t_head = Vector3(0.24, 0.0, 0.0)
-			t_la = Vector3(0.28, 0.0, -0.58); t_ra = Vector3(0.28, 0.0, 0.58)
-			t_lfa = Vector3(0.54, 0.0, 0.0); t_rfa = Vector3(0.54, 0.0, 0.0)
-			t_ll = Vector3(0.32, 0.0, 0.0); t_rl = Vector3(0.22, 0.0, 0.0)
-			t_ls = Vector3(-0.62, 0.0, 0.0); t_rs = Vector3(-0.55, 0.0, 0.0)
+			t_la = Vector3(0.28, 0.0, -0.58)
+			t_ra = Vector3(0.28, 0.0, 0.58)
+			t_lfa = Vector3(0.54, 0.0, 0.0)
+			t_rfa = Vector3(0.54, 0.0, 0.0)
+			t_ll = Vector3(0.32, 0.0, 0.0)
+			t_rl = Vector3(0.22, 0.0, 0.0)
+			t_ls = Vector3(-0.62, 0.0, 0.0)
+			t_rs = Vector3(-0.55, 0.0, 0.0)
 		"grounded":
 			t_by = 0.24
 			t_body = Vector3(1.45, 0.0, 0.06)
 			t_head = Vector3(0.12, 0.0, 0.0)
-			t_la = Vector3(0.28, 0.0, -0.45); t_ra = Vector3(0.22, 0.0, 0.42)
-			t_lfa = Vector3(0.18, 0.0, 0.0); t_rfa = Vector3(0.18, 0.0, 0.0)
-			t_ls = Vector3(-0.10, 0.0, 0.0); t_rs = Vector3(-0.14, 0.0, 0.0)
+			t_la = Vector3(0.28, 0.0, -0.45)
+			t_ra = Vector3(0.22, 0.0, 0.42)
+			t_lfa = Vector3(0.18, 0.0, 0.0)
+			t_rfa = Vector3(0.18, 0.0, 0.0)
+			t_ls = Vector3(-0.10, 0.0, 0.0)
+			t_rs = Vector3(-0.14, 0.0, 0.0)
 			t_cape = Vector3(-0.08, 0.0, 0.0)
 		"wakeup":
 			t_by = lerpf(0.35, base_y, p)
 			t_body = Vector3(lerpf(-0.58, -0.06, p), 0.0, 0.0)
 			t_head = Vector3(lerpf(0.36, 0.04, p), 0.0, 0.0)
-			t_la = Vector3(lerpf(1.12, 0.65, p), -0.14, -0.22); t_ra = Vector3(lerpf(1.12, 0.65, p), 0.14, 0.22)
-			t_lfa = Vector3(lerpf(0.86, 1.05, p), 0.0, 0.0); t_rfa = Vector3(lerpf(0.86, 1.05, p), 0.0, 0.0)
-			t_ll = Vector3(lerpf(0.85, 0.18, p), 0.0, 0.0); t_rl = Vector3(lerpf(0.55, -0.12, p), 0.0, 0.0)
-			t_ls = Vector3(lerpf(-1.25, -0.22, p), 0.0, 0.0); t_rs = Vector3(lerpf(-1.05, -0.20, p), 0.0, 0.0)
+			t_la = Vector3(lerpf(1.12, 0.65, p), -0.14, -0.22)
+			t_ra = Vector3(lerpf(1.12, 0.65, p), 0.14, 0.22)
+			t_lfa = Vector3(lerpf(0.86, 1.05, p), 0.0, 0.0)
+			t_rfa = Vector3(lerpf(0.86, 1.05, p), 0.0, 0.0)
+			t_ll = Vector3(lerpf(0.85, 0.18, p), 0.0, 0.0)
+			t_rl = Vector3(lerpf(0.55, -0.12, p), 0.0, 0.0)
+			t_ls = Vector3(lerpf(-1.25, -0.22, p), 0.0, 0.0)
+			t_rs = Vector3(lerpf(-1.05, -0.20, p), 0.0, 0.0)
 			t_cape = Vector3(-0.16, 0.0, 0.0)
 		"charge_heavy":
 			t_by = (base_y + 0.18) if is_floater else (base_y - 0.14)
 			t_body = Vector3(-0.18, -0.46, 0.06)
 			t_head = Vector3(0.14, 0.36, 0.0)
-			t_ra = Vector3(-0.34, 0.22, 0.36); t_rfa = Vector3(1.12, 0.0, 0.0)
-			t_la = Vector3(0.88, -0.20, -0.24); t_lfa = Vector3(0.95, 0.0, 0.0)
-			t_ll = Vector3(0.32, 0.0, -0.10); t_rl = Vector3(-0.28, 0.0, 0.10)
-			t_ls = Vector3(-0.42, 0.0, 0.0); t_rs = Vector3(-0.36, 0.0, 0.0)
+			t_ra = Vector3(-0.34, 0.22, 0.36)
+			t_rfa = Vector3(1.12, 0.0, 0.0)
+			t_la = Vector3(0.88, -0.20, -0.24)
+			t_lfa = Vector3(0.95, 0.0, 0.0)
+			t_ll = Vector3(0.32, 0.0, -0.10)
+			t_rl = Vector3(-0.28, 0.0, 0.10)
+			t_ls = Vector3(-0.42, 0.0, 0.0)
+			t_rs = Vector3(-0.36, 0.0, 0.0)
 			t_cape = Vector3(-0.28, 0.0, 0.0)
 		"ko":
 			t_by = 0.22
 			t_body = Vector3(1.50, 0.0, 0.10)
-			t_la = Vector3(0.35, 0.0, -0.52); t_ra = Vector3(0.25, 0.0, 0.45)
-			t_lfa = Vector3(0.18, 0.0, 0.0); t_rfa = Vector3(0.18, 0.0, 0.0)
-			t_ls = Vector3(-0.12, 0.0, 0.0); t_rs = Vector3(-0.18, 0.0, 0.0)
+			t_la = Vector3(0.35, 0.0, -0.52)
+			t_ra = Vector3(0.25, 0.0, 0.45)
+			t_lfa = Vector3(0.18, 0.0, 0.0)
+			t_rfa = Vector3(0.18, 0.0, 0.0)
+			t_ls = Vector3(-0.12, 0.0, 0.0)
+			t_rs = Vector3(-0.18, 0.0, 0.0)
 			t_cape = Vector3(-0.08, 0.0, 0.0)
 		"victory":
 			var bounce := absf(sin(time_sec * 4.5))
 			t_by = base_y + (0.34 if is_floater else 0.0) + bounce * 0.10
 			t_body = Vector3(-0.04, sin(time_sec * 2.0) * 0.16, 0.0)
-			t_la = Vector3(2.42, 0.0, -0.32); t_ra = Vector3(2.42, 0.0, 0.32)
-			t_lfa = Vector3(0.35, 0.0, 0.0); t_rfa = Vector3(0.35, 0.0, 0.0)
+			t_la = Vector3(2.42, 0.0, -0.32)
+			t_ra = Vector3(2.42, 0.0, 0.32)
+			t_lfa = Vector3(0.35, 0.0, 0.0)
+			t_rfa = Vector3(0.35, 0.0, 0.0)
 			t_cape = Vector3(-0.22 - bounce * 0.12, 0.0, 0.0)
 		_:
 			var b := sin(time_sec * 2.8)
@@ -2464,16 +2955,20 @@ static func animate_rig(
 					t_body = Vector3(-0.14, sway * 0.05, 0.0)
 					t_la = Vector3(0.55 + b * 0.04, -0.10, -0.26)
 					t_ra = Vector3(0.55 - b * 0.04, 0.10, 0.26)
-					t_lfa = Vector3(0.95, 0.0, 0.0); t_rfa = Vector3(0.95, 0.0, 0.0)
-					t_ll = Vector3(0.18, 0.0, -0.08); t_ls = Vector3(-0.28, 0.0, 0.0)
-					t_rl = Vector3(-0.14, 0.0, 0.08); t_rs = Vector3(-0.18, 0.0, 0.0)
+					t_lfa = Vector3(0.95, 0.0, 0.0)
+					t_rfa = Vector3(0.95, 0.0, 0.0)
+					t_ll = Vector3(0.18, 0.0, -0.08)
+					t_ls = Vector3(-0.28, 0.0, 0.0)
+					t_rl = Vector3(-0.14, 0.0, 0.08)
+					t_rs = Vector3(-0.18, 0.0, 0.0)
 				"gun_kata":
 					t_body = Vector3(-0.04, 0.26 + sway * 0.04, 0.0)
 					t_ra = Vector3(0.95 + b * 0.04, 0.06, 0.08)
 					t_rfa = Vector3(0.56, 0.0, 0.0)
 					t_la = Vector3(0.32 - b * 0.04, -0.10, -0.18)
 					t_lfa = Vector3(0.75, 0.0, 0.0)
-					t_ls = Vector3(-0.16, 0.0, 0.0); t_rs = Vector3(-0.12, 0.0, 0.0)
+					t_ls = Vector3(-0.16, 0.0, 0.0)
+					t_rs = Vector3(-0.12, 0.0, 0.0)
 				"occult":
 					t_by = base_y + (0.24 if is_floater else 0.06) + b * 0.06
 					t_body = Vector3(-0.04 + sway * 0.03, sway * 0.10, sway * 0.035)
@@ -2481,8 +2976,10 @@ static func animate_rig(
 					t_ra = Vector3(0.78 - b * 0.05, 0.14, 0.16)
 					t_rfa = Vector3(0.52 + b * 0.10, 0.0, 0.0)
 					t_lfa = Vector3(0.45, 0.0, 0.0)
-					t_ll = Vector3(-0.12, 0.0, -0.04); t_ls = Vector3(-0.30, 0.0, 0.0)
-					t_rl = Vector3(0.06, 0.0, 0.04); t_rs = Vector3(-0.40, 0.0, 0.0)
+					t_ll = Vector3(-0.12, 0.0, -0.04)
+					t_ls = Vector3(-0.30, 0.0, 0.0)
+					t_rl = Vector3(0.06, 0.0, 0.04)
+					t_rs = Vector3(-0.40, 0.0, 0.0)
 					t_cape = Vector3(-0.22 - absf(b) * 0.12, sway * 0.06, 0.0)
 				"chainsaw":
 					t_body = Vector3(-0.14, 0.22, sin(time_sec * 22.0) * 0.015)
@@ -2490,21 +2987,29 @@ static func animate_rig(
 					t_rfa = Vector3(0.48 + sin(time_sec * 28.0) * 0.03, 0.0, 0.0)
 					t_la = Vector3(0.86, -0.42, -0.14)
 					t_lfa = Vector3(0.62, 0.0, 0.0)
-					t_ll = Vector3(0.20, 0.0, -0.08); t_ls = Vector3(-0.22, 0.0, 0.0)
-					t_rl = Vector3(-0.18, 0.0, 0.08); t_rs = Vector3(-0.18, 0.0, 0.0)
+					t_ll = Vector3(0.20, 0.0, -0.08)
+					t_ls = Vector3(-0.22, 0.0, 0.0)
+					t_rl = Vector3(-0.18, 0.0, 0.08)
+					t_rs = Vector3(-0.18, 0.0, 0.0)
 				"samurai":
 					t_body = Vector3(-0.08, -0.26 + sway * 0.03, 0.0)
-					t_ra = Vector3(0.78, 0.30, 0.18); t_rfa = Vector3(0.92, 0.0, 0.0)
-					t_la = Vector3(0.56, -0.22, -0.18); t_lfa = Vector3(0.86, 0.0, 0.0)
-					t_ll = Vector3(0.24, 0.0, -0.1); t_rl = Vector3(-0.22, 0.0, 0.1)
-					t_ls = Vector3(-0.28, 0.0, 0.0); t_rs = Vector3(-0.16, 0.0, 0.0)
-				_: # boxer
+					t_ra = Vector3(0.78, 0.30, 0.18)
+					t_rfa = Vector3(0.92, 0.0, 0.0)
+					t_la = Vector3(0.56, -0.22, -0.18)
+					t_lfa = Vector3(0.86, 0.0, 0.0)
+					t_ll = Vector3(0.24, 0.0, -0.1)
+					t_rl = Vector3(-0.22, 0.0, 0.1)
+					t_ls = Vector3(-0.28, 0.0, 0.0)
+					t_rs = Vector3(-0.16, 0.0, 0.0)
+				_:  # boxer
 					t_by = base_y + absf(sin(time_sec * 3.8)) * 0.034
 					t_body = Vector3(-0.06, 0.18 + sway * 0.06, 0.0)
 					t_la = Vector3(0.78 + b * 0.04, -0.14, -0.16)
 					t_ra = Vector3(0.68 - b * 0.04, 0.14, 0.16)
-					t_lfa = Vector3(1.28, 0.0, 0.0); t_rfa = Vector3(1.20, 0.0, 0.0)
-					t_ls = Vector3(-0.18, 0.0, 0.0); t_rs = Vector3(-0.14, 0.0, 0.0)
+					t_lfa = Vector3(1.28, 0.0, 0.0)
+					t_rfa = Vector3(1.20, 0.0, 0.0)
+					t_ls = Vector3(-0.18, 0.0, 0.0)
+					t_rs = Vector3(-0.14, 0.0, 0.0)
 
 	# Limiti anatomici hard-clamp
 	t_lfa.x = maxf(0.0, t_lfa.x)
@@ -2571,15 +3076,9 @@ static func animate_rig(
 	if rig.has_meta("studio_skeleton"):
 		_sync_studio_skeleton_from_proxy(j)
 
+
 static func _animate_dynamic_weapons(
-	j: Dictionary,
-	state: String,
-	time_sec: float,
-	_idle_style: String,
-	p: float,
-	wind: float,
-	hit: float,
-	delta: float
+	j: Dictionary, state: String, time_sec: float, _idle_style: String, p: float, wind: float, hit: float, delta: float
 ) -> void:
 	var is_atk := ATTACK_BROW_STATES.has(state)
 	var ww := 1.0 if delta <= 0.0 else clampf(delta * 22.0, 0.0, 1.0)
@@ -2588,7 +3087,14 @@ static func _animate_dynamic_weapons(
 	var bone_spikes: Node3D = j.get("bone_spikes")
 	if bone_spikes and bone_spikes.visible:
 		var bsc: Vector3 = j.get("bone_spikes_base_sc", Vector3.ONE)
-		var flare := 1.0 + (sin(p * PI) * 0.38 if state == "sans_quake_slam" or state == "ground_pound" else (0.14 if is_atk else 0.0))
+		var flare := (
+			1.0
+			+ (
+				sin(p * PI) * 0.38
+				if state == "sans_quake_slam" or state == "ground_pound"
+				else (0.14 if is_atk else 0.0)
+			)
+		)
 		bone_spikes.scale = bsc * flare
 
 	# 2. Tentacoli e fauci toraciche di Sonny Sawjer
@@ -2596,13 +3102,33 @@ static func _animate_dynamic_weapons(
 	var tent_r: Node3D = j.get("tentacle_r")
 	if tent_l and tent_l.visible:
 		var tl_sc: Vector3 = j.get("tent_l_base_sc", Vector3.ONE)
-		var lash := hit * 0.95 if (state == "tentacle_whip" or state == "grab_throw" or state == "chainsaw_rip" or state == "overdrive_pose") else 0.0
+		var lash := (
+			hit * 0.95
+			if (
+				state == "tentacle_whip"
+				or state == "grab_throw"
+				or state == "chainsaw_rip"
+				or state == "overdrive_pose"
+			)
+			else 0.0
+		)
 		tent_l.rotation = Vector3(sin(time_sec * 3.8) * 0.14 + lash, cos(time_sec * 2.9) * 0.16, -0.10 - lash * 0.25)
 		tent_l.scale = Vector3(tl_sc.x, tl_sc.y, tl_sc.z * (1.0 + lash * 0.45))
 	if tent_r and tent_r.visible:
 		var tr_sc: Vector3 = j.get("tent_r_base_sc", Vector3.ONE)
-		var lash_r := hit * 0.95 if (state == "tentacle_whip" or state == "grab_throw" or state == "chainsaw_rip" or state == "overdrive_pose") else 0.0
-		tent_r.rotation = Vector3(cos(time_sec * 4.1) * 0.14 + lash_r, -sin(time_sec * 3.2) * 0.16, 0.10 + lash_r * 0.25)
+		var lash_r := (
+			hit * 0.95
+			if (
+				state == "tentacle_whip"
+				or state == "grab_throw"
+				or state == "chainsaw_rip"
+				or state == "overdrive_pose"
+			)
+			else 0.0
+		)
+		tent_r.rotation = Vector3(
+			cos(time_sec * 4.1) * 0.14 + lash_r, -sin(time_sec * 3.2) * 0.16, 0.10 + lash_r * 0.25
+		)
 		tent_r.scale = Vector3(tr_sc.x, tr_sc.y, tr_sc.z * (1.0 + lash_r * 0.45))
 	var chest_maw: Node3D = j.get("chest_maw")
 	if chest_maw and chest_maw.visible:
@@ -2700,10 +3226,14 @@ static func _animate_dynamic_weapons(
 			var pr: Node3D = j.get("grim_pg_r")
 			var base_l_rz := float(j.get("grim_cov_l_rz", -0.34))
 			var base_r_rz := float(j.get("grim_cov_r_rz", 0.34))
-			if cl: cl.rotation.z = lerpf(cl.rotation.z, base_l_rz - open_amt, ww)
-			if pl: pl.rotation.z = lerpf(pl.rotation.z, base_l_rz - open_amt * 0.85, ww)
-			if cr: cr.rotation.z = lerpf(cr.rotation.z, base_r_rz + open_amt, ww)
-			if pr: pr.rotation.z = lerpf(pr.rotation.z, base_r_rz + open_amt * 0.85, ww)
+			if cl:
+				cl.rotation.z = lerpf(cl.rotation.z, base_l_rz - open_amt, ww)
+			if pl:
+				pl.rotation.z = lerpf(pl.rotation.z, base_l_rz - open_amt * 0.85, ww)
+			if cr:
+				cr.rotation.z = lerpf(cr.rotation.z, base_r_rz + open_amt, ww)
+			if pr:
+				pr.rotation.z = lerpf(pr.rotation.z, base_r_rz + open_amt * 0.85, ww)
 
 			var float_r: Node3D = j.get("float_r")
 			if float_r and is_instance_valid(float_r):
@@ -2723,7 +3253,15 @@ static func _animate_dynamic_weapons(
 					float_r.rotation = Vector3(0.25, -ang, 0.0)
 
 		elif pw_id == "brass_knuckles":
-			if state == "jab_l" or state == "jab_r" or state == "hook_l" or state == "hook_r" or state == "uppercut" or state == "sans_quake_slam" or state == "slam_double":
+			if (
+				state == "jab_l"
+				or state == "jab_r"
+				or state == "hook_l"
+				or state == "hook_r"
+				or state == "uppercut"
+				or state == "sans_quake_slam"
+				or state == "slam_double"
+			):
 				tgt_rot.y += hit * 0.32
 				tgt_pos.z -= hit * 0.06
 
@@ -2755,15 +3293,25 @@ static func _animate_dynamic_weapons(
 	# 5. Moduli firma v1.9 dei 7 fighter ufficiali
 	var blunt_mod: Node3D = j.get("blunt_module")
 	if blunt_mod and is_instance_valid(blunt_mod):
-		blunt_mod.visible = (state == "overhead_slam" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art")
+		blunt_mod.visible = (
+			state == "overhead_slam" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art"
+		)
 	var blades_mod: Node3D = j.get("bone_blades_module")
 	if blades_mod and is_instance_valid(blades_mod):
-		var bsc := 1.28 if (state == "spin_slash" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art") else 1.0
+		var bsc := (
+			1.28
+			if (
+				state == "spin_slash" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art"
+			)
+			else 1.0
+		)
 		blades_mod.scale = blades_mod.scale.lerp(Vector3(bsc, 1.0, bsc), 0.25)
 	var rifle_mod: Node3D = j.get("energy_rifle_module")
 	if rifle_mod and is_instance_valid(rifle_mod):
-		var active_rifle := (state == "gun_rail_beam" or state == "overdrive_pose" or state == "super_art")
-		rifle_mod.position = rifle_mod.position.lerp(Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), 0.22)
+		var active_rifle := state == "gun_rail_beam" or state == "overdrive_pose" or state == "super_art"
+		rifle_mod.position = rifle_mod.position.lerp(
+			Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), 0.22
+		)
 		rifle_mod.rotation_degrees = Vector3(0.0, 0.0, 0.0) if active_rifle else Vector3(-18.0, 8.0, 26.0)
 	var claws_mod: Node3D = j.get("wolf_claws_module")
 	if claws_mod and is_instance_valid(claws_mod):
@@ -2771,12 +3319,16 @@ static func _animate_dynamic_weapons(
 		claws_mod.scale = claws_mod.scale.lerp(Vector3.ONE * c_sc, 0.25)
 	var chains_mod: Node3D = j.get("occult_chains_module")
 	if chains_mod and is_instance_valid(chains_mod):
-		var c_atk := (state == "cast_wave" or state == "cast_rune" or state == "tentacle_whip" or state == "overdrive_pose" or state == "super_art")
+		var c_atk := (
+			state == "cast_wave"
+			or state == "cast_rune"
+			or state == "tentacle_whip"
+			or state == "overdrive_pose"
+			or state == "super_art"
+		)
 		chains_mod.rotation.y = time_sec * (5.2 if c_atk else 1.6)
 		var ch_sc := 1.22 if c_atk else (1.0 + sin(time_sec * 2.8) * 0.06)
 		chains_mod.scale = Vector3(ch_sc, 1.0, ch_sc)
 
 	if j.has("skel"):
 		_sync_streetwear_skeleton_from_proxy(j)
-
-

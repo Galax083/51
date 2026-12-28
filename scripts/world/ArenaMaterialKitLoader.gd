@@ -219,9 +219,27 @@ static func _resolve_texture_paths(mat_dir: String, files: PackedStringArray, me
 	if raw_textures is Dictionary:
 		textures_meta = raw_textures as Dictionary
 
-	var albedo_path: String = _find_texture_path(mat_dir, files, meta, textures_meta, ["albedo", "albedo_texture", "base_color"], DEFAULT_ALBEDO_FILE, "_albedo.png")
-	var normal_path: String = _find_texture_path(mat_dir, files, meta, textures_meta, ["normal_gl", "normal", "normal_texture"], DEFAULT_NORMAL_FILE, "_normal_gl.png")
-	var orm_path: String = _find_texture_path(mat_dir, files, meta, textures_meta, ["orm", "orm_texture"], DEFAULT_ORM_FILE, "_orm.png")
+	var albedo_path: String = _find_texture_path(
+		mat_dir,
+		files,
+		meta,
+		textures_meta,
+		["albedo", "albedo_texture", "base_color"],
+		DEFAULT_ALBEDO_FILE,
+		"_albedo.png"
+	)
+	var normal_path: String = _find_texture_path(
+		mat_dir,
+		files,
+		meta,
+		textures_meta,
+		["normal_gl", "normal", "normal_texture"],
+		DEFAULT_NORMAL_FILE,
+		"_normal_gl.png"
+	)
+	var orm_path: String = _find_texture_path(
+		mat_dir, files, meta, textures_meta, ["orm", "orm_texture"], DEFAULT_ORM_FILE, "_orm.png"
+	)
 
 	return {
 		"albedo": albedo_path,
@@ -282,10 +300,7 @@ static func _load_texture_silent(res_path: String) -> Texture2D:
 
 
 static func _build_pbr_material(
-	albedo_tex: Texture2D,
-	normal_tex: Texture2D,
-	orm_tex: Texture2D,
-	meta: Dictionary
+	albedo_tex: Texture2D, normal_tex: Texture2D, orm_tex: Texture2D, meta: Dictionary
 ) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

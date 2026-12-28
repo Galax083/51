@@ -51,14 +51,16 @@ var _anim_time: float = 0.0
 var _idle_style: String = "boxer"
 var _mouse_captured: bool = false
 
+
 func _ready() -> void:
 	collision_layer = CollisionLayers.PLAYER_BODY
 	collision_mask = CollisionLayers.WORLD | CollisionLayers.ARENA_WALL
-	floor_max_angle = 0.785398 # 45°
+	floor_max_angle = 0.785398  # 45°
 	_ensure_collider()
 	_ensure_model_pivot()
 	_ensure_camera_rig()
 	load_active_fighter_mesh()
+
 
 func _ensure_collider() -> void:
 	var existing: CollisionShape3D = get_node_or_null("BodyCollision") as CollisionShape3D
@@ -73,6 +75,7 @@ func _ensure_collider() -> void:
 	col.position = Vector3(0.0, 0.86, 0.0)
 	add_child(col)
 
+
 func _ensure_model_pivot() -> void:
 	_model_pivot = get_node_or_null("ModelPivot") as Node3D
 	if _model_pivot != null:
@@ -80,6 +83,7 @@ func _ensure_model_pivot() -> void:
 	_model_pivot = Node3D.new()
 	_model_pivot.name = "ModelPivot"
 	add_child(_model_pivot)
+
 
 func _ensure_camera_rig() -> void:
 	# Rig ancorato al nodo root CharacterBody3D (mai a ModelPivot / ActiveFighterMesh).
@@ -116,13 +120,18 @@ func _ensure_camera_rig() -> void:
 	_snap_camera_to_player()
 	_camera.current = true
 
+
 func _snap_camera_to_player() -> void:
-	_cam_pivot_pos = Vector3(global_position.x, maxf(CAM_MIN_Y + 0.35, global_position.y + CAM_PIVOT_HEIGHT), global_position.z)
+	_cam_pivot_pos = Vector3(
+		global_position.x, maxf(CAM_MIN_Y + 0.35, global_position.y + CAM_PIVOT_HEIGHT), global_position.z
+	)
 	_cam_look_pos = global_position + Vector3(0.0, CAM_LOOK_HEIGHT, 0.0)
 	_cam_initialized = true
 	if _cam_pivot != null and is_instance_valid(_cam_pivot):
 		_cam_pivot.global_position = _cam_pivot_pos
-		var safe_pitch: float = _compute_safe_pitch(_cam_pitch, _cam_pivot_pos.y, _spring_arm.spring_length if _spring_arm != null else CAM_DEFAULT_LEN)
+		var safe_pitch: float = _compute_safe_pitch(
+			_cam_pitch, _cam_pivot_pos.y, _spring_arm.spring_length if _spring_arm != null else CAM_DEFAULT_LEN
+		)
 		_cam_pivot.rotation = Vector3(safe_pitch, _cam_yaw, 0.0)
 	if _spring_arm != null and is_instance_valid(_spring_arm):
 		_spring_arm.spring_length = CAM_FOCUS_LEN if focus_zoom_active else CAM_DEFAULT_LEN
@@ -131,9 +140,11 @@ func _snap_camera_to_player() -> void:
 			_camera.position = Vector3(0.0, 0.0, _spring_arm.spring_length if _spring_arm != null else CAM_DEFAULT_LEN)
 		_aim_camera_at(_cam_look_pos)
 
+
 func _compute_safe_pitch(desired_pitch: float, pivot_y: float, arm_len: float) -> float:
 	var max_safe: float = asin(clampf((pivot_y - CAM_MIN_Y) / maxf(0.25, arm_len), -0.92, 0.92))
 	return clampf(desired_pitch, CAM_MIN_PITCH, minf(CAM_MAX_PITCH, max_safe))
+
 
 func _aim_camera_at(target: Vector3) -> void:
 	if _camera == null or not is_instance_valid(_camera):
@@ -142,6 +153,7 @@ func _aim_camera_at(target: Vector3) -> void:
 	var delta_vec: Vector3 = target - cam_pos
 	if delta_vec.length_squared() > 0.09:
 		_camera.look_at(target, Vector3.UP)
+
 
 func ensure_camera_active() -> void:
 	if _camera == null or not is_instance_valid(_camera):
@@ -156,18 +168,23 @@ func ensure_camera_active() -> void:
 		_apply_camera_transform()
 	_camera.current = true
 
+
 func exclude_camera_object(object_rid: RID) -> void:
 	if _spring_arm != null and is_instance_valid(_spring_arm) and object_rid.is_valid():
 		_spring_arm.add_excluded_object(object_rid)
 
+
 func _apply_camera_transform() -> void:
 	if _cam_pivot == null or not is_instance_valid(_cam_pivot):
 		return
-	var arm_len: float = _spring_arm.spring_length if (_spring_arm != null and is_instance_valid(_spring_arm)) else CAM_DEFAULT_LEN
+	var arm_len: float = (
+		_spring_arm.spring_length if (_spring_arm != null and is_instance_valid(_spring_arm)) else CAM_DEFAULT_LEN
+	)
 	var safe_pitch: float = _compute_safe_pitch(_cam_pitch, _cam_pivot_pos.y, arm_len)
 	_cam_pivot.global_position = _cam_pivot_pos
 	_cam_pivot.rotation = Vector3(safe_pitch, _cam_yaw, 0.0)
 	_aim_camera_at(_cam_look_pos)
+
 
 func load_active_fighter_mesh(requested_id: String = "") -> void:
 	var target_id: String = requested_id.strip_edges().to_lower()
@@ -203,6 +220,7 @@ func load_active_fighter_mesh(requested_id: String = "") -> void:
 	_model_pivot.add_child(_rig)
 	CharacterModelBuilder.animate_rig(_rig, "idle", 0.0, _idle_style, 0.5, 0.016)
 
+
 func _resolve_idle_style(fighter_id: String) -> String:
 	match fighter_id:
 		"manuelito":
@@ -214,11 +232,14 @@ func _resolve_idle_style(fighter_id: String) -> String:
 		_:
 			return "boxer"
 
+
 func get_camera() -> Camera3D:
 	return _camera
 
+
 func get_spring_arm() -> SpringArm3D:
 	return _spring_arm
+
 
 func set_movement_locked(locked: bool) -> void:
 	movement_locked = locked
@@ -227,14 +248,17 @@ func set_movement_locked(locked: bool) -> void:
 		velocity.z = 0.0
 		_set_anim_state("idle")
 
+
 func set_focus_zoom(active: bool) -> void:
 	focus_zoom_active = active
+
 
 func set_mouse_capture(captured: bool) -> void:
 	_mouse_captured = captured
 	if DisplayServer.get_name() == "headless":
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+
 
 func teleport_to_anchor(target_pos: Vector3, yaw_rad: float = 0.0) -> void:
 	# Chiamata solo su evento UI (Quick Menu), mai dentro _physics_process.
@@ -246,22 +270,29 @@ func teleport_to_anchor(target_pos: Vector3, yaw_rad: float = 0.0) -> void:
 		_model_pivot.rotation.y = yaw_rad
 	_snap_camera_to_player()
 
+
 func _unhandled_input(event: InputEvent) -> void:
 	if movement_locked:
 		return
 	if event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		if _mouse_captured or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+		if (
+			_mouse_captured
+			or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+			or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
+		):
 			var sens: float = CAM_MOUSE_SENS * _get_camera_sensitivity_mult()
 			_cam_yaw -= mm.relative.x * sens
 			_cam_pitch = clampf(_cam_pitch - mm.relative.y * sens, CAM_MIN_PITCH, CAM_MAX_PITCH)
 			_manual_cam_timer = CAM_MANUAL_HOLD_SEC
+
 
 func _get_camera_sensitivity_mult() -> float:
 	if has_node("/root/InputManager"):
 		var dz: float = float(GameState.stick_deadzone)
 		return clampf(1.25 - dz * 0.5, 0.75, 1.35)
 	return 1.0
+
 
 func _is_run_pressed() -> bool:
 	if Input.is_action_pressed("dash_step"):
@@ -272,6 +303,7 @@ func _is_run_pressed() -> bool:
 	if rt_val > 0.35:
 		return true
 	return false
+
 
 func _physics_process(delta: float) -> void:
 	_update_camera_stick(delta)
@@ -343,6 +375,7 @@ func _physics_process(delta: float) -> void:
 			anim_speed_scale = 0.62
 		CharacterModelBuilder.animate_rig(_rig, rig_state, _anim_time * anim_speed_scale, _idle_style, 0.5, delta)
 
+
 func _update_camera_stick(delta: float) -> void:
 	if movement_locked:
 		return
@@ -370,14 +403,13 @@ func _update_camera_stick(delta: float) -> void:
 	if moved:
 		_manual_cam_timer = CAM_MANUAL_HOLD_SEC
 
+
 func _update_camera_rig(delta: float) -> void:
 	if not _cam_initialized:
 		_snap_camera_to_player()
 		return
 	var target_pivot := Vector3(
-		global_position.x,
-		maxf(CAM_MIN_Y + 0.35, global_position.y + CAM_PIVOT_HEIGHT),
-		global_position.z
+		global_position.x, maxf(CAM_MIN_Y + 0.35, global_position.y + CAM_PIVOT_HEIGHT), global_position.z
 	)
 	var target_look := global_position + Vector3(0.0, CAM_LOOK_HEIGHT, 0.0)
 	var follow_alpha: float = 1.0 - exp(-CAM_FOLLOW_SPEED * delta)
@@ -392,6 +424,7 @@ func _update_camera_rig(delta: float) -> void:
 		_spring_arm.spring_length = lerpf(_spring_arm.spring_length, target_len, zoom_alpha)
 
 	_apply_camera_transform()
+
 
 func _set_anim_state(next_state: String) -> void:
 	if current_anim_state == next_state:

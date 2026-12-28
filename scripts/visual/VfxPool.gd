@@ -20,6 +20,7 @@ var _decals: Array[Decal] = []
 var _decal_cursor: int = 0
 var _initialized: bool = false
 
+
 func initialize_pools() -> void:
 	if _initialized:
 		return
@@ -40,6 +41,7 @@ func initialize_pools() -> void:
 		add_child(d)
 		_decals.append(d)
 
+
 func _make_decal_texture() -> Texture2D:
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1, 1, 1, 0.9))
@@ -52,6 +54,7 @@ func _make_decal_texture() -> Texture2D:
 	t.width = 64
 	t.height = 64
 	return t
+
 
 func _make_particles(kind: String) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
@@ -94,6 +97,7 @@ func _make_particles(kind: String) -> GPUParticles3D:
 	p.draw_pass_1 = mesh
 	return p
 
+
 func prewarm_shaders() -> Dictionary:
 	var loaded := 0
 	var failed: Array[String] = []
@@ -105,6 +109,7 @@ func prewarm_shaders() -> Dictionary:
 			loaded += 1
 	shaders_warmed_up = failed.is_empty()
 	return {"loaded": loaded, "failed": failed, "pools": _particles.size(), "decals": _decals.size()}
+
 
 func emit_particles(kind: String, pos: Vector3, color: Color = Color.WHITE) -> bool:
 	if not _particles.has(kind):
@@ -121,7 +126,10 @@ func emit_particles(kind: String, pos: Vector3, color: Color = Color.WHITE) -> b
 	p.emitting = true
 	return true
 
-func spawn_decal(pos: Vector3, color: Color = Color(0.4, 0.0, 0.0), radius: float = 0.8, lifetime: float = 4.0) -> Decal:
+
+func spawn_decal(
+	pos: Vector3, color: Color = Color(0.4, 0.0, 0.0), radius: float = 0.8, lifetime: float = 4.0
+) -> Decal:
 	if _decals.is_empty():
 		return null
 	var d: Decal = _decals[_decal_cursor]

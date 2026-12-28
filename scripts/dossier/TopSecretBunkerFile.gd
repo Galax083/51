@@ -161,7 +161,11 @@ func _sync_sub_viewport_state() -> void:
 			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 		else:
 			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	var mon: DiegeticVideoMonitor = _sub_viewport.get_node_or_null("BunkerDreamcoreMonitor") as DiegeticVideoMonitor if _sub_viewport != null else null
+	var mon: DiegeticVideoMonitor = (
+		_sub_viewport.get_node_or_null("BunkerDreamcoreMonitor") as DiegeticVideoMonitor
+		if _sub_viewport != null
+		else null
+	)
 	if mon != null:
 		mon.set_monitor_active(active)
 	if active:
@@ -238,10 +242,13 @@ func select_fighter(fighter_id: String) -> void:
 		_load_fighter_preview(target_id)
 
 		if _preview_badge_lbl != null:
-			_preview_badge_lbl.text = "%s  •  UID %s" % [
-				str(slot_info.get("name", target_id.to_upper())),
-				str(slot_info.get("uid", "N/D")),
-			]
+			_preview_badge_lbl.text = (
+				"%s  •  UID %s"
+				% [
+					str(slot_info.get("name", target_id.to_upper())),
+					str(slot_info.get("uid", "N/D")),
+				]
+			)
 			_preview_badge_lbl.add_theme_color_override("font_color", _current_accent.lightened(0.22))
 		if _preview_status_lbl != null:
 			_preview_status_lbl.visible = false
@@ -274,7 +281,7 @@ func zoom_preview(delta_dist: float) -> void:
 
 
 func get_preview_state() -> Dictionary:
-	var has_rig: bool = (_preview_rig != null and is_instance_valid(_preview_rig))
+	var has_rig: bool = _preview_rig != null and is_instance_valid(_preview_rig)
 	return {
 		"fighter_id": _current_fighter_id,
 		"classified": _current_slot_is_classified,
@@ -303,7 +310,8 @@ func launch_combo_drill(fighter_id: String, target_move_index: int) -> void:
 			"opponent_id": "mokujin",
 			"arena_id": DEFAULT_ARENA_ID,
 			"cage_enabled": false,
-			"combo_drill": {
+			"combo_drill":
+			{
 				"fighter_id": clean_id,
 				"target_move_index": clamped_idx,
 				"return_to": DOSSIER_SCENE_PATH,
@@ -489,9 +497,7 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	vp_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vp_card.size_flags_stretch_ratio = 0.86
 	vp_card.custom_minimum_size = Vector2(0, 220)
-	vp_card.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN)
-	)
+	vp_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN))
 	parent.add_child(vp_card)
 
 	var vp_overlay_root := Control.new()
@@ -515,7 +521,9 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	_sub_viewport.handle_input_locally = false
 	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	var preset_id: String = str(GameState.graphics_preset).to_lower() if has_node("/root/GameState") else "medium"
-	_sub_viewport.msaa_3d = Viewport.MSAA_DISABLED if (preset_id == "low" or preset_id == "medium") else Viewport.MSAA_2X
+	_sub_viewport.msaa_3d = (
+		Viewport.MSAA_DISABLED if (preset_id == "low" or preset_id == "medium") else Viewport.MSAA_2X
+	)
 	_viewport_container.add_child(_sub_viewport)
 
 	# World Environment scuro
@@ -654,9 +662,7 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.size_flags_stretch_ratio = 1.25
 	card.custom_minimum_size = Vector2(0, 260)
-	card.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT)
-	)
+	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	parent.add_child(card)
 
 	var vbox := VBoxContainer.new()
@@ -720,8 +726,7 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 	_launch_drill_btn.focus_mode = Control.FOCUS_ALL
 	_launch_drill_btn.custom_minimum_size = Vector2(260, 36)
 	_launch_drill_btn.add_theme_stylebox_override(
-		"normal",
-		UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.34, 0.22, 0.92), 1)
+		"normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.34, 0.22, 0.92), 1)
 	)
 	_launch_drill_btn.pressed.connect(_on_launch_drill_pressed)
 	_moves_footer.add_child(_launch_drill_btn)
@@ -827,10 +832,16 @@ func _build_classified_panel(parent: VBoxContainer) -> void:
 
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.text = "Fascicolo %s (%s) sigillato dall'archivio centrale ShadowSlug. Livello di autorizzazione insufficiente in questa build." % [
-		str(slot_info.get("num", "??")),
-		str(slot_info.get("uid", "REDACTED")),
-	]
+	desc.text = (
+		(
+			"Fascicolo %s (%s) sigillato dall'archivio centrale ShadowSlug. Livello di autorizzazione "
+			+ "insufficiente in questa build."
+		)
+		% [
+			str(slot_info.get("num", "??")),
+			str(slot_info.get("uid", "REDACTED")),
+		]
+	)
 	desc.add_theme_font_size_override("font_size", 13)
 	desc.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vb.add_child(desc)
@@ -897,7 +908,7 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 		flow.add_theme_constant_override("v_separation", 6)
 		parent.add_child(flow)
 
-		for st_v: Variant in (styles_raw as Array):
+		for st_v: Variant in styles_raw as Array:
 			var clean_style: String = _normalize_style_text(str(st_v))
 			flow.add_child(UiThemeFactory.make_dossier_tag(clean_style, _current_accent))
 
@@ -940,27 +951,27 @@ func _build_tab_stats(parent: VBoxContainer) -> void:
 	res_grid.add_theme_constant_override("v_separation", 6)
 	parent.add_child(res_grid)
 
-	res_grid.add_child(_make_kv_tile(
-		"RISORSE COMBATTIMENTO",
-		"%d HP / %d SP / %d JP" % [max_hp, max_sp, max_jp],
-		UiThemeFactory.COL_ACCENT
-	))
-	res_grid.add_child(_make_kv_tile(
-		"STATO PROVE COMBO",
-		"%d / %d COMPLETATE" % [trials_done, MOVES_PER_FIGHTER],
-		UiThemeFactory.COL_CYAN
-	))
-	res_grid.add_child(_make_kv_tile(
-		"MOSSA FIRMA",
-		_normalize_style_text(str(ch_info.get("signature_move", "N/D"))),
-		UiThemeFactory.COL_WARN
-	))
+	res_grid.add_child(
+		_make_kv_tile(
+			"RISORSE COMBATTIMENTO", "%d HP / %d SP / %d JP" % [max_hp, max_sp, max_jp], UiThemeFactory.COL_ACCENT
+		)
+	)
+	res_grid.add_child(
+		_make_kv_tile(
+			"STATO PROVE COMBO", "%d / %d COMPLETATE" % [trials_done, MOVES_PER_FIGHTER], UiThemeFactory.COL_CYAN
+		)
+	)
+	res_grid.add_child(
+		_make_kv_tile(
+			"MOSSA FIRMA", _normalize_style_text(str(ch_info.get("signature_move", "N/D"))), UiThemeFactory.COL_WARN
+		)
+	)
 
 	var forms_raw: Variant = ch_info.get("alternate_forms", [])
 	var forms_text: String = "Nessuna forma alternativa"
 	if forms_raw is Array and not (forms_raw as Array).is_empty():
 		var f_names: PackedStringArray = PackedStringArray()
-		for fm_v: Variant in (forms_raw as Array):
+		for fm_v: Variant in forms_raw as Array:
 			if fm_v is Dictionary:
 				f_names.append(_normalize_style_text(str((fm_v as Dictionary).get("name", ""))))
 		forms_text = ", ".join(f_names)
@@ -1050,7 +1061,9 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		cost_lbl.custom_minimum_size = Vector2(56, 0)
 		cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cost_lbl.add_theme_font_size_override("font_size", 11)
-		cost_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN if cost_text != "-" else UiThemeFactory.COL_MUTED)
+		cost_lbl.add_theme_color_override(
+			"font_color", UiThemeFactory.COL_WARN if cost_text != "-" else UiThemeFactory.COL_MUTED
+		)
 		cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(cost_lbl)
 
@@ -1086,7 +1099,7 @@ func _extract_moves_list(fighter_id: String) -> Array[Dictionary]:
 		var ms: Dictionary = CombatDatabase.get_moveset(fighter_id)
 		var fallback_moves: Variant = ms.get("moves_15", [])
 		if fallback_moves is Array:
-			for mv_v: Variant in (fallback_moves as Array):
+			for mv_v: Variant in fallback_moves as Array:
 				if mv_v is MoveData:
 					out.append((mv_v as MoveData).to_dict())
 				elif mv_v is Dictionary:
@@ -1097,9 +1110,7 @@ func _extract_moves_list(fighter_id: String) -> Array[Dictionary]:
 func _make_kv_tile(title: String, value: String, accent: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 2)
 	panel.add_child(vb)
@@ -1151,13 +1162,12 @@ func _refresh_slot_highlights() -> void:
 		var btn: Button = _slot_buttons[sid] as Button
 		if btn == null:
 			continue
-		var is_sel: bool = (sid == _current_fighter_id)
+		var is_sel: bool = sid == _current_fighter_id
 		var is_cls: bool = sid.begins_with("CLASSIFIED")
 		var accent: Color = UiThemeFactory.COL_DANGER if is_cls else _current_accent
 		if is_sel:
 			btn.add_theme_stylebox_override(
-				"normal",
-				UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.28), 2)
+				"normal", UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.28), 2)
 			)
 			btn.add_theme_color_override("font_color", accent.lightened(0.35))
 		else:
@@ -1173,7 +1183,9 @@ func _refresh_tab_highlights() -> void:
 		if i == _current_tab:
 			btn.add_theme_stylebox_override(
 				"normal",
-				UiThemeFactory.make_button_style(_current_accent, Color(_current_accent.r, _current_accent.g, _current_accent.b, 0.28), 2)
+				UiThemeFactory.make_button_style(
+					_current_accent, Color(_current_accent.r, _current_accent.g, _current_accent.b, 0.28), 2
+				)
 			)
 			btn.add_theme_color_override("font_color", _current_accent.lightened(0.35))
 		else:
@@ -1189,14 +1201,18 @@ func _refresh_move_row_highlights() -> void:
 		if i == _selected_move_index:
 			btn.add_theme_stylebox_override(
 				"normal",
-				UiThemeFactory.make_button_style(_current_accent, Color(_current_accent.r, _current_accent.g, _current_accent.b, 0.24), 2)
+				UiThemeFactory.make_button_style(
+					_current_accent, Color(_current_accent.r, _current_accent.g, _current_accent.b, 0.24), 2
+				)
 			)
 		else:
 			btn.remove_theme_stylebox_override("normal")
 
 	if _selected_move_lbl != null:
 		if _selected_move_index >= 0 and _selected_move_index < _move_names.size():
-			_selected_move_lbl.text = "Selezionata: #%02d %s" % [_selected_move_index + 1, _move_names[_selected_move_index]]
+			_selected_move_lbl.text = (
+				"Selezionata: #%02d %s" % [_selected_move_index + 1, _move_names[_selected_move_index]]
+			)
 		else:
 			_selected_move_lbl.text = "Nessuna mossa selezionata"
 
@@ -1266,6 +1282,7 @@ func _play_sfx(sfx_name: String) -> void:
 
 
 # --- Callbacks ---
+
 
 func _on_slot_pressed(slot_id: String) -> void:
 	_play_sfx("ui_beep")

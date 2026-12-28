@@ -12,24 +12,6 @@ const UI_SFX_IDS: Dictionary = {
 	"glitch": true,
 	"dossier": true,
 }
-
-var _music_player: AudioStreamPlayer
-var _sfx_players: Array[AudioStreamPlayer] = []
-var _ui_players: Array[AudioStreamPlayer] = []
-var _sfx_cache: Dictionary = {}
-var _music_tracks: Dictionary = {}
-var _current_track: String = ""
-var _sfx_cursor: int = 0
-var _ui_cursor: int = 0
-var _ambient_players: Dictionary = {}
-var _ambient_streams: Dictionary = {}
-var _ambient_weights: Dictionary = {}
-var _music_duck_db: float = 0.0
-var _voice_player: AudioStreamPlayer
-var _duck_tween: Tween
-var _studio_audio_overrides: Dictionary = {}
-var _studio_stream_cache: Dictionary = {}
-
 const ARENA_MUSIC: Dictionary = {
 	"menu": "slug_lofi",
 	"parcheggio_slug": "slug_lofi",
@@ -50,6 +32,24 @@ const ANNOUNCER_CUES: Dictionary = {
 	"jankie_link": "occult",
 }
 
+var _music_player: AudioStreamPlayer
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _ui_players: Array[AudioStreamPlayer] = []
+var _sfx_cache: Dictionary = {}
+var _music_tracks: Dictionary = {}
+var _current_track: String = ""
+var _sfx_cursor: int = 0
+var _ui_cursor: int = 0
+var _ambient_players: Dictionary = {}
+var _ambient_streams: Dictionary = {}
+var _ambient_weights: Dictionary = {}
+var _music_duck_db: float = 0.0
+var _voice_player: AudioStreamPlayer
+var _duck_tween: Tween
+var _studio_audio_overrides: Dictionary = {}
+var _studio_stream_cache: Dictionary = {}
+
+
 func _setup_audio_buses() -> void:
 	for bus_name in AUDIO_BUSES:
 		if bus_name == "Master":
@@ -60,6 +60,7 @@ func _setup_audio_buses() -> void:
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, "Master")
 
+
 func _set_bus_volume(bus_name: String, lin: float) -> void:
 	var idx := AudioServer.get_bus_index(bus_name)
 	if idx < 0:
@@ -67,6 +68,7 @@ func _set_bus_volume(bus_name: String, lin: float) -> void:
 	var clamped := clampf(lin, 0.0, 1.0)
 	AudioServer.set_bus_mute(idx, clamped <= 0.001)
 	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(clamped, 0.0001)))
+
 
 func _ready() -> void:
 	_setup_audio_buses()
@@ -100,8 +102,10 @@ func _ready() -> void:
 	GameState.settings_changed.connect(_apply_volumes)
 	_apply_volumes()
 
+
 func get_studio_audio_override_count() -> int:
 	return _studio_audio_overrides.size()
+
 
 func _resolve_studio_override(id: String) -> Dictionary:
 	if _studio_audio_overrides.is_empty():
@@ -131,6 +135,7 @@ func _resolve_studio_override(id: String) -> Dictionary:
 	resolved["stream"] = stream
 	return resolved
 
+
 func _apply_volumes() -> void:
 	_set_bus_volume("Master", GameState.master_volume)
 	_set_bus_volume("Music", GameState.music_volume)
@@ -147,12 +152,14 @@ func _apply_volumes() -> void:
 		up.volume_db = -4.0
 	_refresh_ambient_volumes()
 
+
 func set_music_duck(duck_db: float) -> void:
 	var clamped := clampf(duck_db, -24.0, 0.0)
 	if is_equal_approx(_music_duck_db, clamped):
 		return
 	_music_duck_db = clamped
 	_music_player.volume_db = -8.0 + _music_duck_db
+
 
 func duck_bgm_temporarily(duck_db: float = -12.0, duration: float = 1.0) -> void:
 	set_music_duck(duck_db)
@@ -161,6 +168,7 @@ func duck_bgm_temporarily(duck_db: float = -12.0, duration: float = 1.0) -> void
 	_duck_tween = create_tween()
 	_duck_tween.tween_interval(maxf(duration, 0.05))
 	_duck_tween.tween_method(set_music_duck, _music_duck_db, 0.0, 0.35)
+
 
 func play_announcer(cue_id: String) -> void:
 	if not ANNOUNCER_CUES.has(cue_id):
@@ -173,8 +181,10 @@ func play_announcer(cue_id: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		_voice_player.play()
 
+
 func play_arena_music(arena_id: String) -> void:
 	play_music(ARENA_MUSIC.get(arena_id, ARENA_MUSIC["menu"]))
+
 
 func play_sfx_3d(parent: Node, sfx_name: String, world_pos: Vector3) -> AudioStreamPlayer3D:
 	if parent == null or not _sfx_cache.has(sfx_name):
@@ -192,11 +202,14 @@ func play_sfx_3d(parent: Node, sfx_name: String, world_pos: Vector3) -> AudioStr
 		p.queue_free.call_deferred()
 	return p
 
+
 func get_music_duck_target() -> float:
 	return _music_duck_db
 
+
 func get_music_duck() -> float:
 	return _music_duck_db
+
 
 func set_ambient_layer(layer_id: String, weight: float) -> void:
 	var w := clampf(weight, 0.0, 1.0)
@@ -226,8 +239,10 @@ func set_ambient_layer(layer_id: String, weight: float) -> void:
 	if DisplayServer.get_name() != "headless" and not p.playing:
 		p.play()
 
+
 func get_ambient_weight(layer_id: String) -> float:
 	return float(_ambient_weights.get(layer_id, 0.0))
+
 
 func stop_all_ambient() -> void:
 	for k in _ambient_players.keys():
@@ -235,6 +250,7 @@ func stop_all_ambient() -> void:
 		if is_instance_valid(p) and p.playing:
 			p.stop()
 		_ambient_weights[k] = 0.0
+
 
 func _apply_ambient_player_volume(layer_id: String, p: AudioStreamPlayer) -> void:
 	var base_db: float = -6.0
@@ -248,11 +264,13 @@ func _apply_ambient_player_volume(layer_id: String, p: AudioStreamPlayer) -> voi
 	var w := clampf(float(_ambient_weights.get(layer_id, 0.0)), 0.0001, 1.0)
 	p.volume_db = linear_to_db(w) + base_db
 
+
 func _refresh_ambient_volumes() -> void:
 	for k in _ambient_players.keys():
 		var p: AudioStreamPlayer = _ambient_players[k]
 		if is_instance_valid(p):
 			_apply_ambient_player_volume(str(k), p)
+
 
 func _ensure_ambient_stream(layer_id: String) -> AudioStreamWAV:
 	if _ambient_streams.has(layer_id):
@@ -268,6 +286,7 @@ func _ensure_ambient_stream(layer_id: String) -> AudioStreamWAV:
 	if wav != null:
 		_ambient_streams[layer_id] = wav
 	return wav
+
 
 func play_sfx(sfx_name: String) -> void:
 	var ov: Dictionary = _resolve_studio_override(sfx_name)
@@ -306,6 +325,7 @@ func play_sfx(sfx_name: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		p.play()
 
+
 func play_music(track_id: String) -> void:
 	if track_id == _current_track and (_music_player.playing or DisplayServer.get_name() == "headless"):
 		return
@@ -327,12 +347,15 @@ func play_music(track_id: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		_music_player.play()
 
+
 func stop_music() -> void:
 	_music_player.stop()
 	_current_track = ""
 
+
 func get_current_track() -> String:
 	return _current_track
+
 
 func get_track_list() -> Array[Dictionary]:
 	return [
@@ -340,6 +363,7 @@ func get_track_list() -> Array[Dictionary]:
 		{"id": "red_room_drone", "title": "Twin Peaks Alcova — Red Room Tape", "bpm": "AMBIENT"},
 		{"id": "winter_wind", "title": "Superficie -22°C — Nuclear Snow", "bpm": "AMBIENT"},
 	]
+
 
 func _make_wav(samples: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
@@ -353,9 +377,11 @@ func _make_wav(samples: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
 		wav.loop_end = int(samples.size() / 2)
 	return wav
 
+
 func _push_i16(buf: PackedByteArray, idx: int, v: float) -> void:
 	var clamped := clampi(int(v * 32767.0), -32768, 32767)
 	buf.encode_s16(idx * 2, clamped)
+
 
 func _build_sfx_cache() -> void:
 	_sfx_cache["ui_beep"] = _gen_tone_sweep(780.0, 1020.0, 0.065, 0.25, "square")
@@ -374,6 +400,7 @@ func _build_sfx_cache() -> void:
 	_sfx_cache["shrine_chime"] = _gen_shrine_chime(0.95, 0.38)
 	_sfx_cache["radio_static"] = _gen_radio_static(0.36, 0.28)
 
+
 func _build_music_tracks() -> void:
 	_music_tracks["slug_lofi"] = _gen_lofi_beat()
 	_music_tracks["red_room_drone"] = _gen_drone(55.0, 82.4, 3.0, 0.20)
@@ -381,6 +408,7 @@ func _build_music_tracks() -> void:
 	_music_tracks["monastery_pulse"] = _gen_drone(73.4, 110.0, 3.0, 0.18)
 	_music_tracks["cemetery_drone"] = _gen_drone(41.2, 61.7, 3.0, 0.20)
 	_music_tracks["ny_night_beat"] = _gen_lofi_beat()
+
 
 func _gen_tone_sweep(f0: float, f1: float, dur: float, amp: float, wave: String) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
@@ -394,12 +422,17 @@ func _gen_tone_sweep(f0: float, f1: float, dur: float, amp: float, wave: String)
 		var env := (1.0 - t) * (1.0 - t)
 		var s := 0.0
 		match wave:
-			"square": s = 1.0 if sin(phase) >= 0.0 else -1.0
-			"saw": s = 2.0 * fmod(phase / TAU, 1.0) - 1.0
-			"triangle": s = asin(sin(phase)) * (2.0 / PI)
-			_: s = sin(phase)
+			"square":
+				s = 1.0 if sin(phase) >= 0.0 else -1.0
+			"saw":
+				s = 2.0 * fmod(phase / TAU, 1.0) - 1.0
+			"triangle":
+				s = asin(sin(phase)) * (2.0 / PI)
+			_:
+				s = sin(phase)
 		_push_i16(buf, i, s * env * amp)
 	return _make_wav(buf, false)
+
 
 func _gen_noise_boom(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
@@ -417,6 +450,7 @@ func _gen_noise_boom(dur: float, amp: float) -> AudioStreamWAV:
 		_push_i16(buf, i, s * env * amp)
 	return _make_wav(buf, false)
 
+
 func _gen_chord(freqs: Array, dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
@@ -430,6 +464,7 @@ func _gen_chord(freqs: Array, dur: float, amp: float) -> AudioStreamWAV:
 			s += sin(TAU * float(f) * float(i) / float(SAMPLE_RATE))
 		_push_i16(buf, i, (s / n) * env * amp)
 	return _make_wav(buf, false)
+
 
 func _gen_glitch(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
@@ -448,6 +483,7 @@ func _gen_glitch(dur: float, amp: float) -> AudioStreamWAV:
 		_push_i16(buf, i, (hold * 0.75 + buzz) * env * amp)
 	return _make_wav(buf, false)
 
+
 func _gen_lofi_beat() -> AudioStreamWAV:
 	# Loop 4 battute a 84 BPM (~2.857s)
 	var bpm := 84.0
@@ -458,7 +494,7 @@ func _gen_lofi_beat() -> AudioStreamWAV:
 	buf.resize(count * 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
-	var bass_notes := [73.42, 73.42, 87.31, 65.41] # D2, D2, F2, C2
+	var bass_notes := [73.42, 73.42, 87.31, 65.41]  # D2, D2, F2, C2
 	for i in range(count):
 		var t_sec := float(i) / float(SAMPLE_RATE)
 		var beat_pos := fmod(t_sec, beat_sec)
@@ -490,6 +526,7 @@ func _gen_lofi_beat() -> AudioStreamWAV:
 		_push_i16(buf, i, s * 0.65)
 	return _make_wav(buf, true)
 
+
 func _gen_drone(f1: float, f2: float, dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
@@ -500,6 +537,7 @@ func _gen_drone(f1: float, f2: float, dur: float, amp: float) -> AudioStreamWAV:
 		var s := sin(TAU * f1 * t) * 0.55 + sin(TAU * f2 * t) * 0.35 + sin(TAU * (f1 * 1.5) * t) * 0.15
 		_push_i16(buf, i, s * lfo * amp)
 	return _make_wav(buf, true)
+
 
 func _gen_wind(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
@@ -515,6 +553,7 @@ func _gen_wind(dur: float, amp: float) -> AudioStreamWAV:
 		_push_i16(buf, i, lp * amp * (0.65 + mod * 0.35))
 	return _make_wav(buf, true)
 
+
 func _crossfade_loop(samples_f: PackedFloat32Array, loop_count: int, fade_samples: int) -> PackedByteArray:
 	for i in range(fade_samples):
 		var alpha := float(i) / float(fade_samples)
@@ -524,6 +563,7 @@ func _crossfade_loop(samples_f: PackedFloat32Array, loop_count: int, fade_sample
 	for i in range(loop_count):
 		_push_i16(buf, i, samples_f[i])
 	return buf
+
 
 func _gen_strager_wind() -> AudioStreamWAV:
 	var dur := 3.0
@@ -550,6 +590,7 @@ func _gen_strager_wind() -> AudioStreamWAV:
 		var s := (lp1 * (0.55 + 0.45 * gust) + air * (0.40 + 0.70 * gust) + whistle) * 0.34
 		samples_f[i] = s
 	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
+
 
 func _gen_strager_tape() -> AudioStreamWAV:
 	var dur := 2.8
@@ -582,6 +623,7 @@ func _gen_strager_tape() -> AudioStreamWAV:
 		samples_f[i] = (tone * env * 0.28 + hiss + click)
 	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
 
+
 func _gen_strager_shrine() -> AudioStreamWAV:
 	var dur := 3.2
 	var loop_count := int(SAMPLE_RATE * dur)
@@ -602,6 +644,7 @@ func _gen_strager_shrine() -> AudioStreamWAV:
 		samples_f[i] = s * breath * 0.28
 	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
 
+
 func _gen_tape_reverse_sfx(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
@@ -620,6 +663,7 @@ func _gen_tape_reverse_sfx(dur: float, amp: float) -> AudioStreamWAV:
 		_push_i16(buf, i, s * amp)
 	return _make_wav(buf, false)
 
+
 func _gen_shrine_chime(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
@@ -637,6 +681,7 @@ func _gen_shrine_chime(dur: float, amp: float) -> AudioStreamWAV:
 			s += sin(TAU * f * float(i) / float(SAMPLE_RATE)) * pow(1.0 - t, dc)
 		_push_i16(buf, i, (s / n) * attack * 1.45 * amp)
 	return _make_wav(buf, false)
+
 
 func _gen_radio_static(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)

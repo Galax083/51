@@ -34,6 +34,7 @@ const MAX_TRANSFORM_DRAIN_MULT: float = 1.25
 @export var dash_cooldown_mult: float = 1.0
 @export var transform_drain_mult: float = 1.0
 
+
 static func compose(mods: Array[StatModifier]) -> StatModifier:
 	var out := StatModifier.new()
 	out.modifier_id = "composed"
@@ -63,6 +64,7 @@ static func compose(mods: Array[StatModifier]) -> StatModifier:
 	out.label = " • ".join(labels)
 	return out
 
+
 static func make_nastysean_stamina_malus() -> StatModifier:
 	var m := StatModifier.new()
 	m.modifier_id = "nastysean_stamina_malus"
@@ -71,6 +73,7 @@ static func make_nastysean_stamina_malus() -> StatModifier:
 	m.sub_cooldown_mult = 1.25
 	m.dash_cooldown_mult = 1.22
 	return m
+
 
 static func make_wardrobe_accessory(acc_id: String) -> StatModifier:
 	var m := StatModifier.new()

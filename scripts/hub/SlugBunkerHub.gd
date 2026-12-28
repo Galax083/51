@@ -224,6 +224,7 @@ var _mat_accent_light: StandardMaterial3D = null
 var _mat_floor_dark: StandardMaterial3D = null
 var _mat_floor_light: StandardMaterial3D = null
 
+
 func _ready() -> void:
 	_ui_theme = UiThemeFactory.create_terminal_theme()
 	_init_shared_materials()
@@ -272,6 +273,7 @@ func _ready() -> void:
 			if not welcome_msg.is_empty():
 				show_toast(welcome_msg, 3.6)
 
+
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
 		if GameState.settings_changed.is_connected(_on_settings_changed):
@@ -280,7 +282,10 @@ func _exit_tree() -> void:
 			GameState.hub_fighter_changed.disconnect(_on_hub_fighter_changed)
 		if GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.disconnect(_on_profile_switched)
-	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+	if (
+		has_node("/root/InputPromptManager")
+		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if _overlay_host != null and is_instance_valid(_overlay_host):
 		_overlay_host.queue_free()
@@ -294,11 +299,15 @@ func _exit_tree() -> void:
 	_id_me_layer = null
 	if _bunker_file_view != null and is_instance_valid(_bunker_file_view):
 		var bf_close_cb := Callable(self, "_on_bunker_file_closed")
-		if _bunker_file_view.has_signal("overlay_closed") and _bunker_file_view.is_connected("overlay_closed", bf_close_cb):
+		if (
+			_bunker_file_view.has_signal("overlay_closed")
+			and _bunker_file_view.is_connected("overlay_closed", bf_close_cb)
+		):
 			_bunker_file_view.disconnect("overlay_closed", bf_close_cb)
 		_bunker_file_view.queue_free()
 	_bunker_file_view = null
 	_bunker_file_layer = null
+
 
 func _init_shared_materials() -> void:
 	_mat_concrete = MaterialLibrary.get_material("concrete")
@@ -350,17 +359,23 @@ func _init_shared_materials() -> void:
 	_mat_accent_light.emission = Color("#34d97b")
 	_mat_accent_light.emission_energy_multiplier = 2.0
 
+
 func _setup_environment_and_lights() -> void:
-	_env = RenderPipeline2026.create_environment({
-		"use_sky": true,
-		"sky_top": Color("#040914"),
-		"sky_horizon": Color("#182c32"),
-		"ambient_energy": 0.52,
-		"fog_color": Color("#16282a"),
-		"fog_density": 0.011,
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-	})
+	_env = (
+		RenderPipeline2026
+		. create_environment(
+			{
+				"use_sky": true,
+				"sky_top": Color("#040914"),
+				"sky_horizon": Color("#182c32"),
+				"ambient_energy": 0.52,
+				"fog_color": Color("#16282a"),
+				"fog_density": 0.011,
+				"gi_mode": "sdfgi",
+				"tonemap": "agx",
+			}
+		)
+	)
 	_env_node = get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if _env_node == null:
 		_env_node = WorldEnvironment.new()
@@ -407,6 +422,7 @@ func _setup_environment_and_lights() -> void:
 		rl.omni_range = 16.0
 		rl.shadow_enabled = false
 		lights_root.add_child(rl)
+
 
 func _build_hub_platform() -> void:
 	var geo := Node3D.new()
@@ -532,6 +548,7 @@ func _build_hub_platform() -> void:
 	crate_prop.rotation.y = 0.48
 	props_root.add_child(crate_prop)
 
+
 func _build_perimeter_barriers_and_balustrades() -> void:
 	var barriers := StaticBody3D.new()
 	barriers.name = "PerimeterBarriers"
@@ -580,6 +597,7 @@ func _build_perimeter_barriers_and_balustrades() -> void:
 			post.material_override = _mat_iron if _mat_iron != null else _mat_concrete
 			barriers.add_child(post)
 
+
 func _build_red_room_curtains() -> void:
 	var curtains := Node3D.new()
 	curtains.name = "RedRoomCurtains"
@@ -597,6 +615,7 @@ func _build_red_room_curtains() -> void:
 		panel.rotation.y = -ang
 		panel.material_override = _mat_velvet
 		curtains.add_child(panel)
+
 
 func _build_exterior_world() -> void:
 	var ext := Node3D.new()
@@ -648,6 +667,7 @@ func _build_exterior_world() -> void:
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	_slaughter_house.add_child(sign_lbl)
 
+
 func _build_snow_particles() -> void:
 	_snow_particles = GPUParticles3D.new()
 	_snow_particles.name = "PostNuclearSnow"
@@ -684,6 +704,7 @@ func _build_snow_particles() -> void:
 	_snow_particles.draw_pass_1 = flake
 	add_child(_snow_particles)
 
+
 func _build_sector_portals() -> void:
 	var root_int := get_node_or_null("Interactables") as Node3D
 	if root_int == null:
@@ -707,7 +728,9 @@ func _build_sector_portals() -> void:
 		# Diegetic Slug Bunker Terminal signage
 		var sign_lbl := Label3D.new()
 		sign_lbl.name = "Sign_" + str(def["id"])
-		sign_lbl.text = ("%s\n[SIGILLATO]" % str(def["title"])) if sealed else ("%s\n%s" % [str(def["sector"]), str(def["title"])])
+		sign_lbl.text = (
+			("%s\n[SIGILLATO]" % str(def["title"])) if sealed else ("%s\n%s" % [str(def["sector"]), str(def["title"])])
+		)
 		sign_lbl.position = Vector3(0.0, 4.15 if kind == "arch" else 3.05, 0.35)
 		sign_lbl.font_size = 26 if kind == "arch" else 20
 		sign_lbl.outline_size = 8
@@ -743,6 +766,7 @@ func _build_sector_portals() -> void:
 		# Greybox + base dressing per typology (passes inter for sealed visuals)
 		_dress_station_structure(station, kind, sealed, accent, inter)
 
+
 func _build_diegetic_cctv_monitor() -> void:
 	if not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
 		return
@@ -777,7 +801,10 @@ func _build_diegetic_cctv_monitor() -> void:
 	bracket.material_override = _mat_iron if _mat_iron != null else _mat_concrete
 	add_child(bracket)
 
-func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accent: Color, inter: HubInteractable = null) -> void:
+
+func _dress_station_structure(
+	station: Node3D, kind: String, sealed: bool, accent: Color, inter: HubInteractable = null
+) -> void:
 	var frame_mat: StandardMaterial3D = _mat_iron if _mat_iron != null else _mat_concrete
 	var trim_mat := StandardMaterial3D.new()
 	trim_mat.albedo_color = accent
@@ -903,6 +930,7 @@ func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accen
 		if inter != null:
 			inter.set_sealed_visuals(visual_root, warn_light, crt_mat)
 
+
 func _make_crt_static_material() -> StandardMaterial3D:
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 	for y: int in range(32):
@@ -917,6 +945,7 @@ func _make_crt_static_material() -> StandardMaterial3D:
 	mat.emission_energy_multiplier = 0.85
 	mat.uv1_scale = Vector3(3.0, 3.0, 1.0)
 	return mat
+
 
 func _attach_sealed_dressing(parent: Node3D, bounds: Vector3) -> OmniLight3D:
 	var chain_mat := StandardMaterial3D.new()
@@ -976,6 +1005,7 @@ func _attach_sealed_dressing(parent: Node3D, bounds: Vector3) -> OmniLight3D:
 	parent.add_child(warn_light)
 	return warn_light
 
+
 func _setup_player() -> void:
 	_player = get_node_or_null("Player") as HubPlayerController
 	if _player == null:
@@ -999,6 +1029,7 @@ func _setup_player() -> void:
 		if inter != null and is_instance_valid(inter):
 			_player.exclude_camera_object(inter.get_rid())
 	ensure_camera_active()
+
 
 func _build_hud() -> void:
 	_hud_layer = get_node_or_null("HubHud") as CanvasLayer
@@ -1027,7 +1058,9 @@ func _build_hud() -> void:
 
 	# Bottom-left key hint strip
 	var hint_panel := PanelContainer.new()
-	hint_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_MUTED))
+	hint_panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_MUTED)
+	)
 	hint_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint_panel.offset_left = 20
 	hint_panel.offset_bottom = -18
@@ -1041,7 +1074,9 @@ func _build_hud() -> void:
 	# Contextual interaction banner (Dark Glass Industrial)
 	_interact_banner = PanelContainer.new()
 	_interact_banner.name = "InteractBanner"
-	_interact_banner.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	_interact_banner.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT)
+	)
 	_interact_banner.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_interact_banner.offset_left = -220
 	_interact_banner.offset_right = 220
@@ -1068,7 +1103,9 @@ func _build_hud() -> void:
 	# Toast feedback
 	_toast_panel = PanelContainer.new()
 	_toast_panel.name = "HubToast"
-	_toast_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN))
+	_toast_panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN)
+	)
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast_panel.offset_left = -220
 	_toast_panel.offset_right = 220
@@ -1082,6 +1119,7 @@ func _build_hud() -> void:
 	root_ui.add_child(_toast_panel)
 
 	_refresh_input_prompts()
+
 
 func _build_quick_menu() -> void:
 	_quick_menu = Control.new()
@@ -1131,9 +1169,7 @@ func _build_quick_menu() -> void:
 		btn.text = "%s — %s" % [inter.sector_label, inter.display_title]
 		var target_pos: Vector3 = inter.anchor_position
 		var target_yaw: float = inter.anchor_yaw
-		btn.pressed.connect(func() -> void:
-			teleport_to_poi(target_pos, target_yaw)
-		)
+		btn.pressed.connect(func() -> void: teleport_to_poi(target_pos, target_yaw))
 		vb.add_child(btn)
 		if _quick_first_btn == null:
 			_quick_first_btn = btn
@@ -1144,30 +1180,31 @@ func _build_quick_menu() -> void:
 	var combat_btn := Button.new()
 	combat_btn.name = "QuickCombatHubBtn"
 	combat_btn.text = "Apri Hub Combattimento (Torneo / Roster)"
-	combat_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		if has_node("/root/HubSceneRouter"):
-			get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
-		_open_title_overlay("combat_hub")
+	combat_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
+			_open_title_overlay("combat_hub")
 	)
 	vb.add_child(combat_btn)
 
 	var exit_btn := Button.new()
 	exit_btn.name = "QuickExitGameBtn"
 	exit_btn.text = "Disconnetti / Esci dal Gioco"
-	exit_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		_open_exit_modal()
+	exit_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			_open_exit_modal()
 	)
 	vb.add_child(exit_btn)
 
 	var close_btn := Button.new()
 	close_btn.name = "QuickCloseBtn"
 	close_btn.text = "Chiudi [Tab / Esc]"
-	close_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-	)
+	close_btn.pressed.connect(func() -> void: toggle_quick_menu(false))
 	vb.add_child(close_btn)
+
 
 func _build_sealed_popup() -> void:
 	_sealed_popup = Control.new()
@@ -1212,6 +1249,7 @@ func _build_sealed_popup() -> void:
 	_sealed_popup_close_btn.text = "CHIUDI AVVISO [Esc / E]"
 	_sealed_popup_close_btn.pressed.connect(_close_sealed_popup)
 	vb.add_child(_sealed_popup_close_btn)
+
 
 func _build_exit_modal() -> void:
 	_exit_modal = Control.new()
@@ -1266,11 +1304,13 @@ func _build_exit_modal() -> void:
 	confirm_btn.name = "ExitConfirmBtn"
 	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm_btn.text = "DISCONNETTI ED ESCI"
-	confirm_btn.pressed.connect(func() -> void:
-		if get_tree() != null:
-			get_tree().quit(0)
+	confirm_btn.pressed.connect(
+		func() -> void:
+			if get_tree() != null:
+				get_tree().quit(0)
 	)
 	row.add_child(confirm_btn)
+
 
 func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	if _player != null:
@@ -1278,6 +1318,7 @@ func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	toggle_quick_menu(false)
 	ensure_camera_active()
 	show_toast("Teletrasporto completato")
+
 
 func toggle_quick_menu(force_state: Variant = null) -> void:
 	var next: bool = (not _quick_menu_open) if force_state == null else bool(force_state)
@@ -1293,6 +1334,7 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 	if next and _quick_first_btn != null and is_instance_valid(_quick_first_btn):
 		_quick_first_btn.call_deferred("grab_focus")
 
+
 func _open_sealed_popup(title_text: String, msg_text: String) -> void:
 	_sealed_popup_open = true
 	if _sealed_popup_title != null:
@@ -1307,6 +1349,7 @@ func _open_sealed_popup(title_text: String, msg_text: String) -> void:
 	if _sealed_popup_close_btn != null and is_instance_valid(_sealed_popup_close_btn):
 		_sealed_popup_close_btn.call_deferred("grab_focus")
 
+
 func _close_sealed_popup() -> void:
 	_sealed_popup_open = false
 	if _sealed_popup != null:
@@ -1314,6 +1357,7 @@ func _close_sealed_popup() -> void:
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _exit_modal_open)
 	ensure_camera_active()
+
 
 func _open_exit_modal() -> void:
 	_exit_modal_open = true
@@ -1325,6 +1369,7 @@ func _open_exit_modal() -> void:
 	if _exit_cancel_btn != null and is_instance_valid(_exit_cancel_btn):
 		_exit_cancel_btn.call_deferred("grab_focus")
 
+
 func _close_exit_modal() -> void:
 	_exit_modal_open = false
 	if _exit_modal != null:
@@ -1332,6 +1377,7 @@ func _close_exit_modal() -> void:
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open)
 	ensure_camera_active()
+
 
 func show_toast(msg: String, duration: float = 2.4) -> void:
 	if _toast_panel == null or _toast_lbl == null:
@@ -1341,6 +1387,7 @@ func show_toast(msg: String, duration: float = 2.4) -> void:
 	_toast_timer = duration
 	set_process(true)
 
+
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
@@ -1349,6 +1396,7 @@ func _process(delta: float) -> void:
 			if _toast_panel != null:
 				_toast_panel.visible = false
 			set_process(false)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _id_me_open:
@@ -1382,11 +1430,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_active_interactable.trigger_interact()
 			get_viewport().set_input_as_handled()
 
+
 func _on_interactable_entered(inter: HubInteractable) -> void:
 	_active_interactable = inter
 	if _player != null:
 		_player.set_focus_zoom(true)
 	_refresh_interact_banner()
+
 
 func _on_interactable_exited(inter: HubInteractable) -> void:
 	if _active_interactable == inter:
@@ -1394,6 +1444,7 @@ func _on_interactable_exited(inter: HubInteractable) -> void:
 		if _player != null:
 			_player.set_focus_zoom(false)
 		_refresh_interact_banner()
+
 
 func _on_interactable_triggered(inter: HubInteractable) -> void:
 	if inter.is_sealed:
@@ -1409,6 +1460,7 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 		open_id_me_dossier("identity")
 		return
 	_open_title_overlay(inter.target_overlay)
+
 
 func _open_title_overlay(overlay_id: String) -> void:
 	if overlay_id == "bunker_files":
@@ -1454,6 +1506,7 @@ func _open_title_overlay(overlay_id: String) -> void:
 		_:
 			_overlay_host.call("open_combat_hub_overlay", "roster")
 
+
 func _on_title_overlay_closed() -> void:
 	if _overlay_layer != null:
 		_overlay_layer.visible = false
@@ -1461,6 +1514,7 @@ func _on_title_overlay_closed() -> void:
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
 	ensure_camera_active()
+
 
 func _open_bunker_file_overlay() -> void:
 	if _bunker_file_layer == null or not is_instance_valid(_bunker_file_layer):
@@ -1487,6 +1541,7 @@ func _open_bunker_file_overlay() -> void:
 		_player.set_movement_locked(true)
 		_player.set_mouse_capture(false)
 
+
 func _on_bunker_file_closed() -> void:
 	if _bunker_file_layer != null and is_instance_valid(_bunker_file_layer):
 		_bunker_file_layer.visible = false
@@ -1497,6 +1552,7 @@ func _on_bunker_file_closed() -> void:
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
 	ensure_camera_active()
+
 
 func _close_title_overlay() -> void:
 	if _id_me_open:
@@ -1512,6 +1568,7 @@ func _close_title_overlay() -> void:
 		_overlay_host.call("close_overlay")
 	_on_title_overlay_closed()
 
+
 func _ensure_id_me_terminal() -> void:
 	if _id_me_layer == null or not is_instance_valid(_id_me_layer):
 		_id_me_layer = CanvasLayer.new()
@@ -1526,6 +1583,7 @@ func _ensure_id_me_terminal() -> void:
 	if not _id_me_terminal.overlay_closed.is_connected(_on_id_me_closed):
 		_id_me_terminal.overlay_closed.connect(_on_id_me_closed)
 
+
 func open_id_me_onboarding(allow_cancel: bool = false) -> void:
 	_ensure_id_me_terminal()
 	_id_me_open = true
@@ -1537,6 +1595,7 @@ func open_id_me_onboarding(allow_cancel: bool = false) -> void:
 		_player.set_mouse_capture(false)
 	_id_me_terminal.open_onboarding(allow_cancel)
 
+
 func open_id_me_dossier(tab: String = "identity") -> void:
 	_ensure_id_me_terminal()
 	_id_me_open = true
@@ -1547,6 +1606,7 @@ func open_id_me_dossier(tab: String = "identity") -> void:
 		_player.set_movement_locked(true)
 		_player.set_mouse_capture(false)
 	_id_me_terminal.open_dossier(tab)
+
 
 func close_id_me_terminal() -> void:
 	if _id_me_terminal != null and is_instance_valid(_id_me_terminal):
@@ -1560,12 +1620,14 @@ func close_id_me_terminal() -> void:
 		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
 	ensure_camera_active()
 
+
 func _on_id_me_onboarding_completed(_uid: String) -> void:
 	close_id_me_terminal()
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		show_toast("AGENTE %s REGISTRATO // %s" % [GameState.agent_tag, GameState.slug_uid])
+
 
 func _on_id_me_closed() -> void:
 	if _id_me_layer != null and is_instance_valid(_id_me_layer):
@@ -1577,15 +1639,18 @@ func _on_id_me_closed() -> void:
 		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
 	ensure_camera_active()
 
+
 func _on_hub_fighter_changed(fighter_id: String) -> void:
 	if _player != null:
 		_player.load_active_fighter_mesh(fighter_id)
+
 
 func _on_profile_switched(_uid: String) -> void:
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		show_toast("BENTORNATO AGENTE %s // ID CONNESSO" % GameState.agent_tag, 3.0)
+
 
 func _refresh_interact_banner() -> void:
 	if _interact_banner == null:
@@ -1604,6 +1669,7 @@ func _refresh_interact_banner() -> void:
 		_interact_sector_lbl.add_theme_color_override("font_color", _active_interactable.accent_color)
 		_interact_prompt_lbl.text = "%s Interagisci — %s" % [glyph_txt, _active_interactable.subtitle]
 
+
 func _get_hub_interact_glyph() -> String:
 	if has_node("/root/InputPromptManager"):
 		var dev: String = str(InputPromptManager.current_device)
@@ -1617,6 +1683,7 @@ func _get_hub_interact_glyph() -> String:
 			_:
 				return "[E]"
 	return "[E]"
+
 
 func _get_hub_quick_glyph() -> String:
 	if has_node("/root/InputPromptManager"):
@@ -1632,19 +1699,26 @@ func _get_hub_quick_glyph() -> String:
 				return "[Tab / M]"
 	return "[Tab / M]"
 
+
 func _refresh_input_prompts() -> void:
 	if _hint_bar_lbl != null:
-		_hint_bar_lbl.text = "[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido" % [
-			_get_hub_interact_glyph(),
-			_get_hub_quick_glyph(),
-		]
+		_hint_bar_lbl.text = (
+			"[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido"
+			% [
+				_get_hub_interact_glyph(),
+				_get_hub_quick_glyph(),
+			]
+		)
 	_refresh_interact_banner()
+
 
 func _on_input_device_changed(_dev: String) -> void:
 	_refresh_input_prompts()
 
+
 func _on_settings_changed() -> void:
 	_apply_graphics_preset_to_hub()
+
 
 func _apply_graphics_preset_to_hub() -> void:
 	RenderPipeline2026.apply_environment_settings(_env)
@@ -1674,24 +1748,31 @@ func _apply_graphics_preset_to_hub() -> void:
 				_snow_particles.amount = 240
 				_snow_particles.emitting = true
 
+
 func get_interactable_count() -> int:
 	return _interactables.size()
+
 
 func get_snow_particles() -> GPUParticles3D:
 	return _snow_particles
 
+
 func get_slaughter_house() -> Node3D:
 	return _slaughter_house
 
+
 func get_player() -> HubPlayerController:
 	return _player
+
 
 func ensure_camera_active() -> void:
 	if _player != null and is_instance_valid(_player):
 		_player.ensure_camera_active()
 
+
 func is_id_me_open() -> bool:
 	return _id_me_open
+
 
 func get_id_me_terminal() -> IdMeTerminalOverlay:
 	return _id_me_terminal

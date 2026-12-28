@@ -5,7 +5,10 @@ extends RefCounted
 
 const SUPPORTED_SIZES: Array[int] = [4, 8, 12, 16]
 
-static func create_bracket(size: int, player_id: String, player_form: String = "", difficulty: String = "normal") -> Dictionary:
+
+static func create_bracket(
+	size: int, player_id: String, player_form: String = "", difficulty: String = "normal"
+) -> Dictionary:
 	var n: int = size if SUPPORTED_SIZES.has(size) else 8
 	var roster: Array[String] = []
 	for rid in GameDatabase.TOURNAMENT_PLAYABLE_IDS:
@@ -32,34 +35,54 @@ static func create_bracket(size: int, player_id: String, player_form: String = "
 			byes.append(participants[i])
 		var prelim_matches: Array = []
 		for i in range(4, 12, 2):
-			prelim_matches.append({
-				"a": participants[i],
-				"b": participants[i + 1],
-				"winner": "",
-			})
+			(
+				prelim_matches
+				. append(
+					{
+						"a": participants[i],
+						"b": participants[i + 1],
+						"winner": "",
+					}
+				)
+			)
 		# Mettiamo il player in un match del Turno 1 così gioca subito: scambia slot 0 con slot 4
 		var swapped_b: String = str(prelim_matches[0]["b"])
 		byes[0] = str(prelim_matches[0]["a"])
 		prelim_matches[0]["a"] = p_id
 		prelim_matches[0]["b"] = swapped_b
-		rounds.append({
-			"label": "TURNO PRELIMINARE (12)",
-			"matches": prelim_matches,
-			"byes": byes,
-		})
+		(
+			rounds
+			. append(
+				{
+					"label": "TURNO PRELIMINARE (12)",
+					"matches": prelim_matches,
+					"byes": byes,
+				}
+			)
+		)
 	else:
 		var m_list: Array = []
 		for i in range(0, n, 2):
-			m_list.append({
-				"a": participants[i],
-				"b": participants[i + 1],
-				"winner": "",
-			})
-		rounds.append({
-			"label": get_round_label(m_list.size()),
-			"matches": m_list,
-			"byes": [],
-		})
+			(
+				m_list
+				. append(
+					{
+						"a": participants[i],
+						"b": participants[i + 1],
+						"winner": "",
+					}
+				)
+			)
+		(
+			rounds
+			. append(
+				{
+					"label": get_round_label(m_list.size()),
+					"matches": m_list,
+					"byes": [],
+				}
+			)
+		)
 
 	return {
 		"active": true,
@@ -74,20 +97,23 @@ static func create_bracket(size: int, player_id: String, player_form: String = "
 		"player_eliminated": false,
 	}
 
+
 static func get_round_label(match_count: int) -> String:
 	if match_count <= 1:
 		return "FINALE"
-	elif match_count == 2:
+	if match_count == 2:
 		return "SEMIFINALI"
-	elif match_count == 4:
+	if match_count == 4:
 		return "QUARTI DI FINALE"
 	return "OTTAVI / TURNO 1"
+
 
 static func _pick_arena_for_round(round_index: int) -> String:
 	if GameDatabase.ARENAS.is_empty():
 		return "owl_cave_arena"
 	var idx := round_index % GameDatabase.ARENAS.size()
 	return str(GameDatabase.ARENAS[idx].get("id", "owl_cave_arena"))
+
 
 static func get_next_player_match(bracket: Dictionary) -> Dictionary:
 	if bracket.is_empty() or not bool(bracket.get("active", false)):
@@ -116,6 +142,7 @@ static func get_next_player_match(bracket: Dictionary) -> Dictionary:
 				"round_label": str(round_data.get("label", get_round_label(matches.size()))),
 			}
 	return {}
+
 
 static func report_player_result(bracket: Dictionary, player_won: bool) -> Dictionary:
 	if bracket.is_empty() or not bool(bracket.get("active", false)):
@@ -169,11 +196,16 @@ static func report_player_result(bracket: Dictionary, player_won: bool) -> Dicti
 				var cw: String = ca
 				next_m.append({"a": ca, "b": cb, "winner": cw})
 				next_w.append(cw)
-			rounds.append({
-				"label": get_round_label(next_m.size()),
-				"matches": next_m,
-				"byes": [],
-			})
+			(
+				rounds
+				. append(
+					{
+						"label": get_round_label(next_m.size()),
+						"matches": next_m,
+						"byes": [],
+					}
+				)
+			)
 			cur = next_w
 		bracket["champion"] = cur[0] if not cur.is_empty() else ""
 		bracket["completed"] = true
@@ -184,11 +216,16 @@ static func report_player_result(bracket: Dictionary, player_won: bool) -> Dicti
 			var na: String = winners[i]
 			var nb: String = winners[i + 1] if (i + 1) < winners.size() else winners[0]
 			next_matches.append({"a": na, "b": nb, "winner": ""})
-		rounds.append({
-			"label": get_round_label(next_matches.size()),
-			"matches": next_matches,
-			"byes": [],
-		})
+		(
+			rounds
+			. append(
+				{
+					"label": get_round_label(next_matches.size()),
+					"matches": next_matches,
+					"byes": [],
+				}
+			)
+		)
 		bracket["round_index"] = r_idx + 1
 
 	bracket["rounds"] = rounds

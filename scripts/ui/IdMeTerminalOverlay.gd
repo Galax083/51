@@ -11,8 +11,14 @@ enum Mode { ONBOARDING, DOSSIER }
 
 const BACKDROP_COLOR := Color(0.015, 0.02, 0.035, 0.88)
 const RANDOM_TAG_POOL: Array[String] = [
-	"FOX-07", "OWL-51", "SLUG-99", "RED-13",
-	"HAWK-24", "TWIN-08", "GHOST-42", "PINE-19",
+	"FOX-07",
+	"OWL-51",
+	"SLUG-99",
+	"RED-13",
+	"HAWK-24",
+	"TWIN-08",
+	"GHOST-42",
+	"PINE-19",
 ]
 const DOSSIER_TABS: Array[Dictionary] = [
 	{"id": "identity", "label": "IDENTITÀ AGENTE"},
@@ -313,8 +319,7 @@ func _rebuild_onboarding_ui() -> void:
 	_onboarding_confirm_btn.text = "CREA ACCOUNT SLUG & ENTRA NEL BUNKER"
 	_onboarding_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_onboarding_confirm_btn.add_theme_stylebox_override(
-		"normal",
-		UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.32, 0.22, 0.90), 1)
+		"normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.32, 0.22, 0.90), 1)
 	)
 	_onboarding_confirm_btn.pressed.connect(_on_onboarding_confirm_pressed)
 	action_row.add_child(_onboarding_confirm_btn)
@@ -382,7 +387,7 @@ func _refresh_dossier_tabs_highlight() -> void:
 		var btn: Button = _tab_buttons[tab_id] as Button
 		if btn == null:
 			continue
-		var is_active: bool = (tab_id == _active_tab)
+		var is_active: bool = tab_id == _active_tab
 		_apply_selection_button_style(btn, is_active, UiThemeFactory.COL_ACCENT)
 
 
@@ -480,33 +485,29 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	parent.add_child(grid)
 
-	grid.add_child(_make_stat_tile(
-		"SCONTRI DIRETTI",
-		"%d VINTI / %d GIOCATI (%.1f%%)" % [won, played, winrate],
-		UiThemeFactory.COL_ACCENT
-	))
-	grid.add_child(_make_stat_tile(
-		"FIGHTER PRIMARIO",
-		primary_name,
-		UiThemeFactory.COL_CYAN
-	))
-	grid.add_child(_make_stat_tile(
-		"COMBO MASSIMA / DANNO PICCO",
-		"%d HIT  •  %d DMG" % [int(GameState.max_combo), int(GameState.max_combo_damage)],
-		UiThemeFactory.COL_WARN
-	))
-	grid.add_child(_make_stat_tile(
-		"JANKIE LINK / SOSTITUZIONI L1",
-		"%d JANKIE LINK  •  %d L1 SWAP" % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
-		UiThemeFactory.COL_DANGER
-	))
+	grid.add_child(
+		_make_stat_tile(
+			"SCONTRI DIRETTI", "%d VINTI / %d GIOCATI (%.1f%%)" % [won, played, winrate], UiThemeFactory.COL_ACCENT
+		)
+	)
+	grid.add_child(_make_stat_tile("FIGHTER PRIMARIO", primary_name, UiThemeFactory.COL_CYAN))
+	grid.add_child(
+		_make_stat_tile(
+			"COMBO MASSIMA / DANNO PICCO",
+			"%d HIT  •  %d DMG" % [int(GameState.max_combo), int(GameState.max_combo_damage)],
+			UiThemeFactory.COL_WARN
+		)
+	)
+	grid.add_child(
+		_make_stat_tile(
+			"JANKIE LINK / SOSTITUZIONI L1",
+			"%d JANKIE LINK  •  %d L1 SWAP" % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
+			UiThemeFactory.COL_DANGER
+		)
+	)
 
 	var trials_done: int = GameState.get_total_trials_completed_count()
-	parent.add_child(_make_stat_tile(
-		"PROVE COMBO",
-		"%d / 105 COMPLETATE" % trials_done,
-		UiThemeFactory.COL_CYAN
-	))
+	parent.add_child(_make_stat_tile("PROVE COMBO", "%d / 105 COMPLETATE" % trials_done, UiThemeFactory.COL_CYAN))
 
 	# Bracket Tornei
 	var bracket_panel := PanelContainer.new()
@@ -552,26 +553,38 @@ func _build_tab_archive(parent: VBoxContainer) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	parent.add_child(grid)
 
-	grid.add_child(_make_progress_tile(
-		"TOP SECRET BUNKER FILE", "%d / 7 ESAMINATI" % bunker_cnt, float(bunker_cnt) / 7.0, UiThemeFactory.COL_CYAN
-	))
-	grid.add_child(_make_progress_tile(
-		"DOSSIER FBI CLASSIFICATI", "%d / %d TROVATI" % [dossiers_cnt, dossiers_total],
-		float(dossiers_cnt) / maxf(1.0, float(dossiers_total)), UiThemeFactory.COL_ACCENT
-	))
-	grid.add_child(_make_progress_tile(
-		"TROFEI BUNKER SBLOCCATI", "%d / %d SBLOCCATI" % [trophies_cnt, trophies_total],
-		float(trophies_cnt) / maxf(1.0, float(trophies_total)), UiThemeFactory.COL_WARN
-	))
-	grid.add_child(_make_stat_tile(
-		"PROVE INVESTIGATIVE RACCOLTE", "%d PROVE" % evidence_cnt, UiThemeFactory.COL_DOSSIER
-	))
+	grid.add_child(
+		_make_progress_tile(
+			"TOP SECRET BUNKER FILE", "%d / 7 ESAMINATI" % bunker_cnt, float(bunker_cnt) / 7.0, UiThemeFactory.COL_CYAN
+		)
+	)
+	grid.add_child(
+		_make_progress_tile(
+			"DOSSIER FBI CLASSIFICATI",
+			"%d / %d TROVATI" % [dossiers_cnt, dossiers_total],
+			float(dossiers_cnt) / maxf(1.0, float(dossiers_total)),
+			UiThemeFactory.COL_ACCENT
+		)
+	)
+	grid.add_child(
+		_make_progress_tile(
+			"TROFEI BUNKER SBLOCCATI",
+			"%d / %d SBLOCCATI" % [trophies_cnt, trophies_total],
+			float(trophies_cnt) / maxf(1.0, float(trophies_total)),
+			UiThemeFactory.COL_WARN
+		)
+	)
+	grid.add_child(
+		_make_stat_tile("PROVE INVESTIGATIVE RACCOLTE", "%d PROVE" % evidence_cnt, UiThemeFactory.COL_DOSSIER)
+	)
 
-	parent.add_child(_make_stat_tile(
-		"STANZA ALLENAMENTO & ARSENALE COMBO",
-		"%d SEQUENZE CERTIFICATE  •  %d COMBO SBLOCCATE" % [cert_cnt, unlocked_cnt],
-		UiThemeFactory.COL_ACCENT
-	))
+	parent.add_child(
+		_make_stat_tile(
+			"STANZA ALLENAMENTO & ARSENALE COMBO",
+			"%d SEQUENZE CERTIFICATE  •  %d COMBO SBLOCCATE" % [cert_cnt, unlocked_cnt],
+			UiThemeFactory.COL_ACCENT
+		)
+	)
 
 
 func _build_tab_account(parent: VBoxContainer) -> void:
@@ -656,7 +669,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		var uid: String = str(p.get("slug_uid", ""))
 		var p_tag: String = str(p.get("agent_tag", "AGENT"))
 		var p_av: Dictionary = _find_avatar_info(str(p.get("agent_avatar", p.get("avatar_id", ""))))
-		var is_cur: bool = (uid == active_uid)
+		var is_cur: bool = uid == active_uid
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -698,7 +711,9 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	diag_row.add_child(diag_pill)
 
 
-func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
+func _build_avatar_selector(
+	parent: Control, selected_id: String, name_prefix: String, on_select: Callable
+) -> Dictionary:
 	var grid := GridContainer.new()
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 6)
@@ -727,7 +742,9 @@ func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: S
 	return btn_map
 
 
-func _build_fighter_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
+func _build_fighter_selector(
+	parent: Control, selected_id: String, name_prefix: String, on_select: Callable
+) -> Dictionary:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 6)
@@ -763,8 +780,7 @@ func _refresh_selector_highlight(btn_map: Dictionary, selected_id: String, accen
 func _apply_selection_button_style(btn: Button, is_selected: bool, accent: Color) -> void:
 	if is_selected:
 		btn.add_theme_stylebox_override(
-			"normal",
-			UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.30), 2)
+			"normal", UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.30), 2)
 		)
 		btn.add_theme_color_override("font_color", accent.lightened(0.35))
 	else:
@@ -783,9 +799,7 @@ func _make_section_divider() -> ColorRect:
 func _make_stat_tile(title: String, value: String, accent: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1))
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 3)
 	panel.add_child(vbox)
@@ -807,9 +821,7 @@ func _make_stat_tile(title: String, value: String, accent: Color) -> PanelContai
 func _make_progress_tile(title: String, subtitle: String, ratio: float, accent: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1))
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 5)
 	panel.add_child(vbox)
@@ -888,6 +900,7 @@ func _play_sfx(sfx_name: String) -> void:
 
 # --- Callbacks Onboarding ---
 
+
 func _on_onboarding_tag_changed(new_text: String) -> void:
 	_refresh_onboarding_tag_feedback(new_text)
 
@@ -942,6 +955,7 @@ func _on_onboarding_confirm_pressed() -> void:
 
 # --- Callbacks Dossier ---
 
+
 func _on_dossier_tab_pressed(tab_id: String) -> void:
 	var normalized: String = _normalize_tab_id(tab_id)
 	if normalized == _active_tab:
@@ -978,7 +992,9 @@ func _on_account_apply_pressed() -> void:
 		_play_sfx("dossier")
 		_populate_dossier_tab()
 		_set_account_feedback("IDENTITÀ AGGIORNATA CON SUCCESSO", UiThemeFactory.COL_ACCENT)
-		var fallback_ctrl: Control = _account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
+		var fallback_ctrl: Control = (
+			_account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
+		)
 		UiFocusManager.grab_focus_deferred(fallback_ctrl)
 	else:
 		_play_sfx("glitch")
@@ -993,7 +1009,9 @@ func _on_switch_profile_pressed(uid: String) -> void:
 	_init_default_selections(true)
 	_play_sfx("ui_select")
 	_populate_dossier_tab()
-	var fallback_ctrl: Control = _account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
+	var fallback_ctrl: Control = (
+		_account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
+	)
 	UiFocusManager.grab_focus_deferred(fallback_ctrl)
 
 

@@ -6,17 +6,17 @@ extends RefCounted
 ##   - AnimationPlayer + AnimationTree (AnimationNodeStateMachine) leggero con 8 stati base
 ##   - Transizioni pulite con xfade_time = 0.12s attivate solo quando il rig entra nell'albero.
 
-const STATE_NAMES: Array[String] = [
-	"idle", "run", "attack", "block", "hit", "jump", "overdrive", "ko"
-]
+const STATE_NAMES: Array[String] = ["idle", "run", "attack", "block", "hit", "jump", "overdrive", "ko"]
 
 static var _humanoid_profile: SkeletonProfileHumanoid = null
 static var _shared_bone_map: BoneMap = null
+
 
 static func get_humanoid_profile() -> SkeletonProfileHumanoid:
 	if _humanoid_profile == null:
 		_humanoid_profile = SkeletonProfileHumanoid.new()
 	return _humanoid_profile
+
 
 static func get_shared_bone_map() -> BoneMap:
 	if _shared_bone_map == null:
@@ -42,6 +42,7 @@ static func get_shared_bone_map() -> BoneMap:
 		_shared_bone_map = bm
 	return _shared_bone_map
 
+
 static func _build_shared_library() -> AnimationLibrary:
 	var lib := AnimationLibrary.new()
 	for sname in STATE_NAMES:
@@ -53,6 +54,7 @@ static func _build_shared_library() -> AnimationLibrary:
 			anim.loop_mode = Animation.LOOP_NONE
 		lib.add_animation(sname, anim)
 	return lib
+
 
 static func attach_animation_tree(rig: Node3D) -> AnimationTree:
 	if rig == null:
@@ -85,10 +87,15 @@ static func attach_animation_tree(rig: Node3D) -> AnimationTree:
 		sm.add_transition(sname, "idle", tr_back)
 
 	for pair in [
-		["run", "attack"], ["attack", "run"],
-		["run", "jump"], ["jump", "attack"],
-		["attack", "overdrive"], ["attack", "hit"],
-		["hit", "ko"], ["block", "hit"], ["block", "attack"],
+		["run", "attack"],
+		["attack", "run"],
+		["run", "jump"],
+		["jump", "attack"],
+		["attack", "overdrive"],
+		["attack", "hit"],
+		["hit", "ko"],
+		["block", "hit"],
+		["block", "attack"],
 	]:
 		var tr := AnimationNodeStateMachineTransition.new()
 		tr.xfade_time = 0.10
@@ -102,16 +109,19 @@ static func attach_animation_tree(rig: Node3D) -> AnimationTree:
 	rig.add_child(tree)
 
 	if not rig.is_inside_tree():
-		rig.tree_entered.connect(func():
-			if is_instance_valid(tree):
-				tree.active = true
-		, CONNECT_ONE_SHOT)
+		rig.tree_entered.connect(
+			func():
+				if is_instance_valid(tree):
+					tree.active = true,
+			CONNECT_ONE_SHOT
+		)
 
 	rig.set_meta("skeleton_profile", get_humanoid_profile())
 	rig.set_meta("bone_map", get_shared_bone_map())
 	rig.set_meta("anim_tree", tree)
 	rig.set_meta("anim_state_machine_state", "idle")
 	return tree
+
 
 static func map_combat_state_to_tree(state: String) -> String:
 	var s := state.to_lower()
@@ -130,6 +140,7 @@ static func map_combat_state_to_tree(state: String) -> String:
 	if s == "idle" or s == "victory" or s == "":
 		return "idle"
 	return "attack"
+
 
 static func travel_state(rig: Node3D, combat_state: String) -> String:
 	if rig == null:
