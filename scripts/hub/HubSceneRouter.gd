@@ -356,6 +356,8 @@ func _process(_delta: float) -> void:
 				printerr("[HubSceneRouter] Risorsa scena non valida: ", done_path)
 				_handle_load_failure(done_path, "Risorsa scena non valida o corrotta.")
 				return
+			if has_node("/root/GameState"):
+				get_node("/root/GameState").call("flush_progress_if_dirty")
 			get_tree().change_scene_to_packed(packed)
 			call_deferred("_ensure_current_scene_camera")
 			transition_finished.emit(done_path)

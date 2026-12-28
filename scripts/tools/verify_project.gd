@@ -1393,6 +1393,8 @@ func _ready() -> void:
 			hub_ok = hub_inst is SlugBunkerHub
 			var hub_node: SlugBunkerHub = hub_inst as SlugBunkerHub
 			if hub_node != null:
+				if hub_node.is_id_me_open():
+					hub_node.close_id_me_terminal()
 				var int_cnt: int = hub_node.get_interactable_count()
 				var snow: GPUParticles3D = hub_node.get_snow_particles()
 				var sh_node: Node3D = hub_node.get_slaughter_house()
@@ -1715,6 +1717,113 @@ func _ready() -> void:
 	GameState.rank = saved_rank_a06
 	GameState.save_progress()
 	_check(trial_marked_ok, "Alpha 0.6: Persistenza combo_trials_completed su GameState OK (ripristinata)")
+
+	# Check coalescing salvataggi profilo mid-combat + flush asincrono/sincrono sicuro
+	var coal_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var coal_prev_cfg: String = ""
+	if coal_had_cfg:
+		var coal_rf: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if coal_rf != null:
+			coal_prev_cfg = coal_rf.get_as_text()
+			coal_rf.close()
+	var coal_res: Dictionary = GameState.create_profile("TEST-COALESCE", "fbi_shield", "nastysean")
+	var coal_uid: String = str(coal_res.get("slug_uid", ""))
+	var coal_save_path: String = GameState.get_profile_save_path(coal_uid)
+	var coal_bak_path: String = coal_save_path + ".bak"
+	var coal_writes_before: int = GameState.get_progress_disk_write_count()
+	GameState.set_combat_active(true)
+	var coal_peak_usec: int = 0
+	var coal_burst_t0: int = Time.get_ticks_usec()
+	for coal_hit: int in range(1, 11):
+		var step_t0: int = Time.get_ticks_usec()
+		GameState.register_combo(coal_hit)
+		GameState.record_char_hit("nastysean", 1)
+		GameState.record_combo_damage(coal_hit * 35)
+		var step_dt: int = Time.get_ticks_usec() - step_t0
+		if step_dt > coal_peak_usec:
+			coal_peak_usec = step_dt
+	var sub_t0: int = Time.get_ticks_usec()
+	EventBus.emit_substitution_triggered("nastysean", 1)
+	coal_peak_usec = maxi(coal_peak_usec, Time.get_ticks_usec() - sub_t0)
+	var jl_t0: int = Time.get_ticks_usec()
+	EventBus.emit_jankie_link_started("nastysean", "sonny_sawjer")
+	coal_peak_usec = maxi(coal_peak_usec, Time.get_ticks_usec() - jl_t0)
+	var coal_burst_usec: int = Time.get_ticks_usec() - coal_burst_t0
+	var coal_writes_mid: int = GameState.get_progress_disk_write_count()
+	var coal_dirty_mid: bool = GameState.is_progress_dirty()
+	var coal_disk_unchanged: bool = false
+	if FileAccess.file_exists(coal_save_path):
+		var pre_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if pre_f != null:
+			var pre_parsed: Variant = JSON.parse_string(pre_f.get_as_text())
+			pre_f.close()
+			if pre_parsed is Dictionary:
+				var pre_d: Dictionary = pre_parsed as Dictionary
+				coal_disk_unchanged = (
+					int(pre_d.get("max_combo", -1)) == 0
+					and int(pre_d.get("max_combo_damage", -1)) == 0
+					and int(pre_d.get("substitutions_total", -1)) == 0
+					and int(pre_d.get("jankie_links_total", -1)) == 0
+				)
+	_check(
+		bool(coal_res.get("ok", false))
+		and coal_dirty_mid
+		and coal_writes_mid == coal_writes_before
+		and coal_disk_unchanged,
+		"Coalescing mid-combat: 0 scritture disco su burst 10-hit+sub+jankie (burst=%dus peak=%dus writes=%d->%d)" % [
+			coal_burst_usec, coal_peak_usec, coal_writes_before, coal_writes_mid
+		]
+	)
+	GameState.set_combat_active(false)
+	var coal_flush_err: Error = GameState.flush_progress_if_dirty(false)
+	var coal_writes_after: int = GameState.get_progress_disk_write_count()
+	var coal_flushed_ok: bool = false
+	if coal_flush_err == OK and FileAccess.file_exists(coal_save_path) and FileAccess.file_exists(coal_bak_path) and not FileAccess.file_exists(coal_save_path + ".tmp"):
+		var post_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if post_f != null:
+			var post_parsed: Variant = JSON.parse_string(post_f.get_as_text())
+			post_f.close()
+			if post_parsed is Dictionary:
+				var post_d: Dictionary = post_parsed as Dictionary
+				var post_csm_v: Variant = post_d.get("cloud_sync_meta", {})
+				var post_csm: Dictionary = post_csm_v as Dictionary if post_csm_v is Dictionary else {}
+				var post_trophies: Variant = post_d.get("trophies_unlocked", [])
+				coal_flushed_ok = (
+					not GameState.is_progress_dirty()
+					and coal_writes_after == coal_writes_before + 1
+					and int(post_d.get("max_combo", 0)) == 10
+					and int(post_d.get("max_combo_damage", 0)) == 350
+					and int(post_d.get("substitutions_total", 0)) == 1
+					and int(post_d.get("jankie_links_total", 0)) == 1
+					and (post_trophies is Array and (post_trophies as Array).has("fatality_mokujin"))
+					and str(post_d.get("last_checksum_sha256", "")) == GameState.last_checksum_sha256
+					and str(post_csm.get("checksum_sha256", "")) == GameState.last_checksum_sha256
+					and GameState.last_checksum_sha256.length() == 64
+				)
+	_check(coal_flushed_ok, "Coalescing flush sincrono: .json + .bak validi, checksum SHA-256 coerente, 1 scrittura totale")
+	GameState.record_combo_damage(500)
+	var coal_async_writes_pre: int = GameState.get_progress_disk_write_count()
+	var coal_async_err: Error = GameState.flush_progress_if_dirty(true)
+	GameState.wait_for_pending_progress_write()
+	var coal_async_ok: bool = false
+	if coal_async_err == OK and FileAccess.file_exists(coal_save_path):
+		var async_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if async_f != null:
+			var async_parsed: Variant = JSON.parse_string(async_f.get_as_text())
+			async_f.close()
+			if async_parsed is Dictionary:
+				var async_d: Dictionary = async_parsed as Dictionary
+				coal_async_ok = (
+					not GameState.is_progress_dirty()
+					and GameState.get_progress_disk_write_count() == coal_async_writes_pre + 1
+					and int(async_d.get("max_combo_damage", 0)) == 500
+					and str(async_d.get("last_checksum_sha256", "")) == GameState.last_checksum_sha256
+				)
+	_check(coal_async_ok, "Coalescing flush asincrono WorkerThreadPool: persistenza e checksum OK")
+	if not coal_uid.is_empty():
+		_remove_dir_recursive(ProjectSettings.globalize_path("%s/%s" % [GameState.PROFILES_DIR, coal_uid]))
+	_restore_active_profile_cfg(coal_had_cfg, coal_prev_cfg)
+	GameState.load_data()
 
 	# --- Alpha 0.6.1: SLA Studio Overrides & Audio Buses ---
 	var a061_buses_ok: bool = true
@@ -2434,6 +2543,242 @@ func _ready() -> void:
 	var low_msaa_off: bool = get_viewport().msaa_3d == Viewport.MSAA_DISABLED
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
+
+	# Verifica StepAssistHelper condiviso (costante STEP_HEIGHT + apply su CharacterBody3D airborne e grounded)
+	StepAssistHelper.apply(null)
+	var step_const_ok: bool = is_equal_approx(StepAssistHelper.STEP_HEIGHT, 0.32)
+	var step_test_root: Node3D = Node3D.new()
+	step_test_root.name = "StepAssistTestRoot"
+	add_child(step_test_root)
+	var step_floor: StaticBody3D = StaticBody3D.new()
+	step_floor.collision_layer = CollisionLayers.WORLD
+	step_floor.collision_mask = 0
+	var step_floor_col: CollisionShape3D = CollisionShape3D.new()
+	var step_floor_box: BoxShape3D = BoxShape3D.new()
+	step_floor_box.size = Vector3(10.0, 1.0, 10.0)
+	step_floor_col.shape = step_floor_box
+	step_floor.add_child(step_floor_col)
+	step_floor.position = Vector3(500.0, -0.5, 500.0)
+	step_test_root.add_child(step_floor)
+
+	var step_ledge: StaticBody3D = StaticBody3D.new()
+	step_ledge.collision_layer = CollisionLayers.WORLD
+	step_ledge.collision_mask = 0
+	var step_ledge_col: CollisionShape3D = CollisionShape3D.new()
+	var step_ledge_box: BoxShape3D = BoxShape3D.new()
+	step_ledge_box.size = Vector3(0.5, 0.24, 2.0)
+	step_ledge_col.shape = step_ledge_box
+	step_ledge.add_child(step_ledge_col)
+	step_ledge.position = Vector3(500.56, 0.12, 500.0)
+	step_test_root.add_child(step_ledge)
+
+	var step_body: CharacterBody3D = CharacterBody3D.new()
+	step_body.collision_layer = CollisionLayers.PLAYER_BODY
+	step_body.collision_mask = CollisionLayers.PLAYER_BODY_MASK
+	step_body.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	step_body.up_direction = Vector3.UP
+	var step_body_col: CollisionShape3D = CollisionShape3D.new()
+	var step_body_cap: CapsuleShape3D = CapsuleShape3D.new()
+	step_body_cap.radius = 0.30
+	step_body_cap.height = 1.60
+	step_body_col.shape = step_body_cap
+	step_body_col.position = Vector3(0.0, 0.80, 0.0)
+	step_body.add_child(step_body_col)
+	step_body.position = Vector3(500.0, 0.0, 500.0)
+	step_test_root.add_child(step_body)
+
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	# Airborne (non a terra): nessuna spinta verticale anche di fronte allo scalino
+	step_body.velocity = Vector3(2.0, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_airborne_ok: bool = (not step_body.is_on_floor()) and is_equal_approx(step_body.velocity.y, 0.0)
+
+	# Grounded: appoggia il CharacterBody3D sul pavimento
+	step_body.velocity = Vector3(0.0, -5.0, 0.0)
+	step_body.move_and_slide()
+	var step_grounded: bool = step_body.is_on_floor()
+
+	# Grounded con velocità orizzontale <= 0.04 (length_squared): nessuna spinta
+	step_body.velocity = Vector3(0.1, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_slow_ok: bool = is_equal_approx(step_body.velocity.y, 0.0)
+
+	# Grounded verso scalino superabile (0.24 < STEP_HEIGHT): boost a 4.6
+	step_body.velocity = Vector3(2.0, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_boost_ok: bool = is_equal_approx(step_body.velocity.y, 4.6)
+
+	# Grounded con velocità verticale già superiore a 4.6: preserva maxf(velocity.y, 4.6)
+	step_body.velocity = Vector3(2.0, 7.5, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_preserve_ok: bool = is_equal_approx(step_body.velocity.y, 7.5)
+
+	remove_child(step_test_root)
+	step_test_root.free()
+	_check(
+		step_const_ok and step_airborne_ok and step_grounded and step_slow_ok and step_boost_ok and step_preserve_ok,
+		"StepAssistHelper.STEP_HEIGHT e apply() OK (const=%s air=%s floor=%s slow=%s boost=%s max=%s)" % [
+			str(step_const_ok), str(step_airborne_ok), str(step_grounded), str(step_slow_ok), str(step_boost_ok), str(step_preserve_ok)
+		]
+	)
+
+	# ── Local 2P Input Channel Router & P2 HUD checks ──
+	var prev_pending_2p: Dictionary = GameState.pending_match.duplicate(true)
+	var prev_preset_2p: String = InputManager.current_preset
+	var prev_custom_2p: Dictionary = GameState.custom_bindings.duplicate(true)
+
+	# 1. pad_vs_pad dynamic non-zero joypad IDs, hotplug reconnect, rumble routing & full move parity
+	InputManager.set_connected_joypads_override([2, 5])
+	var ch_pad1: PlayerInputChannel = InputManager.configure_channel_for_scheme(1, "pad_0")
+	var ch_pad2: PlayerInputChannel = InputManager.configure_channel_for_scheme(2, "pad_1")
+	var pad_init_ok: bool = (
+		ch_pad1 != null and ch_pad1.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT and ch_pad1.joy_device_id == 2
+		and ch_pad2 != null and ch_pad2.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT and ch_pad2.joy_device_id == 5
+		and InputManager.get_rumble_device_for_slot(1) == 2
+		and InputManager.get_rumble_device_for_slot(2) == 5
+	)
+	InputManager.set_connected_joypads_override([2])
+	var pad_disc_ok: bool = (ch_pad1.joy_device_id == 2 and ch_pad2.joy_device_id == -1)
+	InputManager.set_connected_joypads_override([2, 6])
+	var pad_reconn_ok: bool = (ch_pad1.joy_device_id == 2 and ch_pad2.joy_device_id == 6 and InputManager.get_rumble_device_for_slot(2) == 6)
+
+	var ev_p2_x := InputEventJoypadButton.new(); ev_p2_x.device = 6; ev_p2_x.button_index = JOY_BUTTON_X; ev_p2_x.pressed = true
+	var ev_p2_y_dn := InputEventJoypadButton.new(); ev_p2_y_dn.device = 6; ev_p2_y_dn.button_index = JOY_BUTTON_Y; ev_p2_y_dn.pressed = true
+	var ev_p2_y_up := InputEventJoypadButton.new(); ev_p2_y_up.device = 6; ev_p2_y_up.button_index = JOY_BUTTON_Y; ev_p2_y_up.pressed = false
+	var ev_p2_b := InputEventJoypadButton.new(); ev_p2_b.device = 6; ev_p2_b.button_index = JOY_BUTTON_B; ev_p2_b.pressed = true
+	var ev_p2_a := InputEventJoypadButton.new(); ev_p2_a.device = 6; ev_p2_a.button_index = JOY_BUTTON_A; ev_p2_a.pressed = true
+	var ev_p2_ls := InputEventJoypadButton.new(); ev_p2_ls.device = 6; ev_p2_ls.button_index = JOY_BUTTON_LEFT_STICK; ev_p2_ls.pressed = true
+	var ev_p2_rs := InputEventJoypadButton.new(); ev_p2_rs.device = 6; ev_p2_rs.button_index = JOY_BUTTON_RIGHT_STICK; ev_p2_rs.pressed = true
+	var ev_p2_lt := InputEventJoypadMotion.new(); ev_p2_lt.device = 6; ev_p2_lt.axis = JOY_AXIS_TRIGGER_LEFT; ev_p2_lt.axis_value = 0.9
+	var ev_p2_rt := InputEventJoypadMotion.new(); ev_p2_rt.device = 6; ev_p2_rt.axis = JOY_AXIS_TRIGGER_RIGHT; ev_p2_rt.axis_value = 0.9
+
+	ch_pad1.record_event(ev_p2_a)
+	ch_pad1.record_event(ev_p2_ls)
+	ch_pad1.record_event(ev_p2_rs)
+	ch_pad1.record_event(ev_p2_lt)
+	var pad_iso_ok: bool = (
+		not ch_pad1.is_event_light_pressed(ev_p2_x)
+		and not ch_pad1.is_event_heavy_pressed(ev_p2_y_dn)
+		and not ch_pad1.is_event_substitution_pressed(ev_p2_b)
+		and not ch_pad1.consume_jump_just_pressed()
+		and not ch_pad1.consume_dash_just_pressed()
+		and not ch_pad1.consume_grab_just_pressed()
+		and not ch_pad1.consume_transform_just_pressed()
+	)
+	ch_pad2.record_event(ev_p2_a)
+	ch_pad2.record_event(ev_p2_ls)
+	ch_pad2.record_event(ev_p2_rs)
+	ch_pad2.record_event(ev_p2_lt)
+	ch_pad2.record_event(ev_p2_rt)
+	var pad_parity_ok: bool = (
+		ch_pad2.is_event_light_pressed(ev_p2_x)
+		and ch_pad2.is_event_heavy_pressed(ev_p2_y_dn)
+		and ch_pad2.is_event_heavy_released(ev_p2_y_up)
+		and ch_pad2.is_event_substitution_pressed(ev_p2_b)
+		and ch_pad2.is_event_special_pressed(ev_p2_rt)
+		and ch_pad2.consume_jump_just_pressed()
+		and ch_pad2.consume_dash_just_pressed()
+		and ch_pad2.consume_grab_just_pressed()
+		and ch_pad2.consume_transform_just_pressed()
+	)
+	_check(pad_init_ok and pad_disc_ok and pad_reconn_ok and pad_iso_ok and pad_parity_ok, "Local 2P pad_vs_pad: IDs dinamici non-zero, hotplug, rumble per slot, isolamento e parità mosse OK")
+
+	# 2. kbm_vs_pad isolation & rumble
+	InputManager.set_connected_joypads_override([3])
+	var ch_kbm1: PlayerInputChannel = InputManager.configure_channel_for_scheme(1, "kbm_only")
+	var ch_kbm_p2: PlayerInputChannel = InputManager.configure_channel_for_scheme(2, "pad_0")
+	var ev_j3_light := InputEventJoypadButton.new(); ev_j3_light.device = 3; ev_j3_light.button_index = JOY_BUTTON_X; ev_j3_light.pressed = true
+	var ev_j3_heavy := InputEventJoypadButton.new(); ev_j3_heavy.device = 3; ev_j3_heavy.button_index = JOY_BUTTON_Y; ev_j3_heavy.pressed = true
+	var ev_j3_jump := InputEventJoypadButton.new(); ev_j3_jump.device = 3; ev_j3_jump.button_index = JOY_BUTTON_A; ev_j3_jump.pressed = true
+	ch_kbm1.record_event(ev_j3_jump)
+	var kbm_vs_pad_ok: bool = (
+		ch_kbm1.profile == PlayerInputChannel.PROFILE_KBM_ONLY
+		and ch_kbm_p2.joy_device_id == 3
+		and not ch_kbm1.is_event_light_pressed(ev_j3_light)
+		and not ch_kbm1.is_event_heavy_pressed(ev_j3_heavy)
+		and not ch_kbm1.consume_jump_just_pressed()
+		and ch_kbm_p2.is_event_light_pressed(ev_j3_light)
+		and InputManager.get_rumble_device_for_slot(1) == -1
+		and InputManager.get_rumble_device_for_slot(2) == 3
+	)
+	_check(kbm_vs_pad_ok, "Local 2P kbm_vs_pad: isolamento kbm_only vs pad_0 e rumble mirato solo su P2 OK")
+
+	# 3. shared_kb with keyboard_only preset active + P2 HUD (combo panel & movelist tabs)
+	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
+	var tour_2p_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	if tour_2p_ps != null:
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"form_id": "",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "shared_kb",
+		}
+		var m_2p: Node = tour_2p_ps.instantiate()
+		add_child(m_2p)
+		var pf_2p: FighterActor = m_2p.find_child("PlayerFighter", true, false) as FighterActor
+		var ef_2p: FighterActor = m_2p.find_child("EnemyFighter", true, false) as FighterActor
+		var p2_keys: Array[Key] = [KEY_J, KEY_K, KEY_L, KEY_U, KEY_I, KEY_O, KEY_P, KEY_M, KEY_ENTER, KEY_KP_0, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
+		var shared_iso_ok: bool = (pf_2p != null and ef_2p != null and pf_2p.input_channel != null and ef_2p.input_channel != null)
+		if shared_iso_ok:
+			for k_p2: Key in p2_keys:
+				var kev := InputEventKey.new(); kev.physical_keycode = k_p2; kev.pressed = true
+				pf_2p.input_channel.record_event(kev)
+				if (
+					pf_2p.input_channel.is_event_light_pressed(kev)
+					or pf_2p.input_channel.is_event_heavy_pressed(kev)
+					or pf_2p.input_channel.is_event_special_pressed(kev)
+					or pf_2p.input_channel.is_event_substitution_pressed(kev)
+					or pf_2p.input_channel.consume_jump_just_pressed()
+					or pf_2p.input_channel.consume_dash_just_pressed()
+					or pf_2p.input_channel.consume_grab_just_pressed()
+					or pf_2p.input_channel.consume_transform_just_pressed()
+				):
+					shared_iso_ok = false
+					break
+			var ev_shift := InputEventKey.new(); ev_shift.physical_keycode = KEY_SHIFT; ev_shift.pressed = true
+			pf_2p.input_channel.record_event(ev_shift)
+			ef_2p.input_channel.record_event(ev_shift)
+			if not pf_2p.input_channel.consume_dash_just_pressed() or ef_2p.input_channel.consume_grab_just_pressed():
+				shared_iso_ok = false
+
+		# Hold-Heavy on P2 via shared_kb_p2
+		pf_2p.match_active = true
+		ef_2p.match_active = true
+		var ev_p2_h_dn := InputEventKey.new(); ev_p2_h_dn.physical_keycode = KEY_K; ev_p2_h_dn.pressed = true
+		ef_2p._unhandled_input(ev_p2_h_dn)
+		var p2_heavy_held_ok: bool = ef_2p.sim.heavy_held
+		var ev_p2_h_up := InputEventKey.new(); ev_p2_h_up.physical_keycode = KEY_K; ev_p2_h_up.pressed = false
+		ef_2p._unhandled_input(ev_p2_h_up)
+		p2_heavy_held_ok = p2_heavy_held_ok and (not ef_2p.sim.heavy_held)
+
+		# P2 Combo Panel & Movelist P1/P2 Tab Toggle
+		var p2_combo_panel: Control = m_2p.find_child("P2ComboDamagePanel", true, false) as Control
+		var mv_tab_p1: Button = m_2p.find_child("MovelistTabP1", true, false) as Button
+		var mv_tab_p2: Button = m_2p.find_child("MovelistTabP2", true, false) as Button
+		ef_2p.combo_hits = 3
+		m_2p._on_attack_landed(ef_2p, pf_2p, 120.0, {"dmg": 120.0, "trail": Color.RED}, false, false, "")
+		var p2_combo_hud_ok: bool = p2_combo_panel != null and p2_combo_panel.visible and m_2p._e_combo_lbl != null and m_2p._e_combo_lbl.text.contains("3 HIT")
+		m_2p._set_movelist_slot(1)
+		var mv_txt_p1: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
+		m_2p._set_movelist_slot(2)
+		var mv_txt_p2: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
+		var p2_movelist_ok: bool = (
+			mv_tab_p1 != null and mv_tab_p2 != null
+			and mv_txt_p1.contains("NASTYSEAN") and mv_txt_p1.contains("TASTIERA P1")
+			and mv_txt_p2.contains("SONNY_SAWJ") and mv_txt_p2.contains("TASTIERA P2")
+		)
+		var bindings_preserved: bool = GameState.custom_bindings == prev_custom_2p
+		_check(shared_iso_ok and p2_heavy_held_ok and p2_combo_hud_ok and p2_movelist_ok and bindings_preserved, "Local 2P shared_kb (con keyboard_only attivo): zero collisioni, Hold-Heavy P2, Combo HUD P2 e Movelist P1/P2 OK")
+		m_2p.free()
+
+	InputManager.clear_connected_joypads_override()
+	InputManager.apply_pc_preset(prev_preset_2p)
+	if not prev_custom_2p.is_empty():
+		InputManager.apply_custom_bindings(prev_custom_2p)
+	GameState.pending_match = prev_pending_2p
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
