@@ -221,13 +221,15 @@ func spawn_flash(
 	omni_range: float = 8.0,
 	dur: float = 0.12
 ) -> OmniLight3D:
+	if GameState.reduce_flash_enabled:
+		return null
 	if _flashes.is_empty():
 		return null
 	var fl: OmniLight3D = _flashes[_flash_cursor]
 	_flash_cursor = (_flash_cursor + 1) % _flashes.size()
 	_pool_gen_counter += 1
 	fl.set_meta("pool_gen", _pool_gen_counter)
-	var start_energy := base_energy * (0.22 if GameState.reduce_flash_enabled else 1.0)
+	var start_energy := base_energy
 	if fl.is_inside_tree():
 		fl.global_position = pos
 	else:
@@ -249,6 +251,8 @@ func spawn_flash(
 	return fl
 
 func spawn_muzzle_flash(out_list: Array[Dictionary], pos: Vector3, color: Color) -> void:
+	if GameState.reduce_flash_enabled:
+		return
 	spawn_flash(out_list, pos, color, 8.5, 8.0, 0.12)
 	if _muzzle_spheres.is_empty():
 		return

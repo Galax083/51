@@ -1044,6 +1044,8 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		_hit_mokujin(char_id)
 
 func _spawn_muzzle_flash(pos: Vector3, color: Color) -> void:
+	if GameState.reduce_flash_enabled:
+		return
 	if _vfx_pool != null:
 		_vfx_pool.spawn_muzzle_flash(_ring_vfx, pos, color)
 	else:

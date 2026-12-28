@@ -771,8 +771,10 @@ func show_pause() -> void:
 		{"key": "volumetric_fog_enabled", "label": tr("SETTINGS_VOLUMETRIC_FOG"), "val": GameState.volumetric_fog_enabled},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
+		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
 	]:
 		var chk := CheckButton.new()
+		chk.name = "PauseChk_" + str(t["key"])
 		chk.text = t["label"]
 		chk.button_pressed = t["val"]
 		chk.toggled.connect(func(v: bool): GameState.set_setting(t["key"], v))

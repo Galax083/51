@@ -653,6 +653,8 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		_resolve_melee_world_hit(origin, fwd, reach, dmg, char_id)
 
 func _spawn_muzzle_flash(pos: Vector3, col: Color) -> void:
+	if GameState.reduce_flash_enabled:
+		return
 	if _vfx_pool != null:
 		_vfx_pool.spawn_muzzle_flash(_vfx_list, pos, col)
 	else:
