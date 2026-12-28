@@ -194,10 +194,12 @@ static func spawn_slash_arc(
 
 
 static func spawn_muzzle_flash(parent: Node3D, out_list: Array[Dictionary], pos: Vector3, color: Color) -> void:
+	if GameState.reduce_flash_enabled:
+		return
 	var flash := OmniLight3D.new()
 	flash.position = pos
 	flash.light_color = color
-	flash.light_energy = 8.5 * (0.22 if GameState.reduce_flash_enabled else 1.0)
+	flash.light_energy = 8.5
 	flash.omni_range = 8.0
 	flash.shadow_enabled = false
 	parent.add_child(flash)
@@ -301,13 +303,15 @@ static func spawn_occult_seal(
 	spawn_line_beam(
 		parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48
 	)
+	if GameState.reduce_flash_enabled:
+		return
 	if vfx_pool != null:
 		vfx_pool.spawn_flash(out_list, center + Vector3(0.0, 1.1, 0.0), color, 7.0, radius * 3.0, 0.24)
 	else:
 		var flash := OmniLight3D.new()
 		flash.position = center + Vector3(0.0, 1.1, 0.0)
 		flash.light_color = color
-		var start_energy := 7.0 * (0.22 if GameState.reduce_flash_enabled else 1.0)
+		var start_energy := 7.0
 		flash.light_energy = start_energy
 		flash.omni_range = radius * 3.0
 		flash.shadow_enabled = false
@@ -384,8 +388,11 @@ static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool:
 			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
 			var prog := clampf(float(entry["t"]) / dur, 0.0, 1.0)
 			if is_instance_valid(n) and n is OmniLight3D:
-				var base_e := float(entry.get("base_energy", 1.8 if GameState.reduce_flash_enabled else 7.5))
-				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
+				if GameState.reduce_flash_enabled:
+					(n as OmniLight3D).light_energy = 0.0
+				else:
+					var base_e := float(entry.get("base_energy", 7.5))
+					(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
 			expired = prog >= 1.0
 		elif kind == "beam":
 			entry["t"] = float(entry.get("t", 0.0)) + delta

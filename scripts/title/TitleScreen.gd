@@ -89,9 +89,12 @@ var _loading_progress: Array = []
 # Stato rimappatura controlli
 var _awaiting_remap_action: String = ""
 var _awaiting_remap_scope: String = ""
+var _awaiting_remap_slot: int = 0
+var _pending_modifier_key: InputEventKey = null
 var _last_remap_info: Dictionary = {}
 var _remap_status_message: String = ""
 var _remap_status_is_swap: bool = false
+var _remap_status_is_warning: bool = false
 
 
 func _get_card_texture(card_key: String, form_id: String = "") -> Texture2D:
@@ -665,28 +668,45 @@ func _build_loading_overlay() -> void:
 	vb.add_child(_loading_cancel_btn)
 
 
-func _remap_button_name(action_id: String, scope: String) -> String:
+func _remap_button_name(action_id: String, scope: String, slot_index: int = 0) -> String:
+	if slot_index > 0:
+		return "RemapBtn_%s_%s_alt" % [scope, action_id]
 	return "RemapBtn_%s_%s" % [scope, action_id]
+
+
+func _unbind_button_name(action_id: String, scope: String) -> String:
+	return "UnbindBtn_%s_%s" % [scope, action_id]
+
+
+func _is_modifier_keycode(code: Key) -> bool:
+	return code == KEY_CTRL or code == KEY_SHIFT or code == KEY_ALT or code == KEY_META
 
 
 func _cancel_remap_capture() -> void:
 	var cancelled_action: String = _awaiting_remap_action
 	var cancelled_scope: String = _awaiting_remap_scope
+	var cancelled_slot: int = _awaiting_remap_slot
 	_awaiting_remap_action = ""
 	_awaiting_remap_scope = ""
+	_awaiting_remap_slot = 0
+	_pending_modifier_key = null
 	get_viewport().set_input_as_handled()
 	AudioManager.play_sfx("ui_beep")
-	_refresh_settings_tab("controls", _remap_button_name(cancelled_action, cancelled_scope))
+	_refresh_settings_tab("controls", _remap_button_name(cancelled_action, cancelled_scope, cancelled_slot))
 
 
 func _complete_remap_capture(captured_event: InputEvent) -> void:
 	var target_action: String = _awaiting_remap_action
 	var target_scope: String = _awaiting_remap_scope
+	var target_slot: int = _awaiting_remap_slot
 	_awaiting_remap_action = ""
 	_awaiting_remap_scope = ""
-	if InputManager.remap_action(target_action, captured_event, target_scope):
+	_awaiting_remap_slot = 0
+	_pending_modifier_key = null
+	if InputManager.remap_action(target_action, captured_event, target_scope, target_slot):
 		AudioManager.play_sfx("ui_select")
 		_last_remap_info = InputManager.get_last_remap_result()
+		_remap_status_is_warning = false
 		if bool(_last_remap_info.get("swapped", false)):
 			_remap_status_is_swap = true
 			_remap_status_message = (
@@ -714,7 +734,30 @@ func _complete_remap_capture(captured_event: InputEvent) -> void:
 				]
 			)
 	get_viewport().set_input_as_handled()
-	_refresh_settings_tab("controls", _remap_button_name(target_action, target_scope))
+	_refresh_settings_tab("controls", _remap_button_name(target_action, target_scope, target_slot))
+
+func _handle_unbind_action(action_id: String, scope: String, slot_index: int = -1, focus_target: String = "") -> void:
+	_awaiting_remap_action = ""
+	_awaiting_remap_scope = ""
+	_awaiting_remap_slot = 0
+	_pending_modifier_key = null
+	var ok: bool = InputManager.unbind_action(action_id, scope, slot_index)
+	_last_remap_info = InputManager.get_last_remap_result()
+	_remap_status_is_swap = false
+	if ok:
+		_remap_status_is_warning = false
+		var scope_lbl: String = tr("SETTINGS_REMAP_SCOPE_CONTROLLER") if scope == InputManager.BINDING_SCOPE_GAMEPAD else tr("SETTINGS_REMAP_SCOPE_PC")
+		_remap_status_message = tr("SETTINGS_REMAP_UNBOUND_FMT") % [
+			str(_last_remap_info.get("action_label", action_id)),
+			scope_lbl,
+		]
+		AudioManager.play_sfx("ui_select")
+	elif bool(_last_remap_info.get("blocked", false)):
+		_remap_status_is_warning = true
+		_remap_status_message = tr("SETTINGS_REMAP_PAUSE_PROTECTED")
+		AudioManager.play_sfx("ui_beep")
+	var next_focus: String = focus_target if not focus_target.is_empty() else _unbind_button_name(action_id, scope)
+	_refresh_settings_tab("controls", next_focus)
 
 
 func _input(event: InputEvent) -> void:
@@ -758,8 +801,17 @@ func _input(event: InputEvent) -> void:
 					return
 				_complete_remap_capture(jm)
 				return
-			if event is InputEventKey:
-				if (event as InputEventKey).pressed:
+			elif event is InputEventKey:
+				var gke := event as InputEventKey
+				if gke.pressed and not gke.echo:
+					var gcode: Key = gke.physical_keycode if gke.physical_keycode != 0 else gke.keycode
+					if gcode == KEY_DELETE:
+						var tgt_act := _awaiting_remap_action
+						var tgt_sc := _awaiting_remap_scope
+						var tgt_sl := _awaiting_remap_slot
+						get_viewport().set_input_as_handled()
+						_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
+						return
 					get_viewport().set_input_as_handled()
 				return
 			if event is InputEventMouseButton:
@@ -767,23 +819,55 @@ func _input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 				return
 			return
-		if event is InputEventKey:
-			var ke := event as InputEventKey
-			if not ke.pressed or ke.echo:
+		else:
+			if event is InputEventKey:
+				var ke := event as InputEventKey
+				var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
+				if ke.pressed:
+					if ke.echo:
+						get_viewport().set_input_as_handled()
+						return
+					if code == KEY_DELETE and not ke.ctrl_pressed and not ke.alt_pressed and not ke.shift_pressed:
+						var tgt_act := _awaiting_remap_action
+						var tgt_sc := _awaiting_remap_scope
+						var tgt_sl := _awaiting_remap_slot
+						get_viewport().set_input_as_handled()
+						_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
+						return
+					if _is_modifier_keycode(code):
+						_pending_modifier_key = ke.duplicate() as InputEventKey
+						get_viewport().set_input_as_handled()
+						return
+					_pending_modifier_key = null
+					_complete_remap_capture(ke)
+					return
+				else:
+					if _pending_modifier_key != null and _is_modifier_keycode(code):
+						var pending_code: Key = (
+							_pending_modifier_key.physical_keycode
+							if _pending_modifier_key.physical_keycode != 0
+							else _pending_modifier_key.keycode
+						)
+						if pending_code == code:
+							var standalone := InputEventKey.new()
+							standalone.physical_keycode = code
+							standalone.keycode = code
+							standalone.pressed = true
+							_complete_remap_capture(standalone)
+							return
+					return
+			elif event is InputEventMouseButton:
+				var mb := event as InputEventMouseButton
+				if not mb.pressed:
+					return
+				_pending_modifier_key = null
+				_complete_remap_capture(mb)
 				return
-			_complete_remap_capture(ke)
-			return
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if not mb.pressed:
+			elif event is InputEventJoypadButton:
+				if (event as InputEventJoypadButton).pressed:
+					get_viewport().set_input_as_handled()
 				return
-			_complete_remap_capture(mb)
 			return
-		if event is InputEventJoypadButton:
-			if (event as InputEventJoypadButton).pressed:
-				get_viewport().set_input_as_handled()
-			return
-		return
 	if _loading_layer != null and _loading_layer.visible:
 		if _loading_focus_scope.handle_input(event):
 			return
@@ -942,9 +1026,12 @@ func _clear_modal_body() -> void:
 	_preview_mount = null
 	_awaiting_remap_action = ""
 	_awaiting_remap_scope = ""
+	_awaiting_remap_slot = 0
+	_pending_modifier_key = null
 	_last_remap_info.clear()
 	_remap_status_message = ""
 	_remap_status_is_swap = false
+	_remap_status_is_warning = false
 	_active_modal_kind = ""
 	_modal_tab_buttons.clear()
 	_modal_tab_content = null
@@ -1454,6 +1541,7 @@ func _build_settings_controls_tab() -> void:
 			GameState.set_setting("input_preset", preset_id)
 			_last_remap_info.clear()
 			_remap_status_is_swap = false
+			_remap_status_is_warning = false
 			_remap_status_message = (
 				tr("SETTINGS_REMAP_PRESET_UPDATED_FMT")
 				% (tr("SETTINGS_PRESET_KB_ONLY_SHORT") if pressed else tr("SETTINGS_PRESET_KBM_SHORT"))
@@ -1529,8 +1617,8 @@ func _build_settings_controls_tab() -> void:
 	if not _remap_status_message.is_empty():
 		var status_panel := PanelContainer.new()
 		status_panel.name = "ControlsRemapStatusBanner"
-		var border_col: Color = UiThemeFactory.COL_ACCENT if _remap_status_is_swap else UiThemeFactory.COL_CYAN
-		var bg_col: Color = Color(0.04, 0.16, 0.08, 0.90) if _remap_status_is_swap else Color(0.04, 0.14, 0.20, 0.88)
+		var border_col: Color = UiThemeFactory.COL_DANGER if _remap_status_is_warning else (UiThemeFactory.COL_ACCENT if _remap_status_is_swap else UiThemeFactory.COL_CYAN)
+		var bg_col: Color = Color(0.22, 0.05, 0.06, 0.90) if _remap_status_is_warning else (Color(0.04, 0.16, 0.08, 0.90) if _remap_status_is_swap else Color(0.04, 0.14, 0.20, 0.88))
 		var status_sb := UiThemeFactory.make_panel_style(border_col, bg_col, 1, 14, 12, 6)
 		UiThemeFactory.apply_panel_style(status_panel, status_sb)
 		tab_root.add_child(status_panel)
@@ -1539,7 +1627,7 @@ func _build_settings_controls_tab() -> void:
 		status_lbl.name = "ControlsRemapStatusLabel"
 		status_panel.add_child(status_lbl)
 
-	# 3. Tabella rimappatura a doppia colonna (Azione | Tastiera / Mouse | Controller)
+	# 3. Tabella rimappatura a doppia colonna con slot Primario/Secondario e Unbind
 	var header_panel := PanelContainer.new()
 	header_panel.name = "ControlsTableHeader"
 	var header_sb := UiThemeFactory.make_panel_style(
@@ -1561,7 +1649,7 @@ func _build_settings_controls_tab() -> void:
 
 	var h_pc := Label.new()
 	h_pc.text = tr("SETTINGS_REMAP_COL_PC")
-	h_pc.custom_minimum_size = Vector2(200, 0)
+	h_pc.custom_minimum_size = Vector2(256, 0)
 	h_pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h_pc.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	UiThemeFactory.apply_caption(h_pc)
@@ -1569,7 +1657,7 @@ func _build_settings_controls_tab() -> void:
 
 	var h_gp := Label.new()
 	h_gp.text = tr("SETTINGS_REMAP_COL_CONTROLLER")
-	h_gp.custom_minimum_size = Vector2(200, 0)
+	h_gp.custom_minimum_size = Vector2(256, 0)
 	h_gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h_gp.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	UiThemeFactory.apply_caption(h_gp)
@@ -1591,13 +1679,32 @@ func _build_settings_controls_tab() -> void:
 
 	var updated_action: String = str(_last_remap_info.get("action", ""))
 	var updated_scope: String = str(_last_remap_info.get("scope", ""))
+	var updated_slot: int = int(_last_remap_info.get("slot", 0))
 	var swapped_action: String = (
 		str(_last_remap_info.get("swapped_action", "")) if bool(_last_remap_info.get("swapped", false)) else ""
 	)
+	var last_category: String = ""
+	var cat_label_keys: Dictionary = {
+		"combat": "SETTINGS_REMAP_CAT_COMBAT",
+		"movement": "SETTINGS_REMAP_CAT_MOVEMENT",
+		"camera": "SETTINGS_REMAP_CAT_CAMERA",
+		"hub_world": "SETTINGS_REMAP_CAT_HUB_WORLD",
+		"menus_training": "SETTINGS_REMAP_CAT_MENUS_TRAINING",
+	}
 
 	for i in range(InputManager.REMAPPABLE_ACTIONS.size()):
 		var entry: Dictionary = InputManager.REMAPPABLE_ACTIONS[i]
 		var action_id := str(entry["action"])
+		var cat_id := str(entry.get("category", "combat"))
+		if cat_id != last_category:
+			last_category = cat_id
+			var cat_hdr := Label.new()
+			cat_hdr.name = "RemapCatHeader_" + cat_id
+			cat_hdr.text = tr(str(cat_label_keys.get(cat_id, "SETTINGS_REMAP_CAT_COMBAT")))
+			cat_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+			UiThemeFactory.apply_caption(cat_hdr)
+			table_vb.add_child(cat_hdr)
+
 		var is_updated_row: bool = action_id == updated_action
 		var row_bg: Color = Color(0.06, 0.088, 0.118, 0.72) if (i % 2 == 1) else Color(0.042, 0.062, 0.086, 0.52)
 		var row_border: Color = UiThemeFactory.COL_CYAN if is_updated_row else Color(1.0, 1.0, 1.0, 0.08)
@@ -1638,66 +1745,102 @@ func _build_settings_controls_tab() -> void:
 			label_box.add_child(swap_badge)
 
 		for scope in [InputManager.BINDING_SCOPE_PC, InputManager.BINDING_SCOPE_GAMEPAD]:
-			var rbtn := Button.new()
-			rbtn.name = _remap_button_name(action_id, scope)
-			rbtn.custom_minimum_size = Vector2(200, 30)
-			var is_listening: bool = _awaiting_remap_action == action_id and _awaiting_remap_scope == scope
-			var is_updated_cell: bool = action_id == updated_action and scope == updated_scope
-			var is_swapped_cell: bool = (
-				not swapped_action.is_empty() and action_id == swapped_action and scope == updated_scope
+			var scope_box := HBoxContainer.new()
+			scope_box.custom_minimum_size = Vector2(256, 30)
+			scope_box.add_theme_constant_override("separation", 4)
+			row.add_child(scope_box)
+
+			for slot_idx in range(InputManager.BINDING_SLOT_COUNT):
+				var rbtn := Button.new()
+				rbtn.name = _remap_button_name(action_id, scope, slot_idx)
+				rbtn.custom_minimum_size = Vector2(110 if slot_idx == 0 else 106, 30)
+				rbtn.clip_text = true
+				var is_listening: bool = (
+					_awaiting_remap_action == action_id
+					and _awaiting_remap_scope == scope
+					and _awaiting_remap_slot == slot_idx
+				)
+				var is_updated_cell: bool = (
+					action_id == updated_action
+					and scope == updated_scope
+					and (updated_slot == slot_idx or updated_slot < 0)
+				)
+				var is_swapped_cell: bool = (
+					not swapped_action.is_empty() and action_id == swapped_action and scope == updated_scope
+				)
+				if is_listening:
+					rbtn.text = "[ ... ]"
+					rbtn.add_theme_stylebox_override(
+						"normal",
+						UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.24, 0.14, 0.92), 2)
+					)
+					rbtn.add_theme_stylebox_override(
+						"focus",
+						UiThemeFactory.make_focus_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.24, 0.14, 0.96), 2, 8)
+					)
+					rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+				elif is_updated_cell:
+					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
+					rbtn.add_theme_stylebox_override(
+						"normal",
+						UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.90), 2)
+					)
+					rbtn.add_theme_stylebox_override(
+						"focus",
+						UiThemeFactory.make_focus_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), 2, 8)
+					)
+					rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+				elif is_swapped_cell:
+					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
+					rbtn.add_theme_stylebox_override(
+						"normal",
+						UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.20, 0.12, 0.88), 1)
+					)
+					rbtn.add_theme_stylebox_override(
+						"focus",
+						UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8)
+					)
+					rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+				else:
+					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
+					rbtn.add_theme_stylebox_override(
+						"normal",
+						UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.18), Color(0.032, 0.048, 0.068, 0.94), 1)
+					)
+					rbtn.add_theme_stylebox_override(
+						"focus",
+						UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8)
+					)
+					rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+				rbtn.pressed.connect(
+					func():
+						_awaiting_remap_action = action_id
+						_awaiting_remap_scope = scope
+						_awaiting_remap_slot = slot_idx
+						_pending_modifier_key = null
+						AudioManager.play_sfx("ui_beep")
+						_refresh_settings_tab("controls", _remap_button_name(action_id, scope, slot_idx))
+				)
+				scope_box.add_child(rbtn)
+
+			var ubtn := Button.new()
+			ubtn.name = _unbind_button_name(action_id, scope)
+			ubtn.text = "×"
+			ubtn.tooltip_text = tr("SETTINGS_REMAP_UNBIND_TOOLTIP")
+			ubtn.custom_minimum_size = Vector2(32, 30)
+			ubtn.add_theme_stylebox_override(
+				"normal",
+				UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.14), Color(0.05, 0.04, 0.05, 0.88), 1)
 			)
-			if is_listening:
-				rbtn.text = "[ ... ]"
-				rbtn.add_theme_stylebox_override(
-					"normal",
-					UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.24, 0.14, 0.92), 2)
-				)
-				rbtn.add_theme_stylebox_override(
-					"focus",
-					UiThemeFactory.make_focus_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.24, 0.14, 0.96), 2, 8)
-				)
-				rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-			elif is_updated_cell:
-				rbtn.text = InputManager.get_action_binding_label(action_id, scope)
-				rbtn.add_theme_stylebox_override(
-					"normal",
-					UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.90), 2)
-				)
-				rbtn.add_theme_stylebox_override(
-					"focus",
-					UiThemeFactory.make_focus_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), 2, 8)
-				)
-				rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-			elif is_swapped_cell:
-				rbtn.text = InputManager.get_action_binding_label(action_id, scope)
-				rbtn.add_theme_stylebox_override(
-					"normal",
-					UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.20, 0.12, 0.88), 1)
-				)
-				rbtn.add_theme_stylebox_override(
-					"focus",
-					UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8)
-				)
-				rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-			else:
-				rbtn.text = InputManager.get_action_binding_label(action_id, scope)
-				rbtn.add_theme_stylebox_override(
-					"normal",
-					UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.18), Color(0.032, 0.048, 0.068, 0.94), 1)
-				)
-				rbtn.add_theme_stylebox_override(
-					"focus",
-					UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8)
-				)
-				rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-			rbtn.pressed.connect(
-				func():
-					_awaiting_remap_action = action_id
-					_awaiting_remap_scope = scope
-					AudioManager.play_sfx("ui_beep")
-					_refresh_settings_tab("controls", _remap_button_name(action_id, scope))
+			ubtn.add_theme_stylebox_override(
+				"focus",
+				UiThemeFactory.make_focus_style(UiThemeFactory.COL_DANGER, Color(0.18, 0.05, 0.06, 0.96), 2, 8)
 			)
-			row.add_child(rbtn)
+			ubtn.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			ubtn.pressed.connect(
+				func(): _handle_unbind_action(action_id, scope, -1, _unbind_button_name(action_id, scope))
+			)
+			scope_box.add_child(ubtn)
 
 	# 4. Barra azioni footer con reset separati per PC, Controller e Tutto
 	var footer_row := HBoxContainer.new()
@@ -1721,6 +1864,7 @@ func _build_settings_controls_tab() -> void:
 			InputManager.reset_pc_bindings_to_default()
 			_last_remap_info.clear()
 			_remap_status_is_swap = false
+			_remap_status_is_warning = false
 			_remap_status_message = tr("SETTINGS_REMAP_RESET_PC_DONE")
 			AudioManager.play_sfx("ui_select")
 			_refresh_settings_tab("controls", "ResetPcBindingsBtn")
@@ -1736,6 +1880,7 @@ func _build_settings_controls_tab() -> void:
 			InputManager.reset_gamepad_bindings_to_default()
 			_last_remap_info.clear()
 			_remap_status_is_swap = false
+			_remap_status_is_warning = false
 			_remap_status_message = tr("SETTINGS_REMAP_RESET_CONTROLLER_DONE")
 			AudioManager.play_sfx("ui_select")
 			_refresh_settings_tab("controls", "ResetGamepadBindingsBtn")
@@ -1758,6 +1903,7 @@ func _build_settings_controls_tab() -> void:
 			InputManager.reset_bindings_to_default()
 			_last_remap_info.clear()
 			_remap_status_is_swap = false
+			_remap_status_is_warning = false
 			_remap_status_message = tr("SETTINGS_REMAP_RESET_ALL_DONE")
 			AudioManager.play_sfx("ui_select")
 			_refresh_settings_tab("controls", "ResetPredefinitiBtn")
