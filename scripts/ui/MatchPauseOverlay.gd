@@ -276,6 +276,7 @@ func _build_ui() -> void:
 	var root := Control.new()
 	root.name = "PauseOverlayRoot"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiThemeFactory.apply_shared_theme(root)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
 
@@ -304,7 +305,10 @@ func _build_ui() -> void:
 	_main_panel = PanelContainer.new()
 	_main_panel.name = "PauseGlassPanel"
 	_main_panel.custom_minimum_size = Vector2(920, 560)
-	var main_sb := UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, COL_PANEL_BG, 1)
+	var main_sb := (
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, COL_PANEL_BG, 1).duplicate()
+		as StyleBoxFlat
+	)
 	main_sb.border_color = COL_BORDER
 	main_sb.corner_radius_top_left = 6
 	main_sb.corner_radius_top_right = 6
@@ -522,7 +526,7 @@ func _build_ui() -> void:
 
 	var cd_card := PanelContainer.new()
 	cd_card.custom_minimum_size = Vector2(280, 180)
-	var cd_sb := UiThemeFactory.make_dark_glass_panel_style(COL_NEON, COL_PANEL_BG, 2)
+	var cd_sb := UiThemeFactory.make_dark_glass_panel_style(COL_NEON, COL_PANEL_BG, 2).duplicate() as StyleBoxFlat
 	cd_sb.border_color = COL_NEON
 	cd_sb.content_margin_left = 24
 	cd_sb.content_margin_right = 24
@@ -567,7 +571,9 @@ func _build_resume_pane() -> Control:
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 14)
 
-	var hdr := _make_pane_header("RIPRENDI MATCH", "Il combattimento è sospeso. Riprendi con conto alla rovescia 3-2-1.")
+	var hdr := _make_pane_header(
+		"RIPRENDI MATCH", "Il combattimento è sospeso. Riprendi con conto alla rovescia 3-2-1."
+	)
 	vb.add_child(hdr)
 
 	var info_card := PanelContainer.new()
@@ -674,7 +680,11 @@ func _build_settings_pane() -> Control:
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 10)
 
-	vb.add_child(_make_pane_header("COMANDI & IMPOSTAZIONI", "Modifica grafica e preset di controllo in tempo reale senza perdere il round."))
+	vb.add_child(
+		_make_pane_header(
+			"COMANDI & IMPOSTAZIONI", "Modifica grafica e preset di controllo in tempo reale senza perdere il round."
+		)
+	)
 
 	var ctrl_card := PanelContainer.new()
 	ctrl_card.add_theme_stylebox_override("panel", _make_flat_box(COL_ROW_BG, COL_BORDER, 1, 1, 1, 1, 12, 8))
@@ -713,10 +723,11 @@ func _build_settings_pane() -> Control:
 		chk.text = str(t["label"])
 		chk.focus_mode = Control.FOCUS_ALL
 		chk.custom_minimum_size = Vector2(0, 38)
-		chk.toggled.connect(func(v: bool):
-			if _settings_syncing:
-				return
-			GameState.set_setting(setting_key, v)
+		chk.toggled.connect(
+			func(v: bool):
+				if _settings_syncing:
+					return
+				GameState.set_setting(setting_key, v)
 		)
 		list_box.add_child(chk)
 		_settings_checks[setting_key] = chk
@@ -726,12 +737,13 @@ func _build_settings_pane() -> Control:
 	_settings_preset_chk.text = "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
 	_settings_preset_chk.focus_mode = Control.FOCUS_ALL
 	_settings_preset_chk.custom_minimum_size = Vector2(0, 38)
-	_settings_preset_chk.toggled.connect(func(v: bool):
-		if _settings_syncing:
-			return
-		GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
-		_refresh_settings_controls_text()
-		_refresh_movelist_rows()
+	_settings_preset_chk.toggled.connect(
+		func(v: bool):
+			if _settings_syncing:
+				return
+			GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
+			_refresh_settings_controls_text()
+			_refresh_movelist_rows()
 	)
 	list_box.add_child(_settings_preset_chk)
 
@@ -789,11 +801,15 @@ func _build_exit_pane() -> Control:
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 14)
 
-	var hdr := _make_pane_header("CONFERMA USCITA DAL MATCH", "Azione irreversibile: conferma prima di lasciare l'arena.")
+	var hdr := _make_pane_header(
+		"CONFERMA USCITA DAL MATCH", "Azione irreversibile: conferma prima di lasciare l'arena."
+	)
 	vb.add_child(hdr)
 
 	var warn_card := PanelContainer.new()
-	warn_card.add_theme_stylebox_override("panel", _make_flat_box(Color(0.16, 0.04, 0.07, 0.82), COL_CRIMSON, 2, 1, 1, 1, 16, 14))
+	warn_card.add_theme_stylebox_override(
+		"panel", _make_flat_box(Color(0.16, 0.04, 0.07, 0.82), COL_CRIMSON, 2, 1, 1, 1, 16, 14)
+	)
 	vb.add_child(warn_card)
 
 	_exit_warn_lbl = Label.new()
@@ -974,8 +990,8 @@ func _is_focus_in_detail_pane() -> bool:
 func _update_nav_button_styles() -> void:
 	for i in range(_nav_buttons.size()):
 		var btn: Button = _nav_buttons[i]
-		var is_active: bool = (i == _active_tab)
-		var is_exit: bool = (i == TAB_EXIT)
+		var is_active: bool = i == _active_tab
+		var is_exit: bool = i == TAB_EXIT
 		if is_exit:
 			if is_active:
 				var sb_act := _make_flat_box(Color(0.80, 0.0, 0.24, 0.24), COL_CRIMSON, 4, 1, 1, 1, 14, 8)
@@ -986,7 +1002,9 @@ func _update_nav_button_styles() -> void:
 				btn.add_theme_color_override("font_hover_color", Color("#ffdcdc"))
 				btn.add_theme_color_override("font_focus_color", Color("#ffdcdc"))
 			else:
-				var sb_idle := _make_flat_box(Color(0.06, 0.08, 0.07, 0.65), Color(0.80, 0.0, 0.24, 0.72), 1, 1, 1, 1, 14, 8)
+				var sb_idle := _make_flat_box(
+					Color(0.06, 0.08, 0.07, 0.65), Color(0.80, 0.0, 0.24, 0.72), 1, 1, 1, 1, 14, 8
+				)
 				var sb_hov := _make_flat_box(Color(0.80, 0.0, 0.24, 0.18), COL_CRIMSON, 2, 1, 1, 1, 14, 8)
 				btn.add_theme_stylebox_override("normal", sb_idle)
 				btn.add_theme_stylebox_override("hover", sb_hov)
@@ -1063,9 +1081,10 @@ func _refresh_all_views() -> void:
 		if _is_training:
 			_resume_summary_lbl.text = "%s vs %s (Dummy)\nArena: %s" % [p1_name, p2_name, _arena_name]
 		else:
-			_resume_summary_lbl.text = "%s (%d)  vs  %s (%d)\nRound %d · Arena: %s" % [
-				p1_name, _p1_rounds, p2_name, _p2_rounds, _round_num, _arena_name
-			]
+			_resume_summary_lbl.text = (
+				"%s (%d)  vs  %s (%d)\nRound %d · Arena: %s"
+				% [p1_name, _p1_rounds, p2_name, _p2_rounds, _round_num, _arena_name]
+			)
 
 	_refresh_movelist_rows()
 	_sync_settings_toggles()
@@ -1137,7 +1156,9 @@ func _refresh_movelist_rows() -> void:
 	if _movelist_count_lbl:
 		_movelist_count_lbl.text = "%d TECNICHE" % row_count
 	if _movelist_footer_lbl:
-		_movelist_footer_lbl.text = InputPromptManager.format_tokens("PRESA {GRAB}  ·  PARATA {BLOCK}  ·  DASH {DASH}  ·  SOSTITUZIONE {SUBSTITUTION}")
+		_movelist_footer_lbl.text = InputPromptManager.format_tokens(
+			"PRESA {GRAB}  ·  PARATA {BLOCK}  ·  DASH {DASH}  ·  SOSTITUZIONE {SUBSTITUTION}"
+		)
 
 
 func _make_move_row(move_name: String, input_str: String, badges: Array[Dictionary]) -> PanelContainer:
@@ -1220,17 +1241,29 @@ func _sync_settings_toggles() -> void:
 func _refresh_settings_controls_text() -> void:
 	if _settings_controls_lbl == null:
 		return
-	var raw: String = "Dispositivo: %s\n{MOVE} Muovi  ·  {LIGHT} Leggero  ·  {HEAVY} Pesante  ·  {SPECIAL} Speciale  ·  {GRAB} Presa  ·  {BLOCK} Parata  ·  {DASH} Dash" % InputPromptManager.get_device_label()
+	var raw: String = (
+		(
+			"Dispositivo: %s\n{MOVE} Muovi  ·  {LIGHT} Leggero  ·  {HEAVY} Pesante  ·  "
+			+ "{SPECIAL} Speciale  ·  {GRAB} Presa  ·  {BLOCK} Parata  ·  {DASH} Dash"
+		)
+		% InputPromptManager.get_device_label()
+	)
 	_settings_controls_lbl.text = InputPromptManager.format_tokens(raw)
 
 
 func _refresh_restart_and_exit_copy() -> void:
 	if _restart_desc_lbl and _restart_confirm_btn:
 		if _is_training:
-			_restart_desc_lbl.text = "Stanza dell'Allenamento: ripristina immediatamente le posizioni dei fighter, HP, barre SP/JP e stato del dummy."
+			_restart_desc_lbl.text = (
+				"Stanza dell'Allenamento: ripristina immediatamente le posizioni dei fighter, "
+				+ "HP, barre SP/JP e stato del dummy."
+			)
 			_restart_confirm_btn.text = "↺  RESET ALLENAMENTO"
 		elif _match_mode == "tournament_bracket":
-			_restart_desc_lbl.text = "Torneo Shadow Slug: riavviare questo incontro azzererà i round del match di tabellone corrente e ripartirà dal Round 1. Confermi?"
+			_restart_desc_lbl.text = (
+				"Torneo Shadow Slug: riavviare questo incontro azzererà i round del match "
+				+ "di tabellone corrente e ripartirà dal Round 1. Confermi?"
+			)
 			_restart_confirm_btn.text = "↺  CONFERMA RIAVVIO TORNEO"
 		else:
 			_restart_desc_lbl.text = "Scontro 1v1: riavvia istantaneamente la partita dal Round 1 con punteggio 0 - 0."
@@ -1240,9 +1273,15 @@ func _refresh_restart_and_exit_copy() -> void:
 		if _is_training:
 			_exit_warn_lbl.text = "Stai per uscire dalla Stanza dell'Allenamento e tornare al terminale / hub. Vuoi continuare?"
 		elif _match_mode == "tournament_bracket":
-			_exit_warn_lbl.text = "ATTENZIONE: uscire ora interromperà il match di torneo in corso (forfait del round attivo) e tornerai al terminale. Confermi l'uscita?"
+			_exit_warn_lbl.text = (
+				"ATTENZIONE: uscire ora interromperà il match di torneo in corso "
+				+ "(forfait del round attivo) e tornerai al terminale. Confermi l'uscita?"
+			)
 		else:
-			_exit_warn_lbl.text = "ATTENZIONE: uscire ora terminerà lo scontro in corso senza registrare il risultato. Confermi l'uscita?"
+			_exit_warn_lbl.text = (
+				"ATTENZIONE: uscire ora terminerà lo scontro in corso senza registrare il risultato. "
+				+ "Confermi l'uscita?"
+			)
 
 
 func _on_restart_confirmed() -> void:
@@ -1303,14 +1342,7 @@ func _get_fighter_display_name(actor: FighterActor, fallback: String) -> String:
 
 
 func _make_flat_box(
-	bg: Color,
-	border: Color,
-	bw_left: int,
-	bw_right: int,
-	bw_top: int,
-	bw_bottom: int,
-	pad_x: int,
-	pad_y: int
+	bg: Color, border: Color, bw_left: int, bw_right: int, bw_top: int, bw_bottom: int, pad_x: int, pad_y: int
 ) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg

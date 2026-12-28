@@ -242,7 +242,9 @@ def check_baseline_invariants(errors: list[str]) -> None:
     # 1. nastysean.tres move_name baseline compatibility (verify_project.gd:L1016)
     ns = (ROOT / "resources/fighters/nastysean.tres").read_text(encoding="utf-8")
     if 'move_name = "Sequenza del Cortile"' not in ns:
-        errors.append("resources/fighters/nastysean.tres lost move_name 'Sequenza del Cortile' required by verify_project.gd")
+        errors.append(
+            "resources/fighters/nastysean.tres lost move_name 'Sequenza del Cortile' required by verify_project.gd"
+        )
     moves_count = len(re.findall(r'^move_id\s*=\s*"m\d+_', ns, re.M))
     if moves_count != 15:
         errors.append(f"resources/fighters/nastysean.tres expected 15 moves, found {moves_count}")

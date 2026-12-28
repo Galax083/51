@@ -61,17 +61,16 @@ func _build_ui() -> void:
 	_root.name = "CaptionRoot"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiThemeFactory.apply_shared_theme(_root)
 	add_child(_root)
 
-	var anchor_box := MarginContainer.new()
+	var anchor_box := UiThemeFactory.make_margin(64, 0, 64, 0)
 	anchor_box.name = "CaptionAnchorMargin"
 	anchor_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	anchor_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	anchor_box.offset_top = -240.0
 	anchor_box.offset_bottom = -78.0
 	anchor_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	anchor_box.add_theme_constant_override("margin_left", 64)
-	anchor_box.add_theme_constant_override("margin_right", 64)
 	_root.add_child(anchor_box)
 
 	var center := CenterContainer.new()
@@ -81,15 +80,16 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	anchor_box.add_child(center)
 
-	_stack = VBoxContainer.new()
+	_stack = UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	_stack.name = "CaptionStack"
 	_stack.alignment = BoxContainer.ALIGNMENT_END
-	_stack.add_theme_constant_override("separation", 6)
 	_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(_stack)
 
 
-func _on_audio_caption_emitted(cue_id: String, text: String, category: String, world_pos: Variant, duration: float) -> void:
+func _on_audio_caption_emitted(
+	cue_id: String, text: String, category: String, world_pos: Variant, duration: float
+) -> void:
 	push_caption(cue_id, text, category, world_pos, duration)
 
 
@@ -188,7 +188,13 @@ func _format_direction_prefix(world_pos: Variant) -> String:
 	return "● "
 
 
-func push_caption(cue_id: String, text: String, category: String = "voice", world_pos: Variant = null, duration: float = DEFAULT_DURATION) -> bool:
+func push_caption(
+	cue_id: String,
+	text: String,
+	category: String = "voice",
+	world_pos: Variant = null,
+	duration: float = DEFAULT_DURATION
+) -> bool:
 	var clean_text: String = text.strip_edges()
 	if clean_text.is_empty():
 		return false
@@ -211,12 +217,17 @@ func push_caption(cue_id: String, text: String, category: String = "voice", worl
 			if lbl != null and is_instance_valid(lbl):
 				lbl.text = display_text
 			_style_entry(entry)
-			caption_displayed.emit({
-				"cue_id": cue_id,
-				"text": display_text,
-				"category": category,
-				"duration": eff_dur,
-			})
+			(
+				caption_displayed
+				. emit(
+					{
+						"cue_id": cue_id,
+						"text": display_text,
+						"category": category,
+						"duration": eff_dur,
+					}
+				)
+			)
 			return true
 
 	while _entries.size() >= MAX_VISIBLE_CAPTIONS:
@@ -227,12 +238,8 @@ func push_caption(cue_id: String, text: String, category: String = "voice", worl
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.custom_minimum_size = Vector2(260, 0)
 
-	var margin := MarginContainer.new()
+	var margin := UiThemeFactory.make_margin(14, 6, 14, 6)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_bottom", 6)
 	card.add_child(margin)
 
 	var lbl := Label.new()
@@ -259,12 +266,17 @@ func push_caption(cue_id: String, text: String, category: String = "voice", worl
 	_style_entry(entry)
 	_entries.append(entry)
 	set_process(true)
-	caption_displayed.emit({
-		"cue_id": cue_id,
-		"text": display_text,
-		"category": category,
-		"duration": eff_dur,
-	})
+	(
+		caption_displayed
+		. emit(
+			{
+				"cue_id": cue_id,
+				"text": display_text,
+				"category": category,
+				"duration": eff_dur,
+			}
+		)
+	)
 	return true
 
 
@@ -277,24 +289,24 @@ func _style_entry(entry: Dictionary) -> void:
 
 	if card != null and is_instance_valid(card):
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = UiThemeFactory.COL_HC_BG if hc else Color(0.02, 0.03, 0.048, 0.92)
+		sb.bg_color = (
+			UiThemeFactory.COL_HC_BG
+			if hc
+			else Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92)
+		)
 		sb.border_color = accent
 		sb.border_width_left = 4
 		sb.border_width_right = 2 if hc else 1
 		sb.border_width_top = 2 if hc else 1
 		sb.border_width_bottom = 2 if hc else 1
-		sb.corner_radius_top_left = 4
-		sb.corner_radius_top_right = 4
-		sb.corner_radius_bottom_left = 4
-		sb.corner_radius_bottom_right = 4
-		card.add_theme_stylebox_override("panel", sb)
+		sb.set_corner_radius_all(4)
+		UiThemeFactory.apply_panel_style(card, sb)
 
 	if lbl != null and is_instance_valid(lbl):
 		var font_px: int = _get_caption_font_size()
-		lbl.add_theme_font_size_override("font_size", font_px)
-		lbl.add_theme_color_override("font_color", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
-		lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
-		lbl.add_theme_constant_override("outline_size", 2)
+		UiThemeFactory.style_outlined_label(
+			lbl, font_px, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, 2, 1.0
+		)
 
 
 func _remove_entry_at(idx: int) -> void:
@@ -319,12 +331,17 @@ func clear_captions() -> void:
 func get_active_captions() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in _entries:
-		out.append({
-			"cue_id": str(entry.get("cue_id", "")),
-			"category": str(entry.get("category", "")),
-			"text": str(entry.get("text", "")),
-			"remaining": float(entry.get("remaining", 0.0)),
-		})
+		(
+			out
+			. append(
+				{
+					"cue_id": str(entry.get("cue_id", "")),
+					"category": str(entry.get("category", "")),
+					"text": str(entry.get("text", "")),
+					"remaining": float(entry.get("remaining", 0.0)),
+				}
+			)
+		)
 	return out
 
 

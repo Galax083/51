@@ -77,6 +77,7 @@ func _build_ui() -> void:
 	_root.name = "RecoveryRoot"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	UiThemeFactory.apply_shared_theme(_root)
 	add_child(_root)
 
 	_backdrop = ColorRect.new()
@@ -92,50 +93,41 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(center)
 
-	_card = PanelContainer.new()
+	_card = UiThemeFactory.make_panel("glass", UiThemeFactory.COL_WARN)
 	_card.name = "RecoveryCard"
 	_card.custom_minimum_size = Vector2(540, 0)
-	_card.theme_type_variation = &"WarnPanel"
 	center.add_child(_card)
 	UiThemeFactory.attach_glass_blur_backdrop(_card)
 	UiThemeFactory.add_corner_brackets(_card, UiThemeFactory.COL_WARN)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	var margin := UiThemeFactory.make_margin(18, 16, 18, 16)
 	_card.add_child(margin)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	var vbox := UiThemeFactory.make_vbox(12)
 	margin.add_child(vbox)
 
-	_pill_container = HBoxContainer.new()
+	_pill_container = UiThemeFactory.make_hbox(8)
 	vbox.add_child(_pill_container)
 
 	_title_lbl = Label.new()
 	_title_lbl.name = "RecoveryTitleLabel"
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_lbl.theme_type_variation = &"TitleLabel"
+	UiThemeFactory.style_outlined_label(_title_lbl, 20, UiThemeFactory.COL_WARN, 4)
 	vbox.add_child(_title_lbl)
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
-	_message_lbl = Label.new()
+	_message_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
 	_message_lbl.name = "RecoveryMessageLabel"
-	_message_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_message_lbl)
 
-	_feedback_lbl = Label.new()
+	_feedback_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER)
 	_feedback_lbl.name = "RecoveryFeedbackLabel"
-	_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_feedback_lbl.theme_type_variation = &"DangerLabel"
 	_feedback_lbl.visible = false
 	vbox.add_child(_feedback_lbl)
 
-	var actions := HBoxContainer.new()
+	var actions := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
 	actions.name = "RecoveryActionsRow"
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	vbox.add_child(actions)
@@ -151,7 +143,6 @@ func _build_ui() -> void:
 	_retry_btn.name = "RecoveryRetryBtn"
 	_retry_btn.custom_minimum_size = Vector2(150, 38)
 	_retry_btn.text = "RIPROVA"
-	_retry_btn.theme_type_variation = &"PrimaryButton"
 	_retry_btn.pressed.connect(_on_retry_pressed)
 	actions.add_child(_retry_btn)
 
@@ -199,10 +190,7 @@ func _present_recovery(
 	}
 
 	if _card != null:
-		_card.add_theme_stylebox_override(
-			"panel",
-			UiThemeFactory.make_dark_glass_panel_style(accent_color)
-		)
+		UiThemeFactory.style_panel(_card, "glass", accent_color)
 	_set_status_pill(pill_text, accent_color)
 	if _title_lbl != null:
 		_title_lbl.text = safe_title
@@ -262,12 +250,17 @@ func get_current_message_text() -> String:
 func _on_save_load_failed(reason: String, details: Dictionary) -> void:
 	var ctx: Dictionary = details.duplicate(true)
 	ctx["reason"] = reason
+	var load_body: String = (
+		"I file del profilo risultano danneggiati e non possono essere caricati. "
+		+ "Per sicurezza sono stati spostati in una cartella di quarantena senza essere eliminati.\n\n"
+		+ "Puoi riprovare il caricamento oppure creare un nuovo profilo mantenendo intatti i file in quarantena."
+	)
 	_present_recovery(
 		"save_load",
 		"RIPRISTINO SALVATAGGIO",
 		UiThemeFactory.COL_DANGER,
 		"Salvataggio danneggiato rilevato",
-		"I file del profilo risultano danneggiati e non possono essere caricati. Per sicurezza sono stati spostati in una cartella di quarantena senza essere eliminati.\n\nPuoi riprovare il caricamento oppure creare un nuovo profilo mantenendo intatti i file in quarantena.",
+		load_body,
 		"RIPROVA",
 		"CREA NUOVO PROFILO",
 		ctx
@@ -279,22 +272,24 @@ func _on_save_write_failed(scope: String, reason: String, details: Dictionary) -
 	ctx["scope"] = scope
 	ctx["reason"] = reason
 	var title_txt: String = "Impossibile salvare i progressi"
-	var body_txt: String = "Non è stato possibile salvare i progressi correnti sul disco. Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+	var body_txt: String = (
+		"Non è stato possibile salvare i progressi correnti sul disco. "
+		+ "Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+	)
 	if scope == "profile":
 		title_txt = "Impossibile salvare il profilo"
-		body_txt = "Non è stato possibile salvare il nuovo profilo sul disco. Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+		body_txt = (
+			"Non è stato possibile salvare il nuovo profilo sul disco. "
+			+ "Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+		)
 	elif scope == "settings":
 		title_txt = "Impossibile salvare le impostazioni"
-		body_txt = "Le modifiche alle impostazioni sono attive in questa sessione, ma non è stato possibile salvarle sul disco. Verifica i permessi della cartella e riprova."
+		body_txt = (
+			"Le modifiche alle impostazioni sono attive in questa sessione, "
+			+ "ma non è stato possibile salvarle sul disco. Verifica i permessi della cartella e riprova."
+		)
 	_present_recovery(
-		"save_write",
-		"AVVISO SALVATAGGIO",
-		UiThemeFactory.COL_WARN,
-		title_txt,
-		body_txt,
-		"RIPROVA",
-		"CHIUDI",
-		ctx
+		"save_write", "AVVISO SALVATAGGIO", UiThemeFactory.COL_WARN, title_txt, body_txt, "RIPROVA", "CHIUDI", ctx
 	)
 
 
@@ -302,12 +297,21 @@ func _on_scene_load_failed(scene_path: String, reason: String, details: Dictiona
 	var ctx: Dictionary = details.duplicate(true)
 	ctx["scene_path"] = scene_path
 	ctx["reason"] = reason
-	var is_hub_target: bool = (scene_path == HUB_SCENE_PATH)
-	var body_txt: String = "Non è stato possibile caricare l'area richiesta. Puoi riprovare il caricamento oppure tornare all'Hub del Bunker."
+	var is_hub_target: bool = scene_path == HUB_SCENE_PATH
+	var body_txt: String = (
+		"Non è stato possibile caricare l'area richiesta. "
+		+ "Puoi riprovare il caricamento oppure tornare all'Hub del Bunker."
+	)
 	if is_hub_target:
-		body_txt = "Non è stato possibile caricare l'Hub del Bunker. Puoi riprovare il caricamento oppure chiudere questo avviso."
+		body_txt = (
+			"Non è stato possibile caricare l'Hub del Bunker. "
+			+ "Puoi riprovare il caricamento oppure chiudere questo avviso."
+		)
 	elif reason == "busy":
-		body_txt = "Un altro trasferimento di scena è già in corso. Attendi un istante e riprova oppure torna all'Hub del Bunker."
+		body_txt = (
+			"Un altro trasferimento di scena è già in corso. "
+			+ "Attendi un istante e riprova oppure torna all'Hub del Bunker."
+		)
 	_present_recovery(
 		"scene_load",
 		"RIPRISTINO SCENA",

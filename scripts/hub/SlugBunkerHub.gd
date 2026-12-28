@@ -144,6 +144,7 @@ var _active_interactable: HubInteractable = null
 # UI Dark Glass
 var _hud_layer: CanvasLayer = null
 var _hud_root: Control = null
+var _ui_theme: Theme = null
 var _interact_banner: PanelContainer = null
 var _interact_sector_lbl: Label = null
 var _interact_title_lbl: Label = null
@@ -207,7 +208,9 @@ var _mat_accent_light: StandardMaterial3D = null
 var _mat_floor_dark: StandardMaterial3D = null
 var _mat_floor_light: StandardMaterial3D = null
 
+
 func _ready() -> void:
+	_ui_theme = UiThemeFactory.get_shared_theme()
 	_init_shared_materials()
 	_setup_environment_and_lights()
 	_build_hub_platform()
@@ -237,7 +240,10 @@ func _ready() -> void:
 			GameState.hub_fighter_changed.connect(_on_hub_fighter_changed)
 		if not GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.connect(_on_profile_switched)
-		if GameState.has_signal("save_recovery_resolved") and not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved):
+		if (
+			GameState.has_signal("save_recovery_resolved")
+			and not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
+		):
 			GameState.save_recovery_resolved.connect(_on_save_recovery_resolved)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
@@ -268,7 +274,11 @@ func _ready() -> void:
 			_open_save_recovery_modal(recovery_notice)
 		elif recovery_status == "recovered_bak":
 			GameState.consume_auto_login_banner()
-			var bak_msg: String = str(recovery_notice.get("message", "AVVISO INTEGRITÀ: profilo ripristinato automaticamente dal backup (.bak)."))
+			var bak_msg: String = str(
+				recovery_notice.get(
+					"message", "AVVISO INTEGRITÀ: profilo ripristinato automaticamente dal backup (.bak)."
+				)
+			)
 			show_toast(bak_msg, 5.0)
 		elif not GameState.profile_registered and not GameState.is_guest_session:
 			GameState.start_guest_session()
@@ -282,11 +292,16 @@ func _ready() -> void:
 			if not welcome_msg.is_empty():
 				show_toast(welcome_msg, 3.6)
 
-	if not _id_me_open and not _save_recovery_open and not (has_node("/root/GameState") and GameState.save_recovery_pending):
+	if (
+		not _id_me_open
+		and not _save_recovery_open
+		and not (has_node("/root/GameState") and GameState.save_recovery_pending)
+	):
 		if has_node("/root/HubSceneRouter"):
 			var pending_ov: String = str(get_node("/root/HubSceneRouter").call("consume_pending_hub_overlay"))
 			if not pending_ov.is_empty():
 				_open_pending_hub_overlay(pending_ov)
+
 
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
@@ -296,9 +311,15 @@ func _exit_tree() -> void:
 			GameState.hub_fighter_changed.disconnect(_on_hub_fighter_changed)
 		if GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.disconnect(_on_profile_switched)
-		if GameState.has_signal("save_recovery_resolved") and GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved):
+		if (
+			GameState.has_signal("save_recovery_resolved")
+			and GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
+		):
 			GameState.save_recovery_resolved.disconnect(_on_save_recovery_resolved)
-	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+	if (
+		has_node("/root/InputPromptManager")
+		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
 		var eb: Node = get_node("/root/EventBus")
@@ -326,6 +347,7 @@ func _exit_tree() -> void:
 		_bunker_file_view.queue_free()
 	_bunker_file_view = null
 	_bunker_file_layer = null
+
 
 func _init_shared_materials() -> void:
 	_mat_concrete = MaterialLibrary.get_material("concrete")
@@ -377,17 +399,23 @@ func _init_shared_materials() -> void:
 	_mat_accent_light.emission = Color("#34d97b")
 	_mat_accent_light.emission_energy_multiplier = 2.0
 
+
 func _setup_environment_and_lights() -> void:
-	_env = RenderPipeline2026.create_environment({
-		"use_sky": true,
-		"sky_top": Color("#040914"),
-		"sky_horizon": Color("#182c32"),
-		"ambient_energy": 0.52,
-		"fog_color": Color("#16282a"),
-		"fog_density": 0.011,
-		"gi_mode": "sdfgi",
-		"tonemap": "agx",
-	})
+	_env = (
+		RenderPipeline2026
+		. create_environment(
+			{
+				"use_sky": true,
+				"sky_top": Color("#040914"),
+				"sky_horizon": Color("#182c32"),
+				"ambient_energy": 0.52,
+				"fog_color": Color("#16282a"),
+				"fog_density": 0.011,
+				"gi_mode": "sdfgi",
+				"tonemap": "agx",
+			}
+		)
+	)
 	_env_node = get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if _env_node == null:
 		_env_node = WorldEnvironment.new()
@@ -434,6 +462,7 @@ func _setup_environment_and_lights() -> void:
 		rl.omni_range = 16.0
 		rl.shadow_enabled = false
 		lights_root.add_child(rl)
+
 
 func _build_hub_platform() -> void:
 	var geo := Node3D.new()
@@ -559,6 +588,7 @@ func _build_hub_platform() -> void:
 	crate_prop.rotation.y = 0.48
 	props_root.add_child(crate_prop)
 
+
 func _build_perimeter_barriers_and_balustrades() -> void:
 	var barriers := StaticBody3D.new()
 	barriers.name = "PerimeterBarriers"
@@ -607,6 +637,7 @@ func _build_perimeter_barriers_and_balustrades() -> void:
 			post.material_override = _mat_iron if _mat_iron != null else _mat_concrete
 			barriers.add_child(post)
 
+
 func _build_red_room_curtains() -> void:
 	var curtains := Node3D.new()
 	curtains.name = "RedRoomCurtains"
@@ -624,6 +655,7 @@ func _build_red_room_curtains() -> void:
 		panel.rotation.y = -ang
 		panel.material_override = _mat_velvet
 		curtains.add_child(panel)
+
 
 func _build_exterior_world() -> void:
 	var ext := Node3D.new()
@@ -675,6 +707,7 @@ func _build_exterior_world() -> void:
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	_slaughter_house.add_child(sign_lbl)
 
+
 func _build_snow_particles() -> void:
 	_snow_particles = GPUParticles3D.new()
 	_snow_particles.name = "PostNuclearSnow"
@@ -711,6 +744,7 @@ func _build_snow_particles() -> void:
 	_snow_particles.draw_pass_1 = flake
 	add_child(_snow_particles)
 
+
 func _build_sector_portals() -> void:
 	var root_int := get_node_or_null("Interactables") as Node3D
 	if root_int == null:
@@ -734,7 +768,9 @@ func _build_sector_portals() -> void:
 		# Diegetic Slug Bunker Terminal signage
 		var sign_lbl := Label3D.new()
 		sign_lbl.name = "Sign_" + str(def["id"])
-		sign_lbl.text = ("%s\n[SIGILLATO]" % str(def["title"])) if sealed else ("%s\n%s" % [str(def["sector"]), str(def["title"])])
+		sign_lbl.text = (
+			("%s\n[SIGILLATO]" % str(def["title"])) if sealed else ("%s\n%s" % [str(def["sector"]), str(def["title"])])
+		)
 		sign_lbl.position = Vector3(0.0, 4.15 if kind == "arch" else 3.05, 0.35)
 		sign_lbl.font_size = 26 if kind == "arch" else 20
 		sign_lbl.outline_size = 8
@@ -770,6 +806,7 @@ func _build_sector_portals() -> void:
 
 		# Greybox + base dressing per typology (passes inter for sealed visuals)
 		_dress_station_structure(station, kind, sealed, accent, inter)
+
 
 func _build_diegetic_cctv_monitor() -> void:
 	if not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
@@ -809,7 +846,10 @@ func _build_diegetic_cctv_monitor() -> void:
 
 	_register_monitor_pause_interactable(monitor, Vector3(5.35, 0.0, -13.6))
 
-func _register_monitor_pause_interactable(monitor: DiegeticVideoMonitor, control_pos: Vector3) -> HubInteractable:
+
+func _register_monitor_pause_interactable(
+	monitor: DiegeticVideoMonitor, control_pos: Vector3
+) -> HubInteractable:
 	var root_int := get_node_or_null("Interactables") as Node3D
 	var parent_node: Node3D = root_int if root_int != null else self
 	var mon_key: String = "monitor_pause_" + str(monitor.name).to_lower()
@@ -852,10 +892,14 @@ func _register_monitor_pause_interactable(monitor: DiegeticVideoMonitor, control
 		_player.exclude_camera_object(inter.get_rid())
 	return inter
 
+
 func _get_monitor_pause_subtitle(is_paused: bool) -> String:
 	return "Riprendi feed video" if is_paused else "Metti in pausa feed video"
 
-func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accent: Color, inter: HubInteractable = null) -> void:
+
+func _dress_station_structure(
+	station: Node3D, kind: String, sealed: bool, accent: Color, inter: HubInteractable = null
+) -> void:
 	var frame_mat: StandardMaterial3D = _mat_iron if _mat_iron != null else _mat_concrete
 	var trim_mat := StandardMaterial3D.new()
 	trim_mat.albedo_color = accent
@@ -981,6 +1025,7 @@ func _dress_station_structure(station: Node3D, kind: String, sealed: bool, accen
 		if inter != null:
 			inter.set_sealed_visuals(visual_root, warn_light, crt_mat)
 
+
 func _make_crt_static_material() -> StandardMaterial3D:
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 	for y: int in range(32):
@@ -995,6 +1040,7 @@ func _make_crt_static_material() -> StandardMaterial3D:
 	mat.emission_energy_multiplier = 0.85
 	mat.uv1_scale = Vector3(3.0, 3.0, 1.0)
 	return mat
+
 
 func _attach_sealed_dressing(parent: Node3D, bounds: Vector3) -> OmniLight3D:
 	var chain_mat := StandardMaterial3D.new()
@@ -1054,6 +1100,7 @@ func _attach_sealed_dressing(parent: Node3D, bounds: Vector3) -> OmniLight3D:
 	parent.add_child(warn_light)
 	return warn_light
 
+
 func _setup_player() -> void:
 	_player = get_node_or_null("Player") as HubPlayerController
 	if _player == null:
@@ -1081,6 +1128,7 @@ func _setup_player() -> void:
 			_player.exclude_camera_object(mon_inter.get_rid())
 	ensure_camera_active()
 
+
 func _build_hud() -> void:
 	_hud_layer = get_node_or_null("HubHud") as CanvasLayer
 	if _hud_layer == null:
@@ -1090,40 +1138,47 @@ func _build_hud() -> void:
 
 	var root_ui := Control.new()
 	root_ui.name = "HubHudRoot"
+	root_ui.theme = _ui_theme
 	root_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_layer.add_child(root_ui)
 	_hud_root = root_ui
 
 	# Top-left compact badge
-	var top_bar := PanelContainer.new()
-	top_bar.theme_type_variation = &"DarkGlassPanel"
+	var top_bar := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT)
+	)
 	top_bar.position = Vector2(20, 18)
-	var tb_lbl := Label.new()
+	var tb_lbl := UiThemeFactory.make_label(
+		"SLUG BUNKER VOID HUB // %s" % _get_build_version().to_upper(),
+		"label",
+		UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	tb_lbl.name = "HubVersionBadge"
-	tb_lbl.text = "SLUG BUNKER VOID HUB // %s" % _get_build_version().to_upper()
-	tb_lbl.theme_type_variation = &"AccentLabel"
-	UiThemeFactory.apply_label(tb_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	top_bar.add_child(tb_lbl)
 	root_ui.add_child(top_bar)
 
 	# Bottom-left key hint strip
-	var hint_panel := PanelContainer.new()
-	hint_panel.theme_type_variation = &"DarkGlassPanel"
+	var hint_panel := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_MUTED)
+	)
 	hint_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint_panel.offset_left = 20
 	hint_panel.offset_bottom = -18
 	hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hint_bar_lbl = Label.new()
-	_hint_bar_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_hint_bar_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_hint_bar_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
 	hint_panel.add_child(_hint_bar_lbl)
 	root_ui.add_child(hint_panel)
 
 	# Contextual interaction banner (Dark Glass Industrial)
-	_interact_banner = PanelContainer.new()
+	_interact_banner = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT)
+	)
 	_interact_banner.name = "InteractBanner"
-	_interact_banner.theme_type_variation = &"DarkGlassPanel"
 	_interact_banner.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_interact_banner.offset_left = -220
 	_interact_banner.offset_right = 220
@@ -1132,20 +1187,16 @@ func _build_hud() -> void:
 	_interact_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_interact_banner.custom_minimum_size = Vector2(440, 0)
 	_interact_banner.visible = false
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 3)
-	_interact_sector_lbl = Label.new()
-	_interact_sector_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_interact_sector_lbl.theme_type_variation = &"AccentLabel"
-	UiThemeFactory.apply_caption(_interact_sector_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_interact_title_lbl = Label.new()
-	_interact_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_interact_title_lbl.theme_type_variation = &"HeadingLabel"
-	UiThemeFactory.apply_heading(_interact_title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_interact_prompt_lbl = Label.new()
-	_interact_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_interact_prompt_lbl.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_label(_interact_prompt_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var vb := UiThemeFactory.make_vbox(3)
+	_interact_sector_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	_interact_title_lbl = UiThemeFactory.make_label(
+		"", "heading", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	_interact_prompt_lbl = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
 	vb.add_child(_interact_sector_lbl)
 	vb.add_child(_interact_title_lbl)
 	vb.add_child(_interact_prompt_lbl)
@@ -1153,9 +1204,8 @@ func _build_hud() -> void:
 	root_ui.add_child(_interact_banner)
 
 	# Toast feedback
-	_toast_panel = PanelContainer.new()
+	_toast_panel = UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN))
 	_toast_panel.name = "HubToast"
-	_toast_panel.theme_type_variation = &"WarnPanel"
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast_panel.offset_left = -220
 	_toast_panel.offset_right = 220
@@ -1164,14 +1214,15 @@ func _build_hud() -> void:
 	_toast_panel.grow_vertical = Control.GROW_DIRECTION_END
 	_toast_panel.custom_minimum_size = Vector2(440, 0)
 	_toast_panel.visible = false
-	_toast_lbl = Label.new()
+	_toast_lbl = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_toast_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_panel.add_child(_toast_lbl)
 	root_ui.add_child(_toast_panel)
 
 	_refresh_input_prompts()
+
 
 func _make_multi_menu_button(
 	btn_name: String,
@@ -1188,11 +1239,31 @@ func _make_multi_menu_button(
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, min_height)
 	btn.text = ("%s\n%s" % [title_text, subtitle_text]) if not subtitle_text.is_empty() else title_text
+	var focus_sb := (
+		UiThemeFactory.make_focus_style(accent, Color(0.07, 0.20, 0.14, 0.96), 2, 10).duplicate() as StyleBoxFlat
+	)
+	focus_sb.border_width_left = 4
 	if is_primary:
-		btn.theme_type_variation = &"PrimaryButton"
-	elif accent == UiThemeFactory.COL_DANGER:
-		btn.theme_type_variation = &"DangerButton"
+		var normal_sb := (
+			UiThemeFactory.make_button_style(accent, Color(0.06, 0.20, 0.12, 0.92), 2).duplicate() as StyleBoxFlat
+		)
+		normal_sb.border_width_left = 4
+		var hover_sb := (
+			UiThemeFactory.make_button_style(accent.lightened(0.15), Color(0.08, 0.26, 0.16, 0.96), 2).duplicate()
+			as StyleBoxFlat
+		)
+		hover_sb.border_width_left = 4
+		UiThemeFactory.apply_button_states(btn, normal_sb, hover_sb, focus_sb)
+		UiThemeFactory.set_text_color(btn, accent.lightened(0.22))
+	else:
+		var normal_sb := UiThemeFactory.make_button_style(
+			Color(0.28, 0.36, 0.42, 0.55), Color(0.055, 0.072, 0.098, 0.90), 1
+		)
+		var hover_sb := UiThemeFactory.make_button_style(accent, Color(0.08, 0.12, 0.16, 0.95), 2)
+		UiThemeFactory.apply_button_states(btn, normal_sb, hover_sb, focus_sb)
+		UiThemeFactory.set_text_color(btn, UiThemeFactory.COL_TEXT)
 	return btn
+
 
 func _refresh_quick_menu_status_badge() -> void:
 	if _quick_status_badge_lbl == null or not is_instance_valid(_quick_status_badge_lbl):
@@ -1202,6 +1273,7 @@ func _refresh_quick_menu_status_badge() -> void:
 	else:
 		_quick_status_badge_lbl.text = "• OSPITE // ACCESSO RAPIDO"
 
+
 func _set_quick_teleport_expanded(expanded: bool) -> void:
 	_quick_teleport_expanded = expanded
 	if _quick_teleport_grid != null and is_instance_valid(_quick_teleport_grid):
@@ -1210,9 +1282,11 @@ func _set_quick_teleport_expanded(expanded: bool) -> void:
 		var arrow: String = "▴" if expanded else "▾"
 		_quick_teleport_toggle_btn.text = "Teletrasporto Varchi 3D (%d attivi)  %s" % [_quick_teleport_count, arrow]
 
+
 func _build_quick_menu() -> void:
 	_quick_menu = Control.new()
 	_quick_menu.name = "QuickMenuOverlay"
+	_quick_menu.theme = _ui_theme
 	_quick_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_quick_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	_quick_menu.visible = false
@@ -1229,28 +1303,21 @@ func _build_quick_menu() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quick_menu.add_child(center)
 
-	var card := PanelContainer.new()
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	card.name = "QuickMenuCard"
 	card.custom_minimum_size = Vector2(900, 0)
-	card.theme_type_variation = &"DarkGlassPanel"
 	center.add_child(card)
 	UiThemeFactory.attach_glass_blur_backdrop(card)
 	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_ACCENT)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	var margin := UiThemeFactory.make_margin(18, 12, 18, 12)
 	card.add_child(margin)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	var vb := UiThemeFactory.make_vbox(10)
 	margin.add_child(vb)
 
 	# Header
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 12)
+	var header_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(header_row)
 
 	var title := Label.new()
@@ -1274,29 +1341,23 @@ func _build_quick_menu() -> void:
 	_quick_close_btn.name = "QuickCloseBtn"
 	_quick_close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_quick_close_btn.text = "Chiudi [Tab / Esc]"
-	_quick_close_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-	)
+	_quick_close_btn.pressed.connect(func() -> void: toggle_quick_menu(false))
 	header_row.add_child(_quick_close_btn)
 
 	vb.add_child(HSeparator.new())
 
 	# Two-Column Body: COMBATTIMENTO | TERMINALI & SISTEMA
-	var cols := HBoxContainer.new()
+	var cols := UiThemeFactory.make_hbox(18)
 	cols.name = "MultiMenuColumns"
-	cols.add_theme_constant_override("separation", 18)
 	vb.add_child(cols)
 
 	# Left Column: COMBATTIMENTO
-	var left_col := VBoxContainer.new()
+	var left_col := UiThemeFactory.make_vbox(8)
 	left_col.name = "CombatColumn"
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(left_col)
 
-	var left_hdr := Label.new()
-	left_hdr.text = "COMBATTIMENTO"
-	left_hdr.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(left_hdr)
+	var left_hdr := UiThemeFactory.make_label("COMBATTIMENTO", "caption", UiThemeFactory.COL_MUTED)
 	left_col.add_child(left_hdr)
 
 	var versus_btn := _make_multi_menu_button(
@@ -1307,11 +1368,12 @@ func _build_quick_menu() -> void:
 		true,
 		66.0
 	)
-	versus_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		if has_node("/root/HubSceneRouter"):
-			get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
-		_open_title_overlay("roster")
+	versus_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
+			_open_title_overlay("roster")
 	)
 	left_col.add_child(versus_btn)
 	_quick_first_btn = versus_btn
@@ -1324,9 +1386,7 @@ func _build_quick_menu() -> void:
 		false,
 		66.0
 	)
-	training_btn.pressed.connect(func() -> void:
-		_launch_training_room_direct()
-	)
+	training_btn.pressed.connect(func() -> void: _launch_training_room_direct())
 	left_col.add_child(training_btn)
 
 	var tournament_btn := _make_multi_menu_button(
@@ -1337,85 +1397,67 @@ func _build_quick_menu() -> void:
 		false,
 		66.0
 	)
-	tournament_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		if has_node("/root/HubSceneRouter"):
-			get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
-		_open_title_overlay("bracket")
+	tournament_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
+			_open_title_overlay("bracket")
 	)
 	left_col.add_child(tournament_btn)
 
 	# Right Column: TERMINALI & SISTEMA
-	var right_col := VBoxContainer.new()
+	var right_col := UiThemeFactory.make_vbox(8)
 	right_col.name = "SystemColumn"
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right_col)
 
-	var right_hdr := Label.new()
-	right_hdr.text = "TERMINALI & SISTEMA"
-	right_hdr.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(right_hdr)
+	var right_hdr := UiThemeFactory.make_label("TERMINALI & SISTEMA", "caption", UiThemeFactory.COL_MUTED)
 	right_col.add_child(right_hdr)
 
 	var dossier_btn := _make_multi_menu_button(
-		"QuickDossierBtn",
-		"TOP SECRET BUNKER FILE",
-		"Schede fighter e database",
-		UiThemeFactory.COL_CYAN,
-		false,
-		52.0
+		"QuickDossierBtn", "TOP SECRET BUNKER FILE", "Schede fighter e database", UiThemeFactory.COL_CYAN, false, 52.0
 	)
-	dossier_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		if has_node("/root/HubSceneRouter"):
-			get_node("/root/HubSceneRouter").call("set_last_portal", "bunker_files")
-		_open_title_overlay("bunker_files")
+	dossier_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "bunker_files")
+			_open_title_overlay("bunker_files")
 	)
 	right_col.add_child(dossier_btn)
 
 	var idme_btn := _make_multi_menu_button(
-		"QuickIdMeBtn",
-		"ID|ME — PROFILO AGENTE",
-		"Registra account o dossier",
-		UiThemeFactory.COL_ACCENT,
-		false,
-		52.0
+		"QuickIdMeBtn", "ID|ME — PROFILO AGENTE", "Registra account o dossier", UiThemeFactory.COL_ACCENT, false, 52.0
 	)
-	idme_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		if has_node("/root/HubSceneRouter"):
-			get_node("/root/HubSceneRouter").call("set_last_portal", "id_me_terminal")
-		_open_id_me_from_hub()
+	idme_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "id_me_terminal")
+			_open_id_me_from_hub()
 	)
 	right_col.add_child(idme_btn)
 
 	var settings_btn := _make_multi_menu_button(
-		"QuickSettingsBtn",
-		"IMPOSTAZIONI",
-		"Video, Audio, Controlli",
-		UiThemeFactory.COL_ACCENT,
-		false,
-		52.0
+		"QuickSettingsBtn", "IMPOSTAZIONI", "Video, Audio, Controlli", UiThemeFactory.COL_ACCENT, false, 52.0
 	)
-	settings_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		if has_node("/root/HubSceneRouter"):
-			get_node("/root/HubSceneRouter").call("set_last_portal", "settings_console")
-		_open_title_overlay("settings")
+	settings_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "settings_console")
+			_open_title_overlay("settings")
 	)
 	right_col.add_child(settings_btn)
 
 	var exit_btn := _make_multi_menu_button(
-		"QuickExitGameBtn",
-		"DISCONNETTI / ESCI",
-		"",
-		UiThemeFactory.COL_DANGER,
-		false,
-		42.0
+		"QuickExitGameBtn", "DISCONNETTI / ESCI", "", UiThemeFactory.COL_DANGER, false, 42.0
 	)
-	exit_btn.pressed.connect(func() -> void:
-		toggle_quick_menu(false)
-		_open_exit_modal()
+	exit_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			_open_exit_modal()
 	)
 	right_col.add_child(exit_btn)
 
@@ -1431,14 +1473,13 @@ func _build_quick_menu() -> void:
 	_quick_teleport_toggle_btn.name = "QuickTeleportToggleBtn"
 	_quick_teleport_toggle_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_quick_teleport_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quick_teleport_toggle_btn.pressed.connect(func() -> void:
-		_set_quick_teleport_expanded(not _quick_teleport_expanded)
+	_quick_teleport_toggle_btn.pressed.connect(
+		func() -> void: _set_quick_teleport_expanded(not _quick_teleport_expanded)
 	)
 	vb.add_child(_quick_teleport_toggle_btn)
 
-	_quick_teleport_grid = GridContainer.new()
+	_quick_teleport_grid = UiThemeFactory.make_grid(2, 8, 6)
 	_quick_teleport_grid.name = "QuickTeleportGrid"
-	_quick_teleport_grid.columns = 2
 	_quick_teleport_grid.visible = false
 	vb.add_child(_quick_teleport_grid)
 
@@ -1452,33 +1493,27 @@ func _build_quick_menu() -> void:
 		btn.text = "%s — %s" % [inter.sector_label, inter.display_title]
 		var target_pos: Vector3 = inter.anchor_position
 		var target_yaw: float = inter.anchor_yaw
-		btn.pressed.connect(func() -> void:
-			teleport_to_poi(target_pos, target_yaw)
-		)
+		btn.pressed.connect(func() -> void: teleport_to_poi(target_pos, target_yaw))
 		_quick_teleport_grid.add_child(btn)
 
 	_set_quick_teleport_expanded(false)
 
 	# Footer Prompt Bar
 	vb.add_child(HSeparator.new())
-	var footer_row := HBoxContainer.new()
-	footer_row.add_theme_constant_override("separation", 12)
+	var footer_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(footer_row)
 
-	var prompt_lbl := Label.new()
-	prompt_lbl.text = "[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga"
+	var prompt_lbl := UiThemeFactory.make_label(
+		"[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga", "caption", UiThemeFactory.COL_MUTED
+	)
 	prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prompt_lbl.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(prompt_lbl)
 	footer_row.add_child(prompt_lbl)
 
-	var bunker_id_lbl := Label.new()
-	bunker_id_lbl.text = "BUNKER-01 // VOID HUB"
-	bunker_id_lbl.theme_type_variation = &"BadgeLabel"
-	UiThemeFactory.apply_caption(bunker_id_lbl)
+	var bunker_id_lbl := UiThemeFactory.make_label("BUNKER-01 // VOID HUB", "caption", UiThemeFactory.COL_ACCENT_DIM)
 	footer_row.add_child(bunker_id_lbl)
 
 	_refresh_quick_menu_status_badge()
+
 
 func _launch_training_room_direct() -> void:
 	toggle_quick_menu(false)
@@ -1513,9 +1548,11 @@ func _launch_training_room_direct() -> void:
 	elif get_tree() != null:
 		get_tree().change_scene_to_file(TOURNAMENT_MATCH_SCENE_PATH)
 
+
 func _build_sealed_popup() -> void:
 	_sealed_popup = Control.new()
 	_sealed_popup.name = "SealedPopupOverlay"
+	_sealed_popup.theme = _ui_theme
 	_sealed_popup.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sealed_popup.visible = false
 	_hud_layer.add_child(_sealed_popup)
@@ -1529,25 +1566,17 @@ func _build_sealed_popup() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sealed_popup.add_child(center)
 
-	var card := PanelContainer.new()
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
 	card.custom_minimum_size = Vector2(520, 0)
-	card.theme_type_variation = &"DangerPanel"
 	center.add_child(card)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	var vb := UiThemeFactory.make_vbox(10)
 	card.add_child(vb)
 
-	_sealed_popup_title = Label.new()
-	_sealed_popup_title.text = "ACCESSO NEGATO"
-	_sealed_popup_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sealed_popup_title.theme_type_variation = &"DangerLabel"
-	UiThemeFactory.apply_heading(_sealed_popup_title)
+	_sealed_popup_title = UiThemeFactory.make_label("ACCESSO NEGATO", "heading", UiThemeFactory.COL_DANGER)
 	vb.add_child(_sealed_popup_title)
 
-	_sealed_popup_msg = Label.new()
-	_sealed_popup_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_sealed_popup_msg)
+	_sealed_popup_msg = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
 	vb.add_child(_sealed_popup_msg)
 
 	_sealed_popup_close_btn = Button.new()
@@ -1556,9 +1585,11 @@ func _build_sealed_popup() -> void:
 	_sealed_popup_close_btn.pressed.connect(_close_sealed_popup)
 	vb.add_child(_sealed_popup_close_btn)
 
+
 func _build_exit_modal() -> void:
 	_exit_modal = Control.new()
 	_exit_modal.name = "ExitConfirmOverlay"
+	_exit_modal.theme = _ui_theme
 	_exit_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_exit_modal.visible = false
 	_hud_layer.add_child(_exit_modal)
@@ -1572,29 +1603,22 @@ func _build_exit_modal() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_exit_modal.add_child(center)
 
-	var card := PanelContainer.new()
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN))
 	card.custom_minimum_size = Vector2(460, 0)
-	card.theme_type_variation = &"WarnPanel"
 	center.add_child(card)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	var vb := UiThemeFactory.make_vbox(10)
 	card.add_child(vb)
 
-	var title := Label.new()
-	title.text = "DISCONNETTI TERMINALE // USCIRE?"
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.theme_type_variation = &"WarnLabel"
-	UiThemeFactory.apply_font_size(title, 17)
+	var title := UiThemeFactory.make_label("DISCONNETTI TERMINALE // USCIRE?", "heading", UiThemeFactory.COL_WARN)
 	vb.add_child(title)
 
-	var desc := Label.new()
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.text = "Vuoi disconnetterti dal Bunker Slug e chiudere The Slaughter~out!?"
+	var desc := UiThemeFactory.make_label(
+		"Vuoi disconnetterti dal Bunker Slug e chiudere The Slaughter~out!?", "body", UiThemeFactory.COL_TEXT
+	)
 	vb.add_child(desc)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	var row := UiThemeFactory.make_hbox(12)
 	vb.add_child(row)
 
 	_exit_cancel_btn = Button.new()
@@ -1606,18 +1630,20 @@ func _build_exit_modal() -> void:
 
 	var confirm_btn := Button.new()
 	confirm_btn.name = "ExitConfirmBtn"
-	confirm_btn.theme_type_variation = &"DangerButton"
 	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm_btn.text = "DISCONNETTI ED ESCI"
-	confirm_btn.pressed.connect(func() -> void:
-		if get_tree() != null:
-			get_tree().quit(0)
+	confirm_btn.pressed.connect(
+		func() -> void:
+			if get_tree() != null:
+				get_tree().quit(0)
 	)
 	row.add_child(confirm_btn)
+
 
 func _build_save_recovery_modal() -> void:
 	_save_recovery_modal = Control.new()
 	_save_recovery_modal.name = "SaveRecoveryModalOverlay"
+	_save_recovery_modal.theme = _ui_theme
 	_save_recovery_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_save_recovery_modal.mouse_filter = Control.MOUSE_FILTER_STOP
 	_save_recovery_modal.visible = false
@@ -1634,26 +1660,21 @@ func _build_save_recovery_modal() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_save_recovery_modal.add_child(center)
 
-	var card := PanelContainer.new()
+	var card := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY)
+	)
 	card.name = "SaveRecoveryCard"
 	card.custom_minimum_size = Vector2(560, 0)
-	card.theme_type_variation = &"DarkGlassPanel"
 	center.add_child(card)
-	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_ACCENT, 22.0, 1.3)
+	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, 22.0, 1.3)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 22)
-	margin.add_theme_constant_override("margin_bottom", 20)
+	var margin := UiThemeFactory.make_margin(24, 22, 24, 20)
 	card.add_child(margin)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
+	var vb := UiThemeFactory.make_vbox(14)
 	margin.add_child(vb)
 
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
+	var header := UiThemeFactory.make_hbox(12)
 	header.alignment = BoxContainer.ALIGNMENT_BEGIN
 	vb.add_child(header)
 
@@ -1665,67 +1686,70 @@ func _build_save_recovery_modal() -> void:
 			(ch as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
 	header.add_child(badge_pill)
 
-	var heading := Label.new()
+	var heading := UiThemeFactory.make_label(
+		"RECUPERO PROFILO ID|ME", "heading", UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY
+	)
 	heading.name = "SaveRecoveryHeading"
-	heading.text = "RECUPERO PROFILO ID|ME"
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	heading.theme_type_variation = &"AccentLabel"
-	UiThemeFactory.apply_heading(heading)
 	header.add_child(heading)
 
-	_save_recovery_body_lbl = Label.new()
+	var recovery_body_txt := (
+		"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
+		+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
+	)
+	_save_recovery_body_lbl = UiThemeFactory.make_label(recovery_body_txt, "body", UiThemeFactory.COL_TEXT)
 	_save_recovery_body_lbl.name = "SaveRecoveryBodyLabel"
-	_save_recovery_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_save_recovery_body_lbl.text = "Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
-	UiThemeFactory.apply_body(_save_recovery_body_lbl)
 	vb.add_child(_save_recovery_body_lbl)
 
-	var diag_panel := PanelContainer.new()
+	var diag_panel := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_panel_style(Color(0.56, 0.66, 0.60, 0.28), Color(0.024, 0.039, 0.031, 0.92), 1, 6, 14, 10)
+	)
 	diag_panel.name = "SaveRecoveryDiagBox"
-	diag_panel.theme_type_variation = &"DarkGlassPanel"
 	vb.add_child(diag_panel)
 
-	var diag_vb := VBoxContainer.new()
-	diag_vb.add_theme_constant_override("separation", 4)
+	var diag_vb := UiThemeFactory.make_vbox(4)
 	diag_panel.add_child(diag_vb)
 
-	_save_recovery_file_lbl = Label.new()
+	_save_recovery_file_lbl = UiThemeFactory.make_label(
+		"FILE: user://save_data.json", "caption", UiThemeFactory.COL_MUTED
+	)
 	_save_recovery_file_lbl.name = "SaveRecoveryFileLabel"
-	_save_recovery_file_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_save_recovery_file_lbl.text = "FILE: user://save_data.json"
-	_save_recovery_file_lbl.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(_save_recovery_file_lbl)
 	diag_vb.add_child(_save_recovery_file_lbl)
 
-	_save_recovery_checksum_lbl = Label.new()
+	_save_recovery_checksum_lbl = UiThemeFactory.make_label(
+		"CHECKSUM SHA256: ERRORE DI INTEGRITÀ", "caption", UiThemeFactory.COL_DANGER.lightened(0.25)
+	)
 	_save_recovery_checksum_lbl.name = "SaveRecoveryChecksumLabel"
-	_save_recovery_checksum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
-	_save_recovery_checksum_lbl.theme_type_variation = &"DangerLabel"
-	UiThemeFactory.apply_caption(_save_recovery_checksum_lbl)
 	diag_vb.add_child(_save_recovery_checksum_lbl)
 
-	_save_recovery_feedback_lbl = Label.new()
+	_save_recovery_feedback_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER)
 	_save_recovery_feedback_lbl.name = "SaveRecoveryFeedbackLabel"
-	_save_recovery_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_save_recovery_feedback_lbl.visible = false
-	_save_recovery_feedback_lbl.theme_type_variation = &"DangerLabel"
-	UiThemeFactory.apply_caption(_save_recovery_feedback_lbl)
 	vb.add_child(_save_recovery_feedback_lbl)
 
-	var actions := HBoxContainer.new()
+	var actions := UiThemeFactory.make_hbox(14)
 	actions.name = "SaveRecoveryActionsRow"
-	actions.add_theme_constant_override("separation", 14)
 	vb.add_child(actions)
 
 	_save_recovery_import_btn = Button.new()
 	_save_recovery_import_btn.name = "SaveRecoveryImportBtn"
-	_save_recovery_import_btn.theme_type_variation = &"PrimaryButton"
 	_save_recovery_import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_recovery_import_btn.custom_minimum_size = Vector2(0, 44)
 	_save_recovery_import_btn.text = "IMPORTA BACKUP JSON"
+	UiThemeFactory.apply_button_states(
+		_save_recovery_import_btn,
+		UiThemeFactory.make_button_style(
+			UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, 1
+		),
+		UiThemeFactory.make_button_style(
+			UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY.lightened(0.15),
+			UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY.lightened(0.15),
+			1
+		)
+	)
+	UiThemeFactory.set_text_color(_save_recovery_import_btn, UiThemeFactory.COL_CRT_BG)
+	UiThemeFactory.set_text_color(_save_recovery_import_btn, UiThemeFactory.COL_CRT_BG, "font_hover_color")
 	_save_recovery_import_btn.pressed.connect(_on_save_recovery_import_pressed)
 	actions.add_child(_save_recovery_import_btn)
 
@@ -1734,17 +1758,19 @@ func _build_save_recovery_modal() -> void:
 	_save_recovery_new_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_recovery_new_btn.custom_minimum_size = Vector2(0, 44)
 	_save_recovery_new_btn.text = "CREA NUOVO PROFILO"
+	UiThemeFactory.style_button_colors(
+		_save_recovery_new_btn, Color(0.96, 0.94, 0.90, 0.28), Color(0.09, 0.11, 0.10, 0.78), UiThemeFactory.COL_TEXT, 1
+	)
 	_save_recovery_new_btn.pressed.connect(_on_save_recovery_new_profile_pressed)
 	actions.add_child(_save_recovery_new_btn)
 
-	var helper_lbl := Label.new()
+	var helper_lbl := UiThemeFactory.make_label(
+		"I backup esportati si trovano nella cartella user://backups", "caption", UiThemeFactory.COL_MUTED
+	)
 	helper_lbl.name = "SaveRecoveryHelperLabel"
-	helper_lbl.text = "I backup esportati si trovano nella cartella user://backups"
 	helper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	helper_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	helper_lbl.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(helper_lbl)
 	vb.add_child(helper_lbl)
+
 
 func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
 	_save_recovery_open = true
@@ -1772,16 +1798,24 @@ func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
 	if _player != null:
 		_player.set_movement_locked(true)
 		_player.set_mouse_capture(false)
-	if DisplayServer.get_name() != "headless" and _save_recovery_import_btn != null and is_instance_valid(_save_recovery_import_btn):
+	if (
+		DisplayServer.get_name() != "headless"
+		and _save_recovery_import_btn != null
+		and is_instance_valid(_save_recovery_import_btn)
+	):
 		_save_recovery_import_btn.call_deferred("grab_focus")
+
 
 func _close_save_recovery_modal() -> void:
 	_save_recovery_open = false
 	if _save_recovery_modal != null:
 		_save_recovery_modal.visible = false
 	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+		_player.set_movement_locked(
+			_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open or _exit_modal_open
+		)
 	ensure_camera_active()
+
 
 func _on_save_recovery_import_pressed() -> void:
 	var backups_abs: String = ProjectSettings.globalize_path("user://backups")
@@ -1799,6 +1833,7 @@ func _on_save_recovery_import_pressed() -> void:
 	if DisplayServer.get_name() != "headless":
 		_save_recovery_import_dialog.popup_centered_ratio(0.65)
 
+
 func _on_save_recovery_file_selected(path: String) -> void:
 	if not has_node("/root/GameState"):
 		return
@@ -1813,10 +1848,12 @@ func _on_save_recovery_file_selected(path: String) -> void:
 		_save_recovery_feedback_lbl.text = str(res.get("error", "Errore importazione backup JSON."))
 		_save_recovery_feedback_lbl.visible = true
 
+
 func _on_save_recovery_new_profile_pressed() -> void:
 	_close_save_recovery_modal()
 	if has_node("/root/GameState"):
 		GameState.confirm_new_profile_after_corruption()
+
 
 func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	if _player != null:
@@ -1824,6 +1861,7 @@ func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	toggle_quick_menu(false)
 	ensure_camera_active()
 	show_toast("Teletrasporto completato")
+
 
 func toggle_quick_menu(force_state: Variant = null) -> void:
 	var next: bool = (not _quick_menu_open) if force_state == null else bool(force_state)
@@ -1847,6 +1885,7 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 	else:
 		_quick_menu_focus_scope.close(false)
 
+
 func _open_sealed_popup(title_text: String, msg_text: String) -> void:
 	_sealed_popup_open = true
 	if _sealed_popup_title != null:
@@ -1861,6 +1900,7 @@ func _open_sealed_popup(title_text: String, msg_text: String) -> void:
 	if _sealed_popup_close_btn != null and is_instance_valid(_sealed_popup_close_btn):
 		_sealed_popup_close_btn.call_deferred("grab_focus")
 
+
 func _close_sealed_popup() -> void:
 	_sealed_popup_open = false
 	if _sealed_popup != null:
@@ -1868,6 +1908,7 @@ func _close_sealed_popup() -> void:
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _exit_modal_open)
 	ensure_camera_active()
+
 
 func _open_exit_modal() -> void:
 	_exit_modal_open = true
@@ -1879,6 +1920,7 @@ func _open_exit_modal() -> void:
 	if _exit_cancel_btn != null and is_instance_valid(_exit_cancel_btn):
 		_exit_cancel_btn.call_deferred("grab_focus")
 
+
 func _close_exit_modal() -> void:
 	_exit_modal_open = false
 	if _exit_modal != null:
@@ -1887,13 +1929,15 @@ func _close_exit_modal() -> void:
 		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open)
 	ensure_camera_active()
 
+
 func show_toast(msg: String, duration: float = 2.4) -> void:
 	if _toast_panel == null or _toast_lbl == null:
 		return
 	_toast_lbl.text = msg
 	_toast_panel.visible = true
-	_toast_timer = duration
+	_toast_timer = GameState.get_toast_duration(duration)
 	set_process(true)
+
 
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
@@ -1904,10 +1948,12 @@ func _process(delta: float) -> void:
 				_toast_panel.visible = false
 			set_process(false)
 
+
 func _input(event: InputEvent) -> void:
 	if _quick_menu_open and _quick_menu != null and _quick_menu.visible:
 		if _quick_menu_focus_scope.handle_input(event):
 			return
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _id_me_open:
@@ -1946,11 +1992,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_active_interactable.trigger_interact()
 			get_viewport().set_input_as_handled()
 
+
 func _on_interactable_entered(inter: HubInteractable) -> void:
 	_active_interactable = inter
 	if _player != null:
 		_player.set_focus_zoom(true)
 	_refresh_interact_banner()
+
 
 func _on_interactable_exited(inter: HubInteractable) -> void:
 	if _active_interactable == inter:
@@ -1958,6 +2006,7 @@ func _on_interactable_exited(inter: HubInteractable) -> void:
 		if _player != null:
 			_player.set_focus_zoom(false)
 		_refresh_interact_banner()
+
 
 func _on_interactable_triggered(inter: HubInteractable) -> void:
 	if _monitor_by_interactable_id.has(inter.interact_id):
@@ -1980,13 +2029,12 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 		return
 	if not inter.target_scene.is_empty():
 		if has_node("/root/HubSceneRouter"):
-			var err: Error = get_node("/root/HubSceneRouter").call(
-				"go_to_scene_async",
-				inter.target_scene,
-				true,
-				inter.interact_id,
-				inter.display_title
-			) as Error
+			var err: Error = (
+				get_node("/root/HubSceneRouter").call(
+					"go_to_scene_async", inter.target_scene, true, inter.interact_id, inter.display_title
+				)
+				as Error
+			)
 			if err != OK and err != ERR_BUSY:
 				show_toast("Impossibile aprire %s" % inter.display_title)
 		elif get_tree() != null:
@@ -1999,11 +2047,13 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 		return
 	_open_title_overlay(inter.target_overlay)
 
+
 func _open_id_me_from_hub() -> void:
 	if has_node("/root/GameState") and not GameState.profile_registered:
 		open_id_me_onboarding(true)
 	else:
 		open_id_me_dossier("identity")
+
 
 func _open_pending_hub_overlay(overlay_id: String) -> void:
 	if overlay_id.is_empty():
@@ -2012,6 +2062,7 @@ func _open_pending_hub_overlay(overlay_id: String) -> void:
 		_open_id_me_from_hub()
 		return
 	_open_title_overlay(overlay_id)
+
 
 func _open_title_overlay(overlay_id: String) -> void:
 	if overlay_id == "bunker_files":
@@ -2067,6 +2118,7 @@ func _open_title_overlay(overlay_id: String) -> void:
 		_:
 			_overlay_host.call("open_combat_hub_overlay", "roster")
 
+
 func _on_title_overlay_closed() -> void:
 	if _overlay_layer != null:
 		_overlay_layer.visible = false
@@ -2074,6 +2126,7 @@ func _on_title_overlay_closed() -> void:
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
 	ensure_camera_active()
+
 
 func _open_bunker_file_overlay() -> void:
 	if _bunker_file_layer == null or not is_instance_valid(_bunker_file_layer):
@@ -2105,6 +2158,7 @@ func _open_bunker_file_overlay() -> void:
 		_player.set_movement_locked(true)
 		_player.set_mouse_capture(false)
 
+
 func _on_bunker_file_closed() -> void:
 	if _bunker_file_layer != null and is_instance_valid(_bunker_file_layer):
 		_bunker_file_layer.visible = false
@@ -2115,6 +2169,7 @@ func _on_bunker_file_closed() -> void:
 	if _player != null:
 		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
 	ensure_camera_active()
+
 
 func _close_title_overlay() -> void:
 	if _id_me_open:
@@ -2129,6 +2184,7 @@ func _close_title_overlay() -> void:
 	if _overlay_host != null and is_instance_valid(_overlay_host):
 		_overlay_host.call("close_overlay")
 	_on_title_overlay_closed()
+
 
 func _ensure_id_me_terminal() -> void:
 	if _id_me_layer == null or not is_instance_valid(_id_me_layer):
@@ -2146,6 +2202,7 @@ func _ensure_id_me_terminal() -> void:
 	if not _id_me_terminal.overlay_closed.is_connected(_on_id_me_closed):
 		_id_me_terminal.overlay_closed.connect(_on_id_me_closed)
 
+
 func open_id_me_onboarding(allow_cancel: bool = false) -> void:
 	_ensure_id_me_terminal()
 	_id_me_open = true
@@ -2157,6 +2214,7 @@ func open_id_me_onboarding(allow_cancel: bool = false) -> void:
 		_player.set_mouse_capture(false)
 	_id_me_terminal.open_onboarding(allow_cancel)
 
+
 func open_id_me_dossier(tab: String = "identity") -> void:
 	_ensure_id_me_terminal()
 	_id_me_open = true
@@ -2167,6 +2225,7 @@ func open_id_me_dossier(tab: String = "identity") -> void:
 		_player.set_movement_locked(true)
 		_player.set_mouse_capture(false)
 	_id_me_terminal.open_dossier(tab)
+
 
 func close_id_me_terminal() -> void:
 	if _id_me_terminal != null and is_instance_valid(_id_me_terminal):
@@ -2180,6 +2239,7 @@ func close_id_me_terminal() -> void:
 		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
 	ensure_camera_active()
 
+
 func _on_id_me_onboarding_completed(_uid: String) -> void:
 	close_id_me_terminal()
 	_refresh_quick_menu_status_badge()
@@ -2188,12 +2248,14 @@ func _on_id_me_onboarding_completed(_uid: String) -> void:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		show_toast("AGENTE %s REGISTRATO // %s" % [GameState.agent_tag, GameState.slug_uid])
 
+
 func _on_id_me_guest_selected() -> void:
 	_refresh_quick_menu_status_badge()
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		show_toast("SESSIONE OSPITE ATTIVA // ACCESSO RAPIDO", 3.0)
+
 
 func _on_id_me_closed() -> void:
 	if _id_me_layer != null and is_instance_valid(_id_me_layer):
@@ -2205,9 +2267,11 @@ func _on_id_me_closed() -> void:
 		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
 	ensure_camera_active()
 
+
 func _on_hub_fighter_changed(fighter_id: String) -> void:
 	if _player != null:
 		_player.load_active_fighter_mesh(fighter_id)
+
 
 func _on_profile_switched(_uid: String) -> void:
 	_refresh_quick_menu_status_badge()
@@ -2215,6 +2279,7 @@ func _on_profile_switched(_uid: String) -> void:
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		show_toast("BENTORNATO AGENTE %s // ID CONNESSO" % GameState.agent_tag, 3.0)
+
 
 func _on_save_recovery_resolved(choice: String) -> void:
 	if not has_node("/root/GameState"):
@@ -2231,6 +2296,7 @@ func _on_save_recovery_resolved(choice: String) -> void:
 		if not welcome_msg.is_empty():
 			show_toast(welcome_msg, 3.6)
 
+
 func _refresh_interact_banner() -> void:
 	if _interact_banner == null:
 		return
@@ -2242,16 +2308,18 @@ func _refresh_interact_banner() -> void:
 	_interact_title_lbl.text = _active_interactable.display_title
 	var glyph_txt: String = _get_hub_interact_glyph()
 	if _active_interactable.is_sealed:
-		_interact_sector_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+		UiThemeFactory.set_text_color(_interact_sector_lbl, UiThemeFactory.COL_DANGER)
 		_interact_prompt_lbl.text = "[SIGILLATO] %s" % _active_interactable.subtitle
 	else:
-		_interact_sector_lbl.add_theme_color_override("font_color", _active_interactable.accent_color)
+		UiThemeFactory.set_text_color(_interact_sector_lbl, _active_interactable.accent_color)
 		_interact_prompt_lbl.text = "%s Interagisci — %s" % [glyph_txt, _active_interactable.subtitle]
+
 
 func _get_hub_interact_glyph() -> String:
 	if has_node("/root/InputPromptManager"):
 		return InputPromptManager.glyph("INTERACT")
 	return "[E]"
+
 
 func _get_hub_quick_glyph() -> String:
 	if has_node("/root/InputPromptManager"):
@@ -2267,20 +2335,27 @@ func _get_hub_quick_glyph() -> String:
 				return "[Tab / M]"
 	return "[Tab / M]"
 
+
 func _refresh_input_prompts() -> void:
 	if _hint_bar_lbl != null:
-		_hint_bar_lbl.text = "[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido" % [
-			_get_hub_interact_glyph(),
-			_get_hub_quick_glyph(),
-		]
+		_hint_bar_lbl.text = (
+			"[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido"
+			% [
+				_get_hub_interact_glyph(),
+				_get_hub_quick_glyph(),
+			]
+		)
 	_refresh_interact_banner()
+
 
 func _on_input_device_changed(_dev: String) -> void:
 	_refresh_input_prompts()
 
+
 func _on_gamepad_disconnected(_device_id: int, _player_slot: int) -> void:
 	show_toast("CONTROLLER DISCONNESSO — Passaggio a Tastiera / Mouse", 3.2)
 	_refresh_input_prompts()
+
 
 func _on_gamepad_reconnected(device_id: int, _player_slot: int) -> void:
 	var pad_name: String = "GAMEPAD"
@@ -2289,10 +2364,22 @@ func _on_gamepad_reconnected(device_id: int, _player_slot: int) -> void:
 	show_toast("CONTROLLER CONNESSO — %s" % pad_name, 2.8)
 	_refresh_input_prompts()
 
+
 func _on_settings_changed() -> void:
 	_apply_graphics_preset_to_hub()
-	UiThemeFactory.refresh_node_typography(self)
+	_ui_theme = UiThemeFactory.get_shared_theme()
+	if _hud_root and is_instance_valid(_hud_root):
+		_hud_root.theme = _ui_theme
+	if _quick_menu and is_instance_valid(_quick_menu):
+		_quick_menu.theme = _ui_theme
+	if _sealed_popup and is_instance_valid(_sealed_popup):
+		_sealed_popup.theme = _ui_theme
+	if _exit_modal and is_instance_valid(_exit_modal):
+		_exit_modal.theme = _ui_theme
+	if _save_recovery_modal and is_instance_valid(_save_recovery_modal):
+		_save_recovery_modal.theme = _ui_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
+
 
 func _apply_graphics_preset_to_hub() -> void:
 	RenderPipeline2026.apply_environment_settings(_env)
@@ -2322,30 +2409,39 @@ func _apply_graphics_preset_to_hub() -> void:
 				_snow_particles.amount = 240
 				_snow_particles.emitting = true
 
+
 func get_interactable_count() -> int:
 	return _interactables.size()
+
 
 func get_monitor_interactables() -> Array[HubInteractable]:
 	return _monitor_interactables
 
+
 func get_snow_particles() -> GPUParticles3D:
 	return _snow_particles
+
 
 func get_slaughter_house() -> Node3D:
 	return _slaughter_house
 
+
 func get_player() -> HubPlayerController:
 	return _player
+
 
 func ensure_camera_active() -> void:
 	if _player != null and is_instance_valid(_player):
 		_player.ensure_camera_active()
 
+
 func _get_build_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
 
+
 func is_id_me_open() -> bool:
 	return _id_me_open
+
 
 func get_id_me_terminal() -> IdMeTerminalOverlay:
 	return _id_me_terminal

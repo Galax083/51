@@ -10,7 +10,7 @@ const STATE_IDLE: String = "idle"
 const STATE_RECORDING: String = "recording"
 const STATE_PLAYING: String = "playing"
 
-const MAX_RECORD_FRAMES: int = 600 # 10 secondi a 60 FPS
+const MAX_RECORD_FRAMES: int = 600  # 10 secondi a 60 FPS
 
 const BTN_NONE: int = 0
 const BTN_BLOCK: int = 1 << 0
@@ -31,17 +31,18 @@ const REL_DOWN: int = 2
 var state: String = STATE_IDLE
 var loop_enabled: bool = true
 
+# Campi scalari zero-allocation popolati da step_playback()
+var cur_move_x: float = 0.0
+var cur_move_z: float = 0.0
+var cur_rel_dir: int = REL_NEUTRAL
+var cur_buttons: int = BTN_NONE
+
 var _move_x: PackedFloat32Array = PackedFloat32Array()
 var _move_z: PackedFloat32Array = PackedFloat32Array()
 var _rel_dir: PackedInt32Array = PackedInt32Array()
 var _buttons: PackedInt32Array = PackedInt32Array()
 var _playback_index: int = 0
 
-# Campi scalari zero-allocation popolati da step_playback()
-var cur_move_x: float = 0.0
-var cur_move_z: float = 0.0
-var cur_rel_dir: int = REL_NEUTRAL
-var cur_buttons: int = BTN_NONE
 
 static func encode_rel_dir(rel_dir: String) -> int:
 	if rel_dir == InputManager.DIR_UP:
@@ -50,12 +51,14 @@ static func encode_rel_dir(rel_dir: String) -> int:
 		return REL_DOWN
 	return REL_NEUTRAL
 
+
 static func decode_rel_dir(code: int) -> String:
 	if code == REL_UP:
 		return InputManager.DIR_UP
 	if code == REL_DOWN:
 		return InputManager.DIR_DOWN
 	return InputManager.DIR_NEUTRAL
+
 
 func start_recording() -> void:
 	_move_x.clear()
@@ -66,12 +69,14 @@ func start_recording() -> void:
 	_reset_current_frame()
 	state = STATE_RECORDING
 
+
 func stop_recording() -> int:
 	if state == STATE_RECORDING:
 		state = STATE_IDLE
 	_playback_index = 0
 	_reset_current_frame()
 	return _buttons.size()
+
 
 func push_frame(move_x: float, move_z: float, rel_dir_code: int, buttons_mask: int) -> bool:
 	if state != STATE_RECORDING:
@@ -85,6 +90,7 @@ func push_frame(move_x: float, move_z: float, rel_dir_code: int, buttons_mask: i
 	_buttons.append(buttons_mask)
 	return true
 
+
 func start_playback(loop: bool = true) -> bool:
 	if _buttons.is_empty():
 		state = STATE_IDLE
@@ -95,15 +101,18 @@ func start_playback(loop: bool = true) -> bool:
 	state = STATE_PLAYING
 	return true
 
+
 func stop_playback() -> void:
 	if state == STATE_PLAYING:
 		state = STATE_IDLE
 	_playback_index = 0
 	_reset_current_frame()
 
+
 func reset_playback() -> void:
 	_playback_index = 0
 	_reset_current_frame()
+
 
 func clear() -> void:
 	state = STATE_IDLE
@@ -114,20 +123,26 @@ func clear() -> void:
 	_playback_index = 0
 	_reset_current_frame()
 
+
 func has_recording() -> bool:
 	return not _buttons.is_empty()
+
 
 func is_recording() -> bool:
 	return state == STATE_RECORDING
 
+
 func is_playing() -> bool:
 	return state == STATE_PLAYING
+
 
 func get_frame_count() -> int:
 	return _buttons.size()
 
+
 func get_playback_index() -> int:
 	return _playback_index
+
 
 func step_playback() -> bool:
 	if state != STATE_PLAYING or _buttons.is_empty():
@@ -148,6 +163,7 @@ func step_playback() -> bool:
 		state = STATE_IDLE
 		_playback_index = 0
 	return true
+
 
 func _reset_current_frame() -> void:
 	cur_move_x = 0.0

@@ -107,7 +107,9 @@ func _sync_viewport_update_mode() -> void:
 	var need_caption_poll: bool = anim_live and caption_enabled and not caption_text.strip_edges().is_empty()
 	set_process((anim_live and _is_using_fallback) or need_caption_poll)
 	if _sub_viewport != null and is_instance_valid(_sub_viewport):
-		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
+		_sub_viewport.render_target_update_mode = (
+			SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
+		)
 
 
 func _process(delta: float) -> void:
@@ -229,26 +231,19 @@ func _ensure_caption_bar() -> void:
 		_caption_bar.position = Vector2(18.0, float(VIEWPORT_SIZE.y) - 62.0)
 		_caption_bar.size = Vector2(float(VIEWPORT_SIZE.x) - 36.0, 48.0)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.02, 0.03, 0.045, 0.92)
+		sb.bg_color = Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92)
 		sb.border_color = accent_color
 		sb.border_width_left = 4
 		sb.border_width_top = 1
 		sb.border_width_right = 1
 		sb.border_width_bottom = 1
-		_caption_bar.add_theme_stylebox_override("panel", sb)
-		var m := MarginContainer.new()
+		UiThemeFactory.apply_panel_style(_caption_bar, sb)
+		var m := UiThemeFactory.make_margin(10, 4, 10, 4)
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		m.add_theme_constant_override("margin_left", 10)
-		m.add_theme_constant_override("margin_right", 10)
-		m.add_theme_constant_override("margin_top", 4)
-		m.add_theme_constant_override("margin_bottom", 4)
 		_caption_bar.add_child(m)
-		_caption_label = Label.new()
+		_caption_label = UiThemeFactory.make_label("", "body", UiThemeFactory.COL_TEXT, 1.0)
 		_caption_label.name = "MonitorCaptionLabel"
-		_caption_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_caption_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_caption_label.add_theme_font_size_override("font_size", 15)
-		_caption_label.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0, 1.0))
 		m.add_child(_caption_label)
 		_sub_viewport.add_child(_caption_bar)
 	if _caption_label != null and is_instance_valid(_caption_label):
@@ -448,36 +443,27 @@ func _mount_procedural_fallback() -> void:
 	_rec_dot.size = Vector2(12.0, 12.0)
 	_fallback_root.add_child(_rec_dot)
 
-	var title_lbl := Label.new()
+	var title_lbl := UiThemeFactory.make_label(monitor_title, "title", accent_color.lightened(0.35), 1.0, false)
 	title_lbl.name = "MonitorTitleLabel"
-	title_lbl.text = monitor_title
 	title_lbl.position = Vector2(64.0, 27.0)
 	title_lbl.size = Vector2(460.0, 36.0)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 22)
-	title_lbl.add_theme_color_override("font_color", accent_color.lightened(0.35))
 	_fallback_root.add_child(title_lbl)
 
-	var ch_lbl := Label.new()
+	var ch_lbl := UiThemeFactory.make_label("CH-01", "subheading", UiThemeFactory.COL_CYAN, 1.0, false)
 	ch_lbl.name = "ChannelTagLabel"
-	ch_lbl.text = "CH-01"
 	ch_lbl.position = Vector2(510.0, 27.0)
 	ch_lbl.size = Vector2(92.0, 36.0)
 	ch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ch_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ch_lbl.add_theme_font_size_override("font_size", 16)
-	ch_lbl.add_theme_color_override("font_color", Color(0.46, 0.92, 0.80, 0.95))
 	_fallback_root.add_child(ch_lbl)
 
-	_status_label = Label.new()
+	_status_label = UiThemeFactory.make_label(FALLBACK_SUBTITLE, "28", UiThemeFactory.COL_TEXT, 1.0, false)
 	_status_label.name = "StandbyLabel"
-	_status_label.text = FALLBACK_SUBTITLE
 	_status_label.position = Vector2(36.0, 146.0)
 	_status_label.size = Vector2(568.0, 52.0)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_status_label.add_theme_font_size_override("font_size", 28)
-	_status_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.96, 1.0))
 	_fallback_root.add_child(_status_label)
 
 	var signal_track := ColorRect.new()
@@ -497,14 +483,13 @@ func _mount_procedural_fallback() -> void:
 	_signal_fill.pivot_offset = Vector2.ZERO
 	_fallback_root.add_child(_signal_fill)
 
-	var foot_lbl := Label.new()
+	var foot_lbl := UiThemeFactory.make_label(
+		"DARK GLASS MONITOR // LINK READY", "label", UiThemeFactory.COL_MUTED, 1.0, false
+	)
 	foot_lbl.name = "FooterLabel"
-	foot_lbl.text = "DARK GLASS MONITOR // LINK READY"
 	foot_lbl.position = Vector2(36.0, 294.0)
 	foot_lbl.size = Vector2(568.0, 28.0)
 	foot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	foot_lbl.add_theme_font_size_override("font_size", 14)
-	foot_lbl.add_theme_color_override("font_color", Color(0.48, 0.76, 0.78, 0.92))
 	_fallback_root.add_child(foot_lbl)
 
 	# Animated horizontal scanline sweeps (moved in _process without allocations)

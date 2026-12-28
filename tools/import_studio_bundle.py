@@ -92,9 +92,7 @@ REQUIRED_3D_SOCKETS_SET = set(REQUIRED_3D_SOCKETS)
 REQUIRED_WEAPON_MARKERS = ("VFX_Base", "VFX_Tip")
 ALLOWED_WEAPON_DRAW_MODES = {"always_held", "draw_on_attack"}
 ALLOWED_WEAPON_IMPACT_CLASSES = {"blade", "blunt", "heavy", "improvised"}
-ALLOWED_3D_PBR_PNG_RE = re.compile(
-    r"^(?:[A-Za-z0-9_-]+_)?(?:albedo|normal_gl|orm|emissive_mask)\.png$", re.IGNORECASE
-)
+ALLOWED_3D_PBR_PNG_RE = re.compile(r"^(?:[A-Za-z0-9_-]+_)?(?:albedo|normal_gl|orm|emissive_mask)\.png$", re.IGNORECASE)
 TEXTURE_3D_IMPORT_EXTS = {".png", ".jpg", ".jpeg"}
 PBR_STANDARD_2026_2K = "2026_stylized_pbr_2k"
 ALLOWED_2026_PBR_RESOLUTIONS = {1024, 2048, 4096}
@@ -115,9 +113,7 @@ SCENE_ANALYZER_REQUIRED_FILES = {
 SCENE_ANALYZER_OPTIONAL_FILES = {
     "SCENE_AUDIT_LOG.md",
 }
-SCENE_ANALYZER_ALLOWED_FILES = (
-    SCENE_ANALYZER_REQUIRED_FILES | SCENE_ANALYZER_OPTIONAL_FILES
-)
+SCENE_ANALYZER_ALLOWED_FILES = SCENE_ANALYZER_REQUIRED_FILES | SCENE_ANALYZER_OPTIONAL_FILES
 ALLOWED_FINDING_CATEGORIES = {
     "BUG_VISIVO",
     "INCOERENZA_STILE",
@@ -248,9 +244,7 @@ def _check_forbidden_extension(rel_path: str, label: str, allow_glb: bool = Fals
             "(3D assets are exclusive to SIAG-3D-Asset-Forge)"
         )
     if ext in FORBIDDEN_CODE_EXTENSIONS:
-        raise BundleValidationError(
-            f"{label}: forbidden script/scene/executable extension '{ext}' in '{rel_path}'"
-        )
+        raise BundleValidationError(f"{label}: forbidden script/scene/executable extension '{ext}' in '{rel_path}'")
 
 
 def _ensure_within_root(project_root: Path, candidate: Path, label: str) -> Path:
@@ -338,9 +332,7 @@ def _validate_pbr_resolution_2026(dims_by_path: dict[str, tuple[int, int]]) -> N
                 f"{rel_path}: 2026 PBR texture resolution {width}x{height} is below minimum 1024x1024"
             )
         if width != height:
-            raise BundleValidationError(
-                f"{rel_path}: 2026 PBR texture must be square (got {width}x{height})"
-            )
+            raise BundleValidationError(f"{rel_path}: 2026 PBR texture must be square (got {width}x{height})")
         if not _is_power_of_two(width) or width not in ALLOWED_2026_PBR_RESOLUTIONS:
             raise BundleValidationError(
                 f"{rel_path}: 2026 PBR texture resolution {width}x{height} must be one of "
@@ -348,9 +340,7 @@ def _validate_pbr_resolution_2026(dims_by_path: dict[str, tuple[int, int]]) -> N
             )
 
 
-def _validate_triangle_budget(
-    meta_data: dict[str, Any], asset_type: str, label: str
-) -> None:
+def _validate_triangle_budget(meta_data: dict[str, Any], asset_type: str, label: str) -> None:
     if "triangle_count" in meta_data and meta_data["triangle_count"] is not None:
         tris_key = "triangle_count"
         tris_val = meta_data["triangle_count"]
@@ -361,9 +351,7 @@ def _validate_triangle_budget(
         return
 
     if not _is_real_number(tris_val) or int(tris_val) != float(tris_val):
-        raise BundleValidationError(
-            f"{label}: '{tris_key}' must be a finite integer (got {tris_val!r})"
-        )
+        raise BundleValidationError(f"{label}: '{tris_key}' must be a finite integer (got {tris_val!r})")
     tris = int(tris_val)
     if asset_type == "fighter":
         lo, hi = FIGHTER_TRIS_RANGE_2026
@@ -372,9 +360,7 @@ def _validate_triangle_budget(
     else:
         return
     if not (lo <= tris <= hi):
-        raise BundleValidationError(
-            f"{label}: {asset_type} '{tris_key}'={tris} out of 2026 budget range [{lo}, {hi}]"
-        )
+        raise BundleValidationError(f"{label}: {asset_type} '{tris_key}'={tris} out of 2026 budget range [{lo}, {hi}]")
 
 
 def _validate_gdshader_bytes(data: bytes, label: str) -> None:
@@ -401,9 +387,7 @@ def _validate_visual_bundle(
 
     has_png = any(Path(p).suffix.lower() == ".png" for p in entries)
     if has_png and manifest.get("normal_format") != "OpenGL +Y":
-        raise BundleValidationError(
-            "manifest: 'normal_format' must be 'OpenGL +Y' when PNG files are included"
-        )
+        raise BundleValidationError("manifest: 'normal_format' must be 'OpenGL +Y' when PNG files are included")
 
     for rel_path, data in sorted(entries.items()):
         basename = posixpath.basename(rel_path)
@@ -431,9 +415,7 @@ def _validate_visual_bundle(
                     )
             dest_rel = f"data/studio_overrides/visual/{basename}"
         else:
-            raise BundleValidationError(
-                f"{rel_path}: unsupported file for SIAG-Visual-Physics-Studio"
-            )
+            raise BundleValidationError(f"{rel_path}: unsupported file for SIAG-Visual-Physics-Studio")
 
         if dest_rel in seen_dests:
             raise BundleValidationError(
@@ -464,9 +446,7 @@ def _validate_fighter_object(fighter: dict[str, Any], label: str) -> None:
         raise BundleValidationError(f"{label}.moves: must be a list or object")
 
     if len(move_items) > 15:
-        raise BundleValidationError(
-            f"{label}: fighter has {len(move_items)} moves (maximum allowed is 15)"
-        )
+        raise BundleValidationError(f"{label}: fighter has {len(move_items)} moves (maximum allowed is 15)")
 
     for move_label, move in move_items:
         if not isinstance(move, dict):
@@ -476,8 +456,7 @@ def _validate_fighter_object(fighter: dict[str, Any], label: str) -> None:
                 tag = move[tag_key]
                 if not isinstance(tag, str) or tag not in ALLOWED_DRILL_TAGS:
                     raise BundleValidationError(
-                        f"{move_label}: invalid '{tag_key}' value {tag!r} "
-                        f"(allowed: {sorted(ALLOWED_DRILL_TAGS)})"
+                        f"{move_label}: invalid '{tag_key}' value {tag!r} (allowed: {sorted(ALLOWED_DRILL_TAGS)})"
                     )
 
 
@@ -497,9 +476,7 @@ def _validate_moveset_balance(parsed: Any, label: str) -> None:
     if isinstance(invariants, dict) and "base_hp" in invariants and invariants["base_hp"] is not None:
         inv_hp = invariants["base_hp"]
         if not _is_real_number(inv_hp) or inv_hp != 1000:
-            raise BundleValidationError(
-                f"{label}.invariants: 'base_hp' must be 1000 (got {inv_hp!r})"
-            )
+            raise BundleValidationError(f"{label}.invariants: 'base_hp' must be 1000 (got {inv_hp!r})")
 
     # Validate top-level base_hp/hp/moves if present.
     _validate_fighter_object(parsed, label)
@@ -523,9 +500,7 @@ def _validate_moveset_balance(parsed: Any, label: str) -> None:
         for key, value in parsed.items():
             if key in ("base_hp", "hp", "moves", "version", "meta", "metadata"):
                 continue
-            if isinstance(value, dict) and (
-                "moves" in value or "base_hp" in value or "hp" in value
-            ):
+            if isinstance(value, dict) and ("moves" in value or "base_hp" in value or "hp" in value):
                 _validate_fighter_object(value, f"{label}.{key}")
 
 
@@ -572,11 +547,7 @@ def _euclidean_distance(
 
 
 def _is_rigid_prop(prop: dict[str, Any]) -> bool:
-    return (
-        prop.get("body_type") == "RigidBody3D"
-        or prop.get("rigid") is True
-        or prop.get("physics") == "rigid"
-    )
+    return prop.get("body_type") == "RigidBody3D" or prop.get("rigid") is True or prop.get("physics") == "rigid"
 
 
 def _validate_arena_layout(parsed: Any, label: str) -> None:
@@ -586,17 +557,13 @@ def _validate_arena_layout(parsed: Any, label: str) -> None:
     if "kill_plane_y" in parsed and parsed["kill_plane_y"] is not None:
         kpy = parsed["kill_plane_y"]
         if not _is_real_number(kpy) or float(kpy) > -2.0:
-            raise BundleValidationError(
-                f"{label}: 'kill_plane_y' must be a number <= -2.0 (got {kpy!r})"
-            )
+            raise BundleValidationError(f"{label}: 'kill_plane_y' must be a number <= -2.0 (got {kpy!r})")
 
     bounds = parsed.get("bounds")
     if isinstance(bounds, dict) and "kill_plane_y" in bounds and bounds["kill_plane_y"] is not None:
         bkpy = bounds["kill_plane_y"]
         if not _is_real_number(bkpy) or float(bkpy) > -2.0:
-            raise BundleValidationError(
-                f"{label}.bounds: 'kill_plane_y' must be a number <= -2.0 (got {bkpy!r})"
-            )
+            raise BundleValidationError(f"{label}.bounds: 'kill_plane_y' must be a number <= -2.0 (got {bkpy!r})")
 
     raw_spawns = parsed.get("spawns")
     spawn_points: list[tuple[float, float, float] | tuple[float, float]] = []
@@ -642,9 +609,7 @@ def _validate_core_bundle(
         basename = posixpath.basename(rel_path)
         is_allowed = basename in CORE_EXACT_FILES or bool(ARENA_LAYOUT_RE.match(basename))
         if not is_allowed:
-            raise BundleValidationError(
-                f"{rel_path}: unsupported file for SIAG-Core-World-Architect"
-            )
+            raise BundleValidationError(f"{rel_path}: unsupported file for SIAG-Core-World-Architect")
 
         if basename.endswith(".json"):
             parsed = _parse_json_strict(data, rel_path)
@@ -695,20 +660,14 @@ def _validate_wav_bytes(data: bytes, label: str) -> None:
         offset = payload_end + (chunk_size & 1)
 
     if not fmt_found or audio_format != 1:
-        raise BundleValidationError(
-            f"{label}: WAV must use PCM audio_format == 1 (got {audio_format!r})"
-        )
+        raise BundleValidationError(f"{label}: WAV must use PCM audio_format == 1 (got {audio_format!r})")
 
     try:
         with wave.open(io.BytesIO(data), "rb") as wf:
             if wf.getcomptype() != "NONE":
-                raise BundleValidationError(
-                    f"{label}: unsupported WAV compression '{wf.getcomptype()}'"
-                )
+                raise BundleValidationError(f"{label}: unsupported WAV compression '{wf.getcomptype()}'")
             if wf.getsampwidth() != 2:
-                raise BundleValidationError(
-                    f"{label}: WAV must be 16-bit (sampwidth=2, got {wf.getsampwidth()})"
-                )
+                raise BundleValidationError(f"{label}: WAV must be 16-bit (sampwidth=2, got {wf.getsampwidth()})")
             if wf.getframerate() not in ALLOWED_WAV_SAMPLE_RATES:
                 raise BundleValidationError(
                     f"{label}: WAV sample rate must be 44100 or 48000 Hz (got {wf.getframerate()})"
@@ -800,9 +759,7 @@ def _validate_audio_bundle(
         elif ext == ".wav":
             _validate_wav_bytes(data, rel_path)
         else:
-            raise BundleValidationError(
-                f"{rel_path}: unsupported file for SLIAG-Audio-Lab"
-            )
+            raise BundleValidationError(f"{rel_path}: unsupported file for SLIAG-Audio-Lab")
 
     inferred_subfolders = _infer_audio_subfolders_from_mapping(mapping_data)
     bundle_wav_refs: set[str] = set()
@@ -842,14 +799,10 @@ def _validate_audio_bundle(
                 raise BundleValidationError(f"{ev_label}: event entry must be an object")
             bus = entry.get("bus")
             if not isinstance(bus, str) or bus not in ALLOWED_AUDIO_BUSES:
-                raise BundleValidationError(
-                    f"{ev_label}: invalid bus {bus!r} (allowed: {sorted(ALLOWED_AUDIO_BUSES)})"
-                )
+                raise BundleValidationError(f"{ev_label}: invalid bus {bus!r} (allowed: {sorted(ALLOWED_AUDIO_BUSES)})")
             vol = entry.get("volume_db")
             if not _is_real_number(vol) or not (-60.0 <= float(vol) <= 0.0):
-                raise BundleValidationError(
-                    f"{ev_label}: 'volume_db' must be in [-60.0, 0.0] (got {vol!r})"
-                )
+                raise BundleValidationError(f"{ev_label}: 'volume_db' must be in [-60.0, 0.0] (got {vol!r})")
             file_ref = _extract_audio_file_ref(entry)
             if file_ref is None:
                 raise BundleValidationError(
@@ -860,10 +813,7 @@ def _validate_audio_bundle(
             if Path(norm_ref).suffix.lower() != ".wav":
                 raise BundleValidationError(f"{ev_label}: 'file' must reference a .wav ({norm_ref!r})")
 
-            in_bundle = (
-                norm_ref in bundle_wav_refs
-                or posixpath.basename(norm_ref) in bundle_wav_basenames
-            )
+            in_bundle = norm_ref in bundle_wav_refs or posixpath.basename(norm_ref) in bundle_wav_basenames
             if not in_bundle:
                 candidates = [
                     project_root / norm_ref,
@@ -871,8 +821,7 @@ def _validate_audio_bundle(
                 ]
                 if "/" not in norm_ref:
                     candidates.extend(
-                        project_root / "assets" / "audio" / sub / norm_ref
-                        for sub in ALLOWED_AUDIO_SUBFOLDERS
+                        project_root / "assets" / "audio" / sub / norm_ref for sub in ALLOWED_AUDIO_SUBFOLDERS
                     )
                 exists_on_disk = False
                 for cand in candidates:
@@ -935,20 +884,16 @@ def _validate_scene_audit_bundle(
         raise BundleValidationError("scene_audit_report.json: expected JSON object")
     if report.get("source_app") != "SIAG-Scene-Analyzer":
         raise BundleValidationError(
-            f"scene_audit_report.json: 'source_app' must be 'SIAG-Scene-Analyzer' "
-            f"(got {report.get('source_app')!r})"
+            f"scene_audit_report.json: 'source_app' must be 'SIAG-Scene-Analyzer' (got {report.get('source_app')!r})"
         )
     if report.get("scope") != READ_ONLY_AUDIT_SCOPE:
         raise BundleValidationError(
-            f"scene_audit_report.json: 'scope' must be {READ_ONLY_AUDIT_SCOPE!r} "
-            f"(got {report.get('scope')!r})"
+            f"scene_audit_report.json: 'scope' must be {READ_ONLY_AUDIT_SCOPE!r} (got {report.get('scope')!r})"
         )
 
     findings = report.get("findings")
     if not isinstance(findings, list):
-        raise BundleValidationError(
-            "scene_audit_report.json: 'findings' must be a list"
-        )
+        raise BundleValidationError("scene_audit_report.json: 'findings' must be a list")
     for idx, item in enumerate(findings):
         f_label = f"scene_audit_report.json.findings[{idx}]"
         if not isinstance(item, dict):
@@ -956,8 +901,7 @@ def _validate_scene_audit_bundle(
         category = item.get("category")
         if not isinstance(category, str) or category not in ALLOWED_FINDING_CATEGORIES:
             raise BundleValidationError(
-                f"{f_label}: invalid 'category' {category!r} "
-                f"(allowed: {sorted(ALLOWED_FINDING_CATEGORIES)})"
+                f"{f_label}: invalid 'category' {category!r} (allowed: {sorted(ALLOWED_FINDING_CATEGORIES)})"
             )
         if "confidence" in item:
             conf = item["confidence"]
@@ -1021,9 +965,7 @@ def _extract_min_y(meta: dict[str, Any], label: str) -> float:
         min_vec = bounds.get("min")
         if isinstance(min_vec, list) and len(min_vec) >= 2 and _is_real_number(min_vec[1]):
             return float(min_vec[1])
-    raise BundleValidationError(
-        f"{label}: missing finite numeric 'min_y' or 'bounds_meters.min[1]'"
-    )
+    raise BundleValidationError(f"{label}: missing finite numeric 'min_y' or 'bounds_meters.min[1]'")
 
 
 def _extract_named_items(raw: Any, label: str) -> set[str]:
@@ -1036,9 +978,7 @@ def _extract_named_items(raw: Any, label: str) -> set[str]:
         elif isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"].strip():
             names.add(item["name"].strip())
         else:
-            raise BundleValidationError(
-                f"{label}[{idx}]: expected non-empty string or object with non-empty 'name'"
-            )
+            raise BundleValidationError(f"{label}[{idx}]: expected non-empty string or object with non-empty 'name'")
     return names
 
 
@@ -1055,37 +995,30 @@ def _validate_weapon_spec(spec: Any, label: str) -> tuple[str, dict[str, Any]]:
 
     weapon_id = spec.get("weapon_id")
     if not isinstance(weapon_id, str) or not ASSET_ID_RE.fullmatch(weapon_id):
-        raise BundleValidationError(
-            f"{label}: 'weapon_id' must match {ASSET_ID_RE.pattern!r} (got {weapon_id!r})"
-        )
+        raise BundleValidationError(f"{label}: 'weapon_id' must match {ASSET_ID_RE.pattern!r} (got {weapon_id!r})")
 
     for text_key in ("display_name", "owner_fighter_id"):
         val = spec.get(text_key)
         if not isinstance(val, str) or not val.strip():
-            raise BundleValidationError(
-                f"{label}: '{text_key}' must be a non-empty string (got {val!r})"
-            )
+            raise BundleValidationError(f"{label}: '{text_key}' must be a non-empty string (got {val!r})")
 
     for sock_key in ("grip_socket", "holster_socket"):
         sock = spec.get(sock_key)
         if not isinstance(sock, str) or sock not in REQUIRED_3D_SOCKETS_SET:
             raise BundleValidationError(
-                f"{label}: invalid '{sock_key}' {sock!r} "
-                f"(allowed: {list(REQUIRED_3D_SOCKETS)})"
+                f"{label}: invalid '{sock_key}' {sock!r} (allowed: {list(REQUIRED_3D_SOCKETS)})"
             )
 
     draw_mode = spec.get("draw_mode")
     if not isinstance(draw_mode, str) or draw_mode not in ALLOWED_WEAPON_DRAW_MODES:
         raise BundleValidationError(
-            f"{label}: invalid 'draw_mode' {draw_mode!r} "
-            f"(allowed: {sorted(ALLOWED_WEAPON_DRAW_MODES)})"
+            f"{label}: invalid 'draw_mode' {draw_mode!r} (allowed: {sorted(ALLOWED_WEAPON_DRAW_MODES)})"
         )
 
     impact_class = spec.get("impact_class")
     if not isinstance(impact_class, str) or impact_class not in ALLOWED_WEAPON_IMPACT_CLASSES:
         raise BundleValidationError(
-            f"{label}: invalid 'impact_class' {impact_class!r} "
-            f"(allowed: {sorted(ALLOWED_WEAPON_IMPACT_CLASSES)})"
+            f"{label}: invalid 'impact_class' {impact_class!r} (allowed: {sorted(ALLOWED_WEAPON_IMPACT_CLASSES)})"
         )
 
     extents = spec.get("hitbox_extents")
@@ -1106,16 +1039,12 @@ def _validate_weapon_spec(spec: Any, label: str) -> tuple[str, dict[str, Any]]:
 
     mass_kg = phys_src.get("mass_kg")
     if not _is_real_number(mass_kg) or float(mass_kg) <= 0.0:
-        raise BundleValidationError(
-            f"{phys_label}: 'mass_kg' must be a finite number > 0 (got {mass_kg!r})"
-        )
+        raise BundleValidationError(f"{phys_label}: 'mass_kg' must be a finite number > 0 (got {mass_kg!r})")
 
     for param in ("friction", "bounce", "linear_damp", "angular_damp", "disarm_impulse"):
         pval = phys_src.get(param)
         if not _is_real_number(pval) or float(pval) < 0.0:
-            raise BundleValidationError(
-                f"{phys_label}: '{param}' must be a finite number >= 0 (got {pval!r})"
-            )
+            raise BundleValidationError(f"{phys_label}: '{param}' must be a finite number >= 0 (got {pval!r})")
 
     return weapon_id, spec
 
@@ -1161,16 +1090,14 @@ def _resolve_3d_asset_type(obj: dict[str, Any], label: str) -> str:
     if raw_cat is not None:
         if not isinstance(raw_cat, str) or raw_cat not in ALLOWED_3D_ASSET_CATEGORIES:
             raise BundleValidationError(
-                f"{label}: invalid 'asset_category' {raw_cat!r} "
-                f"(allowed: {sorted(ALLOWED_3D_ASSET_CATEGORIES)})"
+                f"{label}: invalid 'asset_category' {raw_cat!r} (allowed: {sorted(ALLOWED_3D_ASSET_CATEGORIES)})"
             )
         resolved_from_cat = ASSET_CATEGORY_TO_TYPE[raw_cat]
 
     if raw_type is not None:
         if not isinstance(raw_type, str) or raw_type not in ALLOWED_3D_ASSET_TYPES:
             raise BundleValidationError(
-                f"{label}: invalid 'asset_type' {raw_type!r} "
-                f"(allowed: {sorted(ALLOWED_3D_ASSET_TYPES)})"
+                f"{label}: invalid 'asset_type' {raw_type!r} (allowed: {sorted(ALLOWED_3D_ASSET_TYPES)})"
             )
         resolved_from_type = raw_type
 
@@ -1186,8 +1113,7 @@ def _resolve_3d_asset_type(obj: dict[str, Any], label: str) -> str:
         return resolved_from_cat
 
     raise BundleValidationError(
-        f"{label}: missing 'asset_type' or 'asset_category' "
-        f"(allowed categories: {sorted(ALLOWED_3D_ASSET_CATEGORIES)})"
+        f"{label}: missing 'asset_type' or 'asset_category' (allowed categories: {sorted(ALLOWED_3D_ASSET_CATEGORIES)})"
     )
 
 
@@ -1229,23 +1155,17 @@ def _validate_animation_pack_glb(data: bytes, label: str) -> list[str]:
             by_name[name] = anim
     missing = [s for s in REQUIRED_ANIMATION_PACK_STATES if s not in by_name]
     if missing:
-        raise BundleValidationError(
-            f"{label}: animation_pack missing required state clips: {missing}"
-        )
+        raise BundleValidationError(f"{label}: animation_pack missing required state clips: {missing}")
     for state in REQUIRED_ANIMATION_PACK_STATES:
         anim = by_name[state]
         channels = anim.get("channels")
         samplers = anim.get("samplers")
         if not isinstance(channels, list) or not channels or not isinstance(samplers, list) or not samplers:
-            raise BundleValidationError(
-                f"{label}: animation '{state}' must have non-empty channels and samplers"
-            )
+            raise BundleValidationError(f"{label}: animation '{state}' must have non-empty channels and samplers")
     return sorted(by_name.keys())
 
 
-def _build_3d_glb_import_bytes(
-    dest_rel: str, asset_type: str, existing_import_path: Path | None = None
-) -> bytes:
+def _build_3d_glb_import_bytes(dest_rel: str, asset_type: str, existing_import_path: Path | None = None) -> bytes:
     retarget_node_block = (
         '"nodes": {\n'
         '"PATH:Skeleton3D": {\n'
@@ -1267,9 +1187,7 @@ def _build_3d_glb_import_bytes(
             '"block": {\n"settings/loop_mode": 1\n},\n'
             '"idle": {\n"settings/loop_mode": 1\n},\n'
             '"run": {\n"settings/loop_mode": 1\n}\n'
-            "},\n"
-            + retarget_node_block
-            + "\n}"
+            "},\n" + retarget_node_block + "\n}"
         )
         lines = [
             "[remap]",
@@ -1364,9 +1282,7 @@ def _build_3d_glb_import_bytes(
     return "\n".join(lines).encode("utf-8")
 
 
-def _build_3d_texture_import_bytes(
-    dest_rel: str, existing_import_path: Path | None = None
-) -> bytes:
+def _build_3d_texture_import_bytes(dest_rel: str, existing_import_path: Path | None = None) -> bytes:
     is_normal = _is_normal_map_texture_name(dest_rel)
     normal_val = "1" if is_normal else "0"
     if existing_import_path is not None and existing_import_path.is_file():
@@ -1441,20 +1357,16 @@ def _validate_3d_asset_bundle(
     if asset_type == "arena_material_kit":
         if coord_system is not None and not _is_valid_coord_system(coord_system):
             raise BundleValidationError(
-                f"{MANIFEST_FILENAME}: 'coord_system' must contain 'Y-Up' and '-Z' "
-                f"(got {coord_system!r})"
+                f"{MANIFEST_FILENAME}: 'coord_system' must contain 'Y-Up' and '-Z' (got {coord_system!r})"
             )
     elif not _is_valid_coord_system(coord_system):
         raise BundleValidationError(
-            f"{MANIFEST_FILENAME}: 'coord_system' must contain 'Y-Up' and '-Z' "
-            f"(got {coord_system!r})"
+            f"{MANIFEST_FILENAME}: 'coord_system' must contain 'Y-Up' and '-Z' (got {coord_system!r})"
         )
 
     normal_format = manifest.get("normal_format")
     if normal_format != "OpenGL +Y":
-        raise BundleValidationError(
-            f"{MANIFEST_FILENAME}: 'normal_format' must be 'OpenGL +Y' (got {normal_format!r})"
-        )
+        raise BundleValidationError(f"{MANIFEST_FILENAME}: 'normal_format' must be 'OpenGL +Y' (got {normal_format!r})")
 
     glb_paths: list[str] = []
     png_dims: dict[str, tuple[int, int]] = {}
@@ -1469,9 +1381,7 @@ def _validate_3d_asset_bundle(
 
         if ext == ".glb":
             if asset_type == "arena_material_kit":
-                raise BundleValidationError(
-                    f"{rel_path}: .glb files are not allowed in 'arena_material_kit' bundles"
-                )
+                raise BundleValidationError(f"{rel_path}: .glb files are not allowed in 'arena_material_kit' bundles")
             _validate_glb_bytes(data, rel_path)
             glb_paths.append(rel_path)
         elif ext == ".png":
@@ -1488,9 +1398,7 @@ def _validate_3d_asset_bundle(
             png_dims[rel_path] = _validate_png_bytes(data, rel_path)
         elif basename == "asset_meta.json":
             if meta_zip_path is not None:
-                raise BundleValidationError(
-                    f"{rel_path}: duplicate asset_meta.json (already saw '{meta_zip_path}')"
-                )
+                raise BundleValidationError(f"{rel_path}: duplicate asset_meta.json (already saw '{meta_zip_path}')")
             parsed = _parse_json_strict(data, rel_path)
             if not isinstance(parsed, dict):
                 raise BundleValidationError(f"{rel_path}: expected JSON object")
@@ -1499,8 +1407,7 @@ def _validate_3d_asset_bundle(
         elif basename == "weapon_spec.json":
             if asset_type != "weapon":
                 raise BundleValidationError(
-                    f"{rel_path}: 'weapon_spec.json' is only allowed for asset_type 'weapon' "
-                    f"(got {asset_type!r})"
+                    f"{rel_path}: 'weapon_spec.json' is only allowed for asset_type 'weapon' (got {asset_type!r})"
                 )
             if weapon_spec_zip_path is not None:
                 raise BundleValidationError(
@@ -1512,9 +1419,7 @@ def _validate_3d_asset_bundle(
             weapon_spec_zip_path = rel_path
             weapon_spec_raw = parsed
         else:
-            raise BundleValidationError(
-                f"{rel_path}: unsupported file for {ASSET_FORGE_APP}"
-            )
+            raise BundleValidationError(f"{rel_path}: unsupported file for {ASSET_FORGE_APP}")
 
     if asset_type == "arena_material_kit":
         if not png_dims:
@@ -1549,21 +1454,17 @@ def _validate_3d_asset_bundle(
         meta_coord = meta_data.get("coord_system")
         if not _is_valid_coord_system(meta_coord):
             raise BundleValidationError(
-                f"{meta_zip_path}: fighter 'coord_system' must contain 'Y-Up' and '-Z' "
-                f"(got {meta_coord!r})"
+                f"{meta_zip_path}: fighter 'coord_system' must contain 'Y-Up' and '-Z' (got {meta_coord!r})"
             )
         min_y = _extract_min_y(meta_data, meta_zip_path)
         if abs(min_y) > MIN_Y_TOLERANCE:
             raise BundleValidationError(
-                f"{meta_zip_path}: fighter min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} "
-                f"(got {min_y!r})"
+                f"{meta_zip_path}: fighter min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} (got {min_y!r})"
             )
         sockets = _extract_named_items(meta_data.get("sockets"), f"{meta_zip_path}.sockets")
         missing_sockets = [s for s in REQUIRED_3D_SOCKETS if s not in sockets]
         if missing_sockets:
-            raise BundleValidationError(
-                f"{meta_zip_path}: fighter missing required sockets: {missing_sockets}"
-            )
+            raise BundleValidationError(f"{meta_zip_path}: fighter missing required sockets: {missing_sockets}")
         if meta_data.get("has_fused_weapon") is True or meta_data.get("fused_weapon") is True:
             raise BundleValidationError(
                 f"{meta_zip_path}: fighter must not contain a fused weapon "
@@ -1573,22 +1474,15 @@ def _validate_3d_asset_bundle(
             if count_key in meta_data and meta_data[count_key] is not None:
                 cval = meta_data[count_key]
                 if not _is_real_number(cval) or int(cval) != 1 or float(cval) != 1.0:
-                    raise BundleValidationError(
-                        f"{meta_zip_path}: fighter '{count_key}' must be == 1 (got {cval!r})"
-                    )
-        fighter_visual_approved[asset_id] = _validate_fighter_visual_approved(
-            meta_data, meta_zip_path
-        )
+                    raise BundleValidationError(f"{meta_zip_path}: fighter '{count_key}' must be == 1 (got {cval!r})")
+        fighter_visual_approved[asset_id] = _validate_fighter_visual_approved(meta_data, meta_zip_path)
         dest_dir_rel = f"assets/studio_3d/fighters/{asset_id}"
     elif asset_type == "weapon":
         grip_origin = meta_data.get("grip_origin")
         if (
             not isinstance(grip_origin, list)
             or len(grip_origin) != 3
-            or not all(
-                _is_real_number(v) and abs(float(v)) <= GRIP_ORIGIN_TOLERANCE
-                for v in grip_origin
-            )
+            or not all(_is_real_number(v) and abs(float(v)) <= GRIP_ORIGIN_TOLERANCE for v in grip_origin)
         ):
             raise BundleValidationError(
                 f"{meta_zip_path}: weapon 'grip_origin' must be [0, 0, 0] within "
@@ -1597,13 +1491,9 @@ def _validate_3d_asset_bundle(
         markers = _extract_named_items(meta_data.get("markers"), f"{meta_zip_path}.markers")
         missing_markers = [m for m in REQUIRED_WEAPON_MARKERS if m not in markers]
         if missing_markers:
-            raise BundleValidationError(
-                f"{meta_zip_path}: weapon missing required markers: {missing_markers}"
-            )
+            raise BundleValidationError(f"{meta_zip_path}: weapon missing required markers: {missing_markers}")
         if weapon_spec_zip_path is None or weapon_spec_raw is None:
-            raise BundleValidationError(
-                f"{ASSET_FORGE_APP}: weapon bundle missing required 'weapon_spec.json'"
-            )
+            raise BundleValidationError(f"{ASSET_FORGE_APP}: weapon bundle missing required 'weapon_spec.json'")
         weapon_id, validated_spec = _validate_weapon_spec(weapon_spec_raw, weapon_spec_zip_path)
         dest_dir_rel = f"assets/studio_3d/weapons/{weapon_id}"
         primary_glb_name = posixpath.basename(glb_paths[0])
@@ -1637,8 +1527,7 @@ def _validate_3d_asset_bundle(
         min_y = _extract_min_y(meta_data, meta_zip_path)
         if abs(min_y) > MIN_Y_TOLERANCE:
             raise BundleValidationError(
-                f"{meta_zip_path}: arena_prop min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} "
-                f"(got {min_y!r})"
+                f"{meta_zip_path}: arena_prop min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} (got {min_y!r})"
             )
         spawn_radius = meta_data.get("spawn_clear_radius_m")
         if spawn_radius is None:
@@ -1652,14 +1541,9 @@ def _validate_3d_asset_bundle(
     elif asset_type == "arena_material_kit":
         manifest_arena_id = manifest.get("arena_id")
         meta_arena_id = meta_data.get("arena_id")
-        if (
-            manifest_arena_id is not None
-            and meta_arena_id is not None
-            and manifest_arena_id != meta_arena_id
-        ):
+        if manifest_arena_id is not None and meta_arena_id is not None and manifest_arena_id != meta_arena_id:
             raise BundleValidationError(
-                f"{meta_zip_path}: 'arena_id' {meta_arena_id!r} does not match manifest "
-                f"{manifest_arena_id!r}"
+                f"{meta_zip_path}: 'arena_id' {meta_arena_id!r} does not match manifest {manifest_arena_id!r}"
             )
         arena_id_raw = (
             manifest_arena_id
@@ -1668,8 +1552,7 @@ def _validate_3d_asset_bundle(
         )
         if not isinstance(arena_id_raw, str) or not ASSET_ID_RE.fullmatch(arena_id_raw):
             raise BundleValidationError(
-                f"{meta_zip_path}: 'arena_id' must match {ASSET_ID_RE.pattern!r} "
-                f"(got {arena_id_raw!r})"
+                f"{meta_zip_path}: 'arena_id' must match {ASSET_ID_RE.pattern!r} (got {arena_id_raw!r})"
             )
         dest_dir_rel = f"assets/studio_3d/arenas/{arena_id_raw}/materials"
     elif asset_type == "animation_pack":
@@ -1680,8 +1563,7 @@ def _validate_3d_asset_bundle(
         min_y = _extract_min_y(meta_data, meta_zip_path)
         if abs(min_y) > MIN_Y_TOLERANCE:
             raise BundleValidationError(
-                f"{meta_zip_path}: arena_shell min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} "
-                f"(got {min_y!r})"
+                f"{meta_zip_path}: arena_shell min_y must satisfy abs(min_y) <= {MIN_Y_TOLERANCE} (got {min_y!r})"
             )
         dest_dir_rel = f"assets/studio_3d/arenas/{asset_id}"
 
@@ -1710,9 +1592,7 @@ def _validate_3d_asset_bundle(
                     f"{rel_path}: destination collision on '{import_dest_rel}' with '{seen_dests[import_dest_rel]}'"
                 )
             seen_dests[import_dest_rel] = f"{rel_path}.import"
-            import_dest_abs = _ensure_within_root(
-                project_root, project_root / import_dest_rel, f"{rel_path}.import"
-            )
+            import_dest_abs = _ensure_within_root(project_root, project_root / import_dest_rel, f"{rel_path}.import")
             import_bytes = _build_3d_texture_import_bytes(dest_rel, import_dest_abs)
             planned.append(
                 PlannedWrite(
@@ -1730,9 +1610,7 @@ def _validate_3d_asset_bundle(
                     f"{rel_path}: destination collision on '{import_dest_rel}' with '{seen_dests[import_dest_rel]}'"
                 )
             seen_dests[import_dest_rel] = f"{rel_path}.import"
-            import_dest_abs = _ensure_within_root(
-                project_root, project_root / import_dest_rel, f"{rel_path}.import"
-            )
+            import_dest_abs = _ensure_within_root(project_root, project_root / import_dest_rel, f"{rel_path}.import")
             import_bytes = _build_3d_glb_import_bytes(dest_rel, asset_type, import_dest_abs)
             planned.append(
                 PlannedWrite(
@@ -1746,12 +1624,8 @@ def _validate_3d_asset_bundle(
 
     manifest_dest_rel = f"{dest_dir_rel}/{MANIFEST_FILENAME}"
     if manifest_dest_rel in seen_dests:
-        raise BundleValidationError(
-            f"{MANIFEST_FILENAME}: destination collision on '{manifest_dest_rel}'"
-        )
-    manifest_dest_abs = _ensure_within_root(
-        project_root, project_root / manifest_dest_rel, MANIFEST_FILENAME
-    )
+        raise BundleValidationError(f"{MANIFEST_FILENAME}: destination collision on '{manifest_dest_rel}'")
+    manifest_dest_abs = _ensure_within_root(project_root, project_root / manifest_dest_rel, MANIFEST_FILENAME)
     planned.append(
         PlannedWrite(
             bundle_path,
@@ -1765,12 +1639,8 @@ def _validate_3d_asset_bundle(
     return planned, catalog_updates, fighter_visual_approved
 
 
-def _load_and_merge_weapons_catalog(
-    project_root: Path, updates: dict[str, dict[str, Any]]
-) -> tuple[Path, bytes]:
-    catalog_abs = _ensure_within_root(
-        project_root, project_root / WEAPONS_CATALOG_REL, WEAPONS_CATALOG_REL
-    )
+def _load_and_merge_weapons_catalog(project_root: Path, updates: dict[str, dict[str, Any]]) -> tuple[Path, bytes]:
+    catalog_abs = _ensure_within_root(project_root, project_root / WEAPONS_CATALOG_REL, WEAPONS_CATALOG_REL)
     if catalog_abs.is_file():
         existing_raw = catalog_abs.read_bytes()
         catalog_obj = _parse_json_strict(existing_raw, WEAPONS_CATALOG_REL)
@@ -1791,11 +1661,7 @@ def _load_and_merge_weapons_catalog(
         incoming = updates[weapon_id]
         if isinstance(existing_entry, dict):
             merged = dict(existing_entry)
-            merged_phys = (
-                dict(existing_entry["physics"])
-                if isinstance(existing_entry.get("physics"), dict)
-                else {}
-            )
+            merged_phys = dict(existing_entry["physics"]) if isinstance(existing_entry.get("physics"), dict) else {}
             for k, v in incoming.items():
                 if k == "physics" and isinstance(v, dict):
                     merged_phys.update(v)
@@ -1811,9 +1677,7 @@ def _load_and_merge_weapons_catalog(
     return catalog_abs, serialized
 
 
-def _check_zip_compression_ratio(
-    label: str, uncompressed_bytes: int, compressed_bytes: int
-) -> None:
+def _check_zip_compression_ratio(label: str, uncompressed_bytes: int, compressed_bytes: int) -> None:
     if uncompressed_bytes < MIN_COMPRESSION_RATIO_CHECK_BYTES:
         return
     if compressed_bytes <= 0:
@@ -1824,8 +1688,7 @@ def _check_zip_compression_ratio(
     ratio = uncompressed_bytes / compressed_bytes
     if ratio > MAX_BUNDLE_COMPRESSION_RATIO:
         raise BundleValidationError(
-            f"{label}: compression ratio {ratio:.1f}x exceeds maximum "
-            f"{MAX_BUNDLE_COMPRESSION_RATIO}x"
+            f"{label}: compression ratio {ratio:.1f}x exceeds maximum {MAX_BUNDLE_COMPRESSION_RATIO}x"
         )
 
 
@@ -1838,8 +1701,7 @@ def _read_zip_entry_bounded(
     label = f"zip:{info.filename}"
     if info.file_size > max_entry_bytes:
         raise BundleValidationError(
-            f"{label}: uncompressed size {info.file_size} bytes exceeds "
-            f"per-entry limit of {max_entry_bytes} bytes"
+            f"{label}: uncompressed size {info.file_size} bytes exceeds per-entry limit of {max_entry_bytes} bytes"
         )
     if info.file_size > remaining_total_bytes:
         raise BundleValidationError(
@@ -1859,8 +1721,7 @@ def _read_zip_entry_bounded(
             bytes_read += len(chunk)
             if bytes_read > max_entry_bytes:
                 raise BundleValidationError(
-                    f"{label}: decompressed stream exceeds per-entry limit of "
-                    f"{max_entry_bytes} bytes"
+                    f"{label}: decompressed stream exceeds per-entry limit of {max_entry_bytes} bytes"
                 )
             if bytes_read > remaining_total_bytes:
                 raise BundleValidationError(
@@ -1916,17 +1777,13 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
                         f"zip:{norm_name}: cumulative uncompressed size {declared_total_bytes} bytes "
                         f"exceeds bundle limit of {MAX_BUNDLE_TOTAL_BYTES} bytes"
                     )
-                _check_zip_compression_ratio(
-                    f"zip:{norm_name}", info.file_size, info.compress_size
-                )
+                _check_zip_compression_ratio(f"zip:{norm_name}", info.file_size, info.compress_size)
 
                 seen_names.add(norm_name)
                 file_entries.append((norm_name, info))
 
             if MANIFEST_FILENAME not in seen_names:
-                raise BundleValidationError(
-                    f"Missing required manifest '{MANIFEST_FILENAME}' at zip root"
-                )
+                raise BundleValidationError(f"Missing required manifest '{MANIFEST_FILENAME}' at zip root")
 
             raw_entries: dict[str, bytes] = {}
             total_bytes_read = 0
@@ -1958,22 +1815,19 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
         source_app = manifest.get("source_app")
         if source_app not in ALLOWED_SOURCE_APPS:
             raise BundleValidationError(
-                f"{MANIFEST_FILENAME}: invalid 'source_app' {source_app!r} "
-                f"(allowed: {sorted(ALLOWED_SOURCE_APPS)})"
+                f"{MANIFEST_FILENAME}: invalid 'source_app' {source_app!r} (allowed: {sorted(ALLOWED_SOURCE_APPS)})"
             )
         result.source_app = source_app
 
         if manifest.get("project") != PROJECT_NAME:
             raise BundleValidationError(
-                f"{MANIFEST_FILENAME}: 'project' must be {PROJECT_NAME!r} "
-                f"(got {manifest.get('project')!r})"
+                f"{MANIFEST_FILENAME}: 'project' must be {PROJECT_NAME!r} (got {manifest.get('project')!r})"
             )
 
         target_engine = manifest.get("target_engine")
         if not isinstance(target_engine, str) or REQUIRED_ENGINE_SUBSTR not in target_engine:
             raise BundleValidationError(
-                f"{MANIFEST_FILENAME}: 'target_engine' must contain {REQUIRED_ENGINE_SUBSTR!r} "
-                f"(got {target_engine!r})"
+                f"{MANIFEST_FILENAME}: 'target_engine' must contain {REQUIRED_ENGINE_SUBSTR!r} (got {target_engine!r})"
             )
 
         allow_glb = source_app == ASSET_FORGE_APP
@@ -1989,26 +1843,18 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
         unlisted = sorted(payload_set - manifest_set)
         missing = sorted(manifest_set - payload_set)
         if unlisted:
-            raise BundleValidationError(
-                f"{MANIFEST_FILENAME}: archive files missing from manifest 'files': {unlisted}"
-            )
+            raise BundleValidationError(f"{MANIFEST_FILENAME}: archive files missing from manifest 'files': {unlisted}")
         if missing:
             raise BundleValidationError(
                 f"{MANIFEST_FILENAME}: manifest 'files' entries missing from archive: {missing}"
             )
 
         if source_app == "SIAG-Visual-Physics-Studio":
-            result.planned_writes = _validate_visual_bundle(
-                bundle_path, project_root, manifest, payload_entries
-            )
+            result.planned_writes = _validate_visual_bundle(bundle_path, project_root, manifest, payload_entries)
         elif source_app == "SIAG-Core-World-Architect":
-            result.planned_writes = _validate_core_bundle(
-                bundle_path, project_root, payload_entries
-            )
+            result.planned_writes = _validate_core_bundle(bundle_path, project_root, payload_entries)
         elif source_app == "SLIAG-Audio-Lab":
-            result.planned_writes = _validate_audio_bundle(
-                bundle_path, project_root, payload_entries, manifest_meta
-            )
+            result.planned_writes = _validate_audio_bundle(bundle_path, project_root, payload_entries, manifest_meta)
         elif source_app == "SIAG-Scene-Analyzer":
             result.planned_writes = _validate_scene_audit_bundle(
                 bundle_path,
@@ -2166,9 +2012,7 @@ def run_self_test(project_root: Path) -> int:
                 ),
                 "spark_normal.png": _make_1x1_png(),
                 "spark_glow.gdshader": b"shader_type spatial;\nvoid fragment() { ALBEDO = vec3(1.0); }\n",
-                "hitfeel_physics.json": _json_bytes(
-                    {"spawn_clear_radius": 2.5, "reset_sleeping": True}
-                ),
+                "hitfeel_physics.json": _json_bytes({"spawn_clear_radius": 2.5, "reset_sleeping": True}),
             },
         )
 
@@ -2330,7 +2174,7 @@ def run_self_test(project_root: Path) -> int:
                 "SCENE_FIX_BACKLOG.md": (
                     "# SCENE FIX BACKLOG — The Slaughter~out!?\n\n"
                     "- **[BUG_VISIVO] Piedi leggermente affondati** (CONFERMATO · Confidenza 92%)\n"
-                ).encode("utf-8"),
+                ).encode(),
             },
         )
 
@@ -2376,11 +2220,11 @@ def run_self_test(project_root: Path) -> int:
                     "| Priorità | Scena | Problema | Target Modulo SIAG / C:\\SLA |\n"
                     "| --- | --- | --- | --- |\n"
                     "| P1 | `scene_hub_3d` | HEX monitor spento | `SIAG-Visual-Physics-Studio` |\n"
-                ).encode("utf-8"),
+                ).encode(),
                 "SCENE_AUDIT_LOG.md": (
                     "# SCENE AUDIT LOG — The Slaughter~out!?\n\n"
                     "## scene_hub_3d\n- Descrizione oggettiva: Hub bunker 3D.\n"
-                ).encode("utf-8"),
+                ).encode(),
             },
         )
 
@@ -2794,11 +2638,7 @@ def run_self_test(project_root: Path) -> int:
                     len(res.planned_writes) == len(expected_names)
                     and {posixpath.basename(d) for d in audit_dests} == expected_names
                     and all(d.startswith(f"{AUDIT_OUTPUT_ROOT_REL}/") for d in audit_dests)
-                    and not any(
-                        d.startswith(p)
-                        for d in audit_dests
-                        for p in AUDIT_PROTECTED_PREFIXES
-                    )
+                    and not any(d.startswith(p) for d in audit_dests for p in AUDIT_PROTECTED_PREFIXES)
                 )
                 if not isolated:
                     passed = False
@@ -2817,14 +2657,9 @@ def run_self_test(project_root: Path) -> int:
                         ]
                     )
                     written = sorted(
-                        str(p.relative_to(mock_root)).replace("\\", "/")
-                        for p in mock_root.rglob("*")
-                        if p.is_file()
+                        str(p.relative_to(mock_root)).replace("\\", "/") for p in mock_root.rglob("*") if p.is_file()
                     )
-                    touched_protected = any(
-                        (mock_root / p.rstrip("/")).exists()
-                        for p in AUDIT_PROTECTED_PREFIXES
-                    )
+                    touched_protected = any((mock_root / p.rstrip("/")).exists() for p in AUDIT_PROTECTED_PREFIXES)
                     apply_ok = (
                         rc == 0
                         and len(written) == len(expected_names)
@@ -2858,9 +2693,7 @@ def run_self_test(project_root: Path) -> int:
                     ]
                 )
                 written = sorted(
-                    str(p.relative_to(mock_root)).replace("\\", "/")
-                    for p in mock_root.rglob("*")
-                    if p.is_file()
+                    str(p.relative_to(mock_root)).replace("\\", "/") for p in mock_root.rglob("*") if p.is_file()
                 )
                 expected_files = sorted(
                     [
@@ -2881,7 +2714,9 @@ def run_self_test(project_root: Path) -> int:
                 albedo_imp = (mock_root / f"{expected_dir}/kairo_albedo.png.import").read_text(encoding="utf-8")
                 normal_imp = (mock_root / f"{expected_dir}/kairo_normal_gl.png.import").read_text(encoding="utf-8")
                 orm_imp = (mock_root / f"{expected_dir}/kairo_orm.png.import").read_text(encoding="utf-8")
-                emissive_imp = (mock_root / f"{expected_dir}/kairo_emissive_mask.png.import").read_text(encoding="utf-8")
+                emissive_imp = (mock_root / f"{expected_dir}/kairo_emissive_mask.png.import").read_text(
+                    encoding="utf-8"
+                )
                 glb_imp = (mock_root / f"{expected_dir}/kairo_v2.glb.import").read_text(encoding="utf-8")
                 imports_ok = (
                     'uid="uid://test_keep_uid"' in albedo_imp
@@ -2925,11 +2760,7 @@ def run_self_test(project_root: Path) -> int:
                 "valid_3d_fighter_approved_free_bridge",
                 "valid_3d_fighter_approved_cloud_api",
             ):
-                fid = (
-                    "kairo_free_bridge"
-                    if label == "valid_3d_fighter_approved_free_bridge"
-                    else "kairo_cloud_api"
-                )
+                fid = "kairo_free_bridge" if label == "valid_3d_fighter_approved_free_bridge" else "kairo_cloud_api"
                 pipe = "free_bridge" if fid == "kairo_free_bridge" else "cloud_api"
                 passed = res.fighter_visual_approved.get(fid) is True
                 detail = (
@@ -2951,9 +2782,7 @@ def run_self_test(project_root: Path) -> int:
                 )
                 expected_dir = "assets/studio_3d/arenas/parcheggio_slug/materials"
                 written = sorted(
-                    str(p.relative_to(mock_root)).replace("\\", "/")
-                    for p in mock_root.rglob("*")
-                    if p.is_file()
+                    str(p.relative_to(mock_root)).replace("\\", "/") for p in mock_root.rglob("*") if p.is_file()
                 )
                 expected_files = sorted(
                     [
@@ -3006,9 +2835,7 @@ def run_self_test(project_root: Path) -> int:
                         and w_entry.get("glb_path") == f"res://{expected_dir}/iron_katana.glb"
                     )
                 written = sorted(
-                    str(p.relative_to(mock_root)).replace("\\", "/")
-                    for p in mock_root.rglob("*")
-                    if p.is_file()
+                    str(p.relative_to(mock_root)).replace("\\", "/") for p in mock_root.rglob("*") if p.is_file()
                 )
                 expected_files = sorted(
                     [
@@ -3054,9 +2881,7 @@ def run_self_test(project_root: Path) -> int:
                 )
                 expected_dir = "assets/studio_3d/props/oil_barrel_01"
                 written = sorted(
-                    str(p.relative_to(mock_root)).replace("\\", "/")
-                    for p in mock_root.rglob("*")
-                    if p.is_file()
+                    str(p.relative_to(mock_root)).replace("\\", "/") for p in mock_root.rglob("*") if p.is_file()
                 )
                 expected_files = sorted(
                     [
@@ -3117,11 +2942,7 @@ def run_self_test(project_root: Path) -> int:
                     else f"APPLY CHECK FAILED (rc={rc}, catalog_ok={catalog_ok})"
                 )
             else:
-                detail = (
-                    f"dry-run OK ({len(res.planned_writes)} files)"
-                    if passed
-                    else "; ".join(res.errors)
-                )
+                detail = f"dry-run OK ({len(res.planned_writes)} files)" if passed else "; ".join(res.errors)
             checks.append((label, passed, detail))
             if not passed:
                 all_ok = False
@@ -3351,9 +3172,7 @@ def run_self_test(project_root: Path) -> int:
                     {
                         "source_app": "SIAG-Scene-Analyzer",
                         "scope": READ_ONLY_AUDIT_SCOPE,
-                        "findings": [
-                            {"category": "NON_AMMESSA", "confidence": 50}
-                        ],
+                        "findings": [{"category": "NON_AMMESSA", "confidence": 50}],
                     }
                 ),
                 "SCENE_FIX_BACKLOG.md": b"# Backlog\n- category test\n",
@@ -3921,18 +3740,14 @@ def run_self_test(project_root: Path) -> int:
         )
 
         hostile_oversized_entry = test_dir / "hostile_oversized_entry.zip"
-        with zipfile.ZipFile(
-            hostile_oversized_entry, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
-        ) as zf:
+        with zipfile.ZipFile(hostile_oversized_entry, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
             zf.writestr("notes.md", b"A" * (64 * 1024 * 1024))
 
         hostile_cumulative_size = test_dir / "hostile_cumulative_size.zip"
         # 5 entries of 28 MiB each (= 140 MiB > 128 MiB) with ~53x compression ratio (< 100x)
         incompressible_prefix = random.Random(42).randbytes(512 * 1024)
         chunk_28m = incompressible_prefix + (b"B" * (28 * 1024 * 1024 - len(incompressible_prefix)))
-        with zipfile.ZipFile(
-            hostile_cumulative_size, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1
-        ) as zf:
+        with zipfile.ZipFile(hostile_cumulative_size, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
             zf.writestr(
                 MANIFEST_FILENAME,
                 _json_bytes(
@@ -3948,9 +3763,7 @@ def run_self_test(project_root: Path) -> int:
                 zf.writestr(f"part_{i}.txt", chunk_28m)
 
         hostile_excessive_entries = test_dir / "hostile_excessive_entries.zip"
-        with zipfile.ZipFile(
-            hostile_excessive_entries, "w", compression=zipfile.ZIP_DEFLATED
-        ) as zf:
+        with zipfile.ZipFile(hostile_excessive_entries, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             zf.writestr(
                 MANIFEST_FILENAME,
                 _json_bytes(
@@ -3966,9 +3779,7 @@ def run_self_test(project_root: Path) -> int:
                 zf.writestr(f"f_{i}.txt", b"x")
 
         hostile_compression_ratio = test_dir / "hostile_compression_ratio.zip"
-        with zipfile.ZipFile(
-            hostile_compression_ratio, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
-        ) as zf:
+        with zipfile.ZipFile(hostile_compression_ratio, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
             zf.writestr(
                 MANIFEST_FILENAME,
                 _json_bytes(
@@ -3986,9 +3797,7 @@ def run_self_test(project_root: Path) -> int:
         spoof_payload = incompressible_prefix + (
             b"C" * (MAX_BUNDLE_ENTRY_BYTES + 128 * 1024 - len(incompressible_prefix))
         )
-        with zipfile.ZipFile(
-            hostile_spoofed_file_size, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1
-        ) as zf:
+        with zipfile.ZipFile(hostile_spoofed_file_size, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
             zf.writestr(
                 MANIFEST_FILENAME,
                 _json_bytes(
@@ -4050,13 +3859,9 @@ def run_self_test(project_root: Path) -> int:
         for label, zpath, expected_hint in hostile_cases:
             res = validate_bundle(zpath, project_root)
             err_text = "; ".join(res.errors)
-            passed = (
-                (not res.ok)
-                and (len(res.planned_writes) == 0)
-                and (expected_hint.lower() in err_text.lower())
-            )
-            detail = f"REJECTED ({err_text})" if passed else (
-                "UNEXPECTED PASS" if res.ok else f"WRONG ERROR ({err_text})"
+            passed = (not res.ok) and (len(res.planned_writes) == 0) and (expected_hint.lower() in err_text.lower())
+            detail = (
+                f"REJECTED ({err_text})" if passed else ("UNEXPECTED PASS" if res.ok else f"WRONG ERROR ({err_text})")
             )
             checks.append((label, passed, detail))
             if not passed:
@@ -4070,7 +3875,7 @@ def run_self_test(project_root: Path) -> int:
                 self._remaining = total_chunks
                 self.reads = 0
 
-            def __enter__(self) -> "_SpoofedZipStream":
+            def __enter__(self) -> _SpoofedZipStream:
                 return self
 
             def __exit__(self, *args: Any) -> None:
@@ -4221,10 +4026,7 @@ def main(argv: list[str] | None = None) -> int:
 
     for res in results:
         if res.ok:
-            print(
-                f"[PASS] {res.bundle_path.name} ({res.source_app}) -> "
-                f"{len(res.planned_writes)} file(s)"
-            )
+            print(f"[PASS] {res.bundle_path.name} ({res.source_app}) -> {len(res.planned_writes)} file(s)")
             for pw in res.planned_writes:
                 print(f"  - {pw.zip_path} => {pw.dest_rel}")
             for wid in sorted(res.catalog_updates):

@@ -21,10 +21,12 @@ var _arena_sub_lbl: Label
 var _p1_portrait_host: Control
 var _p2_portrait_host: Control
 
+
 func _init() -> void:
 	name = "VsSplashBanner"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 
 static func is_owl_cave_canonical_matchup(p1_id: String, p2_id: String, p_arena_id: String) -> bool:
 	if p_arena_id != "owl_cave_arena":
@@ -33,12 +35,14 @@ static func is_owl_cave_canonical_matchup(p1_id: String, p2_id: String, p_arena_
 	var b := p2_id.strip_edges().to_lower()
 	return (a == "sonny_sawjer" and b == "mokujin") or (a == "mokujin" and b == "sonny_sawjer")
 
+
 func setup(p1_id: String, p2_id: String, p_arena_id: String) -> void:
 	p1_fighter_id = p1_id
 	p2_fighter_id = p2_id
 	arena_id = p_arena_id
 	uses_owl_cave_artwork = is_owl_cave_canonical_matchup(p1_id, p2_id, p_arena_id)
 	_build_banner()
+
 
 func _build_banner() -> void:
 	for c: Node in get_children():
@@ -90,7 +94,16 @@ func _build_banner() -> void:
 	_tint_rect.name = "ArenaAccentTint"
 	_tint_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tint_rect.color = Color(0.02, 0.03, 0.04, 0.56) if hc else Color(arena_accent.r * 0.14, arena_accent.g * 0.14, arena_accent.b * 0.18, 0.48 if not uses_owl_cave_artwork else 0.26)
+	_tint_rect.color = (
+		Color(0.02, 0.03, 0.04, 0.56)
+		if hc
+		else Color(
+			arena_accent.r * 0.14,
+			arena_accent.g * 0.14,
+			arena_accent.b * 0.18,
+			0.48 if not uses_owl_cave_artwork else 0.26
+		)
+	)
 	add_child(_tint_rect)
 
 	var margin := MarginContainer.new()
@@ -113,7 +126,9 @@ func _build_banner() -> void:
 	arena_panel.name = "ArenaHeaderPanel"
 	arena_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	arena_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	arena_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(arena_accent, Color(0.03, 0.045, 0.06, 0.92), 2))
+	arena_panel.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_dark_glass_panel_style(arena_accent, Color(0.03, 0.045, 0.06, 0.92), 2)
+	)
 	outer.add_child(arena_panel)
 
 	var arena_vb := VBoxContainer.new()
@@ -126,7 +141,13 @@ func _build_banner() -> void:
 	_arena_name_lbl.text = arena_name
 	_arena_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_arena_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiThemeFactory.style_outlined_label(_arena_name_lbl, 20, UiThemeFactory.COL_HC_TEXT if hc else arena_accent.lightened(0.2), 4, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	UiThemeFactory.style_outlined_label(
+		_arena_name_lbl,
+		20,
+		UiThemeFactory.COL_HC_TEXT if hc else arena_accent.lightened(0.2),
+		4,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	arena_vb.add_child(_arena_name_lbl)
 
 	if not arena_sub.is_empty():
@@ -156,19 +177,26 @@ func _build_banner() -> void:
 	vs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vs_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	vs_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiThemeFactory.style_outlined_label(vs_lbl, 56, UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_WARN, 6, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	UiThemeFactory.style_outlined_label(
+		vs_lbl, 56, UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_WARN, 6, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	row.add_child(vs_lbl)
 
 	var p2_card := _make_fighter_card("P2", p2_fighter_id, p2_name, p2_role, p2_accent, false)
 	row.add_child(p2_card)
 
-func _make_fighter_card(slot_tag: String, fid: String, display_name: String, role_str: String, accent: Color, is_p1: bool) -> PanelContainer:
+
+func _make_fighter_card(
+	slot_tag: String, fid: String, display_name: String, role_str: String, accent: Color, is_p1: bool
+) -> PanelContainer:
 	var hc := UiThemeFactory.is_high_contrast()
 	var card := PanelContainer.new()
 	card.name = "%sSplashCard" % slot_tag
 	card.custom_minimum_size = Vector2(340, 0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(accent, Color(0.035, 0.048, 0.064, 0.92), 2))
+	card.add_theme_stylebox_override(
+		"panel", UiThemeFactory.make_dark_glass_panel_style(accent, Color(0.035, 0.048, 0.064, 0.92), 2)
+	)
 
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -215,6 +243,7 @@ func _make_fighter_card(slot_tag: String, fid: String, display_name: String, rol
 	vb.add_child(role_lbl)
 
 	return card
+
 
 func refresh_high_contrast() -> void:
 	if not p1_fighter_id.is_empty() or not p2_fighter_id.is_empty():

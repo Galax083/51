@@ -5,26 +5,42 @@ extends SceneTree
 
 var _failures: Array[String] = []
 
+
 func _assert(cond: bool, msg: String) -> void:
 	if not cond:
 		_failures.append(msg)
 		push_error("[verify_localization] FAIL: " + msg)
+
 
 func _initialize() -> void:
 	# 1. Verify EN and IT catalogs load via TranslationServer
 	TranslationServer.set_locale("en")
 	_assert(TranslationServer.translate("TITLE_MENU_SETTINGS") == "•  Settings", "EN TITLE_MENU_SETTINGS mismatch")
 	_assert(TranslationServer.translate("INPUT_DEVICE_KBM") == "KEYBOARD / MOUSE", "EN INPUT_DEVICE_KBM mismatch")
-	_assert(TranslationServer.translate("STEAM_STATUS_TERMINAL") == "In the Slug Bunker Terminal", "EN STEAM_STATUS_TERMINAL mismatch")
+	_assert(
+		TranslationServer.translate("STEAM_STATUS_TERMINAL") == "In the Slug Bunker Terminal",
+		"EN STEAM_STATUS_TERMINAL mismatch"
+	)
 	_assert(TranslationServer.translate("Sequenza del Cortile") == "Courtyard Sequence", "EN Nastysean move 1 mismatch")
-	_assert(TranslationServer.translate("MOD_NASTYSEAN_STAMINA_MALUS") == "Stamina Penalty (+25% L1/Dash CD)", "EN stamina malus mismatch")
+	_assert(
+		TranslationServer.translate("MOD_NASTYSEAN_STAMINA_MALUS") == "Stamina Penalty (+25% L1/Dash CD)",
+		"EN stamina malus mismatch"
+	)
 
 	TranslationServer.set_locale("it")
 	_assert(TranslationServer.translate("TITLE_MENU_SETTINGS") == "•  Impostazioni", "IT TITLE_MENU_SETTINGS mismatch")
 	_assert(TranslationServer.translate("INPUT_DEVICE_KBM") == "TASTIERA / MOUSE", "IT INPUT_DEVICE_KBM mismatch")
-	_assert(TranslationServer.translate("STEAM_STATUS_TERMINAL") == "Nel Terminale Slug Bunker", "IT STEAM_STATUS_TERMINAL mismatch")
-	_assert(TranslationServer.translate("Sequenza del Cortile") == "Sequenza del Cortile", "IT Nastysean move 1 mismatch")
-	_assert(TranslationServer.translate("MOD_NASTYSEAN_STAMINA_MALUS") == "Malus Stamina (+25% CD L1/Dash)", "IT stamina malus mismatch")
+	_assert(
+		TranslationServer.translate("STEAM_STATUS_TERMINAL") == "Nel Terminale Slug Bunker",
+		"IT STEAM_STATUS_TERMINAL mismatch"
+	)
+	_assert(
+		TranslationServer.translate("Sequenza del Cortile") == "Sequenza del Cortile", "IT Nastysean move 1 mismatch"
+	)
+	_assert(
+		TranslationServer.translate("MOD_NASTYSEAN_STAMINA_MALUS") == "Malus Stamina (+25% CD L1/Dash)",
+		"IT stamina malus mismatch"
+	)
 
 	# 2. Verify unsupported locale falls back to English
 	var gs: Node = root.get_node_or_null("GameState")
@@ -60,10 +76,18 @@ func _initialize() -> void:
 		_assert(moves.size() == 15, "nastysean.tres should have 15 moves")
 		if not moves.is_empty():
 			var m0 = moves[0]
-			_assert(str(m0.get("move_name")) == "Sequenza del Cortile", "Baseline invariant: move_name must remain 'Sequenza del Cortile'")
+			_assert(
+				str(m0.get("move_name")) == "Sequenza del Cortile",
+				"Baseline invariant: move_name must remain 'Sequenza del Cortile'"
+			)
 			TranslationServer.set_locale("en")
-			_assert(str(m0.call("get_localized_name")) == "Courtyard Sequence", "MoveData.get_localized_name() EN mismatch")
-			_assert("Boxing jab-cross" in str(m0.call("get_localized_description")), "MoveData.get_localized_description() EN mismatch")
+			_assert(
+				str(m0.call("get_localized_name")) == "Courtyard Sequence", "MoveData.get_localized_name() EN mismatch"
+			)
+			_assert(
+				"Boxing jab-cross" in str(m0.call("get_localized_description")),
+				"MoveData.get_localized_description() EN mismatch"
+			)
 
 	if _failures.is_empty():
 		print("[verify_localization] ALL RUNTIME CHECKS PASSED.")
