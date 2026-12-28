@@ -1,0 +1,3269 @@
+# The Slaughter~out!? — Italian (it) Translation Catalog
+# Copyright (C) Galax083 / Slaughterhouse
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: The Slaughter~out!? Alpha 0.6\n"
+"POT-Creation-Date: 2026-12-27 19:45+0000\n"
+"PO-Revision-Date: 2026-12-27 19:45+0000\n"
+"Last-Translator: Slaughterhouse Localization Team\n"
+"Language-Team: Italian\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_ARENA_FEATURE_FMT"
+msgstr ""
+"%s\n"
+"Caratteristica: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_DOSSIER_FOUND"
+msgstr "RECUPERATO"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_DOSSIER_LOCKED_HINT"
+msgstr "Settore: %s — Disponibile nello Story Mode post-Beta."
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_DOSSIER_MISSING"
+msgstr "NON TROVATO"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_JUKEBOX_PLAY"
+msgstr "RIPRODUCI"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_JUKEBOX_PLAYING"
+msgstr "IN RIPRODUZIONE"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_JUKEBOX_STOP"
+msgstr "FERMA AUDIO"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_MODAL_TITLE"
+msgstr "ALBUM, TROFEI & ARCHIVIO SLAUGHTERHOUSE"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_TAB_ARENAS"
+msgstr "Codex Arene"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_TAB_DOSSIERS"
+msgstr "Dossier FBI"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_TAB_JUKEBOX"
+msgstr "Jukebox Records"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_TAB_TROPHIES"
+msgstr "Trofei / Steam"
+
+#: resources/fighters/nastysean.tres
+msgid "Affondo Esplosivo Ns"
+msgstr "Affondo Esplosivo Ns"
+
+#: scripts/title/TitleScreen.gd
+msgid "BUNKER_FILES_BIO_FMT"
+msgstr ""
+"%s\n"
+"Mosse registrate: %d · Stato dossier: CLASSIFICATO"
+
+#: scripts/title/TitleScreen.gd
+msgid "BUNKER_FILES_INTRO"
+msgstr "ARCHIVIO INVESTIGATIVO FEDERALE // 7 FIGHTER UFFICIALI (%s)"
+
+#: scripts/title/TitleScreen.gd
+msgid "BUNKER_FILES_MODAL_TITLE"
+msgstr "TOP SECRET BUNKER FILE  —  DATABASE PERSONAGGI"
+
+#: scripts/title/TitleScreen.gd
+msgid "BUNKER_FILES_OPEN_CARD_BTN"
+msgstr "Apri Scheda Combattimento"
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_CANCEL"
+msgstr "ANNULLA"
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_CLOSE_ESC"
+msgstr "CHIUDI [ESC]"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "COMMON_ERROR"
+msgstr "ERRORE"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "COMMON_NA"
+msgstr "N/D"
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_NO"
+msgstr "NO"
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_SAVE"
+msgstr "SALVA"
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_UNASSIGNED"
+msgstr "NON ASSEGNATO"
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_YES"
+msgstr "SÌ"
+
+#: resources/fighters/nastysean.tres
+msgid "Caduta del Martello"
+msgstr "Caduta del Martello"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_MONASTERO_SHADOWSLUG_LORE"
+msgstr "L'antica sala marziale del Monastero ShadowSlug: pavimento in lastroni di pietra, colonne in legno scuro drappeggiate di rosso, statue guardiane, sacchi e Mook Yan Jong."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_MONASTERO_SHADOWSLUG_NAME"
+msgstr "07. ANTICO MONASTERO SHADOWSLUG ~SALA ADDESTRAMENTO"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_MONASTERO_SHADOWSLUG_STAGE_FEATURE"
+msgstr "Sala marziale in pietra e legno antico con colonne drappeggiate, rastrelliere armi e Mook Yan Jong."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_MONASTERO_SHADOWSLUG_SUBTITLE"
+msgstr "Sala Addestramento — Colonnato & Manichino Legno"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_CIMITERO_LORE"
+msgstr "Il piazzale silenzioso davanti al cancello aperto del cimitero, vegliato da un alto faro notturno, lapidi antiche e cipressi piegati dal vento."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_CIMITERO_NAME"
+msgstr "09. NY: ~CIMITERO"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_CIMITERO_STAGE_FEATURE"
+msgstr "Piazzale in pietra davanti al cancello del cimitero con faro volumetrico, lapidi e cipressi al vento."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_CIMITERO_SUBTITLE"
+msgstr "Ingresso Cimitero — Cancello & Cipressi"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_MADONNINA_LORE"
+msgstr "Una curva asfaltata sospesa sulla valle notturna accanto all'edicola votiva della Madonnina illuminata da lanterne dorate."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_MADONNINA_NAME"
+msgstr "10. NY: ~MADONNINA"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_MADONNINA_STAGE_FEATURE"
+msgstr "Curva asfaltata notturna con edicola della Madonnina, lampione solitario e cespugli sul pendio."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_MADONNINA_SUBTITLE"
+msgstr "Curva Montana — Edicola Votiva & Guardrail"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_PIAZZA_CENTRALE_LORE"
+msgstr "Il cuore lastricato del quartiere notturno: ampia piazza circondata da gradinate in terracotta, lampioni a globo e palazzi illuminati."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_PIAZZA_CENTRALE_NAME"
+msgstr "08. NY: ~PIAZZA CENTRALE"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_PIAZZA_CENTRALE_STAGE_FEATURE"
+msgstr "Ampia piazza lastricata con gradinate in terracotta, lampioni a globo e casse distruttibili."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_PIAZZA_CENTRALE_SUBTITLE"
+msgstr "Piazza Notturna — Gradinate & Lampioni"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_OWL_CAVE_ARENA_LORE"
+msgstr "Antico ring circolare inciso di rune sotto due statue di gufi giganti illuminate da bracieri. Teatro dello scontro tra Sonny Sawjer e Vecchio Mihay."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_OWL_CAVE_ARENA_NAME"
+msgstr "06. OWL CAVE: ARENA"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_OWL_CAVE_ARENA_STAGE_FEATURE"
+msgstr "Ring ottagonale scolpito tra due statue di gufi giganti con gabbia metallica modulare attivabile."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_OWL_CAVE_ARENA_SUBTITLE"
+msgstr "Caverna dei Gufi — Ring Runico (Gabbia / Aperta)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_PARCHEGGIO_SLUG_LORE"
+msgstr "Il piazzale esterno della zona Slug sotto la luna piena: asfalto crepato, tettoia in lamiera arrugginita, serra improvvisata e una casa illuminata in lontananza."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_PARCHEGGIO_SLUG_NAME"
+msgstr "01. PARCHEGGIO SLUG"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_PARCHEGGIO_SLUG_STAGE_FEATURE"
+msgstr "Piazzale in ghiaia/asfalto sotto la luna piena con tettoia in lamiera e orto recintato."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_PARCHEGGIO_SLUG_SUBTITLE"
+msgstr "Parcheggio Notturno — Piazzale & Serra Slug"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SALA_ATTESA_LORE"
+msgstr "Piattaforma circolare sospesa nell'oscurità e nella nebbia: pavimento a zig-zag bianco e nero, pesanti tende rosse cremisi, torre ascensore in pietra e sguardi rossi nel vuoto."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SALA_ATTESA_NAME"
+msgstr "05. SALA D'ATTESA BUNKER"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SALA_ATTESA_STAGE_FEATURE"
+msgstr "Piattaforma circolare fluttuante nella nebbia con pavimento a zig-zag, tende rosse e torre ascensore."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SALA_ATTESA_SUBTITLE"
+msgstr "Loggia Sospesa — Tende Cremisi & Pavimento Chevron"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SILENCE_FOREST_LORE"
+msgstr "Un'antica radura avvolta nella nebbia dove due totem di pietra e bracieri dalla fiamma blu custodiscono l'albero millenario."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SILENCE_FOREST_NAME"
+msgstr "04. SILENCE FOREST"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SILENCE_FOREST_STAGE_FEATURE"
+msgstr "Radura boschiva avvolta nella nebbia con totem in pietra, felci al vento e bracieri blu."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SILENCE_FOREST_SUBTITLE"
+msgstr "Foresta Antica — Albero Millenario & Fuochi Blu"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SPARKWOOD_ESTERNA_LORE"
+msgstr "Radura sterrata ai margini della foresta di Sparkwood, delimitata da pali di legno appuntiti e fili metallici sotto una luna piena monumentale."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SPARKWOOD_ESTERNA_NAME"
+msgstr "03. SPARKWOOD ~ESTERNA"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SPARKWOOD_ESTERNA_STAGE_FEATURE"
+msgstr "Radura sterrata recintata con pali di legno, canneti al vento e barili fisici spostabili."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SPARKWOOD_ESTERNA_SUBTITLE"
+msgstr "Radura Recintata — Pali & Luna Piena"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_WAITING_ROOM_LORE"
+msgstr "Una radura boschiva solitaria (Ny: Waiting Room) illuminata da un solo faretto su palo: panchina metallica, flora selvatica, cactus e attrezzatura abbandonata."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "02. WAITING ROOM"
+msgstr "02. WAITING ROOM"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_WAITING_ROOM_STAGE_FEATURE"
+msgstr "Collina boschiva notturna (Ny: Waiting Room) con panchina solitaria, faretto e flora selvatica."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_WAITING_ROOM_SUBTITLE"
+msgstr "Radura Notturna — Panchina & Faretto"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_ABILITY_HINT"
+msgstr "{LIGHT} Tiro Dritto • {HEAVY} Cannone Rail al Plasma"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_ABILITY_NAME"
+msgstr "Colpo Plasma"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_ARCHETYPE"
+msgstr "Armi al Plasma & Wall Trick"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_BIO"
+msgstr "Occhiali pixelati e stile freddo. Combina Gun Kata a bruciapelo, acrobazie a muro e raggi energetici. Dispone delle varianti Shadow-grip, Katana-grip (Ronin) e Risveglio dal Coma."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV1_NOTE"
+msgstr "Tre colpi dritti consecutivi con la pistola al plasma."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV1_TITLE"
+msgstr "Gun-Kata Precisione"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV2_NOTE"
+msgstr "Scarica rail perforante in linea retta con BURN."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV2_TITLE"
+msgstr "Doppio Scatto Rail"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV3_NOTE"
+msgstr "Pressione dalla media distanza con tre dardi energetici."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV3_TITLE"
+msgstr "Raffica Plasma (3x)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV4_NOTE"
+msgstr "Chiusura acrobatica ravvicinata con scarica infuocata."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV4_TITLE"
+msgstr "Calcio Acrobatico Plasma"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_ROLE"
+msgstr "Zoner / Acrobata"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_SIGNATURE_MOVE"
+msgstr "Cannone Rail al Plasma / Raffica Plasma"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE1"
+msgstr "Gun Kata / Tattico a Bruciapelo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE2"
+msgstr "Arti Marziali Acrobatiche / Capoeira"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE3"
+msgstr "Kickboxing Acrobatica"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE4"
+msgstr "Street Brawling Agile"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE5"
+msgstr "Tiro di Precisione & Raggio energetico"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_ABILITY_HINT"
+msgstr "Scatti rapidi, schivata selvaggia e vortici rotanti"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_ABILITY_NAME"
+msgstr "Fionda del Lupo / Frenesia Alpha"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_ARCHETYPE"
+msgstr "Stile Lupo & Vortice Acrobatico"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_BIO"
+msgstr "Lottatore agile e imprevedibile: fonde Kickboxing Acrobatica, Street Brawling Agile e stile animale lupo (vortice rotante). Rig provvisorio su base Nastysean senza spiga in attesa del GLB dedicato."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV1_NOTE"
+msgstr "Aperture rapide e imprevedibili con BLEED."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV1_TITLE"
+msgstr "Graffi di Strada"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV2_NOTE"
+msgstr "Raffica acrobatica a doppio impatto."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV2_TITLE"
+msgstr "Capriola del Branco"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV3_NOTE"
+msgstr "Vortice stile lupo che spezza la guardia."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV3_TITLE"
+msgstr "Morso Rotante"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV4_NOTE"
+msgstr "Balzo del diavolo in avanti con rissa in volata."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV4_TITLE"
+msgstr "Fionda del Lupo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_ROLE"
+msgstr "Rushdown / Caotico Acrobatico"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_SIGNATURE_MOVE"
+msgstr "FRENESIA ALPHA / Morso Rotante"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_STYLE1"
+msgstr "Kickboxing Acrobatica"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_STYLE2"
+msgstr "Street Brawling Agile"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_STYLE3"
+msgstr "Stile Animale Lupo (Vortice)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_ABILITY_HINT"
+msgstr "{LIGHT} Lame Runiche • {HEAVY} Sigillo Gravitazionale"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_ABILITY_NAME"
+msgstr "Sigillo Occulto"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_ARCHETYPE"
+msgstr "Sigilli & Rune Demoniache"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_BIO"
+msgstr "Cappa nera, occhi bianchi e teschio di capra alla cintura. Fluttua sopra il terreno percependo le anomalie Dreamcore e attiva i terminali corrotti della SlaughterHouse con rune blu e demoniache."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV1_NOTE"
+msgstr "Fendente Runico, Arco del Grimorio e Onda Occulta in levitazione costante."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV1_TITLE"
+msgstr "Lame Runiche del Grimorio"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV2_NOTE"
+msgstr "Vortice demoniaco dal grimorio che applica CURSE ad area."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV2_TITLE"
+msgstr "Grimorio Vortice"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV3_NOTE"
+msgstr "Affondo fluttuante seguito da un proiettile runico perforante."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV3_TITLE"
+msgstr "Lancia Occulta"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV4_NOTE"
+msgstr "Doppio raggio astrale dal grimorio fluttuante."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV4_TITLE"
+msgstr "Giudizio Astrale"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_ROLE"
+msgstr "Occultista / Control"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_SIGNATURE_MOVE"
+msgstr "Sigillo Gravitazionale / Rune Blast"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_STYLE1"
+msgstr "Sigillo di Compressione (Occultismo Runico)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_STYLE2"
+msgstr "Rune Blast & Controllo Area"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_STYLE3"
+msgstr "Satanic Finisher / Mosse Demoniache"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_STYLE4"
+msgstr "Axe Swing & Proiezioni Ambientali"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_ABILITY_HINT"
+msgstr "{JUMP} Salto • {LIGHT} Combo • {HEAVY} Heavy"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_ABILITY_NAME"
+msgstr "Scatto & Salto Acrobatico"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_ARCHETYPE"
+msgstr "All-Rounder Acrobatico"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_BIO"
+msgstr "Rapper agile in cargo arancioni con spiga di grano in bocca. Nel Bunker Slug copre le piattaforme più alte."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV1_NOTE"
+msgstr "Sequenza rapida frontale: Jab, Calcio Basso e Splitter Electric Kick."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV1_TITLE"
+msgstr "Catena Mishima"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV2_NOTE"
+msgstr "Proiezione fulminea elettrificata ideale per rompere il ritmo."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV2_TITLE"
+msgstr "Kazama Hook Blitz"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV3_NOTE"
+msgstr "Affondo ascendente con scarica SHOCK garantita."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV3_TITLE"
+msgstr "Hell Axle Launcher"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_ROLE"
+msgstr "Rushdown / Agile"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_SIGNATURE_MOVE"
+msgstr "Splitter Kick / Dragon Uppercut"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE1"
+msgstr "Rufy (One Piece)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE2"
+msgstr "Karate Stile Mishima (Mishima-ryu Karate)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE3"
+msgstr "Karate Stile Kyokushin"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE4"
+msgstr "Arti Marziali Tradizionali stile Kazama"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE5"
+msgstr "Judo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE6"
+msgstr "Muay Thai"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE7"
+msgstr "Boxe"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE8"
+msgstr "Kick boxing"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_ABILITY_HINT"
+msgstr "{LIGHT} Catena Grappler • {HEAVY} Frantuma-Ossa Sismico"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_ABILITY_NAME"
+msgstr "Sfondamento Pesante"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_ARCHETYPE"
+msgstr "Forza Pesante & Spine d'Osso"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_ABILITY_HINT"
+msgstr "Slot autonomo Beta • {LIGHT}/{HEAVY} Lame d'Osso"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_ABILITY_NAME"
+msgstr "Spine d'Osso & Kimimaro Finisher"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_ARCHETYPE"
+msgstr "Stile Kimimaro & Lame d'Osso"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_BIO"
+msgstr "Stadio risvegliato/marchiato di SansQlv: mezza maschera d'osso, spine scheletriche e aura verde acido. Slot autonomo nel roster ufficiale Beta dell'Antico Torneo ShadowSlug."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV1_NOTE"
+msgstr "Raffica di fendenti ossei con BLEED e ARMOR_BREAK."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV1_TITLE"
+msgstr "Lame Scheletriche"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV2_NOTE"
+msgstr "Affondo con super-armor e spine d'osso."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV2_TITLE"
+msgstr "Bone Spike Lunge"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV3_NOTE"
+msgstr "Eruzione sismica verde acido ad area."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV3_TITLE"
+msgstr "Forest of Bones"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_NAME"
+msgstr "SansQlv (Risvegliato)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_ROLE"
+msgstr "Forma Risvegliata (SansQlv)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_SIGNATURE_MOVE"
+msgstr "Kimimaro Style Finisher"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_STYLE1"
+msgstr "Stile Kimimaro (Naruto)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_STYLE2"
+msgstr "Stile Demone"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_STYLE3"
+msgstr "Street Brawling & CQC"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_STYLE4"
+msgstr "Stile Samurai Bushido"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_BIO"
+msgstr "Antico Albero delle arti marziali della dinastia ShadowSlug. Presa, corpo a corpo pesante e proiezioni: assorbe i colpi diretti per travolgere la guardia e abbatte le barriere del bunker."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV1_NOTE"
+msgstr "Gancio Pesante, Gomitata Brutale e Gut Crusher finale."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV1_TITLE"
+msgstr "Combo Grappler"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV2_NOTE"
+msgstr "Spallata blindata con iper-armatura che spacca la guardia."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV2_TITLE"
+msgstr "Wrecking Shoulder"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV3_NOTE"
+msgstr "Montante osseo brutale lanciato in corsa."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV3_TITLE"
+msgstr "ShadowSlug Uppercut"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV4_NOTE"
+msgstr "Schianto al suolo con spine d'osso ad area."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV4_TITLE"
+msgstr "Bone Spire Eruption"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_ROLE"
+msgstr "Heavy Grappler / Tank"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_SIGNATURE_MOVE"
+msgstr "Frantuma-Ossa Sismico"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE1"
+msgstr "Street Brawling & CQC"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE2"
+msgstr "Armi Contundenti / Street Weapons"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE3"
+msgstr "Wrestling di Strada"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE4"
+msgstr "Judo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE5"
+msgstr "Boxe"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_ABILITY_HINT"
+msgstr "Selezionabile fuori partita come personaggio separato"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_ABILITY_NAME"
+msgstr "Sawjer Combo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_ARCHETYPE"
+msgstr "Horror / Splatter Chainsaw"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_BIO"
+msgstr "Alter-ego oscuro e feroce di Nastysean. Sorriso seghettato, occhi rossi, motosega arancione e combo body-horror. Nel gioco è un vero slot separato del roster fuori dal Prologo."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_MV1_NOTE"
+msgstr "Carica frontale con lama rotante arancione."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_MV1_TITLE"
+msgstr "Chainsaw Rush"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_MV2_NOTE"
+msgstr "Raffica body-horror ispirata allo Stadio Finale."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_MV2_TITLE"
+msgstr "Sawjer Combo (45 HIT)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_ROLE"
+msgstr "Forma Alternativa (Nastysean)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_SIGNATURE_MOVE"
+msgstr "Chainsaw Fatality / Sawjer Combo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE1"
+msgstr "Stile Sawjer / Chainsawman"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE2"
+msgstr "Kid Buu (Elasticità Horror)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE3"
+msgstr "Alex Mercer (Prototype — Tentacoli)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE4"
+msgstr "Rufy (One Piece)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE5"
+msgstr "Karate Stile Mishima & Kyokushin"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE6"
+msgstr "Judo / Muay Thai / Boxe / Kick boxing"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CRATE_CLEARED_LINE_L1"
+msgstr "Pulito. Cassa sbriciolata — il Settore Generatori è aperto."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_BODY1"
+msgstr "Modello originale: manichino ligneo arcade per simulazioni 1v1."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_BODY2"
+msgstr "ANOMALIA: esposto alle spore della SlaughterHouse, il legno ha sviluppato tessuto organico e un occhio senziente sulla spalla sinistra."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_BODY3"
+msgstr "Ricorda ogni combo subita. Non smette mai di fissare il giocatore attraverso lo schermo."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_SECTOR"
+msgstr "Settore 3 — Sala Simulazione Griglia Blu"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_SUMMARY"
+msgstr "Rapporto sull'unità da addestramento infetta."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_TITLE"
+msgstr "TOP SECRET: MOKUJIN-X"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_BODY1"
+msgstr "TRASCRIZIONE AUDIO DISTORTA: \"...i gufi non sono ciò che sembrano, e nemmeno il torneo lo è...\""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_BODY2"
+msgstr "L'Antico Torneo Shadow Slug non mette in palio la libertà, ma il diritto di aprire la [Stanza Chiusa]."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_BODY3"
+msgstr "Le rune tracciate sul cemento rispondono solo alla frequenza del sangue o della magia di Manuelito."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_SECTOR"
+msgstr "Settore 2 — Console Occulta"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_SUMMARY"
+msgstr "Frammento recuperato tramite Sigillo di Compressione."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_TITLE"
+msgstr "PROJECT SHADOW SLUG"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_BODY1"
+msgstr "L'Antico Albero delle arti marziali della dinastia ShadowSlug si dirama in stance distinte: Shadow-grip (Shaolin silenzioso) e Katana-grip (Samurai Bushido)."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_BODY2"
+msgstr "Avvistamento confermato presso la OWL CAVE ARENA: il guardiano anziano \"Vecchio Mihay\" affronta Sonny Sawjer su una pedana circondata da statue di gufi."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_BODY3"
+msgstr "Le sequenze tecniche catalogate per ciascun lottatore sono consultabili nel Terminale della Griglia Blu [V] e nella scheda Torneo."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_SECTOR"
+msgstr "Ingresso Settore 3 — Archivio Torneo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_SUMMARY"
+msgstr "Appunti sulle forme Shadow-grip, Katana-grip e sullo scontro nella caverna dei gufi."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_TITLE"
+msgstr "DINASTIA SHADOWSLUG & OWL CAVE"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_BODY1"
+msgstr "Le Corporazioni hanno sfruttato il blackout post-nucleare per testare organismi ibridi nei sotterranei della SlaughterHouse."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_BODY2"
+msgstr "Un testimone segnala la presenza di una figura identica a Nastysean armata di motosega: nome in codice \"SONNY SAWJER\"."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_BODY3"
+msgstr "Se vedete un lampione arancione acceso in mezzo alla bufera, non spegnetelo: funge da faro di sintonizzazione per l'Airlock."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_SECTOR"
+msgstr "Settore 2 — Passerella Generatori Est"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_SUMMARY"
+msgstr "Registrazione parziale sugli accordi tra Corporazioni e strutture sotterranee."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_TITLE"
+msgstr "SLAUGHTERHOUSE RESEARCH FILES"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_BODY1"
+msgstr "DATA: [REDATTO] — Livello di radiazione in superficie: CRITICO."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_BODY2"
+msgstr "Il Bunker Slug non è un rifugio civile: le fondamenta risultano precedenti all'inverno nucleare e recano il sigillo dello spaventapasseri \"Slaughterhouse Records Empire\"."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_BODY3"
+msgstr "Solo quattro segnali biometrici risultano svegli al piano -2: Nastysean, SansQlv, Aledez e Manuelito El Cabron. Gli altri tre loculi risultano ancora in stasi."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_BODY4"
+msgstr "NOTA DI CAMPO: Evitare la porta rossa nel corridoio Ovest finché l'autorizzazione non viene sbloccata."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_SECTOR"
+msgstr "Settore 1 — Studio Slaughterhouse Records"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_SUMMARY"
+msgstr "Direttiva d'emergenza che ha isolato i 7 rapper sotto la valle innevata."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_TITLE"
+msgstr "SLUG BUNKER PROTOCOL"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_DESCRIPTION"
+msgstr "Corna oscure, aura cremisi e scariche incandescenti per Fatality devastanti."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_NAME"
+msgstr "Aledez (Risveglio dal Coma)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_STYLE1"
+msgstr "Stile Demone"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_STYLE2"
+msgstr "Gun Kata / Tattico a Bruciapelo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_STYLE3"
+msgstr "Kickboxing Acrobatica"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_TAG"
+msgstr "RISVEGLIO 10s"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_DESCRIPTION"
+msgstr "Versione Ronin armata di katana e kimono blu notte."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_NAME"
+msgstr "Aledez Katana-grip (Ronin)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE1"
+msgstr "Gun Kata / Tattico a Bruciapelo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE2"
+msgstr "Stile Samurai Bushido"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE3"
+msgstr "Capoeira"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE4"
+msgstr "Tiro di Precisione"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_TAG"
+msgstr "STANCE SAMURAI"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_DESCRIPTION"
+msgstr "Tunica cremisi con fascia Slug: fonde Kung Fu silenzioso e colpi tattici."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_NAME"
+msgstr "Aledez Shadow-grip"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE1"
+msgstr "Gun Kata / Tattico a Bruciapelo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE2"
+msgstr "Kung fu shaolin veloce e silenzioso"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE3"
+msgstr "Capoeira"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE4"
+msgstr "Kickboxing Acrobatica"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_TAG"
+msgstr "STANCE SHADOW"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_DESCRIPTION"
+msgstr "Spiega ali nere, occhi cremisi e grimorio fluttuante per scatenare i sigilli proibiti."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_NAME"
+msgstr "Manuelito (Forma Demoniaca)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_STYLE1"
+msgstr "Arti Demoniache"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_STYLE2"
+msgstr "Grimorio Rosso"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_STYLE3"
+msgstr "Sigillo di Compressione"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_TAG"
+msgstr "RISVEGLIO"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_DESCRIPTION"
+msgstr "Variante armata con cappello di paglia e kimono arancione-rosso decorato."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_NAME"
+msgstr "Nastysean Katana-grip"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_STYLE1"
+msgstr "Stile Samurai Bushido"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_STYLE2"
+msgstr "Mishima-ryu Karate"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_STYLE3"
+msgstr "Kick boxing"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_TAG"
+msgstr "STANCE SAMURAI"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_DESCRIPTION"
+msgstr "Mezza maschera d'osso e lame scheletriche con aura verde acido per il Kimimaro Style Finisher."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_NAME"
+msgstr "SansQlv (Risvegliato / Marchiato)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_STYLE1"
+msgstr "Stile Kimimaro (Naruto)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_STYLE2"
+msgstr "Stile Demone"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_STYLE3"
+msgstr "Street Brawling & CQC"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_STYLE4"
+msgstr "Stile Samurai Bushido"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_TAG"
+msgstr "RISVEGLIO"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_DESCRIPTION"
+msgstr "Hakama scuro, cappello conico e katana per fendenti lenti e letali."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_NAME"
+msgstr "SansQlv Katana-grip"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE1"
+msgstr "Stile Samurai Bushido"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE2"
+msgstr "Street Brawling & CQC"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE3"
+msgstr "Wrestling di Strada"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE4"
+msgstr "Judo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE5"
+msgstr "Boxe"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_TAG"
+msgstr "STANCE KATANA"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_DESCRIPTION"
+msgstr "Tunica nera con stemma della lumaca Slug: attacchi rapidi e silenziosi in stile Shaolin."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_NAME"
+msgstr "SansQlv Shadow-grip"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE1"
+msgstr "Street Brawling & CQC"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE2"
+msgstr "Kung fu shaolin veloce e silenzioso"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE3"
+msgstr "Armi Contundenti"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE4"
+msgstr "Judo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE5"
+msgstr "Boxe"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_TAG"
+msgstr "STANCE SHADOW"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_DESCRIPTION"
+msgstr "Torace squarciato da fauci viventi e motosega insanguinata: il picco horror del personaggio."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_NAME"
+msgstr "Sonny Sawjer (Stadio Finale)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_STYLE1"
+msgstr "Alex Mercer (Prototype)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_STYLE2"
+msgstr "Stile Sawjer / Chainsawman"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_STYLE3"
+msgstr "Tentacoli Biomeccanici"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_TAG"
+msgstr "STADIO FINALE"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_DESCRIPTION"
+msgstr "Fauci estensibili e lingue tentacolari body-horror con Sawjer Combo da 45 colpi."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_NAME"
+msgstr "Sonny Sawjer (Risveglio)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_STYLE1"
+msgstr "Stile Sawjer / Chainsawman"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_STYLE2"
+msgstr "Kid Buu / Tentacoli"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_TAG"
+msgstr "TENTACOLI"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_BAT_SAMURAI_DESCRIPTION"
+msgstr "Armatura scura, ali di pipistrello e teschio sotto il cappello conico da samurai."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_BAT_SAMURAI_NAME"
+msgstr "Samurai Oscuro (Bat-Ronin)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_BAT_SAMURAI_ROLE"
+msgstr "Guerriero Corazzato"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_DOG_BRAWLER_DESCRIPTION"
+msgstr "Combattente fasciato con sigaro in bocca accompagnato da un mastino mutato dalle spore della SlaughterHouse."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_DOG_BRAWLER_NAME"
+msgstr "Brawler & Mastino"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_DOG_BRAWLER_ROLE"
+msgstr "Coppia Pesante da Strada"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_SCARECROW_FIGHTER_DESCRIPTION"
+msgstr "Aura verde radioattiva e sorriso demoniaco ispirato al ciondolo Slaughterhouse Records Empire."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_SCARECROW_FIGHTER_NAME"
+msgstr "Spaventapasseri Slaughterhouse"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_SCARECROW_FIGHTER_ROLE"
+msgstr "Icona / Boss del Roster"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_STREET_WHITE_DESCRIPTION"
+msgstr "Brawler in canotta bianca e jeans larghi con pettine afro, agile nelle combo ravvicinate."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_STREET_WHITE_NAME"
+msgstr "Street Fighter #01"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_STREET_WHITE_ROLE"
+msgstr "Sfidante Urbano"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_VECCHIO_MIHAY_DESCRIPTION"
+msgstr "Maestro anziano armato di bastone nella caverna dei gufi: avvistato in scontro diretto contro Sonny Sawjer."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_VECCHIO_MIHAY_NAME"
+msgstr "Vecchio Mihay"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_VECCHIO_MIHAY_ROLE"
+msgstr "Guardiano — Owl Cave Arena"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_INTRO_DIALOGUE_L1"
+msgstr "Yo... che botta. Il generatore principale è giù e fuori c'è ancora l'inverno nucleare."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_INTRO_DIALOGUE_L2"
+msgstr "La porta Nord è bloccata da una cassa rinforzata. Passami davanti [2] e la sfondo io [F]."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_INTRO_DIALOGUE_L3"
+msgstr "Ottimo. Io copro la distanza con il colpo al plasma [3]+[F], e Manuelito [4] legge quella roba strana sui muri."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_INTRO_DIALOGUE_L4"
+msgstr "OBIETTIVO: Attiva i 3 Relay nel Settore Generatori per sbloccare l'Airlock. Visita la Sala Griglia Blu per testare Mokujin-X."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_NORMAL_LABEL"
+msgstr "Osserva in silenzio e registra"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_NORMAL_OUTCOME"
+msgstr "Il vento copre le impronte mentre annoti le coordinate nel terminale Id|me. La neve non smette di cadere."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_NORMAL_SUBTITLE"
+msgstr "Karma Neutro (Normal) • Compila il Dossier FBI e mantieni il protocollo segreto."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_PURE_LABEL"
+msgstr "Accendi il segnale di soccorso"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_PURE_OUTCOME"
+msgstr "Il lampione arancione pulsa più forte nella neve. In lontananza una finestra della SlaughterHouse si spegne."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_PURE_SUBTITLE"
+msgstr "Karma +1 (Puro) • Condividi le coordinate del Bunker con eventuali sopravvissuti."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_SLAUGHTER_LABEL"
+msgstr "Sovraccarica il faro verso la SlaughterHouse"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_SLAUGHTER_OUTCOME"
+msgstr "Una scarica cremisi lacera la nebbia. Qualcosa di antico si muove dentro la SlaughterHouse... e Nastysean sorride nel buio."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_SLAUGHTER_SUBTITLE"
+msgstr "Karma -1 (Slaughter) • Attira i mostri allo scoperto: lascia che il caos cominci."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_RELAY_COMPLETE_LINE_L1"
+msgstr "3/3 RELAY ATTIVI. Sblocco idraulico dell'Airlock Nord completato. Superficie accessibile."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_SPEAKER_STANZA_CHIUSA"
+msgstr "[STANZA CHIUSA]"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_SPEAKER_TERMINALE_SLUG"
+msgstr "TERMINALE SLUG"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_STANZA_CHIUSA_WHISPER_L1"
+msgstr "...Non è ancora il momento di entrare. Il nastro gira al contrario..."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_STANZA_CHIUSA_WHISPER_L2"
+msgstr "Questa porta non è fatta di acciaio. Respira."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_ALL_DOSSIERS_DESC"
+msgstr "Recupera tutti i 5 Dossier classificati del Bunker."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_ALL_DOSSIERS_NAME"
+msgstr "FBI ARCHIVIST"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_ALL_RELAYS_DESC"
+msgstr "Attiva tutti e 3 i Relay del Settore Generatori."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_ALL_RELAYS_NAME"
+msgstr "GRID ONLINE"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_BEACONS_ONLINE_DESC"
+msgstr "Attiva tutti e 3 i Radio-Fari nella valle di ~Nuovo Mondo~."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_BEACONS_ONLINE_NAME"
+msgstr "SEGNALI NEL GELO"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_CRATE_SMASH_DESC"
+msgstr "Sfonda la cassa rinforzata del Settore 1 con SansQlv."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_CRATE_SMASH_NAME"
+msgstr "BONE BREAKER"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_FATALITY_MOKUJIN_DESC"
+msgstr "Infliggi una combo da 5+ colpi o una Fatality a Mokujin-X."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_FATALITY_MOKUJIN_NAME"
+msgstr "BRUTAL // MOKUJIN-X"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_FIRST_STEP_DESC"
+msgstr "Avvia il Prologo FILE #00 nel Bunker Slug."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_FIRST_STEP_NAME"
+msgstr "PROTOCOL: AWAKE"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_PROLOGUE_CLEAR_DESC"
+msgstr "Completa il Prologo e ottieni RANK: LV. 1."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_PROLOGUE_CLEAR_NAME"
+msgstr "WINTER PROTOCOL"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_RED_ROOM_WHISPER_DESC"
+msgstr "Ispeziona la porta [Stanza Chiusa] nell'alcova rossa."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_RED_ROOM_WHISPER_NAME"
+msgstr "THE OWLS LISTEN"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_SONNY_UNLEASHED_DESC"
+msgstr "Vinci un incontro nel Torneo utilizzando Sonny Sawjer."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_SONNY_UNLEASHED_NAME"
+msgstr "SONNY SAWJER UNLEASHED"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_TOURNAMENT_WIN_DESC"
+msgstr "Vinci il tuo primo scontro 1v1 nell'Antico Torneo Shadow Slug."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_TOURNAMENT_WIN_NAME"
+msgstr "CAMPIONE SHADOW SLUG"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_WASTELAND_DRIVER_DESC"
+msgstr "Metti alla guida il buggy corazzato in ~Nuovo Mondo~."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_WASTELAND_DRIVER_NAME"
+msgstr "SLUG INTERCEPTOR"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_ANELLO_PATTO_DESC"
+msgstr "Fede scarlatta ad alto rischio."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_ANELLO_PATTO_NAME"
+msgstr "Anello del Patto"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_ANELLO_PATTO_STAT"
+msgstr "+9% ATK / -4% DEF"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_BANDANA_SLUG_DESC"
+msgstr "Fascia consunta del Parcheggio Slug."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_BANDANA_SLUG_NAME"
+msgstr "Bandana Slug"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_BANDANA_SLUG_STAT"
+msgstr "+4% ATK"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CATENA_RUGGINE_DESC"
+msgstr "Maglia pesante del cimitero di NY."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CATENA_RUGGINE_NAME"
+msgstr "Catena di Ruggine"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CATENA_RUGGINE_STAT"
+msgstr "+8% DEF / -4% Vel"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CHIAVE_CHIUSA_DESC"
+msgstr "Reliquia enigmatica che pulsa debolmente."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CHIAVE_CHIUSA_NAME"
+msgstr "Chiave Stanza Chiusa"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CHIAVE_CHIUSA_STAT"
+msgstr "+4% ATK / +6% JP / -6% CD L1"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FASCE_MONACO_DESC"
+msgstr "Bende tradizionali ShadowSlug."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FASCE_MONACO_NAME"
+msgstr "Fasce del Monastero"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FASCE_MONACO_STAT"
+msgstr "-10% CD L1"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FIBBIA_TESCHIO_DESC"
+msgstr "Placca d'ottone da rissa di strada."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FIBBIA_TESCHIO_NAME"
+msgstr "Fibbia Teschio"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FIBBIA_TESCHIO_STAT"
+msgstr "+5% ATK"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GIUBBA_KEVLAR_DESC"
+msgstr "Protezione tattica leggera."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GIUBBA_KEVLAR_NAME"
+msgstr "Giubba Kevlar Lite"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GIUBBA_KEVLAR_STAT"
+msgstr "+7% DEF"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GOCCIA_DI_MARE_DESC"
+msgstr "Collana abissale (+7% recupero barre SP/JP per colpo a segno)."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GOCCIA_DI_MARE_NAME"
+msgstr "Goccia di Mare"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GOCCIA_DI_MARE_STAT"
+msgstr "+7% SP/JP"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GUANTI_SALDATORE_DESC"
+msgstr "Presa solida e nocche rinforzate."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GUANTI_SALDATORE_NAME"
+msgstr "Guanti da Saldatore"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GUANTI_SALDATORE_STAT"
+msgstr "+6% ATK / -2% Vel"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_JEFF_DESC"
+msgstr "Borraccia da battaglia (-15% dreno continuo trasformazione, +5% DEF)."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_JEFF_NAME"
+msgstr "Jeff (Borraccia)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_JEFF_STAT"
+msgstr "-15% Dreno / +5% DEF"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MANTELLO_NEBBIA_DESC"
+msgstr "Tessuto idrorepellente della Silence Forest."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MANTELLO_NEBBIA_NAME"
+msgstr "Mantello di Nebbia"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MANTELLO_NEBBIA_STAT"
+msgstr "+6% Vel"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MASCHERA_NEON_DESC"
+msgstr "Visiera fluorescente ispirata a DazZ."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MASCHERA_NEON_NAME"
+msgstr "Maschera Neon"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MASCHERA_NEON_STAT"
+msgstr "+8% Vel / -8% CD Dash"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_NASTRO_ROSSO_DESC"
+msgstr "Nastro VHS annodato come fascia."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_NASTRO_ROSSO_NAME"
+msgstr "Nastro Rosso Tape #01"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_NASTRO_ROSSO_STAT"
+msgstr "+5% SP / +5% JP"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OCCHIALI_CRT_DESC"
+msgstr "Lenti verdi anti-glitch della Waiting Room."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OCCHIALI_CRT_NAME"
+msgstr "Occhiali CRT"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OCCHIALI_CRT_STAT"
+msgstr "+6% SP"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OROLOGIO_FERMO_DESC"
+msgstr "Orologio da polso fermo alla mezzanotte della sala d'attesa."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OROLOGIO_FERMO_NAME"
+msgstr "Silvio come il gatto (Orologio)"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OROLOGIO_FERMO_STAT"
+msgstr "+10% JP"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_PIASTRINA_04_DESC"
+msgstr "Medaglietta dell'allenamento intensivo."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_PIASTRINA_04_NAME"
+msgstr "Piastrina Stanza 04"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_PIASTRINA_04_STAT"
+msgstr "+3% ATK / +3% DEF / +3% Vel"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SCIARPA_INVERNALE_DESC"
+msgstr "Lana pesante contro il gelo nucleare."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SCIARPA_INVERNALE_NAME"
+msgstr "Sciarpa -22°C"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SCIARPA_INVERNALE_STAT"
+msgstr "+4% DEF / -6% CD L1"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SPILLA_MADONNINA_DESC"
+msgstr "Ex-voto metallico del quartiere nord."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SPILLA_MADONNINA_NAME"
+msgstr "Spilla Madonnina"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SPILLA_MADONNINA_STAT"
+msgstr "+6% DEF / +4% SP"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_STIVALI_BUNKER_DESC"
+msgstr "Suola antiscivolo da scatto rapido."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_STIVALI_BUNKER_NAME"
+msgstr "Stivali del Bunker"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_STIVALI_BUNKER_STAT"
+msgstr "-10% CD Dash"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TALISMANO_GUFO_DESC"
+msgstr "Sigillo scolpito nella Owl Cave."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TALISMANO_GUFO_NAME"
+msgstr "Talismano del Gufo"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TALISMANO_GUFO_STAT"
+msgstr "+8% JP"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TRILLY_DESC"
+msgstr "Mazzo di chiavi / talismano alato ultra-leggero (+15% velocità)."
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TRILLY_NAME"
+msgstr "Trilly"
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TRILLY_STAT"
+msgstr "+15% Vel"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_ACCESS_DENIED_SEALED"
+msgstr "ACCESSO NEGATO — DOSSIER CLASSIFICATO SIGILLATO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_CLASSIFIED_DESC"
+msgstr ""
+"SLOT #%s // UID: %s\n"
+"\n"
+"Questo fascicolo federale è sigillato nel perimetro di sicurezza Alpha 0.6.\n"
+"I dati saranno decifrati nelle prossime milestone del Bunker Slug."
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_CLASSIFIED_TITLE"
+msgstr "FASCICOLO CLASSIFICATO // ACCESSO RISERVATO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_COMBO_TRIALS_HEADER"
+msgstr "COMBO TRIALS: %d / %d"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_DEFAULT_MOVE_FMT"
+msgstr "Mossa #%02d"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_DEFAULT_ROLE"
+msgstr "Combattente"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_ALT_FORMS"
+msgstr "FORME ALTERNATIVE"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_ARCHETYPE"
+msgstr "ARCHETIPO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_ARCHIVE_UID"
+msgstr "UID ARCHIVIO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_COMBAT_RESOURCES"
+msgstr "RISORSE DI COMBATTIMENTO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_FIGHTER_NAME"
+msgstr "COMBATTENTE"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_ROLE"
+msgstr "RUOLO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_SIGNATURE_MOVE"
+msgstr "MOSSA FIRMA"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_TRIALS_STATUS"
+msgstr "PROVE COMBO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FILES_COUNTER"
+msgstr "FASCICOLI ATTIVI: 7 / 16"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_HEADER_TITLE"
+msgstr "TOP SECRET BUNKER FILE  //  DATABASE FEDERALE FIGHTER"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_NO_ALT_FORMS"
+msgstr "Nessuna registrata"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_NO_MOVE_SELECTED"
+msgstr "Seleziona una mossa per esaminare i frame data e provarla in Stanza Allenamento."
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_NO_NOTES"
+msgstr "Nessuna nota di campo aggiuntiva."
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_SECTION_NOTES"
+msgstr "DOSSIER & NOTE DI CAMPO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_SECTION_STYLES"
+msgstr "STILI DI COMBATTIMENTO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_SELECTED_MOVE_FMT"
+msgstr "MOSSA SELEZIONATA #%02d: %s"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_SLOT_CLASSIFIED_BADGE"
+msgstr "SLOT #%s // CLASSIFICATO"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TAB_LORE"
+msgstr "01. LORE & IDENTITÀ"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TAB_MOVES"
+msgstr "03. 15 MOSSE & TRIALS"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TAB_STATS"
+msgstr "02. STATISTICHE & DATI"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TACTICAL_NOTE"
+msgstr "Nota tattica: %s"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TRIALS_COMPLETED_FMT"
+msgstr "%d / %d completate"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TRY_COMBO_DRILL"
+msgstr "PROVA MOSSA IN ALLENAMENTO (04)"
+
+#: resources/fighters/nastysean.tres
+msgid "Distruzione Primaverile"
+msgstr "Distruzione Primaverile"
+
+#: resources/fighters/nastysean.tres
+msgid "Furia del Mare"
+msgstr "Furia del Mare"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_BTN_RESUME"
+msgstr "RIPRENDI [ESC]"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_BTN_RETURN_TITLE"
+msgstr "TORNA AL MENU PRINCIPALE"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_BTN_UNLOCK_FMT"
+msgstr "SBLOCCA (%d PT)"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_COMBO_CMD_FMT"
+msgstr "CMD: %s   •   DMG: %.0f"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_COMBO_LOCKED_FMT"
+msgstr "BLOCCATA (%d PT)"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_COMBO_POINTS_FMT"
+msgstr "PUNTI COMBO: %d"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_COMBO_UNLOCKED"
+msgstr "SBLOCCATA"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_DIALOGUE_NEXT"
+msgstr "AVANTI [SPAZIO / E]"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_DOSSIER_BODY_FMT"
+msgstr ""
+"SETTORE: %s\n"
+"\n"
+"%s"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_HELP_BODY"
+msgstr ""
+"MOVIMENTO: {MOVE}  |  SALTO: {JUMP}  |  SCATTO: {DASH}\n"
+"TAG-SWITCH: {SWITCH_TAG}  |  ATTACCO LEGGERO: {LIGHT}  |  ATTACCO PESANTE: {HEAVY}\n"
+"SPECIALE: {SPECIAL}  |  PARATA: {BLOCK}  |  PRESA: {GRAB}\n"
+"SOSTITUZIONE: {SUBSTITUTION}  |  INTERAGISCI: {INTERACT}\n"
+"LISTA MOSSE: {MOVELIST}  |  PAUSA: {PAUSE}"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_HELP_TITLE"
+msgstr "CONTROLLI & GUIDA TATTICA"
+
+#: scripts/autoload/InputManager.gd
+#: scripts/ui/InputPromptManager.gd
+msgid "HUD_INPUT_HINT"
+msgstr "INPUT: %s  •  RILEVAMENTO AUTO"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_KARMA_INTRO"
+msgstr "La neve cade sull'Airlock del Bunker. Scegli la tua azione:"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_KARMA_TAG"
+msgstr "PROTOCOLLO KARMA // SCELTA MORALE"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_KARMA_TITLE"
+msgstr "DECISIONE ALL'AIRLOCK"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_MOVELIST_HEADER_FMT"
+msgstr "PUNTI COMBO: %d   •   STILI: %s"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_MOVELIST_TITLE_FMT"
+msgstr "LISTA MOSSE // %s"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_PAUSE_TAG"
+msgstr "TERMINALE SLUG // IN PAUSA"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_PAUSE_TITLE"
+msgstr "PAUSA & IMPOSTAZIONI RAPIDE"
+
+#: scripts/autoload/InputManager.gd
+msgid "HUD_QUICK_BAR"
+msgstr "{LIGHT} Leggero  •  {HEAVY} Pesante  •  {SPECIAL} Speciale  •  {BLOCK} Parata  •  {DASH} Scatto  •  {MOVELIST} Mosse  •  {PAUSE} Pausa"
+
+#: scripts/ui/InputPromptManager.gd
+msgid "HUD_QUICK_BAR_FALLBACK"
+msgstr "LMB Leggero • RMB Pesante • Q Speciale • Shift Scatto • V Mosse • ESC Pausa"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_RANK_KARMA_FMT"
+msgstr "RANK: %s  |  KARMA: %s"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_SPEAKER_TERMINAL"
+msgstr "TERMINALE SLUG"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_TOAST_COMBO_UNLOCKED_FMT"
+msgstr "COMBO SBLOCCATA: %s"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ACCOUNT_EDIT_TITLE"
+msgstr "MODIFICA IDENTITÀ ATTIVA"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ACCOUNT_PROFILES_TITLE"
+msgstr "PROFILI LOCALI SU QUESTO DISPOSITIVO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_BUNKER_FILES"
+msgstr "TOP SECRET BUNKER FILE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_EVIDENCE"
+msgstr "REPERTI & INDIZI HUB"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_EVIDENCE_FMT"
+msgstr "%d raccolti"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_EXAMINED_FMT"
+msgstr "%d / 7 esaminati"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_FBI_DOSSIERS"
+msgstr "DOSSIER FBI CLASSIFICATI"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_FOUND_FMT"
+msgstr "%d / %d trovati"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_TRAINING_ARSENAL"
+msgstr "ARSENALE COMBO & TRAINING"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_TRAINING_FMT"
+msgstr "%d certificate · %d sbloccate"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_TROPHIES"
+msgstr "TROFEI & OBIETTIVI"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_UNLOCKED_FMT"
+msgstr "%d / %d sbloccati"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_EXPORTED_FMT"
+msgstr "Backup esportato in: %s"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BRACKET_FMT"
+msgstr "Tabellone %d"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BRACKET_WINS_TITLE"
+msgstr "VITTORIE TORNEO A TABELLONE (TOTALE: %d)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_ACTIVATE"
+msgstr "ATTIVA"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_APPLY_CHANGES"
+msgstr "APPLICA MODIFICHE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CREATE_ACCOUNT"
+msgstr "CREA PROFILO AGENTE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_EXPORT_BACKUP"
+msgstr "ESPORTA BACKUP JSON"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_NEW_PROFILE"
+msgstr "+ NUOVO PROFILO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_RANDOM"
+msgstr "CASUALE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DIAG_PILL_FMT"
+msgstr "INTEGRITÀ LOCALE SHA-256: %s"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DOSSIER_TITLE"
+msgstr "TERMINALE Id|me  //  DOSSIER AGENTE FEDERALE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_EXPORT_BACKUP"
+msgstr "Impossibile esportare il backup locale."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_INVALID_TAG"
+msgstr "Tag agente non valido."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_SWITCH_PROFILE"
+msgstr "Impossibile cambiare profilo."
+
+#: scripts/autoload/GameState.gd
+msgid "IDME_ERR_TAG_INVALID_CHARS"
+msgstr "Usa solo lettere, numeri, spazi, '-' o '_'."
+
+#: scripts/autoload/GameState.gd
+msgid "IDME_ERR_TAG_TOO_LONG"
+msgstr "Tag troppo lungo (max 18 caratteri)."
+
+#: scripts/autoload/GameState.gd
+msgid "IDME_ERR_TAG_TOO_SHORT"
+msgstr "Tag troppo corto (min 3 caratteri)."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_UPDATE_IDENTITY"
+msgstr "Impossibile aggiornare l'identità."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_ACTIVE_HUB_FIGHTER"
+msgstr "FIGHTER HUB ATTIVO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_AVATAR_BADGE"
+msgstr "BADGE AVATAR FEDERALE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_AVATAR_BADGE_SHORT"
+msgstr "BADGE AVATAR"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_HUB_FIGHTER"
+msgstr "FIGHTER PREDEFINITO HUB"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_INVESTIGATOR_RANK"
+msgstr "GRADO INVESTIGATIVO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_INVESTIGATOR_TAG"
+msgstr "TAG INVESTIGATORE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_REGISTERED_UTC"
+msgstr "REGISTRATO (UTC)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_SLUG_ACCOUNT_CODE"
+msgstr "CODICE ACCOUNT SLUG"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_IDENTITY_UPDATED"
+msgstr "Identità agente aggiornata."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_LOCAL_MODE_PILL"
+msgstr "MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ONBOARDING_SUBTITLE"
+msgstr "Crea il tuo profilo locale di agente federale per il Terminale Slug Bunker."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ONBOARDING_TITLE"
+msgstr "Id|me  //  PRIMA REGISTRAZIONE AGENTE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_SLUG_PREVIEW_FMT"
+msgstr "CODICE ACCOUNT SLUG: %s"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STATUS_ACTIVE"
+msgstr "ATTIVO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_COMBO_TRIALS"
+msgstr "COMBO TRIALS CERTIFICATE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_COMBO_TRIALS_VALUE"
+msgstr "%d / 105 mosse"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_JANKIE_SUB"
+msgstr "JANKIE LINK / SOSTITUZIONI"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_JANKIE_SUB_VALUE"
+msgstr "%d JANKIE LINK  •  %d SOSTITUZIONI"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_MAX_COMBO"
+msgstr "MAX COMBO / DANNO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_MAX_COMBO_VALUE"
+msgstr "%d HIT  •  %d DMG"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_PRIMARY_FIGHTER"
+msgstr "FIGHTER PRINCIPALE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_VERSUS_MATCHES"
+msgstr "SCONTRI VERSUS (V / G)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_VERSUS_VALUE"
+msgstr "%d / %d  (%d%%)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAB_ACCOUNT"
+msgstr "04. ACCOUNT"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAB_ARCHIVE"
+msgstr "03. ARCHIVIO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAB_IDENTITY"
+msgstr "01. IDENTITÀ"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAB_TELEMETRY"
+msgstr "02. TELEMETRIA"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAG_PLACEHOLDER"
+msgstr "Es. AgentCooper"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAG_VALID_READY"
+msgstr "Tag valido — pronto per la registrazione federale."
+
+#: scripts/autoload/GameState.gd
+msgid "IDME_WELCOME_BACK_BANNER"
+msgstr "BENTORNATO, AGENTE %s — TERMINALE SLUG ONLINE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_WINS_FMT"
+msgstr "%d vittorie"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_ATTACK_HEAVY"
+msgstr "Attacco Pesante / Spezza-Guardia"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_ATTACK_LIGHT"
+msgstr "Attacco Leggero / Combo Rapida"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_BLOCK"
+msgstr "Parata / Guardia"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_DASH"
+msgstr "Scatto / Schivata"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_GRAB"
+msgstr "Presa / Proiezione"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_JUMP"
+msgstr "Salto"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_MOVELIST"
+msgstr "Lista Mosse / Comandi"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_PAUSE"
+msgstr "Pausa / Indietro"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SPECIAL"
+msgstr "Mossa Speciale / Jankie Link"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SUBSTITUTION"
+msgstr "Sostituzione (L1 Schivata-Contrattacco)"
+
+#: resources/input/glyphs_kbm.tres
+#: scripts/autoload/InputManager.gd
+#: scripts/data/InputGlyphSet.gd
+#: scripts/ui/InputPromptManager.gd
+msgid "INPUT_DEVICE_KBM"
+msgstr "TASTIERA / MOUSE"
+
+#: resources/input/glyphs_kbm_only.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_KBM_ONLY"
+msgstr "SOLO TASTIERA"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_SHARED_KB_P1"
+msgstr "TASTIERA P1 (WASD)"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_SHARED_KB_P2"
+msgstr "TASTIERA P2 (FRECCE)"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_ALT_L"
+msgstr "[Alt SX]"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_ARROWS"
+msgstr "[Frecce]"
+
+#: resources/input/glyphs_gamepad.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_BACK"
+msgstr "[Indietro]"
+
+#: resources/input/glyphs_kbm.tres
+#: resources/input/glyphs_kbm_only.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_CAM_HOLD_KBM"
+msgstr "[Alt SX / MMB + Mouse]"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_ENTER"
+msgstr "[Invio]"
+
+#: resources/input/glyphs_gamepad.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_FWD"
+msgstr "[Avanti]"
+
+#: resources/input/glyphs_gamepad.tres
+#: resources/input/glyphs_kbm.tres
+#: resources/input/glyphs_kbm_only.tres
+#: resources/input/glyphs_ps.tres
+#: resources/input/glyphs_switch.tres
+#: resources/input/glyphs_xbox.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_HOLD"
+msgstr "(Tieni)"
+
+#: resources/input/glyphs_kbm.tres
+#: resources/input/glyphs_kbm_only.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_SHIFT_L"
+msgstr "[Shift SX]"
+
+#: resources/input/glyphs_kbm.tres
+#: resources/input/glyphs_kbm_only.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_SPACE"
+msgstr "[Spazio]"
+
+#: resources/input/glyphs_gamepad.tres
+#: resources/input/glyphs_ps.tres
+#: resources/input/glyphs_switch.tres
+#: resources/input/glyphs_xbox.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_STICK_L"
+msgstr "[Stick Sx]"
+
+#: resources/input/glyphs_gamepad.tres
+#: resources/input/glyphs_ps.tres
+#: resources/input/glyphs_switch.tres
+#: resources/input/glyphs_xbox.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_STICK_R"
+msgstr "[Stick Dx]"
+
+#: resources/fighters/nastysean.tres
+msgid "L'Eco di Nastysean"
+msgstr "L'Eco di Nastysean"
+
+#: scripts/data/StatModifier.gd
+msgid "MOD_ACC_GOCCIA_DI_MARE"
+msgstr "Goccia di Mare (+7% SP/JP)"
+
+#: scripts/data/StatModifier.gd
+msgid "MOD_ACC_JEFF"
+msgstr "Jeff (-15% Dreno / +5% DEF)"
+
+#: scripts/data/StatModifier.gd
+msgid "MOD_ACC_TRILLY"
+msgstr "Trilly (+15% Vel)"
+
+#: resources/fighters/nastysean.tres
+#: scripts/data/StatModifier.gd
+msgid "MOD_NASTYSEAN_STAMINA_MALUS"
+msgstr "Malus Stamina (+25% CD L1/Dash)"
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M01_DESC"
+msgstr "Jab-cross di boxe, low kick e gancio secco; genera JP."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M02_DESC"
+msgstr "Jab-cross, gomito Muay Thai, calcio circolare e dritto pesante; genera SP."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M03_DESC"
+msgstr "Montante e calcio ascendente che solleva l'avversario."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M04_DESC"
+msgstr "Diretto ginocchiata Muay Thai e percussione pesante spezza-parata."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M05_DESC"
+msgstr "Colpo d'impeto caricato con guard break istantaneo."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M06_DESC"
+msgstr "Low kick rapido che colpisce sotto la guardia alta."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M07_DESC"
+msgstr "Passo esplosivo in avanti per chiudere la distanza."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M08_DESC"
+msgstr "Entrata fulminea in corsa per riprendere pressione."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M09_DESC"
+msgstr "Doppia percussione in volo dopo il lancio."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M10_DESC"
+msgstr "Schiacciata discendente che riporta a terra il bersaglio."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M11_DESC"
+msgstr "Calcio Kyokushin firma a corta-media distanza (25 SP)."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M12_DESC"
+msgstr "Ginocchiata Muay Thai ad alta priorità (35 SP)."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M13_DESC"
+msgstr "Sbilanciamento e contromossa tecnica (30 SP)."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M14_DESC"
+msgstr "Jankie Link: catena gatling di arti marziali (100 JP)."
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M15_DESC"
+msgstr "Sostituzione: schiva a tempo e riappare alle spalle."
+
+#: resources/fighters/nastysean.tres
+msgid "Ombra Dietro le Spalle"
+msgstr "Ombra Dietro le Spalle"
+
+#: resources/fighters/nastysean.tres
+msgid "Presa & Ribaltamento Ns"
+msgstr "Presa & Ribaltamento Ns"
+
+#: resources/fighters/nastysean.tres
+msgid "Pugno del Marinaio"
+msgstr "Pugno del Marinaio"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_1"
+msgstr "LV. 1 // RECLUTA"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_10"
+msgstr "LV. 10 // LEGGENDA SLAUGHTERHOUSE"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_2"
+msgstr "LV. 2 // AGENTE SUL CAMPO"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_3"
+msgstr "LV. 3 // ESPLORATORE BUNKER"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_4"
+msgstr "LV. 4 // INVESTIGATORE SLUG"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_5"
+msgstr "LV. 5 // AGENTE SPECIALE"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_6"
+msgstr "LV. 6 // SEGUGIO SHADOW"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_7"
+msgstr "LV. 7 // VETERANO ARENA"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_8"
+msgstr "LV. 8 // MAESTRO SHADOWSLUG"
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_9"
+msgstr "LV. 9 // DIRETTORE FBI SHADOW"
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_ARCHIVE_PILL"
+msgstr "ARCHIVE // %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_MODAL_TITLE"
+msgstr "SLAUGHTERHOUSE RESEARCH FILES  —  INFO & BRAND HUB"
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC1_BODY"
+msgstr "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Build %s con 7 fighter ufficiali x 15 mosse data-driven."
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC1_TITLE"
+msgstr "IDENTITÀ PROGETTO // THE SLAUGHTER~OUT!?"
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC2_BODY"
+msgstr "Aggiornamenti di sviluppo e note di rilascio disponibili sui canali ufficiali della community Slaughterhouse."
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC2_TITLE"
+msgstr "CANALI UFFICIALI & COMMUNITY"
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC3_BODY"
+msgstr "Catalogo lore, reperti fisici dell'Hub, collezione album e archivio Slug Bunker — %s."
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC3_TITLE"
+msgstr "NOTE DI RICERCA & ARCHIVIO"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_CONNECTING"
+msgstr "CONNESSIONE AL SETTORE..."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_DISCONNECTING"
+msgstr "DISCONNESSIONE DAL SETTORE..."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_INIT_STREAMING"
+msgstr "INIZIALIZZAZIONE STREAMING 3D... %d%%"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_3D_PCT"
+msgstr "CARICAMENTO RISORSE 3D... %d%%"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_ARENA"
+msgstr "CARICAMENTO ARENA..."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_RESOURCES"
+msgstr "CARICAMENTO RISORSE... %d%%"
+
+#: resources/fighters/nastysean.tres
+msgid "Raffica Sospesa"
+msgstr "Raffica Sospesa"
+
+#: resources/fighters/nastysean.tres
+msgid "Rampa d'Aria"
+msgstr "Rampa d'Aria"
+
+#: resources/fighters/nastysean.tres
+msgid "Ruggito Kyokushin"
+msgstr "Ruggito Kyokushin"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_HIGH_CONTRAST"
+msgstr "Modalità Alto Contrasto (WCAG AAA — superfici opache, zero blur, bordi netti)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_NOTE"
+msgstr "Le opzioni di accessibilità regolano istantaneamente la scala testo (fino al 200%), riducono la vibrazione telecamera, disattivano flash OmniLight3D e filtri rossi a schermo intero, fermano luci tremolanti, monitor in loop, neve e rotazioni decorative, e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_REDUCE_FLASH"
+msgstr "Riduci Flash e Lampi Visivi (fotosensibilità)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_REDUCE_MOTION"
+msgstr "Riduci Movimento e Animazioni Ambientali (vestibolare)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_SHAKE"
+msgstr "Intensità Screen-Shake"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_AMBIENCE"
+msgstr "Ambience — Ambiente"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_MASTER"
+msgstr "Master — Volume Generale"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_MUSIC"
+msgstr "Music — Musica / Jukebox"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_SFX"
+msgstr "SFX — Effetti Combattimento"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_UI"
+msgstr "UI — Interfaccia"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_VOICE"
+msgstr "Voice — Annunciatore / Voci"
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_AUTO_CAM_RECOMMENDED"
+msgstr "Auto-Cam Fluida (Consigliata)"
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_BLOOM"
+msgstr "HDR Glow / Bloom"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_CONTROLS_DEADZONE"
+msgstr "Deadzone Stick Analogico"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_CONTROLS_KB_ONLY"
+msgstr "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_CONTROLS_REMAP_HINT"
+msgstr "ⓘ  Seleziona una cella Tastiera / Mouse o Controller e premi il nuovo input (ESC o Cerchio/B annulla)."
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_CONTROLS_VIBRATION"
+msgstr "Vibrazione Controller (Gamepad Rumble)"
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_GORE"
+msgstr "Gore / Fatality Splatter"
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_KB_ONLY_PRESET"
+msgstr "Preset Solo Tastiera (WASD + J/K/L)"
+
+#: scripts/title/TitleScreen.gd
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_LANGUAGE"
+msgstr "Lingua"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_MODAL_TITLE"
+msgstr "IMPOSTAZIONI — VIDEO, AUDIO, CONTROLLI & ACCESSIBILITÀ"
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_OUTLINE"
+msgstr "Contorni 3D Stilizzati"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_PRESET_HIGH"
+msgstr "Alto"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_PRESET_LOW"
+msgstr "Basso"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_PRESET_MEDIUM"
+msgstr "Medio"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_PRESET_ULTRA"
+msgstr "Ultra"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_PRESS_KEY"
+msgstr "Premi tasto PC / Mouse (ESC / B annulla)..."
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_RESET_DEFAULTS"
+msgstr "Ripristina Predefiniti"
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_SSAO_SHORT"
+msgstr "SSAO (Occlusione Ambientale)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_TAB_ACCESSIBILITY"
+msgstr "Accessibilità"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_TAB_AUDIO"
+msgstr "Audio"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_TAB_CONTROLS"
+msgstr "Controlli"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_TAB_VIDEO"
+msgstr "Video"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_AUTO_CAMERA"
+msgstr "Auto-Cam Fluida (Attiva di default)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_BLOOM"
+msgstr "HDR Glow / Bloom (Forward+)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_FPS_CAP"
+msgstr "Limite FPS"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_FPS_UNLIMITED"
+msgstr "Illimitato"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_GORE"
+msgstr "Gore / Fatality Splatter"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_OUTLINE"
+msgstr "Contorni 3D Stilizzati"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_PRESET"
+msgstr "Preset Grafico"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_RESOLUTION"
+msgstr "Risoluzione Schermo"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_SCALE_3D"
+msgstr "Scala Risoluzione 3D"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_SSAO"
+msgstr "SSAO (Occlusione Ambientale)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_UPSCALING"
+msgstr "Upscaling 3D"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_VOL_FOG"
+msgstr "Nebbia Volumetrica"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_VSYNC"
+msgstr "VSync (Sincronizzazione verticale)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_WINDOW_MODE"
+msgstr "Modalità Finestra"
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_VOLUMETRIC_FOG"
+msgstr "Nebbia Volumetrica"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_WIN_BORDERLESS"
+msgstr "Senza bordi"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_WIN_FULLSCREEN"
+msgstr "Schermo intero"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_WIN_WINDOWED"
+msgstr "Finestra"
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_HUB"
+msgstr "Esplorando l'Hub del Bunker Slug"
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_MAIN"
+msgstr "Nel Menu Principale del Bunker Slug"
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_OVERWORLD"
+msgstr "Esplorando ~Nuovo Mondo~"
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_PROLOGUE"
+msgstr "Giocando FILE #00: Prologo Bunker Slug"
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_TERMINAL"
+msgstr "Nel Terminale Slug Bunker"
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_TOURNAMENT"
+msgstr "Combattendo nell'Antico Torneo ShadowSlug"
+
+#: resources/fighters/nastysean.tres
+msgid "Scatto di Spiga"
+msgstr "Scatto di Spiga"
+
+#: resources/fighters/nastysean.tres
+msgid "Sequenza del Cortile"
+msgstr "Sequenza del Cortile"
+
+#: resources/fighters/nastysean.tres
+msgid "Spacca-Guardia Ns"
+msgstr "Spacca-Guardia Ns"
+
+#: resources/fighters/nastysean.tres
+msgid "Spazzata Rasoterra Ns"
+msgstr "Spazzata Rasoterra Ns"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_BADGE"
+msgstr "INVERNO POST-NUCLEARE // TERMINALE SLUG // %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_BETA_LOCKED_MODAL_TITLE"
+msgstr "%s — BLOCCATO IN BETA"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_BETA_PERIMETER_TAG"
+msgstr "PERIMETRO ALPHA 0.6"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_BADGE"
+msgstr ""
+"• Id|me  //  %s\n"
+"RANK: %s  |  KARMA: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_ME_AGENT_TAG"
+msgstr "TAG AGENTE:"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_ME_LOCAL_PILL"
+msgstr "MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_ME_STATS"
+msgstr ""
+"SLUG UID: %s\n"
+"AVATAR: %s  |  FIGHTER HUB: %s\n"
+"RANK: %s\n"
+"KARMA: %s (%d)\n"
+"SCONTRI: %d / %d\n"
+"MAX COMBO: %d  |  PUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\n"
+"SCONTRI TORNEO VINTI: %d\n"
+"JANKIE LINK: %d  |  SOSTITUZIONI: %d\n"
+"BUNKER FILE: %d / 7\n"
+"RADIO-FARI NUOVO MONDO: %d / 3\n"
+"DOSSIER FBI: %d / %d\n"
+"TROFEI SBLOCCATI: %d / %d\n"
+"PROLOGO COMPLETATO: %s\n"
+"STATO: MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_ME_TITLE"
+msgstr "• Id|me  —  SCHEDA AGENTE FBI"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOADING_HEADER"
+msgstr "CARICAMENTO ARENA SHADOWSLUG..."
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOADING_PREPARE"
+msgstr "Preparazione arena... 0%"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOADING_PROGRESS"
+msgstr "Caricamento risorse arena... %d%%"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOAD_ERR_FAILED"
+msgstr ""
+"Impossibile caricare l'arena in modo asincrono:\n"
+"%s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOAD_ERR_INVALID"
+msgstr "La risorsa dell'arena non è una scena valida: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOAD_ERR_TITLE"
+msgstr "Errore Caricamento"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_MINIGAME_DESC"
+msgstr "Modalità party multiplayer P2P (Demolition Derby, Nuclear Motocross, Riot Survival) prevista nelle milestone post-Beta."
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_MINIGAME_TITLE"
+msgstr "Minigame online"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_NEW_WORLD_DESC"
+msgstr "L'hub open-world 3D non è incluso nel perimetro pubblico della Alpha 0.6. Rimane accessibile solo lo scontro 1v1 dell'Antico Torneo ShadowSlug."
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_NEW_WORLD_TITLE"
+msgstr "01 ~Nuovo Mondo~"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_ROOM_BODY"
+msgstr ""
+"ERRORE 0x00RED: \"...I gufi non sono ciò che sembrano. Il nastro gira al contrario...\"\n"
+"\n"
+"[Stanza Chiusa] è sigillata nella Beta v1.6."
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_ROOM_TITLE"
+msgstr "[STANZA CHIUSA] — ACCESSO NEGATO"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_STORY_DESC"
+msgstr "Il prologo FILE #00 nel Bunker Slug è sigillato in questa Beta pubblica dedicata al bilanciamento del torneo 1v1."
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_STORY_TITLE"
+msgstr "02 Story Mode"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MATCH_ERR_ASYNC"
+msgstr "Impossibile avviare il caricamento asincrono dell'arena (codice %d)."
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MATCH_ERR_TITLE"
+msgstr "Errore Avvio Match"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_ALBUM"
+msgstr "•  Album, trofei & Jukebox"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_LOCKED_MINIGAME"
+msgstr "🔒  Minigame online  [BLOCCATO IN BETA]"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_LOCKED_NEW_WORLD"
+msgstr "🔒  01 ~Nuovo Mondo~  [BLOCCATO IN BETA]"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_LOCKED_ROOM"
+msgstr "🔒  [Stanza Chiusa]  [BLOCCATO IN BETA]"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_LOCKED_STORY"
+msgstr "🔒  02 Story Mode  [BLOCCATO IN BETA]"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_SETTINGS"
+msgstr "•  Impostazioni"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_TOURNAMENT"
+msgstr "•  Antico torneo Shadow Slug  [1v1]"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_STATUS_PILL"
+msgstr "TORNEO %s // 7 SLOT"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_STEAM_FOOTER"
+msgstr "STEAM: %s  •  BUILD: %s  •  ROSTER: 7 SLOT"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_STEAM_OFFLINE"
+msgstr "MODALITÀ LOCALE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_STEAM_ONLINE"
+msgstr "CONNESSO"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_SUBTITLE"
+msgstr "Retrogame's  •  %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_AI_EASY"
+msgstr "IA: Facile"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_AI_HARD"
+msgstr "IA: Difficile"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_AI_MASTER"
+msgstr "IA: Master"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_AI_NORMAL"
+msgstr "IA: Normale"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENAS_HEADER"
+msgstr "SCELTA ARENA DI COMBATTIMENTO (10 LOCATION UFFICIALI)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENA_FMT"
+msgstr "Arena: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENA_LABEL"
+msgstr "ARENA:"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENA_SELECTED"
+msgstr "SELEZIONATA ✓"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENA_USE"
+msgstr "USA ARENA"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BASE_FORM"
+msgstr "FORMA BASE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BEST_OF_3"
+msgstr "Best of 3 (2 Round)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BEST_OF_5"
+msgstr "Best of 5 (3 Round)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_COMPLETED"
+msgstr "TORNEO COMPLETATO (%d) — CAMPIONE: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_HEADER"
+msgstr "02. ANTICO TORNEO SHADOWSLUG — TABELLONI 4 / 8 / 12 / 16"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_IN_PROGRESS"
+msgstr "TORNEO IN CORSO (%d) — %s: %s vs %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_PARTICIPANTS"
+msgstr "%d PARTECIPANTI"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_START_BTN"
+msgstr "🏆  AVVIA NUOVO TORNEO (%d)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_COMBO_ABILITY_FMT"
+msgstr ""
+"COMBO BASE: %s\n"
+"ABILITÀ: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_BEHAVIOR_FMT"
+msgstr "Comportamento: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_BLOCK"
+msgstr "Parata"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_COUNTER"
+msgstr "Contrattacca"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_CPU"
+msgstr "CPU"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_STAND"
+msgstr "Fermo"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_FIGHTING_STYLES"
+msgstr "STILI DI LOTTA: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_GRID_HEADER"
+msgstr "SCELTA PERSONAGGI — GRIGLIA 16 SLOT (7 ATTIVI / 9 BLOCCATI)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_LEGACY_MOVES_FMT"
+msgstr ""
+"{ATK1}: %s | {ATK2}: %s | {ATK3}: %s | {ATK4}: %s\n"
+"PRESA {GRAB}: %s • JANKIE {SUPER}: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_MODAL_TITLE"
+msgstr "HUB COMBATTIMENTO — %s (16 SLOT: 7 ATTIVI)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_OPPONENT_LABEL"
+msgstr "AVVERSARIO:"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_OWL_CAGE"
+msgstr "Gabbia Metallica (Owl Cave)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_P2_CPU"
+msgstr "1P vs CPU"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_P2_KBM_VS_PAD"
+msgstr "2P: KB+Mouse vs Pad"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_P2_PAD_VS_PAD"
+msgstr "2P: Pad vs Pad"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_P2_SHARED_KB"
+msgstr "2P: Tastiera Condivisa"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RESOURCES_FMT"
+msgstr "RISORSE: %d HP  •  SP 0-100 (25/35/30)  •  JP 0-100 (100 Jankie Link)%s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_SELECT_P1"
+msgstr "SELEZIONA P1 (%s)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_SELECT_P2"
+msgstr "SELEZIONA P2 (%s)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_START_MATCH_BTN"
+msgstr "⚔  AVVIA SCONTRO 1v1"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_START_TRAINING_BTN"
+msgstr "🎯  AVVIA STANZA ALLENAMENTO (04)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_ARENAS"
+msgstr "Arene (10)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_BRACKET"
+msgstr "02. Antico Torneo ShadowSlug"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_ROSTER"
+msgstr "01. Scontro Diretto"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_TRAINING"
+msgstr "04. Stanza Allenamento"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_WARDROBE"
+msgstr "03. Abbigliamento & Potenziamenti"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TRAINING_DESC"
+msgstr "Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ({TRAINING_RESET}), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse."
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TRAINING_DUMMY_FMT"
+msgstr "Dummy: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TRAINING_HEADER"
+msgstr "04 STANZA DELL'ALLENAMENTO — LAB COMBAT & 15 MOSSE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TRAINING_SHORT_BTN"
+msgstr "🎯  ALLENAMENTO 04"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_BADGE"
+msgstr "EFFETTI SEMPRE ATTIVI (CAP BILANCIATO)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_HEADER"
+msgstr "03. ABBIGLIAMENTO & POTENZIAMENTI (%d/%d SEMPRE ATTIVI)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "UI_CANCEL"
+msgstr "ANNULLA"
+
+#: scripts/ui/GameHud.gd
+msgid "UI_CLOSE"
+msgstr "CHIUDI"
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "UI_CLOSE_ESC"
+msgstr "CHIUDI [ESC]"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "UI_CLOSE_PAUSE"
+msgstr "CHIUDI {PAUSE}"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_GUEST_QUICK_PLAY"
+msgstr "GIOCA COME OSPITE (ACCESSO RAPIDO)"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_CONNECTING_DEST_FMT"
+msgstr "CONNESSIONE A %s..."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_DEST_FMT"
+msgstr "CARICAMENTO %s..."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONTINUE_GUEST"
+msgstr "CONTINUA COME OSPITE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_DELETE"
+msgstr "ELIMINA"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_SWITCH_FMT"
+msgstr "Confermi il passaggio al profilo %s? I progressi del profilo attivo sono salvati automaticamente."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_DELETE_FMT"
+msgstr "Eliminare definitivamente il profilo locale %s? L'operazione non può essere annullata."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_IMPORT_FMT"
+msgstr "Ripristinare il backup selezionato (%s)? Il profilo ripristinato diventerà attivo."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_SWITCH"
+msgstr "CONFERMA CAMBIO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_DELETE"
+msgstr "CONFERMA ELIMINAZIONE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_IMPORT"
+msgstr "CONFERMA RIPRISTINO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_IMPORT_BACKUP"
+msgstr "IMPORTA BACKUP JSON"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DIAG_LOCAL_PROTECTED"
+msgstr "PROFILO SALVATO IN LOCALE — DATI PROTETTI"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUPS_HEADER"
+msgstr "BACKUP LOCALI DISPONIBILI"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUPS_EMPTY"
+msgstr "Nessun backup locale trovato. Esporta prima un backup del profilo."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_LOCAL_FALLBACK"
+msgstr "Backup locale"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_RESTORE"
+msgstr "RIPRISTINA"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_PROFILE_DELETED_FMT"
+msgstr "Profilo %s eliminato correttamente."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_DELETE_PROFILE"
+msgstr "Impossibile eliminare il profilo."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_RESTORED_FMT"
+msgstr "Backup ripristinato: profilo %s attivo."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_RESTORE_BACKUP"
+msgstr "Impossibile ripristinare il backup."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_PROFILE_ACTIVATED_FMT"
+msgstr "Profilo %s attivato."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_EXPORTED"
+msgstr "Backup del profilo salvato correttamente."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_IMPORT_DIALOG_TITLE"
+msgstr "Seleziona Backup Profilo JSON"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MUSIC_MUTE_TOOLTIP"
+msgstr "Silenzia o riattiva la musica di sottofondo (Scorciatoia: M)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_SUMMARY_TITLE"
+msgstr "BONUS COMBINATI ATTIVI (LIMITI DI BILANCIAMENTO APPLICATI)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_SUMMARY_FMT"
+msgstr "ATK %s  •  DEF %s  •  VEL %s  •  SP %s  •  JP %s  •  CD L1 %s  •  CD DASH %s  •  DRENO %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_ACTIVE_FMT"
+msgstr "%s  ✓ ATTIVO"
+
+msgid "HUD_MOVELIST_HINT"
+msgstr "Suggerimento: colpisci nemici/manichini, attiva Radio-Fari o trova Dossier per sbloccare nuove combo."
+
+msgid "INPUT_ACTION_MOVE_BACK"
+msgstr "Muovi Indietro"
+
+msgid "INPUT_ACTION_MOVE_FORWARD"
+msgstr "Muovi Avanti"
+
+msgid "INPUT_ACTION_MOVE_LEFT"
+msgstr "Muovi Sinistra"
+
+msgid "INPUT_ACTION_MOVE_RIGHT"
+msgstr "Muovi Destra"
+
+msgid "INPUT_ACTION_TRANSFORM"
+msgstr "Trasformazione"
+
+msgid "SETTINGS_PRESET_KBM_SHORT"
+msgstr "Tastiera + Mouse"
+
+msgid "SETTINGS_PRESET_KB_ONLY_SHORT"
+msgstr "Solo Tastiera"
+
+msgid "SETTINGS_REMAP_BADGE_SWAPPED"
+msgstr "SCAMBIATO"
+
+msgid "SETTINGS_REMAP_BADGE_UPDATED"
+msgstr "AGGIORNATO"
+
+msgid "SETTINGS_REMAP_COL_ACTION"
+msgstr "AZIONE"
+
+msgid "SETTINGS_REMAP_COL_CONTROLLER"
+msgstr "CONTROLLER"
+
+msgid "SETTINGS_REMAP_COL_PC"
+msgstr "TASTIERA / MOUSE"
+
+msgid "SETTINGS_REMAP_LISTENING_FMT"
+msgstr "ⓘ  In ascolto per %s (%s) — premi il nuovo input (ESC o Cerchio/B annulla)."
+
+msgid "SETTINGS_REMAP_PRESET_UPDATED_FMT"
+msgstr "✓  Preset PC aggiornato (%s). I comandi Controller personalizzati sono stati preservati."
+
+msgid "SETTINGS_REMAP_RESET_ALL_DONE"
+msgstr "✓  Tutti i comandi (PC e Controller) e la deadzone sono stati ripristinati."
+
+msgid "SETTINGS_REMAP_RESET_CONTROLLER_DONE"
+msgstr "✓  Comandi Controller ripristinati ai predefiniti."
+
+msgid "SETTINGS_REMAP_RESET_PC_DONE"
+msgstr "✓  Comandi Tastiera / Mouse ripristinati al preset attivo."
+
+msgid "SETTINGS_REMAP_SCOPE_CONTROLLER"
+msgstr "Controller"
+
+msgid "SETTINGS_REMAP_SCOPE_PC"
+msgstr "Tastiera / Mouse"
+
+msgid "SETTINGS_REMAP_SWAPPED_FMT"
+msgstr "⇄  Scambio automatico: %s e %s hanno scambiato %s e %s."
+
+msgid "SETTINGS_REMAP_UPDATED_FMT"
+msgstr "✓  %s (%s) aggiornato a %s."
+
+msgid "SETTINGS_RESET_ALL"
+msgstr "Ripristina Tutto"
+
+msgid "SETTINGS_RESET_CONTROLLER"
+msgstr "Ripristina Controller"
+
+msgid "SETTINGS_RESET_PC"
+msgstr "Ripristina PC"
