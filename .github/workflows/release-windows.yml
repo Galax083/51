@@ -22,7 +22,9 @@ env:
   GODOT_VERSION: "4.8"
   GODOT_RELEASE_TAG: "4.8-stable"
   GODOT_TEMPLATE_DIR: "4.8.stable"
-  GODOT_LINUX_SHA512: "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
+  # Official SHA-512 digests from godotengine/godot-builds 4.8-stable SHA512-SUMS.txt
+  # Update both digests together whenever GODOT_RELEASE_TAG is changed.
+  GODOT_EDITOR_SHA512: "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
   GODOT_TEMPLATES_SHA512: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
 
 jobs:
@@ -57,23 +59,25 @@ jobs:
             exit 1
           fi
           VERSION="${TAG#alpha-}"
+          CACHE_DIGEST="${GODOT_EDITOR_SHA512:0:12}-${GODOT_TEMPLATES_SHA512:0:12}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "zip_name=TheSlaughterOut_Windows64_${TAG}.zip" >> "$GITHUB_OUTPUT"
+          echo "cache_digest=${CACHE_DIGEST}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout repository at target tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ steps.meta.outputs.tag }}
 
       - name: Cache Godot editor & Windows x86_64 templates
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ${{ runner.temp }}/godot
             ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }}
-          key: godot-${{ env.GODOT_RELEASE_TAG }}-win-x86_64-v2
+          key: godot-${{ env.GODOT_RELEASE_TAG }}-win-x86_64-${{ steps.meta.outputs.cache_digest }}-v2
 
       - name: Install Godot ${{ env.GODOT_RELEASE_TAG }} & Windows x86_64 templates
         if: steps.godot-cache.outputs.cache-hit != 'true'
@@ -84,16 +88,19 @@ jobs:
           mkdir -p "$GODOT_DIR" "$TPL_DIR"
 
           BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}"
-          curl --fail --show-error -sSL -o "${RUNNER_TEMP}/godot.zip" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64.zip"
-          printf '%s  %s\n' "${GODOT_LINUX_SHA512}" "${RUNNER_TEMP}/godot.zip" | sha512sum --check -
-          unzip -q -o "${RUNNER_TEMP}/godot.zip" -d "$GODOT_DIR"
+
+          GODOT_ZIP="${RUNNER_TEMP}/godot.zip"
+          curl -fsSL -o "$GODOT_ZIP" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64.zip"
+          printf '%s  %s\n' "$GODOT_EDITOR_SHA512" "$GODOT_ZIP" | sha512sum -c -
+          unzip -q -o "$GODOT_ZIP" -d "$GODOT_DIR"
           mv "$GODOT_DIR/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64" "$GODOT_DIR/godot"
           chmod +x "$GODOT_DIR/godot"
-          rm -f "${RUNNER_TEMP}/godot.zip"
+          rm -f "$GODOT_ZIP"
 
-          curl --fail --show-error -sSL -o "${RUNNER_TEMP}/templates.tpz" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_export_templates.tpz"
-          printf '%s  %s\n' "${GODOT_TEMPLATES_SHA512}" "${RUNNER_TEMP}/templates.tpz" | sha512sum --check -
-          unzip -q -j -o "${RUNNER_TEMP}/templates.tpz" \
+          TEMPLATES_TPZ="${RUNNER_TEMP}/templates.tpz"
+          curl -fsSL -o "$TEMPLATES_TPZ" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_export_templates.tpz"
+          printf '%s  %s\n' "$GODOT_TEMPLATES_SHA512" "$TEMPLATES_TPZ" | sha512sum -c -
+          unzip -q -j -o "$TEMPLATES_TPZ" \
             "templates/windows_release_x86_64.exe" \
             "templates/windows_release_x86_64_console.exe" \
             "templates/windows_debug_x86_64.exe" \
@@ -101,7 +108,7 @@ jobs:
             "templates/icudt_godot.dat" \
             "templates/version.txt" \
             -d "$TPL_DIR"
-          rm -f "${RUNNER_TEMP}/templates.tpz"
+          rm -f "$TEMPLATES_TPZ"
 
       - name: Import Godot project resources
         run: |
@@ -118,7 +125,7 @@ jobs:
           set -euo pipefail
           GODOT="${RUNNER_TEMP}/godot/godot"
           OUT_DIR="builds/win64_${TARGET_TAG}"
-          mkdir -p "$OUT_DIR"
+          mkdir -p "$OUT_DIR" release-artifact
           "$GODOT" --headless --path . --export-release "Windows Desktop" "${OUT_DIR}/TheSlaughterOut.exe"
           test -s "${OUT_DIR}/TheSlaughterOut.exe"
           test -s "${OUT_DIR}/TheSlaughterOut.pck"
@@ -126,14 +133,17 @@ jobs:
           (cd builds && sha256sum "${ZIP_NAME}" > SHA256SUMS.txt)
           ls -lh "builds/${ZIP_NAME}"
           cat builds/SHA256SUMS.txt
+          cp "builds/${ZIP_NAME}" "release-artifact/${ZIP_NAME}"
+          cp builds/SHA256SUMS.txt release-artifact/SHA256SUMS.txt
+          if [ -f updates_discord.txt ]; then
+            cp updates_discord.txt release-artifact/updates_discord.txt
+          fi
 
       - name: Upload Windows release artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: windows-release-${{ steps.meta.outputs.tag }}
-          path: |
-            builds/${{ steps.meta.outputs.zip_name }}
-            builds/SHA256SUMS.txt
+          name: windows-release-bundle
+          path: release-artifact
           if-no-files-found: error
           retention-days: 1
 
@@ -148,33 +158,25 @@ jobs:
       attestations: write
 
     steps:
-      - name: Checkout release notes at target tag
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.build-windows.outputs.tag }}
-          sparse-checkout: |
-            updates_discord.txt
-          sparse-checkout-cone-mode: false
-
       - name: Download Windows release artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: windows-release-${{ needs.build-windows.outputs.tag }}
-          path: builds
+          name: windows-release-bundle
+          path: release-artifact
 
-      - name: Verify Windows release archive checksum
+      - name: Verify downloaded release artifact checksum
         env:
           ZIP_NAME: ${{ needs.build-windows.outputs.zip_name }}
         run: |
           set -euo pipefail
-          test -s "builds/${ZIP_NAME}"
-          test -s "builds/SHA256SUMS.txt"
-          (cd builds && sha256sum --check SHA256SUMS.txt)
+          test -s "release-artifact/${ZIP_NAME}"
+          test -s release-artifact/SHA256SUMS.txt
+          (cd release-artifact && sha256sum -c SHA256SUMS.txt)
 
       - name: Attest build provenance for Windows release zip
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: builds/${{ needs.build-windows.outputs.zip_name }}
+          subject-path: release-artifact/${{ needs.build-windows.outputs.zip_name }}
 
       - name: Upload zip to GitHub Release ${{ needs.build-windows.outputs.tag }}
         env:
@@ -184,15 +186,17 @@ jobs:
           ZIP_NAME: ${{ needs.build-windows.outputs.zip_name }}
         run: |
           set -euo pipefail
-          ZIP_PATH="builds/${ZIP_NAME}"
-          CHECKSUMS_PATH="builds/SHA256SUMS.txt"
+          ZIP_PATH="release-artifact/${ZIP_NAME}"
+          CHECKSUMS_PATH="release-artifact/SHA256SUMS.txt"
+          test -s "$ZIP_PATH"
+          test -s "$CHECKSUMS_PATH"
           if gh release view "$TARGET_TAG" >/dev/null 2>&1; then
             gh release upload "$TARGET_TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" --clobber
           else
-            if [ -f updates_discord.txt ]; then
+            if [ -f release-artifact/updates_discord.txt ]; then
               gh release create "$TARGET_TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" \
                 --title "The Slaughter~out!? ${TARGET_TAG}" \
-                --notes-file updates_discord.txt
+                --notes-file release-artifact/updates_discord.txt
             else
               gh release create "$TARGET_TAG" "$ZIP_PATH" "$CHECKSUMS_PATH" \
                 --title "The Slaughter~out!? ${TARGET_TAG}" \

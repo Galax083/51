@@ -50,7 +50,6 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	theme = UiThemeFactory.create_terminal_theme()
 	_build_ui()
 	_sync_settings_from_state()
 
@@ -398,7 +397,7 @@ func set_movelist_text(txt: String) -> void:
 
 
 func refresh_theme_and_settings() -> void:
-	theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.refresh_node_typography(self)
 	if _modal_panel != null and is_instance_valid(_modal_panel):
 		var modal_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(
 			UiThemeFactory.COL_ACCENT,
