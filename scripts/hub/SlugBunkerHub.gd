@@ -1968,16 +1968,7 @@ func _refresh_interact_banner() -> void:
 
 func _get_hub_interact_glyph() -> String:
 	if has_node("/root/InputPromptManager"):
-		var dev: String = str(InputPromptManager.current_device)
-		match dev:
-			"ps":
-				return "[×]"
-			"xbox":
-				return "[A]"
-			"switch":
-				return "[B]"
-			_:
-				return "[E]"
+		return InputPromptManager.glyph("INTERACT")
 	return "[E]"
 
 func _get_hub_quick_glyph() -> String:
