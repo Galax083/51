@@ -93,8 +93,6 @@ var _move_raw_notations: Array[String] = []
 var _move_names: Array[String] = []
 var _current_moves_cache: Array[Dictionary] = []
 
-var _input_prompt_cb: Callable = Callable()
-
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -122,10 +120,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		if _input_prompt_cb.is_valid() and ipm.is_connected("input_device_changed", _input_prompt_cb):
-			ipm.disconnect("input_device_changed", _input_prompt_cb)
+	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if _preview_rig != null and is_instance_valid(_preview_rig):
 		_preview_rig.queue_free()
 		_preview_rig = null
@@ -134,11 +130,8 @@ func _exit_tree() -> void:
 func _connect_signals() -> void:
 	if not visibility_changed.is_connected(_sync_sub_viewport_state):
 		visibility_changed.connect(_sync_sub_viewport_state)
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		_input_prompt_cb = Callable(self, "_on_input_device_changed")
-		if not ipm.is_connected("input_device_changed", _input_prompt_cb):
-			ipm.connect("input_device_changed", _input_prompt_cb)
+	if has_node("/root/InputPromptManager") and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 
 
 func _sync_sub_viewport_state() -> void:
@@ -1212,10 +1205,6 @@ func _format_input_tokens(raw_notation: String) -> String:
 func _record_fighter_examined(fighter_id: String) -> void:
 	if has_node("/root/GameState"):
 		GameState.mark_bunker_file_examined(fighter_id)
-	if has_node("/root/EventBus"):
-		var bus: Node = get_node("/root/EventBus")
-		if bus.has_signal("bunker_file_examined"):
-			bus.emit_signal("bunker_file_examined", fighter_id)
 
 
 func _find_slot_by_id(fighter_id: String) -> Dictionary:

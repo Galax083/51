@@ -176,16 +176,10 @@ func _exit_tree() -> void:
 		var cb_di := Callable(self, "_on_drill_input_recorded")
 		if _combo_drill.input_recorded.is_connected(cb_di):
 			_combo_drill.input_recorded.disconnect(cb_di)
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb_settings := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
-			gs.disconnect("settings_changed", cb_settings)
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		var cb_dev := Callable(self, "_on_input_device_changed")
-		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
-			ipm.disconnect("input_device_changed", cb_dev)
+	if has_node("/root/GameState") and GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
+	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 
 func _reset_time_scale() -> void:
 	if has_node("/root/TimeScaleManager"):
