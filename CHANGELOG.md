@@ -2,6 +2,21 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:a451f22016b615ddcc4f996be11a64c275b0bfd5 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 16:02 UTC  |  Integrazioni: 2
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• feat(ui): add shared AccessKit helpers and wire semantics across core UI scripts (https://github.com/Galax083/51/commit/39f69d462856d23c7ddfe226fe47ad2d61c1a955)
+• fix(ui): use AccessibilityServer.AccessibilityLiveMode in Godot 4.8 (https://github.com/Galax083/51/commit/1eb2a3ff84dd9a9c82a47c0a2383bf40c9ce133a)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/4f473dd0eb10da6205afe9022cc6bd80c579cf1a...a451f22016b615ddcc4f996be11a64c275b0bfd5
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52332020324
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:4f473dd0eb10da6205afe9022cc6bd80c579cf1a -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 16:01 UTC  |  Integrazioni: 1
