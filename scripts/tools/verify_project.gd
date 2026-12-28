@@ -744,10 +744,25 @@ func _ready() -> void:
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
 	var old_motion := GameState.reduce_motion_enabled
+	var old_hc := GameState.high_contrast_enabled
+	var old_text_scale: float = GameState.ui_text_scale
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
 	GameState.set_setting("reduce_motion_enabled", true)
-	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled and GameState.reduce_motion_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, reduce_motion_enabled) OK")
+	GameState.set_setting("high_contrast_enabled", true)
+	GameState.set_setting("ui_text_scale", 1.5)
+	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled and GameState.reduce_motion_enabled and GameState.high_contrast_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, reduce_motion_enabled, high_contrast_enabled) OK")
+	var scale_ok: bool = (
+		is_equal_approx(GameState.ui_text_scale, 1.5)
+		and UiThemeFactory.scaled_font_size(10) >= 21
+		and UiThemeFactory.scaled_font_size(14, UiThemeFactory.HUD_MAX_TEXT_SCALE) == 21
+	)
+	GameState.set_setting("ui_text_scale", 3.5)
+	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MAX)
+	GameState.set_setting("ui_text_scale", 0.2)
+	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MIN)
+	GameState.set_setting("ui_text_scale", 1.5)
+	_check(scale_ok, "Accessibilità ui_text_scale (clamping 1.0-2.0 e UiThemeFactory.scaled_font_size >= 14px) OK")
 
 	# Salvataggio atomico separato (settings.cfg + user://profiles/<slug_uid>/save_data.json)
 	var old_uid_v14: String = GameState.slug_uid
@@ -796,6 +811,8 @@ func _ready() -> void:
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
 	GameState.reduce_motion_enabled = false
+	GameState.high_contrast_enabled = false
+	GameState.ui_text_scale = 1.0
 	GameState.load_data()
 	var roundtrip_ok: bool = (
 		GameState.agent_tag == "TEST-V14"
@@ -803,6 +820,8 @@ func _ready() -> void:
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
 		and GameState.reduce_motion_enabled
+		and GameState.high_contrast_enabled
+		and is_equal_approx(GameState.ui_text_scale, 1.5)
 	)
 	_check(files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok, "Salvataggio atomico separato (settings.cfg + save_data.json + .bak, save_version, zero .tmp, round-trip)")
 
@@ -811,6 +830,8 @@ func _ready() -> void:
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
 	GameState.reduce_motion_enabled = old_motion
+	GameState.high_contrast_enabled = old_hc
+	GameState.ui_text_scale = old_text_scale
 	if not temp_uid_v14.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
 		_restore_active_profile_cfg(had_active_cfg_v14, prev_active_cfg_v14)
@@ -865,6 +886,40 @@ func _ready() -> void:
 			and mv16._rounds_to_win == 3
 		)
 		_check(hud_ok, "Dark Glass HUD responsive (MarginContainer, P1/P2 card, ComboDamagePanel) e Best of 5 OK")
+		var t_hud: CanvasLayer = mv16.find_child("TournamentHud", true, false) as CanvasLayer
+		var hud_bbc: BackBufferCopy = null
+		var bbc_idx: int = -1
+		var vig_idx: int = -1
+		var root_idx: int = -1
+		if t_hud != null:
+			for ci in range(t_hud.get_child_count()):
+				var ch: Node = t_hud.get_child(ci)
+				if ch is BackBufferCopy and hud_bbc == null:
+					hud_bbc = ch as BackBufferCopy
+					bbc_idx = ci
+				elif ch is ColorRect and (ch as ColorRect).material is ShaderMaterial:
+					var sm: ShaderMaterial = (ch as ColorRect).material as ShaderMaterial
+					if sm.shader != null and sm.shader.resource_path == "res://shaders/vignette_grade.gdshader":
+						vig_idx = ci
+				elif ch is Control and ch.find_child("HudSafeMargin", true, false) != null:
+					root_idx = ci
+		var vig_shader: Shader = load("res://shaders/vignette_grade.gdshader") as Shader
+		var vig_code: String = vig_shader.code if vig_shader != null else ""
+		var vig_no_screen_copy: bool = (
+			vig_shader != null
+			and not vig_code.contains("hint_screen_texture")
+			and vig_code.contains("vignette_strength")
+			and vig_code.contains("scanline_strength")
+		)
+		var bbc_ok: bool = (
+			t_hud != null
+			and hud_bbc != null
+			and hud_bbc.copy_mode == BackBufferCopy.COPY_MODE_VIEWPORT
+			and vig_idx >= 0
+			and bbc_idx > vig_idx
+			and root_idx > bbc_idx
+		)
+		_check(bbc_ok and vig_no_screen_copy, "TournamentHud usa 1 BackBufferCopy condiviso (COPY_MODE_VIEWPORT) dopo vignette e vignette_grade.gdshader senza hint_screen_texture")
 		mv16._process(1.0)
 		mv16._process(0.8)
 		var pf16: FighterActor = mv16._player_fighter
@@ -1302,6 +1357,8 @@ func _ready() -> void:
 		GameState.dev_overlay.set_overlay_visible(false)
 		dev_ok = dev_vis and not GameState.dev_overlay.is_overlay_visible()
 	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
+	var dev_close_btn: Control = GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control if GameState.dev_overlay != null else null
+	_check(dev_close_btn != null and dev_close_btn.custom_minimum_size.x >= 28.0 and dev_close_btn.custom_minimum_size.y >= 28.0, "DevOverlay close button target size >= 28x28px (WCAG 2.5.8) OK")
 
 	var perf_defaults_ok := RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA == 1 and not GameState.ssil_enabled and not GameState.sdfgi_enabled
 	_check(perf_defaults_ok, "Profilo performance Arena: MAX_SHADOW_LIGHTS_ARENA=1, SSIL/SDFGI off di default")
@@ -2542,6 +2599,165 @@ func _ready() -> void:
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
 
+	# ── Runtime Recovery Overlay & Build Capability Gate ──
+	var gate_ok: bool = (
+		not BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, false, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, true, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray(["--live-qa"]))
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(["--dev-tools"]), PackedStringArray())
+	)
+	BuildCapabilities.set_test_override(0)
+	var rel_dev := DevOverlay.new()
+	add_child(rel_dev)
+	var rel_dev_inactive: bool = (
+		not DevOverlay.is_dev_build()
+		and rel_dev.get_child_count() == 0
+		and not rel_dev.is_processing_unhandled_input()
+		and not rel_dev.is_overlay_visible()
+	)
+	remove_child(rel_dev)
+	rel_dev.free()
+
+	var ds_script: Script = load("res://scripts/debug/DebugSuite.gd") as Script
+	var rel_ds: Node = ds_script.new() as Node
+	add_child(rel_ds)
+	var rel_ds_inactive: bool = (
+		not bool(rel_ds.call("is_dev_tools_enabled"))
+		and rel_ds.get_child_count() == 0
+		and not rel_ds.is_processing_unhandled_input()
+	)
+	remove_child(rel_ds)
+	rel_ds.free()
+	BuildCapabilities.clear_test_override()
+	_check(gate_ok and rel_dev_inactive and rel_ds_inactive, "BuildCapabilities gate: release disabilita DebugSuite/DevOverlay, debug/--live-qa/--dev-tools abilitati OK")
+
+	# Recovery Check 1: Corruzione save_data.json + .bak -> quarantena & recovery event (no silent onboarding)
+	var rec_overlay: Node = root.get_node_or_null("RuntimeRecoveryOverlay")
+	var had_active_rec: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var prev_active_rec: String = ""
+	if had_active_rec:
+		var af_rec: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if af_rec != null:
+			prev_active_rec = af_rec.get_as_text()
+			af_rec.close()
+	var prev_uid_rec: String = GameState.slug_uid
+	var prev_reg_rec: bool = GameState.profile_registered
+
+	var cor_res: Dictionary = GameState.create_profile("TEST-CORRUPT", "fbi_shield", "nastysean")
+	var cor_uid: String = str(cor_res.get("slug_uid", ""))
+	var cor_save: String = GameState.get_profile_save_path(cor_uid)
+	var cor_bak: String = cor_save + ".bak"
+	var cf1: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if cf1 != null:
+		cf1.store_string("{BROKEN_PRIMARY")
+		cf1.flush()
+		cf1.close()
+	var cf2: FileAccess = FileAccess.open(cor_bak, FileAccess.WRITE)
+	if cf2 != null:
+		cf2.store_string("{BROKEN_BAK")
+		cf2.flush()
+		cf2.close()
+	GameState.load_data()
+	var q_files: Array[String] = GameState.last_quarantined_files.duplicate()
+	var q_exist: bool = q_files.size() == 2
+	for qf: String in q_files:
+		if not FileAccess.file_exists(qf) or not qf.contains("quarantine_"):
+			q_exist = false
+	var rec_ev_cor: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+	var cor_msg: String = str(rec_ev_cor.get("message", ""))
+	var cor_title: String = str(rec_ev_cor.get("title", ""))
+	var cor_ok: bool = (
+		GameState.save_recovery_pending
+		and not GameState.profile_registered
+		and q_exist
+		and str(rec_ev_cor.get("category", "")) == "save_load"
+		and not cor_msg.is_empty()
+		and not cor_msg.contains("res://")
+		and not cor_msg.contains("user://")
+		and not cor_title.contains("BLOCCATO IN BETA")
+		and rec_overlay != null and not bool(rec_overlay.call("is_recovery_visible"))
+	)
+	GameState.confirm_new_profile_after_corruption()
+	var q_kept_after_reset: bool = not GameState.save_recovery_pending
+	for qf: String in q_files:
+		if not FileAccess.file_exists(qf):
+			q_kept_after_reset = false
+
+	# Also verify retry_save_load() succeeds once a valid save is restored
+	var cf3: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if cf3 != null:
+		cf3.store_string("{BROKEN_AGAIN")
+		cf3.flush()
+		cf3.close()
+	GameState.load_data()
+	var retry_while_broken: bool = GameState.retry_save_load()
+	var valid_restore_f: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if valid_restore_f != null:
+		valid_restore_f.store_string(JSON.stringify({"save_version": 3, "slug_uid": cor_uid, "agent_tag": "TEST-CORRUPT", "hub_fighter_id": "nastysean"}))
+		valid_restore_f.flush()
+		valid_restore_f.close()
+	var retry_after_restore: bool = GameState.retry_save_load()
+	var retry_ok: bool = (not retry_while_broken) and retry_after_restore and not GameState.save_recovery_pending and GameState.profile_registered and GameState.agent_tag == "TEST-CORRUPT"
+
+	if not cor_uid.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, cor_uid])
+	_restore_active_profile_cfg(had_active_rec, prev_active_rec)
+	GameState.load_data()
+	if prev_uid_rec.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = prev_reg_rec
+	_check(cor_ok and q_kept_after_reset and retry_ok, "Save corruption quarantine: preserva file danneggiati, pausa onboarding e supporta retry_save_load OK")
+
+	# Recovery Check 2: Scrittura fallita su directory read-only -> evento save_write_failed (profilo & impostazioni)
+	if OS.get_name() != "Windows":
+		var prev_qa_sb: bool = bool(GameState.get("_qa_sandbox"))
+		var ro_dir_abs: String = ProjectSettings.globalize_path(GameState.QA_SANDBOX_PREFIX.rstrip("/"))
+		DirAccess.make_dir_recursive_absolute(ro_dir_abs)
+		GameState.set("_qa_sandbox", true)
+		OS.execute("chmod", PackedStringArray(["555", ro_dir_abs]))
+		var ro_prof_res: Dictionary = GameState.create_profile("TEST-RO-FAIL", "fbi_shield", "nastysean")
+		var rec_ev_prof: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+		var prof_fail_ok: bool = (
+			not bool(ro_prof_res.get("ok", true))
+			and str(rec_ev_prof.get("category", "")) == "save_write"
+			and str((rec_ev_prof.get("details", {}) as Dictionary).get("scope", "")) == "profile"
+			and not str(rec_ev_prof.get("message", "")).contains("res://")
+		)
+		GameState.set_setting("bloom_enabled", GameState.bloom_enabled)
+		var rec_ev_set: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+		var set_fail_ok: bool = (
+			str(rec_ev_set.get("category", "")) == "save_write"
+			and str((rec_ev_set.get("details", {}) as Dictionary).get("scope", "")) == "settings"
+			and not str(rec_ev_set.get("message", "")).contains("res://")
+		)
+		OS.execute("chmod", PackedStringArray(["755", ro_dir_abs]))
+		_remove_dir_recursive(GameState.QA_SANDBOX_PREFIX.rstrip("/"))
+		GameState.set("_qa_sandbox", prev_qa_sb)
+		GameState.load_data()
+		if prev_uid_rec.is_empty():
+			GameState.slug_uid = ""
+			GameState.profile_registered = prev_reg_rec
+		_check(prof_fail_ok and set_fail_ok, "Save write failure: directory read-only emette save_write_failed per profilo e impostazioni OK")
+
+	# Recovery Check 3: Scene load failure (ERR_FILE_NOT_FOUND) -> RuntimeRecoveryOverlay senza BLOCCATO IN BETA o res://
+	var scene_err: Error = HubSceneRouter.go_to_scene_async("res://scenes/nonexistent_recovery_test.tscn", true)
+	var rec_ev_scene: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+	var scene_msg: String = str(rec_ev_scene.get("message", ""))
+	var scene_title: String = str(rec_ev_scene.get("title", ""))
+	var scene_rec_ok: bool = (
+		scene_err == ERR_FILE_NOT_FOUND
+		and not HubSceneRouter.is_transitioning()
+		and str(rec_ev_scene.get("category", "")) == "scene_load"
+		and not scene_msg.is_empty()
+		and not scene_msg.contains("res://")
+		and not scene_title.contains("BLOCCATO IN BETA")
+		and rec_overlay != null
+		and rec_overlay.find_child("RecoveryRetryBtn", true, false) != null
+		and rec_overlay.find_child("RecoverySecondaryBtn", true, false) != null
+	)
+	_check(scene_rec_ok, "Scene load failure recovery: HubSceneRouter -> EventBus -> RuntimeRecoveryOverlay (no res://, no BLOCCATO IN BETA) OK")
+
 	# Verifica StepAssistHelper condiviso (costante STEP_HEIGHT + apply su CharacterBody3D airborne e grounded)
 	StepAssistHelper.apply(null)
 	var step_const_ok: bool = is_equal_approx(StepAssistHelper.STEP_HEIGHT, 0.32)
@@ -2621,6 +2837,213 @@ func _ready() -> void:
 			str(step_const_ok), str(step_airborne_ok), str(step_grounded), str(step_slow_ok), str(step_boost_ok), str(step_preserve_ok)
 		]
 	)
+
+	# ── Local 2P Input Channel Router & P2 HUD checks ──
+	var prev_pending_2p: Dictionary = GameState.pending_match.duplicate(true)
+	var prev_preset_2p: String = InputManager.current_preset
+	var prev_custom_2p: Dictionary = GameState.custom_bindings.duplicate(true)
+
+	# 1. pad_vs_pad dynamic non-zero joypad IDs, hotplug reconnect, rumble routing & full move parity
+	InputManager.set_connected_joypads_override([2, 5])
+	var ch_pad1: PlayerInputChannel = InputManager.configure_channel_for_scheme(1, "pad_0")
+	var ch_pad2: PlayerInputChannel = InputManager.configure_channel_for_scheme(2, "pad_1")
+	var pad_init_ok: bool = (
+		ch_pad1 != null and ch_pad1.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT and ch_pad1.joy_device_id == 2
+		and ch_pad2 != null and ch_pad2.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT and ch_pad2.joy_device_id == 5
+		and InputManager.get_rumble_device_for_slot(1) == 2
+		and InputManager.get_rumble_device_for_slot(2) == 5
+	)
+	InputManager.set_connected_joypads_override([2])
+	var pad_disc_ok: bool = (ch_pad1.joy_device_id == 2 and ch_pad2.joy_device_id == -1)
+	InputManager.set_connected_joypads_override([2, 6])
+	var pad_reconn_ok: bool = (ch_pad1.joy_device_id == 2 and ch_pad2.joy_device_id == 6 and InputManager.get_rumble_device_for_slot(2) == 6)
+
+	var ev_p2_x := InputEventJoypadButton.new(); ev_p2_x.device = 6; ev_p2_x.button_index = JOY_BUTTON_X; ev_p2_x.pressed = true
+	var ev_p2_y_dn := InputEventJoypadButton.new(); ev_p2_y_dn.device = 6; ev_p2_y_dn.button_index = JOY_BUTTON_Y; ev_p2_y_dn.pressed = true
+	var ev_p2_y_up := InputEventJoypadButton.new(); ev_p2_y_up.device = 6; ev_p2_y_up.button_index = JOY_BUTTON_Y; ev_p2_y_up.pressed = false
+	var ev_p2_b := InputEventJoypadButton.new(); ev_p2_b.device = 6; ev_p2_b.button_index = JOY_BUTTON_B; ev_p2_b.pressed = true
+	var ev_p2_a := InputEventJoypadButton.new(); ev_p2_a.device = 6; ev_p2_a.button_index = JOY_BUTTON_A; ev_p2_a.pressed = true
+	var ev_p2_ls := InputEventJoypadButton.new(); ev_p2_ls.device = 6; ev_p2_ls.button_index = JOY_BUTTON_LEFT_STICK; ev_p2_ls.pressed = true
+	var ev_p2_rs := InputEventJoypadButton.new(); ev_p2_rs.device = 6; ev_p2_rs.button_index = JOY_BUTTON_RIGHT_STICK; ev_p2_rs.pressed = true
+	var ev_p2_lt := InputEventJoypadMotion.new(); ev_p2_lt.device = 6; ev_p2_lt.axis = JOY_AXIS_TRIGGER_LEFT; ev_p2_lt.axis_value = 0.9
+	var ev_p2_rt := InputEventJoypadMotion.new(); ev_p2_rt.device = 6; ev_p2_rt.axis = JOY_AXIS_TRIGGER_RIGHT; ev_p2_rt.axis_value = 0.9
+
+	ch_pad1.record_event(ev_p2_a)
+	ch_pad1.record_event(ev_p2_ls)
+	ch_pad1.record_event(ev_p2_rs)
+	ch_pad1.record_event(ev_p2_lt)
+	var pad_iso_ok: bool = (
+		not ch_pad1.is_event_light_pressed(ev_p2_x)
+		and not ch_pad1.is_event_heavy_pressed(ev_p2_y_dn)
+		and not ch_pad1.is_event_substitution_pressed(ev_p2_b)
+		and not ch_pad1.consume_jump_just_pressed()
+		and not ch_pad1.consume_dash_just_pressed()
+		and not ch_pad1.consume_grab_just_pressed()
+		and not ch_pad1.consume_transform_just_pressed()
+	)
+	ch_pad2.record_event(ev_p2_a)
+	ch_pad2.record_event(ev_p2_ls)
+	ch_pad2.record_event(ev_p2_rs)
+	ch_pad2.record_event(ev_p2_lt)
+	ch_pad2.record_event(ev_p2_rt)
+	var pad_parity_ok: bool = (
+		ch_pad2.is_event_light_pressed(ev_p2_x)
+		and ch_pad2.is_event_heavy_pressed(ev_p2_y_dn)
+		and ch_pad2.is_event_heavy_released(ev_p2_y_up)
+		and ch_pad2.is_event_substitution_pressed(ev_p2_b)
+		and ch_pad2.is_event_special_pressed(ev_p2_rt)
+		and ch_pad2.consume_jump_just_pressed()
+		and ch_pad2.consume_dash_just_pressed()
+		and ch_pad2.consume_grab_just_pressed()
+		and ch_pad2.consume_transform_just_pressed()
+	)
+	_check(pad_init_ok and pad_disc_ok and pad_reconn_ok and pad_iso_ok and pad_parity_ok, "Local 2P pad_vs_pad: IDs dinamici non-zero, hotplug, rumble per slot, isolamento e parità mosse OK")
+
+	# 2. kbm_vs_pad isolation & rumble
+	InputManager.set_connected_joypads_override([3])
+	var ch_kbm1: PlayerInputChannel = InputManager.configure_channel_for_scheme(1, "kbm_only")
+	var ch_kbm_p2: PlayerInputChannel = InputManager.configure_channel_for_scheme(2, "pad_0")
+	var ev_j3_light := InputEventJoypadButton.new(); ev_j3_light.device = 3; ev_j3_light.button_index = JOY_BUTTON_X; ev_j3_light.pressed = true
+	var ev_j3_heavy := InputEventJoypadButton.new(); ev_j3_heavy.device = 3; ev_j3_heavy.button_index = JOY_BUTTON_Y; ev_j3_heavy.pressed = true
+	var ev_j3_jump := InputEventJoypadButton.new(); ev_j3_jump.device = 3; ev_j3_jump.button_index = JOY_BUTTON_A; ev_j3_jump.pressed = true
+	ch_kbm1.record_event(ev_j3_jump)
+	var kbm_vs_pad_ok: bool = (
+		ch_kbm1.profile == PlayerInputChannel.PROFILE_KBM_ONLY
+		and ch_kbm_p2.joy_device_id == 3
+		and not ch_kbm1.is_event_light_pressed(ev_j3_light)
+		and not ch_kbm1.is_event_heavy_pressed(ev_j3_heavy)
+		and not ch_kbm1.consume_jump_just_pressed()
+		and ch_kbm_p2.is_event_light_pressed(ev_j3_light)
+		and InputManager.get_rumble_device_for_slot(1) == -1
+		and InputManager.get_rumble_device_for_slot(2) == 3
+	)
+	_check(kbm_vs_pad_ok, "Local 2P kbm_vs_pad: isolamento kbm_only vs pad_0 e rumble mirato solo su P2 OK")
+
+	# 3. shared_kb with keyboard_only preset active + P2 HUD (combo panel & movelist tabs)
+	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
+	var tour_2p_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	if tour_2p_ps != null:
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"form_id": "",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "shared_kb",
+		}
+		var m_2p: Node = tour_2p_ps.instantiate()
+		add_child(m_2p)
+		var pf_2p: FighterActor = m_2p.find_child("PlayerFighter", true, false) as FighterActor
+		var ef_2p: FighterActor = m_2p.find_child("EnemyFighter", true, false) as FighterActor
+		var p2_keys: Array[Key] = [KEY_J, KEY_K, KEY_L, KEY_U, KEY_I, KEY_O, KEY_P, KEY_M, KEY_ENTER, KEY_KP_0, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
+		var shared_iso_ok: bool = (pf_2p != null and ef_2p != null and pf_2p.input_channel != null and ef_2p.input_channel != null)
+		if shared_iso_ok:
+			for k_p2: Key in p2_keys:
+				var kev := InputEventKey.new(); kev.physical_keycode = k_p2; kev.pressed = true
+				pf_2p.input_channel.record_event(kev)
+				if (
+					pf_2p.input_channel.is_event_light_pressed(kev)
+					or pf_2p.input_channel.is_event_heavy_pressed(kev)
+					or pf_2p.input_channel.is_event_special_pressed(kev)
+					or pf_2p.input_channel.is_event_substitution_pressed(kev)
+					or pf_2p.input_channel.consume_jump_just_pressed()
+					or pf_2p.input_channel.consume_dash_just_pressed()
+					or pf_2p.input_channel.consume_grab_just_pressed()
+					or pf_2p.input_channel.consume_transform_just_pressed()
+				):
+					shared_iso_ok = false
+					break
+			var ev_shift := InputEventKey.new(); ev_shift.physical_keycode = KEY_SHIFT; ev_shift.pressed = true
+			pf_2p.input_channel.record_event(ev_shift)
+			ef_2p.input_channel.record_event(ev_shift)
+			if not pf_2p.input_channel.consume_dash_just_pressed() or ef_2p.input_channel.consume_grab_just_pressed():
+				shared_iso_ok = false
+
+		# Hold-Heavy on P2 via shared_kb_p2
+		pf_2p.match_active = true
+		ef_2p.match_active = true
+		var ev_p2_h_dn := InputEventKey.new(); ev_p2_h_dn.physical_keycode = KEY_K; ev_p2_h_dn.pressed = true
+		ef_2p._unhandled_input(ev_p2_h_dn)
+		var p2_heavy_held_ok: bool = ef_2p.sim.heavy_held
+		var ev_p2_h_up := InputEventKey.new(); ev_p2_h_up.physical_keycode = KEY_K; ev_p2_h_up.pressed = false
+		ef_2p._unhandled_input(ev_p2_h_up)
+		p2_heavy_held_ok = p2_heavy_held_ok and (not ef_2p.sim.heavy_held)
+
+		# P2 Combo Panel & Movelist P1/P2 Tab Toggle
+		var p2_combo_panel: Control = m_2p.find_child("P2ComboDamagePanel", true, false) as Control
+		var mv_tab_p1: Button = m_2p.find_child("MovelistTabP1", true, false) as Button
+		var mv_tab_p2: Button = m_2p.find_child("MovelistTabP2", true, false) as Button
+		ef_2p.combo_hits = 3
+		m_2p._on_attack_landed(ef_2p, pf_2p, 120.0, {"dmg": 120.0, "trail": Color.RED}, false, false, "")
+		var p2_combo_hud_ok: bool = p2_combo_panel != null and p2_combo_panel.visible and m_2p._e_combo_lbl != null and m_2p._e_combo_lbl.text.contains("3 HIT")
+		m_2p._set_movelist_slot(1)
+		var mv_txt_p1: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
+		m_2p._set_movelist_slot(2)
+		var mv_txt_p2: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
+		var p2_movelist_ok: bool = (
+			mv_tab_p1 != null and mv_tab_p2 != null
+			and mv_txt_p1.contains("NASTYSEAN") and mv_txt_p1.contains("TASTIERA P1")
+			and mv_txt_p2.contains("SONNY_SAWJ") and mv_txt_p2.contains("TASTIERA P2")
+		)
+		var bindings_preserved: bool = GameState.custom_bindings == prev_custom_2p
+		_check(shared_iso_ok and p2_heavy_held_ok and p2_combo_hud_ok and p2_movelist_ok and bindings_preserved, "Local 2P shared_kb (con keyboard_only attivo): zero collisioni, Hold-Heavy P2, Combo HUD P2 e Movelist P1/P2 OK")
+		m_2p.free()
+
+	InputManager.clear_connected_joypads_override()
+	InputManager.apply_pc_preset(prev_preset_2p)
+	if not prev_custom_2p.is_empty():
+		InputManager.apply_custom_bindings(prev_custom_2p)
+	GameState.pending_match = prev_pending_2p
+
+	# ── VFX Pool combat bursts, debris shadow-off & swap-remove regression check ──
+	var debris_host := Node3D.new()
+	add_child(debris_host)
+	VfxFactory.spawn_debris_chunks(debris_host, Vector3.ZERO, Color("#8a5d32"), 6, 0.0, 2.0, 0.3)
+	var debris_meshes := 0
+	var debris_shadows_off := true
+	for rb_ch in debris_host.get_children():
+		for sub_ch in rb_ch.get_children():
+			if sub_ch is MeshInstance3D:
+				debris_meshes += 1
+				if (sub_ch as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					debris_shadows_off = false
+	debris_host.free()
+	_check(debris_meshes == 6 and debris_shadows_off, "VfxFactory.spawn_debris_chunks: 6/6 MeshInstance3D con SHADOW_CASTING_SETTING_OFF")
+
+	var vfx_t_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var vfx_m := vfx_t_ps.instantiate()
+	add_child(vfx_m)
+	var vfx_pool_chk := vfx_m.find_child("VfxPool", true, false) as VfxPool
+	var vfx_pf := vfx_m.find_child("PlayerFighter", true, false) as FighterActor
+	var vfx_ef := vfx_m.find_child("EnemyFighter", true, false) as FighterActor
+	var pool_nodes_before: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
+	var match_nodes_before: int = vfx_m.get_child_count()
+	var pool_sizes_ok: bool = (
+		vfx_pool_chk != null
+		and int(VfxPool.POOL_SIZES.get("sparks", 0)) >= 16
+		and vfx_pool_chk._rings.size() == VfxPool.RING_COUNT
+		and vfx_pool_chk._flashes.size() == VfxPool.FLASH_COUNT
+		and vfx_pool_chk._muzzle_spheres.size() == VfxPool.MUZZLE_SPHERE_COUNT
+	)
+	for hit_i in range(24):
+		vfx_m._spawn_burst(vfx_ef.global_position + Vector3(0, 1.1, 0), Color("#ff182e"), 14)
+		vfx_m._spawn_ring_vfx(vfx_ef.global_position + Vector3(0, 0.2, 0), Color("#ff8a24"), 2.8)
+		vfx_pool_chk.spawn_muzzle_flash(vfx_m._vfx_list, vfx_pf.global_position + Vector3(0, 1.1, 0), Color("#5ce1ff"))
+		vfx_m._process(0.15)
+	for settle_i in range(8):
+		vfx_m._process(0.15)
+	var pool_nodes_after: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
+	var match_nodes_after: int = vfx_m.get_child_count()
+	var steady_bounded_ok: bool = (
+		pool_sizes_ok
+		and pool_nodes_before > 0
+		and pool_nodes_after == pool_nodes_before
+		and match_nodes_after == match_nodes_before
+		and vfx_m._vfx_list.is_empty()
+	)
+	_check(steady_bounded_ok, "VfxPool steady-state combat bursts: pool=%d->%d match=%d->%d active_vfx=%d" % [
+		pool_nodes_before, pool_nodes_after, match_nodes_before, match_nodes_after, vfx_m._vfx_list.size()
+	])
+	vfx_m.free()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
