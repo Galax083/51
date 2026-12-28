@@ -3268,10 +3268,16 @@ func _update_tournament_camera(delta: float) -> void:
 	if _arena_cam == null:
 		return
 	var mode: int = GameState.tournament_cam_mode % CAM_MODE_NAMES.size()
-	var cam_rot: float = Input.get_axis("cam_right", "cam_left")
-	if absf(cam_rot) <= InputManager.STICK_DEADZONE:
-		cam_rot = 0.0
-	_arena_cam.update_camera(delta, mode, cam_rot)
+	var dz: float = InputManager.stick_deadzone
+	var cam_yaw: float = Input.get_axis("cam_right", "cam_left") if (InputMap.has_action("cam_left") and InputMap.has_action("cam_right")) else 0.0
+	if absf(cam_yaw) <= dz:
+		cam_yaw = 0.0
+	var cam_pitch: float = Input.get_axis("cam_down", "cam_up") if (InputMap.has_action("cam_up") and InputMap.has_action("cam_down")) else 0.0
+	if absf(cam_pitch) <= dz:
+		cam_pitch = 0.0
+	if absf(cam_yaw) > 0.001 or absf(cam_pitch) > 0.001:
+		_arena_cam.add_manual_orbit(cam_yaw * delta * 1.9, cam_pitch * delta * 1.2, 2.0)
+	_arena_cam.update_camera(delta, mode, 0.0)
 
 
 func _process(delta: float) -> void:
@@ -3583,6 +3589,7 @@ func _input(event: InputEvent) -> void:
 		if (
 			event.is_action_pressed("training_panel_toggle")
 			or (InputMap.has_action("training_toggle_panel") and event.is_action_pressed("training_toggle_panel"))
+			or (InputMap.has_action("training_panel") and event.is_action_pressed("training_panel"))
 		):
 			_set_training_panel_open(false)
 			get_viewport().set_input_as_handled()
@@ -3651,6 +3658,7 @@ func _handle_training_shortcut_event(event: InputEvent) -> bool:
 	if (
 		(InputMap.has_action("training_panel_toggle") and event.is_action_pressed("training_panel_toggle"))
 		or (InputMap.has_action("training_toggle_panel") and event.is_action_pressed("training_toggle_panel"))
+		or (InputMap.has_action("training_panel") and event.is_action_pressed("training_panel"))
 	):
 		if _training_panel != null and is_instance_valid(_training_panel):
 			_toggle_training_panel()

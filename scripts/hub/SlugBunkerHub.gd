@@ -2247,36 +2247,57 @@ func _refresh_interact_banner() -> void:
 		_interact_prompt_lbl.text = "%s Interagisci — %s" % [glyph_txt, _active_interactable.subtitle]
 
 
+func _get_active_binding_scope() -> String:
+	if has_node("/root/InputManager"):
+		var dev: String = str(InputManager.current_device)
+		return (
+			InputManager.BINDING_SCOPE_PC
+			if dev == InputManager.DEVICE_KBM
+			else InputManager.BINDING_SCOPE_GAMEPAD
+		)
+	return "pc"
+
+
 func _get_hub_interact_glyph() -> String:
+	if has_node("/root/InputManager"):
+		var scope: String = _get_active_binding_scope()
+		var dev: String = str(InputManager.current_device)
+		return InputManager.get_action_binding_label("hub_interact", scope, dev)
 	if has_node("/root/InputPromptManager"):
-		return InputPromptManager.glyph("INTERACT")
+		return InputPromptManager.format_tokens("{HUB_INTERACT}")
 	return "[E]"
 
 
 func _get_hub_quick_glyph() -> String:
+	if has_node("/root/InputManager"):
+		var scope: String = _get_active_binding_scope()
+		var dev: String = str(InputManager.current_device)
+		return InputManager.get_action_binding_label("hub_quick_menu", scope, dev)
 	if has_node("/root/InputPromptManager"):
-		var dev: String = str(InputPromptManager.current_device)
-		match dev:
-			"ps":
-				return "[Touchpad]"
-			"xbox":
-				return "[View]"
-			"switch":
-				return "[-]"
-			_:
-				return "[Tab / M]"
+		return InputPromptManager.format_tokens("{HUB_QUICK_MENU}")
 	return "[Tab / M]"
 
 
 func _refresh_input_prompts() -> void:
 	if _hint_bar_lbl != null:
-		_hint_bar_lbl.text = (
-			"[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido"
-			% [
-				_get_hub_interact_glyph(),
-				_get_hub_quick_glyph(),
-			]
-		)
+		if has_node("/root/InputPromptManager"):
+			_hint_bar_lbl.text = InputPromptManager.format_tokens(
+				(
+					"{MOVE} Muovi   {DASH} Corri   %s Interagisci   %s Menu Rapido"
+					% [
+						_get_hub_interact_glyph(),
+						_get_hub_quick_glyph(),
+					]
+				)
+			)
+		else:
+			_hint_bar_lbl.text = (
+				"[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido"
+				% [
+					_get_hub_interact_glyph(),
+					_get_hub_quick_glyph(),
+				]
+			)
 	_refresh_interact_banner()
 
 
