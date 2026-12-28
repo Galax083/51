@@ -148,12 +148,15 @@ var graphics_preset: String = "medium" # low | medium | high | ultra
 var vsync_enabled: bool = true
 var fps_cap: int = 0
 
-# Audio 5 bus (v1.4)
+# Audio 6 bus (v1.4+)
 var master_volume: float = 0.85
 var music_volume: float = 0.55
 var sfx_volume: float = 0.85
+var voice_volume: float = 0.90
 var ambience_volume: float = 0.70
 var ui_volume: float = 0.80
+var music_muted: bool = false
+var autoplay_title_music: bool = true
 
 # Controlli (v1.4)
 var input_preset: String = "pc_primary"
@@ -167,6 +170,9 @@ const UI_TEXT_SCALE_MAX: float = 2.0
 const UI_TEXT_SCALE_STEP: float = 0.05
 const NOTIFICATION_DURATION_OPTIONS: Array[float] = [1.0, 2.0, 3.0, 0.0]
 const MESSAGE_LOG_MAX_ENTRIES: int = 100
+const CAPTION_SCALE_MIN: float = 0.75
+const CAPTION_SCALE_MAX: float = 2.0
+const CAPTION_SCALE_STEP: float = 0.05
 
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
@@ -175,6 +181,9 @@ var ui_text_scale: float = 1.0
 var notification_duration_scale: float = 1.0 # 1.0 | 2.0 | 3.0 | 0.0 (Manual/Sticky)
 var manual_round_advance_enabled: bool = false
 var disable_match_timer_enabled: bool = false
+var captions_enabled: bool = false
+var sfx_captions_enabled: bool = true
+var caption_scale: float = 1.0
 
 var _message_log: Array[Dictionary] = []
 var _message_log_seq: int = 0
@@ -773,8 +782,11 @@ func _load_settings_cfg(path: String) -> void:
 	master_volume = clampf(float(cfg.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
+	voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", voice_volume)), 0.0, 1.0)
 	ambience_volume = clampf(float(cfg.get_value("audio", "ambience_volume", ambience_volume)), 0.0, 1.0)
 	ui_volume = clampf(float(cfg.get_value("audio", "ui_volume", ui_volume)), 0.0, 1.0)
+	music_muted = bool(cfg.get_value("audio", "music_muted", music_muted))
+	autoplay_title_music = bool(cfg.get_value("audio", "autoplay_title_music", autoplay_title_music))
 
 	input_preset = str(cfg.get_value("controls", "input_preset", input_preset))
 	stick_deadzone = clampf(float(cfg.get_value("controls", "stick_deadzone", stick_deadzone)), 0.10, 0.50)
@@ -789,6 +801,9 @@ func _load_settings_cfg(path: String) -> void:
 	notification_duration_scale = _sanitize_notification_duration_scale(float(cfg.get_value("accessibility", "notification_duration_scale", notification_duration_scale)))
 	manual_round_advance_enabled = bool(cfg.get_value("accessibility", "manual_round_advance_enabled", manual_round_advance_enabled))
 	disable_match_timer_enabled = bool(cfg.get_value("accessibility", "disable_match_timer_enabled", disable_match_timer_enabled))
+	captions_enabled = bool(cfg.get_value("accessibility", "captions_enabled", captions_enabled))
+	sfx_captions_enabled = bool(cfg.get_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled))
+	caption_scale = clampf(float(cfg.get_value("accessibility", "caption_scale", caption_scale)), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
 
 	var loaded_ver: int = int(cfg.get_value("meta", "save_version", 1))
 	if loaded_ver < SETTINGS_VERSION:
@@ -910,8 +925,11 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("audio", "master_volume", master_volume)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("audio", "voice_volume", voice_volume)
 	cfg.set_value("audio", "ambience_volume", ambience_volume)
 	cfg.set_value("audio", "ui_volume", ui_volume)
+	cfg.set_value("audio", "music_muted", music_muted)
+	cfg.set_value("audio", "autoplay_title_music", autoplay_title_music)
 
 	cfg.set_value("controls", "input_preset", input_preset)
 	cfg.set_value("controls", "stick_deadzone", stick_deadzone)
@@ -925,6 +943,9 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("accessibility", "notification_duration_scale", notification_duration_scale)
 	cfg.set_value("accessibility", "manual_round_advance_enabled", manual_round_advance_enabled)
 	cfg.set_value("accessibility", "disable_match_timer_enabled", disable_match_timer_enabled)
+	cfg.set_value("accessibility", "captions_enabled", captions_enabled)
+	cfg.set_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled)
+	cfg.set_value("accessibility", "caption_scale", caption_scale)
 
 	var err: Error = _atomic_write_text(_p_settings(), cfg.encode_to_text())
 	if err != OK and emit_failure:
@@ -1602,8 +1623,11 @@ func set_setting(key: String, value: Variant) -> void:
 		"master_volume": master_volume = clampf(float(value), 0.0, 1.0)
 		"music_volume": music_volume = clampf(float(value), 0.0, 1.0)
 		"sfx_volume": sfx_volume = clampf(float(value), 0.0, 1.0)
+		"voice_volume": voice_volume = clampf(float(value), 0.0, 1.0)
 		"ambience_volume": ambience_volume = clampf(float(value), 0.0, 1.0)
 		"ui_volume": ui_volume = clampf(float(value), 0.0, 1.0)
+		"music_muted": music_muted = bool(value)
+		"autoplay_title_music": autoplay_title_music = bool(value)
 		"input_preset":
 			input_preset = "keyboard_only" if str(value) == "keyboard_only" else "pc_primary"
 			if has_node("/root/InputManager"):
@@ -1640,6 +1664,12 @@ func set_setting(key: String, value: Variant) -> void:
 			manual_round_advance_enabled = bool(value)
 		"disable_match_timer_enabled":
 			disable_match_timer_enabled = bool(value)
+		"captions_enabled":
+			captions_enabled = bool(value)
+		"sfx_captions_enabled":
+			sfx_captions_enabled = bool(value)
+		"caption_scale":
+			caption_scale = clampf(float(value), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
 		_: return
 	if need_video:
 		apply_video_settings()

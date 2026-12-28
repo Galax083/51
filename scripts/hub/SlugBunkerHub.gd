@@ -4,7 +4,7 @@ extends Node3D
 ## Hub 3D Esplorabile "Slug Bunker Void Hub" (`Alpha 0.2`).
 ## Sostituisce la UI statica 2D come scena principale.
 ## Raggio compatto (21 m), Twin Peaks / Red Room x Bunker Industriale,
-## sagoma Slaughter House, neve post-nucleare scalabile, 10 varchi/terminali,
+## sagoma Slaughter House, neve post-nucleare scalabile, 9 varchi/terminali attivi,
 ## HUD Dark Glass contestuale e Quick Menu di teletrasporto.
 
 const HUB_RADIUS: float = 21.0
@@ -13,6 +13,8 @@ const BARRIER_SEGMENTS: int = 24
 const TITLE_OVERLAY_PATH: String = "res://scenes/title/title_screen.tscn"
 const BUNKER_FILE_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
 const DIEGETIC_MONITOR_SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
+const NUOVO_MONDO_SCENE_PATH: String = "res://scenes/open_world/nuovo_mondo.tscn"
+const STORY_SCENE_PATH: String = "res://scenes/story/bunker_prologue.tscn"
 
 const SECTOR_DEFS: Array[Dictionary] = [
 	{
@@ -32,8 +34,8 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Top Secret Bunker File",
 		"subtitle": "Database Personaggi & Schede Fighter",
 		"sector": "ALA SINISTRA",
-		"pos": Vector3(-13.4, 0.0, -8.8),
-		"yaw": -0.95,
+		"pos": Vector3(-9.3, 0.0, -12.8),
+		"yaw": 0.63,
 		"sealed": false,
 		"overlay": "bunker_files",
 		"color": "#38b6ff",
@@ -44,8 +46,8 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Id|me",
 		"subtitle": "Terminale di identificazione utente",
 		"sector": "ALA SINISTRA",
-		"pos": Vector3(-15.6, 0.0, -0.5),
-		"yaw": -1.52,
+		"pos": Vector3(-15.0, 0.0, -4.9),
+		"yaw": 1.26,
 		"sealed": false,
 		"overlay": "id_me",
 		"color": "#34d97b",
@@ -56,11 +58,24 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Album, Trofei & Prove",
 		"subtitle": "Stanza archiviazione evidenze & trofei",
 		"sector": "ALA SINISTRA",
-		"pos": Vector3(-12.8, 0.0, 7.6),
-		"yaw": -2.18,
+		"pos": Vector3(-15.0, 0.0, 4.9),
+		"yaw": 1.88,
 		"sealed": false,
 		"overlay": "album",
 		"color": "#ffbe3b",
+		"kind": "bay",
+	},
+	{
+		"id": "nuovo_mondo",
+		"title": "01 ~Nuovo Mondo~",
+		"subtitle": "Valle post-nucleare aperta · Esplorazione & Poligono",
+		"sector": "SETTORE ESPLORAZIONE",
+		"pos": Vector3(-9.3, 0.0, 12.8),
+		"yaw": 2.51,
+		"sealed": false,
+		"overlay": "",
+		"target_scene": NUOVO_MONDO_SCENE_PATH,
+		"color": "#38b6ff",
 		"kind": "bay",
 	},
 	{
@@ -68,8 +83,8 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Slaughterhouse Research Files",
 		"subtitle": "Dati, canali social & merchandising",
 		"sector": "ALA DESTRA",
-		"pos": Vector3(13.4, 0.0, -8.8),
-		"yaw": 0.95,
+		"pos": Vector3(11.2, 0.0, -11.2),
+		"yaw": -0.79,
 		"sealed": false,
 		"overlay": "research",
 		"color": "#38b6ff",
@@ -80,77 +95,25 @@ const SECTOR_DEFS: Array[Dictionary] = [
 		"title": "Impostazioni",
 		"subtitle": "Console configurazione sistema (Video/Audio/Controlli)",
 		"sector": "ALA DESTRA",
-		"pos": Vector3(15.6, 0.0, -0.5),
-		"yaw": 1.52,
+		"pos": Vector3(15.8, 0.0, 0.0),
+		"yaw": -1.57,
 		"sealed": false,
 		"overlay": "settings",
 		"color": "#34d97b",
 		"kind": "terminal",
 	},
 	{
-		"id": "sealed_nuovo_mondo",
-		"title": "01 ~Nuovo Mondo~",
-		"subtitle": "Settore Sigillato — Open World Online in costruzione",
-		"sealed_msg": "SETTORE SIGILLATO — PROTOCOLLO OPEN WORLD ONLINE IN COSTRUZIONE",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(-10.2, 0.0, 13.0),
-		"yaw": 2.48,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "sealed",
-	},
-	{
-		"id": "sealed_story",
+		"id": "story_mode",
 		"title": "02 Story Mode",
-		"subtitle": "Fascicolo #00 Sigillato — Campagna a capitoli in arrivo",
-		"sealed_msg": "FASCICOLO #00 SIGILLATO — CAMPAGNA A CAPITOLI IN ARRIVO",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(-5.2, 0.0, 15.2),
-		"yaw": 2.82,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "sealed",
-	},
-	{
-		"id": "sealed_protocol",
-		"title": "Slug Bunker Protocol (Trama)",
-		"subtitle": "Archivio Lore Classificato — Accesso negato in Alpha",
-		"sealed_msg": "ARCHIVIO LORE CLASSIFICATO — ACCESSO NEGATO IN ALPHA",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(5.2, 0.0, 15.2),
-		"yaw": -2.82,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "sealed",
-	},
-	{
-		"id": "sealed_minigame_offline",
-		"title": "Minigame Offline",
-		"subtitle": "Modulo Arcade Offline disattivato — Neve statica",
-		"sealed_msg": "MODULO ARCADE OFFLINE/ONLINE NON ATTIVO",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(9.6, 0.0, 13.2),
-		"yaw": -2.52,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "arcade",
-	},
-	{
-		"id": "sealed_minigame_online",
-		"title": "Minigame Online",
-		"subtitle": "Modulo Arcade Online disattivato — Neve statica",
-		"sealed_msg": "MODULO ARCADE OFFLINE/ONLINE NON ATTIVO",
-		"sector": "ALA CLASSIFICATA",
-		"pos": Vector3(13.0, 0.0, 9.2),
-		"yaw": -2.18,
-		"sealed": true,
-		"overlay": "sealed",
-		"color": "#ff3b5c",
-		"kind": "arcade",
+		"subtitle": "Fascicolo #00: Winter Protocol · Prologo investigativo",
+		"sector": "SETTORE STORIA",
+		"pos": Vector3(11.2, 0.0, 11.2),
+		"yaw": -2.36,
+		"sealed": false,
+		"overlay": "",
+		"target_scene": STORY_SCENE_PATH,
+		"color": "#c084fc",
+		"kind": "bay",
 	},
 	{
 		"id": "exit_terminal",
@@ -741,7 +704,8 @@ func _build_sector_portals() -> void:
 		inter.sector_label = str(def["sector"])
 		inter.is_sealed = sealed
 		inter.sealed_message = str(def.get("sealed_msg", ""))
-		inter.target_overlay = str(def["overlay"])
+		inter.target_overlay = str(def.get("overlay", ""))
+		inter.target_scene = str(def.get("target_scene", ""))
 		inter.accent_color = accent
 		inter.radius = 3.6 if kind == "arch" else 2.85
 		inter.anchor_position = anchor_pos
@@ -770,6 +734,8 @@ func _build_diegetic_cctv_monitor() -> void:
 	monitor.name = "HubCctvMonitor"
 	monitor.video_path = "res://assets/video/monitors/hub_cctv_bunker.ogv"
 	monitor.monitor_title = "CCTV // BUNKER YARD"
+	monitor.caption_text = "CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug."
+	monitor.caption_enabled = true
 	monitor.screen_size = Vector2(2.4, 1.35)
 	monitor.accent_color = Color("#34d97b")
 	# Montato in alto sul fianco destro dell'arco torneo, orientato verso lo spawn player, senza collider.
@@ -1501,6 +1467,20 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 		return
 	if inter.target_overlay == "exit":
 		_open_exit_modal()
+		return
+	if not inter.target_scene.is_empty():
+		if has_node("/root/HubSceneRouter"):
+			var err: Error = get_node("/root/HubSceneRouter").call(
+				"go_to_scene_async",
+				inter.target_scene,
+				true,
+				inter.interact_id,
+				inter.display_title
+			) as Error
+			if err != OK and err != ERR_BUSY:
+				show_toast("Impossibile aprire %s" % inter.display_title)
+		elif get_tree() != null:
+			get_tree().change_scene_to_file(inter.target_scene)
 		return
 	if has_node("/root/HubSceneRouter"):
 		get_node("/root/HubSceneRouter").call("set_last_portal", inter.interact_id)
