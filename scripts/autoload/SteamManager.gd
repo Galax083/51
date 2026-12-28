@@ -8,6 +8,9 @@ var steam_available: bool = false
 var _steam_singleton: Object = null
 var _rich_presence_key: String = "STEAM_RP_BUNKER_TERMINAL"
 
+func get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
+
 func _ready() -> void:
 	if Engine.has_singleton("Steam"):
 		_steam_singleton = Engine.get_singleton("Steam")
@@ -20,10 +23,10 @@ func _ready() -> void:
 	set_process(steam_available and _steam_singleton != null)
 
 func get_default_rich_presence() -> String:
-	return tr("STEAM_RP_BUNKER_TERMINAL")
+	return "%s (%s)" % [tr("STEAM_RP_BUNKER_TERMINAL"), get_build_version()]
 
 func refresh_rich_presence() -> void:
-	set_rich_presence(tr(_rich_presence_key))
+	set_rich_presence("%s (%s)" % [tr(_rich_presence_key), get_build_version()])
 
 func _process(_delta: float) -> void:
 	if steam_available and _steam_singleton != null:
