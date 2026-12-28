@@ -143,6 +143,15 @@ func get_current_scale() -> float:
 func get_active_count() -> int:
 	return _entries.size()
 
+func get_highest_priority() -> int:
+	var best_priority: int = -1
+	for key_variant: Variant in _entries:
+		var entry: Dictionary = _entries[key_variant]
+		var prio: int = int(entry["priority"])
+		if prio > best_priority:
+			best_priority = prio
+	return best_priority
+
 func _recompute_scale() -> void:
 	if _entries.is_empty():
 		_current_scale = 1.0

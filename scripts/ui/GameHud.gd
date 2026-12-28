@@ -78,6 +78,7 @@ func _ready() -> void:
 	set_process(false)
 
 func _exit_tree() -> void:
+	_overlay_focus_scope.close(false)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		var cb := Callable(self, "_on_settings_changed")
@@ -588,9 +589,25 @@ func close_overlay() -> void:
 		pause_toggled.emit(false)
 	_set_overlay_open(false)
 
-func _open_overlay_focus() -> void:
+func _wire_overlay_focus_neighbors() -> void:
+	var body_controls: Array[Control] = UiFocusManager.collect_focusables(_overlay_body)
+	UiFocusManager.wire_vertical_chain(body_controls, false)
+	if _overlay_close_btn != null and is_instance_valid(_overlay_close_btn) and _overlay_close_btn.visible and not body_controls.is_empty():
+		UiFocusManager.link_vertical([_overlay_close_btn], [body_controls[0]])
+
+func _open_overlay_focus(initial_focus: Control = null) -> void:
+	var dismissible: bool = _overlay_kind != "karma"
+	if _overlay_close_btn != null and is_instance_valid(_overlay_close_btn):
+		_overlay_close_btn.visible = dismissible
+	_wire_overlay_focus_neighbors()
 	_overlay_focus_scope.set_scroll_container(_overlay_scroll)
-	_overlay_focus_scope.open(_overlay_layer, null, _overlay_close_btn, [], _overlay_body)
+	_overlay_focus_scope.open(
+		_overlay_layer,
+		initial_focus,
+		_overlay_close_btn if dismissible else null,
+		[],
+		_overlay_body
+	)
 
 func show_dossier(dossier_id: String) -> void:
 	var d := GameDatabase.get_dossier(dossier_id)
@@ -722,6 +739,7 @@ func show_pause() -> void:
 	)
 	lang_row.add_child(lang_opt)
 
+	var first_toggle: Control = null
 	for t in [
 		{"key": "auto_camera", "label": tr("SETTINGS_AUTO_CAM_RECOMMENDED"), "val": GameState.auto_camera},
 		{"key": "bloom_enabled", "label": tr("SETTINGS_BLOOM"), "val": GameState.bloom_enabled},
@@ -731,12 +749,16 @@ func show_pause() -> void:
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
 	]:
 		var chk := CheckButton.new()
+		chk.name = "PauseToggle_" + str(t["key"])
 		chk.text = t["label"]
 		chk.button_pressed = t["val"]
 		chk.toggled.connect(func(v: bool): GameState.set_setting(t["key"], v))
 		_overlay_body.add_child(chk)
+		if first_toggle == null:
+			first_toggle = chk
 
 	var preset_chk := CheckButton.new()
+	preset_chk.name = "PausePresetCheck"
 	preset_chk.text = tr("SETTINGS_KB_ONLY_PRESET")
 	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
 	preset_chk.toggled.connect(func(v: bool):
@@ -745,17 +767,19 @@ func show_pause() -> void:
 	_overlay_body.add_child(preset_chk)
 
 	var res_btn := Button.new()
+	res_btn.name = "PauseResumeBtn"
 	res_btn.text = tr("HUD_BTN_RESUME")
 	res_btn.pressed.connect(close_overlay)
 	_overlay_body.add_child(res_btn)
 
 	var title_btn := Button.new()
+	title_btn.name = "PauseTitleBtn"
 	title_btn.text = tr("HUD_BTN_RETURN_TITLE")
 	title_btn.pressed.connect(func(): return_to_title_requested.emit())
 	_overlay_body.add_child(title_btn)
 
 	_set_overlay_open(true)
-	_open_overlay_focus()
+	_open_overlay_focus(first_toggle)
 
 func show_karma_choice() -> void:
 	_clear_overlay()
@@ -766,12 +790,16 @@ func show_karma_choice() -> void:
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.text = tr("HUD_KARMA_INTRO")
 	_overlay_body.add_child(intro)
+	var first_choice_btn: Control = null
+	var choice_idx: int = 0
 	for choice in GameDatabase.KARMA_CHOICES:
 		var loc_choice: Dictionary = choice.duplicate(true)
 		loc_choice["label"] = tr(str(choice["label"]))
 		loc_choice["subtitle"] = tr(str(choice["subtitle"]))
 		loc_choice["outcome"] = tr(str(choice["outcome"]))
 		var btn := Button.new()
+		btn.name = "KarmaChoiceBtn_%d" % choice_idx
+		choice_idx += 1
 		btn.text = "%s\n%s" % [loc_choice["label"], loc_choice["subtitle"]]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -782,8 +810,10 @@ func show_karma_choice() -> void:
 			karma_selected.emit(loc_choice)
 		)
 		_overlay_body.add_child(btn)
+		if first_choice_btn == null:
+			first_choice_btn = btn
 	_set_overlay_open(true)
-	_open_overlay_focus()
+	_open_overlay_focus(first_choice_btn)
 
 func _input(event: InputEvent) -> void:
 	if _overlay_layer != null and _overlay_layer.visible:

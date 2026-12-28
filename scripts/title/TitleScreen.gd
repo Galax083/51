@@ -126,6 +126,10 @@ func _ready() -> void:
 		AudioManager.music_track_changed.connect(_on_music_track_changed)
 	if not AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
 		AudioManager.music_mute_changed.connect(_on_music_mute_changed)
+	if has_node("/root/InputPromptManager"):
+		var ipm: Node = get_node("/root/InputPromptManager")
+		if not ipm.input_device_changed.is_connected(_on_input_device_changed):
+			ipm.input_device_changed.connect(_on_input_device_changed)
 
 	_build_ui()
 	_build_loading_overlay()
@@ -133,25 +137,40 @@ func _ready() -> void:
 	_update_music_mute_button()
 	_sync_process_state()
 	if not _overlay_mode and _first_menu_btn != null:
-		UiFocusManager.grab_focus_deferred(_first_menu_btn)
+		if not UiFocusManager.safe_grab_focus(_first_menu_btn):
+			UiFocusManager.grab_focus_deferred(_first_menu_btn)
 
 func _exit_tree() -> void:
-	if GameState.settings_changed.is_connected(_on_settings_changed):
-		GameState.settings_changed.disconnect(_on_settings_changed)
-	if GameState.profile_changed.is_connected(_update_id_badge):
-		GameState.profile_changed.disconnect(_update_id_badge)
-	if GameState.locale_changed.is_connected(_on_locale_changed):
-		GameState.locale_changed.disconnect(_on_locale_changed)
-	if AudioManager.music_track_changed.is_connected(_on_music_track_changed):
-		AudioManager.music_track_changed.disconnect(_on_music_track_changed)
-	if AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
-		AudioManager.music_mute_changed.disconnect(_on_music_mute_changed)
+	_loading_focus_scope.close(false)
+	_modal_focus_scope.close(false)
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if gs.settings_changed.is_connected(_on_settings_changed):
+			gs.settings_changed.disconnect(_on_settings_changed)
+		if gs.profile_changed.is_connected(_update_id_badge):
+			gs.profile_changed.disconnect(_update_id_badge)
+		if gs.locale_changed.is_connected(_on_locale_changed):
+			gs.locale_changed.disconnect(_on_locale_changed)
+	if has_node("/root/AudioManager"):
+		var am: Node = get_node("/root/AudioManager")
+		if am.music_track_changed.is_connected(_on_music_track_changed):
+			am.music_track_changed.disconnect(_on_music_track_changed)
+		if am.music_mute_changed.is_connected(_on_music_mute_changed):
+			am.music_mute_changed.disconnect(_on_music_mute_changed)
+	if has_node("/root/InputPromptManager"):
+		var ipm: Node = get_node("/root/InputPromptManager")
+		if ipm.input_device_changed.is_connected(_on_input_device_changed):
+			ipm.input_device_changed.disconnect(_on_input_device_changed)
 	if _id_me_terminal != null and is_instance_valid(_id_me_terminal):
 		if _id_me_terminal.overlay_closed.is_connected(_on_id_me_terminal_closed):
 			_id_me_terminal.overlay_closed.disconnect(_on_id_me_terminal_closed)
 		if _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
 			_id_me_terminal.onboarding_completed.disconnect(_on_id_me_onboarding_completed)
 	_id_me_terminal = null
+
+func _on_input_device_changed(_dev: String) -> void:
+	if _modal_layer != null and _modal_layer.visible and _active_modal_kind == "settings" and _active_settings_tab == "controls" and _awaiting_remap_action.is_empty():
+		_refresh_settings_tab("controls")
 
 func _sync_process_state() -> void:
 	var has_preview := (_preview_rig != null and is_instance_valid(_preview_rig))
@@ -411,6 +430,7 @@ func _build_ui() -> void:
 		},
 	]
 	_menu_buttons.clear()
+	var menu_buttons: Array[Control] = []
 	for item in items:
 		var btn := Button.new()
 		btn.name = str(item["name"])
@@ -435,6 +455,7 @@ func _build_ui() -> void:
 			cb.call()
 		)
 		menu_box.add_child(btn)
+		menu_buttons.append(btn)
 		if _first_menu_btn == null:
 			_first_menu_btn = btn
 
@@ -452,6 +473,17 @@ func _build_ui() -> void:
 	)
 	layout.add_child(_id_badge_btn)
 	UiThemeFactory.add_corner_brackets(_id_badge_btn, UiThemeFactory.COL_ACCENT, 14.0, 1.2)
+	UiFocusManager.wire_vertical_chain(menu_buttons, false)
+	if not menu_buttons.is_empty():
+		for mb: Control in menu_buttons:
+			UiFocusManager.set_neighbor(mb, SIDE_RIGHT, _id_badge_btn)
+		UiFocusManager.set_neighbor(_id_badge_btn, SIDE_LEFT, menu_buttons[menu_buttons.size() - 1])
+		if _music_mute_btn != null and is_instance_valid(_music_mute_btn):
+			UiFocusManager.set_neighbor(_id_badge_btn, SIDE_TOP, _music_mute_btn)
+			UiFocusManager.set_neighbor(_music_mute_btn, SIDE_BOTTOM, _id_badge_btn)
+			UiFocusManager.set_neighbor(_music_mute_btn, SIDE_LEFT, menu_buttons[0])
+		else:
+			UiFocusManager.set_neighbor(_id_badge_btn, SIDE_TOP, menu_buttons[0])
 
 	_steam_lbl = UiThemeFactory.make_label(
 		tr("TITLE_STEAM_FOOTER") % [tr("TITLE_STEAM_ONLINE") if SteamManager.is_online() else tr("TITLE_STEAM_OFFLINE"), ver_upper],
@@ -978,16 +1010,38 @@ func _refresh_settings_tab_styles() -> void:
 		b.text = str(tab_def["label"]) + ("  ●" if _active_settings_tab == tid else "")
 		UiThemeFactory.style_tab_button(b, _active_settings_tab == tid, UiThemeFactory.COL_ACCENT)
 
+func _wire_modal_focus_neighbors(ordered_tab_ids: Array[String], grid_columns: int = 1) -> void:
+	var tab_ctrls: Array[Control] = []
+	for tid: String in ordered_tab_ids:
+		var tb: Control = _modal_tab_buttons.get(tid, null) as Control
+		if tb != null and is_instance_valid(tb):
+			tab_ctrls.append(tb)
+	UiFocusManager.wire_horizontal_chain(tab_ctrls, false)
+	if _modal_close_btn != null and is_instance_valid(_modal_close_btn) and not tab_ctrls.is_empty():
+		UiFocusManager.link_vertical([_modal_close_btn], tab_ctrls)
+
+	if _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
+		return
+	var content_ctrls: Array[Control] = UiFocusManager.collect_focusables(_modal_tab_content)
+	if content_ctrls.is_empty():
+		for tb: Control in tab_ctrls:
+			UiFocusManager.set_neighbor(tb, SIDE_BOTTOM, null)
+		return
+	if grid_columns > 1:
+		UiFocusManager.wire_grid_neighbors(content_ctrls, grid_columns, false, false)
+		UiFocusManager.link_vertical(tab_ctrls, content_ctrls.slice(0, mini(grid_columns, content_ctrls.size())))
+	else:
+		UiFocusManager.wire_vertical_chain(content_ctrls, false)
+		if not tab_ctrls.is_empty():
+			UiFocusManager.link_vertical(tab_ctrls, [content_ctrls[0]])
+
 func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "settings" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
 		_open_settings_modal(active_tab)
 		return
-	var target_focus_name: String = restore_focus_name
-	if target_focus_name.is_empty() and active_tab == _active_settings_tab:
-		var vp: Viewport = get_viewport()
-		var focused: Control = vp.gui_get_focus_owner() if vp != null else null
-		if focused != null and is_instance_valid(focused) and _modal_tab_content.is_ancestor_of(focused):
-			target_focus_name = str(focused.name)
+	var target_key: String = restore_focus_name
+	if target_key.is_empty() and _active_settings_tab == active_tab:
+		target_key = _modal_focus_scope.capture_focus_key(_modal_tab_content)
 	_active_settings_tab = active_tab
 	_refresh_settings_tab_styles()
 	_clear_container_children(_modal_tab_content)
@@ -1000,10 +1054,15 @@ func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") 
 			_build_settings_controls_tab()
 		"accessibility":
 			_build_settings_accessibility_tab()
-	if not target_focus_name.is_empty():
-		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_focus_name)
-		if target_ctrl != null and is_instance_valid(target_ctrl):
-			UiFocusManager.grab_focus_deferred(target_ctrl)
+	_wire_modal_focus_neighbors(["video", "audio", "controls", "accessibility"], 1)
+	if not target_key.is_empty():
+		var fallback_tab: Control = _modal_tab_buttons.get(_active_settings_tab, null) as Control
+		if not _modal_focus_scope.restore_focus_by_key(_modal_tab_content, target_key, fallback_tab):
+			var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_key)
+			if target_ctrl != null:
+				UiFocusManager.grab_focus_deferred(target_ctrl)
+			elif fallback_tab != null:
+				UiFocusManager.grab_focus_deferred(fallback_tab)
 
 func _open_settings_modal(active_tab: String = "video") -> void:
 	if _active_modal_kind == "settings" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
@@ -1084,6 +1143,7 @@ func _build_settings_video_tab() -> void:
 
 	var res_row := _add_settings_row(tr("SETTINGS_VIDEO_RESOLUTION"))
 	var res_opt := OptionButton.new()
+	res_opt.name = "VideoResOption"
 	res_opt.custom_minimum_size = Vector2(240, 32)
 	for i in range(GameState.VIDEO_RESOLUTIONS.size()):
 		var rv: Vector2i = GameState.VIDEO_RESOLUTIONS[i]
@@ -1097,6 +1157,7 @@ func _build_settings_video_tab() -> void:
 
 	var wm_row := _add_settings_row(tr("SETTINGS_VIDEO_WINDOW_MODE"))
 	var wm_opt := OptionButton.new()
+	wm_opt.name = "VideoWindowModeOption"
 	wm_opt.custom_minimum_size = Vector2(240, 32)
 	var wm_sel := 0
 	for i in range(WINDOW_MODE_OPTIONS.size()):
@@ -1112,6 +1173,7 @@ func _build_settings_video_tab() -> void:
 
 	var sc_row := _add_settings_row(tr("SETTINGS_VIDEO_UPSCALING"))
 	var sc_opt := OptionButton.new()
+	sc_opt.name = "VideoScalingOption"
 	sc_opt.custom_minimum_size = Vector2(240, 32)
 	var sc_sel := 2
 	for i in range(SCALING_MODE_OPTIONS.size()):
@@ -1127,6 +1189,7 @@ func _build_settings_video_tab() -> void:
 
 	var scale_row := _add_settings_row(tr("SETTINGS_VIDEO_SCALE_3D"))
 	var scale_sl := HSlider.new()
+	scale_sl.name = "VideoScaleSlider"
 	scale_sl.min_value = 0.50
 	scale_sl.max_value = 1.00
 	scale_sl.step = 0.05
@@ -1144,6 +1207,7 @@ func _build_settings_video_tab() -> void:
 
 	var fps_row := _add_settings_row(tr("SETTINGS_VIDEO_FPS_CAP"))
 	var fps_opt := OptionButton.new()
+	fps_opt.name = "VideoFpsOption"
 	fps_opt.custom_minimum_size = Vector2(240, 32)
 	var fps_sel := 0
 	for i in range(GameState.FPS_CAP_OPTIONS.size()):
@@ -1169,6 +1233,7 @@ func _build_settings_video_tab() -> void:
 	]
 	for t in toggles:
 		var chk := CheckButton.new()
+		chk.name = "VideoToggle_" + str(t["key"])
 		chk.text = str(t["label"])
 		chk.button_pressed = bool(t["val"])
 		var tkey := str(t["key"])
@@ -1512,6 +1577,7 @@ func _build_settings_accessibility_tab() -> void:
 	var tab_root: VBoxContainer = _tab_content_root()
 	var shake_row := _add_settings_row(tr("SETTINGS_ACCESS_SHAKE"))
 	var shake_sl := HSlider.new()
+	shake_sl.name = "AccessShakeSlider"
 	shake_sl.min_value = 0.0
 	shake_sl.max_value = 1.0
 	shake_sl.step = 0.05
@@ -1528,6 +1594,7 @@ func _build_settings_accessibility_tab() -> void:
 	shake_row.add_child(shake_lbl)
 
 	var flash_chk := CheckButton.new()
+	flash_chk.name = "AccessFlashCheck"
 	flash_chk.text = tr("SETTINGS_ACCESS_REDUCE_FLASH")
 	flash_chk.button_pressed = GameState.reduce_flash_enabled
 	flash_chk.toggled.connect(func(pressed: bool):
@@ -1739,6 +1806,7 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.text = tr("ALBUM_ARENA_FEATURE_FMT") % [a["lore"], a["stage_feature"]]
 				vb.add_child(l)
+	_wire_modal_focus_neighbors(["dossiers", "trophies", "jukebox", "arenas"], 1)
 	if not target_focus_name.is_empty():
 		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_focus_name)
 		if target_ctrl != null and is_instance_valid(target_ctrl):
@@ -2399,11 +2467,18 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 
 func _restore_tab_focus(restore_focus_name: String) -> void:
-	if restore_focus_name.is_empty() or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
+	var grid_cols: int = 3 if _active_tournament_tab == "wardrobe" else 1
+	_wire_modal_focus_neighbors(["roster", "bracket", "wardrobe", "training", "arenas"], grid_cols)
+	var target_key: String = restore_focus_name
+	if target_key.is_empty():
 		return
-	var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, restore_focus_name)
-	if target_ctrl != null:
-		UiFocusManager.grab_focus_deferred(target_ctrl)
+	var fallback_tab: Control = _modal_tab_buttons.get(_active_tournament_tab, null) as Control
+	if not _modal_focus_scope.restore_focus_by_key(_modal_tab_content, target_key, fallback_tab):
+		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_key)
+		if target_ctrl != null:
+			UiFocusManager.grab_focus_deferred(target_ctrl)
+		elif fallback_tab != null:
+			UiFocusManager.grab_focus_deferred(fallback_tab)
 
 
 func _build_tournament_bracket_tab() -> void:
@@ -2622,6 +2697,7 @@ func _open_bunker_files_modal() -> void:
 	if not GameDatabase.TOURNAMENT_PLAYABLE_IDS.is_empty():
 		GameState.mark_bunker_file_examined(GameDatabase.TOURNAMENT_PLAYABLE_IDS[0])
 
+	var open_buttons: Array[Control] = []
 	for fid: String in GameDatabase.TOURNAMENT_PLAYABLE_IDS:
 		var ch_info: Dictionary = GameDatabase.get_character(fid)
 		var fd: FighterData = CombatDatabase.get_fighter_data(fid)
@@ -2653,6 +2729,7 @@ func _open_bunker_files_modal() -> void:
 		vb.add_child(bio)
 
 		var open_btn := Button.new()
+		open_btn.name = "BunkerOpenBtn_" + fid
 		open_btn.text = tr("BUNKER_FILES_OPEN_CARD_BTN")
 		open_btn.pressed.connect(func() -> void:
 			GameState.mark_bunker_file_examined(fid)
@@ -2661,6 +2738,10 @@ func _open_bunker_files_modal() -> void:
 			_open_tournament_modal("roster")
 		)
 		vb.add_child(open_btn)
+		open_buttons.append(open_btn)
+	UiFocusManager.wire_grid_neighbors(open_buttons, 2, false, false)
+	if _modal_close_btn != null and is_instance_valid(_modal_close_btn) and not open_buttons.is_empty():
+		UiFocusManager.link_vertical([_modal_close_btn], open_buttons.slice(0, mini(2, open_buttons.size())))
 
 func _open_research_modal() -> void:
 	_clear_modal_body()
