@@ -13,7 +13,6 @@ signal auto_cam_changed(enabled: bool)
 
 const GRAVITY := 22.0
 const COYOTE_TIME := 0.14
-const STEP_HEIGHT := 0.32
 const CAMERA_DISTANCE := 6.4
 const CAMERA_MIN_DIST := 1.65
 const CAMERA_HEIGHT := 1.55
@@ -472,7 +471,7 @@ func _physics_process(delta: float) -> void:
 			var follow_rate := lerpf(1.6, 3.8, clampf(angle_diff / 1.4, 0.0, 1.0))
 			_cam_yaw = lerp_angle(_cam_yaw, target_yaw, 1.0 - exp(-follow_rate * delta))
 
-	_apply_step_assist()
+	StepAssistHelper.apply(self)
 	move_and_slide()
 
 	# Spinta fisica su casse e barili RigidBody3D durante il movimento
@@ -503,16 +502,3 @@ func _physics_process(delta: float) -> void:
 		elif Vector2(velocity.x, velocity.z).length() > 0.4:
 			anim_state = "run"
 		CharacterModelBuilder.animate_rig(_active_rig, anim_state, _anim_time, _idle_style, prog, delta)
-
-func _apply_step_assist() -> void:
-	if not is_on_floor():
-		return
-	var horiz := Vector3(velocity.x, 0.0, velocity.z)
-	if horiz.length_squared() <= 0.04:
-		return
-	var step_probe := horiz.normalized() * 0.30
-	if test_move(global_transform, step_probe):
-		var lifted := global_transform
-		lifted.origin.y += STEP_HEIGHT
-		if not test_move(lifted, step_probe):
-			velocity.y = maxf(velocity.y, 4.6)

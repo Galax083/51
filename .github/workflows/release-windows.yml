@@ -29,14 +29,13 @@ env:
 
 jobs:
   build-windows:
-    name: Build Windows 64-bit release
+    name: Build Windows 64-bit Release
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
-      version: ${{ steps.meta.outputs.version }}
       zip_name: ${{ steps.meta.outputs.zip_name }}
 
     steps:
@@ -150,7 +149,7 @@ jobs:
           retention-days: 1
 
   publish-release:
-    name: Attach Windows release to GitHub Release
+    name: Publish Windows Release
     needs: build-windows
     runs-on: ubuntu-latest
     timeout-minutes: 10
