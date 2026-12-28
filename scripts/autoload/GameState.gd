@@ -17,7 +17,6 @@ signal save_recovery_resolved(choice: String)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DATA_PATH := "user://save_data.json"
-const LEGACY_SAVE_DATA_PATH := "user://save_data.json"
 const LEGACY_SAVE_PATH := "user://save_profile.cfg"
 const ACTIVE_PROFILE_CFG_PATH := "user://active_profile.cfg"
 const PROFILES_DIR := "user://profiles"
@@ -1169,13 +1168,6 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	combo_trials_completed = _normalize_combo_trials(d.get("combo_trials_completed", {}))
 
 
-func _load_progress_json(path: String) -> void:
-	var d: Dictionary = _read_json_dict_with_bak_recovery(path)
-	if d.is_empty():
-		return
-	_apply_progress_dict(d)
-
-
 func _load_legacy_cfg(path: String) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
@@ -1977,12 +1969,6 @@ func _sanitize_equipped_accessories(raw_ids: Array[String]) -> Array[String]:
 	return clean
 
 
-func toggle_accessory(acc_id: String) -> bool:
-	# DEC-02: tutti i 21 accessori sono sempre attivi sotto cap StatModifier.compose (nessun toggle manuale ON/OFF).
-	var target: String = acc_id.strip_edges().to_lower()
-	return not GameDatabase.get_wardrobe_accessory(target).is_empty()
-
-
 func get_active_wardrobe_modifiers() -> Array[StatModifier]:
 	var out: Array[StatModifier] = []
 	for acc: Dictionary in GameDatabase.WARDROBE_ACCESSORIES:
@@ -2075,15 +2061,6 @@ func apply_video_settings(vp: Viewport = null) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_size(res)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED)
-
-
-func set_agent_tag(new_tag: String) -> void:
-	var clean: String = new_tag.strip_edges().left(16)
-	if clean.is_empty():
-		return
-	agent_tag = clean.to_upper()
-	save_progress()
-	profile_changed.emit()
 
 
 func apply_karma_choice(delta: int, label: String) -> void:
