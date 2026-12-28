@@ -836,7 +836,19 @@ func _apply_optional_pbr_overrides(model_node: Node3D, base_dir: String) -> void
 		base_dir.path_join("%s_orm.png" % weapon_id),
 		base_dir.path_join("orm.png"),
 	])
-	PbrMaterialFactory.apply_studio_glb_pbr_overrides(model_node, albedo_tex, normal_tex, orm_tex)
+	var outline_on: bool = GameState != null and GameState.outline_enabled
+	PbrMaterialFactory.apply_studio_glb_pbr_overrides(
+		model_node,
+		albedo_tex,
+		normal_tex,
+		orm_tex,
+		-1,
+		Color("#d8e8ff"),
+		0.34,
+		true,
+		CharacterModelBuilder.get_outline_material() if outline_on else null,
+		outline_on
+	)
 
 static func _load_first_existing_texture(paths: Array[String]) -> Texture2D:
 	for p: String in paths:

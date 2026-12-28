@@ -30,6 +30,32 @@ extends Resource
 @export var innate_modifiers: Array[StatModifier] = []
 @export var moves: Array[MoveData] = []
 
+@export_group("2D Art & Portraits")
+@export var portrait_texture: Texture2D = null
+@export var card_texture: Texture2D = null
+@export var vs_bust_texture: Texture2D = null
+@export var form_portraits: Dictionary = {}
+
+func get_portrait_for_form(form_id: String = "") -> Texture2D:
+	if not form_id.is_empty() and form_portraits.has(form_id):
+		var entry: Variant = form_portraits[form_id]
+		if entry is Texture2D:
+			return entry as Texture2D
+		if entry is String:
+			var p: String = str(entry)
+			if not p.is_empty() and ResourceLoader.exists(p):
+				return load(p) as Texture2D
+	return portrait_texture
+
+func get_card_for_form(form_id: String = "") -> Texture2D:
+	if not form_id.is_empty() and form_portraits.has(form_id):
+		var form_tex: Texture2D = get_portrait_for_form(form_id)
+		if form_tex != null:
+			return form_tex
+	if card_texture != null:
+		return card_texture
+	return portrait_texture
+
 func get_move_by_slot(slot: int) -> MoveData:
 	for mv in moves:
 		if mv != null and mv.slot_index == slot:

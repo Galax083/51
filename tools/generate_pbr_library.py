@@ -14,10 +14,9 @@ Outputs 30 PNG files into res://assets/library/textures/:
 from __future__ import annotations
 
 import math
-import os
 import random
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Tuple
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
@@ -39,7 +38,7 @@ def _periodic_value_noise(size: int, grid: int, seed: int) -> Image.Image:
     return up.crop((size, size, size * 2, size * 2))
 
 
-def _fbm(size: int, octaves: list[Tuple[int, float]], seed: int) -> Image.Image:
+def _fbm(size: int, octaves: list[tuple[int, float]], seed: int) -> Image.Image:
     """Blend multiple periodic noise octaves into a single seamless L image."""
     total_w = sum(w for _, w in octaves)
     acc: Image.Image | None = None
@@ -55,7 +54,7 @@ def _tile_blend(img_a: Image.Image, img_b: Image.Image, factor: float) -> Image.
     return Image.blend(img_a, img_b, factor)
 
 
-def _colorize(gray: Image.Image, c_dark: Tuple[int, int, int], c_light: Tuple[int, int, int]) -> Image.Image:
+def _colorize(gray: Image.Image, c_dark: tuple[int, int, int], c_light: tuple[int, int, int]) -> Image.Image:
     """Map grayscale L image linearly between c_dark and c_light RGB colors."""
     lut_r = [int(c_dark[0] + (c_light[0] - c_dark[0]) * (i / 255.0)) for i in range(256)]
     lut_g = [int(c_dark[1] + (c_light[1] - c_dark[1]) * (i / 255.0)) for i in range(256)]
@@ -188,7 +187,7 @@ def _make_weave(size: int, tiles: int) -> Image.Image:
     return out
 
 
-def _make_concrete(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_concrete(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     base = _fbm(size, [(4, 0.36), (10, 0.28), (24, 0.20), (56, 0.16)], seed=101)
     speck = _periodic_value_noise(size, 64, seed=102)
     height = _tile_blend(base, speck, 0.22)
@@ -200,7 +199,7 @@ def _make_concrete(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
     return albedo, normal, rough
 
 
-def _make_asphalt(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_asphalt(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     macro = _fbm(size, [(5, 0.45), (14, 0.30), (36, 0.25)], seed=201)
     grit = _periodic_value_noise(size, 96, seed=202)
     grit = ImageEnhance.Contrast(grit).enhance(1.6)
@@ -213,7 +212,7 @@ def _make_asphalt(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
     return albedo, normal, rough
 
 
-def _make_stone(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_stone(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     base = _fbm(size, [(4, 0.32), (10, 0.30), (24, 0.22), (52, 0.16)], seed=301)
     # Ashlar masonry block layout (4x4 rows with staggered horizontal joints)
     masonry = Image.new("L", (size, size), 245)
@@ -238,7 +237,7 @@ def _make_stone(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
     return albedo, normal, rough
 
 
-def _make_marble(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_marble(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     swirl_x = _fbm(size, [(3, 0.55), (8, 0.30), (18, 0.15)], seed=401)
     swirl_y = _fbm(size, [(4, 0.50), (12, 0.30), (28, 0.20)], seed=402)
     # Periodic veined bands warped slightly by swirl_x
@@ -263,7 +262,7 @@ def _make_marble(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
     return albedo, normal, rough
 
 
-def _make_wood_monastery(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_wood_monastery(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     grain_sz = 256
     noise = _fbm(grain_sz, [(4, 0.55), (12, 0.30), (28, 0.15)], seed=501)
     px = list(noise.getdata())
@@ -293,7 +292,7 @@ def _make_wood_monastery(size: int) -> Tuple[Image.Image, Image.Image, Image.Ima
     return albedo, normal, rough
 
 
-def _make_rusted_iron(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_rusted_iron(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     base = _fbm(size, [(4, 0.36), (10, 0.28), (24, 0.20), (48, 0.16)], seed=601)
     pits = _periodic_value_noise(size, 48, seed=602)
     height = _tile_blend(base, pits, 0.32)
@@ -310,7 +309,7 @@ def _make_rusted_iron(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]
     return albedo, normal, rough
 
 
-def _make_vegetation(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_vegetation(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     macro = _fbm(size, [(6, 0.40), (14, 0.35), (32, 0.25)], seed=701)
     # Layered pine/moss needle clusters tiled seamlessly
     leaves = Image.new("L", (size, size), 100)
@@ -336,7 +335,7 @@ def _make_vegetation(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
     return albedo, normal, rough
 
 
-def _make_char_fabric(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_char_fabric(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     weave = _make_weave(size, tiles=16)
     folds = _fbm(size, [(4, 0.55), (12, 0.30), (24, 0.15)], seed=801)
     height = _tile_blend(weave, folds, 0.42)
@@ -346,7 +345,7 @@ def _make_char_fabric(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]
     return albedo, normal, rough
 
 
-def _make_char_skin(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_char_skin(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     pores = _periodic_value_noise(size, 64, seed=901)
     tone = _fbm(size, [(4, 0.50), (12, 0.30), (24, 0.20)], seed=902)
     height = _tile_blend(tone, pores, 0.35)
@@ -356,7 +355,7 @@ def _make_char_skin(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
     return albedo, normal, rough
 
 
-def _make_char_metal(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
+def _make_char_metal(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     # Brushed horizontal metal + micro scratches
     base = _fbm(size, [(4, 0.40), (12, 0.35), (28, 0.25)], seed=1001)
     brush = _draw_seamless_lines(size, count=220, seed=1002, color=220, width=max(1, size // 512), horizontal=True)
@@ -370,7 +369,7 @@ def _make_char_metal(size: int) -> Tuple[Image.Image, Image.Image, Image.Image]:
     return albedo, normal, rough
 
 
-SPECS: list[Tuple[str, int, Callable[[int], Tuple[Image.Image, Image.Image, Image.Image]]]] = [
+SPECS: list[tuple[str, int, Callable[[int], tuple[Image.Image, Image.Image, Image.Image]]]] = [
     ("concrete", 2048, _make_concrete),
     ("asphalt", 2048, _make_asphalt),
     ("stone", 2048, _make_stone),

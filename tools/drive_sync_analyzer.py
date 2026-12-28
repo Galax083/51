@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -29,7 +30,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any
 
 
 # --- Costanti & Percorsi ---
@@ -932,8 +933,8 @@ def build_knowledge_audit_md(
         f"- **Generato (UTC):** `{generated_at}`",
         f"- **Root Drive ID:** `{DRIVE_ROOT_ID}` (`{DRIVE_ROOT_NAME}`)",
         f"- **Milestone Minor Attiva (`HANDOFF.md`):** `Alpha 0.{active_minor}`",
-        f"- **Modalita' Accesso:** `gdrive readonly` esclusivo (zero `mutate`, zero download `BLOCKED`/`FROZEN_REF_ONLY`/`LEGACY_ARCHIVE`)",
-        f"- **Mirror Locale:** `tmp/drive_mirror/` (protetto da `.gdignore`)",
+        "- **Modalita' Accesso:** `gdrive readonly` esclusivo (zero `mutate`, zero download `BLOCKED`/`FROZEN_REF_ONLY`/`LEGACY_ARCHIVE`)",
+        "- **Mirror Locale:** `tmp/drive_mirror/` (protetto da `.gdignore`)",
         "",
         "## 1. Sintesi Censimento",
         "",
