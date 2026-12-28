@@ -4536,9 +4536,20 @@ func _ready() -> void:
 			and pm_m.find_child("PostMatchReturnButton", true, false) != null
 		)
 		pm_m.call("_finish_match")
+		var rematch_btn_pm: Button = pm_m.find_child("InstantRematchButton", true, false) as Button
+		var return_btn_pm: Button = pm_m.find_child("PostMatchReturnButton", true, false) as Button
 		var end_visible_ok: bool = pm_m._end_panel != null and pm_m._end_panel.visible
+		var end_focus_ok: bool = (
+			rematch_btn_pm != null
+			and return_btn_pm != null
+			and rematch_btn_pm.has_focus()
+			and not rematch_btn_pm.focus_neighbor_bottom.is_empty()
+			and not rematch_btn_pm.focus_neighbor_top.is_empty()
+			and not return_btn_pm.focus_neighbor_bottom.is_empty()
+			and not return_btn_pm.focus_neighbor_top.is_empty()
+		)
 		pm_m.free()
-		_check(end_panel_ok and end_visible_ok, "TournamentMatch: post-match Rematch/Character/Stage/Return buttons & reveal OK")
+		_check(end_panel_ok and end_visible_ok and end_focus_ok, "TournamentMatch: post-match buttons, immediate Rematch focus & vertical neighbors OK")
 
 		# Guard bar telemetry/colors + dynamic substitution prompts across devices
 		var hud_m: Node = pm_match_ps.instantiate()
@@ -4602,6 +4613,210 @@ func _ready() -> void:
 		_check(sub_prompts_ok, "TournamentMatch HUD: dynamic substitution prompts across kbm/ps/xbox/switch OK")
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
+
+	# ── Shared Pause Overlay & InputMap Arena Ergonomics checks ──
+	var prev_dev_ergo: String = InputManager.current_device
+	var prev_bloom_ergo: bool = GameState.bloom_enabled
+	var prev_pending_ergo: Dictionary = GameState.pending_match.duplicate(true)
+
+	# 1. InputMap actions & non-conflicting gamepad bindings + dynamic glyph tokens
+	var has_tr_actions: bool = InputMap.has_action("training_reset") and InputMap.has_action("training_panel_toggle")
+	var tr_reset_has_kb: bool = false
+	var tr_reset_joy_btn: int = -1
+	var tr_panel_has_kb: bool = false
+	var tr_panel_joy_btn: int = -1
+	if has_tr_actions:
+		for ev: InputEvent in InputMap.action_get_events("training_reset"):
+			if ev is InputEventKey:
+				tr_reset_has_kb = true
+			elif ev is InputEventJoypadButton:
+				tr_reset_joy_btn = int((ev as InputEventJoypadButton).button_index)
+		for ev: InputEvent in InputMap.action_get_events("training_panel_toggle"):
+			if ev is InputEventKey:
+				tr_panel_has_kb = true
+			elif ev is InputEventJoypadButton:
+				tr_panel_joy_btn = int((ev as InputEventJoypadButton).button_index)
+	var combat_joy_buttons: Dictionary = {}
+	for c_act: String in ["attack_light", "attack_heavy", "substitution", "special_move", "jump", "dash_step", "block", "grab_move", "movelist", "pause"]:
+		if InputMap.has_action(c_act):
+			for ev: InputEvent in InputMap.action_get_events(c_act):
+				if ev is InputEventJoypadButton:
+					combat_joy_buttons[int((ev as InputEventJoypadButton).button_index)] = c_act
+	var no_joy_conflict: bool = (
+		tr_reset_joy_btn >= 0
+		and tr_panel_joy_btn >= 0
+		and tr_reset_joy_btn != tr_panel_joy_btn
+		and not combat_joy_buttons.has(tr_reset_joy_btn)
+		and not combat_joy_buttons.has(tr_panel_joy_btn)
+	)
+	InputManager.set_device(InputManager.DEVICE_KBM)
+	var kbm_tokens_ok: bool = InputPromptManager.format_tokens("{TRAINING_PANEL} {TRAINING_RESET}") == "[F1] [Backspace]"
+	InputManager.set_device(InputManager.DEVICE_PS)
+	var ps_tokens_ok: bool = InputPromptManager.format_tokens("{TRAINING_PANEL} {TRAINING_RESET}") == "[D-Pad →] [D-Pad ←]"
+	InputManager.set_device(InputManager.DEVICE_XBOX)
+	var xbox_tokens_ok: bool = InputPromptManager.format_tokens("{TRAINING_PANEL} {TRAINING_RESET}") == "[D-Pad →] [D-Pad ←]"
+	InputManager.set_device(InputManager.DEVICE_SWITCH)
+	var switch_tokens_ok: bool = InputPromptManager.format_tokens("{TRAINING_PANEL} {TRAINING_RESET}") == "[D-Pad →] [D-Pad ←]"
+	InputManager.set_device(prev_dev_ergo)
+	_check(
+		has_tr_actions and tr_reset_has_kb and tr_panel_has_kb and no_joy_conflict and kbm_tokens_ok and ps_tokens_ok and xbox_tokens_ok and switch_tokens_ok,
+		"InputMap Arena Ergonomics: training_reset/training_panel_toggle bindings, zero combat conflict & dynamic glyphs OK"
+	)
+
+	# 2. ArenaPauseModal across all pausable phases, TimeScaleManager preservation, settings persistence & bracket forfeit confirm
+	var pause_all_phases_ok: bool = false
+	var pause_timescale_ok: bool = false
+	var pause_settings_ok: bool = false
+	var pause_forfeit_ok: bool = false
+	if pm_match_ps != null:
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"mode": "match",
+			"best_of": 3,
+			"p2_control_mode": "cpu",
+		}
+		var pause_m: Node = pm_match_ps.instantiate()
+		add_child(pause_m)
+		await get_tree().process_frame
+		var pmodal: ArenaPauseModal = pause_m.call("get_pause_modal") as ArenaPauseModal
+		pause_all_phases_ok = pmodal != null
+		var pause_ev := InputEventAction.new()
+		pause_ev.action = "pause"
+		pause_ev.pressed = true
+		var cancel_ev := InputEventAction.new()
+		cancel_ev.action = "ui_cancel"
+		cancel_ev.pressed = true
+		for ph: String in ["vs_intro", "intro", "fight", "ko_slowmo", "round_end"]:
+			pause_m.set("_phase", ph)
+			pause_m.call("_unhandled_input", pause_ev)
+			var resume_btn_p: Button = pmodal.find_child("ResumeButton", true, false) as Button if pmodal != null else null
+			if not (get_tree().paused and pmodal != null and pmodal.visible and resume_btn_p != null and resume_btn_p.has_focus()):
+				pause_all_phases_ok = false
+			pmodal._input(cancel_ev if ph == "fight" else pause_ev)
+			if get_tree().paused or (pmodal != null and pmodal.visible):
+				pause_all_phases_ok = false
+
+		# Verify TimeScaleManager preservation across pause/resume during ko_slowmo
+		pause_m.set("_phase", "ko_slowmo")
+		pause_m.set("_round_timer", 55.5)
+		var fighters_p: Dictionary = pause_m.call("debug_get_fighters")
+		var p1_p: FighterActor = fighters_p.get("p1") as FighterActor
+		p1_p.hp = 640.0
+		p1_p.sim.hp = 640.0
+		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+		pause_m.call("_unhandled_input", pause_ev)
+		var scale_paused_ok: bool = get_tree().paused and is_equal_approx(Engine.time_scale, 1.0)
+		# Verify setting toggle persists via GameState.set_setting
+		var bloom_chk: CheckButton = pmodal.find_child("SettingToggle_bloom_enabled", true, false) as CheckButton
+		if bloom_chk != null:
+			bloom_chk.button_pressed = not prev_bloom_ergo
+			pause_settings_ok = (GameState.bloom_enabled == (not prev_bloom_ergo))
+			bloom_chk.button_pressed = prev_bloom_ergo
+		pmodal._input(pause_ev)
+		pause_timescale_ok = (
+			scale_paused_ok
+			and (not get_tree().paused)
+			and is_equal_approx(Engine.time_scale, 0.25)
+			and is_equal_approx(p1_p.hp, 640.0)
+			and is_equal_approx(float(pause_m.get("_round_timer")), 55.5)
+		)
+		TimeScaleManager.clear_all()
+		remove_child(pause_m)
+		pause_m.free()
+
+		# Verify inline forfeit confirmation for tournament_bracket
+		GameState.pending_match["mode"] = "tournament_bracket"
+		var br_m: Node = pm_match_ps.instantiate()
+		add_child(br_m)
+		await get_tree().process_frame
+		br_m.set("_phase", "fight")
+		br_m.call("_unhandled_input", pause_ev)
+		var br_modal: ArenaPauseModal = br_m.call("get_pause_modal") as ArenaPauseModal
+		if br_modal != null and br_modal.visible:
+			var ret_btn: Button = br_modal.find_child("ReturnToHubButton", true, false) as Button
+			if ret_btn != null:
+				ret_btn.emit_signal("pressed")
+				var confirm_shown: bool = br_modal.is_forfeit_confirm_visible()
+				br_modal._input(cancel_ev)
+				var confirm_cancelled: bool = (not br_modal.is_forfeit_confirm_visible()) and br_modal.visible
+				br_modal._input(pause_ev)
+				pause_forfeit_ok = confirm_shown and confirm_cancelled and (not get_tree().paused)
+		TimeScaleManager.clear_all()
+		remove_child(br_m)
+		br_m.free()
+	_check(pause_all_phases_ok and pause_timescale_ok and pause_settings_ok and pause_forfeit_ok, "ArenaPauseModal: all phases, TimeScaleManager preservation, settings persistence & bracket forfeit confirm OK")
+
+	# 3. Training mode InputMap actions, dynamic HUD prompts & training panel focus lifecycle
+	var tr_ergo_ok: bool = false
+	if pm_match_ps != null:
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "mokujin",
+			"arena_id": "owl_cave_arena",
+			"mode": "training",
+			"best_of": 3,
+			"p2_control_mode": "cpu",
+		}
+		InputManager.set_device(InputManager.DEVICE_KBM)
+		var tr_m: Node = pm_match_ps.instantiate()
+		add_child(tr_m)
+		await get_tree().process_frame
+		var fighters_tr: Dictionary = tr_m.call("debug_get_fighters")
+		var p1_tr: FighterActor = fighters_tr.get("p1") as FighterActor
+		p1_tr.hp = 400.0
+		p1_tr.sim.hp = 400.0
+		var tr_reset_ev := InputEventAction.new()
+		tr_reset_ev.action = "training_reset"
+		tr_reset_ev.pressed = true
+		tr_m.call("_unhandled_input", tr_reset_ev)
+		var reset_worked: bool = is_equal_approx(p1_tr.hp, p1_tr.sim.max_hp)
+
+		var tr_panel_ctrl: Control = tr_m.get("_training_panel") as Control
+		var tr_toggle_ev := InputEventAction.new()
+		tr_toggle_ev.action = "training_panel_toggle"
+		tr_toggle_ev.pressed = true
+		# Close visible panel -> hidden & focus released
+		tr_m.call("_unhandled_input", tr_toggle_ev)
+		var tr_closed_ok: bool = tr_panel_ctrl != null and (not tr_panel_ctrl.visible) and get_viewport().gui_get_focus_owner() == null
+		# Open panel -> visible & focus inside _training_panel
+		tr_m.call("_unhandled_input", tr_toggle_ev)
+		var tr_owner_open: Control = get_viewport().gui_get_focus_owner()
+		var tr_opened_focus_ok: bool = tr_panel_ctrl != null and tr_panel_ctrl.visible and tr_owner_open != null and tr_panel_ctrl.is_ancestor_of(tr_owner_open)
+		# Close panel via _input -> hidden & focus released back to gameplay
+		tr_m.call("_input", tr_toggle_ev)
+		var tr_restored_gameplay_ok: bool = tr_panel_ctrl != null and (not tr_panel_ctrl.visible) and get_viewport().gui_get_focus_owner() == null
+
+		# Dynamic prompt updates on device change (via ControlsBindingsFlow chips)
+		var tr_flow: HFlowContainer = tr_m.find_child("ControlsBindingsFlow", true, false) as HFlowContainer
+		var tr_kbm_dock_text: String = ""
+		if tr_flow != null:
+			for ch: Node in tr_flow.get_children():
+				if ch.get_child_count() > 0 and ch.get_child(0) is Label:
+					tr_kbm_dock_text += " " + (ch.get_child(0) as Label).text
+		var tr_reset_btn_ctrl: Button = tr_m.get("_training_reset_btn") as Button
+		var tr_kbm_bar_ok: bool = (
+			("[F1]" in tr_kbm_dock_text)
+			and ("[Bksp]" in tr_kbm_dock_text)
+			and tr_reset_btn_ctrl != null
+			and ("[Backspace]" in tr_reset_btn_ctrl.text)
+		)
+		InputManager.set_device(InputManager.DEVICE_PS)
+		var tr_ps_dock_text: String = ""
+		if tr_flow != null:
+			for ch: Node in tr_flow.get_children():
+				if ch.get_child_count() > 0 and ch.get_child(0) is Label:
+					tr_ps_dock_text += " " + (ch.get_child(0) as Label).text
+		var tr_ps_bar_ok: bool = ("[D-Pad →]" in tr_ps_dock_text) and ("[D-Pad ←]" in tr_ps_dock_text)
+		tr_ergo_ok = reset_worked and tr_closed_ok and tr_opened_focus_ok and tr_restored_gameplay_ok and tr_kbm_bar_ok and tr_ps_bar_ok
+		remove_child(tr_m)
+		tr_m.free()
+	InputManager.set_device(prev_dev_ergo)
+	GameState.set_setting("bloom_enabled", prev_bloom_ergo)
+	GameState.pending_match = prev_pending_ergo
+	TimeScaleManager.clear_all()
+	_check(tr_ergo_ok, "Training Mode Ergonomics: InputMap reset/toggle, panel focus lifecycle & dynamic HUD prompts OK")
 
 	# ── Guest Onboarding, Stable UID, Profile Controls & Unified Overlays Verification ──
 	# 1) First-run Hub launches into guest session with unlocked movement (no forced onboarding)
@@ -5075,6 +5290,7 @@ func _ready() -> void:
 	)
 	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> steam_deck + PS/Switch/generic OK")
 
+	# === Dual-Column TitleScreen Joypad B / ESC Remap Exit Guard Check ===
 	var ts_remap_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
 	var ts_remap_ok: bool = false
 	if ts_remap_ps != null:
@@ -5444,7 +5660,194 @@ func _ready() -> void:
 		exp_pose_results[0], exp_pose_results[1], exp_pose_results[2],
 	])
 
+	# ── Combat Feel: Per-fighter hitstop, frame-driven attack phases, hit-reaction matrix & guard recoil ──
+	var hs_match: Node = load("res://scenes/tournament/tournament_arena.tscn").instantiate()
+	add_child(hs_match)
+	await get_tree().process_frame
+	var hs_pf: FighterActor = hs_match._player_fighter
+	var hs_ef: FighterActor = hs_match._enemy_fighter
+	hs_match._phase = "fight"
+	hs_pf.match_active = true
+	hs_ef.match_active = true
+	hs_pf.is_ai = false
+	hs_ef.is_ai = true
+	hs_pf.global_position = Vector3(-1.5, 0.0, 0.0)
+	hs_ef.global_position = Vector3(1.5, 0.0, 0.0)
+	hs_pf.velocity = Vector3(4.0, 0.0, 0.0)
+	hs_ef.velocity = Vector3(-4.0, 0.0, 0.0)
+	hs_pf.perform_light("neutral")
+	var pre_move_elapsed: float = hs_pf.sim.move_elapsed
+	var pre_state_timer: float = hs_pf.sim.state_timer
+	var pre_anim_time: float = hs_pf._anim_time
+	var pre_pf_pos: Vector3 = hs_pf.global_position
+	var pre_ef_pos: Vector3 = hs_ef.global_position
+	var hs_prev_reduce_flash: bool = GameState.reduce_flash_enabled
+	GameState.reduce_flash_enabled = false
+	hs_match._on_attack_landed(hs_pf, hs_ef, 130.0, {"dmg": 130.0, "kind": "melee"}, false, false, "")
+	var hs_both_frozen: bool = hs_pf.is_in_hitstop() and hs_ef.is_in_hitstop()
+	var hs_dur_ok: bool = hs_match._hitstop_timer >= 0.032 and hs_match._hitstop_timer <= 0.050
+	var hs_tsm_scale_ok: bool = is_equal_approx(Engine.time_scale, 0.05)
+	var pre_popup_life: float = float(hs_match._popups[hs_match._popups.size() - 1]["life"]) if not hs_match._popups.is_empty() else 0.0
+	hs_pf.sim.queue_input("light", "neutral")
+	var pre_buf_t: float = hs_pf.sim.buffer_timer
+	hs_pf._physics_process(0.016)
+	hs_ef._physics_process(0.016)
+	hs_match._process(0.016)
+	var hs_paused_timers_ok: bool = (
+		is_equal_approx(hs_pf.sim.move_elapsed, pre_move_elapsed)
+		and is_equal_approx(hs_pf.sim.state_timer, pre_state_timer)
+		and is_equal_approx(hs_pf._anim_time, pre_anim_time)
+		and hs_pf.global_position.is_equal_approx(pre_pf_pos)
+		and hs_ef.global_position.is_equal_approx(pre_ef_pos)
+	)
+	var hs_buf_ticked_ok: bool = hs_pf.sim.buffer_timer < pre_buf_t and hs_pf.sim.buffered_action == "light"
+	var hs_def_vib_normal: float = absf(hs_ef._rig.position.x)
+	var post_popup_life: float = float(hs_match._popups[hs_match._popups.size() - 1]["life"]) if not hs_match._popups.is_empty() else 0.0
+	var hs_vfx_process_ok: bool = post_popup_life < pre_popup_life
+	GameState.reduce_flash_enabled = true
+	hs_ef._apply_hitstop_vibration()
+	var hs_def_vib_reduced: float = absf(hs_ef._rig.position.x)
+	GameState.reduce_flash_enabled = hs_prev_reduce_flash
+	var hs_vib_ok: bool = hs_def_vib_normal > 0.005 and hs_def_vib_reduced < hs_def_vib_normal
+	# Clash & Guard Break trigger hitstop on both fighters, and buffered input executes after hitstop ends
+	hs_pf.clear_hitstop()
+	hs_ef.clear_hitstop()
+	hs_pf.sim.state = FighterSimulation.State.IDLE_MOVE
+	hs_pf.sim.active_move = null
+	hs_match._on_clash_occurred(hs_pf, hs_ef, Vector3.ZERO)
+	var hs_clash_ok: bool = hs_pf.is_in_hitstop() and hs_ef.is_in_hitstop()
+	hs_pf.sim.queue_input("light", "neutral")
+	hs_pf._physics_process(0.020)
+	hs_pf._physics_process(0.020)
+	var hs_buf_exec_ok: bool = (not hs_pf.is_in_hitstop()) and hs_pf.sim.state == FighterSimulation.State.ATTACKING
+	# KO slow-mo overrides and clears hitstop cleanly
+	hs_match._on_guard_broken(hs_ef)
+	var hs_gb_ok: bool = hs_pf.is_in_hitstop() and hs_ef.is_in_hitstop()
+	hs_ef.sim.hp = 0.0
+	hs_ef.hp = 0.0
+	hs_match._on_fighter_ko(hs_ef)
+	var hs_ko_cleared: bool = (not hs_pf.is_in_hitstop()) and (not hs_ef.is_in_hitstop()) and is_equal_approx(Engine.time_scale, 0.25)
+	hs_match._trigger_combat_hitstop(0.045, hs_pf, hs_ef)
+	var hs_ko_priority_ok: bool = hs_ko_cleared and (not hs_pf.is_in_hitstop()) and (not hs_ef.is_in_hitstop())
+	TimeScaleManager.clear_all()
+	_check(
+		hs_both_frozen and hs_dur_ok and hs_tsm_scale_ok and hs_paused_timers_ok and hs_buf_ticked_ok and hs_vfx_process_ok and hs_vib_ok and hs_clash_ok and hs_buf_exec_ok and hs_gb_ok and hs_ko_priority_ok,
+		"Combat Feel: per-fighter hitstop, micro-vibration, input buffer, non-blocking _process & KO slow-mo priority OK"
+	)
+
+	# Frame-driven attack phase ratios (grab_mv 7/7/16 & nastysean light combo 6/5/11)
+	var grab_mv := MoveData.new()
+	grab_mv.startup_frames = 7
+	grab_mv.active_frames = 7
+	grab_mv.recovery_frames = 16
+	var grab_ratios := grab_mv.get_phase_ratios()
+	var grab_pre := CharacterModelBuilder._attack_phase(grab_ratios.x - 0.05, grab_ratios)
+	var grab_peak := CharacterModelBuilder._attack_phase(grab_ratios.x, grab_ratios)
+	var grab_hold := CharacterModelBuilder._attack_phase(grab_ratios.y - 0.01, grab_ratios)
+	var grab_rec := CharacterModelBuilder._attack_phase(grab_ratios.y + 0.15, grab_ratios)
+	var nasty_fd: FighterData = load("res://resources/fighters/nastysean.tres")
+	var nasty_light: MoveData = nasty_fd.get_move_by_id("m01_light_combo") if nasty_fd != null else null
+	var light_ratios := nasty_light.get_phase_ratios() if nasty_light != null else Vector2(6.0 / 22.0, 11.0 / 22.0)
+	var light_peak := CharacterModelBuilder._attack_phase(light_ratios.x, light_ratios)
+	var light_rec := CharacterModelBuilder._attack_phase(light_ratios.y + 0.10, light_ratios)
+	var phase_sync_ok: bool = (
+		grab_pre.y < 0.99
+		and is_equal_approx(grab_peak.y, 1.0)
+		and is_equal_approx(grab_peak.x, 0.0)
+		and is_equal_approx(grab_hold.y, 1.0)
+		and grab_rec.y < 0.95
+		and is_equal_approx(light_peak.y, 1.0)
+		and light_rec.y < 0.98
+	)
+	_check(phase_sync_ok, "Combat Feel: frame-driven _attack_phase syncs peak & recovery for grab_mv (7/7/16) and light combo (6/5/11)")
+
+	# Hit-reaction pose matrix (light, heavy, low sweep, airborne juggle) + directional twist + guard recoil
+	var hr_rig: Node3D = CharacterModelBuilder.build_character("bat_samurai")
+	var j_hr: Dictionary = hr_rig.get_meta("joints")
+	hs_ef.reset_for_round(Vector3.ZERO)
+	hs_ef._rig_mount.rotation = Vector3.ZERO
+	hs_ef.receive_damage(60.0, Vector3(2.0, 0.0, 0.0), 4.0, 0.0, false, false, 0.28, 0.16, false, false, "light")
+	var hr_light_anim: String = hs_ef._anim_override
+	var hr_light_side_r: float = float(hs_ef.get_hit_reaction_meta().get("impact_side", 0.0))
+	CharacterModelBuilder.animate_rig(hs_ef._rig, hr_light_anim, 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"hit_side": hr_light_side_r, "hit_strength": "light", "hit_progress": 0.1})
+	var hr_studio_sm_ok: bool = str(hs_ef._rig.get_meta("anim_state_machine_state", "")) == "hit"
+	CharacterModelBuilder.animate_rig(hr_rig, hr_light_anim, 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"hit_side": hr_light_side_r, "hit_strength": "light", "hit_progress": 0.1})
+	var pose_light_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var pose_light_by_r: float = (j_hr["body"] as Node3D).rotation.y
+
+	hs_ef.receive_damage(60.0, Vector3(-2.0, 0.0, 0.0), 4.0, 0.0, false, false, 0.28, 0.16, false, false, "light")
+	var hr_light_side_l: float = float(hs_ef.get_hit_reaction_meta().get("impact_side", 0.0))
+	CharacterModelBuilder.animate_rig(hr_rig, "hit_light", 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"hit_side": hr_light_side_l, "hit_strength": "light", "hit_progress": 0.1})
+	var pose_light_by_l: float = (j_hr["body"] as Node3D).rotation.y
+
+	hs_ef.receive_damage(140.0, Vector3(2.0, 0.0, 0.0), 8.5, 0.0, false, false, 0.34, 0.16, false, false, "heavy")
+	var hr_heavy_anim: String = hs_ef._anim_override
+	CharacterModelBuilder.animate_rig(hr_rig, hr_heavy_anim, 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"hit_side": 1.0, "hit_strength": "heavy", "hit_progress": 0.1})
+	var pose_heavy_bx: float = (j_hr["body"] as Node3D).rotation.x
+
+	hs_ef.receive_damage(90.0, Vector3(2.0, 0.0, 0.0), 5.0, 0.0, false, false, 0.30, 0.16, false, true, "light")
+	var hr_low_anim: String = hs_ef._anim_override
+	CharacterModelBuilder.animate_rig(hr_rig, hr_low_anim, 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"hit_side": 1.0, "hit_low": true, "hit_progress": 0.1})
+	var pose_low_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var pose_low_lsx: float = (j_hr["l_shin"] as Node3D).rotation.x
+
+	hs_ef.receive_damage(100.0, Vector3(2.0, 0.0, 0.0), 5.0, 9.0, false, false, 0.45, 0.16, false, false, "heavy")
+	var hr_air_anim: String = hs_ef._anim_override
+	var hr_air_state: bool = hs_ef.sim.state == FighterSimulation.State.AIRBORNE_JUGGLED
+	CharacterModelBuilder.animate_rig(hr_rig, hr_air_anim, 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"hit_side": 1.0, "hit_airborne": true, "hit_progress": 0.1})
+	var pose_air_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var clamps_ok: bool = (
+		(j_hr["l_fa"] as Node3D).rotation.x >= 0.0
+		and (j_hr["r_fa"] as Node3D).rotation.x >= 0.0
+		and (j_hr["l_shin"] as Node3D).rotation.x <= 0.0
+		and (j_hr["r_shin"] as Node3D).rotation.x <= 0.0
+	)
+	var hr_matrix_ok: bool = (
+		hr_light_anim == "hit_light"
+		and hr_heavy_anim == "hit_heavy"
+		and hr_low_anim == "hit_low"
+		and hr_air_anim == "hit_air"
+		and hr_air_state
+		and hr_studio_sm_ok
+		and hr_light_side_r > 0.5
+		and hr_light_side_l < -0.5
+		and pose_light_by_r > 0.1
+		and pose_light_by_l < -0.1
+		and pose_heavy_bx > pose_light_bx + 0.15
+		and pose_low_bx < -0.20
+		and pose_low_lsx < -0.80
+		and pose_air_bx > pose_heavy_bx + 0.15
+		and clamps_ok
+	)
+	_check(hr_matrix_ok, "Combat Feel: directional hit-reaction pose matrix (light/heavy/low/air) & anatomical clamps OK")
+
+	# Guard recoil impulse on blocked hit & smooth decay within block_stun_sec
+	hs_ef.reset_for_round(Vector3.ZERO)
+	hs_ef.sim.state = FighterSimulation.State.BLOCKING
+	hs_ef._is_blocking = true
+	hs_ef._anim_override = "block"
+	CharacterModelBuilder.animate_rig(hr_rig, "block", 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"guard_recoil": 0.0})
+	var blk_rest_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var blk_rest_lax: float = (j_hr["l_arm"] as Node3D).rotation.x
+	hs_ef.receive_damage(120.0, Vector3(2.0, 0.0, 0.0), 6.0, 0.0, true, false, 0.28, 0.16, false, false, "heavy")
+	var gr_peak: float = hs_ef.get_guard_recoil()
+	CharacterModelBuilder.animate_rig(hr_rig, "block", 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"guard_recoil": gr_peak, "hit_side": 1.0})
+	var blk_rec_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var blk_rec_lax: float = (j_hr["l_arm"] as Node3D).rotation.x
+	for _gr_i in range(12):
+		hs_ef._physics_process(0.016)
+	var gr_settled: float = hs_ef.get_guard_recoil()
+	_check(
+		gr_peak >= 0.70 and blk_rec_bx > blk_rest_bx + 0.12 and blk_rec_lax < blk_rest_lax - 0.15 and is_equal_approx(gr_settled, 0.0),
+		"Combat Feel: blocked-hit guard recoil pushback & smooth decay within block_stun_sec OK"
+	)
+
+	hr_rig.free()
+	hs_match.free()
+
 	_verify_unified_orm_pbr_rigs()
+	_verify_focus_coordinator_and_joypad_remapping()
+	await _verify_hitstop_and_anim_curves()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -5452,6 +5855,416 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+func _verify_focus_coordinator_and_joypad_remapping() -> void:
+	# 1. InputManager: Steam Deck classification & glyphs
+	var prev_dev: String = InputManager.current_device
+	var prev_joy_id: int = InputManager.last_joy_id
+	var prev_preset: String = GameState.input_preset
+	var prev_dz: float = GameState.stick_deadzone
+	var prev_bindings: Dictionary = GameState.custom_bindings.duplicate(true)
+
+	var sd_cls_ok: bool = (
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Valve Steam Virtual Gamepad") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Generic USB Pad") == InputManager.DEVICE_GAMEPAD
+	)
+	InputManager.set_device(InputManager.DEVICE_STEAM_DECK)
+	var sd_glyph_ok: bool = (
+		InputManager.get_glyph_set(InputManager.DEVICE_STEAM_DECK) != null
+		and InputManager.get_device_label() == "STEAM DECK"
+	)
+	_check(sd_cls_ok and sd_glyph_ok, "Focus/Input: Steam Deck classification & glyph set OK")
+
+	# 2. InputManager: joypad button + trigger serialization, apply, persist, format, PC coexistence & reset
+	InputManager.reset_bindings_to_default()
+	var key_p := InputEventKey.new()
+	key_p.physical_keycode = KEY_P
+	var joy_y := InputEventJoypadButton.new()
+	joy_y.button_index = JOY_BUTTON_Y
+	joy_y.pressed = true
+	var joy_lt := InputEventJoypadMotion.new()
+	joy_lt.axis = JOY_AXIS_TRIGGER_LEFT
+	joy_lt.axis_value = 1.0
+
+	var pc_bind_ok: bool = InputManager.remap_action("attack_light", key_p)
+	var joy_btn_ok: bool = InputManager.remap_action("attack_light", joy_y)
+	var joy_axis_ok: bool = InputManager.remap_action("special_move", joy_lt)
+	InputManager.set_device(InputManager.DEVICE_STEAM_DECK)
+	var sd_labels_ok: bool = (
+		InputManager.get_action_pc_binding_label("attack_light").contains("P")
+		and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_STEAM_DECK) == "[Y]"
+		and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_PS) == "[△]"
+		and InputManager.get_action_joypad_binding_label("special_move", InputManager.DEVICE_STEAM_DECK) == "[L2]"
+		and InputManager.get_action_joypad_binding_label("special_move", InputManager.DEVICE_XBOX) == "[LT]"
+		and InputManager.glyph("LIGHT") == "[Y]"
+	)
+	var saved_cb: Dictionary = InputManager.custom_bindings.duplicate(true)
+	InputManager.reset_bindings_to_default()
+	var reset_joy_ok: bool = (
+		InputManager.custom_bindings.is_empty()
+		and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_STEAM_DECK) != "[Y]"
+	)
+	InputManager.apply_custom_bindings(saved_cb)
+	var reapply_ok: bool = (
+		InputManager.get_action_pc_binding_label("attack_light").contains("P")
+		and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_STEAM_DECK) == "[Y]"
+		and InputManager.get_action_joypad_binding_label("special_move", InputManager.DEVICE_STEAM_DECK) == "[L2]"
+	)
+	InputManager.reset_bindings_to_default()
+	_check(
+		pc_bind_ok and joy_btn_ok and joy_axis_ok and sd_labels_ok and reset_joy_ok and reapply_ok,
+		"Focus/Input: Joypad button/trigger remap, persist, format, PC coexistence & reset OK"
+	)
+
+	# 3. TopSecretBunkerFile: first-frame focus, 7 active vs 9 CLASSIFIED FOCUS_NONE, neighbors & non-zero last_joy_id rotation
+	var bf_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
+	if bf_ps != null:
+		var bf: TopSecretBunkerFile = bf_ps.instantiate() as TopSecretBunkerFile
+		add_child(bf)
+		var vp: Viewport = get_viewport()
+		var first_owner: Control = vp.gui_get_focus_owner()
+		var bf_first_focus_ok: bool = (
+			first_owner != null
+			and is_instance_valid(first_owner)
+			and str(first_owner.name) == "SlotBtn_01_nastysean"
+		)
+		var active_focusable_cnt: int = 0
+		var classified_excluded_cnt: int = 0
+		for slot_d: Dictionary in TopSecretBunkerFile.ROSTER_SLOTS:
+			var sid: String = str(slot_d.get("id", ""))
+			var sbtn: Button = bf._slot_buttons.get(sid, null) as Button
+			if sbtn == null:
+				continue
+			if bool(slot_d.get("classified", false)):
+				if sbtn.focus_mode == Control.FOCUS_NONE and sbtn.disabled:
+					classified_excluded_cnt += 1
+			else:
+				if sbtn.focus_mode == Control.FOCUS_ALL and not sbtn.disabled:
+					active_focusable_cnt += 1
+		var slot1: Button = bf._slot_buttons.get("nastysean", null) as Button
+		var slot2: Button = bf._slot_buttons.get("sonny_sawjer", null) as Button
+		var tab0: Button = bf._tab_buttons[0] if not bf._tab_buttons.is_empty() else null
+		var bf_neighbors_ok: bool = (
+			slot1 != null and slot2 != null and tab0 != null
+			and not slot1.focus_neighbor_bottom.is_empty()
+			and not slot2.focus_neighbor_right.is_empty()
+			and not tab0.focus_neighbor_right.is_empty()
+			and not tab0.focus_neighbor_left.is_empty()
+		)
+		# Non-zero joypad ID right-stick rotation (ignores device 0 when last_joy_id == 2)
+		InputManager.last_joy_id = 2
+		var yaw_before: float = float(bf.get_preview_state().get("yaw_rad", 0.0))
+		var rx_dev0 := InputEventJoypadMotion.new()
+		rx_dev0.device = 0
+		rx_dev0.axis = JOY_AXIS_RIGHT_X
+		rx_dev0.axis_value = 0.85
+		bf._input(rx_dev0)
+		bf._process(0.25)
+		var yaw_after_dev0: float = float(bf.get_preview_state().get("yaw_rad", yaw_before))
+		var rx_ev := InputEventJoypadMotion.new()
+		rx_ev.device = 2
+		rx_ev.axis = JOY_AXIS_RIGHT_X
+		rx_ev.axis_value = 0.85
+		bf._input(rx_ev)
+		bf._process(0.25)
+		var yaw_after: float = float(bf.get_preview_state().get("yaw_rad", yaw_before))
+		var rx_zero := InputEventJoypadMotion.new()
+		rx_zero.device = 2
+		rx_zero.axis = JOY_AXIS_RIGHT_X
+		rx_zero.axis_value = 0.0
+		bf._input(rx_zero)
+		var bf_rot_ok: bool = (
+			bf._get_active_joy_id() == 2
+			and is_equal_approx(yaw_before, yaw_after_dev0)
+			and not is_equal_approx(yaw_before, yaw_after)
+		)
+		_check(
+			bf_first_focus_ok and active_focusable_cnt == 7 and classified_excluded_cnt == 9 and bf_neighbors_ok and bf_rot_ok,
+			"Focus/Input: TopSecretBunkerFile first-frame focus, 7 active/9 CLASSIFIED excluded, neighbors & non-zero joypad rotation OK"
+		)
+		remove_child(bf)
+		bf.free()
+
+	# 4. GameHud: first-frame focus & neighbors on show_pause() and show_karma_choice()
+	var hud_f := GameHud.new()
+	add_child(hud_f)
+	hud_f.show_pause()
+	var pause_owner: Control = get_viewport().gui_get_focus_owner()
+	var pause_ok: bool = (
+		pause_owner != null
+		and is_instance_valid(pause_owner)
+		and str(pause_owner.name) == "PauseToggle_auto_camera"
+		and not pause_owner.focus_neighbor_bottom.is_empty()
+		and UiFocusManager.get_scope_depth() >= 1
+	)
+	hud_f.close_overlay()
+	hud_f.show_karma_choice()
+	var karma_owner: Control = get_viewport().gui_get_focus_owner()
+	var karma_ok: bool = (
+		karma_owner != null
+		and is_instance_valid(karma_owner)
+		and str(karma_owner.name) == "KarmaChoiceBtn_0"
+		and not karma_owner.focus_neighbor_bottom.is_empty()
+		and not hud_f._overlay_close_btn.visible
+	)
+	remove_child(hud_f)
+	hud_f.free()
+	_check(pause_ok and karma_ok, "Focus/Input: GameHud show_pause() & show_karma_choice() first-frame focus & neighbors OK")
+
+	# 5. IdMeTerminalOverlay: onboarding focuses _tag_input first, non-dismissible when allow_cancel=false, dismissible on ui_cancel otherwise
+	var idme_f := IdMeTerminalOverlay.new()
+	add_child(idme_f)
+	idme_f.open_onboarding(false)
+	var onb_owner: Control = get_viewport().gui_get_focus_owner()
+	var onb_focus_ok: bool = (
+		onb_owner != null
+		and is_instance_valid(onb_owner)
+		and str(onb_owner.name) == "OnboardingTagInput"
+		and not onb_owner.focus_neighbor_right.is_empty()
+		and not onb_owner.focus_neighbor_bottom.is_empty()
+	)
+	var cancel_ev := InputEventAction.new()
+	cancel_ev.action = "ui_cancel"
+	cancel_ev.pressed = true
+	idme_f._input(cancel_ev)
+	var non_dismiss_ok: bool = idme_f.visible and idme_f.current_mode == IdMeTerminalOverlay.Mode.ONBOARDING
+	idme_f.open_onboarding(true)
+	idme_f._input(cancel_ev)
+	var dismiss_onb_ok: bool = idme_f.visible and idme_f.current_mode == IdMeTerminalOverlay.Mode.DOSSIER
+	idme_f._input(cancel_ev)
+	var dismiss_dossier_ok: bool = not idme_f.visible
+	remove_child(idme_f)
+	idme_f.free()
+	_check(
+		onb_focus_ok and non_dismiss_ok and dismiss_onb_ok and dismiss_dossier_ok,
+		"Focus/Input: IdMeTerminalOverlay tag focus, allow_cancel guard & ui_cancel dismiss OK"
+	)
+
+	# 6. TitleScreen: settings rebuild focus preservation, joypad remap, ui_cancel remap cancel & modal close focus restore
+	var ts_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	if ts_ps != null:
+		var ts: Control = ts_ps.instantiate() as Control
+		add_child(ts)
+		var btn_settings: Control = ts.find_child("BtnSettings", true, false) as Control
+		if btn_settings != null:
+			btn_settings.grab_focus()
+		ts.call("_open_settings_modal", "controls")
+		var depth_open: int = UiFocusManager.get_scope_depth()
+		var preset_chk: Control = ts.find_child("ControlsPresetCheck", true, false) as Control
+		if preset_chk != null:
+			preset_chk.grab_focus()
+		ts.call("_refresh_settings_tab", "controls")
+		var after_rebuild_owner: Control = get_viewport().gui_get_focus_owner()
+		var rebuild_focus_ok: bool = (
+			after_rebuild_owner != null
+			and is_instance_valid(after_rebuild_owner)
+			and str(after_rebuild_owner.name) == "ControlsPresetCheck"
+		)
+		# Joypad button remap in TitleScreen._input (dual-column gamepad scope)
+		ts.set("_awaiting_remap_action", "attack_light")
+		ts.set("_awaiting_remap_scope", InputManager.BINDING_SCOPE_GAMEPAD)
+		var jb_ev := InputEventJoypadButton.new()
+		jb_ev.button_index = JOY_BUTTON_Y
+		jb_ev.pressed = true
+		ts._input(jb_ev)
+		var ts_remap_owner: Control = get_viewport().gui_get_focus_owner()
+		var ts_joy_remap_ok: bool = (
+			str(ts.get("_awaiting_remap_action")).is_empty()
+			and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_STEAM_DECK) == "[Y]"
+			and ts_remap_owner != null
+			and str(ts_remap_owner.name) == "RemapBtn_gamepad_attack_light"
+		)
+		# Cancel remap with ui_cancel
+		ts.set("_awaiting_remap_action", "jump")
+		ts.set("_awaiting_remap_scope", InputManager.BINDING_SCOPE_GAMEPAD)
+		ts._input(cancel_ev)
+		var ts_cancel_remap_owner: Control = get_viewport().gui_get_focus_owner()
+		var ts_cancel_remap_ok: bool = (
+			str(ts.get("_awaiting_remap_action")).is_empty()
+			and bool(ts.get("_modal_layer").visible)
+			and ts_cancel_remap_owner != null
+			and str(ts_cancel_remap_owner.name) == "RemapBtn_gamepad_jump"
+		)
+		# Close modal with ui_cancel and restore focus to BtnSettings
+		ts._unhandled_input(cancel_ev)
+		var restored_owner: Control = get_viewport().gui_get_focus_owner()
+		var ts_close_restore_ok: bool = (
+			not bool(ts.get("_modal_layer").visible)
+			and restored_owner != null
+			and str(restored_owner.name) == "BtnSettings"
+		)
+		remove_child(ts)
+		ts.free()
+		_check(
+			depth_open >= 1 and rebuild_focus_ok and ts_joy_remap_ok and ts_cancel_remap_ok and ts_close_restore_ok,
+			"Focus/Input: TitleScreen rebuild focus preservation, joypad remap, ui_cancel cancel & focus restore OK"
+		)
+
+	# Restore InputManager & GameState cleanly
+	InputManager.reset_bindings_to_default()
+	GameState.set_setting("input_preset", prev_preset)
+	GameState.set_setting("stick_deadzone", prev_dz)
+	GameState.set_setting("custom_bindings", prev_bindings)
+	InputManager.apply_pc_preset(prev_preset)
+	if not prev_bindings.is_empty():
+		InputManager.apply_custom_bindings(prev_bindings)
+	InputManager.last_joy_id = prev_joy_id
+	InputManager.set_device(prev_dev)
+	UiFocusManager.clear_scope_stack()
+
+func _verify_hitstop_and_anim_curves() -> void:
+	# 1. TournamentMatch hitstop routing via TimeScaleManager + priority arbitration
+	var prev_pending_hs: Dictionary = GameState.pending_match.duplicate(true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+	}
+	var hs_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn") as PackedScene
+	var hs_ok: bool = false
+	var hs_prio_ok: bool = false
+	var hs_recoil_ok: bool = false
+	if hs_ps != null:
+		var hs_match: Node = hs_ps.instantiate()
+		get_tree().root.add_child(hs_match)
+		await get_tree().process_frame
+		TimeScaleManager.clear_all()
+		var p1: FighterActor = hs_match.get("_player_fighter") as FighterActor
+		var p2: FighterActor = hs_match.get("_enemy_fighter") as FighterActor
+		if p1 != null and p2 != null:
+			hs_match.call("_on_attack_landed", p1, p2, 80.0, {"dmg": 80.0}, false, false, "")
+			var scale_atk: float = Engine.time_scale
+			var count_atk: int = TimeScaleManager.get_active_count()
+			TimeScaleManager._process(0.05 * 0.040)
+			var scale_after_atk: float = Engine.time_scale
+
+			hs_match.call("_on_guard_broken", p2)
+			var scale_gb: float = Engine.time_scale
+			TimeScaleManager._process(0.05 * 0.060)
+			var scale_after_gb: float = Engine.time_scale
+
+			hs_match.call("_on_clash_occurred", p1, p2, Vector3.ZERO)
+			var scale_clash: float = Engine.time_scale
+			TimeScaleManager._process(0.05 * 0.040)
+			var scale_after_clash: float = Engine.time_scale
+
+			hs_ok = (
+				is_equal_approx(scale_atk, 0.05)
+				and count_atk >= 1
+				and is_equal_approx(scale_after_atk, 1.0)
+				and is_equal_approx(scale_gb, 0.05)
+				and is_equal_approx(scale_after_gb, 1.0)
+				and is_equal_approx(scale_clash, 0.05)
+				and is_equal_approx(scale_after_clash, 1.0)
+			)
+
+			# Higher priorities (KO slowmo / debug) must not be overridden by hitstop
+			TimeScaleManager.clear_all()
+			TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+			hs_match.call("_on_attack_landed", p1, p2, 160.0, {"dmg": 160.0}, false, false, "")
+			var ko_wins: bool = is_equal_approx(Engine.time_scale, 0.25)
+			TimeScaleManager.set_debug_slowmo(0.35)
+			hs_match.call("_on_guard_broken", p2)
+			var dbg_wins: bool = is_equal_approx(Engine.time_scale, 0.35)
+			TimeScaleManager.clear_all()
+			hs_prio_ok = ko_wins and dbg_wins and is_equal_approx(Engine.time_scale, 1.0)
+
+			# Blocked attack triggers _block_recoil that decays to 0 within block_stun_sec
+			p2.reset_for_round(Vector3(2.0, 0.0, 0.0))
+			p2.receive_damage(120.0, Vector3.ZERO, 6.0, 0.0, true, false, 0.28, 0.16, false)
+			var recoil_start: float = float(p2.get("_block_recoil"))
+			for _step in range(10):
+				p2._physics_process(0.016)
+			var recoil_end: float = float(p2.get("_block_recoil"))
+			hs_recoil_ok = recoil_start >= 0.65 and is_equal_approx(recoil_end, 0.0)
+		TimeScaleManager.clear_all()
+		hs_match.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	GameState.pending_match = prev_pending_hs
+	_check(hs_ok, "Hitstop: _on_attack_landed/_on_guard_broken/_on_clash_occurred slow Engine.time_scale to 0.05 via TimeScaleManager and expire cleanly")
+	_check(hs_prio_ok, "Hitstop: PRIORITY_KO_SLOWMO and PRIORITY_DEBUG override PRIORITY_HITSTOP and restore 1.0 cleanly")
+	_check(hs_recoil_ok, "Block recoil: FighterActor.receive_damage sets _block_recoil and decays to 0.0 within block_stun_sec")
+
+	# 2. Parameterized CharacterModelBuilder._attack_phase alignment with MoveData frame counts
+	var def_w: Vector2 = CharacterModelBuilder._attack_phase(0.26)
+	var def_h: Vector2 = CharacterModelBuilder._attack_phase(0.55)
+	var grab_sr: float = 7.0 / 30.0
+	var grab_ae: float = 14.0 / 30.0
+	var grab_snap: Vector2 = CharacterModelBuilder._attack_phase(0.26, grab_sr, grab_ae)
+	var grab_hold: Vector2 = CharacterModelBuilder._attack_phase(0.42, grab_sr, grab_ae)
+	var grab_rec: Vector2 = CharacterModelBuilder._attack_phase(0.55, grab_sr, grab_ae)
+	var light_fd: FighterData = CombatDatabase.get_fighter_data("nastysean")
+	var light_mv: MoveData = light_fd.moves[0] if (light_fd != null and not light_fd.moves.is_empty()) else null
+	var light_ok: bool = false
+	if light_mv != null:
+		var l_sr: float = light_mv.get_startup_duration() / light_mv.get_total_duration()
+		var l_ae: float = light_mv.get_active_end_duration() / light_mv.get_total_duration()
+		var l_wind: Vector2 = CharacterModelBuilder._attack_phase(0.20, l_sr, l_ae)
+		var l_hold: Vector2 = CharacterModelBuilder._attack_phase(0.45, l_sr, l_ae)
+		var l_rec: Vector2 = CharacterModelBuilder._attack_phase(0.55, l_sr, l_ae)
+		light_ok = (l_wind.x > 0.0 and is_equal_approx(l_wind.y, 0.0) and is_equal_approx(l_hold.y, 1.0) and l_rec.y < 1.0)
+	var phase_ok: bool = (
+		def_w.x > 0.0 and is_equal_approx(def_w.y, 0.0)
+		and is_equal_approx(def_h.y, 1.0)
+		and grab_snap.y > 0.0
+		and is_equal_approx(grab_hold.y, 1.0)
+		and grab_rec.y < 1.0
+		and light_ok
+	)
+	_check(phase_ok, "Anim curves: CharacterModelBuilder._attack_phase aligns wind-up/hold/recovery to MoveData ratios (grab_mv & nastysean)")
+
+	# 3. Block recoil & hit intensity/airborne pose scaling with anatomical clamps preserved
+	var prig: Node3D = CharacterModelBuilder.build_character("bat_samurai")
+	var pj: Dictionary = prig.get_meta("joints")
+	var p_body: Node3D = pj.get("body") as Node3D
+	var p_la: Node3D = pj.get("l_arm") as Node3D
+	var p_lfa: Node3D = pj.get("l_fa") as Node3D
+	var p_rfa: Node3D = pj.get("r_fa") as Node3D
+	var p_ls: Node3D = pj.get("l_shin") as Node3D
+	var p_rs: Node3D = pj.get("r_shin") as Node3D
+	var p_cape: Node3D = pj.get("cape") as Node3D
+
+	CharacterModelBuilder.animate_rig(prig, "block", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0)
+	var blk_body_0: float = p_body.rotation.x
+	var blk_la_0: float = p_la.rotation.x
+	CharacterModelBuilder.animate_rig(prig, "block", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 1.0)
+	var blk_body_1: float = p_body.rotation.x
+	var blk_la_1: float = p_la.rotation.x
+	var blk_clamps_ok: bool = (
+		p_lfa.rotation.x >= -0.001 and p_rfa.rotation.x >= -0.001
+		and p_ls.rotation.x <= 0.001 and p_rs.rotation.x <= 0.001
+		and (p_cape == null or p_cape.rotation.x <= 0.001)
+	)
+	var blk_pose_ok: bool = (blk_body_1 > blk_body_0 + 0.15) and (blk_la_1 < blk_la_0 - 0.15) and blk_clamps_ok
+
+	CharacterModelBuilder.animate_rig(prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 0.85, false)
+	var hit_light_bx: float = p_body.rotation.x
+	var hit_light_az: float = absf(p_la.rotation.z)
+	CharacterModelBuilder.animate_rig(prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 1.45, false)
+	var hit_heavy_bx: float = p_body.rotation.x
+	var hit_heavy_az: float = absf(p_la.rotation.z)
+	CharacterModelBuilder.animate_rig(prig, "hit", 0.0, "boxer", 0.5, 0.0, -1.0, 1.0, 1.0, false, 0.28, 0.62, 0.0, 1.25, true)
+	var hit_air_bx: float = p_body.rotation.x
+	var hit_air_az: float = absf(p_la.rotation.z)
+	var hit_clamps_ok: bool = (
+		p_lfa.rotation.x >= -0.001 and p_rfa.rotation.x >= -0.001
+		and p_ls.rotation.x <= 0.001 and p_rs.rotation.x <= 0.001
+		and (p_cape == null or p_cape.rotation.x <= 0.001)
+	)
+	var hit_pose_ok: bool = (
+		hit_heavy_bx > hit_light_bx + 0.12
+		and hit_air_bx > hit_light_bx + 0.25
+		and hit_heavy_az > hit_light_az + 0.10
+		and hit_air_az > hit_light_az + 0.25
+		and hit_clamps_ok
+	)
+	prig.free()
+	_check(blk_pose_ok, "Block recoil: 'block' pose kicks torso/arms back with anatomical clamps preserved")
+	_check(hit_pose_ok, "Hit reaction: heavy and airborne hits exaggerate torso lean and arm flare vs light grounded hits")
 
 func _verify_unified_orm_pbr_rigs() -> void:
 	var pbr_shader: Shader = load("res://shaders/stylized_pbr.gdshader") as Shader

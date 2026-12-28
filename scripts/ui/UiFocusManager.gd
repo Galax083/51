@@ -1,13 +1,72 @@
 class_name UiFocusManager
 extends RefCounted
 
-## Shared keyboard/gamepad modal focus lifecycle helper (WCAG 2.2 AA).
-## Captures prior focus, isolates background sibling controls, traps sequential
-## and directional navigation inside the active overlay, supports keyboard
+## Shared keyboard/gamepad modal focus coordinator (WCAG 2.2 AA).
+## Maintains a shared modal focus stack across front-end screens, captures prior
+## focus, isolates background sibling controls, wires spatial focus_neighbor_*
+## links, preserves focus keys across dynamic modal rebuilds, supports keyboard
 ## scrolling on read-only ScrollContainer panels, and restores prior focus on close.
 
 const SCROLL_STEP_LINE: int = 48
 const SCROLL_STEP_PAGE: int = 180
+
+static var _scope_stack: Array[UiFocusScope] = []
+
+
+static func _prune_scope_stack() -> void:
+	var idx: int = _scope_stack.size() - 1
+	while idx >= 0:
+		var scope: UiFocusScope = _scope_stack[idx]
+		if scope == null or not scope.is_open() or scope.root == null or not is_instance_valid(scope.root):
+			_scope_stack.remove_at(idx)
+		idx -= 1
+
+
+static func push_scope(scope: UiFocusScope) -> void:
+	if scope == null:
+		return
+	_prune_scope_stack()
+	var existing_idx: int = _scope_stack.find(scope)
+	if existing_idx >= 0:
+		_scope_stack.remove_at(existing_idx)
+	_scope_stack.append(scope)
+
+
+static func pop_scope(scope: UiFocusScope) -> void:
+	if scope == null:
+		return
+	var existing_idx: int = _scope_stack.find(scope)
+	if existing_idx >= 0:
+		_scope_stack.remove_at(existing_idx)
+	_prune_scope_stack()
+
+
+static func get_active_scope() -> UiFocusScope:
+	_prune_scope_stack()
+	if _scope_stack.is_empty():
+		return null
+	return _scope_stack[_scope_stack.size() - 1]
+
+
+static func get_scope_depth() -> int:
+	_prune_scope_stack()
+	return _scope_stack.size()
+
+
+static func get_scope_stack() -> Array[UiFocusScope]:
+	_prune_scope_stack()
+	return _scope_stack.duplicate()
+
+
+static func is_scope_active(scope: UiFocusScope) -> bool:
+	if scope == null or not scope.is_open():
+		return false
+	var top: UiFocusScope = get_active_scope()
+	return top == null or top == scope
+
+
+static func clear_scope_stack() -> void:
+	_scope_stack.clear()
 
 
 static func is_control_focusable(ctrl: Control) -> bool:
@@ -22,6 +81,155 @@ static func is_control_focusable(ctrl: Control) -> bool:
 	if ctrl is LineEdit and not (ctrl as LineEdit).editable:
 		return false
 	return true
+
+
+static func _is_wireable_control(ctrl: Control) -> bool:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return false
+	if not ctrl.visible:
+		return false
+	if ctrl.focus_mode == Control.FOCUS_NONE:
+		return false
+	if ctrl is BaseButton and (ctrl as BaseButton).disabled:
+		return false
+	if ctrl is LineEdit and not (ctrl as LineEdit).editable:
+		return false
+	return true
+
+
+static func _filter_wireable(controls: Array) -> Array[Control]:
+	var out: Array[Control] = []
+	for item: Variant in controls:
+		if item is Control:
+			var ctrl: Control = item as Control
+			if _is_wireable_control(ctrl):
+				out.append(ctrl)
+	return out
+
+
+static func set_neighbor(ctrl: Control, side: Side, target: Control) -> void:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
+	var path: NodePath = NodePath("")
+	if target != null and is_instance_valid(target) and target != ctrl:
+		path = ctrl.get_path_to(target)
+	match side:
+		SIDE_LEFT:
+			ctrl.focus_neighbor_left = path
+		SIDE_RIGHT:
+			ctrl.focus_neighbor_right = path
+		SIDE_TOP:
+			ctrl.focus_neighbor_top = path
+		SIDE_BOTTOM:
+			ctrl.focus_neighbor_bottom = path
+
+
+static func wire_horizontal_chain(controls: Array, wrap: bool = false) -> void:
+	var valid: Array[Control] = _filter_wireable(controls)
+	var count: int = valid.size()
+	if count <= 1:
+		return
+	for i: int in range(count):
+		var ctrl: Control = valid[i]
+		if i > 0:
+			set_neighbor(ctrl, SIDE_LEFT, valid[i - 1])
+		elif wrap:
+			set_neighbor(ctrl, SIDE_LEFT, valid[count - 1])
+		if i < count - 1:
+			set_neighbor(ctrl, SIDE_RIGHT, valid[i + 1])
+		elif wrap:
+			set_neighbor(ctrl, SIDE_RIGHT, valid[0])
+
+
+static func wire_vertical_chain(controls: Array, wrap: bool = false) -> void:
+	var valid: Array[Control] = _filter_wireable(controls)
+	var count: int = valid.size()
+	if count <= 1:
+		return
+	for i: int in range(count):
+		var ctrl: Control = valid[i]
+		if i > 0:
+			set_neighbor(ctrl, SIDE_TOP, valid[i - 1])
+		elif wrap:
+			set_neighbor(ctrl, SIDE_TOP, valid[count - 1])
+		if i < count - 1:
+			set_neighbor(ctrl, SIDE_BOTTOM, valid[i + 1])
+		elif wrap:
+			set_neighbor(ctrl, SIDE_BOTTOM, valid[0])
+
+
+static func wire_grid_neighbors(
+	controls: Array,
+	columns: int,
+	wrap_horizontal: bool = false,
+	wrap_vertical: bool = false
+) -> void:
+	var valid: Array[Control] = _filter_wireable(controls)
+	var count: int = valid.size()
+	var cols: int = maxi(1, columns)
+	if count <= 1:
+		return
+	var rows: int = int(ceilf(float(count) / float(cols)))
+	for i: int in range(count):
+		var ctrl: Control = valid[i]
+		var r: int = i / cols
+		var c: int = i % cols
+		var row_start: int = r * cols
+		var row_end: int = mini(row_start + cols - 1, count - 1)
+
+		if c > 0:
+			set_neighbor(ctrl, SIDE_LEFT, valid[i - 1])
+		elif wrap_horizontal and row_end > row_start:
+			set_neighbor(ctrl, SIDE_LEFT, valid[row_end])
+
+		if i < row_end:
+			set_neighbor(ctrl, SIDE_RIGHT, valid[i + 1])
+		elif wrap_horizontal and row_end > row_start:
+			set_neighbor(ctrl, SIDE_RIGHT, valid[row_start])
+
+		if r > 0:
+			var up_idx: int = (r - 1) * cols + c
+			if up_idx < count:
+				set_neighbor(ctrl, SIDE_TOP, valid[up_idx])
+		elif wrap_vertical and rows > 1:
+			var bottom_idx: int = mini((rows - 1) * cols + c, count - 1)
+			if bottom_idx != i:
+				set_neighbor(ctrl, SIDE_TOP, valid[bottom_idx])
+
+		if r < rows - 1:
+			var down_idx: int = mini((r + 1) * cols + c, count - 1)
+			if down_idx != i:
+				set_neighbor(ctrl, SIDE_BOTTOM, valid[down_idx])
+		elif wrap_vertical and rows > 1:
+			var top_idx: int = mini(c, count - 1)
+			if top_idx != i:
+				set_neighbor(ctrl, SIDE_BOTTOM, valid[top_idx])
+
+
+static func link_vertical(top_controls: Array, bottom_controls: Array) -> void:
+	var top_valid: Array[Control] = _filter_wireable(top_controls)
+	var bot_valid: Array[Control] = _filter_wireable(bottom_controls)
+	if top_valid.is_empty() or bot_valid.is_empty():
+		return
+	for i: int in range(top_valid.size()):
+		var target_idx: int = mini(i, bot_valid.size() - 1)
+		set_neighbor(top_valid[i], SIDE_BOTTOM, bot_valid[target_idx])
+	for j: int in range(bot_valid.size()):
+		var target_idx: int = mini(j, top_valid.size() - 1)
+		set_neighbor(bot_valid[j], SIDE_TOP, top_valid[target_idx])
+
+
+static func link_horizontal(left_controls: Array, right_controls: Array) -> void:
+	var left_valid: Array[Control] = _filter_wireable(left_controls)
+	var right_valid: Array[Control] = _filter_wireable(right_controls)
+	if left_valid.is_empty() or right_valid.is_empty():
+		return
+	for i: int in range(left_valid.size()):
+		var target_idx: int = mini(i, right_valid.size() - 1)
+		set_neighbor(left_valid[i], SIDE_RIGHT, right_valid[target_idx])
+	for j: int in range(right_valid.size()):
+		var target_idx: int = mini(j, left_valid.size() - 1)
+		set_neighbor(right_valid[j], SIDE_LEFT, left_valid[target_idx])
 
 
 static func safe_grab_focus(ctrl: Control) -> bool:
@@ -98,6 +306,7 @@ class UiFocusScope extends RefCounted:
 	var _search_root: Control = null
 	var _scroll_container: ScrollContainer = null
 	var _isolated_controls: Array[Dictionary] = []
+	var _last_focused_key: String = ""
 	var _is_open: bool = false
 
 	func is_open() -> bool:
@@ -105,6 +314,49 @@ class UiFocusScope extends RefCounted:
 
 	func set_scroll_container(scroll: ScrollContainer) -> void:
 		_scroll_container = scroll
+
+	func get_last_focused_key() -> String:
+		return _last_focused_key
+
+	func set_last_focused_key(key: String) -> void:
+		_last_focused_key = key
+
+	func capture_focus_key(within_node: Node = null) -> String:
+		if root == null or not is_instance_valid(root):
+			return _last_focused_key
+		var vp: Viewport = root.get_viewport()
+		if vp == null:
+			return _last_focused_key
+		var owner: Control = vp.gui_get_focus_owner()
+		if owner != null and is_instance_valid(owner):
+			var scope_node: Node = within_node if (within_node != null and is_instance_valid(within_node)) else root
+			if owner == scope_node or scope_node.is_ancestor_of(owner):
+				if not str(owner.name).is_empty():
+					_last_focused_key = str(owner.name)
+					return _last_focused_key
+		return _last_focused_key
+
+	func restore_focus_by_key(search_root: Node, preferred_key: String = "", fallback: Control = null) -> bool:
+		var key: String = preferred_key if not preferred_key.is_empty() else _last_focused_key
+		var target_ctrl: Control = null
+		if not key.is_empty() and search_root != null and is_instance_valid(search_root):
+			target_ctrl = UiFocusManager.find_control_by_name(search_root, key)
+			if target_ctrl == null and root != null and is_instance_valid(root):
+				target_ctrl = UiFocusManager.find_control_by_name(root, key)
+		if target_ctrl != null and UiFocusManager.safe_grab_focus(target_ctrl):
+			_last_focused_key = str(target_ctrl.name)
+			return true
+		if fallback != null and UiFocusManager.safe_grab_focus(fallback):
+			_last_focused_key = str(fallback.name)
+			return true
+		var first_ctrl: Control = UiFocusManager.find_first_focusable(search_root if (search_root != null and is_instance_valid(search_root)) else root)
+		if first_ctrl != null and UiFocusManager.safe_grab_focus(first_ctrl):
+			_last_focused_key = str(first_ctrl.name)
+			return true
+		if _fallback_focus != null and UiFocusManager.safe_grab_focus(_fallback_focus):
+			_last_focused_key = str(_fallback_focus.name)
+			return true
+		return false
 
 	func open(
 		modal_root: Control,
@@ -131,13 +383,19 @@ class UiFocusScope extends RefCounted:
 					_previous_focus = current_owner
 			_isolate_background(modal_root, background_roots)
 			_is_open = true
+			UiFocusManager.push_scope(self)
+		else:
+			UiFocusManager.push_scope(self)
 
-		Callable(self, "_apply_initial_focus").call_deferred(initial_focus)
+		if not _apply_initial_focus(initial_focus):
+			Callable(self, "_apply_initial_focus").call_deferred(initial_focus)
 
 	func close(restore_focus: bool = true) -> void:
 		if not _is_open:
+			UiFocusManager.pop_scope(self)
 			return
 		_is_open = false
+		UiFocusManager.pop_scope(self)
 		_restore_isolated_controls()
 
 		var prev: Control = _previous_focus
@@ -145,29 +403,40 @@ class UiFocusScope extends RefCounted:
 		_fallback_focus = null
 		_search_root = null
 		_scroll_container = null
+		_last_focused_key = ""
 
-		if restore_focus and prev != null and is_instance_valid(prev):
-			if UiFocusManager.is_control_focusable(prev):
-				prev.grab_focus()
-			else:
+		if restore_focus:
+			if prev != null and is_instance_valid(prev):
+				if UiFocusManager.is_control_focusable(prev):
+					prev.grab_focus()
+					return
 				UiFocusManager.grab_focus_deferred(prev)
+				return
+			var next_scope: UiFocusScope = UiFocusManager.get_active_scope()
+			if next_scope != null and next_scope.root != null and is_instance_valid(next_scope.root):
+				next_scope.restore_focus_by_key(next_scope._search_root, next_scope.get_last_focused_key(), next_scope._fallback_focus)
 
-	func _apply_initial_focus(initial_focus: Control) -> void:
+	func _apply_initial_focus(initial_focus: Control) -> bool:
 		if not _is_open or root == null or not is_instance_valid(root):
-			return
+			return false
 		if not root.is_inside_tree() or not root.is_visible_in_tree():
-			return
+			return false
 		if initial_focus != null and UiFocusManager.safe_grab_focus(initial_focus):
-			return
+			_last_focused_key = str(initial_focus.name)
+			return true
 		var target_root: Node = _search_root if (_search_root != null and is_instance_valid(_search_root)) else root
 		var first_ctrl: Control = UiFocusManager.find_first_focusable(target_root)
 		if first_ctrl != null and UiFocusManager.safe_grab_focus(first_ctrl):
-			return
+			_last_focused_key = str(first_ctrl.name)
+			return true
 		if _fallback_focus != null and UiFocusManager.safe_grab_focus(_fallback_focus):
-			return
+			_last_focused_key = str(_fallback_focus.name)
+			return true
 		var any_ctrl: Control = UiFocusManager.find_first_focusable(root)
-		if any_ctrl != null:
-			UiFocusManager.safe_grab_focus(any_ctrl)
+		if any_ctrl != null and UiFocusManager.safe_grab_focus(any_ctrl):
+			_last_focused_key = str(any_ctrl.name)
+			return true
+		return false
 
 	func _isolate_background(modal_root: Control, background_roots: Array[Node]) -> void:
 		_isolated_controls.clear()
@@ -237,6 +506,8 @@ class UiFocusScope extends RefCounted:
 	func handle_input(event: InputEvent, scroll_container: ScrollContainer = null) -> bool:
 		if not _is_open or root == null or not is_instance_valid(root):
 			return false
+		if not UiFocusManager.is_scope_active(self):
+			return false
 		if not root.is_inside_tree() or not root.is_visible_in_tree():
 			return false
 		var vp: Viewport = root.get_viewport()
@@ -246,6 +517,8 @@ class UiFocusScope extends RefCounted:
 		var active_scroll: ScrollContainer = scroll_container if (scroll_container != null and is_instance_valid(scroll_container)) else _scroll_container
 		var owner: Control = vp.gui_get_focus_owner()
 		var owner_in_scope: bool = _is_inside_scope(owner)
+		if owner_in_scope and owner != null and not str(owner.name).is_empty():
+			_last_focused_key = str(owner.name)
 
 		# Page Up / Page Down keyboard scrolling on active ScrollContainer
 		if active_scroll != null and is_instance_valid(active_scroll) and active_scroll.is_visible_in_tree():
@@ -278,18 +551,21 @@ class UiFocusScope extends RefCounted:
 					_try_scroll(active_scroll, UiFocusManager.SCROLL_STEP_LINE)
 					if not owner_in_scope and not focusables.is_empty():
 						focusables[0].grab_focus()
+						_last_focused_key = str(focusables[0].name)
 					vp.set_input_as_handled()
 					return true
 				if is_up:
 					_try_scroll(active_scroll, -UiFocusManager.SCROLL_STEP_LINE)
 					if not owner_in_scope and not focusables.is_empty():
 						focusables[0].grab_focus()
+						_last_focused_key = str(focusables[0].name)
 					vp.set_input_as_handled()
 					return true
 
 		if focusables.is_empty():
 			if _fallback_focus != null and UiFocusManager.is_control_focusable(_fallback_focus):
 				_fallback_focus.grab_focus()
+				_last_focused_key = str(_fallback_focus.name)
 			vp.set_input_as_handled()
 			return true
 
@@ -297,6 +573,7 @@ class UiFocusScope extends RefCounted:
 		if not owner_in_scope:
 			var target_ctrl: Control = focusables[focusables.size() - 1] if (is_prev or is_up or is_left) else focusables[0]
 			target_ctrl.grab_focus()
+			_last_focused_key = str(target_ctrl.name)
 			vp.set_input_as_handled()
 			return true
 
@@ -307,6 +584,7 @@ class UiFocusScope extends RefCounted:
 			var next_native: Control = owner.find_next_valid_focus()
 			if idx == focusables.size() - 1 or next_native == null or not _is_inside_scope(next_native):
 				focusables[0].grab_focus()
+				_last_focused_key = str(focusables[0].name)
 				vp.set_input_as_handled()
 				return true
 			return false
@@ -315,6 +593,7 @@ class UiFocusScope extends RefCounted:
 			var prev_native: Control = owner.find_prev_valid_focus()
 			if idx == 0 or prev_native == null or not _is_inside_scope(prev_native):
 				focusables[focusables.size() - 1].grab_focus()
+				_last_focused_key = str(focusables[focusables.size() - 1].name)
 				vp.set_input_as_handled()
 				return true
 			return false
@@ -336,6 +615,7 @@ class UiFocusScope extends RefCounted:
 
 		var neighbor: Control = owner.find_valid_focus_neighbor(side)
 		if neighbor != null and _is_inside_scope(neighbor):
+			_last_focused_key = str(neighbor.name)
 			return false
 
 		# If pressing up/down at the edge of a scrollable read-only tab, scroll before wrapping
@@ -350,5 +630,6 @@ class UiFocusScope extends RefCounted:
 		if idx >= 0:
 			next_idx = (idx + 1) % count if (is_down or is_right) else (idx - 1 + count) % count
 		focusables[next_idx].grab_focus()
+		_last_focused_key = str(focusables[next_idx].name)
 		vp.set_input_as_handled()
 		return true
