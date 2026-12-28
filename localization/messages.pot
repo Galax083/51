@@ -1,0 +1,3010 @@
+# The Slaughter~out!? — Gettext Translation Template
+# Copyright (C) Galax083 / Slaughterhouse
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: The Slaughter~out!? Alpha 0.6\n"
+"POT-Creation-Date: 2026-12-27 19:45+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Godot 4 TranslationServer\n"
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_ARENA_FEATURE_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_DOSSIER_FOUND"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_DOSSIER_LOCKED_HINT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_DOSSIER_MISSING"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_JUKEBOX_PLAY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_JUKEBOX_STOP"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_MODAL_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_TAB_ARENAS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_TAB_DOSSIERS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_TAB_JUKEBOX"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "ALBUM_TAB_TROPHIES"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Affondo Esplosivo Ns"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "BUNKER_FILES_BIO_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "BUNKER_FILES_INTRO"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "BUNKER_FILES_MODAL_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "BUNKER_FILES_OPEN_CARD_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_CANCEL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_CLOSE_ESC"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "COMMON_ERROR"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "COMMON_NA"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_NO"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_SAVE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_UNASSIGNED"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "COMMON_YES"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Caduta del Martello"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_MONASTERO_SHADOWSLUG_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_MONASTERO_SHADOWSLUG_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_MONASTERO_SHADOWSLUG_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_MONASTERO_SHADOWSLUG_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_CIMITERO_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_CIMITERO_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_CIMITERO_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_CIMITERO_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_MADONNINA_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_MADONNINA_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_MADONNINA_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_MADONNINA_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_PIAZZA_CENTRALE_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_PIAZZA_CENTRALE_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_PIAZZA_CENTRALE_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_NY_PIAZZA_CENTRALE_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_OWL_CAVE_ARENA_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_OWL_CAVE_ARENA_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_OWL_CAVE_ARENA_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_OWL_CAVE_ARENA_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_PARCHEGGIO_SLUG_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_PARCHEGGIO_SLUG_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_PARCHEGGIO_SLUG_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_PARCHEGGIO_SLUG_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SALA_ATTESA_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SALA_ATTESA_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SALA_ATTESA_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SALA_ATTESA_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SILENCE_FOREST_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SILENCE_FOREST_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SILENCE_FOREST_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SILENCE_FOREST_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SPARKWOOD_ESTERNA_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SPARKWOOD_ESTERNA_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SPARKWOOD_ESTERNA_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_SPARKWOOD_ESTERNA_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_WAITING_ROOM_LORE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_WAITING_ROOM_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_WAITING_ROOM_STAGE_FEATURE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_ARENA_WAITING_ROOM_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_ABILITY_HINT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_ABILITY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_ARCHETYPE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_BIO"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV1_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV1_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV2_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV2_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV3_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV3_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV4_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_MV4_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_SIGNATURE_MOVE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_ALEDEZ_STYLE5"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_ABILITY_HINT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_ABILITY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_ARCHETYPE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_BIO"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV1_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV1_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV2_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV2_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV3_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV3_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV4_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_MV4_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_SIGNATURE_MOVE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_DAZZ_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_ABILITY_HINT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_ABILITY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_ARCHETYPE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_BIO"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV1_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV1_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV2_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV2_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV3_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV3_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV4_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_MV4_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_SIGNATURE_MOVE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_MANUELITO_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_ABILITY_HINT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_ABILITY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_ARCHETYPE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_BIO"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV1_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV1_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV2_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV2_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV3_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_MV3_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_SIGNATURE_MOVE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE5"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE6"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE7"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_NASTYSEAN_STYLE8"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_ABILITY_HINT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_ABILITY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_ARCHETYPE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_ABILITY_HINT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_ABILITY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_ARCHETYPE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_BIO"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV1_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV1_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV2_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV2_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV3_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_MV3_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_SIGNATURE_MOVE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_AWAKENED_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_BIO"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV1_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV1_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV2_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV2_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV3_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV3_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV4_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_MV4_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_SIGNATURE_MOVE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SANSQLV_STYLE5"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_ABILITY_HINT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_ABILITY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_ARCHETYPE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_BIO"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_MV1_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_MV1_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_MV2_NOTE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_MV2_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_SIGNATURE_MOVE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE5"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CHAR_SONNY_SAWJER_STYLE6"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_CRATE_CLEARED_LINE_L1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_BODY1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_BODY2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_BODY3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_SECTOR"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_SUMMARY"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_MOKUJIN_X_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_BODY1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_BODY2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_BODY3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_SECTOR"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_SUMMARY"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_PROJECT_SHADOW_SLUG_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_BODY1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_BODY2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_BODY3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_SECTOR"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_SUMMARY"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SHADOWSLUG_OWL_CAVE_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_BODY1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_BODY2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_BODY3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_SECTOR"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_SUMMARY"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLAUGHTERHOUSE_RESEARCH_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_BODY1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_BODY2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_BODY3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_BODY4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_SECTOR"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_SUMMARY"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_DOSSIER_SLUG_BUNKER_PROTOCOL_TITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_DEMON_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_KATANA_GRIP_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_ALEDEZ_SHADOW_GRIP_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_MANUELITO_DEMON_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_NASTY_KATANA_GRIP_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_AWAKENED_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_STYLE5"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_KATANA_GRIP_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_STYLE5"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SANSQLV_SHADOW_GRIP_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_STYLE3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_FINAL_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_STYLE1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_STYLE2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_FORM_SONNY_RISVEGLIO_TAG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_BAT_SAMURAI_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_BAT_SAMURAI_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_BAT_SAMURAI_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_DOG_BRAWLER_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_DOG_BRAWLER_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_DOG_BRAWLER_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_SCARECROW_FIGHTER_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_SCARECROW_FIGHTER_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_SCARECROW_FIGHTER_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_STREET_WHITE_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_STREET_WHITE_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_STREET_WHITE_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_VECCHIO_MIHAY_DESCRIPTION"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_VECCHIO_MIHAY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_GUEST_VECCHIO_MIHAY_ROLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_INTRO_DIALOGUE_L1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_INTRO_DIALOGUE_L2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_INTRO_DIALOGUE_L3"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_INTRO_DIALOGUE_L4"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_NORMAL_LABEL"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_NORMAL_OUTCOME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_NORMAL_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_PURE_LABEL"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_PURE_OUTCOME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_PURE_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_SLAUGHTER_LABEL"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_SLAUGHTER_OUTCOME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_KARMA_SLAUGHTER_SUBTITLE"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_RELAY_COMPLETE_LINE_L1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_SPEAKER_STANZA_CHIUSA"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_SPEAKER_TERMINALE_SLUG"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_STANZA_CHIUSA_WHISPER_L1"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_STANZA_CHIUSA_WHISPER_L2"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_ALL_DOSSIERS_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_ALL_DOSSIERS_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_ALL_RELAYS_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_ALL_RELAYS_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_BEACONS_ONLINE_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_BEACONS_ONLINE_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_CRATE_SMASH_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_CRATE_SMASH_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_FATALITY_MOKUJIN_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_FATALITY_MOKUJIN_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_FIRST_STEP_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_FIRST_STEP_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_PROLOGUE_CLEAR_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_PROLOGUE_CLEAR_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_RED_ROOM_WHISPER_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_RED_ROOM_WHISPER_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_SONNY_UNLEASHED_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_SONNY_UNLEASHED_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_TOURNAMENT_WIN_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_TOURNAMENT_WIN_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_WASTELAND_DRIVER_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_TROPHY_WASTELAND_DRIVER_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_ANELLO_PATTO_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_ANELLO_PATTO_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_ANELLO_PATTO_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_BANDANA_SLUG_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_BANDANA_SLUG_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_BANDANA_SLUG_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CATENA_RUGGINE_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CATENA_RUGGINE_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CATENA_RUGGINE_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CHIAVE_CHIUSA_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CHIAVE_CHIUSA_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_CHIAVE_CHIUSA_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FASCE_MONACO_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FASCE_MONACO_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FASCE_MONACO_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FIBBIA_TESCHIO_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FIBBIA_TESCHIO_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_FIBBIA_TESCHIO_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GIUBBA_KEVLAR_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GIUBBA_KEVLAR_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GIUBBA_KEVLAR_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GOCCIA_DI_MARE_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GOCCIA_DI_MARE_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GOCCIA_DI_MARE_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GUANTI_SALDATORE_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GUANTI_SALDATORE_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_GUANTI_SALDATORE_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_JEFF_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_JEFF_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_JEFF_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MANTELLO_NEBBIA_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MANTELLO_NEBBIA_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MANTELLO_NEBBIA_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MASCHERA_NEON_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MASCHERA_NEON_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_MASCHERA_NEON_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_NASTRO_ROSSO_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_NASTRO_ROSSO_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_NASTRO_ROSSO_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OCCHIALI_CRT_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OCCHIALI_CRT_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OCCHIALI_CRT_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OROLOGIO_FERMO_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OROLOGIO_FERMO_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_OROLOGIO_FERMO_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_PIASTRINA_04_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_PIASTRINA_04_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_PIASTRINA_04_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SCIARPA_INVERNALE_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SCIARPA_INVERNALE_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SCIARPA_INVERNALE_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SPILLA_MADONNINA_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SPILLA_MADONNINA_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_SPILLA_MADONNINA_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_STIVALI_BUNKER_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_STIVALI_BUNKER_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_STIVALI_BUNKER_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TALISMANO_GUFO_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TALISMANO_GUFO_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TALISMANO_GUFO_STAT"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TRILLY_DESC"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TRILLY_NAME"
+msgstr ""
+
+#: scripts/autoload/GameDatabase.gd
+msgid "DB_WARDROBE_TRILLY_STAT"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_ACCESS_DENIED_SEALED"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_CLASSIFIED_DESC"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_CLASSIFIED_TITLE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_COMBO_TRIALS_HEADER"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_DEFAULT_MOVE_FMT"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_DEFAULT_ROLE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_ALT_FORMS"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_ARCHETYPE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_ARCHIVE_UID"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_COMBAT_RESOURCES"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_FIGHTER_NAME"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_ROLE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_SIGNATURE_MOVE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FIELD_TRIALS_STATUS"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_FILES_COUNTER"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_HEADER_TITLE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_NO_ALT_FORMS"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_NO_MOVE_SELECTED"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_NO_NOTES"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_SECTION_NOTES"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_SECTION_STYLES"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_SELECTED_MOVE_FMT"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_SLOT_CLASSIFIED_BADGE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TAB_LORE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TAB_MOVES"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TAB_STATS"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TACTICAL_NOTE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TRIALS_COMPLETED_FMT"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_TRY_COMBO_DRILL"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Distruzione Primaverile"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Furia del Mare"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_BTN_RESUME"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_BTN_RETURN_TITLE"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_BTN_UNLOCK_FMT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_COMBO_CMD_FMT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_COMBO_LOCKED_FMT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_COMBO_POINTS_FMT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_COMBO_UNLOCKED"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_DIALOGUE_NEXT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_DOSSIER_BODY_FMT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_HELP_BODY"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_HELP_TITLE"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+#: scripts/ui/InputPromptManager.gd
+msgid "HUD_INPUT_HINT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_KARMA_INTRO"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_KARMA_TAG"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_KARMA_TITLE"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_MOVELIST_HEADER_FMT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_MOVELIST_TITLE_FMT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_PAUSE_TAG"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_PAUSE_TITLE"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "HUD_QUICK_BAR"
+msgstr ""
+
+#: scripts/ui/InputPromptManager.gd
+msgid "HUD_QUICK_BAR_FALLBACK"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_RANK_KARMA_FMT"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_SPEAKER_TERMINAL"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_TOAST_COMBO_UNLOCKED_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ACCOUNT_EDIT_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ACCOUNT_PROFILES_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_BUNKER_FILES"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_EVIDENCE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_EVIDENCE_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_EXAMINED_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_FBI_DOSSIERS"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_FOUND_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_TRAINING_ARSENAL"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_TRAINING_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_TROPHIES"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ARCHIVE_UNLOCKED_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_EXPORTED_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BRACKET_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BRACKET_WINS_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_ACTIVATE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_APPLY_CHANGES"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CREATE_ACCOUNT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_EXPORT_BACKUP"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_NEW_PROFILE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_RANDOM"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DIAG_PILL_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DOSSIER_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_EXPORT_BACKUP"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_INVALID_TAG"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_SWITCH_PROFILE"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "IDME_ERR_TAG_INVALID_CHARS"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "IDME_ERR_TAG_TOO_LONG"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "IDME_ERR_TAG_TOO_SHORT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_UPDATE_IDENTITY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_ACTIVE_HUB_FIGHTER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_AVATAR_BADGE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_AVATAR_BADGE_SHORT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_HUB_FIGHTER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_INVESTIGATOR_RANK"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_INVESTIGATOR_TAG"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_REGISTERED_UTC"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIELD_SLUG_ACCOUNT_CODE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_IDENTITY_UPDATED"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_LOCAL_MODE_PILL"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ONBOARDING_SUBTITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ONBOARDING_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_SLUG_PREVIEW_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STATUS_ACTIVE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_COMBO_TRIALS"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_COMBO_TRIALS_VALUE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_JANKIE_SUB"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_JANKIE_SUB_VALUE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_MAX_COMBO"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_MAX_COMBO_VALUE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_PRIMARY_FIGHTER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_VERSUS_MATCHES"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_STAT_VERSUS_VALUE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAB_ACCOUNT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAB_ARCHIVE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAB_IDENTITY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAB_TELEMETRY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAG_PLACEHOLDER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAG_VALID_READY"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "IDME_WELCOME_BACK_BANNER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_WINS_FMT"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_ATTACK_HEAVY"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_ATTACK_LIGHT"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_BLOCK"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_DASH"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_GRAB"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_JUMP"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_MOVELIST"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_PAUSE"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SPECIAL"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SUBSTITUTION"
+msgstr ""
+
+#: resources/input/glyphs_kbm.tres
+#: scripts/autoload/InputManager.gd
+#: scripts/data/InputGlyphSet.gd
+#: scripts/ui/InputPromptManager.gd
+msgid "INPUT_DEVICE_KBM"
+msgstr ""
+
+#: resources/input/glyphs_kbm_only.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_KBM_ONLY"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_ALT_L"
+msgstr ""
+
+#: resources/input/glyphs_gamepad.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_BACK"
+msgstr ""
+
+#: resources/input/glyphs_kbm.tres
+#: resources/input/glyphs_kbm_only.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_CAM_HOLD_KBM"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_ENTER"
+msgstr ""
+
+#: resources/input/glyphs_gamepad.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_FWD"
+msgstr ""
+
+#: resources/input/glyphs_gamepad.tres
+#: resources/input/glyphs_kbm.tres
+#: resources/input/glyphs_kbm_only.tres
+#: resources/input/glyphs_ps.tres
+#: resources/input/glyphs_switch.tres
+#: resources/input/glyphs_xbox.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_HOLD"
+msgstr ""
+
+#: resources/input/glyphs_kbm.tres
+#: resources/input/glyphs_kbm_only.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_SHIFT_L"
+msgstr ""
+
+#: resources/input/glyphs_kbm.tres
+#: resources/input/glyphs_kbm_only.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_SPACE"
+msgstr ""
+
+#: resources/input/glyphs_gamepad.tres
+#: resources/input/glyphs_ps.tres
+#: resources/input/glyphs_switch.tres
+#: resources/input/glyphs_xbox.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_STICK_L"
+msgstr ""
+
+#: resources/input/glyphs_gamepad.tres
+#: resources/input/glyphs_ps.tres
+#: resources/input/glyphs_switch.tres
+#: resources/input/glyphs_xbox.tres
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_STICK_R"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "L'Eco di Nastysean"
+msgstr ""
+
+#: scripts/data/StatModifier.gd
+msgid "MOD_ACC_GOCCIA_DI_MARE"
+msgstr ""
+
+#: scripts/data/StatModifier.gd
+msgid "MOD_ACC_JEFF"
+msgstr ""
+
+#: scripts/data/StatModifier.gd
+msgid "MOD_ACC_TRILLY"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+#: scripts/data/StatModifier.gd
+msgid "MOD_NASTYSEAN_STAMINA_MALUS"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M01_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M02_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M03_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M04_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M05_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M06_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M07_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M08_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M09_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M10_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M11_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M12_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M13_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M14_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "MOVE_NASTYSEAN_M15_DESC"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Ombra Dietro le Spalle"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Presa & Ribaltamento Ns"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Pugno del Marinaio"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_1"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_10"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_2"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_3"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_4"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_5"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_6"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_7"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_8"
+msgstr ""
+
+#: scripts/autoload/GameState.gd
+msgid "RANK_LV_9"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_ARCHIVE_PILL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_MODAL_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC1_BODY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC1_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC2_BODY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC2_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC3_BODY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "RESEARCH_SEC3_TITLE"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_CONNECTING"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_DISCONNECTING"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_INIT_STREAMING"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_3D_PCT"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_ARENA"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_RESOURCES"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Raffica Sospesa"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Rampa d'Aria"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Ruggito Kyokushin"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_NOTE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_REDUCE_FLASH"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_SHAKE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_AMBIENCE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_MASTER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_MUSIC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_SFX"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_UI"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_AUTO_CAM_RECOMMENDED"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_BLOOM"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_CONTROLS_DEADZONE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_CONTROLS_KB_ONLY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_CONTROLS_REMAP_HINT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_CONTROLS_VIBRATION"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_GORE"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_KB_ONLY_PRESET"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_LANGUAGE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_MODAL_TITLE"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_OUTLINE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_PRESET_HIGH"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_PRESET_LOW"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_PRESET_MEDIUM"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_PRESET_ULTRA"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_PRESS_KEY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_RESET_DEFAULTS"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_SSAO_SHORT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_TAB_ACCESSIBILITY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_TAB_AUDIO"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_TAB_CONTROLS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_TAB_VIDEO"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_AUTO_CAMERA"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_BLOOM"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_FPS_CAP"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_FPS_UNLIMITED"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_GORE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_OUTLINE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_PRESET"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_RESOLUTION"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_SCALE_3D"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_SSAO"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_UPSCALING"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_VOL_FOG"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_VSYNC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_WINDOW_MODE"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_VOLUMETRIC_FOG"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_WIN_BORDERLESS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_WIN_FULLSCREEN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_WIN_WINDOWED"
+msgstr ""
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_HUB"
+msgstr ""
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_MAIN"
+msgstr ""
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_OVERWORLD"
+msgstr ""
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_PROLOGUE"
+msgstr ""
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_TERMINAL"
+msgstr ""
+
+#: scripts/autoload/SteamManager.gd
+msgid "STEAM_STATUS_TOURNAMENT"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Scatto di Spiga"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Sequenza del Cortile"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Spacca-Guardia Ns"
+msgstr ""
+
+#: resources/fighters/nastysean.tres
+msgid "Spazzata Rasoterra Ns"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_BADGE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_BETA_LOCKED_MODAL_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_BETA_PERIMETER_TAG"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_BADGE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_ME_AGENT_TAG"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_ME_LOCAL_PILL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_ME_STATS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_ID_ME_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOADING_HEADER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOADING_PREPARE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOADING_PROGRESS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOAD_ERR_FAILED"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOAD_ERR_INVALID"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOAD_ERR_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_MINIGAME_DESC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_MINIGAME_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_NEW_WORLD_DESC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_NEW_WORLD_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_ROOM_BODY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_ROOM_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_STORY_DESC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_LOCKED_STORY_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MATCH_ERR_ASYNC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MATCH_ERR_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_ALBUM"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_LOCKED_MINIGAME"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_LOCKED_NEW_WORLD"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_LOCKED_ROOM"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_LOCKED_STORY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_SETTINGS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MENU_TOURNAMENT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_STATUS_PILL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_STEAM_FOOTER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_STEAM_OFFLINE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_STEAM_ONLINE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_SUBTITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_AI_EASY"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_AI_HARD"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_AI_MASTER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_AI_NORMAL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENAS_HEADER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENA_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENA_LABEL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENA_SELECTED"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_ARENA_USE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BASE_FORM"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BEST_OF_3"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BEST_OF_5"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_COMPLETED"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_HEADER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_IN_PROGRESS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_PARTICIPANTS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_START_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_COMBO_ABILITY_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_BEHAVIOR_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_BLOCK"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_COUNTER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_CPU"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_DUMMY_STAND"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_FIGHTING_STYLES"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_GRID_HEADER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_LEGACY_MOVES_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_MODAL_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_OPPONENT_LABEL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_OWL_CAGE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_P2_CPU"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_P2_KBM_VS_PAD"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_P2_PAD_VS_PAD"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_P2_SHARED_KB"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RESOURCES_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_SELECT_P1"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_SELECT_P2"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_START_MATCH_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_START_TRAINING_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_ARENAS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_BRACKET"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_ROSTER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_TRAINING"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_WARDROBE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TRAINING_DESC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TRAINING_DUMMY_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TRAINING_HEADER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TRAINING_SHORT_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_BADGE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_HEADER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "UI_CANCEL"
+msgstr ""
+
+#: scripts/ui/GameHud.gd
+msgid "UI_CLOSE"
+msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "UI_CLOSE_ESC"
+msgstr ""
+

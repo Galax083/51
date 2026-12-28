@@ -15,10 +15,10 @@ const RANDOM_TAG_POOL: Array[String] = [
 	"HAWK-24", "TWIN-08", "GHOST-42", "PINE-19",
 ]
 const DOSSIER_TABS: Array[Dictionary] = [
-	{"id": "identity", "label": "IDENTITÀ AGENTE"},
-	{"id": "telemetry", "label": "TELEMETRIA"},
-	{"id": "archive", "label": "ARCHIVIO"},
-	{"id": "account", "label": "ACCOUNT"},
+	{"id": "identity", "label": "IDME_TAB_IDENTITY"},
+	{"id": "telemetry", "label": "IDME_TAB_TELEMETRY"},
+	{"id": "archive", "label": "IDME_TAB_ARCHIVE"},
+	{"id": "account", "label": "IDME_TAB_ACCOUNT"},
 ]
 const BRACKET_KEYS: Array[int] = [4, 8, 12, 16]
 
@@ -64,6 +64,26 @@ func _ready() -> void:
 	visible = false
 	set_process(false)
 	set_physics_process(false)
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", _on_locale_changed):
+			gs.connect("locale_changed", _on_locale_changed)
+
+
+func _on_locale_changed(_new_locale: String) -> void:
+	if not visible:
+		return
+	if current_mode == Mode.ONBOARDING:
+		var saved_tag: String = _tag_input.text if _tag_input != null else "AGENT-01"
+		_rebuild_onboarding_ui()
+		if _tag_input != null:
+			_tag_input.text = saved_tag
+			_refresh_onboarding_tag_feedback(saved_tag)
+	else:
+		var saved_acc_tag: String = _account_tag_input.text if _account_tag_input != null else ""
+		_rebuild_dossier_ui()
+		if _active_tab == "account" and _account_tag_input != null and not saved_acc_tag.is_empty():
+			_account_tag_input.text = saved_acc_tag
 
 
 func open_onboarding(allow_cancel: bool = false) -> void:
@@ -206,12 +226,14 @@ func _rebuild_onboarding_ui() -> void:
 	var root_vbox: VBoxContainer = _build_shell(Vector2(700, 0))
 
 	var title_lbl := Label.new()
-	title_lbl.text = "SLUG BUNKER // REGISTRAZIONE AGENTE (ID|ME)"
+	title_lbl.text = tr("IDME_ONBOARDING_TITLE")
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.style_outlined_label(title_lbl, 20, UiThemeFactory.COL_ACCENT, 4)
 	root_vbox.add_child(title_lbl)
 
 	var sub_lbl := Label.new()
-	sub_lbl.text = "Configura il tuo Account Slug locale (< 20s con Pad, Tastiera o Mouse)"
+	sub_lbl.text = tr("IDME_ONBOARDING_SUBTITLE")
+	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub_lbl.add_theme_font_size_override("font_size", 13)
 	sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	root_vbox.add_child(sub_lbl)
@@ -220,7 +242,7 @@ func _rebuild_onboarding_ui() -> void:
 
 	# Tag Investigatore
 	var tag_header := Label.new()
-	tag_header.text = "TAG INVESTIGATORE"
+	tag_header.text = tr("IDME_FIELD_INVESTIGATOR_TAG")
 	tag_header.add_theme_font_size_override("font_size", 12)
 	tag_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(tag_header)
@@ -231,7 +253,7 @@ func _rebuild_onboarding_ui() -> void:
 
 	_tag_input = LineEdit.new()
 	_tag_input.name = "OnboardingTagInput"
-	_tag_input.placeholder_text = "ES. AGENT-47"
+	_tag_input.placeholder_text = tr("IDME_TAG_PLACEHOLDER")
 	_tag_input.max_length = 16
 	_tag_input.text = "AGENT-01"
 	_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -240,7 +262,7 @@ func _rebuild_onboarding_ui() -> void:
 	tag_row.add_child(_tag_input)
 
 	var random_btn := Button.new()
-	random_btn.text = "CASUALE"
+	random_btn.text = tr("IDME_BTN_RANDOM")
 	random_btn.pressed.connect(_on_random_tag_pressed)
 	tag_row.add_child(random_btn)
 
@@ -250,7 +272,7 @@ func _rebuild_onboarding_ui() -> void:
 
 	# Badge / Avatar Investigativo
 	var av_header := Label.new()
-	av_header.text = "BADGE / AVATAR INVESTIGATIVO"
+	av_header.text = tr("IDME_FIELD_AVATAR_BADGE")
 	av_header.add_theme_font_size_override("font_size", 12)
 	av_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(av_header)
@@ -261,7 +283,7 @@ func _rebuild_onboarding_ui() -> void:
 
 	# Fighter Preferito in Hub
 	var f_header := Label.new()
-	f_header.text = "FIGHTER PREFERITO IN HUB"
+	f_header.text = tr("IDME_FIELD_HUB_FIGHTER")
 	f_header.add_theme_font_size_override("font_size", 12)
 	f_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(f_header)
@@ -295,13 +317,13 @@ func _rebuild_onboarding_ui() -> void:
 
 	if _allow_cancel:
 		var cancel_btn := Button.new()
-		cancel_btn.text = "ANNULLA"
+		cancel_btn.text = tr("UI_CANCEL")
 		cancel_btn.pressed.connect(_on_onboarding_cancel_pressed)
 		action_row.add_child(cancel_btn)
 
 	_onboarding_confirm_btn = Button.new()
 	_onboarding_confirm_btn.name = "OnboardingConfirmBtn"
-	_onboarding_confirm_btn.text = "CREA ACCOUNT SLUG & ENTRA NEL BUNKER"
+	_onboarding_confirm_btn.text = tr("IDME_BTN_CREATE_ACCOUNT")
 	_onboarding_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_onboarding_confirm_btn.add_theme_stylebox_override(
 		"normal",
@@ -322,14 +344,15 @@ func _rebuild_dossier_ui() -> void:
 	root_vbox.add_child(header_row)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "ID|ME // DOSSIER PERSONALE AGENTE"
+	title_lbl.text = tr("IDME_DOSSIER_TITLE")
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.clip_text = true
 	UiThemeFactory.style_outlined_label(title_lbl, 20, UiThemeFactory.COL_ACCENT, 4)
 	header_row.add_child(title_lbl)
 
 	_close_btn = Button.new()
 	_close_btn.name = "IdMeCloseBtn"
-	_close_btn.text = "CHIUDI [Esc]"
+	_close_btn.text = tr("UI_CLOSE_ESC")
 	_close_btn.pressed.connect(close_terminal)
 	header_row.add_child(_close_btn)
 
@@ -343,8 +366,10 @@ func _rebuild_dossier_ui() -> void:
 		var tab_id: String = str(tab_def.get("id", ""))
 		var tab_btn := Button.new()
 		tab_btn.name = "IdMeTab_" + tab_id
-		tab_btn.text = str(tab_def.get("label", tab_id.to_upper()))
+		tab_btn.text = tr(str(tab_def.get("label", tab_id.to_upper())))
 		tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_btn.clip_text = true
+		tab_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tab_btn.pressed.connect(_on_dossier_tab_pressed.bind(tab_id))
 		tab_bar.add_child(tab_btn)
 		_tab_buttons[tab_id] = tab_btn
@@ -408,7 +433,7 @@ func _build_tab_identity(parent: VBoxContainer) -> void:
 	var rank_str: String = str(GameState.compute_investigator_rank())
 	var reg_utc: String = str(GameState.registered_at_utc)
 	if reg_utc.is_empty():
-		reg_utc = "N/D"
+		reg_utc = tr("COMMON_NA")
 
 	# Card intestazione agente
 	var hero := PanelContainer.new()
@@ -448,14 +473,14 @@ func _build_tab_identity(parent: VBoxContainer) -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	parent.add_child(grid)
 
-	grid.add_child(_make_stat_tile("TAG INVESTIGATORE", str(GameState.agent_tag), UiThemeFactory.COL_ACCENT))
-	grid.add_child(_make_stat_tile("CODICE ACCOUNT SLUG", str(GameState.slug_uid), UiThemeFactory.COL_CYAN))
-	grid.add_child(_make_stat_tile("AVATAR BADGE", "%s  %s" % [av_glyph, av_label], UiThemeFactory.COL_DOSSIER))
-	grid.add_child(_make_stat_tile("RANK INVESTIGATORE", rank_str, UiThemeFactory.COL_WARN))
-	grid.add_child(_make_stat_tile("DATA DI REGISTRAZIONE (UTC)", reg_utc, UiThemeFactory.COL_MUTED))
-	grid.add_child(_make_stat_tile("FIGHTER ATTIVO HUB", "%s (%s)" % [hub_f_name, hub_fid], UiThemeFactory.COL_ACCENT))
+	grid.add_child(_make_stat_tile(tr("IDME_FIELD_INVESTIGATOR_TAG"), str(GameState.agent_tag), UiThemeFactory.COL_ACCENT))
+	grid.add_child(_make_stat_tile(tr("IDME_FIELD_SLUG_ACCOUNT_CODE"), str(GameState.slug_uid), UiThemeFactory.COL_CYAN))
+	grid.add_child(_make_stat_tile(tr("IDME_FIELD_AVATAR_BADGE_SHORT"), "%s  %s" % [av_glyph, av_label], UiThemeFactory.COL_DOSSIER))
+	grid.add_child(_make_stat_tile(tr("IDME_FIELD_INVESTIGATOR_RANK"), rank_str, UiThemeFactory.COL_WARN))
+	grid.add_child(_make_stat_tile(tr("IDME_FIELD_REGISTERED_UTC"), reg_utc, UiThemeFactory.COL_MUTED))
+	grid.add_child(_make_stat_tile(tr("IDME_FIELD_ACTIVE_HUB_FIGHTER"), "%s (%s)" % [hub_f_name, hub_fid], UiThemeFactory.COL_ACCENT))
 
-	parent.add_child(UiThemeFactory.make_status_pill("MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO", UiThemeFactory.COL_CYAN))
+	parent.add_child(UiThemeFactory.make_status_pill(tr("IDME_LOCAL_MODE_PILL"), UiThemeFactory.COL_CYAN))
 
 
 func _build_tab_telemetry(parent: VBoxContainer) -> void:
@@ -463,7 +488,7 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 	var won: int = int(GameState.matches_won)
 	var winrate: float = (float(won) / float(played) * 100.0) if played > 0 else 0.0
 	var primary_fid: String = str(GameState.get_primary_fighter())
-	var primary_name: String = _get_fighter_display_name(primary_fid) if not primary_fid.is_empty() else "N/D"
+	var primary_name: String = _get_fighter_display_name(primary_fid) if not primary_fid.is_empty() else tr("COMMON_NA")
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -472,30 +497,30 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 	parent.add_child(grid)
 
 	grid.add_child(_make_stat_tile(
-		"SCONTRI DIRETTI",
-		"%d VINTI / %d GIOCATI (%.1f%%)" % [won, played, winrate],
+		tr("IDME_STAT_VERSUS_MATCHES"),
+		tr("IDME_STAT_VERSUS_VALUE") % [won, played, winrate],
 		UiThemeFactory.COL_ACCENT
 	))
 	grid.add_child(_make_stat_tile(
-		"FIGHTER PRIMARIO",
+		tr("IDME_STAT_PRIMARY_FIGHTER"),
 		primary_name,
 		UiThemeFactory.COL_CYAN
 	))
 	grid.add_child(_make_stat_tile(
-		"COMBO MASSIMA / DANNO PICCO",
-		"%d HIT  •  %d DMG" % [int(GameState.max_combo), int(GameState.max_combo_damage)],
+		tr("IDME_STAT_MAX_COMBO"),
+		tr("IDME_STAT_MAX_COMBO_VALUE") % [int(GameState.max_combo), int(GameState.max_combo_damage)],
 		UiThemeFactory.COL_WARN
 	))
 	grid.add_child(_make_stat_tile(
-		"JANKIE LINK / SOSTITUZIONI L1",
-		"%d JANKIE LINK  •  %d L1 SWAP" % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
+		tr("IDME_STAT_JANKIE_SUB"),
+		tr("IDME_STAT_JANKIE_SUB_VALUE") % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
 		UiThemeFactory.COL_DANGER
 	))
 
 	var trials_done: int = GameState.get_total_trials_completed_count()
 	parent.add_child(_make_stat_tile(
-		"PROVE COMBO",
-		"%d / 105 COMPLETATE" % trials_done,
+		tr("IDME_STAT_COMBO_TRIALS"),
+		tr("IDME_STAT_COMBO_TRIALS_VALUE") % trials_done,
 		UiThemeFactory.COL_CYAN
 	))
 
@@ -511,7 +536,7 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 	bracket_panel.add_child(b_vbox)
 
 	var b_title := Label.new()
-	b_title.text = "TORNEI VINTI PER BRACKET (TOTALE: %d)" % int(GameState.tournament_wins)
+	b_title.text = tr("IDME_BRACKET_WINS_TITLE") % int(GameState.tournament_wins)
 	b_title.add_theme_font_size_override("font_size", 13)
 	b_title.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	b_vbox.add_child(b_title)
@@ -524,7 +549,7 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 	var wins_dict: Dictionary = GameState.tournament_wins_by_bracket
 	for b_size: int in BRACKET_KEYS:
 		var count: int = int(wins_dict.get(str(b_size), wins_dict.get(b_size, 0)))
-		b_grid.add_child(_make_stat_tile("BRACKET %d" % b_size, "%d VITTORIE" % count, UiThemeFactory.COL_WARN))
+		b_grid.add_child(_make_stat_tile(tr("IDME_BRACKET_FMT") % b_size, tr("IDME_WINS_FMT") % count, UiThemeFactory.COL_WARN))
 
 
 func _build_tab_archive(parent: VBoxContainer) -> void:
@@ -544,23 +569,23 @@ func _build_tab_archive(parent: VBoxContainer) -> void:
 	parent.add_child(grid)
 
 	grid.add_child(_make_progress_tile(
-		"TOP SECRET BUNKER FILE", "%d / 7 ESAMINATI" % bunker_cnt, float(bunker_cnt) / 7.0, UiThemeFactory.COL_CYAN
+		tr("IDME_ARCHIVE_BUNKER_FILES"), tr("IDME_ARCHIVE_EXAMINED_FMT") % bunker_cnt, float(bunker_cnt) / 7.0, UiThemeFactory.COL_CYAN
 	))
 	grid.add_child(_make_progress_tile(
-		"DOSSIER FBI CLASSIFICATI", "%d / %d TROVATI" % [dossiers_cnt, dossiers_total],
+		tr("IDME_ARCHIVE_FBI_DOSSIERS"), tr("IDME_ARCHIVE_FOUND_FMT") % [dossiers_cnt, dossiers_total],
 		float(dossiers_cnt) / maxf(1.0, float(dossiers_total)), UiThemeFactory.COL_ACCENT
 	))
 	grid.add_child(_make_progress_tile(
-		"TROFEI BUNKER SBLOCCATI", "%d / %d SBLOCCATI" % [trophies_cnt, trophies_total],
+		tr("IDME_ARCHIVE_TROPHIES"), tr("IDME_ARCHIVE_UNLOCKED_FMT") % [trophies_cnt, trophies_total],
 		float(trophies_cnt) / maxf(1.0, float(trophies_total)), UiThemeFactory.COL_WARN
 	))
 	grid.add_child(_make_stat_tile(
-		"PROVE INVESTIGATIVE RACCOLTE", "%d PROVE" % evidence_cnt, UiThemeFactory.COL_DOSSIER
+		tr("IDME_ARCHIVE_EVIDENCE"), tr("IDME_ARCHIVE_EVIDENCE_FMT") % evidence_cnt, UiThemeFactory.COL_DOSSIER
 	))
 
 	parent.add_child(_make_stat_tile(
-		"STANZA ALLENAMENTO & ARSENALE COMBO",
-		"%d SEQUENZE CERTIFICATE  •  %d COMBO SBLOCCATE" % [cert_cnt, unlocked_cnt],
+		tr("IDME_ARCHIVE_TRAINING_ARSENAL"),
+		tr("IDME_ARCHIVE_TRAINING_FMT") % [cert_cnt, unlocked_cnt],
 		UiThemeFactory.COL_ACCENT
 	))
 
@@ -578,7 +603,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	edit_panel.add_child(edit_vbox)
 
 	var sec1 := Label.new()
-	sec1.text = "MODIFICA IDENTITÀ ATTIVA"
+	sec1.text = tr("IDME_ACCOUNT_EDIT_TITLE")
 	sec1.add_theme_font_size_override("font_size", 13)
 	sec1.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	edit_vbox.add_child(sec1)
@@ -595,7 +620,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	tag_row.add_child(_account_tag_input)
 
 	var apply_btn := Button.new()
-	apply_btn.text = "APPLICA MODIFICHE"
+	apply_btn.text = tr("IDME_BTN_APPLY_CHANGES")
 	apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(apply_btn)
 
@@ -627,14 +652,14 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	prof_vbox.add_child(prof_header)
 
 	var prof_lbl := Label.new()
-	prof_lbl.text = "PROFILI LOCALI MULTIPLI"
+	prof_lbl.text = tr("IDME_ACCOUNT_PROFILES_TITLE")
 	prof_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prof_lbl.add_theme_font_size_override("font_size", 13)
 	prof_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	prof_header.add_child(prof_lbl)
 
 	var new_prof_btn := Button.new()
-	new_prof_btn.text = "+ NUOVO PROFILO SLUG"
+	new_prof_btn.text = tr("IDME_BTN_NEW_PROFILE")
 	new_prof_btn.pressed.connect(_on_new_profile_pressed)
 	prof_header.add_child(new_prof_btn)
 
@@ -663,10 +688,10 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		row.add_child(info_lbl)
 
 		if is_cur:
-			row.add_child(UiThemeFactory.make_status_pill("ATTIVO", UiThemeFactory.COL_ACCENT))
+			row.add_child(UiThemeFactory.make_status_pill(tr("IDME_STATUS_ACTIVE"), UiThemeFactory.COL_ACCENT))
 		else:
 			var switch_btn := Button.new()
-			switch_btn.text = "ATTIVA"
+			switch_btn.text = tr("IDME_BTN_ACTIVATE")
 			switch_btn.pressed.connect(_on_switch_profile_pressed.bind(uid))
 			row.add_child(switch_btn)
 
@@ -676,14 +701,14 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	parent.add_child(diag_row)
 
 	var export_btn := Button.new()
-	export_btn.text = "ESPORTA BACKUP JSON"
+	export_btn.text = tr("IDME_BTN_EXPORT_BACKUP")
 	export_btn.pressed.connect(_on_export_backup_pressed)
 	diag_row.add_child(export_btn)
 
 	var sha_short: String = str(GameState.last_checksum_sha256).left(16)
 	if sha_short.is_empty():
-		sha_short = "N/D"
-	var diag_text: String = "MODALITÀ LOCALE — SYNC CLOUD IN ARRIVO  •  SHA256: %s" % sha_short
+		sha_short = tr("COMMON_NA")
+	var diag_text: String = tr("IDME_DIAG_PILL_FMT") % sha_short
 	var diag_pill := UiThemeFactory.make_status_pill(diag_text, UiThemeFactory.COL_CYAN)
 	diag_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	diag_row.add_child(diag_pill)
@@ -842,11 +867,11 @@ func _validate_tag_dict(raw_tag: String) -> Dictionary:
 		return res
 	if res is bool:
 		var ok_b: bool = bool(res)
-		return {"ok": ok_b, "error": "" if ok_b else "Tag non valido"}
+		return {"ok": ok_b, "error": "" if ok_b else tr("IDME_ERR_INVALID_TAG")}
 	if res is String:
 		var err_s: String = str(res)
 		return {"ok": err_s.is_empty(), "error": err_s}
-	return {"ok": false, "error": "Tag non valido"}
+	return {"ok": false, "error": tr("IDME_ERR_INVALID_TAG")}
 
 
 func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
@@ -854,14 +879,14 @@ func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
 	var is_ok: bool = bool(val_res.get("ok", false))
 	if _tag_validation_lbl != null:
 		if is_ok:
-			_tag_validation_lbl.text = "TAG VALIDO — PRONTO ALLA REGISTRAZIONE"
+			_tag_validation_lbl.text = tr("IDME_TAG_VALID_READY")
 			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 		else:
-			_tag_validation_lbl.text = str(val_res.get("error", "Tag non valido"))
+			_tag_validation_lbl.text = str(val_res.get("error", tr("IDME_ERR_INVALID_TAG")))
 			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	if _slug_preview_lbl != null:
 		var preview_uid: String = str(GameState.generate_slug_uid(raw_tag, "preview"))
-		_slug_preview_lbl.text = "CODICE ACCOUNT SLUG: %s" % preview_uid
+		_slug_preview_lbl.text = tr("IDME_SLUG_PREVIEW_FMT") % preview_uid
 
 
 func _set_account_feedback(text: String, color: Color) -> void:
@@ -923,7 +948,7 @@ func _on_onboarding_confirm_pressed() -> void:
 		_play_sfx("relay_on")
 		onboarding_completed.emit(uid)
 	else:
-		var err_msg: String = str(res.get("error", "Errore")) if res is Dictionary else "Errore"
+		var err_msg: String = str(res.get("error", tr("COMMON_ERROR"))) if res is Dictionary else tr("COMMON_ERROR")
 		if _onboarding_error_lbl != null:
 			_onboarding_error_lbl.text = err_msg
 			_onboarding_error_lbl.visible = true
@@ -958,7 +983,7 @@ func _on_account_apply_pressed() -> void:
 	var new_tag: String = _account_tag_input.text if _account_tag_input != null else str(GameState.agent_tag)
 	var res: Variant = GameState.update_profile_identity(new_tag, _selected_avatar, _selected_fighter)
 	var ok: bool = false
-	var err_msg: String = "Errore aggiornamento identità"
+	var err_msg: String = tr("IDME_ERR_UPDATE_IDENTITY")
 	if res is Dictionary:
 		ok = bool(res.get("ok", false))
 		err_msg = str(res.get("error", err_msg))
@@ -967,7 +992,7 @@ func _on_account_apply_pressed() -> void:
 	if ok:
 		_play_sfx("dossier")
 		_populate_dossier_tab()
-		_set_account_feedback("IDENTITÀ AGGIORNATA CON SUCCESSO", UiThemeFactory.COL_ACCENT)
+		_set_account_feedback(tr("IDME_IDENTITY_UPDATED"), UiThemeFactory.COL_ACCENT)
 	else:
 		_play_sfx("glitch")
 		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER)
@@ -976,7 +1001,7 @@ func _on_account_apply_pressed() -> void:
 func _on_switch_profile_pressed(uid: String) -> void:
 	if not GameState.switch_profile(uid):
 		_play_sfx("glitch")
-		_set_account_feedback("Errore cambio profilo", UiThemeFactory.COL_DANGER)
+		_set_account_feedback(tr("IDME_ERR_SWITCH_PROFILE"), UiThemeFactory.COL_DANGER)
 		return
 	_init_default_selections(true)
 	_play_sfx("ui_select")
@@ -993,18 +1018,18 @@ func _on_export_backup_pressed() -> void:
 		if bool(res.get("ok", false)):
 			var path_s: String = str(res.get("path", ""))
 			_play_sfx("dossier")
-			_set_account_feedback("BACKUP ESPORTATO: %s" % path_s, UiThemeFactory.COL_ACCENT)
+			_set_account_feedback(tr("IDME_BACKUP_EXPORTED_FMT") % path_s, UiThemeFactory.COL_ACCENT)
 		else:
 			_play_sfx("glitch")
-			_set_account_feedback(str(res.get("error", "Errore esportazione backup")), UiThemeFactory.COL_DANGER)
+			_set_account_feedback(str(res.get("error", tr("IDME_ERR_EXPORT_BACKUP"))), UiThemeFactory.COL_DANGER)
 	else:
 		var path_str: String = str(res)
 		if not path_str.is_empty():
 			_play_sfx("dossier")
-			_set_account_feedback("BACKUP ESPORTATO: %s" % path_str, UiThemeFactory.COL_ACCENT)
+			_set_account_feedback(tr("IDME_BACKUP_EXPORTED_FMT") % path_str, UiThemeFactory.COL_ACCENT)
 		else:
 			_play_sfx("glitch")
-			_set_account_feedback("Errore esportazione backup", UiThemeFactory.COL_DANGER)
+			_set_account_feedback(tr("IDME_ERR_EXPORT_BACKUP"), UiThemeFactory.COL_DANGER)
 
 
 func _safe_grab_focus(ctrl: Control) -> void:
