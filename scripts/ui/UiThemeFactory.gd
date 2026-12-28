@@ -31,6 +31,51 @@ const COL_HC_TEXT := Color("#ffffff")
 const COL_HC_BORDER := Color("#ffffff")
 const COL_HC_FOCUS := Color("#F5E663")
 
+const SEMANTIC_PALETTES: Dictionary = {
+	"default": {
+		"accent": Color("#39FF14"),
+		"accent_soft": Color("#5CE65C"),
+		"cyan": Color("#2EC4E6"),
+		"warn": Color("#F5E663"),
+		"danger": Color("#FF6B6B"),
+		"danger_solid": Color("#CC2E2E"),
+		"active": Color("#39FF6D"),
+		"inactive": Color("#FF3044"),
+		"beacon_active": Color("#66FF33"),
+		"beacon_inactive": Color("#FF2B4A"),
+		"plasma": Color("#D066FF"),
+		"tape_idle": Color("#FF9D3B"),
+		"tape_active": Color("#B466FF"),
+		"muted": Color("#9FB8A8"),
+	},
+	"okabe_ito": {
+		"accent": Color("#56B4E9"),
+		"accent_soft": Color("#7CC8F2"),
+		"cyan": Color("#00A8E8"),
+		"warn": Color("#F0E442"),
+		"danger": Color("#FF7A33"),
+		"danger_solid": Color("#D55E00"),
+		"active": Color("#56B4E9"),
+		"inactive": Color("#E69F00"),
+		"beacon_active": Color("#56B4E9"),
+		"beacon_inactive": Color("#D55E00"),
+		"plasma": Color("#CC79A7"),
+		"tape_idle": Color("#E69F00"),
+		"tape_active": Color("#56B4E9"),
+		"muted": Color("#B8C7D4"),
+	},
+}
+
+const OKABE_ITO_FIGHTER_ACCENTS: Dictionary = {
+	"nastysean": Color("#E69F00"),
+	"sansqlv": Color("#56B4E9"),
+	"sansqlv_awakened": Color("#00A8E8"),
+	"aledez": Color("#CC79A7"),
+	"manuelito": Color("#F0E442"),
+	"sonny_sawjer": Color("#FF7A33"),
+	"dazz": Color("#009E73"),
+}
+
 const VARIATION_BASE_FONT_SIZES: Dictionary = {
 	&"TitleLabel": 22,
 	&"HeadingLabel": 18,
@@ -130,6 +175,70 @@ static func is_high_contrast() -> bool:
 			return bool(gs.get("high_contrast_enabled"))
 	return false
 
+static func get_colorblind_palette() -> String:
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var gs := (ml as SceneTree).root.get_node_or_null("GameState")
+		if gs != null:
+			var raw: String = str(gs.get("colorblind_palette")).strip_edges().to_lower()
+			if SEMANTIC_PALETTES.has(raw):
+				return raw
+	return "default"
+
+static func is_colorblind_palette_active() -> bool:
+	return get_colorblind_palette() != "default"
+
+static func resolve_semantic_color(role: String, palette_override: String = "") -> Color:
+	var pal_id: String = palette_override.strip_edges().to_lower()
+	if pal_id.is_empty() or not SEMANTIC_PALETTES.has(pal_id):
+		pal_id = get_colorblind_palette()
+	var table: Dictionary = SEMANTIC_PALETTES.get(pal_id, SEMANTIC_PALETTES["default"])
+	if table.has(role):
+		return table[role] as Color
+	var def_table: Dictionary = SEMANTIC_PALETTES["default"]
+	if def_table.has(role):
+		return def_table[role] as Color
+	return COL_ACCENT
+
+static func resolve_fighter_accent(
+	char_id: String,
+	fallback: Color = COL_ACCENT,
+	palette_override: String = ""
+) -> Color:
+	var pal_id: String = palette_override.strip_edges().to_lower()
+	if pal_id.is_empty() or not SEMANTIC_PALETTES.has(pal_id):
+		pal_id = get_colorblind_palette()
+	if pal_id == "okabe_ito":
+		var key: String = char_id.strip_edges().to_lower()
+		if OKABE_ITO_FIGHTER_ACCENTS.has(key):
+			return OKABE_ITO_FIGHTER_ACCENTS[key] as Color
+		return resolve_semantic_color("accent", pal_id)
+	return fallback
+
+static func configure_world_badge_label(
+	lbl: Label3D,
+	text: String,
+	accent_col: Color,
+	max_dist: float = 38.0,
+	font_px: int = 44,
+	px_size: float = 0.011
+) -> void:
+	if lbl == null:
+		return
+	lbl.text = text
+	lbl.modulate = accent_col.lightened(0.18)
+	lbl.outline_modulate = Color("#080C12")
+	lbl.outline_size = 10
+	lbl.font_size = font_px
+	lbl.pixel_size = px_size
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = false
+	lbl.shaded = false
+	lbl.visibility_range_begin = 0.0
+	lbl.visibility_range_end = maxf(8.0, max_dist)
+	lbl.visibility_range_end_margin = 4.0
+	lbl.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
 static func refresh_node_high_contrast(root: Node) -> void:
 	if root == null or not is_instance_valid(root):
 		return
@@ -153,6 +262,14 @@ static func refresh_node_high_contrast(root: Node) -> void:
 				mat.set_shader_parameter("tint_color", base_tint)
 		elif n is SegmentedBar:
 			(n as SegmentedBar).queue_redraw()
+		elif n is Label and n.has_meta("semantic_color_role"):
+			var role: String = str(n.get_meta("semantic_color_role", ""))
+			if not role.is_empty():
+				var resolved := resolve_semantic_color(role)
+				(n as Label).add_theme_color_override(
+					"font_color",
+					resolved.lightened(0.24) if hc else resolved.lightened(0.14)
+				)
 		elif n.has_method("refresh_high_contrast"):
 			n.call("refresh_high_contrast")
 		if n is Control:
@@ -346,7 +463,7 @@ static func make_capsule_chip_style(fill_col: Color, border_col: Color) -> Style
 	sb.anti_aliasing = true
 	return sb
 
-static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelContainer:
+static func make_status_pill(text: String, color: Color = COL_ACCENT, semantic_role: String = "") -> PanelContainer:
 	var hc := is_high_contrast()
 	var p := PanelContainer.new()
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -355,7 +472,12 @@ static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelCo
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.theme_type_variation = &"BadgeLabel"
-	if not hc and color != COL_ACCENT and color != COL_ACCENT_SOFT:
+	var eff_col: Color = color
+	if not semantic_role.is_empty():
+		l.set_meta("semantic_color_role", semantic_role)
+		eff_col = resolve_semantic_color(semantic_role)
+		l.add_theme_color_override("font_color", eff_col.lightened(0.24) if hc else eff_col.lightened(0.14))
+	elif not hc and color != COL_ACCENT and color != COL_ACCENT_SOFT:
 		l.add_theme_color_override("font_color", color.lightened(0.2))
 	p.add_child(l)
 	return p
