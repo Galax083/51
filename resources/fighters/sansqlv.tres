@@ -3,6 +3,10 @@
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_wdbgf"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_hya46"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_na1vb"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_sansqlv.jpg" id="4_portrait"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_form_sansqlv_shadow_grip.jpg" id="5_sansqlv_shadow_grip"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_form_sansqlv_katana_grip.jpg" id="6_sansqlv_katana_grip"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_sansqlv_awakened.jpg" id="7_sansqlv_awakened"]
 
 [sub_resource type="Resource" id="Resource_tgj2m"]
 script = ExtResource("2_hya46")
@@ -400,3 +404,7 @@ vel_stat = 3
 base_move_speed = 6.0
 jump_velocity = 8.8
 moves = Array[ExtResource("2_hya46")]([SubResource("Resource_tgj2m"), SubResource("Resource_6nr8d"), SubResource("Resource_gspxb"), SubResource("Resource_s0yjb"), SubResource("Resource_w3eev"), SubResource("Resource_y3nuh"), SubResource("Resource_2tkqo"), SubResource("Resource_k25k6"), SubResource("Resource_qlicg"), SubResource("Resource_hcxvt"), SubResource("Resource_cx2jj"), SubResource("Resource_0j7tc"), SubResource("Resource_xufub"), SubResource("Resource_rrkrr"), SubResource("Resource_elqli")])
+portrait_texture = ExtResource("4_portrait")
+card_texture = ExtResource("4_portrait")
+vs_bust_texture = ExtResource("4_portrait")
+form_portraits = {"sansqlv_shadow_grip": ExtResource("5_sansqlv_shadow_grip"), "sansqlv_katana_grip": ExtResource("6_sansqlv_katana_grip"), "sansqlv_awakened": ExtResource("7_sansqlv_awakened")}

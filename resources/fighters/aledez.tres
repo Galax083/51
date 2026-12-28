@@ -3,6 +3,10 @@
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_rk8tn"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_fgq1h"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_croag"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_aledez.jpg" id="4_portrait"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_form_aledez_shadow_grip.jpg" id="5_aledez_shadow_grip"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_form_aledez_katana_grip.jpg" id="6_aledez_katana_grip"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_form_aledez_demon.jpg" id="7_aledez_demon"]
 
 [sub_resource type="Resource" id="Resource_qp350"]
 script = ExtResource("2_fgq1h")
@@ -402,3 +406,7 @@ def_stat = 3
 base_move_speed = 6.8
 jump_velocity = 9.6
 moves = Array[ExtResource("2_fgq1h")]([SubResource("Resource_qp350"), SubResource("Resource_yiid5"), SubResource("Resource_347y6"), SubResource("Resource_kn4mw"), SubResource("Resource_lq0t3"), SubResource("Resource_xibhl"), SubResource("Resource_kbli7"), SubResource("Resource_8m1t5"), SubResource("Resource_gslm8"), SubResource("Resource_0tx1k"), SubResource("Resource_0rs2f"), SubResource("Resource_l7am6"), SubResource("Resource_fexy1"), SubResource("Resource_5ibvv"), SubResource("Resource_rfni1")])
+portrait_texture = ExtResource("4_portrait")
+card_texture = ExtResource("4_portrait")
+vs_bust_texture = ExtResource("4_portrait")
+form_portraits = {"aledez_shadow_grip": ExtResource("5_aledez_shadow_grip"), "aledez_katana_grip": ExtResource("6_aledez_katana_grip"), "aledez_demon": ExtResource("7_aledez_demon")}
