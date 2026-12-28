@@ -35,7 +35,6 @@ const MAX_HP := 1000.0
 const MAX_SP := 100.0
 const MAX_JP := 100.0
 const MAX_FP := 100.0
-const STEP_HEIGHT := 0.32
 const COMBO_WINDOW := 0.92
 const SUB_COOLDOWN := 4.0
 const SUB_INVULN_TIME := 0.40
@@ -1086,7 +1085,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = lerpf(velocity.z, 0.0, 10.0 * delta)
 
-	_apply_step_assist()
+	StepAssistHelper.apply(self)
 	move_and_slide()
 	_apply_arena_bounds_and_ceiling()
 
@@ -1111,19 +1110,6 @@ func _execute_buffered(buf: Dictionary) -> void:
 		"heavy_charged": perform_heavy(rdir, true)
 		"special": perform_special(rdir)
 		"grab": perform_grab()
-
-func _apply_step_assist() -> void:
-	if not is_on_floor():
-		return
-	var horiz := Vector3(velocity.x, 0.0, velocity.z)
-	if horiz.length_squared() <= 0.04:
-		return
-	var step_probe := horiz.normalized() * 0.30
-	if test_move(global_transform, step_probe):
-		var lifted := global_transform
-		lifted.origin.y += STEP_HEIGHT
-		if not test_move(lifted, step_probe):
-			velocity.y = maxf(velocity.y, 4.6)
 
 func _apply_arena_bounds_and_ceiling() -> void:
 	var in_bounce_state: bool = (not is_on_floor()) or sim.state == FighterSimulation.State.HITSTUN or sim.state == FighterSimulation.State.AIRBORNE_JUGGLED
