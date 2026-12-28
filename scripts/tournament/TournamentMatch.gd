@@ -2226,68 +2226,7 @@ func _process(delta: float) -> void:
 				lbl.queue_free()
 			_popups.remove_at(i)
 
-	for i in range(_vfx_list.size() - 1, -1, -1):
-		var p: Dictionary = _vfx_list[i]
-		var kind := str(p.get("kind", "spark"))
-		var n: Node = p["node"]
-		var is_pooled := bool(p.get("pooled", false))
-		if is_pooled and (not is_instance_valid(n) or int(n.get_meta("pool_gen", -1)) != int(p.get("pool_gen", -2))):
-			var stale_last := _vfx_list.size() - 1
-			if i != stale_last:
-				_vfx_list[i] = _vfx_list[stale_last]
-			_vfx_list.pop_back()
-			continue
-		var expired := false
-		if kind == "spark":
-			p["life"] = float(p["life"]) - delta
-			var vel: Vector3 = p["vel"]
-			vel.y -= 16.0 * delta
-			p["vel"] = vel
-			if is_instance_valid(n):
-				(n as Node3D).position += vel * delta
-			expired = float(p["life"]) <= 0.0
-		elif kind == "flash":
-			p["t"] = float(p["t"]) + delta
-			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
-			if is_instance_valid(n) and n is OmniLight3D:
-				var base_e := float(p.get("base_energy", 1.8 if GameState.reduce_flash_enabled else 7.5))
-				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
-			expired = prog >= 1.0
-		elif kind == "pillar":
-			p["t"] = float(p["t"]) + delta
-			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var sy := sin(prog * PI) * float(p.get("target", 1.35))
-				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			expired = prog >= 1.0
-		elif kind == "beam":
-			p["t"] = float(p["t"]) + delta
-			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var thin := lerpf(1.0, 0.08, prog)
-				var br := float(p.get("base_r", 0.14)) * thin
-				(n as Node3D).scale = Vector3(br, float(p.get("base_len", 1.0)), br)
-			expired = prog >= 1.0
-		else:
-			p["t"] = float(p["t"]) + delta
-			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var s := lerpf(0.35, float(p["target"]), prog)
-				(n as Node3D).scale = Vector3(s, s if kind == "ring" else 0.25, s)
-			expired = prog >= 1.0
-		if expired:
-			if is_pooled:
-				if is_instance_valid(n):
-					if _vfx_pool != null:
-						_vfx_pool.release_node(n)
-					elif n is Node3D:
-						(n as Node3D).visible = false
-			elif is_instance_valid(n):
-				n.queue_free()
-			var last_idx := _vfx_list.size() - 1
-			if i != last_idx:
-				_vfx_list[i] = _vfx_list[last_idx]
-			_vfx_list.pop_back()
+	VfxFactory.update_vfx_list(_vfx_list, delta, _vfx_pool)
 
 	_update_tournament_camera(delta)
 

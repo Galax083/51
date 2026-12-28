@@ -3024,6 +3024,68 @@ func _ready() -> void:
 	])
 	vfx_m.free()
 
+	var prev_reduce_flash: bool = GameState.reduce_flash_enabled
+	var vfx_update_ok := true
+	for reduce_state in [false, true]:
+		GameState.reduce_flash_enabled = reduce_state
+		var vfx_host := Node3D.new()
+		add_child(vfx_host)
+		var vfx_entries: Array[Dictionary] = []
+		VfxFactory.spawn_spark_burst(vfx_host, vfx_entries, Vector3.ZERO, Color("#ff8a24"), 1, 0.20, false, false)
+		var spark_node: Node3D = vfx_entries[0]["node"]
+		var spark_start_pos: Vector3 = spark_node.position
+		VfxFactory.spawn_muzzle_flash(vfx_host, vfx_entries, Vector3(1, 0, 0), Color("#5ce1ff"))
+		var flash_entry: Dictionary = vfx_entries[1]
+		var flash_node: OmniLight3D = flash_entry["node"]
+		var expected_flash_base: float = 8.5 * (0.22 if reduce_state else 1.0)
+		var fallback_flash := OmniLight3D.new()
+		vfx_host.add_child(fallback_flash)
+		vfx_entries.append({"kind": "flash", "node": fallback_flash, "t": 0.0, "dur": 0.12})
+		VfxFactory.spawn_line_beam(vfx_host, vfx_entries, Vector3.ZERO, Vector3(0, 2, 0), Color("#4da8ff"), 0.2, 0.20)
+		var beam_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		VfxFactory.spawn_bone_pillars(vfx_host, vfx_entries, Vector3.ZERO, Vector3.FORWARD, Color("#39ff6d"), 1)
+		var pillar_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		var ring_node: Node3D = VfxFactory.spawn_ring(vfx_host, vfx_entries, Vector3.ZERO, Color("#ff182e"), 2.0, 0.20)
+		VfxFactory.spawn_slash_arc(vfx_host, vfx_entries, Vector3.ZERO, Color("#ffffff"), Vector3.FORWARD)
+		var slash_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		var zero_dur_node := Node3D.new()
+		vfx_host.add_child(zero_dur_node)
+		vfx_entries.append({"kind": "ring", "node": zero_dur_node, "t": 0.0, "dur": 0.0, "target": 1.5})
+		var freed_node := Node3D.new()
+		freed_node.free()
+		vfx_entries.append({"kind": "spark", "node": freed_node, "vel": Vector3.UP, "life": 0.05})
+
+		VfxFactory.update_vfx_list(vfx_entries, 0.06)
+		var expected_fallback_mid: float = lerpf(1.8 if reduce_state else 7.5, 0.0, 0.5)
+		var mid_ok: bool = (
+			is_equal_approx(float(flash_entry.get("base_energy", -1.0)), expected_flash_base)
+			and is_equal_approx(flash_node.light_energy, lerpf(expected_flash_base, 0.0, 0.5))
+			and is_equal_approx(fallback_flash.light_energy, expected_fallback_mid)
+			and spark_node.position != spark_start_pos
+			and beam_node.scale.x < 0.2
+			and pillar_node.scale.y > 0.1
+			and is_equal_approx(ring_node.scale.x, ring_node.scale.y)
+			and is_equal_approx(slash_node.scale.y, 0.25)
+			and slash_node.scale.x > 0.35
+			and zero_dur_node.is_queued_for_deletion()
+		)
+		for _tick in range(10):
+			VfxFactory.update_vfx_list(vfx_entries, 0.10)
+		var done_ok: bool = (
+			vfx_entries.is_empty()
+			and spark_node.is_queued_for_deletion()
+			and flash_node.is_queued_for_deletion()
+			and fallback_flash.is_queued_for_deletion()
+			and beam_node.is_queued_for_deletion()
+			and pillar_node.is_queued_for_deletion()
+			and ring_node.is_queued_for_deletion()
+			and slash_node.is_queued_for_deletion()
+		)
+		vfx_update_ok = vfx_update_ok and mid_ok and done_ok
+		vfx_host.free()
+	GameState.reduce_flash_enabled = prev_reduce_flash
+	_check(vfx_update_ok, "VfxFactory.update_vfx_list: ciclo di vita spark/flash/beam/pillar/ring/slash + reduce_flash_enabled OK")
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)
