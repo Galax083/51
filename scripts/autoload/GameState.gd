@@ -643,11 +643,57 @@ func _reset_profile_state() -> void:
 	evidence_collected.clear()
 	combo_trials_completed.clear()
 
+func is_valid_slug_uid(uid: String) -> bool:
+	if uid.length() != 13:
+		return false
+	if not uid.begins_with("SLG-") or uid[8] != "-":
+		return false
+	for i: int in [4, 5, 6, 7, 9, 10, 11, 12]:
+		var code: int = uid.unicode_at(i)
+		var is_digit: bool = code >= 48 and code <= 57
+		var is_hex_upper: bool = code >= 65 and code <= 70
+		if not (is_digit or is_hex_upper):
+			return false
+	return true
+
+func _normalize_abs_path(raw_path: String) -> String:
+	if raw_path.strip_edges().is_empty():
+		return ""
+	for i: int in range(raw_path.length()):
+		if raw_path.unicode_at(i) < 32:
+			return ""
+	var abs_path: String = ProjectSettings.globalize_path(raw_path).replace("\\", "/").simplify_path()
+	if abs_path.is_empty():
+		return ""
+	for seg: String in abs_path.split("/", false):
+		if seg == "." or seg == "..":
+			return ""
+	while abs_path.length() > 1 and abs_path.ends_with("/"):
+		abs_path = abs_path.left(abs_path.length() - 1)
+	return abs_path
+
+func _is_path_within_dir(target_path: String, base_dir: String) -> bool:
+	var norm_target: String = _normalize_abs_path(target_path)
+	var norm_base: String = _normalize_abs_path(base_dir)
+	if norm_target.is_empty() or norm_base.is_empty():
+		return false
+	if norm_target == norm_base:
+		return false
+	var base_prefix: String = norm_base if norm_base.ends_with("/") else (norm_base + "/")
+	return norm_target.begins_with(base_prefix)
+
 func get_profile_save_path(uid: String = "") -> String:
 	var target_uid: String = uid if not uid.is_empty() else slug_uid
-	return "%s/%s/save_data.json" % [_p_profiles_dir(), target_uid]
+	if not is_valid_slug_uid(target_uid):
+		return ""
+	var save_path: String = "%s/%s/save_data.json" % [_p_profiles_dir(), target_uid]
+	if not _is_path_within_dir(save_path, _p_profiles_dir()):
+		return ""
+	return save_path
 
 func _write_active_profile_cfg(uid: String) -> Error:
+	if not is_valid_slug_uid(uid):
+		return ERR_INVALID_PARAMETER
 	var cfg := ConfigFile.new()
 	cfg.set_value("active", "slug_uid", uid)
 	return _atomic_write_text(_p_active_profile(), cfg.encode_to_text())
@@ -658,22 +704,26 @@ func _read_active_profile_uid() -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load(_p_active_profile()) != OK:
 		return ""
-	return str(cfg.get_value("active", "slug_uid", "")).strip_edges()
+	var raw_uid: String = str(cfg.get_value("active", "slug_uid", "")).strip_edges()
+	if not is_valid_slug_uid(raw_uid):
+		return ""
+	return raw_uid
 
 func _load_profile_by_uid_with_status(uid: String) -> Dictionary:
 	wait_for_pending_progress_write()
-	var clean_uid: String = uid.strip_edges()
-	if clean_uid.is_empty():
-		return {"status": "missing", "corrupted_files": []}
-	var path: String = get_profile_save_path(clean_uid)
+	if not is_valid_slug_uid(uid):
+		return {"status": "missing", "corrupted_files": [], "reason": "invalid_uid", "file_path": ""}
+	var path: String = get_profile_save_path(uid)
+	if path.is_empty():
+		return {"status": "missing", "corrupted_files": [], "reason": "invalid_path", "file_path": ""}
 	var read_res: Dictionary = _read_profile_json_with_status(path)
 	var status: String = str(read_res.get("status", "missing"))
 	if status == "ok" or status == "recovered_bak":
 		var d: Dictionary = read_res.get("data", {}) as Dictionary
 		_reset_profile_state()
 		_apply_progress_dict(d)
-		if slug_uid.is_empty():
-			slug_uid = clean_uid
+		if not is_valid_slug_uid(slug_uid) or slug_uid != uid:
+			slug_uid = uid
 		return {
 			"status": status,
 			"corrupted_files": [],
@@ -945,7 +995,11 @@ func _load_settings_cfg(path: String) -> void:
 		save_settings()
 
 func _apply_progress_dict(d: Dictionary) -> void:
-	slug_uid = str(d.get("slug_uid", slug_uid)).strip_edges()
+	var raw_uid: String = str(d.get("slug_uid", "")).strip_edges()
+	if is_valid_slug_uid(raw_uid):
+		slug_uid = raw_uid
+	elif not is_valid_slug_uid(slug_uid):
+		slug_uid = ""
 	agent_tag = str(d.get("agent_tag", agent_tag))
 	agent_avatar = _sanitize_avatar_id(str(d.get("agent_avatar", agent_avatar)))
 	hub_fighter_id = _sanitize_hub_fighter(str(d.get("hub_fighter_id", hub_fighter_id)))
@@ -1134,6 +1188,13 @@ func save_progress(async_write: bool = false, emit_failure: bool = true) -> Erro
 			_progress_dirty = false
 			return OK
 		slug_uid = generate_slug_uid(agent_tag, "auto")
+	if not is_valid_slug_uid(slug_uid):
+		_progress_dirty = false
+		return ERR_INVALID_PARAMETER
+	var profile_path: String = get_profile_save_path(slug_uid)
+	if profile_path.is_empty() or not _is_path_within_dir(profile_path, _p_profiles_dir()):
+		_progress_dirty = false
+		return ERR_INVALID_PARAMETER
 	last_updated_utc = _utc_now_iso()
 	var state_dict: Dictionary = _build_state_dict()
 	last_checksum_sha256 = JSON.stringify(state_dict).sha256_text()
@@ -1145,7 +1206,10 @@ func save_progress(async_write: bool = false, emit_failure: bool = true) -> Erro
 		"checksum_sha256": last_checksum_sha256,
 		"cloud_provider": cloud_provider,
 	}
-	var abs_target: String = ProjectSettings.globalize_path(get_profile_save_path(slug_uid))
+	var abs_target: String = ProjectSettings.globalize_path(profile_path)
+	if not _is_path_within_dir(abs_target, _p_profiles_dir()):
+		_progress_dirty = false
+		return ERR_INVALID_PARAMETER
 	var payload: String = JSON.stringify(state_dict, "\t")
 	_progress_dirty = false
 	wait_for_pending_progress_write()
@@ -1177,23 +1241,6 @@ func validate_agent_tag(raw_tag: String) -> Dictionary:
 
 func get_build_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
-
-func is_valid_slug_uid(uid: String) -> bool:
-	var clean: String = uid.strip_edges().to_upper()
-	if clean.length() != 13 or not clean.begins_with("SLG-"):
-		return false
-	if clean.contains("/") or clean.contains("\\") or clean.contains(".."):
-		return false
-	var parts: PackedStringArray = clean.split("-")
-	if parts.size() != 3 or parts[0] != "SLG" or parts[1].length() != 4 or parts[2].length() != 4:
-		return false
-	for seg: String in [parts[1], parts[2]]:
-		for i: int in range(seg.length()):
-			var ch: String = seg[i]
-			var is_hex: bool = (ch >= "0" and ch <= "9") or (ch >= "A" and ch <= "F")
-			if not is_hex:
-				return false
-	return true
 
 func generate_slug_uid(tag: String, extra_seed: String = "") -> String:
 	var raw_seed: String = "%s|%s|%d|%d" % [
@@ -1347,20 +1394,21 @@ func list_profiles() -> Array[Dictionary]:
 	dir.list_dir_begin()
 	var entry: String = dir.get_next()
 	while not entry.is_empty():
-		if dir.current_is_dir() and not entry.begins_with("."):
-			var save_path: String = "%s/%s/save_data.json" % [_p_profiles_dir(), entry]
-			var d: Dictionary = _read_json_dict_with_bak_recovery(save_path)
-			if not d.is_empty():
-				var uid_val: String = str(d.get("slug_uid", entry))
-				profiles.append({
-					"slug_uid": uid_val,
-					"agent_tag": str(d.get("agent_tag", "AGENT-00")),
-					"agent_avatar": _sanitize_avatar_id(str(d.get("agent_avatar", "fbi_shield"))),
-					"hub_fighter_id": _sanitize_hub_fighter(str(d.get("hub_fighter_id", "nastysean"))),
-					"rank": str(d.get("rank", "LV. 1 // RECLUTA")),
-					"last_updated_utc": str(d.get("last_updated_utc", "")),
-					"is_active": uid_val == slug_uid,
-				})
+		if dir.current_is_dir() and not entry.begins_with(".") and is_valid_slug_uid(entry):
+			var save_path: String = get_profile_save_path(entry)
+			if not save_path.is_empty():
+				var d: Dictionary = _read_json_dict_with_bak_recovery(save_path)
+				if not d.is_empty():
+					var uid_val: String = entry
+					profiles.append({
+						"slug_uid": uid_val,
+						"agent_tag": str(d.get("agent_tag", "AGENT-00")),
+						"agent_avatar": _sanitize_avatar_id(str(d.get("agent_avatar", "fbi_shield"))),
+						"hub_fighter_id": _sanitize_hub_fighter(str(d.get("hub_fighter_id", "nastysean"))),
+						"rank": str(d.get("rank", "LV. 1 // RECLUTA")),
+						"last_updated_utc": str(d.get("last_updated_utc", "")),
+						"is_active": uid_val == slug_uid,
+					})
 		entry = dir.get_next()
 	dir.list_dir_end()
 	profiles.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -1371,6 +1419,8 @@ func list_profiles() -> Array[Dictionary]:
 	return profiles
 
 func switch_profile(target_uid: String) -> bool:
+	if not is_valid_slug_uid(target_uid):
+		return false
 	flush_progress_if_dirty(false)
 	if not _load_profile_by_uid(target_uid):
 		return false
@@ -1479,12 +1529,18 @@ func list_profile_backups(target_dir: String = "user://backups") -> Array[Dictio
 func export_profile_backup(target_dir: String = "user://backups") -> String:
 	if is_guest_session:
 		return ""
-	flush_progress_if_dirty(false)
-	if slug_uid.is_empty():
+	if not is_valid_slug_uid(slug_uid):
 		return ""
-	var clean_dir: String = target_dir.rstrip("/")
+	var clean_dir: String = target_dir.strip_edges().replace("\\", "/").rstrip("/")
+	if clean_dir.is_empty():
+		return ""
+	flush_progress_if_dirty(false)
+	if not is_valid_slug_uid(slug_uid):
+		return ""
 	var stamp: String = _utc_now_iso().replace(":", "-")
 	var out_path: String = "%s/%s_backup_%s.json" % [clean_dir, slug_uid, stamp]
+	if not _is_path_within_dir(out_path, clean_dir):
+		return ""
 	var state_dict: Dictionary = _build_state_dict()
 	var checksum: String = JSON.stringify(state_dict).sha256_text()
 	state_dict["last_checksum_sha256"] = checksum
@@ -1539,10 +1595,16 @@ func import_profile_backup(path: String) -> Dictionary:
 			"checksum_sha256": new_checksum,
 			"cloud_provider": str(d.get("cloud_provider", "local_only")),
 		}
+	elif not is_valid_slug_uid(target_uid):
+		return {"ok": false, "slug_uid": "", "error": "Identificatore profilo (slug_uid) non valido nel backup."}
 
 	wait_for_pending_progress_write()
 	var target_path: String = get_profile_save_path(target_uid)
+	if target_path.is_empty() or not _is_path_within_dir(target_path, _p_profiles_dir()):
+		return {"ok": false, "slug_uid": "", "error": "Percorso profilo di destinazione non valido."}
 	var abs_target: String = ProjectSettings.globalize_path(target_path)
+	if not _is_path_within_dir(abs_target, _p_profiles_dir()):
+		return {"ok": false, "slug_uid": "", "error": "Percorso profilo di destinazione non valido."}
 	var payload: String = JSON.stringify(d, "\t")
 	var write_err: Error = _write_progress_payload_locked(abs_target, payload, false)
 	if write_err != OK:
