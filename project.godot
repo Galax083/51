@@ -44,10 +44,6 @@ window/stretch/aspect="expand"
 text_editor/behavior/indent/type=0
 text_editor/behavior/indent/size=4
 
-[gui]
-
-theme/custom="res://resources/ui/slaughter_theme.tres"
-
 [input]
 
 move_forward={
