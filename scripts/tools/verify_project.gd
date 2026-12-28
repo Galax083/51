@@ -2840,6 +2840,141 @@ func _ready() -> void:
 		]
 	)
 
+	# --- Alpha 0.7: EventBus hot-plug manager, safe rumble, TimeScaleManager pause & Reconnect Modal ---
+	var im_always_ok: bool = (InputManager.process_mode == Node.PROCESS_MODE_ALWAYS)
+	var im_joy_conn_ok: bool = Input.joy_connection_changed.is_connected(Callable(InputManager, "_on_joy_connection_changed"))
+	_check(im_always_ok and im_joy_conn_ok, "Alpha 0.7: InputManager PROCESS_MODE_ALWAYS e joy_connection_changed connesso")
+
+	var eb_has_hotplug: bool = EventBus.has_signal("gamepad_disconnected") and EventBus.has_signal("gamepad_reconnected")
+	var hp_events: Array[String] = []
+	var hp_disc_cb := func(dev_id: int, slot: int) -> void:
+		hp_events.append("disc:%d:%d" % [dev_id, slot])
+	var hp_rec_cb := func(dev_id: int, slot: int) -> void:
+		hp_events.append("rec:%d:%d" % [dev_id, slot])
+	EventBus.gamepad_disconnected.connect(hp_disc_cb)
+	EventBus.gamepad_reconnected.connect(hp_rec_cb)
+
+	InputManager.handle_joy_connection_changed(0, true)
+	InputManager.assign_player_device(1, 0)
+	var rumble_before: bool = InputManager.can_rumble()
+	InputManager.handle_joy_connection_changed(0, false)
+	var rumble_after: bool = InputManager.can_rumble()
+	var last_joy_cleared: bool = (InputManager.last_joy_id == -1)
+	InputManager.play_rumble(0.5, 0.8, 0.2)
+	EventBus.gamepad_disconnected.disconnect(hp_disc_cb)
+	EventBus.gamepad_reconnected.disconnect(hp_rec_cb)
+
+	var input_hist: Array[Dictionary] = EventBus.get_recent_events("input")
+	var hist_has_hp: bool = false
+	for h_item: Dictionary in input_hist:
+		if str(h_item.get("signal", "")) == "gamepad_disconnected":
+			hist_has_hp = true
+			break
+	_check(
+		eb_has_hotplug and rumble_before and (not rumble_after) and last_joy_cleared and hist_has_hp and hp_events.has("rec:0:0") and hp_events.has("disc:0:1"),
+		"Alpha 0.7: EventBus hot-plug signals/history + InputManager rumble guard OK (events=%s)" % str(hp_events)
+	)
+
+	# TimeScaleManager pause preservation test (hitstop + KO slow-mo)
+	TimeScaleManager.clear_all()
+	TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+	TimeScaleManager.request_scale("hitstop_test", 0.10, TimeScaleManager.PRIORITY_HITSTOP, 0.20)
+	get_tree().paused = true
+	TimeScaleManager.sync_pause_state()
+	var ts_paused_engine: bool = is_equal_approx(Engine.time_scale, 1.0)
+	var ts_paused_count: int = TimeScaleManager.get_active_count()
+	await get_tree().process_frame
+	var ts_still_preserved: bool = (TimeScaleManager.get_active_count() == ts_paused_count)
+	get_tree().paused = false
+	TimeScaleManager.sync_pause_state()
+	var ts_restored_ok: bool = is_equal_approx(Engine.time_scale, 0.25)
+	TimeScaleManager.clear_all()
+	_check(
+		ts_paused_engine and ts_still_preserved and ts_restored_ok,
+		"Alpha 0.7: TimeScaleManager preserva hitstop/KO slow-mo in pausa e ripristina al resume"
+	)
+
+	# TournamentMatch hot-plug pause, pad reclaim, keyboard fallback & KO slow-mo preservation
+	var prev_pending_hp: Dictionary = GameState.pending_match.duplicate(true)
+	InputManager.handle_joy_connection_changed(0, true)
+	InputManager.handle_joy_connection_changed(1, true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+		"p2_control_mode": "pad_vs_pad",
+	}
+	var hp_match_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn") as PackedScene
+	var hp_match_ok: bool = false
+	if hp_match_ps != null:
+		var hp_match: Node = hp_match_ps.instantiate()
+		add_child(hp_match)
+		await get_tree().process_frame
+		hp_match.set("_phase", "fight")
+		hp_match.set("_round_timer", 64.0)
+		var fighters_hp: Dictionary = hp_match.call("debug_get_fighters")
+		var p1_hp: FighterActor = fighters_hp.get("p1") as FighterActor
+		var p2_hp: FighterActor = fighters_hp.get("p2") as FighterActor
+		p1_hp.hp = 720.0
+		p1_hp.sim.hp = 720.0
+		var modal_hp: GamepadReconnectModal = hp_match.call("get_reconnect_modal") as GamepadReconnectModal
+
+		# Disconnect P1 pad (device 0) -> immediate pause + modal visible
+		InputManager.handle_joy_connection_changed(0, false)
+		var paused_on_disc: bool = get_tree().paused and modal_hp != null and modal_hp.visible and (not modal_hp.is_all_ready())
+
+		# Reclaim P1 with replacement pad (device 2)
+		InputManager.handle_joy_connection_changed(2, true)
+		var btn_ev := InputEventJoypadButton.new()
+		btn_ev.device = 2
+		btn_ev.button_index = JOY_BUTTON_A
+		btn_ev.pressed = true
+		modal_hp._input(btn_ev)
+		var reclaimed_ok: bool = modal_hp.is_all_ready() and p1_hp.control_scheme == "pad_2"
+
+		# Resume match -> unpaused, HP & timer preserved
+		modal_hp.resume_requested.emit()
+		var resumed_ok: bool = (not get_tree().paused) and (not modal_hp.visible) and is_equal_approx(p1_hp.hp, 720.0) and is_equal_approx(float(hp_match.get("_round_timer")), 64.0)
+
+		# Disconnect P2 pad (device 1) during ko_slowmo -> keyboard fallback -> resume keeps ko_slowmo
+		hp_match.set("_phase", "ko_slowmo")
+		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+		InputManager.handle_joy_connection_changed(1, false)
+		var ko_paused_ok: bool = get_tree().paused and modal_hp.visible
+		modal_hp.keyboard_fallback_requested.emit(2)
+		var kb_fallback_ok: bool = (p2_hp.control_scheme == "kb_shared_p2") and modal_hp.is_all_ready()
+		modal_hp.resume_requested.emit()
+		var ko_resumed_ok: bool = (not get_tree().paused) and is_equal_approx(Engine.time_scale, 0.25)
+
+		hp_match_ok = paused_on_disc and reclaimed_ok and resumed_ok and ko_paused_ok and kb_fallback_ok and ko_resumed_ok
+		remove_child(hp_match)
+		hp_match.free()
+	InputManager.handle_joy_connection_changed(2, false)
+	InputManager.clear_all_player_devices()
+	TimeScaleManager.clear_all()
+	GameState.pending_match = prev_pending_hp
+	_check(hp_match_ok, "Alpha 0.7: TournamentMatch hot-plug pause, pad reclaim, KB fallback e KO slow-mo OK")
+
+	# SlugBunkerHub non-blocking toast on hot-plug
+	var hp_hub_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn") as PackedScene
+	var hp_hub_ok: bool = false
+	if hp_hub_ps != null:
+		var hp_hub: Node = hp_hub_ps.instantiate()
+		add_child(hp_hub)
+		await get_tree().process_frame
+		InputManager.handle_joy_connection_changed(0, true)
+		var toast_panel_hp: Control = hp_hub.get("_toast_panel") as Control
+		var toast_lbl_hp: Label = hp_hub.get("_toast_lbl") as Label
+		var rec_toast_ok: bool = toast_panel_hp != null and toast_panel_hp.visible and ("CONNESSO" in toast_lbl_hp.text) and (not get_tree().paused)
+		InputManager.handle_joy_connection_changed(0, false)
+		var disc_toast_ok: bool = toast_panel_hp != null and toast_panel_hp.visible and ("DISCONNESSO" in toast_lbl_hp.text) and (not get_tree().paused)
+		hp_hub_ok = rec_toast_ok and disc_toast_ok
+		remove_child(hp_hub)
+		hp_hub.free()
+	_check(hp_hub_ok, "Alpha 0.7: SlugBunkerHub toast non bloccante su disconnect/reconnect OK")
+
 	# ── Local 2P Input Channel Router & P2 HUD checks ──
 	var prev_pending_2p: Dictionary = GameState.pending_match.duplicate(true)
 	var prev_preset_2p: String = InputManager.current_preset

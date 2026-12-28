@@ -1175,6 +1175,10 @@ func _get_scheme_joy_id() -> int:
 	var ch: PlayerInputChannel = _get_input_channel()
 	if ch != null and ch.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT:
 		return ch.joy_device_id
+	if control_scheme.begins_with("pad_"):
+		var id_str: String = control_scheme.substr(4)
+		if id_str.is_valid_int():
+			return int(id_str)
 	return -1
 
 func _read_scheme_move_2d() -> Vector2:

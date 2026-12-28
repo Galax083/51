@@ -145,6 +145,11 @@ var _end_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.
 var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _p2_is_local: bool = false
 var _match_mode: String = "match"
+var _reconnect_layer: CanvasLayer = null
+var _reconnect_modal: GamepadReconnectModal = null
+var _p1_using_gamepad: bool = false
+var _slot_disconnected: Dictionary = {1: false, 2: false}
+var _slot_bound_device: Dictionary = {1: -1, 2: -1}
 var _end_title: Label
 var _end_summary_lbl: Label
 var _last_round_sec: int = -1
@@ -206,11 +211,30 @@ func _exit_tree() -> void:
 		var cb_dev := Callable(self, "_on_input_device_changed")
 		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
 			ipm.disconnect("input_device_changed", cb_dev)
+	if has_node("/root/EventBus"):
+		var eb: Node = get_node("/root/EventBus")
+		var cb_disc := Callable(self, "_on_gamepad_disconnected")
+		if eb.has_signal("gamepad_disconnected") and eb.is_connected("gamepad_disconnected", cb_disc):
+			eb.disconnect("gamepad_disconnected", cb_disc)
+		var cb_rec := Callable(self, "_on_gamepad_reconnected")
+		if eb.has_signal("gamepad_reconnected") and eb.is_connected("gamepad_reconnected", cb_rec):
+			eb.disconnect("gamepad_reconnected", cb_rec)
 	if has_node("/root/InputManager"):
 		var im: Node = get_node("/root/InputManager")
+		im.call("clear_all_player_devices")
 		var cb_slots := Callable(self, "_on_joypad_slots_changed")
 		if im.has_signal("joypad_slots_changed") and im.is_connected("joypad_slots_changed", cb_slots):
 			im.disconnect("joypad_slots_changed", cb_slots)
+	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
+		_reconnect_modal.close_modal()
+		if _reconnect_modal.pad_assigned.is_connected(_on_reconnect_pad_assigned):
+			_reconnect_modal.pad_assigned.disconnect(_on_reconnect_pad_assigned)
+		if _reconnect_modal.keyboard_fallback_requested.is_connected(_on_reconnect_keyboard_fallback):
+			_reconnect_modal.keyboard_fallback_requested.disconnect(_on_reconnect_keyboard_fallback)
+		if _reconnect_modal.resume_requested.is_connected(_on_reconnect_resume_requested):
+			_reconnect_modal.resume_requested.disconnect(_on_reconnect_resume_requested)
+		if _reconnect_modal.return_to_hub_requested.is_connected(_on_reconnect_return_to_hub):
+			_reconnect_modal.return_to_hub_requested.disconnect(_on_reconnect_return_to_hub)
 
 func _reset_time_scale() -> void:
 	if has_node("/root/TimeScaleManager"):
@@ -251,6 +275,14 @@ func _ready() -> void:
 	GameState.settings_changed.connect(_on_settings_changed)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
+	if has_node("/root/EventBus"):
+		var eb: Node = get_node("/root/EventBus")
+		var cb_disc := Callable(self, "_on_gamepad_disconnected")
+		if eb.has_signal("gamepad_disconnected") and not eb.is_connected("gamepad_disconnected", cb_disc):
+			eb.connect("gamepad_disconnected", cb_disc)
+		var cb_rec := Callable(self, "_on_gamepad_reconnected")
+		if eb.has_signal("gamepad_reconnected") and not eb.is_connected("gamepad_reconnected", cb_rec):
+			eb.connect("gamepad_reconnected", cb_rec)
 	if has_node("/root/InputManager"):
 		InputManager.joypad_slots_changed.connect(_on_joypad_slots_changed)
 
@@ -326,6 +358,7 @@ func _ready() -> void:
 		_enemy_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_enemy_fighter.configure_control(2, p2_scheme)
 	_enemy_fighter.set_ai_difficulty(diff)
+	_init_slot_device_bindings(p1_scheme, p2_scheme)
 
 	_arena_cam.set_fighters(_player_fighter, _enemy_fighter)
 
@@ -356,6 +389,7 @@ func _ready() -> void:
 				_combo_drill = null
 
 	_build_hud(_arena_id_cached)
+	_build_reconnect_overlay()
 	_refresh_controls_and_movelist()
 	if _is_training:
 		_rebuild_training_checklist()
@@ -2402,6 +2436,28 @@ func _finish_match() -> void:
 		]
 
 func _input(event: InputEvent) -> void:
+	if _player_fighter != null and _player_fighter.control_scheme == "p1_default" and not _p2_is_local:
+		if event is InputEventJoypadButton:
+			var jb: InputEventJoypadButton = event as InputEventJoypadButton
+			if jb.pressed:
+				_p1_using_gamepad = true
+				_slot_bound_device[1] = jb.device
+				if has_node("/root/InputManager"):
+					get_node("/root/InputManager").call("assign_player_device", 1, jb.device)
+		elif event is InputEventJoypadMotion:
+			var jm: InputEventJoypadMotion = event as InputEventJoypadMotion
+			if absf(jm.axis_value) >= InputManager.stick_deadzone:
+				_p1_using_gamepad = true
+				_slot_bound_device[1] = jm.device
+				if has_node("/root/InputManager"):
+					get_node("/root/InputManager").call("assign_player_device", 1, jm.device)
+		elif event is InputEventKey:
+			var ke: InputEventKey = event as InputEventKey
+			if ke.pressed and not ke.echo:
+				_p1_using_gamepad = false
+		elif event is InputEventMouseButton:
+			if (event as InputEventMouseButton).pressed:
+				_p1_using_gamepad = false
 	if _end_panel != null and _end_panel.visible:
 		if _end_focus_scope.handle_input(event):
 			return
@@ -2506,3 +2562,200 @@ func debug_get_fighters() -> Dictionary:
 		"p2": _enemy_fighter,
 		"bounds_radius": _bounds_radius,
 	}
+
+func _init_slot_device_bindings(p1_scheme: String, p2_scheme: String) -> void:
+	_slot_disconnected[1] = false
+	_slot_disconnected[2] = false
+	_slot_bound_device[1] = -1
+	_slot_bound_device[2] = -1
+	_p1_using_gamepad = false
+	var im: Node = get_node_or_null("/root/InputManager")
+	if im != null:
+		im.call("clear_all_player_devices")
+
+	if p1_scheme.begins_with("pad_"):
+		var dev1: int = int(p1_scheme.substr(4))
+		_slot_bound_device[1] = dev1
+		_p1_using_gamepad = true
+		if im != null:
+			im.call("assign_player_device", 1, dev1)
+	elif p1_scheme == "p1_default" and not _p2_is_local and im != null:
+		var last_id: int = int(im.get("last_joy_id"))
+		var cur_dev: String = str(im.get("current_device"))
+		if last_id >= 0 and bool(im.call("is_joypad_connected", last_id)):
+			_slot_bound_device[1] = last_id
+			_p1_using_gamepad = (cur_dev != InputManager.DEVICE_KBM)
+			im.call("assign_player_device", 1, last_id)
+
+	if _p2_is_local and p2_scheme.begins_with("pad_"):
+		var dev2: int = int(p2_scheme.substr(4))
+		_slot_bound_device[2] = dev2
+		if im != null:
+			im.call("assign_player_device", 2, dev2)
+
+func _build_reconnect_overlay() -> void:
+	_reconnect_layer = CanvasLayer.new()
+	_reconnect_layer.name = "GamepadReconnectLayer"
+	_reconnect_layer.layer = 20
+	_reconnect_layer.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	add_child(_reconnect_layer)
+
+	_reconnect_modal = GamepadReconnectModal.new()
+	_reconnect_modal.pad_assigned.connect(_on_reconnect_pad_assigned)
+	_reconnect_modal.keyboard_fallback_requested.connect(_on_reconnect_keyboard_fallback)
+	_reconnect_modal.resume_requested.connect(_on_reconnect_resume_requested)
+	_reconnect_modal.return_to_hub_requested.connect(_on_reconnect_return_to_hub)
+	_reconnect_layer.add_child(_reconnect_modal)
+
+func _is_hotplug_pause_phase() -> bool:
+	return _is_training or _phase == "intro" or _phase == "fight" or _phase == "ko_slowmo"
+
+func _build_slot_modal_info(slot: int) -> Dictionary:
+	var fighter: FighterActor = _player_fighter if slot == 1 else _enemy_fighter
+	if slot == 2 and not _p2_is_local:
+		return {
+			"active": true,
+			"is_cpu": true,
+			"connected": true,
+			"mode": "cpu",
+			"device_id": -1,
+			"label": "CONTROLLATO DA CPU",
+		}
+	var is_disc: bool = bool(_slot_disconnected.get(slot, false))
+	var dev_id: int = int(_slot_bound_device.get(slot, -1))
+	var scheme: String = fighter.control_scheme if fighter != null else "p1_default"
+	var im: Node = get_node_or_null("/root/InputManager")
+	if is_disc:
+		return {
+			"active": true,
+			"is_cpu": false,
+			"connected": false,
+			"mode": "pad",
+			"device_id": -1,
+			"label": "DISCONNESSO",
+		}
+	if dev_id >= 0 and (scheme.begins_with("pad_") or (slot == 1 and _p1_using_gamepad)):
+		var pad_label: String = str(im.call("get_joypad_display_name", dev_id)) if im != null else ("GAMEPAD #%d" % (dev_id + 1))
+		return {
+			"active": true,
+			"is_cpu": false,
+			"connected": true,
+			"mode": "pad",
+			"device_id": dev_id,
+			"label": pad_label,
+		}
+	var kb_label: String = "TASTIERA / MOUSE"
+	if scheme == "kb_shared_p1":
+		kb_label = "TASTIERA (P1)"
+	elif scheme == "kb_shared_p2":
+		kb_label = "TASTIERA (P2)"
+	return {
+		"active": true,
+		"is_cpu": false,
+		"connected": true,
+		"mode": "kbm",
+		"device_id": -1,
+		"label": kb_label,
+	}
+
+func _on_gamepad_disconnected(device_id: int, player_slot: int) -> void:
+	if not _is_hotplug_pause_phase():
+		return
+	var p1_affected: bool = false
+	if _player_fighter != null:
+		if _player_fighter.control_scheme.begins_with("pad_"):
+			p1_affected = (int(_slot_bound_device.get(1, -1)) == device_id or player_slot == 1)
+		elif _player_fighter.control_scheme == "p1_default" and not _p2_is_local:
+			p1_affected = (player_slot == 1 or (_p1_using_gamepad and int(_slot_bound_device.get(1, -1)) == device_id))
+
+	var p2_affected: bool = false
+	if _p2_is_local and _enemy_fighter != null and _enemy_fighter.control_scheme.begins_with("pad_"):
+		p2_affected = (int(_slot_bound_device.get(2, -1)) == device_id or player_slot == 2)
+
+	if not p1_affected and not p2_affected:
+		return
+
+	if p1_affected:
+		_slot_disconnected[1] = true
+		_slot_bound_device[1] = -1
+	if p2_affected:
+		_slot_disconnected[2] = true
+		_slot_bound_device[2] = -1
+
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = true
+	if has_node("/root/TimeScaleManager"):
+		get_node("/root/TimeScaleManager").call("sync_pause_state")
+	if _reconnect_modal != null:
+		if _reconnect_modal.visible:
+			_reconnect_modal.update_slots(_build_slot_modal_info(1), _build_slot_modal_info(2))
+		else:
+			_reconnect_modal.open_modal(_build_slot_modal_info(1), _build_slot_modal_info(2))
+
+func _on_gamepad_reconnected(_device_id: int, _player_slot: int) -> void:
+	if _reconnect_modal != null and _reconnect_modal.visible:
+		_reconnect_modal.update_slots(_build_slot_modal_info(1), _build_slot_modal_info(2))
+
+func _on_reconnect_pad_assigned(player_slot: int, device_id: int) -> void:
+	var im: Node = get_node_or_null("/root/InputManager")
+	if im != null:
+		im.call("assign_player_device", player_slot, device_id)
+	_slot_disconnected[player_slot] = false
+	_slot_bound_device[player_slot] = device_id
+	if player_slot == 1 and _player_fighter != null:
+		_p1_using_gamepad = true
+		if _p2_is_local:
+			_player_fighter.configure_control(1, "pad_%d" % device_id)
+		else:
+			_player_fighter.configure_control(1, "p1_default")
+	elif player_slot == 2 and _p2_is_local and _enemy_fighter != null:
+		_enemy_fighter.configure_control(2, "pad_%d" % device_id)
+	if im != null:
+		var dev_type: String = str(im.call("get_joypad_type", device_id))
+		im.call("set_device", dev_type)
+	_refresh_controls_and_movelist()
+	if _reconnect_modal != null:
+		_reconnect_modal.update_slots(_build_slot_modal_info(1), _build_slot_modal_info(2))
+
+func _on_reconnect_keyboard_fallback(player_slot: int) -> void:
+	var im: Node = get_node_or_null("/root/InputManager")
+	_slot_disconnected[player_slot] = false
+	_slot_bound_device[player_slot] = -1
+	if im != null:
+		im.call("clear_player_device", player_slot)
+	if player_slot == 1 and _player_fighter != null:
+		_p1_using_gamepad = false
+		if _p2_is_local and _enemy_fighter != null and _enemy_fighter.control_scheme == "kb_shared_p2":
+			_player_fighter.configure_control(1, "kb_shared_p1")
+		else:
+			_player_fighter.configure_control(1, "p1_default")
+		if im != null:
+			im.call("set_device", InputManager.DEVICE_KBM)
+	elif player_slot == 2 and _p2_is_local and _enemy_fighter != null:
+		if _player_fighter != null and _player_fighter.control_scheme == "p1_default":
+			_player_fighter.configure_control(1, "kb_shared_p1")
+		_enemy_fighter.configure_control(2, "kb_shared_p2")
+		if im != null and not _p1_using_gamepad:
+			im.call("set_device", InputManager.DEVICE_KBM)
+	_refresh_controls_and_movelist()
+	if _reconnect_modal != null:
+		_reconnect_modal.update_slots(_build_slot_modal_info(1), _build_slot_modal_info(2))
+
+func _on_reconnect_resume_requested() -> void:
+	if _reconnect_modal != null:
+		_reconnect_modal.close_modal()
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = false
+	if has_node("/root/TimeScaleManager"):
+		get_node("/root/TimeScaleManager").call("sync_pause_state")
+
+func _on_reconnect_return_to_hub() -> void:
+	if _reconnect_modal != null:
+		_reconnect_modal.close_modal()
+	_reset_time_scale()
+	_return_to_hub_or_title()
+
+func get_reconnect_modal() -> GamepadReconnectModal:
+	return _reconnect_modal
