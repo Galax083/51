@@ -17,7 +17,6 @@ signal save_recovery_resolved(choice: String)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DATA_PATH := "user://save_data.json"
-const LEGACY_SAVE_DATA_PATH := "user://save_data.json"
 const LEGACY_SAVE_PATH := "user://save_profile.cfg"
 const ACTIVE_PROFILE_CFG_PATH := "user://active_profile.cfg"
 const PROFILES_DIR := "user://profiles"
@@ -34,7 +33,6 @@ const CAPTION_SCALE_STEP: float = 0.05
 const TOAST_MIN_DURATION: float = 3.5
 const BANNER_MIN_DURATION: float = 2.0
 const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
-const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
 
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
@@ -186,7 +184,6 @@ var sfx_captions_enabled: bool = true
 var caption_scale: float = 1.0
 var extended_notification_duration_enabled: bool = false
 
-var dev_overlay: CanvasLayer = null
 var save_recovery_pending: bool = false
 var pending_save_recovery: Dictionary = {}
 var last_quarantined_files: Array[String] = []
@@ -237,8 +234,6 @@ func _ready() -> void:
 	_connect_event_bus()
 	PerfLogger.init_session()
 	call_deferred("apply_video_settings")
-	if dev_tools_enabled:
-		call_deferred("_attach_dev_overlay")
 
 
 func _notification(what: int) -> void:
@@ -292,23 +287,6 @@ func flush_progress_if_dirty(allow_async: bool = true) -> Error:
 			wait_for_pending_progress_write()
 		return OK
 	return save_progress(allow_async)
-
-
-func _attach_dev_overlay() -> void:
-	if not BuildCapabilities.are_dev_tools_enabled():
-		return
-	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
-		return
-	if not ResourceLoader.exists(DEV_OVERLAY_SCRIPT_PATH):
-		return
-	var overlay_script: Resource = ResourceLoader.load(DEV_OVERLAY_SCRIPT_PATH)
-	if not (overlay_script is GDScript):
-		return
-	var inst: Variant = (overlay_script as GDScript).new()
-	if not (inst is CanvasLayer):
-		return
-	dev_overlay = inst as CanvasLayer
-	add_child(dev_overlay)
 
 
 func _connect_event_bus() -> void:
@@ -629,138 +607,6 @@ func _normalize_bracket_dict(raw: Variant) -> Dictionary:
 		for key_var in src.keys():
 			var k: String = str(key_var)
 			out[k] = int(src[key_var])
-	return out
-
-
-func _normalize_serialized_event(raw_ev: Variant) -> Dictionary:
-	if not (raw_ev is Dictionary):
-		return {}
-	var d: Dictionary = raw_ev as Dictionary
-	if d.is_empty():
-		return {}
-	var t: String = str(d.get("type", ""))
-	match t:
-		"key":
-			var code: int = int(d.get("code", 0))
-			if code == 0:
-				return {}
-			return {
-				"type": "key",
-				"code": code,
-				"ctrl_pressed": bool(d.get("ctrl_pressed", false)),
-				"alt_pressed": bool(d.get("alt_pressed", false)),
-				"shift_pressed": bool(d.get("shift_pressed", false)),
-			}
-		"mouse":
-			var btn: int = int(d.get("button", 0))
-			if btn == 0:
-				return {}
-			return {
-				"type": "mouse",
-				"button": btn,
-				"ctrl_pressed": bool(d.get("ctrl_pressed", false)),
-				"alt_pressed": bool(d.get("alt_pressed", false)),
-				"shift_pressed": bool(d.get("shift_pressed", false)),
-			}
-		"joy_button":
-			var jbtn: int = int(d.get("button", -1))
-			if jbtn < 0:
-				return {}
-			return {"type": "joy_button", "button": jbtn}
-		"joy_axis":
-			var axis: int = int(d.get("axis", -1))
-			if axis < 0:
-				return {}
-			return {"type": "joy_axis", "axis": axis, "dir": 1 if int(d.get("dir", 1)) >= 0 else -1}
-	return {}
-
-
-func _normalize_binding_slots(raw_val: Variant, expected_scope: String) -> Array:
-	var slots: Array = [{}, {}]
-	if raw_val is Array:
-		var arr: Array = raw_val as Array
-		for i in range(mini(arr.size(), 2)):
-			var norm_ev: Dictionary = _normalize_serialized_event(arr[i])
-			if norm_ev.is_empty():
-				continue
-			var ev_t: String = str(norm_ev.get("type", ""))
-			var is_gp: bool = ev_t == "joy_button" or ev_t == "joy_axis"
-			if (expected_scope == "gamepad" and is_gp) or (expected_scope == "pc" and not is_gp):
-				slots[i] = norm_ev
-		return slots
-	if raw_val is Dictionary:
-		var d: Dictionary = raw_val as Dictionary
-		if bool(d.get("unbound", false)) or d.is_empty():
-			return slots
-		var norm_single: Dictionary = _normalize_serialized_event(d)
-		if not norm_single.is_empty():
-			var ev_t: String = str(norm_single.get("type", ""))
-			var is_gp: bool = ev_t == "joy_button" or ev_t == "joy_axis"
-			if (expected_scope == "gamepad" and is_gp) or (expected_scope == "pc" and not is_gp):
-				slots[0] = norm_single
-	return slots
-
-
-func _normalize_custom_bindings(raw: Variant) -> Dictionary:
-	if not (raw is Dictionary):
-		return {}
-	var src: Dictionary = raw as Dictionary
-	if src.is_empty():
-		return {}
-	var pc_map: Dictionary = {}
-	var gamepad_map: Dictionary = {}
-	var is_scoped: bool = false
-	if src.has("pc") and src["pc"] is Dictionary:
-		is_scoped = true
-	if src.has("gamepad") and src["gamepad"] is Dictionary:
-		is_scoped = true
-	if is_scoped:
-		var raw_pc: Variant = src.get("pc", {})
-		if raw_pc is Dictionary:
-			for k_v: Variant in (raw_pc as Dictionary).keys():
-				var ev_v: Variant = (raw_pc as Dictionary)[k_v]
-				if ev_v is Array or ev_v is Dictionary:
-					pc_map[str(k_v)] = _normalize_binding_slots(ev_v, "pc")
-		var raw_gp: Variant = src.get("gamepad", {})
-		if raw_gp is Dictionary:
-			for k_v: Variant in (raw_gp as Dictionary).keys():
-				var ev_v: Variant = (raw_gp as Dictionary)[k_v]
-				if ev_v is Array or ev_v is Dictionary:
-					gamepad_map[str(k_v)] = _normalize_binding_slots(ev_v, "gamepad")
-	else:
-		# Migrazione trasparente da custom_bindings piatto legacy (pre-dual-column / pre-dual-slot)
-		for k_v: Variant in src.keys():
-			var act_key: String = str(k_v)
-			if act_key == "pc" or act_key == "gamepad":
-				continue
-			var ev_v: Variant = src[k_v]
-			if ev_v is Array:
-				var pc_slots: Array = _normalize_binding_slots(ev_v, "pc")
-				var gp_slots: Array = _normalize_binding_slots(ev_v, "gamepad")
-				if not (pc_slots[0] as Dictionary).is_empty() or not (pc_slots[1] as Dictionary).is_empty():
-					pc_map[act_key] = pc_slots
-				if not (gp_slots[0] as Dictionary).is_empty() or not (gp_slots[1] as Dictionary).is_empty():
-					gamepad_map[act_key] = gp_slots
-				continue
-			if not (ev_v is Dictionary):
-				continue
-			var ev_dict: Dictionary = ev_v as Dictionary
-			if bool(ev_dict.get("unbound", false)):
-				pc_map[act_key] = [{}, {}]
-				continue
-			var norm_ev: Dictionary = _normalize_serialized_event(ev_dict)
-			if norm_ev.is_empty():
-				continue
-			var ev_type: String = str(norm_ev.get("type", ""))
-			if ev_type == "joy_button" or ev_type == "joy_axis":
-				gamepad_map[act_key] = [norm_ev, {}]
-			else:
-				pc_map[act_key] = [norm_ev, {}]
-	var out: Dictionary = {}
-	if not pc_map.is_empty():
-		out["pc"] = pc_map
-	if not gamepad_map.is_empty():
-		out["gamepad"] = gamepad_map
 	return out
 
 
@@ -1229,7 +1075,7 @@ func _load_settings_cfg(path: String) -> void:
 	stick_deadzone = clampf(float(cfg.get_value("controls", "stick_deadzone", stick_deadzone)), 0.10, 0.50)
 	vibration_enabled = bool(cfg.get_value("controls", "vibration_enabled", vibration_enabled))
 	var raw_binds: Variant = cfg.get_value("controls", "custom_bindings", {})
-	custom_bindings = _normalize_custom_bindings(raw_binds)
+	custom_bindings = CustomBindingNormalizer.normalize_custom_bindings(raw_binds)
 
 	screen_shake_percent = clampf(
 		float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0
@@ -1320,13 +1166,6 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	training_combos_certified = _parse_string_array(d.get("training_combos_certified", []))
 	evidence_collected = _parse_string_array(d.get("evidence_collected", []))
 	combo_trials_completed = _normalize_combo_trials(d.get("combo_trials_completed", {}))
-
-
-func _load_progress_json(path: String) -> void:
-	var d: Dictionary = _read_json_dict_with_bak_recovery(path)
-	if d.is_empty():
-		return
-	_apply_progress_dict(d)
 
 
 func _load_legacy_cfg(path: String) -> void:
@@ -2130,12 +1969,6 @@ func _sanitize_equipped_accessories(raw_ids: Array[String]) -> Array[String]:
 	return clean
 
 
-func toggle_accessory(acc_id: String) -> bool:
-	# DEC-02: tutti i 21 accessori sono sempre attivi sotto cap StatModifier.compose (nessun toggle manuale ON/OFF).
-	var target: String = acc_id.strip_edges().to_lower()
-	return not GameDatabase.get_wardrobe_accessory(target).is_empty()
-
-
 func get_active_wardrobe_modifiers() -> Array[StatModifier]:
 	var out: Array[StatModifier] = []
 	for acc: Dictionary in GameDatabase.WARDROBE_ACCESSORIES:
@@ -2228,15 +2061,6 @@ func apply_video_settings(vp: Viewport = null) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_size(res)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED)
-
-
-func set_agent_tag(new_tag: String) -> void:
-	var clean: String = new_tag.strip_edges().left(16)
-	if clean.is_empty():
-		return
-	agent_tag = clean.to_upper()
-	save_progress()
-	profile_changed.emit()
 
 
 func apply_karma_choice(delta: int, label: String) -> void:
@@ -2435,7 +2259,7 @@ func set_setting(key: String, value: Variant) -> void:
 				var im: Node = get_node("/root/InputManager")
 				im.set("vibration_enabled", vibration_enabled)
 		"custom_bindings":
-			custom_bindings = _normalize_custom_bindings(value)
+			custom_bindings = CustomBindingNormalizer.normalize_custom_bindings(value)
 		"screen_shake_percent":
 			screen_shake_percent = clampf(float(value), 0.0, 1.0)
 		"reduce_flash_enabled":
