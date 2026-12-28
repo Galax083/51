@@ -942,6 +942,10 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _hud:
 		return
+	if _hud.is_blocking_input() and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_hud.close_overlay()
+		return
 	if event.is_action_pressed("pause"):
 		if _hud.is_blocking_input():
 			_hud.close_overlay()

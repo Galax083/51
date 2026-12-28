@@ -1,0 +1,171 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_RELEASE_TAG: "4.8-stable"
+
+jobs:
+  godot-verify:
+    name: Godot 4.8 Headless Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot ${{ env.GODOT_RELEASE_TAG }} Linux editor
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ env.GODOT_RELEASE_TAG }}-linux-x86_64-v1
+
+      - name: Install Godot ${{ env.GODOT_RELEASE_TAG }} Linux editor
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          GODOT_DIR="${{ runner.temp }}/godot"
+          mkdir -p "$GODOT_DIR"
+
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${{ env.GODOT_RELEASE_TAG }}"
+          curl -fsSL -o "${{ runner.temp }}/godot.zip" "${BASE_URL}/Godot_v${{ env.GODOT_RELEASE_TAG }}_linux.x86_64.zip"
+          unzip -q -o "${{ runner.temp }}/godot.zip" -d "$GODOT_DIR"
+          mv "$GODOT_DIR/Godot_v${{ env.GODOT_RELEASE_TAG }}_linux.x86_64" "$GODOT_DIR/godot"
+          chmod +x "$GODOT_DIR/godot"
+          rm -f "${{ runner.temp }}/godot.zip"
+
+      - name: Import Godot project resources
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          "$GODOT" --version
+          "$GODOT" --headless --path . --import --quit
+
+      - name: Boot project headlessly and check for script/parse errors
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          LOG_FILE="${{ runner.temp }}/godot-boot.log"
+          "$GODOT" --headless --path . --quit 2>&1 | tee "$LOG_FILE"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+            echo "::error::Godot headless boot reported SCRIPT ERROR or Parse Error." >&2
+            exit 1
+          fi
+
+      - name: Compile-check all GDScript files (autoload-aware)
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          LOG_FILE="${{ runner.temp }}/godot-script-check.log"
+          CHECK_GD="${{ runner.temp }}/check_all_gd.gd"
+          CHECK_TSCN="${{ runner.temp }}/check_all_gd.tscn"
+
+          cat << 'EOF' > "$CHECK_GD"
+          extends Node
+
+          func _ready() -> void:
+          	var files: Array[String] = []
+          	_collect_gd("res://", files)
+          	files.sort()
+          	var failed: int = 0
+          	for res_path: String in files:
+          		var res: Resource = ResourceLoader.load(res_path, "Script", ResourceLoader.CACHE_MODE_IGNORE)
+          		if res == null or not (res is GDScript):
+          			var rel_path: String = res_path.trim_prefix("res://")
+          			printerr("::error file=%s::Godot failed to compile %s" % [rel_path, res_path])
+          			failed += 1
+          	if files.is_empty():
+          		printerr("::error::No .gd files found to check.")
+          		get_tree().quit(1)
+          		return
+          	print("Checked %d GDScript files (%d failed)." % [files.size(), failed])
+          	get_tree().quit(1 if failed > 0 else 0)
+
+          func _collect_gd(dir_path: String, out: Array[String]) -> void:
+          	var dir: DirAccess = DirAccess.open(dir_path)
+          	if dir == null:
+          		return
+          	dir.list_dir_begin()
+          	var entry: String = dir.get_next()
+          	while entry != "":
+          		if entry.begins_with(".") or entry == "_drive_import":
+          			entry = dir.get_next()
+          			continue
+          		var full: String = dir_path.path_join(entry)
+          		if dir.current_is_dir():
+          			_collect_gd(full, out)
+          		elif entry.ends_with(".gd"):
+          			out.append(full)
+          		entry = dir.get_next()
+          	dir.list_dir_end()
+          EOF
+
+          cat << EOF > "$CHECK_TSCN"
+          [gd_scene load_steps=2 format=3]
+
+          [ext_resource type="Script" path="${CHECK_GD}" id="1"]
+
+          [node name="CheckAllGD" type="Node"]
+          script = ExtResource("1")
+          EOF
+
+          "$GODOT" --headless --path . "$CHECK_TSCN" 2>&1 | tee "$LOG_FILE"
+          rm -f "$CHECK_GD" "$CHECK_TSCN"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+            echo "::error::Godot reported SCRIPT ERROR or Parse Error while compiling GDScript files." >&2
+            exit 1
+          fi
+
+      - name: Run headless project verification suite (verify_project.tscn)
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          LOG_FILE="${{ runner.temp }}/godot-verify-project.log"
+          "$GODOT" --headless --path . res://scenes/tools/verify_project.tscn 2>&1 | tee "$LOG_FILE"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+            echo "::error::verify_project.tscn reported SCRIPT ERROR or Parse Error." >&2
+            exit 1
+          fi
+
+  python-tools:
+    name: Python Tools Syntax Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile Python scripts in tools/
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(tools/*.py)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Python files found in tools/." >&2
+            exit 1
+          fi
+          python3 -m py_compile "${files[@]}"
+          echo "Compiled ${#files[@]} Python scripts in tools/ successfully."
