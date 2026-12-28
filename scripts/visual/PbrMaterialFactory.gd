@@ -6,6 +6,7 @@ extends RefCounted
 
 static var _cache: Dictionary = {}
 static var _pbr_shader: Shader = null
+static var _fresnel_rim_shader: Shader = null
 
 static func _get_textures(preset: String) -> Dictionary:
 	if _cache.has(preset):
@@ -158,6 +159,54 @@ static func _get_pbr_shader() -> Shader:
 	if _pbr_shader == null:
 		_pbr_shader = load("res://shaders/stylized_pbr.gdshader")
 	return _pbr_shader
+
+static func make_fresnel_rim_material(
+	rim_color: Color = Color("#88ccff"),
+	rim_strength: float = 0.50,
+	rim_power: float = 3.0
+) -> ShaderMaterial:
+	if _fresnel_rim_shader == null:
+		_fresnel_rim_shader = load("res://shaders/fresnel_rim_pass.gdshader")
+	var mat := ShaderMaterial.new()
+	mat.shader = _fresnel_rim_shader
+	mat.set_shader_parameter("rim_color", rim_color)
+	mat.set_shader_parameter("rim_strength", rim_strength)
+	mat.set_shader_parameter("rim_power", rim_power)
+	mat.set_meta("is_fresnel_rim", true)
+	return mat
+
+static func apply_fresnel_rim_to_hierarchy(
+	root: Node3D,
+	rim_color: Color = Color("#88ccff"),
+	rim_strength: float = 0.50,
+	out_rim_mats: Array[ShaderMaterial] = []
+) -> void:
+	if root == null or rim_strength <= 0.0:
+		return
+	var pbr_shader: Shader = _get_pbr_shader()
+	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
+	for node: Node in meshes:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var surf_count: int = mi.mesh.get_surface_count()
+		for s: int in range(surf_count):
+			var cur_mat: Material = mi.get_active_material(s)
+			if cur_mat == null:
+				continue
+			if cur_mat is ShaderMaterial and cur_mat.shader == pbr_shader:
+				if not out_rim_mats.has(cur_mat as ShaderMaterial):
+					out_rim_mats.append(cur_mat as ShaderMaterial)
+				continue
+			var mat_copy: Material = cur_mat.duplicate() as Material
+			if mat_copy == null:
+				continue
+			var rim_pass: ShaderMaterial = make_fresnel_rim_material(rim_color, rim_strength, 3.0)
+			if mat_copy.next_pass != null and not bool(mat_copy.next_pass.get_meta("is_fresnel_rim", false)):
+				rim_pass.next_pass = mat_copy.next_pass
+			mat_copy.next_pass = rim_pass
+			mi.set_surface_override_material(s, mat_copy)
+			out_rim_mats.append(rim_pass)
 
 static func apply_studio_glb_pbr_overrides(
 	root: Node3D,

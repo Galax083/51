@@ -293,12 +293,18 @@ def enrich_fighter(fighter_dir: Path) -> dict[str, Any]:
             max_v = [float("-inf"), float("-inf"), float("-inf")]
             for dx, dy, dz in vec_list:
                 bin_buf.extend(struct.pack("<fff", dx, dy, dz))
-                if dx < min_v[0]: min_v[0] = dx
-                if dy < min_v[1]: min_v[1] = dy
-                if dz < min_v[2]: min_v[2] = dz
-                if dx > max_v[0]: max_v[0] = dx
-                if dy > max_v[1]: max_v[1] = dy
-                if dz > max_v[2]: max_v[2] = dz
+                if dx < min_v[0]:
+                    min_v[0] = dx
+                if dy < min_v[1]:
+                    min_v[1] = dy
+                if dz < min_v[2]:
+                    min_v[2] = dz
+                if dx > max_v[0]:
+                    max_v[0] = dx
+                if dy > max_v[1]:
+                    max_v[1] = dy
+                if dz > max_v[2]:
+                    max_v[2] = dz
             byte_len = len(bin_buf) - byte_off
             bv_idx = len(gltf["bufferViews"])
             gltf["bufferViews"].append(
