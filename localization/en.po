@@ -2177,8 +2177,20 @@ msgid "INPUT_DEVICE_KBM_ONLY"
 msgstr "KEYBOARD ONLY"
 
 #: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_SHARED_KB_P1"
+msgstr "KEYBOARD P1 (WASD)"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_SHARED_KB_P2"
+msgstr "KEYBOARD P2 (ARROWS)"
+
+#: scripts/autoload/InputManager.gd
 msgid "INPUT_KEY_ALT_L"
 msgstr "[Left Alt]"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_ARROWS"
+msgstr "[Arrows]"
 
 #: resources/input/glyphs_gamepad.tres
 #: scripts/autoload/InputManager.gd
@@ -2440,8 +2452,12 @@ msgid "Ruggito Kyokushin"
 msgstr "Kyokushin Roar"
 
 #: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_HIGH_CONTRAST"
+msgstr "High Contrast Mode (WCAG AAA — opaque surfaces, zero blur, crisp borders)"
+
+#: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_NOTE"
-msgstr "Accessibility options immediately reduce camera shake, hit-flash and OmniLight3D impact intensity, and halve spark particles."
+msgstr "Accessibility options immediately reduce camera shake, hit-flash and OmniLight3D impact intensity, halve spark particles, and enable high-contrast opaque surfaces across all menus and HUD."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_REDUCE_FLASH"

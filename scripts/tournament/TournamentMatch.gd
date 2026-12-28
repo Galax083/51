@@ -85,12 +85,17 @@ var _dropped_weapons: Array[RigidBody3D] = []
 var _p_combo_hits: int = 0
 var _p_combo_damage: float = 0.0
 var _p_combo_display_timer: float = 0.0
+var _e_combo_hits: int = 0
+var _e_combo_damage: float = 0.0
+var _e_combo_display_timer: float = 0.0
 var _p_total_dmg_dealt: float = 0.0
 var _e_total_dmg_dealt: float = 0.0
 var _p_max_combo: int = 0
+var _e_max_combo: int = 0
 var _match_elapsed: float = 0.0
 
 # HUD refs
+var _hud_root: Control
 var _p_card: PanelContainer
 var _e_card: PanelContainer
 var _p_portrait_slot: Control
@@ -111,6 +116,8 @@ var _p_status_lbl: Label
 var _e_status_lbl: Label
 var _p_move_lbl: Label
 var _p_chain_lbl: Label
+var _e_move_lbl: Label
+var _e_chain_lbl: Label
 var _round_pill_lbl: Label
 var _device_pill_lbl: Label
 var _cam_mode_lbl: Label
@@ -121,10 +128,21 @@ var _combo_panel: PanelContainer
 var _combo_lbl: Label
 var _combo_dmg_lbl: Label
 var _combo_tween: Tween
+var _e_combo_panel: PanelContainer
+var _e_combo_lbl: Label
+var _e_combo_dmg_lbl: Label
+var _e_combo_tween: Tween
 var _movelist_panel: PanelContainer
+var _movelist_scroll: ScrollContainer
 var _movelist_body: Label
+var _movelist_slot: int = 1
+var _movelist_tab_row: HBoxContainer
+var _movelist_p1_btn: Button
+var _movelist_p2_btn: Button
 var _end_panel: PanelContainer
 var _rematch_btn: Button
+var _end_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _p2_is_local: bool = false
 var _match_mode: String = "match"
 var _end_title: Label
@@ -178,6 +196,8 @@ func _exit_tree() -> void:
 			_combo_drill.input_recorded.disconnect(cb_di)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
+		gs.call("set_combat_active", false)
+		gs.call("flush_progress_if_dirty")
 		var cb_settings := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
 			gs.disconnect("settings_changed", cb_settings)
@@ -186,6 +206,11 @@ func _exit_tree() -> void:
 		var cb_dev := Callable(self, "_on_input_device_changed")
 		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
 			ipm.disconnect("input_device_changed", cb_dev)
+	if has_node("/root/InputManager"):
+		var im: Node = get_node("/root/InputManager")
+		var cb_slots := Callable(self, "_on_joypad_slots_changed")
+		if im.has_signal("joypad_slots_changed") and im.is_connected("joypad_slots_changed", cb_slots):
+			im.disconnect("joypad_slots_changed", cb_slots)
 
 func _reset_time_scale() -> void:
 	if has_node("/root/TimeScaleManager"):
@@ -195,6 +220,9 @@ func _reset_time_scale() -> void:
 
 func _on_input_device_changed(_d: String) -> void:
 	_refresh_controls_and_movelist()
+
+func _on_joypad_slots_changed() -> void:
+	_refresh_movelist_text()
 
 func _ready() -> void:
 	_reset_time_scale()
@@ -223,6 +251,8 @@ func _ready() -> void:
 	GameState.settings_changed.connect(_on_settings_changed)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
+	if has_node("/root/InputManager"):
+		InputManager.joypad_slots_changed.connect(_on_joypad_slots_changed)
 
 	var t_build0 := Time.get_ticks_usec()
 	var arena_data := ArenaBuilder.build_arena(_arena_id_cached, {
@@ -268,7 +298,7 @@ func _ready() -> void:
 			p1_scheme = "pad_0"
 			p2_scheme = "pad_1"
 		"kbm_vs_pad":
-			p1_scheme = "p1_default"
+			p1_scheme = "kbm_only"
 			p2_scheme = "pad_0"
 		"shared_kb":
 			p1_scheme = "kb_shared_p1"
@@ -398,8 +428,16 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 				_e_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
 				_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if r >= 0.99 else UiThemeFactory.COL_MUTED)
 		)
+		f.combo_sequence_changed.connect(func(txt: String):
+			if _e_chain_lbl: _e_chain_lbl.text = txt
+		)
 		f.statuses_changed.connect(func(st: Array): _update_status_label(_e_status_lbl, st))
-		f.form_changed.connect(func(_fl: String): _update_name_labels())
+		f.form_changed.connect(func(_fl: String):
+			_update_name_labels()
+			if _p2_is_local:
+				_refresh_movelist_text()
+				_flash_banner("%s!" % f.get_form_label(), 0.7)
+		)
 
 	_connect_fighter_vfx(f)
 
@@ -420,6 +458,13 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	if _hud_root and is_instance_valid(_hud_root):
+		_hud_root.theme = UiThemeFactory.create_terminal_theme()
+	if _p_card and is_instance_valid(_p_card):
+		_p_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	if _e_card and is_instance_valid(_e_card):
+		_e_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_hud(arena_id: String) -> void:
 	var canvas := CanvasLayer.new()
@@ -439,6 +484,7 @@ func _build_hud(arena_id: String) -> void:
 	root.theme = UiThemeFactory.create_terminal_theme()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(root)
+	_hud_root = root
 
 	# Responsive MarginContainer wrapper (zero clipping/duplication on Player 2)
 	var safe_margin := MarginContainer.new()
@@ -721,6 +767,42 @@ func _build_hud(arena_id: String) -> void:
 
 	if _is_training:
 		_build_training_checklist_panel(mid_row)
+	elif _p2_is_local:
+		var right_col := VBoxContainer.new()
+		right_col.name = "P2RightColumn"
+		right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		right_col.add_theme_constant_override("separation", 4)
+		mid_row.add_child(right_col)
+
+		_e_move_lbl = Label.new()
+		_e_move_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		UiThemeFactory.style_outlined_label(_e_move_lbl, 15, Color("#ff9bb8"), 4)
+		right_col.add_child(_e_move_lbl)
+
+		_e_chain_lbl = Label.new()
+		_e_chain_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		UiThemeFactory.style_outlined_label(_e_chain_lbl, 13, UiThemeFactory.COL_DANGER, 4)
+		right_col.add_child(_e_chain_lbl)
+
+		_e_combo_panel = PanelContainer.new()
+		_e_combo_panel.name = "P2ComboDamagePanel"
+		_e_combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_e_combo_panel.visible = false
+		_e_combo_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER, Color(0.06, 0.025, 0.035, 0.84), 1))
+		right_col.add_child(_e_combo_panel)
+		var e_combo_vb := VBoxContainer.new()
+		e_combo_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		e_combo_vb.add_theme_constant_override("separation", 1)
+		_e_combo_panel.add_child(e_combo_vb)
+		_e_combo_lbl = Label.new()
+		_e_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		UiThemeFactory.style_combo_label(_e_combo_lbl, 26, UiThemeFactory.COL_DANGER)
+		e_combo_vb.add_child(_e_combo_lbl)
+		_e_combo_dmg_lbl = Label.new()
+		_e_combo_dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_e_combo_dmg_lbl.add_theme_font_size_override("font_size", 13)
+		_e_combo_dmg_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		e_combo_vb.add_child(_e_combo_dmg_lbl)
 
 	# --- BOTTOM CONTROLS DOCK ---
 	var arena_info := GameDatabase.get_arena(arena_id)
@@ -779,16 +861,39 @@ func _build_hud(arena_id: String) -> void:
 	_movelist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 1))
 	_movelist_panel.visible = false
 	root.add_child(_movelist_panel)
-	var mv_scroll := ScrollContainer.new()
-	mv_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mv_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_movelist_panel.add_child(mv_scroll)
+	var mv_vbox := VBoxContainer.new()
+	mv_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mv_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mv_vbox.add_theme_constant_override("separation", 6)
+	_movelist_panel.add_child(mv_vbox)
+	if _p2_is_local:
+		_movelist_tab_row = HBoxContainer.new()
+		_movelist_tab_row.name = "MovelistTabRow"
+		_movelist_tab_row.add_theme_constant_override("separation", 6)
+		mv_vbox.add_child(_movelist_tab_row)
+		_movelist_p1_btn = Button.new()
+		_movelist_p1_btn.name = "MovelistTabP1"
+		_movelist_p1_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_movelist_p1_btn.add_theme_font_size_override("font_size", 12)
+		_movelist_p1_btn.pressed.connect(func(): _set_movelist_slot(1))
+		_movelist_tab_row.add_child(_movelist_p1_btn)
+		_movelist_p2_btn = Button.new()
+		_movelist_p2_btn.name = "MovelistTabP2"
+		_movelist_p2_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_movelist_p2_btn.add_theme_font_size_override("font_size", 12)
+		_movelist_p2_btn.pressed.connect(func(): _set_movelist_slot(2))
+		_movelist_tab_row.add_child(_movelist_p2_btn)
+	_movelist_scroll = ScrollContainer.new()
+	_movelist_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_movelist_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_movelist_scroll.focus_mode = Control.FOCUS_ALL
+	mv_vbox.add_child(_movelist_scroll)
 	_movelist_body = Label.new()
 	_movelist_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_movelist_body.add_theme_font_size_override("font_size", 12)
 	_movelist_body.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_movelist_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mv_scroll.add_child(_movelist_body)
+	_movelist_scroll.add_child(_movelist_body)
 
 	# --- END MATCH SUMMARY & INSTANT REMATCH ---
 	_end_panel = PanelContainer.new()
@@ -1080,6 +1185,7 @@ func reset_training_state() -> void:
 	if _combo_panel:
 		_combo_panel.visible = false
 	_phase = "fight"
+	GameState.set_combat_active(true)
 	_timer_lbl.text = "∞"
 	if _banner_lbl:
 		_banner_lbl.visible = false
@@ -1377,15 +1483,31 @@ func _refresh_controls_and_movelist() -> void:
 	if _combo_drill != null and is_instance_valid(_combo_drill) and _drill_input_lbl != null:
 		_drill_input_lbl.text = InputPromptManager.format_tokens(_combo_drill.get_target_move_notation())
 
+func _set_movelist_slot(slot: int) -> void:
+	_movelist_slot = 2 if (slot == 2 and _p2_is_local and _enemy_fighter != null) else 1
+	_refresh_movelist_text()
+
 func _refresh_movelist_text() -> void:
 	if _movelist_body == null or _player_fighter == null:
 		return
-	var ms := _player_fighter.moveset
-	var fd: FighterData = _player_fighter.fighter_data
+	var active_slot: int = 2 if (_p2_is_local and _movelist_slot == 2 and _enemy_fighter != null) else 1
+	var target_fighter: FighterActor = _enemy_fighter if active_slot == 2 else _player_fighter
+	if _p2_is_local and _movelist_p1_btn != null and _movelist_p2_btn != null:
+		var p1_label := "P1: %s" % _player_fighter.fighter_id.to_upper()
+		var p2_label := "P2: %s" % (_enemy_fighter.fighter_id.to_upper() if _enemy_fighter != null else "P2")
+		_movelist_p1_btn.text = ("▶ " + p1_label) if active_slot == 1 else p1_label
+		_movelist_p2_btn.text = ("▶ " + p2_label) if active_slot == 2 else p2_label
+		_movelist_p1_btn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if active_slot == 1 else UiThemeFactory.COL_MUTED)
+		_movelist_p2_btn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if active_slot == 2 else UiThemeFactory.COL_MUTED)
+	var ch: PlayerInputChannel = target_fighter.input_channel
+	var dev_label: String = InputManager.get_device_label_for_channel(ch) if _p2_is_local else InputPromptManager.get_device_label()
+	var ms := target_fighter.moveset
+	var fd: FighterData = target_fighter.fighter_data
 	var lines: Array[String] = []
-	lines.append("15 MOSSE — %s [%s]" % [_player_fighter.fighter_id.to_upper(), _player_fighter.get_form_label()])
-	lines.append("%s  •  %s" % [str(ms.get("archetype", "")), InputPromptManager.get_device_label()])
-	var eff_mod := _player_fighter.get_effective_stat_modifier()
+	var slot_prefix := ("P%d • " % active_slot) if _p2_is_local else ""
+	lines.append("%s15 MOSSE — %s [%s]" % [slot_prefix, target_fighter.fighter_id.to_upper(), target_fighter.get_form_label()])
+	lines.append("%s  •  %s" % [str(ms.get("archetype", "")), dev_label])
+	var eff_mod := target_fighter.get_effective_stat_modifier()
 	if not eff_mod.label.is_empty():
 		lines.append("MOD: %s" % eff_mod.label)
 	lines.append("──────────────────────────────")
@@ -1414,8 +1536,9 @@ func _refresh_movelist_text() -> void:
 		lines.append("3 {SUBSTITUTION}: Sostituzione L1")
 		lines.append("4 {SPECIAL}: %s" % str(btns.get("4", {}).get("name", "-")))
 	lines.append("")
-	lines.append("PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}")
-	_movelist_body.text = InputPromptManager.format_tokens("\n".join(lines))
+	lines.append("PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}  •  FORMA {TRANSFORM}")
+	var raw_text := "\n".join(lines)
+	_movelist_body.text = InputManager.format_tokens_for_channel(raw_text, ch) if _p2_is_local else InputPromptManager.format_tokens(raw_text)
 
 func _update_status_label(lbl: Label, statuses: Array) -> void:
 	if lbl == null:
@@ -1497,14 +1620,23 @@ func _start_round() -> void:
 	_p_combo_hits = 0
 	_p_combo_damage = 0.0
 	_p_combo_display_timer = 0.0
+	_e_combo_hits = 0
+	_e_combo_damage = 0.0
+	_e_combo_display_timer = 0.0
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
 	_player_fighter.reset_for_round(Vector3(-3.0, 0.2, 0.0))
 	_enemy_fighter.reset_for_round(Vector3(3.0, 0.2, 0.0))
 	if _combo_panel:
 		_combo_panel.visible = false
+	if _e_combo_panel:
+		_e_combo_panel.visible = false
 	_p_move_lbl.text = ""
 	_p_chain_lbl.text = ""
+	if _e_move_lbl:
+		_e_move_lbl.text = ""
+	if _e_chain_lbl:
+		_e_chain_lbl.text = ""
 	_timer_lbl.text = "99"
 	if _round_num == 1:
 		_phase = "vs_intro"
@@ -1545,9 +1677,11 @@ func instant_rematch() -> void:
 	_p_total_dmg_dealt = 0.0
 	_e_total_dmg_dealt = 0.0
 	_p_max_combo = 0
+	_e_max_combo = 0
 	_match_elapsed = 0.0
 	if _end_panel:
 		_end_panel.visible = false
+	_end_focus_scope.close(true)
 	_start_round()
 
 func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
@@ -1647,6 +1781,9 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 			if mv_id.is_empty() and attacker.sim.active_move != null:
 				mv_id = attacker.sim.active_move.move_id
 			_mark_training_move_done(mv_id)
+	elif attacker == _enemy_fighter and _p2_is_local and _e_move_lbl != null:
+		_e_move_lbl.text = mv_name + " «"
+		_e_move_lbl.add_theme_color_override("font_color", trail_col)
 	var an := str(mv.get("anim", ""))
 	if kind == "grab":
 		trigger_camera_cut(attacker, attacker.opponent, "grab", 0.55)
@@ -1783,11 +1920,14 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 				_vfx_pool.spawn_decal(Vector3(victim.global_position.x, 0.05, victim.global_position.z), burst_col.darkened(0.5), 0.8, 4.0)
 			AudioManager.play_sfx_3d(self, "hit", pos)
 
-	if attacker == _player_fighter or victim == _player_fighter:
-		var r_weak := 0.55 if (is_finisher or is_super) else (0.35 if is_heavy else 0.18)
-		var r_strong := 0.85 if (is_finisher or is_super) else (0.55 if is_heavy else 0.25)
-		var r_dur := 0.28 if (is_finisher or is_super) else (0.16 if is_heavy else 0.08)
-		InputManager.play_rumble(r_weak * (0.45 if is_blocked else 1.0), r_strong * (0.45 if is_blocked else 1.0), r_dur)
+	var r_scale: float = 0.45 if is_blocked else 1.0
+	var r_weak: float = (0.55 if (is_finisher or is_super) else (0.35 if is_heavy else 0.18)) * r_scale
+	var r_strong: float = (0.85 if (is_finisher or is_super) else (0.55 if is_heavy else 0.25)) * r_scale
+	var r_dur: float = 0.28 if (is_finisher or is_super) else (0.16 if is_heavy else 0.08)
+	if attacker != null and not attacker.is_ai:
+		InputManager.play_rumble_for_slot(attacker.player_slot, r_weak, r_strong, r_dur)
+	if victim != null and not victim.is_ai and victim != attacker:
+		InputManager.play_rumble_for_slot(victim.player_slot, r_weak, r_strong, r_dur)
 
 	if attacker == _player_fighter and not is_blocked:
 		if attacker.combo_hits <= 1:
@@ -1808,6 +1948,25 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 				_combo_panel.scale = Vector2(1.14, 1.14)
 				_combo_tween = create_tween()
 				_combo_tween.tween_property(_combo_panel, "scale", Vector2.ONE, 0.14)
+	elif attacker == _enemy_fighter and _p2_is_local and not is_blocked:
+		if attacker.combo_hits <= 1:
+			_e_combo_damage = dmg
+		else:
+			_e_combo_damage += dmg
+		_e_combo_hits = attacker.combo_hits
+		_e_max_combo = maxi(_e_max_combo, _e_combo_hits)
+		_e_combo_display_timer = 2.4
+		if _e_combo_panel and _e_combo_lbl and _e_combo_dmg_lbl:
+			_e_combo_lbl.text = "%d HIT COMBO" % _e_combo_hits if _e_combo_hits >= 2 else "COLPO!"
+			_e_combo_dmg_lbl.text = "DAMAGE: %d HP" % int(roundf(_e_combo_damage))
+			_e_combo_panel.visible = true
+			if is_inside_tree():
+				if _e_combo_tween != null and _e_combo_tween.is_valid():
+					_e_combo_tween.kill()
+				_e_combo_panel.pivot_offset = _e_combo_panel.size * 0.5
+				_e_combo_panel.scale = Vector2(1.14, 1.14)
+				_e_combo_tween = create_tween()
+				_e_combo_tween.tween_property(_e_combo_panel, "scale", Vector2.ONE, 0.14)
 
 	if is_finisher and not _is_training:
 		_banner_lbl.text = "BRUTAL! / K.O.!"
@@ -1890,11 +2049,13 @@ func _finalize_ko_slowmo() -> void:
 	else:
 		_e_rounds += 1
 		_enemy_fighter.set_victory()
-		_banner_lbl.text = "K.O.! — PUNTO CPU"
+		_banner_lbl.text = "K.O.! — PUNTO %s" % ("P2" if _p2_is_local else "CPU")
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.6
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 
 func resolve_time_over() -> void:
 	if _is_training or _phase != "fight":
@@ -1913,11 +2074,13 @@ func resolve_time_over() -> void:
 	else:
 		_e_rounds += 1
 		_enemy_fighter.set_victory()
-		_banner_lbl.text = "TIME OVER — PUNTO CPU"
+		_banner_lbl.text = "TIME OVER — PUNTO %s" % ("P2" if _p2_is_local else "CPU")
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.8
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 
 func _add_camera_shake(amount: float) -> void:
 	if _arena_cam != null:
@@ -1989,6 +2152,13 @@ func _process(delta: float) -> void:
 			_combo_panel.visible = false
 			_p_combo_damage = 0.0
 			_p_combo_hits = 0
+
+	if _e_combo_display_timer > 0.0:
+		_e_combo_display_timer -= delta
+		if _e_combo_display_timer <= 0.0 and _e_combo_panel:
+			_e_combo_panel.visible = false
+			_e_combo_damage = 0.0
+			_e_combo_hits = 0
 
 	for i in range(_traps.size() - 1, -1, -1):
 		var tr: Dictionary = _traps[i]
@@ -2108,6 +2278,7 @@ func _process(delta: float) -> void:
 				if _phase_timer <= 0.0:
 					_banner_lbl.visible = false
 					_phase = "fight"
+					GameState.set_combat_active(true)
 					_player_fighter.match_active = true
 					_enemy_fighter.match_active = true
 		"intro":
@@ -2118,6 +2289,7 @@ func _process(delta: float) -> void:
 			if _phase_timer <= 0.0:
 				_banner_lbl.visible = false
 				_phase = "fight"
+				GameState.set_combat_active(true)
 				_player_fighter.match_active = true
 				_enemy_fighter.match_active = true
 		"fight":
@@ -2155,7 +2327,9 @@ func _finish_match() -> void:
 	_banner_lbl.visible = false
 	if _movelist_panel:
 		_movelist_panel.visible = false
+		_movelist_focus_scope.close(false)
 	_end_panel.visible = true
+	_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
 	var p2_tag := "P2" if _p2_is_local else "CPU"
 	var p1_won := _p_rounds >= _rounds_to_win
 	if has_node("/root/EventBus"):
@@ -2191,10 +2365,19 @@ func _finish_match() -> void:
 		_end_title.text = ("VITTORIA P2!" if _p2_is_local else "SCONFITTA — RITENTA")
 		_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	if _end_summary_lbl:
-		_end_summary_lbl.text = "Formato: Best of %d  •  Punteggio: %d - %d\nMax Combo P1: %d HIT  •  Durata: %ds\nDanni Inflitti — P1: %d HP  |  %s: %d HP%s" % [
-			_best_of, _p_rounds, _e_rounds, _p_max_combo, int(roundf(_match_elapsed)),
+		var combo_line := ("Max Combo P1: %d HIT  |  P2: %d HIT  •  Durata: %ds" % [_p_max_combo, _e_max_combo, int(roundf(_match_elapsed))]) if _p2_is_local else ("Max Combo P1: %d HIT  •  Durata: %ds" % [_p_max_combo, int(roundf(_match_elapsed))])
+		_end_summary_lbl.text = "Formato: Best of %d  •  Punteggio: %d - %d\n%s\nDanni Inflitti — P1: %d HP  |  %s: %d HP%s" % [
+			_best_of, _p_rounds, _e_rounds, combo_line,
 			int(roundf(_p_total_dmg_dealt)), p2_tag, int(roundf(_e_total_dmg_dealt)), extra_note
 		]
+
+func _input(event: InputEvent) -> void:
+	if _end_panel != null and _end_panel.visible:
+		if _end_focus_scope.handle_input(event):
+			return
+	elif _movelist_panel != null and _movelist_panel.visible:
+		if _movelist_focus_scope.handle_input(event, _movelist_scroll):
+			return
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_training and event is InputEventKey:
@@ -2218,18 +2401,38 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		if _arena_cam != null:
 			_arena_cam.add_manual_orbit(-mm.relative.x * 0.0052, mm.relative.y * 0.0038, 2.2)
+	elif event.is_action_pressed("ui_cancel") and _movelist_panel != null and _movelist_panel.visible:
+		_movelist_panel.visible = false
+		_movelist_focus_scope.close(true)
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause"):
+		_end_focus_scope.close(false)
+		_movelist_focus_scope.close(false)
 		_reset_time_scale()
 		_return_to_hub_or_title()
 	elif event.is_action_pressed("movelist"):
 		if _movelist_panel:
+			if not _movelist_panel.visible and _p2_is_local and event is InputEventJoypadButton and _enemy_fighter != null and _enemy_fighter.input_channel != null:
+				var jb := event as InputEventJoypadButton
+				if _enemy_fighter.input_channel.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT and jb.device == _enemy_fighter.input_channel.joy_device_id:
+					_movelist_slot = 2
+				else:
+					_movelist_slot = 1
 			_movelist_panel.visible = not _movelist_panel.visible
+			if _movelist_panel.visible:
+				_refresh_movelist_text()
+				_movelist_focus_scope.set_scroll_container(_movelist_scroll)
+				_movelist_focus_scope.open(_movelist_panel, _movelist_scroll, _movelist_scroll)
+			else:
+				_movelist_focus_scope.close(true)
 	elif event.is_action_pressed("toggle_auto_cam"):
 		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode])
 		_flash_banner("CAMERA: %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode], 0.8)
 
 func _return_to_hub_or_title() -> void:
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 	if has_node("/root/HubSceneRouter"):
 		get_node("/root/HubSceneRouter").call("return_to_hub")
 	else:

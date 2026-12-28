@@ -2177,8 +2177,20 @@ msgid "INPUT_DEVICE_KBM_ONLY"
 msgstr "SOLO TASTIERA"
 
 #: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_SHARED_KB_P1"
+msgstr "TASTIERA P1 (WASD)"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_SHARED_KB_P2"
+msgstr "TASTIERA P2 (FRECCE)"
+
+#: scripts/autoload/InputManager.gd
 msgid "INPUT_KEY_ALT_L"
 msgstr "[Alt SX]"
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_ARROWS"
+msgstr "[Frecce]"
 
 #: resources/input/glyphs_gamepad.tres
 #: scripts/autoload/InputManager.gd
@@ -2440,8 +2452,12 @@ msgid "Ruggito Kyokushin"
 msgstr "Ruggito Kyokushin"
 
 #: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_HIGH_CONTRAST"
+msgstr "Modalità Alto Contrasto (WCAG AAA — superfici opache, zero blur, bordi netti)"
+
+#: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_NOTE"
-msgstr "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi e dimezzano le scintille."
+msgstr "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi, dimezzano le scintille e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_REDUCE_FLASH"

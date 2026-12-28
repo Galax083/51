@@ -23,8 +23,15 @@ const PROFILES_DIR := "user://profiles"
 const QA_SANDBOX_PREFIX := "user://live_qa_sandbox/"
 const SETTINGS_VERSION := 3
 const SAVE_VERSION := 3
+const DIRTY_FLUSH_DEBOUNCE_SEC: float = 1.0
 
 var _qa_sandbox: bool = false
+var _progress_dirty: bool = false
+var _combat_active: bool = false
+var _dirty_flush_timer: Timer = null
+var _save_io_mutex: Mutex = Mutex.new()
+var _pending_save_task_id: int = -1
+var _progress_disk_writes: int = 0
 
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
@@ -165,6 +172,7 @@ var locale_is_auto: bool = true
 # Accessibilità (v1.4)
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
+var high_contrast_enabled: bool = false
 
 var dev_overlay: DevOverlay = null
 
@@ -185,11 +193,59 @@ func _ready() -> void:
 		if arg.begins_with("--live-qa"):
 			_qa_sandbox = true
 			break
+	_dirty_flush_timer = Timer.new()
+	_dirty_flush_timer.name = "DirtyFlushTimer"
+	_dirty_flush_timer.one_shot = true
+	_dirty_flush_timer.wait_time = DIRTY_FLUSH_DEBOUNCE_SEC
+	_dirty_flush_timer.timeout.connect(_on_dirty_flush_timeout)
+	add_child(_dirty_flush_timer)
 	load_data()
 	_connect_event_bus()
 	PerfLogger.init_session()
 	call_deferred("apply_video_settings")
 	call_deferred("_attach_dev_overlay")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
+		flush_progress_if_dirty(false)
+
+func _on_dirty_flush_timeout() -> void:
+	if _combat_active:
+		return
+	flush_progress_if_dirty(true)
+
+func is_progress_dirty() -> bool:
+	return _progress_dirty
+
+func is_combat_active() -> bool:
+	return _combat_active
+
+func set_combat_active(active: bool) -> void:
+	_combat_active = active
+	if _combat_active and _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
+		_dirty_flush_timer.stop()
+
+func get_progress_disk_write_count() -> int:
+	return _progress_disk_writes
+
+func mark_progress_dirty() -> void:
+	_progress_dirty = true
+	if not _combat_active and _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer) and is_inside_tree():
+		_dirty_flush_timer.start(DIRTY_FLUSH_DEBOUNCE_SEC)
+
+func wait_for_pending_progress_write() -> void:
+	if _pending_save_task_id >= 0:
+		WorkerThreadPool.wait_for_task_completion(_pending_save_task_id)
+		_pending_save_task_id = -1
+
+func flush_progress_if_dirty(allow_async: bool = true) -> Error:
+	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
+		_dirty_flush_timer.stop()
+	if not _progress_dirty:
+		if not allow_async:
+			wait_for_pending_progress_write()
+		return OK
+	return save_progress(allow_async)
 
 func _attach_dev_overlay() -> void:
 	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
@@ -216,11 +272,11 @@ func _connect_event_bus() -> void:
 
 func _on_eventbus_jankie_link_started(_attacker_id: String, _victim_id: String) -> void:
 	jankie_links_total += 1
-	save_progress()
+	mark_progress_dirty()
 
 func _on_eventbus_substitution_triggered(_actor_id: String, _player_slot: int) -> void:
 	substitutions_total += 1
-	save_progress()
+	mark_progress_dirty()
 
 func _on_eventbus_match_finished(
 	winner_id: String,
@@ -230,6 +286,7 @@ func _on_eventbus_match_finished(
 	_p1_rounds: int,
 	_p2_rounds: int
 ) -> void:
+	set_combat_active(false)
 	matches_played += 1
 	if p1_won:
 		matches_won += 1
@@ -237,7 +294,8 @@ func _on_eventbus_match_finished(
 	if not p1_id.is_empty():
 		fighter_usage[p1_id] = int(fighter_usage.get(p1_id, 0)) + 1
 	compute_investigator_rank()
-	save_progress()
+	mark_progress_dirty()
+	flush_progress_if_dirty(true)
 	profile_changed.emit()
 
 func _on_eventbus_evidence_collected(evidence_id: String) -> void:
@@ -451,6 +509,7 @@ func _read_active_profile_uid() -> String:
 	return str(cfg.get_value("active", "slug_uid", "")).strip_edges()
 
 func _load_profile_by_uid(uid: String) -> bool:
+	wait_for_pending_progress_write()
 	var clean_uid: String = uid.strip_edges()
 	if clean_uid.is_empty():
 		return false
@@ -509,6 +568,7 @@ func set_locale(new_locale: String, persist: bool = true) -> void:
 		settings_changed.emit()
 
 func load_data() -> void:
+	wait_for_pending_progress_write()
 	if FileAccess.file_exists(_p_settings()):
 		_load_settings_cfg(_p_settings())
 	else:
@@ -591,6 +651,7 @@ func _load_settings_cfg(path: String) -> void:
 
 	screen_shake_percent = clampf(float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
+	high_contrast_enabled = bool(cfg.get_value("accessibility", "high_contrast_enabled", high_contrast_enabled))
 
 	if cfg.has_section_key("general", "locale"):
 		var raw_loc: String = str(cfg.get_value("general", "locale", "")).strip_edges().to_lower()
@@ -734,6 +795,7 @@ func save_settings() -> Error:
 
 	cfg.set_value("accessibility", "screen_shake_percent", screen_shake_percent)
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
+	cfg.set_value("accessibility", "high_contrast_enabled", high_contrast_enabled)
 
 	if not locale_is_auto:
 		cfg.set_value("general", "locale", locale)
@@ -778,9 +840,18 @@ func _build_state_dict() -> Dictionary:
 		"combo_trials_completed": combo_trials_completed,
 	}
 
-func save_progress() -> Error:
+func _write_progress_payload_locked(target_path: String, payload: String) -> Error:
+	_save_io_mutex.lock()
+	var err: Error = _atomic_write_text_with_backup(target_path, payload)
+	_save_io_mutex.unlock()
+	return err
+
+func save_progress(async_write: bool = false) -> Error:
+	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
+		_dirty_flush_timer.stop()
 	if slug_uid.is_empty():
 		if not profile_registered:
+			_progress_dirty = false
 			return OK
 		slug_uid = generate_slug_uid(agent_tag, "auto")
 	last_updated_utc = _utc_now_iso()
@@ -794,7 +865,17 @@ func save_progress() -> Error:
 		"checksum_sha256": last_checksum_sha256,
 		"cloud_provider": cloud_provider,
 	}
-	return _atomic_write_text_with_backup(get_profile_save_path(slug_uid), JSON.stringify(state_dict, "\t"))
+	var abs_target: String = ProjectSettings.globalize_path(get_profile_save_path(slug_uid))
+	var payload: String = JSON.stringify(state_dict, "\t")
+	_progress_dirty = false
+	wait_for_pending_progress_write()
+	_progress_disk_writes += 1
+	if async_write:
+		_pending_save_task_id = WorkerThreadPool.add_task(
+			Callable(self, "_write_progress_payload_locked").bind(abs_target, payload)
+		)
+		return OK
+	return _write_progress_payload_locked(abs_target, payload)
 
 func validate_agent_tag(raw_tag: String) -> Dictionary:
 	var clean: String = raw_tag.strip_edges().to_upper()
@@ -843,6 +924,7 @@ func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> D
 	if not bool(validation["ok"]):
 		return {"ok": false, "slug_uid": "", "error": str(validation["error"])}
 
+	flush_progress_if_dirty(false)
 	_reset_profile_state()
 	agent_tag = str(validation["clean"])
 	agent_avatar = _sanitize_avatar_id(avatar_id)
@@ -888,6 +970,7 @@ func update_profile_identity(new_tag: String, new_avatar: String, new_fighter_id
 	return {"ok": true, "slug_uid": slug_uid, "error": ""}
 
 func list_profiles() -> Array[Dictionary]:
+	wait_for_pending_progress_write()
 	var profiles: Array[Dictionary] = []
 	var abs_dir: String = ProjectSettings.globalize_path(_p_profiles_dir())
 	if not DirAccess.dir_exists_absolute(abs_dir):
@@ -922,6 +1005,7 @@ func list_profiles() -> Array[Dictionary]:
 	return profiles
 
 func switch_profile(target_uid: String) -> bool:
+	flush_progress_if_dirty(false)
 	if not _load_profile_by_uid(target_uid):
 		return false
 	profile_registered = true
@@ -935,6 +1019,7 @@ func switch_profile(target_uid: String) -> bool:
 	return true
 
 func export_profile_backup(target_dir: String = "user://backups") -> String:
+	flush_progress_if_dirty(false)
 	if slug_uid.is_empty():
 		return ""
 	var clean_dir: String = target_dir.rstrip("/")
@@ -964,7 +1049,7 @@ func consume_auto_login_banner() -> String:
 func record_combo_damage(dmg: int) -> void:
 	if dmg > max_combo_damage:
 		max_combo_damage = dmg
-		save_progress()
+		mark_progress_dirty()
 		profile_changed.emit()
 
 func record_tournament_bracket_win(bracket_size: int, fighter_id: String) -> void:
@@ -1219,7 +1304,7 @@ func register_combo(combo_count: int) -> void:
 		max_combo = combo_count
 		add_combo_points(1)
 		compute_investigator_rank()
-		save_progress()
+		mark_progress_dirty()
 		profile_changed.emit()
 	if combo_count >= 5:
 		unlock_trophy("fatality_mokujin")
@@ -1229,12 +1314,13 @@ func add_combo_points(amount: int) -> void:
 		return
 	combo_points += amount
 	combo_points_changed.emit(combo_points)
-	save_progress()
+	mark_progress_dirty()
 
 func record_char_hit(char_id: String, points: int = 1) -> void:
 	hits_by_char[char_id] = int(hits_by_char.get(char_id, 0)) + 1
 	combo_points += points
 	combo_points_changed.emit(combo_points)
+	mark_progress_dirty()
 
 func is_combo_unlocked(combo_id: String) -> bool:
 	if combo_id.is_empty():
@@ -1301,7 +1387,7 @@ func unlock_trophy(trophy_id: String) -> bool:
 		return false
 	trophies_unlocked.append(trophy_id)
 	compute_investigator_rank()
-	save_progress()
+	mark_progress_dirty()
 	trophy_unlocked.emit(trophy_id)
 	profile_changed.emit()
 	if has_node("/root/EventBus"):
@@ -1379,6 +1465,8 @@ func set_setting(key: String, value: Variant) -> void:
 		"locale":
 			set_locale(str(value), true)
 			return
+		"high_contrast_enabled":
+			high_contrast_enabled = bool(value)
 		_: return
 	if need_video:
 		apply_video_settings()

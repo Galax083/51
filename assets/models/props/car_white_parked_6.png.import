@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://i6wnxj7yyo0"
-path="res://.godot/imported/car_white_parked_6.png-b2d3bd676aa73f7487f25e9b373a1758.ctex"
+path.s3tc="res://.godot/imported/car_white_parked_6.png-b2d3bd676aa73f7487f25e9b373a1758.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4d7c3b9688e164077cdd8d4c74ed3f24"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/car_white_parked_6.png"
-dest_files=["res://.godot/imported/car_white_parked_6.png-b2d3bd676aa73f7487f25e9b373a1758.ctex"]
+dest_files=["res://.godot/imported/car_white_parked_6.png-b2d3bd676aa73f7487f25e9b373a1758.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

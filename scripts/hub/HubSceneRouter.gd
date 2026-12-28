@@ -234,6 +234,8 @@ func _process(_delta: float) -> void:
 				_progress_bar.value = 100.0
 			var packed: PackedScene = ResourceLoader.load_threaded_get(done_path) as PackedScene
 			if packed != null and get_tree() != null:
+				if has_node("/root/GameState"):
+					get_node("/root/GameState").call("flush_progress_if_dirty")
 				get_tree().change_scene_to_packed(packed)
 				call_deferred("_ensure_current_scene_camera")
 			transition_finished.emit(done_path)

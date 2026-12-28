@@ -2160,7 +2160,19 @@ msgid "INPUT_DEVICE_KBM_ONLY"
 msgstr ""
 
 #: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_SHARED_KB_P1"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_DEVICE_SHARED_KB_P2"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
 msgid "INPUT_KEY_ALT_L"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_KEY_ARROWS"
 msgstr ""
 
 #: resources/input/glyphs_gamepad.tres
@@ -2420,6 +2432,10 @@ msgstr ""
 
 #: resources/fighters/nastysean.tres
 msgid "Ruggito Kyokushin"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_HIGH_CONTRAST"
 msgstr ""
 
 #: scripts/title/TitleScreen.gd
