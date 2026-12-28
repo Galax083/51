@@ -1402,7 +1402,7 @@ func _ready() -> void:
 				var mesh_ok: bool = pl != null and pl.find_child("ActiveFighterMesh", true, false) != null
 				var barrier_ok: bool = barrier != null and barrier.collision_layer == CollisionLayers.ARENA_WALL and barrier.get_child_count() >= 24
 
-				_check(int_cnt == 12, "Alpha 0.3: SlugBunkerHub ha 12 varchi/terminali (6 attivi + 5 sigillati + 1 uscita, got: %d)" % int_cnt)
+				_check(int_cnt == 9, "Alpha 0.3: SlugBunkerHub ha 9 varchi/terminali attivi (6 overlay + 2 scene + 1 uscita, 0 sigillati, got: %d)" % int_cnt)
 				_check(snow != null and sh_node != null, "Alpha 0.2: PostNuclearSnow (GPUParticles3D) e SlaughterHouseSilhouette presenti")
 				_check(spr_ok and mesh_ok and barrier_ok, "Alpha 0.2: SpringArm3D mask, ActiveFighterMesh e barriere perimetrali continue (24+) OK")
 
@@ -1422,58 +1422,81 @@ func _ready() -> void:
 				var tp_ok: bool = not hub_node._quick_menu_open and not pl.movement_locked and pl.global_position.distance_to(Vector3(0.0, 0.05, -12.0)) < 0.2
 				_check(qm_on and tp_ok, "Alpha 0.2: Quick Menu lock/unlock e teletrasporto POI OK")
 
-				# ── Alpha 0.3: HubSceneRouter, 6 varchi attivi, 5 varchi sigillati, porta uscita, spawn varco ──
+				# ── Alpha 0.3: HubSceneRouter, 6 overlay + 2 scene portals, 0 sigillati, porta uscita, spawn varco ──
 				var router_node: Node = root.get_node_or_null("HubSceneRouter")
 				_check(router_node != null, "Alpha 0.3: Autoload HubSceneRouter attivo")
 
-				var active_tested: int = 0
+				var overlay_tested: int = 0
+				var scene_portal_tested: int = 0
 				var sealed_tested: int = 0
 				var exit_tested: bool = false
-				var active_ok: bool = true
-				var sealed_ok: bool = true
+				var overlay_ok: bool = true
+				var scene_portals_ok: bool = true
 				for inter_a03: HubInteractable in hub_node._interactables:
 					if inter_a03.is_sealed:
 						sealed_tested += 1
-						inter_a03.trigger_interact()
-						if not hub_node._sealed_popup_open or inter_a03.sealed_message.is_empty():
-							sealed_ok = false
-						hub_node._close_sealed_popup()
 					elif inter_a03.target_overlay == "exit":
 						inter_a03.trigger_interact()
 						exit_tested = hub_node._exit_modal_open
 						hub_node._close_exit_modal()
 						exit_tested = exit_tested and not hub_node._exit_modal_open
+					elif not inter_a03.target_scene.is_empty():
+						scene_portal_tested += 1
+						if not ResourceLoader.exists(inter_a03.target_scene):
+							scene_portals_ok = false
 					else:
-						active_tested += 1
+						overlay_tested += 1
 						inter_a03.trigger_interact()
 						if not hub_node._overlay_open:
-							active_ok = false
+							overlay_ok = false
 						hub_node._close_title_overlay()
 						if hub_node._overlay_open:
-							active_ok = false
-				_check(active_ok and active_tested == 6, "Alpha 0.3: 6 varchi attivi bidirezionali apertura/chiusura OK (%d/6)" % active_tested)
-				_check(sealed_ok and sealed_tested == 5, "Alpha 0.3: 5 varchi sigillati trigger popup non bloccante OK (%d/5)" % sealed_tested)
+							overlay_ok = false
+				_check(overlay_ok and overlay_tested == 6, "Alpha 0.3: 6 varchi overlay bidirezionali apertura/chiusura OK (%d/6)" % overlay_tested)
+				_check(scene_portals_ok and scene_portal_tested == 2, "Alpha 0.3: 2 varchi scena (Nuovo Mondo & Story Mode) attivi e validi (%d/2)" % scene_portal_tested)
+				_check(sealed_tested == 0, "Alpha 0.3: zero varchi sigillati dead-end nel Bunker Hub (%d)" % sealed_tested)
 				_check(exit_tested, "Alpha 0.3: porta di uscita diegetica Disconnetti Terminale OK")
+
+				var qm_nuovo: Node = hub_node._quick_menu.find_child("TpBtn_nuovo_mondo", true, false) if hub_node._quick_menu != null else null
+				var qm_story: Node = hub_node._quick_menu.find_child("TpBtn_story_mode", true, false) if hub_node._quick_menu != null else null
+				_check(qm_nuovo != null and qm_story != null, "Alpha 0.3: Quick Teleport Menu include Nuovo Mondo e Story Mode")
+
+				if router_node != null:
+					var nm_title: String = str(router_node.call("resolve_destination_title", SlugBunkerHub.NUOVO_MONDO_SCENE_PATH))
+					var st_title: String = str(router_node.call("resolve_destination_title", SlugBunkerHub.STORY_SCENE_PATH))
+					var titles_ok: bool = nm_title.contains("NUOVO MONDO") and st_title.contains("STORY MODE") and nm_title != st_title
+					_check(titles_ok, "Alpha 0.3: HubSceneRouter risolve titoli destinazione dedicati (%s | %s)" % [nm_title, st_title])
+
+					router_node.call("_handle_load_failure", "res://scenes/missing_test.tscn", "Test headless errore caricamento")
+					var err_ui_ok: bool = bool(router_node.call("has_load_error")) and not bool(router_node.call("is_transitioning"))
+					router_node.call("dismiss_load_error")
+					err_ui_ok = err_ui_ok and not bool(router_node.call("has_load_error"))
+					_check(err_ui_ok, "Alpha 0.3: HubSceneRouter mostra pannello errore con recovery e rimane headless-safe")
 			hub_inst.free()
 
-			# Test ripristino spawn da last_hub_portal_id su HubSceneRouter
+			# Test ripristino spawn da last_hub_portal_id su HubSceneRouter (inclusi Nuovo Mondo & Story Mode)
 			var router_a03: Node = root.get_node_or_null("HubSceneRouter")
-			var spawn_restore_ok: bool = false
+			var spawn_restore_ok: bool = router_a03 != null
 			if router_a03 != null:
-				router_a03.call("set_last_portal", "settings_console")
-				var hub_inst2: Node = hub_scene_ps.instantiate()
-				add_child(hub_inst2)
-				var hub_node2: SlugBunkerHub = hub_inst2 as SlugBunkerHub
-				if hub_node2 != null and hub_node2.get_player() != null:
-					var expected_pos: Vector3 = Vector3.ZERO
-					for inter2: HubInteractable in hub_node2._interactables:
-						if inter2.interact_id == "settings_console":
-							expected_pos = inter2.anchor_position
-							break
-					spawn_restore_ok = hub_node2.get_player().global_position.distance_to(expected_pos) < 0.25
-				hub_inst2.free()
+				for test_portal_id: String in ["settings_console", "nuovo_mondo", "story_mode"]:
+					router_a03.call("set_last_portal", test_portal_id)
+					var hub_inst2: Node = hub_scene_ps.instantiate()
+					add_child(hub_inst2)
+					var hub_node2: SlugBunkerHub = hub_inst2 as SlugBunkerHub
+					var matched_ok: bool = false
+					if hub_node2 != null and hub_node2.get_player() != null:
+						var expected_pos: Vector3 = Vector3.ZERO
+						var found_portal: bool = false
+						for inter2: HubInteractable in hub_node2._interactables:
+							if inter2.interact_id == test_portal_id:
+								expected_pos = inter2.anchor_position
+								found_portal = true
+								break
+						matched_ok = found_portal and hub_node2.get_player().global_position.distance_to(expected_pos) < 0.25
+					hub_inst2.free()
+					spawn_restore_ok = spawn_restore_ok and matched_ok
 				router_a03.call("clear_last_portal")
-			_check(spawn_restore_ok, "Alpha 0.3: ripristino posizione giocatore su last_hub_portal_id OK")
+			_check(spawn_restore_ok, "Alpha 0.3: ripristino posizione giocatore su last_hub_portal_id OK (settings_console, nuovo_mondo, story_mode)")
 		_check(hub_ok, "Alpha 0.2: SlugBunkerHub.tscn valido")
 	else:
 		_check(false, "Alpha 0.2: SlugBunkerHub.tscn mancante!")
