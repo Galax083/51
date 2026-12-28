@@ -15,6 +15,7 @@
 - **Auto-esecuzione sequenziale rigida:** esegui **SEMPRE E SOLO** la singola `Alpha 0.X` immediatamente successiva a quella chiusa in `docs/HANDOFF.md`. Non aprire né leggere i doc `Alpha 0.(X+1)+`.
 - **Download asset on-demand:** rispetta rigorosamente le policy per versione in `docs/DRIVE_INDEX.md` (`Note AI` ha sempre priorità).
 - **Sicurezza webhook:** `UrlDiscordUpdate.txt` (`1rFnaXgQBaN9UOPxEduxNERYb1gqJ8M5p`) va scaricato solo in `/tmp` a runtime e cancellato subito dopo; mai committarlo né stamparlo.
+- **Report automatico CI (informativo, non release):** dopo ogni push riuscito su `main`, `.github/workflows/ci.yml` attende i controlli Godot/Python, aggiunge a `CHANGELOG.md` il riepilogo dei commit integrati e lo invia a Discord e Telegram. Configura i repository secrets `DISCORD_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` e `TELEGRAM_MESSAGE_THREAD_ID`; non inserire credenziali nei file. Questo report non crea tag, release o build scaricabili e resta distinto dagli annunci di release previsti dalla policy versioni.
 
 ## 3. Standard di Codice Godot 4.8 Obbligatori
 - Usa esclusivamente sintassi **GDScript 4 / Godot 4.8 Forward+** (vietata sintassi Godot 3: `export var`, `onready`, `yield`, `Spatial`, `KinematicBody`, `instance()`, vecchio `connect()`, `move_and_slide(vel, up)`).
