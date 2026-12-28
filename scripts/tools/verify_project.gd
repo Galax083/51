@@ -5153,6 +5153,179 @@ func _ready() -> void:
 		bf_focus_node.free()
 	_check(bf_focus_ok, "TopSecretBunkerFile: 9 CLASSIFIED FOCUS_NONE, focus_neighbor_* griglia<->tab e InputManager.last_joy_id OK")
 
+	# === Distance-based Stride Phase, Directional Locomotion, and Exponential Damping ===
+	# 1. CharacterRigProfile maps all four locomotion states to "run"
+	var rig_map_ok: bool = (
+		CharacterRigProfile.map_combat_state_to_tree("run") == "run"
+		and CharacterRigProfile.map_combat_state_to_tree("walk_back") == "run"
+		and CharacterRigProfile.map_combat_state_to_tree("strafe_l") == "run"
+		and CharacterRigProfile.map_combat_state_to_tree("strafe_r") == "run"
+	)
+	_check(rig_map_ok, "Locomotion: CharacterRigProfile maps run/walk_back/strafe_l/strafe_r to 'run'")
+
+	# 2. Biomechanics & Manuelito floating preserved across walk_back, strafe_l, strafe_r
+	var dir_bio_ok: bool = true
+	var dir_float_ok: bool = true
+	for cid_dir in ["bat_samurai", "manuelito"]:
+		var drig := CharacterModelBuilder.build_character(cid_dir)
+		var dj: Dictionary = drig.get_meta("joints")
+		var d_lfa: Node3D = dj.get("l_fa") as Node3D
+		var d_rfa: Node3D = dj.get("r_fa") as Node3D
+		var d_ls: Node3D = dj.get("l_shin") as Node3D
+		var d_rs: Node3D = dj.get("r_shin") as Node3D
+		var d_cape: Node3D = dj.get("cape") as Node3D
+		var d_body: Node3D = dj.get("body") as Node3D
+		var d_base_y: float = float(dj.get("base_y", drig.get_meta("base_body_y", 0.0)))
+		if cid_dir == "bat_samurai" and (d_lfa == null or d_rfa == null or d_ls == null or d_rs == null):
+			dir_bio_ok = false
+		for dst in ["run", "walk_back", "strafe_l", "strafe_r"]:
+			for ph_val in [0.0, 1.2, 2.7, 4.5]:
+				CharacterModelBuilder.animate_rig(drig, dst, ph_val * 0.2, "occult" if cid_dir == "manuelito" else "boxer", 0.5, 0.0, ph_val)
+				if d_lfa != null and d_rfa != null and (d_lfa.rotation.x < -0.05 or d_rfa.rotation.x < -0.05):
+					dir_bio_ok = false
+				if d_ls != null and d_rs != null and (d_ls.rotation.x > 0.05 or d_rs.rotation.x > 0.05):
+					dir_bio_ok = false
+				if d_cape != null and d_cape.rotation.x > 0.05:
+					dir_bio_ok = false
+				if cid_dir == "manuelito" and dst != "walk_back" and (d_body == null or d_body.position.y <= d_base_y + 0.18):
+					dir_float_ok = false
+				if cid_dir == "manuelito" and dst == "walk_back" and (d_body == null or d_body.position.y <= d_base_y + 0.15):
+					dir_float_ok = false
+		drig.free()
+	_check(dir_bio_ok and dir_float_ok, "Locomotion: walk_back/strafe_l/strafe_r biomechanics & Manuelito float OK")
+
+	# 3. FighterActor directional locomotion selection + proportional stride phase
+	var loc_tour_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var loc_dir_ok: bool = false
+	var loc_stride_ok: bool = false
+	if loc_tour_ps != null:
+		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": "owl_cave_arena"}
+		var lm_inst := loc_tour_ps.instantiate()
+		add_child(lm_inst)
+		var lpf: FighterActor = lm_inst.find_child("PlayerFighter", true, false) as FighterActor
+		var lef: FighterActor = lm_inst.find_child("EnemyFighter", true, false) as FighterActor
+		if lpf != null and lef != null:
+			lpf.reset_for_round(Vector3(0.0, 0.0, 0.0))
+			lef.reset_for_round(Vector3(0.0, 0.0, -4.0))
+			lpf._rig_mount.rotation.y = 0.0 # facing -Z toward opponent
+			var st_fwd: String = lpf._select_locomotion_anim(Vector3(0.0, 0.0, -5.0))
+			var st_back: String = lpf._select_locomotion_anim(Vector3(0.0, 0.0, 5.0))
+			var st_left: String = lpf._select_locomotion_anim(Vector3(-5.0, 0.0, 0.0))
+			var st_right: String = lpf._select_locomotion_anim(Vector3(5.0, 0.0, 0.0))
+			loc_dir_ok = (st_fwd == "run" and st_back == "walk_back" and st_left == "strafe_l" and st_right == "strafe_r")
+
+			# Verify stride phase rate scales proportionally with horizontal velocity
+			lpf.match_active = false
+			lpf._stride_phase = 0.0
+			lpf.velocity = Vector3(0.0, 0.0, -2.0)
+			lpf._physics_process(1.0 / 60.0)
+			var d_slow: float = lpf._stride_phase
+			lpf._stride_phase = 0.0
+			lpf.velocity = Vector3(0.0, 0.0, -6.0)
+			lpf._physics_process(1.0 / 60.0)
+			var d_fast: float = lpf._stride_phase
+			loc_stride_ok = (d_slow > 0.0 and d_fast > d_slow * 2.5 and absf((d_fast / d_slow) - 3.0) < 0.05)
+		lm_inst.free()
+	_check(loc_dir_ok and loc_stride_ok, "Locomotion: FighterActor selects run/walk_back/strafe_l/strafe_r and scales stride phase with speed")
+
+	# 4. HubPlayerController walk->run transition across horiz_speed_sq > 28.0 has no phase pop or limb jump
+	var hub_cont_ok: bool = false
+	var hub_ctrl := HubPlayerController.new()
+	add_child(hub_ctrl)
+	hub_ctrl.movement_locked = true
+	if hub_ctrl._rig != null:
+		var hj: Dictionary = hub_ctrl._rig.get_meta("joints")
+		var h_joint: Node3D = hj.get("l_leg") as Node3D
+		if h_joint == null:
+			h_joint = hj.get("body") as Node3D
+		var prev_phase: float = -1.0
+		var prev_leg_x: float = 0.0
+		var max_leg_jump: float = 0.0
+		var monotonic_ok: bool = true
+		var saw_walk: bool = false
+		var saw_run: bool = false
+		var dt_hub: float = 1.0 / 60.0
+		# Advance to a non-zero _anim_time where multiplying by 0.62 vs 1.15 would have caused a huge pop
+		hub_ctrl._anim_time = 10.0
+		for step_i in range(30):
+			var spd_i: float = lerpf(4.0, 7.2, float(step_i) / 29.0) # crosses sqrt(28) ~= 5.29
+			hub_ctrl.velocity = Vector3(0.0, 0.0, -spd_i)
+			hub_ctrl._physics_process(dt_hub)
+			if hub_ctrl.current_anim_state == "run":
+				saw_run = true
+			elif hub_ctrl.current_anim_state == "walk":
+				saw_walk = true
+			var cur_rot_x: float = h_joint.rotation.x if h_joint != null else 0.0
+			if step_i > 0:
+				if hub_ctrl._stride_phase <= prev_phase:
+					monotonic_ok = false
+				if step_i > 3:
+					max_leg_jump = maxf(max_leg_jump, absf(cur_rot_x - prev_leg_x))
+			prev_phase = hub_ctrl._stride_phase
+			prev_leg_x = cur_rot_x
+		hub_cont_ok = (h_joint != null and saw_walk and saw_run and monotonic_ok and max_leg_jump < 0.28)
+	hub_ctrl.free()
+	_check(hub_cont_ok, "Locomotion: HubPlayerController walk->run across horiz_speed_sq>28.0 is monotonic with no limb jump")
+
+	# 5. Framerate-independent decay checks at 30 / 60 / 120 FPS over exact 0.25s simulated time (< 1% drift)
+	var exp_vel_results: Array[float] = []
+	var exp_ang_results: Array[float] = []
+	var exp_pose_results: Array[float] = []
+	var exp_brow_results: Array[float] = []
+	var exp_mod_results: Array[float] = []
+	for fps_i in [30, 60, 120]:
+		var dt_f: float = 1.0 / float(fps_i)
+		var v_sim: float = 10.0
+		var a_sim: float = 0.0
+		var frig := CharacterModelBuilder.build_character("bat_samurai")
+		var fj: Dictionary = frig.get_meta("joints")
+		var f_ra: Node3D = fj.get("r_arm") as Node3D
+		var f_bl: Node3D = fj.get("brow_l") as Node3D
+		var f_mod: Node3D = fj.get("bone_blades_module") as Node3D
+		CharacterModelBuilder.animate_rig(frig, "idle", 0.0, "boxer", 0.5, 0.0)
+		var rem_t: float = 0.25
+		while rem_t > 0.00001:
+			var step_dt: float = minf(dt_f, rem_t)
+			v_sim = ExpDamp.damp_float(v_sim, 0.0, FighterActor.DAMP_LAMBDA_MOVE, step_dt)
+			a_sim = ExpDamp.damp_angle(a_sim, 1.2, FighterActor.DAMP_LAMBDA_FACING, step_dt)
+			CharacterModelBuilder.animate_rig(frig, "block", 0.0, "boxer", 0.5, step_dt)
+			rem_t -= step_dt
+		exp_vel_results.append(v_sim)
+		exp_ang_results.append(a_sim)
+		exp_pose_results.append(f_ra.rotation.x if f_ra != null else 0.0)
+		exp_brow_results.append(f_bl.rotation.z if f_bl != null else 0.0)
+		exp_mod_results.append(f_mod.scale.x if f_mod != null else 1.0)
+		frig.free()
+
+	var vel_ref: float = exp_vel_results[1]
+	var vel_fps_ok: bool = (
+		absf(exp_vel_results[0] - vel_ref) / maxf(0.001, absf(vel_ref)) < 0.01
+		and absf(exp_vel_results[2] - vel_ref) / maxf(0.001, absf(vel_ref)) < 0.01
+	)
+	var ang_ref: float = exp_ang_results[1]
+	var ang_fps_ok: bool = (
+		absf(exp_ang_results[0] - ang_ref) / maxf(0.001, absf(ang_ref)) < 0.01
+		and absf(exp_ang_results[2] - ang_ref) / maxf(0.001, absf(ang_ref)) < 0.01
+	)
+	var pose_ref: float = exp_pose_results[1]
+	var pose_fps_ok: bool = (
+		absf(exp_pose_results[0] - pose_ref) / maxf(0.001, absf(pose_ref)) < 0.01
+		and absf(exp_pose_results[2] - pose_ref) / maxf(0.001, absf(pose_ref)) < 0.01
+	)
+	var brow_fps_ok: bool = (
+		absf(exp_brow_results[0] - exp_brow_results[1]) < 0.005
+		and absf(exp_brow_results[2] - exp_brow_results[1]) < 0.005
+	)
+	var mod_fps_ok: bool = (
+		absf(exp_mod_results[0] - exp_mod_results[1]) < 0.005
+		and absf(exp_mod_results[2] - exp_mod_results[1]) < 0.005
+	)
+	_check(vel_fps_ok and ang_fps_ok and pose_fps_ok and brow_fps_ok and mod_fps_ok, "ExpDamp: 30/60/120 FPS convergence matches within 1%% after 0.25s (vel=%.4f/%.4f/%.4f ang=%.4f/%.4f/%.4f pose=%.4f/%.4f/%.4f)" % [
+		exp_vel_results[0], exp_vel_results[1], exp_vel_results[2],
+		exp_ang_results[0], exp_ang_results[1], exp_ang_results[2],
+		exp_pose_results[0], exp_pose_results[1], exp_pose_results[2],
+	])
+
 	_verify_unified_orm_pbr_rigs()
 
 	await get_tree().process_frame
