@@ -775,7 +775,8 @@ func _build_hud() -> void:
 	tl_vb.add_child(hdr)
 	_active_char_lbl = Label.new()
 	_active_char_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_active_char_lbl.add_theme_font_size_override("font_size", 17)
+	_active_char_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(_active_char_lbl, 17, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_active_char_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	hdr.add_child(_active_char_lbl)
 
@@ -784,13 +785,14 @@ func _build_hud() -> void:
 	hdr.add_child(pt_chip)
 	_points_lbl = Label.new()
 	_points_lbl.text = "PT COMBO: %d" % GameState.combo_points
-	_points_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_points_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_points_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	pt_chip.add_child(_points_lbl)
 
 	_rank_lbl = Label.new()
+	_rank_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rank_lbl.text = "RANK: %s  •  KARMA: %s" % [GameState.rank, GameState.karma_label]
-	_rank_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_rank_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_rank_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tl_vb.add_child(_rank_lbl)
 
@@ -799,7 +801,8 @@ func _build_hud() -> void:
 	tl_vb.add_child(_energy_bar)
 
 	_ability_hint_lbl = Label.new()
-	_ability_hint_lbl.add_theme_font_size_override("font_size", 12)
+	_ability_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_ability_hint_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_ability_hint_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	tl_vb.add_child(_ability_hint_lbl)
 
@@ -821,7 +824,7 @@ func _build_hud() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		party_row.add_child(btn)
 		_party_btns[cid] = btn
 
@@ -830,7 +833,9 @@ func _build_hud() -> void:
 	tr.offset_left = -380
 	tr.offset_right = -20
 	tr.offset_top = 18
-	tr.offset_bottom = 152
+	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tr.grow_vertical = Control.GROW_DIRECTION_END
+	tr.custom_minimum_size = Vector2(360, 0)
 	tr.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
 	_hud_root.add_child(tr)
 	UiThemeFactory.add_corner_brackets(tr, UiThemeFactory.COL_CYAN, 18.0, 1.2)
@@ -843,8 +848,9 @@ func _build_hud() -> void:
 	tr_vb.add_child(tr_hdr)
 	var tr_title := Label.new()
 	tr_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tr_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tr_title.text = "NUOVO MONDO"
-	tr_title.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(tr_title, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	tr_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	tr_hdr.add_child(tr_title)
 	tr_hdr.add_child(UiThemeFactory.make_status_pill("VALLE v1.1", UiThemeFactory.COL_CYAN))
@@ -854,18 +860,21 @@ func _build_hud() -> void:
 	tr_vb.add_child(_beacon_bar)
 
 	_status_lbl = Label.new()
-	_status_lbl.add_theme_font_size_override("font_size", 12)
+	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_status_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	tr_vb.add_child(_status_lbl)
 
 	_compass_lbl = Label.new()
+	_compass_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_compass_lbl.text = "RADAR: INIZIALIZZAZIONE..."
-	_compass_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_compass_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_compass_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	tr_vb.add_child(_compass_lbl)
 
 	_device_lbl = Label.new()
-	_device_lbl.add_theme_font_size_override("font_size", 11)
+	_device_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_device_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_device_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tr_vb.add_child(_device_lbl)
 
@@ -884,17 +893,20 @@ func _build_hud() -> void:
 	var island := PanelContainer.new()
 	island.name = "DynamicIslandToast"
 	island.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	island.offset_left = -190
-	island.offset_right = 190
+	island.offset_left = -200
+	island.offset_right = 200
 	island.offset_top = 18
-	island.offset_bottom = 58
+	island.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	island.grow_vertical = Control.GROW_DIRECTION_END
+	island.custom_minimum_size = Vector2(380, 0)
 	island.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_ACCENT))
 	island.visible = false
 	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(island)
 	_move_toast_lbl = Label.new()
 	_move_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_move_toast_lbl.add_theme_font_size_override("font_size", 13)
+	_move_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_move_toast_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_move_toast_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	island.add_child(_move_toast_lbl)
 	_move_toast_lbl.set_meta("island_panel", island)
@@ -904,14 +916,17 @@ func _build_hud() -> void:
 	speed_pill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	speed_pill.offset_left = -330
 	speed_pill.offset_right = -22
-	speed_pill.offset_top = -68
 	speed_pill.offset_bottom = -20
+	speed_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	speed_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	speed_pill.custom_minimum_size = Vector2(280, 0)
 	speed_pill.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_WARN))
 	speed_pill.visible = false
 	_hud_root.add_child(speed_pill)
 	_speed_lbl = Label.new()
 	_speed_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_speed_lbl.add_theme_font_size_override("font_size", 16)
+	_speed_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_subheading(_speed_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_speed_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	_speed_lbl.visible = false
 	speed_pill.add_child(_speed_lbl)
@@ -919,16 +934,19 @@ func _build_hud() -> void:
 
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_panel.offset_left = -290
-	_prompt_panel.offset_right = 290
-	_prompt_panel.offset_top = -90
+	_prompt_panel.offset_left = -300
+	_prompt_panel.offset_right = 300
 	_prompt_panel.offset_bottom = -40
+	_prompt_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_prompt_panel.custom_minimum_size = Vector2(560, 0)
 	_prompt_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_ACCENT))
 	_prompt_panel.visible = false
 	_hud_root.add_child(_prompt_panel)
 	_prompt_lbl = Label.new()
 	_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_lbl.add_theme_font_size_override("font_size", 13)
+	_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_prompt_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_prompt_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_prompt_panel.add_child(_prompt_lbl)
 
@@ -964,7 +982,8 @@ func _build_hud() -> void:
 	ov_hdr.add_child(tag_p)
 	_overlay_title = Label.new()
 	_overlay_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_overlay_title.add_theme_font_size_override("font_size", 19)
+	_overlay_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(_overlay_title)
 	_overlay_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	ov_hdr.add_child(_overlay_title)
 	_overlay_close_btn = Button.new()
@@ -1114,20 +1133,23 @@ func _show_movelist() -> void:
 		vb.add_child(thdr)
 		thdr.add_child(UiThemeFactory.make_status_pill(str(combo.get("tier", "BASE")), UiThemeFactory.COL_CYAN if unlocked else UiThemeFactory.COL_WARN))
 		var t_lbl := Label.new()
+		t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t_lbl.text = str(combo["name"])
-		t_lbl.add_theme_font_size_override("font_size", 15)
+		UiThemeFactory.apply_body(t_lbl)
 		t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT if unlocked else UiThemeFactory.COL_DOSSIER)
 		thdr.add_child(t_lbl)
 		var c_lbl := Label.new()
+		c_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c_lbl.text = "%s  •  DMG %.0f" % [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
-		c_lbl.add_theme_font_size_override("font_size", 13)
+		UiThemeFactory.apply_label(c_lbl)
 		c_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if unlocked else UiThemeFactory.COL_MUTED)
 		vb.add_child(c_lbl)
 		var d_lbl := Label.new()
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d_lbl.text = str(combo.get("desc", ""))
 		d_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-		d_lbl.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_caption(d_lbl)
 		vb.add_child(d_lbl)
 		if not unlocked:
 			var ub := Button.new()

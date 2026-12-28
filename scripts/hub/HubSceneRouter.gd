@@ -31,7 +31,26 @@ var _fade_tween: Tween = null
 
 func _ready() -> void:
 	_build_transition_ui()
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
+			gs.connect("settings_changed", cb)
 	set_process(false)
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
+			gs.disconnect("settings_changed", cb)
+
+func _on_settings_changed() -> void:
+	if _root != null and is_instance_valid(_root):
+		_root.theme = UiThemeFactory.create_terminal_theme()
+	if _card != null and is_instance_valid(_card):
+		_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_transition_ui() -> void:
 	_layer = CanvasLayer.new()
@@ -44,6 +63,7 @@ func _build_transition_ui() -> void:
 	_root.name = "RouterRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.theme = UiThemeFactory.create_terminal_theme()
 	_layer.add_child(_root)
 
 	_bg_rect = ColorRect.new()
@@ -77,7 +97,8 @@ func _build_transition_ui() -> void:
 	_title_lbl = Label.new()
 	_title_lbl.text = "CONNESSIONE TERMINALE..."
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_lbl.add_theme_font_size_override("font_size", 16)
+	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_subheading(_title_lbl)
 	_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(_title_lbl)
 
@@ -91,7 +112,8 @@ func _build_transition_ui() -> void:
 	_status_lbl = Label.new()
 	_status_lbl.text = "Caricamento risorse... 0%"
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_lbl.add_theme_font_size_override("font_size", 12)
+	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_status_lbl)
 	_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	vb.add_child(_status_lbl)
 
