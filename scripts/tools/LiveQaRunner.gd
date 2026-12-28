@@ -12,7 +12,7 @@ const STEP_TIMEOUT_SEC: float = 20.0
 
 var _active: bool = false
 var _suite: String = "full"
-var _qa_out: String = "res://tmp/live_qa"
+var _qa_out: String = ""
 var _qa_res: String = "1280x720"
 var _qa_debug_hud: bool = false
 var _qa_debug_gizmos: bool = false
@@ -28,6 +28,10 @@ var _capture_manifest: Array[Dictionary] = []
 
 func _ready() -> void:
 	set_physics_process(false)
+	if not BuildCapabilities.are_dev_tools_enabled():
+		_active = false
+		set_process(false)
+		return
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var found: bool = false
 	for raw_arg: String in args:
@@ -57,9 +61,16 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 
+	_out_dir_abs = _resolve_out_dir(_qa_out, _qa_res)
+	if _out_dir_abs.is_empty():
+		printerr("[LIVE_QA_FAIL] Rejected unsafe QA output path (out=%s res=%s)" % [_qa_out, _qa_res])
+		_active = false
+		set_process(false)
+		set_physics_process(false)
+		return
+
 	_active = true
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_out_dir_abs = _resolve_out_dir(_qa_out, _qa_res)
 	DirAccess.make_dir_recursive_absolute(_out_dir_abs)
 
 	_clean_sandbox()
@@ -78,15 +89,79 @@ func _process(delta: float) -> void:
 		_on_watchdog_timeout()
 
 func _resolve_out_dir(base_out: String, res_tag: String) -> String:
-	var normalized: String = base_out.rstrip("/\\")
-	var abs_base: String = ""
-	if normalized.begins_with("res://") or normalized.begins_with("user://"):
-		abs_base = ProjectSettings.globalize_path(normalized)
-	elif normalized.is_absolute_path():
-		abs_base = normalized
+	return resolve_safe_out_dir(base_out, res_tag, OS.has_feature("editor"))
+
+static func _is_safe_path_segment(segment: String) -> bool:
+	if segment.is_empty() or segment == "." or segment == "..":
+		return false
+	if segment.contains("..") or segment.contains("/") or segment.contains("\\") or segment.contains(":"):
+		return false
+	return true
+
+static func _validate_relative_subpath(rel_path: String, allow_empty: bool = false) -> bool:
+	if rel_path.is_empty():
+		return allow_empty
+	if rel_path.begins_with("/") or rel_path.ends_with("/"):
+		return false
+	var parts: PackedStringArray = rel_path.split("/", true)
+	for part: String in parts:
+		if not _is_safe_path_segment(part):
+			return false
+	return true
+
+static func resolve_safe_out_dir(base_out: String, res_tag: String, is_editor: bool) -> String:
+	var clean_res: String = res_tag.strip_edges()
+	if not _is_safe_path_segment(clean_res):
+		return ""
+
+	var raw_base: String = base_out.strip_edges()
+	if raw_base.is_empty():
+		raw_base = "res://tmp/live_qa" if is_editor else "user://live_qa"
+
+	var normalized: String = raw_base.replace("\\", "/")
+	while normalized.ends_with("/") and normalized != "user://" and normalized != "res://":
+		normalized = normalized.left(normalized.length() - 1)
+
+	var target_virtual: String = ""
+	var allowed_root_virtual: String = ""
+
+	if normalized.begins_with("user://"):
+		var rel_user: String = normalized.substr("user://".length())
+		if not _validate_relative_subpath(rel_user, true):
+			return ""
+		target_virtual = "user://" + (rel_user if not rel_user.is_empty() else "live_qa")
+		allowed_root_virtual = "user://"
+	elif normalized.begins_with("res://"):
+		if not is_editor:
+			return ""
+		var rel_res: String = normalized.substr("res://".length())
+		if not _validate_relative_subpath(rel_res, false):
+			return ""
+		if rel_res != "tmp" and not rel_res.begins_with("tmp/"):
+			return ""
+		target_virtual = "res://" + rel_res
+		allowed_root_virtual = "res://tmp"
 	else:
-		abs_base = ProjectSettings.globalize_path("res://" + normalized)
-	return abs_base.path_join(res_tag)
+		if normalized.begins_with("/") or normalized.is_absolute_path() or normalized.contains(":"):
+			return ""
+		if not _validate_relative_subpath(normalized, false):
+			return ""
+		if is_editor and (normalized == "tmp" or normalized.begins_with("tmp/")):
+			target_virtual = "res://" + normalized
+			allowed_root_virtual = "res://tmp"
+		else:
+			target_virtual = "user://" + normalized
+			allowed_root_virtual = "user://"
+
+	var abs_root: String = ProjectSettings.globalize_path(allowed_root_virtual).replace("\\", "/").rstrip("/")
+	var abs_base: String = ProjectSettings.globalize_path(target_virtual)
+	var final_abs: String = abs_base.path_join(clean_res)
+	var norm_final: String = final_abs.replace("\\", "/")
+	if abs_root.is_empty() or not norm_final.begins_with(abs_root + "/"):
+		return ""
+	if norm_final.contains("/../") or norm_final.ends_with("/.."):
+		return ""
+	return final_abs
 
 func _clean_sandbox() -> void:
 	var abs_sandbox: String = ProjectSettings.globalize_path(SANDBOX_DIR)
@@ -220,6 +295,8 @@ func _on_watchdog_timeout() -> void:
 	_fail("Timeout")
 
 func _save_viewport_png(shot_name: String) -> void:
+	if _out_dir_abs.is_empty():
+		return
 	var vp: Viewport = get_viewport()
 	if vp == null:
 		return
@@ -466,7 +543,7 @@ func _ensure_onboarded_in_hub(hub: Node) -> void:
 					term.call("_on_onboarding_tag_changed", "QA01")
 			var confirm_btn: Button = term.find_child("OnboardingConfirmBtn", true, false) as Button
 			if confirm_btn != null:
-				confirm_btn.emit_signal("pressed")
+				confirm_btn.pressed.emit()
 			elif term.has_method("_on_onboarding_confirm_pressed"):
 				term.call("_on_onboarding_confirm_pressed")
 			await _wait_frames(4)
@@ -621,7 +698,7 @@ func _suite_ui() -> void:
 	if term != null:
 		var tel_btn: Button = term.find_child("IdMeTab_telemetry", true, false) as Button
 		if tel_btn != null:
-			tel_btn.emit_signal("pressed")
+			tel_btn.pressed.emit()
 		elif term.has_method("_on_dossier_tab_pressed"):
 			term.call("_on_dossier_tab_pressed", "telemetry")
 		await _wait_frames(3)
