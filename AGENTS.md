@@ -21,6 +21,7 @@
 - **Fonte canonica unica:** `docs/SLA_MASTER_BIBLE.md` (e `docs/sla_master_bible.json`).
 - **SIAG-First:** prima di produrre a mano asset 3D, armi, VFX/shader, bilanciamenti, audio o audit visivi, progettare il flusso tramite il modulo SIAG competente (`C:\SLA_Studio\`, `tmp/studio_inbox/` → `tools/import_studio_bundle.py`).
 - **Preflight doppio a ogni sessione:** `python tools/drive_sync_analyzer.py --check` + `python tools/studio_sync.py --sync --check-contracts`.
+- **Pre-commit & lint locale (zero-install):** attiva gli hook versionati con `git config core.hooksPath .githooks` ed esegui la verifica completa con `python tools/pre_commit_check.py --all` (aggiungi `--strict-tools` per richiedere `ruff` e `gdlint`).
 
 ## Delega Subagenti (`Galax083/51`)
 - Tieni **Neon (Medium/High)** fisso nella chat principale come modello standard, con **Opus (Medium/High)** solo come opzione secondaria per alternare/ruotare i token (no `Orchestrator`).
@@ -64,5 +65,19 @@ Prima di aprire una pull request o fare push su `main`, esegui in locale gli ste
    - Test unitari Python:
      ```bash
      python3 -m unittest discover -s tests -v
+     ```
+7. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
+   - Attivazione una tantum (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):
+     ```bash
+     git config core.hooksPath .githooks
+     ```
+   - Esecuzione manuale su tutto il repository (controlla sintassi `.py` via `py_compile`, `.json` via `json.loads`, sintassi Godot 3 vietata nei `.gd`, secret Discord/Telegram/private key escludendo `.env.example`, più `ruff` e `gdlint` se presenti nel `PATH`):
+     ```bash
+     python tools/pre_commit_check.py --all
+     ```
+   - Linter opzionali (eseguiti automaticamente in modalità strict se installati, oppure obbligatori con `--strict-tools`):
+     ```bash
+     pip install ruff gdtoolkit
+     python tools/pre_commit_check.py --all --strict-tools
      ```
 
