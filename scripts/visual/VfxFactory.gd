@@ -189,7 +189,7 @@ static func spawn_muzzle_flash(
 	flash.omni_range = 8.0
 	flash.shadow_enabled = false
 	parent.add_child(flash)
-	out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.12})
+	out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.12, "base_energy": flash.light_energy})
 
 	var sp := MeshInstance3D.new()
 	sp.mesh = get_muzzle_sphere()
@@ -338,3 +338,71 @@ static func spawn_debris_chunks(
 		var tw: Tween = rb.create_tween()
 		tw.tween_interval(lifetime)
 		tw.tween_callback(rb.queue_free)
+
+static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool: VfxPool = null) -> void:
+	for i in range(vfx_list.size() - 1, -1, -1):
+		var entry: Dictionary = vfx_list[i]
+		var kind := str(entry.get("kind", "spark"))
+		var n_var: Variant = entry.get("node")
+		var n: Node = n_var if (is_instance_valid(n_var) and n_var is Node) else null
+		var is_pooled := bool(entry.get("pooled", false))
+		if is_pooled and (n == null or int(n.get_meta("pool_gen", -1)) != int(entry.get("pool_gen", -2))):
+			var stale_last := vfx_list.size() - 1
+			if i != stale_last:
+				vfx_list[i] = vfx_list[stale_last]
+			vfx_list.pop_back()
+			continue
+		var expired := false
+		if kind == "spark":
+			entry["life"] = float(entry.get("life", 0.0)) - delta
+			var vel: Vector3 = entry.get("vel", Vector3.ZERO)
+			vel.y -= 16.0 * delta
+			entry["vel"] = vel
+			if is_instance_valid(n) and n is Node3D:
+				(n as Node3D).position += vel * delta
+			expired = float(entry["life"]) <= 0.0
+		elif kind == "flash":
+			entry["t"] = float(entry.get("t", 0.0)) + delta
+			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
+			var prog := clampf(float(entry["t"]) / dur, 0.0, 1.0)
+			if is_instance_valid(n) and n is OmniLight3D:
+				var base_e := float(entry.get("base_energy", 1.8 if GameState.reduce_flash_enabled else 7.5))
+				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
+			expired = prog >= 1.0
+		elif kind == "beam":
+			entry["t"] = float(entry.get("t", 0.0)) + delta
+			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
+			var prog := clampf(float(entry["t"]) / dur, 0.0, 1.0)
+			if is_instance_valid(n) and n is Node3D:
+				var br := float(entry.get("base_r", 0.14)) * lerpf(1.0, 0.08, prog)
+				(n as Node3D).scale = Vector3(br, float(entry.get("base_len", 1.0)), br)
+			expired = prog >= 1.0
+		elif kind == "pillar":
+			entry["t"] = float(entry.get("t", 0.0)) + delta
+			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
+			var prog := clampf(float(entry["t"]) / dur, 0.0, 1.0)
+			if is_instance_valid(n) and n is Node3D:
+				var sy := sin(prog * PI) * float(entry.get("target", 1.35))
+				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
+			expired = prog >= 1.0
+		else:
+			entry["t"] = float(entry.get("t", 0.0)) + delta
+			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
+			var prog := clampf(float(entry["t"]) / dur, 0.0, 1.0)
+			if is_instance_valid(n) and n is Node3D:
+				var s := lerpf(0.35, float(entry.get("target", 1.0)), prog)
+				(n as Node3D).scale = Vector3(s, 0.25 if kind == "slash" else s, s)
+			expired = prog >= 1.0
+		if expired:
+			if is_pooled:
+				if is_instance_valid(n):
+					if vfx_pool != null:
+						vfx_pool.release_node(n)
+					elif n is Node3D:
+						(n as Node3D).visible = false
+			elif is_instance_valid(n):
+				n.queue_free()
+			var last_idx := vfx_list.size() - 1
+			if i != last_idx:
+				vfx_list[i] = vfx_list[last_idx]
+			vfx_list.pop_back()

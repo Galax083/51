@@ -1368,67 +1368,7 @@ func _process(delta: float) -> void:
 				n.queue_free()
 			_projectiles.remove_at(i)
 
-	for i in range(_vfx_list.size() - 1, -1, -1):
-		var v: Dictionary = _vfx_list[i]
-		var kind := str(v.get("kind", "spark"))
-		var n: Node = v["node"]
-		var is_pooled := bool(v.get("pooled", false))
-		if is_pooled and (not is_instance_valid(n) or int(n.get_meta("pool_gen", -1)) != int(v.get("pool_gen", -2))):
-			var stale_last := _vfx_list.size() - 1
-			if i != stale_last:
-				_vfx_list[i] = _vfx_list[stale_last]
-			_vfx_list.pop_back()
-			continue
-		var expired := false
-		if kind == "spark":
-			v["life"] = float(v["life"]) - delta
-			var vel: Vector3 = v["vel"]
-			vel.y -= 16.0 * delta
-			v["vel"] = vel
-			if is_instance_valid(n):
-				(n as Node3D).position += vel * delta
-			expired = float(v["life"]) <= 0.0
-		elif kind == "flash":
-			v["t"] = float(v["t"]) + delta
-			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n) and n is OmniLight3D:
-				var base_e := float(v.get("base_energy", 8.5 * (0.22 if GameState.reduce_flash_enabled else 1.0)))
-				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
-			expired = prog >= 1.0
-		elif kind == "beam":
-			v["t"] = float(v["t"]) + delta
-			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var br := float(v.get("base_r", 0.14)) * lerpf(1.0, 0.08, prog)
-				(n as Node3D).scale = Vector3(br, float(v.get("base_len", 1.0)), br)
-			expired = prog >= 1.0
-		elif kind == "pillar":
-			v["t"] = float(v["t"]) + delta
-			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var sy := sin(prog * PI) * float(v.get("target", 1.35))
-				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			expired = prog >= 1.0
-		else:
-			v["t"] = float(v["t"]) + delta
-			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var s := lerpf(0.32, float(v["target"]), prog)
-				(n as Node3D).scale = Vector3(s, s, s)
-			expired = prog >= 1.0
-		if expired:
-			if is_pooled:
-				if is_instance_valid(n):
-					if _vfx_pool != null:
-						_vfx_pool.release_node(n)
-					elif n is Node3D:
-						(n as Node3D).visible = false
-			elif is_instance_valid(n):
-				n.queue_free()
-			var last_idx := _vfx_list.size() - 1
-			if i != last_idx:
-				_vfx_list[i] = _vfx_list[last_idx]
-			_vfx_list.pop_back()
+	VfxFactory.update_vfx_list(_vfx_list, delta, _vfx_pool)
 
 	_interact_timer -= delta
 	var do_scan := _interact_timer <= 0.0
