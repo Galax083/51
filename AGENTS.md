@@ -28,3 +28,41 @@
   - Delega GDScript/Python al subagente `godot-coder` (`Gemini Helium (High)`).
   - Delega file dati, scene, docs e piccoli tweak a `godot-fast` (`Gemini Helium (Low)`).
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
+
+## Parità CI Locale (`.github/workflows/ci.yml`)
+Prima di aprire una pull request o fare push su `main`, esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify` e `python-tools`):
+
+1. **Import risorse Godot 4.8 (headless):**
+   ```bash
+   godot --headless --path . --import --quit
+   ```
+2. **Boot progetto headless (deve terminare con exit code `0` e senza `SCRIPT ERROR` / `Parse Error`):**
+   ```bash
+   godot --headless --path . --quit 2>&1 | tee /tmp/godot-boot.log
+   ! grep -E "SCRIPT ERROR|Parse Error" /tmp/godot-boot.log
+   ```
+3. **Compilazione sintattica di tutti gli script `.gd` con autoload attivi:**
+   *(Nota: `godot --script <file> --check-only` in modalità standalone non registra gli `[autoload]` di `project.godot`; la CI compila tutti i `.gd` tramite una scena headless temporanea con `ResourceLoader.load(path, "Script", ResourceLoader.CACHE_MODE_IGNORE)`.)*
+   ```bash
+   # Eseguito automaticamente dallo step "Compile-check all GDScript files (autoload-aware)" in .github/workflows/ci.yml
+   ```
+4. **Suite integrità progetto (`verify_project.tscn`, `0` errori e `0` nodi orfani):**
+   ```bash
+   godot --headless --path . res://scenes/tools/verify_project.tscn
+   ```
+5. **Compilazione sintattica di tutti gli script Python in `tools/`:**
+   ```bash
+   python3 -m py_compile tools/*.py
+   ```
+6. **Verifica locale Godot tramite `tools/release_sync.py` (fail-closed di default):**
+   - `tools/release_sync.py` risolve `GODOT_BIN` nell'ordine: `godot` nel `PATH`, `C:/Tools/Godot/godot.cmd` (Windows) oppure `~/tools/godot/godot`.
+   - Controllo headless locale (esegue `--headless --path . --quit` e `res://scenes/tools/verify_project.tscn`):
+     ```bash
+     python3 tools/release_sync.py --version 0.7 --local-step --godot-check
+     ```
+   - `tools/release_sync.py` è **fail-closed di default**: se `GODOT_BIN` non esiste, la verifica fallisce con exit code non-zero. Per saltare intenzionalmente la verifica locale Godot è necessario passare esplicitamente `--skip-godot-verify` (incompatibile con `--godot-check`).
+   - Test unitari Python:
+     ```bash
+     python3 -m unittest discover -s tests -v
+     ```
+
