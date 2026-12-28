@@ -1063,7 +1063,7 @@ func _spawn_player_and_hud() -> void:
 	_hud = hud_scene.instantiate() as GameHud
 	_hud.pause_toggled.connect(func(paused: bool): _player.movement_locked = paused)
 	_hud.karma_selected.connect(_on_karma_selected)
-	_hud.return_to_title_requested.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
+	_hud.return_to_title_requested.connect(_return_to_hub)
 	add_child(_hud)
 	_hud.update_active_character(_player.active_char_id)
 
@@ -1623,10 +1623,7 @@ func _execute_interaction() -> void:
 							"speaker": "RADIO — FREQUENZA 144.8",
 							"tone": "alert",
 							"text":
-							(
-								"...qui avamposto esterno. Se ricevete dalla Strager House, "
-								+ "NON aprite la Stanza Chiusa nel Settore 2."
-							)
+							"...qui avamposto esterno. Se ricevete dalla Strager House, NON aprite la Stanza Chiusa nel Settore 2."
 						},
 					]
 				)
@@ -1709,8 +1706,8 @@ func _execute_interaction() -> void:
 							"tone": "dreamcore",
 							"text":
 							(
-								"Le rune azzurre si accendono sul pavimento. "
-								+ "L'Abside Nord è pronta: avvicinati al Monolite per la scelta finale."
+								"Le rune azzurre si accendono sul pavimento. L'Abside Nord è pronta: "
+								+ "avvicinati al Monolite per la scelta finale."
 							)
 						},
 					]
@@ -1726,16 +1723,27 @@ func _on_karma_selected(choice: Dictionary) -> void:
 	_karma_triggered = true
 	GameState.apply_karma_choice(int(choice["delta"]), str(choice["karma_label"]))
 	AudioManager.play_sfx("relay_on")
-	_hud.start_dialogue(
-		[
-			{
-				"speaker": "EPILOGO — RANK: LV. 1",
-				"tone": "alert",
-				"text": str(choice["outcome"]) + " Profilo Id|me aggiornato: KARMA %s." % str(choice["karma_label"]),
-			},
-		],
-		func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+	(
+		_hud
+		. start_dialogue(
+			[
+				{
+					"speaker": "EPILOGO — RANK: LV. 1",
+					"tone": "alert",
+					"text":
+					str(choice["outcome"]) + " Profilo Id|me aggiornato: KARMA %s." % str(choice["karma_label"]),
+				},
+			],
+			_return_to_hub
+		)
 	)
+
+
+func _return_to_hub() -> void:
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("return_to_hub", "story_mode")
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 
 
 func _refresh_objectives() -> void:

@@ -24,9 +24,6 @@ const QA_SANDBOX_PREFIX := "user://live_qa_sandbox/"
 const SETTINGS_VERSION := 3
 const SAVE_VERSION := 3
 const DIRTY_FLUSH_DEBOUNCE_SEC: float = 1.0
-const UI_TEXT_SCALE_MIN: float = 1.0
-const UI_TEXT_SCALE_MAX: float = 2.0
-const UI_TEXT_SCALE_STEP: float = 0.05
 
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
@@ -67,6 +64,12 @@ const VIDEO_RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(2560, 1440),
 ]
 const FPS_CAP_OPTIONS: Array[int] = [0, 30, 60, 120, 144]
+const UI_TEXT_SCALE_MIN: float = 1.0
+const UI_TEXT_SCALE_MAX: float = 2.0
+const UI_TEXT_SCALE_STEP: float = 0.05
+const CAPTION_SCALE_MIN: float = 0.75
+const CAPTION_SCALE_MAX: float = 2.0
+const CAPTION_SCALE_STEP: float = 0.05
 
 # Profilo Id|me (Alpha 0.4 + retrocompatibilità Beta 1.01 / Alpha 0.1-0.3)
 var slug_uid: String = ""
@@ -76,6 +79,7 @@ var hub_fighter_id: String = "nastysean"
 var registered_at_utc: String = ""
 var last_updated_utc: String = ""
 var profile_registered: bool = false
+var is_guest_session: bool = false
 var auto_login_banner_pending: bool = false
 var cloud_provider: String = "local_only"
 var last_checksum_sha256: String = ""
@@ -141,12 +145,15 @@ var graphics_preset: String = "medium"  # low | medium | high | ultra
 var vsync_enabled: bool = true
 var fps_cap: int = 0
 
-# Audio 5 bus (v1.4)
+# Audio 6 bus (v1.4+)
 var master_volume: float = 0.85
 var music_volume: float = 0.55
 var sfx_volume: float = 0.85
+var voice_volume: float = 0.90
 var ambience_volume: float = 0.70
 var ui_volume: float = 0.80
+var music_muted: bool = false
+var autoplay_title_music: bool = true
 
 # Controlli (v1.4)
 var input_preset: String = "pc_primary"
@@ -159,12 +166,15 @@ var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
 var high_contrast_enabled: bool = false
 var ui_text_scale: float = 1.0
+var captions_enabled: bool = false
+var sfx_captions_enabled: bool = true
+var caption_scale: float = 1.0
 
 var dev_overlay: DevOverlay = null
 var save_recovery_pending: bool = false
+var pending_save_recovery: Dictionary = {}
 var last_quarantined_files: Array[String] = []
 var last_recovery_context: Dictionary = {}
-
 var _qa_sandbox: bool = false
 var _progress_dirty: bool = false
 var _combat_active: bool = false
@@ -241,6 +251,8 @@ func get_progress_disk_write_count() -> int:
 
 
 func mark_progress_dirty() -> void:
+	if is_guest_session:
+		return
 	_progress_dirty = true
 	if not _combat_active and _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer) and is_inside_tree():
 		_dirty_flush_timer.start(DIRTY_FLUSH_DEBOUNCE_SEC)
@@ -391,28 +403,74 @@ func _atomic_write_text_with_backup(target_path: String, text: String) -> Error:
 	return OK
 
 
-func _try_parse_profile_json(p: String) -> Dictionary:
+func _normalize_json_for_checksum(v: Variant) -> Variant:
+	if v is Dictionary:
+		var out_d: Dictionary = {}
+		var src_d: Dictionary = v as Dictionary
+		for k: Variant in src_d.keys():
+			out_d[k] = _normalize_json_for_checksum(src_d[k])
+		return out_d
+	if v is Array:
+		var out_a: Array = []
+		for item: Variant in v as Array:
+			out_a.append(_normalize_json_for_checksum(item))
+		return out_a
+	if v is float:
+		var fv: float = float(v)
+		if is_finite(fv) and absf(fv) <= 9007199254740991.0 and fv == floor(fv):
+			return int(fv)
+	return v
+
+
+func _verify_profile_checksum(d: Dictionary) -> bool:
+	if not d.has("last_checksum_sha256"):
+		return true
+	var expected: String = str(d.get("last_checksum_sha256", "")).strip_edges().to_lower()
+	if expected.is_empty():
+		return true
+	var copy: Dictionary = d.duplicate(true)
+	copy.erase("last_checksum_sha256")
+	copy.erase("cloud_sync_meta")
+	var normalized: Variant = _normalize_json_for_checksum(copy)
+	var computed_norm: String = JSON.stringify(normalized).sha256_text().to_lower()
+	if computed_norm == expected:
+		return true
+	var computed_raw: String = JSON.stringify(copy).sha256_text().to_lower()
+	return computed_raw == expected
+
+
+func _try_parse_profile_json_detailed(p: String) -> Dictionary:
 	if not FileAccess.file_exists(p):
-		return {}
+		return {"ok": false, "data": {}, "reason": "missing"}
 	var f: FileAccess = FileAccess.open(p, FileAccess.READ)
 	if f == null:
-		return {}
+		return {"ok": false, "data": {}, "reason": "read_error"}
 	var txt: String = f.get_as_text()
 	f.close()
 	if txt.strip_edges().is_empty():
-		return {}
+		return {"ok": false, "data": {}, "reason": "parse_error"}
 	var parser := JSON.new()
 	if parser.parse(txt) != OK:
-		return {}
+		return {"ok": false, "data": {}, "reason": "parse_error"}
 	var parsed: Variant = parser.data
 	if not (parsed is Dictionary):
-		return {}
+		return {"ok": false, "data": {}, "reason": "parse_error"}
 	var d: Dictionary = parsed as Dictionary
 	if d.is_empty():
-		return {}
+		return {"ok": false, "data": {}, "reason": "parse_error"}
 	if not d.has("agent_tag") and not d.has("save_version"):
-		return {}
-	return d
+		return {"ok": false, "data": {}, "reason": "invalid_schema"}
+	if not _verify_profile_checksum(d):
+		return {"ok": false, "data": {}, "reason": "checksum_mismatch"}
+	return {"ok": true, "data": d, "reason": "ok"}
+
+
+func _try_parse_profile_json(p: String) -> Dictionary:
+	var res: Dictionary = _try_parse_profile_json_detailed(p)
+	if bool(res.get("ok", false)):
+		var data_v: Variant = res.get("data", {})
+		return (data_v as Dictionary) if data_v is Dictionary else {}
+	return {}
 
 
 func _read_profile_json_with_status(path: String) -> Dictionary:
@@ -420,28 +478,53 @@ func _read_profile_json_with_status(path: String) -> Dictionary:
 	var primary_exists: bool = FileAccess.file_exists(path)
 	var bak_exists: bool = FileAccess.file_exists(bak_path)
 
-	var primary: Dictionary = _try_parse_profile_json(path)
-	if not primary.is_empty():
-		return {"status": "ok", "data": primary, "corrupted_files": []}
+	var primary_res: Dictionary = _try_parse_profile_json_detailed(path)
+	if bool(primary_res.get("ok", false)):
+		return {
+			"status": "ok",
+			"data": primary_res.get("data", {}),
+			"corrupted_files": [],
+			"reason": "ok",
+			"file_path": path
+		}
 
-	var recovered: Dictionary = _try_parse_profile_json(bak_path)
-	if not recovered.is_empty():
+	var primary_reason: String = str(primary_res.get("reason", "parse_error"))
+	var recovered_res: Dictionary = _try_parse_profile_json_detailed(bak_path)
+	if bool(recovered_res.get("ok", false)):
 		var bf: FileAccess = FileAccess.open(bak_path, FileAccess.READ)
 		if bf != null:
 			var bak_text: String = bf.get_as_text()
 			bf.close()
 			_atomic_write_text(path, bak_text)
-		return {"status": "recovered_bak", "data": recovered, "corrupted_files": []}
+		return {
+			"status": "recovered_bak",
+			"data": recovered_res.get("data", {}),
+			"corrupted_files": [],
+			"reason": primary_reason,
+			"file_path": path,
+		}
 
 	if not primary_exists and not bak_exists:
-		return {"status": "missing", "data": {}, "corrupted_files": []}
+		return {"status": "missing", "data": {}, "corrupted_files": [], "reason": "missing", "file_path": path}
 
 	var damaged: Array[String] = []
 	if primary_exists:
 		damaged.append(path)
 	if bak_exists:
 		damaged.append(bak_path)
-	return {"status": "corrupted", "data": {}, "corrupted_files": damaged}
+	var bak_reason: String = str(recovered_res.get("reason", "parse_error"))
+	var fail_reason: String = (
+		"checksum_mismatch"
+		if (primary_reason == "checksum_mismatch" or bak_reason == "checksum_mismatch")
+		else primary_reason
+	)
+	return {
+		"status": "corrupted",
+		"data": {},
+		"corrupted_files": damaged,
+		"reason": fail_reason,
+		"file_path": path,
+	}
 
 
 func _read_json_dict_with_bak_recovery(path: String) -> Dictionary:
@@ -625,8 +708,18 @@ func _load_profile_by_uid_with_status(uid: String) -> Dictionary:
 		_apply_progress_dict(d)
 		if slug_uid.is_empty():
 			slug_uid = clean_uid
-		return {"status": status, "corrupted_files": []}
-	return {"status": status, "corrupted_files": read_res.get("corrupted_files", [])}
+		return {
+			"status": status,
+			"corrupted_files": [],
+			"reason": str(read_res.get("reason", "ok")),
+			"file_path": path,
+		}
+	return {
+		"status": status,
+		"corrupted_files": read_res.get("corrupted_files", []),
+		"reason": str(read_res.get("reason", "parse_error")),
+		"file_path": path,
+	}
 
 
 func _load_profile_by_uid(uid: String) -> bool:
@@ -635,7 +728,13 @@ func _load_profile_by_uid(uid: String) -> bool:
 	return status == "ok" or status == "recovered_bak"
 
 
-func _enter_save_corruption_recovery(damaged_files: Array[String], recovery_uid: String, is_legacy: bool) -> void:
+func _enter_save_corruption_recovery(
+	damaged_files: Array[String],
+	recovery_uid: String,
+	is_legacy: bool,
+	fail_reason: String = "corrupted",
+	file_path: String = ""
+) -> void:
 	var quarantined: Array[String] = _quarantine_corrupted_files(damaged_files)
 	save_recovery_pending = true
 	last_quarantined_files = quarantined
@@ -643,10 +742,26 @@ func _enter_save_corruption_recovery(damaged_files: Array[String], recovery_uid:
 	_pending_recovery_is_legacy = is_legacy
 	profile_registered = false
 	auto_login_banner_pending = false
+	var target_file: String = file_path
+	if target_file.is_empty():
+		target_file = _p_save_data() if is_legacy else get_profile_save_path(recovery_uid)
+	pending_save_recovery = {
+		"status": "failed",
+		"slug_uid": recovery_uid,
+		"file_path": target_file,
+		"reason": fail_reason,
+		"message":
+		(
+			"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
+			+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
+		),
+	}
 	last_recovery_context = {
 		"profile_uid": recovery_uid,
 		"is_legacy": is_legacy,
 		"quarantined_files": quarantined,
+		"reason": fail_reason,
+		"file_path": target_file,
 	}
 	_emit_save_load_failed("corrupted", last_recovery_context)
 
@@ -664,6 +779,7 @@ func retry_save_load() -> bool:
 			_pending_recovery_uid = ""
 			_pending_recovery_is_legacy = false
 			profile_registered = true
+			is_guest_session = false
 			auto_login_banner_pending = true
 			pending_match["player_id"] = hub_fighter_id
 			compute_investigator_rank()
@@ -697,10 +813,12 @@ func retry_save_load() -> bool:
 
 func confirm_new_profile_after_corruption() -> void:
 	save_recovery_pending = false
+	pending_save_recovery.clear()
 	_pending_recovery_uid = ""
 	_pending_recovery_is_legacy = false
 	_reset_profile_state()
 	profile_registered = false
+	is_guest_session = false
 	auto_login_banner_pending = false
 	slug_uid = ""
 	save_recovery_resolved.emit("new_profile")
@@ -709,6 +827,7 @@ func confirm_new_profile_after_corruption() -> void:
 func load_data() -> void:
 	wait_for_pending_progress_write()
 	save_recovery_pending = false
+	pending_save_recovery.clear()
 	last_quarantined_files.clear()
 	last_recovery_context.clear()
 	_pending_recovery_uid = ""
@@ -722,15 +841,32 @@ func load_data() -> void:
 		var active_status: String = str(active_res.get("status", "missing"))
 		if active_status == "ok" or active_status == "recovered_bak":
 			profile_registered = true
+			is_guest_session = false
 			auto_login_banner_pending = true
 			pending_match["player_id"] = hub_fighter_id
 			compute_investigator_rank()
+			if active_status == "recovered_bak":
+				var rec_reason: String = str(active_res.get("reason", "parse_error"))
+				pending_save_recovery = {
+					"status": "recovered_bak",
+					"slug_uid": slug_uid,
+					"file_path": str(active_res.get("file_path", get_profile_save_path(slug_uid))),
+					"reason": rec_reason,
+					"message":
+					"AVVISO INTEGRITÀ: profilo %s ripristinato automaticamente dal backup (.bak)." % agent_tag,
+				}
 			return
 		if active_status == "corrupted":
 			var damaged_active: Array[String] = []
 			for p_var: Variant in active_res.get("corrupted_files", []) as Array:
 				damaged_active.append(str(p_var))
-			_enter_save_corruption_recovery(damaged_active, active_uid, false)
+			_enter_save_corruption_recovery(
+				damaged_active,
+				active_uid,
+				false,
+				str(active_res.get("reason", "corrupted")),
+				str(active_res.get("file_path", get_profile_save_path(active_uid)))
+			)
 			return
 
 	var has_legacy_json: bool = (
@@ -739,6 +875,8 @@ func load_data() -> void:
 	var has_legacy_cfg: bool = (not _qa_sandbox) and FileAccess.file_exists(LEGACY_SAVE_PATH)
 	if has_legacy_json or has_legacy_cfg:
 		var loaded_legacy: bool = false
+		var legacy_recovered_bak: bool = false
+		var legacy_fail_reason: String = "ok"
 		if has_legacy_json:
 			var legacy_res: Dictionary = _read_profile_json_with_status(_p_save_data())
 			var legacy_status: String = str(legacy_res.get("status", "missing"))
@@ -746,11 +884,20 @@ func load_data() -> void:
 				_reset_profile_state()
 				_apply_progress_dict(legacy_res.get("data", {}) as Dictionary)
 				loaded_legacy = true
+				if legacy_status == "recovered_bak":
+					legacy_recovered_bak = true
+					legacy_fail_reason = str(legacy_res.get("reason", "parse_error"))
 			elif legacy_status == "corrupted" and not has_legacy_cfg:
 				var damaged_legacy: Array[String] = []
 				for p_var: Variant in legacy_res.get("corrupted_files", []) as Array:
 					damaged_legacy.append(str(p_var))
-				_enter_save_corruption_recovery(damaged_legacy, "", true)
+				_enter_save_corruption_recovery(
+					damaged_legacy,
+					"",
+					true,
+					str(legacy_res.get("reason", "corrupted")),
+					str(legacy_res.get("file_path", _p_save_data()))
+				)
 				return
 		if not loaded_legacy and has_legacy_cfg:
 			_reset_profile_state()
@@ -765,16 +912,27 @@ func load_data() -> void:
 			hub_fighter_id = _sanitize_hub_fighter(str(pending_match.get("player_id", hub_fighter_id)))
 			pending_match["player_id"] = hub_fighter_id
 			profile_registered = true
+			is_guest_session = false
 			auto_login_banner_pending = true
 			var cfg_err: Error = _write_active_profile_cfg(slug_uid)
 			if cfg_err != OK:
 				_emit_save_write_failed("profile", cfg_err)
 			compute_investigator_rank()
 			save_progress()
+			if legacy_recovered_bak:
+				pending_save_recovery = {
+					"status": "recovered_bak",
+					"slug_uid": slug_uid,
+					"file_path": _p_save_data(),
+					"reason": legacy_fail_reason,
+					"message":
+					"AVVISO INTEGRITÀ: profilo %s ripristinato automaticamente dal backup (.bak)." % agent_tag,
+				}
 			return
 
 	_reset_profile_state()
 	profile_registered = false
+	is_guest_session = false
 	auto_login_banner_pending = false
 	slug_uid = ""
 
@@ -807,8 +965,11 @@ func _load_settings_cfg(path: String) -> void:
 	master_volume = clampf(float(cfg.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
+	voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", voice_volume)), 0.0, 1.0)
 	ambience_volume = clampf(float(cfg.get_value("audio", "ambience_volume", ambience_volume)), 0.0, 1.0)
 	ui_volume = clampf(float(cfg.get_value("audio", "ui_volume", ui_volume)), 0.0, 1.0)
+	music_muted = bool(cfg.get_value("audio", "music_muted", music_muted))
+	autoplay_title_music = bool(cfg.get_value("audio", "autoplay_title_music", autoplay_title_music))
 
 	input_preset = str(cfg.get_value("controls", "input_preset", input_preset))
 	stick_deadzone = clampf(float(cfg.get_value("controls", "stick_deadzone", stick_deadzone)), 0.10, 0.50)
@@ -823,6 +984,11 @@ func _load_settings_cfg(path: String) -> void:
 	high_contrast_enabled = bool(cfg.get_value("accessibility", "high_contrast_enabled", high_contrast_enabled))
 	ui_text_scale = clampf(
 		float(cfg.get_value("accessibility", "ui_text_scale", ui_text_scale)), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX
+	)
+	captions_enabled = bool(cfg.get_value("accessibility", "captions_enabled", captions_enabled))
+	sfx_captions_enabled = bool(cfg.get_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled))
+	caption_scale = clampf(
+		float(cfg.get_value("accessibility", "caption_scale", caption_scale)), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX
 	)
 
 	var loaded_ver: int = int(cfg.get_value("meta", "save_version", 1))
@@ -951,8 +1117,11 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("audio", "master_volume", master_volume)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("audio", "voice_volume", voice_volume)
 	cfg.set_value("audio", "ambience_volume", ambience_volume)
 	cfg.set_value("audio", "ui_volume", ui_volume)
+	cfg.set_value("audio", "music_muted", music_muted)
+	cfg.set_value("audio", "autoplay_title_music", autoplay_title_music)
 
 	cfg.set_value("controls", "input_preset", input_preset)
 	cfg.set_value("controls", "stick_deadzone", stick_deadzone)
@@ -963,6 +1132,9 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
 	cfg.set_value("accessibility", "high_contrast_enabled", high_contrast_enabled)
 	cfg.set_value("accessibility", "ui_text_scale", ui_text_scale)
+	cfg.set_value("accessibility", "captions_enabled", captions_enabled)
+	cfg.set_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled)
+	cfg.set_value("accessibility", "caption_scale", caption_scale)
 
 	var err: Error = _atomic_write_text(_p_settings(), cfg.encode_to_text())
 	if err != OK and emit_failure:
@@ -1021,6 +1193,9 @@ func _write_progress_payload_locked(target_path: String, payload: String, emit_f
 func save_progress(async_write: bool = false, emit_failure: bool = true) -> Error:
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
 		_dirty_flush_timer.stop()
+	if is_guest_session:
+		_progress_dirty = false
+		return OK
 	if slug_uid.is_empty():
 		if not profile_registered:
 			_progress_dirty = false
@@ -1101,6 +1276,24 @@ func compute_investigator_rank() -> String:
 	return rank
 
 
+func start_guest_session(fighter_id: String = "") -> void:
+	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
+		_dirty_flush_timer.stop()
+	_progress_dirty = false
+	_reset_profile_state()
+	is_guest_session = true
+	profile_registered = false
+	slug_uid = ""
+	agent_tag = "OSPITE"
+	agent_avatar = "slug_sigil"
+	hub_fighter_id = _sanitize_hub_fighter(fighter_id) if not fighter_id.is_empty() else "nastysean"
+	pending_match["player_id"] = hub_fighter_id
+	auto_login_banner_pending = false
+	compute_investigator_rank()
+	profile_changed.emit()
+	hub_fighter_changed.emit(hub_fighter_id)
+
+
 func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> Dictionary:
 	var validation: Dictionary = validate_agent_tag(raw_tag)
 	if not bool(validation["ok"]):
@@ -1125,6 +1318,7 @@ func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> D
 	registered_at_utc = _utc_now_iso()
 	cloud_provider = "local_only"
 	profile_registered = true
+	is_guest_session = false
 	auto_login_banner_pending = false
 
 	var cfg_err: Error = _write_active_profile_cfg(slug_uid)
@@ -1238,6 +1432,7 @@ func switch_profile(target_uid: String) -> bool:
 	if not _load_profile_by_uid(target_uid):
 		return false
 	profile_registered = true
+	is_guest_session = false
 	auto_login_banner_pending = false
 	_write_active_profile_cfg(slug_uid)
 	pending_match["player_id"] = hub_fighter_id
@@ -1249,6 +1444,8 @@ func switch_profile(target_uid: String) -> bool:
 
 
 func export_profile_backup(target_dir: String = "user://backups") -> String:
+	if is_guest_session:
+		return ""
 	flush_progress_if_dirty(false)
 	if slug_uid.is_empty():
 		return ""
@@ -1269,6 +1466,81 @@ func export_profile_backup(target_dir: String = "user://backups") -> String:
 	if err != OK:
 		return ""
 	return out_path
+
+
+func consume_save_recovery_notice() -> Dictionary:
+	if pending_save_recovery.is_empty():
+		return {}
+	var out: Dictionary = pending_save_recovery.duplicate(true)
+	pending_save_recovery.clear()
+	return out
+
+
+func import_profile_backup(path: String) -> Dictionary:
+	var clean_path: String = path.strip_edges()
+	if clean_path.is_empty() or not FileAccess.file_exists(clean_path):
+		return {"ok": false, "slug_uid": "", "error": "File di backup non trovato."}
+	var parsed_res: Dictionary = _try_parse_profile_json_detailed(clean_path)
+	if not bool(parsed_res.get("ok", false)):
+		var reason: String = str(parsed_res.get("reason", "parse_error"))
+		if reason == "checksum_mismatch":
+			return {
+				"ok": false,
+				"slug_uid": "",
+				"error": "Checksum SHA256 non valido: il backup risulta danneggiato o alterato."
+			}
+		return {"ok": false, "slug_uid": "", "error": "Formato backup JSON non valido."}
+
+	var d: Dictionary = (parsed_res.get("data", {}) as Dictionary).duplicate(true)
+	var target_uid: String = str(d.get("slug_uid", "")).strip_edges()
+	if target_uid.is_empty():
+		target_uid = generate_slug_uid(str(d.get("agent_tag", "AGENT-00")), "import")
+		d["slug_uid"] = target_uid
+		d.erase("last_checksum_sha256")
+		d.erase("cloud_sync_meta")
+		var norm_d: Variant = _normalize_json_for_checksum(d)
+		var new_checksum: String = JSON.stringify(norm_d).sha256_text()
+		d["last_checksum_sha256"] = new_checksum
+		d["cloud_sync_meta"] = {
+			"schema_version": SAVE_VERSION,
+			"slug_uid": target_uid,
+			"last_updated_utc": str(d.get("last_updated_utc", _utc_now_iso())),
+			"checksum_sha256": new_checksum,
+			"cloud_provider": str(d.get("cloud_provider", "local_only")),
+		}
+
+	wait_for_pending_progress_write()
+	var target_path: String = get_profile_save_path(target_uid)
+	var abs_target: String = ProjectSettings.globalize_path(target_path)
+	var payload: String = JSON.stringify(d, "\t")
+	var write_err: Error = _write_progress_payload_locked(abs_target, payload, false)
+	if write_err != OK:
+		return {"ok": false, "slug_uid": target_uid, "error": "Impossibile scrivere il profilo ripristinato sul disco."}
+	var cfg_err: Error = _write_active_profile_cfg(target_uid)
+	if cfg_err != OK:
+		return {"ok": false, "slug_uid": target_uid, "error": "Impossibile aggiornare il profilo attivo."}
+
+	var was_recovery: bool = save_recovery_pending
+	var load_res: Dictionary = _load_profile_by_uid_with_status(target_uid)
+	var load_status: String = str(load_res.get("status", "missing"))
+	if load_status != "ok" and load_status != "recovered_bak":
+		return {"ok": false, "slug_uid": target_uid, "error": "Errore nel ricaricamento del profilo importato."}
+
+	save_recovery_pending = false
+	pending_save_recovery.clear()
+	_pending_recovery_uid = ""
+	_pending_recovery_is_legacy = false
+	profile_registered = true
+	is_guest_session = false
+	auto_login_banner_pending = false
+	pending_match["player_id"] = hub_fighter_id
+	compute_investigator_rank()
+	profile_changed.emit()
+	profile_switched.emit(slug_uid)
+	hub_fighter_changed.emit(hub_fighter_id)
+	if was_recovery:
+		save_recovery_resolved.emit("reloaded")
+	return {"ok": true, "slug_uid": slug_uid, "agent_tag": agent_tag, "error": ""}
 
 
 func consume_auto_login_banner() -> String:
@@ -1708,10 +1980,16 @@ func set_setting(key: String, value: Variant) -> void:
 			music_volume = clampf(float(value), 0.0, 1.0)
 		"sfx_volume":
 			sfx_volume = clampf(float(value), 0.0, 1.0)
+		"voice_volume":
+			voice_volume = clampf(float(value), 0.0, 1.0)
 		"ambience_volume":
 			ambience_volume = clampf(float(value), 0.0, 1.0)
 		"ui_volume":
 			ui_volume = clampf(float(value), 0.0, 1.0)
+		"music_muted":
+			music_muted = bool(value)
+		"autoplay_title_music":
+			autoplay_title_music = bool(value)
 		"input_preset":
 			input_preset = "keyboard_only" if str(value) == "keyboard_only" else "pc_primary"
 			if has_node("/root/InputManager"):
@@ -1742,6 +2020,12 @@ func set_setting(key: String, value: Variant) -> void:
 			high_contrast_enabled = bool(value)
 		"ui_text_scale":
 			ui_text_scale = clampf(float(value), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
+		"captions_enabled":
+			captions_enabled = bool(value)
+		"sfx_captions_enabled":
+			sfx_captions_enabled = bool(value)
+		"caption_scale":
+			caption_scale = clampf(float(value), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
 		_:
 			return
 	if need_video:

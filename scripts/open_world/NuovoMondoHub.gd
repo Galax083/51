@@ -1293,10 +1293,24 @@ func _toggle_pause() -> void:
 	_overlay_body.add_child(resume)
 	var back := Button.new()
 	back.text = "TORNA AL TERMINALE"
-	back.pressed.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE_PATH))
+	back.pressed.connect(_return_to_hub)
 	_overlay_body.add_child(back)
 	_overlay_layer.visible = true
 	_open_overlay_focus()
+
+
+func _return_to_hub() -> void:
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("return_to_hub", "nuovo_mondo")
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
+
+
+func _go_to_scene(scene_path: String, destination_title: String = "") -> void:
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("go_to_scene_async", scene_path, true, "", destination_title)
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(scene_path)
 
 
 func _show_movelist() -> void:
@@ -1670,9 +1684,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				"buggy":
 					_toggle_vehicle()
 				"story":
-					get_tree().change_scene_to_file(STORY_SCENE_PATH)
+					_go_to_scene(STORY_SCENE_PATH, "02 Story Mode")
 				"tournament":
-					get_tree().change_scene_to_file(TOURNAMENT_SCENE_PATH)
+					_go_to_scene(TOURNAMENT_SCENE_PATH, "Antico Torneo ShadowSlug")
 				"movelist":
 					_show_movelist()
 				"jukebox":
