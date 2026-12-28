@@ -31,6 +31,7 @@ var _time_acc: float = 0.0
 var _last_speed_kmh: int = -1
 
 var _hud_root: Control
+var _active_portrait_slot: Control
 var _active_char_lbl: Label
 var _ability_hint_lbl: Label
 var _points_lbl: Label
@@ -785,7 +786,14 @@ func _build_hud() -> void:
 	tl.add_child(tl_vb)
 
 	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
 	tl_vb.add_child(hdr)
+	_active_portrait_slot = Control.new()
+	_active_portrait_slot.name = "HubActivePortraitSlot"
+	_active_portrait_slot.custom_minimum_size = Vector2(44, 44)
+	_active_portrait_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_active_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr.add_child(_active_portrait_slot)
 	_active_char_lbl = Label.new()
 	_active_char_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_active_char_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -833,6 +841,7 @@ func _build_hud() -> void:
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.pressed.connect(_on_party_btn_pressed.bind(cid))
 		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
 		party_row.add_child(btn)
 		_party_btns[cid] = btn
 
@@ -1032,6 +1041,10 @@ func _refresh_active_char_hud() -> void:
 	if ch.is_empty():
 		return
 	var acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+	if _active_portrait_slot != null:
+		for c in _active_portrait_slot.get_children():
+			c.queue_free()
+		_active_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(cid, acc, Vector2(44, 44)))
 	_active_char_lbl.text = "%s  ·  %s" % [ch["name"], ch["role"]]
 	_ability_hint_lbl.text = InputPromptManager.format_tokens("%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])])
 	if _energy_bar:

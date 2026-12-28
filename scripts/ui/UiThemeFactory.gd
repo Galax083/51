@@ -153,6 +153,8 @@ static func refresh_node_high_contrast(root: Node) -> void:
 				mat.set_shader_parameter("tint_color", base_tint)
 		elif n is SegmentedBar:
 			(n as SegmentedBar).queue_redraw()
+		elif n.has_method("refresh_high_contrast"):
+			n.call("refresh_high_contrast")
 		if n is Control:
 			_refresh_control_font_size(n as Control)
 		for ch in n.get_children():
@@ -464,6 +466,101 @@ const FIGHTER_PORTRAIT_PATHS: Dictionary = {
 	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
 }
 
+const FIGHTER_HEAD_PORTRAIT_PATHS: Dictionary = {
+	"nastysean": "res://assets/ui/portraits/head_nastysean.png",
+	"sansqlv": "res://assets/ui/portraits/head_sansqlv.png",
+	"sansqlv_awakened": "res://assets/ui/portraits/head_sansqlv_awakened.png",
+	"aledez": "res://assets/ui/portraits/head_aledez.png",
+	"manuelito": "res://assets/ui/portraits/head_manuelito.png",
+	"sonny_sawjer": "res://assets/ui/portraits/head_sonny_sawjer.png",
+}
+
+const FIGHTER_PORTRAIT_HEAD_REGIONS: Dictionary = {
+	"nastysean": Rect2(110.0, 70.0, 360.0, 360.0),
+	"sansqlv": Rect2(290.0, 120.0, 340.0, 340.0),
+	"sansqlv_awakened": Rect2(290.0, 120.0, 340.0, 340.0),
+	"aledez": Rect2(420.0, 145.0, 270.0, 270.0),
+	"manuelito": Rect2(335.0, 145.0, 270.0, 270.0),
+	"sonny_sawjer": Rect2(385.0, 165.0, 240.0, 240.0),
+}
+
+static var _source_texture_cache: Dictionary = {}
+static var _head_portrait_cache: Dictionary = {}
+
+static func get_cached_texture(res_path: String) -> Texture2D:
+	if res_path.is_empty():
+		return null
+	if _source_texture_cache.has(res_path):
+		return _source_texture_cache[res_path] as Texture2D
+	if not ResourceLoader.exists(res_path):
+		_source_texture_cache[res_path] = null
+		return null
+	var loaded := ResourceLoader.load(res_path)
+	var tex: Texture2D = loaded as Texture2D
+	_source_texture_cache[res_path] = tex
+	return tex
+
+static func get_fighter_portrait_texture(fighter_id: String) -> Texture2D:
+	var key := fighter_id.strip_edges().to_lower()
+	var tex_path := str(FIGHTER_PORTRAIT_PATHS.get(key, ""))
+	return get_cached_texture(tex_path)
+
+static func get_fighter_head_portrait(fighter_id: String) -> Texture2D:
+	var key := fighter_id.strip_edges().to_lower()
+	if key.is_empty():
+		return null
+	if _head_portrait_cache.has(key):
+		return _head_portrait_cache[key] as Texture2D
+
+	var dedicated_path := str(FIGHTER_HEAD_PORTRAIT_PATHS.get(key, ""))
+	if not dedicated_path.is_empty():
+		var dedicated_tex := get_cached_texture(dedicated_path)
+		if dedicated_tex != null:
+			_head_portrait_cache[key] = dedicated_tex
+			return dedicated_tex
+
+	var base_tex := get_fighter_portrait_texture(key)
+	if base_tex == null:
+		_head_portrait_cache[key] = null
+		return null
+
+	var tex_size := base_tex.get_size()
+	var region: Rect2 = FIGHTER_PORTRAIT_HEAD_REGIONS.get(key, Rect2()) as Rect2
+	if region.size.x <= 0.0 or region.size.y <= 0.0:
+		var side := minf(tex_size.x, tex_size.y)
+		region = Rect2((tex_size.x - side) * 0.5, 0.0, side, side)
+	else:
+		var rx := clampf(region.position.x, 0.0, maxf(0.0, tex_size.x - 1.0))
+		var ry := clampf(region.position.y, 0.0, maxf(0.0, tex_size.y - 1.0))
+		var rw := minf(region.size.x, tex_size.x - rx)
+		var rh := minf(region.size.y, tex_size.y - ry)
+		region = Rect2(rx, ry, maxf(1.0, rw), maxf(1.0, rh))
+
+	var atlas := AtlasTexture.new()
+	atlas.atlas = base_tex
+	atlas.region = region
+	atlas.filter_clip = true
+	_head_portrait_cache[key] = atlas
+	return atlas
+
+static func clear_portrait_cache() -> void:
+	_head_portrait_cache.clear()
+	_source_texture_cache.clear()
+
+static func apply_button_portrait_icon(btn: Button, fighter_id: String, icon_px: int = 32) -> bool:
+	if btn == null:
+		return false
+	var head_tex := get_fighter_head_portrait(fighter_id)
+	if head_tex == null:
+		btn.icon = null
+		return false
+	btn.icon = head_tex
+	btn.expand_icon = true
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.add_theme_constant_override("icon_max_width", maxi(16, icon_px))
+	btn.add_theme_constant_override("h_separation", 8)
+	return true
+
 static func make_dark_glass_panel_style(accent: Color = COL_ACCENT, bg: Color = COL_GLASS_BG, border_w: int = 1) -> StyleBoxFlat:
 	var hc := is_high_contrast()
 	var sb := StyleBoxFlat.new()
@@ -528,12 +625,14 @@ static func attach_glass_blur_backdrop(target: Control, tint: Color = Color(0.03
 	return rect
 
 static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54)) -> PanelContainer:
+	var hc := is_high_contrast()
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = sz
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.07, 0.10, 0.92)
-	sb.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+	sb.bg_color = COL_HC_BG if hc else Color(0.05, 0.07, 0.10, 0.92)
+	sb.border_color = COL_HC_BORDER if hc else Color(accent.r, accent.g, accent.b, 0.78)
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 2
@@ -543,10 +642,11 @@ static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 =
 	sb.anti_aliasing = true
 	frame.add_theme_stylebox_override("panel", sb)
 
-	var tex_path := str(FIGHTER_PORTRAIT_PATHS.get(fighter_id, ""))
-	if not tex_path.is_empty() and ResourceLoader.exists(tex_path):
+	var head_tex := get_fighter_head_portrait(fighter_id)
+	if head_tex != null:
 		var tr := TextureRect.new()
-		tr.texture = load(tex_path)
+		tr.name = "PortraitTexture"
+		tr.texture = head_tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tr.custom_minimum_size = sz - Vector2(4, 4)
@@ -554,12 +654,14 @@ static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 =
 		frame.add_child(tr)
 	else:
 		var lbl := Label.new()
+		lbl.name = "PortraitMonogram"
 		var clean := fighter_id.strip_edges().to_upper()
 		lbl.text = clean.substr(0, mini(2, clean.length())) if not clean.is_empty() else "??"
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		apply_heading(lbl)
-		lbl.add_theme_color_override("font_color", accent.lightened(0.25))
+		var mono_px := clampi(int(roundf(minf(sz.x, sz.y) * 0.34)), MIN_FONT_SIZE, 26)
+		apply_font_size(lbl, mono_px, HUD_MAX_TEXT_SCALE)
+		lbl.add_theme_color_override("font_color", COL_HC_TEXT if hc else accent.lightened(0.25))
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(lbl)
 	return frame

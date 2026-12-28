@@ -258,15 +258,23 @@ func _build_ui() -> void:
 	add_child(_bg_fill)
 
 	if ResourceLoader.exists("res://assets/ui/title_keyart.jpg"):
-		_title_keyart = TextureRect.new()
-		_title_keyart.name = "TitleKeyArt"
-		_title_keyart.texture = load("res://assets/ui/title_keyart.jpg")
-		_title_keyart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_title_keyart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		_title_keyart.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_title_keyart.modulate = Color(1, 1, 1, 0.36)
-		_title_keyart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_title_keyart)
+		var keyart_tex := UiThemeFactory.get_cached_texture("res://assets/ui/title_keyart.jpg")
+		if keyart_tex != null:
+			_title_keyart = TextureRect.new()
+			_title_keyart.name = "TitleKeyArt"
+			var bg_atlas := AtlasTexture.new()
+			bg_atlas.atlas = keyart_tex
+			var ksz := keyart_tex.get_size()
+			var crop_y := minf(232.0, ksz.y * 0.30)
+			bg_atlas.region = Rect2(0.0, crop_y, ksz.x, maxf(1.0, ksz.y - crop_y))
+			bg_atlas.filter_clip = true
+			_title_keyart.texture = bg_atlas
+			_title_keyart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_title_keyart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			_title_keyart.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_title_keyart.modulate = Color(1, 1, 1, 0.36)
+			_title_keyart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(_title_keyart)
 
 	_vignette_rect = ColorRect.new()
 	_vignette_rect.name = "VignetteOverlay"
@@ -314,9 +322,10 @@ func _build_ui() -> void:
 	left_col.add_child(badge)
 
 	var title := Label.new()
+	title.name = "TitleLogo"
 	title.text = "The Slaughter~out!?"
 	title.theme_type_variation = &"TitleLabel"
-	UiThemeFactory.apply_font_size(title, 46, 1.35)
+	UiThemeFactory.style_outlined_label(title, 46, UiThemeFactory.COL_ACCENT, 5, 1.35)
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
@@ -1602,14 +1611,9 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 				l.theme_type_variation = &"AccentLabel" if got else &"MutedLabel"
 				card.add_child(l)
 		"jukebox":
-			if ResourceLoader.exists("res://assets/ui/jukebox_audio_terminal.png"):
-				var jt := TextureRect.new()
-				jt.name = "JukeboxTerminalBanner"
-				jt.texture = load("res://assets/ui/jukebox_audio_terminal.png")
-				jt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				jt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				jt.custom_minimum_size = Vector2(0, 150)
-				tab_root.add_child(jt)
+			var jukebox_vis := JukeboxVisualizer.new()
+			jukebox_vis.name = "JukeboxTerminalBanner"
+			tab_root.add_child(jukebox_vis)
 			var cur_track: String = AudioManager.get_current_track()
 			var is_playing: bool = AudioManager.is_music_playing()
 			var is_muted: bool = AudioManager.is_music_muted()
@@ -2017,10 +2021,12 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	for i in range(16):
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(180, 34)
+		btn.custom_minimum_size = Vector2(180, 46)
 		if i < GameDatabase.ROSTER_ORDER.size():
 			var cid := GameDatabase.ROSTER_ORDER[i]
 			btn.name = "RosterSlotBtn_" + cid
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			UiThemeFactory.apply_button_portrait_icon(btn, cid, 34)
 			var ch := GameDatabase.get_character(cid)
 			var suffix := " [ALT]" if ch.get("status", "") == "ALT_FORM" else ""
 			var tag := ""
