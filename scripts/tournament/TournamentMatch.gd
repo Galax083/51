@@ -61,7 +61,6 @@ var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
 var _cam_return_blend: float = 0.0
-
 var _shake_strength: float = 0.0
 var _super_zoom_timer: float = 0.0
 var _cut_timer: float = 0.0
@@ -96,6 +95,7 @@ var _e_max_combo: int = 0
 var _match_elapsed: float = 0.0
 
 # HUD refs
+var _hud_root: Control
 var _p_card: PanelContainer
 var _e_card: PanelContainer
 var _p_portrait_slot: Control
@@ -513,6 +513,17 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	if _hud_root and is_instance_valid(_hud_root):
+		_hud_root.theme = UiThemeFactory.create_terminal_theme()
+	if _p_card and is_instance_valid(_p_card):
+		_p_card.add_theme_stylebox_override(
+			"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT)
+		)
+	if _e_card and is_instance_valid(_e_card):
+		_e_card.add_theme_stylebox_override(
+			"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER)
+		)
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 
 func _build_hud(arena_id: String) -> void:
@@ -528,11 +539,17 @@ func _build_hud(arena_id: String) -> void:
 	vig.material = vmat
 	canvas.add_child(vig)
 
+	var hud_bbc := BackBufferCopy.new()
+	hud_bbc.name = "HudGlassBackBufferCopy"
+	hud_bbc.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	canvas.add_child(hud_bbc)
+
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = UiThemeFactory.create_terminal_theme()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(root)
+	_hud_root = root
 
 	# Responsive MarginContainer wrapper (zero clipping/duplication on Player 2)
 	var safe_margin := MarginContainer.new()
@@ -593,13 +610,13 @@ func _build_hud(arena_id: String) -> void:
 	p_col.add_child(p_head_row)
 	_p_info_lbl = Label.new()
 	_p_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_p_info_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_p_info_lbl.add_theme_font_size_override("font_size", 13)
+	_p_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_p_info_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_p_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	p_head_row.add_child(_p_info_lbl)
 	_p_hp_lbl = Label.new()
 	_p_hp_lbl.text = "1000 / 1000 HP"
-	_p_hp_lbl.add_theme_font_size_override("font_size", 12)
+	UiThemeFactory.apply_caption(_p_hp_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_p_hp_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	p_head_row.add_child(_p_hp_lbl)
 
@@ -614,7 +631,7 @@ func _build_hud(arena_id: String) -> void:
 	p_col.add_child(p_sub)
 	var sp_tag := Label.new()
 	sp_tag.text = "SP"
-	sp_tag.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(sp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	sp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	p_sub.add_child(sp_tag)
 	_p_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(48, 9))
@@ -623,7 +640,7 @@ func _build_hud(arena_id: String) -> void:
 	p_sub.add_child(_p_sp_bar)
 	var jp_tag := Label.new()
 	jp_tag.text = "JP"
-	jp_tag.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(jp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	jp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	p_sub.add_child(jp_tag)
 	_p_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(48, 9))
@@ -632,12 +649,13 @@ func _build_hud(arena_id: String) -> void:
 	p_sub.add_child(_p_jp_bar)
 	_p_sub_lbl = Label.new()
 	_p_sub_lbl.text = "L1 PRONTA"
-	_p_sub_lbl.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(_p_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	p_sub.add_child(_p_sub_lbl)
 
 	_p_status_lbl = Label.new()
-	_p_status_lbl.add_theme_font_size_override("font_size", 10)
+	_p_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_p_status_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_p_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	p_col.add_child(_p_status_lbl)
 
@@ -660,7 +678,7 @@ func _build_hud(arena_id: String) -> void:
 	_round_pill_lbl = Label.new()
 	_round_pill_lbl.text = "TRAINING 04" if _is_training else ("ROUND 1 • BO%d" % _best_of)
 	_round_pill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_round_pill_lbl.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(_round_pill_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_round_pill_lbl.add_theme_color_override(
 		"font_color", UiThemeFactory.COL_CYAN if _is_training else UiThemeFactory.COL_ACCENT
 	)
@@ -668,16 +686,16 @@ func _build_hud(arena_id: String) -> void:
 	_timer_lbl = Label.new()
 	_timer_lbl.text = "∞" if _is_training else "99"
 	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiThemeFactory.style_outlined_label(_timer_lbl, 34, Color.WHITE, 4)
+	UiThemeFactory.style_outlined_label(_timer_lbl, 34, Color.WHITE, 4, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	mid_col.add_child(_timer_lbl)
 	_cam_mode_lbl = Label.new()
 	_cam_mode_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cam_mode_lbl.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(_cam_mode_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_cam_mode_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	mid_col.add_child(_cam_mode_lbl)
 	_device_pill_lbl = Label.new()
 	_device_pill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_device_pill_lbl.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(_device_pill_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_device_pill_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	mid_col.add_child(_device_pill_lbl)
 
@@ -710,14 +728,14 @@ func _build_hud(arena_id: String) -> void:
 	e_col.add_child(e_head_row)
 	_e_hp_lbl = Label.new()
 	_e_hp_lbl.text = "1000 / 1000 HP"
-	_e_hp_lbl.add_theme_font_size_override("font_size", 12)
+	UiThemeFactory.apply_caption(_e_hp_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_e_hp_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	e_head_row.add_child(_e_hp_lbl)
 	_e_info_lbl = Label.new()
 	_e_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_e_info_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_e_info_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_e_info_lbl.add_theme_font_size_override("font_size", 13)
+	_e_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_e_info_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_e_info_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	e_head_row.add_child(_e_info_lbl)
 
@@ -733,12 +751,12 @@ func _build_hud(arena_id: String) -> void:
 	e_col.add_child(e_sub)
 	_e_sub_lbl = Label.new()
 	_e_sub_lbl.text = "L1 PRONTA"
-	_e_sub_lbl.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(_e_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	e_sub.add_child(_e_sub_lbl)
 	var esp_tag := Label.new()
 	esp_tag.text = "SP"
-	esp_tag.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(esp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	esp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	e_sub.add_child(esp_tag)
 	_e_sp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_CYAN, Vector2(48, 9))
@@ -747,7 +765,7 @@ func _build_hud(arena_id: String) -> void:
 	e_sub.add_child(_e_sp_bar)
 	var ejp_tag := Label.new()
 	ejp_tag.text = "JP"
-	ejp_tag.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(ejp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	ejp_tag.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	e_sub.add_child(ejp_tag)
 	_e_jp_bar = UiThemeFactory.SegmentedBar.new(10, UiThemeFactory.COL_WARN, Vector2(48, 9))
@@ -757,7 +775,8 @@ func _build_hud(arena_id: String) -> void:
 
 	_e_status_lbl = Label.new()
 	_e_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_e_status_lbl.add_theme_font_size_override("font_size", 10)
+	_e_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_e_status_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_e_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	e_col.add_child(_e_status_lbl)
 
@@ -802,7 +821,7 @@ func _build_hud(arena_id: String) -> void:
 	UiThemeFactory.style_combo_label(_combo_lbl, 26, UiThemeFactory.COL_WARN)
 	combo_vb.add_child(_combo_lbl)
 	_combo_dmg_lbl = Label.new()
-	_combo_dmg_lbl.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(_combo_dmg_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_combo_dmg_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	combo_vb.add_child(_combo_dmg_lbl)
 
@@ -858,7 +877,7 @@ func _build_hud(arena_id: String) -> void:
 		e_combo_vb.add_child(_e_combo_lbl)
 		_e_combo_dmg_lbl = Label.new()
 		_e_combo_dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_e_combo_dmg_lbl.add_theme_font_size_override("font_size", 13)
+		UiThemeFactory.apply_label(_e_combo_dmg_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		_e_combo_dmg_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		e_combo_vb.add_child(_e_combo_dmg_lbl)
 
@@ -874,12 +893,11 @@ func _build_hud(arena_id: String) -> void:
 	hud_vbox.add_child(dock_panel)
 	_controls_bar = Label.new()
 	_controls_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_controls_bar.clip_text = true
-	_controls_bar.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_controls_bar.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_controls_bar.custom_minimum_size = Vector2.ZERO
 	_controls_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_controls_bar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_controls_bar.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_controls_bar, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_controls_bar.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	dock_panel.add_child(_controls_bar)
 
@@ -936,13 +954,13 @@ func _build_hud(arena_id: String) -> void:
 		_movelist_p1_btn = Button.new()
 		_movelist_p1_btn.name = "MovelistTabP1"
 		_movelist_p1_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_movelist_p1_btn.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(_movelist_p1_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		_movelist_p1_btn.pressed.connect(func(): _set_movelist_slot(1))
 		_movelist_tab_row.add_child(_movelist_p1_btn)
 		_movelist_p2_btn = Button.new()
 		_movelist_p2_btn.name = "MovelistTabP2"
 		_movelist_p2_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_movelist_p2_btn.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(_movelist_p2_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		_movelist_p2_btn.pressed.connect(func(): _set_movelist_slot(2))
 		_movelist_tab_row.add_child(_movelist_p2_btn)
 	_movelist_scroll = ScrollContainer.new()
@@ -952,7 +970,7 @@ func _build_hud(arena_id: String) -> void:
 	mv_vbox.add_child(_movelist_scroll)
 	_movelist_body = Label.new()
 	_movelist_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_movelist_body.add_theme_font_size_override("font_size", 12)
+	UiThemeFactory.apply_label(_movelist_body, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_movelist_body.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_movelist_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_movelist_scroll.add_child(_movelist_body)
@@ -976,13 +994,14 @@ func _build_hud(arena_id: String) -> void:
 	_end_panel.add_child(evb)
 	_end_title = Label.new()
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_title.add_theme_font_size_override("font_size", 26)
+	_end_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(_end_title, 26, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_end_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	evb.add_child(_end_title)
 	_end_summary_lbl = Label.new()
 	_end_summary_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_end_summary_lbl.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(_end_summary_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_end_summary_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	evb.add_child(_end_summary_lbl)
 	_rematch_btn = Button.new()
@@ -1032,7 +1051,8 @@ func _build_training_controls(parent: Control) -> void:
 
 	var hdr := Label.new()
 	hdr.text = "04 STANZA ALLENAMENTO [F1]"
-	hdr.add_theme_font_size_override("font_size", 11)
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	vb.add_child(hdr)
 
@@ -1069,21 +1089,21 @@ func _build_training_controls(parent: Control) -> void:
 	var reset_btn := Button.new()
 	reset_btn.name = "TrainingResetButton"
 	reset_btn.text = "↺ RESET [Backspace]"
-	reset_btn.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(reset_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	reset_btn.pressed.connect(reset_training_state)
 	vb.add_child(reset_btn)
 
 	var hb_chk := CheckButton.new()
 	hb_chk.name = "ToggleHitboxButton"
 	hb_chk.text = "Hitbox / Hurtbox 3D"
-	hb_chk.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(hb_chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	hb_chk.button_pressed = _debug_boxes_enabled
 	hb_chk.toggled.connect(toggle_debug_boxes)
 	vb.add_child(hb_chk)
 
 	var regen_chk := CheckButton.new()
 	regen_chk.text = "Auto-Rigenera Barre"
-	regen_chk.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(regen_chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	regen_chk.button_pressed = _training_auto_regen
 	regen_chk.toggled.connect(
 		func(on: bool):
@@ -1097,7 +1117,7 @@ func _build_training_controls(parent: Control) -> void:
 		var cage_chk := CheckButton.new()
 		cage_chk.name = "TrainingOwlCageToggle"
 		cage_chk.text = "Gabbia Metallica (Owl Cave)"
-		cage_chk.add_theme_font_size_override("font_size", 11)
+		UiThemeFactory.apply_caption(cage_chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		cage_chk.button_pressed = GameState.owl_cave_cage_enabled
 		cage_chk.toggled.connect(func(on: bool): set_owl_cave_cage_enabled(on))
 		vb.add_child(cage_chk)
@@ -1122,14 +1142,16 @@ func _build_training_checklist_panel(parent: Control) -> void:
 	vb.add_child(hdr_row)
 	_training_checklist_hdr = Label.new()
 	_training_checklist_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_training_checklist_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_training_checklist_hdr.text = "CHECKLIST 15 MOSSE (0 / 15)"
-	_training_checklist_hdr.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_training_checklist_hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_training_checklist_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	hdr_row.add_child(_training_checklist_hdr)
 
 	var clr_btn := Button.new()
 	clr_btn.text = "↺"
-	clr_btn.add_theme_font_size_override("font_size", 11)
+	clr_btn.custom_minimum_size = Vector2(28, 28)
+	UiThemeFactory.apply_caption(clr_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	clr_btn.pressed.connect(
 		func():
 			_completed_moves.clear()
@@ -1164,7 +1186,7 @@ func _rebuild_training_checklist() -> void:
 		var notation: String = InputPromptManager.format_tokens(mv.input_notation)
 		lbl.text = "%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, notation]
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override("font_size", 10)
+		UiThemeFactory.apply_caption(lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if done else UiThemeFactory.COL_DOSSIER)
 		_training_checklist_box.add_child(lbl)
 		_training_move_labels[mv.move_id] = lbl
@@ -1310,20 +1332,20 @@ func _build_training_drill_hud(parent: Control) -> void:
 
 	_drill_title_lbl = Label.new()
 	_drill_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_drill_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_drill_title_lbl.add_theme_font_size_override("font_size", 12)
+	_drill_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_drill_title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_drill_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	top_row.add_child(_drill_title_lbl)
 
 	_drill_badge_lbl = Label.new()
 	_drill_badge_lbl.text = "IN CORSO"
-	_drill_badge_lbl.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(_drill_badge_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_drill_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	top_row.add_child(_drill_badge_lbl)
 
 	_drill_input_lbl = Label.new()
-	_drill_input_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_drill_input_lbl.add_theme_font_size_override("font_size", 11)
+	_drill_input_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_drill_input_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_drill_input_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	vb.add_child(_drill_input_lbl)
 
@@ -1334,7 +1356,7 @@ func _build_training_drill_hud(parent: Control) -> void:
 	vb.add_child(tape_row)
 	var tape_tag := Label.new()
 	tape_tag.text = "INPUT"
-	tape_tag.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(tape_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	tape_tag.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tape_row.add_child(tape_tag)
 
@@ -1353,12 +1375,12 @@ func _build_training_drill_hud(parent: Control) -> void:
 		var chip := Label.new()
 		chip.name = "TapeSlot_%d" % i
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.custom_minimum_size = Vector2(36, 18)
+		chip.custom_minimum_size = Vector2(36, 22)
 		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		chip.clip_text = true
+		chip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		chip.text = "·"
-		chip.add_theme_font_size_override("font_size", 9)
+		UiThemeFactory.apply_caption(chip, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		chip.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		chip.add_theme_stylebox_override("normal", chip_sb)
 		tape_row.add_child(chip)
@@ -1412,12 +1434,13 @@ func _build_training_drill_hud(parent: Control) -> void:
 	vb.add_child(fd_row)
 	_drill_fd_lbl = Label.new()
 	_drill_fd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_drill_fd_lbl.add_theme_font_size_override("font_size", 9)
+	_drill_fd_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_drill_fd_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_drill_fd_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	fd_row.add_child(_drill_fd_lbl)
 	_drill_fd_phase_lbl = Label.new()
 	_drill_fd_phase_lbl.text = "IDLE"
-	_drill_fd_phase_lbl.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(_drill_fd_phase_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_drill_fd_phase_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	fd_row.add_child(_drill_fd_phase_lbl)
 
@@ -1429,7 +1452,7 @@ func _build_training_drill_hud(parent: Control) -> void:
 	retry_btn.name = "DrillRetryButton"
 	retry_btn.text = "Ripeti Drill [Backspace]"
 	retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	retry_btn.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	retry_btn.pressed.connect(reset_training_state)
 	btn_row.add_child(retry_btn)
 
@@ -1437,7 +1460,7 @@ func _build_training_drill_hud(parent: Control) -> void:
 	back_btn.name = "DrillReturnDossierButton"
 	back_btn.text = "Torna al Fascicolo"
 	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	back_btn.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(back_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	back_btn.pressed.connect(return_to_dossier_from_drill)
 	btn_row.add_child(back_btn)
 
@@ -1573,8 +1596,8 @@ func _refresh_controls_and_movelist() -> void:
 		var extra: String = " • [F1] Panel [Bksp] Reset" if _is_training else ""
 		var raw_bar: String = (
 			(
-				"%s • {MOVE} Muovi {LIGHT} Legg {HEAVY} Pes/GB {SUBSTITUTION} L1 {SPECIAL} Spec/JL {GRAB} Presa "
-				+ "{BLOCK} Parata {DASH} Dash {MOVELIST} Mosse%s"
+				"%s • {MOVE} Muovi {LIGHT} Legg {HEAVY} Pes/GB {SUBSTITUTION} L1 "
+				+ "{SPECIAL} Spec/JL {GRAB} Presa {BLOCK} Parata {DASH} Dash {MOVELIST} Mosse%s"
 			)
 			% [arena_label, extra]
 		)
@@ -1953,9 +1976,7 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 			or an == "overdrive_pose"
 		)
 	):
-		VfxFactory.spawn_spark_burst(
-			self, _vfx_list, attacker.get_weapon_tip_pos(), Color("#ff7b1c"), 10, 0.34, false, true
-		)
+		_spawn_burst(attacker.get_weapon_tip_pos(), Color("#ff7b1c"), 10)
 	if attacker.fighter_id == "sansqlv" and (an == "sans_quake_slam" or an == "ground_pound"):
 		var fwd := (
 			(attacker.opponent.global_position - attacker.global_position).normalized()
@@ -1972,7 +1993,12 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 		spawn_ground_impact_vfx(attacker.global_position, 1.35)
 	if attacker.fighter_id == "manuelito" and an == "occult_nova":
 		VfxFactory.spawn_occult_seal(
-			self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), trail_col, 2.8
+			self,
+			_vfx_list,
+			Vector3(attacker.global_position.x, 0.0, attacker.global_position.z),
+			trail_col,
+			2.8,
+			_vfx_pool
 		)
 	if kind == "aoe":
 		_spawn_ring_vfx(attacker.global_position + Vector3(0, 0.2, 0), trail_col, float(mv.get("reach", 4.6)))
@@ -2060,7 +2086,10 @@ func _on_trap_requested(attacker: FighterActor, mv: Dictionary, target_pos: Vect
 
 
 func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
-	VfxFactory.spawn_ring(self, _vfx_list, pos, color, target_scale, 0.42, 4.6)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_ring(_vfx_list, pos, color, target_scale, 0.42, 4.6)
+	else:
+		VfxFactory.spawn_ring(self, _vfx_list, pos, color, target_scale, 0.42, 4.6)
 
 
 func _spawn_slash_arc(origin: Vector3, color: Color, target: Vector3) -> void:
@@ -2113,8 +2142,6 @@ func _on_attack_landed(
 	else:
 		var burst_col := Color("#ff182e") if GameState.gore_enabled else Color("#39ff6d")
 		var burst_count := 22 if (is_finisher or is_super) else (12 if is_heavy else 6)
-		if GameState.reduce_flash_enabled:
-			burst_count = maxi(3, burst_count / 2)
 		_spawn_burst(pos, burst_col, burst_count)
 		_spawn_popup(victim.global_position, "-%d" % int(roundf(dmg)), mv.get("trail", Color.WHITE))
 		if str(mv.get("kind", "")) == "grab":
@@ -2190,22 +2217,17 @@ func _on_attack_landed(
 
 
 func _spawn_burst(pos: Vector3, color: Color, count: int) -> void:
-	VfxFactory.spawn_spark_burst(self, _vfx_list, pos, color, count, 0.45, false, true)
+	var eff_count := maxi(3, count / 2) if GameState.reduce_flash_enabled else count
+	if _vfx_pool != null:
+		_vfx_pool.emit_particles("sparks", pos, color, eff_count)
+	else:
+		VfxFactory.spawn_spark_burst(self, _vfx_list, pos, color, eff_count, 0.45, false, true)
 
 
 func spawn_ground_impact_vfx(world_pos: Vector3, intensity: float = 1.0) -> void:
 	var ground_pos := Vector3(world_pos.x, 0.08, world_pos.z)
 	_spawn_ring_vfx(ground_pos, _arena_ground_fx_color, 1.8 + intensity * 1.4)
-	VfxFactory.spawn_spark_burst(
-		self,
-		_vfx_list,
-		ground_pos + Vector3(0.0, 0.12, 0.0),
-		_arena_ground_fx_color,
-		maxi(6, int(10.0 * intensity)),
-		0.48,
-		false,
-		false
-	)
+	_spawn_burst(ground_pos + Vector3(0.0, 0.12, 0.0), _arena_ground_fx_color, maxi(6, int(10.0 * intensity)))
 	VfxFactory.spawn_debris_chunks(
 		self,
 		ground_pos + Vector3(0.0, 0.18, 0.0),
@@ -2471,6 +2493,14 @@ func _process(delta: float) -> void:
 		var p: Dictionary = _vfx_list[i]
 		var kind := str(p.get("kind", "spark"))
 		var n: Node = p["node"]
+		var is_pooled := bool(p.get("pooled", false))
+		if is_pooled and (not is_instance_valid(n) or int(n.get_meta("pool_gen", -1)) != int(p.get("pool_gen", -2))):
+			var stale_last := _vfx_list.size() - 1
+			if i != stale_last:
+				_vfx_list[i] = _vfx_list[stale_last]
+			_vfx_list.pop_back()
+			continue
+		var expired := false
 		if kind == "spark":
 			p["life"] = float(p["life"]) - delta
 			var vel: Vector3 = p["vel"]
@@ -2478,29 +2508,21 @@ func _process(delta: float) -> void:
 			p["vel"] = vel
 			if is_instance_valid(n):
 				(n as Node3D).position += vel * delta
-			if float(p["life"]) <= 0.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = float(p["life"]) <= 0.0
 		elif kind == "flash":
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n) and n is OmniLight3D:
-				(n as OmniLight3D).light_energy = lerpf(1.8 if GameState.reduce_flash_enabled else 7.5, 0.0, prog)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+				var base_e := float(p.get("base_energy", 1.8 if GameState.reduce_flash_enabled else 7.5))
+				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
+			expired = prog >= 1.0
 		elif kind == "pillar":
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var sy := sin(prog * PI) * float(p.get("target", 1.35))
 				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
 		elif kind == "beam":
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
@@ -2508,20 +2530,27 @@ func _process(delta: float) -> void:
 				var thin := lerpf(1.0, 0.08, prog)
 				var br := float(p.get("base_r", 0.14)) * thin
 				(n as Node3D).scale = Vector3(br, float(p.get("base_len", 1.0)), br)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
 		else:
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var s := lerpf(0.35, float(p["target"]), prog)
 				(n as Node3D).scale = Vector3(s, s if kind == "ring" else 0.25, s)
-			if prog >= 1.0:
+			expired = prog >= 1.0
+		if expired:
+			if is_pooled:
 				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+					if _vfx_pool != null:
+						_vfx_pool.release_node(n)
+					elif n is Node3D:
+						(n as Node3D).visible = false
+			elif is_instance_valid(n):
+				n.queue_free()
+			var last_idx := _vfx_list.size() - 1
+			if i != last_idx:
+				_vfx_list[i] = _vfx_list[last_idx]
+			_vfx_list.pop_back()
 
 	_update_tournament_camera(delta)
 

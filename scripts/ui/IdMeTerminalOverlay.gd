@@ -69,9 +69,32 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = UiThemeFactory.create_terminal_theme()
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
+			gs.connect("settings_changed", cb)
 	visible = false
 	set_process(false)
 	set_physics_process(false)
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
+			gs.disconnect("settings_changed", cb)
+
+
+func _on_settings_changed() -> void:
+	theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.refresh_node_high_contrast(self)
+	if visible:
+		if current_mode == Mode.ONBOARDING:
+			_rebuild_onboarding_ui()
+		elif current_mode == Mode.DOSSIER:
+			_rebuild_dossier_ui()
 
 
 func open_onboarding(allow_cancel: bool = false) -> void:
@@ -222,12 +245,14 @@ func _rebuild_onboarding_ui() -> void:
 
 	var title_lbl := Label.new()
 	title_lbl.text = "SLUG BUNKER // REGISTRAZIONE AGENTE (ID|ME)"
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.style_outlined_label(title_lbl, 20, UiThemeFactory.COL_ACCENT, 4)
 	root_vbox.add_child(title_lbl)
 
 	var sub_lbl := Label.new()
 	sub_lbl.text = "Configura il tuo Account Slug locale (< 20s con Pad, Tastiera o Mouse)"
-	sub_lbl.add_theme_font_size_override("font_size", 13)
+	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(sub_lbl)
 	sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	root_vbox.add_child(sub_lbl)
 
@@ -236,7 +261,8 @@ func _rebuild_onboarding_ui() -> void:
 	# Tag Investigatore
 	var tag_header := Label.new()
 	tag_header.text = "TAG INVESTIGATORE"
-	tag_header.add_theme_font_size_override("font_size", 12)
+	tag_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(tag_header)
 	tag_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(tag_header)
 
@@ -260,13 +286,15 @@ func _rebuild_onboarding_ui() -> void:
 	tag_row.add_child(random_btn)
 
 	_tag_validation_lbl = Label.new()
-	_tag_validation_lbl.add_theme_font_size_override("font_size", 12)
+	_tag_validation_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_tag_validation_lbl)
 	root_vbox.add_child(_tag_validation_lbl)
 
 	# Badge / Avatar Investigativo
 	var av_header := Label.new()
 	av_header.text = "BADGE / AVATAR INVESTIGATIVO"
-	av_header.add_theme_font_size_override("font_size", 12)
+	av_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(av_header)
 	av_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(av_header)
 
@@ -277,7 +305,8 @@ func _rebuild_onboarding_ui() -> void:
 	# Fighter Preferito in Hub
 	var f_header := Label.new()
 	f_header.text = "FIGHTER PREFERITO IN HUB"
-	f_header.add_theme_font_size_override("font_size", 12)
+	f_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(f_header)
 	f_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(f_header)
 
@@ -294,12 +323,14 @@ func _rebuild_onboarding_ui() -> void:
 
 	_slug_preview_lbl = Label.new()
 	_slug_preview_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_slug_preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.style_outlined_label(_slug_preview_lbl, 15, UiThemeFactory.COL_CYAN, 3)
 	preview_panel.add_child(_slug_preview_lbl)
 
 	_onboarding_error_lbl = Label.new()
 	_onboarding_error_lbl.visible = false
-	_onboarding_error_lbl.add_theme_font_size_override("font_size", 13)
+	_onboarding_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_onboarding_error_lbl)
 	_onboarding_error_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	root_vbox.add_child(_onboarding_error_lbl)
 
@@ -449,7 +480,8 @@ func _build_tab_identity(parent: VBoxContainer) -> void:
 
 	var uid_lbl := Label.new()
 	uid_lbl.text = "SLUG UID: %s" % str(GameState.slug_uid)
-	uid_lbl.add_theme_font_size_override("font_size", 14)
+	uid_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(uid_lbl)
 	uid_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	hero_info.add_child(uid_lbl)
 
@@ -522,7 +554,8 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 
 	var b_title := Label.new()
 	b_title.text = "TORNEI VINTI PER BRACKET (TOTALE: %d)" % int(GameState.tournament_wins)
-	b_title.add_theme_font_size_override("font_size", 13)
+	b_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(b_title)
 	b_title.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	b_vbox.add_child(b_title)
 
@@ -601,7 +634,8 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 
 	var sec1 := Label.new()
 	sec1.text = "MODIFICA IDENTITÀ ATTIVA"
-	sec1.add_theme_font_size_override("font_size", 13)
+	sec1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(sec1)
 	sec1.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	edit_vbox.add_child(sec1)
 
@@ -631,7 +665,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_feedback_lbl = Label.new()
 	_account_feedback_lbl.visible = false
 	_account_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_account_feedback_lbl.add_theme_font_size_override("font_size", 12)
+	UiThemeFactory.apply_caption(_account_feedback_lbl)
 	edit_vbox.add_child(_account_feedback_lbl)
 
 	# Profili Locali Multipli
@@ -651,7 +685,8 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	var prof_lbl := Label.new()
 	prof_lbl.text = "PROFILI LOCALI MULTIPLI"
 	prof_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prof_lbl.add_theme_font_size_override("font_size", 13)
+	prof_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(prof_lbl)
 	prof_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	prof_header.add_child(prof_lbl)
 
@@ -678,7 +713,8 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		var info_lbl := Label.new()
 		info_lbl.text = "%s  %s  •  %s" % [str(p_av.get("glyph", "[ID]")), p_tag, uid]
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_lbl.add_theme_font_size_override("font_size", 13)
+		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_label(info_lbl)
 		info_lbl.add_theme_color_override(
 			"font_color", UiThemeFactory.COL_ACCENT if is_cur else UiThemeFactory.COL_TEXT
 		)
@@ -806,7 +842,8 @@ func _make_stat_tile(title: String, value: String, accent: Color) -> PanelContai
 
 	var t_lbl := Label.new()
 	t_lbl.text = title
-	t_lbl.add_theme_font_size_override("font_size", 11)
+	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(t_lbl)
 	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vbox.add_child(t_lbl)
 
@@ -828,12 +865,14 @@ func _make_progress_tile(title: String, subtitle: String, ratio: float, accent: 
 
 	var t_lbl := Label.new()
 	t_lbl.text = title
-	t_lbl.add_theme_font_size_override("font_size", 11)
+	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(t_lbl)
 	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vbox.add_child(t_lbl)
 
 	var s_lbl := Label.new()
 	s_lbl.text = subtitle
+	s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.style_outlined_label(s_lbl, 15, accent.lightened(0.18), 3)
 	vbox.add_child(s_lbl)
 

@@ -54,6 +54,17 @@ Prima di aprire una pull request o fare push su `main`, esegui in locale gli ste
    ```bash
    python3 -m py_compile tools/*.py
    ```
+6. **Verifica locale Godot tramite `tools/release_sync.py` (fail-closed di default):**
+   - `tools/release_sync.py` risolve `GODOT_BIN` nell'ordine: `godot` nel `PATH`, `C:/Tools/Godot/godot.cmd` (Windows) oppure `~/tools/godot/godot`.
+   - Controllo headless locale (esegue `--headless --path . --quit` e `res://scenes/tools/verify_project.tscn`):
+     ```bash
+     python3 tools/release_sync.py --version 0.7 --local-step --godot-check
+     ```
+   - `tools/release_sync.py` è **fail-closed di default**: se `GODOT_BIN` non esiste, la verifica fallisce con exit code non-zero. Per saltare intenzionalmente la verifica locale Godot è necessario passare esplicitamente `--skip-godot-verify` (incompatibile con `--godot-check`).
+   - Test unitari Python:
+     ```bash
+     python3 -m unittest discover -s tests -v
+     ```
 
 ## Guardrail Pre-Commit Locale (`.pre-commit-config.yaml`)
 Tutti i commit e le verifiche locali su Windows (`C:\SLA`) e Linux utilizzano `pre-commit` con hook version-pinned (`pre-commit-hooks`, `ruff`, `gdlint`, `gdformat`, `gitleaks`):

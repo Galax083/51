@@ -170,3 +170,61 @@ static func make_material(
 	mat.set_shader_parameter("emission_color", emission_color)
 	mat.set_shader_parameter("emission_energy", emission_energy)
 	return mat
+
+
+static func load_first_existing_texture(paths: Array[String]) -> Texture2D:
+	for path: String in paths:
+		if not path.is_empty() and ResourceLoader.exists(path):
+			var res: Resource = load(path)
+			if res is Texture2D:
+				return res as Texture2D
+	return null
+
+
+static func apply_studio_glb_pbr_overrides(
+	root: Node3D,
+	albedo_tex: Texture2D = null,
+	normal_tex: Texture2D = null,
+	orm_tex: Texture2D = null,
+	cast_shadow_mode: int = -1
+) -> void:
+	if root == null:
+		return
+	var has_ext_tex: bool = albedo_tex != null or normal_tex != null or orm_tex != null
+	var ext_mat: StandardMaterial3D = null
+
+	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
+	for node: Node in meshes:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		if cast_shadow_mode >= 0:
+			mi.cast_shadow = cast_shadow_mode as GeometryInstance3D.ShadowCastingSetting
+		var surf_count: int = mi.mesh.get_surface_count()
+		for s: int in range(surf_count):
+			var cur_mat: Material = mi.get_active_material(s)
+			var has_2k_albedo: bool = false
+			if cur_mat is BaseMaterial3D:
+				var bm: BaseMaterial3D = cur_mat as BaseMaterial3D
+				if bm.albedo_texture != null and bm.albedo_texture.get_width() >= 2048:
+					has_2k_albedo = true
+					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			if not has_2k_albedo and has_ext_tex:
+				if ext_mat == null:
+					ext_mat = StandardMaterial3D.new()
+					ext_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					if albedo_tex != null:
+						ext_mat.albedo_texture = albedo_tex
+					if normal_tex != null:
+						ext_mat.normal_enabled = true
+						ext_mat.normal_texture = normal_tex
+					if orm_tex != null:
+						# Convenzione ORM impacchettata: R=AO, G=Roughness, B=Metallic
+						ext_mat.ao_enabled = true
+						ext_mat.ao_texture = orm_tex
+						ext_mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+						ext_mat.roughness_texture = orm_tex
+						ext_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+						ext_mat.metallic_texture = orm_tex
+						ext_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+				mi.set_surface_override_material(s, ext_mat)

@@ -795,71 +795,37 @@ func _ensure_pickup_prompt() -> void:
 
 func _apply_optional_pbr_overrides(model_node: Node3D, base_dir: String) -> void:
 	var clean_id: String = weapon_id.to_lower()
-	var albedo_tex: Texture2D = _load_first_existing_texture(
-		[
-			base_dir.path_join("%s_albedo.png" % clean_id),
-			base_dir.path_join("%s_albedo.png" % weapon_id),
-			base_dir.path_join("albedo.png"),
-		]
+	var albedo_tex: Texture2D = (
+		PbrMaterialFactory
+		. load_first_existing_texture(
+			[
+				base_dir.path_join("%s_albedo.png" % clean_id),
+				base_dir.path_join("%s_albedo.png" % weapon_id),
+				base_dir.path_join("albedo.png"),
+			]
+		)
 	)
-	var normal_tex: Texture2D = _load_first_existing_texture(
-		[
-			base_dir.path_join("%s_normal_gl.png" % clean_id),
-			base_dir.path_join("%s_normal_gl.png" % weapon_id),
-			base_dir.path_join("normal_gl.png"),
-		]
+	var normal_tex: Texture2D = (
+		PbrMaterialFactory
+		. load_first_existing_texture(
+			[
+				base_dir.path_join("%s_normal_gl.png" % clean_id),
+				base_dir.path_join("%s_normal_gl.png" % weapon_id),
+				base_dir.path_join("normal_gl.png"),
+			]
+		)
 	)
-	var orm_tex: Texture2D = _load_first_existing_texture(
-		[
-			base_dir.path_join("%s_orm.png" % clean_id),
-			base_dir.path_join("%s_orm.png" % weapon_id),
-			base_dir.path_join("orm.png"),
-		]
+	var orm_tex: Texture2D = (
+		PbrMaterialFactory
+		. load_first_existing_texture(
+			[
+				base_dir.path_join("%s_orm.png" % clean_id),
+				base_dir.path_join("%s_orm.png" % weapon_id),
+				base_dir.path_join("orm.png"),
+			]
+		)
 	)
-	var has_ext_tex: bool = albedo_tex != null or normal_tex != null or orm_tex != null
-	var ext_mat: StandardMaterial3D = null
-
-	var meshes: Array[Node] = model_node.find_children("*", "MeshInstance3D", true, false)
-	for m: Node in meshes:
-		var mi: MeshInstance3D = m as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		for s: int in range(mi.mesh.get_surface_count()):
-			var cur_mat: Material = mi.get_active_material(s)
-			var has_2k_albedo: bool = false
-			if cur_mat is BaseMaterial3D:
-				var bm: BaseMaterial3D = cur_mat as BaseMaterial3D
-				if bm.albedo_texture != null and bm.albedo_texture.get_width() >= 2048:
-					has_2k_albedo = true
-					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			if not has_2k_albedo and has_ext_tex:
-				if ext_mat == null:
-					ext_mat = StandardMaterial3D.new()
-					ext_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-					if albedo_tex != null:
-						ext_mat.albedo_texture = albedo_tex
-					if normal_tex != null:
-						ext_mat.normal_enabled = true
-						ext_mat.normal_texture = normal_tex
-					if orm_tex != null:
-						# Convenzione ORM impacchettata: R=AO, G=Roughness, B=Metallic
-						ext_mat.ao_enabled = true
-						ext_mat.ao_texture = orm_tex
-						ext_mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-						ext_mat.roughness_texture = orm_tex
-						ext_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-						ext_mat.metallic_texture = orm_tex
-						ext_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-				mi.set_surface_override_material(s, ext_mat)
-
-
-func _load_first_existing_texture(paths: Array[String]) -> Texture2D:
-	for p: String in paths:
-		if ResourceLoader.exists(p):
-			var res: Resource = load(p)
-			if res is Texture2D:
-				return res as Texture2D
-	return null
+	PbrMaterialFactory.apply_studio_glb_pbr_overrides(model_node, albedo_tex, normal_tex, orm_tex)
 
 
 func _make_ps2_mat(

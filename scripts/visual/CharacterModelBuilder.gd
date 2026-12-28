@@ -20,6 +20,7 @@ const STANDARD_SOCKETS: Array[String] = [
 	"Socket_Hip_R",
 	"Socket_Hip_L",
 ]
+
 const ATTACK_BROW_STATES: Dictionary = {
 	"jab_l": true,
 	"jab_r": true,
@@ -1312,55 +1313,15 @@ static func _ensure_standard_sockets(rig: Node3D) -> void:
 				anchor.add_child(marker)
 
 
-static func _load_studio_texture(path: String) -> Texture2D:
-	if not ResourceLoader.exists(path):
-		return null
-	var res: Resource = load(path)
-	if res is Texture2D:
-		return res as Texture2D
-	return null
-
-
 static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
-	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")
-	var normal_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
-	var orm_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_orm.png")
-	var ext_mat: StandardMaterial3D = null
-	var has_ext_tex: bool = albedo_tex != null or normal_tex != null or orm_tex != null
-
-	var meshes: Array[Node] = rig.find_children("*", "MeshInstance3D", true, false)
-	for node: Node in meshes:
-		var mi: MeshInstance3D = node as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var surf_count: int = mi.mesh.get_surface_count()
-		for s: int in range(surf_count):
-			var cur_mat: Material = mi.get_active_material(s)
-			var has_2k_albedo: bool = false
-			if cur_mat is BaseMaterial3D:
-				var bm: BaseMaterial3D = cur_mat as BaseMaterial3D
-				if bm.albedo_texture != null and bm.albedo_texture.get_width() >= 2048:
-					has_2k_albedo = true
-					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			if not has_2k_albedo and has_ext_tex:
-				if ext_mat == null:
-					ext_mat = StandardMaterial3D.new()
-					ext_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-					if albedo_tex != null:
-						ext_mat.albedo_texture = albedo_tex
-					if normal_tex != null:
-						ext_mat.normal_enabled = true
-						ext_mat.normal_texture = normal_tex
-					if orm_tex != null:
-						ext_mat.ao_enabled = true
-						ext_mat.ao_texture = orm_tex
-						ext_mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-						ext_mat.roughness_texture = orm_tex
-						ext_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-						ext_mat.metallic_texture = orm_tex
-						ext_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-				mi.set_surface_override_material(s, ext_mat)
+	var albedo_tex: Texture2D = PbrMaterialFactory.load_first_existing_texture([studio_dir + clean_id + "_albedo.png"])
+	var normal_tex: Texture2D = PbrMaterialFactory.load_first_existing_texture(
+		[studio_dir + clean_id + "_normal_gl.png"]
+	)
+	var orm_tex: Texture2D = PbrMaterialFactory.load_first_existing_texture([studio_dir + clean_id + "_orm.png"])
+	PbrMaterialFactory.apply_studio_glb_pbr_overrides(
+		rig, albedo_tex, normal_tex, orm_tex, GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	)
 
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:

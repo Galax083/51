@@ -23,6 +23,7 @@ var _relay_lamps: Dictionary = {}
 var _interactables: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _ring_vfx: Array[Dictionary] = []
+var _vfx_pool: VfxPool = null
 
 var _mokujin_rig: Node3D
 var _mokujin_pos := Vector3(20.5, 0.0, -19.0)
@@ -42,7 +43,6 @@ var _strager_radio_lamp: MeshInstance3D
 var _strager_runes: Array[Node3D] = []
 var _strager_shrine_on: bool = false
 var _exterior_snow_fx: GPUParticles3D
-
 var _strager_flicker_lights: Array[Dictionary] = []
 var _strager_tape_lamp: MeshInstance3D
 var _strager_shrine_light: OmniLight3D
@@ -78,6 +78,11 @@ func _ready() -> void:
 	GameState.unlock_trophy("first_step")
 	GameState.settings_changed.connect(_on_settings_changed)
 	AudioManager.play_music("slug_lofi")
+	_vfx_pool = VfxPool.new()
+	_vfx_pool.name = "VfxPool"
+	add_child(_vfx_pool)
+	_vfx_pool.initialize_pools()
+	_vfx_pool.prewarm_shaders()
 
 	_build_environment()
 	_build_sector_1_studio()
@@ -1124,7 +1129,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		var seg := end_pos - origin
 		var seg_len := maxf(0.1, seg.length())
 		var seg_dir := seg / seg_len
-		VfxFactory.spawn_muzzle_flash(self, _ring_vfx, origin, beam_col)
+		_spawn_muzzle_flash(origin, beam_col)
 		VfxFactory.spawn_line_beam(self, _ring_vfx, origin, end_pos, beam_col, 0.16, 0.30)
 		if _plasma_target and not _relays_done["plasma"]:
 			var tv := _plasma_target.global_position - origin
@@ -1151,7 +1156,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 	if vfx_kind == "seal_implosion":
 		var sc := _player.global_position + fwd * 2.8
 		sc.y = _player.global_position.y + 0.06
-		VfxFactory.spawn_occult_seal(self, _ring_vfx, sc, Color("#b466ff"), 2.8)
+		VfxFactory.spawn_occult_seal(self, _ring_vfx, sc, Color("#b466ff"), 2.8, _vfx_pool)
 		if (
 			origin.distance_squared_to(Vector3(0.0, 1.0, -18.2)) < 7.2 * 7.2
 			or sc.distance_squared_to(Vector3(0.0, 1.0, -18.2)) < 5.5 * 5.5
@@ -1171,7 +1176,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 			_try_smash_crate(origin)
 		"aledez":
 			if proj_count > 0:
-				VfxFactory.spawn_muzzle_flash(self, _ring_vfx, origin, Color("#d066ff"))
+				_spawn_muzzle_flash(origin, Color("#d066ff"))
 				for pi in range(proj_count):
 					var spread := (float(pi) - float(proj_count - 1) * 0.5) * 0.12
 					var dir := forward.rotated(Vector3.UP, spread).normalized()
@@ -1207,8 +1212,18 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		_hit_mokujin(char_id)
 
 
+func _spawn_muzzle_flash(pos: Vector3, color: Color) -> void:
+	if _vfx_pool != null:
+		_vfx_pool.spawn_muzzle_flash(_ring_vfx, pos, color)
+	else:
+		VfxFactory.spawn_muzzle_flash(self, _ring_vfx, pos, color)
+
+
 func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
-	VfxFactory.spawn_ring(self, _ring_vfx, pos, color, target_scale, 0.42, 4.2)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_ring(_ring_vfx, pos, color, target_scale, 0.42, 4.2)
+	else:
+		VfxFactory.spawn_ring(self, _ring_vfx, pos, color, target_scale, 0.42, 4.2)
 
 
 func _hit_mokujin(char_id: String) -> void:
@@ -1225,7 +1240,12 @@ func _hit_mokujin(char_id: String) -> void:
 func _spawn_impact_burst(pos: Vector3, is_finisher: bool) -> void:
 	var burst_col := Color("#ff182e") if GameState.gore_enabled else Color("#39ff6d")
 	var count := 16 if is_finisher else 7
-	VfxFactory.spawn_spark_burst(self, _projectiles, pos, burst_col, count, 0.55, is_finisher, false)
+	if GameState.reduce_flash_enabled:
+		count = maxi(3, count / 2)
+	if _vfx_pool != null:
+		_vfx_pool.emit_particles("sparks", pos, burst_col, count)
+	else:
+		VfxFactory.spawn_spark_burst(self, _projectiles, pos, burst_col, count, 0.55, is_finisher, false)
 
 
 func _process(delta: float) -> void:
@@ -1340,6 +1360,17 @@ func _process(delta: float) -> void:
 		var r: Dictionary = _ring_vfx[i]
 		var kind := str(r.get("kind", "ring"))
 		var node: Node = r["node"]
+		var is_pooled := bool(r.get("pooled", false))
+		if (
+			is_pooled
+			and (not is_instance_valid(node) or int(node.get_meta("pool_gen", -1)) != int(r.get("pool_gen", -2)))
+		):
+			var stale_last := _ring_vfx.size() - 1
+			if i != stale_last:
+				_ring_vfx[i] = _ring_vfx[stale_last]
+			_ring_vfx.pop_back()
+			continue
+		var expired := false
 		if kind == "spark":
 			r["life"] = float(r["life"]) - delta
 			var vel: Vector3 = r["vel"]
@@ -1347,49 +1378,48 @@ func _process(delta: float) -> void:
 			r["vel"] = vel
 			if is_instance_valid(node):
 				(node as Node3D).position += vel * delta
-			if float(r["life"]) <= 0.0:
-				if is_instance_valid(node):
-					node.queue_free()
-				_ring_vfx.remove_at(i)
+			expired = float(r["life"]) <= 0.0
 		elif kind == "flash":
 			r["t"] = float(r["t"]) + delta
 			var prog := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
-			if is_instance_valid(node):
-				(node as OmniLight3D).light_energy = lerpf(8.0, 0.0, prog)
-			if prog >= 1.0:
-				if is_instance_valid(node):
-					node.queue_free()
-				_ring_vfx.remove_at(i)
+			if is_instance_valid(node) and node is OmniLight3D:
+				var base_e := float(r.get("base_energy", 8.0 * (0.22 if GameState.reduce_flash_enabled else 1.0)))
+				(node as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
+			expired = prog >= 1.0
 		elif kind == "beam":
 			r["t"] = float(r["t"]) + delta
 			var prog := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
 			if is_instance_valid(node):
 				var br := float(r.get("base_r", 0.14)) * lerpf(1.0, 0.08, prog)
 				(node as Node3D).scale = Vector3(br, float(r.get("base_len", 1.0)), br)
-			if prog >= 1.0:
-				if is_instance_valid(node):
-					node.queue_free()
-				_ring_vfx.remove_at(i)
+			expired = prog >= 1.0
 		elif kind == "pillar":
 			r["t"] = float(r["t"]) + delta
 			var prog := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
 			if is_instance_valid(node):
 				var sy := sin(prog * PI) * float(r.get("target", 1.35))
 				(node as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			if prog >= 1.0:
-				if is_instance_valid(node):
-					node.queue_free()
-				_ring_vfx.remove_at(i)
+			expired = prog >= 1.0
 		else:
 			r["t"] = float(r["t"]) + delta
 			var prog := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
 			if is_instance_valid(node):
 				var s := lerpf(0.3, float(r["target"]), prog)
 				(node as Node3D).scale = Vector3(s, s, s)
-			if prog >= 1.0:
+			expired = prog >= 1.0
+		if expired:
+			if is_pooled:
 				if is_instance_valid(node):
-					node.queue_free()
-				_ring_vfx.remove_at(i)
+					if _vfx_pool != null:
+						_vfx_pool.release_node(node)
+					elif node is Node3D:
+						(node as Node3D).visible = false
+			elif is_instance_valid(node):
+				node.queue_free()
+			var last_idx := _ring_vfx.size() - 1
+			if i != last_idx:
+				_ring_vfx[i] = _ring_vfx[last_idx]
+			_ring_vfx.pop_back()
 
 	_interact_timer -= delta
 	if _interact_timer <= 0.0:
@@ -1527,8 +1557,8 @@ func _execute_interaction() -> void:
 							"tone": "normal",
 							"text":
 							(
-								"Sulla panchina è incisa una data: 'Settore 4 — Strager House'. Qualcuno ha osservato il cancello "
-								+ "per giorni prima del protocollo invernale."
+								"Sulla panchina è incisa una data: 'Settore 4 — Strager House'. "
+								+ "Qualcuno ha osservato il cancello per giorni prima del protocollo invernale."
 							)
 						},
 					]
@@ -1548,8 +1578,8 @@ func _execute_interaction() -> void:
 							"tone": "dreamcore",
 							"text":
 							(
-								"Il vento che fischia tra le sbarre porta l'eco di un nastro nell'Ala Est. Se l'Altare del Gufo "
-								+ "dorme, sveglialo o spezza il silenzio col Sigillo di Manuelito."
+								"Il vento che fischia tra le sbarre porta l'eco di un nastro nell'Ala Est. "
+								+ "Se l'Altare del Gufo dorme, sveglialo o spezza il silenzio col Sigillo di Manuelito."
 							)
 						},
 					]
@@ -1569,8 +1599,8 @@ func _execute_interaction() -> void:
 							"tone": "alert",
 							"text":
 							(
-								"Struttura principale accessibile: Ala Ovest (Archivio), Ala Est (Nastro Inverso), Navata "
-								+ "Centrale (Altare del Gufo) e Abside Nord (Monolite)."
+								"Struttura principale accessibile: Ala Ovest (Archivio), Ala Est (Nastro Inverso), "
+								+ "Navata Centrale (Altare del Gufo) e Abside Nord (Monolite)."
 							)
 						},
 					]
@@ -1593,7 +1623,10 @@ func _execute_interaction() -> void:
 							"speaker": "RADIO — FREQUENZA 144.8",
 							"tone": "alert",
 							"text":
-							"...qui avamposto esterno. Se ricevete dalla Strager House, NON aprite la Stanza Chiusa nel Settore 2."
+							(
+								"...qui avamposto esterno. Se ricevete dalla Strager House, "
+								+ "NON aprite la Stanza Chiusa nel Settore 2."
+							)
 						},
 					]
 				)
@@ -1612,8 +1645,8 @@ func _execute_interaction() -> void:
 							"tone": "alert",
 							"text":
 							(
-								"Il fluido reattivo nei cilindri vibra alla stessa frequenza del Nastro Inverso a Est e "
-								+ "dell'Altare del Gufo. Ogni impulso avvicina il risveglio del Monolite."
+								"Il fluido reattivo nei cilindri vibra alla stessa frequenza del Nastro Inverso a Est "
+								+ "e dell'Altare del Gufo. Ogni impulso avvicina il risveglio del Monolite."
 							)
 						},
 					]
@@ -1633,8 +1666,8 @@ func _execute_interaction() -> void:
 							"tone": "normal",
 							"text":
 							(
-								"Progetto Strager House: i cilindri specimen contenevano campioni del siero Shadow Slug. Le firme "
-								+ "bio-energetiche puntano tutte verso l'Abside Nord."
+								"Progetto Strager House: i cilindri specimen contenevano campioni del siero "
+								+ "Shadow Slug. Le firme bio-energetiche puntano tutte verso l'Abside Nord."
 							)
 						},
 					]
@@ -1658,8 +1691,8 @@ func _execute_interaction() -> void:
 							"tone": "dreamcore",
 							"text":
 							(
-								"...a-a-ascoltano i gufi... il monolite decide chi varca la soglia... tornate al torneo se "
-								+ "cercate la forma vera..."
+								"...a-a-ascoltano i gufi... il monolite decide chi varca la soglia... "
+								+ "tornate al torneo se cercate la forma vera..."
 							)
 						},
 					]
@@ -1676,8 +1709,8 @@ func _execute_interaction() -> void:
 							"tone": "dreamcore",
 							"text":
 							(
-								"Le rune azzurre si accendono sul pavimento. L'Abside Nord è pronta: avvicinati al Monolite per "
-								+ "la scelta finale."
+								"Le rune azzurre si accendono sul pavimento. "
+								+ "L'Abside Nord è pronta: avvicinati al Monolite per la scelta finale."
 							)
 						},
 					]

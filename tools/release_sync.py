@@ -182,8 +182,10 @@ def run(
 
 def verify_godot() -> None:
     if not GODOT_BIN.exists():
-        print(f"[WARN] Godot non trovato in {GODOT_BIN}; salto verifica headless.")
-        return
+        raise SystemExit(
+            f"Godot non trovato in {GODOT_BIN}: impossibile eseguire la verifica headless "
+            "(usa --skip-godot-verify per saltare esplicitamente)."
+        )
 
     res = run(
         [str(GODOT_BIN), "--headless", "--path", str(REPO_ROOT), "--quit"],
@@ -645,7 +647,7 @@ def sync_master_bible(sync_drive: bool = True) -> None:
     print("[OK] SLA_MASTER_BIBLE rigenerata" + (" e sincronizzata su Google Drive." if sync_drive else "."))
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Automazione rilascio The Slaughter~out!?: "
@@ -663,6 +665,11 @@ def main() -> int:
         help="Step intermedio locale (es. 7A.4): nessun push, tag, Release, export o annuncio Discord/Telegram",
     )
     parser.add_argument("--godot-check", action="store_true", help="Esegue check headless Godot")
+    parser.add_argument(
+        "--skip-godot-verify",
+        action="store_true",
+        help="Salta esplicitamente la verifica headless Godot (opt-out intenzionale)",
+    )
     parser.add_argument(
         "--export-win",
         action="store_true",
@@ -695,7 +702,10 @@ def main() -> int:
     parser.add_argument(
         "--all", action="store_true", help="Esegue tutte le azioni consentite dalla modalita' rilevata per la versione"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+
+    if args.godot_check and args.skip_godot_verify:
+        parser.error("--godot-check e --skip-godot-verify non possono essere usati insieme.")
 
     ver = args.version.lstrip("vV").strip()
     mode = resolve_mode(ver, local_step=bool(args.local_step), patch_only=bool(args.patch_only))
@@ -756,6 +766,9 @@ def main() -> int:
         sync_bible_drive = bool(do_master_bible)
         include_download_links = bool(do_gh_release)
 
+    if args.skip_godot_verify:
+        do_check = False
+
     template_msg = build_changelog_template(ver, mode, tag)
     tpl_ok, tpl_len, tpl_rule = validate_changelog_length(template_msg, mode)
 
@@ -765,6 +778,7 @@ def main() -> int:
         print(f"  credentials_source={cred_source}")
         print("  DRIVE_FETCH=0")
         print(f"  godot_check={do_check}")
+        print(f"  skip_godot_verify={bool(args.skip_godot_verify)}")
         print(f"  git_push={do_push} (target=main)")
         print(f"  git_tag_annotated={do_tag} (tag={tag if do_tag else 'SKIPPED'})")
         print(f"  github_release={do_gh_release}")
@@ -802,6 +816,8 @@ def main() -> int:
 
     if do_check:
         verify_godot()
+    elif args.skip_godot_verify:
+        print("[WARN] Verifica headless Godot saltata esplicitamente tramite --skip-godot-verify.")
     win_zip = export_windows(ver, tag=tag) if do_export_win else None
     if do_push:
         git_push_main()

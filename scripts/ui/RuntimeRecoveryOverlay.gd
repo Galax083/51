@@ -1,0 +1,380 @@
+extends CanvasLayer
+
+## Shared Dark Glass runtime recovery overlay subscribed to EventBus.
+## Displays plain-language Italian recovery prompts with Retry and Return to Hub / New Profile
+## actions, never exposing raw res:// paths, stack traces, or Godot integer error codes.
+## Non-blocking in headless mode (logs recovery events without modal waits).
+
+signal recovery_opened(category: String, details: Dictionary)
+signal recovery_dismissed(action: String)
+
+const BACKDROP_COLOR := Color(0.015, 0.02, 0.035, 0.86)
+const HUB_SCENE_PATH := "res://scenes/hub/SlugBunkerHub.tscn"
+
+var last_recovery_event: Dictionary = {}
+
+var _root: Control = null
+var _backdrop: ColorRect = null
+var _card: PanelContainer = null
+var _pill_container: HBoxContainer = null
+var _title_lbl: Label = null
+var _message_lbl: Label = null
+var _feedback_lbl: Label = null
+var _retry_btn: Button = null
+var _secondary_btn: Button = null
+
+var _active_category: String = ""
+var _active_details: Dictionary = {}
+var _prev_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
+var _saved_mouse_mode: bool = false
+
+
+func _ready() -> void:
+	name = "RuntimeRecoveryOverlay"
+	layer = 140
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_ui()
+	visible = false
+	_connect_event_bus()
+
+
+func _exit_tree() -> void:
+	_disconnect_event_bus()
+
+
+func _connect_event_bus() -> void:
+	if not has_node("/root/EventBus"):
+		return
+	var bus: Node = get_node("/root/EventBus")
+	var cb_load := Callable(self, "_on_save_load_failed")
+	if bus.has_signal("save_load_failed") and not bus.is_connected("save_load_failed", cb_load):
+		bus.connect("save_load_failed", cb_load)
+	var cb_write := Callable(self, "_on_save_write_failed")
+	if bus.has_signal("save_write_failed") and not bus.is_connected("save_write_failed", cb_write):
+		bus.connect("save_write_failed", cb_write)
+	var cb_scene := Callable(self, "_on_scene_load_failed")
+	if bus.has_signal("scene_load_failed") and not bus.is_connected("scene_load_failed", cb_scene):
+		bus.connect("scene_load_failed", cb_scene)
+
+
+func _disconnect_event_bus() -> void:
+	if not has_node("/root/EventBus"):
+		return
+	var bus: Node = get_node("/root/EventBus")
+	var cb_load := Callable(self, "_on_save_load_failed")
+	if bus.has_signal("save_load_failed") and bus.is_connected("save_load_failed", cb_load):
+		bus.disconnect("save_load_failed", cb_load)
+	var cb_write := Callable(self, "_on_save_write_failed")
+	if bus.has_signal("save_write_failed") and bus.is_connected("save_write_failed", cb_write):
+		bus.disconnect("save_write_failed", cb_write)
+	var cb_scene := Callable(self, "_on_scene_load_failed")
+	if bus.has_signal("scene_load_failed") and bus.is_connected("scene_load_failed", cb_scene):
+		bus.disconnect("scene_load_failed", cb_scene)
+
+
+func _build_ui() -> void:
+	_root = Control.new()
+	_root.name = "RecoveryRoot"
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.theme = UiThemeFactory.create_terminal_theme()
+	add_child(_root)
+
+	_backdrop = ColorRect.new()
+	_backdrop.name = "RecoveryBackdrop"
+	_backdrop.color = BACKDROP_COLOR
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_backdrop)
+
+	var center := CenterContainer.new()
+	center.name = "RecoveryCenter"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(center)
+
+	_card = PanelContainer.new()
+	_card.name = "RecoveryCard"
+	_card.custom_minimum_size = Vector2(540, 0)
+	_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN))
+	center.add_child(_card)
+	UiThemeFactory.attach_glass_blur_backdrop(_card)
+	UiThemeFactory.add_corner_brackets(_card, UiThemeFactory.COL_WARN)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	_card.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 12)
+	margin.add_child(vbox)
+
+	_pill_container = HBoxContainer.new()
+	_pill_container.add_theme_constant_override("separation", 8)
+	vbox.add_child(_pill_container)
+
+	_title_lbl = Label.new()
+	_title_lbl.name = "RecoveryTitleLabel"
+	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.style_outlined_label(_title_lbl, 20, UiThemeFactory.COL_WARN, 4)
+	vbox.add_child(_title_lbl)
+
+	var sep := HSeparator.new()
+	vbox.add_child(sep)
+
+	_message_lbl = Label.new()
+	_message_lbl.name = "RecoveryMessageLabel"
+	_message_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message_lbl.add_theme_font_size_override("font_size", 14)
+	_message_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	vbox.add_child(_message_lbl)
+
+	_feedback_lbl = Label.new()
+	_feedback_lbl.name = "RecoveryFeedbackLabel"
+	_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_feedback_lbl.add_theme_font_size_override("font_size", 12)
+	_feedback_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	_feedback_lbl.visible = false
+	vbox.add_child(_feedback_lbl)
+
+	var actions := HBoxContainer.new()
+	actions.name = "RecoveryActionsRow"
+	actions.add_theme_constant_override("separation", 10)
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	vbox.add_child(actions)
+
+	_secondary_btn = Button.new()
+	_secondary_btn.name = "RecoverySecondaryBtn"
+	_secondary_btn.custom_minimum_size = Vector2(180, 38)
+	_secondary_btn.text = "TORNA ALL'HUB"
+	_secondary_btn.pressed.connect(_on_secondary_pressed)
+	actions.add_child(_secondary_btn)
+
+	_retry_btn = Button.new()
+	_retry_btn.name = "RecoveryRetryBtn"
+	_retry_btn.custom_minimum_size = Vector2(150, 38)
+	_retry_btn.text = "RIPROVA"
+	_retry_btn.pressed.connect(_on_retry_pressed)
+	actions.add_child(_retry_btn)
+
+
+func _set_status_pill(text: String, color: Color) -> void:
+	if _pill_container == null:
+		return
+	for child: Node in _pill_container.get_children():
+		_pill_container.remove_child(child)
+		child.queue_free()
+	_pill_container.add_child(UiThemeFactory.make_status_pill(text, color))
+
+
+static func _sanitize_player_text(raw: String) -> String:
+	var clean: String = raw
+	if clean.contains("res://") or clean.contains("user://") or clean.contains("BLOCCATO IN BETA"):
+		return "Si è verificato un problema imprevisto. Riprova oppure torna all'Hub del Bunker."
+	return clean
+
+
+func _present_recovery(
+	category: String,
+	pill_text: String,
+	accent_color: Color,
+	title_text: String,
+	body_text: String,
+	retry_label: String,
+	secondary_label: String,
+	details: Dictionary
+) -> void:
+	var safe_title: String = _sanitize_player_text(title_text)
+	var safe_body: String = _sanitize_player_text(body_text)
+
+	_active_category = category
+	_active_details = details.duplicate(true)
+
+	last_recovery_event = {
+		"category": category,
+		"title": safe_title,
+		"message": safe_body,
+		"retry_label": retry_label,
+		"secondary_label": secondary_label,
+		"details": _active_details,
+		"headless": DisplayServer.get_name() == "headless",
+	}
+
+	if _card != null:
+		_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(accent_color))
+	_set_status_pill(pill_text, accent_color)
+	if _title_lbl != null:
+		_title_lbl.text = safe_title
+		UiThemeFactory.style_outlined_label(_title_lbl, 20, accent_color, 4)
+	if _message_lbl != null:
+		_message_lbl.text = safe_body
+	if _feedback_lbl != null:
+		_feedback_lbl.text = ""
+		_feedback_lbl.visible = false
+	if _retry_btn != null:
+		_retry_btn.text = retry_label
+		_retry_btn.visible = not retry_label.is_empty()
+	if _secondary_btn != null:
+		_secondary_btn.text = secondary_label
+		_secondary_btn.visible = not secondary_label.is_empty()
+
+	recovery_opened.emit(category, _active_details)
+
+	if DisplayServer.get_name() == "headless":
+		printerr("[RuntimeRecoveryOverlay] [%s] %s — %s" % [category, safe_title, safe_body])
+		visible = false
+		return
+
+	if not _saved_mouse_mode:
+		_prev_mouse_mode = Input.get_mouse_mode()
+		_saved_mouse_mode = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	visible = true
+	if _retry_btn != null and _retry_btn.visible:
+		_retry_btn.call_deferred("grab_focus")
+
+
+func dismiss(action: String = "dismiss") -> void:
+	visible = false
+	if _feedback_lbl != null:
+		_feedback_lbl.text = ""
+		_feedback_lbl.visible = false
+	if _saved_mouse_mode and DisplayServer.get_name() != "headless":
+		if action != "new_profile" and action != "return_to_hub":
+			Input.set_mouse_mode(_prev_mouse_mode)
+		_saved_mouse_mode = false
+	recovery_dismissed.emit(action)
+
+
+func is_recovery_visible() -> bool:
+	return visible
+
+
+func get_current_title_text() -> String:
+	return _title_lbl.text if _title_lbl != null else ""
+
+
+func get_current_message_text() -> String:
+	return _message_lbl.text if _message_lbl != null else ""
+
+
+func _on_save_load_failed(reason: String, details: Dictionary) -> void:
+	var ctx: Dictionary = details.duplicate(true)
+	ctx["reason"] = reason
+	_present_recovery(
+		"save_load",
+		"RIPRISTINO SALVATAGGIO",
+		UiThemeFactory.COL_DANGER,
+		"Salvataggio danneggiato rilevato",
+		(
+			"I file del profilo risultano danneggiati e non possono essere caricati. "
+			+ "Per sicurezza sono stati spostati in una cartella di quarantena senza essere eliminati.\n\n"
+			+ "Puoi riprovare il caricamento oppure creare un nuovo profilo mantenendo intatti i file in quarantena."
+		),
+		"RIPROVA",
+		"CREA NUOVO PROFILO",
+		ctx
+	)
+
+
+func _on_save_write_failed(scope: String, reason: String, details: Dictionary) -> void:
+	var ctx: Dictionary = details.duplicate(true)
+	ctx["scope"] = scope
+	ctx["reason"] = reason
+	var title_txt: String = "Impossibile salvare i progressi"
+	var body_txt: String = (
+		"Non è stato possibile salvare i progressi correnti sul disco. "
+		+ "Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+	)
+	if scope == "profile":
+		title_txt = "Impossibile salvare il profilo"
+		body_txt = (
+			"Non è stato possibile salvare il nuovo profilo sul disco. "
+			+ "Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+		)
+	elif scope == "settings":
+		title_txt = "Impossibile salvare le impostazioni"
+		body_txt = (
+			"Le modifiche alle impostazioni sono attive in questa sessione, ma non è stato possibile salvarle sul disco. "
+			+ "Verifica i permessi della cartella e riprova."
+		)
+	_present_recovery(
+		"save_write", "AVVISO SALVATAGGIO", UiThemeFactory.COL_WARN, title_txt, body_txt, "RIPROVA", "CHIUDI", ctx
+	)
+
+
+func _on_scene_load_failed(scene_path: String, reason: String, details: Dictionary) -> void:
+	var ctx: Dictionary = details.duplicate(true)
+	ctx["scene_path"] = scene_path
+	ctx["reason"] = reason
+	var body_txt: String = (
+		"Non è stato possibile caricare l'area richiesta. "
+		+ "Puoi riprovare il caricamento oppure tornare all'Hub del Bunker."
+	)
+	if reason == "busy":
+		body_txt = (
+			"Un altro trasferimento di scena è già in corso. "
+			+ "Attendi un istante e riprova oppure torna all'Hub del Bunker."
+		)
+	_present_recovery(
+		"scene_load",
+		"RIPRISTINO SCENA",
+		UiThemeFactory.COL_WARN,
+		"Impossibile caricare la scena",
+		body_txt,
+		"RIPROVA",
+		"TORNA ALL'HUB",
+		ctx
+	)
+
+
+func _on_retry_pressed() -> void:
+	match _active_category:
+		"save_load":
+			if has_node("/root/GameState"):
+				var ok: bool = bool(get_node("/root/GameState").call("retry_save_load"))
+				if ok:
+					dismiss("retry_ok")
+				elif _feedback_lbl != null:
+					_feedback_lbl.text = "Il salvataggio non è ancora leggibile. Puoi riprovare oppure creare un nuovo profilo."
+					_feedback_lbl.visible = true
+		"save_write":
+			var scope: String = str(_active_details.get("scope", "progress"))
+			if has_node("/root/GameState"):
+				var err: Error = get_node("/root/GameState").call("retry_failed_write", scope) as Error
+				if err == OK:
+					dismiss("retry_ok")
+				elif _feedback_lbl != null:
+					_feedback_lbl.text = "Salvataggio ancora non riuscito. Controlla i permessi della cartella e riprova."
+					_feedback_lbl.visible = true
+		"scene_load":
+			var target_path: String = str(_active_details.get("scene_path", ""))
+			var show_prog: bool = bool(_active_details.get("show_progress", true))
+			var portal_id: String = str(_active_details.get("from_portal_id", ""))
+			dismiss("retry_scene")
+			if not target_path.is_empty() and has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("go_to_scene_async", target_path, show_prog, portal_id)
+		_:
+			dismiss("retry")
+
+
+func _on_secondary_pressed() -> void:
+	match _active_category:
+		"save_load":
+			dismiss("new_profile")
+			if has_node("/root/GameState"):
+				get_node("/root/GameState").call("confirm_new_profile_after_corruption")
+		"scene_load":
+			var target_path: String = str(_active_details.get("scene_path", ""))
+			dismiss("return_to_hub")
+			var cur_scene: Node = get_tree().current_scene if get_tree() != null else null
+			var already_in_hub: bool = cur_scene != null and cur_scene.scene_file_path == HUB_SCENE_PATH
+			if target_path == HUB_SCENE_PATH and already_in_hub:
+				return
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("return_to_hub")
+		_:
+			dismiss("close")

@@ -6,10 +6,10 @@ extends Node
 ## Nastysean anti-fly, combo sbloccabili, InputPromptManager, combat 4 tasti + Rage + weapon drop,
 ## terreno PBR, collisori Overworld e zero video non autorizzati.
 
-const SCENE_TITLE_SCREEN: String = "res://scenes/title/title_screen.tscn"
-const SCENE_TOURNAMENT_ARENA: String = "res://scenes/tournament/tournament_arena.tscn"
-const SCENE_BUNKER_FILE: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
-const SCENE_VIDEO_MONITOR: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
+const TOURNAMENT_ARENA_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
+const TITLE_SCREEN_SCENE_PATH := "res://scenes/title/title_screen.tscn"
+const DIEGETIC_MONITOR_SCENE_PATH := "res://scenes/props/DiegeticVideoMonitor.tscn"
+const TOP_SECRET_BUNKER_FILE_SCENE_PATH := "res://scenes/dossier/TopSecretBunkerFile.tscn"
 
 var _failures: int = 0
 
@@ -354,7 +354,7 @@ func _ready() -> void:
 			autoloads_clean = false
 	_check(autoloads_clean, "Zero Node3D in tutti gli 8 Autoload all'avvio")
 
-	var title_ps: PackedScene = load(SCENE_TITLE_SCREEN)
+	var title_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
 	_check(title_ps != null, "Scena caricata: title_screen.tscn")
 	if title_ps:
 		var t_inst := title_ps.instantiate()
@@ -433,7 +433,7 @@ func _ready() -> void:
 		p_inst.free()
 
 	# TournamentArena — 4-button combo, grab vs block, super/rage, signals, weapon drop on KO
-	var tour_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var tour_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
 	_check(tour_ps != null, "Scena caricata: tournament_arena.tscn")
 	if tour_ps:
 		GameState.pending_match = {
@@ -884,7 +884,7 @@ func _ready() -> void:
 	_check(arena_layers_ok, "Tutte e 5 le arene Batch A hanno ArenaFloor (World) e ArenaWalls (ArenaWall)")
 
 	# FighterActor capsule/layers/hurtbox/hitbox + TournamentMatch SpringArm3D/CameraCut
-	var t_ps2: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var t_ps2: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	if t_ps2:
 		var m2 := t_ps2.instantiate()
 		add_child(m2)
@@ -966,8 +966,8 @@ func _ready() -> void:
 		fa.close()
 	_check(phys_clean, "Zero scritture dirette a global_position in _physics_process (Fighter/Player/Buggy)")
 
-	# === v1.4 Checks: 7 slot Beta, sansqlv_awakened/dazz rig & moveset, 5 bus audio, salvataggio atomico, remap,
-	# accessibilità ===
+	# === v1.4 Checks: 7 slot Beta, sansqlv_awakened/dazz rig & moveset, 5 bus audio,
+	# salvataggio atomico, remap, accessibilità ===
 	var expected_beta := ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]
 	var beta_match := (
 		GameDatabase.ROSTER_ORDER == expected_beta
@@ -1063,12 +1063,31 @@ func _ready() -> void:
 	# Accessibilità
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
+	var old_hc := GameState.high_contrast_enabled
+	var old_text_scale: float = GameState.ui_text_scale
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
+	GameState.set_setting("high_contrast_enabled", true)
+	GameState.set_setting("ui_text_scale", 1.5)
 	_check(
-		is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled,
-		"Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled) OK"
+		(
+			is_equal_approx(GameState.screen_shake_percent, 0.25)
+			and GameState.reduce_flash_enabled
+			and GameState.high_contrast_enabled
+		),
+		"Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, high_contrast_enabled) OK"
 	)
+	var scale_ok: bool = (
+		is_equal_approx(GameState.ui_text_scale, 1.5)
+		and UiThemeFactory.scaled_font_size(10) >= 21
+		and UiThemeFactory.scaled_font_size(14, UiThemeFactory.HUD_MAX_TEXT_SCALE) == 21
+	)
+	GameState.set_setting("ui_text_scale", 3.5)
+	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MAX)
+	GameState.set_setting("ui_text_scale", 0.2)
+	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MIN)
+	GameState.set_setting("ui_text_scale", 1.5)
+	_check(scale_ok, "Accessibilità ui_text_scale (clamping 1.0-2.0 e UiThemeFactory.scaled_font_size >= 14px) OK")
 
 	# Salvataggio atomico separato (settings.cfg + user://profiles/<slug_uid>/save_data.json)
 	var old_uid_v14: String = GameState.slug_uid
@@ -1121,12 +1140,16 @@ func _ready() -> void:
 	GameState.scaling_3d_scale = 1.0
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
+	GameState.high_contrast_enabled = false
+	GameState.ui_text_scale = 1.0
 	GameState.load_data()
 	var roundtrip_ok: bool = (
 		GameState.agent_tag == "TEST-V14"
 		and is_equal_approx(GameState.scaling_3d_scale, 0.75)
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
+		and GameState.high_contrast_enabled
+		and is_equal_approx(GameState.ui_text_scale, 1.5)
 	)
 	_check(
 		files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok,
@@ -1137,6 +1160,8 @@ func _ready() -> void:
 	GameState.scaling_3d_scale = old_scale
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
+	GameState.high_contrast_enabled = old_hc
+	GameState.ui_text_scale = old_text_scale
 	if not temp_uid_v14.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
 		_restore_active_profile_cfg(had_active_cfg_v14, prev_active_cfg_v14)
@@ -1151,8 +1176,8 @@ func _ready() -> void:
 		GameState.agent_tag = old_tag
 		GameState.save_data()
 
-	# === v1.6 Checks: GameHud idle _process, InputGlyphSet .tres, Dark Glass HUD, Round State Machine & Training Room
-	# (04) ===
+	# === v1.6 Checks: GameHud idle _process, InputGlyphSet .tres, Dark Glass HUD,
+	# Round State Machine & Training Room (04) ===
 	var hud_v16 := GameHud.new()
 	add_child(hud_v16)
 	var hud_idle_boot := not hud_v16.is_processing()
@@ -1188,7 +1213,7 @@ func _ready() -> void:
 	)
 
 	# Dark Glass HUD + Best of 5 + KO slow-mo + Double KO + Time Over + Instant Rematch
-	var t_ps_v16: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var t_ps_v16: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	if t_ps_v16:
 		GameState.pending_match = {
 			"player_id": "nastysean",
@@ -1208,6 +1233,46 @@ func _ready() -> void:
 			and mv16._rounds_to_win == 3
 		)
 		_check(hud_ok, "Dark Glass HUD responsive (MarginContainer, P1/P2 card, ComboDamagePanel) e Best of 5 OK")
+		var t_hud: CanvasLayer = mv16.find_child("TournamentHud", true, false) as CanvasLayer
+		var hud_bbc: BackBufferCopy = null
+		var bbc_idx: int = -1
+		var vig_idx: int = -1
+		var root_idx: int = -1
+		if t_hud != null:
+			for ci in range(t_hud.get_child_count()):
+				var ch: Node = t_hud.get_child(ci)
+				if ch is BackBufferCopy and hud_bbc == null:
+					hud_bbc = ch as BackBufferCopy
+					bbc_idx = ci
+				elif ch is ColorRect and (ch as ColorRect).material is ShaderMaterial:
+					var sm: ShaderMaterial = (ch as ColorRect).material as ShaderMaterial
+					if sm.shader != null and sm.shader.resource_path == "res://shaders/vignette_grade.gdshader":
+						vig_idx = ci
+				elif ch is Control and ch.find_child("HudSafeMargin", true, false) != null:
+					root_idx = ci
+		var vig_shader: Shader = load("res://shaders/vignette_grade.gdshader") as Shader
+		var vig_code: String = vig_shader.code if vig_shader != null else ""
+		var vig_no_screen_copy: bool = (
+			vig_shader != null
+			and not vig_code.contains("hint_screen_texture")
+			and vig_code.contains("vignette_strength")
+			and vig_code.contains("scanline_strength")
+		)
+		var bbc_ok: bool = (
+			t_hud != null
+			and hud_bbc != null
+			and hud_bbc.copy_mode == BackBufferCopy.COPY_MODE_VIEWPORT
+			and vig_idx >= 0
+			and bbc_idx > vig_idx
+			and root_idx > bbc_idx
+		)
+		_check(
+			bbc_ok and vig_no_screen_copy,
+			(
+				"TournamentHud usa 1 BackBufferCopy condiviso (COPY_MODE_VIEWPORT) dopo vignette "
+				+ "e vignette_grade.gdshader senza hint_screen_texture"
+			)
+		)
 		mv16._process(1.0)
 		mv16._process(0.8)
 		var pf16: FighterActor = mv16._player_fighter
@@ -1357,8 +1422,8 @@ func _ready() -> void:
 	_check(cage_runtime_ok, "Owl Cave: toggle modulare gabbia metallica / aperta (ArenaBuilder + TournamentMatch) OK")
 	_check(cam_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch A (spring >= 3.5, zero NaN)")
 
-	# === v1.8 Checks: Batch B (5 Arene), MultiMeshInstance3D, Shader Vento/Nebbia, RigidBody3D can_sleep & Ground Impact
-	# VFX ===
+	# === v1.8 Checks: Batch B (5 Arene), MultiMeshInstance3D, Shader Vento/Nebbia,
+	# RigidBody3D can_sleep & Ground Impact VFX ===
 	var batch_b_ids := ["sparkwood_esterna", "silence_forest", "ny_piazza_centrale", "ny_cimitero", "ny_madonnina"]
 	var batch_b_ok := true
 	var cam_b_ok := true
@@ -1435,8 +1500,8 @@ func _ready() -> void:
 	_check(cam_b_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch B (spring >= 3.5, zero NaN)")
 	_check(ground_fx_ok, "Ground impact VFX su impatti pesanti genera particelle e sveglia i RigidBody3D vicini")
 
-	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid), AnimationTree, Facial/Eye Swap, Signature Kits & 105
-	# Mosse ===
+	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid), AnimationTree,
+	# Facial/Eye Swap, Signature Kits & 105 Mosse ===
 	var v19_expected := {
 		"nastysean": {"uid": "15120031570", "sig": "Sequenza del Cortile"},
 		"sonny_sawjer": {"uid": "17120031570", "sig": "Sgasata Sawjer"},
@@ -1561,7 +1626,7 @@ func _ready() -> void:
 		if load(sp) as Shader == null:
 			sh_ok = false
 	_check(sh_ok, "v1.10: 5 shader VFX parametrici caricati")
-	var t_ps110: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var t_ps110: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	var m110 := t_ps110.instantiate()
 	add_child(m110)
 	var pool110 := m110.find_child("VfxPool", true, false) as VfxPool
@@ -1699,7 +1764,7 @@ func _ready() -> void:
 			brackets_ok = false
 	_check(brackets_ok, "Beta 1: TournamentBracket 4/8/12/16 simulato fino al campione")
 
-	var ts_ps_b1: PackedScene = load(SCENE_TITLE_SCREEN)
+	var ts_ps_b1: PackedScene = load(TITLE_SCREEN_SCENE_PATH)
 	var ts_b1 := ts_ps_b1.instantiate()
 	add_child(ts_b1)
 	var tabs_b1_ok := true
@@ -1786,6 +1851,19 @@ func _ready() -> void:
 		GameState.dev_overlay.set_overlay_visible(false)
 		dev_ok = dev_vis and not GameState.dev_overlay.is_overlay_visible()
 	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
+	var dev_close_btn: Control = (
+		GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control
+		if GameState.dev_overlay != null
+		else null
+	)
+	_check(
+		(
+			dev_close_btn != null
+			and dev_close_btn.custom_minimum_size.x >= 28.0
+			and dev_close_btn.custom_minimum_size.y >= 28.0
+		),
+		"DevOverlay close button target size >= 28x28px (WCAG 2.5.8) OK"
+	)
 
 	var perf_defaults_ok := (
 		RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA == 1 and not GameState.ssil_enabled and not GameState.sdfgi_enabled
@@ -2204,7 +2282,7 @@ func _ready() -> void:
 	var saved_trials_a06: Dictionary = GameState.combo_trials_completed.duplicate(true)
 	var saved_rank_a06: String = GameState.rank
 
-	var bf_ps: PackedScene = load(SCENE_BUNKER_FILE) as PackedScene
+	var bf_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
 	_check(bf_ps != null, "Alpha 0.6: Scena caricata: TopSecretBunkerFile.tscn")
 	if bf_ps != null:
 		var bf_node: Node = bf_ps.instantiate()
@@ -2597,7 +2675,7 @@ func _ready() -> void:
 			a063_gi_ok = a063_gi_txt.contains("tmp/drive_refs/") and a063_gi_txt.contains("tmp/video_inbox/")
 	_check(a063_gi_ok, "Alpha 0.6.3: .gitignore include tmp/drive_refs/ e tmp/video_inbox/")
 
-	var a063_mon_ps: PackedScene = load(SCENE_VIDEO_MONITOR) as PackedScene
+	var a063_mon_ps: PackedScene = load("res://scenes/props/DiegeticVideoMonitor.tscn") as PackedScene
 	var a063_mon_ok: bool = false
 	var a063_vp_ok: bool = false
 	var a063_fb_ok: bool = false
@@ -3143,7 +3221,7 @@ func _ready() -> void:
 		)
 	)
 
-	var mon_scene: PackedScene = load(SCENE_VIDEO_MONITOR) as PackedScene
+	var mon_scene: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
 	var mon_ok: bool = false
 	if mon_scene != null:
 		var mon_inst: DiegeticVideoMonitor = mon_scene.instantiate() as DiegeticVideoMonitor
@@ -3160,7 +3238,7 @@ func _ready() -> void:
 			mon_inst.free()
 	_check(mon_ok, "Alpha 0.7 Step 7A.4: DiegeticVideoMonitor SubViewport UPDATE_WHEN_VISIBLE / UPDATE_DISABLED OK")
 
-	var dossier_ps: PackedScene = load(SCENE_BUNKER_FILE) as PackedScene
+	var dossier_ps: PackedScene = load(TOP_SECRET_BUNKER_FILE_SCENE_PATH) as PackedScene
 	var dossier_vp_ok: bool = false
 	if dossier_ps != null:
 		var dossier_inst: TopSecretBunkerFile = dossier_ps.instantiate() as TopSecretBunkerFile
@@ -3214,6 +3292,197 @@ func _ready() -> void:
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(
 		med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)"
+	)
+
+	# ── Runtime Recovery Overlay & Build Capability Gate ──
+	var gate_ok: bool = (
+		not BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, false, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, true, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(
+			false, false, PackedStringArray(), PackedStringArray(["--live-qa"])
+		)
+		and BuildCapabilities.evaluate_dev_tools_enabled(
+			false, false, PackedStringArray(["--dev-tools"]), PackedStringArray()
+		)
+	)
+	BuildCapabilities.set_test_override(0)
+	var rel_dev := DevOverlay.new()
+	add_child(rel_dev)
+	var rel_dev_inactive: bool = (
+		not DevOverlay.is_dev_build()
+		and rel_dev.get_child_count() == 0
+		and not rel_dev.is_processing_unhandled_input()
+		and not rel_dev.is_overlay_visible()
+	)
+	remove_child(rel_dev)
+	rel_dev.free()
+
+	var ds_script: Script = load("res://scripts/debug/DebugSuite.gd") as Script
+	var rel_ds: Node = ds_script.new() as Node
+	add_child(rel_ds)
+	var rel_ds_inactive: bool = (
+		not bool(rel_ds.call("is_dev_tools_enabled"))
+		and rel_ds.get_child_count() == 0
+		and not rel_ds.is_processing_unhandled_input()
+	)
+	remove_child(rel_ds)
+	rel_ds.free()
+	BuildCapabilities.clear_test_override()
+	_check(
+		gate_ok and rel_dev_inactive and rel_ds_inactive,
+		"BuildCapabilities gate: release disabilita DebugSuite/DevOverlay, debug/--live-qa/--dev-tools abilitati OK"
+	)
+
+	# Recovery Check 1: Corruzione save_data.json + .bak -> quarantena & recovery event (no silent onboarding)
+	var rec_overlay: Node = root.get_node_or_null("RuntimeRecoveryOverlay")
+	var had_active_rec: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var prev_active_rec: String = ""
+	if had_active_rec:
+		var af_rec: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if af_rec != null:
+			prev_active_rec = af_rec.get_as_text()
+			af_rec.close()
+	var prev_uid_rec: String = GameState.slug_uid
+	var prev_reg_rec: bool = GameState.profile_registered
+
+	var cor_res: Dictionary = GameState.create_profile("TEST-CORRUPT", "fbi_shield", "nastysean")
+	var cor_uid: String = str(cor_res.get("slug_uid", ""))
+	var cor_save: String = GameState.get_profile_save_path(cor_uid)
+	var cor_bak: String = cor_save + ".bak"
+	var cf1: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if cf1 != null:
+		cf1.store_string("{BROKEN_PRIMARY")
+		cf1.flush()
+		cf1.close()
+	var cf2: FileAccess = FileAccess.open(cor_bak, FileAccess.WRITE)
+	if cf2 != null:
+		cf2.store_string("{BROKEN_BAK")
+		cf2.flush()
+		cf2.close()
+	GameState.load_data()
+	var q_files: Array[String] = GameState.last_quarantined_files.duplicate()
+	var q_exist: bool = q_files.size() == 2
+	for qf: String in q_files:
+		if not FileAccess.file_exists(qf) or not qf.contains("quarantine_"):
+			q_exist = false
+	var rec_ev_cor: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+	var cor_msg: String = str(rec_ev_cor.get("message", ""))
+	var cor_title: String = str(rec_ev_cor.get("title", ""))
+	var cor_ok: bool = (
+		GameState.save_recovery_pending
+		and not GameState.profile_registered
+		and q_exist
+		and str(rec_ev_cor.get("category", "")) == "save_load"
+		and not cor_msg.is_empty()
+		and not cor_msg.contains("res://")
+		and not cor_msg.contains("user://")
+		and not cor_title.contains("BLOCCATO IN BETA")
+		and rec_overlay != null
+		and not bool(rec_overlay.call("is_recovery_visible"))
+	)
+	GameState.confirm_new_profile_after_corruption()
+	var q_kept_after_reset: bool = not GameState.save_recovery_pending
+	for qf: String in q_files:
+		if not FileAccess.file_exists(qf):
+			q_kept_after_reset = false
+
+	# Also verify retry_save_load() succeeds once a valid save is restored
+	var cf3: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if cf3 != null:
+		cf3.store_string("{BROKEN_AGAIN")
+		cf3.flush()
+		cf3.close()
+	GameState.load_data()
+	var retry_while_broken: bool = GameState.retry_save_load()
+	var valid_restore_f: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if valid_restore_f != null:
+		valid_restore_f.store_string(
+			JSON.stringify(
+				{"save_version": 3, "slug_uid": cor_uid, "agent_tag": "TEST-CORRUPT", "hub_fighter_id": "nastysean"}
+			)
+		)
+		valid_restore_f.flush()
+		valid_restore_f.close()
+	var retry_after_restore: bool = GameState.retry_save_load()
+	var retry_ok: bool = (
+		(not retry_while_broken)
+		and retry_after_restore
+		and not GameState.save_recovery_pending
+		and GameState.profile_registered
+		and GameState.agent_tag == "TEST-CORRUPT"
+	)
+
+	if not cor_uid.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, cor_uid])
+	_restore_active_profile_cfg(had_active_rec, prev_active_rec)
+	GameState.load_data()
+	if prev_uid_rec.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = prev_reg_rec
+	_check(
+		cor_ok and q_kept_after_reset and retry_ok,
+		"Save corruption quarantine: preserva file danneggiati, pausa onboarding e supporta retry_save_load OK"
+	)
+
+	# Recovery Check 2: Scrittura fallita su directory read-only -> evento save_write_failed (profilo & impostazioni)
+	if OS.get_name() != "Windows":
+		var prev_qa_sb: bool = bool(GameState.get("_qa_sandbox"))
+		var ro_dir_abs: String = ProjectSettings.globalize_path(GameState.QA_SANDBOX_PREFIX.rstrip("/"))
+		DirAccess.make_dir_recursive_absolute(ro_dir_abs)
+		GameState.set("_qa_sandbox", true)
+		OS.execute("chmod", PackedStringArray(["555", ro_dir_abs]))
+		var ro_prof_res: Dictionary = GameState.create_profile("TEST-RO-FAIL", "fbi_shield", "nastysean")
+		var rec_ev_prof: Dictionary = (
+			rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+		)
+		var prof_fail_ok: bool = (
+			not bool(ro_prof_res.get("ok", true))
+			and str(rec_ev_prof.get("category", "")) == "save_write"
+			and str((rec_ev_prof.get("details", {}) as Dictionary).get("scope", "")) == "profile"
+			and not str(rec_ev_prof.get("message", "")).contains("res://")
+		)
+		GameState.set_setting("bloom_enabled", GameState.bloom_enabled)
+		var rec_ev_set: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+		var set_fail_ok: bool = (
+			str(rec_ev_set.get("category", "")) == "save_write"
+			and str((rec_ev_set.get("details", {}) as Dictionary).get("scope", "")) == "settings"
+			and not str(rec_ev_set.get("message", "")).contains("res://")
+		)
+		OS.execute("chmod", PackedStringArray(["755", ro_dir_abs]))
+		_remove_dir_recursive(GameState.QA_SANDBOX_PREFIX.rstrip("/"))
+		GameState.set("_qa_sandbox", prev_qa_sb)
+		GameState.load_data()
+		if prev_uid_rec.is_empty():
+			GameState.slug_uid = ""
+			GameState.profile_registered = prev_reg_rec
+		_check(
+			prof_fail_ok and set_fail_ok,
+			"Save write failure: directory read-only emette save_write_failed per profilo e impostazioni OK"
+		)
+
+	# Recovery Check 3: Scene load failure (ERR_FILE_NOT_FOUND) -> RuntimeRecoveryOverlay senza BLOCCATO IN BETA o res://
+	var scene_err: Error = HubSceneRouter.go_to_scene_async("res://scenes/nonexistent_recovery_test.tscn", true)
+	var rec_ev_scene: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+	var scene_msg: String = str(rec_ev_scene.get("message", ""))
+	var scene_title: String = str(rec_ev_scene.get("title", ""))
+	var scene_rec_ok: bool = (
+		scene_err == ERR_FILE_NOT_FOUND
+		and not HubSceneRouter.is_transitioning()
+		and str(rec_ev_scene.get("category", "")) == "scene_load"
+		and not scene_msg.is_empty()
+		and not scene_msg.contains("res://")
+		and not scene_title.contains("BLOCCATO IN BETA")
+		and rec_overlay != null
+		and rec_overlay.find_child("RecoveryRetryBtn", true, false) != null
+		and rec_overlay.find_child("RecoverySecondaryBtn", true, false) != null
+	)
+	_check(
+		scene_rec_ok,
+		(
+			"Scene load failure recovery: HubSceneRouter -> EventBus -> RuntimeRecoveryOverlay "
+			+ "(no res://, no BLOCCATO IN BETA) OK"
+		)
 	)
 
 	# Verifica StepAssistHelper condiviso (costante STEP_HEIGHT + apply su CharacterBody3D airborne e grounded)
@@ -3432,7 +3701,7 @@ func _ready() -> void:
 
 	# 3. shared_kb with keyboard_only preset active + P2 HUD (combo panel & movelist tabs)
 	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
-	var tour_2p_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	var tour_2p_ps: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
 	if tour_2p_ps != null:
 		GameState.pending_match = {
 			"player_id": "nastysean",
@@ -3547,6 +3816,64 @@ func _ready() -> void:
 	if not prev_custom_2p.is_empty():
 		InputManager.apply_custom_bindings(prev_custom_2p)
 	GameState.pending_match = prev_pending_2p
+
+	# ── VFX Pool combat bursts, debris shadow-off & swap-remove regression check ──
+	var debris_host := Node3D.new()
+	add_child(debris_host)
+	VfxFactory.spawn_debris_chunks(debris_host, Vector3.ZERO, Color("#8a5d32"), 6, 0.0, 2.0, 0.3)
+	var debris_meshes := 0
+	var debris_shadows_off := true
+	for rb_ch in debris_host.get_children():
+		for sub_ch in rb_ch.get_children():
+			if sub_ch is MeshInstance3D:
+				debris_meshes += 1
+				if (sub_ch as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					debris_shadows_off = false
+	debris_host.free()
+	_check(
+		debris_meshes == 6 and debris_shadows_off,
+		"VfxFactory.spawn_debris_chunks: 6/6 MeshInstance3D con SHADOW_CASTING_SETTING_OFF"
+	)
+
+	var vfx_t_ps: PackedScene = load(TOURNAMENT_ARENA_SCENE_PATH)
+	var vfx_m := vfx_t_ps.instantiate()
+	add_child(vfx_m)
+	var vfx_pool_chk := vfx_m.find_child("VfxPool", true, false) as VfxPool
+	var vfx_pf := vfx_m.find_child("PlayerFighter", true, false) as FighterActor
+	var vfx_ef := vfx_m.find_child("EnemyFighter", true, false) as FighterActor
+	var pool_nodes_before: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
+	var match_nodes_before: int = vfx_m.get_child_count()
+	var pool_sizes_ok: bool = (
+		vfx_pool_chk != null
+		and int(VfxPool.POOL_SIZES.get("sparks", 0)) >= 16
+		and vfx_pool_chk._rings.size() == VfxPool.RING_COUNT
+		and vfx_pool_chk._flashes.size() == VfxPool.FLASH_COUNT
+		and vfx_pool_chk._muzzle_spheres.size() == VfxPool.MUZZLE_SPHERE_COUNT
+	)
+	for hit_i in range(24):
+		vfx_m._spawn_burst(vfx_ef.global_position + Vector3(0, 1.1, 0), Color("#ff182e"), 14)
+		vfx_m._spawn_ring_vfx(vfx_ef.global_position + Vector3(0, 0.2, 0), Color("#ff8a24"), 2.8)
+		vfx_pool_chk.spawn_muzzle_flash(vfx_m._vfx_list, vfx_pf.global_position + Vector3(0, 1.1, 0), Color("#5ce1ff"))
+		vfx_m._process(0.15)
+	for settle_i in range(8):
+		vfx_m._process(0.15)
+	var pool_nodes_after: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
+	var match_nodes_after: int = vfx_m.get_child_count()
+	var steady_bounded_ok: bool = (
+		pool_sizes_ok
+		and pool_nodes_before > 0
+		and pool_nodes_after == pool_nodes_before
+		and match_nodes_after == match_nodes_before
+		and vfx_m._vfx_list.is_empty()
+	)
+	_check(
+		steady_bounded_ok,
+		(
+			"VfxPool steady-state combat bursts: pool=%d->%d match=%d->%d active_vfx=%d"
+			% [pool_nodes_before, pool_nodes_after, match_nodes_before, match_nodes_after, vfx_m._vfx_list.size()]
+		)
+	)
+	vfx_m.free()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

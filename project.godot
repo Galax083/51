@@ -20,6 +20,7 @@ config/icon="res://icon.png"
 [autoload]
 
 EventBus="*res://scripts/core/EventBus.gd"
+RuntimeRecoveryOverlay="*res://scripts/ui/RuntimeRecoveryOverlay.gd"
 TimeScaleManager="*res://scripts/core/TimeScaleManager.gd"
 GameDatabase="*res://scripts/autoload/GameDatabase.gd"
 GameState="*res://scripts/autoload/GameState.gd"
