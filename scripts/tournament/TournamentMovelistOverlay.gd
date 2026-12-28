@@ -35,7 +35,7 @@ func _init() -> void:
 
 func setup(p2_is_local: bool) -> void:
 	_p2_is_local = p2_is_local
-	theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.apply_shared_theme(self)
 	_build_ui()
 
 func _make_pill(text: String, color: Color) -> PanelContainer:
@@ -58,41 +58,28 @@ func _build_ui() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(backdrop)
 
-	var margin := MarginContainer.new()
+	var margin := UiThemeFactory.make_margin(64, 36, 64, 36)
 	margin.name = "MovelistSafeMargin"
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 64)
-	margin.add_theme_constant_override("margin_right", 64)
-	margin.add_theme_constant_override("margin_top", 36)
-	margin.add_theme_constant_override("margin_bottom", 36)
 	add_child(margin)
 
-	panel = PanelContainer.new()
+	panel = UiThemeFactory.make_panel("glass", UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2)
 	panel.name = "MovelistCardPanel"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel",
-		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2)
-	)
 	margin.add_child(panel)
 
-	var root_vb := VBoxContainer.new()
+	var root_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	root_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vb.add_theme_constant_override("separation", 10)
 	panel.add_child(root_vb)
 
 	# --- HEADER ROW ---
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 10)
+	var header_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
 	root_vb.add_child(header_row)
 
-	var title_lbl := Label.new()
+	var title_lbl := UiThemeFactory.make_label("LISTA MOSSE ARENA", "heading", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
 	title_lbl.name = "MovelistTitleLabel"
-	title_lbl.text = "LISTA MOSSE ARENA"
-	UiThemeFactory.apply_heading(title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	header_row.add_child(title_lbl)
 
 	var pause_pill := _make_pill("COMBATTIMENTO IN PAUSA", UiThemeFactory.COL_WARN)
@@ -120,9 +107,8 @@ func _build_ui() -> void:
 
 	# --- OPTIONAL P1 / P2 TABS ---
 	if _p2_is_local:
-		tab_row = HBoxContainer.new()
+		tab_row = UiThemeFactory.make_hbox(8)
 		tab_row.name = "MovelistTabRow"
-		tab_row.add_theme_constant_override("separation", 8)
 		root_vb.add_child(tab_row)
 
 		tab_p1_btn = Button.new()
@@ -140,12 +126,9 @@ func _build_ui() -> void:
 		tab_row.add_child(tab_p2_btn)
 
 	# --- FIGHTER SUMMARY LINE (also preserves _movelist_body compatibility) ---
-	summary_label = Label.new()
+	summary_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	summary_label.name = "MovelistSummaryLabel"
 	summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(summary_label, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	summary_label.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vb.add_child(summary_label)
 
 	# --- SCROLLABLE CARDS AREA ---
@@ -157,20 +140,16 @@ func _build_ui() -> void:
 	scroll_container.focus_mode = Control.FOCUS_ALL
 	root_vb.add_child(scroll_container)
 
-	_cards_vbox = VBoxContainer.new()
+	_cards_vbox = UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	_cards_vbox.name = "MovelistCardsContainer"
 	_cards_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards_vbox.add_theme_constant_override("separation", 10)
 	scroll_container.add_child(_cards_vbox)
 
 	# --- FOOTER HINT ---
-	_footer_lbl = Label.new()
+	_footer_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_footer_lbl.name = "MovelistFooterLabel"
 	_footer_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_footer_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiThemeFactory.apply_caption(_footer_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_footer_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	root_vb.add_child(_footer_lbl)
 
 func set_frame_data_visible(enabled: bool) -> void:
@@ -213,8 +192,8 @@ func refresh_for_fighter(
 		var p2_label: String = "P2: %s" % (p2_fighter.fighter_id.to_upper() if p2_fighter != null else "P2")
 		tab_p1_btn.text = ("▶ " + p1_label) if active_slot == 1 else p1_label
 		tab_p2_btn.text = ("▶ " + p2_label) if active_slot == 2 else p2_label
-		tab_p1_btn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if active_slot == 1 else UiThemeFactory.COL_MUTED)
-		tab_p2_btn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if active_slot == 2 else UiThemeFactory.COL_MUTED)
+		UiThemeFactory.set_text_color(tab_p1_btn, UiThemeFactory.COL_ACCENT if active_slot == 1 else UiThemeFactory.COL_MUTED)
+		UiThemeFactory.set_text_color(tab_p2_btn, UiThemeFactory.COL_DANGER if active_slot == 2 else UiThemeFactory.COL_MUTED)
 
 	var ch: PlayerInputChannel = target_fighter.input_channel
 	var dev_label: String = InputManager.get_device_label_for_channel(ch) if _p2_is_local else InputPromptManager.get_device_label()
@@ -297,25 +276,19 @@ func _add_category_section(
 	if moves.is_empty():
 		return
 
-	var sec_vb := VBoxContainer.new()
+	var sec_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	sec_vb.name = section_name
 	sec_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sec_vb.add_theme_constant_override("separation", 6)
 	_cards_vbox.add_child(sec_vb)
 
-	var hdr_row := HBoxContainer.new()
-	hdr_row.add_theme_constant_override("separation", 8)
+	var hdr_row := UiThemeFactory.make_hbox(8)
 	sec_vb.add_child(hdr_row)
 
 	var pill := _make_pill(title, accent)
 	hdr_row.add_child(pill)
 
-	var sub_lbl := Label.new()
-	sub_lbl.text = subtitle
+	var sub_lbl := UiThemeFactory.make_label(subtitle, "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	hdr_row.add_child(sub_lbl)
 
 	for mv: MoveData in moves:
@@ -326,34 +299,20 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 	card.name = "MoveCard_%s" % (mv.move_id if not mv.move_id.is_empty() else str(mv.slot_index))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var border_col := Color(section_accent.r, section_accent.g, section_accent.b, 0.48)
-	var fill_col := Color(0.058, 0.078, 0.112, 0.88).lerp(Color(section_accent.r, section_accent.g, section_accent.b, 0.88), 0.06)
-	var sb: StyleBoxFlat = UiThemeFactory.make_panel_style(border_col, fill_col, 1)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	sb.corner_radius_top_left = 12
-	sb.corner_radius_top_right = 12
-	sb.corner_radius_bottom_left = 12
-	sb.corner_radius_bottom_right = 12
-	card.add_theme_stylebox_override("panel", sb)
+	var fill_col := Color(UiThemeFactory.COL_PANEL_ALT.r, UiThemeFactory.COL_PANEL_ALT.g, UiThemeFactory.COL_PANEL_ALT.b, 0.88).lerp(Color(section_accent.r, section_accent.g, section_accent.b, 0.88), 0.06)
+	var sb: StyleBoxFlat = UiThemeFactory.make_panel_style(border_col, fill_col, 1, 12, 12, 8)
+	UiThemeFactory.apply_panel_style(card, sb)
 
-	var vb := VBoxContainer.new()
+	var vb := UiThemeFactory.make_vbox(5)
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 5)
 	card.add_child(vb)
 
 	# Row 1: Slot + Name | Input Prompt | Resource Cost Pill
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 8)
+	var top_row := UiThemeFactory.make_hbox(8)
 	vb.add_child(top_row)
 
-	var name_lbl := Label.new()
+	var name_lbl := UiThemeFactory.make_label("%02d. %s" % [mv.slot_index, mv.move_name], "body", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_lbl.text = "%02d. %s" % [mv.slot_index, mv.move_name]
-	UiThemeFactory.apply_body(name_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	name_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	top_row.add_child(name_lbl)
 
 	if not mv.input_notation.is_empty():
@@ -376,10 +335,8 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 		top_row.add_child(cd_pill)
 
 	# Row 2: Property badges
-	var props_flow := HFlowContainer.new()
+	var props_flow := UiThemeFactory.make_hflow(UiThemeFactory.SPACE_SM, UiThemeFactory.SPACE_XS)
 	props_flow.name = "PropertyBadgesFlow"
-	props_flow.add_theme_constant_override("h_separation", 6)
-	props_flow.add_theme_constant_override("v_separation", 4)
 	var has_props: bool = false
 
 	if mv.damage > 0.0:
@@ -414,27 +371,21 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 
 	# Row 3: Description
 	if not mv.description.is_empty():
-		var desc_lbl := Label.new()
+		var desc_lbl := UiThemeFactory.make_label(mv.description, "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_lbl.text = mv.description
-		UiThemeFactory.apply_caption(desc_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		desc_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 		vb.add_child(desc_lbl)
 
 	# Row 4: Optional Frame Data (S / A / R)
-	var fd_lbl := Label.new()
-	fd_lbl.name = "FrameDataLabel"
-	fd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fd_lbl.text = "Frame Data (60fps):  S:%df  •  A:%df  •  R:%df   |   Hitstun: %df   •   Blockstun: %df" % [
+	var fd_text := "Frame Data (60fps):  S:%df  •  A:%df  •  R:%df   |   Hitstun: %df   •   Blockstun: %df" % [
 		mv.startup_frames,
 		mv.active_frames,
 		mv.recovery_frames,
 		mv.hit_stun_frames,
 		mv.block_stun_frames,
 	]
-	UiThemeFactory.apply_caption(fd_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	fd_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	var fd_lbl := UiThemeFactory.make_label(fd_text, "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
+	fd_lbl.name = "FrameDataLabel"
+	fd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fd_lbl.visible = _show_frame_data
 	vb.add_child(fd_lbl)
 	_frame_data_labels.append(fd_lbl)

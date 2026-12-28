@@ -77,7 +77,7 @@ func _build_ui() -> void:
 	_root.name = "RecoveryRoot"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.apply_shared_theme(_root)
 	add_child(_root)
 
 	_backdrop = ColorRect.new()
@@ -93,30 +93,20 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(center)
 
-	_card = PanelContainer.new()
+	_card = UiThemeFactory.make_panel("glass", UiThemeFactory.COL_WARN)
 	_card.name = "RecoveryCard"
 	_card.custom_minimum_size = Vector2(540, 0)
-	_card.add_theme_stylebox_override(
-		"panel",
-		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN)
-	)
 	center.add_child(_card)
 	UiThemeFactory.attach_glass_blur_backdrop(_card)
 	UiThemeFactory.add_corner_brackets(_card, UiThemeFactory.COL_WARN)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	var margin := UiThemeFactory.make_margin(18, 16, 18, 16)
 	_card.add_child(margin)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	var vbox := UiThemeFactory.make_vbox(12)
 	margin.add_child(vbox)
 
-	_pill_container = HBoxContainer.new()
-	_pill_container.add_theme_constant_override("separation", 8)
+	_pill_container = UiThemeFactory.make_hbox(8)
 	vbox.add_child(_pill_container)
 
 	_title_lbl = Label.new()
@@ -128,24 +118,17 @@ func _build_ui() -> void:
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
-	_message_lbl = Label.new()
+	_message_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
 	_message_lbl.name = "RecoveryMessageLabel"
-	_message_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message_lbl.add_theme_font_size_override("font_size", 14)
-	_message_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	vbox.add_child(_message_lbl)
 
-	_feedback_lbl = Label.new()
+	_feedback_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER)
 	_feedback_lbl.name = "RecoveryFeedbackLabel"
-	_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_feedback_lbl.add_theme_font_size_override("font_size", 12)
-	_feedback_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	_feedback_lbl.visible = false
 	vbox.add_child(_feedback_lbl)
 
-	var actions := HBoxContainer.new()
+	var actions := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
 	actions.name = "RecoveryActionsRow"
-	actions.add_theme_constant_override("separation", 10)
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	vbox.add_child(actions)
 
@@ -207,10 +190,7 @@ func _present_recovery(
 	}
 
 	if _card != null:
-		_card.add_theme_stylebox_override(
-			"panel",
-			UiThemeFactory.make_dark_glass_panel_style(accent_color)
-		)
+		UiThemeFactory.style_panel(_card, "glass", accent_color)
 	_set_status_pill(pill_text, accent_color)
 	if _title_lbl != null:
 		_title_lbl.text = safe_title

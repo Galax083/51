@@ -206,7 +206,7 @@ var _mat_floor_dark: StandardMaterial3D = null
 var _mat_floor_light: StandardMaterial3D = null
 
 func _ready() -> void:
-	_ui_theme = UiThemeFactory.create_terminal_theme()
+	_ui_theme = UiThemeFactory.get_shared_theme()
 	_init_shared_materials()
 	_setup_environment_and_lights()
 	_build_hub_platform()
@@ -1041,34 +1041,31 @@ func _build_hud() -> void:
 	_hud_root = root_ui
 
 	# Top-left compact badge
-	var top_bar := PanelContainer.new()
-	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	var top_bar := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
-	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.6"
-	UiThemeFactory.apply_label(tb_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	var tb_lbl := UiThemeFactory.make_label(
+		"SLUG BUNKER VOID HUB // ALPHA 0.6",
+		"label",
+		UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	top_bar.add_child(tb_lbl)
 	root_ui.add_child(top_bar)
 
 	# Bottom-left key hint strip
-	var hint_panel := PanelContainer.new()
-	hint_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_MUTED))
+	var hint_panel := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_MUTED))
 	hint_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint_panel.offset_left = 20
 	hint_panel.offset_bottom = -18
 	hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hint_bar_lbl = Label.new()
-	_hint_bar_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_hint_bar_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_hint_bar_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_hint_bar_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	hint_panel.add_child(_hint_bar_lbl)
 	root_ui.add_child(hint_panel)
 
 	# Contextual interaction banner (Dark Glass Industrial)
-	_interact_banner = PanelContainer.new()
+	_interact_banner = UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	_interact_banner.name = "InteractBanner"
-	_interact_banner.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	_interact_banner.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_interact_banner.offset_left = -220
 	_interact_banner.offset_right = 220
@@ -1077,20 +1074,10 @@ func _build_hud() -> void:
 	_interact_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_interact_banner.custom_minimum_size = Vector2(440, 0)
 	_interact_banner.visible = false
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 3)
-	_interact_sector_lbl = Label.new()
-	_interact_sector_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_interact_sector_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_interact_sector_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-	_interact_title_lbl = Label.new()
-	_interact_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_heading(_interact_title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_interact_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-	_interact_prompt_lbl = Label.new()
-	_interact_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_interact_prompt_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_interact_prompt_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	var vb := UiThemeFactory.make_vbox(3)
+	_interact_sector_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
+	_interact_title_lbl = UiThemeFactory.make_label("", "heading", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
+	_interact_prompt_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	vb.add_child(_interact_sector_lbl)
 	vb.add_child(_interact_title_lbl)
 	vb.add_child(_interact_prompt_lbl)
@@ -1098,9 +1085,8 @@ func _build_hud() -> void:
 	root_ui.add_child(_interact_banner)
 
 	# Toast feedback
-	_toast_panel = PanelContainer.new()
+	_toast_panel = UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN))
 	_toast_panel.name = "HubToast"
-	_toast_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN))
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast_panel.offset_left = -220
 	_toast_panel.offset_right = 220
@@ -1109,10 +1095,8 @@ func _build_hud() -> void:
 	_toast_panel.grow_vertical = Control.GROW_DIRECTION_END
 	_toast_panel.custom_minimum_size = Vector2(440, 0)
 	_toast_panel.visible = false
-	_toast_lbl = Label.new()
+	_toast_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true)
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_toast_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_panel.add_child(_toast_lbl)
 	root_ui.add_child(_toast_panel)
 
@@ -1133,23 +1117,20 @@ func _make_multi_menu_button(
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, min_height)
 	btn.text = ("%s\n%s" % [title_text, subtitle_text]) if not subtitle_text.is_empty() else title_text
+	var focus_sb := UiThemeFactory.make_focus_style(accent, Color(0.07, 0.20, 0.14, 0.96), 2, 10).duplicate() as StyleBoxFlat
+	focus_sb.border_width_left = 4
 	if is_primary:
-		var normal_sb := UiThemeFactory.make_button_style(accent, Color(0.06, 0.20, 0.12, 0.92), 2)
+		var normal_sb := UiThemeFactory.make_button_style(accent, Color(0.06, 0.20, 0.12, 0.92), 2).duplicate() as StyleBoxFlat
 		normal_sb.border_width_left = 4
-		btn.add_theme_stylebox_override("normal", normal_sb)
-		var hover_sb := UiThemeFactory.make_button_style(accent.lightened(0.15), Color(0.08, 0.26, 0.16, 0.96), 2)
+		var hover_sb := UiThemeFactory.make_button_style(accent.lightened(0.15), Color(0.08, 0.26, 0.16, 0.96), 2).duplicate() as StyleBoxFlat
 		hover_sb.border_width_left = 4
-		btn.add_theme_stylebox_override("hover", hover_sb)
-		btn.add_theme_color_override("font_color", accent.lightened(0.22))
+		UiThemeFactory.apply_button_states(btn, normal_sb, hover_sb, focus_sb)
+		UiThemeFactory.set_text_color(btn, accent.lightened(0.22))
 	else:
 		var normal_sb := UiThemeFactory.make_button_style(Color(0.28, 0.36, 0.42, 0.55), Color(0.055, 0.072, 0.098, 0.90), 1)
-		btn.add_theme_stylebox_override("normal", normal_sb)
 		var hover_sb := UiThemeFactory.make_button_style(accent, Color(0.08, 0.12, 0.16, 0.95), 2)
-		btn.add_theme_stylebox_override("hover", hover_sb)
-		btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-	var focus_sb := UiThemeFactory.make_focus_style(accent, Color(0.07, 0.20, 0.14, 0.96), 2, 10)
-	focus_sb.border_width_left = 4
-	btn.add_theme_stylebox_override("focus", focus_sb)
+		UiThemeFactory.apply_button_states(btn, normal_sb, hover_sb, focus_sb)
+		UiThemeFactory.set_text_color(btn, UiThemeFactory.COL_TEXT)
 	return btn
 
 func _refresh_quick_menu_status_badge() -> void:
@@ -1188,28 +1169,21 @@ func _build_quick_menu() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quick_menu.add_child(center)
 
-	var card := PanelContainer.new()
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	card.name = "QuickMenuCard"
 	card.custom_minimum_size = Vector2(900, 0)
-	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	center.add_child(card)
 	UiThemeFactory.attach_glass_blur_backdrop(card)
 	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_ACCENT)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	var margin := UiThemeFactory.make_margin(18, 12, 18, 12)
 	card.add_child(margin)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	var vb := UiThemeFactory.make_vbox(10)
 	margin.add_child(vb)
 
 	# Header
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 12)
+	var header_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(header_row)
 
 	var title := Label.new()
@@ -1241,22 +1215,17 @@ func _build_quick_menu() -> void:
 	vb.add_child(HSeparator.new())
 
 	# Two-Column Body: COMBATTIMENTO | TERMINALI & SISTEMA
-	var cols := HBoxContainer.new()
+	var cols := UiThemeFactory.make_hbox(18)
 	cols.name = "MultiMenuColumns"
-	cols.add_theme_constant_override("separation", 18)
 	vb.add_child(cols)
 
 	# Left Column: COMBATTIMENTO
-	var left_col := VBoxContainer.new()
+	var left_col := UiThemeFactory.make_vbox(8)
 	left_col.name = "CombatColumn"
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.add_theme_constant_override("separation", 8)
 	cols.add_child(left_col)
 
-	var left_hdr := Label.new()
-	left_hdr.text = "COMBATTIMENTO"
-	UiThemeFactory.apply_caption(left_hdr)
-	left_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	var left_hdr := UiThemeFactory.make_label("COMBATTIMENTO", "caption", UiThemeFactory.COL_MUTED)
 	left_col.add_child(left_hdr)
 
 	var versus_btn := _make_multi_menu_button(
@@ -1306,16 +1275,12 @@ func _build_quick_menu() -> void:
 	left_col.add_child(tournament_btn)
 
 	# Right Column: TERMINALI & SISTEMA
-	var right_col := VBoxContainer.new()
+	var right_col := UiThemeFactory.make_vbox(8)
 	right_col.name = "SystemColumn"
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_col.add_theme_constant_override("separation", 8)
 	cols.add_child(right_col)
 
-	var right_hdr := Label.new()
-	right_hdr.text = "TERMINALI & SISTEMA"
-	UiThemeFactory.apply_caption(right_hdr)
-	right_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	var right_hdr := UiThemeFactory.make_label("TERMINALI & SISTEMA", "caption", UiThemeFactory.COL_MUTED)
 	right_col.add_child(right_hdr)
 
 	var dossier_btn := _make_multi_menu_button(
@@ -1397,11 +1362,8 @@ func _build_quick_menu() -> void:
 	)
 	vb.add_child(_quick_teleport_toggle_btn)
 
-	_quick_teleport_grid = GridContainer.new()
+	_quick_teleport_grid = UiThemeFactory.make_grid(2, 8, 6)
 	_quick_teleport_grid.name = "QuickTeleportGrid"
-	_quick_teleport_grid.columns = 2
-	_quick_teleport_grid.add_theme_constant_override("h_separation", 8)
-	_quick_teleport_grid.add_theme_constant_override("v_separation", 6)
 	_quick_teleport_grid.visible = false
 	vb.add_child(_quick_teleport_grid)
 
@@ -1424,21 +1386,14 @@ func _build_quick_menu() -> void:
 
 	# Footer Prompt Bar
 	vb.add_child(HSeparator.new())
-	var footer_row := HBoxContainer.new()
-	footer_row.add_theme_constant_override("separation", 12)
+	var footer_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(footer_row)
 
-	var prompt_lbl := Label.new()
-	prompt_lbl.text = "[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga"
+	var prompt_lbl := UiThemeFactory.make_label("[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga", "caption", UiThemeFactory.COL_MUTED)
 	prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.apply_caption(prompt_lbl)
-	prompt_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	footer_row.add_child(prompt_lbl)
 
-	var bunker_id_lbl := Label.new()
-	bunker_id_lbl.text = "BUNKER-01 // VOID HUB"
-	UiThemeFactory.apply_caption(bunker_id_lbl)
-	bunker_id_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT_DIM)
+	var bunker_id_lbl := UiThemeFactory.make_label("BUNKER-01 // VOID HUB", "caption", UiThemeFactory.COL_ACCENT_DIM)
 	footer_row.add_child(bunker_id_lbl)
 
 	_refresh_quick_menu_status_badge()
@@ -1493,26 +1448,17 @@ func _build_sealed_popup() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sealed_popup.add_child(center)
 
-	var card := PanelContainer.new()
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
 	card.custom_minimum_size = Vector2(520, 0)
-	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
 	center.add_child(card)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	var vb := UiThemeFactory.make_vbox(10)
 	card.add_child(vb)
 
-	_sealed_popup_title = Label.new()
-	_sealed_popup_title.text = "ACCESSO NEGATO"
-	_sealed_popup_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_heading(_sealed_popup_title)
-	_sealed_popup_title.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	_sealed_popup_title = UiThemeFactory.make_label("ACCESSO NEGATO", "heading", UiThemeFactory.COL_DANGER)
 	vb.add_child(_sealed_popup_title)
 
-	_sealed_popup_msg = Label.new()
-	_sealed_popup_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_sealed_popup_msg)
-	_sealed_popup_msg.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_sealed_popup_msg = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
 	vb.add_child(_sealed_popup_msg)
 
 	_sealed_popup_close_btn = Button.new()
@@ -1538,30 +1484,20 @@ func _build_exit_modal() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_exit_modal.add_child(center)
 
-	var card := PanelContainer.new()
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN))
 	card.custom_minimum_size = Vector2(460, 0)
-	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(Color("#ff8844")))
 	center.add_child(card)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	var vb := UiThemeFactory.make_vbox(10)
 	card.add_child(vb)
 
-	var title := Label.new()
-	title.text = "DISCONNETTI TERMINALE // USCIRE?"
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_font_size(title, 17)
-	title.add_theme_color_override("font_color", Color("#ff8844"))
+	var title := UiThemeFactory.make_label("DISCONNETTI TERMINALE // USCIRE?", "heading", UiThemeFactory.COL_WARN)
 	vb.add_child(title)
 
-	var desc := Label.new()
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.text = "Vuoi disconnetterti dal Bunker Slug e chiudere The Slaughter~out!?"
-	desc.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	var desc := UiThemeFactory.make_label("Vuoi disconnetterti dal Bunker Slug e chiudere The Slaughter~out!?", "body", UiThemeFactory.COL_TEXT)
 	vb.add_child(desc)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	var row := UiThemeFactory.make_hbox(12)
 	vb.add_child(row)
 
 	_exit_cancel_btn = Button.new()
@@ -1601,26 +1537,19 @@ func _build_save_recovery_modal() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_save_recovery_modal.add_child(center)
 
-	var card := PanelContainer.new()
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY))
 	card.name = "SaveRecoveryCard"
 	card.custom_minimum_size = Vector2(560, 0)
-	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(Color("#39ff7a")))
 	center.add_child(card)
-	UiThemeFactory.add_corner_brackets(card, Color("#39ff7a"), 22.0, 1.3)
+	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, 22.0, 1.3)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 22)
-	margin.add_theme_constant_override("margin_bottom", 20)
+	var margin := UiThemeFactory.make_margin(24, 22, 24, 20)
 	card.add_child(margin)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
+	var vb := UiThemeFactory.make_vbox(14)
 	margin.add_child(vb)
 
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
+	var header := UiThemeFactory.make_hbox(12)
 	header.alignment = BoxContainer.ALIGNMENT_BEGIN
 	vb.add_child(header)
 
@@ -1632,69 +1561,44 @@ func _build_save_recovery_modal() -> void:
 			(ch as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
 	header.add_child(badge_pill)
 
-	var heading := Label.new()
+	var heading := UiThemeFactory.make_label("RECUPERO PROFILO ID|ME", "heading", UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY)
 	heading.name = "SaveRecoveryHeading"
-	heading.text = "RECUPERO PROFILO ID|ME"
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_heading(heading)
-	heading.add_theme_color_override("font_color", Color("#39ff7a"))
 	header.add_child(heading)
 
-	_save_recovery_body_lbl = Label.new()
+	_save_recovery_body_lbl = UiThemeFactory.make_label(
+		"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. Puoi ripristinare un backup esportato oppure creare un nuovo profilo.",
+		"body",
+		UiThemeFactory.COL_TEXT
+	)
 	_save_recovery_body_lbl.name = "SaveRecoveryBodyLabel"
-	_save_recovery_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_save_recovery_body_lbl.text = "Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
-	UiThemeFactory.apply_body(_save_recovery_body_lbl)
-	_save_recovery_body_lbl.add_theme_color_override("font_color", Color("#f4efe6"))
 	vb.add_child(_save_recovery_body_lbl)
 
-	var diag_panel := PanelContainer.new()
+	var diag_panel := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_panel_style(Color(0.56, 0.66, 0.60, 0.28), Color(0.024, 0.039, 0.031, 0.92), 1, 6, 14, 10)
+	)
 	diag_panel.name = "SaveRecoveryDiagBox"
-	var diag_sb := StyleBoxFlat.new()
-	diag_sb.bg_color = Color(0.024, 0.039, 0.031, 0.92)
-	diag_sb.border_color = Color(0.56, 0.66, 0.60, 0.28)
-	diag_sb.set_border_width_all(1)
-	diag_sb.set_corner_radius_all(6)
-	diag_sb.content_margin_left = 14
-	diag_sb.content_margin_right = 14
-	diag_sb.content_margin_top = 10
-	diag_sb.content_margin_bottom = 10
-	diag_panel.add_theme_stylebox_override("panel", diag_sb)
 	vb.add_child(diag_panel)
 
-	var diag_vb := VBoxContainer.new()
-	diag_vb.add_theme_constant_override("separation", 4)
+	var diag_vb := UiThemeFactory.make_vbox(4)
 	diag_panel.add_child(diag_vb)
 
-	_save_recovery_file_lbl = Label.new()
+	_save_recovery_file_lbl = UiThemeFactory.make_label("FILE: user://save_data.json", "caption", UiThemeFactory.COL_MUTED)
 	_save_recovery_file_lbl.name = "SaveRecoveryFileLabel"
-	_save_recovery_file_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_save_recovery_file_lbl.text = "FILE: user://save_data.json"
-	UiThemeFactory.apply_caption(_save_recovery_file_lbl)
-	_save_recovery_file_lbl.add_theme_color_override("font_color", Color("#9aa89f"))
 	diag_vb.add_child(_save_recovery_file_lbl)
 
-	_save_recovery_checksum_lbl = Label.new()
+	_save_recovery_checksum_lbl = UiThemeFactory.make_label("CHECKSUM SHA256: ERRORE DI INTEGRITÀ", "caption", UiThemeFactory.COL_DANGER.lightened(0.25))
 	_save_recovery_checksum_lbl.name = "SaveRecoveryChecksumLabel"
-	_save_recovery_checksum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
-	UiThemeFactory.apply_caption(_save_recovery_checksum_lbl)
-	_save_recovery_checksum_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
 	diag_vb.add_child(_save_recovery_checksum_lbl)
 
-	_save_recovery_feedback_lbl = Label.new()
+	_save_recovery_feedback_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER)
 	_save_recovery_feedback_lbl.name = "SaveRecoveryFeedbackLabel"
-	_save_recovery_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_save_recovery_feedback_lbl.visible = false
-	UiThemeFactory.apply_caption(_save_recovery_feedback_lbl)
-	_save_recovery_feedback_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	vb.add_child(_save_recovery_feedback_lbl)
 
-	var actions := HBoxContainer.new()
+	var actions := UiThemeFactory.make_hbox(14)
 	actions.name = "SaveRecoveryActionsRow"
-	actions.add_theme_constant_override("separation", 14)
 	vb.add_child(actions)
 
 	_save_recovery_import_btn = Button.new()
@@ -1702,16 +1606,13 @@ func _build_save_recovery_modal() -> void:
 	_save_recovery_import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_recovery_import_btn.custom_minimum_size = Vector2(0, 44)
 	_save_recovery_import_btn.text = "IMPORTA BACKUP JSON"
-	_save_recovery_import_btn.add_theme_stylebox_override(
-		"normal",
-		UiThemeFactory.make_button_style(Color("#39ff7a"), Color("#39ff7a"), 1)
+	UiThemeFactory.apply_button_states(
+		_save_recovery_import_btn,
+		UiThemeFactory.make_button_style(UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, 1),
+		UiThemeFactory.make_button_style(UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY.lightened(0.15), UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY.lightened(0.15), 1)
 	)
-	_save_recovery_import_btn.add_theme_stylebox_override(
-		"hover",
-		UiThemeFactory.make_button_style(Color("#54ff8e"), Color("#54ff8e"), 1)
-	)
-	_save_recovery_import_btn.add_theme_color_override("font_color", Color("#06100a"))
-	_save_recovery_import_btn.add_theme_color_override("font_hover_color", Color("#06100a"))
+	UiThemeFactory.set_text_color(_save_recovery_import_btn, UiThemeFactory.COL_CRT_BG)
+	UiThemeFactory.set_text_color(_save_recovery_import_btn, UiThemeFactory.COL_CRT_BG, "font_hover_color")
 	_save_recovery_import_btn.pressed.connect(_on_save_recovery_import_pressed)
 	actions.add_child(_save_recovery_import_btn)
 
@@ -1720,21 +1621,19 @@ func _build_save_recovery_modal() -> void:
 	_save_recovery_new_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_recovery_new_btn.custom_minimum_size = Vector2(0, 44)
 	_save_recovery_new_btn.text = "CREA NUOVO PROFILO"
-	_save_recovery_new_btn.add_theme_stylebox_override(
-		"normal",
-		UiThemeFactory.make_button_style(Color(0.96, 0.94, 0.90, 0.28), Color(0.09, 0.11, 0.10, 0.78), 1)
+	UiThemeFactory.style_button_colors(
+		_save_recovery_new_btn,
+		Color(0.96, 0.94, 0.90, 0.28),
+		Color(0.09, 0.11, 0.10, 0.78),
+		UiThemeFactory.COL_TEXT,
+		1
 	)
-	_save_recovery_new_btn.add_theme_color_override("font_color", Color("#f4efe6"))
 	_save_recovery_new_btn.pressed.connect(_on_save_recovery_new_profile_pressed)
 	actions.add_child(_save_recovery_new_btn)
 
-	var helper_lbl := Label.new()
+	var helper_lbl := UiThemeFactory.make_label("I backup esportati si trovano nella cartella user://backups", "caption", UiThemeFactory.COL_MUTED)
 	helper_lbl.name = "SaveRecoveryHelperLabel"
-	helper_lbl.text = "I backup esportati si trovano nella cartella user://backups"
 	helper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	helper_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(helper_lbl)
-	helper_lbl.add_theme_color_override("font_color", Color("#829188"))
 	vb.add_child(helper_lbl)
 
 func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
@@ -2211,10 +2110,10 @@ func _refresh_interact_banner() -> void:
 	_interact_title_lbl.text = _active_interactable.display_title
 	var glyph_txt: String = _get_hub_interact_glyph()
 	if _active_interactable.is_sealed:
-		_interact_sector_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+		UiThemeFactory.set_text_color(_interact_sector_lbl, UiThemeFactory.COL_DANGER)
 		_interact_prompt_lbl.text = "[SIGILLATO] %s" % _active_interactable.subtitle
 	else:
-		_interact_sector_lbl.add_theme_color_override("font_color", _active_interactable.accent_color)
+		UiThemeFactory.set_text_color(_interact_sector_lbl, _active_interactable.accent_color)
 		_interact_prompt_lbl.text = "%s Interagisci — %s" % [glyph_txt, _active_interactable.subtitle]
 
 func _get_hub_interact_glyph() -> String:
@@ -2269,7 +2168,7 @@ func _on_gamepad_reconnected(device_id: int, _player_slot: int) -> void:
 
 func _on_settings_changed() -> void:
 	_apply_graphics_preset_to_hub()
-	_ui_theme = UiThemeFactory.create_terminal_theme()
+	_ui_theme = UiThemeFactory.get_shared_theme()
 	if _hud_root and is_instance_valid(_hud_root):
 		_hud_root.theme = _ui_theme
 	if _quick_menu and is_instance_valid(_quick_menu):
@@ -2278,6 +2177,8 @@ func _on_settings_changed() -> void:
 		_sealed_popup.theme = _ui_theme
 	if _exit_modal and is_instance_valid(_exit_modal):
 		_exit_modal.theme = _ui_theme
+	if _save_recovery_modal and is_instance_valid(_save_recovery_modal):
+		_save_recovery_modal.theme = _ui_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _apply_graphics_preset_to_hub() -> void:

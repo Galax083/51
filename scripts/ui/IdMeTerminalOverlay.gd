@@ -65,7 +65,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.apply_shared_theme(self)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		var cb := Callable(self, "_on_settings_changed")
@@ -85,7 +85,7 @@ func _exit_tree() -> void:
 
 
 func _on_settings_changed() -> void:
-	theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.apply_shared_theme(self)
 	UiThemeFactory.refresh_node_high_contrast(self)
 	if visible:
 		if current_mode == Mode.ONBOARDING:
@@ -220,23 +220,17 @@ func _build_shell(card_min_size: Vector2) -> VBoxContainer:
 	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_center)
 
-	_card = PanelContainer.new()
+	_card = UiThemeFactory.make_panel("glass", UiThemeFactory.COL_ACCENT)
 	_card.name = "TerminalCard"
 	_card.custom_minimum_size = card_min_size
-	_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	_center.add_child(_card)
 	UiThemeFactory.attach_glass_blur_backdrop(_card)
 	UiThemeFactory.add_corner_brackets(_card, UiThemeFactory.COL_ACCENT)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	var margin := UiThemeFactory.make_margin(14, 12, 14, 12)
 	_card.add_child(margin)
 
-	var root_vbox := VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 10)
+	var root_vbox := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	margin.add_child(root_vbox)
 	return root_vbox
 
@@ -250,25 +244,16 @@ func _rebuild_onboarding_ui() -> void:
 	UiThemeFactory.style_outlined_label(title_lbl, 20, UiThemeFactory.COL_ACCENT, 4)
 	root_vbox.add_child(title_lbl)
 
-	var sub_lbl := Label.new()
-	sub_lbl.text = "Configura il tuo Account Slug locale (< 20s con Pad, Tastiera o Mouse)"
-	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(sub_lbl)
-	sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	var sub_lbl := UiThemeFactory.make_label("Configura il tuo Account Slug locale (< 20s con Pad, Tastiera o Mouse)", "label", UiThemeFactory.COL_MUTED)
 	root_vbox.add_child(sub_lbl)
 
 	root_vbox.add_child(_make_section_divider())
 
 	# Tag Investigatore
-	var tag_header := Label.new()
-	tag_header.text = "TAG INVESTIGATORE"
-	tag_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(tag_header)
-	tag_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	var tag_header := UiThemeFactory.make_label("TAG INVESTIGATORE", "caption", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(tag_header)
 
-	var tag_row := HBoxContainer.new()
-	tag_row.add_theme_constant_override("separation", 8)
+	var tag_row := UiThemeFactory.make_hbox(8)
 	root_vbox.add_child(tag_row)
 
 	_tag_input = LineEdit.new()
@@ -292,11 +277,7 @@ func _rebuild_onboarding_ui() -> void:
 	root_vbox.add_child(_tag_validation_lbl)
 
 	# Badge / Avatar Investigativo
-	var av_header := Label.new()
-	av_header.text = "BADGE / AVATAR INVESTIGATIVO"
-	av_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(av_header)
-	av_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	var av_header := UiThemeFactory.make_label("BADGE / AVATAR INVESTIGATIVO", "caption", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(av_header)
 
 	_onboarding_avatar_btns = _build_avatar_selector(
@@ -304,11 +285,7 @@ func _rebuild_onboarding_ui() -> void:
 	)
 
 	# Fighter Preferito in Hub
-	var f_header := Label.new()
-	f_header.text = "FIGHTER PREFERITO IN HUB"
-	f_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(f_header)
-	f_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	var f_header := UiThemeFactory.make_label("FIGHTER PREFERITO IN HUB", "caption", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(f_header)
 
 	_onboarding_fighter_btns = _build_fighter_selector(
@@ -316,10 +293,7 @@ func _rebuild_onboarding_ui() -> void:
 	)
 
 	# Anteprima Codice Univoco
-	var preview_panel := PanelContainer.new()
-	preview_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	var preview_panel := UiThemeFactory.make_panel("card", UiThemeFactory.COL_CYAN)
 	root_vbox.add_child(preview_panel)
 
 	_slug_preview_lbl = Label.new()
@@ -328,16 +302,12 @@ func _rebuild_onboarding_ui() -> void:
 	UiThemeFactory.style_outlined_label(_slug_preview_lbl, 15, UiThemeFactory.COL_CYAN, 3)
 	preview_panel.add_child(_slug_preview_lbl)
 
-	_onboarding_error_lbl = Label.new()
+	_onboarding_error_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_DANGER)
 	_onboarding_error_lbl.visible = false
-	_onboarding_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_onboarding_error_lbl)
-	_onboarding_error_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	root_vbox.add_child(_onboarding_error_lbl)
 
 	# Bottoni Azione
-	var action_row := HBoxContainer.new()
-	action_row.add_theme_constant_override("separation", 10)
+	var action_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
 	root_vbox.add_child(action_row)
 
 	if _allow_cancel:
@@ -347,24 +317,14 @@ func _rebuild_onboarding_ui() -> void:
 		cancel_btn.pressed.connect(_on_onboarding_cancel_pressed)
 		action_row.add_child(cancel_btn)
 	else:
-		_onboarding_guest_btn = Button.new()
+		_onboarding_guest_btn = UiThemeFactory.make_button("GIOCA COME OSPITE (ACCESSO RAPIDO)", "cyan")
 		_onboarding_guest_btn.name = "OnboardingGuestBtn"
-		_onboarding_guest_btn.text = "GIOCA COME OSPITE (ACCESSO RAPIDO)"
-		_onboarding_guest_btn.add_theme_stylebox_override(
-			"normal",
-			UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.14, 0.22, 0.90), 1)
-		)
 		_onboarding_guest_btn.pressed.connect(_on_onboarding_guest_pressed)
 		action_row.add_child(_onboarding_guest_btn)
 
-	_onboarding_confirm_btn = Button.new()
+	_onboarding_confirm_btn = UiThemeFactory.make_button("CREA ACCOUNT SLUG & ENTRA NEL BUNKER", "primary")
 	_onboarding_confirm_btn.name = "OnboardingConfirmBtn"
-	_onboarding_confirm_btn.text = "CREA ACCOUNT SLUG & ENTRA NEL BUNKER"
 	_onboarding_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_onboarding_confirm_btn.add_theme_stylebox_override(
-		"normal",
-		UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.32, 0.22, 0.90), 1)
-	)
 	_onboarding_confirm_btn.pressed.connect(_on_onboarding_confirm_pressed)
 	action_row.add_child(_onboarding_confirm_btn)
 
@@ -375,8 +335,7 @@ func _rebuild_dossier_ui() -> void:
 	var root_vbox: VBoxContainer = _build_shell(Vector2(880, 560))
 
 	# Header
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 12)
+	var header_row := UiThemeFactory.make_hbox(12)
 	root_vbox.add_child(header_row)
 
 	var title_lbl := Label.new()
@@ -392,8 +351,7 @@ func _rebuild_dossier_ui() -> void:
 	header_row.add_child(_close_btn)
 
 	# Tab Bar
-	var tab_bar := HBoxContainer.new()
-	tab_bar.add_theme_constant_override("separation", 8)
+	var tab_bar := UiThemeFactory.make_hbox(8)
 	root_vbox.add_child(tab_bar)
 
 	_tab_buttons.clear()
@@ -416,9 +374,8 @@ func _rebuild_dossier_ui() -> void:
 	_dossier_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root_vbox.add_child(_dossier_scroll)
 
-	_dossier_body = VBoxContainer.new()
+	_dossier_body = UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	_dossier_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dossier_body.add_theme_constant_override("separation", 10)
 	_dossier_scroll.add_child(_dossier_body)
 
 	_refresh_dossier_tabs_highlight()
@@ -469,21 +426,16 @@ func _build_tab_identity(parent: VBoxContainer) -> void:
 		reg_utc = "N/D"
 
 	# Card intestazione agente
-	var hero := PanelContainer.new()
-	hero.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	var hero := UiThemeFactory.make_panel("card", UiThemeFactory.COL_ACCENT)
 	parent.add_child(hero)
 
-	var hero_row := HBoxContainer.new()
-	hero_row.add_theme_constant_override("separation", 14)
+	var hero_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_LG)
 	hero.add_child(hero_row)
 
 	hero_row.add_child(UiThemeFactory.make_portrait_badge(hub_fid, UiThemeFactory.COL_ACCENT, Vector2(64, 64)))
 
-	var hero_info := VBoxContainer.new()
+	var hero_info := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_XS)
 	hero_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hero_info.add_theme_constant_override("separation", 4)
 	hero_row.add_child(hero_info)
 
 	var tag_lbl := Label.new()
@@ -491,20 +443,13 @@ func _build_tab_identity(parent: VBoxContainer) -> void:
 	UiThemeFactory.style_outlined_label(tag_lbl, 22, UiThemeFactory.COL_TEXT, 4)
 	hero_info.add_child(tag_lbl)
 
-	var uid_lbl := Label.new()
-	uid_lbl.text = "SLUG UID: %s" % str(GameState.slug_uid)
-	uid_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(uid_lbl)
-	uid_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	var uid_lbl := UiThemeFactory.make_label("SLUG UID: %s" % str(GameState.slug_uid), "label", UiThemeFactory.COL_CYAN)
 	hero_info.add_child(uid_lbl)
 
 	hero_row.add_child(UiThemeFactory.make_status_pill(rank_str, UiThemeFactory.COL_WARN))
 
 	# Griglia dettagli identità
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
+	var grid := UiThemeFactory.make_grid(2, UiThemeFactory.SPACE_MD, 8)
 	parent.add_child(grid)
 
 	grid.add_child(_make_stat_tile("TAG INVESTIGATORE", str(GameState.agent_tag), UiThemeFactory.COL_ACCENT))
@@ -524,10 +469,7 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 	var primary_fid: String = str(GameState.get_primary_fighter())
 	var primary_name: String = _get_fighter_display_name(primary_fid) if not primary_fid.is_empty() else "N/D"
 
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
+	var grid := UiThemeFactory.make_grid(2, 10, 8)
 	parent.add_child(grid)
 
 	grid.add_child(_make_stat_tile(
@@ -559,26 +501,16 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 	))
 
 	# Bracket Tornei
-	var bracket_panel := PanelContainer.new()
-	bracket_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_WARN, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	var bracket_panel := UiThemeFactory.make_panel("card", UiThemeFactory.COL_WARN)
 	parent.add_child(bracket_panel)
 
-	var b_vbox := VBoxContainer.new()
-	b_vbox.add_theme_constant_override("separation", 8)
+	var b_vbox := UiThemeFactory.make_vbox(8)
 	bracket_panel.add_child(b_vbox)
 
-	var b_title := Label.new()
-	b_title.text = "TORNEI VINTI PER BRACKET (TOTALE: %d)" % int(GameState.tournament_wins)
-	b_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(b_title)
-	b_title.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	var b_title := UiThemeFactory.make_label("TORNEI VINTI PER BRACKET (TOTALE: %d)" % int(GameState.tournament_wins), "label", UiThemeFactory.COL_WARN)
 	b_vbox.add_child(b_title)
 
-	var b_grid := GridContainer.new()
-	b_grid.columns = 4
-	b_grid.add_theme_constant_override("h_separation", 8)
+	var b_grid := UiThemeFactory.make_grid(4, 8, 8)
 	b_vbox.add_child(b_grid)
 
 	var wins_dict: Dictionary = GameState.tournament_wins_by_bracket
@@ -597,10 +529,7 @@ func _build_tab_archive(parent: VBoxContainer) -> void:
 	var trophies_cnt: int = GameState.trophies_unlocked.size()
 	var trophies_total: int = GameDatabase.TROPHIES.size()
 
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+	var grid := UiThemeFactory.make_grid(2, UiThemeFactory.SPACE_MD, UiThemeFactory.SPACE_MD)
 	parent.add_child(grid)
 
 	grid.add_child(_make_progress_tile(
@@ -627,25 +556,16 @@ func _build_tab_archive(parent: VBoxContainer) -> void:
 
 func _build_tab_account(parent: VBoxContainer) -> void:
 	# Modifica live identità
-	var edit_panel := PanelContainer.new()
-	edit_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	var edit_panel := UiThemeFactory.make_panel("card", UiThemeFactory.COL_ACCENT)
 	parent.add_child(edit_panel)
 
-	var edit_vbox := VBoxContainer.new()
-	edit_vbox.add_theme_constant_override("separation", 8)
+	var edit_vbox := UiThemeFactory.make_vbox(8)
 	edit_panel.add_child(edit_vbox)
 
-	var sec1 := Label.new()
-	sec1.text = "MODIFICA IDENTITÀ ATTIVA"
-	sec1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(sec1)
-	sec1.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	var sec1 := UiThemeFactory.make_label("MODIFICA IDENTITÀ ATTIVA", "label", UiThemeFactory.COL_ACCENT)
 	edit_vbox.add_child(sec1)
 
-	var tag_row := HBoxContainer.new()
-	tag_row.add_theme_constant_override("separation", 8)
+	var tag_row := UiThemeFactory.make_hbox(8)
 	edit_vbox.add_child(tag_row)
 
 	_account_tag_input = LineEdit.new()
@@ -674,25 +594,17 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	edit_vbox.add_child(_account_feedback_lbl)
 
 	# Profili Locali Multipli
-	var prof_panel := PanelContainer.new()
-	prof_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_DOSSIER, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	var prof_panel := UiThemeFactory.make_panel("card", UiThemeFactory.COL_DOSSIER)
 	parent.add_child(prof_panel)
 
-	var prof_vbox := VBoxContainer.new()
-	prof_vbox.add_theme_constant_override("separation", 6)
+	var prof_vbox := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	prof_panel.add_child(prof_vbox)
 
 	var prof_header := HBoxContainer.new()
 	prof_vbox.add_child(prof_header)
 
-	var prof_lbl := Label.new()
-	prof_lbl.text = "PROFILI LOCALI MULTIPLI"
+	var prof_lbl := UiThemeFactory.make_label("PROFILI LOCALI MULTIPLI", "label", UiThemeFactory.COL_DOSSIER)
 	prof_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prof_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(prof_lbl)
-	prof_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	prof_header.add_child(prof_lbl)
 
 	var new_prof_btn := Button.new()
@@ -711,18 +623,11 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		var p_av: Dictionary = _find_avatar_info(str(p.get("agent_avatar", p.get("avatar_id", ""))))
 		var is_cur: bool = (uid == active_uid)
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		var row := UiThemeFactory.make_hbox(8)
 		prof_vbox.add_child(row)
 
-		var info_lbl := Label.new()
-		info_lbl.text = "%s  %s  •  %s" % [str(p_av.get("glyph", "[ID]")), p_tag, uid]
+		var info_lbl := UiThemeFactory.make_label("%s  %s  •  %s" % [str(p_av.get("glyph", "[ID]")), p_tag, uid], "label", UiThemeFactory.COL_ACCENT if is_cur else UiThemeFactory.COL_TEXT)
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		UiThemeFactory.apply_label(info_lbl)
-		info_lbl.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_ACCENT if is_cur else UiThemeFactory.COL_TEXT
-		)
 		row.add_child(info_lbl)
 
 		if is_cur:
@@ -734,8 +639,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 			row.add_child(switch_btn)
 
 	# Backup & Diagnostica
-	var diag_row := HBoxContainer.new()
-	diag_row.add_theme_constant_override("separation", 10)
+	var diag_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
 	parent.add_child(diag_row)
 
 	var export_btn := Button.new()
@@ -760,10 +664,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 
 
 func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
-	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
+	var grid := UiThemeFactory.make_grid(6, UiThemeFactory.SPACE_SM, UiThemeFactory.SPACE_SM)
 	parent.add_child(grid)
 
 	var btn_map: Dictionary = {}
@@ -789,10 +690,7 @@ func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: S
 
 
 func _build_fighter_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
+	var grid := UiThemeFactory.make_grid(4, UiThemeFactory.SPACE_SM, UiThemeFactory.SPACE_SM)
 	parent.add_child(grid)
 
 	var btn_map: Dictionary = {}
@@ -823,11 +721,8 @@ func _refresh_selector_highlight(btn_map: Dictionary, selected_id: String, accen
 
 func _apply_selection_button_style(btn: Button, is_selected: bool, accent: Color) -> void:
 	if is_selected:
-		btn.add_theme_stylebox_override(
-			"normal",
-			UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.30), 2)
-		)
-		btn.add_theme_color_override("font_color", accent.lightened(0.35))
+		UiThemeFactory.style_button(btn, "custom", accent, 2, Color(accent.r, accent.g, accent.b, 0.30))
+		UiThemeFactory.set_text_color(btn, accent.lightened(0.35))
 	else:
 		btn.remove_theme_stylebox_override("normal")
 		btn.remove_theme_color_override("font_color")
@@ -842,20 +737,12 @@ func _make_section_divider() -> ColorRect:
 
 
 func _make_stat_tile(title: String, value: String, accent: Color) -> PanelContainer:
-	var panel := PanelContainer.new()
+	var panel := UiThemeFactory.make_panel("card", accent)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 3)
+	var vbox := UiThemeFactory.make_vbox(3)
 	panel.add_child(vbox)
 
-	var t_lbl := Label.new()
-	t_lbl.text = title
-	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(t_lbl)
-	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	var t_lbl := UiThemeFactory.make_label(title, "caption", UiThemeFactory.COL_MUTED)
 	vbox.add_child(t_lbl)
 
 	var v_lbl := Label.new()
@@ -867,20 +754,12 @@ func _make_stat_tile(title: String, value: String, accent: Color) -> PanelContai
 
 
 func _make_progress_tile(title: String, subtitle: String, ratio: float, accent: Color) -> PanelContainer:
-	var panel := PanelContainer.new()
+	var panel := UiThemeFactory.make_panel("card", accent)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 5)
+	var vbox := UiThemeFactory.make_vbox(5)
 	panel.add_child(vbox)
 
-	var t_lbl := Label.new()
-	t_lbl.text = title
-	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(t_lbl)
-	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	var t_lbl := UiThemeFactory.make_label(title, "caption", UiThemeFactory.COL_MUTED)
 	vbox.add_child(t_lbl)
 
 	var s_lbl := Label.new()
@@ -928,10 +807,10 @@ func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
 	if _tag_validation_lbl != null:
 		if is_ok:
 			_tag_validation_lbl.text = "TAG VALIDO — PRONTO ALLA REGISTRAZIONE"
-			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			UiThemeFactory.set_text_color(_tag_validation_lbl, UiThemeFactory.COL_ACCENT)
 		else:
 			_tag_validation_lbl.text = str(val_res.get("error", "Tag non valido"))
-			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+			UiThemeFactory.set_text_color(_tag_validation_lbl, UiThemeFactory.COL_DANGER)
 	if _slug_preview_lbl != null:
 		var preview_uid: String = str(GameState.generate_slug_uid(raw_tag, "preview"))
 		_slug_preview_lbl.text = "CODICE ACCOUNT SLUG: %s" % preview_uid
@@ -941,7 +820,7 @@ func _set_account_feedback(text: String, color: Color) -> void:
 	if _account_feedback_lbl == null:
 		return
 	_account_feedback_lbl.text = text
-	_account_feedback_lbl.add_theme_color_override("font_color", color)
+	UiThemeFactory.set_text_color(_account_feedback_lbl, color)
 	_account_feedback_lbl.visible = true
 
 
