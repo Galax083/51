@@ -302,8 +302,11 @@ func _on_scene_load_failed(scene_path: String, reason: String, details: Dictiona
 	var ctx: Dictionary = details.duplicate(true)
 	ctx["scene_path"] = scene_path
 	ctx["reason"] = reason
+	var is_hub_target: bool = (scene_path == HUB_SCENE_PATH)
 	var body_txt: String = "Non è stato possibile caricare l'area richiesta. Puoi riprovare il caricamento oppure tornare all'Hub del Bunker."
-	if reason == "busy":
+	if is_hub_target:
+		body_txt = "Non è stato possibile caricare l'Hub del Bunker. Puoi riprovare il caricamento oppure chiudere questo avviso."
+	elif reason == "busy":
 		body_txt = "Un altro trasferimento di scena è già in corso. Attendi un istante e riprova oppure torna all'Hub del Bunker."
 	_present_recovery(
 		"scene_load",
@@ -312,7 +315,7 @@ func _on_scene_load_failed(scene_path: String, reason: String, details: Dictiona
 		"Impossibile caricare la scena",
 		body_txt,
 		"RIPROVA",
-		"TORNA ALL'HUB",
+		"CHIUDI" if is_hub_target else "TORNA ALL'HUB",
 		ctx
 	)
 
@@ -355,10 +358,13 @@ func _on_secondary_pressed() -> void:
 				get_node("/root/GameState").call("confirm_new_profile_after_corruption")
 		"scene_load":
 			var target_path: String = str(_active_details.get("scene_path", ""))
+			if target_path == HUB_SCENE_PATH:
+				dismiss("close")
+				return
 			dismiss("return_to_hub")
 			var cur_scene: Node = get_tree().current_scene if get_tree() != null else null
 			var already_in_hub: bool = cur_scene != null and cur_scene.scene_file_path == HUB_SCENE_PATH
-			if target_path == HUB_SCENE_PATH and already_in_hub:
+			if already_in_hub:
 				return
 			if has_node("/root/HubSceneRouter"):
 				get_node("/root/HubSceneRouter").call("return_to_hub")
