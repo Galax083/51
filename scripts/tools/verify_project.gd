@@ -5075,6 +5075,7 @@ func _ready() -> void:
 	)
 	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> steam_deck + PS/Switch/generic OK")
 
+	# === Dual-Column TitleScreen Joypad B / ESC Remap Exit Guard Check ===
 	var ts_remap_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
 	var ts_remap_ok: bool = false
 	if ts_remap_ps != null:
@@ -5525,6 +5526,7 @@ func _ready() -> void:
 	hs_match.free()
 
 	_verify_unified_orm_pbr_rigs()
+	_verify_focus_coordinator_and_joypad_remapping()
 	await _verify_hitstop_and_anim_curves()
 
 	await get_tree().process_frame
@@ -5533,6 +5535,263 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+func _verify_focus_coordinator_and_joypad_remapping() -> void:
+	# 1. InputManager: Steam Deck classification & glyphs
+	var prev_dev: String = InputManager.current_device
+	var prev_joy_id: int = InputManager.last_joy_id
+	var prev_preset: String = GameState.input_preset
+	var prev_dz: float = GameState.stick_deadzone
+	var prev_bindings: Dictionary = GameState.custom_bindings.duplicate(true)
+
+	var sd_cls_ok: bool = (
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Valve Steam Virtual Gamepad") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Generic USB Pad") == InputManager.DEVICE_GAMEPAD
+	)
+	InputManager.set_device(InputManager.DEVICE_STEAM_DECK)
+	var sd_glyph_ok: bool = (
+		InputManager.get_glyph_set(InputManager.DEVICE_STEAM_DECK) != null
+		and InputManager.get_device_label() == "STEAM DECK"
+	)
+	_check(sd_cls_ok and sd_glyph_ok, "Focus/Input: Steam Deck classification & glyph set OK")
+
+	# 2. InputManager: joypad button + trigger serialization, apply, persist, format, PC coexistence & reset
+	InputManager.reset_bindings_to_default()
+	var key_p := InputEventKey.new()
+	key_p.physical_keycode = KEY_P
+	var joy_y := InputEventJoypadButton.new()
+	joy_y.button_index = JOY_BUTTON_Y
+	joy_y.pressed = true
+	var joy_lt := InputEventJoypadMotion.new()
+	joy_lt.axis = JOY_AXIS_TRIGGER_LEFT
+	joy_lt.axis_value = 1.0
+
+	var pc_bind_ok: bool = InputManager.remap_action("attack_light", key_p)
+	var joy_btn_ok: bool = InputManager.remap_action("attack_light", joy_y)
+	var joy_axis_ok: bool = InputManager.remap_action("special_move", joy_lt)
+	InputManager.set_device(InputManager.DEVICE_STEAM_DECK)
+	var sd_labels_ok: bool = (
+		InputManager.get_action_pc_binding_label("attack_light").contains("P")
+		and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_STEAM_DECK) == "[Y]"
+		and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_PS) == "[△]"
+		and InputManager.get_action_joypad_binding_label("special_move", InputManager.DEVICE_STEAM_DECK) == "[L2]"
+		and InputManager.get_action_joypad_binding_label("special_move", InputManager.DEVICE_XBOX) == "[LT]"
+		and InputManager.glyph("LIGHT") == "[Y]"
+	)
+	var saved_cb: Dictionary = InputManager.custom_bindings.duplicate(true)
+	InputManager.reset_bindings_to_default()
+	var reset_joy_ok: bool = (
+		InputManager.custom_bindings.is_empty()
+		and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_STEAM_DECK) != "[Y]"
+	)
+	InputManager.apply_custom_bindings(saved_cb)
+	var reapply_ok: bool = (
+		InputManager.get_action_pc_binding_label("attack_light").contains("P")
+		and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_STEAM_DECK) == "[Y]"
+		and InputManager.get_action_joypad_binding_label("special_move", InputManager.DEVICE_STEAM_DECK) == "[L2]"
+	)
+	InputManager.reset_bindings_to_default()
+	_check(
+		pc_bind_ok and joy_btn_ok and joy_axis_ok and sd_labels_ok and reset_joy_ok and reapply_ok,
+		"Focus/Input: Joypad button/trigger remap, persist, format, PC coexistence & reset OK"
+	)
+
+	# 3. TopSecretBunkerFile: first-frame focus, 7 active vs 9 CLASSIFIED FOCUS_NONE, neighbors & non-zero last_joy_id rotation
+	var bf_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
+	if bf_ps != null:
+		var bf: TopSecretBunkerFile = bf_ps.instantiate() as TopSecretBunkerFile
+		add_child(bf)
+		var vp: Viewport = get_viewport()
+		var first_owner: Control = vp.gui_get_focus_owner()
+		var bf_first_focus_ok: bool = (
+			first_owner != null
+			and is_instance_valid(first_owner)
+			and str(first_owner.name) == "SlotBtn_01_nastysean"
+		)
+		var active_focusable_cnt: int = 0
+		var classified_excluded_cnt: int = 0
+		for slot_d: Dictionary in TopSecretBunkerFile.ROSTER_SLOTS:
+			var sid: String = str(slot_d.get("id", ""))
+			var sbtn: Button = bf._slot_buttons.get(sid, null) as Button
+			if sbtn == null:
+				continue
+			if bool(slot_d.get("classified", false)):
+				if sbtn.focus_mode == Control.FOCUS_NONE and sbtn.disabled:
+					classified_excluded_cnt += 1
+			else:
+				if sbtn.focus_mode == Control.FOCUS_ALL and not sbtn.disabled:
+					active_focusable_cnt += 1
+		var slot1: Button = bf._slot_buttons.get("nastysean", null) as Button
+		var slot2: Button = bf._slot_buttons.get("sonny_sawjer", null) as Button
+		var tab0: Button = bf._tab_buttons[0] if not bf._tab_buttons.is_empty() else null
+		var bf_neighbors_ok: bool = (
+			slot1 != null and slot2 != null and tab0 != null
+			and not slot1.focus_neighbor_bottom.is_empty()
+			and not slot2.focus_neighbor_right.is_empty()
+			and not tab0.focus_neighbor_right.is_empty()
+			and not tab0.focus_neighbor_left.is_empty()
+		)
+		# Non-zero joypad ID right-stick rotation (ignores device 0 when last_joy_id == 2)
+		InputManager.last_joy_id = 2
+		var yaw_before: float = float(bf.get_preview_state().get("yaw_rad", 0.0))
+		var rx_dev0 := InputEventJoypadMotion.new()
+		rx_dev0.device = 0
+		rx_dev0.axis = JOY_AXIS_RIGHT_X
+		rx_dev0.axis_value = 0.85
+		bf._input(rx_dev0)
+		bf._process(0.25)
+		var yaw_after_dev0: float = float(bf.get_preview_state().get("yaw_rad", yaw_before))
+		var rx_ev := InputEventJoypadMotion.new()
+		rx_ev.device = 2
+		rx_ev.axis = JOY_AXIS_RIGHT_X
+		rx_ev.axis_value = 0.85
+		bf._input(rx_ev)
+		bf._process(0.25)
+		var yaw_after: float = float(bf.get_preview_state().get("yaw_rad", yaw_before))
+		var rx_zero := InputEventJoypadMotion.new()
+		rx_zero.device = 2
+		rx_zero.axis = JOY_AXIS_RIGHT_X
+		rx_zero.axis_value = 0.0
+		bf._input(rx_zero)
+		var bf_rot_ok: bool = (
+			bf._get_active_joy_id() == 2
+			and is_equal_approx(yaw_before, yaw_after_dev0)
+			and not is_equal_approx(yaw_before, yaw_after)
+		)
+		_check(
+			bf_first_focus_ok and active_focusable_cnt == 7 and classified_excluded_cnt == 9 and bf_neighbors_ok and bf_rot_ok,
+			"Focus/Input: TopSecretBunkerFile first-frame focus, 7 active/9 CLASSIFIED excluded, neighbors & non-zero joypad rotation OK"
+		)
+		remove_child(bf)
+		bf.free()
+
+	# 4. GameHud: first-frame focus & neighbors on show_pause() and show_karma_choice()
+	var hud_f := GameHud.new()
+	add_child(hud_f)
+	hud_f.show_pause()
+	var pause_owner: Control = get_viewport().gui_get_focus_owner()
+	var pause_ok: bool = (
+		pause_owner != null
+		and is_instance_valid(pause_owner)
+		and str(pause_owner.name) == "PauseToggle_auto_camera"
+		and not pause_owner.focus_neighbor_bottom.is_empty()
+		and UiFocusManager.get_scope_depth() >= 1
+	)
+	hud_f.close_overlay()
+	hud_f.show_karma_choice()
+	var karma_owner: Control = get_viewport().gui_get_focus_owner()
+	var karma_ok: bool = (
+		karma_owner != null
+		and is_instance_valid(karma_owner)
+		and str(karma_owner.name) == "KarmaChoiceBtn_0"
+		and not karma_owner.focus_neighbor_bottom.is_empty()
+		and not hud_f._overlay_close_btn.visible
+	)
+	remove_child(hud_f)
+	hud_f.free()
+	_check(pause_ok and karma_ok, "Focus/Input: GameHud show_pause() & show_karma_choice() first-frame focus & neighbors OK")
+
+	# 5. IdMeTerminalOverlay: onboarding focuses _tag_input first, non-dismissible when allow_cancel=false, dismissible on ui_cancel otherwise
+	var idme_f := IdMeTerminalOverlay.new()
+	add_child(idme_f)
+	idme_f.open_onboarding(false)
+	var onb_owner: Control = get_viewport().gui_get_focus_owner()
+	var onb_focus_ok: bool = (
+		onb_owner != null
+		and is_instance_valid(onb_owner)
+		and str(onb_owner.name) == "OnboardingTagInput"
+		and not onb_owner.focus_neighbor_right.is_empty()
+		and not onb_owner.focus_neighbor_bottom.is_empty()
+	)
+	var cancel_ev := InputEventAction.new()
+	cancel_ev.action = "ui_cancel"
+	cancel_ev.pressed = true
+	idme_f._input(cancel_ev)
+	var non_dismiss_ok: bool = idme_f.visible and idme_f.current_mode == IdMeTerminalOverlay.Mode.ONBOARDING
+	idme_f.open_onboarding(true)
+	idme_f._input(cancel_ev)
+	var dismiss_onb_ok: bool = idme_f.visible and idme_f.current_mode == IdMeTerminalOverlay.Mode.DOSSIER
+	idme_f._input(cancel_ev)
+	var dismiss_dossier_ok: bool = not idme_f.visible
+	remove_child(idme_f)
+	idme_f.free()
+	_check(
+		onb_focus_ok and non_dismiss_ok and dismiss_onb_ok and dismiss_dossier_ok,
+		"Focus/Input: IdMeTerminalOverlay tag focus, allow_cancel guard & ui_cancel dismiss OK"
+	)
+
+	# 6. TitleScreen: settings rebuild focus preservation, joypad remap, ui_cancel remap cancel & modal close focus restore
+	var ts_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	if ts_ps != null:
+		var ts: Control = ts_ps.instantiate() as Control
+		add_child(ts)
+		var btn_settings: Control = ts.find_child("BtnSettings", true, false) as Control
+		if btn_settings != null:
+			btn_settings.grab_focus()
+		ts.call("_open_settings_modal", "controls")
+		var depth_open: int = UiFocusManager.get_scope_depth()
+		var preset_chk: Control = ts.find_child("ControlsPresetCheck", true, false) as Control
+		if preset_chk != null:
+			preset_chk.grab_focus()
+		ts.call("_refresh_settings_tab", "controls")
+		var after_rebuild_owner: Control = get_viewport().gui_get_focus_owner()
+		var rebuild_focus_ok: bool = (
+			after_rebuild_owner != null
+			and is_instance_valid(after_rebuild_owner)
+			and str(after_rebuild_owner.name) == "ControlsPresetCheck"
+		)
+		# Joypad button remap in TitleScreen._input (dual-column gamepad scope)
+		ts.set("_awaiting_remap_action", "attack_light")
+		ts.set("_awaiting_remap_scope", InputManager.BINDING_SCOPE_GAMEPAD)
+		var jb_ev := InputEventJoypadButton.new()
+		jb_ev.button_index = JOY_BUTTON_Y
+		jb_ev.pressed = true
+		ts._input(jb_ev)
+		var ts_remap_owner: Control = get_viewport().gui_get_focus_owner()
+		var ts_joy_remap_ok: bool = (
+			str(ts.get("_awaiting_remap_action")).is_empty()
+			and InputManager.get_action_joypad_binding_label("attack_light", InputManager.DEVICE_STEAM_DECK) == "[Y]"
+			and ts_remap_owner != null
+			and str(ts_remap_owner.name) == "RemapBtn_gamepad_attack_light"
+		)
+		# Cancel remap with ui_cancel
+		ts.set("_awaiting_remap_action", "jump")
+		ts.set("_awaiting_remap_scope", InputManager.BINDING_SCOPE_GAMEPAD)
+		ts._input(cancel_ev)
+		var ts_cancel_remap_owner: Control = get_viewport().gui_get_focus_owner()
+		var ts_cancel_remap_ok: bool = (
+			str(ts.get("_awaiting_remap_action")).is_empty()
+			and bool(ts.get("_modal_layer").visible)
+			and ts_cancel_remap_owner != null
+			and str(ts_cancel_remap_owner.name) == "RemapBtn_gamepad_jump"
+		)
+		# Close modal with ui_cancel and restore focus to BtnSettings
+		ts._unhandled_input(cancel_ev)
+		var restored_owner: Control = get_viewport().gui_get_focus_owner()
+		var ts_close_restore_ok: bool = (
+			not bool(ts.get("_modal_layer").visible)
+			and restored_owner != null
+			and str(restored_owner.name) == "BtnSettings"
+		)
+		remove_child(ts)
+		ts.free()
+		_check(
+			depth_open >= 1 and rebuild_focus_ok and ts_joy_remap_ok and ts_cancel_remap_ok and ts_close_restore_ok,
+			"Focus/Input: TitleScreen rebuild focus preservation, joypad remap, ui_cancel cancel & focus restore OK"
+		)
+
+	# Restore InputManager & GameState cleanly
+	InputManager.reset_bindings_to_default()
+	GameState.set_setting("input_preset", prev_preset)
+	GameState.set_setting("stick_deadzone", prev_dz)
+	GameState.set_setting("custom_bindings", prev_bindings)
+	InputManager.apply_pc_preset(prev_preset)
+	if not prev_bindings.is_empty():
+		InputManager.apply_custom_bindings(prev_bindings)
+	InputManager.last_joy_id = prev_joy_id
+	InputManager.set_device(prev_dev)
+	UiFocusManager.clear_scope_stack()
 
 func _verify_hitstop_and_anim_curves() -> void:
 	# 1. TournamentMatch hitstop routing via TimeScaleManager + priority arbitration
