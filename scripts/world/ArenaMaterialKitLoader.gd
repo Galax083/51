@@ -121,6 +121,42 @@ const STRUCTURAL_NAME_SUBSTRINGS: PackedStringArray = [
 ]
 
 
+static var _texture_cache: Dictionary = {}
+static var _meta_cache: Dictionary = {}
+static var _material_cache: Dictionary = {}
+static var _mesh_name_structural_cache: Dictionary = {}
+static var _ancestor_excluded_cache: Dictionary = {}
+static var _excluded_ancestor_regex: RegEx = null
+static var _excluded_name_regex: RegEx = null
+static var _structural_name_regex: RegEx = null
+static var _fallback_decode_count: int = 0
+
+
+static func clear_cache() -> void:
+	_texture_cache.clear()
+	_meta_cache.clear()
+	_material_cache.clear()
+	_mesh_name_structural_cache.clear()
+	_ancestor_excluded_cache.clear()
+	_fallback_decode_count = 0
+
+
+static func get_cache_stats() -> Dictionary:
+	return {
+		"textures": _texture_cache.size(),
+		"metas": _meta_cache.size(),
+		"materials": _material_cache.size(),
+		"mesh_names": _mesh_name_structural_cache.size(),
+		"ancestor_names": _ancestor_excluded_cache.size(),
+		"fallback_decodes": _fallback_decode_count,
+	}
+
+
+static func _is_triplanar_allowed_for_preset() -> bool:
+	var preset_id: String = str(GameState.graphics_preset).to_lower() if RenderPipeline2026.has_class_gamestate() else "medium"
+	return preset_id == "high" or preset_id == "ultra"
+
+
 static func apply_material_kit_if_present(root: Node, arena_id: String) -> Dictionary:
 	if root == null:
 		return _make_result(false, "not_present_or_unapproved", 0)
@@ -130,36 +166,32 @@ static func apply_material_kit_if_present(root: Node, arena_id: String) -> Dicti
 		return _make_result(false, "not_present_or_unapproved", 0)
 
 	var mat_dir: String = "%s/%s/%s" % [ARENAS_BASE_DIR, clean_id, MATERIALS_SUBDIR]
-	var abs_mat_dir: String = ProjectSettings.globalize_path(mat_dir)
-	if not DirAccess.dir_exists_absolute(abs_mat_dir):
-		return _make_result(false, "not_present_or_unapproved", 0)
+	var allow_triplanar: bool = _is_triplanar_allowed_for_preset()
+	var mat_key: String = "%s|%d" % [clean_id, 1 if allow_triplanar else 0]
 
-	var files: PackedStringArray = _list_dir_files(abs_mat_dir)
-	if files.is_empty():
-		return _make_result(false, "not_present_or_unapproved", 0)
+	var kit_mat: StandardMaterial3D = _material_cache.get(mat_key, null) as StandardMaterial3D
+	if kit_mat == null:
+		var kit_entry: Dictionary = _resolve_or_cache_kit_meta(clean_id, mat_dir)
+		if not bool(kit_entry.get("valid", false)):
+			return _make_result(false, "not_present_or_unapproved", 0)
 
-	var meta_path: String = mat_dir.path_join(META_FILENAME)
-	var meta: Dictionary = _load_json_dict_silent(meta_path)
-	if meta.is_empty():
-		return _make_result(false, "not_present_or_unapproved", 0)
+		var meta: Dictionary = kit_entry.get("meta", {}) as Dictionary
+		var tex_paths: Dictionary = kit_entry.get("tex_paths", {}) as Dictionary
+		var albedo_path: String = str(tex_paths.get("albedo", ""))
+		var normal_path: String = str(tex_paths.get("normal_gl", ""))
+		var orm_path: String = str(tex_paths.get("orm", ""))
+		if albedo_path.is_empty() or normal_path.is_empty() or orm_path.is_empty():
+			return _make_result(false, "not_present_or_unapproved", 0)
 
-	if meta.has("visual_approved") and not bool(meta.get("visual_approved", false)):
-		return _make_result(false, "not_present_or_unapproved", 0)
+		var albedo_tex: Texture2D = _load_texture_silent(albedo_path)
+		var normal_tex: Texture2D = _load_texture_silent(normal_path)
+		var orm_tex: Texture2D = _load_texture_silent(orm_path)
+		if albedo_tex == null or normal_tex == null or orm_tex == null:
+			return _make_result(false, "not_present_or_unapproved", 0)
 
-	var tex_paths: Dictionary = _resolve_texture_paths(mat_dir, files, meta)
-	var albedo_path: String = str(tex_paths.get("albedo", ""))
-	var normal_path: String = str(tex_paths.get("normal_gl", ""))
-	var orm_path: String = str(tex_paths.get("orm", ""))
-	if albedo_path.is_empty() or normal_path.is_empty() or orm_path.is_empty():
-		return _make_result(false, "not_present_or_unapproved", 0)
+		kit_mat = _build_pbr_material(albedo_tex, normal_tex, orm_tex, meta, allow_triplanar)
+		_material_cache[mat_key] = kit_mat
 
-	var albedo_tex: Texture2D = _load_texture_silent(albedo_path)
-	var normal_tex: Texture2D = _load_texture_silent(normal_path)
-	var orm_tex: Texture2D = _load_texture_silent(orm_path)
-	if albedo_tex == null or normal_tex == null or orm_tex == null:
-		return _make_result(false, "not_present_or_unapproved", 0)
-
-	var kit_mat: StandardMaterial3D = _build_pbr_material(albedo_tex, normal_tex, orm_tex, meta)
 	var updated_count: int = _apply_to_structural_meshes(root, root, kit_mat)
 
 	return {
@@ -169,6 +201,46 @@ static func apply_material_kit_if_present(root: Node, arena_id: String) -> Dicti
 		"arena_id": clean_id,
 		"material_dir": mat_dir,
 	}
+
+
+static func _resolve_or_cache_kit_meta(clean_id: String, mat_dir: String) -> Dictionary:
+	if _meta_cache.has(clean_id):
+		return _meta_cache[clean_id] as Dictionary
+
+	var invalid_entry: Dictionary = {"valid": false}
+	var abs_mat_dir: String = ProjectSettings.globalize_path(mat_dir)
+	if not DirAccess.dir_exists_absolute(abs_mat_dir):
+		_meta_cache[clean_id] = invalid_entry
+		return invalid_entry
+
+	var files: PackedStringArray = _list_dir_files(abs_mat_dir)
+	if files.is_empty():
+		_meta_cache[clean_id] = invalid_entry
+		return invalid_entry
+
+	var meta_path: String = mat_dir.path_join(META_FILENAME)
+	var meta: Dictionary = _load_json_dict_silent(meta_path)
+	if meta.is_empty():
+		_meta_cache[clean_id] = invalid_entry
+		return invalid_entry
+
+	if meta.has("visual_approved") and not bool(meta.get("visual_approved", false)):
+		_meta_cache[clean_id] = invalid_entry
+		return invalid_entry
+
+	var tex_paths: Dictionary = _resolve_texture_paths(mat_dir, files, meta)
+	if str(tex_paths.get("albedo", "")).is_empty() or str(tex_paths.get("normal_gl", "")).is_empty() or str(tex_paths.get("orm", "")).is_empty():
+		_meta_cache[clean_id] = invalid_entry
+		return invalid_entry
+
+	var valid_entry: Dictionary = {
+		"valid": true,
+		"mat_dir": mat_dir,
+		"meta": meta,
+		"tex_paths": tex_paths,
+	}
+	_meta_cache[clean_id] = valid_entry
+	return valid_entry
 
 
 static func _make_result(applied: bool, reason: String, meshes_updated: int) -> Dictionary:
@@ -266,17 +338,26 @@ static func _file_exists_any(res_path: String) -> bool:
 
 
 static func _load_texture_silent(res_path: String) -> Texture2D:
+	if _texture_cache.has(res_path):
+		return _texture_cache[res_path] as Texture2D
+
 	if ResourceLoader.exists(res_path):
-		var loaded: Resource = load(res_path)
+		var loaded: Resource = ResourceLoader.load(res_path, "Texture2D", ResourceLoader.CACHE_MODE_REUSE)
 		if loaded is Texture2D:
-			return loaded as Texture2D
+			var tex: Texture2D = loaded as Texture2D
+			_texture_cache[res_path] = tex
+			return tex
+		return null
 
 	if FileAccess.file_exists(res_path):
 		var abs_path: String = ProjectSettings.globalize_path(res_path)
 		var img: Image = Image.load_from_file(abs_path)
 		if img != null and not img.is_empty():
 			img.generate_mipmaps()
-			return ImageTexture.create_from_image(img)
+			var img_tex: ImageTexture = ImageTexture.create_from_image(img)
+			_fallback_decode_count += 1
+			_texture_cache[res_path] = img_tex
+			return img_tex
 
 	return null
 
@@ -285,7 +366,8 @@ static func _build_pbr_material(
 	albedo_tex: Texture2D,
 	normal_tex: Texture2D,
 	orm_tex: Texture2D,
-	meta: Dictionary
+	meta: Dictionary,
+	allow_triplanar: bool = true
 ) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -312,7 +394,7 @@ static func _build_pbr_material(
 	mat.metallic_texture = orm_tex
 	mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 
-	if meta.has("uv1_triplanar") and bool(meta.get("uv1_triplanar", false)):
+	if allow_triplanar and meta.has("uv1_triplanar") and bool(meta.get("uv1_triplanar", false)):
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = true
 
@@ -327,13 +409,61 @@ static func _build_pbr_material(
 	return mat
 
 
+static func _ensure_regex_compiled() -> void:
+	if _excluded_ancestor_regex == null:
+		_excluded_ancestor_regex = _compile_substring_regex(EXCLUDED_ANCESTOR_SUBSTRINGS)
+	if _excluded_name_regex == null:
+		_excluded_name_regex = _compile_substring_regex(EXCLUDED_NAME_SUBSTRINGS)
+	if _structural_name_regex == null:
+		_structural_name_regex = _compile_substring_regex(STRUCTURAL_NAME_SUBSTRINGS)
+
+
+static func _compile_substring_regex(tokens: PackedStringArray) -> RegEx:
+	var escaped: PackedStringArray = PackedStringArray()
+	for tok: String in tokens:
+		var esc: String = tok
+		for ch: String in ["\\", ".", "+", "*", "?", "^", "$", "(", ")", "[", "]", "{", "}", "|"]:
+			esc = esc.replace(ch, "\\" + ch)
+		escaped.append(esc)
+	var re: RegEx = RegEx.new()
+	re.compile("|".join(escaped))
+	return re
+
+
+static func _is_structural_mesh_name(own_name: String) -> bool:
+	if _mesh_name_structural_cache.has(own_name):
+		return bool(_mesh_name_structural_cache[own_name])
+	_ensure_regex_compiled()
+	var result: bool = (
+		_excluded_name_regex.search(own_name) == null
+		and _structural_name_regex.search(own_name) != null
+	)
+	_mesh_name_structural_cache[own_name] = result
+	return result
+
+
+static func _is_excluded_ancestor_name(anc_name: String) -> bool:
+	if _ancestor_excluded_cache.has(anc_name):
+		return bool(_ancestor_excluded_cache[anc_name])
+	_ensure_regex_compiled()
+	var result: bool = _excluded_ancestor_regex.search(anc_name) != null
+	_ancestor_excluded_cache[anc_name] = result
+	return result
+
+
 static func _apply_to_structural_meshes(node: Node, root: Node, mat: StandardMaterial3D) -> int:
 	var updated: int = 0
+	var lower_name: String = str(node.name).to_lower()
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
-		if _is_structural_target(mi, root):
+		if mi.mesh != null and _is_structural_mesh_name(lower_name):
 			mi.material_override = mat
 			updated += 1
+
+	# Prune excluded ancestor subtrees top-down (never prune root itself,
+	# matching `while cur != null and cur != root`).
+	if node != root and _is_excluded_ancestor_name(lower_name):
+		return updated
 
 	var child_count: int = node.get_child_count()
 	for i: int in range(child_count):
@@ -346,24 +476,13 @@ static func _is_structural_target(mi: MeshInstance3D, root: Node) -> bool:
 		return false
 
 	var own_name: String = str(mi.name).to_lower()
-	for excluded: String in EXCLUDED_NAME_SUBSTRINGS:
-		if own_name.contains(excluded):
-			return false
-
-	var matched_structural: bool = false
-	for token: String in STRUCTURAL_NAME_SUBSTRINGS:
-		if own_name.contains(token):
-			matched_structural = true
-			break
-	if not matched_structural:
+	if not _is_structural_mesh_name(own_name):
 		return false
 
 	var cur: Node = mi.get_parent()
 	while cur != null and cur != root:
-		var anc_name: String = str(cur.name).to_lower()
-		for exc_anc: String in EXCLUDED_ANCESTOR_SUBSTRINGS:
-			if anc_name.contains(exc_anc):
-				return false
+		if _is_excluded_ancestor_name(str(cur.name).to_lower()):
+			return false
 		cur = cur.get_parent()
 
 	return true

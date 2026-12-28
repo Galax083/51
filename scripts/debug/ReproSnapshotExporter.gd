@@ -76,9 +76,10 @@ static func export_snapshot(tree: SceneTree, extra_context: Dictionary = {}) -> 
 	}
 
 static func _resolve_writable_dir() -> String:
-	var primary_abs: String = ProjectSettings.globalize_path(PRIMARY_DUMP_DIR)
-	if _ensure_dir_writable(primary_abs):
-		return primary_abs
+	if OS.has_feature("editor"):
+		var primary_abs: String = ProjectSettings.globalize_path(PRIMARY_DUMP_DIR)
+		if _ensure_dir_writable(primary_abs):
+			return primary_abs
 	var fallback_abs: String = ProjectSettings.globalize_path(FALLBACK_DUMP_DIR)
 	_ensure_dir_writable(fallback_abs)
 	return fallback_abs

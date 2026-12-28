@@ -1,7 +1,7 @@
 class_name DevOverlay
 extends CanvasLayer
 
-## Pannello Dev Op & Diagnostica [F3 / F9] — attivo anche in build release.
+## Pannello Dev Op & Diagnostica [F3 / F9] — attivo solo in build debug o con feature `alpha_debug`.
 ## Zero overhead per-frame finché chiuso; monitora eventuali frame spike via Timer a 0.5s.
 
 var _root: Control = null
@@ -53,13 +53,6 @@ func _exit_tree() -> void:
 			gs.disconnect("settings_changed", cb)
 
 func _on_settings_changed() -> void:
-	if _root != null and is_instance_valid(_root):
-		_root.theme = UiThemeFactory.create_terminal_theme()
-	if _panel != null and is_instance_valid(_panel):
-		_panel.add_theme_stylebox_override(
-			"panel",
-			UiThemeFactory.make_panel_style(Color(0.22, 0.85, 0.56, 0.55), Color(0.04, 0.06, 0.09, 0.90), 1)
-		)
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _check_frame_spike() -> void:
@@ -85,7 +78,6 @@ func _build_ui() -> void:
 	_root.name = "DevOverlayRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.theme = UiThemeFactory.create_terminal_theme()
 	add_child(_root)
 
 	_panel = PanelContainer.new()
@@ -101,10 +93,7 @@ func _build_ui() -> void:
 	_panel.offset_bottom = 0.0
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.custom_minimum_size = Vector2(420, 0)
-	_panel.add_theme_stylebox_override(
-		"panel",
-		UiThemeFactory.make_panel_style(Color(0.22, 0.85, 0.56, 0.55), Color(0.04, 0.06, 0.09, 0.90), 1)
-	)
+	_panel.theme_type_variation = &"DarkGlassPanel"
 	_root.add_child(_panel)
 
 	var scroll := ScrollContainer.new()
@@ -124,8 +113,7 @@ func _build_ui() -> void:
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hdr.text = "DEV OP & LOG [F3 / F9]"
-	UiThemeFactory.apply_label(hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	hdr.theme_type_variation = &"AccentLabel"
 	hdr_row.add_child(hdr)
 
 	var close_b := Button.new()
@@ -138,8 +126,6 @@ func _build_ui() -> void:
 	_metrics_lbl = Label.new()
 	_metrics_lbl.name = "DevMetricsText"
 	_metrics_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_metrics_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_metrics_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	col.add_child(_metrics_lbl)
 
 	var sep1 := HSeparator.new()
@@ -227,15 +213,13 @@ func _build_ui() -> void:
 	_path_lbl = Label.new()
 	_path_lbl.text = "Log: %s" % PerfLogger.get_log_file_path()
 	_path_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_path_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_path_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	_path_lbl.theme_type_variation = &"CyanLabel"
 	col.add_child(_path_lbl)
 
 	_log_lbl = Label.new()
 	_log_lbl.name = "DevLogTail"
 	_log_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_log_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_log_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	_log_lbl.theme_type_variation = &"MutedLabel"
 	col.add_child(_log_lbl)
 
 func _unhandled_input(event: InputEvent) -> void:
