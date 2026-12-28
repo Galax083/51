@@ -9,6 +9,7 @@ import json
 import math
 import os
 import posixpath
+import random
 import re
 import shutil
 import stat
@@ -27,6 +28,14 @@ PROJECT_NAME = "The Slaughter~out!?"
 REQUIRED_ENGINE_SUBSTR = "Godot 4.8"
 MANIFEST_FILENAME = "sla_bundle_manifest.json"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+# Archive resource limits to prevent zip bombs / unbounded memory allocation (CWE-409).
+MAX_BUNDLE_ENTRIES = 256
+MAX_BUNDLE_ENTRY_BYTES = 32 * 1024 * 1024  # 32 MiB per entry
+MAX_BUNDLE_TOTAL_BYTES = 128 * 1024 * 1024  # 128 MiB cumulative uncompressed per bundle
+MAX_BUNDLE_COMPRESSION_RATIO = 100
+MIN_COMPRESSION_RATIO_CHECK_BYTES = 1024 * 1024  # 1 MiB threshold for ratio enforcement
+ZIP_READ_CHUNK_BYTES = 64 * 1024  # 64 KiB streaming read chunk size
 
 ALLOWED_SOURCE_APPS = {
     "SIAG-Visual-Physics-Studio",
@@ -1501,6 +1510,67 @@ def _load_and_merge_weapons_catalog(
     return catalog_abs, serialized
 
 
+def _check_zip_compression_ratio(
+    label: str, uncompressed_bytes: int, compressed_bytes: int
+) -> None:
+    if uncompressed_bytes < MIN_COMPRESSION_RATIO_CHECK_BYTES:
+        return
+    if compressed_bytes <= 0:
+        raise BundleValidationError(
+            f"{label}: suspicious compression ratio "
+            f"({uncompressed_bytes} uncompressed bytes with {compressed_bytes} compressed bytes)"
+        )
+    ratio = uncompressed_bytes / compressed_bytes
+    if ratio > MAX_BUNDLE_COMPRESSION_RATIO:
+        raise BundleValidationError(
+            f"{label}: compression ratio {ratio:.1f}x exceeds maximum "
+            f"{MAX_BUNDLE_COMPRESSION_RATIO}x"
+        )
+
+
+def _read_zip_entry_bounded(
+    zf: zipfile.ZipFile,
+    info: zipfile.ZipInfo,
+    max_entry_bytes: int,
+    remaining_total_bytes: int,
+) -> bytes:
+    label = f"zip:{info.filename}"
+    if info.file_size > max_entry_bytes:
+        raise BundleValidationError(
+            f"{label}: uncompressed size {info.file_size} bytes exceeds "
+            f"per-entry limit of {max_entry_bytes} bytes"
+        )
+    if info.file_size > remaining_total_bytes:
+        raise BundleValidationError(
+            f"{label}: uncompressed size {info.file_size} bytes exceeds "
+            f"remaining bundle size limit ({remaining_total_bytes} bytes remaining of "
+            f"{MAX_BUNDLE_TOTAL_BYTES} bytes)"
+        )
+    _check_zip_compression_ratio(label, info.file_size, info.compress_size)
+
+    buf = bytearray()
+    bytes_read = 0
+    with zf.open(info, "r") as stream:
+        while True:
+            chunk = stream.read(ZIP_READ_CHUNK_BYTES)
+            if not chunk:
+                break
+            bytes_read += len(chunk)
+            if bytes_read > max_entry_bytes:
+                raise BundleValidationError(
+                    f"{label}: decompressed stream exceeds per-entry limit of "
+                    f"{max_entry_bytes} bytes"
+                )
+            if bytes_read > remaining_total_bytes:
+                raise BundleValidationError(
+                    f"{label}: decompressed stream exceeds cumulative bundle size limit of "
+                    f"{MAX_BUNDLE_TOTAL_BYTES} bytes"
+                )
+            _check_zip_compression_ratio(label, bytes_read, info.compress_size)
+            buf.extend(chunk)
+    return bytes(buf)
+
+
 def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
     result = ValidationResult(bundle_path=bundle_path)
 
@@ -1510,8 +1580,16 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
 
     try:
         with zipfile.ZipFile(bundle_path, "r") as zf:
-            raw_entries: dict[str, bytes] = {}
-            for info in zf.infolist():
+            infos = zf.infolist()
+            if len(infos) > MAX_BUNDLE_ENTRIES:
+                raise BundleValidationError(
+                    f"zip archive exceeds maximum entry count ({len(infos)} > {MAX_BUNDLE_ENTRIES})"
+                )
+
+            file_entries: list[tuple[str, zipfile.ZipInfo]] = []
+            seen_names: set[str] = set()
+            declared_total_bytes = 0
+            for info in infos:
                 norm_name = _validate_safe_rel_path(info.filename, f"zip:{info.filename}")
 
                 # Reject symlinks stored inside zip archives.
@@ -1523,9 +1601,44 @@ def validate_bundle(bundle_path: Path, project_root: Path) -> ValidationResult:
                     continue
 
                 _check_forbidden_extension(norm_name, f"zip:{norm_name}", allow_glb=True)
-                if norm_name in raw_entries:
+                if norm_name in seen_names:
                     raise BundleValidationError(f"zip:{norm_name}: duplicate archive entry")
-                raw_entries[norm_name] = zf.read(info)
+
+                if info.file_size > MAX_BUNDLE_ENTRY_BYTES:
+                    raise BundleValidationError(
+                        f"zip:{norm_name}: uncompressed size {info.file_size} bytes exceeds "
+                        f"per-entry limit of {MAX_BUNDLE_ENTRY_BYTES} bytes"
+                    )
+                declared_total_bytes += info.file_size
+                if declared_total_bytes > MAX_BUNDLE_TOTAL_BYTES:
+                    raise BundleValidationError(
+                        f"zip:{norm_name}: cumulative uncompressed size {declared_total_bytes} bytes "
+                        f"exceeds bundle limit of {MAX_BUNDLE_TOTAL_BYTES} bytes"
+                    )
+                _check_zip_compression_ratio(
+                    f"zip:{norm_name}", info.file_size, info.compress_size
+                )
+
+                seen_names.add(norm_name)
+                file_entries.append((norm_name, info))
+
+            if MANIFEST_FILENAME not in seen_names:
+                raise BundleValidationError(
+                    f"Missing required manifest '{MANIFEST_FILENAME}' at zip root"
+                )
+
+            raw_entries: dict[str, bytes] = {}
+            total_bytes_read = 0
+            for norm_name, info in file_entries:
+                remaining = MAX_BUNDLE_TOTAL_BYTES - total_bytes_read
+                data = _read_zip_entry_bounded(
+                    zf,
+                    info,
+                    max_entry_bytes=MAX_BUNDLE_ENTRY_BYTES,
+                    remaining_total_bytes=remaining,
+                )
+                total_bytes_read += len(data)
+                raw_entries[norm_name] = data
     except zipfile.BadZipFile as exc:
         result.errors.append(f"Invalid zip archive ({exc})")
         return result
@@ -3437,6 +3550,99 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        hostile_oversized_entry = test_dir / "hostile_oversized_entry.zip"
+        with zipfile.ZipFile(
+            hostile_oversized_entry, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+        ) as zf:
+            zf.writestr("notes.md", b"A" * (64 * 1024 * 1024))
+
+        hostile_cumulative_size = test_dir / "hostile_cumulative_size.zip"
+        # 5 entries of 28 MiB each (= 140 MiB > 128 MiB) with ~53x compression ratio (< 100x)
+        incompressible_prefix = random.Random(42).randbytes(512 * 1024)
+        chunk_28m = incompressible_prefix + (b"B" * (28 * 1024 * 1024 - len(incompressible_prefix)))
+        with zipfile.ZipFile(
+            hostile_cumulative_size, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1
+        ) as zf:
+            zf.writestr(
+                MANIFEST_FILENAME,
+                _json_bytes(
+                    {
+                        "source_app": "SIAG-Core-World-Architect",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "files": [f"part_{i}.txt" for i in range(5)],
+                    }
+                ),
+            )
+            for i in range(5):
+                zf.writestr(f"part_{i}.txt", chunk_28m)
+
+        hostile_excessive_entries = test_dir / "hostile_excessive_entries.zip"
+        with zipfile.ZipFile(
+            hostile_excessive_entries, "w", compression=zipfile.ZIP_DEFLATED
+        ) as zf:
+            zf.writestr(
+                MANIFEST_FILENAME,
+                _json_bytes(
+                    {
+                        "source_app": "SIAG-Core-World-Architect",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "files": [f"f_{i}.txt" for i in range(MAX_BUNDLE_ENTRIES)],
+                    }
+                ),
+            )
+            for i in range(MAX_BUNDLE_ENTRIES):
+                zf.writestr(f"f_{i}.txt", b"x")
+
+        hostile_compression_ratio = test_dir / "hostile_compression_ratio.zip"
+        with zipfile.ZipFile(
+            hostile_compression_ratio, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+        ) as zf:
+            zf.writestr(
+                MANIFEST_FILENAME,
+                _json_bytes(
+                    {
+                        "source_app": "SIAG-Core-World-Architect",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "files": ["bomb.txt"],
+                    }
+                ),
+            )
+            zf.writestr("bomb.txt", b"\x00" * (2 * 1024 * 1024))
+
+        hostile_spoofed_file_size = test_dir / "hostile_spoofed_file_size.zip"
+        spoof_payload = incompressible_prefix + (
+            b"C" * (MAX_BUNDLE_ENTRY_BYTES + 128 * 1024 - len(incompressible_prefix))
+        )
+        with zipfile.ZipFile(
+            hostile_spoofed_file_size, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1
+        ) as zf:
+            zf.writestr(
+                MANIFEST_FILENAME,
+                _json_bytes(
+                    {
+                        "source_app": "SIAG-Core-World-Architect",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8 Forward+",
+                        "files": ["spoofed.txt"],
+                    }
+                ),
+            )
+            zf.writestr("spoofed.txt", spoof_payload)
+        # Spoof uncompressed size to 0 in both local file header and central directory header.
+        spoof_bytes = bytearray(hostile_spoofed_file_size.read_bytes())
+        actual_len_le = struct.pack("<I", len(spoof_payload))
+        zero_le = struct.pack("<I", 0)
+        lfh_pos = spoof_bytes.find(b"spoofed.txt")
+        if lfh_pos != -1 and spoof_bytes[lfh_pos - 8 : lfh_pos - 4] == actual_len_le:
+            spoof_bytes[lfh_pos - 8 : lfh_pos - 4] = zero_le
+        cdh_pos = spoof_bytes.rfind(b"spoofed.txt")
+        if cdh_pos != -1 and spoof_bytes[cdh_pos - 22 : cdh_pos - 18] == actual_len_le:
+            spoof_bytes[cdh_pos - 22 : cdh_pos - 18] = zero_le
+        hostile_spoofed_file_size.write_bytes(bytes(spoof_bytes))
+
         hostile_cases = [
             ("hostile_glb", hostile_glb, "SIAG-3D-Asset-Forge"),
             ("hostile_nan", hostile_nan, "NaN"),
@@ -3465,6 +3671,11 @@ def run_self_test(project_root: Path) -> int:
             ("hostile_3d_fighter_visual_approved_int", hostile_3d_visual_approved_int, "boolean"),
             ("hostile_3d_fighter_approved_offline_synth", hostile_3d_approved_offline, "offline_synthesizer"),
             ("hostile_3d_fighter_approved_missing_pipeline", hostile_3d_approved_missing_pipeline, "source_pipeline"),
+            ("hostile_oversized_entry", hostile_oversized_entry, "per-entry limit"),
+            ("hostile_cumulative_size", hostile_cumulative_size, "cumulative uncompressed size"),
+            ("hostile_excessive_entries", hostile_excessive_entries, "maximum entry count"),
+            ("hostile_compression_ratio", hostile_compression_ratio, "compression ratio"),
+            ("hostile_spoofed_file_size", hostile_spoofed_file_size, "spoofed.txt"),
         ]
         for label, zpath, expected_hint in hostile_cases:
             res = validate_bundle(zpath, project_root)
@@ -3478,6 +3689,63 @@ def run_self_test(project_root: Path) -> int:
                 "UNEXPECTED PASS" if res.ok else f"WRONG ERROR ({err_text})"
             )
             checks.append((label, passed, detail))
+            if not passed:
+                all_ok = False
+
+        # Direct unit check: _read_zip_entry_bounded must reject a stream that yields
+        # more bytes than max_entry_bytes even when info.file_size is spoofed to 0.
+        class _SpoofedZipStream:
+            def __init__(self, chunk_size: int, total_chunks: int) -> None:
+                self._chunk = b"X" * chunk_size
+                self._remaining = total_chunks
+                self.reads = 0
+
+            def __enter__(self) -> "_SpoofedZipStream":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                return None
+
+            def read(self, size: int = -1) -> bytes:
+                if self._remaining <= 0:
+                    return b""
+                self._remaining -= 1
+                self.reads += 1
+                return self._chunk[:size] if size > 0 else self._chunk
+
+        class _SpoofedZipFile:
+            def __init__(self, stream: _SpoofedZipStream) -> None:
+                self._stream = stream
+
+            def open(self, info: zipfile.ZipInfo, mode: str = "r") -> _SpoofedZipStream:
+                return self._stream
+
+        spoof_info = zipfile.ZipInfo("spoofed_stream.bin")
+        spoof_info.file_size = 0
+        spoof_info.compress_size = 1024 * 1024
+        spoof_stream = _SpoofedZipStream(ZIP_READ_CHUNK_BYTES, 100)
+        try:
+            _read_zip_entry_bounded(
+                _SpoofedZipFile(spoof_stream),  # type: ignore[arg-type]
+                spoof_info,
+                max_entry_bytes=256 * 1024,
+                remaining_total_bytes=1024 * 1024,
+            )
+            checks.append(("hostile_spoofed_stream_bounded", False, "UNEXPECTED PASS"))
+            all_ok = False
+        except BundleValidationError as exc:
+            err_msg = str(exc)
+            passed = (
+                "decompressed stream exceeds per-entry limit" in err_msg.lower()
+                and spoof_stream.reads == 5  # 4 x 64 KiB = 256 KiB; 5th chunk triggers abort
+            )
+            checks.append(
+                (
+                    "hostile_spoofed_stream_bounded",
+                    passed,
+                    f"REJECTED ({err_msg}; reads={spoof_stream.reads})",
+                )
+            )
             if not passed:
                 all_ok = False
     finally:
@@ -3523,7 +3791,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run synthetic self-test suite (13 valid + 26 hostile bundles) and clean up.",
+        help="Run synthetic self-test suite (14 valid + 33 hostile checks) and clean up.",
     )
     parser.add_argument(
         "--project-root",
