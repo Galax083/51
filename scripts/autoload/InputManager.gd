@@ -617,6 +617,9 @@ func get_joypad_display_name(device_id: int) -> String:
 
 func _resolve_joy_display_name(device_id: int) -> String:
 	var raw_name: String = Input.get_joy_name(device_id).strip_edges()
+	var raw_lower: String = raw_name.to_lower()
+	if "steam deck" in raw_lower or "steamdeck" in raw_lower or "valve" in raw_lower or "neptune" in raw_lower:
+		return "STEAM DECK"
 	var kind: String = _classify_joypad(device_id)
 	match kind:
 		DEVICE_XBOX:
@@ -700,7 +703,7 @@ func set_device(dev: String) -> void:
 
 func classify_joypad_name(joy_name: String) -> String:
 	var jname := joy_name.to_lower()
-	if "steam deck" in jname or "steam virtual" in jname or "valve" in jname or "neptune" in jname:
+	if "steam deck" in jname or "steamdeck" in jname or "steam virtual" in jname or "valve" in jname or "neptune" in jname:
 		return DEVICE_STEAM_DECK
 	if "ps4" in jname or "ps5" in jname or "dualsense" in jname or "dualshock" in jname or "sony" in jname or "playstation" in jname:
 		return DEVICE_PS
