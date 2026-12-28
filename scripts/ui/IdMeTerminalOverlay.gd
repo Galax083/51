@@ -132,9 +132,11 @@ func _format_prompt(template: String) -> String:
 	return template
 
 
-func _on_input_device_changed(_dev: String) -> void:
+func _on_input_device_changed(_device_type: String) -> void:
 	if _close_btn != null and is_instance_valid(_close_btn):
 		_close_btn.text = _format_prompt(tr("UI_CLOSE_PAUSE"))
+	if visible and current_mode == Mode.DOSSIER and _active_tab == "telemetry":
+		_populate_dossier_tab()
 
 
 func _on_settings_changed() -> void:
@@ -627,7 +629,7 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 		&"WarnLabel"
 	))
 	grid.add_child(_make_stat_tile(
-		tr("IDME_STAT_JANKIE_SUB"),
+		_format_prompt("%s {SUBSTITUTION}" % tr("IDME_STAT_JANKIE_SUB")),
 		tr("IDME_STAT_JANKIE_SUB_VALUE") % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
 		&"DangerLabel"
 	))
