@@ -268,7 +268,7 @@ msgid "DB_ARENA_WAITING_ROOM_LORE"
 msgstr "Una radura boschiva solitaria (Ny: Waiting Room) illuminata da un solo faretto su palo: panchina metallica, flora selvatica, cactus e attrezzatura abbandonata."
 
 #: scripts/autoload/GameDatabase.gd
-msgid "DB_ARENA_WAITING_ROOM_NAME"
+msgid "02. WAITING ROOM"
 msgstr "02. WAITING ROOM"
 
 #: scripts/autoload/GameDatabase.gd

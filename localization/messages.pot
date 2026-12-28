@@ -263,7 +263,7 @@ msgid "DB_ARENA_WAITING_ROOM_LORE"
 msgstr ""
 
 #: scripts/autoload/GameDatabase.gd
-msgid "DB_ARENA_WAITING_ROOM_NAME"
+msgid "02. WAITING ROOM"
 msgstr ""
 
 #: scripts/autoload/GameDatabase.gd

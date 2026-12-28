@@ -560,7 +560,7 @@ const ARENAS: Array[Dictionary] = [
 	},
 	{
 		"id": "waiting_room",
-		"name": "DB_ARENA_WAITING_ROOM_NAME",
+		"name": "02. WAITING ROOM",
 
 		"subtitle": "DB_ARENA_WAITING_ROOM_SUBTITLE",
 

@@ -66,8 +66,6 @@ var _status_pill_holder: HBoxContainer = null
 var _steam_lbl: Label = null
 var _menu_buttons: Dictionary = {}
 var _loading_head_lbl: Label = null
-var _loading_cancel_btn: Button = null
-var _active_modal_kind: String = ""
 var _active_modal_tab: String = ""
 var _active_modal_args: Array = []
 

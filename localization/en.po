@@ -268,7 +268,7 @@ msgid "DB_ARENA_WAITING_ROOM_LORE"
 msgstr "A solitary wooded clearing (Ny: Waiting Room) lit by a single pole floodlight: metal bench, wild flora, cacti, and abandoned gear."
 
 #: scripts/autoload/GameDatabase.gd
-msgid "DB_ARENA_WAITING_ROOM_NAME"
+msgid "02. WAITING ROOM"
 msgstr "02. WAITING ROOM"
 
 #: scripts/autoload/GameDatabase.gd
