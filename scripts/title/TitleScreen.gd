@@ -89,6 +89,10 @@ var _loading_progress: Array = []
 
 # Stato rimappatura controlli
 var _awaiting_remap_action: String = ""
+var _awaiting_remap_scope: String = ""
+var _last_remap_info: Dictionary = {}
+var _remap_status_message: String = ""
+var _remap_status_is_swap: bool = false
 
 func _get_card_texture(card_key: String) -> Texture2D:
 	if _card_tex_cache.has(card_key):
@@ -583,37 +587,104 @@ func _build_loading_overlay() -> void:
 	)
 	vb.add_child(_loading_cancel_btn)
 
+func _remap_button_name(action_id: String, scope: String) -> String:
+	return "RemapBtn_%s_%s" % [scope, action_id]
+
+func _cancel_remap_capture() -> void:
+	var cancelled_action: String = _awaiting_remap_action
+	var cancelled_scope: String = _awaiting_remap_scope
+	_awaiting_remap_action = ""
+	_awaiting_remap_scope = ""
+	get_viewport().set_input_as_handled()
+	AudioManager.play_sfx("ui_beep")
+	_refresh_settings_tab("controls", _remap_button_name(cancelled_action, cancelled_scope))
+
+func _complete_remap_capture(captured_event: InputEvent) -> void:
+	var target_action: String = _awaiting_remap_action
+	var target_scope: String = _awaiting_remap_scope
+	_awaiting_remap_action = ""
+	_awaiting_remap_scope = ""
+	if InputManager.remap_action(target_action, captured_event, target_scope):
+		AudioManager.play_sfx("ui_select")
+		_last_remap_info = InputManager.get_last_remap_result()
+		if bool(_last_remap_info.get("swapped", false)):
+			_remap_status_is_swap = true
+			_remap_status_message = "⇄  Scambio automatico: %s e %s hanno scambiato %s e %s." % [
+				str(_last_remap_info.get("swapped_action_label", "")),
+				str(_last_remap_info.get("action_label", "")),
+				str(_last_remap_info.get("new_label", "")),
+				str(_last_remap_info.get("swapped_to_label", "")),
+			]
+		else:
+			_remap_status_is_swap = false
+			var scope_lbl: String = "Controller" if target_scope == InputManager.BINDING_SCOPE_GAMEPAD else "Tastiera / Mouse"
+			_remap_status_message = "✓  %s (%s) aggiornato a %s." % [
+				str(_last_remap_info.get("action_label", target_action)),
+				scope_lbl,
+				str(_last_remap_info.get("new_label", "")),
+			]
+	get_viewport().set_input_as_handled()
+	_refresh_settings_tab("controls", _remap_button_name(target_action, target_scope))
+
 func _input(event: InputEvent) -> void:
 	if not _awaiting_remap_action.is_empty():
+		var is_esc_key: bool = false
 		if event is InputEventKey:
-			var ke := event as InputEventKey
-			if not ke.pressed or ke.echo:
+			var ke_chk := event as InputEventKey
+			if ke_chk.pressed and not ke_chk.echo:
+				var chk_code: Key = ke_chk.physical_keycode if ke_chk.physical_keycode != 0 else ke_chk.keycode
+				if chk_code == KEY_ESCAPE:
+					is_esc_key = true
+		var is_ui_cancel: bool = event.is_action_pressed("ui_cancel")
+		var is_pad_cancel: bool = false
+		if event is InputEventJoypadButton:
+			var jb_chk := event as InputEventJoypadButton
+			if jb_chk.pressed and jb_chk.button_index == JOY_BUTTON_B:
+				is_pad_cancel = true
+		if is_esc_key or is_ui_cancel or is_pad_cancel:
+			_cancel_remap_capture()
+			return
+
+		if _awaiting_remap_scope == InputManager.BINDING_SCOPE_GAMEPAD:
+			if event is InputEventJoypadButton:
+				var jb := event as InputEventJoypadButton
+				if not jb.pressed:
+					return
+				_complete_remap_capture(jb)
 				return
-			var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
-			if code == KEY_ESCAPE:
-				var cancelled_action: String = _awaiting_remap_action
-				_awaiting_remap_action = ""
-				get_viewport().set_input_as_handled()
-				AudioManager.play_sfx("ui_beep")
-				_refresh_settings_tab("controls", "RemapBtn_" + cancelled_action)
+			elif event is InputEventJoypadMotion:
+				var jm := event as InputEventJoypadMotion
+				if absf(jm.axis_value) < InputManager.stick_deadzone:
+					return
+				_complete_remap_capture(jm)
 				return
-			var target_action := _awaiting_remap_action
-			_awaiting_remap_action = ""
-			if InputManager.remap_action(target_action, ke):
-				AudioManager.play_sfx("ui_select")
-			get_viewport().set_input_as_handled()
-			_refresh_settings_tab("controls", "RemapBtn_" + target_action)
-		elif event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if not mb.pressed:
+			elif event is InputEventKey:
+				if (event as InputEventKey).pressed:
+					get_viewport().set_input_as_handled()
 				return
-			var target_action := _awaiting_remap_action
-			_awaiting_remap_action = ""
-			if InputManager.remap_action(target_action, mb):
-				AudioManager.play_sfx("ui_select")
-			get_viewport().set_input_as_handled()
-			_refresh_settings_tab("controls", "RemapBtn_" + target_action)
-		return
+			elif event is InputEventMouseButton:
+				if (event as InputEventMouseButton).pressed:
+					get_viewport().set_input_as_handled()
+				return
+			return
+		else:
+			if event is InputEventKey:
+				var ke := event as InputEventKey
+				if not ke.pressed or ke.echo:
+					return
+				_complete_remap_capture(ke)
+				return
+			elif event is InputEventMouseButton:
+				var mb := event as InputEventMouseButton
+				if not mb.pressed:
+					return
+				_complete_remap_capture(mb)
+				return
+			elif event is InputEventJoypadButton:
+				if (event as InputEventJoypadButton).pressed:
+					get_viewport().set_input_as_handled()
+				return
+			return
 	if _loading_layer != null and _loading_layer.visible:
 		if _loading_focus_scope.handle_input(event):
 			return
@@ -690,6 +761,10 @@ func _clear_modal_body() -> void:
 	_preview_rig = null
 	_preview_mount = null
 	_awaiting_remap_action = ""
+	_awaiting_remap_scope = ""
+	_last_remap_info.clear()
+	_remap_status_message = ""
+	_remap_status_is_swap = false
 	_active_modal_kind = ""
 	_modal_tab_buttons.clear()
 	_modal_tab_content = null
@@ -1078,28 +1153,75 @@ func _build_settings_audio_tab() -> void:
 
 func _build_settings_controls_tab() -> void:
 	var tab_root: VBoxContainer = _tab_content_root()
+
+	# 1. Fascia controlli compatta superiore (Preset PC, Deadzone, Vibrazione)
+	var strip_panel := PanelContainer.new()
+	var strip_sb := UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.14), Color(0.055, 0.078, 0.105, 0.88), 1)
+	strip_sb.content_margin_top = 8
+	strip_sb.content_margin_bottom = 8
+	strip_sb.content_margin_left = 12
+	strip_sb.content_margin_right = 12
+	strip_panel.add_theme_stylebox_override("panel", strip_sb)
+	tab_root.add_child(strip_panel)
+
+	var strip_vb := VBoxContainer.new()
+	strip_vb.add_theme_constant_override("separation", 6)
+	strip_panel.add_child(strip_vb)
+
+	var toggles_row := HBoxContainer.new()
+	toggles_row.add_theme_constant_override("separation", 18)
+	strip_vb.add_child(toggles_row)
+
 	var preset_chk := CheckButton.new()
 	preset_chk.name = "ControlsPresetCheck"
+	preset_chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preset_chk.text = "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
 	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
 	preset_chk.toggled.connect(func(pressed: bool):
 		var preset_id := "keyboard_only" if pressed else "pc_primary"
 		GameState.set_setting("input_preset", preset_id)
+		_last_remap_info.clear()
+		_remap_status_is_swap = false
+		_remap_status_message = "✓  Preset PC aggiornato (%s). I comandi Controller personalizzati sono stati preservati." % ("Solo Tastiera" if pressed else "Tastiera + Mouse")
 		AudioManager.play_sfx("ui_beep")
 		_refresh_settings_tab("controls", "ControlsPresetCheck")
 	)
-	tab_root.add_child(preset_chk)
+	toggles_row.add_child(preset_chk)
 
-	var dz_row := _add_settings_row("Deadzone Stick Analogico")
+	var vib_chk := CheckButton.new()
+	vib_chk.name = "ControlsVibrationCheck"
+	vib_chk.text = "Vibrazione Controller (Gamepad Rumble)"
+	vib_chk.button_pressed = GameState.vibration_enabled
+	vib_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("vibration_enabled", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	toggles_row.add_child(vib_chk)
+
+	var dz_row := HBoxContainer.new()
+	dz_row.add_theme_constant_override("separation", 12)
+	strip_vb.add_child(dz_row)
+
+	var dz_title := Label.new()
+	dz_title.text = "Deadzone Stick Analogico"
+	dz_title.custom_minimum_size = Vector2(220, 0)
+	dz_title.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	UiThemeFactory.apply_label(dz_title)
+	dz_row.add_child(dz_title)
+
 	var dz_sl := HSlider.new()
+	dz_sl.name = "ControlsDeadzoneSlider"
 	dz_sl.min_value = 0.10
 	dz_sl.max_value = 0.50
 	dz_sl.step = 0.05
 	dz_sl.value = GameState.stick_deadzone
-	dz_sl.custom_minimum_size = Vector2(260, 24)
+	dz_sl.custom_minimum_size = Vector2(260, 22)
 	var dz_lbl := Label.new()
+	dz_lbl.name = "ControlsDeadzoneValueLabel"
 	dz_lbl.text = "%d%%" % int(roundf(GameState.stick_deadzone * 100.0))
-	dz_lbl.custom_minimum_size = Vector2(60, 0)
+	dz_lbl.custom_minimum_size = Vector2(56, 0)
+	dz_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	UiThemeFactory.apply_label(dz_lbl)
 	dz_sl.value_changed.connect(func(v: float):
 		dz_lbl.text = "%d%%" % int(roundf(v * 100.0))
 		GameState.set_setting("stick_deadzone", v)
@@ -1107,55 +1229,239 @@ func _build_settings_controls_tab() -> void:
 	dz_row.add_child(dz_sl)
 	dz_row.add_child(dz_lbl)
 
-	var vib_chk := CheckButton.new()
-	vib_chk.text = "Vibrazione Controller (Gamepad Rumble)"
-	vib_chk.button_pressed = GameState.vibration_enabled
-	vib_chk.toggled.connect(func(pressed: bool):
-		GameState.set_setting("vibration_enabled", pressed)
-		AudioManager.play_sfx("ui_beep")
-	)
-	tab_root.add_child(vib_chk)
-
-	var sep := ColorRect.new()
-	sep.color = Color(1.0, 1.0, 1.0, 0.14)
-	sep.custom_minimum_size = Vector2(0, 1)
-	tab_root.add_child(sep)
-
+	# 2. Banner istruzioni (ciano) + conferma scambio conflitti (verde fosforo)
 	var hint := Label.new()
-	hint.text = "RIMAPPATURA TASTI PC — Clicca un bottone e premi il nuovo tasto o click mouse (ESC annulla)."
+	hint.name = "ControlsRemapHintLabel"
+	if not _awaiting_remap_action.is_empty():
+		var awaiting_scope_lbl := "Controller" if _awaiting_remap_scope == InputManager.BINDING_SCOPE_GAMEPAD else "Tastiera / Mouse"
+		var awaiting_action_lbl := _awaiting_remap_action
+		for e_it in InputManager.REMAPPABLE_ACTIONS:
+			if str(e_it.get("action", "")) == _awaiting_remap_action:
+				awaiting_action_lbl = str(e_it.get("label", _awaiting_remap_action))
+				break
+		hint.text = "ⓘ  In ascolto per %s (%s) — premi il nuovo input (ESC o Cerchio/B annulla)." % [awaiting_action_lbl, awaiting_scope_lbl]
+	else:
+		hint.text = "ⓘ  Seleziona una cella PC o Controller e premi il nuovo input (ESC o Cerchio/B annulla)."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	UiThemeFactory.apply_label(hint)
 	tab_root.add_child(hint)
 
-	for entry in InputManager.REMAPPABLE_ACTIONS:
-		var action_id := str(entry["action"])
-		var row := _add_settings_row(str(entry["label"]))
-		var rbtn := Button.new()
-		rbtn.name = "RemapBtn_" + action_id
-		rbtn.custom_minimum_size = Vector2(240, 32)
-		if _awaiting_remap_action == action_id:
-			rbtn.text = "Premi un tasto o bottone..."
-			rbtn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.08, 0.24, 0.34, 0.85), 1))
-		else:
-			rbtn.text = InputManager.get_action_binding_label(action_id)
-		rbtn.pressed.connect(func():
-			_awaiting_remap_action = action_id
-			AudioManager.play_sfx("ui_beep")
-			_refresh_settings_tab("controls", "RemapBtn_" + action_id)
-		)
-		row.add_child(rbtn)
+	if not _remap_status_message.is_empty():
+		var status_panel := PanelContainer.new()
+		status_panel.name = "ControlsRemapStatusBanner"
+		var border_col: Color = UiThemeFactory.COL_ACCENT if _remap_status_is_swap else UiThemeFactory.COL_CYAN
+		var bg_col: Color = Color(0.04, 0.16, 0.08, 0.90) if _remap_status_is_swap else Color(0.04, 0.14, 0.20, 0.88)
+		var status_sb := UiThemeFactory.make_panel_style(border_col, bg_col, 1)
+		status_sb.content_margin_top = 6
+		status_sb.content_margin_bottom = 6
+		status_sb.content_margin_left = 12
+		status_sb.content_margin_right = 12
+		status_panel.add_theme_stylebox_override("panel", status_sb)
+		tab_root.add_child(status_panel)
 
-	var reset_btn := Button.new()
-	reset_btn.name = "ResetPredefinitiBtn"
-	reset_btn.text = "Ripristina Predefiniti"
-	reset_btn.custom_minimum_size = Vector2(240, 36)
-	reset_btn.pressed.connect(func():
+		var status_lbl := Label.new()
+		status_lbl.name = "ControlsRemapStatusLabel"
+		status_lbl.text = _remap_status_message
+		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status_lbl.add_theme_color_override("font_color", border_col)
+		UiThemeFactory.apply_label(status_lbl)
+		status_panel.add_child(status_lbl)
+
+	# 3. Tabella rimappatura a doppia colonna (Azione | Tastiera / Mouse | Controller)
+	var header_panel := PanelContainer.new()
+	header_panel.name = "ControlsTableHeader"
+	var header_sb := UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.14), Color(0.04, 0.06, 0.085, 0.94), 1)
+	header_sb.content_margin_top = 6
+	header_sb.content_margin_bottom = 6
+	header_sb.content_margin_left = 12
+	header_sb.content_margin_right = 12
+	header_panel.add_theme_stylebox_override("panel", header_sb)
+	tab_root.add_child(header_panel)
+
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 12)
+	header_panel.add_child(header_row)
+
+	var h_action := Label.new()
+	h_action.text = "AZIONE"
+	h_action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_action.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	UiThemeFactory.apply_caption(h_action)
+	header_row.add_child(h_action)
+
+	var h_pc := Label.new()
+	h_pc.text = "TASTIERA / MOUSE"
+	h_pc.custom_minimum_size = Vector2(200, 0)
+	h_pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h_pc.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	UiThemeFactory.apply_caption(h_pc)
+	header_row.add_child(h_pc)
+
+	var h_gp := Label.new()
+	h_gp.text = "CONTROLLER"
+	h_gp.custom_minimum_size = Vector2(200, 0)
+	h_gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h_gp.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	UiThemeFactory.apply_caption(h_gp)
+	header_row.add_child(h_gp)
+
+	var table_scroll := ScrollContainer.new()
+	table_scroll.name = "ControlsRemapScroll"
+	table_scroll.custom_minimum_size = Vector2(0, 215 if not _remap_status_message.is_empty() else 252)
+	table_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	table_scroll.follow_focus = true
+	tab_root.add_child(table_scroll)
+
+	var table_vb := VBoxContainer.new()
+	table_vb.name = "ControlsRemapTable"
+	table_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table_vb.add_theme_constant_override("separation", 3)
+	table_scroll.add_child(table_vb)
+
+	var updated_action: String = str(_last_remap_info.get("action", ""))
+	var updated_scope: String = str(_last_remap_info.get("scope", ""))
+	var swapped_action: String = str(_last_remap_info.get("swapped_action", "")) if bool(_last_remap_info.get("swapped", false)) else ""
+
+	for i in range(InputManager.REMAPPABLE_ACTIONS.size()):
+		var entry: Dictionary = InputManager.REMAPPABLE_ACTIONS[i]
+		var action_id := str(entry["action"])
+		var is_updated_row: bool = (action_id == updated_action)
+		var row_bg: Color = Color(0.06, 0.088, 0.118, 0.72) if (i % 2 == 1) else Color(0.042, 0.062, 0.086, 0.52)
+		var row_border: Color = UiThemeFactory.COL_CYAN if is_updated_row else Color(1.0, 1.0, 1.0, 0.08)
+
+		var row_panel := PanelContainer.new()
+		row_panel.name = "RemapRow_" + action_id
+		row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row_sb := UiThemeFactory.make_panel_style(row_border, row_bg, 1)
+		row_sb.content_margin_top = 4
+		row_sb.content_margin_bottom = 4
+		row_sb.content_margin_left = 12
+		row_sb.content_margin_right = 12
+		row_panel.add_theme_stylebox_override("panel", row_sb)
+		table_vb.add_child(row_panel)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row_panel.add_child(row)
+
+		var label_box := HBoxContainer.new()
+		label_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label_box.add_theme_constant_override("separation", 8)
+		row.add_child(label_box)
+
+		var act_lbl := Label.new()
+		act_lbl.text = str(entry["label"])
+		act_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		UiThemeFactory.apply_body(act_lbl)
+		label_box.add_child(act_lbl)
+
+		if is_updated_row:
+			var badge := Label.new()
+			badge.text = "AGGIORNATO"
+			badge.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+			UiThemeFactory.apply_caption(badge)
+			label_box.add_child(badge)
+		elif not swapped_action.is_empty() and action_id == swapped_action:
+			var swap_badge := Label.new()
+			swap_badge.text = "SCAMBIATO"
+			swap_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			UiThemeFactory.apply_caption(swap_badge)
+			label_box.add_child(swap_badge)
+
+		for scope in [InputManager.BINDING_SCOPE_PC, InputManager.BINDING_SCOPE_GAMEPAD]:
+			var rbtn := Button.new()
+			rbtn.name = _remap_button_name(action_id, scope)
+			rbtn.custom_minimum_size = Vector2(200, 30)
+			var is_listening: bool = (_awaiting_remap_action == action_id and _awaiting_remap_scope == scope)
+			var is_updated_cell: bool = (action_id == updated_action and scope == updated_scope)
+			var is_swapped_cell: bool = (not swapped_action.is_empty() and action_id == swapped_action and scope == updated_scope)
+			if is_listening:
+				rbtn.text = "[ ... ]"
+				rbtn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.24, 0.14, 0.92), 2))
+				rbtn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.24, 0.14, 0.96), 2, 8))
+				rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			elif is_updated_cell:
+				rbtn.text = InputManager.get_action_binding_label(action_id, scope)
+				rbtn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.90), 2))
+				rbtn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), 2, 8))
+				rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+			elif is_swapped_cell:
+				rbtn.text = InputManager.get_action_binding_label(action_id, scope)
+				rbtn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.20, 0.12, 0.88), 1))
+				rbtn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8))
+				rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			else:
+				rbtn.text = InputManager.get_action_binding_label(action_id, scope)
+				rbtn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.18), Color(0.032, 0.048, 0.068, 0.94), 1))
+				rbtn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8))
+				rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+			rbtn.pressed.connect(func():
+				_awaiting_remap_action = action_id
+				_awaiting_remap_scope = scope
+				AudioManager.play_sfx("ui_beep")
+				_refresh_settings_tab("controls", _remap_button_name(action_id, scope))
+			)
+			row.add_child(rbtn)
+
+	# 4. Barra azioni footer con reset separati per PC, Controller e Tutto
+	var footer_row := HBoxContainer.new()
+	footer_row.name = "ControlsFooterBar"
+	footer_row.add_theme_constant_override("separation", 10)
+	tab_root.add_child(footer_row)
+
+	var footer_tag := Label.new()
+	footer_tag.text = "THE SLAUGHTER~OUT!? // SYSTEM CONFIG"
+	footer_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer_tag.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	UiThemeFactory.apply_caption(footer_tag)
+	footer_row.add_child(footer_tag)
+
+	var reset_pc_btn := Button.new()
+	reset_pc_btn.name = "ResetPcBindingsBtn"
+	reset_pc_btn.text = "Ripristina PC"
+	reset_pc_btn.custom_minimum_size = Vector2(150, 36)
+	reset_pc_btn.pressed.connect(func():
+		InputManager.reset_pc_bindings_to_default()
+		_last_remap_info.clear()
+		_remap_status_is_swap = false
+		_remap_status_message = "✓  Comandi Tastiera / Mouse ripristinati al preset attivo."
+		AudioManager.play_sfx("ui_select")
+		_refresh_settings_tab("controls", "ResetPcBindingsBtn")
+	)
+	footer_row.add_child(reset_pc_btn)
+
+	var reset_gp_btn := Button.new()
+	reset_gp_btn.name = "ResetGamepadBindingsBtn"
+	reset_gp_btn.text = "Ripristina Controller"
+	reset_gp_btn.custom_minimum_size = Vector2(185, 36)
+	reset_gp_btn.pressed.connect(func():
+		InputManager.reset_gamepad_bindings_to_default()
+		_last_remap_info.clear()
+		_remap_status_is_swap = false
+		_remap_status_message = "✓  Comandi Controller ripristinati ai predefiniti."
+		AudioManager.play_sfx("ui_select")
+		_refresh_settings_tab("controls", "ResetGamepadBindingsBtn")
+	)
+	footer_row.add_child(reset_gp_btn)
+
+	var reset_all_btn := Button.new()
+	reset_all_btn.name = "ResetPredefinitiBtn"
+	reset_all_btn.text = "Ripristina Tutto"
+	reset_all_btn.custom_minimum_size = Vector2(165, 36)
+	reset_all_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.22, 0.12, 0.90), 2))
+	reset_all_btn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	reset_all_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.08, 0.28, 0.16, 0.96), 2, 8))
+	reset_all_btn.pressed.connect(func():
 		InputManager.reset_bindings_to_default()
+		_last_remap_info.clear()
+		_remap_status_is_swap = false
+		_remap_status_message = "✓  Tutti i comandi (PC e Controller) e la deadzone sono stati ripristinati."
 		AudioManager.play_sfx("ui_select")
 		_refresh_settings_tab("controls", "ResetPredefinitiBtn")
 	)
-	tab_root.add_child(reset_btn)
+	footer_row.add_child(reset_all_btn)
 
 func _build_settings_accessibility_tab() -> void:
 	var tab_root: VBoxContainer = _tab_content_root()
