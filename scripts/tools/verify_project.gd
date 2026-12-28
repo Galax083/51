@@ -2459,13 +2459,14 @@ func _ready() -> void:
 		"Alpha 0.6.9: docs/version_state.json valido (current_version='%s')" % a069_vs_ver
 	)
 
-	# === ALPHA 0.7 — STEP 7A: ARENA MATERIAL KIT LOADER FALLBACK ===
+	# === ALPHA 0.7 — STEP 7A: ARENA MATERIAL KIT LOADER FALLBACK, CACHE & TRIPLANAR GATE ===
 	var a07a_loader_path: String = "res://scripts/world/ArenaMaterialKitLoader.gd"
 	var a07a_script: Script = load(a07a_loader_path) as Script
 	_check(
 		a07a_script != null,
 		"Alpha 0.7 Step 7A: ArenaMaterialKitLoader.gd caricato correttamente"
 	)
+	ArenaMaterialKitLoader.clear_cache()
 	var a07a_dummy_root: Node3D = Node3D.new()
 	a07a_dummy_root.name = "A07AMaterialKitFallbackTest"
 	for a07a_id: String in ["slug_bunker_hub", "parcheggio_slug", "sala_attesa"]:
@@ -2478,6 +2479,205 @@ func _ready() -> void:
 			"Alpha 0.7 Step 7A: fallback pulito Material Kit su '%s' (applied=%s reason='%s' meshes=%d)" % [a07a_id, str(a07a_applied), a07a_reason, a07a_count]
 		)
 	a07a_dummy_root.free()
+
+	# Regression + benchmark fixture (240+ meshes) for caching, triplanar gating, and mesh selection parity
+	var a07a_fixture_id: String = "_verify_kit_fixture"
+	var a07a_arenas_abs: String = ProjectSettings.globalize_path(ArenaMaterialKitLoader.ARENAS_BASE_DIR)
+	var a07a_arenas_existed: bool = DirAccess.dir_exists_absolute(a07a_arenas_abs)
+	var a07a_fixture_dir: String = "%s/%s" % [ArenaMaterialKitLoader.ARENAS_BASE_DIR, a07a_fixture_id]
+	var a07a_fixture_mat_dir: String = "%s/%s" % [a07a_fixture_dir, ArenaMaterialKitLoader.MATERIALS_SUBDIR]
+	var a07a_fixture_mat_abs: String = ProjectSettings.globalize_path(a07a_fixture_mat_dir)
+	DirAccess.make_dir_recursive_absolute(a07a_fixture_mat_abs)
+
+	var a07a_meta_file: FileAccess = FileAccess.open(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.META_FILENAME), FileAccess.WRITE)
+	if a07a_meta_file != null:
+		a07a_meta_file.store_string(JSON.stringify({
+			"visual_approved": true,
+			"uv1_triplanar": true,
+			"uv1_scale": [0.5, 0.5, 0.5],
+			"normal_scale": 1.15,
+		}))
+		a07a_meta_file.close()
+
+	var a07a_tex_img: Image = Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	a07a_tex_img.fill(Color(0.5, 0.5, 1.0, 1.0))
+	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_ALBEDO_FILE))
+	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_NORMAL_FILE))
+	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_ORM_FILE))
+
+	# Root intentionally named with an excluded ancestor substring to verify root is never pruned
+	var a07a_fix_root: Node3D = Node3D.new()
+	a07a_fix_root.name = "DressingProps"
+	var a07a_shared_mesh: BoxMesh = BoxMesh.new()
+	var a07a_all_meshes: Array[MeshInstance3D] = []
+	var a07a_expected_selected: Dictionary = {}
+
+	# 120 structural meshes (should be updated)
+	for i: int in range(60):
+		var mi_fl: MeshInstance3D = MeshInstance3D.new()
+		mi_fl.name = "Floor_Panel_%d" % i
+		mi_fl.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_fl)
+		a07a_all_meshes.append(mi_fl)
+		a07a_expected_selected[mi_fl] = true
+	for i: int in range(40):
+		var mi_wl: MeshInstance3D = MeshInstance3D.new()
+		mi_wl.name = "Wall_Section_%d" % i
+		mi_wl.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_wl)
+		a07a_all_meshes.append(mi_wl)
+		a07a_expected_selected[mi_wl] = true
+	for i: int in range(20):
+		var mi_pl: MeshInstance3D = MeshInstance3D.new()
+		mi_pl.name = "Pillar_Col_%d" % i
+		mi_pl.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_pl)
+		a07a_all_meshes.append(mi_pl)
+		a07a_expected_selected[mi_pl] = true
+
+	# 40 excluded-name meshes containing structural tokens (must NOT be updated)
+	for i: int in range(20):
+		var mi_ex1: MeshInstance3D = MeshInstance3D.new()
+		mi_ex1.name = "Floor_Monitor_%d" % i
+		mi_ex1.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_ex1)
+		a07a_all_meshes.append(mi_ex1)
+	for i: int in range(20):
+		var mi_ex2: MeshInstance3D = MeshInstance3D.new()
+		mi_ex2.name = "Wall_Door_%d" % i
+		mi_ex2.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_ex2)
+		a07a_all_meshes.append(mi_ex2)
+
+	# 20 non-structural meshes + 1 null-mesh structural node (must NOT be updated)
+	for i: int in range(20):
+		var mi_ns: MeshInstance3D = MeshInstance3D.new()
+		mi_ns.name = "GenericMesh_%d" % i
+		mi_ns.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_ns)
+		a07a_all_meshes.append(mi_ns)
+	var mi_null_mesh: MeshInstance3D = MeshInstance3D.new()
+	mi_null_mesh.name = "Floor_NoMesh"
+	a07a_fix_root.add_child(mi_null_mesh)
+	a07a_all_meshes.append(mi_null_mesh)
+
+	# 60 structural-named meshes nested under excluded ancestor subtrees (must be pruned)
+	var a07a_exc_groups: Array[String] = ["DressingProps_Sub", "Interactables_Hub", "OwlCageModule_Ring"]
+	for grp_name: String in a07a_exc_groups:
+		var grp: Node3D = Node3D.new()
+		grp.name = grp_name
+		a07a_fix_root.add_child(grp)
+		var nested: Node3D = Node3D.new()
+		nested.name = "NestedGroup"
+		grp.add_child(nested)
+		for i: int in range(20):
+			var mi_pruned: MeshInstance3D = MeshInstance3D.new()
+			mi_pruned.name = "Floor_Pruned_%s_%d" % [grp_name, i]
+			mi_pruned.mesh = a07a_shared_mesh
+			nested.add_child(mi_pruned)
+			a07a_all_meshes.append(mi_pruned)
+
+	var a07a_prev_preset: String = GameState.graphics_preset
+	ArenaMaterialKitLoader.clear_cache()
+
+	# Cold call on "medium" preset (triplanar OFF, 3 fallback PNG decodes)
+	GameState.graphics_preset = "medium"
+	var a07a_t0: int = Time.get_ticks_usec()
+	var a07a_cold_res: Dictionary = ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_cold_usec: int = Time.get_ticks_usec() - a07a_t0
+	var a07a_cold_decodes: int = int(ArenaMaterialKitLoader.get_cache_stats().get("fallback_decodes", -1))
+	var a07a_mat_med: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+
+	# Verify exact 1:1 mesh selection parity across all 241 meshes
+	var a07a_selection_ok: bool = (
+		bool(a07a_cold_res.get("applied", false))
+		and int(a07a_cold_res.get("meshes_updated", -1)) == a07a_expected_selected.size()
+	)
+	for mi_chk: MeshInstance3D in a07a_all_meshes:
+		var should_have: bool = a07a_expected_selected.has(mi_chk)
+		var has_override: bool = (mi_chk.material_override != null)
+		var brute_ok: bool = ArenaMaterialKitLoader._is_structural_target(mi_chk, a07a_fix_root)
+		if has_override != should_have or brute_ok != should_have:
+			a07a_selection_ok = false
+			break
+		mi_chk.material_override = null
+
+	# Warm call on "medium" preset (0 repeat disk decodes, cached StandardMaterial3D reused)
+	var a07a_t1: int = Time.get_ticks_usec()
+	var a07a_warm_res: Dictionary = ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_warm_usec: int = Time.get_ticks_usec() - a07a_t1
+	var a07a_warm_decodes: int = int(ArenaMaterialKitLoader.get_cache_stats().get("fallback_decodes", -1))
+	var a07a_mat_warm: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+	var a07a_cache_ok: bool = (
+		a07a_cold_decodes == 3
+		and a07a_warm_decodes == a07a_cold_decodes
+		and a07a_mat_med != null
+		and a07a_mat_warm == a07a_mat_med
+		and int(a07a_warm_res.get("meshes_updated", -1)) == a07a_expected_selected.size()
+		and a07a_warm_usec < a07a_cold_usec
+	)
+
+	# Verify uv1_triplanar preset gating across low / medium / high / ultra + texture reuse
+	GameState.graphics_preset = "low"
+	ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_mat_low: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+
+	GameState.graphics_preset = "high"
+	ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_mat_high: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+
+	GameState.graphics_preset = "ultra"
+	ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_mat_ultra: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+	var a07a_preset_decodes: int = int(ArenaMaterialKitLoader.get_cache_stats().get("fallback_decodes", -1))
+
+	var a07a_triplanar_ok: bool = (
+		a07a_mat_med != null
+		and not a07a_mat_med.uv1_triplanar
+		and not a07a_mat_med.uv1_world_triplanar
+		and a07a_mat_low == a07a_mat_med
+		and a07a_mat_high != null
+		and a07a_mat_high != a07a_mat_med
+		and a07a_mat_high.uv1_triplanar
+		and a07a_mat_high.uv1_world_triplanar
+		and a07a_mat_ultra == a07a_mat_high
+		and a07a_mat_high.albedo_texture == a07a_mat_med.albedo_texture
+		and a07a_preset_decodes == a07a_cold_decodes
+	)
+
+	# Verify imported .ctex texture reuse path (0 fallback decodes) + clear_cache()
+	var a07a_imp_tex1: Texture2D = ArenaMaterialKitLoader._load_texture_silent("res://icon.png")
+	var a07a_imp_tex2: Texture2D = ArenaMaterialKitLoader._load_texture_silent("res://icon.png")
+	var a07a_imp_decodes: int = int(ArenaMaterialKitLoader.get_cache_stats().get("fallback_decodes", -1))
+	var a07a_ctex_ok: bool = (a07a_imp_tex1 != null and a07a_imp_tex1 == a07a_imp_tex2 and a07a_imp_decodes == a07a_cold_decodes)
+
+	ArenaMaterialKitLoader.clear_cache()
+	var a07a_cleared_stats: Dictionary = ArenaMaterialKitLoader.get_cache_stats()
+	var a07a_clear_ok: bool = (
+		int(a07a_cleared_stats.get("textures", -1)) == 0
+		and int(a07a_cleared_stats.get("metas", -1)) == 0
+		and int(a07a_cleared_stats.get("materials", -1)) == 0
+		and int(a07a_cleared_stats.get("fallback_decodes", -1)) == 0
+	)
+
+	GameState.graphics_preset = a07a_prev_preset
+	a07a_fix_root.free()
+	_remove_dir_recursive(a07a_fixture_dir)
+	if not a07a_arenas_existed:
+		DirAccess.remove_absolute(a07a_arenas_abs)
+
+	_check(
+		a07a_selection_ok,
+		"Alpha 0.7 Step 7A: selezione mesh strutturali + pruning top-down identici su fixture (%d/%d mesh)" % [a07a_expected_selected.size(), a07a_all_meshes.size()]
+	)
+	_check(
+		a07a_cache_ok and a07a_ctex_ok and a07a_clear_ok,
+		"Alpha 0.7 Step 7A: cache Material Kit + .ctex reuse + clear_cache (cold=%dus warm=%dus decodes=%d->%d)" % [a07a_cold_usec, a07a_warm_usec, a07a_cold_decodes, a07a_warm_decodes]
+	)
+	_check(
+		a07a_triplanar_ok,
+		"Alpha 0.7 Step 7A: uv1_triplanar gate su preset grafico (low/med=false, high/ultra=true, zero repeat decodes)"
+	)
 
 	# === ALPHA 0.7 — STEP 7A.4: TURBO FLUIDITA (GTX 650 Ti BOOST 2 GB VRAM) ===
 	var s3tc_on: bool = bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_s3tc_bptc", false))
