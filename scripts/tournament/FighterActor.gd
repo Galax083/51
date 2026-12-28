@@ -1137,7 +1137,9 @@ func _physics_process(delta: float) -> void:
 		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
 		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
 		move_and_slide()
-		CharacterModelBuilder.animate_rig(_rig, _state, _anim_time, idle_style, 0.5, delta)
+		var end_hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
+		var end_guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
+		CharacterModelBuilder.animate_rig(_rig, _state, _anim_time, idle_style, 0.5, delta, -1.0, end_hp_ratio, end_guard_ratio, false)
 		return
 
 	# Stato Grabbed: segue GrabSocket tramite velocity fisica (mai global_position diretto!)
@@ -1347,7 +1349,10 @@ func _physics_process(delta: float) -> void:
 	if horiz_speed > 0.05 and (is_on_floor() or anim == "run" or anim == "walk_back" or anim == "strafe_l" or anim == "strafe_r"):
 		_stride_phase += (horiz_speed * delta / CharacterModelBuilder.DEFAULT_STRIDE_LENGTH) * TAU
 	_last_anim_state = anim
-	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta, _stride_phase)
+	var hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
+	var guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
+	var is_guard_broken := sim.state == FighterSimulation.State.GUARD_BROKEN
+	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta, _stride_phase, hp_ratio, guard_ratio, is_guard_broken)
 
 func _select_locomotion_anim(vel_xz: Vector3) -> String:
 	var ref_basis: Basis = _rig_mount.global_transform.basis if (_rig_mount != null and is_instance_valid(_rig_mount)) else global_transform.basis
