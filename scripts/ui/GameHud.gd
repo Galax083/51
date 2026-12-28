@@ -18,7 +18,9 @@ var _status_pill_label: Label
 var _objective_label: Label
 var _compass_lbl: Label
 var _points_label: Label
+var _energy_title_label: Label
 var _energy_bar: UiThemeFactory.SegmentedBar
+var _energy_value_label: Label
 var _relay_bar: UiThemeFactory.SegmentedBar
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
@@ -228,9 +230,35 @@ func _build_ui() -> void:
 	)
 	tl_vb.add_child(_rank_label)
 
-	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(340, 12), "Energia combattente")
+	var energy_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_SM)
+	energy_row.name = "EnergyRow"
+	tl_vb.add_child(energy_row)
+
+	_energy_title_label = UiThemeFactory.make_label(
+		"ENERGIA", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_energy_title_label.name = "EnergyTitleLabel"
+	energy_row.add_child(_energy_title_label)
+
+	_energy_bar = UiThemeFactory.SegmentedBar.new(
+		16, UiThemeFactory.COL_ACCENT, Vector2(200, 12), "Energia combattente"
+	)
+	_energy_bar.name = "EnergyBar"
+	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_energy_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_energy_bar.ratio = 1.0
-	tl_vb.add_child(_energy_bar)
+	energy_row.add_child(_energy_bar)
+
+	_energy_value_label = UiThemeFactory.make_label(
+		"100%", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_energy_value_label.name = "EnergyValueLabel"
+	_energy_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_energy_value_label.custom_minimum_size = Vector2(46, 0)
+	energy_row.add_child(_energy_value_label)
+
+	UiThemeFactory.link_labeled_by(_energy_bar, [_energy_title_label, _energy_value_label])
+	_sync_energy_display()
 
 	_ability_label = UiThemeFactory.make_label(
 		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
@@ -488,6 +516,7 @@ func update_active_character(char_id: String) -> void:
 	if _energy_bar:
 		_energy_bar.fill_color = acc
 		_energy_bar.queue_redraw()
+	_sync_energy_display()
 	for cid in _party_buttons.keys():
 		var b: Button = _party_buttons[cid]
 		var is_sel: bool = str(cid) == char_id
@@ -511,6 +540,22 @@ func update_active_character(char_id: String) -> void:
 				b.get_theme_stylebox("normal") if b.has_theme_stylebox_override("normal") else null,
 				UiThemeFactory.COL_MUTED
 			)
+
+
+func set_energy_ratio(ratio: float) -> void:
+	if _energy_bar:
+		_energy_bar.ratio = clampf(ratio, 0.0, 1.0)
+	_sync_energy_display()
+
+
+func _sync_energy_display() -> void:
+	var ratio_val: float = _energy_bar.ratio if _energy_bar else 1.0
+	var pct: int = int(roundf(clampf(ratio_val, 0.0, 1.0) * 100.0))
+	var pct_str := "%d%%" % pct
+	if _energy_value_label:
+		_energy_value_label.text = pct_str
+	if _energy_bar:
+		_energy_bar.set_accessible_value("Energia combattente", pct_str)
 
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
@@ -629,6 +674,16 @@ func start_dialogue(lines: Array[Dictionary], on_complete: Callable = Callable()
 	_show_current_dialogue()
 
 
+static func format_dialogue_speaker(speaker: String, tone: String) -> String:
+	match tone:
+		"dreamcore":
+			return "◆ [DREAMCORE] %s" % speaker
+		"alert":
+			return "▲ [ALERT] %s" % speaker
+		_:
+			return "● [INFO] %s" % speaker
+
+
 func _show_current_dialogue() -> void:
 	if _dialogue_queue.is_empty():
 		_dialogue_panel.visible = false
@@ -638,11 +693,12 @@ func _show_current_dialogue() -> void:
 			cb.call()
 		return
 	var line: Dictionary = _dialogue_queue[0]
-	_dialogue_speaker.text = tr(str(line.get("speaker", "HUD_SPEAKER_TERMINAL")))
+	var speaker_raw: String = tr(str(line.get("speaker", "HUD_SPEAKER_TERMINAL")))
 	var tone: String = str(line.get("tone", "normal"))
+	_dialogue_speaker.text = format_dialogue_speaker(speaker_raw, tone)
 	match tone:
 		"dreamcore":
-			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_DANGER)
+			UiThemeFactory.set_text_color(_dialogue_speaker, Color("#FF6B6B"))
 		"alert":
 			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_WARN)
 		_:
