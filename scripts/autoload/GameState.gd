@@ -1175,6 +1175,26 @@ func validate_agent_tag(raw_tag: String) -> Dictionary:
 			return {"ok": false, "clean": clean, "error": "Usa solo lettere A-Z, numeri 0-9, -, _ o spazi."}
 	return {"ok": true, "clean": clean, "error": ""}
 
+func get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
+
+func is_valid_slug_uid(uid: String) -> bool:
+	var clean: String = uid.strip_edges().to_upper()
+	if clean.length() != 13 or not clean.begins_with("SLG-"):
+		return false
+	if clean.contains("/") or clean.contains("\\") or clean.contains(".."):
+		return false
+	var parts: PackedStringArray = clean.split("-")
+	if parts.size() != 3 or parts[0] != "SLG" or parts[1].length() != 4 or parts[2].length() != 4:
+		return false
+	for seg: String in [parts[1], parts[2]]:
+		for i: int in range(seg.length()):
+			var ch: String = seg[i]
+			var is_hex: bool = (ch >= "0" and ch <= "9") or (ch >= "A" and ch <= "F")
+			if not is_hex:
+				return false
+	return true
+
 func generate_slug_uid(tag: String, extra_seed: String = "") -> String:
 	var raw_seed: String = "%s|%s|%d|%d" % [
 		tag.strip_edges().to_upper(),
@@ -1184,6 +1204,14 @@ func generate_slug_uid(tag: String, extra_seed: String = "") -> String:
 	]
 	var digest: String = raw_seed.sha256_text().to_upper()
 	return "SLG-%s-%s" % [digest.substr(0, 4), digest.substr(4, 4)]
+
+func generate_unique_slug_uid(tag: String = "AGENT") -> String:
+	var candidate_uid: String = generate_slug_uid(tag, "new")
+	var attempt: int = 0
+	while DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("%s/%s" % [_p_profiles_dir(), candidate_uid])) and attempt < 8:
+		attempt += 1
+		candidate_uid = generate_slug_uid(tag, "retry_%d" % attempt)
+	return candidate_uid
 
 func compute_investigator_rank() -> String:
 	var score: int = (
@@ -1219,7 +1247,7 @@ func start_guest_session(fighter_id: String = "") -> void:
 	profile_changed.emit()
 	hub_fighter_changed.emit(hub_fighter_id)
 
-func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> Dictionary:
+func create_profile(raw_tag: String, avatar_id: String, fighter_id: String, preferred_slug_uid: String = "") -> Dictionary:
 	var validation: Dictionary = validate_agent_tag(raw_tag)
 	if not bool(validation["ok"]):
 		return {"ok": false, "slug_uid": "", "error": str(validation["error"])}
@@ -1230,11 +1258,14 @@ func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> D
 	agent_avatar = _sanitize_avatar_id(avatar_id)
 	hub_fighter_id = _sanitize_hub_fighter(fighter_id)
 
-	var candidate_uid: String = generate_slug_uid(agent_tag, "new")
-	var attempt: int = 0
-	while DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("%s/%s" % [_p_profiles_dir(), candidate_uid])) and attempt < 8:
-		attempt += 1
-		candidate_uid = generate_slug_uid(agent_tag, "retry_%d" % attempt)
+	var candidate_uid: String = ""
+	var clean_pref: String = preferred_slug_uid.strip_edges().to_upper()
+	if not clean_pref.is_empty() and is_valid_slug_uid(clean_pref):
+		var pref_dir_abs: String = ProjectSettings.globalize_path("%s/%s" % [_p_profiles_dir(), clean_pref])
+		if not DirAccess.dir_exists_absolute(pref_dir_abs):
+			candidate_uid = clean_pref
+	if candidate_uid.is_empty():
+		candidate_uid = generate_unique_slug_uid(agent_tag)
 
 	slug_uid = candidate_uid
 	registered_at_utc = _utc_now_iso()
@@ -1354,6 +1385,97 @@ func switch_profile(target_uid: String) -> bool:
 	hub_fighter_changed.emit(hub_fighter_id)
 	return true
 
+func _remove_dir_recursive_abs(abs_dir: String) -> bool:
+	if abs_dir.is_empty() or not DirAccess.dir_exists_absolute(abs_dir):
+		return false
+	var dir: DirAccess = DirAccess.open(abs_dir)
+	if dir == null:
+		return false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while not entry.is_empty():
+		if entry == "." or entry == "..":
+			entry = dir.get_next()
+			continue
+		var child_path: String = abs_dir.path_join(entry)
+		if dir.current_is_dir():
+			_remove_dir_recursive_abs(child_path)
+		else:
+			DirAccess.remove_absolute(child_path)
+		entry = dir.get_next()
+	dir.list_dir_end()
+	return DirAccess.remove_absolute(abs_dir) == OK
+
+func delete_profile(target_uid: String, allow_active: bool = false) -> Dictionary:
+	wait_for_pending_progress_write()
+	var clean_uid: String = target_uid.strip_edges().to_upper()
+	if not is_valid_slug_uid(clean_uid):
+		return {"ok": false, "deleted_uid": "", "error": "Codice profilo non valido."}
+	var prof_dir_abs: String = ProjectSettings.globalize_path("%s/%s" % [_p_profiles_dir(), clean_uid])
+	if not DirAccess.dir_exists_absolute(prof_dir_abs):
+		return {"ok": false, "deleted_uid": "", "error": "Profilo locale non trovato."}
+
+	var is_active: bool = (clean_uid == slug_uid)
+	if is_active and not allow_active:
+		return {"ok": false, "deleted_uid": "", "error": "Non puoi eliminare il profilo attivo. Attiva prima un altro profilo."}
+
+	if not _remove_dir_recursive_abs(prof_dir_abs):
+		return {"ok": false, "deleted_uid": "", "error": "Impossibile eliminare i file del profilo locale."}
+
+	var remaining: Array[Dictionary] = list_profiles()
+	if remaining.is_empty():
+		var active_cfg_abs: String = ProjectSettings.globalize_path(_p_active_profile())
+		if FileAccess.file_exists(_p_active_profile()):
+			DirAccess.remove_absolute(active_cfg_abs)
+		start_guest_session()
+	elif is_active:
+		var fallback_uid: String = str(remaining[0].get("slug_uid", ""))
+		if not fallback_uid.is_empty() and switch_profile(fallback_uid):
+			pass
+		else:
+			var active_cfg_abs: String = ProjectSettings.globalize_path(_p_active_profile())
+			if FileAccess.file_exists(_p_active_profile()):
+				DirAccess.remove_absolute(active_cfg_abs)
+			start_guest_session()
+	else:
+		profile_changed.emit()
+
+	return {"ok": true, "deleted_uid": clean_uid, "error": ""}
+
+func list_profile_backups(target_dir: String = "user://backups") -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var clean_dir: String = target_dir.rstrip("/")
+	var abs_dir: String = ProjectSettings.globalize_path(clean_dir)
+	if not DirAccess.dir_exists_absolute(abs_dir):
+		return out
+	var dir: DirAccess = DirAccess.open(abs_dir)
+	if dir == null:
+		return out
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while not entry.is_empty():
+		if not dir.current_is_dir() and entry.ends_with(".json"):
+			var full_path: String = "%s/%s" % [clean_dir, entry]
+			var parsed: Dictionary = _try_parse_profile_json(full_path)
+			if not parsed.is_empty():
+				var tag_val: String = str(parsed.get("agent_tag", "AGENTE"))
+				var uid_val: String = str(parsed.get("slug_uid", ""))
+				var upd_val: String = str(parsed.get("last_updated_utc", ""))
+				var short_date: String = upd_val.left(10) if upd_val.length() >= 10 else "Data N/D"
+				out.append({
+					"path": full_path,
+					"agent_tag": tag_val,
+					"slug_uid": uid_val,
+					"last_updated_utc": upd_val,
+					"display_label": "%s • %s" % [tag_val, short_date],
+				})
+		entry = dir.get_next()
+	dir.list_dir_end()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return str(a.get("last_updated_utc", "")) > str(b.get("last_updated_utc", ""))
+	)
+	return out
+
 func export_profile_backup(target_dir: String = "user://backups") -> String:
 	if is_guest_session:
 		return ""
@@ -1388,18 +1510,22 @@ func consume_save_recovery_notice() -> Dictionary:
 func import_profile_backup(path: String) -> Dictionary:
 	var clean_path: String = path.strip_edges()
 	if clean_path.is_empty() or not FileAccess.file_exists(clean_path):
-		return {"ok": false, "slug_uid": "", "error": "File di backup non trovato."}
+		return {"ok": false, "slug_uid": "", "agent_tag": "", "error": "File di backup non trovato."}
 	var parsed_res: Dictionary = _try_parse_profile_json_detailed(clean_path)
 	if not bool(parsed_res.get("ok", false)):
 		var reason: String = str(parsed_res.get("reason", "parse_error"))
 		if reason == "checksum_mismatch":
-			return {"ok": false, "slug_uid": "", "error": "Checksum SHA256 non valido: il backup risulta danneggiato o alterato."}
-		return {"ok": false, "slug_uid": "", "error": "Formato backup JSON non valido."}
+			return {"ok": false, "slug_uid": "", "agent_tag": "", "error": "Checksum SHA256 non valido: il backup risulta danneggiato o alterato."}
+		return {"ok": false, "slug_uid": "", "agent_tag": "", "error": "Formato backup JSON non valido."}
 
 	var d: Dictionary = (parsed_res.get("data", {}) as Dictionary).duplicate(true)
-	var target_uid: String = str(d.get("slug_uid", "")).strip_edges()
-	if target_uid.is_empty():
-		target_uid = generate_slug_uid(str(d.get("agent_tag", "AGENT-00")), "import")
+	var tag_check: Dictionary = validate_agent_tag(str(d.get("agent_tag", "")))
+	if not bool(tag_check.get("ok", false)):
+		return {"ok": false, "slug_uid": "", "agent_tag": "", "error": "Tag agente nel backup non valido."}
+
+	var target_uid: String = str(d.get("slug_uid", "")).strip_edges().to_upper()
+	if not is_valid_slug_uid(target_uid):
+		target_uid = generate_unique_slug_uid(str(tag_check.get("clean", "AGENT")))
 		d["slug_uid"] = target_uid
 		d.erase("last_checksum_sha256")
 		d.erase("cloud_sync_meta")
@@ -1420,16 +1546,16 @@ func import_profile_backup(path: String) -> Dictionary:
 	var payload: String = JSON.stringify(d, "\t")
 	var write_err: Error = _write_progress_payload_locked(abs_target, payload, false)
 	if write_err != OK:
-		return {"ok": false, "slug_uid": target_uid, "error": "Impossibile scrivere il profilo ripristinato sul disco."}
+		return {"ok": false, "slug_uid": target_uid, "agent_tag": "", "error": "Impossibile scrivere il profilo ripristinato sul disco."}
 	var cfg_err: Error = _write_active_profile_cfg(target_uid)
 	if cfg_err != OK:
-		return {"ok": false, "slug_uid": target_uid, "error": "Impossibile aggiornare il profilo attivo."}
+		return {"ok": false, "slug_uid": target_uid, "agent_tag": "", "error": "Impossibile aggiornare il profilo attivo."}
 
 	var was_recovery: bool = save_recovery_pending
 	var load_res: Dictionary = _load_profile_by_uid_with_status(target_uid)
 	var load_status: String = str(load_res.get("status", "missing"))
 	if load_status != "ok" and load_status != "recovered_bak":
-		return {"ok": false, "slug_uid": target_uid, "error": "Errore nel ricaricamento del profilo importato."}
+		return {"ok": false, "slug_uid": target_uid, "agent_tag": "", "error": "Errore nel ricaricamento del profilo importato."}
 
 	save_recovery_pending = false
 	pending_save_recovery.clear()
@@ -1589,29 +1715,23 @@ func _sanitize_equipped_accessories(raw_ids: Array[String]) -> Array[String]:
 	return clean
 
 func toggle_accessory(acc_id: String) -> bool:
-	var target: String = acc_id.to_lower()
-	if equipped_accessories.has(target):
-		equipped_accessories.erase(target)
-		save_progress()
-		return false
-	if equipped_accessories.size() >= StatModifier.MAX_EQUIPPED_ACCESSORIES:
-		return false
-	if GameDatabase.get_wardrobe_accessory(target).is_empty():
-		return false
-	equipped_accessories.append(target)
-	save_progress()
-	return true
+	# DEC-02: tutti i 21 accessori sono sempre attivi sotto cap StatModifier.compose (nessun toggle manuale ON/OFF).
+	var target: String = acc_id.strip_edges().to_lower()
+	return not GameDatabase.get_wardrobe_accessory(target).is_empty()
 
 func get_active_wardrobe_modifiers() -> Array[StatModifier]:
 	var out: Array[StatModifier] = []
-	for acc_id: String in equipped_accessories:
-		var aid: String = acc_id.strip_edges().to_lower()
-		if aid.is_empty() or GameDatabase.get_wardrobe_accessory(aid).is_empty():
+	for acc: Dictionary in GameDatabase.WARDROBE_ACCESSORIES:
+		var aid: String = str(acc.get("id", "")).strip_edges().to_lower()
+		if aid.is_empty():
 			continue
-		out.append(StatModifier.make_wardrobe_accessory(aid))
-		if out.size() >= StatModifier.MAX_EQUIPPED_ACCESSORIES:
-			break
+		var mod: StatModifier = StatModifier.make_wardrobe_accessory(aid)
+		if mod != null and mod.modifier_id != "neutral":
+			out.append(mod)
 	return out
+
+func get_composed_wardrobe_modifier() -> StatModifier:
+	return StatModifier.compose(get_active_wardrobe_modifiers())
 
 func save_data() -> void:
 	save_progress()

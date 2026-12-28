@@ -14,6 +14,7 @@ const GRAVITY := 22.0
 const BASE_FOV := 66.0
 
 var is_driven: bool = false
+var movement_locked: bool = false
 var _speed: float = 0.0
 var _steer_vis: float = 0.0
 var _air_time: float = 0.0
@@ -24,6 +25,7 @@ var _front_pivots: Array[Node3D] = []
 var _camera: Camera3D
 var _cam_world_pos: Vector3 = Vector3.ZERO
 var _cam_yaw_offset: float = 0.0
+var _cam_pitch_offset: float = 0.0
 var _dragging_cam: bool = false
 var _manual_cam_timer: float = 0.0
 var _exhaust_mat: ShaderMaterial
@@ -38,6 +40,8 @@ func _ready() -> void:
 
 func set_driven(driven: bool) -> void:
 	is_driven = driven
+	if not driven:
+		_dragging_cam = false
 	if _camera:
 		_camera.current = driven
 		if driven:
@@ -132,18 +136,28 @@ func _build_model() -> void:
 	add_child(_camera)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_driven:
+	if not is_driven or movement_locked:
+		_dragging_cam = false
 		return
 	if event.is_action_pressed("cam_orbit_hold"):
 		_dragging_cam = true
 	elif event.is_action_released("cam_orbit_hold"):
 		_dragging_cam = false
-	elif event is InputEventMouseMotion and _dragging_cam:
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_MIDDLE:
+		_dragging_cam = (event as InputEventMouseButton).pressed
+	elif event is InputEventMouseMotion and (_dragging_cam or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)):
 		var mm := event as InputEventMouseMotion
 		_cam_yaw_offset -= mm.relative.x * 0.0052
+		_cam_pitch_offset = clampf(_cam_pitch_offset - mm.relative.y * 0.0040, -0.35, 0.45)
 		_manual_cam_timer = 1.8
 
 func _physics_process(delta: float) -> void:
+	if movement_locked:
+		_dragging_cam = false
+		_speed = 0.0
+		velocity = Vector3.ZERO
+		return
+
 	var on_floor := is_on_floor()
 	if not on_floor:
 		velocity.y -= GRAVITY * delta
@@ -169,9 +183,16 @@ func _physics_process(delta: float) -> void:
 		if absf(cam_rot) > 0.05:
 			_cam_yaw_offset += cam_rot * delta * 2.1
 			_manual_cam_timer = 1.5
+		var deadzone := maxf(0.15, GameState.stick_deadzone)
+		var joy_id := maxi(0, InputManager.last_joy_id) if has_node("/root/InputManager") else 0
+		var joy_ry := Input.get_joy_axis(joy_id, JOY_AXIS_RIGHT_Y)
+		if absf(joy_ry) > deadzone:
+			_cam_pitch_offset = clampf(_cam_pitch_offset - joy_ry * delta * 1.4, -0.35, 0.45)
+			_manual_cam_timer = 1.5
 
 	if _manual_cam_timer <= 0.0 and not _dragging_cam:
 		_cam_yaw_offset = lerp_angle(_cam_yaw_offset, 0.0, 1.0 - exp(-2.8 * delta))
+		_cam_pitch_offset = lerpf(_cam_pitch_offset, 0.0, 1.0 - exp(-2.8 * delta))
 
 	var target_max := BOOST_SPEED if boosting else MAX_SPEED
 	if absf(throttle) > 0.05:
@@ -228,7 +249,11 @@ func _physics_process(delta: float) -> void:
 		var cam_yaw := rotation.y + _cam_yaw_offset
 		var back_dir := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
 		var dist := 9.2 + clampf(absf(_speed) * 0.08, 0.0, 2.2)
-		var desired := global_position + back_dir * dist + Vector3(0, 4.1, 0)
+		var base_pitch := 0.42
+		var pitch_angle := clampf(base_pitch - _cam_pitch_offset, 0.12, 0.88)
+		var horiz_dist := dist * (cos(pitch_angle) / cos(base_pitch))
+		var height_offset := 4.1 + (sin(pitch_angle) - sin(base_pitch)) * dist
+		var desired := global_position + back_dir * horiz_dist + Vector3(0.0, height_offset, 0.0)
 		var world := get_world_3d()
 		if world != null and world.direct_space_state != null:
 			var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.8, 0), desired)
