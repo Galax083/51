@@ -23,6 +23,8 @@ uniform vec4 emission_color : source_color = vec4(0.0);
 uniform sampler2D emission_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_emission_tex = false;
 uniform float emission_energy : hint_range(0.0, 8.0) = 0.0;
+uniform sampler2D emission_mask_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform bool use_emission_mask_tex = false;
 
 uniform vec4 rim_color : source_color = vec4(0.55, 0.95, 0.72, 1.0);
 uniform float rim_strength : hint_range(0.0, 2.5) = 0.42;
@@ -73,7 +75,11 @@ void fragment() {
 	ALBEDO = mix(base, vec3(1.0), hit_flash * 0.85);
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	EMISSION = em_base * emission_energy + rim + status_glow + flash;
+	vec3 emission_contrib = em_base * emission_energy;
+	if (use_emission_mask_tex) {
+		emission_contrib *= texture(emission_mask_tex, uv).rgb;
+	}
+	EMISSION = emission_contrib + rim + status_glow + flash;
 }
 
 void light() {

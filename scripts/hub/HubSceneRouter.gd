@@ -50,10 +50,14 @@ var _failed_scene_path: String = ""
 var _failed_show_progress: bool = true
 var _failed_title: String = ""
 
+var _last_progress_pct: int = 0
+
 func _ready() -> void:
 	_build_transition_ui()
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", _on_locale_changed):
+			gs.connect("locale_changed", _on_locale_changed)
 		var cb := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
 			gs.connect("settings_changed", cb)
@@ -62,9 +66,25 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", _on_locale_changed):
+			gs.disconnect("locale_changed", _on_locale_changed)
 		var cb := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
 			gs.disconnect("settings_changed", cb)
+
+func _on_locale_changed(_new_locale: String) -> void:
+	if _title_lbl != null:
+		if _loading_active:
+			_title_lbl.text = (tr("ROUTER_LOADING_DEST_FMT") % _loading_title) if _show_progress else (tr("ROUTER_CONNECTING_DEST_FMT") % _loading_title)
+		else:
+			_title_lbl.text = tr("ROUTER_CONNECTING")
+	if _status_lbl != null:
+		if _loading_active and _last_progress_pct > 0:
+			_status_lbl.text = tr("ROUTER_LOADING_3D_PCT") % _last_progress_pct
+		elif _loading_active:
+			_status_lbl.text = tr("ROUTER_INIT_STREAMING") % 0
+		else:
+			_status_lbl.text = tr("ROUTER_LOADING_RESOURCES") % 0
 
 func _on_settings_changed() -> void:
 	UiThemeFactory.refresh_shared_theme()
@@ -116,14 +136,14 @@ func _build_transition_ui() -> void:
 	var vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	_card.add_child(vb)
 
-	_title_lbl = UiThemeFactory.make_label("CONNESSIONE TERMINALE...", "subheading", UiThemeFactory.COL_ACCENT)
+	_title_lbl = UiThemeFactory.make_label(tr("ROUTER_CONNECTING"), "subheading", UiThemeFactory.COL_ACCENT)
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_title_lbl)
 
 	_progress_bar = UiThemeFactory.make_progress_bar(0.0, 100.0, 0.0, Vector2(400, 20))
 	vb.add_child(_progress_bar)
 
-	_status_lbl = UiThemeFactory.make_label("Caricamento risorse... 0%", "label", UiThemeFactory.COL_TEXT)
+	_status_lbl = UiThemeFactory.make_label(tr("ROUTER_LOADING_RESOURCES") % 0, "label", UiThemeFactory.COL_TEXT)
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_status_lbl)
 
@@ -269,12 +289,13 @@ func go_to_scene_async(scene_path: String, show_progress: bool = true, from_port
 
 	_layer.visible = true
 	_card.visible = show_progress
+	_last_progress_pct = 0
 	if _progress_bar != null:
 		_progress_bar.value = 0.0
 	if _status_lbl != null:
-		_status_lbl.text = "Inizializzazione streaming... 0%"
+		_status_lbl.text = tr("ROUTER_INIT_STREAMING") % 0
 	if _title_lbl != null:
-		_title_lbl.text = ("CARICAMENTO %s..." % _loading_title) if show_progress else ("CONNESSIONE A %s..." % _loading_title)
+		_title_lbl.text = (tr("ROUTER_LOADING_DEST_FMT") % _loading_title) if show_progress else (tr("ROUTER_CONNECTING_DEST_FMT") % _loading_title)
 
 	_run_fade_in()
 	set_process(true)
@@ -408,7 +429,8 @@ func _process(_delta: float) -> void:
 				if _progress_bar != null:
 					_progress_bar.value = pct * 100.0
 				if _status_lbl != null:
-					_status_lbl.text = "Caricamento risorse 3D... %d%%" % int(roundf(pct * 100.0))
+					_last_progress_pct = int(roundf(pct * 100.0))
+					_status_lbl.text = tr("ROUTER_LOADING_3D_PCT") % _last_progress_pct
 		ResourceLoader.THREAD_LOAD_LOADED:
 			var done_path: String = _loading_path
 			_loading_active = false
