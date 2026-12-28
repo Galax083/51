@@ -3105,13 +3105,38 @@ func _ready() -> void:
 		ef_2p._unhandled_input(ev_p2_h_up)
 		p2_heavy_held_ok = p2_heavy_held_ok and (not ef_2p.sim.heavy_held)
 
-		# P2 Combo Panel & Movelist P1/P2 Tab Toggle
+		# P2 Move Banner, Chain Label, Combo Panel, Controls Dock, PUNTO P2 & Max Combo P2 + Movelist P1/P2 Tab Toggle
 		var p2_combo_panel: Control = m_2p.find_child("P2ComboDamagePanel", true, false) as Control
 		var mv_tab_p1: Button = m_2p.find_child("MovelistTabP1", true, false) as Button
 		var mv_tab_p2: Button = m_2p.find_child("MovelistTabP2", true, false) as Button
+		m_2p._on_move_triggered(ef_2p, {"name": "Saw Slash", "kind": "melee", "trail": Color.RED})
+		ef_2p.combo_sequence_changed.emit("J -> K")
 		ef_2p.combo_hits = 3
 		m_2p._on_attack_landed(ef_2p, pf_2p, 120.0, {"dmg": 120.0, "trail": Color.RED}, false, false, "")
+		var p2_move_chain_ok: bool = (
+			m_2p._e_move_lbl != null and m_2p._e_move_lbl.text.contains("SAW SLASH")
+			and m_2p._e_chain_lbl != null and m_2p._e_chain_lbl.text == "J -> K"
+		)
 		var p2_combo_hud_ok: bool = p2_combo_panel != null and p2_combo_panel.visible and m_2p._e_combo_lbl != null and m_2p._e_combo_lbl.text.contains("3 HIT")
+		var dock_2p_ok: bool = (
+			m_2p._controls_bar != null
+			and m_2p._controls_bar.text.contains("P1 (TASTIERA P1")
+			and m_2p._controls_bar.text.contains("P2 (TASTIERA P2")
+		)
+		# Verify PUNTO P2 on K.O. and Time Over + Max Combo P2 in match summary
+		m_2p._pending_ko_p1 = true
+		m_2p._pending_ko_p2 = false
+		m_2p._finalize_ko_slowmo()
+		var ko_p2_ok: bool = m_2p._banner_lbl != null and m_2p._banner_lbl.text.contains("PUNTO P2")
+		m_2p._phase = "fight"
+		pf_2p.hp = 100.0
+		ef_2p.hp = 500.0
+		m_2p.resolve_time_over()
+		var to_p2_ok: bool = m_2p._banner_lbl != null and m_2p._banner_lbl.text.contains("PUNTO P2")
+		m_2p._e_rounds = m_2p._rounds_to_win
+		m_2p._finish_match()
+		var max_combo_p2_ok: bool = m_2p._end_summary_lbl != null and m_2p._end_summary_lbl.text.contains("Max Combo P2: 3 HIT")
+
 		m_2p._set_movelist_slot(1)
 		var mv_txt_p1: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
 		m_2p._set_movelist_slot(2)
@@ -3121,9 +3146,86 @@ func _ready() -> void:
 			and mv_txt_p1.contains("NASTYSEAN") and mv_txt_p1.contains("TASTIERA P1")
 			and mv_txt_p2.contains("SONNY_SAWJ") and mv_txt_p2.contains("TASTIERA P2")
 		)
+		# Verify strict key disjointness between P1 and P2 shared_kb clusters under pc_primary as well
+		InputManager.apply_pc_preset(InputManager.PRESET_PC_PRIMARY)
+		var p1_shared_keys: Array[Key] = [
+			PlayerInputChannel.SHARED_P1_MOVE_LEFT, PlayerInputChannel.SHARED_P1_MOVE_RIGHT,
+			PlayerInputChannel.SHARED_P1_MOVE_UP, PlayerInputChannel.SHARED_P1_MOVE_DOWN,
+			PlayerInputChannel.SHARED_P1_LIGHT, PlayerInputChannel.SHARED_P1_HEAVY,
+			PlayerInputChannel.SHARED_P1_SPECIAL, PlayerInputChannel.SHARED_P1_SUBSTITUTION,
+			PlayerInputChannel.SHARED_P1_BLOCK, PlayerInputChannel.SHARED_P1_JUMP,
+			PlayerInputChannel.SHARED_P1_DASH, PlayerInputChannel.SHARED_P1_GRAB,
+			PlayerInputChannel.SHARED_P1_TRANSFORM,
+		]
+		var disjoint_sets_ok: bool = true
+		for k1: Key in p1_shared_keys:
+			if p2_keys.has(k1):
+				disjoint_sets_ok = false
+				break
 		var bindings_preserved: bool = GameState.custom_bindings == prev_custom_2p
-		_check(shared_iso_ok and p2_heavy_held_ok and p2_combo_hud_ok and p2_movelist_ok and bindings_preserved, "Local 2P shared_kb (con keyboard_only attivo): zero collisioni, Hold-Heavy P2, Combo HUD P2 e Movelist P1/P2 OK")
+		_check(
+			shared_iso_ok and disjoint_sets_ok and p2_heavy_held_ok and p2_move_chain_ok and p2_combo_hud_ok and dock_2p_ok and ko_p2_ok and to_p2_ok and max_combo_p2_ok and p2_movelist_ok and bindings_preserved,
+			"Local 2P shared_kb (pc_primary + keyboard_only): zero collisioni, Hold-Heavy P2, HUD P2, Controls Dock 2P, PUNTO P2, Max Combo P2 e Movelist P1/P2 OK"
+		)
 		m_2p.free()
+
+		# 4. TournamentMatch dynamic non-zero joypad ID preservation in pad_vs_pad & kbm_vs_pad + PUNTO CPU in 1P
+		InputManager.set_connected_joypads_override([2, 5])
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "pad_vs_pad",
+		}
+		var m_pad2p: Node = tour_2p_ps.instantiate()
+		add_child(m_pad2p)
+		var pf_pad: FighterActor = m_pad2p.find_child("PlayerFighter", true, false) as FighterActor
+		var ef_pad: FighterActor = m_pad2p.find_child("EnemyFighter", true, false) as FighterActor
+		var tm_pad_vs_pad_ok: bool = (
+			pf_pad != null and ef_pad != null
+			and pf_pad.input_channel != null and pf_pad.input_channel.joy_device_id == 2
+			and ef_pad.input_channel != null and ef_pad.input_channel.joy_device_id == 5
+			and InputManager.get_rumble_device_for_slot(1) == 2
+			and InputManager.get_rumble_device_for_slot(2) == 5
+		)
+		m_pad2p.free()
+
+		InputManager.set_connected_joypads_override([3])
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "kbm_vs_pad",
+		}
+		var m_kvp: Node = tour_2p_ps.instantiate()
+		add_child(m_kvp)
+		var ef_kvp: FighterActor = m_kvp.find_child("EnemyFighter", true, false) as FighterActor
+		var tm_kbm_vs_pad_ok: bool = (
+			ef_kvp != null and ef_kvp.input_channel != null and ef_kvp.input_channel.joy_device_id == 3
+			and InputManager.get_rumble_device_for_slot(1) == -1
+			and InputManager.get_rumble_device_for_slot(2) == 3
+		)
+		m_kvp.free()
+
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "cpu",
+		}
+		var m_cpu: Node = tour_2p_ps.instantiate()
+		add_child(m_cpu)
+		m_cpu._pending_ko_p1 = true
+		m_cpu._pending_ko_p2 = false
+		m_cpu._finalize_ko_slowmo()
+		var ko_cpu_ok: bool = m_cpu._banner_lbl != null and m_cpu._banner_lbl.text.contains("PUNTO CPU")
+		m_cpu._phase = "fight"
+		m_cpu._player_fighter.hp = 100.0
+		m_cpu._enemy_fighter.hp = 500.0
+		m_cpu.resolve_time_over()
+		var to_cpu_ok: bool = m_cpu._banner_lbl != null and m_cpu._banner_lbl.text.contains("PUNTO CPU")
+		m_cpu.free()
+		_check(tm_pad_vs_pad_ok and tm_kbm_vs_pad_ok and ko_cpu_ok and to_cpu_ok, "TournamentMatch 2P: ID joypad dinamici preservati in pad_vs_pad/kbm_vs_pad e PUNTO CPU preservato in 1P OK")
 
 	InputManager.clear_connected_joypads_override()
 	InputManager.apply_pc_preset(prev_preset_2p)
