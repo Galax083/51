@@ -743,9 +743,11 @@ func _ready() -> void:
 	# Accessibilità
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
+	var old_hc := GameState.high_contrast_enabled
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
-	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled) OK")
+	GameState.set_setting("high_contrast_enabled", true)
+	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled and GameState.high_contrast_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, high_contrast_enabled) OK")
 
 	# Salvataggio atomico separato (settings.cfg + user://profiles/<slug_uid>/save_data.json)
 	var old_uid_v14: String = GameState.slug_uid
@@ -793,12 +795,14 @@ func _ready() -> void:
 	GameState.scaling_3d_scale = 1.0
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
+	GameState.high_contrast_enabled = false
 	GameState.load_data()
 	var roundtrip_ok: bool = (
 		GameState.agent_tag == "TEST-V14"
 		and is_equal_approx(GameState.scaling_3d_scale, 0.75)
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
+		and GameState.high_contrast_enabled
 	)
 	_check(files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok, "Salvataggio atomico separato (settings.cfg + save_data.json + .bak, save_version, zero .tmp, round-trip)")
 
@@ -806,6 +810,7 @@ func _ready() -> void:
 	GameState.scaling_3d_scale = old_scale
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
+	GameState.high_contrast_enabled = old_hc
 	if not temp_uid_v14.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
 		_restore_active_profile_cfg(had_active_cfg_v14, prev_active_cfg_v14)
