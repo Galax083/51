@@ -1785,7 +1785,7 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 		trigger_camera_cut(attacker, attacker.opponent, "jankie_link", 0.75)
 		_flash_banner(mv_name + "!", 0.75)
 	if attacker.fighter_id == "sonny_sawjer" and (an == "slash_h" or an == "chainsaw_rip" or an == "dash_slash" or an == "spin_slash" or an == "overdrive_pose"):
-		VfxFactory.spawn_spark_burst(self, _vfx_list, attacker.get_weapon_tip_pos(), Color("#ff7b1c"), 10, 0.34, false, true)
+		_spawn_burst(attacker.get_weapon_tip_pos(), Color("#ff7b1c"), 10)
 	if attacker.fighter_id == "sansqlv" and (an == "sans_quake_slam" or an == "ground_pound"):
 		var fwd := (attacker.opponent.global_position - attacker.global_position).normalized() if attacker.opponent else Vector3.FORWARD
 		VfxFactory.spawn_bone_pillars(self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), fwd, trail_col, 5)
@@ -1795,7 +1795,7 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if mv_id_fx == "m10_air_slam" or an == "overhead_slam" or an == "sans_quake_slam" or an == "ground_pound":
 		spawn_ground_impact_vfx(attacker.global_position, 1.35)
 	if attacker.fighter_id == "manuelito" and an == "occult_nova":
-		VfxFactory.spawn_occult_seal(self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), trail_col, 2.8)
+		VfxFactory.spawn_occult_seal(self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), trail_col, 2.8, _vfx_pool)
 	if kind == "aoe":
 		_spawn_ring_vfx(attacker.global_position + Vector3(0, 0.2, 0), trail_col, float(mv.get("reach", 4.6)))
 	elif kind == "melee" or kind == "dash" or kind == "grab":
@@ -1853,7 +1853,10 @@ func _on_trap_requested(attacker: FighterActor, mv: Dictionary, target_pos: Vect
 	_traps.append({"node": mi, "pos": Vector3(target_pos.x, 0.0, target_pos.z), "radius": rad, "timer": 0.55, "attacker": attacker, "move": mv, "color": col})
 
 func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
-	VfxFactory.spawn_ring(self, _vfx_list, pos, color, target_scale, 0.42, 4.6)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_ring(_vfx_list, pos, color, target_scale, 0.42, 4.6)
+	else:
+		VfxFactory.spawn_ring(self, _vfx_list, pos, color, target_scale, 0.42, 4.6)
 
 func _spawn_slash_arc(origin: Vector3, color: Color, target: Vector3) -> void:
 	VfxFactory.spawn_slash_arc(self, _vfx_list, origin, color, target)
@@ -1894,8 +1897,6 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 	else:
 		var burst_col := Color("#ff182e") if GameState.gore_enabled else Color("#39ff6d")
 		var burst_count := 22 if (is_finisher or is_super) else (12 if is_heavy else 6)
-		if GameState.reduce_flash_enabled:
-			burst_count = maxi(3, burst_count / 2)
 		_spawn_burst(pos, burst_col, burst_count)
 		_spawn_popup(victim.global_position, "-%d" % int(roundf(dmg)), mv.get("trail", Color.WHITE))
 		if str(mv.get("kind", "")) == "grab":
@@ -1964,12 +1965,16 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 		_banner_lbl.visible = true
 
 func _spawn_burst(pos: Vector3, color: Color, count: int) -> void:
-	VfxFactory.spawn_spark_burst(self, _vfx_list, pos, color, count, 0.45, false, true)
+	var eff_count := maxi(3, count / 2) if GameState.reduce_flash_enabled else count
+	if _vfx_pool != null:
+		_vfx_pool.emit_particles("sparks", pos, color, eff_count)
+	else:
+		VfxFactory.spawn_spark_burst(self, _vfx_list, pos, color, eff_count, 0.45, false, true)
 
 func spawn_ground_impact_vfx(world_pos: Vector3, intensity: float = 1.0) -> void:
 	var ground_pos := Vector3(world_pos.x, 0.08, world_pos.z)
 	_spawn_ring_vfx(ground_pos, _arena_ground_fx_color, 1.8 + intensity * 1.4)
-	VfxFactory.spawn_spark_burst(self, _vfx_list, ground_pos + Vector3(0.0, 0.12, 0.0), _arena_ground_fx_color, maxi(6, int(10.0 * intensity)), 0.48, false, false)
+	_spawn_burst(ground_pos + Vector3(0.0, 0.12, 0.0), _arena_ground_fx_color, maxi(6, int(10.0 * intensity)))
 	VfxFactory.spawn_debris_chunks(self, ground_pos + Vector3(0.0, 0.18, 0.0), _arena_ground_fx_color, clampi(int(roundf(4.0 * intensity)), 3, 8), 0.0, 3.2 + intensity, 0.35)
 	if is_inside_tree():
 		for node in get_tree().get_nodes_in_group("physics_props"):
@@ -2205,6 +2210,14 @@ func _process(delta: float) -> void:
 		var p: Dictionary = _vfx_list[i]
 		var kind := str(p.get("kind", "spark"))
 		var n: Node = p["node"]
+		var is_pooled := bool(p.get("pooled", false))
+		if is_pooled and (not is_instance_valid(n) or int(n.get_meta("pool_gen", -1)) != int(p.get("pool_gen", -2))):
+			var stale_last := _vfx_list.size() - 1
+			if i != stale_last:
+				_vfx_list[i] = _vfx_list[stale_last]
+			_vfx_list.pop_back()
+			continue
+		var expired := false
 		if kind == "spark":
 			p["life"] = float(p["life"]) - delta
 			var vel: Vector3 = p["vel"]
@@ -2212,26 +2225,21 @@ func _process(delta: float) -> void:
 			p["vel"] = vel
 			if is_instance_valid(n):
 				(n as Node3D).position += vel * delta
-			if float(p["life"]) <= 0.0:
-				if is_instance_valid(n): n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = float(p["life"]) <= 0.0
 		elif kind == "flash":
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n) and n is OmniLight3D:
-				(n as OmniLight3D).light_energy = lerpf(1.8 if GameState.reduce_flash_enabled else 7.5, 0.0, prog)
-			if prog >= 1.0:
-				if is_instance_valid(n): n.queue_free()
-				_vfx_list.remove_at(i)
+				var base_e := float(p.get("base_energy", 1.8 if GameState.reduce_flash_enabled else 7.5))
+				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
+			expired = prog >= 1.0
 		elif kind == "pillar":
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var sy := sin(prog * PI) * float(p.get("target", 1.35))
 				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			if prog >= 1.0:
-				if is_instance_valid(n): n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
 		elif kind == "beam":
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
@@ -2239,18 +2247,27 @@ func _process(delta: float) -> void:
 				var thin := lerpf(1.0, 0.08, prog)
 				var br := float(p.get("base_r", 0.14)) * thin
 				(n as Node3D).scale = Vector3(br, float(p.get("base_len", 1.0)), br)
-			if prog >= 1.0:
-				if is_instance_valid(n): n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
 		else:
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var s := lerpf(0.35, float(p["target"]), prog)
 				(n as Node3D).scale = Vector3(s, s if kind == "ring" else 0.25, s)
-			if prog >= 1.0:
-				if is_instance_valid(n): n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
+		if expired:
+			if is_pooled:
+				if is_instance_valid(n):
+					if _vfx_pool != null:
+						_vfx_pool.release_node(n)
+					elif n is Node3D:
+						(n as Node3D).visible = false
+			elif is_instance_valid(n):
+				n.queue_free()
+			var last_idx := _vfx_list.size() - 1
+			if i != last_idx:
+				_vfx_list[i] = _vfx_list[last_idx]
+			_vfx_list.pop_back()
 
 	_update_tournament_camera(delta)
 
