@@ -40,8 +40,8 @@ void sky() {
 	vec3 col = mix(horizon_col, sky_mid, smoothstep(0.0, 0.26, h));
 	col = mix(col, sky_top, smoothstep(0.22, 0.78, h));
 
-	// Nuvole basse illuminate dall'orizzonte
-	if (d.y > 0.01) {
+	// Nuvole basse illuminate dall'orizzonte, aurora e stelle solo nel pass visibile (no rebake cubemap)
+	if (!AT_CUBEMAP_PASS && d.y > 0.01) {
 		vec2 cuv = d.xz / (d.y + 0.18) * 1.6 + vec2(TIME * 0.008, -TIME * 0.004);
 		float cl = fbm(cuv);
 		col = mix(col, col * 1.45 + horizon_col * 0.25, smoothstep(0.45, 0.78, cl) * smoothstep(0.01, 0.25, d.y) * 0.5);
