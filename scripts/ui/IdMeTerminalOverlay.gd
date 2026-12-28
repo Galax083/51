@@ -305,7 +305,7 @@ func _rebuild_onboarding_ui() -> void:
 	_tag_validation_lbl = Label.new()
 	_tag_validation_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_tag_validation_lbl)
-	UiThemeFactory.set_accessibility_live(_tag_validation_lbl, Control.ACCESSIBILITY_LIVE_POLITE)
+	UiThemeFactory.set_accessibility_live(_tag_validation_lbl, AccessibilityServer.LIVE_POLITE)
 	root_vbox.add_child(_tag_validation_lbl)
 
 	# Badge / Avatar Investigativo
@@ -350,7 +350,7 @@ func _rebuild_onboarding_ui() -> void:
 	_onboarding_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_label(_onboarding_error_lbl)
 	_onboarding_error_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
-	UiThemeFactory.set_accessibility_live(_onboarding_error_lbl, Control.ACCESSIBILITY_LIVE_ASSERTIVE)
+	UiThemeFactory.set_accessibility_live(_onboarding_error_lbl, AccessibilityServer.LIVE_ASSERTIVE)
 	root_vbox.add_child(_onboarding_error_lbl)
 
 	UiThemeFactory.link_labeled_by(_tag_input, [tag_header])
@@ -727,7 +727,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_feedback_lbl.visible = false
 	_account_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_account_feedback_lbl)
-	UiThemeFactory.set_accessibility_live(_account_feedback_lbl, Control.ACCESSIBILITY_LIVE_POLITE)
+	UiThemeFactory.set_accessibility_live(_account_feedback_lbl, AccessibilityServer.LIVE_POLITE)
 	edit_vbox.add_child(_account_feedback_lbl)
 
 	UiThemeFactory.link_labeled_by(_account_tag_input, [acc_tag_lbl])
@@ -1011,7 +1011,7 @@ func _set_account_feedback(text: String, color: Color, is_error: bool = false) -
 		return
 	UiThemeFactory.set_accessibility_live(
 		_account_feedback_lbl,
-		Control.ACCESSIBILITY_LIVE_ASSERTIVE if is_error else Control.ACCESSIBILITY_LIVE_POLITE
+		AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
 	)
 	_account_feedback_lbl.text = text
 	_account_feedback_lbl.add_theme_color_override("font_color", color)

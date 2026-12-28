@@ -1117,7 +1117,7 @@ func _build_training_checklist_panel(parent: Control) -> void:
 	UiThemeFactory.apply_caption(_training_checklist_hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_training_checklist_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	UiThemeFactory.set_accessible_label(_training_checklist_hdr, "Progresso checklist allenamento")
-	UiThemeFactory.set_accessibility_live(_training_checklist_hdr, Control.ACCESSIBILITY_LIVE_POLITE)
+	UiThemeFactory.set_accessibility_live(_training_checklist_hdr, AccessibilityServer.LIVE_POLITE)
 	hdr_row.add_child(_training_checklist_hdr)
 
 	var clr_btn := Button.new()

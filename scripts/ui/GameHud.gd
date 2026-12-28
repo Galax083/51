@@ -283,7 +283,7 @@ func _build_ui() -> void:
 	UiThemeFactory.apply_label(_toast_label, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	UiThemeFactory.set_accessible_label(_toast_label, "Notifica HUD")
-	UiThemeFactory.set_accessibility_live(_toast_label, Control.ACCESSIBILITY_LIVE_POLITE)
+	UiThemeFactory.set_accessibility_live(_toast_label, AccessibilityServer.LIVE_POLITE)
 	_toast_label.visible = false
 	island.add_child(_toast_label)
 	_toast_label.set_meta("island_panel", island)
@@ -307,7 +307,7 @@ func _build_ui() -> void:
 	UiThemeFactory.apply_label(_prompt_label, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_prompt_label.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	UiThemeFactory.set_accessible_label(_prompt_label, "Suggerimento interazione")
-	UiThemeFactory.set_accessibility_live(_prompt_label, Control.ACCESSIBILITY_LIVE_POLITE)
+	UiThemeFactory.set_accessibility_live(_prompt_label, AccessibilityServer.LIVE_POLITE)
 	_prompt_panel.add_child(_prompt_label)
 
 	# Dialogue frosted glass sheet

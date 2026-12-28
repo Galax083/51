@@ -142,7 +142,7 @@ static func set_accessible_label(ctrl: Control, accessible_name: String, accessi
 	if not tooltip.is_empty():
 		ctrl.tooltip_text = tooltip
 
-static func set_accessibility_live(ctrl: Control, live_mode: Control.AccessibilityLiveMode = Control.ACCESSIBILITY_LIVE_POLITE) -> void:
+static func set_accessibility_live(ctrl: Control, live_mode: AccessibilityServer.AccessibilityLiveMode = AccessibilityServer.LIVE_POLITE) -> void:
 	if ctrl == null or not is_instance_valid(ctrl):
 		return
 	ctrl.accessibility_live = live_mode
