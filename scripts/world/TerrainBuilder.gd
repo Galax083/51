@@ -8,9 +8,11 @@ extends RefCounted
 const TERRAIN_SIZE := 180.0
 const TERRAIN_SUBDIVS := 64
 
+
 static func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 	var t := clampf((x - edge0) / maxf(0.0001, edge1 - edge0), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
+
 
 static func get_height_at(x: float, z: float) -> float:
 	# Altezza base ondulata (colline, avvallamenti, bordo montano)
@@ -35,13 +37,13 @@ static func get_height_at(x: float, z: float) -> float:
 
 	# Piazzole piatte per gli obiettivi principali
 	var pads := [
-		Vector3(0.0, 18.0, 8.5),     # Bunker Hatch + spawn
+		Vector3(0.0, 18.0, 8.5),  # Bunker Hatch + spawn
 		Vector3(-24.0, -6.0, 10.5),  # Obelisco Torneo + gufi
 		Vector3(19.0, -14.0, 10.5),  # Poligono // Mokujin-X Est
-		Vector3(32.0, 6.0, 7.5),     # Beacon Est
+		Vector3(32.0, 6.0, 7.5),  # Beacon Est
 		Vector3(-44.0, -28.0, 7.5),  # Beacon Ovest
-		Vector3(26.0, -48.0, 7.5),   # Beacon Nord
-		Vector3(0.0, -68.0, 11.0),   # Piazzale SlaughterHouse
+		Vector3(26.0, -48.0, 7.5),  # Beacon Nord
+		Vector3(0.0, -68.0, 11.0),  # Piazzale SlaughterHouse
 	]
 	for p in pads:
 		var d := Vector2(x - p.x, z - p.y).length()
@@ -49,6 +51,7 @@ static func get_height_at(x: float, z: float) -> float:
 		flat_mask = maxf(flat_mask, pm)
 
 	return h * (1.0 - clampf(flat_mask, 0.0, 1.0))
+
 
 static func build_valley_terrain() -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -92,13 +95,19 @@ static func build_valley_terrain() -> StaticBody3D:
 			var uv11 := Vector2(float(gx + 1) / float(TERRAIN_SUBDIVS), float(gz + 1) / float(TERRAIN_SUBDIVS))
 
 			# Triangolo 1 (CCW dall'alto -> normale +Y)
-			st.set_uv(uv00); st.add_vertex(p00)
-			st.set_uv(uv10); st.add_vertex(p10)
-			st.set_uv(uv01); st.add_vertex(p01)
+			st.set_uv(uv00)
+			st.add_vertex(p00)
+			st.set_uv(uv10)
+			st.add_vertex(p10)
+			st.set_uv(uv01)
+			st.add_vertex(p01)
 			# Triangolo 2
-			st.set_uv(uv10); st.add_vertex(p10)
-			st.set_uv(uv11); st.add_vertex(p11)
-			st.set_uv(uv01); st.add_vertex(p01)
+			st.set_uv(uv10)
+			st.add_vertex(p10)
+			st.set_uv(uv11)
+			st.add_vertex(p11)
+			st.set_uv(uv01)
+			st.add_vertex(p01)
 
 	st.generate_normals()
 	var arr_mesh := st.commit()
@@ -122,7 +131,10 @@ static func build_valley_terrain() -> StaticBody3D:
 
 	return body
 
-static func build_stunt_ramp(pos: Vector3, yaw_deg: float, width: float = 5.4, length: float = 8.6, height: float = 2.0) -> StaticBody3D:
+
+static func build_stunt_ramp(
+	pos: Vector3, yaw_deg: float, width: float = 5.4, length: float = 8.6, height: float = 2.0
+) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "StuntRamp"
 	body.position = pos
@@ -143,24 +155,42 @@ static func build_stunt_ramp(pos: Vector3, yaw_deg: float, width: float = 5.4, l
 	var tr := Vector3(hw, height, -hl)
 
 	# Piano inclinato (normale verso +Y/+Z)
-	st.add_vertex(fl); st.add_vertex(tr); st.add_vertex(fr)
-	st.add_vertex(fl); st.add_vertex(tl); st.add_vertex(tr)
+	st.add_vertex(fl)
+	st.add_vertex(tr)
+	st.add_vertex(fr)
+	st.add_vertex(fl)
+	st.add_vertex(tl)
+	st.add_vertex(tr)
 	# Retro verticale (-Z)
-	st.add_vertex(br); st.add_vertex(tl); st.add_vertex(bl)
-	st.add_vertex(br); st.add_vertex(tr); st.add_vertex(tl)
+	st.add_vertex(br)
+	st.add_vertex(tl)
+	st.add_vertex(bl)
+	st.add_vertex(br)
+	st.add_vertex(tr)
+	st.add_vertex(tl)
 	# Fianco sinistro (-X)
-	st.add_vertex(bl); st.add_vertex(tl); st.add_vertex(fl)
+	st.add_vertex(bl)
+	st.add_vertex(tl)
+	st.add_vertex(fl)
 	# Fianco destro (+X)
-	st.add_vertex(fr); st.add_vertex(tr); st.add_vertex(br)
+	st.add_vertex(fr)
+	st.add_vertex(tr)
+	st.add_vertex(br)
 	# Fondo
-	st.add_vertex(fl); st.add_vertex(fr); st.add_vertex(br)
-	st.add_vertex(fl); st.add_vertex(br); st.add_vertex(bl)
+	st.add_vertex(fl)
+	st.add_vertex(fr)
+	st.add_vertex(br)
+	st.add_vertex(fl)
+	st.add_vertex(br)
+	st.add_vertex(bl)
 	st.generate_normals()
 
 	var mesh := st.commit()
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = CharacterModelBuilder.make_pbr_mat(Color("#2a2e33"), 0.80, 0.25, false, Color("#ff7b1c"), 0.14, false, true)
+	mi.material_override = CharacterModelBuilder.make_pbr_mat(
+		Color("#2a2e33"), 0.80, 0.25, false, Color("#ff7b1c"), 0.14, false, true
+	)
 	body.add_child(mi)
 
 	var stripe := MeshInstance3D.new()
@@ -168,7 +198,9 @@ static func build_stunt_ramp(pos: Vector3, yaw_deg: float, width: float = 5.4, l
 	bm.size = Vector3(width * 0.92, 0.10, 0.55)
 	stripe.mesh = bm
 	stripe.position = Vector3(0.0, height + 0.02, -hl + 0.35)
-	stripe.material_override = CharacterModelBuilder.make_pbr_mat(Color("#ffb833"), 0.35, 0.1, false, Color("#ff881c"), 1.6)
+	stripe.material_override = CharacterModelBuilder.make_pbr_mat(
+		Color("#ffb833"), 0.35, 0.1, false, Color("#ff881c"), 1.6
+	)
 	body.add_child(stripe)
 
 	var col := CollisionShape3D.new()

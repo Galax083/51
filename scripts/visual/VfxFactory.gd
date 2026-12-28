@@ -19,6 +19,7 @@ static var _bolt_capsule: CapsuleMesh = null
 static var _unit_cyl: CylinderMesh = null
 static var _spike_cone: CylinderMesh = null
 
+
 static func get_spike_cone() -> CylinderMesh:
 	if _spike_cone == null:
 		_spike_cone = CylinderMesh.new()
@@ -27,6 +28,7 @@ static func get_spike_cone() -> CylinderMesh:
 		_spike_cone.height = 1.8
 		_spike_cone.radial_segments = 6
 	return _spike_cone
+
 
 static func get_spark_box(large: bool = false) -> BoxMesh:
 	if large:
@@ -39,11 +41,13 @@ static func get_spark_box(large: bool = false) -> BoxMesh:
 		_spark_box_sm.size = Vector3(0.10, 0.10, 0.10)
 	return _spark_box_sm
 
+
 static func get_unit_box() -> BoxMesh:
 	if _unit_box == null:
 		_unit_box = BoxMesh.new()
 		_unit_box.size = Vector3.ONE
 	return _unit_box
+
 
 static func get_ring_torus() -> TorusMesh:
 	if _ring_torus == null:
@@ -52,12 +56,14 @@ static func get_ring_torus() -> TorusMesh:
 		_ring_torus.outer_radius = 0.96
 	return _ring_torus
 
+
 static func get_slash_torus() -> TorusMesh:
 	if _slash_torus == null:
 		_slash_torus = TorusMesh.new()
 		_slash_torus.inner_radius = 0.95
 		_slash_torus.outer_radius = 1.18
 	return _slash_torus
+
 
 static func get_explosion_torus() -> TorusMesh:
 	if _exp_torus == null:
@@ -66,6 +72,7 @@ static func get_explosion_torus() -> TorusMesh:
 		_exp_torus.outer_radius = 1.35
 	return _exp_torus
 
+
 static func get_muzzle_sphere() -> SphereMesh:
 	if _muzzle_sphere == null:
 		_muzzle_sphere = SphereMesh.new()
@@ -73,12 +80,14 @@ static func get_muzzle_sphere() -> SphereMesh:
 		_muzzle_sphere.height = 0.48
 	return _muzzle_sphere
 
+
 static func get_orb_sphere() -> SphereMesh:
 	if _orb_sphere == null:
 		_orb_sphere = SphereMesh.new()
 		_orb_sphere.radius = 0.20
 		_orb_sphere.height = 0.40
 	return _orb_sphere
+
 
 static func get_proj_sphere(is_burst: bool) -> SphereMesh:
 	if is_burst:
@@ -93,12 +102,14 @@ static func get_proj_sphere(is_burst: bool) -> SphereMesh:
 		_proj_sphere_lg.height = 0.60
 	return _proj_sphere_lg
 
+
 static func get_explosion_sphere() -> SphereMesh:
 	if _exp_sphere == null:
 		_exp_sphere = SphereMesh.new()
 		_exp_sphere.radius = 1.65
 		_exp_sphere.height = 3.30
 	return _exp_sphere
+
 
 static func get_bolt_capsule() -> CapsuleMesh:
 	if _bolt_capsule == null:
@@ -107,6 +118,7 @@ static func get_bolt_capsule() -> CapsuleMesh:
 		_bolt_capsule.height = 0.78
 	return _bolt_capsule
 
+
 static func get_unit_cylinder() -> CylinderMesh:
 	if _unit_cyl == null:
 		_unit_cyl = CylinderMesh.new()
@@ -114,6 +126,7 @@ static func get_unit_cylinder() -> CylinderMesh:
 		_unit_cyl.bottom_radius = 1.15
 		_unit_cyl.height = 1.0
 	return _unit_cyl
+
 
 static func spawn_spark_burst(
 	parent: Node3D,
@@ -134,11 +147,15 @@ static func spawn_spark_burst(
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = pos
 		parent.add_child(mi)
-		var v := Vector3(randf_range(-1.0, 1.0), randf_range(0.3, 1.6), randf_range(-1.0, 1.0)).normalized() * randf_range(4.0, 10.0)
+		var v := (
+			Vector3(randf_range(-1.0, 1.0), randf_range(0.3, 1.6), randf_range(-1.0, 1.0)).normalized()
+			* randf_range(4.0, 10.0)
+		)
 		if use_kind:
 			out_list.append({"kind": "spark", "node": mi, "vel": v, "life": life})
 		else:
 			out_list.append({"node": mi, "vel": v, "life": life, "gravity": true})
+
 
 static func spawn_ring(
 	parent: Node3D,
@@ -159,29 +176,24 @@ static func spawn_ring(
 	out_list.append({"kind": "ring", "node": mi, "t": 0.0, "dur": dur, "target": target_scale})
 	return mi
 
+
 static func spawn_slash_arc(
-	parent: Node3D,
-	out_list: Array[Dictionary],
-	origin: Vector3,
-	color: Color,
-	target: Vector3
+	parent: Node3D, out_list: Array[Dictionary], origin: Vector3, color: Color, target: Vector3
 ) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = get_slash_torus()
 	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.08, 0.0, false, color, 4.4)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = origin
-	mi.rotation_degrees = Vector3(randf_range(-30, 30), atan2(target.x - origin.x, target.z - origin.z) * 57.3, randf_range(-40, 40))
+	mi.rotation_degrees = Vector3(
+		randf_range(-30, 30), atan2(target.x - origin.x, target.z - origin.z) * 57.3, randf_range(-40, 40)
+	)
 	mi.scale = Vector3(0.65, 0.28, 0.65)
 	parent.add_child(mi)
 	out_list.append({"kind": "slash", "node": mi, "t": 0.0, "dur": 0.16, "target": 1.35})
 
-static func spawn_muzzle_flash(
-	parent: Node3D,
-	out_list: Array[Dictionary],
-	pos: Vector3,
-	color: Color
-) -> void:
+
+static func spawn_muzzle_flash(parent: Node3D, out_list: Array[Dictionary], pos: Vector3, color: Color) -> void:
 	if not GameState.reduce_flash_enabled:
 		var flash := OmniLight3D.new()
 		flash.position = pos
@@ -200,12 +212,9 @@ static func spawn_muzzle_flash(
 	parent.add_child(sp)
 	out_list.append({"kind": "ring", "node": sp, "t": 0.0, "dur": 0.12, "target": 1.8})
 
+
 static func spawn_bolt_node(
-	parent: Node3D,
-	pos: Vector3,
-	dir: Vector3,
-	color: Color,
-	with_light: bool = true
+	parent: Node3D, pos: Vector3, dir: Vector3, color: Color, with_light: bool = true
 ) -> MeshInstance3D:
 	var bolt := MeshInstance3D.new()
 	bolt.mesh = get_bolt_capsule()
@@ -224,6 +233,7 @@ static func spawn_bolt_node(
 		pl.shadow_enabled = false
 		bolt.add_child(pl)
 	return bolt
+
 
 static func spawn_line_beam(
 	parent: Node3D,
@@ -247,15 +257,13 @@ static func spawn_line_beam(
 		mi.look_at(end_pos, Vector3.UP)
 		mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
 	mi.scale = Vector3(radius, length, radius)
-	out_list.append({"kind": "beam", "node": mi, "t": 0.0, "dur": dur, "target": 0.05, "base_r": radius, "base_len": length})
+	out_list.append(
+		{"kind": "beam", "node": mi, "t": 0.0, "dur": dur, "target": 0.05, "base_r": radius, "base_len": length}
+	)
+
 
 static func spawn_bone_pillars(
-	parent: Node3D,
-	out_list: Array[Dictionary],
-	center: Vector3,
-	forward: Vector3,
-	color: Color,
-	count: int = 5
+	parent: Node3D, out_list: Array[Dictionary], center: Vector3, forward: Vector3, color: Color, count: int = 5
 ) -> void:
 	var fwd := Vector3(forward.x, 0.0, forward.z).normalized()
 	if fwd.length_squared() < 0.01:
@@ -276,6 +284,7 @@ static func spawn_bone_pillars(
 		parent.add_child(mi)
 		out_list.append({"kind": "pillar", "node": mi, "t": 0.0, "dur": 0.52, "target": 1.35})
 
+
 static func spawn_occult_seal(
 	parent: Node3D,
 	out_list: Array[Dictionary],
@@ -290,7 +299,9 @@ static func spawn_occult_seal(
 	else:
 		spawn_ring(parent, out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
 		spawn_ring(parent, out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
-	spawn_line_beam(parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48)
+	spawn_line_beam(
+		parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48
+	)
 	if not GameState.reduce_flash_enabled:
 		if vfx_pool != null:
 			vfx_pool.spawn_flash(out_list, center + Vector3(0.0, 1.1, 0.0), color, 7.0, radius * 3.0, 0.24)
@@ -303,6 +314,7 @@ static func spawn_occult_seal(
 			flash.shadow_enabled = false
 			parent.add_child(flash)
 			out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.24, "base_energy": 7.0})
+
 
 static func spawn_debris_chunks(
 	parent: Node,
@@ -320,7 +332,10 @@ static func spawn_debris_chunks(
 		rb.mass = 2.0
 		rb.collision_layer = CollisionLayers.DESTRUCTIBLES
 		rb.collision_mask = CollisionLayers.DEBRIS_MASK
-		rb.position = origin + Vector3(randf_range(-spread_xy, spread_xy), randf_range(-0.2, 0.45), randf_range(-spread_xy, spread_xy))
+		rb.position = (
+			origin
+			+ Vector3(randf_range(-spread_xy, spread_xy), randf_range(-0.2, 0.45), randf_range(-spread_xy, spread_xy))
+		)
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
 		var sz := Vector3(randf_range(0.28, 0.56), randf_range(0.10, 0.24), randf_range(0.16, 0.36))
@@ -334,11 +349,14 @@ static func spawn_debris_chunks(
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rb.add_child(mi)
 		parent.add_child(rb)
-		rb.apply_central_impulse(Vector3(randf_range(-5.8, 5.8), randf_range(4.0, 8.4), randf_range(-5.8, 5.8) + z_bias))
+		rb.apply_central_impulse(
+			Vector3(randf_range(-5.8, 5.8), randf_range(4.0, 8.4), randf_range(-5.8, 5.8) + z_bias)
+		)
 		rb.apply_torque_impulse(Vector3(randf_range(-6.5, 6.5), randf_range(-6.5, 6.5), randf_range(-6.5, 6.5)))
 		var tw: Tween = rb.create_tween()
 		tw.tween_interval(lifetime)
 		tw.tween_callback(rb.queue_free)
+
 
 static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool: VfxPool = null) -> void:
 	for i in range(vfx_list.size() - 1, -1, -1):

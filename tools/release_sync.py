@@ -113,7 +113,11 @@ def build_changelog_template(version: str, mode: str, tag: str) -> str:
             "Il prossimo pacchetto completo scaricabile arrivera' con la versione principale successiva."
         )
     if mode == "MAJOR_RELEASE_0X":
-        label = f"Beta {ver}" if ver.startswith("1.") or (ver.split(".")[0].isdigit() and int(ver.split(".")[0]) >= 1) else f"Alpha {ver}"
+        label = (
+            f"Beta {ver}"
+            if ver.startswith("1.") or (ver.split(".")[0].isdigit() and int(ver.split(".")[0]) >= 1)
+            else f"Alpha {ver}"
+        )
         return (
             f"**The Slaughter~out!? — {label} (`{tag}`)**\n\n"
             f"Nuova versione principale disponibile con pacchetto Windows 64-bit.\n\n"
@@ -189,11 +193,7 @@ def verify_godot() -> None:
         check=False,
     )
     combined = (res.stdout or "") + "\n" + (res.stderr or "")
-    errors = [
-        line
-        for line in combined.splitlines()
-        if re.search(r"SCRIPT ERROR|Parse Error", line)
-    ]
+    errors = [line for line in combined.splitlines() if re.search(r"SCRIPT ERROR|Parse Error", line)]
     if res.returncode != 0 or errors:
         print("\n".join(errors) if errors else combined)
         raise SystemExit(f"Verifica Godot --quit fallita (code={res.returncode}).")
@@ -212,11 +212,7 @@ def verify_godot() -> None:
             check=False,
         )
         out = (chk.stdout or "") + "\n" + (chk.stderr or "")
-        bad = [
-            line
-            for line in out.splitlines()
-            if re.search(r"SCRIPT ERROR|Parse Error|\[FAIL\]", line)
-        ]
+        bad = [line for line in out.splitlines() if re.search(r"SCRIPT ERROR|Parse Error|\[FAIL\]", line)]
         if chk.returncode != 0 or bad:
             print("\n".join(bad) if bad else out)
             raise SystemExit(f"Verifica verify_project.tscn fallita (code={chk.returncode}).")
@@ -257,9 +253,7 @@ def export_windows(version: str, tag: str | None = None) -> Path:
 def git_push_main() -> None:
     status = run(["git", "status", "--porcelain"], capture=True)
     if status.stdout.strip():
-        raise SystemExit(
-            "Working tree non pulito: fai prima git commit e poi esegui --git-push."
-        )
+        raise SystemExit("Working tree non pulito: fai prima git commit e poi esegui --git-push.")
     run(["git", "push", "origin", "main"])
     print("[OK] Push su origin/main completato.")
 
@@ -311,9 +305,7 @@ def trigger_windows_release_workflow(
             if status in ("queued", "in_progress") and head_branch == tag:
                 run_id = int(entry["databaseId"])
                 run_url = str(entry.get("url", ""))
-                print(
-                    f"[OK] Workflow CI {WINDOWS_WORKFLOW_FILE} già attivo per {tag}: {run_url}"
-                )
+                print(f"[OK] Workflow CI {WINDOWS_WORKFLOW_FILE} già attivo per {tag}: {run_url}")
                 break
 
     if run_id is None:
@@ -341,9 +333,7 @@ def trigger_windows_release_workflow(
             if rows:
                 run_id = int(rows[0]["databaseId"])
                 run_url = str(rows[0].get("url", ""))
-        print(
-            f"[OK] Workflow CI {WINDOWS_WORKFLOW_FILE} avviato per {tag}: {run_url}"
-        )
+        print(f"[OK] Workflow CI {WINDOWS_WORKFLOW_FILE} avviato per {tag}: {run_url}")
 
     if wait and run_id is not None:
         run([gh_bin, "run", "watch", str(run_id), "--exit-status"])
@@ -449,8 +439,7 @@ def _load_env_local(env_path: Path = ENV_LOCAL_PATH) -> dict[str, str]:
         norm_key = key.strip()
         norm_val = val.strip()
         if len(norm_val) >= 2 and (
-            (norm_val[0] == '"' and norm_val[-1] == '"')
-            or (norm_val[0] == "'" and norm_val[-1] == "'")
+            (norm_val[0] == '"' and norm_val[-1] == '"') or (norm_val[0] == "'" and norm_val[-1] == "'")
         ):
             norm_val = norm_val[1:-1]
         if norm_key:
@@ -498,18 +487,14 @@ def _load_and_validate_changelog(version: str, mode: str) -> str:
         message = _apply_patch_header(message, version)
     ok, length, rule = validate_changelog_length(message, mode)
     if not ok:
-        raise SystemExit(
-            f"Changelog non conforme per {mode}: lunghezza {length} (richiesto {rule} caratteri)."
-        )
+        raise SystemExit(f"Changelog non conforme per {mode}: lunghezza {length} (richiesto {rule} caratteri).")
     return message
 
 
 def send_discord_update(*, mode: str, version: str) -> None:
     message = _load_and_validate_changelog(version, mode)
     dotenv = _load_env_local()
-    raw_urls = _get_env_value("DISCORD_WEBHOOK_URLS", dotenv) or _get_env_value(
-        "DISCORD_WEBHOOK_URL", dotenv
-    )
+    raw_urls = _get_env_value("DISCORD_WEBHOOK_URLS", dotenv) or _get_env_value("DISCORD_WEBHOOK_URL", dotenv)
     webhook_urls: list[str] = []
     for part in re.split(r"[\r\n,]+", raw_urls):
         candidate = part.strip().strip('"').strip("'")
@@ -552,7 +537,9 @@ def send_discord_update(*, mode: str, version: str) -> None:
             except Exception as exc:
                 err = _redact_secrets(str(exc), webhook_urls)
                 raise SystemExit(f"Errore imprevisto invio Discord: {err}") from None
-            print(f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato (webhook {wh_idx}/{len(webhook_urls)}, {len(chunk)} car.).")
+            print(
+                f"[OK] Messaggio Discord {idx}/{len(chunks)} inviato (webhook {wh_idx}/{len(webhook_urls)}, {len(chunk)} car.)."
+            )
 
 
 def chunk_telegram_text(text: str, max_len: int = TELEGRAM_MAX_LEN) -> list[str]:
@@ -569,7 +556,9 @@ def send_telegram_update(
     changelog = _load_and_validate_changelog(version, mode)
     if include_download_links and mode == "MAJOR_RELEASE_0X":
         release_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/tag/{tag}"
-        win_zip_url = f"https://github.com/{GITHUB_REPO_SLUG}/releases/download/{tag}/TheSlaughterOut_Windows64_{tag}.zip"
+        win_zip_url = (
+            f"https://github.com/{GITHUB_REPO_SLUG}/releases/download/{tag}/TheSlaughterOut_Windows64_{tag}.zip"
+        )
         footer_lines: list[str] = []
         if release_url not in changelog:
             footer_lines.append(f"GitHub Release: {release_url}")
@@ -585,7 +574,9 @@ def send_telegram_update(
     thread_raw = _get_env_value("TELEGRAM_THREAD_ID", dotenv)
 
     if not bot_token:
-        raise SystemExit("Config Telegram invalida: manca TELEGRAM_BOT_TOKEN (configura C:\\SLA\\.env.local o env var).")
+        raise SystemExit(
+            "Config Telegram invalida: manca TELEGRAM_BOT_TOKEN (configura C:\\SLA\\.env.local o env var)."
+        )
     if not chat_id:
         raise SystemExit("Config Telegram invalida: manca TELEGRAM_CHAT_ID (configura C:\\SLA\\.env.local o env var).")
 
@@ -668,21 +659,49 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", required=True, help="Numero versione senza 'v' (es. 0.7 o 0.7.1)")
     parser.add_argument("--tag", default=None, help="Tag release personalizzato (default: alpha-0.X o beta-1.0)")
     parser.add_argument("--title", default=None, help="Titolo GitHub Release personalizzato")
-    parser.add_argument("--local-step", action="store_true", help="Step intermedio locale (es. 7A.4): nessun push, tag, Release, export o annuncio Discord/Telegram")
+    parser.add_argument(
+        "--local-step",
+        action="store_true",
+        help="Step intermedio locale (es. 7A.4): nessun push, tag, Release, export o annuncio Discord/Telegram",
+    )
     parser.add_argument("--godot-check", action="store_true", help="Esegue check headless Godot")
-    parser.add_argument("--skip-godot-verify", action="store_true", help="Salta esplicitamente la verifica headless Godot (opt-out intenzionale)")
-    parser.add_argument("--export-win", action="store_true", help="Esporta e zippa build Windows 64-bit (attivo solo in MAJOR_RELEASE_0X)")
-    parser.add_argument("--ci-win", action="store_true", help="Avvia il workflow GitHub Actions Windows (attivo solo in MAJOR_RELEASE_0X)")
+    parser.add_argument(
+        "--skip-godot-verify",
+        action="store_true",
+        help="Salta esplicitamente la verifica headless Godot (opt-out intenzionale)",
+    )
+    parser.add_argument(
+        "--export-win",
+        action="store_true",
+        help="Esporta e zippa build Windows 64-bit (attivo solo in MAJOR_RELEASE_0X)",
+    )
+    parser.add_argument(
+        "--ci-win",
+        action="store_true",
+        help="Avvia il workflow GitHub Actions Windows (attivo solo in MAJOR_RELEASE_0X)",
+    )
     parser.add_argument("--wait-ci", action="store_true", help="Attende il completamento del workflow GitHub Actions")
-    parser.add_argument("--git-push", action="store_true", help="Esegue git push su origin/main (attivo solo in MAJOR_RELEASE_0X)")
-    parser.add_argument("--github-release", action="store_true", help="Crea/aggiorna GitHub Release (attivo solo in MAJOR_RELEASE_0X)")
+    parser.add_argument(
+        "--git-push", action="store_true", help="Esegue git push su origin/main (attivo solo in MAJOR_RELEASE_0X)"
+    )
+    parser.add_argument(
+        "--github-release", action="store_true", help="Crea/aggiorna GitHub Release (attivo solo in MAJOR_RELEASE_0X)"
+    )
     parser.add_argument("--discord", action="store_true", help="Invia changelog al webhook Discord")
     parser.add_argument("--telegram", action="store_true", help="Invia changelog al topic Telegram")
     parser.add_argument("--master-bible", action="store_true", help="Rigenera SLA_MASTER_BIBLE")
     parser.add_argument("--no-master-bible", action="store_true", help="Salta la rigenerazione di SLA_MASTER_BIBLE")
-    parser.add_argument("--patch-only", action="store_true", help="Forza modalita' LOCAL_PATCH_0XY anche su versioni a 2 segmenti")
-    parser.add_argument("--dry-run", action="store_true", help="Simula e stampa il piano di esecuzione senza modificare file, Git o servizi remoti")
-    parser.add_argument("--all", action="store_true", help="Esegue tutte le azioni consentite dalla modalita' rilevata per la versione")
+    parser.add_argument(
+        "--patch-only", action="store_true", help="Forza modalita' LOCAL_PATCH_0XY anche su versioni a 2 segmenti"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Simula e stampa il piano di esecuzione senza modificare file, Git o servizi remoti",
+    )
+    parser.add_argument(
+        "--all", action="store_true", help="Esegue tutte le azioni consentite dalla modalita' rilevata per la versione"
+    )
     args = parser.parse_args(argv)
 
     if args.godot_check and args.skip_godot_verify:
@@ -695,17 +714,19 @@ def main(argv: list[str] | None = None) -> int:
     is_local_step = mode == "LOCAL_STEP"
     is_patch_mode = mode == "LOCAL_PATCH_0XY"
 
-    explicit_actions = any((
-        args.godot_check,
-        args.export_win,
-        args.ci_win,
-        args.git_push,
-        args.github_release,
-        args.discord,
-        args.telegram,
-        args.master_bible,
-        args.all,
-    ))
+    explicit_actions = any(
+        (
+            args.godot_check,
+            args.export_win,
+            args.ci_win,
+            args.git_push,
+            args.github_release,
+            args.discord,
+            args.telegram,
+            args.master_bible,
+            args.all,
+        )
+    )
     use_mode_defaults = not explicit_actions or bool(args.all)
 
     if is_local_step:
@@ -783,9 +804,13 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"Template changelog non valido per {mode}: {tpl_len} ({tpl_rule}).")
 
     if is_local_step:
-        print(f"[INFO] Modalita' LOCAL_STEP attiva per {ver}: nessun push, tag, Release, export o annuncio Discord/Telegram.")
+        print(
+            f"[INFO] Modalita' LOCAL_STEP attiva per {ver}: nessun push, tag, Release, export o annuncio Discord/Telegram."
+        )
     elif is_patch_mode:
-        print(f"[INFO] Modalita' LOCAL_PATCH_0XY attiva per {ver}: solo verifica locale, Bibbia/ponte e changelog < {PATCH_CHANGELOG_MAX_LEN} car.")
+        print(
+            f"[INFO] Modalita' LOCAL_PATCH_0XY attiva per {ver}: solo verifica locale, Bibbia/ponte e changelog < {PATCH_CHANGELOG_MAX_LEN} car."
+        )
     else:
         print(f"[INFO] Modalita' MAJOR_RELEASE_0X attiva per {ver} (tag={tag}).")
 
@@ -799,7 +824,9 @@ def main(argv: list[str] | None = None) -> int:
     if do_tag:
         create_annotated_tag(tag, f"Release {tag} — The Slaughter~out!?")
     if do_gh_release:
-        publish_github_release(ver, win_zip, ci_win=do_ci_win, wait_ci=args.wait_ci, tag_override=tag, title_override=args.title)
+        publish_github_release(
+            ver, win_zip, ci_win=do_ci_win, wait_ci=args.wait_ci, tag_override=tag, title_override=args.title
+        )
     elif do_ci_win and args.ci_win:
         trigger_windows_release_workflow(tag, wait=args.wait_ci)
     if do_discord:

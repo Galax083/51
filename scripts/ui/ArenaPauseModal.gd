@@ -4,10 +4,10 @@ extends Control
 ## Pause-safe Dark Glass Industrial arena pause modal.
 ## Runs with PROCESS_MODE_WHEN_PAUSED over a frozen TournamentMatch arena.
 
-signal resume_requested()
-signal mode_action_requested()
-signal training_panel_requested()
-signal return_to_hub_requested()
+signal resume_requested
+signal mode_action_requested
+signal training_panel_requested
+signal return_to_hub_requested
 
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _modal_panel: PanelContainer = null
@@ -79,12 +79,7 @@ func _build_ui() -> void:
 	_modal_panel.name = "ArenaPauseGlassPanel"
 	_modal_panel.custom_minimum_size = Vector2(880, 0)
 	var modal_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(
-		UiThemeFactory.COL_ACCENT,
-		Color(0.038, 0.055, 0.078, 0.95),
-		2,
-		14,
-		30,
-		24
+		UiThemeFactory.COL_ACCENT, Color(0.038, 0.055, 0.078, 0.95), 2, 14, 30, 24
 	)
 	UiThemeFactory.apply_panel_style(_modal_panel, modal_sb)
 	UiThemeFactory.attach_glass_blur_backdrop(_modal_panel, Color(0.028, 0.044, 0.064, 0.86), 3.0)
@@ -121,8 +116,7 @@ func _build_ui() -> void:
 	var badge_panel := PanelContainer.new()
 	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	badge_panel.add_theme_stylebox_override(
-		"panel",
-		UiThemeFactory.make_capsule_chip_style(Color(0.05, 0.14, 0.11, 0.92), UiThemeFactory.COL_ACCENT)
+		"panel", UiThemeFactory.make_capsule_chip_style(Color(0.05, 0.14, 0.11, 0.92), UiThemeFactory.COL_ACCENT)
 	)
 	_mode_badge_lbl = Label.new()
 	_mode_badge_lbl.text = "MATCH 1v1"
@@ -195,8 +189,7 @@ func _build_ui() -> void:
 	_forfeit_panel.name = "ForfeitConfirmPanel"
 	_forfeit_panel.visible = false
 	_forfeit_panel.add_theme_stylebox_override(
-		"panel",
-		UiThemeFactory.make_panel_style(UiThemeFactory.COL_DANGER, Color(0.14, 0.045, 0.06, 0.95), 2)
+		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_DANGER, Color(0.14, 0.045, 0.06, 0.95), 2)
 	)
 	actions_col.add_child(_forfeit_panel)
 
@@ -401,12 +394,7 @@ func refresh_theme_and_settings() -> void:
 	UiThemeFactory.refresh_node_typography(self)
 	if _modal_panel != null and is_instance_valid(_modal_panel):
 		var modal_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(
-			UiThemeFactory.COL_ACCENT,
-			Color(0.038, 0.055, 0.078, 0.95),
-			2,
-			14,
-			30,
-			24
+			UiThemeFactory.COL_ACCENT, Color(0.038, 0.055, 0.078, 0.95), 2, 14, 30, 24
 		)
 		UiThemeFactory.apply_panel_style(_modal_panel, modal_sb)
 	UiThemeFactory.refresh_node_high_contrast(self)
@@ -433,7 +421,9 @@ func _on_setting_toggled(enabled: bool, setting_key: String) -> void:
 
 func _on_input_preset_toggled(keyboard_only: bool) -> void:
 	if has_node("/root/GameState"):
-		get_node("/root/GameState").call("set_setting", "input_preset", "keyboard_only" if keyboard_only else "pc_primary")
+		get_node("/root/GameState").call(
+			"set_setting", "input_preset", "keyboard_only" if keyboard_only else "pc_primary"
+		)
 
 
 func _on_resume_pressed() -> void:

@@ -82,9 +82,7 @@ GODOT3_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "Discord webhook URL",
-        re.compile(
-            r"https?://(?:canary\.|ptb\.)?discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9._-]+"
-        ),
+        re.compile(r"https?://(?:canary\.|ptb\.)?discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9._-]+"),
     ),
     (
         "Telegram bot token",
@@ -123,8 +121,7 @@ def _run_git(repo_root: Path, args: list[str], *, check: bool = True) -> subproc
     return subprocess.run(
         ["git", *args],
         cwd=str(repo_root),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -136,8 +133,7 @@ def _run_git_bytes(repo_root: Path, args: list[str]) -> bytes | None:
     proc = subprocess.run(
         ["git", *args],
         cwd=str(repo_root),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         check=False,
     )
     if proc.returncode != 0:
@@ -341,11 +337,7 @@ def _is_binary_path(rel_path: str) -> bool:
 
 def check_secrets(repo_root: Path, files: list[str], *, staged: bool) -> list[Finding]:
     findings: list[Finding] = []
-    candidate_files = [
-        p
-        for p in files
-        if _norm_rel_path(p) not in SECRET_ALLOWLIST_PATHS and not _is_binary_path(p)
-    ]
+    candidate_files = [p for p in files if _norm_rel_path(p) not in SECRET_ALLOWLIST_PATHS and not _is_binary_path(p)]
     if not candidate_files:
         return findings
 
@@ -391,10 +383,7 @@ def run_optional_linters(
     gdlint_bin = shutil.which("gdlint")
 
     if ruff_bin is None:
-        msg = (
-            "[NOTICE] Optional linter 'ruff' not found on PATH; skipping ruff check. "
-            "Install with: pip install ruff"
-        )
+        msg = "[NOTICE] Optional linter 'ruff' not found on PATH; skipping ruff check. Install with: pip install ruff"
         print(msg)
         if strict_tools:
             failures.append("[strict-tools] Required linter 'ruff' was not found on PATH.")
@@ -430,9 +419,7 @@ def run_optional_linters(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Run zero-install pre-commit and repository checks for Galax083/51."
-    )
+    parser = argparse.ArgumentParser(description="Run zero-install pre-commit and repository checks for Galax083/51.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--staged",
@@ -464,11 +451,7 @@ def main(argv: list[str] | None = None) -> int:
 
     check_all = bool(args.all)
     staged = not check_all
-    repo_root = (
-        args.repo_root.resolve()
-        if args.repo_root is not None
-        else _resolve_repo_root()
-    )
+    repo_root = args.repo_root.resolve() if args.repo_root is not None else _resolve_repo_root()
 
     files = _list_target_files(repo_root, check_all=check_all)
     py_files = [p for p in files if p.endswith(".py")]
@@ -494,8 +477,7 @@ def main(argv: list[str] | None = None) -> int:
         for failure in linter_failures:
             print(failure, file=sys.stderr)
         print(
-            f"[pre-commit] FAILED ({len(findings)} stdlib finding(s), "
-            f"{len(linter_failures)} linter failure(s)).",
+            f"[pre-commit] FAILED ({len(findings)} stdlib finding(s), {len(linter_failures)} linter failure(s)).",
             file=sys.stderr,
         )
         return 1

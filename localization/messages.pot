@@ -2439,6 +2439,11 @@ msgid "Ruggito Kyokushin"
 msgstr ""
 
 #: scripts/title/TitleScreen.gd
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_HIGH_CONTRAST"
 msgstr ""
 
