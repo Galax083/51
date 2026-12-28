@@ -1188,11 +1188,35 @@ func _ready() -> void:
 	var music_ok := true
 	for aid110 in ["menu", "parcheggio_slug", "waiting_room", "sparkwood_esterna", "silence_forest", "sala_attesa", "owl_cave_arena", "monastero_shadowslug", "ny_piazza_centrale", "ny_cimitero", "ny_madonnina"]:
 		AudioManager.play_arena_music(aid110)
-		if AudioManager.get_current_track().is_empty():
+		var expected_track: String = str(AudioManager.ARENA_MUSIC.get(aid110, ""))
+		if AudioManager.get_current_track() != expected_track or expected_track.is_empty():
 			music_ok = false
-	_check(music_ok, "v1.10: play_arena_music funziona per le 10 arene + menu")
+	_check(music_ok, "v1.10: play_arena_music aggiorna get_current_track immediatamente per le 10 arene + menu")
 	var p3d: AudioStreamPlayer3D = AudioManager.play_sfx_3d(self, "hit", Vector3.ZERO)
 	_check(p3d != null and p3d.bus == &"SFX", "v1.10: play_sfx_3d restituisce AudioStreamPlayer3D su bus SFX")
+	var ambient_non_blocking_ok := true
+	var ambient_max_us := 0
+	for amb_id in ["strager_wind", "strager_tape", "strager_shrine"]:
+		var amb_t0 := Time.get_ticks_usec()
+		AudioManager.set_ambient_layer(amb_id, 0.5)
+		var amb_dt := Time.get_ticks_usec() - amb_t0
+		ambient_max_us = maxi(ambient_max_us, amb_dt)
+		if amb_dt >= 20000 or not is_equal_approx(AudioManager.get_ambient_weight(amb_id), 0.5):
+			ambient_non_blocking_ok = false
+	AudioManager.set_ambient_layer("strager_wind", 0.6)
+	AudioManager.stop_all_ambient()
+	for amb_id in ["strager_wind", "strager_tape", "strager_shrine"]:
+		if not is_zero_approx(AudioManager.get_ambient_weight(amb_id)):
+			ambient_non_blocking_ok = false
+	_check(ambient_non_blocking_ok, "v1.10: set_ambient_layer non bloccante (max %d us < 20000 us) e stop_all_ambient azzera i pesi" % ambient_max_us)
+	var audio_wait_frames := 0
+	while (not AudioManager._music_tracks.has("slug_lofi") or not AudioManager._music_tracks.has("ny_night_beat")) and audio_wait_frames < 200:
+		OS.delay_msec(10)
+		await get_tree().process_frame
+		audio_wait_frames += 1
+	var lofi_stream: AudioStreamWAV = AudioManager._music_tracks.get("slug_lofi") as AudioStreamWAV
+	var ny_stream: AudioStreamWAV = AudioManager._music_tracks.get("ny_night_beat") as AudioStreamWAV
+	_check(lofi_stream != null and lofi_stream == ny_stream, "v1.10: slug_lofi e ny_night_beat condividono lo stesso AudioStreamWAV")
 	var sh_ok := true
 	for sp in VfxPool.SHADER_PATHS:
 		if load(sp) as Shader == null:
