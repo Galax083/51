@@ -1010,17 +1010,19 @@ func _suite_arenas() -> void:
 			return
 
 	_set_step("arenas_return_hub")
-	if (_qa_debug_hud or _qa_debug_gizmos) and has_node("/root/DebugSuite"):
-		DebugSuite.close_all()
+	var dbg_arenas: Node = get_node_or_null("/root/DebugSuite")
+	if (_qa_debug_hud or _qa_debug_gizmos) and dbg_arenas != null:
+		dbg_arenas.call("close_all")
 	await _return_to_hub_and_verify()
 
 func _apply_requested_debug_overlays() -> void:
-	if not has_node("/root/DebugSuite"):
+	var dbg: Node = get_node_or_null("/root/DebugSuite")
+	if dbg == null:
 		return
 	if _qa_debug_hud:
-		DebugSuite.set_telemetry_visible(true)
+		dbg.call("set_telemetry_visible", true)
 	if _qa_debug_gizmos:
-		DebugSuite.set_gizmos_enabled(true)
+		dbg.call("set_gizmos_enabled", true)
 
 func _reset_qa_time_scale() -> void:
 	if has_node("/root/TimeScaleManager"):
@@ -1957,34 +1959,35 @@ func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 	print("[LIVE_QA] Alpha 0.6.5 weapon pickup OK socket=%s" % wa.active_socket)
 
 	# 5) SLA Debug Suite verification (F3, F4, F5, F6, F7, F9)
-	if not has_node("/root/DebugSuite"):
+	var dbg: Node = get_node_or_null("/root/DebugSuite")
+	if dbg == null:
 		_fail("DebugSuite autoload missing")
 		return
-	DebugSuite.close_all()
+	dbg.call("close_all")
 	TimeScaleManager.clear_all()
 
 	# F3 Telemetry HUD
-	DebugSuite.toggle_telemetry()
-	var tel_panel: Control = DebugSuite.get("_telemetry_panel") as Control
+	dbg.call("toggle_telemetry")
+	var tel_panel: Control = dbg.get("_telemetry_panel") as Control
 	if tel_panel == null or not tel_panel.visible:
 		_fail("DebugSuite F3 TelemetryPanel did not open")
 		return
 
 	# F4 Gizmos 3D
-	var gizmos_on: bool = DebugSuite.toggle_gizmos()
+	var gizmos_on: bool = bool(dbg.call("toggle_gizmos"))
 	if not gizmos_on:
 		_fail("DebugSuite F4 Gizmos 3D did not enable")
 		return
 
 	# F5 Sandbox
-	DebugSuite.toggle_sandbox()
-	var sand_panel: Control = DebugSuite.get("_sandbox_panel") as Control
+	dbg.call("toggle_sandbox")
+	var sand_panel: Control = dbg.get("_sandbox_panel") as Control
 	if sand_panel == null or not sand_panel.visible:
 		_fail("DebugSuite F5 SandboxPanel did not open")
 		return
 
 	# F6 Frame-Step + resume
-	DebugSuite.trigger_frame_step()
+	dbg.call("trigger_frame_step")
 	await _wait_frames(3)
 	if _failed:
 		return
@@ -2000,14 +2003,14 @@ func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 		return
 
 	# F7 Inspector
-	DebugSuite.toggle_inspector()
-	var insp_panel: Control = DebugSuite.get("_inspector_panel") as Control
+	dbg.call("toggle_inspector")
+	var insp_panel: Control = dbg.get("_inspector_panel") as Control
 	if insp_panel == null or not insp_panel.visible:
 		_fail("DebugSuite F7 InspectorPanel did not open")
 		return
 
 	# F9 Repro Snapshot
-	var snap_res: Dictionary = DebugSuite.trigger_repro_snapshot({"suite": "live_qa_gameplay"})
+	var snap_res: Dictionary = dbg.call("trigger_repro_snapshot", {"suite": "live_qa_gameplay"}) as Dictionary
 	var json_path: String = str(snap_res.get("json_path", ""))
 	if not bool(snap_res.get("ok", false)) or json_path.is_empty() or not FileAccess.file_exists(json_path):
 		_fail("DebugSuite F9 trigger_repro_snapshot failed: %s" % str(snap_res))
@@ -2025,8 +2028,8 @@ func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 		sand_panel.visible = false
 	if insp_panel != null:
 		insp_panel.visible = false
-	DebugSuite.set_telemetry_visible(true)
-	DebugSuite.set_gizmos_enabled(true)
+	dbg.call("set_telemetry_visible", true)
+	dbg.call("set_gizmos_enabled", true)
 	await _wait_frames(3)
 	if _failed:
 		return
@@ -2035,11 +2038,11 @@ func _gameplay_alpha065_weapon_and_debug_suite() -> void:
 		return
 
 	# Cleanup: close panels unless explicitly kept open by CLI flags
-	DebugSuite.close_all()
+	dbg.call("close_all")
 	if _qa_debug_hud:
-		DebugSuite.set_telemetry_visible(true)
+		dbg.call("set_telemetry_visible", true)
 	if _qa_debug_gizmos:
-		DebugSuite.set_gizmos_enabled(true)
+		dbg.call("set_gizmos_enabled", true)
 	TimeScaleManager.clear_all()
 	await _wait_frames(2)
 	print("[LIVE_QA] Alpha 0.6.5 weapon_and_debug_suite OK")

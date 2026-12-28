@@ -179,7 +179,9 @@ var captions_enabled: bool = false
 var sfx_captions_enabled: bool = true
 var caption_scale: float = 1.0
 
-var dev_overlay: DevOverlay = null
+const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
+
+var dev_overlay: CanvasLayer = null
 var save_recovery_pending: bool = false
 var pending_save_recovery: Dictionary = {}
 var last_quarantined_files: Array[String] = []
@@ -269,7 +271,15 @@ func _attach_dev_overlay() -> void:
 		return
 	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
 		return
-	dev_overlay = DevOverlay.new()
+	if not ResourceLoader.exists(DEV_OVERLAY_SCRIPT_PATH):
+		return
+	var overlay_script: Resource = ResourceLoader.load(DEV_OVERLAY_SCRIPT_PATH)
+	if not (overlay_script is GDScript):
+		return
+	var inst: Variant = (overlay_script as GDScript).new()
+	if not (inst is CanvasLayer):
+		return
+	dev_overlay = inst as CanvasLayer
 	add_child(dev_overlay)
 
 func _connect_event_bus() -> void:
