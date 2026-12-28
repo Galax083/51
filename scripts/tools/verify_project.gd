@@ -2412,6 +2412,86 @@ func _ready() -> void:
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
 
+	# Verifica StepAssistHelper condiviso (costante STEP_HEIGHT + apply su CharacterBody3D airborne e grounded)
+	StepAssistHelper.apply(null)
+	var step_const_ok: bool = is_equal_approx(StepAssistHelper.STEP_HEIGHT, 0.32)
+	var step_test_root: Node3D = Node3D.new()
+	step_test_root.name = "StepAssistTestRoot"
+	add_child(step_test_root)
+	var step_floor: StaticBody3D = StaticBody3D.new()
+	step_floor.collision_layer = CollisionLayers.WORLD
+	step_floor.collision_mask = 0
+	var step_floor_col: CollisionShape3D = CollisionShape3D.new()
+	var step_floor_box: BoxShape3D = BoxShape3D.new()
+	step_floor_box.size = Vector3(10.0, 1.0, 10.0)
+	step_floor_col.shape = step_floor_box
+	step_floor.add_child(step_floor_col)
+	step_floor.position = Vector3(500.0, -0.5, 500.0)
+	step_test_root.add_child(step_floor)
+
+	var step_ledge: StaticBody3D = StaticBody3D.new()
+	step_ledge.collision_layer = CollisionLayers.WORLD
+	step_ledge.collision_mask = 0
+	var step_ledge_col: CollisionShape3D = CollisionShape3D.new()
+	var step_ledge_box: BoxShape3D = BoxShape3D.new()
+	step_ledge_box.size = Vector3(0.5, 0.24, 2.0)
+	step_ledge_col.shape = step_ledge_box
+	step_ledge.add_child(step_ledge_col)
+	step_ledge.position = Vector3(500.56, 0.12, 500.0)
+	step_test_root.add_child(step_ledge)
+
+	var step_body: CharacterBody3D = CharacterBody3D.new()
+	step_body.collision_layer = CollisionLayers.PLAYER_BODY
+	step_body.collision_mask = CollisionLayers.PLAYER_BODY_MASK
+	step_body.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	step_body.up_direction = Vector3.UP
+	var step_body_col: CollisionShape3D = CollisionShape3D.new()
+	var step_body_cap: CapsuleShape3D = CapsuleShape3D.new()
+	step_body_cap.radius = 0.30
+	step_body_cap.height = 1.60
+	step_body_col.shape = step_body_cap
+	step_body_col.position = Vector3(0.0, 0.80, 0.0)
+	step_body.add_child(step_body_col)
+	step_body.position = Vector3(500.0, 0.0, 500.0)
+	step_test_root.add_child(step_body)
+
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	# Airborne (non a terra): nessuna spinta verticale anche di fronte allo scalino
+	step_body.velocity = Vector3(2.0, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_airborne_ok: bool = (not step_body.is_on_floor()) and is_equal_approx(step_body.velocity.y, 0.0)
+
+	# Grounded: appoggia il CharacterBody3D sul pavimento
+	step_body.velocity = Vector3(0.0, -5.0, 0.0)
+	step_body.move_and_slide()
+	var step_grounded: bool = step_body.is_on_floor()
+
+	# Grounded con velocità orizzontale <= 0.04 (length_squared): nessuna spinta
+	step_body.velocity = Vector3(0.1, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_slow_ok: bool = is_equal_approx(step_body.velocity.y, 0.0)
+
+	# Grounded verso scalino superabile (0.24 < STEP_HEIGHT): boost a 4.6
+	step_body.velocity = Vector3(2.0, 0.0, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_boost_ok: bool = is_equal_approx(step_body.velocity.y, 4.6)
+
+	# Grounded con velocità verticale già superiore a 4.6: preserva maxf(velocity.y, 4.6)
+	step_body.velocity = Vector3(2.0, 7.5, 0.0)
+	StepAssistHelper.apply(step_body)
+	var step_preserve_ok: bool = is_equal_approx(step_body.velocity.y, 7.5)
+
+	remove_child(step_test_root)
+	step_test_root.free()
+	_check(
+		step_const_ok and step_airborne_ok and step_grounded and step_slow_ok and step_boost_ok and step_preserve_ok,
+		"StepAssistHelper.STEP_HEIGHT e apply() OK (const=%s air=%s floor=%s slow=%s boost=%s max=%s)" % [
+			str(step_const_ok), str(step_airborne_ok), str(step_grounded), str(step_slow_ok), str(step_boost_ok), str(step_preserve_ok)
+		]
+	)
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)
