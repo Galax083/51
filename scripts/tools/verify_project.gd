@@ -1393,6 +1393,8 @@ func _ready() -> void:
 			hub_ok = hub_inst is SlugBunkerHub
 			var hub_node: SlugBunkerHub = hub_inst as SlugBunkerHub
 			if hub_node != null:
+				if hub_node.is_id_me_open():
+					hub_node.close_id_me_terminal()
 				var int_cnt: int = hub_node.get_interactable_count()
 				var snow: GPUParticles3D = hub_node.get_snow_particles()
 				var sh_node: Node3D = hub_node.get_slaughter_house()
