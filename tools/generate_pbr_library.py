@@ -14,7 +14,6 @@ Outputs 30 PNG files into res://assets/library/textures/:
 from __future__ import annotations
 
 import math
-import os
 import random
 from pathlib import Path
 from typing import Callable, Tuple
