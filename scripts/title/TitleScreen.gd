@@ -152,11 +152,23 @@ func _poll_async_loading() -> void:
 			if packed != null:
 				get_tree().change_scene_to_packed(packed)
 			else:
-				_open_beta_locked_modal("Errore Caricamento", "La risorsa dell'arena non è una scena valida: %s" % done_path)
+				printerr("[TitleScreen] Risorsa arena non valida: ", done_path)
+				_emit_scene_load_failure(done_path, "invalid_scene")
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			var failed_path := _loading_path
 			cancel_async_scene_load()
-			_open_beta_locked_modal("Errore Caricamento", "Impossibile caricare l'arena in modo asincrono:\n%s" % failed_path)
+			printerr("[TitleScreen] Errore caricamento asincrono arena: ", failed_path)
+			_emit_scene_load_failure(failed_path, "load_failed")
+
+func _emit_scene_load_failure(scene_path: String, reason: String, err_code: int = OK) -> void:
+	var details: Dictionary = {
+		"show_progress": true,
+		"source": "TitleScreen",
+	}
+	if err_code != OK:
+		details["error_code"] = err_code
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").call("emit_scene_load_failed", scene_path, reason, details)
 
 func request_async_scene_load(scene_path: String) -> Error:
 	if _overlay_mode and has_node("/root/HubSceneRouter"):
@@ -663,7 +675,11 @@ func _start_tournament_match(mode: String = "match") -> void:
 	}
 	var err := request_async_scene_load(TOURNAMENT_SCENE_PATH)
 	if err != OK:
-		_open_beta_locked_modal("Errore Avvio Match", "Impossibile avviare il caricamento asincrono dell'arena (codice %d)." % err)
+		var delegated_to_router: bool = _overlay_mode and has_node("/root/HubSceneRouter")
+		if not delegated_to_router:
+			var reason: String = "busy" if err == ERR_BUSY else ("not_found" if err == ERR_FILE_NOT_FOUND else "request_failed")
+			printerr("[TitleScreen] Errore avvio match (%d): %s" % [int(err), TOURNAMENT_SCENE_PATH])
+			_emit_scene_load_failure(TOURNAMENT_SCENE_PATH, reason, err)
 
 func _start_training_room() -> void:
 	_start_tournament_match("training")

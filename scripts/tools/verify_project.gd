@@ -2526,6 +2526,165 @@ func _ready() -> void:
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
 
+	# ── Runtime Recovery Overlay & Build Capability Gate ──
+	var gate_ok: bool = (
+		not BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, false, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, true, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray(["--live-qa"]))
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(["--dev-tools"]), PackedStringArray())
+	)
+	BuildCapabilities.set_test_override(0)
+	var rel_dev := DevOverlay.new()
+	add_child(rel_dev)
+	var rel_dev_inactive: bool = (
+		not DevOverlay.is_dev_build()
+		and rel_dev.get_child_count() == 0
+		and not rel_dev.is_processing_unhandled_input()
+		and not rel_dev.is_overlay_visible()
+	)
+	remove_child(rel_dev)
+	rel_dev.free()
+
+	var ds_script: Script = load("res://scripts/debug/DebugSuite.gd") as Script
+	var rel_ds: Node = ds_script.new() as Node
+	add_child(rel_ds)
+	var rel_ds_inactive: bool = (
+		not bool(rel_ds.call("is_dev_tools_enabled"))
+		and rel_ds.get_child_count() == 0
+		and not rel_ds.is_processing_unhandled_input()
+	)
+	remove_child(rel_ds)
+	rel_ds.free()
+	BuildCapabilities.clear_test_override()
+	_check(gate_ok and rel_dev_inactive and rel_ds_inactive, "BuildCapabilities gate: release disabilita DebugSuite/DevOverlay, debug/--live-qa/--dev-tools abilitati OK")
+
+	# Recovery Check 1: Corruzione save_data.json + .bak -> quarantena & recovery event (no silent onboarding)
+	var rec_overlay: Node = root.get_node_or_null("RuntimeRecoveryOverlay")
+	var had_active_rec: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var prev_active_rec: String = ""
+	if had_active_rec:
+		var af_rec: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if af_rec != null:
+			prev_active_rec = af_rec.get_as_text()
+			af_rec.close()
+	var prev_uid_rec: String = GameState.slug_uid
+	var prev_reg_rec: bool = GameState.profile_registered
+
+	var cor_res: Dictionary = GameState.create_profile("TEST-CORRUPT", "fbi_shield", "nastysean")
+	var cor_uid: String = str(cor_res.get("slug_uid", ""))
+	var cor_save: String = GameState.get_profile_save_path(cor_uid)
+	var cor_bak: String = cor_save + ".bak"
+	var cf1: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if cf1 != null:
+		cf1.store_string("{BROKEN_PRIMARY")
+		cf1.flush()
+		cf1.close()
+	var cf2: FileAccess = FileAccess.open(cor_bak, FileAccess.WRITE)
+	if cf2 != null:
+		cf2.store_string("{BROKEN_BAK")
+		cf2.flush()
+		cf2.close()
+	GameState.load_data()
+	var q_files: Array[String] = GameState.last_quarantined_files.duplicate()
+	var q_exist: bool = q_files.size() == 2
+	for qf: String in q_files:
+		if not FileAccess.file_exists(qf) or not qf.contains("quarantine_"):
+			q_exist = false
+	var rec_ev_cor: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+	var cor_msg: String = str(rec_ev_cor.get("message", ""))
+	var cor_title: String = str(rec_ev_cor.get("title", ""))
+	var cor_ok: bool = (
+		GameState.save_recovery_pending
+		and not GameState.profile_registered
+		and q_exist
+		and str(rec_ev_cor.get("category", "")) == "save_load"
+		and not cor_msg.is_empty()
+		and not cor_msg.contains("res://")
+		and not cor_msg.contains("user://")
+		and not cor_title.contains("BLOCCATO IN BETA")
+		and rec_overlay != null and not bool(rec_overlay.call("is_recovery_visible"))
+	)
+	GameState.confirm_new_profile_after_corruption()
+	var q_kept_after_reset: bool = not GameState.save_recovery_pending
+	for qf: String in q_files:
+		if not FileAccess.file_exists(qf):
+			q_kept_after_reset = false
+
+	# Also verify retry_save_load() succeeds once a valid save is restored
+	var cf3: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if cf3 != null:
+		cf3.store_string("{BROKEN_AGAIN")
+		cf3.flush()
+		cf3.close()
+	GameState.load_data()
+	var retry_while_broken: bool = GameState.retry_save_load()
+	var valid_restore_f: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if valid_restore_f != null:
+		valid_restore_f.store_string(JSON.stringify({"save_version": 3, "slug_uid": cor_uid, "agent_tag": "TEST-CORRUPT", "hub_fighter_id": "nastysean"}))
+		valid_restore_f.flush()
+		valid_restore_f.close()
+	var retry_after_restore: bool = GameState.retry_save_load()
+	var retry_ok: bool = (not retry_while_broken) and retry_after_restore and not GameState.save_recovery_pending and GameState.profile_registered and GameState.agent_tag == "TEST-CORRUPT"
+
+	if not cor_uid.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, cor_uid])
+	_restore_active_profile_cfg(had_active_rec, prev_active_rec)
+	GameState.load_data()
+	if prev_uid_rec.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = prev_reg_rec
+	_check(cor_ok and q_kept_after_reset and retry_ok, "Save corruption quarantine: preserva file danneggiati, pausa onboarding e supporta retry_save_load OK")
+
+	# Recovery Check 2: Scrittura fallita su directory read-only -> evento save_write_failed (profilo & impostazioni)
+	if OS.get_name() != "Windows":
+		var prev_qa_sb: bool = bool(GameState.get("_qa_sandbox"))
+		var ro_dir_abs: String = ProjectSettings.globalize_path(GameState.QA_SANDBOX_PREFIX.rstrip("/"))
+		DirAccess.make_dir_recursive_absolute(ro_dir_abs)
+		GameState.set("_qa_sandbox", true)
+		OS.execute("chmod", PackedStringArray(["555", ro_dir_abs]))
+		var ro_prof_res: Dictionary = GameState.create_profile("TEST-RO-FAIL", "fbi_shield", "nastysean")
+		var rec_ev_prof: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+		var prof_fail_ok: bool = (
+			not bool(ro_prof_res.get("ok", true))
+			and str(rec_ev_prof.get("category", "")) == "save_write"
+			and str((rec_ev_prof.get("details", {}) as Dictionary).get("scope", "")) == "profile"
+			and not str(rec_ev_prof.get("message", "")).contains("res://")
+		)
+		GameState.set_setting("bloom_enabled", GameState.bloom_enabled)
+		var rec_ev_set: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+		var set_fail_ok: bool = (
+			str(rec_ev_set.get("category", "")) == "save_write"
+			and str((rec_ev_set.get("details", {}) as Dictionary).get("scope", "")) == "settings"
+			and not str(rec_ev_set.get("message", "")).contains("res://")
+		)
+		OS.execute("chmod", PackedStringArray(["755", ro_dir_abs]))
+		_remove_dir_recursive(GameState.QA_SANDBOX_PREFIX.rstrip("/"))
+		GameState.set("_qa_sandbox", prev_qa_sb)
+		GameState.load_data()
+		if prev_uid_rec.is_empty():
+			GameState.slug_uid = ""
+			GameState.profile_registered = prev_reg_rec
+		_check(prof_fail_ok and set_fail_ok, "Save write failure: directory read-only emette save_write_failed per profilo e impostazioni OK")
+
+	# Recovery Check 3: Scene load failure (ERR_FILE_NOT_FOUND) -> RuntimeRecoveryOverlay senza BLOCCATO IN BETA o res://
+	var scene_err: Error = HubSceneRouter.go_to_scene_async("res://scenes/nonexistent_recovery_test.tscn", true)
+	var rec_ev_scene: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+	var scene_msg: String = str(rec_ev_scene.get("message", ""))
+	var scene_title: String = str(rec_ev_scene.get("title", ""))
+	var scene_rec_ok: bool = (
+		scene_err == ERR_FILE_NOT_FOUND
+		and not HubSceneRouter.is_transitioning()
+		and str(rec_ev_scene.get("category", "")) == "scene_load"
+		and not scene_msg.is_empty()
+		and not scene_msg.contains("res://")
+		and not scene_title.contains("BLOCCATO IN BETA")
+		and rec_overlay != null
+		and rec_overlay.find_child("RecoveryRetryBtn", true, false) != null
+		and rec_overlay.find_child("RecoverySecondaryBtn", true, false) != null
+	)
+	_check(scene_rec_ok, "Scene load failure recovery: HubSceneRouter -> EventBus -> RuntimeRecoveryOverlay (no res://, no BLOCCATO IN BETA) OK")
+
 	# Verifica StepAssistHelper condiviso (costante STEP_HEIGHT + apply su CharacterBody3D airborne e grounded)
 	StepAssistHelper.apply(null)
 	var step_const_ok: bool = is_equal_approx(StepAssistHelper.STEP_HEIGHT, 0.32)

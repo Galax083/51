@@ -255,6 +255,8 @@ func _ready() -> void:
 			GameState.hub_fighter_changed.connect(_on_hub_fighter_changed)
 		if not GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.connect(_on_profile_switched)
+		if GameState.has_signal("save_recovery_resolved") and not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved):
+			GameState.save_recovery_resolved.connect(_on_save_recovery_resolved)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/AudioManager"):
@@ -266,7 +268,9 @@ func _ready() -> void:
 	ensure_camera_active()
 
 	if has_node("/root/GameState"):
-		if not GameState.profile_registered:
+		if GameState.save_recovery_pending:
+			pass
+		elif not GameState.profile_registered:
 			open_id_me_onboarding(false)
 		else:
 			var welcome_msg: String = GameState.consume_auto_login_banner()
@@ -281,6 +285,8 @@ func _exit_tree() -> void:
 			GameState.hub_fighter_changed.disconnect(_on_hub_fighter_changed)
 		if GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.disconnect(_on_profile_switched)
+		if GameState.has_signal("save_recovery_resolved") and GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved):
+			GameState.save_recovery_resolved.disconnect(_on_save_recovery_resolved)
 	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if _overlay_host != null and is_instance_valid(_overlay_host):
@@ -1588,6 +1594,18 @@ func _on_profile_switched(_uid: String) -> void:
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		show_toast("BENTORNATO AGENTE %s // ID CONNESSO" % GameState.agent_tag, 3.0)
+
+func _on_save_recovery_resolved(choice: String) -> void:
+	if not has_node("/root/GameState"):
+		return
+	if choice == "new_profile" and not GameState.profile_registered:
+		open_id_me_onboarding(false)
+	elif choice == "reloaded" and GameState.profile_registered:
+		if _player != null:
+			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+		var welcome_msg: String = GameState.consume_auto_login_banner()
+		if not welcome_msg.is_empty():
+			show_toast(welcome_msg, 3.6)
 
 func _refresh_interact_banner() -> void:
 	if _interact_banner == null:

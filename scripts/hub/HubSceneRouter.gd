@@ -108,16 +108,49 @@ func clear_last_portal() -> void:
 func is_transitioning() -> bool:
 	return _is_transitioning
 
+func _emit_scene_load_failure(scene_path: String, reason: String, show_progress: bool, from_portal_id: String, err_code: int = OK) -> void:
+	var details: Dictionary = {
+		"show_progress": show_progress,
+		"from_portal_id": from_portal_id,
+		"source": "HubSceneRouter",
+	}
+	if err_code != OK:
+		details["error_code"] = err_code
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").call("emit_scene_load_failed", scene_path, reason, details)
+
+func _cancel_transition_ui() -> void:
+	if _fade_tween != null and is_instance_valid(_fade_tween):
+		_fade_tween.kill()
+	if _bg_rect != null:
+		_bg_rect.color.a = 0.0
+	if _scan_rect != null:
+		_scan_rect.color.a = 0.0
+	if _card != null:
+		_card.visible = false
+	if _layer != null:
+		_layer.visible = false
+	_is_transitioning = false
+	_loading_active = false
+	_loading_path = ""
+	set_process(false)
+	_ensure_current_scene_camera()
+
 func go_to_scene_async(scene_path: String, show_progress: bool = true, from_portal_id: String = "") -> Error:
 	if _is_transitioning or _loading_active:
+		_emit_scene_load_failure(scene_path, "busy", show_progress, from_portal_id, ERR_BUSY)
 		return ERR_BUSY
 	if not ResourceLoader.exists(scene_path):
+		printerr("[HubSceneRouter] Scena non trovata: ", scene_path)
+		_emit_scene_load_failure(scene_path, "not_found", show_progress, from_portal_id, ERR_FILE_NOT_FOUND)
 		return ERR_FILE_NOT_FOUND
 	if not from_portal_id.is_empty():
 		last_hub_portal_id = from_portal_id
 
 	var err: Error = ResourceLoader.load_threaded_request(scene_path)
 	if err != OK:
+		printerr("[HubSceneRouter] Errore avvio caricamento asincrono (%d): %s" % [int(err), scene_path])
+		_emit_scene_load_failure(scene_path, "request_failed", show_progress, from_portal_id, err)
 		return err
 
 	_is_transitioning = true
@@ -209,7 +242,12 @@ func _process(_delta: float) -> void:
 			if _progress_bar != null:
 				_progress_bar.value = 100.0
 			var packed: PackedScene = ResourceLoader.load_threaded_get(done_path) as PackedScene
-			if packed != null and get_tree() != null:
+			if packed == null:
+				printerr("[HubSceneRouter] Risorsa scena non valida: ", done_path)
+				_cancel_transition_ui()
+				_emit_scene_load_failure(done_path, "invalid_scene", _show_progress, last_hub_portal_id)
+				return
+			if get_tree() != null:
 				if has_node("/root/GameState"):
 					get_node("/root/GameState").call("flush_progress_if_dirty")
 				get_tree().change_scene_to_packed(packed)
@@ -218,8 +256,7 @@ func _process(_delta: float) -> void:
 			_run_fade_out()
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			var failed_path: String = _loading_path
-			_loading_active = false
-			_loading_path = ""
-			set_process(false)
+			var failed_show_progress: bool = _show_progress
 			printerr("[HubSceneRouter] Errore caricamento asincrono: ", failed_path)
-			_run_fade_out()
+			_cancel_transition_ui()
+			_emit_scene_load_failure(failed_path, "load_failed", failed_show_progress, last_hub_portal_id)

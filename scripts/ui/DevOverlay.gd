@@ -17,12 +17,17 @@ var _enabled_build: bool = true
 var _spike_timer: Timer = null
 
 static func is_dev_build() -> bool:
-	return true
+	return BuildCapabilities.are_dev_tools_enabled()
 
 func _ready() -> void:
 	name = "DevOverlay"
 	layer = 120
-	_enabled_build = true
+	_enabled_build = is_dev_build()
+	if not _enabled_build:
+		visible = false
+		set_process(false)
+		set_process_unhandled_input(false)
+		return
 	_build_ui()
 	_panel.visible = false
 	set_process(false)
