@@ -193,7 +193,11 @@ class SegmentedBar extends Control:
 			if not is_equal_approx(ratio, clamped):
 				ratio = clamped
 				queue_redraw()
-	var fill_color: Color = COL_ACCENT
+	var fill_color: Color = COL_ACCENT:
+		set(v):
+			if fill_color != v:
+				fill_color = v
+				queue_redraw()
 	var empty_color: Color = COL_BG_SOLID
 	var border_color: Color = COL_BORDER_NEUTRAL
 	var gap: float = 3.0
