@@ -35,7 +35,9 @@ glyphs = {
 "SUPER": "[RT / B+RB]",
 "SWITCH_NEXT": "[RB]",
 "SWITCH_SLOT": "[RB]",
-"TRAINING_PANEL": "[F1]",
-"TRAINING_RESET": "[Backspace]",
+"TRAINING_PANEL": "[View]",
+"TRAINING_PLAY": "[LS+RS]",
+"TRAINING_REC": "[RS]",
+"TRAINING_RESET": "[LS]",
 "TRANSFORM": "[LT]"
 }
