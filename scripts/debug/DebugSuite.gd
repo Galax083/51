@@ -52,11 +52,21 @@ var _weapon_swap_cursor: int = 0
 var _cached_weapon_ids: Array[String] = []
 var _walk_stack: Array[Node] = []
 var _fighters_buf: Array[FighterActor] = []
+var _dev_tools_enabled: bool = false
+
+func is_dev_tools_enabled() -> bool:
+	return _dev_tools_enabled
 
 func _ready() -> void:
 	name = "DebugSuite"
 	layer = 125
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_dev_tools_enabled = BuildCapabilities.are_dev_tools_enabled()
+	if not _dev_tools_enabled:
+		visible = false
+		set_process(false)
+		set_process_unhandled_input(false)
+		return
 
 	_frame_samples.resize(SAMPLE_BUF_SIZE)
 	_frame_sort_buf.resize(SAMPLE_BUF_SIZE)
@@ -419,6 +429,8 @@ func _build_toast() -> void:
 	_toast_panel.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _dev_tools_enabled:
+		return
 	if not (event is InputEventKey):
 		return
 	var ke: InputEventKey = event as InputEventKey
@@ -491,10 +503,12 @@ func _show_toast(message: String) -> void:
 # ── API pubblica per QA/test ────────────────────────────────────────────────
 
 func toggle_telemetry() -> void:
+	if not _dev_tools_enabled:
+		return
 	set_telemetry_visible(_telemetry_panel == null or not _telemetry_panel.visible)
 
 func set_telemetry_visible(v: bool) -> void:
-	if _telemetry_panel == null:
+	if not _dev_tools_enabled or _telemetry_panel == null:
 		return
 	_telemetry_panel.visible = v
 	if v:
@@ -503,16 +517,20 @@ func set_telemetry_visible(v: bool) -> void:
 	_sync_process_state()
 
 func toggle_gizmos() -> bool:
+	if not _dev_tools_enabled:
+		return false
 	var on: bool = gizmos_3d.toggle() if gizmos_3d != null else false
 	_show_toast("GIZMOS 3D: %s" % ("ON" if on else "OFF"))
 	return on
 
 func set_gizmos_enabled(v: bool) -> void:
+	if not _dev_tools_enabled:
+		return
 	if gizmos_3d != null:
 		gizmos_3d.set_enabled(v)
 
 func toggle_sandbox() -> void:
-	if _sandbox_panel == null:
+	if not _dev_tools_enabled or _sandbox_panel == null:
 		return
 	_sandbox_panel.visible = not _sandbox_panel.visible
 	if _sandbox_panel.visible:
@@ -520,7 +538,7 @@ func toggle_sandbox() -> void:
 	_sync_process_state()
 
 func toggle_inspector() -> void:
-	if _inspector_panel == null:
+	if not _dev_tools_enabled or _inspector_panel == null:
 		return
 	_inspector_panel.visible = not _inspector_panel.visible
 	if _inspector_panel.visible:
@@ -528,11 +546,15 @@ func toggle_inspector() -> void:
 	_sync_process_state()
 
 func trigger_frame_step() -> void:
+	if not _dev_tools_enabled:
+		return
 	TimeScaleManager.request_frame_step()
 	_refresh_sandbox_status()
 	_show_toast("FRAME STEP +1 (PAUSED)")
 
 func trigger_repro_snapshot(extra: Dictionary = {}) -> Dictionary:
+	if not _dev_tools_enabled:
+		return {"ok": false, "error": "dev_tools_disabled"}
 	var ctx: Dictionary = extra.duplicate()
 	ctx["p99_ms"] = _compute_p99_ms()
 	var res: Dictionary = ReproSnapshotExporter.export_snapshot(get_tree(), ctx)

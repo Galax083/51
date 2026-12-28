@@ -292,9 +292,20 @@ func launch_combo_drill(fighter_id: String, target_move_index: int) -> void:
 	_play_sfx("ui_select")
 	if has_node("/root/HubSceneRouter"):
 		var router: Node = get_node("/root/HubSceneRouter")
-		router.call("go_to_scene_async", ARENA_SCENE_PATH, true)
+		var router_err: Error = router.call("go_to_scene_async", ARENA_SCENE_PATH, true) as Error
+		if router_err != OK:
+			printerr("[TopSecretBunkerFile] Avvio combo drill fallito (%d)" % int(router_err))
 	elif get_tree() != null:
-		get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+		var direct_err: Error = get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+		if direct_err != OK:
+			printerr("[TopSecretBunkerFile] Cambio scena combo drill fallito (%d)" % int(direct_err))
+			if has_node("/root/EventBus"):
+				var reason: String = "not_found" if direct_err == ERR_FILE_NOT_FOUND else "load_failed"
+				get_node("/root/EventBus").call("emit_scene_load_failed", ARENA_SCENE_PATH, reason, {
+					"show_progress": true,
+					"source": "TopSecretBunkerFile",
+					"error_code": int(direct_err),
+				})
 
 
 func close_dossier() -> void:
