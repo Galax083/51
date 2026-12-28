@@ -105,6 +105,11 @@ var _p_portrait_slot: Control
 var _e_portrait_slot: Control
 var _p_hp_bar: UiThemeFactory.SegmentedBar
 var _e_hp_bar: UiThemeFactory.SegmentedBar
+var _p_guard_bar: UiThemeFactory.SegmentedBar
+var _e_guard_bar: UiThemeFactory.SegmentedBar
+var _p_guard_ratio: float = 1.0
+var _e_guard_ratio: float = 1.0
+var _guard_pulse_time: float = 0.0
 var _p_hp_lbl: Label
 var _e_hp_lbl: Label
 var _p_sp_bar: UiThemeFactory.SegmentedBar
@@ -119,6 +124,8 @@ var _p_jl_ready_pill: PanelContainer
 var _e_jl_ready_pill: PanelContainer
 var _p_sub_lbl: Label
 var _e_sub_lbl: Label
+var _p_sub_ratio: float = 1.0
+var _e_sub_ratio: float = 1.0
 var _p_deny_lbl: Label
 var _e_deny_lbl: Label
 var _p_deny_timer: float = 0.0
@@ -542,8 +549,13 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 		f.jp_changed.connect(func(jp_v: float, mx: float) -> void:
 			_update_jp_display(_p_jp_bar, _p_jp_val_lbl, _p_jl_ready_pill, jp_v, mx)
 		)
+		f.guard_changed.connect(func(g_v: float, mx: float) -> void:
+			_p_guard_ratio = clampf(g_v / maxf(1.0, mx), 0.0, 1.0)
+			_update_guard_bar(_p_guard_bar, _p_guard_ratio, f.sim.state == FighterSimulation.State.GUARD_BROKEN)
+		)
 		f.sub_cd_changed.connect(func(r: float) -> void:
-			_update_sub_display(_p_sub_lbl, r, f.sim.sub_cd, UiThemeFactory.COL_ACCENT)
+			_p_sub_ratio = clampf(r, 0.0, 1.0)
+			_refresh_substitution_labels()
 		)
 		f.combo_sequence_changed.connect(func(txt: String) -> void:
 			if _p_chain_lbl: _p_chain_lbl.text = txt
@@ -570,8 +582,13 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 		f.jp_changed.connect(func(jp_v: float, mx: float) -> void:
 			_update_jp_display(_e_jp_bar, _e_jp_val_lbl, _e_jl_ready_pill, jp_v, mx)
 		)
+		f.guard_changed.connect(func(g_v: float, mx: float) -> void:
+			_e_guard_ratio = clampf(g_v / maxf(1.0, mx), 0.0, 1.0)
+			_update_guard_bar(_e_guard_bar, _e_guard_ratio, f.sim.state == FighterSimulation.State.GUARD_BROKEN)
+		)
 		f.sub_cd_changed.connect(func(r: float) -> void:
-			_update_sub_display(_e_sub_lbl, r, f.sim.sub_cd, UiThemeFactory.COL_DANGER)
+			_e_sub_ratio = clampf(r, 0.0, 1.0)
+			_refresh_substitution_labels()
 		)
 		f.combo_sequence_changed.connect(func(txt: String) -> void:
 			if _e_chain_lbl: _e_chain_lbl.text = txt
@@ -722,6 +739,12 @@ func _build_hud(arena_id: String) -> void:
 	_p_hp_bar.ratio = 1.0
 	p_col.add_child(_p_hp_bar)
 
+	_p_guard_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(0, 6))
+	_p_guard_bar.name = "P1GuardBar"
+	_p_guard_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_p_guard_bar.ratio = 1.0
+	p_col.add_child(_p_guard_bar)
+
 	var p_sp_row := HBoxContainer.new()
 	p_sp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p_sp_row.add_theme_constant_override("separation", 6)
@@ -774,7 +797,6 @@ func _build_hud(arena_id: String) -> void:
 	p_jp_row.add_child(_p_jl_ready_pill)
 	_p_sub_lbl = Label.new()
 	_p_sub_lbl.name = "P1SubStatusLabel"
-	_p_sub_lbl.text = "L1 PRONTA"
 	UiThemeFactory.apply_caption(_p_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	p_jp_row.add_child(_p_sub_lbl)
@@ -874,6 +896,12 @@ func _build_hud(arena_id: String) -> void:
 	_e_hp_bar.ratio = 1.0
 	e_col.add_child(_e_hp_bar)
 
+	_e_guard_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(0, 6))
+	_e_guard_bar.name = "P2GuardBar"
+	_e_guard_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_e_guard_bar.ratio = 1.0
+	e_col.add_child(_e_guard_bar)
+
 	var e_sp_row := HBoxContainer.new()
 	e_sp_row.alignment = BoxContainer.ALIGNMENT_END
 	e_sp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -905,10 +933,10 @@ func _build_hud(arena_id: String) -> void:
 	e_col.add_child(e_jp_row)
 	_e_sub_lbl = Label.new()
 	_e_sub_lbl.name = "P2SubStatusLabel"
-	_e_sub_lbl.text = "L1 PRONTA"
 	UiThemeFactory.apply_caption(_e_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	e_jp_row.add_child(_e_sub_lbl)
+	_refresh_substitution_labels()
 	_e_jl_ready_pill = UiThemeFactory.make_status_pill("JANKIE PRONTO!", UiThemeFactory.COL_WARN)
 	_e_jl_ready_pill.name = "P2JankieReadyPill"
 	if _e_jl_ready_pill.get_child_count() > 0 and _e_jl_ready_pill.get_child(0) is Label:
@@ -2065,6 +2093,41 @@ func return_to_dossier_from_drill() -> void:
 	else:
 		get_tree().change_scene_to_file(target_scene)
 
+func _get_substitution_glyph() -> String:
+	var ipm := get_node_or_null("/root/InputPromptManager")
+	if ipm != null and ipm.has_method("glyph"):
+		var g := str(ipm.call("glyph", "SUBSTITUTION"))
+		if not g.is_empty():
+			return g
+	return "[L]"
+
+func _refresh_substitution_labels() -> void:
+	var glyph := _get_substitution_glyph()
+	if _p_sub_lbl:
+		var p_ready := _p_sub_ratio >= 0.99
+		_p_sub_lbl.text = "%s PRONTA" % glyph if p_ready else "%s %d%%" % [glyph, int(roundf(_p_sub_ratio * 100.0))]
+		_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED)
+	if _e_sub_lbl:
+		var e_ready := _e_sub_ratio >= 0.99
+		_e_sub_lbl.text = "%s PRONTA" % glyph if e_ready else "%s %d%%" % [glyph, int(roundf(_e_sub_ratio * 100.0))]
+		_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED)
+
+func _update_guard_bar(bar: UiThemeFactory.SegmentedBar, ratio: float, is_guard_broken: bool) -> void:
+	if bar == null:
+		return
+	var clamped := clampf(ratio, 0.0, 1.0)
+	bar.ratio = clamped
+	if is_guard_broken or clamped < 0.25:
+		if GameState.reduce_flash_enabled:
+			bar.fill_color = UiThemeFactory.COL_DANGER
+		else:
+			var pulse := 0.5 - 0.5 * cos(_guard_pulse_time * 8.0)
+			bar.fill_color = UiThemeFactory.COL_DANGER.lerp(UiThemeFactory.COL_WARN, pulse * 0.45)
+	elif clamped <= 0.5:
+		bar.fill_color = UiThemeFactory.COL_WARN
+	else:
+		bar.fill_color = UiThemeFactory.COL_ACCENT
+
 func _format_dock_token(raw: String, channel: PlayerInputChannel = null) -> String:
 	var fmt: String = InputManager.format_tokens_for_channel(raw, channel) if channel != null else InputPromptManager.format_tokens(raw)
 	return fmt.replace(" / ", "/").replace("[G/LMB+RMB]", "[G]").replace("Shift SX", "Shift")
@@ -2102,6 +2165,7 @@ func _build_dock_binding_chip(key_token: String, action_label: String, accent: C
 	return _build_dock_text_chip("%s %s" % [_format_dock_token(key_token), action_label], accent)
 
 func _refresh_controls_and_movelist() -> void:
+	_refresh_substitution_labels()
 	if _controls_flow != null:
 		var old_chips: Array[Node] = _controls_flow.get_children()
 		for ch_node: Node in old_chips:
@@ -2225,16 +2289,6 @@ func _update_jp_display(bar: UiThemeFactory.SegmentedBar, val_lbl: Label, ready_
 		val_lbl.add_theme_color_override("font_color", Color("#ffe14d") if is_ready else UiThemeFactory.COL_DOSSIER)
 	if ready_pill != null:
 		ready_pill.visible = is_ready
-
-func _update_sub_display(sub_lbl: Label, ratio: float, remaining_cd: float, ready_color: Color) -> void:
-	if sub_lbl == null:
-		return
-	if ratio >= 0.99 or remaining_cd <= 0.05:
-		sub_lbl.text = "L1 PRONTA"
-		sub_lbl.add_theme_color_override("font_color", ready_color)
-	else:
-		sub_lbl.text = "L1 %.1fs" % maxf(0.1, remaining_cd)
-		sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 
 func _clear_denial_feedback() -> void:
 	_p_deny_timer = 0.0
@@ -2956,6 +3010,17 @@ func _update_tournament_camera(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_pause_hold(delta)
+
+	var p_low_guard := _p_guard_ratio < 0.25 or (_player_fighter != null and is_instance_valid(_player_fighter) and _player_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN)
+	var e_low_guard := _e_guard_ratio < 0.25 or (_enemy_fighter != null and is_instance_valid(_enemy_fighter) and _enemy_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN)
+	if p_low_guard or e_low_guard:
+		_guard_pulse_time += delta
+		if p_low_guard:
+			_update_guard_bar(_p_guard_bar, _p_guard_ratio, _player_fighter != null and is_instance_valid(_player_fighter) and _player_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN)
+		if e_low_guard:
+			_update_guard_bar(_e_guard_bar, _e_guard_ratio, _enemy_fighter != null and is_instance_valid(_enemy_fighter) and _enemy_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN)
+	elif _guard_pulse_time != 0.0:
+		_guard_pulse_time = 0.0
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
 		return
