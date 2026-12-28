@@ -561,7 +561,7 @@ func show_toast(text: String, duration: float = 2.6) -> void:
 				ip.scale = Vector2(0.88, 0.88)
 				var tw := create_tween()
 				tw.tween_property(ip, "scale", Vector2.ONE, 0.16)
-	_toast_timer = duration
+	_toast_timer = GameState.get_toast_duration(duration)
 	set_process(true)
 
 func show_combo(count: int, finisher_text: String = "") -> void:
@@ -832,6 +832,15 @@ func show_pause() -> void:
 		GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
 	)
 	_overlay_body.add_child(preset_chk)
+
+	var notif_dur_chk := CheckButton.new()
+	notif_dur_chk.name = "ExtendedNotificationDurationChk"
+	notif_dur_chk.text = tr("SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS")
+	notif_dur_chk.button_pressed = GameState.extended_notification_duration_enabled
+	notif_dur_chk.toggled.connect(func(v: bool):
+		GameState.set_setting("extended_notification_duration_enabled", v)
+	)
+	_overlay_body.add_child(notif_dur_chk)
 
 	var res_btn := Button.new()
 	res_btn.name = "PauseResumeBtn"

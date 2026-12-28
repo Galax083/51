@@ -187,6 +187,9 @@ const COLORBLIND_PALETTE_OPTIONS: Array[Dictionary] = [
 	{"id": COLORBLIND_PALETTE_DEFAULT, "label_key": "SETTINGS_ACCESS_PALETTE_DEFAULT"},
 	{"id": COLORBLIND_PALETTE_OKABE_ITO, "label_key": "SETTINGS_ACCESS_PALETTE_OKABE_ITO"},
 ]
+const TOAST_MIN_DURATION: float = 3.5
+const BANNER_MIN_DURATION: float = 2.0
+const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
 
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
@@ -196,6 +199,7 @@ var ui_text_scale: float = 1.0
 var captions_enabled: bool = false
 var sfx_captions_enabled: bool = true
 var caption_scale: float = 1.0
+var extended_notification_duration_enabled: bool = false
 
 static func normalize_colorblind_palette(raw: Variant) -> String:
 	var val: String = str(raw).strip_edges().to_lower()
@@ -1091,6 +1095,11 @@ func _load_settings_cfg(path: String) -> void:
 	captions_enabled = bool(cfg.get_value("accessibility", "captions_enabled", captions_enabled))
 	sfx_captions_enabled = bool(cfg.get_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled))
 	caption_scale = clampf(float(cfg.get_value("accessibility", "caption_scale", caption_scale)), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
+	extended_notification_duration_enabled = bool(cfg.get_value(
+		"accessibility",
+		"extended_notification_duration_enabled",
+		extended_notification_duration_enabled
+	))
 
 	if cfg.has_section_key("general", "locale"):
 		var raw_loc: String = str(cfg.get_value("general", "locale", "")).strip_edges().to_lower()
@@ -1247,6 +1256,7 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("accessibility", "captions_enabled", captions_enabled)
 	cfg.set_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled)
 	cfg.set_value("accessibility", "caption_scale", caption_scale)
+	cfg.set_value("accessibility", "extended_notification_duration_enabled", extended_notification_duration_enabled)
 
 	if not locale_is_auto:
 		cfg.set_value("general", "locale", locale)
@@ -2183,6 +2193,8 @@ func set_setting(key: String, value: Variant) -> void:
 			sfx_captions_enabled = bool(value)
 		"caption_scale":
 			caption_scale = clampf(float(value), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
+		"extended_notification_duration_enabled":
+			extended_notification_duration_enabled = bool(value)
 		_: return
 	if need_video:
 		apply_video_settings()
@@ -2190,3 +2202,16 @@ func set_setting(key: String, value: Variant) -> void:
 	if save_err != OK:
 		printerr("[GameState] set_setting(%s): salvataggio impostazioni non riuscito" % key)
 	settings_changed.emit()
+
+func get_notification_duration(base_duration: float, kind: String = "toast") -> float:
+	var min_floor: float = BANNER_MIN_DURATION if kind == "banner" else TOAST_MIN_DURATION
+	var effective: float = maxf(base_duration, min_floor)
+	if extended_notification_duration_enabled:
+		effective *= EXTENDED_NOTIFICATION_MULTIPLIER
+	return effective
+
+func get_toast_duration(base_duration: float = TOAST_MIN_DURATION) -> float:
+	return get_notification_duration(base_duration, "toast")
+
+func get_banner_duration(base_duration: float = BANNER_MIN_DURATION) -> float:
+	return get_notification_duration(base_duration, "banner")

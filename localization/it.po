@@ -2460,6 +2460,11 @@ msgid "SETTINGS_ACCESS_COLORBLIND_PALETTE"
 msgstr "Palette Colori (Daltonismo / Contrasto)"
 
 #: scripts/title/TitleScreen.gd
+#: scripts/ui/GameHud.gd
+msgid "SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS"
+msgstr "Durata Estesa Banner e Notifiche (2x)"
+
+#: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_HIGH_CONTRAST"
 msgstr "Modalità Alto Contrasto (WCAG AAA — superfici opache, zero blur, bordi netti)"
 

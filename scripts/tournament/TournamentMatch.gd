@@ -1020,9 +1020,12 @@ func _build_hud(arena_id: String) -> void:
 		vs_banner.modulate = Color(1, 1, 1, 0.96)
 		vs_banner.setup(_player_fighter.fighter_id, _enemy_fighter.fighter_id, arena_id)
 		root.add_child(vs_banner)
+		var vs_dur: float = GameState.get_banner_duration(1.0)
+		var vs_fade_dur: float = minf(0.45, vs_dur * 0.45)
+		var vs_hold_dur: float = maxf(0.0, vs_dur - vs_fade_dur)
 		var tw := create_tween()
-		tw.tween_interval(0.55)
-		tw.tween_property(vs_banner, "modulate:a", 0.0, 0.45)
+		tw.tween_interval(vs_hold_dur)
+		tw.tween_property(vs_banner, "modulate:a", 0.0, vs_fade_dur)
 		tw.tween_callback(vs_banner.queue_free)
 
 	# --- PAUSED CARD MOVELIST OVERLAY (dedicated CanvasLayer, PROCESS_MODE_WHEN_PAUSED) ---
@@ -2316,7 +2319,7 @@ func _flash_banner(text: String, dur: float = 0.7) -> void:
 		return
 	_banner_lbl.text = text
 	_banner_lbl.visible = true
-	_flash_timer = dur
+	_flash_timer = GameState.get_banner_duration(dur)
 
 func _update_name_labels() -> void:
 	var pp := GameDatabase.get_fighter_profile(_player_fighter.fighter_id)
@@ -2672,7 +2675,9 @@ func _spawn_popup(pos: Vector3, text: String, color: Color) -> void:
 	lbl.outline_size = 10
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(lbl)
-	_popups.append({"node": lbl, "life": 0.85, "vel_y": 1.65})
+	var popup_dur: float = GameState.get_banner_duration(0.85)
+	var popup_vel_y: float = 1.65 * (0.85 / maxf(0.01, popup_dur))
+	_popups.append({"node": lbl, "life": popup_dur, "max_life": popup_dur, "vel_y": popup_vel_y})
 
 func _on_status_tick(victim: FighterActor, dmg: float, status_id: String) -> void:
 	var meta: Dictionary = CombatDatabase.STATUS_META.get(status_id, {})
@@ -3024,7 +3029,8 @@ func _process(delta: float) -> void:
 		var lbl: Label3D = pop["node"]
 		if is_instance_valid(lbl):
 			lbl.position.y += float(pop["vel_y"]) * delta
-			lbl.modulate.a = clampf(float(pop["life"]) / 0.85, 0.0, 1.0)
+			var max_life: float = maxf(0.01, float(pop.get("max_life", 0.85)))
+			lbl.modulate.a = clampf(float(pop["life"]) / max_life, 0.0, 1.0)
 		if float(pop["life"]) <= 0.0:
 			if is_instance_valid(lbl):
 				lbl.queue_free()
