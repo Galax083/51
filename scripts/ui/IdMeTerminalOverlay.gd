@@ -30,6 +30,11 @@ var _active_tab: String = "identity"
 var _selected_avatar: String = ""
 var _selected_fighter: String = ""
 var _random_idx: int = 0
+var _candidate_slug_uid: String = ""
+var _pending_confirm_action: String = ""
+var _pending_confirm_target: String = ""
+var _pending_confirm_label: String = ""
+var _show_backup_picker: bool = false
 
 var _backdrop: ColorRect = null
 var _center: CenterContainer = null
@@ -114,9 +119,18 @@ func _on_settings_changed() -> void:
 			_rebuild_dossier_ui()
 
 
+func get_candidate_slug_uid() -> String:
+	return _candidate_slug_uid
+
+
 func open_onboarding(allow_cancel: bool = false) -> void:
 	current_mode = Mode.ONBOARDING
 	_allow_cancel = allow_cancel
+	_pending_confirm_action = ""
+	_pending_confirm_target = ""
+	_pending_confirm_label = ""
+	_show_backup_picker = false
+	_candidate_slug_uid = GameState.generate_unique_slug_uid("AGENT") if has_node("/root/GameState") else "SLG-0000-0000"
 	_init_default_selections(false)
 	_rebuild_onboarding_ui()
 	visible = true
@@ -128,6 +142,10 @@ func open_onboarding(allow_cancel: bool = false) -> void:
 func open_dossier(initial_tab: String = "identity") -> void:
 	current_mode = Mode.DOSSIER
 	_allow_cancel = false
+	_pending_confirm_action = ""
+	_pending_confirm_target = ""
+	_pending_confirm_label = ""
+	_show_backup_picker = false
 	_active_tab = _normalize_tab_id(initial_tab)
 	_init_default_selections(true)
 	_rebuild_dossier_ui()
@@ -142,6 +160,11 @@ func close_terminal() -> void:
 	if not visible:
 		return
 	visible = false
+	_candidate_slug_uid = ""
+	_pending_confirm_action = ""
+	_pending_confirm_target = ""
+	_pending_confirm_label = ""
+	_show_backup_picker = false
 	_clear_root_children()
 	_focus_scope.close(true)
 	_play_sfx("switch")
@@ -161,7 +184,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if current_mode == Mode.DOSSIER:
-			close_terminal()
+			if not _pending_confirm_action.is_empty() or _show_backup_picker:
+				_pending_confirm_action = ""
+				_pending_confirm_target = ""
+				_pending_confirm_label = ""
+				_show_backup_picker = false
+				_play_sfx("switch")
+				_populate_dossier_tab()
+			else:
+				close_terminal()
 		elif current_mode == Mode.ONBOARDING:
 			if _allow_cancel:
 				_on_onboarding_cancel_pressed()
@@ -360,7 +391,8 @@ func _rebuild_onboarding_ui() -> void:
 	action_row.add_theme_constant_override("separation", 10)
 	root_vbox.add_child(action_row)
 
-	if _allow_cancel:
+	var is_registered: bool = has_node("/root/GameState") and GameState.profile_registered
+	if _allow_cancel and is_registered:
 		var cancel_btn := Button.new()
 		cancel_btn.name = "OnboardingCancelBtn"
 		cancel_btn.text = tr("UI_CANCEL")
@@ -369,7 +401,7 @@ func _rebuild_onboarding_ui() -> void:
 	else:
 		_onboarding_guest_btn = Button.new()
 		_onboarding_guest_btn.name = "OnboardingGuestBtn"
-		_onboarding_guest_btn.text = tr("IDME_BTN_GUEST_QUICK_PLAY")
+		_onboarding_guest_btn.text = tr("IDME_BTN_CONTINUE_GUEST") if _allow_cancel else tr("IDME_BTN_GUEST_QUICK_PLAY")
 		_onboarding_guest_btn.add_theme_stylebox_override(
 			"normal",
 			UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.14, 0.22, 0.90), 1)
@@ -535,7 +567,7 @@ func _build_tab_identity(parent: VBoxContainer) -> void:
 	grid.add_child(_make_stat_tile(tr("IDME_FIELD_AVATAR_BADGE_SHORT"), "%s  %s" % [av_glyph, av_label], UiThemeFactory.COL_DOSSIER))
 	grid.add_child(_make_stat_tile(tr("IDME_FIELD_INVESTIGATOR_RANK"), rank_str, UiThemeFactory.COL_WARN))
 	grid.add_child(_make_stat_tile(tr("IDME_FIELD_REGISTERED_UTC"), reg_utc, UiThemeFactory.COL_MUTED))
-	grid.add_child(_make_stat_tile(tr("IDME_FIELD_ACTIVE_HUB_FIGHTER"), "%s (%s)" % [hub_f_name, hub_fid], UiThemeFactory.COL_ACCENT))
+	grid.add_child(_make_stat_tile(tr("IDME_FIELD_ACTIVE_HUB_FIGHTER"), hub_f_name, UiThemeFactory.COL_ACCENT))
 
 	parent.add_child(UiThemeFactory.make_status_pill(tr("IDME_LOCAL_MODE_PILL"), UiThemeFactory.COL_CYAN))
 
@@ -752,11 +784,73 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 			row.add_child(UiThemeFactory.make_status_pill(tr("IDME_STATUS_ACTIVE"), UiThemeFactory.COL_ACCENT))
 		else:
 			var switch_btn := Button.new()
+			switch_btn.name = "SwitchProfileBtn_" + uid
 			switch_btn.text = tr("IDME_BTN_ACTIVATE")
-			switch_btn.pressed.connect(_on_switch_profile_pressed.bind(uid))
+			switch_btn.pressed.connect(_on_request_switch_profile.bind(uid, p_tag))
 			row.add_child(switch_btn)
 
-	# Backup & Diagnostica
+			var delete_btn := Button.new()
+			delete_btn.name = "DeleteProfileBtn_" + uid
+			delete_btn.text = tr("IDME_BTN_DELETE")
+			delete_btn.add_theme_stylebox_override(
+				"normal",
+				UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.28, 0.06, 0.09, 0.86), 1)
+			)
+			delete_btn.pressed.connect(_on_request_delete_profile.bind(uid, p_tag))
+			row.add_child(delete_btn)
+
+	# Conferma Azione Profilo (Cambio / Eliminazione / Ripristino)
+	if not _pending_confirm_action.is_empty():
+		var confirm_col: Color = UiThemeFactory.COL_DANGER if _pending_confirm_action == "delete" else UiThemeFactory.COL_WARN
+		var confirm_panel := PanelContainer.new()
+		confirm_panel.name = "AccountConfirmPanel"
+		confirm_panel.add_theme_stylebox_override(
+			"panel", UiThemeFactory.make_panel_style(confirm_col, Color(0.08, 0.06, 0.08, 0.94), 2)
+		)
+		parent.add_child(confirm_panel)
+
+		var c_vbox := VBoxContainer.new()
+		c_vbox.add_theme_constant_override("separation", 8)
+		confirm_panel.add_child(c_vbox)
+
+		var c_lbl := Label.new()
+		c_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_label(c_lbl)
+		c_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		if _pending_confirm_action == "switch":
+			c_lbl.text = tr("IDME_CONFIRM_SWITCH_FMT") % _pending_confirm_label
+		elif _pending_confirm_action == "delete":
+			c_lbl.text = tr("IDME_CONFIRM_DELETE_FMT") % _pending_confirm_label
+		else:
+			c_lbl.text = tr("IDME_CONFIRM_IMPORT_FMT") % _pending_confirm_label
+		c_vbox.add_child(c_lbl)
+
+		var c_row := HBoxContainer.new()
+		c_row.add_theme_constant_override("separation", 10)
+		c_vbox.add_child(c_row)
+
+		var ok_btn := Button.new()
+		ok_btn.name = "AccountConfirmActionBtn"
+		if _pending_confirm_action == "switch":
+			ok_btn.text = tr("IDME_BTN_CONFIRM_SWITCH")
+		elif _pending_confirm_action == "delete":
+			ok_btn.text = tr("IDME_BTN_CONFIRM_DELETE")
+		else:
+			ok_btn.text = tr("IDME_BTN_CONFIRM_IMPORT")
+		ok_btn.add_theme_stylebox_override(
+			"normal",
+			UiThemeFactory.make_button_style(confirm_col, Color(0.24, 0.08, 0.08, 0.90) if _pending_confirm_action == "delete" else Color(0.18, 0.22, 0.06, 0.90), 1)
+		)
+		ok_btn.pressed.connect(_on_confirm_account_action_pressed)
+		c_row.add_child(ok_btn)
+
+		var cancel_btn := Button.new()
+		cancel_btn.name = "AccountCancelActionBtn"
+		cancel_btn.text = tr("UI_CANCEL")
+		cancel_btn.pressed.connect(_on_cancel_account_action_pressed)
+		c_row.add_child(cancel_btn)
+
+	# Backup & Ripristino
 	var diag_row := HBoxContainer.new()
 	diag_row.add_theme_constant_override("separation", 10)
 	parent.add_child(diag_row)
@@ -769,17 +863,62 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 
 	var import_btn := Button.new()
 	import_btn.name = "ImportBackupBtn"
-	import_btn.text = "IMPORTA BACKUP JSON"
-	import_btn.pressed.connect(_on_import_backup_pressed)
+	import_btn.text = tr("IDME_BTN_IMPORT_BACKUP")
+	import_btn.pressed.connect(_on_toggle_backup_picker_pressed)
 	diag_row.add_child(import_btn)
 
-	var sha_short: String = str(GameState.last_checksum_sha256).left(16)
-	if sha_short.is_empty():
-		sha_short = tr("COMMON_NA")
-	var diag_text: String = tr("IDME_DIAG_PILL_FMT") % sha_short
+	var diag_text: String = tr("IDME_DIAG_LOCAL_PROTECTED")
 	var diag_pill := UiThemeFactory.make_status_pill(diag_text, UiThemeFactory.COL_CYAN)
 	diag_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	diag_row.add_child(diag_pill)
+
+	if _show_backup_picker:
+		var bkp_panel := PanelContainer.new()
+		bkp_panel.name = "AccountBackupPickerPanel"
+		bkp_panel.add_theme_stylebox_override(
+			"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
+		)
+		parent.add_child(bkp_panel)
+
+		var b_vbox := VBoxContainer.new()
+		b_vbox.add_theme_constant_override("separation", 6)
+		bkp_panel.add_child(b_vbox)
+
+		var b_hdr := Label.new()
+		b_hdr.text = tr("IDME_BACKUPS_HEADER")
+		UiThemeFactory.apply_caption(b_hdr)
+		b_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		b_vbox.add_child(b_hdr)
+
+		var backups: Array[Dictionary] = GameState.list_profile_backups()
+		if backups.is_empty():
+			var empty_lbl := Label.new()
+			empty_lbl.text = tr("IDME_BACKUPS_EMPTY")
+			empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			UiThemeFactory.apply_caption(empty_lbl)
+			empty_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			b_vbox.add_child(empty_lbl)
+		else:
+			for b_idx: int in range(backups.size()):
+				var b_entry: Dictionary = backups[b_idx]
+				var b_row := HBoxContainer.new()
+				b_row.add_theme_constant_override("separation", 8)
+				b_vbox.add_child(b_row)
+
+				var b_lbl := Label.new()
+				b_lbl.text = str(b_entry.get("display_label", tr("IDME_BACKUP_LOCAL_FALLBACK")))
+				b_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				UiThemeFactory.apply_label(b_lbl)
+				b_row.add_child(b_lbl)
+
+				var restore_btn := Button.new()
+				restore_btn.name = "RestoreBackupBtn_%d" % b_idx
+				restore_btn.text = tr("IDME_BTN_RESTORE")
+				restore_btn.pressed.connect(_on_request_import_backup.bind(
+					str(b_entry.get("path", "")),
+					str(b_entry.get("display_label", tr("IDME_BACKUP_LOCAL_FALLBACK")))
+				))
+				b_row.add_child(restore_btn)
 
 
 func _build_avatar_selector(parent: Control, selected_id: String, name_prefix: String, on_select: Callable) -> Dictionary:
@@ -956,8 +1095,9 @@ func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
 			_tag_validation_lbl.text = str(val_res.get("error", tr("IDME_ERR_INVALID_TAG")))
 			_tag_validation_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	if _slug_preview_lbl != null:
-		var preview_uid: String = str(GameState.generate_slug_uid(raw_tag, "preview"))
-		_slug_preview_lbl.text = tr("IDME_SLUG_PREVIEW_FMT") % preview_uid
+		if _candidate_slug_uid.is_empty() and has_node("/root/GameState"):
+			_candidate_slug_uid = GameState.generate_unique_slug_uid("AGENT")
+		_slug_preview_lbl.text = tr("IDME_SLUG_PREVIEW_FMT") % _candidate_slug_uid
 
 
 func _set_account_feedback(text: String, color: Color) -> void:
@@ -1025,9 +1165,10 @@ func _on_onboarding_guest_pressed() -> void:
 
 func _on_onboarding_confirm_pressed() -> void:
 	var tag: String = _tag_input.text if _tag_input != null else ""
-	var res: Variant = GameState.create_profile(tag, _selected_avatar, _selected_fighter)
+	var res: Variant = GameState.create_profile(tag, _selected_avatar, _selected_fighter, _candidate_slug_uid)
 	if res is Dictionary and bool(res.get("ok", false)):
 		var uid: String = str(res.get("slug_uid", ""))
+		_candidate_slug_uid = ""
 		visible = false
 		_clear_root_children()
 		_focus_scope.close(true)
@@ -1086,14 +1227,106 @@ func _on_account_apply_pressed() -> void:
 		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER)
 
 
+func _on_request_switch_profile(uid: String, profile_tag: String) -> void:
+	_pending_confirm_action = "switch"
+	_pending_confirm_target = uid
+	_pending_confirm_label = profile_tag
+	_play_sfx("ui_beep")
+	_populate_dossier_tab()
+	var confirm_btn: Control = find_child("AccountConfirmActionBtn", true, false) as Control
+	if confirm_btn != null:
+		UiFocusManager.grab_focus_deferred(confirm_btn)
+
+
+func _on_request_delete_profile(uid: String, profile_tag: String) -> void:
+	_pending_confirm_action = "delete"
+	_pending_confirm_target = uid
+	_pending_confirm_label = profile_tag
+	_play_sfx("ui_beep")
+	_populate_dossier_tab()
+	var confirm_btn: Control = find_child("AccountConfirmActionBtn", true, false) as Control
+	if confirm_btn != null:
+		UiFocusManager.grab_focus_deferred(confirm_btn)
+
+
+func _on_request_import_backup(backup_path: String, display_label: String) -> void:
+	_pending_confirm_action = "import"
+	_pending_confirm_target = backup_path
+	_pending_confirm_label = display_label
+	_play_sfx("ui_beep")
+	_populate_dossier_tab()
+	var confirm_btn: Control = find_child("AccountConfirmActionBtn", true, false) as Control
+	if confirm_btn != null:
+		UiFocusManager.grab_focus_deferred(confirm_btn)
+
+
+func _on_cancel_account_action_pressed() -> void:
+	_pending_confirm_action = ""
+	_pending_confirm_target = ""
+	_pending_confirm_label = ""
+	_play_sfx("switch")
+	_populate_dossier_tab()
+
+
+func _on_confirm_account_action_pressed() -> void:
+	var action: String = _pending_confirm_action
+	var target: String = _pending_confirm_target
+	var label_txt: String = _pending_confirm_label
+	_pending_confirm_action = ""
+	_pending_confirm_target = ""
+	_pending_confirm_label = ""
+
+	if action == "switch":
+		_on_switch_profile_pressed(target)
+	elif action == "delete":
+		var del_res: Dictionary = GameState.delete_profile(target, false)
+		if bool(del_res.get("ok", false)):
+			_init_default_selections(true)
+			_play_sfx("switch")
+			_populate_dossier_tab()
+			_set_account_feedback(tr("IDME_PROFILE_DELETED_FMT") % label_txt, UiThemeFactory.COL_ACCENT)
+		else:
+			_play_sfx("glitch")
+			_populate_dossier_tab()
+			_set_account_feedback(str(del_res.get("error", tr("IDME_ERR_DELETE_PROFILE"))), UiThemeFactory.COL_DANGER)
+	elif action == "import":
+		import_backup_from_path(target)
+
+
+func _on_toggle_backup_picker_pressed() -> void:
+	_show_backup_picker = not _show_backup_picker
+	_pending_confirm_action = ""
+	_pending_confirm_target = ""
+	_pending_confirm_label = ""
+	_play_sfx("ui_beep")
+	_populate_dossier_tab()
+
+
+func import_backup_from_path(backup_path: String) -> Dictionary:
+	var res: Dictionary = GameState.import_profile_backup(backup_path)
+	if bool(res.get("ok", false)):
+		_show_backup_picker = false
+		_init_default_selections(true)
+		_play_sfx("dossier")
+		_populate_dossier_tab()
+		_set_account_feedback(tr("IDME_BACKUP_RESTORED_FMT") % str(res.get("agent_tag", GameState.agent_tag)), UiThemeFactory.COL_ACCENT)
+	else:
+		_play_sfx("glitch")
+		_populate_dossier_tab()
+		_set_account_feedback(str(res.get("error", tr("IDME_ERR_RESTORE_BACKUP"))), UiThemeFactory.COL_DANGER)
+	return res
+
+
 func _on_switch_profile_pressed(uid: String) -> void:
 	if not GameState.switch_profile(uid):
 		_play_sfx("glitch")
+		_populate_dossier_tab()
 		_set_account_feedback(tr("IDME_ERR_SWITCH_PROFILE"), UiThemeFactory.COL_DANGER)
 		return
 	_init_default_selections(true)
 	_play_sfx("ui_select")
 	_populate_dossier_tab()
+	_set_account_feedback(tr("IDME_PROFILE_ACTIVATED_FMT") % str(GameState.agent_tag), UiThemeFactory.COL_ACCENT)
 	var fallback_ctrl: Control = _account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
 	UiFocusManager.grab_focus_deferred(fallback_ctrl)
 
@@ -1106,9 +1339,8 @@ func _on_export_backup_pressed() -> void:
 	var res: Variant = GameState.export_profile_backup()
 	if res is Dictionary:
 		if bool(res.get("ok", false)):
-			var path_s: String = str(res.get("path", ""))
 			_play_sfx("dossier")
-			_set_account_feedback(tr("IDME_BACKUP_EXPORTED_FMT") % path_s, UiThemeFactory.COL_ACCENT)
+			_set_account_feedback(tr("IDME_BACKUP_EXPORTED"), UiThemeFactory.COL_ACCENT)
 		else:
 			_play_sfx("glitch")
 			_set_account_feedback(str(res.get("error", tr("IDME_ERR_EXPORT_BACKUP"))), UiThemeFactory.COL_DANGER)
@@ -1116,7 +1348,7 @@ func _on_export_backup_pressed() -> void:
 		var path_str: String = str(res)
 		if not path_str.is_empty():
 			_play_sfx("dossier")
-			_set_account_feedback(tr("IDME_BACKUP_EXPORTED_FMT") % path_str, UiThemeFactory.COL_ACCENT)
+			_set_account_feedback(tr("IDME_BACKUP_EXPORTED"), UiThemeFactory.COL_ACCENT)
 		else:
 			_play_sfx("glitch")
 			_set_account_feedback(tr("IDME_ERR_EXPORT_BACKUP"), UiThemeFactory.COL_DANGER)
@@ -1128,7 +1360,7 @@ func _on_import_backup_pressed() -> void:
 	if _import_dialog == null or not is_instance_valid(_import_dialog):
 		_import_dialog = FileDialog.new()
 		_import_dialog.name = "ImportBackupFileDialog"
-		_import_dialog.title = "Seleziona Backup Profilo JSON"
+		_import_dialog.title = tr("IDME_IMPORT_DIALOG_TITLE")
 		_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 		_import_dialog.access = FileDialog.ACCESS_USERDATA
 		_import_dialog.filters = PackedStringArray(["*.json ; Backup JSON"])

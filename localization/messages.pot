@@ -3044,3 +3044,102 @@ msgstr ""
 msgid "ROUTER_LOADING_DEST_FMT"
 msgstr ""
 
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONTINUE_GUEST"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_DELETE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_SWITCH_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_DELETE_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_IMPORT_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_SWITCH"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_DELETE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_IMPORT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_IMPORT_BACKUP"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DIAG_LOCAL_PROTECTED"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUPS_HEADER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUPS_EMPTY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_LOCAL_FALLBACK"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_RESTORE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_PROFILE_DELETED_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_DELETE_PROFILE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_RESTORED_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_RESTORE_BACKUP"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_PROFILE_ACTIVATED_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_EXPORTED"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_IMPORT_DIALOG_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MUSIC_MUTE_TOOLTIP"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_SUMMARY_TITLE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_SUMMARY_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_ACTIVE_FMT"
+msgstr ""

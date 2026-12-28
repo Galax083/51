@@ -76,7 +76,7 @@ msgstr ""
 
 #: scripts/title/TitleScreen.gd
 msgid "BUNKER_FILES_INTRO"
-msgstr "FEDERAL INVESTIGATIVE ARCHIVE // 7 OFFICIAL FIGHTERS (Ready for combo previews in Alpha 0.6)"
+msgstr "FEDERAL INVESTIGATIVE ARCHIVE // 7 OFFICIAL FIGHTERS (%s)"
 
 #: scripts/title/TitleScreen.gd
 msgid "BUNKER_FILES_MODAL_TITLE"
@@ -2054,7 +2054,7 @@ msgstr "Id|me  //  FIRST-TIME AGENT REGISTRATION"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_SLUG_PREVIEW_FMT"
-msgstr "ASSIGNED SLUG UID: %s"
+msgstr "SLUG ACCOUNT CODE: %s"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_STATUS_ACTIVE"
@@ -2389,7 +2389,7 @@ msgstr "LV. 9 // FBI SHADOW DIRECTOR"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_ARCHIVE_PILL"
-msgstr "ARCHIVE // ALPHA 0.3 (EXPANDING IN ALPHA 0.6)"
+msgstr "ARCHIVE // %s"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_MODAL_TITLE"
@@ -2397,7 +2397,7 @@ msgstr "SLAUGHTERHOUSE RESEARCH FILES  —  INFO & BRAND HUB"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC1_BODY"
-msgstr "3D investigative & 1v1 fighting hybrid set in the Slug Bunker (Godot 4.8 Forward+ PBR). Stable Alpha 0.6 combat foundation with 7 official fighters x 15 data-driven moves."
+msgstr "3D investigative & 1v1 fighting hybrid set in the Slug Bunker (Godot 4.8 Forward+ PBR). Build %s with 7 official fighters x 15 data-driven moves."
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC1_TITLE"
@@ -2405,7 +2405,7 @@ msgstr "PROJECT IDENTITY // THE SLAUGHTER~OUT!?"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC2_BODY"
-msgstr "Reference repository: GitHub Galax083/51 · Automated development updates on the official Slaughterhouse Discord."
+msgstr "Development updates and release notes are available on the official Slaughterhouse community channels."
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC2_TITLE"
@@ -2413,11 +2413,11 @@ msgstr "OFFICIAL CHANNELS & COMMUNITY"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC3_BODY"
-msgstr "Lore catalog, physical Hub relics, album collection, and the Slug Bunker merch line will be populated in the Alpha 0.6 milestone."
+msgstr "Lore catalog, physical Hub relics, album collection, and Slug Bunker archive — %s."
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC3_TITLE"
-msgstr "RESEARCH NOTES & MERCHANDISING"
+msgstr "RESEARCH NOTES & ARCHIVE"
 
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_CONNECTING"
@@ -2513,7 +2513,7 @@ msgstr "Control Preset: Keyboard Only (WASD + J/K/L/U/I)"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_CONTROLS_REMAP_HINT"
-msgstr "PC KEY REMAPPING — Click a button and press the new key or mouse button (ESC cancels)."
+msgstr "PC KEY REMAPPING (KEYBOARD / MOUSE) — Custom remapping applies only to Keyboard & Mouse; default controller layouts remain active. Press a key or mouse click (ESC or B / Back on pad cancels)."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_CONTROLS_VIBRATION"
@@ -2558,7 +2558,7 @@ msgstr "Ultra"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_REMAP_PRESS_KEY"
-msgstr "Press any key or button..."
+msgstr "Press PC key / Mouse (ESC / B cancels)..."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_RESET_DEFAULTS"
@@ -2698,7 +2698,7 @@ msgstr "Ns Low Sweep"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_BADGE"
-msgstr "POST-NUCLEAR WINTER // SLUG TERMINAL // ALPHA 0.6"
+msgstr "POST-NUCLEAR WINTER // SLUG TERMINAL // %s"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_BETA_LOCKED_MODAL_TITLE"
@@ -2839,15 +2839,15 @@ msgstr "•  Settings"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_MENU_TOURNAMENT"
-msgstr "•  Ancient Shadow Slug Tournament  [1v1 BETA]"
+msgstr "•  Ancient Shadow Slug Tournament  [1v1]"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_STATUS_PILL"
-msgstr "ALPHA 0.6 TOURNAMENT // 7 SLOTS"
+msgstr "TOURNAMENT %s // 7 SLOTS"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_STEAM_FOOTER"
-msgstr "STEAM: %s  •  MENU: 2D CONTROL  •  ROSTER: 7 BETA SLOTS"
+msgstr "STEAM: %s  •  BUILD: %s  •  ROSTER: 7 SLOTS"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_STEAM_OFFLINE"
@@ -2859,7 +2859,7 @@ msgstr "CONNECTED"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_SUBTITLE"
-msgstr "Retrogame's  •  ALPHA 0.6  •  PURE CONTROL UI"
+msgstr "Retrogame's  •  %s"
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_AI_EASY"
@@ -2971,7 +2971,7 @@ msgstr ""
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_MODAL_TITLE"
-msgstr "COMBAT HUB — ALPHA 0.6 (16 SLOTS: 7 ACTIVE)"
+msgstr "COMBAT HUB — %s (16 SLOTS: 7 ACTIVE)"
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_OPPONENT_LABEL"
@@ -3059,7 +3059,7 @@ msgstr "ALWAYS-ACTIVE EFFECTS (BALANCED CAP)"
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_WARDROBE_HEADER"
-msgstr "03. WARDROBE & UPGRADES (%d/3 EQUIPPED)"
+msgstr "03. WARDROBE & UPGRADES (%d/%d ALWAYS ACTIVE)"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "UI_CANCEL"
@@ -3086,3 +3086,102 @@ msgstr "CONNECTING TO %s..."
 msgid "ROUTER_LOADING_DEST_FMT"
 msgstr "LOADING %s..."
 
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONTINUE_GUEST"
+msgstr "CONTINUE AS GUEST"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_DELETE"
+msgstr "DELETE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_SWITCH_FMT"
+msgstr "Confirm switching to profile %s? Progress on the active profile is saved automatically."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_DELETE_FMT"
+msgstr "Permanently delete local profile %s? This operation cannot be undone."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_IMPORT_FMT"
+msgstr "Restore selected backup (%s)? The restored profile will become active."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_SWITCH"
+msgstr "CONFIRM SWITCH"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_DELETE"
+msgstr "CONFIRM DELETE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_IMPORT"
+msgstr "CONFIRM RESTORE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_IMPORT_BACKUP"
+msgstr "IMPORT JSON BACKUP"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DIAG_LOCAL_PROTECTED"
+msgstr "LOCAL PROFILE SAVED — DATA PROTECTED"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUPS_HEADER"
+msgstr "AVAILABLE LOCAL BACKUPS"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUPS_EMPTY"
+msgstr "No local backup found. Export a profile backup first."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_LOCAL_FALLBACK"
+msgstr "Local backup"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_RESTORE"
+msgstr "RESTORE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_PROFILE_DELETED_FMT"
+msgstr "Profile %s deleted successfully."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_DELETE_PROFILE"
+msgstr "Unable to delete profile."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_RESTORED_FMT"
+msgstr "Backup restored: profile %s active."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_RESTORE_BACKUP"
+msgstr "Unable to restore backup."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_PROFILE_ACTIVATED_FMT"
+msgstr "Profile %s activated."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_EXPORTED"
+msgstr "Profile backup saved successfully."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_IMPORT_DIALOG_TITLE"
+msgstr "Select JSON Profile Backup"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MUSIC_MUTE_TOOLTIP"
+msgstr "Mute or unmute background music (Shortcut: M)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_SUMMARY_TITLE"
+msgstr "COMBINED ACTIVE BONUSES (BALANCE CAPS APPLIED)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_SUMMARY_FMT"
+msgstr "ATK %s  •  DEF %s  •  SPD %s  •  SP %s  •  JP %s  •  CD L1 %s  •  CD DASH %s  •  DRAIN %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_ACTIVE_FMT"
+msgstr "%s  ✓ ACTIVE"

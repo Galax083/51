@@ -59,6 +59,7 @@ var _active_settings_tab: String = "video"
 var _active_album_tab: String = "dossiers"
 var _active_tournament_tab: String = "roster"
 var _id_badge_btn: Button
+var _id_me_terminal: IdMeTerminalOverlay = null
 var _music_mute_btn: Button = null
 var _vignette_rect: ColorRect
 var _badge_lbl: Label = null
@@ -109,6 +110,9 @@ func _get_card_texture(card_key: String) -> Texture2D:
 	_card_tex_cache[card_key] = tex
 	return tex
 
+func _get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	RenderPipeline2026.configure_viewport(get_viewport())
@@ -145,6 +149,12 @@ func _exit_tree() -> void:
 		AudioManager.music_track_changed.disconnect(_on_music_track_changed)
 	if AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
 		AudioManager.music_mute_changed.disconnect(_on_music_mute_changed)
+	if _id_me_terminal != null and is_instance_valid(_id_me_terminal):
+		if _id_me_terminal.overlay_closed.is_connected(_on_id_me_terminal_closed):
+			_id_me_terminal.overlay_closed.disconnect(_on_id_me_terminal_closed)
+		if _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
+			_id_me_terminal.onboarding_completed.disconnect(_on_id_me_onboarding_completed)
+	_id_me_terminal = null
 
 func _sync_process_state() -> void:
 	var has_preview := (_preview_rig != null and is_instance_valid(_preview_rig))
@@ -309,8 +319,12 @@ func _build_ui() -> void:
 	left_col.add_theme_constant_override("separation", 12)
 	layout.add_child(left_col)
 
+	var ver_str: String = _get_build_version()
+	var ver_upper: String = ver_str.to_upper()
+
 	_badge_lbl = Label.new()
-	_badge_lbl.text = tr("TITLE_BADGE")
+	_badge_lbl.name = "TitleVersionBadge"
+	_badge_lbl.text = tr("TITLE_BADGE") % ver_upper
 	_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_badge_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
@@ -323,7 +337,8 @@ func _build_ui() -> void:
 	left_col.add_child(title)
 
 	_subtitle_lbl = Label.new()
-	_subtitle_lbl.text = tr("TITLE_SUBTITLE")
+	_subtitle_lbl.name = "TitleSubtitle"
+	_subtitle_lbl.text = tr("TITLE_SUBTITLE") % ver_upper
 	_subtitle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_subheading(_subtitle_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_subtitle_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
@@ -356,13 +371,13 @@ func _build_ui() -> void:
 	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
 	tr_tag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(tr_tag_row)
-	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // ALPHA 0.6"))
+	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // %s" % ver_upper))
 
 	_status_pill_holder = HBoxContainer.new()
 	_status_pill_holder.alignment = BoxContainer.ALIGNMENT_END
 	_status_pill_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(_status_pill_holder)
-	_status_pill_holder.add_child(UiThemeFactory.make_status_pill(tr("TITLE_STATUS_PILL"), UiThemeFactory.COL_ACCENT))
+	_status_pill_holder.add_child(UiThemeFactory.make_status_pill(tr("TITLE_STATUS_PILL") % ver_upper, UiThemeFactory.COL_ACCENT))
 
 	var mute_row := HBoxContainer.new()
 	mute_row.alignment = BoxContainer.ALIGNMENT_END
@@ -372,7 +387,7 @@ func _build_ui() -> void:
 	_music_mute_btn.name = "BtnTitleMusicMute"
 	_music_mute_btn.focus_mode = Control.FOCUS_ALL
 	_music_mute_btn.custom_minimum_size = Vector2(260, 36)
-	_music_mute_btn.tooltip_text = "Silenzia o riattiva la musica di sottofondo (Scorciatoia: M)"
+	_music_mute_btn.tooltip_text = tr("TITLE_MUSIC_MUTE_TOOLTIP")
 	_music_mute_btn.pressed.connect(_toggle_title_music_mute)
 	mute_row.add_child(_music_mute_btn)
 
@@ -404,39 +419,6 @@ func _build_ui() -> void:
 			"label_key": "TITLE_MENU_ALBUM",
 			"cb": Callable(self, "_open_album_modal").bind("dossiers"),
 			"style": "normal",
-		},
-		{
-			"name": "BtnLockedNuovoMondo",
-			"label_key": "TITLE_MENU_LOCKED_NEW_WORLD",
-			"cb": Callable(self, "_open_beta_locked_modal").bind(
-				"TITLE_LOCKED_NEW_WORLD_TITLE",
-				"TITLE_LOCKED_NEW_WORLD_DESC"
-			),
-			"style": "locked",
-		},
-		{
-			"name": "BtnLockedStory",
-			"label_key": "TITLE_MENU_LOCKED_STORY",
-			"cb": Callable(self, "_open_beta_locked_modal").bind(
-				"TITLE_LOCKED_STORY_TITLE",
-				"TITLE_LOCKED_STORY_DESC"
-			),
-			"style": "locked",
-		},
-		{
-			"name": "BtnLockedMinigame",
-			"label_key": "TITLE_MENU_LOCKED_MINIGAME",
-			"cb": Callable(self, "_open_beta_locked_modal").bind(
-				"TITLE_LOCKED_MINIGAME_TITLE",
-				"TITLE_LOCKED_MINIGAME_DESC"
-			),
-			"style": "locked",
-		},
-		{
-			"name": "BtnLockedRoom",
-			"label_key": "TITLE_MENU_LOCKED_ROOM",
-			"cb": Callable(self, "_open_locked_room_modal"),
-			"style": "danger",
 		},
 	]
 	_menu_buttons.clear()
@@ -482,7 +464,7 @@ func _build_ui() -> void:
 	_id_badge_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_id_badge_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_beep")
-		_open_id_me_modal()
+		_open_id_me_terminal()
 	)
 	layout.add_child(_id_badge_btn)
 	UiThemeFactory.add_corner_brackets(_id_badge_btn, UiThemeFactory.COL_ACCENT, 14.0, 1.2)
@@ -492,7 +474,7 @@ func _build_ui() -> void:
 	_steam_lbl.offset_top = -32
 	_steam_lbl.offset_right = 680
 	_steam_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_steam_lbl.text = tr("TITLE_STEAM_FOOTER") % (tr("TITLE_STEAM_ONLINE") if SteamManager.is_online() else tr("TITLE_STEAM_OFFLINE"))
+	_steam_lbl.text = tr("TITLE_STEAM_FOOTER") % [tr("TITLE_STEAM_ONLINE") if SteamManager.is_online() else tr("TITLE_STEAM_OFFLINE"), ver_upper]
 	UiThemeFactory.apply_caption(_steam_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_steam_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	layout.add_child(_steam_lbl)
@@ -619,6 +601,22 @@ func _build_loading_overlay() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not _awaiting_remap_action.is_empty():
+		var is_joy_cancel: bool = false
+		if event is InputEventJoypadButton:
+			var jb := event as InputEventJoypadButton
+			if jb.pressed and (
+				jb.button_index == JOY_BUTTON_B
+				or jb.button_index == JOY_BUTTON_BACK
+				or jb.button_index == JOY_BUTTON_START
+			):
+				is_joy_cancel = true
+		if is_joy_cancel or event.is_action_pressed("ui_cancel"):
+			var cancelled_action: String = _awaiting_remap_action
+			_awaiting_remap_action = ""
+			get_viewport().set_input_as_handled()
+			AudioManager.play_sfx("ui_beep")
+			_refresh_settings_tab("controls", "RemapBtn_" + cancelled_action)
+			return
 		if event is InputEventKey:
 			var ke := event as InputEventKey
 			if not ke.pressed or ke.echo:
@@ -647,6 +645,9 @@ func _input(event: InputEvent) -> void:
 				AudioManager.play_sfx("ui_select")
 			get_viewport().set_input_as_handled()
 			_refresh_settings_tab("controls", "RemapBtn_" + target_action)
+		elif event is InputEventJoypadButton:
+			if (event as InputEventJoypadButton).pressed:
+				get_viewport().set_input_as_handled()
 		return
 	if _loading_layer != null and _loading_layer.visible:
 		if _loading_focus_scope.handle_input(event):
@@ -657,6 +658,8 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _awaiting_remap_action.is_empty():
+		return
+	if _id_me_terminal != null and is_instance_valid(_id_me_terminal) and _id_me_terminal.visible:
 		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
@@ -711,20 +714,23 @@ func _update_id_badge() -> void:
 		_id_badge_btn.text = tr("TITLE_ID_BADGE") % [GameState.agent_tag, GameState.compute_investigator_rank(), GameState.karma_label]
 
 func _refresh_static_ui_texts() -> void:
+	var ver_upper: String = _get_build_version().to_upper()
 	if _badge_lbl != null:
-		_badge_lbl.text = tr("TITLE_BADGE")
+		_badge_lbl.text = tr("TITLE_BADGE") % ver_upper
 	if _subtitle_lbl != null:
-		_subtitle_lbl.text = tr("TITLE_SUBTITLE")
+		_subtitle_lbl.text = tr("TITLE_SUBTITLE") % ver_upper
 	if _status_pill_holder != null:
 		for ch in _status_pill_holder.get_children():
 			ch.queue_free()
-		_status_pill_holder.add_child(UiThemeFactory.make_status_pill(tr("TITLE_STATUS_PILL"), UiThemeFactory.COL_ACCENT))
+		_status_pill_holder.add_child(UiThemeFactory.make_status_pill(tr("TITLE_STATUS_PILL") % ver_upper, UiThemeFactory.COL_ACCENT))
+	if _music_mute_btn != null:
+		_music_mute_btn.tooltip_text = tr("TITLE_MUSIC_MUTE_TOOLTIP")
 	for entry in _menu_buttons.values():
 		var b: Button = entry.get("btn") as Button
 		if b != null and is_instance_valid(b):
 			b.text = tr(str(entry.get("key", "")))
 	if _steam_lbl != null:
-		_steam_lbl.text = tr("TITLE_STEAM_FOOTER") % (tr("TITLE_STEAM_ONLINE") if SteamManager.is_online() else tr("TITLE_STEAM_OFFLINE"))
+		_steam_lbl.text = tr("TITLE_STEAM_FOOTER") % [tr("TITLE_STEAM_ONLINE") if SteamManager.is_online() else tr("TITLE_STEAM_OFFLINE"), ver_upper]
 	if _modal_close_btn != null:
 		_modal_close_btn.text = tr("COMMON_CLOSE_ESC")
 	if _loading_head_lbl != null:
@@ -752,18 +758,10 @@ func _on_locale_changed(_new_locale: String) -> void:
 			var ttab := _active_tournament_tab
 			_active_modal_kind = ""
 			_open_tournament_modal(ttab if not ttab.is_empty() else "roster")
-		"id_me":
-			_open_id_me_modal()
 		"bunker_files":
 			_open_bunker_files_modal()
 		"research":
 			_open_research_modal()
-		"locked_room":
-			_open_locked_room_modal()
-		"beta_locked":
-			if _active_modal_args.size() >= 2:
-				var fmt_args: Array = _active_modal_args[2] if _active_modal_args.size() >= 3 else []
-				_open_beta_locked_modal(str(_active_modal_args[0]), str(_active_modal_args[1]), fmt_args)
 
 func _clear_container_children(container: Node) -> void:
 	if container == null or not is_instance_valid(container):
@@ -883,97 +881,37 @@ func _open_load_error_modal(title_text: String, desc_text: String, retry_scene_p
 
 	_show_modal(title_text, false, retry_btn)
 
-func _open_beta_locked_modal(title_key: String, desc_key: String, fmt_args: Array = []) -> void:
-	_clear_modal_body()
-	_active_modal_kind = "beta_locked"
-	_active_modal_tab = ""
-	_active_modal_args = [title_key, desc_key, fmt_args]
-	_show_modal(tr("TITLE_BETA_LOCKED_MODAL_TITLE") % tr(title_key))
-	var tag := UiThemeFactory.make_status_pill(tr("TITLE_BETA_PERIMETER_TAG"), UiThemeFactory.COL_CYAN)
-	_modal_body.add_child(tag)
-	var lbl := Label.new()
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var body_txt := tr(desc_key)
-	if not fmt_args.is_empty():
-		body_txt = body_txt % fmt_args
-	lbl.text = body_txt
-	_modal_body.add_child(lbl)
+func _ensure_id_me_terminal() -> void:
+	if _id_me_terminal == null or not is_instance_valid(_id_me_terminal):
+		_id_me_terminal = IdMeTerminalOverlay.new()
+		_id_me_terminal.z_index = 20
+		add_child(_id_me_terminal)
+	if not _id_me_terminal.overlay_closed.is_connected(_on_id_me_terminal_closed):
+		_id_me_terminal.overlay_closed.connect(_on_id_me_terminal_closed)
+	if not _id_me_terminal.onboarding_completed.is_connected(_on_id_me_onboarding_completed):
+		_id_me_terminal.onboarding_completed.connect(_on_id_me_onboarding_completed)
 
-func _open_locked_room_modal() -> void:
-	AudioManager.play_sfx("glitch")
-	_clear_modal_body()
-	_active_modal_kind = "locked_room"
-	_active_modal_tab = ""
-	_show_modal(tr("TITLE_LOCKED_ROOM_TITLE"))
-	var warn := Label.new()
-	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	warn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
-	warn.text = tr("TITLE_LOCKED_ROOM_BODY")
-	_modal_body.add_child(warn)
+func _open_id_me_terminal(initial_tab: String = "identity") -> void:
+	_ensure_id_me_terminal()
+	if _modal_layer != null and _modal_layer.visible:
+		_clear_modal_body()
+		_modal_layer.visible = false
+		_modal_focus_scope.close(false)
+	if has_node("/root/GameState") and not GameState.profile_registered:
+		_id_me_terminal.open_onboarding(true)
+	else:
+		_id_me_terminal.open_dossier(initial_tab)
 
-func _open_id_me_modal() -> void:
-	_clear_modal_body()
-	_active_modal_kind = "id_me"
-	_active_modal_tab = ""
-	_show_modal(tr("TITLE_ID_ME_TITLE"))
+func _on_id_me_onboarding_completed(_uid: String) -> void:
+	_update_id_badge()
+	overlay_closed.emit()
 
-	var status_pill: Control = UiThemeFactory.make_status_pill(tr("TITLE_ID_ME_LOCAL_PILL"), UiThemeFactory.COL_CYAN)
-	_modal_body.add_child(status_pill)
+func _on_id_me_terminal_closed() -> void:
+	_update_id_badge()
+	overlay_closed.emit()
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_modal_body.add_child(row)
-
-	var tag_lbl := Label.new()
-	tag_lbl.text = tr("TITLE_ID_ME_AGENT_TAG")
-	row.add_child(tag_lbl)
-
-	var edit := LineEdit.new()
-	edit.text = GameState.agent_tag
-	edit.custom_minimum_size = Vector2(220, 36)
-	row.add_child(edit)
-
-	var save_btn := Button.new()
-	save_btn.text = tr("COMMON_SAVE")
-	save_btn.pressed.connect(func() -> void:
-		GameState.set_agent_tag(edit.text)
-		AudioManager.play_sfx("ui_select")
-	)
-	row.add_child(save_btn)
-
-	var computed_rank: String = GameState.compute_investigator_rank()
-	var uid_text: String = GameState.slug_uid if not GameState.slug_uid.is_empty() else tr("COMMON_UNASSIGNED")
-	var avatar_info: Dictionary = GameState.get_avatar_info()
-	var avatar_text: String = "%s %s" % [str(avatar_info.get("glyph", "[FBI]")), str(avatar_info.get("label", GameState.agent_avatar))]
-	var hub_char: Dictionary = GameDatabase.get_character(GameState.hub_fighter_id)
-	var hub_fighter_text: String = str(hub_char.get("name", GameState.hub_fighter_id)).to_upper()
-
-	var stats := Label.new()
-	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stats.text = tr("TITLE_ID_ME_STATS") % [
-		uid_text,
-		avatar_text,
-		hub_fighter_text,
-		computed_rank,
-		GameState.karma_label,
-		GameState.karma_value,
-		GameState.matches_won,
-		GameState.matches_played,
-		GameState.max_combo,
-		GameState.combo_points,
-		GameState.unlocked_combos.size(),
-		GameState.tournament_wins,
-		GameState.jankie_links_total,
-		GameState.substitutions_total,
-		GameState.bunker_files_examined.size(),
-		GameState.beacons_activated.size(),
-		GameState.dossiers_found.size(),
-		GameDatabase.DOSSIERS.size(),
-		GameState.trophies_unlocked.size(),
-		GameDatabase.TROPHIES.size(),
-		tr("COMMON_YES") if GameState.prologue_completed else tr("COMMON_NO"),
-	]
-	_modal_body.add_child(stats)
+func get_id_me_terminal() -> IdMeTerminalOverlay:
+	return _id_me_terminal
 
 func _tab_content_root() -> VBoxContainer:
 	if _modal_tab_content != null and is_instance_valid(_modal_tab_content):
@@ -1017,6 +955,12 @@ func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") 
 	if _active_modal_kind != "settings" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
 		_open_settings_modal(active_tab)
 		return
+	var target_focus_name: String = restore_focus_name
+	if target_focus_name.is_empty() and active_tab == _active_settings_tab:
+		var vp: Viewport = get_viewport()
+		var focused: Control = vp.gui_get_focus_owner() if vp != null else null
+		if focused != null and is_instance_valid(focused) and _modal_tab_content.is_ancestor_of(focused):
+			target_focus_name = str(focused.name)
 	_active_settings_tab = active_tab
 	_refresh_settings_tab_styles()
 	_clear_container_children(_modal_tab_content)
@@ -1029,9 +973,9 @@ func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") 
 			_build_settings_controls_tab()
 		"accessibility":
 			_build_settings_accessibility_tab()
-	if not restore_focus_name.is_empty():
-		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, restore_focus_name)
-		if target_ctrl != null:
+	if not target_focus_name.is_empty():
+		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_focus_name)
+		if target_ctrl != null and is_instance_valid(target_ctrl):
 			UiFocusManager.grab_focus_deferred(target_ctrl)
 
 func _open_settings_modal(active_tab: String = "video") -> void:
@@ -1296,6 +1240,7 @@ func _build_settings_controls_tab() -> void:
 	tab_root.add_child(sep)
 
 	var hint := Label.new()
+	hint.name = "ControlsRemapHintLabel"
 	hint.text = tr("SETTINGS_CONTROLS_REMAP_HINT")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
@@ -1454,14 +1399,21 @@ func _refresh_album_tab_styles() -> void:
 			b.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.06, 0.16, 0.18, 0.96), 2, 12))
 			b.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 
-func _refresh_album_tab(active_tab: String) -> void:
+func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "album" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
 		_open_album_modal(active_tab)
 		return
+	var target_focus_name: String = restore_focus_name
+	var same_tab: bool = (active_tab == _active_album_tab)
+	if target_focus_name.is_empty() and same_tab:
+		var vp: Viewport = get_viewport()
+		var focused: Control = vp.gui_get_focus_owner() if vp != null else null
+		if focused != null and is_instance_valid(focused) and _modal_tab_content.is_ancestor_of(focused):
+			target_focus_name = str(focused.name)
 	_active_album_tab = active_tab
 	_refresh_album_tab_styles()
 	_clear_container_children(_modal_tab_content)
-	if _modal_scroll != null:
+	if _modal_scroll != null and not same_tab:
 		_modal_scroll.scroll_vertical = 0
 
 	var tab_root: VBoxContainer = _modal_tab_content
@@ -1567,6 +1519,10 @@ func _refresh_album_tab(active_tab: String) -> void:
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				l.text = tr("ALBUM_ARENA_FEATURE_FMT") % [a["lore"], a["stage_feature"]]
 				vb.add_child(l)
+	if not target_focus_name.is_empty():
+		var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_focus_name)
+		if target_ctrl != null and is_instance_valid(target_ctrl):
+			UiFocusManager.grab_focus_deferred(target_ctrl)
 
 func _open_album_modal(active_tab: String = "dossiers") -> void:
 	if _active_modal_kind == "album" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
@@ -1668,7 +1624,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 
 	_refresh_tournament_tab(active_tab)
 	var initial_tab_btn: Control = _modal_tab_buttons.get(_active_tournament_tab, null) as Control
-	_show_modal(tr("TOURNAMENT_MODAL_TITLE"), true, initial_tab_btn)
+	_show_modal(tr("TOURNAMENT_MODAL_TITLE") % _get_build_version().to_upper(), true, initial_tab_btn)
 
 func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = "") -> void:
 	if _active_modal_kind != "tournament" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
@@ -2338,6 +2294,12 @@ func _build_tournament_bracket_tab() -> void:
 			]
 		vb.add_child(st_lbl)
 
+func _format_mult_delta(mult: float) -> String:
+	var pct: int = int(roundf((mult - 1.0) * 100.0))
+	if pct > 0:
+		return "+%d%%" % pct
+	return "%d%%" % pct
+
 func _build_wardrobe_tab() -> void:
 	var card := PanelContainer.new()
 	card.name = "WardrobeCard"
@@ -2347,12 +2309,13 @@ func _build_wardrobe_tab() -> void:
 	vb.add_theme_constant_override("separation", 10)
 	card.add_child(vb)
 
+	var total_acc: int = GameDatabase.WARDROBE_ACCESSORIES.size()
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	vb.add_child(top)
 	var hdr := Label.new()
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.text = tr("TOURNAMENT_WARDROBE_HEADER") % GameState.equipped_accessories.size()
+	hdr.text = tr("TOURNAMENT_WARDROBE_HEADER") % [total_acc, total_acc]
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	top.add_child(hdr)
 
@@ -2364,6 +2327,39 @@ func _build_wardrobe_tab() -> void:
 	active_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top.add_child(active_badge)
 
+	var composed: StatModifier = GameState.get_composed_wardrobe_modifier()
+	var summary_panel := PanelContainer.new()
+	summary_panel.name = "WardrobeSummaryPanel"
+	summary_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color(0.05, 0.14, 0.10, 0.90), 1))
+	vb.add_child(summary_panel)
+
+	var sum_vb := VBoxContainer.new()
+	sum_vb.add_theme_constant_override("separation", 4)
+	summary_panel.add_child(sum_vb)
+
+	var sum_title := Label.new()
+	sum_title.text = tr("TOURNAMENT_WARDROBE_SUMMARY_TITLE")
+	UiThemeFactory.apply_caption(sum_title)
+	sum_title.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	sum_vb.add_child(sum_title)
+
+	var sum_lbl := Label.new()
+	sum_lbl.name = "WardrobeSummaryTotals"
+	sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(sum_lbl)
+	sum_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	sum_lbl.text = tr("TOURNAMENT_WARDROBE_SUMMARY_FMT") % [
+		_format_mult_delta(composed.atk_mult),
+		_format_mult_delta(composed.def_mult),
+		_format_mult_delta(composed.move_speed_mult),
+		_format_mult_delta(composed.sp_gain_mult),
+		_format_mult_delta(composed.jp_gain_mult),
+		_format_mult_delta(composed.sub_cooldown_mult),
+		_format_mult_delta(composed.dash_cooldown_mult),
+		_format_mult_delta(composed.transform_drain_mult),
+	]
+	sum_vb.add_child(sum_lbl)
+
 	var grid := GridContainer.new()
 	grid.name = "WardrobeGrid"
 	grid.columns = 3
@@ -2372,21 +2368,33 @@ func _build_wardrobe_tab() -> void:
 	vb.add_child(grid)
 	for raw_acc in GameDatabase.WARDROBE_ACCESSORIES:
 		var acc: Dictionary = GameDatabase.localize_entry(raw_acc)
-		var aid := str(acc.get("id", ""))
-		var eq := GameState.equipped_accessories.has(aid)
-		var b := Button.new()
-		b.name = "WardrobeAccBtn_" + aid
-		b.custom_minimum_size = Vector2(220, 48)
-		b.text = "%s%s\n[%s]" % [str(acc.get("name", aid)), (" ✓" if eq else ""), str(acc.get("stat_label", ""))]
-		b.tooltip_text = str(acc.get("desc", ""))
-		if eq:
-			b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.92), 1))
-		b.pressed.connect(func():
-			GameState.toggle_accessory(aid)
-			AudioManager.play_sfx("ui_beep")
-			_refresh_tournament_tab("wardrobe", "WardrobeAccBtn_" + aid)
-		)
-		grid.add_child(b)
+		var aid: String = str(acc.get("id", ""))
+		var item_panel := PanelContainer.new()
+		item_panel.name = "WardrobeAccCard_" + aid
+		item_panel.custom_minimum_size = Vector2(220, 56)
+		item_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_panel.tooltip_text = str(acc.get("desc", ""))
+		item_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.20, 0.12, 0.88), 1))
+
+		var item_vb := VBoxContainer.new()
+		item_vb.add_theme_constant_override("separation", 2)
+		item_panel.add_child(item_vb)
+
+		var name_lbl := Label.new()
+		name_lbl.text = tr("TOURNAMENT_WARDROBE_ACTIVE_FMT") % str(acc.get("name", aid))
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_caption(name_lbl)
+		name_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		item_vb.add_child(name_lbl)
+
+		var stat_lbl := Label.new()
+		stat_lbl.text = "[%s]" % str(acc.get("stat_label", ""))
+		stat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_caption(stat_lbl)
+		stat_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+		item_vb.add_child(stat_lbl)
+
+		grid.add_child(item_panel)
 
 # ── Modular Overlay Entry-Points (Alpha 0.1 — riuso da SlugBunkerHub.tscn in Alpha 0.2–0.3) ──
 
@@ -2429,9 +2437,12 @@ func open_album_overlay(active_tab: String = "dossiers") -> void:
 	_open_album_modal(active_tab)
 
 func open_id_me_overlay() -> void:
-	_open_id_me_modal()
+	_open_id_me_terminal()
 
 func close_overlay() -> void:
+	if _id_me_terminal != null and is_instance_valid(_id_me_terminal) and _id_me_terminal.visible:
+		_id_me_terminal.close_terminal()
+		return
 	_close_modal()
 
 func _open_bunker_files_modal() -> void:
@@ -2442,7 +2453,7 @@ func _open_bunker_files_modal() -> void:
 	var intro := Label.new()
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-	intro.text = tr("BUNKER_FILES_INTRO")
+	intro.text = tr("BUNKER_FILES_INTRO") % _get_build_version()
 	_modal_body.add_child(intro)
 
 	var grid := GridContainer.new()
@@ -2501,13 +2512,14 @@ func _open_research_modal() -> void:
 	_active_modal_kind = "research"
 	_active_modal_tab = ""
 	_show_modal(tr("RESEARCH_MODAL_TITLE"))
-	var pill := UiThemeFactory.make_status_pill(tr("RESEARCH_ARCHIVE_PILL"), UiThemeFactory.COL_CYAN)
+	var ver_str: String = _get_build_version()
+	var pill := UiThemeFactory.make_status_pill(tr("RESEARCH_ARCHIVE_PILL") % ver_str.to_upper(), UiThemeFactory.COL_CYAN)
 	_modal_body.add_child(pill)
 
 	var sections: Array[Dictionary] = [
 		{
 			"title": tr("RESEARCH_SEC1_TITLE"),
-			"body": tr("RESEARCH_SEC1_BODY"),
+			"body": tr("RESEARCH_SEC1_BODY") % ver_str,
 		},
 		{
 			"title": tr("RESEARCH_SEC2_TITLE"),
@@ -2515,7 +2527,7 @@ func _open_research_modal() -> void:
 		},
 		{
 			"title": tr("RESEARCH_SEC3_TITLE"),
-			"body": tr("RESEARCH_SEC3_BODY"),
+			"body": tr("RESEARCH_SEC3_BODY") % ver_str,
 		},
 	]
 	for sec: Dictionary in sections:

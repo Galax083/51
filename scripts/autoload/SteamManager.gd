@@ -30,6 +30,9 @@ var _steam_singleton: Object = null
 var _last_presence_token: String = TOKEN_TERMINAL
 var _last_presence_status_key: String = "STEAM_STATUS_TERMINAL"
 
+func get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
+
 func _ready() -> void:
 	if Engine.has_singleton("Steam"):
 		_steam_singleton = Engine.get_singleton("Steam")

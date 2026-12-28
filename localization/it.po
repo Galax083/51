@@ -76,7 +76,7 @@ msgstr ""
 
 #: scripts/title/TitleScreen.gd
 msgid "BUNKER_FILES_INTRO"
-msgstr "ARCHIVIO INVESTIGATIVO FEDERALE // 7 FIGHTER UFFICIALI (Predisposto per anteprima combo in Alpha 0.6)"
+msgstr "ARCHIVIO INVESTIGATIVO FEDERALE // 7 FIGHTER UFFICIALI (%s)"
 
 #: scripts/title/TitleScreen.gd
 msgid "BUNKER_FILES_MODAL_TITLE"
@@ -2054,7 +2054,7 @@ msgstr "Id|me  //  PRIMA REGISTRAZIONE AGENTE"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_SLUG_PREVIEW_FMT"
-msgstr "SLUG UID ASSEGNATO: %s"
+msgstr "CODICE ACCOUNT SLUG: %s"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_STATUS_ACTIVE"
@@ -2389,7 +2389,7 @@ msgstr "LV. 9 // DIRETTORE FBI SHADOW"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_ARCHIVE_PILL"
-msgstr "ARCHIVE // ALPHA 0.3 (ESPANSIONE IN ALPHA 0.6)"
+msgstr "ARCHIVE // %s"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_MODAL_TITLE"
@@ -2397,7 +2397,7 @@ msgstr "SLAUGHTERHOUSE RESEARCH FILES  —  INFO & BRAND HUB"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC1_BODY"
-msgstr "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Base combattimento stabile Alpha 0.6 con 7 fighter ufficiali x 15 mosse data-driven."
+msgstr "Ibrido investigativo 3D & picchiaduro 1v1 ambientato nel Bunker Slug (Godot 4.8 Forward+ PBR). Build %s con 7 fighter ufficiali x 15 mosse data-driven."
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC1_TITLE"
@@ -2405,7 +2405,7 @@ msgstr "IDENTITÀ PROGETTO // THE SLAUGHTER~OUT!?"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC2_BODY"
-msgstr "Repository di riferimento: GitHub Galax083/51 · Aggiornamenti di sviluppo automatici su Discord ufficiale Slaughterhouse."
+msgstr "Aggiornamenti di sviluppo e note di rilascio disponibili sui canali ufficiali della community Slaughterhouse."
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC2_TITLE"
@@ -2413,11 +2413,11 @@ msgstr "CANALI UFFICIALI & COMMUNITY"
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC3_BODY"
-msgstr "Catalogo lore, reperti fisici dell'Hub, collezione album e linea merchandising Slug Bunker saranno popolati nella milestone Alpha 0.6."
+msgstr "Catalogo lore, reperti fisici dell'Hub, collezione album e archivio Slug Bunker — %s."
 
 #: scripts/title/TitleScreen.gd
 msgid "RESEARCH_SEC3_TITLE"
-msgstr "NOTE DI RICERCA & MERCHANDISING"
+msgstr "NOTE DI RICERCA & ARCHIVIO"
 
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_CONNECTING"
@@ -2513,7 +2513,7 @@ msgstr "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_CONTROLS_REMAP_HINT"
-msgstr "RIMAPPATURA TASTI PC — Clicca un bottone e premi il nuovo tasto o click mouse (ESC annulla)."
+msgstr "RIMAPPATURA TASTI PC (TASTIERA / MOUSE) — La rimappatura personalizzata vale solo per Tastiera e Mouse; i layout predefiniti del controller restano attivi. Premi un tasto o click mouse (ESC o B / Indietro sul pad annulla)."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_CONTROLS_VIBRATION"
@@ -2558,7 +2558,7 @@ msgstr "Ultra"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_REMAP_PRESS_KEY"
-msgstr "Premi un tasto o bottone..."
+msgstr "Premi tasto PC / Mouse (ESC / B annulla)..."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_RESET_DEFAULTS"
@@ -2698,7 +2698,7 @@ msgstr "Spazzata Rasoterra Ns"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_BADGE"
-msgstr "INVERNO POST-NUCLEARE // TERMINALE SLUG // ALPHA 0.6"
+msgstr "INVERNO POST-NUCLEARE // TERMINALE SLUG // %s"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_BETA_LOCKED_MODAL_TITLE"
@@ -2839,15 +2839,15 @@ msgstr "•  Impostazioni"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_MENU_TOURNAMENT"
-msgstr "•  Antico torneo Shadow Slug  [1v1 BETA]"
+msgstr "•  Antico torneo Shadow Slug  [1v1]"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_STATUS_PILL"
-msgstr "TORNEO ALPHA 0.6 // 7 SLOT"
+msgstr "TORNEO %s // 7 SLOT"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_STEAM_FOOTER"
-msgstr "STEAM: %s  •  MENU: 2D CONTROL  •  ROSTER: 7 SLOT BETA"
+msgstr "STEAM: %s  •  BUILD: %s  •  ROSTER: 7 SLOT"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_STEAM_OFFLINE"
@@ -2859,7 +2859,7 @@ msgstr "CONNESSO"
 
 #: scripts/title/TitleScreen.gd
 msgid "TITLE_SUBTITLE"
-msgstr "Retrogame's  •  ALPHA 0.6  •  PURE CONTROL UI"
+msgstr "Retrogame's  •  %s"
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_AI_EASY"
@@ -2971,7 +2971,7 @@ msgstr ""
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_MODAL_TITLE"
-msgstr "HUB COMBATTIMENTO — ALPHA 0.6 (16 SLOT: 7 ATTIVI)"
+msgstr "HUB COMBATTIMENTO — %s (16 SLOT: 7 ATTIVI)"
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_OPPONENT_LABEL"
@@ -3059,7 +3059,7 @@ msgstr "EFFETTI SEMPRE ATTIVI (CAP BILANCIATO)"
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_WARDROBE_HEADER"
-msgstr "03. ABBIGLIAMENTO & POTENZIAMENTI (%d/3 EQUIPAGGIATI)"
+msgstr "03. ABBIGLIAMENTO & POTENZIAMENTI (%d/%d SEMPRE ATTIVI)"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "UI_CANCEL"
@@ -3086,3 +3086,102 @@ msgstr "CONNESSIONE A %s..."
 msgid "ROUTER_LOADING_DEST_FMT"
 msgstr "CARICAMENTO %s..."
 
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONTINUE_GUEST"
+msgstr "CONTINUA COME OSPITE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_DELETE"
+msgstr "ELIMINA"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_SWITCH_FMT"
+msgstr "Confermi il passaggio al profilo %s? I progressi del profilo attivo sono salvati automaticamente."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_DELETE_FMT"
+msgstr "Eliminare definitivamente il profilo locale %s? L'operazione non può essere annullata."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_CONFIRM_IMPORT_FMT"
+msgstr "Ripristinare il backup selezionato (%s)? Il profilo ripristinato diventerà attivo."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_SWITCH"
+msgstr "CONFERMA CAMBIO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_DELETE"
+msgstr "CONFERMA ELIMINAZIONE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_CONFIRM_IMPORT"
+msgstr "CONFERMA RIPRISTINO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_IMPORT_BACKUP"
+msgstr "IMPORTA BACKUP JSON"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DIAG_LOCAL_PROTECTED"
+msgstr "PROFILO SALVATO IN LOCALE — DATI PROTETTI"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUPS_HEADER"
+msgstr "BACKUP LOCALI DISPONIBILI"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUPS_EMPTY"
+msgstr "Nessun backup locale trovato. Esporta prima un backup del profilo."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_LOCAL_FALLBACK"
+msgstr "Backup locale"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_RESTORE"
+msgstr "RIPRISTINA"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_PROFILE_DELETED_FMT"
+msgstr "Profilo %s eliminato correttamente."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_DELETE_PROFILE"
+msgstr "Impossibile eliminare il profilo."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_RESTORED_FMT"
+msgstr "Backup ripristinato: profilo %s attivo."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_ERR_RESTORE_BACKUP"
+msgstr "Impossibile ripristinare il backup."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_PROFILE_ACTIVATED_FMT"
+msgstr "Profilo %s attivato."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BACKUP_EXPORTED"
+msgstr "Backup del profilo salvato correttamente."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_IMPORT_DIALOG_TITLE"
+msgstr "Seleziona Backup Profilo JSON"
+
+#: scripts/title/TitleScreen.gd
+msgid "TITLE_MUSIC_MUTE_TOOLTIP"
+msgstr "Silenzia o riattiva la musica di sottofondo (Scorciatoia: M)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_SUMMARY_TITLE"
+msgstr "BONUS COMBINATI ATTIVI (LIMITI DI BILANCIAMENTO APPLICATI)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_SUMMARY_FMT"
+msgstr "ATK %s  •  DEF %s  •  VEL %s  •  SP %s  •  JP %s  •  CD L1 %s  •  CD DASH %s  •  DRENO %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_WARDROBE_ACTIVE_FMT"
+msgstr "%s  ✓ ATTIVO"
