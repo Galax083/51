@@ -78,6 +78,8 @@ var _p_card: PanelContainer
 var _e_card: PanelContainer
 var _p_portrait_slot: Control
 var _e_portrait_slot: Control
+var _p_portrait_badge: ReactivePortraitBadge
+var _e_portrait_badge: ReactivePortraitBadge
 var _p_hp_bar: UiThemeFactory.SegmentedBar
 var _e_hp_bar: UiThemeFactory.SegmentedBar
 var _p_guard_bar: UiThemeFactory.SegmentedBar
@@ -511,14 +513,17 @@ func _build_arena_diegetic_monitor(bounds_rect: Vector2) -> void:
 func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 	if not is_enemy:
 		f.hp_changed.connect(func(hp_v: float, mx: float) -> void:
-			if _p_hp_bar: _p_hp_bar.ratio = hp_v / maxf(1.0, mx)
+			var ratio := hp_v / maxf(1.0, mx)
+			if _p_hp_bar: _p_hp_bar.ratio = ratio
 			if _p_hp_lbl: _p_hp_lbl.text = "%d / %d HP" % [int(roundf(hp_v)), int(roundf(mx))]
+			if _p_portrait_badge != null: _p_portrait_badge.set_hp_ratio(ratio)
 		)
 		f.sp_changed.connect(func(sp_v: float, mx: float) -> void:
 			_update_sp_display(_p_sp_bar, _p_sp_val_lbl, sp_v, mx)
 		)
 		f.jp_changed.connect(func(jp_v: float, mx: float) -> void:
 			_update_jp_display(_p_jp_bar, _p_jp_val_lbl, _p_jl_ready_pill, jp_v, mx)
+			if _p_portrait_badge != null: _p_portrait_badge.set_rage_active(jp_v >= maxf(1.0, mx) - 0.01)
 		)
 		f.guard_changed.connect(func(g_v: float, mx: float) -> void:
 			_p_guard_ratio = clampf(g_v / maxf(1.0, mx), 0.0, 1.0)
@@ -544,14 +549,17 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 		)
 	else:
 		f.hp_changed.connect(func(hp_v: float, mx: float) -> void:
-			if _e_hp_bar: _e_hp_bar.ratio = hp_v / maxf(1.0, mx)
+			var ratio := hp_v / maxf(1.0, mx)
+			if _e_hp_bar: _e_hp_bar.ratio = ratio
 			if _e_hp_lbl: _e_hp_lbl.text = "%d / %d HP" % [int(roundf(hp_v)), int(roundf(mx))]
+			if _e_portrait_badge != null: _e_portrait_badge.set_hp_ratio(ratio)
 		)
 		f.sp_changed.connect(func(sp_v: float, mx: float) -> void:
 			_update_sp_display(_e_sp_bar, _e_sp_val_lbl, sp_v, mx)
 		)
 		f.jp_changed.connect(func(jp_v: float, mx: float) -> void:
 			_update_jp_display(_e_jp_bar, _e_jp_val_lbl, _e_jl_ready_pill, jp_v, mx)
+			if _e_portrait_badge != null: _e_portrait_badge.set_rage_active(jp_v >= maxf(1.0, mx) - 0.01)
 		)
 		f.guard_changed.connect(func(g_v: float, mx: float) -> void:
 			_e_guard_ratio = clampf(g_v / maxf(1.0, mx), 0.0, 1.0)
@@ -1076,22 +1084,24 @@ func _build_hud(arena_id: String) -> void:
 	UiThemeFactory.style_outlined_label(_banner_lbl, 48, UiThemeFactory.COL_ACCENT, 6)
 	root.add_child(_banner_lbl)
 
-	# Poster intro VS Owl Cave (non-training round 1)
-	if not _is_training and ResourceLoader.exists("res://assets/ui/vs_owl_cave.png") and _round_num == 1:
-		var vs_rect := TextureRect.new()
-		vs_rect.name = "VsSplashBanner"
-		vs_rect.texture = load("res://assets/ui/vs_owl_cave.png")
-		vs_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		vs_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		vs_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		vs_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		vs_rect.modulate = Color(1, 1, 1, 0.86)
-		vs_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		root.add_child(vs_rect)
+	# Dynamic Round 1 VS splash banner (non-training round 1)
+	if not _is_training and _round_num == 1:
+		var vs_banner: VsSplashBanner = null
+		if ResourceLoader.exists("res://scenes/ui/vs_splash_banner.tscn"):
+			var packed_vs := load("res://scenes/ui/vs_splash_banner.tscn") as PackedScene
+			if packed_vs != null:
+				vs_banner = packed_vs.instantiate() as VsSplashBanner
+		if vs_banner == null:
+			vs_banner = VsSplashBanner.new()
+		vs_banner.name = "VsSplashBanner"
+		vs_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vs_banner.modulate = Color(1, 1, 1, 0.96)
+		vs_banner.setup(_player_fighter.fighter_id, _enemy_fighter.fighter_id, arena_id)
+		root.add_child(vs_banner)
 		var tw := create_tween()
 		tw.tween_interval(0.55)
-		tw.tween_property(vs_rect, "modulate:a", 0.0, 0.45)
-		tw.tween_callback(vs_rect.queue_free)
+		tw.tween_property(vs_banner, "modulate:a", 0.0, 0.45)
+		tw.tween_callback(vs_banner.queue_free)
 
 	# --- PAUSED CARD MOVELIST OVERLAY (dedicated CanvasLayer, PROCESS_MODE_WHEN_PAUSED) ---
 	_movelist_layer = CanvasLayer.new()
@@ -1211,11 +1221,17 @@ func _rebuild_portraits() -> void:
 	if _p_portrait_slot != null:
 		for c in _p_portrait_slot.get_children():
 			c.queue_free()
-		_p_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(_player_fighter.fighter_id, UiThemeFactory.COL_ACCENT, Vector2(54, 54)))
+		_p_portrait_badge = ReactivePortraitBadge.new()
+		_p_portrait_badge.name = "P1ReactivePortrait"
+		_p_portrait_badge.setup(_player_fighter.fighter_id, UiThemeFactory.COL_ACCENT, Vector2(54, 54))
+		_p_portrait_slot.add_child(_p_portrait_badge)
 	if _e_portrait_slot != null:
 		for c in _e_portrait_slot.get_children():
 			c.queue_free()
-		_e_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(_enemy_fighter.fighter_id, UiThemeFactory.COL_DANGER, Vector2(54, 54)))
+		_e_portrait_badge = ReactivePortraitBadge.new()
+		_e_portrait_badge.name = "P2ReactivePortrait"
+		_e_portrait_badge.setup(_enemy_fighter.fighter_id, UiThemeFactory.COL_DANGER, Vector2(54, 54))
+		_e_portrait_slot.add_child(_e_portrait_badge)
 
 func _build_training_controls(parent: Control) -> void:
 	_training_panel = PanelContainer.new()
@@ -1758,6 +1774,10 @@ func reset_training_state(spawn_preset: String = "") -> void:
 		_end_panel.visible = false
 	_player_fighter.reset_for_round(p1_spawn)
 	_enemy_fighter.reset_for_round(p2_spawn)
+	if _p_portrait_badge != null:
+		_p_portrait_badge.reset_combat_state()
+	if _e_portrait_badge != null:
+		_e_portrait_badge.reset_combat_state()
 	if _training_regen_sp:
 		_player_fighter.add_sp(_player_fighter.sim.max_sp)
 		_enemy_fighter.add_sp(_enemy_fighter.sim.max_sp)
@@ -2465,6 +2485,10 @@ func _start_round() -> void:
 	_enemy_fighter.match_active = false
 	_player_fighter.reset_for_round(Vector3(-3.0, 0.2, 0.0))
 	_enemy_fighter.reset_for_round(Vector3(3.0, 0.2, 0.0))
+	if _p_portrait_badge != null:
+		_p_portrait_badge.reset_combat_state()
+	if _e_portrait_badge != null:
+		_e_portrait_badge.reset_combat_state()
 	if _combo_panel:
 		_combo_panel.visible = false
 	if _e_combo_panel:
@@ -2726,6 +2750,10 @@ func _on_status_tick(victim: FighterActor, dmg: float, status_id: String) -> voi
 	var col: Color = meta.get("color", Color.WHITE)
 	_spawn_popup(victim.global_position, "-%d %s" % [int(ceilf(dmg)), str(meta.get("short", status_id))], col)
 	_spawn_burst(victim.global_position + Vector3(0, 1.1, 0), col, 5)
+	if victim == _player_fighter and _p_portrait_badge != null:
+		_p_portrait_badge.trigger_hit_flash(false, false)
+	elif victim == _enemy_fighter and _e_portrait_badge != null:
+		_e_portrait_badge.trigger_hit_flash(false, false)
 
 func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float, mv: Dictionary, is_blocked: bool, is_finisher: bool, applied_status: String) -> void:
 	var pos := victim.global_position + Vector3(0, 1.15, 0)
@@ -2734,6 +2762,10 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 	var is_super := bool(mv.get("is_jankie_link", false)) or base_dmg >= 200.0
 	_add_camera_shake(0.46 if (is_finisher or is_super) else (0.22 if is_heavy else 0.10))
 	_hitstop_timer = 0.050 if (is_finisher or is_super) else (0.040 if is_heavy else 0.032)
+	if victim == _player_fighter and _p_portrait_badge != null:
+		_p_portrait_badge.trigger_hit_flash(is_heavy or is_finisher or is_super, is_blocked)
+	elif victim == _enemy_fighter and _e_portrait_badge != null:
+		_e_portrait_badge.trigger_hit_flash(is_heavy or is_finisher or is_super, is_blocked)
 
 	if attacker == _player_fighter:
 		_p_total_dmg_dealt += dmg
@@ -2843,8 +2875,12 @@ func _on_fighter_ko(victim: FighterActor) -> void:
 		return
 	if victim == _player_fighter:
 		_pending_ko_p1 = true
+		if _p_portrait_badge != null:
+			_p_portrait_badge.set_ko(true)
 	else:
 		_pending_ko_p2 = true
+		if _e_portrait_badge != null:
+			_e_portrait_badge.set_ko(true)
 
 	if _phase == "ko_slowmo":
 		# Double KO detected inside slow-mo window
