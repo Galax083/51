@@ -66,9 +66,11 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
    test -s "${OUT_DIR}/TheSlaughterOut.pck"
    ```
    *(Criteri di fallimento identici al job `godot-export-check` in `.github/workflows/ci.yml`: il controllo fallisce se il comando di export termina con exit code non-zero, se il log catturato contiene `SCRIPT ERROR` o `Parse Error`, oppure se `TheSlaughterOut.exe` o `TheSlaughterOut.pck` risultano mancanti o vuoti.)*
-6. **Compilazione sintattica di tutti gli script Python in `tools/`:**
+6. **Controllo sintattico e test unitari Python (job CI `python-tools`):**
+   Il job `python-tools` in `.github/workflows/ci.yml` esegue sia la compilazione sintattica di tutti gli script in `tools/` sia l'intera suite di test unitari in `tests/`:
    ```bash
    python3 -m py_compile tools/*.py
+   python3 -m unittest discover -s tests -v
    ```
 7. **Verifica locale Godot tramite `tools/release_sync.py` (fail-closed di default):**
    - `tools/release_sync.py` risolve `GODOT_BIN` nell'ordine: `godot` nel `PATH`, `C:/Tools/Godot/godot.cmd` (Windows) oppure `~/tools/godot/godot`.
@@ -77,10 +79,6 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
      python3 tools/release_sync.py --version 0.7 --local-step --godot-check
      ```
    - `tools/release_sync.py` è **fail-closed di default**: se `GODOT_BIN` non esiste, la verifica fallisce con exit code non-zero. Per saltare intenzionalmente la verifica locale Godot è necessario passare esplicitamente `--skip-godot-verify` (incompatibile con `--godot-check`).
-   - Test unitari Python:
-     ```bash
-     python3 -m unittest discover -s tests -v
-     ```
 8. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
    - Attivazione una tantum (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):
      ```bash

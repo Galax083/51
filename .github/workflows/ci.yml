@@ -272,6 +272,17 @@ jobs:
           python3 -m py_compile "${files[@]}"
           echo "Compiled ${#files[@]} Python scripts in tools/ successfully."
 
+      - name: Run Python unit tests
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          test_files=(tests/test*.py)
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "::error::No Python unit test modules found in tests/." >&2
+            exit 1
+          fi
+          python3 -m unittest discover -s tests -v
+
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations
     needs:
