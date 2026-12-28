@@ -1843,7 +1843,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var tr_desc := Label.new()
 		tr_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tr_desc.text = "Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ([Backspace]), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse."
+		tr_desc.text = InputPromptManager.format_tokens("Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ({TRAINING_RESET}), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse.")
 		tr_vb.add_child(tr_desc)
 
 		var tr_row := HFlowContainer.new()

@@ -207,6 +207,7 @@ var _last_round_sec: int = -1
 var _training_panel: PanelContainer
 var _training_first_focus: Control = null
 var _training_panel_hdr: Label = null
+var _drill_retry_btn: Button = null
 var _training_checklist_panel: PanelContainer
 var _training_checklist_hdr: Label
 var _training_checklist_box: VBoxContainer
@@ -1225,7 +1226,7 @@ func _build_training_controls(parent: Control) -> void:
 	_training_panel.add_child(vb)
 
 	_training_panel_hdr = Label.new()
-	_training_panel_hdr.text = "04 STANZA ALLENAMENTO %s" % InputPromptManager.format_tokens("{TRAINING_PANEL}")
+	_training_panel_hdr.text = InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}")
 	_training_panel_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_training_panel_hdr.theme_type_variation = &"AccentLabel"
 	UiThemeFactory.apply_caption(_training_panel_hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
@@ -1335,14 +1336,14 @@ func _build_training_controls(parent: Control) -> void:
 
 	_training_reset_btn = Button.new()
 	_training_reset_btn.name = "TrainingResetButton"
-	_training_reset_btn.text = "↺ RESET %s" % InputPromptManager.format_tokens("{TRAINING_RESET}")
+	_training_reset_btn.text = InputPromptManager.format_tokens("↺ RESET {TRAINING_RESET}")
 	UiThemeFactory.apply_caption(_training_reset_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_training_reset_btn.pressed.connect(func() -> void:
 		reset_training_state(_training_spawn_preset)
 	)
 	vb.add_child(_training_reset_btn)
 
-	# 4 Independent Resource Refill Pills (HP / SP / JP / L1)
+	# 4 Independent Resource Refill Pills (HP / SP / JP / SUB)
 	var refill_row := HBoxContainer.new()
 	refill_row.name = "TrainingResourceRefillRow"
 	refill_row.add_theme_constant_override("separation", 3)
@@ -1647,7 +1648,8 @@ func _refresh_training_panel_buttons() -> void:
 		_training_regen_jp_btn.text = "JP ON" if _training_regen_jp else "JP OFF"
 		_training_regen_jp_btn.add_theme_color_override("font_color", UiThemeFactory.COL_WARN if _training_regen_jp else UiThemeFactory.COL_MUTED)
 	if _training_regen_sub_btn != null and is_instance_valid(_training_regen_sub_btn):
-		_training_regen_sub_btn.text = "L1 ON" if _training_regen_sub else "L1 OFF"
+		var sub_tok: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
+		_training_regen_sub_btn.text = "%s ON" % sub_tok if _training_regen_sub else "%s OFF" % sub_tok
 		_training_regen_sub_btn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if _training_regen_sub else UiThemeFactory.COL_MUTED)
 
 func toggle_debug_boxes(enabled: bool) -> void:
@@ -1913,13 +1915,13 @@ func _build_training_drill_hud(parent: Control) -> void:
 		btn_row.add_theme_constant_override("separation", 6)
 		vb.add_child(btn_row)
 
-		var retry_btn := Button.new()
-		retry_btn.name = "DrillRetryButton"
-		retry_btn.text = "Ripeti Drill %s" % InputPromptManager.format_tokens("{TRAINING_RESET}")
-		retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiThemeFactory.apply_caption(retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		retry_btn.pressed.connect(reset_training_state)
-		btn_row.add_child(retry_btn)
+		_drill_retry_btn = Button.new()
+		_drill_retry_btn.name = "DrillRetryButton"
+		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+		_drill_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiThemeFactory.apply_caption(_drill_retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		_drill_retry_btn.pressed.connect(reset_training_state)
+		btn_row.add_child(_drill_retry_btn)
 
 		var back_btn := Button.new()
 		back_btn.name = "DrillReturnDossierButton"
@@ -2047,23 +2049,26 @@ func return_to_dossier_from_drill() -> void:
 	else:
 		get_tree().change_scene_to_file(target_scene)
 
-func _get_substitution_glyph() -> String:
-	var ipm := get_node_or_null("/root/InputPromptManager")
-	if ipm != null and ipm.has_method("glyph"):
-		var g := str(ipm.call("glyph", "SUBSTITUTION"))
-		if not g.is_empty():
-			return g
-	return "[L]"
+func _get_substitution_glyph(fighter: FighterActor = null) -> String:
+	if fighter != null and fighter.input_channel != null and _p2_is_local and has_node("/root/InputManager"):
+		var ch_tag := str(get_node("/root/InputManager").call("format_tokens_for_channel", "{SUBSTITUTION}", fighter.input_channel, true))
+		if not ch_tag.is_empty():
+			return ch_tag
+	var compact_tag := InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
+	if not compact_tag.is_empty() and compact_tag != "{SUBSTITUTION}":
+		return compact_tag
+	return "[F]"
 
 func _refresh_substitution_labels() -> void:
-	var glyph := _get_substitution_glyph()
 	if _p_sub_lbl:
+		var p_glyph := _get_substitution_glyph(_player_fighter)
 		var p_ready := _p_sub_ratio >= 0.99
-		_p_sub_lbl.text = "%s PRONTA" % glyph if p_ready else "%s %d%%" % [glyph, int(roundf(_p_sub_ratio * 100.0))]
+		_p_sub_lbl.text = "%s PRONTA" % p_glyph if p_ready else "%s %d%%" % [p_glyph, int(roundf(_p_sub_ratio * 100.0))]
 		_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED)
 	if _e_sub_lbl:
+		var e_glyph := _get_substitution_glyph(_enemy_fighter)
 		var e_ready := _e_sub_ratio >= 0.99
-		_e_sub_lbl.text = "%s PRONTA" % glyph if e_ready else "%s %d%%" % [glyph, int(roundf(_e_sub_ratio * 100.0))]
+		_e_sub_lbl.text = "%s PRONTA" % e_glyph if e_ready else "%s %d%%" % [e_glyph, int(roundf(_e_sub_ratio * 100.0))]
 		_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED)
 
 func _update_guard_bar(bar: UiThemeFactory.SegmentedBar, ratio: float, is_guard_broken: bool) -> void:
@@ -2083,8 +2088,9 @@ func _update_guard_bar(bar: UiThemeFactory.SegmentedBar, ratio: float, is_guard_
 		bar.fill_color = UiThemeFactory.COL_ACCENT
 
 func _format_dock_token(raw: String, channel: PlayerInputChannel = null) -> String:
-	var fmt: String = InputManager.format_tokens_for_channel(raw, channel) if channel != null else InputPromptManager.format_tokens(raw)
-	return fmt.replace(" / ", "/").replace("[G/LMB+RMB]", "[G]").replace("Shift SX", "Shift")
+	if channel != null and has_node("/root/InputManager"):
+		return str(get_node("/root/InputManager").call("format_tokens_for_channel", raw, channel, true))
+	return InputPromptManager.format_tokens_compact(raw)
 
 func _build_dock_text_chip(text_val: String, accent: Color = UiThemeFactory.COL_DOSSIER, chip_name: String = "") -> PanelContainer:
 	var chip := PanelContainer.new()
@@ -2138,7 +2144,7 @@ func _refresh_controls_and_movelist() -> void:
 				["{LIGHT}", "Leggero", UiThemeFactory.COL_DOSSIER],
 				["{HEAVY}", "Pes/GB", UiThemeFactory.COL_DOSSIER],
 				["{SPECIAL}", "Spec/JL", UiThemeFactory.COL_CYAN],
-				["{SUBSTITUTION}", "L1 Sost.", UiThemeFactory.COL_ACCENT],
+				["{SUBSTITUTION}", "Sost.", UiThemeFactory.COL_ACCENT],
 				["{GRAB}", "Presa", UiThemeFactory.COL_WARN],
 				["{BLOCK}", "Parata", UiThemeFactory.COL_DOSSIER],
 				["{DASH}", "Dash", UiThemeFactory.COL_DOSSIER],
@@ -2156,6 +2162,8 @@ func _refresh_controls_and_movelist() -> void:
 					_refresh_drill_tape_ui()
 	if _movelist_hint_lbl != null:
 		_movelist_hint_lbl.text = "%s Mosse" % _format_dock_token("{MOVELIST}")
+	if _drill_retry_btn:
+		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()])
 	if _device_pill_lbl:
@@ -2270,11 +2278,14 @@ func _on_fighter_action_denied(fighter: FighterActor, is_enemy: bool, action_id:
 		flash_target = _e_sp_bar if is_enemy else _p_sp_bar
 	elif action_id == "substitution":
 		flash_target = _e_sub_lbl if is_enemy else _p_sub_lbl
+		var sub_tag: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
+		if fighter != null and fighter.input_channel != null and _p2_is_local and has_node("/root/InputManager"):
+			sub_tag = str(get_node("/root/InputManager").call("format_tokens_for_channel", "{SUBSTITUTION}", fighter.input_channel, true))
 		if reason == "cooldown":
 			var rem: float = maxf(0.1, float(detail.get("remaining_cd", 0.1)))
-			msg = "L1 IN RICARICA (%.1fs)" % rem
+			msg = "%s IN RICARICA (%.1fs)" % [sub_tag, rem]
 		else:
-			msg = "L1 NON DISPONIBILE ORA"
+			msg = "%s NON DISPONIBILE ORA" % sub_tag
 	else:
 		return
 

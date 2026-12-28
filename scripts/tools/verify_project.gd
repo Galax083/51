@@ -936,7 +936,7 @@ func _ready() -> void:
 	hud_v16.free()
 	_check(hud_idle_boot and hud_active_toast and hud_idle_after, "GameHud idle _process fix OK (boot=%s active=%s after=%s)" % [str(hud_idle_boot), str(hud_active_toast), str(hud_idle_after)])
 
-	var gkeys := ["kbm", "kbm_only", "ps", "xbox", "switch", "gamepad"]
+	var gkeys := ["kbm", "kbm_only", "ps", "xbox", "switch", "steam_deck", "gamepad"]
 	var glyphs_ok := true
 	for gk in gkeys:
 		var gs := InputManager.get_glyph_set(gk)
@@ -946,10 +946,150 @@ func _ready() -> void:
 	var old_dev_v16 := InputPromptManager.current_device
 	InputPromptManager.current_device = "ps"
 	var ps_set := InputPromptManager.get_active_glyph_set()
+	var ps_grab := InputPromptManager.glyph("GRAB")
 	InputPromptManager.current_device = "switch"
 	var sw_set := InputPromptManager.get_active_glyph_set()
+	var sw_grab := InputPromptManager.glyph("GRAB")
+	InputPromptManager.current_device = "steam_deck"
+	var sd_set := InputPromptManager.get_active_glyph_set()
+	var sd_grab := InputPromptManager.glyph("GRAB")
+	var sd_blk := InputPromptManager.glyph("BLOCK")
+	var sd_sub := InputPromptManager.glyph("SUBSTITUTION")
 	InputPromptManager.current_device = old_dev_v16
-	_check(glyphs_ok and ps_set != null and ps_set.device_id == "ps" and sw_set != null and sw_set.device_id == "switch", "6 risorse InputGlyphSet (.tres) caricate e live-switch OK")
+	var sd_class_ok: bool = (
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Valve Software Steam Controller") == InputManager.DEVICE_STEAM_DECK
+	)
+	_check(
+		glyphs_ok and sd_class_ok
+		and ps_set != null and ps_set.device_id == "ps" and ps_grab == "[□+△]"
+		and sw_set != null and sw_set.device_id == "switch" and sw_grab == "[Y+X]"
+		and sd_set != null and sd_set.device_id == "steam_deck" and sd_grab == "[X+Y]" and sd_blk == "[L1]" and sd_sub == "[B]",
+		"7 risorse InputGlyphSet (.tres) incluso Steam Deck caricate, live-switch e classificazione Valve/Steam Deck OK"
+	)
+
+	# Combat binding unification (zero button_index 1 collision), Light+Heavy Grab chord & live adaptive prompts
+	var grab_has_east := false
+	for ev_g in InputMap.action_get_events("grab_move"):
+		if ev_g is InputEventJoypadButton and (ev_g as InputEventJoypadButton).button_index == JOY_BUTTON_B:
+			grab_has_east = true
+	var sub_has_east := false
+	for ev_s in InputMap.action_get_events("substitution"):
+		if ev_s is InputEventJoypadButton and (ev_s as InputEventJoypadButton).button_index == JOY_BUTTON_B:
+			sub_has_east = true
+	var blk_has_lb := false
+	for ev_b in InputMap.action_get_events("block"):
+		if ev_b is InputEventJoypadButton and (ev_b as InputEventJoypadButton).button_index == JOY_BUTTON_LEFT_SHOULDER:
+			blk_has_lb = true
+	_check((not grab_has_east) and sub_has_east and blk_has_lb, "InputMap unificato: grab_move senza button_index 1, substitution su East (1), block su LB (9)")
+
+	var chord_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	if chord_ps != null:
+		var prev_pm_chord: Dictionary = GameState.pending_match.duplicate(true)
+		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": "owl_cave_arena", "mode": "training", "dummy_mode": "stand"}
+		var m_ch := chord_ps.instantiate()
+		add_child(m_ch)
+		var pf_ch: FighterActor = m_ch._player_fighter
+		pf_ch.match_active = true
+		var sub_banners: Array[String] = []
+		pf_ch.combo_sequence_changed.connect(func(txt: String): sub_banners.append(txt))
+
+		# East face button (button_index 1) in neutral triggers ONLY substitution, never grab
+		InputPromptManager.current_device = "steam_deck"
+		var ev_east := InputEventJoypadButton.new()
+		ev_east.button_index = JOY_BUTTON_B
+		ev_east.pressed = true
+		pf_ch._unhandled_input(ev_east)
+		var east_only_sub: bool = (
+			pf_ch.sim.state == FighterSimulation.State.SUBSTITUTION
+			and (pf_ch.sim.active_move == null or pf_ch.sim.active_move.move_id != "grab_base")
+			and not sub_banners.is_empty()
+			and not sub_banners[sub_banners.size() - 1].contains("L1")
+			and sub_banners[sub_banners.size() - 1].contains("[B]")
+		)
+
+		# Light + Heavy chord triggers perform_grab() without stray light/heavy or substitution
+		pf_ch.reset_for_round(Vector3(-2.0, 0.0, 0.0))
+		pf_ch.sim.state = FighterSimulation.State.IDLE_MOVE
+		var ev_l := InputEventJoypadButton.new(); ev_l.button_index = JOY_BUTTON_X; ev_l.pressed = true
+		var ev_h_dn := InputEventJoypadButton.new(); ev_h_dn.button_index = JOY_BUTTON_Y; ev_h_dn.pressed = true
+		var ev_h_up := InputEventJoypadButton.new(); ev_h_up.button_index = JOY_BUTTON_Y; ev_h_up.pressed = false
+		pf_ch._unhandled_input(ev_l)
+		pf_ch._physics_process(0.016)
+		pf_ch._unhandled_input(ev_h_dn)
+		var chord_grab_ok: bool = (
+			pf_ch.sim.state == FighterSimulation.State.ATTACKING
+			and pf_ch.sim.active_move != null
+			and pf_ch.sim.active_move.move_id == "grab_base"
+			and not pf_ch.sim.heavy_held
+		)
+		pf_ch._unhandled_input(ev_h_up)
+		var no_stray_heavy: bool = pf_ch.sim.buffered_action.is_empty()
+
+		# Live HUD prompt refresh across steam_deck -> ps -> kbm without hardcoded L1/[F1]/[Bksp]/[Backspace]
+		var collect_dock_text := func() -> String:
+			var parts: Array[String] = []
+			if m_ch._controls_flow != null:
+				for chip in m_ch._controls_flow.get_children():
+					if chip.get_child_count() > 0 and chip.get_child(0) is Label:
+						parts.append((chip.get_child(0) as Label).text)
+			if m_ch._movelist_hint_lbl != null:
+				parts.append(m_ch._movelist_hint_lbl.text)
+			return " | ".join(parts)
+
+		InputPromptManager.current_device = "steam_deck"
+		var sd_dock_txt: String = collect_dock_text.call()
+		var sd_hud_ok: bool = (
+			m_ch._p_sub_lbl.text == "[B] PRONTA"
+			and not m_ch._e_sub_lbl.text.contains("L1")
+			and not sd_dock_txt.contains("L1 Sost")
+			and sd_dock_txt.contains("[B] Sost.")
+			and not sd_dock_txt.contains("[F1]")
+			and not sd_dock_txt.contains("[Bksp]")
+			and sd_dock_txt.contains("[X+Y] Presa")
+		)
+		InputPromptManager.current_device = "ps"
+		var ps_dock_txt: String = collect_dock_text.call()
+		var ps_hud_ok: bool = (
+			m_ch._p_sub_lbl.text == "[○] PRONTA"
+			and ps_dock_txt.contains("[□+△] Presa")
+		)
+		InputPromptManager.current_device = "kbm"
+		var kbm_dock_txt: String = collect_dock_text.call()
+		var kbm_hud_ok: bool = (
+			m_ch._p_sub_lbl.text == "[F] PRONTA"
+			and kbm_dock_txt.contains("[F1] Pannello")
+			and kbm_dock_txt.contains("[Bksp] Reset")
+		)
+
+		var idme_chk := IdMeTerminalOverlay.new()
+		add_child(idme_chk)
+		idme_chk.open_dossier("telemetry")
+		InputPromptManager.current_device = "steam_deck"
+		var idme_sd_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == "CHIUDI [Menu]"
+		InputPromptManager.current_device = "kbm"
+		var idme_kbm_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == "CHIUDI [Esc]"
+		idme_chk.free()
+
+		var hud_chk := GameHud.new()
+		add_child(hud_chk)
+		InputPromptManager.current_device = "steam_deck"
+		hud_chk.show_help()
+		var help_lbl_txt := ""
+		for hch in hud_chk._overlay_body.get_children():
+			if hch is Label:
+				help_lbl_txt += (hch as Label).text
+		var hud_help_ok: bool = (not help_lbl_txt.contains("[1-4]")) and help_lbl_txt.contains("[R1]")
+		hud_chk.free()
+
+		m_ch.free()
+		InputPromptManager.current_device = old_dev_v16
+		GameState.pending_match = prev_pm_chord
+		_check(
+			east_only_sub and chord_grab_ok and no_stray_heavy and sd_hud_ok and ps_hud_ok and kbm_hud_ok and idme_sd_ok and idme_kbm_ok and hud_help_ok,
+			"Neutral East=solo Sostituzione, Grab chord L+H pulito e refresh live prompt su TournamentMatch/IdMe/GameHud OK"
+		)
 
 	# Dark Glass HUD + Best of 5 + KO slow-mo + Double KO + Time Over + Instant Rematch
 	var t_ps_v16: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
@@ -4335,7 +4475,7 @@ func _ready() -> void:
 			hud_m._enemy_fighter.sub_cd_changed.emit(0.68)
 
 			InputPromptManager.current_device = "kbm"
-			var expected_kbm: String = InputPromptManager.glyph("SUBSTITUTION")
+			var expected_kbm: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
 			var kbm_ok: bool = hud_m._p_sub_lbl.text == "%s PRONTA" % expected_kbm and hud_m._e_sub_lbl.text == "%s 68%%" % expected_kbm
 
 			InputPromptManager.current_device = "ps"
@@ -4821,14 +4961,14 @@ func _ready() -> void:
 
 	# === Controller Focus Patches & Joypad Remap Guard Checks ===
 	var sd_cls_ok: bool = (
-		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_XBOX
-		and InputManager.classify_joypad_name("Valve Software Steam Deck Controller") == InputManager.DEVICE_XBOX
-		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_XBOX
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Valve Software Steam Deck Controller") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_STEAM_DECK
 		and InputManager.classify_joypad_name("DualSense Wireless Controller") == InputManager.DEVICE_PS
 		and InputManager.classify_joypad_name("Nintendo Switch Pro Controller") == InputManager.DEVICE_SWITCH
 		and InputManager.classify_joypad_name("Generic USB Pad") == InputManager.DEVICE_GAMEPAD
 	)
-	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> xbox + PS/Switch/generic OK")
+	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> steam_deck + PS/Switch/generic OK")
 
 	var ts_remap_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
 	var ts_remap_ok: bool = false
