@@ -20,7 +20,7 @@ glyphs = {
 "DASH": "[L3]",
 "DEVICE_LABEL": "PLAYSTATION",
 "FWD": "[↑ / Stick]",
-"GRAB": "[○ / □+△]",
+"GRAB": "[□+△]",
 "HEAVY": "[△]",
 "HELP": "[Options]",
 "HOLD": "(Tieni)",
@@ -35,5 +35,10 @@ glyphs = {
 "SUBSTITUTION": "[○]",
 "SUPER": "[R2 / ○+R1]",
 "SWITCH_NEXT": "[R1]",
+"SWITCH_TAG": "[R1]",
+"TRAINING_PANEL": "[Share]",
+"TRAINING_PLAY": "[L3+R3]",
+"TRAINING_REC": "[R3]",
+"TRAINING_RESET": "[L3]",
 "TRANSFORM": "[L2]"
 }

@@ -90,6 +90,11 @@ var _custom_weapon_override_id: String = ""
 var _weapon_prev_attack_active: bool = false
 var _weapon_prev_attacking_state: bool = false
 var _pickup_e_was_down: bool = false
+const GRAB_CHORD_WINDOW_FRAMES: int = 4
+var _chord_light_frames: int = 0
+var _chord_heavy_frames: int = 0
+var _chord_light_dir: String = InputManager.DIR_NEUTRAL
+var _chord_consumed_heavy: bool = false
 const WEAPON_ACTOR_SCENE_PATH: String = "res://scenes/weapons/WeaponActor.tscn"
 static var _weapon_actor_scene: PackedScene = null
 static var _weapon_actor_scene_loaded: bool = false
@@ -298,6 +303,7 @@ func _refresh_moveset() -> void:
 	idle_style = str(moveset.get("idle_style", "boxer"))
 
 func _ready() -> void:
+	add_to_group("fighters")
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	up_direction = Vector3.UP
 	floor_max_angle = deg_to_rad(46.0)
@@ -720,6 +726,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_combo_damage_accum = 0.0
 	_clash_cooldown = 0.0
 	_last_relative_dir = InputManager.DIR_NEUTRAL
+	_reset_grab_chord_buffer()
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
 	_ai_combo_queue.clear()
@@ -1079,6 +1086,9 @@ func _physics_process(delta: float) -> void:
 		if sim.combo_window_timer <= 0.0:
 			sim.combo_seq.clear()
 			combo_sequence_changed.emit("")
+
+	if not is_ai and match_active:
+		_tick_grab_chord_buffer()
 
 	# Hold heavy detection (RMB / △ tenuto per Guard Break)
 	var active_human_ctrl: bool = (not is_ai and not training_input_suspended) or (is_ai and training_recording_input)
@@ -1631,6 +1641,7 @@ func perform_substitution() -> bool:
 	if _grabbed_by != null and is_instance_valid(_grabbed_by):
 		_grabbed_by._release_grab(false)
 	_release_grab(false)
+	_reset_grab_chord_buffer()
 	sim.sub_cd = sim.get_sub_cooldown(base_sub_cooldown)
 	sim.invuln_timer = SUB_INVULN_TIME
 	sim.state = FighterSimulation.State.SUBSTITUTION
@@ -1659,12 +1670,50 @@ func perform_substitution() -> bool:
 		velocity = Vector3.ZERO
 	_sync_mirrors()
 	sub_cd_changed.emit(0.0)
-	combo_sequence_changed.emit("SOSTITUZIONE (L1)!")
+	var sub_banner := "SOSTITUZIONE!"
+	if not is_ai and has_node("/root/InputManager"):
+		sub_banner = str(get_node("/root/InputManager").call("format_tokens_for_channel", "SOSTITUZIONE {SUBSTITUTION}!", _get_input_channel(), true))
+	combo_sequence_changed.emit(sub_banner)
 	AudioManager.play_sfx("switch")
 	substitution_triggered.emit(self)
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_substitution_triggered(fighter_id, player_slot)
 	return true
+
+func _reset_grab_chord_buffer() -> void:
+	_chord_light_frames = 0
+	_chord_heavy_frames = 0
+	_chord_consumed_heavy = false
+
+func _flush_buffered_light() -> void:
+	if is_ai and training_recording_input:
+		_pending_record_buttons |= TrainingDummyRecorder.BTN_LIGHT
+	if _can_accept_attack():
+		perform_light(_chord_light_dir)
+	else:
+		sim.queue_input("light", _chord_light_dir)
+
+func _tick_grab_chord_buffer() -> void:
+	if _chord_heavy_frames > 0:
+		_chord_heavy_frames -= 1
+	if _chord_light_frames > 0:
+		_chord_light_frames -= 1
+		if _chord_light_frames == 0:
+			_flush_buffered_light()
+
+func _trigger_chord_grab() -> void:
+	_chord_light_frames = 0
+	_chord_heavy_frames = 0
+	sim.heavy_held = false
+	sim.heavy_hold_time = 0.0
+	sim.heavy_charge_triggered = false
+	_chord_consumed_heavy = true
+	if is_ai and training_recording_input:
+		_pending_record_buttons |= TrainingDummyRecorder.BTN_GRAB
+	if _can_accept_attack():
+		perform_grab()
+	else:
+		sim.queue_input("grab", _last_relative_dir)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not match_active:
@@ -1684,19 +1733,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		perform_substitution()
 		return
 	if ch.is_event_light_pressed(event):
-		if is_rec:
-			_pending_record_buttons |= TrainingDummyRecorder.BTN_LIGHT
-		if _can_accept_attack():
-			perform_light(_last_relative_dir)
-		else:
-			sim.queue_input("light", _last_relative_dir)
+		if _chord_heavy_frames > 0:
+			_trigger_chord_grab()
+			return
+		if _chord_light_frames > 0:
+			_flush_buffered_light()
+		_chord_light_frames = GRAB_CHORD_WINDOW_FRAMES
+		_chord_light_dir = _last_relative_dir
 		return
 	if ch.is_event_heavy_pressed(event):
+		_chord_consumed_heavy = false
+		if _chord_light_frames > 0:
+			_trigger_chord_grab()
+			return
 		sim.heavy_held = true
 		sim.heavy_hold_time = 0.0
 		sim.heavy_charge_triggered = false
+		_chord_heavy_frames = GRAB_CHORD_WINDOW_FRAMES
 		return
 	if ch.is_event_heavy_released(event):
+		_chord_heavy_frames = 0
+		if _chord_consumed_heavy:
+			_chord_consumed_heavy = false
+			return
 		if sim.heavy_held and not sim.heavy_charge_triggered:
 			if is_rec:
 				_pending_record_buttons |= TrainingDummyRecorder.BTN_HEAVY
@@ -2015,6 +2074,7 @@ func perform_button(btn: String) -> Dictionary:
 			return {}
 
 func perform_grab() -> Dictionary:
+	_reset_grab_chord_buffer()
 	var gdict: Dictionary = moveset.get("grab", {})
 	var md := MoveData.from_dict(gdict) if not gdict.is_empty() else MoveData.new()
 	md.move_id = "grab_base"
