@@ -52,11 +52,21 @@ var _weapon_swap_cursor: int = 0
 var _cached_weapon_ids: Array[String] = []
 var _walk_stack: Array[Node] = []
 var _fighters_buf: Array[FighterActor] = []
+var _dev_tools_enabled: bool = false
+
+func is_dev_tools_enabled() -> bool:
+	return _dev_tools_enabled
 
 func _ready() -> void:
 	name = "DebugSuite"
 	layer = 125
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_dev_tools_enabled = BuildCapabilities.are_dev_tools_enabled()
+	if not _dev_tools_enabled:
+		visible = false
+		set_process(false)
+		set_process_unhandled_input(false)
+		return
 
 	_frame_samples.resize(SAMPLE_BUF_SIZE)
 	_frame_sort_buf.resize(SAMPLE_BUF_SIZE)
@@ -71,14 +81,29 @@ func _ready() -> void:
 	add_child(gizmos_3d)
 
 	_build_ui()
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
+			gs.connect("settings_changed", cb)
 	close_all()
 	_sync_process_state()
 
 func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
+			gs.disconnect("settings_changed", cb)
 	_fighters_buf.clear()
 	_walk_stack.clear()
 	_gfx_toggle_btns.clear()
 	_event_filter_btns.clear()
+
+func _on_settings_changed() -> void:
+	if _root_ctrl != null and is_instance_valid(_root_ctrl):
+		_root_ctrl.theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _load_catalog_weapon_ids() -> void:
 	_cached_weapon_ids.clear()
@@ -97,6 +122,7 @@ func _build_ui() -> void:
 	_root_ctrl.name = "DebugSuiteRoot"
 	_root_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root_ctrl.theme = UiThemeFactory.create_terminal_theme()
 	add_child(_root_ctrl)
 
 	_build_telemetry_panel()
@@ -108,8 +134,8 @@ func _make_compact_btn(txt: String, cb: Callable, min_w: float = 0.0) -> Button:
 	var b: Button = Button.new()
 	b.text = txt
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(min_w, 22.0)
-	b.add_theme_font_size_override("font_size", 10)
+	b.custom_minimum_size = Vector2(min_w, 28.0)
+	UiThemeFactory.apply_caption(b, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	b.pressed.connect(cb)
 	return b
 
@@ -121,14 +147,15 @@ func _make_header(parent: VBoxContainer, title_text: String, close_cb: Callable,
 	var lbl: Label = Label.new()
 	lbl.text = title_text
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	lbl.add_theme_color_override("font_color", title_col)
 	row.add_child(lbl)
 
 	var close_b: Button = Button.new()
 	close_b.text = "X"
-	close_b.custom_minimum_size = Vector2(24.0, 20.0)
-	close_b.add_theme_font_size_override("font_size", 10)
+	close_b.custom_minimum_size = Vector2(28.0, 28.0)
+	UiThemeFactory.apply_caption(close_b, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	close_b.pressed.connect(close_cb)
 	row.add_child(close_b)
 
@@ -163,7 +190,8 @@ func _build_telemetry_panel() -> void:
 	_make_header(col, "TELEMETRY & STATE [F3]  (F4 Gizmo | F5 Sand | F7 Insp | F9 Dump)", func() -> void: set_telemetry_visible(false), UiThemeFactory.COL_ACCENT)
 
 	_tel_metrics_lbl = Label.new()
-	_tel_metrics_lbl.add_theme_font_size_override("font_size", 10)
+	_tel_metrics_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_tel_metrics_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_tel_metrics_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	col.add_child(_tel_metrics_lbl)
 
@@ -171,13 +199,13 @@ func _build_telemetry_panel() -> void:
 
 	_tel_fighters_lbl = Label.new()
 	_tel_fighters_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tel_fighters_lbl.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(_tel_fighters_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_tel_fighters_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	col.add_child(_tel_fighters_lbl)
 
 	_tel_weapon_lbl = Label.new()
 	_tel_weapon_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tel_weapon_lbl.add_theme_font_size_override("font_size", 10)
+	UiThemeFactory.apply_caption(_tel_weapon_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_tel_weapon_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	col.add_child(_tel_weapon_lbl)
 
@@ -226,7 +254,7 @@ func _build_telemetry_panel() -> void:
 
 	_tel_log_lbl = Label.new()
 	_tel_log_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tel_log_lbl.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(_tel_log_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_tel_log_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	col.add_child(_tel_log_lbl)
 
@@ -259,7 +287,8 @@ func _build_sandbox_panel() -> void:
 
 	_slowmo_lbl = Label.new()
 	_slowmo_lbl.text = "TIME SCALE: 1.00x | PLAY"
-	_slowmo_lbl.add_theme_font_size_override("font_size", 10)
+	_slowmo_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_slowmo_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_slowmo_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	col.add_child(_slowmo_lbl)
 
@@ -363,7 +392,7 @@ func _build_inspector_panel() -> void:
 	_events_lbl = Label.new()
 	_events_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_events_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_events_lbl.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(_events_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_events_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	ev_scroll.add_child(_events_lbl)
 
@@ -375,19 +404,19 @@ func _build_inspector_panel() -> void:
 
 	_audio_lbl = Label.new()
 	_audio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_audio_lbl.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(_audio_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_audio_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	sys_col.add_child(_audio_lbl)
 
 	_vfx_lbl = Label.new()
 	_vfx_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_vfx_lbl.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(_vfx_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_vfx_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	sys_col.add_child(_vfx_lbl)
 
 	_siag_lbl = Label.new()
 	_siag_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_siag_lbl.add_theme_font_size_override("font_size", 9)
+	UiThemeFactory.apply_caption(_siag_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_siag_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	sys_col.add_child(_siag_lbl)
 
@@ -413,12 +442,14 @@ func _build_toast() -> void:
 	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_toast_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_toast_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_toast_panel.add_child(_toast_lbl)
 	_toast_panel.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _dev_tools_enabled:
+		return
 	if not (event is InputEventKey):
 		return
 	var ke: InputEventKey = event as InputEventKey
@@ -491,10 +522,12 @@ func _show_toast(message: String) -> void:
 # ── API pubblica per QA/test ────────────────────────────────────────────────
 
 func toggle_telemetry() -> void:
+	if not _dev_tools_enabled:
+		return
 	set_telemetry_visible(_telemetry_panel == null or not _telemetry_panel.visible)
 
 func set_telemetry_visible(v: bool) -> void:
-	if _telemetry_panel == null:
+	if not _dev_tools_enabled or _telemetry_panel == null:
 		return
 	_telemetry_panel.visible = v
 	if v:
@@ -503,16 +536,20 @@ func set_telemetry_visible(v: bool) -> void:
 	_sync_process_state()
 
 func toggle_gizmos() -> bool:
+	if not _dev_tools_enabled:
+		return false
 	var on: bool = gizmos_3d.toggle() if gizmos_3d != null else false
 	_show_toast("GIZMOS 3D: %s" % ("ON" if on else "OFF"))
 	return on
 
 func set_gizmos_enabled(v: bool) -> void:
+	if not _dev_tools_enabled:
+		return
 	if gizmos_3d != null:
 		gizmos_3d.set_enabled(v)
 
 func toggle_sandbox() -> void:
-	if _sandbox_panel == null:
+	if not _dev_tools_enabled or _sandbox_panel == null:
 		return
 	_sandbox_panel.visible = not _sandbox_panel.visible
 	if _sandbox_panel.visible:
@@ -520,7 +557,7 @@ func toggle_sandbox() -> void:
 	_sync_process_state()
 
 func toggle_inspector() -> void:
-	if _inspector_panel == null:
+	if not _dev_tools_enabled or _inspector_panel == null:
 		return
 	_inspector_panel.visible = not _inspector_panel.visible
 	if _inspector_panel.visible:
@@ -528,11 +565,15 @@ func toggle_inspector() -> void:
 	_sync_process_state()
 
 func trigger_frame_step() -> void:
+	if not _dev_tools_enabled:
+		return
 	TimeScaleManager.request_frame_step()
 	_refresh_sandbox_status()
 	_show_toast("FRAME STEP +1 (PAUSED)")
 
 func trigger_repro_snapshot(extra: Dictionary = {}) -> Dictionary:
+	if not _dev_tools_enabled:
+		return {"ok": false, "error": "dev_tools_disabled"}
 	var ctx: Dictionary = extra.duplicate()
 	ctx["p99_ms"] = _compute_p99_ms()
 	var res: Dictionary = ReproSnapshotExporter.export_snapshot(get_tree(), ctx)

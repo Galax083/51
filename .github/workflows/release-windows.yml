@@ -26,14 +26,15 @@ env:
   GODOT_TEMPLATES_SHA512: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
 
 jobs:
-  windows-release:
-    name: Export Windows 64-bit & Attach to Release
+  build-windows:
+    name: Build Windows 64-bit Release
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      zip_name: ${{ steps.meta.outputs.zip_name }}
 
     steps:
       - name: Resolve target tag
@@ -78,21 +79,21 @@ jobs:
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          GODOT_DIR="${{ runner.temp }}/godot"
-          TPL_DIR="$HOME/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }}"
+          GODOT_DIR="${RUNNER_TEMP}/godot"
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
           mkdir -p "$GODOT_DIR" "$TPL_DIR"
 
-          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${{ env.GODOT_RELEASE_TAG }}"
-          curl --fail --show-error -sSL -o "${{ runner.temp }}/godot.zip" "${BASE_URL}/Godot_v${{ env.GODOT_RELEASE_TAG }}_linux.x86_64.zip"
-          printf '%s  %s\n' "${GODOT_LINUX_SHA512}" "${{ runner.temp }}/godot.zip" | sha512sum --check -
-          unzip -q -o "${{ runner.temp }}/godot.zip" -d "$GODOT_DIR"
-          mv "$GODOT_DIR/Godot_v${{ env.GODOT_RELEASE_TAG }}_linux.x86_64" "$GODOT_DIR/godot"
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}"
+          curl --fail --show-error -sSL -o "${RUNNER_TEMP}/godot.zip" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64.zip"
+          printf '%s  %s\n' "${GODOT_LINUX_SHA512}" "${RUNNER_TEMP}/godot.zip" | sha512sum --check -
+          unzip -q -o "${RUNNER_TEMP}/godot.zip" -d "$GODOT_DIR"
+          mv "$GODOT_DIR/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64" "$GODOT_DIR/godot"
           chmod +x "$GODOT_DIR/godot"
-          rm -f "${{ runner.temp }}/godot.zip"
+          rm -f "${RUNNER_TEMP}/godot.zip"
 
-          curl --fail --show-error -sSL -o "${{ runner.temp }}/templates.tpz" "${BASE_URL}/Godot_v${{ env.GODOT_RELEASE_TAG }}_export_templates.tpz"
-          printf '%s  %s\n' "${GODOT_TEMPLATES_SHA512}" "${{ runner.temp }}/templates.tpz" | sha512sum --check -
-          unzip -q -j -o "${{ runner.temp }}/templates.tpz" \
+          curl --fail --show-error -sSL -o "${RUNNER_TEMP}/templates.tpz" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_export_templates.tpz"
+          printf '%s  %s\n' "${GODOT_TEMPLATES_SHA512}" "${RUNNER_TEMP}/templates.tpz" | sha512sum --check -
+          unzip -q -j -o "${RUNNER_TEMP}/templates.tpz" \
             "templates/windows_release_x86_64.exe" \
             "templates/windows_release_x86_64_console.exe" \
             "templates/windows_debug_x86_64.exe" \
@@ -100,12 +101,12 @@ jobs:
             "templates/icudt_godot.dat" \
             "templates/version.txt" \
             -d "$TPL_DIR"
-          rm -f "${{ runner.temp }}/templates.tpz"
+          rm -f "${RUNNER_TEMP}/templates.tpz"
 
       - name: Import Godot project resources
         run: |
           set -euo pipefail
-          GODOT="${{ runner.temp }}/godot/godot"
+          GODOT="${RUNNER_TEMP}/godot/godot"
           "$GODOT" --version
           "$GODOT" --headless --path . --import --quit
 
@@ -115,7 +116,7 @@ jobs:
           ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
         run: |
           set -euo pipefail
-          GODOT="${{ runner.temp }}/godot/godot"
+          GODOT="${RUNNER_TEMP}/godot/godot"
           OUT_DIR="builds/win64_${TARGET_TAG}"
           mkdir -p "$OUT_DIR"
           "$GODOT" --headless --path . --export-release "Windows Desktop" "${OUT_DIR}/TheSlaughterOut.exe"
@@ -126,16 +127,61 @@ jobs:
           ls -lh "builds/${ZIP_NAME}"
           cat builds/SHA256SUMS.txt
 
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-${{ steps.meta.outputs.tag }}
+          path: |
+            builds/${{ steps.meta.outputs.zip_name }}
+            builds/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-release:
+    name: Publish Windows Release
+    needs: build-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout release notes at target tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build-windows.outputs.tag }}
+          sparse-checkout: |
+            updates_discord.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Download Windows release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release-${{ needs.build-windows.outputs.tag }}
+          path: builds
+
+      - name: Verify Windows release archive checksum
+        env:
+          ZIP_NAME: ${{ needs.build-windows.outputs.zip_name }}
+        run: |
+          set -euo pipefail
+          test -s "builds/${ZIP_NAME}"
+          test -s "builds/SHA256SUMS.txt"
+          (cd builds && sha256sum --check SHA256SUMS.txt)
+
       - name: Attest build provenance for Windows release zip
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: builds/${{ steps.meta.outputs.zip_name }}
+          subject-path: builds/${{ needs.build-windows.outputs.zip_name }}
 
-      - name: Upload zip to GitHub Release ${{ steps.meta.outputs.tag }}
+      - name: Upload zip to GitHub Release ${{ needs.build-windows.outputs.tag }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_TAG: ${{ steps.meta.outputs.tag }}
-          ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_TAG: ${{ needs.build-windows.outputs.tag }}
+          ZIP_NAME: ${{ needs.build-windows.outputs.zip_name }}
         run: |
           set -euo pipefail
           ZIP_PATH="builds/${ZIP_NAME}"
