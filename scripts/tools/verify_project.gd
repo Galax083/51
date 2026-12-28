@@ -2495,13 +2495,18 @@ func _ready() -> void:
 
 	var a065_ds_node: Node = root.get_node_or_null("DebugSuite")
 	var a065_ds_gizmos: DebugGizmos3D = a065_ds_node.get("gizmos_3d") as DebugGizmos3D if a065_ds_node != null else null
+	var a065_ds_wd: RuntimeWatchdog = a065_ds_node.get("watchdog") as RuntimeWatchdog if a065_ds_node != null else null
 	var a065_ds_ok: bool = (
 		a065_ds_node != null
 		and not bool(a065_ds_node.call("is_any_panel_open"))
 		and a065_ds_gizmos != null
 		and not a065_ds_gizmos.is_enabled()
+		and a065_ds_wd != null
+		and not a065_ds_wd.is_enabled()
+		and not a065_ds_wd.is_processing()
+		and not bool(a065_ds_node.call("is_watchdog_enabled"))
 	)
-	_check(a065_ds_ok, "Alpha 0.6.5: Autoload DebugSuite presente e default OFF (pannelli e gizmos_3d spenti)")
+	_check(a065_ds_ok, "Alpha 0.6.5: Autoload DebugSuite presente e default OFF (pannelli, gizmos_3d e watchdog spenti)")
 
 	var a065_ov_ps: PackedScene = load("res://scenes/debug/DebugOverlay.tscn") as PackedScene
 	var a065_ov_ok: bool = false
@@ -2539,29 +2544,78 @@ func _ready() -> void:
 
 	var a065_wd_ok: bool = false
 	var a065_wd_err: int = -1
-	if a065_ds_node != null and a065_ds_node.get("watchdog") != null:
-		var a065_wd: RuntimeWatchdog = a065_ds_node.get("watchdog") as RuntimeWatchdog
-		var a065_wd_res: Dictionary = a065_wd.run_immediate_check()
+	var a065_wd_fighters: int = 0
+	var a065_wd_weapons: int = 0
+	var a065_wd_idle_ok: bool = false
+	if a065_ds_wd != null:
+		var wd_probe_arena: Node3D = Node3D.new()
+		wd_probe_arena.name = "A065WatchdogProbeArena"
+		add_child(wd_probe_arena)
+		var wd_fighter: FighterActor = FighterActor.new()
+		wd_fighter.name = "A065WdFighter"
+		wd_probe_arena.add_child(wd_fighter)
+		wd_fighter.setup("sonny_sawjer", "", false, 8.6)
+		var wd_dropped: RigidBody3D = RigidBody3D.new()
+		wd_dropped.name = "DroppedWeapon"
+		wd_dropped.add_to_group("weapons")
+		wd_probe_arena.add_child(wd_dropped)
+		wd_dropped.global_position = Vector3(0.0, 0.5, 0.0)
+
+		var a065_wd_res: Dictionary = a065_ds_wd.run_immediate_check()
 		a065_wd_err = int(a065_wd_res.get("error_count", -1))
-		a065_wd_ok = a065_wd_err == 0
-	_check(a065_wd_ok, "Alpha 0.6.5: DebugSuite.watchdog.run_immediate_check() error_count == %d (atteso 0)" % a065_wd_err)
+		a065_wd_fighters = int(a065_wd_res.get("fighters_checked", 0))
+		a065_wd_weapons = int(a065_wd_res.get("weapons_checked", 0))
+		a065_wd_ok = (
+			a065_wd_err == 0
+			and a065_wd_fighters >= 1
+			and a065_wd_weapons >= 2
+			and wd_fighter.is_in_group("fighters")
+			and wd_fighter.weapon_actor != null
+			and wd_fighter.weapon_actor.is_in_group("weapons")
+		)
+
+		await get_tree().process_frame
+		a065_wd_idle_ok = (not a065_ds_wd.is_processing()) and is_zero_approx(float(a065_ds_wd.get("_accum")))
+
+		remove_child(wd_probe_arena)
+		wd_probe_arena.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_check(
+		a065_wd_ok,
+		"Alpha 0.6.5: DebugSuite.watchdog.run_immediate_check() gruppi fighters=%d weapons=%d error_count=%d (atteso 0)" % [
+			a065_wd_fighters, a065_wd_weapons, a065_wd_err
+		]
+	)
+	_check(a065_wd_idle_ok, "Alpha 0.6.5: RuntimeWatchdog zero _process() ticks a pannelli chiusi")
 
 	var a065_toggle_ok: bool = false
-	if a065_ds_node != null:
+	if a065_ds_node != null and a065_ds_wd != null:
 		a065_ds_node.call("toggle_telemetry")
 		var t_open: bool = bool(a065_ds_node.call("is_any_panel_open"))
+		var wd_on_panel: bool = a065_ds_wd.is_enabled() and a065_ds_wd.is_processing()
 		var g_on: bool = bool(a065_ds_node.call("toggle_gizmos"))
 		a065_ds_node.call("toggle_sandbox")
 		a065_ds_node.call("toggle_inspector")
 		a065_ds_node.call("close_all")
+		var wd_off_after_close: bool = not a065_ds_wd.is_enabled() and not a065_ds_wd.is_processing()
+		a065_ds_node.call("set_watchdog_enabled", true)
+		var wd_on_flag: bool = bool(a065_ds_node.call("is_watchdog_enabled")) and a065_ds_wd.is_enabled() and a065_ds_wd.is_processing()
+		a065_ds_node.call("close_all")
 		a065_toggle_ok = (
 			t_open
+			and wd_on_panel
 			and g_on
+			and wd_off_after_close
+			and wd_on_flag
 			and not bool(a065_ds_node.call("is_any_panel_open"))
+			and not bool(a065_ds_node.call("is_watchdog_enabled"))
 			and a065_ds_gizmos != null
 			and not a065_ds_gizmos.is_enabled()
+			and not a065_ds_wd.is_enabled()
+			and not a065_ds_wd.is_processing()
 		)
-	_check(a065_toggle_ok, "Alpha 0.6.5: DebugSuite toggle (telemetry/gizmos/sandbox/inspector) e close_all() tornano OFF")
+	_check(a065_toggle_ok, "Alpha 0.6.5: DebugSuite toggle (telemetry/gizmos/sandbox/inspector/watchdog) e close_all() tornano OFF")
 
 	var a065_snap_ok: bool = false
 	if a065_ds_node != null:
@@ -3108,11 +3162,10 @@ func _ready() -> void:
 
 	# ── Runtime Recovery Overlay & Build Capability Gate ──
 	var gate_ok: bool = (
-		not BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(true, false, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(false, true, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray(["--live-qa"]))
-		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(["--dev-tools"]), PackedStringArray())
+		not BuildCapabilities.evaluate_dev_tools_enabled(false, false)
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, false)
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, true)
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, true)
 	)
 	BuildCapabilities.set_test_override(0)
 	var rel_dev := DevOverlay.new()
@@ -3136,8 +3189,34 @@ func _ready() -> void:
 	)
 	remove_child(rel_ds)
 	rel_ds.free()
+
+	var qa_script: Script = load("res://scripts/tools/LiveQaRunner.gd") as Script
+	var rel_qa: Node = qa_script.new() as Node
+	add_child(rel_qa)
+	var rel_qa_inactive: bool = (
+		not bool(rel_qa.get("_active"))
+		and not rel_qa.is_processing()
+		and not rel_qa.is_physics_processing()
+	)
+	remove_child(rel_qa)
+	rel_qa.free()
 	BuildCapabilities.clear_test_override()
-	_check(gate_ok and rel_dev_inactive and rel_ds_inactive, "BuildCapabilities gate: release disabilita DebugSuite/DevOverlay, debug/--live-qa/--dev-tools abilitati OK")
+
+	var qa_user_root: String = ProjectSettings.globalize_path("user://").replace("\\", "/").rstrip("/")
+	var qa_res_tmp_root: String = ProjectSettings.globalize_path("res://tmp").replace("\\", "/").rstrip("/")
+	var qa_out_export_default: String = LiveQaRunner.resolve_safe_out_dir("", "1280x720", false).replace("\\", "/")
+	var qa_out_editor_tmp: String = LiveQaRunner.resolve_safe_out_dir("tmp/live_qa", "1280x720", true).replace("\\", "/")
+	var qa_paths_ok: bool = (
+		qa_out_export_default.begins_with(qa_user_root + "/")
+		and qa_out_editor_tmp.begins_with(qa_res_tmp_root + "/")
+		and LiveQaRunner.resolve_safe_out_dir("/tmp/evil", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("C:/Windows/Temp", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("res://tmp/live_qa", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("user://live_qa/../escape", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("user://live_qa", "../escape", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("res://scripts/evil", "1280x720", true).is_empty()
+	)
+	_check(gate_ok and rel_dev_inactive and rel_ds_inactive and rel_qa_inactive and qa_paths_ok, "BuildCapabilities gate: release disabilita DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug abilitati e path QA confinati OK")
 
 	# Recovery Check 1: Corruzione save_data.json + .bak -> quarantena & recovery event (no silent onboarding)
 	var rec_overlay: Node = root.get_node_or_null("RuntimeRecoveryOverlay")
@@ -3908,6 +3987,68 @@ func _ready() -> void:
 		pool_nodes_before, pool_nodes_after, match_nodes_before, match_nodes_after, vfx_m._vfx_list.size()
 	])
 	vfx_m.free()
+
+	var prev_reduce_flash: bool = GameState.reduce_flash_enabled
+	var vfx_update_ok := true
+	for reduce_state in [false, true]:
+		GameState.reduce_flash_enabled = reduce_state
+		var vfx_host := Node3D.new()
+		add_child(vfx_host)
+		var vfx_entries: Array[Dictionary] = []
+		VfxFactory.spawn_spark_burst(vfx_host, vfx_entries, Vector3.ZERO, Color("#ff8a24"), 1, 0.20, false, false)
+		var spark_node: Node3D = vfx_entries[0]["node"]
+		var spark_start_pos: Vector3 = spark_node.position
+		VfxFactory.spawn_muzzle_flash(vfx_host, vfx_entries, Vector3(1, 0, 0), Color("#5ce1ff"))
+		var flash_entry: Dictionary = vfx_entries[1]
+		var flash_node: OmniLight3D = flash_entry["node"]
+		var expected_flash_base: float = 8.5 * (0.22 if reduce_state else 1.0)
+		var fallback_flash := OmniLight3D.new()
+		vfx_host.add_child(fallback_flash)
+		vfx_entries.append({"kind": "flash", "node": fallback_flash, "t": 0.0, "dur": 0.12})
+		VfxFactory.spawn_line_beam(vfx_host, vfx_entries, Vector3.ZERO, Vector3(0, 2, 0), Color("#4da8ff"), 0.2, 0.20)
+		var beam_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		VfxFactory.spawn_bone_pillars(vfx_host, vfx_entries, Vector3.ZERO, Vector3.FORWARD, Color("#39ff6d"), 1)
+		var pillar_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		var ring_node: Node3D = VfxFactory.spawn_ring(vfx_host, vfx_entries, Vector3.ZERO, Color("#ff182e"), 2.0, 0.20)
+		VfxFactory.spawn_slash_arc(vfx_host, vfx_entries, Vector3.ZERO, Color("#ffffff"), Vector3.FORWARD)
+		var slash_node: Node3D = vfx_entries[vfx_entries.size() - 1]["node"]
+		var zero_dur_node := Node3D.new()
+		vfx_host.add_child(zero_dur_node)
+		vfx_entries.append({"kind": "ring", "node": zero_dur_node, "t": 0.0, "dur": 0.0, "target": 1.5})
+		var freed_node := Node3D.new()
+		freed_node.free()
+		vfx_entries.append({"kind": "spark", "node": freed_node, "vel": Vector3.UP, "life": 0.05})
+
+		VfxFactory.update_vfx_list(vfx_entries, 0.06)
+		var expected_fallback_mid: float = lerpf(1.8 if reduce_state else 7.5, 0.0, 0.5)
+		var mid_ok: bool = (
+			is_equal_approx(float(flash_entry.get("base_energy", -1.0)), expected_flash_base)
+			and is_equal_approx(flash_node.light_energy, lerpf(expected_flash_base, 0.0, 0.5))
+			and is_equal_approx(fallback_flash.light_energy, expected_fallback_mid)
+			and spark_node.position != spark_start_pos
+			and beam_node.scale.x < 0.2
+			and pillar_node.scale.y > 0.1
+			and is_equal_approx(ring_node.scale.x, ring_node.scale.y)
+			and is_equal_approx(slash_node.scale.y, 0.25)
+			and slash_node.scale.x > 0.35
+			and zero_dur_node.is_queued_for_deletion()
+		)
+		for _tick in range(10):
+			VfxFactory.update_vfx_list(vfx_entries, 0.10)
+		var done_ok: bool = (
+			vfx_entries.is_empty()
+			and spark_node.is_queued_for_deletion()
+			and flash_node.is_queued_for_deletion()
+			and fallback_flash.is_queued_for_deletion()
+			and beam_node.is_queued_for_deletion()
+			and pillar_node.is_queued_for_deletion()
+			and ring_node.is_queued_for_deletion()
+			and slash_node.is_queued_for_deletion()
+		)
+		vfx_update_ok = vfx_update_ok and mid_ok and done_ok
+		vfx_host.free()
+	GameState.reduce_flash_enabled = prev_reduce_flash
+	_check(vfx_update_ok, "VfxFactory.update_vfx_list: ciclo di vita spark/flash/beam/pillar/ring/slash + reduce_flash_enabled OK")
 
 	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic Monitor Captions ──
 	var cap_overlay: Node = root.get_node_or_null("CaptionOverlay")
@@ -4720,7 +4861,7 @@ func _ready() -> void:
 			and hint_lbl.text.to_lower().contains("tastiera")
 			and hint_lbl.text.to_lower().contains("controller")
 		)
-		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_attack_light", true, false) as Button
+		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_pc_attack_light", true, false) as Button
 		if rbtn_light != null:
 			rbtn_light.emit_signal("pressed")
 		var awaiting_before_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
@@ -4730,7 +4871,7 @@ func _ready() -> void:
 		ts_remap_inst.call("_input", joy_cancel_ev)
 		var awaiting_after_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
 
-		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_jump", true, false) as Button
+		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_gamepad_jump", true, false) as Button
 		if rbtn_jump != null:
 			rbtn_jump.emit_signal("pressed")
 		var esc_ev := InputEventKey.new()
@@ -4741,7 +4882,7 @@ func _ready() -> void:
 		var awaiting_after_esc: String = str(ts_remap_inst.get("_awaiting_remap_action"))
 		await get_tree().process_frame
 		var focus_after_esc: Control = get_viewport().gui_get_focus_owner()
-		var focus_restored_ok: bool = (focus_after_esc != null and focus_after_esc.name == "RemapBtn_jump")
+		var focus_restored_ok: bool = (focus_after_esc != null and focus_after_esc.name == "RemapBtn_gamepad_jump")
 		ts_remap_ok = (
 			hint_ok
 			and awaiting_before_joy == "attack_light"
@@ -4750,7 +4891,7 @@ func _ready() -> void:
 			and focus_restored_ok
 		)
 		ts_remap_inst.free()
-	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, PC-only hint e ripristino focus RemapBtn OK")
+	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, dual-column hint e ripristino focus RemapBtn OK")
 
 	var bf_focus_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
 	var bf_focus_ok: bool = false
