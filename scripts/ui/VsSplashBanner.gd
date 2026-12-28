@@ -2,10 +2,10 @@ class_name VsSplashBanner
 extends Control
 
 ## Dynamic Round 1 VS splash banner compositing active P1, P2, names, and arena backdrop.
-## Uses assets/ui/vs_owl_cave.jpg only for Sonny Sawjer vs Mokujin in Owl Cave.
+## Uses assets/ui/vs_owl_cave.png only for Sonny Sawjer vs Mokujin in Owl Cave.
 
-const OWL_CAVE_SPLASH_PATH := "res://assets/ui/vs_owl_cave.jpg"
-const DEFAULT_BACKDROP_PATH := "res://assets/ui/roster_backdrop.jpg"
+const OWL_CAVE_SPLASH_PATH := "res://assets/ui/vs_owl_cave.png"
+const DEFAULT_BACKDROP_PATH := "res://assets/ui/roster_backdrop.png"
 
 var p1_fighter_id: String = ""
 var p2_fighter_id: String = ""
@@ -72,6 +72,7 @@ func _build_banner() -> void:
 		_backdrop_rect = TextureRect.new()
 		_backdrop_rect.name = "ArenaBackdropTexture"
 		_backdrop_rect.texture = backdrop_tex
+		_backdrop_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_backdrop_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_backdrop_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		_backdrop_rect.set_anchors_preset(Control.PRESET_FULL_RECT)

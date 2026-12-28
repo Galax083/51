@@ -84,7 +84,7 @@ func _ready() -> void:
 	# HD UI art & icon.png (ritirate le 3 card composite legacy card_*.jpg)
 	var ui_ok := ResourceLoader.exists("res://icon.png")
 	for uf in [
-		"title_keyart.jpg", "roster_backdrop.jpg", "vs_owl_cave.jpg",
+		"title_keyart.png", "roster_backdrop.png", "vs_owl_cave.png",
 		"portrait_nastysean.jpg", "portrait_sonny_sawjer.jpg",
 		"portrait_sansqlv.jpg", "portrait_sansqlv_awakened.jpg",
 		"portrait_aledez.jpg", "portrait_dazz.jpg", "portrait_manuelito.jpg",
@@ -98,6 +98,70 @@ func _ready() -> void:
 			printerr("  [UI] Legacy composite card non ritirata: ", retired_card)
 			ui_ok = false
 	_check(ui_ok, "Asset UI HD comic puliti, 7 portrait Beta e icon.png presenti (zero card_*.jpg legacy)")
+
+	# Key art full-screen >= 1920x1080
+	var keyart_res_ok := true
+	for kf: String in ["title_keyart.png", "roster_backdrop.png", "vs_owl_cave.png"]:
+		var kp: String = "res://assets/ui/" + kf
+		var ktex: Texture2D = load(kp) as Texture2D
+		if ktex == null or ktex.get_width() < 1920 or ktex.get_height() < 1080:
+			var kw := ktex.get_width() if ktex != null else -1
+			var kh := ktex.get_height() if ktex != null else -1
+			printerr("  [UI-RES] Key art sotto 1920x1080: %s (%dx%d)" % [kp, kw, kh])
+			keyart_res_ok = false
+	_check(keyart_res_ok, "Key art full-screen UI >= 1920x1080 (title_keyart, roster_backdrop, vs_owl_cave)")
+
+	# Import VRAM + mipmap su icon.png.import e su tutti gli asset UI
+	var ui_import_targets: Array[String] = ["res://icon.png.import"]
+	var ui_dir := DirAccess.open("res://assets/ui")
+	if ui_dir != null:
+		ui_dir.list_dir_begin()
+		var ui_entry := ui_dir.get_next()
+		while ui_entry != "":
+			if not ui_entry.begins_with(".") and not ui_dir.current_is_dir() and ui_entry.to_lower().ends_with(".import"):
+				ui_import_targets.append("res://assets/ui/" + ui_entry)
+			ui_entry = ui_dir.get_next()
+		ui_dir.list_dir_end()
+	var ui_imports_ok := ui_import_targets.size() >= 10
+	for imp_path in ui_import_targets:
+		var imp_cfg := ConfigFile.new()
+		var imp_err := imp_cfg.load(imp_path)
+		if imp_err != OK:
+			printerr("  [UI-IMPORT] Errore parse %s (err=%d)" % [imp_path, imp_err])
+			ui_imports_ok = false
+			continue
+		var imp_mode := int(imp_cfg.get_value("params", "compress/mode", -1))
+		var imp_mip := bool(imp_cfg.get_value("params", "mipmaps/generate", false))
+		var imp_meta: Variant = imp_cfg.get_value("remap", "metadata", {})
+		var imp_vram := (imp_meta is Dictionary) and bool((imp_meta as Dictionary).get("vram_texture", false))
+		if imp_mode != 2 or not imp_mip or not imp_vram:
+			printerr("  [UI-IMPORT] Non conforme: %s (mode=%d mip=%s vram=%s)" % [imp_path, imp_mode, str(imp_mip), str(imp_vram)])
+			ui_imports_ok = false
+	_check(ui_imports_ok, "Tutti gli import UI e icon.png.import usano VRAM (mode=2) + mipmaps (%d file)" % ui_import_targets.size())
+
+	# Mipmap texture filter sui portrait badge downscaled
+	var badge_probe: PanelContainer = UiThemeFactory.make_portrait_badge("nastysean", UiThemeFactory.COL_ACCENT, Vector2(54, 54))
+	var badge_filter_ok := false
+	if badge_probe != null:
+		for ch in badge_probe.get_children():
+			if ch is TextureRect and (ch as TextureRect).texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
+				badge_filter_ok = true
+				break
+		badge_probe.free()
+	_check(badge_filter_ok, "UiThemeFactory.make_portrait_badge usa TEXTURE_FILTER_LINEAR_WITH_MIPMAPS")
+
+	# Igiene asset: nessun icon.svg*, docs/references/.gdignore presente e zero .import sotto docs/references/
+	var stray_ref_imports: Array[String] = []
+	_scan_dir("res://docs/references", ["import"], stray_ref_imports)
+	var icon_svg_absent := (not FileAccess.file_exists("res://icon.svg")) and (not FileAccess.file_exists("res://icon.svg.import"))
+	var refs_gdignore_ok := FileAccess.file_exists("res://docs/references/.gdignore")
+	if not stray_ref_imports.is_empty():
+		for sr in stray_ref_imports:
+			printerr("  [HYGIENE] Import non-runtime trovato in docs/references/: ", sr)
+	_check(
+		icon_svg_absent and refs_gdignore_ok and stray_ref_imports.is_empty(),
+		"Igiene asset 2D: icon.svg* rimossi, docs/references/.gdignore presente, zero .import in docs/references/"
+	)
 
 	# Tutti i 9 rig personaggi GLB
 	var all_chars := ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer", "mokujin", "vecchio_mihay", "scarecrow_fighter", "bat_samurai"]
@@ -936,7 +1000,7 @@ func _ready() -> void:
 	hud_v16.free()
 	_check(hud_idle_boot and hud_active_toast and hud_idle_after, "GameHud idle _process fix OK (boot=%s active=%s after=%s)" % [str(hud_idle_boot), str(hud_active_toast), str(hud_idle_after)])
 
-	var gkeys := ["kbm", "kbm_only", "ps", "xbox", "switch", "gamepad"]
+	var gkeys := ["kbm", "kbm_only", "ps", "xbox", "switch", "steam_deck", "gamepad"]
 	var glyphs_ok := true
 	for gk in gkeys:
 		var gs := InputManager.get_glyph_set(gk)
@@ -946,10 +1010,150 @@ func _ready() -> void:
 	var old_dev_v16 := InputPromptManager.current_device
 	InputPromptManager.current_device = "ps"
 	var ps_set := InputPromptManager.get_active_glyph_set()
+	var ps_grab := InputPromptManager.glyph("GRAB")
 	InputPromptManager.current_device = "switch"
 	var sw_set := InputPromptManager.get_active_glyph_set()
+	var sw_grab := InputPromptManager.glyph("GRAB")
+	InputPromptManager.current_device = "steam_deck"
+	var sd_set := InputPromptManager.get_active_glyph_set()
+	var sd_grab := InputPromptManager.glyph("GRAB")
+	var sd_blk := InputPromptManager.glyph("BLOCK")
+	var sd_sub := InputPromptManager.glyph("SUBSTITUTION")
 	InputPromptManager.current_device = old_dev_v16
-	_check(glyphs_ok and ps_set != null and ps_set.device_id == "ps" and sw_set != null and sw_set.device_id == "switch", "6 risorse InputGlyphSet (.tres) caricate e live-switch OK")
+	var sd_class_ok: bool = (
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Valve Software Steam Controller") == InputManager.DEVICE_STEAM_DECK
+	)
+	_check(
+		glyphs_ok and sd_class_ok
+		and ps_set != null and ps_set.device_id == "ps" and ps_grab == "[□+△]"
+		and sw_set != null and sw_set.device_id == "switch" and sw_grab == "[Y+X]"
+		and sd_set != null and sd_set.device_id == "steam_deck" and sd_grab == "[X+Y]" and sd_blk == "[L1]" and sd_sub == "[B]",
+		"7 risorse InputGlyphSet (.tres) incluso Steam Deck caricate, live-switch e classificazione Valve/Steam Deck OK"
+	)
+
+	# Combat binding unification (zero button_index 1 collision), Light+Heavy Grab chord & live adaptive prompts
+	var grab_has_east := false
+	for ev_g in InputMap.action_get_events("grab_move"):
+		if ev_g is InputEventJoypadButton and (ev_g as InputEventJoypadButton).button_index == JOY_BUTTON_B:
+			grab_has_east = true
+	var sub_has_east := false
+	for ev_s in InputMap.action_get_events("substitution"):
+		if ev_s is InputEventJoypadButton and (ev_s as InputEventJoypadButton).button_index == JOY_BUTTON_B:
+			sub_has_east = true
+	var blk_has_lb := false
+	for ev_b in InputMap.action_get_events("block"):
+		if ev_b is InputEventJoypadButton and (ev_b as InputEventJoypadButton).button_index == JOY_BUTTON_LEFT_SHOULDER:
+			blk_has_lb = true
+	_check((not grab_has_east) and sub_has_east and blk_has_lb, "InputMap unificato: grab_move senza button_index 1, substitution su East (1), block su LB (9)")
+
+	var chord_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	if chord_ps != null:
+		var prev_pm_chord: Dictionary = GameState.pending_match.duplicate(true)
+		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": "owl_cave_arena", "mode": "training", "dummy_mode": "stand"}
+		var m_ch := chord_ps.instantiate()
+		add_child(m_ch)
+		var pf_ch: FighterActor = m_ch._player_fighter
+		pf_ch.match_active = true
+		var sub_banners: Array[String] = []
+		pf_ch.combo_sequence_changed.connect(func(txt: String): sub_banners.append(txt))
+
+		# East face button (button_index 1) in neutral triggers ONLY substitution, never grab
+		InputPromptManager.current_device = "steam_deck"
+		var ev_east := InputEventJoypadButton.new()
+		ev_east.button_index = JOY_BUTTON_B
+		ev_east.pressed = true
+		pf_ch._unhandled_input(ev_east)
+		var east_only_sub: bool = (
+			pf_ch.sim.state == FighterSimulation.State.SUBSTITUTION
+			and (pf_ch.sim.active_move == null or pf_ch.sim.active_move.move_id != "grab_base")
+			and not sub_banners.is_empty()
+			and not sub_banners[sub_banners.size() - 1].contains("L1")
+			and sub_banners[sub_banners.size() - 1].contains("[B]")
+		)
+
+		# Light + Heavy chord triggers perform_grab() without stray light/heavy or substitution
+		pf_ch.reset_for_round(Vector3(-2.0, 0.0, 0.0))
+		pf_ch.sim.state = FighterSimulation.State.IDLE_MOVE
+		var ev_l := InputEventJoypadButton.new(); ev_l.button_index = JOY_BUTTON_X; ev_l.pressed = true
+		var ev_h_dn := InputEventJoypadButton.new(); ev_h_dn.button_index = JOY_BUTTON_Y; ev_h_dn.pressed = true
+		var ev_h_up := InputEventJoypadButton.new(); ev_h_up.button_index = JOY_BUTTON_Y; ev_h_up.pressed = false
+		pf_ch._unhandled_input(ev_l)
+		pf_ch._physics_process(0.016)
+		pf_ch._unhandled_input(ev_h_dn)
+		var chord_grab_ok: bool = (
+			pf_ch.sim.state == FighterSimulation.State.ATTACKING
+			and pf_ch.sim.active_move != null
+			and pf_ch.sim.active_move.move_id == "grab_base"
+			and not pf_ch.sim.heavy_held
+		)
+		pf_ch._unhandled_input(ev_h_up)
+		var no_stray_heavy: bool = pf_ch.sim.buffered_action.is_empty()
+
+		# Live HUD prompt refresh across steam_deck -> ps -> kbm without hardcoded L1/[F1]/[Bksp]/[Backspace]
+		var collect_dock_text := func() -> String:
+			var parts: Array[String] = []
+			if m_ch._controls_flow != null:
+				for chip in m_ch._controls_flow.get_children():
+					if chip.get_child_count() > 0 and chip.get_child(0) is Label:
+						parts.append((chip.get_child(0) as Label).text)
+			if m_ch._movelist_hint_lbl != null:
+				parts.append(m_ch._movelist_hint_lbl.text)
+			return " | ".join(parts)
+
+		InputPromptManager.current_device = "steam_deck"
+		var sd_dock_txt: String = collect_dock_text.call()
+		var sd_hud_ok: bool = (
+			m_ch._p_sub_lbl.text == "[B] PRONTA"
+			and not m_ch._e_sub_lbl.text.contains("L1")
+			and not sd_dock_txt.contains("L1 Sost")
+			and sd_dock_txt.contains("[B] Sost.")
+			and not sd_dock_txt.contains("[F1]")
+			and not sd_dock_txt.contains("[Bksp]")
+			and sd_dock_txt.contains("[X+Y] Presa")
+		)
+		InputPromptManager.current_device = "ps"
+		var ps_dock_txt: String = collect_dock_text.call()
+		var ps_hud_ok: bool = (
+			m_ch._p_sub_lbl.text == "[○] PRONTA"
+			and ps_dock_txt.contains("[□+△] Presa")
+		)
+		InputPromptManager.current_device = "kbm"
+		var kbm_dock_txt: String = collect_dock_text.call()
+		var kbm_hud_ok: bool = (
+			m_ch._p_sub_lbl.text == "[F] PRONTA"
+			and kbm_dock_txt.contains("[F1] Pannello")
+			and kbm_dock_txt.contains("[Bksp] Reset")
+		)
+
+		var idme_chk := IdMeTerminalOverlay.new()
+		add_child(idme_chk)
+		idme_chk.open_dossier("telemetry")
+		InputPromptManager.current_device = "steam_deck"
+		var idme_sd_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == "CHIUDI [Menu]"
+		InputPromptManager.current_device = "kbm"
+		var idme_kbm_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == "CHIUDI [Esc]"
+		idme_chk.free()
+
+		var hud_chk := GameHud.new()
+		add_child(hud_chk)
+		InputPromptManager.current_device = "steam_deck"
+		hud_chk.show_help()
+		var help_lbl_txt := ""
+		for hch in hud_chk._overlay_body.get_children():
+			if hch is Label:
+				help_lbl_txt += (hch as Label).text
+		var hud_help_ok: bool = (not help_lbl_txt.contains("[1-4]")) and help_lbl_txt.contains("[R1]")
+		hud_chk.free()
+
+		m_ch.free()
+		InputPromptManager.current_device = old_dev_v16
+		GameState.pending_match = prev_pm_chord
+		_check(
+			east_only_sub and chord_grab_ok and no_stray_heavy and sd_hud_ok and ps_hud_ok and kbm_hud_ok and idme_sd_ok and idme_kbm_ok and hud_help_ok,
+			"Neutral East=solo Sostituzione, Grab chord L+H pulito e refresh live prompt su TournamentMatch/IdMe/GameHud OK"
+		)
 
 	# Dark Glass HUD + Best of 5 + KO slow-mo + Double KO + Time Over + Instant Rematch
 	var t_ps_v16: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
@@ -1275,18 +1479,25 @@ func _ready() -> void:
 			])
 			rigs_v19_ok = false
 
+		var rig9_is_studio: bool = bool(rig9.get_meta("studio_3d_source", false))
 		match str(fid):
 			"sansqlv":
 				if rig9.find_child("BluntObjectModule", true, false) == null:
 					modules_v19_ok = false
 			"sansqlv_awakened":
-				if rig9.find_child("BoneBladesModule", true, false) == null:
+				if rig9_is_studio:
+					if rig9.find_child("BoneBladesModule", true, false) != null:
+						modules_v19_ok = false
+				elif rig9.find_child("BoneBladesModule", true, false) == null:
 					modules_v19_ok = false
 			"aledez":
 				if rig9.find_child("EnergyRifleModule", true, false) == null:
 					modules_v19_ok = false
 			"dazz":
-				if rig9.find_child("WolfMaskModule", true, false) == null or rig9.find_child("WolfClawsModule", true, false) == null:
+				if rig9_is_studio:
+					if rig9.find_child("WolfMaskModule", true, false) != null or rig9.find_child("WolfClawsModule", true, false) != null:
+						modules_v19_ok = false
+				elif rig9.find_child("WolfMaskModule", true, false) == null or rig9.find_child("WolfClawsModule", true, false) == null:
 					modules_v19_ok = false
 			"manuelito":
 				if rig9.find_child("OccultChainsModule", true, false) == null:
@@ -2724,6 +2935,28 @@ func _ready() -> void:
 				ResourceLoader.exists(wglb) and wtex_ok and wmeta_ok and wa_ok,
 				"Alpha 0.6.8: Studio 3D arma %s (glb/2K/spec/tris=%d/grip=%s/markers=%s/no_fb=%s)" % [wid_67, wtris, str(grip_ok), str(markers_ok), str(wa_ok)]
 			)
+		var cmb_studio_w: Node3D = CharacterModelBuilder.instantiate_weapon("chainsaw_sawjer")
+		var cmb_studio_w_ok: bool = cmb_studio_w != null and bool(cmb_studio_w.get_meta("studio_3d_source", false))
+		if cmb_studio_w != null:
+			cmb_studio_w.free()
+		var cmb_legacy_w: Node3D = CharacterModelBuilder.instantiate_weapon("plasma_pistol")
+		var cmb_legacy_w_ok: bool = cmb_legacy_w != null and not bool(cmb_legacy_w.get_meta("studio_3d_source", true))
+		if cmb_legacy_w != null:
+			cmb_legacy_w.free()
+		_check(
+			cmb_studio_w_ok and cmb_legacy_w_ok,
+			"Alpha 0.6.8: CharacterModelBuilder.instantiate_weapon preferisce STUDIO_WEAPONS_DIR con fallback legacy OK"
+		)
+		var bom_tmp_path: String = "user://verify_bom_test.json"
+		var bom_f: FileAccess = FileAccess.open(bom_tmp_path, FileAccess.WRITE)
+		var bom_ok: bool = false
+		if bom_f != null:
+			bom_f.store_buffer(PackedByteArray([0xEF, 0xBB, 0xBF]) + "{\"visual_approved\": true}".to_utf8_buffer())
+			bom_f.close()
+			var bom_parsed: Dictionary = StudioOverridesLoader.load_json_safe(bom_tmp_path)
+			bom_ok = bool(bom_parsed.get("visual_approved", false))
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(bom_tmp_path))
+		_check(bom_ok, "Alpha 0.6.8: StudioOverridesLoader.load_json_safe strippa UTF-8 BOM correttamente")
 
 	# --- Check strutturali Camera Alpha 0.6.8 ---
 	await get_tree().process_frame
@@ -4335,7 +4568,7 @@ func _ready() -> void:
 			hud_m._enemy_fighter.sub_cd_changed.emit(0.68)
 
 			InputPromptManager.current_device = "kbm"
-			var expected_kbm: String = InputPromptManager.glyph("SUBSTITUTION")
+			var expected_kbm: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
 			var kbm_ok: bool = hud_m._p_sub_lbl.text == "%s PRONTA" % expected_kbm and hud_m._e_sub_lbl.text == "%s 68%%" % expected_kbm
 
 			InputPromptManager.current_device = "ps"
@@ -4821,14 +5054,14 @@ func _ready() -> void:
 
 	# === Controller Focus Patches & Joypad Remap Guard Checks ===
 	var sd_cls_ok: bool = (
-		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_XBOX
-		and InputManager.classify_joypad_name("Valve Software Steam Deck Controller") == InputManager.DEVICE_XBOX
-		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_XBOX
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Valve Software Steam Deck Controller") == InputManager.DEVICE_STEAM_DECK
+		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_STEAM_DECK
 		and InputManager.classify_joypad_name("DualSense Wireless Controller") == InputManager.DEVICE_PS
 		and InputManager.classify_joypad_name("Nintendo Switch Pro Controller") == InputManager.DEVICE_SWITCH
 		and InputManager.classify_joypad_name("Generic USB Pad") == InputManager.DEVICE_GAMEPAD
 	)
-	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> xbox + PS/Switch/generic OK")
+	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> steam_deck + PS/Switch/generic OK")
 
 	var ts_remap_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
 	var ts_remap_ok: bool = false
@@ -4920,6 +5153,179 @@ func _ready() -> void:
 		bf_focus_node.free()
 	_check(bf_focus_ok, "TopSecretBunkerFile: 9 CLASSIFIED FOCUS_NONE, focus_neighbor_* griglia<->tab e InputManager.last_joy_id OK")
 
+	# === Distance-based Stride Phase, Directional Locomotion, and Exponential Damping ===
+	# 1. CharacterRigProfile maps all four locomotion states to "run"
+	var rig_map_ok: bool = (
+		CharacterRigProfile.map_combat_state_to_tree("run") == "run"
+		and CharacterRigProfile.map_combat_state_to_tree("walk_back") == "run"
+		and CharacterRigProfile.map_combat_state_to_tree("strafe_l") == "run"
+		and CharacterRigProfile.map_combat_state_to_tree("strafe_r") == "run"
+	)
+	_check(rig_map_ok, "Locomotion: CharacterRigProfile maps run/walk_back/strafe_l/strafe_r to 'run'")
+
+	# 2. Biomechanics & Manuelito floating preserved across walk_back, strafe_l, strafe_r
+	var dir_bio_ok: bool = true
+	var dir_float_ok: bool = true
+	for cid_dir in ["bat_samurai", "manuelito"]:
+		var drig := CharacterModelBuilder.build_character(cid_dir)
+		var dj: Dictionary = drig.get_meta("joints")
+		var d_lfa: Node3D = dj.get("l_fa") as Node3D
+		var d_rfa: Node3D = dj.get("r_fa") as Node3D
+		var d_ls: Node3D = dj.get("l_shin") as Node3D
+		var d_rs: Node3D = dj.get("r_shin") as Node3D
+		var d_cape: Node3D = dj.get("cape") as Node3D
+		var d_body: Node3D = dj.get("body") as Node3D
+		var d_base_y: float = float(dj.get("base_y", drig.get_meta("base_body_y", 0.0)))
+		if cid_dir == "bat_samurai" and (d_lfa == null or d_rfa == null or d_ls == null or d_rs == null):
+			dir_bio_ok = false
+		for dst in ["run", "walk_back", "strafe_l", "strafe_r"]:
+			for ph_val in [0.0, 1.2, 2.7, 4.5]:
+				CharacterModelBuilder.animate_rig(drig, dst, ph_val * 0.2, "occult" if cid_dir == "manuelito" else "boxer", 0.5, 0.0, ph_val)
+				if d_lfa != null and d_rfa != null and (d_lfa.rotation.x < -0.05 or d_rfa.rotation.x < -0.05):
+					dir_bio_ok = false
+				if d_ls != null and d_rs != null and (d_ls.rotation.x > 0.05 or d_rs.rotation.x > 0.05):
+					dir_bio_ok = false
+				if d_cape != null and d_cape.rotation.x > 0.05:
+					dir_bio_ok = false
+				if cid_dir == "manuelito" and dst != "walk_back" and (d_body == null or d_body.position.y <= d_base_y + 0.18):
+					dir_float_ok = false
+				if cid_dir == "manuelito" and dst == "walk_back" and (d_body == null or d_body.position.y <= d_base_y + 0.15):
+					dir_float_ok = false
+		drig.free()
+	_check(dir_bio_ok and dir_float_ok, "Locomotion: walk_back/strafe_l/strafe_r biomechanics & Manuelito float OK")
+
+	# 3. FighterActor directional locomotion selection + proportional stride phase
+	var loc_tour_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var loc_dir_ok: bool = false
+	var loc_stride_ok: bool = false
+	if loc_tour_ps != null:
+		GameState.pending_match = {"player_id": "nastysean", "form_id": "", "opponent_id": "sonny_sawjer", "arena_id": "owl_cave_arena"}
+		var lm_inst := loc_tour_ps.instantiate()
+		add_child(lm_inst)
+		var lpf: FighterActor = lm_inst.find_child("PlayerFighter", true, false) as FighterActor
+		var lef: FighterActor = lm_inst.find_child("EnemyFighter", true, false) as FighterActor
+		if lpf != null and lef != null:
+			lpf.reset_for_round(Vector3(0.0, 0.0, 0.0))
+			lef.reset_for_round(Vector3(0.0, 0.0, -4.0))
+			lpf._rig_mount.rotation.y = 0.0 # facing -Z toward opponent
+			var st_fwd: String = lpf._select_locomotion_anim(Vector3(0.0, 0.0, -5.0))
+			var st_back: String = lpf._select_locomotion_anim(Vector3(0.0, 0.0, 5.0))
+			var st_left: String = lpf._select_locomotion_anim(Vector3(-5.0, 0.0, 0.0))
+			var st_right: String = lpf._select_locomotion_anim(Vector3(5.0, 0.0, 0.0))
+			loc_dir_ok = (st_fwd == "run" and st_back == "walk_back" and st_left == "strafe_l" and st_right == "strafe_r")
+
+			# Verify stride phase rate scales proportionally with horizontal velocity
+			lpf.match_active = false
+			lpf._stride_phase = 0.0
+			lpf.velocity = Vector3(0.0, 0.0, -2.0)
+			lpf._physics_process(1.0 / 60.0)
+			var d_slow: float = lpf._stride_phase
+			lpf._stride_phase = 0.0
+			lpf.velocity = Vector3(0.0, 0.0, -6.0)
+			lpf._physics_process(1.0 / 60.0)
+			var d_fast: float = lpf._stride_phase
+			loc_stride_ok = (d_slow > 0.0 and d_fast > d_slow * 2.5 and absf((d_fast / d_slow) - 3.0) < 0.05)
+		lm_inst.free()
+	_check(loc_dir_ok and loc_stride_ok, "Locomotion: FighterActor selects run/walk_back/strafe_l/strafe_r and scales stride phase with speed")
+
+	# 4. HubPlayerController walk->run transition across horiz_speed_sq > 28.0 has no phase pop or limb jump
+	var hub_cont_ok: bool = false
+	var hub_ctrl := HubPlayerController.new()
+	add_child(hub_ctrl)
+	hub_ctrl.movement_locked = true
+	if hub_ctrl._rig != null:
+		var hj: Dictionary = hub_ctrl._rig.get_meta("joints")
+		var h_joint: Node3D = hj.get("l_leg") as Node3D
+		if h_joint == null:
+			h_joint = hj.get("body") as Node3D
+		var prev_phase: float = -1.0
+		var prev_leg_x: float = 0.0
+		var max_leg_jump: float = 0.0
+		var monotonic_ok: bool = true
+		var saw_walk: bool = false
+		var saw_run: bool = false
+		var dt_hub: float = 1.0 / 60.0
+		# Advance to a non-zero _anim_time where multiplying by 0.62 vs 1.15 would have caused a huge pop
+		hub_ctrl._anim_time = 10.0
+		for step_i in range(30):
+			var spd_i: float = lerpf(4.0, 7.2, float(step_i) / 29.0) # crosses sqrt(28) ~= 5.29
+			hub_ctrl.velocity = Vector3(0.0, 0.0, -spd_i)
+			hub_ctrl._physics_process(dt_hub)
+			if hub_ctrl.current_anim_state == "run":
+				saw_run = true
+			elif hub_ctrl.current_anim_state == "walk":
+				saw_walk = true
+			var cur_rot_x: float = h_joint.rotation.x if h_joint != null else 0.0
+			if step_i > 0:
+				if hub_ctrl._stride_phase <= prev_phase:
+					monotonic_ok = false
+				if step_i > 3:
+					max_leg_jump = maxf(max_leg_jump, absf(cur_rot_x - prev_leg_x))
+			prev_phase = hub_ctrl._stride_phase
+			prev_leg_x = cur_rot_x
+		hub_cont_ok = (h_joint != null and saw_walk and saw_run and monotonic_ok and max_leg_jump < 0.28)
+	hub_ctrl.free()
+	_check(hub_cont_ok, "Locomotion: HubPlayerController walk->run across horiz_speed_sq>28.0 is monotonic with no limb jump")
+
+	# 5. Framerate-independent decay checks at 30 / 60 / 120 FPS over exact 0.25s simulated time (< 1% drift)
+	var exp_vel_results: Array[float] = []
+	var exp_ang_results: Array[float] = []
+	var exp_pose_results: Array[float] = []
+	var exp_brow_results: Array[float] = []
+	var exp_mod_results: Array[float] = []
+	for fps_i in [30, 60, 120]:
+		var dt_f: float = 1.0 / float(fps_i)
+		var v_sim: float = 10.0
+		var a_sim: float = 0.0
+		var frig := CharacterModelBuilder.build_character("bat_samurai")
+		var fj: Dictionary = frig.get_meta("joints")
+		var f_ra: Node3D = fj.get("r_arm") as Node3D
+		var f_bl: Node3D = fj.get("brow_l") as Node3D
+		var f_mod: Node3D = fj.get("bone_blades_module") as Node3D
+		CharacterModelBuilder.animate_rig(frig, "idle", 0.0, "boxer", 0.5, 0.0)
+		var rem_t: float = 0.25
+		while rem_t > 0.00001:
+			var step_dt: float = minf(dt_f, rem_t)
+			v_sim = ExpDamp.damp_float(v_sim, 0.0, FighterActor.DAMP_LAMBDA_MOVE, step_dt)
+			a_sim = ExpDamp.damp_angle(a_sim, 1.2, FighterActor.DAMP_LAMBDA_FACING, step_dt)
+			CharacterModelBuilder.animate_rig(frig, "block", 0.0, "boxer", 0.5, step_dt)
+			rem_t -= step_dt
+		exp_vel_results.append(v_sim)
+		exp_ang_results.append(a_sim)
+		exp_pose_results.append(f_ra.rotation.x if f_ra != null else 0.0)
+		exp_brow_results.append(f_bl.rotation.z if f_bl != null else 0.0)
+		exp_mod_results.append(f_mod.scale.x if f_mod != null else 1.0)
+		frig.free()
+
+	var vel_ref: float = exp_vel_results[1]
+	var vel_fps_ok: bool = (
+		absf(exp_vel_results[0] - vel_ref) / maxf(0.001, absf(vel_ref)) < 0.01
+		and absf(exp_vel_results[2] - vel_ref) / maxf(0.001, absf(vel_ref)) < 0.01
+	)
+	var ang_ref: float = exp_ang_results[1]
+	var ang_fps_ok: bool = (
+		absf(exp_ang_results[0] - ang_ref) / maxf(0.001, absf(ang_ref)) < 0.01
+		and absf(exp_ang_results[2] - ang_ref) / maxf(0.001, absf(ang_ref)) < 0.01
+	)
+	var pose_ref: float = exp_pose_results[1]
+	var pose_fps_ok: bool = (
+		absf(exp_pose_results[0] - pose_ref) / maxf(0.001, absf(pose_ref)) < 0.01
+		and absf(exp_pose_results[2] - pose_ref) / maxf(0.001, absf(pose_ref)) < 0.01
+	)
+	var brow_fps_ok: bool = (
+		absf(exp_brow_results[0] - exp_brow_results[1]) < 0.005
+		and absf(exp_brow_results[2] - exp_brow_results[1]) < 0.005
+	)
+	var mod_fps_ok: bool = (
+		absf(exp_mod_results[0] - exp_mod_results[1]) < 0.005
+		and absf(exp_mod_results[2] - exp_mod_results[1]) < 0.005
+	)
+	_check(vel_fps_ok and ang_fps_ok and pose_fps_ok and brow_fps_ok and mod_fps_ok, "ExpDamp: 30/60/120 FPS convergence matches within 1%% after 0.25s (vel=%.4f/%.4f/%.4f ang=%.4f/%.4f/%.4f pose=%.4f/%.4f/%.4f)" % [
+		exp_vel_results[0], exp_vel_results[1], exp_vel_results[2],
+		exp_ang_results[0], exp_ang_results[1], exp_ang_results[2],
+		exp_pose_results[0], exp_pose_results[1], exp_pose_results[2],
+	])
+
 	_verify_unified_orm_pbr_rigs()
 
 	await get_tree().process_frame
@@ -4934,8 +5340,8 @@ func _verify_unified_orm_pbr_rigs() -> void:
 	var outline_shader: Shader = load("res://shaders/stylized_outline.gdshader") as Shader
 
 	# 1. Streetwear Nastysean: all body meshes in pbr_mats, ShirtWhite roughness preserved, hit-flash/status/outline toggle, per-rig isolation
-	var sw_rig_a: Node3D = CharacterModelBuilder.build_character("nastysean")
-	var sw_rig_b: Node3D = CharacterModelBuilder.build_character("nastysean")
+	var sw_rig_a: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
+	var sw_rig_b: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
 	var sw_mats_a: Array = sw_rig_a.get_meta("pbr_mats", []) if sw_rig_a != null else []
 	var sw_mats_b: Array = sw_rig_b.get_meta("pbr_mats", []) if sw_rig_b != null else []
 	var sw_body_ok: bool = sw_mats_a.size() >= 13
@@ -5191,9 +5597,11 @@ func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
 							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
 						else:
 							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
-							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", true))
-							if ui_mode != 0 or ui_mip:
-								(stats["bad_ui"] as Array).append("%s (mode=%d mip=%s)" % [full, ui_mode, str(ui_mip)])
+							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", false))
+							var ui_meta: Variant = cfg.get_value("remap", "metadata", {})
+							var ui_vram_ok := (ui_meta is Dictionary) and bool((ui_meta as Dictionary).get("vram_texture", false))
+							if ui_mode != 2 or not ui_mip or not ui_vram_ok:
+								(stats["bad_ui"] as Array).append("%s (mode=%d mip=%s vram=%s)" % [full, ui_mode, str(ui_mip), str(ui_vram_ok)])
 					else:
 						stats["checked_3d"] = int(stats["checked_3d"]) + 1
 						if err != OK:

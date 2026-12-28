@@ -21,6 +21,7 @@
 - **Fonte canonica unica:** `docs/SLA_MASTER_BIBLE.md` (e `docs/sla_master_bible.json`).
 - **SIAG-First:** prima di produrre a mano asset 3D, armi, VFX/shader, bilanciamenti, audio o audit visivi, progettare il flusso tramite il modulo SIAG competente (`C:\SLA_Studio\`, `tmp/studio_inbox/` → `tools/import_studio_bundle.py`).
 - **Preflight doppio a ogni sessione:** `python tools/drive_sync_analyzer.py --check` + `python tools/studio_sync.py --sync --check-contracts`.
+- **Pre-commit & lint locale (zero-install):** attiva gli hook versionati con `git config core.hooksPath .githooks` ed esegui la verifica completa con `python tools/pre_commit_check.py --all` (aggiungi `--strict-tools` per richiedere `ruff` e `gdlint`).
 
 ## Delega Subagenti (`Galax083/51`)
 - Tieni **Neon (Medium/High)** fisso nella chat principale come modello standard, con **Opus (Medium/High)** solo come opzione secondaria per alternare/ruotare i token (no `Orchestrator`).
@@ -29,27 +30,31 @@
   - Delega file dati, scene, docs e piccoli tweak a `godot-fast` (`Gemini Helium (Low)`).
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
 
-## Parità CI Locale (`.github/workflows/ci.yml`)
-Prima di aprire una pull request o fare push su `main`, esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify` e `python-tools`):
+## Parità CI & Release Locale (`.github/workflows/ci.yml` e `.github/workflows/release-windows.yml`)
+Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify` e `python-tools`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
 
 1. **Import risorse Godot 4.8 (headless):**
    ```bash
    godot --headless --path . --import --quit
    ```
-2. **Boot progetto headless (deve terminare con exit code `0` e senza `SCRIPT ERROR` / `Parse Error`):**
+2. **Boot progetto headless (deve terminare con exit code `0` e zero righe `SCRIPT ERROR` o `Parse Error` su stdout/stderr):**
    ```bash
+   set -o pipefail
    godot --headless --path . --quit 2>&1 | tee /tmp/godot-boot.log
-   ! grep -E "SCRIPT ERROR|Parse Error" /tmp/godot-boot.log
+   ! grep -aqE "SCRIPT ERROR|Parse Error" /tmp/godot-boot.log
    ```
 3. **Compilazione sintattica di tutti gli script `.gd` con autoload attivi:**
    *(Nota: `godot --script <file> --check-only` in modalità standalone non registra gli `[autoload]` di `project.godot`; la CI compila tutti i `.gd` tramite una scena headless temporanea con `ResourceLoader.load(path, "Script", ResourceLoader.CACHE_MODE_IGNORE)`.)*
    ```bash
    # Eseguito automaticamente dallo step "Compile-check all GDScript files (autoload-aware)" in .github/workflows/ci.yml
    ```
-4. **Suite integrità progetto (`verify_project.tscn`, `0` errori e `0` nodi orfani):**
+4. **Suite integrità progetto (`verify_project.tscn`, `0` errori e `0` nodi orfani — deve terminare con exit code `0` e zero righe `SCRIPT ERROR`, `Parse Error` o `[FAIL]` su stdout/stderr):**
    ```bash
-   godot --headless --path . res://scenes/tools/verify_project.tscn
+   set -o pipefail
+   godot --headless --path . res://scenes/tools/verify_project.tscn 2>&1 | tee /tmp/godot-verify-project.log
+   ! grep -aqE "SCRIPT ERROR|Parse Error|\[FAIL\]" /tmp/godot-verify-project.log
    ```
+   *(Criteri di fallimento identici al gate pre-export di `.github/workflows/release-windows.yml` e a `tools/release_sync.py`: qualsiasi exit code non-zero oppure qualsiasi riga corrispondente a `SCRIPT ERROR`, `Parse Error` o `[FAIL]` blocca l'export e la pubblicazione della release.)*
 5. **Compilazione sintattica di tutti gli script Python in `tools/`:**
    ```bash
    python3 -m py_compile tools/*.py
@@ -64,5 +69,19 @@ Prima di aprire una pull request o fare push su `main`, esegui in locale gli ste
    - Test unitari Python:
      ```bash
      python3 -m unittest discover -s tests -v
+     ```
+7. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
+   - Attivazione una tantum (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):
+     ```bash
+     git config core.hooksPath .githooks
+     ```
+   - Esecuzione manuale su tutto il repository (controlla sintassi `.py` via `py_compile`, `.json` via `json.loads`, sintassi Godot 3 vietata nei `.gd`, secret Discord/Telegram/private key escludendo `.env.example`, più `ruff` e `gdlint` se presenti nel `PATH`):
+     ```bash
+     python tools/pre_commit_check.py --all
+     ```
+   - Linter opzionali (eseguiti automaticamente in modalità strict se installati, oppure obbligatori con `--strict-tools`):
+     ```bash
+     pip install ruff gdtoolkit
+     python tools/pre_commit_check.py --all --strict-tools
      ```
 

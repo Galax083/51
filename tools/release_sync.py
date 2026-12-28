@@ -694,7 +694,6 @@ def main(argv: list[str] | None = None) -> int:
 
     is_local_step = mode == "LOCAL_STEP"
     is_patch_mode = mode == "LOCAL_PATCH_0XY"
-    is_major_mode = mode == "MAJOR_RELEASE_0X"
 
     explicit_actions = any((
         args.godot_check,

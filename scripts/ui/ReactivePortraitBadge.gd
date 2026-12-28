@@ -77,6 +77,7 @@ func _rebuild_visuals() -> void:
 		_portrait_rect = TextureRect.new()
 		_portrait_rect.name = "PortraitTexture"
 		_portrait_rect.texture = head_tex
+		_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		_portrait_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
