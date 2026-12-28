@@ -17,7 +17,7 @@ glyphs = {
 "DASH": "[Shift SX]",
 "DEVICE_LABEL": "TASTIERA / MOUSE",
 "FWD": "[W / ↑]",
-"GRAB": "[G / LMB+RMB]",
+"GRAB": "[G]",
 "HEAVY": "[RMB]",
 "HELP": "[H]",
 "HOLD": "(Tieni)",
@@ -32,5 +32,8 @@ glyphs = {
 "SUBSTITUTION": "[F / M4]",
 "SUPER": "[E / M5 / RAGE 100%]",
 "SWITCH_NEXT": "[Q]",
+"SWITCH_SLOT": "[1-4] / [Q]",
+"TRAINING_PANEL": "[F1]",
+"TRAINING_RESET": "[Backspace]",
 "TRANSFORM": "[R]"
 }

@@ -1045,7 +1045,7 @@ grab_move={
 "resource_local_to_scene": false,
 "resource_name": "",
 "device": -1,
-"button_index": 1,
+"button_index": 8,
 "pressure": 0.0,
 "pressed": false,
 "script": null
@@ -1103,7 +1103,7 @@ toggle_auto_cam={
 "resource_local_to_scene": false,
 "resource_name": "",
 "device": -1,
-"button_index": 8,
+"button_index": 11,
 "pressure": 0.0,
 "pressed": false,
 "script": null

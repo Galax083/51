@@ -11,7 +11,7 @@ glyphs = {
 "ATK2": "[Y]",
 "ATK3": "[B]",
 "ATK4": "[RB]",
-"AUTO_CAM": "[RS]",
+"AUTO_CAM": "[D-Pad ↑]",
 "BACK": "[↓ / Stick]",
 "BLOCK": "[LB]",
 "CAM_HOLD": "[Stick Dx]",
@@ -19,7 +19,7 @@ glyphs = {
 "DASH": "[LS]",
 "DEVICE_LABEL": "XBOX",
 "FWD": "[↑ / Stick]",
-"GRAB": "[B / X+Y]",
+"GRAB": "[RS]",
 "HEAVY": "[Y]",
 "HELP": "[Menu]",
 "HOLD": "(Tieni)",
@@ -34,5 +34,8 @@ glyphs = {
 "SUBSTITUTION": "[B]",
 "SUPER": "[RT / B+RB]",
 "SWITCH_NEXT": "[RB]",
+"SWITCH_SLOT": "[RB]",
+"TRAINING_PANEL": "[F1]",
+"TRAINING_RESET": "[Backspace]",
 "TRANSFORM": "[LT]"
 }

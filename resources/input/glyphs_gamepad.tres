@@ -12,7 +12,7 @@ glyphs = {
 "ATK2": "[Btn N]",
 "ATK3": "[Btn E]",
 "ATK4": "[RB]",
-"AUTO_CAM": "[RS]",
+"AUTO_CAM": "[D-Pad ↑]",
 "BACK": "[Indietro]",
 "BLOCK": "[LB]",
 "CAM_HOLD": "[Stick Dx]",
@@ -20,7 +20,7 @@ glyphs = {
 "DASH": "[LS]",
 "DEVICE_LABEL": "GAMEPAD",
 "FWD": "[Avanti]",
-"GRAB": "[Btn E / W+N]",
+"GRAB": "[RS]",
 "HEAVY": "[Btn N]",
 "HELP": "[Start]",
 "HOLD": "(Tieni)",
@@ -35,5 +35,8 @@ glyphs = {
 "SUBSTITUTION": "[Btn E]",
 "SUPER": "[RT / E+RB]",
 "SWITCH_NEXT": "[RB]",
+"SWITCH_SLOT": "[RB]",
+"TRAINING_PANEL": "[F1]",
+"TRAINING_RESET": "[Backspace]",
 "TRANSFORM": "[LT]"
 }

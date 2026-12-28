@@ -68,6 +68,11 @@ func _ready() -> void:
 		var cb := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
 			gs.connect("settings_changed", cb)
+	if has_node("/root/InputPromptManager"):
+		var ipm: Node = get_node("/root/InputPromptManager")
+		var cb_dev := Callable(self, "_on_input_device_changed")
+		if ipm.has_signal("input_device_changed") and not ipm.is_connected("input_device_changed", cb_dev):
+			ipm.connect("input_device_changed", cb_dev)
 	visible = false
 	set_process(false)
 	set_physics_process(false)
@@ -79,6 +84,26 @@ func _exit_tree() -> void:
 		var cb := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
 			gs.disconnect("settings_changed", cb)
+	if has_node("/root/InputPromptManager"):
+		var ipm: Node = get_node("/root/InputPromptManager")
+		var cb_dev := Callable(self, "_on_input_device_changed")
+		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
+			ipm.disconnect("input_device_changed", cb_dev)
+
+
+func _format_prompt(template: String) -> String:
+	if has_node("/root/InputPromptManager"):
+		return str(get_node("/root/InputPromptManager").call("format_tokens", template))
+	return template
+
+
+func _on_input_device_changed(_device_type: String) -> void:
+	if not visible:
+		return
+	if _close_btn != null and is_instance_valid(_close_btn):
+		_close_btn.text = _format_prompt("CHIUDI {PAUSE}")
+	if current_mode == Mode.DOSSIER and _active_tab == "telemetry":
+		_populate_dossier_tab()
 
 
 func _on_settings_changed() -> void:
@@ -369,7 +394,7 @@ func _rebuild_dossier_ui() -> void:
 
 	_close_btn = Button.new()
 	_close_btn.name = "IdMeCloseBtn"
-	_close_btn.text = "CHIUDI [Esc]"
+	_close_btn.text = _format_prompt("CHIUDI {PAUSE}")
 	_close_btn.pressed.connect(close_terminal)
 	header_row.add_child(_close_btn)
 
@@ -528,8 +553,8 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 		UiThemeFactory.COL_WARN
 	))
 	grid.add_child(_make_stat_tile(
-		"JANKIE LINK / SOSTITUZIONI L1",
-		"%d JANKIE LINK  •  %d L1 SWAP" % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
+		_format_prompt("JANKIE LINK / SOSTITUZIONI {SUBSTITUTION}"),
+		"%d JANKIE LINK  •  %d SOST." % [int(GameState.jankie_links_total), int(GameState.substitutions_total)],
 		UiThemeFactory.COL_DANGER
 	))
 

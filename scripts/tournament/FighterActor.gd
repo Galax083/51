@@ -1300,7 +1300,12 @@ func perform_substitution() -> bool:
 		velocity = Vector3.ZERO
 	_sync_mirrors()
 	sub_cd_changed.emit(0.0)
-	combo_sequence_changed.emit("SOSTITUZIONE (L1)!")
+	var sub_label := "SOSTITUZIONE!"
+	if input_channel != null and has_node("/root/InputManager"):
+		sub_label = "SOSTITUZIONE (%s)!" % InputManager.format_tokens_for_channel("{SUBSTITUTION}", input_channel)
+	elif has_node("/root/InputPromptManager"):
+		sub_label = "SOSTITUZIONE (%s)!" % InputPromptManager.format_tokens("{SUBSTITUTION}")
+	combo_sequence_changed.emit(sub_label)
 	AudioManager.play_sfx("switch")
 	substitution_triggered.emit(self)
 	if has_node("/root/EventBus"):

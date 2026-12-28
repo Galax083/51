@@ -12,7 +12,7 @@ glyphs = {
 "ATK2": "[X]",
 "ATK3": "[A]",
 "ATK4": "[R]",
-"AUTO_CAM": "[R-Stick]",
+"AUTO_CAM": "[D-Pad ↑]",
 "BACK": "[↓ / Stick]",
 "BLOCK": "[L]",
 "CAM_HOLD": "[Stick Dx]",
@@ -20,7 +20,7 @@ glyphs = {
 "DASH": "[L-Stick]",
 "DEVICE_LABEL": "NINTENDO SWITCH",
 "FWD": "[↑ / Stick]",
-"GRAB": "[A / Y+X]",
+"GRAB": "[R-Stick]",
 "HEAVY": "[X]",
 "HELP": "[+]",
 "HOLD": "(Tieni)",
@@ -35,5 +35,8 @@ glyphs = {
 "SUBSTITUTION": "[A]",
 "SUPER": "[ZR / A+R]",
 "SWITCH_NEXT": "[R]",
+"SWITCH_SLOT": "[R]",
+"TRAINING_PANEL": "[F1]",
+"TRAINING_RESET": "[Backspace]",
 "TRANSFORM": "[ZL]"
 }

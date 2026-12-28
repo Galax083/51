@@ -618,7 +618,7 @@ func show_help() -> void:
 	l.text = InputPromptManager.format_tokens(
 		"• {MOVE}: Movimento\n"
 		+ "• {JUMP}: Salto\n"
-		+ "• [1-4] / {SWITCH_NEXT}: Cambia Slaughter-boy (Tag-Switch)\n"
+		+ "• {SWITCH_SLOT}: Cambia Slaughter-boy (Tag-Switch)\n"
 		+ "• {LIGHT}: Attacco Leggero / Abilità (catena combo 1-2-3)\n"
 		+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
 		+ "• {DASH}: Scatto rapido\n"
