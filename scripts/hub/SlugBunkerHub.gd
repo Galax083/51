@@ -1027,7 +1027,7 @@ func _dress_station_structure(
 
 
 func _make_crt_static_material() -> StandardMaterial3D:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
 	for y: int in range(32):
 		for x: int in range(32):
 			var v: float = 0.12 if ((x * 7 + y * 13) % 5 == 0) else (0.55 if ((x + y * 3) % 4 == 0) else 0.28)

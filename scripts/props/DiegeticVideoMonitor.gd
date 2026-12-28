@@ -516,7 +516,7 @@ func _mount_procedural_fallback() -> void:
 
 
 func _create_scanline_texture() -> ImageTexture:
-	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
 	for y: int in range(4):
 		var alpha: float = 0.22 if y == 0 else (0.08 if y == 2 else 0.0)
 		var col := Color(0.0, 0.0, 0.0, alpha)
