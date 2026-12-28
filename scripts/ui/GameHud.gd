@@ -34,6 +34,9 @@ var _overlay_layer: Control
 var _overlay_title: Label
 var _overlay_tag: Label
 var _overlay_body: VBoxContainer
+var _overlay_close_btn: Button
+var _overlay_scroll: ScrollContainer
+var _overlay_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _overlay_kind: String = ""
 var _paused: bool = false
 var _last_char_id: String = "nastysean"
@@ -356,19 +359,19 @@ func _build_ui() -> void:
 	_overlay_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	hdr.add_child(_overlay_title)
 
-	var close_btn := Button.new()
-	close_btn.text = "CHIUDI"
-	close_btn.pressed.connect(close_overlay)
-	hdr.add_child(close_btn)
+	_overlay_close_btn = Button.new()
+	_overlay_close_btn.text = "CHIUDI"
+	_overlay_close_btn.pressed.connect(close_overlay)
+	hdr.add_child(_overlay_close_btn)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	ov_vb.add_child(scroll)
+	_overlay_scroll = ScrollContainer.new()
+	_overlay_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ov_vb.add_child(_overlay_scroll)
 
 	_overlay_body = VBoxContainer.new()
 	_overlay_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_overlay_body.add_theme_constant_override("separation", 8)
-	scroll.add_child(_overlay_body)
+	_overlay_scroll.add_child(_overlay_body)
 
 func update_active_character(char_id: String) -> void:
 	_last_char_id = char_id
@@ -481,9 +484,14 @@ func close_overlay() -> void:
 		return
 	_overlay_layer.visible = false
 	_overlay_kind = ""
+	_overlay_focus_scope.close(true)
 	if _paused:
 		_paused = false
 		pause_toggled.emit(false)
+
+func _open_overlay_focus() -> void:
+	_overlay_focus_scope.set_scroll_container(_overlay_scroll)
+	_overlay_focus_scope.open(_overlay_layer, null, _overlay_close_btn, [], _overlay_body)
 
 func show_dossier(dossier_id: String) -> void:
 	var d := GameDatabase.get_dossier(dossier_id)
@@ -498,6 +506,7 @@ func show_dossier(dossier_id: String) -> void:
 	lbl.text = "Settore: %s\n\n%s" % [d["sector"], "\n\n".join(d["body"])]
 	_overlay_body.add_child(lbl)
 	_overlay_layer.visible = true
+	_open_overlay_focus()
 
 func show_movelist(active_char_id: String) -> void:
 	_last_char_id = active_char_id
@@ -577,6 +586,7 @@ func show_movelist(active_char_id: String) -> void:
 			row.add_child(ubtn)
 
 	_overlay_layer.visible = true
+	_open_overlay_focus()
 
 func show_help() -> void:
 	_clear_overlay()
@@ -600,6 +610,7 @@ func show_help() -> void:
 	)
 	_overlay_body.add_child(l)
 	_overlay_layer.visible = true
+	_open_overlay_focus()
 
 func show_pause() -> void:
 	_clear_overlay()
@@ -642,6 +653,7 @@ func show_pause() -> void:
 	_overlay_body.add_child(title_btn)
 
 	_overlay_layer.visible = true
+	_open_overlay_focus()
 
 func show_karma_choice() -> void:
 	_clear_overlay()
@@ -659,12 +671,24 @@ func show_karma_choice() -> void:
 		btn.pressed.connect(func():
 			_overlay_layer.visible = false
 			_overlay_kind = ""
+			_overlay_focus_scope.close(true)
 			karma_selected.emit(choice)
 		)
 		_overlay_body.add_child(btn)
 	_overlay_layer.visible = true
+	_open_overlay_focus()
+
+func _input(event: InputEvent) -> void:
+	if _overlay_layer != null and _overlay_layer.visible:
+		if _overlay_focus_scope.handle_input(event, _overlay_scroll):
+			return
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _overlay_layer != null and _overlay_layer.visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+		if _overlay_kind != "karma":
+			get_viewport().set_input_as_handled()
+			close_overlay()
+			return
 	if _dialogue_panel.visible and (event.is_action_pressed("interact") or event.is_action_pressed("ui_accept")):
 		advance_dialogue()
 		get_viewport().set_input_as_handled()

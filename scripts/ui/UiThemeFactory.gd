@@ -18,6 +18,8 @@ const COL_WARN := Color("#ffbe3b")
 const COL_CYAN := Color("#4cc4ff")
 const COL_GLASS_BG := Color(0.035, 0.048, 0.070, 0.94)
 const COL_GLASS_RIM := Color(0.204, 0.851, 0.482, 0.78)
+const COL_FOCUS_RING := Color("#149c5e")
+const COL_FOCUS_BG := Color(0.06, 0.16, 0.13, 0.96)
 
 const COL_BORDER_NEUTRAL := Color(0.54, 0.65, 0.77, 1.0)
 const COL_HC_BG := Color(0.02, 0.025, 0.035, 1.0)
@@ -332,6 +334,36 @@ static func make_button_style(border_color: Color, bg_color: Color, border_w: in
 	sb.anti_aliasing = true
 	return sb
 
+static func make_focus_style(
+	border_color: Color = COL_FOCUS_RING,
+	bg_color: Color = COL_FOCUS_BG,
+	border_w: int = 2,
+	corner_radius: int = 12
+) -> StyleBoxFlat:
+	var hc := is_high_contrast()
+	var sb := StyleBoxFlat.new()
+	if hc:
+		sb.bg_color = COL_HC_PANEL
+		sb.border_color = COL_HC_FOCUS
+	else:
+		sb.bg_color = Color(bg_color.r, bg_color.g, bg_color.b, maxf(bg_color.a, 0.94))
+		sb.border_color = Color(border_color.r, border_color.g, border_color.b, 1.0)
+	var bw: int = maxi(3, border_w) if hc else maxi(2, border_w)
+	sb.border_width_left = bw
+	sb.border_width_right = bw
+	sb.border_width_top = bw
+	sb.border_width_bottom = bw
+	sb.corner_radius_top_left = corner_radius
+	sb.corner_radius_top_right = corner_radius
+	sb.corner_radius_bottom_left = corner_radius
+	sb.corner_radius_bottom_right = corner_radius
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.anti_aliasing = true
+	return sb
+
 static func create_terminal_theme() -> Theme:
 	var hc := is_high_contrast()
 	var theme := Theme.new()
@@ -355,28 +387,28 @@ static func create_terminal_theme() -> Theme:
 	if hc:
 		btn_normal = make_button_style(COL_HC_BORDER, COL_HC_PANEL, 2)
 		btn_hover = make_button_style(COL_HC_FOCUS, Color("#34d97b"), 2)
-		btn_focus = make_button_style(COL_HC_FOCUS, COL_HC_FOCUS, 3)
+		btn_focus = make_focus_style(COL_HC_FOCUS, COL_HC_PANEL, 3, 12)
 		btn_pressed = make_button_style(COL_HC_BORDER, Color("#8ff5b8"), 2)
 		btn_disabled = make_button_style(Color(0.68, 0.74, 0.82, 1.0), COL_HC_BG, 2)
 		chk_normal = make_button_style(COL_HC_BORDER, COL_HC_PANEL, 2)
 		chk_hover = make_button_style(COL_HC_FOCUS, Color(0.08, 0.11, 0.15, 1.0), 2)
-		chk_focus = make_button_style(COL_HC_FOCUS, Color(0.08, 0.11, 0.15, 1.0), 3)
+		chk_focus = make_focus_style(COL_HC_FOCUS, COL_HC_PANEL, 3, 12)
 		chk_pressed = make_button_style(COL_ACCENT, Color(0.05, 0.18, 0.11, 1.0), 2)
 		line_normal = make_button_style(COL_HC_BORDER, COL_HC_BG, 2)
-		line_focus = make_button_style(COL_HC_FOCUS, COL_HC_BG, 3)
+		line_focus = make_focus_style(COL_HC_FOCUS, COL_HC_BG, 3, 12)
 		panel_sb = make_panel_style(COL_HC_BORDER, COL_HC_BG, 2)
 	else:
 		btn_normal = make_button_style(COL_BORDER_NEUTRAL, Color(0.065, 0.088, 0.125, 0.95), 1)
 		btn_hover = make_button_style(Color(0.85, 1.0, 0.92, 1.0), Color(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 0.96), 1)
-		btn_focus = make_button_style(Color.WHITE, Color(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 0.98), 2)
+		btn_focus = make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 12)
 		btn_pressed = make_button_style(Color.WHITE, COL_ACCENT.lightened(0.22), 2)
 		btn_disabled = make_button_style(Color(0.45, 0.54, 0.66, 0.76), Color(0.045, 0.058, 0.082, 0.90), 1)
 		chk_normal = make_button_style(COL_BORDER_NEUTRAL, Color(0.065, 0.088, 0.125, 0.95), 1)
 		chk_hover = make_button_style(COL_ACCENT, Color(0.095, 0.130, 0.180, 0.97), 1)
-		chk_focus = make_button_style(COL_ACCENT, Color(0.085, 0.125, 0.165, 0.97), 2)
+		chk_focus = make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 12)
 		chk_pressed = make_button_style(COL_ACCENT, Color(0.065, 0.175, 0.125, 0.97), 1)
 		line_normal = make_button_style(COL_BORDER_NEUTRAL, Color(0.04, 0.058, 0.088, 0.96), 1)
-		line_focus = make_button_style(COL_ACCENT, Color(0.05, 0.08, 0.12, 0.98), 2)
+		line_focus = make_focus_style(COL_FOCUS_RING, Color(0.05, 0.08, 0.12, 0.98), 2, 12)
 		panel_sb = make_panel_style(COL_BORDER_NEUTRAL, COL_BG, 1)
 
 	var text_primary := COL_HC_TEXT if hc else COL_TEXT
@@ -388,7 +420,7 @@ static func create_terminal_theme() -> Theme:
 	theme.set_stylebox("disabled", "Button", btn_disabled)
 	theme.set_color("font_color", "Button", text_primary)
 	theme.set_color("font_hover_color", "Button", COL_TEXT_DARK)
-	theme.set_color("font_focus_color", "Button", COL_TEXT_DARK)
+	theme.set_color("font_focus_color", "Button", text_primary)
 	theme.set_color("font_pressed_color", "Button", COL_TEXT_DARK)
 	theme.set_color("font_disabled_color", "Button", Color(0.76, 0.82, 0.90, 0.92) if hc else Color(0.68, 0.75, 0.84, 0.88))
 
@@ -398,7 +430,7 @@ static func create_terminal_theme() -> Theme:
 	theme.set_stylebox("pressed", "OptionButton", btn_pressed)
 	theme.set_color("font_color", "OptionButton", text_primary)
 	theme.set_color("font_hover_color", "OptionButton", COL_TEXT_DARK)
-	theme.set_color("font_focus_color", "OptionButton", COL_TEXT_DARK)
+	theme.set_color("font_focus_color", "OptionButton", text_primary)
 	theme.set_color("font_pressed_color", "OptionButton", COL_TEXT_DARK)
 
 	theme.set_stylebox("normal", "CheckButton", chk_normal)
@@ -409,6 +441,18 @@ static func create_terminal_theme() -> Theme:
 	theme.set_color("font_hover_color", "CheckButton", text_primary)
 	theme.set_color("font_focus_color", "CheckButton", text_primary)
 	theme.set_color("font_pressed_color", "CheckButton", text_primary)
+
+	var slider_focus := make_focus_style(COL_FOCUS_RING, Color(0.05, 0.12, 0.10, 0.95), 2, 6)
+	slider_focus.content_margin_left = 4
+	slider_focus.content_margin_right = 4
+	slider_focus.content_margin_top = 4
+	slider_focus.content_margin_bottom = 4
+	slider_focus.expand_margin_left = 3
+	slider_focus.expand_margin_right = 3
+	slider_focus.expand_margin_top = 3
+	slider_focus.expand_margin_bottom = 3
+	theme.set_stylebox("focus", "HSlider", slider_focus)
+	theme.set_stylebox("grabber_area_highlight", "HSlider", slider_focus)
 
 	theme.set_stylebox("panel", "PanelContainer", panel_sb)
 	theme.set_color("font_color", "Label", text_primary)

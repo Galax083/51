@@ -123,9 +123,12 @@ var _combo_lbl: Label
 var _combo_dmg_lbl: Label
 var _combo_tween: Tween
 var _movelist_panel: PanelContainer
+var _movelist_scroll: ScrollContainer
 var _movelist_body: Label
 var _end_panel: PanelContainer
 var _rematch_btn: Button
+var _end_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _p2_is_local: bool = false
 var _match_mode: String = "match"
 var _end_title: Label
@@ -179,6 +182,8 @@ func _exit_tree() -> void:
 			_combo_drill.input_recorded.disconnect(cb_di)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
+		gs.call("set_combat_active", false)
+		gs.call("flush_progress_if_dirty")
 		var cb_settings := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_settings):
 			gs.disconnect("settings_changed", cb_settings)
@@ -788,16 +793,17 @@ func _build_hud(arena_id: String) -> void:
 	_movelist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 1))
 	_movelist_panel.visible = false
 	root.add_child(_movelist_panel)
-	var mv_scroll := ScrollContainer.new()
-	mv_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mv_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_movelist_panel.add_child(mv_scroll)
+	_movelist_scroll = ScrollContainer.new()
+	_movelist_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_movelist_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_movelist_scroll.focus_mode = Control.FOCUS_ALL
+	_movelist_panel.add_child(_movelist_scroll)
 	_movelist_body = Label.new()
 	_movelist_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_movelist_body.add_theme_font_size_override("font_size", 12)
 	_movelist_body.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_movelist_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mv_scroll.add_child(_movelist_body)
+	_movelist_scroll.add_child(_movelist_body)
 
 	# --- END MATCH SUMMARY & INSTANT REMATCH ---
 	_end_panel = PanelContainer.new()
@@ -1089,6 +1095,7 @@ func reset_training_state() -> void:
 	if _combo_panel:
 		_combo_panel.visible = false
 	_phase = "fight"
+	GameState.set_combat_active(true)
 	_timer_lbl.text = "∞"
 	if _banner_lbl:
 		_banner_lbl.visible = false
@@ -1557,6 +1564,7 @@ func instant_rematch() -> void:
 	_match_elapsed = 0.0
 	if _end_panel:
 		_end_panel.visible = false
+	_end_focus_scope.close(true)
 	_start_round()
 
 func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
@@ -1904,6 +1912,8 @@ func _finalize_ko_slowmo() -> void:
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.6
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 
 func resolve_time_over() -> void:
 	if _is_training or _phase != "fight":
@@ -1927,6 +1937,8 @@ func resolve_time_over() -> void:
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.8
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 
 func _add_camera_shake(amount: float) -> void:
 	if _arena_cam != null:
@@ -2117,6 +2129,7 @@ func _process(delta: float) -> void:
 				if _phase_timer <= 0.0:
 					_banner_lbl.visible = false
 					_phase = "fight"
+					GameState.set_combat_active(true)
 					_player_fighter.match_active = true
 					_enemy_fighter.match_active = true
 		"intro":
@@ -2127,6 +2140,7 @@ func _process(delta: float) -> void:
 			if _phase_timer <= 0.0:
 				_banner_lbl.visible = false
 				_phase = "fight"
+				GameState.set_combat_active(true)
 				_player_fighter.match_active = true
 				_enemy_fighter.match_active = true
 		"fight":
@@ -2164,7 +2178,9 @@ func _finish_match() -> void:
 	_banner_lbl.visible = false
 	if _movelist_panel:
 		_movelist_panel.visible = false
+		_movelist_focus_scope.close(false)
 	_end_panel.visible = true
+	_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
 	var p2_tag := "P2" if _p2_is_local else "CPU"
 	var p1_won := _p_rounds >= _rounds_to_win
 	if has_node("/root/EventBus"):
@@ -2205,6 +2221,14 @@ func _finish_match() -> void:
 			int(roundf(_p_total_dmg_dealt)), p2_tag, int(roundf(_e_total_dmg_dealt)), extra_note
 		]
 
+func _input(event: InputEvent) -> void:
+	if _end_panel != null and _end_panel.visible:
+		if _end_focus_scope.handle_input(event):
+			return
+	elif _movelist_panel != null and _movelist_panel.visible:
+		if _movelist_focus_scope.handle_input(event, _movelist_scroll):
+			return
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_training and event is InputEventKey:
 		var ke := event as InputEventKey
@@ -2227,18 +2251,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		if _arena_cam != null:
 			_arena_cam.add_manual_orbit(-mm.relative.x * 0.0052, mm.relative.y * 0.0038, 2.2)
+	elif event.is_action_pressed("ui_cancel") and _movelist_panel != null and _movelist_panel.visible:
+		_movelist_panel.visible = false
+		_movelist_focus_scope.close(true)
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause"):
+		_end_focus_scope.close(false)
+		_movelist_focus_scope.close(false)
 		_reset_time_scale()
 		_return_to_hub_or_title()
 	elif event.is_action_pressed("movelist"):
 		if _movelist_panel:
 			_movelist_panel.visible = not _movelist_panel.visible
+			if _movelist_panel.visible:
+				_movelist_focus_scope.set_scroll_container(_movelist_scroll)
+				_movelist_focus_scope.open(_movelist_panel, _movelist_scroll, _movelist_scroll)
+			else:
+				_movelist_focus_scope.close(true)
 	elif event.is_action_pressed("toggle_auto_cam"):
 		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode])
 		_flash_banner("CAMERA: %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode], 0.8)
 
 func _return_to_hub_or_title() -> void:
+	GameState.set_combat_active(false)
+	GameState.flush_progress_if_dirty()
 	if has_node("/root/HubSceneRouter"):
 		get_node("/root/HubSceneRouter").call("return_to_hub")
 	else:
