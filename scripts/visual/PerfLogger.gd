@@ -12,6 +12,7 @@ static var _initialized: bool = false
 static var _ring: PackedStringArray = PackedStringArray()
 static var _last_spike_ms: int = 0
 
+
 static func init_session() -> void:
 	if _initialized:
 		return
@@ -30,13 +31,13 @@ static func init_session() -> void:
 	var ver := str(ProjectSettings.get_setting("application/config/version", "Beta 1"))
 	var adapter := RenderingServer.get_video_adapter_name()
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "forward_plus"))
-	log_event("BOOT", "Session start | ver=%s | os=%s | renderer=%s | gpu=%s" % [
-		ver, OS.get_name(), renderer, adapter
-	])
+	log_event("BOOT", "Session start | ver=%s | os=%s | renderer=%s | gpu=%s" % [ver, OS.get_name(), renderer, adapter])
+
 
 static func _timestamp() -> String:
 	var t := Time.get_time_dict_from_system()
 	return "%02d:%02d:%02d" % [int(t.get("hour", 0)), int(t.get("minute", 0)), int(t.get("second", 0))]
+
 
 static func log_event(tag: String, msg: String) -> void:
 	if not _initialized:
@@ -52,32 +53,44 @@ static func log_event(tag: String, msg: String) -> void:
 		f.store_line(line)
 		f.close()
 
-static func log_spike(fps: int, frame_ms: float, draw_calls: int, prims: int, scene_name: String, flags: String) -> void:
+
+static func log_spike(
+	fps: int, frame_ms: float, draw_calls: int, prims: int, scene_name: String, flags: String
+) -> void:
 	var now_ms := Time.get_ticks_msec()
 	if now_ms - _last_spike_ms < 1500:
 		return
 	_last_spike_ms = now_ms
-	log_event("SPIKE", "fps=%d ms=%.1f dc=%d prim=%d scene=%s %s" % [
-		fps, frame_ms, draw_calls, prims, scene_name, flags
-	])
+	log_event(
+		"SPIKE", "fps=%d ms=%.1f dc=%d prim=%d scene=%s %s" % [fps, frame_ms, draw_calls, prims, scene_name, flags]
+	)
+
 
 static func dump_snapshot(snap: Dictionary) -> String:
-	log_event("SNAPSHOT", "fps=%s ms=%.2f dc=%s prim=%s vram=%.1fMB shadow=%s scene=%s" % [
-		str(snap.get("fps", 0)),
-		float(snap.get("frame_time_ms", 0.0)),
-		str(snap.get("draw_calls", 0)),
-		str(snap.get("primitives", 0)),
-		float(snap.get("vram_mb", 0.0)),
-		str(snap.get("shadow_lights", 0)),
-		str(snap.get("active_scene", "none")),
-	])
+	log_event(
+		"SNAPSHOT",
+		(
+			"fps=%s ms=%.2f dc=%s prim=%s vram=%.1fMB shadow=%s scene=%s"
+			% [
+				str(snap.get("fps", 0)),
+				float(snap.get("frame_time_ms", 0.0)),
+				str(snap.get("draw_calls", 0)),
+				str(snap.get("primitives", 0)),
+				float(snap.get("vram_mb", 0.0)),
+				str(snap.get("shadow_lights", 0)),
+				str(snap.get("active_scene", "none")),
+			]
+		)
+	)
 	return get_log_file_path()
+
 
 static func get_recent_lines(max_lines: int = 10) -> PackedStringArray:
 	if _ring.is_empty():
 		return PackedStringArray()
 	var start := maxi(0, _ring.size() - max_lines)
 	return _ring.slice(start, _ring.size())
+
 
 static func get_log_file_path() -> String:
 	return ProjectSettings.globalize_path(LOG_PATH)

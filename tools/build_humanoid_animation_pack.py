@@ -78,7 +78,9 @@ def _compute_world_positions() -> list[tuple[float, float, float]]:
     return world
 
 
-def _sample_pose(clip: str, p: float) -> tuple[tuple[float, float, float] | None, dict[str, tuple[float, float, float]]]:
+def _sample_pose(
+    clip: str, p: float
+) -> tuple[tuple[float, float, float] | None, dict[str, tuple[float, float, float]]]:
     """Return (pelvis_translation_offset_or_None, bone_name -> euler_rad) for normalized progress p in [0, 1]."""
     tau = math.tau
     pi = math.pi
@@ -453,10 +455,22 @@ def build_humanoid_animation_pack_glb() -> bytes:
         ibm_raw.extend(
             struct.pack(
                 "<16f",
-                1.0, 0.0, 0.0, 0.0,
-                0.0, 1.0, 0.0, 0.0,
-                0.0, 0.0, 1.0, 0.0,
-                -wx, -wy, -wz, 1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                -wx,
+                -wy,
+                -wz,
+                1.0,
             )
         )
     ibm_acc = add_accessor(add_buffer_view(bytes(ibm_raw)), 5126, len(JOINTS), "MAT4")
@@ -629,9 +643,7 @@ def write_pack(out_dir: Path) -> Path:
         "required_states": list(STATE_NAMES),
         "generated_at": now_iso,
     }
-    (out_dir / "asset_meta.json").write_text(
-        json.dumps(asset_meta, indent=2) + "\n", encoding="utf-8"
-    )
+    (out_dir / "asset_meta.json").write_text(json.dumps(asset_meta, indent=2) + "\n", encoding="utf-8")
 
     manifest = {
         "schema_version": 1,
@@ -647,9 +659,7 @@ def write_pack(out_dir: Path) -> Path:
             "asset_meta.json",
         ],
     }
-    (out_dir / "sla_bundle_manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-    )
+    (out_dir / "sla_bundle_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     return glb_path
 
@@ -659,11 +669,7 @@ def main() -> int:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=Path(__file__).resolve().parent.parent
-        / "assets"
-        / "studio_3d"
-        / "animations"
-        / "humanoid_combat_pack",
+        default=Path(__file__).resolve().parent.parent / "assets" / "studio_3d" / "animations" / "humanoid_combat_pack",
         help="Output directory for humanoid_combat_pack.glb and sidecar JSONs.",
     )
     args = parser.parse_args()

@@ -13,7 +13,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SUITES = ("full", "ui", "hub", "versus", "tournament", "training", "arenas", "gameplay", "scene-capture")
-ERROR_PATTERNS = ("SCRIPT ERROR", "ERROR:", "Parser Error", "[LIVE_QA_FAIL]", "LIVE_QA_UI_ISSUE", "[LIVE_QA_CAMERA_ISSUE]", "[SLA_DEBUG_ERR]")
+ERROR_PATTERNS = (
+    "SCRIPT ERROR",
+    "ERROR:",
+    "Parser Error",
+    "[LIVE_QA_FAIL]",
+    "LIVE_QA_UI_ISSUE",
+    "[LIVE_QA_CAMERA_ISSUE]",
+    "[SLA_DEBUG_ERR]",
+)
 TIMEOUT_SECONDS = 360
 SCENE_CAPTURE_BUILD_VERSION = "Alpha 0.6.2"
 SCENE_CAPTURE_DEFAULT_RESOLUTIONS = "1280x720,1920x1080,1920x1200"
@@ -92,7 +100,7 @@ def package_scene_captures(repo_root: Path, raw_dir: Path, resolutions: list[str
 
             base_name = Path(declared_name).name
             res_prefix = f"{res}_"
-            raw_base = base_name[len(res_prefix):] if base_name.startswith(res_prefix) else base_name
+            raw_base = base_name[len(res_prefix) :] if base_name.startswith(res_prefix) else base_name
             archive_name = f"{res}_{raw_base}"
 
             candidate_paths = (res_dir / base_name, res_dir / raw_base)
@@ -180,7 +188,10 @@ def main() -> int:
     args = parse_args()
     godot_bin = find_godot()
     if not godot_bin:
-        print("[LIVE_QA_FAIL] Eseguibile Godot non trovato (godot / godot.cmd / C:\\Tools\\Godot\\godot.exe).", file=sys.stderr)
+        print(
+            "[LIVE_QA_FAIL] Eseguibile Godot non trovato (godot / godot.cmd / C:\\Tools\\Godot\\godot.exe).",
+            file=sys.stderr,
+        )
         return 1
 
     repo_root = Path(__file__).resolve().parent.parent

@@ -87,7 +87,9 @@ func _build_ui() -> void:
 	center.add_child(_stack)
 
 
-func _on_audio_caption_emitted(cue_id: String, text: String, category: String, world_pos: Variant, duration: float) -> void:
+func _on_audio_caption_emitted(
+	cue_id: String, text: String, category: String, world_pos: Variant, duration: float
+) -> void:
 	push_caption(cue_id, text, category, world_pos, duration)
 
 
@@ -186,7 +188,13 @@ func _format_direction_prefix(world_pos: Variant) -> String:
 	return "● "
 
 
-func push_caption(cue_id: String, text: String, category: String = "voice", world_pos: Variant = null, duration: float = DEFAULT_DURATION) -> bool:
+func push_caption(
+	cue_id: String,
+	text: String,
+	category: String = "voice",
+	world_pos: Variant = null,
+	duration: float = DEFAULT_DURATION
+) -> bool:
 	var clean_text: String = text.strip_edges()
 	if clean_text.is_empty():
 		return false
@@ -209,12 +217,17 @@ func push_caption(cue_id: String, text: String, category: String = "voice", worl
 			if lbl != null and is_instance_valid(lbl):
 				lbl.text = display_text
 			_style_entry(entry)
-			caption_displayed.emit({
-				"cue_id": cue_id,
-				"text": display_text,
-				"category": category,
-				"duration": eff_dur,
-			})
+			(
+				caption_displayed
+				. emit(
+					{
+						"cue_id": cue_id,
+						"text": display_text,
+						"category": category,
+						"duration": eff_dur,
+					}
+				)
+			)
 			return true
 
 	while _entries.size() >= MAX_VISIBLE_CAPTIONS:
@@ -253,12 +266,17 @@ func push_caption(cue_id: String, text: String, category: String = "voice", worl
 	_style_entry(entry)
 	_entries.append(entry)
 	set_process(true)
-	caption_displayed.emit({
-		"cue_id": cue_id,
-		"text": display_text,
-		"category": category,
-		"duration": eff_dur,
-	})
+	(
+		caption_displayed
+		. emit(
+			{
+				"cue_id": cue_id,
+				"text": display_text,
+				"category": category,
+				"duration": eff_dur,
+			}
+		)
+	)
 	return true
 
 
@@ -271,7 +289,11 @@ func _style_entry(entry: Dictionary) -> void:
 
 	if card != null and is_instance_valid(card):
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = UiThemeFactory.COL_HC_BG if hc else Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92)
+		sb.bg_color = (
+			UiThemeFactory.COL_HC_BG
+			if hc
+			else Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92)
+		)
 		sb.border_color = accent
 		sb.border_width_left = 4
 		sb.border_width_right = 2 if hc else 1
@@ -282,7 +304,9 @@ func _style_entry(entry: Dictionary) -> void:
 
 	if lbl != null and is_instance_valid(lbl):
 		var font_px: int = _get_caption_font_size()
-		UiThemeFactory.style_outlined_label(lbl, font_px, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, 2, 1.0)
+		UiThemeFactory.style_outlined_label(
+			lbl, font_px, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, 2, 1.0
+		)
 
 
 func _remove_entry_at(idx: int) -> void:
@@ -307,12 +331,17 @@ func clear_captions() -> void:
 func get_active_captions() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in _entries:
-		out.append({
-			"cue_id": str(entry.get("cue_id", "")),
-			"category": str(entry.get("category", "")),
-			"text": str(entry.get("text", "")),
-			"remaining": float(entry.get("remaining", 0.0)),
-		})
+		(
+			out
+			. append(
+				{
+					"cue_id": str(entry.get("cue_id", "")),
+					"category": str(entry.get("category", "")),
+					"text": str(entry.get("text", "")),
+					"remaining": float(entry.get("remaining", 0.0)),
+				}
+			)
+		)
 	return out
 
 

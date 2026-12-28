@@ -85,9 +85,7 @@ class TestAnimationPipeline(unittest.TestCase):
 
     def test_import_studio_bundle_rejects_empty_animation_pack(self) -> None:
         # Take a fighter GLB (which has 0 animations) and try to import as animation_pack
-        fighter_glb = (
-            PROJECT_ROOT / "assets" / "studio_3d" / "fighters" / "aledez" / "aledez.glb"
-        ).read_bytes()
+        fighter_glb = (PROJECT_ROOT / "assets" / "studio_3d" / "fighters" / "aledez" / "aledez.glb").read_bytes()
         manifest = {
             "schema_version": 1,
             "source_app": "SIAG-3D-Asset-Forge",

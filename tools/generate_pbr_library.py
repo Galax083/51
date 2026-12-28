@@ -204,7 +204,9 @@ def _make_asphalt(size: int) -> tuple[Image.Image, Image.Image, Image.Image]:
     grit = _periodic_value_noise(size, 96, seed=202)
     grit = ImageEnhance.Contrast(grit).enhance(1.6)
     height = _tile_blend(macro, grit, 0.42)
-    cracks = _draw_seamless_lines(size, count=3, seed=203, color=180, width=max(1, size // 512), horizontal=False, wavy=True)
+    cracks = _draw_seamless_lines(
+        size, count=3, seed=203, color=180, width=max(1, size // 512), horizontal=False, wavy=True
+    )
     height = ImageChops.subtract(height, cracks.point(lambda v: v // 3))
     albedo = _colorize(height, (26, 28, 32), (82, 84, 88))
     rough = _make_roughness(height, 162, 240, invert=True)

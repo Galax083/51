@@ -100,6 +100,7 @@ var _current_moves_cache: Array[Dictionary] = []
 
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -134,7 +135,10 @@ func _open_dossier_focus() -> void:
 
 func _exit_tree() -> void:
 	_focus_scope.close(false)
-	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+	if (
+		has_node("/root/InputPromptManager")
+		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if has_node("/root/GameState"):
 		if GameState.locale_changed.is_connected(_on_locale_changed):
@@ -154,7 +158,10 @@ func _connect_signals() -> void:
 			GameState.settings_changed.connect(_on_settings_changed)
 		if not GameState.locale_changed.is_connected(_on_locale_changed):
 			GameState.locale_changed.connect(_on_locale_changed)
-	if has_node("/root/InputPromptManager") and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+	if (
+		has_node("/root/InputPromptManager")
+		and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 
 
@@ -194,7 +201,11 @@ func _sync_sub_viewport_state() -> void:
 			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 		else:
 			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	var mon: DiegeticVideoMonitor = _sub_viewport.get_node_or_null("BunkerDreamcoreMonitor") as DiegeticVideoMonitor if _sub_viewport != null else null
+	var mon: DiegeticVideoMonitor = (
+		_sub_viewport.get_node_or_null("BunkerDreamcoreMonitor") as DiegeticVideoMonitor
+		if _sub_viewport != null
+		else null
+	)
 	if mon != null:
 		mon.set_monitor_active(active)
 	if active:
@@ -303,10 +314,13 @@ func select_fighter(fighter_id: String) -> void:
 		_load_fighter_preview(target_id)
 
 		if _preview_badge_lbl != null:
-			_preview_badge_lbl.text = "%s  •  UID %s" % [
-				str(ch_info.get("name", slot_info.get("name", target_id.to_upper()))),
-				str(slot_info.get("uid", tr("COMMON_NA"))),
-			]
+			_preview_badge_lbl.text = (
+				"%s  •  UID %s"
+				% [
+					str(ch_info.get("name", slot_info.get("name", target_id.to_upper()))),
+					str(slot_info.get("uid", tr("COMMON_NA"))),
+				]
+			)
 			UiThemeFactory.set_text_color(_preview_badge_lbl, _current_accent.lightened(0.22))
 		if _preview_status_lbl != null:
 			_preview_status_lbl.visible = false
@@ -340,7 +354,7 @@ func zoom_preview(delta_dist: float) -> void:
 
 
 func get_preview_state() -> Dictionary:
-	var has_rig: bool = (_preview_rig != null and is_instance_valid(_preview_rig))
+	var has_rig: bool = _preview_rig != null and is_instance_valid(_preview_rig)
 	return {
 		"fighter_id": _current_fighter_id,
 		"classified": _current_slot_is_classified,
@@ -369,7 +383,8 @@ func launch_combo_drill(fighter_id: String, target_move_index: int) -> void:
 			"opponent_id": "mokujin",
 			"arena_id": DEFAULT_ARENA_ID,
 			"cage_enabled": false,
-			"combo_drill": {
+			"combo_drill":
+			{
 				"fighter_id": clean_id,
 				"target_move_index": clamped_idx,
 				"return_to": DOSSIER_SCENE_PATH,
@@ -389,11 +404,19 @@ func launch_combo_drill(fighter_id: String, target_move_index: int) -> void:
 			printerr("[TopSecretBunkerFile] Cambio scena combo drill fallito (%d)" % int(direct_err))
 			if has_node("/root/EventBus"):
 				var reason: String = "not_found" if direct_err == ERR_FILE_NOT_FOUND else "load_failed"
-				get_node("/root/EventBus").call("emit_scene_load_failed", ARENA_SCENE_PATH, reason, {
-					"show_progress": true,
-					"source": "TopSecretBunkerFile",
-					"error_code": int(direct_err),
-				})
+				(
+					get_node("/root/EventBus")
+					. call(
+						"emit_scene_load_failed",
+						ARENA_SCENE_PATH,
+						reason,
+						{
+							"show_progress": true,
+							"source": "TopSecretBunkerFile",
+							"error_code": int(direct_err),
+						}
+					)
+				)
 
 
 func close_dossier() -> void:
@@ -486,11 +509,7 @@ func _build_ui() -> void:
 	left_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_panel.add_child(left_vbox)
 
-	_left_hdr_lbl = UiThemeFactory.make_label(
-		tr("DOSSIER_FILES_COUNTER"),
-		"caption",
-		UiThemeFactory.COL_DOSSIER_MANILA
-	)
+	_left_hdr_lbl = UiThemeFactory.make_label(tr("DOSSIER_FILES_COUNTER"), "caption", UiThemeFactory.COL_DOSSIER_MANILA)
 	left_vbox.add_child(_left_hdr_lbl)
 
 	var slot_scroll := ScrollContainer.new()
@@ -560,8 +579,8 @@ func _wire_dossier_focus_neighbors() -> void:
 			active_btns.append(btn)
 
 	var first_tab: Button = _tab_buttons[0] if not _tab_buttons.is_empty() else null
-	var has_tabs: bool = (first_tab != null and is_instance_valid(first_tab))
-	var has_close: bool = (_close_btn != null and is_instance_valid(_close_btn))
+	var has_tabs: bool = first_tab != null and is_instance_valid(first_tab)
+	var has_close: bool = _close_btn != null and is_instance_valid(_close_btn)
 
 	for i: int in range(active_btns.size()):
 		var btn: Button = active_btns[i]
@@ -645,7 +664,9 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	_sub_viewport.handle_input_locally = false
 	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	var preset_id: String = str(GameState.graphics_preset).to_lower() if has_node("/root/GameState") else "medium"
-	_sub_viewport.msaa_3d = Viewport.MSAA_DISABLED if (preset_id == "low" or preset_id == "medium") else Viewport.MSAA_2X
+	_sub_viewport.msaa_3d = (
+		Viewport.MSAA_DISABLED if (preset_id == "low" or preset_id == "medium") else Viewport.MSAA_2X
+	)
 	_viewport_container.add_child(_sub_viewport)
 
 	# World Environment scuro
@@ -1000,7 +1021,12 @@ func _wire_focus_neighbors() -> void:
 		if selected_slot_btn != null:
 			for mv_b: Button in _move_row_buttons:
 				UiFocusManager.set_neighbor(mv_b, SIDE_LEFT, selected_slot_btn)
-		if _launch_drill_btn != null and is_instance_valid(_launch_drill_btn) and _launch_drill_btn.visible and not _launch_drill_btn.disabled:
+		if (
+			_launch_drill_btn != null
+			and is_instance_valid(_launch_drill_btn)
+			and _launch_drill_btn.visible
+			and not _launch_drill_btn.disabled
+		):
 			UiFocusManager.link_vertical([_move_row_buttons[_move_row_buttons.size() - 1]], [_launch_drill_btn])
 			if selected_slot_btn != null:
 				UiFocusManager.set_neighbor(_launch_drill_btn, SIDE_LEFT, selected_slot_btn)
@@ -1018,17 +1044,25 @@ func _build_classified_panel(parent: VBoxContainer) -> void:
 	var vb := UiThemeFactory.make_vbox(8)
 	panel.add_child(vb)
 
-	var stamp := UiThemeFactory.make_dossier_stamp_badge(tr("DOSSIER_CLASSIFIED_TITLE"), UiThemeFactory.COL_DOSSIER_STAMP_RED)
+	var stamp := UiThemeFactory.make_dossier_stamp_badge(
+		tr("DOSSIER_CLASSIFIED_TITLE"), UiThemeFactory.COL_DOSSIER_STAMP_RED
+	)
 	stamp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	vb.add_child(stamp)
 
-	var desc := UiThemeFactory.make_label(
-		tr("DOSSIER_CLASSIFIED_DESC") % [
-			str(slot_info.get("num", "??")),
-			str(slot_info.get("uid", "REDACTED")),
-		],
-		"label",
-		UiThemeFactory.COL_DOSSIER_PAPER
+	var desc := (
+		UiThemeFactory
+		. make_label(
+			(
+				tr("DOSSIER_CLASSIFIED_DESC")
+				% [
+					str(slot_info.get("num", "??")),
+					str(slot_info.get("uid", "REDACTED")),
+				]
+			),
+			"label",
+			UiThemeFactory.COL_DOSSIER_PAPER
+		)
 	)
 	vb.add_child(desc)
 
@@ -1072,14 +1106,16 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 	# Stili di combattimento normalizzati
 	var styles_raw: Variant = ch_info.get("fighting_styles", [])
 	if styles_raw is Array and not (styles_raw as Array).is_empty():
-		var styles_hdr := UiThemeFactory.make_label(tr("DOSSIER_SECTION_STYLES"), "caption", UiThemeFactory.COL_DOSSIER_MANILA)
+		var styles_hdr := UiThemeFactory.make_label(
+			tr("DOSSIER_SECTION_STYLES"), "caption", UiThemeFactory.COL_DOSSIER_MANILA
+		)
 		parent.add_child(styles_hdr)
 
 		var flow := UiThemeFactory.make_hflow(6, 6)
 		flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		parent.add_child(flow)
 
-		for st_v: Variant in (styles_raw as Array):
+		for st_v: Variant in styles_raw as Array:
 			var clean_style: String = _normalize_style_text(str(st_v))
 			flow.add_child(UiThemeFactory.make_dossier_tag(clean_style, _current_accent))
 
@@ -1115,27 +1151,33 @@ func _build_tab_stats(parent: VBoxContainer) -> void:
 	res_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(res_grid)
 
-	res_grid.add_child(_make_kv_tile(
-		tr("DOSSIER_FIELD_COMBAT_RESOURCES"),
-		"%d HP / %d SP / %d JP" % [max_hp, max_sp, max_jp],
-		UiThemeFactory.COL_ACCENT
-	))
-	res_grid.add_child(_make_kv_tile(
-		tr("DOSSIER_FIELD_TRIALS_STATUS"),
-		tr("DOSSIER_TRIALS_COMPLETED_FMT") % [trials_done, MOVES_PER_FIGHTER],
-		UiThemeFactory.COL_CYAN
-	))
-	res_grid.add_child(_make_kv_tile(
-		tr("DOSSIER_FIELD_SIGNATURE_MOVE"),
-		_normalize_style_text(str(ch_info.get("signature_move", tr("COMMON_NA")))),
-		UiThemeFactory.COL_DOSSIER_POST_IT
-	))
+	res_grid.add_child(
+		_make_kv_tile(
+			tr("DOSSIER_FIELD_COMBAT_RESOURCES"),
+			"%d HP / %d SP / %d JP" % [max_hp, max_sp, max_jp],
+			UiThemeFactory.COL_ACCENT
+		)
+	)
+	res_grid.add_child(
+		_make_kv_tile(
+			tr("DOSSIER_FIELD_TRIALS_STATUS"),
+			tr("DOSSIER_TRIALS_COMPLETED_FMT") % [trials_done, MOVES_PER_FIGHTER],
+			UiThemeFactory.COL_CYAN
+		)
+	)
+	res_grid.add_child(
+		_make_kv_tile(
+			tr("DOSSIER_FIELD_SIGNATURE_MOVE"),
+			_normalize_style_text(str(ch_info.get("signature_move", tr("COMMON_NA")))),
+			UiThemeFactory.COL_DOSSIER_POST_IT
+		)
+	)
 
 	var forms_raw: Variant = ch_info.get("alternate_forms", [])
 	var forms_text: String = tr("DOSSIER_NO_ALT_FORMS")
 	if forms_raw is Array and not (forms_raw as Array).is_empty():
 		var f_names: PackedStringArray = PackedStringArray()
-		for fm_v: Variant in (forms_raw as Array):
+		for fm_v: Variant in forms_raw as Array:
 			if fm_v is Dictionary:
 				f_names.append(_normalize_style_text(str((fm_v as Dictionary).get("name", ""))))
 		forms_text = ", ".join(f_names)
@@ -1195,9 +1237,7 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		row_hb.add_child(input_lbl)
 
 		var frame_text: String = "S%d/A%d/R%d" % [startup_f, active_f, recovery_f]
-		var frame_lbl := UiThemeFactory.make_label(
-			frame_text, "caption", UiThemeFactory.COL_DOSSIER_MANILA
-		)
+		var frame_lbl := UiThemeFactory.make_label(frame_text, "caption", UiThemeFactory.COL_DOSSIER_MANILA)
 		frame_lbl.custom_minimum_size = Vector2(96, 0)
 		frame_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		frame_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1211,9 +1251,7 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		elif jp_cost > 0:
 			cost_text = "%dJP" % jp_cost
 		var cost_lbl := UiThemeFactory.make_label(
-			cost_text,
-			"caption",
-			UiThemeFactory.COL_DOSSIER_POST_IT if cost_text != "-" else UiThemeFactory.COL_MUTED
+			cost_text, "caption", UiThemeFactory.COL_DOSSIER_POST_IT if cost_text != "-" else UiThemeFactory.COL_MUTED
 		)
 		cost_lbl.custom_minimum_size = Vector2(64, 0)
 		cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1221,9 +1259,7 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		row_hb.add_child(cost_lbl)
 
 		var badge_lbl := UiThemeFactory.make_label(
-			"✓" if is_done else "·",
-			"label",
-			UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED
+			"✓" if is_done else "·", "label", UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED
 		)
 		badge_lbl.custom_minimum_size = Vector2(24, 0)
 		badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1255,7 +1291,7 @@ func _extract_moves_list(fighter_id: String) -> Array[Dictionary]:
 		var ms: Dictionary = CombatDatabase.get_moveset(fighter_id)
 		var fallback_moves: Variant = ms.get("moves_15", [])
 		if fallback_moves is Array:
-			for mv_v: Variant in (fallback_moves as Array):
+			for mv_v: Variant in fallback_moves as Array:
 				if mv_v is MoveData:
 					out.append((mv_v as MoveData).to_dict())
 				elif mv_v is Dictionary:
@@ -1302,7 +1338,7 @@ func _refresh_slot_highlights() -> void:
 		var btn: Button = _slot_buttons[sid] as Button
 		if btn == null:
 			continue
-		var is_sel: bool = (sid == _current_fighter_id)
+		var is_sel: bool = sid == _current_fighter_id
 		var is_cls: bool = sid.begins_with("CLASSIFIED")
 		var accent: Color = UiThemeFactory.COL_DOSSIER_STAMP_RED if is_cls else _current_accent
 		if is_sel:
@@ -1352,7 +1388,9 @@ func _refresh_move_row_highlights() -> void:
 
 	if _selected_move_lbl != null:
 		if _selected_move_index >= 0 and _selected_move_index < _move_names.size():
-			_selected_move_lbl.text = tr("DOSSIER_SELECTED_MOVE_FMT") % [_selected_move_index + 1, _move_names[_selected_move_index]]
+			_selected_move_lbl.text = (
+				tr("DOSSIER_SELECTED_MOVE_FMT") % [_selected_move_index + 1, _move_names[_selected_move_index]]
+			)
 		else:
 			_selected_move_lbl.text = tr("DOSSIER_NO_MOVE_SELECTED")
 
@@ -1418,6 +1456,7 @@ func _play_sfx(sfx_name: String) -> void:
 
 
 # --- Callbacks ---
+
 
 func _on_slot_pressed(slot_id: String) -> void:
 	_play_sfx("ui_beep")
