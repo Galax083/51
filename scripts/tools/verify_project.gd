@@ -1131,9 +1131,9 @@ func _ready() -> void:
 		add_child(idme_chk)
 		idme_chk.open_dossier("telemetry")
 		InputPromptManager.current_device = "steam_deck"
-		var idme_sd_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == "CHIUDI [Menu]"
+		var idme_sd_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == InputPromptManager.format_tokens(TranslationServer.translate("UI_CLOSE_PAUSE")) and idme_chk._close_btn.text.contains("[Menu]")
 		InputPromptManager.current_device = "kbm"
-		var idme_kbm_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == "CHIUDI [Esc]"
+		var idme_kbm_ok: bool = idme_chk._close_btn != null and idme_chk._close_btn.text == InputPromptManager.format_tokens(TranslationServer.translate("UI_CLOSE_PAUSE")) and idme_chk._close_btn.text.contains("[Esc]")
 		idme_chk.free()
 
 		var hud_chk := GameHud.new()
@@ -4038,8 +4038,8 @@ func _ready() -> void:
 		var p1_dock_lbl: Label = p1_dock_chip.get_child(0) as Label if (p1_dock_chip != null and p1_dock_chip.get_child_count() > 0) else null
 		var p2_dock_lbl: Label = p2_dock_chip.get_child(0) as Label if (p2_dock_chip != null and p2_dock_chip.get_child_count() > 0) else null
 		var dock_2p_ok: bool = (
-			p1_dock_lbl != null and p1_dock_lbl.text.contains("P1 (TASTIERA P1")
-			and p2_dock_lbl != null and p2_dock_lbl.text.contains("P2 (TASTIERA P2")
+			p1_dock_lbl != null and p1_dock_lbl.text.contains("P1 (%s" % tr("INPUT_DEVICE_SHARED_KB_P1"))
+			and p2_dock_lbl != null and p2_dock_lbl.text.contains("P2 (%s" % tr("INPUT_DEVICE_SHARED_KB_P2"))
 		)
 		# Verify PUNTO P2 on K.O. and Time Over + Max Combo P2 in match summary
 		m_2p._pending_ko_p1 = true
@@ -4061,8 +4061,8 @@ func _ready() -> void:
 		var mv_txt_p2: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
 		var p2_movelist_ok: bool = (
 			mv_tab_p1 != null and mv_tab_p2 != null
-			and mv_txt_p1.contains("NASTYSEAN") and mv_txt_p1.contains("TASTIERA P1")
-			and mv_txt_p2.contains("SONNY_SAWJ") and mv_txt_p2.contains("TASTIERA P2")
+			and mv_txt_p1.contains("NASTYSEAN") and mv_txt_p1.contains(tr("INPUT_DEVICE_SHARED_KB_P1"))
+			and mv_txt_p2.contains("SONNY_SAWJ") and mv_txt_p2.contains(tr("INPUT_DEVICE_SHARED_KB_P2"))
 		)
 		# Verify strict key disjointness between P1 and P2 shared_kb clusters under pc_primary as well
 		InputManager.apply_pc_preset(InputManager.PRESET_PC_PRIMARY)
@@ -4992,7 +4992,7 @@ func _ready() -> void:
 	add_child(idme_chk_ov)
 	idme_chk_ov.open_dossier("account")
 	var idme_imp_btn: Button = idme_chk_ov.find_child("ImportBackupBtn", true, false) as Button
-	idme_imp_ui_ok = idme_imp_btn != null and idme_imp_btn.text == "IMPORTA BACKUP JSON"
+	idme_imp_ui_ok = idme_imp_btn != null and idme_imp_btn.text == tr("IDME_BTN_IMPORT_BACKUP")
 	idme_chk_ov.free()
 	_check(imp_roundtrip_ok and idme_imp_ui_ok, "Backup import round-trip: rifiuta tamper, ripristina backup valido + IdMeTerminalOverlay ImportBackupBtn OK")
 
@@ -5072,7 +5072,8 @@ func _ready() -> void:
 		var hint_lbl: Label = ts_remap_inst.find_child("ControlsRemapHintLabel", true, false) as Label
 		var hint_ok: bool = (
 			hint_lbl != null
-			and hint_lbl.text.to_lower().contains("tastiera")
+			and hint_lbl.text == tr("SETTINGS_CONTROLS_REMAP_HINT")
+			and (hint_lbl.text.to_lower().contains("tastiera") or hint_lbl.text.to_lower().contains("keyboard"))
 			and hint_lbl.text.to_lower().contains("controller")
 		)
 		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_pc_attack_light", true, false) as Button
