@@ -56,23 +56,19 @@ var _last_progress_pct: int = 0
 func _ready() -> void:
 	_build_transition_ui()
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", _on_locale_changed):
-			gs.connect("locale_changed", _on_locale_changed)
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
-			gs.connect("settings_changed", cb)
+		if not GameState.locale_changed.is_connected(_on_locale_changed):
+			GameState.locale_changed.connect(_on_locale_changed)
+		if not GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.connect(_on_settings_changed)
 	set_process(false)
 
 
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", _on_locale_changed):
-			gs.disconnect("locale_changed", _on_locale_changed)
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
-			gs.disconnect("settings_changed", cb)
+		if GameState.locale_changed.is_connected(_on_locale_changed):
+			GameState.locale_changed.disconnect(_on_locale_changed)
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
 
 
 func _on_locale_changed(_new_locale: String) -> void:

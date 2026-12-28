@@ -570,10 +570,8 @@ func _ready() -> void:
 		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	refresh_joypad_slots()
 	_load_glyph_sets()
-	if has_node("/root/GameState"):
-		var gs_node := get_node("/root/GameState")
-		if gs_node.has_signal("locale_changed") and not gs_node.is_connected("locale_changed", _on_locale_changed):
-			gs_node.connect("locale_changed", _on_locale_changed)
+	if has_node("/root/GameState") and not GameState.locale_changed.is_connected(_on_locale_changed):
+		GameState.locale_changed.connect(_on_locale_changed)
 
 
 func _on_locale_changed(_new_locale: String) -> void:

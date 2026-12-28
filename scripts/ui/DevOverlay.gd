@@ -33,11 +33,8 @@ func _ready() -> void:
 		return
 	_build_ui()
 	_panel.visible = false
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
-			gs.connect("settings_changed", cb)
+	if has_node("/root/GameState") and not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
 	set_process(false)
 	set_process_unhandled_input(true)
 	if DisplayServer.get_name() != "headless":
@@ -49,11 +46,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
-			gs.disconnect("settings_changed", cb)
+	if has_node("/root/GameState") and GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
 
 
 func _on_settings_changed() -> void:

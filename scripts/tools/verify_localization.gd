@@ -43,7 +43,7 @@ func _initialize() -> void:
 	)
 
 	# 2. Verify unsupported locale falls back to English
-	var gs: Node = root.get_node_or_null("GameState")
+	var gs: Variant = root.get_node_or_null("GameState")
 	if gs != null:
 		_assert(gs.call("normalize_locale", "fr_FR") == "en", "Unsupported locale fr_FR should fall back to en")
 		_assert(gs.call("normalize_locale", "it_IT") == "it", "Italian locale it_IT should normalize to it")
@@ -51,7 +51,7 @@ func _initialize() -> void:
 
 		# 3. Verify live locale switching emits locale_changed and updates rank
 		var emitted: Array[String] = []
-		gs.connect("locale_changed", func(loc: String): emitted.append(loc))
+		gs.locale_changed.connect(func(loc: String): emitted.append(loc))
 		gs.call("set_locale", "en", false)
 		_assert(TranslationServer.get_locale().begins_with("en"), "set_locale('en') did not update TranslationServer")
 		gs.call("set_locale", "it", false)

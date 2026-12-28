@@ -239,21 +239,15 @@ func _ready() -> void:
 			GameState.hub_fighter_changed.connect(_on_hub_fighter_changed)
 		if not GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.connect(_on_profile_switched)
-		if (
-			GameState.has_signal("save_recovery_resolved")
-			and not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
-		):
+		if not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved):
 			GameState.save_recovery_resolved.connect(_on_save_recovery_resolved)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
-		var eb: Node = get_node("/root/EventBus")
-		var cb_disc := Callable(self, "_on_gamepad_disconnected")
-		if eb.has_signal("gamepad_disconnected") and not eb.is_connected("gamepad_disconnected", cb_disc):
-			eb.connect("gamepad_disconnected", cb_disc)
-		var cb_rec := Callable(self, "_on_gamepad_reconnected")
-		if eb.has_signal("gamepad_reconnected") and not eb.is_connected("gamepad_reconnected", cb_rec):
-			eb.connect("gamepad_reconnected", cb_rec)
+		if not EventBus.gamepad_disconnected.is_connected(_on_gamepad_disconnected):
+			EventBus.gamepad_disconnected.connect(_on_gamepad_disconnected)
+		if not EventBus.gamepad_reconnected.is_connected(_on_gamepad_reconnected):
+			EventBus.gamepad_reconnected.connect(_on_gamepad_reconnected)
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
@@ -310,10 +304,7 @@ func _exit_tree() -> void:
 			GameState.hub_fighter_changed.disconnect(_on_hub_fighter_changed)
 		if GameState.profile_switched.is_connected(_on_profile_switched):
 			GameState.profile_switched.disconnect(_on_profile_switched)
-		if (
-			GameState.has_signal("save_recovery_resolved")
-			and GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
-		):
+		if GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved):
 			GameState.save_recovery_resolved.disconnect(_on_save_recovery_resolved)
 	if (
 		has_node("/root/InputPromptManager")
@@ -321,13 +312,10 @@ func _exit_tree() -> void:
 	):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
-		var eb: Node = get_node("/root/EventBus")
-		var cb_disc := Callable(self, "_on_gamepad_disconnected")
-		if eb.has_signal("gamepad_disconnected") and eb.is_connected("gamepad_disconnected", cb_disc):
-			eb.disconnect("gamepad_disconnected", cb_disc)
-		var cb_rec := Callable(self, "_on_gamepad_reconnected")
-		if eb.has_signal("gamepad_reconnected") and eb.is_connected("gamepad_reconnected", cb_rec):
-			eb.disconnect("gamepad_reconnected", cb_rec)
+		if EventBus.gamepad_disconnected.is_connected(_on_gamepad_disconnected):
+			EventBus.gamepad_disconnected.disconnect(_on_gamepad_disconnected)
+		if EventBus.gamepad_reconnected.is_connected(_on_gamepad_reconnected):
+			EventBus.gamepad_reconnected.disconnect(_on_gamepad_reconnected)
 	if _overlay_host != null and is_instance_valid(_overlay_host):
 		_overlay_host.queue_free()
 		_overlay_host = null
