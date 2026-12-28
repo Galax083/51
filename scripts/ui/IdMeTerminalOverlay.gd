@@ -266,7 +266,7 @@ func _rebuild_onboarding_ui() -> void:
 	var sub_lbl := Label.new()
 	sub_lbl.text = tr("IDME_ONBOARDING_SUBTITLE")
 	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub_lbl.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(sub_lbl)
 	sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	root_vbox.add_child(sub_lbl)
 
@@ -275,7 +275,8 @@ func _rebuild_onboarding_ui() -> void:
 	# Tag Investigatore
 	var tag_header := Label.new()
 	tag_header.text = tr("IDME_FIELD_INVESTIGATOR_TAG")
-	tag_header.add_theme_font_size_override("font_size", 12)
+	tag_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(tag_header)
 	tag_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(tag_header)
 
@@ -299,13 +300,15 @@ func _rebuild_onboarding_ui() -> void:
 	tag_row.add_child(random_btn)
 
 	_tag_validation_lbl = Label.new()
-	_tag_validation_lbl.add_theme_font_size_override("font_size", 12)
+	_tag_validation_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_tag_validation_lbl)
 	root_vbox.add_child(_tag_validation_lbl)
 
 	# Badge / Avatar Investigativo
 	var av_header := Label.new()
 	av_header.text = tr("IDME_FIELD_AVATAR_BADGE")
-	av_header.add_theme_font_size_override("font_size", 12)
+	av_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(av_header)
 	av_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(av_header)
 
@@ -316,7 +319,8 @@ func _rebuild_onboarding_ui() -> void:
 	# Fighter Preferito in Hub
 	var f_header := Label.new()
 	f_header.text = tr("IDME_FIELD_HUB_FIGHTER")
-	f_header.add_theme_font_size_override("font_size", 12)
+	f_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(f_header)
 	f_header.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	root_vbox.add_child(f_header)
 
@@ -333,12 +337,14 @@ func _rebuild_onboarding_ui() -> void:
 
 	_slug_preview_lbl = Label.new()
 	_slug_preview_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_slug_preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.style_outlined_label(_slug_preview_lbl, 15, UiThemeFactory.COL_CYAN, 3)
 	preview_panel.add_child(_slug_preview_lbl)
 
 	_onboarding_error_lbl = Label.new()
 	_onboarding_error_lbl.visible = false
-	_onboarding_error_lbl.add_theme_font_size_override("font_size", 13)
+	_onboarding_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_onboarding_error_lbl)
 	_onboarding_error_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	root_vbox.add_child(_onboarding_error_lbl)
 
@@ -492,7 +498,8 @@ func _build_tab_identity(parent: VBoxContainer) -> void:
 
 	var uid_lbl := Label.new()
 	uid_lbl.text = "SLUG UID: %s" % str(GameState.slug_uid)
-	uid_lbl.add_theme_font_size_override("font_size", 14)
+	uid_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(uid_lbl)
 	uid_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	hero_info.add_child(uid_lbl)
 
@@ -569,7 +576,8 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 
 	var b_title := Label.new()
 	b_title.text = tr("IDME_BRACKET_WINS_TITLE") % int(GameState.tournament_wins)
-	b_title.add_theme_font_size_override("font_size", 13)
+	b_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(b_title)
 	b_title.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	b_vbox.add_child(b_title)
 
@@ -636,7 +644,8 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 
 	var sec1 := Label.new()
 	sec1.text = tr("IDME_ACCOUNT_EDIT_TITLE")
-	sec1.add_theme_font_size_override("font_size", 13)
+	sec1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(sec1)
 	sec1.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	edit_vbox.add_child(sec1)
 
@@ -666,7 +675,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_feedback_lbl = Label.new()
 	_account_feedback_lbl.visible = false
 	_account_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_account_feedback_lbl.add_theme_font_size_override("font_size", 12)
+	UiThemeFactory.apply_caption(_account_feedback_lbl)
 	edit_vbox.add_child(_account_feedback_lbl)
 
 	# Profili Locali Multipli
@@ -686,7 +695,8 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	var prof_lbl := Label.new()
 	prof_lbl.text = tr("IDME_ACCOUNT_PROFILES_TITLE")
 	prof_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prof_lbl.add_theme_font_size_override("font_size", 13)
+	prof_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(prof_lbl)
 	prof_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	prof_header.add_child(prof_lbl)
 
@@ -713,7 +723,8 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		var info_lbl := Label.new()
 		info_lbl.text = "%s  %s  •  %s" % [str(p_av.get("glyph", "[ID]")), p_tag, uid]
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_lbl.add_theme_font_size_override("font_size", 13)
+		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_label(info_lbl)
 		info_lbl.add_theme_color_override(
 			"font_color", UiThemeFactory.COL_ACCENT if is_cur else UiThemeFactory.COL_TEXT
 		)
@@ -840,7 +851,8 @@ func _make_stat_tile(title: String, value: String, accent: Color) -> PanelContai
 
 	var t_lbl := Label.new()
 	t_lbl.text = title
-	t_lbl.add_theme_font_size_override("font_size", 11)
+	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(t_lbl)
 	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vbox.add_child(t_lbl)
 
@@ -864,12 +876,14 @@ func _make_progress_tile(title: String, subtitle: String, ratio: float, accent: 
 
 	var t_lbl := Label.new()
 	t_lbl.text = title
-	t_lbl.add_theme_font_size_override("font_size", 11)
+	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(t_lbl)
 	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vbox.add_child(t_lbl)
 
 	var s_lbl := Label.new()
 	s_lbl.text = subtitle
+	s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.style_outlined_label(s_lbl, 15, accent.lightened(0.18), 3)
 	vbox.add_child(s_lbl)
 

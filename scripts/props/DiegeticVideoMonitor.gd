@@ -7,7 +7,12 @@ extends Node3D
 ## Se il file video non esiste o fallisce il caricamento, attiva senza alcun
 ## errore né warning un fallback procedurale Dark Glass con scanline animate.
 
+signal caption_updated(monitor_title: String, caption_text: String, world_pos: Vector3)
+
 const VIEWPORT_SIZE: Vector2i = Vector2i(640, 360)
+const CAPTION_POLL_INTERVAL: float = 0.5
+const CAPTION_REEMIT_COOLDOWN: float = 4.5
+const CAPTION_VIEW_MAX_DIST: float = 20.0
 const SCANLINE_PRIMARY_HEIGHT: float = 42.0
 const SCANLINE_SECONDARY_HEIGHT: float = 14.0
 const SCANLINE_TERTIARY_HEIGHT: float = 3.0
@@ -20,6 +25,8 @@ const FALLBACK_SUBTITLE: String = "SIGNAL STANDBY // NO FEED"
 
 @export var video_path: String = ""
 @export var monitor_title: String = "SIAG // FEED"
+@export var caption_text: String = ""
+@export var caption_enabled: bool = true
 @export var screen_size: Vector2 = Vector2(1.92, 1.08)
 @export var accent_color: Color = Color(0.18, 0.78, 0.92, 1.0)
 
@@ -35,18 +42,37 @@ var _scanline_tertiary: ColorRect = null
 var _signal_fill: ColorRect = null
 var _status_label: Label = null
 var _rec_dot: ColorRect = null
+var _caption_bar: PanelContainer = null
+var _caption_label: Label = null
 
 var _is_using_fallback: bool = false
 var _anim_time: float = 0.0
 var _monitor_active: bool = true
+var _caption_poll_acc: float = 0.0
+var _caption_cooldown_acc: float = 0.0
 
 
 func _ready() -> void:
 	_ensure_structure()
 	_configure_media_feed()
+	_ensure_caption_bar()
 	if not visibility_changed.is_connected(_sync_viewport_update_mode):
 		visibility_changed.connect(_sync_viewport_update_mode)
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_sync_caption_visibility")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
+			gs.connect("settings_changed", cb)
+	_sync_caption_visibility()
 	_sync_viewport_update_mode()
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_sync_caption_visibility")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
+			gs.disconnect("settings_changed", cb)
 
 
 func set_monitor_active(active: bool) -> void:
@@ -56,12 +82,15 @@ func set_monitor_active(active: bool) -> void:
 
 func _sync_viewport_update_mode() -> void:
 	var live: bool = _monitor_active and is_visible_in_tree()
-	set_process(live and _is_using_fallback)
+	var need_caption_poll: bool = live and caption_enabled and not caption_text.strip_edges().is_empty()
+	set_process((live and _is_using_fallback) or need_caption_poll)
 	if _sub_viewport != null and is_instance_valid(_sub_viewport):
 		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
 
 
 func _process(delta: float) -> void:
+	if caption_enabled and not caption_text.strip_edges().is_empty():
+		_tick_caption_overlay(delta)
 	if not _is_using_fallback:
 		return
 	_anim_time += delta
@@ -115,6 +144,103 @@ func _process(delta: float) -> void:
 
 func get_video_path() -> String:
 	return video_path
+
+
+func get_caption_text() -> String:
+	return caption_text
+
+
+func is_caption_enabled() -> bool:
+	return caption_enabled
+
+
+func emit_caption_to_overlay(duration: float = 3.5) -> bool:
+	var clean: String = caption_text.strip_edges()
+	if not caption_enabled or clean.is_empty():
+		return false
+	var formatted: String = "[VIDEO — %s] %s" % [monitor_title, clean]
+	caption_updated.emit(monitor_title, clean, global_position)
+	if has_node("/root/CaptionOverlay"):
+		var co: Node = get_node("/root/CaptionOverlay")
+		var cue_id: String = "video_" + str(name).to_lower()
+		return bool(co.call("push_caption", cue_id, formatted, "video", global_position, duration))
+	return false
+
+
+func _tick_caption_overlay(delta: float) -> void:
+	if _caption_cooldown_acc > 0.0:
+		_caption_cooldown_acc = maxf(0.0, _caption_cooldown_acc - delta)
+	_caption_poll_acc += delta
+	if _caption_poll_acc < CAPTION_POLL_INTERVAL:
+		return
+	_caption_poll_acc = 0.0
+	if _caption_cooldown_acc > 0.0:
+		return
+	if not has_node("/root/GameState") or not bool(get_node("/root/GameState").get("captions_enabled")):
+		return
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	var cam: Camera3D = vp.get_camera_3d()
+	if cam == null or not is_instance_valid(cam):
+		return
+	var to_mon: Vector3 = global_position - cam.global_position
+	var dist: float = to_mon.length()
+	if dist > CAPTION_VIEW_MAX_DIST or dist < 0.01:
+		return
+	var cam_fwd: Vector3 = -cam.global_transform.basis.z
+	if cam_fwd.dot(to_mon / dist) >= 0.45:
+		if emit_caption_to_overlay(3.8):
+			_caption_cooldown_acc = CAPTION_REEMIT_COOLDOWN
+
+
+func _ensure_caption_bar() -> void:
+	if _sub_viewport == null or not is_instance_valid(_sub_viewport):
+		return
+	_caption_bar = _sub_viewport.get_node_or_null("MonitorCaptionBar") as PanelContainer
+	if _caption_bar == null:
+		_caption_bar = PanelContainer.new()
+		_caption_bar.name = "MonitorCaptionBar"
+		_caption_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_caption_bar.position = Vector2(18.0, float(VIEWPORT_SIZE.y) - 62.0)
+		_caption_bar.size = Vector2(float(VIEWPORT_SIZE.x) - 36.0, 48.0)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.02, 0.03, 0.045, 0.92)
+		sb.border_color = accent_color
+		sb.border_width_left = 4
+		sb.border_width_top = 1
+		sb.border_width_right = 1
+		sb.border_width_bottom = 1
+		_caption_bar.add_theme_stylebox_override("panel", sb)
+		var m := MarginContainer.new()
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.add_theme_constant_override("margin_left", 10)
+		m.add_theme_constant_override("margin_right", 10)
+		m.add_theme_constant_override("margin_top", 4)
+		m.add_theme_constant_override("margin_bottom", 4)
+		_caption_bar.add_child(m)
+		_caption_label = Label.new()
+		_caption_label.name = "MonitorCaptionLabel"
+		_caption_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_caption_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_caption_label.add_theme_font_size_override("font_size", 15)
+		_caption_label.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0, 1.0))
+		m.add_child(_caption_label)
+		_sub_viewport.add_child(_caption_bar)
+	if _caption_label != null and is_instance_valid(_caption_label):
+		_caption_label.text = caption_text.strip_edges()
+
+
+func _sync_caption_visibility() -> void:
+	if _caption_bar == null or not is_instance_valid(_caption_bar):
+		return
+	var cc_on: bool = false
+	if has_node("/root/GameState"):
+		cc_on = bool(get_node("/root/GameState").get("captions_enabled"))
+	var clean: String = caption_text.strip_edges()
+	if _caption_label != null and is_instance_valid(_caption_label):
+		_caption_label.text = clean
+	_caption_bar.visible = cc_on and caption_enabled and not clean.is_empty()
 
 
 func is_fallback_active() -> bool:

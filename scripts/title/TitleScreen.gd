@@ -59,6 +59,7 @@ var _active_settings_tab: String = "video"
 var _active_album_tab: String = "dossiers"
 var _active_tournament_tab: String = "roster"
 var _id_badge_btn: Button
+var _music_mute_btn: Button = null
 var _vignette_rect: ColorRect
 var _badge_lbl: Label = null
 var _subtitle_lbl: Label = null
@@ -112,18 +113,38 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	RenderPipeline2026.configure_viewport(get_viewport())
 	SteamManager.set_rich_presence(SteamManager.TOKEN_TERMINAL)
-	AudioManager.play_music("slug_lofi")
-	GameState.settings_changed.connect(_on_settings_changed)
-	GameState.profile_changed.connect(_update_id_badge)
+	if GameState.autoplay_title_music and not GameState.music_muted:
+		AudioManager.play_music("slug_lofi")
+	if not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
+	if not GameState.profile_changed.is_connected(_update_id_badge):
+		GameState.profile_changed.connect(_update_id_badge)
 	if not GameState.locale_changed.is_connected(_on_locale_changed):
 		GameState.locale_changed.connect(_on_locale_changed)
+	if not AudioManager.music_track_changed.is_connected(_on_music_track_changed):
+		AudioManager.music_track_changed.connect(_on_music_track_changed)
+	if not AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
+		AudioManager.music_mute_changed.connect(_on_music_mute_changed)
 
 	_build_ui()
 	_build_loading_overlay()
 	_update_id_badge()
+	_update_music_mute_button()
 	_sync_process_state()
 	if not _overlay_mode and _first_menu_btn != null:
 		UiFocusManager.grab_focus_deferred(_first_menu_btn)
+
+func _exit_tree() -> void:
+	if GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
+	if GameState.profile_changed.is_connected(_update_id_badge):
+		GameState.profile_changed.disconnect(_update_id_badge)
+	if GameState.locale_changed.is_connected(_on_locale_changed):
+		GameState.locale_changed.disconnect(_on_locale_changed)
+	if AudioManager.music_track_changed.is_connected(_on_music_track_changed):
+		AudioManager.music_track_changed.disconnect(_on_music_track_changed)
+	if AudioManager.music_mute_changed.is_connected(_on_music_mute_changed):
+		AudioManager.music_mute_changed.disconnect(_on_music_mute_changed)
 
 func _sync_process_state() -> void:
 	var has_preview := (_preview_rig != null and is_instance_valid(_preview_rig))
@@ -162,11 +183,23 @@ func _poll_async_loading() -> void:
 			if packed != null:
 				get_tree().change_scene_to_packed(packed)
 			else:
-				_open_beta_locked_modal("TITLE_LOAD_ERR_TITLE", "TITLE_LOAD_ERR_INVALID", [done_path])
+				printerr("[TitleScreen] Risorsa arena non valida: ", done_path)
+				_emit_scene_load_failure(done_path, "invalid_scene")
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			var failed_path := _loading_path
 			cancel_async_scene_load()
-			_open_beta_locked_modal("TITLE_LOAD_ERR_TITLE", "TITLE_LOAD_ERR_FAILED", [failed_path])
+			printerr("[TitleScreen] Errore caricamento asincrono arena: ", failed_path)
+			_emit_scene_load_failure(failed_path, "load_failed")
+
+func _emit_scene_load_failure(scene_path: String, reason: String, err_code: int = OK) -> void:
+	var details: Dictionary = {
+		"show_progress": true,
+		"source": "TitleScreen",
+	}
+	if err_code != OK:
+		details["error_code"] = err_code
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").call("emit_scene_load_failed", scene_path, reason, details)
 
 func request_async_scene_load(scene_path: String) -> Error:
 	if _overlay_mode and has_node("/root/HubSceneRouter"):
@@ -272,19 +305,21 @@ func _build_ui() -> void:
 
 	_badge_lbl = Label.new()
 	_badge_lbl.text = tr("TITLE_BADGE")
-	_badge_lbl.add_theme_font_size_override("font_size", 11)
+	_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_badge_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(_badge_lbl)
 
 	var title := Label.new()
 	title.text = "The Slaughter~out!?"
-	title.add_theme_font_size_override("font_size", 46)
+	UiThemeFactory.apply_font_size(title, 46, 1.35)
 	title.add_theme_color_override("font_color", Color.WHITE)
 	left_col.add_child(title)
 
 	_subtitle_lbl = Label.new()
 	_subtitle_lbl.text = tr("TITLE_SUBTITLE")
-	_subtitle_lbl.add_theme_font_size_override("font_size", 16)
+	_subtitle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_subheading(_subtitle_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_subtitle_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	left_col.add_child(_subtitle_lbl)
 
@@ -295,10 +330,10 @@ func _build_ui() -> void:
 
 	var top_right_hud := VBoxContainer.new()
 	top_right_hud.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_right_hud.offset_left = -310
+	top_right_hud.offset_left = -330
 	top_right_hud.offset_right = 0
 	top_right_hud.offset_top = 0
-	top_right_hud.offset_bottom = 96
+	top_right_hud.offset_bottom = 148
 	top_right_hud.add_theme_constant_override("separation", 6)
 	top_right_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.add_child(top_right_hud)
@@ -313,13 +348,27 @@ func _build_ui() -> void:
 
 	var tr_tag_row := HBoxContainer.new()
 	tr_tag_row.alignment = BoxContainer.ALIGNMENT_END
+	tr_tag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(tr_tag_row)
 	tr_tag_row.add_child(UiThemeFactory.make_dossier_tag("CLASSIFIED // ALPHA 0.6"))
 
 	_status_pill_holder = HBoxContainer.new()
 	_status_pill_holder.alignment = BoxContainer.ALIGNMENT_END
+	_status_pill_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_hud.add_child(_status_pill_holder)
 	_status_pill_holder.add_child(UiThemeFactory.make_status_pill(tr("TITLE_STATUS_PILL"), UiThemeFactory.COL_ACCENT))
+
+	var mute_row := HBoxContainer.new()
+	mute_row.alignment = BoxContainer.ALIGNMENT_END
+	mute_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_right_hud.add_child(mute_row)
+	_music_mute_btn = Button.new()
+	_music_mute_btn.name = "BtnTitleMusicMute"
+	_music_mute_btn.focus_mode = Control.FOCUS_ALL
+	_music_mute_btn.custom_minimum_size = Vector2(260, 36)
+	_music_mute_btn.tooltip_text = "Silenzia o riattiva la musica di sottofondo (Scorciatoia: M)"
+	_music_mute_btn.pressed.connect(_toggle_title_music_mute)
+	mute_row.add_child(_music_mute_btn)
 
 	var menu_frame := PanelContainer.new()
 	menu_frame.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
@@ -434,10 +483,11 @@ func _build_ui() -> void:
 
 	_steam_lbl = Label.new()
 	_steam_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_steam_lbl.offset_top = -28
-	_steam_lbl.offset_right = 560
+	_steam_lbl.offset_top = -32
+	_steam_lbl.offset_right = 680
+	_steam_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_steam_lbl.text = tr("TITLE_STEAM_FOOTER") % (tr("TITLE_STEAM_ONLINE") if SteamManager.is_online() else tr("TITLE_STEAM_OFFLINE"))
-	_steam_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_steam_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_steam_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	layout.add_child(_steam_lbl)
 
@@ -484,9 +534,8 @@ func _build_ui() -> void:
 
 	_modal_title = Label.new()
 	_modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_modal_title.clip_text = true
-	_modal_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_modal_title.add_theme_font_size_override("font_size", 22)
+	_modal_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_title(_modal_title)
 	_modal_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	m_header.add_child(_modal_title)
 
@@ -535,7 +584,8 @@ func _build_loading_overlay() -> void:
 	_loading_head_lbl = Label.new()
 	_loading_head_lbl.text = tr("TITLE_LOADING_HEADER")
 	_loading_head_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_loading_head_lbl.add_theme_font_size_override("font_size", 18)
+	_loading_head_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(_loading_head_lbl)
 	_loading_head_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(_loading_head_lbl)
 
@@ -602,6 +652,15 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _awaiting_remap_action.is_empty():
 		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and (ke.physical_keycode == KEY_M or ke.keycode == KEY_M):
+			var focus_owner: Control = get_viewport().gui_get_focus_owner()
+			var typing_text: bool = (focus_owner is LineEdit) or (focus_owner is TextEdit)
+			if not typing_text and (_loading_layer == null or not _loading_layer.visible) and (_modal_layer == null or not _modal_layer.visible):
+				get_viewport().set_input_as_handled()
+				_toggle_title_music_mute()
+				return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		if _loading_layer != null and _loading_layer.visible:
 			get_viewport().set_input_as_handled()
@@ -609,6 +668,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _modal_layer != null and _modal_layer.visible:
 			get_viewport().set_input_as_handled()
 			_close_modal()
+
+func _toggle_title_music_mute() -> void:
+	var now_muted: bool = AudioManager.toggle_music_mute()
+	if not now_muted and AudioManager.get_current_track().is_empty():
+		AudioManager.play_music("slug_lofi")
+	_update_music_mute_button()
+
+func _on_music_track_changed(_track_id: String, _is_playing: bool) -> void:
+	_update_music_mute_button()
+	if _active_modal_kind == "album" and _active_album_tab == "jukebox":
+		_refresh_album_tab("jukebox")
+
+func _on_music_mute_changed(_is_muted: bool) -> void:
+	_update_music_mute_button()
+	if _active_modal_kind == "album" and _active_album_tab == "jukebox":
+		_refresh_album_tab("jukebox")
+
+func _update_music_mute_button() -> void:
+	if _music_mute_btn == null or not is_instance_valid(_music_mute_btn):
+		return
+	var playing: bool = AudioManager.is_music_playing()
+	var muted: bool = AudioManager.is_music_muted()
+	if muted or not playing:
+		_music_mute_btn.text = "🔇  MUSICA: MUTO [M]  •  RIATTIVA" if muted else "🔇  MUSICA: FERMA [M]  •  AVVIA"
+		_music_mute_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_WARN, Color(0.16, 0.12, 0.04, 0.88), 1))
+		_music_mute_btn.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	else:
+		_music_mute_btn.text = "🔊  MUSICA: ON [M]  •  SILENZIA"
+		_music_mute_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.18, 0.12, 0.88), 1))
+		_music_mute_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_music_mute_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 10))
 
 func _update_id_badge() -> void:
 	if _id_badge_btn:
@@ -735,7 +825,11 @@ func _start_tournament_match(mode: String = "match") -> void:
 	}
 	var err := request_async_scene_load(TOURNAMENT_SCENE_PATH)
 	if err != OK:
-		_open_beta_locked_modal("TITLE_MATCH_ERR_TITLE", "TITLE_MATCH_ERR_ASYNC", [err])
+		var delegated_to_router: bool = _overlay_mode and has_node("/root/HubSceneRouter")
+		if not delegated_to_router:
+			var reason: String = "busy" if err == ERR_BUSY else ("not_found" if err == ERR_FILE_NOT_FOUND else "request_failed")
+			printerr("[TitleScreen] Errore avvio match (%d): %s" % [int(err), TOURNAMENT_SCENE_PATH])
+			_emit_scene_load_failure(TOURNAMENT_SCENE_PATH, reason, err)
 
 func _start_training_room() -> void:
 	_start_tournament_match("training")
@@ -1071,28 +1165,41 @@ func _build_settings_audio_tab() -> void:
 	var sliders := [
 		{"key": "master_volume", "label": tr("SETTINGS_AUDIO_MASTER"), "val": GameState.master_volume},
 		{"key": "music_volume", "label": tr("SETTINGS_AUDIO_MUSIC"), "val": GameState.music_volume},
+		{"key": "voice_volume", "label": tr("SETTINGS_AUDIO_VOICE"), "val": GameState.voice_volume},
 		{"key": "sfx_volume", "label": tr("SETTINGS_AUDIO_SFX"), "val": GameState.sfx_volume},
 		{"key": "ambience_volume", "label": tr("SETTINGS_AUDIO_AMBIENCE"), "val": GameState.ambience_volume},
 		{"key": "ui_volume", "label": tr("SETTINGS_AUDIO_UI"), "val": GameState.ui_volume},
 	]
 	for s in sliders:
+		var skey := str(s["key"])
 		var row := _add_settings_row(str(s["label"]))
 		var sl := HSlider.new()
+		sl.name = "AudioSlider_" + skey
 		sl.min_value = 0.0
 		sl.max_value = 1.0
 		sl.step = 0.05
 		sl.value = float(s["val"])
 		sl.custom_minimum_size = Vector2(280, 24)
 		var pct := Label.new()
+		pct.name = "AudioValue_" + skey
 		pct.text = "%d%%" % int(roundf(float(s["val"]) * 100.0))
 		pct.custom_minimum_size = Vector2(60, 0)
-		var skey := str(s["key"])
 		sl.value_changed.connect(func(v: float):
 			pct.text = "%d%%" % int(roundf(v * 100.0))
 			GameState.set_setting(skey, v)
 		)
 		row.add_child(sl)
 		row.add_child(pct)
+
+	var autoplay_chk := CheckButton.new()
+	autoplay_chk.name = "AutoplayTitleMusicCheck"
+	autoplay_chk.text = "Avvia musica automaticamente nella schermata iniziale"
+	autoplay_chk.button_pressed = GameState.autoplay_title_music
+	autoplay_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("autoplay_title_music", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	_tab_content_root().add_child(autoplay_chk)
 
 func _build_settings_controls_tab() -> void:
 	var tab_root: VBoxContainer = _tab_content_root()
@@ -1140,10 +1247,10 @@ func _build_settings_controls_tab() -> void:
 	tab_root.add_child(sep)
 
 	var hint := Label.new()
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.text = tr("SETTINGS_CONTROLS_REMAP_HINT")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-	hint.add_theme_font_size_override("font_size", 12)
+	UiThemeFactory.apply_label(hint)
 	tab_root.add_child(hint)
 
 	for entry in InputManager.REMAPPABLE_ACTIONS:
@@ -1212,6 +1319,64 @@ func _build_settings_accessibility_tab() -> void:
 		AudioManager.play_sfx("ui_beep")
 	)
 	tab_root.add_child(hc_chk)
+
+	var text_scale_row: HBoxContainer = _add_settings_row("Scala Testo Interfaccia (100% - 200%)")
+	var text_scale_sl: HSlider = HSlider.new()
+	text_scale_sl.name = "UiTextScaleSlider"
+	text_scale_sl.min_value = GameState.UI_TEXT_SCALE_MIN
+	text_scale_sl.max_value = GameState.UI_TEXT_SCALE_MAX
+	text_scale_sl.step = GameState.UI_TEXT_SCALE_STEP
+	text_scale_sl.value = GameState.ui_text_scale
+	text_scale_sl.custom_minimum_size = Vector2(280, 28)
+	var text_scale_lbl: Label = Label.new()
+	text_scale_lbl.name = "UiTextScaleValueLabel"
+	text_scale_lbl.text = "%d%%" % int(roundf(GameState.ui_text_scale * 100.0))
+	text_scale_lbl.custom_minimum_size = Vector2(72, 0)
+	text_scale_sl.value_changed.connect(func(v: float) -> void:
+		text_scale_lbl.text = "%d%%" % int(roundf(v * 100.0))
+		GameState.set_setting("ui_text_scale", v)
+	)
+	text_scale_row.add_child(text_scale_sl)
+	text_scale_row.add_child(text_scale_lbl)
+
+	var captions_chk := CheckButton.new()
+	captions_chk.name = "CaptionsEnabledChk"
+	captions_chk.text = "Sottotitoli (Closed Captions — Annunciatore e Monitor Video)"
+	captions_chk.button_pressed = GameState.captions_enabled
+	captions_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("captions_enabled", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	tab_root.add_child(captions_chk)
+
+	var sfx_captions_chk := CheckButton.new()
+	sfx_captions_chk.name = "SfxCaptionsEnabledChk"
+	sfx_captions_chk.text = "Indicatori Sonori SFX e Ambiente (con direzione 3D)"
+	sfx_captions_chk.button_pressed = GameState.sfx_captions_enabled
+	sfx_captions_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("sfx_captions_enabled", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	tab_root.add_child(sfx_captions_chk)
+
+	var cap_scale_row: HBoxContainer = _add_settings_row("Scala Sottotitoli (75% - 200%)")
+	var cap_scale_sl: HSlider = HSlider.new()
+	cap_scale_sl.name = "CaptionScaleSlider"
+	cap_scale_sl.min_value = GameState.CAPTION_SCALE_MIN
+	cap_scale_sl.max_value = GameState.CAPTION_SCALE_MAX
+	cap_scale_sl.step = GameState.CAPTION_SCALE_STEP
+	cap_scale_sl.value = GameState.caption_scale
+	cap_scale_sl.custom_minimum_size = Vector2(280, 28)
+	var cap_scale_lbl: Label = Label.new()
+	cap_scale_lbl.name = "CaptionScaleValueLabel"
+	cap_scale_lbl.text = "%d%%" % int(roundf(GameState.caption_scale * 100.0))
+	cap_scale_lbl.custom_minimum_size = Vector2(72, 0)
+	cap_scale_sl.value_changed.connect(func(v: float) -> void:
+		cap_scale_lbl.text = "%d%%" % int(roundf(v * 100.0))
+		GameState.set_setting("caption_scale", v)
+	)
+	cap_scale_row.add_child(cap_scale_sl)
+	cap_scale_row.add_child(cap_scale_lbl)
 
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1288,22 +1453,53 @@ func _refresh_album_tab(active_tab: String) -> void:
 				jt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				jt.custom_minimum_size = Vector2(0, 150)
 				tab_root.add_child(jt)
+			var cur_track: String = AudioManager.get_current_track()
+			var is_playing: bool = AudioManager.is_music_playing()
+			var is_muted: bool = AudioManager.is_music_muted()
+			var status_card := PanelContainer.new()
+			status_card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT if is_playing else UiThemeFactory.COL_MUTED, UiThemeFactory.COL_GLASS_BG, 1))
+			tab_root.add_child(status_card)
+			var status_lbl := Label.new()
+			status_lbl.name = "JukeboxStatusLabel"
+			status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if is_playing and not cur_track.is_empty():
+				status_lbl.text = "STATO: IN RIPRODUZIONE  •  %s" % AudioManager.get_track_title(cur_track)
+				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+			elif is_muted and not cur_track.is_empty():
+				status_lbl.text = "STATO: FERMO (MUTO)  •  %s" % AudioManager.get_track_title(cur_track)
+				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+			else:
+				status_lbl.text = "STATO: FERMO  •  Nessuna traccia attiva"
+				status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			status_card.add_child(status_lbl)
 			for track in AudioManager.get_track_list():
+				var tr_id := str(track["id"])
+				var is_active: bool = (tr_id == cur_track and is_playing)
 				var row := HBoxContainer.new()
+				row.name = "JukeboxTrackRow_" + tr_id
 				row.add_theme_constant_override("separation", 10)
 				tab_root.add_child(row)
 				var l := Label.new()
+				l.name = "JukeboxTrackLabel_" + tr_id
 				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				l.text = "%s  (%s)" % [track["title"], track["bpm"]]
+				l.text = "%s  (%s)%s" % [track["title"], track["bpm"], "  [IN RIPRODUZIONE]" if is_active else ""]
+				if is_active:
+					l.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 				row.add_child(l)
 				var play_b := Button.new()
-				play_b.text = tr("ALBUM_JUKEBOX_PLAY")
-				var tr_id := str(track["id"])
+				play_b.name = "JukeboxPlayBtn_" + tr_id
+				play_b.text = tr("ALBUM_JUKEBOX_PLAYING") if is_active else tr("ALBUM_JUKEBOX_PLAY")
+				if is_active:
+					play_b.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.30, 0.18, 0.88), 2))
+					play_b.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 				play_b.pressed.connect(func():
+					if AudioManager.is_music_muted():
+						AudioManager.set_music_muted(false)
 					AudioManager.play_music(tr_id)
 				)
 				row.add_child(play_b)
 			var stop_b := Button.new()
+			stop_b.name = "JukeboxStopBtn"
 			stop_b.text = tr("ALBUM_JUKEBOX_STOP")
 			stop_b.pressed.connect(func(): AudioManager.stop_music())
 			tab_root.add_child(stop_b)
@@ -1500,7 +1696,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var tr_hdr := Label.new()
 		tr_hdr.text = tr("TOURNAMENT_TRAINING_HEADER")
-		tr_hdr.add_theme_font_size_override("font_size", 16)
+		tr_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_subheading(tr_hdr)
 		tr_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 		tr_vb.add_child(tr_hdr)
 
@@ -1661,7 +1858,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var grid_hdr := Label.new()
 	grid_hdr.text = tr("TOURNAMENT_GRID_HEADER")
-	grid_hdr.add_theme_font_size_override("font_size", 12)
+	grid_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(grid_hdr)
 	grid_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tab_root.add_child(grid_hdr)
 
@@ -1888,7 +2086,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var head := Label.new()
 	head.text = "%s  —  %s" % [sel["name"], sel["role"]]
-	head.add_theme_font_size_override("font_size", 20)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(head, 20)
 	head.add_theme_color_override("font_color", sel.get("accent_color", UiThemeFactory.COL_ACCENT))
 	info.add_child(head)
 
@@ -1927,7 +2126,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			var slbl := Label.new()
 			slbl.text = "%s %d/5" % [str(stat_def["label"]), int(stat_def["val"])]
 			slbl.custom_minimum_size = Vector2(72, 0)
-			slbl.add_theme_font_size_override("font_size", 12)
+			UiThemeFactory.apply_label(slbl)
 			slbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 			srow.add_child(slbl)
 			var sbar := UiThemeFactory.SegmentedBar.new(5, stat_def["col"], Vector2(140, 12))
@@ -1971,7 +2170,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		var fd: FighterData = sel_mv.get("fighter_data") as FighterData
 		var mv_lbl := Label.new()
 		mv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		mv_lbl.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(mv_lbl)
 		mv_lbl.add_theme_color_override("font_color", Color("#b8e5ff"))
 		if fd != null:
 			var lines: Array[String] = []
@@ -2027,7 +2226,8 @@ func _build_tournament_bracket_tab() -> void:
 
 	var hdr := Label.new()
 	hdr.text = tr("TOURNAMENT_BRACKET_HEADER")
-	hdr.add_theme_font_size_override("font_size", 16)
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_subheading(hdr)
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(hdr)
 
@@ -2110,7 +2310,8 @@ func _build_wardrobe_tab() -> void:
 	var active_badge := Label.new()
 	active_badge.name = "WardrobeAlwaysActiveBadge"
 	active_badge.text = tr("TOURNAMENT_WARDROBE_BADGE")
-	active_badge.add_theme_font_size_override("font_size", 12)
+	active_badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(active_badge)
 	active_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top.add_child(active_badge)
 
@@ -2230,7 +2431,7 @@ func _open_bunker_files_modal() -> void:
 
 		var bio := Label.new()
 		bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		bio.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(bio)
 		bio.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		var moves_cnt: int = fd.moves.size() if fd != null else 15
 		bio.text = tr("BUNKER_FILES_BIO_FMT") % [str(ch_info.get("bio", "")), moves_cnt]

@@ -37,6 +37,10 @@ msgid "ALBUM_JUKEBOX_PLAY"
 msgstr "RIPRODUCI"
 
 #: scripts/title/TitleScreen.gd
+msgid "ALBUM_JUKEBOX_PLAYING"
+msgstr "IN RIPRODUZIONE"
+
+#: scripts/title/TitleScreen.gd
 msgid "ALBUM_JUKEBOX_STOP"
 msgstr "FERMA AUDIO"
 
@@ -2486,6 +2490,10 @@ msgstr "SFX — Effetti Combattimento"
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_AUDIO_UI"
 msgstr "UI — Interfaccia"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_VOICE"
+msgstr "Voice — Annunciatore / Voci"
 
 #: scripts/ui/GameHud.gd
 msgid "SETTINGS_AUTO_CAM_RECOMMENDED"

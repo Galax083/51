@@ -20,10 +20,12 @@ config/icon="res://icon.png"
 [autoload]
 
 EventBus="*res://scripts/core/EventBus.gd"
+RuntimeRecoveryOverlay="*res://scripts/ui/RuntimeRecoveryOverlay.gd"
 TimeScaleManager="*res://scripts/core/TimeScaleManager.gd"
 GameDatabase="*res://scripts/autoload/GameDatabase.gd"
 GameState="*res://scripts/autoload/GameState.gd"
 AudioManager="*res://scripts/autoload/AudioManager.gd"
+CaptionOverlay="*res://scripts/ui/CaptionOverlay.gd"
 SteamManager="*res://scripts/autoload/SteamManager.gd"
 InputManager="*res://scripts/autoload/InputManager.gd"
 InputPromptManager="*res://scripts/ui/InputPromptManager.gd"

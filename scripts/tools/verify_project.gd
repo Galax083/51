@@ -744,10 +744,23 @@ func _ready() -> void:
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
 	var old_hc := GameState.high_contrast_enabled
+	var old_text_scale: float = GameState.ui_text_scale
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
 	GameState.set_setting("high_contrast_enabled", true)
+	GameState.set_setting("ui_text_scale", 1.5)
 	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled and GameState.high_contrast_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, high_contrast_enabled) OK")
+	var scale_ok: bool = (
+		is_equal_approx(GameState.ui_text_scale, 1.5)
+		and UiThemeFactory.scaled_font_size(10) >= 21
+		and UiThemeFactory.scaled_font_size(14, UiThemeFactory.HUD_MAX_TEXT_SCALE) == 21
+	)
+	GameState.set_setting("ui_text_scale", 3.5)
+	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MAX)
+	GameState.set_setting("ui_text_scale", 0.2)
+	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MIN)
+	GameState.set_setting("ui_text_scale", 1.5)
+	_check(scale_ok, "Accessibilità ui_text_scale (clamping 1.0-2.0 e UiThemeFactory.scaled_font_size >= 14px) OK")
 
 	# Salvataggio atomico separato (settings.cfg + user://profiles/<slug_uid>/save_data.json)
 	var old_uid_v14: String = GameState.slug_uid
@@ -796,6 +809,7 @@ func _ready() -> void:
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
 	GameState.high_contrast_enabled = false
+	GameState.ui_text_scale = 1.0
 	GameState.load_data()
 	var roundtrip_ok: bool = (
 		GameState.agent_tag == "TEST-V14"
@@ -803,6 +817,7 @@ func _ready() -> void:
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
 		and GameState.high_contrast_enabled
+		and is_equal_approx(GameState.ui_text_scale, 1.5)
 	)
 	_check(files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok, "Salvataggio atomico separato (settings.cfg + save_data.json + .bak, save_version, zero .tmp, round-trip)")
 
@@ -811,6 +826,7 @@ func _ready() -> void:
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
 	GameState.high_contrast_enabled = old_hc
+	GameState.ui_text_scale = old_text_scale
 	if not temp_uid_v14.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
 		_restore_active_profile_cfg(had_active_cfg_v14, prev_active_cfg_v14)
@@ -865,6 +881,40 @@ func _ready() -> void:
 			and mv16._rounds_to_win == 3
 		)
 		_check(hud_ok, "Dark Glass HUD responsive (MarginContainer, P1/P2 card, ComboDamagePanel) e Best of 5 OK")
+		var t_hud: CanvasLayer = mv16.find_child("TournamentHud", true, false) as CanvasLayer
+		var hud_bbc: BackBufferCopy = null
+		var bbc_idx: int = -1
+		var vig_idx: int = -1
+		var root_idx: int = -1
+		if t_hud != null:
+			for ci in range(t_hud.get_child_count()):
+				var ch: Node = t_hud.get_child(ci)
+				if ch is BackBufferCopy and hud_bbc == null:
+					hud_bbc = ch as BackBufferCopy
+					bbc_idx = ci
+				elif ch is ColorRect and (ch as ColorRect).material is ShaderMaterial:
+					var sm: ShaderMaterial = (ch as ColorRect).material as ShaderMaterial
+					if sm.shader != null and sm.shader.resource_path == "res://shaders/vignette_grade.gdshader":
+						vig_idx = ci
+				elif ch is Control and ch.find_child("HudSafeMargin", true, false) != null:
+					root_idx = ci
+		var vig_shader: Shader = load("res://shaders/vignette_grade.gdshader") as Shader
+		var vig_code: String = vig_shader.code if vig_shader != null else ""
+		var vig_no_screen_copy: bool = (
+			vig_shader != null
+			and not vig_code.contains("hint_screen_texture")
+			and vig_code.contains("vignette_strength")
+			and vig_code.contains("scanline_strength")
+		)
+		var bbc_ok: bool = (
+			t_hud != null
+			and hud_bbc != null
+			and hud_bbc.copy_mode == BackBufferCopy.COPY_MODE_VIEWPORT
+			and vig_idx >= 0
+			and bbc_idx > vig_idx
+			and root_idx > bbc_idx
+		)
+		_check(bbc_ok and vig_no_screen_copy, "TournamentHud usa 1 BackBufferCopy condiviso (COPY_MODE_VIEWPORT) dopo vignette e vignette_grade.gdshader senza hint_screen_texture")
 		mv16._process(1.0)
 		mv16._process(0.8)
 		var pf16: FighterActor = mv16._player_fighter
@@ -1286,6 +1336,8 @@ func _ready() -> void:
 		GameState.dev_overlay.set_overlay_visible(false)
 		dev_ok = dev_vis and not GameState.dev_overlay.is_overlay_visible()
 	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
+	var dev_close_btn: Control = GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control if GameState.dev_overlay != null else null
+	_check(dev_close_btn != null and dev_close_btn.custom_minimum_size.x >= 28.0 and dev_close_btn.custom_minimum_size.y >= 28.0, "DevOverlay close button target size >= 28x28px (WCAG 2.5.8) OK")
 
 	var perf_defaults_ok := RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA == 1 and not GameState.ssil_enabled and not GameState.sdfgi_enabled
 	_check(perf_defaults_ok, "Profilo performance Arena: MAX_SHADOW_LIGHTS_ARENA=1, SSIL/SDFGI off di default")
@@ -2526,6 +2578,165 @@ func _ready() -> void:
 	GameState.apply_graphics_preset(prev_pr_7a4 if prev_pr_7a4 in ["low", "medium", "high", "ultra"] else "medium")
 	_check(med_msaa_off and low_msaa_off, "Alpha 0.7 Step 7A.4: MSAA 3D disabilitato su preset Low e Medium (2 GB VRAM)")
 
+	# ── Runtime Recovery Overlay & Build Capability Gate ──
+	var gate_ok: bool = (
+		not BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, false, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, true, PackedStringArray(), PackedStringArray())
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray(["--live-qa"]))
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(["--dev-tools"]), PackedStringArray())
+	)
+	BuildCapabilities.set_test_override(0)
+	var rel_dev := DevOverlay.new()
+	add_child(rel_dev)
+	var rel_dev_inactive: bool = (
+		not DevOverlay.is_dev_build()
+		and rel_dev.get_child_count() == 0
+		and not rel_dev.is_processing_unhandled_input()
+		and not rel_dev.is_overlay_visible()
+	)
+	remove_child(rel_dev)
+	rel_dev.free()
+
+	var ds_script: Script = load("res://scripts/debug/DebugSuite.gd") as Script
+	var rel_ds: Node = ds_script.new() as Node
+	add_child(rel_ds)
+	var rel_ds_inactive: bool = (
+		not bool(rel_ds.call("is_dev_tools_enabled"))
+		and rel_ds.get_child_count() == 0
+		and not rel_ds.is_processing_unhandled_input()
+	)
+	remove_child(rel_ds)
+	rel_ds.free()
+	BuildCapabilities.clear_test_override()
+	_check(gate_ok and rel_dev_inactive and rel_ds_inactive, "BuildCapabilities gate: release disabilita DebugSuite/DevOverlay, debug/--live-qa/--dev-tools abilitati OK")
+
+	# Recovery Check 1: Corruzione save_data.json + .bak -> quarantena & recovery event (no silent onboarding)
+	var rec_overlay: Node = root.get_node_or_null("RuntimeRecoveryOverlay")
+	var had_active_rec: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var prev_active_rec: String = ""
+	if had_active_rec:
+		var af_rec: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if af_rec != null:
+			prev_active_rec = af_rec.get_as_text()
+			af_rec.close()
+	var prev_uid_rec: String = GameState.slug_uid
+	var prev_reg_rec: bool = GameState.profile_registered
+
+	var cor_res: Dictionary = GameState.create_profile("TEST-CORRUPT", "fbi_shield", "nastysean")
+	var cor_uid: String = str(cor_res.get("slug_uid", ""))
+	var cor_save: String = GameState.get_profile_save_path(cor_uid)
+	var cor_bak: String = cor_save + ".bak"
+	var cf1: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if cf1 != null:
+		cf1.store_string("{BROKEN_PRIMARY")
+		cf1.flush()
+		cf1.close()
+	var cf2: FileAccess = FileAccess.open(cor_bak, FileAccess.WRITE)
+	if cf2 != null:
+		cf2.store_string("{BROKEN_BAK")
+		cf2.flush()
+		cf2.close()
+	GameState.load_data()
+	var q_files: Array[String] = GameState.last_quarantined_files.duplicate()
+	var q_exist: bool = q_files.size() == 2
+	for qf: String in q_files:
+		if not FileAccess.file_exists(qf) or not qf.contains("quarantine_"):
+			q_exist = false
+	var rec_ev_cor: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+	var cor_msg: String = str(rec_ev_cor.get("message", ""))
+	var cor_title: String = str(rec_ev_cor.get("title", ""))
+	var cor_ok: bool = (
+		GameState.save_recovery_pending
+		and not GameState.profile_registered
+		and q_exist
+		and str(rec_ev_cor.get("category", "")) == "save_load"
+		and not cor_msg.is_empty()
+		and not cor_msg.contains("res://")
+		and not cor_msg.contains("user://")
+		and not cor_title.contains("BLOCCATO IN BETA")
+		and rec_overlay != null and not bool(rec_overlay.call("is_recovery_visible"))
+	)
+	GameState.confirm_new_profile_after_corruption()
+	var q_kept_after_reset: bool = not GameState.save_recovery_pending
+	for qf: String in q_files:
+		if not FileAccess.file_exists(qf):
+			q_kept_after_reset = false
+
+	# Also verify retry_save_load() succeeds once a valid save is restored
+	var cf3: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if cf3 != null:
+		cf3.store_string("{BROKEN_AGAIN")
+		cf3.flush()
+		cf3.close()
+	GameState.load_data()
+	var retry_while_broken: bool = GameState.retry_save_load()
+	var valid_restore_f: FileAccess = FileAccess.open(cor_save, FileAccess.WRITE)
+	if valid_restore_f != null:
+		valid_restore_f.store_string(JSON.stringify({"save_version": 3, "slug_uid": cor_uid, "agent_tag": "TEST-CORRUPT", "hub_fighter_id": "nastysean"}))
+		valid_restore_f.flush()
+		valid_restore_f.close()
+	var retry_after_restore: bool = GameState.retry_save_load()
+	var retry_ok: bool = (not retry_while_broken) and retry_after_restore and not GameState.save_recovery_pending and GameState.profile_registered and GameState.agent_tag == "TEST-CORRUPT"
+
+	if not cor_uid.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, cor_uid])
+	_restore_active_profile_cfg(had_active_rec, prev_active_rec)
+	GameState.load_data()
+	if prev_uid_rec.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = prev_reg_rec
+	_check(cor_ok and q_kept_after_reset and retry_ok, "Save corruption quarantine: preserva file danneggiati, pausa onboarding e supporta retry_save_load OK")
+
+	# Recovery Check 2: Scrittura fallita su directory read-only -> evento save_write_failed (profilo & impostazioni)
+	if OS.get_name() != "Windows":
+		var prev_qa_sb: bool = bool(GameState.get("_qa_sandbox"))
+		var ro_dir_abs: String = ProjectSettings.globalize_path(GameState.QA_SANDBOX_PREFIX.rstrip("/"))
+		DirAccess.make_dir_recursive_absolute(ro_dir_abs)
+		GameState.set("_qa_sandbox", true)
+		OS.execute("chmod", PackedStringArray(["555", ro_dir_abs]))
+		var ro_prof_res: Dictionary = GameState.create_profile("TEST-RO-FAIL", "fbi_shield", "nastysean")
+		var rec_ev_prof: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+		var prof_fail_ok: bool = (
+			not bool(ro_prof_res.get("ok", true))
+			and str(rec_ev_prof.get("category", "")) == "save_write"
+			and str((rec_ev_prof.get("details", {}) as Dictionary).get("scope", "")) == "profile"
+			and not str(rec_ev_prof.get("message", "")).contains("res://")
+		)
+		GameState.set_setting("bloom_enabled", GameState.bloom_enabled)
+		var rec_ev_set: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+		var set_fail_ok: bool = (
+			str(rec_ev_set.get("category", "")) == "save_write"
+			and str((rec_ev_set.get("details", {}) as Dictionary).get("scope", "")) == "settings"
+			and not str(rec_ev_set.get("message", "")).contains("res://")
+		)
+		OS.execute("chmod", PackedStringArray(["755", ro_dir_abs]))
+		_remove_dir_recursive(GameState.QA_SANDBOX_PREFIX.rstrip("/"))
+		GameState.set("_qa_sandbox", prev_qa_sb)
+		GameState.load_data()
+		if prev_uid_rec.is_empty():
+			GameState.slug_uid = ""
+			GameState.profile_registered = prev_reg_rec
+		_check(prof_fail_ok and set_fail_ok, "Save write failure: directory read-only emette save_write_failed per profilo e impostazioni OK")
+
+	# Recovery Check 3: Scene load failure (ERR_FILE_NOT_FOUND) -> RuntimeRecoveryOverlay senza BLOCCATO IN BETA o res://
+	var scene_err: Error = HubSceneRouter.go_to_scene_async("res://scenes/nonexistent_recovery_test.tscn", true)
+	var rec_ev_scene: Dictionary = rec_overlay.get("last_recovery_event") as Dictionary if rec_overlay != null else {}
+	var scene_msg: String = str(rec_ev_scene.get("message", ""))
+	var scene_title: String = str(rec_ev_scene.get("title", ""))
+	var scene_rec_ok: bool = (
+		scene_err == ERR_FILE_NOT_FOUND
+		and not HubSceneRouter.is_transitioning()
+		and str(rec_ev_scene.get("category", "")) == "scene_load"
+		and not scene_msg.is_empty()
+		and not scene_msg.contains("res://")
+		and not scene_title.contains("BLOCCATO IN BETA")
+		and rec_overlay != null
+		and rec_overlay.find_child("RecoveryRetryBtn", true, false) != null
+		and rec_overlay.find_child("RecoverySecondaryBtn", true, false) != null
+	)
+	_check(scene_rec_ok, "Scene load failure recovery: HubSceneRouter -> EventBus -> RuntimeRecoveryOverlay (no res://, no BLOCCATO IN BETA) OK")
+
 	# Verifica StepAssistHelper condiviso (costante STEP_HEIGHT + apply su CharacterBody3D airborne e grounded)
 	StepAssistHelper.apply(null)
 	var step_const_ok: bool = is_equal_approx(StepAssistHelper.STEP_HEIGHT, 0.32)
@@ -2761,6 +2972,215 @@ func _ready() -> void:
 	if not prev_custom_2p.is_empty():
 		InputManager.apply_custom_bindings(prev_custom_2p)
 	GameState.pending_match = prev_pending_2p
+
+	# ── VFX Pool combat bursts, debris shadow-off & swap-remove regression check ──
+	var debris_host := Node3D.new()
+	add_child(debris_host)
+	VfxFactory.spawn_debris_chunks(debris_host, Vector3.ZERO, Color("#8a5d32"), 6, 0.0, 2.0, 0.3)
+	var debris_meshes := 0
+	var debris_shadows_off := true
+	for rb_ch in debris_host.get_children():
+		for sub_ch in rb_ch.get_children():
+			if sub_ch is MeshInstance3D:
+				debris_meshes += 1
+				if (sub_ch as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					debris_shadows_off = false
+	debris_host.free()
+	_check(debris_meshes == 6 and debris_shadows_off, "VfxFactory.spawn_debris_chunks: 6/6 MeshInstance3D con SHADOW_CASTING_SETTING_OFF")
+
+	var vfx_t_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var vfx_m := vfx_t_ps.instantiate()
+	add_child(vfx_m)
+	var vfx_pool_chk := vfx_m.find_child("VfxPool", true, false) as VfxPool
+	var vfx_pf := vfx_m.find_child("PlayerFighter", true, false) as FighterActor
+	var vfx_ef := vfx_m.find_child("EnemyFighter", true, false) as FighterActor
+	var pool_nodes_before: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
+	var match_nodes_before: int = vfx_m.get_child_count()
+	var pool_sizes_ok: bool = (
+		vfx_pool_chk != null
+		and int(VfxPool.POOL_SIZES.get("sparks", 0)) >= 16
+		and vfx_pool_chk._rings.size() == VfxPool.RING_COUNT
+		and vfx_pool_chk._flashes.size() == VfxPool.FLASH_COUNT
+		and vfx_pool_chk._muzzle_spheres.size() == VfxPool.MUZZLE_SPHERE_COUNT
+	)
+	for hit_i in range(24):
+		vfx_m._spawn_burst(vfx_ef.global_position + Vector3(0, 1.1, 0), Color("#ff182e"), 14)
+		vfx_m._spawn_ring_vfx(vfx_ef.global_position + Vector3(0, 0.2, 0), Color("#ff8a24"), 2.8)
+		vfx_pool_chk.spawn_muzzle_flash(vfx_m._vfx_list, vfx_pf.global_position + Vector3(0, 1.1, 0), Color("#5ce1ff"))
+		vfx_m._process(0.15)
+	for settle_i in range(8):
+		vfx_m._process(0.15)
+	var pool_nodes_after: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
+	var match_nodes_after: int = vfx_m.get_child_count()
+	var steady_bounded_ok: bool = (
+		pool_sizes_ok
+		and pool_nodes_before > 0
+		and pool_nodes_after == pool_nodes_before
+		and match_nodes_after == match_nodes_before
+		and vfx_m._vfx_list.is_empty()
+	)
+	_check(steady_bounded_ok, "VfxPool steady-state combat bursts: pool=%d->%d match=%d->%d active_vfx=%d" % [
+		pool_nodes_before, pool_nodes_after, match_nodes_before, match_nodes_after, vfx_m._vfx_list.size()
+	])
+	vfx_m.free()
+
+	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic Monitor Captions ──
+	var cap_overlay: Node = root.get_node_or_null("CaptionOverlay")
+	_check(cap_overlay != null and _count_type(cap_overlay, Node3D) == 0, "Autoload CaptionOverlay attivo con zero Node3D")
+
+	var prev_sfx_vol: float = GameState.sfx_volume
+	var prev_voice_vol: float = GameState.voice_volume
+	var prev_music_muted: bool = GameState.music_muted
+	var prev_autoplay_music: bool = GameState.autoplay_title_music
+	var prev_captions_en: bool = GameState.captions_enabled
+	var prev_sfx_cap_en: bool = GameState.sfx_captions_enabled
+	var prev_cap_scale: float = GameState.caption_scale
+
+	# 1) Voice bus decoupled from SFX bus + settings.cfg persistence
+	GameState.set_setting("sfx_volume", 0.25)
+	GameState.set_setting("voice_volume", 0.90)
+	var voice_bus_idx: int = AudioServer.get_bus_index("Voice")
+	var sfx_bus_idx: int = AudioServer.get_bus_index("SFX")
+	var voice_db: float = AudioServer.get_bus_volume_db(voice_bus_idx) if voice_bus_idx >= 0 else -999.0
+	var sfx_db: float = AudioServer.get_bus_volume_db(sfx_bus_idx) if sfx_bus_idx >= 0 else -999.0
+	var voice_decoupled_ok: bool = (
+		voice_bus_idx >= 0 and sfx_bus_idx >= 0
+		and absf(voice_db - linear_to_db(0.90)) < 0.15
+		and absf(sfx_db - linear_to_db(0.25)) < 0.15
+		and voice_db > sfx_db + 5.0
+	)
+	_check(voice_decoupled_ok, "Voice bus disaccoppiato da SFX bus (Voice=%.2f dB, SFX=%.2f dB)" % [voice_db, sfx_db])
+
+	GameState.set_setting("captions_enabled", true)
+	GameState.set_setting("sfx_captions_enabled", true)
+	GameState.set_setting("caption_scale", 1.35)
+	GameState.set_setting("autoplay_title_music", false)
+	var reload_cfg := ConfigFile.new()
+	var cfg_loaded: bool = reload_cfg.load(GameState._p_settings()) == OK
+	var cfg_persist_ok: bool = (
+		cfg_loaded
+		and is_equal_approx(float(reload_cfg.get_value("audio", "voice_volume", -1.0)), 0.90)
+		and bool(reload_cfg.get_value("audio", "autoplay_title_music", true)) == false
+		and bool(reload_cfg.get_value("accessibility", "captions_enabled", false)) == true
+		and bool(reload_cfg.get_value("accessibility", "sfx_captions_enabled", false)) == true
+		and is_equal_approx(float(reload_cfg.get_value("accessibility", "caption_scale", 1.0)), 1.35)
+	)
+	_check(cfg_persist_ok, "Persistenza settings.cfg per voice_volume, autoplay_title_music e opzioni sottotitoli OK")
+
+	# 2) AudioManager caption signals (announcer, 3D SFX, ambient hysteresis) + CaptionOverlay cap (max 3)
+	if cap_overlay != null:
+		cap_overlay.call("clear_captions")
+	AudioManager.reset_caption_cooldowns()
+	var captured_captions: Array[Dictionary] = []
+	var cap_cb := func(cue_id: String, text: String, category: String, world_pos: Variant, duration: float) -> void:
+		captured_captions.append({
+			"cue_id": cue_id,
+			"text": text,
+			"category": category,
+			"world_pos": world_pos,
+			"duration": duration,
+		})
+	AudioManager.caption_emitted.connect(cap_cb)
+	AudioManager.play_announcer("ko")
+	AudioManager.play_announcer("jankie_link")
+	var cap_p3d: AudioStreamPlayer3D = AudioManager.play_sfx_3d(self, "hit", Vector3(4.0, 1.0, 0.0))
+	if cap_p3d != null and is_instance_valid(cap_p3d):
+		cap_p3d.free()
+	AudioManager.set_ambient_layer("strager_wind", 0.15) # below 0.25 -> must not emit
+	AudioManager.set_ambient_layer("strager_wind", 0.45) # crosses 0.25 -> emits once
+	AudioManager.set_ambient_layer("strager_wind", 0.70) # still above -> must not spam
+	AudioManager.set_ambient_layer("strager_wind", 0.0)  # drops to 0.0 -> resets hysteresis
+	AudioManager.set_ambient_layer("strager_wind", 0.35) # crosses 0.25 again -> emits second time
+	AudioManager.stop_all_ambient()
+	AudioManager.caption_emitted.disconnect(cap_cb)
+
+	var got_ko := false
+	var got_jl := false
+	var got_hit_3d := false
+	var wind_count := 0
+	for ce: Dictionary in captured_captions:
+		var cid: String = str(ce.get("cue_id", ""))
+		var cat: String = str(ce.get("category", ""))
+		if cid == "ko" and cat == "voice":
+			got_ko = true
+		elif cid == "jankie_link" and cat == "voice":
+			got_jl = true
+		elif cid == "hit" and cat == "sfx_3d" and (ce.get("world_pos") is Vector3):
+			got_hit_3d = true
+		elif cid == "strager_wind" and cat == "ambient":
+			wind_count += 1
+	var overlay_capped_ok: bool = cap_overlay != null and int(cap_overlay.call("get_visible_entry_count")) <= 3 and int(cap_overlay.call("get_visible_entry_count")) > 0
+	_check(got_ko and got_jl and got_hit_3d and wind_count == 2 and overlay_capped_ok, "AudioManager caption_emitted (voice/sfx_3d/ambient isteresi=%d) e CaptionOverlay cap<=3 OK" % wind_count)
+
+	# 3) TitleScreen direct mute button, Voice slider, caption toggles, and Jukebox active track status
+	GameState.set_setting("autoplay_title_music", true)
+	GameState.set_setting("music_muted", false)
+	var track_signals: Array[Dictionary] = []
+	var tr_cb := func(tid: String, playing: bool) -> void:
+		track_signals.append({"id": tid, "playing": playing})
+	AudioManager.music_track_changed.connect(tr_cb)
+	AudioManager.stop_music()
+	var title_acc_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
+	if title_acc_ps != null:
+		var t_acc := title_acc_ps.instantiate()
+		add_child(t_acc)
+		var mute_btn: Button = t_acc.find_child("BtnTitleMusicMute", true, false) as Button
+		var mute_btn_ok: bool = mute_btn != null and mute_btn.visible and mute_btn.focus_mode == Control.FOCUS_ALL
+		t_acc._toggle_title_music_mute()
+		var muted_ok: bool = AudioManager.is_music_muted() and not AudioManager.is_music_playing()
+		t_acc._open_album_modal("jukebox")
+		var jb_status_muted: Label = t_acc.find_child("JukeboxStatusLabel", true, false) as Label
+		var jb_muted_text_ok: bool = jb_status_muted != null and jb_status_muted.text.contains("FERMO")
+		t_acc._toggle_title_music_mute()
+		var jb_status_play: Label = t_acc.find_child("JukeboxStatusLabel", true, false) as Label
+		var jb_play_text_ok: bool = jb_status_play != null and jb_status_play.text.contains("IN RIPRODUZIONE") and jb_status_play.text.contains("Slug Lo-Fi")
+		t_acc._close_modal()
+		t_acc._open_settings_modal("audio")
+		var voice_sl_ok: bool = t_acc.find_child("AudioSlider_voice_volume", true, false) != null and t_acc.find_child("AutoplayTitleMusicCheck", true, false) != null
+		t_acc._open_settings_modal("accessibility")
+		var cap_ui_ok: bool = (
+			t_acc.find_child("CaptionsEnabledChk", true, false) != null
+			and t_acc.find_child("SfxCaptionsEnabledChk", true, false) != null
+			and t_acc.find_child("CaptionScaleSlider", true, false) != null
+		)
+		t_acc._close_modal()
+		t_acc.free()
+		_check(mute_btn_ok and muted_ok and jb_muted_text_ok and jb_play_text_ok and not track_signals.is_empty(), "TitleScreen BtnTitleMusicMute + Jukebox stato attivo/fermo + music_track_changed OK")
+		_check(voice_sl_ok and cap_ui_ok, "TitleScreen Impostazioni Audio (Voice + Autoplay) e Accessibilità (Captions + SFX + Scale) OK")
+	AudioManager.music_track_changed.disconnect(tr_cb)
+
+	# 4) DiegeticVideoMonitor caption_text metadata in Hub and Arena
+	var hub_mon_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn")
+	var hub_mon_ok: bool = false
+	if hub_mon_ps != null:
+		var hub_inst := hub_mon_ps.instantiate()
+		add_child(hub_inst)
+		var hub_mon: DiegeticVideoMonitor = hub_inst.find_child("HubCctvMonitor", true, false) as DiegeticVideoMonitor
+		if hub_mon != null:
+			hub_mon_ok = hub_mon.is_caption_enabled() and not hub_mon.get_caption_text().strip_edges().is_empty() and hub_mon.emit_caption_to_overlay(2.0)
+		hub_inst.free()
+	var arena_mon_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var arena_mon_ok: bool = false
+	if arena_mon_ps != null:
+		var arena_inst := arena_mon_ps.instantiate()
+		add_child(arena_inst)
+		var arena_mon: DiegeticVideoMonitor = arena_inst.find_child("ShadowSlugArenaMonitor", true, false) as DiegeticVideoMonitor
+		if arena_mon != null:
+			arena_mon_ok = arena_mon.is_caption_enabled() and not arena_mon.get_caption_text().strip_edges().is_empty() and arena_mon.emit_caption_to_overlay(2.0)
+		arena_inst.free()
+	_check(hub_mon_ok and arena_mon_ok, "DiegeticVideoMonitor Hub & Arena espongono caption_text non vuoto e inviano a CaptionOverlay OK")
+
+	# Restore original settings & clear captions so orphan count stays 0
+	if cap_overlay != null:
+		cap_overlay.call("clear_captions")
+	AudioManager.reset_caption_cooldowns()
+	GameState.set_setting("sfx_volume", prev_sfx_vol)
+	GameState.set_setting("voice_volume", prev_voice_vol)
+	GameState.set_setting("music_muted", prev_music_muted)
+	GameState.set_setting("autoplay_title_music", prev_autoplay_music)
+	GameState.set_setting("captions_enabled", prev_captions_en)
+	GameState.set_setting("sfx_captions_enabled", prev_sfx_cap_en)
+	GameState.set_setting("caption_scale", prev_cap_scale)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

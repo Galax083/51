@@ -37,6 +37,10 @@ msgid "ALBUM_JUKEBOX_PLAY"
 msgstr "PLAY"
 
 #: scripts/title/TitleScreen.gd
+msgid "ALBUM_JUKEBOX_PLAYING"
+msgstr "PLAYING"
+
+#: scripts/title/TitleScreen.gd
 msgid "ALBUM_JUKEBOX_STOP"
 msgstr "STOP AUDIO"
 
@@ -2486,6 +2490,10 @@ msgstr "SFX — Combat Effects"
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_AUDIO_UI"
 msgstr "UI — Interface"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_AUDIO_VOICE"
+msgstr "Voice — Announcer / Voices"
 
 #: scripts/ui/GameHud.gd
 msgid "SETTINGS_AUTO_CAM_RECOMMENDED"
