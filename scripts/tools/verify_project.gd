@@ -4580,7 +4580,7 @@ func _ready() -> void:
 			and hint_lbl.text.to_lower().contains("tastiera")
 			and hint_lbl.text.to_lower().contains("controller")
 		)
-		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_attack_light", true, false) as Button
+		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_pc_attack_light", true, false) as Button
 		if rbtn_light != null:
 			rbtn_light.emit_signal("pressed")
 		var awaiting_before_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
@@ -4590,7 +4590,7 @@ func _ready() -> void:
 		ts_remap_inst.call("_input", joy_cancel_ev)
 		var awaiting_after_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
 
-		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_jump", true, false) as Button
+		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_gamepad_jump", true, false) as Button
 		if rbtn_jump != null:
 			rbtn_jump.emit_signal("pressed")
 		var esc_ev := InputEventKey.new()
@@ -4601,7 +4601,7 @@ func _ready() -> void:
 		var awaiting_after_esc: String = str(ts_remap_inst.get("_awaiting_remap_action"))
 		await get_tree().process_frame
 		var focus_after_esc: Control = get_viewport().gui_get_focus_owner()
-		var focus_restored_ok: bool = (focus_after_esc != null and focus_after_esc.name == "RemapBtn_jump")
+		var focus_restored_ok: bool = (focus_after_esc != null and focus_after_esc.name == "RemapBtn_gamepad_jump")
 		ts_remap_ok = (
 			hint_ok
 			and awaiting_before_joy == "attack_light"
@@ -4610,7 +4610,7 @@ func _ready() -> void:
 			and focus_restored_ok
 		)
 		ts_remap_inst.free()
-	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, PC-only hint e ripristino focus RemapBtn OK")
+	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, dual-column hint e ripristino focus RemapBtn OK")
 
 	var bf_focus_ps: PackedScene = load("res://scenes/dossier/TopSecretBunkerFile.tscn") as PackedScene
 	var bf_focus_ok: bool = false
