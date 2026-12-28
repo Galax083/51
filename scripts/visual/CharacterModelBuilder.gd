@@ -2320,19 +2320,24 @@ static func apply_slot_identity_visuals(rig: Node3D, slot: int, is_mirror: bool)
 			else:
 				bm.albedo_color = orig_col
 
-static func _attack_phase(p: float) -> Vector2:
+static func _attack_phase(p: float, startup_ratio: float = 0.28, active_end_ratio: float = 0.62) -> Vector2:
 	var t := clampf(p, 0.0, 1.0)
-	if t < 0.28:
-		var u := t / 0.28
+	var s_ratio := clampf(startup_ratio, 0.05, 0.85)
+	var ae_ratio := clampf(active_end_ratio, s_ratio + 0.05, 0.96)
+	var active_span := ae_ratio - s_ratio
+	var snap_span := clampf(active_span * (0.16 / 0.34), 0.02, active_span * 0.75)
+	var snap_end := s_ratio + snap_span
+	if t < s_ratio:
+		var u := t / s_ratio
 		return Vector2(sin(u * PI * 0.5), 0.0) # wind-up 0..1
-	elif t < 0.44:
-		var u := (t - 0.28) / 0.16
+	elif t < snap_end:
+		var u := (t - s_ratio) / maxf(0.01, snap_span)
 		var e := 1.0 - pow(1.0 - u, 3.0)
 		return Vector2(1.0 - e, e) # fast strike snap
-	elif t < 0.62:
+	elif t < ae_ratio:
 		return Vector2(0.0, 1.0) # impact follow-through
 	else:
-		var u := (t - 0.62) / 0.38
+		var u := (t - ae_ratio) / maxf(0.01, 1.0 - ae_ratio)
 		return Vector2(0.0, 1.0 - u * u) # smooth recovery
 
 static func _blend_vec3(node: Node3D, target: Vector3, w: float) -> void:
@@ -2354,7 +2359,9 @@ static func _animate_studio_rig_extras(
 	time_sec: float,
 	idle_style: String,
 	move_progress: float,
-	delta: float
+	delta: float,
+	startup_ratio: float = 0.28,
+	active_end_ratio: float = 0.62
 ) -> void:
 	var float_r: Node3D = j.get("float_r")
 	if float_r:
@@ -2378,7 +2385,7 @@ static func _animate_studio_rig_extras(
 		else:
 			body.position.y = lerpf(body.position.y, target_y, clampf(delta * 16.0, 0.0, 1.0))
 	var p := clampf(move_progress, 0.0, 1.0)
-	var ph := _attack_phase(p)
+	var ph := _attack_phase(p, startup_ratio, active_end_ratio)
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, ph.x, ph.y, delta)
 	# Drive AnimationTree deterministically when delta <= 0 (immediate pose snapshot) or outside scene tree
 	var tree: AnimationTree = rig.get_meta("anim_tree") as AnimationTree if rig.has_meta("anim_tree") else null
@@ -2404,7 +2411,12 @@ static func animate_rig(
 	stride_phase: float = -1.0,
 	hp_ratio: float = 1.0,
 	guard_ratio: float = 1.0,
-	is_guard_broken: bool = false
+	is_guard_broken: bool = false,
+	startup_ratio: float = 0.28,
+	active_end_ratio: float = 0.62,
+	block_recoil: float = 0.0,
+	hit_intensity: float = 1.0,
+	hit_airborne: bool = false
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
@@ -2412,7 +2424,9 @@ static func animate_rig(
 	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
 	if bool(rig.get_meta("animation_driven_skeleton", false)):
-		_animate_studio_rig_extras(rig, j, state, time_sec, idle_style, move_progress, delta)
+		_animate_studio_rig_extras(
+			rig, j, state, time_sec, idle_style, move_progress, delta, startup_ratio, active_end_ratio
+		)
 		return
 	var body: Node3D = j.get("body")
 	if body == null:
@@ -2456,7 +2470,7 @@ static func animate_rig(
 		float_r.rotation.y = sin(time_sec * 1.4) * 0.22
 
 	var p := clampf(move_progress, 0.0, 1.0)
-	var ph := _attack_phase(p)
+	var ph := _attack_phase(p, startup_ratio, active_end_ratio)
 	var wind := ph.x
 	var hit := ph.y
 
@@ -2586,13 +2600,16 @@ static func animate_rig(
 			t_rl = Vector3(0.25, 0.0, 0.0); t_rs = Vector3(-0.65, 0.0, 0.0)
 			t_cape = Vector3(-0.55, 0.0, 0.0)
 		"block":
-			t_by = (base_y + 0.20) if is_floater else (base_y - 0.08)
-			t_body = Vector3(-0.08, 0.0, 0.0)
-			t_la = Vector3(1.25, -0.28, -0.18); t_ra = Vector3(1.25, 0.28, 0.18)
-			t_lfa = Vector3(1.35, 0.0, 0.0); t_rfa = Vector3(1.35, 0.0, 0.0)
-			t_ll = Vector3(0.22, 0.0, 0.0); t_ls = Vector3(-0.35, 0.0, 0.0)
-			t_rl = Vector3(-0.18, 0.0, 0.0); t_rs = Vector3(-0.35, 0.0, 0.0)
-			t_cape = Vector3(-0.18, 0.0, 0.0)
+			var br := clampf(block_recoil, 0.0, 1.0)
+			t_by = ((base_y + 0.20) if is_floater else (base_y - 0.08)) - br * 0.05
+			t_body = Vector3(-0.08 + br * 0.26, 0.0, 0.0)
+			t_head = Vector3(br * 0.14, 0.0, 0.0)
+			t_la = Vector3(1.25 - br * 0.24, -0.28 - br * 0.14, -0.18 - br * 0.16)
+			t_ra = Vector3(1.25 - br * 0.24, 0.28 + br * 0.14, 0.18 + br * 0.16)
+			t_lfa = Vector3(1.35 + br * 0.22, 0.0, 0.0); t_rfa = Vector3(1.35 + br * 0.22, 0.0, 0.0)
+			t_ll = Vector3(0.22 + br * 0.08, 0.0, 0.0); t_ls = Vector3(-0.35 - br * 0.12, 0.0, 0.0)
+			t_rl = Vector3(-0.18 - br * 0.08, 0.0, 0.0); t_rs = Vector3(-0.35 - br * 0.12, 0.0, 0.0)
+			t_cape = Vector3(-0.18 - br * 0.18, 0.0, 0.0)
 		"jab_l":
 			t_by = base_y - hit * 0.05
 			t_body = Vector3(-0.06 - hit * 0.10, wind * 0.28 - hit * 0.38, 0.0)
@@ -2866,12 +2883,22 @@ static func animate_rig(
 			t_rl = Vector3(-0.20, 0.0, 0.0); t_rs = Vector3(-0.40, 0.0, 0.0)
 			t_cape = Vector3(-0.88, 0.0, 0.0)
 		"hit":
-			t_by = (base_y + 0.16) if is_floater else (base_y - 0.04)
-			t_body = Vector3(0.32, sin(time_sec * 38.0) * 0.12, sin(time_sec * 32.0) * 0.10)
-			t_la = Vector3(0.45, 0.0, -0.28); t_ra = Vector3(0.55, 0.0, 0.28)
-			t_lfa = Vector3(0.65, 0.0, 0.0); t_rfa = Vector3(0.65, 0.0, 0.0)
-			t_head = Vector3(0.24, 0.0, 0.0)
-			t_ls = Vector3(-0.25, 0.0, 0.0); t_rs = Vector3(-0.25, 0.0, 0.0)
+			var hi := clampf(hit_intensity, 0.5, 2.0)
+			var air_bonus := 0.28 if hit_airborne else 0.0
+			var lean_pitch := 0.32 * hi + air_bonus
+			var arm_flare := 0.28 * hi + (0.26 if hit_airborne else 0.0)
+			var air_arm_lift := 0.25 if hit_airborne else 0.0
+			var fa_bend := maxf(0.15, 0.65 - (hi - 1.0) * 0.20 - (0.20 if hit_airborne else 0.0))
+			t_by = (base_y + 0.16) if is_floater else (base_y - 0.04 + (0.08 if hit_airborne else 0.0))
+			t_body = Vector3(lean_pitch, sin(time_sec * 38.0) * 0.12 * hi, sin(time_sec * 32.0) * 0.10 * hi)
+			t_la = Vector3(0.45 + air_arm_lift, 0.0, -arm_flare)
+			t_ra = Vector3(0.55 + air_arm_lift, 0.0, arm_flare)
+			t_lfa = Vector3(fa_bend, 0.0, 0.0); t_rfa = Vector3(fa_bend, 0.0, 0.0)
+			t_head = Vector3(0.24 * hi + (0.14 if hit_airborne else 0.0), 0.0, 0.0)
+			t_ll = Vector3(0.32 if hit_airborne else 0.0, 0.0, 0.0)
+			t_rl = Vector3(-0.22 if hit_airborne else 0.0, 0.0, 0.0)
+			t_ls = Vector3(-0.25 - (0.40 if hit_airborne else 0.0), 0.0, 0.0)
+			t_rs = Vector3(-0.25 - (0.30 if hit_airborne else 0.0), 0.0, 0.0)
 		"stun":
 			t_by = (base_y + 0.14) if is_floater else (base_y - 0.06)
 			t_body = Vector3(0.12, sin(time_sec * 6.0) * 0.14, cos(time_sec * 5.0) * 0.12)
