@@ -451,10 +451,12 @@ func _ready() -> void:
 			p2_scheme = "cpu"
 	_p2_is_local = (p2_scheme != "cpu")
 
+	var is_mirror_match: bool = (p_id.to_lower() == e_id.to_lower())
+
 	_player_fighter = FighterActor.new()
 	_player_fighter.name = "PlayerFighter"
 	add_child(_player_fighter)
-	_player_fighter.setup(p_id, p_form, false, _bounds_radius)
+	_player_fighter.setup(p_id, p_form, false, _bounds_radius, 1, is_mirror_match)
 	if _player_fighter.has_method("configure_arena_geometry"):
 		_player_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_player_fighter.configure_control(1, p1_scheme)
@@ -464,7 +466,7 @@ func _ready() -> void:
 	_enemy_fighter = FighterActor.new()
 	_enemy_fighter.name = "EnemyFighter"
 	add_child(_enemy_fighter)
-	_enemy_fighter.setup(e_id, "", not _p2_is_local, _bounds_radius)
+	_enemy_fighter.setup(e_id, "", not _p2_is_local, _bounds_radius, 2, is_mirror_match)
 	if _enemy_fighter.has_method("configure_arena_geometry"):
 		_enemy_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_enemy_fighter.configure_control(2, p2_scheme)
@@ -1708,7 +1710,14 @@ func swap_training_fighter(is_dummy: bool, new_fighter_id: String) -> void:
 		return
 	_stop_dummy_recording_and_playback(true)
 	var prev_dummy_mode := target.training_dummy_mode
-	target.setup(new_fighter_id, "", is_dummy, _bounds_radius)
+	var next_p1_id: String = _player_fighter.fighter_id if is_dummy else new_fighter_id
+	var next_p2_id: String = new_fighter_id if is_dummy else _enemy_fighter.fighter_id
+	var is_mirror_match: bool = (next_p1_id.to_lower() == next_p2_id.to_lower())
+	var target_slot: int = 2 if is_dummy else 1
+	target.setup(new_fighter_id, "", is_dummy, _bounds_radius, target_slot, is_mirror_match)
+	var other := _player_fighter if is_dummy else _enemy_fighter
+	if other != null and is_instance_valid(other):
+		other.set_match_identity(1 if is_dummy else 2, is_mirror_match)
 	target.training_mode = true
 	target.set_training_resource_refills(_training_regen_hp, _training_regen_sp, _training_regen_jp, _training_regen_sub)
 	if is_dummy:

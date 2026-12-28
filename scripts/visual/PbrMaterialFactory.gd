@@ -6,6 +6,7 @@ extends RefCounted
 
 static var _cache: Dictionary = {}
 static var _pbr_shader: Shader = null
+static var _fresnel_rim_shader: Shader = null
 
 static func _get_textures(preset: String) -> Dictionary:
 	if _cache.has(preset):
@@ -154,17 +155,68 @@ static func load_first_existing_texture(paths: Array[String]) -> Texture2D:
 				return res as Texture2D
 	return null
 
+static func make_fresnel_rim_material(
+	rim_color: Color = Color("#88ccff"),
+	rim_strength: float = 0.50,
+	rim_power: float = 3.0
+) -> ShaderMaterial:
+	if _fresnel_rim_shader == null:
+		_fresnel_rim_shader = load("res://shaders/fresnel_rim_pass.gdshader")
+	var mat := ShaderMaterial.new()
+	mat.shader = _fresnel_rim_shader
+	mat.set_shader_parameter("rim_color", rim_color)
+	mat.set_shader_parameter("rim_strength", rim_strength)
+	mat.set_shader_parameter("rim_power", rim_power)
+	mat.set_meta("is_fresnel_rim", true)
+	return mat
+
+static func apply_fresnel_rim_to_hierarchy(
+	root: Node3D,
+	rim_color: Color = Color("#88ccff"),
+	rim_strength: float = 0.50,
+	out_rim_mats: Array[ShaderMaterial] = []
+) -> void:
+	if root == null or rim_strength <= 0.0:
+		return
+	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
+	for node: Node in meshes:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var surf_count: int = mi.mesh.get_surface_count()
+		for s: int in range(surf_count):
+			var cur_mat: Material = mi.get_active_material(s)
+			if cur_mat == null:
+				continue
+			if cur_mat is ShaderMaterial and cur_mat.shader == _pbr_shader:
+				if not out_rim_mats.has(cur_mat as ShaderMaterial):
+					out_rim_mats.append(cur_mat as ShaderMaterial)
+				continue
+			var mat_copy: Material = cur_mat.duplicate() as Material
+			if mat_copy == null:
+				continue
+			var rim_pass: ShaderMaterial = make_fresnel_rim_material(rim_color, rim_strength, 3.0)
+			if mat_copy.next_pass != null and not bool(mat_copy.next_pass.get_meta("is_fresnel_rim", false)):
+				rim_pass.next_pass = mat_copy.next_pass
+			mat_copy.next_pass = rim_pass
+			mi.set_surface_override_material(s, mat_copy)
+			out_rim_mats.append(rim_pass)
+
 static func apply_studio_glb_pbr_overrides(
 	root: Node3D,
 	albedo_tex: Texture2D = null,
 	normal_tex: Texture2D = null,
 	orm_tex: Texture2D = null,
-	cast_shadow_mode: int = -1
+	cast_shadow_mode: int = -1,
+	rim_color: Color = Color("#88ccff"),
+	rim_strength: float = 0.50,
+	out_rim_mats: Array[ShaderMaterial] = []
 ) -> void:
 	if root == null:
 		return
 	var has_ext_tex: bool = albedo_tex != null or normal_tex != null or orm_tex != null
 	var ext_mat: StandardMaterial3D = null
+	var ext_rim_pass: ShaderMaterial = null
 
 	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
 	for node: Node in meshes:
@@ -181,7 +233,6 @@ static func apply_studio_glb_pbr_overrides(
 				var bm: BaseMaterial3D = cur_mat as BaseMaterial3D
 				if bm.albedo_texture != null and bm.albedo_texture.get_width() >= 2048:
 					has_2k_albedo = true
-					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			if not has_2k_albedo and has_ext_tex:
 				if ext_mat == null:
 					ext_mat = StandardMaterial3D.new()
@@ -200,4 +251,20 @@ static func apply_studio_glb_pbr_overrides(
 						ext_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 						ext_mat.metallic_texture = orm_tex
 						ext_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+					if rim_strength > 0.0:
+						ext_rim_pass = make_fresnel_rim_material(rim_color, rim_strength, 3.0)
+						ext_mat.next_pass = ext_rim_pass
+						out_rim_mats.append(ext_rim_pass)
 				mi.set_surface_override_material(s, ext_mat)
+			elif cur_mat is BaseMaterial3D:
+				var bm_copy: BaseMaterial3D = cur_mat.duplicate() as BaseMaterial3D
+				if bm_copy != null:
+					if has_2k_albedo:
+						bm_copy.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					if rim_strength > 0.0:
+						var rim_pass: ShaderMaterial = make_fresnel_rim_material(rim_color, rim_strength, 3.0)
+						if bm_copy.next_pass != null and not bool(bm_copy.next_pass.get_meta("is_fresnel_rim", false)):
+							rim_pass.next_pass = bm_copy.next_pass
+						bm_copy.next_pass = rim_pass
+						out_rim_mats.append(rim_pass)
+					mi.set_surface_override_material(s, bm_copy)

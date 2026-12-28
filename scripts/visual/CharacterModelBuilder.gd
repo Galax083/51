@@ -1031,7 +1031,14 @@ static func prewarm_character(char_id: String, form_id: String = "") -> void:
 			if not sec_w.is_empty():
 				_load_packed(WEAPON_GLB_DIR + sec_w + ".glb")
 
-static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean_id: String) -> void:
+static func _apply_studio_pbr_2k_textures(
+	rig: Node3D,
+	studio_dir: String,
+	clean_id: String,
+	rim_col: Color = Color("#88ccff"),
+	rim_str: float = 0.50,
+	out_rim_mats: Array[ShaderMaterial] = []
+) -> void:
 	var albedo_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_albedo.png")
 	var normal_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_normal_gl.png")
 	var orm_tex: Texture2D = _load_studio_texture(studio_dir + clean_id + "_orm.png")
@@ -1040,7 +1047,10 @@ static func _apply_studio_pbr_2k_textures(rig: Node3D, studio_dir: String, clean
 		albedo_tex,
 		normal_tex,
 		orm_tex,
-		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		rim_col,
+		rim_str,
+		out_rim_mats
 	)
 
 static func build_character(char_id: String, form_id: String = "") -> Node3D:
@@ -1091,6 +1101,8 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	var prof := GameDatabase.get_fighter_profile(char_id)
 	var rim_col: Color = prof.get("accent_color", Color("#66ff9e"))
+	var dark_palette_fighter: bool = clean_id in ["sansqlv", "sansqlv_awakened", "dazz", "manuelito"]
+	var base_rim_str: float = 0.56 if dark_palette_fighter else 0.48
 
 	var pbr_mats: Array[ShaderMaterial] = []
 	var studio_skel: Skeleton3D = _find_skeleton(rig)
@@ -1099,12 +1111,12 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		studio_proxy_data = _ensure_studio_rig_proxies(rig, studio_skel)
 	if is_studio_3d:
 		_ensure_standard_sockets(rig)
-		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id)
+		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id, rim_col, base_rim_str, pbr_mats)
 		rig.set_meta("studio_3d_source", true)
 		rig.set_meta("studio_3d_path", studio_glb_path)
 	else:
 		rig.set_meta("studio_3d_source", false)
-		_upgrade_materials(rig, rim_col, 0.38, pbr_mats, true)
+		_upgrade_materials(rig, rim_col, base_rim_str, pbr_mats, true)
 	attach_character_weapons(rig, char_id, form_id, pbr_mats)
 	if not is_studio_3d:
 		_ensure_standard_sockets(rig)
@@ -1443,6 +1455,13 @@ static func _apply_legacy_drawcall_opt(root: Node) -> void:
 			or nm.contains("jacket")
 			or nm.contains("hoodie")
 			or nm.contains("pants")
+			or nm.contains("shirt")
+			or nm.contains("jeans")
+			or nm.contains("chest")
+			or nm.contains("cloak")
+			or nm.contains("cape")
+			or nm.contains("robe")
+			or nm.contains("vest")
 		)
 		if not is_core_silhouette:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1451,8 +1470,7 @@ static func _apply_legacy_drawcall_opt(root: Node) -> void:
 			var pid: String = str(GameState.graphics_preset).to_lower()
 			low_med_preset = (pid == "low" or pid == "medium")
 		var is_tiny_detail: bool = (
-			low_med_preset
-			or nm.contains("eye")
+			nm.contains("eye")
 			or nm.contains("brow")
 			or nm.contains("grin")
 			or nm.contains("teeth")
@@ -1470,14 +1488,17 @@ static func _apply_legacy_drawcall_opt(root: Node) -> void:
 			or nm.contains("neck")
 			or nm.contains("rootcluster")
 		)
-		if is_tiny_detail:
+		var strip_for_preset: bool = low_med_preset and not is_core_silhouette
+		if is_tiny_detail or strip_for_preset:
 			if mi.material_override is Material and mi.material_override.next_pass != null:
-				mi.material_override.next_pass = null
+				if not (is_core_silhouette and bool(mi.material_override.next_pass.get_meta("is_fresnel_rim", false))):
+					mi.material_override.next_pass = null
 			elif mi.mesh != null:
 				for s: int in range(mi.mesh.get_surface_count()):
 					var sm: Material = mi.get_active_material(s)
 					if sm != null and sm.next_pass != null:
-						sm.next_pass = null
+						if not (is_core_silhouette and bool(sm.next_pass.get_meta("is_fresnel_rim", false))):
+							sm.next_pass = null
 		elif (
 			nm.begins_with("knee_")
 			or nm.begins_with("fist_")
@@ -1595,6 +1616,9 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 				sm_shirt.roughness = 0.88
 
 	var pbr_mats: Array[ShaderMaterial] = []
+	var sw_prof := GameDatabase.get_fighter_profile("nastysean")
+	var sw_rim_col: Color = sw_prof.get("accent_color", Color("#66ff9e"))
+	PbrMaterialFactory.apply_fresnel_rim_to_hierarchy(model_root, sw_rim_col, 0.48, pbr_mats)
 	attach_character_weapons(rig, "nastysean", form_id, pbr_mats)
 	_ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, "nastysean", form_id, pbr_mats)
@@ -1946,6 +1970,95 @@ static func set_status_visual(rig: Node3D, color: Color, intensity: float) -> vo
 		if sm is ShaderMaterial:
 			sm.set_shader_parameter("status_color", color)
 			sm.set_shader_parameter("status_intensity", clampf(intensity, 0.0, 1.0))
+
+static func apply_slot_identity_visuals(rig: Node3D, slot: int, is_mirror: bool) -> void:
+	if rig == null:
+		return
+	var clean_slot: int = clampi(slot, 1, 2)
+	rig.set_meta("player_slot", clean_slot)
+	rig.set_meta("is_mirror_match", is_mirror)
+
+	const P1_COOL_RIM := Color("#5bb4ff")
+	const P2_WARM_RIM := Color("#ff6b57")
+	const P2_MIRROR_RIM := Color("#ff3b3b")
+
+	if rig.has_meta("pbr_mats"):
+		var mats: Array = rig.get_meta("pbr_mats")
+		for m in mats:
+			if not (m is ShaderMaterial):
+				continue
+			var sm: ShaderMaterial = m as ShaderMaterial
+			if not sm.has_meta("base_rim_color"):
+				var cur_rc: Variant = sm.get_shader_parameter("rim_color")
+				sm.set_meta("base_rim_color", cur_rc if cur_rc is Color else Color("#88ccff"))
+			if not sm.has_meta("base_rim_strength"):
+				var cur_rs: Variant = sm.get_shader_parameter("rim_strength")
+				sm.set_meta("base_rim_strength", float(cur_rs) if (cur_rs is float or cur_rs is int) else 0.48)
+			var base_rc: Color = sm.get_meta("base_rim_color") as Color
+			var base_rs: float = float(sm.get_meta("base_rim_strength"))
+
+			var has_albedo_param: bool = not bool(sm.get_meta("is_fresnel_rim", false))
+			if has_albedo_param and not sm.has_meta("base_albedo_color"):
+				var cur_alb: Variant = sm.get_shader_parameter("albedo_color")
+				if cur_alb is Color:
+					sm.set_meta("base_albedo_color", cur_alb)
+
+			if clean_slot == 1:
+				var cool_blend: float = 0.55 if is_mirror else 0.35
+				sm.set_shader_parameter("rim_color", base_rc.lerp(P1_COOL_RIM, cool_blend))
+				sm.set_shader_parameter("rim_strength", maxf(base_rs, 0.50))
+				if sm.has_meta("base_albedo_color"):
+					sm.set_shader_parameter("albedo_color", sm.get_meta("base_albedo_color"))
+			else:
+				if is_mirror:
+					sm.set_shader_parameter("rim_color", P2_MIRROR_RIM)
+					sm.set_shader_parameter("rim_strength", maxf(base_rs, 0.68))
+					if sm.has_meta("base_albedo_color"):
+						var base_alb: Color = sm.get_meta("base_albedo_color") as Color
+						var swapped := Color(
+							clampf(base_alb.r * 1.18 + 0.14, 0.0, 1.0),
+							clampf(base_alb.g * 0.76, 0.0, 1.0),
+							clampf(base_alb.b * 0.72, 0.0, 1.0),
+							base_alb.a
+						)
+						sm.set_shader_parameter("albedo_color", swapped)
+				else:
+					sm.set_shader_parameter("rim_color", base_rc.lerp(P2_WARM_RIM, 0.28))
+					sm.set_shader_parameter("rim_strength", maxf(base_rs, 0.50))
+					if sm.has_meta("base_albedo_color"):
+						sm.set_shader_parameter("albedo_color", sm.get_meta("base_albedo_color"))
+
+	# Also apply reversible albedo tint to BaseMaterial3D surfaces (studio_3d and streetwear rigs)
+	var meshes: Array[Node] = rig.find_children("*", "MeshInstance3D", true, false)
+	for node: Node in meshes:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s: int in range(mi.mesh.get_surface_count()):
+			var surf_mat: Material = mi.get_active_material(s)
+			if not (surf_mat is BaseMaterial3D):
+				continue
+			var bm: BaseMaterial3D = surf_mat as BaseMaterial3D
+			if not bm.has_meta("base_albedo_color"):
+				bm.set_meta("base_albedo_color", bm.albedo_color)
+			var orig_col: Color = bm.get_meta("base_albedo_color") as Color
+			if clean_slot == 2 and is_mirror:
+				if bm.albedo_texture != null:
+					bm.albedo_color = Color(
+						clampf(orig_col.r * 1.05, 0.0, 1.0),
+						clampf(orig_col.g * 0.74, 0.0, 1.0),
+						clampf(orig_col.b * 0.68, 0.0, 1.0),
+						orig_col.a
+					)
+				else:
+					bm.albedo_color = Color(
+						clampf(orig_col.r * 1.18 + 0.14, 0.0, 1.0),
+						clampf(orig_col.g * 0.76, 0.0, 1.0),
+						clampf(orig_col.b * 0.72, 0.0, 1.0),
+						orig_col.a
+					)
+			else:
+				bm.albedo_color = orig_col
 
 static func _attack_phase(p: float) -> Vector2:
 	var t := clampf(p, 0.0, 1.0)
