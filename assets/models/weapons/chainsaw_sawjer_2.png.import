@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cia7njpkoaku"
-path="res://.godot/imported/chainsaw_sawjer_2.png-8200ceb00cd431e31739f2baaa2183ff.ctex"
+path.s3tc="res://.godot/imported/chainsaw_sawjer_2.png-8200ceb00cd431e31739f2baaa2183ff.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6dd2c5374786d17709610e7ee71feb4c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/chainsaw_sawjer_2.png"
-dest_files=["res://.godot/imported/chainsaw_sawjer_2.png-8200ceb00cd431e31739f2baaa2183ff.ctex"]
+dest_files=["res://.godot/imported/chainsaw_sawjer_2.png-8200ceb00cd431e31739f2baaa2183ff.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

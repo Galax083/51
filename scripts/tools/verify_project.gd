@@ -2324,6 +2324,31 @@ func _ready() -> void:
 		"Alpha 0.7 Step 7A.4: project.godot PBR 2GB VRAM (s3tc_bptc=%s stream=%s budget=%dMB msaa3d=%d)" % [str(s3tc_on), str(stream_on), stream_budget_mb, msaa_default]
 	)
 
+	var tex_audit: Dictionary = {
+		"checked_3d": 0,
+		"checked_ui": 0,
+		"bad_3d": [],
+		"bad_ui": [],
+	}
+	_audit_texture_imports_recursive("res://assets", tex_audit)
+	var bad_3d_list: Array = tex_audit["bad_3d"]
+	var bad_ui_list: Array = tex_audit["bad_ui"]
+	if not bad_3d_list.is_empty():
+		for b_entry: Variant in bad_3d_list.slice(0, 10):
+			printerr("  [7A.4-VRAM] 3D texture non conforme: %s" % str(b_entry))
+	if not bad_ui_list.is_empty():
+		for u_entry: Variant in bad_ui_list.slice(0, 10):
+			printerr("  [7A.4-VRAM] UI texture non conforme: %s" % str(u_entry))
+	_check(
+		int(tex_audit["checked_3d"]) > 0 and bad_3d_list.is_empty() and bad_ui_list.is_empty(),
+		"Alpha 0.7 Step 7A.4: BC7 VRAM compression guard (3d=%d bad_3d=%d ui=%d bad_ui=%d)" % [
+			int(tex_audit["checked_3d"]),
+			bad_3d_list.size(),
+			int(tex_audit["checked_ui"]),
+			bad_ui_list.size(),
+		]
+	)
+
 	var mon_scene: PackedScene = load("res://scenes/props/DiegeticVideoMonitor.tscn") as PackedScene
 	var mon_ok: bool = false
 	if mon_scene != null:
@@ -2479,4 +2504,47 @@ func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void
 				if forbidden.has(name.get_extension().to_lower()):
 					out_found.append(full)
 		name = dir.get_next()
+	dir.list_dir_end()
+
+func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		if not entry.begins_with("."):
+			var full := path.path_join(entry)
+			if dir.current_is_dir():
+				_audit_texture_imports_recursive(full, stats)
+			else:
+				var lower := entry.to_lower()
+				if lower.ends_with(".png.import") or lower.ends_with(".jpg.import") or lower.ends_with(".jpeg.import") or lower.ends_with(".webp.import"):
+					var cfg := ConfigFile.new()
+					var err := cfg.load(full)
+					var is_ui := full.begins_with("res://assets/ui/")
+					if is_ui:
+						stats["checked_ui"] = int(stats["checked_ui"]) + 1
+						if err != OK:
+							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
+						else:
+							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
+							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", true))
+							if ui_mode != 0 or ui_mip:
+								(stats["bad_ui"] as Array).append("%s (mode=%d mip=%s)" % [full, ui_mode, str(ui_mip)])
+					else:
+						stats["checked_3d"] = int(stats["checked_3d"]) + 1
+						if err != OK:
+							(stats["bad_3d"] as Array).append("%s (parse_err=%d)" % [full, err])
+						else:
+							var mode := int(cfg.get_value("params", "compress/mode", -1))
+							var mip := bool(cfg.get_value("params", "mipmaps/generate", false))
+							var norm := int(cfg.get_value("params", "compress/normal_map", 0))
+							var meta_var: Variant = cfg.get_value("remap", "metadata", {})
+							var vram_ok := (meta_var is Dictionary) and bool((meta_var as Dictionary).get("vram_texture", false))
+							var is_normal := ("_normal" in lower) or lower.begins_with("normal_") or lower.begins_with("normal.")
+							var norm_ok := (not is_normal) or norm == 1
+							if mode != 2 or not mip or not vram_ok or not norm_ok:
+								(stats["bad_3d"] as Array).append("%s (mode=%d mip=%s vram=%s norm=%d)" % [full, mode, str(mip), str(vram_ok), norm])
+		entry = dir.get_next()
 	dir.list_dir_end()
