@@ -29,27 +29,31 @@
   - Delega file dati, scene, docs e piccoli tweak a `godot-fast` (`Gemini Helium (Low)`).
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
 
-## Parità CI Locale (`.github/workflows/ci.yml`)
-Prima di aprire una pull request o fare push su `main`, esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify` e `python-tools`):
+## Parità CI & Release Locale (`.github/workflows/ci.yml` e `.github/workflows/release-windows.yml`)
+Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify` e `python-tools`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
 
 1. **Import risorse Godot 4.8 (headless):**
    ```bash
    godot --headless --path . --import --quit
    ```
-2. **Boot progetto headless (deve terminare con exit code `0` e senza `SCRIPT ERROR` / `Parse Error`):**
+2. **Boot progetto headless (deve terminare con exit code `0` e zero righe `SCRIPT ERROR` o `Parse Error` su stdout/stderr):**
    ```bash
+   set -o pipefail
    godot --headless --path . --quit 2>&1 | tee /tmp/godot-boot.log
-   ! grep -E "SCRIPT ERROR|Parse Error" /tmp/godot-boot.log
+   ! grep -aqE "SCRIPT ERROR|Parse Error" /tmp/godot-boot.log
    ```
 3. **Compilazione sintattica di tutti gli script `.gd` con autoload attivi:**
    *(Nota: `godot --script <file> --check-only` in modalità standalone non registra gli `[autoload]` di `project.godot`; la CI compila tutti i `.gd` tramite una scena headless temporanea con `ResourceLoader.load(path, "Script", ResourceLoader.CACHE_MODE_IGNORE)`.)*
    ```bash
    # Eseguito automaticamente dallo step "Compile-check all GDScript files (autoload-aware)" in .github/workflows/ci.yml
    ```
-4. **Suite integrità progetto (`verify_project.tscn`, `0` errori e `0` nodi orfani):**
+4. **Suite integrità progetto (`verify_project.tscn`, `0` errori e `0` nodi orfani — deve terminare con exit code `0` e zero righe `SCRIPT ERROR`, `Parse Error` o `[FAIL]` su stdout/stderr):**
    ```bash
-   godot --headless --path . res://scenes/tools/verify_project.tscn
+   set -o pipefail
+   godot --headless --path . res://scenes/tools/verify_project.tscn 2>&1 | tee /tmp/godot-verify-project.log
+   ! grep -aqE "SCRIPT ERROR|Parse Error|\[FAIL\]" /tmp/godot-verify-project.log
    ```
+   *(Criteri di fallimento identici al gate pre-export di `.github/workflows/release-windows.yml` e a `tools/release_sync.py`: qualsiasi exit code non-zero oppure qualsiasi riga corrispondente a `SCRIPT ERROR`, `Parse Error` o `[FAIL]` blocca l'export e la pubblicazione della release.)*
 5. **Compilazione sintattica di tutti gli script Python in `tools/`:**
    ```bash
    python3 -m py_compile tools/*.py
