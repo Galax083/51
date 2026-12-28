@@ -134,10 +134,17 @@ var _ai: FighterUtilityAI = FighterUtilityAI.new()
 var _ai_decision_timer: float = 0.30
 var _ai_action: String = "approach"
 var _ai_combo_queue: Array[String] = []
+const P1_RING_COLOR := Color("#2f9bff")
+const P2_RING_COLOR := Color("#ff3b4e")
+const GROUND_RING_Y_OFFSET := 0.025
+
 var ai_difficulty: String = "normal"
 var player_slot: int = 1
+var is_mirror_match: bool = false
 var control_scheme: String = "p1_default"
 var input_channel: PlayerInputChannel = null
+var _ground_ring: MeshInstance3D = null
+var _ground_ring_mat: StandardMaterial3D = null
 
 const AI_DIFFICULTY_PROFILES: Dictionary = FighterUtilityAI.DIFFICULTY_PROFILES
 const AI_ARCHETYPE_WEIGHTS: Dictionary = FighterUtilityAI.ARCHETYPE_WEIGHTS
@@ -156,6 +163,17 @@ func configure_control(slot: int, scheme: String) -> void:
 	else:
 		input_channel = PlayerInputChannel.new()
 		input_channel.configure_from_scheme(player_slot, scheme)
+	_update_ground_ring_visual()
+	_apply_slot_and_mirror_visuals()
+
+func set_match_identity(slot: int, mirror_match: bool) -> void:
+	player_slot = clampi(slot, 1, 2)
+	is_mirror_match = mirror_match
+	_update_ground_ring_visual()
+	_apply_slot_and_mirror_visuals()
+
+func get_ground_ring() -> MeshInstance3D:
+	return _ground_ring
 
 func configure_arena_geometry(rect: Vector2, ceiling_zone: Dictionary) -> void:
 	bounds_rect = rect
@@ -225,11 +243,24 @@ func _sync_mirrors() -> void:
 		_last_emitted_state = sim.state
 		combat_state_changed.emit(FighterSimulation.state_to_string(sim.state))
 
-func setup(f_id: String, initial_form_id: String, ai_controlled: bool, arena_bounds: float) -> void:
+func setup(
+	f_id: String,
+	initial_form_id: String,
+	ai_controlled: bool,
+	arena_bounds: float,
+	slot: int = -1,
+	mirror_match: bool = false
+) -> void:
 	fighter_id = f_id
 	is_ai = ai_controlled
 	bounds_radius = arena_bounds
+	if slot >= 1:
+		player_slot = clampi(slot, 1, 2)
+	else:
+		player_slot = 2 if ai_controlled else 1
+	is_mirror_match = mirror_match
 	_apply_collision_layers()
+	_update_ground_ring_visual()
 
 	fighter_data = CombatDatabase.get_fighter_data(fighter_id)
 	sim.configure(fighter_data, extra_modifiers)
@@ -342,6 +373,49 @@ func _ready() -> void:
 	_grab_socket.position = Vector3(0.0, 0.0, -1.05)
 	_rig_mount.add_child(_grab_socket)
 
+	_ensure_ground_ring()
+	_update_ground_ring_visual()
+
+func _ensure_ground_ring() -> void:
+	if _ground_ring != null and is_instance_valid(_ground_ring):
+		return
+	_ground_ring = MeshInstance3D.new()
+	_ground_ring.name = "GroundSlotRing"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.48
+	torus.outer_radius = 0.56
+	torus.rings = 32
+	torus.ring_segments = 12
+	_ground_ring.mesh = torus
+	_ground_ring.scale = Vector3(1.0, 0.12, 1.0)
+	_ground_ring.position = Vector3(0.0, GROUND_RING_Y_OFFSET, 0.0)
+	_ground_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ground_ring_mat = StandardMaterial3D.new()
+	_ground_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ground_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ground_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ground_ring_mat.no_depth_test = false
+	_ground_ring.material_override = _ground_ring_mat
+	add_child(_ground_ring)
+
+func _update_ground_ring_visual() -> void:
+	if _ground_ring == null or not is_instance_valid(_ground_ring):
+		return
+	var base_col: Color = P1_RING_COLOR if player_slot == 1 else P2_RING_COLOR
+	if _ground_ring_mat != null:
+		_ground_ring_mat.albedo_color = Color(base_col.r * 1.2, base_col.g * 1.2, base_col.b * 1.2, 0.84)
+	_ground_ring.set_meta("slot_color", base_col)
+	_ground_ring.set_meta("player_slot", player_slot)
+
+func _sync_ground_ring_height() -> void:
+	if _ground_ring != null and is_instance_valid(_ground_ring):
+		_ground_ring.position.y = GROUND_RING_Y_OFFSET - maxf(0.0, global_position.y)
+
+func _apply_slot_and_mirror_visuals() -> void:
+	if _rig == null or not is_instance_valid(_rig):
+		return
+	CharacterModelBuilder.apply_slot_identity_visuals(_rig, player_slot, is_mirror_match)
+
 func _exit_tree() -> void:
 	if weapon_actor != null and is_instance_valid(weapon_actor):
 		var wa: WeaponActor = weapon_actor
@@ -369,6 +443,8 @@ func _rebuild_rig() -> void:
 	_built_fighter_id = fighter_id
 	_built_form_id = active_form_id
 	_rig_dirty = false
+	_apply_slot_and_mirror_visuals()
+	_update_ground_ring_visual()
 	_weapon_hitbox = CharacterModelBuilder.attach_weapon_hitbox(_rig, is_ai)
 	_ensure_standard_sockets()
 	if saved_weapon != null and is_instance_valid(saved_weapon):
@@ -971,6 +1047,9 @@ func _resolve_move_by_id(mid: String) -> MoveData:
 		md.jp_cost = 100.0
 	return md
 
+func _process(_delta: float) -> void:
+	_sync_ground_ring_height()
+
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	if _hit_flash > 0.0:
@@ -1248,6 +1327,7 @@ func _physics_process(delta: float) -> void:
 	StepAssistHelper.apply(self)
 	move_and_slide()
 	_apply_arena_bounds_and_ceiling()
+	_sync_ground_ring_height()
 
 	var horiz_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var horiz_speed := horiz_vel.length()
