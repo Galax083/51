@@ -62,13 +62,6 @@ const DAMP_LAMBDA_MOVE := 15.942186  # K = 14.0
 const DAMP_LAMBDA_FACING := 17.260924  # K = 15.0
 const GRAB_CHORD_WINDOW_FRAMES: int = 4
 const WEAPON_ACTOR_SCENE_PATH: String = "res://scenes/weapons/WeaponActor.tscn"
-const STANDARD_SOCKET_NAMES: Array[String] = [
-	"Socket_Hand_R",
-	"Socket_Hand_L",
-	"Socket_Back",
-	"Socket_Hip_R",
-	"Socket_Hip_L",
-]
 const P1_RING_COLOR := Color("#2f9bff")
 const P2_RING_COLOR := Color("#ff3b4e")
 const GROUND_RING_Y_OFFSET := 0.025
@@ -556,31 +549,10 @@ func _ensure_standard_sockets() -> void:
 		"Socket_Hip_R": Vector3(0.28, 0.94, 0.08),
 		"Socket_Hip_L": Vector3(-0.28, 0.94, 0.08),
 	}
-	var legacy_map: Dictionary = {
-		"Socket_Hand_R": "RightWeaponSocket",
-		"Socket_Hand_L": "LeftWeaponSocket",
-	}
-	for sock_name: String in STANDARD_SOCKET_NAMES:
-		var found: Node3D = null
-		if _rig != null and is_instance_valid(_rig):
-			var existing: Node = _rig.find_child(sock_name, true, false)
-			if existing is Node3D:
-				found = existing as Node3D
-			elif legacy_map.has(sock_name):
-				var legacy_node: Node = _rig.find_child(str(legacy_map[sock_name]), true, false)
-				if legacy_node is Node3D:
-					var mk: Marker3D = Marker3D.new()
-					mk.name = sock_name
-					mk.transform = Transform3D.IDENTITY
-					(legacy_node as Node3D).add_child(mk)
-					found = mk
-		if found == null:
-			var mk_fb: Marker3D = Marker3D.new()
-			mk_fb.name = sock_name
-			mk_fb.position = fallback_offsets.get(sock_name, Vector3.ZERO) as Vector3
-			_rig_mount.add_child(mk_fb)
-			found = mk_fb
-		_standard_sockets[sock_name] = found
+	_standard_sockets.merge(
+		CharacterModelBuilder.ensure_standard_sockets(_rig, _rig_mount, fallback_offsets),
+		true
+	)
 
 
 func _setup_default_weapon() -> void:
