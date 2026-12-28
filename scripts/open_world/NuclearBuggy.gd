@@ -30,6 +30,7 @@ var _dragging_cam: bool = false
 var _manual_cam_timer: float = 0.0
 var _exhaust_mat: ShaderMaterial
 
+
 func _ready() -> void:
 	name = "NuclearBuggy"
 	collision_layer = CollisionLayers.PLAYER_BODY
@@ -37,6 +38,7 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(52.0)
 	floor_snap_length = 0.45
 	_build_model()
+
 
 func set_driven(driven: bool) -> void:
 	is_driven = driven
@@ -51,8 +53,10 @@ func set_driven(driven: bool) -> void:
 	if driven:
 		GameState.unlock_trophy("wasteland_driver")
 
+
 func get_speed_kmh() -> int:
 	return int(absf(_speed) * 3.6)
+
 
 func _build_model() -> void:
 	var col := CollisionShape3D.new()
@@ -70,8 +74,12 @@ func _build_model() -> void:
 	body_mesh.name = "SculptedBuggyBody"
 	_chassis.add_child(body_mesh)
 
-	var tire_mat := PbrMaterialFactory.make_material(Color("#121518"), "stone", 0.86, 0.05, Vector2(2.0, 2.0), Color("#66ff9e"), 0.12)
-	_exhaust_mat = PbrMaterialFactory.make_material(Color("#39ff6d"), "metal", 0.12, 0.2, Vector2(1.0, 1.0), Color("#39ff6d"), 0.6, Color("#39ff6d"), 2.0)
+	var tire_mat := PbrMaterialFactory.make_material(
+		Color("#121518"), "stone", 0.86, 0.05, Vector2(2.0, 2.0), Color("#66ff9e"), 0.12
+	)
+	_exhaust_mat = PbrMaterialFactory.make_material(
+		Color("#39ff6d"), "metal", 0.12, 0.2, Vector2(1.0, 1.0), Color("#39ff6d"), 0.6, Color("#39ff6d"), 2.0
+	)
 
 	for ex in [-0.56, 0.56]:
 		var th := MeshInstance3D.new()
@@ -85,7 +93,9 @@ func _build_model() -> void:
 		th.rotation_degrees = Vector3(90, 0, 0)
 		_chassis.add_child(th)
 
-	var rim_mat := PbrMaterialFactory.make_material(Color("#8c969e"), "metal", 0.22, 0.92, Vector2(1.0, 1.0), Color("#ff8a2e"), 0.2)
+	var rim_mat := PbrMaterialFactory.make_material(
+		Color("#8c969e"), "metal", 0.22, 0.92, Vector2(1.0, 1.0), Color("#ff8a2e"), 0.2
+	)
 	var wheel_mesh := CylinderMesh.new()
 	wheel_mesh.top_radius = 0.52
 	wheel_mesh.bottom_radius = 0.52
@@ -135,6 +145,7 @@ func _build_model() -> void:
 	_camera.far = 360.0
 	add_child(_camera)
 
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_driven or movement_locked:
 		_dragging_cam = false
@@ -150,6 +161,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cam_yaw_offset -= mm.relative.x * 0.0052
 		_cam_pitch_offset = clampf(_cam_pitch_offset - mm.relative.y * 0.0040, -0.35, 0.45)
 		_manual_cam_timer = 1.8
+
 
 func _physics_process(delta: float) -> void:
 	if movement_locked:
@@ -267,4 +279,8 @@ func _physics_process(delta: float) -> void:
 		var look_t := global_position + fwd * 3.5 + Vector3(0, 1.35, 0)
 		if _camera.global_position.distance_to(look_t) > 0.2:
 			_camera.look_at(look_t, Vector3.UP)
-		_camera.fov = lerpf(_camera.fov, BASE_FOV + (12.0 if boosting else clampf(absf(_speed) * 0.25, 0.0, 8.0)), 1.0 - exp(-5.5 * delta))
+		_camera.fov = lerpf(
+			_camera.fov,
+			BASE_FOV + (12.0 if boosting else clampf(absf(_speed) * 0.25, 0.0, 8.0)),
+			1.0 - exp(-5.5 * delta)
+		)

@@ -52,6 +52,7 @@ var _bone_spikes_node: Node3D = null
 var _bone_spikes_timer: float = 0.0
 var _stride_phase: float = 0.0
 
+
 func _ready() -> void:
 	name = "Player"
 	collision_layer = CollisionLayers.PLAYER_BODY
@@ -65,6 +66,7 @@ func _ready() -> void:
 	safe_margin = 0.002
 	_setup_collision_and_camera()
 	switch_character("nastysean", true)
+
 
 func _setup_collision_and_camera() -> void:
 	var col := CollisionShape3D.new()
@@ -105,6 +107,7 @@ func _setup_collision_and_camera() -> void:
 	_cam_spring.add_child(_camera)
 	_update_camera_transform(1.0)
 
+
 func _update_camera_transform(delta: float) -> void:
 	if _camera == null or _cam_pivot == null or _cam_spring == null:
 		return
@@ -118,6 +121,7 @@ func _update_camera_transform(delta: float) -> void:
 	var speed_xz := Vector2(velocity.x, velocity.z).length()
 	var target_fov := BASE_FOV + clampf(speed_xz - 4.0, 0.0, 10.0) * 0.85
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-5.5 * delta))
+
 
 func switch_character(char_id: String, silent: bool = false) -> void:
 	if not GameDatabase.PLAYABLE_PROLOGUE_IDS.has(char_id):
@@ -141,13 +145,16 @@ func switch_character(char_id: String, silent: bool = false) -> void:
 		AudioManager.play_sfx("switch")
 	character_switched.emit(char_id)
 
+
 func cycle_character() -> void:
 	var ids := GameDatabase.PLAYABLE_PROLOGUE_IDS
 	var idx := ids.find(active_char_id)
 	switch_character(ids[(idx + 1) % ids.size()])
 
+
 func get_forward_dir() -> Vector3:
 	return (-_rig_container.global_transform.basis.z).normalized()
+
 
 func _compute_muzzle_origin(forward: Vector3) -> Vector3:
 	var chest := global_position + Vector3(0.0, 1.32, 0.0) + forward * 0.88
@@ -159,6 +166,7 @@ func _compute_muzzle_origin(forward: Vector3) -> Vector3:
 		return chest
 	return global_position + Vector3(0.0, 1.05, 0.0) + forward * 0.55
 
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cam_orbit_hold"):
 		_orbit_hold_cam = true
@@ -166,7 +174,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_orbit_hold_cam = false
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_MIDDLE:
 		_orbit_hold_cam = (event as InputEventMouseButton).pressed
-	elif event is InputEventMouseMotion and (_orbit_hold_cam or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)) and not movement_locked:
+	elif (
+		event is InputEventMouseMotion
+		and (_orbit_hold_cam or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE))
+		and not movement_locked
+	):
 		var mm := event as InputEventMouseMotion
 		_cam_yaw -= mm.relative.x * 0.0052
 		_cam_pitch = clampf(_cam_pitch - mm.relative.y * 0.0040, -0.78, 0.12)
@@ -198,6 +210,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attack_heavy"):
 		_trigger_attack(true)
 
+
 func _trigger_dash() -> void:
 	_dash_cd = 0.65
 	_dash_window = 0.45
@@ -208,6 +221,7 @@ func _trigger_dash() -> void:
 	_attack_dur = 0.22
 	_attack_timer = 0.22
 	AudioManager.play_sfx("jump")
+
 
 func _smash_nearby_props(origin: Vector3, forward: Vector3, is_heavy: bool) -> void:
 	var reach := 3.8 if is_heavy else 3.0
@@ -225,6 +239,7 @@ func _smash_nearby_props(origin: Vector3, forward: Vector3, is_heavy: bool) -> v
 			else:
 				rb.apply_central_impulse(imp_dir * power)
 
+
 func _select_combo_move(is_heavy: bool) -> Dictionary:
 	var light_id := CombatDatabase.get_branch_combo_id(active_char_id, "light_chain")
 	var heavy_id := CombatDatabase.get_branch_combo_id(active_char_id, "heavy")
@@ -239,9 +254,14 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 				_dash_window = 0.0
 				_light_step = 0
 				return {
-					"name": str(ci["name"]), "anim": str(ci["anim_seq"][0]),
-					"dmg": float(ci["dmg"]), "reach": 3.8, "dur": 0.36, "dash": 11.0,
-					"kind": "dash_light", "vfx_kind": str(ci.get("vfx_kind", "melee")),
+					"name": str(ci["name"]),
+					"anim": str(ci["anim_seq"][0]),
+					"dmg": float(ci["dmg"]),
+					"reach": 3.8,
+					"dur": 0.36,
+					"dash": 11.0,
+					"kind": "dash_light",
+					"vfx_kind": str(ci.get("vfx_kind", "melee")),
 					"effect": str(ci.get("effect", "")),
 					"proj_count": 3 if active_char_id == "aledez" else (2 if active_char_id == "manuelito" else 0),
 				}
@@ -288,9 +308,14 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 			var fci := CombatDatabase.get_combo_info(fin_id)
 			_light_step = 0
 			return {
-				"name": str(fci["name"]), "anim": str(fci["anim_seq"][0]),
-				"dmg": float(fci["dmg"]), "reach": 4.8, "dur": 0.54, "dash": 6.5,
-				"kind": "finisher", "vfx_kind": str(fci.get("vfx_kind", "melee")),
+				"name": str(fci["name"]),
+				"anim": str(fci["anim_seq"][0]),
+				"dmg": float(fci["dmg"]),
+				"reach": 4.8,
+				"dur": 0.54,
+				"dash": 6.5,
+				"kind": "finisher",
+				"vfx_kind": str(fci.get("vfx_kind", "melee")),
 				"effect": str(fci.get("effect", "")),
 				"proj_count": 5 if active_char_id == "aledez" else (2 if active_char_id == "manuelito" else 0),
 			}
@@ -301,10 +326,14 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 			var b2 := CombatDatabase.get_combo_info(ffk_id)
 			_light_step = 0
 			return {
-				"name": str(b2["name"]), "anim": str(b2["anim_seq"][0]),
-				"dmg": float(b2["dmg"]), "reach": 14.0 if str(b2.get("vfx_kind", "")) == "beam" else 4.2,
-				"dur": 0.46, "dash": 5.5,
-				"kind": "branch_ffk", "vfx_kind": str(b2.get("vfx_kind", "melee")),
+				"name": str(b2["name"]),
+				"anim": str(b2["anim_seq"][0]),
+				"dmg": float(b2["dmg"]),
+				"reach": 14.0 if str(b2.get("vfx_kind", "")) == "beam" else 4.2,
+				"dur": 0.46,
+				"dash": 5.5,
+				"kind": "branch_ffk",
+				"vfx_kind": str(b2.get("vfx_kind", "melee")),
 				"effect": str(b2.get("effect", "")),
 				"proj_count": 0,
 			}
@@ -315,10 +344,14 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 			var b1 := CombatDatabase.get_combo_info(fk_id)
 			_light_step = 0
 			return {
-				"name": str(b1["name"]), "anim": str(b1["anim_seq"][0]),
-				"dmg": float(b1["dmg"]), "reach": 14.0 if str(b1.get("vfx_kind", "")) == "beam" else 3.8,
-				"dur": 0.42, "dash": 4.5,
-				"kind": "branch_fk", "vfx_kind": str(b1.get("vfx_kind", "melee")),
+				"name": str(b1["name"]),
+				"anim": str(b1["anim_seq"][0]),
+				"dmg": float(b1["dmg"]),
+				"reach": 14.0 if str(b1.get("vfx_kind", "")) == "beam" else 3.8,
+				"dur": 0.42,
+				"dash": 4.5,
+				"kind": "branch_fk",
+				"vfx_kind": str(b1.get("vfx_kind", "melee")),
 				"effect": str(b1.get("effect", "")),
 				"proj_count": 0,
 			}
@@ -364,6 +397,7 @@ func _select_combo_move(is_heavy: bool) -> Dictionary:
 		"proj_count": 0,
 	}
 
+
 func _trigger_attack(is_heavy: bool) -> void:
 	if _cooldown_timer > 0.0:
 		return
@@ -408,6 +442,7 @@ func _trigger_attack(is_heavy: bool) -> void:
 	_smash_nearby_props(origin, forward, is_heavy or active_char_id == "sansqlv")
 	ability_used.emit(active_char_id, origin, forward)
 	attack_performed.emit(active_char_id, move_info, origin, forward)
+
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
@@ -462,7 +497,7 @@ func _physics_process(delta: float) -> void:
 
 	var forward_cam := Vector3(-sin(_cam_yaw), 0.0, -cos(_cam_yaw)).normalized()
 	var right_cam := Vector3(cos(_cam_yaw), 0.0, -sin(_cam_yaw)).normalized()
-	var wish_dir := (right_cam * input_vec.x - forward_cam * input_vec.y)
+	var wish_dir := right_cam * input_vec.x - forward_cam * input_vec.y
 	if wish_dir.length_squared() > 0.001:
 		wish_dir = wish_dir.normalized()
 	_last_wish_dir = wish_dir

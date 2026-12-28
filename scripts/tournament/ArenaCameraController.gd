@@ -90,8 +90,10 @@ var _cut_kind: String = ""
 var _cut_focus_attacker: FighterActor = null
 var _cut_focus_victim: FighterActor = null
 
+
 func _ready() -> void:
 	_ensure_rig()
+
 
 func _ensure_rig() -> void:
 	if _cam_pivot == null or not is_instance_valid(_cam_pivot):
@@ -149,7 +151,9 @@ func _ensure_rig() -> void:
 		var fill_pos := Vector3(-1.2, 2.2, 4.4)
 		var fill_light := SpotLight3D.new()
 		fill_light.name = "FighterFillLight"
-		fill_light.transform = Transform3D(Basis.looking_at((Vector3.ZERO - fill_pos).normalized(), Vector3.UP), fill_pos)
+		fill_light.transform = Transform3D(
+			Basis.looking_at((Vector3.ZERO - fill_pos).normalized(), Vector3.UP), fill_pos
+		)
 		fill_light.light_color = Color("#dce8ff")
 		fill_light.light_energy = 0.95
 		fill_light.spot_range = 15.0
@@ -170,26 +174,34 @@ func _ensure_rig() -> void:
 		rim_light.shadow_enabled = false
 		_fighter_light_rig.add_child(rim_light)
 
+
 func get_pivot() -> Node3D:
 	return _cam_pivot
+
 
 func get_spring_arm() -> SpringArm3D:
 	return _cam_spring
 
+
 func get_camera() -> Camera3D:
 	return _camera
+
 
 func get_cut_camera() -> Camera3D:
 	return _cut_camera
 
+
 func get_fighter_light_rig() -> Node3D:
 	return _fighter_light_rig
+
 
 func get_shake_strength() -> float:
 	return _shake_strength
 
+
 func get_return_blend() -> float:
 	return _cam_return_blend
+
 
 func set_fighters(p1: FighterActor, p2: FighterActor) -> void:
 	_ensure_rig()
@@ -202,17 +214,14 @@ func set_fighters(p1: FighterActor, p2: FighterActor) -> void:
 			_cam_spring.add_excluded_object(_p2.get_rid())
 	_initialized = false
 
+
 func configure_arena_bounds(
-	bounds_radius: float,
-	bounds_rect: Vector2,
-	canopy_zone: Dictionary = {},
-	ceiling_y: float = DEFAULT_CEILING_Y
+	bounds_radius: float, bounds_rect: Vector2, canopy_zone: Dictionary = {}, ceiling_y: float = DEFAULT_CEILING_Y
 ) -> void:
 	_ensure_rig()
 	_bounds_radius = maxf(2.5, _sanitize_float(bounds_radius, 8.8))
 	_bounds_rect = Vector2(
-		maxf(0.0, _sanitize_float(bounds_rect.x, 0.0)),
-		maxf(0.0, _sanitize_float(bounds_rect.y, 0.0))
+		maxf(0.0, _sanitize_float(bounds_rect.x, 0.0)), maxf(0.0, _sanitize_float(bounds_rect.y, 0.0))
 	)
 	_ceiling_y = maxf(MIN_CAM_Y + 1.5, _sanitize_float(ceiling_y, DEFAULT_CEILING_Y))
 	_has_canopy = not canopy_zone.is_empty()
@@ -221,7 +230,10 @@ func configure_arena_bounds(
 		_canopy_max_x = _sanitize_float(float(canopy_zone.get("max_x", 0.0)), 0.0)
 		_canopy_min_z = _sanitize_float(float(canopy_zone.get("min_z", 0.0)), 0.0)
 		_canopy_max_z = _sanitize_float(float(canopy_zone.get("max_z", 0.0)), 0.0)
-		_canopy_ceiling_y = maxf(MIN_CAM_Y + 0.6, _sanitize_float(float(canopy_zone.get("ceiling_y", DEFAULT_CEILING_Y)), DEFAULT_CEILING_Y))
+		_canopy_ceiling_y = maxf(
+			MIN_CAM_Y + 0.6, _sanitize_float(float(canopy_zone.get("ceiling_y", DEFAULT_CEILING_Y)), DEFAULT_CEILING_Y)
+		)
+
 
 func ensure_camera_active() -> void:
 	_ensure_rig()
@@ -232,26 +244,32 @@ func ensure_camera_active() -> void:
 		_camera.current = false
 		_cut_camera.current = true
 
+
 func add_shake(amount: float) -> void:
 	var safe_amt: float = _sanitize_float(amount, 0.0)
 	_shake_strength = clampf(maxf(_shake_strength, safe_amt), 0.0, 1.0)
 
+
 func trigger_super_zoom(duration: float = 0.55) -> void:
 	_super_zoom_timer = maxf(_super_zoom_timer, _sanitize_float(duration, 0.0))
 
+
 func set_orbit_held(held: bool) -> void:
 	_cam_orbit_held = held
+
 
 func add_manual_orbit(delta_yaw: float, delta_pitch: float, hold_sec: float = 2.2) -> void:
 	_manual_yaw_offset = _sanitize_float(_manual_yaw_offset + delta_yaw, 0.0)
 	_manual_pitch_offset = clampf(_sanitize_float(_manual_pitch_offset + delta_pitch, 0.0), -0.22, 0.56)
 	_manual_cam_timer = maxf(_manual_cam_timer, _sanitize_float(hold_sec, 0.0))
 
+
 func reset_manual_orbit() -> void:
 	_manual_yaw_offset = 0.0
 	_manual_pitch_offset = 0.0
 	_manual_cam_timer = 0.0
 	_cam_orbit_held = false
+
 
 func reset_for_round() -> void:
 	reset_manual_orbit()
@@ -261,6 +279,7 @@ func reset_for_round() -> void:
 	_clear_shake_node()
 	_initialized = false
 	end_camera_cut()
+
 
 func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: String, duration: float = 0.55) -> void:
 	_ensure_rig()
@@ -285,6 +304,7 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	_camera.current = false
 	_cut_camera.current = true
 
+
 func end_camera_cut() -> void:
 	_cut_timer = 0.0
 	_cut_kind = ""
@@ -296,6 +316,7 @@ func end_camera_cut() -> void:
 	_cut_focus_victim = null
 	if _camera != null and is_instance_valid(_camera):
 		_camera.current = true
+
 
 func update_cut_camera() -> void:
 	if _cut_camera == null or not is_instance_valid(_cut_camera):
@@ -316,7 +337,11 @@ func update_cut_camera() -> void:
 		axis = axis.normalized()
 	var side := Vector3(-axis.z, 0.0, axis.x)
 	var focus: Vector3 = a_pos.lerp(v_pos, 0.55 if _cut_kind == "ko" else 0.35) + Vector3(0.0, 1.24, 0.0)
-	var dist: float = 2.7 if _cut_kind == "ko" else (3.1 if _cut_kind == "jankie_link" else (3.6 if _cut_kind == "substitution" else 3.7))
+	var dist: float = (
+		2.7
+		if _cut_kind == "ko"
+		else (3.1 if _cut_kind == "jankie_link" else (3.6 if _cut_kind == "substitution" else 3.7))
+	)
 	var h: float = 0.18 if _cut_kind == "ko" else (0.25 if _cut_kind == "jankie_link" else 0.55)
 	var side_sign: float = 1.0
 	var axis_bias: float = 1.15
@@ -341,6 +366,7 @@ func update_cut_camera() -> void:
 	_cut_camera.global_position = _sanitize_vec3(desired, focus + Vector3(0.0, 0.5, 3.0))
 	if _cut_camera.global_position.distance_squared_to(focus) > 0.04:
 		_cut_camera.look_at(focus, Vector3.UP)
+
 
 func update_camera(delta: float, cam_mode: int, stick_rot_input: float) -> void:
 	if _p1 == null or _p2 == null or not is_instance_valid(_p1) or not is_instance_valid(_p2):
@@ -461,7 +487,9 @@ func update_camera(delta: float, cam_mode: int, stick_rot_input: float) -> void:
 	# Compensazione adattiva FOV se un muro costringe la camera più vicina di `frustum_dist`.
 	var target_fov: float = base_fov
 	if clamped_len + 0.05 < frustum_dist:
-		var needed_fov: float = _compute_required_fov_for_distance(p1, p2, _cam_look_smooth, eff_dir, clamped_len, aspect)
+		var needed_fov: float = _compute_required_fov_for_distance(
+			p1, p2, _cam_look_smooth, eff_dir, clamped_len, aspect
+		)
 		target_fov = clampf(maxf(base_fov, needed_fov), MIN_FOV, MAX_FOV)
 
 	var look_dir: Vector3 = -eff_dir
@@ -473,9 +501,13 @@ func update_camera(delta: float, cam_mode: int, stick_rot_input: float) -> void:
 
 	var len_alpha: float = 1.0 - exp(-LEN_SPEED * dt)
 	var fov_alpha: float = 1.0 - exp(-FOV_SPEED * dt)
-	_cam_spring_len_smooth = clampf(_sanitize_float(lerpf(_cam_spring_len_smooth, clamped_len, len_alpha), clamped_len), MIN_CLAMPED_DIST, MAX_DIST)
+	_cam_spring_len_smooth = clampf(
+		_sanitize_float(lerpf(_cam_spring_len_smooth, clamped_len, len_alpha), clamped_len), MIN_CLAMPED_DIST, MAX_DIST
+	)
 	_cam_spring.spring_length = _cam_spring_len_smooth
-	_cam_fov_smooth = clampf(_sanitize_float(lerpf(_cam_fov_smooth, target_fov, fov_alpha), target_fov), MIN_FOV, MAX_FOV)
+	_cam_fov_smooth = clampf(
+		_sanitize_float(lerpf(_cam_fov_smooth, target_fov, fov_alpha), target_fov), MIN_FOV, MAX_FOV
+	)
 	_camera.fov = _cam_fov_smooth
 
 	# Screenshake isolato sul nodo figlio dedicato `ShakeOffset` (zero sporcizia su MatchCamera).
@@ -490,6 +522,7 @@ func update_camera(delta: float, cam_mode: int, stick_rot_input: float) -> void:
 		else:
 			update_cut_camera()
 
+
 func _update_shake(dt: float) -> void:
 	if _shake_offset == null or not is_instance_valid(_shake_offset):
 		return
@@ -498,9 +531,7 @@ func _update_shake(dt: float) -> void:
 		var amp: float = _shake_strength * SHAKE_MAX_OFFSET * shake_scale
 		var roll_amp: float = _shake_strength * SHAKE_MAX_ROLL * shake_scale
 		_shake_offset.position = Vector3(
-			_sanitize_float(randf_range(-amp, amp), 0.0),
-			_sanitize_float(randf_range(-amp, amp), 0.0),
-			0.0
+			_sanitize_float(randf_range(-amp, amp), 0.0), _sanitize_float(randf_range(-amp, amp), 0.0), 0.0
 		)
 		_shake_offset.rotation = Vector3(0.0, 0.0, _sanitize_float(randf_range(-roll_amp, roll_amp), 0.0))
 		_shake_strength = maxf(0.0, _shake_strength - dt * SHAKE_DECAY_RATE)
@@ -508,10 +539,12 @@ func _update_shake(dt: float) -> void:
 		_shake_strength = 0.0
 		_clear_shake_node()
 
+
 func _clear_shake_node() -> void:
 	if _shake_offset != null and is_instance_valid(_shake_offset):
 		_shake_offset.position = Vector3.ZERO
 		_shake_offset.rotation = Vector3.ZERO
+
 
 func _get_viewport_aspect() -> float:
 	var vp: Viewport = get_viewport()
@@ -522,13 +555,9 @@ func _get_viewport_aspect() -> float:
 		return 16.0 / 9.0
 	return clampf(sz.x / sz.y, 0.75, 3.2)
 
+
 func _compute_required_frustum_distance(
-	p1: Vector3,
-	p2: Vector3,
-	pivot: Vector3,
-	cam_dir: Vector3,
-	fov_deg: float,
-	aspect: float
+	p1: Vector3, p2: Vector3, pivot: Vector3, cam_dir: Vector3, fov_deg: float, aspect: float
 ) -> float:
 	var fwd: Vector3 = -cam_dir
 	var right: Vector3 = fwd.cross(Vector3.UP)
@@ -553,13 +582,9 @@ func _compute_required_frustum_distance(
 	var d_v: float = (req_y / (tan_half_v * usable)) + depth_bias
 	return _sanitize_float(maxf(d_h, d_v), MIN_DIST)
 
+
 func _compute_required_fov_for_distance(
-	p1: Vector3,
-	p2: Vector3,
-	pivot: Vector3,
-	cam_dir: Vector3,
-	cam_dist: float,
-	aspect: float
+	p1: Vector3, p2: Vector3, pivot: Vector3, cam_dir: Vector3, cam_dist: float, aspect: float
 ) -> float:
 	var fwd: Vector3 = -cam_dir
 	var right: Vector3 = fwd.cross(Vector3.UP)
@@ -581,6 +606,7 @@ func _compute_required_fov_for_distance(
 	var need_tan_v_from_x: float = (req_x / (depth_eff * usable)) / maxf(0.5, aspect)
 	var need_tan_v: float = maxf(need_tan_v_from_y, need_tan_v_from_x)
 	return _sanitize_float(rad_to_deg(2.0 * atan(need_tan_v)), MAX_FOV)
+
 
 func _clamp_to_arena_bounds(pos: Vector3) -> Vector3:
 	var p: Vector3 = _sanitize_vec3(pos, Vector3(0.0, 2.5, 5.0))
@@ -604,10 +630,12 @@ func _clamp_to_arena_bounds(pos: Vector3) -> Vector3:
 	p.y = clampf(p.y, MIN_CAM_Y, maxf(MIN_CAM_Y + 0.1, max_y))
 	return p
 
+
 func _sanitize_float(v: float, fallback: float) -> float:
 	if is_nan(v) or is_inf(v):
 		return fallback
 	return v
+
 
 func _sanitize_vec3(v: Vector3, fallback: Vector3) -> Vector3:
 	if is_nan(v.x) or is_inf(v.x) or is_nan(v.y) or is_inf(v.y) or is_nan(v.z) or is_inf(v.z):

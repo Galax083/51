@@ -63,9 +63,7 @@ VIDEO_STREAM_RE = re.compile(r"Stream\s+#\d+:\d+.*?:\s*Video:\s*([a-zA-Z0-9_]+).
 FPS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*fps")
 TBR_RE = re.compile(r"(\d+(?:\.\d+)?)\s*tbr")
 AUDIO_STREAM_RE = re.compile(r"Stream\s+#\d+:\d+.*?:\s*Audio:")
-BLACK_EVENT_RE = re.compile(
-    r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)"
-)
+BLACK_EVENT_RE = re.compile(r"black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)")
 PSNR_AVG_RE = re.compile(r"PSNR\b.*?average:([0-9.]+|inf)", re.IGNORECASE)
 SSIM_ALL_RE = re.compile(r"SSIM\b.*?All:([0-9.]+)", re.IGNORECASE)
 
@@ -114,9 +112,7 @@ def run_cmd(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess[s
         errors="replace",
     )
     if check and proc.returncode != 0:
-        raise RuntimeError(
-            f"Command failed (exit {proc.returncode}): {' '.join(cmd)}\n{proc.stderr.strip()}"
-        )
+        raise RuntimeError(f"Command failed (exit {proc.returncode}): {' '.join(cmd)}\n{proc.stderr.strip()}")
     return proc
 
 
@@ -164,9 +160,7 @@ def probe_media(ffmpeg: str, path: Path) -> dict[str, Any]:
     }
 
 
-def generate_contact_sheet(
-    ffmpeg: str, src: Path, out_png: Path, duration_sec: float
-) -> Path:
+def generate_contact_sheet(ffmpeg: str, src: Path, out_png: Path, duration_sec: float) -> Path:
     """Render a 3x2 contact sheet PNG sampled evenly across the clip duration."""
     out_png.parent.mkdir(parents=True, exist_ok=True)
     tile_count = CONTACT_SHEET_COLS * CONTACT_SHEET_ROWS
@@ -233,9 +227,7 @@ def detect_black_frames(ffmpeg: str, src: Path) -> dict[str, Any]:
     }
 
 
-def _extract_endpoint_frames(
-    ffmpeg: str, src: Path, duration_sec: float, first_png: Path, last_png: Path
-) -> None:
+def _extract_endpoint_frames(ffmpeg: str, src: Path, duration_sec: float, first_png: Path, last_png: Path) -> None:
     """Extract the first and last decoded frames of a clip to PNG."""
     run_cmd(
         [
@@ -305,11 +297,7 @@ def check_endpoint_drift(ffmpeg: str, src: Path, duration_sec: float) -> dict[st
             f"scale={TARGET_WIDTH}:{TARGET_HEIGHT}:force_original_aspect_ratio=decrease,"
             f"pad={TARGET_WIDTH}:{TARGET_HEIGHT}:(ow-iw)/2:(oh-ih)/2,format=yuv420p"
         )
-        lavfi = (
-            f"[0:v]{norm},split=2[a1][a2];"
-            f"[1:v]{norm},split=2[b1][b2];"
-            f"[a1][b1]psnr;[a2][b2]ssim"
-        )
+        lavfi = f"[0:v]{norm},split=2[a1][a2];[1:v]{norm},split=2[b1][b2];[a1][b1]psnr;[a2][b2]ssim"
         proc = run_cmd(
             [
                 ffmpeg,
@@ -374,9 +362,7 @@ def check_endpoint_drift(ffmpeg: str, src: Path, duration_sec: float) -> dict[st
     }
 
 
-def export_loop_ogv(
-    ffmpeg: str, src: Path, dst: Path, duration_sec: float
-) -> dict[str, Any]:
+def export_loop_ogv(ffmpeg: str, src: Path, dst: Path, duration_sec: float) -> dict[str, Any]:
     """Export a muted 640x360@24fps libtheora .ogv loop with 0.35s circular crossfade."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     base_norm = (
@@ -448,9 +434,7 @@ def find_mp4_files(inbox: Path) -> list[Path]:
     )
 
 
-def process_inbox(
-    inbox: Path, out_dir: Path, audit_dir: Path, ffmpeg: str
-) -> dict[str, Any]:
+def process_inbox(inbox: Path, out_dir: Path, audit_dir: Path, ffmpeg: str) -> dict[str, Any]:
     """Run the full inspection and export pipeline for all .mp4 files in inbox."""
     inbox_label = _display_inbox_label(inbox)
     mp4_files = find_mp4_files(inbox)

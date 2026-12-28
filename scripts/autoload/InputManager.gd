@@ -31,10 +31,25 @@ const STICK_DEADZONE := 0.25
 const MOUSE_FLICKER_PX := 4.0
 
 const REMAPPABLE_ACTIONS: Array[Dictionary] = [
-	{"action": "attack_light", "label": "INPUT_ACTION_ATTACK_LIGHT", "aliases": ["atk_1", "ability"], "tokens": ["LIGHT", "ATK1"]},
+	{
+		"action": "attack_light",
+		"label": "INPUT_ACTION_ATTACK_LIGHT",
+		"aliases": ["atk_1", "ability"],
+		"tokens": ["LIGHT", "ATK1"]
+	},
 	{"action": "attack_heavy", "label": "INPUT_ACTION_ATTACK_HEAVY", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
-	{"action": "substitution", "label": "INPUT_ACTION_SUBSTITUTION", "aliases": ["atk_3"], "tokens": ["SUBSTITUTION", "ATK3"]},
-	{"action": "special_move", "label": "INPUT_ACTION_SPECIAL", "aliases": ["atk_4", "jankie_link"], "tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]},
+	{
+		"action": "substitution",
+		"label": "INPUT_ACTION_SUBSTITUTION",
+		"aliases": ["atk_3"],
+		"tokens": ["SUBSTITUTION", "ATK3"]
+	},
+	{
+		"action": "special_move",
+		"label": "INPUT_ACTION_SPECIAL",
+		"aliases": ["atk_4", "jankie_link"],
+		"tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]
+	},
 	{"action": "transform_form", "label": "INPUT_ACTION_TRANSFORM", "aliases": [], "tokens": ["TRANSFORM"]},
 	{"action": "jump", "label": "INPUT_ACTION_JUMP", "aliases": [], "tokens": ["JUMP"]},
 	{"action": "dash_step", "label": "INPUT_ACTION_DASH", "aliases": [], "tokens": ["DASH"]},
@@ -50,22 +65,6 @@ const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "training_panel_toggle", "label": "Pannello Allenamento", "aliases": [], "tokens": ["TRAINING_PANEL"]},
 ]
 
-var current_device: String = DEVICE_KBM
-var current_preset: String = PRESET_PC_PRIMARY
-var last_joy_id: int = -1
-var stick_deadzone: float = STICK_DEADZONE
-var vibration_enabled: bool = true
-var custom_bindings: Dictionary = {}
-var _default_pc_events: Dictionary = {}
-var _default_gamepad_events: Dictionary = {}
-var _last_remap_result: Dictionary = {}
-var _connected_joypads: Dictionary = {}
-var _slot_devices: Dictionary = {1: -1, 2: -1}
-var _player_channels: Dictionary = {}
-var _joypad_slot_devices: Dictionary = {}
-var _connected_joypads_override: Array[int] = []
-var _use_connected_joypads_override: bool = false
-
 const GLYPH_SET_PATHS: Dictionary = {
 	"kbm": "res://resources/input/glyphs_kbm.tres",
 	"kbm_only": "res://resources/input/glyphs_kbm_only.tres",
@@ -75,7 +74,6 @@ const GLYPH_SET_PATHS: Dictionary = {
 	"steam_deck": "res://resources/input/glyphs_steam_deck.tres",
 	"gamepad": "res://resources/input/glyphs_gamepad.tres",
 }
-var _glyph_sets: Dictionary = {}
 
 const TOKEN_ACTION_MAP: Dictionary = {
 	"LIGHT": "attack_light",
@@ -100,7 +98,8 @@ const TOKEN_ACTION_MAP: Dictionary = {
 }
 
 const JOYPAD_BUTTON_GLYPHS: Dictionary = {
-	"ps": {
+	"ps":
+	{
 		JOY_BUTTON_A: "×",
 		JOY_BUTTON_B: "○",
 		JOY_BUTTON_X: "□",
@@ -112,7 +111,8 @@ const JOYPAD_BUTTON_GLYPHS: Dictionary = {
 		JOY_BUTTON_LEFT_SHOULDER: "L1",
 		JOY_BUTTON_RIGHT_SHOULDER: "R1",
 	},
-	"xbox": {
+	"xbox":
+	{
 		JOY_BUTTON_A: "A",
 		JOY_BUTTON_B: "B",
 		JOY_BUTTON_X: "X",
@@ -124,7 +124,8 @@ const JOYPAD_BUTTON_GLYPHS: Dictionary = {
 		JOY_BUTTON_LEFT_SHOULDER: "LB",
 		JOY_BUTTON_RIGHT_SHOULDER: "RB",
 	},
-	"steam_deck": {
+	"steam_deck":
+	{
 		JOY_BUTTON_A: "A",
 		JOY_BUTTON_B: "B",
 		JOY_BUTTON_X: "X",
@@ -136,7 +137,8 @@ const JOYPAD_BUTTON_GLYPHS: Dictionary = {
 		JOY_BUTTON_LEFT_SHOULDER: "L1",
 		JOY_BUTTON_RIGHT_SHOULDER: "R1",
 	},
-	"switch": {
+	"switch":
+	{
 		JOY_BUTTON_A: "B",
 		JOY_BUTTON_B: "A",
 		JOY_BUTTON_X: "Y",
@@ -148,7 +150,8 @@ const JOYPAD_BUTTON_GLYPHS: Dictionary = {
 		JOY_BUTTON_LEFT_SHOULDER: "L",
 		JOY_BUTTON_RIGHT_SHOULDER: "R",
 	},
-	"gamepad": {
+	"gamepad":
+	{
 		JOY_BUTTON_A: "Btn S",
 		JOY_BUTTON_B: "Btn E",
 		JOY_BUTTON_X: "Btn W",
@@ -309,7 +312,8 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 }
 
 const GLYPHS: Dictionary = {
-	"ps": {
+	"ps":
+	{
 		"LIGHT": "[□]",
 		"HEAVY": "[△]",
 		"ATK1": "[□]",
@@ -344,7 +348,8 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "PLAYSTATION",
 	},
-	"xbox": {
+	"xbox":
+	{
 		"LIGHT": "[X]",
 		"HEAVY": "[Y]",
 		"ATK1": "[X]",
@@ -379,7 +384,8 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[LS+RS]",
 		"DEVICE_LABEL": "XBOX",
 	},
-	"switch": {
+	"switch":
+	{
 		"LIGHT": "[Y]",
 		"HEAVY": "[X]",
 		"ATK1": "[Y]",
@@ -414,7 +420,8 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[L+R Stick]",
 		"DEVICE_LABEL": "NINTENDO SWITCH",
 	},
-	"steam_deck": {
+	"steam_deck":
+	{
 		"LIGHT": "[X]",
 		"HEAVY": "[Y]",
 		"ATK1": "[X]",
@@ -449,7 +456,8 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "STEAM DECK",
 	},
-	"gamepad": {
+	"gamepad":
+	{
 		"LIGHT": "[Btn W]",
 		"HEAVY": "[Btn N]",
 		"ATK1": "[Btn W]",
@@ -485,6 +493,24 @@ const GLYPHS: Dictionary = {
 		"DEVICE_LABEL": "GAMEPAD",
 	},
 }
+
+var current_device: String = DEVICE_KBM
+var current_preset: String = PRESET_PC_PRIMARY
+var last_joy_id: int = -1
+var stick_deadzone: float = STICK_DEADZONE
+var vibration_enabled: bool = true
+var custom_bindings: Dictionary = {}
+var _default_pc_events: Dictionary = {}
+var _default_gamepad_events: Dictionary = {}
+var _last_remap_result: Dictionary = {}
+var _connected_joypads: Dictionary = {}
+var _slot_devices: Dictionary = {1: -1, 2: -1}
+var _player_channels: Dictionary = {}
+var _joypad_slot_devices: Dictionary = {}
+var _connected_joypads_override: Array[int] = []
+var _use_connected_joypads_override: bool = false
+var _glyph_sets: Dictionary = {}
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -522,18 +548,23 @@ func _ready() -> void:
 		if gs_node.has_signal("locale_changed") and not gs_node.is_connected("locale_changed", _on_locale_changed):
 			gs_node.connect("locale_changed", _on_locale_changed)
 
+
 func _on_locale_changed(_new_locale: String) -> void:
 	input_device_changed.emit(current_device)
 
+
 func get_action_label(entry: Dictionary) -> String:
 	return tr(str(entry.get("label", entry.get("action", ""))))
+
 
 func _exit_tree() -> void:
 	if Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
 		Input.joy_connection_changed.disconnect(_on_joy_connection_changed)
 
+
 func _on_joy_connection_changed(device_id: int, connected: bool) -> void:
 	handle_joy_connection_changed(device_id, connected)
+
 
 func handle_joy_connection_changed(device_id: int, connected: bool) -> void:
 	if device_id < 0:
@@ -565,6 +596,7 @@ func handle_joy_connection_changed(device_id: int, connected: bool) -> void:
 		if has_node("/root/EventBus"):
 			get_node("/root/EventBus").call("emit_gamepad_disconnected", device_id, affected_slot)
 
+
 func register_connected_joypad(device_id: int, custom_name: String = "") -> void:
 	if device_id < 0:
 		return
@@ -574,6 +606,7 @@ func register_connected_joypad(device_id: int, custom_name: String = "") -> void
 	_connected_joypads[device_id] = label
 	if last_joy_id < 0:
 		last_joy_id = device_id
+
 
 func assign_player_device(player_slot: int, device_id: int) -> void:
 	var slot: int = clampi(player_slot, 1, 2)
@@ -598,17 +631,21 @@ func assign_player_device(player_slot: int, device_id: int) -> void:
 		ch.reset_latched_inputs()
 	last_joy_id = device_id
 
+
 func clear_player_device(player_slot: int) -> void:
 	var slot: int = clampi(player_slot, 1, 2)
 	_slot_devices[slot] = -1
+
 
 func clear_all_player_devices() -> void:
 	_slot_devices[1] = -1
 	_slot_devices[2] = -1
 
+
 func get_player_device(player_slot: int) -> int:
 	var slot: int = clampi(player_slot, 1, 2)
 	return int(_slot_devices.get(slot, -1))
+
 
 func get_slot_for_device(device_id: int) -> int:
 	if device_id < 0:
@@ -619,12 +656,14 @@ func get_slot_for_device(device_id: int) -> int:
 		return 2
 	return 0
 
+
 func is_joypad_connected(device_id: int) -> bool:
 	if device_id < 0:
 		return false
 	if _use_connected_joypads_override:
 		return _connected_joypads_override.has(device_id)
 	return _connected_joypads.has(device_id)
+
 
 func get_connected_joypad_ids() -> Array[int]:
 	var out: Array[int] = []
@@ -633,8 +672,10 @@ func get_connected_joypad_ids() -> Array[int]:
 	out.sort()
 	return out
 
+
 func get_joypad_type(device_id: int) -> String:
 	return _classify_joypad(device_id)
+
 
 func get_joypad_display_name(device_id: int) -> String:
 	if device_id < 0:
@@ -642,6 +683,7 @@ func get_joypad_display_name(device_id: int) -> String:
 	if _connected_joypads.has(device_id):
 		return str(_connected_joypads[device_id])
 	return _resolve_joy_display_name(device_id)
+
 
 func _resolve_joy_display_name(device_id: int) -> String:
 	var raw_name: String = Input.get_joy_name(device_id).strip_edges()
@@ -661,6 +703,7 @@ func _resolve_joy_display_name(device_id: int) -> String:
 				return raw_name.to_upper()
 			return "GAMEPAD #%d" % (device_id + 1)
 
+
 func _load_glyph_sets() -> void:
 	_glyph_sets.clear()
 	for k in GLYPH_SET_PATHS.keys():
@@ -670,11 +713,13 @@ func _load_glyph_sets() -> void:
 			if res is InputGlyphSet:
 				_glyph_sets[str(k)] = res
 
+
 func get_glyph_set(key: String) -> InputGlyphSet:
 	var res: Variant = _glyph_sets.get(key)
 	if res is InputGlyphSet:
 		return res as InputGlyphSet
 	return null
+
 
 func get_active_glyph_set() -> InputGlyphSet:
 	if current_device == DEVICE_KBM:
@@ -688,8 +733,10 @@ func get_active_glyph_set() -> InputGlyphSet:
 			return gs
 	return get_glyph_set("kbm")
 
+
 func _input(event: InputEvent) -> void:
 	process_input_event(event)
+
 
 func process_input_event(event: InputEvent) -> void:
 	var detected := ""
@@ -723,11 +770,13 @@ func process_input_event(event: InputEvent) -> void:
 		current_device = detected
 		input_device_changed.emit(current_device)
 
+
 func set_device(dev: String) -> void:
 	if dev == current_device:
 		return
 	current_device = dev
 	input_device_changed.emit(current_device)
+
 
 func _is_running_on_steam_deck() -> bool:
 	if OS.get_environment("SteamDeck") == "1" or OS.get_environment("STEAM_DECK") == "1":
@@ -735,11 +784,25 @@ func _is_running_on_steam_deck() -> bool:
 	var model_name: String = OS.get_model_name().to_lower()
 	return "steam deck" in model_name or "steamdeck" in model_name or "jupiter" in model_name or "galileo" in model_name
 
+
 func classify_joypad_name(joy_name: String, allow_os_fallback: bool = false) -> String:
 	var jname := joy_name.to_lower()
-	if "steam deck" in jname or "steamdeck" in jname or "steam virtual" in jname or "valve" in jname or "neptune" in jname:
+	if (
+		"steam deck" in jname
+		or "steamdeck" in jname
+		or "steam virtual" in jname
+		or "valve" in jname
+		or "neptune" in jname
+	):
 		return DEVICE_STEAM_DECK
-	if "ps4" in jname or "ps5" in jname or "dualsense" in jname or "dualshock" in jname or "sony" in jname or "playstation" in jname:
+	if (
+		"ps4" in jname
+		or "ps5" in jname
+		or "dualsense" in jname
+		or "dualshock" in jname
+		or "sony" in jname
+		or "playstation" in jname
+	):
 		return DEVICE_PS
 	if "switch" in jname or "nintendo" in jname or "joy-con" in jname or "pro controller" in jname:
 		return DEVICE_SWITCH
@@ -751,24 +814,29 @@ func classify_joypad_name(joy_name: String, allow_os_fallback: bool = false) -> 
 		return DEVICE_STEAM_DECK
 	return DEVICE_GAMEPAD
 
+
 func _classify_joypad(device_id: int) -> String:
 	return classify_joypad_name(Input.get_joy_name(device_id), true)
+
 
 func _make_key_event(physical_keycode: Key) -> InputEventKey:
 	var ev := InputEventKey.new()
 	ev.physical_keycode = physical_keycode
 	return ev
 
+
 func _make_mouse_event(button_index: MouseButton) -> InputEventMouseButton:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button_index
 	return ev
+
 
 func _make_joy_button_event(button_index: JoyButton) -> InputEventJoypadButton:
 	var ev := InputEventJoypadButton.new()
 	ev.device = -1
 	ev.button_index = button_index
 	return ev
+
 
 func _ensure_joy_button_event(action_name: String, button_index: JoyButton, deadzone: float = 0.5) -> void:
 	if not InputMap.has_action(action_name):
@@ -778,6 +846,7 @@ func _ensure_joy_button_event(action_name: String, button_index: JoyButton, dead
 			return
 	InputMap.action_add_event(action_name, _make_joy_button_event(button_index))
 
+
 func _make_joy_axis_event(axis: JoyAxis, axis_value: float) -> InputEventJoypadMotion:
 	var ev := InputEventJoypadMotion.new()
 	ev.device = -1
@@ -785,30 +854,46 @@ func _make_joy_axis_event(axis: JoyAxis, axis_value: float) -> InputEventJoypadM
 	ev.axis_value = 1.0 if axis_value >= 0.0 else -1.0
 	return ev
 
+
 func _is_pc_event(event: InputEvent) -> bool:
 	return event is InputEventKey or event is InputEventMouseButton
+
 
 func _is_joypad_event(event: InputEvent) -> bool:
 	return event is InputEventJoypadButton or event is InputEventJoypadMotion
 
+
 func _ensure_training_actions() -> void:
-	_ensure_action_bindings("training_quick_reset", [
-		_make_key_event(KEY_BACKSPACE),
-		_make_joy_button_event(JOY_BUTTON_LEFT_STICK),
-	])
-	_ensure_action_bindings("training_toggle_panel", [
-		_make_key_event(KEY_F1),
-		_make_joy_button_event(JOY_BUTTON_BACK),
-		_make_joy_button_event(JOY_BUTTON_MISC1),
-	])
-	_ensure_action_bindings("training_dummy_record", [
-		_make_key_event(KEY_F2),
-		_make_joy_button_event(JOY_BUTTON_RIGHT_STICK),
-	])
-	_ensure_action_bindings("training_dummy_playback", [
-		_make_key_event(KEY_F3),
-		_make_joy_button_event(JOY_BUTTON_DPAD_UP),
-	])
+	_ensure_action_bindings(
+		"training_quick_reset",
+		[
+			_make_key_event(KEY_BACKSPACE),
+			_make_joy_button_event(JOY_BUTTON_LEFT_STICK),
+		]
+	)
+	_ensure_action_bindings(
+		"training_toggle_panel",
+		[
+			_make_key_event(KEY_F1),
+			_make_joy_button_event(JOY_BUTTON_BACK),
+			_make_joy_button_event(JOY_BUTTON_MISC1),
+		]
+	)
+	_ensure_action_bindings(
+		"training_dummy_record",
+		[
+			_make_key_event(KEY_F2),
+			_make_joy_button_event(JOY_BUTTON_RIGHT_STICK),
+		]
+	)
+	_ensure_action_bindings(
+		"training_dummy_playback",
+		[
+			_make_key_event(KEY_F3),
+			_make_joy_button_event(JOY_BUTTON_DPAD_UP),
+		]
+	)
+
 
 func _ensure_action_bindings(action_name: String, events: Array[InputEvent]) -> void:
 	if not InputMap.has_action(action_name):
@@ -816,6 +901,7 @@ func _ensure_action_bindings(action_name: String, events: Array[InputEvent]) -> 
 	if InputMap.action_get_events(action_name).is_empty():
 		for ev: InputEvent in events:
 			InputMap.action_add_event(action_name, ev)
+
 
 func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadzone: float = 0.5) -> void:
 	if not InputMap.has_action(action_name):
@@ -828,6 +914,7 @@ func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadz
 		if ev != null:
 			InputMap.action_add_event(action_name, ev.duplicate())
 
+
 func _replace_gamepad_events(action_name: String, gamepad_events: Array[InputEvent], deadzone: float = 0.5) -> void:
 	if not InputMap.has_action(action_name):
 		InputMap.add_action(action_name, deadzone)
@@ -839,6 +926,7 @@ func _replace_gamepad_events(action_name: String, gamepad_events: Array[InputEve
 		if ev != null:
 			InputMap.action_add_event(action_name, ev.duplicate())
 
+
 func _ensure_gamepad_ui_cancel() -> void:
 	if not InputMap.has_action("ui_cancel"):
 		return
@@ -846,6 +934,7 @@ func _ensure_gamepad_ui_cancel() -> void:
 		if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index == JOY_BUTTON_B:
 			return
 	InputMap.action_add_event("ui_cancel", _make_joy_button_event(JOY_BUTTON_B))
+
 
 func _snapshot_default_input_map_events() -> void:
 	_default_pc_events.clear()
@@ -865,6 +954,7 @@ func _snapshot_default_input_map_events() -> void:
 			_default_pc_events[act_name] = pc_list
 			_default_gamepad_events[act_name] = gp_list
 
+
 func _restore_default_gamepad_events() -> void:
 	for entry in REMAPPABLE_ACTIONS:
 		var targets := _get_action_targets(entry)
@@ -872,15 +962,17 @@ func _restore_default_gamepad_events() -> void:
 			var defaults: Variant = _default_gamepad_events.get(act_name, null)
 			if defaults is Array:
 				var typed_events: Array[InputEvent] = []
-				for ev_v: Variant in (defaults as Array):
+				for ev_v: Variant in defaults as Array:
 					if ev_v is InputEvent:
 						typed_events.append(ev_v as InputEvent)
 				_replace_gamepad_events(act_name, typed_events)
+
 
 func _apply_deadzone_to_input_map() -> void:
 	for act in ["move_left", "move_right", "move_forward", "move_back", "cam_left", "cam_right"]:
 		if InputMap.has_action(act):
 			InputMap.action_set_deadzone(act, stick_deadzone)
+
 
 func set_stick_deadzone(val: float) -> void:
 	stick_deadzone = clampf(val, 0.10, 0.50)
@@ -893,6 +985,7 @@ func set_stick_deadzone(val: float) -> void:
 		if "stick_deadzone" in gs and not is_equal_approx(float(gs.get("stick_deadzone")), stick_deadzone):
 			gs.set_setting("stick_deadzone", stick_deadzone)
 
+
 func set_vibration_enabled(enabled: bool) -> void:
 	vibration_enabled = enabled
 	if has_node("/root/GameState"):
@@ -900,11 +993,13 @@ func set_vibration_enabled(enabled: bool) -> void:
 		if "vibration_enabled" in gs and bool(gs.get("vibration_enabled")) != vibration_enabled:
 			gs.set_setting("vibration_enabled", vibration_enabled)
 
+
 func can_rumble(device_id: int = -1) -> bool:
 	if not vibration_enabled:
 		return false
 	var target_id: int = device_id if device_id >= 0 else last_joy_id
 	return target_id >= 0 and is_joypad_connected(target_id)
+
 
 func play_rumble(weak: float = 0.25, strong: float = 0.5, duration: float = 0.14) -> void:
 	if not can_rumble(last_joy_id) or DisplayServer.get_name() == "headless":
@@ -1017,7 +1112,9 @@ func configure_player_channel(player_slot: int, profile: String, joypad_slot_ind
 	var resolved_pad_idx: int = joypad_slot_index
 	if profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT and resolved_pad_idx < 0:
 		resolved_pad_idx = clamped_slot - 1
-	var dev_id: int = get_joypad_device_for_slot(resolved_pad_idx) if profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT else -1
+	var dev_id: int = (
+		get_joypad_device_for_slot(resolved_pad_idx) if profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT else -1
+	)
 	ch.configure(clamped_slot, profile, resolved_pad_idx, dev_id, stick_deadzone)
 	return ch
 
@@ -1045,7 +1142,9 @@ func configure_channel_for_scheme(player_slot: int, scheme: String) -> PlayerInp
 				var id_str: String = scheme.substr(4)
 				if id_str.is_valid_int():
 					var explicit_dev: int = int(id_str)
-					var ch: PlayerInputChannel = configure_player_channel(clamped_slot, PlayerInputChannel.PROFILE_JOYPAD_SLOT, clamped_slot - 1)
+					var ch: PlayerInputChannel = configure_player_channel(
+						clamped_slot, PlayerInputChannel.PROFILE_JOYPAD_SLOT, clamped_slot - 1
+					)
 					ch.joy_device_id = explicit_dev
 					_joypad_slot_devices[clamped_slot - 1] = explicit_dev
 					return ch
@@ -1064,11 +1163,13 @@ func _refresh_kbm_channels() -> void:
 			if ch.profile == PlayerInputChannel.PROFILE_KBM_ONLY:
 				ch.refresh_kbm_cache()
 
+
 func _find_remap_entry(action_name: String) -> Dictionary:
 	for entry in REMAPPABLE_ACTIONS:
 		if str(entry.get("action", "")) == action_name:
 			return entry
 	return {}
+
 
 func _get_action_targets(entry: Dictionary) -> Array[String]:
 	var targets: Array[String] = []
@@ -1081,6 +1182,7 @@ func _get_action_targets(entry: Dictionary) -> Array[String]:
 			targets.append(alias_str)
 	return targets
 
+
 func normalize_custom_bindings(raw: Variant) -> Dictionary:
 	if not (raw is Dictionary):
 		return {}
@@ -1089,7 +1191,10 @@ func normalize_custom_bindings(raw: Variant) -> Dictionary:
 		return {}
 	var pc_map: Dictionary = {}
 	var gp_map: Dictionary = {}
-	var is_scoped: bool = (src.has(BINDING_SCOPE_PC) and src[BINDING_SCOPE_PC] is Dictionary) or (src.has(BINDING_SCOPE_GAMEPAD) and src[BINDING_SCOPE_GAMEPAD] is Dictionary)
+	var is_scoped: bool = (
+		(src.has(BINDING_SCOPE_PC) and src[BINDING_SCOPE_PC] is Dictionary)
+		or (src.has(BINDING_SCOPE_GAMEPAD) and src[BINDING_SCOPE_GAMEPAD] is Dictionary)
+	)
 	if is_scoped:
 		var raw_pc: Variant = src.get(BINDING_SCOPE_PC, {})
 		if raw_pc is Dictionary:
@@ -1115,7 +1220,11 @@ func normalize_custom_bindings(raw: Variant) -> Dictionary:
 			if ev_dict.has("pc") or ev_dict.has("joy"):
 				if ev_dict.has("pc") and ev_dict["pc"] is Dictionary and not (ev_dict["pc"] as Dictionary).is_empty():
 					pc_map[act_key] = (ev_dict["pc"] as Dictionary).duplicate(true)
-				if ev_dict.has("joy") and ev_dict["joy"] is Dictionary and not (ev_dict["joy"] as Dictionary).is_empty():
+				if (
+					ev_dict.has("joy")
+					and ev_dict["joy"] is Dictionary
+					and not (ev_dict["joy"] as Dictionary).is_empty()
+				):
 					gp_map[act_key] = (ev_dict["joy"] as Dictionary).duplicate(true)
 				continue
 			var sc := _serialized_scope(ev_dict)
@@ -1130,11 +1239,13 @@ func normalize_custom_bindings(raw: Variant) -> Dictionary:
 		out[BINDING_SCOPE_GAMEPAD] = gp_map
 	return out
 
+
 func _get_scope_bindings(scope: String) -> Dictionary:
 	var scoped: Variant = custom_bindings.get(scope, null)
 	if scoped is Dictionary:
 		return scoped as Dictionary
 	return {}
+
 
 func _set_scope_binding(scope: String, action_name: String, serialized: Dictionary) -> void:
 	if serialized.is_empty():
@@ -1146,8 +1257,10 @@ func _set_scope_binding(scope: String, action_name: String, serialized: Dictiona
 	map[action_name] = serialized.duplicate(true)
 	custom_bindings[scope] = map
 
+
 func _clear_scope_bindings(scope: String) -> void:
 	custom_bindings.erase(scope)
+
 
 func _event_scope(event: InputEvent) -> String:
 	if event is InputEventKey or event is InputEventMouseButton:
@@ -1156,6 +1269,7 @@ func _event_scope(event: InputEvent) -> String:
 		return BINDING_SCOPE_GAMEPAD
 	return ""
 
+
 func _serialized_scope(data: Dictionary) -> String:
 	var t := str(data.get("type", ""))
 	if t == "key" or t == "mouse":
@@ -1163,6 +1277,7 @@ func _serialized_scope(data: Dictionary) -> String:
 	if t == "joy_button" or t == "joy_axis":
 		return BINDING_SCOPE_GAMEPAD
 	return ""
+
 
 func _serialized_events_equal(a: Dictionary, b: Dictionary) -> bool:
 	if a.is_empty() or b.is_empty():
@@ -1180,6 +1295,8 @@ func _serialized_events_equal(a: Dictionary, b: Dictionary) -> bool:
 		"joy_axis":
 			return int(a.get("axis", -1)) == int(b.get("axis", -1)) and int(a.get("dir", 1)) == int(b.get("dir", 1))
 	return false
+
+
 func _serialize_event(event: InputEvent) -> Dictionary:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
@@ -1203,6 +1320,7 @@ func _serialize_event(event: InputEvent) -> Dictionary:
 			return {}
 		return {"type": "joy_axis", "axis": int(jm.axis), "dir": 1 if jm.axis_value >= 0.0 else -1}
 	return {}
+
 
 func _deserialize_event(data: Variant) -> InputEvent:
 	if not (data is Dictionary):
@@ -1228,15 +1346,18 @@ func _deserialize_event(data: Variant) -> InputEvent:
 			return _make_joy_axis_event(axis as JoyAxis, dir_val)
 	return null
 
+
 func _serialize_pc_event(event: InputEvent) -> Dictionary:
 	if _event_scope(event) != BINDING_SCOPE_PC:
 		return {}
 	return _serialize_event(event)
 
+
 func _deserialize_pc_event(data: Variant) -> InputEvent:
 	if not (data is Dictionary) or _serialized_scope(data as Dictionary) != BINDING_SCOPE_PC:
 		return null
 	return _deserialize_event(data)
+
 
 func _get_action_serialized_events_in_scope(action_name: String, scope: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -1249,6 +1370,7 @@ func _get_action_serialized_events_in_scope(action_name: String, scope: String) 
 				out.append(ser)
 	return out
 
+
 func _apply_event_to_entry(entry: Dictionary, scope: String, ev: InputEvent) -> void:
 	var targets := _get_action_targets(entry)
 	for tgt in targets:
@@ -1257,8 +1379,10 @@ func _apply_event_to_entry(entry: Dictionary, scope: String, ev: InputEvent) -> 
 		else:
 			_replace_pc_events(tgt, [ev])
 
+
 func get_last_remap_result() -> Dictionary:
 	return _last_remap_result.duplicate(true)
+
 
 func remap_action(action_name: String, event: InputEvent, scope: String = "") -> bool:
 	_last_remap_result = {"ok": false}
@@ -1307,7 +1431,11 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 	var swapped_to_label := ""
 	var preferred_pad_dev := get_preferred_gamepad_device_type()
 
-	if not conflict_entry.is_empty() and not prev_serialized.is_empty() and not _serialized_events_equal(prev_serialized, serialized):
+	if (
+		not conflict_entry.is_empty()
+		and not prev_serialized.is_empty()
+		and not _serialized_events_equal(prev_serialized, serialized)
+	):
 		var prev_rebuilt := _deserialize_event(prev_serialized)
 		if prev_rebuilt != null:
 			swapped_action = str(conflict_entry.get("action", ""))
@@ -1315,7 +1443,11 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 			_apply_event_to_entry(conflict_entry, target_scope, prev_rebuilt)
 			_set_scope_binding(target_scope, swapped_action, prev_serialized)
 			swapped = true
-			swapped_to_label = _format_gamepad_event_label(prev_rebuilt, preferred_pad_dev) if target_scope == BINDING_SCOPE_GAMEPAD else _format_pc_event_label(prev_rebuilt)
+			swapped_to_label = (
+				_format_gamepad_event_label(prev_rebuilt, preferred_pad_dev)
+				if target_scope == BINDING_SCOPE_GAMEPAD
+				else _format_pc_event_label(prev_rebuilt)
+			)
 
 	_apply_event_to_entry(entry, target_scope, rebuilt)
 	_set_scope_binding(target_scope, action_name, serialized)
@@ -1325,7 +1457,11 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 	if has_node("/root/GameState"):
 		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
 
-	var new_label := _format_gamepad_event_label(rebuilt, preferred_pad_dev) if target_scope == BINDING_SCOPE_GAMEPAD else _format_pc_event_label(rebuilt)
+	var new_label := (
+		_format_gamepad_event_label(rebuilt, preferred_pad_dev)
+		if target_scope == BINDING_SCOPE_GAMEPAD
+		else _format_pc_event_label(rebuilt)
+	)
 	_last_remap_result = {
 		"ok": true,
 		"action": action_name,
@@ -1340,6 +1476,7 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 	preset_changed.emit(current_preset)
 	input_device_changed.emit(current_device)
 	return true
+
 
 func apply_custom_bindings(bindings: Dictionary) -> void:
 	var normalized := normalize_custom_bindings(bindings)
@@ -1366,6 +1503,7 @@ func apply_custom_bindings(bindings: Dictionary) -> void:
 		_apply_event_to_entry(entry, BINDING_SCOPE_GAMEPAD, ev)
 	_refresh_kbm_channels()
 
+
 func reset_pc_bindings_to_default() -> void:
 	_clear_scope_bindings(BINDING_SCOPE_PC)
 	apply_pc_preset(current_preset)
@@ -1374,6 +1512,7 @@ func reset_pc_bindings_to_default() -> void:
 	preset_changed.emit(current_preset)
 	input_device_changed.emit(current_device)
 
+
 func reset_gamepad_bindings_to_default() -> void:
 	_clear_scope_bindings(BINDING_SCOPE_GAMEPAD)
 	_restore_default_gamepad_events()
@@ -1381,6 +1520,7 @@ func reset_gamepad_bindings_to_default() -> void:
 		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
 	preset_changed.emit(current_preset)
 	input_device_changed.emit(current_device)
+
 
 func reset_bindings_to_default() -> void:
 	custom_bindings.clear()
@@ -1395,6 +1535,7 @@ func reset_bindings_to_default() -> void:
 	preset_changed.emit(current_preset)
 	input_device_changed.emit(current_device)
 
+
 func get_preferred_gamepad_device_type() -> String:
 	if current_device in [DEVICE_PS, DEVICE_XBOX, DEVICE_SWITCH, DEVICE_STEAM_DECK, DEVICE_GAMEPAD]:
 		return current_device
@@ -1402,38 +1543,59 @@ func get_preferred_gamepad_device_type() -> String:
 		return _classify_joypad(last_joy_id)
 	return DEVICE_PS
 
+
 func _format_pc_event_raw(event: InputEvent) -> String:
 	if event is InputEventMouseButton:
 		match (event as InputEventMouseButton).button_index:
-			MOUSE_BUTTON_LEFT: return "LMB"
-			MOUSE_BUTTON_RIGHT: return "RMB"
-			MOUSE_BUTTON_MIDDLE: return "MMB"
-			MOUSE_BUTTON_XBUTTON1: return "M4"
-			MOUSE_BUTTON_XBUTTON2: return "M5"
-			var bi: return "M%d" % int(bi)
+			MOUSE_BUTTON_LEFT:
+				return "LMB"
+			MOUSE_BUTTON_RIGHT:
+				return "RMB"
+			MOUSE_BUTTON_MIDDLE:
+				return "MMB"
+			MOUSE_BUTTON_XBUTTON1:
+				return "M4"
+			MOUSE_BUTTON_XBUTTON2:
+				return "M5"
+			var bi:
+				return "M%d" % int(bi)
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
 		match code:
-			KEY_SPACE: return _strip_brackets(tr("INPUT_KEY_SPACE"))
-			KEY_SHIFT: return _strip_brackets(tr("INPUT_KEY_SHIFT_L"))
-			KEY_TAB: return "Tab"
-			KEY_ESCAPE: return "Esc"
-			KEY_ALT: return _strip_brackets(tr("INPUT_KEY_ALT_L"))
-			KEY_ENTER, KEY_KP_ENTER: return _strip_brackets(tr("INPUT_KEY_ENTER"))
-			KEY_BACKSPACE: return "Backspace"
-			KEY_F1: return "F1"
-			KEY_UP: return "↑"
-			KEY_DOWN: return "↓"
-			KEY_LEFT: return "←"
-			KEY_RIGHT: return "→"
+			KEY_SPACE:
+				return _strip_brackets(tr("INPUT_KEY_SPACE"))
+			KEY_SHIFT:
+				return _strip_brackets(tr("INPUT_KEY_SHIFT_L"))
+			KEY_TAB:
+				return "Tab"
+			KEY_ESCAPE:
+				return "Esc"
+			KEY_ALT:
+				return _strip_brackets(tr("INPUT_KEY_ALT_L"))
+			KEY_ENTER, KEY_KP_ENTER:
+				return _strip_brackets(tr("INPUT_KEY_ENTER"))
+			KEY_BACKSPACE:
+				return "Backspace"
+			KEY_F1:
+				return "F1"
+			KEY_UP:
+				return "↑"
+			KEY_DOWN:
+				return "↓"
+			KEY_LEFT:
+				return "←"
+			KEY_RIGHT:
+				return "→"
 			_:
 				var s := OS.get_keycode_string(code)
 				return s if not s.is_empty() else str(int(code))
 	return "?"
 
+
 func _format_pc_event_label(event: InputEvent) -> String:
 	return "[%s]" % _format_pc_event_raw(event)
+
 
 func _format_joypad_event_raw(event: InputEvent, device_type: String) -> String:
 	var dev := device_type if JOYPAD_BUTTON_GLYPHS.has(device_type) else DEVICE_GAMEPAD
@@ -1451,6 +1613,7 @@ func _format_joypad_event_raw(event: InputEvent, device_type: String) -> String:
 		return "Axis %d" % int(jm.axis)
 	return ""
 
+
 func _resolve_action_raw_parts(action_name: String, device_type: String) -> Array[String]:
 	var parts: Array[String] = []
 	if not InputMap.has_action(action_name):
@@ -1467,17 +1630,20 @@ func _resolve_action_raw_parts(action_name: String, device_type: String) -> Arra
 			parts.append(raw)
 	return parts
 
+
 func _resolve_action_glyph(action_name: String, device_type: String) -> String:
 	var parts := _resolve_action_raw_parts(action_name, device_type)
 	if parts.is_empty():
 		return ""
 	return "[%s]" % " / ".join(parts)
 
+
 func _strip_brackets(label: String) -> String:
 	var s := label.strip_edges()
 	if s.begins_with("[") and s.ends_with("]") and s.length() >= 2:
 		return s.substr(1, s.length() - 2)
 	return s
+
 
 func _compact_glyph(raw: String) -> String:
 	var had_brackets := raw.begins_with("[") and raw.ends_with("]") and raw.length() >= 2
@@ -1486,6 +1652,7 @@ func _compact_glyph(raw: String) -> String:
 		inner = inner.split(" / ")[0]
 	inner = inner.replace("Shift SX", "Shift").replace("Backspace", "Bksp").replace("Alt SX", "Alt")
 	return ("[%s]" % inner) if had_brackets else inner
+
 
 func _resolve_live_glyph_table(device_type: String, base_tbl: Dictionary) -> Dictionary:
 	var merged := base_tbl.duplicate()
@@ -1498,8 +1665,12 @@ func _resolve_live_glyph_table(device_type: String, base_tbl: Dictionary) -> Dic
 
 	var light_parts := _resolve_action_raw_parts("attack_light", device_type)
 	var heavy_parts := _resolve_action_raw_parts("attack_heavy", device_type)
-	var light_primary := light_parts[0] if not light_parts.is_empty() else _strip_brackets(str(merged.get("LIGHT", "L")))
-	var heavy_primary := heavy_parts[0] if not heavy_parts.is_empty() else _strip_brackets(str(merged.get("HEAVY", "H")))
+	var light_primary := (
+		light_parts[0] if not light_parts.is_empty() else _strip_brackets(str(merged.get("LIGHT", "L")))
+	)
+	var heavy_primary := (
+		heavy_parts[0] if not heavy_parts.is_empty() else _strip_brackets(str(merged.get("HEAVY", "H")))
+	)
 	var chord := "%s+%s" % [light_primary, heavy_primary]
 	var grab_parts := _resolve_action_raw_parts("grab_move", device_type)
 	if not grab_parts.is_empty():
@@ -1519,115 +1690,177 @@ func _resolve_live_glyph_table(device_type: String, base_tbl: Dictionary) -> Dic
 		merged["SWITCH_TAG"] = str(merged.get("SWITCH_NEXT", "[RB]"))
 	return merged
 
+
 func _format_joypad_event_label(event: InputEvent, device_type: String = "") -> String:
 	return _format_gamepad_event_label(event, device_type)
 
+
 func _format_gamepad_event_label(event: InputEvent, device_type: String = "") -> String:
 	var dev := device_type if not device_type.is_empty() else get_preferred_gamepad_device_type()
+	var res: String = "[?]"
 	if event is InputEventJoypadButton:
 		var btn: JoyButton = (event as InputEventJoypadButton).button_index
 		match btn:
 			JOY_BUTTON_A:
 				match dev:
-					DEVICE_PS: return "[×]"
-					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[A]"
-					DEVICE_SWITCH: return "[B]"
-					_: return "[Btn S]"
+					DEVICE_PS:
+						res = "[×]"
+					DEVICE_XBOX, DEVICE_STEAM_DECK:
+						res = "[A]"
+					DEVICE_SWITCH:
+						res = "[B]"
+					_:
+						res = "[Btn S]"
 			JOY_BUTTON_B:
 				match dev:
-					DEVICE_PS: return "[○]"
-					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[B]"
-					DEVICE_SWITCH: return "[A]"
-					_: return "[Btn E]"
+					DEVICE_PS:
+						res = "[○]"
+					DEVICE_XBOX, DEVICE_STEAM_DECK:
+						res = "[B]"
+					DEVICE_SWITCH:
+						res = "[A]"
+					_:
+						res = "[Btn E]"
 			JOY_BUTTON_X:
 				match dev:
-					DEVICE_PS: return "[□]"
-					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[X]"
-					DEVICE_SWITCH: return "[Y]"
-					_: return "[Btn W]"
+					DEVICE_PS:
+						res = "[□]"
+					DEVICE_XBOX, DEVICE_STEAM_DECK:
+						res = "[X]"
+					DEVICE_SWITCH:
+						res = "[Y]"
+					_:
+						res = "[Btn W]"
 			JOY_BUTTON_Y:
 				match dev:
-					DEVICE_PS: return "[△]"
-					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[Y]"
-					DEVICE_SWITCH: return "[X]"
-					_: return "[Btn N]"
+					DEVICE_PS:
+						res = "[△]"
+					DEVICE_XBOX, DEVICE_STEAM_DECK:
+						res = "[Y]"
+					DEVICE_SWITCH:
+						res = "[X]"
+					_:
+						res = "[Btn N]"
 			JOY_BUTTON_BACK:
 				match dev:
-					DEVICE_PS: return "[Share]"
-					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[View]"
-					DEVICE_SWITCH: return "[-]"
-					_: return "[Select]"
+					DEVICE_PS:
+						res = "[Share]"
+					DEVICE_XBOX, DEVICE_STEAM_DECK:
+						res = "[View]"
+					DEVICE_SWITCH:
+						res = "[-]"
+					_:
+						res = "[Select]"
 			JOY_BUTTON_GUIDE:
 				match dev:
-					DEVICE_PS: return "[PS]"
-					DEVICE_XBOX: return "[Xbox]"
-					DEVICE_STEAM_DECK: return "[Steam]"
-					_: return "[Home]"
+					DEVICE_PS:
+						res = "[PS]"
+					DEVICE_XBOX:
+						res = "[Xbox]"
+					DEVICE_STEAM_DECK:
+						res = "[Steam]"
+					_:
+						res = "[Home]"
 			JOY_BUTTON_START:
 				match dev:
-					DEVICE_PS: return "[Options]"
-					DEVICE_XBOX, DEVICE_STEAM_DECK: return "[Menu]"
-					DEVICE_SWITCH: return "[+]"
-					_: return "[Start]"
+					DEVICE_PS:
+						res = "[Options]"
+					DEVICE_XBOX, DEVICE_STEAM_DECK:
+						res = "[Menu]"
+					DEVICE_SWITCH:
+						res = "[+]"
+					_:
+						res = "[Start]"
 			JOY_BUTTON_LEFT_STICK:
 				match dev:
-					DEVICE_PS, DEVICE_STEAM_DECK: return "[L3]"
-					DEVICE_SWITCH: return "[L-Stick]"
-					_: return "[LS]"
+					DEVICE_PS, DEVICE_STEAM_DECK:
+						res = "[L3]"
+					DEVICE_SWITCH:
+						res = "[L-Stick]"
+					_:
+						res = "[LS]"
 			JOY_BUTTON_RIGHT_STICK:
 				match dev:
-					DEVICE_PS, DEVICE_STEAM_DECK: return "[R3]"
-					DEVICE_SWITCH: return "[R-Stick]"
-					_: return "[RS]"
+					DEVICE_PS, DEVICE_STEAM_DECK:
+						res = "[R3]"
+					DEVICE_SWITCH:
+						res = "[R-Stick]"
+					_:
+						res = "[RS]"
 			JOY_BUTTON_LEFT_SHOULDER:
 				match dev:
-					DEVICE_PS, DEVICE_STEAM_DECK: return "[L1]"
-					DEVICE_SWITCH: return "[L]"
-					_: return "[LB]"
+					DEVICE_PS, DEVICE_STEAM_DECK:
+						res = "[L1]"
+					DEVICE_SWITCH:
+						res = "[L]"
+					_:
+						res = "[LB]"
 			JOY_BUTTON_RIGHT_SHOULDER:
 				match dev:
-					DEVICE_PS, DEVICE_STEAM_DECK: return "[R1]"
-					DEVICE_SWITCH: return "[R]"
-					_: return "[RB]"
-			JOY_BUTTON_DPAD_UP: return "[D-Pad ↑]"
-			JOY_BUTTON_DPAD_DOWN: return "[D-Pad ↓]"
-			JOY_BUTTON_DPAD_LEFT: return "[D-Pad ←]"
-			JOY_BUTTON_DPAD_RIGHT: return "[D-Pad →]"
+					DEVICE_PS, DEVICE_STEAM_DECK:
+						res = "[R1]"
+					DEVICE_SWITCH:
+						res = "[R]"
+					_:
+						res = "[RB]"
+			JOY_BUTTON_DPAD_UP:
+				res = "[D-Pad ↑]"
+			JOY_BUTTON_DPAD_DOWN:
+				res = "[D-Pad ↓]"
+			JOY_BUTTON_DPAD_LEFT:
+				res = "[D-Pad ←]"
+			JOY_BUTTON_DPAD_RIGHT:
+				res = "[D-Pad →]"
 			JOY_BUTTON_MISC1:
 				match dev:
-					DEVICE_PS: return "[Mic]"
-					DEVICE_XBOX: return "[Share]"
-					DEVICE_SWITCH: return "[Capture]"
-					_: return "[Misc]"
+					DEVICE_PS:
+						res = "[Mic]"
+					DEVICE_XBOX:
+						res = "[Share]"
+					DEVICE_SWITCH:
+						res = "[Capture]"
+					_:
+						res = "[Misc]"
 			_:
-				return "[Btn %d]" % int(btn)
+				res = "[Btn %d]" % int(btn)
+		return res
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
 		var pos := jm.axis_value >= 0.0
 		match jm.axis:
 			JOY_AXIS_TRIGGER_LEFT:
 				match dev:
-					DEVICE_PS, DEVICE_STEAM_DECK: return "[L2]"
-					DEVICE_SWITCH: return "[ZL]"
-					_: return "[LT]"
+					DEVICE_PS, DEVICE_STEAM_DECK:
+						res = "[L2]"
+					DEVICE_SWITCH:
+						res = "[ZL]"
+					_:
+						res = "[LT]"
 			JOY_AXIS_TRIGGER_RIGHT:
 				match dev:
-					DEVICE_PS, DEVICE_STEAM_DECK: return "[R2]"
-					DEVICE_SWITCH: return "[ZR]"
-					_: return "[RT]"
+					DEVICE_PS, DEVICE_STEAM_DECK:
+						res = "[R2]"
+					DEVICE_SWITCH:
+						res = "[ZR]"
+					_:
+						res = "[RT]"
 			JOY_AXIS_LEFT_X:
-				return "[Stick Sx →]" if pos else "[Stick Sx ←]"
+				res = "[Stick Sx →]" if pos else "[Stick Sx ←]"
 			JOY_AXIS_LEFT_Y:
-				return "[Stick Sx ↓]" if pos else "[Stick Sx ↑]"
+				res = "[Stick Sx ↓]" if pos else "[Stick Sx ↑]"
 			JOY_AXIS_RIGHT_X:
-				return "[Stick Dx →]" if pos else "[Stick Dx ←]"
+				res = "[Stick Dx →]" if pos else "[Stick Dx ←]"
 			JOY_AXIS_RIGHT_Y:
-				return "[Stick Dx ↓]" if pos else "[Stick Dx ↑]"
+				res = "[Stick Dx ↓]" if pos else "[Stick Dx ↑]"
 			_:
-				return "[Axis %d %s]" % [int(jm.axis), "+" if pos else "-"]
-	return "[?]"
+				res = "[Axis %d %s]" % [int(jm.axis), "+" if pos else "-"]
+		return res
+	return res
 
-func get_action_binding_label(action_name: String, scope: String = BINDING_SCOPE_PC, device_type: String = "") -> String:
+
+func get_action_binding_label(
+	action_name: String, scope: String = BINDING_SCOPE_PC, device_type: String = ""
+) -> String:
 	if not InputMap.has_action(action_name):
 		return "[-]"
 	var parts: Array[String] = []
@@ -1646,11 +1879,14 @@ func get_action_binding_label(action_name: String, scope: String = BINDING_SCOPE
 		return "[-]"
 	return " / ".join(parts)
 
+
 func get_action_pc_binding_label(action_name: String) -> String:
 	return get_action_binding_label(action_name, BINDING_SCOPE_PC)
 
+
 func get_action_joypad_binding_label(action_name: String, device_type: String = "") -> String:
 	return get_action_binding_label(action_name, BINDING_SCOPE_GAMEPAD, device_type)
+
 
 func apply_pc_preset(preset_id: String) -> void:
 	var normalized := PRESET_KEYBOARD_ONLY if preset_id == PRESET_KEYBOARD_ONLY else PRESET_PC_PRIMARY
@@ -1708,6 +1944,7 @@ func apply_pc_preset(preset_id: String) -> void:
 	_replace_pc_events("cam_orbit_hold", [_make_key_event(KEY_ALT), _make_mouse_event(MOUSE_BUTTON_MIDDLE)])
 	_refresh_kbm_channels()
 
+
 func set_pc_preset(preset_id: String) -> void:
 	apply_pc_preset(preset_id)
 	_clear_scope_bindings(BINDING_SCOPE_PC)
@@ -1719,8 +1956,10 @@ func set_pc_preset(preset_id: String) -> void:
 	preset_changed.emit(current_preset)
 	input_device_changed.emit(current_device)
 
+
 func get_move_vector_2d() -> Vector2:
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back", stick_deadzone)
+
 
 func get_camera_relative_move_xz(camera: Camera3D = null) -> Vector3:
 	var move_vec := get_move_vector_2d()
@@ -1740,6 +1979,7 @@ func get_camera_relative_move_xz(camera: Camera3D = null) -> Vector3:
 		return Vector3.ZERO
 	return Vector3(move_vec.x, 0.0, move_vec.y).normalized() * mag
 
+
 func get_relative_direction(move_world_xz: Vector3, actor_pos: Vector3, target_pos: Vector3) -> String:
 	var flat_move := Vector2(move_world_xz.x, move_world_xz.z)
 	if flat_move.length() < stick_deadzone:
@@ -1754,31 +1994,44 @@ func get_relative_direction(move_world_xz: Vector3, actor_pos: Vector3, target_p
 		return DIR_DOWN
 	return DIR_NEUTRAL
 
+
 func get_relative_direction_symbol(move_world_xz: Vector3, actor_pos: Vector3, target_pos: Vector3) -> String:
 	match get_relative_direction(move_world_xz, actor_pos, target_pos):
-		DIR_UP: return "↑"
-		DIR_DOWN: return "↓"
-		_: return "N"
+		DIR_UP:
+			return "↑"
+		DIR_DOWN:
+			return "↓"
+		_:
+			return "N"
+
 
 func _get_glyph_table() -> Dictionary:
 	var active_set := get_active_glyph_set()
 	var base_tbl: Dictionary = {}
-	var fallback_tbl: Dictionary = GLYPHS_KBM_KB_ONLY if (current_device == DEVICE_KBM and current_preset == PRESET_KEYBOARD_ONLY) else (GLYPHS_KBM_PRIMARY if current_device == DEVICE_KBM else GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY))
+	var fallback_tbl: Dictionary = (
+		GLYPHS_KBM_KB_ONLY
+		if (current_device == DEVICE_KBM and current_preset == PRESET_KEYBOARD_ONLY)
+		else (GLYPHS_KBM_PRIMARY if current_device == DEVICE_KBM else GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY))
+	)
 	if active_set != null and not active_set.glyphs.is_empty():
 		base_tbl = fallback_tbl.merged(active_set.glyphs, true)
 	else:
 		base_tbl = fallback_tbl
 	return _resolve_live_glyph_table(current_device, base_tbl)
 
+
 func _translate_glyph_value(raw_val: String) -> String:
 	return tr(raw_val)
+
 
 func get_device_label() -> String:
 	return _translate_glyph_value(str(_get_glyph_table().get("DEVICE_LABEL", "INPUT_DEVICE_KBM")))
 
+
 func glyph(token: String, compact: bool = false) -> String:
 	var raw := _translate_glyph_value(str(_get_glyph_table().get(token, "[" + token + "]")))
 	return _compact_glyph(raw) if compact else raw
+
 
 func format_tokens(template: String, compact: bool = false) -> String:
 	var out := template
@@ -1790,8 +2043,10 @@ func format_tokens(template: String, compact: bool = false) -> String:
 			out = out.replace(placeholder, _compact_glyph(val) if compact else val)
 	return out
 
+
 func format_tokens_compact(template: String) -> String:
 	return format_tokens(template, true)
+
 
 func format_steps(steps: Array) -> String:
 	var parts: Array[String] = []
@@ -1799,8 +2054,10 @@ func format_steps(steps: Array) -> String:
 		parts.append(glyph(str(s)))
 	return " → ".join(parts)
 
+
 func get_hud_quick_bar() -> String:
 	return format_tokens(tr("HUD_QUICK_BAR"))
+
 
 func get_compact_device_hint() -> String:
 	return tr("HUD_INPUT_HINT") % get_device_label()
@@ -1811,7 +2068,9 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 		return _get_glyph_table()
 	match ch.profile:
 		PlayerInputChannel.PROFILE_KBM_ONLY:
-			var base_tbl: Dictionary = GLYPHS_KBM_KB_ONLY if current_preset == PRESET_KEYBOARD_ONLY else GLYPHS_KBM_PRIMARY
+			var base_tbl: Dictionary = (
+				GLYPHS_KBM_KB_ONLY if current_preset == PRESET_KEYBOARD_ONLY else GLYPHS_KBM_PRIMARY
+			)
 			var kbm_set := get_glyph_set("kbm_only" if current_preset == PRESET_KEYBOARD_ONLY else "kbm")
 			if kbm_set != null and not kbm_set.glyphs.is_empty():
 				base_tbl = kbm_set.glyphs
@@ -1823,7 +2082,11 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 		PlayerInputChannel.PROFILE_JOYPAD_SLOT:
 			var dev_type: String = _classify_joypad(ch.joy_device_id) if ch.joy_device_id >= 0 else DEVICE_GAMEPAD
 			var pad_set := get_glyph_set(dev_type)
-			var base_pad_tbl: Dictionary = pad_set.glyphs if (pad_set != null and not pad_set.glyphs.is_empty()) else GLYPHS.get(dev_type, GLYPHS["gamepad"])
+			var base_pad_tbl: Dictionary = (
+				pad_set.glyphs
+				if (pad_set != null and not pad_set.glyphs.is_empty())
+				else GLYPHS.get(dev_type, GLYPHS["gamepad"])
+			)
 			var pad_tbl: Dictionary = _resolve_live_glyph_table(dev_type, base_pad_tbl)
 			var chord_inner := _strip_brackets(str(pad_tbl.get("GRAB", "[X+Y]")))
 			match dev_type:
@@ -1835,7 +2098,11 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 					pad_tbl["GRAB"] = "[%s / RS]" % chord_inner
 			var slot_num: int = maxi(1, ch.joypad_slot_index + 1)
 			var base_lbl: String = _translate_glyph_value(str(pad_tbl.get("DEVICE_LABEL", "GAMEPAD")))
-			pad_tbl["DEVICE_LABEL"] = "%s (PAD %d)" % [base_lbl, slot_num] if ch.joy_device_id >= 0 else "%s (PAD %d OFF)" % [base_lbl, slot_num]
+			pad_tbl["DEVICE_LABEL"] = (
+				"%s (PAD %d)" % [base_lbl, slot_num]
+				if ch.joy_device_id >= 0
+				else "%s (PAD %d OFF)" % [base_lbl, slot_num]
+			)
 			return pad_tbl
 	return _get_glyph_table()
 
