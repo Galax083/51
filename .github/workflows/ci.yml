@@ -181,11 +181,39 @@ jobs:
           fi
           python3 -m unittest discover -s tests -v
 
+  python-tests:
+    name: Python Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python -m pip install --disable-pip-version-check pytest==9.2.0
+
+      - name: Run Python unit tests with JUnit XML report
+        run: pytest -v --junitxml=test-results/python-tests.xml tests
+
+      - name: Upload JUnit XML test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-unit-test-results
+          path: test-results/python-tests.xml
+
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations
     needs:
       - godot-verify
       - python-tools
+      - python-tests
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

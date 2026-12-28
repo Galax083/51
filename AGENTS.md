@@ -31,7 +31,7 @@
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
 
 ## Parità CI & Release Locale (`.github/workflows/ci.yml` e `.github/workflows/release-windows.yml`)
-Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify` e `python-tools`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
+Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify`, `python-tools` e `python-tests`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
 
 1. **Import risorse Godot 4.8 (headless):**
    ```bash
@@ -55,12 +55,13 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
    ! grep -aqE "SCRIPT ERROR|Parse Error|\[FAIL\]" /tmp/godot-verify-project.log
    ```
    *(Criteri di fallimento identici al gate pre-export di `.github/workflows/release-windows.yml` e a `tools/release_sync.py`: qualsiasi exit code non-zero oppure qualsiasi riga corrispondente a `SCRIPT ERROR`, `Parse Error` o `[FAIL]` blocca l'export e la pubblicazione della release.)*
-5. **Controllo sintattico e test unitari Python (job CI `python-tools`):**
-   Il job `python-tools` in `.github/workflows/ci.yml` esegue sia la compilazione sintattica di tutti gli script in `tools/` sia l'intera suite di test unitari in `tests/`:
+5. **Controllo sintattico e test unitari Python (job CI `python-tools` e `python-tests`):**
+   In `.github/workflows/ci.yml`, il job `python-tools` (`Python Tools Syntax Check`) verifica la compilazione sintattica di `tools/*.py`, mentre il job dedicato `python-tests` (`Python Unit Tests`) esegue l'intera suite in `tests/` con `pytest` e carica il report JUnit XML (`python-unit-test-results`). In locale esegui:
    ```bash
    python3 -m py_compile tools/*.py
    python3 -m unittest discover -s tests -v
    ```
+   *(Opzionale, per generare in locale lo stesso report JUnit XML del job `python-tests`: `pytest -v --junitxml=test-results/python-tests.xml tests`.)*
 6. **Verifica locale Godot tramite `tools/release_sync.py` (fail-closed di default):**
    - `tools/release_sync.py` risolve `GODOT_BIN` nell'ordine: `godot` nel `PATH`, `C:/Tools/Godot/godot.cmd` (Windows) oppure `~/tools/godot/godot`.
    - Controllo headless locale (esegue `--headless --path . --quit` e `res://scenes/tools/verify_project.tscn`):
