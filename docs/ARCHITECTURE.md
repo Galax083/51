@@ -33,7 +33,7 @@
 | `scripts/visual/` | Costruzione modelli e visual (`CharacterModelBuilder.gd`, ecc.) |
 | `scripts/title/`, `scripts/ui/`, `scripts/tools/` | Menu titolo, `InputPromptManager`, `LiveQaRunner` |
 | `resources/fighters/` | Schede lottatori (`*.tres`) |
-| `resources/input/`, `resources/ui/` | Configurazioni input e tema UI (`slaughter_theme.tres`) |
+| `resources/input/` | Configurazioni input (tema UI centralizzato in `scripts/ui/UiThemeFactory.gd`) |
 | `assets/models/` | Modelli `.glb` e sidecar `.blueprint.json` (`accessories/`, `characters/`, `props/`, `weapons/`) |
 | `tools/` | Script esterni di automazione (es. `run_live_qa.py`) |
 | `docs/` | Documentazione tecnica (`ARCHITECTURE.md`, `ASSET_CATALOG.md`, `references/`) |

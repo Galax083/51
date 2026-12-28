@@ -39,6 +39,7 @@ func _exit_tree() -> void:
 			gs.disconnect("settings_changed", cb_set)
 
 func _build_ui() -> void:
+	UiThemeFactory.apply_shared_theme(self)
 	var dim := ColorRect.new()
 	dim.color = Color(0.01, 0.02, 0.04, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)

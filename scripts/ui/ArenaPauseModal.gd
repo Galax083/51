@@ -53,6 +53,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	UiThemeFactory.apply_shared_theme(self)
 	_build_ui()
 	_sync_settings_from_state()
 
@@ -83,13 +84,12 @@ func _build_ui() -> void:
 	var modal_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(
 		UiThemeFactory.COL_ACCENT,
 		Color(0.038, 0.055, 0.078, 0.95),
-		2
+		2,
+		14,
+		30,
+		24
 	)
-	modal_sb.content_margin_left = 30
-	modal_sb.content_margin_right = 30
-	modal_sb.content_margin_top = 24
-	modal_sb.content_margin_bottom = 24
-	_modal_panel.add_theme_stylebox_override("panel", modal_sb)
+	UiThemeFactory.apply_panel_style(_modal_panel, modal_sb)
 	UiThemeFactory.attach_glass_blur_backdrop(_modal_panel, Color(0.028, 0.044, 0.064, 0.86), 3.0)
 	UiThemeFactory.add_corner_brackets(_modal_panel, UiThemeFactory.COL_ACCENT, 20.0, 1.4)
 	outer_margin.add_child(_modal_panel)
@@ -426,18 +426,18 @@ func set_movelist_text(txt: String) -> void:
 
 
 func refresh_theme_and_settings() -> void:
+	UiThemeFactory.apply_shared_theme(self)
 	UiThemeFactory.refresh_node_typography(self)
 	if _modal_panel != null and is_instance_valid(_modal_panel):
 		var modal_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(
 			UiThemeFactory.COL_ACCENT,
 			Color(0.038, 0.055, 0.078, 0.95),
-			2
+			2,
+			14,
+			30,
+			24
 		)
-		modal_sb.content_margin_left = 30
-		modal_sb.content_margin_right = 30
-		modal_sb.content_margin_top = 24
-		modal_sb.content_margin_bottom = 24
-		_modal_panel.add_theme_stylebox_override("panel", modal_sb)
+		UiThemeFactory.apply_panel_style(_modal_panel, modal_sb)
 	UiThemeFactory.refresh_node_high_contrast(self)
 	_sync_settings_from_state()
 
