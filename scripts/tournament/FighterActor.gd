@@ -29,6 +29,7 @@ signal status_tick_damaged(victim: FighterActor, dmg: float, status_id: String)
 signal knocked_out(victim: FighterActor)
 signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
+signal action_denied(action_id: String, reason: String, detail: Dictionary)
 
 const GRAVITY := 25.0
 const MAX_HP := 1000.0
@@ -1261,7 +1262,13 @@ func _start_dash_step(dir: Vector3) -> void:
 	AudioManager.play_sfx("jump")
 
 func perform_substitution() -> bool:
-	if sim.sub_cd > 0.0 or sim.state == FighterSimulation.State.KO or sim.state == FighterSimulation.State.VICTORY:
+	if sim.state == FighterSimulation.State.KO or sim.state == FighterSimulation.State.VICTORY:
+		return false
+	if sim.sub_cd > 0.0:
+		action_denied.emit("substitution", "cooldown", {
+			"remaining_cd": sim.sub_cd,
+			"max_cd": sim.get_sub_cooldown(base_sub_cooldown),
+		})
 		return false
 	var can_escape := (
 		sim.state == FighterSimulation.State.HITSTUN
@@ -1272,6 +1279,10 @@ func perform_substitution() -> bool:
 		or sim.state == FighterSimulation.State.BLOCKING
 	)
 	if not can_escape:
+		action_denied.emit("substitution", "state_blocked", {
+			"remaining_cd": 0.0,
+			"state": FighterSimulation.state_to_string(sim.state),
+		})
 		return false
 	if _grabbed_by != null and is_instance_valid(_grabbed_by):
 		_grabbed_by._release_grab(false)
@@ -1548,6 +1559,13 @@ func perform_special(rel_dir: String = "") -> MoveData:
 	if md == null:
 		return null
 	if not sim.spend_sp(md.sp_cost):
+		action_denied.emit("special", "low_sp", {
+			"required_sp": md.sp_cost,
+			"current_sp": sim.sp,
+			"missing_sp": maxf(0.0, md.sp_cost - sim.sp),
+			"move_name": md.move_name,
+			"move_id": md.move_id,
+		})
 		return null
 	sp = sim.sp
 	sp_changed.emit(sim.sp, sim.max_sp)

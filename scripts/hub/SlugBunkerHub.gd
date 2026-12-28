@@ -167,6 +167,15 @@ var _sealed_popup_close_btn: Button = null
 var _exit_modal: Control = null
 var _exit_modal_open: bool = false
 var _exit_cancel_btn: Button = null
+var _save_recovery_modal: Control = null
+var _save_recovery_open: bool = false
+var _save_recovery_body_lbl: Label = null
+var _save_recovery_file_lbl: Label = null
+var _save_recovery_checksum_lbl: Label = null
+var _save_recovery_feedback_lbl: Label = null
+var _save_recovery_import_btn: Button = null
+var _save_recovery_new_btn: Button = null
+var _save_recovery_import_dialog: FileDialog = null
 var _hint_bar_lbl: Label = null
 
 # Overlay riutilizzabile (TitleScreen.gd) per Alpha 0.2 -> 0.3
@@ -213,6 +222,7 @@ func _ready() -> void:
 	_build_quick_menu()
 	_build_sealed_popup()
 	_build_exit_modal()
+	_build_save_recovery_modal()
 
 	RenderPipeline2026.configure_viewport(get_viewport())
 	var max_sh: int = RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
@@ -241,22 +251,37 @@ func _ready() -> void:
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
-		SteamManager.set_rich_presence("Slug Bunker Void Hub (Alpha 0.6)")
+		SteamManager.set_rich_presence("Slug Bunker Void Hub (%s)" % _get_build_version())
 
 	set_process(false)
 	ensure_camera_active()
 
 	if has_node("/root/GameState"):
-		if GameState.save_recovery_pending:
-			pass
+		var recovery_notice: Dictionary = GameState.consume_save_recovery_notice()
+		var recovery_status: String = str(recovery_notice.get("status", ""))
+		if recovery_status == "failed" or GameState.save_recovery_pending:
+			if has_node("/root/RuntimeRecoveryOverlay"):
+				var rro: Node = get_node("/root/RuntimeRecoveryOverlay")
+				if rro.has_method("is_recovery_visible") and bool(rro.call("is_recovery_visible")):
+					rro.call("dismiss", "hub_modal")
+			_open_save_recovery_modal(recovery_notice)
+		elif recovery_status == "recovered_bak":
+			GameState.consume_auto_login_banner()
+			var bak_msg: String = str(recovery_notice.get("message", "AVVISO INTEGRITÀ: profilo ripristinato automaticamente dal backup (.bak)."))
+			show_toast(bak_msg, 5.0)
 		elif not GameState.profile_registered and not GameState.is_guest_session:
-			open_id_me_onboarding(false)
+			GameState.start_guest_session()
+			_refresh_quick_menu_status_badge()
+			if _player != null:
+				_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+				_player.set_movement_locked(false)
+			show_toast("SESSIONE OSPITE ATTIVA — Registra il profilo ID|Me in qualsiasi momento dal terminale", 4.2)
 		else:
 			var welcome_msg: String = GameState.consume_auto_login_banner()
 			if not welcome_msg.is_empty():
 				show_toast(welcome_msg, 3.6)
 
-	if not _id_me_open and not (has_node("/root/GameState") and GameState.save_recovery_pending):
+	if not _id_me_open and not _save_recovery_open and not (has_node("/root/GameState") and GameState.save_recovery_pending):
 		if has_node("/root/HubSceneRouter"):
 			var pending_ov: String = str(get_node("/root/HubSceneRouter").call("consume_pending_hub_overlay"))
 			if not pending_ov.is_empty():
@@ -1025,7 +1050,8 @@ func _build_hud() -> void:
 	top_bar.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	top_bar.position = Vector2(20, 18)
 	var tb_lbl := Label.new()
-	tb_lbl.text = "SLUG BUNKER VOID HUB // ALPHA 0.6"
+	tb_lbl.name = "HubVersionBadge"
+	tb_lbl.text = "SLUG BUNKER VOID HUB // %s" % _get_build_version().to_upper()
 	UiThemeFactory.apply_label(tb_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	tb_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top_bar.add_child(tb_lbl)
@@ -1561,6 +1587,234 @@ func _build_exit_modal() -> void:
 	)
 	row.add_child(confirm_btn)
 
+func _build_save_recovery_modal() -> void:
+	_save_recovery_modal = Control.new()
+	_save_recovery_modal.name = "SaveRecoveryModalOverlay"
+	_save_recovery_modal.theme = _ui_theme
+	_save_recovery_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_save_recovery_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	_save_recovery_modal.visible = false
+	_hud_layer.add_child(_save_recovery_modal)
+
+	var dim := ColorRect.new()
+	dim.name = "SaveRecoveryDim"
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.015, 0.025, 0.02, 0.90)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_save_recovery_modal.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_save_recovery_modal.add_child(center)
+
+	var card := PanelContainer.new()
+	card.name = "SaveRecoveryCard"
+	card.custom_minimum_size = Vector2(560, 0)
+	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(Color("#39ff7a")))
+	center.add_child(card)
+	UiThemeFactory.add_corner_brackets(card, Color("#39ff7a"), 22.0, 1.3)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 22)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	card.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	margin.add_child(vb)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	header.alignment = BoxContainer.ALIGNMENT_BEGIN
+	vb.add_child(header)
+
+	var badge_pill := UiThemeFactory.make_status_pill("ERRORE SALVATAGGIO", UiThemeFactory.COL_DANGER)
+	badge_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	badge_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for ch: Node in badge_pill.get_children():
+		if ch is Label:
+			(ch as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+	header.add_child(badge_pill)
+
+	var heading := Label.new()
+	heading.name = "SaveRecoveryHeading"
+	heading.text = "RECUPERO PROFILO ID|ME"
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(heading)
+	heading.add_theme_color_override("font_color", Color("#39ff7a"))
+	header.add_child(heading)
+
+	_save_recovery_body_lbl = Label.new()
+	_save_recovery_body_lbl.name = "SaveRecoveryBodyLabel"
+	_save_recovery_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_recovery_body_lbl.text = "Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
+	UiThemeFactory.apply_body(_save_recovery_body_lbl)
+	_save_recovery_body_lbl.add_theme_color_override("font_color", Color("#f4efe6"))
+	vb.add_child(_save_recovery_body_lbl)
+
+	var diag_panel := PanelContainer.new()
+	diag_panel.name = "SaveRecoveryDiagBox"
+	var diag_sb := StyleBoxFlat.new()
+	diag_sb.bg_color = Color(0.024, 0.039, 0.031, 0.92)
+	diag_sb.border_color = Color(0.56, 0.66, 0.60, 0.28)
+	diag_sb.set_border_width_all(1)
+	diag_sb.set_corner_radius_all(6)
+	diag_sb.content_margin_left = 14
+	diag_sb.content_margin_right = 14
+	diag_sb.content_margin_top = 10
+	diag_sb.content_margin_bottom = 10
+	diag_panel.add_theme_stylebox_override("panel", diag_sb)
+	vb.add_child(diag_panel)
+
+	var diag_vb := VBoxContainer.new()
+	diag_vb.add_theme_constant_override("separation", 4)
+	diag_panel.add_child(diag_vb)
+
+	_save_recovery_file_lbl = Label.new()
+	_save_recovery_file_lbl.name = "SaveRecoveryFileLabel"
+	_save_recovery_file_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_recovery_file_lbl.text = "FILE: user://save_data.json"
+	UiThemeFactory.apply_caption(_save_recovery_file_lbl)
+	_save_recovery_file_lbl.add_theme_color_override("font_color", Color("#9aa89f"))
+	diag_vb.add_child(_save_recovery_file_lbl)
+
+	_save_recovery_checksum_lbl = Label.new()
+	_save_recovery_checksum_lbl.name = "SaveRecoveryChecksumLabel"
+	_save_recovery_checksum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
+	UiThemeFactory.apply_caption(_save_recovery_checksum_lbl)
+	_save_recovery_checksum_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
+	diag_vb.add_child(_save_recovery_checksum_lbl)
+
+	_save_recovery_feedback_lbl = Label.new()
+	_save_recovery_feedback_lbl.name = "SaveRecoveryFeedbackLabel"
+	_save_recovery_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_recovery_feedback_lbl.visible = false
+	UiThemeFactory.apply_caption(_save_recovery_feedback_lbl)
+	_save_recovery_feedback_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	vb.add_child(_save_recovery_feedback_lbl)
+
+	var actions := HBoxContainer.new()
+	actions.name = "SaveRecoveryActionsRow"
+	actions.add_theme_constant_override("separation", 14)
+	vb.add_child(actions)
+
+	_save_recovery_import_btn = Button.new()
+	_save_recovery_import_btn.name = "SaveRecoveryImportBtn"
+	_save_recovery_import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_save_recovery_import_btn.custom_minimum_size = Vector2(0, 44)
+	_save_recovery_import_btn.text = "IMPORTA BACKUP JSON"
+	_save_recovery_import_btn.add_theme_stylebox_override(
+		"normal",
+		UiThemeFactory.make_button_style(Color("#39ff7a"), Color("#39ff7a"), 1)
+	)
+	_save_recovery_import_btn.add_theme_stylebox_override(
+		"hover",
+		UiThemeFactory.make_button_style(Color("#54ff8e"), Color("#54ff8e"), 1)
+	)
+	_save_recovery_import_btn.add_theme_color_override("font_color", Color("#06100a"))
+	_save_recovery_import_btn.add_theme_color_override("font_hover_color", Color("#06100a"))
+	_save_recovery_import_btn.pressed.connect(_on_save_recovery_import_pressed)
+	actions.add_child(_save_recovery_import_btn)
+
+	_save_recovery_new_btn = Button.new()
+	_save_recovery_new_btn.name = "SaveRecoveryNewProfileBtn"
+	_save_recovery_new_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_save_recovery_new_btn.custom_minimum_size = Vector2(0, 44)
+	_save_recovery_new_btn.text = "CREA NUOVO PROFILO"
+	_save_recovery_new_btn.add_theme_stylebox_override(
+		"normal",
+		UiThemeFactory.make_button_style(Color(0.96, 0.94, 0.90, 0.28), Color(0.09, 0.11, 0.10, 0.78), 1)
+	)
+	_save_recovery_new_btn.add_theme_color_override("font_color", Color("#f4efe6"))
+	_save_recovery_new_btn.pressed.connect(_on_save_recovery_new_profile_pressed)
+	actions.add_child(_save_recovery_new_btn)
+
+	var helper_lbl := Label.new()
+	helper_lbl.name = "SaveRecoveryHelperLabel"
+	helper_lbl.text = "I backup esportati si trovano nella cartella user://backups"
+	helper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	helper_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(helper_lbl)
+	helper_lbl.add_theme_color_override("font_color", Color("#829188"))
+	vb.add_child(helper_lbl)
+
+func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
+	_save_recovery_open = true
+	var file_path: String = str(notice.get("file_path", ""))
+	if file_path.is_empty() and has_node("/root/GameState"):
+		file_path = str(GameState.last_recovery_context.get("file_path", GameState.SAVE_DATA_PATH))
+	var reason: String = str(notice.get("reason", ""))
+	if reason.is_empty() and has_node("/root/GameState"):
+		reason = str(GameState.last_recovery_context.get("reason", "corrupted"))
+	var body_txt: String = str(notice.get("message", ""))
+	if not body_txt.is_empty() and _save_recovery_body_lbl != null:
+		_save_recovery_body_lbl.text = body_txt
+	if _save_recovery_file_lbl != null:
+		_save_recovery_file_lbl.text = "FILE: %s" % (file_path if not file_path.is_empty() else "user://save_data.json")
+	if _save_recovery_checksum_lbl != null:
+		if reason == "checksum_mismatch":
+			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
+		else:
+			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: FILE CORROTTO O NON LEGGIBILE"
+	if _save_recovery_feedback_lbl != null:
+		_save_recovery_feedback_lbl.text = ""
+		_save_recovery_feedback_lbl.visible = false
+	if _save_recovery_modal != null:
+		_save_recovery_modal.visible = true
+	if _player != null:
+		_player.set_movement_locked(true)
+		_player.set_mouse_capture(false)
+	if DisplayServer.get_name() != "headless" and _save_recovery_import_btn != null and is_instance_valid(_save_recovery_import_btn):
+		_save_recovery_import_btn.call_deferred("grab_focus")
+
+func _close_save_recovery_modal() -> void:
+	_save_recovery_open = false
+	if _save_recovery_modal != null:
+		_save_recovery_modal.visible = false
+	if _player != null:
+		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+	ensure_camera_active()
+
+func _on_save_recovery_import_pressed() -> void:
+	var backups_abs: String = ProjectSettings.globalize_path("user://backups")
+	DirAccess.make_dir_recursive_absolute(backups_abs)
+	if _save_recovery_import_dialog == null or not is_instance_valid(_save_recovery_import_dialog):
+		_save_recovery_import_dialog = FileDialog.new()
+		_save_recovery_import_dialog.name = "SaveRecoveryImportDialog"
+		_save_recovery_import_dialog.title = "Seleziona Backup Profilo JSON"
+		_save_recovery_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_save_recovery_import_dialog.access = FileDialog.ACCESS_USERDATA
+		_save_recovery_import_dialog.filters = PackedStringArray(["*.json ; Backup JSON"])
+		_save_recovery_import_dialog.file_selected.connect(_on_save_recovery_file_selected)
+		_save_recovery_modal.add_child(_save_recovery_import_dialog)
+	_save_recovery_import_dialog.current_dir = "user://backups"
+	if DisplayServer.get_name() != "headless":
+		_save_recovery_import_dialog.popup_centered_ratio(0.65)
+
+func _on_save_recovery_file_selected(path: String) -> void:
+	if not has_node("/root/GameState"):
+		return
+	var res: Dictionary = GameState.import_profile_backup(path)
+	if bool(res.get("ok", false)):
+		_close_save_recovery_modal()
+		_refresh_quick_menu_status_badge()
+		if _player != null:
+			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+		show_toast("BACKUP RIPRISTINATO: %s // ID CONNESSO" % GameState.agent_tag, 4.0)
+	elif _save_recovery_feedback_lbl != null:
+		_save_recovery_feedback_lbl.text = str(res.get("error", "Errore importazione backup JSON."))
+		_save_recovery_feedback_lbl.visible = true
+
+func _on_save_recovery_new_profile_pressed() -> void:
+	_close_save_recovery_modal()
+	if has_node("/root/GameState"):
+		GameState.confirm_new_profile_after_corruption()
+
 func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	if _player != null:
 		_player.teleport_to_anchor(target_pos, target_yaw)
@@ -1940,9 +2194,12 @@ func _on_profile_switched(_uid: String) -> void:
 func _on_save_recovery_resolved(choice: String) -> void:
 	if not has_node("/root/GameState"):
 		return
+	if _save_recovery_open:
+		_close_save_recovery_modal()
 	if choice == "new_profile" and not GameState.profile_registered:
-		open_id_me_onboarding(false)
+		open_id_me_onboarding(true)
 	elif choice == "reloaded" and GameState.profile_registered:
+		_refresh_quick_menu_status_badge()
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 		var welcome_msg: String = GameState.consume_auto_login_banner()
@@ -1968,16 +2225,7 @@ func _refresh_interact_banner() -> void:
 
 func _get_hub_interact_glyph() -> String:
 	if has_node("/root/InputPromptManager"):
-		var dev: String = str(InputPromptManager.current_device)
-		match dev:
-			"ps":
-				return "[×]"
-			"xbox":
-				return "[A]"
-			"switch":
-				return "[B]"
-			_:
-				return "[E]"
+		return InputPromptManager.glyph("INTERACT")
 	return "[E]"
 
 func _get_hub_quick_glyph() -> String:
@@ -2072,6 +2320,9 @@ func get_player() -> HubPlayerController:
 func ensure_camera_active() -> void:
 	if _player != null and is_instance_valid(_player):
 		_player.ensure_camera_active()
+
+func _get_build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
 
 func is_id_me_open() -> bool:
 	return _id_me_open

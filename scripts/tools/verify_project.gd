@@ -252,11 +252,15 @@ func _ready() -> void:
 		_check(t_inst.find_child("TitleKeyArt", true, false) != null, "TitleScreen ha TitleKeyArt")
 		_check(t_inst.find_child("MainMenuButtons", true, false) != null, "TitleScreen ha MainMenuButtons")
 		var menu_btns_ok := true
-		for bn in ["BtnTournament", "BtnSettings", "BtnLockedNuovoMondo", "BtnLockedStory", "BtnLockedMinigame", "BtnLockedRoom"]:
+		for bn in ["BtnTournament", "BtnSettings", "BtnAlbum"]:
 			if t_inst.find_child(bn, true, false) == null:
-				printerr("  [V14] Bottone menu mancante: ", bn)
+				printerr("  [V14] Bottone menu attivo mancante: ", bn)
 				menu_btns_ok = false
-		_check(menu_btns_ok, "TitleScreen contiene tutti i bottoni Beta attivi e bloccati")
+		for dead_bn in ["BtnLockedNuovoMondo", "BtnLockedStory", "BtnLockedMinigame", "BtnLockedRoom"]:
+			if t_inst.find_child(dead_bn, true, false) != null:
+				printerr("  [V14] Bottone dead-end Beta ancora presente: ", dead_bn)
+				menu_btns_ok = false
+		_check(menu_btns_ok, "TitleScreen espone solo i 3 flussi attivi (zero bottoni BLOCCATO IN BETA)")
 		t_inst._open_tournament_modal("roster")
 		_check(t_inst.find_child("StartTournamentButton", true, false) != null, "Modale Torneo ha StartTournamentButton")
 		_check(t_inst.find_child("FighterCardPortrait", true, false) != null, "Modale Torneo ha FighterCardPortrait")
@@ -1207,7 +1211,6 @@ func _ready() -> void:
 			acc_ok = false
 	var prev_eq := GameState.equipped_accessories.duplicate()
 	GameState.equipped_accessories.clear()
-	GameState.toggle_accessory("trilly")
 	var mods_always_on := GameState.get_active_wardrobe_modifiers().size()
 	# Migrazione non distruttiva: un flag legacy wardrobe_boosts_enabled=false nei salvataggi viene ignorato
 	var prev_save_dict: Dictionary = GameState._build_state_dict()
@@ -1215,9 +1218,8 @@ func _ready() -> void:
 	legacy_dict["wardrobe_boosts_enabled"] = false
 	legacy_dict["equipped_accessories"] = ["trilly", "maschera_neon", "mantello_nebbia", "bandana_slug"]
 	GameState._apply_progress_dict(legacy_dict)
-	var migrated_count: int = GameState.equipped_accessories.size()
 	var migrated_mods: Array[StatModifier] = GameState.get_active_wardrobe_modifiers()
-	var stacked_speed_mod: StatModifier = StatModifier.compose(migrated_mods)
+	var composed_all_21: StatModifier = StatModifier.compose(migrated_mods)
 	var jp_stack_mods: Array[StatModifier] = [
 		StatModifier.make_wardrobe_accessory("orologio_fermo"),
 		StatModifier.make_wardrobe_accessory("talismano_gufo"),
@@ -1235,9 +1237,23 @@ func _ready() -> void:
 	extreme_mod.transform_drain_mult = 0.1
 	var extreme_clamped: StatModifier = StatModifier.compose([extreme_mod])
 	var caps_ok: bool = (
-		migrated_count == StatModifier.MAX_EQUIPPED_ACCESSORIES
-		and migrated_mods.size() == StatModifier.MAX_EQUIPPED_ACCESSORIES
-		and is_equal_approx(stacked_speed_mod.move_speed_mult, StatModifier.MAX_MOVE_SPEED_MULT)
+		migrated_mods.size() == 21
+		and composed_all_21.move_speed_mult >= StatModifier.MIN_MOVE_SPEED_MULT
+		and composed_all_21.move_speed_mult <= StatModifier.MAX_MOVE_SPEED_MULT
+		and composed_all_21.atk_mult >= StatModifier.MIN_ATK_MULT
+		and composed_all_21.atk_mult <= StatModifier.MAX_ATK_MULT
+		and composed_all_21.def_mult >= StatModifier.MIN_DEF_MULT
+		and composed_all_21.def_mult <= StatModifier.MAX_DEF_MULT
+		and composed_all_21.sp_gain_mult >= StatModifier.MIN_SP_GAIN_MULT
+		and composed_all_21.sp_gain_mult <= StatModifier.MAX_SP_GAIN_MULT
+		and composed_all_21.jp_gain_mult >= StatModifier.MIN_JP_GAIN_MULT
+		and composed_all_21.jp_gain_mult <= StatModifier.MAX_JP_GAIN_MULT
+		and composed_all_21.sub_cooldown_mult >= StatModifier.MIN_SUB_COOLDOWN_MULT
+		and composed_all_21.sub_cooldown_mult <= StatModifier.MAX_SUB_COOLDOWN_MULT
+		and composed_all_21.dash_cooldown_mult >= StatModifier.MIN_DASH_COOLDOWN_MULT
+		and composed_all_21.dash_cooldown_mult <= StatModifier.MAX_DASH_COOLDOWN_MULT
+		and composed_all_21.transform_drain_mult >= StatModifier.MIN_TRANSFORM_DRAIN_MULT
+		and composed_all_21.transform_drain_mult <= StatModifier.MAX_TRANSFORM_DRAIN_MULT
 		and is_equal_approx(stacked_jp_mod.jp_gain_mult, StatModifier.MAX_JP_GAIN_MULT)
 		and is_equal_approx(extreme_clamped.atk_mult, StatModifier.MAX_ATK_MULT)
 		and is_equal_approx(extreme_clamped.def_mult, StatModifier.MIN_DEF_MULT)
@@ -1250,7 +1266,7 @@ func _ready() -> void:
 	)
 	GameState._apply_progress_dict(prev_save_dict)
 	GameState.equipped_accessories = prev_eq
-	_check(acc_ok and mods_always_on == 1 and caps_ok, "Alpha 0.7 Step 7A.4: 21 accessori sempre attivi (no toggle ON/OFF), migrazione legacy e cap anti-accumulo OK")
+	_check(acc_ok and mods_always_on == 21 and caps_ok, "DEC-02: tutti i 21 accessori sempre attivi sotto cap StatModifier.compose e migrazione legacy OK")
 
 	var brackets_ok := true
 	for bsz in [4, 8, 12, 16]:
@@ -1286,11 +1302,13 @@ func _ready() -> void:
 	var wg_b1 := ts_b1.find_child("WardrobeGrid", true, false) as GridContainer
 	var no_boost_toggle: bool = ts_b1.find_child("WardrobeBoostToggle", true, false) == null
 	var has_always_active_badge: bool = ts_b1.find_child("WardrobeAlwaysActiveBadge", true, false) != null
-	if wg_b1 == null or wg_b1.get_child_count() != 21 or not no_boost_toggle or not has_always_active_badge:
+	var has_summary_panel: bool = ts_b1.find_child("WardrobeSummaryPanel", true, false) != null
+	var zero_manual_toggles: bool = wg_b1 != null and _count_type(wg_b1, Button) == 0
+	if wg_b1 == null or wg_b1.get_child_count() != 21 or not no_boost_toggle or not has_always_active_badge or not has_summary_panel or not zero_manual_toggles:
 		tabs_b1_ok = false
 	ts_b1.close_overlay()
 	ts_b1.free()
-	_check(tabs_b1_ok, "Beta 1 / Alpha 0.7: Hub Combattimento 4 voci + griglia 16 slot + 21 accessori sempre attivi (no toggle) OK")
+	_check(tabs_b1_ok, "DEC-02: Hub Combattimento 4 voci + griglia 16 slot + Wardrobe read-only 21 accessori (0 bottoni toggle) OK")
 
 	var ai_b1_ok := true
 	var fa_b1 := FighterActor.new()
@@ -3105,13 +3123,41 @@ func _ready() -> void:
 		ef_2p._unhandled_input(ev_p2_h_up)
 		p2_heavy_held_ok = p2_heavy_held_ok and (not ef_2p.sim.heavy_held)
 
-		# P2 Combo Panel & Movelist P1/P2 Tab Toggle
+		# P2 Move Banner, Chain Label, Combo Panel, Controls Dock, PUNTO P2 & Max Combo P2 + Movelist P1/P2 Tab Toggle
 		var p2_combo_panel: Control = m_2p.find_child("P2ComboDamagePanel", true, false) as Control
 		var mv_tab_p1: Button = m_2p.find_child("MovelistTabP1", true, false) as Button
 		var mv_tab_p2: Button = m_2p.find_child("MovelistTabP2", true, false) as Button
+		m_2p._on_move_triggered(ef_2p, {"name": "Saw Slash", "kind": "melee", "trail": Color.RED})
+		ef_2p.combo_sequence_changed.emit("J -> K")
 		ef_2p.combo_hits = 3
 		m_2p._on_attack_landed(ef_2p, pf_2p, 120.0, {"dmg": 120.0, "trail": Color.RED}, false, false, "")
+		var p2_move_chain_ok: bool = (
+			m_2p._e_move_lbl != null and m_2p._e_move_lbl.text.contains("SAW SLASH")
+			and m_2p._e_chain_lbl != null and m_2p._e_chain_lbl.text == "J -> K"
+		)
 		var p2_combo_hud_ok: bool = p2_combo_panel != null and p2_combo_panel.visible and m_2p._e_combo_lbl != null and m_2p._e_combo_lbl.text.contains("3 HIT")
+		var p1_dock_chip: PanelContainer = m_2p.find_child("P1ControlsSummaryChip", true, false) as PanelContainer
+		var p2_dock_chip: PanelContainer = m_2p.find_child("P2ControlsSummaryChip", true, false) as PanelContainer
+		var p1_dock_lbl: Label = p1_dock_chip.get_child(0) as Label if (p1_dock_chip != null and p1_dock_chip.get_child_count() > 0) else null
+		var p2_dock_lbl: Label = p2_dock_chip.get_child(0) as Label if (p2_dock_chip != null and p2_dock_chip.get_child_count() > 0) else null
+		var dock_2p_ok: bool = (
+			p1_dock_lbl != null and p1_dock_lbl.text.contains("P1 (TASTIERA P1")
+			and p2_dock_lbl != null and p2_dock_lbl.text.contains("P2 (TASTIERA P2")
+		)
+		# Verify PUNTO P2 on K.O. and Time Over + Max Combo P2 in match summary
+		m_2p._pending_ko_p1 = true
+		m_2p._pending_ko_p2 = false
+		m_2p._finalize_ko_slowmo()
+		var ko_p2_ok: bool = m_2p._banner_lbl != null and m_2p._banner_lbl.text.contains("PUNTO P2")
+		m_2p._phase = "fight"
+		pf_2p.hp = 100.0
+		ef_2p.hp = 500.0
+		m_2p.resolve_time_over()
+		var to_p2_ok: bool = m_2p._banner_lbl != null and m_2p._banner_lbl.text.contains("PUNTO P2")
+		m_2p._e_rounds = m_2p._rounds_to_win
+		m_2p._finish_match()
+		var max_combo_p2_ok: bool = m_2p._end_summary_lbl != null and m_2p._end_summary_lbl.text.contains("Max Combo P2: 3 HIT")
+
 		m_2p._set_movelist_slot(1)
 		var mv_txt_p1: String = m_2p._movelist_body.text if m_2p._movelist_body != null else ""
 		m_2p._set_movelist_slot(2)
@@ -3121,9 +3167,86 @@ func _ready() -> void:
 			and mv_txt_p1.contains("NASTYSEAN") and mv_txt_p1.contains("TASTIERA P1")
 			and mv_txt_p2.contains("SONNY_SAWJ") and mv_txt_p2.contains("TASTIERA P2")
 		)
+		# Verify strict key disjointness between P1 and P2 shared_kb clusters under pc_primary as well
+		InputManager.apply_pc_preset(InputManager.PRESET_PC_PRIMARY)
+		var p1_shared_keys: Array[Key] = [
+			PlayerInputChannel.SHARED_P1_MOVE_LEFT, PlayerInputChannel.SHARED_P1_MOVE_RIGHT,
+			PlayerInputChannel.SHARED_P1_MOVE_UP, PlayerInputChannel.SHARED_P1_MOVE_DOWN,
+			PlayerInputChannel.SHARED_P1_LIGHT, PlayerInputChannel.SHARED_P1_HEAVY,
+			PlayerInputChannel.SHARED_P1_SPECIAL, PlayerInputChannel.SHARED_P1_SUBSTITUTION,
+			PlayerInputChannel.SHARED_P1_BLOCK, PlayerInputChannel.SHARED_P1_JUMP,
+			PlayerInputChannel.SHARED_P1_DASH, PlayerInputChannel.SHARED_P1_GRAB,
+			PlayerInputChannel.SHARED_P1_TRANSFORM,
+		]
+		var disjoint_sets_ok: bool = true
+		for k1: Key in p1_shared_keys:
+			if p2_keys.has(k1):
+				disjoint_sets_ok = false
+				break
 		var bindings_preserved: bool = GameState.custom_bindings == prev_custom_2p
-		_check(shared_iso_ok and p2_heavy_held_ok and p2_combo_hud_ok and p2_movelist_ok and bindings_preserved, "Local 2P shared_kb (con keyboard_only attivo): zero collisioni, Hold-Heavy P2, Combo HUD P2 e Movelist P1/P2 OK")
+		_check(
+			shared_iso_ok and disjoint_sets_ok and p2_heavy_held_ok and p2_move_chain_ok and p2_combo_hud_ok and dock_2p_ok and ko_p2_ok and to_p2_ok and max_combo_p2_ok and p2_movelist_ok and bindings_preserved,
+			"Local 2P shared_kb (pc_primary + keyboard_only): zero collisioni, Hold-Heavy P2, HUD P2, Controls Dock 2P, PUNTO P2, Max Combo P2 e Movelist P1/P2 OK"
+		)
 		m_2p.free()
+
+		# 4. TournamentMatch dynamic non-zero joypad ID preservation in pad_vs_pad & kbm_vs_pad + PUNTO CPU in 1P
+		InputManager.set_connected_joypads_override([2, 5])
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "pad_vs_pad",
+		}
+		var m_pad2p: Node = tour_2p_ps.instantiate()
+		add_child(m_pad2p)
+		var pf_pad: FighterActor = m_pad2p.find_child("PlayerFighter", true, false) as FighterActor
+		var ef_pad: FighterActor = m_pad2p.find_child("EnemyFighter", true, false) as FighterActor
+		var tm_pad_vs_pad_ok: bool = (
+			pf_pad != null and ef_pad != null
+			and pf_pad.input_channel != null and pf_pad.input_channel.joy_device_id == 2
+			and ef_pad.input_channel != null and ef_pad.input_channel.joy_device_id == 5
+			and InputManager.get_rumble_device_for_slot(1) == 2
+			and InputManager.get_rumble_device_for_slot(2) == 5
+		)
+		m_pad2p.free()
+
+		InputManager.set_connected_joypads_override([3])
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "kbm_vs_pad",
+		}
+		var m_kvp: Node = tour_2p_ps.instantiate()
+		add_child(m_kvp)
+		var ef_kvp: FighterActor = m_kvp.find_child("EnemyFighter", true, false) as FighterActor
+		var tm_kbm_vs_pad_ok: bool = (
+			ef_kvp != null and ef_kvp.input_channel != null and ef_kvp.input_channel.joy_device_id == 3
+			and InputManager.get_rumble_device_for_slot(1) == -1
+			and InputManager.get_rumble_device_for_slot(2) == 3
+		)
+		m_kvp.free()
+
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"p2_control_mode": "cpu",
+		}
+		var m_cpu: Node = tour_2p_ps.instantiate()
+		add_child(m_cpu)
+		m_cpu._pending_ko_p1 = true
+		m_cpu._pending_ko_p2 = false
+		m_cpu._finalize_ko_slowmo()
+		var ko_cpu_ok: bool = m_cpu._banner_lbl != null and m_cpu._banner_lbl.text.contains("PUNTO CPU")
+		m_cpu._phase = "fight"
+		m_cpu._player_fighter.hp = 100.0
+		m_cpu._enemy_fighter.hp = 500.0
+		m_cpu.resolve_time_over()
+		var to_cpu_ok: bool = m_cpu._banner_lbl != null and m_cpu._banner_lbl.text.contains("PUNTO CPU")
+		m_cpu.free()
+		_check(tm_pad_vs_pad_ok and tm_kbm_vs_pad_ok and ko_cpu_ok and to_cpu_ok, "TournamentMatch 2P: ID joypad dinamici preservati in pad_vs_pad/kbm_vs_pad e PUNTO CPU preservato in 1P OK")
 
 	InputManager.clear_connected_joypads_override()
 	InputManager.apply_pc_preset(prev_preset_2p)
@@ -3448,11 +3571,466 @@ func _ready() -> void:
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
 
+	# ── Guest Onboarding, Stable UID, Profile Controls & Unified Overlays Verification ──
+	# 1) First-run Hub launches into guest session with unlocked movement (no forced onboarding)
+	GameState.profile_registered = false
+	GameState.is_guest_session = false
+	GameState.slug_uid = ""
+	if mm_hub_ps != null:
+		var fr_inst: Node = mm_hub_ps.instantiate()
+		add_child(fr_inst)
+		var fr_hub: SlugBunkerHub = fr_inst as SlugBunkerHub
+		var fr_ok: bool = (
+			fr_hub != null
+			and GameState.is_guest_session
+			and not fr_hub.is_id_me_open()
+			and fr_hub.get_player() != null
+			and not fr_hub.get_player().movement_locked
+		)
+		var fr_ver_lbl: Label = fr_hub.find_child("HubVersionBadge", true, false) as Label if fr_hub != null else null
+		var expected_ver: String = str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+		var fr_ver_ok: bool = fr_ver_lbl != null and fr_ver_lbl.text.contains(expected_ver.to_upper())
+		fr_inst.free()
+		_check(fr_ok and fr_ver_ok, "First-Run Hub: auto-guest con movimento sbloccato e versione sincronizzata (%s) OK" % expected_ver)
+
+	# 2) Stable candidate slug_uid, switch/delete confirmations, backup import, and clean labels
+	var prof_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var prof_prev_cfg: String = ""
+	if prof_had_cfg:
+		var paf: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if paf != null:
+			prof_prev_cfg = paf.get_as_text()
+			paf.close()
+
+	var idme_v := IdMeTerminalOverlay.new()
+	add_child(idme_v)
+	idme_v.open_onboarding(false)
+	var cand_uid_1: String = idme_v.get_candidate_slug_uid()
+	idme_v._on_onboarding_tag_changed("STABLE-1")
+	var cand_uid_2: String = idme_v.get_candidate_slug_uid()
+	idme_v._on_onboarding_tag_changed("STABLE-FINAL")
+	var cand_uid_3: String = idme_v.get_candidate_slug_uid()
+	if idme_v._tag_input != null:
+		idme_v._tag_input.text = "STABLE-FINAL"
+	idme_v._on_onboarding_confirm_pressed()
+	var saved_uid_1: String = GameState.slug_uid
+	var stable_uid_ok: bool = (
+		not cand_uid_1.is_empty()
+		and cand_uid_1 == cand_uid_2
+		and cand_uid_2 == cand_uid_3
+		and saved_uid_1 == cand_uid_1
+	)
+	_check(stable_uid_ok, "IdMeTerminalOverlay: candidate slug_uid stabile durante digitazione e identico a GameState.slug_uid (%s) OK" % saved_uid_1)
+
+	# Create second profile and verify switch confirmation, delete confirmation, backup import & clean labels
+	var p2_res: Dictionary = GameState.create_profile("SECOND-AGENT", "red_owl", "aledez")
+	var saved_uid_2: String = str(p2_res.get("slug_uid", ""))
+	idme_v.open_dossier("identity")
+	var id_labels_clean: bool = true
+	for lbl_node: Node in idme_v.find_children("*", "Label", true, false):
+		var lt: String = (lbl_node as Label).text
+		if lt.contains("aledez") or lt.contains("SHA256") or lt.contains("user://"):
+			id_labels_clean = false
+	idme_v.open_dossier("account")
+	var acc_labels_clean: bool = true
+	for lbl_node2: Node in idme_v.find_children("*", "Label", true, false):
+		var lt2: String = (lbl_node2 as Label).text
+		if lt2.contains("SHA256") or lt2.contains("user://"):
+			acc_labels_clean = false
+
+	# Switch confirmation
+	var sw_btn: Button = idme_v.find_child("SwitchProfileBtn_" + saved_uid_1, true, false) as Button
+	var sw_confirm_shown: bool = false
+	var sw_confirmed_ok: bool = false
+	if sw_btn != null:
+		sw_btn.emit_signal("pressed")
+		sw_confirm_shown = (idme_v.find_child("AccountConfirmPanel", true, false) != null and GameState.slug_uid == saved_uid_2)
+		var c_ok_btn: Button = idme_v.find_child("AccountConfirmActionBtn", true, false) as Button
+		if c_ok_btn != null:
+			c_ok_btn.emit_signal("pressed")
+			sw_confirmed_ok = (GameState.slug_uid == saved_uid_1)
+
+	# Export & Import backup (plain-language feedback, no user://)
+	var exp_path_v: String = GameState.export_profile_backup("user://backups_test_v2")
+	idme_v._on_export_backup_pressed()
+	var exp_fb_clean: bool = idme_v._account_feedback_lbl != null and not idme_v._account_feedback_lbl.text.contains("user://")
+	var prof_bad_imp_res: Dictionary = GameState.import_profile_backup("user://nonexistent_backup.json")
+	var prof_good_imp_res: Dictionary = idme_v.import_backup_from_path(exp_path_v)
+
+	# Delete non-active profile with confirmation
+	var del_btn: Button = idme_v.find_child("DeleteProfileBtn_" + saved_uid_2, true, false) as Button
+	var del_confirm_shown: bool = false
+	var del_confirmed_ok: bool = false
+	if del_btn != null:
+		del_btn.emit_signal("pressed")
+		del_confirm_shown = idme_v.find_child("AccountConfirmPanel", true, false) != null
+		var d_ok_btn: Button = idme_v.find_child("AccountConfirmActionBtn", true, false) as Button
+		if d_ok_btn != null:
+			d_ok_btn.emit_signal("pressed")
+			del_confirmed_ok = not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("%s/%s" % [GameState.PROFILES_DIR, saved_uid_2]))
+	var reject_active_del: Dictionary = GameState.delete_profile(saved_uid_1, false)
+	idme_v.close_terminal()
+	idme_v.free()
+
+	# Clean up test profiles & backups (deleting last profile resets cleanly to guest if none remain)
+	if not saved_uid_1.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, saved_uid_1])
+	if not saved_uid_2.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, saved_uid_2])
+	_remove_dir_recursive("user://backups_test_v2")
+	_remove_dir_recursive("user://backups")
+	_restore_active_profile_cfg(prof_had_cfg, prof_prev_cfg)
+	var profile_controls_ok: bool = (
+		id_labels_clean
+		and acc_labels_clean
+		and exp_fb_clean
+		and sw_confirm_shown
+		and sw_confirmed_ok
+		and not bool(prof_bad_imp_res.get("ok", true))
+		and bool(prof_good_imp_res.get("ok", false))
+		and del_confirm_shown
+		and del_confirmed_ok
+		and not bool(reject_active_del.get("ok", true))
+	)
+	_check(profile_controls_ok, "IdMeTerminalOverlay: conferme switch/delete, import/export JSON backup e label pulite (no SHA256/hub_fid/user://) OK")
+
+	# 3) TitleScreen ID|Me delegation & single synchronized version string
+	var ts_ver_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	if ts_ver_ps != null:
+		var ts_v := ts_ver_ps.instantiate()
+		add_child(ts_v)
+		var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+		var vs_file_ok: bool = false
+		var vs_label: String = ""
+		if FileAccess.file_exists("res://docs/version_state.json"):
+			var vs_f: FileAccess = FileAccess.open("res://docs/version_state.json", FileAccess.READ)
+			if vs_f != null:
+				var vs_parsed: Variant = JSON.parse_string(vs_f.get_as_text())
+				vs_f.close()
+				if vs_parsed is Dictionary:
+					vs_label = str((vs_parsed as Dictionary).get("current_label", "")).strip_edges()
+					vs_file_ok = (vs_label == cfg_ver)
+		ts_v.open_id_me_overlay()
+		var idme_delegated_ok: bool = ts_v.get_id_me_terminal() != null and ts_v.get_id_me_terminal().visible
+		ts_v.close_overlay()
+		ts_v.open_research_overlay()
+		var no_jargon_ok: bool = true
+		for t_lbl: Node in ts_v.find_children("*", "Label", true, false):
+			var txt_v: String = (t_lbl as Label).text
+			if txt_v.contains("PURE CONTROL UI") or txt_v.contains("Galax083/51") or txt_v.contains("Beta v1."):
+				no_jargon_ok = false
+		ts_v.close_overlay()
+		ts_v.free()
+		_check(vs_file_ok and idme_delegated_ok and no_jargon_ok and SteamManager.get_build_version() == cfg_ver, "TitleScreen & SteamManager: delega IdMeTerminalOverlay e versione unica (%s == %s, no jargon) OK" % [cfg_ver, vs_label])
+
+	# ── Combat Feedback HUD & Paused Card Movelist Verification ──
+	var cf_audio_ok: bool = AudioManager.UI_SFX_IDS.has("ui_deny") and AudioManager._sfx_cache.has("ui_deny")
+	_check(cf_audio_ok, "AudioManager: ui_deny registrato su UI bus e presente in _sfx_cache")
+	var cf_prev_pending: Dictionary = GameState.pending_match.duplicate(true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+		"p2_control_mode": "cpu",
+	}
+	var cf_ps: PackedScene = load(SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH) as PackedScene
+	if cf_ps != null:
+		var cf_m: Node = cf_ps.instantiate()
+		add_child(cf_m)
+		await get_tree().process_frame
+		cf_m.set("_phase", "fight")
+		cf_m.set("_round_timer", 77.0)
+		var cf_fighters: Dictionary = cf_m.call("debug_get_fighters")
+		var cf_pf: FighterActor = cf_fighters.get("p1") as FighterActor
+		var cf_ef: FighterActor = cf_fighters.get("p2") as FighterActor
+		cf_pf.match_active = true
+		cf_ef.match_active = false
+
+		var cf_denied: Array[String] = []
+		cf_pf.action_denied.connect(func(aid: String, rsn: String, _det: Dictionary) -> void:
+			cf_denied.append("%s:%s" % [aid, rsn])
+		)
+		cf_pf.sim.sp = 10.0
+		cf_pf.sp = 10.0
+		cf_pf.sim.jp = 0.0
+		cf_pf.jp = 0.0
+		cf_pf.sp_changed.emit(10.0, 100.0)
+		cf_pf.jp_changed.emit(0.0, 100.0)
+		var sp_deny_null: bool = cf_pf.perform_special("neutral") == null
+		var p1_deny_lbl: Label = cf_m.find_child("P1DenyCalloutLabel", true, false) as Label
+		var sp_deny_ui_ok: bool = sp_deny_null and p1_deny_lbl != null and p1_deny_lbl.visible and p1_deny_lbl.text.contains("25 SP")
+
+		cf_pf.sim.sub_cd = 2.4
+		cf_pf.sub_cd_changed.emit(0.4)
+		var sub_cd_false: bool = not cf_pf.perform_substitution()
+		var sub_cd_ui_ok: bool = sub_cd_false and p1_deny_lbl != null and p1_deny_lbl.text.contains("2.4s")
+
+		cf_pf.sim.sub_cd = 0.0
+		cf_pf.sim.state = FighterSimulation.State.ATTACKING
+		var sub_state_false: bool = not cf_pf.perform_substitution()
+		cf_pf.sim.state = FighterSimulation.State.IDLE_MOVE
+		_check(
+			sp_deny_ui_ok and sub_cd_ui_ok and sub_state_false
+			and cf_denied == ["special:low_sp", "substitution:cooldown", "substitution:state_blocked"],
+			"Combat Feedback HUD: action_denied Special low_sp e Substitution cooldown/state_blocked OK"
+		)
+
+		cf_pf.sim.sp = 35.0
+		cf_pf.sp = 35.0
+		cf_pf.sp_changed.emit(35.0, 100.0)
+		cf_pf.sim.jp = 100.0
+		cf_pf.jp = 100.0
+		cf_pf.jp_changed.emit(100.0, 100.0)
+		var p1_sp_bar: UiThemeFactory.SegmentedBar = cf_m.find_child("P1SpBar", true, false) as UiThemeFactory.SegmentedBar
+		var p1_sp_val: Label = cf_m.find_child("P1SpValueLabel", true, false) as Label
+		var p1_jp_val: Label = cf_m.find_child("P1JpValueLabel", true, false) as Label
+		var p1_jl_pill: PanelContainer = cf_m.find_child("P1JankieReadyPill", true, false) as PanelContainer
+		var p2_sp_bar: UiThemeFactory.SegmentedBar = cf_m.find_child("P2SpBar", true, false) as UiThemeFactory.SegmentedBar
+		var expected_thr := PackedFloat32Array([0.25, 0.30, 0.35])
+		_check(
+			p1_sp_bar != null and p2_sp_bar != null
+			and p1_sp_bar.threshold_ratios == expected_thr and p2_sp_bar.threshold_ratios == expected_thr
+			and p1_sp_val != null and p1_sp_val.text == "35/100"
+			and p1_jp_val != null and p1_jp_val.text == "100/100"
+			and p1_jl_pill != null and p1_jl_pill.visible,
+			"Combat Feedback HUD: soglie SP 25/30/35, valori numerici SP/JP e badge JANKIE PRONTO OK"
+		)
+
+		cf_pf.apply_status("BLEED")
+		cf_pf.apply_status("SHOCK")
+		await get_tree().process_frame
+		var p1_pills: HFlowContainer = cf_m.find_child("P1StatusPills", true, false) as HFlowContainer
+		var bleed_pill: PanelContainer = p1_pills.find_child("StatusPill_BLEED", false, false) as PanelContainer if p1_pills != null else null
+		var bleed_lbl: Label = bleed_pill.get_child(0) as Label if (bleed_pill != null and bleed_pill.get_child_count() > 0) else null
+		var status_pills_ok: bool = (
+			p1_pills != null and p1_pills.get_child_count() == 2
+			and bleed_lbl != null and bleed_lbl.text.begins_with("SANGUINAMENTO ")
+		)
+		var dock_flow: HFlowContainer = cf_m.find_child("ControlsBindingsFlow", true, false) as HFlowContainer
+		var mv_hint: Control = cf_m.find_child("MovelistHintChip", true, false) as Control
+		var dock_ok: bool = dock_flow != null and dock_flow.get_child_count() >= 8 and mv_hint != null and mv_hint.visible
+		_check(status_pills_ok and dock_ok, "Combat Feedback HUD: pillole stato italiane con timer e dock controlli responsive OK")
+
+		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+		cf_m.set("_round_timer", 77.0)
+		cf_m.call("_open_movelist", 1)
+		await get_tree().process_frame
+		var cf_ov: TournamentMovelistOverlay = cf_m.call("get_movelist_overlay") as TournamentMovelistOverlay
+		var mv_paused_ok: bool = (
+			get_tree().paused
+			and is_equal_approx(Engine.time_scale, 1.0)
+			and is_equal_approx(float(cf_m.get("_round_timer")), 77.0)
+			and cf_ov != null and cf_ov.visible
+			and cf_ov.find_child("BaseMovesSection", true, false) != null
+			and cf_ov.find_child("SpecialMovesSection", true, false) != null
+			and cf_ov.find_child("JankieLinkSection", true, false) != null
+			and not cf_ov.is_frame_data_visible()
+		)
+		cf_ov.set_frame_data_visible(true)
+		var fd_toggle_ok: bool = cf_ov.is_frame_data_visible()
+		cf_m.call("_close_movelist")
+		var mv_resumed_ok: bool = (
+			not get_tree().paused
+			and not cf_ov.visible
+			and is_equal_approx(Engine.time_scale, 0.25)
+			and is_equal_approx(float(cf_m.get("_round_timer")), 77.0)
+		)
+		_check(mv_paused_ok and fd_toggle_ok and mv_resumed_ok, "Paused Card Movelist: pausa isolata, categorie carte, toggle S/A/R e KO slow-mo preservato OK")
+
+		remove_child(cf_m)
+		cf_m.free()
+		TimeScaleManager.clear_all()
+	GameState.pending_match = cf_prev_pending
+
 	# Restore GameState
 	GameState.profile_registered = guest_prev_reg
 	GameState.is_guest_session = guest_prev_is_guest
 	GameState.slug_uid = guest_prev_uid
 	GameState.agent_tag = guest_prev_tag
+
+	# ── Save checksum verification, backup import round-trip & load error modals ──
+	var chk_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var chk_prev_cfg: String = ""
+	if chk_had_cfg:
+		var chk_af: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if chk_af != null:
+			chk_prev_cfg = chk_af.get_as_text()
+			chk_af.close()
+	var chk_prev_uid: String = GameState.slug_uid
+	var chk_prev_reg: bool = GameState.profile_registered
+	var chk_prev_tag: String = GameState.agent_tag
+
+	var chk_prof: Dictionary = GameState.create_profile("CHK-TEST", "slug_sigil", "nastysean")
+	var chk_uid: String = str(chk_prof.get("slug_uid", ""))
+	GameState.combo_points = 42
+	GameState.save_progress(false, false)
+	var chk_bkp_dir: String = "user://backups_chk_verify"
+	var chk_bkp_path: String = GameState.export_profile_backup(chk_bkp_dir)
+	var chk_save_path: String = GameState.get_profile_save_path(chk_uid)
+	var chk_bak_path: String = chk_save_path + ".bak"
+
+	# 1) Checksum mismatch on primary falls back to .bak and sets recovered_bak notice
+	var chk_orig_txt: String = ""
+	var rf_chk: FileAccess = FileAccess.open(chk_save_path, FileAccess.READ)
+	if rf_chk != null:
+		chk_orig_txt = rf_chk.get_as_text()
+		rf_chk.close()
+	var chk_tampered_txt: String = chk_orig_txt.replace("\"combo_points\": 42", "\"combo_points\": 999")
+	if chk_tampered_txt == chk_orig_txt:
+		chk_tampered_txt = chk_orig_txt.replace("\"combo_points\":42", "\"combo_points\":999")
+	var wf_chk: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_chk != null:
+		wf_chk.store_string(chk_tampered_txt)
+		wf_chk.flush()
+		wf_chk.close()
+	GameState.load_data()
+	var bak_notice: Dictionary = GameState.consume_save_recovery_notice()
+	var bak_notice_cleared: bool = GameState.consume_save_recovery_notice().is_empty()
+	var chk_bak_fallback_ok: bool = (
+		GameState.profile_registered
+		and GameState.agent_tag == "CHK-TEST"
+		and str(bak_notice.get("status", "")) == "recovered_bak"
+		and str(bak_notice.get("reason", "")) == "checksum_mismatch"
+		and bak_notice_cleared
+	)
+	_check(chk_bak_fallback_ok, "Save checksum mismatch: fallback automatico a .bak + consume_save_recovery_notice() OK")
+
+	# 2) Legacy save without last_checksum_sha256 passes validation without false alert
+	if FileAccess.file_exists(chk_bak_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(chk_bak_path))
+	var wf_leg: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_leg != null:
+		wf_leg.store_string(JSON.stringify({"save_version": 2, "slug_uid": chk_uid, "agent_tag": "CHK-LEGACY", "hub_fighter_id": "nastysean"}))
+		wf_leg.flush()
+		wf_leg.close()
+	GameState.load_data()
+	var legacy_no_alert_ok: bool = (
+		GameState.profile_registered
+		and GameState.agent_tag == "CHK-LEGACY"
+		and GameState.consume_save_recovery_notice().is_empty()
+	)
+	_check(legacy_no_alert_ok, "Save checksum legacy: salvataggi senza last_checksum_sha256 caricati senza falsi positivi OK")
+
+	# 3) Total load failure (checksum mismatch on both files) -> failed notice + SlugBunkerHub Save Recovery Modal
+	var wf_both1: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_both1 != null:
+		wf_both1.store_string(chk_tampered_txt)
+		wf_both1.flush()
+		wf_both1.close()
+	var wf_both2: FileAccess = FileAccess.open(chk_bak_path, FileAccess.WRITE)
+	if wf_both2 != null:
+		wf_both2.store_string(chk_tampered_txt)
+		wf_both2.flush()
+		wf_both2.close()
+	GameState.load_data()
+	var fail_pending_ok: bool = (
+		GameState.save_recovery_pending
+		and not GameState.profile_registered
+		and str(GameState.pending_save_recovery.get("status", "")) == "failed"
+		and str(GameState.pending_save_recovery.get("reason", "")) == "checksum_mismatch"
+	)
+	var hub_modal_ok: bool = false
+	var hub_rec_ps: PackedScene = load(HubSceneRouter.HUB_SCENE_PATH) as PackedScene
+	if hub_rec_ps != null:
+		var hub_rec_inst: Node = hub_rec_ps.instantiate()
+		add_child(hub_rec_inst)
+		var hub_rec: SlugBunkerHub = hub_rec_inst as SlugBunkerHub
+		if hub_rec != null:
+			var imp_btn: Node = hub_rec.find_child("SaveRecoveryImportBtn", true, false)
+			var new_btn: Node = hub_rec.find_child("SaveRecoveryNewProfileBtn", true, false)
+			var chk_lbl: Label = hub_rec.find_child("SaveRecoveryChecksumLabel", true, false) as Label
+			hub_modal_ok = (
+				hub_rec._save_recovery_open
+				and imp_btn != null
+				and new_btn != null
+				and chk_lbl != null and chk_lbl.text.contains("ERRORE DI INTEGRITÀ")
+			)
+		hub_rec_inst.free()
+	_check(fail_pending_ok and hub_modal_ok, "Save total failure: pending_save_recovery failed + SlugBunkerHub Save Recovery Modal OK")
+
+	# 4) import_profile_backup round-trip (reject tampered, restore valid) + IdMeTerminalOverlay ImportBackupBtn
+	var chk_bad_bkp: String = chk_bkp_dir + "/tampered_backup.json"
+	var wf_bad_bkp: FileAccess = FileAccess.open(chk_bad_bkp, FileAccess.WRITE)
+	if wf_bad_bkp != null:
+		wf_bad_bkp.store_string(chk_tampered_txt)
+		wf_bad_bkp.flush()
+		wf_bad_bkp.close()
+	var bad_imp_res: Dictionary = GameState.import_profile_backup(chk_bad_bkp)
+	var good_imp_res: Dictionary = GameState.import_profile_backup(chk_bkp_path)
+	var imp_roundtrip_ok: bool = (
+		not bool(bad_imp_res.get("ok", true))
+		and bool(good_imp_res.get("ok", false))
+		and GameState.profile_registered
+		and not GameState.save_recovery_pending
+		and GameState.agent_tag == "CHK-TEST"
+		and GameState.combo_points == 42
+	)
+	var idme_imp_ui_ok: bool = false
+	var idme_chk_ov := IdMeTerminalOverlay.new()
+	add_child(idme_chk_ov)
+	idme_chk_ov.open_dossier("account")
+	var idme_imp_btn: Button = idme_chk_ov.find_child("ImportBackupBtn", true, false) as Button
+	idme_imp_ui_ok = idme_imp_btn != null and idme_imp_btn.text == "IMPORTA BACKUP JSON"
+	idme_chk_ov.free()
+	_check(imp_roundtrip_ok and idme_imp_ui_ok, "Backup import round-trip: rifiuta tamper, ripristina backup valido + IdMeTerminalOverlay ImportBackupBtn OK")
+
+	# 5) HubSceneRouter error transitions & HUB_SCENE_PATH loop guard
+	var router_chk: Node = root.get_node_or_null("HubSceneRouter")
+	var router_err_modal_ok: bool = false
+	if router_chk != null:
+		var failed_signals: Array[String] = []
+		var cb_tf := func(p: String, _r: String) -> void:
+			failed_signals.append(p)
+		router_chk.connect("transition_failed", cb_tf)
+		router_chk.call("_handle_load_failure", "res://scenes/nonexistent_modal_check.tscn", "Test errore scena")
+		var err_hub_btn: Button = router_chk.find_child("RouterErrorHubBtn", true, false) as Button
+		var err_close_btn: Button = router_chk.find_child("RouterErrorCloseBtn", true, false) as Button
+		var non_hub_ok: bool = (
+			bool(router_chk.call("has_load_error"))
+			and err_hub_btn != null and err_hub_btn.visible and not err_hub_btn.disabled
+			and err_close_btn != null and not err_close_btn.visible
+		)
+		router_chk.call("_handle_load_failure", HubSceneRouter.HUB_SCENE_PATH, "Test errore hub")
+		var hub_guard_ok: bool = (
+			bool(router_chk.call("has_load_error"))
+			and err_hub_btn != null and not err_hub_btn.visible and err_hub_btn.disabled
+			and err_close_btn != null and err_close_btn.visible
+		)
+		router_chk.call("dismiss_load_error")
+		router_chk.disconnect("transition_failed", cb_tf)
+		router_err_modal_ok = non_hub_ok and hub_guard_ok and failed_signals.size() == 2
+	_check(router_err_modal_ok, "HubSceneRouter error modal: transition_failed, TORNA ALL'HUB e loop-guard CHIUDI su HUB_SCENE_PATH OK")
+
+	# 6) TitleScreen _open_load_error_modal (danger pill, RIPROVA, TORNA ALL'HUB, no BLOCCATO IN BETA)
+	var ts_err_ok: bool = false
+	var ts_err_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	if ts_err_ps != null:
+		var ts_err_inst: Node = ts_err_ps.instantiate()
+		add_child(ts_err_inst)
+		ts_err_inst.call("_open_load_error_modal", "ERRORE CARICAMENTO SCENA", "Impossibile caricare l'arena.")
+		var ts_retry: Button = ts_err_inst.find_child("LoadErrorRetryBtn", true, false) as Button
+		var ts_hub: Button = ts_err_inst.find_child("LoadErrorHubBtn", true, false) as Button
+		var ts_title_lbl: Label = ts_err_inst.get("_modal_title") as Label
+		ts_err_ok = (
+			ts_retry != null and ts_retry.text == "RIPROVA"
+			and ts_hub != null and ts_hub.text == "TORNA ALL'HUB"
+			and ts_title_lbl != null and not ts_title_lbl.text.contains("BLOCCATO IN BETA")
+		)
+		ts_err_inst.free()
+	_check(ts_err_ok, "TitleScreen _open_load_error_modal: RIPROVA + TORNA ALL'HUB senza BLOCCATO IN BETA OK")
+
+	# Cleanup temporary checksum verification artifacts & restore GameState
+	if not chk_uid.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, chk_uid])
+	_remove_dir_recursive(chk_bkp_dir)
+	_restore_active_profile_cfg(chk_had_cfg, chk_prev_cfg)
+	GameState.load_data()
+	if chk_prev_uid.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = chk_prev_reg
+		GameState.agent_tag = chk_prev_tag
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
