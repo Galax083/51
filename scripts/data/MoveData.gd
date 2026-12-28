@@ -91,14 +91,20 @@ func sample_velocity_curve(t: float) -> float:
 	var frac := scaled - float(i0)
 	return lerpf(velocity_curve[i0], velocity_curve[i1], frac) * dash_speed
 
+func get_localized_name() -> String:
+	return TranslationServer.translate(move_name) if not move_name.is_empty() else ""
+
+func get_localized_description() -> String:
+	return TranslationServer.translate(description) if not description.is_empty() else ""
+
 func to_dict() -> Dictionary:
 	return {
 		"move_id": move_id,
 		"slot_index": slot_index,
-		"name": move_name,
+		"name": get_localized_name(),
 		"category": category,
 		"input_notation": input_notation,
-		"description": description,
+		"description": get_localized_description(),
 		"startup_frames": startup_frames,
 		"active_frames": active_frames,
 		"recovery_frames": recovery_frames,

@@ -126,6 +126,10 @@ var _grabbed_by: FighterActor = null
 var _last_relative_dir: String = "neutral"
 var _is_blocking: bool = false
 var _hit_flash: float = 0.0
+var _block_recoil: float = 0.0
+var _block_recoil_decay: float = 6.0
+var _hit_intensity: float = 1.0
+var _hit_airborne: bool = false
 var _anim_time: float = 0.0
 var _stride_phase: float = 0.0
 var _last_anim_state: String = "idle"
@@ -828,6 +832,11 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_hit_flash = 0.0
 	clear_hitstop()
 	_guard_recoil = 0.0
+	_guard_recoil_decay = 6.0
+	_block_recoil = 0.0
+	_block_recoil_decay = 6.0
+	_hit_intensity = 1.0
+	_hit_airborne = false
 	_hit_reaction_meta = {
 		"airborne": false,
 		"hits_low": false,
@@ -1153,6 +1162,9 @@ func _physics_process(delta: float) -> void:
 		_hit_flash = maxf(0.0, _hit_flash - delta * 6.5)
 		CharacterModelBuilder.set_hit_flash(_rig, _hit_flash)
 
+	if _block_recoil > 0.0:
+		_block_recoil = maxf(0.0, _block_recoil - delta * _block_recoil_decay)
+
 	if _clash_cooldown > 0.0:
 		_clash_cooldown = maxf(0.0, _clash_cooldown - delta)
 
@@ -1234,7 +1246,9 @@ func _physics_process(delta: float) -> void:
 		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
 		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
 		move_and_slide()
-		CharacterModelBuilder.animate_rig(_rig, _state, _anim_time, idle_style, 0.5, delta)
+		var end_hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
+		var end_guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
+		CharacterModelBuilder.animate_rig(_rig, _state, _anim_time, idle_style, 0.5, delta, -1.0, end_hp_ratio, end_guard_ratio, false)
 		return
 
 	# Stato Grabbed: segue GrabSocket tramite velocity fisica (mai global_position diretto!)
@@ -1331,6 +1345,8 @@ func _physics_process(delta: float) -> void:
 			else:
 				sim.state = FighterSimulation.State.IDLE_MOVE
 				_anim_override = ""
+				_hit_airborne = false
+				_hit_intensity = 1.0
 				_sync_mirrors()
 				var next_buf := sim.consume_buffered_input()
 				if not next_buf.is_empty():
@@ -1431,10 +1447,15 @@ func _physics_process(delta: float) -> void:
 	var anim := _anim_override if not _anim_override.is_empty() else _state
 	var move_prog := 0.5
 	var anim_meta: Dictionary = {}
+	var startup_ratio := 0.28
+	var active_end_ratio := 0.62
 	if sim.state == FighterSimulation.State.ATTACKING:
-		move_prog = clampf(sim.move_elapsed / maxf(0.05, sim.move_duration), 0.0, 1.0)
+		var total_dur := maxf(0.05, sim.move_duration)
+		move_prog = clampf(sim.move_elapsed / total_dur, 0.0, 1.0)
 		if sim.active_move != null:
 			anim_meta["phase_ratios"] = sim.active_move.get_phase_ratios()
+			startup_ratio = clampf(sim.active_move.get_startup_duration() / total_dur, 0.05, 0.85)
+			active_end_ratio = clampf(sim.active_move.get_active_end_duration() / total_dur, startup_ratio + 0.05, 0.96)
 	elif sim.state == FighterSimulation.State.BLOCKING:
 		anim_meta["guard_recoil"] = _guard_recoil
 		anim_meta["hit_side"] = float(_hit_reaction_meta.get("impact_side", 0.0))
@@ -1457,7 +1478,16 @@ func _physics_process(delta: float) -> void:
 	if horiz_speed > 0.05 and (is_on_floor() or anim == "run" or anim == "walk_back" or anim == "strafe_l" or anim == "strafe_r"):
 		_stride_phase += (horiz_speed * delta / CharacterModelBuilder.DEFAULT_STRIDE_LENGTH) * TAU
 	_last_anim_state = anim
-	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta, _stride_phase, anim_meta)
+	var hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
+	var guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
+	var is_guard_broken := sim.state == FighterSimulation.State.GUARD_BROKEN
+	var is_hit_air := _hit_airborne or sim.state == FighterSimulation.State.AIRBORNE_JUGGLED
+	CharacterModelBuilder.animate_rig(
+		_rig, anim, _anim_time, idle_style, move_prog, delta,
+		_stride_phase, hp_ratio, guard_ratio, is_guard_broken,
+		startup_ratio, active_end_ratio, maxf(_block_recoil, _guard_recoil), _hit_intensity, is_hit_air,
+		anim_meta
+	)
 
 func _select_locomotion_anim(vel_xz: Vector3) -> String:
 	var ref_basis: Basis = _rig_mount.global_transform.basis if (_rig_mount != null and is_instance_valid(_rig_mount)) else global_transform.basis
@@ -2467,6 +2497,8 @@ func receive_damage(
 		sim.state_timer = maxf(sim.state_timer, block_stun_sec)
 		_guard_recoil = 1.0 if resolved_strength != "light" else 0.70
 		_guard_recoil_decay = 1.0 / maxf(0.08, block_stun_sec)
+		_block_recoil = clampf(0.55 + absf(knock) * 0.05, 0.65, 1.0)
+		_block_recoil_decay = _block_recoil / maxf(0.08, block_stun_sec * 0.95)
 		_hit_reaction_meta["impact_side"] = impact_side
 		_hit_reaction_meta["strength"] = resolved_strength
 		AudioManager.play_sfx("ui_beep")
@@ -2481,6 +2513,7 @@ func receive_damage(
 			_enter_grounded_wakeup()
 			AudioManager.play_sfx("slam")
 			return
+		_hit_intensity = clampf(0.65 + (amount / 160.0) * 0.55 + (absf(knock) / 14.0) * 0.30, 0.65, 1.75)
 		var eff_launch := launch * sim.get_launch_scaling(sim.juggle_hits) if launch > 0.0 else 0.0
 		if eff_launch > 0.0 or (not is_on_floor() and sim.state == FighterSimulation.State.AIRBORNE_JUGGLED):
 			if eff_launch > 0.0:
@@ -2488,6 +2521,7 @@ func receive_damage(
 			sim.juggle_hits += 1
 			sim.state = FighterSimulation.State.AIRBORNE_JUGGLED
 			sim.state_timer = maxf(0.45, hit_stun_sec)
+			_hit_airborne = true
 			_hit_reaction_meta = {
 				"airborne": true,
 				"hits_low": hits_low,
@@ -2499,6 +2533,7 @@ func receive_damage(
 		elif sim.state != FighterSimulation.State.GRABBED and sim.state != FighterSimulation.State.GUARD_BROKEN:
 			sim.state = FighterSimulation.State.HITSTUN
 			sim.state_timer = maxf(sim.state_timer, hit_stun_sec)
+			_hit_airborne = not is_on_floor()
 			_hit_reaction_meta = {
 				"airborne": false,
 				"hits_low": hits_low,
