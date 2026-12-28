@@ -176,6 +176,7 @@ var _active_interactable: HubInteractable = null
 
 # UI Dark Glass
 var _hud_layer: CanvasLayer = null
+var _hud_root: Control = null
 var _ui_theme: Theme = null
 var _interact_banner: PanelContainer = null
 var _interact_sector_lbl: Label = null
@@ -1019,6 +1020,7 @@ func _build_hud() -> void:
 	root_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_layer.add_child(root_ui)
+	_hud_root = root_ui
 
 	# Top-left compact badge
 	var top_bar := PanelContainer.new()
@@ -1663,6 +1665,16 @@ func _on_input_device_changed(_dev: String) -> void:
 
 func _on_settings_changed() -> void:
 	_apply_graphics_preset_to_hub()
+	_ui_theme = UiThemeFactory.create_terminal_theme()
+	if _hud_root and is_instance_valid(_hud_root):
+		_hud_root.theme = _ui_theme
+	if _quick_menu and is_instance_valid(_quick_menu):
+		_quick_menu.theme = _ui_theme
+	if _sealed_popup and is_instance_valid(_sealed_popup):
+		_sealed_popup.theme = _ui_theme
+	if _exit_modal and is_instance_valid(_exit_modal):
+		_exit_modal.theme = _ui_theme
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _apply_graphics_preset_to_hub() -> void:
 	RenderPipeline2026.apply_environment_settings(_env)

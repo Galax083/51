@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cua7u74fd1xq8"
-path="res://.godot/imported/lodge_floor_lamp_1.png-6a018b59bd2a5d23176730abc92f1d69.ctex"
+path.s3tc="res://.godot/imported/lodge_floor_lamp_1.png-6a018b59bd2a5d23176730abc92f1d69.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6e2607e221ae1fc673b58480298ec774"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/lodge_floor_lamp_1.png"
-dest_files=["res://.godot/imported/lodge_floor_lamp_1.png-6a018b59bd2a5d23176730abc92f1d69.ctex"]
+dest_files=["res://.godot/imported/lodge_floor_lamp_1.png-6a018b59bd2a5d23176730abc92f1d69.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

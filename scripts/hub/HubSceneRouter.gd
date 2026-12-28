@@ -248,6 +248,8 @@ func _process(_delta: float) -> void:
 				_emit_scene_load_failure(done_path, "invalid_scene", _show_progress, last_hub_portal_id)
 				return
 			if get_tree() != null:
+				if has_node("/root/GameState"):
+					get_node("/root/GameState").call("flush_progress_if_dirty")
 				get_tree().change_scene_to_packed(packed)
 				call_deferred("_ensure_current_scene_camera")
 			transition_finished.emit(done_path)
