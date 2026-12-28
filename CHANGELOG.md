@@ -2,6 +2,20 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:adf1500f20a394bc5db2a31460822a418bb1b5be -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 16:16 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• feat(a11y): add redundant text, icon, and 3D world state markers (https://github.com/Galax083/51/commit/1288e13335cc691acda2f692d1d459b8cfa5058f)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/8eeb206ba0de99c9a049ab50492bd7b977056547...adf1500f20a394bc5db2a31460822a418bb1b5be
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52334661272
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:9f818212e6a13946763107b6aac51367ad4c6956 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 16:07 UTC  |  Integrazioni: 2
