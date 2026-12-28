@@ -32,5 +32,7 @@ glyphs = {
 "SUBSTITUTION": "[F / M4]",
 "SUPER": "[E / M5 / RAGE 100%]",
 "SWITCH_NEXT": "[Q]",
+"TRAINING_PANEL": "[F1]",
+"TRAINING_RESET": "[Backspace]",
 "TRANSFORM": "[R]"
 }

@@ -37,6 +37,8 @@ const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "grab_move", "label": "Presa", "aliases": [], "tokens": ["GRAB"]},
 	{"action": "movelist", "label": "Lista Mosse", "aliases": [], "tokens": ["MOVELIST"]},
 	{"action": "pause", "label": "Pausa / Indietro", "aliases": [], "tokens": ["PAUSE"]},
+	{"action": "training_reset", "label": "Reset Allenamento", "aliases": [], "tokens": ["TRAINING_RESET"]},
+	{"action": "training_panel_toggle", "label": "Pannello Allenamento", "aliases": [], "tokens": ["TRAINING_PANEL"]},
 ]
 
 var current_device: String = DEVICE_KBM
@@ -82,6 +84,8 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
+	"TRAINING_RESET": "[Backspace]",
+	"TRAINING_PANEL": "[F1]",
 	"SWITCH_NEXT": "[Q]",
 	"AUTO_CAM": "[T]",
 	"CAM_HOLD": "[Alt SX / MMB + Mouse]",
@@ -113,6 +117,8 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
+	"TRAINING_RESET": "[Backspace]",
+	"TRAINING_PANEL": "[F1]",
 	"SWITCH_NEXT": "[Q]",
 	"AUTO_CAM": "[T]",
 	"CAM_HOLD": "[Alt SX / MMB + Mouse]",
@@ -144,6 +150,8 @@ const GLYPHS_SHARED_KB_P1: Dictionary = {
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
+	"TRAINING_RESET": "[Backspace]",
+	"TRAINING_PANEL": "[F1]",
 	"SWITCH_NEXT": "[Q]",
 	"AUTO_CAM": "[T]",
 	"CAM_HOLD": "[Alt SX]",
@@ -175,6 +183,8 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
+	"TRAINING_RESET": "[Backspace]",
+	"TRAINING_PANEL": "[F1]",
 	"SWITCH_NEXT": "[U]",
 	"AUTO_CAM": "[T]",
 	"CAM_HOLD": "[Alt SX]",
@@ -207,6 +217,8 @@ const GLYPHS: Dictionary = {
 		"MOVELIST": "[Share]",
 		"HELP": "[Options]",
 		"PAUSE": "[Options]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"SWITCH_NEXT": "[R1]",
 		"AUTO_CAM": "[R3]",
 		"CAM_HOLD": "[Stick Dx]",
@@ -237,6 +249,8 @@ const GLYPHS: Dictionary = {
 		"MOVELIST": "[View]",
 		"HELP": "[Menu]",
 		"PAUSE": "[Menu]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"SWITCH_NEXT": "[RB]",
 		"AUTO_CAM": "[RS]",
 		"CAM_HOLD": "[Stick Dx]",
@@ -267,6 +281,8 @@ const GLYPHS: Dictionary = {
 		"MOVELIST": "[-]",
 		"HELP": "[+]",
 		"PAUSE": "[+]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"SWITCH_NEXT": "[R]",
 		"AUTO_CAM": "[R-Stick]",
 		"CAM_HOLD": "[Stick Dx]",
@@ -297,6 +313,8 @@ const GLYPHS: Dictionary = {
 		"MOVELIST": "[Select]",
 		"HELP": "[Start]",
 		"PAUSE": "[Start]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"SWITCH_NEXT": "[RB]",
 		"AUTO_CAM": "[RS]",
 		"CAM_HOLD": "[Stick Dx]",
@@ -556,6 +574,19 @@ func _make_mouse_event(button_index: MouseButton) -> InputEventMouseButton:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button_index
 	return ev
+
+func _make_joy_button_event(button_index: JoyButton) -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button_index
+	return ev
+
+func _ensure_joy_button_event(action_name: String, button_index: JoyButton, deadzone: float = 0.5) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name, deadzone)
+	for ev in InputMap.action_get_events(action_name):
+		if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index == button_index:
+			return
+	InputMap.action_add_event(action_name, _make_joy_button_event(button_index))
 
 func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadzone: float = 0.5) -> void:
 	if not InputMap.has_action(action_name):
@@ -853,6 +884,8 @@ func _format_pc_event_label(event: InputEvent) -> String:
 			KEY_ESCAPE: return "[Esc]"
 			KEY_ALT: return "[Alt SX]"
 			KEY_ENTER: return "[Invio]"
+			KEY_BACKSPACE: return "[Backspace]"
+			KEY_F1: return "[F1]"
 			_:
 				var s := OS.get_keycode_string(code)
 				return "[%s]" % (s if not s.is_empty() else str(int(code)))
@@ -913,6 +946,10 @@ func apply_pc_preset(preset_id: String) -> void:
 	_replace_pc_events("grab_move", [_make_key_event(KEY_G)])
 	_replace_pc_events("movelist", [_make_key_event(KEY_TAB), _make_key_event(KEY_V)])
 	_replace_pc_events("pause", [_make_key_event(KEY_ESCAPE)])
+	_replace_pc_events("training_reset", [_make_key_event(KEY_BACKSPACE)])
+	_ensure_joy_button_event("training_reset", JOY_BUTTON_DPAD_LEFT)
+	_replace_pc_events("training_panel_toggle", [_make_key_event(KEY_F1)])
+	_ensure_joy_button_event("training_panel_toggle", JOY_BUTTON_DPAD_RIGHT)
 	_replace_pc_events("cam_orbit_hold", [_make_key_event(KEY_ALT), _make_mouse_event(MOUSE_BUTTON_MIDDLE)])
 	_refresh_kbm_channels()
 

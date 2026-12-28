@@ -35,5 +35,7 @@ glyphs = {
 "SUBSTITUTION": "[○]",
 "SUPER": "[R2 / ○+R1]",
 "SWITCH_NEXT": "[R1]",
+"TRAINING_PANEL": "[D-Pad →]",
+"TRAINING_RESET": "[D-Pad ←]",
 "TRANSFORM": "[L2]"
 }

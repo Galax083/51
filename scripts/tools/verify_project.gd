@@ -3442,11 +3442,210 @@ func _ready() -> void:
 			and pm_m.find_child("PostMatchReturnButton", true, false) != null
 		)
 		pm_m.call("_finish_match")
+		var rematch_btn_pm: Button = pm_m.find_child("InstantRematchButton", true, false) as Button
+		var return_btn_pm: Button = pm_m.find_child("PostMatchReturnButton", true, false) as Button
 		var end_visible_ok: bool = pm_m._end_panel != null and pm_m._end_panel.visible
+		var end_focus_ok: bool = (
+			rematch_btn_pm != null
+			and return_btn_pm != null
+			and rematch_btn_pm.has_focus()
+			and not rematch_btn_pm.focus_neighbor_bottom.is_empty()
+			and not rematch_btn_pm.focus_neighbor_top.is_empty()
+			and not return_btn_pm.focus_neighbor_bottom.is_empty()
+			and not return_btn_pm.focus_neighbor_top.is_empty()
+		)
 		pm_m.free()
-		_check(end_panel_ok and end_visible_ok, "TournamentMatch: post-match Rematch/Character/Stage/Return buttons & reveal OK")
+		_check(end_panel_ok and end_visible_ok and end_focus_ok, "TournamentMatch: post-match buttons, immediate Rematch focus & vertical neighbors OK")
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
+
+	# ── Shared Pause Overlay & InputMap Arena Ergonomics checks ──
+	var prev_dev_ergo: String = InputManager.current_device
+	var prev_bloom_ergo: bool = GameState.bloom_enabled
+	var prev_pending_ergo: Dictionary = GameState.pending_match.duplicate(true)
+
+	# 1. InputMap actions & non-conflicting gamepad bindings + dynamic glyph tokens
+	var has_tr_actions: bool = InputMap.has_action("training_reset") and InputMap.has_action("training_panel_toggle")
+	var tr_reset_has_kb: bool = false
+	var tr_reset_joy_btn: int = -1
+	var tr_panel_has_kb: bool = false
+	var tr_panel_joy_btn: int = -1
+	if has_tr_actions:
+		for ev: InputEvent in InputMap.action_get_events("training_reset"):
+			if ev is InputEventKey:
+				tr_reset_has_kb = true
+			elif ev is InputEventJoypadButton:
+				tr_reset_joy_btn = int((ev as InputEventJoypadButton).button_index)
+		for ev: InputEvent in InputMap.action_get_events("training_panel_toggle"):
+			if ev is InputEventKey:
+				tr_panel_has_kb = true
+			elif ev is InputEventJoypadButton:
+				tr_panel_joy_btn = int((ev as InputEventJoypadButton).button_index)
+	var combat_joy_buttons: Dictionary = {}
+	for c_act: String in ["attack_light", "attack_heavy", "substitution", "special_move", "jump", "dash_step", "block", "grab_move", "movelist", "pause"]:
+		if InputMap.has_action(c_act):
+			for ev: InputEvent in InputMap.action_get_events(c_act):
+				if ev is InputEventJoypadButton:
+					combat_joy_buttons[int((ev as InputEventJoypadButton).button_index)] = c_act
+	var no_joy_conflict: bool = (
+		tr_reset_joy_btn >= 0
+		and tr_panel_joy_btn >= 0
+		and tr_reset_joy_btn != tr_panel_joy_btn
+		and not combat_joy_buttons.has(tr_reset_joy_btn)
+		and not combat_joy_buttons.has(tr_panel_joy_btn)
+	)
+	InputManager.set_device(InputManager.DEVICE_KBM)
+	var kbm_tokens_ok: bool = InputPromptManager.format_tokens("{TRAINING_PANEL} {TRAINING_RESET}") == "[F1] [Backspace]"
+	InputManager.set_device(InputManager.DEVICE_PS)
+	var ps_tokens_ok: bool = InputPromptManager.format_tokens("{TRAINING_PANEL} {TRAINING_RESET}") == "[D-Pad →] [D-Pad ←]"
+	InputManager.set_device(InputManager.DEVICE_XBOX)
+	var xbox_tokens_ok: bool = InputPromptManager.format_tokens("{TRAINING_PANEL} {TRAINING_RESET}") == "[D-Pad →] [D-Pad ←]"
+	InputManager.set_device(InputManager.DEVICE_SWITCH)
+	var switch_tokens_ok: bool = InputPromptManager.format_tokens("{TRAINING_PANEL} {TRAINING_RESET}") == "[D-Pad →] [D-Pad ←]"
+	InputManager.set_device(prev_dev_ergo)
+	_check(
+		has_tr_actions and tr_reset_has_kb and tr_panel_has_kb and no_joy_conflict and kbm_tokens_ok and ps_tokens_ok and xbox_tokens_ok and switch_tokens_ok,
+		"InputMap Arena Ergonomics: training_reset/training_panel_toggle bindings, zero combat conflict & dynamic glyphs OK"
+	)
+
+	# 2. ArenaPauseModal across all pausable phases, TimeScaleManager preservation, settings persistence & bracket forfeit confirm
+	var pause_all_phases_ok: bool = false
+	var pause_timescale_ok: bool = false
+	var pause_settings_ok: bool = false
+	var pause_forfeit_ok: bool = false
+	if pm_match_ps != null:
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"mode": "match",
+			"best_of": 3,
+			"p2_control_mode": "cpu",
+		}
+		var pause_m: Node = pm_match_ps.instantiate()
+		add_child(pause_m)
+		await get_tree().process_frame
+		var pmodal: ArenaPauseModal = pause_m.call("get_pause_modal") as ArenaPauseModal
+		pause_all_phases_ok = pmodal != null
+		var pause_ev := InputEventAction.new()
+		pause_ev.action = "pause"
+		pause_ev.pressed = true
+		var cancel_ev := InputEventAction.new()
+		cancel_ev.action = "ui_cancel"
+		cancel_ev.pressed = true
+		for ph: String in ["vs_intro", "intro", "fight", "ko_slowmo", "round_end"]:
+			pause_m.set("_phase", ph)
+			pause_m.call("_unhandled_input", pause_ev)
+			var resume_btn_p: Button = pmodal.find_child("ResumeButton", true, false) as Button if pmodal != null else null
+			if not (get_tree().paused and pmodal != null and pmodal.visible and resume_btn_p != null and resume_btn_p.has_focus()):
+				pause_all_phases_ok = false
+			pmodal._input(cancel_ev if ph == "fight" else pause_ev)
+			if get_tree().paused or (pmodal != null and pmodal.visible):
+				pause_all_phases_ok = false
+
+		# Verify TimeScaleManager preservation across pause/resume during ko_slowmo
+		pause_m.set("_phase", "ko_slowmo")
+		pause_m.set("_round_timer", 55.5)
+		var fighters_p: Dictionary = pause_m.call("debug_get_fighters")
+		var p1_p: FighterActor = fighters_p.get("p1") as FighterActor
+		p1_p.hp = 640.0
+		p1_p.sim.hp = 640.0
+		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
+		pause_m.call("_unhandled_input", pause_ev)
+		var scale_paused_ok: bool = get_tree().paused and is_equal_approx(Engine.time_scale, 1.0)
+		# Verify setting toggle persists via GameState.set_setting
+		var bloom_chk: CheckButton = pmodal.find_child("SettingToggle_bloom_enabled", true, false) as CheckButton
+		if bloom_chk != null:
+			bloom_chk.button_pressed = not prev_bloom_ergo
+			pause_settings_ok = (GameState.bloom_enabled == (not prev_bloom_ergo))
+			bloom_chk.button_pressed = prev_bloom_ergo
+		pmodal._input(pause_ev)
+		pause_timescale_ok = (
+			scale_paused_ok
+			and (not get_tree().paused)
+			and is_equal_approx(Engine.time_scale, 0.25)
+			and is_equal_approx(p1_p.hp, 640.0)
+			and is_equal_approx(float(pause_m.get("_round_timer")), 55.5)
+		)
+		TimeScaleManager.clear_all()
+		remove_child(pause_m)
+		pause_m.free()
+
+		# Verify inline forfeit confirmation for tournament_bracket
+		GameState.pending_match["mode"] = "tournament_bracket"
+		var br_m: Node = pm_match_ps.instantiate()
+		add_child(br_m)
+		await get_tree().process_frame
+		br_m.set("_phase", "fight")
+		br_m.call("_unhandled_input", pause_ev)
+		var br_modal: ArenaPauseModal = br_m.call("get_pause_modal") as ArenaPauseModal
+		if br_modal != null and br_modal.visible:
+			var ret_btn: Button = br_modal.find_child("ReturnToHubButton", true, false) as Button
+			if ret_btn != null:
+				ret_btn.emit_signal("pressed")
+				var confirm_shown: bool = br_modal.is_forfeit_confirm_visible()
+				br_modal._input(cancel_ev)
+				var confirm_cancelled: bool = (not br_modal.is_forfeit_confirm_visible()) and br_modal.visible
+				br_modal._input(pause_ev)
+				pause_forfeit_ok = confirm_shown and confirm_cancelled and (not get_tree().paused)
+		TimeScaleManager.clear_all()
+		remove_child(br_m)
+		br_m.free()
+	_check(pause_all_phases_ok and pause_timescale_ok and pause_settings_ok and pause_forfeit_ok, "ArenaPauseModal: all phases, TimeScaleManager preservation, settings persistence & bracket forfeit confirm OK")
+
+	# 3. Training mode InputMap actions, dynamic HUD prompts & training panel focus lifecycle
+	var tr_ergo_ok: bool = false
+	if pm_match_ps != null:
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "mokujin",
+			"arena_id": "owl_cave_arena",
+			"mode": "training",
+			"best_of": 3,
+			"p2_control_mode": "cpu",
+		}
+		InputManager.set_device(InputManager.DEVICE_KBM)
+		var tr_m: Node = pm_match_ps.instantiate()
+		add_child(tr_m)
+		await get_tree().process_frame
+		var fighters_tr: Dictionary = tr_m.call("debug_get_fighters")
+		var p1_tr: FighterActor = fighters_tr.get("p1") as FighterActor
+		p1_tr.hp = 400.0
+		p1_tr.sim.hp = 400.0
+		var tr_reset_ev := InputEventAction.new()
+		tr_reset_ev.action = "training_reset"
+		tr_reset_ev.pressed = true
+		tr_m.call("_unhandled_input", tr_reset_ev)
+		var reset_worked: bool = is_equal_approx(p1_tr.hp, p1_tr.sim.max_hp)
+
+		var tr_panel_ctrl: Control = tr_m.get("_training_panel") as Control
+		var tr_toggle_ev := InputEventAction.new()
+		tr_toggle_ev.action = "training_panel_toggle"
+		tr_toggle_ev.pressed = true
+		# Close visible panel -> hidden & focus released
+		tr_m.call("_unhandled_input", tr_toggle_ev)
+		var tr_closed_ok: bool = tr_panel_ctrl != null and (not tr_panel_ctrl.visible) and get_viewport().gui_get_focus_owner() == null
+		# Open panel -> visible & focus inside _training_panel
+		tr_m.call("_unhandled_input", tr_toggle_ev)
+		var tr_owner_open: Control = get_viewport().gui_get_focus_owner()
+		var tr_opened_focus_ok: bool = tr_panel_ctrl != null and tr_panel_ctrl.visible and tr_owner_open != null and tr_panel_ctrl.is_ancestor_of(tr_owner_open)
+		# Close panel via _input -> hidden & focus released back to gameplay
+		tr_m.call("_input", tr_toggle_ev)
+		var tr_restored_gameplay_ok: bool = tr_panel_ctrl != null and (not tr_panel_ctrl.visible) and get_viewport().gui_get_focus_owner() == null
+
+		# Dynamic prompt updates on device change
+		var tr_bar_lbl: Label = tr_m.get("_controls_bar") as Label
+		var tr_kbm_bar_ok: bool = tr_bar_lbl != null and ("[F1]" in tr_bar_lbl.text) and ("[Backspace]" in tr_bar_lbl.text)
+		InputManager.set_device(InputManager.DEVICE_PS)
+		var tr_ps_bar_ok: bool = tr_bar_lbl != null and ("[D-Pad →]" in tr_bar_lbl.text) and ("[D-Pad ←]" in tr_bar_lbl.text)
+		tr_ergo_ok = reset_worked and tr_closed_ok and tr_opened_focus_ok and tr_restored_gameplay_ok and tr_kbm_bar_ok and tr_ps_bar_ok
+		remove_child(tr_m)
+		tr_m.free()
+	InputManager.set_device(prev_dev_ergo)
+	GameState.set_setting("bloom_enabled", prev_bloom_ergo)
+	GameState.pending_match = prev_pending_ergo
+	TimeScaleManager.clear_all()
+	_check(tr_ergo_ok, "Training Mode Ergonomics: InputMap reset/toggle, panel focus lifecycle & dynamic HUD prompts OK")
 
 	# Restore GameState
 	GameState.profile_registered = guest_prev_reg
