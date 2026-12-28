@@ -145,6 +145,39 @@ var _char_select_btn: Button
 var _stage_select_btn: Button
 var _end_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _pause_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _pause_layer: CanvasLayer = null
+var _pause_root: _PauseInputBridge = null
+var _pause_panel: PanelContainer = null
+var _pause_resume_btn: Button = null
+var _pause_movelist_btn: Button = null
+var _pause_restart_btn: Button = null
+var _pause_exit_btn: Button = null
+var _pause_exit_confirm_box: VBoxContainer = null
+var _pause_confirm_exit_btn: Button = null
+var _pause_cancel_exit_btn: Button = null
+var _pause_setting_checks: Dictionary = {}
+var _pause_input_preset_chk: CheckButton = null
+var _movelist_opened_from_pause: bool = false
+
+class _PauseInputBridge extends Control:
+	var _match_owner: Node = null
+
+	func _init(owner_node: Node) -> void:
+		_match_owner = owner_node
+		name = "MatchPauseRoot"
+		process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		visible = false
+
+	func _input(event: InputEvent) -> void:
+		if _match_owner != null and is_instance_valid(_match_owner):
+			_match_owner.call("_handle_paused_input", event)
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if _match_owner != null and is_instance_valid(_match_owner):
+			_match_owner.call("_handle_paused_unhandled_input", event)
 var _p2_is_local: bool = false
 var _match_mode: String = "match"
 var _reconnect_layer: CanvasLayer = null
@@ -190,6 +223,9 @@ var _last_fd_phase: String = ""
 var _last_fd_cur: int = -1
 
 func _exit_tree() -> void:
+	_pause_focus_scope.close(false)
+	_end_focus_scope.close(false)
+	_movelist_focus_scope.close(false)
 	_reset_time_scale()
 	if _combo_drill != null and is_instance_valid(_combo_drill):
 		var cb_ds := Callable(self, "_on_drill_state_changed")
@@ -391,6 +427,7 @@ func _ready() -> void:
 				_combo_drill = null
 
 	_build_hud(_arena_id_cached)
+	_build_pause_overlay()
 	_build_reconnect_overlay()
 	_refresh_controls_and_movelist()
 	if _is_training:
@@ -498,6 +535,11 @@ func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
 	if _hud_root and is_instance_valid(_hud_root):
 		_hud_root.theme = UiThemeFactory.create_terminal_theme()
+	if _pause_root and is_instance_valid(_pause_root):
+		_pause_root.theme = UiThemeFactory.create_terminal_theme()
+	if _pause_panel and is_instance_valid(_pause_panel):
+		_pause_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 1))
+		_apply_pause_button_styles()
 	if _p_card and is_instance_valid(_p_card):
 		_p_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	if _e_card and is_instance_valid(_e_card):
@@ -903,6 +945,7 @@ func _build_hud(arena_id: String) -> void:
 	_movelist_panel.offset_top = -250
 	_movelist_panel.offset_bottom = 250
 	_movelist_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 1))
+	_movelist_panel.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	_movelist_panel.visible = false
 	root.add_child(_movelist_panel)
 	var mv_vbox := VBoxContainer.new()
@@ -2407,9 +2450,11 @@ func _finish_match() -> void:
 	_end_camera_cut()
 	_phase = "match_end"
 	_banner_lbl.visible = false
+	_close_pause_modal(false)
 	if _movelist_panel:
 		_movelist_panel.visible = false
 		_movelist_focus_scope.close(false)
+		_movelist_opened_from_pause = false
 	_end_panel.visible = true
 	_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
 	if _rematch_btn != null and is_instance_valid(_rematch_btn):
@@ -2508,15 +2553,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _arena_cam != null:
 			_arena_cam.add_manual_orbit(-mm.relative.x * 0.0052, mm.relative.y * 0.0038, 2.2)
 	elif event.is_action_pressed("ui_cancel") and _movelist_panel != null and _movelist_panel.visible:
-		_movelist_panel.visible = false
-		_movelist_focus_scope.close(true)
+		_close_movelist()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause"):
-		_end_focus_scope.close(false)
-		_movelist_focus_scope.close(false)
-		_reset_time_scale()
-		_return_to_hub_or_title()
+		if (_end_panel != null and _end_panel.visible) or (_reconnect_modal != null and _reconnect_modal.visible):
+			return
+		get_viewport().set_input_as_handled()
+		_open_pause_modal()
 	elif event.is_action_pressed("movelist"):
+		if (_end_panel != null and _end_panel.visible) or (_reconnect_modal != null and _reconnect_modal.visible):
+			return
 		if _movelist_panel:
 			if not _movelist_panel.visible and _p2_is_local and event is InputEventJoypadButton and _enemy_fighter != null and _enemy_fighter.input_channel != null:
 				var jb := event as InputEventJoypadButton
@@ -2524,13 +2570,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					_movelist_slot = 2
 				else:
 					_movelist_slot = 1
-			_movelist_panel.visible = not _movelist_panel.visible
+			get_viewport().set_input_as_handled()
 			if _movelist_panel.visible:
-				_refresh_movelist_text()
-				_movelist_focus_scope.set_scroll_container(_movelist_scroll)
-				_movelist_focus_scope.open(_movelist_panel, _movelist_scroll, _movelist_scroll)
+				_close_movelist()
 			else:
-				_movelist_focus_scope.close(true)
+				_open_movelist(false)
 	elif event.is_action_pressed("toggle_auto_cam"):
 		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode])
@@ -2776,17 +2820,389 @@ func _on_reconnect_keyboard_fallback(player_slot: int) -> void:
 func _on_reconnect_resume_requested() -> void:
 	if _reconnect_modal != null:
 		_reconnect_modal.close_modal()
-	var tree: SceneTree = get_tree()
-	if tree != null:
-		tree.paused = false
-	if has_node("/root/TimeScaleManager"):
-		get_node("/root/TimeScaleManager").call("sync_pause_state")
+	if not _is_pause_or_movelist_open():
+		_set_match_paused(false)
 
 func _on_reconnect_return_to_hub() -> void:
 	if _reconnect_modal != null:
 		_reconnect_modal.close_modal()
+	_close_pause_modal(false)
 	_reset_time_scale()
 	_return_to_hub_or_title()
 
 func get_reconnect_modal() -> GamepadReconnectModal:
 	return _reconnect_modal
+
+func get_pause_layer() -> CanvasLayer:
+	return _pause_layer
+
+func _build_pause_overlay() -> void:
+	_pause_layer = CanvasLayer.new()
+	_pause_layer.name = "MatchPauseLayer"
+	_pause_layer.layer = 15
+	_pause_layer.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	_pause_layer.visible = false
+	add_child(_pause_layer)
+
+	_pause_root = _PauseInputBridge.new(self)
+	_pause_root.theme = UiThemeFactory.create_terminal_theme()
+	_pause_layer.add_child(_pause_root)
+
+	var dim := ColorRect.new()
+	dim.name = "PauseDimScrim"
+	dim.color = Color(0.01, 0.02, 0.04, 0.68)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_root.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_root.add_child(center)
+
+	_pause_panel = PanelContainer.new()
+	_pause_panel.name = "MatchPausePanel"
+	_pause_panel.custom_minimum_size = Vector2(460, 0)
+	_pause_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 1))
+	center.add_child(_pause_panel)
+	UiThemeFactory.add_corner_brackets(_pause_panel, UiThemeFactory.COL_ACCENT, 18.0, 1.4)
+
+	var main_vb := VBoxContainer.new()
+	main_vb.add_theme_constant_override("separation", 8)
+	_pause_panel.add_child(main_vb)
+
+	# Header row: IMPOSTAZIONI tag + PAUSA: TERMINALE SLUG + CHIUDI
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 10)
+	main_vb.add_child(hdr)
+
+	var title_vb := VBoxContainer.new()
+	title_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_vb.add_theme_constant_override("separation", 4)
+	hdr.add_child(title_vb)
+
+	var tag_panel := UiThemeFactory.make_dossier_tag("IMPOSTAZIONI", UiThemeFactory.COL_ACCENT)
+	tag_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var tag_lbl: Label = tag_panel.get_child(0) as Label
+	if tag_lbl != null:
+		tag_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title_vb.add_child(tag_panel)
+
+	var title_lbl := Label.new()
+	title_lbl.name = "PauseTitleLabel"
+	title_lbl.text = "PAUSA: TERMINALE SLUG"
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(title_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	title_vb.add_child(title_lbl)
+
+	var close_btn := Button.new()
+	close_btn.name = "PauseCloseButton"
+	close_btn.text = "CHIUDI"
+	close_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	UiThemeFactory.apply_label(close_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	close_btn.pressed.connect(func(): _close_pause_modal(true))
+	hdr.add_child(close_btn)
+
+	var top_sep := HSeparator.new()
+	main_vb.add_child(top_sep)
+
+	# Inline settings toggles (matching GameHud.show_pause pattern)
+	var settings_vb := VBoxContainer.new()
+	settings_vb.name = "PauseSettingsList"
+	settings_vb.add_theme_constant_override("separation", 5)
+	main_vb.add_child(settings_vb)
+
+	_pause_setting_checks.clear()
+	for t: Dictionary in [
+		{"key": "auto_camera", "label": "Auto-Cam Fluida", "val": GameState.auto_camera},
+		{"key": "bloom_enabled", "label": "HDR Glow / Bloom", "val": GameState.bloom_enabled},
+		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati", "val": GameState.outline_enabled},
+		{"key": "gore_enabled", "label": "Gore / Fatality Splatter", "val": GameState.gore_enabled},
+	]:
+		var key: String = str(t["key"])
+		var chk := CheckButton.new()
+		chk.name = "PauseToggle_%s" % key
+		chk.text = str(t["label"])
+		chk.button_pressed = bool(t["val"])
+		chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiThemeFactory.apply_body(chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		chk.toggled.connect(func(v: bool): GameState.set_setting(key, v))
+		settings_vb.add_child(chk)
+		_pause_setting_checks[key] = chk
+
+	_pause_input_preset_chk = CheckButton.new()
+	_pause_input_preset_chk.name = "PauseToggle_input_preset"
+	_pause_input_preset_chk.text = "Preset Comandi: Solo Tastiera"
+	_pause_input_preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
+	_pause_input_preset_chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_body(_pause_input_preset_chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_input_preset_chk.toggled.connect(func(v: bool):
+		GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
+	)
+	settings_vb.add_child(_pause_input_preset_chk)
+
+	var mid_sep := HSeparator.new()
+	main_vb.add_child(mid_sep)
+
+	# Stacked full-width action buttons
+	var actions_vb := VBoxContainer.new()
+	actions_vb.name = "PauseActionsStack"
+	actions_vb.add_theme_constant_override("separation", 6)
+	main_vb.add_child(actions_vb)
+
+	_pause_resume_btn = Button.new()
+	_pause_resume_btn.name = "PauseResumeButton"
+	_pause_resume_btn.text = "RIPRENDI"
+	_pause_resume_btn.custom_minimum_size = Vector2(0, 38)
+	_pause_resume_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_subheading(_pause_resume_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_resume_btn.pressed.connect(func(): _close_pause_modal(true))
+	actions_vb.add_child(_pause_resume_btn)
+
+	_pause_movelist_btn = Button.new()
+	_pause_movelist_btn.name = "PauseMovelistButton"
+	_pause_movelist_btn.text = "LISTA MOSSE"
+	_pause_movelist_btn.custom_minimum_size = Vector2(0, 36)
+	_pause_movelist_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_subheading(_pause_movelist_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_movelist_btn.pressed.connect(func(): _open_movelist(true))
+	actions_vb.add_child(_pause_movelist_btn)
+
+	_pause_restart_btn = Button.new()
+	_pause_restart_btn.name = "PauseRestartButton"
+	_pause_restart_btn.text = "RICOMINCIA"
+	_pause_restart_btn.custom_minimum_size = Vector2(0, 36)
+	_pause_restart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_subheading(_pause_restart_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_restart_btn.pressed.connect(_restart_current_match)
+	actions_vb.add_child(_pause_restart_btn)
+
+	_pause_exit_btn = Button.new()
+	_pause_exit_btn.name = "PauseExitButton"
+	_pause_exit_btn.text = "ESCI AL TERMINALE"
+	_pause_exit_btn.custom_minimum_size = Vector2(0, 36)
+	_pause_exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_subheading(_pause_exit_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_exit_btn.pressed.connect(func(): _set_pause_exit_confirm(true))
+	actions_vb.add_child(_pause_exit_btn)
+
+	# Inline two-step exit confirmation row (hidden until ESCI AL TERMINALE is clicked)
+	_pause_exit_confirm_box = VBoxContainer.new()
+	_pause_exit_confirm_box.name = "PauseExitConfirmBox"
+	_pause_exit_confirm_box.add_theme_constant_override("separation", 5)
+	_pause_exit_confirm_box.visible = false
+	actions_vb.add_child(_pause_exit_confirm_box)
+
+	var confirm_prompt := Label.new()
+	confirm_prompt.name = "PauseExitPromptLabel"
+	confirm_prompt.text = "Sei sicuro di voler uscire?"
+	confirm_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	confirm_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(confirm_prompt, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	confirm_prompt.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+	_pause_exit_confirm_box.add_child(confirm_prompt)
+
+	var confirm_row := HBoxContainer.new()
+	confirm_row.add_theme_constant_override("separation", 8)
+	_pause_exit_confirm_box.add_child(confirm_row)
+
+	_pause_confirm_exit_btn = Button.new()
+	_pause_confirm_exit_btn.name = "PauseConfirmExitButton"
+	_pause_confirm_exit_btn.text = "CONFERMA USCITA"
+	_pause_confirm_exit_btn.custom_minimum_size = Vector2(0, 36)
+	_pause_confirm_exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_label(_pause_confirm_exit_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_confirm_exit_btn.pressed.connect(_confirm_exit_match)
+	confirm_row.add_child(_pause_confirm_exit_btn)
+
+	_pause_cancel_exit_btn = Button.new()
+	_pause_cancel_exit_btn.name = "PauseCancelExitButton"
+	_pause_cancel_exit_btn.text = "ANNULLA"
+	_pause_cancel_exit_btn.custom_minimum_size = Vector2(0, 36)
+	_pause_cancel_exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_label(_pause_cancel_exit_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_cancel_exit_btn.pressed.connect(func(): _set_pause_exit_confirm(false))
+	confirm_row.add_child(_pause_cancel_exit_btn)
+
+	_apply_pause_button_styles()
+
+func _apply_pause_button_styles() -> void:
+	if _pause_resume_btn != null and is_instance_valid(_pause_resume_btn):
+		_pause_resume_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_ACCENT, 1))
+		_pause_resume_btn.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(Color.WHITE, UiThemeFactory.COL_ACCENT.lightened(0.12), 1))
+		_pause_resume_btn.add_theme_stylebox_override("pressed", UiThemeFactory.make_button_style(Color.WHITE, UiThemeFactory.COL_ACCENT.lightened(0.22), 2))
+		_pause_resume_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(Color.WHITE, UiThemeFactory.COL_ACCENT, 2, 12))
+		_pause_resume_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT_DARK)
+		_pause_resume_btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT_DARK)
+		_pause_resume_btn.add_theme_color_override("font_focus_color", UiThemeFactory.COL_TEXT_DARK)
+		_pause_resume_btn.add_theme_color_override("font_pressed_color", UiThemeFactory.COL_TEXT_DARK)
+	if _pause_exit_btn != null and is_instance_valid(_pause_exit_btn):
+		_pause_exit_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.16, 0.04, 0.07, 0.92), 1))
+		_pause_exit_btn.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color("#cc003c"), 1))
+		_pause_exit_btn.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+		_pause_exit_btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT)
+	if _pause_confirm_exit_btn != null and is_instance_valid(_pause_confirm_exit_btn):
+		_pause_confirm_exit_btn.add_theme_stylebox_override("normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color("#cc003c"), 1))
+		_pause_confirm_exit_btn.add_theme_stylebox_override("hover", UiThemeFactory.make_button_style(Color.WHITE, Color("#e0144c"), 1))
+		_pause_confirm_exit_btn.add_theme_stylebox_override("focus", UiThemeFactory.make_focus_style(Color.WHITE, Color("#cc003c"), 2, 12))
+		_pause_confirm_exit_btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		_pause_confirm_exit_btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT)
+		_pause_confirm_exit_btn.add_theme_color_override("font_focus_color", UiThemeFactory.COL_TEXT)
+
+func _sync_pause_setting_controls() -> void:
+	var values: Dictionary = {
+		"auto_camera": GameState.auto_camera,
+		"bloom_enabled": GameState.bloom_enabled,
+		"outline_enabled": GameState.outline_enabled,
+		"gore_enabled": GameState.gore_enabled,
+	}
+	for key: String in _pause_setting_checks.keys():
+		var chk: CheckButton = _pause_setting_checks[key] as CheckButton
+		if chk != null and is_instance_valid(chk):
+			chk.set_pressed_no_signal(bool(values.get(key, false)))
+	if _pause_input_preset_chk != null and is_instance_valid(_pause_input_preset_chk):
+		_pause_input_preset_chk.set_pressed_no_signal(GameState.input_preset == "keyboard_only")
+
+func _is_pause_or_movelist_open() -> bool:
+	var pause_open: bool = _pause_root != null and is_instance_valid(_pause_root) and _pause_root.visible
+	var movelist_open: bool = _movelist_panel != null and is_instance_valid(_movelist_panel) and _movelist_panel.visible
+	return pause_open or movelist_open
+
+func _set_match_paused(paused: bool) -> void:
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = paused
+	if has_node("/root/TimeScaleManager"):
+		get_node("/root/TimeScaleManager").call("sync_pause_state")
+
+func _open_pause_modal() -> void:
+	if _pause_layer == null or _pause_root == null:
+		return
+	if _movelist_panel != null and _movelist_panel.visible:
+		_movelist_panel.visible = false
+		_movelist_focus_scope.close(false)
+	_movelist_opened_from_pause = false
+	_sync_pause_setting_controls()
+	_set_pause_exit_confirm(false)
+	_pause_layer.visible = true
+	_pause_root.visible = true
+	_set_match_paused(true)
+	_pause_focus_scope.open(_pause_root, _pause_resume_btn, _pause_resume_btn)
+	if _pause_resume_btn != null and is_instance_valid(_pause_resume_btn):
+		_pause_resume_btn.grab_focus()
+		_pause_resume_btn.call_deferred("grab_focus")
+
+func _close_pause_modal(unpause_tree: bool = true) -> void:
+	_set_pause_exit_confirm(false)
+	_pause_focus_scope.close(false)
+	if _pause_root != null and is_instance_valid(_pause_root):
+		_pause_root.visible = false
+	if _pause_layer != null and is_instance_valid(_pause_layer):
+		_pause_layer.visible = false
+	if unpause_tree and (_reconnect_modal == null or not _reconnect_modal.visible):
+		if _movelist_panel == null or not _movelist_panel.visible:
+			_set_match_paused(false)
+
+func _set_pause_exit_confirm(show_confirm: bool) -> void:
+	if _pause_exit_btn != null and is_instance_valid(_pause_exit_btn):
+		_pause_exit_btn.visible = not show_confirm
+	if _pause_exit_confirm_box != null and is_instance_valid(_pause_exit_confirm_box):
+		_pause_exit_confirm_box.visible = show_confirm
+	if _pause_root != null and is_instance_valid(_pause_root) and _pause_root.visible:
+		if show_confirm and _pause_cancel_exit_btn != null and is_instance_valid(_pause_cancel_exit_btn):
+			_pause_cancel_exit_btn.call_deferred("grab_focus")
+		elif not show_confirm and _pause_exit_btn != null and is_instance_valid(_pause_exit_btn):
+			_pause_exit_btn.call_deferred("grab_focus")
+
+func _open_movelist(from_pause: bool = false) -> void:
+	if _movelist_panel == null:
+		return
+	_movelist_opened_from_pause = from_pause
+	if from_pause:
+		_pause_focus_scope.close(false)
+		if _pause_root != null:
+			_pause_root.visible = false
+		if _pause_layer != null:
+			_pause_layer.visible = false
+	_movelist_panel.visible = true
+	_refresh_movelist_text()
+	_set_match_paused(true)
+	_movelist_focus_scope.set_scroll_container(_movelist_scroll)
+	_movelist_focus_scope.open(_movelist_panel, _movelist_scroll, _movelist_scroll)
+
+func _close_movelist() -> void:
+	if _movelist_panel == null:
+		return
+	var return_to_pause: bool = _movelist_opened_from_pause
+	_movelist_opened_from_pause = false
+	_movelist_panel.visible = false
+	_movelist_focus_scope.close(true)
+	if return_to_pause:
+		_open_pause_modal()
+	elif _reconnect_modal == null or not _reconnect_modal.visible:
+		_set_match_paused(false)
+
+func _restart_current_match() -> void:
+	_movelist_opened_from_pause = false
+	if _movelist_panel != null and _movelist_panel.visible:
+		_movelist_panel.visible = false
+		_movelist_focus_scope.close(false)
+	_close_pause_modal(true)
+	if _is_training:
+		reset_training_state()
+		return
+	_p_rounds = 0
+	_e_rounds = 0
+	_round_num = 1
+	_p_total_dmg_dealt = 0.0
+	_e_total_dmg_dealt = 0.0
+	_p_max_combo = 0
+	_e_max_combo = 0
+	_match_elapsed = 0.0
+	if _end_panel:
+		_end_panel.visible = false
+	_end_focus_scope.close(false)
+	_start_round()
+
+func _confirm_exit_match() -> void:
+	_movelist_opened_from_pause = false
+	_end_focus_scope.close(false)
+	_movelist_focus_scope.close(false)
+	if _movelist_panel != null:
+		_movelist_panel.visible = false
+	_close_pause_modal(false)
+	_reset_time_scale()
+	_return_to_hub_or_title()
+
+func _handle_paused_input(event: InputEvent) -> void:
+	if _reconnect_modal != null and _reconnect_modal.visible:
+		return
+	if _pause_root != null and _pause_root.visible:
+		if _pause_focus_scope.handle_input(event):
+			return
+	elif _movelist_panel != null and _movelist_panel.visible:
+		if _movelist_focus_scope.handle_input(event, _movelist_scroll):
+			return
+
+func _handle_paused_unhandled_input(event: InputEvent) -> void:
+	if _reconnect_modal != null and _reconnect_modal.visible:
+		return
+	if _movelist_panel != null and _movelist_panel.visible:
+		if event.is_action_pressed("movelist") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			_close_movelist()
+		return
+	if _pause_root != null and _pause_root.visible:
+		if event.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			_close_pause_modal(true)
+		elif event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			if _pause_exit_confirm_box != null and _pause_exit_confirm_box.visible:
+				_set_pause_exit_confirm(false)
+			else:
+				_close_pause_modal(true)
+		elif event.is_action_pressed("movelist"):
+			get_viewport().set_input_as_handled()
+			_open_movelist(true)
