@@ -95,6 +95,13 @@ func _on_locale_changed(_new_locale: String) -> void:
 
 
 func _on_settings_changed() -> void:
+	UiThemeFactory.refresh_shared_theme()
+	if _root != null and is_instance_valid(_root):
+		UiThemeFactory.apply_shared_theme(_root)
+	if _card != null and is_instance_valid(_card):
+		UiThemeFactory.style_panel(_card, "glass", UiThemeFactory.COL_ACCENT)
+	if _error_card != null and is_instance_valid(_error_card):
+		UiThemeFactory.style_panel(_error_card, "glass", UiThemeFactory.COL_DANGER)
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 
@@ -109,6 +116,7 @@ func _build_transition_ui() -> void:
 	_root.name = "RouterRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	UiThemeFactory.apply_shared_theme(_root)
 	_layer.add_child(_root)
 
 	_bg_rect = ColorRect.new()
@@ -128,59 +136,44 @@ func _build_transition_ui() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 
-	_card = PanelContainer.new()
+	_card = UiThemeFactory.make_panel("glass", UiThemeFactory.COL_ACCENT)
 	_card.name = "RouterProgressCard"
 	_card.custom_minimum_size = Vector2(460, 0)
 	_card.visible = false
-	_card.theme_type_variation = &"DarkGlassPanel"
 	center.add_child(_card)
 
-	var vb := VBoxContainer.new()
+	var vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	_card.add_child(vb)
 
-	_title_lbl = Label.new()
-	_title_lbl.text = tr("ROUTER_CONNECTING")
+	_title_lbl = UiThemeFactory.make_label(tr("ROUTER_CONNECTING"), "subheading", UiThemeFactory.COL_ACCENT)
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_lbl.theme_type_variation = &"AccentLabel"
 	vb.add_child(_title_lbl)
 
-	_progress_bar = ProgressBar.new()
-	_progress_bar.min_value = 0.0
-	_progress_bar.max_value = 100.0
-	_progress_bar.value = 0.0
-	_progress_bar.custom_minimum_size = Vector2(400, 20)
+	_progress_bar = UiThemeFactory.make_progress_bar(0.0, 100.0, 0.0, Vector2(400, 20))
 	vb.add_child(_progress_bar)
 
-	_status_lbl = Label.new()
-	_status_lbl.text = tr("ROUTER_LOADING_RESOURCES") % 0
+	_status_lbl = UiThemeFactory.make_label(tr("ROUTER_LOADING_RESOURCES") % 0, "label", UiThemeFactory.COL_TEXT)
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_status_lbl)
 
-	_error_card = PanelContainer.new()
+	_error_card = UiThemeFactory.make_panel("glass", UiThemeFactory.COL_DANGER)
 	_error_card.name = "RouterErrorCard"
 	_error_card.custom_minimum_size = Vector2(520, 0)
 	_error_card.visible = false
-	_error_card.theme_type_variation = &"DangerPanel"
 	center.add_child(_error_card)
 
-	var evb := VBoxContainer.new()
+	var evb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	_error_card.add_child(evb)
 
-	_error_title_lbl = Label.new()
-	_error_title_lbl.text = "ERRORE CARICAMENTO SCENA"
+	_error_title_lbl = UiThemeFactory.make_label("ERRORE CARICAMENTO SCENA", "17", UiThemeFactory.COL_DANGER)
 	_error_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_error_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_error_title_lbl.theme_type_variation = &"DangerLabel"
 	evb.add_child(_error_title_lbl)
 
-	_error_msg_lbl = Label.new()
-	_error_msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_error_msg_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
 	_error_msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	evb.add_child(_error_msg_lbl)
 
-	var erow := HBoxContainer.new()
+	var erow := UiThemeFactory.make_hbox(12)
 	evb.add_child(erow)
 
 	_error_retry_btn = Button.new()

@@ -25,6 +25,17 @@ const QA_SANDBOX_PREFIX := "user://live_qa_sandbox/"
 const SETTINGS_VERSION := 3
 const SAVE_VERSION := 3
 const DIRTY_FLUSH_DEBOUNCE_SEC: float = 1.0
+const UI_TEXT_SCALE_MIN: float = 1.0
+const UI_TEXT_SCALE_MAX: float = 2.0
+const UI_TEXT_SCALE_STEP: float = 0.05
+const CAPTION_SCALE_MIN: float = 0.75
+const CAPTION_SCALE_MAX: float = 2.0
+const CAPTION_SCALE_STEP: float = 0.05
+const TOAST_MIN_DURATION: float = 3.5
+const BANNER_MIN_DURATION: float = 2.0
+const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
+const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
+
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
 	"sonny_sawjer",
@@ -34,6 +45,7 @@ const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"dazz",
 	"manuelito",
 ]
+
 const AGENT_AVATARS: Array[Dictionary] = [
 	{"id": "fbi_shield", "label": "FBI Shield", "glyph": "[FBI]", "color": "#38b6ff"},
 	{"id": "slug_sigil", "label": "Slug Sigil", "glyph": "[SLG]", "color": "#34d97b"},
@@ -42,6 +54,7 @@ const AGENT_AVATARS: Array[Dictionary] = [
 	{"id": "biohazard_seal", "label": "Bunker Seal", "glyph": "[BNK]", "color": "#ff8844"},
 	{"id": "shadow_star", "label": "Shadow Star", "glyph": "[SHD]", "color": "#b47cff"},
 ]
+
 const RANK_THRESHOLDS: Array[Dictionary] = [
 	{"min_score": 245, "label": "RANK_LV_10"},
 	{"min_score": 190, "label": "RANK_LV_9"},
@@ -54,11 +67,13 @@ const RANK_THRESHOLDS: Array[Dictionary] = [
 	{"min_score": 10, "label": "RANK_LV_2"},
 	{"min_score": 0, "label": "RANK_LV_1"},
 ]
+
 const SUPPORTED_LOCALES: Array[String] = ["en", "it"]
 const LOCALE_OPTIONS: Array[Dictionary] = [
 	{"id": "en", "label": "English"},
 	{"id": "it", "label": "Italiano"},
 ]
+
 const VIDEO_RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1280, 720),
 	Vector2i(1600, 900),
@@ -66,13 +81,6 @@ const VIDEO_RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(2560, 1440),
 ]
 const FPS_CAP_OPTIONS: Array[int] = [0, 30, 60, 120, 144]
-const UI_TEXT_SCALE_MIN: float = 1.0
-const UI_TEXT_SCALE_MAX: float = 2.0
-const UI_TEXT_SCALE_STEP: float = 0.05
-const CAPTION_SCALE_MIN: float = 0.75
-const CAPTION_SCALE_MAX: float = 2.0
-const CAPTION_SCALE_STEP: float = 0.05
-const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
 
 # Profilo Id|me (Alpha 0.4 + retrocompatibilità Beta 1.01 / Alpha 0.1-0.3)
 var slug_uid: String = ""
@@ -176,6 +184,7 @@ var ui_text_scale: float = 1.0
 var captions_enabled: bool = false
 var sfx_captions_enabled: bool = true
 var caption_scale: float = 1.0
+var extended_notification_duration_enabled: bool = false
 
 var dev_overlay: CanvasLayer = null
 var save_recovery_pending: bool = false
@@ -855,16 +864,16 @@ func _enter_save_corruption_recovery(
 	var target_file: String = file_path
 	if target_file.is_empty():
 		target_file = _p_save_data() if is_legacy else get_profile_save_path(recovery_uid)
+	var recovery_msg := (
+		"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
+		+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
+	)
 	pending_save_recovery = {
 		"status": "failed",
 		"slug_uid": recovery_uid,
 		"file_path": target_file,
 		"reason": fail_reason,
-		"message":
-		(
-			"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
-			+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
-		),
+		"message": recovery_msg,
 	}
 	last_recovery_context = {
 		"profile_uid": recovery_uid,
@@ -1152,6 +1161,9 @@ func _load_settings_cfg(path: String) -> void:
 	caption_scale = clampf(
 		float(cfg.get_value("accessibility", "caption_scale", caption_scale)), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX
 	)
+	extended_notification_duration_enabled = bool(
+		cfg.get_value("accessibility", "extended_notification_duration_enabled", extended_notification_duration_enabled)
+	)
 
 	if cfg.has_section_key("general", "locale"):
 		var raw_loc: String = str(cfg.get_value("general", "locale", "")).strip_edges().to_lower()
@@ -1313,6 +1325,7 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("accessibility", "captions_enabled", captions_enabled)
 	cfg.set_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled)
 	cfg.set_value("accessibility", "caption_scale", caption_scale)
+	cfg.set_value("accessibility", "extended_notification_duration_enabled", extended_notification_duration_enabled)
 
 	if not locale_is_auto:
 		cfg.set_value("general", "locale", locale)
@@ -2357,6 +2370,8 @@ func set_setting(key: String, value: Variant) -> void:
 			sfx_captions_enabled = bool(value)
 		"caption_scale":
 			caption_scale = clampf(float(value), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
+		"extended_notification_duration_enabled":
+			extended_notification_duration_enabled = bool(value)
 		_:
 			return
 	if need_video:
@@ -2365,3 +2380,19 @@ func set_setting(key: String, value: Variant) -> void:
 	if save_err != OK:
 		printerr("[GameState] set_setting(%s): salvataggio impostazioni non riuscito" % key)
 	settings_changed.emit()
+
+
+func get_notification_duration(base_duration: float, kind: String = "toast") -> float:
+	var min_floor: float = BANNER_MIN_DURATION if kind == "banner" else TOAST_MIN_DURATION
+	var effective: float = maxf(base_duration, min_floor)
+	if extended_notification_duration_enabled:
+		effective *= EXTENDED_NOTIFICATION_MULTIPLIER
+	return effective
+
+
+func get_toast_duration(base_duration: float = TOAST_MIN_DURATION) -> float:
+	return get_notification_duration(base_duration, "toast")
+
+
+func get_banner_duration(base_duration: float = BANNER_MIN_DURATION) -> float:
+	return get_notification_duration(base_duration, "banner")

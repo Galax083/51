@@ -79,6 +79,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_overlay_focus_scope.close(false)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		var cb := Callable(self, "_on_settings_changed")
@@ -90,6 +91,8 @@ func _exit_tree() -> void:
 
 
 func _on_settings_changed() -> void:
+	if _root and is_instance_valid(_root):
+		UiThemeFactory.apply_shared_theme(_root)
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 
@@ -176,23 +179,21 @@ func _build_ui() -> void:
 
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiThemeFactory.apply_shared_theme(_root)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
-	# Top-left fighter card
-	var top_left := PanelContainer.new()
+	# Top-left CRT fighter card
+	var top_left := UiThemeFactory.make_panel("default", Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1)
 	top_left.position = Vector2(20, 18)
 	top_left.custom_minimum_size = Vector2(390, 0)
-	top_left.theme_type_variation = &"DarkGlassPanel"
 	_root.add_child(top_left)
 	UiThemeFactory.add_corner_brackets(top_left, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
 
-	var tl_vb := VBoxContainer.new()
-	tl_vb.add_theme_constant_override("separation", 6)
+	var tl_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	top_left.add_child(tl_vb)
 
-	var tl_hdr := HBoxContainer.new()
-	tl_hdr.add_theme_constant_override("separation", 8)
+	var tl_hdr := UiThemeFactory.make_hbox(8)
 	tl_vb.add_child(tl_hdr)
 
 	_active_portrait_slot = Control.new()
@@ -202,42 +203,47 @@ func _build_ui() -> void:
 	_active_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tl_hdr.add_child(_active_portrait_slot)
 
-	_active_label = Label.new()
+	_active_label = UiThemeFactory.make_label(
+		"Nastysean", "17", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	_active_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_active_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_active_label.text = "Nastysean"
-	_active_label.theme_type_variation = &"HeadingLabel"
 	tl_hdr.add_child(_active_label)
 
-	var pt_chip := PanelContainer.new()
-	pt_chip.theme_type_variation = &"CapsuleChip"
+	var pt_chip := UiThemeFactory.make_panel("chip", Color(1.0, 1.0, 1.0, 0.22), Color(1.0, 1.0, 1.0, 0.12))
 	tl_hdr.add_child(pt_chip)
-	_points_label = Label.new()
-	_points_label.text = tr("HUD_COMBO_POINTS_FMT") % GameState.combo_points
-	_points_label.theme_type_variation = &"WarnLabel"
+	_points_label = UiThemeFactory.make_label(
+		tr("HUD_COMBO_POINTS_FMT") % GameState.combo_points,
+		"caption",
+		UiThemeFactory.COL_WARN,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	pt_chip.add_child(_points_label)
 
-	_rank_label = Label.new()
-	_rank_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_rank_label.text = tr("HUD_RANK_KARMA_FMT") % [GameState.rank, GameState.karma_label]
-	_rank_label.theme_type_variation = &"MutedLabel"
+	_rank_label = UiThemeFactory.make_label(
+		tr("HUD_RANK_KARMA_FMT") % [GameState.rank, GameState.karma_label],
+		"caption",
+		UiThemeFactory.COL_MUTED,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	tl_vb.add_child(_rank_label)
 
 	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(340, 12))
 	_energy_bar.ratio = 1.0
 	tl_vb.add_child(_energy_bar)
 
-	_ability_label = Label.new()
-	_ability_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ability_label.text = ""
-	_ability_label.theme_type_variation = &"DossierLabel"
+	_ability_label = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	tl_vb.add_child(_ability_label)
 
 	var seg_wrap := PanelContainer.new()
-	seg_wrap.theme_type_variation = &"CapsuleChip"
+	var seg_sb := UiThemeFactory.make_capsule_chip_style(
+		Color(0.02, 0.03, 0.05, 0.56), Color(1.0, 1.0, 1.0, 0.14), 16, 4, 4
+	)
+	UiThemeFactory.apply_panel_style(seg_wrap, seg_sb)
 	tl_vb.add_child(seg_wrap)
-	var party_row := HBoxContainer.new()
-	party_row.add_theme_constant_override("separation", 4)
+	var party_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_XS)
 	seg_wrap.add_child(party_row)
 
 	for i in range(GameDatabase.PLAYABLE_PROLOGUE_IDS.size()):
@@ -247,6 +253,7 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
+		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
 		btn.pressed.connect(
 			func():
@@ -257,7 +264,7 @@ func _build_ui() -> void:
 		_party_buttons[cid] = btn
 
 	# Top-right protocol card
-	var top_right := PanelContainer.new()
+	var top_right := UiThemeFactory.make_panel("default", Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1)
 	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	top_right.offset_left = -360
 	top_right.offset_right = -20
@@ -265,20 +272,18 @@ func _build_ui() -> void:
 	top_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	top_right.grow_vertical = Control.GROW_DIRECTION_END
 	top_right.custom_minimum_size = Vector2(340, 0)
-	top_right.theme_type_variation = &"DarkGlassPanel"
 	_root.add_child(top_right)
 	UiThemeFactory.add_corner_brackets(top_right, UiThemeFactory.COL_CYAN, 18.0, 1.2)
 
-	var tr_vb := VBoxContainer.new()
-	tr_vb.add_theme_constant_override("separation", 6)
+	var tr_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	top_right.add_child(tr_vb)
 
 	var tr_hdr := HBoxContainer.new()
 	tr_vb.add_child(tr_hdr)
-	_status_title_label = Label.new()
+	_status_title_label = UiThemeFactory.make_label(
+		"SLAUGHTER PROTOCOL", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	_status_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status_title_label.text = "SLAUGHTER PROTOCOL"
 	tr_hdr.add_child(_status_title_label)
 	var status_pill := UiThemeFactory.make_status_pill("FILE #00", UiThemeFactory.COL_CYAN)
 	_status_pill_label = status_pill.get_child(0) as Label
@@ -288,24 +293,21 @@ func _build_ui() -> void:
 	_relay_bar.ratio = 0.0
 	tr_vb.add_child(_relay_bar)
 
-	_objective_label = Label.new()
-	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_objective_label.text = ""
-	_objective_label.theme_type_variation = &"DossierLabel"
+	_objective_label = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	tr_vb.add_child(_objective_label)
 
-	_compass_lbl = Label.new()
-	_compass_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_compass_lbl.text = ""
-	_compass_lbl.theme_type_variation = &"CyanLabel"
-	UiThemeFactory.apply_caption(_compass_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_compass_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_compass_lbl.visible = false
 	tr_vb.add_child(_compass_lbl)
 
-	_device_label = Label.new()
-	_device_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_device_label.text = InputPromptManager.get_compact_device_hint()
-	_device_label.theme_type_variation = &"MutedLabel"
+	_device_label = UiThemeFactory.make_label(
+		InputPromptManager.get_compact_device_hint(),
+		"caption",
+		UiThemeFactory.COL_MUTED,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	tr_vb.add_child(_device_label)
 
 	# Combo readout
@@ -316,12 +318,12 @@ func _build_ui() -> void:
 	_combo_label.offset_top = -44
 	_combo_label.offset_bottom = 44
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UiThemeFactory.style_combo_label(_combo_label, 34, UiThemeFactory.COL_DANGER_TEXT)
+	UiThemeFactory.style_combo_label(_combo_label, 34, UiThemeFactory.COL_DANGER)
 	_combo_label.visible = false
 	_root.add_child(_combo_label)
 
 	# Dynamic Island toast (top-center)
-	var island := PanelContainer.new()
+	var island := UiThemeFactory.make_panel("island", UiThemeFactory.COL_ACCENT)
 	island.name = "DynamicIslandToast"
 	island.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	island.offset_left = -220
@@ -330,13 +332,11 @@ func _build_ui() -> void:
 	island.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	island.grow_vertical = Control.GROW_DIRECTION_END
 	island.custom_minimum_size = Vector2(420, 0)
-	island.theme_type_variation = &"DynamicIslandPanel"
 	island.visible = false
 	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(island)
-	_toast_label = Label.new()
+	_toast_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.visible = false
 	island.add_child(_toast_label)
 	_toast_label.set_meta("island_panel", island)
@@ -363,7 +363,7 @@ func _build_ui() -> void:
 	_speed_pill.add_child(_speed_label)
 
 	# Context prompt pill
-	_prompt_panel = PanelContainer.new()
+	_prompt_panel = UiThemeFactory.make_panel("island", UiThemeFactory.COL_ACCENT)
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -300
 	_prompt_panel.offset_right = 300
@@ -371,40 +371,36 @@ func _build_ui() -> void:
 	_prompt_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_prompt_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_prompt_panel.custom_minimum_size = Vector2(560, 0)
-	_prompt_panel.theme_type_variation = &"DynamicIslandPanel"
 	_prompt_panel.visible = false
 	_root.add_child(_prompt_panel)
 
-	_prompt_label = Label.new()
+	_prompt_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt_panel.add_child(_prompt_label)
 
 	# Dialogue sheet
-	_dialogue_panel = PanelContainer.new()
+	_dialogue_panel = UiThemeFactory.make_panel("default", Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1)
 	_dialogue_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_dialogue_panel.offset_left = 110
 	_dialogue_panel.offset_right = -110
 	_dialogue_panel.offset_top = -176
 	_dialogue_panel.offset_bottom = -28
 	_dialogue_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_dialogue_panel.theme_type_variation = &"DarkGlassPanel"
 	_dialogue_panel.visible = false
 	_root.add_child(_dialogue_panel)
 	UiThemeFactory.add_corner_brackets(_dialogue_panel, UiThemeFactory.COL_ACCENT, 22.0, 1.2)
 
-	var d_vb := VBoxContainer.new()
-	d_vb.add_theme_constant_override("separation", 6)
+	var d_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	_dialogue_panel.add_child(d_vb)
 
-	_dialogue_speaker = Label.new()
-	_dialogue_speaker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dialogue_speaker.theme_type_variation = &"AccentLabel"
+	_dialogue_speaker = UiThemeFactory.make_label(
+		"", "body", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	d_vb.add_child(_dialogue_speaker)
 
 	_dialogue_text = Label.new()
 	_dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dialogue_text.theme_type_variation = &"SubtitleLabel"
+	UiThemeFactory.apply_subheading(_dialogue_text, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	d_vb.add_child(_dialogue_text)
 
 	_dialogue_next_btn = Button.new()
@@ -424,30 +420,27 @@ func _build_ui() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay_layer.add_child(dim)
 
-	var panel := PanelContainer.new()
+	var panel := UiThemeFactory.make_panel("default", Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1)
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -460
 	panel.offset_right = 460
 	panel.offset_top = -270
 	panel.offset_bottom = 270
-	panel.theme_type_variation = &"DarkGlassPanel"
 	_overlay_layer.add_child(panel)
 	UiThemeFactory.add_corner_brackets(panel, UiThemeFactory.COL_ACCENT, 22.0, 1.2)
 
-	var ov_vb := VBoxContainer.new()
+	var ov_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	panel.add_child(ov_vb)
 
-	var hdr := HBoxContainer.new()
+	var hdr := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
 	ov_vb.add_child(hdr)
 
 	var tag_panel := UiThemeFactory.make_dossier_tag("BUNKER FILE")
 	_overlay_tag = tag_panel.get_child(0) as Label
 	hdr.add_child(tag_panel)
 
-	_overlay_title = Label.new()
+	_overlay_title = UiThemeFactory.make_label("", "heading", UiThemeFactory.COL_TEXT)
 	_overlay_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_overlay_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_overlay_title.theme_type_variation = &"HeadingLabel"
 	hdr.add_child(_overlay_title)
 
 	_overlay_close_btn = Button.new()
@@ -459,7 +452,7 @@ func _build_ui() -> void:
 	_overlay_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ov_vb.add_child(_overlay_scroll)
 
-	_overlay_body = VBoxContainer.new()
+	_overlay_body = UiThemeFactory.make_vbox(8)
 	_overlay_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_overlay_scroll.add_child(_overlay_body)
 
@@ -475,6 +468,7 @@ func update_active_character(char_id: String) -> void:
 			c.queue_free()
 		_active_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(char_id, acc, Vector2(44, 44)))
 	_active_label.text = "%s  ·  %s" % [ch["name"], ch["role"]]
+	UiThemeFactory.set_text_color(_active_label, UiThemeFactory.COL_TEXT)
 	_ability_label.text = InputPromptManager.format_tokens(
 		"%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])]
 	)
@@ -484,7 +478,12 @@ func update_active_character(char_id: String) -> void:
 	for cid in _party_buttons.keys():
 		var b: Button = _party_buttons[cid]
 		var is_sel: bool = str(cid) == char_id
-		b.theme_type_variation = &"PrimaryButton" if is_sel else &""
+		if is_sel:
+			UiThemeFactory.style_button(b, "custom", acc, 1, acc)
+			UiThemeFactory.set_text_color(b, UiThemeFactory.COL_TEXT_DARK)
+		else:
+			UiThemeFactory.style_button(b, "custom", Color(1.0, 1.0, 1.0, 0.0), 1, Color(1.0, 1.0, 1.0, 0.06))
+			UiThemeFactory.set_text_color(b, UiThemeFactory.COL_MUTED)
 
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
@@ -571,7 +570,7 @@ func show_toast(text: String, duration: float = 2.6) -> void:
 				ip.scale = Vector2(0.88, 0.88)
 				var tw := create_tween()
 				tw.tween_property(ip, "scale", Vector2.ONE, 0.16)
-	_toast_timer = duration
+	_toast_timer = GameState.get_toast_duration(duration)
 	set_process(true)
 
 
@@ -615,11 +614,11 @@ func _show_current_dialogue() -> void:
 	var tone: String = str(line.get("tone", "normal"))
 	match tone:
 		"dreamcore":
-			_dialogue_speaker.theme_type_variation = &"DangerLabel"
+			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_DANGER)
 		"alert":
-			_dialogue_speaker.theme_type_variation = &"WarnLabel"
+			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_WARN)
 		_:
-			_dialogue_speaker.theme_type_variation = &"AccentLabel"
+			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_ACCENT)
 	_dialogue_text.text = InputPromptManager.format_tokens(tr(str(line.get("text", ""))))
 
 
@@ -657,9 +656,27 @@ func close_overlay() -> void:
 	_set_overlay_open(false)
 
 
-func _open_overlay_focus() -> void:
+func _wire_overlay_focus_neighbors() -> void:
+	var body_controls: Array[Control] = UiFocusManager.collect_focusables(_overlay_body)
+	UiFocusManager.wire_vertical_chain(body_controls, false)
+	if (
+		_overlay_close_btn != null
+		and is_instance_valid(_overlay_close_btn)
+		and _overlay_close_btn.visible
+		and not body_controls.is_empty()
+	):
+		UiFocusManager.link_vertical([_overlay_close_btn], [body_controls[0]])
+
+
+func _open_overlay_focus(initial_focus: Control = null) -> void:
+	var dismissible: bool = _overlay_kind != "karma"
+	if _overlay_close_btn != null and is_instance_valid(_overlay_close_btn):
+		_overlay_close_btn.visible = dismissible
+	_wire_overlay_focus_neighbors()
 	_overlay_focus_scope.set_scroll_container(_overlay_scroll)
-	_overlay_focus_scope.open(_overlay_layer, null, _overlay_close_btn, [], _overlay_body)
+	_overlay_focus_scope.open(
+		_overlay_layer, initial_focus, _overlay_close_btn if dismissible else null, [], _overlay_body
+	)
 
 
 func show_dossier(dossier_id: String) -> void:
@@ -689,17 +706,21 @@ func show_movelist(active_char_id: String) -> void:
 		_overlay_tag.text = InputPromptManager.get_device_label()
 	_overlay_title.text = tr("HUD_MOVELIST_TITLE_FMT") % str(ch.get("name", "")).to_upper()
 
-	var hdr := Label.new()
-	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var movelist_hint := _movelist_hint_override if not _movelist_hint_override.is_empty() else tr("HUD_MOVELIST_HINT")
-	hdr.text = (
-		"%s\n%s"
-		% [
-			tr("HUD_MOVELIST_HEADER_FMT") % [GameState.combo_points, ", ".join(ch.get("fighting_styles", []))],
-			movelist_hint,
-		]
+	var hdr := (
+		UiThemeFactory
+		. make_label(
+			(
+				"%s\n%s"
+				% [
+					tr("HUD_MOVELIST_HEADER_FMT") % [GameState.combo_points, ", ".join(ch.get("fighting_styles", []))],
+					movelist_hint,
+				]
+			),
+			"body",
+			UiThemeFactory.COL_DOSSIER
+		)
 	)
-	hdr.theme_type_variation = &"DossierLabel"
 	_overlay_body.add_child(hdr)
 
 	var combos := CombatDatabase.get_combos_for_character(active_char_id)
@@ -707,19 +728,19 @@ func show_movelist(active_char_id: String) -> void:
 		var cid := str(combo["id"])
 		var unlocked := GameState.is_combo_unlocked(cid)
 		var cost := int(combo.get("cost", 0))
-		var card := PanelContainer.new()
-		card.theme_type_variation = &"DarkGlassPanel" if unlocked else &"DossierPanel"
+		var border_col := Color(0.20, 0.85, 0.48, 0.42) if unlocked else Color(1.0, 1.0, 1.0, 0.16)
+		var fill_col := Color(0.08, 0.18, 0.16, 0.72) if unlocked else Color(0.075, 0.095, 0.135, 0.76)
+		var card := UiThemeFactory.make_panel("default", border_col, fill_col, 1)
 		_overlay_body.add_child(card)
 
-		var row := HBoxContainer.new()
+		var row := UiThemeFactory.make_hbox(12)
 		card.add_child(row)
 
-		var vb := VBoxContainer.new()
+		var vb := UiThemeFactory.make_vbox(3)
 		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vb.add_theme_constant_override("separation", 3)
 		row.add_child(vb)
 
-		var hdr_row := HBoxContainer.new()
+		var hdr_row := UiThemeFactory.make_hbox(8)
 		vb.add_child(hdr_row)
 		var tier_str := str(combo.get("tier", "BASE"))
 		var tier_col := (
@@ -728,7 +749,7 @@ func show_movelist(active_char_id: String) -> void:
 			else (
 				UiThemeFactory.COL_ACCENT
 				if tier_str.begins_with("T2")
-				else (UiThemeFactory.COL_WARN if tier_str.begins_with("T3") else UiThemeFactory.COL_DANGER_TEXT)
+				else (UiThemeFactory.COL_WARN if tier_str.begins_with("T3") else UiThemeFactory.COL_DANGER)
 			)
 		)
 		if tier_str == "BASE":
@@ -736,33 +757,32 @@ func show_movelist(active_char_id: String) -> void:
 		hdr_row.add_child(UiThemeFactory.make_status_pill(tier_str, tier_col))
 
 		var eff_str := ("  [%s]" % str(combo["effect"])) if combo.has("effect") else ""
-		var title := Label.new()
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title.text = (
-			"%s%s   —   %s"
-			% [
-				str(combo["name"]),
-				eff_str,
-				tr("HUD_COMBO_UNLOCKED") if unlocked else (tr("HUD_COMBO_LOCKED_FMT") % cost)
-			]
+		var title := UiThemeFactory.make_label(
+			(
+				"%s%s   —   %s"
+				% [
+					str(combo["name"]),
+					eff_str,
+					tr("HUD_COMBO_UNLOCKED") if unlocked else (tr("HUD_COMBO_LOCKED_FMT") % cost)
+				]
+			),
+			"body",
+			UiThemeFactory.COL_TEXT if unlocked else UiThemeFactory.COL_WARN
 		)
-		title.theme_type_variation = &"" if unlocked else &"WarnLabel"
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hdr_row.add_child(title)
 
-		var seq := Label.new()
-		seq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		seq.text = (
-			tr("HUD_COMBO_CMD_FMT")
-			% [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
+		var seq := UiThemeFactory.make_label(
+			(
+				tr("HUD_COMBO_CMD_FMT")
+				% [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
+			),
+			"label",
+			UiThemeFactory.COL_DOSSIER
 		)
-		seq.theme_type_variation = &"DossierLabel"
 		vb.add_child(seq)
 
-		var desc := Label.new()
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.text = tr(str(combo.get("desc", "")))
-		desc.theme_type_variation = &"MutedLabel"
+		var desc := UiThemeFactory.make_label(tr(str(combo.get("desc", ""))), "caption", UiThemeFactory.COL_MUTED)
 		vb.add_child(desc)
 
 		if not unlocked:
@@ -834,6 +854,7 @@ func show_pause() -> void:
 	)
 	lang_row.add_child(lang_opt)
 
+	var first_toggle: Control = null
 	for t in [
 		{"key": "auto_camera", "label": tr("SETTINGS_AUTO_CAM_RECOMMENDED"), "val": GameState.auto_camera},
 		{"key": "bloom_enabled", "label": tr("SETTINGS_BLOOM"), "val": GameState.bloom_enabled},
@@ -847,12 +868,16 @@ func show_pause() -> void:
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
 	]:
 		var chk := CheckButton.new()
+		chk.name = "PauseToggle_" + str(t["key"])
 		chk.text = t["label"]
 		chk.button_pressed = t["val"]
 		chk.toggled.connect(func(v: bool): GameState.set_setting(t["key"], v))
 		_overlay_body.add_child(chk)
+		if first_toggle == null:
+			first_toggle = chk
 
 	var preset_chk := CheckButton.new()
+	preset_chk.name = "PausePresetCheck"
 	preset_chk.text = tr("SETTINGS_KB_ONLY_PRESET")
 	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
 	preset_chk.toggled.connect(
@@ -860,18 +885,27 @@ func show_pause() -> void:
 	)
 	_overlay_body.add_child(preset_chk)
 
+	var notif_dur_chk := CheckButton.new()
+	notif_dur_chk.name = "ExtendedNotificationDurationChk"
+	notif_dur_chk.text = tr("SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS")
+	notif_dur_chk.button_pressed = GameState.extended_notification_duration_enabled
+	notif_dur_chk.toggled.connect(func(v: bool): GameState.set_setting("extended_notification_duration_enabled", v))
+	_overlay_body.add_child(notif_dur_chk)
+
 	var res_btn := Button.new()
+	res_btn.name = "PauseResumeBtn"
 	res_btn.text = tr("HUD_BTN_RESUME")
 	res_btn.pressed.connect(close_overlay)
 	_overlay_body.add_child(res_btn)
 
 	var title_btn := Button.new()
+	title_btn.name = "PauseTitleBtn"
 	title_btn.text = tr("HUD_BTN_RETURN_TITLE")
 	title_btn.pressed.connect(func(): return_to_title_requested.emit())
 	_overlay_body.add_child(title_btn)
 
 	_set_overlay_open(true)
-	_open_overlay_focus()
+	_open_overlay_focus(first_toggle)
 
 
 func show_karma_choice() -> void:
@@ -884,12 +918,16 @@ func show_karma_choice() -> void:
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.text = tr("HUD_KARMA_INTRO")
 	_overlay_body.add_child(intro)
+	var first_choice_btn: Control = null
+	var choice_idx: int = 0
 	for choice in GameDatabase.KARMA_CHOICES:
 		var loc_choice: Dictionary = choice.duplicate(true)
 		loc_choice["label"] = tr(str(choice["label"]))
 		loc_choice["subtitle"] = tr(str(choice["subtitle"]))
 		loc_choice["outcome"] = tr(str(choice["outcome"]))
 		var btn := Button.new()
+		btn.name = "KarmaChoiceBtn_%d" % choice_idx
+		choice_idx += 1
 		btn.text = "%s\n%s" % [loc_choice["label"], loc_choice["subtitle"]]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -901,8 +939,10 @@ func show_karma_choice() -> void:
 				karma_selected.emit(loc_choice)
 		)
 		_overlay_body.add_child(btn)
+		if first_choice_btn == null:
+			first_choice_btn = btn
 	_set_overlay_open(true)
-	_open_overlay_focus()
+	_open_overlay_focus(first_choice_btn)
 
 
 func _input(event: InputEvent) -> void:

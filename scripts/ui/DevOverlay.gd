@@ -57,6 +57,10 @@ func _exit_tree() -> void:
 
 
 func _on_settings_changed() -> void:
+	if _root != null and is_instance_valid(_root):
+		UiThemeFactory.apply_shared_theme(_root)
+	if _panel != null and is_instance_valid(_panel):
+		UiThemeFactory.style_panel(_panel, "default", Color(0.22, 0.85, 0.56, 0.55), Color(0.04, 0.06, 0.09, 0.90), 1)
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 
@@ -87,9 +91,10 @@ func _build_ui() -> void:
 	_root.name = "DevOverlayRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiThemeFactory.apply_shared_theme(_root)
 	add_child(_root)
 
-	_panel = PanelContainer.new()
+	_panel = UiThemeFactory.make_panel("default", Color(0.22, 0.85, 0.56, 0.55), Color(0.04, 0.06, 0.09, 0.90), 1)
 	_panel.name = "DevMetricsPanel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.anchor_left = 1.0
@@ -102,7 +107,6 @@ func _build_ui() -> void:
 	_panel.offset_bottom = 0.0
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.custom_minimum_size = Vector2(420, 0)
-	_panel.theme_type_variation = &"DarkGlassPanel"
 	_root.add_child(_panel)
 
 	var scroll := ScrollContainer.new()
@@ -111,18 +115,16 @@ func _build_ui() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_panel.add_child(scroll)
 
-	var col := VBoxContainer.new()
+	var col := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 6)
 	scroll.add_child(col)
 
 	var hdr_row := HBoxContainer.new()
 	col.add_child(hdr_row)
-	var hdr := Label.new()
+	var hdr := UiThemeFactory.make_label(
+		"DEV OP & LOG [F3 / F9]", "label", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hdr.text = "DEV OP & LOG [F3 / F9]"
-	hdr.theme_type_variation = &"AccentLabel"
 	hdr_row.add_child(hdr)
 
 	var close_b := Button.new()
@@ -132,16 +134,14 @@ func _build_ui() -> void:
 	close_b.pressed.connect(func(): set_overlay_visible(false))
 	hdr_row.add_child(close_b)
 
-	_metrics_lbl = Label.new()
+	_metrics_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_metrics_lbl.name = "DevMetricsText"
-	_metrics_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_metrics_lbl)
 
 	var sep1 := HSeparator.new()
 	col.add_child(sep1)
 
-	var preset_row := HBoxContainer.new()
-	preset_row.add_theme_constant_override("separation", 4)
+	var preset_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_XS)
 	col.add_child(preset_row)
 	for pr in ["low", "medium", "high", "ultra"]:
 		var pb := Button.new()
@@ -170,10 +170,7 @@ func _build_ui() -> void:
 	)
 	col.add_child(turbo_b)
 
-	var fx_grid := GridContainer.new()
-	fx_grid.columns = 3
-	fx_grid.add_theme_constant_override("h_separation", 4)
-	fx_grid.add_theme_constant_override("v_separation", 4)
+	var fx_grid := UiThemeFactory.make_grid(3, UiThemeFactory.SPACE_XS, UiThemeFactory.SPACE_XS)
 	col.add_child(fx_grid)
 	for item in [
 		{"key": "ssao_enabled", "label": "SSAO"},
@@ -197,8 +194,7 @@ func _build_ui() -> void:
 		fx_grid.add_child(tb)
 		_toggle_btns[k] = {"btn": tb, "label": lbl}
 
-	var scale_row := HBoxContainer.new()
-	scale_row.add_theme_constant_override("separation", 4)
+	var scale_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_XS)
 	col.add_child(scale_row)
 	for sc in [0.70, 0.85, 1.0]:
 		var sb := Button.new()
@@ -224,16 +220,16 @@ func _build_ui() -> void:
 	)
 	col.add_child(snap_b)
 
-	_path_lbl = Label.new()
-	_path_lbl.text = "Log: %s" % PerfLogger.get_log_file_path()
-	_path_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_path_lbl.theme_type_variation = &"CyanLabel"
+	_path_lbl = UiThemeFactory.make_label(
+		"Log: %s" % PerfLogger.get_log_file_path(),
+		"caption",
+		UiThemeFactory.COL_CYAN,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	col.add_child(_path_lbl)
 
-	_log_lbl = Label.new()
+	_log_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_log_lbl.name = "DevLogTail"
-	_log_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_log_lbl.theme_type_variation = &"MutedLabel"
 	col.add_child(_log_lbl)
 
 
@@ -340,7 +336,7 @@ func refresh_metrics() -> void:
 			if fps >= 55
 			else (UiThemeFactory.COL_WARN if fps >= 30 else UiThemeFactory.COL_DANGER)
 		)
-		_metrics_lbl.add_theme_color_override("font_color", fps_col)
+		UiThemeFactory.set_text_color(_metrics_lbl, fps_col)
 		_metrics_lbl.text = (
 			"FPS: %d  (%.2f ms)  |  SHADOW LIGHTS: %d\n" % [fps, frame_ms, _cached_shadow_lights]
 			+ "DRAW CALLS: %d  |  PRIM: %d\n" % [draw_calls, primitives]

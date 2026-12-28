@@ -61,6 +61,8 @@ const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "move_right", "label": "INPUT_ACTION_MOVE_RIGHT", "aliases": [], "tokens": []},
 	{"action": "movelist", "label": "INPUT_ACTION_MOVELIST", "aliases": [], "tokens": ["MOVELIST"]},
 	{"action": "pause", "label": "INPUT_ACTION_PAUSE", "aliases": [], "tokens": ["PAUSE"]},
+	{"action": "training_reset", "label": "Reset Allenamento", "aliases": [], "tokens": ["TRAINING_RESET"]},
+	{"action": "training_panel_toggle", "label": "Pannello Allenamento", "aliases": [], "tokens": ["TRAINING_PANEL"]},
 ]
 
 const GLYPH_SET_PATHS: Dictionary = {
@@ -191,6 +193,8 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
+	"TRAINING_RESET": "[Backspace]",
+	"TRAINING_PANEL": "[F1]",
 	"SWITCH_NEXT": "[Q]",
 	"SWITCH_TAG": "[1-4] / [Q]",
 	"AUTO_CAM": "[T]",
@@ -200,8 +204,6 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
 	"HOLD": "INPUT_KEY_HOLD",
-	"TRAINING_RESET": "[Bksp]",
-	"TRAINING_PANEL": "[F1]",
 	"TRAINING_REC": "[F2]",
 	"TRAINING_PLAY": "[F3]",
 	"DEVICE_LABEL": "INPUT_DEVICE_KBM",
@@ -227,6 +229,8 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
+	"TRAINING_RESET": "[Backspace]",
+	"TRAINING_PANEL": "[F1]",
 	"SWITCH_NEXT": "[Q]",
 	"SWITCH_TAG": "[1-4] / [Q]",
 	"AUTO_CAM": "[T]",
@@ -236,8 +240,6 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
 	"HOLD": "INPUT_KEY_HOLD",
-	"TRAINING_RESET": "[Bksp]",
-	"TRAINING_PANEL": "[F1]",
 	"TRAINING_REC": "[F2]",
 	"TRAINING_PLAY": "[F3]",
 	"DEVICE_LABEL": "INPUT_DEVICE_KBM_ONLY",
@@ -263,6 +265,8 @@ const GLYPHS_SHARED_KB_P1: Dictionary = {
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
+	"TRAINING_RESET": "[Backspace]",
+	"TRAINING_PANEL": "[F1]",
 	"SWITCH_NEXT": "[Q]",
 	"AUTO_CAM": "[T]",
 	"CAM_HOLD": "INPUT_KEY_ALT_L",
@@ -294,6 +298,8 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 	"MOVELIST": "[Tab / V]",
 	"HELP": "[H]",
 	"PAUSE": "[Esc]",
+	"TRAINING_RESET": "[Backspace]",
+	"TRAINING_PANEL": "[F1]",
 	"SWITCH_NEXT": "[U]",
 	"AUTO_CAM": "[T]",
 	"CAM_HOLD": "INPUT_KEY_ALT_L",
@@ -327,6 +333,8 @@ const GLYPHS: Dictionary = {
 		"MOVELIST": "[Share]",
 		"HELP": "[Options]",
 		"PAUSE": "[Options]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"SWITCH_NEXT": "[R1]",
 		"SWITCH_TAG": "[R1]",
 		"AUTO_CAM": "[R3]",
@@ -336,8 +344,6 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "INPUT_KEY_HOLD",
-		"TRAINING_RESET": "[L3]",
-		"TRAINING_PANEL": "[Share]",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "PLAYSTATION",
@@ -363,6 +369,8 @@ const GLYPHS: Dictionary = {
 		"MOVELIST": "[View]",
 		"HELP": "[Menu]",
 		"PAUSE": "[Menu]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"SWITCH_NEXT": "[RB]",
 		"SWITCH_TAG": "[RB]",
 		"AUTO_CAM": "[RS]",
@@ -372,8 +380,6 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "INPUT_KEY_HOLD",
-		"TRAINING_RESET": "[LS]",
-		"TRAINING_PANEL": "[View]",
 		"TRAINING_REC": "[RS]",
 		"TRAINING_PLAY": "[LS+RS]",
 		"DEVICE_LABEL": "XBOX",
@@ -399,6 +405,8 @@ const GLYPHS: Dictionary = {
 		"MOVELIST": "[-]",
 		"HELP": "[+]",
 		"PAUSE": "[+]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"SWITCH_NEXT": "[R]",
 		"SWITCH_TAG": "[R]",
 		"AUTO_CAM": "[R-Stick]",
@@ -408,8 +416,6 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "INPUT_KEY_HOLD",
-		"TRAINING_RESET": "[L-Stick]",
-		"TRAINING_PANEL": "[-]",
 		"TRAINING_REC": "[R-Stick]",
 		"TRAINING_PLAY": "[L+R Stick]",
 		"DEVICE_LABEL": "NINTENDO SWITCH",
@@ -444,8 +450,8 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "INPUT_KEY_HOLD",
-		"TRAINING_RESET": "[L3]",
-		"TRAINING_PANEL": "[View]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "STEAM DECK",
@@ -471,6 +477,8 @@ const GLYPHS: Dictionary = {
 		"MOVELIST": "[Select]",
 		"HELP": "[Start]",
 		"PAUSE": "[Start]",
+		"TRAINING_RESET": "[D-Pad ←]",
+		"TRAINING_PANEL": "[D-Pad →]",
 		"SWITCH_NEXT": "[RB]",
 		"SWITCH_TAG": "[RB]",
 		"AUTO_CAM": "[RS]",
@@ -480,8 +488,6 @@ const GLYPHS: Dictionary = {
 		"FWD": "INPUT_KEY_FWD",
 		"BACK": "INPUT_KEY_BACK",
 		"HOLD": "INPUT_KEY_HOLD",
-		"TRAINING_RESET": "[L3]",
-		"TRAINING_PANEL": "[Select]",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "GAMEPAD",
@@ -503,7 +509,6 @@ var _player_channels: Dictionary = {}
 var _joypad_slot_devices: Dictionary = {}
 var _connected_joypads_override: Array[int] = []
 var _use_connected_joypads_override: bool = false
-
 var _glyph_sets: Dictionary = {}
 
 
@@ -773,7 +778,14 @@ func set_device(dev: String) -> void:
 	input_device_changed.emit(current_device)
 
 
-func classify_joypad_name(joy_name: String) -> String:
+func _is_running_on_steam_deck() -> bool:
+	if OS.get_environment("SteamDeck") == "1" or OS.get_environment("STEAM_DECK") == "1":
+		return true
+	var model_name: String = OS.get_model_name().to_lower()
+	return "steam deck" in model_name or "steamdeck" in model_name or "jupiter" in model_name or "galileo" in model_name
+
+
+func classify_joypad_name(joy_name: String, allow_os_fallback: bool = false) -> String:
 	var jname := joy_name.to_lower()
 	if (
 		"steam deck" in jname
@@ -792,15 +804,19 @@ func classify_joypad_name(joy_name: String) -> String:
 		or "playstation" in jname
 	):
 		return DEVICE_PS
-	if "xbox" in jname or "xinput" in jname or "microsoft" in jname:
-		return DEVICE_XBOX
 	if "switch" in jname or "nintendo" in jname or "joy-con" in jname or "pro controller" in jname:
 		return DEVICE_SWITCH
+	if "xbox" in jname or "xinput" in jname or "microsoft" in jname:
+		if allow_os_fallback and _is_running_on_steam_deck():
+			return DEVICE_STEAM_DECK
+		return DEVICE_XBOX
+	if allow_os_fallback and _is_running_on_steam_deck():
+		return DEVICE_STEAM_DECK
 	return DEVICE_GAMEPAD
 
 
 func _classify_joypad(device_id: int) -> String:
-	return classify_joypad_name(Input.get_joy_name(device_id))
+	return classify_joypad_name(Input.get_joy_name(device_id), true)
 
 
 func _make_key_event(physical_keycode: Key) -> InputEventKey:
@@ -822,12 +838,29 @@ func _make_joy_button_event(button_index: JoyButton) -> InputEventJoypadButton:
 	return ev
 
 
+func _ensure_joy_button_event(action_name: String, button_index: JoyButton, deadzone: float = 0.5) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name, deadzone)
+	for ev in InputMap.action_get_events(action_name):
+		if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index == button_index:
+			return
+	InputMap.action_add_event(action_name, _make_joy_button_event(button_index))
+
+
 func _make_joy_axis_event(axis: JoyAxis, axis_value: float) -> InputEventJoypadMotion:
 	var ev := InputEventJoypadMotion.new()
 	ev.device = -1
 	ev.axis = axis
 	ev.axis_value = 1.0 if axis_value >= 0.0 else -1.0
 	return ev
+
+
+func _is_pc_event(event: InputEvent) -> bool:
+	return event is InputEventKey or event is InputEventMouseButton
+
+
+func _is_joypad_event(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton or event is InputEventJoypadMotion
 
 
 func _ensure_training_actions() -> void:
@@ -875,7 +908,7 @@ func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadz
 		InputMap.add_action(action_name, deadzone)
 	var existing := InputMap.action_get_events(action_name)
 	for ev in existing:
-		if ev is InputEventKey or ev is InputEventMouseButton:
+		if _is_pc_event(ev):
 			InputMap.action_erase_event(action_name, ev)
 	for ev in pc_events:
 		if ev != null:
@@ -1184,6 +1217,16 @@ func normalize_custom_bindings(raw: Variant) -> Dictionary:
 			if not (ev_v is Dictionary) or (ev_v as Dictionary).is_empty():
 				continue
 			var ev_dict: Dictionary = (ev_v as Dictionary).duplicate(true)
+			if ev_dict.has("pc") or ev_dict.has("joy"):
+				if ev_dict.has("pc") and ev_dict["pc"] is Dictionary and not (ev_dict["pc"] as Dictionary).is_empty():
+					pc_map[act_key] = (ev_dict["pc"] as Dictionary).duplicate(true)
+				if (
+					ev_dict.has("joy")
+					and ev_dict["joy"] is Dictionary
+					and not (ev_dict["joy"] as Dictionary).is_empty()
+				):
+					gp_map[act_key] = (ev_dict["joy"] as Dictionary).duplicate(true)
+				continue
 			var sc := _serialized_scope(ev_dict)
 			if sc == BINDING_SCOPE_GAMEPAD:
 				gp_map[act_key] = ev_dict
@@ -1298,7 +1341,8 @@ func _deserialize_event(data: Variant) -> InputEvent:
 			var axis := int(d.get("axis", -1))
 			if axis < 0:
 				return null
-			var dir_val := 1.0 if int(d.get("dir", 1)) >= 0 else -1.0
+			var raw_dir: Variant = d.get("dir", d.get("axis_value", 1))
+			var dir_val := 1.0 if float(raw_dir) >= 0.0 else -1.0
 			return _make_joy_axis_event(axis as JoyAxis, dir_val)
 	return null
 
@@ -1361,7 +1405,6 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "") ->
 	var rebuilt := _deserialize_event(serialized)
 	if rebuilt == null:
 		return false
-
 	# Cattura il binding precedente dell'azione target per eventuale swap
 	var prev_events := _get_action_serialized_events_in_scope(action_name, target_scope)
 	var prev_serialized: Dictionary = prev_events[0] if not prev_events.is_empty() else {}
@@ -1534,6 +1577,8 @@ func _format_pc_event_raw(event: InputEvent) -> String:
 				return _strip_brackets(tr("INPUT_KEY_ENTER"))
 			KEY_BACKSPACE:
 				return "Backspace"
+			KEY_F1:
+				return "F1"
 			KEY_UP:
 				return "↑"
 			KEY_DOWN:
@@ -1646,134 +1691,139 @@ func _resolve_live_glyph_table(device_type: String, base_tbl: Dictionary) -> Dic
 	return merged
 
 
+func _format_joypad_event_label(event: InputEvent, device_type: String = "") -> String:
+	return _format_gamepad_event_label(event, device_type)
+
+
 func _format_gamepad_event_label(event: InputEvent, device_type: String = "") -> String:
-	var out_label := "[?]"
 	var dev := device_type if not device_type.is_empty() else get_preferred_gamepad_device_type()
+	var res: String = "[?]"
 	if event is InputEventJoypadButton:
 		var btn: JoyButton = (event as InputEventJoypadButton).button_index
 		match btn:
 			JOY_BUTTON_A:
 				match dev:
 					DEVICE_PS:
-						out_label = "[×]"
+						res = "[×]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						out_label = "[A]"
+						res = "[A]"
 					DEVICE_SWITCH:
-						out_label = "[B]"
+						res = "[B]"
 					_:
-						out_label = "[Btn S]"
+						res = "[Btn S]"
 			JOY_BUTTON_B:
 				match dev:
 					DEVICE_PS:
-						out_label = "[○]"
+						res = "[○]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						out_label = "[B]"
+						res = "[B]"
 					DEVICE_SWITCH:
-						out_label = "[A]"
+						res = "[A]"
 					_:
-						out_label = "[Btn E]"
+						res = "[Btn E]"
 			JOY_BUTTON_X:
 				match dev:
 					DEVICE_PS:
-						out_label = "[□]"
+						res = "[□]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						out_label = "[X]"
+						res = "[X]"
 					DEVICE_SWITCH:
-						out_label = "[Y]"
+						res = "[Y]"
 					_:
-						out_label = "[Btn W]"
+						res = "[Btn W]"
 			JOY_BUTTON_Y:
 				match dev:
 					DEVICE_PS:
-						out_label = "[△]"
+						res = "[△]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						out_label = "[Y]"
+						res = "[Y]"
 					DEVICE_SWITCH:
-						out_label = "[X]"
+						res = "[X]"
 					_:
-						out_label = "[Btn N]"
+						res = "[Btn N]"
 			JOY_BUTTON_BACK:
 				match dev:
 					DEVICE_PS:
-						out_label = "[Share]"
+						res = "[Share]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						out_label = "[View]"
+						res = "[View]"
 					DEVICE_SWITCH:
-						out_label = "[-]"
+						res = "[-]"
 					_:
-						out_label = "[Select]"
+						res = "[Select]"
 			JOY_BUTTON_GUIDE:
 				match dev:
 					DEVICE_PS:
-						out_label = "[PS]"
+						res = "[PS]"
 					DEVICE_XBOX:
-						out_label = "[Xbox]"
+						res = "[Xbox]"
 					DEVICE_STEAM_DECK:
-						out_label = "[Steam]"
+						res = "[Steam]"
 					_:
-						out_label = "[Home]"
+						res = "[Home]"
 			JOY_BUTTON_START:
 				match dev:
 					DEVICE_PS:
-						out_label = "[Options]"
+						res = "[Options]"
 					DEVICE_XBOX, DEVICE_STEAM_DECK:
-						out_label = "[Menu]"
+						res = "[Menu]"
 					DEVICE_SWITCH:
-						out_label = "[+]"
+						res = "[+]"
 					_:
-						out_label = "[Start]"
+						res = "[Start]"
 			JOY_BUTTON_LEFT_STICK:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						out_label = "[L3]"
+						res = "[L3]"
 					DEVICE_SWITCH:
-						out_label = "[L-Stick]"
+						res = "[L-Stick]"
 					_:
-						out_label = "[LS]"
+						res = "[LS]"
 			JOY_BUTTON_RIGHT_STICK:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						out_label = "[R3]"
+						res = "[R3]"
 					DEVICE_SWITCH:
-						out_label = "[R-Stick]"
+						res = "[R-Stick]"
 					_:
-						out_label = "[RS]"
+						res = "[RS]"
 			JOY_BUTTON_LEFT_SHOULDER:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						out_label = "[L1]"
+						res = "[L1]"
 					DEVICE_SWITCH:
-						out_label = "[L]"
+						res = "[L]"
 					_:
-						out_label = "[LB]"
+						res = "[LB]"
 			JOY_BUTTON_RIGHT_SHOULDER:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						out_label = "[R1]"
+						res = "[R1]"
 					DEVICE_SWITCH:
-						out_label = "[R]"
+						res = "[R]"
 					_:
-						out_label = "[RB]"
+						res = "[RB]"
 			JOY_BUTTON_DPAD_UP:
-				out_label = "[D-Pad ↑]"
+				res = "[D-Pad ↑]"
 			JOY_BUTTON_DPAD_DOWN:
-				out_label = "[D-Pad ↓]"
+				res = "[D-Pad ↓]"
 			JOY_BUTTON_DPAD_LEFT:
-				out_label = "[D-Pad ←]"
+				res = "[D-Pad ←]"
 			JOY_BUTTON_DPAD_RIGHT:
-				out_label = "[D-Pad →]"
+				res = "[D-Pad →]"
 			JOY_BUTTON_MISC1:
 				match dev:
 					DEVICE_PS:
-						out_label = "[Mic]"
+						res = "[Mic]"
 					DEVICE_XBOX:
-						out_label = "[Share]"
+						res = "[Share]"
 					DEVICE_SWITCH:
-						out_label = "[Capture]"
+						res = "[Capture]"
 					_:
-						out_label = "[Misc]"
+						res = "[Misc]"
 			_:
-				out_label = "[Btn %d]" % int(btn)
+				res = "[Btn %d]" % int(btn)
+		return res
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
 		var pos := jm.axis_value >= 0.0
@@ -1781,30 +1831,31 @@ func _format_gamepad_event_label(event: InputEvent, device_type: String = "") ->
 			JOY_AXIS_TRIGGER_LEFT:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						out_label = "[L2]"
+						res = "[L2]"
 					DEVICE_SWITCH:
-						out_label = "[ZL]"
+						res = "[ZL]"
 					_:
-						out_label = "[LT]"
+						res = "[LT]"
 			JOY_AXIS_TRIGGER_RIGHT:
 				match dev:
 					DEVICE_PS, DEVICE_STEAM_DECK:
-						out_label = "[R2]"
+						res = "[R2]"
 					DEVICE_SWITCH:
-						out_label = "[ZR]"
+						res = "[ZR]"
 					_:
-						out_label = "[RT]"
+						res = "[RT]"
 			JOY_AXIS_LEFT_X:
-				out_label = "[Stick Sx →]" if pos else "[Stick Sx ←]"
+				res = "[Stick Sx →]" if pos else "[Stick Sx ←]"
 			JOY_AXIS_LEFT_Y:
-				out_label = "[Stick Sx ↓]" if pos else "[Stick Sx ↑]"
+				res = "[Stick Sx ↓]" if pos else "[Stick Sx ↑]"
 			JOY_AXIS_RIGHT_X:
-				out_label = "[Stick Dx →]" if pos else "[Stick Dx ←]"
+				res = "[Stick Dx →]" if pos else "[Stick Dx ←]"
 			JOY_AXIS_RIGHT_Y:
-				out_label = "[Stick Dx ↓]" if pos else "[Stick Dx ↑]"
+				res = "[Stick Dx ↓]" if pos else "[Stick Dx ↑]"
 			_:
-				out_label = "[Axis %d %s]" % [int(jm.axis), "+" if pos else "-"]
-	return out_label
+				res = "[Axis %d %s]" % [int(jm.axis), "+" if pos else "-"]
+		return res
+	return res
 
 
 func get_action_binding_label(
@@ -1827,6 +1878,14 @@ func get_action_binding_label(
 	if parts.is_empty():
 		return "[-]"
 	return " / ".join(parts)
+
+
+func get_action_pc_binding_label(action_name: String) -> String:
+	return get_action_binding_label(action_name, BINDING_SCOPE_PC)
+
+
+func get_action_joypad_binding_label(action_name: String, device_type: String = "") -> String:
+	return get_action_binding_label(action_name, BINDING_SCOPE_GAMEPAD, device_type)
 
 
 func apply_pc_preset(preset_id: String) -> void:
@@ -1878,6 +1937,10 @@ func apply_pc_preset(preset_id: String) -> void:
 	_replace_pc_events("move_right", [_make_key_event(KEY_D), _make_key_event(KEY_RIGHT)], stick_deadzone)
 	_replace_pc_events("movelist", [_make_key_event(KEY_TAB), _make_key_event(KEY_V)])
 	_replace_pc_events("pause", [_make_key_event(KEY_ESCAPE)])
+	_replace_pc_events("training_reset", [_make_key_event(KEY_BACKSPACE)])
+	_ensure_joy_button_event("training_reset", JOY_BUTTON_DPAD_LEFT)
+	_replace_pc_events("training_panel_toggle", [_make_key_event(KEY_F1)])
+	_ensure_joy_button_event("training_panel_toggle", JOY_BUTTON_DPAD_RIGHT)
 	_replace_pc_events("cam_orbit_hold", [_make_key_event(KEY_ALT), _make_mouse_event(MOUSE_BUTTON_MIDDLE)])
 	_refresh_kbm_channels()
 

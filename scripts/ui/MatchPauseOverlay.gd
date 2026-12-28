@@ -276,6 +276,7 @@ func _build_ui() -> void:
 	var root := Control.new()
 	root.name = "PauseOverlayRoot"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiThemeFactory.apply_shared_theme(root)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
 
@@ -304,7 +305,10 @@ func _build_ui() -> void:
 	_main_panel = PanelContainer.new()
 	_main_panel.name = "PauseGlassPanel"
 	_main_panel.custom_minimum_size = Vector2(920, 560)
-	var main_sb := UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, COL_PANEL_BG, 1)
+	var main_sb := (
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, COL_PANEL_BG, 1).duplicate()
+		as StyleBoxFlat
+	)
 	main_sb.border_color = COL_BORDER
 	main_sb.corner_radius_top_left = 6
 	main_sb.corner_radius_top_right = 6
@@ -522,7 +526,7 @@ func _build_ui() -> void:
 
 	var cd_card := PanelContainer.new()
 	cd_card.custom_minimum_size = Vector2(280, 180)
-	var cd_sb := UiThemeFactory.make_dark_glass_panel_style(COL_NEON, COL_PANEL_BG, 2)
+	var cd_sb := UiThemeFactory.make_dark_glass_panel_style(COL_NEON, COL_PANEL_BG, 2).duplicate() as StyleBoxFlat
 	cd_sb.border_color = COL_NEON
 	cd_sb.content_margin_left = 24
 	cd_sb.content_margin_right = 24
