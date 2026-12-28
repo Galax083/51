@@ -177,7 +177,9 @@ func open_onboarding(allow_cancel: bool = false) -> void:
 	visible = true
 	_play_sfx("ui_select")
 	_focus_scope.set_scroll_container(null)
-	_focus_scope.open(self, _tag_input, _onboarding_confirm_btn)
+	_focus_scope.open(
+		self, _tag_input, _onboarding_confirm_btn, [], null, 0, Callable(self, "_handle_focus_scope_cancel")
+	)
 
 
 func open_dossier(initial_tab: String = "identity") -> void:
@@ -194,7 +196,7 @@ func open_dossier(initial_tab: String = "identity") -> void:
 	_play_sfx("ui_select")
 	var tab_btn: Button = _tab_buttons.get(_active_tab, null) as Button
 	_focus_scope.set_scroll_container(_dossier_scroll)
-	_focus_scope.open(self, tab_btn, _close_btn)
+	_focus_scope.open(self, tab_btn, _close_btn, [], null, 0, Callable(self, "_handle_focus_scope_cancel"))
 
 
 func close_terminal() -> void:
@@ -215,40 +217,24 @@ func close_terminal() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
-		if current_mode == Mode.DOSSIER:
-			get_viewport().set_input_as_handled()
-			close_terminal()
-			return
-		if current_mode == Mode.ONBOARDING:
-			get_viewport().set_input_as_handled()
-			if _allow_cancel:
-				open_dossier("account")
-			return
 	if _focus_scope.handle_input(event, _dossier_scroll):
 		return
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		if current_mode == Mode.DOSSIER:
-			if not _pending_confirm_action.is_empty() or _show_backup_picker:
-				_pending_confirm_action = ""
-				_pending_confirm_target = ""
-				_pending_confirm_label = ""
-				_show_backup_picker = false
-				_play_sfx("switch")
-				_populate_dossier_tab()
-			else:
-				close_terminal()
-		elif current_mode == Mode.ONBOARDING:
-			if _allow_cancel:
-				_on_onboarding_cancel_pressed()
-			else:
-				_on_onboarding_guest_pressed()
+func _handle_focus_scope_cancel() -> void:
+	if current_mode == Mode.DOSSIER:
+		if not _pending_confirm_action.is_empty() or _show_backup_picker:
+			_pending_confirm_action = ""
+			_pending_confirm_target = ""
+			_pending_confirm_label = ""
+			_show_backup_picker = false
+			_play_sfx("switch")
+			_populate_dossier_tab()
+		else:
+			close_terminal()
+	elif current_mode == Mode.ONBOARDING:
+		if _allow_cancel:
+			_on_onboarding_cancel_pressed()
 
 
 func _init_default_selections(from_profile: bool) -> void:

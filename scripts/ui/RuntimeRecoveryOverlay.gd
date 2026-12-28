@@ -10,8 +10,11 @@ signal recovery_dismissed(action: String)
 
 const BACKDROP_COLOR := Color(0.015, 0.02, 0.035, 0.86)
 const HUB_SCENE_PATH := "res://scenes/hub/SlugBunkerHub.tscn"
+const FOCUS_SCOPE_PRIORITY: int = 140
 
 var last_recovery_event: Dictionary = {}
+
+var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 
 var _root: Control = null
 var _backdrop: ColorRect = null
@@ -33,13 +36,42 @@ func _ready() -> void:
 	name = "RuntimeRecoveryOverlay"
 	layer = 140
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_focus_scope.priority = FOCUS_SCOPE_PRIORITY
+	_focus_scope.set_cancel_callback(Callable(self, "_on_cancel_blocked"))
 	_build_ui()
 	visible = false
 	_connect_event_bus()
 
 
 func _exit_tree() -> void:
+	_focus_scope.close(false)
 	_disconnect_event_bus()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _focus_scope.handle_input(event):
+		return
+
+
+func _on_cancel_blocked() -> void:
+	pass
+
+
+func _open_recovery_focus_scope() -> void:
+	UiFocusManager.wire_horizontal_chain([_secondary_btn, _retry_btn], true)
+	var initial_btn: Control = _retry_btn if (_retry_btn != null and _retry_btn.visible) else _secondary_btn
+	var fallback_btn: Control = _secondary_btn if (_secondary_btn != null and _secondary_btn.visible) else _retry_btn
+	_focus_scope.open(
+		_root,
+		initial_btn,
+		fallback_btn,
+		[],
+		_card,
+		FOCUS_SCOPE_PRIORITY,
+		Callable(self, "_on_cancel_blocked")
+	)
 
 
 func _connect_event_bus() -> void:
@@ -219,12 +251,12 @@ func _present_recovery(
 		_saved_mouse_mode = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	visible = true
-	if _retry_btn != null and _retry_btn.visible:
-		_retry_btn.call_deferred("grab_focus")
+	_open_recovery_focus_scope()
 
 
 func dismiss(action: String = "dismiss") -> void:
 	visible = false
+	_focus_scope.close(true)
 	if _feedback_lbl != null:
 		_feedback_lbl.text = ""
 		_feedback_lbl.visible = false
