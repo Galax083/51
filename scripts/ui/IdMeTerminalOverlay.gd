@@ -364,7 +364,7 @@ func _rebuild_onboarding_ui() -> void:
 	_tag_validation_lbl.name = "OnboardingTagValidationLabel"
 	_tag_validation_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tag_validation_lbl.theme_type_variation = &"BadgeLabel"
-	_tag_validation_lbl.accessibility_live = DisplayServer.LIVE_POLITE
+	_tag_validation_lbl.accessibility_live = AccessibilityServer.LIVE_POLITE
 	root_vbox.add_child(_tag_validation_lbl)
 
 	# Badge / Avatar Investigativo
@@ -405,7 +405,7 @@ func _rebuild_onboarding_ui() -> void:
 	_onboarding_error_lbl.visible = false
 	_onboarding_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_onboarding_error_lbl.theme_type_variation = &"DangerLabel"
-	_onboarding_error_lbl.accessibility_live = DisplayServer.LIVE_ASSERTIVE
+	_onboarding_error_lbl.accessibility_live = AccessibilityServer.LIVE_ASSERTIVE
 	root_vbox.add_child(_onboarding_error_lbl)
 
 	var tag_labeled_by: Array[NodePath] = [_tag_input.get_path_to(tag_header)]
@@ -759,7 +759,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_feedback_lbl.visible = false
 	_account_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_account_feedback_lbl.theme_type_variation = &"BadgeLabel"
-	_account_feedback_lbl.accessibility_live = DisplayServer.LIVE_POLITE
+	_account_feedback_lbl.accessibility_live = AccessibilityServer.LIVE_POLITE
 	edit_vbox.add_child(_account_feedback_lbl)
 
 	var acc_labeled_by: Array[NodePath] = [_account_tag_input.get_path_to(account_tag_lbl)]
@@ -1144,7 +1144,7 @@ func _set_account_feedback(text: String, color: Color) -> void:
 		return
 	var is_error: bool = (color == UiThemeFactory.COL_DANGER)
 	_account_feedback_lbl.accessibility_live = (
-		DisplayServer.LIVE_ASSERTIVE if is_error else DisplayServer.LIVE_POLITE
+		AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
 	)
 	_account_feedback_lbl.text = text
 	_account_feedback_lbl.theme_type_variation = &"DangerLabel" if is_error else &"AccentLabel"
