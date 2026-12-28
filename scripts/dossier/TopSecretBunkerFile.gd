@@ -104,8 +104,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if theme == null:
-		theme = UiThemeFactory.create_terminal_theme()
 
 	_build_ui()
 	_connect_signals()
@@ -165,7 +163,6 @@ func _connect_signals() -> void:
 
 
 func _on_settings_changed() -> void:
-	theme = UiThemeFactory.create_terminal_theme()
 	_refresh_slot_highlights()
 	_refresh_tab_highlights()
 	var row_min_h: float = maxf(38.0, float(UiThemeFactory.scaled_font_size(UiThemeFactory.FONT_LABEL)) * 2.75)
@@ -276,7 +273,7 @@ func select_fighter(fighter_id: String) -> void:
 		_clear_preview_rig()
 		if _preview_badge_lbl != null:
 			_preview_badge_lbl.text = "SLOT %s // CLASSIFIED" % str(slot_info.get("num", "??"))
-			_preview_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
+			_preview_badge_lbl.theme_type_variation = &"DangerLabel"
 		if _preview_status_lbl != null:
 			_preview_status_lbl.text = "ACCESSO NEGATO // FILE SIGILLATO"
 			_preview_status_lbl.visible = true
@@ -294,7 +291,7 @@ func select_fighter(fighter_id: String) -> void:
 				str(slot_info.get("name", target_id.to_upper())),
 				str(slot_info.get("uid", "N/D")),
 			]
-			_preview_badge_lbl.add_theme_color_override("font_color", _current_accent.lightened(0.22))
+			_preview_badge_lbl.theme_type_variation = &"DossierLabel"
 		if _preview_status_lbl != null:
 			_preview_status_lbl.visible = false
 
@@ -421,13 +418,10 @@ func _build_ui() -> void:
 
 	# Header compatto
 	var header_panel := PanelContainer.new()
-	header_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN)
-	)
+	header_panel.theme_type_variation = &"DossierPanel"
 	root_vbox.add_child(header_panel)
 
 	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 12)
 	header_panel.add_child(header_row)
 
 	var title_lbl := Label.new()
@@ -435,31 +429,25 @@ func _build_ui() -> void:
 	title_lbl.text = "TOP SECRET BUNKER FILE — ARCHIVIO FIGHTER"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.style_outlined_label(title_lbl, 19, UiThemeFactory.COL_CYAN, 4)
+	title_lbl.theme_type_variation = &"TitleLabel"
 	header_row.add_child(title_lbl)
 
 	var trials_pill := PanelContainer.new()
 	trials_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	trials_pill.add_theme_stylebox_override(
-		"panel",
-		UiThemeFactory.make_capsule_chip_style(
-			Color(UiThemeFactory.COL_ACCENT.r, UiThemeFactory.COL_ACCENT.g, UiThemeFactory.COL_ACCENT.b, 0.16),
-			Color(UiThemeFactory.COL_ACCENT.r, UiThemeFactory.COL_ACCENT.g, UiThemeFactory.COL_ACCENT.b, 0.55)
-		)
-	)
+	trials_pill.theme_type_variation = &"CapsuleChip"
 	header_row.add_child(trials_pill)
 
 	_trials_total_lbl = Label.new()
 	_trials_total_lbl.name = "TrialsTotalLabel"
 	_trials_total_lbl.text = "PROVE COMBO: 0 / 105"
 	_trials_total_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_trials_total_lbl)
-	_trials_total_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT.lightened(0.25))
+	_trials_total_lbl.theme_type_variation = &"BadgeLabel"
 	trials_pill.add_child(_trials_total_lbl)
 
 	_close_btn = Button.new()
 	_close_btn.name = "CloseDossierBtn"
 	_close_btn.text = "CHIUDI [ESC]"
+	_close_btn.theme_type_variation = &"DossierButton"
 	_close_btn.focus_mode = Control.FOCUS_ALL
 	_close_btn.custom_minimum_size = Vector2(128, 34)
 	_close_btn.pressed.connect(close_dossier)
@@ -478,22 +466,18 @@ func _build_ui() -> void:
 	left_panel.name = "RosterGridPanel"
 	left_panel.custom_minimum_size = Vector2(316, 0)
 	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DOSSIER)
-	)
+	left_panel.theme_type_variation = &"DossierPanel"
 	body.add_child(left_panel)
 
 	var left_vbox := VBoxContainer.new()
 	left_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_vbox.add_theme_constant_override("separation", 8)
 	left_panel.add_child(left_vbox)
 
 	var left_hdr := Label.new()
 	left_hdr.text = "FASCICOLI [07 ATTIVI / 09 CLASSIFIED]"
 	left_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(left_hdr)
-	left_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	left_hdr.theme_type_variation = &"MutedLabel"
 	left_vbox.add_child(left_hdr)
 
 	var slot_scroll := ScrollContainer.new()
@@ -507,8 +491,6 @@ func _build_ui() -> void:
 	slot_grid.name = "SlotGrid"
 	slot_grid.columns = 2
 	slot_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slot_grid.add_theme_constant_override("h_separation", 6)
-	slot_grid.add_theme_constant_override("v_separation", 6)
 	slot_scroll.add_child(slot_grid)
 
 	_slot_buttons.clear()
@@ -525,22 +507,13 @@ func _build_ui() -> void:
 		btn.disabled = is_cls
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		UiThemeFactory.apply_label(btn)
 		if is_cls:
 			btn.text = "[LOCK] %s\nCLASSIFIED" % num
 			btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
-			btn.add_theme_stylebox_override(
-				"normal",
-				UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.08, 0.045, 0.06, 0.96), 1)
-			)
-			btn.add_theme_stylebox_override(
-				"disabled",
-				UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.08, 0.045, 0.06, 0.96), 1)
-			)
-			btn.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
-			btn.add_theme_color_override("font_disabled_color", UiThemeFactory.COL_DOSSIER)
+			btn.theme_type_variation = &"DangerButton"
 		else:
 			btn.text = "%s  %s" % [num, sname]
+			btn.theme_type_variation = &"DossierButton"
 			btn.pressed.connect(_on_slot_pressed.bind(sid))
 		slot_grid.add_child(btn)
 		_slot_buttons[sid] = btn
@@ -631,9 +604,7 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	vp_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vp_card.size_flags_stretch_ratio = 0.86
 	vp_card.custom_minimum_size = Vector2(0, 220)
-	vp_card.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN)
-	)
+	vp_card.theme_type_variation = &"DossierPanel"
 	parent.add_child(vp_card)
 
 	var vp_overlay_root := Control.new()
@@ -740,7 +711,7 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	_preview_status_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_preview_status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_status_lbl.visible = false
-	UiThemeFactory.style_outlined_label(_preview_status_lbl, 18, UiThemeFactory.COL_DANGER, 4)
+	_preview_status_lbl.theme_type_variation = &"DangerLabel"
 	vp_overlay_root.add_child(_preview_status_lbl)
 
 	# Badge inferiore sinistro
@@ -755,7 +726,7 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	_preview_badge_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_preview_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_preview_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiThemeFactory.style_outlined_label(_preview_badge_lbl, 14, UiThemeFactory.COL_CYAN, 3)
+	_preview_badge_lbl.theme_type_variation = &"DossierLabel"
 	vp_overlay_root.add_child(_preview_badge_lbl)
 
 	# Controlli camera inferiore destro
@@ -801,21 +772,17 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.size_flags_stretch_ratio = 1.25
 	card.custom_minimum_size = Vector2(0, 260)
-	card.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT)
-	)
+	card.theme_type_variation = &"DossierPanel"
 	parent.add_child(card)
 
 	var vbox := VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 8)
 	card.add_child(vbox)
 
 	# Tab Bar
 	var tab_bar := HBoxContainer.new()
 	tab_bar.name = "DossierTabBar"
-	tab_bar.add_theme_constant_override("separation", 8)
 	vbox.add_child(tab_bar)
 
 	_tab_buttons.clear()
@@ -823,11 +790,11 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 		var btn := Button.new()
 		btn.name = "DossierTab_%d" % i
 		btn.text = TAB_LABELS[i]
+		btn.theme_type_variation = &"DossierButton"
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.custom_minimum_size = Vector2(0, 34)
-		UiThemeFactory.apply_label(btn)
 		btn.pressed.connect(_on_tab_pressed.bind(i))
 		tab_bar.add_child(btn)
 		_tab_buttons.append(btn)
@@ -843,33 +810,27 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 	_tab_body = VBoxContainer.new()
 	_tab_body.name = "DossierTabBody"
 	_tab_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_body.add_theme_constant_override("separation", 8)
 	_tab_scroll.add_child(_tab_body)
 
 	# Footer per Tab 3 (Lista 15 Mosse)
 	_moves_footer = HBoxContainer.new()
 	_moves_footer.name = "MovesFooter"
 	_moves_footer.visible = false
-	_moves_footer.add_theme_constant_override("separation", 10)
 	vbox.add_child(_moves_footer)
 
 	_selected_move_lbl = Label.new()
 	_selected_move_lbl.name = "SelectedMoveLabel"
 	_selected_move_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_selected_move_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_selected_move_lbl)
-	_selected_move_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	_selected_move_lbl.theme_type_variation = &"CyanLabel"
 	_moves_footer.add_child(_selected_move_lbl)
 
 	_launch_drill_btn = Button.new()
 	_launch_drill_btn.name = "LaunchComboDrillBtn"
 	_launch_drill_btn.text = "Prova questa Combo in Allenamento"
+	_launch_drill_btn.theme_type_variation = &"PrimaryButton"
 	_launch_drill_btn.focus_mode = Control.FOCUS_ALL
 	_launch_drill_btn.custom_minimum_size = Vector2(260, 36)
-	_launch_drill_btn.add_theme_stylebox_override(
-		"normal",
-		UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.10, 0.34, 0.22, 0.92), 1)
-	)
 	_launch_drill_btn.pressed.connect(_on_launch_drill_pressed)
 	_moves_footer.add_child(_launch_drill_btn)
 
@@ -1023,18 +984,15 @@ func _build_classified_panel(parent: VBoxContainer) -> void:
 	var slot_info: Dictionary = _find_slot_by_id(_current_fighter_id)
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_DANGER, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	panel.theme_type_variation = &"DangerPanel"
 	parent.add_child(panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
 	panel.add_child(vb)
 
 	var title := Label.new()
 	title.text = "CLASSIFIED // ACCESSO NEGATO"
-	UiThemeFactory.style_outlined_label(title, 20, UiThemeFactory.COL_DANGER, 4)
+	title.theme_type_variation = &"DangerLabel"
 	vb.add_child(title)
 
 	var desc := Label.new()
@@ -1043,8 +1001,7 @@ func _build_classified_panel(parent: VBoxContainer) -> void:
 		str(slot_info.get("num", "??")),
 		str(slot_info.get("uid", "REDACTED")),
 	]
-	UiThemeFactory.apply_label(desc)
-	desc.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	desc.theme_type_variation = &"MutedLabel"
 	vb.add_child(desc)
 
 
@@ -1061,20 +1018,16 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 	var info_grid := GridContainer.new()
 	info_grid.columns = 2
 	info_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_grid.add_theme_constant_override("h_separation", 8)
-	info_grid.add_theme_constant_override("v_separation", 6)
 	parent.add_child(info_grid)
 
-	info_grid.add_child(_make_kv_tile("NOME FIGHTER", name_str, _current_accent))
-	info_grid.add_child(_make_kv_tile("UID ARCHIVIO", uid_str, UiThemeFactory.COL_CYAN))
-	info_grid.add_child(_make_kv_tile("RUOLO", role_str, UiThemeFactory.COL_DOSSIER))
-	info_grid.add_child(_make_kv_tile("ARCHETIPO", arch_str, UiThemeFactory.COL_WARN))
+	info_grid.add_child(_make_kv_tile("NOME FIGHTER", name_str, &"AccentLabel"))
+	info_grid.add_child(_make_kv_tile("UID ARCHIVIO", uid_str, &"CyanLabel"))
+	info_grid.add_child(_make_kv_tile("RUOLO", role_str, &"DossierLabel"))
+	info_grid.add_child(_make_kv_tile("ARCHETIPO", arch_str, &"WarnLabel"))
 
 	var bio_panel := PanelContainer.new()
 	bio_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bio_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(_current_accent, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	bio_panel.theme_type_variation = &"DossierPanel"
 	parent.add_child(bio_panel)
 
 	var bio_vb := VBoxContainer.new()
@@ -1084,15 +1037,12 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 	var bio_hdr := Label.new()
 	bio_hdr.text = "DOSSIER & NOTE INVESTIGATIVE"
 	bio_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(bio_hdr)
-	bio_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	bio_hdr.theme_type_variation = &"MutedLabel"
 	bio_vb.add_child(bio_hdr)
 
 	var bio_lbl := Label.new()
 	bio_lbl.text = bio_str + (("\nNota tattica: %s" % note_str) if not note_str.is_empty() else "")
 	bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(bio_lbl)
-	bio_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	bio_vb.add_child(bio_lbl)
 
 	# Stili di combattimento normalizzati
@@ -1101,8 +1051,7 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 		var styles_hdr := Label.new()
 		styles_hdr.text = "STILI DI COMBATTIMENTO"
 		styles_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		UiThemeFactory.apply_caption(styles_hdr)
-		styles_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		styles_hdr.theme_type_variation = &"MutedLabel"
 		parent.add_child(styles_hdr)
 
 		var flow := HFlowContainer.new()
@@ -1113,7 +1062,7 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 
 		for st_v: Variant in (styles_raw as Array):
 			var clean_style: String = _normalize_style_text(str(st_v))
-			flow.add_child(UiThemeFactory.make_dossier_tag(clean_style, _current_accent))
+			flow.add_child(UiThemeFactory.make_dossier_tag(clean_style, UiThemeFactory.COL_DOSSIER))
 
 
 func _build_tab_stats(parent: VBoxContainer) -> void:
@@ -1134,40 +1083,36 @@ func _build_tab_stats(parent: VBoxContainer) -> void:
 
 	var bars_panel := PanelContainer.new()
 	bars_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bars_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(_current_accent, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	bars_panel.theme_type_variation = &"DossierPanel"
 	parent.add_child(bars_panel)
 
 	var bars_vb := VBoxContainer.new()
 	bars_vb.add_theme_constant_override("separation", 6)
 	bars_panel.add_child(bars_vb)
 
-	bars_vb.add_child(_make_stat_bar_row("ATK", atk_val, 5, UiThemeFactory.COL_DANGER))
-	bars_vb.add_child(_make_stat_bar_row("DEF", def_val, 5, UiThemeFactory.COL_CYAN))
-	bars_vb.add_child(_make_stat_bar_row("ST / VEL", st_val, 5, UiThemeFactory.COL_ACCENT))
+	bars_vb.add_child(_make_stat_bar_row("ATK", atk_val, 5, UiThemeFactory.COL_DANGER, &"DangerLabel"))
+	bars_vb.add_child(_make_stat_bar_row("DEF", def_val, 5, UiThemeFactory.COL_CYAN, &"CyanLabel"))
+	bars_vb.add_child(_make_stat_bar_row("ST / VEL", st_val, 5, UiThemeFactory.COL_ACCENT, &"AccentLabel"))
 
 	var res_grid := GridContainer.new()
 	res_grid.columns = 2
 	res_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	res_grid.add_theme_constant_override("h_separation", 8)
-	res_grid.add_theme_constant_override("v_separation", 6)
 	parent.add_child(res_grid)
 
 	res_grid.add_child(_make_kv_tile(
 		"RISORSE COMBATTIMENTO",
 		"%d HP / %d SP / %d JP" % [max_hp, max_sp, max_jp],
-		UiThemeFactory.COL_ACCENT
+		&"AccentLabel"
 	))
 	res_grid.add_child(_make_kv_tile(
 		"STATO PROVE COMBO",
 		"%d / %d COMPLETATE" % [trials_done, MOVES_PER_FIGHTER],
-		UiThemeFactory.COL_CYAN
+		&"CyanLabel"
 	))
 	res_grid.add_child(_make_kv_tile(
 		"MOSSA FIRMA",
 		_normalize_style_text(str(ch_info.get("signature_move", "N/D"))),
-		UiThemeFactory.COL_WARN
+		&"WarnLabel"
 	))
 
 	var forms_raw: Variant = ch_info.get("alternate_forms", [])
@@ -1178,7 +1123,7 @@ func _build_tab_stats(parent: VBoxContainer) -> void:
 			if fm_v is Dictionary:
 				f_names.append(_normalize_style_text(str((fm_v as Dictionary).get("name", ""))))
 		forms_text = ", ".join(f_names)
-	res_grid.add_child(_make_kv_tile("FORME ALTERNATIVE", forms_text, UiThemeFactory.COL_DOSSIER))
+	res_grid.add_child(_make_kv_tile("FORME ALTERNATIVE", forms_text, &"DossierLabel"))
 
 
 func _build_tab_moves(parent: VBoxContainer) -> void:
@@ -1213,14 +1158,12 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		row_hb.offset_left = 8.0
 		row_hb.offset_right = -8.0
 		row_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row_hb.add_theme_constant_override("separation", 8)
 		row_btn.add_child(row_hb)
 
 		var idx_lbl := Label.new()
 		idx_lbl.text = "#%02d" % (i + 1)
 		idx_lbl.custom_minimum_size = Vector2(36, 0)
-		UiThemeFactory.apply_caption(idx_lbl)
-		idx_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		idx_lbl.theme_type_variation = &"MutedLabel"
 		idx_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(idx_lbl)
 
@@ -1229,8 +1172,6 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_lbl.size_flags_stretch_ratio = 1.25
 		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		UiThemeFactory.apply_label(name_lbl)
-		name_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(name_lbl)
 
@@ -1239,8 +1180,7 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		input_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		input_lbl.size_flags_stretch_ratio = 1.15
 		input_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		UiThemeFactory.apply_caption(input_lbl)
-		input_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		input_lbl.theme_type_variation = &"CyanLabel"
 		input_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(input_lbl)
 
@@ -1248,8 +1188,7 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		frame_lbl.text = "S%d/A%d/R%d" % [startup_f, active_f, recovery_f]
 		frame_lbl.custom_minimum_size = Vector2(96, 0)
 		frame_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		UiThemeFactory.apply_caption(frame_lbl)
-		frame_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+		frame_lbl.theme_type_variation = &"DossierLabel"
 		frame_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(frame_lbl)
 
@@ -1264,8 +1203,7 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		cost_lbl.text = cost_text
 		cost_lbl.custom_minimum_size = Vector2(64, 0)
 		cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		UiThemeFactory.apply_caption(cost_lbl)
-		cost_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN if cost_text != "-" else UiThemeFactory.COL_MUTED)
+		cost_lbl.theme_type_variation = &"WarnLabel" if cost_text != "-" else &"MutedLabel"
 		cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(cost_lbl)
 
@@ -1273,10 +1211,7 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		badge_lbl.text = "✓" if is_done else "·"
 		badge_lbl.custom_minimum_size = Vector2(24, 0)
 		badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UiThemeFactory.apply_label(badge_lbl)
-		badge_lbl.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED
-		)
+		badge_lbl.theme_type_variation = &"AccentLabel" if is_done else &"MutedLabel"
 		badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(badge_lbl)
 
@@ -1309,12 +1244,10 @@ func _extract_moves_list(fighter_id: String) -> Array[Dictionary]:
 	return out
 
 
-func _make_kv_tile(title: String, value: String, accent: Color) -> PanelContainer:
+func _make_kv_tile(title: String, value: String, value_variation: StringName = &"DossierLabel") -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(accent, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
+	panel.theme_type_variation = &"DossierPanel"
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 2)
 	panel.add_child(vb)
@@ -1322,28 +1255,24 @@ func _make_kv_tile(title: String, value: String, accent: Color) -> PanelContaine
 	var t_lbl := Label.new()
 	t_lbl.text = title
 	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(t_lbl)
-	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	t_lbl.theme_type_variation = &"MutedLabel"
 	vb.add_child(t_lbl)
 
 	var v_lbl := Label.new()
 	v_lbl.text = value
 	v_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(v_lbl)
-	v_lbl.add_theme_color_override("font_color", accent.lightened(0.22))
+	v_lbl.theme_type_variation = value_variation
 	vb.add_child(v_lbl)
 	return panel
 
 
-func _make_stat_bar_row(label_text: String, val: int, max_val: int, color: Color) -> HBoxContainer:
+func _make_stat_bar_row(label_text: String, val: int, max_val: int, color: Color, num_variation: StringName = &"DossierLabel") -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
 
 	var lbl := Label.new()
 	lbl.text = label_text
 	lbl.custom_minimum_size = Vector2(88, 0)
-	UiThemeFactory.apply_label(lbl)
-	lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	lbl.theme_type_variation = &"MutedLabel"
 	row.add_child(lbl)
 
 	var bar := UiThemeFactory.SegmentedBar.new(max_val, color, Vector2(180, 12))
@@ -1355,8 +1284,7 @@ func _make_stat_bar_row(label_text: String, val: int, max_val: int, color: Color
 	num_lbl.text = "%d / %d" % [val, max_val]
 	num_lbl.custom_minimum_size = Vector2(54, 0)
 	num_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UiThemeFactory.apply_label(num_lbl)
-	num_lbl.add_theme_color_override("font_color", color.lightened(0.2))
+	num_lbl.theme_type_variation = num_variation
 	row.add_child(num_lbl)
 	return row
 
@@ -1369,22 +1297,12 @@ func _refresh_slot_highlights() -> void:
 			continue
 		var is_sel: bool = (sid == _current_fighter_id)
 		var is_cls: bool = sid.begins_with("CLASSIFIED")
-		var accent: Color = UiThemeFactory.COL_DANGER if is_cls else _current_accent
 		if is_sel:
-			btn.add_theme_stylebox_override(
-				"normal",
-				UiThemeFactory.make_button_style(accent, Color(accent.r, accent.g, accent.b, 0.28).lerp(Color(0.05, 0.07, 0.10, 0.96), 0.72), 2)
-			)
-			btn.add_theme_color_override("font_color", UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else accent.lightened(0.35))
+			btn.theme_type_variation = &"DangerButton" if is_cls else &"PrimaryButton"
 		elif is_cls:
-			btn.add_theme_stylebox_override(
-				"normal",
-				UiThemeFactory.make_button_style(UiThemeFactory.COL_DANGER, Color(0.08, 0.045, 0.06, 0.96), 1)
-			)
-			btn.add_theme_color_override("font_color", UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_DOSSIER)
+			btn.theme_type_variation = &"DangerButton"
 		else:
-			btn.remove_theme_stylebox_override("normal")
-			btn.remove_theme_color_override("font_color")
+			btn.theme_type_variation = &"DossierButton"
 
 
 func _refresh_tab_highlights() -> void:
@@ -1392,15 +1310,7 @@ func _refresh_tab_highlights() -> void:
 		var btn: Button = _tab_buttons[i]
 		if btn == null:
 			continue
-		if i == _current_tab:
-			btn.add_theme_stylebox_override(
-				"normal",
-				UiThemeFactory.make_button_style(_current_accent, Color(_current_accent.r, _current_accent.g, _current_accent.b, 0.28), 2)
-			)
-			btn.add_theme_color_override("font_color", _current_accent.lightened(0.35))
-		else:
-			btn.remove_theme_stylebox_override("normal")
-			btn.remove_theme_color_override("font_color")
+		btn.theme_type_variation = &"PrimaryButton" if i == _current_tab else &"DossierButton"
 
 
 func _refresh_move_row_highlights() -> void:
@@ -1408,13 +1318,7 @@ func _refresh_move_row_highlights() -> void:
 		var btn: Button = _move_row_buttons[i]
 		if btn == null:
 			continue
-		if i == _selected_move_index:
-			btn.add_theme_stylebox_override(
-				"normal",
-				UiThemeFactory.make_button_style(_current_accent, Color(_current_accent.r, _current_accent.g, _current_accent.b, 0.24), 2)
-			)
-		else:
-			btn.remove_theme_stylebox_override("normal")
+		btn.theme_type_variation = &"PrimaryButton" if i == _selected_move_index else &"DossierButton"
 
 	if _selected_move_lbl != null:
 		if _selected_move_index >= 0 and _selected_move_index < _move_names.size():
