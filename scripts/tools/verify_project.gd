@@ -964,6 +964,49 @@ func _ready() -> void:
 		var swap_ok := tr_ef.fighter_id == "aledez" and tr_ef.training_mode
 		tr16.reset_training_state()
 		_check(tr16._is_training and modes_ok and dbg_ok and chk_ok and swap_ok, "Stanza Allenamento (04): dummy 4 modi, debug Hitbox/Hurtbox 3D, checklist 15 mosse e swap live OK")
+
+		# Free Training Suite checks (telemetry, 12-slot tape, dummy roster, guard_after_first, record/playback, corner resets, independent refills, gamepad actions)
+		var tel_node: TrainingTelemetry = tr16.get_node_or_null("TrainingTelemetry") as TrainingTelemetry
+		var tape_node: Node = tr16.find_child("InputHistoryTape", true, false)
+		var fd_track_node: Node = tr16.find_child("FrameDataBarTrack", true, false)
+		var dummy_sel: OptionButton = tr16.find_child("TrainingDummySelect", true, false) as OptionButton
+		var dummy_sel_ok: bool = dummy_sel != null and not dummy_sel.disabled and dummy_sel.item_count == GameDatabase.ROSTER_ORDER.size() + 1
+		var extra_modes_ok: bool = true
+		for edm: String in ["guard_after_first", "record_playback"]:
+			tr16.set_training_dummy_behavior(edm)
+			if tr_ef.training_dummy_mode != edm:
+				extra_modes_ok = false
+		tr16.reset_training_state("left_corner")
+		var left_ok: bool = tr_ef.global_position.x < -2.9 and tr_pf.global_position.x > tr_ef.global_position.x
+		tr16.reset_training_state("right_corner")
+		var right_ok: bool = tr_ef.global_position.x > 2.9 and tr_pf.global_position.x < tr_ef.global_position.x
+		tr16.reset_training_state("center")
+		var center_ok: bool = tr_pf.global_position.x < 0.0 and tr_ef.global_position.x > 0.0
+		tr16.set_training_resource_regen("hp", false)
+		tr16.set_training_resource_regen("sp", true)
+		tr16.set_training_resource_regen("jp", false)
+		tr16.set_training_resource_regen("sub", true)
+		var refill_ok: bool = (not tr_pf.training_regen_hp) and tr_pf.training_regen_sp and (not tr_pf.training_regen_jp) and tr_pf.training_regen_sub
+		var rec_ok: bool = false
+		if tr16._dummy_recorder != null:
+			tr16._dummy_recorder.start_recording()
+			tr16._dummy_recorder.push_frame(0.5, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+			var f_cnt: int = tr16._dummy_recorder.stop_recording()
+			var p_started: bool = tr16._dummy_recorder.start_playback(true)
+			var p_stepped: bool = tr16._dummy_recorder.step_playback()
+			rec_ok = f_cnt == 1 and p_started and p_stepped and (tr16._dummy_recorder.cur_buttons & TrainingDummyRecorder.BTN_LIGHT) != 0
+			tr16._dummy_recorder.clear()
+		var actions_ok: bool = (
+			InputMap.has_action("training_quick_reset")
+			and InputMap.has_action("training_toggle_panel")
+			and InputMap.has_action("training_dummy_record")
+			and InputMap.has_action("training_dummy_playback")
+		)
+		_check(
+			tel_node != null and tape_node != null and fd_track_node != null and tr16._drill_tape_labels.size() == 12
+			and dummy_sel_ok and extra_modes_ok and left_ok and right_ok and center_ok and refill_ok and rec_ok and actions_ok,
+			"Free Training Suite: telemetria 12-slot, dummy roster, Guard After First Hit, Record/Playback, corner resets, refill indipendenti e azioni gamepad OK"
+		)
 		tr16.free()
 
 	# === v1.7 Checks: 5 Arene Batch A, Greybox CSGBox3D, Auto-Cam Storm & Owl Cave Cage Toggle ===
