@@ -1,85 +1,93 @@
-﻿{
-    "asset_id":  "sansqlv_awakened",
-    "display_name":  "04 SansQlv (Risvegliato)",
-    "asset_type":  "fighter",
-    "coord_system":  "Y-Up, -Z Forward",
-    "unit_scale":  "1 unit = 1 meter",
-    "normal_format":  "OpenGL +Y",
-    "orm_channels":  "R=AO, G=Roughness, B=Metallic",
-    "triangle_count":  15116,
-    "texture_resolution":  2048,
-    "flat_shading":  false,
-    "bounds_meters":  {
-                          "min":  [
-                                      -0.44,
-                                      0,
-                                      -0.2749
-                                  ],
-                          "max":  [
-                                      0.44,
-                                      1.8503,
-                                      0.2749
-                                  ],
-                          "size":  [
-                                       0.88,
-                                       1.8503,
-                                       0.5498
-                                   ]
-                      },
-    "min_y":  0,
-    "sockets":  [
-                    {
-                        "name":  "Socket_Hand_R",
-                        "parent":  "Hand_R",
-                        "world_position":  [
-                                               0.4019,
-                                               0.8082,
-                                               -0.085
-                                           ]
-                    },
-                    {
-                        "name":  "Socket_Hand_L",
-                        "parent":  "Hand_L",
-                        "world_position":  [
-                                               -0.4019,
-                                               0.8082,
-                                               -0.085
-                                           ]
-                    },
-                    {
-                        "name":  "Socket_Back",
-                        "parent":  "Torso",
-                        "world_position":  [
-                                               0,
-                                               1.2864,
-                                               0.2
-                                           ]
-                    },
-                    {
-                        "name":  "Socket_Hip_R",
-                        "parent":  "Pelvis",
-                        "world_position":  [
-                                               0.2376,
-                                               0.8691,
-                                               0.02
-                                           ]
-                    },
-                    {
-                        "name":  "Socket_Hip_L",
-                        "parent":  "Pelvis",
-                        "world_position":  [
-                                               -0.2376,
-                                               0.8691,
-                                               0.02
-                                           ]
-                    }
-                ],
-    "markers":  [
-
-                ],
-    "generated_at":  "2026-12-27T02:28:43.239Z",
-    "colliderMode":  "none",
-    "single_skinned_mesh":  true,
-    "skin_count":  1,
-    "visual_approved":  false
+{
+    "asset_id": "sansqlv_awakened",
+    "display_name": "04 SansQlv (Risvegliato)",
+    "asset_type": "fighter",
+    "coord_system": "Y-Up, -Z Forward",
+    "unit_scale": "1 unit = 1 meter",
+    "normal_format": "OpenGL +Y",
+    "orm_channels": "R=AO, G=Roughness, B=Metallic",
+    "triangle_count": 15116,
+    "texture_resolution": 2048,
+    "flat_shading": false,
+    "bounds_meters": {
+        "min": [
+            -0.44,
+            0,
+            -0.2749
+        ],
+        "max": [
+            0.44,
+            1.8503,
+            0.2749
+        ],
+        "size": [
+            0.88,
+            1.8503,
+            0.5498
+        ]
+    },
+    "min_y": 0,
+    "sockets": [
+        {
+            "name": "Socket_Hand_R",
+            "parent": "Hand_R",
+            "world_position": [
+                0.4019,
+                0.8082,
+                -0.085
+            ]
+        },
+        {
+            "name": "Socket_Hand_L",
+            "parent": "Hand_L",
+            "world_position": [
+                -0.4019,
+                0.8082,
+                -0.085
+            ]
+        },
+        {
+            "name": "Socket_Back",
+            "parent": "Torso",
+            "world_position": [
+                0,
+                1.2864,
+                0.2
+            ]
+        },
+        {
+            "name": "Socket_Hip_R",
+            "parent": "Pelvis",
+            "world_position": [
+                0.2376,
+                0.8691,
+                0.02
+            ]
+        },
+        {
+            "name": "Socket_Hip_L",
+            "parent": "Pelvis",
+            "world_position": [
+                -0.2376,
+                0.8691,
+                0.02
+            ]
+        }
+    ],
+    "markers": [],
+    "generated_at": "2026-12-27T02:28:43.239Z",
+    "colliderMode": "none",
+    "single_skinned_mesh": true,
+    "skin_count": 1,
+    "visual_approved": false,
+    "morph_targets": [
+        "blink",
+        "angry",
+        "pain",
+        "overdrive",
+        "victory",
+        "ko"
+    ],
+    "has_emissive_mask": true,
+    "emissive_mask": "sansqlv_awakened_emissive_mask.png"
 }

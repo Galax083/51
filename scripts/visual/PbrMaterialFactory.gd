@@ -159,12 +159,17 @@ static func apply_studio_glb_pbr_overrides(
 	albedo_tex: Texture2D = null,
 	normal_tex: Texture2D = null,
 	orm_tex: Texture2D = null,
-	cast_shadow_mode: int = -1
+	cast_shadow_mode: int = -1,
+	emissive_mask_tex: Texture2D = null,
+	out_emissive_mats: Array = [],
+	out_pbr_mats: Array = []
 ) -> void:
 	if root == null:
 		return
 	var has_ext_tex: bool = albedo_tex != null or normal_tex != null or orm_tex != null
+	var has_emissive_mask: bool = emissive_mask_tex != null
 	var ext_mat: StandardMaterial3D = null
+	var masked_shader_mat: ShaderMaterial = null
 
 	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
 	for node: Node in meshes:
@@ -176,12 +181,53 @@ static func apply_studio_glb_pbr_overrides(
 		var surf_count: int = mi.mesh.get_surface_count()
 		for s: int in range(surf_count):
 			var cur_mat: Material = mi.get_active_material(s)
+			var cur_bm: BaseMaterial3D = cur_mat as BaseMaterial3D
+			if has_emissive_mask:
+				if masked_shader_mat == null:
+					masked_shader_mat = ShaderMaterial.new()
+					if _pbr_shader == null:
+						_pbr_shader = load("res://shaders/stylized_pbr.gdshader")
+					masked_shader_mat.shader = _pbr_shader
+					var eff_albedo: Texture2D = albedo_tex
+					if eff_albedo == null and cur_bm != null:
+						eff_albedo = cur_bm.albedo_texture
+					var eff_normal: Texture2D = normal_tex
+					if eff_normal == null and cur_bm != null:
+						eff_normal = cur_bm.normal_texture
+					var eff_rough: Texture2D = orm_tex
+					if eff_rough == null and cur_bm != null:
+						eff_rough = cur_bm.roughness_texture
+					masked_shader_mat.set_shader_parameter("albedo_color", Color.WHITE)
+					masked_shader_mat.set_shader_parameter("uv_scale", Vector2.ONE)
+					if eff_albedo != null:
+						masked_shader_mat.set_shader_parameter("albedo_tex", eff_albedo)
+						masked_shader_mat.set_shader_parameter("use_albedo_tex", true)
+					if eff_normal != null:
+						masked_shader_mat.set_shader_parameter("normal_tex", eff_normal)
+						masked_shader_mat.set_shader_parameter("use_normal_tex", true)
+						masked_shader_mat.set_shader_parameter("normal_depth", 1.0)
+					if eff_rough != null:
+						masked_shader_mat.set_shader_parameter("roughness_tex", eff_rough)
+						masked_shader_mat.set_shader_parameter("use_roughness_tex", true)
+					masked_shader_mat.set_shader_parameter("roughness_val", 0.62)
+					masked_shader_mat.set_shader_parameter("metallic_val", 0.0)
+					masked_shader_mat.set_shader_parameter("rim_strength", 0.25)
+					masked_shader_mat.set_shader_parameter("emission_color", Color.BLACK)
+					masked_shader_mat.set_shader_parameter("emission_energy", 0.0)
+					masked_shader_mat.set_shader_parameter("emission_mask_tex", emissive_mask_tex)
+					masked_shader_mat.set_shader_parameter("use_emission_mask_tex", true)
+					if not out_emissive_mats.has(masked_shader_mat):
+						out_emissive_mats.append(masked_shader_mat)
+					if not out_pbr_mats.has(masked_shader_mat):
+						out_pbr_mats.append(masked_shader_mat)
+				mi.set_surface_override_material(s, masked_shader_mat)
+				continue
+
 			var has_2k_albedo: bool = false
-			if cur_mat is BaseMaterial3D:
-				var bm: BaseMaterial3D = cur_mat as BaseMaterial3D
-				if bm.albedo_texture != null and bm.albedo_texture.get_width() >= 2048:
+			if cur_bm != null:
+				if cur_bm.albedo_texture != null and cur_bm.albedo_texture.get_width() >= 2048:
 					has_2k_albedo = true
-					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					cur_bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			if not has_2k_albedo and has_ext_tex:
 				if ext_mat == null:
 					ext_mat = StandardMaterial3D.new()

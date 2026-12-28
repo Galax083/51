@@ -1034,7 +1034,9 @@ func _physics_process(delta: float) -> void:
 		velocity.x = lerpf(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = lerpf(velocity.z, 0.0, 10.0 * delta)
 		move_and_slide()
-		CharacterModelBuilder.animate_rig(_rig, _state, _anim_time, idle_style, 0.5, delta)
+		var end_hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
+		var end_guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
+		CharacterModelBuilder.animate_rig(_rig, _state, _anim_time, idle_style, 0.5, delta, end_hp_ratio, end_guard_ratio, false)
 		return
 
 	# Stato Grabbed: segue GrabSocket tramite velocity fisica (mai global_position diretto!)
@@ -1235,7 +1237,10 @@ func _physics_process(delta: float) -> void:
 		anim = "jump"
 	elif anim == "idle" and Vector2(velocity.x, velocity.z).length() > 0.45:
 		anim = "run"
-	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta)
+	var hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
+	var guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
+	var is_guard_broken := sim.state == FighterSimulation.State.GUARD_BROKEN
+	CharacterModelBuilder.animate_rig(_rig, anim, _anim_time, idle_style, move_prog, delta, hp_ratio, guard_ratio, is_guard_broken)
 
 func _execute_buffered(buf: Dictionary) -> void:
 	var action := str(buf.get("action", ""))
