@@ -256,6 +256,14 @@ func _ready() -> void:
 			GameState.profile_switched.connect(_on_profile_switched)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
+	if has_node("/root/EventBus"):
+		var eb: Node = get_node("/root/EventBus")
+		var cb_disc := Callable(self, "_on_gamepad_disconnected")
+		if eb.has_signal("gamepad_disconnected") and not eb.is_connected("gamepad_disconnected", cb_disc):
+			eb.connect("gamepad_disconnected", cb_disc)
+		var cb_rec := Callable(self, "_on_gamepad_reconnected")
+		if eb.has_signal("gamepad_reconnected") and not eb.is_connected("gamepad_reconnected", cb_rec):
+			eb.connect("gamepad_reconnected", cb_rec)
 	if has_node("/root/AudioManager"):
 		AudioManager.play_music("slug_lofi")
 	if has_node("/root/SteamManager"):
@@ -282,6 +290,14 @@ func _exit_tree() -> void:
 			GameState.profile_switched.disconnect(_on_profile_switched)
 	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
 		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
+	if has_node("/root/EventBus"):
+		var eb: Node = get_node("/root/EventBus")
+		var cb_disc := Callable(self, "_on_gamepad_disconnected")
+		if eb.has_signal("gamepad_disconnected") and eb.is_connected("gamepad_disconnected", cb_disc):
+			eb.disconnect("gamepad_disconnected", cb_disc)
+		var cb_rec := Callable(self, "_on_gamepad_reconnected")
+		if eb.has_signal("gamepad_reconnected") and eb.is_connected("gamepad_reconnected", cb_rec):
+			eb.disconnect("gamepad_reconnected", cb_rec)
 	if _overlay_host != null and is_instance_valid(_overlay_host):
 		_overlay_host.queue_free()
 		_overlay_host = null
@@ -1641,6 +1657,17 @@ func _refresh_input_prompts() -> void:
 	_refresh_interact_banner()
 
 func _on_input_device_changed(_dev: String) -> void:
+	_refresh_input_prompts()
+
+func _on_gamepad_disconnected(_device_id: int, _player_slot: int) -> void:
+	show_toast("CONTROLLER DISCONNESSO — Passaggio a Tastiera / Mouse", 3.2)
+	_refresh_input_prompts()
+
+func _on_gamepad_reconnected(device_id: int, _player_slot: int) -> void:
+	var pad_name: String = "GAMEPAD"
+	if has_node("/root/InputManager"):
+		pad_name = str(get_node("/root/InputManager").call("get_joypad_display_name", device_id))
+	show_toast("CONTROLLER CONNESSO — %s" % pad_name, 2.8)
 	_refresh_input_prompts()
 
 func _on_settings_changed() -> void:

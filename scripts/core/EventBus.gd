@@ -11,6 +11,8 @@ signal trophy_unlocked(trophy_id: String)
 signal evidence_collected(evidence_id: String)
 signal input_device_changed(device_name: String)
 signal settings_applied(preset: String)
+signal gamepad_disconnected(device_id: int, player_slot: int)
+signal gamepad_reconnected(device_id: int, player_slot: int)
 
 const MAX_EVENT_HISTORY: int = 100
 
@@ -106,3 +108,17 @@ func emit_input_device_changed(device_name: String) -> void:
 func emit_settings_applied(preset: String) -> void:
 	_push_event("system", "settings_applied", {"preset": preset})
 	settings_applied.emit(preset)
+
+func emit_gamepad_disconnected(device_id: int, player_slot: int) -> void:
+	_push_event("input", "gamepad_disconnected", {
+		"device_id": device_id,
+		"player_slot": player_slot,
+	})
+	gamepad_disconnected.emit(device_id, player_slot)
+
+func emit_gamepad_reconnected(device_id: int, player_slot: int) -> void:
+	_push_event("input", "gamepad_reconnected", {
+		"device_id": device_id,
+		"player_slot": player_slot,
+	})
+	gamepad_reconnected.emit(device_id, player_slot)

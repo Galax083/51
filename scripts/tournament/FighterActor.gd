@@ -1153,10 +1153,10 @@ func _effective_speed() -> float:
 	return speed * (0.62 if active_statuses.has("SHOCK") else 1.0)
 
 func _get_scheme_joy_id() -> int:
-	if control_scheme == "pad_0":
-		return 0
-	if control_scheme == "pad_1":
-		return 1
+	if control_scheme.begins_with("pad_"):
+		var id_str: String = control_scheme.substr(4)
+		if id_str.is_valid_int():
+			return int(id_str)
 	return -1
 
 func _read_scheme_move_2d() -> Vector2:
