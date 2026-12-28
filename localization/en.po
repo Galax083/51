@@ -1822,7 +1822,7 @@ msgstr ""
 msgid "HUD_HELP_BODY"
 msgstr ""
 "MOVE: {MOVE}  |  JUMP: {JUMP}  |  DASH: {DASH}\n"
-"LIGHT ATTACK: {LIGHT}  |  HEAVY ATTACK: {HEAVY}\n"
+"TAG-SWITCH: {SWITCH_TAG}  |  LIGHT ATTACK: {LIGHT}  |  HEAVY ATTACK: {HEAVY}\n"
 "SPECIAL: {SPECIAL}  |  BLOCK: {BLOCK}  |  GRAB: {GRAB}\n"
 "SUBSTITUTION: {SUBSTITUTION}  |  INTERACT: {INTERACT}\n"
 "MOVELIST: {MOVELIST}  |  PAUSE: {PAUSE}"
@@ -2074,7 +2074,7 @@ msgstr "JANKIE LINKS / SUBSTITUTIONS"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_STAT_JANKIE_SUB_VALUE"
-msgstr "%d JL  •  %d L1"
+msgstr "%d JANKIE LINKS  •  %d SUBSTITUTIONS"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_STAT_MAX_COMBO"
@@ -2732,7 +2732,7 @@ msgstr ""
 "MATCHES: %d / %d\n"
 "MAX COMBO: %d  |  COMBO PTS: %d  |  UNLOCKED COMBOS: %d\n"
 "TOURNAMENT WINS: %d\n"
-"JANKIE LINKS: %d  |  L1 SUBSTITUTIONS: %d\n"
+"JANKIE LINKS: %d  |  SUBSTITUTIONS: %d\n"
 "BUNKER FILES: %d / 7\n"
 "NEW WORLD RADIO BEACONS: %d / 3\n"
 "FBI DOSSIERS: %d / %d\n"
@@ -3039,7 +3039,7 @@ msgstr "03. Wardrobe & Upgrades"
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_TRAINING_DESC"
-msgstr "Live fighter/dummy selection, dummy behaviors (Stand, Block, Counter, CPU), instant position/meter reset ([Backspace]), 3D Hitbox/Hurtbox toggle, and live 15-move checklist."
+msgstr "Live fighter/dummy selection, dummy behaviors (Stand, Block, Counter, CPU), instant position/meter reset ({TRAINING_RESET}), 3D Hitbox/Hurtbox toggle, and live 15-move checklist."
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_TRAINING_DUMMY_FMT"
@@ -3070,9 +3070,12 @@ msgid "UI_CLOSE"
 msgstr "CLOSE"
 
 #: scripts/dossier/TopSecretBunkerFile.gd
-#: scripts/ui/IdMeTerminalOverlay.gd
 msgid "UI_CLOSE_ESC"
 msgstr "CLOSE [ESC]"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "UI_CLOSE_PAUSE"
+msgstr "CLOSE {PAUSE}"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_BTN_GUEST_QUICK_PLAY"

@@ -1822,7 +1822,7 @@ msgstr ""
 msgid "HUD_HELP_BODY"
 msgstr ""
 "MOVIMENTO: {MOVE}  |  SALTO: {JUMP}  |  SCATTO: {DASH}\n"
-"ATTACCO LEGGERO: {LIGHT}  |  ATTACCO PESANTE: {HEAVY}\n"
+"TAG-SWITCH: {SWITCH_TAG}  |  ATTACCO LEGGERO: {LIGHT}  |  ATTACCO PESANTE: {HEAVY}\n"
 "SPECIALE: {SPECIAL}  |  PARATA: {BLOCK}  |  PRESA: {GRAB}\n"
 "SOSTITUZIONE: {SUBSTITUTION}  |  INTERAGISCI: {INTERACT}\n"
 "LISTA MOSSE: {MOVELIST}  |  PAUSA: {PAUSE}"
@@ -2074,7 +2074,7 @@ msgstr "JANKIE LINK / SOSTITUZIONI"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_STAT_JANKIE_SUB_VALUE"
-msgstr "%d JL  •  %d L1"
+msgstr "%d JANKIE LINK  •  %d SOSTITUZIONI"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_STAT_MAX_COMBO"
@@ -2732,7 +2732,7 @@ msgstr ""
 "SCONTRI: %d / %d\n"
 "MAX COMBO: %d  |  PUNTI COMBO: %d  |  COMBO SBLOCCATE: %d\n"
 "SCONTRI TORNEO VINTI: %d\n"
-"JANKIE LINK: %d  |  SOSTITUZIONI L1: %d\n"
+"JANKIE LINK: %d  |  SOSTITUZIONI: %d\n"
 "BUNKER FILE: %d / 7\n"
 "RADIO-FARI NUOVO MONDO: %d / 3\n"
 "DOSSIER FBI: %d / %d\n"
@@ -3039,7 +3039,7 @@ msgstr "03. Abbigliamento & Potenziamenti"
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_TRAINING_DESC"
-msgstr "Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ([Backspace]), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse."
+msgstr "Selezione fighter/dummy live, comportamenti dummy (Fermo, Parata, Contrattacca, CPU), reset rapido posizioni/barre ({TRAINING_RESET}), toggle Hitbox/Hurtbox 3D e checklist live delle 15 mosse."
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_TRAINING_DUMMY_FMT"
@@ -3070,9 +3070,12 @@ msgid "UI_CLOSE"
 msgstr "CHIUDI"
 
 #: scripts/dossier/TopSecretBunkerFile.gd
-#: scripts/ui/IdMeTerminalOverlay.gd
 msgid "UI_CLOSE_ESC"
 msgstr "CHIUDI [ESC]"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "UI_CLOSE_PAUSE"
+msgstr "CHIUDI {PAUSE}"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_BTN_GUEST_QUICK_PLAY"

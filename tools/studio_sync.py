@@ -353,7 +353,7 @@ def sync_repos(
         if not rid:
             entry["status"] = "ERROR"
             entry["message"] = "Configurazione repo priva di 'id'."
-            print(f"[ERROR] Repo senza id in studio_repos.json")
+            print("[ERROR] Repo senza id in studio_repos.json")
             results.append(entry)
             has_errors = True
             continue

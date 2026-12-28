@@ -75,6 +75,11 @@ func _ready() -> void:
 		var cb := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
 			gs.connect("settings_changed", cb)
+	if has_node("/root/InputPromptManager"):
+		var ipm: Node = get_node("/root/InputPromptManager")
+		var cb_dev := Callable(self, "_on_input_device_changed")
+		if ipm.has_signal("input_device_changed") and not ipm.is_connected("input_device_changed", cb_dev):
+			ipm.connect("input_device_changed", cb_dev)
 	visible = false
 	set_process(false)
 	set_physics_process(false)
@@ -106,6 +111,22 @@ func _exit_tree() -> void:
 		var cb := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
 			gs.disconnect("settings_changed", cb)
+	if has_node("/root/InputPromptManager"):
+		var ipm: Node = get_node("/root/InputPromptManager")
+		var cb_dev := Callable(self, "_on_input_device_changed")
+		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
+			ipm.disconnect("input_device_changed", cb_dev)
+
+
+func _format_prompt(template: String) -> String:
+	if has_node("/root/InputPromptManager"):
+		return str(get_node("/root/InputPromptManager").call("format_tokens", template))
+	return template
+
+
+func _on_input_device_changed(_dev: String) -> void:
+	if _close_btn != null and is_instance_valid(_close_btn):
+		_close_btn.text = _format_prompt(tr("UI_CLOSE_PAUSE"))
 
 
 func _on_settings_changed() -> void:
@@ -421,7 +442,7 @@ func _rebuild_dossier_ui() -> void:
 
 	_close_btn = Button.new()
 	_close_btn.name = "IdMeCloseBtn"
-	_close_btn.text = tr("UI_CLOSE_ESC")
+	_close_btn.text = _format_prompt(tr("UI_CLOSE_PAUSE"))
 	_close_btn.pressed.connect(close_terminal)
 	header_row.add_child(_close_btn)
 

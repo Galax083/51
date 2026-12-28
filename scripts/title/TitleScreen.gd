@@ -262,10 +262,11 @@ func _build_ui() -> void:
 	_bg_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg_fill)
 
-	if ResourceLoader.exists("res://assets/ui/title_keyart.jpg"):
+	if ResourceLoader.exists("res://assets/ui/title_keyart.png"):
 		_title_keyart = TextureRect.new()
 		_title_keyart.name = "TitleKeyArt"
-		_title_keyart.texture = load("res://assets/ui/title_keyart.jpg")
+		_title_keyart.texture = load("res://assets/ui/title_keyart.png")
+		_title_keyart.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_title_keyart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_title_keyart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		_title_keyart.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -477,8 +478,9 @@ func _build_ui() -> void:
 	_modal_backdrop.modulate = Color(1, 1, 1, 0.22)
 	_modal_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_modal_backdrop.visible = false
-	if ResourceLoader.exists("res://assets/ui/roster_backdrop.jpg"):
-		_modal_backdrop.texture = load("res://assets/ui/roster_backdrop.jpg")
+	_modal_backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if ResourceLoader.exists("res://assets/ui/roster_backdrop.png"):
+		_modal_backdrop.texture = load("res://assets/ui/roster_backdrop.png")
 	_modal_layer.add_child(_modal_backdrop)
 
 	_modal_container = PanelContainer.new()
@@ -1694,6 +1696,7 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 				var jt := TextureRect.new()
 				jt.name = "JukeboxTerminalBanner"
 				jt.texture = load("res://assets/ui/jukebox_audio_terminal.png")
+				jt.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 				jt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				jt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				jt.custom_minimum_size = Vector2(0, 150)
@@ -1940,7 +1943,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var tr_desc := Label.new()
 		tr_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tr_desc.text = tr("TOURNAMENT_TRAINING_DESC")
+		tr_desc.text = InputPromptManager.format_tokens(tr("TOURNAMENT_TRAINING_DESC"))
 		tr_vb.add_child(tr_desc)
 
 		var tr_row := HFlowContainer.new()
@@ -2303,6 +2306,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		var crect := TextureRect.new()
 		crect.name = "FighterCardPortrait"
 		crect.texture = card_tex
+		crect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		crect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		crect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		crect.custom_minimum_size = Vector2(164, 236)

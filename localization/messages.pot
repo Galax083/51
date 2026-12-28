@@ -3028,8 +3028,11 @@ msgid "UI_CLOSE"
 msgstr ""
 
 #: scripts/dossier/TopSecretBunkerFile.gd
-#: scripts/ui/IdMeTerminalOverlay.gd
 msgid "UI_CLOSE_ESC"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "UI_CLOSE_PAUSE"
 msgstr ""
 
 #: scripts/ui/IdMeTerminalOverlay.gd
