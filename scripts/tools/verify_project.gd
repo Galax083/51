@@ -1412,13 +1412,13 @@ func _ready() -> void:
 			and sd_class_ok
 			and ps_set != null
 			and ps_set.device_id == "ps"
-			and ps_grab == "[□+△]"
+			and ps_grab == "[R3 / □+△]"
 			and sw_set != null
 			and sw_set.device_id == "switch"
-			and sw_grab == "[Y+X]"
+			and sw_grab == "[R-Stick / Y+X]"
 			and sd_set != null
 			and sd_set.device_id == "steam_deck"
-			and sd_grab == "[X+Y]"
+			and sd_grab == "[R3 / X+Y]"
 			and sd_blk == "[L1]"
 			and sd_sub == "[B]"
 		),
@@ -1519,11 +1519,11 @@ func _ready() -> void:
 			and sd_dock_txt.contains("[B] Sost.")
 			and not sd_dock_txt.contains("[F1]")
 			and not sd_dock_txt.contains("[Bksp]")
-			and sd_dock_txt.contains("[X+Y] Presa")
+			and sd_dock_txt.contains("[R3] Presa")
 		)
 		InputPromptManager.current_device = "ps"
 		var ps_dock_txt: String = collect_dock_text.call()
-		var ps_hud_ok: bool = m_ch._p_sub_lbl.text == "[○] PRONTA" and ps_dock_txt.contains("[□+△] Presa")
+		var ps_hud_ok: bool = m_ch._p_sub_lbl.text == "[○] PRONTA" and ps_dock_txt.contains("[R3] Presa")
 		InputPromptManager.current_device = "kbm"
 		var kbm_dock_txt: String = collect_dock_text.call()
 		var kbm_hud_ok: bool = (
@@ -6961,6 +6961,231 @@ func _ready() -> void:
 	InputManager.remap_action("hub_interact", hub_mod_e, InputManager.BINDING_SCOPE_PC, 0)
 	var hub_prompt_ok: bool = InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
 	_check(hub_prompt_ok, "SlugBunkerHub: binding custom hub_interact (Ctrl+E) riflesso nei prompt live OK")
+
+	# 6) 2P PROFILE_JOYPAD_SLOT live gamepad remapping, axis hysteresis & grab_move 1P/2P parity
+	InputManager.reset_bindings_to_default()
+	var grab_1p_rs_ok: bool = false
+	for ev_gm in InputMap.action_get_events("grab_move"):
+		if ev_gm is InputEventJoypadButton and (ev_gm as InputEventJoypadButton).button_index == JOY_BUTTON_RIGHT_STICK:
+			grab_1p_rs_ok = true
+			break
+	InputManager.set_connected_joypads_override([10, 11])
+	var ch_gp0: PlayerInputChannel = InputManager.configure_channel_for_scheme(1, "pad_0")
+	var ch_gp1: PlayerInputChannel = InputManager.configure_channel_for_scheme(2, "pad_1")
+	var ev_remap_light := InputEventJoypadButton.new()
+	ev_remap_light.button_index = JOY_BUTTON_DPAD_DOWN
+	var ev_remap_block := InputEventJoypadMotion.new()
+	ev_remap_block.axis = JOY_AXIS_TRIGGER_LEFT
+	ev_remap_block.axis_value = 1.0
+	var ev_remap_grab := InputEventJoypadButton.new()
+	ev_remap_grab.button_index = JOY_BUTTON_LEFT_SHOULDER
+	var ev_remap_xform := InputEventJoypadButton.new()
+	ev_remap_xform.button_index = JOY_BUTTON_DPAD_UP
+	var gp_remaps_applied: bool = (
+		InputManager.remap_action("attack_light", ev_remap_light, InputManager.BINDING_SCOPE_GAMEPAD, 0)
+		and InputManager.remap_action("block", ev_remap_block, InputManager.BINDING_SCOPE_GAMEPAD, 0)
+		and InputManager.remap_action("grab_move", ev_remap_grab, InputManager.BINDING_SCOPE_GAMEPAD, 0)
+		and InputManager.remap_action("transform_form", ev_remap_xform, InputManager.BINDING_SCOPE_GAMEPAD, 0)
+	)
+	var ev_p0_light := InputEventJoypadButton.new()
+	ev_p0_light.device = 10
+	ev_p0_light.button_index = JOY_BUTTON_DPAD_DOWN
+	ev_p0_light.pressed = true
+	var ev_p1_light := InputEventJoypadButton.new()
+	ev_p1_light.device = 11
+	ev_p1_light.button_index = JOY_BUTTON_DPAD_DOWN
+	ev_p1_light.pressed = true
+	var ev_p0_old_light := InputEventJoypadButton.new()
+	ev_p0_old_light.device = 10
+	ev_p0_old_light.button_index = JOY_BUTTON_X
+	ev_p0_old_light.pressed = true
+	var ev_p1_grab := InputEventJoypadButton.new()
+	ev_p1_grab.device = 11
+	ev_p1_grab.button_index = JOY_BUTTON_LEFT_SHOULDER
+	ev_p1_grab.pressed = true
+	var ev_p0_xform := InputEventJoypadButton.new()
+	ev_p0_xform.device = 10
+	ev_p0_xform.button_index = JOY_BUTTON_DPAD_UP
+	ev_p0_xform.pressed = true
+	var ev_p0_blk_dn := InputEventJoypadMotion.new()
+	ev_p0_blk_dn.device = 10
+	ev_p0_blk_dn.axis = JOY_AXIS_TRIGGER_LEFT
+	ev_p0_blk_dn.axis_value = 0.70
+	var ev_p0_blk_mid := InputEventJoypadMotion.new()
+	ev_p0_blk_mid.device = 10
+	ev_p0_blk_mid.axis = JOY_AXIS_TRIGGER_LEFT
+	ev_p0_blk_mid.axis_value = 0.42
+	var ev_p0_blk_up := InputEventJoypadMotion.new()
+	ev_p0_blk_up.device = 10
+	ev_p0_blk_up.axis = JOY_AXIS_TRIGGER_LEFT
+	ev_p0_blk_up.axis_value = 0.20
+	ch_gp0.record_event(ev_p0_xform)
+	ch_gp1.record_event(ev_p1_grab)
+	ch_gp0.record_event(ev_p0_blk_dn)
+	var blk_pressed_dn: bool = ch_gp0.is_block_pressed()
+	ch_gp0.record_event(ev_p0_blk_mid)
+	var blk_held_mid: bool = ch_gp0.is_block_pressed()
+	ch_gp0.record_event(ev_p0_blk_up)
+	var blk_released_up: bool = not ch_gp0.is_block_pressed()
+	var gp_2p_remap_ok: bool = (
+		grab_1p_rs_ok
+		and gp_remaps_applied
+		and ch_gp0.is_event_light_pressed(ev_p0_light)
+		and ch_gp1.is_event_light_pressed(ev_p1_light)
+		and not ch_gp0.is_event_light_pressed(ev_p0_old_light)
+		and ch_gp0.consume_transform_just_pressed()
+		and ch_gp1.consume_grab_just_pressed()
+		and blk_pressed_dn
+		and blk_held_mid
+		and blk_released_up
+	)
+	InputManager.reset_gamepad_bindings_to_default()
+	var ev_p1_rs := InputEventJoypadButton.new()
+	ev_p1_rs.device = 11
+	ev_p1_rs.button_index = JOY_BUTTON_RIGHT_STICK
+	ev_p1_rs.pressed = true
+	ch_gp1.record_event(ev_p1_rs)
+	var gp_reset_ok: bool = (
+		ch_gp0.is_event_light_pressed(ev_p0_old_light)
+		and not ch_gp0.is_event_light_pressed(ev_p0_light)
+		and ch_gp1.consume_grab_just_pressed()
+	)
+	InputManager.clear_connected_joypads_override()
+	_check(
+		gp_2p_remap_ok and gp_reset_ok,
+		"2P joypad_slot: cache live InputMap, remap bottoni/trigger con isteresi, parità grab_move R3 e reset OK"
+	)
+
+	# 7) New remappable actions (training_dummy_record, training_dummy_playback, cam_orbit_hold)
+	var extra_req: Array[String] = ["training_dummy_record", "training_dummy_playback", "cam_orbit_hold"]
+	var extra_registered_ok: bool = (
+		InputManager.TOKEN_ACTION_MAP.get("TRAINING_REC", "") == "training_dummy_record"
+		and InputManager.TOKEN_ACTION_MAP.get("TRAINING_PLAY", "") == "training_dummy_playback"
+		and InputManager.TOKEN_ACTION_MAP.get("CAM_HOLD", "") == "cam_orbit_hold"
+	)
+	for ea_act: String in extra_req:
+		if not remappable_ids.has(ea_act):
+			extra_registered_ok = false
+		var ea_entry: Dictionary = InputManager._find_remap_entry(ea_act)
+		if ea_entry.is_empty() or InputManager.get_action_label(ea_entry).is_empty():
+			extra_registered_ok = false
+	var ev_rec_f6 := InputEventKey.new()
+	ev_rec_f6.physical_keycode = KEY_F6
+	var ev_play_f7 := InputEventKey.new()
+	ev_play_f7.physical_keycode = KEY_F7
+	var ev_cam_v := InputEventKey.new()
+	ev_cam_v.physical_keycode = KEY_V
+	var extra_remap_ok: bool = (
+		InputManager.remap_action("training_dummy_record", ev_rec_f6, InputManager.BINDING_SCOPE_PC, 0)
+		and InputManager.remap_action("training_dummy_playback", ev_play_f7, InputManager.BINDING_SCOPE_PC, 0)
+		and InputManager.remap_action("cam_orbit_hold", ev_cam_v, InputManager.BINDING_SCOPE_PC, 0)
+	)
+	InputManager.set_device(InputManager.DEVICE_KBM)
+	var extra_persist_ok: bool = (
+		InputPromptManager.glyph("TRAINING_REC").contains("F6")
+		and InputPromptManager.glyph("TRAINING_PLAY").contains("F7")
+		and InputPromptManager.glyph("CAM_HOLD").contains("V")
+		and (GameState.custom_bindings.get("pc", {}) as Dictionary).has("training_dummy_record")
+		and (GameState.custom_bindings.get("pc", {}) as Dictionary).has("training_dummy_playback")
+		and (GameState.custom_bindings.get("pc", {}) as Dictionary).has("cam_orbit_hold")
+	)
+	InputManager.reset_bindings_to_default()
+	var extra_reset_ok: bool = (
+		InputPromptManager.glyph("TRAINING_REC").contains("F2")
+		and InputPromptManager.glyph("TRAINING_PLAY").contains("F3")
+	)
+	_check(
+		extra_registered_ok and extra_remap_ok and extra_persist_ok and extra_reset_ok,
+		"REMAPPABLE_ACTIONS: training_dummy_record, training_dummy_playback e cam_orbit_hold remap/persist/reset OK"
+	)
+
+	# 8) Dynamic UI prompts (WeaponActor, SlugBunkerHub, MatchPauseOverlay) + UI_CONFIRM/UI_CANCEL/UI_NAV tokens
+	InputManager.set_device(InputManager.DEVICE_KBM)
+	var wa_prompt := WeaponActor.new()
+	add_child(wa_prompt)
+	wa_prompt._ensure_pickup_prompt()
+	var pause_ov := MatchPauseOverlay.new()
+	add_child(pause_ov)
+	var hub_prompt_scene: PackedScene = load(SCENE_HUB) as PackedScene
+	var hub_prompt_node: SlugBunkerHub = null
+	if hub_prompt_scene != null:
+		hub_prompt_node = hub_prompt_scene.instantiate() as SlugBunkerHub
+		if hub_prompt_node != null:
+			add_child(hub_prompt_node)
+	await get_tree().process_frame
+
+	var dyn_kbm_ok: bool = (
+		wa_prompt._pickup_prompt != null
+		and wa_prompt._pickup_prompt.text == "[E] RACCOGLI"
+		and pause_ov._footer_hint_lbl.text.contains("[Esc]")
+		and pause_ov._countdown_sub_lbl.text.contains("[Esc]")
+		and (
+			hub_prompt_node == null
+			or (
+				hub_prompt_node._quick_menu_prompt_lbl != null
+				and hub_prompt_node._quick_menu_prompt_lbl.text.contains("[Esc]")
+				and hub_prompt_node._sealed_popup_close_btn != null
+				and hub_prompt_node._sealed_popup_close_btn.text.contains("[E]")
+			)
+		)
+	)
+	InputManager.set_device(InputManager.DEVICE_PS)
+	var dyn_ps_ok: bool = (
+		wa_prompt._pickup_prompt.text == "[○] RACCOGLI"
+		and pause_ov._footer_hint_lbl.text.contains("[×]")
+		and pause_ov._footer_hint_lbl.text.contains("[Options]")
+		and pause_ov._countdown_sub_lbl.text.contains("[Options]")
+		and (
+			hub_prompt_node == null
+			or (
+				hub_prompt_node._quick_menu_prompt_lbl.text.contains("[×]")
+				and hub_prompt_node._quick_menu_prompt_lbl.text.contains("[○]")
+				and hub_prompt_node._sealed_popup_close_btn.text.contains("[○]")
+			)
+		)
+	)
+	InputManager.set_device(InputManager.DEVICE_XBOX)
+	var dyn_xbox_ok: bool = (
+		wa_prompt._pickup_prompt.text == "[B] RACCOGLI"
+		and pause_ov._footer_hint_lbl.text.contains("[A]")
+		and pause_ov._footer_hint_lbl.text.contains("[Menu]")
+	)
+	InputManager.set_device(InputManager.DEVICE_SWITCH)
+	var dyn_switch_ok: bool = (
+		wa_prompt._pickup_prompt.text == "[A] RACCOGLI"
+		and pause_ov._footer_hint_lbl.text.contains("[+]")
+	)
+	InputManager.set_device(InputManager.DEVICE_STEAM_DECK)
+	var dyn_deck_ok: bool = (
+		wa_prompt._pickup_prompt.text == "[B] RACCOGLI"
+		and pause_ov._footer_hint_lbl.text.contains("[A]")
+	)
+	InputManager.set_device(InputManager.DEVICE_KBM)
+	var ev_int_f := InputEventKey.new()
+	ev_int_f.physical_keycode = KEY_F
+	var ev_pause_p := InputEventKey.new()
+	ev_pause_p.physical_keycode = KEY_P
+	InputManager.remap_action("interact", ev_int_f, InputManager.BINDING_SCOPE_PC, 0)
+	InputManager.remap_action("pause", ev_pause_p, InputManager.BINDING_SCOPE_PC, 0)
+	var dyn_remap_ok: bool = (
+		wa_prompt._pickup_prompt.text == "[F] RACCOGLI"
+		and pause_ov._footer_hint_lbl.text.contains("[P]")
+		and pause_ov._countdown_sub_lbl.text.contains("[P]")
+		and (hub_prompt_node == null or hub_prompt_node._sealed_popup_close_btn.text.contains("[F]"))
+	)
+	if hub_prompt_node != null:
+		remove_child(hub_prompt_node)
+		hub_prompt_node.free()
+	remove_child(pause_ov)
+	var pause_disc_ok: bool = not InputPromptManager.input_device_changed.is_connected(pause_ov._on_input_device_changed)
+	pause_ov.free()
+	remove_child(wa_prompt)
+	var wa_disc_ok: bool = not InputPromptManager.input_device_changed.is_connected(wa_prompt._on_input_device_changed)
+	wa_prompt.free()
+	_check(
+		dyn_kbm_ok and dyn_ps_ok and dyn_xbox_ok and dyn_switch_ok and dyn_deck_ok and dyn_remap_ok and pause_disc_ok and wa_disc_ok,
+		"Dynamic Input Prompts: WeaponActor, SlugBunkerHub e MatchPauseOverlay live-switch KBM/PS/Xbox/Switch/Deck, remap e disconnect OK"
+	)
 
 	# Restore previous input state cleanly
 	InputManager.reset_bindings_to_default()

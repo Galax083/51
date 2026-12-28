@@ -54,6 +54,7 @@ const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "cam_up", "category": "camera", "label": "INPUT_ACTION_CAM_UP", "aliases": [], "tokens": ["CAM_UP"]},
 	{"action": "cam_down", "category": "camera", "label": "INPUT_ACTION_CAM_DOWN", "aliases": [], "tokens": ["CAM_DOWN"]},
 	{"action": "toggle_auto_cam", "category": "camera", "label": "INPUT_ACTION_TOGGLE_AUTO_CAM", "aliases": [], "tokens": ["AUTO_CAM"]},
+	{"action": "cam_orbit_hold", "category": "camera", "label": "INPUT_ACTION_CAM_ORBIT_HOLD", "aliases": [], "tokens": ["CAM_HOLD"]},
 	# Hub & World
 	{"action": "interact", "category": "hub_world", "label": "INPUT_ACTION_INTERACT", "aliases": [], "tokens": ["INTERACT"]},
 	{"action": "hub_interact", "category": "hub_world", "label": "INPUT_ACTION_HUB_INTERACT", "aliases": [], "tokens": ["HUB_INTERACT"]},
@@ -69,6 +70,8 @@ const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "pause", "category": "menus_training", "label": "INPUT_ACTION_PAUSE", "aliases": [], "tokens": ["PAUSE"]},
 	{"action": "training_reset", "category": "menus_training", "label": "INPUT_ACTION_TRAINING_RESET", "aliases": ["training_quick_reset"], "tokens": ["TRAINING_RESET"]},
 	{"action": "training_panel", "category": "menus_training", "label": "INPUT_ACTION_TRAINING_PANEL", "aliases": ["training_panel_toggle", "training_toggle_panel"], "tokens": ["TRAINING_PANEL"]},
+	{"action": "training_dummy_record", "category": "menus_training", "label": "INPUT_ACTION_TRAINING_DUMMY_RECORD", "aliases": [], "tokens": ["TRAINING_REC"]},
+	{"action": "training_dummy_playback", "category": "menus_training", "label": "INPUT_ACTION_TRAINING_DUMMY_PLAYBACK", "aliases": [], "tokens": ["TRAINING_PLAY"]},
 ]
 
 const GLYPH_SET_PATHS: Dictionary = {
@@ -105,6 +108,9 @@ const TOKEN_ACTION_MAP: Dictionary = {
 	"HUB_QUICK_MENU": "hub_quick_menu",
 	"TRAINING_RESET": "training_reset",
 	"TRAINING_PANEL": "training_panel",
+	"TRAINING_REC": "training_dummy_record",
+	"TRAINING_PLAY": "training_dummy_playback",
+	"CAM_HOLD": "cam_orbit_hold",
 	"CAM_LEFT": "cam_left",
 	"CAM_RIGHT": "cam_right",
 	"CAM_UP": "cam_up",
@@ -226,6 +232,9 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"HOLD": "INPUT_KEY_HOLD",
 	"TRAINING_REC": "[F2]",
 	"TRAINING_PLAY": "[F3]",
+	"UI_CONFIRM": "INPUT_KEY_ENTER",
+	"UI_CANCEL": "[Esc]",
+	"UI_NAV": "INPUT_KEY_UI_NAV_KBM",
 	"DEVICE_LABEL": "INPUT_DEVICE_KBM",
 }
 
@@ -268,6 +277,9 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"HOLD": "INPUT_KEY_HOLD",
 	"TRAINING_REC": "[F2]",
 	"TRAINING_PLAY": "[F3]",
+	"UI_CONFIRM": "INPUT_KEY_ENTER",
+	"UI_CANCEL": "[Esc]",
+	"UI_NAV": "INPUT_KEY_UI_NAV_KBM",
 	"DEVICE_LABEL": "INPUT_DEVICE_KBM_ONLY",
 }
 
@@ -301,6 +313,9 @@ const GLYPHS_SHARED_KB_P1: Dictionary = {
 	"FWD": "[W]",
 	"BACK": "[S]",
 	"HOLD": "INPUT_KEY_HOLD",
+	"UI_CONFIRM": "INPUT_KEY_ENTER",
+	"UI_CANCEL": "[Esc]",
+	"UI_NAV": "INPUT_KEY_UI_NAV_KBM",
 	"DEVICE_LABEL": "INPUT_DEVICE_SHARED_KB_P1",
 }
 
@@ -334,6 +349,9 @@ const GLYPHS_SHARED_KB_P2: Dictionary = {
 	"FWD": "[↑]",
 	"BACK": "[↓]",
 	"HOLD": "INPUT_KEY_HOLD",
+	"UI_CONFIRM": "INPUT_KEY_ENTER",
+	"UI_CANCEL": "[Esc]",
+	"UI_NAV": "INPUT_KEY_UI_NAV_KBM",
 	"DEVICE_LABEL": "INPUT_DEVICE_SHARED_KB_P2",
 }
 
@@ -372,6 +390,9 @@ const GLYPHS: Dictionary = {
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
+		"UI_CONFIRM": "[×]",
+		"UI_CANCEL": "[○]",
+		"UI_NAV": "[D-Pad / Stick]",
 		"DEVICE_LABEL": "PLAYSTATION",
 	},
 	"xbox":
@@ -408,6 +429,9 @@ const GLYPHS: Dictionary = {
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_REC": "[RS]",
 		"TRAINING_PLAY": "[LS+RS]",
+		"UI_CONFIRM": "[A]",
+		"UI_CANCEL": "[B]",
+		"UI_NAV": "[D-Pad / Stick]",
 		"DEVICE_LABEL": "XBOX",
 	},
 	"switch":
@@ -444,6 +468,9 @@ const GLYPHS: Dictionary = {
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_REC": "[R-Stick]",
 		"TRAINING_PLAY": "[L+R Stick]",
+		"UI_CONFIRM": "[B]",
+		"UI_CANCEL": "[A]",
+		"UI_NAV": "[D-Pad / Stick]",
 		"DEVICE_LABEL": "NINTENDO SWITCH",
 	},
 	"steam_deck":
@@ -480,6 +507,9 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PANEL": "[D-Pad →]",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
+		"UI_CONFIRM": "[A]",
+		"UI_CANCEL": "[B]",
+		"UI_NAV": "[D-Pad / Stick]",
 		"DEVICE_LABEL": "STEAM DECK",
 	},
 	"gamepad":
@@ -516,6 +546,9 @@ const GLYPHS: Dictionary = {
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
+		"UI_CONFIRM": "[Btn S]",
+		"UI_CANCEL": "[Btn E]",
+		"UI_NAV": "[D-Pad / Stick]",
 		"DEVICE_LABEL": "GAMEPAD",
 	},
 }
@@ -541,6 +574,7 @@ var _glyph_sets: Dictionary = {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_gamepad_ui_cancel()
+	_ensure_grab_move_gamepad_default()
 	_ensure_camera_actions()
 	_ensure_training_actions()
 	_snapshot_default_input_map_events()
@@ -1008,6 +1042,15 @@ func _ensure_gamepad_ui_cancel() -> void:
 	InputMap.action_add_event("ui_cancel", _make_joy_button_event(JOY_BUTTON_B))
 
 
+func _ensure_grab_move_gamepad_default() -> void:
+	if not InputMap.has_action("grab_move"):
+		return
+	for ev in InputMap.action_get_events("grab_move"):
+		if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+			return
+	InputMap.action_add_event("grab_move", _make_joy_button_event(JOY_BUTTON_RIGHT_STICK))
+
+
 func _snapshot_default_input_map_events() -> void:
 	_default_pc_events.clear()
 	_default_gamepad_events.clear()
@@ -1032,11 +1075,14 @@ func _restore_default_gamepad_events() -> void:
 		var targets := _get_action_targets(entry)
 		for act_name: String in targets:
 			var defaults: Variant = _default_gamepad_events.get(act_name, null)
+			var typed_events: Array[InputEvent] = []
 			if defaults is Array:
-				var typed_events: Array[InputEvent] = []
 				for ev_v: Variant in defaults as Array:
 					if ev_v is InputEvent:
 						typed_events.append(ev_v as InputEvent)
+			if act_name == "grab_move" and typed_events.is_empty():
+				typed_events.append(_make_joy_button_event(JOY_BUTTON_RIGHT_STICK))
+			if defaults is Array or not typed_events.is_empty():
 				_replace_gamepad_events(act_name, typed_events)
 
 
@@ -1234,6 +1280,14 @@ func _refresh_kbm_channels() -> void:
 			var ch := ch_var as PlayerInputChannel
 			if ch.profile == PlayerInputChannel.PROFILE_KBM_ONLY:
 				ch.refresh_kbm_cache()
+
+
+func _refresh_joypad_channels() -> void:
+	for ch_var: Variant in _player_channels.values():
+		if ch_var is PlayerInputChannel:
+			var ch := ch_var as PlayerInputChannel
+			if ch.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT:
+				ch.refresh_joypad_cache()
 
 
 func _find_remap_entry(action_name: String) -> Dictionary:
@@ -1694,6 +1748,8 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "", sl
 
 	if target_scope == BINDING_SCOPE_PC:
 		_refresh_kbm_channels()
+	else:
+		_refresh_joypad_channels()
 	if has_node("/root/GameState"):
 		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
 
@@ -1751,6 +1807,8 @@ func unbind_action(action_name: String, scope: String = BINDING_SCOPE_PC, slot_i
 
 	if target_scope == BINDING_SCOPE_PC:
 		_refresh_kbm_channels()
+	else:
+		_refresh_joypad_channels()
 	if has_node("/root/GameState"):
 		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
 
@@ -1793,6 +1851,7 @@ func apply_custom_bindings(bindings: Dictionary) -> void:
 			continue
 		_apply_slots_to_entry(entry, BINDING_SCOPE_GAMEPAD, slots)
 	_refresh_kbm_channels()
+	_refresh_joypad_channels()
 
 
 func reset_pc_bindings_to_default() -> void:
@@ -1807,6 +1866,7 @@ func reset_pc_bindings_to_default() -> void:
 func reset_gamepad_bindings_to_default() -> void:
 	_clear_scope_bindings(BINDING_SCOPE_GAMEPAD)
 	_restore_default_gamepad_events()
+	_refresh_joypad_channels()
 	if has_node("/root/GameState"):
 		get_node("/root/GameState").set_setting("custom_bindings", custom_bindings)
 	preset_changed.emit(current_preset)
@@ -1818,6 +1878,7 @@ func reset_bindings_to_default() -> void:
 	stick_deadzone = STICK_DEADZONE
 	apply_pc_preset(current_preset)
 	_restore_default_gamepad_events()
+	_refresh_joypad_channels()
 	_apply_deadzone_to_input_map()
 	if has_node("/root/GameState"):
 		var gs := get_node("/root/GameState")
@@ -1991,7 +2052,10 @@ func _resolve_live_glyph_table(device_type: String, base_tbl: Dictionary) -> Dic
 		var act := str(TOKEN_ACTION_MAP[tok_v])
 		if InputMap.has_action(act):
 			var resolved := _resolve_action_glyph(act, device_type)
-			merged[tok] = resolved if not resolved.is_empty() else "[-]"
+			if not resolved.is_empty():
+				merged[tok] = resolved
+			elif tok != "CAM_HOLD" or device_type == DEVICE_KBM:
+				merged[tok] = "[-]"
 
 	var light_parts := _resolve_action_raw_parts("attack_light", device_type)
 	var heavy_parts := _resolve_action_raw_parts("attack_heavy", device_type)
@@ -2336,6 +2400,8 @@ func apply_pc_preset(preset_id: String) -> void:
 	_replace_pc_events("training_panel_toggle", [_make_key_event(KEY_F1)])
 	_ensure_joy_button_event("training_panel_toggle", JOY_BUTTON_DPAD_RIGHT)
 	_replace_pc_events("training_toggle_panel", [_make_key_event(KEY_F1)])
+	_replace_pc_events("training_dummy_record", [_make_key_event(KEY_F2)])
+	_replace_pc_events("training_dummy_playback", [_make_key_event(KEY_F3)])
 	_replace_pc_events("cam_orbit_hold", [_make_key_event(KEY_ALT), _make_mouse_event(MOUSE_BUTTON_MIDDLE)])
 	_refresh_kbm_channels()
 
@@ -2483,14 +2549,6 @@ func get_glyph_table_for_channel(ch: PlayerInputChannel) -> Dictionary:
 				else GLYPHS.get(dev_type, GLYPHS["gamepad"])
 			)
 			var pad_tbl: Dictionary = _resolve_live_glyph_table(dev_type, base_pad_tbl)
-			var chord_inner := _strip_brackets(str(pad_tbl.get("GRAB", "[X+Y]")))
-			match dev_type:
-				DEVICE_PS, DEVICE_STEAM_DECK:
-					pad_tbl["GRAB"] = "[%s / R3]" % chord_inner
-				DEVICE_SWITCH:
-					pad_tbl["GRAB"] = "[%s / R-Stick]" % chord_inner
-				_:
-					pad_tbl["GRAB"] = "[%s / RS]" % chord_inner
 			var slot_num: int = maxi(1, ch.joypad_slot_index + 1)
 			var base_lbl: String = _translate_glyph_value(str(pad_tbl.get("DEVICE_LABEL", "GAMEPAD")))
 			pad_tbl["DEVICE_LABEL"] = (

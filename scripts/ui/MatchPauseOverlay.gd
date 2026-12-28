@@ -78,6 +78,7 @@ var _exit_confirm_btn: Button
 var _countdown_center: CenterContainer
 var _countdown_num_lbl: Label
 var _countdown_bar: UiThemeFactory.SegmentedBar
+var _countdown_sub_lbl: Label
 var _counting_down: bool = false
 var _countdown_remaining: float = 0.0
 var _countdown_last_digit: int = -1
@@ -106,7 +107,21 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_ui()
+	_refresh_input_prompts()
+	if (
+		has_node("/root/InputPromptManager")
+		and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
+		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	visible = false
+
+
+func _exit_tree() -> void:
+	if (
+		has_node("/root/InputPromptManager")
+		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 
 
 func is_overlay_open() -> bool:
@@ -491,7 +506,7 @@ func _build_ui() -> void:
 
 	_footer_hint_lbl = Label.new()
 	_footer_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_footer_hint_lbl.text = "Su/Giu Naviga · Invio Conferma · Esc Riprendi"
+	_footer_hint_lbl.text = ""
 	_footer_hint_lbl.add_theme_font_size_override("font_size", 11)
 	_footer_hint_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
 	footer_hbox.add_child(_footer_hint_lbl)
@@ -557,12 +572,12 @@ func _build_ui() -> void:
 	_countdown_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cd_vbox.add_child(_countdown_bar)
 
-	var cd_sub := Label.new()
-	cd_sub.text = "PREPARA I COMANDI · ESC PER ANNULLARE"
-	cd_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cd_sub.add_theme_font_size_override("font_size", 10)
-	cd_sub.add_theme_color_override("font_color", COL_SUBTEXT)
-	cd_vbox.add_child(cd_sub)
+	_countdown_sub_lbl = Label.new()
+	_countdown_sub_lbl.text = ""
+	_countdown_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_countdown_sub_lbl.add_theme_font_size_override("font_size", 10)
+	_countdown_sub_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	cd_vbox.add_child(_countdown_sub_lbl)
 
 
 func _build_resume_pane() -> Control:
@@ -1086,10 +1101,40 @@ func _refresh_all_views() -> void:
 				% [p1_name, _p1_rounds, p2_name, _p2_rounds, _round_num, _arena_name]
 			)
 
+	_refresh_input_prompts()
 	_refresh_movelist_rows()
 	_sync_settings_toggles()
 	_refresh_settings_controls_text()
 	_refresh_restart_and_exit_copy()
+
+
+func _refresh_input_prompts() -> void:
+	if _footer_hint_lbl != null:
+		if has_node("/root/InputPromptManager"):
+			_footer_hint_lbl.text = InputPromptManager.format_tokens(
+				"{UI_NAV} Naviga · {UI_CONFIRM} Conferma · {PAUSE} Riprendi"
+			)
+		else:
+			_footer_hint_lbl.text = "[Su/Giù] Naviga · [Invio] Conferma · [Esc] Riprendi"
+	if _countdown_sub_lbl != null:
+		if has_node("/root/InputPromptManager"):
+			var pause_g: String = InputPromptManager.format_tokens("{PAUSE}")
+			var cancel_g: String = InputPromptManager.format_tokens("{UI_CANCEL}")
+			if pause_g == cancel_g:
+				_countdown_sub_lbl.text = "PREPARA I COMANDI · %s PER ANNULLARE" % pause_g
+			else:
+				_countdown_sub_lbl.text = "PREPARA I COMANDI · %s / %s PER ANNULLARE" % [pause_g, cancel_g]
+		else:
+			_countdown_sub_lbl.text = "PREPARA I COMANDI · [Esc] PER ANNULLARE"
+	if _footer_right_lbl != null and not _p2_is_local and has_node("/root/InputPromptManager"):
+		_footer_right_lbl.text = "INPUT: %s" % InputPromptManager.get_device_label()
+
+
+func _on_input_device_changed(_device_type: String) -> void:
+	_refresh_input_prompts()
+	if visible:
+		_refresh_movelist_rows()
+		_refresh_settings_controls_text()
 
 
 func _refresh_movelist_rows() -> void:

@@ -13,6 +13,7 @@ const PROFILE_JOYPAD_SLOT := "joypad_slot"
 
 const TRIGGER_PRESS_THRESHOLD := 0.50
 const TRIGGER_RELEASE_THRESHOLD := 0.35
+const _JOY_AXIS_SLOT_COUNT := 20
 
 # Layout fisico disgiunto Shared Keyboard — Giocatore 1 (lato sinistro tastiera)
 const SHARED_P1_MOVE_LEFT: Key = KEY_A
@@ -68,14 +69,52 @@ var _kbm_move_down_keys: Array[Key] = [KEY_S, KEY_DOWN]
 var _kbm_block_keys: Array[Key] = [KEY_Q]
 var _kbm_block_mouse: Array[MouseButton] = []
 
-# Stato edge-triggered per azioni pollate in _process_player_input e trigger analogici
+# Cache binding Joypad (InputEventJoypadButton / InputEventJoypadMotion) per joypad_slot senza allocazioni
+var _joy_block_buttons: Array[JoyButton] = [JOY_BUTTON_LEFT_SHOULDER]
+var _joy_block_axes: Array[JoyAxis] = []
+var _joy_block_axis_signs: Array[float] = []
+var _joy_jump_buttons: Array[JoyButton] = [JOY_BUTTON_A]
+var _joy_jump_axes: Array[JoyAxis] = []
+var _joy_jump_axis_signs: Array[float] = []
+var _joy_dash_buttons: Array[JoyButton] = [JOY_BUTTON_LEFT_STICK]
+var _joy_dash_axes: Array[JoyAxis] = []
+var _joy_dash_axis_signs: Array[float] = []
+var _joy_transform_buttons: Array[JoyButton] = []
+var _joy_transform_axes: Array[JoyAxis] = [JOY_AXIS_TRIGGER_LEFT]
+var _joy_transform_axis_signs: Array[float] = [1.0]
+var _joy_grab_buttons: Array[JoyButton] = [JOY_BUTTON_RIGHT_STICK]
+var _joy_grab_axes: Array[JoyAxis] = []
+var _joy_grab_axis_signs: Array[float] = []
+var _joy_sub_buttons: Array[JoyButton] = [JOY_BUTTON_B]
+var _joy_sub_axes: Array[JoyAxis] = []
+var _joy_sub_axis_signs: Array[float] = []
+var _joy_light_buttons: Array[JoyButton] = [JOY_BUTTON_X]
+var _joy_light_axes: Array[JoyAxis] = []
+var _joy_light_axis_signs: Array[float] = []
+var _joy_heavy_buttons: Array[JoyButton] = [JOY_BUTTON_Y]
+var _joy_heavy_axes: Array[JoyAxis] = []
+var _joy_heavy_axis_signs: Array[float] = []
+var _joy_special_buttons: Array[JoyButton] = [JOY_BUTTON_RIGHT_SHOULDER]
+var _joy_special_axes: Array[JoyAxis] = [JOY_AXIS_TRIGGER_RIGHT]
+var _joy_special_axis_signs: Array[float] = [1.0]
+
+# Stato edge-triggered per azioni pollate in _process_player_input e isteresi assi analogici
 var _queued_jump: bool = false
 var _queued_dash: bool = false
 var _queued_transform: bool = false
 var _queued_grab: bool = false
-var _trigger_left_down: bool = false
-var _trigger_right_down: bool = false
-var _trigger_right_just_pressed: bool = false
+var _axis_down: Array[bool] = []
+var _axis_just_pressed: Array[bool] = []
+var _axis_just_released: Array[bool] = []
+
+
+func _init() -> void:
+	_axis_down.resize(_JOY_AXIS_SLOT_COUNT)
+	_axis_just_pressed.resize(_JOY_AXIS_SLOT_COUNT)
+	_axis_just_released.resize(_JOY_AXIS_SLOT_COUNT)
+	_axis_down.fill(false)
+	_axis_just_pressed.fill(false)
+	_axis_just_released.fill(false)
 
 
 func configure(
@@ -89,6 +128,8 @@ func configure(
 	reset_latched_inputs()
 	if profile == PROFILE_KBM_ONLY:
 		refresh_kbm_cache()
+	elif profile == PROFILE_JOYPAD_SLOT:
+		refresh_joypad_cache()
 
 
 func configure_from_scheme(slot: int, scheme: String, device_id: int = -1, deadzone: float = 0.25) -> void:
@@ -114,9 +155,10 @@ func reset_latched_inputs() -> void:
 	_queued_dash = false
 	_queued_transform = false
 	_queued_grab = false
-	_trigger_left_down = false
-	_trigger_right_down = false
-	_trigger_right_just_pressed = false
+	for i in range(_JOY_AXIS_SLOT_COUNT):
+		_axis_down[i] = false
+		_axis_just_pressed[i] = false
+		_axis_just_released[i] = false
 
 
 func refresh_kbm_cache() -> void:
@@ -154,6 +196,178 @@ func _extract_action_keys(action_name: String, fallback: Array[Key]) -> Array[Ke
 		for k: Key in fallback:
 			out.append(k)
 	return out
+
+
+func refresh_joypad_cache() -> void:
+	_extract_joy_action_bindings(
+		["block"], [JOY_BUTTON_LEFT_SHOULDER], [], _joy_block_buttons, _joy_block_axes, _joy_block_axis_signs
+	)
+	_extract_joy_action_bindings(
+		["jump"], [JOY_BUTTON_A], [], _joy_jump_buttons, _joy_jump_axes, _joy_jump_axis_signs
+	)
+	_extract_joy_action_bindings(
+		["dash_step"], [JOY_BUTTON_LEFT_STICK], [], _joy_dash_buttons, _joy_dash_axes, _joy_dash_axis_signs
+	)
+	_extract_joy_action_bindings(
+		["transform_form"],
+		[],
+		[JOY_AXIS_TRIGGER_LEFT],
+		_joy_transform_buttons,
+		_joy_transform_axes,
+		_joy_transform_axis_signs
+	)
+	_extract_joy_action_bindings(
+		["grab_move"], [JOY_BUTTON_RIGHT_STICK], [], _joy_grab_buttons, _joy_grab_axes, _joy_grab_axis_signs
+	)
+	_extract_joy_action_bindings(
+		["substitution", "atk_3"], [JOY_BUTTON_B], [], _joy_sub_buttons, _joy_sub_axes, _joy_sub_axis_signs
+	)
+	_extract_joy_action_bindings(
+		["attack_light", "atk_1", "ability"],
+		[JOY_BUTTON_X],
+		[],
+		_joy_light_buttons,
+		_joy_light_axes,
+		_joy_light_axis_signs
+	)
+	_extract_joy_action_bindings(
+		["attack_heavy", "atk_2"], [JOY_BUTTON_Y], [], _joy_heavy_buttons, _joy_heavy_axes, _joy_heavy_axis_signs
+	)
+	_extract_joy_action_bindings(
+		["special_move", "atk_4", "jankie_link"],
+		[JOY_BUTTON_RIGHT_SHOULDER],
+		[JOY_AXIS_TRIGGER_RIGHT],
+		_joy_special_buttons,
+		_joy_special_axes,
+		_joy_special_axis_signs
+	)
+
+
+func _extract_joy_action_bindings(
+	action_names: Array[String],
+	fallback_buttons: Array[JoyButton],
+	fallback_axes: Array[JoyAxis],
+	out_buttons: Array[JoyButton],
+	out_axes: Array[JoyAxis],
+	out_signs: Array[float]
+) -> void:
+	out_buttons.clear()
+	out_axes.clear()
+	out_signs.clear()
+	var any_action_exists := false
+	for act_name: String in action_names:
+		if not InputMap.has_action(act_name):
+			continue
+		any_action_exists = true
+		for ev: InputEvent in InputMap.action_get_events(act_name):
+			if ev is InputEventJoypadButton:
+				var jb := ev as InputEventJoypadButton
+				if jb.button_index >= 0 and not out_buttons.has(jb.button_index):
+					out_buttons.append(jb.button_index)
+			elif ev is InputEventJoypadMotion:
+				var jm := ev as InputEventJoypadMotion
+				if jm.axis >= 0:
+					var sign_val: float = -1.0 if jm.axis_value < 0.0 else 1.0
+					if not _has_joy_axis_binding(out_axes, out_signs, jm.axis, sign_val):
+						out_axes.append(jm.axis)
+						out_signs.append(sign_val)
+	if not any_action_exists:
+		for btn: JoyButton in fallback_buttons:
+			out_buttons.append(btn)
+		for ax: JoyAxis in fallback_axes:
+			out_axes.append(ax)
+			out_signs.append(1.0)
+
+
+func _has_joy_axis_binding(axes: Array[JoyAxis], signs: Array[float], axis: JoyAxis, sign_val: float) -> bool:
+	for i in range(axes.size()):
+		if axes[i] == axis and signs[i] == sign_val:
+			return true
+	return false
+
+
+func _joy_axis_slot(axis: JoyAxis, sign_val: float) -> int:
+	var idx: int = int(axis) * 2 + (1 if sign_val < 0.0 else 0)
+	if idx < 0 or idx >= _JOY_AXIS_SLOT_COUNT:
+		return -1
+	return idx
+
+
+func _has_joy_button(buttons: Array[JoyButton], btn: JoyButton) -> bool:
+	for i in range(buttons.size()):
+		if buttons[i] == btn:
+			return true
+	return false
+
+
+func _is_any_joy_button_pressed(buttons: Array[JoyButton]) -> bool:
+	for i in range(buttons.size()):
+		if Input.is_joy_button_pressed(joy_device_id, buttons[i]):
+			return true
+	return false
+
+
+func _is_any_joy_axis_held(axes: Array[JoyAxis], signs: Array[float]) -> bool:
+	for i in range(axes.size()):
+		var axis: JoyAxis = axes[i]
+		var sign_val: float = signs[i]
+		var slot: int = _joy_axis_slot(axis, sign_val)
+		if slot >= 0 and _axis_down[slot]:
+			return true
+		var val: float = Input.get_joy_axis(joy_device_id, axis) * sign_val
+		if val >= TRIGGER_PRESS_THRESHOLD:
+			return true
+	return false
+
+
+func _matches_joy_event_pressed(
+	event: InputEvent, buttons: Array[JoyButton], axes: Array[JoyAxis], signs: Array[float]
+) -> bool:
+	if joy_device_id < 0:
+		return false
+	if event is InputEventJoypadButton:
+		var jb := event as InputEventJoypadButton
+		return jb.device == joy_device_id and jb.pressed and _has_joy_button(buttons, jb.button_index)
+	if event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if jm.device != joy_device_id:
+			return false
+		for i in range(axes.size()):
+			if axes[i] == jm.axis:
+				var sign_val: float = signs[i]
+				var slot: int = _joy_axis_slot(jm.axis, sign_val)
+				var signed_val: float = jm.axis_value * sign_val
+				if slot >= 0:
+					if _axis_just_pressed[slot] or (not _axis_down[slot] and signed_val >= TRIGGER_PRESS_THRESHOLD):
+						return true
+				elif signed_val >= TRIGGER_PRESS_THRESHOLD:
+					return true
+	return false
+
+
+func _matches_joy_event_released(
+	event: InputEvent, buttons: Array[JoyButton], axes: Array[JoyAxis], signs: Array[float]
+) -> bool:
+	if joy_device_id < 0:
+		return false
+	if event is InputEventJoypadButton:
+		var jb := event as InputEventJoypadButton
+		return jb.device == joy_device_id and (not jb.pressed) and _has_joy_button(buttons, jb.button_index)
+	if event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if jm.device != joy_device_id:
+			return false
+		for i in range(axes.size()):
+			if axes[i] == jm.axis:
+				var sign_val: float = signs[i]
+				var slot: int = _joy_axis_slot(jm.axis, sign_val)
+				var signed_val: float = jm.axis_value * sign_val
+				if slot >= 0:
+					if _axis_just_released[slot] or (_axis_down[slot] and signed_val < TRIGGER_RELEASE_THRESHOLD):
+						return true
+				elif signed_val < TRIGGER_RELEASE_THRESHOLD:
+					return true
+	return false
 
 
 func _is_any_physical_key_pressed(keys: Array[Key]) -> bool:
@@ -233,13 +447,18 @@ func is_block_pressed() -> bool:
 		PROFILE_JOYPAD_SLOT:
 			if joy_device_id < 0:
 				return false
-			return Input.is_joy_button_pressed(joy_device_id, JOY_BUTTON_LEFT_SHOULDER)
+			return (
+				_is_any_joy_button_pressed(_joy_block_buttons)
+				or _is_any_joy_axis_held(_joy_block_axes, _joy_block_axis_signs)
+			)
 		_:
 			return Input.is_action_pressed("block")
 
 
 func record_event(event: InputEvent) -> void:
-	_trigger_right_just_pressed = false
+	for i in range(_JOY_AXIS_SLOT_COUNT):
+		_axis_just_pressed[i] = false
+		_axis_just_released[i] = false
 	if event == null:
 		return
 	match profile:
@@ -293,29 +512,38 @@ func record_event(event: InputEvent) -> void:
 				var jb := event as InputEventJoypadButton
 				if jb.device != joy_device_id or not jb.pressed:
 					return
-				match jb.button_index:
-					JOY_BUTTON_A:
-						_queued_jump = true
-					JOY_BUTTON_LEFT_STICK:
-						_queued_dash = true
-					JOY_BUTTON_RIGHT_STICK:
-						_queued_grab = true
+				if _has_joy_button(_joy_jump_buttons, jb.button_index):
+					_queued_jump = true
+				if _has_joy_button(_joy_dash_buttons, jb.button_index):
+					_queued_dash = true
+				if _has_joy_button(_joy_transform_buttons, jb.button_index):
+					_queued_transform = true
+				if _has_joy_button(_joy_grab_buttons, jb.button_index):
+					_queued_grab = true
 			elif event is InputEventJoypadMotion:
 				var jm := event as InputEventJoypadMotion
 				if jm.device != joy_device_id:
 					return
-				if jm.axis == JOY_AXIS_TRIGGER_LEFT:
-					if jm.axis_value >= TRIGGER_PRESS_THRESHOLD and not _trigger_left_down:
-						_trigger_left_down = true
-						_queued_transform = true
-					elif jm.axis_value < TRIGGER_RELEASE_THRESHOLD:
-						_trigger_left_down = false
-				elif jm.axis == JOY_AXIS_TRIGGER_RIGHT:
-					if jm.axis_value >= TRIGGER_PRESS_THRESHOLD and not _trigger_right_down:
-						_trigger_right_down = true
-						_trigger_right_just_pressed = true
-					elif jm.axis_value < TRIGGER_RELEASE_THRESHOLD:
-						_trigger_right_down = false
+				for dir_idx in range(2):
+					var sign_val: float = 1.0 if dir_idx == 0 else -1.0
+					var slot: int = _joy_axis_slot(jm.axis, sign_val)
+					if slot < 0:
+						continue
+					var signed_val: float = jm.axis_value * sign_val
+					if signed_val >= TRIGGER_PRESS_THRESHOLD and not _axis_down[slot]:
+						_axis_down[slot] = true
+						_axis_just_pressed[slot] = true
+						if _has_joy_axis_binding(_joy_jump_axes, _joy_jump_axis_signs, jm.axis, sign_val):
+							_queued_jump = true
+						if _has_joy_axis_binding(_joy_dash_axes, _joy_dash_axis_signs, jm.axis, sign_val):
+							_queued_dash = true
+						if _has_joy_axis_binding(_joy_transform_axes, _joy_transform_axis_signs, jm.axis, sign_val):
+							_queued_transform = true
+						if _has_joy_axis_binding(_joy_grab_axes, _joy_grab_axis_signs, jm.axis, sign_val):
+							_queued_grab = true
+					elif signed_val < TRIGGER_RELEASE_THRESHOLD and _axis_down[slot]:
+						_axis_down[slot] = false
+						_axis_just_released[slot] = true
 
 
 func consume_jump_just_pressed() -> bool:
@@ -375,10 +603,7 @@ func is_event_substitution_pressed(event: InputEvent) -> bool:
 				and (ke.physical_keycode == SHARED_P2_SUB_PRIMARY or ke.physical_keycode == SHARED_P2_SUB_ALT)
 			)
 		PROFILE_JOYPAD_SLOT:
-			if joy_device_id < 0 or not (event is InputEventJoypadButton):
-				return false
-			var jb := event as InputEventJoypadButton
-			return jb.device == joy_device_id and jb.pressed and jb.button_index == JOY_BUTTON_B
+			return _matches_joy_event_pressed(event, _joy_sub_buttons, _joy_sub_axes, _joy_sub_axis_signs)
 	return false
 
 
@@ -407,10 +632,7 @@ func is_event_light_pressed(event: InputEvent) -> bool:
 				and (ke.physical_keycode == SHARED_P2_LIGHT_PRIMARY or ke.physical_keycode == SHARED_P2_LIGHT_ALT)
 			)
 		PROFILE_JOYPAD_SLOT:
-			if joy_device_id < 0 or not (event is InputEventJoypadButton):
-				return false
-			var jb := event as InputEventJoypadButton
-			return jb.device == joy_device_id and jb.pressed and jb.button_index == JOY_BUTTON_X
+			return _matches_joy_event_pressed(event, _joy_light_buttons, _joy_light_axes, _joy_light_axis_signs)
 	return false
 
 
@@ -439,10 +661,7 @@ func is_event_heavy_pressed(event: InputEvent) -> bool:
 				and (ke.physical_keycode == SHARED_P2_HEAVY_PRIMARY or ke.physical_keycode == SHARED_P2_HEAVY_ALT)
 			)
 		PROFILE_JOYPAD_SLOT:
-			if joy_device_id < 0 or not (event is InputEventJoypadButton):
-				return false
-			var jb := event as InputEventJoypadButton
-			return jb.device == joy_device_id and jb.pressed and jb.button_index == JOY_BUTTON_Y
+			return _matches_joy_event_pressed(event, _joy_heavy_buttons, _joy_heavy_axes, _joy_heavy_axis_signs)
 	return false
 
 
@@ -470,10 +689,7 @@ func is_event_heavy_released(event: InputEvent) -> bool:
 				and (ke.physical_keycode == SHARED_P2_HEAVY_PRIMARY or ke.physical_keycode == SHARED_P2_HEAVY_ALT)
 			)
 		PROFILE_JOYPAD_SLOT:
-			if joy_device_id < 0 or not (event is InputEventJoypadButton):
-				return false
-			var jb := event as InputEventJoypadButton
-			return jb.device == joy_device_id and (not jb.pressed) and jb.button_index == JOY_BUTTON_Y
+			return _matches_joy_event_released(event, _joy_heavy_buttons, _joy_heavy_axes, _joy_heavy_axis_signs)
 	return false
 
 
@@ -510,16 +726,7 @@ func is_event_special_pressed(event: InputEvent) -> bool:
 				and (ke.physical_keycode == SHARED_P2_SPECIAL_PRIMARY or ke.physical_keycode == SHARED_P2_SPECIAL_ALT)
 			)
 		PROFILE_JOYPAD_SLOT:
-			if joy_device_id < 0:
-				return false
-			if event is InputEventJoypadButton:
-				var jb := event as InputEventJoypadButton
-				return jb.device == joy_device_id and jb.pressed and jb.button_index == JOY_BUTTON_RIGHT_SHOULDER
-			if event is InputEventJoypadMotion:
-				var jm := event as InputEventJoypadMotion
-				if jm.device == joy_device_id and jm.axis == JOY_AXIS_TRIGGER_RIGHT:
-					return (
-						_trigger_right_just_pressed
-						or (not _trigger_right_down and jm.axis_value >= TRIGGER_PRESS_THRESHOLD)
-					)
+			return _matches_joy_event_pressed(
+				event, _joy_special_buttons, _joy_special_axes, _joy_special_axis_signs
+			)
 	return false

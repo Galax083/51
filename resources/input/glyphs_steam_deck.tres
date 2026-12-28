@@ -40,5 +40,8 @@ glyphs = {
 "TRAINING_PLAY": "[L3+R3]",
 "TRAINING_REC": "[R3]",
 "TRAINING_RESET": "[D-Pad ←]",
-"TRANSFORM": "[L2]"
+"TRANSFORM": "[L2]",
+"UI_CANCEL": "[B]",
+"UI_CONFIRM": "[A]",
+"UI_NAV": "[D-Pad / Stick]"
 }

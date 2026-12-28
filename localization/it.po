@@ -3340,3 +3340,16 @@ msgstr "⚠  Pausa deve mantenere almeno un tasto assegnato."
 
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Rimuovi assegnazione"
+
+msgid "INPUT_ACTION_CAM_ORBIT_HOLD"
+msgstr "Orbita Camera (Tieni)"
+
+msgid "INPUT_ACTION_TRAINING_DUMMY_RECORD"
+msgstr "Registra Dummy Allenamento"
+
+msgid "INPUT_ACTION_TRAINING_DUMMY_PLAYBACK"
+msgstr "Riproduci Dummy Allenamento"
+
+msgid "INPUT_KEY_UI_NAV_KBM"
+msgstr "[Su/Giù]"
+
