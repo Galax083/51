@@ -8,6 +8,7 @@ extends Node3D
 ## errore né warning un fallback procedurale Dark Glass con scanline animate.
 
 signal caption_updated(monitor_title: String, caption_text: String, world_pos: Vector3)
+signal pause_state_changed(is_paused: bool)
 
 const VIEWPORT_SIZE: Vector2i = Vector2i(640, 360)
 const CAPTION_POLL_INTERVAL: float = 0.5
@@ -48,6 +49,7 @@ var _caption_label: Label = null
 var _is_using_fallback: bool = false
 var _anim_time: float = 0.0
 var _monitor_active: bool = true
+var _is_paused: bool = false
 var _caption_poll_acc: float = 0.0
 var _caption_cooldown_acc: float = 0.0
 
@@ -87,13 +89,33 @@ func set_monitor_active(active: bool) -> void:
 	_sync_viewport_update_mode()
 
 
+func is_feed_paused() -> bool:
+	return _is_paused
+
+
+func set_paused(paused: bool) -> void:
+	if _is_paused == paused:
+		return
+	_is_paused = paused
+	if _video_player != null and is_instance_valid(_video_player):
+		_video_player.paused = _is_paused or _is_reduce_motion_enabled()
+	_sync_viewport_update_mode()
+	pause_state_changed.emit(_is_paused)
+
+
+func toggle_paused() -> bool:
+	set_paused(not _is_paused)
+	return _is_paused
+
+
 func _sync_viewport_update_mode() -> void:
 	var live: bool = _monitor_active and is_visible_in_tree()
 	var reduce_motion: bool = _is_reduce_motion_enabled()
-	var need_caption_poll: bool = live and caption_enabled and not caption_text.strip_edges().is_empty()
-	set_process((live and _is_using_fallback and not reduce_motion) or need_caption_poll)
+	var anim_live: bool = live and not _is_paused
+	var need_caption_poll: bool = anim_live and caption_enabled and not caption_text.strip_edges().is_empty()
+	set_process((anim_live and _is_using_fallback and not reduce_motion) or need_caption_poll)
 	if _video_player != null and is_instance_valid(_video_player):
-		if reduce_motion or not live:
+		if _is_paused or reduce_motion or not live:
 			_video_player.paused = true
 		else:
 			_video_player.paused = false
@@ -104,7 +126,7 @@ func _sync_viewport_update_mode() -> void:
 	if _sub_viewport != null and is_instance_valid(_sub_viewport):
 		if not live:
 			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		elif reduce_motion:
+		elif reduce_motion or _is_paused:
 			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		else:
 			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -127,6 +149,8 @@ func _apply_static_fallback_frame() -> void:
 
 
 func _process(delta: float) -> void:
+	if _is_paused:
+		return
 	if caption_enabled and not caption_text.strip_edges().is_empty():
 		_tick_caption_overlay(delta)
 	if not _is_using_fallback or _is_reduce_motion_enabled():
@@ -400,9 +424,9 @@ func _mount_video_player(stream: VideoStream) -> void:
 	_video_player.stream = stream
 	_video_player.loop = true
 	_video_player.autoplay = true
-	_video_player.paused = _is_reduce_motion_enabled()
 	_video_player.expand = true
 	_video_player.volume_db = -80.0
+	_video_player.paused = _is_paused or _is_reduce_motion_enabled()
 	_video_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_sub_viewport.add_child(_video_player)
 

@@ -3272,3 +3272,75 @@ msgstr "Ripristina Controller"
 
 msgid "SETTINGS_RESET_PC"
 msgstr "Ripristina PC"
+
+msgid "INPUT_ACTION_CAM_LEFT"
+msgstr "Orbita Camera Sinistra"
+
+msgid "INPUT_ACTION_CAM_RIGHT"
+msgstr "Orbita Camera Destra"
+
+msgid "INPUT_ACTION_CAM_UP"
+msgstr "Inclinazione Camera Su"
+
+msgid "INPUT_ACTION_CAM_DOWN"
+msgstr "Inclinazione Camera Giù"
+
+msgid "INPUT_ACTION_TOGGLE_AUTO_CAM"
+msgstr "Attiva/Disattiva Auto-Cam"
+
+msgid "INPUT_ACTION_INTERACT"
+msgstr "Interagisci"
+
+msgid "INPUT_ACTION_HUB_INTERACT"
+msgstr "Interagisci Hub"
+
+msgid "INPUT_ACTION_HUB_QUICK_MENU"
+msgstr "Menu Rapido Hub"
+
+msgid "INPUT_ACTION_SWITCH_NEXT"
+msgstr "Cambia Lottatore Successivo"
+
+msgid "INPUT_ACTION_SWITCH_1"
+msgstr "Seleziona Lottatore 1"
+
+msgid "INPUT_ACTION_SWITCH_2"
+msgstr "Seleziona Lottatore 2"
+
+msgid "INPUT_ACTION_SWITCH_3"
+msgstr "Seleziona Lottatore 3"
+
+msgid "INPUT_ACTION_SWITCH_4"
+msgstr "Seleziona Lottatore 4"
+
+msgid "INPUT_ACTION_HELP"
+msgstr "Guida Comandi"
+
+msgid "INPUT_ACTION_TRAINING_RESET"
+msgstr "Reset Allenamento"
+
+msgid "INPUT_ACTION_TRAINING_PANEL"
+msgstr "Pannello Allenamento"
+
+msgid "SETTINGS_REMAP_CAT_COMBAT"
+msgstr "COMBATTIMENTO"
+
+msgid "SETTINGS_REMAP_CAT_MOVEMENT"
+msgstr "MOVIMENTO"
+
+msgid "SETTINGS_REMAP_CAT_CAMERA"
+msgstr "TELECAMERA"
+
+msgid "SETTINGS_REMAP_CAT_HUB_WORLD"
+msgstr "HUB E MONDO"
+
+msgid "SETTINGS_REMAP_CAT_MENUS_TRAINING"
+msgstr "MENU E ALLENAMENTO"
+
+msgid "SETTINGS_REMAP_UNBOUND_FMT"
+msgstr "✓  %s (%s) rimosso."
+
+msgid "SETTINGS_REMAP_PAUSE_PROTECTED"
+msgstr "⚠  Pausa deve mantenere almeno un tasto assegnato."
+
+msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
+msgstr "Rimuovi assegnazione"

@@ -267,6 +267,8 @@ func spawn_flash(
 
 
 func spawn_muzzle_flash(out_list: Array[Dictionary], pos: Vector3, color: Color) -> void:
+	if GameState.reduce_flash_enabled:
+		return
 	spawn_flash(out_list, pos, color, 8.5, 8.0, 0.12)
 	if _muzzle_spheres.is_empty():
 		return

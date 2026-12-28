@@ -194,15 +194,16 @@ static func spawn_slash_arc(
 
 
 static func spawn_muzzle_flash(parent: Node3D, out_list: Array[Dictionary], pos: Vector3, color: Color) -> void:
-	if not GameState.reduce_flash_enabled:
-		var flash := OmniLight3D.new()
-		flash.position = pos
-		flash.light_color = color
-		flash.light_energy = 8.5
-		flash.omni_range = 8.0
-		flash.shadow_enabled = false
-		parent.add_child(flash)
-		out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.12, "base_energy": 8.5})
+	if GameState.reduce_flash_enabled:
+		return
+	var flash := OmniLight3D.new()
+	flash.position = pos
+	flash.light_color = color
+	flash.light_energy = 8.5
+	flash.omni_range = 8.0
+	flash.shadow_enabled = false
+	parent.add_child(flash)
+	out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.12, "base_energy": flash.light_energy})
 
 	var sp := MeshInstance3D.new()
 	sp.mesh = get_muzzle_sphere()
@@ -302,18 +303,20 @@ static func spawn_occult_seal(
 	spawn_line_beam(
 		parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48
 	)
-	if not GameState.reduce_flash_enabled:
-		if vfx_pool != null:
-			vfx_pool.spawn_flash(out_list, center + Vector3(0.0, 1.1, 0.0), color, 7.0, radius * 3.0, 0.24)
-		else:
-			var flash := OmniLight3D.new()
-			flash.position = center + Vector3(0.0, 1.1, 0.0)
-			flash.light_color = color
-			flash.light_energy = 7.0
-			flash.omni_range = radius * 3.0
-			flash.shadow_enabled = false
-			parent.add_child(flash)
-			out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.24, "base_energy": 7.0})
+	if GameState.reduce_flash_enabled:
+		return
+	if vfx_pool != null:
+		vfx_pool.spawn_flash(out_list, center + Vector3(0.0, 1.1, 0.0), color, 7.0, radius * 3.0, 0.24)
+	else:
+		var flash := OmniLight3D.new()
+		flash.position = center + Vector3(0.0, 1.1, 0.0)
+		flash.light_color = color
+		var start_energy := 7.0
+		flash.light_energy = start_energy
+		flash.omni_range = radius * 3.0
+		flash.shadow_enabled = false
+		parent.add_child(flash)
+		out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.24, "base_energy": start_energy})
 
 
 static func spawn_debris_chunks(
@@ -382,6 +385,8 @@ static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool:
 			expired = float(entry["life"]) <= 0.0
 		elif kind == "flash":
 			if GameState.reduce_flash_enabled:
+				if is_instance_valid(n) and n is OmniLight3D:
+					(n as OmniLight3D).light_energy = 0.0
 				expired = true
 			else:
 				entry["t"] = float(entry.get("t", 0.0)) + delta
