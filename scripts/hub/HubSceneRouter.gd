@@ -50,7 +50,28 @@ var _failed_title: String = ""
 
 func _ready() -> void:
 	_build_transition_ui()
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
+			gs.connect("settings_changed", cb)
 	set_process(false)
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
+			gs.disconnect("settings_changed", cb)
+
+func _on_settings_changed() -> void:
+	if _root != null and is_instance_valid(_root):
+		_root.theme = UiThemeFactory.create_terminal_theme()
+	if _card != null and is_instance_valid(_card):
+		_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
+	if _error_card != null and is_instance_valid(_error_card):
+		_error_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_transition_ui() -> void:
 	_layer = CanvasLayer.new()
@@ -63,6 +84,7 @@ func _build_transition_ui() -> void:
 	_root.name = "RouterRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.theme = UiThemeFactory.create_terminal_theme()
 	_layer.add_child(_root)
 
 	_bg_rect = ColorRect.new()
@@ -96,7 +118,8 @@ func _build_transition_ui() -> void:
 	_title_lbl = Label.new()
 	_title_lbl.text = "CONNESSIONE TERMINALE..."
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_lbl.add_theme_font_size_override("font_size", 16)
+	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_subheading(_title_lbl)
 	_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(_title_lbl)
 
@@ -110,7 +133,8 @@ func _build_transition_ui() -> void:
 	_status_lbl = Label.new()
 	_status_lbl.text = "Caricamento risorse... 0%"
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_lbl.add_theme_font_size_override("font_size", 12)
+	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_status_lbl)
 	_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	vb.add_child(_status_lbl)
 
@@ -128,14 +152,15 @@ func _build_transition_ui() -> void:
 	_error_title_lbl = Label.new()
 	_error_title_lbl.text = "ERRORE CARICAMENTO SETTORE"
 	_error_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_error_title_lbl.add_theme_font_size_override("font_size", 17)
+	_error_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(_error_title_lbl, 17)
 	_error_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	evb.add_child(_error_title_lbl)
 
 	_error_msg_lbl = Label.new()
 	_error_msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error_msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_error_msg_lbl.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(_error_msg_lbl)
 	_error_msg_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	evb.add_child(_error_msg_lbl)
 
@@ -186,16 +211,50 @@ func dismiss_load_error() -> void:
 	_hide_error_panel()
 	_run_fade_out()
 
+func _emit_scene_load_failure(scene_path: String, reason: String, show_progress: bool, from_portal_id: String, err_code: int = OK) -> void:
+	var details: Dictionary = {
+		"show_progress": show_progress,
+		"from_portal_id": from_portal_id,
+		"source": "HubSceneRouter",
+	}
+	if err_code != OK:
+		details["error_code"] = err_code
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").call("emit_scene_load_failed", scene_path, reason, details)
+
+func _cancel_transition_ui() -> void:
+	if _fade_tween != null and is_instance_valid(_fade_tween):
+		_fade_tween.kill()
+	_hide_error_panel()
+	if _bg_rect != null:
+		_bg_rect.color.a = 0.0
+	if _scan_rect != null:
+		_scan_rect.color.a = 0.0
+	if _card != null:
+		_card.visible = false
+	if _layer != null:
+		_layer.visible = false
+	_is_transitioning = false
+	_loading_active = false
+	_loading_path = ""
+	set_process(false)
+	_ensure_current_scene_camera()
+
 func go_to_scene_async(scene_path: String, show_progress: bool = true, from_portal_id: String = "", destination_title: String = "") -> Error:
 	if _is_transitioning or _loading_active:
+		_emit_scene_load_failure(scene_path, "busy", show_progress, from_portal_id, ERR_BUSY)
 		return ERR_BUSY
 	if not ResourceLoader.exists(scene_path):
+		printerr("[HubSceneRouter] Scena non trovata: ", scene_path)
+		_emit_scene_load_failure(scene_path, "not_found", show_progress, from_portal_id, ERR_FILE_NOT_FOUND)
 		return ERR_FILE_NOT_FOUND
 	if not from_portal_id.is_empty():
 		last_hub_portal_id = from_portal_id
 
 	var err: Error = ResourceLoader.load_threaded_request(scene_path)
 	if err != OK:
+		printerr("[HubSceneRouter] Errore avvio caricamento asincrono (%d): %s" % [int(err), scene_path])
+		_emit_scene_load_failure(scene_path, "request_failed", show_progress, from_portal_id, err)
 		return err
 
 	_hide_error_panel()
@@ -354,7 +413,12 @@ func _process(_delta: float) -> void:
 			var packed: PackedScene = ResourceLoader.load_threaded_get(done_path) as PackedScene
 			if packed == null or get_tree() == null:
 				printerr("[HubSceneRouter] Risorsa scena non valida: ", done_path)
-				_handle_load_failure(done_path, "Risorsa scena non valida o corrotta.")
+				if has_node("/root/RuntimeRecoveryOverlay") and has_node("/root/EventBus"):
+					_cancel_transition_ui()
+					transition_failed.emit(done_path, "Risorsa scena non valida o corrotta.")
+					_emit_scene_load_failure(done_path, "invalid_scene", _show_progress, last_hub_portal_id)
+				else:
+					_handle_load_failure(done_path, "Risorsa scena non valida o corrotta.")
 				return
 			if has_node("/root/GameState"):
 				get_node("/root/GameState").call("flush_progress_if_dirty")
@@ -364,5 +428,11 @@ func _process(_delta: float) -> void:
 			_run_fade_out()
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			var failed_path: String = _loading_path
+			var failed_show_progress: bool = _show_progress
 			printerr("[HubSceneRouter] Errore caricamento asincrono: ", failed_path)
-			_handle_load_failure(failed_path, "Caricamento asincrono interrotto (stato %d)." % int(status))
+			if has_node("/root/RuntimeRecoveryOverlay") and has_node("/root/EventBus"):
+				_cancel_transition_ui()
+				transition_failed.emit(failed_path, "Caricamento asincrono interrotto (stato %d)." % int(status))
+				_emit_scene_load_failure(failed_path, "load_failed", failed_show_progress, last_hub_portal_id)
+			else:
+				_handle_load_failure(failed_path, "Caricamento asincrono interrotto (stato %d)." % int(status))

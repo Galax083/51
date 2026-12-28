@@ -19,6 +19,7 @@ var _active_interactable: Dictionary = {}
 var _beacon_beams: Dictionary = {}
 var _projectiles: Array[Dictionary] = []
 var _vfx_list: Array[Dictionary] = []
+var _vfx_pool: VfxPool = null
 var _flicker_lights: Array[Dictionary] = []
 
 var _mokujin_rig: Node3D
@@ -75,6 +76,11 @@ func _ready() -> void:
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	GameState.combo_points_changed.connect(_on_combo_points_changed)
+	_vfx_pool = VfxPool.new()
+	_vfx_pool.name = "VfxPool"
+	add_child(_vfx_pool)
+	_vfx_pool.initialize_pools()
+	_vfx_pool.prewarm_shaders()
 
 	_build_world()
 	_spawn_actors()
@@ -84,6 +90,9 @@ func _ready() -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	if _hud_root and is_instance_valid(_hud_root):
+		_hud_root.theme = UiThemeFactory.create_terminal_theme()
+	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _add_cylinder_collider(parent: Node3D, node_name: String, pos: Vector3, radius: float, height: float) -> StaticBody3D:
 	var sb := StaticBody3D.new()
@@ -615,7 +624,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 				var col = rhit.get("collider")
 				if col is RigidBody3D and col.has_method("take_damage"):
 					col.call_deferred("take_damage", dmg * 1.4, fwd * 220.0 + Vector3(0, 30.0, 0))
-		VfxFactory.spawn_muzzle_flash(self, _vfx_list, origin, beam_col)
+		_spawn_muzzle_flash(origin, beam_col)
 		VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, beam_col, 0.16, 0.30)
 		_spawn_spark_burst(end_pos, beam_col, 14)
 		# Colpisce Mokujin-X e prop fisici lungo il corridoio del raggio
@@ -643,7 +652,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 	elif vfx_kind == "seal_implosion":
 		var sc := _player.global_position + fwd * 2.8
 		sc.y = TerrainBuilder.get_height_at(sc.x, sc.z) + 0.04
-		VfxFactory.spawn_occult_seal(self, _vfx_list, sc, Color("#b466ff"), 2.8)
+		VfxFactory.spawn_occult_seal(self, _vfx_list, sc, Color("#b466ff"), 2.8, _vfx_pool)
 		_spawn_spark_burst(sc + Vector3(0, 0.8, 0), Color("#4da8ff"), 12)
 		if sc.distance_squared_to(_mokujin_pos) < 3.8 * 3.8:
 			_hit_mokujin(char_id, dmg)
@@ -680,7 +689,10 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		_resolve_melee_world_hit(origin, fwd, reach, dmg, char_id)
 
 func _spawn_muzzle_flash(pos: Vector3, col: Color) -> void:
-	VfxFactory.spawn_muzzle_flash(self, _vfx_list, pos, col)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_muzzle_flash(_vfx_list, pos, col)
+	else:
+		VfxFactory.spawn_muzzle_flash(self, _vfx_list, pos, col)
 
 func _spawn_energy_bolt(pos: Vector3, dir: Vector3, col: Color, speed: float, dmg: float, with_light: bool = true) -> void:
 	var bolt := VfxFactory.spawn_bolt_node(self, pos, dir, col, with_light)
@@ -690,10 +702,17 @@ func _spawn_energy_bolt(pos: Vector3, dir: Vector3, col: Color, speed: float, dm
 	})
 
 func _spawn_ring_vfx(pos: Vector3, col: Color, target_scale: float) -> void:
-	VfxFactory.spawn_ring(self, _vfx_list, pos, col, target_scale, 0.38, 4.4)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_ring(_vfx_list, pos, col, target_scale, 0.38, 4.4)
+	else:
+		VfxFactory.spawn_ring(self, _vfx_list, pos, col, target_scale, 0.38, 4.4)
 
 func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 8) -> void:
-	VfxFactory.spawn_spark_burst(self, _vfx_list, pos, col, count, 0.42, false, true)
+	var eff_count := maxi(3, count / 2) if GameState.reduce_flash_enabled else count
+	if _vfx_pool != null:
+		_vfx_pool.emit_particles("sparks", pos, col, eff_count)
+	else:
+		VfxFactory.spawn_spark_burst(self, _vfx_list, pos, col, eff_count, 0.42, false, true)
 
 func _resolve_melee_world_hit(origin: Vector3, forward: Vector3, reach: float, dmg: float, char_id: String) -> void:
 	if origin.distance_squared_to(_mokujin_pos + Vector3(0, 1.0, 0)) < (reach + 1.1) * (reach + 1.1):
@@ -772,7 +791,8 @@ func _build_hud() -> void:
 	tl_vb.add_child(hdr)
 	_active_char_lbl = Label.new()
 	_active_char_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_active_char_lbl.add_theme_font_size_override("font_size", 17)
+	_active_char_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(_active_char_lbl, 17, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_active_char_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	hdr.add_child(_active_char_lbl)
 
@@ -781,13 +801,14 @@ func _build_hud() -> void:
 	hdr.add_child(pt_chip)
 	_points_lbl = Label.new()
 	_points_lbl.text = "PT COMBO: %d" % GameState.combo_points
-	_points_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_points_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_points_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	pt_chip.add_child(_points_lbl)
 
 	_rank_lbl = Label.new()
+	_rank_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rank_lbl.text = "RANK: %s  •  KARMA: %s" % [GameState.rank, GameState.karma_label]
-	_rank_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_rank_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_rank_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tl_vb.add_child(_rank_lbl)
 
@@ -796,7 +817,8 @@ func _build_hud() -> void:
 	tl_vb.add_child(_energy_bar)
 
 	_ability_hint_lbl = Label.new()
-	_ability_hint_lbl.add_theme_font_size_override("font_size", 12)
+	_ability_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_ability_hint_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_ability_hint_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	tl_vb.add_child(_ability_hint_lbl)
 
@@ -818,7 +840,7 @@ func _build_hud() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		party_row.add_child(btn)
 		_party_btns[cid] = btn
 
@@ -827,7 +849,9 @@ func _build_hud() -> void:
 	tr.offset_left = -380
 	tr.offset_right = -20
 	tr.offset_top = 18
-	tr.offset_bottom = 152
+	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tr.grow_vertical = Control.GROW_DIRECTION_END
+	tr.custom_minimum_size = Vector2(360, 0)
 	tr.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1))
 	_hud_root.add_child(tr)
 	UiThemeFactory.add_corner_brackets(tr, UiThemeFactory.COL_CYAN, 18.0, 1.2)
@@ -840,8 +864,9 @@ func _build_hud() -> void:
 	tr_vb.add_child(tr_hdr)
 	var tr_title := Label.new()
 	tr_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tr_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tr_title.text = "NUOVO MONDO"
-	tr_title.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(tr_title, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	tr_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	tr_hdr.add_child(tr_title)
 	tr_hdr.add_child(UiThemeFactory.make_status_pill("VALLE v1.1", UiThemeFactory.COL_CYAN))
@@ -851,18 +876,21 @@ func _build_hud() -> void:
 	tr_vb.add_child(_beacon_bar)
 
 	_status_lbl = Label.new()
-	_status_lbl.add_theme_font_size_override("font_size", 12)
+	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_status_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	tr_vb.add_child(_status_lbl)
 
 	_compass_lbl = Label.new()
+	_compass_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_compass_lbl.text = "RADAR: INIZIALIZZAZIONE..."
-	_compass_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(_compass_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_compass_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	tr_vb.add_child(_compass_lbl)
 
 	_device_lbl = Label.new()
-	_device_lbl.add_theme_font_size_override("font_size", 11)
+	_device_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_device_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_device_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tr_vb.add_child(_device_lbl)
 
@@ -881,17 +909,20 @@ func _build_hud() -> void:
 	var island := PanelContainer.new()
 	island.name = "DynamicIslandToast"
 	island.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	island.offset_left = -190
-	island.offset_right = 190
+	island.offset_left = -200
+	island.offset_right = 200
 	island.offset_top = 18
-	island.offset_bottom = 58
+	island.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	island.grow_vertical = Control.GROW_DIRECTION_END
+	island.custom_minimum_size = Vector2(380, 0)
 	island.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_ACCENT))
 	island.visible = false
 	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(island)
 	_move_toast_lbl = Label.new()
 	_move_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_move_toast_lbl.add_theme_font_size_override("font_size", 13)
+	_move_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_move_toast_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_move_toast_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	island.add_child(_move_toast_lbl)
 	_move_toast_lbl.set_meta("island_panel", island)
@@ -901,14 +932,17 @@ func _build_hud() -> void:
 	speed_pill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	speed_pill.offset_left = -330
 	speed_pill.offset_right = -22
-	speed_pill.offset_top = -68
 	speed_pill.offset_bottom = -20
+	speed_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	speed_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	speed_pill.custom_minimum_size = Vector2(280, 0)
 	speed_pill.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_WARN))
 	speed_pill.visible = false
 	_hud_root.add_child(speed_pill)
 	_speed_lbl = Label.new()
 	_speed_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_speed_lbl.add_theme_font_size_override("font_size", 16)
+	_speed_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_subheading(_speed_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_speed_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	_speed_lbl.visible = false
 	speed_pill.add_child(_speed_lbl)
@@ -916,16 +950,19 @@ func _build_hud() -> void:
 
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_panel.offset_left = -290
-	_prompt_panel.offset_right = 290
-	_prompt_panel.offset_top = -90
+	_prompt_panel.offset_left = -300
+	_prompt_panel.offset_right = 300
 	_prompt_panel.offset_bottom = -40
+	_prompt_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_prompt_panel.custom_minimum_size = Vector2(560, 0)
 	_prompt_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dynamic_island_style(UiThemeFactory.COL_ACCENT))
 	_prompt_panel.visible = false
 	_hud_root.add_child(_prompt_panel)
 	_prompt_lbl = Label.new()
 	_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_lbl.add_theme_font_size_override("font_size", 13)
+	_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_prompt_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_prompt_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_prompt_panel.add_child(_prompt_lbl)
 
@@ -961,7 +998,8 @@ func _build_hud() -> void:
 	ov_hdr.add_child(tag_p)
 	_overlay_title = Label.new()
 	_overlay_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_overlay_title.add_theme_font_size_override("font_size", 19)
+	_overlay_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(_overlay_title)
 	_overlay_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	ov_hdr.add_child(_overlay_title)
 	_overlay_close_btn = Button.new()
@@ -1123,20 +1161,23 @@ func _show_movelist() -> void:
 		vb.add_child(thdr)
 		thdr.add_child(UiThemeFactory.make_status_pill(str(combo.get("tier", "BASE")), UiThemeFactory.COL_CYAN if unlocked else UiThemeFactory.COL_WARN))
 		var t_lbl := Label.new()
+		t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t_lbl.text = str(combo["name"])
-		t_lbl.add_theme_font_size_override("font_size", 15)
+		UiThemeFactory.apply_body(t_lbl)
 		t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT if unlocked else UiThemeFactory.COL_DOSSIER)
 		thdr.add_child(t_lbl)
 		var c_lbl := Label.new()
+		c_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c_lbl.text = "%s  •  DMG %.0f" % [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
-		c_lbl.add_theme_font_size_override("font_size", 13)
+		UiThemeFactory.apply_label(c_lbl)
 		c_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if unlocked else UiThemeFactory.COL_MUTED)
 		vb.add_child(c_lbl)
 		var d_lbl := Label.new()
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d_lbl.text = str(combo.get("desc", ""))
 		d_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-		d_lbl.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_caption(d_lbl)
 		vb.add_child(d_lbl)
 		if not unlocked:
 			var ub := Button.new()
@@ -1301,6 +1342,14 @@ func _process(delta: float) -> void:
 		var v: Dictionary = _vfx_list[i]
 		var kind := str(v.get("kind", "spark"))
 		var n: Node = v["node"]
+		var is_pooled := bool(v.get("pooled", false))
+		if is_pooled and (not is_instance_valid(n) or int(n.get_meta("pool_gen", -1)) != int(v.get("pool_gen", -2))):
+			var stale_last := _vfx_list.size() - 1
+			if i != stale_last:
+				_vfx_list[i] = _vfx_list[stale_last]
+			_vfx_list.pop_back()
+			continue
+		var expired := false
 		if kind == "spark":
 			v["life"] = float(v["life"]) - delta
 			var vel: Vector3 = v["vel"]
@@ -1308,49 +1357,48 @@ func _process(delta: float) -> void:
 			v["vel"] = vel
 			if is_instance_valid(n):
 				(n as Node3D).position += vel * delta
-			if float(v["life"]) <= 0.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = float(v["life"]) <= 0.0
 		elif kind == "flash":
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				(n as OmniLight3D).light_energy = lerpf(8.5, 0.0, prog)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			if is_instance_valid(n) and n is OmniLight3D:
+				var base_e := float(v.get("base_energy", 8.5 * (0.22 if GameState.reduce_flash_enabled else 1.0)))
+				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
+			expired = prog >= 1.0
 		elif kind == "beam":
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var br := float(v.get("base_r", 0.14)) * lerpf(1.0, 0.08, prog)
 				(n as Node3D).scale = Vector3(br, float(v.get("base_len", 1.0)), br)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
 		elif kind == "pillar":
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var sy := sin(prog * PI) * float(v.get("target", 1.35))
 				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			if prog >= 1.0:
-				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+			expired = prog >= 1.0
 		else:
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):
 				var s := lerpf(0.32, float(v["target"]), prog)
 				(n as Node3D).scale = Vector3(s, s, s)
-			if prog >= 1.0:
+			expired = prog >= 1.0
+		if expired:
+			if is_pooled:
 				if is_instance_valid(n):
-					n.queue_free()
-				_vfx_list.remove_at(i)
+					if _vfx_pool != null:
+						_vfx_pool.release_node(n)
+					elif n is Node3D:
+						(n as Node3D).visible = false
+			elif is_instance_valid(n):
+				n.queue_free()
+			var last_idx := _vfx_list.size() - 1
+			if i != last_idx:
+				_vfx_list[i] = _vfx_list[last_idx]
+			_vfx_list.pop_back()
 
 	_interact_timer -= delta
 	var do_scan := _interact_timer <= 0.0

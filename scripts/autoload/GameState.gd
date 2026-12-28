@@ -12,6 +12,7 @@ signal dossier_unlocked(dossier_id: String)
 signal trophy_unlocked(trophy_id: String)
 signal combo_unlocked(combo_id: String)
 signal combo_points_changed(points: int)
+signal save_recovery_resolved(choice: String)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DATA_PATH := "user://save_data.json"
@@ -145,12 +146,15 @@ var graphics_preset: String = "medium" # low | medium | high | ultra
 var vsync_enabled: bool = true
 var fps_cap: int = 0
 
-# Audio 5 bus (v1.4)
+# Audio 6 bus (v1.4+)
 var master_volume: float = 0.85
 var music_volume: float = 0.55
 var sfx_volume: float = 0.85
+var voice_volume: float = 0.90
 var ambience_volume: float = 0.70
 var ui_volume: float = 0.80
+var music_muted: bool = false
+var autoplay_title_music: bool = true
 
 # Controlli (v1.4)
 var input_preset: String = "pc_primary"
@@ -159,10 +163,28 @@ var vibration_enabled: bool = true
 var custom_bindings: Dictionary = {}
 
 # Accessibilità (v1.4)
+const UI_TEXT_SCALE_MIN: float = 1.0
+const UI_TEXT_SCALE_MAX: float = 2.0
+const UI_TEXT_SCALE_STEP: float = 0.05
+const CAPTION_SCALE_MIN: float = 0.75
+const CAPTION_SCALE_MAX: float = 2.0
+const CAPTION_SCALE_STEP: float = 0.05
+
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
+var high_contrast_enabled: bool = false
+var ui_text_scale: float = 1.0
+var captions_enabled: bool = false
+var sfx_captions_enabled: bool = true
+var caption_scale: float = 1.0
 
 var dev_overlay: DevOverlay = null
+var save_recovery_pending: bool = false
+var last_quarantined_files: Array[String] = []
+var last_recovery_context: Dictionary = {}
+var _pending_recovery_uid: String = ""
+var _pending_recovery_is_legacy: bool = false
+var _pending_failed_profile_args: Dictionary = {}
 
 func _p_settings() -> String:
 	return (QA_SANDBOX_PREFIX + "settings.cfg") if _qa_sandbox else SETTINGS_PATH
@@ -236,6 +258,8 @@ func flush_progress_if_dirty(allow_async: bool = true) -> Error:
 	return save_progress(allow_async)
 
 func _attach_dev_overlay() -> void:
+	if not BuildCapabilities.are_dev_tools_enabled():
+		return
 	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
 		return
 	dev_overlay = DevOverlay.new()
@@ -302,7 +326,8 @@ func _atomic_write_text(target_path: String, text: String) -> Error:
 	var tmp_path: String = target_path + ".tmp"
 	var f: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
-		return FileAccess.get_open_error()
+		var open_err: Error = FileAccess.get_open_error()
+		return open_err if open_err != OK else ERR_FILE_CANT_WRITE
 	f.store_string(text)
 	f.flush()
 	f.close()
@@ -323,7 +348,8 @@ func _atomic_write_text_with_backup(target_path: String, text: String) -> Error:
 	var bak_path: String = target_path + ".bak"
 	var f: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
-		return FileAccess.get_open_error()
+		var open_err: Error = FileAccess.get_open_error()
+		return open_err if open_err != OK else ERR_FILE_CANT_WRITE
 	f.store_string(text)
 	f.flush()
 	f.close()
@@ -378,11 +404,15 @@ func _try_parse_profile_json(p: String) -> Dictionary:
 		return {}
 	return d
 
-func _read_json_dict_with_bak_recovery(path: String) -> Dictionary:
+func _read_profile_json_with_status(path: String) -> Dictionary:
+	var bak_path: String = path + ".bak"
+	var primary_exists: bool = FileAccess.file_exists(path)
+	var bak_exists: bool = FileAccess.file_exists(bak_path)
+
 	var primary: Dictionary = _try_parse_profile_json(path)
 	if not primary.is_empty():
-		return primary
-	var bak_path: String = path + ".bak"
+		return {"status": "ok", "data": primary, "corrupted_files": []}
+
 	var recovered: Dictionary = _try_parse_profile_json(bak_path)
 	if not recovered.is_empty():
 		var bf: FileAccess = FileAccess.open(bak_path, FileAccess.READ)
@@ -390,8 +420,68 @@ func _read_json_dict_with_bak_recovery(path: String) -> Dictionary:
 			var bak_text: String = bf.get_as_text()
 			bf.close()
 			_atomic_write_text(path, bak_text)
-		return recovered
-	return {}
+		return {"status": "recovered_bak", "data": recovered, "corrupted_files": []}
+
+	if not primary_exists and not bak_exists:
+		return {"status": "missing", "data": {}, "corrupted_files": []}
+
+	var damaged: Array[String] = []
+	if primary_exists:
+		damaged.append(path)
+	if bak_exists:
+		damaged.append(bak_path)
+	return {"status": "corrupted", "data": {}, "corrupted_files": damaged}
+
+func _read_json_dict_with_bak_recovery(path: String) -> Dictionary:
+	var res: Dictionary = _read_profile_json_with_status(path)
+	var data_v: Variant = res.get("data", {})
+	return (data_v as Dictionary) if data_v is Dictionary else {}
+
+func _quarantine_corrupted_files(paths: Array[String]) -> Array[String]:
+	var moved: Array[String] = []
+	if paths.is_empty():
+		return moved
+	var stamp: String = _utc_now_iso().replace(":", "-").replace("T", "_")
+	for src_path: String in paths:
+		if not FileAccess.file_exists(src_path):
+			continue
+		var abs_src: String = ProjectSettings.globalize_path(src_path)
+		var base_dir: String = abs_src.get_base_dir()
+		var file_name: String = abs_src.get_file()
+		var quarantine_dir: String = "%s/quarantine_%s" % [base_dir, stamp]
+		DirAccess.make_dir_recursive_absolute(quarantine_dir)
+		var dst_abs: String = "%s/%s.quarantine_%s" % [quarantine_dir, file_name, stamp]
+		var err: Error = DirAccess.rename_absolute(abs_src, dst_abs)
+		if err != OK:
+			var rf: FileAccess = FileAccess.open(src_path, FileAccess.READ)
+			if rf != null:
+				var raw_bytes: PackedByteArray = rf.get_buffer(rf.get_length())
+				rf.close()
+				var wf: FileAccess = FileAccess.open(dst_abs, FileAccess.WRITE)
+				if wf != null:
+					wf.store_buffer(raw_bytes)
+					wf.flush()
+					wf.close()
+					DirAccess.remove_absolute(abs_src)
+					err = OK
+		if err == OK:
+			moved.append(dst_abs)
+		else:
+			printerr("[GameState] Impossibile spostare file corrotto in quarantena: ", src_path)
+	return moved
+
+func _emit_save_load_failed(reason: String, details: Dictionary) -> void:
+	printerr("[GameState] Errore caricamento salvataggio (%s): %s" % [reason, str(details)])
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").call("emit_save_load_failed", reason, details)
+
+func _emit_save_write_failed(scope: String, err: Error, extra: Dictionary = {}) -> void:
+	var reason: String = "permission_denied" if err == ERR_UNAUTHORIZED else "write_failed"
+	var details: Dictionary = extra.duplicate(true)
+	details["error_code"] = int(err)
+	printerr("[GameState] Errore scrittura salvataggio [%s] (code=%d)" % [scope, int(err)])
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").call("emit_save_write_failed", scope, reason, details)
 
 func _parse_string_array(raw: Variant) -> Array[String]:
 	var out: Array[String] = []
@@ -496,59 +586,160 @@ func _read_active_profile_uid() -> String:
 		return ""
 	return str(cfg.get_value("active", "slug_uid", "")).strip_edges()
 
-func _load_profile_by_uid(uid: String) -> bool:
+func _load_profile_by_uid_with_status(uid: String) -> Dictionary:
 	wait_for_pending_progress_write()
 	var clean_uid: String = uid.strip_edges()
 	if clean_uid.is_empty():
-		return false
+		return {"status": "missing", "corrupted_files": []}
 	var path: String = get_profile_save_path(clean_uid)
-	var d: Dictionary = _read_json_dict_with_bak_recovery(path)
-	if d.is_empty():
+	var read_res: Dictionary = _read_profile_json_with_status(path)
+	var status: String = str(read_res.get("status", "missing"))
+	if status == "ok" or status == "recovered_bak":
+		var d: Dictionary = read_res.get("data", {}) as Dictionary
+		_reset_profile_state()
+		_apply_progress_dict(d)
+		if slug_uid.is_empty():
+			slug_uid = clean_uid
+		return {"status": status, "corrupted_files": []}
+	return {"status": status, "corrupted_files": read_res.get("corrupted_files", [])}
+
+func _load_profile_by_uid(uid: String) -> bool:
+	var res: Dictionary = _load_profile_by_uid_with_status(uid)
+	var status: String = str(res.get("status", "missing"))
+	return status == "ok" or status == "recovered_bak"
+
+func _enter_save_corruption_recovery(damaged_files: Array[String], recovery_uid: String, is_legacy: bool) -> void:
+	var quarantined: Array[String] = _quarantine_corrupted_files(damaged_files)
+	save_recovery_pending = true
+	last_quarantined_files = quarantined
+	_pending_recovery_uid = recovery_uid
+	_pending_recovery_is_legacy = is_legacy
+	profile_registered = false
+	auto_login_banner_pending = false
+	last_recovery_context = {
+		"profile_uid": recovery_uid,
+		"is_legacy": is_legacy,
+		"quarantined_files": quarantined,
+	}
+	_emit_save_load_failed("corrupted", last_recovery_context)
+
+func retry_save_load() -> bool:
+	if not save_recovery_pending:
+		return profile_registered
+	var retry_uid: String = _pending_recovery_uid
+	var was_legacy: bool = _pending_recovery_is_legacy
+	if not retry_uid.is_empty():
+		var res: Dictionary = _load_profile_by_uid_with_status(retry_uid)
+		var st: String = str(res.get("status", "missing"))
+		if st == "ok" or st == "recovered_bak":
+			save_recovery_pending = false
+			_pending_recovery_uid = ""
+			_pending_recovery_is_legacy = false
+			profile_registered = true
+			auto_login_banner_pending = true
+			pending_match["player_id"] = hub_fighter_id
+			compute_investigator_rank()
+			profile_changed.emit()
+			profile_switched.emit(slug_uid)
+			save_recovery_resolved.emit("reloaded")
+			return true
+		if st == "corrupted":
+			var more: Array[String] = _quarantine_corrupted_files(res.get("corrupted_files", []))
+			for q: String in more:
+				last_quarantined_files.append(q)
 		return false
+	if was_legacy:
+		var leg_res: Dictionary = _read_profile_json_with_status(_p_save_data())
+		var lst: String = str(leg_res.get("status", "missing"))
+		if lst == "ok" or lst == "recovered_bak":
+			save_recovery_pending = false
+			_pending_recovery_is_legacy = false
+			load_data()
+			if profile_registered:
+				profile_changed.emit()
+				profile_switched.emit(slug_uid)
+				save_recovery_resolved.emit("reloaded")
+				return true
+		elif lst == "corrupted":
+			var more_leg: Array[String] = _quarantine_corrupted_files(leg_res.get("corrupted_files", []))
+			for q: String in more_leg:
+				last_quarantined_files.append(q)
+	return false
+
+func confirm_new_profile_after_corruption() -> void:
+	save_recovery_pending = false
+	_pending_recovery_uid = ""
+	_pending_recovery_is_legacy = false
 	_reset_profile_state()
-	_apply_progress_dict(d)
-	if slug_uid.is_empty():
-		slug_uid = clean_uid
-	return true
+	profile_registered = false
+	auto_login_banner_pending = false
+	slug_uid = ""
+	save_recovery_resolved.emit("new_profile")
 
 func load_data() -> void:
 	wait_for_pending_progress_write()
+	save_recovery_pending = false
+	last_quarantined_files.clear()
+	last_recovery_context.clear()
+	_pending_recovery_uid = ""
+	_pending_recovery_is_legacy = false
 	if FileAccess.file_exists(_p_settings()):
 		_load_settings_cfg(_p_settings())
 
 	var active_uid: String = _read_active_profile_uid()
-	if not active_uid.is_empty() and _load_profile_by_uid(active_uid):
-		profile_registered = true
-		auto_login_banner_pending = true
-		pending_match["player_id"] = hub_fighter_id
-		compute_investigator_rank()
-		return
+	if not active_uid.is_empty():
+		var active_res: Dictionary = _load_profile_by_uid_with_status(active_uid)
+		var active_status: String = str(active_res.get("status", "missing"))
+		if active_status == "ok" or active_status == "recovered_bak":
+			profile_registered = true
+			auto_login_banner_pending = true
+			pending_match["player_id"] = hub_fighter_id
+			compute_investigator_rank()
+			return
+		if active_status == "corrupted":
+			var damaged_active: Array[String] = []
+			for p_var: Variant in (active_res.get("corrupted_files", []) as Array):
+				damaged_active.append(str(p_var))
+			_enter_save_corruption_recovery(damaged_active, active_uid, false)
+			return
 
-	var has_legacy_json: bool = FileAccess.file_exists(_p_save_data())
+	var has_legacy_json: bool = FileAccess.file_exists(_p_save_data()) or FileAccess.file_exists(_p_save_data() + ".bak")
 	var has_legacy_cfg: bool = (not _qa_sandbox) and FileAccess.file_exists(LEGACY_SAVE_PATH)
 	if has_legacy_json or has_legacy_cfg:
-		_reset_profile_state()
 		var loaded_legacy: bool = false
 		if has_legacy_json:
-			var legacy_dict: Dictionary = _read_json_dict_with_bak_recovery(_p_save_data())
-			if not legacy_dict.is_empty():
-				_apply_progress_dict(legacy_dict)
+			var legacy_res: Dictionary = _read_profile_json_with_status(_p_save_data())
+			var legacy_status: String = str(legacy_res.get("status", "missing"))
+			if legacy_status == "ok" or legacy_status == "recovered_bak":
+				_reset_profile_state()
+				_apply_progress_dict(legacy_res.get("data", {}) as Dictionary)
 				loaded_legacy = true
+			elif legacy_status == "corrupted" and not has_legacy_cfg:
+				var damaged_legacy: Array[String] = []
+				for p_var: Variant in (legacy_res.get("corrupted_files", []) as Array):
+					damaged_legacy.append(str(p_var))
+				_enter_save_corruption_recovery(damaged_legacy, "", true)
+				return
 		if not loaded_legacy and has_legacy_cfg:
+			_reset_profile_state()
 			_load_legacy_cfg(LEGACY_SAVE_PATH)
 			if not FileAccess.file_exists(_p_settings()):
 				save_settings()
-		slug_uid = generate_slug_uid(agent_tag, "migrated")
-		if registered_at_utc.is_empty():
-			registered_at_utc = _utc_now_iso()
-		hub_fighter_id = _sanitize_hub_fighter(str(pending_match.get("player_id", hub_fighter_id)))
-		pending_match["player_id"] = hub_fighter_id
-		profile_registered = true
-		auto_login_banner_pending = true
-		_write_active_profile_cfg(slug_uid)
-		compute_investigator_rank()
-		save_progress()
-		return
+			loaded_legacy = true
+		if loaded_legacy:
+			slug_uid = generate_slug_uid(agent_tag, "migrated")
+			if registered_at_utc.is_empty():
+				registered_at_utc = _utc_now_iso()
+			hub_fighter_id = _sanitize_hub_fighter(str(pending_match.get("player_id", hub_fighter_id)))
+			pending_match["player_id"] = hub_fighter_id
+			profile_registered = true
+			auto_login_banner_pending = true
+			var cfg_err: Error = _write_active_profile_cfg(slug_uid)
+			if cfg_err != OK:
+				_emit_save_write_failed("profile", cfg_err)
+			compute_investigator_rank()
+			save_progress()
+			return
 
 	_reset_profile_state()
 	profile_registered = false
@@ -581,8 +772,11 @@ func _load_settings_cfg(path: String) -> void:
 	master_volume = clampf(float(cfg.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
+	voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", voice_volume)), 0.0, 1.0)
 	ambience_volume = clampf(float(cfg.get_value("audio", "ambience_volume", ambience_volume)), 0.0, 1.0)
 	ui_volume = clampf(float(cfg.get_value("audio", "ui_volume", ui_volume)), 0.0, 1.0)
+	music_muted = bool(cfg.get_value("audio", "music_muted", music_muted))
+	autoplay_title_music = bool(cfg.get_value("audio", "autoplay_title_music", autoplay_title_music))
 
 	input_preset = str(cfg.get_value("controls", "input_preset", input_preset))
 	stick_deadzone = clampf(float(cfg.get_value("controls", "stick_deadzone", stick_deadzone)), 0.10, 0.50)
@@ -592,6 +786,11 @@ func _load_settings_cfg(path: String) -> void:
 
 	screen_shake_percent = clampf(float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
+	high_contrast_enabled = bool(cfg.get_value("accessibility", "high_contrast_enabled", high_contrast_enabled))
+	ui_text_scale = clampf(float(cfg.get_value("accessibility", "ui_text_scale", ui_text_scale)), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
+	captions_enabled = bool(cfg.get_value("accessibility", "captions_enabled", captions_enabled))
+	sfx_captions_enabled = bool(cfg.get_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled))
+	caption_scale = clampf(float(cfg.get_value("accessibility", "caption_scale", caption_scale)), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
 
 	var loaded_ver: int = int(cfg.get_value("meta", "save_version", 1))
 	if loaded_ver < SETTINGS_VERSION:
@@ -687,7 +886,7 @@ func _load_legacy_cfg(path: String) -> void:
 	music_volume = float(cfg.get_value("settings", "music_volume", music_volume))
 	sfx_volume = float(cfg.get_value("settings", "sfx_volume", sfx_volume))
 
-func save_settings() -> Error:
+func save_settings(emit_failure: bool = true) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "save_version", SETTINGS_VERSION)
 
@@ -713,8 +912,11 @@ func save_settings() -> Error:
 	cfg.set_value("audio", "master_volume", master_volume)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("audio", "voice_volume", voice_volume)
 	cfg.set_value("audio", "ambience_volume", ambience_volume)
 	cfg.set_value("audio", "ui_volume", ui_volume)
+	cfg.set_value("audio", "music_muted", music_muted)
+	cfg.set_value("audio", "autoplay_title_music", autoplay_title_music)
 
 	cfg.set_value("controls", "input_preset", input_preset)
 	cfg.set_value("controls", "stick_deadzone", stick_deadzone)
@@ -723,8 +925,16 @@ func save_settings() -> Error:
 
 	cfg.set_value("accessibility", "screen_shake_percent", screen_shake_percent)
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
+	cfg.set_value("accessibility", "high_contrast_enabled", high_contrast_enabled)
+	cfg.set_value("accessibility", "ui_text_scale", ui_text_scale)
+	cfg.set_value("accessibility", "captions_enabled", captions_enabled)
+	cfg.set_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled)
+	cfg.set_value("accessibility", "caption_scale", caption_scale)
 
-	return _atomic_write_text(_p_settings(), cfg.encode_to_text())
+	var err: Error = _atomic_write_text(_p_settings(), cfg.encode_to_text())
+	if err != OK and emit_failure:
+		_emit_save_write_failed("settings", err)
+	return err
 
 func _build_state_dict() -> Dictionary:
 	return {
@@ -764,13 +974,15 @@ func _build_state_dict() -> Dictionary:
 		"combo_trials_completed": combo_trials_completed,
 	}
 
-func _write_progress_payload_locked(target_path: String, payload: String) -> Error:
+func _write_progress_payload_locked(target_path: String, payload: String, emit_failure_deferred: bool = false) -> Error:
 	_save_io_mutex.lock()
 	var err: Error = _atomic_write_text_with_backup(target_path, payload)
 	_save_io_mutex.unlock()
+	if err != OK and emit_failure_deferred:
+		call_deferred("_emit_save_write_failed", "progress", err)
 	return err
 
-func save_progress(async_write: bool = false) -> Error:
+func save_progress(async_write: bool = false, emit_failure: bool = true) -> Error:
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
 		_dirty_flush_timer.stop()
 	if slug_uid.is_empty():
@@ -796,10 +1008,13 @@ func save_progress(async_write: bool = false) -> Error:
 	_progress_disk_writes += 1
 	if async_write:
 		_pending_save_task_id = WorkerThreadPool.add_task(
-			Callable(self, "_write_progress_payload_locked").bind(abs_target, payload)
+			Callable(self, "_write_progress_payload_locked").bind(abs_target, payload, emit_failure)
 		)
 		return OK
-	return _write_progress_payload_locked(abs_target, payload)
+	var err: Error = _write_progress_payload_locked(abs_target, payload, false)
+	if err != OK and emit_failure:
+		_emit_save_write_failed("progress", err)
+	return err
 
 func validate_agent_tag(raw_tag: String) -> Dictionary:
 	var clean: String = raw_tag.strip_edges().to_upper()
@@ -866,15 +1081,49 @@ func create_profile(raw_tag: String, avatar_id: String, fighter_id: String) -> D
 	profile_registered = true
 	auto_login_banner_pending = false
 
-	_write_active_profile_cfg(slug_uid)
+	var cfg_err: Error = _write_active_profile_cfg(slug_uid)
 	compute_investigator_rank()
-	save_progress()
+	var prog_err: Error = save_progress(false, false)
+	if cfg_err != OK or prog_err != OK:
+		var write_err: Error = cfg_err if cfg_err != OK else prog_err
+		_pending_failed_profile_args = {
+			"raw_tag": raw_tag,
+			"avatar_id": avatar_id,
+			"fighter_id": fighter_id,
+		}
+		profile_registered = false
+		_emit_save_write_failed("profile", write_err)
+		return {
+			"ok": false,
+			"slug_uid": slug_uid,
+			"error": "Impossibile salvare il profilo sul disco. Verifica i permessi e riprova.",
+		}
+	_pending_failed_profile_args.clear()
 	pending_match["player_id"] = hub_fighter_id
 
 	profile_changed.emit()
 	profile_switched.emit(slug_uid)
 	hub_fighter_changed.emit(hub_fighter_id)
 	return {"ok": true, "slug_uid": slug_uid, "error": ""}
+
+func retry_failed_write(scope: String) -> Error:
+	match scope:
+		"settings":
+			return save_settings(false)
+		"profile":
+			if not _pending_failed_profile_args.is_empty():
+				var res: Dictionary = create_profile(
+					str(_pending_failed_profile_args.get("raw_tag", agent_tag)),
+					str(_pending_failed_profile_args.get("avatar_id", agent_avatar)),
+					str(_pending_failed_profile_args.get("fighter_id", hub_fighter_id))
+				)
+				return OK if bool(res.get("ok", false)) else ERR_FILE_CANT_WRITE
+			var cfg_err: Error = _write_active_profile_cfg(slug_uid)
+			if cfg_err != OK:
+				return cfg_err
+			return save_progress(false, false)
+		_:
+			return save_progress(false, false)
 
 func update_profile_identity(new_tag: String, new_avatar: String, new_fighter_id: String) -> Dictionary:
 	var validation: Dictionary = validate_agent_tag(new_tag)
@@ -1358,8 +1607,11 @@ func set_setting(key: String, value: Variant) -> void:
 		"master_volume": master_volume = clampf(float(value), 0.0, 1.0)
 		"music_volume": music_volume = clampf(float(value), 0.0, 1.0)
 		"sfx_volume": sfx_volume = clampf(float(value), 0.0, 1.0)
+		"voice_volume": voice_volume = clampf(float(value), 0.0, 1.0)
 		"ambience_volume": ambience_volume = clampf(float(value), 0.0, 1.0)
 		"ui_volume": ui_volume = clampf(float(value), 0.0, 1.0)
+		"music_muted": music_muted = bool(value)
+		"autoplay_title_music": autoplay_title_music = bool(value)
 		"input_preset":
 			input_preset = "keyboard_only" if str(value) == "keyboard_only" else "pc_primary"
 			if has_node("/root/InputManager"):
@@ -1386,8 +1638,20 @@ func set_setting(key: String, value: Variant) -> void:
 			screen_shake_percent = clampf(float(value), 0.0, 1.0)
 		"reduce_flash_enabled":
 			reduce_flash_enabled = bool(value)
+		"high_contrast_enabled":
+			high_contrast_enabled = bool(value)
+		"ui_text_scale":
+			ui_text_scale = clampf(float(value), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
+		"captions_enabled":
+			captions_enabled = bool(value)
+		"sfx_captions_enabled":
+			sfx_captions_enabled = bool(value)
+		"caption_scale":
+			caption_scale = clampf(float(value), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
 		_: return
 	if need_video:
 		apply_video_settings()
-	save_settings()
+	var save_err: Error = save_settings()
+	if save_err != OK:
+		printerr("[GameState] set_setting(%s): salvataggio impostazioni non riuscito" % key)
 	settings_changed.emit()
