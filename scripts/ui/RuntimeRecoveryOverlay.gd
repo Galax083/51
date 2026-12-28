@@ -250,12 +250,17 @@ func get_current_message_text() -> String:
 func _on_save_load_failed(reason: String, details: Dictionary) -> void:
 	var ctx: Dictionary = details.duplicate(true)
 	ctx["reason"] = reason
+	var load_body: String = (
+		"I file del profilo risultano danneggiati e non possono essere caricati. "
+		+ "Per sicurezza sono stati spostati in una cartella di quarantena senza essere eliminati.\n\n"
+		+ "Puoi riprovare il caricamento oppure creare un nuovo profilo mantenendo intatti i file in quarantena."
+	)
 	_present_recovery(
 		"save_load",
 		"RIPRISTINO SALVATAGGIO",
 		UiThemeFactory.COL_DANGER,
 		"Salvataggio danneggiato rilevato",
-		"I file del profilo risultano danneggiati e non possono essere caricati. Per sicurezza sono stati spostati in una cartella di quarantena senza essere eliminati.\n\nPuoi riprovare il caricamento oppure creare un nuovo profilo mantenendo intatti i file in quarantena.",
+		load_body,
 		"RIPROVA",
 		"CREA NUOVO PROFILO",
 		ctx
@@ -267,22 +272,24 @@ func _on_save_write_failed(scope: String, reason: String, details: Dictionary) -
 	ctx["scope"] = scope
 	ctx["reason"] = reason
 	var title_txt: String = "Impossibile salvare i progressi"
-	var body_txt: String = "Non è stato possibile salvare i progressi correnti sul disco. Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+	var body_txt: String = (
+		"Non è stato possibile salvare i progressi correnti sul disco. "
+		+ "Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+	)
 	if scope == "profile":
 		title_txt = "Impossibile salvare il profilo"
-		body_txt = "Non è stato possibile salvare il nuovo profilo sul disco. Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+		body_txt = (
+			"Non è stato possibile salvare il nuovo profilo sul disco. "
+			+ "Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
+		)
 	elif scope == "settings":
 		title_txt = "Impossibile salvare le impostazioni"
-		body_txt = "Le modifiche alle impostazioni sono attive in questa sessione, ma non è stato possibile salvarle sul disco. Verifica i permessi della cartella e riprova."
+		body_txt = (
+			"Le modifiche alle impostazioni sono attive in questa sessione, "
+			+ "ma non è stato possibile salvarle sul disco. Verifica i permessi della cartella e riprova."
+		)
 	_present_recovery(
-		"save_write",
-		"AVVISO SALVATAGGIO",
-		UiThemeFactory.COL_WARN,
-		title_txt,
-		body_txt,
-		"RIPROVA",
-		"CHIUDI",
-		ctx
+		"save_write", "AVVISO SALVATAGGIO", UiThemeFactory.COL_WARN, title_txt, body_txt, "RIPROVA", "CHIUDI", ctx
 	)
 
 
@@ -290,12 +297,21 @@ func _on_scene_load_failed(scene_path: String, reason: String, details: Dictiona
 	var ctx: Dictionary = details.duplicate(true)
 	ctx["scene_path"] = scene_path
 	ctx["reason"] = reason
-	var is_hub_target: bool = (scene_path == HUB_SCENE_PATH)
-	var body_txt: String = "Non è stato possibile caricare l'area richiesta. Puoi riprovare il caricamento oppure tornare all'Hub del Bunker."
+	var is_hub_target: bool = scene_path == HUB_SCENE_PATH
+	var body_txt: String = (
+		"Non è stato possibile caricare l'area richiesta. "
+		+ "Puoi riprovare il caricamento oppure tornare all'Hub del Bunker."
+	)
 	if is_hub_target:
-		body_txt = "Non è stato possibile caricare l'Hub del Bunker. Puoi riprovare il caricamento oppure chiudere questo avviso."
+		body_txt = (
+			"Non è stato possibile caricare l'Hub del Bunker. "
+			+ "Puoi riprovare il caricamento oppure chiudere questo avviso."
+		)
 	elif reason == "busy":
-		body_txt = "Un altro trasferimento di scena è già in corso. Attendi un istante e riprova oppure torna all'Hub del Bunker."
+		body_txt = (
+			"Un altro trasferimento di scena è già in corso. "
+			+ "Attendi un istante e riprova oppure torna all'Hub del Bunker."
+		)
 	_present_recovery(
 		"scene_load",
 		"RIPRISTINO SCENA",

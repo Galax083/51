@@ -79,9 +79,7 @@ class TestReleaseExportConfig(unittest.TestCase):
             autoloads.get("DevToolsBootstrapper"),
             "*res://scripts/autoload/DevToolsBootstrapper.gd",
         )
-        self.assertTrue(
-            (REPO_ROOT / "scripts" / "autoload" / "DevToolsBootstrapper.gd").is_file()
-        )
+        self.assertTrue((REPO_ROOT / "scripts" / "autoload" / "DevToolsBootstrapper.gd").is_file())
 
     def test_production_scripts_have_no_static_debug_class_references(self) -> None:
         excluded_prefixes = (
@@ -99,20 +97,14 @@ class TestReleaseExportConfig(unittest.TestCase):
         )
         # Match static type annotations (: Type), constructor calls (Type.new),
         # `is Type` / `as Type` checks, or bare autoload member access (Type.method).
-        type_pattern = re.compile(
-            r"(?::\s*|\bis\s+|\bas\s+|\b)(?:"
-            + "|".join(forbidden_types)
-            + r")(?:\s*\.|\b)"
-        )
+        type_pattern = re.compile(r"(?::\s*|\bis\s+|\bas\s+|\b)(?:" + "|".join(forbidden_types) + r")(?:\s*\.|\b)")
 
         offenders: list[str] = []
         for gd_file in sorted((REPO_ROOT / "scripts").rglob("*.gd")):
             rel = gd_file.relative_to(REPO_ROOT).as_posix()
             if rel.startswith(excluded_prefixes):
                 continue
-            for lineno, raw_line in enumerate(
-                gd_file.read_text(encoding="utf-8").splitlines(), start=1
-            ):
+            for lineno, raw_line in enumerate(gd_file.read_text(encoding="utf-8").splitlines(), start=1):
                 # Strip comments and string literals before checking identifiers.
                 code = re.sub(r'"(?:\\.|[^"\\])*"', '""', raw_line)
                 code = code.split("#", 1)[0]
@@ -122,8 +114,7 @@ class TestReleaseExportConfig(unittest.TestCase):
         self.assertEqual(
             offenders,
             [],
-            "Production scripts must not statically reference excluded debug/QA classes:\n"
-            + "\n".join(offenders),
+            "Production scripts must not statically reference excluded debug/QA classes:\n" + "\n".join(offenders),
         )
 
     def test_qa_scripts_do_not_rely_on_removed_global_autoload_identifiers(self) -> None:
@@ -131,9 +122,7 @@ class TestReleaseExportConfig(unittest.TestCase):
         offenders: list[str] = []
         for rel in ("scripts/tools/LiveQaRunner.gd", "scripts/tools/verify_project.gd"):
             gd_file = REPO_ROOT / rel
-            for lineno, raw_line in enumerate(
-                gd_file.read_text(encoding="utf-8").splitlines(), start=1
-            ):
+            for lineno, raw_line in enumerate(gd_file.read_text(encoding="utf-8").splitlines(), start=1):
                 code = re.sub(r'"(?:\\.|[^"\\])*"', '""', raw_line)
                 code = code.split("#", 1)[0]
                 if bare_autoload_pattern.search(code):
@@ -142,8 +131,7 @@ class TestReleaseExportConfig(unittest.TestCase):
         self.assertEqual(
             offenders,
             [],
-            "QA scripts must not call removed global autoload identifiers directly:\n"
-            + "\n".join(offenders),
+            "QA scripts must not call removed global autoload identifiers directly:\n" + "\n".join(offenders),
         )
 
 

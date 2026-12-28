@@ -30,6 +30,7 @@ var _muzzle_cursor: int = 0
 var _pool_gen_counter: int = 0
 var _initialized: bool = false
 
+
 func initialize_pools() -> void:
 	if _initialized:
 		return
@@ -77,6 +78,7 @@ func initialize_pools() -> void:
 		add_child(sp)
 		_muzzle_spheres.append(sp)
 
+
 func _make_decal_texture() -> Texture2D:
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1, 1, 1, 0.9))
@@ -89,6 +91,7 @@ func _make_decal_texture() -> Texture2D:
 	t.width = 64
 	t.height = 64
 	return t
+
 
 func _make_particles(kind: String) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
@@ -131,6 +134,7 @@ func _make_particles(kind: String) -> GPUParticles3D:
 	p.draw_pass_1 = mesh
 	return p
 
+
 func prewarm_shaders() -> Dictionary:
 	var loaded := 0
 	var failed: Array[String] = []
@@ -150,6 +154,7 @@ func prewarm_shaders() -> Dictionary:
 		"flashes": _flashes.size(),
 		"muzzle_spheres": _muzzle_spheres.size(),
 	}
+
 
 func emit_particles(kind: String, pos: Vector3, color: Color = Color.WHITE, amount_override: int = -1) -> bool:
 	if not _particles.has(kind):
@@ -175,6 +180,7 @@ func emit_particles(kind: String, pos: Vector3, color: Color = Color.WHITE, amou
 	p.restart()
 	p.emitting = true
 	return true
+
 
 func spawn_ring(
 	out_list: Array[Dictionary],
@@ -202,16 +208,22 @@ func spawn_ring(
 		mat.emission = color
 		mat.emission_energy_multiplier = emission_energy
 	mi.visible = true
-	out_list.append({
-		"kind": "ring",
-		"node": mi,
-		"t": 0.0,
-		"dur": dur,
-		"target": target_scale,
-		"pooled": true,
-		"pool_gen": _pool_gen_counter,
-	})
+	(
+		out_list
+		. append(
+			{
+				"kind": "ring",
+				"node": mi,
+				"t": 0.0,
+				"dur": dur,
+				"target": target_scale,
+				"pooled": true,
+				"pool_gen": _pool_gen_counter,
+			}
+		)
+	)
 	return mi
+
 
 func spawn_flash(
 	out_list: Array[Dictionary],
@@ -237,16 +249,22 @@ func spawn_flash(
 	fl.omni_range = omni_range
 	fl.shadow_enabled = false
 	fl.visible = true
-	out_list.append({
-		"kind": "flash",
-		"node": fl,
-		"t": 0.0,
-		"dur": dur,
-		"base_energy": start_energy,
-		"pooled": true,
-		"pool_gen": _pool_gen_counter,
-	})
+	(
+		out_list
+		. append(
+			{
+				"kind": "flash",
+				"node": fl,
+				"t": 0.0,
+				"dur": dur,
+				"base_energy": start_energy,
+				"pooled": true,
+				"pool_gen": _pool_gen_counter,
+			}
+		)
+	)
 	return fl
+
 
 func spawn_muzzle_flash(out_list: Array[Dictionary], pos: Vector3, color: Color) -> void:
 	spawn_flash(out_list, pos, color, 8.5, 8.0, 0.12)
@@ -268,15 +286,21 @@ func spawn_muzzle_flash(out_list: Array[Dictionary], pos: Vector3, color: Color)
 		mat.emission = color
 		mat.emission_energy_multiplier = 6.5
 	sp.visible = true
-	out_list.append({
-		"kind": "ring",
-		"node": sp,
-		"t": 0.0,
-		"dur": 0.12,
-		"target": 1.8,
-		"pooled": true,
-		"pool_gen": _pool_gen_counter,
-	})
+	(
+		out_list
+		. append(
+			{
+				"kind": "ring",
+				"node": sp,
+				"t": 0.0,
+				"dur": 0.12,
+				"target": 1.8,
+				"pooled": true,
+				"pool_gen": _pool_gen_counter,
+			}
+		)
+	)
+
 
 func release_node(node: Node) -> void:
 	if node == null or not is_instance_valid(node):
@@ -287,7 +311,10 @@ func release_node(node: Node) -> void:
 	elif node is Node3D:
 		(node as Node3D).visible = false
 
-func spawn_decal(pos: Vector3, color: Color = Color(0.4, 0.0, 0.0), radius: float = 0.8, lifetime: float = 4.0) -> Decal:
+
+func spawn_decal(
+	pos: Vector3, color: Color = Color(0.4, 0.0, 0.0), radius: float = 0.8, lifetime: float = 4.0
+) -> Decal:
 	if _decals.is_empty():
 		return null
 	var d: Decal = _decals[_decal_cursor]

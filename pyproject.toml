@@ -1,5 +1,5 @@
 [tool.ruff]
-target-version = "py312"
+target-version = "py310"
 line-length = 120
 exclude = [
     ".git",
@@ -11,7 +11,13 @@ exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP"]
+ignore = []
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["E402"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"

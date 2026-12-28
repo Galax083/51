@@ -5,6 +5,7 @@ extends RefCounted
 
 const STEP_HEIGHT := 0.32
 
+
 static func apply(body: CharacterBody3D, step_height: float = STEP_HEIGHT) -> void:
 	if body == null or not body.is_on_floor():
 		return

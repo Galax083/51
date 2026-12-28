@@ -1,0 +1,41 @@
+# Pre-commit hook configuration for The Slaughter~out!? (Galax083/51)
+# Install once:  pip install pre-commit && pre-commit install
+# Run manually:  pre-commit run --all-files
+
+default_stages: [pre-commit]
+fail_fast: false
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+        exclude: ^assets/|\.(import|uid)$
+      - id: trailing-whitespace
+        exclude: ^assets/|\.(import|uid)$
+      - id: check-added-large-files
+        args: [--maxkb=500]
+        exclude: ^assets/|\.(import|uid)$
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+        args: [--check]
+
+  - repo: https://github.com/Scony/godot-gdscript-toolkit
+    rev: 4.8.0
+    hooks:
+      - id: gdlint
+      - id: gdformat
+        args: [--check, --line-length=120]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        args: [--config=.gitleaks.toml]

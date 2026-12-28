@@ -10,6 +10,7 @@ extends Node
 const DEBUG_SUITE_PATH: String = "res://scripts/debug/DebugSuite.gd"
 const LIVE_QA_RUNNER_PATH: String = "res://scripts/tools/LiveQaRunner.gd"
 
+
 func _ready() -> void:
 	set_process(false)
 	set_physics_process(false)
@@ -19,14 +20,17 @@ func _ready() -> void:
 	if tree != null and not tree.process_frame.is_connected(_bootstrap_dev_tools):
 		tree.process_frame.connect(_bootstrap_dev_tools, CONNECT_ONE_SHOT)
 
+
 func can_bootstrap_script(script_path: String) -> bool:
 	return BuildCapabilities.are_dev_tools_enabled() and ResourceLoader.exists(script_path)
+
 
 func _bootstrap_dev_tools() -> void:
 	if not BuildCapabilities.are_dev_tools_enabled():
 		return
 	_attach_root_script("DebugSuite", DEBUG_SUITE_PATH)
 	_attach_root_script("LiveQaRunner", LIVE_QA_RUNNER_PATH)
+
 
 func _attach_root_script(node_name: String, script_path: String) -> Node:
 	if not can_bootstrap_script(script_path):

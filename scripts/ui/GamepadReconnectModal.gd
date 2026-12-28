@@ -6,8 +6,8 @@ extends Control
 
 signal pad_assigned(player_slot: int, device_id: int)
 signal keyboard_fallback_requested(player_slot: int)
-signal resume_requested()
-signal return_to_hub_requested()
+signal resume_requested
+signal return_to_hub_requested
 
 const ICON_MODE_PAD := "pad"
 const ICON_MODE_DISCONNECTED := "disconnected"
@@ -15,7 +15,8 @@ const ICON_MODE_KEYBOARD := "keyboard"
 const ICON_MODE_CPU := "cpu"
 
 
-class DeviceIconBadge extends PanelContainer:
+class DeviceIconBadge:
+	extends PanelContainer
 	var icon_mode: String = ICON_MODE_PAD:
 		set(v):
 			icon_mode = v
@@ -30,7 +31,9 @@ class DeviceIconBadge extends PanelContainer:
 
 	var _canvas: Control = null
 
-	func _init(mode: String = ICON_MODE_PAD, col: Color = UiThemeFactory.COL_ACCENT, sz: Vector2 = Vector2(48, 48)) -> void:
+	func _init(
+		mode: String = ICON_MODE_PAD, col: Color = UiThemeFactory.COL_ACCENT, sz: Vector2 = Vector2(48, 48)
+	) -> void:
 		icon_mode = mode
 		icon_color = col
 		custom_minimum_size = sz
@@ -54,7 +57,8 @@ class DeviceIconBadge extends PanelContainer:
 		)
 
 
-class _IconDrawCanvas extends Control:
+class _IconDrawCanvas:
+	extends Control
 	var _owner_badge: DeviceIconBadge = null
 
 	func _init(owner_badge: DeviceIconBadge) -> void:
@@ -74,31 +78,58 @@ class _IconDrawCanvas extends Control:
 			for i: int in range(4):
 				var kx: float = r.position.x + 3.5 + float(i) * 5.0
 				draw_line(Vector2(kx, r.position.y + 4.5), Vector2(kx + 2.5, r.position.y + 4.5), col, 1.6)
-			draw_line(Vector2(r.position.x + 5.0, r.position.y + 10.5), Vector2(r.position.x + 19.0, r.position.y + 10.5), col, 1.8)
+			draw_line(
+				Vector2(r.position.x + 5.0, r.position.y + 10.5),
+				Vector2(r.position.x + 19.0, r.position.y + 10.5),
+				col,
+				1.8
+			)
 		elif mode == ICON_MODE_CPU:
 			var r := Rect2(c - Vector2(9.0, 9.0), Vector2(18.0, 18.0))
 			draw_rect(r, col, false, 1.8)
 			draw_rect(Rect2(c - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color(col.r, col.g, col.b, 0.45), true)
 			for offset: float in [-4.5, 0.0, 4.5]:
-				draw_line(Vector2(r.position.x + 9.0 + offset, r.position.y - 3.5), Vector2(r.position.x + 9.0 + offset, r.position.y), col, 1.5)
-				draw_line(Vector2(r.position.x + 9.0 + offset, r.end.y), Vector2(r.position.x + 9.0 + offset, r.end.y + 3.5), col, 1.5)
-				draw_line(Vector2(r.position.x - 3.5, r.position.y + 9.0 + offset), Vector2(r.position.x, r.position.y + 9.0 + offset), col, 1.5)
-				draw_line(Vector2(r.end.x, r.position.y + 9.0 + offset), Vector2(r.end.x + 3.5, r.position.y + 9.0 + offset), col, 1.5)
+				draw_line(
+					Vector2(r.position.x + 9.0 + offset, r.position.y - 3.5),
+					Vector2(r.position.x + 9.0 + offset, r.position.y),
+					col,
+					1.5
+				)
+				draw_line(
+					Vector2(r.position.x + 9.0 + offset, r.end.y),
+					Vector2(r.position.x + 9.0 + offset, r.end.y + 3.5),
+					col,
+					1.5
+				)
+				draw_line(
+					Vector2(r.position.x - 3.5, r.position.y + 9.0 + offset),
+					Vector2(r.position.x, r.position.y + 9.0 + offset),
+					col,
+					1.5
+				)
+				draw_line(
+					Vector2(r.end.x, r.position.y + 9.0 + offset),
+					Vector2(r.end.x + 3.5, r.position.y + 9.0 + offset),
+					col,
+					1.5
+				)
 		else:
 			# Stylized gamepad body
-			var body_pts := PackedVector2Array([
-				c + Vector2(-9.0, -7.0),
-				c + Vector2(9.0, -7.0),
-				c + Vector2(13.0, -2.0),
-				c + Vector2(11.5, 7.5),
-				c + Vector2(7.0, 7.5),
-				c + Vector2(4.0, 3.0),
-				c + Vector2(-4.0, 3.0),
-				c + Vector2(-7.0, 7.5),
-				c + Vector2(-11.5, 7.5),
-				c + Vector2(-13.0, -2.0),
-				c + Vector2(-9.0, -7.0),
-			])
+			var body_pts := PackedVector2Array(
+				[
+					c + Vector2(-9.0, -7.0),
+					c + Vector2(9.0, -7.0),
+					c + Vector2(13.0, -2.0),
+					c + Vector2(11.5, 7.5),
+					c + Vector2(7.0, 7.5),
+					c + Vector2(4.0, 3.0),
+					c + Vector2(-4.0, 3.0),
+					c + Vector2(-7.0, 7.5),
+					c + Vector2(-11.5, 7.5),
+					c + Vector2(-13.0, -2.0),
+					c + Vector2(-9.0, -7.0),
+				]
+			)
 			draw_polyline(body_pts, col, 1.8, true)
 			# D-pad
 			draw_line(c + Vector2(-8.0, -2.0), c + Vector2(-4.0, -2.0), col, 1.6)
@@ -117,7 +148,8 @@ var _return_btn: Button = null
 var _resume_btn: Button = null
 
 var _slot_state: Dictionary = {
-	1: {"active": true, "is_cpu": false, "connected": true, "mode": "kbm", "device_id": -1, "label": "TASTIERA / MOUSE"},
+	1:
+	{"active": true, "is_cpu": false, "connected": true, "mode": "kbm", "device_id": -1, "label": "TASTIERA / MOUSE"},
 	2: {"active": false, "is_cpu": true, "connected": true, "mode": "cpu", "device_id": -1, "label": "CPU"},
 }
 var _slot_ui: Dictionary = {}
@@ -157,12 +189,7 @@ func _build_ui() -> void:
 	_modal_panel.name = "ReconnectGlassPanel"
 	_modal_panel.custom_minimum_size = Vector2(880, 0)
 	var modal_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(
-		UiThemeFactory.COL_ACCENT,
-		Color(0.044, 0.070, 0.056, 0.94),
-		2,
-		14,
-		34,
-		29
+		UiThemeFactory.COL_ACCENT, Color(0.044, 0.070, 0.056, 0.94), 2, 14, 34, 29
 	)
 	UiThemeFactory.apply_panel_style(_modal_panel, modal_sb)
 	UiThemeFactory.attach_glass_blur_backdrop(_modal_panel, Color(0.032, 0.054, 0.042, 0.80), 3.0)
@@ -189,7 +216,13 @@ func _build_ui() -> void:
 	UiThemeFactory.style_outlined_label(title_lbl, 30, UiThemeFactory.COL_TEXT, 3)
 	title_col.add_child(title_lbl)
 
-	_subtitle_lbl = UiThemeFactory.make_label("MATCH IN PAUSA · Riconnetti un pad o cambia dispositivo per riprendere", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.MAX_TEXT_SCALE, false)
+	_subtitle_lbl = UiThemeFactory.make_label(
+		"MATCH IN PAUSA · Riconnetti un pad o cambia dispositivo per riprendere",
+		"label",
+		UiThemeFactory.COL_DOSSIER,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	_subtitle_lbl.name = "ReconnectModalSubtitle"
 	title_col.add_child(_subtitle_lbl)
 
@@ -255,13 +288,17 @@ func _build_slot_card(slot: int, parent: Control) -> Dictionary:
 	var head := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
 	vbox.add_child(head)
 
-	var title_lbl := UiThemeFactory.make_label("GIOCATORE %d (P%d)" % [slot, slot], "19", UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false)
+	var title_lbl := UiThemeFactory.make_label(
+		"GIOCATORE %d (P%d)" % [slot, slot], "19", UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title_lbl)
 
 	var badge_panel := PanelContainer.new()
 	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var badge_lbl := UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false)
+	var badge_lbl := UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
 	badge_panel.add_child(badge_lbl)
 	head.add_child(badge_panel)
 
@@ -320,6 +357,7 @@ func update_slots(p1_info: Dictionary, p2_info: Dictionary) -> void:
 	_refresh_all_slots()
 	if visible and is_all_ready():
 		call_deferred("_focus_resume_button_if_ready")
+
 
 func _focus_resume_button_if_ready() -> void:
 	if not visible or not is_all_ready():
@@ -457,15 +495,13 @@ func _refresh_slot_card(slot: int) -> void:
 		kbm_btn.visible = false
 		kbm_spacer.visible = true
 
-	var card_sb: StyleBoxFlat = UiThemeFactory.make_panel_style(Color(border_col.r, border_col.g, border_col.b, 0.68), bg_col, 2, 10, 22, 20)
+	var card_sb: StyleBoxFlat = UiThemeFactory.make_panel_style(
+		Color(border_col.r, border_col.g, border_col.b, 0.68), bg_col, 2, 10, 22, 20
+	)
 	UiThemeFactory.apply_panel_style(card, card_sb)
 
 	var pill_sb: StyleBoxFlat = UiThemeFactory.make_capsule_chip_style(
-		Color(badge_col.r, badge_col.g, badge_col.b, 0.18),
-		Color(badge_col.r, badge_col.g, badge_col.b, 0.52),
-		6,
-		10,
-		3
+		Color(badge_col.r, badge_col.g, badge_col.b, 0.18), Color(badge_col.r, badge_col.g, badge_col.b, 0.52), 6, 10, 3
 	)
 	UiThemeFactory.apply_panel_style(badge_panel, pill_sb)
 	badge_lbl.text = badge_text
@@ -484,9 +520,7 @@ func _style_resume_button(enabled: bool) -> void:
 		UiThemeFactory.set_text_color(_resume_btn, UiThemeFactory.COL_TEXT_DARK, "font_hover_color")
 	else:
 		var dis_sb: StyleBoxFlat = UiThemeFactory.make_button_style(
-			Color(col.r, col.g, col.b, 0.28),
-			Color(col.r, col.g, col.b, 0.10),
-			1
+			Color(col.r, col.g, col.b, 0.28), Color(col.r, col.g, col.b, 0.10), 1
 		)
 		UiThemeFactory.apply_button_states(_resume_btn, null, null, null, null, dis_sb)
 		UiThemeFactory.set_text_color(_resume_btn, Color(col.r, col.g, col.b, 0.45), "font_disabled_color")

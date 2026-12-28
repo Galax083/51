@@ -1,6 +1,6 @@
 # The Slaughter~out!? — Game Design Document (`Alpha 0.1 Baseline`)
 
-> **Engine:** **Godot 4.8 (GDScript, Forward+)** · **Target:** Windows 64-bit / Linux / Steam Deck (60 FPS default su `Medium`)  
+> **Engine:** **Godot 4.8 (GDScript, Forward+)** · **Target:** Windows 64-bit / Linux / Steam Deck (60 FPS default su `Medium`)
 > **Base:** costruito sopra **`Beta 1.01`** (`tag: beta-1.01`) · **Fonte di verità:** GitHub `Galax083/51` (Drive `readonly`)
 
 ---

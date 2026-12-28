@@ -25,14 +25,16 @@ const QA_SANDBOX_PREFIX := "user://live_qa_sandbox/"
 const SETTINGS_VERSION := 3
 const SAVE_VERSION := 3
 const DIRTY_FLUSH_DEBOUNCE_SEC: float = 1.0
-
-var _qa_sandbox: bool = false
-var _progress_dirty: bool = false
-var _combat_active: bool = false
-var _dirty_flush_timer: Timer = null
-var _save_io_mutex: Mutex = Mutex.new()
-var _pending_save_task_id: int = -1
-var _progress_disk_writes: int = 0
+const UI_TEXT_SCALE_MIN: float = 1.0
+const UI_TEXT_SCALE_MAX: float = 2.0
+const UI_TEXT_SCALE_STEP: float = 0.05
+const CAPTION_SCALE_MIN: float = 0.75
+const CAPTION_SCALE_MAX: float = 2.0
+const CAPTION_SCALE_STEP: float = 0.05
+const TOAST_MIN_DURATION: float = 3.5
+const BANNER_MIN_DURATION: float = 2.0
+const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
+const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
 
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
@@ -130,7 +132,7 @@ var pending_match: Dictionary = {
 }
 var owl_cave_cage_enabled: bool = false
 var equipped_accessories: Array[String] = []
-var ai_difficulty: String = "normal" # easy | normal | hard | master
+var ai_difficulty: String = "normal"  # easy | normal | hard | master
 var active_tournament: Dictionary = {}
 
 # Impostazioni grafiche moderne (Forward+ PBR 2026) — default fluidi 60 FPS
@@ -147,10 +149,10 @@ var tournament_cam_mode: int = 0
 
 # Video (v1.4)
 var resolution_index: int = 0
-var window_mode: String = "windowed" # windowed | borderless | fullscreen
-var scaling_3d_mode: String = "fsr2" # bilinear | fsr | fsr2
+var window_mode: String = "windowed"  # windowed | borderless | fullscreen
+var scaling_3d_mode: String = "fsr2"  # bilinear | fsr | fsr2
 var scaling_3d_scale: float = 1.0
-var graphics_preset: String = "medium" # low | medium | high | ultra
+var graphics_preset: String = "medium"  # low | medium | high | ultra
 var vsync_enabled: bool = true
 var fps_cap: int = 0
 
@@ -175,16 +177,6 @@ var locale: String = "en"
 var locale_is_auto: bool = true
 
 # Accessibilità (v1.4)
-const UI_TEXT_SCALE_MIN: float = 1.0
-const UI_TEXT_SCALE_MAX: float = 2.0
-const UI_TEXT_SCALE_STEP: float = 0.05
-const CAPTION_SCALE_MIN: float = 0.75
-const CAPTION_SCALE_MAX: float = 2.0
-const CAPTION_SCALE_STEP: float = 0.05
-const TOAST_MIN_DURATION: float = 3.5
-const BANNER_MIN_DURATION: float = 2.0
-const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
-
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
 var high_contrast_enabled: bool = false
@@ -194,28 +186,39 @@ var sfx_captions_enabled: bool = true
 var caption_scale: float = 1.0
 var extended_notification_duration_enabled: bool = false
 
-const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
-
 var dev_overlay: CanvasLayer = null
 var save_recovery_pending: bool = false
 var pending_save_recovery: Dictionary = {}
 var last_quarantined_files: Array[String] = []
 var last_recovery_context: Dictionary = {}
+
+var _qa_sandbox: bool = false
+var _progress_dirty: bool = false
+var _combat_active: bool = false
+var _dirty_flush_timer: Timer = null
+var _save_io_mutex: Mutex = Mutex.new()
+var _pending_save_task_id: int = -1
+var _progress_disk_writes: int = 0
 var _pending_recovery_uid: String = ""
 var _pending_recovery_is_legacy: bool = false
 var _pending_failed_profile_args: Dictionary = {}
 
+
 func _p_settings() -> String:
 	return (QA_SANDBOX_PREFIX + "settings.cfg") if _qa_sandbox else SETTINGS_PATH
+
 
 func _p_active_profile() -> String:
 	return (QA_SANDBOX_PREFIX + "active_profile.cfg") if _qa_sandbox else ACTIVE_PROFILE_CFG_PATH
 
+
 func _p_profiles_dir() -> String:
 	return (QA_SANDBOX_PREFIX + "profiles") if _qa_sandbox else PROFILES_DIR
 
+
 func _p_save_data() -> String:
 	return (QA_SANDBOX_PREFIX + "save_data.json") if _qa_sandbox else SAVE_DATA_PATH
+
 
 func _ready() -> void:
 	var dev_tools_enabled: bool = BuildCapabilities.are_dev_tools_enabled()
@@ -237,28 +240,35 @@ func _ready() -> void:
 	if dev_tools_enabled:
 		call_deferred("_attach_dev_overlay")
 
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
 		flush_progress_if_dirty(false)
+
 
 func _on_dirty_flush_timeout() -> void:
 	if _combat_active:
 		return
 	flush_progress_if_dirty(true)
 
+
 func is_progress_dirty() -> bool:
 	return _progress_dirty
 
+
 func is_combat_active() -> bool:
 	return _combat_active
+
 
 func set_combat_active(active: bool) -> void:
 	_combat_active = active
 	if _combat_active and _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
 		_dirty_flush_timer.stop()
 
+
 func get_progress_disk_write_count() -> int:
 	return _progress_disk_writes
+
 
 func mark_progress_dirty() -> void:
 	if is_guest_session:
@@ -267,10 +277,12 @@ func mark_progress_dirty() -> void:
 	if not _combat_active and _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer) and is_inside_tree():
 		_dirty_flush_timer.start(DIRTY_FLUSH_DEBOUNCE_SEC)
 
+
 func wait_for_pending_progress_write() -> void:
 	if _pending_save_task_id >= 0:
 		WorkerThreadPool.wait_for_task_completion(_pending_save_task_id)
 		_pending_save_task_id = -1
+
 
 func flush_progress_if_dirty(allow_async: bool = true) -> Error:
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
@@ -280,6 +292,7 @@ func flush_progress_if_dirty(allow_async: bool = true) -> Error:
 			wait_for_pending_progress_write()
 		return OK
 	return save_progress(allow_async)
+
 
 func _attach_dev_overlay() -> void:
 	if not BuildCapabilities.are_dev_tools_enabled():
@@ -297,6 +310,7 @@ func _attach_dev_overlay() -> void:
 	dev_overlay = inst as CanvasLayer
 	add_child(dev_overlay)
 
+
 func _connect_event_bus() -> void:
 	if not has_node("/root/EventBus"):
 		return
@@ -307,21 +321,19 @@ func _connect_event_bus() -> void:
 	if not EventBus.match_finished.is_connected(_on_eventbus_match_finished):
 		EventBus.match_finished.connect(_on_eventbus_match_finished)
 
+
 func _on_eventbus_jankie_link_started(_attacker_id: String, _victim_id: String) -> void:
 	jankie_links_total += 1
 	mark_progress_dirty()
+
 
 func _on_eventbus_substitution_triggered(_actor_id: String, _player_slot: int) -> void:
 	substitutions_total += 1
 	mark_progress_dirty()
 
+
 func _on_eventbus_match_finished(
-	winner_id: String,
-	loser_id: String,
-	_mode: String,
-	p1_won: bool,
-	_p1_rounds: int,
-	_p2_rounds: int
+	winner_id: String, loser_id: String, _mode: String, p1_won: bool, _p1_rounds: int, _p2_rounds: int
 ) -> void:
 	set_combat_active(false)
 	matches_played += 1
@@ -335,13 +347,16 @@ func _on_eventbus_match_finished(
 	flush_progress_if_dirty(true)
 	profile_changed.emit()
 
+
 func _utc_now_iso() -> String:
 	return Time.get_datetime_string_from_system(true) + "Z"
+
 
 func _ensure_parent_dir(target_path: String) -> void:
 	var abs_dir: String = ProjectSettings.globalize_path(target_path).get_base_dir()
 	if not abs_dir.is_empty():
 		DirAccess.make_dir_recursive_absolute(abs_dir)
+
 
 func _atomic_write_text(target_path: String, text: String) -> Error:
 	_ensure_parent_dir(target_path)
@@ -363,6 +378,7 @@ func _atomic_write_text(target_path: String, text: String) -> Error:
 	if err != OK and FileAccess.file_exists(tmp_path):
 		DirAccess.remove_absolute(abs_tmp)
 	return err
+
 
 func _atomic_write_text_with_backup(target_path: String, text: String) -> Error:
 	_ensure_parent_dir(target_path)
@@ -403,6 +419,7 @@ func _atomic_write_text_with_backup(target_path: String, text: String) -> Error:
 			bf.close()
 	return OK
 
+
 func _normalize_json_for_checksum(v: Variant) -> Variant:
 	if v is Dictionary:
 		var out_d: Dictionary = {}
@@ -412,7 +429,7 @@ func _normalize_json_for_checksum(v: Variant) -> Variant:
 		return out_d
 	if v is Array:
 		var out_a: Array = []
-		for item: Variant in (v as Array):
+		for item: Variant in v as Array:
 			out_a.append(_normalize_json_for_checksum(item))
 		return out_a
 	if v is float:
@@ -420,6 +437,7 @@ func _normalize_json_for_checksum(v: Variant) -> Variant:
 		if is_finite(fv) and absf(fv) <= 9007199254740991.0 and fv == floor(fv):
 			return int(fv)
 	return v
+
 
 func _verify_profile_checksum(d: Dictionary) -> bool:
 	if not d.has("last_checksum_sha256"):
@@ -436,6 +454,7 @@ func _verify_profile_checksum(d: Dictionary) -> bool:
 		return true
 	var computed_raw: String = JSON.stringify(copy).sha256_text().to_lower()
 	return computed_raw == expected
+
 
 func _try_parse_profile_json_detailed(p: String) -> Dictionary:
 	if not FileAccess.file_exists(p):
@@ -462,12 +481,14 @@ func _try_parse_profile_json_detailed(p: String) -> Dictionary:
 		return {"ok": false, "data": {}, "reason": "checksum_mismatch"}
 	return {"ok": true, "data": d, "reason": "ok"}
 
+
 func _try_parse_profile_json(p: String) -> Dictionary:
 	var res: Dictionary = _try_parse_profile_json_detailed(p)
 	if bool(res.get("ok", false)):
 		var data_v: Variant = res.get("data", {})
 		return (data_v as Dictionary) if data_v is Dictionary else {}
 	return {}
+
 
 func _read_profile_json_with_status(path: String) -> Dictionary:
 	var bak_path: String = path + ".bak"
@@ -476,7 +497,13 @@ func _read_profile_json_with_status(path: String) -> Dictionary:
 
 	var primary_res: Dictionary = _try_parse_profile_json_detailed(path)
 	if bool(primary_res.get("ok", false)):
-		return {"status": "ok", "data": primary_res.get("data", {}), "corrupted_files": [], "reason": "ok", "file_path": path}
+		return {
+			"status": "ok",
+			"data": primary_res.get("data", {}),
+			"corrupted_files": [],
+			"reason": "ok",
+			"file_path": path
+		}
 
 	var primary_reason: String = str(primary_res.get("reason", "parse_error"))
 	var recovered_res: Dictionary = _try_parse_profile_json_detailed(bak_path)
@@ -503,7 +530,11 @@ func _read_profile_json_with_status(path: String) -> Dictionary:
 	if bak_exists:
 		damaged.append(bak_path)
 	var bak_reason: String = str(recovered_res.get("reason", "parse_error"))
-	var fail_reason: String = "checksum_mismatch" if (primary_reason == "checksum_mismatch" or bak_reason == "checksum_mismatch") else primary_reason
+	var fail_reason: String = (
+		"checksum_mismatch"
+		if (primary_reason == "checksum_mismatch" or bak_reason == "checksum_mismatch")
+		else primary_reason
+	)
 	return {
 		"status": "corrupted",
 		"data": {},
@@ -512,10 +543,12 @@ func _read_profile_json_with_status(path: String) -> Dictionary:
 		"file_path": path,
 	}
 
+
 func _read_json_dict_with_bak_recovery(path: String) -> Dictionary:
 	var res: Dictionary = _read_profile_json_with_status(path)
 	var data_v: Variant = res.get("data", {})
 	return (data_v as Dictionary) if data_v is Dictionary else {}
+
 
 func _quarantine_corrupted_files(paths: Array[String]) -> Array[String]:
 	var moved: Array[String] = []
@@ -550,10 +583,12 @@ func _quarantine_corrupted_files(paths: Array[String]) -> Array[String]:
 			printerr("[GameState] Impossibile spostare file corrotto in quarantena: ", src_path)
 	return moved
 
+
 func _emit_save_load_failed(reason: String, details: Dictionary) -> void:
 	printerr("[GameState] Errore caricamento salvataggio (%s): %s" % [reason, str(details)])
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").call("emit_save_load_failed", reason, details)
+
 
 func _emit_save_write_failed(scope: String, err: Error, extra: Dictionary = {}) -> void:
 	var reason: String = "permission_denied" if err == ERR_UNAUTHORIZED else "write_failed"
@@ -563,6 +598,7 @@ func _emit_save_write_failed(scope: String, err: Error, extra: Dictionary = {}) 
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").call("emit_save_write_failed", scope, reason, details)
 
+
 func _parse_string_array(raw: Variant) -> Array[String]:
 	var out: Array[String] = []
 	if raw is Array:
@@ -570,11 +606,13 @@ func _parse_string_array(raw: Variant) -> Array[String]:
 			out.append(str(x))
 	return out
 
+
 func _sanitize_hub_fighter(fighter_id: String) -> String:
 	var clean: String = fighter_id.strip_edges().to_lower()
 	if OFFICIAL_HUB_FIGHTERS.has(clean):
 		return clean
 	return "nastysean"
+
 
 func _sanitize_avatar_id(avatar_id: String) -> String:
 	var clean: String = avatar_id.strip_edges().to_lower()
@@ -582,6 +620,7 @@ func _sanitize_avatar_id(avatar_id: String) -> String:
 		if str(entry.get("id", "")) == clean:
 			return clean
 	return "fbi_shield"
+
 
 func _normalize_bracket_dict(raw: Variant) -> Dictionary:
 	var out: Dictionary = {"4": 0, "8": 0, "12": 0, "16": 0}
@@ -591,6 +630,7 @@ func _normalize_bracket_dict(raw: Variant) -> Dictionary:
 			var k: String = str(key_var)
 			out[k] = int(src[key_var])
 	return out
+
 
 func _normalize_custom_bindings(raw: Variant) -> Dictionary:
 	if not (raw is Dictionary):
@@ -640,6 +680,7 @@ func _normalize_custom_bindings(raw: Variant) -> Dictionary:
 		out["gamepad"] = gamepad_map
 	return out
 
+
 func _normalize_combo_trials(raw: Variant) -> Dictionary:
 	var out: Dictionary = {}
 	if not (raw is Dictionary):
@@ -652,12 +693,13 @@ func _normalize_combo_trials(raw: Variant) -> Dictionary:
 		var val: Variant = src[fid_v]
 		if val is Array:
 			var arr: Array[String] = []
-			for item: Variant in (val as Array):
+			for item: Variant in val as Array:
 				var entry: String = str(item).strip_edges()
 				if not entry.is_empty() and not arr.has(entry):
 					arr.append(entry)
 			out[fid] = arr
 	return out
+
 
 func _reset_profile_state() -> void:
 	slug_uid = ""
@@ -697,6 +739,7 @@ func _reset_profile_state() -> void:
 	evidence_collected.clear()
 	combo_trials_completed.clear()
 
+
 func is_valid_slug_uid(uid: String) -> bool:
 	if uid.length() != 13:
 		return false
@@ -709,6 +752,7 @@ func is_valid_slug_uid(uid: String) -> bool:
 		if not (is_digit or is_hex_upper):
 			return false
 	return true
+
 
 func _normalize_abs_path(raw_path: String) -> String:
 	if raw_path.strip_edges().is_empty():
@@ -726,6 +770,7 @@ func _normalize_abs_path(raw_path: String) -> String:
 		abs_path = abs_path.left(abs_path.length() - 1)
 	return abs_path
 
+
 func _is_path_within_dir(target_path: String, base_dir: String) -> bool:
 	var norm_target: String = _normalize_abs_path(target_path)
 	var norm_base: String = _normalize_abs_path(base_dir)
@@ -736,6 +781,7 @@ func _is_path_within_dir(target_path: String, base_dir: String) -> bool:
 	var base_prefix: String = norm_base if norm_base.ends_with("/") else (norm_base + "/")
 	return norm_target.begins_with(base_prefix)
 
+
 func get_profile_save_path(uid: String = "") -> String:
 	var target_uid: String = uid if not uid.is_empty() else slug_uid
 	if not is_valid_slug_uid(target_uid):
@@ -745,12 +791,14 @@ func get_profile_save_path(uid: String = "") -> String:
 		return ""
 	return save_path
 
+
 func _write_active_profile_cfg(uid: String) -> Error:
 	if not is_valid_slug_uid(uid):
 		return ERR_INVALID_PARAMETER
 	var cfg := ConfigFile.new()
 	cfg.set_value("active", "slug_uid", uid)
 	return _atomic_write_text(_p_active_profile(), cfg.encode_to_text())
+
 
 func _read_active_profile_uid() -> String:
 	if not FileAccess.file_exists(_p_active_profile()):
@@ -762,6 +810,7 @@ func _read_active_profile_uid() -> String:
 	if not is_valid_slug_uid(raw_uid):
 		return ""
 	return raw_uid
+
 
 func _load_profile_by_uid_with_status(uid: String) -> Dictionary:
 	wait_for_pending_progress_write()
@@ -791,12 +840,20 @@ func _load_profile_by_uid_with_status(uid: String) -> Dictionary:
 		"file_path": path,
 	}
 
+
 func _load_profile_by_uid(uid: String) -> bool:
 	var res: Dictionary = _load_profile_by_uid_with_status(uid)
 	var status: String = str(res.get("status", "missing"))
 	return status == "ok" or status == "recovered_bak"
 
-func _enter_save_corruption_recovery(damaged_files: Array[String], recovery_uid: String, is_legacy: bool, fail_reason: String = "corrupted", file_path: String = "") -> void:
+
+func _enter_save_corruption_recovery(
+	damaged_files: Array[String],
+	recovery_uid: String,
+	is_legacy: bool,
+	fail_reason: String = "corrupted",
+	file_path: String = ""
+) -> void:
 	var quarantined: Array[String] = _quarantine_corrupted_files(damaged_files)
 	save_recovery_pending = true
 	last_quarantined_files = quarantined
@@ -807,12 +864,16 @@ func _enter_save_corruption_recovery(damaged_files: Array[String], recovery_uid:
 	var target_file: String = file_path
 	if target_file.is_empty():
 		target_file = _p_save_data() if is_legacy else get_profile_save_path(recovery_uid)
+	var recovery_msg := (
+		"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
+		+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
+	)
 	pending_save_recovery = {
 		"status": "failed",
 		"slug_uid": recovery_uid,
 		"file_path": target_file,
 		"reason": fail_reason,
-		"message": "Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. Puoi ripristinare un backup esportato oppure creare un nuovo profilo.",
+		"message": recovery_msg,
 	}
 	last_recovery_context = {
 		"profile_uid": recovery_uid,
@@ -822,6 +883,7 @@ func _enter_save_corruption_recovery(damaged_files: Array[String], recovery_uid:
 		"file_path": target_file,
 	}
 	_emit_save_load_failed("corrupted", last_recovery_context)
+
 
 func retry_save_load() -> bool:
 	if not save_recovery_pending:
@@ -867,6 +929,7 @@ func retry_save_load() -> bool:
 				last_quarantined_files.append(q)
 	return false
 
+
 func confirm_new_profile_after_corruption() -> void:
 	save_recovery_pending = false
 	pending_save_recovery.clear()
@@ -879,11 +942,13 @@ func confirm_new_profile_after_corruption() -> void:
 	slug_uid = ""
 	save_recovery_resolved.emit("new_profile")
 
+
 func normalize_locale(raw_locale: String) -> String:
 	var clean: String = raw_locale.strip_edges().to_lower().replace("-", "_")
 	if clean == "it" or clean.begins_with("it_") or clean == "italian":
 		return "it"
 	return "en"
+
 
 func detect_initial_locale() -> String:
 	if has_node("/root/SteamManager"):
@@ -897,10 +962,12 @@ func detect_initial_locale() -> String:
 		os_loc = OS.get_locale()
 	return normalize_locale(os_loc)
 
+
 func _apply_locale_runtime(new_locale: String) -> void:
 	locale = normalize_locale(new_locale)
 	TranslationServer.set_locale(locale)
 	compute_investigator_rank()
+
 
 func apply_detected_locale(detected_locale: String) -> void:
 	if not locale_is_auto:
@@ -912,6 +979,7 @@ func apply_detected_locale(detected_locale: String) -> void:
 	locale_changed.emit(locale)
 	settings_changed.emit()
 
+
 func set_locale(new_locale: String, persist: bool = true) -> void:
 	var normalized: String = normalize_locale(new_locale)
 	var changed: bool = (normalized != locale) or locale_is_auto
@@ -922,6 +990,7 @@ func set_locale(new_locale: String, persist: bool = true) -> void:
 	if changed:
 		locale_changed.emit(locale)
 		settings_changed.emit()
+
 
 func load_data() -> void:
 	wait_for_pending_progress_write()
@@ -954,12 +1023,13 @@ func load_data() -> void:
 					"slug_uid": slug_uid,
 					"file_path": str(active_res.get("file_path", get_profile_save_path(slug_uid))),
 					"reason": rec_reason,
-					"message": "AVVISO INTEGRITÀ: profilo %s ripristinato automaticamente dal backup (.bak)." % agent_tag,
+					"message":
+					"AVVISO INTEGRITÀ: profilo %s ripristinato automaticamente dal backup (.bak)." % agent_tag,
 				}
 			return
 		if active_status == "corrupted":
 			var damaged_active: Array[String] = []
-			for p_var: Variant in (active_res.get("corrupted_files", []) as Array):
+			for p_var: Variant in active_res.get("corrupted_files", []) as Array:
 				damaged_active.append(str(p_var))
 			_enter_save_corruption_recovery(
 				damaged_active,
@@ -970,7 +1040,9 @@ func load_data() -> void:
 			)
 			return
 
-	var has_legacy_json: bool = FileAccess.file_exists(_p_save_data()) or FileAccess.file_exists(_p_save_data() + ".bak")
+	var has_legacy_json: bool = (
+		FileAccess.file_exists(_p_save_data()) or FileAccess.file_exists(_p_save_data() + ".bak")
+	)
 	var has_legacy_cfg: bool = (not _qa_sandbox) and FileAccess.file_exists(LEGACY_SAVE_PATH)
 	if has_legacy_json or has_legacy_cfg:
 		var loaded_legacy: bool = false
@@ -988,7 +1060,7 @@ func load_data() -> void:
 					legacy_fail_reason = str(legacy_res.get("reason", "parse_error"))
 			elif legacy_status == "corrupted" and not has_legacy_cfg:
 				var damaged_legacy: Array[String] = []
-				for p_var: Variant in (legacy_res.get("corrupted_files", []) as Array):
+				for p_var: Variant in legacy_res.get("corrupted_files", []) as Array:
 					damaged_legacy.append(str(p_var))
 				_enter_save_corruption_recovery(
 					damaged_legacy,
@@ -1024,7 +1096,8 @@ func load_data() -> void:
 					"slug_uid": slug_uid,
 					"file_path": _p_save_data(),
 					"reason": legacy_fail_reason,
-					"message": "AVVISO INTEGRITÀ: profilo %s ripristinato automaticamente dal backup (.bak)." % agent_tag,
+					"message":
+					"AVVISO INTEGRITÀ: profilo %s ripristinato automaticamente dal backup (.bak)." % agent_tag,
 				}
 			return
 
@@ -1034,11 +1107,14 @@ func load_data() -> void:
 	auto_login_banner_pending = false
 	slug_uid = ""
 
+
 func _load_settings_cfg(path: String) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
-	resolution_index = clampi(int(cfg.get_value("video", "resolution_index", resolution_index)), 0, VIDEO_RESOLUTIONS.size() - 1)
+	resolution_index = clampi(
+		int(cfg.get_value("video", "resolution_index", resolution_index)), 0, VIDEO_RESOLUTIONS.size() - 1
+	)
 	window_mode = str(cfg.get_value("video", "window_mode", window_mode)).to_lower()
 	scaling_3d_mode = str(cfg.get_value("video", "scaling_3d_mode", scaling_3d_mode)).to_lower()
 	scaling_3d_scale = clampf(float(cfg.get_value("video", "scaling_3d_scale", scaling_3d_scale)), 0.5, 1.0)
@@ -1072,18 +1148,22 @@ func _load_settings_cfg(path: String) -> void:
 	var raw_binds: Variant = cfg.get_value("controls", "custom_bindings", {})
 	custom_bindings = _normalize_custom_bindings(raw_binds)
 
-	screen_shake_percent = clampf(float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0)
+	screen_shake_percent = clampf(
+		float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0
+	)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
 	high_contrast_enabled = bool(cfg.get_value("accessibility", "high_contrast_enabled", high_contrast_enabled))
-	ui_text_scale = clampf(float(cfg.get_value("accessibility", "ui_text_scale", ui_text_scale)), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
+	ui_text_scale = clampf(
+		float(cfg.get_value("accessibility", "ui_text_scale", ui_text_scale)), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX
+	)
 	captions_enabled = bool(cfg.get_value("accessibility", "captions_enabled", captions_enabled))
 	sfx_captions_enabled = bool(cfg.get_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled))
-	caption_scale = clampf(float(cfg.get_value("accessibility", "caption_scale", caption_scale)), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
-	extended_notification_duration_enabled = bool(cfg.get_value(
-		"accessibility",
-		"extended_notification_duration_enabled",
-		extended_notification_duration_enabled
-	))
+	caption_scale = clampf(
+		float(cfg.get_value("accessibility", "caption_scale", caption_scale)), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX
+	)
+	extended_notification_duration_enabled = bool(
+		cfg.get_value("accessibility", "extended_notification_duration_enabled", extended_notification_duration_enabled)
+	)
 
 	if cfg.has_section_key("general", "locale"):
 		var raw_loc: String = str(cfg.get_value("general", "locale", "")).strip_edges().to_lower()
@@ -1108,6 +1188,7 @@ func _load_settings_cfg(path: String) -> void:
 		scaling_3d_mode = "fsr2"
 		scaling_3d_scale = 1.0
 		save_settings()
+
 
 func _apply_progress_dict(d: Dictionary) -> void:
 	var raw_uid: String = str(d.get("slug_uid", "")).strip_edges()
@@ -1144,7 +1225,9 @@ func _apply_progress_dict(d: Dictionary) -> void:
 
 	matches_played = int(d.get("matches_played", matches_played))
 	matches_won = int(d.get("matches_won", matches_won))
-	tournament_wins_by_bracket = _normalize_bracket_dict(d.get("tournament_wins_by_bracket", tournament_wins_by_bracket))
+	tournament_wins_by_bracket = _normalize_bracket_dict(
+		d.get("tournament_wins_by_bracket", tournament_wins_by_bracket)
+	)
 	var fu: Variant = d.get("fighter_usage", {})
 	fighter_usage = (fu as Dictionary).duplicate(true) if fu is Dictionary else {}
 	max_combo_damage = int(d.get("max_combo_damage", max_combo_damage))
@@ -1155,11 +1238,13 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	evidence_collected = _parse_string_array(d.get("evidence_collected", []))
 	combo_trials_completed = _normalize_combo_trials(d.get("combo_trials_completed", {}))
 
+
 func _load_progress_json(path: String) -> void:
 	var d: Dictionary = _read_json_dict_with_bak_recovery(path)
 	if d.is_empty():
 		return
 	_apply_progress_dict(d)
+
 
 func _load_legacy_cfg(path: String) -> void:
 	var cfg := ConfigFile.new()
@@ -1194,6 +1279,7 @@ func _load_legacy_cfg(path: String) -> void:
 	master_volume = float(cfg.get_value("settings", "master_volume", master_volume))
 	music_volume = float(cfg.get_value("settings", "music_volume", music_volume))
 	sfx_volume = float(cfg.get_value("settings", "sfx_volume", sfx_volume))
+
 
 func save_settings(emit_failure: bool = true) -> Error:
 	var cfg := ConfigFile.new()
@@ -1249,6 +1335,7 @@ func save_settings(emit_failure: bool = true) -> Error:
 		_emit_save_write_failed("settings", err)
 	return err
 
+
 func _build_state_dict() -> Dictionary:
 	return {
 		"save_version": SAVE_VERSION,
@@ -1287,6 +1374,7 @@ func _build_state_dict() -> Dictionary:
 		"combo_trials_completed": combo_trials_completed,
 	}
 
+
 func _write_progress_payload_locked(target_path: String, payload: String, emit_failure_deferred: bool = false) -> Error:
 	_save_io_mutex.lock()
 	var err: Error = _atomic_write_text_with_backup(target_path, payload)
@@ -1294,6 +1382,7 @@ func _write_progress_payload_locked(target_path: String, payload: String, emit_f
 	if err != OK and emit_failure_deferred:
 		call_deferred("_emit_save_write_failed", "progress", err)
 	return err
+
 
 func save_progress(async_write: bool = false, emit_failure: bool = true) -> Error:
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
@@ -1342,6 +1431,7 @@ func save_progress(async_write: bool = false, emit_failure: bool = true) -> Erro
 		_emit_save_write_failed("progress", err)
 	return err
 
+
 func validate_agent_tag(raw_tag: String) -> Dictionary:
 	var clean: String = raw_tag.strip_edges().to_upper()
 	if clean.length() < 3:
@@ -1357,26 +1447,36 @@ func validate_agent_tag(raw_tag: String) -> Dictionary:
 			return {"ok": false, "clean": clean, "error": tr("IDME_ERR_TAG_INVALID_CHARS")}
 	return {"ok": true, "clean": clean, "error": ""}
 
+
 func get_build_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
 
+
 func generate_slug_uid(tag: String, extra_seed: String = "") -> String:
-	var raw_seed: String = "%s|%s|%d|%d" % [
-		tag.strip_edges().to_upper(),
-		extra_seed,
-		int(Time.get_unix_time_from_system()),
-		Time.get_ticks_usec(),
-	]
+	var raw_seed: String = (
+		"%s|%s|%d|%d"
+		% [
+			tag.strip_edges().to_upper(),
+			extra_seed,
+			int(Time.get_unix_time_from_system()),
+			Time.get_ticks_usec(),
+		]
+	)
 	var digest: String = raw_seed.sha256_text().to_upper()
 	return "SLG-%s-%s" % [digest.substr(0, 4), digest.substr(4, 4)]
+
 
 func generate_unique_slug_uid(tag: String = "AGENT") -> String:
 	var candidate_uid: String = generate_slug_uid(tag, "new")
 	var attempt: int = 0
-	while DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("%s/%s" % [_p_profiles_dir(), candidate_uid])) and attempt < 8:
+	while (
+		DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("%s/%s" % [_p_profiles_dir(), candidate_uid]))
+		and attempt < 8
+	):
 		attempt += 1
 		candidate_uid = generate_slug_uid(tag, "retry_%d" % attempt)
 	return candidate_uid
+
 
 func compute_investigator_rank() -> String:
 	var score: int = (
@@ -1395,6 +1495,7 @@ func compute_investigator_rank() -> String:
 	rank = tr("RANK_LV_1")
 	return rank
 
+
 func start_guest_session(fighter_id: String = "") -> void:
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
 		_dirty_flush_timer.stop()
@@ -1412,7 +1513,10 @@ func start_guest_session(fighter_id: String = "") -> void:
 	profile_changed.emit()
 	hub_fighter_changed.emit(hub_fighter_id)
 
-func create_profile(raw_tag: String, avatar_id: String, fighter_id: String, preferred_slug_uid: String = "") -> Dictionary:
+
+func create_profile(
+	raw_tag: String, avatar_id: String, fighter_id: String, preferred_slug_uid: String = ""
+) -> Dictionary:
 	var validation: Dictionary = validate_agent_tag(raw_tag)
 	if not bool(validation["ok"]):
 		return {"ok": false, "slug_uid": "", "error": str(validation["error"])}
@@ -1464,6 +1568,7 @@ func create_profile(raw_tag: String, avatar_id: String, fighter_id: String, pref
 	hub_fighter_changed.emit(hub_fighter_id)
 	return {"ok": true, "slug_uid": slug_uid, "error": ""}
 
+
 func retry_failed_write(scope: String) -> Error:
 	match scope:
 		"settings":
@@ -1483,6 +1588,7 @@ func retry_failed_write(scope: String) -> Error:
 		_:
 			return save_progress(false, false)
 
+
 func update_profile_identity(new_tag: String, new_avatar: String, new_fighter_id: String) -> Dictionary:
 	var validation: Dictionary = validate_agent_tag(new_tag)
 	if not bool(validation["ok"]):
@@ -1499,6 +1605,7 @@ func update_profile_identity(new_tag: String, new_avatar: String, new_fighter_id
 	if hub_fighter_id != old_fighter:
 		hub_fighter_changed.emit(hub_fighter_id)
 	return {"ok": true, "slug_uid": slug_uid, "error": ""}
+
 
 func list_profiles() -> Array[Dictionary]:
 	wait_for_pending_progress_write()
@@ -1518,23 +1625,30 @@ func list_profiles() -> Array[Dictionary]:
 				var d: Dictionary = _read_json_dict_with_bak_recovery(save_path)
 				if not d.is_empty():
 					var uid_val: String = entry
-					profiles.append({
-						"slug_uid": uid_val,
-						"agent_tag": str(d.get("agent_tag", "AGENT-00")),
-						"agent_avatar": _sanitize_avatar_id(str(d.get("agent_avatar", "fbi_shield"))),
-						"hub_fighter_id": _sanitize_hub_fighter(str(d.get("hub_fighter_id", "nastysean"))),
-						"rank": str(d.get("rank", tr("RANK_LV_1"))),
-						"last_updated_utc": str(d.get("last_updated_utc", "")),
-						"is_active": uid_val == slug_uid,
-					})
+					(
+						profiles
+						. append(
+							{
+								"slug_uid": uid_val,
+								"agent_tag": str(d.get("agent_tag", "AGENT-00")),
+								"agent_avatar": _sanitize_avatar_id(str(d.get("agent_avatar", "fbi_shield"))),
+								"hub_fighter_id": _sanitize_hub_fighter(str(d.get("hub_fighter_id", "nastysean"))),
+								"rank": str(d.get("rank", tr("RANK_LV_1"))),
+								"last_updated_utc": str(d.get("last_updated_utc", "")),
+								"is_active": uid_val == slug_uid,
+							}
+						)
+					)
 		entry = dir.get_next()
 	dir.list_dir_end()
-	profiles.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if bool(a["is_active"]) != bool(b["is_active"]):
-			return bool(a["is_active"])
-		return str(a["last_updated_utc"]) > str(b["last_updated_utc"])
+	profiles.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			if bool(a["is_active"]) != bool(b["is_active"]):
+				return bool(a["is_active"])
+			return str(a["last_updated_utc"]) > str(b["last_updated_utc"])
 	)
 	return profiles
+
 
 func switch_profile(target_uid: String) -> bool:
 	if not is_valid_slug_uid(target_uid):
@@ -1552,6 +1666,7 @@ func switch_profile(target_uid: String) -> bool:
 	profile_switched.emit(slug_uid)
 	hub_fighter_changed.emit(hub_fighter_id)
 	return true
+
 
 func _remove_dir_recursive_abs(abs_dir: String) -> bool:
 	if abs_dir.is_empty() or not DirAccess.dir_exists_absolute(abs_dir):
@@ -1574,6 +1689,7 @@ func _remove_dir_recursive_abs(abs_dir: String) -> bool:
 	dir.list_dir_end()
 	return DirAccess.remove_absolute(abs_dir) == OK
 
+
 func delete_profile(target_uid: String, allow_active: bool = false) -> Dictionary:
 	wait_for_pending_progress_write()
 	var clean_uid: String = target_uid.strip_edges().to_upper()
@@ -1583,9 +1699,13 @@ func delete_profile(target_uid: String, allow_active: bool = false) -> Dictionar
 	if not DirAccess.dir_exists_absolute(prof_dir_abs):
 		return {"ok": false, "deleted_uid": "", "error": "Profilo locale non trovato."}
 
-	var is_active: bool = (clean_uid == slug_uid)
+	var is_active: bool = clean_uid == slug_uid
 	if is_active and not allow_active:
-		return {"ok": false, "deleted_uid": "", "error": "Non puoi eliminare il profilo attivo. Attiva prima un altro profilo."}
+		return {
+			"ok": false,
+			"deleted_uid": "",
+			"error": "Non puoi eliminare il profilo attivo. Attiva prima un altro profilo."
+		}
 
 	if not _remove_dir_recursive_abs(prof_dir_abs):
 		return {"ok": false, "deleted_uid": "", "error": "Impossibile eliminare i file del profilo locale."}
@@ -1610,6 +1730,7 @@ func delete_profile(target_uid: String, allow_active: bool = false) -> Dictionar
 
 	return {"ok": true, "deleted_uid": clean_uid, "error": ""}
 
+
 func list_profile_backups(target_dir: String = "user://backups") -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var clean_dir: String = target_dir.rstrip("/")
@@ -1630,19 +1751,26 @@ func list_profile_backups(target_dir: String = "user://backups") -> Array[Dictio
 				var uid_val: String = str(parsed.get("slug_uid", ""))
 				var upd_val: String = str(parsed.get("last_updated_utc", ""))
 				var short_date: String = upd_val.left(10) if upd_val.length() >= 10 else "Data N/D"
-				out.append({
-					"path": full_path,
-					"agent_tag": tag_val,
-					"slug_uid": uid_val,
-					"last_updated_utc": upd_val,
-					"display_label": "%s • %s" % [tag_val, short_date],
-				})
+				(
+					out
+					. append(
+						{
+							"path": full_path,
+							"agent_tag": tag_val,
+							"slug_uid": uid_val,
+							"last_updated_utc": upd_val,
+							"display_label": "%s • %s" % [tag_val, short_date],
+						}
+					)
+				)
 		entry = dir.get_next()
 	dir.list_dir_end()
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return str(a.get("last_updated_utc", "")) > str(b.get("last_updated_utc", ""))
+	out.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			return str(a.get("last_updated_utc", "")) > str(b.get("last_updated_utc", ""))
 	)
 	return out
+
 
 func export_profile_backup(target_dir: String = "user://backups") -> String:
 	if is_guest_session:
@@ -1674,12 +1802,14 @@ func export_profile_backup(target_dir: String = "user://backups") -> String:
 		return ""
 	return out_path
 
+
 func consume_save_recovery_notice() -> Dictionary:
 	if pending_save_recovery.is_empty():
 		return {}
 	var out: Dictionary = pending_save_recovery.duplicate(true)
 	pending_save_recovery.clear()
 	return out
+
 
 func import_profile_backup(path: String) -> Dictionary:
 	var clean_path: String = path.strip_edges()
@@ -1689,7 +1819,12 @@ func import_profile_backup(path: String) -> Dictionary:
 	if not bool(parsed_res.get("ok", false)):
 		var reason: String = str(parsed_res.get("reason", "parse_error"))
 		if reason == "checksum_mismatch":
-			return {"ok": false, "slug_uid": "", "agent_tag": "", "error": "Checksum SHA256 non valido: il backup risulta danneggiato o alterato."}
+			return {
+				"ok": false,
+				"slug_uid": "",
+				"agent_tag": "",
+				"error": "Checksum SHA256 non valido: il backup risulta danneggiato o alterato."
+			}
 		return {"ok": false, "slug_uid": "", "agent_tag": "", "error": "Formato backup JSON non valido."}
 
 	var d: Dictionary = (parsed_res.get("data", {}) as Dictionary).duplicate(true)
@@ -1726,16 +1861,28 @@ func import_profile_backup(path: String) -> Dictionary:
 	var payload: String = JSON.stringify(d, "\t")
 	var write_err: Error = _write_progress_payload_locked(abs_target, payload, false)
 	if write_err != OK:
-		return {"ok": false, "slug_uid": target_uid, "agent_tag": "", "error": "Impossibile scrivere il profilo ripristinato sul disco."}
+		return {
+			"ok": false,
+			"slug_uid": target_uid,
+			"agent_tag": "",
+			"error": "Impossibile scrivere il profilo ripristinato sul disco."
+		}
 	var cfg_err: Error = _write_active_profile_cfg(target_uid)
 	if cfg_err != OK:
-		return {"ok": false, "slug_uid": target_uid, "agent_tag": "", "error": "Impossibile aggiornare il profilo attivo."}
+		return {
+			"ok": false, "slug_uid": target_uid, "agent_tag": "", "error": "Impossibile aggiornare il profilo attivo."
+		}
 
 	var was_recovery: bool = save_recovery_pending
 	var load_res: Dictionary = _load_profile_by_uid_with_status(target_uid)
 	var load_status: String = str(load_res.get("status", "missing"))
 	if load_status != "ok" and load_status != "recovered_bak":
-		return {"ok": false, "slug_uid": target_uid, "agent_tag": "", "error": "Errore nel ricaricamento del profilo importato."}
+		return {
+			"ok": false,
+			"slug_uid": target_uid,
+			"agent_tag": "",
+			"error": "Errore nel ricaricamento del profilo importato."
+		}
 
 	save_recovery_pending = false
 	pending_save_recovery.clear()
@@ -1753,11 +1900,13 @@ func import_profile_backup(path: String) -> Dictionary:
 		save_recovery_resolved.emit("reloaded")
 	return {"ok": true, "slug_uid": slug_uid, "agent_tag": agent_tag, "error": ""}
 
+
 func consume_auto_login_banner() -> String:
 	if not auto_login_banner_pending:
 		return ""
 	auto_login_banner_pending = false
 	return tr("IDME_WELCOME_BACK_BANNER") % agent_tag
+
 
 func record_combo_damage(dmg: int) -> void:
 	if dmg > max_combo_damage:
@@ -1765,12 +1914,14 @@ func record_combo_damage(dmg: int) -> void:
 		mark_progress_dirty()
 		profile_changed.emit()
 
+
 func record_tournament_bracket_win(bracket_size: int, fighter_id: String) -> void:
 	var key: String = str(bracket_size)
 	tournament_wins_by_bracket[key] = int(tournament_wins_by_bracket.get(key, 0)) + 1
 	if not fighter_id.is_empty():
 		fighter_usage[fighter_id] = int(fighter_usage.get(fighter_id, 0)) + 1
 	record_tournament_win(fighter_id)
+
 
 func mark_bunker_file_examined(fighter_id: String) -> void:
 	if fighter_id.is_empty():
@@ -1781,6 +1932,7 @@ func mark_bunker_file_examined(fighter_id: String) -> void:
 		save_progress()
 		profile_changed.emit()
 
+
 func certify_training_combo(combo_id: String) -> void:
 	if combo_id.is_empty():
 		return
@@ -1789,6 +1941,7 @@ func certify_training_combo(combo_id: String) -> void:
 		compute_investigator_rank()
 		save_progress()
 		profile_changed.emit()
+
 
 func _resolve_combo_trial_key(fighter_id: String, move_index: int, move_id: String = "") -> String:
 	var clean_id: String = move_id.strip_edges()
@@ -1801,6 +1954,7 @@ func _resolve_combo_trial_key(fighter_id: String, move_index: int, move_id: Stri
 			if not resolved_id.is_empty():
 				return resolved_id
 	return "idx_%d" % move_index
+
 
 func mark_combo_trial_completed(fighter_id: String, move_index: int, move_id: String = "") -> bool:
 	var fid: String = fighter_id.strip_edges().to_lower()
@@ -1821,6 +1975,7 @@ func mark_combo_trial_completed(fighter_id: String, move_index: int, move_id: St
 	profile_changed.emit()
 	return true
 
+
 func is_combo_trial_completed(fighter_id: String, move_index: int, move_id: String = "") -> bool:
 	var fid: String = fighter_id.strip_edges().to_lower()
 	if fid.is_empty() or not combo_trials_completed.has(fid):
@@ -1836,6 +1991,7 @@ func is_combo_trial_completed(fighter_id: String, move_index: int, move_id: Stri
 		return true
 	return false
 
+
 func get_fighter_trials_completed_count(fighter_id: String) -> int:
 	var fid: String = fighter_id.strip_edges().to_lower()
 	if fid.is_empty() or not combo_trials_completed.has(fid):
@@ -1845,6 +2001,7 @@ func get_fighter_trials_completed_count(fighter_id: String) -> int:
 		return (existing as Array).size()
 	return 0
 
+
 func get_total_trials_completed_count() -> int:
 	var total: int = 0
 	for fid_v: Variant in combo_trials_completed.keys():
@@ -1852,6 +2009,7 @@ func get_total_trials_completed_count() -> int:
 		if existing is Array:
 			total += (existing as Array).size()
 	return total
+
 
 func get_primary_fighter() -> String:
 	if not fighter_usage.is_empty():
@@ -1866,12 +2024,14 @@ func get_primary_fighter() -> String:
 			return _sanitize_hub_fighter(best_id)
 	return _sanitize_hub_fighter(hub_fighter_id)
 
+
 func get_avatar_info(avatar_id: String = "") -> Dictionary:
 	var target: String = avatar_id.strip_edges().to_lower() if not avatar_id.is_empty() else agent_avatar
 	for entry: Dictionary in AGENT_AVATARS:
 		if str(entry.get("id", "")) == target:
 			return entry
 	return AGENT_AVATARS[0]
+
 
 func _sanitize_equipped_accessories(raw_ids: Array[String]) -> Array[String]:
 	var clean: Array[String] = []
@@ -1886,10 +2046,12 @@ func _sanitize_equipped_accessories(raw_ids: Array[String]) -> Array[String]:
 			break
 	return clean
 
+
 func toggle_accessory(acc_id: String) -> bool:
 	# DEC-02: tutti i 21 accessori sono sempre attivi sotto cap StatModifier.compose (nessun toggle manuale ON/OFF).
 	var target: String = acc_id.strip_edges().to_lower()
 	return not GameDatabase.get_wardrobe_accessory(target).is_empty()
+
 
 func get_active_wardrobe_modifiers() -> Array[StatModifier]:
 	var out: Array[StatModifier] = []
@@ -1902,14 +2064,17 @@ func get_active_wardrobe_modifiers() -> Array[StatModifier]:
 			out.append(mod)
 	return out
 
+
 func get_composed_wardrobe_modifier() -> StatModifier:
 	return StatModifier.compose(get_active_wardrobe_modifiers())
+
 
 func save_data() -> void:
 	save_progress()
 	save_settings()
 	if has_node("/root/SteamManager"):
 		get_node("/root/SteamManager").sync_cloud()
+
 
 func apply_graphics_preset(preset: String) -> void:
 	var p: String = preset.to_lower()
@@ -1956,6 +2121,7 @@ func apply_graphics_preset(preset: String) -> void:
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_settings_applied(graphics_preset)
 
+
 func apply_video_settings(vp: Viewport = null) -> void:
 	Engine.max_fps = maxi(0, fps_cap)
 	var target_vp: Viewport = vp
@@ -1980,6 +2146,7 @@ func apply_video_settings(vp: Viewport = null) -> void:
 			DisplayServer.window_set_size(res)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED)
 
+
 func set_agent_tag(new_tag: String) -> void:
 	var clean: String = new_tag.strip_edges().left(16)
 	if clean.is_empty():
@@ -1987,6 +2154,7 @@ func set_agent_tag(new_tag: String) -> void:
 	agent_tag = clean.to_upper()
 	save_progress()
 	profile_changed.emit()
+
 
 func apply_karma_choice(delta: int, label: String) -> void:
 	karma_value += delta
@@ -1998,6 +2166,7 @@ func apply_karma_choice(delta: int, label: String) -> void:
 	save_progress()
 	profile_changed.emit()
 
+
 func register_combo(combo_count: int) -> void:
 	if combo_count > max_combo:
 		max_combo = combo_count
@@ -2008,6 +2177,7 @@ func register_combo(combo_count: int) -> void:
 	if combo_count >= 5:
 		unlock_trophy("fatality_mokujin")
 
+
 func add_combo_points(amount: int) -> void:
 	if amount <= 0:
 		return
@@ -2015,11 +2185,13 @@ func add_combo_points(amount: int) -> void:
 	combo_points_changed.emit(combo_points)
 	mark_progress_dirty()
 
+
 func record_char_hit(char_id: String, points: int = 1) -> void:
 	hits_by_char[char_id] = int(hits_by_char.get(char_id, 0)) + 1
 	combo_points += points
 	combo_points_changed.emit(combo_points)
 	mark_progress_dirty()
+
 
 func is_combo_unlocked(combo_id: String) -> bool:
 	if combo_id.is_empty():
@@ -2028,6 +2200,7 @@ func is_combo_unlocked(combo_id: String) -> bool:
 		return true
 	var info: Dictionary = CombatDatabase.get_combo_info(combo_id)
 	return bool(info.get("default_unlocked", false))
+
 
 func unlock_combo(combo_id: String, spend_cost: bool = true) -> bool:
 	if unlocked_combos.has(combo_id):
@@ -2047,6 +2220,7 @@ func unlock_combo(combo_id: String, spend_cost: bool = true) -> bool:
 	profile_changed.emit()
 	return true
 
+
 func record_tournament_win(fighter_id: String) -> void:
 	tournament_wins += 1
 	add_combo_points(4)
@@ -2056,6 +2230,7 @@ func record_tournament_win(fighter_id: String) -> void:
 	compute_investigator_rank()
 	save_progress()
 	profile_changed.emit()
+
 
 func unlock_beacon(beacon_id: String) -> bool:
 	if beacons_activated.has(beacon_id):
@@ -2067,6 +2242,7 @@ func unlock_beacon(beacon_id: String) -> bool:
 	save_progress()
 	profile_changed.emit()
 	return true
+
 
 func unlock_dossier(dossier_id: String) -> bool:
 	if dossiers_found.has(dossier_id):
@@ -2080,6 +2256,7 @@ func unlock_dossier(dossier_id: String) -> bool:
 	dossier_unlocked.emit(dossier_id)
 	profile_changed.emit()
 	return true
+
 
 func unlock_trophy(trophy_id: String) -> bool:
 	if trophies_unlocked.has(trophy_id):
@@ -2095,19 +2272,30 @@ func unlock_trophy(trophy_id: String) -> bool:
 		get_node("/root/SteamManager").unlock_achievement(trophy_id)
 	return true
 
+
 func set_setting(key: String, value: Variant) -> void:
 	var need_video: bool = false
 	match key:
-		"bloom_enabled": bloom_enabled = bool(value)
-		"ssao_enabled": ssao_enabled = bool(value)
-		"ssil_enabled": ssil_enabled = bool(value)
-		"sdfgi_enabled": sdfgi_enabled = bool(value)
-		"volumetric_fog_enabled": volumetric_fog_enabled = bool(value)
-		"tonemap_mode": tonemap_mode = "aces" if str(value).to_lower() == "aces" else "agx"
-		"outline_enabled": outline_enabled = bool(value)
-		"gore_enabled": gore_enabled = bool(value)
-		"auto_camera": auto_camera = bool(value)
-		"tournament_cam_mode": tournament_cam_mode = int(value)
+		"bloom_enabled":
+			bloom_enabled = bool(value)
+		"ssao_enabled":
+			ssao_enabled = bool(value)
+		"ssil_enabled":
+			ssil_enabled = bool(value)
+		"sdfgi_enabled":
+			sdfgi_enabled = bool(value)
+		"volumetric_fog_enabled":
+			volumetric_fog_enabled = bool(value)
+		"tonemap_mode":
+			tonemap_mode = "aces" if str(value).to_lower() == "aces" else "agx"
+		"outline_enabled":
+			outline_enabled = bool(value)
+		"gore_enabled":
+			gore_enabled = bool(value)
+		"auto_camera":
+			auto_camera = bool(value)
+		"tournament_cam_mode":
+			tournament_cam_mode = int(value)
 		"resolution_index":
 			resolution_index = clampi(int(value), 0, VIDEO_RESOLUTIONS.size() - 1)
 			need_video = true
@@ -2130,14 +2318,22 @@ func set_setting(key: String, value: Variant) -> void:
 		"fps_cap":
 			fps_cap = maxi(0, int(value))
 			need_video = true
-		"master_volume": master_volume = clampf(float(value), 0.0, 1.0)
-		"music_volume": music_volume = clampf(float(value), 0.0, 1.0)
-		"sfx_volume": sfx_volume = clampf(float(value), 0.0, 1.0)
-		"voice_volume": voice_volume = clampf(float(value), 0.0, 1.0)
-		"ambience_volume": ambience_volume = clampf(float(value), 0.0, 1.0)
-		"ui_volume": ui_volume = clampf(float(value), 0.0, 1.0)
-		"music_muted": music_muted = bool(value)
-		"autoplay_title_music": autoplay_title_music = bool(value)
+		"master_volume":
+			master_volume = clampf(float(value), 0.0, 1.0)
+		"music_volume":
+			music_volume = clampf(float(value), 0.0, 1.0)
+		"sfx_volume":
+			sfx_volume = clampf(float(value), 0.0, 1.0)
+		"voice_volume":
+			voice_volume = clampf(float(value), 0.0, 1.0)
+		"ambience_volume":
+			ambience_volume = clampf(float(value), 0.0, 1.0)
+		"ui_volume":
+			ui_volume = clampf(float(value), 0.0, 1.0)
+		"music_muted":
+			music_muted = bool(value)
+		"autoplay_title_music":
+			autoplay_title_music = bool(value)
 		"input_preset":
 			input_preset = "keyboard_only" if str(value) == "keyboard_only" else "pc_primary"
 			if has_node("/root/InputManager"):
@@ -2176,13 +2372,15 @@ func set_setting(key: String, value: Variant) -> void:
 			caption_scale = clampf(float(value), CAPTION_SCALE_MIN, CAPTION_SCALE_MAX)
 		"extended_notification_duration_enabled":
 			extended_notification_duration_enabled = bool(value)
-		_: return
+		_:
+			return
 	if need_video:
 		apply_video_settings()
 	var save_err: Error = save_settings()
 	if save_err != OK:
 		printerr("[GameState] set_setting(%s): salvataggio impostazioni non riuscito" % key)
 	settings_changed.emit()
+
 
 func get_notification_duration(base_duration: float, kind: String = "toast") -> float:
 	var min_floor: float = BANNER_MIN_DURATION if kind == "banner" else TOAST_MIN_DURATION
@@ -2191,8 +2389,10 @@ func get_notification_duration(base_duration: float, kind: String = "toast") -> 
 		effective *= EXTENDED_NOTIFICATION_MULTIPLIER
 	return effective
 
+
 func get_toast_duration(base_duration: float = TOAST_MIN_DURATION) -> float:
 	return get_notification_duration(base_duration, "toast")
+
 
 func get_banner_duration(base_duration: float = BANNER_MIN_DURATION) -> float:
 	return get_notification_duration(base_duration, "banner")
