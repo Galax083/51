@@ -84,7 +84,7 @@ func _ready() -> void:
 	# HD UI art & icon.png (ritirate le 3 card composite legacy card_*.jpg)
 	var ui_ok := ResourceLoader.exists("res://icon.png")
 	for uf in [
-		"title_keyart.jpg", "roster_backdrop.jpg", "vs_owl_cave.jpg",
+		"title_keyart.png", "roster_backdrop.png", "vs_owl_cave.png",
 		"portrait_nastysean.jpg", "portrait_sonny_sawjer.jpg",
 		"portrait_sansqlv.jpg", "portrait_sansqlv_awakened.jpg",
 		"portrait_aledez.jpg", "portrait_dazz.jpg", "portrait_manuelito.jpg",
@@ -98,6 +98,70 @@ func _ready() -> void:
 			printerr("  [UI] Legacy composite card non ritirata: ", retired_card)
 			ui_ok = false
 	_check(ui_ok, "Asset UI HD comic puliti, 7 portrait Beta e icon.png presenti (zero card_*.jpg legacy)")
+
+	# Key art full-screen >= 1920x1080
+	var keyart_res_ok := true
+	for kf: String in ["title_keyart.png", "roster_backdrop.png", "vs_owl_cave.png"]:
+		var kp: String = "res://assets/ui/" + kf
+		var ktex: Texture2D = load(kp) as Texture2D
+		if ktex == null or ktex.get_width() < 1920 or ktex.get_height() < 1080:
+			var kw := ktex.get_width() if ktex != null else -1
+			var kh := ktex.get_height() if ktex != null else -1
+			printerr("  [UI-RES] Key art sotto 1920x1080: %s (%dx%d)" % [kp, kw, kh])
+			keyart_res_ok = false
+	_check(keyart_res_ok, "Key art full-screen UI >= 1920x1080 (title_keyart, roster_backdrop, vs_owl_cave)")
+
+	# Import VRAM + mipmap su icon.png.import e su tutti gli asset UI
+	var ui_import_targets: Array[String] = ["res://icon.png.import"]
+	var ui_dir := DirAccess.open("res://assets/ui")
+	if ui_dir != null:
+		ui_dir.list_dir_begin()
+		var ui_entry := ui_dir.get_next()
+		while ui_entry != "":
+			if not ui_entry.begins_with(".") and not ui_dir.current_is_dir() and ui_entry.to_lower().ends_with(".import"):
+				ui_import_targets.append("res://assets/ui/" + ui_entry)
+			ui_entry = ui_dir.get_next()
+		ui_dir.list_dir_end()
+	var ui_imports_ok := ui_import_targets.size() >= 10
+	for imp_path in ui_import_targets:
+		var imp_cfg := ConfigFile.new()
+		var imp_err := imp_cfg.load(imp_path)
+		if imp_err != OK:
+			printerr("  [UI-IMPORT] Errore parse %s (err=%d)" % [imp_path, imp_err])
+			ui_imports_ok = false
+			continue
+		var imp_mode := int(imp_cfg.get_value("params", "compress/mode", -1))
+		var imp_mip := bool(imp_cfg.get_value("params", "mipmaps/generate", false))
+		var imp_meta: Variant = imp_cfg.get_value("remap", "metadata", {})
+		var imp_vram := (imp_meta is Dictionary) and bool((imp_meta as Dictionary).get("vram_texture", false))
+		if imp_mode != 2 or not imp_mip or not imp_vram:
+			printerr("  [UI-IMPORT] Non conforme: %s (mode=%d mip=%s vram=%s)" % [imp_path, imp_mode, str(imp_mip), str(imp_vram)])
+			ui_imports_ok = false
+	_check(ui_imports_ok, "Tutti gli import UI e icon.png.import usano VRAM (mode=2) + mipmaps (%d file)" % ui_import_targets.size())
+
+	# Mipmap texture filter sui portrait badge downscaled
+	var badge_probe: PanelContainer = UiThemeFactory.make_portrait_badge("nastysean", UiThemeFactory.COL_ACCENT, Vector2(54, 54))
+	var badge_filter_ok := false
+	if badge_probe != null:
+		for ch in badge_probe.get_children():
+			if ch is TextureRect and (ch as TextureRect).texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
+				badge_filter_ok = true
+				break
+		badge_probe.free()
+	_check(badge_filter_ok, "UiThemeFactory.make_portrait_badge usa TEXTURE_FILTER_LINEAR_WITH_MIPMAPS")
+
+	# Igiene asset: nessun icon.svg*, docs/references/.gdignore presente e zero .import sotto docs/references/
+	var stray_ref_imports: Array[String] = []
+	_scan_dir("res://docs/references", ["import"], stray_ref_imports)
+	var icon_svg_absent := (not FileAccess.file_exists("res://icon.svg")) and (not FileAccess.file_exists("res://icon.svg.import"))
+	var refs_gdignore_ok := FileAccess.file_exists("res://docs/references/.gdignore")
+	if not stray_ref_imports.is_empty():
+		for sr in stray_ref_imports:
+			printerr("  [HYGIENE] Import non-runtime trovato in docs/references/: ", sr)
+	_check(
+		icon_svg_absent and refs_gdignore_ok and stray_ref_imports.is_empty(),
+		"Igiene asset 2D: icon.svg* rimossi, docs/references/.gdignore presente, zero .import in docs/references/"
+	)
 
 	# Tutti i 9 rig personaggi GLB
 	var all_chars := ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer", "mokujin", "vecchio_mihay", "scarecrow_fighter", "bat_samurai"]
@@ -5516,9 +5580,11 @@ func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
 							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
 						else:
 							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
-							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", true))
-							if ui_mode != 0 or ui_mip:
-								(stats["bad_ui"] as Array).append("%s (mode=%d mip=%s)" % [full, ui_mode, str(ui_mip)])
+							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", false))
+							var ui_meta: Variant = cfg.get_value("remap", "metadata", {})
+							var ui_vram_ok := (ui_meta is Dictionary) and bool((ui_meta as Dictionary).get("vram_texture", false))
+							if ui_mode != 2 or not ui_mip or not ui_vram_ok:
+								(stats["bad_ui"] as Array).append("%s (mode=%d mip=%s vram=%s)" % [full, ui_mode, str(ui_mip), str(ui_vram_ok)])
 					else:
 						stats["checked_3d"] = int(stats["checked_3d"]) + 1
 						if err != OK:

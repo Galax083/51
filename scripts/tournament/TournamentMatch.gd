@@ -1075,10 +1075,11 @@ func _build_hud(arena_id: String) -> void:
 	root.add_child(_banner_lbl)
 
 	# Poster intro VS Owl Cave (non-training round 1)
-	if not _is_training and ResourceLoader.exists("res://assets/ui/vs_owl_cave.jpg") and _round_num == 1:
+	if not _is_training and ResourceLoader.exists("res://assets/ui/vs_owl_cave.png") and _round_num == 1:
 		var vs_rect := TextureRect.new()
 		vs_rect.name = "VsSplashBanner"
-		vs_rect.texture = load("res://assets/ui/vs_owl_cave.jpg")
+		vs_rect.texture = load("res://assets/ui/vs_owl_cave.png")
+		vs_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		vs_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		vs_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		vs_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
