@@ -4934,8 +4934,8 @@ func _verify_unified_orm_pbr_rigs() -> void:
 	var outline_shader: Shader = load("res://shaders/stylized_outline.gdshader") as Shader
 
 	# 1. Streetwear Nastysean: all body meshes in pbr_mats, ShirtWhite roughness preserved, hit-flash/status/outline toggle, per-rig isolation
-	var sw_rig_a: Node3D = CharacterModelBuilder.build_character("nastysean")
-	var sw_rig_b: Node3D = CharacterModelBuilder.build_character("nastysean")
+	var sw_rig_a: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
+	var sw_rig_b: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
 	var sw_mats_a: Array = sw_rig_a.get_meta("pbr_mats", []) if sw_rig_a != null else []
 	var sw_mats_b: Array = sw_rig_b.get_meta("pbr_mats", []) if sw_rig_b != null else []
 	var sw_body_ok: bool = sw_mats_a.size() >= 13
