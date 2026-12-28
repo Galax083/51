@@ -3074,3 +3074,15 @@ msgstr "CHIUDI"
 msgid "UI_CLOSE_ESC"
 msgstr "CHIUDI [ESC]"
 
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_GUEST_QUICK_PLAY"
+msgstr "GIOCA COME OSPITE (ACCESSO RAPIDO)"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_CONNECTING_DEST_FMT"
+msgstr "CONNESSIONE A %s..."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_DEST_FMT"
+msgstr "CARICAMENTO %s..."
+

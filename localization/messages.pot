@@ -3032,3 +3032,15 @@ msgstr ""
 msgid "UI_CLOSE_ESC"
 msgstr ""
 
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_BTN_GUEST_QUICK_PLAY"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_CONNECTING_DEST_FMT"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_LOADING_DEST_FMT"
+msgstr ""
+
