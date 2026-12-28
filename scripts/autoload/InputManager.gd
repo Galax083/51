@@ -510,6 +510,9 @@ func get_joypad_display_name(device_id: int) -> String:
 
 func _resolve_joy_display_name(device_id: int) -> String:
 	var raw_name: String = Input.get_joy_name(device_id).strip_edges()
+	var raw_lower: String = raw_name.to_lower()
+	if "steam deck" in raw_lower or "steamdeck" in raw_lower or "valve" in raw_lower or "neptune" in raw_lower:
+		return "STEAM DECK"
 	var kind: String = _classify_joypad(device_id)
 	match kind:
 		DEVICE_XBOX:
@@ -598,8 +601,8 @@ func set_device(dev: String) -> void:
 	input_device_changed.emit(current_device)
 
 
-func _classify_joypad(device_id: int) -> String:
-	var jname := Input.get_joy_name(device_id).to_lower()
+func classify_joypad_name(raw_name: String) -> String:
+	var jname := raw_name.to_lower()
 	if (
 		"ps4" in jname
 		or "ps5" in jname
@@ -609,11 +612,23 @@ func _classify_joypad(device_id: int) -> String:
 		or "playstation" in jname
 	):
 		return DEVICE_PS
+	if (
+		"steam deck" in jname
+		or "steamdeck" in jname
+		or "steam virtual" in jname
+		or "valve" in jname
+		or "neptune" in jname
+	):
+		return DEVICE_XBOX
 	if "xbox" in jname or "xinput" in jname or "microsoft" in jname:
 		return DEVICE_XBOX
 	if "switch" in jname or "nintendo" in jname or "joy-con" in jname or "pro controller" in jname:
 		return DEVICE_SWITCH
 	return DEVICE_GAMEPAD
+
+
+func _classify_joypad(device_id: int) -> String:
+	return classify_joypad_name(Input.get_joy_name(device_id))
 
 
 func _make_key_event(physical_keycode: Key) -> InputEventKey:

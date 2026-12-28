@@ -31,10 +31,16 @@ static func safe_grab_focus(ctrl: Control) -> bool:
 	return true
 
 
+static func _safe_grab_focus_by_id(instance_id: int) -> void:
+	var obj: Object = instance_from_id(instance_id)
+	if obj != null and is_instance_valid(obj) and obj is Control:
+		safe_grab_focus(obj as Control)
+
+
 static func grab_focus_deferred(ctrl: Control) -> void:
 	if ctrl == null or not is_instance_valid(ctrl):
 		return
-	Callable(UiFocusManager, "safe_grab_focus").call_deferred(ctrl)
+	Callable(UiFocusManager, "_safe_grab_focus_by_id").call_deferred(ctrl.get_instance_id())
 
 
 static func collect_focusables(root_node: Node) -> Array[Control]:

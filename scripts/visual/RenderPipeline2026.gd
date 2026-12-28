@@ -155,6 +155,12 @@ static func create_environment(cfg: Dictionary = {}) -> Environment:
 		sky_mat.set_shader_parameter("horizon_col", sky_horizon)
 		var sky := Sky.new()
 		sky.sky_material = sky_mat
+		sky.process_mode = cfg.get("sky_process_mode", Sky.PROCESS_MODE_QUALITY)
+		if cfg.has("sky_radiance_size"):
+			sky.radiance_size = cfg.get("sky_radiance_size")
+			env.set_meta("sky_radiance_size_override", true)
+		else:
+			sky.radiance_size = _get_default_sky_radiance_size()
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -230,6 +236,14 @@ static func apply_environment_settings(env: Environment) -> void:
 	env.ssil_enabled = (not is_preview) and GameState.ssil_enabled
 	env.volumetric_fog_enabled = (not is_preview) and GameState.volumetric_fog_enabled
 	env.sdfgi_enabled = (not is_preview) and (gi_mode == "sdfgi") and GameState.sdfgi_enabled
+	if env.sky != null and not bool(env.get_meta("sky_radiance_size_override", false)):
+		env.sky.radiance_size = _get_default_sky_radiance_size()
+
+
+static func _get_default_sky_radiance_size() -> Sky.RadianceSize:
+	if has_class_gamestate() and str(GameState.graphics_preset).to_lower() == "low":
+		return Sky.RADIANCE_SIZE_64
+	return Sky.RADIANCE_SIZE_128
 
 
 static func attach_arena_gi_nodes(root: Node3D, env: Environment, arena_id: String) -> void:

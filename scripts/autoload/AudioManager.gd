@@ -20,6 +20,40 @@ const UI_SFX_IDS: Dictionary = {
 	"glitch": true,
 	"dossier": true,
 }
+const VALID_SFX_IDS: Dictionary = {
+	"ui_beep": true,
+	"ui_select": true,
+	"ui_deny": true,
+	"jump": true,
+	"switch": true,
+	"slam": true,
+	"plasma": true,
+	"occult": true,
+	"hit": true,
+	"fatality": true,
+	"relay_on": true,
+	"glitch": true,
+	"dossier": true,
+	"tape_reverse": true,
+	"shrine_chime": true,
+	"radio_static": true,
+}
+const VALID_MUSIC_IDS: Dictionary = {
+	"slug_lofi": true,
+	"red_room_drone": true,
+	"winter_wind": true,
+	"monastery_pulse": true,
+	"cemetery_drone": true,
+	"ny_night_beat": true,
+}
+const MUSIC_ALIASES: Dictionary = {
+	"ny_night_beat": "slug_lofi",
+}
+const VALID_AMBIENT_IDS: Dictionary = {
+	"strager_wind": true,
+	"strager_tape": true,
+	"strager_shrine": true,
+}
 
 const ANNOUNCER_CAPTIONS: Dictionary = {
 	"round": "ANNUNCIATORE: ROUND!",
@@ -79,6 +113,9 @@ var _ui_cursor: int = 0
 var _ambient_players: Dictionary = {}
 var _ambient_streams: Dictionary = {}
 var _ambient_weights: Dictionary = {}
+var _pending_sfx_task_id: int = -1
+var _pending_music_tasks: Dictionary = {}
+var _pending_ambient_tasks: Dictionary = {}
 var _music_duck_db: float = 0.0
 var _voice_player: AudioStreamPlayer
 var _duck_tween: Tween
@@ -134,12 +171,152 @@ func _ready() -> void:
 		add_child(up)
 		_ui_players.append(up)
 
-	_build_sfx_cache()
-	_build_music_tracks()
 	_studio_audio_overrides = StudioOverridesLoader.load_audio_mapping()
 	_studio_stream_cache = {}
 	GameState.settings_changed.connect(_apply_volumes)
 	_apply_volumes()
+	call_deferred("_start_background_audio_warmup")
+
+
+func _exit_tree() -> void:
+	var task_ids: Array[int] = []
+	if _pending_sfx_task_id >= 0:
+		task_ids.append(_pending_sfx_task_id)
+		_pending_sfx_task_id = -1
+	for tid_v in _pending_music_tasks.values():
+		task_ids.append(int(tid_v))
+	_pending_music_tasks.clear()
+	for tid_v in _pending_ambient_tasks.values():
+		task_ids.append(int(tid_v))
+	_pending_ambient_tasks.clear()
+	for tid in task_ids:
+		WorkerThreadPool.wait_for_task_completion(tid)
+
+
+func _start_background_audio_warmup() -> void:
+	if not is_inside_tree():
+		return
+	_queue_sfx_warmup()
+	for track_id_v in VALID_MUSIC_IDS.keys():
+		var canonical_id: String = _canonical_music_id(str(track_id_v))
+		_queue_music_synthesis(canonical_id)
+
+
+func _canonical_music_id(track_id: String) -> String:
+	return str(MUSIC_ALIASES.get(track_id, track_id))
+
+
+func _is_music_pending(track_id: String) -> bool:
+	return _pending_music_tasks.has(_canonical_music_id(track_id))
+
+
+func _queue_sfx_warmup() -> void:
+	if _pending_sfx_task_id >= 0:
+		return
+	_pending_sfx_task_id = WorkerThreadPool.add_task(
+		func() -> void:
+			var built: Dictionary = _synthesize_all_sfx()
+			call_deferred("_on_sfx_batch_synthesized", built)
+	)
+
+
+func _on_sfx_batch_synthesized(built: Dictionary) -> void:
+	if _pending_sfx_task_id >= 0:
+		var tid: int = _pending_sfx_task_id
+		_pending_sfx_task_id = -1
+		WorkerThreadPool.wait_for_task_completion(tid)
+	if not is_inside_tree():
+		return
+	for sfx_id_v in built.keys():
+		var sfx_id: String = str(sfx_id_v)
+		if not _sfx_cache.has(sfx_id):
+			_sfx_cache[sfx_id] = built[sfx_id]
+
+
+func _queue_music_synthesis(canonical_id: String) -> void:
+	if not VALID_MUSIC_IDS.has(canonical_id):
+		return
+	if _music_tracks.has(canonical_id) or _pending_music_tasks.has(canonical_id):
+		return
+	var tid: int = WorkerThreadPool.add_task(
+		func() -> void:
+			var wav: AudioStreamWAV = _synthesize_music(canonical_id)
+			call_deferred("_on_music_synthesized", canonical_id, wav)
+	)
+	_pending_music_tasks[canonical_id] = tid
+
+
+func _on_music_synthesized(canonical_id: String, wav: AudioStreamWAV) -> void:
+	if _pending_music_tasks.has(canonical_id):
+		var tid: int = int(_pending_music_tasks[canonical_id])
+		_pending_music_tasks.erase(canonical_id)
+		WorkerThreadPool.wait_for_task_completion(tid)
+	if not is_inside_tree() or wav == null:
+		return
+	_music_tracks[canonical_id] = wav
+	for alias_id_v in MUSIC_ALIASES.keys():
+		var alias_id: String = str(alias_id_v)
+		if str(MUSIC_ALIASES[alias_id]) == canonical_id:
+			_music_tracks[alias_id] = wav
+	if _current_track.is_empty():
+		return
+	if _canonical_music_id(_current_track) != canonical_id:
+		return
+	if not _resolve_studio_override(_current_track).is_empty():
+		return
+	_start_procedural_music(wav)
+	music_track_changed.emit(_current_track, is_music_playing())
+
+
+func _start_procedural_music(wav: AudioStreamWAV) -> void:
+	_music_player.bus = "BGM"
+	_music_player.volume_db = -8.0 + _music_duck_db
+	_music_player.stream = wav
+	if DisplayServer.get_name() != "headless":
+		if GameState.music_muted or _music_paused:
+			_music_player.stop()
+			_music_player.stream_paused = _music_paused
+		else:
+			_music_player.stream_paused = false
+			_music_player.play()
+
+
+func _queue_ambient_synthesis(layer_id: String) -> void:
+	if not VALID_AMBIENT_IDS.has(layer_id):
+		return
+	if _ambient_streams.has(layer_id) or _pending_ambient_tasks.has(layer_id):
+		return
+	var tid: int = WorkerThreadPool.add_task(
+		func() -> void:
+			var wav: AudioStreamWAV = _synthesize_ambient(layer_id)
+			call_deferred("_on_ambient_synthesized", layer_id, wav)
+	)
+	_pending_ambient_tasks[layer_id] = tid
+
+
+func _on_ambient_synthesized(layer_id: String, wav: AudioStreamWAV) -> void:
+	if _pending_ambient_tasks.has(layer_id):
+		var tid: int = int(_pending_ambient_tasks[layer_id])
+		_pending_ambient_tasks.erase(layer_id)
+		WorkerThreadPool.wait_for_task_completion(tid)
+	if not is_inside_tree() or wav == null:
+		return
+	_ambient_streams[layer_id] = wav
+	var w: float = float(_ambient_weights.get(layer_id, 0.0))
+	if w <= AMBIENT_CAPTION_OFF_THRESHOLD:
+		return
+	_apply_ambient_playback(layer_id, wav)
+
+
+func _ensure_sfx_stream(sfx_name: String) -> AudioStreamWAV:
+	if _sfx_cache.has(sfx_name):
+		return _sfx_cache[sfx_name] as AudioStreamWAV
+	if not VALID_SFX_IDS.has(sfx_name):
+		return null
+	var wav: AudioStreamWAV = _synthesize_sfx(sfx_name)
+	if wav != null:
+		_sfx_cache[sfx_name] = wav
+	return wav
 
 
 func get_studio_audio_override_count() -> int:
@@ -243,9 +420,10 @@ func play_announcer(cue_id: String) -> void:
 	if not ANNOUNCER_CUES.has(cue_id):
 		return
 	var sfx_id: String = ANNOUNCER_CUES[cue_id]
-	if not _sfx_cache.has(sfx_id):
+	var stream := _ensure_sfx_stream(sfx_id)
+	if stream == null:
 		return
-	_voice_player.stream = _sfx_cache[sfx_id]
+	_voice_player.stream = stream
 	_voice_player.volume_db = -2.0
 	if DisplayServer.get_name() != "headless":
 		_voice_player.play()
@@ -258,12 +436,15 @@ func play_arena_music(arena_id: String) -> void:
 
 
 func play_sfx_3d(parent: Node, sfx_name: String, world_pos: Vector3) -> AudioStreamPlayer3D:
-	if parent == null or not _sfx_cache.has(sfx_name):
+	if parent == null:
+		return null
+	var stream := _ensure_sfx_stream(sfx_name)
+	if stream == null:
 		return null
 	var p := AudioStreamPlayer3D.new()
 	p.bus = "SFX"
 	p.max_distance = 28.0
-	p.stream = _sfx_cache[sfx_name]
+	p.stream = stream
 	parent.add_child(p)
 	p.global_position = world_pos
 	if DisplayServer.get_name() != "headless":
@@ -284,6 +465,8 @@ func get_music_duck() -> float:
 
 
 func set_ambient_layer(layer_id: String, weight: float) -> void:
+	if not VALID_AMBIENT_IDS.has(layer_id):
+		return
 	var w := clampf(weight, 0.0, 1.0)
 	if w <= AMBIENT_CAPTION_OFF_THRESHOLD:
 		_ambient_weights[layer_id] = 0.0
@@ -293,9 +476,18 @@ func set_ambient_layer(layer_id: String, weight: float) -> void:
 			if is_instance_valid(existing) and existing.playing:
 				existing.stop()
 		return
+	_ambient_weights[layer_id] = w
+	if w >= AMBIENT_CAPTION_ON_THRESHOLD and not bool(_ambient_caption_active.get(layer_id, false)):
+		_ambient_caption_active[layer_id] = true
+		if AMBIENT_CAPTIONS.has(layer_id):
+			caption_emitted.emit(layer_id, str(AMBIENT_CAPTIONS[layer_id]), "ambient", null, 3.0)
 	var stream := _ensure_ambient_stream(layer_id)
 	if stream == null:
 		return
+	_apply_ambient_playback(layer_id, stream)
+
+
+func _apply_ambient_playback(layer_id: String, stream: AudioStreamWAV) -> void:
 	var p: AudioStreamPlayer
 	if _ambient_players.has(layer_id):
 		p = _ambient_players[layer_id]
@@ -305,16 +497,11 @@ func set_ambient_layer(layer_id: String, weight: float) -> void:
 		p.bus = "Ambience"
 		add_child(p)
 		_ambient_players[layer_id] = p
-	_ambient_weights[layer_id] = w
 	if p.stream != stream:
 		p.stream = stream
 	_apply_ambient_player_volume(layer_id, p)
 	if DisplayServer.get_name() != "headless" and not p.playing:
 		p.play()
-	if w >= AMBIENT_CAPTION_ON_THRESHOLD and not bool(_ambient_caption_active.get(layer_id, false)):
-		_ambient_caption_active[layer_id] = true
-		if AMBIENT_CAPTIONS.has(layer_id):
-			caption_emitted.emit(layer_id, str(AMBIENT_CAPTIONS[layer_id]), "ambient", null, 3.0)
 
 
 func get_ambient_weight(layer_id: String) -> float:
@@ -326,6 +513,7 @@ func stop_all_ambient() -> void:
 		var p: AudioStreamPlayer = _ambient_players[k]
 		if is_instance_valid(p) and p.playing:
 			p.stop()
+	for k in _ambient_weights.keys():
 		_ambient_weights[k] = 0.0
 	_ambient_caption_active.clear()
 
@@ -352,18 +540,9 @@ func _refresh_ambient_volumes() -> void:
 
 func _ensure_ambient_stream(layer_id: String) -> AudioStreamWAV:
 	if _ambient_streams.has(layer_id):
-		return _ambient_streams[layer_id]
-	var wav: AudioStreamWAV = null
-	match layer_id:
-		"strager_wind":
-			wav = _gen_strager_wind()
-		"strager_tape":
-			wav = _gen_strager_tape()
-		"strager_shrine":
-			wav = _gen_strager_shrine()
-	if wav != null:
-		_ambient_streams[layer_id] = wav
-	return wav
+		return _ambient_streams[layer_id] as AudioStreamWAV
+	_queue_ambient_synthesis(layer_id)
+	return null
 
 
 func play_sfx(sfx_name: String) -> void:
@@ -387,7 +566,8 @@ func play_sfx(sfx_name: String) -> void:
 			ov_player.play()
 		_emit_sfx_caption(sfx_name, "sfx", null, 1.8)
 		return
-	if not _sfx_cache.has(sfx_name):
+	var stream := _ensure_sfx_stream(sfx_name)
+	if stream == null:
 		return
 	var p: AudioStreamPlayer
 	if UI_SFX_IDS.has(sfx_name) and not _ui_players.is_empty():
@@ -400,7 +580,7 @@ func play_sfx(sfx_name: String) -> void:
 		p.bus = "SFX"
 	p.volume_db = -4.0
 	p.pitch_scale = 1.0
-	p.stream = _sfx_cache[sfx_name]
+	p.stream = stream
 	if DisplayServer.get_name() != "headless":
 		p.play()
 	_emit_sfx_caption(sfx_name, "sfx", null, 1.8)
@@ -411,7 +591,7 @@ func play_music(track_id: String) -> void:
 		track_id == _current_track
 		and not _music_paused
 		and not GameState.music_muted
-		and (_music_player.playing or DisplayServer.get_name() == "headless")
+		and (_music_player.playing or DisplayServer.get_name() == "headless" or _is_music_pending(track_id))
 	):
 		return
 	var ov: Dictionary = _resolve_studio_override(track_id)
@@ -429,19 +609,25 @@ func play_music(track_id: String) -> void:
 				_music_player.play()
 		music_track_changed.emit(_current_track, is_music_playing())
 		return
-	if not _music_tracks.has(track_id):
+	if not VALID_MUSIC_IDS.has(track_id):
 		return
 	_current_track = track_id
-	_music_player.bus = "BGM"
-	_music_player.volume_db = -8.0 + _music_duck_db
-	_music_player.stream = _music_tracks[track_id]
 	_music_paused = GameState.music_muted
-	if DisplayServer.get_name() != "headless":
-		if GameState.music_muted:
-			_music_player.stop()
-		else:
-			_music_player.stream_paused = false
-			_music_player.play()
+	var canonical_id: String = _canonical_music_id(track_id)
+	if _music_tracks.has(track_id):
+		_start_procedural_music(_music_tracks[track_id] as AudioStreamWAV)
+		music_track_changed.emit(_current_track, is_music_playing())
+		return
+	if _music_tracks.has(canonical_id):
+		var shared_wav: AudioStreamWAV = _music_tracks[canonical_id] as AudioStreamWAV
+		_music_tracks[track_id] = shared_wav
+		_start_procedural_music(shared_wav)
+		music_track_changed.emit(_current_track, is_music_playing())
+		return
+	if _music_player.playing:
+		_music_player.stop()
+	_music_player.stream_paused = false
+	_queue_music_synthesis(canonical_id)
 	music_track_changed.emit(_current_track, is_music_playing())
 
 
@@ -518,7 +704,7 @@ func get_track_list() -> Array[Dictionary]:
 	]
 
 
-func _make_wav(samples: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
+static func _make_wav(samples: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = SAMPLE_RATE
@@ -531,40 +717,85 @@ func _make_wav(samples: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
 	return wav
 
 
-func _push_i16(buf: PackedByteArray, idx: int, v: float) -> void:
+static func _push_i16(buf: PackedByteArray, idx: int, v: float) -> void:
 	var clamped := clampi(int(v * 32767.0), -32768, 32767)
 	buf.encode_s16(idx * 2, clamped)
 
 
-func _build_sfx_cache() -> void:
-	_sfx_cache["ui_beep"] = _gen_tone_sweep(780.0, 1020.0, 0.065, 0.25, "square")
-	_sfx_cache["ui_select"] = _gen_tone_sweep(420.0, 840.0, 0.11, 0.28, "triangle")
-	_sfx_cache["ui_deny"] = _gen_ui_deny(0.15, 0.28)
-	_sfx_cache["jump"] = _gen_tone_sweep(190.0, 480.0, 0.14, 0.28, "sine")
-	_sfx_cache["switch"] = _gen_tone_sweep(520.0, 260.0, 0.09, 0.26, "square")
-	_sfx_cache["slam"] = _gen_noise_boom(0.32, 0.65)
-	_sfx_cache["plasma"] = _gen_tone_sweep(1150.0, 260.0, 0.18, 0.34, "saw")
-	_sfx_cache["occult"] = _gen_chord([220.0, 261.6, 311.1, 440.0], 0.48, 0.26)
-	_sfx_cache["hit"] = _gen_noise_boom(0.11, 0.50)
-	_sfx_cache["fatality"] = _gen_chord([110.0, 116.5, 220.0, 311.1], 0.65, 0.42)
-	_sfx_cache["relay_on"] = _gen_chord([330.0, 440.0, 659.2], 0.42, 0.26)
-	_sfx_cache["glitch"] = _gen_glitch(0.28, 0.35)
-	_sfx_cache["dossier"] = _gen_chord([523.2, 659.2, 783.9], 0.24, 0.22)
-	_sfx_cache["tape_reverse"] = _gen_tape_reverse_sfx(0.55, 0.34)
-	_sfx_cache["shrine_chime"] = _gen_shrine_chime(0.95, 0.38)
-	_sfx_cache["radio_static"] = _gen_radio_static(0.36, 0.28)
+static func _synthesize_sfx(sfx_id: String) -> AudioStreamWAV:
+	match sfx_id:
+		"ui_beep":
+			return _gen_tone_sweep(780.0, 1020.0, 0.065, 0.25, "square")
+		"ui_select":
+			return _gen_tone_sweep(420.0, 840.0, 0.11, 0.28, "triangle")
+		"ui_deny":
+			return _gen_ui_deny(0.15, 0.28)
+		"jump":
+			return _gen_tone_sweep(190.0, 480.0, 0.14, 0.28, "sine")
+		"switch":
+			return _gen_tone_sweep(520.0, 260.0, 0.09, 0.26, "square")
+		"slam":
+			return _gen_noise_boom(0.32, 0.65)
+		"plasma":
+			return _gen_tone_sweep(1150.0, 260.0, 0.18, 0.34, "saw")
+		"occult":
+			return _gen_chord([220.0, 261.6, 311.1, 440.0], 0.48, 0.26)
+		"hit":
+			return _gen_noise_boom(0.11, 0.50)
+		"fatality":
+			return _gen_chord([110.0, 116.5, 220.0, 311.1], 0.65, 0.42)
+		"relay_on":
+			return _gen_chord([330.0, 440.0, 659.2], 0.42, 0.26)
+		"glitch":
+			return _gen_glitch(0.28, 0.35)
+		"dossier":
+			return _gen_chord([523.2, 659.2, 783.9], 0.24, 0.22)
+		"tape_reverse":
+			return _gen_tape_reverse_sfx(0.55, 0.34)
+		"shrine_chime":
+			return _gen_shrine_chime(0.95, 0.38)
+		"radio_static":
+			return _gen_radio_static(0.36, 0.28)
+	return null
 
 
-func _build_music_tracks() -> void:
-	_music_tracks["slug_lofi"] = _gen_lofi_beat()
-	_music_tracks["red_room_drone"] = _gen_drone(55.0, 82.4, 3.0, 0.20)
-	_music_tracks["winter_wind"] = _gen_wind(3.2, 0.18)
-	_music_tracks["monastery_pulse"] = _gen_drone(73.4, 110.0, 3.0, 0.18)
-	_music_tracks["cemetery_drone"] = _gen_drone(41.2, 61.7, 3.0, 0.20)
-	_music_tracks["ny_night_beat"] = _gen_lofi_beat()
+static func _synthesize_all_sfx() -> Dictionary:
+	var out: Dictionary = {}
+	for sfx_id_v in VALID_SFX_IDS.keys():
+		var sfx_id: String = str(sfx_id_v)
+		var wav: AudioStreamWAV = _synthesize_sfx(sfx_id)
+		if wav != null:
+			out[sfx_id] = wav
+	return out
 
 
-func _gen_tone_sweep(f0: float, f1: float, dur: float, amp: float, wave: String) -> AudioStreamWAV:
+static func _synthesize_music(canonical_id: String) -> AudioStreamWAV:
+	match canonical_id:
+		"slug_lofi", "ny_night_beat":
+			return _gen_lofi_beat()
+		"red_room_drone":
+			return _gen_drone(55.0, 82.4, 3.0, 0.20)
+		"winter_wind":
+			return _gen_wind(3.2, 0.18)
+		"monastery_pulse":
+			return _gen_drone(73.4, 110.0, 3.0, 0.18)
+		"cemetery_drone":
+			return _gen_drone(41.2, 61.7, 3.0, 0.20)
+	return null
+
+
+static func _synthesize_ambient(layer_id: String) -> AudioStreamWAV:
+	match layer_id:
+		"strager_wind":
+			return _gen_strager_wind()
+		"strager_tape":
+			return _gen_strager_tape()
+		"strager_shrine":
+			return _gen_strager_shrine()
+	return null
+
+
+static func _gen_tone_sweep(f0: float, f1: float, dur: float, amp: float, wave: String) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -588,7 +819,7 @@ func _gen_tone_sweep(f0: float, f1: float, dur: float, amp: float, wave: String)
 	return _make_wav(buf, false)
 
 
-func _gen_ui_deny(dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_ui_deny(dur: float, amp: float) -> AudioStreamWAV:
 	var count: int = int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -614,7 +845,7 @@ func _gen_ui_deny(dur: float, amp: float) -> AudioStreamWAV:
 	return _make_wav(buf, false)
 
 
-func _gen_noise_boom(dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_noise_boom(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -631,7 +862,7 @@ func _gen_noise_boom(dur: float, amp: float) -> AudioStreamWAV:
 	return _make_wav(buf, false)
 
 
-func _gen_chord(freqs: Array, dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_chord(freqs: Array, dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -646,7 +877,7 @@ func _gen_chord(freqs: Array, dur: float, amp: float) -> AudioStreamWAV:
 	return _make_wav(buf, false)
 
 
-func _gen_glitch(dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_glitch(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -664,7 +895,7 @@ func _gen_glitch(dur: float, amp: float) -> AudioStreamWAV:
 	return _make_wav(buf, false)
 
 
-func _gen_lofi_beat() -> AudioStreamWAV:
+static func _gen_lofi_beat() -> AudioStreamWAV:
 	# Loop 4 battute a 84 BPM (~2.857s)
 	var bpm := 84.0
 	var beat_sec := 60.0 / bpm
@@ -707,7 +938,7 @@ func _gen_lofi_beat() -> AudioStreamWAV:
 	return _make_wav(buf, true)
 
 
-func _gen_drone(f1: float, f2: float, dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_drone(f1: float, f2: float, dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -719,7 +950,7 @@ func _gen_drone(f1: float, f2: float, dur: float, amp: float) -> AudioStreamWAV:
 	return _make_wav(buf, true)
 
 
-func _gen_wind(dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_wind(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -734,7 +965,7 @@ func _gen_wind(dur: float, amp: float) -> AudioStreamWAV:
 	return _make_wav(buf, true)
 
 
-func _crossfade_loop(samples_f: PackedFloat32Array, loop_count: int, fade_samples: int) -> PackedByteArray:
+static func _crossfade_loop(samples_f: PackedFloat32Array, loop_count: int, fade_samples: int) -> PackedByteArray:
 	for i in range(fade_samples):
 		var alpha := float(i) / float(fade_samples)
 		samples_f[i] = lerpf(samples_f[loop_count + i], samples_f[i], alpha)
@@ -745,7 +976,7 @@ func _crossfade_loop(samples_f: PackedFloat32Array, loop_count: int, fade_sample
 	return buf
 
 
-func _gen_strager_wind() -> AudioStreamWAV:
+static func _gen_strager_wind() -> AudioStreamWAV:
 	var dur := 3.0
 	var loop_count := int(SAMPLE_RATE * dur)
 	var fade_samples := 1800
@@ -772,7 +1003,7 @@ func _gen_strager_wind() -> AudioStreamWAV:
 	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
 
 
-func _gen_strager_tape() -> AudioStreamWAV:
+static func _gen_strager_tape() -> AudioStreamWAV:
 	var dur := 2.8
 	var note_dur := 0.7
 	var loop_count := int(SAMPLE_RATE * dur)
@@ -804,7 +1035,7 @@ func _gen_strager_tape() -> AudioStreamWAV:
 	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
 
 
-func _gen_strager_shrine() -> AudioStreamWAV:
+static func _gen_strager_shrine() -> AudioStreamWAV:
 	var dur := 3.2
 	var loop_count := int(SAMPLE_RATE * dur)
 	var fade_samples := 1800
@@ -825,7 +1056,7 @@ func _gen_strager_shrine() -> AudioStreamWAV:
 	return _make_wav(_crossfade_loop(samples_f, loop_count, fade_samples), true)
 
 
-func _gen_tape_reverse_sfx(dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_tape_reverse_sfx(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -844,7 +1075,7 @@ func _gen_tape_reverse_sfx(dur: float, amp: float) -> AudioStreamWAV:
 	return _make_wav(buf, false)
 
 
-func _gen_shrine_chime(dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_shrine_chime(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
@@ -863,7 +1094,7 @@ func _gen_shrine_chime(dur: float, amp: float) -> AudioStreamWAV:
 	return _make_wav(buf, false)
 
 
-func _gen_radio_static(dur: float, amp: float) -> AudioStreamWAV:
+static func _gen_radio_static(dur: float, amp: float) -> AudioStreamWAV:
 	var count := int(SAMPLE_RATE * dur)
 	var buf := PackedByteArray()
 	buf.resize(count * 2)

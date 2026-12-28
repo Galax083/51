@@ -276,7 +276,6 @@ func _build_ui() -> void:
 	var root := Control.new()
 	root.name = "PauseOverlayRoot"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.theme = UiThemeFactory.create_terminal_theme()
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
 

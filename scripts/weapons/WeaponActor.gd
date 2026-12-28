@@ -31,6 +31,8 @@ const SAFE_DROP_Y: float = 0.65
 
 static var _catalog_cache: Dictionary = {}
 static var _catalog_loaded: bool = false
+static var _glb_cache: Dictionary = {}
+static var _texture_cache: Dictionary = {}
 
 var weapon_id: String = ""
 var display_name: String = ""
@@ -195,6 +197,73 @@ static func load_catalog(force_reload: bool = false) -> Dictionary:
 	return _catalog_cache
 
 
+static func _load_cached_glb(path: String) -> PackedScene:
+	if _glb_cache.has(path):
+		return _glb_cache[path] as PackedScene
+	var packed: PackedScene = null
+	if ResourceLoader.exists(path):
+		var loaded_res: Resource = load(path)
+		if loaded_res is PackedScene:
+			packed = loaded_res as PackedScene
+	_glb_cache[path] = packed
+	return packed
+
+
+static func _load_cached_texture(path: String) -> Texture2D:
+	if _texture_cache.has(path):
+		return _texture_cache[path] as Texture2D
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res: Resource = load(path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	_texture_cache[path] = tex
+	return tex
+
+
+static func prewarm_weapon(w_id: String) -> void:
+	if w_id.is_empty():
+		return
+	var catalog: Dictionary = load_catalog()
+	var base_spec: Dictionary = catalog.get(w_id, {}) as Dictionary if catalog.get(w_id, {}) is Dictionary else {}
+	var clean_id: String = w_id.to_lower()
+	var studio_glb_path: String = "%s%s/%s.glb" % [STUDIO_WEAPONS_DIR, clean_id, clean_id]
+	var legacy_glb_path: String = "%s%s.glb" % [LEGACY_WEAPONS_DIR, clean_id]
+	var glb_path: String = str(base_spec.get("glb_path", ""))
+	var glb_candidates: Array[String] = [studio_glb_path]
+	if not glb_path.is_empty() and glb_path != studio_glb_path:
+		glb_candidates.append(glb_path)
+	if legacy_glb_path != studio_glb_path and legacy_glb_path != glb_path:
+		glb_candidates.append(legacy_glb_path)
+	for cand_path: String in glb_candidates:
+		var packed: PackedScene = _load_cached_glb(cand_path)
+		if packed != null:
+			if cand_path.begins_with(STUDIO_WEAPONS_DIR):
+				var base_dir: String = cand_path.get_base_dir()
+				_load_first_existing_texture(
+					[
+						base_dir.path_join("%s_albedo.png" % clean_id),
+						base_dir.path_join("%s_albedo.png" % w_id),
+						base_dir.path_join("albedo.png"),
+					]
+				)
+				_load_first_existing_texture(
+					[
+						base_dir.path_join("%s_normal_gl.png" % clean_id),
+						base_dir.path_join("%s_normal_gl.png" % w_id),
+						base_dir.path_join("normal_gl.png"),
+					]
+				)
+				_load_first_existing_texture(
+					[
+						base_dir.path_join("%s_orm.png" % clean_id),
+						base_dir.path_join("%s_orm.png" % w_id),
+						base_dir.path_join("orm.png"),
+					]
+				)
+			break
+
+
 static func get_default_weapon_for_fighter(f_id: String, form_id: String = "") -> String:
 	var id_low: String = f_id.to_lower()
 	var form_low: String = form_id.to_lower()
@@ -323,12 +392,10 @@ func setup(
 		glb_candidates.append(legacy_glb_path)
 
 	for cand_path: String in glb_candidates:
-		if not ResourceLoader.exists(cand_path):
+		var packed: PackedScene = _load_cached_glb(cand_path)
+		if packed == null:
 			continue
-		var loaded_res: Resource = load(cand_path)
-		var inst: Node = null
-		if loaded_res is PackedScene:
-			inst = (loaded_res as PackedScene).instantiate()
+		var inst: Node = packed.instantiate()
 		if inst is Node3D:
 			var model_node: Node3D = inst as Node3D
 			model_node.name = "WeaponModelGLB"
@@ -795,37 +862,36 @@ func _ensure_pickup_prompt() -> void:
 
 func _apply_optional_pbr_overrides(model_node: Node3D, base_dir: String) -> void:
 	var clean_id: String = weapon_id.to_lower()
-	var albedo_tex: Texture2D = (
-		PbrMaterialFactory
-		. load_first_existing_texture(
-			[
-				base_dir.path_join("%s_albedo.png" % clean_id),
-				base_dir.path_join("%s_albedo.png" % weapon_id),
-				base_dir.path_join("albedo.png"),
-			]
-		)
+	var albedo_tex: Texture2D = _load_first_existing_texture(
+		[
+			base_dir.path_join("%s_albedo.png" % clean_id),
+			base_dir.path_join("%s_albedo.png" % weapon_id),
+			base_dir.path_join("albedo.png"),
+		]
 	)
-	var normal_tex: Texture2D = (
-		PbrMaterialFactory
-		. load_first_existing_texture(
-			[
-				base_dir.path_join("%s_normal_gl.png" % clean_id),
-				base_dir.path_join("%s_normal_gl.png" % weapon_id),
-				base_dir.path_join("normal_gl.png"),
-			]
-		)
+	var normal_tex: Texture2D = _load_first_existing_texture(
+		[
+			base_dir.path_join("%s_normal_gl.png" % clean_id),
+			base_dir.path_join("%s_normal_gl.png" % weapon_id),
+			base_dir.path_join("normal_gl.png"),
+		]
 	)
-	var orm_tex: Texture2D = (
-		PbrMaterialFactory
-		. load_first_existing_texture(
-			[
-				base_dir.path_join("%s_orm.png" % clean_id),
-				base_dir.path_join("%s_orm.png" % weapon_id),
-				base_dir.path_join("orm.png"),
-			]
-		)
+	var orm_tex: Texture2D = _load_first_existing_texture(
+		[
+			base_dir.path_join("%s_orm.png" % clean_id),
+			base_dir.path_join("%s_orm.png" % weapon_id),
+			base_dir.path_join("orm.png"),
+		]
 	)
 	PbrMaterialFactory.apply_studio_glb_pbr_overrides(model_node, albedo_tex, normal_tex, orm_tex)
+
+
+static func _load_first_existing_texture(paths: Array[String]) -> Texture2D:
+	for p: String in paths:
+		var tex: Texture2D = _load_cached_texture(p)
+		if tex != null:
+			return tex
+	return null
 
 
 func _make_ps2_mat(

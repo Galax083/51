@@ -1,31 +1,47 @@
 class_name UiThemeFactory
 extends RefCounted
 
-const COL_BG := Color(0.045, 0.060, 0.088, 0.94)
-const COL_BG_SOLID := Color(0.050, 0.068, 0.096, 0.98)
-const COL_PANEL_ALT := Color(0.075, 0.096, 0.132, 0.95)
-const COL_ACCENT := Color("#34d97b")
-const COL_ACCENT_SOFT := Color("#2bc46e")
-const COL_ACCENT_DIM := Color(0.56, 0.67, 0.78, 0.72)
-const COL_DOSSIER := Color("#b8c9de")
-const COL_DOSSIER_DARK := Color(0.11, 0.14, 0.20, 0.94)
-const COL_TEXT := Color("#f5f8fc")
-const COL_TEXT_DARK := Color("#081018")
-const COL_MUTED := Color("#a8b8ce")
-const COL_DANGER := Color("#ff5c77")
-const COL_WARN := Color("#ffbe3b")
-const COL_CYAN := Color("#4cc4ff")
-const COL_GLASS_BG := Color(0.035, 0.048, 0.070, 0.94)
-const COL_GLASS_RIM := Color(0.204, 0.851, 0.482, 0.78)
-const COL_FOCUS_RING := Color("#149c5e")
-const COL_FOCUS_BG := Color(0.06, 0.16, 0.13, 0.96)
+# Canonical ui_crt (#09140E, #39FF14, #5CE65C, #2EC4E6) & bureau_dossier (#D9C59A, #EFE7D3, #B82525, #F5E663)
+const COL_BG := Color(0.0352941, 0.0784314, 0.054902, 0.95)  # #09140E
+const COL_BG_SOLID := Color(0.0352941, 0.0784314, 0.054902, 0.98)  # #09140E
+const COL_PANEL_ALT := Color(0.0509804, 0.117647, 0.0823529, 0.95)
+const COL_ACCENT := Color("#39FF14")  # ui_crt phosphor_primary
+const COL_ACCENT_SOFT := Color("#5CE65C")  # ui_crt phosphor_soft
+const COL_ACCENT_DIM := Color(0.360784, 0.901961, 0.360784, 0.72)
+const COL_DOSSIER := Color("#D9C59A")  # bureau_dossier manila_folder
+const COL_DOSSIER_PAPER := Color("#EFE7D3")  # bureau_dossier dossier_paper
+const COL_DOSSIER_DARK := Color(0.0941176, 0.0823529, 0.0588235, 0.96)
+const COL_TEXT := Color("#EFE7D3")  # bureau_dossier dossier_paper
+const COL_TEXT_DARK := Color("#09140E")  # ui_crt bg
+const COL_MUTED := Color("#9FB8A8")
+const COL_DANGER := Color("#B82525")  # bureau_dossier stamp_red
+const COL_DANGER_TEXT := Color("#FF6B6B")
+const COL_WARN := Color("#F5E663")  # bureau_dossier post_it
+const COL_CYAN := Color("#2EC4E6")  # ui_crt accent_cyan
+const COL_GLASS_BG := Color(0.0352941, 0.0784314, 0.054902, 0.94)
+const COL_GLASS_RIM := Color(0.360784, 0.901961, 0.360784, 0.78)
+const COL_FOCUS_RING := Color("#39FF14")
+const COL_FOCUS_BG := Color(0.054902, 0.14902, 0.0941176, 0.97)
 
-const COL_BORDER_NEUTRAL := Color(0.54, 0.65, 0.77, 1.0)
+const COL_BORDER_NEUTRAL := Color(0.360784, 0.901961, 0.360784, 0.78)
 const COL_HC_BG := Color(0.02, 0.025, 0.035, 1.0)
 const COL_HC_PANEL := Color(0.035, 0.042, 0.058, 1.0)
 const COL_HC_TEXT := Color("#ffffff")
 const COL_HC_BORDER := Color("#ffffff")
-const COL_HC_FOCUS := Color("#ffdf40")
+const COL_HC_FOCUS := Color("#F5E663")
+
+const VARIATION_BASE_FONT_SIZES: Dictionary = {
+	&"TitleLabel": 22,
+	&"HeadingLabel": 18,
+	&"SubtitleLabel": 16,
+	&"BadgeLabel": 14,
+	&"MutedLabel": 14,
+	&"AccentLabel": 15,
+	&"DangerLabel": 15,
+	&"WarnLabel": 15,
+	&"CyanLabel": 15,
+	&"DossierLabel": 15,
+}
 
 const MIN_FONT_SIZE: int = 14
 const FONT_CAPTION: int = 14
@@ -98,16 +114,29 @@ static func apply_title(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> voi
 	apply_font_size(ctrl, FONT_TITLE, max_scale)
 
 
+static func _refresh_control_font_size(ctrl: Control) -> void:
+	if ctrl.has_meta("ui_typo_base_px"):
+		var base_px: int = int(ctrl.get_meta("ui_typo_base_px", MIN_FONT_SIZE))
+		var max_sc: float = float(ctrl.get_meta("ui_typo_max_scale", MAX_TEXT_SCALE))
+		ctrl.add_theme_font_size_override("font_size", scaled_font_size(base_px, max_sc))
+	elif VARIATION_BASE_FONT_SIZES.has(ctrl.theme_type_variation):
+		var scale_val: float = get_text_scale()
+		if is_equal_approx(scale_val, 1.0):
+			if ctrl.has_theme_font_size_override("font_size"):
+				ctrl.remove_theme_font_size_override("font_size")
+		else:
+			var var_base: int = int(VARIATION_BASE_FONT_SIZES[ctrl.theme_type_variation])
+			ctrl.add_theme_font_size_override("font_size", scaled_font_size(var_base))
+
+
 static func refresh_node_typography(root: Node) -> void:
 	if root == null or not is_instance_valid(root):
 		return
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
-		if n is Control and n.has_meta("ui_typo_base_px"):
-			var base_px: int = int(n.get_meta("ui_typo_base_px", MIN_FONT_SIZE))
-			var max_sc: float = float(n.get_meta("ui_typo_max_scale", MAX_TEXT_SCALE))
-			(n as Control).add_theme_font_size_override("font_size", scaled_font_size(base_px, max_sc))
+		if n is Control:
+			_refresh_control_font_size(n as Control)
 		for ch: Node in n.get_children():
 			stack.append(ch)
 
@@ -144,10 +173,8 @@ static func refresh_node_high_contrast(root: Node) -> void:
 				mat.set_shader_parameter("tint_color", base_tint)
 		elif n is SegmentedBar:
 			(n as SegmentedBar).queue_redraw()
-		if n is Control and n.has_meta("ui_typo_base_px"):
-			var base_px: int = int(n.get_meta("ui_typo_base_px", MIN_FONT_SIZE))
-			var max_sc: float = float(n.get_meta("ui_typo_max_scale", MAX_TEXT_SCALE))
-			(n as Control).add_theme_font_size_override("font_size", scaled_font_size(base_px, max_sc))
+		if n is Control:
+			_refresh_control_font_size(n as Control)
 		for ch in n.get_children():
 			stack.append(ch)
 
@@ -160,7 +187,7 @@ class CornerBracketOverlay:
 	var thickness: float = 1.2
 	var inset: float = 2.0
 
-	func _init(col: Color = Color("#34d97b"), arm: float = 16.0, thick: float = 1.2, pad: float = 2.0) -> void:
+	func _init(col: Color = COL_ACCENT, arm: float = 16.0, thick: float = 1.2, pad: float = 2.0) -> void:
 		bracket_color = col
 		arm_length = arm
 		thickness = thick
@@ -192,9 +219,13 @@ class SegmentedBar:
 			if not is_equal_approx(ratio, clamped):
 				ratio = clamped
 				queue_redraw()
-	var fill_color: Color = Color("#34d97b")
-	var empty_color: Color = Color(0.035, 0.048, 0.072, 0.98)
-	var border_color: Color = Color(0.56, 0.67, 0.78, 1.0)
+	var fill_color: Color = COL_ACCENT:
+		set(v):
+			if fill_color != v:
+				fill_color = v
+				queue_redraw()
+	var empty_color: Color = COL_BG_SOLID
+	var border_color: Color = COL_BORDER_NEUTRAL
 	var gap: float = 3.0
 	var threshold_ratios: PackedFloat32Array = PackedFloat32Array():
 		set(v):
@@ -203,11 +234,11 @@ class SegmentedBar:
 	var _track_sb: StyleBoxFlat = null
 	var _fill_sb: StyleBoxFlat = null
 
-	func _init(seg_count: int = 16, col: Color = Color("#34d97b"), min_sz: Vector2 = Vector2(180, 14)) -> void:
+	func _init(seg_count: int = 16, col: Color = COL_ACCENT, min_sz: Vector2 = Vector2(180, 14)) -> void:
 		segments = maxi(4, seg_count)
 		fill_color = Color(col.r, col.g, col.b, 1.0)
-		empty_color = Color(0.035, 0.048, 0.072, 0.98)
-		border_color = Color(0.56, 0.67, 0.78, 1.0)
+		empty_color = COL_BG_SOLID
+		border_color = COL_BORDER_NEUTRAL
 		custom_minimum_size = min_sz
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -364,51 +395,24 @@ static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelCo
 	var hc := is_high_contrast()
 	var p := PanelContainer.new()
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var chip_bg := (
-		COL_HC_BG if hc else Color(0.045, 0.062, 0.090, 0.96).lerp(Color(color.r, color.g, color.b, 0.96), 0.14)
-	)
-	var chip_border := COL_HC_BORDER if hc else Color(color.r, color.g, color.b, 0.90)
-	var sb := make_capsule_chip_style(chip_bg, chip_border)
-	sb.corner_radius_top_left = 12
-	sb.corner_radius_top_right = 12
-	sb.corner_radius_bottom_left = 12
-	sb.corner_radius_bottom_right = 12
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
-	p.add_theme_stylebox_override("panel", sb)
+	p.theme_type_variation = &"CapsuleChip"
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	apply_caption(l, HUD_MAX_TEXT_SCALE)
-	l.add_theme_color_override("font_color", COL_HC_TEXT if hc else color.lightened(0.24))
+	l.theme_type_variation = &"BadgeLabel"
+	if not hc and color != COL_ACCENT and color != COL_ACCENT_SOFT:
+		l.add_theme_color_override("font_color", color.lightened(0.2))
 	p.add_child(l)
 	return p
 
 
 static func make_dossier_tag(text: String, accent: Color = COL_DOSSIER) -> PanelContainer:
-	var hc := is_high_contrast()
 	var p := PanelContainer.new()
-	var chip_bg := (
-		COL_HC_BG if hc else Color(0.045, 0.062, 0.090, 0.96).lerp(Color(accent.r, accent.g, accent.b, 0.96), 0.14)
-	)
-	var chip_border := COL_HC_BORDER if hc else Color(accent.r, accent.g, accent.b, 0.84)
-	var sb := make_capsule_chip_style(chip_bg, chip_border)
-	sb.corner_radius_top_left = 12
-	sb.corner_radius_top_right = 12
-	sb.corner_radius_bottom_left = 12
-	sb.corner_radius_bottom_right = 12
-	sb.content_margin_left = 11
-	sb.content_margin_right = 11
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
-	p.add_theme_stylebox_override("panel", sb)
+	p.theme_type_variation = &"CapsuleChip"
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	apply_caption(l)
-	l.add_theme_color_override("font_color", COL_HC_TEXT if hc else COL_TEXT)
+	l.theme_type_variation = &"DossierLabel" if accent == COL_DOSSIER else &"BadgeLabel"
 	p.add_child(l)
 	return p
 
@@ -431,10 +435,10 @@ static func make_panel_style(
 	sb.border_width_right = bw
 	sb.border_width_top = bw
 	sb.border_width_bottom = bw
-	sb.corner_radius_top_left = 18
-	sb.corner_radius_top_right = 18
-	sb.corner_radius_bottom_left = 18
-	sb.corner_radius_bottom_right = 18
+	sb.corner_radius_top_left = 14
+	sb.corner_radius_top_right = 14
+	sb.corner_radius_bottom_left = 14
+	sb.corner_radius_bottom_right = 14
 	sb.content_margin_left = 16
 	sb.content_margin_right = 16
 	sb.content_margin_top = 12
@@ -462,10 +466,10 @@ static func make_button_style(border_color: Color, bg_color: Color, border_w: in
 	sb.border_width_right = bw
 	sb.border_width_top = bw
 	sb.border_width_bottom = bw
-	sb.corner_radius_top_left = 12
-	sb.corner_radius_top_right = 12
-	sb.corner_radius_bottom_left = 12
-	sb.corner_radius_bottom_right = 12
+	sb.corner_radius_top_left = 10
+	sb.corner_radius_top_right = 10
+	sb.corner_radius_bottom_left = 10
+	sb.corner_radius_bottom_right = 10
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
 	sb.content_margin_top = 8
@@ -475,7 +479,7 @@ static func make_button_style(border_color: Color, bg_color: Color, border_w: in
 
 
 static func make_focus_style(
-	border_color: Color = COL_FOCUS_RING, bg_color: Color = COL_FOCUS_BG, border_w: int = 2, corner_radius: int = 12
+	border_color: Color = COL_FOCUS_RING, bg_color: Color = COL_FOCUS_BG, border_w: int = 2, corner_radius: int = 10
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
 	var sb := StyleBoxFlat.new()
@@ -500,130 +504,6 @@ static func make_focus_style(
 	sb.content_margin_bottom = 8
 	sb.anti_aliasing = true
 	return sb
-
-
-static func create_terminal_theme() -> Theme:
-	var hc := is_high_contrast()
-	var theme := Theme.new()
-	theme.default_font_size = scaled_font_size(FONT_BODY)
-
-	var btn_normal: StyleBoxFlat
-	var btn_hover: StyleBoxFlat
-	var btn_focus: StyleBoxFlat
-	var btn_pressed: StyleBoxFlat
-	var btn_disabled: StyleBoxFlat
-	var chk_normal: StyleBoxFlat
-	var chk_hover: StyleBoxFlat
-	var chk_focus: StyleBoxFlat
-	var chk_pressed: StyleBoxFlat
-	var line_normal: StyleBoxFlat
-	var line_focus: StyleBoxFlat
-	var panel_sb: StyleBoxFlat
-	var prog_bg: StyleBoxFlat
-	var prog_fill: StyleBoxFlat
-
-	if hc:
-		btn_normal = make_button_style(COL_HC_BORDER, COL_HC_PANEL, 2)
-		btn_hover = make_button_style(COL_HC_FOCUS, Color("#34d97b"), 2)
-		btn_focus = make_focus_style(COL_HC_FOCUS, COL_HC_PANEL, 3, 12)
-		btn_pressed = make_button_style(COL_HC_BORDER, Color("#8ff5b8"), 2)
-		btn_disabled = make_button_style(Color(0.68, 0.74, 0.82, 1.0), COL_HC_BG, 2)
-		chk_normal = make_button_style(COL_HC_BORDER, COL_HC_PANEL, 2)
-		chk_hover = make_button_style(COL_HC_FOCUS, Color(0.08, 0.11, 0.15, 1.0), 2)
-		chk_focus = make_focus_style(COL_HC_FOCUS, COL_HC_PANEL, 3, 12)
-		chk_pressed = make_button_style(COL_ACCENT, Color(0.05, 0.18, 0.11, 1.0), 2)
-		line_normal = make_button_style(COL_HC_BORDER, COL_HC_BG, 2)
-		line_focus = make_focus_style(COL_HC_FOCUS, COL_HC_BG, 3, 12)
-		panel_sb = make_panel_style(COL_HC_BORDER, COL_HC_BG, 2)
-	else:
-		btn_normal = make_button_style(COL_BORDER_NEUTRAL, Color(0.065, 0.088, 0.125, 0.95), 1)
-		btn_hover = make_button_style(
-			Color(0.85, 1.0, 0.92, 1.0), Color(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 0.96), 1
-		)
-		btn_focus = make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 12)
-		btn_pressed = make_button_style(Color.WHITE, COL_ACCENT.lightened(0.22), 2)
-		btn_disabled = make_button_style(Color(0.45, 0.54, 0.66, 0.76), Color(0.045, 0.058, 0.082, 0.90), 1)
-		chk_normal = make_button_style(COL_BORDER_NEUTRAL, Color(0.065, 0.088, 0.125, 0.95), 1)
-		chk_hover = make_button_style(COL_ACCENT, Color(0.095, 0.130, 0.180, 0.97), 1)
-		chk_focus = make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 12)
-		chk_pressed = make_button_style(COL_ACCENT, Color(0.065, 0.175, 0.125, 0.97), 1)
-		line_normal = make_button_style(COL_BORDER_NEUTRAL, Color(0.04, 0.058, 0.088, 0.96), 1)
-		line_focus = make_focus_style(COL_FOCUS_RING, Color(0.05, 0.08, 0.12, 0.98), 2, 12)
-		panel_sb = make_panel_style(COL_BORDER_NEUTRAL, COL_BG, 1)
-
-	var text_primary := COL_HC_TEXT if hc else COL_TEXT
-
-	theme.set_stylebox("normal", "Button", btn_normal)
-	theme.set_stylebox("hover", "Button", btn_hover)
-	theme.set_stylebox("focus", "Button", btn_focus)
-	theme.set_stylebox("pressed", "Button", btn_pressed)
-	theme.set_stylebox("disabled", "Button", btn_disabled)
-	theme.set_color("font_color", "Button", text_primary)
-	theme.set_color("font_hover_color", "Button", COL_TEXT_DARK)
-	theme.set_color("font_focus_color", "Button", text_primary)
-	theme.set_color("font_pressed_color", "Button", COL_TEXT_DARK)
-	theme.set_color(
-		"font_disabled_color", "Button", Color(0.76, 0.82, 0.90, 0.92) if hc else Color(0.68, 0.75, 0.84, 0.88)
-	)
-
-	theme.set_stylebox("normal", "OptionButton", btn_normal)
-	theme.set_stylebox("hover", "OptionButton", btn_hover)
-	theme.set_stylebox("focus", "OptionButton", btn_focus)
-	theme.set_stylebox("pressed", "OptionButton", btn_pressed)
-	theme.set_color("font_color", "OptionButton", text_primary)
-	theme.set_color("font_hover_color", "OptionButton", COL_TEXT_DARK)
-	theme.set_color("font_focus_color", "OptionButton", text_primary)
-	theme.set_color("font_pressed_color", "OptionButton", COL_TEXT_DARK)
-
-	theme.set_stylebox("normal", "CheckButton", chk_normal)
-	theme.set_stylebox("hover", "CheckButton", chk_hover)
-	theme.set_stylebox("focus", "CheckButton", chk_focus)
-	theme.set_stylebox("pressed", "CheckButton", chk_pressed)
-	theme.set_color("font_color", "CheckButton", text_primary)
-	theme.set_color("font_hover_color", "CheckButton", text_primary)
-	theme.set_color("font_focus_color", "CheckButton", text_primary)
-	theme.set_color("font_pressed_color", "CheckButton", text_primary)
-
-	var slider_focus := make_focus_style(COL_FOCUS_RING, Color(0.05, 0.12, 0.10, 0.95), 2, 6)
-	slider_focus.content_margin_left = 4
-	slider_focus.content_margin_right = 4
-	slider_focus.content_margin_top = 4
-	slider_focus.content_margin_bottom = 4
-	slider_focus.expand_margin_left = 3
-	slider_focus.expand_margin_right = 3
-	slider_focus.expand_margin_top = 3
-	slider_focus.expand_margin_bottom = 3
-	theme.set_stylebox("focus", "HSlider", slider_focus)
-	theme.set_stylebox("grabber_area_highlight", "HSlider", slider_focus)
-
-	theme.set_stylebox("panel", "PanelContainer", panel_sb)
-	theme.set_color("font_color", "Label", text_primary)
-
-	line_normal.content_margin_top = 7
-	line_normal.content_margin_bottom = 7
-	line_focus.content_margin_top = 7
-	line_focus.content_margin_bottom = 7
-	theme.set_stylebox("normal", "LineEdit", line_normal)
-	theme.set_stylebox("focus", "LineEdit", line_focus)
-	theme.set_color("font_color", "LineEdit", text_primary)
-
-	prog_bg = StyleBoxFlat.new()
-	prog_bg.bg_color = COL_HC_BG if hc else Color(0.035, 0.048, 0.072, 0.98)
-	prog_bg.border_color = COL_HC_BORDER if hc else Color(0.204, 0.851, 0.482, 0.82)
-	prog_bg.set_border_width_all(2 if hc else 1)
-	prog_bg.set_corner_radius_all(8)
-	prog_bg.anti_aliasing = true
-
-	prog_fill = StyleBoxFlat.new()
-	prog_fill.bg_color = Color(0.204, 0.851, 0.482, 1.0) if hc else Color(0.204, 0.851, 0.482, 0.98)
-	prog_fill.set_corner_radius_all(8)
-	prog_fill.anti_aliasing = true
-
-	theme.set_stylebox("background", "ProgressBar", prog_bg)
-	theme.set_stylebox("fill", "ProgressBar", prog_fill)
-	theme.set_color("font_color", "ProgressBar", COL_TEXT_DARK)
-
-	return theme
 
 
 static func make_dark_glass_panel_style(

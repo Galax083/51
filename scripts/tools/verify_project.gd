@@ -8,9 +8,9 @@ extends Node
 
 const SCENE_TOURNAMENT_ARENA := "res://scenes/tournament/tournament_arena.tscn"
 const SCENE_TITLE_SCREEN := "res://scenes/title/title_screen.tscn"
-const SCENE_SLUG_BUNKER_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
 const SCENE_DIEGETIC_MONITOR := "res://scenes/props/DiegeticVideoMonitor.tscn"
-const SCENE_DOSSIER_FILE := "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const SCENE_TOP_SECRET_DOSSIER := "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const SCENE_SLUG_BUNKER_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
 
 var _failures: int = 0
 
@@ -63,6 +63,11 @@ func _ready() -> void:
 	]:
 		var sh := load(sp)
 		_check(sh != null and sh is Shader, "Shader caricato: " + sp)
+		if sp == "res://shaders/night_sky.gdshader" and sh is Shader:
+			_check(
+				(sh as Shader).code.find("AT_CUBEMAP_PASS") != -1,
+				"Shader night_sky.gdshader contiene AT_CUBEMAP_PASS per cubemap statica"
+			)
 
 	# Tutti i 25 prop 3D (19 v5.1.4 + 6 v0.6)
 	var all_props := [
@@ -964,7 +969,8 @@ func _ready() -> void:
 		fa.close()
 	_check(phys_clean, "Zero scritture dirette a global_position in _physics_process (Fighter/Player/Buggy)")
 
-	# === v1.4 Checks: 7 slot Beta, sansqlv_awakened/dazz rig & moveset, 5 bus audio, atomic save, remap, a11y ===
+	# === v1.4 Checks: 7 slot Beta, sansqlv_awakened/dazz rig & moveset,
+	# 5 bus audio, salvataggio atomico, remap, accessibilità ===
 	var expected_beta := ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]
 	var beta_match := (
 		GameDatabase.ROSTER_ORDER == expected_beta
@@ -1173,7 +1179,8 @@ func _ready() -> void:
 		GameState.agent_tag = old_tag
 		GameState.save_data()
 
-	# === v1.6 Checks: GameHud idle _process, InputGlyphSet .tres, Dark Glass HUD, Round SM & Training Room (04) ===
+	# === v1.6 Checks: GameHud idle _process, InputGlyphSet .tres,
+	# Dark Glass HUD, Round State Machine & Training Room (04) ===
 	var hud_v16 := GameHud.new()
 	add_child(hud_v16)
 	var hud_idle_boot := not hud_v16.is_processing()
@@ -1343,8 +1350,8 @@ func _ready() -> void:
 			"Stanza Allenamento (04): dummy 4 modi, debug Hitbox/Hurtbox 3D, checklist 15 mosse e swap live OK"
 		)
 
-		# Free Training Suite checks (telemetry, 12-slot tape, dummy roster, guard_after_first,
-		# record/playback, corner resets, independent refills, gamepad actions)
+		# Free Training Suite checks (telemetry, 12-slot tape, dummy roster,
+		# guard_after_first, record/playback, corner resets, refills, gamepad actions)
 		var tel_node: TrainingTelemetry = tr16.get_node_or_null("TrainingTelemetry") as TrainingTelemetry
 		var tape_node: Node = tr16.find_child("InputHistoryTape", true, false)
 		var fd_track_node: Node = tr16.find_child("FrameDataBarTrack", true, false)
@@ -1493,7 +1500,8 @@ func _ready() -> void:
 	_check(cage_runtime_ok, "Owl Cave: toggle modulare gabbia metallica / aperta (ArenaBuilder + TournamentMatch) OK")
 	_check(cam_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch A (spring >= 3.5, zero NaN)")
 
-	# === v1.8 Checks: Batch B (5 Arene), MultiMeshInstance3D, Wind/Fog Shaders, RigidBody3D & Ground VFX ===
+	# === v1.8 Checks: Batch B (5 Arene), MultiMeshInstance3D,
+	# Shader Vento/Nebbia, RigidBody3D can_sleep & Ground Impact VFX ===
 	var batch_b_ids := ["sparkwood_esterna", "silence_forest", "ny_piazza_centrale", "ny_cimitero", "ny_madonnina"]
 	var batch_b_ok := true
 	var cam_b_ok := true
@@ -1570,7 +1578,8 @@ func _ready() -> void:
 	_check(cam_b_ok, "Auto-cam Naruto Storm valida su tutte e 5 le arene Batch B (spring >= 3.5, zero NaN)")
 	_check(ground_fx_ok, "Ground impact VFX su impatti pesanti genera particelle e sveglia i RigidBody3D vicini")
 
-	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid), AnimationTree, Facial/Eye Swap & 105 Mosse ===
+	# === v1.9 Checks: Rig Condiviso (SkeletonProfileHumanoid),
+	# AnimationTree, Facial/Eye Swap, Signature Kits & 105 Mosse ===
 	var v19_expected := {
 		"nastysean": {"uid": "15120031570", "sig": "Sequenza del Cortile"},
 		"sonny_sawjer": {"uid": "17120031570", "sig": "Sgasata Sawjer"},
@@ -1685,11 +1694,47 @@ func _ready() -> void:
 		"ny_madonnina"
 	]:
 		AudioManager.play_arena_music(aid110)
-		if AudioManager.get_current_track().is_empty():
+		var expected_track: String = str(AudioManager.ARENA_MUSIC.get(aid110, ""))
+		if AudioManager.get_current_track() != expected_track or expected_track.is_empty():
 			music_ok = false
-	_check(music_ok, "v1.10: play_arena_music funziona per le 10 arene + menu")
+	_check(music_ok, "v1.10: play_arena_music aggiorna get_current_track immediatamente per le 10 arene + menu")
 	var p3d: AudioStreamPlayer3D = AudioManager.play_sfx_3d(self, "hit", Vector3.ZERO)
 	_check(p3d != null and p3d.bus == &"SFX", "v1.10: play_sfx_3d restituisce AudioStreamPlayer3D su bus SFX")
+	var ambient_non_blocking_ok := true
+	var ambient_max_us := 0
+	for amb_id in ["strager_wind", "strager_tape", "strager_shrine"]:
+		var amb_t0 := Time.get_ticks_usec()
+		AudioManager.set_ambient_layer(amb_id, 0.5)
+		var amb_dt := Time.get_ticks_usec() - amb_t0
+		ambient_max_us = maxi(ambient_max_us, amb_dt)
+		if amb_dt >= 20000 or not is_equal_approx(AudioManager.get_ambient_weight(amb_id), 0.5):
+			ambient_non_blocking_ok = false
+	AudioManager.set_ambient_layer("strager_wind", 0.6)
+	AudioManager.stop_all_ambient()
+	for amb_id in ["strager_wind", "strager_tape", "strager_shrine"]:
+		if not is_zero_approx(AudioManager.get_ambient_weight(amb_id)):
+			ambient_non_blocking_ok = false
+	_check(
+		ambient_non_blocking_ok,
+		(
+			"v1.10: set_ambient_layer non bloccante (max %d us < 20000 us) e stop_all_ambient azzera i pesi"
+			% ambient_max_us
+		)
+	)
+	var audio_wait_frames := 0
+	while (
+		(not AudioManager._music_tracks.has("slug_lofi") or not AudioManager._music_tracks.has("ny_night_beat"))
+		and audio_wait_frames < 200
+	):
+		OS.delay_msec(10)
+		await get_tree().process_frame
+		audio_wait_frames += 1
+	var lofi_stream: AudioStreamWAV = AudioManager._music_tracks.get("slug_lofi") as AudioStreamWAV
+	var ny_stream: AudioStreamWAV = AudioManager._music_tracks.get("ny_night_beat") as AudioStreamWAV
+	_check(
+		lofi_stream != null and lofi_stream == ny_stream,
+		"v1.10: slug_lofi e ny_night_beat condividono lo stesso AudioStreamWAV"
+	)
 	var sh_ok := true
 	for sp in VfxPool.SHADER_PATHS:
 		if load(sp) as Shader == null:
@@ -1959,6 +2004,49 @@ func _ready() -> void:
 		RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA == 1 and not GameState.ssil_enabled and not GameState.sdfgi_enabled
 	)
 	_check(perf_defaults_ok, "Profilo performance Arena: MAX_SHADOW_LIGHTS_ARENA=1, SSIL/SDFGI off di default")
+
+	var prev_sky_preset: String = GameState.graphics_preset
+	GameState.graphics_preset = "medium"
+	var sky_env_med: Environment = RenderPipeline2026.create_environment({"use_sky": true})
+	var sky_med_ok: bool = (
+		sky_env_med != null
+		and sky_env_med.sky != null
+		and sky_env_med.sky.process_mode == Sky.PROCESS_MODE_QUALITY
+		and sky_env_med.sky.radiance_size == Sky.RADIANCE_SIZE_128
+	)
+	GameState.graphics_preset = "low"
+	var sky_env_low: Environment = RenderPipeline2026.create_environment({"use_sky": true})
+	var sky_low_ok: bool = (
+		sky_env_low != null
+		and sky_env_low.sky != null
+		and sky_env_low.sky.process_mode == Sky.PROCESS_MODE_QUALITY
+		and sky_env_low.sky.radiance_size == Sky.RADIANCE_SIZE_64
+	)
+	RenderPipeline2026.apply_environment_settings(sky_env_med)
+	var sky_sync_ok: bool = (
+		sky_env_med != null and sky_env_med.sky != null and sky_env_med.sky.radiance_size == Sky.RADIANCE_SIZE_64
+	)
+	var sky_env_override: Environment = (
+		RenderPipeline2026
+		. create_environment(
+			{
+				"use_sky": true,
+				"sky_process_mode": Sky.PROCESS_MODE_INCREMENTAL,
+				"sky_radiance_size": Sky.RADIANCE_SIZE_128,
+			}
+		)
+	)
+	var sky_override_ok: bool = (
+		sky_env_override != null
+		and sky_env_override.sky != null
+		and sky_env_override.sky.process_mode == Sky.PROCESS_MODE_INCREMENTAL
+		and sky_env_override.sky.radiance_size == Sky.RADIANCE_SIZE_128
+	)
+	GameState.graphics_preset = prev_sky_preset
+	_check(
+		sky_med_ok and sky_low_ok and sky_sync_ok and sky_override_ok,
+		"Sky radiance statico: PROCESS_MODE_QUALITY + RADIANCE_SIZE_128/64 + override cfg OK"
+	)
 
 	# ── Alpha 0.1: EventBus, TimeScaleManager, SETTINGS_VERSION=3, 7x15 mosse, materiali inline, orfani, hook Hub 3D ──
 	var eb_node: Node = root.get_node_or_null("EventBus")
@@ -2412,6 +2500,53 @@ func _ready() -> void:
 	idme.free()
 	_check(onb_ok and tabs_ok and closed_ok, "Alpha 0.4: IdMeTerminalOverlay Onboarding & Dossier 4 tab OK")
 
+	# Check 6: Validazione rigorosa slug_uid e blocco path traversal su profili e backup
+	var sec_valid_uid_ok: bool = (
+		GameState.is_valid_slug_uid("SLG-A1B2-C3D4")
+		and not GameState.is_valid_slug_uid("")
+		and not GameState.is_valid_slug_uid("../../MARKER_TRAVERSAL")
+		and not GameState.is_valid_slug_uid("SLG-0000-0000/..")
+		and not GameState.is_valid_slug_uid("SLG-0000-0000\\..\\evil")
+		and not GameState.is_valid_slug_uid("SLG-0000-0000:evil")
+		and not GameState.is_valid_slug_uid("SLG-a1b2-c3d4")
+		and not GameState.is_valid_slug_uid(" SLG-A1B2-C3D4 ")
+		and not GameState.is_valid_slug_uid("SLG-A1B2-C3D4\n")
+	)
+	var sec_paths_ok: bool = (
+		GameState.get_profile_save_path("SLG-A1B2-C3D4").ends_with("/SLG-A1B2-C3D4/save_data.json")
+		and GameState.get_profile_save_path("../../MARKER_TRAVERSAL").is_empty()
+		and GameState.get_profile_save_path("SLG-0000-0000/..").is_empty()
+		and GameState.get_profile_save_path("SLG-0000-0000\\..\\evil").is_empty()
+	)
+	var sec_load_blocked: bool = (
+		not GameState._load_profile_by_uid("../../MARKER_TRAVERSAL")
+		and not GameState._load_profile_by_uid("SLG-0000-0000/..")
+		and not GameState.switch_profile("../../MARKER_TRAVERSAL")
+	)
+	var sec_saved_uid: String = GameState.slug_uid
+	var sec_saved_tag: String = GameState.agent_tag
+	GameState._apply_progress_dict({"slug_uid": "../../MARKER_TRAVERSAL", "agent_tag": sec_saved_tag})
+	var sec_apply_ok: bool = GameState.slug_uid == sec_saved_uid and GameState.is_valid_slug_uid(GameState.slug_uid)
+	GameState.slug_uid = "../../MARKER_TRAVERSAL"
+	var sec_save_err: Error = GameState.save_progress(false)
+	var sec_bkp_out: String = GameState.export_profile_backup("user://backups_test_a04")
+	var sec_escape_profile_abs: String = ProjectSettings.globalize_path(
+		"%s/../../MARKER_TRAVERSAL/save_data.json" % GameState.PROFILES_DIR
+	)
+	var sec_escape_dir_abs: String = ProjectSettings.globalize_path("user://MARKER_TRAVERSAL")
+	var sec_writes_blocked: bool = (
+		sec_save_err == ERR_INVALID_PARAMETER
+		and sec_bkp_out.is_empty()
+		and not FileAccess.file_exists(sec_escape_profile_abs)
+		and not DirAccess.dir_exists_absolute(sec_escape_dir_abs)
+	)
+	GameState.slug_uid = sec_saved_uid
+	GameState.agent_tag = sec_saved_tag
+	_check(
+		sec_valid_uid_ok and sec_paths_ok and sec_load_blocked and sec_apply_ok and sec_writes_blocked,
+		"Alpha 0.4: Validazione slug_uid & blocco path traversal (load/switch/save/backup) OK"
+	)
+
 	# Pulizia finale rigorosa dei profili e backup di test
 	if not uid1.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, uid1])
@@ -2432,7 +2567,7 @@ func _ready() -> void:
 	var saved_trials_a06: Dictionary = GameState.combo_trials_completed.duplicate(true)
 	var saved_rank_a06: String = GameState.rank
 
-	var bf_ps: PackedScene = load(SCENE_DOSSIER_FILE) as PackedScene
+	var bf_ps: PackedScene = load(SCENE_TOP_SECRET_DOSSIER) as PackedScene
 	_check(bf_ps != null, "Alpha 0.6: Scena caricata: TopSecretBunkerFile.tscn")
 	if bf_ps != null:
 		var bf_node: Node = bf_ps.instantiate()
@@ -3239,8 +3374,8 @@ func _ready() -> void:
 		a068_methods_ok and a068_shake_isolated and a068_cam_active_ok and a068_no_leak,
 		(
 			(
-				"Alpha 0.6.8: ArenaCameraController API/ShakeOffset isolato/ensure_camera_active/"
-				+ "zero leak (methods=%s shake=%s active=%s orphans=%d->%d objs=%d->%d)"
+				"Alpha 0.6.8: ArenaCameraController API/ShakeOffset isolato/"
+				+ "ensure_camera_active/zero leak (methods=%s shake=%s active=%s orphans=%d->%d objs=%d->%d)"
 			)
 			% [
 				str(a068_methods_ok),
@@ -3300,10 +3435,11 @@ func _ready() -> void:
 					a069_vs_ok = a069_re.search(a069_vs_ver) != null
 	_check(a069_vs_ok, "Alpha 0.6.9: docs/version_state.json valido (current_version='%s')" % a069_vs_ver)
 
-	# === ALPHA 0.7 — STEP 7A: ARENA MATERIAL KIT LOADER FALLBACK ===
+	# === ALPHA 0.7 — STEP 7A: ARENA MATERIAL KIT LOADER FALLBACK, CACHE & TRIPLANAR GATE ===
 	var a07a_loader_path: String = "res://scripts/world/ArenaMaterialKitLoader.gd"
 	var a07a_script: Script = load(a07a_loader_path) as Script
 	_check(a07a_script != null, "Alpha 0.7 Step 7A: ArenaMaterialKitLoader.gd caricato correttamente")
+	ArenaMaterialKitLoader.clear_cache()
 	var a07a_dummy_root: Node3D = Node3D.new()
 	a07a_dummy_root.name = "A07AMaterialKitFallbackTest"
 	for a07a_id: String in ["slug_bunker_hub", "parcheggio_slug", "sala_attesa"]:
@@ -3319,6 +3455,225 @@ func _ready() -> void:
 			)
 		)
 	a07a_dummy_root.free()
+
+	# Regression + benchmark fixture (240+ meshes) for caching, triplanar gating, and mesh selection parity
+	var a07a_fixture_id: String = "_verify_kit_fixture"
+	var a07a_arenas_abs: String = ProjectSettings.globalize_path(ArenaMaterialKitLoader.ARENAS_BASE_DIR)
+	var a07a_arenas_existed: bool = DirAccess.dir_exists_absolute(a07a_arenas_abs)
+	var a07a_fixture_dir: String = "%s/%s" % [ArenaMaterialKitLoader.ARENAS_BASE_DIR, a07a_fixture_id]
+	var a07a_fixture_mat_dir: String = "%s/%s" % [a07a_fixture_dir, ArenaMaterialKitLoader.MATERIALS_SUBDIR]
+	var a07a_fixture_mat_abs: String = ProjectSettings.globalize_path(a07a_fixture_mat_dir)
+	DirAccess.make_dir_recursive_absolute(a07a_fixture_mat_abs)
+
+	var a07a_meta_file: FileAccess = FileAccess.open(
+		a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.META_FILENAME), FileAccess.WRITE
+	)
+	if a07a_meta_file != null:
+		(
+			a07a_meta_file
+			. store_string(
+				(
+					JSON
+					. stringify(
+						{
+							"visual_approved": true,
+							"uv1_triplanar": true,
+							"uv1_scale": [0.5, 0.5, 0.5],
+							"normal_scale": 1.15,
+						}
+					)
+				)
+			)
+		)
+		a07a_meta_file.close()
+
+	var a07a_tex_img: Image = Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	a07a_tex_img.fill(Color(0.5, 0.5, 1.0, 1.0))
+	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_ALBEDO_FILE))
+	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_NORMAL_FILE))
+	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_ORM_FILE))
+
+	# Root intentionally named with an excluded ancestor substring to verify root is never pruned
+	var a07a_fix_root: Node3D = Node3D.new()
+	a07a_fix_root.name = "DressingProps"
+	var a07a_shared_mesh: BoxMesh = BoxMesh.new()
+	var a07a_all_meshes: Array[MeshInstance3D] = []
+	var a07a_expected_selected: Dictionary = {}
+
+	# 120 structural meshes (should be updated)
+	for i: int in range(60):
+		var mi_fl: MeshInstance3D = MeshInstance3D.new()
+		mi_fl.name = "Floor_Panel_%d" % i
+		mi_fl.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_fl)
+		a07a_all_meshes.append(mi_fl)
+		a07a_expected_selected[mi_fl] = true
+	for i: int in range(40):
+		var mi_wl: MeshInstance3D = MeshInstance3D.new()
+		mi_wl.name = "Wall_Section_%d" % i
+		mi_wl.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_wl)
+		a07a_all_meshes.append(mi_wl)
+		a07a_expected_selected[mi_wl] = true
+	for i: int in range(20):
+		var mi_pl: MeshInstance3D = MeshInstance3D.new()
+		mi_pl.name = "Pillar_Col_%d" % i
+		mi_pl.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_pl)
+		a07a_all_meshes.append(mi_pl)
+		a07a_expected_selected[mi_pl] = true
+
+	# 40 excluded-name meshes containing structural tokens (must NOT be updated)
+	for i: int in range(20):
+		var mi_ex1: MeshInstance3D = MeshInstance3D.new()
+		mi_ex1.name = "Floor_Monitor_%d" % i
+		mi_ex1.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_ex1)
+		a07a_all_meshes.append(mi_ex1)
+	for i: int in range(20):
+		var mi_ex2: MeshInstance3D = MeshInstance3D.new()
+		mi_ex2.name = "Wall_Door_%d" % i
+		mi_ex2.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_ex2)
+		a07a_all_meshes.append(mi_ex2)
+
+	# 20 non-structural meshes + 1 null-mesh structural node (must NOT be updated)
+	for i: int in range(20):
+		var mi_ns: MeshInstance3D = MeshInstance3D.new()
+		mi_ns.name = "GenericMesh_%d" % i
+		mi_ns.mesh = a07a_shared_mesh
+		a07a_fix_root.add_child(mi_ns)
+		a07a_all_meshes.append(mi_ns)
+	var mi_null_mesh: MeshInstance3D = MeshInstance3D.new()
+	mi_null_mesh.name = "Floor_NoMesh"
+	a07a_fix_root.add_child(mi_null_mesh)
+	a07a_all_meshes.append(mi_null_mesh)
+
+	# 60 structural-named meshes nested under excluded ancestor subtrees (must be pruned)
+	var a07a_exc_groups: Array[String] = ["DressingProps_Sub", "Interactables_Hub", "OwlCageModule_Ring"]
+	for grp_name: String in a07a_exc_groups:
+		var grp: Node3D = Node3D.new()
+		grp.name = grp_name
+		a07a_fix_root.add_child(grp)
+		var nested: Node3D = Node3D.new()
+		nested.name = "NestedGroup"
+		grp.add_child(nested)
+		for i: int in range(20):
+			var mi_pruned: MeshInstance3D = MeshInstance3D.new()
+			mi_pruned.name = "Floor_Pruned_%s_%d" % [grp_name, i]
+			mi_pruned.mesh = a07a_shared_mesh
+			nested.add_child(mi_pruned)
+			a07a_all_meshes.append(mi_pruned)
+
+	var a07a_prev_preset: String = GameState.graphics_preset
+	ArenaMaterialKitLoader.clear_cache()
+
+	# Cold call on "medium" preset (triplanar OFF, 3 fallback PNG decodes)
+	GameState.graphics_preset = "medium"
+	var a07a_t0: int = Time.get_ticks_usec()
+	var a07a_cold_res: Dictionary = ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_cold_usec: int = Time.get_ticks_usec() - a07a_t0
+	var a07a_cold_decodes: int = int(ArenaMaterialKitLoader.get_cache_stats().get("fallback_decodes", -1))
+	var a07a_mat_med: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+
+	# Verify exact 1:1 mesh selection parity across all 241 meshes
+	var a07a_selection_ok: bool = (
+		bool(a07a_cold_res.get("applied", false))
+		and int(a07a_cold_res.get("meshes_updated", -1)) == a07a_expected_selected.size()
+	)
+	for mi_chk: MeshInstance3D in a07a_all_meshes:
+		var should_have: bool = a07a_expected_selected.has(mi_chk)
+		var has_override: bool = mi_chk.material_override != null
+		var brute_ok: bool = ArenaMaterialKitLoader._is_structural_target(mi_chk, a07a_fix_root)
+		if has_override != should_have or brute_ok != should_have:
+			a07a_selection_ok = false
+			break
+		mi_chk.material_override = null
+
+	# Warm call on "medium" preset (0 repeat disk decodes, cached StandardMaterial3D reused)
+	var a07a_t1: int = Time.get_ticks_usec()
+	var a07a_warm_res: Dictionary = ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_warm_usec: int = Time.get_ticks_usec() - a07a_t1
+	var a07a_warm_decodes: int = int(ArenaMaterialKitLoader.get_cache_stats().get("fallback_decodes", -1))
+	var a07a_mat_warm: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+	var a07a_cache_ok: bool = (
+		a07a_cold_decodes == 3
+		and a07a_warm_decodes == a07a_cold_decodes
+		and a07a_mat_med != null
+		and a07a_mat_warm == a07a_mat_med
+		and int(a07a_warm_res.get("meshes_updated", -1)) == a07a_expected_selected.size()
+		and a07a_warm_usec < a07a_cold_usec
+	)
+
+	# Verify uv1_triplanar preset gating across low / medium / high / ultra + texture reuse
+	GameState.graphics_preset = "low"
+	ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_mat_low: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+
+	GameState.graphics_preset = "high"
+	ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_mat_high: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+
+	GameState.graphics_preset = "ultra"
+	ArenaMaterialKitLoader.apply_material_kit_if_present(a07a_fix_root, a07a_fixture_id)
+	var a07a_mat_ultra: StandardMaterial3D = a07a_all_meshes[0].material_override as StandardMaterial3D
+	var a07a_preset_decodes: int = int(ArenaMaterialKitLoader.get_cache_stats().get("fallback_decodes", -1))
+
+	var a07a_triplanar_ok: bool = (
+		a07a_mat_med != null
+		and not a07a_mat_med.uv1_triplanar
+		and not a07a_mat_med.uv1_world_triplanar
+		and a07a_mat_low == a07a_mat_med
+		and a07a_mat_high != null
+		and a07a_mat_high != a07a_mat_med
+		and a07a_mat_high.uv1_triplanar
+		and a07a_mat_high.uv1_world_triplanar
+		and a07a_mat_ultra == a07a_mat_high
+		and a07a_mat_high.albedo_texture == a07a_mat_med.albedo_texture
+		and a07a_preset_decodes == a07a_cold_decodes
+	)
+
+	# Verify imported .ctex texture reuse path (0 fallback decodes) + clear_cache()
+	var a07a_imp_tex1: Texture2D = ArenaMaterialKitLoader._load_texture_silent("res://icon.png")
+	var a07a_imp_tex2: Texture2D = ArenaMaterialKitLoader._load_texture_silent("res://icon.png")
+	var a07a_imp_decodes: int = int(ArenaMaterialKitLoader.get_cache_stats().get("fallback_decodes", -1))
+	var a07a_ctex_ok: bool = (
+		a07a_imp_tex1 != null and a07a_imp_tex1 == a07a_imp_tex2 and a07a_imp_decodes == a07a_cold_decodes
+	)
+
+	ArenaMaterialKitLoader.clear_cache()
+	var a07a_cleared_stats: Dictionary = ArenaMaterialKitLoader.get_cache_stats()
+	var a07a_clear_ok: bool = (
+		int(a07a_cleared_stats.get("textures", -1)) == 0
+		and int(a07a_cleared_stats.get("metas", -1)) == 0
+		and int(a07a_cleared_stats.get("materials", -1)) == 0
+		and int(a07a_cleared_stats.get("fallback_decodes", -1)) == 0
+	)
+
+	GameState.graphics_preset = a07a_prev_preset
+	a07a_fix_root.free()
+	_remove_dir_recursive(a07a_fixture_dir)
+	if not a07a_arenas_existed:
+		DirAccess.remove_absolute(a07a_arenas_abs)
+
+	_check(
+		a07a_selection_ok,
+		(
+			"Alpha 0.7 Step 7A: selezione mesh strutturali + pruning top-down identici su fixture (%d/%d mesh)"
+			% [a07a_expected_selected.size(), a07a_all_meshes.size()]
+		)
+	)
+	_check(
+		a07a_cache_ok and a07a_ctex_ok and a07a_clear_ok,
+		(
+			"Alpha 0.7 Step 7A: cache Material Kit + .ctex reuse + clear_cache (cold=%dus warm=%dus decodes=%d->%d)"
+			% [a07a_cold_usec, a07a_warm_usec, a07a_cold_decodes, a07a_warm_decodes]
+		)
+	)
+	_check(
+		a07a_triplanar_ok,
+		"Alpha 0.7 Step 7A: uv1_triplanar gate su preset grafico (low/med=false, high/ultra=true, zero repeat decodes)"
+	)
 
 	# === ALPHA 0.7 — STEP 7A.4: TURBO FLUIDITA (GTX 650 Ti BOOST 2 GB VRAM) ===
 	var s3tc_on: bool = bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_s3tc_bptc", false))
@@ -3388,7 +3743,7 @@ func _ready() -> void:
 			mon_inst.free()
 	_check(mon_ok, "Alpha 0.7 Step 7A.4: DiegeticVideoMonitor SubViewport UPDATE_WHEN_VISIBLE / UPDATE_DISABLED OK")
 
-	var dossier_ps: PackedScene = load(SCENE_DOSSIER_FILE) as PackedScene
+	var dossier_ps: PackedScene = load(SCENE_TOP_SECRET_DOSSIER) as PackedScene
 	var dossier_vp_ok: bool = false
 	if dossier_ps != null:
 		var dossier_inst: TopSecretBunkerFile = dossier_ps.instantiate() as TopSecretBunkerFile
@@ -3889,6 +4244,149 @@ func _ready() -> void:
 		hp_hub.free()
 	_check(hp_hub_ok, "Alpha 0.7: SlugBunkerHub toast non bloccante su disconnect/reconnect OK")
 
+	# === Rig Reuse & Weapon Asset Cache Regression + Benchmark ===
+	var rr_host := Node3D.new()
+	rr_host.name = "RigReuseVerifyHost"
+	add_child(rr_host)
+	var rr_sonny := FighterActor.new()
+	var rr_sans := FighterActor.new()
+	var rr_ale := FighterActor.new()
+	rr_host.add_child(rr_sonny)
+	rr_host.add_child(rr_sans)
+	rr_host.add_child(rr_ale)
+	rr_sonny.opponent = rr_sans
+	rr_sans.opponent = rr_sonny
+	rr_ale.opponent = rr_sonny
+	rr_sonny.setup("sonny_sawjer", "", false, 8.8)
+	rr_sans.setup("sansqlv", "", true, 8.8)
+	rr_ale.setup("aledez", "", true, 8.8)
+
+	# 1) Unchanged reset_for_round preserves _rig instance ID,
+	# resets transform/visibility/pose/hitbox, re-attaches dropped weapon_actor
+	var sonny_rig_id_0: int = rr_sonny._rig.get_instance_id()
+	var sonny_sock_hand_r_0: int = (
+		(rr_sonny._standard_sockets.get("Socket_Hand_R") as Node).get_instance_id()
+		if rr_sonny._standard_sockets.get("Socket_Hand_R") is Node
+		else -1
+	)
+	rr_sonny._rig.transform = Transform3D(Basis(Vector3.UP, 0.7), Vector3(0.4, 0.3, -0.2))
+	rr_sonny._rig.visible = false
+	if rr_sonny._weapon_hitbox != null and is_instance_valid(rr_sonny._weapon_hitbox):
+		rr_sonny._weapon_hitbox.monitoring = true
+	CharacterModelBuilder.animate_rig(rr_sonny._rig, "ko", 0.5, rr_sonny.idle_style, 0.8, 1.0)
+	var dropped_wa: Node3D = rr_sonny.drop_weapon("guard_break")
+	var dropped_ok: bool = dropped_wa != null and rr_sonny.weapon_actor != null and rr_sonny.weapon_actor.is_dropped()
+	rr_sonny.reset_for_round(Vector3(-2.5, 0.0, 0.0))
+	var rig_reused_ok: bool = rr_sonny._rig != null and rr_sonny._rig.get_instance_id() == sonny_rig_id_0
+	var sock_kept_ok: bool = (
+		rr_sonny._standard_sockets.get("Socket_Hand_R") is Node
+		and (rr_sonny._standard_sockets.get("Socket_Hand_R") as Node).get_instance_id() == sonny_sock_hand_r_0
+	)
+	var tf_reset_ok: bool = rr_sonny._rig.transform.is_equal_approx(Transform3D.IDENTITY) and rr_sonny._rig.visible
+	var hb_off_ok: bool = rr_sonny._weapon_hitbox == null or not rr_sonny._weapon_hitbox.monitoring
+	var wa_reattached_ok: bool = (
+		dropped_ok
+		and rr_sonny.weapon_actor != null
+		and rr_sonny.weapon_actor.is_equipped()
+		and not rr_sonny.is_disarmed
+	)
+	_check(
+		rig_reused_ok and sock_kept_ok and tf_reset_ok and hb_off_ok and wa_reattached_ok,
+		(
+			"Rig reuse on reset_for_round: same _rig ID=%s, sockets kept=%s, tf/vis=%s, hb_off=%s, weapon_actor re-attached=%s"
+			% [str(rig_reused_ok), str(sock_kept_ok), str(tf_reset_ok), str(hb_off_ok), str(wa_reattached_ok)]
+		)
+	)
+
+	# 2) _rig_dirty (including legacy KO detach) and active_form_id change force _rebuild_rig
+	var ale_rig_id_0: int = rr_ale._rig.get_instance_id()
+	var ale_detached_nodes: Array[Node] = []
+	rr_ale.weapon_dropped.connect(
+		func(_f, w_node):
+			if w_node is Node:
+				ale_detached_nodes.append(w_node as Node)
+	)
+	rr_ale._trigger_ko()
+	var ale_dirty_after_ko: bool = rr_ale._rig_dirty == (not ale_detached_nodes.is_empty())
+	if not rr_ale._rig_dirty:
+		rr_ale._rig_dirty = true
+	rr_ale.reset_for_round(Vector3(2.5, 0.0, 0.0))
+	var ale_rebuilt_on_dirty: bool = (
+		rr_ale._rig != null and rr_ale._rig.get_instance_id() != ale_rig_id_0 and not rr_ale._rig_dirty
+	)
+	for dn: Node in ale_detached_nodes:
+		if is_instance_valid(dn) and dn.get_parent() == null:
+			dn.free()
+
+	var sans_rig_id_0: int = rr_sans._rig.get_instance_id()
+	rr_sans.active_form_id = "sansqlv_awakened"
+	rr_sans.reset_for_round(Vector3(2.5, 0.0, 0.0))
+	var sans_rebuilt_on_form: bool = (
+		rr_sans._rig != null
+		and rr_sans._rig.get_instance_id() != sans_rig_id_0
+		and rr_sans._built_form_id == "sansqlv_awakened"
+	)
+	rr_sans.active_form_id = ""
+	rr_sans.reset_for_round(Vector3(2.5, 0.0, 0.0))
+	_check(
+		ale_dirty_after_ko and ale_rebuilt_on_dirty and sans_rebuilt_on_form,
+		(
+			"Rig rebuild guard: dirty_after_ko=%s, rebuilt_on_dirty=%s, rebuilt_on_form_change=%s"
+			% [str(ale_dirty_after_ko), str(ale_rebuilt_on_dirty), str(sans_rebuilt_on_form)]
+		)
+	)
+
+	# 3) Static weapon & studio texture caches populated (including null-miss caching)
+	var miss_tex_path: String = "res://assets/studio_3d/fighters/__nonexistent_cache_miss__.png"
+	var miss_studio_tex: Texture2D = CharacterModelBuilder._load_studio_texture(miss_tex_path)
+	var miss_weapon_tex: Texture2D = WeaponActor._load_first_existing_texture([miss_tex_path])
+	var caches_ok: bool = (
+		FighterActor._weapon_actor_scene != null
+		and not WeaponActor._glb_cache.is_empty()
+		and WeaponActor._texture_cache.has(miss_tex_path)
+		and miss_weapon_tex == null
+		and CharacterModelBuilder._studio_texture_cache.has(miss_tex_path)
+		and miss_studio_tex == null
+	)
+	_check(
+		caches_ok,
+		(
+			"Static asset caches populated (weapon_scene=%s glb_cache=%d tex_cache=%d studio_tex_cache=%d)"
+			% [
+				str(FighterActor._weapon_actor_scene != null),
+				WeaponActor._glb_cache.size(),
+				WeaponActor._texture_cache.size(),
+				CharacterModelBuilder._studio_texture_cache.size(),
+			]
+		)
+	)
+
+	# 4) Benchmark: 20 repeated reset_for_round calls + 10 cycle_form calls
+	var bench_rig_id: int = rr_sonny._rig.get_instance_id()
+	var bench_reallocs: int = 0
+	var t_reset_start: int = Time.get_ticks_usec()
+	for _ri in range(20):
+		rr_sonny.reset_for_round(Vector3(-2.5, 0.0, 0.0))
+		if rr_sonny._rig == null or rr_sonny._rig.get_instance_id() != bench_rig_id:
+			bench_reallocs += 1
+			if rr_sonny._rig != null:
+				bench_rig_id = rr_sonny._rig.get_instance_id()
+	var reset_20_us: int = Time.get_ticks_usec() - t_reset_start
+
+	var t_cycle_start: int = Time.get_ticks_usec()
+	for _ci in range(10):
+		rr_sans.cycle_form()
+	var cycle_10_us: int = Time.get_ticks_usec() - t_cycle_start
+	_check(
+		bench_reallocs == 0,
+		(
+			"Benchmark rig reuse & form cache: 20x reset_for_round=%dus (reallocs=%d), 10x cycle_form=%dus"
+			% [reset_20_us, bench_reallocs, cycle_10_us]
+		)
+	)
+	remove_child(rr_host)
+	rr_host.free()
+
 	# ── Local 2P Input Channel Router & P2 HUD checks ──
 	var prev_pending_2p: Dictionary = GameState.pending_match.duplicate(true)
 	var prev_preset_2p: String = InputManager.current_preset
@@ -4336,7 +4834,8 @@ func _ready() -> void:
 	)
 	vfx_m.free()
 
-	# ── WCAG 2.2 Audio/Media A11y: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic Captions ──
+	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay,
+	# Voice Bus Decoupling, Title Mute & Diegetic Monitor Captions ──
 	var cap_overlay: Node = root.get_node_or_null("CaptionOverlay")
 	_check(
 		cap_overlay != null and _count_type(cap_overlay, Node3D) == 0, "Autoload CaptionOverlay attivo con zero Node3D"
@@ -4658,6 +5157,95 @@ func _ready() -> void:
 			end_panel_ok and end_visible_ok,
 			"TournamentMatch: post-match Rematch/Character/Stage/Return buttons & reveal OK"
 		)
+
+		# Guard bar telemetry/colors + dynamic substitution prompts across devices
+		var hud_m: Node = pm_match_ps.instantiate()
+		add_child(hud_m)
+		var guard_bars_exist: bool = (
+			hud_m._p_guard_bar != null
+			and hud_m._e_guard_bar != null
+			and int(hud_m._p_guard_bar.custom_minimum_size.y) == 6
+			and int(hud_m._e_guard_bar.custom_minimum_size.y) == 6
+		)
+		var guard_colors_ok: bool = false
+		if guard_bars_exist and hud_m._player_fighter != null and hud_m._enemy_fighter != null:
+			hud_m._guard_pulse_time = 0.0
+			hud_m._player_fighter.guard_changed.emit(80.0, 100.0)
+			var p_high_ok: bool = (
+				is_equal_approx(hud_m._p_guard_bar.ratio, 0.80)
+				and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_ACCENT
+			)
+			hud_m._player_fighter.guard_changed.emit(40.0, 100.0)
+			var p_mid_ok: bool = (
+				is_equal_approx(hud_m._p_guard_bar.ratio, 0.40)
+				and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_WARN
+			)
+			hud_m._player_fighter.guard_changed.emit(15.0, 100.0)
+			var p_low_ok: bool = (
+				is_equal_approx(hud_m._p_guard_bar.ratio, 0.15)
+				and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_DANGER
+			)
+
+			hud_m._enemy_fighter.guard_changed.emit(85.0, 100.0)
+			var e_high_ok: bool = (
+				is_equal_approx(hud_m._e_guard_bar.ratio, 0.85)
+				and hud_m._e_guard_bar.fill_color == UiThemeFactory.COL_ACCENT
+			)
+			hud_m._enemy_fighter.sim.state = FighterSimulation.State.BLOCKING
+			hud_m._enemy_fighter._is_blocking = true
+			hud_m._enemy_fighter.sim.guard_meter = 10.0
+			hud_m._player_fighter.apply_move_to_victim({"dmg": 80.0, "kind": "melee"}, hud_m._enemy_fighter)
+			var e_break_ok: bool = (
+				is_equal_approx(hud_m._enemy_fighter.sim.guard_meter, 0.0)
+				and hud_m._enemy_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN
+				and is_equal_approx(hud_m._e_guard_bar.ratio, 0.0)
+				and hud_m._e_guard_bar.fill_color == UiThemeFactory.COL_DANGER
+			)
+			guard_colors_ok = p_high_ok and p_mid_ok and p_low_ok and e_high_ok and e_break_ok
+
+		var sub_prompts_ok: bool = false
+		if (
+			hud_m._player_fighter != null
+			and hud_m._enemy_fighter != null
+			and hud_m._p_sub_lbl != null
+			and hud_m._e_sub_lbl != null
+		):
+			var prev_dev_hud: String = InputPromptManager.current_device
+			hud_m._player_fighter.sub_cd_changed.emit(1.0)
+			hud_m._enemy_fighter.sub_cd_changed.emit(0.68)
+
+			InputPromptManager.current_device = "kbm"
+			var expected_kbm: String = InputPromptManager.glyph("SUBSTITUTION")
+			var kbm_ok: bool = (
+				hud_m._p_sub_lbl.text == "%s PRONTA" % expected_kbm
+				and hud_m._e_sub_lbl.text == "%s 68%%" % expected_kbm
+			)
+
+			InputPromptManager.current_device = "ps"
+			var ps_ok: bool = hud_m._p_sub_lbl.text == "[○] PRONTA" and hud_m._e_sub_lbl.text == "[○] 68%"
+
+			InputPromptManager.current_device = "xbox"
+			var xb_ok: bool = hud_m._p_sub_lbl.text == "[B] PRONTA" and hud_m._e_sub_lbl.text == "[B] 68%"
+
+			InputPromptManager.current_device = "switch"
+			var sw_ok: bool = hud_m._p_sub_lbl.text == "[A] PRONTA" and hud_m._e_sub_lbl.text == "[A] 68%"
+
+			InputPromptManager.current_device = prev_dev_hud
+			sub_prompts_ok = kbm_ok and ps_ok and xb_ok and sw_ok
+
+		if (
+			hud_m._enemy_fighter != null
+			and hud_m._enemy_fighter.weapon_actor != null
+			and is_instance_valid(hud_m._enemy_fighter.weapon_actor)
+			and not hud_m._enemy_fighter.weapon_actor.is_equipped()
+		):
+			hud_m._enemy_fighter.try_pickup_weapon(true)
+		hud_m.free()
+		_check(
+			guard_bars_exist and guard_colors_ok,
+			"TournamentMatch HUD: compact 6px guard bars, warning colors & blocked-hit Guard Break OK"
+		)
+		_check(sub_prompts_ok, "TournamentMatch HUD: dynamic substitution prompts across kbm/ps/xbox/switch OK")
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
 
@@ -5204,6 +5792,112 @@ func _ready() -> void:
 		GameState.slug_uid = ""
 		GameState.profile_registered = chk_prev_reg
 		GameState.agent_tag = chk_prev_tag
+
+	# === Controller Focus Patches & Joypad Remap Guard Checks ===
+	var sd_cls_ok: bool = (
+		InputManager.classify_joypad_name("Steam Deck") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("Valve Software Steam Deck Controller") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("Steam Virtual Gamepad") == InputManager.DEVICE_XBOX
+		and InputManager.classify_joypad_name("DualSense Wireless Controller") == InputManager.DEVICE_PS
+		and InputManager.classify_joypad_name("Nintendo Switch Pro Controller") == InputManager.DEVICE_SWITCH
+		and InputManager.classify_joypad_name("Generic USB Pad") == InputManager.DEVICE_GAMEPAD
+	)
+	_check(sd_cls_ok, "InputManager.classify_joypad_name: Steam Deck -> xbox + PS/Switch/generic OK")
+
+	var ts_remap_ps: PackedScene = load(SCENE_TITLE_SCREEN) as PackedScene
+	var ts_remap_ok: bool = false
+	if ts_remap_ps != null:
+		var ts_remap_inst: Node = ts_remap_ps.instantiate()
+		add_child(ts_remap_inst)
+		ts_remap_inst.call("_open_settings_modal", "controls")
+		var hint_lbl: Label = ts_remap_inst.find_child("ControlsRemapHintLabel", true, false) as Label
+		var hint_ok: bool = (
+			hint_lbl != null
+			and hint_lbl.text.to_lower().contains("tastiera")
+			and hint_lbl.text.to_lower().contains("controller")
+		)
+		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_attack_light", true, false) as Button
+		if rbtn_light != null:
+			rbtn_light.emit_signal("pressed")
+		var awaiting_before_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+		var joy_cancel_ev := InputEventJoypadButton.new()
+		joy_cancel_ev.button_index = JOY_BUTTON_B
+		joy_cancel_ev.pressed = true
+		ts_remap_inst.call("_input", joy_cancel_ev)
+		var awaiting_after_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+
+		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_jump", true, false) as Button
+		if rbtn_jump != null:
+			rbtn_jump.emit_signal("pressed")
+		var esc_ev := InputEventKey.new()
+		esc_ev.physical_keycode = KEY_ESCAPE
+		esc_ev.keycode = KEY_ESCAPE
+		esc_ev.pressed = true
+		ts_remap_inst.call("_input", esc_ev)
+		var awaiting_after_esc: String = str(ts_remap_inst.get("_awaiting_remap_action"))
+		await get_tree().process_frame
+		var focus_after_esc: Control = get_viewport().gui_get_focus_owner()
+		var focus_restored_ok: bool = focus_after_esc != null and focus_after_esc.name == "RemapBtn_jump"
+		ts_remap_ok = (
+			hint_ok
+			and awaiting_before_joy == "attack_light"
+			and awaiting_after_joy.is_empty()
+			and awaiting_after_esc.is_empty()
+			and focus_restored_ok
+		)
+		ts_remap_inst.free()
+	_check(ts_remap_ok, "TitleScreen: joypad B / ESC remap exit guard, PC-only hint e ripristino focus RemapBtn OK")
+
+	var bf_focus_ps: PackedScene = load(SCENE_TOP_SECRET_DOSSIER) as PackedScene
+	var bf_focus_ok: bool = false
+	if bf_focus_ps != null:
+		var bf_focus_node: Node = bf_focus_ps.instantiate()
+		add_child(bf_focus_node)
+		await get_tree().process_frame
+		var bf_focus_inst: TopSecretBunkerFile = bf_focus_node as TopSecretBunkerFile
+		if bf_focus_inst != null:
+			var cls_none_count: int = 0
+			var active_all_count: int = 0
+			var slot_map: Dictionary = bf_focus_inst.get("_slot_buttons") as Dictionary
+			for slot_d: Dictionary in TopSecretBunkerFile.ROSTER_SLOTS:
+				var sid: String = str(slot_d.get("id", ""))
+				var sb: Button = slot_map.get(sid, null) as Button
+				if sb == null:
+					continue
+				if bool(slot_d.get("classified", false)):
+					if sb.focus_mode == Control.FOCUS_NONE:
+						cls_none_count += 1
+				else:
+					if sb.focus_mode == Control.FOCUS_ALL:
+						active_all_count += 1
+			var sonny_btn: Button = slot_map.get("sonny_sawjer", null) as Button
+			var tab0_btn: Button = bf_focus_inst.find_child("DossierTab_0", true, false) as Button
+			var neighbor_right_ok: bool = (
+				sonny_btn != null
+				and tab0_btn != null
+				and sonny_btn.get_node_or_null(sonny_btn.focus_neighbor_right) == tab0_btn
+			)
+			var neighbor_left_ok: bool = (
+				tab0_btn != null
+				and slot_map.get("nastysean", null) != null
+				and tab0_btn.get_node_or_null(tab0_btn.focus_neighbor_left) == slot_map.get("nastysean", null)
+			)
+			var prev_last_joy: int = InputManager.last_joy_id
+			InputManager.last_joy_id = 2
+			var resolved_joy_id: int = int(bf_focus_inst.call("_get_active_joypad_id"))
+			InputManager.last_joy_id = prev_last_joy
+			bf_focus_ok = (
+				cls_none_count == 9
+				and active_all_count == 7
+				and neighbor_right_ok
+				and neighbor_left_ok
+				and resolved_joy_id == 2
+			)
+		bf_focus_node.free()
+	_check(
+		bf_focus_ok,
+		"TopSecretBunkerFile: 9 CLASSIFIED FOCUS_NONE, focus_neighbor_* griglia<->tab e InputManager.last_joy_id OK"
+	)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

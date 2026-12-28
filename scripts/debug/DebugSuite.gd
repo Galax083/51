@@ -105,8 +105,6 @@ func _exit_tree() -> void:
 
 
 func _on_settings_changed() -> void:
-	if _root_ctrl != null and is_instance_valid(_root_ctrl):
-		_root_ctrl.theme = UiThemeFactory.create_terminal_theme()
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 
@@ -128,7 +126,6 @@ func _build_ui() -> void:
 	_root_ctrl.name = "DebugSuiteRoot"
 	_root_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root_ctrl.theme = UiThemeFactory.create_terminal_theme()
 	add_child(_root_ctrl)
 
 	_build_telemetry_panel()
@@ -147,7 +144,9 @@ func _make_compact_btn(txt: String, cb: Callable, min_w: float = 0.0) -> Button:
 	return b
 
 
-func _make_header(parent: VBoxContainer, title_text: String, close_cb: Callable, title_col: Color) -> void:
+func _make_header(
+	parent: VBoxContainer, title_text: String, close_cb: Callable, variation: StringName = &"AccentLabel"
+) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	parent.add_child(row)
@@ -156,14 +155,12 @@ func _make_header(parent: VBoxContainer, title_text: String, close_cb: Callable,
 	lbl.text = title_text
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	lbl.add_theme_color_override("font_color", title_col)
+	lbl.theme_type_variation = variation
 	row.add_child(lbl)
 
 	var close_b: Button = Button.new()
 	close_b.text = "X"
 	close_b.custom_minimum_size = Vector2(28.0, 28.0)
-	UiThemeFactory.apply_caption(close_b, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	close_b.pressed.connect(close_cb)
 	row.add_child(close_b)
 
@@ -180,9 +177,7 @@ func _build_telemetry_panel() -> void:
 	_telemetry_panel.offset_top = 12.0
 	_telemetry_panel.offset_right = 438.0
 	_telemetry_panel.offset_bottom = 402.0
-	_telemetry_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(Color(0.20, 0.85, 0.56, 0.58), Color(0.035, 0.050, 0.075, 0.90), 1)
-	)
+	_telemetry_panel.theme_type_variation = &"DarkGlassPanel"
 	_root_ctrl.add_child(_telemetry_panel)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -199,27 +194,23 @@ func _build_telemetry_panel() -> void:
 		col,
 		"TELEMETRY & STATE [F3]  (F4 Gizmo | F5 Sand | F7 Insp | F9 Dump)",
 		func() -> void: set_telemetry_visible(false),
-		UiThemeFactory.COL_ACCENT
+		&"AccentLabel"
 	)
 
 	_tel_metrics_lbl = Label.new()
 	_tel_metrics_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_tel_metrics_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_tel_metrics_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	col.add_child(_tel_metrics_lbl)
 
 	col.add_child(HSeparator.new())
 
 	_tel_fighters_lbl = Label.new()
 	_tel_fighters_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_tel_fighters_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_tel_fighters_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	_tel_fighters_lbl.theme_type_variation = &"DossierLabel"
 	col.add_child(_tel_fighters_lbl)
 
 	_tel_weapon_lbl = Label.new()
 	_tel_weapon_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_tel_weapon_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_tel_weapon_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	_tel_weapon_lbl.theme_type_variation = &"CyanLabel"
 	col.add_child(_tel_weapon_lbl)
 
 	col.add_child(HSeparator.new())
@@ -267,8 +258,7 @@ func _build_telemetry_panel() -> void:
 
 	_tel_log_lbl = Label.new()
 	_tel_log_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_tel_log_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_tel_log_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	_tel_log_lbl.theme_type_variation = &"MutedLabel"
 	col.add_child(_tel_log_lbl)
 
 
@@ -284,9 +274,7 @@ func _build_sandbox_panel() -> void:
 	_sandbox_panel.offset_top = 12.0
 	_sandbox_panel.offset_right = -12.0
 	_sandbox_panel.offset_bottom = 328.0
-	_sandbox_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(Color(1.0, 0.72, 0.22, 0.60), Color(0.045, 0.048, 0.072, 0.90), 1)
-	)
+	_sandbox_panel.theme_type_variation = &"WarnPanel"
 	_root_ctrl.add_child(_sandbox_panel)
 
 	var col: VBoxContainer = VBoxContainer.new()
@@ -296,13 +284,11 @@ func _build_sandbox_panel() -> void:
 	var close_sandbox_cb: Callable = func() -> void:
 		_sandbox_panel.visible = false
 		_sync_process_state()
-	_make_header(col, "SANDBOX & FRAME-STEP [F5]", close_sandbox_cb, UiThemeFactory.COL_WARN)
+	_make_header(col, "SANDBOX & FRAME-STEP [F5]", close_sandbox_cb, &"WarnLabel")
 
 	_slowmo_lbl = Label.new()
 	_slowmo_lbl.text = "TIME SCALE: 1.00x | PLAY"
 	_slowmo_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_slowmo_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_slowmo_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	col.add_child(_slowmo_lbl)
 
 	var sm_row: HBoxContainer = HBoxContainer.new()
@@ -363,9 +349,7 @@ func _build_inspector_panel() -> void:
 	_inspector_panel.offset_top = -302.0
 	_inspector_panel.offset_right = 632.0
 	_inspector_panel.offset_bottom = -12.0
-	_inspector_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(Color(0.22, 0.72, 1.0, 0.58), Color(0.032, 0.046, 0.072, 0.90), 1)
-	)
+	_inspector_panel.theme_type_variation = &"CyanPanel"
 	_root_ctrl.add_child(_inspector_panel)
 
 	var col: VBoxContainer = VBoxContainer.new()
@@ -375,7 +359,7 @@ func _build_inspector_panel() -> void:
 	var close_insp_cb: Callable = func() -> void:
 		_inspector_panel.visible = false
 		_sync_process_state()
-	_make_header(col, "EVENTBUS, AUDIO/VFX & SIAG INSPECTOR [F7]", close_insp_cb, UiThemeFactory.COL_CYAN)
+	_make_header(col, "EVENTBUS, AUDIO/VFX & SIAG INSPECTOR [F7]", close_insp_cb, &"CyanLabel")
 
 	var filter_row: HBoxContainer = HBoxContainer.new()
 	filter_row.add_theme_constant_override("separation", 3)
@@ -391,7 +375,6 @@ func _build_inspector_panel() -> void:
 
 	var split: HBoxContainer = HBoxContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	split.add_theme_constant_override("separation", 8)
 	col.add_child(split)
 
 	var ev_scroll: ScrollContainer = ScrollContainer.new()
@@ -403,8 +386,6 @@ func _build_inspector_panel() -> void:
 	_events_lbl = Label.new()
 	_events_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_events_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_events_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_events_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	ev_scroll.add_child(_events_lbl)
 
 	var sys_col: VBoxContainer = VBoxContainer.new()
@@ -415,20 +396,17 @@ func _build_inspector_panel() -> void:
 
 	_audio_lbl = Label.new()
 	_audio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_audio_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_audio_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_audio_lbl.theme_type_variation = &"AccentLabel"
 	sys_col.add_child(_audio_lbl)
 
 	_vfx_lbl = Label.new()
 	_vfx_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_vfx_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_vfx_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	_vfx_lbl.theme_type_variation = &"WarnLabel"
 	sys_col.add_child(_vfx_lbl)
 
 	_siag_lbl = Label.new()
 	_siag_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(_siag_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_siag_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	_siag_lbl.theme_type_variation = &"CyanLabel"
 	sys_col.add_child(_siag_lbl)
 
 
@@ -444,17 +422,13 @@ func _build_toast() -> void:
 	_toast_panel.offset_top = -62.0
 	_toast_panel.offset_right = -14.0
 	_toast_panel.offset_bottom = -14.0
-	_toast_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, Color(0.03, 0.05, 0.08, 0.92), 1)
-	)
+	_toast_panel.theme_type_variation = &"CyanPanel"
 	_root_ctrl.add_child(_toast_panel)
 
 	_toast_lbl = Label.new()
 	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiThemeFactory.apply_caption(_toast_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_toast_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_toast_panel.add_child(_toast_lbl)
 	_toast_panel.visible = false
 

@@ -160,7 +160,6 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	theme = UiThemeFactory.create_terminal_theme()
 	_build_ui()
 	_refresh_all_slots()
 
@@ -188,14 +187,7 @@ func _build_ui() -> void:
 	_modal_panel = PanelContainer.new()
 	_modal_panel.name = "ReconnectGlassPanel"
 	_modal_panel.custom_minimum_size = Vector2(880, 0)
-	var modal_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(
-		UiThemeFactory.COL_ACCENT, Color(0.044, 0.070, 0.056, 0.94), 2
-	)
-	modal_sb.content_margin_left = 34
-	modal_sb.content_margin_right = 34
-	modal_sb.content_margin_top = 30
-	modal_sb.content_margin_bottom = 28
-	_modal_panel.add_theme_stylebox_override("panel", modal_sb)
+	_modal_panel.theme_type_variation = &"DarkGlassPanel"
 	UiThemeFactory.attach_glass_blur_backdrop(_modal_panel, Color(0.032, 0.054, 0.042, 0.80), 3.0)
 	UiThemeFactory.add_corner_brackets(_modal_panel, UiThemeFactory.COL_ACCENT, 22.0, 1.4)
 	outer_margin.add_child(_modal_panel)
@@ -220,14 +212,13 @@ func _build_ui() -> void:
 	var title_lbl := Label.new()
 	title_lbl.name = "ReconnectModalTitle"
 	title_lbl.text = "CONTROLLER DISCONNESSO"
-	UiThemeFactory.style_outlined_label(title_lbl, 30, UiThemeFactory.COL_TEXT, 3)
+	title_lbl.theme_type_variation = &"TitleLabel"
 	title_col.add_child(title_lbl)
 
 	_subtitle_lbl = Label.new()
 	_subtitle_lbl.name = "ReconnectModalSubtitle"
 	_subtitle_lbl.text = "MATCH IN PAUSA · Riconnetti un pad o cambia dispositivo per riprendere"
-	_subtitle_lbl.add_theme_font_size_override("font_size", 14)
-	_subtitle_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	_subtitle_lbl.theme_type_variation = &"SubtitleLabel"
 	title_col.add_child(_subtitle_lbl)
 
 	root_vbox.add_child(_make_divider())
@@ -264,10 +255,10 @@ func _build_ui() -> void:
 	_resume_btn = Button.new()
 	_resume_btn.name = "ResumeMatchButton"
 	_resume_btn.text = "RIPRENDI MATCH"
+	_resume_btn.theme_type_variation = &"PrimaryButton"
 	_resume_btn.custom_minimum_size = Vector2(210, 44)
 	_resume_btn.disabled = true
 	_resume_btn.pressed.connect(_on_resume_pressed)
-	_style_resume_button(false)
 	footer_row.add_child(_resume_btn)
 
 
@@ -299,14 +290,14 @@ func _build_slot_card(slot: int, parent: Control) -> Dictionary:
 	var title_lbl := Label.new()
 	title_lbl.text = "GIOCATORE %d (P%d)" % [slot, slot]
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_font_size_override("font_size", 19)
-	title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	title_lbl.theme_type_variation = &"HeadingLabel"
 	head.add_child(title_lbl)
 
 	var badge_panel := PanelContainer.new()
 	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge_panel.theme_type_variation = &"CapsuleChip"
 	var badge_lbl := Label.new()
-	badge_lbl.add_theme_font_size_override("font_size", 11)
+	badge_lbl.theme_type_variation = &"BadgeLabel"
 	badge_panel.add_child(badge_lbl)
 	head.add_child(badge_panel)
 
@@ -323,8 +314,6 @@ func _build_slot_card(slot: int, parent: Control) -> Dictionary:
 	status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_lbl.add_theme_font_size_override("font_size", 15)
-	status_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	mid.add_child(status_lbl)
 
 	# Bottom action: Passa a Tastiera / Mouse (+ height-matched spacer when hidden)
@@ -436,7 +425,6 @@ func _refresh_all_slots() -> void:
 	var ready_to_resume: bool = is_all_ready()
 	if _resume_btn != null:
 		_resume_btn.disabled = not ready_to_resume
-		_style_resume_button(ready_to_resume)
 
 
 func _refresh_slot_card(slot: int) -> void:
@@ -451,7 +439,6 @@ func _refresh_slot_card(slot: int) -> void:
 
 	var card: PanelContainer = ui["card"] as PanelContainer
 	var title_lbl: Label = ui["title_lbl"] as Label
-	var badge_panel: PanelContainer = ui["badge_panel"] as PanelContainer
 	var badge_lbl: Label = ui["badge_lbl"] as Label
 	var icon_badge: DeviceIconBadge = ui["icon_badge"] as DeviceIconBadge
 	var status_lbl: Label = ui["status_lbl"] as Label
@@ -460,95 +447,47 @@ func _refresh_slot_card(slot: int) -> void:
 
 	title_lbl.text = "GIOCATORE %d (CPU)" % slot if is_cpu else "GIOCATORE %d (P%d)" % [slot, slot]
 
-	var border_col: Color = UiThemeFactory.COL_ACCENT
-	var bg_col: Color = Color(0.050, 0.102, 0.068, 0.86)
 	var badge_text: String = "CONNESSO"
-	var badge_col: Color = UiThemeFactory.COL_ACCENT
 
 	if is_cpu:
-		border_col = UiThemeFactory.COL_DOSSIER
-		bg_col = Color(0.062, 0.082, 0.105, 0.78)
+		card.theme_type_variation = &"CyanPanel"
 		badge_text = "CPU"
-		badge_col = UiThemeFactory.COL_CYAN
+		badge_lbl.theme_type_variation = &"CyanLabel"
 		icon_badge.icon_mode = ICON_MODE_CPU
 		icon_badge.icon_color = UiThemeFactory.COL_CYAN
 		status_lbl.text = label_txt if not label_txt.is_empty() else "CONTROLLATO DA CPU"
-		status_lbl.add_theme_font_size_override("font_size", 18)
+		status_lbl.theme_type_variation = &"HeadingLabel"
 		kbm_btn.visible = false
 		kbm_spacer.visible = true
 	elif not connected:
-		border_col = UiThemeFactory.COL_DANGER
-		bg_col = Color(0.118, 0.052, 0.062, 0.86)
+		card.theme_type_variation = &"DangerPanel"
 		badge_text = "DISCONNESSO"
-		badge_col = UiThemeFactory.COL_DANGER
+		badge_lbl.theme_type_variation = &"DangerLabel"
 		icon_badge.icon_mode = ICON_MODE_DISCONNECTED
 		icon_badge.icon_color = UiThemeFactory.COL_DANGER
 		status_lbl.text = "Premi un tasto sul pad per assegnare"
-		status_lbl.add_theme_font_size_override("font_size", 14)
+		status_lbl.theme_type_variation = &"MutedLabel"
 		kbm_btn.visible = true
 		kbm_btn.disabled = false
 		kbm_spacer.visible = false
 	else:
-		border_col = UiThemeFactory.COL_ACCENT
-		bg_col = Color(0.050, 0.102, 0.068, 0.86)
+		card.theme_type_variation = &"DarkGlassPanel"
+		badge_lbl.theme_type_variation = &"BadgeLabel"
 		if mode == "kbm":
 			badge_text = "TASTIERA"
-			badge_col = UiThemeFactory.COL_ACCENT
 			icon_badge.icon_mode = ICON_MODE_KEYBOARD
 			icon_badge.icon_color = UiThemeFactory.COL_ACCENT
 			status_lbl.text = label_txt if not label_txt.is_empty() else "TASTIERA / MOUSE"
 		else:
 			badge_text = "CONNESSO"
-			badge_col = UiThemeFactory.COL_ACCENT
 			icon_badge.icon_mode = ICON_MODE_PAD
 			icon_badge.icon_color = UiThemeFactory.COL_ACCENT
 			status_lbl.text = label_txt if not label_txt.is_empty() else "GAMEPAD"
-		status_lbl.add_theme_font_size_override("font_size", 20)
+		status_lbl.theme_type_variation = &"HeadingLabel"
 		kbm_btn.visible = false
 		kbm_spacer.visible = true
 
-	var card_sb := StyleBoxFlat.new()
-	card_sb.bg_color = bg_col
-	card_sb.border_color = Color(border_col.r, border_col.g, border_col.b, 0.68)
-	card_sb.set_border_width_all(2)
-	card_sb.set_corner_radius_all(10)
-	card_sb.content_margin_left = 22
-	card_sb.content_margin_right = 22
-	card_sb.content_margin_top = 20
-	card_sb.content_margin_bottom = 20
-	card_sb.anti_aliasing = true
-	card.add_theme_stylebox_override("panel", card_sb)
-
-	var pill_sb: StyleBoxFlat = UiThemeFactory.make_capsule_chip_style(
-		Color(badge_col.r, badge_col.g, badge_col.b, 0.18), Color(badge_col.r, badge_col.g, badge_col.b, 0.52)
-	)
-	pill_sb.set_corner_radius_all(6)
-	pill_sb.content_margin_left = 10
-	pill_sb.content_margin_right = 10
-	pill_sb.content_margin_top = 3
-	pill_sb.content_margin_bottom = 3
-	badge_panel.add_theme_stylebox_override("panel", pill_sb)
 	badge_lbl.text = badge_text
-	badge_lbl.add_theme_color_override("font_color", badge_col.lightened(0.18))
-
-
-func _style_resume_button(enabled: bool) -> void:
-	if _resume_btn == null:
-		return
-	var col: Color = UiThemeFactory.COL_ACCENT
-	if enabled:
-		var normal_sb: StyleBoxFlat = UiThemeFactory.make_button_style(col, Color(col.r, col.g, col.b, 0.24), 2)
-		var hover_sb: StyleBoxFlat = UiThemeFactory.make_button_style(col, Color(col.r, col.g, col.b, 0.88), 2)
-		_resume_btn.add_theme_stylebox_override("normal", normal_sb)
-		_resume_btn.add_theme_stylebox_override("hover", hover_sb)
-		_resume_btn.add_theme_color_override("font_color", col.lightened(0.25))
-		_resume_btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT_DARK)
-	else:
-		var dis_sb: StyleBoxFlat = UiThemeFactory.make_button_style(
-			Color(col.r, col.g, col.b, 0.28), Color(col.r, col.g, col.b, 0.10), 1
-		)
-		_resume_btn.add_theme_stylebox_override("disabled", dis_sb)
-		_resume_btn.add_theme_color_override("font_disabled_color", Color(col.r, col.g, col.b, 0.45))
 
 
 func _input(event: InputEvent) -> void:
