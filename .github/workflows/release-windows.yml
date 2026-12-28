@@ -33,11 +33,14 @@ jobs:
     steps:
       - name: Resolve target tag
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
           else
-            TAG="${GITHUB_REF_NAME}"
+            TAG="${GITHUB_REF_NAME:-}"
           fi
           if [ -z "$TAG" ]; then
             echo "Missing release tag" >&2
@@ -100,34 +103,38 @@ jobs:
           "$GODOT" --headless --path . --import --quit
 
       - name: Export Windows 64-bit release & zip
+        env:
+          TARGET_TAG: ${{ steps.meta.outputs.tag }}
+          ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
         run: |
           set -euo pipefail
           GODOT="${{ runner.temp }}/godot/godot"
-          OUT_DIR="builds/win64_${{ steps.meta.outputs.tag }}"
+          OUT_DIR="builds/win64_${TARGET_TAG}"
           mkdir -p "$OUT_DIR"
           "$GODOT" --headless --path . --export-release "Windows Desktop" "${OUT_DIR}/TheSlaughterOut.exe"
           test -s "${OUT_DIR}/TheSlaughterOut.exe"
           test -s "${OUT_DIR}/TheSlaughterOut.pck"
-          (cd "$OUT_DIR" && zip -r9 "../${{ steps.meta.outputs.zip_name }}" .)
-          ls -lh "builds/${{ steps.meta.outputs.zip_name }}"
+          (cd "$OUT_DIR" && zip -r9 "../${ZIP_NAME}" .)
+          ls -lh "builds/${ZIP_NAME}"
 
       - name: Upload zip to GitHub Release ${{ steps.meta.outputs.tag }}
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_TAG: ${{ steps.meta.outputs.tag }}
+          ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.meta.outputs.tag }}"
-          ZIP_PATH="builds/${{ steps.meta.outputs.zip_name }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP_PATH" --clobber
+          ZIP_PATH="builds/${ZIP_NAME}"
+          if gh release view "$TARGET_TAG" >/dev/null 2>&1; then
+            gh release upload "$TARGET_TAG" "$ZIP_PATH" --clobber
           else
             if [ -f updates_discord.txt ]; then
-              gh release create "$TAG" "$ZIP_PATH" \
-                --title "The Slaughter~out!? ${TAG}" \
+              gh release create "$TARGET_TAG" "$ZIP_PATH" \
+                --title "The Slaughter~out!? ${TARGET_TAG}" \
                 --notes-file updates_discord.txt
             else
-              gh release create "$TAG" "$ZIP_PATH" \
-                --title "The Slaughter~out!? ${TAG}" \
+              gh release create "$TARGET_TAG" "$ZIP_PATH" \
+                --title "The Slaughter~out!? ${TARGET_TAG}" \
                 --generate-notes
             fi
           fi
