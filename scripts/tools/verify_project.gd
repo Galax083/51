@@ -107,8 +107,8 @@ func _ready() -> void:
 	if mokujin_rig != null:
 		mokujin_rig.free()
 
-	# Audit biomeccanica animazioni su 12 stati
-	var test_rig := CharacterModelBuilder.build_character("manuelito")
+	# Audit biomeccanica animazioni procedurali (fallback esplicito su NPC unskinned)
+	var test_rig := CharacterModelBuilder.build_character("bat_samurai")
 	var j: Dictionary = test_rig.get_meta("joints")
 	var lfa: Node3D = j["l_fa"]
 	var rfa: Node3D = j["r_fa"]
@@ -116,8 +116,6 @@ func _ready() -> void:
 	var rs: Node3D = j["r_shin"]
 	var ra: Node3D = j["r_arm"]
 	var cape: Node3D = j["cape"]
-	var body_node: Node3D = j["body"]
-	var base_y := float(test_rig.get_meta("base_body_y", 0.0))
 	var anim_states := [
 		"run", "jump", "block", "jab_l", "jab_r", "kick_high", "overhead_slam",
 		"sans_quake_slam", "occult_palm_slash", "occult_nova", "gun_blast", "super_art",
@@ -127,10 +125,10 @@ func _ready() -> void:
 	for st_name in anim_states:
 		for prog in [0.15, 0.45, 0.78]:
 			CharacterModelBuilder.animate_rig(test_rig, st_name, prog * 0.8, "occult", prog, 0.0)
-			if lfa.rotation.x < -0.05 or rfa.rotation.x < -0.05:
+			if lfa and rfa and (lfa.rotation.x < -0.05 or rfa.rotation.x < -0.05):
 				printerr("  [BIO] Gomito invertito in %s @%.2f: lfa=%.2f rfa=%.2f" % [st_name, prog, lfa.rotation.x, rfa.rotation.x])
 				bio_ok = false
-			if ls.rotation.x > 0.05 or rs.rotation.x > 0.05:
+			if ls and rs and (ls.rotation.x > 0.05 or rs.rotation.x > 0.05):
 				printerr("  [BIO] Ginocchio invertito in %s @%.2f: ls=%.2f rs=%.2f" % [st_name, prog, ls.rotation.x, rs.rotation.x])
 				bio_ok = false
 			if cape and cape.rotation.x > 0.05:
@@ -138,13 +136,18 @@ func _ready() -> void:
 				bio_ok = false
 	CharacterModelBuilder.animate_rig(test_rig, "jab_r", 0.5, "boxer", 0.45, 0.0)
 	_check(bio_ok, "Audit biomeccanico gomiti/ginocchia/mantello superato su 12 animazioni")
-	_check(ra.rotation.x > 0.8, "jab_r @0.45 estende RightArm in avanti (-Z): rx=%.2f" % ra.rotation.x)
+	_check(ra != null and ra.rotation.x > 0.8, "jab_r @0.45 estende RightArm in avanti (-Z): rx=%.2f" % (ra.rotation.x if ra else 0.0))
+	test_rig.free()
 
 	# Manuelito floating + FloatHalo
-	var halo := test_rig.find_child("FloatHalo", true, false)
-	CharacterModelBuilder.animate_rig(test_rig, "run", 0.5, "occult", 0.5, 0.0)
-	_check(halo != null and body_node.position.y > base_y + 0.18, "Manuelito levita in run (y=%.2f > %.2f) e ha FloatHalo" % [body_node.position.y, base_y + 0.18])
-	test_rig.free()
+	var man_rig := CharacterModelBuilder.build_character("manuelito")
+	var man_j: Dictionary = man_rig.get_meta("joints")
+	var body_node: Node3D = man_j["body"]
+	var base_y := float(man_j.get("base_y", 0.0))
+	var halo := man_rig.find_child("FloatHalo", true, false)
+	CharacterModelBuilder.animate_rig(man_rig, "run", 0.5, "occult", 0.5, 0.0)
+	_check(halo != null and body_node != null and body_node.position.y > base_y + 0.18, "Manuelito levita in run (y=%.2f > %.2f) e ha FloatHalo" % [body_node.position.y if body_node else 0.0, base_y + 0.18])
+	man_rig.free()
 
 	# AleDez pistol TipAnchor forward (-Z)
 	var ale_rig := CharacterModelBuilder.build_character("aledez")
@@ -1144,13 +1147,55 @@ func _ready() -> void:
 			uids_and_sigs_ok = false
 
 		var rig9 := CharacterModelBuilder.build_character(str(fid))
-		var prof_ok: bool = rig9.has_meta("skeleton_profile") and (rig9.get_meta("skeleton_profile") is SkeletonProfileHumanoid) and rig9.has_meta("bone_map") and (rig9.get_meta("bone_map") is BoneMap)
-		var tree_ok: bool = (rig9.get_node_or_null("FighterAnimationTree") is AnimationTree) and (rig9.get_node_or_null("FighterAnimationPlayer") is AnimationPlayer)
+		add_child(rig9)
+		var studio_ok: bool = bool(rig9.get_meta("studio_3d_source", false)) and bool(rig9.get_meta("animation_driven_skeleton", false))
+		var bm9: BoneMap = rig9.get_meta("bone_map") as BoneMap if rig9.has_meta("bone_map") else null
+		var bmap_distinct_ok: bool = (
+			bm9 != null
+			and str(bm9.get_skeleton_bone_name(&"Hips")) == "Pelvis"
+			and str(bm9.get_skeleton_bone_name(&"Spine")) == "Torso"
+		)
+		var prof_ok: bool = rig9.has_meta("skeleton_profile") and (rig9.get_meta("skeleton_profile") is SkeletonProfileHumanoid) and bmap_distinct_ok
+		var tree9: AnimationTree = rig9.get_node_or_null("FighterAnimationTree") as AnimationTree
+		var ap9: AnimationPlayer = rig9.get_node_or_null("FighterAnimationPlayer") as AnimationPlayer
+		var bt9: AnimationNodeBlendTree = tree9.tree_root as AnimationNodeBlendTree if tree9 != null else null
+		var blend_ok: bool = (
+			bt9 != null
+			and (bt9.get_node("state_machine") is AnimationNodeStateMachine)
+			and (bt9.get_node("upper_add") is AnimationNodeAdd2)
+		)
+		var tracks_ok: bool = ap9 != null
+		if ap9 != null:
+			for st9: String in CharacterRigProfile.STATE_NAMES:
+				var clip9: Animation = ap9.get_animation(st9) if ap9.has_animation(st9) else null
+				if clip9 == null or clip9.get_track_count() <= 0:
+					printerr("  [V19] Clip '%s' vuoto o con 0 tracce per %s" % [st9, str(fid)])
+					tracks_ok = false
+		var skel9: Skeleton3D = rig9.find_child("GeneralSkeleton", true, false) as Skeleton3D
+		var spring9: SpringBoneSimulator3D = rig9.find_child("SpringBoneSimulator3D", true, false) as SpringBoneSimulator3D
+		var pose_delta_ok: bool = false
+		if tree9 != null and skel9 != null and tracks_ok:
+			tree9.active = true
+			tree9.advance(0.05)
+			var arm_b: int = skel9.find_bone("RightUpperArm")
+			var spine_b: int = skel9.find_bone("Spine")
+			if arm_b >= 0 and spine_b >= 0:
+				var q_idle: Quaternion = skel9.get_bone_pose_rotation(arm_b)
+				var max_delta: float = 0.0
+				for st_test: String in ["run", "attack", "block", "hit", "jump", "overdrive", "ko"]:
+					CharacterRigProfile.travel_state(rig9, st_test)
+					tree9.advance(0.25)
+					max_delta = maxf(max_delta, q_idle.angle_to(skel9.get_bone_pose_rotation(arm_b)))
+					max_delta = maxf(max_delta, skel9.get_bone_rest(spine_b).basis.get_rotation_quaternion().angle_to(skel9.get_bone_pose_rotation(spine_b)))
+				pose_delta_ok = max_delta > 0.01
+		var tree_ok: bool = tree9 != null and ap9 != null and blend_ok and tracks_ok and spring9 != null and pose_delta_ok
 		CharacterModelBuilder.animate_rig(rig9, "overdrive_pose", 1.0, "boxer", 0.5, 0.016)
 		var fw: Dictionary = rig9.get_meta("facial_weights", {})
 		var face_ok := float(fw.get("overdrive", 0.0)) > 0.5 and str(rig9.get_meta("eye_emissive_state", "")) == "overdrive" and str(rig9.get_meta("anim_state_machine_state", "")) == "overdrive"
-		if not (prof_ok and tree_ok and face_ok):
-			printerr("  [V19] Rig invalido per %s: prof=%s tree=%s face=%s" % [fid, str(prof_ok), str(tree_ok), str(face_ok)])
+		if not (studio_ok and prof_ok and tree_ok and face_ok):
+			printerr("  [V19] Rig invalido per %s: studio=%s prof=%s blend=%s tracks=%s spring=%s pose=%s face=%s" % [
+				fid, str(studio_ok), str(prof_ok), str(blend_ok), str(tracks_ok), str(spring9 != null), str(pose_delta_ok), str(face_ok)
+			])
 			rigs_v19_ok = false
 
 		match str(fid):
@@ -1169,6 +1214,7 @@ func _ready() -> void:
 			"manuelito":
 				if rig9.find_child("OccultChainsModule", true, false) == null:
 					modules_v19_ok = false
+		remove_child(rig9)
 		rig9.free()
 
 	_check(total_moves_v19 == 105 and uids_and_sigs_ok, "7 fighter ufficiali Beta: 105 mosse totali, UID ufficiali e mosse firma presenti")

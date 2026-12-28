@@ -919,15 +919,108 @@ static func _ensure_studio_rig_proxies(rig: Node3D, skel: Skeleton3D) -> Diction
 		"studio_sync_rests": sync_rests,
 	}
 
+static func _attach_spring_bone_simulator(rig: Node3D, skel: Skeleton3D) -> SpringBoneSimulator3D:
+	if skel == null:
+		return null
+	var existing: SpringBoneSimulator3D = skel.find_child("SpringBoneSimulator3D", false, false) as SpringBoneSimulator3D
+	if existing != null:
+		return existing
+	var sim := SpringBoneSimulator3D.new()
+	sim.name = "SpringBoneSimulator3D"
+	var root_bone := ""
+	var end_bone := ""
+	for pair in [
+		["CapeRoot", "CapeTip"],
+		["Cape", "CapeEnd"],
+		["Coat", "CoatEnd"],
+		["ChainRoot", "ChainTip"],
+		["Spine", "Head"],
+		["Torso", "Head"],
+	]:
+		if skel.find_bone(str(pair[0])) >= 0 and skel.find_bone(str(pair[1])) >= 0:
+			root_bone = str(pair[0])
+			end_bone = str(pair[1])
+			break
+	if not root_bone.is_empty() and not end_bone.is_empty():
+		sim.setting_count = 1
+		sim.set_root_bone_name(0, root_bone)
+		sim.set_end_bone_name(0, end_bone)
+		sim.set_extend_end_bone(0, true)
+		sim.set_end_bone_length(0, 0.18)
+		sim.set_stiffness(0, 0.85)
+		sim.set_drag(0, 0.45)
+		sim.set_gravity(0, 0.25)
+	sim.active = true
+	skel.add_child(sim)
+	if rig != null:
+		rig.set_meta("spring_bone_simulator", sim)
+	return sim
+
+static func _ensure_studio_bone_sockets(rig: Node3D, skel: Skeleton3D) -> Dictionary:
+	var result: Dictionary = {}
+	if skel == null:
+		return result
+	var socket_bone_specs: Array[Dictionary] = [
+		{"name": "Socket_Hand_R", "bones": ["RightHand", "Hand_R"], "pos": Vector3(0.02, -0.02, -0.06)},
+		{"name": "Socket_Hand_L", "bones": ["LeftHand", "Hand_L"], "pos": Vector3(-0.02, -0.02, -0.06)},
+		{"name": "Socket_Back", "bones": ["Spine", "Torso"], "pos": Vector3(0.0, 0.08, 0.20)},
+		{"name": "Socket_Hip_R", "bones": ["Hips", "Pelvis"], "pos": Vector3(0.22, 0.0, 0.02)},
+		{"name": "Socket_Hip_L", "bones": ["Hips", "Pelvis"], "pos": Vector3(-0.22, 0.0, 0.02)},
+	]
+	for spec: Dictionary in socket_bone_specs:
+		var sname: String = spec["name"] as String
+		var existing_sock: Node3D = rig.find_child(sname, true, false) as Node3D
+		if existing_sock != null:
+			result[sname] = existing_sock
+			continue
+		var matched_bone := ""
+		for cand in spec["bones"]:
+			if skel.find_bone(str(cand)) >= 0:
+				matched_bone = str(cand)
+				break
+		if not matched_bone.is_empty():
+			var ba := BoneAttachment3D.new()
+			ba.name = "BoneAttach_" + sname
+			ba.bone_name = matched_bone
+			skel.add_child(ba)
+			var marker := Marker3D.new()
+			marker.name = sname
+			marker.position = spec["pos"] as Vector3
+			ba.add_child(marker)
+			result[sname] = marker
+	# Also ensure Head and RightLowerArm BoneAttachment3D anchors for modular kits
+	for aux in [
+		{"key": "head", "name": "BoneAttach_Head", "bones": ["Head"]},
+		{"key": "r_fa", "name": "BoneAttach_RightForearm", "bones": ["RightLowerArm", "Forearm_R"]},
+		{"key": "l_fa", "name": "BoneAttach_LeftForearm", "bones": ["LeftLowerArm", "Forearm_L"]},
+	]:
+		var matched_aux := ""
+		for cand in aux["bones"]:
+			if skel.find_bone(str(cand)) >= 0:
+				matched_aux = str(cand)
+				break
+		if not matched_aux.is_empty():
+			var existing_ba: Node3D = skel.find_child(str(aux["name"]), false, false) as Node3D
+			if existing_ba == null:
+				var ba_aux := BoneAttachment3D.new()
+				ba_aux.name = str(aux["name"])
+				ba_aux.bone_name = matched_aux
+				skel.add_child(ba_aux)
+				existing_ba = ba_aux
+			result[str(aux["key"])] = existing_ba
+	return result
+
 static func _sync_studio_skeleton_from_proxy(j: Dictionary) -> void:
+	if bool(j.get("animation_driven_skeleton", false)):
+		return
 	if not j.has("studio_skeleton"):
 		return
 	var skel: Skeleton3D = j["studio_skeleton"] as Skeleton3D
 	if skel == null or not is_instance_valid(skel):
 		return
-	var sync_nodes: Array[Node3D] = j["studio_sync_nodes"]
-	var sync_bones: PackedInt32Array = j["studio_sync_bones"]
-	var sync_rests: Array[Quaternion] = j["studio_sync_rests"]
+	var sync_nodes: Array[Node3D] = j.get("studio_sync_nodes", [])
+	var sync_bones: PackedInt32Array = j.get("studio_sync_bones", PackedInt32Array())
+	var sync_rests: Array[Quaternion] = j.get("studio_sync_rests", [])
 	var count: int = mini(sync_nodes.size(), mini(sync_bones.size(), sync_rests.size()))
 	for i: int in range(count):
 		var joint_node: Node3D = sync_nodes[i]
@@ -1094,8 +1187,17 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	var pbr_mats: Array[ShaderMaterial] = []
 	var studio_skel: Skeleton3D = _find_skeleton(rig)
+	var skinned_skel: Skeleton3D = rig.find_child("OriginalSkeleton", true, false) as Skeleton3D
+	if skinned_skel == null:
+		skinned_skel = studio_skel
 	var studio_proxy_data: Dictionary = {}
-	if is_studio_3d or (studio_skel != null and _is_missing_legacy_joints(rig)):
+	var studio_bone_anchors: Dictionary = {}
+	if is_studio_3d and studio_skel != null:
+		studio_bone_anchors = _ensure_studio_bone_sockets(rig, skinned_skel)
+		_attach_spring_bone_simulator(rig, skinned_skel)
+		rig.set_meta("studio_skeleton", studio_skel)
+		rig.set_meta("animation_driven_skeleton", true)
+	elif studio_skel != null and _is_missing_legacy_joints(rig):
 		studio_proxy_data = _ensure_studio_rig_proxies(rig, studio_skel)
 	if is_studio_3d:
 		_ensure_standard_sockets(rig)
@@ -1104,6 +1206,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		rig.set_meta("studio_3d_path", studio_glb_path)
 	else:
 		rig.set_meta("studio_3d_source", false)
+		rig.set_meta("animation_driven_skeleton", false)
 		_upgrade_materials(rig, rim_col, 0.38, pbr_mats, true)
 	attach_character_weapons(rig, char_id, form_id, pbr_mats)
 	if not is_studio_3d:
@@ -1173,11 +1276,11 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var joints := {
 		"body": rig.find_child("BodyPivot", true, false) as Node3D,
 		"torso": studio_proxies.get("torso", null) as Node3D,
-		"head": rig.find_child("HeadPivot", true, false) as Node3D,
+		"head": studio_bone_anchors.get("head", rig.find_child("HeadPivot", true, false)) as Node3D,
 		"l_arm": rig.find_child("LeftArm", true, false) as Node3D,
 		"r_arm": rig.find_child("RightArm", true, false) as Node3D,
-		"l_fa": rig.find_child("LeftForearm", true, false) as Node3D,
-		"r_fa": rig.find_child("RightForearm", true, false) as Node3D,
+		"l_fa": studio_bone_anchors.get("l_fa", rig.find_child("LeftForearm", true, false)) as Node3D,
+		"r_fa": studio_bone_anchors.get("r_fa", rig.find_child("RightForearm", true, false)) as Node3D,
 		"l_hand": studio_proxies.get("l_hand", null) as Node3D,
 		"r_hand": studio_proxies.get("r_hand", null) as Node3D,
 		"l_leg": rig.find_child("LeftLeg", true, false) as Node3D,
@@ -1186,6 +1289,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		"r_shin": rig.find_child("RightShin", true, false) as Node3D,
 		"cape": rig.find_child("CapePivot", true, false) as Node3D,
 		"float_r": rig.find_child("FloatingSocket_R", true, false) as Node3D,
+		"animation_driven_skeleton": bool(rig.get_meta("animation_driven_skeleton", false)),
 		"w_sock_r": w_sock_r,
 		"w_sock_l": w_sock_l,
 		"brow_l": brow_l,
@@ -1974,6 +2078,53 @@ static func _blend_vec3(node: Node3D, target: Vector3, w: float) -> void:
 			lerp_angle(node.rotation.z, target.z, w)
 		)
 
+static func _animate_studio_rig_extras(
+	rig: Node3D,
+	j: Dictionary,
+	state: String,
+	time_sec: float,
+	idle_style: String,
+	move_progress: float,
+	delta: float
+) -> void:
+	var float_r: Node3D = j.get("float_r")
+	if float_r:
+		var fb: Vector3 = j.get("float_r_base", Vector3(0.48, 0.28, -0.24))
+		float_r.position = fb + Vector3(0.0, sin(time_sec * 3.1) * 0.075, cos(time_sec * 2.0) * 0.03)
+		float_r.rotation.y = sin(time_sec * 1.4) * 0.22
+	var float_halo: Node3D = j.get("float_halo")
+	if float_halo:
+		float_halo.rotation.y = time_sec * (2.6 if state == "run" else 1.4)
+		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if state == "run" or state == "dash_step" else 0.0)
+		float_halo.scale = Vector3(hscale, 1.0, hscale)
+		float_halo.position.y = 0.08 + sin(time_sec * 2.8) * 0.03
+	var is_floater: bool = str(rig.get_meta("char_id", "")) == "manuelito"
+	var body: Node3D = j.get("body")
+	if is_floater and body != null:
+		var base_y := float(j.get("base_y", 0.0))
+		var hover := sin(time_sec * 4.2) * 0.06
+		var target_y := base_y + (0.30 + hover if state == "run" or state == "dash_step" else (0.0 if state == "ko" or state == "grounded" else 0.24 + hover * 0.5))
+		if delta <= 0.0:
+			body.position.y = target_y
+		else:
+			body.position.y = lerpf(body.position.y, target_y, clampf(delta * 16.0, 0.0, 1.0))
+	var p := clampf(move_progress, 0.0, 1.0)
+	var ph := _attack_phase(p)
+	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, ph.x, ph.y, delta)
+	# Drive AnimationTree deterministically when delta <= 0 (immediate pose snapshot) or outside scene tree
+	var tree: AnimationTree = rig.get_meta("anim_tree") as AnimationTree if rig.has_meta("anim_tree") else null
+	if tree != null and is_instance_valid(tree) and tree.active:
+		if delta <= 0.0:
+			tree.advance(0.30)
+			var anim_skel: Skeleton3D = rig.find_child("GeneralSkeleton", true, false) as Skeleton3D
+			if anim_skel != null:
+				anim_skel.force_update_all_bone_transforms()
+				for ch in anim_skel.get_children():
+					if ch is BoneAttachment3D:
+						(ch as BoneAttachment3D).on_skeleton_update()
+		elif not rig.is_inside_tree():
+			tree.advance(delta)
+
 static func animate_rig(
 	rig: Node3D,
 	state: String,
@@ -1987,6 +2138,9 @@ static func animate_rig(
 	CharacterRigProfile.travel_state(rig, state)
 	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
+	if bool(rig.get_meta("animation_driven_skeleton", false)):
+		_animate_studio_rig_extras(rig, j, state, time_sec, idle_style, move_progress, delta)
+		return
 	var body: Node3D = j.get("body")
 	if body == null:
 		return
@@ -2579,7 +2733,7 @@ static func animate_rig(
 		wheat.rotation.z = sin(time_sec * wheat_freq) * 0.08
 
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, wind, hit, delta)
-	if rig.has_meta("studio_skeleton"):
+	if rig.has_meta("studio_skeleton") and not bool(rig.get_meta("animation_driven_skeleton", false)):
 		_sync_studio_skeleton_from_proxy(j)
 
 static func _animate_dynamic_weapons(
