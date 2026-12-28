@@ -36,6 +36,8 @@ glyphs = {
 "SWITCH_NEXT": "[RB]",
 "SWITCH_TAG": "[RB]",
 "TRAINING_PANEL": "[View]",
-"TRAINING_RESET": "[RS]",
+"TRAINING_PLAY": "[LS+RS]",
+"TRAINING_REC": "[RS]",
+"TRAINING_RESET": "[LS]",
 "TRANSFORM": "[LT]"
 }

@@ -179,8 +179,6 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"PAUSE": "[Esc]",
 	"SWITCH_NEXT": "[Q]",
 	"SWITCH_TAG": "[1-4] / [Q]",
-	"TRAINING_PANEL": "[F1]",
-	"TRAINING_RESET": "[Backspace]",
 	"AUTO_CAM": "[T]",
 	"CAM_HOLD": "[Alt SX / MMB + Mouse]",
 	"CAM_ROT": "[Alt SX / MMB + Mouse]",
@@ -188,6 +186,10 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
 	"HOLD": "(Tieni)",
+	"TRAINING_RESET": "[Bksp]",
+	"TRAINING_PANEL": "[F1]",
+	"TRAINING_REC": "[F2]",
+	"TRAINING_PLAY": "[F3]",
 	"DEVICE_LABEL": "TASTIERA / MOUSE",
 }
 
@@ -213,8 +215,6 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"PAUSE": "[Esc]",
 	"SWITCH_NEXT": "[Q]",
 	"SWITCH_TAG": "[1-4] / [Q]",
-	"TRAINING_PANEL": "[F1]",
-	"TRAINING_RESET": "[Backspace]",
 	"AUTO_CAM": "[T]",
 	"CAM_HOLD": "[Alt SX / MMB + Mouse]",
 	"CAM_ROT": "[Alt SX / MMB + Mouse]",
@@ -222,6 +222,10 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"FWD": "[W / ↑]",
 	"BACK": "[S / ↓]",
 	"HOLD": "(Tieni)",
+	"TRAINING_RESET": "[Bksp]",
+	"TRAINING_PANEL": "[F1]",
+	"TRAINING_REC": "[F2]",
+	"TRAINING_PLAY": "[F3]",
 	"DEVICE_LABEL": "SOLO TASTIERA",
 }
 
@@ -310,8 +314,6 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[Options]",
 		"SWITCH_NEXT": "[R1]",
 		"SWITCH_TAG": "[R1]",
-		"TRAINING_PANEL": "[Share]",
-		"TRAINING_RESET": "[R3]",
 		"AUTO_CAM": "[R3]",
 		"CAM_HOLD": "[Stick Dx]",
 		"CAM_ROT": "[Stick Dx]",
@@ -319,6 +321,10 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[L3]",
+		"TRAINING_PANEL": "[Share]",
+		"TRAINING_REC": "[R3]",
+		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "PLAYSTATION",
 	},
 	"xbox": {
@@ -343,8 +349,6 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[Menu]",
 		"SWITCH_NEXT": "[RB]",
 		"SWITCH_TAG": "[RB]",
-		"TRAINING_PANEL": "[View]",
-		"TRAINING_RESET": "[RS]",
 		"AUTO_CAM": "[RS]",
 		"CAM_HOLD": "[Stick Dx]",
 		"CAM_ROT": "[Stick Dx]",
@@ -352,6 +356,10 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[LS]",
+		"TRAINING_PANEL": "[View]",
+		"TRAINING_REC": "[RS]",
+		"TRAINING_PLAY": "[LS+RS]",
 		"DEVICE_LABEL": "XBOX",
 	},
 	"switch": {
@@ -376,8 +384,6 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[+]",
 		"SWITCH_NEXT": "[R]",
 		"SWITCH_TAG": "[R]",
-		"TRAINING_PANEL": "[-]",
-		"TRAINING_RESET": "[R-Stick]",
 		"AUTO_CAM": "[R-Stick]",
 		"CAM_HOLD": "[Stick Dx]",
 		"CAM_ROT": "[Stick Dx]",
@@ -385,6 +391,10 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[L-Stick]",
+		"TRAINING_PANEL": "[-]",
+		"TRAINING_REC": "[R-Stick]",
+		"TRAINING_PLAY": "[L+R Stick]",
 		"DEVICE_LABEL": "NINTENDO SWITCH",
 	},
 	"steam_deck": {
@@ -409,8 +419,6 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[Menu]",
 		"SWITCH_NEXT": "[R1]",
 		"SWITCH_TAG": "[R1]",
-		"TRAINING_PANEL": "[View]",
-		"TRAINING_RESET": "[R3]",
 		"AUTO_CAM": "[R3]",
 		"CAM_HOLD": "[Stick Dx]",
 		"CAM_ROT": "[Stick Dx]",
@@ -418,6 +426,10 @@ const GLYPHS: Dictionary = {
 		"FWD": "[↑ / Stick]",
 		"BACK": "[↓ / Stick]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[L3]",
+		"TRAINING_PANEL": "[View]",
+		"TRAINING_REC": "[R3]",
+		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "STEAM DECK",
 	},
 	"gamepad": {
@@ -442,8 +454,6 @@ const GLYPHS: Dictionary = {
 		"PAUSE": "[Start]",
 		"SWITCH_NEXT": "[RB]",
 		"SWITCH_TAG": "[RB]",
-		"TRAINING_PANEL": "[Select]",
-		"TRAINING_RESET": "[RS]",
 		"AUTO_CAM": "[RS]",
 		"CAM_HOLD": "[Stick Dx]",
 		"CAM_ROT": "[Stick Dx]",
@@ -451,6 +461,10 @@ const GLYPHS: Dictionary = {
 		"FWD": "[Avanti]",
 		"BACK": "[Indietro]",
 		"HOLD": "(Tieni)",
+		"TRAINING_RESET": "[L3]",
+		"TRAINING_PANEL": "[Select]",
+		"TRAINING_REC": "[R3]",
+		"TRAINING_PLAY": "[L3+R3]",
 		"DEVICE_LABEL": "GAMEPAD",
 	},
 }
@@ -471,6 +485,7 @@ func _ready() -> void:
 			if cb is Dictionary:
 				custom_bindings = (cb as Dictionary).duplicate(true)
 	apply_pc_preset(initial_preset)
+	_ensure_training_actions()
 	_apply_deadzone_to_input_map()
 	if not custom_bindings.is_empty():
 		apply_custom_bindings(custom_bindings)
@@ -707,6 +722,37 @@ func _make_mouse_event(button_index: MouseButton) -> InputEventMouseButton:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button_index
 	return ev
+
+func _make_joy_button_event(button_index: JoyButton) -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button_index
+	return ev
+
+func _ensure_training_actions() -> void:
+	_ensure_action_bindings("training_quick_reset", [
+		_make_key_event(KEY_BACKSPACE),
+		_make_joy_button_event(JOY_BUTTON_LEFT_STICK),
+	])
+	_ensure_action_bindings("training_toggle_panel", [
+		_make_key_event(KEY_F1),
+		_make_joy_button_event(JOY_BUTTON_BACK),
+		_make_joy_button_event(JOY_BUTTON_MISC1),
+	])
+	_ensure_action_bindings("training_dummy_record", [
+		_make_key_event(KEY_F2),
+		_make_joy_button_event(JOY_BUTTON_RIGHT_STICK),
+	])
+	_ensure_action_bindings("training_dummy_playback", [
+		_make_key_event(KEY_F3),
+		_make_joy_button_event(JOY_BUTTON_DPAD_UP),
+	])
+
+func _ensure_action_bindings(action_name: String, events: Array[InputEvent]) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name, 0.5)
+	if InputMap.action_get_events(action_name).is_empty():
+		for ev: InputEvent in events:
+			InputMap.action_add_event(action_name, ev)
 
 func _replace_pc_events(action_name: String, pc_events: Array[InputEvent], deadzone: float = 0.5) -> void:
 	if not InputMap.has_action(action_name):
@@ -1209,12 +1255,11 @@ func get_relative_direction_symbol(move_world_xz: Vector3, actor_pos: Vector3, t
 func _get_glyph_table() -> Dictionary:
 	var active_set := get_active_glyph_set()
 	var base_tbl: Dictionary = {}
+	var fallback_tbl: Dictionary = GLYPHS_KBM_KB_ONLY if (current_device == DEVICE_KBM and current_preset == PRESET_KEYBOARD_ONLY) else (GLYPHS_KBM_PRIMARY if current_device == DEVICE_KBM else GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY))
 	if active_set != null and not active_set.glyphs.is_empty():
-		base_tbl = active_set.glyphs
-	elif current_device == DEVICE_KBM:
-		base_tbl = GLYPHS_KBM_KB_ONLY if current_preset == PRESET_KEYBOARD_ONLY else GLYPHS_KBM_PRIMARY
+		base_tbl = fallback_tbl.merged(active_set.glyphs, true)
 	else:
-		base_tbl = GLYPHS.get(current_device, GLYPHS_KBM_PRIMARY)
+		base_tbl = fallback_tbl
 	return _resolve_live_glyph_table(current_device, base_tbl)
 
 func get_device_label() -> String:
