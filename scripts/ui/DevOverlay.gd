@@ -1,7 +1,7 @@
 class_name DevOverlay
 extends CanvasLayer
 
-## Pannello Dev Op & Diagnostica [F3 / F9] — attivo anche in build release.
+## Pannello Dev Op & Diagnostica [F3 / F9] — attivo solo in build debug o con feature `alpha_debug`.
 ## Zero overhead per-frame finché chiuso; monitora eventuali frame spike via Timer a 0.5s.
 
 var _root: Control = null

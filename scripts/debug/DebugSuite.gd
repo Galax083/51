@@ -2,7 +2,7 @@ extends CanvasLayer
 
 ## Autoload SLA Debug Suite (`Alpha 0.6.4`, non distruttiva, Dark Glass).
 ## Default OFF al boot (`_process` spento quando pannelli e toast sono inattivi).
-## Attiva in Editor e nelle build Alpha Windows esportate; integra DevOverlay senza conflitti.
+## Attiva solo in Editor/debug o in build Alpha QA con feature `alpha_debug`; inerte nelle build release standard.
 
 const SAMPLE_BUF_SIZE: int = 120
 const UI_REFRESH_INTERVAL: float = 0.15
@@ -65,6 +65,7 @@ func _ready() -> void:
 	if not _dev_tools_enabled:
 		visible = false
 		set_process(false)
+		set_physics_process(false)
 		set_process_unhandled_input(false)
 		return
 
