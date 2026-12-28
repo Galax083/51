@@ -15,7 +15,9 @@ func _ready() -> void:
 	set_physics_process(false)
 	if not BuildCapabilities.are_dev_tools_enabled():
 		return
-	call_deferred("_bootstrap_dev_tools")
+	var tree: SceneTree = get_tree()
+	if tree != null and not tree.process_frame.is_connected(_bootstrap_dev_tools):
+		tree.process_frame.connect(_bootstrap_dev_tools, CONNECT_ONE_SHOT)
 
 func can_bootstrap_script(script_path: String) -> bool:
 	return BuildCapabilities.are_dev_tools_enabled() and ResourceLoader.exists(script_path)
@@ -44,4 +46,7 @@ func _attach_root_script(node_name: String, script_path: String) -> Node:
 	var node: Node = inst as Node
 	node.name = node_name
 	tree.root.add_child(node)
+	if node.get_parent() == null:
+		node.free()
+		return null
 	return node
