@@ -21,6 +21,7 @@ const SCENE_TITLES: Dictionary = {
 }
 
 var last_hub_portal_id: String = ""
+var pending_hub_overlay: String = ""
 
 var _layer: CanvasLayer = null
 var _root: Control = null
@@ -35,6 +36,7 @@ var _error_title_lbl: Label = null
 var _error_msg_lbl: Label = null
 var _error_retry_btn: Button = null
 var _error_hub_btn: Button = null
+var _error_close_btn: Button = null
 
 var _is_transitioning: bool = false
 var _loading_active: bool = false
@@ -82,6 +84,8 @@ func _on_settings_changed() -> void:
 		_error_retry_btn.text = tr("UI_ROUTER_ERR_RETRY")
 	if _error_hub_btn != null and is_instance_valid(_error_hub_btn):
 		_error_hub_btn.text = tr("UI_ROUTER_ERR_HUB")
+	if _error_close_btn != null and is_instance_valid(_error_close_btn):
+		_error_close_btn.text = tr("UI_COMMON_CLOSE")
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_transition_ui() -> void:
@@ -193,6 +197,14 @@ func _build_transition_ui() -> void:
 	_error_hub_btn.pressed.connect(_on_error_return_hub_pressed)
 	erow.add_child(_error_hub_btn)
 
+	_error_close_btn = Button.new()
+	_error_close_btn.name = "RouterErrorCloseBtn"
+	_error_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_error_close_btn.text = tr("UI_COMMON_CLOSE")
+	_error_close_btn.visible = false
+	_error_close_btn.pressed.connect(dismiss_load_error)
+	erow.add_child(_error_close_btn)
+
 func resolve_destination_title(scene_path: String, destination_title: String = "") -> String:
 	var explicit: String = destination_title.strip_edges()
 	if not explicit.is_empty():
@@ -211,6 +223,17 @@ func consume_last_portal() -> String:
 
 func clear_last_portal() -> void:
 	last_hub_portal_id = ""
+
+func set_pending_hub_overlay(overlay_id: String) -> void:
+	pending_hub_overlay = overlay_id.strip_edges()
+
+func consume_pending_hub_overlay() -> String:
+	var ov: String = pending_hub_overlay
+	pending_hub_overlay = ""
+	return ov
+
+func clear_pending_hub_overlay() -> void:
+	pending_hub_overlay = ""
 
 func is_transitioning() -> bool:
 	return _is_transitioning
@@ -293,9 +316,11 @@ func go_to_scene_async(scene_path: String, show_progress: bool = true, from_port
 	set_process(true)
 	return OK
 
-func return_to_hub(portal_id: String = "") -> Error:
+func return_to_hub(portal_id: String = "", overlay_id: String = "") -> Error:
 	if not portal_id.is_empty():
 		last_hub_portal_id = portal_id
+	if not overlay_id.is_empty():
+		pending_hub_overlay = overlay_id.strip_edges()
 	return go_to_scene_async(HUB_SCENE_PATH, false)
 
 func _hide_error_panel() -> void:
@@ -329,6 +354,12 @@ func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 		_error_title_lbl.text = tr("UI_ROUTER_ERR_TITLE_DEST") % _failed_title
 	if _error_msg_lbl != null:
 		_error_msg_lbl.text = tr("UI_ROUTER_ERR_MSG") % [failed_path, detail]
+	var is_hub_target: bool = (failed_path == HUB_SCENE_PATH)
+	if _error_hub_btn != null:
+		_error_hub_btn.visible = not is_hub_target
+		_error_hub_btn.disabled = is_hub_target
+	if _error_close_btn != null:
+		_error_close_btn.visible = is_hub_target
 	if _error_card != null:
 		_error_card.visible = true
 
