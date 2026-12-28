@@ -3445,6 +3445,67 @@ func _ready() -> void:
 		var end_visible_ok: bool = pm_m._end_panel != null and pm_m._end_panel.visible
 		pm_m.free()
 		_check(end_panel_ok and end_visible_ok, "TournamentMatch: post-match Rematch/Character/Stage/Return buttons & reveal OK")
+
+		# Guard bar telemetry/colors + dynamic substitution prompts across devices
+		var hud_m: Node = pm_match_ps.instantiate()
+		add_child(hud_m)
+		var guard_bars_exist: bool = (
+			hud_m._p_guard_bar != null
+			and hud_m._e_guard_bar != null
+			and int(hud_m._p_guard_bar.custom_minimum_size.y) == 6
+			and int(hud_m._e_guard_bar.custom_minimum_size.y) == 6
+		)
+		var guard_colors_ok: bool = false
+		if guard_bars_exist and hud_m._player_fighter != null and hud_m._enemy_fighter != null:
+			hud_m._guard_pulse_time = 0.0
+			hud_m._player_fighter.guard_changed.emit(80.0, 100.0)
+			var p_high_ok: bool = is_equal_approx(hud_m._p_guard_bar.ratio, 0.80) and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_ACCENT
+			hud_m._player_fighter.guard_changed.emit(40.0, 100.0)
+			var p_mid_ok: bool = is_equal_approx(hud_m._p_guard_bar.ratio, 0.40) and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_WARN
+			hud_m._player_fighter.guard_changed.emit(15.0, 100.0)
+			var p_low_ok: bool = is_equal_approx(hud_m._p_guard_bar.ratio, 0.15) and hud_m._p_guard_bar.fill_color == UiThemeFactory.COL_DANGER
+
+			hud_m._enemy_fighter.guard_changed.emit(85.0, 100.0)
+			var e_high_ok: bool = is_equal_approx(hud_m._e_guard_bar.ratio, 0.85) and hud_m._e_guard_bar.fill_color == UiThemeFactory.COL_ACCENT
+			hud_m._enemy_fighter.sim.state = FighterSimulation.State.BLOCKING
+			hud_m._enemy_fighter._is_blocking = true
+			hud_m._enemy_fighter.sim.guard_meter = 10.0
+			hud_m._player_fighter.apply_move_to_victim({"dmg": 80.0, "kind": "melee"}, hud_m._enemy_fighter)
+			var e_break_ok: bool = (
+				is_equal_approx(hud_m._enemy_fighter.sim.guard_meter, 0.0)
+				and hud_m._enemy_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN
+				and is_equal_approx(hud_m._e_guard_bar.ratio, 0.0)
+				and hud_m._e_guard_bar.fill_color == UiThemeFactory.COL_DANGER
+			)
+			guard_colors_ok = p_high_ok and p_mid_ok and p_low_ok and e_high_ok and e_break_ok
+
+		var sub_prompts_ok: bool = false
+		if hud_m._player_fighter != null and hud_m._enemy_fighter != null and hud_m._p_sub_lbl != null and hud_m._e_sub_lbl != null:
+			var prev_dev_hud: String = InputPromptManager.current_device
+			hud_m._player_fighter.sub_cd_changed.emit(1.0)
+			hud_m._enemy_fighter.sub_cd_changed.emit(0.68)
+
+			InputPromptManager.current_device = "kbm"
+			var expected_kbm: String = InputPromptManager.glyph("SUBSTITUTION")
+			var kbm_ok: bool = hud_m._p_sub_lbl.text == "%s PRONTA" % expected_kbm and hud_m._e_sub_lbl.text == "%s 68%%" % expected_kbm
+
+			InputPromptManager.current_device = "ps"
+			var ps_ok: bool = hud_m._p_sub_lbl.text == "[○] PRONTA" and hud_m._e_sub_lbl.text == "[○] 68%"
+
+			InputPromptManager.current_device = "xbox"
+			var xb_ok: bool = hud_m._p_sub_lbl.text == "[B] PRONTA" and hud_m._e_sub_lbl.text == "[B] 68%"
+
+			InputPromptManager.current_device = "switch"
+			var sw_ok: bool = hud_m._p_sub_lbl.text == "[A] PRONTA" and hud_m._e_sub_lbl.text == "[A] 68%"
+
+			InputPromptManager.current_device = prev_dev_hud
+			sub_prompts_ok = kbm_ok and ps_ok and xb_ok and sw_ok
+
+		if hud_m._enemy_fighter != null and hud_m._enemy_fighter.weapon_actor != null and is_instance_valid(hud_m._enemy_fighter.weapon_actor) and not hud_m._enemy_fighter.weapon_actor.is_equipped():
+			hud_m._enemy_fighter.try_pickup_weapon(true)
+		hud_m.free()
+		_check(guard_bars_exist and guard_colors_ok, "TournamentMatch HUD: compact 6px guard bars, warning colors & blocked-hit Guard Break OK")
+		_check(sub_prompts_ok, "TournamentMatch HUD: dynamic substitution prompts across kbm/ps/xbox/switch OK")
 	else:
 		_check(pm_loaded_ok, "TournamentMatch: scene path %s mancante!" % SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH)
 

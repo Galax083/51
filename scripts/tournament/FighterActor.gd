@@ -12,6 +12,7 @@ signal hp_changed(hp: float, max_hp: float)
 signal sp_changed(sp: float, max_sp: float)
 signal jp_changed(jp: float, max_jp: float)
 signal fp_changed(fp: float, max_fp: float)
+signal guard_changed(guard: float, max_guard: float)
 signal sub_cd_changed(ratio: float)
 signal combat_state_changed(state_name: String)
 signal guard_broken(victim: FighterActor)
@@ -35,6 +36,8 @@ const MAX_HP := 1000.0
 const MAX_SP := 100.0
 const MAX_JP := 100.0
 const MAX_FP := 100.0
+const MAX_GUARD := 100.0
+const GUARD_PASSIVE_REGEN_PER_SEC := 14.0
 const COMBO_WINDOW := 0.92
 const SUB_COOLDOWN := 4.0
 const SUB_INVULN_TIME := 0.40
@@ -662,6 +665,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	sp_changed.emit(sim.sp, sim.max_sp)
 	jp_changed.emit(sim.jp, sim.max_jp)
 	fp_changed.emit(sim.fp, sim.max_fp)
+	guard_changed.emit(sim.guard_meter, MAX_GUARD)
 	sub_cd_changed.emit(1.0)
 	combo_sequence_changed.emit("")
 	statuses_changed.emit(get_active_status_list())
@@ -704,11 +708,18 @@ func apply_status(status_id: String) -> void:
 	_update_status_visuals()
 	statuses_changed.emit(get_active_status_list())
 
+func _set_guard_meter(val: float, force_emit: bool = false) -> void:
+	var clamped := clampf(val, 0.0, MAX_GUARD)
+	if force_emit or not is_equal_approx(sim.guard_meter, clamped):
+		sim.guard_meter = clamped
+		guard_changed.emit(sim.guard_meter, MAX_GUARD)
+
 func _enter_guard_broken() -> void:
 	sim.state = FighterSimulation.State.GUARD_BROKEN
 	sim.state_timer = FighterSimulation.GUARD_BREAK_STUN
 	_anim_override = "guard_broken"
 	_is_blocking = false
+	_set_guard_meter(0.0, true)
 	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		drop_weapon("guard_break")
 	_sync_mirrors()
@@ -905,6 +916,8 @@ func _physics_process(delta: float) -> void:
 		_tick_statuses(delta)
 		if sim.state != FighterSimulation.State.KO and sim.state != FighterSimulation.State.VICTORY:
 			add_sp(FighterSimulation.SP_PASSIVE_PER_SEC * delta)
+			if sim.state != FighterSimulation.State.BLOCKING and sim.state != FighterSimulation.State.GUARD_BROKEN and sim.guard_meter < MAX_GUARD:
+				_set_guard_meter(sim.guard_meter + GUARD_PASSIVE_REGEN_PER_SEC * delta)
 		if training_mode and training_auto_regen:
 			if _training_idle_regen_timer > 0.0:
 				_training_idle_regen_timer -= delta
@@ -921,6 +934,8 @@ func _physics_process(delta: float) -> void:
 					sim.jp = sim.max_jp
 					jp = sim.jp
 					jp_changed.emit(sim.jp, sim.max_jp)
+				if sim.guard_meter < MAX_GUARD:
+					_set_guard_meter(MAX_GUARD)
 	if _debug_boxes_visible:
 		_refresh_debug_boxes()
 
@@ -1796,6 +1811,11 @@ func apply_move_to_victim(mv: Dictionary, victim: FighterActor, dmg_scale: float
 	var will_ko := victim.sim.hp - final_dmg <= 0.0
 	var is_finisher := will_ko and (bool(mv.get("is_jankie_link", false)) or float(mv.get("dmg", 0.0)) >= 140.0 or sim.combo_hits_dealt >= 3)
 	victim.receive_damage(final_dmg, global_position, knock, launch_v, is_blocked, is_pull, hit_stun_s, block_stun_s, hard_kd)
+	if is_blocked and victim.sim.state != FighterSimulation.State.KO:
+		var guard_drain := clampf(base_dmg * 0.28, 6.0, 45.0)
+		victim._set_guard_meter(victim.sim.guard_meter - guard_drain)
+		if victim.sim.guard_meter <= 0.0:
+			victim._enter_guard_broken()
 	if not is_blocked and weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		weapon_actor.play_impact_sfx(victim.global_position + Vector3(0.0, 1.15, 0.0))
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)

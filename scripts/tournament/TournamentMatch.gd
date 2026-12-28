@@ -102,6 +102,11 @@ var _p_portrait_slot: Control
 var _e_portrait_slot: Control
 var _p_hp_bar: UiThemeFactory.SegmentedBar
 var _e_hp_bar: UiThemeFactory.SegmentedBar
+var _p_guard_bar: UiThemeFactory.SegmentedBar
+var _e_guard_bar: UiThemeFactory.SegmentedBar
+var _p_guard_ratio: float = 1.0
+var _e_guard_ratio: float = 1.0
+var _guard_pulse_time: float = 0.0
 var _p_hp_lbl: Label
 var _e_hp_lbl: Label
 var _p_sp_bar: UiThemeFactory.SegmentedBar
@@ -110,6 +115,8 @@ var _p_jp_bar: UiThemeFactory.SegmentedBar
 var _e_jp_bar: UiThemeFactory.SegmentedBar
 var _p_sub_lbl: Label
 var _e_sub_lbl: Label
+var _p_sub_ratio: float = 1.0
+var _e_sub_ratio: float = 1.0
 var _p_info_lbl: Label
 var _e_info_lbl: Label
 var _p_status_lbl: Label
@@ -436,10 +443,13 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 		f.jp_changed.connect(func(jp_v: float, mx: float):
 			if _p_jp_bar: _p_jp_bar.ratio = jp_v / maxf(1.0, mx)
 		)
+		f.guard_changed.connect(func(g_v: float, mx: float):
+			_p_guard_ratio = clampf(g_v / maxf(1.0, mx), 0.0, 1.0)
+			_update_guard_bar(_p_guard_bar, _p_guard_ratio, f.sim.state == FighterSimulation.State.GUARD_BROKEN)
+		)
 		f.sub_cd_changed.connect(func(r: float):
-			if _p_sub_lbl:
-				_p_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
-				_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if r >= 0.99 else UiThemeFactory.COL_MUTED)
+			_p_sub_ratio = clampf(r, 0.0, 1.0)
+			_refresh_substitution_labels()
 		)
 		f.combo_sequence_changed.connect(func(txt: String):
 			if _p_chain_lbl: _p_chain_lbl.text = txt
@@ -461,10 +471,13 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 		f.jp_changed.connect(func(jp_v: float, mx: float):
 			if _e_jp_bar: _e_jp_bar.ratio = jp_v / maxf(1.0, mx)
 		)
+		f.guard_changed.connect(func(g_v: float, mx: float):
+			_e_guard_ratio = clampf(g_v / maxf(1.0, mx), 0.0, 1.0)
+			_update_guard_bar(_e_guard_bar, _e_guard_ratio, f.sim.state == FighterSimulation.State.GUARD_BROKEN)
+		)
 		f.sub_cd_changed.connect(func(r: float):
-			if _e_sub_lbl:
-				_e_sub_lbl.text = "L1 PRONTA" if r >= 0.99 else "L1 %d%%" % int(roundf(r * 100.0))
-				_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if r >= 0.99 else UiThemeFactory.COL_MUTED)
+			_e_sub_ratio = clampf(r, 0.0, 1.0)
+			_refresh_substitution_labels()
 		)
 		f.combo_sequence_changed.connect(func(txt: String):
 			if _e_chain_lbl: _e_chain_lbl.text = txt
@@ -603,6 +616,12 @@ func _build_hud(arena_id: String) -> void:
 	_p_hp_bar.ratio = 1.0
 	p_col.add_child(_p_hp_bar)
 
+	_p_guard_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(0, 6))
+	_p_guard_bar.name = "P1GuardBar"
+	_p_guard_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_p_guard_bar.ratio = 1.0
+	p_col.add_child(_p_guard_bar)
+
 	var p_sub := HBoxContainer.new()
 	p_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p_sub.add_theme_constant_override("separation", 6)
@@ -626,7 +645,6 @@ func _build_hud(arena_id: String) -> void:
 	_p_jp_bar.ratio = 0.0
 	p_sub.add_child(_p_jp_bar)
 	_p_sub_lbl = Label.new()
-	_p_sub_lbl.text = "L1 PRONTA"
 	UiThemeFactory.apply_caption(_p_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	p_sub.add_child(_p_sub_lbl)
@@ -717,16 +735,22 @@ func _build_hud(arena_id: String) -> void:
 	_e_hp_bar.ratio = 1.0
 	e_col.add_child(_e_hp_bar)
 
+	_e_guard_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(0, 6))
+	_e_guard_bar.name = "P2GuardBar"
+	_e_guard_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_e_guard_bar.ratio = 1.0
+	e_col.add_child(_e_guard_bar)
+
 	var e_sub := HBoxContainer.new()
 	e_sub.alignment = BoxContainer.ALIGNMENT_END
 	e_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	e_sub.add_theme_constant_override("separation", 6)
 	e_col.add_child(e_sub)
 	_e_sub_lbl = Label.new()
-	_e_sub_lbl.text = "L1 PRONTA"
 	UiThemeFactory.apply_caption(_e_sub_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER)
 	e_sub.add_child(_e_sub_lbl)
+	_refresh_substitution_labels()
 	var esp_tag := Label.new()
 	esp_tag.text = "SP"
 	UiThemeFactory.apply_caption(esp_tag, UiThemeFactory.HUD_MAX_TEXT_SCALE)
@@ -1530,7 +1554,43 @@ func return_to_dossier_from_drill() -> void:
 	else:
 		get_tree().change_scene_to_file(target_scene)
 
+func _get_substitution_glyph() -> String:
+	var ipm := get_node_or_null("/root/InputPromptManager")
+	if ipm != null and ipm.has_method("glyph"):
+		var g := str(ipm.call("glyph", "SUBSTITUTION"))
+		if not g.is_empty():
+			return g
+	return "[L]"
+
+func _refresh_substitution_labels() -> void:
+	var glyph := _get_substitution_glyph()
+	if _p_sub_lbl:
+		var p_ready := _p_sub_ratio >= 0.99
+		_p_sub_lbl.text = "%s PRONTA" % glyph if p_ready else "%s %d%%" % [glyph, int(roundf(_p_sub_ratio * 100.0))]
+		_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED)
+	if _e_sub_lbl:
+		var e_ready := _e_sub_ratio >= 0.99
+		_e_sub_lbl.text = "%s PRONTA" % glyph if e_ready else "%s %d%%" % [glyph, int(roundf(_e_sub_ratio * 100.0))]
+		_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED)
+
+func _update_guard_bar(bar: UiThemeFactory.SegmentedBar, ratio: float, is_guard_broken: bool) -> void:
+	if bar == null:
+		return
+	var clamped := clampf(ratio, 0.0, 1.0)
+	bar.ratio = clamped
+	if is_guard_broken or clamped < 0.25:
+		if GameState.reduce_flash_enabled:
+			bar.fill_color = UiThemeFactory.COL_DANGER
+		else:
+			var pulse := 0.5 - 0.5 * cos(_guard_pulse_time * 8.0)
+			bar.fill_color = UiThemeFactory.COL_DANGER.lerp(UiThemeFactory.COL_WARN, pulse * 0.45)
+	elif clamped <= 0.5:
+		bar.fill_color = UiThemeFactory.COL_WARN
+	else:
+		bar.fill_color = UiThemeFactory.COL_ACCENT
+
 func _refresh_controls_and_movelist() -> void:
+	_refresh_substitution_labels()
 	if _controls_bar:
 		var arena_label: String = _arena_name_cached.replace("ANTICO MONASTERO SHADOWSLUG", "MONASTERO")
 		var extra: String = " • [F1] Panel [Bksp] Reset" if _is_training else ""
@@ -2209,6 +2269,17 @@ func _update_tournament_camera(delta: float) -> void:
 	_cam_return_blend = _arena_cam.get_return_blend()
 
 func _process(delta: float) -> void:
+	var p_low_guard := _p_guard_ratio < 0.25 or (_player_fighter != null and is_instance_valid(_player_fighter) and _player_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN)
+	var e_low_guard := _e_guard_ratio < 0.25 or (_enemy_fighter != null and is_instance_valid(_enemy_fighter) and _enemy_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN)
+	if p_low_guard or e_low_guard:
+		_guard_pulse_time += delta
+		if p_low_guard:
+			_update_guard_bar(_p_guard_bar, _p_guard_ratio, _player_fighter != null and is_instance_valid(_player_fighter) and _player_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN)
+		if e_low_guard:
+			_update_guard_bar(_e_guard_bar, _e_guard_ratio, _enemy_fighter != null and is_instance_valid(_enemy_fighter) and _enemy_fighter.sim.state == FighterSimulation.State.GUARD_BROKEN)
+	elif _guard_pulse_time != 0.0:
+		_guard_pulse_time = 0.0
+
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
 		return
