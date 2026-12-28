@@ -125,7 +125,7 @@ static func map_combat_state_to_tree(state: String) -> String:
 		return "hit"
 	if s == "jump" or s == "air" or s == "launch":
 		return "jump"
-	if s == "run" or s == "walk" or s == "dash_step":
+	if s == "run" or s == "walk" or s == "walk_back" or s == "strafe_l" or s == "strafe_r" or s == "dash_step":
 		return "run"
 	if s == "idle" or s == "victory" or s == "":
 		return "idle"

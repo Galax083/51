@@ -44,6 +44,13 @@ const ATTACK_BROW_STATES: Dictionary = {
 const HIT_BROW_STATES: Dictionary = {"hit": true, "stun": true}
 const UP_BROW_STATES: Dictionary = {"jump": true, "victory": true}
 
+const DEFAULT_STRIDE_LENGTH: float = 3.6 # meters per full 2-step (L+R) stride cycle
+const BODY_BLEND_LAMBDA: float = 24.327906 # calibrated to 20/60 per frame @ 60 FPS
+const WEAPON_BLEND_LAMBDA: float = 27.405044 # calibrated to 22/60 per frame @ 60 FPS
+const BROW_BLEND_LAMBDA: float = 25.846974 # calibrated to 0.35 per frame @ 60 FPS
+const WEAPON_MODULE_SCALE_LAMBDA: float = 17.260924 # calibrated to 0.25 per frame @ 60 FPS
+const WEAPON_MODULE_POS_LAMBDA: float = 14.907731 # calibrated to 0.22 per frame @ 60 FPS
+
 static func get_outline_material() -> ShaderMaterial:
 	if _outline_material == null:
 		var shader: Shader = load(OUTLINE_SHADER_PATH)
@@ -1980,7 +1987,8 @@ static func animate_rig(
 	time_sec: float,
 	idle_style: String = "boxer",
 	move_progress: float = 0.5,
-	delta: float = 0.016
+	delta: float = 0.016,
+	stride_phase: float = -1.0
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
@@ -2033,16 +2041,24 @@ static func animate_rig(
 	var wind := ph.x
 	var hit := ph.y
 
+	var has_explicit_phase: bool = stride_phase >= 0.0
+	var meta_phase: float = float(rig.get_meta("stride_phase", -1.0)) if (not has_explicit_phase and rig.has_meta("stride_phase")) else -1.0
+	var use_stride_phase: bool = has_explicit_phase or meta_phase >= 0.0
+	var active_stride_phase: float = stride_phase if has_explicit_phase else meta_phase
+
 	var is_floater: bool = str(rig.get_meta("char_id", "")) == "manuelito"
+	var is_locomotion: bool = state == "run" or state == "walk_back" or state == "strafe_l" or state == "strafe_r"
 	var float_halo: Node3D = j.get("float_halo")
 	if float_halo:
-		float_halo.rotation.y = time_sec * (2.6 if state == "run" else 1.4)
-		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if state == "run" or state == "dash_step" else 0.0)
+		float_halo.rotation.y = time_sec * (2.6 if is_locomotion else 1.4)
+		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if is_locomotion or state == "dash_step" else 0.0)
 		float_halo.scale = Vector3(hscale, 1.0, hscale)
 		float_halo.position.y = 0.08 + sin(time_sec * 2.8) * 0.03
 
 	match state:
 		"run":
+			var run_phase: float = active_stride_phase if use_stride_phase else time_sec * 11.5
+			rig.set_meta("last_stride_phase", run_phase)
 			if is_floater:
 				# Animazione di fluttuazione distintiva del 4° personaggio (Manuelito)
 				var hover := sin(time_sec * 4.2)
@@ -2060,7 +2076,7 @@ static func animate_rig(
 				t_rfa = Vector3(0.74, 0.0, 0.0)
 				t_cape = Vector3(-0.74 - absf(hover) * 0.18, drift * 0.12, 0.0)
 			else:
-				var phase := time_sec * 11.5
+				var phase := run_phase
 				var s := sin(phase)
 				t_ll = Vector3(s * 0.78, 0.0, 0.0)
 				t_rl = Vector3(-s * 0.78, 0.0, 0.0)
@@ -2075,7 +2091,9 @@ static func animate_rig(
 				t_by = base_y + absf(cos(phase)) * 0.06
 				t_cape = Vector3(-0.45 - absf(s) * 0.14, 0.0, 0.0)
 		"walk_back":
-			var swb := sin(time_sec * 8.5)
+			var wb_phase: float = active_stride_phase if use_stride_phase else time_sec * 8.5
+			rig.set_meta("last_stride_phase", wb_phase)
+			var swb := sin(wb_phase)
 			if is_floater:
 				t_by = base_y + 0.24 + sin(time_sec * 3.6) * 0.07
 				t_body = Vector3(0.12, swb * 0.1, 0.0)
@@ -2095,6 +2113,39 @@ static func animate_rig(
 				t_ra = Vector3(0.68, 0.14, 0.12)
 				t_lfa = Vector3(1.18, 0.0, 0.0); t_rfa = Vector3(1.12, 0.0, 0.0)
 				t_cape = Vector3(-0.05, 0.0, 0.0)
+		"strafe_l", "strafe_r":
+			var dir_sign: float = -1.0 if state == "strafe_l" else 1.0
+			var st_phase: float = active_stride_phase if use_stride_phase else time_sec * 9.5
+			rig.set_meta("last_stride_phase", st_phase)
+			var sst := sin(st_phase)
+			var cst := cos(st_phase)
+			if is_floater:
+				var hover := sin(time_sec * 4.0)
+				t_by = base_y + 0.28 + hover * 0.075
+				t_body = Vector3(-0.14, dir_sign * 0.18, -dir_sign * 0.20)
+				t_head = Vector3(0.12, -dir_sign * 0.14, dir_sign * 0.10)
+				t_ll = Vector3(-0.18 + hover * 0.06, 0.0, -0.08 - dir_sign * 0.08)
+				t_rl = Vector3(-0.32 - hover * 0.06, 0.0, 0.08 - dir_sign * 0.08)
+				t_ls = Vector3(-0.36 - maxf(0.0, hover) * 0.10, 0.0, 0.0)
+				t_rs = Vector3(-0.48 - maxf(0.0, -hover) * 0.10, 0.0, 0.0)
+				t_la = Vector3(0.56 + hover * 0.08, -0.18, -0.32)
+				t_ra = Vector3(0.62 - hover * 0.08, 0.18, 0.32)
+				t_lfa = Vector3(0.78, 0.0, 0.0)
+				t_rfa = Vector3(0.84, 0.0, 0.0)
+				t_cape = Vector3(-0.56 - absf(hover) * 0.14, -dir_sign * 0.26, dir_sign * 0.18)
+			else:
+				t_by = base_y - 0.04 + absf(cst) * 0.04
+				t_body = Vector3(-0.10, dir_sign * 0.16 + sst * 0.08, -dir_sign * 0.12)
+				t_head = Vector3(0.08, -t_body.y * 0.7, -t_body.z * 0.6)
+				t_ll = Vector3(0.16 + sst * 0.28, 0.0, -0.16 - maxf(0.0, -dir_sign * sst) * 0.24)
+				t_rl = Vector3(0.16 - sst * 0.28, 0.0, 0.16 + maxf(0.0, dir_sign * sst) * 0.24)
+				t_ls = Vector3(-0.22 - maxf(0.0, sst) * 0.42, 0.0, 0.0)
+				t_rs = Vector3(-0.22 - maxf(0.0, -sst) * 0.42, 0.0, 0.0)
+				t_la = Vector3(0.72 - sst * 0.16, -0.16, -0.18 - dir_sign * 0.06)
+				t_ra = Vector3(0.68 + sst * 0.16, 0.16, 0.18 - dir_sign * 0.06)
+				t_lfa = Vector3(1.12 + maxf(0.0, -sst) * 0.16, 0.0, 0.0)
+				t_rfa = Vector3(1.08 + maxf(0.0, sst) * 0.16, 0.0, 0.0)
+				t_cape = Vector3(-0.26 - absf(sst) * 0.10, -dir_sign * 0.22, dir_sign * 0.14)
 		"dash_step":
 			t_by = (base_y + 0.26) if is_floater else (base_y - 0.10)
 			t_body = Vector3(-0.46 if is_floater else -0.42, 0.0, 0.0)
@@ -2524,7 +2575,7 @@ static func animate_rig(
 	t_rs.x = minf(0.0, t_rs.x)
 	t_cape.x = minf(0.0, t_cape.x)
 
-	var w := 1.0 if delta <= 0.0 else clampf(delta * 20.0, 0.0, 1.0)
+	var w := 1.0 if delta <= 0.0 else ExpDamp.weight(BODY_BLEND_LAMBDA, delta)
 	if w >= 0.999:
 		body.position.y = t_by
 	else:
@@ -2568,14 +2619,15 @@ static func animate_rig(
 			brow_tilt = 0.28
 		elif UP_BROW_STATES.has(state):
 			brow_tilt = 0.14
+		var brow_w := 1.0 if delta <= 0.0 else ExpDamp.weight(BROW_BLEND_LAMBDA, delta)
 		if brow_l:
-			brow_l.rotation.z = lerpf(brow_l.rotation.z, bl_base.z + brow_tilt, 0.35)
+			brow_l.rotation.z = lerpf(brow_l.rotation.z, bl_base.z + brow_tilt, brow_w)
 		if brow_r:
-			brow_r.rotation.z = lerpf(brow_r.rotation.z, br_base.z - brow_tilt, 0.35)
+			brow_r.rotation.z = lerpf(brow_r.rotation.z, br_base.z - brow_tilt, brow_w)
 
 	var wheat: Node3D = j.get("wheat")
 	if wheat:
-		var wheat_freq := 8.5 if (state == "run" or ATTACK_BROW_STATES.has(state)) else 5.2
+		var wheat_freq := 8.5 if (is_locomotion or ATTACK_BROW_STATES.has(state)) else 5.2
 		wheat.rotation.z = sin(time_sec * wheat_freq) * 0.08
 
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, wind, hit, delta)
@@ -2593,7 +2645,7 @@ static func _animate_dynamic_weapons(
 	delta: float
 ) -> void:
 	var is_atk := ATTACK_BROW_STATES.has(state)
-	var ww := 1.0 if delta <= 0.0 else clampf(delta * 22.0, 0.0, 1.0)
+	var ww := 1.0 if delta <= 0.0 else ExpDamp.weight(WEAPON_BLEND_LAMBDA, delta)
 
 	# 1. Spine ossee di SansQlv: si espandono durante sans_quake_slam / attacchi
 	var bone_spikes: Node3D = j.get("bone_spikes")
@@ -2764,22 +2816,24 @@ static func _animate_dynamic_weapons(
 		slide.position = Vector3(sb.x, sb.y, sb.z + 0.075 * recoil)
 
 	# 5. Moduli firma v1.9 dei 7 fighter ufficiali
+	var mod_scale_w := 1.0 if delta <= 0.0 else ExpDamp.weight(WEAPON_MODULE_SCALE_LAMBDA, delta)
+	var mod_pos_w := 1.0 if delta <= 0.0 else ExpDamp.weight(WEAPON_MODULE_POS_LAMBDA, delta)
 	var blunt_mod: Node3D = j.get("blunt_module")
 	if blunt_mod and is_instance_valid(blunt_mod):
 		blunt_mod.visible = (state == "overhead_slam" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art")
 	var blades_mod: Node3D = j.get("bone_blades_module")
 	if blades_mod and is_instance_valid(blades_mod):
 		var bsc := 1.28 if (state == "spin_slash" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art") else 1.0
-		blades_mod.scale = blades_mod.scale.lerp(Vector3(bsc, 1.0, bsc), 0.25)
+		blades_mod.scale = blades_mod.scale.lerp(Vector3(bsc, 1.0, bsc), mod_scale_w)
 	var rifle_mod: Node3D = j.get("energy_rifle_module")
 	if rifle_mod and is_instance_valid(rifle_mod):
 		var active_rifle := (state == "gun_rail_beam" or state == "overdrive_pose" or state == "super_art")
-		rifle_mod.position = rifle_mod.position.lerp(Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), 0.22)
+		rifle_mod.position = rifle_mod.position.lerp(Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), mod_pos_w)
 		rifle_mod.rotation_degrees = Vector3(0.0, 0.0, 0.0) if active_rifle else Vector3(-18.0, 8.0, 26.0)
 	var claws_mod: Node3D = j.get("wolf_claws_module")
 	if claws_mod and is_instance_valid(claws_mod):
 		var c_sc := 1.25 if ATTACK_BROW_STATES.has(state) else 0.95
-		claws_mod.scale = claws_mod.scale.lerp(Vector3.ONE * c_sc, 0.25)
+		claws_mod.scale = claws_mod.scale.lerp(Vector3.ONE * c_sc, mod_scale_w)
 	var chains_mod: Node3D = j.get("occult_chains_module")
 	if chains_mod and is_instance_valid(chains_mod):
 		var c_atk := (state == "cast_wave" or state == "cast_rune" or state == "tentacle_whip" or state == "overdrive_pose" or state == "super_art")
