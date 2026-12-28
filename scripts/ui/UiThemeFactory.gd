@@ -547,6 +547,7 @@ static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 =
 	if not tex_path.is_empty() and ResourceLoader.exists(tex_path):
 		var tr := TextureRect.new()
 		tr.texture = load(tex_path)
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tr.custom_minimum_size = sz - Vector2(4, 4)
