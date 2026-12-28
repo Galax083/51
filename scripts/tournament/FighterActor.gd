@@ -62,18 +62,9 @@ const DAMP_LAMBDA_MOVE := 15.942186  # K = 14.0
 const DAMP_LAMBDA_FACING := 17.260924  # K = 15.0
 const GRAB_CHORD_WINDOW_FRAMES: int = 4
 const WEAPON_ACTOR_SCENE_PATH: String = "res://scenes/weapons/WeaponActor.tscn"
-const STANDARD_SOCKET_NAMES: Array[String] = [
-	"Socket_Hand_R",
-	"Socket_Hand_L",
-	"Socket_Back",
-	"Socket_Hip_R",
-	"Socket_Hip_L",
-]
 const P1_RING_COLOR := Color("#2f9bff")
 const P2_RING_COLOR := Color("#ff3b4e")
 const GROUND_RING_Y_OFFSET := 0.025
-const AI_DIFFICULTY_PROFILES: Dictionary = FighterUtilityAI.DIFFICULTY_PROFILES
-const AI_ARCHETYPE_WEIGHTS: Dictionary = FighterUtilityAI.ARCHETYPE_WEIGHTS
 
 static var _weapon_actor_scene: PackedScene = null
 static var _weapon_actor_scene_loaded: bool = false
@@ -170,7 +161,6 @@ var _hit_intensity: float = 1.0
 var _hit_airborne: bool = false
 var _anim_time: float = 0.0
 var _stride_phase: float = 0.0
-var _last_anim_state: String = "idle"
 var _clash_cooldown: float = 0.0
 var _hitstop_timer: float = 0.0
 var _hitstop_duration: float = 0.0
@@ -187,7 +177,6 @@ var _hit_reaction_meta: Dictionary = {
 	"stun_duration": 0.28,
 }
 var _ai: FighterUtilityAI = FighterUtilityAI.new()
-var _ai_decision_timer: float = 0.30
 var _ai_action: String = "approach"
 var _ai_combo_queue: Array[String] = []
 var _ground_ring: MeshInstance3D = null
@@ -556,31 +545,10 @@ func _ensure_standard_sockets() -> void:
 		"Socket_Hip_R": Vector3(0.28, 0.94, 0.08),
 		"Socket_Hip_L": Vector3(-0.28, 0.94, 0.08),
 	}
-	var legacy_map: Dictionary = {
-		"Socket_Hand_R": "RightWeaponSocket",
-		"Socket_Hand_L": "LeftWeaponSocket",
-	}
-	for sock_name: String in STANDARD_SOCKET_NAMES:
-		var found: Node3D = null
-		if _rig != null and is_instance_valid(_rig):
-			var existing: Node = _rig.find_child(sock_name, true, false)
-			if existing is Node3D:
-				found = existing as Node3D
-			elif legacy_map.has(sock_name):
-				var legacy_node: Node = _rig.find_child(str(legacy_map[sock_name]), true, false)
-				if legacy_node is Node3D:
-					var mk: Marker3D = Marker3D.new()
-					mk.name = sock_name
-					mk.transform = Transform3D.IDENTITY
-					(legacy_node as Node3D).add_child(mk)
-					found = mk
-		if found == null:
-			var mk_fb: Marker3D = Marker3D.new()
-			mk_fb.name = sock_name
-			mk_fb.position = fallback_offsets.get(sock_name, Vector3.ZERO) as Vector3
-			_rig_mount.add_child(mk_fb)
-			found = mk_fb
-		_standard_sockets[sock_name] = found
+	_standard_sockets.merge(
+		CharacterModelBuilder.ensure_standard_sockets(_rig, _rig_mount, fallback_offsets),
+		true
+	)
 
 
 func _setup_default_weapon() -> void:
@@ -930,7 +898,6 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 		"stun_duration": 0.28,
 	}
 	_stride_phase = 0.0
-	_last_anim_state = "idle"
 	active_statuses.clear()
 	if _can_reuse_rig():
 		_reset_rig_in_place()
@@ -1613,7 +1580,6 @@ func _physics_process(delta: float) -> void:
 		and (is_on_floor() or anim == "run" or anim == "walk_back" or anim == "strafe_l" or anim == "strafe_r")
 	):
 		_stride_phase += (horiz_speed * delta / CharacterModelBuilder.DEFAULT_STRIDE_LENGTH) * TAU
-	_last_anim_state = anim
 	var hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
 	var guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
 	var is_guard_broken := sim.state == FighterSimulation.State.GUARD_BROKEN
@@ -1743,17 +1709,6 @@ func _get_input_channel() -> PlayerInputChannel:
 			input_channel = PlayerInputChannel.new()
 			input_channel.configure_from_scheme(player_slot, control_scheme)
 	return input_channel
-
-
-func _get_scheme_joy_id() -> int:
-	var ch: PlayerInputChannel = _get_input_channel()
-	if ch != null and ch.profile == PlayerInputChannel.PROFILE_JOYPAD_SLOT:
-		return ch.joy_device_id
-	if control_scheme.begins_with("pad_"):
-		var id_str: String = control_scheme.substr(4)
-		if id_str.is_valid_int():
-			return int(id_str)
-	return -1
 
 
 func _read_scheme_move_2d() -> Vector2:
@@ -2431,32 +2386,6 @@ func perform_jankie_link() -> MoveData:
 	return md
 
 
-func perform_button(btn: String) -> Dictionary:
-	match btn:
-		"1":
-			var m1 := perform_light(_last_relative_dir)
-			return m1.to_dict() if m1 != null else {}
-		"2":
-			var m2 := perform_heavy(_last_relative_dir, false)
-			return m2.to_dict() if m2 != null else {}
-		"3":
-			if (
-				sim.state == FighterSimulation.State.HITSTUN
-				or sim.state == FighterSimulation.State.AIRBORNE_JUGGLED
-				or sim.state == FighterSimulation.State.GRABBED
-				or sim.state == FighterSimulation.State.GUARD_BROKEN
-			):
-				perform_substitution()
-				return {}
-			var m3 := perform_special(InputManager.DIR_DOWN)
-			return m3.to_dict() if m3 != null else {}
-		"4":
-			var m4 := perform_special(_last_relative_dir)
-			return m4.to_dict() if m4 != null else {}
-		_:
-			return {}
-
-
 func perform_grab() -> Dictionary:
 	_reset_grab_chord_buffer()
 	var gdict: Dictionary = moveset.get("grab", {})
@@ -2471,11 +2400,6 @@ func perform_grab() -> Dictionary:
 	combo_sequence_changed.emit("PRESA: %s" % md.move_name)
 	_begin_move_data(md, true)
 	return md.to_dict()
-
-
-func perform_super() -> Dictionary:
-	var md := perform_jankie_link()
-	return md.to_dict() if md != null else {}
 
 
 func _hitbox_overlaps_opponent() -> bool:
