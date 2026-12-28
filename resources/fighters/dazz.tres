@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_76n3w"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_bnt5y"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_hsgh6"]
+[ext_resource type="Texture2D" path="res://assets/ui/portrait_dazz.jpg" id="4_portrait"]
 
 [sub_resource type="Resource" id="Resource_edfbo"]
 script = ExtResource("2_bnt5y")
@@ -400,3 +401,7 @@ vel_stat = 5
 base_move_speed = 7.8
 jump_velocity = 10.6
 moves = Array[ExtResource("2_bnt5y")]([SubResource("Resource_edfbo"), SubResource("Resource_3skbq"), SubResource("Resource_fx6w8"), SubResource("Resource_jcuug"), SubResource("Resource_gucmu"), SubResource("Resource_x1xea"), SubResource("Resource_t3ssy"), SubResource("Resource_cwy25"), SubResource("Resource_rnt7k"), SubResource("Resource_06sa1"), SubResource("Resource_ysmqg"), SubResource("Resource_0lih6"), SubResource("Resource_ru1x6"), SubResource("Resource_62aid"), SubResource("Resource_fet5e")])
+portrait_texture = ExtResource("4_portrait")
+card_texture = ExtResource("4_portrait")
+vs_bust_texture = ExtResource("4_portrait")
+form_portraits = {}

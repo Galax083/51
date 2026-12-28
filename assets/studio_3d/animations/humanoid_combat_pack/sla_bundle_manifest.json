@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "source_app": "SIAG-3D-Asset-Forge",
+  "project": "The Slaughter~out!?",
+  "target_engine": "Godot 4.8",
+  "asset_id": "humanoid_combat_pack",
+  "asset_type": "animation_pack",
+  "coord_system": "Y-Up, -Z Forward",
+  "normal_format": "OpenGL +Y",
+  "files": [
+    "humanoid_combat_pack.glb",
+    "asset_meta.json"
+  ]
+}
