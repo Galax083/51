@@ -10,6 +10,7 @@ extends Node3D
 signal caption_updated(monitor_title: String, caption_text: String, world_pos: Vector3)
 signal pause_state_changed(is_paused: bool)
 
+const SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
 const VIEWPORT_SIZE: Vector2i = Vector2i(640, 360)
 const CAPTION_POLL_INTERVAL: float = 0.5
 const CAPTION_REEMIT_COOLDOWN: float = 4.5
@@ -52,6 +53,44 @@ var _monitor_active: bool = true
 var _is_paused: bool = false
 var _caption_poll_acc: float = 0.0
 var _caption_cooldown_acc: float = 0.0
+
+
+static func mount(
+	parent: Node,
+	node_name: String,
+	feed_video_path: String,
+	title: String,
+	size: Vector2,
+	accent: Color,
+	pos: Vector3,
+	rot: Vector3 = Vector3.ZERO,
+	caption: String = "",
+	enable_caption: bool = true
+) -> DiegeticVideoMonitor:
+	if parent == null or not is_instance_valid(parent):
+		return null
+	if not ResourceLoader.exists(SCENE_PATH):
+		return null
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	if packed == null:
+		return null
+	var monitor_node: Node = packed.instantiate()
+	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
+	if monitor == null:
+		if monitor_node != null:
+			monitor_node.queue_free()
+		return null
+	monitor.name = node_name
+	monitor.video_path = feed_video_path
+	monitor.monitor_title = title
+	monitor.caption_text = caption
+	monitor.caption_enabled = enable_caption
+	monitor.screen_size = size
+	monitor.accent_color = accent
+	monitor.position = pos
+	monitor.rotation = rot
+	parent.add_child(monitor)
+	return monitor
 
 
 func _ready() -> void:
