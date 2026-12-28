@@ -3575,6 +3575,188 @@ func _ready() -> void:
 	GameState.slug_uid = guest_prev_uid
 	GameState.agent_tag = guest_prev_tag
 
+	# ── Save checksum verification, backup import round-trip & load error modals ──
+	var chk_had_cfg: bool = FileAccess.file_exists(GameState.ACTIVE_PROFILE_CFG_PATH)
+	var chk_prev_cfg: String = ""
+	if chk_had_cfg:
+		var chk_af: FileAccess = FileAccess.open(GameState.ACTIVE_PROFILE_CFG_PATH, FileAccess.READ)
+		if chk_af != null:
+			chk_prev_cfg = chk_af.get_as_text()
+			chk_af.close()
+	var chk_prev_uid: String = GameState.slug_uid
+	var chk_prev_reg: bool = GameState.profile_registered
+	var chk_prev_tag: String = GameState.agent_tag
+
+	var chk_prof: Dictionary = GameState.create_profile("CHK-TEST", "slug_sigil", "nastysean")
+	var chk_uid: String = str(chk_prof.get("slug_uid", ""))
+	GameState.combo_points = 42
+	GameState.save_progress(false, false)
+	var chk_bkp_dir: String = "user://backups_chk_verify"
+	var chk_bkp_path: String = GameState.export_profile_backup(chk_bkp_dir)
+	var chk_save_path: String = GameState.get_profile_save_path(chk_uid)
+	var chk_bak_path: String = chk_save_path + ".bak"
+
+	# 1) Checksum mismatch on primary falls back to .bak and sets recovered_bak notice
+	var chk_orig_txt: String = ""
+	var rf_chk: FileAccess = FileAccess.open(chk_save_path, FileAccess.READ)
+	if rf_chk != null:
+		chk_orig_txt = rf_chk.get_as_text()
+		rf_chk.close()
+	var chk_tampered_txt: String = chk_orig_txt.replace("\"combo_points\": 42", "\"combo_points\": 999")
+	if chk_tampered_txt == chk_orig_txt:
+		chk_tampered_txt = chk_orig_txt.replace("\"combo_points\":42", "\"combo_points\":999")
+	var wf_chk: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_chk != null:
+		wf_chk.store_string(chk_tampered_txt)
+		wf_chk.flush()
+		wf_chk.close()
+	GameState.load_data()
+	var bak_notice: Dictionary = GameState.consume_save_recovery_notice()
+	var bak_notice_cleared: bool = GameState.consume_save_recovery_notice().is_empty()
+	var chk_bak_fallback_ok: bool = (
+		GameState.profile_registered
+		and GameState.agent_tag == "CHK-TEST"
+		and str(bak_notice.get("status", "")) == "recovered_bak"
+		and str(bak_notice.get("reason", "")) == "checksum_mismatch"
+		and bak_notice_cleared
+	)
+	_check(chk_bak_fallback_ok, "Save checksum mismatch: fallback automatico a .bak + consume_save_recovery_notice() OK")
+
+	# 2) Legacy save without last_checksum_sha256 passes validation without false alert
+	if FileAccess.file_exists(chk_bak_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(chk_bak_path))
+	var wf_leg: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_leg != null:
+		wf_leg.store_string(JSON.stringify({"save_version": 2, "slug_uid": chk_uid, "agent_tag": "CHK-LEGACY", "hub_fighter_id": "nastysean"}))
+		wf_leg.flush()
+		wf_leg.close()
+	GameState.load_data()
+	var legacy_no_alert_ok: bool = (
+		GameState.profile_registered
+		and GameState.agent_tag == "CHK-LEGACY"
+		and GameState.consume_save_recovery_notice().is_empty()
+	)
+	_check(legacy_no_alert_ok, "Save checksum legacy: salvataggi senza last_checksum_sha256 caricati senza falsi positivi OK")
+
+	# 3) Total load failure (checksum mismatch on both files) -> failed notice + SlugBunkerHub Save Recovery Modal
+	var wf_both1: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
+	if wf_both1 != null:
+		wf_both1.store_string(chk_tampered_txt)
+		wf_both1.flush()
+		wf_both1.close()
+	var wf_both2: FileAccess = FileAccess.open(chk_bak_path, FileAccess.WRITE)
+	if wf_both2 != null:
+		wf_both2.store_string(chk_tampered_txt)
+		wf_both2.flush()
+		wf_both2.close()
+	GameState.load_data()
+	var fail_pending_ok: bool = (
+		GameState.save_recovery_pending
+		and not GameState.profile_registered
+		and str(GameState.pending_save_recovery.get("status", "")) == "failed"
+		and str(GameState.pending_save_recovery.get("reason", "")) == "checksum_mismatch"
+	)
+	var hub_modal_ok: bool = false
+	var hub_rec_ps: PackedScene = load(HubSceneRouter.HUB_SCENE_PATH) as PackedScene
+	if hub_rec_ps != null:
+		var hub_rec_inst: Node = hub_rec_ps.instantiate()
+		add_child(hub_rec_inst)
+		var hub_rec: SlugBunkerHub = hub_rec_inst as SlugBunkerHub
+		if hub_rec != null:
+			var imp_btn: Node = hub_rec.find_child("SaveRecoveryImportBtn", true, false)
+			var new_btn: Node = hub_rec.find_child("SaveRecoveryNewProfileBtn", true, false)
+			var chk_lbl: Label = hub_rec.find_child("SaveRecoveryChecksumLabel", true, false) as Label
+			hub_modal_ok = (
+				hub_rec._save_recovery_open
+				and imp_btn != null
+				and new_btn != null
+				and chk_lbl != null and chk_lbl.text.contains("ERRORE DI INTEGRITÀ")
+			)
+		hub_rec_inst.free()
+	_check(fail_pending_ok and hub_modal_ok, "Save total failure: pending_save_recovery failed + SlugBunkerHub Save Recovery Modal OK")
+
+	# 4) import_profile_backup round-trip (reject tampered, restore valid) + IdMeTerminalOverlay ImportBackupBtn
+	var chk_bad_bkp: String = chk_bkp_dir + "/tampered_backup.json"
+	var wf_bad_bkp: FileAccess = FileAccess.open(chk_bad_bkp, FileAccess.WRITE)
+	if wf_bad_bkp != null:
+		wf_bad_bkp.store_string(chk_tampered_txt)
+		wf_bad_bkp.flush()
+		wf_bad_bkp.close()
+	var bad_imp_res: Dictionary = GameState.import_profile_backup(chk_bad_bkp)
+	var good_imp_res: Dictionary = GameState.import_profile_backup(chk_bkp_path)
+	var imp_roundtrip_ok: bool = (
+		not bool(bad_imp_res.get("ok", true))
+		and bool(good_imp_res.get("ok", false))
+		and GameState.profile_registered
+		and not GameState.save_recovery_pending
+		and GameState.agent_tag == "CHK-TEST"
+		and GameState.combo_points == 42
+	)
+	var idme_imp_ui_ok: bool = false
+	var idme_chk_ov := IdMeTerminalOverlay.new()
+	add_child(idme_chk_ov)
+	idme_chk_ov.open_dossier("account")
+	var idme_imp_btn: Button = idme_chk_ov.find_child("ImportBackupBtn", true, false) as Button
+	idme_imp_ui_ok = idme_imp_btn != null and idme_imp_btn.text == "IMPORTA BACKUP JSON"
+	idme_chk_ov.free()
+	_check(imp_roundtrip_ok and idme_imp_ui_ok, "Backup import round-trip: rifiuta tamper, ripristina backup valido + IdMeTerminalOverlay ImportBackupBtn OK")
+
+	# 5) HubSceneRouter error transitions & HUB_SCENE_PATH loop guard
+	var router_chk: Node = root.get_node_or_null("HubSceneRouter")
+	var router_err_modal_ok: bool = false
+	if router_chk != null:
+		var failed_signals: Array[String] = []
+		var cb_tf := func(p: String, _r: String) -> void:
+			failed_signals.append(p)
+		router_chk.connect("transition_failed", cb_tf)
+		router_chk.call("_handle_load_failure", "res://scenes/nonexistent_modal_check.tscn", "Test errore scena")
+		var err_hub_btn: Button = router_chk.find_child("RouterErrorHubBtn", true, false) as Button
+		var err_close_btn: Button = router_chk.find_child("RouterErrorCloseBtn", true, false) as Button
+		var non_hub_ok: bool = (
+			bool(router_chk.call("has_load_error"))
+			and err_hub_btn != null and err_hub_btn.visible and not err_hub_btn.disabled
+			and err_close_btn != null and not err_close_btn.visible
+		)
+		router_chk.call("_handle_load_failure", HubSceneRouter.HUB_SCENE_PATH, "Test errore hub")
+		var hub_guard_ok: bool = (
+			bool(router_chk.call("has_load_error"))
+			and err_hub_btn != null and not err_hub_btn.visible and err_hub_btn.disabled
+			and err_close_btn != null and err_close_btn.visible
+		)
+		router_chk.call("dismiss_load_error")
+		router_chk.disconnect("transition_failed", cb_tf)
+		router_err_modal_ok = non_hub_ok and hub_guard_ok and failed_signals.size() == 2
+	_check(router_err_modal_ok, "HubSceneRouter error modal: transition_failed, TORNA ALL'HUB e loop-guard CHIUDI su HUB_SCENE_PATH OK")
+
+	# 6) TitleScreen _open_load_error_modal (danger pill, RIPROVA, TORNA ALL'HUB, no BLOCCATO IN BETA)
+	var ts_err_ok: bool = false
+	var ts_err_ps: PackedScene = load("res://scenes/title/title_screen.tscn") as PackedScene
+	if ts_err_ps != null:
+		var ts_err_inst: Node = ts_err_ps.instantiate()
+		add_child(ts_err_inst)
+		ts_err_inst.call("_open_load_error_modal", "ERRORE CARICAMENTO SCENA", "Impossibile caricare l'arena.")
+		var ts_retry: Button = ts_err_inst.find_child("LoadErrorRetryBtn", true, false) as Button
+		var ts_hub: Button = ts_err_inst.find_child("LoadErrorHubBtn", true, false) as Button
+		var ts_title_lbl: Label = ts_err_inst.get("_modal_title") as Label
+		ts_err_ok = (
+			ts_retry != null and ts_retry.text == "RIPROVA"
+			and ts_hub != null and ts_hub.text == "TORNA ALL'HUB"
+			and ts_title_lbl != null and not ts_title_lbl.text.contains("BLOCCATO IN BETA")
+		)
+		ts_err_inst.free()
+	_check(ts_err_ok, "TitleScreen _open_load_error_modal: RIPROVA + TORNA ALL'HUB senza BLOCCATO IN BETA OK")
+
+	# Cleanup temporary checksum verification artifacts & restore GameState
+	if not chk_uid.is_empty():
+		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, chk_uid])
+	_remove_dir_recursive(chk_bkp_dir)
+	_restore_active_profile_cfg(chk_had_cfg, chk_prev_cfg)
+	GameState.load_data()
+	if chk_prev_uid.is_empty():
+		GameState.slug_uid = ""
+		GameState.profile_registered = chk_prev_reg
+		GameState.agent_tag = chk_prev_tag
+
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(orphan_count == 0, "Alpha 0.1: OBJECT_ORPHAN_NODE_COUNT == %d (atteso 0)" % orphan_count)
