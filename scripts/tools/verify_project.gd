@@ -744,10 +744,23 @@ func _ready() -> void:
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
 	var old_hc := GameState.high_contrast_enabled
+	var old_text_scale: float = GameState.ui_text_scale
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
 	GameState.set_setting("high_contrast_enabled", true)
+	GameState.set_setting("ui_text_scale", 1.5)
 	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled and GameState.high_contrast_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, high_contrast_enabled) OK")
+	var scale_ok: bool = (
+		is_equal_approx(GameState.ui_text_scale, 1.5)
+		and UiThemeFactory.scaled_font_size(10) >= 21
+		and UiThemeFactory.scaled_font_size(14, UiThemeFactory.HUD_MAX_TEXT_SCALE) == 21
+	)
+	GameState.set_setting("ui_text_scale", 3.5)
+	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MAX)
+	GameState.set_setting("ui_text_scale", 0.2)
+	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MIN)
+	GameState.set_setting("ui_text_scale", 1.5)
+	_check(scale_ok, "Accessibilità ui_text_scale (clamping 1.0-2.0 e UiThemeFactory.scaled_font_size >= 14px) OK")
 
 	# Salvataggio atomico separato (settings.cfg + user://profiles/<slug_uid>/save_data.json)
 	var old_uid_v14: String = GameState.slug_uid
@@ -796,6 +809,7 @@ func _ready() -> void:
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
 	GameState.high_contrast_enabled = false
+	GameState.ui_text_scale = 1.0
 	GameState.load_data()
 	var roundtrip_ok: bool = (
 		GameState.agent_tag == "TEST-V14"
@@ -803,6 +817,7 @@ func _ready() -> void:
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
 		and GameState.high_contrast_enabled
+		and is_equal_approx(GameState.ui_text_scale, 1.5)
 	)
 	_check(files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok, "Salvataggio atomico separato (settings.cfg + save_data.json + .bak, save_version, zero .tmp, round-trip)")
 
@@ -811,6 +826,7 @@ func _ready() -> void:
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
 	GameState.high_contrast_enabled = old_hc
+	GameState.ui_text_scale = old_text_scale
 	if not temp_uid_v14.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
 		_restore_active_profile_cfg(had_active_cfg_v14, prev_active_cfg_v14)
@@ -1286,6 +1302,8 @@ func _ready() -> void:
 		GameState.dev_overlay.set_overlay_visible(false)
 		dev_ok = dev_vis and not GameState.dev_overlay.is_overlay_visible()
 	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
+	var dev_close_btn: Control = GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control if GameState.dev_overlay != null else null
+	_check(dev_close_btn != null and dev_close_btn.custom_minimum_size.x >= 28.0 and dev_close_btn.custom_minimum_size.y >= 28.0, "DevOverlay close button target size >= 28x28px (WCAG 2.5.8) OK")
 
 	var perf_defaults_ok := RenderPipeline2026.MAX_SHADOW_LIGHTS_ARENA == 1 and not GameState.ssil_enabled and not GameState.sdfgi_enabled
 	_check(perf_defaults_ok, "Profilo performance Arena: MAX_SHADOW_LIGHTS_ARENA=1, SSIL/SDFGI off di default")

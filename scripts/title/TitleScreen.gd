@@ -262,19 +262,21 @@ func _build_ui() -> void:
 
 	var badge := Label.new()
 	badge.text = "POST-NUCLEAR WINTER // SLUG TERMINAL // ALPHA 0.6"
-	badge.add_theme_font_size_override("font_size", 11)
+	badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(badge, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	left_col.add_child(badge)
 
 	var title := Label.new()
 	title.text = "The Slaughter~out!?"
-	title.add_theme_font_size_override("font_size", 46)
+	UiThemeFactory.apply_font_size(title, 46, 1.35)
 	title.add_theme_color_override("font_color", Color.WHITE)
 	left_col.add_child(title)
 
 	var subtitle := Label.new()
 	subtitle.text = "Retrogame's  •  ALPHA 0.6  •  PURE CONTROL UI"
-	subtitle.add_theme_font_size_override("font_size", 16)
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_subheading(subtitle, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	subtitle.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	left_col.add_child(subtitle)
 
@@ -420,10 +422,11 @@ func _build_ui() -> void:
 
 	var steam_lbl := Label.new()
 	steam_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	steam_lbl.offset_top = -28
-	steam_lbl.offset_right = 520
+	steam_lbl.offset_top = -32
+	steam_lbl.offset_right = 680
+	steam_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	steam_lbl.text = "STEAM: %s  •  MENU: 2D CONTROL  •  ROSTER: 7 SLOT BETA" % ("CONNESSO" if SteamManager.is_online() else "MODALITÀ LOCALE")
-	steam_lbl.add_theme_font_size_override("font_size", 11)
+	UiThemeFactory.apply_caption(steam_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	steam_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	layout.add_child(steam_lbl)
 
@@ -470,9 +473,8 @@ func _build_ui() -> void:
 
 	_modal_title = Label.new()
 	_modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_modal_title.clip_text = true
-	_modal_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_modal_title.add_theme_font_size_override("font_size", 22)
+	_modal_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_title(_modal_title)
 	_modal_title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	m_header.add_child(_modal_title)
 
@@ -521,7 +523,8 @@ func _build_loading_overlay() -> void:
 	var head := Label.new()
 	head.text = "CARICAMENTO ARENA SHADOWSLUG..."
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_size_override("font_size", 18)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_heading(head)
 	head.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(head)
 
@@ -1035,8 +1038,9 @@ func _build_settings_controls_tab() -> void:
 
 	var hint := Label.new()
 	hint.text = "RIMAPPATURA TASTI PC — Clicca un bottone e premi il nuovo tasto o click mouse (ESC annulla)."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-	hint.add_theme_font_size_override("font_size", 12)
+	UiThemeFactory.apply_label(hint)
 	tab_root.add_child(hint)
 
 	for entry in InputManager.REMAPPABLE_ACTIONS:
@@ -1106,10 +1110,29 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(hc_chk)
 
+	var text_scale_row: HBoxContainer = _add_settings_row("Scala Testo Interfaccia (100% - 200%)")
+	var text_scale_sl: HSlider = HSlider.new()
+	text_scale_sl.name = "UiTextScaleSlider"
+	text_scale_sl.min_value = GameState.UI_TEXT_SCALE_MIN
+	text_scale_sl.max_value = GameState.UI_TEXT_SCALE_MAX
+	text_scale_sl.step = GameState.UI_TEXT_SCALE_STEP
+	text_scale_sl.value = GameState.ui_text_scale
+	text_scale_sl.custom_minimum_size = Vector2(280, 28)
+	var text_scale_lbl: Label = Label.new()
+	text_scale_lbl.name = "UiTextScaleValueLabel"
+	text_scale_lbl.text = "%d%%" % int(roundf(GameState.ui_text_scale * 100.0))
+	text_scale_lbl.custom_minimum_size = Vector2(72, 0)
+	text_scale_sl.value_changed.connect(func(v: float) -> void:
+		text_scale_lbl.text = "%d%%" % int(roundf(v * 100.0))
+		GameState.set_setting("ui_text_scale", v)
+	)
+	text_scale_row.add_child(text_scale_sl)
+	text_scale_row.add_child(text_scale_lbl)
+
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	note.text = "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi, dimezzano le scintille e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
+	note.text = "Le opzioni di accessibilità regolano istantaneamente la scala testo (fino al 200%), riducono la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi, dimezzano le scintille e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
 	tab_root.add_child(note)
 
 func _refresh_album_tab_styles() -> void:
@@ -1389,7 +1412,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 		var tr_hdr := Label.new()
 		tr_hdr.text = "04 STANZA DELL'ALLENAMENTO — LAB COMBAT & 15 MOSSE"
-		tr_hdr.add_theme_font_size_override("font_size", 16)
+		tr_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_subheading(tr_hdr)
 		tr_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 		tr_vb.add_child(tr_hdr)
 
@@ -1550,7 +1574,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var grid_hdr := Label.new()
 	grid_hdr.text = "SCELTA PERSONAGGI — GRIGLIA 16 SLOT (7 ATTIVI / 9 BLOCCATI)"
-	grid_hdr.add_theme_font_size_override("font_size", 12)
+	grid_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(grid_hdr)
 	grid_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	tab_root.add_child(grid_hdr)
 
@@ -1777,7 +1802,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var head := Label.new()
 	head.text = "%s  —  %s" % [sel["name"], sel["role"]]
-	head.add_theme_font_size_override("font_size", 20)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(head, 20)
 	head.add_theme_color_override("font_color", sel.get("accent_color", UiThemeFactory.COL_ACCENT))
 	info.add_child(head)
 
@@ -1816,7 +1842,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			var slbl := Label.new()
 			slbl.text = "%s %d/5" % [str(stat_def["label"]), int(stat_def["val"])]
 			slbl.custom_minimum_size = Vector2(72, 0)
-			slbl.add_theme_font_size_override("font_size", 12)
+			UiThemeFactory.apply_label(slbl)
 			slbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 			srow.add_child(slbl)
 			var sbar := UiThemeFactory.SegmentedBar.new(5, stat_def["col"], Vector2(140, 12))
@@ -1860,7 +1886,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		var fd: FighterData = sel_mv.get("fighter_data") as FighterData
 		var mv_lbl := Label.new()
 		mv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		mv_lbl.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(mv_lbl)
 		mv_lbl.add_theme_color_override("font_color", Color("#b8e5ff"))
 		if fd != null:
 			var lines: Array[String] = []
@@ -1915,7 +1941,8 @@ func _build_tournament_bracket_tab() -> void:
 
 	var hdr := Label.new()
 	hdr.text = "02. ANTICO TORNEO SHADOWSLUG — TABELLONI 4 / 8 / 12 / 16"
-	hdr.add_theme_font_size_override("font_size", 16)
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_subheading(hdr)
 	hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	vb.add_child(hdr)
 
@@ -1998,7 +2025,8 @@ func _build_wardrobe_tab() -> void:
 	var active_badge := Label.new()
 	active_badge.name = "WardrobeAlwaysActiveBadge"
 	active_badge.text = "EFFETTI SEMPRE ATTIVI (CAP BILANCIATO)"
-	active_badge.add_theme_font_size_override("font_size", 12)
+	active_badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(active_badge)
 	active_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
 	top.add_child(active_badge)
 
@@ -2116,7 +2144,7 @@ func _open_bunker_files_modal() -> void:
 
 		var bio := Label.new()
 		bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		bio.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(bio)
 		bio.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		var moves_cnt: int = fd.moves.size() if fd != null else 15
 		bio.text = "%s\nMosse registrate: %d · Stato dossier: CLASSIFICATO" % [str(ch_info.get("bio", "")), moves_cnt]

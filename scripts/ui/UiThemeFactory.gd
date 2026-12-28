@@ -28,6 +28,72 @@ const COL_HC_TEXT := Color("#ffffff")
 const COL_HC_BORDER := Color("#ffffff")
 const COL_HC_FOCUS := Color("#ffdf40")
 
+const MIN_FONT_SIZE: int = 14
+const FONT_CAPTION: int = 14
+const FONT_LABEL: int = 14
+const FONT_BODY: int = 15
+const FONT_SUBHEADING: int = 16
+const FONT_HEADING: int = 18
+const FONT_TITLE: int = 22
+const HUD_MAX_TEXT_SCALE: float = 1.5
+const MAX_TEXT_SCALE: float = 2.0
+
+static func get_text_scale(max_scale: float = MAX_TEXT_SCALE) -> float:
+	var raw_scale: float = 1.0
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var gs := (ml as SceneTree).root.get_node_or_null("GameState")
+		if gs != null:
+			var val: Variant = gs.get("ui_text_scale")
+			if val != null:
+				raw_scale = float(val)
+	var upper: float = maxf(1.0, max_scale)
+	return clampf(raw_scale, 1.0, upper)
+
+static func scaled_font_size(base_px: int, max_scale: float = MAX_TEXT_SCALE) -> int:
+	var safe_base: int = maxi(MIN_FONT_SIZE, base_px)
+	return maxi(MIN_FONT_SIZE, int(roundf(float(safe_base) * get_text_scale(max_scale))))
+
+static func apply_font_size(ctrl: Control, base_px: int, max_scale: float = MAX_TEXT_SCALE) -> void:
+	if ctrl == null:
+		return
+	var safe_base: int = maxi(MIN_FONT_SIZE, base_px)
+	var safe_max: float = maxf(1.0, max_scale)
+	ctrl.set_meta("ui_typo_base_px", safe_base)
+	ctrl.set_meta("ui_typo_max_scale", safe_max)
+	ctrl.add_theme_font_size_override("font_size", scaled_font_size(safe_base, safe_max))
+
+static func apply_caption(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
+	apply_font_size(ctrl, FONT_CAPTION, max_scale)
+
+static func apply_label(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
+	apply_font_size(ctrl, FONT_LABEL, max_scale)
+
+static func apply_body(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
+	apply_font_size(ctrl, FONT_BODY, max_scale)
+
+static func apply_subheading(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
+	apply_font_size(ctrl, FONT_SUBHEADING, max_scale)
+
+static func apply_heading(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
+	apply_font_size(ctrl, FONT_HEADING, max_scale)
+
+static func apply_title(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
+	apply_font_size(ctrl, FONT_TITLE, max_scale)
+
+static func refresh_node_typography(root: Node) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Control and n.has_meta("ui_typo_base_px"):
+			var base_px: int = int(n.get_meta("ui_typo_base_px", MIN_FONT_SIZE))
+			var max_sc: float = float(n.get_meta("ui_typo_max_scale", MAX_TEXT_SCALE))
+			(n as Control).add_theme_font_size_override("font_size", scaled_font_size(base_px, max_sc))
+		for ch: Node in n.get_children():
+			stack.append(ch)
+
 static func is_high_contrast() -> bool:
 	var ml := Engine.get_main_loop()
 	if ml is SceneTree:
@@ -59,6 +125,10 @@ static func refresh_node_high_contrast(root: Node) -> void:
 				mat.set_shader_parameter("tint_color", base_tint)
 		elif n is SegmentedBar:
 			(n as SegmentedBar).queue_redraw()
+		if n is Control and n.has_meta("ui_typo_base_px"):
+			var base_px: int = int(n.get_meta("ui_typo_base_px", MIN_FONT_SIZE))
+			var max_sc: float = float(n.get_meta("ui_typo_max_scale", MAX_TEXT_SCALE))
+			(n as Control).add_theme_font_size_override("font_size", scaled_font_size(base_px, max_sc))
 		for ch in n.get_children():
 			stack.append(ch)
 
@@ -164,8 +234,8 @@ static func add_corner_brackets(target: Control, color: Color = COL_ACCENT, arm:
 	target.add_child(ov)
 	return ov
 
-static func style_combo_label(lbl: Label, font_size: int = 32, color: Color = COL_DANGER) -> void:
-	lbl.add_theme_font_size_override("font_size", font_size)
+static func style_combo_label(lbl: Label, font_size: int = 32, color: Color = COL_DANGER, max_scale: float = HUD_MAX_TEXT_SCALE) -> void:
+	apply_font_size(lbl, font_size, max_scale)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07, 0.9))
 	lbl.add_theme_constant_override("outline_size", 6)
@@ -173,8 +243,8 @@ static func style_combo_label(lbl: Label, font_size: int = 32, color: Color = CO
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
 	lbl.add_theme_constant_override("shadow_offset_y", 4)
 
-static func style_outlined_label(lbl: Label, font_size: int, color: Color, outline: int = 4) -> void:
-	lbl.add_theme_font_size_override("font_size", font_size)
+static func style_outlined_label(lbl: Label, font_size: int, color: Color, outline: int = 4, max_scale: float = MAX_TEXT_SCALE) -> void:
+	apply_font_size(lbl, font_size, max_scale)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07, 0.85))
 	lbl.add_theme_constant_override("outline_size", mini(outline, 6))
@@ -249,8 +319,8 @@ static func make_status_pill(text: String, color: Color = COL_ACCENT) -> PanelCo
 	p.add_theme_stylebox_override("panel", sb)
 	var l := Label.new()
 	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.add_theme_font_size_override("font_size", 11)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	apply_caption(l, HUD_MAX_TEXT_SCALE)
 	l.add_theme_color_override("font_color", COL_HC_TEXT if hc else color.lightened(0.24))
 	p.add_child(l)
 	return p
@@ -272,7 +342,8 @@ static func make_dossier_tag(text: String, accent: Color = COL_DOSSIER) -> Panel
 	p.add_theme_stylebox_override("panel", sb)
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 11)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	apply_caption(l)
 	l.add_theme_color_override("font_color", COL_HC_TEXT if hc else COL_TEXT)
 	p.add_child(l)
 	return p
@@ -367,7 +438,7 @@ static func make_focus_style(
 static func create_terminal_theme() -> Theme:
 	var hc := is_high_contrast()
 	var theme := Theme.new()
-	theme.default_font_size = 15
+	theme.default_font_size = scaled_font_size(FONT_BODY)
 
 	var btn_normal: StyleBoxFlat
 	var btn_hover: StyleBoxFlat
@@ -586,7 +657,7 @@ static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 =
 		lbl.text = clean.substr(0, mini(2, clean.length())) if not clean.is_empty() else "??"
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 18)
+		apply_heading(lbl)
 		lbl.add_theme_color_override("font_color", accent.lightened(0.25))
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(lbl)

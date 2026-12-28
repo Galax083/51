@@ -159,9 +159,14 @@ var vibration_enabled: bool = true
 var custom_bindings: Dictionary = {}
 
 # Accessibilità (v1.4)
+const UI_TEXT_SCALE_MIN: float = 1.0
+const UI_TEXT_SCALE_MAX: float = 2.0
+const UI_TEXT_SCALE_STEP: float = 0.05
+
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
 var high_contrast_enabled: bool = false
+var ui_text_scale: float = 1.0
 
 var dev_overlay: DevOverlay = null
 
@@ -594,6 +599,7 @@ func _load_settings_cfg(path: String) -> void:
 	screen_shake_percent = clampf(float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
 	high_contrast_enabled = bool(cfg.get_value("accessibility", "high_contrast_enabled", high_contrast_enabled))
+	ui_text_scale = clampf(float(cfg.get_value("accessibility", "ui_text_scale", ui_text_scale)), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
 
 	var loaded_ver: int = int(cfg.get_value("meta", "save_version", 1))
 	if loaded_ver < SETTINGS_VERSION:
@@ -726,6 +732,7 @@ func save_settings() -> Error:
 	cfg.set_value("accessibility", "screen_shake_percent", screen_shake_percent)
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
 	cfg.set_value("accessibility", "high_contrast_enabled", high_contrast_enabled)
+	cfg.set_value("accessibility", "ui_text_scale", ui_text_scale)
 
 	return _atomic_write_text(_p_settings(), cfg.encode_to_text())
 
@@ -1391,6 +1398,8 @@ func set_setting(key: String, value: Variant) -> void:
 			reduce_flash_enabled = bool(value)
 		"high_contrast_enabled":
 			high_contrast_enabled = bool(value)
+		"ui_text_scale":
+			ui_text_scale = clampf(float(value), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
 		_: return
 	if need_video:
 		apply_video_settings()

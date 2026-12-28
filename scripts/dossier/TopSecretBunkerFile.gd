@@ -165,6 +165,10 @@ func _on_settings_changed() -> void:
 	theme = UiThemeFactory.create_terminal_theme()
 	_refresh_slot_highlights()
 	_refresh_tab_highlights()
+	var row_min_h: float = maxf(38.0, float(UiThemeFactory.scaled_font_size(UiThemeFactory.FONT_LABEL)) * 2.75)
+	for rb: Button in _move_row_buttons:
+		if rb != null and is_instance_valid(rb):
+			rb.custom_minimum_size = Vector2(0, row_min_h)
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 
@@ -387,7 +391,7 @@ func _build_ui() -> void:
 	title_lbl.name = "HeaderTitle"
 	title_lbl.text = "TOP SECRET BUNKER FILE — ARCHIVIO FIGHTER"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.clip_text = true
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.style_outlined_label(title_lbl, 19, UiThemeFactory.COL_CYAN, 4)
 	header_row.add_child(title_lbl)
 
@@ -405,7 +409,8 @@ func _build_ui() -> void:
 	_trials_total_lbl = Label.new()
 	_trials_total_lbl.name = "TrialsTotalLabel"
 	_trials_total_lbl.text = "PROVE COMBO: 0 / 105"
-	_trials_total_lbl.add_theme_font_size_override("font_size", 12)
+	_trials_total_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_trials_total_lbl)
 	_trials_total_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT.lightened(0.25))
 	trials_pill.add_child(_trials_total_lbl)
 
@@ -443,9 +448,9 @@ func _build_ui() -> void:
 
 	var left_hdr := Label.new()
 	left_hdr.text = "FASCICOLI [07 ATTIVI / 09 CLASSIFIED]"
-	left_hdr.add_theme_font_size_override("font_size", 11)
+	left_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(left_hdr)
 	left_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	left_hdr.clip_text = true
 	left_vbox.add_child(left_hdr)
 
 	var slot_scroll := ScrollContainer.new()
@@ -474,10 +479,9 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(128, 56)
 		btn.focus_mode = Control.FOCUS_ALL
-		btn.clip_text = true
-		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_size_override("font_size", 12)
+		UiThemeFactory.apply_label(btn)
 		if is_cls:
 			btn.text = "[LOCK] %s\nCLASSIFIED" % num
 			btn.add_theme_stylebox_override(
@@ -630,11 +634,11 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 	_preview_badge_lbl.anchor_top = 1.0
 	_preview_badge_lbl.anchor_bottom = 1.0
 	_preview_badge_lbl.offset_left = 10.0
-	_preview_badge_lbl.offset_top = -28.0
 	_preview_badge_lbl.offset_bottom = -6.0
-	_preview_badge_lbl.clip_text = true
+	_preview_badge_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_preview_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_preview_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiThemeFactory.style_outlined_label(_preview_badge_lbl, 13, UiThemeFactory.COL_CYAN, 3)
+	UiThemeFactory.style_outlined_label(_preview_badge_lbl, 14, UiThemeFactory.COL_CYAN, 3)
 	vp_overlay_root.add_child(_preview_badge_lbl)
 
 	# Controlli camera inferiore destro
@@ -663,7 +667,7 @@ func _make_cam_button(btn_name: String, label_txt: String, callback: Callable) -
 	btn.text = label_txt
 	btn.custom_minimum_size = Vector2(36, 30)
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_font_size_override("font_size", 14)
+	UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	btn.pressed.connect(callback)
 	return btn
 
@@ -699,9 +703,9 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 		btn.text = TAB_LABELS[i]
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.focus_mode = Control.FOCUS_ALL
-		btn.clip_text = true
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.custom_minimum_size = Vector2(0, 34)
-		btn.add_theme_font_size_override("font_size", 13)
+		UiThemeFactory.apply_label(btn)
 		btn.pressed.connect(_on_tab_pressed.bind(i))
 		tab_bar.add_child(btn)
 		_tab_buttons.append(btn)
@@ -730,8 +734,8 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 	_selected_move_lbl = Label.new()
 	_selected_move_lbl.name = "SelectedMoveLabel"
 	_selected_move_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_selected_move_lbl.clip_text = true
-	_selected_move_lbl.add_theme_font_size_override("font_size", 12)
+	_selected_move_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_label(_selected_move_lbl)
 	_selected_move_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	_moves_footer.add_child(_selected_move_lbl)
 
@@ -852,7 +856,7 @@ func _build_classified_panel(parent: VBoxContainer) -> void:
 		str(slot_info.get("num", "??")),
 		str(slot_info.get("uid", "REDACTED")),
 	]
-	desc.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(desc)
 	desc.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vb.add_child(desc)
 
@@ -892,14 +896,15 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 
 	var bio_hdr := Label.new()
 	bio_hdr.text = "DOSSIER & NOTE INVESTIGATIVE"
-	bio_hdr.add_theme_font_size_override("font_size", 11)
+	bio_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(bio_hdr)
 	bio_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	bio_vb.add_child(bio_hdr)
 
 	var bio_lbl := Label.new()
 	bio_lbl.text = bio_str + (("\nNota tattica: %s" % note_str) if not note_str.is_empty() else "")
 	bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bio_lbl.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(bio_lbl)
 	bio_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	bio_vb.add_child(bio_lbl)
 
@@ -908,7 +913,8 @@ func _build_tab_lore(parent: VBoxContainer) -> void:
 	if styles_raw is Array and not (styles_raw as Array).is_empty():
 		var styles_hdr := Label.new()
 		styles_hdr.text = "STILI DI COMBATTIMENTO"
-		styles_hdr.add_theme_font_size_override("font_size", 11)
+		styles_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_caption(styles_hdr)
 		styles_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		parent.add_child(styles_hdr)
 
@@ -1010,7 +1016,8 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		var row_btn := Button.new()
 		row_btn.name = "MoveRow_%02d" % (i + 1)
 		row_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row_btn.custom_minimum_size = Vector2(0, 38)
+		var row_min_h: float = maxf(38.0, float(UiThemeFactory.scaled_font_size(UiThemeFactory.FONT_LABEL)) * 2.75)
+		row_btn.custom_minimum_size = Vector2(0, row_min_h)
 		row_btn.focus_mode = Control.FOCUS_ALL
 		row_btn.pressed.connect(_on_move_row_selected.bind(i))
 
@@ -1024,8 +1031,8 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 
 		var idx_lbl := Label.new()
 		idx_lbl.text = "#%02d" % (i + 1)
-		idx_lbl.custom_minimum_size = Vector2(30, 0)
-		idx_lbl.add_theme_font_size_override("font_size", 12)
+		idx_lbl.custom_minimum_size = Vector2(36, 0)
+		UiThemeFactory.apply_caption(idx_lbl)
 		idx_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		idx_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(idx_lbl)
@@ -1034,8 +1041,8 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		name_lbl.text = mv_name
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_lbl.size_flags_stretch_ratio = 1.25
-		name_lbl.clip_text = true
-		name_lbl.add_theme_font_size_override("font_size", 12)
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_label(name_lbl)
 		name_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(name_lbl)
@@ -1044,17 +1051,17 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		input_lbl.text = _format_input_tokens(raw_input)
 		input_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		input_lbl.size_flags_stretch_ratio = 1.15
-		input_lbl.clip_text = true
-		input_lbl.add_theme_font_size_override("font_size", 11)
+		input_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiThemeFactory.apply_caption(input_lbl)
 		input_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 		input_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(input_lbl)
 
 		var frame_lbl := Label.new()
 		frame_lbl.text = "S%d/A%d/R%d" % [startup_f, active_f, recovery_f]
-		frame_lbl.custom_minimum_size = Vector2(88, 0)
+		frame_lbl.custom_minimum_size = Vector2(96, 0)
 		frame_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		frame_lbl.add_theme_font_size_override("font_size", 11)
+		UiThemeFactory.apply_caption(frame_lbl)
 		frame_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 		frame_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(frame_lbl)
@@ -1068,18 +1075,18 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 			cost_text = "%dJP" % jp_cost
 		var cost_lbl := Label.new()
 		cost_lbl.text = cost_text
-		cost_lbl.custom_minimum_size = Vector2(56, 0)
+		cost_lbl.custom_minimum_size = Vector2(64, 0)
 		cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		cost_lbl.add_theme_font_size_override("font_size", 11)
+		UiThemeFactory.apply_caption(cost_lbl)
 		cost_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN if cost_text != "-" else UiThemeFactory.COL_MUTED)
 		cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(cost_lbl)
 
 		var badge_lbl := Label.new()
 		badge_lbl.text = "✓" if is_done else "·"
-		badge_lbl.custom_minimum_size = Vector2(20, 0)
+		badge_lbl.custom_minimum_size = Vector2(24, 0)
 		badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge_lbl.add_theme_font_size_override("font_size", 14)
+		UiThemeFactory.apply_label(badge_lbl)
 		badge_lbl.add_theme_color_override(
 			"font_color", UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED
 		)
@@ -1127,14 +1134,15 @@ func _make_kv_tile(title: String, value: String, accent: Color) -> PanelContaine
 
 	var t_lbl := Label.new()
 	t_lbl.text = title
-	t_lbl.add_theme_font_size_override("font_size", 10)
+	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(t_lbl)
 	t_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	vb.add_child(t_lbl)
 
 	var v_lbl := Label.new()
 	v_lbl.text = value
 	v_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v_lbl.add_theme_font_size_override("font_size", 13)
+	UiThemeFactory.apply_label(v_lbl)
 	v_lbl.add_theme_color_override("font_color", accent.lightened(0.22))
 	vb.add_child(v_lbl)
 	return panel
@@ -1146,8 +1154,8 @@ func _make_stat_bar_row(label_text: String, val: int, max_val: int, color: Color
 
 	var lbl := Label.new()
 	lbl.text = label_text
-	lbl.custom_minimum_size = Vector2(78, 0)
-	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.custom_minimum_size = Vector2(88, 0)
+	UiThemeFactory.apply_label(lbl)
 	lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 	row.add_child(lbl)
 
@@ -1158,9 +1166,9 @@ func _make_stat_bar_row(label_text: String, val: int, max_val: int, color: Color
 
 	var num_lbl := Label.new()
 	num_lbl.text = "%d / %d" % [val, max_val]
-	num_lbl.custom_minimum_size = Vector2(44, 0)
+	num_lbl.custom_minimum_size = Vector2(54, 0)
 	num_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	num_lbl.add_theme_font_size_override("font_size", 12)
+	UiThemeFactory.apply_label(num_lbl)
 	num_lbl.add_theme_color_override("font_color", color.lightened(0.2))
 	row.add_child(num_lbl)
 	return row
