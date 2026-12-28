@@ -16,6 +16,7 @@ const AMBIENT_CAPTION_OFF_THRESHOLD: float = 0.005
 const UI_SFX_IDS: Dictionary = {
 	"ui_beep": true,
 	"ui_select": true,
+	"ui_deny": true,
 	"glitch": true,
 	"dossier": true,
 }
@@ -498,6 +499,7 @@ func _push_i16(buf: PackedByteArray, idx: int, v: float) -> void:
 func _build_sfx_cache() -> void:
 	_sfx_cache["ui_beep"] = _gen_tone_sweep(780.0, 1020.0, 0.065, 0.25, "square")
 	_sfx_cache["ui_select"] = _gen_tone_sweep(420.0, 840.0, 0.11, 0.28, "triangle")
+	_sfx_cache["ui_deny"] = _gen_ui_deny(0.15, 0.28)
 	_sfx_cache["jump"] = _gen_tone_sweep(190.0, 480.0, 0.14, 0.28, "sine")
 	_sfx_cache["switch"] = _gen_tone_sweep(520.0, 260.0, 0.09, 0.26, "square")
 	_sfx_cache["slam"] = _gen_noise_boom(0.32, 0.65)
@@ -537,6 +539,27 @@ func _gen_tone_sweep(f0: float, f1: float, dur: float, amp: float, wave: String)
 			"triangle": s = asin(sin(phase)) * (2.0 / PI)
 			_: s = sin(phase)
 		_push_i16(buf, i, s * env * amp)
+	return _make_wav(buf, false)
+
+func _gen_ui_deny(dur: float, amp: float) -> AudioStreamWAV:
+	var count: int = int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var phase: float = 0.0
+	for i: int in range(count):
+		var t: float = float(i) / float(maxi(1, count))
+		var freq: float = lerpf(260.0, 185.0, clampf(t / 0.45, 0.0, 1.0)) if t < 0.45 else lerpf(195.0, 125.0, clampf((t - 0.50) / 0.50, 0.0, 1.0))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var pulse_env: float = 0.0
+		if t < 0.42:
+			var pt: float = t / 0.42
+			pulse_env = (1.0 - pt) * 0.9
+		elif t >= 0.50:
+			var pt2: float = (t - 0.50) / 0.50
+			pulse_env = (1.0 - pt2) * (1.0 - pt2)
+		var sq: float = 1.0 if sin(phase) >= 0.0 else -1.0
+		var tri: float = asin(sin(phase)) * (2.0 / PI)
+		_push_i16(buf, i, (sq * 0.45 + tri * 0.55) * pulse_env * amp)
 	return _make_wav(buf, false)
 
 func _gen_noise_boom(dur: float, amp: float) -> AudioStreamWAV:
