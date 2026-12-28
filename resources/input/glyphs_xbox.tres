@@ -19,7 +19,7 @@ glyphs = {
 "DASH": "[LS]",
 "DEVICE_LABEL": "XBOX",
 "FWD": "[↑ / Stick]",
-"GRAB": "[B / X+Y]",
+"GRAB": "[X+Y]",
 "HEAVY": "[Y]",
 "HELP": "[Menu]",
 "HOLD": "INPUT_KEY_HOLD",
@@ -34,5 +34,10 @@ glyphs = {
 "SUBSTITUTION": "[B]",
 "SUPER": "[RT / B+RB]",
 "SWITCH_NEXT": "[RB]",
+"SWITCH_TAG": "[RB]",
+"TRAINING_PANEL": "[View]",
+"TRAINING_PLAY": "[LS+RS]",
+"TRAINING_REC": "[RS]",
+"TRAINING_RESET": "[LS]",
 "TRANSFORM": "[LT]"
 }

@@ -20,7 +20,7 @@ glyphs = {
 "DASH": "[LS]",
 "DEVICE_LABEL": "GAMEPAD",
 "FWD": "INPUT_KEY_FWD_PAD",
-"GRAB": "[Btn E / W+N]",
+"GRAB": "[Btn W+Btn N]",
 "HEAVY": "[Btn N]",
 "HELP": "[Start]",
 "HOLD": "INPUT_KEY_HOLD",
@@ -35,5 +35,10 @@ glyphs = {
 "SUBSTITUTION": "[Btn E]",
 "SUPER": "[RT / E+RB]",
 "SWITCH_NEXT": "[RB]",
+"SWITCH_TAG": "[RB]",
+"TRAINING_PANEL": "[Select]",
+"TRAINING_PLAY": "[L3+R3]",
+"TRAINING_REC": "[R3]",
+"TRAINING_RESET": "[L3]",
 "TRANSFORM": "[LT]"
 }

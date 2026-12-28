@@ -1,0 +1,18 @@
+# gdlint configuration for Godot 4.8 GDScript (Galax083/51)
+disable:
+  - class-definitions-order
+  - max-file-lines
+  - max-public-methods
+  - max-returns
+  - no-elif-return
+  - no-else-return
+
+excluded_directories:
+  - .git
+  - .godot
+  - _drive_import
+  - builds
+  - tmp
+
+max-line-length: 120
+tab-characters: 1

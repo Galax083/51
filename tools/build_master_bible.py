@@ -1169,7 +1169,7 @@ def render_markdown(snap: dict[str, Any]) -> str:
     for row in _fmt_palette_rows(creative.get("palette_hex") or {}):
         a(row)
     a("")
-    a(f"- **Varchi sigillati (`LOCKED`):** `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol`, `Minigame Offline/Online`.")
+    a("- **Varchi sigillati (`LOCKED`):** `01 ~Nuovo Mondo~`, `02 Story Mode`, `Slug Bunker Protocol`, `Minigame Offline/Online`.")
     a(f"- **Monitor diegetici video:** `DiegeticVideoMonitor.tscn` con loop `.ogv` Theora muti (presenti su disco: `{counts['veo_ogv_monitors']}`; fallback `Dark Glass Industrial`).")
     a("")
     a("### Stanze Fisiche Attive nell'Hub 3D")
