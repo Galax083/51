@@ -878,7 +878,6 @@ func _ready() -> void:
 		for _c in range(12):
 			ef._ai_combo_queue.clear()
 			ef._ai_action = "combo"
-			ef._ai_decision_timer = 1.0
 			ef.sim.state = FighterSimulation.State.IDLE_MOVE
 			ef._process_ai(1.0 / 60.0, Vector3(-1.5, 0.0, 0.0))
 			if ef._ai_combo_queue.size() != 2:
