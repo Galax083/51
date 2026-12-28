@@ -6741,14 +6741,33 @@ func _ready() -> void:
 		"Backup import round-trip: rifiuta tamper, ripristina backup valido + IdMeTerminalOverlay ImportBackupBtn OK"
 	)
 
-	# 5) HubSceneRouter error transitions & HUB_SCENE_PATH loop guard
+	# 5) HubSceneRouter error transitions, PROCESS_MODE_ALWAYS, unpause, sanitization & locale refresh
 	var router_chk: Node = root.get_node_or_null("HubSceneRouter")
 	var router_err_modal_ok: bool = false
+	var router_always_unpause_ok: bool = false
+	var router_sanitize_locale_ok: bool = false
 	if router_chk != null:
+		var router_proc_always: bool = router_chk.process_mode == Node.PROCESS_MODE_ALWAYS
+		get_tree().paused = true
+		var router_unpause_err: Error = router_chk.call(
+			"go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false
+		) as Error
+		var router_unpaused: bool = router_unpause_err == OK and not get_tree().paused
+		router_chk.call("_cancel_transition_ui")
+		get_tree().paused = false
+		router_always_unpause_ok = router_proc_always and router_unpaused
+
 		var failed_signals: Array[String] = []
 		var cb_tf := func(p: String, _r: String) -> void: failed_signals.append(p)
 		router_chk.connect("transition_failed", cb_tf)
-		router_chk.call("_handle_load_failure", "res://scenes/nonexistent_modal_check.tscn", "Test errore scena")
+		router_chk.call(
+			"_handle_load_failure",
+			"res://scenes/nonexistent_modal_check.tscn",
+			"Nuovo tentativo fallito (codice errore 42) su res://scenes/nonexistent_modal_check.tscn"
+		)
+		var err_title_lbl: Label = router_chk.get("_error_title_lbl") as Label
+		var err_msg_lbl: Label = router_chk.get("_error_msg_lbl") as Label
+		var err_retry_btn: Button = router_chk.find_child("RouterErrorRetryBtn", true, false) as Button
 		var err_hub_btn: Button = router_chk.find_child("RouterErrorHubBtn", true, false) as Button
 		var err_close_btn: Button = router_chk.find_child("RouterErrorCloseBtn", true, false) as Button
 		var non_hub_ok: bool = (
@@ -6759,6 +6778,48 @@ func _ready() -> void:
 			and err_close_btn != null
 			and not err_close_btn.visible
 		)
+		var sanitized_ok: bool = (
+			err_title_lbl != null
+			and err_msg_lbl != null
+			and not err_msg_lbl.text.contains("res://")
+			and not err_msg_lbl.text.contains("42")
+			and not err_msg_lbl.text.contains("codice errore")
+			and err_msg_lbl.text.contains("NONEXISTENT MODAL CHECK")
+		)
+		var router_prev_loc: String = TranslationServer.get_locale()
+		TranslationServer.set_locale("en")
+		router_chk.call("_on_locale_changed", "en")
+		var router_en_ok: bool = (
+			err_title_lbl != null
+			and err_title_lbl.text.contains("SCENE LOAD ERROR")
+			and err_msg_lbl != null
+			and err_msg_lbl.text.contains("Unable to complete transition")
+			and not err_msg_lbl.text.contains("res://")
+			and err_retry_btn != null
+			and err_retry_btn.text == "RETRY"
+			and err_hub_btn != null
+			and err_hub_btn.text == "RETURN TO HUB"
+			and err_close_btn != null
+			and err_close_btn.text == "CLOSE"
+		)
+		TranslationServer.set_locale("it")
+		router_chk.call("_on_locale_changed", "it")
+		var router_it_ok: bool = (
+			err_title_lbl != null
+			and err_title_lbl.text.contains("ERRORE CARICAMENTO SCENA")
+			and err_msg_lbl != null
+			and err_msg_lbl.text.contains("Impossibile completare la transizione")
+			and err_retry_btn != null
+			and err_retry_btn.text == "RIPROVA"
+			and err_hub_btn != null
+			and err_hub_btn.text == "TORNA ALL'HUB"
+			and err_close_btn != null
+			and err_close_btn.text == "CHIUDI"
+		)
+		TranslationServer.set_locale(router_prev_loc)
+		router_chk.call("_on_locale_changed", router_prev_loc)
+		router_sanitize_locale_ok = sanitized_ok and router_en_ok and router_it_ok
+
 		router_chk.call("_handle_load_failure", HubSceneRouter.HUB_SCENE_PATH, "Test errore hub")
 		var hub_guard_ok: bool = (
 			bool(router_chk.call("has_load_error"))
@@ -6774,6 +6835,14 @@ func _ready() -> void:
 	_check(
 		router_err_modal_ok,
 		"HubSceneRouter error modal: transition_failed, TORNA ALL'HUB e loop-guard CHIUDI su HUB_SCENE_PATH OK"
+	)
+	_check(
+		router_always_unpause_ok,
+		"HubSceneRouter runtime safety: PROCESS_MODE_ALWAYS e unpause su go_to_scene_async() OK"
+	)
+	_check(
+		router_sanitize_locale_ok,
+		"HubSceneRouter error localization: sanitizzazione res:///codici e refresh _on_locale_changed() (EN/IT) OK"
 	)
 
 	# 6) TitleScreen _open_load_error_modal (danger pill, RIPROVA, TORNA ALL'HUB, no BLOCCATO IN BETA)
