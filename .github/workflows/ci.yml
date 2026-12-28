@@ -144,6 +144,29 @@ jobs:
             exit 1
           fi
 
+      - name: Smoke-check Windows Desktop pack export (.pck)
+        run: |
+          set -euo pipefail
+          GODOT="${RUNNER_TEMP}/godot/godot"
+          OUT_DIR="${RUNNER_TEMP}/export-check"
+          PCK_PATH="${OUT_DIR}/TheSlaughterOut.pck"
+          LOG_FILE="${RUNNER_TEMP}/godot-export-pack.log"
+          mkdir -p "$OUT_DIR"
+          set +e
+          "$GODOT" --headless --path . --export-pack "Windows Desktop" "$PCK_PATH" >"$LOG_FILE" 2>&1
+          EXPORT_RC=$?
+          set -e
+          cat "$LOG_FILE"
+          if [ "$EXPORT_RC" -ne 0 ] || grep -aqE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+            echo "::error::Godot --export-pack \"Windows Desktop\" failed (exit code: ${EXPORT_RC})." >&2
+            exit 1
+          fi
+          if ! test -s "$PCK_PATH"; then
+            echo "::error::Expected non-empty export pack at ${PCK_PATH}." >&2
+            exit 1
+          fi
+          ls -lh "$PCK_PATH"
+
   python-tools:
     name: Python Tools Syntax Check
     runs-on: ubuntu-latest
