@@ -881,6 +881,40 @@ func _ready() -> void:
 			and mv16._rounds_to_win == 3
 		)
 		_check(hud_ok, "Dark Glass HUD responsive (MarginContainer, P1/P2 card, ComboDamagePanel) e Best of 5 OK")
+		var t_hud: CanvasLayer = mv16.find_child("TournamentHud", true, false) as CanvasLayer
+		var hud_bbc: BackBufferCopy = null
+		var bbc_idx: int = -1
+		var vig_idx: int = -1
+		var root_idx: int = -1
+		if t_hud != null:
+			for ci in range(t_hud.get_child_count()):
+				var ch: Node = t_hud.get_child(ci)
+				if ch is BackBufferCopy and hud_bbc == null:
+					hud_bbc = ch as BackBufferCopy
+					bbc_idx = ci
+				elif ch is ColorRect and (ch as ColorRect).material is ShaderMaterial:
+					var sm: ShaderMaterial = (ch as ColorRect).material as ShaderMaterial
+					if sm.shader != null and sm.shader.resource_path == "res://shaders/vignette_grade.gdshader":
+						vig_idx = ci
+				elif ch is Control and ch.find_child("HudSafeMargin", true, false) != null:
+					root_idx = ci
+		var vig_shader: Shader = load("res://shaders/vignette_grade.gdshader") as Shader
+		var vig_code: String = vig_shader.code if vig_shader != null else ""
+		var vig_no_screen_copy: bool = (
+			vig_shader != null
+			and not vig_code.contains("hint_screen_texture")
+			and vig_code.contains("vignette_strength")
+			and vig_code.contains("scanline_strength")
+		)
+		var bbc_ok: bool = (
+			t_hud != null
+			and hud_bbc != null
+			and hud_bbc.copy_mode == BackBufferCopy.COPY_MODE_VIEWPORT
+			and vig_idx >= 0
+			and bbc_idx > vig_idx
+			and root_idx > bbc_idx
+		)
+		_check(bbc_ok and vig_no_screen_copy, "TournamentHud usa 1 BackBufferCopy condiviso (COPY_MODE_VIEWPORT) dopo vignette e vignette_grade.gdshader senza hint_screen_texture")
 		mv16._process(1.0)
 		mv16._process(0.8)
 		var pf16: FighterActor = mv16._player_fighter
