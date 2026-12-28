@@ -201,10 +201,12 @@ func _p_save_data() -> String:
 	return (QA_SANDBOX_PREFIX + "save_data.json") if _qa_sandbox else SAVE_DATA_PATH
 
 func _ready() -> void:
-	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--live-qa"):
-			_qa_sandbox = true
-			break
+	var dev_tools_enabled: bool = BuildCapabilities.are_dev_tools_enabled()
+	if dev_tools_enabled:
+		for arg: String in OS.get_cmdline_user_args():
+			if arg.begins_with("--live-qa"):
+				_qa_sandbox = true
+				break
 	_dirty_flush_timer = Timer.new()
 	_dirty_flush_timer.name = "DirtyFlushTimer"
 	_dirty_flush_timer.one_shot = true
@@ -215,7 +217,8 @@ func _ready() -> void:
 	_connect_event_bus()
 	PerfLogger.init_session()
 	call_deferred("apply_video_settings")
-	call_deferred("_attach_dev_overlay")
+	if dev_tools_enabled:
+		call_deferred("_attach_dev_overlay")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:

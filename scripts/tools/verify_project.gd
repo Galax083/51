@@ -3022,11 +3022,10 @@ func _ready() -> void:
 
 	# ── Runtime Recovery Overlay & Build Capability Gate ──
 	var gate_ok: bool = (
-		not BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(true, false, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(false, true, PackedStringArray(), PackedStringArray())
-		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(), PackedStringArray(["--live-qa"]))
-		and BuildCapabilities.evaluate_dev_tools_enabled(false, false, PackedStringArray(["--dev-tools"]), PackedStringArray())
+		not BuildCapabilities.evaluate_dev_tools_enabled(false, false)
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, false)
+		and BuildCapabilities.evaluate_dev_tools_enabled(false, true)
+		and BuildCapabilities.evaluate_dev_tools_enabled(true, true)
 	)
 	BuildCapabilities.set_test_override(0)
 	var rel_dev := DevOverlay.new()
@@ -3050,8 +3049,34 @@ func _ready() -> void:
 	)
 	remove_child(rel_ds)
 	rel_ds.free()
+
+	var qa_script: Script = load("res://scripts/tools/LiveQaRunner.gd") as Script
+	var rel_qa: Node = qa_script.new() as Node
+	add_child(rel_qa)
+	var rel_qa_inactive: bool = (
+		not bool(rel_qa.get("_active"))
+		and not rel_qa.is_processing()
+		and not rel_qa.is_physics_processing()
+	)
+	remove_child(rel_qa)
+	rel_qa.free()
 	BuildCapabilities.clear_test_override()
-	_check(gate_ok and rel_dev_inactive and rel_ds_inactive, "BuildCapabilities gate: release disabilita DebugSuite/DevOverlay, debug/--live-qa/--dev-tools abilitati OK")
+
+	var qa_user_root: String = ProjectSettings.globalize_path("user://").replace("\\", "/").rstrip("/")
+	var qa_res_tmp_root: String = ProjectSettings.globalize_path("res://tmp").replace("\\", "/").rstrip("/")
+	var qa_out_export_default: String = LiveQaRunner.resolve_safe_out_dir("", "1280x720", false).replace("\\", "/")
+	var qa_out_editor_tmp: String = LiveQaRunner.resolve_safe_out_dir("tmp/live_qa", "1280x720", true).replace("\\", "/")
+	var qa_paths_ok: bool = (
+		qa_out_export_default.begins_with(qa_user_root + "/")
+		and qa_out_editor_tmp.begins_with(qa_res_tmp_root + "/")
+		and LiveQaRunner.resolve_safe_out_dir("/tmp/evil", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("C:/Windows/Temp", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("res://tmp/live_qa", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("user://live_qa/../escape", "1280x720", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("user://live_qa", "../escape", false).is_empty()
+		and LiveQaRunner.resolve_safe_out_dir("res://scripts/evil", "1280x720", true).is_empty()
+	)
+	_check(gate_ok and rel_dev_inactive and rel_ds_inactive and rel_qa_inactive and qa_paths_ok, "BuildCapabilities gate: release disabilita DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug abilitati e path QA confinati OK")
 
 	# Recovery Check 1: Corruzione save_data.json + .bak -> quarantena & recovery event (no silent onboarding)
 	var rec_overlay: Node = root.get_node_or_null("RuntimeRecoveryOverlay")
