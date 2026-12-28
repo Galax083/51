@@ -1229,23 +1229,6 @@ func validate_agent_tag(raw_tag: String) -> Dictionary:
 func get_build_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "Alpha 0.6.9")).strip_edges()
 
-func is_valid_slug_uid(uid: String) -> bool:
-	var clean: String = uid.strip_edges().to_upper()
-	if clean.length() != 13 or not clean.begins_with("SLG-"):
-		return false
-	if clean.contains("/") or clean.contains("\\") or clean.contains(".."):
-		return false
-	var parts: PackedStringArray = clean.split("-")
-	if parts.size() != 3 or parts[0] != "SLG" or parts[1].length() != 4 or parts[2].length() != 4:
-		return false
-	for seg: String in [parts[1], parts[2]]:
-		for i: int in range(seg.length()):
-			var ch: String = seg[i]
-			var is_hex: bool = (ch >= "0" and ch <= "9") or (ch >= "A" and ch <= "F")
-			if not is_hex:
-				return false
-	return true
-
 func generate_slug_uid(tag: String, extra_seed: String = "") -> String:
 	var raw_seed: String = "%s|%s|%d|%d" % [
 		tag.strip_edges().to_upper(),
