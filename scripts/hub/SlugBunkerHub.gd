@@ -1839,7 +1839,7 @@ func show_toast(msg: String, duration: float = 2.4) -> void:
 		return
 	_toast_lbl.text = msg
 	_toast_panel.visible = true
-	_toast_timer = duration
+	_toast_timer = GameState.get_toast_duration(duration)
 	set_process(true)
 
 func _process(delta: float) -> void:

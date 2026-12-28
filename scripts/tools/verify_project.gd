@@ -995,7 +995,7 @@ func _ready() -> void:
 	var hud_idle_boot := not hud_v16.is_processing()
 	hud_v16.show_toast("TEST V16", 0.2)
 	var hud_active_toast := hud_v16.is_processing()
-	hud_v16._process(0.3)
+	hud_v16._process(GameState.get_toast_duration(0.2) + 0.1)
 	var hud_idle_after := not hud_v16.is_processing()
 	hud_v16.free()
 	_check(hud_idle_boot and hud_active_toast and hud_idle_after, "GameHud idle _process fix OK (boot=%s active=%s after=%s)" % [str(hud_idle_boot), str(hud_active_toast), str(hud_idle_after)])
@@ -5340,6 +5340,7 @@ func _ready() -> void:
 	])
 
 	_verify_unified_orm_pbr_rigs()
+	_verify_notification_duration_settings()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -5347,6 +5348,130 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+func _verify_notification_duration_settings() -> void:
+	var old_ext: bool = GameState.extended_notification_duration_enabled
+	var default_ok: bool = (old_ext == false)
+
+	GameState.set_setting("extended_notification_duration_enabled", false)
+	var floor_default_ok: bool = (
+		is_equal_approx(GameState.get_toast_duration(0.95), 3.5)
+		and is_equal_approx(GameState.get_toast_duration(2.6), 3.5)
+		and is_equal_approx(GameState.get_toast_duration(4.2), 4.2)
+		and is_equal_approx(GameState.get_banner_duration(0.45), 2.0)
+		and is_equal_approx(GameState.get_banner_duration(1.2), 2.0)
+		and is_equal_approx(GameState.get_banner_duration(2.5), 2.5)
+		and is_equal_approx(GameState.get_notification_duration(0.5, "toast"), 3.5)
+		and is_equal_approx(GameState.get_notification_duration(0.5, "banner"), 2.0)
+	)
+
+	GameState.set_setting("extended_notification_duration_enabled", true)
+	var floor_2x_ok: bool = (
+		is_equal_approx(GameState.get_toast_duration(0.95), 7.0)
+		and is_equal_approx(GameState.get_toast_duration(2.6), 7.0)
+		and is_equal_approx(GameState.get_toast_duration(4.2), 8.4)
+		and is_equal_approx(GameState.get_banner_duration(0.45), 4.0)
+		and is_equal_approx(GameState.get_banner_duration(1.2), 4.0)
+		and is_equal_approx(GameState.get_banner_duration(2.5), 5.0)
+	)
+
+	var cfg := ConfigFile.new()
+	var cfg_ok: bool = (
+		cfg.load(GameState._p_settings()) == OK
+		and bool(cfg.get_value("accessibility", "extended_notification_duration_enabled", false)) == true
+	)
+	GameState.extended_notification_duration_enabled = false
+	GameState._load_settings_cfg(GameState._p_settings())
+	var reload_ok: bool = GameState.extended_notification_duration_enabled == true
+	_check(
+		default_ok and floor_default_ok and floor_2x_ok and cfg_ok and reload_ok,
+		"Accessibilità extended_notification_duration_enabled: default, floor 3.5s/2.0s, 2x e persistenza OK"
+	)
+
+	var title_toggle_ok: bool = false
+	var title_ps: PackedScene = load("res://scenes/title/title_screen.tscn")
+	if title_ps != null:
+		var t_inst := title_ps.instantiate()
+		add_child(t_inst)
+		t_inst._open_settings_modal("accessibility")
+		var t_chk: CheckButton = t_inst.find_child("ExtendedNotificationDurationChk", true, false) as CheckButton
+		if t_chk != null and t_chk.button_pressed == true:
+			t_chk.button_pressed = false
+			title_toggle_ok = (GameState.extended_notification_duration_enabled == false)
+		t_inst._close_modal()
+		t_inst.free()
+
+	var hud_ok: bool = false
+	var hud_inst := GameHud.new()
+	add_child(hud_inst)
+	hud_inst.show_pause()
+	var hud_chk: CheckButton = hud_inst.find_child("ExtendedNotificationDurationChk", true, false) as CheckButton
+	if hud_chk != null and hud_chk.button_pressed == false:
+		hud_chk.button_pressed = true
+		var toggled_on: bool = GameState.extended_notification_duration_enabled == true
+		hud_inst.close_overlay()
+		hud_inst.show_toast("TEST 2X", 0.95)
+		var toast_2x: bool = is_equal_approx(float(hud_inst._toast_timer), 7.0)
+		GameState.set_setting("extended_notification_duration_enabled", false)
+		hud_inst.show_toast("TEST 1X", 0.95)
+		var toast_1x: bool = is_equal_approx(float(hud_inst._toast_timer), 3.5)
+		hud_ok = toggled_on and toast_2x and toast_1x
+	else:
+		hud_inst.close_overlay()
+	hud_inst.free()
+	_check(title_toggle_ok and hud_ok, "Toggle 2x durata notifiche in TitleScreen + GameHud pause menu e show_toast() OK")
+
+	var hub_toast_ok: bool = false
+	var hub_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn")
+	if hub_ps != null:
+		var hub_inst := hub_ps.instantiate()
+		add_child(hub_inst)
+		GameState.set_setting("extended_notification_duration_enabled", false)
+		hub_inst.show_toast("HUB 1X", 2.4)
+		var hub_1x: bool = is_equal_approx(float(hub_inst._toast_timer), 3.5)
+		GameState.set_setting("extended_notification_duration_enabled", true)
+		hub_inst.show_toast("HUB 2X", 2.4)
+		var hub_2x: bool = is_equal_approx(float(hub_inst._toast_timer), 7.0)
+		hub_toast_ok = hub_1x and hub_2x
+		hub_inst.free()
+
+	var arena_banner_ok: bool = false
+	var arena_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	if arena_ps != null:
+		var arena_inst := arena_ps.instantiate()
+		add_child(arena_inst)
+		arena_inst._phase = "fight"
+		GameState.set_setting("extended_notification_duration_enabled", false)
+		arena_inst._flash_banner("SOSTITUZIONE!", 0.45)
+		var ban_1x: bool = (
+			arena_inst._banner_lbl.text == "SOSTITUZIONE!"
+			and is_equal_approx(float(arena_inst._flash_timer), 2.0)
+		)
+		GameState.set_setting("extended_notification_duration_enabled", true)
+		arena_inst._flash_banner("CLASH!", 0.50)
+		var ban_2x: bool = (
+			arena_inst._banner_lbl.text == "CLASH!"
+			and is_equal_approx(float(arena_inst._flash_timer), 4.0)
+		)
+		GameState.set_setting("extended_notification_duration_enabled", false)
+		arena_inst._spawn_popup(Vector3.ZERO, "POP 1X", Color.WHITE)
+		var pop_1x: bool = (
+			not arena_inst._popups.is_empty()
+			and is_equal_approx(float(arena_inst._popups[-1]["life"]), 2.0)
+			and is_equal_approx(float(arena_inst._popups[-1]["max_life"]), 2.0)
+		)
+		GameState.set_setting("extended_notification_duration_enabled", true)
+		arena_inst._spawn_popup(Vector3.ZERO, "POP 2X", Color.WHITE)
+		var pop_2x: bool = (
+			arena_inst._popups.size() >= 2
+			and is_equal_approx(float(arena_inst._popups[-1]["life"]), 4.0)
+			and is_equal_approx(float(arena_inst._popups[-1]["max_life"]), 4.0)
+		)
+		arena_banner_ok = ban_1x and ban_2x and pop_1x and pop_2x
+		arena_inst.free()
+	_check(hub_toast_ok and arena_banner_ok, "Durate minime + 2x applicate in SlugBunkerHub.show_toast e TournamentMatch banner/popup OK")
+
+	GameState.set_setting("extended_notification_duration_enabled", old_ext)
 
 func _verify_unified_orm_pbr_rigs() -> void:
 	var pbr_shader: Shader = load("res://shaders/stylized_pbr.gdshader") as Shader
