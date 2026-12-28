@@ -79,17 +79,23 @@ func _ready() -> void:
 			wep_ok = false
 	_check(wep_ok, "Tutte le %d armi GLB presenti" % weapon_files.size())
 
-	# HD UI art & icon.png
+	# HD UI art & icon.png (ritirate le 3 card composite legacy card_*.jpg)
 	var ui_ok := ResourceLoader.exists("res://icon.png")
 	for uf in [
 		"title_keyart.jpg", "roster_backdrop.jpg", "vs_owl_cave.jpg",
-		"portrait_nastysean.jpg", "portrait_sansqlv.jpg", "card_aledez.jpg",
-		"card_manuelito.jpg", "card_sonny_sawjer.jpg", "jukebox_audio_terminal.png",
+		"portrait_nastysean.jpg", "portrait_sonny_sawjer.jpg",
+		"portrait_sansqlv.jpg", "portrait_sansqlv_awakened.jpg",
+		"portrait_aledez.jpg", "portrait_dazz.jpg", "portrait_manuelito.jpg",
+		"jukebox_audio_terminal.png",
 	]:
 		if not ResourceLoader.exists("res://assets/ui/" + uf):
 			printerr("  [UI] Mancante: ", uf)
 			ui_ok = false
-	_check(ui_ok, "Asset UI HD v5.1.4 e icon.png presenti")
+	for retired_card in ["card_aledez.jpg", "card_manuelito.jpg", "card_sonny_sawjer.jpg"]:
+		if ResourceLoader.exists("res://assets/ui/" + retired_card):
+			printerr("  [UI] Legacy composite card non ritirata: ", retired_card)
+			ui_ok = false
+	_check(ui_ok, "Asset UI HD comic puliti, 7 portrait Beta e icon.png presenti (zero card_*.jpg legacy)")
 
 	# Tutti i 9 rig personaggi GLB
 	var all_chars := ["nastysean", "sansqlv", "aledez", "manuelito", "sonny_sawjer", "mokujin", "vecchio_mihay", "scarecrow_fighter", "bat_samurai"]
@@ -265,6 +271,12 @@ func _ready() -> void:
 		_check(t_inst.find_child("StartTournamentButton", true, false) != null, "Modale Torneo ha StartTournamentButton")
 		_check(t_inst.find_child("FighterCardPortrait", true, false) != null, "Modale Torneo ha FighterCardPortrait")
 		_check(t_inst._preview_rig != null and absf(t_inst._preview_rig.rotation.y - PI) < 0.05, "Turntable orientato verso la camera (PI)")
+		t_inst._selected_roster_id = "dazz"
+		t_inst._selected_form_id = ""
+		t_inst._open_tournament_modal("roster")
+		var dazz_card := t_inst.find_child("FighterCardPortrait", true, false) as TextureRect
+		_check(dazz_card != null and dazz_card.texture != null, "Roster inspector mostra FighterCardPortrait dedicato per DazZ")
+		t_inst._selected_roster_id = "nastysean"
 		t_inst._close_modal()
 		var tabs_ok := true
 		for tab_id in ["video", "audio", "controls", "accessibility"]:
@@ -430,9 +442,12 @@ func _ready() -> void:
 		ef.receive_damage(1500.0, Vector3.ZERO, 2.0, 0.0, false)
 		_check(ef._state == "ko" and ef.hp <= 0.0 and flags["wdrop"], "KO su avversario (1000 HP) emette weapon_dropped")
 
-		# Verifica risorse FighterData (.tres) & StatModifier
+		# Verifica risorse FighterData (.tres) & StatModifier + copertura/unicità portrait 2D
 		var res_ok := true
-		for beta_id in ["nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"]:
+		var portrait_ok := true
+		var seen_portrait_paths: Dictionary = {}
+		var seen_card_paths: Dictionary = {}
+		for beta_id in GameDatabase.BETA_ROSTER_IDS:
 			var bfd := CombatDatabase.get_fighter_data(beta_id)
 			if bfd == null or not is_equal_approx(bfd.max_hp, 1000.0) or bfd.final_bar_enabled or bfd.moves.size() != 15:
 				printerr("  [V15] FighterData invalido: ", beta_id)
@@ -442,7 +457,67 @@ func _ready() -> void:
 				if mv == null or mv.startup_frames <= 0 or mv.active_frames <= 0 or mv.recovery_frames <= 0:
 					printerr("  [V15] Frame data invalido su %s/%s" % [beta_id, mv.move_id if mv else "null"])
 					res_ok = false
+			if bfd.portrait_texture == null or bfd.card_texture == null:
+				printerr("  [PORTRAIT] Texture mancante su FighterData: ", beta_id)
+				portrait_ok = false
+			else:
+				var pp := bfd.portrait_texture.resource_path
+				var cp := bfd.card_texture.resource_path
+				if pp.is_empty() or not ResourceLoader.exists(pp) or seen_portrait_paths.has(pp):
+					printerr("  [PORTRAIT] portrait_texture mancante o duplicata su %s: %s" % [beta_id, pp])
+					portrait_ok = false
+				else:
+					seen_portrait_paths[pp] = beta_id
+				if cp.is_empty() or not ResourceLoader.exists(cp) or seen_card_paths.has(cp):
+					printerr("  [PORTRAIT] card_texture mancante o duplicata su %s: %s" % [beta_id, cp])
+					portrait_ok = false
+				else:
+					seen_card_paths[cp] = beta_id
 		_check(res_ok, "Tutte e 7 le risorse .tres hanno 1000 HP, FP=false, 15 mosse e frame data valido")
+		_check(portrait_ok and seen_portrait_paths.size() == GameDatabase.BETA_ROSTER_IDS.size() and seen_card_paths.size() == GameDatabase.BETA_ROSTER_IDS.size(), "Tutti i 7 fighter Beta hanno portrait_texture e card_texture validi e unici (inclusi sansqlv != sansqlv_awakened e dazz)")
+
+		# Copertura 100% badge UI (zero fallback 2 lettere per Beta fighters, guest e forme), TOURNAMENT_GUESTS e ARENAS
+		var dazz_badge := UiThemeFactory.make_portrait_badge("dazz", UiThemeFactory.COL_ACCENT, Vector2(64, 64))
+		var dazz_has_tex := dazz_badge.get_child_count() > 0 and dazz_badge.get_child(0) is TextureRect and (dazz_badge.get_child(0) as TextureRect).texture != null
+		dazz_badge.free()
+		_check(dazz_has_tex, "UiThemeFactory.make_portrait_badge('dazz') usa TextureRect (zero fallback 2 lettere)")
+
+		var guests_art_ok := GameDatabase.TOURNAMENT_GUESTS.size() == 5
+		var seen_guest_paths: Dictionary = {}
+		for g_entry in GameDatabase.TOURNAMENT_GUESTS:
+			var gid := str(g_entry.get("id", ""))
+			var gpath := str(g_entry.get("portrait_path", ""))
+			var gtex := GameDatabase.get_portrait_texture(gid)
+			if gpath.is_empty() or not ResourceLoader.exists(gpath) or gtex == null or seen_guest_paths.has(gpath):
+				printerr("  [GUEST_ART] Portrait mancante o duplicato su guest %s: %s" % [gid, gpath])
+				guests_art_ok = false
+			else:
+				seen_guest_paths[gpath] = gid
+		_check(guests_art_ok, "Tutti i 5 TOURNAMENT_GUESTS hanno portrait 2D unico ed esistente")
+
+		var arenas_art_ok := GameDatabase.ARENAS.size() == 10
+		var seen_arena_paths: Dictionary = {}
+		for a_entry in GameDatabase.ARENAS:
+			var aid := str(a_entry.get("id", ""))
+			var apath := str(a_entry.get("thumbnail_path", ""))
+			var atex := GameDatabase.get_arena_thumbnail_texture(aid)
+			if apath.is_empty() or not ResourceLoader.exists(apath) or atex == null or seen_arena_paths.has(apath):
+				printerr("  [ARENA_ART] Thumbnail mancante o duplicata su arena %s: %s" % [aid, apath])
+				arenas_art_ok = false
+			else:
+				seen_arena_paths[apath] = aid
+		_check(arenas_art_ok, "Tutte le 10 ARENAS hanno thumbnail stage preview 2D unica ed esistente")
+
+		var forms_art_ok := true
+		for cid_key in GameDatabase.CHARACTERS.keys():
+			var ch_dict: Dictionary = GameDatabase.CHARACTERS[cid_key]
+			for af in ch_dict.get("alternate_forms", []):
+				var af_id := str(af.get("id", ""))
+				var af_tex := GameDatabase.get_portrait_texture(str(cid_key), af_id)
+				if af_tex == null:
+					printerr("  [FORM_ART] Portrait mancante su forma alternativa %s/%s" % [str(cid_key), af_id])
+					forms_art_ok = false
+		_check(forms_art_ok, "Tutte le alternate_forms risolvono un portrait 2D valido")
 
 		var nasty_fd := CombatDatabase.get_fighter_data("nastysean")
 		var nasty_mod := nasty_fd.get_effective_modifier() if nasty_fd else StatModifier.new()

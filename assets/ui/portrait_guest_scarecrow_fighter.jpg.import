@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://doavvm6i1a4a8"
-path="res://.godot/imported/card_aledez.jpg-11d41a15e9bf103ea52c4f9397ead375.ctex"
+uid="uid://d1aqupdo7bbjc"
+path="res://.godot/imported/portrait_guest_scarecrow_fighter.jpg-ae6c46a98652821a979f15e7355d0631.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/card_aledez.jpg"
-dest_files=["res://.godot/imported/card_aledez.jpg-11d41a15e9bf103ea52c4f9397ead375.ctex"]
+source_file="res://assets/ui/portrait_guest_scarecrow_fighter.jpg"
+dest_files=["res://.godot/imported/portrait_guest_scarecrow_fighter.jpg-ae6c46a98652821a979f15e7355d0631.ctex"]
 
 [params]
 

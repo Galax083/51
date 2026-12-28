@@ -9,15 +9,6 @@ signal overlay_closed
 
 const TOURNAMENT_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
 
-const FIGHTER_CARDS := {
-	"nastysean": "res://assets/ui/portrait_nastysean.jpg",
-	"sansqlv": "res://assets/ui/portrait_sansqlv.jpg",
-	"sansqlv_awakened": "res://assets/ui/portrait_sansqlv.jpg",
-	"aledez": "res://assets/ui/card_aledez.jpg",
-	"manuelito": "res://assets/ui/card_manuelito.jpg",
-	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
-}
-
 const PRESET_OPTIONS: Array[Dictionary] = [
 	{"id": "low", "label": "Basso"},
 	{"id": "medium", "label": "Medio"},
@@ -90,16 +81,18 @@ var _loading_progress: Array = []
 # Stato rimappatura controlli
 var _awaiting_remap_action: String = ""
 
-func _get_card_texture(card_key: String) -> Texture2D:
-	if _card_tex_cache.has(card_key):
-		return _card_tex_cache[card_key]
-	if not FIGHTER_CARDS.has(card_key):
-		return null
-	var path := str(FIGHTER_CARDS[card_key])
-	if not ResourceLoader.exists(path):
-		return null
-	var tex := load(path) as Texture2D
-	_card_tex_cache[card_key] = tex
+func _get_card_texture(card_key: String, form_id: String = "") -> Texture2D:
+	var cache_key := "%s|%s" % [card_key, form_id]
+	if _card_tex_cache.has(cache_key):
+		return _card_tex_cache[cache_key]
+	var tex: Texture2D = null
+	var fd: FighterData = CombatDatabase.get_fighter_data(card_key)
+	if fd != null:
+		tex = fd.get_card_for_form(form_id)
+	if tex == null:
+		tex = GameDatabase.get_card_texture(card_key, form_id)
+	if tex != null:
+		_card_tex_cache[cache_key] = tex
 	return tex
 
 func _get_build_version() -> String:
@@ -1972,8 +1965,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, 0.0)
 	_sync_process_state()
 
-	var card_key := _selected_form_id if not _selected_form_id.is_empty() and FIGHTER_CARDS.has(_selected_form_id) else _selected_roster_id
-	if FIGHTER_CARDS.has(card_key) and ResourceLoader.exists(str(FIGHTER_CARDS[card_key])):
+	var card_tex: Texture2D = _get_card_texture(_selected_roster_id, _selected_form_id)
+	if card_tex != null:
 		var cframe := PanelContainer.new()
 		cframe.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		cframe.custom_minimum_size = Vector2(180, 250)
@@ -1981,7 +1974,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		UiThemeFactory.add_corner_brackets(cframe, sel.get("accent_color", UiThemeFactory.COL_ACCENT), 10.0, 2.0)
 		var crect := TextureRect.new()
 		crect.name = "FighterCardPortrait"
-		crect.texture = _get_card_texture(card_key)
+		crect.texture = card_tex
 		crect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		crect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		crect.custom_minimum_size = Vector2(164, 236)
