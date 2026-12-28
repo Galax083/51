@@ -13,6 +13,8 @@ signal trophy_unlocked(trophy_id: String)
 signal combo_unlocked(combo_id: String)
 signal combo_points_changed(points: int)
 signal save_recovery_resolved(choice: String)
+signal message_log_updated(entry: Dictionary)
+signal status_message_announced(announcement: String, entry: Dictionary)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DATA_PATH := "user://save_data.json"
@@ -163,11 +165,19 @@ var custom_bindings: Dictionary = {}
 const UI_TEXT_SCALE_MIN: float = 1.0
 const UI_TEXT_SCALE_MAX: float = 2.0
 const UI_TEXT_SCALE_STEP: float = 0.05
+const NOTIFICATION_DURATION_OPTIONS: Array[float] = [1.0, 2.0, 3.0, 0.0]
+const MESSAGE_LOG_MAX_ENTRIES: int = 100
 
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
 var high_contrast_enabled: bool = false
 var ui_text_scale: float = 1.0
+var notification_duration_scale: float = 1.0 # 1.0 | 2.0 | 3.0 | 0.0 (Manual/Sticky)
+var manual_round_advance_enabled: bool = false
+var disable_match_timer_enabled: bool = false
+
+var _message_log: Array[Dictionary] = []
+var _message_log_seq: int = 0
 
 var dev_overlay: DevOverlay = null
 var save_recovery_pending: bool = false
@@ -776,6 +786,9 @@ func _load_settings_cfg(path: String) -> void:
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
 	high_contrast_enabled = bool(cfg.get_value("accessibility", "high_contrast_enabled", high_contrast_enabled))
 	ui_text_scale = clampf(float(cfg.get_value("accessibility", "ui_text_scale", ui_text_scale)), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
+	notification_duration_scale = _sanitize_notification_duration_scale(float(cfg.get_value("accessibility", "notification_duration_scale", notification_duration_scale)))
+	manual_round_advance_enabled = bool(cfg.get_value("accessibility", "manual_round_advance_enabled", manual_round_advance_enabled))
+	disable_match_timer_enabled = bool(cfg.get_value("accessibility", "disable_match_timer_enabled", disable_match_timer_enabled))
 
 	var loaded_ver: int = int(cfg.get_value("meta", "save_version", 1))
 	if loaded_ver < SETTINGS_VERSION:
@@ -909,6 +922,9 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
 	cfg.set_value("accessibility", "high_contrast_enabled", high_contrast_enabled)
 	cfg.set_value("accessibility", "ui_text_scale", ui_text_scale)
+	cfg.set_value("accessibility", "notification_duration_scale", notification_duration_scale)
+	cfg.set_value("accessibility", "manual_round_advance_enabled", manual_round_advance_enabled)
+	cfg.set_value("accessibility", "disable_match_timer_enabled", disable_match_timer_enabled)
 
 	var err: Error = _atomic_write_text(_p_settings(), cfg.encode_to_text())
 	if err != OK and emit_failure:
@@ -1618,6 +1634,12 @@ func set_setting(key: String, value: Variant) -> void:
 			high_contrast_enabled = bool(value)
 		"ui_text_scale":
 			ui_text_scale = clampf(float(value), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
+		"notification_duration_scale":
+			notification_duration_scale = _sanitize_notification_duration_scale(float(value))
+		"manual_round_advance_enabled":
+			manual_round_advance_enabled = bool(value)
+		"disable_match_timer_enabled":
+			disable_match_timer_enabled = bool(value)
 		_: return
 	if need_video:
 		apply_video_settings()
@@ -1625,3 +1647,74 @@ func set_setting(key: String, value: Variant) -> void:
 	if save_err != OK:
 		printerr("[GameState] set_setting(%s): salvataggio impostazioni non riuscito" % key)
 	settings_changed.emit()
+
+func _sanitize_notification_duration_scale(raw_scale: float) -> float:
+	if raw_scale <= 0.05:
+		return 0.0
+	if raw_scale < 1.5:
+		return 1.0
+	if raw_scale < 2.5:
+		return 2.0
+	return 3.0
+
+func is_notification_sticky() -> bool:
+	return is_equal_approx(notification_duration_scale, 0.0)
+
+func get_scaled_notification_duration(base_duration: float) -> float:
+	if is_notification_sticky():
+		return -1.0
+	return maxf(0.05, base_duration) * notification_duration_scale
+
+func get_notification_duration_label(scale_val: float = -999.0) -> String:
+	var eff: float = notification_duration_scale if scale_val < -100.0 else _sanitize_notification_duration_scale(scale_val)
+	if is_equal_approx(eff, 0.0):
+		return "Manuale / Fisso (Sticky)"
+	if is_equal_approx(eff, 2.0):
+		return "2.0x (Esteso)"
+	if is_equal_approx(eff, 3.0):
+		return "3.0x (Lungo)"
+	return "1.0x (Standard)"
+
+func log_notification(message: String, category: String = "system", source: String = "Game") -> Dictionary:
+	var clean_msg: String = message.replace("\n", " — ").strip_edges()
+	if clean_msg.is_empty():
+		return {}
+	var clean_cat: String = category.strip_edges().to_lower()
+	if clean_cat.is_empty():
+		clean_cat = "system"
+	var clean_src: String = source.strip_edges()
+	if clean_src.is_empty():
+		clean_src = "Game"
+	_message_log_seq += 1
+	var ts: String = Time.get_time_string_from_system()
+	var announcement: String = "[%s | %s] %s" % [clean_src, clean_cat.to_upper(), clean_msg]
+	var entry: Dictionary = {
+		"id": _message_log_seq,
+		"timestamp": ts,
+		"time_ms": Time.get_ticks_msec(),
+		"category": clean_cat,
+		"source": clean_src,
+		"message": clean_msg,
+		"announcement": announcement,
+	}
+	_message_log.append(entry)
+	while _message_log.size() > MESSAGE_LOG_MAX_ENTRIES:
+		_message_log.remove_at(0)
+	message_log_updated.emit(entry)
+	status_message_announced.emit(announcement, entry)
+	return entry
+
+func get_message_log(reverse_chronological: bool = true) -> Array[Dictionary]:
+	var out: Array[Dictionary] = _message_log.duplicate(true)
+	if reverse_chronological:
+		out.reverse()
+	return out
+
+func clear_message_log() -> void:
+	_message_log.clear()
+	message_log_updated.emit({})
+
+func get_last_status_announcement() -> String:
+	if _message_log.is_empty():
+		return ""
+	return str(_message_log[_message_log.size() - 1].get("announcement", ""))

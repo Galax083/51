@@ -47,6 +47,17 @@ var _ko_slowmo_timer: float = 0.0
 var _pending_ko_p1: bool = false
 var _pending_ko_p2: bool = false
 var _flash_timer: float = 0.0
+var _flash_sticky: bool = false
+var _awaiting_manual_round_advance: bool = false
+var _p_combo_sticky: bool = false
+var _e_combo_sticky: bool = false
+var _vs_splash_rect: TextureRect = null
+var _vs_splash_tween: Tween = null
+var _log_overlay: NotificationLogOverlay = null
+var _pause_panel: Control = null
+var _pause_resume_btn: Button = null
+var _pause_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _match_paused_by_ui: bool = false
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
@@ -465,6 +476,15 @@ func _on_settings_changed() -> void:
 	if _e_card and is_instance_valid(_e_card):
 		_e_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
 	UiThemeFactory.refresh_node_high_contrast(self)
+	if not GameState.is_notification_sticky():
+		if _flash_sticky:
+			_flash_sticky = false
+			if _banner_lbl != null and _phase == "fight":
+				_banner_lbl.visible = false
+				_apply_banner_layout(false)
+		_p_combo_sticky = false
+		_e_combo_sticky = false
+	_refresh_timer_label()
 
 func _build_hud(arena_id: String) -> void:
 	var canvas := CanvasLayer.new()
@@ -852,10 +872,13 @@ func _build_hud(arena_id: String) -> void:
 		vs_rect.modulate = Color(1, 1, 1, 0.86)
 		vs_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(vs_rect)
-		var tw := create_tween()
-		tw.tween_interval(0.55)
-		tw.tween_property(vs_rect, "modulate:a", 0.0, 0.45)
-		tw.tween_callback(vs_rect.queue_free)
+		_vs_splash_rect = vs_rect
+		var vs_eff: float = GameState.get_scaled_notification_duration(1.0)
+		if vs_eff > 0.0:
+			_vs_splash_tween = create_tween()
+			_vs_splash_tween.tween_interval(0.55 * (vs_eff / 1.0))
+			_vs_splash_tween.tween_property(vs_rect, "modulate:a", 0.0, 0.45 * (vs_eff / 1.0))
+			_vs_splash_tween.tween_callback(_dismiss_vs_splash)
 
 	# --- MOVELIST PANEL ---
 	_movelist_panel = PanelContainer.new()
@@ -940,8 +963,230 @@ func _build_hud(arena_id: String) -> void:
 	back.pressed.connect(_return_to_hub_or_title)
 	evb.add_child(back)
 
+	_build_pause_overlay(root)
+	_log_overlay = NotificationLogOverlay.new()
+	_log_overlay.closed.connect(_on_log_overlay_closed)
+	root.add_child(_log_overlay)
+
 	_rebuild_portraits()
 	_update_name_labels()
+
+func _build_pause_overlay(parent: Control) -> void:
+	_pause_panel = Control.new()
+	_pause_panel.name = "TournamentPauseOverlay"
+	_pause_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_panel.visible = false
+	parent.add_child(_pause_panel)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.01, 0.02, 0.04, 0.68)
+	_pause_panel.add_child(dim)
+
+	var card := PanelContainer.new()
+	card.name = "TournamentPauseCard"
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -280
+	card.offset_right = 280
+	card.offset_top = -220
+	card.offset_bottom = 220
+	card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
+	_pause_panel.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	card.add_child(vb)
+
+	var title := Label.new()
+	title.text = "PAUSA — TORNEO SHADOW SLUG"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiThemeFactory.apply_heading(title)
+	title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	vb.add_child(title)
+
+	var dur_row := HBoxContainer.new()
+	dur_row.add_theme_constant_override("separation", 8)
+	vb.add_child(dur_row)
+	var dur_lbl := Label.new()
+	dur_lbl.text = "Durata Avvisi:"
+	dur_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_label(dur_lbl)
+	dur_row.add_child(dur_lbl)
+	var dur_opt := OptionButton.new()
+	dur_opt.name = "TournamentPauseDurationOption"
+	dur_opt.custom_minimum_size = Vector2(240, 30)
+	var sel_idx: int = 0
+	for i in range(GameState.NOTIFICATION_DURATION_OPTIONS.size()):
+		var sc: float = GameState.NOTIFICATION_DURATION_OPTIONS[i]
+		dur_opt.add_item(GameState.get_notification_duration_label(sc), i)
+		if is_equal_approx(GameState.notification_duration_scale, sc):
+			sel_idx = i
+	dur_opt.select(sel_idx)
+	dur_opt.item_selected.connect(func(idx: int) -> void:
+		if idx >= 0 and idx < GameState.NOTIFICATION_DURATION_OPTIONS.size():
+			GameState.set_setting("notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx])
+	)
+	dur_row.add_child(dur_opt)
+
+	var manual_chk := CheckButton.new()
+	manual_chk.name = "TournamentPauseManualRoundChk"
+	manual_chk.text = "Avanzamento Round Manuale"
+	manual_chk.button_pressed = GameState.manual_round_advance_enabled
+	manual_chk.toggled.connect(func(v: bool) -> void:
+		GameState.set_setting("manual_round_advance_enabled", v)
+	)
+	vb.add_child(manual_chk)
+
+	var timer_chk := CheckButton.new()
+	timer_chk.name = "TournamentPauseDisableTimerChk"
+	timer_chk.text = "Disattiva Timer Round (SP / Training)"
+	timer_chk.button_pressed = GameState.disable_match_timer_enabled
+	timer_chk.toggled.connect(func(v: bool) -> void:
+		GameState.set_setting("disable_match_timer_enabled", v)
+	)
+	vb.add_child(timer_chk)
+
+	var log_btn := Button.new()
+	log_btn.name = "TournamentPauseLogBtn"
+	log_btn.text = "REGISTRO NOTIFICHE E COMBATTIMENTO [N]"
+	log_btn.pressed.connect(func() -> void:
+		_set_pause_menu_open(false)
+		toggle_notification_log(true)
+	)
+	vb.add_child(log_btn)
+
+	_pause_resume_btn = Button.new()
+	_pause_resume_btn.name = "TournamentPauseResumeBtn"
+	_pause_resume_btn.text = "RIPRENDI [Esc]"
+	_pause_resume_btn.pressed.connect(func() -> void: _set_pause_menu_open(false))
+	vb.add_child(_pause_resume_btn)
+
+	var exit_btn := Button.new()
+	exit_btn.name = "TournamentPauseExitBtn"
+	exit_btn.text = "TORNA ALL'HUB / TERMINALE"
+	exit_btn.pressed.connect(func() -> void:
+		_set_pause_menu_open(false)
+		_end_focus_scope.close(false)
+		_movelist_focus_scope.close(false)
+		_reset_time_scale()
+		_return_to_hub_or_title()
+	)
+	vb.add_child(exit_btn)
+
+func _is_match_timer_disabled() -> bool:
+	return GameState.disable_match_timer_enabled and (_is_training or not _p2_is_local)
+
+func _refresh_timer_label() -> void:
+	if _timer_lbl == null:
+		return
+	if _is_training or _is_match_timer_disabled():
+		_timer_lbl.text = "∞"
+	else:
+		_timer_lbl.text = str(int(ceilf(_round_timer)))
+
+func _dismiss_vs_splash() -> void:
+	if _vs_splash_tween != null and _vs_splash_tween.is_valid():
+		_vs_splash_tween.kill()
+	_vs_splash_tween = null
+	if _vs_splash_rect != null and is_instance_valid(_vs_splash_rect):
+		_vs_splash_rect.queue_free()
+	_vs_splash_rect = null
+
+func _apply_banner_layout(compact_top_edge: bool) -> void:
+	if _banner_lbl == null:
+		return
+	if compact_top_edge:
+		_banner_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_banner_lbl.offset_left = -360
+		_banner_lbl.offset_right = 360
+		_banner_lbl.offset_top = 112
+		_banner_lbl.offset_bottom = 160
+		UiThemeFactory.style_outlined_label(_banner_lbl, 24, UiThemeFactory.COL_ACCENT, 4)
+	else:
+		_banner_lbl.set_anchors_preset(Control.PRESET_CENTER)
+		_banner_lbl.offset_left = -420
+		_banner_lbl.offset_right = 420
+		_banner_lbl.offset_top = -56
+		_banner_lbl.offset_bottom = 56
+		UiThemeFactory.style_outlined_label(_banner_lbl, 48, UiThemeFactory.COL_ACCENT, 6)
+
+func _sync_ui_pause_state() -> void:
+	var should_pause: bool = (
+		(_log_overlay != null and _log_overlay.visible)
+		or (_pause_panel != null and _pause_panel.visible)
+	)
+	if should_pause == _match_paused_by_ui:
+		return
+	_match_paused_by_ui = should_pause
+	if _player_fighter != null and is_instance_valid(_player_fighter) and _enemy_fighter != null and is_instance_valid(_enemy_fighter):
+		if should_pause:
+			_player_fighter.match_active = false
+			_enemy_fighter.match_active = false
+		elif _phase == "fight":
+			_player_fighter.match_active = true
+			_enemy_fighter.match_active = true
+
+func _set_pause_menu_open(open_state: bool) -> void:
+	if _pause_panel == null:
+		return
+	_pause_panel.visible = open_state
+	if open_state:
+		if _log_overlay != null and _log_overlay.visible:
+			_log_overlay.close_log()
+		_pause_focus_scope.open(_pause_panel, _pause_resume_btn, _pause_resume_btn)
+	else:
+		_pause_focus_scope.close(true)
+	_sync_ui_pause_state()
+
+func toggle_notification_log(force_state: Variant = null) -> void:
+	if _log_overlay == null:
+		return
+	var next: bool = (not _log_overlay.visible) if force_state == null else bool(force_state)
+	if next:
+		if _pause_panel != null and _pause_panel.visible:
+			_pause_panel.visible = false
+			_pause_focus_scope.close(false)
+		_log_overlay.open_log()
+	else:
+		_log_overlay.close_log()
+	_sync_ui_pause_state()
+
+func _on_log_overlay_closed() -> void:
+	_sync_ui_pause_state()
+
+func dismiss_sticky_banners() -> void:
+	if _flash_sticky:
+		_flash_sticky = false
+		_flash_timer = 0.0
+		if _banner_lbl != null and _phase == "fight":
+			_banner_lbl.visible = false
+			_apply_banner_layout(false)
+	if _p_combo_sticky:
+		_p_combo_sticky = false
+		_p_combo_display_timer = 0.0
+		if _combo_panel != null:
+			_combo_panel.visible = false
+			_p_combo_damage = 0.0
+			_p_combo_hits = 0
+	if _e_combo_sticky:
+		_e_combo_sticky = false
+		_e_combo_display_timer = 0.0
+		if _e_combo_panel != null:
+			_e_combo_panel.visible = false
+			_e_combo_damage = 0.0
+			_e_combo_hits = 0
+
+func advance_round_manually() -> bool:
+	if _phase != "round_end":
+		return false
+	_awaiting_manual_round_advance = false
+	_phase_timer = 0.0
+	if _p_rounds >= _rounds_to_win or _e_rounds >= _rounds_to_win:
+		_finish_match()
+	else:
+		_round_num += 1
+		_start_round()
+	return true
 
 func _rebuild_portraits() -> void:
 	if _p_portrait_slot != null:
@@ -1564,11 +1809,15 @@ func _update_status_label(lbl: Label, statuses: Array) -> void:
 		lbl.add_theme_color_override("font_color", first_meta.get("color", Color.WHITE))
 
 func _flash_banner(text: String, dur: float = 0.7) -> void:
+	GameState.log_notification(text, "combat", "TournamentMatch")
 	if _banner_lbl == null or _phase != "fight":
 		return
-	_banner_lbl.text = text
+	var eff_dur: float = GameState.get_scaled_notification_duration(dur)
+	_flash_sticky = eff_dur < 0.0
+	_apply_banner_layout(_flash_sticky)
+	_banner_lbl.text = ("%s  [B: Chiudi]" % text) if _flash_sticky else text
 	_banner_lbl.visible = true
-	_flash_timer = dur
+	_flash_timer = 0.0 if _flash_sticky else eff_dur
 
 func _update_name_labels() -> void:
 	var pp := GameDatabase.get_fighter_profile(_player_fighter.fighter_id)
@@ -1631,9 +1880,15 @@ func _start_round() -> void:
 	_p_combo_hits = 0
 	_p_combo_damage = 0.0
 	_p_combo_display_timer = 0.0
+	_p_combo_sticky = false
 	_e_combo_hits = 0
 	_e_combo_damage = 0.0
 	_e_combo_display_timer = 0.0
+	_e_combo_sticky = false
+	_flash_sticky = false
+	_flash_timer = 0.0
+	_awaiting_manual_round_advance = false
+	_apply_banner_layout(false)
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
 	_player_fighter.reset_for_round(Vector3(-3.0, 0.2, 0.0))
@@ -1648,7 +1903,7 @@ func _start_round() -> void:
 		_e_move_lbl.text = ""
 	if _e_chain_lbl:
 		_e_chain_lbl.text = ""
-	_timer_lbl.text = "99"
+	_refresh_timer_label()
 	if _round_num == 1:
 		_phase = "vs_intro"
 		_phase_timer = 0.65
@@ -1658,6 +1913,7 @@ func _start_round() -> void:
 		_phase_timer = 1.2
 		_banner_lbl.text = "ROUND %d" % _round_num
 	_banner_lbl.visible = true
+	GameState.log_notification("ROUND %d" % _round_num, "combat", "TournamentMatch")
 	_update_name_labels()
 
 func instant_rematch() -> void:
@@ -1890,12 +2146,17 @@ func _spawn_popup(pos: Vector3, text: String, color: Color) -> void:
 	lbl.outline_size = 10
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(lbl)
-	_popups.append({"node": lbl, "life": 0.85, "vel_y": 1.65})
+	var scaled: float = GameState.get_scaled_notification_duration(0.85)
+	var eff_life: float = (0.85 * 3.0) if scaled < 0.0 else scaled
+	var eff_vel_y: float = 1.65 * (0.85 / maxf(0.85, eff_life))
+	_popups.append({"node": lbl, "life": eff_life, "max_life": eff_life, "vel_y": eff_vel_y})
 
 func _on_status_tick(victim: FighterActor, dmg: float, status_id: String) -> void:
 	var meta: Dictionary = CombatDatabase.STATUS_META.get(status_id, {})
 	var col: Color = meta.get("color", Color.WHITE)
-	_spawn_popup(victim.global_position, "-%d %s" % [int(ceilf(dmg)), str(meta.get("short", status_id))], col)
+	var tick_text: String = "-%d %s" % [int(ceilf(dmg)), str(meta.get("short", status_id))]
+	_spawn_popup(victim.global_position, tick_text, col)
+	GameState.log_notification("%s: %s" % [victim.fighter_id.to_upper(), tick_text], "combat", "TournamentMatch")
 	_spawn_burst(victim.global_position + Vector3(0, 1.1, 0), col, 5)
 
 func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float, mv: Dictionary, is_blocked: bool, is_finisher: bool, applied_status: String) -> void:
@@ -1921,9 +2182,12 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 		_spawn_popup(victim.global_position, "-%d" % int(roundf(dmg)), mv.get("trail", Color.WHITE))
 		if str(mv.get("kind", "")) == "grab":
 			_spawn_popup(victim.global_position + Vector3(0, 0.65, 0), "PRESA!", Color("#ffb833"))
+			GameState.log_notification("PRESA! (%s -> %s)" % [attacker.fighter_id.to_upper(), victim.fighter_id.to_upper()], "combat", "TournamentMatch")
 		if not applied_status.is_empty():
 			var meta: Dictionary = CombatDatabase.STATUS_META.get(applied_status, {})
-			_spawn_popup(victim.global_position + Vector3(0, 0.35, 0), "%s!" % str(meta.get("label", applied_status)), meta.get("color", Color.YELLOW))
+			var st_lbl: String = "%s!" % str(meta.get("label", applied_status))
+			_spawn_popup(victim.global_position + Vector3(0, 0.35, 0), st_lbl, meta.get("color", Color.YELLOW))
+			GameState.log_notification("STATO %s su %s" % [st_lbl, victim.fighter_id.to_upper()], "combat", "TournamentMatch")
 		if is_heavy or is_finisher or is_super or str(mv.get("move_id", "")) == "m10_air_slam":
 			spawn_ground_impact_vfx(victim.global_position, 1.45 if (is_finisher or is_super) else 1.0)
 			if _vfx_pool != null:
@@ -1948,7 +2212,9 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 			_p_combo_damage += dmg
 		_p_combo_hits = attacker.combo_hits
 		_p_max_combo = maxi(_p_max_combo, _p_combo_hits)
-		_p_combo_display_timer = 2.4
+		var p_combo_dur: float = GameState.get_scaled_notification_duration(2.4)
+		_p_combo_sticky = p_combo_dur < 0.0
+		_p_combo_display_timer = 0.0 if _p_combo_sticky else p_combo_dur
 		if _combo_panel and _combo_lbl and _combo_dmg_lbl:
 			_combo_lbl.text = "%d HIT COMBO" % _p_combo_hits if _p_combo_hits >= 2 else "COLPO!"
 			_combo_dmg_lbl.text = "DAMAGE: %d HP" % int(roundf(_p_combo_damage))
@@ -1967,7 +2233,9 @@ func _on_attack_landed(attacker: FighterActor, victim: FighterActor, dmg: float,
 			_e_combo_damage += dmg
 		_e_combo_hits = attacker.combo_hits
 		_e_max_combo = maxi(_e_max_combo, _e_combo_hits)
-		_e_combo_display_timer = 2.4
+		var e_combo_dur: float = GameState.get_scaled_notification_duration(2.4)
+		_e_combo_sticky = e_combo_dur < 0.0
+		_e_combo_display_timer = 0.0 if _e_combo_sticky else e_combo_dur
 		if _e_combo_panel and _e_combo_lbl and _e_combo_dmg_lbl:
 			_e_combo_lbl.text = "%d HIT COMBO" % _e_combo_hits if _e_combo_hits >= 2 else "COLPO!"
 			_e_combo_dmg_lbl.text = "DAMAGE: %d HP" % int(roundf(_e_combo_damage))
@@ -2066,10 +2334,16 @@ func _finalize_ko_slowmo() -> void:
 		_e_rounds += 1
 		_enemy_fighter.set_victory()
 		_banner_lbl.text = "K.O.! — PUNTO %s" % ("P2" if _p2_is_local else "CPU")
+	_flash_sticky = false
+	_apply_banner_layout(false)
 	_banner_lbl.visible = true
+	GameState.log_notification(_banner_lbl.text, "combat", "TournamentMatch")
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.6
+	_awaiting_manual_round_advance = GameState.manual_round_advance_enabled
+	if _awaiting_manual_round_advance:
+		_banner_lbl.text += "\n[INVIO / SPAZIO: CONTINUA]"
 	GameState.set_combat_active(false)
 	GameState.flush_progress_if_dirty()
 
@@ -2091,10 +2365,16 @@ func resolve_time_over() -> void:
 		_e_rounds += 1
 		_enemy_fighter.set_victory()
 		_banner_lbl.text = "TIME OVER — PUNTO %s" % ("P2" if _p2_is_local else "CPU")
+	_flash_sticky = false
+	_apply_banner_layout(false)
 	_banner_lbl.visible = true
+	GameState.log_notification(_banner_lbl.text, "combat", "TournamentMatch")
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.8
+	_awaiting_manual_round_advance = GameState.manual_round_advance_enabled
+	if _awaiting_manual_round_advance:
+		_banner_lbl.text += "\n[INVIO / SPAZIO: CONTINUA]"
 	GameState.set_combat_active(false)
 	GameState.flush_progress_if_dirty()
 
@@ -2155,6 +2435,8 @@ func _update_tournament_camera(delta: float) -> void:
 	_cam_return_blend = _arena_cam.get_return_blend()
 
 func _process(delta: float) -> void:
+	if _match_paused_by_ui:
+		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
 		return
@@ -2162,14 +2444,14 @@ func _process(delta: float) -> void:
 	if _super_zoom_timer > 0.0:
 		_super_zoom_timer -= delta
 
-	if _p_combo_display_timer > 0.0:
+	if not _p_combo_sticky and _p_combo_display_timer > 0.0:
 		_p_combo_display_timer -= delta
 		if _p_combo_display_timer <= 0.0 and _combo_panel:
 			_combo_panel.visible = false
 			_p_combo_damage = 0.0
 			_p_combo_hits = 0
 
-	if _e_combo_display_timer > 0.0:
+	if not _e_combo_sticky and _e_combo_display_timer > 0.0:
 		_e_combo_display_timer -= delta
 		if _e_combo_display_timer <= 0.0 and _e_combo_panel:
 			_e_combo_panel.visible = false
@@ -2220,7 +2502,8 @@ func _process(delta: float) -> void:
 		var lbl: Label3D = pop["node"]
 		if is_instance_valid(lbl):
 			lbl.position.y += float(pop["vel_y"]) * delta
-			lbl.modulate.a = clampf(float(pop["life"]) / 0.85, 0.0, 1.0)
+			var pop_max: float = maxf(0.05, float(pop.get("max_life", 0.85)))
+			lbl.modulate.a = clampf(float(pop["life"]) / pop_max, 0.0, 1.0)
 		if float(pop["life"]) <= 0.0:
 			if is_instance_valid(lbl):
 				lbl.queue_free()
@@ -2321,32 +2604,41 @@ func _process(delta: float) -> void:
 				_player_fighter.match_active = true
 				_enemy_fighter.match_active = true
 		"fight":
-			if _flash_timer > 0.0:
+			if not _flash_sticky and _flash_timer > 0.0:
 				_flash_timer -= delta
 				if _flash_timer <= 0.0 and _banner_lbl.visible:
 					_banner_lbl.visible = false
 			if not _is_training:
 				_match_elapsed += delta
-				_round_timer = maxf(0.0, _round_timer - delta)
-				var sec := int(ceilf(_round_timer))
-				if sec != _last_round_sec:
-					_last_round_sec = sec
-					_timer_lbl.text = str(sec)
-				if _round_timer <= 0.0:
-					resolve_time_over()
+				if _is_match_timer_disabled():
+					if _timer_lbl != null and _timer_lbl.text != "∞":
+						_timer_lbl.text = "∞"
+				else:
+					_round_timer = maxf(0.0, _round_timer - delta)
+					var sec := int(ceilf(_round_timer))
+					if sec != _last_round_sec:
+						_last_round_sec = sec
+						_timer_lbl.text = str(sec)
+					if _round_timer <= 0.0:
+						resolve_time_over()
 		"ko_slowmo":
 			var unscaled_delta := delta / maxf(0.05, Engine.time_scale)
 			_ko_slowmo_timer -= unscaled_delta
 			if _ko_slowmo_timer <= 0.0:
 				_finalize_ko_slowmo()
 		"round_end":
-			_phase_timer -= delta
-			if _phase_timer <= 0.0:
-				if _p_rounds >= _rounds_to_win or _e_rounds >= _rounds_to_win:
-					_finish_match()
-				else:
-					_round_num += 1
-					_start_round()
+			if GameState.manual_round_advance_enabled:
+				_awaiting_manual_round_advance = true
+				if _banner_lbl != null and not _banner_lbl.text.contains("CONTINUA"):
+					_banner_lbl.text += "\n[INVIO / SPAZIO: CONTINUA]"
+			else:
+				_phase_timer -= delta
+				if _phase_timer <= 0.0:
+					if _p_rounds >= _rounds_to_win or _e_rounds >= _rounds_to_win:
+						_finish_match()
+					else:
+						_round_num += 1
+						_start_round()
 
 func _finish_match() -> void:
 	_reset_time_scale()
@@ -2400,6 +2692,25 @@ func _finish_match() -> void:
 		]
 
 func _input(event: InputEvent) -> void:
+	if _vs_splash_rect != null and is_instance_valid(_vs_splash_rect):
+		var dismiss_vs: bool = event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")
+		if not dismiss_vs and event is InputEventKey:
+			var vs_ke := event as InputEventKey
+			if vs_ke.pressed and not vs_ke.echo and (vs_ke.physical_keycode == KEY_ENTER or vs_ke.physical_keycode == KEY_SPACE or vs_ke.physical_keycode == KEY_B):
+				dismiss_vs = true
+		if dismiss_vs:
+			_dismiss_vs_splash()
+	if _log_overlay != null and _log_overlay.visible:
+		if _log_overlay.handle_overlay_input(event):
+			get_viewport().set_input_as_handled()
+			return
+	if _pause_panel != null and _pause_panel.visible:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+			_set_pause_menu_open(false)
+			get_viewport().set_input_as_handled()
+			return
+		if _pause_focus_scope.handle_input(event):
+			return
 	if _end_panel != null and _end_panel.visible:
 		if _end_focus_scope.handle_input(event):
 			return
@@ -2408,13 +2719,40 @@ func _input(event: InputEvent) -> void:
 			return
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _is_training and event is InputEventKey:
+	if _log_overlay != null and _log_overlay.visible:
+		if _log_overlay.handle_overlay_input(event):
+			get_viewport().set_input_as_handled()
+		return
+	if _pause_panel != null and _pause_panel.visible:
+		if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+			_set_pause_menu_open(false)
+			get_viewport().set_input_as_handled()
+		return
+	if _phase == "round_end" and GameState.manual_round_advance_enabled:
+		var confirm_round: bool = event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")
+		if not confirm_round and event is InputEventKey:
+			var r_ke := event as InputEventKey
+			if r_ke.pressed and not r_ke.echo and (r_ke.physical_keycode == KEY_ENTER or r_ke.physical_keycode == KEY_SPACE):
+				confirm_round = true
+		if confirm_round:
+			advance_round_manually()
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo:
-			if ke.physical_keycode == KEY_BACKSPACE:
+			if ke.physical_keycode == KEY_N and (_end_panel == null or not _end_panel.visible):
+				toggle_notification_log()
+				get_viewport().set_input_as_handled()
+				return
+			elif ke.physical_keycode == KEY_B and (_flash_sticky or _p_combo_sticky or _e_combo_sticky):
+				dismiss_sticky_banners()
+				get_viewport().set_input_as_handled()
+				return
+			elif _is_training and ke.physical_keycode == KEY_BACKSPACE:
 				reset_training_state()
 				return
-			elif ke.physical_keycode == KEY_F1 and _training_panel:
+			elif _is_training and ke.physical_keycode == KEY_F1 and _training_panel:
 				_training_panel.visible = not _training_panel.visible
 				return
 	if event.is_action_pressed("cam_orbit_hold"):
@@ -2434,10 +2772,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_movelist_focus_scope.close(true)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause"):
-		_end_focus_scope.close(false)
-		_movelist_focus_scope.close(false)
-		_reset_time_scale()
-		_return_to_hub_or_title()
+		if _end_panel != null and _end_panel.visible:
+			_end_focus_scope.close(false)
+			_movelist_focus_scope.close(false)
+			_reset_time_scale()
+			_return_to_hub_or_title()
+		else:
+			_set_pause_menu_open(true)
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("movelist"):
 		if _movelist_panel:
 			if not _movelist_panel.visible and _p2_is_local and event is InputEventJoypadButton and _enemy_fighter != null and _enemy_fighter.input_channel != null:

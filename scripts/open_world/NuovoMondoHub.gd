@@ -42,6 +42,8 @@ var _party_btns: Dictionary = {}
 var _combo_lbl: Label
 var _move_toast_lbl: Label
 var _move_toast_timer: float = 0.0
+var _move_toast_sticky: bool = false
+var _log_overlay: NotificationLogOverlay = null
 var _prompt_panel: PanelContainer
 var _prompt_lbl: Label
 var _speed_lbl: Label
@@ -1015,15 +1017,54 @@ func _build_hud() -> void:
 	_overlay_body.add_theme_constant_override("separation", 8)
 	_overlay_scroll.add_child(_overlay_body)
 
-func _show_move_toast(text: String, dur: float = 1.6) -> void:
+	_log_overlay = NotificationLogOverlay.new()
+	_log_overlay.closed.connect(_on_log_overlay_closed)
+	_hud_root.add_child(_log_overlay)
+
+func _show_move_toast(text: String, dur: float = 1.6, category: String = "world") -> void:
+	GameState.log_notification(text, category, "NuovoMondoHub")
 	if _move_toast_lbl:
-		_move_toast_lbl.text = text
+		var eff_dur: float = GameState.get_scaled_notification_duration(dur)
+		_move_toast_sticky = eff_dur < 0.0
+		_move_toast_lbl.text = ("%s  [B: Chiudi]" % text) if _move_toast_sticky else text
 		_move_toast_lbl.visible = true
 		if _move_toast_lbl.has_meta("island_panel"):
 			var ip: PanelContainer = _move_toast_lbl.get_meta("island_panel")
 			if is_instance_valid(ip):
 				ip.visible = true
-		_move_toast_timer = dur
+		_move_toast_timer = 0.0 if _move_toast_sticky else eff_dur
+
+func _dismiss_move_toast() -> void:
+	_move_toast_sticky = false
+	_move_toast_timer = 0.0
+	if _move_toast_lbl:
+		_move_toast_lbl.visible = false
+		if _move_toast_lbl.has_meta("island_panel"):
+			var ip: PanelContainer = _move_toast_lbl.get_meta("island_panel")
+			if is_instance_valid(ip):
+				ip.visible = false
+
+func toggle_notification_log(force_state: Variant = null) -> void:
+	if _log_overlay == null:
+		return
+	var next: bool = (not _log_overlay.visible) if force_state == null else bool(force_state)
+	if next:
+		if _overlay_layer != null and _overlay_layer.visible:
+			_overlay_layer.visible = false
+			_overlay_kind = ""
+			_overlay_focus_scope.close(false)
+		_paused = true
+		if _player != null:
+			_player.movement_locked = true
+		_log_overlay.open_log()
+	else:
+		_log_overlay.close_log()
+
+func _on_log_overlay_closed() -> void:
+	if _overlay_layer == null or not _overlay_layer.visible:
+		_paused = false
+		if _player != null:
+			_player.movement_locked = _in_vehicle
 
 func _refresh_all_hud() -> void:
 	_refresh_active_char_hud()
@@ -1104,6 +1145,33 @@ func _toggle_pause() -> void:
 		chk.button_pressed = t["val"]
 		chk.toggled.connect(func(v: bool): GameState.set_setting(t["key"], v))
 		_overlay_body.add_child(chk)
+	var dur_row := HBoxContainer.new()
+	dur_row.add_theme_constant_override("separation", 10)
+	_overlay_body.add_child(dur_row)
+	var dur_lbl := Label.new()
+	dur_lbl.text = "Durata Notifiche / Banner:"
+	dur_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_label(dur_lbl)
+	dur_row.add_child(dur_lbl)
+	var dur_opt := OptionButton.new()
+	dur_opt.custom_minimum_size = Vector2(260, 30)
+	var sel_idx: int = 0
+	for i in range(GameState.NOTIFICATION_DURATION_OPTIONS.size()):
+		var sc: float = GameState.NOTIFICATION_DURATION_OPTIONS[i]
+		dur_opt.add_item(GameState.get_notification_duration_label(sc), i)
+		if is_equal_approx(GameState.notification_duration_scale, sc):
+			sel_idx = i
+	dur_opt.select(sel_idx)
+	dur_opt.item_selected.connect(func(idx: int) -> void:
+		if idx >= 0 and idx < GameState.NOTIFICATION_DURATION_OPTIONS.size():
+			GameState.set_setting("notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx])
+	)
+	dur_row.add_child(dur_opt)
+	var log_btn := Button.new()
+	log_btn.name = "PauseNotificationLogBtn"
+	log_btn.text = "REGISTRO NOTIFICHE E COMBATTIMENTO [N]"
+	log_btn.pressed.connect(func() -> void: toggle_notification_log(true))
+	_overlay_body.add_child(log_btn)
 	var resume := Button.new()
 	resume.text = "RIPRENDI"
 	resume.pressed.connect(_close_overlay)
@@ -1256,17 +1324,16 @@ func _update_compass(focus_pos: Vector3) -> void:
 		_compass_lbl.text = text
 
 func _process(delta: float) -> void:
+	if _paused or (_log_overlay != null and _log_overlay.visible):
+		return
 	_time_acc += delta
 	var focus_pos: Vector3 = _buggy.global_position if _in_vehicle else _player.global_position
 
-	if _move_toast_timer > 0.0:
+	if not _move_toast_sticky and _move_toast_timer > 0.0:
 		_move_toast_timer -= delta
 		if _move_toast_timer <= 0.0:
-			_move_toast_lbl.visible = false
-			if _move_toast_lbl.has_meta("island_panel"):
-				var ip: PanelContainer = _move_toast_lbl.get_meta("island_panel")
-				if is_instance_valid(ip):
-					ip.visible = false
+			_move_toast_timer = 0.0
+			_dismiss_move_toast()
 
 	for fl_info in _flicker_lights:
 		var fl: OmniLight3D = fl_info["light"]
@@ -1426,11 +1493,30 @@ func _process(delta: float) -> void:
 	_prompt_panel.visible = not p_raw.is_empty() and not _overlay_layer.visible
 
 func _input(event: InputEvent) -> void:
+	if _log_overlay != null and _log_overlay.visible:
+		if _log_overlay.handle_overlay_input(event):
+			get_viewport().set_input_as_handled()
+			return
 	if _overlay_layer != null and _overlay_layer.visible:
 		if _overlay_focus_scope.handle_input(event, _overlay_scroll):
 			return
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _log_overlay != null and _log_overlay.visible:
+		if _log_overlay.handle_overlay_input(event):
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			if ke.physical_keycode == KEY_N:
+				toggle_notification_log()
+				get_viewport().set_input_as_handled()
+				return
+			elif ke.physical_keycode == KEY_B and _move_toast_sticky:
+				_dismiss_move_toast()
+				get_viewport().set_input_as_handled()
+				return
 	if _overlay_layer != null and _overlay_layer.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_close_overlay()
