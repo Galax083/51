@@ -457,15 +457,6 @@ static func make_focus_style(
 	sb.anti_aliasing = true
 	return sb
 
-const FIGHTER_PORTRAIT_PATHS: Dictionary = {
-	"nastysean": "res://assets/ui/portrait_nastysean.jpg",
-	"sansqlv": "res://assets/ui/portrait_sansqlv.jpg",
-	"sansqlv_awakened": "res://assets/ui/portrait_sansqlv.jpg",
-	"aledez": "res://assets/ui/card_aledez.jpg",
-	"manuelito": "res://assets/ui/card_manuelito.jpg",
-	"sonny_sawjer": "res://assets/ui/card_sonny_sawjer.jpg",
-}
-
 const FIGHTER_HEAD_PORTRAIT_PATHS: Dictionary = {
 	"nastysean": "res://assets/ui/portraits/head_nastysean.png",
 	"sansqlv": "res://assets/ui/portraits/head_sansqlv.png",
@@ -473,15 +464,17 @@ const FIGHTER_HEAD_PORTRAIT_PATHS: Dictionary = {
 	"aledez": "res://assets/ui/portraits/head_aledez.png",
 	"manuelito": "res://assets/ui/portraits/head_manuelito.png",
 	"sonny_sawjer": "res://assets/ui/portraits/head_sonny_sawjer.png",
+	"dazz": "res://assets/ui/portraits/head_dazz.png",
 }
 
 const FIGHTER_PORTRAIT_HEAD_REGIONS: Dictionary = {
 	"nastysean": Rect2(110.0, 70.0, 360.0, 360.0),
-	"sansqlv": Rect2(290.0, 120.0, 340.0, 340.0),
-	"sansqlv_awakened": Rect2(290.0, 120.0, 340.0, 340.0),
-	"aledez": Rect2(420.0, 145.0, 270.0, 270.0),
-	"manuelito": Rect2(335.0, 145.0, 270.0, 270.0),
-	"sonny_sawjer": Rect2(385.0, 165.0, 240.0, 240.0),
+	"sansqlv": Rect2(202.0, 120.0, 460.0, 460.0),
+	"sansqlv_awakened": Rect2(212.0, 90.0, 440.0, 440.0),
+	"aledez": Rect2(212.0, 130.0, 440.0, 440.0),
+	"manuelito": Rect2(212.0, 120.0, 440.0, 440.0),
+	"sonny_sawjer": Rect2(212.0, 130.0, 440.0, 440.0),
+	"dazz": Rect2(212.0, 120.0, 440.0, 440.0),
 }
 
 static var _source_texture_cache: Dictionary = {}
@@ -500,35 +493,60 @@ static func get_cached_texture(res_path: String) -> Texture2D:
 	_source_texture_cache[res_path] = tex
 	return tex
 
-static func get_fighter_portrait_texture(fighter_id: String) -> Texture2D:
-	var key := fighter_id.strip_edges().to_lower()
-	var tex_path := str(FIGHTER_PORTRAIT_PATHS.get(key, ""))
-	return get_cached_texture(tex_path)
+static func _resolve_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
+	var fd: FighterData = CombatDatabase.get_fighter_data(fighter_id)
+	if fd != null:
+		var tex: Texture2D = fd.get_portrait_for_form(form_id)
+		if tex != null:
+			return tex
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var gdb := (ml as SceneTree).root.get_node_or_null("GameDatabase")
+		if gdb != null and gdb.has_method("get_portrait_texture"):
+			var fallback_tex: Variant = gdb.call("get_portrait_texture", fighter_id, form_id)
+			if fallback_tex is Texture2D:
+				return fallback_tex as Texture2D
+	return null
 
-static func get_fighter_head_portrait(fighter_id: String) -> Texture2D:
+static func get_fighter_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
 	var key := fighter_id.strip_edges().to_lower()
 	if key.is_empty():
 		return null
-	if _head_portrait_cache.has(key):
-		return _head_portrait_cache[key] as Texture2D
+	return _resolve_portrait_texture(key, form_id)
 
-	var dedicated_path := str(FIGHTER_HEAD_PORTRAIT_PATHS.get(key, ""))
-	if not dedicated_path.is_empty():
-		var dedicated_tex := get_cached_texture(dedicated_path)
-		if dedicated_tex != null:
-			_head_portrait_cache[key] = dedicated_tex
-			return dedicated_tex
+static func get_fighter_head_portrait(fighter_id: String, form_id: String = "") -> Texture2D:
+	var key := fighter_id.strip_edges().to_lower()
+	if key.is_empty():
+		return null
+	var form_key := form_id.strip_edges().to_lower()
+	var cache_key := key if form_key.is_empty() else "%s|%s" % [key, form_key]
+	if _head_portrait_cache.has(cache_key):
+		return _head_portrait_cache[cache_key] as Texture2D
 
-	var base_tex := get_fighter_portrait_texture(key)
+	if form_key.is_empty():
+		var dedicated_path := str(FIGHTER_HEAD_PORTRAIT_PATHS.get(key, ""))
+		if not dedicated_path.is_empty():
+			var dedicated_tex := get_cached_texture(dedicated_path)
+			if dedicated_tex != null:
+				_head_portrait_cache[cache_key] = dedicated_tex
+				return dedicated_tex
+
+	var base_tex := get_fighter_portrait_texture(key, form_id)
 	if base_tex == null:
-		_head_portrait_cache[key] = null
+		_head_portrait_cache[cache_key] = null
 		return null
 
 	var tex_size := base_tex.get_size()
-	var region: Rect2 = FIGHTER_PORTRAIT_HEAD_REGIONS.get(key, Rect2()) as Rect2
+	var region: Rect2 = Rect2()
+	if form_key.is_empty() and FIGHTER_PORTRAIT_HEAD_REGIONS.has(key):
+		region = FIGHTER_PORTRAIT_HEAD_REGIONS[key] as Rect2
 	if region.size.x <= 0.0 or region.size.y <= 0.0:
-		var side := minf(tex_size.x, tex_size.y)
-		region = Rect2((tex_size.x - side) * 0.5, 0.0, side, side)
+		if tex_size.y > tex_size.x:
+			var side := minf(tex_size.x, tex_size.x * 0.56)
+			region = Rect2((tex_size.x - side) * 0.5, tex_size.y * 0.09, side, side)
+		else:
+			var side := minf(tex_size.x, tex_size.y)
+			region = Rect2((tex_size.x - side) * 0.5, 0.0, side, side)
 	else:
 		var rx := clampf(region.position.x, 0.0, maxf(0.0, tex_size.x - 1.0))
 		var ry := clampf(region.position.y, 0.0, maxf(0.0, tex_size.y - 1.0))
@@ -540,17 +558,17 @@ static func get_fighter_head_portrait(fighter_id: String) -> Texture2D:
 	atlas.atlas = base_tex
 	atlas.region = region
 	atlas.filter_clip = true
-	_head_portrait_cache[key] = atlas
+	_head_portrait_cache[cache_key] = atlas
 	return atlas
 
 static func clear_portrait_cache() -> void:
 	_head_portrait_cache.clear()
 	_source_texture_cache.clear()
 
-static func apply_button_portrait_icon(btn: Button, fighter_id: String, icon_px: int = 32) -> bool:
+static func apply_button_portrait_icon(btn: Button, fighter_id: String, icon_px: int = 32, form_id: String = "") -> bool:
 	if btn == null:
 		return false
-	var head_tex := get_fighter_head_portrait(fighter_id)
+	var head_tex := get_fighter_head_portrait(fighter_id, form_id)
 	if head_tex == null:
 		btn.icon = null
 		return false
@@ -624,7 +642,7 @@ static func attach_glass_blur_backdrop(target: Control, tint: Color = Color(0.03
 	target.move_child(rect, 0)
 	return rect
 
-static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54)) -> PanelContainer:
+static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 = Vector2(54, 54), form_id: String = "") -> PanelContainer:
 	var hc := is_high_contrast()
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = sz
@@ -642,7 +660,7 @@ static func make_portrait_badge(fighter_id: String, accent: Color, sz: Vector2 =
 	sb.anti_aliasing = true
 	frame.add_theme_stylebox_override("panel", sb)
 
-	var head_tex := get_fighter_head_portrait(fighter_id)
+	var head_tex := get_fighter_head_portrait(fighter_id, form_id)
 	if head_tex != null:
 		var tr := TextureRect.new()
 		tr.name = "PortraitTexture"

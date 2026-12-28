@@ -30,53 +30,16 @@ var _combo_decay: float = 0.0
 var _time_acc: float = 0.0
 var _last_speed_kmh: int = -1
 
-var _hud_root: Control
-var _active_portrait_slot: Control
-var _active_char_lbl: Label
-var _ability_hint_lbl: Label
-var _points_lbl: Label
-var _device_lbl: Label
-var _status_lbl: Label
-var _beacon_bar: UiThemeFactory.SegmentedBar
-var _energy_bar: UiThemeFactory.SegmentedBar
-var _party_btns: Dictionary = {}
-var _combo_lbl: Label
-var _move_toast_lbl: Label
-var _move_toast_timer: float = 0.0
-var _prompt_panel: PanelContainer
-var _prompt_lbl: Label
-var _speed_lbl: Label
-var _overlay_layer: Control
-var _overlay_title: Label
-var _overlay_tag: Label
-var _overlay_body: VBoxContainer
-var _overlay_close_btn: Button
-var _overlay_scroll: ScrollContainer
-var _overlay_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
-var _overlay_kind: String = ""
-var _paused: bool = false
+var _hud: GameHud
 var _last_prompt_raw: String = ""
 var _interact_timer: float = 0.0
-var _compass_lbl: Label
 var _last_compass_text: String = ""
-var _combo_tween: Tween
-var _rank_lbl: Label
 var _beacon_targets: Array[Dictionary] = []
-
-func _on_input_device_changed(_d: String) -> void:
-	_refresh_all_hud()
-
-func _on_combo_points_changed(_p: int) -> void:
-	if _points_lbl:
-		_points_lbl.text = "PT COMBO: %d" % GameState.combo_points
 
 func _ready() -> void:
 	SteamManager.set_rich_presence("~Nuovo Mondo~ — Esplorazione Valle Post-Nucleare")
 	AudioManager.play_music("winter_wind")
 	GameState.settings_changed.connect(_on_settings_changed)
-	if has_node("/root/InputPromptManager"):
-		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
-	GameState.combo_points_changed.connect(_on_combo_points_changed)
 	_vfx_pool = VfxPool.new()
 	_vfx_pool.name = "VfxPool"
 	add_child(_vfx_pool)
@@ -85,8 +48,7 @@ func _ready() -> void:
 
 	_build_world()
 	_spawn_actors()
-	_build_hud()
-	_refresh_all_hud()
+	_spawn_hud()
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
@@ -585,7 +547,8 @@ func _spawn_actors() -> void:
 	_player.character_switched.connect(_on_character_switched)
 	_player.attack_performed.connect(_on_player_attack)
 	_player.auto_cam_changed.connect(func(on: bool):
-		_show_move_toast("AUTO-CAM: %s" % ("ATTIVA" if on else "DISATTIVA"), 1.6)
+		if _hud:
+			_hud.show_toast("AUTO-CAM: %s" % ("ATTIVA" if on else "DISATTIVA"), 1.6)
 	)
 	add_child(_player)
 
@@ -594,14 +557,15 @@ func _spawn_actors() -> void:
 	_buggy.rotation_degrees = Vector3(0, 18, 0)
 	add_child(_buggy)
 
-func _on_character_switched(_char_id: String) -> void:
-	_refresh_active_char_hud()
+func _on_character_switched(char_id: String) -> void:
+	if _hud:
+		_hud.update_active_character(char_id)
 
 func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, forward: Vector3) -> void:
 	var mname := str(move_info.get("name", ""))
-	if not mname.is_empty():
+	if not mname.is_empty() and _hud:
 		var slbl := str(move_info.get("step_label", ""))
-		_show_move_toast(("» %s [%s]" % [mname.to_upper(), slbl]) if not slbl.is_empty() else ("» %s" % mname.to_upper()), 1.1)
+		_hud.show_toast(("» %s [%s]" % [mname.to_upper(), slbl]) if not slbl.is_empty() else ("» %s" % mname.to_upper()), 1.1)
 
 	var proj_count := int(move_info.get("proj_count", 0))
 	var dmg := float(move_info.get("dmg", 10.0))
@@ -745,382 +709,54 @@ func _hit_mokujin(char_id: String, _dmg: float) -> void:
 	GameState.register_combo(_combo_count)
 	AudioManager.play_sfx("fatality" if _combo_count >= 5 else "hit")
 	_spawn_spark_burst(_mokujin_pos + Vector3(0, 1.2, 0), Color("#ff182e") if GameState.gore_enabled else Color("#66ff33"), 12 if _combo_count >= 5 else 7)
-	if _combo_lbl:
-		_combo_lbl.visible = true
-		_combo_lbl.text = ("%d HIT COMBO!\nBRUTAL!" % _combo_count) if _combo_count >= 5 else ("%d HIT COMBO!" % _combo_count)
-		if is_inside_tree():
-			if _combo_tween != null and _combo_tween.is_valid():
-				_combo_tween.kill()
-			_combo_lbl.pivot_offset = _combo_lbl.size * 0.5
-			_combo_lbl.scale = Vector2(1.22, 1.22)
-			_combo_tween = create_tween()
-			_combo_tween.tween_property(_combo_lbl, "scale", Vector2.ONE, 0.14)
+	if _hud:
+		_hud.show_combo(_combo_count, "BRUTAL!" if _combo_count >= 5 else "")
 
-func _build_hud() -> void:
-	var canvas := CanvasLayer.new()
-	canvas.name = "HubHud"
-	add_child(canvas)
-
-	var vig := ColorRect.new()
-	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vmat := ShaderMaterial.new()
-	vmat.shader = load("res://shaders/vignette_grade.gdshader")
-	vig.material = vmat
-	canvas.add_child(vig)
-
-	_hud_root = Control.new()
-	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(_hud_root)
-
-	var tl := PanelContainer.new()
-	tl.position = Vector2(20, 18)
-	tl.custom_minimum_size = Vector2(390, 0)
-	tl.theme_type_variation = &"DarkGlassPanel"
-	_hud_root.add_child(tl)
-	UiThemeFactory.add_corner_brackets(tl, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
-
-	var tl_vb := VBoxContainer.new()
-	tl_vb.add_theme_constant_override("separation", 6)
-	tl.add_child(tl_vb)
-
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 8)
-	tl_vb.add_child(hdr)
-	_active_portrait_slot = Control.new()
-	_active_portrait_slot.name = "HubActivePortraitSlot"
-	_active_portrait_slot.custom_minimum_size = Vector2(44, 44)
-	_active_portrait_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_active_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hdr.add_child(_active_portrait_slot)
-	_active_char_lbl = Label.new()
-	_active_char_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_active_char_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_font_size(_active_char_lbl, 17, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	hdr.add_child(_active_char_lbl)
-
-	var pt_chip := PanelContainer.new()
-	pt_chip.theme_type_variation = &"CapsuleChip"
-	hdr.add_child(pt_chip)
-	_points_lbl = Label.new()
-	_points_lbl.text = "PT COMBO: %d" % GameState.combo_points
-	_points_lbl.theme_type_variation = &"WarnLabel"
-	UiThemeFactory.apply_caption(_points_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	pt_chip.add_child(_points_lbl)
-
-	_rank_lbl = Label.new()
-	_rank_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_rank_lbl.text = "RANK: %s  •  KARMA: %s" % [GameState.rank, GameState.karma_label]
-	_rank_lbl.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(_rank_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	tl_vb.add_child(_rank_lbl)
-
-	_energy_bar = UiThemeFactory.SegmentedBar.new(16, UiThemeFactory.COL_ACCENT, Vector2(340, 12))
-	_energy_bar.ratio = 1.0
-	tl_vb.add_child(_energy_bar)
-
-	_ability_hint_lbl = Label.new()
-	_ability_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ability_hint_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_label(_ability_hint_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	tl_vb.add_child(_ability_hint_lbl)
-
-	var seg_wrap := PanelContainer.new()
-	seg_wrap.theme_type_variation = &"CapsuleChip"
-	tl_vb.add_child(seg_wrap)
-	var party_row := HBoxContainer.new()
-	party_row.add_theme_constant_override("separation", 4)
-	seg_wrap.add_child(party_row)
-	for i in range(GameDatabase.PLAYABLE_PROLOGUE_IDS.size()):
-		var cid := GameDatabase.PLAYABLE_PROLOGUE_IDS[i]
-		var ch := GameDatabase.get_character(cid)
-		var btn := Button.new()
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.pressed.connect(_on_party_btn_pressed.bind(cid))
-		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
-		party_row.add_child(btn)
-		_party_btns[cid] = btn
-
-	var tr := PanelContainer.new()
-	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -380
-	tr.offset_right = -20
-	tr.offset_top = 18
-	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tr.grow_vertical = Control.GROW_DIRECTION_END
-	tr.custom_minimum_size = Vector2(360, 0)
-	tr.theme_type_variation = &"DarkGlassPanel"
-	_hud_root.add_child(tr)
-	UiThemeFactory.add_corner_brackets(tr, UiThemeFactory.COL_CYAN, 18.0, 1.2)
-
-	var tr_vb := VBoxContainer.new()
-	tr_vb.add_theme_constant_override("separation", 6)
-	tr.add_child(tr_vb)
-
-	var tr_hdr := HBoxContainer.new()
-	tr_vb.add_child(tr_hdr)
-	var tr_title := Label.new()
-	tr_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tr_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tr_title.text = "NUOVO MONDO"
-	UiThemeFactory.apply_label(tr_title, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	tr_hdr.add_child(tr_title)
-	tr_hdr.add_child(UiThemeFactory.make_status_pill("VALLE v1.1", UiThemeFactory.COL_CYAN))
-
-	_beacon_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(320, 12))
-	_beacon_bar.ratio = float(GameState.beacons_activated.size()) / 3.0
-	tr_vb.add_child(_beacon_bar)
-
-	_status_lbl = Label.new()
-	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status_lbl.theme_type_variation = &"DossierLabel"
-	UiThemeFactory.apply_label(_status_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	tr_vb.add_child(_status_lbl)
-
-	_compass_lbl = Label.new()
-	_compass_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_compass_lbl.text = "RADAR: INIZIALIZZAZIONE..."
-	_compass_lbl.theme_type_variation = &"CyanLabel"
-	UiThemeFactory.apply_caption(_compass_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	tr_vb.add_child(_compass_lbl)
-
-	_device_lbl = Label.new()
-	_device_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_device_lbl.theme_type_variation = &"MutedLabel"
-	UiThemeFactory.apply_caption(_device_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	tr_vb.add_child(_device_lbl)
-
-	_combo_lbl = Label.new()
-	_combo_lbl.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	_combo_lbl.offset_left = -360
-	_combo_lbl.offset_right = -26
-	_combo_lbl.offset_top = -40
-	_combo_lbl.offset_bottom = 40
-	_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UiThemeFactory.style_combo_label(_combo_lbl, 34, UiThemeFactory.COL_DANGER)
-	_combo_lbl.visible = false
-	_hud_root.add_child(_combo_lbl)
-
-	# Dynamic Island move/status pill (top-center)
-	var island := PanelContainer.new()
-	island.name = "DynamicIslandToast"
-	island.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	island.offset_left = -200
-	island.offset_right = 200
-	island.offset_top = 18
-	island.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	island.grow_vertical = Control.GROW_DIRECTION_END
-	island.custom_minimum_size = Vector2(380, 0)
-	island.theme_type_variation = &"DynamicIslandPanel"
-	island.visible = false
-	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.add_child(island)
-	_move_toast_lbl = Label.new()
-	_move_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_move_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_move_toast_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	island.add_child(_move_toast_lbl)
-	_move_toast_lbl.set_meta("island_panel", island)
-
-	var speed_pill := PanelContainer.new()
-	speed_pill.name = "SpeedometerPill"
-	speed_pill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	speed_pill.offset_left = -330
-	speed_pill.offset_right = -22
-	speed_pill.offset_bottom = -20
-	speed_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	speed_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	speed_pill.custom_minimum_size = Vector2(280, 0)
-	speed_pill.theme_type_variation = &"WarnPanel"
-	speed_pill.visible = false
-	_hud_root.add_child(speed_pill)
-	_speed_lbl = Label.new()
-	_speed_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_speed_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_speed_lbl.theme_type_variation = &"WarnLabel"
-	UiThemeFactory.apply_subheading(_speed_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_speed_lbl.visible = false
-	speed_pill.add_child(_speed_lbl)
-	_speed_lbl.set_meta("speed_pill", speed_pill)
-
-	_prompt_panel = PanelContainer.new()
-	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt_panel.offset_left = -300
-	_prompt_panel.offset_right = 300
-	_prompt_panel.offset_bottom = -40
-	_prompt_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prompt_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_prompt_panel.custom_minimum_size = Vector2(560, 0)
-	_prompt_panel.theme_type_variation = &"DynamicIslandPanel"
-	_prompt_panel.visible = false
-	_hud_root.add_child(_prompt_panel)
-	_prompt_lbl = Label.new()
-	_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_prompt_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_prompt_panel.add_child(_prompt_lbl)
-
-	_overlay_layer = Control.new()
-	_overlay_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_overlay_layer.visible = false
-	_hud_root.add_child(_overlay_layer)
-
-	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.04, 0.62)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_overlay_layer.add_child(dim)
-
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -450
-	panel.offset_right = 450
-	panel.offset_top = -265
-	panel.offset_bottom = 265
-	panel.theme_type_variation = &"DarkGlassPanel"
-	_overlay_layer.add_child(panel)
-	UiThemeFactory.add_corner_brackets(panel, UiThemeFactory.COL_ACCENT, 22.0, 1.2)
-
-	var ov_vb := VBoxContainer.new()
-	ov_vb.add_theme_constant_override("separation", 10)
-	panel.add_child(ov_vb)
-
-	var ov_hdr := HBoxContainer.new()
-	ov_hdr.add_theme_constant_override("separation", 10)
-	ov_vb.add_child(ov_hdr)
-	var tag_p := UiThemeFactory.make_dossier_tag("BUNKER FILE")
-	_overlay_tag = tag_p.get_child(0) as Label
-	ov_hdr.add_child(tag_p)
-	_overlay_title = Label.new()
-	_overlay_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_overlay_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_overlay_title.theme_type_variation = &"HeadingLabel"
-	UiThemeFactory.apply_heading(_overlay_title)
-	ov_hdr.add_child(_overlay_title)
-	_overlay_close_btn = Button.new()
-	_overlay_close_btn.text = "CHIUDI"
-	_overlay_close_btn.pressed.connect(_close_overlay)
-	ov_hdr.add_child(_overlay_close_btn)
-
-	_overlay_scroll = ScrollContainer.new()
-	_overlay_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	ov_vb.add_child(_overlay_scroll)
-	_overlay_body = VBoxContainer.new()
-	_overlay_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_overlay_scroll.add_child(_overlay_body)
-
-func _show_move_toast(text: String, dur: float = 1.6) -> void:
-	if _move_toast_lbl:
-		_move_toast_lbl.text = text
-		_move_toast_lbl.visible = true
-		if _move_toast_lbl.has_meta("island_panel"):
-			var ip: PanelContainer = _move_toast_lbl.get_meta("island_panel")
-			if is_instance_valid(ip):
-				ip.visible = true
-		_move_toast_timer = dur
-
-func _refresh_all_hud() -> void:
-	_refresh_active_char_hud()
+func _spawn_hud() -> void:
+	var hud_scene: PackedScene = load("res://scenes/ui/game_hud.tscn")
+	_hud = hud_scene.instantiate() as GameHud
+	_hud.name = "HubHud"
+	_hud.overlay_visibility_changed.connect(func(is_open: bool):
+		if _player:
+			_player.movement_locked = is_open or _in_vehicle
+		if _buggy != null:
+			_buggy.movement_locked = is_open
+	)
+	_hud.party_character_selected.connect(_on_party_btn_pressed)
+	_hud.return_to_title_requested.connect(_return_to_hub)
+	add_child(_hud)
+	_hud.set_status_header("NUOVO MONDO", "VALLE v1.1")
+	_hud.set_compass_text("RADAR: INIZIALIZZAZIONE...")
+	_hud.configure_overlay_copy(
+		"~NUOVO MONDO~ — PAUSA",
+		"Spara ai barili o colpisci Mokujin-X nel poligono a Est per guadagnare punti!",
+		"COMANDI — ~NUOVO MONDO~",
+		"• {MOVE}: Movimento   • {JUMP}: Salto\n"
+		+ "• [1-4] / {SWITCH_NEXT}: Switch Personaggi\n"
+		+ "• {LIGHT}: Attacco Leggero / Sparo Plasma (AleDez)\n"
+		+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
+		+ "• {DASH}: Scatto rapido\n"
+		+ "• {CAM_HOLD} o {CAM_ROT}: Ruota camera (tasto dedicato)\n"
+		+ "• {AUTO_CAM}: Attiva/Disattiva Auto-Cam\n"
+		+ "• {INTERACT}: Radio-Fari, Buggy, Bunker, Torneo, Jukebox\n"
+		+ "• {MOVELIST}: Lista Mosse & Combo sbloccabili"
+	)
+	_hud.update_active_character(_player.active_char_id)
 	_refresh_status()
-	if _device_lbl:
-		_device_lbl.text = InputPromptManager.get_compact_device_hint()
-	if _overlay_layer and _overlay_layer.visible:
-		if _overlay_kind == "movelist":
-			_show_movelist()
-		elif _overlay_kind == "help":
-			_show_help()
-
-func _refresh_active_char_hud() -> void:
-	if not _player or not _active_char_lbl:
-		return
-	var cid := _player.active_char_id
-	var ch := GameDatabase.get_character(cid)
-	if ch.is_empty():
-		return
-	var acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
-	if _active_portrait_slot != null:
-		for c in _active_portrait_slot.get_children():
-			c.queue_free()
-		_active_portrait_slot.add_child(UiThemeFactory.make_portrait_badge(cid, acc, Vector2(44, 44)))
-	_active_char_lbl.text = "%s  ·  %s" % [ch["name"], ch["role"]]
-	_ability_hint_lbl.text = InputPromptManager.format_tokens("%s  •  %s" % [str(ch["ability_name"]), str(ch["ability_hint"])])
-	if _energy_bar:
-		_energy_bar.fill_color = acc
-		_energy_bar.queue_redraw()
-	for k in _party_btns.keys():
-		var b: Button = _party_btns[k]
-		var sel: bool = str(k) == cid
-		b.theme_type_variation = &"PrimaryButton" if sel else &""
 
 func _refresh_status() -> void:
-	if _beacon_bar:
-		_beacon_bar.ratio = float(GameState.beacons_activated.size()) / 3.0
-	if _status_lbl:
-		_status_lbl.text = InputPromptManager.format_tokens(
+	if _hud:
+		_hud.set_status_progress(
+			float(GameState.beacons_activated.size()) / 3.0,
 			"RADIO-FARI: %d/3  •  {MOVELIST} Lista Mosse\n{HELP} Comandi  {INTERACT} Buggy/Fari  {PAUSE} Pausa" % GameState.beacons_activated.size()
 		)
 
-func _clear_overlay() -> void:
-	for c in _overlay_body.get_children():
-		c.queue_free()
-
 func _on_party_btn_pressed(char_id: String) -> void:
-	if _paused or _in_vehicle or _player == null:
+	if _in_vehicle or _player == null:
 		return
-	if _overlay_layer != null and _overlay_layer.visible:
+	if _hud != null and _hud.is_blocking_input():
 		return
 	_player.switch_character(char_id)
-
-func _close_overlay() -> void:
-	_overlay_layer.visible = false
-	_overlay_kind = ""
-	_paused = false
-	_player.movement_locked = _in_vehicle
-	if _buggy != null:
-		_buggy.movement_locked = false
-	_overlay_focus_scope.close(true)
-
-func _open_overlay_focus() -> void:
-	_overlay_focus_scope.set_scroll_container(_overlay_scroll)
-	_overlay_focus_scope.open(_overlay_layer, null, _overlay_close_btn, [], _overlay_body)
-
-func _toggle_pause() -> void:
-	if _overlay_layer.visible:
-		_close_overlay()
-		return
-	_clear_overlay()
-	_overlay_kind = "pause"
-	_paused = true
-	_player.movement_locked = true
-	if _buggy != null:
-		_buggy.movement_locked = true
-	_overlay_tag.text = "IMPOSTAZIONI"
-	_overlay_title.text = "~NUOVO MONDO~ — PAUSA"
-	for t in [
-		{"key": "auto_camera", "label": "Auto-Cam Fluida (Consigliata)", "val": GameState.auto_camera},
-		{"key": "bloom_enabled", "label": "HDR Glow / Bloom", "val": GameState.bloom_enabled},
-		{"key": "ssao_enabled", "label": "SSAO", "val": GameState.ssao_enabled},
-		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica", "val": GameState.volumetric_fog_enabled},
-		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati", "val": GameState.outline_enabled},
-	]:
-		var chk := CheckButton.new()
-		chk.text = t["label"]
-		chk.button_pressed = t["val"]
-		chk.toggled.connect(func(v: bool): GameState.set_setting(t["key"], v))
-		_overlay_body.add_child(chk)
-	var resume := Button.new()
-	resume.text = "RIPRENDI"
-	resume.pressed.connect(_close_overlay)
-	_overlay_body.add_child(resume)
-	var back := Button.new()
-	back.text = "TORNA AL TERMINALE"
-	back.pressed.connect(_return_to_hub)
-	_overlay_body.add_child(back)
-	_overlay_layer.visible = true
-	_open_overlay_focus()
 
 func _return_to_hub() -> void:
 	if has_node("/root/HubSceneRouter"):
@@ -1133,97 +769,6 @@ func _go_to_scene(scene_path: String, destination_title: String = "") -> void:
 		get_node("/root/HubSceneRouter").call("go_to_scene_async", scene_path, true, "", destination_title)
 	elif get_tree() != null:
 		get_tree().change_scene_to_file(scene_path)
-
-func _show_movelist() -> void:
-	_clear_overlay()
-	_overlay_kind = "movelist"
-	_player.movement_locked = true
-	if _buggy != null:
-		_buggy.movement_locked = true
-	var cid := _player.active_char_id
-	var ch := GameDatabase.get_character(cid)
-	_overlay_tag.text = InputPromptManager.get_device_label()
-	_overlay_title.text = "LISTA MOSSE & COMBO — %s" % str(ch.get("name", "")).to_upper()
-	var hdr := Label.new()
-	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hdr.text = "Punti Combo disponibili: %d  |  Spara ai barili o colpisci Mokujin-X nel poligono a Est per guadagnare punti!" % GameState.combo_points
-	hdr.theme_type_variation = &"DossierLabel"
-	_overlay_body.add_child(hdr)
-
-	for combo in CombatDatabase.get_combos_for_character(cid):
-		var combo_id := str(combo["id"])
-		var unlocked := GameState.is_combo_unlocked(combo_id)
-		var cost := int(combo.get("cost", 0))
-		var card := PanelContainer.new()
-		card.theme_type_variation = &"DarkGlassPanel" if unlocked else &""
-		_overlay_body.add_child(card)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		card.add_child(row)
-		var vb := VBoxContainer.new()
-		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vb.add_theme_constant_override("separation", 4)
-		row.add_child(vb)
-		var thdr := HBoxContainer.new()
-		vb.add_child(thdr)
-		thdr.add_child(UiThemeFactory.make_status_pill(str(combo.get("tier", "BASE")), UiThemeFactory.COL_CYAN if unlocked else UiThemeFactory.COL_WARN))
-		var t_lbl := Label.new()
-		t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		t_lbl.text = str(combo["name"])
-		t_lbl.theme_type_variation = &"" if unlocked else &"DossierLabel"
-		UiThemeFactory.apply_body(t_lbl)
-		thdr.add_child(t_lbl)
-		var c_lbl := Label.new()
-		c_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		c_lbl.text = "%s  •  DMG %.0f" % [InputPromptManager.format_steps(combo.get("steps", [])), float(combo.get("dmg", 0.0))]
-		c_lbl.theme_type_variation = &"AccentLabel" if unlocked else &"MutedLabel"
-		UiThemeFactory.apply_label(c_lbl)
-		vb.add_child(c_lbl)
-		var d_lbl := Label.new()
-		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d_lbl.text = str(combo.get("desc", ""))
-		d_lbl.theme_type_variation = &"MutedLabel"
-		UiThemeFactory.apply_caption(d_lbl)
-		vb.add_child(d_lbl)
-		if not unlocked:
-			var ub := Button.new()
-			ub.text = "SBLOCCA (%d PT)" % cost
-			ub.disabled = GameState.combo_points < cost
-			ub.pressed.connect(func():
-				if GameState.unlock_combo(combo_id, true):
-					AudioManager.play_sfx("relay_on")
-					_show_move_toast("SBLOCCATA: %s!" % str(combo["name"]), 2.0)
-					_show_movelist()
-			)
-			row.add_child(ub)
-	_overlay_layer.visible = true
-	_open_overlay_focus()
-
-func _show_help() -> void:
-	_clear_overlay()
-	_overlay_kind = "help"
-	_player.movement_locked = true
-	if _buggy != null:
-		_buggy.movement_locked = true
-	_overlay_tag.text = InputPromptManager.get_device_label()
-	_overlay_title.text = "COMANDI — ~NUOVO MONDO~"
-	var l := Label.new()
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.text = InputPromptManager.format_tokens(
-		"• {MOVE}: Movimento   • {JUMP}: Salto\n"
-		+ "• [1-4] / {SWITCH_NEXT}: Switch Personaggi\n"
-		+ "• {LIGHT}: Attacco Leggero / Sparo Plasma (AleDez)\n"
-		+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
-		+ "• {DASH}: Scatto rapido\n"
-		+ "• {CAM_HOLD} o {CAM_ROT}: Ruota camera (tasto dedicato)\n"
-		+ "• {AUTO_CAM}: Attiva/Disattiva Auto-Cam\n"
-		+ "• {INTERACT}: Radio-Fari, Buggy, Bunker, Torneo, Jukebox\n"
-		+ "• {MOVELIST}: Lista Mosse & Combo sbloccabili"
-	)
-	_overlay_body.add_child(l)
-	_overlay_layer.visible = true
-	_open_overlay_focus()
 
 func _find_safe_dismount_position() -> Vector3:
 	var bpos: Vector3 = _buggy.global_position
@@ -1262,23 +807,23 @@ func _toggle_vehicle() -> void:
 	_in_vehicle = not _in_vehicle
 	_buggy.set_driven(_in_vehicle)
 	_player.visible = not _in_vehicle
-	_player.movement_locked = _in_vehicle
+	_player.movement_locked = _in_vehicle or (_hud != null and _hud.is_blocking_input())
 	var pcam := _player.get_node_or_null("CameraPivot/PlayerCameraSpring/PlayerCamera") as Camera3D
 	if pcam:
 		pcam.current = not _in_vehicle
 	if not _in_vehicle:
 		_player.velocity = Vector3.ZERO
 		_player.global_position = _find_safe_dismount_position()
-	_speed_lbl.visible = _in_vehicle
-	if _speed_lbl.has_meta("speed_pill"):
-		var sp: PanelContainer = _speed_lbl.get_meta("speed_pill")
-		if is_instance_valid(sp):
-			sp.visible = _in_vehicle
+	if _hud:
+		_hud.set_speedometer(_in_vehicle, ("%d KM/H  {DASH} Boost  {INTERACT} Scendi" % _buggy.get_speed_kmh()) if _in_vehicle else "")
+		if _in_vehicle:
+			_last_prompt_raw = ""
+			_hud.set_prompt("")
 	_last_speed_kmh = -1
 	AudioManager.play_sfx("switch")
 
 func _update_compass(focus_pos: Vector3) -> void:
-	if _compass_lbl == null:
+	if _hud == null:
 		return
 	var best_name := ""
 	var best_vec := Vector3.ZERO
@@ -1308,20 +853,11 @@ func _update_compass(focus_pos: Vector3) -> void:
 		text = "RADAR: %s • %dm [%s]" % [best_name, dist, dirs[idx]]
 	if text != _last_compass_text:
 		_last_compass_text = text
-		_compass_lbl.text = text
+		_hud.set_compass_text(text)
 
 func _process(delta: float) -> void:
 	_time_acc += delta
 	var focus_pos: Vector3 = _buggy.global_position if _in_vehicle else _player.global_position
-
-	if _move_toast_timer > 0.0:
-		_move_toast_timer -= delta
-		if _move_toast_timer <= 0.0:
-			_move_toast_lbl.visible = false
-			if _move_toast_lbl.has_meta("island_panel"):
-				var ip: PanelContainer = _move_toast_lbl.get_meta("island_panel")
-				if is_instance_valid(ip):
-					ip.visible = false
 
 	for fl_info in _flicker_lights:
 		var fl: OmniLight3D = fl_info["light"]
@@ -1338,8 +874,8 @@ func _process(delta: float) -> void:
 		_combo_decay -= delta
 		if _combo_decay <= 0.0:
 			_combo_count = 0
-			if _combo_lbl:
-				_combo_lbl.visible = false
+			if _hud:
+				_hud.show_combo(0)
 
 	var space := get_world_3d().direct_space_state
 	for i in range(_projectiles.size() - 1, -1, -1):
@@ -1381,67 +917,7 @@ func _process(delta: float) -> void:
 				n.queue_free()
 			_projectiles.remove_at(i)
 
-	for i in range(_vfx_list.size() - 1, -1, -1):
-		var v: Dictionary = _vfx_list[i]
-		var kind := str(v.get("kind", "spark"))
-		var n: Node = v["node"]
-		var is_pooled := bool(v.get("pooled", false))
-		if is_pooled and (not is_instance_valid(n) or int(n.get_meta("pool_gen", -1)) != int(v.get("pool_gen", -2))):
-			var stale_last := _vfx_list.size() - 1
-			if i != stale_last:
-				_vfx_list[i] = _vfx_list[stale_last]
-			_vfx_list.pop_back()
-			continue
-		var expired := false
-		if kind == "spark":
-			v["life"] = float(v["life"]) - delta
-			var vel: Vector3 = v["vel"]
-			vel.y -= 16.0 * delta
-			v["vel"] = vel
-			if is_instance_valid(n):
-				(n as Node3D).position += vel * delta
-			expired = float(v["life"]) <= 0.0
-		elif kind == "flash":
-			v["t"] = float(v["t"]) + delta
-			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n) and n is OmniLight3D:
-				var base_e := float(v.get("base_energy", 8.5 * (0.22 if GameState.reduce_flash_enabled else 1.0)))
-				(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
-			expired = prog >= 1.0
-		elif kind == "beam":
-			v["t"] = float(v["t"]) + delta
-			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var br := float(v.get("base_r", 0.14)) * lerpf(1.0, 0.08, prog)
-				(n as Node3D).scale = Vector3(br, float(v.get("base_len", 1.0)), br)
-			expired = prog >= 1.0
-		elif kind == "pillar":
-			v["t"] = float(v["t"]) + delta
-			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var sy := sin(prog * PI) * float(v.get("target", 1.35))
-				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
-			expired = prog >= 1.0
-		else:
-			v["t"] = float(v["t"]) + delta
-			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
-			if is_instance_valid(n):
-				var s := lerpf(0.32, float(v["target"]), prog)
-				(n as Node3D).scale = Vector3(s, s, s)
-			expired = prog >= 1.0
-		if expired:
-			if is_pooled:
-				if is_instance_valid(n):
-					if _vfx_pool != null:
-						_vfx_pool.release_node(n)
-					elif n is Node3D:
-						(n as Node3D).visible = false
-			elif is_instance_valid(n):
-				n.queue_free()
-			var last_idx := _vfx_list.size() - 1
-			if i != last_idx:
-				_vfx_list[i] = _vfx_list[last_idx]
-			_vfx_list.pop_back()
+	VfxFactory.update_vfx_list(_vfx_list, delta, _vfx_pool)
 
 	_interact_timer -= delta
 	var do_scan := _interact_timer <= 0.0
@@ -1453,8 +929,12 @@ func _process(delta: float) -> void:
 		var kmh := _buggy.get_speed_kmh()
 		if kmh != _last_speed_kmh:
 			_last_speed_kmh = kmh
-			_speed_lbl.text = InputPromptManager.format_tokens("%d KM/H  {DASH} Boost  {INTERACT} Scendi" % kmh)
-		_prompt_panel.visible = false
+			if _hud:
+				_hud.set_speedometer(true, "%d KM/H  {DASH} Boost  {INTERACT} Scendi" % kmh)
+		if not _last_prompt_raw.is_empty():
+			_last_prompt_raw = ""
+			if _hud:
+				_hud.set_prompt("")
 		return
 
 	if not do_scan:
@@ -1477,32 +957,32 @@ func _process(delta: float) -> void:
 	var p_raw := str(best.get("prompt", ""))
 	if p_raw != _last_prompt_raw:
 		_last_prompt_raw = p_raw
-		_prompt_lbl.text = InputPromptManager.format_tokens(p_raw) if not p_raw.is_empty() else ""
-	_prompt_panel.visible = not p_raw.is_empty() and not _overlay_layer.visible
-
-func _input(event: InputEvent) -> void:
-	if _overlay_layer != null and _overlay_layer.visible:
-		if _overlay_focus_scope.handle_input(event, _overlay_scroll):
-			return
+		if _hud:
+			_hud.set_prompt(p_raw)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _overlay_layer != null and _overlay_layer.visible and event.is_action_pressed("ui_cancel"):
+	if not _hud:
+		return
+	if _hud.is_blocking_input() and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_close_overlay()
+		_hud.close_overlay()
 		return
 	if event.is_action_pressed("pause"):
-		_toggle_pause()
+		if _hud.is_blocking_input():
+			_hud.close_overlay()
+		else:
+			_hud.show_pause()
 	elif event.is_action_pressed("movelist") and not _in_vehicle:
-		if _overlay_layer.visible and _overlay_kind == "movelist":
-			_close_overlay()
+		if _hud.get_active_overlay_kind() == "movelist":
+			_hud.close_overlay()
 		else:
-			_show_movelist()
+			_hud.show_movelist(_player.active_char_id)
 	elif event.is_action_pressed("help") and not _in_vehicle:
-		if _overlay_layer.visible and _overlay_kind == "help":
-			_close_overlay()
+		if _hud.get_active_overlay_kind() == "help":
+			_hud.close_overlay()
 		else:
-			_show_help()
-	elif event.is_action_pressed("interact") and not _overlay_layer.visible:
+			_hud.show_help()
+	elif event.is_action_pressed("interact") and not _hud.is_blocking_input():
 		if _in_vehicle:
 			_toggle_vehicle()
 		elif not _active_interactable.is_empty():
@@ -1514,7 +994,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				"tournament":
 					_go_to_scene(TOURNAMENT_SCENE_PATH, "Antico Torneo ShadowSlug")
 				"movelist":
-					_show_movelist()
+					_hud.show_movelist(_player.active_char_id)
 				"jukebox":
 					var tracks := AudioManager.get_track_list()
 					var cur := AudioManager.get_current_track()
@@ -1525,7 +1005,7 @@ func _unhandled_input(event: InputEvent) -> void:
 							break
 					AudioManager.play_music(str(tracks[idx]["id"]))
 					AudioManager.play_sfx("relay_on")
-					_show_move_toast("JUKEBOX: %s" % str(tracks[idx]["title"]), 2.2)
+					_hud.show_toast("JUKEBOX: %s" % str(tracks[idx]["title"]), 2.2)
 				"beacon":
 					var bid := str(_active_interactable["beacon_id"])
 					if GameState.unlock_beacon(bid):
@@ -1533,5 +1013,5 @@ func _unhandled_input(event: InputEvent) -> void:
 						var bm: MeshInstance3D = _beacon_beams.get(bid)
 						if bm:
 							bm.material_override = CharacterModelBuilder.make_pbr_mat(Color("#66ff33"), 0.1, 0.0, false, Color("#66ff33"), 4.0)
-						_show_move_toast("RADIO-FARO ATTIVO! +3 PT COMBO", 2.2)
+						_hud.show_toast("RADIO-FARO ATTIVO! +3 PT COMBO", 2.2)
 						_refresh_status()

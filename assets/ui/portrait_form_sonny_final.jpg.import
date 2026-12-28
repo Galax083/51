@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://g7e4a47ru3kp"
-path="res://.godot/imported/card_sonny_sawjer.jpg-efdbf248297eeaac77ab3866b5dfc60c.ctex"
+uid="uid://bypmthn7iyt6s"
+path="res://.godot/imported/portrait_form_sonny_final.jpg-9fb25f20029e83914ea5d96b0c7eb463.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/card_sonny_sawjer.jpg"
-dest_files=["res://.godot/imported/card_sonny_sawjer.jpg-efdbf248297eeaac77ab3866b5dfc60c.ctex"]
+source_file="res://assets/ui/portrait_form_sonny_final.jpg"
+dest_files=["res://.godot/imported/portrait_form_sonny_final.jpg-9fb25f20029e83914ea5d96b0c7eb463.ctex"]
 
 [params]
 
