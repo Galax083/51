@@ -657,9 +657,25 @@ func _on_settings_changed() -> void:
 		UiThemeFactory.apply_panel_style(_p_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	if _e_card and is_instance_valid(_e_card):
 		UiThemeFactory.apply_panel_style(_e_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	if _pause_hold_panel and is_instance_valid(_pause_hold_panel):
+		UiThemeFactory.apply_panel_style(
+			_pause_hold_panel,
+			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.055, 0.082, 0.072, 0.92), 1)
+		)
+	if _patto_safe_banner and is_instance_valid(_patto_safe_banner):
+		UiThemeFactory.apply_panel_style(
+			_patto_safe_banner,
+			UiThemeFactory.make_accent_border_box_style(
+				Color(0.05, 0.06, 0.08, 0.92), Color(0.68, 0.24, 0.30, 0.90), 6, 2, 6, 16, 8
+			)
+		)
 	UiThemeFactory.refresh_node_typography(self)
 	if _pause_modal != null and is_instance_valid(_pause_modal):
 		_pause_modal.refresh_theme_and_settings()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay):
+		_pause_overlay.refresh_high_contrast()
+	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
+		_reconnect_modal.refresh_high_contrast()
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 
@@ -1216,22 +1232,24 @@ func _build_hud(arena_id: String) -> void:
 	_pause_hold_panel.offset_top = -84
 	_pause_hold_panel.offset_bottom = -20
 	_pause_hold_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pause_hold_panel.add_theme_stylebox_override(
-		"panel",
+	UiThemeFactory.apply_panel_style(
+		_pause_hold_panel,
 		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.055, 0.082, 0.072, 0.92), 1)
 	)
 	_pause_hold_panel.visible = false
 	root.add_child(_pause_hold_panel)
 
-	var hold_vb := VBoxContainer.new()
+	var hold_vb := UiThemeFactory.make_vbox(5)
 	hold_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hold_vb.add_theme_constant_override("separation", 5)
 	_pause_hold_panel.add_child(hold_vb)
 
-	_pause_hold_lbl = Label.new()
-	_pause_hold_lbl.text = "2P LOCALE · TIENI PREMUTO PAUSA (0.6s)"
-	_pause_hold_lbl.add_theme_font_size_override("font_size", 11)
-	_pause_hold_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_pause_hold_lbl = UiThemeFactory.make_label(
+		"2P LOCALE · TIENI PREMUTO PAUSA (0.6s)",
+		"caption",
+		UiThemeFactory.COL_TEXT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	hold_vb.add_child(_pause_hold_lbl)
 
 	_pause_hold_bar = UiThemeFactory.SegmentedBar.new(12, Color("#39ff14"), Vector2(250, 10))
@@ -1330,9 +1348,8 @@ func _build_training_controls(parent: Control) -> void:
 	vb.add_child(m_opt)
 
 	# Record / Playback controls
-	var rec_row := HBoxContainer.new()
+	var rec_row := UiThemeFactory.make_hbox(4)
 	rec_row.name = "TrainingRecordPlaybackRow"
-	rec_row.add_theme_constant_override("separation", 4)
 	vb.add_child(rec_row)
 
 	_training_rec_btn = Button.new()
@@ -1350,9 +1367,8 @@ func _build_training_controls(parent: Control) -> void:
 	rec_row.add_child(_training_play_btn)
 
 	# Positional Corner Reset Row
-	var pos_row := HBoxContainer.new()
+	var pos_row := UiThemeFactory.make_hbox(3)
 	pos_row.name = "TrainingSpawnPresetRow"
-	pos_row.add_theme_constant_override("separation", 3)
 	vb.add_child(pos_row)
 
 	_training_pos_left_btn = Button.new()
@@ -1387,9 +1403,8 @@ func _build_training_controls(parent: Control) -> void:
 	vb.add_child(_training_reset_btn)
 
 	# 4 Independent Resource Refill Pills (HP / SP / JP / SUB)
-	var refill_row := HBoxContainer.new()
+	var refill_row := UiThemeFactory.make_hbox(3)
 	refill_row.name = "TrainingResourceRefillRow"
-	refill_row.add_theme_constant_override("separation", 3)
 	vb.add_child(refill_row)
 
 	_training_regen_hp_btn = Button.new()
@@ -1695,8 +1710,8 @@ func _refresh_training_panel_buttons() -> void:
 		_training_rec_btn.text = (
 			"■ STOP REC" if is_rec else ("● REC %s" % InputPromptManager.format_tokens("{TRAINING_REC}"))
 		)
-		_training_rec_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_DANGER if is_rec else UiThemeFactory.COL_TEXT
+		UiThemeFactory.set_text_color(
+			_training_rec_btn, UiThemeFactory.COL_DANGER if is_rec else UiThemeFactory.COL_TEXT
 		)
 	if _training_play_btn != null and is_instance_valid(_training_play_btn):
 		var is_play: bool = _dummy_recorder != null and _dummy_recorder.is_playing()
@@ -1705,45 +1720,45 @@ func _refresh_training_panel_buttons() -> void:
 			"■ STOP" if is_play else ("▶ PLAY %s" % InputPromptManager.format_tokens("{TRAINING_PLAY}"))
 		)
 		_training_play_btn.disabled = not has_rec and not is_play
-		_training_play_btn.add_theme_color_override(
-			"font_color",
+		UiThemeFactory.set_text_color(
+			_training_play_btn,
 			UiThemeFactory.COL_ACCENT if is_play else (UiThemeFactory.COL_CYAN if has_rec else UiThemeFactory.COL_MUTED)
 		)
 	if _training_pos_left_btn != null and is_instance_valid(_training_pos_left_btn):
-		_training_pos_left_btn.add_theme_color_override(
-			"font_color",
+		UiThemeFactory.set_text_color(
+			_training_pos_left_btn,
 			UiThemeFactory.COL_ACCENT if _training_spawn_preset == "left_corner" else UiThemeFactory.COL_DOSSIER
 		)
 	if _training_pos_center_btn != null and is_instance_valid(_training_pos_center_btn):
-		_training_pos_center_btn.add_theme_color_override(
-			"font_color",
+		UiThemeFactory.set_text_color(
+			_training_pos_center_btn,
 			UiThemeFactory.COL_ACCENT if _training_spawn_preset == "center" else UiThemeFactory.COL_DOSSIER
 		)
 	if _training_pos_right_btn != null and is_instance_valid(_training_pos_right_btn):
-		_training_pos_right_btn.add_theme_color_override(
-			"font_color",
+		UiThemeFactory.set_text_color(
+			_training_pos_right_btn,
 			UiThemeFactory.COL_ACCENT if _training_spawn_preset == "right_corner" else UiThemeFactory.COL_DOSSIER
 		)
 	if _training_regen_hp_btn != null and is_instance_valid(_training_regen_hp_btn):
 		_training_regen_hp_btn.text = "HP ON" if _training_regen_hp else "HP OFF"
-		_training_regen_hp_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_ACCENT if _training_regen_hp else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(
+			_training_regen_hp_btn, UiThemeFactory.COL_ACCENT if _training_regen_hp else UiThemeFactory.COL_MUTED
 		)
 	if _training_regen_sp_btn != null and is_instance_valid(_training_regen_sp_btn):
 		_training_regen_sp_btn.text = "SP ON" if _training_regen_sp else "SP OFF"
-		_training_regen_sp_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_CYAN if _training_regen_sp else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(
+			_training_regen_sp_btn, UiThemeFactory.COL_CYAN if _training_regen_sp else UiThemeFactory.COL_MUTED
 		)
 	if _training_regen_jp_btn != null and is_instance_valid(_training_regen_jp_btn):
 		_training_regen_jp_btn.text = "JP ON" if _training_regen_jp else "JP OFF"
-		_training_regen_jp_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_WARN if _training_regen_jp else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(
+			_training_regen_jp_btn, UiThemeFactory.COL_WARN if _training_regen_jp else UiThemeFactory.COL_MUTED
 		)
 	if _training_regen_sub_btn != null and is_instance_valid(_training_regen_sub_btn):
 		var sub_tok: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
 		_training_regen_sub_btn.text = "%s ON" % sub_tok if _training_regen_sub else "%s OFF" % sub_tok
-		_training_regen_sub_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_ACCENT if _training_regen_sub else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(
+			_training_regen_sub_btn, UiThemeFactory.COL_ACCENT if _training_regen_sub else UiThemeFactory.COL_MUTED
 		)
 
 
@@ -1956,7 +1971,7 @@ func _build_training_drill_hud(parent: Control) -> void:
 		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		chip.autowrap_mode = TextServer.AUTOWRAP_OFF
-		chip.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
+		UiThemeFactory.apply_label_stylebox(chip, _tape_chip_normal_sb)
 		tape_row.add_child(chip)
 		_drill_tape_labels.append(chip)
 
@@ -2082,16 +2097,16 @@ func _refresh_drill_tape_ui() -> void:
 			lbl.text = "·"
 			UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_MUTED)
 			if _tape_chip_normal_sb != null:
-				lbl.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
+				UiThemeFactory.apply_label_stylebox(lbl, _tape_chip_normal_sb)
 		else:
 			var entry: Dictionary = hist[start_idx + (i - offset)]
 			lbl.text = str(entry.get("label", entry.get("token", "")))
 			if is_latest and _tape_chip_latest_sb != null:
-				lbl.add_theme_stylebox_override("normal", _tape_chip_latest_sb)
+				UiThemeFactory.apply_label_stylebox(lbl, _tape_chip_latest_sb)
 				UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_TEXT_DARK)
 			else:
 				if _tape_chip_normal_sb != null:
-					lbl.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
+					UiThemeFactory.apply_label_stylebox(lbl, _tape_chip_normal_sb)
 				UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_DOSSIER)
 
 
@@ -2189,16 +2204,12 @@ func _refresh_substitution_labels() -> void:
 		var p_glyph := _get_substitution_glyph(_player_fighter)
 		var p_ready := _p_sub_ratio >= 0.99
 		_p_sub_lbl.text = "%s PRONTA" % p_glyph if p_ready else "%s %d%%" % [p_glyph, int(roundf(_p_sub_ratio * 100.0))]
-		_p_sub_lbl.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED
-		)
+		UiThemeFactory.set_text_color(_p_sub_lbl, UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED)
 	if _e_sub_lbl:
 		var e_glyph := _get_substitution_glyph(_enemy_fighter)
 		var e_ready := _e_sub_ratio >= 0.99
 		_e_sub_lbl.text = "%s PRONTA" % e_glyph if e_ready else "%s %d%%" % [e_glyph, int(roundf(_e_sub_ratio * 100.0))]
-		_e_sub_lbl.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED
-		)
+		UiThemeFactory.set_text_color(_e_sub_lbl, UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED)
 
 
 func _update_guard_bar(bar: UiThemeFactory.SegmentedBar, ratio: float, is_guard_broken: bool) -> void:
@@ -2740,24 +2751,19 @@ func _build_patto_overlay() -> void:
 	_patto_safe_banner.offset_right = 280.0
 	_patto_safe_banner.offset_top = 86.0
 	_patto_safe_banner.offset_bottom = 136.0
-	var safe_sb := StyleBoxFlat.new()
-	safe_sb.bg_color = Color(0.05, 0.06, 0.08, 0.92)
-	safe_sb.border_color = Color(0.68, 0.24, 0.30, 0.90)
-	safe_sb.set_border_width_all(2)
-	safe_sb.border_width_left = 6
-	safe_sb.set_corner_radius_all(6)
-	safe_sb.content_margin_left = 16.0
-	safe_sb.content_margin_right = 16.0
-	safe_sb.content_margin_top = 8.0
-	safe_sb.content_margin_bottom = 8.0
-	_patto_safe_banner.add_theme_stylebox_override("panel", safe_sb)
+	var safe_sb := UiThemeFactory.make_accent_border_box_style(
+		Color(0.05, 0.06, 0.08, 0.92), Color(0.68, 0.24, 0.30, 0.90), 6, 2, 6, 16, 8
+	)
+	UiThemeFactory.apply_panel_style(_patto_safe_banner, safe_sb)
 	var safe_lbl := Label.new()
 	safe_lbl.name = "PattoSafeBannerLabel"
 	safe_lbl.text = "PATTO // JANKIE LINK — MANUELITO"
 	safe_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	safe_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	safe_lbl.add_theme_font_size_override("font_size", 20)
-	safe_lbl.add_theme_color_override("font_color", Color(0.95, 0.86, 0.88, 1.0))
+	UiThemeFactory.apply_font_size(safe_lbl, 20, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	UiThemeFactory.set_text_color(
+		safe_lbl, UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else Color(0.95, 0.86, 0.88, 1.0)
+	)
 	_patto_safe_banner.add_child(safe_lbl)
 	_patto_safe_banner.visible = false
 	layer.add_child(_patto_safe_banner)

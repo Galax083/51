@@ -7502,6 +7502,7 @@ func _ready() -> void:
 	_verify_focus_coordinator_and_joypad_remapping()
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
+	await _verify_ui_theme_centralization_and_overlays()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7509,6 +7510,117 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _verify_ui_theme_centralization_and_overlays() -> void:
+	var old_hc: bool = GameState.high_contrast_enabled
+	var old_scale: float = GameState.ui_text_scale
+
+	GameState.set_setting("high_contrast_enabled", false)
+	GameState.set_setting("ui_text_scale", 1.0)
+
+	# 1. MatchPauseOverlay
+	var pause_ov := MatchPauseOverlay.new()
+	add_child(pause_ov)
+	var pause_min_ok: bool = true
+	var pause_stack: Array[Node] = [pause_ov]
+	var pause_sample_lbl: Label = null
+	while not pause_stack.is_empty():
+		var n: Node = pause_stack.pop_back()
+		if n is Label or n is Button:
+			var ctrl := n as Control
+			if ctrl.has_meta("ui_typo_base_px"):
+				var fsz: int = ctrl.get_theme_font_size("font_size")
+				if fsz < UiThemeFactory.MIN_FONT_SIZE:
+					pause_min_ok = false
+				if pause_sample_lbl == null and n is Label and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE:
+					pause_sample_lbl = n as Label
+		for ch: Node in n.get_children():
+			pause_stack.append(ch)
+	var pause_panel_before: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var pause_bg_before: Color = pause_panel_before.bg_color if pause_panel_before != null else Color.TRANSPARENT
+	var pause_sz_before: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
+
+	# 2. GamepadReconnectModal
+	var reconnect_ov := GamepadReconnectModal.new()
+	add_child(reconnect_ov)
+	var rec_panel_before: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var rec_bg_before: Color = rec_panel_before.bg_color if rec_panel_before != null else Color.TRANSPARENT
+	var rec_sz_before: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
+
+	# 3. RuntimeRecoveryOverlay (autoload)
+	var recovery_ov: Node = get_tree().root.get_node_or_null("RuntimeRecoveryOverlay")
+	var recov_card: PanelContainer = recovery_ov.get("_card") as PanelContainer if recovery_ov != null else null
+	var recov_msg: Label = recovery_ov.get("_message_lbl") as Label if recovery_ov != null else null
+	var recov_panel_before: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_bg_before: Color = recov_panel_before.bg_color if recov_panel_before != null else Color.TRANSPARENT
+	var recov_sz_before: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
+
+	# 4. TournamentMovelistOverlay
+	var movelist_ov := TournamentMovelistOverlay.new()
+	movelist_ov.setup(false)
+	add_child(movelist_ov)
+	var mv_panel_before: StyleBoxFlat = movelist_ov.panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var mv_bg_before: Color = mv_panel_before.bg_color if mv_panel_before != null else Color.TRANSPARENT
+	var mv_sz_before: int = movelist_ov.summary_label.get_theme_font_size("font_size")
+
+	# Toggle High Contrast ON and scale up typography to 1.5x via live GameState.settings_changed
+	GameState.set_setting("high_contrast_enabled", true)
+	GameState.set_setting("ui_text_scale", 1.5)
+
+	var pause_panel_hc: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var pause_sz_after: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
+	var pause_hc_ok: bool = (
+		pause_min_ok
+		and pause_panel_hc != null
+		and pause_panel_hc.bg_color != pause_bg_before
+		and pause_panel_hc.border_color == UiThemeFactory.COL_HC_BORDER
+		and pause_sz_before >= UiThemeFactory.MIN_FONT_SIZE
+		and pause_sz_after > pause_sz_before
+	)
+	_check(pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK")
+
+	var rec_panel_hc: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var rec_sz_after: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
+	var rec_hc_ok: bool = (
+		rec_panel_hc != null
+		and rec_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
+		and rec_panel_hc.bg_color != rec_bg_before
+		and rec_sz_after > rec_sz_before
+	)
+	_check(rec_hc_ok, "UiThemeFactory: GamepadReconnectModal live High Contrast & ui_text_scale refresh OK")
+
+	var recov_panel_hc: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_sz_after: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
+	var recov_hc_ok: bool = (
+		recov_panel_hc != null
+		and recov_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
+		and recov_panel_hc.bg_color != recov_bg_before
+		and recov_sz_after > recov_sz_before
+	)
+	_check(recov_hc_ok, "UiThemeFactory: RuntimeRecoveryOverlay live High Contrast & ui_text_scale refresh OK")
+
+	var mv_panel_hc: StyleBoxFlat = movelist_ov.panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var mv_sz_after: int = movelist_ov.summary_label.get_theme_font_size("font_size")
+	var mv_hc_ok: bool = (
+		mv_panel_hc != null
+		and mv_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
+		and mv_panel_hc.bg_color != mv_bg_before
+		and mv_sz_after > mv_sz_before
+	)
+	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
+
+	# Clean up temporary overlays and restore settings
+	remove_child(pause_ov)
+	pause_ov.free()
+	remove_child(reconnect_ov)
+	reconnect_ov.free()
+	remove_child(movelist_ov)
+	movelist_ov.free()
+
+	GameState.set_setting("high_contrast_enabled", old_hc)
+	GameState.set_setting("ui_text_scale", old_scale)
+	await get_tree().process_frame
 
 
 func _verify_notification_duration_settings() -> void:

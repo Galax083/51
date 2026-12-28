@@ -230,13 +230,13 @@ func _ensure_caption_bar() -> void:
 		_caption_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_caption_bar.position = Vector2(18.0, float(VIEWPORT_SIZE.y) - 62.0)
 		_caption_bar.size = Vector2(float(VIEWPORT_SIZE.x) - 36.0, 48.0)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92)
-		sb.border_color = accent_color
-		sb.border_width_left = 4
-		sb.border_width_top = 1
-		sb.border_width_right = 1
-		sb.border_width_bottom = 1
+		var sb := UiThemeFactory.make_accent_border_box_style(
+			Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92),
+			accent_color,
+			4,
+			1,
+			0
+		)
 		UiThemeFactory.apply_panel_style(_caption_bar, sb)
 		var m := UiThemeFactory.make_margin(10, 4, 10, 4)
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
