@@ -1351,13 +1351,13 @@ func _build_quick_menu() -> void:
 	cols.name = "MultiMenuColumns"
 	vb.add_child(cols)
 
-	# Left Column: COMBATTIMENTO
-	var left_col := UiThemeFactory.make_vbox(8)
+	# Left Column: COMBATTIMENTO & MODALITÀ
+	var left_col := UiThemeFactory.make_vbox(6)
 	left_col.name = "CombatColumn"
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(left_col)
 
-	var left_hdr := UiThemeFactory.make_label("COMBATTIMENTO", "caption", UiThemeFactory.COL_MUTED)
+	var left_hdr := UiThemeFactory.make_label("COMBATTIMENTO & MODALITÀ", "caption", UiThemeFactory.COL_MUTED)
 	left_col.add_child(left_hdr)
 
 	var versus_btn := _make_multi_menu_button(
@@ -1366,7 +1366,7 @@ func _build_quick_menu() -> void:
 		"Scegli lottatore, arena e avvia il match",
 		UiThemeFactory.COL_ACCENT,
 		true,
-		66.0
+		54.0
 	)
 	versus_btn.pressed.connect(
 		func() -> void:
@@ -1384,7 +1384,7 @@ func _build_quick_menu() -> void:
 		"Avvio diretto training room",
 		UiThemeFactory.COL_ACCENT,
 		false,
-		66.0
+		52.0
 	)
 	training_btn.pressed.connect(func() -> void: _launch_training_room_direct())
 	left_col.add_child(training_btn)
@@ -1395,7 +1395,7 @@ func _build_quick_menu() -> void:
 		"Tabellone torneo 4 / 8 / 16",
 		UiThemeFactory.COL_ACCENT,
 		false,
-		66.0
+		52.0
 	)
 	tournament_btn.pressed.connect(
 		func() -> void:
@@ -1406,8 +1406,34 @@ func _build_quick_menu() -> void:
 	)
 	left_col.add_child(tournament_btn)
 
+	var nuovo_mondo_btn := _make_multi_menu_button(
+		"QuickNuovoMondoBtn",
+		"01 ~NUOVO MONDO~  ›",
+		"Valle post-nucleare aperta · Esplorazione & Poligono",
+		UiThemeFactory.COL_CYAN,
+		false,
+		52.0
+	)
+	nuovo_mondo_btn.pressed.connect(
+		_launch_sector_scene_from_quick_menu.bind("nuovo_mondo", NUOVO_MONDO_SCENE_PATH, "01 ~Nuovo Mondo~")
+	)
+	left_col.add_child(nuovo_mondo_btn)
+
+	var story_btn := _make_multi_menu_button(
+		"QuickStoryModeBtn",
+		"02 STORY MODE  ›",
+		"Fascicolo #00: Winter Protocol · Prologo investigativo",
+		Color("#c084fc"),
+		false,
+		52.0
+	)
+	story_btn.pressed.connect(
+		_launch_sector_scene_from_quick_menu.bind("story_mode", STORY_SCENE_PATH, "02 Story Mode")
+	)
+	left_col.add_child(story_btn)
+
 	# Right Column: TERMINALI & SISTEMA
-	var right_col := UiThemeFactory.make_vbox(8)
+	var right_col := UiThemeFactory.make_vbox(6)
 	right_col.name = "SystemColumn"
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right_col)
@@ -1416,7 +1442,7 @@ func _build_quick_menu() -> void:
 	right_col.add_child(right_hdr)
 
 	var dossier_btn := _make_multi_menu_button(
-		"QuickDossierBtn", "TOP SECRET BUNKER FILE", "Schede fighter e database", UiThemeFactory.COL_CYAN, false, 52.0
+		"QuickDossierBtn", "TOP SECRET BUNKER FILE", "Schede fighter e database", UiThemeFactory.COL_CYAN, false, 44.0
 	)
 	dossier_btn.pressed.connect(
 		func() -> void:
@@ -1427,8 +1453,42 @@ func _build_quick_menu() -> void:
 	)
 	right_col.add_child(dossier_btn)
 
+	var album_btn := _make_multi_menu_button(
+		"QuickAlbumBtn",
+		"ALBUM, TROFEI & PROVE",
+		"Stanza archiviazione evidenze & trofei",
+		Color("#ffbe3b"),
+		false,
+		44.0
+	)
+	album_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "album_trophies")
+			_open_title_overlay("album")
+	)
+	right_col.add_child(album_btn)
+
+	var research_btn := _make_multi_menu_button(
+		"QuickResearchBtn",
+		"SLAUGHTERHOUSE RESEARCH FILES",
+		"Dati, canali social & merchandising",
+		UiThemeFactory.COL_CYAN,
+		false,
+		44.0
+	)
+	research_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "research_files")
+			_open_title_overlay("research")
+	)
+	right_col.add_child(research_btn)
+
 	var idme_btn := _make_multi_menu_button(
-		"QuickIdMeBtn", "ID|ME — PROFILO AGENTE", "Registra account o dossier", UiThemeFactory.COL_ACCENT, false, 52.0
+		"QuickIdMeBtn", "ID|ME — PROFILO AGENTE", "Registra account o dossier", UiThemeFactory.COL_ACCENT, false, 44.0
 	)
 	idme_btn.pressed.connect(
 		func() -> void:
@@ -1440,7 +1500,7 @@ func _build_quick_menu() -> void:
 	right_col.add_child(idme_btn)
 
 	var settings_btn := _make_multi_menu_button(
-		"QuickSettingsBtn", "IMPOSTAZIONI", "Video, Audio, Controlli", UiThemeFactory.COL_ACCENT, false, 52.0
+		"QuickSettingsBtn", "IMPOSTAZIONI", "Video, Audio, Controlli", UiThemeFactory.COL_ACCENT, false, 44.0
 	)
 	settings_btn.pressed.connect(
 		func() -> void:
@@ -1452,11 +1512,13 @@ func _build_quick_menu() -> void:
 	right_col.add_child(settings_btn)
 
 	var exit_btn := _make_multi_menu_button(
-		"QuickExitGameBtn", "DISCONNETTI / ESCI", "", UiThemeFactory.COL_DANGER, false, 42.0
+		"QuickExitGameBtn", "DISCONNETTI / ESCI", "", UiThemeFactory.COL_DANGER, false, 38.0
 	)
 	exit_btn.pressed.connect(
 		func() -> void:
 			toggle_quick_menu(false)
+			if has_node("/root/HubSceneRouter"):
+				get_node("/root/HubSceneRouter").call("set_last_portal", "exit_terminal")
 			_open_exit_modal()
 	)
 	right_col.add_child(exit_btn)
@@ -1496,6 +1558,10 @@ func _build_quick_menu() -> void:
 		btn.pressed.connect(func() -> void: teleport_to_poi(target_pos, target_yaw))
 		_quick_teleport_grid.add_child(btn)
 
+	var left_btns: Array[Control] = [versus_btn, training_btn, tournament_btn, nuovo_mondo_btn, story_btn]
+	var right_btns: Array[Control] = [dossier_btn, album_btn, research_btn, idme_btn, settings_btn, exit_btn]
+	_wire_quick_menu_focus(left_btns, right_btns)
+
 	_set_quick_teleport_expanded(false)
 
 	# Footer Prompt Bar
@@ -1506,13 +1572,60 @@ func _build_quick_menu() -> void:
 	var prompt_lbl := UiThemeFactory.make_label(
 		"[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga", "caption", UiThemeFactory.COL_MUTED
 	)
+	prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer_row.add_child(prompt_lbl)
 
 	var bunker_id_lbl := UiThemeFactory.make_label("BUNKER-01 // VOID HUB", "caption", UiThemeFactory.COL_ACCENT_DIM)
+	bunker_id_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	footer_row.add_child(bunker_id_lbl)
 
 	_refresh_quick_menu_status_badge()
+
+
+func _wire_quick_menu_focus(left_btns: Array[Control], right_btns: Array[Control]) -> void:
+	UiFocusManager.wire_vertical_chain(left_btns, false)
+	UiFocusManager.wire_vertical_chain(right_btns, false)
+	for i: int in range(left_btns.size()):
+		var lb: Control = left_btns[i]
+		if right_btns.size() > 0:
+			var r_idx: int = mini(i, right_btns.size() - 1)
+			UiFocusManager.set_neighbor(lb, SIDE_RIGHT, right_btns[r_idx])
+	for j: int in range(right_btns.size()):
+		var rb: Control = right_btns[j]
+		if left_btns.size() > 0:
+			var l_idx: int = mini(j, left_btns.size() - 1)
+			UiFocusManager.set_neighbor(rb, SIDE_LEFT, left_btns[l_idx])
+	if _quick_close_btn != null and is_instance_valid(_quick_close_btn):
+		var top_row: Array[Control] = []
+		if not left_btns.is_empty():
+			top_row.append(left_btns[0])
+		if not right_btns.is_empty():
+			top_row.append(right_btns[0])
+		if not top_row.is_empty():
+			UiFocusManager.link_vertical([_quick_close_btn], top_row)
+	if _quick_teleport_toggle_btn != null and is_instance_valid(_quick_teleport_toggle_btn):
+		var bottom_row: Array[Control] = []
+		if not left_btns.is_empty():
+			bottom_row.append(left_btns[left_btns.size() - 1])
+		if not right_btns.is_empty():
+			bottom_row.append(right_btns[right_btns.size() - 1])
+		if not bottom_row.is_empty():
+			UiFocusManager.link_vertical(bottom_row, [_quick_teleport_toggle_btn])
+
+
+func _launch_sector_scene_from_quick_menu(sector_id: String, target_scene: String, display_title: String) -> void:
+	toggle_quick_menu(false)
+	if has_node("/root/HubSceneRouter"):
+		var router: Node = get_node("/root/HubSceneRouter")
+		router.call("set_last_portal", sector_id)
+		var err: Error = (
+			router.call("go_to_scene_async", target_scene, true, sector_id, display_title) as Error
+		)
+		if err != OK and err != ERR_BUSY:
+			show_toast("Impossibile aprire %s" % display_title)
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(target_scene)
 
 
 func _launch_training_room_direct() -> void:

@@ -2301,6 +2301,66 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	if active_tab == "arenas":
 		var ahdr := UiThemeFactory.make_label(tr("TOURNAMENT_ARENAS_HEADER"), "body", UiThemeFactory.COL_CYAN)
 		tab_root.add_child(ahdr)
+
+		var p1_name: String = str(GameDatabase.get_fighter_profile(_selected_roster_id).get("name", _selected_roster_id)).to_upper()
+		var p2_name: String = _selected_opponent_id.to_upper()
+		for raw_op in GameDatabase.TOURNAMENT_OPPONENTS:
+			var op_entry: Dictionary = GameDatabase.localize_entry(raw_op)
+			if str(op_entry.get("id", "")) == _selected_opponent_id:
+				p2_name = str(op_entry.get("name", _selected_opponent_id)).to_upper()
+				break
+		var arena_name: String = _selected_arena_id.to_upper()
+		for raw_ar in GameDatabase.ARENAS:
+			var ar_entry: Dictionary = GameDatabase.localize_entry(raw_ar)
+			if str(ar_entry.get("id", "")) == _selected_arena_id:
+				arena_name = str(ar_entry.get("name", _selected_arena_id))
+				break
+
+		var launch_card := UiThemeFactory.make_styled_panel(
+			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT)
+		)
+		launch_card.name = "ArenaLaunchBar"
+		tab_root.add_child(launch_card)
+
+		var launch_hb := UiThemeFactory.make_hbox(12)
+		launch_card.add_child(launch_hb)
+
+		var matchup_lbl := UiThemeFactory.make_label(
+			"%s  VS  %s  ·  %s" % [p1_name, p2_name, arena_name], "body", UiThemeFactory.COL_TEXT
+		)
+		matchup_lbl.name = "ArenaMatchupSummaryLabel"
+		matchup_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		matchup_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		launch_hb.add_child(matchup_lbl)
+
+		var arena_fight_btn := Button.new()
+		arena_fight_btn.name = "ArenaStartMatchButton"
+		arena_fight_btn.text = tr("TOURNAMENT_START_MATCH_BTN")
+		arena_fight_btn.custom_minimum_size = Vector2(0, 38)
+		UiThemeFactory.style_button_colors(
+			arena_fight_btn, UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), Color(-1, -1, -1, -1), 2
+		)
+		arena_fight_btn.pressed.connect(
+			func() -> void:
+				AudioManager.play_sfx("ui_select")
+				_start_tournament_match("match")
+		)
+		launch_hb.add_child(arena_fight_btn)
+
+		var arena_train_btn := Button.new()
+		arena_train_btn.name = "ArenaStartTrainingButton"
+		arena_train_btn.text = tr("TOURNAMENT_TRAINING_SHORT_BTN")
+		arena_train_btn.custom_minimum_size = Vector2(0, 38)
+		UiThemeFactory.style_button_colors(
+			arena_train_btn, UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.94), Color(-1, -1, -1, -1), 1
+		)
+		arena_train_btn.pressed.connect(
+			func() -> void:
+				AudioManager.play_sfx("ui_select")
+				_start_training_room()
+		)
+		launch_hb.add_child(arena_train_btn)
+
 		for raw_a in GameDatabase.ARENAS:
 			var a: Dictionary = GameDatabase.localize_entry(raw_a)
 			var aid_str := str(a.get("id", ""))
@@ -2326,6 +2386,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			)
 			hb.add_child(sel_b)
 		_restore_tab_focus(restore_focus_name)
+		UiFocusManager.wire_horizontal_chain([arena_fight_btn, arena_train_btn], false)
 		return
 
 	if active_tab == "bracket":
@@ -3099,6 +3160,12 @@ func set_overlay_mode(enabled: bool) -> void:
 		_title_keyart.visible = not enabled
 	if _vignette_rect != null:
 		_vignette_rect.visible = not enabled
+
+
+func preselect_fighter(fighter_id: String) -> void:
+	if GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(fighter_id) or GameDatabase.ROSTER_ORDER.has(fighter_id):
+		_selected_roster_id = fighter_id
+		_selected_form_id = ""
 
 
 func open_combat_hub_overlay(active_tab: String = "roster") -> void:
