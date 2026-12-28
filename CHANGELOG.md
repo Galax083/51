@@ -2,6 +2,20 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:8b87730790957dc07a327afd099bd93c3836371e -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:51 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• ci: add dedicated Windows Desktop release export check job (https://github.com/Galax083/51/commit/d21a04b68e67b066ebf941023d6683e038ab2dc7)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/393cd61be4f92d3777acb4fea283a61e699e5b06...8b87730790957dc07a327afd099bd93c3836371e
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52411704480
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:016f7987bc278a2442fa7e4e19a83e3b21087da1 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 23:49 UTC  |  Integrazioni: 1
