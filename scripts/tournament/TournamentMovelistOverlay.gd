@@ -109,7 +109,7 @@ func _build_ui() -> void:
 
 	close_btn = Button.new()
 	close_btn.name = "MovelistCloseButton"
-	close_btn.text = "Riprendi [ESC]"
+	close_btn.text = InputPromptManager.format_tokens("Riprendi {PAUSE}")
 	UiThemeFactory.apply_caption(close_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	close_btn.pressed.connect(func() -> void: close_requested.emit())
 	header_row.add_child(close_btn)
@@ -228,7 +228,10 @@ func refresh_for_fighter(
 		summary_parts.append("MOD: %s" % eff_mod.label)
 	summary_label.text = "  •  ".join(summary_parts)
 
-	var raw_footer: String = "PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}  •  FORMA {TRANSFORM}  •  Chiudi: {MOVELIST} / ESC"
+	if close_btn != null:
+		close_btn.text = _format_input("Riprendi {PAUSE}", ch)
+
+	var raw_footer: String = "PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}  •  FORMA {TRANSFORM}  •  Chiudi: {MOVELIST} / {PAUSE}"
 	if _footer_lbl != null:
 		_footer_lbl.text = _format_input(raw_footer, ch)
 

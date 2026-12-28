@@ -23,7 +23,6 @@ const DUMMY_MODES := [
 
 var _env: Environment
 var _arena_cam: ArenaCameraController = null
-var _cam_pivot: Node3D
 var _cam_spring: SpringArm3D
 var _camera: Camera3D
 var _cut_camera: Camera3D
@@ -53,31 +52,7 @@ var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
-var _cam_return_blend: float = 0.0
-
-const JANKIE_CUT_PROFILES: Dictionary = {
-	"nastysean": {"fov": 34.0, "dist": 3.0, "height": 0.30, "side_sign": 1.0, "axis_bias": 1.10},
-	"sonny_sawjer": {"fov": 38.0, "dist": 3.4, "height": 0.20, "side_sign": -1.0, "axis_bias": 1.25},
-	"sansqlv": {"fov": 36.0, "dist": 3.1, "height": 0.35, "side_sign": 1.0, "axis_bias": 1.00},
-	"sansqlv_awakened": {"fov": 32.0, "dist": 2.8, "height": 0.40, "side_sign": -1.0, "axis_bias": 0.90},
-	"aledez": {"fov": 37.0, "dist": 3.3, "height": 0.15, "side_sign": 1.0, "axis_bias": 1.30},
-	"dazz": {"fov": 35.0, "dist": 2.9, "height": 0.28, "side_sign": -1.0, "axis_bias": 1.05},
-	"manuelito": {"fov": 33.0, "dist": 2.7, "height": 0.45, "side_sign": 1.0, "axis_bias": 0.85},
-}
-var _shake_strength: float = 0.0
-var _super_zoom_timer: float = 0.0
-var _cut_timer: float = 0.0
-var _cut_kind: String = ""
-var _cut_focus_attacker: FighterActor = null
-var _cut_focus_victim: FighterActor = null
-var _cam_side_sign: float = 1.0
 var _cam_orbit_held: bool = false
-var _manual_yaw_offset: float = 0.0
-var _manual_pitch_offset: float = 0.0
-var _manual_cam_timer: float = 0.0
-var _cam_spring_len_smooth: float = 7.4
-var _cam_fov_smooth: float = 50.0
-var _cam_look_smooth := Vector3(0, 1.25, 0)
 var _vfx_list: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _traps: Array[Dictionary] = []
@@ -202,7 +177,6 @@ var _last_round_sec: int = -1
 var _training_panel: PanelContainer
 var _training_first_focus: Control = null
 var _training_panel_hdr: Label = null
-var _training_hdr_lbl: Label = null
 var _drill_retry_btn: Button = null
 var _training_checklist_panel: PanelContainer
 var _training_checklist_hdr: Label
@@ -394,7 +368,6 @@ func _ready() -> void:
 	_arena_cam = ArenaCameraController.new()
 	_arena_cam.name = "ArenaCameraController"
 	add_child(_arena_cam)
-	_cam_pivot = _arena_cam.get_pivot()
 	_cam_spring = _arena_cam.get_spring_arm()
 	_camera = _arena_cam.get_camera()
 	_cut_camera = _arena_cam.get_cut_camera()
@@ -426,10 +399,12 @@ func _ready() -> void:
 			p2_scheme = "cpu"
 	_p2_is_local = (p2_scheme != "cpu")
 
+	var is_mirror_match: bool = (p_id.to_lower() == e_id.to_lower())
+
 	_player_fighter = FighterActor.new()
 	_player_fighter.name = "PlayerFighter"
 	add_child(_player_fighter)
-	_player_fighter.setup(p_id, p_form, false, _bounds_radius)
+	_player_fighter.setup(p_id, p_form, false, _bounds_radius, 1, is_mirror_match)
 	if _player_fighter.has_method("configure_arena_geometry"):
 		_player_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_player_fighter.configure_control(1, p1_scheme)
@@ -439,7 +414,7 @@ func _ready() -> void:
 	_enemy_fighter = FighterActor.new()
 	_enemy_fighter.name = "EnemyFighter"
 	add_child(_enemy_fighter)
-	_enemy_fighter.setup(e_id, "", not _p2_is_local, _bounds_radius)
+	_enemy_fighter.setup(e_id, "", not _p2_is_local, _bounds_radius, 2, is_mirror_match)
 	if _enemy_fighter.has_method("configure_arena_geometry"):
 		_enemy_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_enemy_fighter.configure_control(2, p2_scheme)
@@ -1085,10 +1060,11 @@ func _build_hud(arena_id: String) -> void:
 	root.add_child(_banner_lbl)
 
 	# Poster intro VS Owl Cave (non-training round 1)
-	if not _is_training and ResourceLoader.exists("res://assets/ui/vs_owl_cave.jpg") and _round_num == 1:
+	if not _is_training and ResourceLoader.exists("res://assets/ui/vs_owl_cave.png") and _round_num == 1:
 		var vs_rect := TextureRect.new()
 		vs_rect.name = "VsSplashBanner"
-		vs_rect.texture = load("res://assets/ui/vs_owl_cave.jpg")
+		vs_rect.texture = load("res://assets/ui/vs_owl_cave.png")
+		vs_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		vs_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		vs_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		vs_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1241,7 +1217,6 @@ func _build_training_controls(parent: Control) -> void:
 	_training_panel_hdr.theme_type_variation = &"AccentLabel"
 	UiThemeFactory.apply_caption(_training_panel_hdr, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	vb.add_child(_training_panel_hdr)
-	_training_hdr_lbl = _training_panel_hdr
 
 	var p_opt := OptionButton.new()
 	p_opt.name = "TrainingP1Select"
@@ -1355,7 +1330,7 @@ func _build_training_controls(parent: Control) -> void:
 	)
 	vb.add_child(_training_reset_btn)
 
-	# 4 Independent Resource Refill Pills (HP / SP / JP / L1)
+	# 4 Independent Resource Refill Pills (HP / SP / JP / SUB)
 	var refill_row := HBoxContainer.new()
 	refill_row.name = "TrainingResourceRefillRow"
 	refill_row.add_theme_constant_override("separation", 3)
@@ -1660,7 +1635,8 @@ func _refresh_training_panel_buttons() -> void:
 		_training_regen_jp_btn.text = "JP ON" if _training_regen_jp else "JP OFF"
 		_training_regen_jp_btn.add_theme_color_override("font_color", UiThemeFactory.COL_WARN if _training_regen_jp else UiThemeFactory.COL_MUTED)
 	if _training_regen_sub_btn != null and is_instance_valid(_training_regen_sub_btn):
-		_training_regen_sub_btn.text = "L1 ON" if _training_regen_sub else "L1 OFF"
+		var sub_tok: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
+		_training_regen_sub_btn.text = "%s ON" % sub_tok if _training_regen_sub else "%s OFF" % sub_tok
 		_training_regen_sub_btn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if _training_regen_sub else UiThemeFactory.COL_MUTED)
 
 func toggle_debug_boxes(enabled: bool) -> void:
@@ -1685,7 +1661,14 @@ func swap_training_fighter(is_dummy: bool, new_fighter_id: String) -> void:
 		return
 	_stop_dummy_recording_and_playback(true)
 	var prev_dummy_mode := target.training_dummy_mode
-	target.setup(new_fighter_id, "", is_dummy, _bounds_radius)
+	var next_p1_id: String = _player_fighter.fighter_id if is_dummy else new_fighter_id
+	var next_p2_id: String = new_fighter_id if is_dummy else _enemy_fighter.fighter_id
+	var is_mirror_match: bool = (next_p1_id.to_lower() == next_p2_id.to_lower())
+	var target_slot: int = 2 if is_dummy else 1
+	target.setup(new_fighter_id, "", is_dummy, _bounds_radius, target_slot, is_mirror_match)
+	var other := _player_fighter if is_dummy else _enemy_fighter
+	if other != null and is_instance_valid(other):
+		other.set_match_identity(1 if is_dummy else 2, is_mirror_match)
 	target.training_mode = true
 	target.set_training_resource_refills(_training_regen_hp, _training_regen_sp, _training_regen_jp, _training_regen_sub)
 	if is_dummy:
@@ -1926,14 +1909,13 @@ func _build_training_drill_hud(parent: Control) -> void:
 		btn_row.add_theme_constant_override("separation", 6)
 		vb.add_child(btn_row)
 
-		var retry_btn := Button.new()
-		retry_btn.name = "DrillRetryButton"
-		retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
-		retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiThemeFactory.apply_caption(retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		retry_btn.pressed.connect(reset_training_state)
-		btn_row.add_child(retry_btn)
-		_drill_retry_btn = retry_btn
+		_drill_retry_btn = Button.new()
+		_drill_retry_btn.name = "DrillRetryButton"
+		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+		_drill_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiThemeFactory.apply_caption(_drill_retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		_drill_retry_btn.pressed.connect(reset_training_state)
+		btn_row.add_child(_drill_retry_btn)
 
 		var back_btn := Button.new()
 		back_btn.name = "DrillReturnDossierButton"
@@ -2061,23 +2043,26 @@ func return_to_dossier_from_drill() -> void:
 	else:
 		get_tree().change_scene_to_file(target_scene)
 
-func _get_substitution_glyph() -> String:
-	var ipm := get_node_or_null("/root/InputPromptManager")
-	if ipm != null and ipm.has_method("glyph"):
-		var g := str(ipm.call("glyph", "SUBSTITUTION"))
-		if not g.is_empty():
-			return g
-	return "[L]"
+func _get_substitution_glyph(fighter: FighterActor = null) -> String:
+	if fighter != null and fighter.input_channel != null and _p2_is_local and has_node("/root/InputManager"):
+		var ch_tag := str(get_node("/root/InputManager").call("format_tokens_for_channel", "{SUBSTITUTION}", fighter.input_channel, true))
+		if not ch_tag.is_empty():
+			return ch_tag
+	var compact_tag := InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
+	if not compact_tag.is_empty() and compact_tag != "{SUBSTITUTION}":
+		return compact_tag
+	return "[F]"
 
 func _refresh_substitution_labels() -> void:
-	var glyph := _get_substitution_glyph()
 	if _p_sub_lbl:
+		var p_glyph := _get_substitution_glyph(_player_fighter)
 		var p_ready := _p_sub_ratio >= 0.99
-		_p_sub_lbl.text = "%s PRONTA" % glyph if p_ready else "%s %d%%" % [glyph, int(roundf(_p_sub_ratio * 100.0))]
+		_p_sub_lbl.text = "%s PRONTA" % p_glyph if p_ready else "%s %d%%" % [p_glyph, int(roundf(_p_sub_ratio * 100.0))]
 		_p_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED)
 	if _e_sub_lbl:
+		var e_glyph := _get_substitution_glyph(_enemy_fighter)
 		var e_ready := _e_sub_ratio >= 0.99
-		_e_sub_lbl.text = "%s PRONTA" % glyph if e_ready else "%s %d%%" % [glyph, int(roundf(_e_sub_ratio * 100.0))]
+		_e_sub_lbl.text = "%s PRONTA" % e_glyph if e_ready else "%s %d%%" % [e_glyph, int(roundf(_e_sub_ratio * 100.0))]
 		_e_sub_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED)
 
 func _update_guard_bar(bar: UiThemeFactory.SegmentedBar, ratio: float, is_guard_broken: bool) -> void:
@@ -2097,8 +2082,9 @@ func _update_guard_bar(bar: UiThemeFactory.SegmentedBar, ratio: float, is_guard_
 		bar.fill_color = UiThemeFactory.COL_ACCENT
 
 func _format_dock_token(raw: String, channel: PlayerInputChannel = null) -> String:
-	var fmt: String = InputManager.format_tokens_for_channel(raw, channel) if channel != null else InputPromptManager.format_tokens(raw)
-	return fmt.replace(" / ", "/").replace("[G/LMB+RMB]", "[G]").replace("Shift SX", "Shift")
+	if channel != null and has_node("/root/InputManager"):
+		return str(get_node("/root/InputManager").call("format_tokens_for_channel", raw, channel, true))
+	return InputPromptManager.format_tokens_compact(raw)
 
 func _build_dock_text_chip(text_val: String, accent: Color = UiThemeFactory.COL_DOSSIER, chip_name: String = "") -> PanelContainer:
 	var chip := PanelContainer.new()
@@ -2152,7 +2138,7 @@ func _refresh_controls_and_movelist() -> void:
 				["{LIGHT}", "Leggero", UiThemeFactory.COL_DOSSIER],
 				["{HEAVY}", "Pes/GB", UiThemeFactory.COL_DOSSIER],
 				["{SPECIAL}", "Spec/JL", UiThemeFactory.COL_CYAN],
-				["{SUBSTITUTION}", "L1 Sost.", UiThemeFactory.COL_ACCENT],
+				["{SUBSTITUTION}", "Sost.", UiThemeFactory.COL_ACCENT],
 				["{GRAB}", "Presa", UiThemeFactory.COL_WARN],
 				["{BLOCK}", "Parata", UiThemeFactory.COL_DOSSIER],
 				["{DASH}", "Dash", UiThemeFactory.COL_DOSSIER],
@@ -2170,8 +2156,8 @@ func _refresh_controls_and_movelist() -> void:
 					_refresh_drill_tape_ui()
 	if _movelist_hint_lbl != null:
 		_movelist_hint_lbl.text = "%s Mosse" % _format_dock_token("{MOVELIST}")
-	if _training_hdr_lbl != null and is_instance_valid(_training_hdr_lbl):
-		_training_hdr_lbl.text = InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}")
+	if _training_panel_hdr != null and is_instance_valid(_training_panel_hdr):
+		_training_panel_hdr.text = InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}")
 	if _training_reset_btn != null and is_instance_valid(_training_reset_btn):
 		_training_reset_btn.text = InputPromptManager.format_tokens("↺ RESET {TRAINING_RESET}")
 	if _drill_retry_btn != null and is_instance_valid(_drill_retry_btn):
@@ -2288,11 +2274,14 @@ func _on_fighter_action_denied(fighter: FighterActor, is_enemy: bool, action_id:
 		flash_target = _e_sp_bar if is_enemy else _p_sp_bar
 	elif action_id == "substitution":
 		flash_target = _e_sub_lbl if is_enemy else _p_sub_lbl
+		var sub_tag: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
+		if fighter != null and fighter.input_channel != null and _p2_is_local and has_node("/root/InputManager"):
+			sub_tag = str(get_node("/root/InputManager").call("format_tokens_for_channel", "{SUBSTITUTION}", fighter.input_channel, true))
 		if reason == "cooldown":
 			var rem: float = maxf(0.1, float(detail.get("remaining_cd", 0.1)))
-			msg = "L1 IN RICARICA (%.1fs)" % rem
+			msg = "%s IN RICARICA (%.1fs)" % [sub_tag, rem]
 		else:
-			msg = "L1 NON DISPONIBILE ORA"
+			msg = "%s NON DISPONIBILE ORA" % sub_tag
 	else:
 		return
 
@@ -2444,9 +2433,6 @@ func _start_round() -> void:
 	_clear_denial_feedback()
 	_reset_time_scale()
 	_end_camera_cut()
-	_manual_yaw_offset = 0.0
-	_manual_pitch_offset = 0.0
-	_manual_cam_timer = 0.0
 	if _arena_cam != null:
 		_arena_cam.reset_for_round()
 	_clear_dynamic_entities()
@@ -2629,7 +2615,6 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if kind == "grab":
 		trigger_camera_cut(attacker, attacker.opponent, "grab", 0.55)
 	elif an == "super_art" or an == "overdrive_pose" or bool(mv.get("is_jankie_link", false)):
-		_super_zoom_timer = 0.55
 		if _arena_cam != null:
 			_arena_cam.trigger_super_zoom(0.55)
 		trigger_camera_cut(attacker, attacker.opponent, "jankie_link", 0.75)
@@ -2931,9 +2916,6 @@ func resolve_time_over() -> void:
 func _add_camera_shake(amount: float) -> void:
 	if _arena_cam != null:
 		_arena_cam.add_shake(amount)
-		_shake_strength = _arena_cam.get_shake_strength()
-	else:
-		_shake_strength = maxf(_shake_strength, amount)
 
 func ensure_camera_active() -> void:
 	if _arena_cam != null:
@@ -2942,11 +2924,6 @@ func ensure_camera_active() -> void:
 func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: String, duration: float = 0.55) -> void:
 	if _arena_cam == null:
 		return
-	_cut_focus_attacker = attacker
-	_cut_focus_victim = victim
-	_cut_kind = cut_kind
-	_cut_timer = maxf(0.15, duration)
-	_cam_return_blend = 0.0
 	if cut_kind == "ko":
 		AudioManager.duck_bgm_temporarily(-14.0, 1.4)
 		AudioManager.play_announcer("ko")
@@ -2959,19 +2936,10 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	_arena_cam.trigger_camera_cut(attacker, victim, cut_kind, duration)
 
 func _end_camera_cut() -> void:
-	_cut_timer = 0.0
-	_cut_kind = ""
 	if _patto_overlay != null:
 		_patto_overlay.visible = false
-	_cut_focus_attacker = null
-	_cut_focus_victim = null
 	if _arena_cam != null:
 		_arena_cam.end_camera_cut()
-		_cam_return_blend = _arena_cam.get_return_blend()
-
-func _update_cut_camera() -> void:
-	if _arena_cam != null:
-		_arena_cam.update_cut_camera()
 
 func _update_tournament_camera(delta: float) -> void:
 	if _arena_cam == null:
@@ -2981,8 +2949,6 @@ func _update_tournament_camera(delta: float) -> void:
 	if absf(cam_rot) <= InputManager.STICK_DEADZONE:
 		cam_rot = 0.0
 	_arena_cam.update_camera(delta, mode, cam_rot)
-	_shake_strength = _arena_cam.get_shake_strength()
-	_cam_return_blend = _arena_cam.get_return_blend()
 
 func _process(delta: float) -> void:
 	_update_pause_hold(delta)
@@ -3000,9 +2966,6 @@ func _process(delta: float) -> void:
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
 		return
-
-	if _super_zoom_timer > 0.0:
-		_super_zoom_timer -= delta
 
 	if _p_deny_timer > 0.0:
 		_p_deny_timer -= delta
