@@ -169,3 +169,93 @@ jobs:
           fi
           python3 -m py_compile "${files[@]}"
           echo "Compiled ${#files[@]} Python scripts in tools/ successfully."
+
+  update-changelog-and-notify:
+    name: Update Changelog & Notify Integrations
+    needs:
+      - godot-verify
+      - python-tools
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout complete commit history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check notification secrets
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_MESSAGE_THREAD_ID: ${{ secrets.TELEGRAM_MESSAGE_THREAD_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "::error::Configure the DISCORD_WEBHOOK_URL repository secret before enabling main-branch notifications."
+            exit 1
+          fi
+          if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "::error::Configure the TELEGRAM_BOT_TOKEN repository secret before enabling main-branch notifications."
+            exit 1
+          fi
+          if [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::error::Configure the TELEGRAM_CHAT_ID repository secret before enabling main-branch notifications."
+            exit 1
+          fi
+          if [ -z "$TELEGRAM_MESSAGE_THREAD_ID" ]; then
+            echo "::error::Configure the TELEGRAM_MESSAGE_THREAD_ID repository secret before enabling main-branch notifications."
+            exit 1
+          fi
+
+      - name: Generate integration summary and update changelog
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          PUSH_ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MESSAGE_FILE: ${{ runner.temp }}/push-update.txt
+        run: |
+          set -euo pipefail
+          python tools/push_changelog.py build \
+            --before "$BEFORE_SHA" \
+            --after "$AFTER_SHA" \
+            --repository "$REPOSITORY" \
+            --actor "$PUSH_ACTOR" \
+            --run-url "$RUN_URL" \
+            --changelog CHANGELOG.md \
+            --message-file "$MESSAGE_FILE"
+
+      - name: Commit changelog update
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain -- CHANGELOG.md)" ]; then
+            echo "Changelog already contains this push; skipping duplicate commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "docs: record main integration [skip ci]"
+          git push
+
+      - name: Notify Discord and Telegram
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_MESSAGE_THREAD_ID: ${{ secrets.TELEGRAM_MESSAGE_THREAD_ID }}
+          MESSAGE_FILE: ${{ runner.temp }}/push-update.txt
+        run: |
+          set -euo pipefail
+          python tools/push_changelog.py notify --message-file "$MESSAGE_FILE"
