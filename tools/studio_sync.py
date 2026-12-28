@@ -22,8 +22,9 @@ import re
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
+from urllib.parse import urlsplit
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = SCRIPT_DIR / "studio_repos.json"
@@ -193,11 +194,44 @@ def _repo_url(repo: dict[str, Any]) -> str:
     ).strip()
 
 
-def _repo_dir(root: Path, repo: dict[str, Any]) -> Path:
-    folder = str(
+def _repo_folder(repo: dict[str, Any]) -> str:
+    return str(
         repo.get("folder") or repo.get("dir") or repo.get("local_dir") or _repo_id(repo)
     ).strip()
-    return root / folder
+
+
+def _repo_dir(root: Path, repo: dict[str, Any]) -> Path:
+    folder = _repo_folder(repo)
+    if not folder:
+        raise ValueError("Nome cartella repository mancante o vuoto.")
+    if "\x00" in folder:
+        raise ValueError(f"Nome cartella repository non valido (carattere nullo): '{folder}'.")
+    if folder.startswith("-"):
+        raise ValueError(
+            f"Nome cartella repository non valido (inizia con '-'): '{folder}'."
+        )
+    if "/" in folder or "\\" in folder:
+        raise ValueError(
+            f"Nome cartella repository non valido (separatori di percorso non ammessi): '{folder}'."
+        )
+    win_path = PureWindowsPath(folder)
+    if (
+        folder in {".", ".."}
+        or Path(folder).is_absolute()
+        or win_path.is_absolute()
+        or bool(win_path.drive)
+    ):
+        raise ValueError(
+            f"Nome cartella repository non valido (percorso assoluto, drive o segmento riservato): '{folder}'."
+        )
+
+    resolved_root = root.resolve()
+    resolved_dest = (root / folder).resolve()
+    if resolved_dest == resolved_root or not resolved_dest.is_relative_to(resolved_root):
+        raise ValueError(
+            f"Percorso repository fuori dalla root consentita '{resolved_root}': '{folder}'."
+        )
+    return resolved_dest
 
 
 def _repo_required(repo: dict[str, Any]) -> bool:
@@ -215,7 +249,42 @@ def _is_canonical_galax083_url(url: str) -> bool:
     if not norm.startswith(CANONICAL_GITHUB_PREFIX):
         return False
     remainder = norm[len(CANONICAL_GITHUB_PREFIX):]
-    return bool(remainder) and "/" not in remainder
+    if not remainder or "/" in remainder or remainder in {".", ".."}:
+        return False
+    return bool(re.fullmatch(r"[a-z0-9._-]+", remainder))
+
+
+def _validate_repo_url(url: str, *, require_canonical: bool = True) -> str:
+    cleaned = url.strip()
+    if not cleaned:
+        raise ValueError("URL repository mancante in studio_repos.json.")
+    if cleaned.startswith("-"):
+        raise ValueError(
+            f"URL repository non valido (non puo' iniziare con '-'): '{cleaned}'."
+        )
+    if any(ch.isspace() or ord(ch) < 32 for ch in cleaned):
+        raise ValueError(
+            f"URL repository non valido (contiene spazi o caratteri di controllo): '{cleaned}'."
+        )
+    parsed = urlsplit(cleaned)
+    if (
+        parsed.scheme.lower() != "https"
+        or not cleaned.lower().startswith("https://")
+        or not parsed.netloc
+        or not parsed.hostname
+    ):
+        raise ValueError(
+            f"URL repository non valido (richiesto schema 'https://'): '{cleaned}'."
+        )
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError(
+            f"URL repository non valido (credenziali, query o frammenti non ammessi): '{cleaned}'."
+        )
+    if require_canonical and not _is_canonical_galax083_url(cleaned):
+        raise ValueError(
+            f"URL repository non conforme a 'https://github.com/Galax083/<repo>': '{cleaned}'."
+        )
+    return cleaned
 
 
 def _first_line(text: str) -> str:
@@ -268,12 +337,12 @@ def sync_repos(
     for repo in repos:
         rid = _repo_id(repo)
         url = _repo_url(repo)
-        dest = _repo_dir(root, repo)
+        raw_folder = _repo_folder(repo)
         required = _repo_required(repo)
 
         entry: dict[str, Any] = {
             "id": rid,
-            "path": str(dest),
+            "path": raw_folder,
             "url": url,
             "required": required,
             "action": "NONE",
@@ -289,20 +358,23 @@ def sync_repos(
             has_errors = True
             continue
 
-        if not dest.exists():
-            if not url:
-                entry["action"] = "CLONE"
-                entry["status"] = "ERROR"
-                entry["message"] = "URL repository mancante in studio_repos.json."
-                print(f"[ERROR] {rid}: {entry['message']}")
-                results.append(entry)
-                if required:
-                    has_errors = True
-                continue
+        try:
+            dest = _repo_dir(root, repo)
+            entry["path"] = str(dest)
+            url = _validate_repo_url(url)
+            entry["url"] = url
+        except ValueError as exc:
+            entry["status"] = "ERROR"
+            entry["message"] = str(exc)
+            print(f"[ERROR] {rid}: {entry['message']}")
+            results.append(entry)
+            has_errors = True
+            continue
 
+        if not dest.exists():
             entry["action"] = "CLONE"
             print(f"[CLONE] {rid}: {url} -> {dest}")
-            res = run_git(git_bin, ["clone", url, str(dest)], cwd=root)
+            res = run_git(git_bin, ["clone", "--", url, str(dest)], cwd=root)
             if res.returncode != 0:
                 entry["status"] = "ERROR"
                 entry["message"] = _first_line(res.stderr or res.stdout)
@@ -391,7 +463,27 @@ def collect_status(
     for repo in repos:
         rid = _repo_id(repo)
         cfg_url = _repo_url(repo)
-        dest = _repo_dir(root, repo)
+        raw_folder = _repo_folder(repo)
+
+        try:
+            dest = _repo_dir(root, repo)
+            _validate_repo_url(cfg_url)
+        except ValueError as exc:
+            print(f"[ERROR] {rid or raw_folder or '<unknown>'}: {exc}")
+            rows.append(
+                {
+                    "id": rid,
+                    "present": "ERROR",
+                    "status": "ERROR",
+                    "branch": "-",
+                    "commit": "-",
+                    "tree": "ERROR",
+                    "remote": cfg_url or "-",
+                    "path": raw_folder,
+                    "message": str(exc),
+                }
+            )
+            continue
 
         if not dest.exists():
             rows.append(
@@ -558,7 +650,7 @@ def check_contracts(
     for repo in repos:
         rid = _repo_id(repo)
         cfg_url = _repo_url(repo)
-        dest = _repo_dir(root, repo)
+        raw_folder = _repo_folder(repo)
         required = _repo_required(repo)
         is_canonical_siag = rid in REQUIRED_SIAG_REPOS
         project_name = str(repo.get("project_name") or default_project)
@@ -577,7 +669,7 @@ def check_contracts(
 
         report: dict[str, Any] = {
             "id": rid,
-            "path": str(dest),
+            "path": raw_folder,
             "required": required,
             "config_url": cfg_url,
             "origin_url": "",
@@ -587,6 +679,22 @@ def check_contracts(
             "issues": [],
             "forbidden_hits": [],
         }
+
+        try:
+            dest = _repo_dir(root, repo)
+            report["path"] = str(dest)
+            cfg_url = _validate_repo_url(cfg_url)
+            report["config_url"] = cfg_url
+        except ValueError as exc:
+            report["status"] = "ERROR"
+            report["checks"]["config_url_canonical_galax083"] = _is_canonical_galax083_url(
+                cfg_url
+            )
+            report["issues"].append(str(exc))
+            all_required_ok = False
+            print(f"[ERROR] {rid or raw_folder or '<unknown>'}: {exc}")
+            results.append(report)
+            continue
 
         cfg_url_ok = _is_canonical_galax083_url(cfg_url)
         report["checks"]["config_url_canonical_galax083"] = cfg_url_ok
@@ -963,6 +1071,8 @@ def main(argv: list[str] | None = None) -> int:
     if do_status:
         status_results = collect_status(git_bin, root, repos)
         summary["status"] = status_results
+        if any(row.get("status") == "ERROR" for row in status_results):
+            exit_code = 1
 
     if do_contracts:
         contract_results, contracts_ok = check_contracts(
