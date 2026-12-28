@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://busg633a2wnxf"
-path="res://.godot/imported/sansqlv_sansqlv_orm.png-ff01202e04e3ea79ffe7f8e1481e9c15.ctex"
+path.s3tc="res://.godot/imported/sansqlv_sansqlv_orm.png-ff01202e04e3ea79ffe7f8e1481e9c15.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3d8e9c3f15d8f7c2e130010d35136e1a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/studio_3d/fighters/sansqlv/sansqlv_sansqlv_orm.png"
-dest_files=["res://.godot/imported/sansqlv_sansqlv_orm.png-ff01202e04e3ea79ffe7f8e1481e9c15.ctex"]
+dest_files=["res://.godot/imported/sansqlv_sansqlv_orm.png-ff01202e04e3ea79ffe7f8e1481e9c15.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
