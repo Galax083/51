@@ -54,6 +54,7 @@ var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
+var _patto_safe_banner: PanelContainer = null
 var _cam_orbit_held: bool = false
 var _vfx_list: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
@@ -2731,6 +2732,36 @@ func _build_patto_overlay() -> void:
 	_patto_overlay.visible = false
 	layer.add_child(_patto_overlay)
 
+	_patto_safe_banner = PanelContainer.new()
+	_patto_safe_banner.name = "PattoSafeBanner"
+	_patto_safe_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_patto_safe_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_patto_safe_banner.offset_left = -280.0
+	_patto_safe_banner.offset_right = 280.0
+	_patto_safe_banner.offset_top = 86.0
+	_patto_safe_banner.offset_bottom = 136.0
+	var safe_sb := StyleBoxFlat.new()
+	safe_sb.bg_color = Color(0.05, 0.06, 0.08, 0.92)
+	safe_sb.border_color = Color(0.68, 0.24, 0.30, 0.90)
+	safe_sb.set_border_width_all(2)
+	safe_sb.border_width_left = 6
+	safe_sb.set_corner_radius_all(6)
+	safe_sb.content_margin_left = 16.0
+	safe_sb.content_margin_right = 16.0
+	safe_sb.content_margin_top = 8.0
+	safe_sb.content_margin_bottom = 8.0
+	_patto_safe_banner.add_theme_stylebox_override("panel", safe_sb)
+	var safe_lbl := Label.new()
+	safe_lbl.name = "PattoSafeBannerLabel"
+	safe_lbl.text = "PATTO // JANKIE LINK — MANUELITO"
+	safe_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	safe_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	safe_lbl.add_theme_font_size_override("font_size", 20)
+	safe_lbl.add_theme_color_override("font_color", Color(0.95, 0.86, 0.88, 1.0))
+	_patto_safe_banner.add_child(safe_lbl)
+	_patto_safe_banner.visible = false
+	layer.add_child(_patto_safe_banner)
+
 
 func _on_substitution_triggered(actor: FighterActor) -> void:
 	var sub_col := Color("#5ce1ff")
@@ -3251,15 +3282,26 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	elif cut_kind == "jankie_link":
 		AudioManager.duck_bgm_temporarily(-12.0, duration + 0.35)
 		AudioManager.play_announcer("jankie_link")
-		if attacker != null and attacker.fighter_id == "manuelito" and _patto_overlay != null:
-			_patto_overlay.visible = true
-			(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
+		if attacker != null and attacker.fighter_id == "manuelito":
+			if GameState.reduce_flash_enabled:
+				if _patto_overlay != null:
+					_patto_overlay.visible = false
+				if _patto_safe_banner != null:
+					_patto_safe_banner.visible = true
+			else:
+				if _patto_safe_banner != null:
+					_patto_safe_banner.visible = false
+				if _patto_overlay != null:
+					_patto_overlay.visible = true
+					(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
 	_arena_cam.trigger_camera_cut(attacker, victim, cut_kind, duration)
 
 
 func _end_camera_cut() -> void:
 	if _patto_overlay != null:
 		_patto_overlay.visible = false
+	if _patto_safe_banner != null:
+		_patto_safe_banner.visible = false
 	if _arena_cam != null:
 		_arena_cam.end_camera_cut()
 

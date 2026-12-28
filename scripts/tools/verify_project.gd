@@ -5410,11 +5410,19 @@ func _ready() -> void:
 		VfxFactory.spawn_spark_burst(vfx_host, vfx_entries, Vector3.ZERO, Color("#ff8a24"), 1, 0.20, false, false)
 		var spark_node: Node3D = vfx_entries[0]["node"]
 		var spark_start_pos: Vector3 = spark_node.position
+		var entries_before_muzzle: int = vfx_entries.size()
 		VfxFactory.spawn_muzzle_flash(vfx_host, vfx_entries, Vector3(1, 0, 0), Color("#5ce1ff"))
-		var flash_entry: Dictionary = vfx_entries[1]
-		var flash_node: OmniLight3D = flash_entry["node"]
-		var expected_flash_base: float = 8.5 * (0.22 if reduce_state else 1.0)
+		var muzzle_flash_ok: bool = true
+		var flash_node: OmniLight3D = null
+		var flash_entry: Dictionary = {}
+		if reduce_state:
+			muzzle_flash_ok = vfx_entries.size() == entries_before_muzzle
+		else:
+			muzzle_flash_ok = vfx_entries.size() == entries_before_muzzle + 2
+			flash_entry = vfx_entries[entries_before_muzzle]
+			flash_node = flash_entry["node"] as OmniLight3D
 		var fallback_flash := OmniLight3D.new()
+		fallback_flash.light_energy = 7.5
 		vfx_host.add_child(fallback_flash)
 		vfx_entries.append({"kind": "flash", "node": fallback_flash, "t": 0.0, "dur": 0.12})
 		VfxFactory.spawn_line_beam(vfx_host, vfx_entries, Vector3.ZERO, Vector3(0, 2, 0), Color("#4da8ff"), 0.2, 0.20)
@@ -5432,10 +5440,17 @@ func _ready() -> void:
 		vfx_entries.append({"kind": "spark", "node": freed_node, "vel": Vector3.UP, "life": 0.05})
 
 		VfxFactory.update_vfx_list(vfx_entries, 0.06)
-		var expected_fallback_mid: float = lerpf(1.8 if reduce_state else 7.5, 0.0, 0.5)
+		var expected_fallback_mid: float = 0.0 if reduce_state else lerpf(7.5, 0.0, 0.5)
+		var flash_mid_ok: bool = true
+		if not reduce_state:
+			flash_mid_ok = (
+				flash_node != null
+				and is_equal_approx(float(flash_entry.get("base_energy", -1.0)), 8.5)
+				and is_equal_approx(flash_node.light_energy, lerpf(8.5, 0.0, 0.5))
+			)
 		var mid_ok: bool = (
-			is_equal_approx(float(flash_entry.get("base_energy", -1.0)), expected_flash_base)
-			and is_equal_approx(flash_node.light_energy, lerpf(expected_flash_base, 0.0, 0.5))
+			muzzle_flash_ok
+			and flash_mid_ok
 			and is_equal_approx(fallback_flash.light_energy, expected_fallback_mid)
 			and spark_node.position != spark_start_pos
 			and beam_node.scale.x < 0.2
@@ -5447,10 +5462,11 @@ func _ready() -> void:
 		)
 		for _tick in range(10):
 			VfxFactory.update_vfx_list(vfx_entries, 0.10)
+		var flash_done_ok: bool = true if reduce_state else (flash_node != null and flash_node.is_queued_for_deletion())
 		var done_ok: bool = (
 			vfx_entries.is_empty()
 			and spark_node.is_queued_for_deletion()
-			and flash_node.is_queued_for_deletion()
+			and flash_done_ok
 			and fallback_flash.is_queued_for_deletion()
 			and beam_node.is_queued_for_deletion()
 			and pillar_node.is_queued_for_deletion()
@@ -5462,7 +5478,63 @@ func _ready() -> void:
 	GameState.reduce_flash_enabled = prev_reduce_flash
 	_check(
 		vfx_update_ok,
-		"VfxFactory.update_vfx_list: ciclo di vita spark/flash/beam/pillar/ring/slash + reduce_flash_enabled OK"
+		"VfxFactory.update_vfx_list: ciclo di vita spark/flash/beam/pillar/ring/slash + zero-flash reduce_flash_enabled OK"
+	)
+
+	# ── WCAG 2.2 SC 2.3.1 & SC 2.2.2: Zero-flash Patto fallback, GameHud Pause toggle, Monitor pause ──
+	var prev_rf_wcag: bool = GameState.reduce_flash_enabled
+	var hud_pause_ok: bool = false
+	var hud_ps: PackedScene = load("res://scenes/ui/game_hud.tscn") as PackedScene
+	if hud_ps != null:
+		var hud_inst: GameHud = hud_ps.instantiate() as GameHud
+		if hud_inst != null:
+			add_child(hud_inst)
+			GameState.reduce_flash_enabled = false
+			hud_inst.show_pause()
+			var rf_chk: CheckButton = (
+				hud_inst.find_child("PauseToggle_reduce_flash_enabled", true, false) as CheckButton
+			)
+			if rf_chk != null and not rf_chk.button_pressed:
+				rf_chk.button_pressed = true
+				hud_pause_ok = GameState.reduce_flash_enabled
+			hud_inst.close_overlay()
+			remove_child(hud_inst)
+			hud_inst.free()
+	GameState.reduce_flash_enabled = prev_rf_wcag
+	_check(
+		hud_pause_ok,
+		"WCAG 2.3.1: GameHud.show_pause() espone checkbox reduce_flash_enabled sincronizzata con GameState OK"
+	)
+
+	var mon_pause_ok: bool = false
+	var mon_ps_wcag: PackedScene = load("res://scenes/props/DiegeticVideoMonitor.tscn") as PackedScene
+	if mon_ps_wcag != null:
+		var mon_w: DiegeticVideoMonitor = mon_ps_wcag.instantiate() as DiegeticVideoMonitor
+		if mon_w != null:
+			mon_w.video_path = ""
+			add_child(mon_w)
+			mon_w._process(0.25)
+			var t_before_pause: float = mon_w._anim_time
+			var paused_now: bool = mon_w.toggle_paused()
+			mon_w._process(0.50)
+			var frozen_ok: bool = (
+				paused_now
+				and mon_w.is_feed_paused()
+				and is_equal_approx(mon_w._anim_time, t_before_pause)
+			)
+			var resumed_state: bool = mon_w.toggle_paused()
+			mon_w._process(0.25)
+			var resumed_ok: bool = (
+				not resumed_state
+				and not mon_w.is_feed_paused()
+				and mon_w._anim_time > t_before_pause
+			)
+			mon_pause_ok = frozen_ok and resumed_ok
+			remove_child(mon_w)
+			mon_w.free()
+	_check(
+		mon_pause_ok,
+		"WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK"
 	)
 
 	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic
@@ -5618,9 +5690,10 @@ func _ready() -> void:
 		)
 	AudioManager.music_track_changed.disconnect(tr_cb)
 
-	# 4) DiegeticVideoMonitor caption_text metadata in Hub and Arena
+	# 4) DiegeticVideoMonitor caption_text metadata & pause controls in Hub and Arena
 	var hub_mon_ps: PackedScene = load(SCENE_HUB)
 	var hub_mon_ok: bool = false
+	var hub_mon_pause_ok: bool = false
 	if hub_mon_ps != null:
 		var hub_inst := hub_mon_ps.instantiate()
 		add_child(hub_inst)
@@ -5631,9 +5704,21 @@ func _ready() -> void:
 				and not hub_mon.get_caption_text().strip_edges().is_empty()
 				and hub_mon.emit_caption_to_overlay(2.0)
 			)
+			var mon_inters: Array[HubInteractable] = (hub_inst as SlugBunkerHub).get_monitor_interactables()
+			if not mon_inters.is_empty():
+				mon_inters[0].trigger_interact()
+				var paused_via_hub: bool = hub_mon.is_feed_paused()
+				mon_inters[0].trigger_interact()
+				var resumed_via_hub: bool = not hub_mon.is_feed_paused()
+				hub_mon_pause_ok = (
+					paused_via_hub
+					and resumed_via_hub
+					and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
+				)
 		hub_inst.free()
 	var arena_mon_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
 	var arena_mon_ok: bool = false
+	var patto_safe_ok: bool = false
 	if arena_mon_ps != null:
 		var arena_inst := arena_mon_ps.instantiate()
 		add_child(arena_inst)
@@ -5646,10 +5731,36 @@ func _ready() -> void:
 				and not arena_mon.get_caption_text().strip_edges().is_empty()
 				and arena_mon.emit_caption_to_overlay(2.0)
 			)
+		var prev_rf_patto: bool = GameState.reduce_flash_enabled
+		GameState.reduce_flash_enabled = true
+		var tm := arena_inst
+		if (
+			tm != null
+			and tm.get("_player_fighter") != null
+			and tm.get("_patto_overlay") != null
+			and tm.get("_patto_safe_banner") != null
+		):
+			var orig_fid: String = tm._player_fighter.fighter_id
+			tm._player_fighter.fighter_id = "manuelito"
+			tm.trigger_camera_cut(tm._player_fighter, tm._enemy_fighter, "jankie_link", 0.55)
+			var cut_safe: bool = not tm._patto_overlay.visible and tm._patto_safe_banner.visible
+			tm._end_camera_cut()
+			var end_safe: bool = not tm._patto_overlay.visible and not tm._patto_safe_banner.visible
+			tm._player_fighter.fighter_id = orig_fid
+			patto_safe_ok = cut_safe and end_safe
+		GameState.reduce_flash_enabled = prev_rf_patto
 		arena_inst.free()
 	_check(
 		hub_mon_ok and arena_mon_ok,
 		"DiegeticVideoMonitor Hub & Arena espongono caption_text non vuoto e inviano a CaptionOverlay OK"
+	)
+	_check(
+		hub_mon_pause_ok,
+		"WCAG 2.2.2: SlugBunkerHub controllo interattivo monitor mette in pausa e riprende HubCctvMonitor OK"
+	)
+	_check(
+		patto_safe_ok,
+		"WCAG 2.3.1: TournamentMatch Jankie Link di Manuelito sopprime _patto_overlay e mostra PattoSafeBanner OK"
 	)
 
 	# Restore original settings & clear captions so orphan count stays 0
