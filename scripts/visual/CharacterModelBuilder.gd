@@ -64,7 +64,14 @@ const ATTACK_BROW_STATES: Dictionary = {
 	"super_art": true,
 	"overdrive_pose": true,
 }
-const HIT_BROW_STATES: Dictionary = {"hit": true, "stun": true}
+const HIT_BROW_STATES: Dictionary = {
+	"hit": true,
+	"hit_light": true,
+	"hit_heavy": true,
+	"hit_low": true,
+	"hit_air": true,
+	"stun": true,
+}
 const UP_BROW_STATES: Dictionary = {"jump": true, "victory": true}
 
 const DEFAULT_STRIDE_LENGTH: float = 3.6  # meters per full 2-step (L+R) stride cycle
@@ -2722,9 +2729,27 @@ static func apply_slot_identity_visuals(rig: Node3D, slot: int, is_mirror: bool)
 				bm.albedo_color = orig_col
 
 
-static func _attack_phase(p: float, startup_ratio: float = 0.28, active_end_ratio: float = 0.62) -> Vector2:
+static func _attack_phase(p: float, startup_or_ratios: Variant = 0.28, active_end_ratio: float = 0.62) -> Vector2:
 	var t := clampf(p, 0.0, 1.0)
-	var s_ratio := clampf(startup_ratio, 0.05, 0.85)
+	if startup_or_ratios is Vector2:
+		var phase_ratios: Vector2 = startup_or_ratios
+		if phase_ratios.x > 0.0 and phase_ratios.y > phase_ratios.x:
+			var start_r := clampf(phase_ratios.x, 0.02, 0.90)
+			var active_end_r := clampf(phase_ratios.y, start_r + 0.02, 0.98)
+			var wind_peak := maxf(0.01, start_r * 0.65)
+			if t < wind_peak:
+				var u := t / wind_peak
+				return Vector2(sin(u * PI * 0.5), 0.0)  # wind-up 0..1
+			if t < start_r:
+				var u := (t - wind_peak) / maxf(0.005, start_r - wind_peak)
+				var e := 1.0 - pow(1.0 - u, 3.0)
+				return Vector2(1.0 - e, e)  # fast strike snap reaching peak at startup_frames
+			if t < active_end_r:
+				return Vector2(0.0, 1.0)  # impact hold across active_frames
+			var u := clampf((t - active_end_r) / maxf(0.02, 1.0 - active_end_r), 0.0, 1.0)
+			return Vector2(0.0, 1.0 - u * u)  # smooth recovery across recovery_frames
+		startup_or_ratios = 0.28
+	var s_ratio := clampf(float(startup_or_ratios), 0.05, 0.85)
 	var ae_ratio := clampf(active_end_ratio, s_ratio + 0.05, 0.96)
 	var active_span := ae_ratio - s_ratio
 	var snap_span := clampf(active_span * (0.16 / 0.34), 0.02, active_span * 0.75)
@@ -2764,7 +2789,8 @@ static func _animate_studio_rig_extras(
 	move_progress: float,
 	delta: float,
 	startup_ratio: float = 0.28,
-	active_end_ratio: float = 0.62
+	active_end_ratio: float = 0.62,
+	anim_meta: Dictionary = {}
 ) -> void:
 	var float_r: Node3D = j.get("float_r")
 	if float_r:
@@ -2795,7 +2821,15 @@ static func _animate_studio_rig_extras(
 		else:
 			body.position.y = lerpf(body.position.y, target_y, clampf(delta * 16.0, 0.0, 1.0))
 	var p := clampf(move_progress, 0.0, 1.0)
-	var ph := _attack_phase(p, startup_ratio, active_end_ratio)
+	var phase_ratios_v: Variant = (
+		anim_meta.get("phase_ratios", Vector2(-1.0, -1.0)) if anim_meta is Dictionary else Vector2(-1.0, -1.0)
+	)
+	var phase_ratios: Vector2 = phase_ratios_v if phase_ratios_v is Vector2 else Vector2(-1.0, -1.0)
+	var ph := (
+		_attack_phase(p, phase_ratios)
+		if (phase_ratios.x > 0.0 and phase_ratios.y > phase_ratios.x)
+		else _attack_phase(p, startup_ratio, active_end_ratio)
+	)
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, ph.x, ph.y, delta)
 	# Drive AnimationTree deterministically when delta <= 0 (immediate pose snapshot) or outside scene tree
 	var tree: AnimationTree = rig.get_meta("anim_tree") as AnimationTree if rig.has_meta("anim_tree") else null
@@ -2820,23 +2854,30 @@ static func animate_rig(
 	move_progress: float = 0.5,
 	delta: float = 0.016,
 	stride_phase: float = -1.0,
-	hp_ratio: float = 1.0,
+	hp_ratio_or_meta: Variant = 1.0,
 	guard_ratio: float = 1.0,
 	is_guard_broken: bool = false,
 	startup_ratio: float = 0.28,
 	active_end_ratio: float = 0.62,
 	block_recoil: float = 0.0,
 	hit_intensity: float = 1.0,
-	hit_airborne: bool = false
+	hit_airborne: bool = false,
+	anim_meta: Dictionary = {}
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
 	CharacterRigProfile.travel_state(rig, state)
 	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
+	var hp_ratio: float = 1.0
+	var meta: Dictionary = anim_meta
+	if hp_ratio_or_meta is Dictionary:
+		meta = hp_ratio_or_meta
+	else:
+		hp_ratio = float(hp_ratio_or_meta)
 	if bool(rig.get_meta("animation_driven_skeleton", false)):
 		_animate_studio_rig_extras(
-			rig, j, state, time_sec, idle_style, move_progress, delta, startup_ratio, active_end_ratio
+			rig, j, state, time_sec, idle_style, move_progress, delta, startup_ratio, active_end_ratio, meta
 		)
 		return
 	var body: Node3D = j.get("body")
@@ -2881,7 +2922,13 @@ static func animate_rig(
 		float_r.rotation.y = sin(time_sec * 1.4) * 0.22
 
 	var p := clampf(move_progress, 0.0, 1.0)
-	var ph := _attack_phase(p, startup_ratio, active_end_ratio)
+	var phase_ratios_v: Variant = meta.get("phase_ratios", Vector2(-1.0, -1.0))
+	var phase_ratios: Vector2 = phase_ratios_v if phase_ratios_v is Vector2 else Vector2(-1.0, -1.0)
+	var ph := (
+		_attack_phase(p, phase_ratios)
+		if (phase_ratios.x > 0.0 and phase_ratios.y > phase_ratios.x)
+		else _attack_phase(p, startup_ratio, active_end_ratio)
+	)
 	var wind := ph.x
 	var hit := ph.y
 
@@ -3024,19 +3071,20 @@ static func animate_rig(
 			t_rs = Vector3(-0.65, 0.0, 0.0)
 			t_cape = Vector3(-0.55, 0.0, 0.0)
 		"block":
-			var br := clampf(block_recoil, 0.0, 1.0)
-			t_by = ((base_y + 0.20) if is_floater else (base_y - 0.08)) - br * 0.05
-			t_body = Vector3(-0.08 + br * 0.26, 0.0, 0.0)
-			t_head = Vector3(br * 0.14, 0.0, 0.0)
-			t_la = Vector3(1.25 - br * 0.24, -0.28 - br * 0.14, -0.18 - br * 0.16)
-			t_ra = Vector3(1.25 - br * 0.24, 0.28 + br * 0.14, 0.18 + br * 0.16)
-			t_lfa = Vector3(1.35 + br * 0.22, 0.0, 0.0)
-			t_rfa = Vector3(1.35 + br * 0.22, 0.0, 0.0)
-			t_ll = Vector3(0.22 + br * 0.08, 0.0, 0.0)
-			t_ls = Vector3(-0.35 - br * 0.12, 0.0, 0.0)
-			t_rl = Vector3(-0.18 - br * 0.08, 0.0, 0.0)
-			t_rs = Vector3(-0.35 - br * 0.12, 0.0, 0.0)
-			t_cape = Vector3(-0.18 - br * 0.18, 0.0, 0.0)
+			var recoil := clampf(maxf(block_recoil, float(meta.get("guard_recoil", 0.0))), 0.0, 1.0)
+			var b_side := clampf(float(meta.get("hit_side", 0.0)), -1.0, 1.0)
+			t_by = ((base_y + 0.20) if is_floater else (base_y - 0.08)) - recoil * 0.05
+			t_body = Vector3(-0.08 + recoil * 0.26, b_side * recoil * 0.16, b_side * recoil * 0.06)
+			t_head = Vector3(recoil * 0.14, b_side * recoil * 0.10, 0.0)
+			t_la = Vector3(1.25 - recoil * 0.28, -0.28 - recoil * 0.14, -0.18 - recoil * 0.16)
+			t_ra = Vector3(1.25 - recoil * 0.28, 0.28 + recoil * 0.14, 0.18 + recoil * 0.16)
+			t_lfa = Vector3(1.35 + recoil * 0.24, 0.0, 0.0)
+			t_rfa = Vector3(1.35 + recoil * 0.24, 0.0, 0.0)
+			t_ll = Vector3(0.22 + recoil * 0.08, 0.0, 0.0)
+			t_ls = Vector3(-0.35 - recoil * 0.14, 0.0, 0.0)
+			t_rl = Vector3(-0.18 - recoil * 0.08, 0.0, 0.0)
+			t_rs = Vector3(-0.35 - recoil * 0.14, 0.0, 0.0)
+			t_cape = Vector3(-0.18 - recoil * 0.18, 0.0, 0.0)
 		"jab_l":
 			t_by = base_y - hit * 0.05
 			t_body = Vector3(-0.06 - hit * 0.10, wind * 0.28 - hit * 0.38, 0.0)
@@ -3380,24 +3428,94 @@ static func animate_rig(
 			t_rl = Vector3(-0.20, 0.0, 0.0)
 			t_rs = Vector3(-0.40, 0.0, 0.0)
 			t_cape = Vector3(-0.88, 0.0, 0.0)
-		"hit":
-			var hi := clampf(hit_intensity, 0.5, 2.0)
-			var air_bonus := 0.28 if hit_airborne else 0.0
-			var lean_pitch := 0.32 * hi + air_bonus
-			var arm_flare := 0.28 * hi + (0.26 if hit_airborne else 0.0)
-			var air_arm_lift := 0.25 if hit_airborne else 0.0
-			var fa_bend := maxf(0.15, 0.65 - (hi - 1.0) * 0.20 - (0.20 if hit_airborne else 0.0))
-			t_by = (base_y + 0.16) if is_floater else (base_y - 0.04 + (0.08 if hit_airborne else 0.0))
-			t_body = Vector3(lean_pitch, sin(time_sec * 38.0) * 0.12 * hi, sin(time_sec * 32.0) * 0.10 * hi)
-			t_la = Vector3(0.45 + air_arm_lift, 0.0, -arm_flare)
-			t_ra = Vector3(0.55 + air_arm_lift, 0.0, arm_flare)
-			t_lfa = Vector3(fa_bend, 0.0, 0.0)
-			t_rfa = Vector3(fa_bend, 0.0, 0.0)
-			t_head = Vector3(0.24 * hi + (0.14 if hit_airborne else 0.0), 0.0, 0.0)
-			t_ll = Vector3(0.32 if hit_airborne else 0.0, 0.0, 0.0)
-			t_rl = Vector3(-0.22 if hit_airborne else 0.0, 0.0, 0.0)
-			t_ls = Vector3(-0.25 - (0.40 if hit_airborne else 0.0), 0.0, 0.0)
-			t_rs = Vector3(-0.25 - (0.30 if hit_airborne else 0.0), 0.0, 0.0)
+		"hit", "hit_light", "hit_heavy", "hit_low", "hit_air":
+			if state == "hit" and meta.is_empty():
+				var hi := clampf(hit_intensity, 0.5, 2.0)
+				var air_bonus := 0.28 if hit_airborne else 0.0
+				var lean_pitch := 0.32 * hi + air_bonus
+				var arm_flare := 0.28 * hi + (0.26 if hit_airborne else 0.0)
+				var air_arm_lift := 0.25 if hit_airborne else 0.0
+				var fa_bend := maxf(0.15, 0.65 - (hi - 1.0) * 0.20 - (0.20 if hit_airborne else 0.0))
+				t_by = (base_y + 0.16) if is_floater else (base_y - 0.04 + (0.08 if hit_airborne else 0.0))
+				t_body = Vector3(lean_pitch, sin(time_sec * 38.0) * 0.12 * hi, sin(time_sec * 32.0) * 0.10 * hi)
+				t_la = Vector3(0.45 + air_arm_lift, 0.0, -arm_flare)
+				t_ra = Vector3(0.55 + air_arm_lift, 0.0, arm_flare)
+				t_lfa = Vector3(fa_bend, 0.0, 0.0)
+				t_rfa = Vector3(fa_bend, 0.0, 0.0)
+				t_head = Vector3(0.24 * hi + (0.14 if hit_airborne else 0.0), 0.0, 0.0)
+				t_ll = Vector3(0.32 if hit_airborne else 0.0, 0.0, 0.0)
+				t_rl = Vector3(-0.22 if hit_airborne else 0.0, 0.0, 0.0)
+				t_ls = Vector3(-0.25 - (0.40 if hit_airborne else 0.0), 0.0, 0.0)
+				t_rs = Vector3(-0.25 - (0.30 if hit_airborne else 0.0), 0.0, 0.0)
+			else:
+				var h_side := clampf(float(meta.get("hit_side", 0.0)), -1.0, 1.0)
+				var h_strength := str(meta.get("hit_strength", "heavy" if state == "hit_heavy" else "light"))
+				var h_low := (state == "hit_low") or bool(meta.get("hit_low", false))
+				var h_air := (state == "hit_air") or hit_airborne or bool(meta.get("hit_airborne", false))
+				var h_prog := clampf(float(meta.get("hit_progress", 0.25)), 0.0, 1.0)
+				var snap := lerpf(1.15, 0.65, h_prog)
+				var micro_jit := sin(time_sec * 28.0) * 0.04 * (1.0 - h_prog)
+				if h_air:
+					# Airborne juggle tumble
+					t_by = base_y + 0.22
+					t_body = Vector3(
+						0.88 + sin(time_sec * 12.0) * 0.16,
+						h_side * 0.58 + micro_jit,
+						h_side * 0.34 + cos(time_sec * 10.0) * 0.12
+					)
+					t_head = Vector3(0.32, h_side * 0.26, h_side * 0.16)
+					t_la = Vector3(1.42, -0.24, -0.68)
+					t_ra = Vector3(1.28, 0.24, 0.68)
+					t_lfa = Vector3(0.42, 0.0, 0.0)
+					t_rfa = Vector3(0.42, 0.0, 0.0)
+					t_ll = Vector3(0.66, 0.0, -0.12)
+					t_rl = Vector3(0.32, 0.0, 0.12)
+					t_ls = Vector3(-0.88, 0.0, 0.0)
+					t_rs = Vector3(-0.72, 0.0, 0.0)
+					t_cape = Vector3(-0.72, 0.0, 0.0)
+				elif h_low:
+					# Low-hit leg buckle: torso crunches forward, knees buckle sharply
+					t_by = (base_y + 0.04) if is_floater else (base_y - 0.22)
+					t_body = Vector3(-0.42 * snap, h_side * 0.40 * snap + micro_jit, h_side * 0.16 * snap)
+					t_head = Vector3(-0.24 * snap, h_side * 0.20 * snap, h_side * 0.14 * snap)
+					t_la = Vector3(0.22, -0.18, -0.56)
+					t_ra = Vector3(0.26, 0.18, 0.56)
+					t_lfa = Vector3(0.52, 0.0, 0.0)
+					t_rfa = Vector3(0.52, 0.0, 0.0)
+					t_ll = Vector3(0.58, 0.0, -0.10)
+					t_rl = Vector3(0.46, 0.0, 0.10)
+					t_ls = Vector3(-1.08, 0.0, 0.0)
+					t_rs = Vector3(-0.96, 0.0, 0.0)
+					t_cape = Vector3(-0.26, 0.0, 0.0)
+				elif state == "hit_heavy" or h_strength == "heavy" or h_strength == "finisher":
+					# Grounded heavy stagger / finisher recoil
+					var heavy_mult := 1.22 if h_strength == "finisher" else 1.0
+					t_by = (base_y + 0.10) if is_floater else (base_y - 0.12)
+					t_body = Vector3(0.56 * heavy_mult * snap, h_side * 0.52 * snap + micro_jit, h_side * 0.20 * snap)
+					t_head = Vector3(0.38 * snap, h_side * 0.34 * snap, h_side * 0.18 * snap)
+					t_la = Vector3(0.32, -0.28, -0.78)
+					t_ra = Vector3(0.36, 0.28, 0.78)
+					t_lfa = Vector3(0.38, 0.0, 0.0)
+					t_rfa = Vector3(0.38, 0.0, 0.0)
+					t_ll = Vector3(0.28, 0.0, -0.08)
+					t_rl = Vector3(-0.24, 0.0, 0.08)
+					t_ls = Vector3(-0.44, 0.0, 0.0)
+					t_rs = Vector3(-0.48, 0.0, 0.0)
+					t_cape = Vector3(-0.52, 0.0, 0.0)
+				else:
+					# Grounded light flinch
+					t_by = (base_y + 0.16) if is_floater else (base_y - 0.03)
+					t_body = Vector3(0.24 * snap, h_side * 0.30 * snap + micro_jit, h_side * 0.10 * snap)
+					t_head = Vector3(0.22 * snap, h_side * 0.24 * snap, h_side * 0.12 * snap)
+					t_la = Vector3(0.58, -0.10, -0.32)
+					t_ra = Vector3(0.64, 0.10, 0.32)
+					t_lfa = Vector3(0.85, 0.0, 0.0)
+					t_rfa = Vector3(0.85, 0.0, 0.0)
+					t_ll = Vector3(0.14, 0.0, 0.0)
+					t_rl = Vector3(-0.12, 0.0, 0.0)
+					t_ls = Vector3(-0.22, 0.0, 0.0)
+					t_rs = Vector3(-0.22, 0.0, 0.0)
+					t_cape = Vector3(-0.22, 0.0, 0.0)
 		"stun":
 			t_by = (base_y + 0.14) if is_floater else (base_y - 0.06)
 			t_body = Vector3(0.12, sin(time_sec * 6.0) * 0.14, cos(time_sec * 5.0) * 0.12)

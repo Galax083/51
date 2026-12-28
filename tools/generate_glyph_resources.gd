@@ -17,14 +17,14 @@ func _init() -> void:
 		{
 			"file": "glyphs_kbm.tres",
 			"id": "kbm",
-			"label": "TASTIERA / MOUSE",
+			"label": "INPUT_DEVICE_KBM",
 			"color": Color("#34d97b"),
 			"glyphs": kbm_primary
 		},
 		{
 			"file": "glyphs_kbm_only.tres",
 			"id": "kbm_only",
-			"label": "SOLO TASTIERA",
+			"label": "INPUT_DEVICE_KBM_ONLY",
 			"color": Color("#38b6ff"),
 			"glyphs": kbm_only
 		},

@@ -207,7 +207,7 @@ static func map_combat_state_to_tree(state: String) -> String:
 		return "overdrive"
 	if s == "block" or s == "guard":
 		return "block"
-	if s == "hit" or s == "stun" or s == "guard_broken":
+	if s == "hit" or s.begins_with("hit_") or s == "stun" or s == "guard_broken":
 		return "hit"
 	if s == "jump" or s == "air" or s == "launch":
 		return "jump"

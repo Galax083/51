@@ -2816,28 +2816,53 @@ func _on_substitution_triggered(actor: FighterActor) -> void:
 func _request_hitstop(duration: float) -> void:
 	if duration <= 0.0:
 		return
-	_hitstop_timer = duration
+	_hitstop_timer = maxf(_hitstop_timer, duration)
 	if has_node("/root/TimeScaleManager"):
 		get_node("/root/TimeScaleManager").request_scale("hitstop", 0.05, TimeScaleManager.PRIORITY_HITSTOP, duration)
+
+
+func _trigger_combat_hitstop(
+	duration: float, attacker: FighterActor, defender: FighterActor, shake_both: bool = false, shake_amp: float = 0.045
+) -> void:
+	if duration <= 0.0 or _phase == "ko_slowmo":
+		return
+	if has_node("/root/TimeScaleManager"):
+		var tsm: Node = get_node("/root/TimeScaleManager")
+		if (
+			tsm.has_method("get_highest_priority")
+			and int(tsm.call("get_highest_priority")) >= TimeScaleManager.PRIORITY_KO_SLOWMO
+		):
+			# Allow debug slow-mo (PRIORITY_DEBUG) to coexist, but never trigger hitstop over KO slow-mo
+			if _phase == "ko_slowmo" or int(tsm.call("get_highest_priority")) == TimeScaleManager.PRIORITY_KO_SLOWMO:
+				return
+		tsm.call("request_scale", "hitstop", 0.05, TimeScaleManager.PRIORITY_HITSTOP, duration)
+	_hitstop_timer = maxf(_hitstop_timer, duration)
+	if attacker != null and is_instance_valid(attacker):
+		attacker.trigger_hitstop(duration, shake_both, shake_amp if shake_both else 0.0)
+	if defender != null and is_instance_valid(defender) and defender != attacker:
+		defender.trigger_hitstop(duration, true, shake_amp)
 
 
 func _on_guard_broken(victim: FighterActor) -> void:
 	_spawn_burst(victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"), 16)
 	_spawn_popup(victim.global_position + Vector3(0, 0.5, 0), "GUARD BREAK!", Color("#ffb833"))
 	_add_camera_shake(0.35)
-	_request_hitstop(0.048)
+	var gb_attacker: FighterActor = victim.opponent if (victim != null and is_instance_valid(victim)) else null
+	if gb_attacker == null:
+		gb_attacker = _player_fighter if victim == _enemy_fighter else _enemy_fighter
+	_trigger_combat_hitstop(0.048, gb_attacker, victim, false, 0.055)
 	if _vfx_pool != null:
 		_vfx_pool.emit_particles("sparks", victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"))
 	_flash_banner("GUARD BREAK!", 0.65)
 	AudioManager.play_sfx("slam")
 
 
-func _on_clash_occurred(_a: FighterActor, _b: FighterActor, midpoint: Vector3) -> void:
+func _on_clash_occurred(a: FighterActor, b: FighterActor, midpoint: Vector3) -> void:
 	_spawn_burst(midpoint, Color("#5ce1ff"), 18)
 	_spawn_ring_vfx(midpoint, Color("#5ce1ff"), 2.8)
 	_spawn_popup(midpoint, "CLASH!", Color("#5ce1ff"))
 	_add_camera_shake(0.30)
-	_request_hitstop(0.032)
+	_trigger_combat_hitstop(0.032, a, b, true, 0.038)
 	_flash_banner("CLASH!", 0.50)
 	AudioManager.play_sfx("switch")
 
@@ -3032,7 +3057,9 @@ func _on_attack_landed(
 	var is_heavy := base_dmg >= 110.0
 	var is_super := bool(mv.get("is_jankie_link", false)) or base_dmg >= 200.0
 	_add_camera_shake(0.46 if (is_finisher or is_super) else (0.22 if is_heavy else 0.10))
-	_request_hitstop(0.050 if (is_finisher or is_super) else (0.040 if is_heavy else 0.032))
+	var hs_dur := 0.050 if (is_finisher or is_super) else (0.040 if is_heavy else 0.032)
+	var hs_shake := 0.025 if is_blocked else (0.055 if (is_finisher or is_super) else (0.045 if is_heavy else 0.032))
+	_trigger_combat_hitstop(hs_dur, attacker, victim, false, hs_shake)
 	if victim == _player_fighter and _p_portrait_badge != null:
 		_p_portrait_badge.trigger_hit_flash(is_heavy or is_finisher or is_super, is_blocked)
 	elif victim == _enemy_fighter and _e_portrait_badge != null:
@@ -3183,13 +3210,15 @@ func _on_fighter_ko(victim: FighterActor) -> void:
 
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
+	_player_fighter.clear_hitstop()
+	_enemy_fighter.clear_hitstop()
 	_hitstop_timer = 0.0
 	_phase = "ko_slowmo"
 	_ko_slowmo_timer = 0.85
 	if has_node("/root/TimeScaleManager"):
-		var ts: Node = get_node("/root/TimeScaleManager")
-		ts.release_scale("hitstop")
-		ts.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO)
+		var tsm: Node = get_node("/root/TimeScaleManager")
+		tsm.call("release_scale", "hitstop")
+		tsm.call("request_scale", "ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO)
 	else:
 		Engine.time_scale = 0.25
 	var focus_att := _player_fighter if victim == _enemy_fighter else _enemy_fighter
@@ -3341,6 +3370,8 @@ func _process(delta: float) -> void:
 			)
 	elif _guard_pulse_time != 0.0:
 		_guard_pulse_time = 0.0
+	if _hitstop_timer > 0.0:
+		_hitstop_timer = maxf(0.0, _hitstop_timer - delta)
 
 	if _p_deny_timer > 0.0:
 		_p_deny_timer -= delta

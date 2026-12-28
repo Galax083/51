@@ -71,6 +71,13 @@ func get_active_end_duration() -> float:
 	return float(maxi(1, startup_frames + active_frames)) / FRAME_RATE
 
 
+func get_phase_ratios() -> Vector2:
+	var total := float(get_total_frames())
+	var start_ratio := clampf(float(maxi(0, startup_frames)) / total, 0.02, 0.90)
+	var active_end_ratio := clampf(float(maxi(1, startup_frames + active_frames)) / total, start_ratio + 0.02, 0.98)
+	return Vector2(start_ratio, active_end_ratio)
+
+
 func get_hit_stun_sec() -> float:
 	return maxf(0.10, float(maxi(1, hit_stun_frames)) / FRAME_RATE)
 

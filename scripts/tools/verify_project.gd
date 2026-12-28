@@ -6737,6 +6737,275 @@ func _ready() -> void:
 		)
 	)
 
+	# ── Combat Feel: Per-fighter hitstop, frame-driven attack phases, hit-reaction matrix & guard recoil ──
+	var hs_match: Node = load("res://scenes/tournament/tournament_arena.tscn").instantiate()
+	add_child(hs_match)
+	await get_tree().process_frame
+	var hs_pf: FighterActor = hs_match._player_fighter
+	var hs_ef: FighterActor = hs_match._enemy_fighter
+	hs_match._phase = "fight"
+	hs_pf.match_active = true
+	hs_ef.match_active = true
+	hs_pf.is_ai = false
+	hs_ef.is_ai = true
+	hs_pf.global_position = Vector3(-1.5, 0.0, 0.0)
+	hs_ef.global_position = Vector3(1.5, 0.0, 0.0)
+	hs_pf.velocity = Vector3(4.0, 0.0, 0.0)
+	hs_ef.velocity = Vector3(-4.0, 0.0, 0.0)
+	hs_pf.perform_light("neutral")
+	var pre_move_elapsed: float = hs_pf.sim.move_elapsed
+	var pre_state_timer: float = hs_pf.sim.state_timer
+	var pre_anim_time: float = hs_pf._anim_time
+	var pre_pf_pos: Vector3 = hs_pf.global_position
+	var pre_ef_pos: Vector3 = hs_ef.global_position
+	var hs_prev_reduce_flash: bool = GameState.reduce_flash_enabled
+	GameState.reduce_flash_enabled = false
+	hs_match._on_attack_landed(hs_pf, hs_ef, 130.0, {"dmg": 130.0, "kind": "melee"}, false, false, "")
+	var hs_both_frozen: bool = hs_pf.is_in_hitstop() and hs_ef.is_in_hitstop()
+	var hs_dur_ok: bool = hs_match._hitstop_timer >= 0.032 and hs_match._hitstop_timer <= 0.050
+	var hs_tsm_scale_ok: bool = is_equal_approx(Engine.time_scale, 0.05)
+	var pre_popup_life: float = (
+		float(hs_match._popups[hs_match._popups.size() - 1]["life"]) if not hs_match._popups.is_empty() else 0.0
+	)
+	hs_pf.sim.queue_input("light", "neutral")
+	var pre_buf_t: float = hs_pf.sim.buffer_timer
+	hs_pf._physics_process(0.016)
+	hs_ef._physics_process(0.016)
+	hs_match._process(0.016)
+	var hs_paused_timers_ok: bool = (
+		is_equal_approx(hs_pf.sim.move_elapsed, pre_move_elapsed)
+		and is_equal_approx(hs_pf.sim.state_timer, pre_state_timer)
+		and is_equal_approx(hs_pf._anim_time, pre_anim_time)
+		and hs_pf.global_position.is_equal_approx(pre_pf_pos)
+		and hs_ef.global_position.is_equal_approx(pre_ef_pos)
+	)
+	var hs_buf_ticked_ok: bool = hs_pf.sim.buffer_timer < pre_buf_t and hs_pf.sim.buffered_action == "light"
+	var hs_def_vib_normal: float = absf(hs_ef._rig.position.x)
+	var post_popup_life: float = (
+		float(hs_match._popups[hs_match._popups.size() - 1]["life"]) if not hs_match._popups.is_empty() else 0.0
+	)
+	var hs_vfx_process_ok: bool = post_popup_life < pre_popup_life
+	GameState.reduce_flash_enabled = true
+	hs_ef._apply_hitstop_vibration()
+	var hs_def_vib_reduced: float = absf(hs_ef._rig.position.x)
+	GameState.reduce_flash_enabled = hs_prev_reduce_flash
+	var hs_vib_ok: bool = hs_def_vib_normal > 0.005 and hs_def_vib_reduced < hs_def_vib_normal
+	# Clash & Guard Break trigger hitstop on both fighters, and buffered input executes after hitstop ends
+	hs_pf.clear_hitstop()
+	hs_ef.clear_hitstop()
+	hs_pf.sim.state = FighterSimulation.State.IDLE_MOVE
+	hs_pf.sim.active_move = null
+	hs_match._on_clash_occurred(hs_pf, hs_ef, Vector3.ZERO)
+	var hs_clash_ok: bool = hs_pf.is_in_hitstop() and hs_ef.is_in_hitstop()
+	hs_pf.sim.queue_input("light", "neutral")
+	hs_pf._physics_process(0.020)
+	hs_pf._physics_process(0.020)
+	var hs_buf_exec_ok: bool = (not hs_pf.is_in_hitstop()) and hs_pf.sim.state == FighterSimulation.State.ATTACKING
+	# KO slow-mo overrides and clears hitstop cleanly
+	hs_match._on_guard_broken(hs_ef)
+	var hs_gb_ok: bool = hs_pf.is_in_hitstop() and hs_ef.is_in_hitstop()
+	hs_ef.sim.hp = 0.0
+	hs_ef.hp = 0.0
+	hs_match._on_fighter_ko(hs_ef)
+	var hs_ko_cleared: bool = (
+		(not hs_pf.is_in_hitstop()) and (not hs_ef.is_in_hitstop()) and is_equal_approx(Engine.time_scale, 0.25)
+	)
+	hs_match._trigger_combat_hitstop(0.045, hs_pf, hs_ef)
+	var hs_ko_priority_ok: bool = hs_ko_cleared and (not hs_pf.is_in_hitstop()) and (not hs_ef.is_in_hitstop())
+	TimeScaleManager.clear_all()
+	_check(
+		(
+			hs_both_frozen
+			and hs_dur_ok
+			and hs_tsm_scale_ok
+			and hs_paused_timers_ok
+			and hs_buf_ticked_ok
+			and hs_vfx_process_ok
+			and hs_vib_ok
+			and hs_clash_ok
+			and hs_buf_exec_ok
+			and hs_gb_ok
+			and hs_ko_priority_ok
+		),
+		"Combat Feel: per-fighter hitstop, micro-vibration, input buffer, non-blocking _process & KO slow-mo priority OK"
+	)
+
+	# Frame-driven attack phase ratios (grab_mv 7/7/16 & nastysean light combo 6/5/11)
+	var grab_mv := MoveData.new()
+	grab_mv.startup_frames = 7
+	grab_mv.active_frames = 7
+	grab_mv.recovery_frames = 16
+	var grab_ratios := grab_mv.get_phase_ratios()
+	var grab_pre := CharacterModelBuilder._attack_phase(grab_ratios.x - 0.05, grab_ratios)
+	var grab_peak := CharacterModelBuilder._attack_phase(grab_ratios.x, grab_ratios)
+	var grab_hold := CharacterModelBuilder._attack_phase(grab_ratios.y - 0.01, grab_ratios)
+	var grab_rec := CharacterModelBuilder._attack_phase(grab_ratios.y + 0.15, grab_ratios)
+	var nasty_fd: FighterData = load("res://resources/fighters/nastysean.tres")
+	var nasty_light: MoveData = nasty_fd.get_move_by_id("m01_light_combo") if nasty_fd != null else null
+	var light_ratios := nasty_light.get_phase_ratios() if nasty_light != null else Vector2(6.0 / 22.0, 11.0 / 22.0)
+	var light_peak := CharacterModelBuilder._attack_phase(light_ratios.x, light_ratios)
+	var light_rec := CharacterModelBuilder._attack_phase(light_ratios.y + 0.10, light_ratios)
+	var phase_sync_ok: bool = (
+		grab_pre.y < 0.99
+		and is_equal_approx(grab_peak.y, 1.0)
+		and is_equal_approx(grab_peak.x, 0.0)
+		and is_equal_approx(grab_hold.y, 1.0)
+		and grab_rec.y < 0.95
+		and is_equal_approx(light_peak.y, 1.0)
+		and light_rec.y < 0.98
+	)
+	_check(
+		phase_sync_ok,
+		"Combat Feel: frame-driven _attack_phase syncs peak & recovery for grab_mv (7/7/16) and light combo (6/5/11)"
+	)
+
+	# Hit-reaction pose matrix (light, heavy, low sweep, airborne juggle) + directional twist + guard recoil
+	var hr_rig: Node3D = CharacterModelBuilder.build_character("bat_samurai")
+	var j_hr: Dictionary = hr_rig.get_meta("joints")
+	hs_ef.reset_for_round(Vector3.ZERO)
+	hs_ef._rig_mount.rotation = Vector3.ZERO
+	hs_ef.receive_damage(60.0, Vector3(2.0, 0.0, 0.0), 4.0, 0.0, false, false, 0.28, 0.16, false, false, "light")
+	var hr_light_anim: String = hs_ef._anim_override
+	var hr_light_side_r: float = float(hs_ef.get_hit_reaction_meta().get("impact_side", 0.0))
+	CharacterModelBuilder.animate_rig(
+		hs_ef._rig,
+		hr_light_anim,
+		0.1,
+		hs_ef.idle_style,
+		0.5,
+		0.0,
+		-1.0,
+		{"hit_side": hr_light_side_r, "hit_strength": "light", "hit_progress": 0.1}
+	)
+	var hr_studio_sm_ok: bool = str(hs_ef._rig.get_meta("anim_state_machine_state", "")) == "hit"
+	CharacterModelBuilder.animate_rig(
+		hr_rig,
+		hr_light_anim,
+		0.1,
+		hs_ef.idle_style,
+		0.5,
+		0.0,
+		-1.0,
+		{"hit_side": hr_light_side_r, "hit_strength": "light", "hit_progress": 0.1}
+	)
+	var pose_light_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var pose_light_by_r: float = (j_hr["body"] as Node3D).rotation.y
+
+	hs_ef.receive_damage(60.0, Vector3(-2.0, 0.0, 0.0), 4.0, 0.0, false, false, 0.28, 0.16, false, false, "light")
+	var hr_light_side_l: float = float(hs_ef.get_hit_reaction_meta().get("impact_side", 0.0))
+	CharacterModelBuilder.animate_rig(
+		hr_rig,
+		"hit_light",
+		0.1,
+		hs_ef.idle_style,
+		0.5,
+		0.0,
+		-1.0,
+		{"hit_side": hr_light_side_l, "hit_strength": "light", "hit_progress": 0.1}
+	)
+	var pose_light_by_l: float = (j_hr["body"] as Node3D).rotation.y
+
+	hs_ef.receive_damage(140.0, Vector3(2.0, 0.0, 0.0), 8.5, 0.0, false, false, 0.34, 0.16, false, false, "heavy")
+	var hr_heavy_anim: String = hs_ef._anim_override
+	CharacterModelBuilder.animate_rig(
+		hr_rig,
+		hr_heavy_anim,
+		0.1,
+		hs_ef.idle_style,
+		0.5,
+		0.0,
+		-1.0,
+		{"hit_side": 1.0, "hit_strength": "heavy", "hit_progress": 0.1}
+	)
+	var pose_heavy_bx: float = (j_hr["body"] as Node3D).rotation.x
+
+	hs_ef.receive_damage(90.0, Vector3(2.0, 0.0, 0.0), 5.0, 0.0, false, false, 0.30, 0.16, false, true, "light")
+	var hr_low_anim: String = hs_ef._anim_override
+	CharacterModelBuilder.animate_rig(
+		hr_rig,
+		hr_low_anim,
+		0.1,
+		hs_ef.idle_style,
+		0.5,
+		0.0,
+		-1.0,
+		{"hit_side": 1.0, "hit_low": true, "hit_progress": 0.1}
+	)
+	var pose_low_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var pose_low_lsx: float = (j_hr["l_shin"] as Node3D).rotation.x
+
+	hs_ef.receive_damage(100.0, Vector3(2.0, 0.0, 0.0), 5.0, 9.0, false, false, 0.45, 0.16, false, false, "heavy")
+	var hr_air_anim: String = hs_ef._anim_override
+	var hr_air_state: bool = hs_ef.sim.state == FighterSimulation.State.AIRBORNE_JUGGLED
+	CharacterModelBuilder.animate_rig(
+		hr_rig,
+		hr_air_anim,
+		0.1,
+		hs_ef.idle_style,
+		0.5,
+		0.0,
+		-1.0,
+		{"hit_side": 1.0, "hit_airborne": true, "hit_progress": 0.1}
+	)
+	var pose_air_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var clamps_ok: bool = (
+		(j_hr["l_fa"] as Node3D).rotation.x >= 0.0
+		and (j_hr["r_fa"] as Node3D).rotation.x >= 0.0
+		and (j_hr["l_shin"] as Node3D).rotation.x <= 0.0
+		and (j_hr["r_shin"] as Node3D).rotation.x <= 0.0
+	)
+	var hr_matrix_ok: bool = (
+		hr_light_anim == "hit_light"
+		and hr_heavy_anim == "hit_heavy"
+		and hr_low_anim == "hit_low"
+		and hr_air_anim == "hit_air"
+		and hr_air_state
+		and hr_studio_sm_ok
+		and hr_light_side_r > 0.5
+		and hr_light_side_l < -0.5
+		and pose_light_by_r > 0.1
+		and pose_light_by_l < -0.1
+		and pose_heavy_bx > pose_light_bx + 0.15
+		and pose_low_bx < -0.20
+		and pose_low_lsx < -0.80
+		and pose_air_bx > pose_heavy_bx + 0.15
+		and clamps_ok
+	)
+	_check(
+		hr_matrix_ok, "Combat Feel: directional hit-reaction pose matrix (light/heavy/low/air) & anatomical clamps OK"
+	)
+
+	# Guard recoil impulse on blocked hit & smooth decay within block_stun_sec
+	hs_ef.reset_for_round(Vector3.ZERO)
+	hs_ef.sim.state = FighterSimulation.State.BLOCKING
+	hs_ef._is_blocking = true
+	hs_ef._anim_override = "block"
+	CharacterModelBuilder.animate_rig(hr_rig, "block", 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"guard_recoil": 0.0})
+	var blk_rest_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var blk_rest_lax: float = (j_hr["l_arm"] as Node3D).rotation.x
+	hs_ef.receive_damage(120.0, Vector3(2.0, 0.0, 0.0), 6.0, 0.0, true, false, 0.28, 0.16, false, false, "heavy")
+	var gr_peak: float = hs_ef.get_guard_recoil()
+	CharacterModelBuilder.animate_rig(
+		hr_rig, "block", 0.1, hs_ef.idle_style, 0.5, 0.0, -1.0, {"guard_recoil": gr_peak, "hit_side": 1.0}
+	)
+	var blk_rec_bx: float = (j_hr["body"] as Node3D).rotation.x
+	var blk_rec_lax: float = (j_hr["l_arm"] as Node3D).rotation.x
+	for _gr_i in range(12):
+		hs_ef._physics_process(0.016)
+	var gr_settled: float = hs_ef.get_guard_recoil()
+	_check(
+		(
+			gr_peak >= 0.70
+			and blk_rec_bx > blk_rest_bx + 0.12
+			and blk_rec_lax < blk_rest_lax - 0.15
+			and is_equal_approx(gr_settled, 0.0)
+		),
+		"Combat Feel: blocked-hit guard recoil pushback & smooth decay within block_stun_sec OK"
+	)
+
+	hr_rig.free()
+	hs_match.free()
+
 	_verify_unified_orm_pbr_rigs()
 	await _verify_hitstop_and_anim_curves()
 
