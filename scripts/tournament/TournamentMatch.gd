@@ -163,8 +163,21 @@ var _end_panel: PanelContainer
 var _rematch_btn: Button
 var _char_select_btn: Button
 var _stage_select_btn: Button
+var _end_return_btn: Button
 var _end_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _pause_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _is_paused: bool = false
+var _paused_p1_match_active: bool = false
+var _paused_p2_match_active: bool = false
+var _pause_confirm_exit: bool = false
+var _pause_panel: PanelContainer
+var _pause_title_lbl: Label
+var _pause_confirm_lbl: Label
+var _pause_resume_btn: Button
+var _pause_reset_training_btn: Button
+var _pause_toggle_training_btn: Button
+var _pause_return_btn: Button
 var _p2_is_local: bool = false
 var _match_mode: String = "match"
 var _reconnect_layer: CanvasLayer = null
@@ -178,6 +191,7 @@ var _last_round_sec: int = -1
 
 # Training Room (04) state & UI
 var _training_panel: PanelContainer
+var _training_first_focus: Control = null
 var _training_checklist_panel: PanelContainer
 var _training_checklist_hdr: Label
 var _training_checklist_box: VBoxContainer
@@ -210,6 +224,10 @@ var _last_fd_phase: String = ""
 var _last_fd_cur: int = -1
 
 func _exit_tree() -> void:
+	_is_paused = false
+	_pause_confirm_exit = false
+	_pause_focus_scope.close(false)
+	_end_focus_scope.close(false)
 	_movelist_paused = false
 	_reset_time_scale()
 	if _combo_drill != null and is_instance_valid(_combo_drill):
@@ -532,6 +550,8 @@ func _on_settings_changed() -> void:
 		_p_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	if _e_card and is_instance_valid(_e_card):
 		_e_card.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	if _pause_panel and is_instance_valid(_pause_panel):
+		_pause_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 func _build_hud(arena_id: String) -> void:
@@ -1095,12 +1115,16 @@ func _build_hud(arena_id: String) -> void:
 	_stage_select_btn.custom_minimum_size = Vector2(0, 40)
 	_stage_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("arenas"))
 	evb.add_child(_stage_select_btn)
-	var back := Button.new()
-	back.name = "PostMatchReturnButton"
-	back.text = "TORNA AL TERMINALE"
-	back.custom_minimum_size = Vector2(0, 40)
-	back.pressed.connect(_return_to_hub_or_title)
-	evb.add_child(back)
+	_end_return_btn = Button.new()
+	_end_return_btn.name = "PostMatchReturnButton"
+	_end_return_btn.text = "TORNA AL TERMINALE"
+	_end_return_btn.custom_minimum_size = Vector2(0, 40)
+	_end_return_btn.pressed.connect(_return_to_hub_or_title)
+	evb.add_child(_end_return_btn)
+	var end_buttons: Array[Control] = [_rematch_btn, _char_select_btn, _stage_select_btn, _end_return_btn]
+	_wire_vertical_focus_chain(end_buttons)
+
+	_build_pause_panel(root)
 
 	_rebuild_portraits()
 	_update_name_labels()
@@ -1193,6 +1217,7 @@ func _build_training_controls(parent: Control) -> void:
 	)
 	vb.add_child(regen_chk)
 
+	var training_focusables: Array[Control] = [p_opt, m_opt, reset_btn, hb_chk, regen_chk]
 	if _arena_id_cached == "owl_cave_arena":
 		var cage_chk := CheckButton.new()
 		cage_chk.name = "TrainingOwlCageToggle"
@@ -1203,6 +1228,9 @@ func _build_training_controls(parent: Control) -> void:
 			set_owl_cave_cage_enabled(on)
 		)
 		vb.add_child(cage_chk)
+		training_focusables.append(cage_chk)
+	_training_first_focus = p_opt
+	_wire_vertical_focus_chain(training_focusables)
 
 func _build_training_checklist_panel(parent: Control) -> void:
 	_training_checklist_panel = PanelContainer.new()
@@ -1349,6 +1377,8 @@ func _clear_training_spawn_zone() -> void:
 		rb.sleeping = true
 
 func reset_training_state() -> void:
+	if _is_paused:
+		_set_arena_paused(false)
 	_close_movelist()
 	_clear_denial_feedback()
 	_clear_dynamic_entities()
@@ -1628,6 +1658,8 @@ func _update_drill_frame_data_ui() -> void:
 			_drill_fd_cursor.position.x = clampf(frac * _drill_fd_track.size.x - 1.5, 0.0, maxf(0.0, _drill_fd_track.size.x - 3.0))
 
 func return_to_dossier_from_drill() -> void:
+	if _is_paused:
+		_set_arena_paused(false)
 	_reset_time_scale()
 	var fid: String = _combo_drill.get_fighter_id() if (_combo_drill != null and is_instance_valid(_combo_drill)) else _player_fighter.fighter_id
 	var target_scene: String = _combo_drill.get_return_to() if (_combo_drill != null and is_instance_valid(_combo_drill)) else TrainingComboDrill.DEFAULT_RETURN_SCENE
@@ -1975,6 +2007,8 @@ func _clear_dynamic_entities() -> void:
 	_vfx_list.clear()
 
 func _start_round() -> void:
+	if _is_paused:
+		_set_arena_paused(false)
 	_close_movelist()
 	_clear_denial_feedback()
 	_reset_time_scale()
@@ -2023,6 +2057,8 @@ func _start_round() -> void:
 	_update_name_labels()
 
 func instant_rematch() -> void:
+	if _is_paused:
+		_set_arena_paused(false)
 	_reset_time_scale()
 	if _match_mode == "tournament_bracket":
 		if bool(GameState.active_tournament.get("active", false)):
@@ -2516,7 +2552,13 @@ func _update_tournament_camera(delta: float) -> void:
 	_shake_strength = _arena_cam.get_shake_strength()
 	_cam_return_blend = _arena_cam.get_return_blend()
 
+func _physics_process(_delta: float) -> void:
+	if _is_paused:
+		return
+
 func _process(delta: float) -> void:
+	if _is_paused:
+		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
 		return
@@ -2726,6 +2768,8 @@ func _process(delta: float) -> void:
 					_start_round()
 
 func _finish_match() -> void:
+	if _is_paused:
+		_set_arena_paused(false)
 	_close_movelist()
 	_reset_time_scale()
 	_end_camera_cut()
@@ -2734,6 +2778,7 @@ func _finish_match() -> void:
 	_end_panel.visible = true
 	_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
 	if _rematch_btn != null and is_instance_valid(_rematch_btn):
+		_rematch_btn.grab_focus()
 		_rematch_btn.call_deferred("grab_focus")
 	var p2_tag := "P2" if _p2_is_local else "CPU"
 	var p1_won := _p_rounds >= _rounds_to_win
@@ -2799,11 +2844,19 @@ func _input(event: InputEvent) -> void:
 		elif event is InputEventMouseButton:
 			if (event as InputEventMouseButton).pressed:
 				_p1_using_gamepad = false
+	if _pause_panel != null and _pause_panel.visible:
+		if _pause_focus_scope.handle_input(event):
+			return
 	if _end_panel != null and _end_panel.visible:
 		if _end_focus_scope.handle_input(event):
 			return
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_paused:
+		if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+			_set_arena_paused(false)
+			get_viewport().set_input_as_handled()
+		return
 	if _is_training and event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo:
@@ -2829,10 +2882,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_close_movelist()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause"):
-		_end_focus_scope.close(false)
-		_close_movelist()
-		_reset_time_scale()
-		_return_to_hub_or_title()
+		if _phase != "match_end" and (_reconnect_modal == null or not _reconnect_modal.visible):
+			_set_arena_paused(true)
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("movelist"):
 		if _movelist_overlay != null:
 			if _movelist_overlay.visible:
@@ -2850,7 +2902,185 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens("{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode])
 		_flash_banner("CAMERA: %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode], 0.8)
 
+func _wire_vertical_focus_chain(controls: Array[Control]) -> void:
+	var valid: Array[Control] = []
+	for ctrl: Control in controls:
+		if ctrl != null and is_instance_valid(ctrl):
+			valid.append(ctrl)
+	var count: int = valid.size()
+	if count < 2:
+		return
+	for i: int in range(count):
+		var curr: Control = valid[i]
+		var prev_ctrl: Control = valid[(i - 1 + count) % count]
+		var next_ctrl: Control = valid[(i + 1) % count]
+		curr.focus_neighbor_top = curr.get_path_to(prev_ctrl)
+		curr.focus_neighbor_bottom = curr.get_path_to(next_ctrl)
+
+func _build_pause_panel(parent: Control) -> void:
+	_pause_panel = PanelContainer.new()
+	_pause_panel.name = "ArenaPausePanel"
+	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_pause_panel.offset_left = -220
+	_pause_panel.offset_right = 220
+	_pause_panel.offset_top = -150
+	_pause_panel.offset_bottom = 150
+	_pause_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_pause_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_pause_panel.custom_minimum_size = Vector2(440, 0)
+	_pause_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2))
+	_pause_panel.visible = false
+	parent.add_child(_pause_panel)
+
+	var pvb := VBoxContainer.new()
+	pvb.add_theme_constant_override("separation", 10)
+	_pause_panel.add_child(pvb)
+
+	_pause_title_lbl = Label.new()
+	_pause_title_lbl.text = "PAUSA — ALLENAMENTO" if _is_training else "PAUSA — ARENA"
+	_pause_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_font_size(_pause_title_lbl, 24, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	pvb.add_child(_pause_title_lbl)
+
+	_pause_confirm_lbl = Label.new()
+	_pause_confirm_lbl.name = "PauseConfirmExitLabel"
+	_pause_confirm_lbl.text = "Abbandonare questo match interrompe il torneo in corso.\nPremi di nuovo per confermare l'uscita."
+	_pause_confirm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_confirm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.apply_caption(_pause_confirm_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pause_confirm_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
+	_pause_confirm_lbl.visible = false
+	pvb.add_child(_pause_confirm_lbl)
+
+	var pause_buttons: Array[Control] = []
+
+	_pause_resume_btn = Button.new()
+	_pause_resume_btn.name = "PauseResumeButton"
+	_pause_resume_btn.text = "▶  RIPRENDI"
+	_pause_resume_btn.custom_minimum_size = Vector2(0, 42)
+	_pause_resume_btn.pressed.connect(_set_arena_paused.bind(false))
+	pvb.add_child(_pause_resume_btn)
+	pause_buttons.append(_pause_resume_btn)
+
+	if _is_training:
+		_pause_reset_training_btn = Button.new()
+		_pause_reset_training_btn.name = "PauseResetTrainingButton"
+		_pause_reset_training_btn.text = "↺  RESET ALLENAMENTO"
+		_pause_reset_training_btn.custom_minimum_size = Vector2(0, 40)
+		_pause_reset_training_btn.pressed.connect(_on_pause_reset_training_pressed)
+		pvb.add_child(_pause_reset_training_btn)
+		pause_buttons.append(_pause_reset_training_btn)
+
+		_pause_toggle_training_btn = Button.new()
+		_pause_toggle_training_btn.name = "PauseToggleTrainingPanelButton"
+		_pause_toggle_training_btn.text = "⚙  NASCONDI PANNELLO ALLENAMENTO"
+		_pause_toggle_training_btn.custom_minimum_size = Vector2(0, 40)
+		_pause_toggle_training_btn.pressed.connect(_on_pause_toggle_training_panel_pressed)
+		pvb.add_child(_pause_toggle_training_btn)
+		pause_buttons.append(_pause_toggle_training_btn)
+
+	_pause_return_btn = Button.new()
+	_pause_return_btn.name = "PauseReturnToHubButton"
+	_pause_return_btn.text = "↩  TORNA ALL'HUB"
+	_pause_return_btn.custom_minimum_size = Vector2(0, 40)
+	_pause_return_btn.pressed.connect(_on_pause_return_pressed)
+	pvb.add_child(_pause_return_btn)
+	pause_buttons.append(_pause_return_btn)
+
+	_wire_vertical_focus_chain(pause_buttons)
+
+func _is_active_tournament_bracket_match() -> bool:
+	return _match_mode == "tournament_bracket" and _phase != "match_end"
+
+func _refresh_pause_panel_ui() -> void:
+	if _pause_confirm_lbl != null and is_instance_valid(_pause_confirm_lbl):
+		_pause_confirm_lbl.visible = _pause_confirm_exit
+	if _pause_return_btn != null and is_instance_valid(_pause_return_btn):
+		_pause_return_btn.text = "⚠  CONFERMA USCITA TORNEO" if _pause_confirm_exit else "↩  TORNA ALL'HUB"
+	if _is_training and _pause_toggle_training_btn != null and is_instance_valid(_pause_toggle_training_btn):
+		var panel_shown: bool = _training_panel != null and is_instance_valid(_training_panel) and _training_panel.visible
+		_pause_toggle_training_btn.text = "⚙  NASCONDI PANNELLO ALLENAMENTO" if panel_shown else "⚙  MOSTRA PANNELLO ALLENAMENTO"
+
+func _set_arena_paused(paused: bool) -> void:
+	if paused and (_pause_panel == null or not is_instance_valid(_pause_panel) or _phase == "match_end"):
+		return
+	if _is_paused == paused:
+		return
+	_is_paused = paused
+	_pause_confirm_exit = false
+	if paused:
+		if _player_fighter != null and is_instance_valid(_player_fighter):
+			_paused_p1_match_active = _player_fighter.match_active
+			_player_fighter.match_active = false
+			_player_fighter.set_physics_process(false)
+		else:
+			_paused_p1_match_active = false
+		if _enemy_fighter != null and is_instance_valid(_enemy_fighter):
+			_paused_p2_match_active = _enemy_fighter.match_active
+			_enemy_fighter.match_active = false
+			_enemy_fighter.set_physics_process(false)
+		else:
+			_paused_p2_match_active = false
+		_cam_orbit_held = false
+		if _arena_cam != null:
+			_arena_cam.set_orbit_held(false)
+		_refresh_pause_panel_ui()
+		_pause_panel.visible = true
+		_pause_focus_scope.open(_pause_panel, _pause_resume_btn, _pause_resume_btn)
+		if _pause_resume_btn != null and is_instance_valid(_pause_resume_btn):
+			_pause_resume_btn.grab_focus()
+			_pause_resume_btn.call_deferred("grab_focus")
+		AudioManager.play_sfx("ui_select")
+	else:
+		_pause_focus_scope.close(false)
+		if _pause_panel != null and is_instance_valid(_pause_panel):
+			_pause_panel.visible = false
+		_refresh_pause_panel_ui()
+		if _player_fighter != null and is_instance_valid(_player_fighter):
+			_player_fighter.set_physics_process(true)
+			_player_fighter.match_active = _paused_p1_match_active
+		if _enemy_fighter != null and is_instance_valid(_enemy_fighter):
+			_enemy_fighter.set_physics_process(true)
+			_enemy_fighter.match_active = _paused_p2_match_active
+
+func _focus_first_training_control() -> void:
+	if _training_panel == null or not is_instance_valid(_training_panel) or not _training_panel.visible:
+		return
+	var first_ctrl: Control = UiFocusManager.find_first_focusable(_training_panel)
+	if first_ctrl == null and _training_first_focus != null and is_instance_valid(_training_first_focus):
+		first_ctrl = _training_first_focus
+	if first_ctrl != null:
+		first_ctrl.grab_focus()
+		UiFocusManager.grab_focus_deferred(first_ctrl)
+
+func _on_pause_reset_training_pressed() -> void:
+	_set_arena_paused(false)
+	reset_training_state()
+
+func _on_pause_toggle_training_panel_pressed() -> void:
+	_set_arena_paused(false)
+	if _training_panel != null and is_instance_valid(_training_panel):
+		_training_panel.visible = not _training_panel.visible
+		if _training_panel.visible:
+			_focus_first_training_control()
+
+func _on_pause_return_pressed() -> void:
+	if _is_active_tournament_bracket_match() and not _pause_confirm_exit:
+		_pause_confirm_exit = true
+		_refresh_pause_panel_ui()
+		if _pause_return_btn != null and is_instance_valid(_pause_return_btn):
+			_pause_return_btn.grab_focus()
+		AudioManager.play_sfx("ui_deny")
+		return
+	_set_arena_paused(false)
+	_reset_time_scale()
+	_return_to_hub_or_title()
+
 func _return_to_hub_with_overlay(overlay_id: String) -> void:
+	if _is_paused:
+		_set_arena_paused(false)
 	_end_focus_scope.close(false)
 	_close_movelist()
 	_reset_time_scale()
@@ -2862,7 +3092,11 @@ func _return_to_hub_with_overlay(overlay_id: String) -> void:
 		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 
 func _return_to_hub_or_title() -> void:
+	if _is_paused:
+		_set_arena_paused(false)
+	_end_focus_scope.close(false)
 	_close_movelist()
+	_reset_time_scale()
 	GameState.set_combat_active(false)
 	GameState.flush_progress_if_dirty()
 	if has_node("/root/HubSceneRouter"):
