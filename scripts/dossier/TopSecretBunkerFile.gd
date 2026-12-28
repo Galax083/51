@@ -782,22 +782,28 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 
 	_cam_buttons.clear()
 	for cam_btn: Button in [
-		_make_cam_button("RotLeftBtn", "⟲", _on_rotate_left_pressed),
-		_make_cam_button("RotRightBtn", "⟳", _on_rotate_right_pressed),
-		_make_cam_button("ZoomOutBtn", "−", _on_zoom_out_pressed),
-		_make_cam_button("ZoomInBtn", "+", _on_zoom_in_pressed),
+		_make_cam_button("RotLeftBtn", "⟲", _on_rotate_left_pressed, "Ruota anteprima 3D a sinistra", "Ruota modello a sinistra"),
+		_make_cam_button("RotRightBtn", "⟳", _on_rotate_right_pressed, "Ruota anteprima 3D a destra", "Ruota modello a destra"),
+		_make_cam_button("ZoomOutBtn", "−", _on_zoom_out_pressed, "Riduci zoom anteprima 3D", "Allontana telecamera"),
+		_make_cam_button("ZoomInBtn", "+", _on_zoom_in_pressed, "Aumenta zoom anteprima 3D", "Avvicina telecamera"),
 	]:
 		cam_bar.add_child(cam_btn)
 		_cam_buttons.append(cam_btn)
 
 
-func _make_cam_button(btn_name: String, label_txt: String, callback: Callable) -> Button:
+func _make_cam_button(btn_name: String, label_txt: String, callback: Callable, a11y_name: String = "", tooltip_txt: String = "") -> Button:
 	var btn := Button.new()
 	btn.name = btn_name
 	btn.text = label_txt
 	btn.custom_minimum_size = Vector2(36, 30)
 	btn.focus_mode = Control.FOCUS_ALL
 	UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	UiThemeFactory.set_accessible_label(
+		btn,
+		a11y_name if not a11y_name.is_empty() else label_txt,
+		"",
+		tooltip_txt if not tooltip_txt.is_empty() else a11y_name
+	)
 	btn.pressed.connect(callback)
 	return btn
 
@@ -1219,7 +1225,8 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(name_lbl)
 
-		var input_lbl := UiThemeFactory.make_label(_format_input_tokens(raw_input), "caption", UiThemeFactory.COL_CYAN)
+		var formatted_input: String = _format_input_tokens(raw_input)
+		var input_lbl := UiThemeFactory.make_label(formatted_input, "caption", UiThemeFactory.COL_CYAN)
 		input_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		input_lbl.size_flags_stretch_ratio = 1.15
 		input_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1256,6 +1263,11 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(badge_lbl)
 
+		var move_a11y: String = _format_move_row_accessible_name(
+			i + 1, mv_name, formatted_input, startup_f, active_f, recovery_f, cost_text, is_done
+		)
+		UiThemeFactory.set_accessible_label(row_btn, move_a11y, "", move_a11y)
+
 		parent.add_child(row_btn)
 		_move_row_buttons.append(row_btn)
 		_move_input_labels.append(input_lbl)
@@ -1264,6 +1276,30 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 
 	_selected_move_index = clampi(_selected_move_index, 0, maxi(0, _move_row_buttons.size() - 1))
 	_refresh_move_row_highlights()
+
+
+func _format_move_row_accessible_name(
+	index_one_based: int,
+	mv_name: String,
+	formatted_input: String,
+	startup_f: int,
+	active_f: int,
+	recovery_f: int,
+	cost_text: String,
+	is_done: bool
+) -> String:
+	var cost_desc: String = "nessun costo" if cost_text == "-" else cost_text
+	var status_desc: String = "completata" if is_done else "non completata"
+	return "Mossa %02d: %s, comando %s, frame avvio %d attivi %d recupero %d, costo %s, stato %s" % [
+		index_one_based,
+		mv_name,
+		formatted_input,
+		startup_f,
+		active_f,
+		recovery_f,
+		cost_desc,
+		status_desc,
+	]
 
 
 func _extract_moves_list(fighter_id: String) -> Array[Dictionary]:
@@ -1309,12 +1345,15 @@ func _make_stat_bar_row(label_text: String, val: int, max_val: int, color: Color
 	var bar := UiThemeFactory.SegmentedBar.new(max_val, color, Vector2(180, 12))
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.ratio = clampf(float(val) / float(maxi(1, max_val)), 0.0, 1.0)
+	bar.set_accessible_value(label_text, "%d su %d" % [val, max_val])
 	row.add_child(bar)
 
 	var num_lbl := UiThemeFactory.make_label("%d / %d" % [val, max_val], "label", color.lightened(0.2))
 	num_lbl.custom_minimum_size = Vector2(54, 0)
 	num_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(num_lbl)
+	UiThemeFactory.link_labeled_by(bar, [lbl])
+	UiThemeFactory.link_described_by(bar, [num_lbl])
 	return row
 
 
@@ -1335,6 +1374,12 @@ func _refresh_slot_highlights() -> void:
 				UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else accent.lightened(0.35),
 				2
 			)
+			UiThemeFactory.apply_toggle_button_state(
+				btn,
+				true,
+				btn.get_theme_stylebox("normal") if btn.has_theme_stylebox_override("normal") else null,
+				btn.get_theme_color("font_color") if btn.has_theme_color_override("font_color") else null
+			)
 		elif is_cls:
 			UiThemeFactory.style_button_colors(
 				btn,
@@ -1343,9 +1388,16 @@ func _refresh_slot_highlights() -> void:
 				UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_DOSSIER_PAPER,
 				1
 			)
+			UiThemeFactory.apply_toggle_button_state(
+				btn,
+				false,
+				null,
+				null,
+				btn.get_theme_stylebox("normal") if btn.has_theme_stylebox_override("normal") else null,
+				btn.get_theme_color("font_color") if btn.has_theme_color_override("font_color") else null
+			)
 		else:
-			btn.remove_theme_stylebox_override("normal")
-			btn.remove_theme_color_override("font_color")
+			UiThemeFactory.apply_toggle_button_state(btn, false)
 
 
 func _refresh_tab_highlights() -> void:
@@ -1353,7 +1405,14 @@ func _refresh_tab_highlights() -> void:
 		var btn: Button = _tab_buttons[i]
 		if btn == null:
 			continue
-		UiThemeFactory.style_tab_button(btn, i == _current_tab, _current_accent)
+		var is_sel: bool = (i == _current_tab)
+		UiThemeFactory.style_tab_button(btn, is_sel, _current_accent)
+		var sb: StyleBox = btn.get_theme_stylebox("normal") if btn.has_theme_stylebox_override("normal") else null
+		var fc: Variant = btn.get_theme_color("font_color") if btn.has_theme_color_override("font_color") else null
+		if is_sel:
+			UiThemeFactory.apply_toggle_button_state(btn, true, sb, fc)
+		else:
+			UiThemeFactory.apply_toggle_button_state(btn, false, null, null, sb, fc)
 
 
 func _refresh_move_row_highlights() -> void:
@@ -1361,7 +1420,8 @@ func _refresh_move_row_highlights() -> void:
 		var btn: Button = _move_row_buttons[i]
 		if btn == null:
 			continue
-		if i == _selected_move_index:
+		var is_sel: bool = (i == _selected_move_index)
+		if is_sel:
 			UiThemeFactory.style_button_colors(
 				btn,
 				_current_accent,
@@ -1369,8 +1429,13 @@ func _refresh_move_row_highlights() -> void:
 				Color(-1, -1, -1, -1),
 				2
 			)
+			UiThemeFactory.apply_toggle_button_state(
+				btn,
+				true,
+				btn.get_theme_stylebox("normal") if btn.has_theme_stylebox_override("normal") else null
+			)
 		else:
-			btn.remove_theme_stylebox_override("normal")
+			UiThemeFactory.apply_toggle_button_state(btn, false)
 
 	if _selected_move_lbl != null:
 		if _selected_move_index >= 0 and _selected_move_index < _move_names.size():
@@ -1499,6 +1564,32 @@ func _on_preview_gui_input(event: InputEvent) -> void:
 func _on_input_device_changed(_device_name: String) -> void:
 	var count: int = mini(_move_input_labels.size(), _move_raw_notations.size())
 	for i: int in range(count):
+		var formatted_input: String = _format_input_tokens(_move_raw_notations[i])
 		var lbl: Label = _move_input_labels[i]
 		if lbl != null and is_instance_valid(lbl):
-			lbl.text = _format_input_tokens(_move_raw_notations[i])
+			lbl.text = formatted_input
+		if i < _move_row_buttons.size() and i < _current_moves_cache.size():
+			var row_btn: Button = _move_row_buttons[i]
+			if row_btn != null and is_instance_valid(row_btn):
+				var mv: Dictionary = _current_moves_cache[i]
+				var mv_id: String = str(mv.get("move_id", ""))
+				var mv_name: String = str(mv.get("name", "Mossa %02d" % (i + 1)))
+				var startup_f: int = int(mv.get("startup_frames", 0))
+				var active_f: int = int(mv.get("active_frames", 0))
+				var recovery_f: int = int(mv.get("recovery_frames", 0))
+				var sp_cost: int = int(roundf(float(mv.get("sp_cost", 0.0))))
+				var jp_cost: int = int(roundf(float(mv.get("jp_cost", 0.0))))
+				var cost_text: String = "-"
+				if sp_cost > 0 and jp_cost > 0:
+					cost_text = "%dSP/%dJP" % [sp_cost, jp_cost]
+				elif sp_cost > 0:
+					cost_text = "%dSP" % sp_cost
+				elif jp_cost > 0:
+					cost_text = "%dJP" % jp_cost
+				var is_done: bool = false
+				if has_node("/root/GameState"):
+					is_done = GameState.is_combo_trial_completed(_current_fighter_id, i, mv_id)
+				var move_a11y: String = _format_move_row_accessible_name(
+					i + 1, mv_name, formatted_input, startup_f, active_f, recovery_f, cost_text, is_done
+				)
+				UiThemeFactory.set_accessible_label(row_btn, move_a11y, "", move_a11y)

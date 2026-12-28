@@ -1485,12 +1485,21 @@ func _build_training_checklist_panel(parent: Control) -> void:
 		"CHECKLIST 15 MOSSE (0 / 15)", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
 	)
 	_training_checklist_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.set_accessible_label(_training_checklist_hdr, "Progresso checklist allenamento")
+	UiThemeFactory.set_accessibility_live(_training_checklist_hdr, AccessibilityServer.LIVE_POLITE)
 	hdr_row.add_child(_training_checklist_hdr)
 
 	var clr_btn := Button.new()
+	clr_btn.name = "TrainingChecklistClearBtn"
 	clr_btn.text = "↺"
 	clr_btn.custom_minimum_size = Vector2(28, 28)
 	UiThemeFactory.apply_caption(clr_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	UiThemeFactory.set_accessible_label(
+		clr_btn,
+		"Azzera checklist allenamento",
+		"Ripristina tutte le 15 mosse della checklist di allenamento",
+		"Azzera checklist allenamento"
+	)
 	clr_btn.pressed.connect(
 		func():
 			_completed_moves.clear()
