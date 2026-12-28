@@ -7,6 +7,8 @@ extends CanvasLayer
 const SAMPLE_BUF_SIZE: int = 120
 const UI_REFRESH_INTERVAL: float = 0.15
 const TOAST_DURATION_SEC: float = 2.5
+const FRAME_SPIKE_INTERVAL_SEC: float = 0.5
+const FRAME_SPIKE_THRESHOLD_MS: float = 33.4
 const WEAPONS_CATALOG_PATH: String = "res://data/studio_overrides/weapons_catalog.json"
 const MONITORED_BUSES: Array[String] = ["Master", "SFX", "BGM", "UI", "Ambient"]
 const EVENT_FILTERS: Array[String] = ["ALL", "combat", "match", "progression", "system"]
@@ -26,6 +28,7 @@ var _toast_lbl: Label = null
 var _tel_metrics_lbl: Label = null
 var _tel_fighters_lbl: Label = null
 var _tel_weapon_lbl: Label = null
+var _tel_path_lbl: Label = null
 var _tel_log_lbl: Label = null
 var _gfx_toggle_btns: Dictionary = {}
 
@@ -54,6 +57,7 @@ var _walk_stack: Array[Node] = []
 var _fighters_buf: Array[FighterActor] = []
 var _dev_tools_enabled: bool = false
 var _watchdog_enabled: bool = false
+var _spike_timer: Timer = null
 
 
 func is_dev_tools_enabled() -> bool:
@@ -92,6 +96,13 @@ func _ready() -> void:
 			gs.connect("settings_changed", cb)
 	close_all()
 	_sync_process_state()
+	if DisplayServer.get_name() != "headless":
+		_spike_timer = Timer.new()
+		_spike_timer.name = "FrameSpikeTimer"
+		_spike_timer.wait_time = FRAME_SPIKE_INTERVAL_SEC
+		_spike_timer.autostart = true
+		_spike_timer.timeout.connect(_check_frame_spike)
+		add_child(_spike_timer)
 
 
 func _exit_tree() -> void:
@@ -149,7 +160,13 @@ func _make_compact_btn(txt: String, cb: Callable, min_w: float = 0.0) -> Button:
 	return b
 
 
-func _make_header(parent: VBoxContainer, title_text: String, close_cb: Callable, title_col: Color) -> void:
+func _make_header(
+	parent: VBoxContainer,
+	title_text: String,
+	close_cb: Callable,
+	title_col: Color,
+	close_btn_name: String = ""
+) -> void:
 	var row: HBoxContainer = UiThemeFactory.make_hbox(UiThemeFactory.SPACE_XS)
 	parent.add_child(row)
 
@@ -158,6 +175,8 @@ func _make_header(parent: VBoxContainer, title_text: String, close_cb: Callable,
 	row.add_child(lbl)
 
 	var close_b: Button = Button.new()
+	if not close_btn_name.is_empty():
+		close_b.name = close_btn_name
 	close_b.text = "X"
 	close_b.custom_minimum_size = Vector2(28.0, 28.0)
 	UiThemeFactory.apply_caption(close_b, UiThemeFactory.HUD_MAX_TEXT_SCALE)
@@ -194,7 +213,8 @@ func _build_telemetry_panel() -> void:
 		col,
 		"TELEMETRY & STATE [F3]  (F4 Gizmo | F5 Sand | F7 Insp | F9 Dump)",
 		func() -> void: set_telemetry_visible(false),
-		UiThemeFactory.COL_ACCENT
+		UiThemeFactory.COL_ACCENT,
+		"DevCloseButton"
 	)
 
 	_tel_metrics_lbl = UiThemeFactory.make_label(
@@ -233,14 +253,18 @@ func _build_telemetry_panel() -> void:
 		GameState.save_settings()
 		PerfLogger.log_event("DEBUG_SUITE", "Turbo 60 FPS attivato")
 		_refresh_telemetry()
-	preset_row.add_child(_make_compact_btn("TURBO 60", on_turbo))
+	var turbo_btn: Button = _make_compact_btn("TURBO 60", on_turbo)
+	turbo_btn.name = "DevTurbo60Button"
+	preset_row.add_child(turbo_btn)
 
-	var fx_row: HBoxContainer = UiThemeFactory.make_hbox(3)
-	col.add_child(fx_row)
+	var fx_grid: GridContainer = UiThemeFactory.make_grid(3, 3, 3)
+	col.add_child(fx_grid)
 	var fx_defs: Array[Dictionary] = [
 		{"key": "ssao_enabled", "label": "SSAO"},
 		{"key": "ssil_enabled", "label": "SSIL"},
+		{"key": "sdfgi_enabled", "label": "SDFGI"},
 		{"key": "volumetric_fog_enabled", "label": "FOG"},
+		{"key": "bloom_enabled", "label": "BLOOM"},
 		{"key": "vsync_enabled", "label": "VSYNC"},
 	]
 	for item: Dictionary in fx_defs:
@@ -252,8 +276,36 @@ func _build_telemetry_panel() -> void:
 			PerfLogger.log_event("DEBUG_SUITE", "%s -> %s" % [k, str(not cur_val)])
 			_refresh_telemetry()
 		var tb: Button = _make_compact_btn(lbl_txt, on_toggle)
-		fx_row.add_child(tb)
+		fx_grid.add_child(tb)
 		_gfx_toggle_btns[k] = {"btn": tb, "label": lbl_txt}
+
+	var scale_row: HBoxContainer = UiThemeFactory.make_hbox(3)
+	col.add_child(scale_row)
+	for sc: float in [0.70, 0.85, 1.0]:
+		var sc_copy: float = sc
+		var sc_pct: int = int(roundf(sc_copy * 100.0))
+		var on_scale: Callable = func() -> void:
+			GameState.set_setting("scaling_3d_scale", sc_copy)
+			PerfLogger.log_event("DEBUG_SUITE", "Scale 3D -> %d%%" % sc_pct)
+			_refresh_telemetry()
+		scale_row.add_child(_make_compact_btn("Scale %d%%" % sc_pct, on_scale))
+
+	var on_save_log: Callable = func() -> void:
+		var path: String = PerfLogger.dump_snapshot(_build_perf_snapshot())
+		if _tel_path_lbl != null:
+			_tel_path_lbl.text = "Log: %s" % path
+		_refresh_telemetry()
+	var snap_btn: Button = _make_compact_btn("SALVA LOG SNAPSHOT SU DISCO", on_save_log)
+	snap_btn.name = "DevSaveLogButton"
+	col.add_child(snap_btn)
+
+	_tel_path_lbl = UiThemeFactory.make_label(
+		"Log: %s" % PerfLogger.get_log_file_path(),
+		"caption",
+		UiThemeFactory.COL_CYAN,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
+	col.add_child(_tel_path_lbl)
 
 	_tel_log_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	col.add_child(_tel_log_lbl)
@@ -511,6 +563,10 @@ func set_telemetry_visible(v: bool) -> void:
 	_sync_process_state()
 
 
+func is_telemetry_visible() -> bool:
+	return _dev_tools_enabled and _telemetry_panel != null and _telemetry_panel.visible
+
+
 func toggle_gizmos() -> bool:
 	if not _dev_tools_enabled:
 		return false
@@ -603,6 +659,52 @@ func is_any_panel_open() -> bool:
 
 
 # ── Helpers scene traversal & refresh ───────────────────────────────────────
+
+
+func _check_frame_spike() -> void:
+	var frame_ms: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	if frame_ms <= FRAME_SPIKE_THRESHOLD_MS:
+		return
+	var fps: int = int(Performance.get_monitor(Performance.TIME_FPS))
+	var dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var prim: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var tree: SceneTree = get_tree()
+	var cur: Node = tree.current_scene if tree != null else null
+	var sc: String = str(cur.name) if cur != null else "none"
+	var flags: String = (
+		"preset=%s ssao=%s ssil=%s sdfgi=%s fog=%s"
+		% [
+			GameState.graphics_preset,
+			str(GameState.ssao_enabled),
+			str(GameState.ssil_enabled),
+			str(GameState.sdfgi_enabled),
+			str(GameState.volumetric_fog_enabled),
+		]
+	)
+	PerfLogger.log_spike(fps, frame_ms, dc, prim, sc, flags)
+
+
+func _build_perf_snapshot() -> Dictionary:
+	var fps: int = int(Performance.get_monitor(Performance.TIME_FPS))
+	var frame_ms: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var draw_calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var primitives: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var vram_mb: float = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+	var tree: SceneTree = get_tree()
+	var cur_scene: Node = tree.current_scene if tree != null else null
+	var scene_name: String = "none"
+	if cur_scene != null:
+		scene_name = cur_scene.scene_file_path if not cur_scene.scene_file_path.is_empty() else str(cur_scene.name)
+	var shadow_lights: int = RenderPipeline2026.count_active_shadow_lights(cur_scene)
+	return {
+		"fps": fps,
+		"frame_time_ms": frame_ms,
+		"draw_calls": draw_calls,
+		"primitives": primitives,
+		"vram_mb": vram_mb,
+		"shadow_lights": shadow_lights,
+		"active_scene": scene_name,
+	}
 
 
 func _collect_fighters() -> void:

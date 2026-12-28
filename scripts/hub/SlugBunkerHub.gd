@@ -14,7 +14,6 @@ const TITLE_OVERLAY_PATH: String = "res://scenes/title/title_screen.tscn"
 const TitleScreenScript := preload("res://scripts/title/TitleScreen.gd")
 const TOURNAMENT_MATCH_SCENE_PATH: String = "res://scenes/tournament/tournament_arena.tscn"
 const BUNKER_FILE_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
-const DIEGETIC_MONITOR_SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
 const NUOVO_MONDO_SCENE_PATH: String = "res://scenes/open_world/nuovo_mondo.tscn"
 const STORY_SCENE_PATH: String = "res://scenes/story/bunker_prologue.tscn"
 
@@ -809,28 +808,22 @@ func _build_sector_portals() -> void:
 
 
 func _build_diegetic_cctv_monitor() -> void:
-	if not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
-		return
-	var packed: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
-	if packed == null:
-		return
-	var monitor_node: Node = packed.instantiate()
-	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
-	if monitor == null:
-		monitor_node.queue_free()
-		return
-	monitor.name = "HubCctvMonitor"
-	monitor.video_path = "res://assets/video/monitors/hub_cctv_bunker.ogv"
-	monitor.monitor_title = "CCTV // BUNKER YARD"
-	monitor.caption_text = "CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug."
-	monitor.caption_enabled = true
-	monitor.screen_size = Vector2(2.4, 1.35)
-	monitor.accent_color = Color("#34d97b")
 	# Montato in alto sul fianco destro dell'arco torneo, orientato verso lo spawn player, senza collider.
 	var mon_pos := Vector3(5.35, 4.25, -14.55)
-	monitor.position = mon_pos
-	monitor.rotation = Vector3(deg_to_rad(6.0), atan2(-mon_pos.x, 2.5 - mon_pos.z), 0.0)
-	add_child(monitor)
+	var monitor: DiegeticVideoMonitor = DiegeticVideoMonitor.mount(
+		self,
+		"HubCctvMonitor",
+		"res://assets/video/monitors/hub_cctv_bunker.ogv",
+		"CCTV // BUNKER YARD",
+		Vector2(2.4, 1.35),
+		Color("#34d97b"),
+		mon_pos,
+		Vector3(deg_to_rad(6.0), atan2(-mon_pos.x, 2.5 - mon_pos.z), 0.0),
+		"CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug.",
+		true
+	)
+	if monitor == null:
+		return
 
 	# Staffa di supporto non-collidente collegata al pilastro destro dell'arco torneo.
 	var bracket := MeshInstance3D.new()
@@ -1027,7 +1020,7 @@ func _dress_station_structure(
 
 
 func _make_crt_static_material() -> StandardMaterial3D:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
 	for y: int in range(32):
 		for x: int in range(32):
 			var v: float = 0.12 if ((x * 7 + y * 13) % 5 == 0) else (0.55 if ((x + y * 3) % 4 == 0) else 0.28)
