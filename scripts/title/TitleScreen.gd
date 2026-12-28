@@ -101,14 +101,21 @@ func _ready() -> void:
 	_update_id_badge()
 	_sync_process_state()
 
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
+		if GameState.profile_changed.is_connected(_update_id_badge):
+			GameState.profile_changed.disconnect(_update_id_badge)
+
 func _sync_process_state() -> void:
 	var has_preview := (_preview_rig != null and is_instance_valid(_preview_rig))
-	set_process(_loading_active or has_preview)
+	set_process(_loading_active or (has_preview and not GameState.reduce_motion_enabled))
 
 func _process(delta: float) -> void:
 	if _loading_active:
 		_poll_async_loading()
-	if _preview_rig and is_instance_valid(_preview_rig):
+	if _preview_rig and is_instance_valid(_preview_rig) and not GameState.reduce_motion_enabled:
 		_time_acc += delta
 		_preview_rig.rotation.y += delta * 0.55
 		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, delta)
@@ -179,6 +186,7 @@ func _on_settings_changed() -> void:
 	RenderPipeline2026.configure_viewport(get_viewport())
 	if _preview_rig and is_instance_valid(_preview_rig):
 		CharacterModelBuilder.apply_outline_setting(_preview_rig, GameState.outline_enabled)
+	_sync_process_state()
 
 func _build_ui() -> void:
 	_bg_fill = ColorRect.new()
@@ -1017,10 +1025,19 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	_modal_body.add_child(flash_chk)
 
+	var motion_chk := CheckButton.new()
+	motion_chk.text = "Riduci Movimento e Animazioni Ambientali (vestibolare)"
+	motion_chk.button_pressed = GameState.reduce_motion_enabled
+	motion_chk.toggled.connect(func(pressed: bool):
+		GameState.set_setting("reduce_motion_enabled", pressed)
+		AudioManager.play_sfx("ui_beep")
+	)
+	_modal_body.add_child(motion_chk)
+
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	note.text = "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi e dimezzano le scintille."
+	note.text = "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, disattivano flash OmniLight3D e filtri rossi a schermo intero, e fermano luci tremolanti, monitor in loop, neve e rotazioni decorative."
 	_modal_body.add_child(note)
 
 func _open_album_modal(active_tab: String = "dossiers") -> void:

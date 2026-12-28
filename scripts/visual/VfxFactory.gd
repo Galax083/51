@@ -182,14 +182,15 @@ static func spawn_muzzle_flash(
 	pos: Vector3,
 	color: Color
 ) -> void:
-	var flash := OmniLight3D.new()
-	flash.position = pos
-	flash.light_color = color
-	flash.light_energy = 8.5 * (0.22 if GameState.reduce_flash_enabled else 1.0)
-	flash.omni_range = 8.0
-	flash.shadow_enabled = false
-	parent.add_child(flash)
-	out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.12})
+	if not GameState.reduce_flash_enabled:
+		var flash := OmniLight3D.new()
+		flash.position = pos
+		flash.light_color = color
+		flash.light_energy = 8.5
+		flash.omni_range = 8.0
+		flash.shadow_enabled = false
+		parent.add_child(flash)
+		out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.12})
 
 	var sp := MeshInstance3D.new()
 	sp.mesh = get_muzzle_sphere()
@@ -215,7 +216,7 @@ static func spawn_bolt_node(
 	if dir.length_squared() > 0.001:
 		bolt.look_at(pos + dir, Vector3.UP)
 		bolt.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-	if with_light:
+	if with_light and not GameState.reduce_flash_enabled:
 		var pl := OmniLight3D.new()
 		pl.light_color = color
 		pl.light_energy = 3.2
@@ -285,14 +286,15 @@ static func spawn_occult_seal(
 	spawn_ring(parent, out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
 	spawn_ring(parent, out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
 	spawn_line_beam(parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48)
-	var flash := OmniLight3D.new()
-	flash.position = center + Vector3(0.0, 1.1, 0.0)
-	flash.light_color = color
-	flash.light_energy = 7.0 * (0.22 if GameState.reduce_flash_enabled else 1.0)
-	flash.omni_range = radius * 3.0
-	flash.shadow_enabled = false
-	parent.add_child(flash)
-	out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.24})
+	if not GameState.reduce_flash_enabled:
+		var flash := OmniLight3D.new()
+		flash.position = center + Vector3(0.0, 1.1, 0.0)
+		flash.light_color = color
+		flash.light_energy = 7.0
+		flash.omni_range = radius * 3.0
+		flash.shadow_enabled = false
+		parent.add_child(flash)
+		out_list.append({"kind": "flash", "node": flash, "t": 0.0, "dur": 0.24})
 
 static func spawn_debris_chunks(
 	parent: Node,

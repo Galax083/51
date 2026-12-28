@@ -50,6 +50,7 @@ var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
+var _patto_safe_indicator: Control = null
 var _cam_return_blend: float = 0.0
 
 const JANKIE_CUT_PROFILES: Dictionary = {
@@ -420,6 +421,28 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	if GameState.reduce_flash_enabled:
+		for i in range(_vfx_list.size() - 1, -1, -1):
+			var p: Dictionary = _vfx_list[i]
+			if str(p.get("kind", "")) == "flash":
+				var n: Node = p["node"]
+				if is_instance_valid(n):
+					n.queue_free()
+				_vfx_list.remove_at(i)
+	if _cut_timer > 0.0 and _cut_kind == "jankie_link" and _cut_focus_attacker != null and _cut_focus_attacker.fighter_id == "manuelito":
+		if GameState.reduce_flash_enabled:
+			if _patto_overlay != null:
+				_patto_overlay.visible = false
+			if _patto_safe_indicator != null:
+				_patto_safe_indicator.visible = true
+		else:
+			if _patto_overlay != null:
+				_patto_overlay.visible = true
+				(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
+			if _patto_safe_indicator != null:
+				_patto_safe_indicator.visible = false
+	elif GameState.reduce_flash_enabled and _patto_overlay != null:
+		_patto_overlay.visible = false
 
 func _build_hud(arena_id: String) -> void:
 	var canvas := CanvasLayer.new()
@@ -1591,6 +1614,62 @@ func _build_patto_overlay() -> void:
 	_patto_overlay.visible = false
 	layer.add_child(_patto_overlay)
 
+	# Indicatore statico a basso contrasto per fotosensibilità (alternativa a _patto_overlay)
+	_patto_safe_indicator = Control.new()
+	_patto_safe_indicator.name = "PattoSafeIndicator"
+	_patto_safe_indicator.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_patto_safe_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_patto_safe_indicator.visible = false
+	layer.add_child(_patto_safe_indicator)
+
+	var frame := Panel.new()
+	frame.name = "PattoSafeBorder"
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var border_style := StyleBoxFlat.new()
+	border_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	border_style.border_color = Color(0.66, 0.48, 0.52, 0.65)
+	border_style.border_width_left = 4
+	border_style.border_width_right = 4
+	border_style.border_width_top = 4
+	border_style.border_width_bottom = 4
+	frame.add_theme_stylebox_override("panel", border_style)
+	_patto_safe_indicator.add_child(frame)
+
+	var badge := PanelContainer.new()
+	badge.name = "PattoSafeBanner"
+	badge.anchor_left = 0.5
+	badge.anchor_right = 0.5
+	badge.anchor_top = 0.0
+	badge.anchor_bottom = 0.0
+	badge.offset_left = -160.0
+	badge.offset_right = 160.0
+	badge.offset_top = 78.0
+	badge.offset_bottom = 114.0
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var badge_style := StyleBoxFlat.new()
+	badge_style.bg_color = Color(0.14, 0.12, 0.14, 0.84)
+	badge_style.border_color = Color(0.66, 0.48, 0.52, 0.72)
+	badge_style.border_width_left = 2
+	badge_style.border_width_right = 2
+	badge_style.border_width_top = 2
+	badge_style.border_width_bottom = 2
+	badge_style.corner_radius_top_left = 4
+	badge_style.corner_radius_top_right = 4
+	badge_style.corner_radius_bottom_left = 4
+	badge_style.corner_radius_bottom_right = 4
+	badge.add_theme_stylebox_override("panel", badge_style)
+	_patto_safe_indicator.add_child(badge)
+
+	var badge_lbl := Label.new()
+	badge_lbl.text = "PATTO COL DIAVOLO — JANKIE LINK"
+	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_lbl.add_theme_font_size_override("font_size", 15)
+	badge_lbl.add_theme_color_override("font_color", Color(0.86, 0.78, 0.80, 0.95))
+	badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(badge_lbl)
+
 func _on_substitution_triggered(actor: FighterActor) -> void:
 	var sub_col := Color("#5ce1ff")
 	match actor.fighter_id:
@@ -1688,7 +1767,7 @@ func _on_projectile_requested(attacker: FighterActor, mv: Dictionary, origin: Ve
 		mi.material_override = mat
 		mi.position = origin + dir * (float(b) * 0.45)
 		add_child(mi)
-		if b == 0:
+		if b == 0 and not GameState.reduce_flash_enabled:
 			var pl := OmniLight3D.new()
 			pl.light_color = col; pl.light_energy = 2.8; pl.omni_range = 5.5
 			pl.shadow_enabled = false
@@ -1944,9 +2023,17 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 	elif cut_kind == "jankie_link":
 		AudioManager.duck_bgm_temporarily(-12.0, duration + 0.35)
 		AudioManager.play_announcer("jankie_link")
-		if attacker != null and attacker.fighter_id == "manuelito" and _patto_overlay != null:
-			_patto_overlay.visible = true
-			(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
+		if attacker != null and attacker.fighter_id == "manuelito":
+			if GameState.reduce_flash_enabled:
+				if _patto_overlay != null:
+					_patto_overlay.visible = false
+				if _patto_safe_indicator != null:
+					_patto_safe_indicator.visible = true
+			elif _patto_overlay != null:
+				_patto_overlay.visible = true
+				(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
+				if _patto_safe_indicator != null:
+					_patto_safe_indicator.visible = false
 	_arena_cam.trigger_camera_cut(attacker, victim, cut_kind, duration)
 
 func _end_camera_cut() -> void:
@@ -1954,6 +2041,8 @@ func _end_camera_cut() -> void:
 	_cut_kind = ""
 	if _patto_overlay != null:
 		_patto_overlay.visible = false
+	if _patto_safe_indicator != null:
+		_patto_safe_indicator.visible = false
 	_cut_focus_attacker = null
 	_cut_focus_victim = null
 	if _arena_cam != null:
@@ -2055,10 +2144,14 @@ func _process(delta: float) -> void:
 				if is_instance_valid(n): n.queue_free()
 				_vfx_list.remove_at(i)
 		elif kind == "flash":
+			if GameState.reduce_flash_enabled:
+				if is_instance_valid(n): n.queue_free()
+				_vfx_list.remove_at(i)
+				continue
 			p["t"] = float(p["t"]) + delta
 			var prog := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
 			if is_instance_valid(n) and n is OmniLight3D:
-				(n as OmniLight3D).light_energy = lerpf(1.8 if GameState.reduce_flash_enabled else 7.5, 0.0, prog)
+				(n as OmniLight3D).light_energy = lerpf(7.5, 0.0, prog)
 			if prog >= 1.0:
 				if is_instance_valid(n): n.queue_free()
 				_vfx_list.remove_at(i)

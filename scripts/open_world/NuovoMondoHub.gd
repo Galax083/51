@@ -20,6 +20,7 @@ var _beacon_beams: Dictionary = {}
 var _projectiles: Array[Dictionary] = []
 var _vfx_list: Array[Dictionary] = []
 var _flicker_lights: Array[Dictionary] = []
+var _snow_particles: GPUParticles3D = null
 
 var _mokujin_rig: Node3D
 var _mokujin_pos := Vector3(19.0, 0.0, -14.0)
@@ -77,10 +78,45 @@ func _ready() -> void:
 	_spawn_actors()
 	_build_hud()
 	_refresh_all_hud()
+	_apply_accessibility_settings()
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
+		if GameState.combo_points_changed.is_connected(_on_combo_points_changed):
+			GameState.combo_points_changed.disconnect(_on_combo_points_changed)
+	if has_node("/root/InputPromptManager") and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	_apply_accessibility_settings()
+
+func _apply_accessibility_settings() -> void:
+	if _snow_particles != null and is_instance_valid(_snow_particles):
+		if GameState.reduce_motion_enabled:
+			if _snow_particles.is_inside_tree():
+				_snow_particles.restart()
+			_snow_particles.emitting = false
+			_snow_particles.visible = false
+		else:
+			_snow_particles.visible = true
+			_snow_particles.emitting = true
+	if GameState.reduce_motion_enabled:
+		for fl_info in _flicker_lights:
+			var fl: OmniLight3D = fl_info["light"]
+			if is_instance_valid(fl):
+				fl.light_energy = float(fl_info["base"])
+	if GameState.reduce_flash_enabled:
+		for i in range(_vfx_list.size() - 1, -1, -1):
+			var v: Dictionary = _vfx_list[i]
+			if str(v.get("kind", "")) == "flash":
+				var n: Node = v["node"]
+				if is_instance_valid(n):
+					n.queue_free()
+				_vfx_list.remove_at(i)
 
 func _add_cylinder_collider(parent: Node3D, node_name: String, pos: Vector3, radius: float, height: float) -> StaticBody3D:
 	var sb := StaticBody3D.new()
@@ -521,6 +557,7 @@ func _build_world() -> void:
 	snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	snow.draw_pass_1 = flake
 	add_child(snow)
+	_snow_particles = snow
 
 func _build_mountain_ring(rng: RandomNumberGenerator, snow_mat: Material) -> void:
 	var mm := MultiMesh.new()
@@ -1052,6 +1089,8 @@ func _toggle_pause() -> void:
 		{"key": "ssao_enabled", "label": "SSAO", "val": GameState.ssao_enabled},
 		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica", "val": GameState.volumetric_fog_enabled},
 		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati", "val": GameState.outline_enabled},
+		{"key": "reduce_flash_enabled", "label": "Riduci Flash e Lampi Visivi (fotosensibilità)", "val": GameState.reduce_flash_enabled},
+		{"key": "reduce_motion_enabled", "label": "Riduci Movimento e Animazioni Ambientali", "val": GameState.reduce_motion_enabled},
 	]:
 		var chk := CheckButton.new()
 		chk.text = t["label"]
@@ -1216,10 +1255,11 @@ func _process(delta: float) -> void:
 				if is_instance_valid(ip):
 					ip.visible = false
 
-	for fl_info in _flicker_lights:
-		var fl: OmniLight3D = fl_info["light"]
-		if is_instance_valid(fl) and fl.global_position.distance_squared_to(focus_pos) < 55.0 * 55.0:
-			fl.light_energy = float(fl_info["base"]) + sin(_time_acc * 7.5 + float(fl_info["phase"])) * 0.6
+	if not GameState.reduce_motion_enabled:
+		for fl_info in _flicker_lights:
+			var fl: OmniLight3D = fl_info["light"]
+			if is_instance_valid(fl) and fl.global_position.distance_squared_to(focus_pos) < 55.0 * 55.0:
+				fl.light_energy = float(fl_info["base"]) + sin(_time_acc * 7.5 + float(fl_info["phase"])) * 0.6
 
 	if _mokujin_rig and (_mokujin_hit_timer > 0.0 or focus_pos.distance_squared_to(_mokujin_pos) < 42.0 * 42.0):
 		if _mokujin_hit_timer > 0.0:
@@ -1290,6 +1330,11 @@ func _process(delta: float) -> void:
 					n.queue_free()
 				_vfx_list.remove_at(i)
 		elif kind == "flash":
+			if GameState.reduce_flash_enabled:
+				if is_instance_valid(n):
+					n.queue_free()
+				_vfx_list.remove_at(i)
+				continue
 			v["t"] = float(v["t"]) + delta
 			var prog := clampf(float(v["t"]) / float(v["dur"]), 0.0, 1.0)
 			if is_instance_valid(n):

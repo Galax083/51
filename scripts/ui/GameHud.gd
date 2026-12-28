@@ -602,6 +602,8 @@ func show_pause() -> void:
 		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica", "val": GameState.volumetric_fog_enabled},
 		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati", "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": "Gore / Fatality Splatter", "val": GameState.gore_enabled},
+		{"key": "reduce_flash_enabled", "label": "Riduci Flash e Lampi Visivi (fotosensibilità)", "val": GameState.reduce_flash_enabled},
+		{"key": "reduce_motion_enabled", "label": "Riduci Movimento e Animazioni Ambientali", "val": GameState.reduce_motion_enabled},
 	]:
 		var chk := CheckButton.new()
 		chk.text = t["label"]

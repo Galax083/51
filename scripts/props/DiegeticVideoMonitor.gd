@@ -46,6 +46,25 @@ func _ready() -> void:
 	_configure_media_feed()
 	if not visibility_changed.is_connected(_sync_viewport_update_mode):
 		visibility_changed.connect(_sync_viewport_update_mode)
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", _on_settings_changed):
+			gs.connect("settings_changed", _on_settings_changed)
+	_sync_viewport_update_mode()
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", _on_settings_changed):
+			gs.disconnect("settings_changed", _on_settings_changed)
+
+
+func _is_reduce_motion_enabled() -> bool:
+	return has_node("/root/GameState") and bool(get_node("/root/GameState").get("reduce_motion_enabled"))
+
+
+func _on_settings_changed() -> void:
 	_sync_viewport_update_mode()
 
 
@@ -56,13 +75,44 @@ func set_monitor_active(active: bool) -> void:
 
 func _sync_viewport_update_mode() -> void:
 	var live: bool = _monitor_active and is_visible_in_tree()
-	set_process(live and _is_using_fallback)
+	var reduce_motion: bool = _is_reduce_motion_enabled()
+	set_process(live and _is_using_fallback and not reduce_motion)
+	if _video_player != null and is_instance_valid(_video_player):
+		if reduce_motion or not live:
+			_video_player.paused = true
+		else:
+			_video_player.paused = false
+			if not _video_player.is_playing():
+				_video_player.play()
+	if _is_using_fallback and reduce_motion:
+		_apply_static_fallback_frame()
 	if _sub_viewport != null and is_instance_valid(_sub_viewport):
-		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
+		if not live:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		elif reduce_motion:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		else:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+func _apply_static_fallback_frame() -> void:
+	if _signal_fill != null:
+		_signal_fill.scale.x = 0.65
+		var c: Color = _signal_fill.color
+		c.a = 0.90
+		_signal_fill.color = c
+	if _status_label != null:
+		var lbl_mod: Color = _status_label.modulate
+		lbl_mod.a = 0.92
+		_status_label.modulate = lbl_mod
+	if _rec_dot != null:
+		var dot_mod: Color = _rec_dot.modulate
+		dot_mod.a = 0.95
+		_rec_dot.modulate = dot_mod
 
 
 func _process(delta: float) -> void:
-	if not _is_using_fallback:
+	if not _is_using_fallback or _is_reduce_motion_enabled():
 		return
 	_anim_time += delta
 	if _anim_time > 1000.0:
@@ -243,6 +293,7 @@ func _mount_video_player(stream: VideoStream) -> void:
 	_video_player.stream = stream
 	_video_player.loop = true
 	_video_player.autoplay = true
+	_video_player.paused = _is_reduce_motion_enabled()
 	_video_player.expand = true
 	_video_player.volume_db = -80.0
 	_video_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

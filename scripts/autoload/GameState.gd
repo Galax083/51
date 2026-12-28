@@ -154,6 +154,7 @@ var custom_bindings: Dictionary = {}
 # Accessibilità (v1.4)
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
+var reduce_motion_enabled: bool = false
 
 var dev_overlay: DevOverlay = null
 
@@ -533,6 +534,7 @@ func _load_settings_cfg(path: String) -> void:
 
 	screen_shake_percent = clampf(float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
+	reduce_motion_enabled = bool(cfg.get_value("accessibility", "reduce_motion_enabled", reduce_motion_enabled))
 
 	var loaded_ver: int = int(cfg.get_value("meta", "save_version", 1))
 	if loaded_ver < SETTINGS_VERSION:
@@ -664,6 +666,7 @@ func save_settings() -> Error:
 
 	cfg.set_value("accessibility", "screen_shake_percent", screen_shake_percent)
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
+	cfg.set_value("accessibility", "reduce_motion_enabled", reduce_motion_enabled)
 
 	return _atomic_write_text(_p_settings(), cfg.encode_to_text())
 
@@ -1303,6 +1306,8 @@ func set_setting(key: String, value: Variant) -> void:
 			screen_shake_percent = clampf(float(value), 0.0, 1.0)
 		"reduce_flash_enabled":
 			reduce_flash_enabled = bool(value)
+		"reduce_motion_enabled":
+			reduce_motion_enabled = bool(value)
 		_: return
 	if need_video:
 		apply_video_settings()

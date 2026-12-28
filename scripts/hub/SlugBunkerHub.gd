@@ -170,6 +170,7 @@ var _env_node: WorldEnvironment = null
 var _env: Environment = null
 var _player: HubPlayerController = null
 var _snow_particles: GPUParticles3D = null
+var _cctv_monitor: DiegeticVideoMonitor = null
 var _slaughter_house: Node3D = null
 var _interactables: Array[HubInteractable] = []
 var _active_interactable: HubInteractable = null
@@ -764,6 +765,7 @@ func _build_diegetic_cctv_monitor() -> void:
 	monitor.position = mon_pos
 	monitor.rotation = Vector3(deg_to_rad(6.0), atan2(-mon_pos.x, 2.5 - mon_pos.z), 0.0)
 	add_child(monitor)
+	_cctv_monitor = monitor
 
 	# Staffa di supporto non-collidente collegata al pilastro destro dell'arco torneo.
 	var bracket := MeshInstance3D.new()
@@ -1652,27 +1654,33 @@ func _apply_graphics_preset_to_hub() -> void:
 	var max_sh: int = RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
 	RenderPipeline2026.enforce_shadow_light_budget(self, max_sh)
 
-	if _snow_particles != null:
-		match str(GameState.graphics_preset).to_lower():
-			"low":
-				_snow_particles.emitting = false
-				_snow_particles.visible = false
-			"medium":
-				_snow_particles.visible = true
-				_snow_particles.amount = 240
-				_snow_particles.emitting = true
-			"high":
-				_snow_particles.visible = true
-				_snow_particles.amount = 520
-				_snow_particles.emitting = true
-			"ultra":
-				_snow_particles.visible = true
-				_snow_particles.amount = 880
-				_snow_particles.emitting = true
-			_:
-				_snow_particles.visible = true
-				_snow_particles.amount = 240
-				_snow_particles.emitting = true
+	if _snow_particles != null and is_instance_valid(_snow_particles):
+		if GameState.reduce_motion_enabled:
+			if _snow_particles.is_inside_tree():
+				_snow_particles.restart()
+			_snow_particles.emitting = false
+			_snow_particles.visible = false
+		else:
+			match str(GameState.graphics_preset).to_lower():
+				"low":
+					_snow_particles.emitting = false
+					_snow_particles.visible = false
+				"medium":
+					_snow_particles.visible = true
+					_snow_particles.amount = 240
+					_snow_particles.emitting = true
+				"high":
+					_snow_particles.visible = true
+					_snow_particles.amount = 520
+					_snow_particles.emitting = true
+				"ultra":
+					_snow_particles.visible = true
+					_snow_particles.amount = 880
+					_snow_particles.emitting = true
+				_:
+					_snow_particles.visible = true
+					_snow_particles.amount = 240
+					_snow_particles.emitting = true
 
 func get_interactable_count() -> int:
 	return _interactables.size()

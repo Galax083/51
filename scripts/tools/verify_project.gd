@@ -743,9 +743,11 @@ func _ready() -> void:
 	# Accessibilità
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
+	var old_motion := GameState.reduce_motion_enabled
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
-	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled) OK")
+	GameState.set_setting("reduce_motion_enabled", true)
+	_check(is_equal_approx(GameState.screen_shake_percent, 0.25) and GameState.reduce_flash_enabled and GameState.reduce_motion_enabled, "Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, reduce_motion_enabled) OK")
 
 	# Salvataggio atomico separato (settings.cfg + user://profiles/<slug_uid>/save_data.json)
 	var old_uid_v14: String = GameState.slug_uid
@@ -793,12 +795,14 @@ func _ready() -> void:
 	GameState.scaling_3d_scale = 1.0
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
+	GameState.reduce_motion_enabled = false
 	GameState.load_data()
 	var roundtrip_ok: bool = (
 		GameState.agent_tag == "TEST-V14"
 		and is_equal_approx(GameState.scaling_3d_scale, 0.75)
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
+		and GameState.reduce_motion_enabled
 	)
 	_check(files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok, "Salvataggio atomico separato (settings.cfg + save_data.json + .bak, save_version, zero .tmp, round-trip)")
 
@@ -806,6 +810,7 @@ func _ready() -> void:
 	GameState.scaling_3d_scale = old_scale
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
+	GameState.reduce_motion_enabled = old_motion
 	if not temp_uid_v14.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
 		_restore_active_profile_cfg(had_active_cfg_v14, prev_active_cfg_v14)
@@ -1125,6 +1130,22 @@ func _ready() -> void:
 	AudioManager.set_music_duck(0.0)
 	_check(cuts_ok, "v1.10: Camera Cuts per 7 Jankie Link, grab e sostituzione OK")
 	_check(patto_ok and not m110._patto_overlay.visible, "v1.10: filtro Patto col diavolo (manuelito) attivo e nascosto a fine cut")
+	var old_rf_patto := GameState.reduce_flash_enabled
+	GameState.reduce_flash_enabled = true
+	var old_fid_patto: String = pf110.fighter_id
+	pf110.fighter_id = "manuelito"
+	m110.trigger_camera_cut(pf110, ef110, "jankie_link", 0.5)
+	var patto_safe_ok := (
+		m110._patto_overlay != null
+		and not m110._patto_overlay.visible
+		and m110._patto_safe_indicator != null
+		and m110._patto_safe_indicator.visible
+	)
+	m110._end_camera_cut()
+	var patto_safe_hidden := m110._patto_safe_indicator != null and not m110._patto_safe_indicator.visible
+	pf110.fighter_id = old_fid_patto
+	GameState.reduce_flash_enabled = old_rf_patto
+	_check(patto_safe_ok and patto_safe_hidden, "Accessibilità: Patto col diavolo usa indicatore statico quando reduce_flash_enabled = true")
 	var mv110 := {"dmg": 120.0, "kind": "melee"}
 	m110._on_attack_landed(pf110, ef110, 120.0, mv110, false, false, "")
 	var hs_heavy: float = m110._hitstop_timer
