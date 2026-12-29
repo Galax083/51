@@ -185,7 +185,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_manual_cam_timer = 2.0
 
 	if event.is_action_pressed("toggle_auto_cam"):
-		GameState.auto_camera = not GameState.auto_camera
+		GameState.set_setting("auto_camera", not GameState.auto_camera)
 		auto_cam_changed.emit(GameState.auto_camera)
 		AudioManager.play_sfx("ui_beep")
 		return

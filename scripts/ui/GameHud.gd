@@ -324,7 +324,9 @@ func _build_ui() -> void:
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari")
+	_relay_bar = UiThemeFactory.SegmentedBar.new(
+		12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari"
+	)
 	_relay_bar.ratio = 0.0
 	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
 	tr_vb.add_child(_relay_bar)
@@ -950,8 +952,16 @@ func show_pause() -> void:
 		},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
-		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
-		{"key": "high_contrast_enabled", "label": tr("SETTINGS_ACCESS_HIGH_CONTRAST"), "val": GameState.high_contrast_enabled},
+		{
+			"key": "reduce_flash_enabled",
+			"label": tr("SETTINGS_ACCESS_REDUCE_FLASH"),
+			"val": GameState.reduce_flash_enabled
+		},
+		{
+			"key": "high_contrast_enabled",
+			"label": tr("SETTINGS_ACCESS_HIGH_CONTRAST"),
+			"val": GameState.high_contrast_enabled
+		},
 		{"key": "captions_enabled", "label": tr("SETTINGS_ACCESS_CAPTIONS"), "val": GameState.captions_enabled},
 	]:
 		var chk := CheckButton.new()
@@ -969,11 +979,34 @@ func show_pause() -> void:
 	_overlay_body.add_child(audio_hdr)
 
 	for s in [
-		{"key": "master_volume", "label": tr("SETTINGS_AUDIO_MASTER"), "val": GameState.master_volume, "min": 0.0, "max": 1.0, "step": 0.05},
-		{"key": "music_volume", "label": tr("SETTINGS_AUDIO_MUSIC"), "val": GameState.music_volume, "min": 0.0, "max": 1.0, "step": 0.05},
-		{"key": "sfx_volume", "label": tr("SETTINGS_AUDIO_SFX"), "val": GameState.sfx_volume, "min": 0.0, "max": 1.0, "step": 0.05},
+		{
+			"key": "master_volume",
+			"label": tr("SETTINGS_AUDIO_MASTER"),
+			"val": GameState.master_volume,
+			"min": 0.0,
+			"max": 1.0,
+			"step": 0.05
+		},
+		{
+			"key": "music_volume",
+			"label": tr("SETTINGS_AUDIO_MUSIC"),
+			"val": GameState.music_volume,
+			"min": 0.0,
+			"max": 1.0,
+			"step": 0.05
+		},
+		{
+			"key": "sfx_volume",
+			"label": tr("SETTINGS_AUDIO_SFX"),
+			"val": GameState.sfx_volume,
+			"min": 0.0,
+			"max": 1.0,
+			"step": 0.05
+		},
 	]:
-		_add_pause_slider_row(str(s["key"]), str(s["label"]), float(s["val"]), float(s["min"]), float(s["max"]), float(s["step"]))
+		_add_pause_slider_row(
+			str(s["key"]), str(s["label"]), float(s["val"]), float(s["min"]), float(s["max"]), float(s["step"])
+		)
 
 	var access_hdr := UiThemeFactory.make_label(
 		tr("SETTINGS_TAB_ACCESSIBILITY"), "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false

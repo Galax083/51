@@ -149,11 +149,7 @@ func _build_ui() -> void:
 	title_col.add_child(_title_lbl)
 
 	_subtitle_lbl = UiThemeFactory.make_label(
-		tr("ARENA_PAUSE_SUBTITLE"),
-		"caption",
-		UiThemeFactory.COL_DOSSIER,
-		UiThemeFactory.HUD_MAX_TEXT_SCALE,
-		true
+		tr("ARENA_PAUSE_SUBTITLE"), "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
 	)
 	_subtitle_lbl.name = "PauseModalSubtitle"
 	title_col.add_child(_subtitle_lbl)
@@ -253,11 +249,7 @@ func _build_ui() -> void:
 	_forfeit_panel.add_child(forfeit_vb)
 
 	_forfeit_lbl = UiThemeFactory.make_label(
-		tr("ARENA_PAUSE_FORFEIT_PROMPT"),
-		"caption",
-		UiThemeFactory.COL_WARN,
-		UiThemeFactory.HUD_MAX_TEXT_SCALE,
-		true
+		tr("ARENA_PAUSE_FORFEIT_PROMPT"), "caption", UiThemeFactory.COL_WARN, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
 	)
 	_forfeit_lbl.name = "ForfeitConfirmLabel"
 	forfeit_vb.add_child(_forfeit_lbl)
