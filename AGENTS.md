@@ -31,7 +31,7 @@
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
 
 ## Parità CI & Release Locale (`.github/workflows/ci.yml` e `.github/workflows/release-windows.yml`)
-Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify`, `python-tools` e `lint-and-guardrails`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
+Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify`, `godot-export-check`, `python-tools` e `lint-and-guardrails`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
 
 1. **Import risorse Godot 4.8 (headless):**
    ```bash
@@ -55,20 +55,37 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
    ! grep -aqE "SCRIPT ERROR|Parse Error|\[FAIL\]" /tmp/godot-verify-project.log
    ```
    *(Criteri di fallimento identici al gate pre-export di `.github/workflows/release-windows.yml` e a `tools/release_sync.py`: qualsiasi exit code non-zero oppure qualsiasi riga corrispondente a `SCRIPT ERROR`, `Parse Error` o `[FAIL]` blocca l'export e la pubblicazione della release.)*
-5. **Controllo sintattico e test unitari Python (job CI `python-tools`):**
+5. **Verifica export release Windows Desktop (`godot-export-check`, richiede i template Windows `x86_64` per Godot `4.8.stable` installati):**
+   ```bash
+   set -euo pipefail
+   OUT_DIR="${TMPDIR:-/tmp}/godot-export-windows"
+   mkdir -p "$OUT_DIR"
+   godot --headless --path . --export-release "Windows Desktop" "${OUT_DIR}/TheSlaughterOut.exe" 2>&1 | tee /tmp/godot-export-windows.log
+   ! grep -aqE "SCRIPT ERROR|Parse Error" /tmp/godot-export-windows.log
+   test -s "${OUT_DIR}/TheSlaughterOut.exe"
+   test -s "${OUT_DIR}/TheSlaughterOut.pck"
+   ```
+   *(Criteri di fallimento identici al job `godot-export-check` in `.github/workflows/ci.yml`: il controllo fallisce se il comando di export termina con exit code non-zero, se il log catturato contiene `SCRIPT ERROR` o `Parse Error`, oppure se `TheSlaughterOut.exe` o `TheSlaughterOut.pck` risultano mancanti o vuoti.)*
+6. **Controllo sintattico e test unitari Python (job CI `python-tools`):**
    Il job `python-tools` in `.github/workflows/ci.yml` esegue sia la compilazione sintattica di tutti gli script in `tools/` sia l'intera suite di test unitari in `tests/`:
    ```bash
    python3 -m py_compile tools/*.py
    python3 -m unittest discover -s tests -v
    ```
-6. **Verifica locale Godot tramite `tools/release_sync.py` (fail-closed di default):**
+7. **Verifica locale Godot tramite `tools/release_sync.py` (fail-closed di default):**
    - `tools/release_sync.py` risolve `GODOT_BIN` nell'ordine: `godot` nel `PATH`, `C:/Tools/Godot/godot.cmd` (Windows) oppure `~/tools/godot/godot`.
    - Controllo headless locale (esegue `--headless --path . --quit` e `res://scenes/tools/verify_project.tscn`):
      ```bash
      python3 tools/release_sync.py --version 0.7 --local-step --godot-check
      ```
    - `tools/release_sync.py` è **fail-closed di default**: se `GODOT_BIN` non esiste, la verifica fallisce con exit code non-zero. Per saltare intenzionalmente la verifica locale Godot è necessario passare esplicitamente `--skip-godot-verify` (incompatibile con `--godot-check`).
-7. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
+8. **Parità job `lint-and-guardrails` (eseguito in CI su ogni PR e push su `main`, richiesto da `update-changelog-and-notify`):**
+   Il job `lint-and-guardrails` in `.github/workflows/ci.yml` esegue tutti gli hook version-pinned definiti in `.pre-commit-config.yaml` (`pre-commit-hooks`, `ruff`, `gdlint`, `gdformat`, `gitleaks`) più i guardrail di repository:
+   ```bash
+   pre-commit run --all-files --show-diff-on-failure
+   python3 tools/pre_commit_check.py --all
+   ```
+9. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
    - Attivazione una tantum (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):
      ```bash
      git config core.hooksPath .githooks
@@ -79,14 +96,9 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
      ```
    - Linter opzionali (eseguiti automaticamente in modalità strict se installati, oppure obbligatori con `--strict-tools`):
      ```bash
-     pip install ruff gdtoolkit
+     pip install ruff==0.17.8 gdtoolkit==4.8.0
      python tools/pre_commit_check.py --all --strict-tools
      ```
-8. **Parità job `lint-and-guardrails` (eseguito in CI su ogni PR e push su `main`, richiesto da `update-changelog-and-notify`):**
-   ```bash
-   pre-commit run --all-files --show-diff-on-failure
-   python3 tools/pre_commit_check.py --all
-   ```
 
 ## Guardrail Pre-Commit Locale (`.pre-commit-config.yaml`)
 Tutti i commit e le verifiche locali su Windows (`C:\SLA`) e Linux utilizzano `pre-commit` con hook version-pinned (`pre-commit-hooks`, `ruff`, `gdlint`, `gdformat`, `gitleaks`):
