@@ -10,8 +10,11 @@ signal recovery_dismissed(action: String)
 
 const BACKDROP_COLOR := Color(0.015, 0.02, 0.035, 0.86)
 const HUB_SCENE_PATH := "res://scenes/hub/SlugBunkerHub.tscn"
+const FOCUS_SCOPE_PRIORITY: int = 140
 
 var last_recovery_event: Dictionary = {}
+
+var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 
 var _root: Control = null
 var _backdrop: ColorRect = null
@@ -25,21 +28,93 @@ var _secondary_btn: Button = null
 
 var _active_category: String = ""
 var _active_details: Dictionary = {}
+var _active_accent: Color = UiThemeFactory.COL_WARN
+var _active_pill_text: String = ""
 var _prev_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 var _saved_mouse_mode: bool = false
+var _refreshing_hc: bool = false
 
 
 func _ready() -> void:
 	name = "RuntimeRecoveryOverlay"
 	layer = 140
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_focus_scope.priority = FOCUS_SCOPE_PRIORITY
+	_focus_scope.set_cancel_callback(Callable(self, "_on_cancel_blocked"))
 	_build_ui()
 	visible = false
 	_connect_event_bus()
+	_connect_settings_signal()
 
 
 func _exit_tree() -> void:
+	_focus_scope.close(false)
 	_disconnect_event_bus()
+	_disconnect_settings_signal()
+
+
+func _connect_settings_signal() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_set := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
+			gs.connect("settings_changed", cb_set)
+
+
+func _disconnect_settings_signal() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_set := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
+			gs.disconnect("settings_changed", cb_set)
+
+
+func _on_settings_changed() -> void:
+	refresh_high_contrast()
+
+
+func refresh_high_contrast() -> void:
+	if _refreshing_hc:
+		return
+	_refreshing_hc = true
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	if _root != null and is_instance_valid(_root):
+		UiThemeFactory.apply_shared_theme(_root)
+	if _backdrop != null and is_instance_valid(_backdrop):
+		_backdrop.color = UiThemeFactory.COL_HC_BG if hc else BACKDROP_COLOR
+	if _card != null and is_instance_valid(_card):
+		UiThemeFactory.style_panel(_card, "glass", _active_accent)
+	if not _active_pill_text.is_empty():
+		_set_status_pill(_active_pill_text, _active_accent)
+	if _title_lbl != null and is_instance_valid(_title_lbl):
+		UiThemeFactory.style_outlined_label(_title_lbl, 20, UiThemeFactory.COL_HC_FOCUS if hc else _active_accent, 4)
+	if _message_lbl != null and is_instance_valid(_message_lbl):
+		UiThemeFactory.set_text_color(_message_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
+	if _feedback_lbl != null and is_instance_valid(_feedback_lbl):
+		UiThemeFactory.set_text_color(_feedback_lbl, UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_DANGER)
+	if _root != null and is_instance_valid(_root):
+		UiThemeFactory.refresh_node_high_contrast(_root)
+	_refreshing_hc = false
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _focus_scope.handle_input(event):
+		return
+
+
+func _on_cancel_blocked() -> void:
+	pass
+
+
+func _open_recovery_focus_scope() -> void:
+	UiFocusManager.wire_horizontal_chain([_secondary_btn, _retry_btn], true)
+	var initial_btn: Control = _retry_btn if (_retry_btn != null and _retry_btn.visible) else _secondary_btn
+	var fallback_btn: Control = _secondary_btn if (_secondary_btn != null and _secondary_btn.visible) else _retry_btn
+	_focus_scope.open(
+		_root, initial_btn, fallback_btn, [], _card, FOCUS_SCOPE_PRIORITY, Callable(self, "_on_cancel_blocked")
+	)
 
 
 func _connect_event_bus() -> void:
@@ -178,6 +253,8 @@ func _present_recovery(
 
 	_active_category = category
 	_active_details = details.duplicate(true)
+	_active_accent = accent_color
+	_active_pill_text = pill_text
 
 	last_recovery_event = {
 		"category": category,
@@ -194,7 +271,9 @@ func _present_recovery(
 	_set_status_pill(pill_text, accent_color)
 	if _title_lbl != null:
 		_title_lbl.text = safe_title
-		UiThemeFactory.style_outlined_label(_title_lbl, 20, accent_color, 4)
+		UiThemeFactory.style_outlined_label(
+			_title_lbl, 20, UiThemeFactory.COL_HC_FOCUS if UiThemeFactory.is_high_contrast() else accent_color, 4
+		)
 	if _message_lbl != null:
 		_message_lbl.text = safe_body
 	if _feedback_lbl != null:
@@ -219,12 +298,12 @@ func _present_recovery(
 		_saved_mouse_mode = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	visible = true
-	if _retry_btn != null and _retry_btn.visible:
-		_retry_btn.call_deferred("grab_focus")
+	_open_recovery_focus_scope()
 
 
 func dismiss(action: String = "dismiss") -> void:
 	visible = false
+	_focus_scope.close(true)
 	if _feedback_lbl != null:
 		_feedback_lbl.text = ""
 		_feedback_lbl.visible = false

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-29 — Integrazione su main
+
+<!-- push:3e6dbb57d1a850b57726022e1ebb1391eb2d69f9 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:05 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• feat(ui): unify overlays on priority-aware UiFocusScope stack (https://github.com/Galax083/51/commit/34b1c883454f4d88c8ca07b33a0cdd80973844aa)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/ab71e665313de66507185be936614c83db6695e7...3e6dbb57d1a850b57726022e1ebb1391eb2d69f9
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52413718867
+
 ## 2026-12-28 — Integrazione su main
 
 <!-- push:8b87730790957dc07a327afd099bd93c3836371e -->
