@@ -7462,6 +7462,7 @@ func _ready() -> void:
 		var lpf: FighterActor = lm_inst.find_child("PlayerFighter", true, false) as FighterActor
 		var lef: FighterActor = lm_inst.find_child("EnemyFighter", true, false) as FighterActor
 		if lpf != null and lef != null:
+			await get_tree().physics_frame
 			lpf.reset_for_round(Vector3(0.0, 0.0, 0.0))
 			lef.reset_for_round(Vector3(0.0, 0.0, -4.0))
 			lpf._rig_mount.rotation.y = 0.0  # facing -Z toward opponent
