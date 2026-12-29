@@ -2,6 +2,20 @@
 
 ## 2026-12-29 — Integrazione su main
 
+<!-- push:9c3a95dd7b59a291eaab45b853c3146d53f840ba -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:14 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix(ui): complete High Contrast initial-build & movelist overlay colors (https://github.com/Galax083/51/commit/2b5aee59109c79928396a6ae51034d0941e4cb5b)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/b71373b2c25762041447dfcc268a11178941dfd2...9c3a95dd7b59a291eaab45b853c3146d53f840ba
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52414970639
+
+## 2026-12-29 — Integrazione su main
+
 <!-- push:af2599d1a1e7f10e1d04843708349912e14da794 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-29 00:08 UTC  |  Integrazioni: 1
