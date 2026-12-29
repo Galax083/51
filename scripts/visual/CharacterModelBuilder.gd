@@ -4150,10 +4150,7 @@ static func _animate_dynamic_weapons(
 	var chains_mod: Node3D = j.get("occult_chains_module")
 	if chains_mod and is_instance_valid(chains_mod):
 		var c_atk := (
-			state == "cast_wave"
-			or state == "cast_rune"
-			or state == "tentacle_whip"
-			or OVERDRIVE_STATES.has(state)
+			state == "cast_wave" or state == "cast_rune" or state == "tentacle_whip" or OVERDRIVE_STATES.has(state)
 		)
 		chains_mod.rotation.y = time_sec * (5.2 if c_atk else 1.6)
 		var ch_sc := 1.22 if c_atk else (1.0 + sin(time_sec * 2.8) * 0.06)

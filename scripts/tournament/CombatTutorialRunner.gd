@@ -372,16 +372,8 @@ func _on_player_attack_landed(
 		CombatTutorialCatalog.LESSON_LIGHT_HEAVY_CHAIN:
 			if is_blocked:
 				return
-			var is_light: bool = (
-				kind_l == "light"
-				or move_id_l.contains("light")
-				or (slot_idx >= 1 and slot_idx <= 3)
-			)
-			var is_heavy: bool = (
-				kind_l == "heavy"
-				or move_id_l.contains("heavy")
-				or (slot_idx >= 4 and slot_idx <= 6)
-			)
+			var is_light: bool = kind_l == "light" or move_id_l.contains("light") or (slot_idx >= 1 and slot_idx <= 3)
+			var is_heavy: bool = kind_l == "heavy" or move_id_l.contains("heavy") or (slot_idx >= 4 and slot_idx <= 6)
 			if is_light:
 				_light_hit_window_timer = LIGHT_CHAIN_WINDOW_SEC
 			elif is_heavy and (_light_hit_window_timer > 0.0 or _player.combo_hits >= 2):

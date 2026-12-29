@@ -434,7 +434,6 @@ const UNLOCKABLE_COMBOS: Dictionary = {
 	},
 }
 
-
 static var _fighter_data_cache: Dictionary = {}
 static var _form_moveset_cache: Dictionary = {}
 
