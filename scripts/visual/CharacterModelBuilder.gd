@@ -955,10 +955,45 @@ static func detach_primary_weapon(rig: Node3D) -> Node3D:
 	return w
 
 
-static func _add_samurai_gear(head: Node3D, body: Node3D, hat_col: Color, armor_col: Color, trim_col: Color) -> void:
+static func _resolve_attachment_anchor(rig: Node3D, slot: String) -> Node3D:
+	if rig == null:
+		return null
+	var is_anim_skel: bool = bool(rig.get_meta("animation_driven_skeleton", false))
+	match slot:
+		"head":
+			if is_anim_skel:
+				var head_ba := rig.find_child("BoneAttach_Head", true, false) as Node3D
+				if head_ba != null:
+					return head_ba
+			return rig.find_child("HeadPivot", true, false) as Node3D
+		"torso":
+			if is_anim_skel:
+				var torso_ba := rig.find_child("BoneAttach_Torso", true, false) as Node3D
+				if torso_ba != null:
+					return torso_ba
+			return rig.find_child("BodyPivot", true, false) as Node3D
+		"pelvis":
+			if is_anim_skel:
+				var pelvis_ba := rig.find_child("BoneAttach_Pelvis", true, false) as Node3D
+				if pelvis_ba != null:
+					return pelvis_ba
+			return rig.find_child("BodyPivot", true, false) as Node3D
+	return rig.find_child("BodyPivot", true, false) as Node3D
+
+
+static func _add_samurai_gear(
+	head: Node3D,
+	torso: Node3D,
+	pelvis: Node3D,
+	hat_col: Color,
+	armor_col: Color,
+	trim_col: Color,
+	use_bone_local: bool = false
+) -> void:
 	var hat_mat := make_pbr_mat(hat_col, 0.58, 0.14, true, trim_col, 0.35, true)
 	var armor_mat := make_pbr_mat(armor_col, 0.38, 0.45, true, trim_col, 0.55)
 	var trim_mat := make_pbr_mat(trim_col, 0.24, 0.2, false, trim_col, 1.8)
+	var waist_anchor: Node3D = pelvis if pelvis != null else torso
 	if head:
 		var hat := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -967,7 +1002,7 @@ static func _add_samurai_gear(head: Node3D, body: Node3D, hat_col: Color, armor_
 		cm.height = 0.23
 		cm.radial_segments = 16
 		hat.mesh = cm
-		hat.position = Vector3(0, 0.26, 0)
+		hat.position = Vector3(0.0, 0.22, 0.0) if use_bone_local else Vector3(0, 0.26, 0)
 		hat.material_override = hat_mat
 		head.add_child(hat)
 
@@ -978,38 +1013,38 @@ static func _add_samurai_gear(head: Node3D, body: Node3D, hat_col: Color, armor_
 		tm.rings = 16
 		tm.ring_segments = 8
 		band.mesh = tm
-		band.position = Vector3(0, 0.15, 0)
+		band.position = Vector3(0.0, 0.13, 0.0) if use_bone_local else Vector3(0, 0.15, 0)
 		band.material_override = trim_mat
 		head.add_child(band)
-	if body:
+	if torso:
 		for sx in [-1.0, 1.0]:
 			var sode := MeshInstance3D.new()
 			var sm := BoxMesh.new()
 			sm.size = Vector3(0.24, 0.20, 0.30)
 			sode.mesh = sm
-			sode.position = Vector3(sx * 0.30, 0.24, 0.0)
+			sode.position = Vector3(sx * 0.30, 0.14, 0.0) if use_bone_local else Vector3(sx * 0.30, 0.24, 0.0)
 			sode.rotation_degrees = Vector3(0, 0, -sx * 24.0)
 			sode.material_override = armor_mat
-			body.add_child(sode)
+			torso.add_child(sode)
 
 			var edge := MeshInstance3D.new()
 			var em := BoxMesh.new()
 			em.size = Vector3(0.25, 0.035, 0.31)
 			edge.mesh = em
-			edge.position = Vector3(sx * 0.31, 0.15, 0.0)
+			edge.position = Vector3(sx * 0.31, 0.05, 0.0) if use_bone_local else Vector3(sx * 0.31, 0.15, 0.0)
 			edge.rotation_degrees = Vector3(0, 0, -sx * 24.0)
 			edge.material_override = trim_mat
-			body.add_child(edge)
-
+			torso.add_child(edge)
+	if waist_anchor:
 		var obi := MeshInstance3D.new()
 		var om := CylinderMesh.new()
 		om.top_radius = 0.24
 		om.bottom_radius = 0.25
 		om.height = 0.11
 		obi.mesh = om
-		obi.position = Vector3(0, -0.02, 0.0)
+		obi.position = Vector3(0.0, 0.06, 0.0) if use_bone_local else Vector3(0, -0.02, 0.0)
 		obi.material_override = trim_mat
-		body.add_child(obi)
+		waist_anchor.add_child(obi)
 
 		var saya := MeshInstance3D.new()
 		var sym := CylinderMesh.new()
@@ -1017,15 +1052,18 @@ static func _add_samurai_gear(head: Node3D, body: Node3D, hat_col: Color, armor_
 		sym.bottom_radius = 0.020
 		sym.height = 1.05
 		saya.mesh = sym
-		saya.position = Vector3(-0.22, 0.06, 0.22)
+		saya.position = Vector3(-0.22, 0.08, 0.20) if use_bone_local else Vector3(-0.22, 0.06, 0.22)
 		saya.rotation_degrees = Vector3(58, -14, 34)
 		saya.material_override = armor_mat
-		body.add_child(saya)
+		waist_anchor.add_child(saya)
 
 
-static func _add_shadow_gear(head: Node3D, body: Node3D, cloth_col: Color, accent_col: Color) -> void:
+static func _add_shadow_gear(
+	head: Node3D, torso: Node3D, pelvis: Node3D, cloth_col: Color, accent_col: Color, use_bone_local: bool = false
+) -> void:
 	var cloth_mat := make_pbr_mat(cloth_col, 0.72, 0.08, true, accent_col, 0.45, true)
 	var accent_mat := make_pbr_mat(accent_col, 0.20, 0.1, false, accent_col, 2.2)
+	var waist_anchor: Node3D = pelvis if pelvis != null else torso
 	if head:
 		var band := MeshInstance3D.new()
 		var bm := TorusMesh.new()
@@ -1037,29 +1075,33 @@ static func _add_shadow_gear(head: Node3D, body: Node3D, cloth_col: Color, accen
 		band.position = Vector3(0, 0.10, 0.0)
 		band.material_override = accent_mat
 		head.add_child(band)
-	if body:
+	if torso:
 		for sx in [-1.0, 1.0]:
 			var tail := MeshInstance3D.new()
 			var tm := BoxMesh.new()
 			tm.size = Vector3(0.09, 0.56, 0.03)
 			tail.mesh = tm
-			tail.position = Vector3(sx * 0.08, 0.10, 0.23)
+			tail.position = Vector3(sx * 0.08, -0.04, 0.23) if use_bone_local else Vector3(sx * 0.08, 0.10, 0.23)
 			tail.rotation_degrees = Vector3(22.0, sx * 12.0, sx * 8.0)
 			tail.material_override = cloth_mat
-			body.add_child(tail)
+			torso.add_child(tail)
+	if waist_anchor:
 		var sash := MeshInstance3D.new()
 		var sm := CylinderMesh.new()
 		sm.top_radius = 0.25
 		sm.bottom_radius = 0.26
 		sm.height = 0.10
 		sash.mesh = sm
-		sash.position = Vector3(0, 0.0, 0.0)
+		sash.position = Vector3(0.0, 0.06, 0.0) if use_bone_local else Vector3(0, 0.0, 0.0)
 		sash.material_override = accent_mat
-		body.add_child(sash)
+		waist_anchor.add_child(sash)
 
 
 static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]) -> void:
-	var head := rig.find_child("HeadPivot", true, false) as Node3D
+	var is_anim_skel: bool = bool(rig.get_meta("animation_driven_skeleton", false))
+	var head := _resolve_attachment_anchor(rig, "head")
+	var torso := _resolve_attachment_anchor(rig, "torso")
+	var pelvis := _resolve_attachment_anchor(rig, "pelvis")
 	var body := rig.find_child("BodyPivot", true, false) as Node3D
 	var spikes := rig.find_child("BoneSpikes", true, false) as Node3D
 	var tent_l := rig.find_child("TentacleL", true, false) as Node3D
@@ -1095,13 +1137,13 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 	match form_id:
 		"nasty_katana_grip":
 			aura_col = Color("#ff8e2b")
-			_add_samurai_gear(head, body, Color("#d4a84f"), Color("#cc3a18"), Color("#ff9c42"))
+			_add_samurai_gear(head, torso, pelvis, Color("#d4a84f"), Color("#cc3a18"), Color("#ff9c42"), is_anim_skel)
 		"sansqlv_shadow_grip":
 			aura_col = Color("#39ff6d")
-			_add_shadow_gear(head, body, Color("#111714"), aura_col)
+			_add_shadow_gear(head, torso, pelvis, Color("#111714"), aura_col, is_anim_skel)
 		"sansqlv_katana_grip":
 			aura_col = Color("#6bff8a")
-			_add_samurai_gear(head, body, Color("#1d2822"), Color("#18291f"), Color("#6bff8a"))
+			_add_samurai_gear(head, torso, pelvis, Color("#1d2822"), Color("#18291f"), Color("#6bff8a"), is_anim_skel)
 			if body:
 				body.scale = Vector3(1.06, 1.03, 1.06)
 		"sansqlv_awakened":
@@ -1116,10 +1158,10 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 				head.add_child(mask)
 		"aledez_shadow_grip":
 			aura_col = Color("#d066ff")
-			_add_shadow_gear(head, body, Color("#240b18"), aura_col)
+			_add_shadow_gear(head, torso, pelvis, Color("#240b18"), aura_col, is_anim_skel)
 		"aledez_katana_grip":
 			aura_col = Color("#b46bff")
-			_add_samurai_gear(head, body, Color("#182038"), Color("#20183a"), Color("#b46bff"))
+			_add_samurai_gear(head, torso, pelvis, Color("#182038"), Color("#20183a"), Color("#b46bff"), is_anim_skel)
 		"aledez_demon":
 			aura_col = Color("#ff2442")
 			if head:
@@ -1130,30 +1172,32 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 					hm.bottom_radius = 0.048
 					hm.height = 0.32
 					horn.mesh = hm
-					horn.position = Vector3(sx * 0.12, 0.26, -0.02)
+					horn.position = (
+						Vector3(sx * 0.12, 0.22, -0.02) if is_anim_skel else Vector3(sx * 0.12, 0.26, -0.02)
+					)
 					horn.rotation_degrees = Vector3(16, 0, -sx * 28)
 					horn.material_override = make_pbr_mat(Color("#22070d"), 0.24, 0.4, false, aura_col, 1.8)
 					head.add_child(horn)
 		"manuelito_demon":
 			aura_col = Color("#ff2b4a")
-			if body:
+			if torso:
 				var wm := make_pbr_mat(Color("#0d0810"), 0.42, 0.3, false, aura_col, 1.1)
 				for sx in [-1.0, 1.0]:
 					var wing := MeshInstance3D.new()
 					var bm := BoxMesh.new()
 					bm.size = Vector3(0.95, 0.58, 0.05)
 					wing.mesh = bm
-					wing.position = Vector3(sx * 0.58, 0.36, 0.24)
+					wing.position = (Vector3(sx * 0.58, 0.14, 0.24) if is_anim_skel else Vector3(sx * 0.58, 0.36, 0.24))
 					wing.rotation_degrees = Vector3(10, sx * 24, -sx * 24)
 					wing.material_override = wm
-					body.add_child(wing)
+					torso.add_child(wing)
 		"sonny_risveglio":
 			aura_col = Color("#ff3b4a")
 			if tent_l:
 				tent_l.scale = Vector3(1.28, 1.32, 1.28)
 			if tent_r:
 				tent_r.scale = Vector3(1.28, 1.32, 1.28)
-			if body:
+			if torso:
 				var sp_mat := make_pbr_mat(Color("#380a12"), 0.30, 0.25, false, aura_col, 2.4)
 				for sx in [-1.0, 1.0]:
 					var sp := MeshInstance3D.new()
@@ -1162,10 +1206,10 @@ static func _apply_form_visuals(rig: Node3D, char_id: String, form_id: String, p
 					cm.bottom_radius = 0.065
 					cm.height = 0.42
 					sp.mesh = cm
-					sp.position = Vector3(sx * 0.28, 0.38, 0.16)
+					sp.position = (Vector3(sx * 0.28, 0.18, 0.16) if is_anim_skel else Vector3(sx * 0.28, 0.38, 0.16))
 					sp.rotation_degrees = Vector3(36, 0, -sx * 32)
 					sp.material_override = sp_mat
-					body.add_child(sp)
+					torso.add_child(sp)
 		"sonny_final":
 			aura_col = Color("#ff1233")
 			if body:
@@ -1372,8 +1416,6 @@ static func _attach_spring_bone_simulator(rig: Node3D, skel: Skeleton3D) -> Spri
 		["Cape", "CapeEnd"],
 		["Coat", "CoatEnd"],
 		["ChainRoot", "ChainTip"],
-		["Spine", "Head"],
-		["Torso", "Head"],
 	]:
 		if skel.find_bone(str(pair[0])) >= 0 and skel.find_bone(str(pair[1])) >= 0:
 			root_bone = str(pair[0])
@@ -1388,7 +1430,10 @@ static func _attach_spring_bone_simulator(rig: Node3D, skel: Skeleton3D) -> Spri
 		sim.set_stiffness(0, 0.85)
 		sim.set_drag(0, 0.45)
 		sim.set_gravity(0, 0.25)
-	sim.active = true
+		sim.active = true
+	else:
+		sim.setting_count = 0
+		sim.active = false
 	skel.add_child(sim)
 	if rig != null:
 		rig.set_meta("spring_bone_simulator", sim)
@@ -1427,9 +1472,11 @@ static func _ensure_studio_bone_sockets(rig: Node3D, skel: Skeleton3D) -> Dictio
 			marker.position = spec["pos"] as Vector3
 			ba.add_child(marker)
 			result[sname] = marker
-	# Also ensure Head and RightLowerArm BoneAttachment3D anchors for modular kits
+	# Also ensure Head, Torso, Pelvis, and Forearm BoneAttachment3D anchors for modular kits & form gear
 	for aux in [
 		{"key": "head", "name": "BoneAttach_Head", "bones": ["Head"]},
+		{"key": "torso", "name": "BoneAttach_Torso", "bones": ["Spine", "Torso"]},
+		{"key": "pelvis", "name": "BoneAttach_Pelvis", "bones": ["Hips", "Pelvis"]},
 		{"key": "r_fa", "name": "BoneAttach_RightForearm", "bones": ["RightLowerArm", "Forearm_R"]},
 		{"key": "l_fa", "name": "BoneAttach_LeftForearm", "bones": ["LeftLowerArm", "Forearm_L"]},
 	]:
@@ -1767,7 +1814,8 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	var joints := {
 		"body": rig.find_child("BodyPivot", true, false) as Node3D,
-		"torso": studio_proxies.get("torso", null) as Node3D,
+		"torso": studio_bone_anchors.get("torso", studio_proxies.get("torso", null)) as Node3D,
+		"pelvis": studio_bone_anchors.get("pelvis", null) as Node3D,
 		"head": studio_bone_anchors.get("head", rig.find_child("HeadPivot", true, false)) as Node3D,
 		"l_arm": rig.find_child("LeftArm", true, false) as Node3D,
 		"r_arm": rig.find_child("RightArm", true, false) as Node3D,
@@ -1947,9 +1995,15 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		rbody.mesh = rmesh
 		rbody.material_override = make_pbr_mat(Color("#282238"), 0.36, 0.78, true, Color("#d066ff"), 2.6)
 		rifle.add_child(rbody)
-		rifle.position = Vector3(0.16, 0.18, 0.24)
+		var rifle_anchor: Node3D = _resolve_attachment_anchor(rig, "torso")
+		var rifle_use_bone: bool = (
+			bool(rig.get_meta("animation_driven_skeleton", false)) and rifle_anchor is BoneAttachment3D
+		)
+		rifle.position = Vector3(0.16, 0.04, 0.22) if rifle_use_bone else Vector3(0.16, 0.18, 0.24)
 		rifle.rotation_degrees = Vector3(-18.0, 8.0, 26.0)
-		if body:
+		if rifle_anchor:
+			rifle_anchor.add_child(rifle)
+		elif body:
 			body.add_child(rifle)
 		else:
 			rig.add_child(rifle)
@@ -2012,7 +2066,10 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		ring_mi.material_override = cmat
 		ring_mi.position = Vector3(0.0, 0.08, 0.0)
 		chains.add_child(ring_mi)
-		if body:
+		var chains_anchor: Node3D = _resolve_attachment_anchor(rig, "pelvis")
+		if chains_anchor:
+			chains_anchor.add_child(chains)
+		elif body:
 			body.add_child(chains)
 		else:
 			rig.add_child(chains)
@@ -2573,7 +2630,16 @@ static func _cache_facial_blend_shapes(rig: Node3D, joints: Dictionary) -> void:
 	joints["blend_shape_targets"] = cached
 
 
-static func apply_facial_expression(rig: Node3D, state: String, time_sec: float) -> Dictionary:
+static func apply_facial_expression(
+	rig: Node3D,
+	state: String,
+	time_sec: float,
+	delta: float = 0.0,
+	hp_ratio: float = 1.0,
+	guard_ratio: float = 1.0,
+	is_guard_broken: bool = false,
+	block_recoil: float = 0.0
+) -> Dictionary:
 	if rig == null or not rig.has_meta("joints"):
 		return {}
 	var j: Dictionary = rig.get_meta("joints")
@@ -2583,18 +2649,64 @@ static func apply_facial_expression(rig: Node3D, state: String, time_sec: float)
 	var is_atk := ATTACK_BROW_STATES.has(state)
 	var is_hit := HIT_BROW_STATES.has(state)
 	var blink_phase := fmod(time_sec + float(j.get("blink_offset", 0.0)), 3.8)
-	var blink_val := (
-		1.0 if (blink_phase > 3.66 and not is_atk and not is_overdrive and not is_ko and not is_hit) else 0.0
+	var blink_active := (
+		blink_phase > 3.66 and not is_atk and not is_overdrive and not is_ko and not is_hit and not is_guard_broken
 	)
-	var weights := {
-		"angry": 1.0 if (is_atk and not is_overdrive) else (0.75 if is_overdrive else 0.0),
-		"pain": 1.0 if is_hit else 0.0,
+	var blink_t := clampf((blink_phase - 3.66) / 0.14, 0.0, 1.0)
+	var blink_val := sin(blink_t * PI) if blink_active else 0.0
+
+	var clamped_hp := clampf(hp_ratio, 0.0, 1.0)
+	var clamped_guard := clampf(guard_ratio, 0.0, 1.0)
+	var clamped_recoil := clampf(block_recoil, 0.0, 1.0)
+	var low_hp_strain := clampf((0.35 - clamped_hp) / 0.35, 0.0, 1.0) if (not is_ko and not is_victory) else 0.0
+	var low_guard_strain := clampf((0.45 - clamped_guard) / 0.45, 0.0, 1.0) if (not is_ko and not is_victory) else 0.0
+	var guard_pain := 0.0
+	var guard_angry := 0.0
+	if not is_ko and not is_victory:
+		if is_guard_broken:
+			guard_pain = maxf(guard_pain, 0.85)
+			guard_angry = maxf(guard_angry, 0.45)
+		if state == "block":
+			guard_pain = maxf(guard_pain, low_guard_strain * 0.55 + clamped_recoil * 0.45)
+			guard_angry = maxf(guard_angry, 0.30 + low_guard_strain * 0.40 + clamped_recoil * 0.25)
+		elif low_guard_strain > 0.0:
+			guard_pain = maxf(guard_pain, low_guard_strain * 0.30)
+			guard_angry = maxf(guard_angry, low_guard_strain * 0.25)
+
+	var base_angry := 1.0 if (is_atk and not is_overdrive) else (0.75 if is_overdrive else 0.0)
+	var base_pain := 1.0 if is_hit else 0.0
+	var target_angry := (
+		0.0 if (is_ko or is_victory) else clampf(maxf(base_angry, maxf(low_hp_strain * 0.35, guard_angry)), 0.0, 1.0)
+	)
+	var target_pain := (
+		0.0 if (is_ko or is_victory) else clampf(maxf(base_pain, maxf(low_hp_strain * 0.45, guard_pain)), 0.0, 1.0)
+	)
+	var target_weights := {
+		"angry": target_angry,
+		"pain": target_pain,
 		"focus": 0.85 if (state == "block" or state == "run" or is_atk) else (0.0 if is_ko else 0.25),
 		"overdrive": 1.0 if is_overdrive else 0.0,
 		"victory": 1.0 if is_victory else 0.0,
 		"ko": 1.0 if is_ko else 0.0,
 		"blink": blink_val,
 	}
+
+	var weights: Dictionary = {}
+	if delta > 0.0 and j.has("facial_weights_state") and (j["facial_weights_state"] is Dictionary):
+		var prev_weights: Dictionary = j["facial_weights_state"] as Dictionary
+		const RISE_RATE := 48.0
+		const DECAY_RATE := 10.0
+		const BLINK_DECAY_RATE := 22.0
+		for key_var in target_weights.keys():
+			var key: String = str(key_var)
+			var prev_val: float = float(prev_weights.get(key, 0.0))
+			var tgt_val: float = float(target_weights[key])
+			var rate: float = RISE_RATE if tgt_val >= prev_val else (BLINK_DECAY_RATE if key == "blink" else DECAY_RATE)
+			var alpha: float = clampf(1.0 - exp(-rate * delta), 0.0, 1.0)
+			weights[key] = lerpf(prev_val, tgt_val, alpha)
+	else:
+		weights = target_weights.duplicate()
+	j["facial_weights_state"] = weights.duplicate()
 	var base_col: Color = j.get("eye_base_col", Color("#66ff9e"))
 	var base_energy: float = float(j.get("eye_base_energy", 1.2))
 	var eye_state := "idle"
@@ -2887,8 +2999,6 @@ static func animate_rig(
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
-	CharacterRigProfile.travel_state(rig, state)
-	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
 	var hp_ratio: float = 1.0
 	var meta: Dictionary = anim_meta
@@ -2896,6 +3006,8 @@ static func animate_rig(
 		meta = hp_ratio_or_meta
 	else:
 		hp_ratio = float(hp_ratio_or_meta)
+	CharacterRigProfile.travel_state(rig, state)
+	apply_facial_expression(rig, state, time_sec, delta, hp_ratio, guard_ratio, is_guard_broken, block_recoil)
 	if bool(rig.get_meta("animation_driven_skeleton", false)):
 		_animate_studio_rig_extras(
 			rig, j, state, time_sec, idle_style, move_progress, delta, startup_ratio, active_end_ratio, meta
@@ -4047,9 +4159,15 @@ static func _animate_dynamic_weapons(
 	var rifle_mod: Node3D = j.get("energy_rifle_module")
 	if rifle_mod and is_instance_valid(rifle_mod):
 		var active_rifle := state == "gun_rail_beam" or state == "overdrive_pose" or state == "super_art"
-		rifle_mod.position = rifle_mod.position.lerp(
-			Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), mod_pos_w
+		var rifle_use_bone: bool = (
+			bool(j.get("animation_driven_skeleton", false)) and (rifle_mod.get_parent() is BoneAttachment3D)
 		)
+		var rifle_target: Vector3 = (
+			(Vector3(0.28, 0.08, -0.35) if active_rifle else Vector3(0.16, 0.04, 0.22))
+			if rifle_use_bone
+			else (Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24))
+		)
+		rifle_mod.position = rifle_mod.position.lerp(rifle_target, mod_pos_w)
 		rifle_mod.rotation_degrees = Vector3(0.0, 0.0, 0.0) if active_rifle else Vector3(-18.0, 8.0, 26.0)
 	var claws_mod: Node3D = j.get("wolf_claws_module")
 	if claws_mod and is_instance_valid(claws_mod):

@@ -2221,6 +2221,23 @@ func _ready() -> void:
 	_check(
 		modules_v19_ok, "Moduli firma dedicati (BluntObject, BoneBlades, EnergyRifle, WolfMask/Claws, OccultChains) OK"
 	)
+	var studio_rig_audit: Dictionary = VerifyProjectHelpers.verify_studio_anchors_morphs_and_springs(self)
+	_check(
+		bool(studio_rig_audit.get("form_anchors_ok", false)),
+		"Studio 3D form gear spawns under BoneAttach_Head/Torso/Pelvis across fighters"
+	)
+	_check(
+		bool(studio_rig_audit.get("modular_kits_ok", false)),
+		"EnergyRifleModule & OccultChainsModule parented under BoneAttachment3D"
+	)
+	_check(
+		bool(studio_rig_audit.get("morph_smooth_ok", false)),
+		"Facial morph weights smooth across frames with guard-strain and low-HP cues"
+	)
+	_check(
+		bool(studio_rig_audit.get("spring_clean_ok", false)),
+		"SpringBoneSimulator3D inactive (setting_count=0) without Spine/Torso/Head fallback"
+	)
 
 	# ── v1.10: Audio 5-bus, VFX pool, shader warmup, camera cuts ──
 	var bus_ok := FileAccess.file_exists("res://default_bus_layout.tres")
