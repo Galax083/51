@@ -321,13 +321,16 @@ func _apply_panel_styles() -> void:
 func refresh_devices() -> void:
 	var prev_cfg: Dictionary = get_match_control_config()
 	_entries.clear()
-	_entries.append(
-		{
-			"id": ENTRY_ID_KBM,
-			"kind": "kbm",
-			"device_id": -1,
-			"label": "TASTIERA / MOUSE",
-		}
+	(
+		_entries
+		. append(
+			{
+				"id": ENTRY_ID_KBM,
+				"kind": "kbm",
+				"device_id": -1,
+				"label": "TASTIERA / MOUSE",
+			}
+		)
 	)
 	var im: Node = get_node_or_null("/root/InputManager")
 	var pad_ids: Array[int] = []
@@ -346,13 +349,16 @@ func refresh_devices() -> void:
 			if (im != null and im.has_method("get_joypad_display_name"))
 			else ("GAMEPAD #%d" % (dev_id + 1))
 		)
-		_entries.append(
-			{
-				"id": "pad_%d" % dev_id,
-				"kind": "pad",
-				"device_id": dev_id,
-				"label": "%s (#%d)" % [pad_label, dev_id],
-			}
+		(
+			_entries
+			. append(
+				{
+					"id": "pad_%d" % dev_id,
+					"kind": "pad",
+					"device_id": dev_id,
+					"label": "%s (#%d)" % [pad_label, dev_id],
+				}
+			)
 		)
 
 	# Drop assignments for disconnected joypads
@@ -740,26 +746,32 @@ func _rebuild_columns() -> void:
 	_clear_box(_p2_col_box)
 
 	if _shared_kb_active:
-		_p1_col_box.add_child(
-			_make_device_card(
-				{
-					"id": ENTRY_ID_KBM,
-					"kind": "kbm",
-					"device_id": -1,
-					"label": "TASTIERA P1 (WASD + F/G/E)",
-				},
-				SIDE_P1
+		(
+			_p1_col_box
+			. add_child(
+				_make_device_card(
+					{
+						"id": ENTRY_ID_KBM,
+						"kind": "kbm",
+						"device_id": -1,
+						"label": "TASTIERA P1 (WASD + F/G/E)",
+					},
+					SIDE_P1
+				)
 			)
 		)
-		_p2_col_box.add_child(
-			_make_device_card(
-				{
-					"id": ENTRY_ID_KBM,
-					"kind": "kbm",
-					"device_id": -1,
-					"label": "TASTIERA P2 (FRECCE + J/K/L)",
-				},
-				SIDE_P2
+		(
+			_p2_col_box
+			. add_child(
+				_make_device_card(
+					{
+						"id": ENTRY_ID_KBM,
+						"kind": "kbm",
+						"device_id": -1,
+						"label": "TASTIERA P2 (FRECCE + J/K/L)",
+					},
+					SIDE_P2
+				)
 			)
 		)
 	else:
@@ -794,7 +806,9 @@ func _rebuild_columns() -> void:
 		unassigned_count += 1
 
 	if unassigned_count == 0:
-		var empty_lbl := UiThemeFactory.make_label("Tutti i dispositivi sono assegnati.", "caption", UiThemeFactory.COL_MUTED)
+		var empty_lbl := UiThemeFactory.make_label(
+			"Tutti i dispositivi sono assegnati.", "caption", UiThemeFactory.COL_MUTED
+		)
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_center_col_box.add_child(empty_lbl)
@@ -806,14 +820,7 @@ func _make_empty_slot_card(label_text: String, icon_mode: String, col: Color) ->
 	var card := PanelContainer.new()
 	UiThemeFactory.apply_panel_style(
 		card,
-		UiThemeFactory.make_panel_style(
-			Color(col.r, col.g, col.b, 0.35),
-			Color(col.r, col.g, col.b, 0.08),
-			1,
-			8,
-			8,
-			8
-		)
+		UiThemeFactory.make_panel_style(Color(col.r, col.g, col.b, 0.35), Color(col.r, col.g, col.b, 0.08), 1, 8, 8, 8)
 	)
 	var hb := UiThemeFactory.make_hbox(8)
 	card.add_child(hb)
@@ -839,12 +846,7 @@ func _make_device_card(entry: Dictionary, side: int) -> PanelContainer:
 	UiThemeFactory.apply_panel_style(
 		card,
 		UiThemeFactory.make_panel_style(
-			Color(accent.r, accent.g, accent.b, 0.72),
-			Color(accent.r, accent.g, accent.b, 0.14),
-			1,
-			8,
-			8,
-			8
+			Color(accent.r, accent.g, accent.b, 0.72), Color(accent.r, accent.g, accent.b, 0.14), 1, 8, 8, 8
 		)
 	)
 
@@ -854,9 +856,7 @@ func _make_device_card(entry: Dictionary, side: int) -> PanelContainer:
 	var top_row := UiThemeFactory.make_hbox(8)
 	vb.add_child(top_row)
 
-	var icon_mode: String = (
-		GamepadReconnectModal.ICON_MODE_PAD if is_pad else GamepadReconnectModal.ICON_MODE_KEYBOARD
-	)
+	var icon_mode: String = GamepadReconnectModal.ICON_MODE_PAD if is_pad else GamepadReconnectModal.ICON_MODE_KEYBOARD
 	var badge := GamepadReconnectModal.DeviceIconBadge.new(icon_mode, accent, Vector2(36, 36))
 	top_row.add_child(badge)
 
@@ -913,9 +913,7 @@ func _make_device_card(entry: Dictionary, side: int) -> PanelContainer:
 
 func _refresh_footer_state() -> void:
 	if _shared_kb_btn != null and is_instance_valid(_shared_kb_btn):
-		_shared_kb_btn.text = (
-			"✓ TASTIERA CONDIVISA ATTIVA" if _shared_kb_active else "TASTIERA CONDIVISA (P1 + P2)"
-		)
+		_shared_kb_btn.text = ("✓ TASTIERA CONDIVISA ATTIVA" if _shared_kb_active else "TASTIERA CONDIVISA (P1 + P2)")
 		if _shared_kb_active:
 			UiThemeFactory.style_button_colors(
 				_shared_kb_btn, UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.94), Color(-1, -1, -1, -1), 2

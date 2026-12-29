@@ -2652,10 +2652,7 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			btn.name = "RosterSlotBtn_" + cid
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			UiThemeFactory.apply_button_portrait_icon(btn, cid, 34)
-			btn.pressed.connect(
-				func() -> void:
-					_on_roster_slot_button_pressed(slot_idx, cid)
-			)
+			btn.pressed.connect(func() -> void: _on_roster_slot_button_pressed(slot_idx, cid))
 			_roster_slot_buttons.append(btn)
 		else:
 			btn.text = "🔒 SLOT #%02d" % (i + 1)
@@ -3162,9 +3159,7 @@ func _build_tutorial_tab(tab_root: VBoxContainer) -> void:
 
 		var row_card := UiThemeFactory.make_styled_panel(
 			UiThemeFactory.make_dark_glass_panel_style(
-				UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED,
-				Color(0.032, 0.052, 0.064, 0.88),
-				1
+				UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED, Color(0.032, 0.052, 0.064, 0.88), 1
 			)
 		)
 		row_card.name = "TutorialLessonRow_%s" % lid
@@ -3466,11 +3461,19 @@ func _update_roster_grid_visuals() -> void:
 		)
 		if _side_select_active:
 			UiThemeFactory.style_button_colors(
-				_roster_side_toggle_btn, UiThemeFactory.COL_WARN, Color(0.24, 0.20, 0.06, 0.94), Color(-1, -1, -1, -1), 2
+				_roster_side_toggle_btn,
+				UiThemeFactory.COL_WARN,
+				Color(0.24, 0.20, 0.06, 0.94),
+				Color(-1, -1, -1, -1),
+				2
 			)
 		else:
 			UiThemeFactory.style_button_colors(
-				_roster_side_toggle_btn, UiThemeFactory.COL_DOSSIER, UiThemeFactory.COL_GLASS_BG, Color(-1, -1, -1, -1), 1
+				_roster_side_toggle_btn,
+				UiThemeFactory.COL_DOSSIER,
+				UiThemeFactory.COL_GLASS_BG,
+				Color(-1, -1, -1, -1),
+				1
 			)
 
 	if _roster_pick_p1_btn != null and is_instance_valid(_roster_pick_p1_btn):
@@ -3500,7 +3503,8 @@ func _update_roster_grid_visuals() -> void:
 	if _roster_dual_status_lbl != null and is_instance_valid(_roster_dual_status_lbl):
 		if _side_select_active:
 			_roster_dual_status_lbl.text = (
-				"MODALITA' SELEZIONE LATI ATTIVA — Usa D-Pad/Stick o A/D e Frecce per assegnare i controller, poi Conferma."
+				"MODALITA' SELEZIONE LATI ATTIVA — Usa D-Pad/Stick o A/D e Frecce "
+				+ "per assegnare i controller, poi Conferma."
 			)
 			UiThemeFactory.set_text_color(_roster_dual_status_lbl, UiThemeFactory.COL_WARN)
 		elif is_2p:
@@ -3555,9 +3559,7 @@ func _update_roster_grid_visuals() -> void:
 			slot_bg = Color(0.06, 0.26, 0.36, 0.94) if (is_2p and _p2_locked_in) else Color(0.06, 0.20, 0.28, 0.90)
 			slot_bw = 3 if (is_2p and _p2_locked_in) else 2
 
-		var focus_col: Color = (
-			UiThemeFactory.COL_CYAN if _selected_pick_target == "p2" else UiThemeFactory.COL_ACCENT
-		)
+		var focus_col: Color = UiThemeFactory.COL_CYAN if _selected_pick_target == "p2" else UiThemeFactory.COL_ACCENT
 		UiThemeFactory.apply_button_states(
 			btn,
 			UiThemeFactory.make_button_style(slot_col, slot_bg, slot_bw),
@@ -3592,109 +3594,117 @@ func _handle_dual_cursor_roster_input(event: InputEvent) -> bool:
 
 func _resolve_dual_cursor_input(event: InputEvent) -> Dictionary:
 	if event is InputEventJoypadButton:
-		var jb := event as InputEventJoypadButton
-		if not jb.pressed:
-			return {}
-		var slot: int = _slot_for_joypad_device(jb.device)
-		if slot == 0:
-			return {}
-		match jb.button_index:
-			JOY_BUTTON_DPAD_LEFT:
-				return {"slot": slot, "kind": "move", "dx": -1, "dy": 0}
-			JOY_BUTTON_DPAD_RIGHT:
-				return {"slot": slot, "kind": "move", "dx": 1, "dy": 0}
-			JOY_BUTTON_DPAD_UP:
-				return {"slot": slot, "kind": "move", "dx": 0, "dy": -1}
-			JOY_BUTTON_DPAD_DOWN:
-				return {"slot": slot, "kind": "move", "dx": 0, "dy": 1}
-			JOY_BUTTON_A:
-				return {"slot": slot, "kind": "confirm"}
-			JOY_BUTTON_B:
-				return {"slot": slot, "kind": "cancel"}
-		return {}
-
+		return _resolve_dual_cursor_joypad_button(event as InputEventJoypadButton)
 	if event is InputEventJoypadMotion:
-		var jm := event as InputEventJoypadMotion
-		if jm.axis != JOY_AXIS_LEFT_X and jm.axis != JOY_AXIS_LEFT_Y:
-			return {}
-		var slot: int = _slot_for_joypad_device(jm.device)
-		if slot == 0:
-			return {}
-		var latch_key: String = "%d_%d" % [jm.device, jm.axis]
-		var prev_dir: int = int(_roster_joy_axis_latches.get(latch_key, 0))
-		var cur_dir: int = prev_dir
-		if jm.axis_value <= -0.55:
-			cur_dir = -1
-		elif jm.axis_value >= 0.55:
-			cur_dir = 1
-		elif absf(jm.axis_value) <= 0.25:
-			cur_dir = 0
-		_roster_joy_axis_latches[latch_key] = cur_dir
-		if cur_dir != 0 and cur_dir != prev_dir:
-			if jm.axis == JOY_AXIS_LEFT_X:
-				return {"slot": slot, "kind": "move", "dx": cur_dir, "dy": 0}
-			return {"slot": slot, "kind": "move", "dx": 0, "dy": cur_dir}
+		return _resolve_dual_cursor_joypad_motion(event as InputEventJoypadMotion)
+	if event is InputEventKey:
+		return _resolve_dual_cursor_key(event as InputEventKey)
+	return {}
+
+
+func _resolve_dual_cursor_joypad_button(jb: InputEventJoypadButton) -> Dictionary:
+	if not jb.pressed:
+		return {}
+	var slot: int = _slot_for_joypad_device(jb.device)
+	if slot == 0:
+		return {}
+	match jb.button_index:
+		JOY_BUTTON_DPAD_LEFT:
+			return {"slot": slot, "kind": "move", "dx": -1, "dy": 0}
+		JOY_BUTTON_DPAD_RIGHT:
+			return {"slot": slot, "kind": "move", "dx": 1, "dy": 0}
+		JOY_BUTTON_DPAD_UP:
+			return {"slot": slot, "kind": "move", "dx": 0, "dy": -1}
+		JOY_BUTTON_DPAD_DOWN:
+			return {"slot": slot, "kind": "move", "dx": 0, "dy": 1}
+		JOY_BUTTON_A:
+			return {"slot": slot, "kind": "confirm"}
+		JOY_BUTTON_B:
+			return {"slot": slot, "kind": "cancel"}
+	return {}
+
+
+func _resolve_dual_cursor_joypad_motion(jm: InputEventJoypadMotion) -> Dictionary:
+	if jm.axis != JOY_AXIS_LEFT_X and jm.axis != JOY_AXIS_LEFT_Y:
+		return {}
+	var slot: int = _slot_for_joypad_device(jm.device)
+	if slot == 0:
+		return {}
+	var latch_key: String = "%d_%d" % [jm.device, jm.axis]
+	var prev_dir: int = int(_roster_joy_axis_latches.get(latch_key, 0))
+	var cur_dir: int = prev_dir
+	if jm.axis_value <= -0.55:
+		cur_dir = -1
+	elif jm.axis_value >= 0.55:
+		cur_dir = 1
+	elif absf(jm.axis_value) <= 0.25:
+		cur_dir = 0
+	_roster_joy_axis_latches[latch_key] = cur_dir
+	if cur_dir != 0 and cur_dir != prev_dir:
+		if jm.axis == JOY_AXIS_LEFT_X:
+			return {"slot": slot, "kind": "move", "dx": cur_dir, "dy": 0}
+		return {"slot": slot, "kind": "move", "dx": 0, "dy": cur_dir}
+	return {}
+
+
+func _resolve_dual_cursor_key(ke: InputEventKey) -> Dictionary:
+	if not ke.pressed or ke.echo:
+		return {}
+	var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
+	var is_shared_kb: bool = (
+		(_p1_control_scheme == "kb_shared_p1" and _p2_control_scheme == "kb_shared_p2")
+		or (_p1_control_scheme == "kb_shared_p2" and _p2_control_scheme == "kb_shared_p1")
+	)
+	if is_shared_kb:
+		var left_slot: int = 1 if _p1_control_scheme == "kb_shared_p1" else 2
+		var right_slot: int = 2 if left_slot == 1 else 1
+		match code:
+			KEY_A:
+				return {"slot": left_slot, "kind": "move", "dx": -1, "dy": 0}
+			KEY_D:
+				return {"slot": left_slot, "kind": "move", "dx": 1, "dy": 0}
+			KEY_W:
+				return {"slot": left_slot, "kind": "move", "dx": 0, "dy": -1}
+			KEY_S:
+				return {"slot": left_slot, "kind": "move", "dx": 0, "dy": 1}
+			KEY_F, KEY_SPACE:
+				return {"slot": left_slot, "kind": "confirm"}
+			KEY_Q:
+				return {"slot": left_slot, "kind": "cancel"}
+			KEY_LEFT:
+				return {"slot": right_slot, "kind": "move", "dx": -1, "dy": 0}
+			KEY_RIGHT:
+				return {"slot": right_slot, "kind": "move", "dx": 1, "dy": 0}
+			KEY_UP:
+				return {"slot": right_slot, "kind": "move", "dx": 0, "dy": -1}
+			KEY_DOWN:
+				return {"slot": right_slot, "kind": "move", "dx": 0, "dy": 1}
+			KEY_ENTER, KEY_KP_ENTER, KEY_J:
+				return {"slot": right_slot, "kind": "confirm"}
+			KEY_K, KEY_U:
+				return {"slot": right_slot, "kind": "cancel"}
 		return {}
 
-	if event is InputEventKey:
-		var ke := event as InputEventKey
-		if not ke.pressed or ke.echo:
-			return {}
-		var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
-		var is_shared_kb: bool = (
-			(_p1_control_scheme == "kb_shared_p1" and _p2_control_scheme == "kb_shared_p2")
-			or (_p1_control_scheme == "kb_shared_p2" and _p2_control_scheme == "kb_shared_p1")
-		)
-		if is_shared_kb:
-			var left_slot: int = 1 if _p1_control_scheme == "kb_shared_p1" else 2
-			var right_slot: int = 2 if left_slot == 1 else 1
-			match code:
-				KEY_A:
-					return {"slot": left_slot, "kind": "move", "dx": -1, "dy": 0}
-				KEY_D:
-					return {"slot": left_slot, "kind": "move", "dx": 1, "dy": 0}
-				KEY_W:
-					return {"slot": left_slot, "kind": "move", "dx": 0, "dy": -1}
-				KEY_S:
-					return {"slot": left_slot, "kind": "move", "dx": 0, "dy": 1}
-				KEY_F, KEY_SPACE:
-					return {"slot": left_slot, "kind": "confirm"}
-				KEY_Q:
-					return {"slot": left_slot, "kind": "cancel"}
-				KEY_LEFT:
-					return {"slot": right_slot, "kind": "move", "dx": -1, "dy": 0}
-				KEY_RIGHT:
-					return {"slot": right_slot, "kind": "move", "dx": 1, "dy": 0}
-				KEY_UP:
-					return {"slot": right_slot, "kind": "move", "dx": 0, "dy": -1}
-				KEY_DOWN:
-					return {"slot": right_slot, "kind": "move", "dx": 0, "dy": 1}
-				KEY_ENTER, KEY_KP_ENTER, KEY_J:
-					return {"slot": right_slot, "kind": "confirm"}
-				KEY_K, KEY_U:
-					return {"slot": right_slot, "kind": "cancel"}
-			return {}
-
-		var kbm_slot: int = 0
-		if _p1_control_scheme == "kbm_only":
-			kbm_slot = 1
-		elif _p2_control_scheme == "kbm_only":
-			kbm_slot = 2
-		if kbm_slot == 0:
-			return {}
-		match code:
-			KEY_A, KEY_LEFT:
-				return {"slot": kbm_slot, "kind": "move", "dx": -1, "dy": 0}
-			KEY_D, KEY_RIGHT:
-				return {"slot": kbm_slot, "kind": "move", "dx": 1, "dy": 0}
-			KEY_W, KEY_UP:
-				return {"slot": kbm_slot, "kind": "move", "dx": 0, "dy": -1}
-			KEY_S, KEY_DOWN:
-				return {"slot": kbm_slot, "kind": "move", "dx": 0, "dy": 1}
-			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F:
-				return {"slot": kbm_slot, "kind": "confirm"}
-			KEY_BACKSPACE:
-				return {"slot": kbm_slot, "kind": "cancel"}
+	var kbm_slot: int = 0
+	if _p1_control_scheme == "kbm_only":
+		kbm_slot = 1
+	elif _p2_control_scheme == "kbm_only":
+		kbm_slot = 2
+	if kbm_slot == 0:
+		return {}
+	match code:
+		KEY_A, KEY_LEFT:
+			return {"slot": kbm_slot, "kind": "move", "dx": -1, "dy": 0}
+		KEY_D, KEY_RIGHT:
+			return {"slot": kbm_slot, "kind": "move", "dx": 1, "dy": 0}
+		KEY_W, KEY_UP:
+			return {"slot": kbm_slot, "kind": "move", "dx": 0, "dy": -1}
+		KEY_S, KEY_DOWN:
+			return {"slot": kbm_slot, "kind": "move", "dx": 0, "dy": 1}
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F:
+			return {"slot": kbm_slot, "kind": "confirm"}
+		KEY_BACKSPACE:
+			return {"slot": kbm_slot, "kind": "cancel"}
 	return {}
 
 

@@ -1470,12 +1470,7 @@ func _build_quick_menu() -> void:
 	left_col.add_child(training_btn)
 
 	_quick_tutorial_btn = _make_multi_menu_button(
-		"QuickTutorialBtn",
-		"COMBAT TUTORIAL  ›",
-		"8 lezioni interattive guidate",
-		UiThemeFactory.COL_CYAN,
-		false,
-		60.0
+		"QuickTutorialBtn", "COMBAT TUTORIAL  ›", "8 lezioni interattive guidate", UiThemeFactory.COL_CYAN, false, 60.0
 	)
 	_quick_tutorial_btn.pressed.connect(func() -> void: _launch_combat_tutorial_direct())
 	left_col.add_child(_quick_tutorial_btn)
@@ -1717,13 +1712,7 @@ func open_local_side_select_modal() -> void:
 		_player.set_mouse_capture(false)
 	var confirm_btn: Button = _local_side_panel.get_confirm_button()
 	_local_side_focus_scope.open(
-		_local_side_modal,
-		confirm_btn,
-		confirm_btn,
-		[],
-		null,
-		0,
-		Callable(self, "_close_local_side_select_modal")
+		_local_side_modal, confirm_btn, confirm_btn, [], null, 0, Callable(self, "_close_local_side_select_modal")
 	)
 
 
