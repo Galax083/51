@@ -88,6 +88,18 @@ var _loading_active: bool = false
 var _loading_path: String = ""
 var _loading_progress: Array = []
 
+# Overlay conferma modifiche schermo (timer 15s con ripristino automatico)
+var _display_confirm_layer: Control = null
+var _display_confirm_title_lbl: Label = null
+var _display_confirm_body_lbl: Label = null
+var _display_confirm_keep_btn: Button = null
+var _display_confirm_revert_btn: Button = null
+var _display_confirm_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _display_confirm_active: bool = false
+var _display_confirm_remaining: float = 0.0
+var _display_confirm_last_sec: int = -1
+var _display_confirm_source_control: String = ""
+
 # Stato rimappatura controlli
 var _awaiting_remap_action: String = ""
 var _awaiting_remap_scope: String = ""
@@ -140,6 +152,7 @@ func _ready() -> void:
 			ipm.input_device_changed.connect(_on_input_device_changed)
 
 	_build_ui()
+	_build_display_confirm_overlay()
 	_build_loading_overlay()
 	_update_id_badge()
 	_update_music_mute_button()
@@ -150,6 +163,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _display_confirm_active or (has_node("/root/GameState") and GameState.has_pending_display_preview()):
+		_revert_display_confirm(false)
+	_display_confirm_focus_scope.close(false)
 	_loading_focus_scope.close(false)
 	_modal_focus_scope.close(false)
 	if has_node("/root/GameState"):
@@ -191,12 +207,20 @@ func _on_input_device_changed(_dev: String) -> void:
 
 func _sync_process_state() -> void:
 	var has_preview := _preview_rig != null and is_instance_valid(_preview_rig)
-	set_process(_loading_active or has_preview)
+	set_process(_loading_active or has_preview or _display_confirm_active)
 
 
 func _process(delta: float) -> void:
 	if _loading_active:
 		_poll_async_loading()
+	if _display_confirm_active:
+		_display_confirm_remaining = maxf(0.0, _display_confirm_remaining - delta)
+		var secs_left: int = int(ceilf(_display_confirm_remaining))
+		if secs_left != _display_confirm_last_sec:
+			_display_confirm_last_sec = secs_left
+			_update_display_confirm_texts()
+		if _display_confirm_remaining <= 0.0:
+			_revert_display_confirm(true)
 	if _preview_rig and is_instance_valid(_preview_rig):
 		_time_acc += delta
 		_preview_rig.rotation.y += delta * 0.55
@@ -309,6 +333,8 @@ func _on_settings_changed() -> void:
 		_modal_layer.theme = _terminal_theme
 	if _loading_layer and is_instance_valid(_loading_layer):
 		_loading_layer.theme = _terminal_theme
+	if _display_confirm_layer and is_instance_valid(_display_confirm_layer):
+		_display_confirm_layer.theme = _terminal_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
 	if _active_modal_kind == "settings" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
 		_refresh_settings_tab_styles()
@@ -620,6 +646,145 @@ func _build_ui() -> void:
 	_modal_scroll.add_child(_modal_body)
 
 
+func _build_display_confirm_overlay() -> void:
+	_display_confirm_layer = Control.new()
+	_display_confirm_layer.name = "DisplayConfirmOverlay"
+	_display_confirm_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_display_confirm_layer.theme = _terminal_theme
+	_display_confirm_layer.visible = false
+	_modal_layer.add_child(_display_confirm_layer)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.02, 0.04, 0.78)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_display_confirm_layer.add_child(dim)
+
+	var card := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_panel_style(UiThemeFactory.COL_WARN, UiThemeFactory.COL_BG_SOLID, 1)
+	)
+	card.name = "DisplayConfirmCard"
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -280
+	card.offset_right = 280
+	card.offset_top = -115
+	card.offset_bottom = 115
+	_display_confirm_layer.add_child(card)
+	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_WARN, 18.0, 1.4)
+
+	var vb := UiThemeFactory.make_vbox(14)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(vb)
+
+	_display_confirm_title_lbl = UiThemeFactory.make_label(
+		tr("SETTINGS_DISPLAY_CONFIRM_TITLE"), "heading", UiThemeFactory.COL_WARN
+	)
+	_display_confirm_title_lbl.name = "DisplayConfirmTitleLabel"
+	_display_confirm_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_display_confirm_title_lbl)
+
+	_display_confirm_body_lbl = UiThemeFactory.make_label("", "body", UiThemeFactory.COL_TEXT)
+	_display_confirm_body_lbl.name = "DisplayConfirmCountdownLabel"
+	_display_confirm_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_display_confirm_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_display_confirm_body_lbl)
+
+	var btn_row := UiThemeFactory.make_hbox(14)
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(btn_row)
+
+	_display_confirm_keep_btn = Button.new()
+	_display_confirm_keep_btn.name = "DisplayConfirmKeepBtn"
+	_display_confirm_keep_btn.text = tr("SETTINGS_DISPLAY_CONFIRM_KEEP")
+	_display_confirm_keep_btn.custom_minimum_size = Vector2(180, 40)
+	UiThemeFactory.style_primary_action_button(_display_confirm_keep_btn, UiThemeFactory.COL_ACCENT)
+	_display_confirm_keep_btn.pressed.connect(_confirm_display_changes)
+	btn_row.add_child(_display_confirm_keep_btn)
+
+	_display_confirm_revert_btn = Button.new()
+	_display_confirm_revert_btn.name = "DisplayConfirmRevertBtn"
+	_display_confirm_revert_btn.text = tr("SETTINGS_DISPLAY_CONFIRM_REVERT")
+	_display_confirm_revert_btn.custom_minimum_size = Vector2(180, 40)
+	UiThemeFactory.style_flat_danger_button(_display_confirm_revert_btn)
+	_display_confirm_revert_btn.pressed.connect(_revert_display_confirm.bind(true))
+	btn_row.add_child(_display_confirm_revert_btn)
+
+	UiFocusManager.wire_horizontal_chain([_display_confirm_keep_btn, _display_confirm_revert_btn], true)
+
+
+func _update_display_confirm_texts() -> void:
+	if _display_confirm_title_lbl != null and is_instance_valid(_display_confirm_title_lbl):
+		_display_confirm_title_lbl.text = tr("SETTINGS_DISPLAY_CONFIRM_TITLE")
+	if _display_confirm_body_lbl != null and is_instance_valid(_display_confirm_body_lbl):
+		var secs: int = maxi(0, int(ceilf(_display_confirm_remaining)))
+		_display_confirm_body_lbl.text = tr("SETTINGS_DISPLAY_CONFIRM_BODY_FMT") % secs
+	if _display_confirm_keep_btn != null and is_instance_valid(_display_confirm_keep_btn):
+		_display_confirm_keep_btn.text = tr("SETTINGS_DISPLAY_CONFIRM_KEEP")
+	if _display_confirm_revert_btn != null and is_instance_valid(_display_confirm_revert_btn):
+		_display_confirm_revert_btn.text = tr("SETTINGS_DISPLAY_CONFIRM_REVERT")
+
+
+func _open_display_confirm_overlay(source_control_name: String) -> void:
+	if _display_confirm_layer == null or not is_instance_valid(_display_confirm_layer):
+		return
+	_display_confirm_active = true
+	_display_confirm_remaining = GameState.DISPLAY_CONFIRM_TIMEOUT_SEC
+	_display_confirm_last_sec = int(ceilf(_display_confirm_remaining))
+	_display_confirm_source_control = source_control_name
+	_update_display_confirm_texts()
+	_display_confirm_layer.visible = true
+	_display_confirm_focus_scope.open(
+		_display_confirm_layer,
+		_display_confirm_revert_btn,
+		_display_confirm_revert_btn,
+		[_modal_container],
+		_display_confirm_layer
+	)
+	_sync_process_state()
+
+
+func _close_display_confirm_overlay(restore_focus: bool = false) -> void:
+	_display_confirm_active = false
+	_display_confirm_remaining = 0.0
+	_display_confirm_last_sec = -1
+	_display_confirm_source_control = ""
+	if _display_confirm_layer != null and is_instance_valid(_display_confirm_layer):
+		_display_confirm_layer.visible = false
+	_display_confirm_focus_scope.close(restore_focus)
+	_sync_process_state()
+
+
+func _request_display_setting_preview(changes: Dictionary, source_control_name: String) -> void:
+	if _display_confirm_active or GameState.has_pending_display_preview():
+		_revert_display_confirm(false)
+	if GameState.preview_display_settings(changes):
+		AudioManager.play_sfx("ui_beep")
+		_open_display_confirm_overlay(source_control_name)
+
+
+func _confirm_display_changes() -> void:
+	if not _display_confirm_active and not GameState.has_pending_display_preview():
+		return
+	var focus_target: String = _display_confirm_source_control
+	_close_display_confirm_overlay(false)
+	GameState.commit_display_settings()
+	AudioManager.play_sfx("ui_select")
+	if _active_modal_kind == "settings" and _active_settings_tab == "video":
+		_refresh_settings_tab("video", focus_target)
+
+
+func _revert_display_confirm(refresh_tab: bool = true) -> void:
+	var focus_target: String = _display_confirm_source_control
+	var had_pending: bool = _display_confirm_active or GameState.has_pending_display_preview()
+	_close_display_confirm_overlay(false)
+	if has_node("/root/GameState") and GameState.has_pending_display_preview():
+		GameState.revert_display_settings()
+	if had_pending and has_node("/root/AudioManager"):
+		AudioManager.play_sfx("ui_beep")
+	if refresh_tab and _active_modal_kind == "settings" and _active_settings_tab == "video":
+		_refresh_settings_tab("video", focus_target)
+
+
 func _build_loading_overlay() -> void:
 	_loading_layer = Control.new()
 	_loading_layer.name = "AsyncLoadingOverlay"
@@ -877,6 +1042,13 @@ func _input(event: InputEvent) -> void:
 	if _loading_layer != null and _loading_layer.visible:
 		if _loading_focus_scope.handle_input(event):
 			return
+	elif _display_confirm_layer != null and _display_confirm_layer.visible:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			_revert_display_confirm(true)
+			return
+		if _display_confirm_focus_scope.handle_input(event):
+			return
 	elif _modal_layer != null and _modal_layer.visible:
 		if _modal_focus_scope.handle_input(event, _modal_scroll):
 			return
@@ -905,6 +1077,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _loading_layer != null and _loading_layer.visible:
 			get_viewport().set_input_as_handled()
 			cancel_async_scene_load()
+		elif _display_confirm_active:
+			get_viewport().set_input_as_handled()
+			_revert_display_confirm(true)
 		elif _modal_layer != null and _modal_layer.visible:
 			get_viewport().set_input_as_handled()
 			_close_modal()
@@ -1076,6 +1251,8 @@ func _show_modal(title_text: String, show_roster_bg: bool = false, initial_focus
 
 
 func _close_modal() -> void:
+	if _display_confirm_active or (has_node("/root/GameState") and GameState.has_pending_display_preview()):
+		_revert_display_confirm(false)
 	AudioManager.play_sfx("ui_beep")
 	_clear_modal_body()
 	_active_modal_kind = ""
@@ -1270,6 +1447,11 @@ func _wire_modal_focus_neighbors(ordered_tab_ids: Array[String], grid_columns: i
 
 
 func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") -> void:
+	if (
+		active_tab != "video"
+		and (_display_confirm_active or (has_node("/root/GameState") and GameState.has_pending_display_preview()))
+	):
+		_revert_display_confirm(false)
 	if _active_modal_kind != "settings" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
 		_open_settings_modal(active_tab)
 		return
@@ -1390,8 +1572,7 @@ func _build_settings_video_tab() -> void:
 	res_opt.selected = clampi(GameState.resolution_index, 0, GameState.VIDEO_RESOLUTIONS.size() - 1)
 	res_opt.item_selected.connect(
 		func(idx: int):
-			GameState.set_setting("resolution_index", idx)
-			AudioManager.play_sfx("ui_beep")
+			_request_display_setting_preview({"resolution_index": idx}, "VideoResOption")
 	)
 	res_row.add_child(res_opt)
 
@@ -1407,10 +1588,31 @@ func _build_settings_video_tab() -> void:
 	wm_opt.selected = wm_sel
 	wm_opt.item_selected.connect(
 		func(idx: int):
-			GameState.set_setting("window_mode", str(WINDOW_MODE_OPTIONS[idx]["id"]))
-			AudioManager.play_sfx("ui_beep")
+			_request_display_setting_preview(
+				{"window_mode": str(WINDOW_MODE_OPTIONS[idx]["id"])}, "VideoWindowModeOption"
+			)
 	)
 	wm_row.add_child(wm_opt)
+
+	var mon_row := _add_settings_row(tr("SETTINGS_VIDEO_MONITOR"))
+	var mon_opt := OptionButton.new()
+	mon_opt.name = "VideoMonitorOption"
+	mon_opt.custom_minimum_size = Vector2(240, 32)
+	var screen_count: int = GameState.get_display_screen_count()
+	var is_headless: bool = DisplayServer.get_name() == "headless"
+	for i in range(screen_count):
+		var mon_label: String = tr("SETTINGS_VIDEO_MONITOR_SIMPLE_FMT") % (i + 1)
+		if not is_headless:
+			var sz: Vector2i = DisplayServer.screen_get_size(i)
+			if sz.x > 0 and sz.y > 0:
+				mon_label = tr("SETTINGS_VIDEO_MONITOR_FMT") % [i + 1, sz.x, sz.y]
+		mon_opt.add_item(mon_label, i)
+	mon_opt.selected = GameState.clamp_display_monitor_index(GameState.display_monitor_index, screen_count)
+	mon_opt.item_selected.connect(
+		func(idx: int):
+			_request_display_setting_preview({"display_monitor_index": idx}, "VideoMonitorOption")
+	)
+	mon_row.add_child(mon_opt)
 
 	var sc_row := _add_settings_row(tr("SETTINGS_VIDEO_UPSCALING"))
 	var sc_opt := OptionButton.new()
@@ -1491,6 +1693,34 @@ func _build_settings_video_tab() -> void:
 				AudioManager.play_sfx("ui_beep")
 		)
 		_tab_content_root().add_child(chk)
+
+	var video_footer := UiThemeFactory.make_hbox(10)
+	video_footer.name = "VideoFooterBar"
+	_tab_content_root().add_child(video_footer)
+
+	var video_footer_tag := UiThemeFactory.make_label(
+		"THE SLAUGHTER~OUT!? // SYSTEM CONFIG",
+		"caption",
+		UiThemeFactory.get_subtext_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
+	video_footer_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	video_footer.add_child(video_footer_tag)
+
+	var reset_video_btn := Button.new()
+	reset_video_btn.name = "ResetVideoDefaultsBtn"
+	reset_video_btn.text = tr("SETTINGS_VIDEO_RESET_DEFAULTS")
+	reset_video_btn.custom_minimum_size = Vector2(200, 36)
+	UiThemeFactory.style_remap_slot_button(reset_video_btn, "reset_all")
+	reset_video_btn.pressed.connect(
+		func():
+			_close_display_confirm_overlay(false)
+			GameState.reset_video_settings_to_default(true)
+			AudioManager.play_sfx("ui_select")
+			_refresh_settings_tab("video", "ResetVideoDefaultsBtn")
+	)
+	video_footer.add_child(reset_video_btn)
 
 
 func _build_settings_audio_tab() -> void:

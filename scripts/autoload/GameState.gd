@@ -33,6 +33,7 @@ const CAPTION_SCALE_STEP: float = 0.05
 const TOAST_MIN_DURATION: float = 3.5
 const BANNER_MIN_DURATION: float = 2.0
 const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
+const DISPLAY_CONFIRM_TIMEOUT_SEC: float = 15.0
 
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
@@ -148,6 +149,7 @@ var tournament_cam_mode: int = 0
 # Video (v1.4)
 var resolution_index: int = 0
 var window_mode: String = "windowed"  # windowed | borderless | fullscreen
+var display_monitor_index: int = 0
 var scaling_3d_mode: String = "fsr2"  # bilinear | fsr | fsr2
 var scaling_3d_scale: float = 1.0
 var graphics_preset: String = "medium"  # low | medium | high | ultra
@@ -199,6 +201,8 @@ var _progress_disk_writes: int = 0
 var _pending_recovery_uid: String = ""
 var _pending_recovery_is_legacy: bool = false
 var _pending_failed_profile_args: Dictionary = {}
+var _display_preview_active: bool = false
+var _display_preview_snapshot: Dictionary = {}
 
 
 func _p_settings() -> String:
@@ -929,9 +933,10 @@ func load_data() -> void:
 	last_recovery_context.clear()
 	_pending_recovery_uid = ""
 	_pending_recovery_is_legacy = false
-	if FileAccess.file_exists(_p_settings()):
-		_load_settings_cfg(_p_settings())
-	else:
+	var settings_loaded: bool = false
+	if FileAccess.file_exists(_p_settings()) or FileAccess.file_exists(_p_settings() + ".bak"):
+		settings_loaded = _load_settings_cfg(_p_settings())
+	if not settings_loaded:
 		locale_is_auto = true
 		_apply_locale_runtime(detect_initial_locale())
 
@@ -1037,14 +1042,21 @@ func load_data() -> void:
 	slug_uid = ""
 
 
-func _load_settings_cfg(path: String) -> void:
+func _load_settings_cfg(path: String) -> bool:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
-		return
+		var bak_path: String = path + ".bak"
+		if FileAccess.file_exists(bak_path) and cfg.load(bak_path) == OK:
+			push_warning("[GameState] Failed to load %s; recovered settings from %s" % [path, bak_path])
+		else:
+			return false
 	resolution_index = clampi(
 		int(cfg.get_value("video", "resolution_index", resolution_index)), 0, VIDEO_RESOLUTIONS.size() - 1
 	)
 	window_mode = str(cfg.get_value("video", "window_mode", window_mode)).to_lower()
+	display_monitor_index = clamp_display_monitor_index(
+		int(cfg.get_value("video", "display_monitor_index", display_monitor_index))
+	)
 	scaling_3d_mode = str(cfg.get_value("video", "scaling_3d_mode", scaling_3d_mode)).to_lower()
 	scaling_3d_scale = clampf(float(cfg.get_value("video", "scaling_3d_scale", scaling_3d_scale)), 0.5, 1.0)
 	graphics_preset = str(cfg.get_value("video", "graphics_preset", graphics_preset)).to_lower()
@@ -1117,6 +1129,7 @@ func _load_settings_cfg(path: String) -> void:
 		scaling_3d_mode = "fsr2"
 		scaling_3d_scale = 1.0
 		save_settings()
+	return true
 
 
 func _apply_progress_dict(d: Dictionary) -> void:
@@ -1209,6 +1222,7 @@ func save_settings(emit_failure: bool = true) -> Error:
 
 	cfg.set_value("video", "resolution_index", resolution_index)
 	cfg.set_value("video", "window_mode", window_mode)
+	cfg.set_value("video", "display_monitor_index", display_monitor_index)
 	cfg.set_value("video", "scaling_3d_mode", scaling_3d_mode)
 	cfg.set_value("video", "scaling_3d_scale", scaling_3d_scale)
 	cfg.set_value("video", "graphics_preset", graphics_preset)
@@ -1252,7 +1266,7 @@ func save_settings(emit_failure: bool = true) -> Error:
 	if not locale_is_auto:
 		cfg.set_value("general", "locale", locale)
 
-	var err: Error = _atomic_write_text(_p_settings(), cfg.encode_to_text())
+	var err: Error = _atomic_write_text_with_backup(_p_settings(), cfg.encode_to_text())
 	if err != OK and emit_failure:
 		_emit_save_write_failed("settings", err)
 	return err
@@ -2038,6 +2052,122 @@ func apply_graphics_preset(preset: String) -> void:
 		get_node("/root/EventBus").emit_settings_applied(graphics_preset)
 
 
+func get_display_screen_count() -> int:
+	if DisplayServer.get_name() == "headless":
+		return 1
+	return maxi(1, DisplayServer.get_screen_count())
+
+
+func clamp_display_monitor_index(index: int, screen_count: int = -1) -> int:
+	var count: int = screen_count if screen_count > 0 else get_display_screen_count()
+	return clampi(index, 0, maxi(0, count - 1))
+
+
+func has_pending_display_preview() -> bool:
+	return _display_preview_active
+
+
+func get_display_preview_snapshot() -> Dictionary:
+	return _display_preview_snapshot.duplicate(true)
+
+
+func _capture_display_snapshot() -> Dictionary:
+	return {
+		"resolution_index": resolution_index,
+		"window_mode": window_mode,
+		"display_monitor_index": display_monitor_index,
+	}
+
+
+func _sanitize_window_mode(value: Variant) -> String:
+	var wm: String = str(value).to_lower()
+	return wm if (wm == "windowed" or wm == "borderless" or wm == "fullscreen") else "windowed"
+
+
+func preview_display_settings(changes: Dictionary) -> bool:
+	if _display_preview_active:
+		revert_display_settings()
+	var next_res: int = (
+		clampi(int(changes["resolution_index"]), 0, VIDEO_RESOLUTIONS.size() - 1)
+		if changes.has("resolution_index")
+		else resolution_index
+	)
+	var next_wm: String = _sanitize_window_mode(changes["window_mode"]) if changes.has("window_mode") else window_mode
+	var next_mon: int = (
+		clamp_display_monitor_index(int(changes["display_monitor_index"]))
+		if changes.has("display_monitor_index")
+		else display_monitor_index
+	)
+	if next_res == resolution_index and next_wm == window_mode and next_mon == display_monitor_index:
+		return false
+	_display_preview_snapshot = _capture_display_snapshot()
+	_display_preview_active = true
+	resolution_index = next_res
+	window_mode = next_wm
+	display_monitor_index = next_mon
+	apply_video_settings()
+	settings_changed.emit()
+	return true
+
+
+func commit_display_settings() -> Error:
+	if not _display_preview_active:
+		return OK
+	_display_preview_active = false
+	_display_preview_snapshot.clear()
+	var save_err: Error = save_settings()
+	if save_err != OK:
+		printerr("[GameState] commit_display_settings: salvataggio impostazioni non riuscito")
+	settings_changed.emit()
+	return save_err
+
+
+func revert_display_settings() -> bool:
+	if not _display_preview_active:
+		return false
+	resolution_index = clampi(
+		int(_display_preview_snapshot.get("resolution_index", resolution_index)), 0, VIDEO_RESOLUTIONS.size() - 1
+	)
+	window_mode = _sanitize_window_mode(_display_preview_snapshot.get("window_mode", window_mode))
+	display_monitor_index = clamp_display_monitor_index(
+		int(_display_preview_snapshot.get("display_monitor_index", display_monitor_index))
+	)
+	_display_preview_active = false
+	_display_preview_snapshot.clear()
+	apply_video_settings()
+	settings_changed.emit()
+	return true
+
+
+func reset_video_settings_to_default(persist: bool = true) -> void:
+	_display_preview_active = false
+	_display_preview_snapshot.clear()
+	resolution_index = 0
+	window_mode = "windowed"
+	display_monitor_index = 0
+	graphics_preset = "medium"
+	scaling_3d_mode = "fsr2"
+	scaling_3d_scale = 1.0
+	vsync_enabled = true
+	fps_cap = 0
+	bloom_enabled = true
+	ssao_enabled = false
+	ssil_enabled = false
+	sdfgi_enabled = false
+	volumetric_fog_enabled = false
+	outline_enabled = true
+	gore_enabled = true
+	auto_camera = true
+	apply_video_settings()
+	if persist:
+		var save_err: Error = save_settings()
+		if save_err != OK:
+			printerr("[GameState] reset_video_settings_to_default: salvataggio impostazioni non riuscito")
+	settings_changed.emit()
+	if has_node("/root/EventBus"):
+		get_node("/root/EventBus").emit_settings_applied(graphics_preset)
+
+
 func apply_video_settings(vp: Viewport = null) -> void:
 	Engine.max_fps = maxi(0, fps_cap)
 	var target_vp: Viewport = vp
@@ -2047,6 +2177,10 @@ func apply_video_settings(vp: Viewport = null) -> void:
 		RenderPipeline2026.configure_viewport(target_vp)
 	if DisplayServer.get_name() == "headless":
 		return
+	var screen_count: int = DisplayServer.get_screen_count()
+	display_monitor_index = clamp_display_monitor_index(display_monitor_index, screen_count)
+	if screen_count > 1:
+		DisplayServer.window_set_current_screen(display_monitor_index)
 	var res: Vector2i = VIDEO_RESOLUTIONS[clampi(resolution_index, 0, VIDEO_RESOLUTIONS.size() - 1)]
 	match window_mode:
 		"fullscreen":
@@ -2207,8 +2341,10 @@ func set_setting(key: String, value: Variant) -> void:
 			resolution_index = clampi(int(value), 0, VIDEO_RESOLUTIONS.size() - 1)
 			need_video = true
 		"window_mode":
-			var wm: String = str(value).to_lower()
-			window_mode = wm if (wm == "windowed" or wm == "borderless" or wm == "fullscreen") else "windowed"
+			window_mode = _sanitize_window_mode(value)
+			need_video = true
+		"display_monitor_index":
+			display_monitor_index = clamp_display_monitor_index(int(value))
 			need_video = true
 		"scaling_3d_mode":
 			var sm: String = str(value).to_lower()
