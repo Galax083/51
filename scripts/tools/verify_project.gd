@@ -7632,6 +7632,7 @@ func _ready() -> void:
 
 	_verify_unified_orm_pbr_rigs()
 	_verify_focus_coordinator_and_joypad_remapping()
+	_verify_priority_focus_scope_stack()
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
 
@@ -7958,11 +7959,14 @@ func _verify_focus_coordinator_and_joypad_remapping() -> void:
 	cancel_ev.pressed = true
 	idme_f._input(cancel_ev)
 	var non_dismiss_ok: bool = idme_f.visible and idme_f.current_mode == IdMeTerminalOverlay.Mode.ONBOARDING
+	var idme_f_prev_reg: bool = GameState.profile_registered
+	GameState.profile_registered = true
 	idme_f.open_onboarding(true)
 	idme_f._input(cancel_ev)
 	var dismiss_onb_ok: bool = idme_f.visible and idme_f.current_mode == IdMeTerminalOverlay.Mode.DOSSIER
 	idme_f._input(cancel_ev)
 	var dismiss_dossier_ok: bool = not idme_f.visible
+	GameState.profile_registered = idme_f_prev_reg
 	remove_child(idme_f)
 	idme_f.free()
 	_check(
@@ -8040,6 +8044,206 @@ func _verify_focus_coordinator_and_joypad_remapping() -> void:
 		InputManager.apply_custom_bindings(prev_bindings)
 	InputManager.last_joy_id = prev_joy_id
 	InputManager.set_device(prev_dev)
+	UiFocusManager.clear_scope_stack()
+
+
+func _verify_priority_focus_scope_stack() -> void:
+	UiFocusManager.clear_scope_stack()
+	var cancel_ev := InputEventAction.new()
+	cancel_ev.action = "ui_cancel"
+	cancel_ev.pressed = true
+	var pause_ev := InputEventAction.new()
+	pause_ev.action = "pause"
+	pause_ev.pressed = true
+	var tab_ev := InputEventAction.new()
+	tab_ev.action = "ui_focus_next"
+	tab_ev.pressed = true
+	var qm_ev := InputEventAction.new()
+	qm_ev.action = "hub_quick_menu"
+	qm_ev.pressed = true
+
+	# 1. Priority-ordered UiFocusManager._scope_stack: higher priority stays on top even when lower re-opens
+	var low_root := Control.new()
+	low_root.name = "LowScopeRoot"
+	var low_btn := Button.new()
+	low_btn.name = "LowScopeBtn"
+	low_root.add_child(low_btn)
+	add_child(low_root)
+
+	var high_root := Control.new()
+	high_root.name = "HighScopeRoot"
+	var high_btn := Button.new()
+	high_btn.name = "HighScopeBtn"
+	high_root.add_child(high_btn)
+	add_child(high_root)
+
+	var low_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+	var high_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+	var low_canceled: Array[bool] = [false]
+	var high_canceled: Array[bool] = [false]
+	var low_cb: Callable = func() -> void: low_canceled[0] = true
+	var high_cb: Callable = func() -> void: high_canceled[0] = true
+
+	low_scope.open(low_root, low_btn, low_btn, [], null, 0, low_cb)
+	high_scope.open(high_root, high_btn, high_btn, [], null, 140, high_cb)
+	# Re-opening lower-priority scope must NOT push it above higher-priority scope or steal focus
+	low_scope.open(low_root, low_btn, low_btn, [], null, 0, low_cb)
+	var prio_top_ok: bool = (
+		UiFocusManager.get_active_scope() == high_scope
+		and UiFocusManager.is_scope_active(high_scope)
+		and not UiFocusManager.is_scope_active(low_scope)
+		and get_viewport().gui_get_focus_owner() == high_btn
+	)
+	var low_handled_while_under: bool = low_scope.handle_input(cancel_ev)
+	var high_handled_cancel: bool = high_scope.handle_input(cancel_ev)
+	high_scope.close(true)
+	var after_high_close_ok: bool = (
+		UiFocusManager.get_active_scope() == low_scope and get_viewport().gui_get_focus_owner() == low_btn
+	)
+	low_scope.close(false)
+	remove_child(high_root)
+	high_root.free()
+	remove_child(low_root)
+	low_root.free()
+	_check(
+		(
+			prio_top_ok
+			and not low_handled_while_under
+			and not low_canceled[0]
+			and high_handled_cancel
+			and high_canceled[0]
+			and after_high_close_ok
+		),
+		"FocusStack: priority-ordered UiFocusScope stack, active-only cancel routing & focus restore OK"
+	)
+
+	# 2. IdMeTerminalOverlay: guest onboarding cancel closes terminal; dossier confirmation & backup-picker cancel one step
+	var prev_registered: bool = GameState.profile_registered
+	var idme_s := IdMeTerminalOverlay.new()
+	add_child(idme_s)
+
+	GameState.profile_registered = false
+	idme_s.open_onboarding(true)
+	idme_s._input(cancel_ev)
+	var guest_cancel_closed: bool = not idme_s.visible
+
+	GameState.profile_registered = true
+	idme_s.open_dossier("account")
+	idme_s._pending_confirm_action = "delete_profile"
+	idme_s._input(cancel_ev)
+	var confirm_cleared_only: bool = idme_s.visible and idme_s._pending_confirm_action.is_empty()
+
+	idme_s._show_backup_picker = true
+	idme_s._input(pause_ev)
+	var picker_cleared_only: bool = idme_s.visible and not idme_s._show_backup_picker
+
+	idme_s._input(cancel_ev)
+	var dossier_closed_second: bool = not idme_s.visible
+
+	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay and restores focus
+	idme_s.open_dossier("identity")
+	var idme_owner_before: Control = get_viewport().gui_get_focus_owner()
+	var rro_s: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	add_child(rro_s)
+	rro_s.visible = true
+	rro_s.call("_open_recovery_focus_scope")
+	var rro_owner: Control = get_viewport().gui_get_focus_owner()
+	var rro_card: Control = rro_s.get("_card") as Control
+	var rro_trapped_start: bool = (
+		rro_owner != null
+		and rro_card != null
+		and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
+	)
+	# Lower IdMeTerminalOverlay must ignore cancel while RuntimeRecoveryOverlay (prio 140) is active
+	idme_s._input(cancel_ev)
+	rro_s._input(cancel_ev)
+	var rro_blocks_cancel: bool = rro_s.visible and idme_s.visible
+	# Tab stays trapped inside RecoveryCard
+	rro_s._input(tab_ev)
+	var rro_owner_after_tab: Control = get_viewport().gui_get_focus_owner()
+	var rro_tab_trapped: bool = (
+		rro_owner_after_tab != null
+		and rro_card != null
+		and (rro_owner_after_tab == rro_card or rro_card.is_ancestor_of(rro_owner_after_tab))
+	)
+	rro_s.call("dismiss", "close")
+	var idme_owner_restored: Control = get_viewport().gui_get_focus_owner()
+	var rro_restored_ok: bool = (
+		not rro_s.visible
+		and idme_owner_restored != null
+		and (idme_owner_restored == idme_owner_before or idme_s.is_ancestor_of(idme_owner_restored))
+	)
+	remove_child(rro_s)
+	rro_s.free()
+	idme_s.close_terminal()
+	remove_child(idme_s)
+	idme_s.free()
+	GameState.profile_registered = prev_registered
+	_check(
+		(
+			guest_cancel_closed
+			and confirm_cleared_only
+			and picker_cleared_only
+			and dossier_closed_second
+			and rro_trapped_start
+			and rro_blocks_cancel
+			and rro_tab_trapped
+			and rro_restored_ok
+		),
+		"FocusStack: IdMeTerminalOverlay layered cancel & RuntimeRecoveryOverlay prio-140 trapping/restore OK"
+	)
+
+	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu & keeps movement locked
+	var hub_ps: PackedScene = load(SCENE_HUB) as PackedScene
+	if hub_ps != null:
+		var hub_s: SlugBunkerHub = hub_ps.instantiate() as SlugBunkerHub
+		add_child(hub_s)
+		# Sealed popup: focus trapped & ui_cancel closes it
+		hub_s._open_sealed_popup("SETTORE X", "Bloccato")
+		var sealed_focus_ok: bool = (
+			hub_s._sealed_popup_open
+			and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
+		)
+		hub_s._input(cancel_ev)
+		var sealed_cancel_ok: bool = not hub_s._sealed_popup_open and not hub_s._sealed_popup.visible
+
+		# Exit modal: focus trapped & ui_cancel closes it
+		hub_s._open_exit_modal()
+		var exit_focus_ok: bool = (
+			hub_s._exit_modal_open
+			and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
+		)
+		hub_s._input(cancel_ev)
+		var exit_cancel_ok: bool = not hub_s._exit_modal_open and not hub_s._exit_modal.visible
+
+		# Save recovery modal: blocks Quick Menu on pause/hub_quick_menu and keeps movement locked until closed
+		hub_s._open_save_recovery_modal({"reason": "checksum_mismatch"})
+		hub_s._input(pause_ev)
+		hub_s._unhandled_input(pause_ev)
+		hub_s._unhandled_input(qm_ev)
+		var qm_blocked_ok: bool = hub_s._save_recovery_open and not hub_s._quick_menu_open
+		hub_s.toggle_quick_menu(false)
+		var lock_kept_after_qm: bool = hub_s._player != null and hub_s._player.movement_locked
+		hub_s._close_save_recovery_modal()
+		var lock_released_after_rec: bool = (
+			not hub_s._save_recovery_open and hub_s._player != null and not hub_s._player.movement_locked
+		)
+
+		remove_child(hub_s)
+		hub_s.free()
+		_check(
+			(
+				sealed_focus_ok
+				and sealed_cancel_ok
+				and exit_focus_ok
+				and exit_cancel_ok
+				and qm_blocked_ok
+				and lock_kept_after_qm
+				and lock_released_after_rec
+			),
+			"FocusStack: SlugBunkerHub modal scopes, ui_cancel dismiss, save-recovery guard & movement lock sync OK"
+		)
+
 	UiFocusManager.clear_scope_stack()
 
 
