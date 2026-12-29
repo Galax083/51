@@ -52,16 +52,14 @@ func _build_ui() -> void:
 	_panel.offset_right = 470
 	_panel.offset_top = -275
 	_panel.offset_bottom = 275
-	_panel.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_BG_SOLID, 2))
+	UiThemeFactory.apply_panel_style(_panel, UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_BG_SOLID, 2))
 	add_child(_panel)
 	UiThemeFactory.add_corner_brackets(_panel, UiThemeFactory.COL_CYAN, 22.0, 1.4)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	var vb := UiThemeFactory.make_vbox(10)
 	_panel.add_child(vb)
 
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 10)
+	var hdr := UiThemeFactory.make_hbox(10)
 	vb.add_child(hdr)
 
 	hdr.add_child(UiThemeFactory.make_dossier_tag("LOG NOTIFICHE"))
@@ -71,13 +69,13 @@ func _build_ui() -> void:
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.text = "REGISTRO NOTIFICHE E COMBATTIMENTO"
 	UiThemeFactory.apply_heading(title)
-	title.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	UiThemeFactory.set_text_color(title, UiThemeFactory.COL_TEXT)
 	hdr.add_child(title)
 
 	_count_lbl = Label.new()
 	_count_lbl.text = "0 / 100"
 	UiThemeFactory.apply_caption(_count_lbl)
-	_count_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+	UiThemeFactory.set_text_color(_count_lbl, UiThemeFactory.COL_MUTED)
 	hdr.add_child(_count_lbl)
 
 	_clear_btn = Button.new()
@@ -99,7 +97,7 @@ func _build_ui() -> void:
 	_subtitle_lbl = Label.new()
 	_subtitle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_subtitle_lbl)
-	_subtitle_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+	UiThemeFactory.set_text_color(_subtitle_lbl, UiThemeFactory.COL_DOSSIER)
 	vb.add_child(_subtitle_lbl)
 
 	_scroll = ScrollContainer.new()
@@ -107,9 +105,8 @@ func _build_ui() -> void:
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_child(_scroll)
 
-	_entries_box = VBoxContainer.new()
+	_entries_box = UiThemeFactory.make_vbox(6)
 	_entries_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_entries_box.add_theme_constant_override("separation", 6)
 	_scroll.add_child(_entries_box)
 
 func open_log() -> void:
@@ -182,7 +179,7 @@ func refresh_entries() -> void:
 		empty_lbl.text = "Nessuna notifica registrata in questa sessione."
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UiThemeFactory.apply_body(empty_lbl)
-		empty_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		UiThemeFactory.set_text_color(empty_lbl, UiThemeFactory.COL_MUTED)
 		_entries_box.add_child(empty_lbl)
 		return
 
@@ -195,22 +192,20 @@ func refresh_entries() -> void:
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", UiThemeFactory.make_panel_style(Color(cat_col.r, cat_col.g, cat_col.b, 0.45), Color(0.06, 0.08, 0.12, 0.84), 1))
+		UiThemeFactory.apply_panel_style(card, UiThemeFactory.make_panel_style(Color(cat_col.r, cat_col.g, cat_col.b, 0.45), Color(0.06, 0.08, 0.12, 0.84), 1))
 		_entries_box.add_child(card)
 
-		var row_vb := VBoxContainer.new()
+		var row_vb := UiThemeFactory.make_vbox(4)
 		row_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row_vb.add_theme_constant_override("separation", 4)
 		card.add_child(row_vb)
 
-		var meta_row := HBoxContainer.new()
-		meta_row.add_theme_constant_override("separation", 8)
+		var meta_row := UiThemeFactory.make_hbox(8)
 		row_vb.add_child(meta_row)
 
 		var ts_lbl := Label.new()
 		ts_lbl.text = "[%s]" % ts
 		UiThemeFactory.apply_caption(ts_lbl)
-		ts_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+		UiThemeFactory.set_text_color(ts_lbl, UiThemeFactory.COL_MUTED)
 		meta_row.add_child(ts_lbl)
 
 		meta_row.add_child(UiThemeFactory.make_status_pill(cat.to_upper(), cat_col))
@@ -218,7 +213,7 @@ func refresh_entries() -> void:
 		var src_lbl := Label.new()
 		src_lbl.text = src
 		UiThemeFactory.apply_caption(src_lbl)
-		src_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
+		UiThemeFactory.set_text_color(src_lbl, UiThemeFactory.COL_DOSSIER)
 		meta_row.add_child(src_lbl)
 
 		var msg_lbl := Label.new()
@@ -226,5 +221,5 @@ func refresh_entries() -> void:
 		msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		msg_lbl.text = msg
 		UiThemeFactory.apply_body(msg_lbl)
-		msg_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+		UiThemeFactory.set_text_color(msg_lbl, UiThemeFactory.COL_TEXT)
 		row_vb.add_child(msg_lbl)

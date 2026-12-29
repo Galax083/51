@@ -10,7 +10,6 @@ extends Node3D
 ##    toggle Hitbox/Hurtbox 3D, swap fighter/dummy e checklist live delle 15 mosse.
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
-const DIEGETIC_MONITOR_SCENE_PATH := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const PAUSE_HOLD_DURATION: float = 0.6
 const DRILL_TAPE_SLOTS: int = 12
 const CAM_MODE_NAMES := ["STORM AUTO-CAM", "CLASSICA 2.5D", "SPALLA P1"]
@@ -133,7 +132,6 @@ var _e_chain_lbl: Label
 var _round_pill_lbl: Label
 var _device_pill_lbl: Label
 var _cam_mode_lbl: Label
-var _controls_bar: Label
 var _controls_flow: HFlowContainer
 var _movelist_hint_chip: PanelContainer
 var _movelist_hint_lbl: Label
@@ -151,12 +149,8 @@ var _movelist_layer: CanvasLayer = null
 var _movelist_overlay: TournamentMovelistOverlay = null
 var _movelist_paused: bool = false
 var _movelist_panel: PanelContainer
-var _movelist_scroll: ScrollContainer
 var _movelist_body: Label
 var _movelist_slot: int = 1
-var _movelist_tab_row: HBoxContainer
-var _movelist_p1_btn: Button
-var _movelist_p2_btn: Button
 var _pause_overlay: MatchPauseOverlay = null
 var _pause_hold_panel: PanelContainer = null
 var _pause_hold_bar: UiThemeFactory.SegmentedBar = null
@@ -196,7 +190,6 @@ var _training_checklist_box: VBoxContainer
 var _training_move_labels: Dictionary = {}
 var _completed_moves: Dictionary = {}
 var _debug_boxes_enabled: bool = false
-var _training_auto_regen: bool = true
 var _training_regen_hp: bool = true
 var _training_regen_sp: bool = true
 var _training_regen_jp: bool = true
@@ -512,29 +505,21 @@ func _ready() -> void:
 
 
 func _build_arena_diegetic_monitor(bounds_rect: Vector2) -> void:
-	if not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
-		return
-	var packed: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
-	if packed == null:
-		return
-	var monitor_node: Node = packed.instantiate()
-	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
-	if monitor == null:
-		monitor_node.queue_free()
-		return
 	var half_z: float = bounds_rect.y if bounds_rect != Vector2.ZERO else _bounds_radius
 	var outer_z: float = half_z + 1.85
-	monitor.name = "ShadowSlugArenaMonitor"
-	monitor.video_path = "res://assets/video/monitors/shadow_slug_arena_loop.ogv"
-	monitor.monitor_title = "SHADOW SLUG // ARENA FEED"
-	monitor.caption_text = "Feed Arena Shadow Slug: trasmissione video ciclica dello scontro nel torneo."
-	monitor.caption_enabled = true
-	monitor.screen_size = Vector2(3.84, 2.16)
-	monitor.accent_color = Color("#ff3b5c")
 	# Montato in alto sul fondo esterno dell'arena, fuori da bounds_rect e sopra y = 3.6.
-	monitor.position = Vector3(0.0, 4.85, -outer_z)
-	monitor.rotation = Vector3(deg_to_rad(8.0), 0.0, 0.0)
-	add_child(monitor)
+	DiegeticVideoMonitor.mount(
+		self,
+		"ShadowSlugArenaMonitor",
+		"res://assets/video/monitors/shadow_slug_arena_loop.ogv",
+		"SHADOW SLUG // ARENA FEED",
+		Vector2(3.84, 2.16),
+		Color("#ff3b5c"),
+		Vector3(0.0, 4.85, -outer_z),
+		Vector3(deg_to_rad(8.0), 0.0, 0.0),
+		"Feed Arena Shadow Slug: trasmissione video ciclica dello scontro nel torneo.",
+		true
+	)
 
 
 func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
@@ -665,9 +650,30 @@ func _on_settings_changed() -> void:
 		UiThemeFactory.apply_panel_style(_p_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	if _e_card and is_instance_valid(_e_card):
 		UiThemeFactory.apply_panel_style(_e_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	if _pause_hold_panel and is_instance_valid(_pause_hold_panel):
+		UiThemeFactory.apply_panel_style(
+			_pause_hold_panel,
+			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.055, 0.082, 0.072, 0.92), 1)
+		)
+	if _pause_hold_lbl and is_instance_valid(_pause_hold_lbl):
+		UiThemeFactory.set_text_color(
+			_pause_hold_lbl,
+			UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT
+		)
+	if _patto_safe_banner and is_instance_valid(_patto_safe_banner):
+		UiThemeFactory.apply_panel_style(
+			_patto_safe_banner,
+			UiThemeFactory.make_accent_border_box_style(
+				Color(0.05, 0.06, 0.08, 0.92), Color(0.68, 0.24, 0.30, 0.90), 6, 2, 6, 16, 8
+			)
+		)
 	UiThemeFactory.refresh_node_typography(self)
 	if _pause_modal != null and is_instance_valid(_pause_modal):
 		_pause_modal.refresh_theme_and_settings()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay):
+		_pause_overlay.refresh_high_contrast()
+	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
+		_reconnect_modal.refresh_high_contrast()
 	UiThemeFactory.refresh_node_high_contrast(self)
 	if not GameState.is_notification_sticky():
 		if _flash_sticky:
@@ -1112,7 +1118,6 @@ func _build_hud(arena_id: String) -> void:
 		_movelist_hint_lbl = _movelist_hint_chip.get_child(0) as Label
 		_movelist_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	dock_row.add_child(_movelist_hint_chip)
-	_controls_bar = _movelist_hint_lbl
 
 	# --- CENTER BANNER (VS / ROUND / FIGHT / KO / DOUBLE KO / TIME OVER) ---
 	_banner_lbl = Label.new()
@@ -1165,11 +1170,7 @@ func _build_hud(arena_id: String) -> void:
 	_movelist_layer.add_child(_movelist_overlay)
 
 	_movelist_panel = _movelist_overlay.panel
-	_movelist_scroll = _movelist_overlay.scroll_container
 	_movelist_body = _movelist_overlay.summary_label
-	_movelist_tab_row = _movelist_overlay.tab_row
-	_movelist_p1_btn = _movelist_overlay.tab_p1_btn
-	_movelist_p2_btn = _movelist_overlay.tab_p2_btn
 
 	# --- END MATCH SUMMARY & INSTANT REMATCH ---
 	_end_panel = UiThemeFactory.make_styled_panel(
@@ -1240,22 +1241,24 @@ func _build_hud(arena_id: String) -> void:
 	_pause_hold_panel.offset_top = -84
 	_pause_hold_panel.offset_bottom = -20
 	_pause_hold_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pause_hold_panel.add_theme_stylebox_override(
-		"panel",
+	UiThemeFactory.apply_panel_style(
+		_pause_hold_panel,
 		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.055, 0.082, 0.072, 0.92), 1)
 	)
 	_pause_hold_panel.visible = false
 	root.add_child(_pause_hold_panel)
 
-	var hold_vb := VBoxContainer.new()
+	var hold_vb := UiThemeFactory.make_vbox(5)
 	hold_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hold_vb.add_theme_constant_override("separation", 5)
 	_pause_hold_panel.add_child(hold_vb)
 
-	_pause_hold_lbl = Label.new()
-	_pause_hold_lbl.text = "2P LOCALE · TIENI PREMUTO PAUSA (0.6s)"
-	_pause_hold_lbl.add_theme_font_size_override("font_size", 11)
-	_pause_hold_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_pause_hold_lbl = UiThemeFactory.make_label(
+		"2P LOCALE · TIENI PREMUTO PAUSA (0.6s)",
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	hold_vb.add_child(_pause_hold_lbl)
 
 	_pause_hold_bar = UiThemeFactory.SegmentedBar.new(12, Color("#39ff14"), Vector2(250, 10))
@@ -1465,9 +1468,8 @@ func _build_training_controls(parent: Control) -> void:
 	vb.add_child(m_opt)
 
 	# Record / Playback controls
-	var rec_row := HBoxContainer.new()
+	var rec_row := UiThemeFactory.make_hbox(4)
 	rec_row.name = "TrainingRecordPlaybackRow"
-	rec_row.add_theme_constant_override("separation", 4)
 	vb.add_child(rec_row)
 
 	_training_rec_btn = Button.new()
@@ -1485,9 +1487,8 @@ func _build_training_controls(parent: Control) -> void:
 	rec_row.add_child(_training_play_btn)
 
 	# Positional Corner Reset Row
-	var pos_row := HBoxContainer.new()
+	var pos_row := UiThemeFactory.make_hbox(3)
 	pos_row.name = "TrainingSpawnPresetRow"
-	pos_row.add_theme_constant_override("separation", 3)
 	vb.add_child(pos_row)
 
 	_training_pos_left_btn = Button.new()
@@ -1522,9 +1523,8 @@ func _build_training_controls(parent: Control) -> void:
 	vb.add_child(_training_reset_btn)
 
 	# 4 Independent Resource Refill Pills (HP / SP / JP / SUB)
-	var refill_row := HBoxContainer.new()
+	var refill_row := UiThemeFactory.make_hbox(3)
 	refill_row.name = "TrainingResourceRefillRow"
-	refill_row.add_theme_constant_override("separation", 3)
 	vb.add_child(refill_row)
 
 	_training_regen_hp_btn = Button.new()
@@ -1735,7 +1735,6 @@ func set_training_resource_regen(resource_id: String, enabled: bool) -> void:
 			_training_regen_jp = enabled
 		"sub", "l1":
 			_training_regen_sub = enabled
-	_training_auto_regen = _training_regen_hp or _training_regen_sp or _training_regen_jp or _training_regen_sub
 	if _player_fighter != null and is_instance_valid(_player_fighter):
 		_player_fighter.set_training_resource_refills(
 			_training_regen_hp, _training_regen_sp, _training_regen_jp, _training_regen_sub
@@ -1830,8 +1829,8 @@ func _refresh_training_panel_buttons() -> void:
 		_training_rec_btn.text = (
 			"■ STOP REC" if is_rec else ("● REC %s" % InputPromptManager.format_tokens("{TRAINING_REC}"))
 		)
-		_training_rec_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_DANGER if is_rec else UiThemeFactory.COL_TEXT
+		UiThemeFactory.set_text_color(
+			_training_rec_btn, UiThemeFactory.COL_DANGER if is_rec else UiThemeFactory.COL_TEXT
 		)
 	if _training_play_btn != null and is_instance_valid(_training_play_btn):
 		var is_play: bool = _dummy_recorder != null and _dummy_recorder.is_playing()
@@ -1840,45 +1839,45 @@ func _refresh_training_panel_buttons() -> void:
 			"■ STOP" if is_play else ("▶ PLAY %s" % InputPromptManager.format_tokens("{TRAINING_PLAY}"))
 		)
 		_training_play_btn.disabled = not has_rec and not is_play
-		_training_play_btn.add_theme_color_override(
-			"font_color",
+		UiThemeFactory.set_text_color(
+			_training_play_btn,
 			UiThemeFactory.COL_ACCENT if is_play else (UiThemeFactory.COL_CYAN if has_rec else UiThemeFactory.COL_MUTED)
 		)
 	if _training_pos_left_btn != null and is_instance_valid(_training_pos_left_btn):
-		_training_pos_left_btn.add_theme_color_override(
-			"font_color",
+		UiThemeFactory.set_text_color(
+			_training_pos_left_btn,
 			UiThemeFactory.COL_ACCENT if _training_spawn_preset == "left_corner" else UiThemeFactory.COL_DOSSIER
 		)
 	if _training_pos_center_btn != null and is_instance_valid(_training_pos_center_btn):
-		_training_pos_center_btn.add_theme_color_override(
-			"font_color",
+		UiThemeFactory.set_text_color(
+			_training_pos_center_btn,
 			UiThemeFactory.COL_ACCENT if _training_spawn_preset == "center" else UiThemeFactory.COL_DOSSIER
 		)
 	if _training_pos_right_btn != null and is_instance_valid(_training_pos_right_btn):
-		_training_pos_right_btn.add_theme_color_override(
-			"font_color",
+		UiThemeFactory.set_text_color(
+			_training_pos_right_btn,
 			UiThemeFactory.COL_ACCENT if _training_spawn_preset == "right_corner" else UiThemeFactory.COL_DOSSIER
 		)
 	if _training_regen_hp_btn != null and is_instance_valid(_training_regen_hp_btn):
 		_training_regen_hp_btn.text = "HP ON" if _training_regen_hp else "HP OFF"
-		_training_regen_hp_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_ACCENT if _training_regen_hp else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(
+			_training_regen_hp_btn, UiThemeFactory.COL_ACCENT if _training_regen_hp else UiThemeFactory.COL_MUTED
 		)
 	if _training_regen_sp_btn != null and is_instance_valid(_training_regen_sp_btn):
 		_training_regen_sp_btn.text = "SP ON" if _training_regen_sp else "SP OFF"
-		_training_regen_sp_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_CYAN if _training_regen_sp else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(
+			_training_regen_sp_btn, UiThemeFactory.COL_CYAN if _training_regen_sp else UiThemeFactory.COL_MUTED
 		)
 	if _training_regen_jp_btn != null and is_instance_valid(_training_regen_jp_btn):
 		_training_regen_jp_btn.text = "JP ON" if _training_regen_jp else "JP OFF"
-		_training_regen_jp_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_WARN if _training_regen_jp else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(
+			_training_regen_jp_btn, UiThemeFactory.COL_WARN if _training_regen_jp else UiThemeFactory.COL_MUTED
 		)
 	if _training_regen_sub_btn != null and is_instance_valid(_training_regen_sub_btn):
 		var sub_tok: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
 		_training_regen_sub_btn.text = "%s ON" % sub_tok if _training_regen_sub else "%s OFF" % sub_tok
-		_training_regen_sub_btn.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_ACCENT if _training_regen_sub else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(
+			_training_regen_sub_btn, UiThemeFactory.COL_ACCENT if _training_regen_sub else UiThemeFactory.COL_MUTED
 		)
 
 
@@ -2091,7 +2090,7 @@ func _build_training_drill_hud(parent: Control) -> void:
 		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		chip.autowrap_mode = TextServer.AUTOWRAP_OFF
-		chip.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
+		UiThemeFactory.apply_label_stylebox(chip, _tape_chip_normal_sb)
 		tape_row.add_child(chip)
 		_drill_tape_labels.append(chip)
 
@@ -2217,16 +2216,16 @@ func _refresh_drill_tape_ui() -> void:
 			lbl.text = "·"
 			UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_MUTED)
 			if _tape_chip_normal_sb != null:
-				lbl.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
+				UiThemeFactory.apply_label_stylebox(lbl, _tape_chip_normal_sb)
 		else:
 			var entry: Dictionary = hist[start_idx + (i - offset)]
 			lbl.text = str(entry.get("label", entry.get("token", "")))
 			if is_latest and _tape_chip_latest_sb != null:
-				lbl.add_theme_stylebox_override("normal", _tape_chip_latest_sb)
+				UiThemeFactory.apply_label_stylebox(lbl, _tape_chip_latest_sb)
 				UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_TEXT_DARK)
 			else:
 				if _tape_chip_normal_sb != null:
-					lbl.add_theme_stylebox_override("normal", _tape_chip_normal_sb)
+					UiThemeFactory.apply_label_stylebox(lbl, _tape_chip_normal_sb)
 				UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_DOSSIER)
 
 
@@ -2324,16 +2323,12 @@ func _refresh_substitution_labels() -> void:
 		var p_glyph := _get_substitution_glyph(_player_fighter)
 		var p_ready := _p_sub_ratio >= 0.99
 		_p_sub_lbl.text = "%s PRONTA" % p_glyph if p_ready else "%s %d%%" % [p_glyph, int(roundf(_p_sub_ratio * 100.0))]
-		_p_sub_lbl.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED
-		)
+		UiThemeFactory.set_text_color(_p_sub_lbl, UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED)
 	if _e_sub_lbl:
 		var e_glyph := _get_substitution_glyph(_enemy_fighter)
 		var e_ready := _e_sub_ratio >= 0.99
 		_e_sub_lbl.text = "%s PRONTA" % e_glyph if e_ready else "%s %d%%" % [e_glyph, int(roundf(_e_sub_ratio * 100.0))]
-		_e_sub_lbl.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED
-		)
+		UiThemeFactory.set_text_color(_e_sub_lbl, UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED)
 
 
 func _update_guard_bar(bar: UiThemeFactory.SegmentedBar, ratio: float, is_guard_broken: bool) -> void:
@@ -2886,24 +2881,19 @@ func _build_patto_overlay() -> void:
 	_patto_safe_banner.offset_right = 280.0
 	_patto_safe_banner.offset_top = 86.0
 	_patto_safe_banner.offset_bottom = 136.0
-	var safe_sb := StyleBoxFlat.new()
-	safe_sb.bg_color = Color(0.05, 0.06, 0.08, 0.92)
-	safe_sb.border_color = Color(0.68, 0.24, 0.30, 0.90)
-	safe_sb.set_border_width_all(2)
-	safe_sb.border_width_left = 6
-	safe_sb.set_corner_radius_all(6)
-	safe_sb.content_margin_left = 16.0
-	safe_sb.content_margin_right = 16.0
-	safe_sb.content_margin_top = 8.0
-	safe_sb.content_margin_bottom = 8.0
-	_patto_safe_banner.add_theme_stylebox_override("panel", safe_sb)
+	var safe_sb := UiThemeFactory.make_accent_border_box_style(
+		Color(0.05, 0.06, 0.08, 0.92), Color(0.68, 0.24, 0.30, 0.90), 6, 2, 6, 16, 8
+	)
+	UiThemeFactory.apply_panel_style(_patto_safe_banner, safe_sb)
 	var safe_lbl := Label.new()
 	safe_lbl.name = "PattoSafeBannerLabel"
 	safe_lbl.text = "PATTO // JANKIE LINK — MANUELITO"
 	safe_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	safe_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	safe_lbl.add_theme_font_size_override("font_size", 20)
-	safe_lbl.add_theme_color_override("font_color", Color(0.95, 0.86, 0.88, 1.0))
+	UiThemeFactory.apply_font_size(safe_lbl, 20, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	UiThemeFactory.set_text_color(
+		safe_lbl, UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else Color(0.95, 0.86, 0.88, 1.0)
+	)
 	_patto_safe_banner.add_child(safe_lbl)
 	_patto_safe_banner.visible = false
 	layer.add_child(_patto_safe_banner)
@@ -2933,14 +2923,6 @@ func _on_substitution_triggered(actor: FighterActor) -> void:
 		trigger_camera_cut(actor, sub_victim, "substitution", 0.28)
 	if _is_training and actor == _player_fighter:
 		_mark_training_move_done("m15_substitution")
-
-
-func _request_hitstop(duration: float) -> void:
-	if duration <= 0.0:
-		return
-	_hitstop_timer = maxf(_hitstop_timer, duration)
-	if has_node("/root/TimeScaleManager"):
-		get_node("/root/TimeScaleManager").request_scale("hitstop", 0.05, TimeScaleManager.PRIORITY_HITSTOP, duration)
 
 
 func _trigger_combat_hitstop(
@@ -3977,7 +3959,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_movelist(req_slot, false)
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_auto_cam"):
-		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
+		var next_mode: int = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
+		GameState.set_setting("tournament_cam_mode", next_mode)
 		_cam_mode_lbl.text = InputPromptManager.format_tokens(
 			"{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode]
 		)
@@ -4000,29 +3983,6 @@ func _wire_vertical_focus_chain(controls: Array[Control]) -> void:
 		curr.focus_neighbor_bottom = curr.get_path_to(next_ctrl)
 		curr.focus_previous = curr.get_path_to(prev_ctrl)
 		curr.focus_next = curr.get_path_to(next_ctrl)
-
-
-func _is_active_tournament_bracket_match() -> bool:
-	return _match_mode == "tournament_bracket" and _phase != "match_end"
-
-
-func _focus_first_training_control() -> void:
-	if _training_panel == null or not is_instance_valid(_training_panel) or not _training_panel.visible:
-		return
-	var first_ctrl: Control = UiFocusManager.find_first_focusable(_training_panel)
-	if first_ctrl == null and _training_first_focus != null and is_instance_valid(_training_first_focus):
-		first_ctrl = _training_first_focus
-	if first_ctrl != null:
-		first_ctrl.grab_focus()
-		UiFocusManager.grab_focus_deferred(first_ctrl)
-
-
-func _on_pause_toggle_training_panel_pressed() -> void:
-	_close_pause_modal(true)
-	if _training_panel != null and is_instance_valid(_training_panel):
-		_training_panel.visible = not _training_panel.visible
-		if _training_panel.visible:
-			_focus_first_training_control()
 
 
 func _build_pause_context() -> Dictionary:
@@ -4136,42 +4096,6 @@ func _return_to_hub_or_title() -> void:
 		get_node("/root/HubSceneRouter").call("return_to_hub")
 	else:
 		get_tree().change_scene_to_file(TITLE_SCENE_PATH)
-
-
-func debug_refill_resources() -> void:
-	for f: FighterActor in [_player_fighter, _enemy_fighter]:
-		if f == null or not is_instance_valid(f):
-			continue
-		f.sim.hp = f.sim.max_hp
-		f.hp = f.sim.hp
-		f.hp_changed.emit(f.sim.hp, f.sim.max_hp)
-		f.add_sp(f.sim.max_sp)
-		f.add_jp(f.sim.max_jp)
-		f.sim.sub_cd = 0.0
-		f.sub_cd_changed.emit(1.0)
-
-
-func debug_force_guard_break(target_p2: bool = true) -> void:
-	var tgt: FighterActor = _enemy_fighter if target_p2 else _player_fighter
-	if tgt != null and is_instance_valid(tgt):
-		tgt.force_guard_break()
-
-
-func debug_toggle_ai() -> void:
-	if _enemy_fighter == null or not is_instance_valid(_enemy_fighter):
-		return
-	_enemy_fighter.is_ai = not _enemy_fighter.is_ai
-	if _enemy_fighter.training_mode and _enemy_fighter.is_ai:
-		var next_mode: String = "stand" if _enemy_fighter.training_dummy_mode == "cpu" else "cpu"
-		_enemy_fighter.set_training_dummy_mode(next_mode)
-	_flash_banner("CPU: %s" % ("ON" if _enemy_fighter.is_ai else "OFF"), 0.7)
-
-
-func debug_reset_round() -> void:
-	if _is_training:
-		reset_training_state()
-	else:
-		_start_round()
 
 
 func debug_get_fighters() -> Dictionary:

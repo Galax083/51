@@ -967,8 +967,7 @@ func show_pause() -> void:
 		_overlay_tag.text = tr("HUD_PAUSE_TAG")
 	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else tr("HUD_PAUSE_TITLE")
 
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 12)
+	var lang_row := UiThemeFactory.make_hbox(12)
 	_overlay_body.add_child(lang_row)
 
 	var lang_lbl := Label.new()
@@ -1033,8 +1032,7 @@ func show_pause() -> void:
 	notif_dur_chk.toggled.connect(func(v: bool): GameState.set_setting("extended_notification_duration_enabled", v))
 	_overlay_body.add_child(notif_dur_chk)
 
-	var dur_row := HBoxContainer.new()
-	dur_row.add_theme_constant_override("separation", 10)
+	var dur_row := UiThemeFactory.make_hbox(10)
 	_overlay_body.add_child(dur_row)
 	var dur_lbl := Label.new()
 	dur_lbl.text = "Durata Notifiche / Banner:"
