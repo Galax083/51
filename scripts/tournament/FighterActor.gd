@@ -40,11 +40,7 @@ signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
 signal action_denied(action_id: String, reason: String, detail: Dictionary)
 signal hit_telemetry_recorded(
-	attacker: FighterActor,
-	victim: FighterActor,
-	combo_scaling: float,
-	hit_classification: String,
-	is_blocked: bool
+	attacker: FighterActor, victim: FighterActor, combo_scaling: float, hit_classification: String, is_blocked: bool
 )
 
 const GRAVITY := 25.0
@@ -1229,13 +1225,26 @@ func _reset_hitstop_vibration() -> void:
 		_rig.position.x = 0.0
 
 
+func _get_active_cancel_window() -> float:
+	if sim.active_move != null and sim.active_move.cancel_window_sec > 0.0:
+		return sim.active_move.cancel_window_sec
+	return 0.10
+
+
+func _get_base_sub_cooldown() -> float:
+	var sub_md := _resolve_move_by_id("m15_substitution")
+	if sub_md != null and sub_md.cooldown > 0.0:
+		return sub_md.cooldown
+	return base_sub_cooldown
+
+
 func _can_accept_attack() -> bool:
 	if _hitstop_timer > 0.0:
 		return false
 	return (
 		sim.state == FighterSimulation.State.IDLE_MOVE
 		or sim.state == FighterSimulation.State.DASH
-		or (sim.state == FighterSimulation.State.ATTACKING and sim.state_timer <= 0.10)
+		or (sim.state == FighterSimulation.State.ATTACKING and sim.state_timer <= _get_active_cancel_window())
 	)
 
 
@@ -1326,7 +1335,7 @@ func _physics_process(delta: float) -> void:
 
 	if sim.sub_cd > 0.0:
 		sim.sub_cd = maxf(0.0, sim.sub_cd - delta)
-		var eff_sub := sim.get_sub_cooldown(base_sub_cooldown)
+		var eff_sub := sim.get_sub_cooldown(_get_base_sub_cooldown())
 		sub_cd_changed.emit(1.0 - (sim.sub_cd / maxf(0.01, eff_sub)))
 
 	if sim.dash_cd > 0.0:
@@ -1346,6 +1355,8 @@ func _physics_process(delta: float) -> void:
 		sim.combo_window_timer -= delta
 		if sim.combo_window_timer <= 0.0:
 			sim.combo_seq.clear()
+			sim.active_combo_route_id = ""
+			sim.active_combo_step = 0
 			combo_sequence_changed.emit("")
 
 	if not is_ai and match_active:
@@ -1492,7 +1503,7 @@ func _physics_process(delta: float) -> void:
 				_resolve_active_move(sim.hit_ticks_done, sim.hit_ticks_total)
 
 		# Input buffer cancel nella coda della recovery
-		if sim.state_timer <= 0.10:
+		if sim.state_timer <= _get_active_cancel_window():
 			var buf := sim.consume_buffered_input()
 			if not buf.is_empty():
 				_execute_buffered(buf)
@@ -1506,6 +1517,23 @@ func _physics_process(delta: float) -> void:
 			var next_buf := sim.consume_buffered_input()
 			if not next_buf.is_empty():
 				_execute_buffered(next_buf)
+	elif sim.state == FighterSimulation.State.COUNTER_STANCE and sim.active_move != null:
+		var cmv := sim.active_move
+		sim.move_elapsed += delta
+		sim.state_timer = maxf(0.0, sim.move_duration - sim.move_elapsed)
+		sim.move_frame = int(floor(sim.move_elapsed * FighterSimulation.FRAME_RATE))
+		var c_start_f := cmv.startup_frames
+		var c_end_f := cmv.startup_frames + cmv.active_frames
+		sim.in_active_window = (sim.move_frame >= c_start_f and sim.move_frame < c_end_f)
+		if sim.state_timer <= 0.0:
+			sim.state = FighterSimulation.State.IDLE_MOVE
+			sim.active_move = null
+			sim.in_active_window = false
+			_anim_override = ""
+			_sync_mirrors()
+			var next_cbuf := sim.consume_buffered_input()
+			if not next_cbuf.is_empty():
+				_execute_buffered(next_cbuf)
 	elif sim.state_timer > 0.0:
 		sim.state_timer -= delta
 		if sim.state == FighterSimulation.State.AIRBORNE_JUGGLED and is_on_floor() and velocity.y <= 0.0:
@@ -1635,7 +1663,7 @@ func _physics_process(delta: float) -> void:
 	var anim_meta: Dictionary = {}
 	var startup_ratio := 0.28
 	var active_end_ratio := 0.62
-	if sim.state == FighterSimulation.State.ATTACKING:
+	if sim.state == FighterSimulation.State.ATTACKING or sim.state == FighterSimulation.State.COUNTER_STANCE:
 		var total_dur := maxf(0.05, sim.move_duration)
 		move_prog = clampf(sim.move_elapsed / total_dur, 0.0, 1.0)
 		if sim.active_move != null:
@@ -1991,6 +2019,8 @@ func _start_dash_step(dir: Vector3) -> void:
 func perform_substitution() -> bool:
 	if sim.state == FighterSimulation.State.KO or sim.state == FighterSimulation.State.VICTORY:
 		return false
+	var sub_md := _resolve_move_by_id("m15_substitution")
+	var sub_cd_base := sub_md.cooldown if (sub_md != null and sub_md.cooldown > 0.0) else base_sub_cooldown
 	if sim.sub_cd > 0.0:
 		(
 			action_denied
@@ -1999,7 +2029,7 @@ func perform_substitution() -> bool:
 				"cooldown",
 				{
 					"remaining_cd": sim.sub_cd,
-					"max_cd": sim.get_sub_cooldown(base_sub_cooldown),
+					"max_cd": sim.get_sub_cooldown(sub_cd_base),
 				}
 			)
 		)
@@ -2029,20 +2059,24 @@ func perform_substitution() -> bool:
 		_grabbed_by._release_grab(false)
 	_release_grab(false)
 	_reset_grab_chord_buffer()
-	sim.sub_cd = sim.get_sub_cooldown(base_sub_cooldown)
-	sim.invuln_timer = SUB_INVULN_TIME
+	var sub_invuln := sub_md.sub_invuln_sec if (sub_md != null and sub_md.sub_invuln_sec > 0.0) else SUB_INVULN_TIME
+	var sub_dist := sub_md.sub_teleport_distance if (sub_md != null and sub_md.sub_teleport_distance > 0.0) else 1.85
+	var sub_anim := sub_md.anim if (sub_md != null and not sub_md.anim.is_empty()) else "dash_step"
+	var sub_sfx := sub_md.sub_sfx_id if (sub_md != null and not sub_md.sub_sfx_id.is_empty()) else "switch"
+	sim.sub_cd = sim.get_sub_cooldown(sub_cd_base)
+	sim.invuln_timer = sub_invuln
 	sim.state = FighterSimulation.State.SUBSTITUTION
 	sim.state_timer = 0.20
 	sim.combo_hits_taken = 0
 	sim.juggle_hits = 0
-	_anim_override = "dash_step"
+	_anim_override = sub_anim
 	if opponent and is_instance_valid(opponent):
 		var opp_fwd := -opponent._rig_mount.global_transform.basis.z
 		opp_fwd.y = 0.0
 		if opp_fwd.length_squared() < 0.01:
 			opp_fwd = Vector3.FORWARD
 		opp_fwd = opp_fwd.normalized()
-		var behind := opponent.global_position - opp_fwd * 1.85
+		var behind := opponent.global_position - opp_fwd * sub_dist
 		behind.y = maxf(0.0, behind.y)
 		if bounds_rect != Vector2.ZERO:
 			var max_x: float = maxf(1.0, bounds_rect.x - 0.65)
@@ -2065,7 +2099,7 @@ func perform_substitution() -> bool:
 			)
 		)
 	combo_sequence_changed.emit(sub_banner)
-	AudioManager.play_sfx("switch")
+	AudioManager.play_sfx(sub_sfx)
 	substitution_triggered.emit(self)
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_substitution_triggered(fighter_id, player_slot)
@@ -2363,25 +2397,89 @@ func _is_airborne_for_attack() -> bool:
 	return not is_on_floor() and (global_position.y > 0.35 or absf(velocity.y) > 0.25)
 
 
+func _find_combo_route_match(seq: Array[String]) -> Dictionary:
+	var exact_route: ComboRoute = null
+	var prefix_route: ComboRoute = null
+	var has_continuation := false
+	if fighter_data == null:
+		return {"exact": null, "prefix": null, "has_continuation": false}
+	for route in fighter_data.combo_routes:
+		if route == null or not route.is_unlocked():
+			continue
+		if route.matches_exact(seq):
+			if exact_route == null:
+				exact_route = route
+		if route.matches_strict_prefix(seq):
+			has_continuation = true
+			if route.get_step_move(seq.size()) != null:
+				if prefix_route == null or route.steps.size() > prefix_route.steps.size():
+					prefix_route = route
+	return {"exact": exact_route, "prefix": prefix_route, "has_continuation": has_continuation}
+
+
+func _resolve_combo_route_move(input_token: String) -> MoveData:
+	if fighter_data == null or fighter_data.combo_routes.is_empty():
+		return null
+	sim.combo_seq.append(input_token)
+	var match_info := _find_combo_route_match(sim.combo_seq)
+	var chosen: ComboRoute = match_info["exact"] as ComboRoute
+	if chosen == null:
+		chosen = match_info["prefix"] as ComboRoute
+	if chosen == null and sim.combo_seq.size() > 1:
+		sim.combo_seq.clear()
+		sim.combo_seq.append(input_token)
+		match_info = _find_combo_route_match(sim.combo_seq)
+		chosen = match_info["exact"] as ComboRoute
+		if chosen == null:
+			chosen = match_info["prefix"] as ComboRoute
+	if chosen == null:
+		sim.combo_seq.clear()
+		sim.active_combo_route_id = ""
+		sim.active_combo_step = 0
+		return null
+	var step_mv := chosen.get_step_move(sim.combo_seq.size())
+	if step_mv == null:
+		return null
+	sim.active_combo_route_id = chosen.route_id
+	sim.active_combo_step = sim.combo_seq.size()
+	sim.combo_window_timer = COMBO_WINDOW
+	var is_exact := match_info["exact"] != null
+	var has_cont := bool(match_info["has_continuation"])
+	if is_exact and not has_cont:
+		sim.combo_seq.clear()
+	return step_mv
+
+
 func perform_light(rel_dir: String = "") -> MoveData:
 	var rdir := _last_relative_dir if rel_dir.is_empty() else rel_dir
-	var mid := "m01_light_combo"
+	var mid := ""
 	if _is_airborne_for_attack():
 		mid = "m09_air_combo"
-		sim.combo_seq.clear()
 	elif sim.state == FighterSimulation.State.DASH:
 		mid = "m08_dash_attack"
-		sim.combo_seq.clear()
 	elif rdir == InputManager.DIR_DOWN:
 		mid = "m06_low_sweep"
+	if not mid.is_empty():
 		sim.combo_seq.clear()
-	else:
-		sim.combo_seq.append("L")
-		if sim.combo_seq.size() > 4:
-			sim.combo_seq.pop_front()
-		sim.combo_window_timer = COMBO_WINDOW
-		combo_sequence_changed.emit(" → ".join(sim.combo_seq))
-	var md := _resolve_move_by_id(mid)
+		sim.active_combo_route_id = ""
+		sim.active_combo_step = 0
+		var ov_md := _resolve_move_by_id(mid)
+		if ov_md != null:
+			_begin_move_data(ov_md, false)
+		return ov_md
+
+	var route_md := _resolve_combo_route_move("L")
+	if route_md != null:
+		combo_sequence_changed.emit(" → ".join(sim.combo_seq) if not sim.combo_seq.is_empty() else route_md.move_name)
+		_begin_move_data(route_md, false)
+		return route_md
+
+	sim.combo_seq.append("L")
+	if sim.combo_seq.size() > 4:
+		sim.combo_seq.pop_front()
+	sim.combo_window_timer = COMBO_WINDOW
+	combo_sequence_changed.emit(" → ".join(sim.combo_seq))
+	var md := _resolve_move_by_id("m01_light_combo")
 	if md != null:
 		_begin_move_data(md, false)
 	return md
@@ -2389,29 +2487,42 @@ func perform_light(rel_dir: String = "") -> MoveData:
 
 func perform_heavy(rel_dir: String = "", charged: bool = false) -> MoveData:
 	var rdir := _last_relative_dir if rel_dir.is_empty() else rel_dir
-	var mid := "m02_heavy_combo"
+	var mid := ""
 	if charged:
 		mid = "m05_charged_heavy"
-		sim.combo_seq.clear()
 	elif _is_airborne_for_attack():
 		mid = "m10_air_slam"
-		sim.combo_seq.clear()
 	elif rdir == InputManager.DIR_UP:
 		mid = "m07_advancing_heavy"
+	if not mid.is_empty():
+		sim.combo_seq.clear()
+		sim.active_combo_route_id = ""
+		sim.active_combo_step = 0
+		var ov_md := _resolve_move_by_id(mid)
+		if ov_md != null:
+			_begin_move_data(ov_md, true)
+			combo_sequence_changed.emit(ov_md.move_name)
+		return ov_md
+
+	var route_md := _resolve_combo_route_move("H")
+	if route_md != null:
+		_begin_move_data(route_md, true)
+		combo_sequence_changed.emit(route_md.move_name)
+		return route_md
+
+	mid = "m02_heavy_combo"
+	sim.combo_seq.append("H")
+	var joined := "-".join(sim.combo_seq)
+	if joined.ends_with("L-L-H"):
+		mid = "m03_launcher"
+		sim.combo_seq.clear()
+	elif joined.ends_with("L-H-H"):
+		mid = "m04_guard_breaker"
 		sim.combo_seq.clear()
 	else:
-		sim.combo_seq.append("H")
-		var joined := "-".join(sim.combo_seq)
-		if joined.ends_with("L-L-H"):
-			mid = "m03_launcher"
-			sim.combo_seq.clear()
-		elif joined.ends_with("L-H-H"):
-			mid = "m04_guard_breaker"
-			sim.combo_seq.clear()
-		else:
-			if sim.combo_seq.size() > 3:
-				sim.combo_seq.pop_front()
-			sim.combo_window_timer = COMBO_WINDOW
+		if sim.combo_seq.size() > 3:
+			sim.combo_seq.pop_front()
+		sim.combo_window_timer = COMBO_WINDOW
 	var md := _resolve_move_by_id(mid)
 	if md != null:
 		_begin_move_data(md, true)
@@ -2476,15 +2587,22 @@ func perform_jankie_link() -> MoveData:
 
 func perform_grab() -> Dictionary:
 	_reset_grab_chord_buffer()
-	var gdict: Dictionary = moveset.get("grab", {})
-	var md := MoveData.from_dict(gdict) if not gdict.is_empty() else MoveData.new()
-	md.move_id = "grab_base"
-	md.kind = "grab"
-	md.breaks_guard = true
-	if md.damage < 50.0:
-		md.damage = 135.0
-	md.reach = maxf(md.reach, 2.95)
+	var md: MoveData = null
+	if fighter_data != null and fighter_data.grab_move != null:
+		md = fighter_data.grab_move
+	else:
+		var gdict: Dictionary = moveset.get("grab", {})
+		md = MoveData.from_dict(gdict) if not gdict.is_empty() else MoveData.new()
+		if md.move_id.is_empty():
+			md.move_id = "grab_base"
+		md.kind = "grab"
+		md.breaks_guard = true
+		if md.damage < 50.0:
+			md.damage = 135.0
+		md.reach = maxf(md.reach, 2.95)
 	sim.combo_seq.clear()
+	sim.active_combo_route_id = ""
+	sim.active_combo_step = 0
 	combo_sequence_changed.emit("PRESA: %s" % md.move_name)
 	_begin_move_data(md, true)
 	return md.to_dict()
@@ -2512,12 +2630,69 @@ func _begin_move_data(md: MoveData, heavy_sfx: bool) -> void:
 	sim.state_timer = sim.move_duration
 	sim.hit_ticks_done = 0
 	sim.hit_ticks_total = maxi(1, md.multi_hit)
-	sim.state = FighterSimulation.State.ATTACKING
+	if md.kind == "counter":
+		sim.state = FighterSimulation.State.COUNTER_STANCE
+	else:
+		sim.state = FighterSimulation.State.ATTACKING
 	_active_move = md.to_dict()
-	_anim_override = md.anim
+	_anim_override = md.anim if not md.anim.is_empty() else "block"
 	_sync_mirrors()
 	AudioManager.play_sfx("slam" if heavy_sfx else "switch")
 	move_triggered.emit(self, _active_move)
+
+
+func is_counter_window_active() -> bool:
+	return sim.state == FighterSimulation.State.COUNTER_STANCE and sim.in_active_window
+
+
+func _build_counter_riposte_move(counter_md: MoveData) -> MoveData:
+	if counter_md != null and not counter_md.counter_riposte_move_id.is_empty():
+		var resolved := _resolve_move_by_id(counter_md.counter_riposte_move_id)
+		if resolved != null and resolved.kind != "counter":
+			return resolved
+	var rip := MoveData.new()
+	if counter_md != null:
+		rip.move_id = counter_md.move_id + "_riposte"
+		rip.move_name = counter_md.move_name
+		rip.damage = counter_md.damage if counter_md.damage > 0.0 else 110.0
+		rip.reach = maxf(3.4, counter_md.reach)
+		rip.knockback = counter_md.knockback if counter_md.knockback > 0.0 else 9.6
+		rip.launch_velocity = counter_md.launch_velocity
+		rip.hit_stun_frames = maxi(20, counter_md.hit_stun_frames)
+		rip.block_stun_frames = counter_md.block_stun_frames
+		rip.jp_gain = counter_md.jp_gain
+		rip.anim = counter_md.anim if not counter_md.anim.is_empty() else "uppercut"
+		rip.trail_color = counter_md.trail_color
+		rip.proj_color = counter_md.proj_color
+		rip.effect = counter_md.effect
+		rip.effect_chance = counter_md.effect_chance
+	else:
+		rip.move_id = "counter_riposte"
+		rip.move_name = "Counter Riposte"
+		rip.damage = 110.0
+		rip.reach = 3.4
+		rip.knockback = 9.6
+		rip.anim = "uppercut"
+	rip.kind = "melee"
+	rip.startup_frames = 3
+	rip.active_frames = 6
+	rip.recovery_frames = 12
+	rip.breaks_guard = true
+	return rip
+
+
+func _trigger_counter_riposte(attacker: FighterActor) -> void:
+	var counter_md := sim.active_move
+	sim.in_active_window = false
+	sim.state = FighterSimulation.State.IDLE_MOVE
+	var riposte_md := _build_counter_riposte_move(counter_md)
+	_begin_move_data(riposte_md, true)
+	sim.invuln_timer = maxf(sim.invuln_timer, 0.25)
+	sim.hit_ticks_done = sim.hit_ticks_total
+	_active_move["is_counter_riposte"] = true
+	combo_sequence_changed.emit("COUNTER: %s!" % riposte_md.move_name)
+	if attacker != null and is_instance_valid(attacker) and attacker.sim.state != FighterSimulation.State.KO:
+		apply_move_to_victim(_active_move, attacker, 1.0, true)
 
 
 func _resolve_active_move(tick_idx: int, tick_total: int) -> void:
@@ -2527,6 +2702,8 @@ func _resolve_active_move(tick_idx: int, tick_total: int) -> void:
 	if md == null:
 		return
 	var kind := md.kind
+	if kind == "counter":
+		return
 	var fwd := opponent.global_position - global_position
 	fwd.y = 0.0
 	var dir := fwd.normalized() if fwd.length() > 0.1 else Vector3.FORWARD
@@ -2615,6 +2792,14 @@ func apply_move_to_victim(
 ) -> void:
 	if victim == null or not is_instance_valid(victim) or victim.sim.state == FighterSimulation.State.KO:
 		return
+	var kind := str(mv.get("kind", "melee"))
+	var is_riposte := bool(mv.get("is_counter_riposte", false))
+	if victim.is_counter_window_active():
+		if kind != "grab" and not is_riposte:
+			victim._trigger_counter_riposte(self)
+			return
+		victim.sim.in_active_window = false
+		victim.sim.state = FighterSimulation.State.IDLE_MOVE
 	var base_dmg := float(mv.get("dmg", 80.0)) * dmg_scale
 	var atk_weak := 0.78 if active_statuses.has("POISON") else 1.0
 	var combo_scaling := victim.sim.get_damage_scaling(victim.sim.combo_hits_taken)
@@ -2625,7 +2810,6 @@ func apply_move_to_victim(
 		base_dmg * (0.88 + atk_stat * 0.04) * _damage_mult * atk_weak * sim.effective_modifier.atk_mult * combo_scaling
 	)
 	var curse_mult := 1.30 if victim.active_statuses.has("CURSE") else 1.0
-	var kind := str(mv.get("kind", "melee"))
 	var breaks_guard := bool(mv.get("breaks_guard", false)) or kind == "grab"
 	var hits_low := bool(mv.get("hits_low", false))
 	var victim_blocking := (
@@ -2759,6 +2943,16 @@ func receive_damage(
 	impact_strength: String = ""
 ) -> void:
 	if sim.invuln_timer > 0.0 or sim.state == FighterSimulation.State.KO:
+		return
+	if is_counter_window_active():
+		if opponent != null and is_instance_valid(opponent):
+			_trigger_counter_riposte(opponent)
+		else:
+			sim.state = FighterSimulation.State.IDLE_MOVE
+			sim.active_move = null
+			sim.in_active_window = false
+			_anim_override = ""
+			_sync_mirrors()
 		return
 	if training_mode:
 		sim.hp = maxf(1.0, sim.hp - amount)

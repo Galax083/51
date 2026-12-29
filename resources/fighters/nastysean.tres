@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_wltif"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_oa1cd"]
+[ext_resource type="Script" path="res://scripts/data/ComboRoute.gd" id="combo_route_gd"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_7xnxn"]
 [ext_resource type="Texture2D" path="res://assets/ui/portrait_nastysean.jpg" id="4_portrait"]
 [ext_resource type="Texture2D" path="res://assets/ui/portrait_form_nasty_katana_grip.jpg" id="5_nasty_katana_grip"]
@@ -30,12 +31,12 @@ dash_speed = 5.2
 knockback = 4.2
 sp_gain = 6.0
 jp_gain = 18.0
-anim = "jab_l"
+anim = "dash_step"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 effect = "SHOCK"
 effect_chance = 0.35
-
+cancel_window_sec = 0.1
 [sub_resource type="Resource" id="Resource_08mn4"]
 script = ExtResource("2_oa1cd")
 move_id = "m02_heavy_combo"
@@ -54,7 +55,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 7.6
 sp_gain = 20.0
-anim = "hook_r"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 effect = "SHOCK"
@@ -80,7 +81,7 @@ knockback = 4.6
 launch_velocity = 10.6
 sp_gain = 12.0
 jp_gain = 12.0
-anim = "uppercut"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 
@@ -104,7 +105,7 @@ dash_speed = 7.0
 knockback = 9.2
 sp_gain = 12.0
 jp_gain = 10.0
-anim = "dash_knee"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 breaks_guard = true
@@ -131,7 +132,7 @@ dash_speed = 8.2
 knockback = 10.5
 sp_gain = 14.0
 jp_gain = 10.0
-anim = "overhead_slam"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 breaks_guard = true
@@ -155,7 +156,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 5.4
 jp_gain = 10.0
-anim = "sweep_low"
+anim = "dash_step"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 hits_low = true
@@ -179,7 +180,7 @@ dash_speed = 14.5
 knockback = 8.0
 sp_gain = 12.0
 kind = "dash"
-anim = "dash_knee"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 
@@ -202,7 +203,7 @@ dash_speed = 16.0
 knockback = 5.8
 jp_gain = 10.0
 kind = "dash"
-anim = "dash_knee"
+anim = "dash_step"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 
@@ -226,7 +227,7 @@ dash_speed = 5.5
 knockback = 4.2
 launch_velocity = 4.6
 jp_gain = 12.0
-anim = "kick_high"
+anim = "dash_step"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 
@@ -249,7 +250,7 @@ knockback = 8.8
 hard_knockdown = true
 sp_gain = 10.0
 jp_gain = 10.0
-anim = "overhead_slam"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 
@@ -274,7 +275,7 @@ knockback = 8.8
 sp_cost = 25.0
 sp_gain = 0.0
 jp_gain = 14.0
-anim = "kick_high"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 effect = "SHOCK"
@@ -302,7 +303,7 @@ sp_cost = 35.0
 sp_gain = 0.0
 jp_gain = 16.0
 kind = "dash"
-anim = "dash_knee"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 effect = "SHOCK"
@@ -329,7 +330,7 @@ sp_cost = 30.0
 sp_gain = 0.0
 jp_gain = 14.0
 kind = "counter"
-anim = "grab_throw"
+anim = "dash_step"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 effect = "SHOCK"
@@ -360,7 +361,7 @@ jp_cost = 100.0
 sp_gain = 0.0
 jp_gain = 0.0
 kind = "aoe"
-anim = "overdrive_pose"
+anim = "dash_step"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 breaks_guard = true
@@ -388,11 +389,289 @@ dash_speed = 0.0
 knockback = 0.0
 sp_gain = 0.0
 jp_gain = 0.0
-cooldown = 4.0
+cooldown = 4.2
 kind = "substitution"
 anim = "dash_step"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
+sub_teleport_distance = 1.95
+sub_invuln_sec = 0.38
+sub_sfx_id = "switch"
+
+[sub_resource type="Resource" id="Resource_nastysean_l1"]
+script = ExtResource("2_oa1cd")
+move_id = "nasty_l1"
+move_name = "Jab Mishima"
+category = "combo"
+startup_frames = 6
+active_frames = 5
+recovery_frames = 10
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 68.0
+reach = 2.75
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.2
+knockback = 3.6
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "jab_l"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+cancel_window_sec = 0.12
+
+[sub_resource type="Resource" id="Resource_nastysean_l2"]
+script = ExtResource("2_oa1cd")
+move_id = "nasty_l2"
+move_name = "Calcio Basso Ns"
+category = "combo"
+startup_frames = 7
+active_frames = 5
+recovery_frames = 11
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 84.0
+reach = 2.9
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.8
+knockback = 4.6
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "kick_r"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+effect = "SHOCK"
+effect_chance = 0.35
+cancel_window_sec = 0.12
+
+[sub_resource type="Resource" id="Resource_nastysean_l3"]
+script = ExtResource("2_oa1cd")
+move_id = "nasty_l3"
+move_name = "Splitter Electric Kick"
+category = "combo"
+startup_frames = 8
+active_frames = 6
+recovery_frames = 13
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 108.0
+reach = 3.1
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.6
+knockback = 7.0
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "spin_kick"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+effect = "SHOCK"
+effect_chance = 0.55
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_nastysean_h1"]
+script = ExtResource("2_oa1cd")
+move_id = "nasty_h1"
+move_name = "Gancio Elettrico"
+category = "combo"
+startup_frames = 10
+active_frames = 6
+recovery_frames = 14
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 115.0
+reach = 3.05
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.0
+knockback = 6.4
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "hook_r"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+effect = "SHOCK"
+effect_chance = 0.45
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_nastysean_h2"]
+script = ExtResource("2_oa1cd")
+move_id = "nasty_h2"
+move_name = "Gomitata Fulminea"
+category = "combo"
+startup_frames = 11
+active_frames = 7
+recovery_frames = 15
+hit_stun_frames = 21
+block_stun_frames = 11
+damage = 134.0
+reach = 3.1
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.6
+knockback = 7.6
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "elbow_l"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+effect = "SHOCK"
+effect_chance = 0.55
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_nastysean_h3"]
+script = ExtResource("2_oa1cd")
+move_id = "nasty_h3"
+move_name = "Dragon Uppercut"
+category = "combo"
+startup_frames = 12
+active_frames = 7
+recovery_frames = 16
+hit_stun_frames = 21
+block_stun_frames = 11
+damage = 168.0
+reach = 3.25
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.2
+knockback = 9.8
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "uppercut"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+effect = "STUN"
+effect_chance = 0.6
+cancel_window_sec = 0.09
+
+[sub_resource type="Resource" id="Resource_nastysean_lh"]
+script = ExtResource("2_oa1cd")
+move_id = "nasty_lh"
+move_name = "Kazama Hook Blitz"
+category = "mista"
+startup_frames = 8
+active_frames = 6
+recovery_frames = 13
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 122.0
+reach = 3.05
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.5
+knockback = 7.4
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "hook_r"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+effect = "SHOCK"
+effect_chance = 0.7
+cancel_window_sec = 0.12
+
+[sub_resource type="Resource" id="Resource_nastysean_finisher"]
+script = ExtResource("2_oa1cd")
+move_id = "nasty_finisher"
+move_name = "Thunder God Finisher"
+category = "finisher"
+startup_frames = 11
+active_frames = 8
+recovery_frames = 17
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 182.0
+reach = 3.35
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.8
+knockback = 11.5
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "overdrive_pose"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+effect = "STUN"
+effect_chance = 0.85
+cancel_window_sec = 0.09
+
+[sub_resource type="Resource" id="Resource_nastysean_grab"]
+script = ExtResource("2_oa1cd")
+move_id = "grab_base"
+move_name = "Presa Mishima"
+category = "presa"
+startup_frames = 6
+active_frames = 7
+recovery_frames = 15
+hit_stun_frames = 26
+block_stun_frames = 12
+damage = 130.0
+reach = 2.95
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.8
+knockback = 11.2
+launch_velocity = 4.6
+sp_gain = 12.0
+jp_gain = 12.0
+kind = "grab"
+anim = "grab_throw"
+trail_color = Color(1, 0.48235294, 0.10980392, 1)
+proj_color = Color(1, 0.48235294, 0.10980392, 1)
+breaks_guard = true
+effect = "SHOCK"
+effect_chance = 0.6
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_nastysean_route_light"]
+script = ExtResource("combo_route_gd")
+route_id = "nasty_base_light"
+route_name = "Catena Mishima"
+input_sequence = Array[String](["L", "L", "L"])
+steps = Array[ExtResource("2_oa1cd")]([SubResource("Resource_nastysean_l1"), SubResource("Resource_nastysean_l2"), SubResource("Resource_nastysean_l3")])
+default_unlocked = true
+unlock_id = "nasty_base_light"
+branch_targets = Array[String](["nasty_kazama_blitz", "nasty_hell_axle", "nasty_thunder_drive"])
+
+[sub_resource type="Resource" id="Resource_nastysean_route_heavy"]
+script = ExtResource("combo_route_gd")
+route_id = "nasty_base_heavy"
+route_name = "Distruzione Primaverile"
+input_sequence = Array[String](["H", "H", "H"])
+steps = Array[ExtResource("2_oa1cd")]([SubResource("Resource_nastysean_h1"), SubResource("Resource_nastysean_h2"), SubResource("Resource_nastysean_h3")])
+default_unlocked = true
+unlock_id = "nasty_base_heavy"
+
+[sub_resource type="Resource" id="Resource_nastysean_route_lh"]
+script = ExtResource("combo_route_gd")
+route_id = "nasty_kazama_blitz"
+route_name = "Kazama Hook Blitz"
+input_sequence = Array[String](["L", "H"])
+steps = Array[ExtResource("2_oa1cd")]([SubResource("Resource_nastysean_lh")])
+default_unlocked = true
+unlock_id = "nasty_kazama_blitz"
+branch_targets = Array[String](["nasty_guard_chain"])
+
+[sub_resource type="Resource" id="Resource_nastysean_route_llh"]
+script = ExtResource("combo_route_gd")
+route_id = "nasty_hell_axle"
+route_name = "Hell Axle Launcher"
+input_sequence = Array[String](["L", "L", "H"])
+steps = Array[ExtResource("2_oa1cd")]([SubResource("Resource_lpyj2")])
+default_unlocked = true
+unlock_id = "nasty_hell_axle"
+
+[sub_resource type="Resource" id="Resource_nastysean_route_lhh"]
+script = ExtResource("combo_route_gd")
+route_id = "nasty_guard_chain"
+route_name = "Spacca-Guardia Ns"
+input_sequence = Array[String](["L", "H", "H"])
+steps = Array[ExtResource("2_oa1cd")]([SubResource("Resource_rofkr")])
+default_unlocked = true
+unlock_id = "nasty_guard_chain"
+
+[sub_resource type="Resource" id="Resource_nastysean_route_lllh"]
+script = ExtResource("combo_route_gd")
+route_id = "nasty_thunder_drive"
+route_name = "Thunder God Finisher"
+input_sequence = Array[String](["L", "L", "L", "H"])
+steps = Array[ExtResource("2_oa1cd")]([SubResource("Resource_nastysean_finisher")])
+default_unlocked = true
+unlock_id = "nasty_thunder_drive"
 
 [resource]
 script = ExtResource("3_7xnxn")
@@ -405,6 +684,8 @@ base_move_speed = 7.4
 jump_velocity = 10.6
 innate_modifiers = Array[ExtResource("1_wltif")]([SubResource("Resource_6kjn3")])
 moves = Array[ExtResource("2_oa1cd")]([SubResource("Resource_tg1s0"), SubResource("Resource_08mn4"), SubResource("Resource_lpyj2"), SubResource("Resource_rofkr"), SubResource("Resource_r07df"), SubResource("Resource_ck4ny"), SubResource("Resource_y0sbo"), SubResource("Resource_0fjns"), SubResource("Resource_wjvgt"), SubResource("Resource_mvxoo"), SubResource("Resource_wooex"), SubResource("Resource_43bem"), SubResource("Resource_ia1pv"), SubResource("Resource_cgy0a"), SubResource("Resource_v1ijj")])
+combo_routes = Array[ExtResource("combo_route_gd")]([SubResource("Resource_nastysean_route_light"), SubResource("Resource_nastysean_route_heavy"), SubResource("Resource_nastysean_route_lh"), SubResource("Resource_nastysean_route_llh"), SubResource("Resource_nastysean_route_lhh"), SubResource("Resource_nastysean_route_lllh")])
+grab_move = SubResource("Resource_nastysean_grab")
 portrait_texture = ExtResource("4_portrait")
 card_texture = ExtResource("4_portrait")
 vs_bust_texture = ExtResource("4_portrait")

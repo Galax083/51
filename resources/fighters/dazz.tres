@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_76n3w"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_bnt5y"]
+[ext_resource type="Script" path="res://scripts/data/ComboRoute.gd" id="combo_route_gd"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_hsgh6"]
 [ext_resource type="Texture2D" path="res://assets/ui/portrait_dazz.jpg" id="4_portrait"]
 
@@ -22,12 +23,12 @@ dash_speed = 5.2
 knockback = 4.2
 sp_gain = 6.0
 jp_gain = 18.0
-anim = "jab_l"
+anim = "spin_kick"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
 effect = "BLEED"
 effect_chance = 0.35
-
+cancel_window_sec = 0.11
 [sub_resource type="Resource" id="Resource_3skbq"]
 script = ExtResource("2_bnt5y")
 move_id = "m02_heavy_combo"
@@ -72,7 +73,7 @@ knockback = 4.6
 launch_velocity = 10.6
 sp_gain = 12.0
 jp_gain = 12.0
-anim = "uppercut"
+anim = "spin_kick"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 
@@ -96,7 +97,7 @@ dash_speed = 7.0
 knockback = 9.2
 sp_gain = 12.0
 jp_gain = 10.0
-anim = "overhead_slam"
+anim = "spin_kick"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 breaks_guard = true
@@ -123,7 +124,7 @@ dash_speed = 8.2
 knockback = 10.5
 sp_gain = 14.0
 jp_gain = 10.0
-anim = "spin_slash"
+anim = "spin_kick"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 breaks_guard = true
@@ -147,7 +148,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 5.4
 jp_gain = 10.0
-anim = "sweep_low"
+anim = "spin_kick"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
 hits_low = true
@@ -171,7 +172,7 @@ dash_speed = 14.5
 knockback = 8.0
 sp_gain = 12.0
 kind = "dash"
-anim = "dash_knee"
+anim = "spin_kick"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 
@@ -194,7 +195,7 @@ dash_speed = 16.0
 knockback = 5.8
 jp_gain = 10.0
 kind = "dash"
-anim = "dash_knee"
+anim = "spin_kick"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
 
@@ -218,7 +219,7 @@ dash_speed = 5.5
 knockback = 4.2
 launch_velocity = 4.6
 jp_gain = 12.0
-anim = "kick_high"
+anim = "spin_kick"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
 
@@ -241,7 +242,7 @@ knockback = 8.8
 hard_knockdown = true
 sp_gain = 10.0
 jp_gain = 10.0
-anim = "overhead_slam"
+anim = "spin_kick"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 
@@ -296,7 +297,7 @@ sp_cost = 35.0
 sp_gain = 0.0
 jp_gain = 16.0
 kind = "dash"
-anim = "dash_knee"
+anim = "spin_kick"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 effect = "BLEED"
@@ -354,7 +355,7 @@ jp_cost = 100.0
 sp_gain = 0.0
 jp_gain = 0.0
 kind = "aoe"
-anim = "overdrive_pose"
+anim = "spin_kick"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 breaks_guard = true
@@ -382,11 +383,289 @@ dash_speed = 0.0
 knockback = 0.0
 sp_gain = 0.0
 jp_gain = 0.0
-cooldown = 4.0
+cooldown = 3.6
 kind = "substitution"
-anim = "dash_step"
+anim = "spin_kick"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
+sub_teleport_distance = 2.2
+sub_invuln_sec = 0.44
+sub_sfx_id = "switch"
+
+[sub_resource type="Resource" id="Resource_dazz_l1"]
+script = ExtResource("2_bnt5y")
+move_id = "dazz_l1"
+move_name = "Jab Caotico"
+category = "combo"
+startup_frames = 5
+active_frames = 5
+recovery_frames = 9
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 64.0
+reach = 2.75
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.8
+knockback = 3.4
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "jab_l"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+cancel_window_sec = 0.14
+
+[sub_resource type="Resource" id="Resource_dazz_l2"]
+script = ExtResource("2_bnt5y")
+move_id = "dazz_l2"
+move_name = "Calcio Frusta"
+category = "combo"
+startup_frames = 6
+active_frames = 5
+recovery_frames = 10
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 78.0
+reach = 2.9
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.4
+knockback = 4.4
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "kick_l"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+effect = "BLEED"
+effect_chance = 0.3
+cancel_window_sec = 0.14
+
+[sub_resource type="Resource" id="Resource_dazz_l3"]
+script = ExtResource("2_bnt5y")
+move_id = "dazz_l3"
+move_name = "Tornado Kick"
+category = "combo"
+startup_frames = 7
+active_frames = 6
+recovery_frames = 12
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 102.0
+reach = 3.1
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.2
+knockback = 6.5
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "spin_kick"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+effect = "BLEED"
+effect_chance = 0.55
+cancel_window_sec = 0.12
+
+[sub_resource type="Resource" id="Resource_dazz_h1"]
+script = ExtResource("2_bnt5y")
+move_id = "dazz_h1"
+move_name = "Gancio Ribelle"
+category = "combo"
+startup_frames = 9
+active_frames = 6
+recovery_frames = 13
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 108.0
+reach = 2.95
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.4
+knockback = 6.0
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "hook_l"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+effect = "BLEED"
+effect_chance = 0.35
+cancel_window_sec = 0.12
+
+[sub_resource type="Resource" id="Resource_dazz_h2"]
+script = ExtResource("2_bnt5y")
+move_id = "dazz_h2"
+move_name = "Calcio Alto DazZ"
+category = "combo"
+startup_frames = 10
+active_frames = 6
+recovery_frames = 14
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 126.0
+reach = 3.15
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.0
+knockback = 7.4
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "kick_high"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+effect = "BLEED"
+effect_chance = 0.5
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_dazz_h3"]
+script = ExtResource("2_bnt5y")
+move_id = "dazz_h3"
+move_name = "Caduta Selvaggia"
+category = "combo"
+startup_frames = 12
+active_frames = 7
+recovery_frames = 16
+hit_stun_frames = 21
+block_stun_frames = 11
+damage = 162.0
+reach = 3.25
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.8
+knockback = 9.6
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "overhead_slam"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+effect = "BLEED"
+effect_chance = 0.75
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_dazz_lh"]
+script = ExtResource("2_bnt5y")
+move_id = "dazz_lh"
+move_name = "Taglio Ribelle"
+category = "mista"
+startup_frames = 8
+active_frames = 6
+recovery_frames = 12
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 118.0
+reach = 3.1
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.4
+knockback = 7.2
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "dash_knee"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+effect = "BLEED"
+effect_chance = 0.65
+cancel_window_sec = 0.13
+
+[sub_resource type="Resource" id="Resource_dazz_finisher"]
+script = ExtResource("2_bnt5y")
+move_id = "dazz_finisher"
+move_name = "Apoteosi Caotica"
+category = "finisher"
+startup_frames = 10
+active_frames = 8
+recovery_frames = 16
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 174.0
+reach = 3.3
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 8.2
+knockback = 10.8
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "spin_kick"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+effect = "BLEED"
+effect_chance = 0.9
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_dazz_grab"]
+script = ExtResource("2_bnt5y")
+move_id = "grab_base"
+move_name = "Torsione Caotica"
+category = "presa"
+startup_frames = 6
+active_frames = 6
+recovery_frames = 14
+hit_stun_frames = 25
+block_stun_frames = 12
+damage = 125.0
+reach = 2.85
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.8
+knockback = 10.8
+launch_velocity = 5.0
+sp_gain = 12.0
+jp_gain = 12.0
+kind = "grab"
+anim = "grab_throw"
+trail_color = Color(1, 0.3019608, 0.5529412, 1)
+proj_color = Color(1, 0.3019608, 0.5529412, 1)
+breaks_guard = true
+effect = "BLEED"
+effect_chance = 0.7
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_dazz_route_light"]
+script = ExtResource("combo_route_gd")
+route_id = "dazz_base_light"
+route_name = "Vortice Acrobatico"
+input_sequence = Array[String](["L", "L", "L"])
+steps = Array[ExtResource("2_bnt5y")]([SubResource("Resource_dazz_l1"), SubResource("Resource_dazz_l2"), SubResource("Resource_dazz_l3")])
+default_unlocked = true
+unlock_id = "dazz_base_light"
+branch_targets = Array[String](["dazz_wild_cut", "dazz_launcher_chain", "dazz_chaos_finisher"])
+
+[sub_resource type="Resource" id="Resource_dazz_route_heavy"]
+script = ExtResource("combo_route_gd")
+route_id = "dazz_base_heavy"
+route_name = "Frenesia del Caos"
+input_sequence = Array[String](["H", "H", "H"])
+steps = Array[ExtResource("2_bnt5y")]([SubResource("Resource_dazz_h1"), SubResource("Resource_dazz_h2"), SubResource("Resource_dazz_h3")])
+default_unlocked = true
+unlock_id = "dazz_base_heavy"
+
+[sub_resource type="Resource" id="Resource_dazz_route_lh"]
+script = ExtResource("combo_route_gd")
+route_id = "dazz_wild_cut"
+route_name = "Taglio Ribelle"
+input_sequence = Array[String](["L", "H"])
+steps = Array[ExtResource("2_bnt5y")]([SubResource("Resource_dazz_lh")])
+default_unlocked = true
+unlock_id = "dazz_wild_cut"
+branch_targets = Array[String](["dazz_guard_chain"])
+
+[sub_resource type="Resource" id="Resource_dazz_route_llh"]
+script = ExtResource("combo_route_gd")
+route_id = "dazz_launcher_chain"
+route_name = "Slancio Caotico"
+input_sequence = Array[String](["L", "L", "H"])
+steps = Array[ExtResource("2_bnt5y")]([SubResource("Resource_fx6w8")])
+default_unlocked = true
+unlock_id = "dazz_launcher_chain"
+
+[sub_resource type="Resource" id="Resource_dazz_route_lhh"]
+script = ExtResource("combo_route_gd")
+route_id = "dazz_guard_chain"
+route_name = "Spacca-Ritmo DazZ"
+input_sequence = Array[String](["L", "H", "H"])
+steps = Array[ExtResource("2_bnt5y")]([SubResource("Resource_jcuug")])
+default_unlocked = true
+unlock_id = "dazz_guard_chain"
+
+[sub_resource type="Resource" id="Resource_dazz_route_lllh"]
+script = ExtResource("combo_route_gd")
+route_id = "dazz_chaos_finisher"
+route_name = "Apoteosi Caotica"
+input_sequence = Array[String](["L", "L", "L", "H"])
+steps = Array[ExtResource("2_bnt5y")]([SubResource("Resource_dazz_finisher")])
+default_unlocked = true
+unlock_id = "dazz_chaos_finisher"
 
 [resource]
 script = ExtResource("3_hsgh6")
@@ -401,6 +680,8 @@ vel_stat = 5
 base_move_speed = 7.8
 jump_velocity = 10.6
 moves = Array[ExtResource("2_bnt5y")]([SubResource("Resource_edfbo"), SubResource("Resource_3skbq"), SubResource("Resource_fx6w8"), SubResource("Resource_jcuug"), SubResource("Resource_gucmu"), SubResource("Resource_x1xea"), SubResource("Resource_t3ssy"), SubResource("Resource_cwy25"), SubResource("Resource_rnt7k"), SubResource("Resource_06sa1"), SubResource("Resource_ysmqg"), SubResource("Resource_0lih6"), SubResource("Resource_ru1x6"), SubResource("Resource_62aid"), SubResource("Resource_fet5e")])
+combo_routes = Array[ExtResource("combo_route_gd")]([SubResource("Resource_dazz_route_light"), SubResource("Resource_dazz_route_heavy"), SubResource("Resource_dazz_route_lh"), SubResource("Resource_dazz_route_llh"), SubResource("Resource_dazz_route_lhh"), SubResource("Resource_dazz_route_lllh")])
+grab_move = SubResource("Resource_dazz_grab")
 portrait_texture = ExtResource("4_portrait")
 card_texture = ExtResource("4_portrait")
 vs_bust_texture = ExtResource("4_portrait")

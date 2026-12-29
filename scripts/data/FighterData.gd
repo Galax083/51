@@ -29,6 +29,8 @@ extends Resource
 
 @export var innate_modifiers: Array[StatModifier] = []
 @export var moves: Array[MoveData] = []
+@export var combo_routes: Array[ComboRoute] = []
+@export var grab_move: MoveData = null
 
 @export_group("2D Art & Portraits")
 @export var portrait_texture: Texture2D = null
@@ -70,6 +72,14 @@ func get_move_by_id(mid: String) -> MoveData:
 	for mv in moves:
 		if mv != null and mv.move_id == mid:
 			return mv
+	if grab_move != null and grab_move.move_id == mid:
+		return grab_move
+	for route in combo_routes:
+		if route == null:
+			continue
+		for step_mv in route.steps:
+			if step_mv != null and step_mv.move_id == mid:
+				return step_mv
 	return null
 
 

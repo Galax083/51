@@ -54,6 +54,13 @@ const FRAME_RATE := 60.0
 @export var effect: String = ""
 @export var effect_chance: float = 0.0
 
+# Cancel & Difesa
+@export var cancel_window_sec: float = 0.10
+@export var counter_riposte_move_id: String = ""
+@export var sub_teleport_distance: float = 0.0
+@export var sub_invuln_sec: float = 0.0
+@export var sub_sfx_id: String = ""
+
 
 func get_total_frames() -> int:
 	return maxi(1, startup_frames + active_frames + recovery_frames)
@@ -151,6 +158,11 @@ func to_dict() -> Dictionary:
 		"is_jankie_link": is_jankie_link,
 		"effect": effect,
 		"effect_chance": effect_chance,
+		"cancel_window_sec": cancel_window_sec,
+		"counter_riposte_move_id": counter_riposte_move_id,
+		"sub_teleport_distance": sub_teleport_distance,
+		"sub_invuln_sec": sub_invuln_sec,
+		"sub_sfx_id": sub_sfx_id,
 	}
 
 
@@ -200,4 +212,9 @@ static func from_dict(d: Dictionary) -> MoveData:
 	mv.is_jankie_link = bool(d.get("is_jankie_link", false))
 	mv.effect = str(d.get("effect", ""))
 	mv.effect_chance = float(d.get("effect_chance", 0.0))
+	mv.cancel_window_sec = float(d.get("cancel_window_sec", 0.10))
+	mv.counter_riposte_move_id = str(d.get("counter_riposte_move_id", ""))
+	mv.sub_teleport_distance = float(d.get("sub_teleport_distance", 0.0))
+	mv.sub_invuln_sec = float(d.get("sub_invuln_sec", 0.0))
+	mv.sub_sfx_id = str(d.get("sub_sfx_id", ""))
 	return mv

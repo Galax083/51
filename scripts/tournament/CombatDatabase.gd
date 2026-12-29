@@ -480,26 +480,34 @@ static func _build_moveset_from_fighter_data(fd: FighterData, form_id: String) -
 		(move_by_id.get("m14_jankie_link") as MoveData).to_dict() if move_by_id.has("m14_jankie_link") else {}
 	)
 
-	var grab_mv := _mv(
-		"Presa Ravvicinata",
-		135.0,
-		2.95,
-		0.50,
-		0.14,
-		4.8,
-		11.5,
-		"grab_throw",
-		fd.accent_color,
-		{"kind": "grab", "launch": 4.2, "breaks_guard": true}
-	)
-	grab_mv["move_id"] = "grab_base"
-	grab_mv["startup_frames"] = 7
-	grab_mv["active_frames"] = 7
-	grab_mv["recovery_frames"] = 16
-	grab_mv["hit_stun_frames"] = 26
-	grab_mv["block_stun_frames"] = 12
-	grab_mv["sp_gain"] = 12.0
-	grab_mv["jp_gain"] = 12.0
+	var grab_mv: Dictionary
+	if fd.grab_move != null:
+		grab_mv = fd.grab_move.to_dict()
+		if str(grab_mv.get("move_id", "")).is_empty():
+			grab_mv["move_id"] = "grab_base"
+		grab_mv["kind"] = "grab"
+		grab_mv["breaks_guard"] = true
+	else:
+		grab_mv = _mv(
+			"Presa Ravvicinata",
+			135.0,
+			2.95,
+			0.50,
+			0.14,
+			4.8,
+			11.5,
+			"grab_throw",
+			fd.accent_color,
+			{"kind": "grab", "launch": 4.2, "breaks_guard": true}
+		)
+		grab_mv["move_id"] = "grab_base"
+		grab_mv["startup_frames"] = 7
+		grab_mv["active_frames"] = 7
+		grab_mv["recovery_frames"] = 16
+		grab_mv["hit_stun_frames"] = 26
+		grab_mv["block_stun_frames"] = 12
+		grab_mv["sp_gain"] = 12.0
+		grab_mv["jp_gain"] = 12.0
 
 	var mod := fd.get_effective_modifier()
 	var passive := mod.label if not mod.label.is_empty() else "1000 HP • Barre SP (25/35/30) & JP (100 Jankie Link)"

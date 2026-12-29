@@ -17,6 +17,7 @@ enum State {
 	GRABBED,
 	GROUNDED_WAKEUP,
 	SUBSTITUTION,
+	COUNTER_STANCE,
 	KO,
 	VICTORY,
 }
@@ -66,6 +67,8 @@ var combo_hits_dealt: int = 0
 var combo_reset_timer: float = 0.0
 var combo_seq: Array[String] = []
 var combo_window_timer: float = 0.0
+var active_combo_route_id: String = ""
+var active_combo_step: int = 0
 
 var buffered_action: String = ""
 var buffer_timer: float = 0.0
@@ -100,6 +103,8 @@ static func state_to_string(s: State) -> String:
 			return "Grounded/Wakeup"
 		State.SUBSTITUTION:
 			return "Substitution"
+		State.COUNTER_STANCE:
+			return "CounterStance"
 		State.KO:
 			return "KO"
 		State.VICTORY:
@@ -151,6 +156,8 @@ func reset_round() -> void:
 	combo_reset_timer = 0.0
 	combo_seq.clear()
 	combo_window_timer = 0.0
+	active_combo_route_id = ""
+	active_combo_step = 0
 	buffered_action = ""
 	buffer_timer = 0.0
 	buffer_dir = "neutral"
@@ -290,6 +297,9 @@ func to_snapshot() -> Dictionary:
 		"combo_hits_taken": combo_hits_taken,
 		"combo_hits_dealt": combo_hits_dealt,
 		"combo_seq": combo_seq.duplicate(),
+		"combo_window_timer": combo_window_timer,
+		"active_combo_route_id": active_combo_route_id,
+		"active_combo_step": active_combo_step,
 	}
 
 
@@ -325,3 +335,6 @@ func apply_snapshot(snap: Dictionary, fd: FighterData = null) -> void:
 	if seq is Array:
 		for item in seq:
 			combo_seq.append(str(item))
+	combo_window_timer = float(snap.get("combo_window_timer", 0.0))
+	active_combo_route_id = str(snap.get("active_combo_route_id", ""))
+	active_combo_step = int(snap.get("active_combo_step", 0))
