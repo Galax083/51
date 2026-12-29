@@ -3344,3 +3344,43 @@ msgstr "⚠  Pause must keep at least one binding."
 
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Clear binding"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_TITLE"
+msgstr "SCENE LOAD ERROR"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_TITLE_FMT"
+msgstr "SCENE LOAD ERROR // %s"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_BODY_FMT"
+msgstr "Unable to complete transition to %s.\n%s"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_GENERIC"
+msgstr "Scene resource could not be loaded."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_INVALID_SCENE"
+msgstr "Scene resource is invalid or corrupted."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_LOAD_FAILED"
+msgstr "Asynchronous loading was interrupted."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_RETRY_FAILED"
+msgstr "Retry attempt failed."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_RETRY"
+msgstr "RETRY"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_RETURN_HUB"
+msgstr "RETURN TO HUB"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_CLOSE"
+msgstr "CLOSE"

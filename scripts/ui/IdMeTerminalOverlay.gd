@@ -77,7 +77,6 @@ var _account_import_btn: Button = null
 var _account_feedback_lbl: Label = null
 var _account_avatar_btns: Dictionary = {}
 var _account_fighter_btns: Dictionary = {}
-var _import_dialog: FileDialog = null
 
 
 func _ready() -> void:
@@ -177,7 +176,9 @@ func open_onboarding(allow_cancel: bool = false) -> void:
 	visible = true
 	_play_sfx("ui_select")
 	_focus_scope.set_scroll_container(null)
-	_focus_scope.open(self, _tag_input, _onboarding_confirm_btn)
+	_focus_scope.open(
+		self, _tag_input, _onboarding_confirm_btn, [], null, 0, Callable(self, "_handle_focus_scope_cancel")
+	)
 
 
 func open_dossier(initial_tab: String = "identity") -> void:
@@ -194,7 +195,7 @@ func open_dossier(initial_tab: String = "identity") -> void:
 	_play_sfx("ui_select")
 	var tab_btn: Button = _tab_buttons.get(_active_tab, null) as Button
 	_focus_scope.set_scroll_container(_dossier_scroll)
-	_focus_scope.open(self, tab_btn, _close_btn)
+	_focus_scope.open(self, tab_btn, _close_btn, [], null, 0, Callable(self, "_handle_focus_scope_cancel"))
 
 
 func close_terminal() -> void:
@@ -215,40 +216,24 @@ func close_terminal() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
-		if current_mode == Mode.DOSSIER:
-			get_viewport().set_input_as_handled()
-			close_terminal()
-			return
-		if current_mode == Mode.ONBOARDING:
-			get_viewport().set_input_as_handled()
-			if _allow_cancel:
-				open_dossier("account")
-			return
 	if _focus_scope.handle_input(event, _dossier_scroll):
 		return
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		if current_mode == Mode.DOSSIER:
-			if not _pending_confirm_action.is_empty() or _show_backup_picker:
-				_pending_confirm_action = ""
-				_pending_confirm_target = ""
-				_pending_confirm_label = ""
-				_show_backup_picker = false
-				_play_sfx("switch")
-				_populate_dossier_tab()
-			else:
-				close_terminal()
-		elif current_mode == Mode.ONBOARDING:
-			if _allow_cancel:
-				_on_onboarding_cancel_pressed()
-			else:
-				_on_onboarding_guest_pressed()
+func _handle_focus_scope_cancel() -> void:
+	if current_mode == Mode.DOSSIER:
+		if not _pending_confirm_action.is_empty() or _show_backup_picker:
+			_pending_confirm_action = ""
+			_pending_confirm_target = ""
+			_pending_confirm_label = ""
+			_show_backup_picker = false
+			_play_sfx("switch")
+			_populate_dossier_tab()
+		else:
+			close_terminal()
+	elif current_mode == Mode.ONBOARDING:
+		if _allow_cancel:
+			_on_onboarding_cancel_pressed()
 
 
 func _init_default_selections(from_profile: bool) -> void:
@@ -764,24 +749,16 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(_account_apply_btn)
 
-	var acc_av_lbl := Label.new()
+	var acc_av_lbl := UiThemeFactory.make_label("BADGE / AVATAR INVESTIGATIVO", "caption", UiThemeFactory.COL_DOSSIER)
 	acc_av_lbl.name = "AccountAvatarLabel"
-	acc_av_lbl.text = "BADGE / AVATAR INVESTIGATIVO"
-	acc_av_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(acc_av_lbl)
-	acc_av_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	edit_vbox.add_child(acc_av_lbl)
 
 	_account_avatar_btns = _build_avatar_selector(
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected, acc_av_lbl
 	)
 
-	var acc_f_lbl := Label.new()
+	var acc_f_lbl := UiThemeFactory.make_label("FIGHTER PREFERITO IN HUB", "caption", UiThemeFactory.COL_DOSSIER)
 	acc_f_lbl.name = "AccountFighterLabel"
-	acc_f_lbl.text = "FIGHTER PREFERITO IN HUB"
-	acc_f_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(acc_f_lbl)
-	acc_f_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	edit_vbox.add_child(acc_f_lbl)
 
 	_account_fighter_btns = _build_fighter_selector(
@@ -922,34 +899,27 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	if _show_backup_picker:
 		var bkp_panel := PanelContainer.new()
 		bkp_panel.name = "AccountBackupPickerPanel"
-		bkp_panel.add_theme_stylebox_override(
-			"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
+		UiThemeFactory.apply_panel_style(
+			bkp_panel, UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
 		)
 		parent.add_child(bkp_panel)
 
-		var b_vbox := VBoxContainer.new()
-		b_vbox.add_theme_constant_override("separation", 6)
+		var b_vbox := UiThemeFactory.make_vbox(6)
 		bkp_panel.add_child(b_vbox)
 
-		var b_hdr := Label.new()
-		b_hdr.text = tr("IDME_BACKUPS_HEADER")
-		UiThemeFactory.apply_caption(b_hdr)
-		b_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		var b_hdr := UiThemeFactory.make_label(
+			tr("IDME_BACKUPS_HEADER"), "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
+		)
 		b_vbox.add_child(b_hdr)
 
 		var backups: Array[Dictionary] = GameState.list_profile_backups()
 		if backups.is_empty():
-			var empty_lbl := Label.new()
-			empty_lbl.text = tr("IDME_BACKUPS_EMPTY")
-			empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			UiThemeFactory.apply_caption(empty_lbl)
-			empty_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			var empty_lbl := UiThemeFactory.make_label(tr("IDME_BACKUPS_EMPTY"), "caption", UiThemeFactory.COL_MUTED)
 			b_vbox.add_child(empty_lbl)
 		else:
 			for b_idx: int in range(backups.size()):
 				var b_entry: Dictionary = backups[b_idx]
-				var b_row := HBoxContainer.new()
-				b_row.add_theme_constant_override("separation", 8)
+				var b_row := UiThemeFactory.make_hbox(8)
 				b_vbox.add_child(b_row)
 
 				var b_lbl := Label.new()
@@ -1439,46 +1409,6 @@ func _on_export_backup_pressed() -> void:
 			_set_account_feedback(backup_fallback, UiThemeFactory.COL_DANGER, true)
 
 
-func _on_import_backup_pressed() -> void:
-	var backups_abs: String = ProjectSettings.globalize_path("user://backups")
-	DirAccess.make_dir_recursive_absolute(backups_abs)
-	if _import_dialog == null or not is_instance_valid(_import_dialog):
-		_import_dialog = FileDialog.new()
-		_import_dialog.name = "ImportBackupFileDialog"
-		_import_dialog.title = tr("IDME_IMPORT_DIALOG_TITLE")
-		_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-		_import_dialog.access = FileDialog.ACCESS_USERDATA
-		_import_dialog.filters = PackedStringArray(["*.json ; Backup JSON"])
-		_import_dialog.file_selected.connect(_on_import_backup_file_selected)
-		add_child(_import_dialog)
-	_import_dialog.current_dir = "user://backups"
-	_play_sfx("ui_beep")
-	if DisplayServer.get_name() != "headless":
-		_import_dialog.popup_centered_ratio(0.65)
-
-
-func _on_import_backup_file_selected(path: String) -> void:
-	var res: Dictionary = GameState.import_profile_backup(path)
-	if bool(res.get("ok", false)):
-		_init_default_selections(true)
-		_play_sfx("dossier")
-		_populate_dossier_tab()
-		var restored_tag: String = str(res.get("agent_tag", GameState.agent_tag))
-		var restored_uid: String = str(res.get("slug_uid", GameState.slug_uid))
-		_set_account_feedback(
-			"BACKUP RIPRISTINATO: %s (%s)" % [restored_tag, restored_uid], UiThemeFactory.COL_ACCENT, false
-		)
-		var fallback_ctrl: Control = (
-			_account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
-		)
-		UiFocusManager.grab_focus_deferred(fallback_ctrl)
-	else:
-		_play_sfx("glitch")
-		var import_fallback: String = "Impossibile importare il backup JSON. Verifica che il file selezionato sia un backup valido e riprova."
-		var err_msg: String = _format_error_with_recovery(str(res.get("error", "")), import_fallback)
-		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER, true)
-
-
 func _ordered_avatar_controls(btn_map: Dictionary) -> Array[Control]:
 	var out: Array[Control] = []
 	for av_v: Variant in GameState.AGENT_AVATARS:
@@ -1588,8 +1518,3 @@ func _wire_dossier_focus_neighbors() -> void:
 	if not backup_row.is_empty():
 		UiFocusManager.wire_horizontal_chain(backup_row, false)
 		UiFocusManager.link_vertical(prev_row, backup_row)
-
-
-func _safe_grab_focus(ctrl: Control) -> void:
-	if ctrl != null and is_instance_valid(ctrl) and ctrl.is_inside_tree() and ctrl.is_visible_in_tree():
-		ctrl.grab_focus()
