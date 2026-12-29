@@ -976,86 +976,87 @@ static func _push_i16(buf: PackedByteArray, idx: int, v: float) -> void:
 
 
 static func _synthesize_sfx(sfx_id: String) -> AudioStreamWAV:
+	var wav: AudioStreamWAV = null
 	match sfx_id:
 		"ui_beep":
-			return _gen_tone_sweep(780.0, 1020.0, 0.065, 0.25, "square")
+			wav = _gen_tone_sweep(780.0, 1020.0, 0.065, 0.25, "square")
 		"ui_select":
-			return _gen_tone_sweep(420.0, 840.0, 0.11, 0.28, "triangle")
+			wav = _gen_tone_sweep(420.0, 840.0, 0.11, 0.28, "triangle")
 		"ui_deny":
-			return _gen_ui_deny(0.15, 0.28)
+			wav = _gen_ui_deny(0.15, 0.28)
 		"jump":
-			return _gen_tone_sweep(190.0, 480.0, 0.14, 0.28, "sine")
+			wav = _gen_tone_sweep(190.0, 480.0, 0.14, 0.28, "sine")
 		"switch":
-			return _gen_tone_sweep(520.0, 260.0, 0.09, 0.26, "square")
+			wav = _gen_tone_sweep(520.0, 260.0, 0.09, 0.26, "square")
 		"slam":
-			return _gen_noise_boom(0.32, 0.65)
+			wav = _gen_noise_boom(0.32, 0.65)
 		"plasma":
-			return _gen_tone_sweep(1150.0, 260.0, 0.18, 0.34, "saw")
+			wav = _gen_tone_sweep(1150.0, 260.0, 0.18, 0.34, "saw")
 		"occult":
-			return _gen_chord([220.0, 261.6, 311.1, 440.0], 0.48, 0.26)
+			wav = _gen_chord([220.0, 261.6, 311.1, 440.0], 0.48, 0.26)
 		"hit":
-			return _gen_noise_boom(0.11, 0.50)
+			wav = _gen_noise_boom(0.11, 0.50)
 		"fatality":
-			return _gen_chord([110.0, 116.5, 220.0, 311.1], 0.65, 0.42)
+			wav = _gen_chord([110.0, 116.5, 220.0, 311.1], 0.65, 0.42)
 		"relay_on":
-			return _gen_chord([330.0, 440.0, 659.2], 0.42, 0.26)
+			wav = _gen_chord([330.0, 440.0, 659.2], 0.42, 0.26)
 		"glitch":
-			return _gen_glitch(0.28, 0.35)
+			wav = _gen_glitch(0.28, 0.35)
 		"dossier":
-			return _gen_chord([523.2, 659.2, 783.9], 0.24, 0.22)
+			wav = _gen_chord([523.2, 659.2, 783.9], 0.24, 0.22)
 		"tape_reverse":
-			return _gen_tape_reverse_sfx(0.55, 0.34)
+			wav = _gen_tape_reverse_sfx(0.55, 0.34)
 		"shrine_chime":
-			return _gen_shrine_chime(0.95, 0.38)
+			wav = _gen_shrine_chime(0.95, 0.38)
 		"radio_static":
-			return _gen_radio_static(0.36, 0.28)
+			wav = _gen_radio_static(0.36, 0.28)
 		"hit_blade":
-			return _gen_blade_impact(0.14, 0.52)
+			wav = _gen_blade_impact(0.14, 0.52)
 		"hit_chainsaw":
-			return _gen_chainsaw_impact(0.22, 0.56)
+			wav = _gen_chainsaw_impact(0.22, 0.56)
 		"hit_heavy":
-			return _gen_heavy_impact(0.24, 0.64)
+			wav = _gen_heavy_impact(0.24, 0.64)
 		"hit_blunt":
-			return _gen_noise_boom(0.10, 0.48)
+			wav = _gen_noise_boom(0.10, 0.48)
 		"hit_plasma":
-			return _gen_tone_sweep(1380.0, 210.0, 0.16, 0.42, "saw")
+			wav = _gen_tone_sweep(1380.0, 210.0, 0.16, 0.42, "saw")
 		"hit_occult":
-			return _gen_chord([185.0, 233.1, 311.1, 466.2], 0.26, 0.38)
+			wav = _gen_chord([185.0, 233.1, 311.1, 466.2], 0.26, 0.38)
 		"hit_bone":
-			return _gen_blade_impact(0.16, 0.50)
+			wav = _gen_blade_impact(0.16, 0.50)
 		"whoosh_light":
-			return _gen_whoosh(520.0, 180.0, 0.11, 0.30, 0.08)
+			wav = _gen_whoosh(520.0, 180.0, 0.11, 0.30, 0.08)
 		"whoosh_heavy":
-			return _gen_whoosh(290.0, 85.0, 0.20, 0.40, 0.14)
+			wav = _gen_whoosh(290.0, 85.0, 0.20, 0.40, 0.14)
 		"whoosh_blade":
-			return _gen_whoosh(940.0, 320.0, 0.14, 0.34, 0.28)
+			wav = _gen_whoosh(940.0, 320.0, 0.14, 0.34, 0.28)
 		"whoosh_chainsaw":
-			return _gen_chainsaw_impact(0.18, 0.38)
+			wav = _gen_chainsaw_impact(0.18, 0.38)
 		"whoosh_occult":
-			return _gen_whoosh(410.0, 140.0, 0.22, 0.34, 0.22)
+			wav = _gen_whoosh(410.0, 140.0, 0.22, 0.34, 0.22)
 		"whoosh_plasma":
-			return _gen_tone_sweep(780.0, 1520.0, 0.13, 0.30, "saw")
+			wav = _gen_tone_sweep(780.0, 1520.0, 0.13, 0.30, "saw")
 		"block_hit":
-			return _gen_block_impact(0.12, 0.46)
+			wav = _gen_block_impact(0.12, 0.46)
 		"super_armor":
-			return _gen_armor_clang(0.22, 0.48)
+			wav = _gen_armor_clang(0.22, 0.48)
 		"guard_break":
-			return _gen_guard_break(0.36, 0.62)
+			wav = _gen_guard_break(0.36, 0.62)
 		"footstep_light":
-			return _gen_footstep(0.065, 0.22, 130.0)
+			wav = _gen_footstep(0.065, 0.22, 130.0)
 		"footstep_heavy":
-			return _gen_footstep(0.085, 0.30, 78.0)
+			wav = _gen_footstep(0.085, 0.30, 78.0)
 		"effort_light":
-			return _gen_vocal_effort(170.0, 125.0, 620.0, 1320.0, 0.12, 0.34)
+			wav = _gen_vocal_effort(170.0, 125.0, 620.0, 1320.0, 0.12, 0.34)
 		"effort_heavy":
-			return _gen_vocal_effort(150.0, 96.0, 520.0, 1180.0, 0.20, 0.42)
+			wav = _gen_vocal_effort(150.0, 96.0, 520.0, 1180.0, 0.20, 0.42)
 		"effort_kiai":
-			return _gen_vocal_effort(215.0, 155.0, 760.0, 1680.0, 0.28, 0.46)
+			wav = _gen_vocal_effort(215.0, 155.0, 760.0, 1680.0, 0.28, 0.46)
 		"effort_hurt":
-			return _gen_vocal_effort(195.0, 112.0, 580.0, 1240.0, 0.17, 0.38)
+			wav = _gen_vocal_effort(195.0, 112.0, 580.0, 1240.0, 0.17, 0.38)
 		"effort_ko":
-			return _gen_vocal_effort(160.0, 72.0, 460.0, 980.0, 0.42, 0.44)
-	return null
+			wav = _gen_vocal_effort(160.0, 72.0, 460.0, 980.0, 0.42, 0.44)
+	return wav
 
 
 static func _synthesize_all_sfx() -> Dictionary:

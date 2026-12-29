@@ -417,15 +417,18 @@ static func spawn_fresnel_aura(
 	mi.scale = Vector3.ONE
 	parent.add_child(mi)
 	var base_i: float = float(get_style_preset(style).get("intensity", 1.6))
-	out_list.append(
-		{
-			"kind": "aura",
-			"node": mi,
-			"t": 0.0,
-			"dur": dur,
-			"target": target_scale,
-			"base_intensity": base_i,
-		}
+	(
+		out_list
+		. append(
+			{
+				"kind": "aura",
+				"node": mi,
+				"t": 0.0,
+				"dur": dur,
+				"target": target_scale,
+				"base_intensity": base_i,
+			}
+		)
 	)
 	return mi
 
