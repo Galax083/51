@@ -3227,6 +3227,102 @@ msgstr ""
 msgid "SETTINGS_RESET_PC"
 msgstr ""
 
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_CAM_LEFT"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_CAM_RIGHT"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_CAM_UP"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_CAM_DOWN"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_TOGGLE_AUTO_CAM"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_INTERACT"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_HUB_INTERACT"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_HUB_QUICK_MENU"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SWITCH_NEXT"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SWITCH_1"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SWITCH_2"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SWITCH_3"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_SWITCH_4"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_HELP"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_TRAINING_RESET"
+msgstr ""
+
+#: scripts/autoload/InputManager.gd
+msgid "INPUT_ACTION_TRAINING_PANEL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_CAT_COMBAT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_CAT_MOVEMENT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_CAT_CAMERA"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_CAT_HUB_WORLD"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_CAT_MENUS_TRAINING"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_UNBOUND_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_PAUSE_PROTECTED"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
+msgstr ""
+
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_TITLE"
 msgstr ""
