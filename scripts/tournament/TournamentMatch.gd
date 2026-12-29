@@ -3121,13 +3121,16 @@ func _init_callout_styles() -> void:
 		"punish": UiThemeFactory.COL_ACCENT,
 	}
 	_callout_styles = {
-		"first_attack": UiThemeFactory.make_accent_border_box_style(
+		"first_attack":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.08, 0.06, 0.02, 0.88), UiThemeFactory.COL_WARN, 4, 2, 4, 10, 4
 		),
-		"counter": UiThemeFactory.make_accent_border_box_style(
+		"counter":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.09, 0.025, 0.035, 0.88), UiThemeFactory.COL_DANGER, 4, 2, 4, 10, 4
 		),
-		"punish": UiThemeFactory.make_accent_border_box_style(
+		"punish":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.025, 0.065, 0.09, 0.88), UiThemeFactory.COL_ACCENT, 4, 2, 4, 10, 4
 		),
 	}
@@ -3159,14 +3162,17 @@ func _build_callout_lane(parent: VBoxContainer, lane_name: String, align_right: 
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if align_right else HORIZONTAL_ALIGNMENT_LEFT
 		badge.add_child(lbl)
 		lane.add_child(badge)
-		pool.append(
-			{
-				"panel": badge,
-				"label": lbl,
-				"timer": 0.0,
-				"duration": 0.0,
-				"tween": null,
-			}
+		(
+			pool
+			. append(
+				{
+					"panel": badge,
+					"label": lbl,
+					"timer": 0.0,
+					"duration": 0.0,
+					"tween": null,
+				}
+			)
 		)
 	return pool
 
@@ -3847,7 +3853,7 @@ func _on_attack_landed(
 				_e_combo_tween.tween_property(_e_combo_panel, "scale", Vector2.ONE, 0.14)
 
 	if not is_blocked and (attacker == _player_fighter or attacker == _enemy_fighter):
-		var is_enemy_att: bool = (attacker == _enemy_fighter)
+		var is_enemy_att: bool = attacker == _enemy_fighter
 		if not _round_first_attack_awarded:
 			_round_first_attack_awarded = true
 			_push_callout(is_enemy_att, "first_attack", "FIRST ATTACK")
@@ -3965,11 +3971,7 @@ func _finalize_ko_slowmo() -> void:
 		_enemy_fighter.set_victory()
 		var p2_perfect: bool = _is_fighter_full_hp(_enemy_fighter)
 		var p2_label: String = "P2" if _p2_is_local else "CPU"
-		_banner_lbl.text = (
-			"PERFECT K.O.! — PUNTO %s" % p2_label
-			if p2_perfect
-			else "K.O.! — PUNTO %s" % p2_label
-		)
+		_banner_lbl.text = ("PERFECT K.O.! — PUNTO %s" % p2_label if p2_perfect else "K.O.! — PUNTO %s" % p2_label)
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"

@@ -7903,52 +7903,56 @@ func _verify_match_history_and_telemetry() -> void:
 	GameState.match_history.clear()
 
 	# 1. Training mode and guest session must NOT persist match history or fighter records
-	EventBus.emit_match_finished(
-		"nastysean",
-		"mokujin",
-		"training",
-		true,
-		1,
-		0,
-		{
-			"player_id": "nastysean",
-			"opponent_id": "mokujin",
-			"p2_is_local": false,
-			"best_of": 1,
-			"p1_max_combo": 9,
-			"p2_max_combo": 0,
-			"p1_damage_dealt": 500,
-			"p2_damage_dealt": 0,
-			"duration_sec": 30,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"mokujin",
+			"training",
+			true,
+			1,
+			0,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "mokujin",
+				"p2_is_local": false,
+				"best_of": 1,
+				"p1_max_combo": 9,
+				"p2_max_combo": 0,
+				"p1_damage_dealt": 500,
+				"p2_damage_dealt": 0,
+				"duration_sec": 30,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
 	var training_skip_ok: bool = (
-		GameState.match_history.is_empty()
-		and GameState.fighter_records.is_empty()
-		and GameState.matches_played == 0
+		GameState.match_history.is_empty() and GameState.fighter_records.is_empty() and GameState.matches_played == 0
 	)
 
 	GameState.is_guest_session = true
-	EventBus.emit_match_finished(
-		"nastysean",
-		"sonny_sawjer",
-		"match",
-		true,
-		2,
-		1,
-		{
-			"player_id": "nastysean",
-			"opponent_id": "sonny_sawjer",
-			"p2_is_local": false,
-			"best_of": 3,
-			"p1_max_combo": 7,
-			"p2_max_combo": 4,
-			"p1_damage_dealt": 620,
-			"p2_damage_dealt": 410,
-			"duration_sec": 72,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"sonny_sawjer",
+			"match",
+			true,
+			2,
+			1,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "sonny_sawjer",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 7,
+				"p2_max_combo": 4,
+				"p1_damage_dealt": 620,
+				"p2_damage_dealt": 410,
+				"duration_sec": 72,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
 	var guest_skip_ok: bool = GameState.match_history.is_empty() and GameState.fighter_records.is_empty()
 	GameState.is_guest_session = false
@@ -7962,65 +7966,74 @@ func _verify_match_history_and_telemetry() -> void:
 	)
 
 	# 2. CPU, local P2, and tournament bracket matches record structured entries & per-fighter stats
-	EventBus.emit_match_finished(
-		"nastysean",
-		"sonny_sawjer",
-		"match",
-		true,
-		2,
-		1,
-		{
-			"player_id": "nastysean",
-			"opponent_id": "sonny_sawjer",
-			"p2_is_local": false,
-			"best_of": 3,
-			"p1_max_combo": 8,
-			"p2_max_combo": 5,
-			"p1_damage_dealt": 740,
-			"p2_damage_dealt": 520,
-			"duration_sec": 64,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"sonny_sawjer",
+			"match",
+			true,
+			2,
+			1,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "sonny_sawjer",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 8,
+				"p2_max_combo": 5,
+				"p1_damage_dealt": 740,
+				"p2_damage_dealt": 520,
+				"duration_sec": 64,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
-	EventBus.emit_match_finished(
-		"aledez",
-		"nastysean",
-		"match",
-		false,
-		1,
-		2,
-		{
-			"player_id": "nastysean",
-			"opponent_id": "aledez",
-			"p2_is_local": true,
-			"best_of": 3,
-			"p1_max_combo": 11,
-			"p2_max_combo": 9,
-			"p1_damage_dealt": 680,
-			"p2_damage_dealt": 810,
-			"duration_sec": 95,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"aledez",
+			"nastysean",
+			"match",
+			false,
+			1,
+			2,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "aledez",
+				"p2_is_local": true,
+				"best_of": 3,
+				"p1_max_combo": 11,
+				"p2_max_combo": 9,
+				"p1_damage_dealt": 680,
+				"p2_damage_dealt": 810,
+				"duration_sec": 95,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
-	EventBus.emit_match_finished(
-		"sonny_sawjer",
-		"dazz",
-		"tournament_bracket",
-		true,
-		2,
-		0,
-		{
-			"player_id": "sonny_sawjer",
-			"opponent_id": "dazz",
-			"p2_is_local": false,
-			"best_of": 3,
-			"p1_max_combo": 14,
-			"p2_max_combo": 3,
-			"p1_damage_dealt": 920,
-			"p2_damage_dealt": 310,
-			"duration_sec": 51,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"sonny_sawjer",
+			"dazz",
+			"tournament_bracket",
+			true,
+			2,
+			0,
+			{
+				"player_id": "sonny_sawjer",
+				"opponent_id": "dazz",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 14,
+				"p2_max_combo": 3,
+				"p1_damage_dealt": 920,
+				"p2_damage_dealt": 310,
+				"duration_sec": 51,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
 
 	var ns_rec: Dictionary = GameState.fighter_records.get("nastysean", {}) as Dictionary
@@ -8050,10 +8063,7 @@ func _verify_match_history_and_telemetry() -> void:
 		and recent_vs.size() == 2
 		and recent_tourn.size() == 1
 	)
-	_check(
-		records_ok,
-		"MatchHistory: CPU, local P2 & tournament matches persist history, fighter_records & filters OK"
-	)
+	_check(records_ok, "MatchHistory: CPU, local P2 & tournament matches persist history, fighter_records & filters OK")
 
 	# 3. Telemetry UI rendering (populated + filter + EN/IT locale + focus wiring + empty state)
 	var idme_t := IdMeTerminalOverlay.new()
@@ -8116,18 +8126,21 @@ func _verify_match_history_and_telemetry() -> void:
 
 	# 4. Eviction cap at 50 entries
 	for idx: int in range(55):
-		EventBus.emit_match_finished(
-			"nastysean",
-			"sonny_sawjer",
-			"match",
-			(idx % 2) == 0,
-			2,
-			0,
-			{
-				"player_id": "nastysean",
-				"opponent_id": "sonny_sawjer",
-				"duration_sec": idx + 1,
-			}
+		(
+			EventBus
+			. emit_match_finished(
+				"nastysean",
+				"sonny_sawjer",
+				"match",
+				(idx % 2) == 0,
+				2,
+				0,
+				{
+					"player_id": "nastysean",
+					"opponent_id": "sonny_sawjer",
+					"duration_sec": idx + 1,
+				}
+			)
 		)
 	var cap_ok: bool = (
 		GameState.match_history.size() == GameState.MAX_MATCH_HISTORY
