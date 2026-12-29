@@ -7,6 +7,7 @@ extends Control
 signal resume_requested
 signal mode_action_requested
 signal training_panel_requested
+signal tutorial_skip_requested
 signal return_to_hub_requested
 
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
@@ -21,6 +22,7 @@ var _settings_hdr: Label = null
 var _resume_btn: Button = null
 var _movelist_btn: Button = null
 var _training_panel_btn: Button = null
+var _tutorial_skip_btn: Button = null
 var _mode_action_btn: Button = null
 var _return_btn: Button = null
 
@@ -38,6 +40,7 @@ var _movelist_body: Label = null
 var _movelist_back_btn: Button = null
 
 var _is_training: bool = false
+var _is_tutorial: bool = false
 var _requires_forfeit_confirm: bool = false
 var _movelist_open: bool = false
 var _forfeit_open: bool = false
@@ -159,6 +162,14 @@ func _build_ui() -> void:
 	_training_panel_btn.visible = false
 	_training_panel_btn.pressed.connect(_on_training_panel_pressed)
 	actions_col.add_child(_training_panel_btn)
+
+	_tutorial_skip_btn = Button.new()
+	_tutorial_skip_btn.name = "TutorialSkipLessonButton"
+	_tutorial_skip_btn.text = tr("PAUSE_BTN_SKIP_LESSON")
+	_tutorial_skip_btn.custom_minimum_size = Vector2(0, 40)
+	_tutorial_skip_btn.visible = false
+	_tutorial_skip_btn.pressed.connect(_on_tutorial_skip_pressed)
+	actions_col.add_child(_tutorial_skip_btn)
 
 	_mode_action_btn = Button.new()
 	_mode_action_btn.name = "ModeActionButton"
@@ -306,14 +317,22 @@ func _configure_focus_neighbors() -> void:
 		_forfeit_confirm_btn.focus_neighbor_right = _forfeit_cancel_btn.get_path()
 
 
-func open_modal(is_training: bool, requires_forfeit_confirm: bool, movelist_text: String = "") -> void:
+func open_modal(
+	is_training: bool, requires_forfeit_confirm: bool, movelist_text: String = "", is_tutorial: bool = false
+) -> void:
 	_is_training = is_training
+	_is_tutorial = is_tutorial
 	_requires_forfeit_confirm = requires_forfeit_confirm
 	_movelist_open = false
 	_forfeit_open = false
 
 	if _title_lbl != null:
-		_title_lbl.text = tr("PAUSE_TRAINING_TITLE") if _is_training else tr("PAUSE_ARENA_TITLE")
+		if _is_tutorial:
+			_title_lbl.text = tr("PAUSE_TUTORIAL_TITLE")
+		elif _is_training:
+			_title_lbl.text = tr("PAUSE_TRAINING_TITLE")
+		else:
+			_title_lbl.text = tr("PAUSE_ARENA_TITLE")
 	if _subtitle_lbl != null:
 		_subtitle_lbl.text = tr("PAUSE_ARENA_SUBTITLE")
 	if _actions_hdr != null:
@@ -326,6 +345,8 @@ func open_modal(is_training: bool, requires_forfeit_confirm: bool, movelist_text
 		_movelist_btn.text = tr("PAUSE_BTN_MOVELIST")
 	if _training_panel_btn != null:
 		_training_panel_btn.text = tr("PAUSE_BTN_TRAINING_PANEL")
+	if _tutorial_skip_btn != null:
+		_tutorial_skip_btn.text = tr("PAUSE_BTN_SKIP_LESSON")
 	if _forfeit_lbl != null:
 		_forfeit_lbl.text = tr("PAUSE_FORFEIT_CONFIRM_BODY")
 	if _forfeit_cancel_btn != null:
@@ -341,20 +362,32 @@ func open_modal(is_training: bool, requires_forfeit_confirm: bool, movelist_text
 	if _preset_chk != null and is_instance_valid(_preset_chk):
 		_preset_chk.text = tr("SETTINGS_CONTROLS_KB_ONLY")
 	if _mode_badge_lbl != null:
-		if _is_training:
+		if _is_tutorial:
+			_mode_badge_lbl.text = tr("PAUSE_BADGE_TUTORIAL")
+		elif _is_training:
 			_mode_badge_lbl.text = tr("PAUSE_BADGE_TRAINING_04")
 		elif _requires_forfeit_confirm:
 			_mode_badge_lbl.text = tr("PAUSE_BADGE_TOURNAMENT")
 		else:
 			_mode_badge_lbl.text = tr("PAUSE_BADGE_MATCH_1V1")
 	if _training_panel_btn != null:
-		_training_panel_btn.visible = _is_training
+		_training_panel_btn.visible = _is_training and not _is_tutorial
+	if _tutorial_skip_btn != null:
+		_tutorial_skip_btn.visible = _is_tutorial
 	if _mode_action_btn != null:
-		_mode_action_btn.text = tr("PAUSE_BTN_RESET_TRAINING") if _is_training else tr("PAUSE_BTN_RESTART_MATCH")
+		if _is_tutorial:
+			_mode_action_btn.text = tr("PAUSE_BTN_RESTART_LESSON")
+		elif _is_training:
+			_mode_action_btn.text = tr("PAUSE_BTN_RESET_TRAINING")
+		else:
+			_mode_action_btn.text = tr("PAUSE_BTN_RESTART_MATCH")
 	if _return_btn != null:
-		_return_btn.text = (
-			tr("PAUSE_BTN_FORFEIT_TOURNAMENT") if _requires_forfeit_confirm else tr("PAUSE_BTN_RETURN_TERMINAL")
-		)
+		if _is_tutorial:
+			_return_btn.text = tr("PAUSE_BTN_EXIT_TUTORIAL")
+		elif _requires_forfeit_confirm:
+			_return_btn.text = tr("PAUSE_BTN_FORFEIT_TOURNAMENT")
+		else:
+			_return_btn.text = tr("PAUSE_BTN_RETURN_TERMINAL")
 	if _forfeit_panel != null:
 		_forfeit_panel.visible = false
 	if _main_content != null:
@@ -436,6 +469,10 @@ func _on_mode_action_pressed() -> void:
 
 func _on_training_panel_pressed() -> void:
 	training_panel_requested.emit()
+
+
+func _on_tutorial_skip_pressed() -> void:
+	tutorial_skip_requested.emit()
 
 
 func _on_return_pressed() -> void:

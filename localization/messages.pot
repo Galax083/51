@@ -2080,6 +2080,110 @@ msgid "IDME_STAT_VERSUS_VALUE"
 msgstr ""
 
 #: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_RECORDS_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_RECORDS_EMPTY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_FIGHTER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_WL"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_WINRATE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_MAX_COMBO"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_MAX_DMG"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_WL_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_WINRATE_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COMBO_HIT_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DMG_HP_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_COUNT_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_ALL"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_VERSUS"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_TOURNAMENT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_EMPTY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_FILTER_EMPTY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_OUTCOME_WIN"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_OUTCOME_LOSS"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_VERSUS_CPU"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_VERSUS_P2"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_TOURNAMENT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_VS_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_SCORE_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_META_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_TAB_ACCOUNT"
 msgstr ""
 
@@ -3913,6 +4017,26 @@ msgstr ""
 msgid "PAUSE_TRAINING_TITLE"
 msgstr ""
 
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BADGE_TUTORIAL"
+msgstr ""
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_EXIT_TUTORIAL"
+msgstr ""
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_RESTART_LESSON"
+msgstr ""
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_SKIP_LESSON"
+msgstr ""
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_TUTORIAL_TITLE"
+msgstr ""
+
 #: scripts/ui/GamepadReconnectModal.gd
 msgid "RECONNECT_BTN_RESUME_MATCH"
 msgstr ""
@@ -4125,4 +4249,40 @@ msgstr ""
 
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_CLOSE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_TUTORIAL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_HEADER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_DESC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PROGRESS_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_START_FULL_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PRACTICE_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_REPLAY_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_DONE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr ""
