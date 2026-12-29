@@ -221,6 +221,7 @@ static func refresh_node_high_contrast(root: Node) -> void:
 		for ch in n.get_children():
 			stack.append(ch)
 
+
 static func set_accessible_label(
 	ctrl: Control, accessible_name: String, accessible_description: String = "", tooltip: String = ""
 ) -> void:
@@ -395,7 +396,9 @@ class SegmentedBar:
 	var _track_sb: StyleBoxFlat = null
 	var _fill_sb: StyleBoxFlat = null
 
-	func _init(seg_count: int = 16, col: Color = Color("#39FF14"), min_sz: Vector2 = Vector2(180, 14), a11y_label: String = "") -> void:
+	func _init(
+		seg_count: int = 16, col: Color = Color("#39FF14"), min_sz: Vector2 = Vector2(180, 14), a11y_label: String = ""
+	) -> void:
 		segments = maxi(4, seg_count)
 		fill_color = Color(col.r, col.g, col.b, 1.0)
 		empty_color = Color(0.035294, 0.078431, 0.054902, 0.98)
