@@ -39,6 +39,13 @@ signal knocked_out(victim: FighterActor)
 signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
 signal action_denied(action_id: String, reason: String, detail: Dictionary)
+signal hit_telemetry_recorded(
+	attacker: FighterActor,
+	victim: FighterActor,
+	combo_scaling: float,
+	hit_classification: String,
+	is_blocked: bool
+)
 
 const GRAVITY := 25.0
 const MAX_HP := 1000.0
@@ -89,6 +96,8 @@ var jp: float = 0.0
 var fp: float = 0.0
 var final_bar_enabled: bool = false
 var combo_hits: int = 0
+var last_hit_combo_scaling: float = 1.0
+var last_hit_classification: String = ""
 
 var atk_stat: float = 4.0
 var def_stat: float = 4.0
@@ -869,6 +878,8 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	velocity = Vector3.ZERO
 	sim.reset_round()
 	_combo_damage_accum = 0.0
+	last_hit_combo_scaling = 1.0
+	last_hit_classification = ""
 	_clash_cooldown = 0.0
 	_last_relative_dir = InputManager.DIR_NEUTRAL
 	_reset_grab_chord_buffer()
@@ -2530,6 +2541,9 @@ func apply_move_to_victim(
 	var base_dmg := float(mv.get("dmg", 80.0)) * dmg_scale
 	var atk_weak := 0.78 if active_statuses.has("POISON") else 1.0
 	var combo_scaling := victim.sim.get_damage_scaling(victim.sim.combo_hits_taken)
+	var victim_pre_state := victim.sim.state
+	var victim_pre_move := victim.sim.active_move
+	var victim_pre_move_frame := victim.sim.move_frame
 	var raw_dmg := (
 		base_dmg * (0.88 + atk_stat * 0.04) * _damage_mult * atk_weak * sim.effective_modifier.atk_mult * combo_scaling
 	)
@@ -2634,7 +2648,20 @@ func apply_move_to_victim(
 			victim._enter_guard_broken()
 	if not is_blocked and weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		weapon_actor.play_impact_sfx(victim.global_position + Vector3(0.0, 1.15, 0.0))
+	var hit_classification := ""
+	if not is_blocked:
+		if victim_pre_state == FighterSimulation.State.GUARD_BROKEN:
+			hit_classification = "punish"
+		elif victim_pre_state == FighterSimulation.State.ATTACKING:
+			if victim_pre_move != null:
+				var victim_end_f: int = victim_pre_move.startup_frames + victim_pre_move.active_frames
+				hit_classification = "counter" if victim_pre_move_frame < victim_end_f else "punish"
+			else:
+				hit_classification = "counter"
+	last_hit_combo_scaling = combo_scaling
+	last_hit_classification = hit_classification
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
+	hit_telemetry_recorded.emit(self, victim, combo_scaling, hit_classification, is_blocked)
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_move_landed(
 			fighter_id, victim.fighter_id, str(mv.get("id", "")), final_dmg, is_blocked, is_finisher
