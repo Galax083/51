@@ -11,6 +11,7 @@ const SCENE_TITLE_SCREEN := "res://scenes/title/title_screen.tscn"
 const SCENE_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
 const SCENE_VIDEO_MONITOR := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const SCENE_TOP_SECRET := "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const VerifyProjectHelpers := preload("res://scripts/tools/verify_project_helpers.gd")
 
 var _failures: int = 0
 
@@ -220,7 +221,7 @@ func _ready() -> void:
 
 	# Igiene asset: nessun icon.svg*, docs/references/.gdignore presente e zero .import sotto docs/references/
 	var stray_ref_imports: Array[String] = []
-	_scan_dir("res://docs/references", ["import"], stray_ref_imports)
+	VerifyProjectHelpers.scan_dir("res://docs/references", ["import"], stray_ref_imports)
 	var icon_svg_absent := (
 		(not FileAccess.file_exists("res://icon.svg")) and (not FileAccess.file_exists("res://icon.svg.import"))
 	)
@@ -970,7 +971,7 @@ func _ready() -> void:
 
 	var forbidden_ext := ["mp4", "webm", "avi", "mov"]
 	var found_videos: Array[String] = []
-	_scan_dir("res://", forbidden_ext, found_videos)
+	VerifyProjectHelpers.scan_dir("res://", forbidden_ext, found_videos)
 	_check(found_videos.is_empty(), "Zero video esterni non autorizzati nel progetto (trovati: %s)" % str(found_videos))
 
 	# === v1.3 Checks: InputManager, CollisionLayers, BoneAttachment3D, ArenaWalls, SpringArm3D & CameraCut ===
@@ -3732,7 +3733,7 @@ func _ready() -> void:
 			var ftex_ok: bool = true
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath: String = fdir + "%s_%s.png" % [fid_67, role]
-				var tsz: Vector2i = _read_png_ihdr_size(tpath)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(tpath)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture fighter %s/%s invalida: %s" % [fid_67, role, str(tsz)])
 					ftex_ok = false
@@ -3790,7 +3791,9 @@ func _ready() -> void:
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath_pref: String = wdir + "%s_%s.png" % [wid_67, role]
 				var tpath_alt: String = wdir + "%s.png" % role
-				var tsz: Vector2i = _read_png_ihdr_size(tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(
+					tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt
+				)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture arma %s/%s invalida: %s" % [wid_67, role, str(tsz)])
 					wtex_ok = false
@@ -4226,7 +4229,7 @@ func _ready() -> void:
 		"bad_3d": [],
 		"bad_ui": [],
 	}
-	_audit_texture_imports_recursive("res://assets", tex_audit)
+	VerifyProjectHelpers.audit_texture_imports_recursive("res://assets", tex_audit)
 	var bad_3d_list: Array = tex_audit["bad_3d"]
 	var bad_ui_list: Array = tex_audit["bad_ui"]
 	if not bad_3d_list.is_empty():
@@ -5532,6 +5535,7 @@ func _ready() -> void:
 
 	var prev_sfx_vol: float = GameState.sfx_volume
 	var prev_voice_vol: float = GameState.voice_volume
+	var prev_music_vol: float = GameState.music_volume
 	var prev_music_muted: bool = GameState.music_muted
 	var prev_autoplay_music: bool = GameState.autoplay_title_music
 	var prev_captions_en: bool = GameState.captions_enabled
@@ -5653,10 +5657,43 @@ func _ready() -> void:
 			and jb_status_play.text.contains("Slug Lo-Fi")
 		)
 		t_acc._close_modal()
+		GameState.set_setting("music_volume", 0.80)
+		AudioManager.set_music_muted(true)
 		t_acc._open_settings_modal("audio")
+		var music_sl: HSlider = t_acc.find_child("AudioSlider_music_volume", true, false) as HSlider
+		var music_val_lbl: Label = t_acc.find_child("AudioValue_music_volume", true, false) as Label
+		var music_mute_chk: CheckButton = t_acc.find_child("AudioMusicMutedCheck", true, false) as CheckButton
+		var mute_ui_init_ok: bool = (
+			music_sl != null
+			and music_val_lbl != null
+			and music_mute_chk != null
+			and music_mute_chk.button_pressed
+			and music_val_lbl.text.contains("MUTO")
+		)
+		if music_sl != null:
+			music_sl.value = 0.40
+		var slider_keeps_mute_ok: bool = (
+			is_equal_approx(GameState.music_volume, 0.40)
+			and GameState.music_muted
+			and music_val_lbl != null
+			and music_val_lbl.text.contains("40%")
+			and music_val_lbl.text.contains("MUTO")
+		)
+		if music_mute_chk != null:
+			music_mute_chk.button_pressed = false
+		var unmute_toggle_ok: bool = (
+			not GameState.music_muted
+			and music_val_lbl != null
+			and not music_val_lbl.text.contains("MUTO")
+			and mute_btn != null
+			and not mute_btn.text.contains("MUTO")
+		)
 		var voice_sl_ok: bool = (
 			t_acc.find_child("AudioSlider_voice_volume", true, false) != null
 			and t_acc.find_child("AutoplayTitleMusicCheck", true, false) != null
+			and mute_ui_init_ok
+			and slider_keeps_mute_ok
+			and unmute_toggle_ok
 		)
 		t_acc._open_settings_modal("accessibility")
 		var cap_ui_ok: bool = (
@@ -5827,6 +5864,7 @@ func _ready() -> void:
 	AudioManager.reset_caption_cooldowns()
 	GameState.set_setting("sfx_volume", prev_sfx_vol)
 	GameState.set_setting("voice_volume", prev_voice_vol)
+	GameState.set_setting("music_volume", prev_music_vol)
 	GameState.set_setting("music_muted", prev_music_muted)
 	GameState.set_setting("autoplay_title_music", prev_autoplay_music)
 	GameState.set_setting("captions_enabled", prev_captions_en)
@@ -7746,8 +7784,10 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		var n: Node = pause_stack.pop_back()
 		if n is Label or n is Button:
 			var ctrl := n as Control
+			var fsz: int = ctrl.get_theme_font_size("font_size")
+			if n is Label and fsz < UiThemeFactory.MIN_FONT_SIZE:
+				pause_min_ok = false
 			if ctrl.has_meta("ui_typo_base_px"):
-				var fsz: int = ctrl.get_theme_font_size("font_size")
 				if fsz < UiThemeFactory.MIN_FONT_SIZE:
 					pause_min_ok = false
 				if (
@@ -7773,6 +7813,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	var recovery_ov: Node = get_tree().root.get_node_or_null("RuntimeRecoveryOverlay")
 	var recov_card: PanelContainer = recovery_ov.get("_card") as PanelContainer if recovery_ov != null else null
 	var recov_msg: Label = recovery_ov.get("_message_lbl") as Label if recovery_ov != null else null
+	var recov_backdrop: ColorRect = recovery_ov.get("_backdrop") as ColorRect if recovery_ov != null else null
 	var recov_panel_before: StyleBoxFlat = (
 		recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
 	)
@@ -7811,6 +7852,8 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		rec_panel_hc != null
 		and rec_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and rec_panel_hc.bg_color != rec_bg_before
+		and reconnect_ov._scrim != null
+		and reconnect_ov._scrim.color == UiThemeFactory.COL_HC_BG
 		and rec_sz_after > rec_sz_before
 	)
 	_check(rec_hc_ok, "UiThemeFactory: GamepadReconnectModal live High Contrast & ui_text_scale refresh OK")
@@ -7823,6 +7866,8 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		recov_panel_hc != null
 		and recov_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and recov_panel_hc.bg_color != recov_bg_before
+		and recov_backdrop != null
+		and recov_backdrop.color == UiThemeFactory.COL_HC_BG
 		and recov_sz_after > recov_sz_before
 	)
 	_check(recov_hc_ok, "UiThemeFactory: RuntimeRecoveryOverlay live High Contrast & ui_text_scale refresh OK")
@@ -7833,9 +7878,37 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		mv_panel_hc != null
 		and mv_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and mv_panel_hc.bg_color != mv_bg_before
+		and movelist_ov._backdrop != null
+		and movelist_ov._backdrop.color == UiThemeFactory.COL_HC_BG
 		and mv_sz_after > mv_sz_before
 	)
 	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
+
+	# Verify initial _build_ui() respects High Contrast when already enabled before instantiation
+	var recov_init_hc: CanvasLayer = _new_runtime_recovery_overlay()
+	add_child(recov_init_hc)
+	var recov_init_bg: ColorRect = recov_init_hc.get("_backdrop") as ColorRect
+	var recov_init_msg: Label = recov_init_hc.get("_message_lbl") as Label
+	var mv_init_hc := TournamentMovelistOverlay.new()
+	mv_init_hc.setup(false)
+	add_child(mv_init_hc)
+	var init_hc_ok: bool = (
+		recov_init_bg != null
+		and recov_init_bg.color == UiThemeFactory.COL_HC_BG
+		and recov_init_msg != null
+		and recov_init_msg.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+		and mv_init_hc._backdrop != null
+		and mv_init_hc._backdrop.color == UiThemeFactory.COL_HC_BG
+		and mv_init_hc.summary_label.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+		and mv_init_hc._footer_lbl.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+	)
+	_check(
+		init_hc_ok, "UiThemeFactory: Overlays built with High Contrast active initialize COL_HC_* surfaces/labels OK"
+	)
+	remove_child(recov_init_hc)
+	recov_init_hc.free()
+	remove_child(mv_init_hc)
+	mv_init_hc.free()
 
 	# Clean up temporary overlays and restore settings
 	remove_child(pause_ov)
@@ -8350,7 +8423,7 @@ func _verify_priority_focus_scope_stack() -> void:
 	#    and restores focus when dismissed
 	idme_s.open_dossier("identity")
 	var idme_owner_before: Control = get_viewport().gui_get_focus_owner()
-	var rro_s: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	var rro_s: CanvasLayer = _new_runtime_recovery_overlay()
 	add_child(rro_s)
 	rro_s.visible = true
 	rro_s.call("_open_recovery_focus_scope")
@@ -8869,32 +8942,8 @@ func _restore_active_profile_cfg(had_cfg: bool, prev_content: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.ACTIVE_PROFILE_CFG_PATH))
 
 
-func _read_png_ihdr_size(path: String) -> Vector2i:
-	if not FileAccess.file_exists(path):
-		return Vector2i(-1, -1)
-	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return Vector2i(-1, -1)
-	var hdr: PackedByteArray = f.get_buffer(24)
-	f.close()
-	if hdr.size() < 24:
-		return Vector2i(-1, -1)
-	if (
-		hdr[0] != 0x89
-		or hdr[1] != 0x50
-		or hdr[2] != 0x4E
-		or hdr[3] != 0x47
-		or hdr[4] != 0x0D
-		or hdr[5] != 0x0A
-		or hdr[6] != 0x1A
-		or hdr[7] != 0x0A
-	):
-		return Vector2i(-1, -1)
-	if hdr[12] != 0x49 or hdr[13] != 0x48 or hdr[14] != 0x44 or hdr[15] != 0x52:
-		return Vector2i(-1, -1)
-	var w: int = (int(hdr[16]) << 24) | (int(hdr[17]) << 16) | (int(hdr[18]) << 8) | int(hdr[19])
-	var h: int = (int(hdr[20]) << 24) | (int(hdr[21]) << 16) | (int(hdr[22]) << 8) | int(hdr[23])
-	return Vector2i(w, h)
+func _new_runtime_recovery_overlay() -> CanvasLayer:
+	return load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
 
 
 func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
@@ -8906,82 +8955,3 @@ func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
 		if item is Dictionary and str((item as Dictionary).get("name", "")) == target_name:
 			return true
 	return false
-
-
-func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		if not name.begins_with("."):
-			var full := path.path_join(name)
-			if dir.current_is_dir():
-				_scan_dir(full, forbidden, out_found)
-			else:
-				if forbidden.has(name.get_extension().to_lower()):
-					out_found.append(full)
-		name = dir.get_next()
-	dir.list_dir_end()
-
-
-func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var entry := dir.get_next()
-	while entry != "":
-		if not entry.begins_with("."):
-			var full := path.path_join(entry)
-			if dir.current_is_dir():
-				_audit_texture_imports_recursive(full, stats)
-			else:
-				var lower := entry.to_lower()
-				if (
-					lower.ends_with(".png.import")
-					or lower.ends_with(".jpg.import")
-					or lower.ends_with(".jpeg.import")
-					or lower.ends_with(".webp.import")
-				):
-					var cfg := ConfigFile.new()
-					var err := cfg.load(full)
-					var is_ui := full.begins_with("res://assets/ui/")
-					if is_ui:
-						stats["checked_ui"] = int(stats["checked_ui"]) + 1
-						if err != OK:
-							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
-							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var ui_meta: Variant = cfg.get_value("remap", "metadata", {})
-							var ui_vram_ok := (
-								(ui_meta is Dictionary) and bool((ui_meta as Dictionary).get("vram_texture", false))
-							)
-							if ui_mode != 2 or not ui_mip or not ui_vram_ok:
-								(stats["bad_ui"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s)" % [full, ui_mode, str(ui_mip), str(ui_vram_ok)]
-								)
-					else:
-						stats["checked_3d"] = int(stats["checked_3d"]) + 1
-						if err != OK:
-							(stats["bad_3d"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var mode := int(cfg.get_value("params", "compress/mode", -1))
-							var mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var norm := int(cfg.get_value("params", "compress/normal_map", 0))
-							var meta_var: Variant = cfg.get_value("remap", "metadata", {})
-							var vram_ok := (
-								(meta_var is Dictionary) and bool((meta_var as Dictionary).get("vram_texture", false))
-							)
-							var is_normal := (
-								("_normal" in lower) or lower.begins_with("normal_") or lower.begins_with("normal.")
-							)
-							var norm_ok := (not is_normal) or norm == 1
-							if mode != 2 or not mip or not vram_ok or not norm_ok:
-								(stats["bad_3d"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s norm=%d)" % [full, mode, str(mip), str(vram_ok), norm]
-								)
-		entry = dir.get_next()
-	dir.list_dir_end()

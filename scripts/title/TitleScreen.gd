@@ -53,7 +53,7 @@ var _id_badge_btn: Button
 var _id_me_terminal: IdMeTerminalOverlay = null
 var _music_mute_btn: Button = null
 var _settings_music_muted_chk: CheckButton = null
-var _settings_music_muted_badge: Label = null
+var _settings_music_value_lbl: Label = null
 var _vignette_rect: ColorRect
 var _badge_lbl: Label = null
 var _subtitle_lbl: Label = null
@@ -936,12 +936,20 @@ func _on_music_mute_changed(_is_muted: bool) -> void:
 		_refresh_album_tab("jukebox")
 
 
+func _format_music_volume_label(volume: float, muted: bool) -> String:
+	var pct_text: String = "%d%%" % int(roundf(volume * 100.0))
+	return "%s (MUTO)" % pct_text if muted else pct_text
+
+
 func _sync_settings_audio_mute_ui() -> void:
 	var muted: bool = AudioManager.is_music_muted()
 	if _settings_music_muted_chk != null and is_instance_valid(_settings_music_muted_chk):
 		_settings_music_muted_chk.set_pressed_no_signal(muted)
-	if _settings_music_muted_badge != null and is_instance_valid(_settings_music_muted_badge):
-		_settings_music_muted_badge.visible = muted
+	if _settings_music_value_lbl != null and is_instance_valid(_settings_music_value_lbl):
+		_settings_music_value_lbl.text = _format_music_volume_label(GameState.music_volume, muted)
+		UiThemeFactory.set_text_color(
+			_settings_music_value_lbl, UiThemeFactory.COL_WARN if muted else UiThemeFactory.COL_TEXT
+		)
 
 
 func _update_music_mute_button() -> void:
@@ -1492,7 +1500,7 @@ func _build_settings_video_tab() -> void:
 
 func _build_settings_audio_tab() -> void:
 	_settings_music_muted_chk = null
-	_settings_music_muted_badge = null
+	_settings_music_value_lbl = null
 	var sliders := [
 		{"key": "master_volume", "label": tr("SETTINGS_AUDIO_MASTER"), "val": GameState.master_volume},
 		{"key": "music_volume", "label": tr("SETTINGS_AUDIO_MUSIC"), "val": GameState.music_volume},
@@ -1513,28 +1521,25 @@ func _build_settings_audio_tab() -> void:
 		sl.custom_minimum_size = Vector2(280, 24)
 		var pct := Label.new()
 		pct.name = "AudioValue_" + skey
-		pct.text = "%d%%" % int(roundf(float(s["val"]) * 100.0))
+		if skey == "music_volume":
+			pct.text = _format_music_volume_label(float(s["val"]), GameState.music_muted)
+			UiThemeFactory.set_text_color(
+				pct, UiThemeFactory.COL_WARN if GameState.music_muted else UiThemeFactory.COL_TEXT
+			)
+			_settings_music_value_lbl = pct
+		else:
+			pct.text = "%d%%" % int(roundf(float(s["val"]) * 100.0))
 		pct.custom_minimum_size = Vector2(60, 0)
 		sl.value_changed.connect(
 			func(v: float):
-				pct.text = "%d%%" % int(roundf(v * 100.0))
+				if skey == "music_volume":
+					pct.text = _format_music_volume_label(v, GameState.music_muted)
+				else:
+					pct.text = "%d%%" % int(roundf(v * 100.0))
 				GameState.set_setting(skey, v)
-				if skey == "music_volume" and v > 0.0 and GameState.music_muted:
-					AudioManager.set_music_muted(false)
-					if AudioManager.get_current_track().is_empty():
-						AudioManager.play_music("slug_lofi")
 		)
 		row.add_child(sl)
 		row.add_child(pct)
-		if skey == "music_volume":
-			var muted_lbl := Label.new()
-			muted_lbl.name = "AudioMusicMutedIndicator"
-			muted_lbl.text = "🔇 MUTO"
-			muted_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-			muted_lbl.visible = GameState.music_muted
-			UiThemeFactory.set_text_color(muted_lbl, UiThemeFactory.COL_WARN)
-			row.add_child(muted_lbl)
-			_settings_music_muted_badge = muted_lbl
 
 	var music_muted_chk := CheckButton.new()
 	music_muted_chk.name = "AudioMusicMutedCheck"
