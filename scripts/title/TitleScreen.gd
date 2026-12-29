@@ -742,6 +742,7 @@ func _complete_remap_capture(captured_event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	_refresh_settings_tab("controls", _remap_button_name(target_action, target_scope, target_slot))
 
+
 func _handle_unbind_action(action_id: String, scope: String, slot_index: int = -1, focus_target: String = "") -> void:
 	_awaiting_remap_action = ""
 	_awaiting_remap_scope = ""
@@ -752,11 +753,18 @@ func _handle_unbind_action(action_id: String, scope: String, slot_index: int = -
 	_remap_status_is_swap = false
 	if ok:
 		_remap_status_is_warning = false
-		var scope_lbl: String = tr("SETTINGS_REMAP_SCOPE_CONTROLLER") if scope == InputManager.BINDING_SCOPE_GAMEPAD else tr("SETTINGS_REMAP_SCOPE_PC")
-		_remap_status_message = tr("SETTINGS_REMAP_UNBOUND_FMT") % [
-			str(_last_remap_info.get("action_label", action_id)),
-			scope_lbl,
-		]
+		var scope_lbl: String = (
+			tr("SETTINGS_REMAP_SCOPE_CONTROLLER")
+			if scope == InputManager.BINDING_SCOPE_GAMEPAD
+			else tr("SETTINGS_REMAP_SCOPE_PC")
+		)
+		_remap_status_message = (
+			tr("SETTINGS_REMAP_UNBOUND_FMT")
+			% [
+				str(_last_remap_info.get("action_label", action_id)),
+				scope_lbl,
+			]
+		)
 		AudioManager.play_sfx("ui_select")
 	elif bool(_last_remap_info.get("blocked", false)):
 		_remap_status_is_warning = true
@@ -807,7 +815,7 @@ func _input(event: InputEvent) -> void:
 					return
 				_complete_remap_capture(jm)
 				return
-			elif event is InputEventKey:
+			if event is InputEventKey:
 				var gke := event as InputEventKey
 				if gke.pressed and not gke.echo:
 					var gcode: Key = gke.physical_keycode if gke.physical_keycode != 0 else gke.keycode
@@ -825,55 +833,53 @@ func _input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 				return
 			return
-		else:
-			if event is InputEventKey:
-				var ke := event as InputEventKey
-				var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
-				if ke.pressed:
-					if ke.echo:
-						get_viewport().set_input_as_handled()
-						return
-					if code == KEY_DELETE and not ke.ctrl_pressed and not ke.alt_pressed and not ke.shift_pressed:
-						var tgt_act := _awaiting_remap_action
-						var tgt_sc := _awaiting_remap_scope
-						var tgt_sl := _awaiting_remap_slot
-						get_viewport().set_input_as_handled()
-						_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
-						return
-					if _is_modifier_keycode(code):
-						_pending_modifier_key = ke.duplicate() as InputEventKey
-						get_viewport().set_input_as_handled()
-						return
-					_pending_modifier_key = null
-					_complete_remap_capture(ke)
+		if event is InputEventKey:
+			var ke := event as InputEventKey
+			var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
+			if ke.pressed:
+				if ke.echo:
+					get_viewport().set_input_as_handled()
 					return
-				else:
-					if _pending_modifier_key != null and _is_modifier_keycode(code):
-						var pending_code: Key = (
-							_pending_modifier_key.physical_keycode
-							if _pending_modifier_key.physical_keycode != 0
-							else _pending_modifier_key.keycode
-						)
-						if pending_code == code:
-							var standalone := InputEventKey.new()
-							standalone.physical_keycode = code
-							standalone.keycode = code
-							standalone.pressed = true
-							_complete_remap_capture(standalone)
-							return
+				if code == KEY_DELETE and not ke.ctrl_pressed and not ke.alt_pressed and not ke.shift_pressed:
+					var tgt_act := _awaiting_remap_action
+					var tgt_sc := _awaiting_remap_scope
+					var tgt_sl := _awaiting_remap_slot
+					get_viewport().set_input_as_handled()
+					_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
 					return
-			elif event is InputEventMouseButton:
-				var mb := event as InputEventMouseButton
-				if not mb.pressed:
+				if _is_modifier_keycode(code):
+					_pending_modifier_key = ke.duplicate() as InputEventKey
+					get_viewport().set_input_as_handled()
 					return
 				_pending_modifier_key = null
-				_complete_remap_capture(mb)
+				_complete_remap_capture(ke)
 				return
-			elif event is InputEventJoypadButton:
-				if (event as InputEventJoypadButton).pressed:
-					get_viewport().set_input_as_handled()
-				return
+			if _pending_modifier_key != null and _is_modifier_keycode(code):
+				var pending_code: Key = (
+					_pending_modifier_key.physical_keycode
+					if _pending_modifier_key.physical_keycode != 0
+					else _pending_modifier_key.keycode
+				)
+				if pending_code == code:
+					var standalone := InputEventKey.new()
+					standalone.physical_keycode = code
+					standalone.keycode = code
+					standalone.pressed = true
+					_complete_remap_capture(standalone)
+					return
 			return
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if not mb.pressed:
+				return
+			_pending_modifier_key = null
+			_complete_remap_capture(mb)
+			return
+		if event is InputEventJoypadButton:
+			if (event as InputEventJoypadButton).pressed:
+				get_viewport().set_input_as_handled()
+			return
+		return
 	if _loading_layer != null and _loading_layer.visible:
 		if _loading_focus_scope.handle_input(event):
 			return
@@ -942,8 +948,7 @@ func _sync_settings_audio_mute_ui() -> void:
 	if _settings_music_value_lbl != null and is_instance_valid(_settings_music_value_lbl):
 		_settings_music_value_lbl.text = _format_music_volume_label(GameState.music_volume, muted)
 		UiThemeFactory.set_text_color(
-			_settings_music_value_lbl,
-			UiThemeFactory.COL_WARN if muted else UiThemeFactory.COL_TEXT
+			_settings_music_value_lbl, UiThemeFactory.COL_WARN if muted else UiThemeFactory.COL_TEXT
 		)
 
 
@@ -1672,8 +1677,16 @@ func _build_settings_controls_tab() -> void:
 	if not _remap_status_message.is_empty():
 		var status_panel := PanelContainer.new()
 		status_panel.name = "ControlsRemapStatusBanner"
-		var border_col: Color = UiThemeFactory.COL_DANGER if _remap_status_is_warning else (UiThemeFactory.COL_ACCENT if _remap_status_is_swap else UiThemeFactory.COL_CYAN)
-		var bg_col: Color = Color(0.22, 0.05, 0.06, 0.90) if _remap_status_is_warning else (Color(0.04, 0.16, 0.08, 0.90) if _remap_status_is_swap else Color(0.04, 0.14, 0.20, 0.88))
+		var border_col: Color = (
+			UiThemeFactory.COL_DANGER
+			if _remap_status_is_warning
+			else (UiThemeFactory.COL_ACCENT if _remap_status_is_swap else UiThemeFactory.COL_CYAN)
+		)
+		var bg_col: Color = (
+			Color(0.22, 0.05, 0.06, 0.90)
+			if _remap_status_is_warning
+			else (Color(0.04, 0.16, 0.08, 0.90) if _remap_status_is_swap else Color(0.04, 0.14, 0.20, 0.88))
+		)
 		var status_sb := UiThemeFactory.make_panel_style(border_col, bg_col, 1, 14, 12, 6)
 		UiThemeFactory.apply_panel_style(status_panel, status_sb)
 		tab_root.add_child(status_panel)

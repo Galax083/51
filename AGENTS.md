@@ -31,7 +31,7 @@
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
 
 ## Parità CI & Release Locale (`.github/workflows/ci.yml` e `.github/workflows/release-windows.yml`)
-Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify`, `godot-export-check` e `python-tools`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
+Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify`, `godot-export-check`, `python-tools` e `lint-and-guardrails`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
 
 1. **Import risorse Godot 4.8 (headless):**
    ```bash
@@ -79,19 +79,21 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
      python3 tools/release_sync.py --version 0.7 --local-step --godot-check
      ```
    - `tools/release_sync.py` è **fail-closed di default**: se `GODOT_BIN` non esiste, la verifica fallisce con exit code non-zero. Per saltare intenzionalmente la verifica locale Godot è necessario passare esplicitamente `--skip-godot-verify` (incompatibile con `--godot-check`).
-8. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
-   - Attivazione una tantum (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):
+8. **Lint & Guardrails (job CI `lint-and-guardrails`: `pre-commit`, `gitleaks` e `tools/pre_commit_check.py`):**
+   - Comandi locali equivalenti al job `lint-and-guardrails` in `.github/workflows/ci.yml`:
+     ```bash
+     pre-commit run --all-files --show-diff-on-failure
+     gitleaks dir --config=.gitleaks.toml --redact --verbose .
+     python3 tools/pre_commit_check.py --all
+     ```
+   - Attivazione una tantum degli hook Git locali zero-install (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):
      ```bash
      git config core.hooksPath .githooks
      ```
-   - Esecuzione manuale su tutto il repository (controlla sintassi `.py` via `py_compile`, `.json` via `json.loads`, sintassi Godot 3 vietata nei `.gd`, secret Discord/Telegram/private key escludendo `.env.example`, più `ruff` e `gdlint` se presenti nel `PATH`):
-     ```bash
-     python tools/pre_commit_check.py --all
-     ```
-   - Linter opzionali (eseguiti automaticamente in modalità strict se installati, oppure obbligatori con `--strict-tools`):
+   - Linter opzionali in `tools/pre_commit_check.py` (eseguiti automaticamente in modalità strict se installati, oppure obbligatori con `--strict-tools`):
      ```bash
      pip install ruff gdtoolkit
-     python tools/pre_commit_check.py --all --strict-tools
+     python3 tools/pre_commit_check.py --all --strict-tools
      ```
 
 ## Guardrail Pre-Commit Locale (`.pre-commit-config.yaml`)

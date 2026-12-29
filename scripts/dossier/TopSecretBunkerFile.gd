@@ -781,8 +781,12 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 
 	_cam_buttons.clear()
 	for cam_btn: Button in [
-		_make_cam_button("RotLeftBtn", "⟲", _on_rotate_left_pressed, "Ruota anteprima 3D a sinistra", "Ruota modello a sinistra"),
-		_make_cam_button("RotRightBtn", "⟳", _on_rotate_right_pressed, "Ruota anteprima 3D a destra", "Ruota modello a destra"),
+		_make_cam_button(
+			"RotLeftBtn", "⟲", _on_rotate_left_pressed, "Ruota anteprima 3D a sinistra", "Ruota modello a sinistra"
+		),
+		_make_cam_button(
+			"RotRightBtn", "⟳", _on_rotate_right_pressed, "Ruota anteprima 3D a destra", "Ruota modello a destra"
+		),
 		_make_cam_button("ZoomOutBtn", "−", _on_zoom_out_pressed, "Riduci zoom anteprima 3D", "Allontana telecamera"),
 		_make_cam_button("ZoomInBtn", "+", _on_zoom_in_pressed, "Aumenta zoom anteprima 3D", "Avvicina telecamera"),
 	]:
@@ -790,7 +794,9 @@ func _build_preview_viewport(parent: VBoxContainer) -> void:
 		_cam_buttons.append(cam_btn)
 
 
-func _make_cam_button(btn_name: String, label_txt: String, callback: Callable, a11y_name: String = "", tooltip_txt: String = "") -> Button:
+func _make_cam_button(
+	btn_name: String, label_txt: String, callback: Callable, a11y_name: String = "", tooltip_txt: String = ""
+) -> Button:
 	var btn := Button.new()
 	btn.name = btn_name
 	btn.text = label_txt
@@ -1281,16 +1287,19 @@ func _format_move_row_accessible_name(
 ) -> String:
 	var cost_desc: String = "nessun costo" if cost_text == "-" else cost_text
 	var status_desc: String = "completata" if is_done else "non completata"
-	return "Mossa %02d: %s, comando %s, frame avvio %d attivi %d recupero %d, costo %s, stato %s" % [
-		index_one_based,
-		mv_name,
-		formatted_input,
-		startup_f,
-		active_f,
-		recovery_f,
-		cost_desc,
-		status_desc,
-	]
+	return (
+		"Mossa %02d: %s, comando %s, frame avvio %d attivi %d recupero %d, costo %s, stato %s"
+		% [
+			index_one_based,
+			mv_name,
+			formatted_input,
+			startup_f,
+			active_f,
+			recovery_f,
+			cost_desc,
+			status_desc,
+		]
+	)
 
 
 func _extract_moves_list(fighter_id: String) -> Array[Dictionary]:
@@ -1396,7 +1405,7 @@ func _refresh_tab_highlights() -> void:
 		var btn: Button = _tab_buttons[i]
 		if btn == null:
 			continue
-		var is_sel: bool = (i == _current_tab)
+		var is_sel: bool = i == _current_tab
 		UiThemeFactory.style_tab_button(btn, is_sel, _current_accent)
 		var sb: StyleBox = btn.get_theme_stylebox("normal") if btn.has_theme_stylebox_override("normal") else null
 		var fc: Variant = btn.get_theme_color("font_color") if btn.has_theme_color_override("font_color") else null
@@ -1411,7 +1420,7 @@ func _refresh_move_row_highlights() -> void:
 		var btn: Button = _move_row_buttons[i]
 		if btn == null:
 			continue
-		var is_sel: bool = (i == _selected_move_index)
+		var is_sel: bool = i == _selected_move_index
 		if is_sel:
 			UiThemeFactory.style_button_colors(
 				btn,
@@ -1421,9 +1430,7 @@ func _refresh_move_row_highlights() -> void:
 				2
 			)
 			UiThemeFactory.apply_toggle_button_state(
-				btn,
-				true,
-				btn.get_theme_stylebox("normal") if btn.has_theme_stylebox_override("normal") else null
+				btn, true, btn.get_theme_stylebox("normal") if btn.has_theme_stylebox_override("normal") else null
 			)
 		else:
 			UiThemeFactory.apply_toggle_button_state(btn, false)

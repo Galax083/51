@@ -102,7 +102,7 @@ static var _source_texture_cache: Dictionary = {}
 static var _head_portrait_cache: Dictionary = {}
 
 
-static func get_text_scale(max_scale: float = MAX_TEXT_SCALE) -> float:
+static func _get_text_scale(max_scale: float = MAX_TEXT_SCALE) -> float:
 	var raw_scale: float = 1.0
 	var ml := Engine.get_main_loop()
 	if ml is SceneTree:
@@ -117,7 +117,7 @@ static func get_text_scale(max_scale: float = MAX_TEXT_SCALE) -> float:
 
 static func scaled_font_size(base_px: int, max_scale: float = MAX_TEXT_SCALE) -> int:
 	var safe_base: int = maxi(MIN_FONT_SIZE, base_px)
-	return maxi(MIN_FONT_SIZE, int(roundf(float(safe_base) * get_text_scale(max_scale))))
+	return maxi(MIN_FONT_SIZE, int(roundf(float(safe_base) * _get_text_scale(max_scale))))
 
 
 static func apply_font_size(ctrl: Control, base_px: int, max_scale: float = MAX_TEXT_SCALE) -> void:
@@ -150,11 +150,11 @@ static func apply_heading(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> v
 	apply_font_size(ctrl, FONT_HEADING, max_scale)
 
 
-static func apply_title(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
+static func _apply_title(ctrl: Control, max_scale: float = MAX_TEXT_SCALE) -> void:
 	apply_font_size(ctrl, FONT_TITLE, max_scale)
 
 
-static func apply_role(ctrl: Control, role: String, max_scale: float = MAX_TEXT_SCALE) -> void:
+static func _apply_role(ctrl: Control, role: String, max_scale: float = MAX_TEXT_SCALE) -> void:
 	if ctrl == null:
 		return
 	match role:
@@ -169,7 +169,7 @@ static func apply_role(ctrl: Control, role: String, max_scale: float = MAX_TEXT_
 		"heading":
 			apply_heading(ctrl, max_scale)
 		"title":
-			apply_title(ctrl, max_scale)
+			_apply_title(ctrl, max_scale)
 		_:
 			if role.is_valid_int():
 				apply_font_size(ctrl, int(role), max_scale)
@@ -232,6 +232,7 @@ static func refresh_node_high_contrast(root: Node) -> void:
 			(n as Control).add_theme_font_size_override("font_size", scaled_font_size(base_px, max_sc))
 		for ch in n.get_children():
 			stack.append(ch)
+
 
 static func set_accessible_label(
 	ctrl: Control, accessible_name: String, accessible_description: String = "", tooltip: String = ""
@@ -407,7 +408,9 @@ class SegmentedBar:
 	var _track_sb: StyleBoxFlat = null
 	var _fill_sb: StyleBoxFlat = null
 
-	func _init(seg_count: int = 16, col: Color = Color("#39FF14"), min_sz: Vector2 = Vector2(180, 14), a11y_label: String = "") -> void:
+	func _init(
+		seg_count: int = 16, col: Color = Color("#39FF14"), min_sz: Vector2 = Vector2(180, 14), a11y_label: String = ""
+	) -> void:
 		segments = maxi(4, seg_count)
 		fill_color = Color(col.r, col.g, col.b, 1.0)
 		empty_color = Color(0.035294, 0.078431, 0.054902, 0.98)
@@ -526,7 +529,7 @@ static func set_text_color(ctrl: Control, color: Color, key: String = "font_colo
 	ctrl.add_theme_color_override(key, color)
 
 
-static func set_button_colors(
+static func _set_button_colors(
 	btn: Button,
 	normal: Color,
 	hover: Color = Color(-1, -1, -1, -1),
@@ -569,7 +572,7 @@ static func apply_label_stylebox(lbl: Label, sb: StyleBox, key: String = "normal
 	lbl.add_theme_stylebox_override(key, sb)
 
 
-static func make_flat_box_style(
+static func _make_flat_box_style(
 	bg: Color,
 	border: Color,
 	bw_left: int = 1,
@@ -613,13 +616,7 @@ static func make_flat_box_style(
 
 
 static func make_accent_border_box_style(
-	bg: Color,
-	border: Color,
-	left_w: int = 4,
-	other_w: int = 1,
-	radius: int = 4,
-	margin_h: int = 0,
-	margin_v: int = 0
+	bg: Color, border: Color, left_w: int = 4, other_w: int = 1, radius: int = 4, margin_h: int = 0, margin_v: int = 0
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
 	var eff_other := maxi(2, other_w) if hc else other_w
@@ -653,11 +650,7 @@ static func make_accent_border_box_style(
 
 
 static func make_mutable_panel_style(
-	border_color: Color = COL_ACCENT,
-	bg_color: Color = COL_BG_SOLID,
-	border_w: int = 2,
-	radius: int = 10,
-	pad: int = 2
+	border_color: Color = COL_ACCENT, bg_color: Color = COL_BG_SOLID, border_w: int = 2, radius: int = 10, pad: int = 2
 ) -> StyleBoxFlat:
 	var hc := is_high_contrast()
 	var sb := StyleBoxFlat.new()
@@ -674,77 +667,38 @@ static func make_mutable_panel_style(
 
 
 static func apply_flat_panel(
-	panel: PanelContainer,
-	variant: String = "row",
-	accent: Color = COL_FLAT_BORDER,
-	pad_x: int = -1,
-	pad_y: int = -1
+	panel: PanelContainer, variant: String = "row", accent: Color = COL_FLAT_BORDER, pad_x: int = -1, pad_y: int = -1
 ) -> PanelContainer:
 	if panel == null:
 		return null
 	var sb: StyleBoxFlat
 	match variant:
 		"main":
-			sb = make_flat_box_style(
+			sb = _make_flat_box_style(
 				COL_FLAT_PANEL_BG, COL_FLAT_BORDER, 1, 1, 1, 1, 0 if pad_x < 0 else pad_x, 0 if pad_y < 0 else pad_y, 6
 			)
 		"strip_top":
-			sb = make_flat_box_style(
-				COL_FLAT_STRIP_BG,
-				COL_FLAT_BORDER,
-				0,
-				0,
-				0,
-				1,
-				18 if pad_x < 0 else pad_x,
-				10 if pad_y < 0 else pad_y
+			sb = _make_flat_box_style(
+				COL_FLAT_STRIP_BG, COL_FLAT_BORDER, 0, 0, 0, 1, 18 if pad_x < 0 else pad_x, 10 if pad_y < 0 else pad_y
 			)
 		"strip_bottom":
-			sb = make_flat_box_style(
-				COL_FLAT_STRIP_BG,
-				COL_FLAT_BORDER,
-				0,
-				0,
-				1,
-				0,
-				18 if pad_x < 0 else pad_x,
-				9 if pad_y < 0 else pad_y
+			sb = _make_flat_box_style(
+				COL_FLAT_STRIP_BG, COL_FLAT_BORDER, 0, 0, 1, 0, 18 if pad_x < 0 else pad_x, 9 if pad_y < 0 else pad_y
 			)
 		"rail":
-			sb = make_flat_box_style(
-				COL_FLAT_RAIL_BG,
-				COL_FLAT_BORDER,
-				0,
-				1,
-				0,
-				0,
-				16 if pad_x < 0 else pad_x,
-				16 if pad_y < 0 else pad_y
+			sb = _make_flat_box_style(
+				COL_FLAT_RAIL_BG, COL_FLAT_BORDER, 0, 1, 0, 0, 16 if pad_x < 0 else pad_x, 16 if pad_y < 0 else pad_y
 			)
 		"badge":
-			sb = make_flat_box_style(
-				COL_FLAT_RAIL_BG,
-				accent,
-				1,
-				1,
-				1,
-				1,
-				10 if pad_x < 0 else pad_x,
-				4 if pad_y < 0 else pad_y
+			sb = _make_flat_box_style(
+				COL_FLAT_RAIL_BG, accent, 1, 1, 1, 1, 10 if pad_x < 0 else pad_x, 4 if pad_y < 0 else pad_y
 			)
 		"pill":
-			sb = make_flat_box_style(
-				COL_FLAT_STRIP_BG,
-				accent,
-				1,
-				1,
-				1,
-				1,
-				7 if pad_x < 0 else pad_x,
-				3 if pad_y < 0 else pad_y
+			sb = _make_flat_box_style(
+				COL_FLAT_STRIP_BG, accent, 1, 1, 1, 1, 7 if pad_x < 0 else pad_x, 3 if pad_y < 0 else pad_y
 			)
 		"warn":
-			sb = make_flat_box_style(
+			sb = _make_flat_box_style(
 				Color(0.16, 0.04, 0.07, 0.82),
 				COL_CRIMSON,
 				2,
@@ -755,27 +709,12 @@ static func apply_flat_panel(
 				14 if pad_y < 0 else pad_y
 			)
 		"countdown":
-			sb = make_flat_box_style(
-				COL_FLAT_PANEL_BG,
-				COL_ACCENT,
-				2,
-				2,
-				2,
-				2,
-				24 if pad_x < 0 else pad_x,
-				18 if pad_y < 0 else pad_y,
-				12
+			sb = _make_flat_box_style(
+				COL_FLAT_PANEL_BG, COL_ACCENT, 2, 2, 2, 2, 24 if pad_x < 0 else pad_x, 18 if pad_y < 0 else pad_y, 12
 			)
 		_:
-			sb = make_flat_box_style(
-				COL_FLAT_ROW_BG,
-				accent,
-				1,
-				1,
-				1,
-				1,
-				12 if pad_x < 0 else pad_x,
-				9 if pad_y < 0 else pad_y
+			sb = _make_flat_box_style(
+				COL_FLAT_ROW_BG, accent, 1, 1, 1, 1, 12 if pad_x < 0 else pad_x, 9 if pad_y < 0 else pad_y
 			)
 	apply_panel_style(panel, sb)
 	return panel
@@ -787,7 +726,7 @@ static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool 
 	var hc := is_high_contrast()
 	if is_danger:
 		if is_active:
-			var sb_act := make_flat_box_style(
+			var sb_act := _make_flat_box_style(
 				COL_HC_PANEL if hc else Color(0.80, 0.0, 0.24, 0.24),
 				COL_HC_FOCUS if hc else COL_CRIMSON,
 				4,
@@ -799,9 +738,9 @@ static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool 
 			)
 			apply_button_states(btn, sb_act, sb_act, sb_act)
 			var fg := COL_HC_FOCUS if hc else Color("#ffdcdc")
-			set_button_colors(btn, fg, fg, fg)
+			_set_button_colors(btn, fg, fg, fg)
 		else:
-			var sb_idle := make_flat_box_style(
+			var sb_idle := _make_flat_box_style(
 				COL_HC_BG if hc else Color(0.06, 0.08, 0.07, 0.65),
 				COL_HC_BORDER if hc else Color(0.80, 0.0, 0.24, 0.72),
 				1,
@@ -811,7 +750,7 @@ static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool 
 				14,
 				8
 			)
-			var sb_hov := make_flat_box_style(
+			var sb_hov := _make_flat_box_style(
 				COL_HC_PANEL if hc else Color(0.80, 0.0, 0.24, 0.18),
 				COL_HC_FOCUS if hc else COL_CRIMSON,
 				2,
@@ -822,7 +761,7 @@ static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool 
 				8
 			)
 			apply_button_states(btn, sb_idle, sb_hov, sb_hov)
-			set_button_colors(
+			_set_button_colors(
 				btn,
 				COL_HC_TEXT if hc else COL_CRIMSON_TEXT,
 				COL_HC_FOCUS if hc else Color("#ffdcdc"),
@@ -830,7 +769,7 @@ static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool 
 			)
 	else:
 		if is_active:
-			var sb_act := make_flat_box_style(
+			var sb_act := _make_flat_box_style(
 				COL_HC_PANEL if hc else Color(0.22, 1.0, 0.08, 0.16),
 				COL_HC_FOCUS if hc else COL_ACCENT,
 				4,
@@ -842,9 +781,9 @@ static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool 
 			)
 			apply_button_states(btn, sb_act, sb_act, sb_act)
 			var fg := COL_HC_FOCUS if hc else COL_ACCENT
-			set_button_colors(btn, fg, fg, fg)
+			_set_button_colors(btn, fg, fg, fg)
 		else:
-			var sb_idle := make_flat_box_style(
+			var sb_idle := _make_flat_box_style(
 				COL_HC_BG if hc else Color(0.06, 0.08, 0.07, 0.65),
 				COL_HC_BORDER if hc else COL_FLAT_BORDER,
 				1,
@@ -854,7 +793,7 @@ static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool 
 				14,
 				8
 			)
-			var sb_hov := make_flat_box_style(
+			var sb_hov := _make_flat_box_style(
 				COL_HC_PANEL if hc else Color(0.22, 1.0, 0.08, 0.10),
 				COL_HC_FOCUS if hc else COL_ACCENT,
 				2,
@@ -865,7 +804,7 @@ static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool 
 				8
 			)
 			apply_button_states(btn, sb_idle, sb_hov, sb_hov)
-			set_button_colors(
+			_set_button_colors(
 				btn,
 				COL_HC_TEXT if hc else COL_SUBTEXT,
 				COL_HC_FOCUS if hc else COL_TEXT,
@@ -878,30 +817,16 @@ static func style_flat_danger_button(btn: Button) -> Button:
 	if btn == null:
 		return null
 	var hc := is_high_contrast()
-	var sb_n := make_flat_box_style(
-		COL_HC_PANEL if hc else Color(0.60, 0.0, 0.18, 0.78),
-		COL_HC_BORDER if hc else COL_CRIMSON,
-		1,
-		1,
-		1,
-		1,
-		14,
-		8
+	var sb_n := _make_flat_box_style(
+		COL_HC_PANEL if hc else Color(0.60, 0.0, 0.18, 0.78), COL_HC_BORDER if hc else COL_CRIMSON, 1, 1, 1, 1, 14, 8
 	)
-	var sb_h := make_flat_box_style(
-		COL_HC_BG if hc else COL_CRIMSON,
-		COL_HC_FOCUS if hc else Color("#ff6b8a"),
-		2,
-		2,
-		2,
-		2,
-		14,
-		8
+	var sb_h := _make_flat_box_style(
+		COL_HC_BG if hc else COL_CRIMSON, COL_HC_FOCUS if hc else Color("#ff6b8a"), 2, 2, 2, 2, 14, 8
 	)
 	apply_button_states(btn, sb_n, sb_h, sb_h, sb_h)
 	var fg := COL_HC_TEXT if hc else COL_TEXT
 	var hov_fg := COL_HC_FOCUS if hc else COL_TEXT
-	set_button_colors(btn, fg, hov_fg, hov_fg)
+	_set_button_colors(btn, fg, hov_fg, hov_fg)
 	return btn
 
 
@@ -910,17 +835,13 @@ static func style_primary_action_button(btn: Button, col: Color = COL_ACCENT) ->
 		return null
 	var hc := is_high_contrast()
 	var normal_sb := make_button_style(
-		COL_HC_BORDER if hc else col,
-		COL_HC_PANEL if hc else Color(col.r, col.g, col.b, 0.22),
-		2
+		COL_HC_BORDER if hc else col, COL_HC_PANEL if hc else Color(col.r, col.g, col.b, 0.22), 2
 	)
 	var hover_sb := make_button_style(
-		COL_HC_FOCUS if hc else col,
-		COL_HC_FOCUS if hc else Color(col.r, col.g, col.b, 0.88),
-		2
+		COL_HC_FOCUS if hc else col, COL_HC_FOCUS if hc else Color(col.r, col.g, col.b, 0.88), 2
 	)
 	apply_button_states(btn, normal_sb, hover_sb)
-	set_button_colors(btn, COL_HC_TEXT if hc else col.lightened(0.24), COL_TEXT_DARK)
+	_set_button_colors(btn, COL_HC_TEXT if hc else col.lightened(0.24), COL_TEXT_DARK)
 	return btn
 
 
@@ -932,23 +853,33 @@ static func style_remap_slot_button(btn: Button, state: String = "normal") -> Bu
 		"listening":
 			apply_button_states(
 				btn,
-				make_button_style(COL_HC_FOCUS if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.14, 0.92), 2),
+				make_button_style(
+					COL_HC_FOCUS if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.14, 0.92), 2
+				),
 				null,
-				make_focus_style(COL_HC_FOCUS if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.14, 0.96), 2, 8)
+				make_focus_style(
+					COL_HC_FOCUS if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.14, 0.96), 2, 8
+				)
 			)
 			set_text_color(btn, COL_HC_FOCUS if hc else COL_ACCENT)
 		"updated":
 			apply_button_states(
 				btn,
-				make_button_style(COL_HC_FOCUS if hc else COL_CYAN, COL_HC_PANEL if hc else Color(0.06, 0.22, 0.30, 0.90), 2),
+				make_button_style(
+					COL_HC_FOCUS if hc else COL_CYAN, COL_HC_PANEL if hc else Color(0.06, 0.22, 0.30, 0.90), 2
+				),
 				null,
-				make_focus_style(COL_HC_FOCUS if hc else COL_CYAN, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.34, 0.96), 2, 8)
+				make_focus_style(
+					COL_HC_FOCUS if hc else COL_CYAN, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.34, 0.96), 2, 8
+				)
 			)
 			set_text_color(btn, COL_HC_FOCUS if hc else COL_CYAN)
 		"swapped":
 			apply_button_states(
 				btn,
-				make_button_style(COL_HC_BORDER if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.20, 0.12, 0.88), 1),
+				make_button_style(
+					COL_HC_BORDER if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.20, 0.12, 0.88), 1
+				),
 				null,
 				make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 8)
 			)
@@ -962,13 +893,17 @@ static func style_remap_slot_button(btn: Button, state: String = "normal") -> Bu
 					1
 				),
 				null,
-				make_focus_style(COL_HC_FOCUS if hc else COL_DANGER, COL_HC_PANEL if hc else Color(0.18, 0.05, 0.06, 0.96), 2, 8)
+				make_focus_style(
+					COL_HC_FOCUS if hc else COL_DANGER, COL_HC_PANEL if hc else Color(0.18, 0.05, 0.06, 0.96), 2, 8
+				)
 			)
 			set_text_color(btn, COL_HC_TEXT if hc else COL_MUTED)
 		"reset_all":
 			apply_button_states(
 				btn,
-				make_button_style(COL_HC_BORDER if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.22, 0.12, 0.90), 2),
+				make_button_style(
+					COL_HC_BORDER if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.22, 0.12, 0.90), 2
+				),
 				null,
 				make_focus_style(COL_FOCUS_RING, COL_HC_PANEL if hc else Color(0.08, 0.28, 0.16, 0.96), 2, 8)
 			)
@@ -1177,7 +1112,7 @@ static func make_panel_style(
 	return _store_cached_stylebox(key, sb)
 
 
-static func make_dossier_panel_style(
+static func _make_dossier_panel_style(
 	accent: Color = COL_DOSSIER_MANILA, bg_color: Color = COL_DOSSIER_DARK, border_w: int = 1, radius: int = 12
 ) -> StyleBoxFlat:
 	return make_panel_style(accent, bg_color, border_w, radius, 14, 10)
@@ -1284,7 +1219,7 @@ static func _resolve_portrait_texture(fighter_id: String, form_id: String = "") 
 	return null
 
 
-static func get_fighter_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
+static func _get_fighter_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
 	var key := fighter_id.strip_edges().to_lower()
 	if key.is_empty():
 		return null
@@ -1308,7 +1243,7 @@ static func get_fighter_head_portrait(fighter_id: String, form_id: String = "") 
 				_head_portrait_cache[cache_key] = dedicated_tex
 				return dedicated_tex
 
-	var base_tex := get_fighter_portrait_texture(key, form_id)
+	var base_tex := _get_fighter_portrait_texture(key, form_id)
 	if base_tex == null:
 		_head_portrait_cache[cache_key] = null
 		return null
@@ -1581,7 +1516,9 @@ static func apply_spacing(container: Container, separation: int, v_sep: int = -1
 		container.add_theme_constant_override("separation", separation)
 
 
-static func apply_margins(margin: MarginContainer, left: int, top: int = -1, right: int = -1, bottom: int = -1) -> void:
+static func _apply_margins(
+	margin: MarginContainer, left: int, top: int = -1, right: int = -1, bottom: int = -1
+) -> void:
 	if margin == null:
 		return
 	var m_left := left
@@ -1623,17 +1560,17 @@ static func make_hflow(h_sep: int = SPACE_SM, v_sep: int = -1) -> HFlowContainer
 
 static func make_margin(left: int = 12, top: int = -1, right: int = -1, bottom: int = -1) -> MarginContainer:
 	var m := MarginContainer.new()
-	apply_margins(m, left, top, right, bottom)
+	_apply_margins(m, left, top, right, bottom)
 	return m
 
 
-static func style_label(
+static func _style_label(
 	lbl: Label, role: String = "body", color: Color = COL_TEXT, max_scale: float = MAX_TEXT_SCALE
 ) -> Label:
 	if lbl == null:
 		return null
 	if not role.is_empty():
-		apply_role(lbl, role, max_scale)
+		_apply_role(lbl, role, max_scale)
 	lbl.add_theme_color_override("font_color", color)
 	return lbl
 
@@ -1649,7 +1586,7 @@ static func make_label(
 	lbl.text = text
 	if autowrap:
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	style_label(lbl, role, color, max_scale)
+	_style_label(lbl, role, color, max_scale)
 	return lbl
 
 
@@ -1678,10 +1615,10 @@ static func style_panel(
 			sb = make_panel_style(accent, fill, border_w)
 		"dossier", "dossier_manila":
 			var fill := COL_DOSSIER_DARK if bg.a <= 0.0 else bg
-			sb = make_dossier_panel_style(accent, fill, border_w)
+			sb = _make_dossier_panel_style(accent, fill, border_w)
 		"dossier_paper":
 			var fill := COL_DOSSIER_PAPER if bg.a <= 0.0 else bg
-			sb = make_dossier_panel_style(accent, fill, border_w)
+			sb = _make_dossier_panel_style(accent, fill, border_w)
 		"dossier_stamp":
 			var fill := (
 				Color(COL_DOSSIER_DARK.r, COL_DOSSIER_DARK.g, COL_DOSSIER_DARK.b, 0.96).lerp(
@@ -1690,7 +1627,7 @@ static func style_panel(
 				if bg.a <= 0.0
 				else bg
 			)
-			sb = make_dossier_panel_style(COL_DOSSIER_STAMP_RED if accent == COL_ACCENT else accent, fill, border_w)
+			sb = _make_dossier_panel_style(COL_DOSSIER_STAMP_RED if accent == COL_ACCENT else accent, fill, border_w)
 		"chip":
 			var fill := COL_GLASS_BG if bg.a <= 0.0 else bg
 			sb = make_capsule_chip_style(fill, accent)

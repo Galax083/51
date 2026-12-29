@@ -11,6 +11,7 @@ const SCENE_TITLE_SCREEN := "res://scenes/title/title_screen.tscn"
 const SCENE_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
 const SCENE_VIDEO_MONITOR := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const SCENE_TOP_SECRET := "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const SCRIPT_RUNTIME_RECOVERY_OVERLAY := "res://scripts/ui/RuntimeRecoveryOverlay.gd"
 
 var _failures: int = 0
 
@@ -25,14 +26,11 @@ func _check(cond: bool, msg: String) -> void:
 
 func _ready() -> void:
 	print("=== VERIFICA PROGETTO v1.6 HUD DARK GLASS / MATCH FLOW / TRAINING: The Slaughter~out!? ===")
-
 	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", ""))
 	_check(renderer == "forward_plus", "Renderer impostato su forward_plus (got: %s)" % renderer)
-
 	var root := get_tree().root
 	for al in ["GameDatabase", "GameState", "AudioManager", "SteamManager", "InputManager", "InputPromptManager"]:
 		_check(root.get_node_or_null(al) != null, "Autoload attivo: " + al)
-
 	var expected_layers := [
 		"World",
 		"ArenaWall",
@@ -51,7 +49,6 @@ func _ready() -> void:
 			printerr("  [LAYER] layer_%d atteso='%s' got='%s'" % [li + 1, expected_layers[li], lname])
 			layers_ok = false
 	_check(layers_ok, "9 Collision Layer 3D nominati correttamente in project.godot")
-
 	for sp in [
 		"res://shaders/stylized_outline.gdshader",
 		"res://shaders/stylized_pbr.gdshader",
@@ -68,7 +65,6 @@ func _ready() -> void:
 				(sh as Shader).code.find("AT_CUBEMAP_PASS") != -1,
 				"Shader night_sky.gdshader contiene AT_CUBEMAP_PASS per cubemap statica"
 			)
-
 	# Tutti i 25 prop 3D (19 v5.1.4 + 6 v0.6)
 	var all_props := [
 		"owl_statue",
@@ -106,7 +102,6 @@ func _ready() -> void:
 		if pr:
 			pr.free()
 	_check(props_ok, "Tutti i %d prop GLB caricati" % all_props.size())
-
 	# 8 armi GLB esterne
 	var weapon_files := [
 		"bone_blade",
@@ -125,7 +120,6 @@ func _ready() -> void:
 			printerr("  [WEAPON] Mancante: ", wp)
 			wep_ok = false
 	_check(wep_ok, "Tutte le %d armi GLB presenti" % weapon_files.size())
-
 	# HD UI art & icon.png (ritirate le 3 card composite legacy card_*.jpg)
 	var ui_ok := ResourceLoader.exists("res://icon.png")
 	for uf in [
@@ -149,7 +143,6 @@ func _ready() -> void:
 			printerr("  [UI] Legacy composite card non ritirata: ", retired_card)
 			ui_ok = false
 	_check(ui_ok, "Asset UI HD comic puliti, 7 portrait Beta e icon.png presenti (zero card_*.jpg legacy)")
-
 	# Key art full-screen >= 1920x1080
 	var keyart_res_ok := true
 	for kf: String in ["title_keyart.png", "roster_backdrop.png", "vs_owl_cave.png"]:
@@ -161,7 +154,6 @@ func _ready() -> void:
 			printerr("  [UI-RES] Key art sotto 1920x1080: %s (%dx%d)" % [kp, kw, kh])
 			keyart_res_ok = false
 	_check(keyart_res_ok, "Key art full-screen UI >= 1920x1080 (title_keyart, roster_backdrop, vs_owl_cave)")
-
 	# Import VRAM + mipmap su icon.png.import e su tutti gli asset UI
 	var ui_import_targets: Array[String] = ["res://icon.png.import"]
 	var ui_dir := DirAccess.open("res://assets/ui")
@@ -201,7 +193,6 @@ func _ready() -> void:
 		ui_imports_ok,
 		"Tutti gli import UI e icon.png.import usano VRAM (mode=2) + mipmaps (%d file)" % ui_import_targets.size()
 	)
-
 	# Mipmap texture filter sui portrait badge downscaled
 	var badge_probe: PanelContainer = UiThemeFactory.make_portrait_badge(
 		"nastysean", UiThemeFactory.COL_ACCENT, Vector2(54, 54)
@@ -217,7 +208,6 @@ func _ready() -> void:
 				break
 		badge_probe.free()
 	_check(badge_filter_ok, "UiThemeFactory.make_portrait_badge usa TEXTURE_FILTER_LINEAR_WITH_MIPMAPS")
-
 	# Igiene asset: nessun icon.svg*, docs/references/.gdignore presente e zero .import sotto docs/references/
 	var stray_ref_imports: Array[String] = []
 	_scan_dir("res://docs/references", ["import"], stray_ref_imports)
@@ -232,7 +222,6 @@ func _ready() -> void:
 		icon_svg_absent and refs_gdignore_ok and stray_ref_imports.is_empty(),
 		"Igiene asset 2D: icon.svg* rimossi, docs/references/.gdignore presente, zero .import in docs/references/"
 	)
-
 	# Tutti i 9 rig personaggi GLB
 	var all_chars := [
 		"nastysean",
@@ -250,7 +239,6 @@ func _ready() -> void:
 		_check(rig != null and rig.find_child("BodyPivot", true, false) != null, "Rig 3D GLB costruito: " + cid)
 		if rig:
 			rig.free()
-
 	# Regressione: mokujin (mokujin_stage2.glb 3DForge) deve avere BodyPivot e joints["body"] validi
 	var mokujin_rig: Node3D = CharacterModelBuilder.build_character("mokujin")
 	var mokujin_body_pivot: Node = mokujin_rig.find_child("BodyPivot", true, false) if mokujin_rig != null else null
@@ -261,7 +249,6 @@ func _ready() -> void:
 	)
 	if mokujin_rig != null:
 		mokujin_rig.free()
-
 	# Audit biomeccanica animazioni procedurali (fallback esplicito su NPC unskinned)
 	var test_rig := CharacterModelBuilder.build_character("bat_samurai")
 	var j: Dictionary = test_rig.get_meta("joints")
@@ -320,7 +307,6 @@ func _ready() -> void:
 		"jab_r @0.45 estende RightArm in avanti (-Z): rx=%.2f" % (ra.rotation.x if ra else 0.0)
 	)
 	test_rig.free()
-
 	# Manuelito floating + FloatHalo
 	var man_rig := CharacterModelBuilder.build_character("manuelito")
 	var man_j: Dictionary = man_rig.get_meta("joints")
@@ -336,7 +322,6 @@ func _ready() -> void:
 		)
 	)
 	man_rig.free()
-
 	# AleDez pistol TipAnchor forward (-Z)
 	var ale_rig := CharacterModelBuilder.build_character("aledez")
 	add_child(ale_rig)
@@ -344,7 +329,6 @@ func _ready() -> void:
 	var rel_tip := CharacterModelBuilder.get_weapon_tip_global(ale_rig) - ale_rig.global_position
 	_check(rel_tip.z < -0.25, "AleDez plasma_pistol TipAnchor punta in avanti (-Z): z=%.2f" % rel_tip.z)
 	ale_rig.free()
-
 	# Nastysean anti-fly test
 	var pc := PlayerController.new()
 	add_child(pc)
@@ -355,7 +339,6 @@ func _ready() -> void:
 		pc.velocity.y <= 0.01, "Nastysean anti-fly: attacco in aria non aumenta velocity.y (vy=%.2f)" % pc.velocity.y
 	)
 	pc.free()
-
 	# Unlockable combos test
 	var nasty_combos := CombatDatabase.get_combos_for_character("nastysean")
 	var locked_count := 0
@@ -377,7 +360,6 @@ func _ready() -> void:
 	GameState.combo_points = old_pts
 	GameState.unlocked_combos = old_unlocked
 	GameState.save_data()
-
 	# InputPromptManager test
 	InputPromptManager.current_device = "kbm"
 	var s_kbm := InputPromptManager.format_tokens("{LIGHT} {HEAVY}")
@@ -390,7 +372,6 @@ func _ready() -> void:
 		s_kbm != s_ps and s_ps != s_xb,
 		"InputPromptManager adatta glifi kbm/ps/xbox: '%s' | '%s' | '%s'" % [s_kbm, s_ps, s_xb]
 	)
-
 	# Forme Grip / Risveglio
 	for pair in [
 		["nastysean", "nasty_katana_grip"],
@@ -403,7 +384,6 @@ func _ready() -> void:
 		_check(frig != null, "Forma 3D costruita: %s/%s" % [pair[0], pair[1]])
 		if frig:
 			frig.free()
-
 	# Verifica moveset 4 pulsanti + combo + Presa + Super per tutti i 9 personaggi
 	var movesets_ok := true
 	for cid in all_chars:
@@ -431,7 +411,6 @@ func _ready() -> void:
 	_check(
 		str(CombatDatabase.get_moveset("sonny_sawjer")["buttons"]["1"]["effect"]) == "BLEED", "Sonny Sawjer usa BLEED"
 	)
-
 	# Tutte e 5 le arene 3D Batch A
 	for aid in ["parcheggio_slug", "waiting_room", "sala_attesa", "owl_cave_arena", "monastero_shadowslug"]:
 		var ad := ArenaBuilder.build_arena(aid)
@@ -439,7 +418,6 @@ func _ready() -> void:
 		_check(ar != null and ad.get("env") is Environment, "Arena 3D costruita: " + aid)
 		if ar:
 			ar.free()
-
 	# TitleScreen v1.4 pure Control + zero Node3D + Beta locks + modale Torneo + Settings 4 tab + async load
 	var autoloads_clean := true
 	for al_name in [
@@ -457,7 +435,6 @@ func _ready() -> void:
 			printerr("  [V14] Autoload %s contiene Node3D!" % al_name)
 			autoloads_clean = false
 	_check(autoloads_clean, "Zero Node3D in tutti gli 8 Autoload all'avvio")
-
 	var title_ps: PackedScene = load(SCENE_TITLE_SCREEN)
 	_check(title_ps != null, "Scena caricata: title_screen.tscn")
 	if title_ps:
@@ -514,7 +491,6 @@ func _ready() -> void:
 		_check(not t_inst._loading_active, "Async loader si annulla correttamente")
 		var _drained_async: Resource = ResourceLoader.load_threaded_get(t_inst.TOURNAMENT_SCENE_PATH)
 		t_inst.free()
-
 	# BunkerPrologue + CeilingFan + physics props + orientamento Mokujin
 	var prol_ps: PackedScene = load("res://scenes/story/bunker_prologue.tscn")
 	_check(prol_ps != null, "Scena caricata: bunker_prologue.tscn")
@@ -541,7 +517,6 @@ func _ready() -> void:
 		var p_props := _count_type(p_inst, InteractivePhysicsProp)
 		_check(p_props >= 6, "BunkerPrologue ha >= 6 InteractivePhysicsProp (trovati: %d)" % p_props)
 		p_inst.free()
-
 	# TournamentArena — 4-button combo, grab vs block, super/rage, signals, weapon drop on KO
 	var tour_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
 	_check(tour_ps != null, "Scena caricata: tournament_arena.tscn")
@@ -563,7 +538,6 @@ func _ready() -> void:
 			m_inst._phase == "fight" and pf.match_active and ef.match_active,
 			"TournamentArena transiziona da intro a fight"
 		)
-
 		pf.global_position = Vector3(0.0, 0.0, 0.0)
 		ef.global_position = Vector3(1.5, 0.0, 0.0)
 		_check(
@@ -575,7 +549,6 @@ func _ready() -> void:
 			not pf.final_bar_enabled and is_equal_approx(pf.fp, 0.0) and not pf.sim.can_use_final_bar(),
 			"Final Bar (FP) disabilitata in Beta (add_fp non carica FP)"
 		)
-
 		# Combo L -> L -> H (Launcher) -> Airborne/Juggled
 		pf.perform_light()
 		pf.perform_light()
@@ -593,7 +566,6 @@ func _ready() -> void:
 				% [mv_launch.move_name if mv_launch else "null", ef.hp]
 			)
 		)
-
 		# Reset pos & test Low Sweep bypass standing guard
 		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
 		ef.sim.state = FighterSimulation.State.BLOCKING
@@ -605,7 +577,6 @@ func _ready() -> void:
 			mv_low != null and mv_low.hits_low and ef.hp < hp_before_low - 40.0,
 			"Spazzata bassa (↓+□) bypassa parata alta (%.1f -> %.1f)" % [hp_before_low, ef.hp]
 		)
-
 		# Hold Heavy -> GuardBroken
 		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
 		ef.sim.state = FighterSimulation.State.BLOCKING
@@ -616,7 +587,6 @@ func _ready() -> void:
 			mv_gb != null and mv_gb.breaks_guard and ef.sim.state == FighterSimulation.State.GUARD_BROKEN,
 			"Hold Heavy (△ tenuto) spezza la guardia -> GuardBroken"
 		)
-
 		# Presa -> Grabbed + collision exception -> release clears exception
 		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
 		ef.sim.state = FighterSimulation.State.BLOCKING
@@ -634,7 +604,6 @@ func _ready() -> void:
 				% [hp_before_grab, ef.hp]
 			)
 		)
-
 		# Grounded/Wakeup con i-frames
 		ef._enter_grounded_wakeup()
 		var hp_wakeup := ef.hp
@@ -643,7 +612,6 @@ func _ready() -> void:
 			ef.sim.state == FighterSimulation.State.GROUNDED_WAKEUP and is_equal_approx(ef.hp, hp_wakeup),
 			"Grounded/Wakeup concede i-frames (danno bloccato)"
 		)
-
 		# Substitution L1 escape da Hitstun + cooldown + behind opponent
 		pf.reset_for_round(Vector3(0.0, 0.0, 0.0))
 		ef.reset_for_round(Vector3(3.0, 0.0, 0.0))
@@ -659,7 +627,6 @@ func _ready() -> void:
 			),
 			"Sostituzione L1 esce da Hitstun, attiva cooldown (%.2fs) e i-frames" % pf.sim.sub_cd
 		)
-
 		# Jankie Link (100 JP -> ~260 HP)
 		pf.reset_for_round(Vector3(0.0, 0.0, 0.0))
 		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
@@ -680,7 +647,6 @@ func _ready() -> void:
 			),
 			"Jankie Link richiede/consuma 100 JP, infligge danno e stato %s" % str(ef.active_statuses.keys())
 		)
-
 		# Clash/Trade, Damage/Gravity Scaling e Snapshot
 		var sim_a := FighterSimulation.new()
 		var sim_b := FighterSimulation.new()
@@ -724,14 +690,12 @@ func _ready() -> void:
 			res_clash == "clash" and res_trade == "trade" and scaling_ok and snap_ok,
 			"Clash/Trade, Damage/Gravity Scaling e Snapshot deterministico OK"
 		)
-
 		# Segnali speciali 25/35/30 SP + KO weapon_dropped
 		var flags := {"proj": false, "trap": false, "pull": false, "wdrop": false}
 		pf.projectile_requested.connect(func(_a, _m, _o, _f): flags["proj"] = true)
 		pf.trap_requested.connect(func(_a, _m, _t): flags["trap"] = true)
 		pf.pull_requested.connect(func(_a, _m, _o, _t): flags["pull"] = true)
 		ef.weapon_dropped.connect(func(_f, _w): flags["wdrop"] = true)
-
 		pf.setup("aledez", "", false, 8.8)
 		pf.add_sp(100.0)
 		pf.perform_special("neutral")
@@ -740,7 +704,6 @@ func _ready() -> void:
 			flags["proj"] and is_equal_approx(pf.sp, 75.0),
 			"Aledez speciale neutra (25 SP) emette projectile_requested (SP=%.0f)" % pf.sp
 		)
-
 		pf.setup("manuelito", "", false, 8.8)
 		pf.add_sp(100.0)
 		pf.perform_special("down")
@@ -749,7 +712,6 @@ func _ready() -> void:
 			flags["trap"] and is_equal_approx(pf.sp, 70.0),
 			"Manuelito speciale ↓+○ (30 SP) emette trap_requested (SP=%.0f)" % pf.sp
 		)
-
 		pf.setup("sonny_sawjer", "", false, 8.8)
 		pf.add_sp(100.0)
 		pf.perform_special("up")
@@ -758,13 +720,11 @@ func _ready() -> void:
 			flags["pull"] and is_equal_approx(pf.sp, 65.0),
 			"Sonny Sawjer speciale ↑+○ (35 SP) emette pull_requested (SP=%.0f)" % pf.sp
 		)
-
 		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
 		ef.receive_damage(1500.0, Vector3.ZERO, 2.0, 0.0, false)
 		_check(
 			ef._state == "ko" and ef.hp <= 0.0 and flags["wdrop"], "KO su avversario (1000 HP) emette weapon_dropped"
 		)
-
 		# Verifica risorse FighterData (.tres) & StatModifier + copertura/unicità portrait 2D
 		var res_ok := true
 		var portrait_ok := true
@@ -813,7 +773,6 @@ func _ready() -> void:
 				+ "sansqlv != sansqlv_awakened e dazz)"
 			)
 		)
-
 		# Copertura 100% badge UI (zero fallback 2 lettere per Beta fighters, guest e forme), TOURNAMENT_GUESTS e ARENAS
 		var dazz_badge := UiThemeFactory.make_portrait_badge("dazz", UiThemeFactory.COL_ACCENT, Vector2(64, 64))
 		var dazz_has_tex := (
@@ -823,7 +782,6 @@ func _ready() -> void:
 		)
 		dazz_badge.free()
 		_check(dazz_has_tex, "UiThemeFactory.make_portrait_badge('dazz') usa TextureRect (zero fallback 2 lettere)")
-
 		var guests_art_ok := GameDatabase.TOURNAMENT_GUESTS.size() == 5
 		var seen_guest_paths: Dictionary = {}
 		for g_entry in GameDatabase.TOURNAMENT_GUESTS:
@@ -836,7 +794,6 @@ func _ready() -> void:
 			else:
 				seen_guest_paths[gpath] = gid
 		_check(guests_art_ok, "Tutti i 5 TOURNAMENT_GUESTS hanno portrait 2D unico ed esistente")
-
 		var arenas_art_ok := GameDatabase.ARENAS.size() == 10
 		var seen_arena_paths: Dictionary = {}
 		for a_entry in GameDatabase.ARENAS:
@@ -849,7 +806,6 @@ func _ready() -> void:
 			else:
 				seen_arena_paths[apath] = aid
 		_check(arenas_art_ok, "Tutte le 10 ARENAS hanno thumbnail stage preview 2D unica ed esistente")
-
 		var forms_art_ok := true
 		for cid_key in GameDatabase.CHARACTERS.keys():
 			var ch_dict: Dictionary = GameDatabase.CHARACTERS[cid_key]
@@ -860,7 +816,6 @@ func _ready() -> void:
 					printerr("  [FORM_ART] Portrait mancante su forma alternativa %s/%s" % [str(cid_key), af_id])
 					forms_art_ok = false
 		_check(forms_art_ok, "Tutte le alternate_forms risolvono un portrait 2D valido")
-
 		var nasty_fd := CombatDatabase.get_fighter_data("nastysean")
 		var nasty_mod := nasty_fd.get_effective_modifier() if nasty_fd else StatModifier.new()
 		var trilly := StatModifier.make_wardrobe_accessory("trilly")
@@ -869,7 +824,6 @@ func _ready() -> void:
 			nasty_mod.sub_cooldown_mult > 1.0 and is_equal_approx(composed_mod.move_speed_mult, 1.15),
 			"StatModifier Nastysean malus stamina + accessorio Trilly (+15% Vel) OK"
 		)
-
 		# Regressione AI combo queue (Array[String]) & Hold Heavy _physics_process
 		ef.setup("dazz", "", true, m_inst._bounds_radius)
 		ef.reset_for_round(Vector3(1.5, 0.0, 0.0))
@@ -888,7 +842,6 @@ func _ready() -> void:
 			ef.sim.state = FighterSimulation.State.IDLE_MOVE
 			ef._process_ai(1.0 / 60.0, Vector3(-1.5, 0.0, 0.0))
 		_check(ai_combo_ok, "AI _process_ai combo queue (Array[String]) + follow-up L/H OK")
-
 		pf.setup("nastysean", "", false, m_inst._bounds_radius)
 		pf.reset_for_round(Vector3(-0.7, 0.0, 0.0))
 		ef.reset_for_round(Vector3(0.7, 0.0, 0.0))
@@ -907,9 +860,7 @@ func _ready() -> void:
 			ef.sim.state == FighterSimulation.State.GUARD_BROKEN,
 			"Hold Heavy in _physics_process attiva Guard Break automatico"
 		)
-
 		m_inst.free()
-
 	# TerrainBuilder height variance + road flat + outpost flat
 	var h_min := 999.0
 	var h_max := -999.0
@@ -924,7 +875,6 @@ func _ready() -> void:
 		if absf(TerrainBuilder.get_height_at(0.0, rz)) > 0.05:
 			road_flat = false
 	_check(road_flat, "Strada centrale e piazzola Poligono (19,-14) piatte")
-
 	# NuovoMondoHub + Terrain + Colliders + PerimeterMountains + Physics Props
 	var hub_ps: PackedScene = load("res://scenes/open_world/nuovo_mondo.tscn")
 	_check(hub_ps != null, "Scena caricata: nuovo_mondo.tscn")
@@ -953,7 +903,6 @@ func _ready() -> void:
 		var h_props := _count_type(h_inst, InteractivePhysicsProp)
 		_check(h_props >= 15, "NuovoMondoHub ha >= 15 InteractivePhysicsProp (trovati: %d)" % h_props)
 		h_inst.free()
-
 	# Database & zero video esterni non autorizzati
 	_check(GameDatabase.DOSSIERS.size() == 5, "GameDatabase contiene 5 Dossier FBI")
 	_check(GameDatabase.ARENAS.size() == 10, "GameDatabase contiene 10 Arene ufficiali (Batch A + B)")
@@ -967,7 +916,6 @@ func _ready() -> void:
 		not ResourceLoader.exists("res://scripts/data/ResourceMeterHook.gd"),
 		"ResourceMeterHook (Fumo/Vibe) rimosso definitivamente"
 	)
-
 	var forbidden_ext := ["mp4", "webm", "avi", "mov"]
 	var found_videos: Array[String] = []
 	_scan_dir("res://", forbidden_ext, found_videos)
@@ -1003,7 +951,6 @@ func _ready() -> void:
 		)
 	)
 	GameState.set_setting("input_preset", old_preset)
-
 	# Direzioni XZ relative al bersaglio via dot product
 	var dir_up := InputManager.get_relative_direction(Vector3(0.0, 0.0, -1.0), Vector3.ZERO, Vector3(0.0, 0.0, -5.0))
 	var dir_down := InputManager.get_relative_direction(Vector3(0.0, 0.0, 1.0), Vector3.ZERO, Vector3(0.0, 0.0, -5.0))
@@ -1016,7 +963,6 @@ func _ready() -> void:
 			% [dir_up, dir_down, dir_side, dir_idle]
 		)
 	)
-
 	# Anti-flicker stick < 0.25 e mouse < 4px
 	InputManager.set_device(InputManager.DEVICE_PS)
 	var tiny_mouse := InputEventMouseMotion.new()
@@ -1035,7 +981,6 @@ func _ready() -> void:
 	_check(
 		stayed_ps and switched_kbm and stayed_kbm, "InputManager anti-flicker (mouse <4px, stick <0.25, switch >=4px)"
 	)
-
 	# BoneAttachment3D test su Skeleton3D sintetico
 	var dummy_rig := Node3D.new()
 	var skel := Skeleton3D.new()
@@ -1050,7 +995,6 @@ func _ready() -> void:
 		"CharacterModelBuilder crea BoneAttachment3D reale su Skeleton3D"
 	)
 	dummy_rig.free()
-
 	# ArenaWalls & ArenaFloor layers su tutte e 5 le arene Batch A
 	var arena_layers_ok := true
 	for aid in ["parcheggio_slug", "waiting_room", "sala_attesa", "owl_cave_arena", "monastero_shadowslug"]:
@@ -1068,7 +1012,6 @@ func _ready() -> void:
 			arena_layers_ok = false
 		ar2.free()
 	_check(arena_layers_ok, "Tutte e 5 le arene Batch A hanno ArenaFloor (World) e ArenaWalls (ArenaWall)")
-
 	# FighterActor capsule/layers/hurtbox/hitbox + TournamentMatch SpringArm3D/CameraCut
 	var t_ps2: PackedScene = load(SCENE_TOURNAMENT_ARENA)
 	if t_ps2:
@@ -1100,7 +1043,6 @@ func _ready() -> void:
 			and (e_whb.collision_mask & CollisionLayers.CAMERA_MASK) == 0
 		)
 		_check(pf_ok, "FighterActor Capsule, floor_max_angle, layer Body/Hurtbox/Hitbox non-bloccanti OK")
-
 		var spring := m2.find_child("MatchCameraSpring", true, false) as SpringArm3D
 		var main_cam := m2.find_child("MatchCamera", true, false) as Camera3D
 		var cut_cam := m2.find_child("CameraCut", true, false) as Camera3D
@@ -1116,7 +1058,6 @@ func _ready() -> void:
 		var cut_off := main_cam != null and main_cam.current and cut_cam != null and not cut_cam.current
 		_check(cam_ok and cut_on and cut_off, "TournamentMatch SpringArm3D (CAMERA_MASK) e CameraCut toggle OK")
 		m2.free()
-
 	# Verifica assenza scritture dirette a global_position in _physics_process
 	var phys_clean := true
 	for sp_path in [
@@ -1171,7 +1112,6 @@ func _ready() -> void:
 			if str(op.get("id", "")) == fid:
 				beta_match = false
 	_check(beta_match, "Roster & avversari Beta bloccati esattamente ai 7 slot ufficiali")
-
 	var sqa_rig := CharacterModelBuilder.build_character("sansqlv_awakened")
 	var sqa_mv := CombatDatabase.get_moveset("sansqlv_awakened")
 	var dazz_rig := CharacterModelBuilder.build_character("dazz")
@@ -1197,7 +1137,6 @@ func _ready() -> void:
 		sqa_rig.free()
 	if dazz_rig:
 		dazz_rig.free()
-
 	# 5 AudioServer buses
 	var buses_ok := true
 	for bname in ["Master", "Music", "SFX", "Ambience", "UI"]:
@@ -1220,7 +1159,6 @@ func _ready() -> void:
 	GameState.set_setting("ambience_volume", old_amb)
 	GameState.set_setting("ui_volume", old_ui)
 	_check(bus_resp_ok, "5 bus AudioServer (Master/Music/SFX/Ambience/UI) attivi e collegati a GameState")
-
 	# InputManager remap + deadzone + reset
 	var old_dz := GameState.stick_deadzone
 	var old_bindings := GameState.custom_bindings.duplicate(true)
@@ -1245,7 +1183,6 @@ func _ready() -> void:
 	InputManager.apply_pc_preset(old_preset_v14)
 	if not old_bindings.is_empty():
 		InputManager.apply_custom_bindings(old_bindings)
-
 	# Accessibilità
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
@@ -1274,7 +1211,6 @@ func _ready() -> void:
 	scale_ok = scale_ok and is_equal_approx(GameState.ui_text_scale, GameState.UI_TEXT_SCALE_MIN)
 	GameState.set_setting("ui_text_scale", 1.5)
 	_check(scale_ok, "Accessibilità ui_text_scale (clamping 1.0-2.0 e UiThemeFactory.scaled_font_size >= 14px) OK")
-
 	# Salvataggio atomico separato (settings.cfg + user://profiles/<slug_uid>/save_data.json)
 	var old_uid_v14: String = GameState.slug_uid
 	var old_reg_v14: bool = GameState.profile_registered
@@ -1289,12 +1225,10 @@ func _ready() -> void:
 		if af_v14 != null:
 			prev_active_cfg_v14 = af_v14.get_as_text()
 			af_v14.close()
-
 	var temp_uid_v14: String = ""
 	if GameState.slug_uid.is_empty():
 		var temp_res: Dictionary = GameState.create_profile("TEST-V14", "fbi_shield", "nastysean")
 		temp_uid_v14 = str(temp_res.get("slug_uid", ""))
-
 	GameState.agent_tag = "TEST-V14"
 	GameState.scaling_3d_scale = 0.75
 	GameState.save_data()
@@ -1341,7 +1275,6 @@ func _ready() -> void:
 		files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok,
 		"Salvataggio atomico separato (settings.cfg + save_data.json + .bak, save_version, zero .tmp, round-trip)"
 	)
-
 	# Ripristino valori originali
 	GameState.scaling_3d_scale = old_scale
 	GameState.screen_shake_percent = old_shake
@@ -1379,7 +1312,6 @@ func _ready() -> void:
 			% [str(hud_idle_boot), str(hud_active_toast), str(hud_idle_after)]
 		)
 	)
-
 	var gkeys := ["kbm", "kbm_only", "ps", "xbox", "switch", "steam_deck", "gamepad"]
 	var glyphs_ok := true
 	for gk in gkeys:
@@ -1423,7 +1355,6 @@ func _ready() -> void:
 		),
 		"7 risorse InputGlyphSet (.tres) incluso Steam Deck caricate, live-switch e classificazione Valve/Steam Deck OK"
 	)
-
 	# Combat binding unification (zero button_index 1 collision), Light+Heavy Grab chord & live adaptive prompts
 	var grab_has_east := false
 	for ev_g in InputMap.action_get_events("grab_move"):
@@ -1441,7 +1372,6 @@ func _ready() -> void:
 		(not grab_has_east) and sub_has_east and blk_has_lb,
 		"InputMap unificato: grab_move senza button_index 1, substitution su East (1), block su LB (9)"
 	)
-
 	var chord_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
 	if chord_ps != null:
 		var prev_pm_chord: Dictionary = GameState.pending_match.duplicate(true)
@@ -1459,7 +1389,6 @@ func _ready() -> void:
 		pf_ch.match_active = true
 		var sub_banners: Array[String] = []
 		pf_ch.combo_sequence_changed.connect(func(txt: String): sub_banners.append(txt))
-
 		# East face button (button_index 1) in neutral triggers ONLY substitution, never grab
 		InputPromptManager.current_device = "steam_deck"
 		var ev_east := InputEventJoypadButton.new()
@@ -1473,7 +1402,6 @@ func _ready() -> void:
 			and not sub_banners[sub_banners.size() - 1].contains("L1")
 			and sub_banners[sub_banners.size() - 1].contains("[B]")
 		)
-
 		# Light + Heavy chord triggers perform_grab() without stray light/heavy or substitution
 		pf_ch.reset_for_round(Vector3(-2.0, 0.0, 0.0))
 		pf_ch.sim.state = FighterSimulation.State.IDLE_MOVE
@@ -1497,7 +1425,6 @@ func _ready() -> void:
 		)
 		pf_ch._unhandled_input(ev_h_up)
 		var no_stray_heavy: bool = pf_ch.sim.buffered_action.is_empty()
-
 		# Live HUD prompt refresh across steam_deck -> ps -> kbm without hardcoded L1/[F1]/[Bksp]/[Backspace]
 		var collect_dock_text := func() -> String:
 			var parts: Array[String] = []
@@ -1508,7 +1435,6 @@ func _ready() -> void:
 			if m_ch._movelist_hint_lbl != null:
 				parts.append(m_ch._movelist_hint_lbl.text)
 			return " | ".join(parts)
-
 		InputPromptManager.current_device = "steam_deck"
 		var sd_dock_txt: String = collect_dock_text.call()
 		var sd_hud_ok: bool = (
@@ -1530,7 +1456,6 @@ func _ready() -> void:
 			and kbm_dock_txt.contains("[F1] Pannello")
 			and kbm_dock_txt.contains("[Bksp] Reset")
 		)
-
 		var idme_chk := IdMeTerminalOverlay.new()
 		add_child(idme_chk)
 		idme_chk.open_dossier("telemetry")
@@ -1553,7 +1478,6 @@ func _ready() -> void:
 			and idme_chk._close_btn.text.contains("[Esc]")
 		)
 		idme_chk.free()
-
 		var hud_chk := GameHud.new()
 		add_child(hud_chk)
 		InputPromptManager.current_device = "steam_deck"
@@ -1564,7 +1488,6 @@ func _ready() -> void:
 				help_lbl_txt += (hch as Label).text
 		var hud_help_ok: bool = (not help_lbl_txt.contains("[1-4]")) and help_lbl_txt.contains("[R1]")
 		hud_chk.free()
-
 		m_ch.free()
 		InputPromptManager.current_device = old_dev_v16
 		GameState.pending_match = prev_pm_chord
@@ -1582,7 +1505,6 @@ func _ready() -> void:
 			),
 			"Neutral East=solo Sostituzione, Grab chord L+H pulito e refresh live prompt su TournamentMatch/IdMe/GameHud OK"
 		)
-
 	# Dark Glass HUD + Best of 5 + KO slow-mo + Double KO + Time Over + Instant Rematch
 	var t_ps_v16: PackedScene = load(SCENE_TOURNAMENT_ARENA)
 	if t_ps_v16:
@@ -1684,7 +1606,6 @@ func _ready() -> void:
 			"Round State Machine: KO slow-mo, Double KO, Time Over e Rivincita Istantanea OK"
 		)
 		mv16.free()
-
 		# Training Room (04)
 		GameState.pending_match = {
 			"player_id": "nastysean",
@@ -1717,7 +1638,6 @@ func _ready() -> void:
 			tr16._is_training and modes_ok and dbg_ok and chk_ok and swap_ok,
 			"Stanza Allenamento (04): dummy 4 modi, debug Hitbox/Hurtbox 3D, checklist 15 mosse e swap live OK"
 		)
-
 		# Free Training Suite checks (telemetry, 12-slot tape, dummy roster, guard_after_first,
 		# record/playback, corner resets, independent refills, gamepad actions)
 		var tel_node: TrainingTelemetry = tr16.get_node_or_null("TrainingTelemetry") as TrainingTelemetry
@@ -1804,7 +1724,6 @@ func _ready() -> void:
 		if str(ar_meta.get("id", "")) == "waiting_room" and ar_name == "02. WAITING ROOM":
 			has_waiting_room = true
 	_check(no_typo and has_waiting_room, "Batch A naming: zero refuso 'Wheiting' e '02. WAITING ROOM' presente")
-
 	var batch_a_ids := ["parcheggio_slug", "waiting_room", "sala_attesa", "owl_cave_arena", "monastero_shadowslug"]
 	var batch_a_ok := true
 	var cam_ok := true
@@ -1836,7 +1755,6 @@ func _ready() -> void:
 			var on_ok := cage_n != null and cage_n.visible
 			cage_runtime_ok = off_ok and toggled and on_ok
 		ar7.free()
-
 		if t_ps_v16:
 			GameState.pending_match = {
 				"player_id": "nastysean",
@@ -1908,7 +1826,6 @@ func _ready() -> void:
 			)
 			batch_b_ok = false
 		ar8.free()
-
 		if t_ps_v16:
 			GameState.pending_match = {
 				"player_id": "nastysean",
@@ -1976,7 +1893,6 @@ func _ready() -> void:
 		if fd9.character_uid != str(exp["uid"]) or not found_sig:
 			printerr("  [V19] UID o mossa firma mancante per ", fid, " uid=", fd9.character_uid, " sig=", found_sig)
 			uids_and_sigs_ok = false
-
 		var rig9 := CharacterModelBuilder.build_character(str(fid))
 		add_child(rig9)
 		var studio_ok: bool = (
@@ -2059,7 +1975,6 @@ func _ready() -> void:
 				)
 			)
 			rigs_v19_ok = false
-
 		var rig9_is_studio: bool = bool(rig9.get_meta("studio_3d_source", false))
 		match str(fid):
 			"sansqlv":
@@ -2091,7 +2006,6 @@ func _ready() -> void:
 					modules_v19_ok = false
 		remove_child(rig9)
 		rig9.free()
-
 	_check(
 		total_moves_v19 == 105 and uids_and_sigs_ok,
 		"7 fighter ufficiali Beta: 105 mosse totali, UID ufficiali e mosse firma presenti"
@@ -2103,7 +2017,6 @@ func _ready() -> void:
 	_check(
 		modules_v19_ok, "Moduli firma dedicati (BluntObject, BoneBlades, EnergyRifle, WolfMask/Claws, OccultChains) OK"
 	)
-
 	# ── v1.10: Audio 5-bus, VFX pool, shader warmup, camera cuts ──
 	var bus_ok := FileAccess.file_exists("res://default_bus_layout.tres")
 	for bn in ["Master", "BGM", "SFX", "UI", "Voice"]:
@@ -2225,7 +2138,6 @@ func _ready() -> void:
 		"v1.10: hit-stop 30-50 ms su colpo pesante e guard break"
 	)
 	m110.free()
-
 	# ── Beta 1 (v1.11): Hub 4 voci, Torneo 4/8/12/16, Armadio 21, Utility AI, 2P locale, zero refusi ──
 	var no_booshido := true
 	for gd_k in GameDatabase.CHARACTERS.keys():
@@ -2242,7 +2154,6 @@ func _ready() -> void:
 		if str(mv_cd.get("archetype", "")).to_lower().find("booshido") != -1:
 			no_booshido = false
 	_check(no_booshido, "Beta 1: zero refusi booshido/wheiting/aglie/barra del fumo in GameDatabase e CombatDatabase")
-
 	var acc_ok := GameDatabase.WARDROBE_ACCESSORIES.size() == 21
 	for acc_item in GameDatabase.WARDROBE_ACCESSORIES:
 		var m_acc := StatModifier.make_wardrobe_accessory(str(acc_item.get("id", "")))
@@ -5511,24 +5422,17 @@ func _ready() -> void:
 			var paused_now: bool = mon_w.toggle_paused()
 			mon_w._process(0.50)
 			var frozen_ok: bool = (
-				paused_now
-				and mon_w.is_feed_paused()
-				and is_equal_approx(mon_w._anim_time, t_before_pause)
+				paused_now and mon_w.is_feed_paused() and is_equal_approx(mon_w._anim_time, t_before_pause)
 			)
 			var resumed_state: bool = mon_w.toggle_paused()
 			mon_w._process(0.25)
 			var resumed_ok: bool = (
-				not resumed_state
-				and not mon_w.is_feed_paused()
-				and mon_w._anim_time > t_before_pause
+				not resumed_state and not mon_w.is_feed_paused() and mon_w._anim_time > t_before_pause
 			)
 			mon_pause_ok = frozen_ok and resumed_ok
 			remove_child(mon_w)
 			mon_w.free()
-	_check(
-		mon_pause_ok,
-		"WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK"
-	)
+	_check(mon_pause_ok, "WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK")
 
 	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic
 	# Monitor Captions ──
@@ -5738,9 +5642,7 @@ func _ready() -> void:
 				mon_inters[0].trigger_interact()
 				var resumed_via_hub: bool = not hub_mon.is_feed_paused()
 				hub_mon_pause_ok = (
-					paused_via_hub
-					and resumed_via_hub
-					and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
+					paused_via_hub and resumed_via_hub and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
 				)
 		hub_inst.free()
 	var arena_mon_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
@@ -5788,13 +5690,7 @@ func _ready() -> void:
 
 	var mount_null_ok: bool = (
 		DiegeticVideoMonitor.mount(
-			null,
-			"NullParentMonitor",
-			"",
-			"NULL TEST",
-			Vector2(1.92, 1.08),
-			Color.CYAN,
-			Vector3.ZERO
+			null, "NullParentMonitor", "", "NULL TEST", Vector2(1.92, 1.08), Color.CYAN, Vector3.ZERO
 		)
 		== null
 	)
@@ -6857,9 +6753,9 @@ func _ready() -> void:
 	if router_chk != null:
 		var router_proc_always: bool = router_chk.process_mode == Node.PROCESS_MODE_ALWAYS
 		get_tree().paused = true
-		var router_unpause_err: Error = router_chk.call(
-			"go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false
-		) as Error
+		var router_unpause_err: Error = (
+			router_chk.call("go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false) as Error
+		)
 		var router_unpaused: bool = router_unpause_err == OK and not get_tree().paused
 		router_chk.call("_cancel_transition_ui")
 		get_tree().paused = false
@@ -7049,12 +6945,27 @@ func _ready() -> void:
 
 	# 1) Expanded REMAPPABLE_ACTIONS coverage
 	var req_actions: Array[String] = [
-		"interact", "help", "toggle_auto_cam", "transform_form",
-		"switch_next", "switch_1", "switch_2", "switch_3", "switch_4",
-		"hub_interact", "hub_quick_menu",
-		"move_left", "move_right", "move_forward", "move_back",
-		"cam_left", "cam_right", "cam_up", "cam_down",
-		"training_reset", "training_panel",
+		"interact",
+		"help",
+		"toggle_auto_cam",
+		"transform_form",
+		"switch_next",
+		"switch_1",
+		"switch_2",
+		"switch_3",
+		"switch_4",
+		"hub_interact",
+		"hub_quick_menu",
+		"move_left",
+		"move_right",
+		"move_forward",
+		"move_back",
+		"cam_left",
+		"cam_right",
+		"cam_up",
+		"cam_down",
+		"training_reset",
+		"training_panel",
 	]
 	var remappable_ids: Array[String] = []
 	for re_it: Dictionary in InputManager.REMAPPABLE_ACTIONS:
@@ -7064,7 +6975,10 @@ func _ready() -> void:
 		if not remappable_ids.has(req_act):
 			all_req_present = false
 			break
-	_check(all_req_present, "WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK")
+	_check(
+		all_req_present,
+		"WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK"
+	)
 
 	# 2) Modifier serialization/deserialization + dual-slot preservation + gamepad slot separation
 	InputManager.reset_bindings_to_default()
@@ -7085,7 +6999,9 @@ func _ready() -> void:
 	var dual_remap_ok: bool = InputManager.remap_action("move_forward", mod_ev, InputManager.BINDING_SCOPE_PC, 0)
 	var slot0_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 0)
 	var slot1_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 1)
-	var gp_preserved_lbl: String = InputManager.get_action_binding_label("move_forward", InputManager.BINDING_SCOPE_GAMEPAD)
+	var gp_preserved_lbl: String = InputManager.get_action_binding_label(
+		"move_forward", InputManager.BINDING_SCOPE_GAMEPAD
+	)
 	var dual_slot_ok: bool = (
 		mod_roundtrip_ok
 		and dual_remap_ok
@@ -7093,7 +7009,9 @@ func _ready() -> void:
 		and slot1_lbl.contains("↑")
 		and gp_preserved_lbl != "[-]"
 	)
-	_check(dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK")
+	_check(
+		dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK"
+	)
 
 	# 3) Unbinding character key shortcut + pause protection + legacy custom_bindings migration
 	var unbind_help_ok: bool = (
@@ -7123,11 +7041,13 @@ func _ready() -> void:
 		and legacy_flat_gs == legacy_migrated
 	)
 	var legacy_pc_joy_raw: Dictionary = {
-		"attack_light": {
+		"attack_light":
+		{
 			"pc": {"type": "key", "code": KEY_J},
 			"joy": {"type": "joy_button", "button": JOY_BUTTON_X},
 		},
-		"dash_step": {
+		"dash_step":
+		{
 			"pc": {"type": "mouse", "button": MOUSE_BUTTON_RIGHT},
 			"joy": {"type": "joy_axis", "axis": JOY_AXIS_TRIGGER_RIGHT, "dir": 1},
 		},
@@ -7149,14 +7069,18 @@ func _ready() -> void:
 		and legacy_pc_joy_gs == legacy_pc_joy_im
 	)
 	var scoped_dual_raw: Dictionary = {
-		"pc": {
-			"interact": [
+		"pc":
+		{
+			"interact":
+			[
 				{"type": "key", "code": KEY_F, "ctrl_pressed": true},
 				{"type": "key", "code": KEY_G},
 			],
 		},
-		"gamepad": {
-			"jump": [
+		"gamepad":
+		{
+			"jump":
+			[
 				{"type": "joy_button", "button": JOY_BUTTON_A},
 				{"type": "joy_axis", "axis": JOY_AXIS_LEFT_Y, "dir": -1},
 			],
@@ -7195,7 +7119,9 @@ func _ready() -> void:
 	hub_mod_e.physical_keycode = KEY_E
 	hub_mod_e.ctrl_pressed = true
 	InputManager.remap_action("hub_interact", hub_mod_e, InputManager.BINDING_SCOPE_PC, 0)
-	var hub_prompt_ok: bool = InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	var hub_prompt_ok: bool = (
+		InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	)
 	_check(hub_prompt_ok, "SlugBunkerHub: binding custom hub_interact (Ctrl+E) riflesso nei prompt live OK")
 
 	# Restore previous input state cleanly
@@ -7772,7 +7698,11 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 			if ctrl.has_meta("ui_typo_base_px"):
 				if fsz < UiThemeFactory.MIN_FONT_SIZE:
 					pause_min_ok = false
-				if pause_sample_lbl == null and n is Label and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE:
+				if (
+					pause_sample_lbl == null
+					and n is Label
+					and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE
+				):
 					pause_sample_lbl = n as Label
 		for ch: Node in n.get_children():
 			pause_stack.append(ch)
@@ -7792,7 +7722,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	var recov_card: PanelContainer = recovery_ov.get("_card") as PanelContainer if recovery_ov != null else null
 	var recov_msg: Label = recovery_ov.get("_message_lbl") as Label if recovery_ov != null else null
 	var recov_backdrop: ColorRect = recovery_ov.get("_backdrop") as ColorRect if recovery_ov != null else null
-	var recov_panel_before: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_panel_before: StyleBoxFlat = (
+		recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	)
 	var recov_bg_before: Color = recov_panel_before.bg_color if recov_panel_before != null else Color.TRANSPARENT
 	var recov_sz_before: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
 
@@ -7818,7 +7750,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		and pause_sz_before >= UiThemeFactory.MIN_FONT_SIZE
 		and pause_sz_after > pause_sz_before
 	)
-	_check(pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK")
+	_check(
+		pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK"
+	)
 
 	var rec_panel_hc: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var rec_sz_after: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
@@ -7832,7 +7766,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	)
 	_check(rec_hc_ok, "UiThemeFactory: GamepadReconnectModal live High Contrast & ui_text_scale refresh OK")
 
-	var recov_panel_hc: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_panel_hc: StyleBoxFlat = (
+		recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	)
 	var recov_sz_after: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
 	var recov_hc_ok: bool = (
 		recov_panel_hc != null
@@ -7857,7 +7793,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
 
 	# Verify initial _build_ui() respects High Contrast when already enabled before instantiation
-	var recov_init_hc: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	var recov_init_hc: CanvasLayer = load(SCRIPT_RUNTIME_RECOVERY_OVERLAY).new() as CanvasLayer
 	add_child(recov_init_hc)
 	var recov_init_bg: ColorRect = recov_init_hc.get("_backdrop") as ColorRect
 	var recov_init_msg: Label = recov_init_hc.get("_message_lbl") as Label
@@ -7874,7 +7810,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		and mv_init_hc.summary_label.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
 		and mv_init_hc._footer_lbl.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
 	)
-	_check(init_hc_ok, "UiThemeFactory: Overlays built with High Contrast active initialize COL_HC_* surfaces/labels OK")
+	_check(
+		init_hc_ok, "UiThemeFactory: Overlays built with High Contrast active initialize COL_HC_* surfaces/labels OK"
+	)
 	remove_child(recov_init_hc)
 	recov_init_hc.free()
 	remove_child(mv_init_hc)
@@ -8389,19 +8327,18 @@ func _verify_priority_focus_scope_stack() -> void:
 	idme_s._input(cancel_ev)
 	var dossier_closed_second: bool = not idme_s.visible
 
-	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay and restores focus
+	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel
+	# above IdMeTerminalOverlay and restores focus
 	idme_s.open_dossier("identity")
 	var idme_owner_before: Control = get_viewport().gui_get_focus_owner()
-	var rro_s: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	var rro_s: CanvasLayer = load(SCRIPT_RUNTIME_RECOVERY_OVERLAY).new() as CanvasLayer
 	add_child(rro_s)
 	rro_s.visible = true
 	rro_s.call("_open_recovery_focus_scope")
 	var rro_owner: Control = get_viewport().gui_get_focus_owner()
 	var rro_card: Control = rro_s.get("_card") as Control
 	var rro_trapped_start: bool = (
-		rro_owner != null
-		and rro_card != null
-		and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
+		rro_owner != null and rro_card != null and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
 	)
 	# Lower IdMeTerminalOverlay must ignore cancel while RuntimeRecoveryOverlay (prio 140) is active
 	idme_s._input(cancel_ev)
@@ -8442,7 +8379,8 @@ func _verify_priority_focus_scope_stack() -> void:
 		"FocusStack: IdMeTerminalOverlay layered cancel & RuntimeRecoveryOverlay prio-140 trapping/restore OK"
 	)
 
-	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu & keeps movement locked
+	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit,
+	# save recovery blocks Quick Menu & keeps movement locked
 	var hub_ps: PackedScene = load(SCENE_HUB) as PackedScene
 	if hub_ps != null:
 		var hub_s: SlugBunkerHub = hub_ps.instantiate() as SlugBunkerHub
@@ -8450,8 +8388,7 @@ func _verify_priority_focus_scope_stack() -> void:
 		# Sealed popup: focus trapped & ui_cancel closes it
 		hub_s._open_sealed_popup("SETTORE X", "Bloccato")
 		var sealed_focus_ok: bool = (
-			hub_s._sealed_popup_open
-			and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
+			hub_s._sealed_popup_open and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
 		)
 		hub_s._input(cancel_ev)
 		var sealed_cancel_ok: bool = not hub_s._sealed_popup_open and not hub_s._sealed_popup.visible
@@ -8459,8 +8396,7 @@ func _verify_priority_focus_scope_stack() -> void:
 		# Exit modal: focus trapped & ui_cancel closes it
 		hub_s._open_exit_modal()
 		var exit_focus_ok: bool = (
-			hub_s._exit_modal_open
-			and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
+			hub_s._exit_modal_open and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
 		)
 		hub_s._input(cancel_ev)
 		var exit_cancel_ok: bool = not hub_s._exit_modal_open and not hub_s._exit_modal.visible

@@ -288,12 +288,63 @@ jobs:
           set -euo pipefail
           python3 tools/lint_ui_theme_overrides.py
 
+  lint-and-guardrails:
+    name: Lint & Guardrails (pre-commit + pre_commit_check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-py3.12-${{ hashFiles('.pre-commit-config.yaml') }}-v1
+
+      - name: Install pre-commit
+        run: |
+          set -euo pipefail
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pre-commit
+
+      - name: Run pre-commit hooks on all files
+        run: |
+          set -euo pipefail
+          pre-commit run --all-files --show-diff-on-failure
+
+      - name: Scan checked-out repository tree with gitleaks
+        run: |
+          set -euo pipefail
+          GITLEAKS_BIN="$(find "$HOME/.cache/pre-commit" -type f -name gitleaks -executable | head -n 1)"
+          if [ -z "$GITLEAKS_BIN" ]; then
+            echo "::error::Pinned gitleaks binary not found in ~/.cache/pre-commit." >&2
+            exit 1
+          fi
+          "$GITLEAKS_BIN" dir --config=.gitleaks.toml --redact --verbose .
+
+      - name: Run zero-install pre_commit_check.py across all tracked files
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          python3 tools/pre_commit_check.py --all
+
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations
     needs:
       - godot-verify
       - godot-export-check
       - python-tools
+      - lint-and-guardrails
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
