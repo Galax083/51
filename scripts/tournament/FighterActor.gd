@@ -40,11 +40,7 @@ signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
 signal action_denied(action_id: String, reason: String, detail: Dictionary)
 signal hit_telemetry_recorded(
-	attacker: FighterActor,
-	victim: FighterActor,
-	combo_scaling: float,
-	hit_classification: String,
-	is_blocked: bool
+	attacker: FighterActor, victim: FighterActor, combo_scaling: float, hit_classification: String, is_blocked: bool
 )
 
 const GRAVITY := 25.0
@@ -1638,6 +1634,7 @@ func _physics_process(delta: float) -> void:
 	if sim.state == FighterSimulation.State.ATTACKING:
 		var total_dur := maxf(0.05, sim.move_duration)
 		move_prog = clampf(sim.move_elapsed / total_dur, 0.0, 1.0)
+		anim_meta["move_duration"] = total_dur
 		if sim.active_move != null:
 			anim_meta["phase_ratios"] = sim.active_move.get_phase_ratios()
 			startup_ratio = clampf(sim.active_move.get_startup_duration() / total_dur, 0.05, 0.85)

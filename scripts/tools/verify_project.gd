@@ -7876,6 +7876,7 @@ func _ready() -> void:
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
 	await _verify_match_history_and_telemetry()
+	VerifyProjectHelpers.verify_oneshot_moves_and_stance_overlay(self, _check)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
