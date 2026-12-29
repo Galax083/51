@@ -5539,6 +5539,7 @@ func _ready() -> void:
 
 	var prev_sfx_vol: float = GameState.sfx_volume
 	var prev_voice_vol: float = GameState.voice_volume
+	var prev_music_vol: float = GameState.music_volume
 	var prev_music_muted: bool = GameState.music_muted
 	var prev_autoplay_music: bool = GameState.autoplay_title_music
 	var prev_captions_en: bool = GameState.captions_enabled
@@ -5660,10 +5661,43 @@ func _ready() -> void:
 			and jb_status_play.text.contains("Slug Lo-Fi")
 		)
 		t_acc._close_modal()
+		GameState.set_setting("music_volume", 0.80)
+		AudioManager.set_music_muted(true)
 		t_acc._open_settings_modal("audio")
+		var music_sl: HSlider = t_acc.find_child("AudioSlider_music_volume", true, false) as HSlider
+		var music_val_lbl: Label = t_acc.find_child("AudioValue_music_volume", true, false) as Label
+		var music_mute_chk: CheckButton = t_acc.find_child("AudioMusicMutedCheck", true, false) as CheckButton
+		var mute_ui_init_ok: bool = (
+			music_sl != null
+			and music_val_lbl != null
+			and music_mute_chk != null
+			and music_mute_chk.button_pressed
+			and music_val_lbl.text.contains("MUTO")
+		)
+		if music_sl != null:
+			music_sl.value = 0.40
+		var slider_keeps_mute_ok: bool = (
+			is_equal_approx(GameState.music_volume, 0.40)
+			and GameState.music_muted
+			and music_val_lbl != null
+			and music_val_lbl.text.contains("40%")
+			and music_val_lbl.text.contains("MUTO")
+		)
+		if music_mute_chk != null:
+			music_mute_chk.button_pressed = false
+		var unmute_toggle_ok: bool = (
+			not GameState.music_muted
+			and music_val_lbl != null
+			and not music_val_lbl.text.contains("MUTO")
+			and mute_btn != null
+			and not mute_btn.text.contains("MUTO")
+		)
 		var voice_sl_ok: bool = (
 			t_acc.find_child("AudioSlider_voice_volume", true, false) != null
 			and t_acc.find_child("AutoplayTitleMusicCheck", true, false) != null
+			and mute_ui_init_ok
+			and slider_keeps_mute_ok
+			and unmute_toggle_ok
 		)
 		t_acc._open_settings_modal("accessibility")
 		var cap_ui_ok: bool = (
@@ -5842,6 +5876,7 @@ func _ready() -> void:
 	AudioManager.reset_caption_cooldowns()
 	GameState.set_setting("sfx_volume", prev_sfx_vol)
 	GameState.set_setting("voice_volume", prev_voice_vol)
+	GameState.set_setting("music_volume", prev_music_vol)
 	GameState.set_setting("music_muted", prev_music_muted)
 	GameState.set_setting("autoplay_title_music", prev_autoplay_music)
 	GameState.set_setting("captions_enabled", prev_captions_en)
