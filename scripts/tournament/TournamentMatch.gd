@@ -647,6 +647,11 @@ func _on_settings_changed() -> void:
 			_pause_hold_panel,
 			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.055, 0.082, 0.072, 0.92), 1)
 		)
+	if _pause_hold_lbl and is_instance_valid(_pause_hold_lbl):
+		UiThemeFactory.set_text_color(
+			_pause_hold_lbl,
+			UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT
+		)
 	if _patto_safe_banner and is_instance_valid(_patto_safe_banner):
 		UiThemeFactory.apply_panel_style(
 			_patto_safe_banner,
@@ -1226,7 +1231,7 @@ func _build_hud(arena_id: String) -> void:
 	_pause_hold_lbl = UiThemeFactory.make_label(
 		"2P LOCALE · TIENI PREMUTO PAUSA (0.6s)",
 		"caption",
-		UiThemeFactory.COL_TEXT,
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
 		false
 	)
