@@ -199,6 +199,138 @@
       "asset_dir": "assets/studio_3d/weapons/goat_skull_totem",
       "meta_path": "res://assets/studio_3d/weapons/goat_skull_totem/asset_meta.json",
       "spec_path": "res://assets/studio_3d/weapons/goat_skull_totem/weapon_spec.json"
+    },
+    "plasma_pistol": {
+      "weapon_id": "plasma_pistol",
+      "display_name": "Pistola al Plasma",
+      "owner_fighter_id": "aledez",
+      "grip_socket": "Socket_Hand_R",
+      "holster_socket": "Socket_Hip_R",
+      "draw_mode": "always_held",
+      "grip_origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vfx_base": [
+        0.0,
+        0.02,
+        -0.06
+      ],
+      "vfx_tip": [
+        0.0,
+        0.02,
+        -0.52
+      ],
+      "reach_m": 0.52,
+      "damage_bonus": 1.05,
+      "impact_class": "plasma",
+      "physics": {
+        "mass": 1.6,
+        "friction": 0.6,
+        "bounce": 0.2,
+        "collider_size": [
+          0.14,
+          0.16,
+          0.44
+        ],
+        "mass_kg": 1.6,
+        "linear_damp": 0.12,
+        "angular_damp": 0.18,
+        "disarm_impulse": 6.4
+      },
+      "pbr_palette": {
+        "primary": "#2A2438",
+        "secondary": "#1A1822",
+        "accent": "#D066FF",
+        "vfx": "#D066FF"
+      },
+      "glb_path": "res://assets/models/weapons/plasma_pistol.glb",
+      "weapon_spec_path": "",
+      "fallback_style": "plasma_pistol",
+      "vfx_trail_color": "#D066FF",
+      "reach_meters": 0.52,
+      "hitbox_shape": "box",
+      "hitbox_extents": [
+        0.14,
+        0.16,
+        0.44
+      ],
+      "hitbox_offset": [
+        0.0,
+        0.02,
+        -0.26
+      ],
+      "asset_id": "plasma_pistol",
+      "asset_dir": "assets/models/weapons",
+      "meta_path": "",
+      "spec_path": ""
+    },
+    "brass_knuckles": {
+      "weapon_id": "brass_knuckles",
+      "display_name": "Tirapugni d'Ottone",
+      "owner_fighter_id": "nastysean",
+      "grip_socket": "Socket_Hand_R",
+      "holster_socket": "Socket_Hip_R",
+      "draw_mode": "always_held",
+      "grip_origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vfx_base": [
+        0.0,
+        0.01,
+        -0.04
+      ],
+      "vfx_tip": [
+        0.0,
+        0.01,
+        -0.44
+      ],
+      "reach_m": 0.44,
+      "damage_bonus": 1.04,
+      "impact_class": "blunt",
+      "physics": {
+        "mass": 0.85,
+        "friction": 0.68,
+        "bounce": 0.24,
+        "collider_size": [
+          0.2,
+          0.16,
+          0.36
+        ],
+        "mass_kg": 0.85,
+        "linear_damp": 0.1,
+        "angular_damp": 0.16,
+        "disarm_impulse": 6.0
+      },
+      "pbr_palette": {
+        "primary": "#D4A43C",
+        "secondary": "#3A3122",
+        "accent": "#FF9C42",
+        "vfx": "#FF9C42"
+      },
+      "glb_path": "res://assets/models/weapons/brass_knuckles.glb",
+      "weapon_spec_path": "",
+      "fallback_style": "brass_knuckles",
+      "vfx_trail_color": "#FF9C42",
+      "reach_meters": 0.44,
+      "hitbox_shape": "box",
+      "hitbox_extents": [
+        0.2,
+        0.16,
+        0.36
+      ],
+      "hitbox_offset": [
+        0.0,
+        0.01,
+        -0.22
+      ],
+      "asset_id": "brass_knuckles",
+      "asset_dir": "assets/models/weapons",
+      "meta_path": "",
+      "spec_path": ""
     }
   }
 }
