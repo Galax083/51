@@ -288,9 +288,7 @@ func _apply_visual_state() -> void:
 	if _portrait_rect != null:
 		_portrait_rect.modulate = target_tint
 	if _monogram_lbl != null:
-		UiThemeFactory.set_text_color(
-			_monogram_lbl, UiThemeFactory.COL_HC_TEXT if hc else base_accent.lightened(0.25)
-		)
+		UiThemeFactory.set_text_color(_monogram_lbl, UiThemeFactory.COL_HC_TEXT if hc else base_accent.lightened(0.25))
 		_monogram_lbl.modulate = target_tint
 	if _state_overlay != null:
 		_state_overlay.color = overlay_col

@@ -83,9 +83,7 @@ func refresh_high_contrast() -> void:
 	if not _active_pill_text.is_empty():
 		_set_status_pill(_active_pill_text, _active_accent)
 	if _title_lbl != null and is_instance_valid(_title_lbl):
-		UiThemeFactory.style_outlined_label(
-			_title_lbl, 20, UiThemeFactory.COL_HC_FOCUS if hc else _active_accent, 4
-		)
+		UiThemeFactory.style_outlined_label(_title_lbl, 20, UiThemeFactory.COL_HC_FOCUS if hc else _active_accent, 4)
 	if _message_lbl != null and is_instance_valid(_message_lbl):
 		UiThemeFactory.set_text_color(_message_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
 	if _feedback_lbl != null and is_instance_valid(_feedback_lbl):
@@ -111,13 +109,7 @@ func _open_recovery_focus_scope() -> void:
 	var initial_btn: Control = _retry_btn if (_retry_btn != null and _retry_btn.visible) else _secondary_btn
 	var fallback_btn: Control = _secondary_btn if (_secondary_btn != null and _secondary_btn.visible) else _retry_btn
 	_focus_scope.open(
-		_root,
-		initial_btn,
-		fallback_btn,
-		[],
-		_card,
-		FOCUS_SCOPE_PRIORITY,
-		Callable(self, "_on_cancel_blocked")
+		_root, initial_btn, fallback_btn, [], _card, FOCUS_SCOPE_PRIORITY, Callable(self, "_on_cancel_blocked")
 	)
 
 
@@ -144,6 +136,7 @@ func _disconnect_event_bus() -> void:
 
 
 func _build_ui() -> void:
+	var hc: bool = UiThemeFactory.is_high_contrast()
 	_root = Control.new()
 	_root.name = "RecoveryRoot"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -153,7 +146,7 @@ func _build_ui() -> void:
 
 	_backdrop = ColorRect.new()
 	_backdrop.name = "RecoveryBackdrop"
-	_backdrop.color = BACKDROP_COLOR
+	_backdrop.color = UiThemeFactory.COL_HC_BG if hc else BACKDROP_COLOR
 	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(_backdrop)
@@ -183,17 +176,21 @@ func _build_ui() -> void:
 	_title_lbl = Label.new()
 	_title_lbl.name = "RecoveryTitleLabel"
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.style_outlined_label(_title_lbl, 20, UiThemeFactory.COL_WARN, 4)
+	UiThemeFactory.style_outlined_label(
+		_title_lbl, 20, UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_WARN, 4
+	)
 	vbox.add_child(_title_lbl)
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
-	_message_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
+	_message_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
 	_message_lbl.name = "RecoveryMessageLabel"
 	vbox.add_child(_message_lbl)
 
-	_feedback_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER)
+	_feedback_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_DANGER
+	)
 	_feedback_lbl.name = "RecoveryFeedbackLabel"
 	_feedback_lbl.visible = false
 	vbox.add_child(_feedback_lbl)
