@@ -60,6 +60,15 @@ var _pending_ko_p2: bool = false
 var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
+var _vignette_mat: ShaderMaterial = null
+var _vignette_pulse_strength: float = 0.0
+var _vignette_pulse_timer: float = 0.0
+var _vignette_pulse_dur: float = 0.01
+var _vignette_pulse_tint: Color = Color.BLACK
+var _vignette_ko_active: bool = false
+var _vignette_time: float = 0.0
+var _p_form_aura: MeshInstance3D = null
+var _e_form_aura: MeshInstance3D = null
 var _patto_overlay: ColorRect = null
 var _patto_safe_banner: PanelContainer = null
 var _cam_orbit_held: bool = false
@@ -634,6 +643,7 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 				_update_name_labels()
 				_refresh_movelist_text()
 				_flash_banner("%s!" % f.get_form_label(), 0.7)
+				_on_fighter_form_changed(f, false)
 		)
 	else:
 		f.hp_changed.connect(
@@ -683,6 +693,7 @@ func _connect_fighter_signals(f: FighterActor, is_enemy: bool) -> void:
 				if _p2_is_local:
 					_refresh_movelist_text()
 					_flash_banner("%s!" % f.get_form_label(), 0.7)
+				_on_fighter_form_changed(f, true)
 		)
 
 	_connect_fighter_vfx(f)
@@ -739,6 +750,9 @@ func _on_settings_changed() -> void:
 	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
 		_reconnect_modal.refresh_high_contrast()
 	UiThemeFactory.refresh_node_high_contrast(self)
+	if GameState.reduce_flash_enabled:
+		_reset_vignette()
+	_refresh_form_aura_intensity()
 
 
 func _build_hud(arena_id: String) -> void:
@@ -752,6 +766,8 @@ func _build_hud(arena_id: String) -> void:
 	var vmat := ShaderMaterial.new()
 	vmat.shader = load("res://shaders/vignette_grade.gdshader")
 	vig.material = vmat
+	_vignette_mat = vmat
+	_reset_vignette()
 	canvas.add_child(vig)
 
 	var hud_bbc := BackBufferCopy.new()
@@ -1835,17 +1851,14 @@ func select_training_record_slot(slot_idx: int) -> void:
 	var active: int = _dummy_recorder.set_active_slot(slot_idx)
 	_refresh_training_panel_buttons()
 	var frames: int = _dummy_recorder.get_slot_frame_count(active)
-	_flash_banner(
-		"SLOT %d (%d F)" % [active + 1, frames] if frames > 0 else "SLOT %d VUOTO" % (active + 1),
-		0.7
-	)
+	_flash_banner("SLOT %d (%d F)" % [active + 1, frames] if frames > 0 else "SLOT %d VUOTO" % (active + 1), 0.7)
 
 
 func toggle_training_slot_enabled(slot_idx: int = -1) -> void:
 	if not _is_training or _dummy_recorder == null:
 		return
-	var target: int = _dummy_recorder.get_active_slot() if slot_idx < 0 else clampi(
-		slot_idx, 0, TrainingDummyRecorder.SLOT_COUNT - 1
+	var target: int = (
+		_dummy_recorder.get_active_slot() if slot_idx < 0 else clampi(slot_idx, 0, TrainingDummyRecorder.SLOT_COUNT - 1)
 	)
 	var next_on: bool = not _dummy_recorder.is_slot_enabled(target)
 	_dummy_recorder.set_slot_enabled(target, next_on)
@@ -1895,10 +1908,7 @@ func toggle_dummy_recording() -> void:
 		if _training_telemetry != null:
 			_training_telemetry.set_capture_enabled(true)
 		_refresh_training_panel_buttons()
-		_flash_banner(
-			"SLOT %d SALVATO (%d FRAME)" % [slot_num, frames] if frames > 0 else "REC ANNULLATA",
-			0.9
-		)
+		_flash_banner("SLOT %d SALVATO (%d FRAME)" % [slot_num, frames] if frames > 0 else "REC ANNULLATA", 0.9)
 	else:
 		_dummy_recorder.stop_playback()
 		_enemy_fighter.set_training_dummy_mode("record_playback")
@@ -1933,8 +1943,7 @@ func toggle_dummy_playback(loop: bool = true) -> void:
 	if _dummy_recorder.start_playback(loop):
 		_refresh_training_panel_buttons()
 		_flash_banner(
-			"▶ PLAY SLOT %d (%d F)" % [_dummy_recorder.get_playing_slot() + 1, _dummy_recorder.get_frame_count()],
-			0.8
+			"▶ PLAY SLOT %d (%d F)" % [_dummy_recorder.get_playing_slot() + 1, _dummy_recorder.get_frame_count()], 0.8
 		)
 
 
@@ -2332,12 +2341,10 @@ func _refresh_tutorial_hud_texts() -> void:
 	var tgt_c: int = int(state.get("target_count", 1))
 	var passed: bool = bool(state.get("passed", false))
 	var finished: bool = bool(state.get("finished", false))
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 
 	if _tutorial_step_lbl != null:
-		_tutorial_step_lbl.text = (
-			("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total]
-		)
+		_tutorial_step_lbl.text = (("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total])
 	if _tutorial_title_lbl != null:
 		_tutorial_title_lbl.text = str(state.get("title", "")).to_upper()
 	if _tutorial_obj_lbl != null:
@@ -2381,13 +2388,13 @@ func _on_tutorial_progress_changed(_current: int, _target: int, _passed: bool) -
 
 func _on_tutorial_lesson_completed(_lesson_id: String, _lesson_index: int) -> void:
 	_refresh_tutorial_hud_texts()
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	_flash_banner("✓ LEZIONE SUPERATA!" if is_it else "✓ LESSON PASSED!", 1.2)
 
 
 func _on_tutorial_finished(all_completed: bool) -> void:
 	_refresh_tutorial_hud_texts()
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	if all_completed:
 		_flash_banner("✓ COMBAT TUTORIAL COMPLETATO!" if is_it else "✓ COMBAT TUTORIAL COMPLETE!", 2.2)
 	else:
@@ -3097,13 +3104,16 @@ func _init_callout_styles() -> void:
 		"punish": UiThemeFactory.COL_ACCENT,
 	}
 	_callout_styles = {
-		"first_attack": UiThemeFactory.make_accent_border_box_style(
+		"first_attack":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.08, 0.06, 0.02, 0.88), UiThemeFactory.COL_WARN, 4, 2, 4, 10, 4
 		),
-		"counter": UiThemeFactory.make_accent_border_box_style(
+		"counter":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.09, 0.025, 0.035, 0.88), UiThemeFactory.COL_DANGER, 4, 2, 4, 10, 4
 		),
-		"punish": UiThemeFactory.make_accent_border_box_style(
+		"punish":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.025, 0.065, 0.09, 0.88), UiThemeFactory.COL_ACCENT, 4, 2, 4, 10, 4
 		),
 	}
@@ -3135,14 +3145,17 @@ func _build_callout_lane(parent: VBoxContainer, lane_name: String, align_right: 
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if align_right else HORIZONTAL_ALIGNMENT_LEFT
 		badge.add_child(lbl)
 		lane.add_child(badge)
-		pool.append(
-			{
-				"panel": badge,
-				"label": lbl,
-				"timer": 0.0,
-				"duration": 0.0,
-				"tween": null,
-			}
+		(
+			pool
+			. append(
+				{
+					"panel": badge,
+					"label": lbl,
+					"timer": 0.0,
+					"duration": 0.0,
+					"tween": null,
+				}
+			)
 		)
 	return pool
 
@@ -3285,8 +3298,15 @@ func _clear_dynamic_entities() -> void:
 			(pop["node"] as Node).queue_free()
 	_popups.clear()
 	for vf in _vfx_list:
-		if is_instance_valid(vf.get("node")):
-			(vf["node"] as Node).queue_free()
+		var vnode: Variant = vf.get("node")
+		if is_instance_valid(vnode) and vnode is Node:
+			if bool(vf.get("pooled", false)):
+				if _vfx_pool != null:
+					_vfx_pool.release_node(vnode as Node)
+				elif vnode is Node3D:
+					(vnode as Node3D).visible = false
+			else:
+				(vnode as Node).queue_free()
 	_vfx_list.clear()
 
 
@@ -3296,6 +3316,7 @@ func _start_round() -> void:
 	_clear_denial_feedback()
 	_reset_time_scale()
 	_end_camera_cut()
+	_reset_vignette()
 	if _arena_cam != null:
 		_arena_cam.reset_for_round()
 	_clear_dynamic_entities()
@@ -3549,6 +3570,7 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 			_arena_cam.trigger_super_zoom(0.55)
 		trigger_camera_cut(attacker, attacker.opponent, "jankie_link", 0.75)
 		_flash_banner(mv_name + "!", 0.75)
+		_pulse_vignette(0.32, Color(0.55, 0.34, 0.06, 1.0), 0.36)
 	if (
 		attacker.fighter_id == "sonny_sawjer"
 		and (
@@ -3629,7 +3651,10 @@ func _on_projectile_requested(attacker: FighterActor, mv: Dictionary, origin: Ve
 
 
 func _spawn_line_fx(origin: Vector3, end_pos: Vector3, color: Color, radius: float, dur: float) -> void:
-	VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, color, radius, dur)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_line_beam(_vfx_list, origin, end_pos, color, radius, dur)
+	else:
+		VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, color, radius, dur)
 
 
 func _on_beam_requested(_attacker: FighterActor, mv: Dictionary, origin: Vector3, end_pos: Vector3) -> void:
@@ -3676,7 +3701,160 @@ func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
 
 
 func _spawn_slash_arc(origin: Vector3, color: Color, target: Vector3) -> void:
-	VfxFactory.spawn_slash_arc(self, _vfx_list, origin, color, target)
+	if _vfx_pool != null:
+		_vfx_pool.spawn_slash_arc(_vfx_list, origin, color, target)
+	else:
+		VfxFactory.spawn_slash_arc(self, _vfx_list, origin, color, target)
+
+
+func _spawn_aura_burst(
+	pos: Vector3,
+	color: Color,
+	target_scale: float = 1.25,
+	dur: float = 0.32,
+	power: float = 2.6,
+	intensity: float = 1.9
+) -> void:
+	if _vfx_pool != null:
+		_vfx_pool.spawn_aura_burst(_vfx_list, pos, color, target_scale, dur, power, intensity)
+	else:
+		VfxFactory.spawn_aura_burst(self, _vfx_list, pos, color, target_scale, dur, power, intensity)
+
+
+func _get_form_accent_color(f: FighterActor) -> Color:
+	if f == null:
+		return Color("#b466ff")
+	match f.fighter_id:
+		"sansqlv":
+			return Color("#39ff6d")
+		"manuelito":
+			return Color("#ff2b4a")
+		"sonny_sawjer":
+			return Color("#ff7b1c")
+		"aledez":
+			return Color("#4da8ff")
+		"dazz":
+			return Color("#ffd24c")
+		_:
+			return Color("#b466ff")
+
+
+func _ensure_persistent_form_aura(f: FighterActor, is_enemy: bool) -> MeshInstance3D:
+	var existing: MeshInstance3D = _e_form_aura if is_enemy else _p_form_aura
+	if existing != null and is_instance_valid(existing) and existing.get_parent() == f:
+		return existing
+	var aura := MeshInstance3D.new()
+	aura.name = "FormPersistentAura"
+	aura.mesh = VfxFactory.get_aura_capsule()
+	var base_int := 0.55 if GameState.reduce_flash_enabled else 1.15
+	aura.material_override = VfxFactory.make_fresnel_aura_mat(_get_form_accent_color(f), 3.4, base_int)
+	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aura.position = Vector3(0.0, 1.0, 0.0)
+	aura.scale = Vector3(1.06, 1.04, 1.06)
+	aura.visible = false
+	f.add_child(aura)
+	if is_enemy:
+		_e_form_aura = aura
+	else:
+		_p_form_aura = aura
+	return aura
+
+
+func _refresh_form_aura_intensity() -> void:
+	var target_int := 0.55 if GameState.reduce_flash_enabled else 1.15
+	for aura in [_p_form_aura, _e_form_aura]:
+		if aura != null and is_instance_valid(aura):
+			var mat := aura.material_override as ShaderMaterial
+			if mat != null:
+				mat.set_shader_parameter("intensity", target_int)
+
+
+func _on_fighter_form_changed(f: FighterActor, is_enemy: bool) -> void:
+	if f == null or not is_instance_valid(f):
+		return
+	var accent := _get_form_accent_color(f)
+	var center := f.global_position + Vector3(0.0, 1.0, 0.0)
+	_spawn_ring_vfx(Vector3(f.global_position.x, 0.14, f.global_position.z), accent, 2.8)
+	_spawn_aura_burst(center, accent, 1.45, 0.40, 2.2, 2.2)
+	_spawn_burst(center, accent.lightened(0.2), 14)
+	_pulse_vignette(0.24, accent.darkened(0.45), 0.30)
+	var aura := _ensure_persistent_form_aura(f, is_enemy)
+	var active_form := not f.active_form_id.is_empty()
+	aura.visible = active_form
+	var mat := aura.material_override as ShaderMaterial
+	if mat != null:
+		var base_int := 0.55 if GameState.reduce_flash_enabled else 1.15
+		mat.set_shader_parameter("color", Color(accent.r, accent.g, accent.b, 0.65))
+		mat.set_shader_parameter("intensity", base_int)
+
+
+func _reset_vignette() -> void:
+	_vignette_pulse_strength = 0.0
+	_vignette_pulse_timer = 0.0
+	_vignette_pulse_dur = 0.01
+	_vignette_pulse_tint = Color.BLACK
+	_vignette_ko_active = false
+	if _vignette_mat != null:
+		_vignette_mat.set_shader_parameter("vignette_strength", 0.22)
+		_vignette_mat.set_shader_parameter("edge_tint", Color.BLACK)
+
+
+func _pulse_vignette(strength_boost: float, tint: Color, dur: float = 0.24) -> void:
+	if GameState.reduce_flash_enabled or _vignette_mat == null:
+		return
+	_vignette_pulse_strength = maxf(_vignette_pulse_strength, strength_boost)
+	_vignette_pulse_tint = tint
+	_vignette_pulse_timer = maxf(_vignette_pulse_timer, dur)
+	_vignette_pulse_dur = maxf(0.01, dur)
+
+
+func _update_vignette(delta: float) -> void:
+	if _vignette_mat == null:
+		return
+	if GameState.reduce_flash_enabled:
+		if _vignette_pulse_timer > 0.0 or _vignette_ko_active:
+			_reset_vignette()
+		else:
+			_vignette_mat.set_shader_parameter("vignette_strength", 0.22)
+			_vignette_mat.set_shader_parameter("edge_tint", Color.BLACK)
+		return
+	_vignette_time += delta
+	var base_strength := 0.22
+	var target_tint := Color.BLACK
+	var low_hp := false
+	var overdrive_ready := false
+	if _phase == "fight":
+		if _player_fighter != null and is_instance_valid(_player_fighter) and _player_fighter.sim != null:
+			var p_ratio := _player_fighter.hp / maxf(1.0, _player_fighter.sim.max_hp)
+			if _player_fighter.hp > 0.0 and p_ratio <= 0.25:
+				low_hp = true
+			if _player_fighter.sim.jp >= maxf(1.0, _player_fighter.sim.max_jp) - 0.01:
+				overdrive_ready = true
+		if _p2_is_local and _enemy_fighter != null and is_instance_valid(_enemy_fighter) and _enemy_fighter.sim != null:
+			var e_ratio := _enemy_fighter.hp / maxf(1.0, _enemy_fighter.sim.max_hp)
+			if _enemy_fighter.hp > 0.0 and e_ratio <= 0.25:
+				low_hp = true
+			if _enemy_fighter.sim.jp >= maxf(1.0, _enemy_fighter.sim.max_jp) - 0.01:
+				overdrive_ready = true
+	if _phase == "ko_slowmo" or _vignette_ko_active:
+		base_strength = 0.60
+		target_tint = Color(0.28, 0.02, 0.04, 1.0)
+	elif low_hp:
+		var pulse_wave := 0.5 + 0.5 * sin(_vignette_time * 4.5)
+		base_strength = 0.34 + 0.08 * pulse_wave
+		target_tint = Color(0.52, 0.04, 0.06, 1.0)
+	elif overdrive_ready:
+		base_strength = 0.30
+		target_tint = Color(0.42, 0.26, 0.04, 1.0)
+	if _vignette_pulse_timer > 0.0:
+		_vignette_pulse_timer = maxf(0.0, _vignette_pulse_timer - delta)
+		var ratio := clampf(_vignette_pulse_timer / maxf(0.01, _vignette_pulse_dur), 0.0, 1.0)
+		base_strength += _vignette_pulse_strength * ratio
+		target_tint = target_tint.lerp(_vignette_pulse_tint, ratio)
+		if _vignette_pulse_timer <= 0.0:
+			_vignette_pulse_strength = 0.0
+	_vignette_mat.set_shader_parameter("vignette_strength", clampf(base_strength, 0.0, 0.85))
+	_vignette_mat.set_shader_parameter("edge_tint", target_tint)
 
 
 func _spawn_popup(pos: Vector3, text: String, color: Color) -> void:
@@ -3731,14 +3909,29 @@ func _on_attack_landed(
 	elif attacker == _enemy_fighter:
 		_e_total_dmg_dealt += dmg
 
+	var absorbed_armor := not is_blocked and victim != null and victim.last_hit_absorbed_armor
 	if is_blocked:
-		_spawn_burst(pos, Color("#88c8ff"), 6)
+		if is_heavy or is_super or is_finisher:
+			_spawn_burst(pos, Color("#9be7ff"), 14)
+			_spawn_ring_vfx(pos, Color("#9be7ff"), 1.65)
+			_spawn_ring_vfx(pos + Vector3(0.0, 0.08, 0.0), Color("#4d9bff"), 2.45)
+			_spawn_aura_burst(victim.global_position + Vector3(0.0, 1.0, 0.0), Color("#5cc4ff"), 1.18, 0.26, 3.0, 1.6)
+		else:
+			_spawn_burst(pos, Color("#88c8ff"), 6)
+			_spawn_ring_vfx(pos, Color("#88c8ff"), 1.15)
 		_spawn_popup(victim.global_position, "PARATA -%d" % int(roundf(dmg)), Color("#88c8ff"))
 	else:
 		var burst_col := Color("#ff182e") if GameState.gore_enabled else Color("#39ff6d")
 		var burst_count := 22 if (is_finisher or is_super) else (12 if is_heavy else 6)
 		_spawn_burst(pos, burst_col, burst_count)
 		_spawn_popup(victim.global_position, "-%d" % int(roundf(dmg)), mv.get("trail", Color.WHITE))
+		if absorbed_armor:
+			_spawn_aura_burst(victim.global_position + Vector3(0.0, 1.0, 0.0), Color("#f5c84c"), 1.26, 0.30, 2.2, 2.2)
+			_spawn_ring_vfx(pos, Color("#ffe28a"), 1.85)
+			_spawn_burst(pos, Color("#ffe28a"), 10)
+		if is_heavy or is_super or is_finisher:
+			var vig_boost := 0.38 if (is_finisher or is_super) else 0.22
+			_pulse_vignette(vig_boost, Color(0.55, 0.05, 0.08, 1.0), 0.26)
 		if str(mv.get("kind", "")) == "grab":
 			_spawn_popup(victim.global_position + Vector3(0, 0.65, 0), "PRESA!", Color("#ffb833"))
 		if not applied_status.is_empty():
@@ -3818,15 +4011,22 @@ func _on_attack_landed(
 				_e_combo_tween.tween_property(_e_combo_panel, "scale", Vector2.ONE, 0.14)
 
 	if not is_blocked and (attacker == _player_fighter or attacker == _enemy_fighter):
-		var is_enemy_att: bool = (attacker == _enemy_fighter)
+		var is_enemy_att: bool = attacker == _enemy_fighter
 		if not _round_first_attack_awarded:
 			_round_first_attack_awarded = true
 			_push_callout(is_enemy_att, "first_attack", "FIRST ATTACK")
 		var hit_cls: String = attacker.last_hit_classification
 		if hit_cls == "counter":
 			_push_callout(is_enemy_att, "counter", "COUNTER HIT")
+			_spawn_ring_vfx(pos, Color("#ffae2b"), 2.6)
+			_spawn_burst(pos, Color("#ffe066"), 14)
+			_spawn_aura_burst(victim.global_position + Vector3(0.0, 1.0, 0.0), Color("#ff8c1a"), 1.22, 0.26, 2.4, 2.0)
+			_pulse_vignette(0.42, Color(0.78, 0.36, 0.06, 1.0), 0.28)
 		elif hit_cls == "punish":
 			_push_callout(is_enemy_att, "punish", "PUNISH")
+			_spawn_ring_vfx(pos, Color("#d45cff"), 2.3)
+			_spawn_burst(pos, Color("#e38cff"), 12)
+			_pulse_vignette(0.34, Color(0.52, 0.10, 0.68, 1.0), 0.24)
 
 	if is_finisher and not _is_training:
 		_banner_lbl.text = "BRUTAL! / K.O.!"
@@ -3898,6 +4098,8 @@ func _on_fighter_ko(victim: FighterActor) -> void:
 	_hitstop_timer = 0.0
 	_phase = "ko_slowmo"
 	_ko_slowmo_timer = 0.85
+	_vignette_ko_active = true
+	_pulse_vignette(0.45, Color(0.52, 0.04, 0.08, 1.0), 0.55)
 	if has_node("/root/TimeScaleManager"):
 		var tsm: Node = get_node("/root/TimeScaleManager")
 		tsm.call("release_scale", "hitstop")
@@ -3936,11 +4138,7 @@ func _finalize_ko_slowmo() -> void:
 		_enemy_fighter.set_victory()
 		var p2_perfect: bool = _is_fighter_full_hp(_enemy_fighter)
 		var p2_label: String = "P2" if _p2_is_local else "CPU"
-		_banner_lbl.text = (
-			"PERFECT K.O.! — PUNTO %s" % p2_label
-			if p2_perfect
-			else "K.O.! — PUNTO %s" % p2_label
-		)
+		_banner_lbl.text = ("PERFECT K.O.! — PUNTO %s" % p2_label if p2_perfect else "K.O.! — PUNTO %s" % p2_label)
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"
@@ -4188,6 +4386,7 @@ func _process(delta: float) -> void:
 			_popups.remove_at(i)
 
 	VfxFactory.update_vfx_list(_vfx_list, delta, _vfx_pool)
+	_update_vignette(delta)
 
 	_update_tournament_camera(delta)
 

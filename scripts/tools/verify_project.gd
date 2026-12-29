@@ -5593,6 +5593,16 @@ func _ready() -> void:
 		vfx_update_ok,
 		"VfxFactory.update_vfx_list: ciclo di vita spark/flash/beam/pillar/ring/slash + zero-flash reduce_flash_enabled OK"
 	)
+	var vfx_upgrade_res: Dictionary = VerifyProjectHelpers.verify_combat_vfx_shaders_and_cues(
+		self, SCENE_TOURNAMENT_ARENA
+	)
+	_check(
+		bool(vfx_upgrade_res.get("ok", false)),
+		(
+			"Combat VFX shaders, soft particles, weapon ribbon, 3D cues & vignette: %s"
+			% (str(vfx_upgrade_res.get("details", "")) if not bool(vfx_upgrade_res.get("ok", false)) else "OK")
+		)
+	)
 
 	# ── WCAG 2.2 SC 2.3.1 & SC 2.2.2: Zero-flash Patto fallback, GameHud Pause toggle, Monitor pause ──
 	var prev_rf_wcag: bool = GameState.reduce_flash_enabled
