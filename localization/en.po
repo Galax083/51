@@ -2201,6 +2201,74 @@ msgid "IDME_MATCH_META_FMT"
 msgstr "Bo%d  •  Max Combo: %d HIT  •  Damage: %d HP  •  Duration: %ds"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_FIGHTER_ALL"
+msgstr "ALL FIGHTERS"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_REPLAY_FAVORITE"
+msgstr "FAVORITE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_REPLAY_FAVORITED"
+msgstr "FAVORITED"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_REPLAY_WATCH"
+msgstr "WATCH REPLAY"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_REPLAY_UNAVAILABLE"
+msgstr "NO REPLAY"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_REPLAY_INCOMPATIBLE_FMT"
+msgstr "INCOMPATIBLE BUILD (%s)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_REPLAY_INCOMPATIBLE_TOOLTIP"
+msgstr "Replay recorded on a different build version. Playback disabled to prevent desync."
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_HUD_PLAYING"
+msgstr "REPLAY"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_HUD_PAUSED"
+msgstr "REPLAY PAUSED"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_BTN_PAUSE"
+msgstr "PAUSE"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_BTN_RESUME"
+msgstr "RESUME"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_BTN_PREV_ROUND"
+msgstr "PREV RND"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_BTN_NEXT_ROUND"
+msgstr "NEXT RND"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_BTN_RESTART"
+msgstr "RESTART"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_BTN_WATCH_AGAIN"
+msgstr "WATCH REPLAY AGAIN"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_BTN_EXIT_TERMINAL"
+msgstr "EXIT TO TERMINAL"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "REPLAY_END_TITLE"
+msgstr "REPLAY COMPLETE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_TAB_ACCOUNT"
 msgstr "04. ACCOUNT"
 

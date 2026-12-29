@@ -77,8 +77,11 @@ var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new(
 
 # Riferimenti Tab Telemetria
 var _telemetry_filter: String = "all"
+var _telemetry_fighter_filter: String = "all"
 var _telemetry_filter_btns: Dictionary = {}
+var _telemetry_fighter_filter_btns: Array[Button] = []
 var _telemetry_focus_rows: Array[Control] = []
+var _telemetry_row_action_groups: Array = []
 
 # Riferimenti Tab Account
 var _account_tag_input: LineEdit = null
@@ -540,7 +543,9 @@ func _populate_dossier_tab() -> void:
 	_account_avatar_btns.clear()
 	_account_fighter_btns.clear()
 	_telemetry_filter_btns.clear()
+	_telemetry_fighter_filter_btns.clear()
 	_telemetry_focus_rows.clear()
+	_telemetry_row_action_groups.clear()
 	_clear_container_children(_dossier_body)
 
 	match _active_tab:
@@ -785,7 +790,10 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 	panel.add_child(vbox)
 
 	var all_count: int = GameState.match_history.size()
-	var filtered: Array[Dictionary] = GameState.get_recent_match_history(_telemetry_filter)
+	var fighters_in_history: Array[String] = GameState.get_match_history_fighters()
+	if _telemetry_fighter_filter != "all" and not fighters_in_history.has(_telemetry_fighter_filter):
+		_telemetry_fighter_filter = "all"
+	var filtered: Array[Dictionary] = GameState.get_recent_match_history(_telemetry_filter, _telemetry_fighter_filter)
 
 	var hdr_row: HBoxContainer = UiThemeFactory.make_hbox(8)
 	vbox.add_child(hdr_row)
@@ -823,6 +831,32 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 		filter_row.add_child(f_btn)
 		_telemetry_filter_btns[fid] = f_btn
 
+	# Barra filtri fighter (All Fighters + fighter presenti nella cronologia)
+	_telemetry_fighter_filter_btns.clear()
+	if not fighters_in_history.is_empty():
+		var fighter_filter_row: GridContainer = UiThemeFactory.make_grid(4, 6, 6)
+		fighter_filter_row.name = "IdMeTelemetryFighterFilterRow"
+		vbox.add_child(fighter_filter_row)
+
+		var all_f_btn := Button.new()
+		all_f_btn.name = "IdMeTelemetryFighterFilter_all"
+		all_f_btn.text = tr("IDME_FILTER_FIGHTER_ALL")
+		all_f_btn.pressed.connect(_on_telemetry_fighter_filter_pressed.bind("all"))
+		UiThemeFactory.set_accessible_label(all_f_btn, "%s: %s" % [tr("IDME_COL_FIGHTER"), all_f_btn.text])
+		_apply_selection_button_style(all_f_btn, _telemetry_fighter_filter == "all", UiThemeFactory.COL_DOSSIER)
+		fighter_filter_row.add_child(all_f_btn)
+		_telemetry_fighter_filter_btns.append(all_f_btn)
+
+		for hist_fid: String in fighters_in_history:
+			var ff_btn := Button.new()
+			ff_btn.name = "IdMeTelemetryFighterFilter_" + hist_fid
+			ff_btn.text = _get_fighter_display_name(hist_fid)
+			ff_btn.pressed.connect(_on_telemetry_fighter_filter_pressed.bind(hist_fid))
+			UiThemeFactory.set_accessible_label(ff_btn, "%s: %s" % [tr("IDME_COL_FIGHTER"), ff_btn.text])
+			_apply_selection_button_style(ff_btn, _telemetry_fighter_filter == hist_fid, UiThemeFactory.COL_DOSSIER)
+			fighter_filter_row.add_child(ff_btn)
+			_telemetry_fighter_filter_btns.append(ff_btn)
+
 	if filtered.is_empty():
 		var empty_key: String = (
 			"IDME_MATCH_HISTORY_EMPTY" if all_count == 0 else "IDME_MATCH_HISTORY_FILTER_EMPTY"
@@ -839,6 +873,10 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 
 	for idx: int in range(filtered.size()):
 		var entry: Dictionary = filtered[idx]
+		var match_id: String = str(entry.get("match_id", "")).strip_edges()
+		var is_fav: bool = bool(entry.get("is_favorite", false))
+		var replay_status: String = GameState.get_replay_status(entry)
+		var entry_ver: String = str(entry.get("build_version", "")).strip_edges()
 		var p1_won: bool = bool(entry.get("p1_won", false))
 		var outcome_col: Color = UiThemeFactory.COL_ACCENT if p1_won else UiThemeFactory.COL_DANGER
 		var outcome_txt: String = tr("IDME_OUTCOME_WIN") if p1_won else tr("IDME_OUTCOME_LOSS")
@@ -894,6 +932,62 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 		meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row_vbox.add_child(meta_lbl)
 
+		var actions_row: HBoxContainer = UiThemeFactory.make_hbox(8)
+		actions_row.name = "MatchHistoryActions_%d" % idx
+		row_vbox.add_child(actions_row)
+
+		var row_focus_group: Array[Control] = []
+		if not match_id.is_empty():
+			var fav_btn := Button.new()
+			fav_btn.name = "MatchFavoriteBtn_%d" % idx
+			fav_btn.text = (
+				("★ %s" % tr("IDME_REPLAY_FAVORITED")) if is_fav else ("☆ %s" % tr("IDME_REPLAY_FAVORITE"))
+			)
+			fav_btn.pressed.connect(_on_match_favorite_toggled.bind(match_id))
+			UiThemeFactory.set_accessible_label(fav_btn, fav_btn.text)
+			_apply_selection_button_style(fav_btn, is_fav, UiThemeFactory.COL_WARN)
+			actions_row.add_child(fav_btn)
+			row_focus_group.append(fav_btn)
+
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions_row.add_child(spacer)
+
+		if replay_status == "ready":
+			var watch_btn: Button = UiThemeFactory.make_button("▶ %s" % tr("IDME_REPLAY_WATCH"), "cyan")
+			watch_btn.name = "MatchWatchReplayBtn_%d" % idx
+			watch_btn.pressed.connect(_on_watch_replay_pressed.bind(entry))
+			UiThemeFactory.set_accessible_label(watch_btn, tr("IDME_REPLAY_WATCH"))
+			actions_row.add_child(watch_btn)
+			row_focus_group.append(watch_btn)
+		elif replay_status == "incompatible":
+			var ver_display: String = entry_ver if not entry_ver.is_empty() else tr("COMMON_NA")
+			var incompat_pill: PanelContainer = _make_compact_pill(
+				tr("IDME_REPLAY_INCOMPATIBLE_FMT") % ver_display, UiThemeFactory.COL_DANGER
+			)
+			incompat_pill.name = "MatchIncompatibleBadge_%d" % idx
+			actions_row.add_child(incompat_pill)
+
+			var watch_disabled_btn := Button.new()
+			watch_disabled_btn.name = "MatchWatchReplayBtn_%d" % idx
+			watch_disabled_btn.text = "▶ %s" % tr("IDME_REPLAY_WATCH")
+			watch_disabled_btn.disabled = true
+			watch_disabled_btn.tooltip_text = tr("IDME_REPLAY_INCOMPATIBLE_TOOLTIP")
+			UiThemeFactory.set_accessible_label(
+				watch_disabled_btn, "%s (%s)" % [tr("IDME_REPLAY_WATCH"), tr("IDME_REPLAY_INCOMPATIBLE_TOOLTIP")]
+			)
+			actions_row.add_child(watch_disabled_btn)
+		else:
+			var missing_pill: PanelContainer = _make_compact_pill(
+				tr("IDME_REPLAY_UNAVAILABLE"), UiThemeFactory.COL_MUTED
+			)
+			missing_pill.name = "MatchReplayMissingBadge_%d" % idx
+			actions_row.add_child(missing_pill)
+
+		if row_focus_group.is_empty():
+			row_focus_group.append(row_card)
+		_telemetry_row_action_groups.append(row_focus_group)
+
 
 func _on_telemetry_filter_pressed(filter_id: String) -> void:
 	if _telemetry_filter == filter_id:
@@ -904,6 +998,57 @@ func _on_telemetry_filter_pressed(filter_id: String) -> void:
 	var target_btn: Control = _telemetry_filter_btns.get(filter_id, null) as Control
 	if target_btn != null and is_instance_valid(target_btn):
 		UiFocusManager.grab_focus_deferred(target_btn)
+
+
+func _on_telemetry_fighter_filter_pressed(fighter_id: String) -> void:
+	if _telemetry_fighter_filter == fighter_id:
+		return
+	_telemetry_fighter_filter = fighter_id
+	_play_sfx("ui_beep")
+	_populate_dossier_tab()
+	var target_name: String = "IdMeTelemetryFighterFilter_" + fighter_id
+	var target_btn: Control = find_child(target_name, true, false) as Control
+	if target_btn != null and is_instance_valid(target_btn):
+		UiFocusManager.grab_focus_deferred(target_btn)
+
+
+func _on_match_favorite_toggled(match_id: String) -> void:
+	GameState.toggle_match_favorite(match_id)
+	_play_sfx("ui_select")
+	_populate_dossier_tab()
+
+
+func _on_watch_replay_pressed(entry: Dictionary) -> void:
+	launch_match_replay(entry)
+
+
+func launch_match_replay(entry: Dictionary) -> bool:
+	if GameState.get_replay_status(entry) != "ready":
+		_play_sfx("glitch")
+		return false
+	var rf: String = str(entry.get("replay_file", "")).strip_edges()
+	var replay_path: String = GameState.get_replay_file_path(rf)
+	if replay_path.is_empty() or not FileAccess.file_exists(replay_path):
+		_play_sfx("glitch")
+		return false
+	GameState.pending_match = {
+		"mode": "replay",
+		"replay_path": replay_path,
+		"return_overlay": "id_me_telemetry",
+		"player_id": str(entry.get("player_id", GameState.hub_fighter_id)),
+		"form_id": str(entry.get("form_id", "")),
+		"opponent_id": str(entry.get("opponent_id", "sonny_sawjer")),
+		"opponent_form_id": str(entry.get("opponent_form_id", "")),
+		"arena_id": str(entry.get("arena_id", "owl_cave_arena")),
+		"best_of": int(entry.get("best_of", 3)),
+	}
+	close_terminal()
+	var arena_scene: String = "res://scenes/tournament/tournament_arena.tscn"
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("go_to_scene_async", arena_scene, true)
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(arena_scene)
+	return true
 
 
 func _build_tab_archive(parent: VBoxContainer) -> void:
@@ -1736,13 +1881,29 @@ func _wire_dossier_focus_neighbors() -> void:
 		if not filter_ctrls.is_empty():
 			UiFocusManager.wire_horizontal_chain(filter_ctrls, false)
 			UiFocusManager.link_vertical(tab_ctrls, filter_ctrls)
-			var valid_rows: Array[Control] = []
-			for r_ctrl: Control in _telemetry_focus_rows:
-				if r_ctrl != null and is_instance_valid(r_ctrl):
-					valid_rows.append(r_ctrl)
-			if not valid_rows.is_empty():
-				UiFocusManager.wire_vertical_chain(valid_rows, false)
-				UiFocusManager.link_vertical(filter_ctrls, [valid_rows[0]])
+			var prev_row_ctrls: Array[Control] = filter_ctrls
+
+			var fighter_ctrls: Array[Control] = []
+			for ffb: Button in _telemetry_fighter_filter_btns:
+				if ffb != null and is_instance_valid(ffb):
+					fighter_ctrls.append(ffb)
+			if not fighter_ctrls.is_empty():
+				UiFocusManager.wire_horizontal_chain(fighter_ctrls, false)
+				UiFocusManager.link_vertical(prev_row_ctrls, fighter_ctrls)
+				prev_row_ctrls = fighter_ctrls
+
+			for grp_v: Variant in _telemetry_row_action_groups:
+				if not (grp_v is Array):
+					continue
+				var row_ctrls: Array[Control] = []
+				for c_v: Variant in grp_v as Array:
+					var c: Control = c_v as Control
+					if c != null and is_instance_valid(c):
+						row_ctrls.append(c)
+				if not row_ctrls.is_empty():
+					UiFocusManager.wire_horizontal_chain(row_ctrls, false)
+					UiFocusManager.link_vertical(prev_row_ctrls, row_ctrls)
+					prev_row_ctrls = row_ctrls
 		else:
 			for tb: Control in tab_ctrls:
 				UiFocusManager.set_neighbor(tb, SIDE_BOTTOM, null)

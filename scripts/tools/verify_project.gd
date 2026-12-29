@@ -8169,6 +8169,295 @@ func _verify_match_history_and_telemetry() -> void:
 		"MatchHistory: legacy SAVE_VERSION := 3 save without match_history/fighter_records passes checksum & hydrates OK"
 	)
 
+	# 6. MatchReplayRecorder zero-allocation round-trip, atomic sidecar I/O & round markers
+	var rp_rec := MatchReplayRecorder.new(256)
+	rp_rec.start_recording(
+		{
+			"match_id": "M-VERIFY-001",
+			"build_version": GameState.get_build_version(),
+			"rng_seed": 4242,
+			"player_id": "nastysean",
+			"player_form_id": "",
+			"opponent_id": "sonny_sawjer",
+			"opponent_form_id": "",
+			"arena_id": "owl_cave_arena",
+			"cage_enabled": false,
+			"mode": "match",
+			"p2_is_local": false,
+			"ai_difficulty": "normal",
+			"best_of": 3,
+		}
+	)
+	rp_rec.mark_round_start(0, 0)
+	for f_i: int in range(30):
+		rp_rec.push_frame(
+			0.5, 0.0, MatchReplayRecorder.REL_NEUTRAL, MatchReplayRecorder.BTN_LIGHT if f_i == 5 else 0,
+			-0.4, 0.2, MatchReplayRecorder.REL_UP, MatchReplayRecorder.BTN_BLOCK if f_i == 10 else 0
+		)
+	rp_rec.mark_round_start(1, 0)
+	for f_j: int in range(30):
+		rp_rec.push_frame(
+			0.0, 0.5, MatchReplayRecorder.REL_DOWN, MatchReplayRecorder.BTN_SPECIAL if f_j == 3 else 0,
+			0.25, -0.25, MatchReplayRecorder.REL_NEUTRAL, MatchReplayRecorder.BTN_HEAVY if f_j == 8 else 0
+		)
+	rp_rec.stop_recording({"p1_won": true, "p1_rounds": 2, "p2_rounds": 0, "duration_sec": 12})
+
+	var test_uid: String = "SLG-CAFE-BEEF"
+	GameState._reset_profile_state()
+	GameState.slug_uid = test_uid
+	GameState.profile_registered = true
+	GameState.is_guest_session = false
+
+	var save_res: Dictionary = GameState.save_match_replay(rp_rec, "M-VERIFY-001")
+	var saved_path: String = str(save_res.get("path", ""))
+	var peek_hdr: Dictionary = MatchReplayRecorder.peek_header(saved_path)
+	var loaded_rec: MatchReplayRecorder = MatchReplayRecorder.load_from_file(saved_path)
+	var replay_io_ok: bool = (
+		bool(save_res.get("ok", false))
+		and not saved_path.is_empty()
+		and FileAccess.file_exists(saved_path)
+		and str(peek_hdr.get("build_version", "")) == GameState.get_build_version()
+		and loaded_rec != null
+		and loaded_rec.get_frame_count() == 60
+		and loaded_rec.get_round_count() == 2
+		and loaded_rec.get_round_start_frame(1) == 30
+		and loaded_rec.get_round_scores(1) == Vector2i(1, 0)
+		and loaded_rec.start_playback()
+	)
+	if replay_io_ok:
+		var stepped_ok: bool = true
+		for f_k: int in range(6):
+			if not loaded_rec.step_playback():
+				stepped_ok = false
+				break
+		replay_io_ok = (
+			stepped_ok
+			and is_equal_approx(loaded_rec.cur_p1_move_x, 0.5)
+			and (loaded_rec.cur_p1_buttons & MatchReplayRecorder.BTN_LIGHT) != 0
+		)
+	_check(
+		replay_io_ok,
+		"MatchReplay: MatchReplayRecorder atomic sidecar save/load, header peek & round markers OK"
+	)
+
+	# 7. Rolling 20-replay auto-eviction preserves favorited replays + build version mismatch guard
+	GameState.match_history.clear()
+	var fav_match_id: String = "M-VERIFY-FAV-00"
+	var fav_res: Dictionary = GameState.save_match_replay(rp_rec, fav_match_id)
+	GameState.match_history.append(
+		{
+			"match_id": fav_match_id,
+			"replay_file": str(fav_res.get("replay_file", "")),
+			"build_version": GameState.get_build_version(),
+			"is_favorite": false,
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"mode": "match",
+			"p2_is_local": false,
+			"best_of": 3,
+			"p1_won": true,
+			"p1_rounds": 2,
+			"p2_rounds": 1,
+			"duration_sec": 45,
+			"arena_id": "owl_cave_arena",
+			"timestamp_utc": "2026-01-01T00:00:00Z",
+		}
+	)
+	var fav_toggled: bool = GameState.toggle_match_favorite(fav_match_id)
+	for r_idx: int in range(24):
+		var mid: String = "M-VERIFY-AUTO-%02d" % r_idx
+		var r_save: Dictionary = GameState.save_match_replay(rp_rec, mid)
+		GameState.match_history.append(
+			{
+				"match_id": mid,
+				"replay_file": str(r_save.get("replay_file", "")),
+				"build_version": GameState.get_build_version(),
+				"is_favorite": false,
+				"player_id": "sonny_sawjer" if (r_idx % 2 == 0) else "nastysean",
+				"opponent_id": "dazz",
+				"mode": "match",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_won": true,
+				"p1_rounds": 2,
+				"p2_rounds": 0,
+				"duration_sec": 30 + r_idx,
+				"arena_id": "owl_cave_arena",
+				"timestamp_utc": "2026-01-01T00:01:00Z",
+			}
+		)
+	var pruned_cnt: int = GameState.prune_auto_saved_replays()
+	var fav_path: String = GameState.get_replay_file_path(str(fav_res.get("replay_file", "")))
+	var remaining_non_fav: int = 0
+	var rdir_abs: String = ProjectSettings.globalize_path(GameState.get_profile_replays_dir())
+	var rdir_acc: DirAccess = DirAccess.open(rdir_abs)
+	if rdir_acc != null:
+		rdir_acc.list_dir_begin()
+		var rf_name: String = rdir_acc.get_next()
+		while not rf_name.is_empty():
+			if not rdir_acc.current_is_dir() and rf_name.ends_with(".replay"):
+				if rf_name != str(fav_res.get("replay_file", "")):
+					remaining_non_fav += 1
+			rf_name = rdir_acc.get_next()
+		rdir_acc.list_dir_end()
+	var eviction_ok: bool = (
+		fav_toggled
+		and pruned_cnt >= 4
+		and remaining_non_fav == GameState.MAX_AUTO_REPLAYS
+		and FileAccess.file_exists(fav_path)
+	)
+	_check(
+		eviction_ok,
+		"MatchReplay: 20-replay auto-eviction keeps <=20 non-favorite files & preserves favorites OK"
+	)
+
+	# 8. Build-version mismatch detection & IdMeTerminalOverlay fighter filter / Favorite / Watch Replay UI
+	var old_entry_mid: String = "M-VERIFY-OLD-BUILD"
+	var old_rec := MatchReplayRecorder.new(64)
+	old_rec.start_recording({"match_id": old_entry_mid, "build_version": "0.1.0-legacy"})
+	old_rec.push_frame(0.0, 0.0, 0, 0, 0.0, 0.0, 0, 0)
+	old_rec.stop_recording()
+	var old_rf: String = "%s.replay" % old_entry_mid
+	var old_path: String = GameState.get_replay_file_path(old_rf)
+	old_rec.save_to_file_atomic(old_path)
+	var old_entry: Dictionary = {
+		"match_id": old_entry_mid,
+		"replay_file": old_rf,
+		"build_version": "0.1.0-legacy",
+		"is_favorite": false,
+		"player_id": "aledez",
+		"opponent_id": "dazz",
+		"mode": "match",
+		"p2_is_local": false,
+		"best_of": 3,
+		"p1_won": false,
+		"p1_rounds": 1,
+		"p2_rounds": 2,
+		"duration_sec": 88,
+		"arena_id": "owl_cave_arena",
+		"timestamp_utc": "2025-12-01T00:00:00Z",
+	}
+	GameState.match_history.append(old_entry)
+	var status_incompat: String = GameState.get_replay_status(old_entry)
+	var status_ready: String = GameState.get_replay_status(GameState.match_history[0])
+
+	var idme_rp := IdMeTerminalOverlay.new()
+	add_child(idme_rp)
+	GameState.set_locale("en", false)
+	idme_rp.open_dossier("telemetry")
+	await get_tree().process_frame
+	var incompat_badge: Node = idme_rp.find_child("MatchIncompatibleBadge_0", true, false)
+	var watch_btn_0: Button = idme_rp.find_child("MatchWatchReplayBtn_0", true, false) as Button
+	var watch_btn_1: Button = idme_rp.find_child("MatchWatchReplayBtn_1", true, false) as Button
+	var fav_btn_0: Button = idme_rp.find_child("MatchFavoriteBtn_0", true, false) as Button
+	var ff_aledez: Button = idme_rp.find_child("IdMeTelemetryFighterFilter_aledez", true, false) as Button
+	var replay_ui_ok: bool = (
+		status_incompat == "incompatible"
+		and status_ready == "ready"
+		and incompat_badge != null
+		and watch_btn_0 != null
+		and watch_btn_0.disabled
+		and watch_btn_1 != null
+		and not watch_btn_1.disabled
+		and fav_btn_0 != null
+		and ff_aledez != null
+		and not idme_rp.launch_match_replay(old_entry)
+	)
+	if ff_aledez != null:
+		ff_aledez.emit_signal("pressed")
+		await get_tree().process_frame
+		var filtered_list: Node = idme_rp.find_child("IdMeMatchHistoryList", true, false)
+		replay_ui_ok = replay_ui_ok and filtered_list != null and filtered_list.get_child_count() == 1
+	idme_rp.close_terminal()
+	remove_child(idme_rp)
+	idme_rp.free()
+	_check(
+		replay_ui_ok,
+		"MatchReplay UI: incompatible build badge/disabled playback, ready Watch Replay, Favorite & fighter filter OK"
+	)
+
+	# 9. TournamentMatch read-only replay playback mode: controls work & zero career stat mutation
+	var prev_pending: Dictionary = GameState.pending_match.duplicate(true)
+	var stats_before_played: int = GameState.matches_played
+	var stats_before_won: int = GameState.matches_won
+	var stats_before_hist: int = GameState.match_history.size()
+	var stats_before_trophies: int = GameState.trophies_unlocked.size()
+	GameState.pending_match = {
+		"mode": "replay",
+		"replay_path": fav_path,
+		"return_overlay": "id_me_telemetry",
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"best_of": 3,
+	}
+	var arena_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn") as PackedScene
+	var replay_match_ok: bool = false
+	if arena_ps != null:
+		var tm_node: Node = arena_ps.instantiate()
+		add_child(tm_node)
+		await get_tree().process_frame
+		await get_tree().physics_frame
+		var is_rp_mode: bool = bool(tm_node.call("is_replay_mode"))
+		var spd1: float = float(tm_node.call("cycle_replay_speed"))
+		var spd2: float = float(tm_node.call("cycle_replay_speed"))
+		var spd3: float = float(tm_node.call("cycle_replay_speed"))
+		tm_node.call("toggle_replay_pause")
+		var paused_on: bool = bool(tm_node.call("is_replay_paused"))
+		tm_node.call("toggle_replay_pause")
+		var paused_off: bool = not bool(tm_node.call("is_replay_paused"))
+		var skipped_r: int = int(tm_node.call("skip_replay_round", 1))
+		tm_node.call("_finish_match")
+		await get_tree().process_frame
+		replay_match_ok = (
+			is_rp_mode
+			and is_equal_approx(spd1, 2.0)
+			and is_equal_approx(spd2, 0.5)
+			and is_equal_approx(spd3, 1.0)
+			and paused_on
+			and paused_off
+			and skipped_r == 2
+			and GameState.matches_played == stats_before_played
+			and GameState.matches_won == stats_before_won
+			and GameState.match_history.size() == stats_before_hist
+			and GameState.trophies_unlocked.size() == stats_before_trophies
+		)
+		remove_child(tm_node)
+		tm_node.free()
+		if has_node("/root/TimeScaleManager"):
+			get_node("/root/TimeScaleManager").call("clear_all")
+	GameState.pending_match = prev_pending
+	_check(
+		replay_match_ok,
+		"MatchReplay Playback: TournamentMatch read-only mode, pause/speed/round-skip & zero stat mutation OK"
+	)
+
+	# Cleanup temporary test profile replays dir
+	var test_prof_abs: String = ProjectSettings.globalize_path("%s/%s" % [GameState._p_profiles_dir(), test_uid])
+	if DirAccess.dir_exists_absolute(test_prof_abs):
+		var cleanup_rdir: String = test_prof_abs.path_join(GameState.REPLAYS_SUBDIR)
+		if DirAccess.dir_exists_absolute(cleanup_rdir):
+			var cd_acc: DirAccess = DirAccess.open(cleanup_rdir)
+			if cd_acc != null:
+				cd_acc.list_dir_begin()
+				var cf: String = cd_acc.get_next()
+				while not cf.is_empty():
+					if not cd_acc.current_is_dir():
+						DirAccess.remove_absolute(cleanup_rdir.path_join(cf))
+					cf = cd_acc.get_next()
+				cd_acc.list_dir_end()
+			DirAccess.remove_absolute(cleanup_rdir)
+		var cd_prof: DirAccess = DirAccess.open(test_prof_abs)
+		if cd_prof != null:
+			cd_prof.list_dir_begin()
+			var pf: String = cd_prof.get_next()
+			while not pf.is_empty():
+				if not cd_prof.current_is_dir():
+					DirAccess.remove_absolute(test_prof_abs.path_join(pf))
+				pf = cd_prof.get_next()
+			cd_prof.list_dir_end()
+		DirAccess.remove_absolute(test_prof_abs)
+
 	# Restore GameState
 	GameState._reset_profile_state()
 	GameState._apply_progress_dict(prev_state)
