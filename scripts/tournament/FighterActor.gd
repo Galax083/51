@@ -40,11 +40,7 @@ signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
 signal action_denied(action_id: String, reason: String, detail: Dictionary)
 signal hit_telemetry_recorded(
-	attacker: FighterActor,
-	victim: FighterActor,
-	combo_scaling: float,
-	hit_classification: String,
-	is_blocked: bool
+	attacker: FighterActor, victim: FighterActor, combo_scaling: float, hit_classification: String, is_blocked: bool
 )
 
 const GRAVITY := 25.0
@@ -1589,7 +1585,11 @@ func _physics_process(delta: float) -> void:
 			_rig_mount.rotation.y = ExpDamp.damp_angle(_rig_mount.rotation.y, target_yaw, DAMP_LAMBDA_FACING, delta)
 
 		if match_replay_playback:
-			if _replay_in_active and sim.state != FighterSimulation.State.KO and sim.state != FighterSimulation.State.VICTORY:
+			if (
+				_replay_in_active
+				and sim.state != FighterSimulation.State.KO
+				and sim.state != FighterSimulation.State.VICTORY
+			):
 				_apply_match_replay_actions()
 			if sim.state == FighterSimulation.State.IDLE_MOVE or sim.state == FighterSimulation.State.BLOCKING:
 				if _replay_in_active:
@@ -1655,7 +1655,12 @@ func _physics_process(delta: float) -> void:
 					else:
 						_process_player_input(delta)
 			else:
-				if is_ai and training_recording_input and training_recorder != null and training_recorder.is_recording():
+				if (
+					is_ai
+					and training_recording_input
+					and training_recorder != null
+					and training_recorder.is_recording()
+				):
 					var rec_rel: int = TrainingDummyRecorder.encode_rel_dir(_last_relative_dir)
 					training_recorder.push_frame(0.0, 0.0, rec_rel, _pending_record_buttons)
 					_pending_record_buttons = 0

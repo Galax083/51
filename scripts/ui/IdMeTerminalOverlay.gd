@@ -701,9 +701,7 @@ func _build_fighter_records_section(parent: VBoxContainer) -> void:
 	var vbox: VBoxContainer = UiThemeFactory.make_vbox(8)
 	panel.add_child(vbox)
 
-	var title_lbl: Label = UiThemeFactory.make_label(
-		tr("IDME_FIGHTER_RECORDS_TITLE"), "label", UiThemeFactory.COL_CYAN
-	)
+	var title_lbl: Label = UiThemeFactory.make_label(tr("IDME_FIGHTER_RECORDS_TITLE"), "label", UiThemeFactory.COL_CYAN)
 	title_lbl.name = "IdMeFighterRecordsTitle"
 	vbox.add_child(title_lbl)
 
@@ -753,14 +751,10 @@ func _build_fighter_records_section(parent: VBoxContainer) -> void:
 		row.add_child(
 			_make_table_cell(tr("IDME_COMBO_HIT_FMT") % f_combo, "caption", UiThemeFactory.COL_WARN, 96, false)
 		)
-		row.add_child(
-			_make_table_cell(tr("IDME_DMG_HP_FMT") % f_dmg, "caption", UiThemeFactory.COL_CYAN, 96, false)
-		)
+		row.add_child(_make_table_cell(tr("IDME_DMG_HP_FMT") % f_dmg, "caption", UiThemeFactory.COL_CYAN, 96, false))
 
 
-func _make_table_cell(
-	text: String, role: String, color: Color, min_width: int, expand_horizontal: bool
-) -> Label:
+func _make_table_cell(text: String, role: String, color: Color, min_width: int, expand_horizontal: bool) -> Label:
 	var lbl: Label = UiThemeFactory.make_label(text, role, color)
 	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lbl.clip_text = true
@@ -790,7 +784,7 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 	panel.add_child(vbox)
 
 	var all_count: int = GameState.match_history.size()
-	var fighters_in_history: Array[String] = GameState.get_match_history_fighters()
+	var fighters_in_history: Array[String] = MatchReplayLibrary.get_match_history_fighters(GameState)
 	if _telemetry_fighter_filter != "all" and not fighters_in_history.has(_telemetry_fighter_filter):
 		_telemetry_fighter_filter = "all"
 	var filtered: Array[Dictionary] = GameState.get_recent_match_history(_telemetry_filter, _telemetry_fighter_filter)
@@ -798,9 +792,7 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 	var hdr_row: HBoxContainer = UiThemeFactory.make_hbox(8)
 	vbox.add_child(hdr_row)
 
-	var title_lbl: Label = UiThemeFactory.make_label(
-		tr("IDME_MATCH_HISTORY_TITLE"), "label", UiThemeFactory.COL_ACCENT
-	)
+	var title_lbl: Label = UiThemeFactory.make_label(tr("IDME_MATCH_HISTORY_TITLE"), "label", UiThemeFactory.COL_ACCENT)
 	title_lbl.name = "IdMeMatchHistoryTitle"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr_row.add_child(title_lbl)
@@ -858,9 +850,7 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 			_telemetry_fighter_filter_btns.append(ff_btn)
 
 	if filtered.is_empty():
-		var empty_key: String = (
-			"IDME_MATCH_HISTORY_EMPTY" if all_count == 0 else "IDME_MATCH_HISTORY_FILTER_EMPTY"
-		)
+		var empty_key: String = "IDME_MATCH_HISTORY_EMPTY" if all_count == 0 else "IDME_MATCH_HISTORY_FILTER_EMPTY"
 		var empty_lbl: Label = UiThemeFactory.make_label(tr(empty_key), "caption", UiThemeFactory.COL_MUTED)
 		empty_lbl.name = "IdMeMatchHistoryEmpty"
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -875,7 +865,7 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 		var entry: Dictionary = filtered[idx]
 		var match_id: String = str(entry.get("match_id", "")).strip_edges()
 		var is_fav: bool = bool(entry.get("is_favorite", false))
-		var replay_status: String = GameState.get_replay_status(entry)
+		var replay_status: String = MatchReplayLibrary.get_replay_status(GameState, entry)
 		var entry_ver: String = str(entry.get("build_version", "")).strip_edges()
 		var p1_won: bool = bool(entry.get("p1_won", false))
 		var outcome_col: Color = UiThemeFactory.COL_ACCENT if p1_won else UiThemeFactory.COL_DANGER
@@ -885,22 +875,28 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 		var mode_txt: String = _format_match_mode_label(
 			str(entry.get("mode", "match")), bool(entry.get("p2_is_local", false))
 		)
-		var score_txt: String = tr("IDME_MATCH_SCORE_FMT") % [
-			int(entry.get("p1_rounds", 0)), int(entry.get("p2_rounds", 0))
-		]
-		var meta_txt: String = tr("IDME_MATCH_META_FMT") % [
-			int(entry.get("best_of", 3)),
-			int(entry.get("p1_max_combo", 0)),
-			int(entry.get("p1_damage_dealt", 0)),
-			int(entry.get("duration_sec", 0)),
-		]
+		var score_txt: String = (
+			tr("IDME_MATCH_SCORE_FMT") % [int(entry.get("p1_rounds", 0)), int(entry.get("p2_rounds", 0))]
+		)
+		var meta_txt: String = (
+			tr("IDME_MATCH_META_FMT")
+			% [
+				int(entry.get("best_of", 3)),
+				int(entry.get("p1_max_combo", 0)),
+				int(entry.get("p1_damage_dealt", 0)),
+				int(entry.get("duration_sec", 0)),
+			]
+		)
 
 		var row_card: PanelContainer = UiThemeFactory.make_panel("card", outcome_col)
 		row_card.name = "MatchHistoryRow_%d" % idx
 		row_card.focus_mode = Control.FOCUS_ALL
 		UiThemeFactory.set_accessible_label(
 			row_card,
-			"%s %s %s %s %s" % [outcome_txt, tr("IDME_MATCH_VS_FMT") % [p1_name, p2_name], mode_txt, score_txt, meta_txt]
+			(
+				"%s %s %s %s %s"
+				% [outcome_txt, tr("IDME_MATCH_VS_FMT") % [p1_name, p2_name], mode_txt, score_txt, meta_txt]
+			)
 		)
 		list_box.add_child(row_card)
 		_telemetry_focus_rows.append(row_card)
@@ -940,9 +936,7 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 		if not match_id.is_empty():
 			var fav_btn := Button.new()
 			fav_btn.name = "MatchFavoriteBtn_%d" % idx
-			fav_btn.text = (
-				("★ %s" % tr("IDME_REPLAY_FAVORITED")) if is_fav else ("☆ %s" % tr("IDME_REPLAY_FAVORITE"))
-			)
+			fav_btn.text = (("★ %s" % tr("IDME_REPLAY_FAVORITED")) if is_fav else ("☆ %s" % tr("IDME_REPLAY_FAVORITE")))
 			fav_btn.pressed.connect(_on_match_favorite_toggled.bind(match_id))
 			UiThemeFactory.set_accessible_label(fav_btn, fav_btn.text)
 			_apply_selection_button_style(fav_btn, is_fav, UiThemeFactory.COL_WARN)
@@ -1013,7 +1007,7 @@ func _on_telemetry_fighter_filter_pressed(fighter_id: String) -> void:
 
 
 func _on_match_favorite_toggled(match_id: String) -> void:
-	GameState.toggle_match_favorite(match_id)
+	MatchReplayLibrary.toggle_match_favorite(GameState, match_id)
 	_play_sfx("ui_select")
 	_populate_dossier_tab()
 
@@ -1023,11 +1017,11 @@ func _on_watch_replay_pressed(entry: Dictionary) -> void:
 
 
 func launch_match_replay(entry: Dictionary) -> bool:
-	if GameState.get_replay_status(entry) != "ready":
+	if MatchReplayLibrary.get_replay_status(GameState, entry) != "ready":
 		_play_sfx("glitch")
 		return false
 	var rf: String = str(entry.get("replay_file", "")).strip_edges()
-	var replay_path: String = GameState.get_replay_file_path(rf)
+	var replay_path: String = MatchReplayLibrary.get_replay_file_path(GameState, rf)
 	if replay_path.is_empty() or not FileAccess.file_exists(replay_path):
 		_play_sfx("glitch")
 		return false

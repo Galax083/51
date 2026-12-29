@@ -123,14 +123,7 @@ func mark_round_start(p1_rounds: int, p2_rounds: int) -> void:
 
 
 func push_frame(
-	p1_mx: float,
-	p1_mz: float,
-	p1_rd: int,
-	p1_btn: int,
-	p2_mx: float,
-	p2_mz: float,
-	p2_rd: int,
-	p2_btn: int
+	p1_mx: float, p1_mz: float, p1_rd: int, p1_btn: int, p2_mx: float, p2_mz: float, p2_rd: int, p2_btn: int
 ) -> bool:
 	if state != STATE_RECORDING:
 		return false
