@@ -20,6 +20,17 @@ const STANDARD_SOCKETS: Array[String] = [
 	"Socket_Hip_R",
 	"Socket_Hip_L",
 ]
+const STANDARD_SOCKET_LEGACY_PARENTS: Dictionary = {
+	"Socket_Hand_R": "RightWeaponSocket",
+	"Socket_Hand_L": "LeftWeaponSocket",
+}
+const STANDARD_SOCKET_DEFAULT_OFFSETS: Dictionary = {
+	"Socket_Hand_R": Vector3(0.32, 0.05, -0.25),
+	"Socket_Hand_L": Vector3(-0.32, 0.05, -0.25),
+	"Socket_Back": Vector3(0.0, 0.25, 0.22),
+	"Socket_Hip_R": Vector3(0.24, -0.05, 0.05),
+	"Socket_Hip_L": Vector3(-0.24, -0.05, 0.05),
+}
 
 const ATTACK_BROW_STATES: Dictionary = {
 	"jab_l": true,
@@ -1469,34 +1480,46 @@ static func _is_studio_fighter_visual_approved(studio_dir: String) -> bool:
 	return typeof(approved) == TYPE_BOOL and (approved as bool)
 
 
-static func _ensure_standard_sockets(rig: Node3D) -> void:
-	var anchor: Node3D = rig.find_child("BodyPivot", true, false) as Node3D
-	if anchor == null:
-		anchor = rig
-	var default_offsets: Dictionary = {
-		"Socket_Hand_R": Vector3(0.32, 0.05, -0.25),
-		"Socket_Hand_L": Vector3(-0.32, 0.05, -0.25),
-		"Socket_Back": Vector3(0.0, 0.25, 0.22),
-		"Socket_Hip_R": Vector3(0.24, -0.05, 0.05),
-		"Socket_Hip_L": Vector3(-0.24, -0.05, 0.05),
-	}
-	var alias_parents: Dictionary = {
-		"Socket_Hand_R": "RightWeaponSocket",
-		"Socket_Hand_L": "LeftWeaponSocket",
-	}
+static func ensure_standard_sockets(
+	rig: Node3D,
+	fallback_anchor: Node3D = null,
+	fallback_offsets: Dictionary = {}
+) -> Dictionary:
+	var sockets: Dictionary = {}
+	var rig_valid: bool = rig != null and is_instance_valid(rig)
+	var anchor: Node3D = null
+	if fallback_anchor != null and is_instance_valid(fallback_anchor):
+		anchor = fallback_anchor
+	elif rig_valid:
+		anchor = rig.find_child("BodyPivot", true, false) as Node3D
+		if anchor == null:
+			anchor = rig
+	var offsets: Dictionary = STANDARD_SOCKET_DEFAULT_OFFSETS if fallback_offsets.is_empty() else fallback_offsets
 	for sock_name: String in STANDARD_SOCKETS:
-		if rig.find_child(sock_name, true, false) == null:
-			var marker: Marker3D = Marker3D.new()
-			marker.name = sock_name
-			var alias_node: Node3D = null
-			if alias_parents.has(sock_name):
-				alias_node = rig.find_child(alias_parents[sock_name] as String, true, false) as Node3D
-			if alias_node != null:
-				marker.position = Vector3.ZERO
-				alias_node.add_child(marker)
-			else:
-				marker.position = default_offsets.get(sock_name, Vector3.ZERO) as Vector3
-				anchor.add_child(marker)
+		var found: Node3D = null
+		if rig_valid:
+			var existing: Node = rig.find_child(sock_name, true, false)
+			if existing is Node3D:
+				found = existing as Node3D
+			elif STANDARD_SOCKET_LEGACY_PARENTS.has(sock_name):
+				var legacy_name: String = str(STANDARD_SOCKET_LEGACY_PARENTS[sock_name])
+				var legacy_node: Node = rig.find_child(legacy_name, true, false)
+				if legacy_node is Node3D:
+					var marker: Marker3D = Marker3D.new()
+					marker.name = sock_name
+					marker.transform = Transform3D.IDENTITY
+					(legacy_node as Node3D).add_child(marker)
+					found = marker
+		if found == null and anchor != null:
+			var mk_fb: Marker3D = Marker3D.new()
+			mk_fb.name = sock_name
+			var default_pos: Vector3 = STANDARD_SOCKET_DEFAULT_OFFSETS.get(sock_name, Vector3.ZERO) as Vector3
+			mk_fb.position = offsets.get(sock_name, default_pos) as Vector3
+			anchor.add_child(mk_fb)
+			found = mk_fb
+		if found != null:
+			sockets[sock_name] = found
+	return sockets
 
 
 static func _load_studio_texture(path: String) -> Texture2D:
@@ -1671,7 +1694,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	elif studio_skel != null and _is_missing_legacy_joints(rig):
 		studio_proxy_data = _ensure_studio_rig_proxies(rig, studio_skel)
 	if is_studio_3d:
-		_ensure_standard_sockets(rig)
+		ensure_standard_sockets(rig)
 		_apply_studio_pbr_2k_textures(rig, studio_dir, clean_id, rim_col, base_rim_str, pbr_mats, true, studio_eye_mats)
 		rig.set_meta("studio_3d_source", true)
 		rig.set_meta("studio_3d_path", studio_glb_path)
@@ -1681,7 +1704,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		_upgrade_materials(rig, rim_col, base_rim_str, pbr_mats, true)
 	attach_character_weapons(rig, char_id, form_id, pbr_mats)
 	if not is_studio_3d:
-		_ensure_standard_sockets(rig)
+		ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, char_id, form_id, pbr_mats)
 
 	if char_id == "dazz":
@@ -2213,7 +2236,7 @@ static func _build_streetwear_nastysean(form_id: String = "") -> Node3D:
 	var pbr_mats: Array[ShaderMaterial] = []
 	_upgrade_materials(model_root, rim_col, 0.48, pbr_mats, true)
 	attach_character_weapons(rig, "nastysean", form_id, pbr_mats)
-	_ensure_standard_sockets(rig)
+	ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, "nastysean", form_id, pbr_mats)
 
 	var primary_w: Node3D = (rig.get_meta("primary_weapon") as Node3D) if rig.has_meta("primary_weapon") else null

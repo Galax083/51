@@ -3526,3 +3526,43 @@ msgstr "%s vs %s (Dummy)\nArena: %s"
 
 msgid "MATCH_PAUSE_SUMMARY_MATCH_FMT"
 msgstr "%s (%d)  vs  %s (%d)\nRound %d · Arena: %s"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_TITLE"
+msgstr "ERRORE CARICAMENTO SCENA"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_TITLE_FMT"
+msgstr "ERRORE CARICAMENTO SCENA // %s"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_BODY_FMT"
+msgstr "Impossibile completare la transizione verso %s.\n%s"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_GENERIC"
+msgstr "Risorsa scena non caricabile."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_INVALID_SCENE"
+msgstr "Risorsa scena non valida o corrotta."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_LOAD_FAILED"
+msgstr "Caricamento asincrono interrotto."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_RETRY_FAILED"
+msgstr "Nuovo tentativo di caricamento non riuscito."
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_RETRY"
+msgstr "RIPROVA"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_RETURN_HUB"
+msgstr "TORNA ALL'HUB"
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_CLOSE"
+msgstr "CHIUDI"

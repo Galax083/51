@@ -288,18 +288,13 @@ func _style_entry(entry: Dictionary) -> void:
 	var hc: bool = UiThemeFactory.is_high_contrast()
 
 	if card != null and is_instance_valid(card):
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = (
-			UiThemeFactory.COL_HC_BG
-			if hc
-			else Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92)
+		var sb := UiThemeFactory.make_accent_border_box_style(
+			Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92),
+			accent,
+			4,
+			1,
+			4
 		)
-		sb.border_color = accent
-		sb.border_width_left = 4
-		sb.border_width_right = 2 if hc else 1
-		sb.border_width_top = 2 if hc else 1
-		sb.border_width_bottom = 2 if hc else 1
-		sb.set_corner_radius_all(4)
 		UiThemeFactory.apply_panel_style(card, sb)
 
 	if lbl != null and is_instance_valid(lbl):

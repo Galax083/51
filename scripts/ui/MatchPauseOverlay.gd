@@ -24,17 +24,6 @@ const TAB_EXIT: int = 4
 const COUNTDOWN_STEP_SEC: float = 0.45
 const COUNTDOWN_STEPS: int = 3
 
-const COL_SCRIM := Color(0.03, 0.05, 0.04, 0.72)
-const COL_PANEL_BG := Color(0.062, 0.090, 0.078, 0.94)
-const COL_RAIL_BG := Color(0.078, 0.110, 0.096, 0.92)
-const COL_STRIP_BG := Color(0.035, 0.058, 0.048, 0.94)
-const COL_ROW_BG := Color(0.088, 0.122, 0.106, 0.88)
-const COL_BORDER := Color(0.235, 0.294, 0.208, 0.85)
-const COL_NEON := Color("#39ff14")
-const COL_CRIMSON := Color("#cc003c")
-const COL_CRIMSON_TEXT := Color("#ffb3b6")
-const COL_SUBTEXT := Color("#baccb0")
-
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _root: Control = null
 var _scrim: ColorRect = null
@@ -48,6 +37,14 @@ var _active_tag_lbl: Label = null
 var _footer_hint_lbl: Label = null
 var _footer_right_badge: PanelContainer = null
 var _footer_right_lbl: Label = null
+
+var _flat_panels: Array[Dictionary] = []
+var _subtext_labels: Array[Label] = []
+var _accent_labels: Array[Label] = []
+var _text_labels: Array[Label] = []
+var _danger_labels: Array[Label] = []
+var _accent_dots: Array[ColorRect] = []
+var _refreshing_hc: bool = false
 
 var _nav_buttons: Array[Button] = []
 var _tab_panes: Array[Control] = []
@@ -126,7 +123,16 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_ui()
+	_connect_signals()
 	visible = false
+
+
+func _exit_tree() -> void:
+	_focus_scope.close(false)
+	_disconnect_signals()
+
+
+func _connect_signals() -> void:
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		var cb_loc: Callable = Callable(self, "_on_locale_changed")
@@ -137,8 +143,7 @@ func _ready() -> void:
 			gs.connect("settings_changed", cb_set)
 
 
-func _exit_tree() -> void:
-	_focus_scope.close(false)
+func _disconnect_signals() -> void:
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		var cb_loc: Callable = Callable(self, "_on_locale_changed")
@@ -147,6 +152,58 @@ func _exit_tree() -> void:
 		var cb_set: Callable = Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
 			gs.disconnect("settings_changed", cb_set)
+
+
+func refresh_high_contrast() -> void:
+	if _refreshing_hc:
+		return
+	_refreshing_hc = true
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	if _root != null and is_instance_valid(_root):
+		UiThemeFactory.apply_shared_theme(_root)
+	if _scrim != null and is_instance_valid(_scrim):
+		_scrim.color = UiThemeFactory.get_scrim_color(_counting_down)
+	for entry: Dictionary in _flat_panels:
+		var pnl: PanelContainer = entry.get("panel", null) as PanelContainer
+		if pnl != null and is_instance_valid(pnl):
+			UiThemeFactory.apply_flat_panel(
+				pnl,
+				str(entry.get("variant", "row")),
+				entry.get("accent", UiThemeFactory.COL_FLAT_BORDER) as Color,
+				int(entry.get("pad_x", -1)),
+				int(entry.get("pad_y", -1))
+			)
+	var sub_col: Color = UiThemeFactory.get_subtext_color()
+	var acc_col: Color = UiThemeFactory.get_accent_color()
+	var txt_col: Color = UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT
+	var dng_col: Color = UiThemeFactory.get_danger_text_color()
+	for lbl: Label in _subtext_labels:
+		if lbl != null and is_instance_valid(lbl):
+			UiThemeFactory.set_text_color(lbl, sub_col)
+	for lbl: Label in _accent_labels:
+		if lbl != null and is_instance_valid(lbl):
+			UiThemeFactory.set_text_color(lbl, acc_col)
+	for lbl: Label in _text_labels:
+		if lbl != null and is_instance_valid(lbl):
+			UiThemeFactory.set_text_color(lbl, txt_col)
+	for lbl: Label in _danger_labels:
+		if lbl != null and is_instance_valid(lbl):
+			UiThemeFactory.set_text_color(lbl, dng_col)
+	for dot: ColorRect in _accent_dots:
+		if dot != null and is_instance_valid(dot):
+			dot.color = acc_col
+	if _countdown_num_lbl != null and is_instance_valid(_countdown_num_lbl):
+		UiThemeFactory.style_outlined_label(_countdown_num_lbl, 64, acc_col, 6)
+	if _countdown_bar != null and is_instance_valid(_countdown_bar):
+		_countdown_bar.fill_color = acc_col
+		_countdown_bar.queue_redraw()
+	_update_nav_button_styles()
+	if _exit_confirm_btn != null and is_instance_valid(_exit_confirm_btn):
+		UiThemeFactory.style_flat_danger_button(_exit_confirm_btn)
+	_refresh_movelist_rows()
+	if _root != null and is_instance_valid(_root):
+		UiThemeFactory.refresh_node_high_contrast(_root)
+	_refreshing_hc = false
 
 
 func is_overlay_open() -> bool:
@@ -209,7 +266,7 @@ func open_overlay(initial_tab: int = TAB_RESUME, context: Dictionary = {}) -> vo
 	if _countdown_center:
 		_countdown_center.visible = false
 	if _scrim:
-		_scrim.color = COL_SCRIM
+		_scrim.color = UiThemeFactory.get_scrim_color(false)
 
 	var tree: SceneTree = get_tree()
 	if tree != null:
@@ -255,8 +312,7 @@ func refresh_theme_and_settings() -> void:
 	if _root != null and is_instance_valid(_root):
 		UiThemeFactory.apply_shared_theme(_root)
 	UiThemeFactory.refresh_node_typography(self)
-	UiThemeFactory.refresh_node_high_contrast(self)
-	_update_nav_button_styles()
+	refresh_high_contrast()
 
 
 func start_resume_countdown() -> void:
@@ -274,7 +330,7 @@ func start_resume_countdown() -> void:
 	if _countdown_center:
 		_countdown_center.visible = true
 	if _scrim:
-		_scrim.color = Color(0.03, 0.05, 0.04, 0.42)
+		_scrim.color = UiThemeFactory.get_scrim_color(true)
 	_update_countdown_display()
 
 
@@ -432,7 +488,25 @@ func _apply_context(context: Dictionary) -> void:
 		_movelist_slot = 2 if (req_slot == 2 and _p2_is_local and _p2_fighter != null) else 1
 
 
+func _register_flat_panel(
+	panel: PanelContainer,
+	variant: String = "row",
+	accent: Color = UiThemeFactory.COL_FLAT_BORDER,
+	pad_x: int = -1,
+	pad_y: int = -1
+) -> PanelContainer:
+	UiThemeFactory.apply_flat_panel(panel, variant, accent, pad_x, pad_y)
+	_flat_panels.append({"panel": panel, "variant": variant, "accent": accent, "pad_x": pad_x, "pad_y": pad_y})
+	return panel
+
+
 func _build_ui() -> void:
+	_flat_panels.clear()
+	_subtext_labels.clear()
+	_accent_labels.clear()
+	_text_labels.clear()
+	_danger_labels.clear()
+	_accent_dots.clear()
 	_root = Control.new()
 	_root.name = "PauseOverlayRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -444,7 +518,7 @@ func _build_ui() -> void:
 	_scrim = ColorRect.new()
 	_scrim.name = "PauseDimScrim"
 	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_scrim.color = COL_SCRIM
+	_scrim.color = UiThemeFactory.get_scrim_color(false)
 	_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(_scrim)
 
@@ -455,113 +529,100 @@ func _build_ui() -> void:
 	_main_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_main_center)
 
-	var outer_margin: MarginContainer = MarginContainer.new()
-	outer_margin.add_theme_constant_override("margin_left", 24)
-	outer_margin.add_theme_constant_override("margin_right", 24)
-	outer_margin.add_theme_constant_override("margin_top", 20)
-	outer_margin.add_theme_constant_override("margin_bottom", 20)
+	var outer_margin := UiThemeFactory.make_margin(24, 20, 24, 20)
 	_main_center.add_child(outer_margin)
 
 	_main_panel = PanelContainer.new()
 	_main_panel.name = "PauseGlassPanel"
 	_main_panel.custom_minimum_size = Vector2(980, 580)
-	var main_sb: StyleBoxFlat = (
-		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, COL_PANEL_BG, 1).duplicate()
-		as StyleBoxFlat
-	)
-	main_sb.border_color = COL_BORDER
-	main_sb.corner_radius_top_left = 6
-	main_sb.corner_radius_top_right = 6
-	main_sb.corner_radius_bottom_left = 6
-	main_sb.corner_radius_bottom_right = 6
-	main_sb.content_margin_left = 0
-	main_sb.content_margin_right = 0
-	main_sb.content_margin_top = 0
-	main_sb.content_margin_bottom = 0
-	_main_panel.add_theme_stylebox_override("panel", main_sb)
+	_register_flat_panel(_main_panel, "main")
 	outer_margin.add_child(_main_panel)
 
-	var frame_vbox: VBoxContainer = VBoxContainer.new()
+	var frame_vbox := UiThemeFactory.make_vbox(0)
 	frame_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	frame_vbox.add_theme_constant_override("separation", 0)
 	_main_panel.add_child(frame_vbox)
 
 	# --- TOP CONTEXT STRIP ---
-	var top_strip: PanelContainer = PanelContainer.new()
-	top_strip.add_theme_stylebox_override("panel", _make_flat_box(COL_STRIP_BG, COL_BORDER, 0, 0, 0, 1, 18, 10))
+	var top_strip := PanelContainer.new()
+	_register_flat_panel(top_strip, "strip_top")
 	frame_vbox.add_child(top_strip)
 
-	var top_hbox: HBoxContainer = HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 10)
+	var top_hbox := UiThemeFactory.make_hbox(10)
 	top_strip.add_child(top_hbox)
 
 	var status_dot: ColorRect = ColorRect.new()
 	status_dot.custom_minimum_size = Vector2(8, 8)
 	status_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	status_dot.color = COL_NEON
+	status_dot.color = UiThemeFactory.get_accent_color()
+	_accent_dots.append(status_dot)
 	top_hbox.add_child(status_dot)
 
-	_context_lbl = Label.new()
+	_context_lbl = UiThemeFactory.make_label(
+		"TORNEO SHADOW SLUG · ROUND 1 · BO3", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	_context_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_context_lbl.add_theme_font_size_override("font_size", 12)
-	_context_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_subtext_labels.append(_context_lbl)
 	top_hbox.add_child(_context_lbl)
 
-	var cd_badge: PanelContainer = PanelContainer.new()
-	cd_badge.add_theme_stylebox_override("panel", _make_flat_box(COL_RAIL_BG, COL_BORDER, 1, 1, 1, 1, 10, 4))
+	var cd_badge := PanelContainer.new()
+	_register_flat_panel(cd_badge, "badge")
 	top_hbox.add_child(cd_badge)
 
-	_cd_badge_lbl = Label.new()
-	_cd_badge_lbl.text = tr("MATCH_PAUSE_COUNTDOWN_BADGE")
-	_cd_badge_lbl.add_theme_font_size_override("font_size", 11)
-	_cd_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_cd_badge_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_COUNTDOWN_BADGE"),
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
+	_text_labels.append(_cd_badge_lbl)
 	cd_badge.add_child(_cd_badge_lbl)
 
 	# --- MAIN TWO-COLUMN BODY ---
-	var body_hbox: HBoxContainer = HBoxContainer.new()
+	var body_hbox := UiThemeFactory.make_hbox(0)
 	body_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_hbox.add_theme_constant_override("separation", 0)
 	frame_vbox.add_child(body_hbox)
 
 	# Left Column: Navigation Rail
 	var rail_panel: PanelContainer = PanelContainer.new()
 	rail_panel.custom_minimum_size = Vector2(260, 0)
 	rail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rail_panel.add_theme_stylebox_override("panel", _make_flat_box(COL_RAIL_BG, COL_BORDER, 0, 1, 0, 0, 16, 16))
+	_register_flat_panel(rail_panel, "rail")
 	body_hbox.add_child(rail_panel)
 
-	var rail_vbox: VBoxContainer = VBoxContainer.new()
+	var rail_vbox := UiThemeFactory.make_vbox(10)
 	rail_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rail_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rail_vbox.add_theme_constant_override("separation", 10)
 	rail_panel.add_child(rail_vbox)
 
-	var header_box: VBoxContainer = VBoxContainer.new()
-	header_box.add_theme_constant_override("separation", 2)
+	var header_box := UiThemeFactory.make_vbox(2)
 	rail_vbox.add_child(header_box)
 
-	var eyebrow: Label = Label.new()
-	eyebrow.text = "THE SLAUGHTER~OUT!?"
-	eyebrow.add_theme_font_size_override("font_size", 11)
-	eyebrow.add_theme_color_override("font_color", COL_SUBTEXT)
+	var eyebrow := UiThemeFactory.make_label(
+		"THE SLAUGHTER~OUT!?", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+	)
+	_subtext_labels.append(eyebrow)
 	header_box.add_child(eyebrow)
 
-	_title_lbl = Label.new()
+	_title_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_TITLE"),
+		"26",
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	_title_lbl.name = "PauseOverlayTitle"
-	_title_lbl.text = tr("MATCH_PAUSE_TITLE")
-	_title_lbl.add_theme_font_size_override("font_size", 26)
-	_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_text_labels.append(_title_lbl)
 	header_box.add_child(_title_lbl)
 
 	var header_sep: HSeparator = HSeparator.new()
 	header_sep.modulate = Color(1.0, 1.0, 1.0, 0.22)
 	rail_vbox.add_child(header_sep)
 
-	var nav_box: VBoxContainer = VBoxContainer.new()
+	var nav_box := UiThemeFactory.make_vbox(8)
 	nav_box.name = "PauseNavRail"
-	nav_box.add_theme_constant_override("separation", 8)
 	rail_vbox.add_child(nav_box)
 
 	var nav_keys: Array[Dictionary] = [
@@ -580,7 +641,7 @@ func _build_ui() -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.custom_minimum_size = Vector2(0, 44)
 		btn.focus_mode = Control.FOCUS_ALL
-		btn.add_theme_font_size_override("font_size", 15)
+		UiThemeFactory.apply_subheading(btn)
 		btn.focus_entered.connect(_on_nav_button_focus_entered.bind(tab_id))
 		btn.pressed.connect(_on_nav_button_pressed.bind(tab_id))
 		nav_box.add_child(btn)
@@ -603,26 +664,23 @@ func _build_ui() -> void:
 	var status_row: HBoxContainer = HBoxContainer.new()
 	rail_vbox.add_child(status_row)
 
-	_p1_status_lbl = Label.new()
+	_p1_status_lbl = UiThemeFactory.make_label(
+		"P1: NASTYSEAN", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	_p1_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_p1_status_lbl.add_theme_font_size_override("font_size", 11)
-	_p1_status_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_subtext_labels.append(_p1_status_lbl)
 	status_row.add_child(_p1_status_lbl)
 
-	_active_tag_lbl = Label.new()
-	_active_tag_lbl.text = tr("MATCH_PAUSE_ACTIVE_TAG")
-	_active_tag_lbl.add_theme_font_size_override("font_size", 11)
-	_active_tag_lbl.add_theme_color_override("font_color", COL_NEON)
+	_active_tag_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_ACTIVE_TAG"), "caption", UiThemeFactory.get_accent_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+	)
+	_accent_labels.append(_active_tag_lbl)
 	status_row.add_child(_active_tag_lbl)
 
 	# Right Column: Active Detail Pane
-	var detail_margin: MarginContainer = MarginContainer.new()
+	var detail_margin := UiThemeFactory.make_margin(20, 16, 20, 16)
 	detail_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	detail_margin.add_theme_constant_override("margin_left", 20)
-	detail_margin.add_theme_constant_override("margin_right", 20)
-	detail_margin.add_theme_constant_override("margin_top", 16)
-	detail_margin.add_theme_constant_override("margin_bottom", 16)
 	body_hbox.add_child(detail_margin)
 
 	_tab_panes = [
@@ -639,38 +697,46 @@ func _build_ui() -> void:
 	_wire_cross_pane_focus()
 
 	# --- BOTTOM FOOTER STRIP ---
-	var footer_strip: PanelContainer = PanelContainer.new()
-	footer_strip.add_theme_stylebox_override("panel", _make_flat_box(COL_STRIP_BG, COL_BORDER, 0, 0, 1, 0, 18, 9))
+	var footer_strip := PanelContainer.new()
+	_register_flat_panel(footer_strip, "strip_bottom")
 	frame_vbox.add_child(footer_strip)
 
-	var footer_hbox: HBoxContainer = HBoxContainer.new()
-	footer_hbox.add_theme_constant_override("separation", 12)
+	var footer_hbox := UiThemeFactory.make_hbox(12)
 	footer_strip.add_child(footer_hbox)
 
-	_footer_hint_lbl = Label.new()
+	_footer_hint_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_FOOTER_HINT"),
+		"caption",
+		UiThemeFactory.get_subtext_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	_footer_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_footer_hint_lbl.text = tr("MATCH_PAUSE_FOOTER_HINT")
-	_footer_hint_lbl.add_theme_font_size_override("font_size", 11)
-	_footer_hint_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_subtext_labels.append(_footer_hint_lbl)
 	footer_hbox.add_child(_footer_hint_lbl)
 
 	_footer_right_badge = PanelContainer.new()
-	_footer_right_badge.add_theme_stylebox_override("panel", _make_flat_box(COL_RAIL_BG, COL_BORDER, 1, 1, 1, 1, 10, 4))
+	_register_flat_panel(_footer_right_badge, "badge")
 	footer_hbox.add_child(_footer_right_badge)
 
-	var badge_hbox: HBoxContainer = HBoxContainer.new()
-	badge_hbox.add_theme_constant_override("separation", 6)
+	var badge_hbox := UiThemeFactory.make_hbox(6)
 	_footer_right_badge.add_child(badge_hbox)
 
 	var badge_dot: ColorRect = ColorRect.new()
 	badge_dot.custom_minimum_size = Vector2(6, 6)
 	badge_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge_dot.color = COL_NEON
+	badge_dot.color = UiThemeFactory.get_accent_color()
+	_accent_dots.append(badge_dot)
 	badge_hbox.add_child(badge_dot)
 
-	_footer_right_lbl = Label.new()
-	_footer_right_lbl.add_theme_font_size_override("font_size", 11)
-	_footer_right_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_footer_right_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_FOOTER_2P_HOLD"),
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
+	_text_labels.append(_footer_right_lbl)
 	badge_hbox.add_child(_footer_right_lbl)
 
 	# --- UNSCALED 3-2-1 RESUME COUNTDOWN ---
@@ -683,52 +749,48 @@ func _build_ui() -> void:
 
 	var cd_card: PanelContainer = PanelContainer.new()
 	cd_card.custom_minimum_size = Vector2(280, 180)
-	var cd_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(COL_NEON, COL_PANEL_BG, 2).duplicate() as StyleBoxFlat
-	cd_sb.border_color = COL_NEON
-	cd_sb.content_margin_left = 24
-	cd_sb.content_margin_right = 24
-	cd_sb.content_margin_top = 18
-	cd_sb.content_margin_bottom = 18
-	cd_card.add_theme_stylebox_override("panel", cd_sb)
+	_register_flat_panel(cd_card, "countdown")
 	_countdown_center.add_child(cd_card)
 
-	var cd_vbox: VBoxContainer = VBoxContainer.new()
+	var cd_vbox := UiThemeFactory.make_vbox(8)
 	cd_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	cd_vbox.add_theme_constant_override("separation", 8)
 	cd_card.add_child(cd_vbox)
 
-	_cd_title_lbl = Label.new()
-	_cd_title_lbl.text = tr("MATCH_PAUSE_COUNTDOWN_TITLE")
+	_cd_title_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_COUNTDOWN_TITLE"), "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	_cd_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cd_title_lbl.add_theme_font_size_override("font_size", 12)
-	_cd_title_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_subtext_labels.append(_cd_title_lbl)
 	cd_vbox.add_child(_cd_title_lbl)
 
 	_countdown_num_lbl = Label.new()
 	_countdown_num_lbl.name = "ResumeCountdownDigit"
 	_countdown_num_lbl.text = "3"
 	_countdown_num_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiThemeFactory.style_outlined_label(_countdown_num_lbl, 64, COL_NEON, 6)
+	UiThemeFactory.style_outlined_label(_countdown_num_lbl, 64, UiThemeFactory.get_accent_color(), 6)
 	cd_vbox.add_child(_countdown_num_lbl)
 
-	_countdown_bar = UiThemeFactory.SegmentedBar.new(3, COL_NEON, Vector2(210, 10))
+	_countdown_bar = UiThemeFactory.SegmentedBar.new(3, UiThemeFactory.get_accent_color(), Vector2(210, 10))
 	_countdown_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cd_vbox.add_child(_countdown_bar)
 
-	_cd_sub_lbl = Label.new()
-	_cd_sub_lbl.text = tr("MATCH_PAUSE_COUNTDOWN_SUB")
+	_cd_sub_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_COUNTDOWN_SUB"),
+		"caption",
+		UiThemeFactory.get_subtext_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	_cd_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cd_sub_lbl.add_theme_font_size_override("font_size", 10)
-	_cd_sub_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_subtext_labels.append(_cd_sub_lbl)
 	cd_vbox.add_child(_cd_sub_lbl)
 
 
 func _build_resume_pane() -> Control:
-	var vb: VBoxContainer = VBoxContainer.new()
+	var vb := UiThemeFactory.make_vbox(14)
 	vb.name = "PauseResumePane"
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 14)
 
 	var hdr_info: Dictionary = _make_pane_header(
 		tr("MATCH_PAUSE_RESUME_HEADER"), tr("MATCH_PAUSE_RESUME_SUB")
@@ -737,23 +799,25 @@ func _build_resume_pane() -> Control:
 	_resume_hdr_sub = hdr_info["sub"] as Label
 	vb.add_child(hdr_info["box"] as Control)
 
-	var info_card: PanelContainer = PanelContainer.new()
-	info_card.add_theme_stylebox_override("panel", _make_flat_box(COL_ROW_BG, COL_BORDER, 1, 1, 1, 1, 16, 14))
+	var info_card := PanelContainer.new()
+	_register_flat_panel(info_card, "row", UiThemeFactory.COL_FLAT_BORDER, 16, 14)
 	vb.add_child(info_card)
 
-	var ivb: VBoxContainer = VBoxContainer.new()
-	ivb.add_theme_constant_override("separation", 6)
+	var ivb := UiThemeFactory.make_vbox(6)
 	info_card.add_child(ivb)
 
-	_resume_mode_lbl = Label.new()
-	_resume_mode_lbl.add_theme_font_size_override("font_size", 12)
-	_resume_mode_lbl.add_theme_color_override("font_color", COL_NEON)
+	_resume_mode_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.get_accent_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+	)
+	_accent_labels.append(_resume_mode_lbl)
 	ivb.add_child(_resume_mode_lbl)
 
-	_resume_summary_lbl = Label.new()
-	_resume_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_resume_summary_lbl.add_theme_font_size_override("font_size", 15)
-	_resume_summary_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_resume_summary_lbl = UiThemeFactory.make_label(
+		"",
+		"body",
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT
+	)
+	_text_labels.append(_resume_summary_lbl)
 	ivb.add_child(_resume_summary_lbl)
 
 	var spacer: Control = Control.new()
@@ -774,6 +838,7 @@ func _build_resume_pane() -> Control:
 	_resume_action_btn.text = tr("MATCH_PAUSE_RESUME_ACTION")
 	_resume_action_btn.custom_minimum_size = Vector2(0, 46)
 	_resume_action_btn.focus_mode = Control.FOCUS_ALL
+	UiThemeFactory.apply_body(_resume_action_btn)
 	_resume_action_btn.pressed.connect(start_resume_countdown)
 	vb.add_child(_resume_action_btn)
 
@@ -781,51 +846,59 @@ func _build_resume_pane() -> Control:
 
 
 func _build_movelist_pane() -> Control:
-	var vb: VBoxContainer = VBoxContainer.new()
+	var vb := UiThemeFactory.make_vbox(10)
 	vb.name = "PauseMovelistPane"
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 10)
 
-	var top_row: HBoxContainer = HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 10)
+	var top_row := UiThemeFactory.make_hbox(10)
 	vb.add_child(top_row)
 
-	var title_col: VBoxContainer = VBoxContainer.new()
+	var title_col := UiThemeFactory.make_vbox(2)
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_col.add_theme_constant_override("separation", 2)
 	top_row.add_child(title_col)
 
-	_movelist_title_lbl = Label.new()
+	_movelist_title_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_NAV_MOVELIST"),
+		"title",
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	_movelist_title_lbl.name = "PauseMovelistTitle"
-	_movelist_title_lbl.text = tr("MATCH_PAUSE_NAV_MOVELIST")
-	_movelist_title_lbl.add_theme_font_size_override("font_size", 22)
-	_movelist_title_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_text_labels.append(_movelist_title_lbl)
 	title_col.add_child(_movelist_title_lbl)
 
-	_movelist_subtitle_lbl = Label.new()
+	_movelist_subtitle_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_MOVELIST_SUB_DEFAULT"),
+		"caption",
+		UiThemeFactory.get_subtext_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	_movelist_subtitle_lbl.name = "PauseMovelistSubtitle"
-	_movelist_subtitle_lbl.text = tr("MATCH_PAUSE_MOVELIST_SUB_DEFAULT")
-	_movelist_subtitle_lbl.add_theme_font_size_override("font_size", 12)
-	_movelist_subtitle_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_subtext_labels.append(_movelist_subtitle_lbl)
 	title_col.add_child(_movelist_subtitle_lbl)
 
 	var count_badge: PanelContainer = PanelContainer.new()
 	count_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	count_badge.add_theme_stylebox_override("panel", _make_flat_box(COL_RAIL_BG, COL_BORDER, 1, 1, 1, 1, 10, 4))
+	_register_flat_panel(count_badge, "badge")
 	top_row.add_child(count_badge)
 
-	_movelist_count_lbl = Label.new()
+	_movelist_count_lbl = UiThemeFactory.make_label(
+		tr("MATCH_PAUSE_MOVES_COUNT_FMT") % 0,
+		"caption",
+		UiThemeFactory.get_accent_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	_movelist_count_lbl.name = "PauseMovelistCount"
-	_movelist_count_lbl.text = tr("MATCH_PAUSE_MOVES_COUNT_FMT") % 0
-	_movelist_count_lbl.add_theme_font_size_override("font_size", 11)
-	_movelist_count_lbl.add_theme_color_override("font_color", COL_NEON)
+	_accent_labels.append(_movelist_count_lbl)
 	count_badge.add_child(_movelist_count_lbl)
 
 	# Local 2P Fighter Switcher Row
-	_movelist_switcher_row = HBoxContainer.new()
+	_movelist_switcher_row = UiThemeFactory.make_hbox(8)
 	_movelist_switcher_row.name = "MovelistFighterSwitcher"
-	_movelist_switcher_row.add_theme_constant_override("separation", 8)
 	_movelist_switcher_row.visible = false
 	vb.add_child(_movelist_switcher_row)
 
@@ -857,28 +930,26 @@ func _build_movelist_pane() -> Control:
 	_movelist_scroll.focus_mode = Control.FOCUS_ALL
 	vb.add_child(_movelist_scroll)
 
-	_movelist_rows_box = VBoxContainer.new()
+	_movelist_rows_box = UiThemeFactory.make_vbox(8)
 	_movelist_rows_box.name = "PauseMovelistRows"
 	_movelist_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_movelist_rows_box.add_theme_constant_override("separation", 8)
 	_movelist_scroll.add_child(_movelist_rows_box)
 
-	_movelist_footer_lbl = Label.new()
+	_movelist_footer_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	_movelist_footer_lbl.name = "PauseMovelistFooter"
-	_movelist_footer_lbl.text = ""
-	_movelist_footer_lbl.add_theme_font_size_override("font_size", 11)
-	_movelist_footer_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_subtext_labels.append(_movelist_footer_lbl)
 	vb.add_child(_movelist_footer_lbl)
 
 	return vb
 
 
 func _build_settings_pane() -> Control:
-	var vb: VBoxContainer = VBoxContainer.new()
+	var vb := UiThemeFactory.make_vbox(10)
 	vb.name = "PauseSettingsPane"
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 10)
 
 	var hdr_info: Dictionary = _make_pane_header(
 		tr("MATCH_PAUSE_SETTINGS_HEADER"), tr("MATCH_PAUSE_SETTINGS_SUB")
@@ -897,11 +968,10 @@ func _build_settings_pane() -> Control:
 
 
 func _build_restart_pane() -> Control:
-	var vb: VBoxContainer = VBoxContainer.new()
+	var vb := UiThemeFactory.make_vbox(14)
 	vb.name = "PauseRestartPane"
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 14)
 
 	var hdr_info: Dictionary = _make_pane_header(
 		tr("MATCH_PAUSE_RESTART_HEADER"), tr("MATCH_PAUSE_RESTART_SUB")
@@ -910,22 +980,21 @@ func _build_restart_pane() -> Control:
 	_restart_hdr_sub = hdr_info["sub"] as Label
 	vb.add_child(hdr_info["box"] as Control)
 
-	var card: PanelContainer = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _make_flat_box(COL_ROW_BG, COL_BORDER, 1, 1, 1, 1, 16, 14))
+	var card := PanelContainer.new()
+	_register_flat_panel(card, "row", UiThemeFactory.COL_FLAT_BORDER, 16, 14)
 	vb.add_child(card)
 
-	_restart_desc_lbl = Label.new()
-	_restart_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_restart_desc_lbl.add_theme_font_size_override("font_size", 14)
-	_restart_desc_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	_restart_desc_lbl = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT
+	)
+	_text_labels.append(_restart_desc_lbl)
 	card.add_child(_restart_desc_lbl)
 
 	var spacer: Control = Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer)
 
-	var btn_row: HBoxContainer = HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 12)
+	var btn_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(btn_row)
 
 	_restart_cancel_btn = Button.new()
@@ -934,6 +1003,7 @@ func _build_restart_pane() -> Control:
 	_restart_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_restart_cancel_btn.custom_minimum_size = Vector2(0, 44)
 	_restart_cancel_btn.focus_mode = Control.FOCUS_ALL
+	UiThemeFactory.apply_body(_restart_cancel_btn)
 	_restart_cancel_btn.pressed.connect(_focus_nav_button.bind(TAB_RESTART))
 	btn_row.add_child(_restart_cancel_btn)
 
@@ -943,6 +1013,7 @@ func _build_restart_pane() -> Control:
 	_restart_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_restart_confirm_btn.custom_minimum_size = Vector2(0, 44)
 	_restart_confirm_btn.focus_mode = Control.FOCUS_ALL
+	UiThemeFactory.apply_body(_restart_confirm_btn)
 	_restart_confirm_btn.pressed.connect(_on_restart_confirmed)
 	btn_row.add_child(_restart_confirm_btn)
 
@@ -950,11 +1021,10 @@ func _build_restart_pane() -> Control:
 
 
 func _build_exit_pane() -> Control:
-	var vb: VBoxContainer = VBoxContainer.new()
+	var vb := UiThemeFactory.make_vbox(14)
 	vb.name = "PauseExitPane"
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 14)
 
 	var hdr_info: Dictionary = _make_pane_header(
 		tr("MATCH_PAUSE_EXIT_HEADER"), tr("MATCH_PAUSE_EXIT_SUB")
@@ -963,26 +1033,21 @@ func _build_exit_pane() -> Control:
 	_exit_hdr_sub = hdr_info["sub"] as Label
 	vb.add_child(hdr_info["box"] as Control)
 
-	var warn_card: PanelContainer = PanelContainer.new()
+	var warn_card := PanelContainer.new()
 	warn_card.name = "ExitForfeitCard"
-	warn_card.add_theme_stylebox_override(
-		"panel", _make_flat_box(Color(0.16, 0.04, 0.07, 0.82), COL_CRIMSON, 2, 1, 1, 1, 16, 14)
-	)
+	_register_flat_panel(warn_card, "warn")
 	vb.add_child(warn_card)
 
-	_exit_warn_lbl = Label.new()
+	_exit_warn_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.get_danger_text_color())
 	_exit_warn_lbl.name = "ExitWarnLabel"
-	_exit_warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_exit_warn_lbl.add_theme_font_size_override("font_size", 14)
-	_exit_warn_lbl.add_theme_color_override("font_color", COL_CRIMSON_TEXT)
+	_danger_labels.append(_exit_warn_lbl)
 	warn_card.add_child(_exit_warn_lbl)
 
 	var spacer: Control = Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer)
 
-	var btn_row: HBoxContainer = HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 12)
+	var btn_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(btn_row)
 
 	_exit_cancel_btn = Button.new()
@@ -991,6 +1056,7 @@ func _build_exit_pane() -> Control:
 	_exit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_exit_cancel_btn.custom_minimum_size = Vector2(0, 44)
 	_exit_cancel_btn.focus_mode = Control.FOCUS_ALL
+	UiThemeFactory.apply_body(_exit_cancel_btn)
 	_exit_cancel_btn.pressed.connect(_focus_nav_button.bind(TAB_EXIT))
 	btn_row.add_child(_exit_cancel_btn)
 
@@ -1000,7 +1066,8 @@ func _build_exit_pane() -> Control:
 	_exit_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_exit_confirm_btn.custom_minimum_size = Vector2(0, 44)
 	_exit_confirm_btn.focus_mode = Control.FOCUS_ALL
-	_apply_danger_button_style(_exit_confirm_btn)
+	UiThemeFactory.apply_body(_exit_confirm_btn)
+	UiThemeFactory.style_flat_danger_button(_exit_confirm_btn)
 	_exit_confirm_btn.pressed.connect(_on_exit_confirmed)
 	btn_row.add_child(_exit_confirm_btn)
 
@@ -1060,20 +1127,20 @@ func _wire_cross_pane_focus() -> void:
 
 
 func _make_pane_header(title_text: String, subtitle_text: String) -> Dictionary:
-	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
+	var box := UiThemeFactory.make_vbox(4)
 
-	var t: Label = Label.new()
-	t.text = title_text
-	t.add_theme_font_size_override("font_size", 22)
-	t.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	var t := UiThemeFactory.make_label(
+		title_text,
+		"title",
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
+	_text_labels.append(t)
 	box.add_child(t)
 
-	var sub: Label = Label.new()
-	sub.text = subtitle_text
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 12)
-	sub.add_theme_color_override("font_color", COL_SUBTEXT)
+	var sub := UiThemeFactory.make_label(subtitle_text, "caption", UiThemeFactory.get_subtext_color())
+	_subtext_labels.append(sub)
 	box.add_child(sub)
 
 	var sep: HSeparator = HSeparator.new()
@@ -1193,60 +1260,7 @@ func _is_focus_in_detail_pane() -> bool:
 func _update_nav_button_styles() -> void:
 	for i: int in range(_nav_buttons.size()):
 		var btn: Button = _nav_buttons[i]
-		var is_active: bool = i == _active_tab
-		var is_exit: bool = i == TAB_EXIT
-		if is_exit:
-			if is_active:
-				var sb_act: StyleBoxFlat = _make_flat_box(Color(0.80, 0.0, 0.24, 0.24), COL_CRIMSON, 4, 1, 1, 1, 14, 8)
-				btn.add_theme_stylebox_override("normal", sb_act)
-				btn.add_theme_stylebox_override("hover", sb_act)
-				btn.add_theme_stylebox_override("focus", sb_act)
-				btn.add_theme_color_override("font_color", Color("#ffdcdc"))
-				btn.add_theme_color_override("font_hover_color", Color("#ffdcdc"))
-				btn.add_theme_color_override("font_focus_color", Color("#ffdcdc"))
-			else:
-				var sb_idle: StyleBoxFlat = _make_flat_box(
-					Color(0.06, 0.08, 0.07, 0.65), Color(0.80, 0.0, 0.24, 0.72), 1, 1, 1, 1, 14, 8
-				)
-				var sb_hov: StyleBoxFlat = _make_flat_box(Color(0.80, 0.0, 0.24, 0.18), COL_CRIMSON, 2, 1, 1, 1, 14, 8)
-				btn.add_theme_stylebox_override("normal", sb_idle)
-				btn.add_theme_stylebox_override("hover", sb_hov)
-				btn.add_theme_stylebox_override("focus", sb_hov)
-				btn.add_theme_color_override("font_color", COL_CRIMSON_TEXT)
-				btn.add_theme_color_override("font_hover_color", Color("#ffdcdc"))
-				btn.add_theme_color_override("font_focus_color", Color("#ffdcdc"))
-		else:
-			if is_active:
-				var sb_act: StyleBoxFlat = _make_flat_box(Color(0.22, 1.0, 0.08, 0.16), COL_NEON, 4, 1, 1, 1, 14, 8)
-				btn.add_theme_stylebox_override("normal", sb_act)
-				btn.add_theme_stylebox_override("hover", sb_act)
-				btn.add_theme_stylebox_override("focus", sb_act)
-				btn.add_theme_color_override("font_color", COL_NEON)
-				btn.add_theme_color_override("font_hover_color", COL_NEON)
-				btn.add_theme_color_override("font_focus_color", COL_NEON)
-			else:
-				var sb_idle: StyleBoxFlat = _make_flat_box(Color(0.06, 0.08, 0.07, 0.65), COL_BORDER, 1, 1, 1, 1, 14, 8)
-				var sb_hov: StyleBoxFlat = _make_flat_box(
-					Color(0.22, 1.0, 0.08, 0.10), UiThemeFactory.COL_ACCENT, 2, 1, 1, 1, 14, 8
-				)
-				btn.add_theme_stylebox_override("normal", sb_idle)
-				btn.add_theme_stylebox_override("hover", sb_hov)
-				btn.add_theme_stylebox_override("focus", sb_hov)
-				btn.add_theme_color_override("font_color", COL_SUBTEXT)
-				btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT)
-				btn.add_theme_color_override("font_focus_color", UiThemeFactory.COL_TEXT)
-
-
-func _apply_danger_button_style(btn: Button) -> void:
-	var sb_n: StyleBoxFlat = _make_flat_box(Color(0.60, 0.0, 0.18, 0.78), COL_CRIMSON, 1, 1, 1, 1, 14, 8)
-	var sb_h: StyleBoxFlat = _make_flat_box(COL_CRIMSON, Color("#ff6b8a"), 2, 2, 2, 2, 14, 8)
-	btn.add_theme_stylebox_override("normal", sb_n)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("focus", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_h)
-	btn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-	btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT)
-	btn.add_theme_color_override("font_focus_color", UiThemeFactory.COL_TEXT)
+		UiThemeFactory.style_nav_rail_button(btn, i == _active_tab, i == TAB_EXIT)
 
 
 func _refresh_localized_labels() -> void:
@@ -1457,57 +1471,52 @@ func _format_movelist_input(raw: String, ch: PlayerInputChannel) -> String:
 
 
 func _make_move_row(move_name: String, input_str: String, badges: Array[Dictionary]) -> PanelContainer:
-	var row: PanelContainer = PanelContainer.new()
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	var row := PanelContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_stylebox_override("panel", _make_flat_box(COL_ROW_BG, COL_BORDER, 1, 1, 1, 1, 12, 9))
+	UiThemeFactory.apply_flat_panel(row, "row", UiThemeFactory.COL_FLAT_BORDER, 12, 9)
 
-	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
+	var hbox := UiThemeFactory.make_hbox(10)
 	row.add_child(hbox)
 
-	var left_col: VBoxContainer = VBoxContainer.new()
+	var left_col := UiThemeFactory.make_vbox(2)
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.add_theme_constant_override("separation", 2)
 	hbox.add_child(left_col)
 
-	var name_lbl: Label = Label.new()
-	name_lbl.text = move_name
-	name_lbl.add_theme_font_size_override("font_size", 14)
-	name_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+	var name_lbl := UiThemeFactory.make_label(
+		move_name, "label", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	left_col.add_child(name_lbl)
 
-	var input_lbl: Label = Label.new()
-	input_lbl.text = input_str
-	input_lbl.add_theme_font_size_override("font_size", 12)
-	input_lbl.add_theme_color_override("font_color", COL_NEON)
+	var input_lbl := UiThemeFactory.make_label(
+		input_str, "caption", UiThemeFactory.get_accent_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	left_col.add_child(input_lbl)
 
-	var badge_box: HBoxContainer = HBoxContainer.new()
+	var badge_box := UiThemeFactory.make_hbox(6)
 	badge_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge_box.add_theme_constant_override("separation", 6)
 	hbox.add_child(badge_box)
 
 	for b: Dictionary in badges:
 		var style_kind: String = str(b.get("style", "neutral"))
-		var b_border: Color = COL_BORDER
-		var b_text: Color = UiThemeFactory.COL_TEXT
+		var b_border: Color = UiThemeFactory.COL_FLAT_BORDER
+		var b_text: Color = UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT
 		if style_kind == "danger":
-			b_border = COL_CRIMSON
-			b_text = COL_CRIMSON_TEXT
+			b_border = UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_CRIMSON
+			b_text = UiThemeFactory.get_danger_text_color()
 		elif style_kind == "accent":
-			b_border = COL_NEON
-			b_text = COL_NEON
+			b_border = UiThemeFactory.get_accent_color()
+			b_text = UiThemeFactory.get_accent_color()
 		elif style_kind == "muted":
-			b_text = COL_SUBTEXT
+			b_text = UiThemeFactory.get_subtext_color()
 
-		var pill: PanelContainer = PanelContainer.new()
-		pill.add_theme_stylebox_override("panel", _make_flat_box(COL_STRIP_BG, b_border, 1, 1, 1, 1, 7, 3))
+		var pill := PanelContainer.new()
+		UiThemeFactory.apply_flat_panel(pill, "pill", b_border)
 		badge_box.add_child(pill)
 
-		var plbl: Label = Label.new()
-		plbl.text = str(b.get("text", ""))
-		plbl.add_theme_font_size_override("font_size", 11)
-		plbl.add_theme_color_override("font_color", b_text)
+		var plbl := UiThemeFactory.make_label(
+			str(b.get("text", "")), "caption", b_text, UiThemeFactory.MAX_TEXT_SCALE, false
+		)
 		pill.add_child(plbl)
 
 	return row
@@ -1563,7 +1572,7 @@ func _cancel_resume_countdown() -> void:
 	if _main_center:
 		_main_center.visible = true
 	if _scrim:
-		_scrim.color = COL_SCRIM
+		_scrim.color = UiThemeFactory.get_scrim_color(false)
 	var nav_btn: Control = _nav_buttons[_active_tab] if _active_tab < _nav_buttons.size() else null
 	if _root != null and is_instance_valid(_root):
 		_focus_scope.set_scroll_container(_get_active_scroll_container())
@@ -1605,25 +1614,3 @@ func _get_fighter_display_name(actor: FighterActor, fallback: String) -> String:
 	if actor == null or not is_instance_valid(actor):
 		return fallback
 	return actor.fighter_id.replace("_", " ").to_upper()
-
-
-func _make_flat_box(
-	bg: Color, border: Color, bw_left: int, bw_right: int, bw_top: int, bw_bottom: int, pad_x: int, pad_y: int
-) -> StyleBoxFlat:
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.border_width_left = bw_left
-	sb.border_width_right = bw_right
-	sb.border_width_top = bw_top
-	sb.border_width_bottom = bw_bottom
-	sb.corner_radius_top_left = 3
-	sb.corner_radius_top_right = 3
-	sb.corner_radius_bottom_left = 3
-	sb.corner_radius_bottom_right = 3
-	sb.content_margin_left = pad_x
-	sb.content_margin_right = pad_x
-	sb.content_margin_top = pad_y
-	sb.content_margin_bottom = pad_y
-	sb.anti_aliasing = true
-	return sb

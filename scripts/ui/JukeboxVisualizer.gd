@@ -107,12 +107,10 @@ func _exit_tree() -> void:
 
 
 func _build_ui() -> void:
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 6)
+	var vb := UiThemeFactory.make_vbox(6)
 	add_child(vb)
 
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 10)
+	var top_row := UiThemeFactory.make_hbox(10)
 	vb.add_child(top_row)
 
 	_track_lbl = Label.new()

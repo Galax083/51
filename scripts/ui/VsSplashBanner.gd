@@ -106,19 +106,14 @@ func _build_banner() -> void:
 	)
 	add_child(_tint_rect)
 
-	var margin := MarginContainer.new()
+	var margin := UiThemeFactory.make_margin(56, 42, 56, 42)
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 56)
-	margin.add_theme_constant_override("margin_right", 56)
-	margin.add_theme_constant_override("margin_top", 42)
-	margin.add_theme_constant_override("margin_bottom", 42)
 	add_child(margin)
 
-	var outer := VBoxContainer.new()
+	var outer := UiThemeFactory.make_vbox(22)
 	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer.alignment = BoxContainer.ALIGNMENT_CENTER
-	outer.add_theme_constant_override("separation", 22)
 	margin.add_child(outer)
 
 	# Top arena header
@@ -126,14 +121,13 @@ func _build_banner() -> void:
 	arena_panel.name = "ArenaHeaderPanel"
 	arena_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	arena_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	arena_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_dark_glass_panel_style(arena_accent, Color(0.03, 0.045, 0.06, 0.92), 2)
+	UiThemeFactory.apply_panel_style(
+		arena_panel, UiThemeFactory.make_dark_glass_panel_style(arena_accent, Color(0.03, 0.045, 0.06, 0.92), 2)
 	)
 	outer.add_child(arena_panel)
 
-	var arena_vb := VBoxContainer.new()
+	var arena_vb := UiThemeFactory.make_vbox(2)
 	arena_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	arena_vb.add_theme_constant_override("separation", 2)
 	arena_panel.add_child(arena_vb)
 
 	_arena_name_lbl = Label.new()
@@ -161,11 +155,10 @@ func _build_banner() -> void:
 		arena_vb.add_child(_arena_sub_lbl)
 
 	# Center matchup row: P1 Card  |  VS  |  P2 Card
-	var row := HBoxContainer.new()
+	var row := UiThemeFactory.make_hbox(28)
 	row.name = "MatchupRow"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 28)
 	outer.add_child(row)
 
 	var p1_card := _make_fighter_card("P1", p1_fighter_id, p1_name, p1_role, p1_accent, true)
@@ -194,22 +187,24 @@ func _make_fighter_card(
 	card.name = "%sSplashCard" % slot_tag
 	card.custom_minimum_size = Vector2(340, 0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_dark_glass_panel_style(accent, Color(0.035, 0.048, 0.064, 0.92), 2)
+	UiThemeFactory.apply_panel_style(
+		card, UiThemeFactory.make_dark_glass_panel_style(accent, Color(0.035, 0.048, 0.064, 0.92), 2)
 	)
 
-	var vb := VBoxContainer.new()
+	var vb := UiThemeFactory.make_vbox(10)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_theme_constant_override("separation", 10)
 	card.add_child(vb)
 
-	var tag_lbl := Label.new()
-	tag_lbl.text = "%s // COMBATTENTE" % slot_tag
+	var tag_lbl := UiThemeFactory.make_label(
+		"%s // COMBATTENTE" % slot_tag,
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if hc else accent.lightened(0.2),
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
 	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiThemeFactory.apply_caption(tag_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	tag_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_HC_TEXT if hc else accent.lightened(0.2))
 	vb.add_child(tag_lbl)
 
 	var portrait_badge := UiThemeFactory.make_portrait_badge(fid, accent, Vector2(156, 156))

@@ -315,6 +315,10 @@ func _on_settings_changed() -> void:
 	if _loading_layer and is_instance_valid(_loading_layer):
 		_loading_layer.theme = _terminal_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
+	if _active_modal_kind == "settings" and _settings_panel != null and is_instance_valid(_settings_panel):
+		_settings_panel.refresh_from_state()
+		if _active_settings_tab == "controls":
+			_refresh_settings_tab("controls")
 
 
 func _build_ui() -> void:
