@@ -226,9 +226,7 @@ class TestPushChangelog(unittest.TestCase):
 
             changelog = repo / "CHANGELOG.md"
             changelog.write_text(
-                "# Changelog\n\n"
-                f"<!-- push:{'f' * 40} -->\n"
-                f"<!-- push:{c1} -->\n",
+                f"# Changelog\n\n<!-- push:{'f' * 40} -->\n<!-- push:{c1} -->\n",
                 encoding="utf-8",
             )
 
