@@ -1832,17 +1832,14 @@ func select_training_record_slot(slot_idx: int) -> void:
 	var active: int = _dummy_recorder.set_active_slot(slot_idx)
 	_refresh_training_panel_buttons()
 	var frames: int = _dummy_recorder.get_slot_frame_count(active)
-	_flash_banner(
-		"SLOT %d (%d F)" % [active + 1, frames] if frames > 0 else "SLOT %d VUOTO" % (active + 1),
-		0.7
-	)
+	_flash_banner("SLOT %d (%d F)" % [active + 1, frames] if frames > 0 else "SLOT %d VUOTO" % (active + 1), 0.7)
 
 
 func toggle_training_slot_enabled(slot_idx: int = -1) -> void:
 	if not _is_training or _dummy_recorder == null:
 		return
-	var target: int = _dummy_recorder.get_active_slot() if slot_idx < 0 else clampi(
-		slot_idx, 0, TrainingDummyRecorder.SLOT_COUNT - 1
+	var target: int = (
+		_dummy_recorder.get_active_slot() if slot_idx < 0 else clampi(slot_idx, 0, TrainingDummyRecorder.SLOT_COUNT - 1)
 	)
 	var next_on: bool = not _dummy_recorder.is_slot_enabled(target)
 	_dummy_recorder.set_slot_enabled(target, next_on)
@@ -1892,10 +1889,7 @@ func toggle_dummy_recording() -> void:
 		if _training_telemetry != null:
 			_training_telemetry.set_capture_enabled(true)
 		_refresh_training_panel_buttons()
-		_flash_banner(
-			"SLOT %d SALVATO (%d FRAME)" % [slot_num, frames] if frames > 0 else "REC ANNULLATA",
-			0.9
-		)
+		_flash_banner("SLOT %d SALVATO (%d FRAME)" % [slot_num, frames] if frames > 0 else "REC ANNULLATA", 0.9)
 	else:
 		_dummy_recorder.stop_playback()
 		_enemy_fighter.set_training_dummy_mode("record_playback")
@@ -1930,8 +1924,7 @@ func toggle_dummy_playback(loop: bool = true) -> void:
 	if _dummy_recorder.start_playback(loop):
 		_refresh_training_panel_buttons()
 		_flash_banner(
-			"▶ PLAY SLOT %d (%d F)" % [_dummy_recorder.get_playing_slot() + 1, _dummy_recorder.get_frame_count()],
-			0.8
+			"▶ PLAY SLOT %d (%d F)" % [_dummy_recorder.get_playing_slot() + 1, _dummy_recorder.get_frame_count()], 0.8
 		)
 
 
@@ -2329,12 +2322,10 @@ func _refresh_tutorial_hud_texts() -> void:
 	var tgt_c: int = int(state.get("target_count", 1))
 	var passed: bool = bool(state.get("passed", false))
 	var finished: bool = bool(state.get("finished", false))
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 
 	if _tutorial_step_lbl != null:
-		_tutorial_step_lbl.text = (
-			("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total]
-		)
+		_tutorial_step_lbl.text = (("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total])
 	if _tutorial_title_lbl != null:
 		_tutorial_title_lbl.text = str(state.get("title", "")).to_upper()
 	if _tutorial_obj_lbl != null:
@@ -2378,13 +2369,13 @@ func _on_tutorial_progress_changed(_current: int, _target: int, _passed: bool) -
 
 func _on_tutorial_lesson_completed(_lesson_id: String, _lesson_index: int) -> void:
 	_refresh_tutorial_hud_texts()
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	_flash_banner("✓ LEZIONE SUPERATA!" if is_it else "✓ LESSON PASSED!", 1.2)
 
 
 func _on_tutorial_finished(all_completed: bool) -> void:
 	_refresh_tutorial_hud_texts()
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	if all_completed:
 		_flash_banner("✓ COMBAT TUTORIAL COMPLETATO!" if is_it else "✓ COMBAT TUTORIAL COMPLETE!", 2.2)
 	else:
@@ -3094,13 +3085,16 @@ func _init_callout_styles() -> void:
 		"punish": UiThemeFactory.COL_ACCENT,
 	}
 	_callout_styles = {
-		"first_attack": UiThemeFactory.make_accent_border_box_style(
+		"first_attack":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.08, 0.06, 0.02, 0.88), UiThemeFactory.COL_WARN, 4, 2, 4, 10, 4
 		),
-		"counter": UiThemeFactory.make_accent_border_box_style(
+		"counter":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.09, 0.025, 0.035, 0.88), UiThemeFactory.COL_DANGER, 4, 2, 4, 10, 4
 		),
-		"punish": UiThemeFactory.make_accent_border_box_style(
+		"punish":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.025, 0.065, 0.09, 0.88), UiThemeFactory.COL_ACCENT, 4, 2, 4, 10, 4
 		),
 	}
@@ -3132,14 +3126,17 @@ func _build_callout_lane(parent: VBoxContainer, lane_name: String, align_right: 
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if align_right else HORIZONTAL_ALIGNMENT_LEFT
 		badge.add_child(lbl)
 		lane.add_child(badge)
-		pool.append(
-			{
-				"panel": badge,
-				"label": lbl,
-				"timer": 0.0,
-				"duration": 0.0,
-				"tween": null,
-			}
+		(
+			pool
+			. append(
+				{
+					"panel": badge,
+					"label": lbl,
+					"timer": 0.0,
+					"duration": 0.0,
+					"tween": null,
+				}
+			)
 		)
 	return pool
 
@@ -3815,7 +3812,7 @@ func _on_attack_landed(
 				_e_combo_tween.tween_property(_e_combo_panel, "scale", Vector2.ONE, 0.14)
 
 	if not is_blocked and (attacker == _player_fighter or attacker == _enemy_fighter):
-		var is_enemy_att: bool = (attacker == _enemy_fighter)
+		var is_enemy_att: bool = attacker == _enemy_fighter
 		if not _round_first_attack_awarded:
 			_round_first_attack_awarded = true
 			_push_callout(is_enemy_att, "first_attack", "FIRST ATTACK")
@@ -3933,11 +3930,7 @@ func _finalize_ko_slowmo() -> void:
 		_enemy_fighter.set_victory()
 		var p2_perfect: bool = _is_fighter_full_hp(_enemy_fighter)
 		var p2_label: String = "P2" if _p2_is_local else "CPU"
-		_banner_lbl.text = (
-			"PERFECT K.O.! — PUNTO %s" % p2_label
-			if p2_perfect
-			else "K.O.! — PUNTO %s" % p2_label
-		)
+		_banner_lbl.text = ("PERFECT K.O.! — PUNTO %s" % p2_label if p2_perfect else "K.O.! — PUNTO %s" % p2_label)
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"

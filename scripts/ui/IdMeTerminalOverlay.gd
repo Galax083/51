@@ -688,9 +688,7 @@ func _build_fighter_records_section(parent: VBoxContainer) -> void:
 	var vbox: VBoxContainer = UiThemeFactory.make_vbox(8)
 	panel.add_child(vbox)
 
-	var title_lbl: Label = UiThemeFactory.make_label(
-		tr("IDME_FIGHTER_RECORDS_TITLE"), "label", UiThemeFactory.COL_CYAN
-	)
+	var title_lbl: Label = UiThemeFactory.make_label(tr("IDME_FIGHTER_RECORDS_TITLE"), "label", UiThemeFactory.COL_CYAN)
 	title_lbl.name = "IdMeFighterRecordsTitle"
 	vbox.add_child(title_lbl)
 
@@ -740,14 +738,10 @@ func _build_fighter_records_section(parent: VBoxContainer) -> void:
 		row.add_child(
 			_make_table_cell(tr("IDME_COMBO_HIT_FMT") % f_combo, "caption", UiThemeFactory.COL_WARN, 96, false)
 		)
-		row.add_child(
-			_make_table_cell(tr("IDME_DMG_HP_FMT") % f_dmg, "caption", UiThemeFactory.COL_CYAN, 96, false)
-		)
+		row.add_child(_make_table_cell(tr("IDME_DMG_HP_FMT") % f_dmg, "caption", UiThemeFactory.COL_CYAN, 96, false))
 
 
-func _make_table_cell(
-	text: String, role: String, color: Color, min_width: int, expand_horizontal: bool
-) -> Label:
+func _make_table_cell(text: String, role: String, color: Color, min_width: int, expand_horizontal: bool) -> Label:
 	var lbl: Label = UiThemeFactory.make_label(text, role, color)
 	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lbl.clip_text = true
@@ -782,9 +776,7 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 	var hdr_row: HBoxContainer = UiThemeFactory.make_hbox(8)
 	vbox.add_child(hdr_row)
 
-	var title_lbl: Label = UiThemeFactory.make_label(
-		tr("IDME_MATCH_HISTORY_TITLE"), "label", UiThemeFactory.COL_ACCENT
-	)
+	var title_lbl: Label = UiThemeFactory.make_label(tr("IDME_MATCH_HISTORY_TITLE"), "label", UiThemeFactory.COL_ACCENT)
 	title_lbl.name = "IdMeMatchHistoryTitle"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr_row.add_child(title_lbl)
@@ -816,9 +808,7 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 		_telemetry_filter_btns[fid] = f_btn
 
 	if filtered.is_empty():
-		var empty_key: String = (
-			"IDME_MATCH_HISTORY_EMPTY" if all_count == 0 else "IDME_MATCH_HISTORY_FILTER_EMPTY"
-		)
+		var empty_key: String = "IDME_MATCH_HISTORY_EMPTY" if all_count == 0 else "IDME_MATCH_HISTORY_FILTER_EMPTY"
 		var empty_lbl: Label = UiThemeFactory.make_label(tr(empty_key), "caption", UiThemeFactory.COL_MUTED)
 		empty_lbl.name = "IdMeMatchHistoryEmpty"
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -839,22 +829,28 @@ func _build_match_history_section(parent: VBoxContainer) -> void:
 		var mode_txt: String = _format_match_mode_label(
 			str(entry.get("mode", "match")), bool(entry.get("p2_is_local", false))
 		)
-		var score_txt: String = tr("IDME_MATCH_SCORE_FMT") % [
-			int(entry.get("p1_rounds", 0)), int(entry.get("p2_rounds", 0))
-		]
-		var meta_txt: String = tr("IDME_MATCH_META_FMT") % [
-			int(entry.get("best_of", 3)),
-			int(entry.get("p1_max_combo", 0)),
-			int(entry.get("p1_damage_dealt", 0)),
-			int(entry.get("duration_sec", 0)),
-		]
+		var score_txt: String = (
+			tr("IDME_MATCH_SCORE_FMT") % [int(entry.get("p1_rounds", 0)), int(entry.get("p2_rounds", 0))]
+		)
+		var meta_txt: String = (
+			tr("IDME_MATCH_META_FMT")
+			% [
+				int(entry.get("best_of", 3)),
+				int(entry.get("p1_max_combo", 0)),
+				int(entry.get("p1_damage_dealt", 0)),
+				int(entry.get("duration_sec", 0)),
+			]
+		)
 
 		var row_card: PanelContainer = UiThemeFactory.make_panel("card", outcome_col)
 		row_card.name = "MatchHistoryRow_%d" % idx
 		row_card.focus_mode = Control.FOCUS_ALL
 		UiThemeFactory.set_accessible_label(
 			row_card,
-			"%s %s %s %s %s" % [outcome_txt, tr("IDME_MATCH_VS_FMT") % [p1_name, p2_name], mode_txt, score_txt, meta_txt]
+			(
+				"%s %s %s %s %s"
+				% [outcome_txt, tr("IDME_MATCH_VS_FMT") % [p1_name, p2_name], mode_txt, score_txt, meta_txt]
+			)
 		)
 		list_box.add_child(row_card)
 		_telemetry_focus_rows.append(row_card)
