@@ -28,6 +28,11 @@ const DOSSIER_TABS: Array[Dictionary] = [
 	{"id": "account", "label": "IDME_TAB_ACCOUNT"},
 ]
 const BRACKET_KEYS: Array[int] = [4, 8, 12, 16]
+const TELEMETRY_FILTERS: Array[Dictionary] = [
+	{"id": "all", "label": "IDME_FILTER_ALL"},
+	{"id": "versus", "label": "IDME_FILTER_VERSUS"},
+	{"id": "tournament", "label": "IDME_FILTER_TOURNAMENT"},
+]
 const TAG_FORMAT_HINT: String = "Formato: 3–16 caratteri (lettere A-Z, numeri 0-9, -, _ o spazi)."
 const TAG_RECOVERY_HINT: String = "Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, trattino (-), underscore (_) o spazi, poi riprova."
 
@@ -66,6 +71,11 @@ var _dossier_scroll: ScrollContainer = null
 var _dossier_body: VBoxContainer = null
 var _close_btn: Button = null
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+
+# Riferimenti Tab Telemetria
+var _telemetry_filter: String = "all"
+var _telemetry_filter_btns: Dictionary = {}
+var _telemetry_focus_rows: Array[Control] = []
 
 # Riferimenti Tab Account
 var _account_tag_input: LineEdit = null
@@ -494,6 +504,7 @@ func _rebuild_dossier_ui() -> void:
 	_dossier_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_dossier_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dossier_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_dossier_scroll.follow_focus = true
 	root_vbox.add_child(_dossier_scroll)
 
 	_dossier_body = UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
@@ -525,6 +536,8 @@ func _populate_dossier_tab() -> void:
 	_account_feedback_lbl = null
 	_account_avatar_btns.clear()
 	_account_fighter_btns.clear()
+	_telemetry_filter_btns.clear()
+	_telemetry_focus_rows.clear()
 	_clear_container_children(_dossier_body)
 
 	match _active_tab:
@@ -658,6 +671,236 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 		b_grid.add_child(
 			_make_stat_tile(tr("IDME_BRACKET_FMT") % b_size, tr("IDME_WINS_FMT") % count, UiThemeFactory.COL_WARN)
 		)
+
+	_build_fighter_records_section(parent)
+	_build_match_history_section(parent)
+
+
+func _make_compact_pill(text: String, color: Color) -> PanelContainer:
+	var pill: PanelContainer = UiThemeFactory.make_status_pill(text, color)
+	if pill.get_child_count() > 0:
+		var lbl: Label = pill.get_child(0) as Label
+		if lbl != null:
+			lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	return pill
+
+
+func _build_fighter_records_section(parent: VBoxContainer) -> void:
+	var panel: PanelContainer = UiThemeFactory.make_panel("card", UiThemeFactory.COL_CYAN)
+	panel.name = "IdMeFighterRecordsPanel"
+	parent.add_child(panel)
+
+	var vbox: VBoxContainer = UiThemeFactory.make_vbox(8)
+	panel.add_child(vbox)
+
+	var title_lbl: Label = UiThemeFactory.make_label(
+		tr("IDME_FIGHTER_RECORDS_TITLE"), "label", UiThemeFactory.COL_CYAN
+	)
+	title_lbl.name = "IdMeFighterRecordsTitle"
+	vbox.add_child(title_lbl)
+
+	var records: Array[Dictionary] = GameState.get_sorted_fighter_records()
+	if records.is_empty():
+		var empty_lbl: Label = UiThemeFactory.make_label(
+			tr("IDME_FIGHTER_RECORDS_EMPTY"), "caption", UiThemeFactory.COL_MUTED
+		)
+		empty_lbl.name = "IdMeFighterRecordsEmpty"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vbox.add_child(empty_lbl)
+		return
+
+	# Intestazione colonne
+	var hdr_row: HBoxContainer = UiThemeFactory.make_hbox(8)
+	vbox.add_child(hdr_row)
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_FIGHTER"), "caption", UiThemeFactory.COL_MUTED, 0, true))
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_WL"), "caption", UiThemeFactory.COL_MUTED, 130, false))
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_WINRATE"), "caption", UiThemeFactory.COL_MUTED, 84, false))
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_MAX_COMBO"), "caption", UiThemeFactory.COL_MUTED, 96, false))
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_MAX_DMG"), "caption", UiThemeFactory.COL_MUTED, 96, false))
+	vbox.add_child(_make_section_divider())
+
+	for idx: int in range(records.size()):
+		var rec: Dictionary = records[idx]
+		var fid: String = str(rec.get("fighter_id", ""))
+		var f_name: String = _get_fighter_display_name(fid)
+		var f_played: int = int(rec.get("played", 0))
+		var f_won: int = int(rec.get("won", 0))
+		var f_lost: int = int(rec.get("lost", 0))
+		var f_wr: int = int(roundf(float(rec.get("win_rate", 0.0))))
+		var f_combo: int = int(rec.get("max_combo", 0))
+		var f_dmg: int = int(rec.get("max_damage_dealt", 0))
+		var wr_col: Color = UiThemeFactory.COL_ACCENT if f_wr >= 50 else UiThemeFactory.COL_DANGER
+
+		var row: HBoxContainer = UiThemeFactory.make_hbox(8)
+		row.name = "FighterRecordRow_%d" % idx
+		vbox.add_child(row)
+
+		row.add_child(_make_table_cell(f_name, "label", UiThemeFactory.COL_TEXT, 0, true))
+		row.add_child(
+			_make_table_cell(
+				tr("IDME_FIGHTER_WL_FMT") % [f_won, f_lost, f_played], "caption", UiThemeFactory.COL_DOSSIER, 130, false
+			)
+		)
+		row.add_child(_make_table_cell(tr("IDME_FIGHTER_WINRATE_FMT") % f_wr, "label", wr_col, 84, false))
+		row.add_child(
+			_make_table_cell(tr("IDME_COMBO_HIT_FMT") % f_combo, "caption", UiThemeFactory.COL_WARN, 96, false)
+		)
+		row.add_child(
+			_make_table_cell(tr("IDME_DMG_HP_FMT") % f_dmg, "caption", UiThemeFactory.COL_CYAN, 96, false)
+		)
+
+
+func _make_table_cell(
+	text: String, role: String, color: Color, min_width: int, expand_horizontal: bool
+) -> Label:
+	var lbl: Label = UiThemeFactory.make_label(text, role, color)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if expand_horizontal:
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		lbl.custom_minimum_size = Vector2(float(min_width), 0.0)
+	return lbl
+
+
+func _format_match_mode_label(mode_str: String, p2_is_local: bool) -> String:
+	var clean: String = mode_str.strip_edges().to_lower()
+	if clean == "tournament_bracket" or clean == "tournament":
+		return tr("IDME_MODE_TOURNAMENT")
+	if p2_is_local:
+		return tr("IDME_MODE_VERSUS_P2")
+	return tr("IDME_MODE_VERSUS_CPU")
+
+
+func _build_match_history_section(parent: VBoxContainer) -> void:
+	var panel: PanelContainer = UiThemeFactory.make_panel("card", UiThemeFactory.COL_ACCENT)
+	panel.name = "IdMeMatchHistoryPanel"
+	parent.add_child(panel)
+
+	var vbox: VBoxContainer = UiThemeFactory.make_vbox(8)
+	panel.add_child(vbox)
+
+	var all_count: int = GameState.match_history.size()
+	var filtered: Array[Dictionary] = GameState.get_recent_match_history(_telemetry_filter)
+
+	var hdr_row: HBoxContainer = UiThemeFactory.make_hbox(8)
+	vbox.add_child(hdr_row)
+
+	var title_lbl: Label = UiThemeFactory.make_label(
+		tr("IDME_MATCH_HISTORY_TITLE"), "label", UiThemeFactory.COL_ACCENT
+	)
+	title_lbl.name = "IdMeMatchHistoryTitle"
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_row.add_child(title_lbl)
+
+	var count_pill: PanelContainer = _make_compact_pill(
+		tr("IDME_MATCH_HISTORY_COUNT_FMT") % [filtered.size(), all_count], UiThemeFactory.COL_CYAN
+	)
+	count_pill.name = "IdMeMatchHistoryCountPill"
+	hdr_row.add_child(count_pill)
+
+	# Barra filtri modalità (All / Versus / Tournament)
+	var filter_row: HBoxContainer = UiThemeFactory.make_hbox(8)
+	filter_row.name = "IdMeTelemetryFilterRow"
+	vbox.add_child(filter_row)
+
+	_telemetry_filter_btns.clear()
+	for f_def: Dictionary in TELEMETRY_FILTERS:
+		var fid: String = str(f_def.get("id", "all"))
+		var f_btn := Button.new()
+		f_btn.name = "IdMeTelemetryFilter_" + fid
+		f_btn.text = tr(str(f_def.get("label", fid.to_upper())))
+		f_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		f_btn.clip_text = true
+		f_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		f_btn.pressed.connect(_on_telemetry_filter_pressed.bind(fid))
+		UiThemeFactory.set_accessible_label(f_btn, "%s: %s" % [tr("IDME_MATCH_HISTORY_TITLE"), f_btn.text])
+		_apply_selection_button_style(f_btn, fid == _telemetry_filter, UiThemeFactory.COL_CYAN)
+		filter_row.add_child(f_btn)
+		_telemetry_filter_btns[fid] = f_btn
+
+	if filtered.is_empty():
+		var empty_key: String = (
+			"IDME_MATCH_HISTORY_EMPTY" if all_count == 0 else "IDME_MATCH_HISTORY_FILTER_EMPTY"
+		)
+		var empty_lbl: Label = UiThemeFactory.make_label(tr(empty_key), "caption", UiThemeFactory.COL_MUTED)
+		empty_lbl.name = "IdMeMatchHistoryEmpty"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vbox.add_child(empty_lbl)
+		return
+
+	var list_box: VBoxContainer = UiThemeFactory.make_vbox(6)
+	list_box.name = "IdMeMatchHistoryList"
+	vbox.add_child(list_box)
+
+	for idx: int in range(filtered.size()):
+		var entry: Dictionary = filtered[idx]
+		var p1_won: bool = bool(entry.get("p1_won", false))
+		var outcome_col: Color = UiThemeFactory.COL_ACCENT if p1_won else UiThemeFactory.COL_DANGER
+		var outcome_txt: String = tr("IDME_OUTCOME_WIN") if p1_won else tr("IDME_OUTCOME_LOSS")
+		var p1_name: String = _get_fighter_display_name(str(entry.get("player_id", "")))
+		var p2_name: String = _get_fighter_display_name(str(entry.get("opponent_id", "")))
+		var mode_txt: String = _format_match_mode_label(
+			str(entry.get("mode", "match")), bool(entry.get("p2_is_local", false))
+		)
+		var score_txt: String = tr("IDME_MATCH_SCORE_FMT") % [
+			int(entry.get("p1_rounds", 0)), int(entry.get("p2_rounds", 0))
+		]
+		var meta_txt: String = tr("IDME_MATCH_META_FMT") % [
+			int(entry.get("best_of", 3)),
+			int(entry.get("p1_max_combo", 0)),
+			int(entry.get("p1_damage_dealt", 0)),
+			int(entry.get("duration_sec", 0)),
+		]
+
+		var row_card: PanelContainer = UiThemeFactory.make_panel("card", outcome_col)
+		row_card.name = "MatchHistoryRow_%d" % idx
+		row_card.focus_mode = Control.FOCUS_ALL
+		UiThemeFactory.set_accessible_label(
+			row_card,
+			"%s %s %s %s %s" % [outcome_txt, tr("IDME_MATCH_VS_FMT") % [p1_name, p2_name], mode_txt, score_txt, meta_txt]
+		)
+		list_box.add_child(row_card)
+		_telemetry_focus_rows.append(row_card)
+
+		var row_vbox: VBoxContainer = UiThemeFactory.make_vbox(4)
+		row_card.add_child(row_vbox)
+
+		var top_line: HBoxContainer = UiThemeFactory.make_hbox(8)
+		row_vbox.add_child(top_line)
+
+		top_line.add_child(_make_compact_pill(outcome_txt, outcome_col))
+
+		var matchup_lbl: Label = UiThemeFactory.make_label(
+			tr("IDME_MATCH_VS_FMT") % [p1_name, p2_name], "label", UiThemeFactory.COL_TEXT
+		)
+		matchup_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		matchup_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		matchup_lbl.clip_text = true
+		matchup_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		top_line.add_child(matchup_lbl)
+
+		top_line.add_child(_make_compact_pill(mode_txt, UiThemeFactory.COL_CYAN))
+
+		var score_lbl: Label = UiThemeFactory.make_label(score_txt, "label", outcome_col.lightened(0.2))
+		score_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		top_line.add_child(score_lbl)
+
+		var meta_lbl: Label = UiThemeFactory.make_label(meta_txt, "caption", UiThemeFactory.COL_MUTED)
+		meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row_vbox.add_child(meta_lbl)
+
+
+func _on_telemetry_filter_pressed(filter_id: String) -> void:
+	if _telemetry_filter == filter_id:
+		return
+	_telemetry_filter = filter_id
+	_play_sfx("ui_beep")
+	_populate_dossier_tab()
+	var target_btn: Control = _telemetry_filter_btns.get(filter_id, null) as Control
+	if target_btn != null and is_instance_valid(target_btn):
+		UiFocusManager.grab_focus_deferred(target_btn)
 
 
 func _build_tab_archive(parent: VBoxContainer) -> void:
@@ -1473,6 +1716,28 @@ func _wire_dossier_focus_neighbors() -> void:
 	UiFocusManager.wire_horizontal_chain(tab_ctrls, false)
 	if _close_btn != null and is_instance_valid(_close_btn) and not tab_ctrls.is_empty():
 		UiFocusManager.link_vertical([_close_btn], tab_ctrls)
+
+	if _active_tab == "telemetry":
+		var filter_ctrls: Array[Control] = []
+		for f_def: Dictionary in TELEMETRY_FILTERS:
+			var fid: String = str(f_def.get("id", "all"))
+			var fb: Control = _telemetry_filter_btns.get(fid, null) as Control
+			if fb != null and is_instance_valid(fb):
+				filter_ctrls.append(fb)
+		if not filter_ctrls.is_empty():
+			UiFocusManager.wire_horizontal_chain(filter_ctrls, false)
+			UiFocusManager.link_vertical(tab_ctrls, filter_ctrls)
+			var valid_rows: Array[Control] = []
+			for r_ctrl: Control in _telemetry_focus_rows:
+				if r_ctrl != null and is_instance_valid(r_ctrl):
+					valid_rows.append(r_ctrl)
+			if not valid_rows.is_empty():
+				UiFocusManager.wire_vertical_chain(valid_rows, false)
+				UiFocusManager.link_vertical(filter_ctrls, [valid_rows[0]])
+		else:
+			for tb: Control in tab_ctrls:
+				UiFocusManager.set_neighbor(tb, SIDE_BOTTOM, null)
+		return
 
 	if _active_tab != "account":
 		for tb: Control in tab_ctrls:

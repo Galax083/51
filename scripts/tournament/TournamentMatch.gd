@@ -3525,7 +3525,25 @@ func _finish_match() -> void:
 	if has_node("/root/EventBus"):
 		var win_id: String = _player_fighter.fighter_id if p1_won else _enemy_fighter.fighter_id
 		var lose_id: String = _enemy_fighter.fighter_id if p1_won else _player_fighter.fighter_id
-		get_node("/root/EventBus").emit_match_finished(win_id, lose_id, _match_mode, p1_won, _p_rounds, _e_rounds)
+		var match_details: Dictionary = {
+			"player_id": _player_fighter.fighter_id,
+			"opponent_id": _enemy_fighter.fighter_id,
+			"mode": _match_mode,
+			"p2_is_local": _p2_is_local,
+			"best_of": _best_of,
+			"p1_won": p1_won,
+			"p1_rounds": _p_rounds,
+			"p2_rounds": _e_rounds,
+			"p1_max_combo": _p_max_combo,
+			"p2_max_combo": _e_max_combo,
+			"p1_damage_dealt": int(roundf(_p_total_dmg_dealt)),
+			"p2_damage_dealt": int(roundf(_e_total_dmg_dealt)),
+			"duration_sec": int(roundf(_match_elapsed)),
+			"arena_id": _arena_id_cached,
+		}
+		get_node("/root/EventBus").emit_match_finished(
+			win_id, lose_id, _match_mode, p1_won, _p_rounds, _e_rounds, match_details
+		)
 	var extra_note := ""
 	var recorded_bracket_win: bool = false
 	if _match_mode == "tournament_bracket" and bool(GameState.active_tournament.get("active", false)):
