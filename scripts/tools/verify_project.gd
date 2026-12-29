@@ -11,6 +11,7 @@ const SCENE_TITLE_SCREEN := "res://scenes/title/title_screen.tscn"
 const SCENE_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
 const SCENE_VIDEO_MONITOR := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const SCENE_TOP_SECRET := "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const VerifyProjectHelpers := preload("res://scripts/tools/verify_project_helpers.gd")
 
 var _failures: int = 0
 
@@ -220,7 +221,7 @@ func _ready() -> void:
 
 	# Igiene asset: nessun icon.svg*, docs/references/.gdignore presente e zero .import sotto docs/references/
 	var stray_ref_imports: Array[String] = []
-	_scan_dir("res://docs/references", ["import"], stray_ref_imports)
+	VerifyProjectHelpers.scan_dir("res://docs/references", ["import"], stray_ref_imports)
 	var icon_svg_absent := (
 		(not FileAccess.file_exists("res://icon.svg")) and (not FileAccess.file_exists("res://icon.svg.import"))
 	)
@@ -970,7 +971,7 @@ func _ready() -> void:
 
 	var forbidden_ext := ["mp4", "webm", "avi", "mov"]
 	var found_videos: Array[String] = []
-	_scan_dir("res://", forbidden_ext, found_videos)
+	VerifyProjectHelpers.scan_dir("res://", forbidden_ext, found_videos)
 	_check(found_videos.is_empty(), "Zero video esterni non autorizzati nel progetto (trovati: %s)" % str(found_videos))
 
 	# === v1.3 Checks: InputManager, CollisionLayers, BoneAttachment3D, ArenaWalls, SpringArm3D & CameraCut ===
@@ -1791,6 +1792,126 @@ func _ready() -> void:
 				"Free Training Suite: telemetria 12-slot, dummy roster, Guard After First Hit, "
 				+ "Record/Playback, corner resets, refill indipendenti e azioni gamepad OK"
 			)
+		)
+
+		# Save State & Multi-Slot Reversal Bank checks
+		var tr_ss_actions_ok: bool = (
+			InputMap.has_action("training_save_state") and InputMap.has_action("training_load_state")
+		)
+		var tr_rec_bank: TrainingDummyRecorder = tr16._dummy_recorder
+		tr_rec_bank.clear()
+		tr_rec_bank.set_active_slot(0)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_active_slot(1)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_GRAB)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_active_slot(2)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_SPECIAL)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_slot_enabled(1, false)
+		tr_rec_bank.set_random_slot_enabled(true)
+		var tr_rnd_ok: bool = true
+		for _ri: int in range(20):
+			if not tr_rec_bank.start_playback(false):
+				tr_rnd_ok = false
+				break
+			var chosen_s: int = tr_rec_bank.get_playing_slot()
+			if chosen_s != 0 and chosen_s != 2:
+				tr_rnd_ok = false
+				break
+			tr_rec_bank.stop_playback()
+		tr_rec_bank.set_random_slot_enabled(false)
+		tr_rec_bank.set_active_slot(0)
+
+		var tr_p1_saved_pos: Vector3 = Vector3(-1.4, 0.02, 0.7)
+		var tr_p2_saved_pos: Vector3 = Vector3(1.1, 0.02, -0.5)
+		tr_pf.global_position = tr_p1_saved_pos
+		tr_ef.global_position = tr_p2_saved_pos
+		tr_pf._rig_mount.rotation.y = 0.65
+		tr_ef._rig_mount.rotation.y = -1.15
+		tr_pf.sim.hp = 640.0
+		tr_pf.sim.sp = 42.0
+		tr_pf.sim.jp = 33.0
+		tr_pf.sim.guard_meter = 55.0
+		tr_pf.sim.sub_cd = 3.2
+		tr_ef.sim.hp = 510.0
+		tr_ef.sim.sp = 77.0
+		var tr_save_ok: bool = tr16.save_training_state()
+		tr_pf.global_position = Vector3(-4.0, 0.02, 0.0)
+		tr_ef.global_position = Vector3(4.0, 0.02, 0.0)
+		tr_pf.sim.hp = 100.0
+		tr_pf.sim.sp = 0.0
+		tr_pf.sim.jp = 0.0
+		tr_pf.sim.guard_meter = 10.0
+		tr_pf.sim.sub_cd = 0.0
+		tr16._p_combo_hits = 5
+		var tr_load_ok: bool = tr16.load_training_state()
+		var tr_snap_restored_ok: bool = (
+			tr_save_ok
+			and tr_load_ok
+			and tr_pf.global_position.distance_to(tr_p1_saved_pos) < 0.01
+			and tr_ef.global_position.distance_to(tr_p2_saved_pos) < 0.01
+			and absf(tr_pf._rig_mount.rotation.y - 0.65) < 0.01
+			and absf(tr_ef._rig_mount.rotation.y - (-1.15)) < 0.01
+			and absf(tr_pf.sim.hp - 640.0) < 0.1
+			and absf(tr_pf.sim.sp - 42.0) < 0.1
+			and absf(tr_pf.sim.jp - 33.0) < 0.1
+			and absf(tr_pf.sim.guard_meter - 55.0) < 0.1
+			and absf(tr_pf.sim.sub_cd - 3.2) < 0.1
+			and absf(tr_ef.sim.hp - 510.0) < 0.1
+			and absf(tr_ef.sim.sp - 77.0) < 0.1
+			and tr16._p_combo_hits == 0
+			and tr_rec_bank.get_slot_frame_count(0) == 1
+			and tr_rec_bank.get_slot_frame_count(2) == 1
+		)
+
+		# Reversal trigger hooks: wakeup, guard_recovery, hit_recovery
+		tr_rec_bank.set_active_slot(0)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_NONE)
+		tr_rec_bank.stop_recording()
+
+		tr16.set_training_reversal_mode("wakeup")
+		tr_ef.sim.state = FighterSimulation.State.GROUNDED_WAKEUP
+		tr_ef.sim.grounded_timer = 0.0
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_wake_ok: bool = tr_rec_bank.is_playing()
+		tr_rec_bank.stop_playback()
+
+		tr16.set_training_dummy_behavior("block")
+		tr16.set_training_reversal_mode("guard_recovery")
+		tr_ef.sim.state = FighterSimulation.State.BLOCKING
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_guard_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
+		tr_rec_bank.stop_playback()
+
+		tr16.set_training_dummy_behavior("stand")
+		tr16.set_training_reversal_mode("hit_recovery")
+		tr_ef.sim.state = FighterSimulation.State.HITSTUN
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_hit_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
+		tr_rec_bank.stop_playback()
+		tr16.set_training_reversal_mode("continuous")
+		tr_rec_bank.clear()
+
+		_check(
+			(
+				tr_ss_actions_ok
+				and tr_rnd_ok
+				and tr_snap_restored_ok
+				and tr_rev_wake_ok
+				and tr_rev_guard_ok
+				and tr_rev_hit_ok
+			),
+			"Training Save State & 5-Slot Reversal Bank (wakeup/guard/hit recovery + random slot) OK"
 		)
 		tr16.free()
 
@@ -3732,7 +3853,7 @@ func _ready() -> void:
 			var ftex_ok: bool = true
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath: String = fdir + "%s_%s.png" % [fid_67, role]
-				var tsz: Vector2i = _read_png_ihdr_size(tpath)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(tpath)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture fighter %s/%s invalida: %s" % [fid_67, role, str(tsz)])
 					ftex_ok = false
@@ -3790,7 +3911,9 @@ func _ready() -> void:
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath_pref: String = wdir + "%s_%s.png" % [wid_67, role]
 				var tpath_alt: String = wdir + "%s.png" % role
-				var tsz: Vector2i = _read_png_ihdr_size(tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(
+					tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt
+				)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture arma %s/%s invalida: %s" % [wid_67, role, str(tsz)])
 					wtex_ok = false
@@ -4226,7 +4349,7 @@ func _ready() -> void:
 		"bad_3d": [],
 		"bad_ui": [],
 	}
-	_audit_texture_imports_recursive("res://assets", tex_audit)
+	VerifyProjectHelpers.audit_texture_imports_recursive("res://assets", tex_audit)
 	var bad_3d_list: Array = tex_audit["bad_3d"]
 	var bad_ui_list: Array = tex_audit["bad_ui"]
 	if not bad_3d_list.is_empty():
@@ -5511,24 +5634,17 @@ func _ready() -> void:
 			var paused_now: bool = mon_w.toggle_paused()
 			mon_w._process(0.50)
 			var frozen_ok: bool = (
-				paused_now
-				and mon_w.is_feed_paused()
-				and is_equal_approx(mon_w._anim_time, t_before_pause)
+				paused_now and mon_w.is_feed_paused() and is_equal_approx(mon_w._anim_time, t_before_pause)
 			)
 			var resumed_state: bool = mon_w.toggle_paused()
 			mon_w._process(0.25)
 			var resumed_ok: bool = (
-				not resumed_state
-				and not mon_w.is_feed_paused()
-				and mon_w._anim_time > t_before_pause
+				not resumed_state and not mon_w.is_feed_paused() and mon_w._anim_time > t_before_pause
 			)
 			mon_pause_ok = frozen_ok and resumed_ok
 			remove_child(mon_w)
 			mon_w.free()
-	_check(
-		mon_pause_ok,
-		"WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK"
-	)
+	_check(mon_pause_ok, "WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK")
 
 	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic
 	# Monitor Captions ──
@@ -5738,9 +5854,7 @@ func _ready() -> void:
 				mon_inters[0].trigger_interact()
 				var resumed_via_hub: bool = not hub_mon.is_feed_paused()
 				hub_mon_pause_ok = (
-					paused_via_hub
-					and resumed_via_hub
-					and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
+					paused_via_hub and resumed_via_hub and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
 				)
 		hub_inst.free()
 	var arena_mon_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
@@ -5788,13 +5902,7 @@ func _ready() -> void:
 
 	var mount_null_ok: bool = (
 		DiegeticVideoMonitor.mount(
-			null,
-			"NullParentMonitor",
-			"",
-			"NULL TEST",
-			Vector2(1.92, 1.08),
-			Color.CYAN,
-			Vector3.ZERO
+			null, "NullParentMonitor", "", "NULL TEST", Vector2(1.92, 1.08), Color.CYAN, Vector3.ZERO
 		)
 		== null
 	)
@@ -6857,9 +6965,9 @@ func _ready() -> void:
 	if router_chk != null:
 		var router_proc_always: bool = router_chk.process_mode == Node.PROCESS_MODE_ALWAYS
 		get_tree().paused = true
-		var router_unpause_err: Error = router_chk.call(
-			"go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false
-		) as Error
+		var router_unpause_err: Error = (
+			router_chk.call("go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false) as Error
+		)
 		var router_unpaused: bool = router_unpause_err == OK and not get_tree().paused
 		router_chk.call("_cancel_transition_ui")
 		get_tree().paused = false
@@ -7049,12 +7157,27 @@ func _ready() -> void:
 
 	# 1) Expanded REMAPPABLE_ACTIONS coverage
 	var req_actions: Array[String] = [
-		"interact", "help", "toggle_auto_cam", "transform_form",
-		"switch_next", "switch_1", "switch_2", "switch_3", "switch_4",
-		"hub_interact", "hub_quick_menu",
-		"move_left", "move_right", "move_forward", "move_back",
-		"cam_left", "cam_right", "cam_up", "cam_down",
-		"training_reset", "training_panel",
+		"interact",
+		"help",
+		"toggle_auto_cam",
+		"transform_form",
+		"switch_next",
+		"switch_1",
+		"switch_2",
+		"switch_3",
+		"switch_4",
+		"hub_interact",
+		"hub_quick_menu",
+		"move_left",
+		"move_right",
+		"move_forward",
+		"move_back",
+		"cam_left",
+		"cam_right",
+		"cam_up",
+		"cam_down",
+		"training_reset",
+		"training_panel",
 	]
 	var remappable_ids: Array[String] = []
 	for re_it: Dictionary in InputManager.REMAPPABLE_ACTIONS:
@@ -7064,7 +7187,10 @@ func _ready() -> void:
 		if not remappable_ids.has(req_act):
 			all_req_present = false
 			break
-	_check(all_req_present, "WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK")
+	_check(
+		all_req_present,
+		"WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK"
+	)
 
 	# 2) Modifier serialization/deserialization + dual-slot preservation + gamepad slot separation
 	InputManager.reset_bindings_to_default()
@@ -7085,7 +7211,9 @@ func _ready() -> void:
 	var dual_remap_ok: bool = InputManager.remap_action("move_forward", mod_ev, InputManager.BINDING_SCOPE_PC, 0)
 	var slot0_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 0)
 	var slot1_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 1)
-	var gp_preserved_lbl: String = InputManager.get_action_binding_label("move_forward", InputManager.BINDING_SCOPE_GAMEPAD)
+	var gp_preserved_lbl: String = InputManager.get_action_binding_label(
+		"move_forward", InputManager.BINDING_SCOPE_GAMEPAD
+	)
 	var dual_slot_ok: bool = (
 		mod_roundtrip_ok
 		and dual_remap_ok
@@ -7093,7 +7221,9 @@ func _ready() -> void:
 		and slot1_lbl.contains("↑")
 		and gp_preserved_lbl != "[-]"
 	)
-	_check(dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK")
+	_check(
+		dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK"
+	)
 
 	# 3) Unbinding character key shortcut + pause protection + legacy custom_bindings migration
 	var unbind_help_ok: bool = (
@@ -7123,11 +7253,13 @@ func _ready() -> void:
 		and legacy_flat_gs == legacy_migrated
 	)
 	var legacy_pc_joy_raw: Dictionary = {
-		"attack_light": {
+		"attack_light":
+		{
 			"pc": {"type": "key", "code": KEY_J},
 			"joy": {"type": "joy_button", "button": JOY_BUTTON_X},
 		},
-		"dash_step": {
+		"dash_step":
+		{
 			"pc": {"type": "mouse", "button": MOUSE_BUTTON_RIGHT},
 			"joy": {"type": "joy_axis", "axis": JOY_AXIS_TRIGGER_RIGHT, "dir": 1},
 		},
@@ -7149,14 +7281,18 @@ func _ready() -> void:
 		and legacy_pc_joy_gs == legacy_pc_joy_im
 	)
 	var scoped_dual_raw: Dictionary = {
-		"pc": {
-			"interact": [
+		"pc":
+		{
+			"interact":
+			[
 				{"type": "key", "code": KEY_F, "ctrl_pressed": true},
 				{"type": "key", "code": KEY_G},
 			],
 		},
-		"gamepad": {
-			"jump": [
+		"gamepad":
+		{
+			"jump":
+			[
 				{"type": "joy_button", "button": JOY_BUTTON_A},
 				{"type": "joy_axis", "axis": JOY_AXIS_LEFT_Y, "dir": -1},
 			],
@@ -7195,7 +7331,9 @@ func _ready() -> void:
 	hub_mod_e.physical_keycode = KEY_E
 	hub_mod_e.ctrl_pressed = true
 	InputManager.remap_action("hub_interact", hub_mod_e, InputManager.BINDING_SCOPE_PC, 0)
-	var hub_prompt_ok: bool = InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	var hub_prompt_ok: bool = (
+		InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	)
 	_check(hub_prompt_ok, "SlugBunkerHub: binding custom hub_interact (Ctrl+E) riflesso nei prompt live OK")
 
 	# Restore previous input state cleanly
@@ -7734,13 +7872,13 @@ func _ready() -> void:
 	hr_rig.free()
 	hs_match.free()
 
-	_verify_unified_orm_pbr_rigs()
+	VerifyProjectHelpers.verify_unified_orm_pbr_rigs(_check)
 	_verify_focus_coordinator_and_joypad_remapping()
 	_verify_priority_focus_scope_stack()
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
-	await _verify_arena_thumbnails_random_and_p2_preview()
+	await VerifyProjectHelpers.verify_arena_thumbnails_random_and_p2_preview(self, _check, SCENE_TITLE_SCREEN)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7748,168 +7886,6 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
-
-
-func _verify_arena_thumbnails_random_and_p2_preview() -> void:
-	var prev_pending: Dictionary = GameState.pending_match.duplicate(true)
-	var ts_ps: PackedScene = load(SCENE_TITLE_SCREEN)
-	var ts := ts_ps.instantiate()
-	add_child(ts)
-
-	# 1. Arenas tab: all 10 thumbnails + Random Stage card
-	ts._open_tournament_modal("arenas")
-	var all_thumbs_ok: bool = ts.find_child("ArenaSelectBtn_random", true, false) != null
-	for raw_ar in GameDatabase.ARENAS:
-		var aid: String = str((raw_ar as Dictionary).get("id", ""))
-		var trect: TextureRect = ts.find_child("ArenaThumb_" + aid, true, false) as TextureRect
-		if trect == null or trect.texture == null:
-			all_thumbs_ok = false
-			printerr("  [ARENA_UI] Missing ArenaThumb texture for: ", aid)
-	_check(all_thumbs_ok, "Arenas tab renders all 10 imported stage thumbnails and Random Stage card")
-
-	# 2. Random Stage selection hides OwlCageToggle and resolves cleanly
-	var rnd_stage_btn: Button = ts.find_child("ArenaSelectBtn_random", true, false) as Button
-	if rnd_stage_btn != null:
-		rnd_stage_btn.pressed.emit()
-	ts._open_tournament_modal("roster")
-	var cage_chk: CheckButton = ts.find_child("OwlCageToggle", true, false) as CheckButton
-	var launch_thumb: TextureRect = ts.find_child("LaunchArenaThumb", true, false) as TextureRect
-	var launch_rnd_badge: Label = ts.find_child("LaunchArenaRandomBadge", true, false) as Label
-	var resolved_ar: String = str(ts._resolve_arena_id(ts._selected_arena_id))
-	var resolved_ar_ok: bool = (
-		ts._selected_arena_id == "random"
-		and cage_chk != null
-		and not cage_chk.visible
-		and launch_rnd_badge != null
-		and launch_rnd_badge.visible
-		and not GameDatabase.get_arena(resolved_ar).is_empty()
-	)
-	# Switch launch bar ArenaSelect to owl_cave_arena and verify compact thumbnail + cage toggle appear
-	var ar_opt: OptionButton = ts.find_child("ArenaSelect", true, false) as OptionButton
-	var owl_idx: int = -1
-	for i in range(GameDatabase.ARENAS.size()):
-		if str((GameDatabase.ARENAS[i] as Dictionary).get("id", "")) == "owl_cave_arena":
-			owl_idx = i + 1
-			break
-	if ar_opt != null and owl_idx >= 0:
-		ar_opt.item_selected.emit(owl_idx)
-	var launch_thumb_ok: bool = (
-		ts._selected_arena_id == "owl_cave_arena"
-		and cage_chk != null
-		and cage_chk.visible
-		and launch_thumb != null
-		and launch_thumb.visible
-		and launch_thumb.texture != null
-	)
-	_check(
-		resolved_ar_ok and launch_thumb_ok,
-		"Random Stage hides OwlCageToggle, resolves to valid arena, and launch bar displays active stage thumbnail"
-	)
-
-	# 3. Random Character in CharacterSelectGrid rolls P1 when P1 active and P2 when P2 active
-	var cg: GridContainer = ts.find_child("CharacterSelectGrid", true, false) as GridContainer
-	var rnd_char_btn: Button = ts.find_child("RosterRandomBtn", true, false) as Button
-	var p1_before: String = str(ts._selected_roster_id)
-	if rnd_char_btn != null:
-		rnd_char_btn.pressed.emit()
-	var p1_after: String = str(ts._selected_roster_id)
-	var p1_rnd_ok: bool = (
-		cg != null
-		and cg.get_child_count() == 16
-		and GameDatabase.ROSTER_ORDER.has(p1_after)
-		and p1_after != p1_before
-	)
-
-	var p2_btn: Button = ts.find_child("PickTargetP2Btn", true, false) as Button
-	if p2_btn != null:
-		p2_btn.pressed.emit()
-	var p2_before: String = str(ts._selected_opponent_id)
-	var rnd_char_btn_p2: Button = ts.find_child("RosterRandomBtn", true, false) as Button
-	if rnd_char_btn_p2 != null:
-		rnd_char_btn_p2.pressed.emit()
-	var p2_after: String = str(ts._selected_opponent_id)
-	var p2_rnd_ok: bool = GameDatabase.ROSTER_ORDER.has(p2_after) and p2_after != p2_before
-	_check(
-		p1_rnd_ok and p2_rnd_ok,
-		"Random Character button keeps 16-slot grid and rolls valid fighters for active P1/P2 target"
-	)
-
-	# 4. Active-target P2 preview updates 3D rig, portrait card, header badge, and alternate form controls
-	ts._selected_roster_id = "nastysean"
-	ts._selected_form_id = ""
-	ts._selected_opponent_id = "sonny_sawjer"
-	ts._selected_opponent_form_id = ""
-	ts._selected_pick_target = "p1"
-	ts._open_tournament_modal("roster")
-	var p2_toggle_btn: Button = ts.find_child("PickTargetP2Btn", true, false) as Button
-	if p2_toggle_btn != null:
-		p2_toggle_btn.pressed.emit()
-	var p2_badge: PanelContainer = ts.find_child("PreviewTargetBadge", true, false) as PanelContainer
-	var p2_badge_txt: String = (
-		(p2_badge.get_child(0) as Label).text
-		if (p2_badge != null and p2_badge.get_child_count() > 0 and p2_badge.get_child(0) is Label)
-		else ""
-	)
-	var p2_header: Label = ts.find_child("PreviewFighterHeader", true, false) as Label
-	var p2_card_base: TextureRect = ts.find_child("FighterCardPortrait", true, false) as TextureRect
-	var p2_form_btn: Button = ts.find_child("FormBtn_sonny_risveglio", true, false) as Button
-	var p2_preview_base_ok: bool = (
-		ts._preview_rig != null
-		and "P2" in p2_badge_txt
-		and p2_header != null
-		and "Sonny" in p2_header.text
-		and p2_card_base != null
-		and p2_card_base.texture == GameDatabase.get_card_texture("sonny_sawjer", "")
-		and p2_form_btn != null
-	)
-	if p2_form_btn != null:
-		p2_form_btn.pressed.emit()
-	var p2_card_alt: TextureRect = ts.find_child("FighterCardPortrait", true, false) as TextureRect
-	var p2_preview_form_ok: bool = (
-		ts._selected_opponent_form_id == "sonny_risveglio"
-		and ts._selected_form_id == ""
-		and p2_card_alt != null
-		and p2_card_alt.texture == GameDatabase.get_card_texture("sonny_sawjer", "sonny_risveglio")
-	)
-	_check(
-		p2_preview_base_ok and p2_preview_form_ok,
-		"PickTargetP2Btn binds 3D rig, portrait card, header badge, and alternate forms to P2"
-	)
-
-	ts.close_overlay()
-	ts.free()
-	await get_tree().process_frame
-
-	# 5. Match startup spawns _enemy_fighter with opponent_form_id active and resolves random arena
-	GameState.pending_match = {
-		"player_id": "nastysean",
-		"form_id": "",
-		"opponent_id": "sonny_sawjer",
-		"opponent_form_id": "sonny_risveglio",
-		"arena_id": "random",
-		"mode": "match",
-		"best_of": 3,
-		"dummy_mode": "stand",
-		"cage_enabled": false,
-		"p2_control_mode": "cpu",
-		"ai_difficulty": "normal",
-	}
-	var tm_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
-	var tm_inst := tm_ps.instantiate()
-	add_child(tm_inst)
-	var p2_spawn_ok: bool = (
-		tm_inst._enemy_fighter != null
-		and str(tm_inst._enemy_fighter.fighter_id) == "sonny_sawjer"
-		and str(tm_inst._enemy_fighter.active_form_id) == "sonny_risveglio"
-		and not GameDatabase.get_arena(str(tm_inst._arena_id_cached)).is_empty()
-	)
-	_check(
-		p2_spawn_ok,
-		"TournamentMatch spawns _enemy_fighter with opponent_form_id active and resolves random arena"
-	)
-	tm_inst.free()
-	GameState.pending_match = prev_pending
-	await get_tree().process_frame
 
 
 func _verify_ui_theme_centralization_and_overlays() -> void:
@@ -7935,7 +7911,11 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 			if ctrl.has_meta("ui_typo_base_px"):
 				if fsz < UiThemeFactory.MIN_FONT_SIZE:
 					pause_min_ok = false
-				if pause_sample_lbl == null and n is Label and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE:
+				if (
+					pause_sample_lbl == null
+					and n is Label
+					and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE
+				):
 					pause_sample_lbl = n as Label
 		for ch: Node in n.get_children():
 			pause_stack.append(ch)
@@ -7955,7 +7935,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	var recov_card: PanelContainer = recovery_ov.get("_card") as PanelContainer if recovery_ov != null else null
 	var recov_msg: Label = recovery_ov.get("_message_lbl") as Label if recovery_ov != null else null
 	var recov_backdrop: ColorRect = recovery_ov.get("_backdrop") as ColorRect if recovery_ov != null else null
-	var recov_panel_before: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_panel_before: StyleBoxFlat = (
+		recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	)
 	var recov_bg_before: Color = recov_panel_before.bg_color if recov_panel_before != null else Color.TRANSPARENT
 	var recov_sz_before: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
 
@@ -7981,7 +7963,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		and pause_sz_before >= UiThemeFactory.MIN_FONT_SIZE
 		and pause_sz_after > pause_sz_before
 	)
-	_check(pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK")
+	_check(
+		pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK"
+	)
 
 	var rec_panel_hc: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var rec_sz_after: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
@@ -7995,7 +7979,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	)
 	_check(rec_hc_ok, "UiThemeFactory: GamepadReconnectModal live High Contrast & ui_text_scale refresh OK")
 
-	var recov_panel_hc: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_panel_hc: StyleBoxFlat = (
+		recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	)
 	var recov_sz_after: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
 	var recov_hc_ok: bool = (
 		recov_panel_hc != null
@@ -8020,7 +8006,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
 
 	# Verify initial _build_ui() respects High Contrast when already enabled before instantiation
-	var recov_init_hc: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	var recov_init_hc: CanvasLayer = _new_runtime_recovery_overlay()
 	add_child(recov_init_hc)
 	var recov_init_bg: ColorRect = recov_init_hc.get("_backdrop") as ColorRect
 	var recov_init_msg: Label = recov_init_hc.get("_message_lbl") as Label
@@ -8037,7 +8023,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		and mv_init_hc.summary_label.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
 		and mv_init_hc._footer_lbl.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
 	)
-	_check(init_hc_ok, "UiThemeFactory: Overlays built with High Contrast active initialize COL_HC_* surfaces/labels OK")
+	_check(
+		init_hc_ok, "UiThemeFactory: Overlays built with High Contrast active initialize COL_HC_* surfaces/labels OK"
+	)
 	remove_child(recov_init_hc)
 	recov_init_hc.free()
 	remove_child(mv_init_hc)
@@ -8552,19 +8540,18 @@ func _verify_priority_focus_scope_stack() -> void:
 	idme_s._input(cancel_ev)
 	var dossier_closed_second: bool = not idme_s.visible
 
-	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay and restores focus
+	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay
+	#    and restores focus when dismissed
 	idme_s.open_dossier("identity")
 	var idme_owner_before: Control = get_viewport().gui_get_focus_owner()
-	var rro_s: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	var rro_s: CanvasLayer = _new_runtime_recovery_overlay()
 	add_child(rro_s)
 	rro_s.visible = true
 	rro_s.call("_open_recovery_focus_scope")
 	var rro_owner: Control = get_viewport().gui_get_focus_owner()
 	var rro_card: Control = rro_s.get("_card") as Control
 	var rro_trapped_start: bool = (
-		rro_owner != null
-		and rro_card != null
-		and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
+		rro_owner != null and rro_card != null and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
 	)
 	# Lower IdMeTerminalOverlay must ignore cancel while RuntimeRecoveryOverlay (prio 140) is active
 	idme_s._input(cancel_ev)
@@ -8605,7 +8592,8 @@ func _verify_priority_focus_scope_stack() -> void:
 		"FocusStack: IdMeTerminalOverlay layered cancel & RuntimeRecoveryOverlay prio-140 trapping/restore OK"
 	)
 
-	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu & keeps movement locked
+	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu
+	#    and keeps movement locked
 	var hub_ps: PackedScene = load(SCENE_HUB) as PackedScene
 	if hub_ps != null:
 		var hub_s: SlugBunkerHub = hub_ps.instantiate() as SlugBunkerHub
@@ -8613,8 +8601,7 @@ func _verify_priority_focus_scope_stack() -> void:
 		# Sealed popup: focus trapped & ui_cancel closes it
 		hub_s._open_sealed_popup("SETTORE X", "Bloccato")
 		var sealed_focus_ok: bool = (
-			hub_s._sealed_popup_open
-			and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
+			hub_s._sealed_popup_open and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
 		)
 		hub_s._input(cancel_ev)
 		var sealed_cancel_ok: bool = not hub_s._sealed_popup_open and not hub_s._sealed_popup.visible
@@ -8622,8 +8609,7 @@ func _verify_priority_focus_scope_stack() -> void:
 		# Exit modal: focus trapped & ui_cancel closes it
 		hub_s._open_exit_modal()
 		var exit_focus_ok: bool = (
-			hub_s._exit_modal_open
-			and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
+			hub_s._exit_modal_open and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
 		)
 		hub_s._input(cancel_ev)
 		var exit_cancel_ok: bool = not hub_s._exit_modal_open and not hub_s._exit_modal.visible
@@ -8845,190 +8831,6 @@ func _verify_hitstop_and_anim_curves() -> void:
 	)
 
 
-func _verify_unified_orm_pbr_rigs() -> void:
-	var pbr_shader: Shader = load("res://shaders/stylized_pbr.gdshader") as Shader
-	var outline_shader: Shader = load("res://shaders/stylized_outline.gdshader") as Shader
-
-	# 1. Streetwear Nastysean: all body meshes in pbr_mats, ShirtWhite roughness preserved, hit-
-	# flash/status/outline toggle, per-rig isolation
-	var sw_rig_a: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
-	var sw_rig_b: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
-	var sw_mats_a: Array = sw_rig_a.get_meta("pbr_mats", []) if sw_rig_a != null else []
-	var sw_mats_b: Array = sw_rig_b.get_meta("pbr_mats", []) if sw_rig_b != null else []
-	var sw_body_ok: bool = sw_mats_a.size() >= 13
-	var shirt_rough_ok: bool = false
-	var sw_model: Node = sw_rig_a.find_child("StreetwearModel", true, false) if sw_rig_a != null else null
-	if sw_model != null:
-		for n: Node in sw_model.find_children("*", "MeshInstance3D", true, false):
-			var mi: MeshInstance3D = n as MeshInstance3D
-			if mi == null or mi.mesh == null:
-				continue
-			for s: int in range(mi.mesh.get_surface_count()):
-				var sm: ShaderMaterial = mi.get_active_material(s) as ShaderMaterial
-				if sm == null or sm.shader != pbr_shader or not sw_mats_a.has(sm):
-					sw_body_ok = false
-				elif mi.name == "ShirtWhite":
-					var r_val: float = float(sm.get_shader_parameter("roughness_val"))
-					shirt_rough_ok = absf(r_val - 0.88) < 0.02
-	CharacterModelBuilder.set_hit_flash(sw_rig_a, 0.75)
-	CharacterModelBuilder.set_status_visual(sw_rig_a, Color("#ff3b4a"), 0.65)
-	var sw_flash_isolated: bool = sw_mats_a.size() > 0 and sw_mats_b.size() > 0
-	if sw_flash_isolated:
-		var sma0: ShaderMaterial = sw_mats_a[0] as ShaderMaterial
-		var smb0: ShaderMaterial = sw_mats_b[0] as ShaderMaterial
-		var smb0_flash_var: Variant = smb0.get_shader_parameter("hit_flash")
-		var smb0_flash: float = 0.0 if smb0_flash_var == null else float(smb0_flash_var)
-		sw_flash_isolated = (
-			sma0 != smb0
-			and absf(float(sma0.get_shader_parameter("hit_flash")) - 0.75) < 0.01
-			and absf(smb0_flash) < 0.01
-			and absf(float(sma0.get_shader_parameter("status_intensity")) - 0.65) < 0.01
-		)
-	CharacterModelBuilder.apply_outline_setting(sw_rig_a, true)
-	var sw_outline_on: bool = false
-	var sw_outline_off: bool = true
-	if sw_model != null:
-		var shirt_node: MeshInstance3D = sw_model.find_child("ShirtWhite", true, false) as MeshInstance3D
-		if shirt_node != null:
-			var sm_sh: ShaderMaterial = shirt_node.get_active_material(0) as ShaderMaterial
-			sw_outline_on = (
-				sm_sh != null
-				and sm_sh.next_pass is ShaderMaterial
-				and (sm_sh.next_pass as ShaderMaterial).shader == outline_shader
-			)
-			CharacterModelBuilder.apply_outline_setting(sw_rig_a, false)
-			sw_outline_off = sm_sh != null and sm_sh.next_pass == null
-	_check(
-		sw_body_ok and shirt_rough_ok,
-		"Unified PBR: Nastysean streetwear body meshes in pbr_mats & ShirtWhite roughness=0.88"
-	)
-	_check(sw_flash_isolated, "Unified PBR: Nastysean streetwear hit_flash/status_intensity & per-rig isolation")
-	_check(sw_outline_on and sw_outline_off, "Unified PBR: Nastysean streetwear apply_outline_setting true/false")
-	if sw_rig_a != null:
-		sw_rig_a.free()
-	if sw_rig_b != null:
-		sw_rig_b.free()
-
-	# 2. All seven studio_3d fighters: ShaderMaterial + albedo/normal/ORM + pbr_mats + hit_flash/status/outline toggle
-	var studio_ids: Array[String] = [
-		"nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"
-	]
-	var studio_all_ok: bool = true
-	for sid: String in studio_ids:
-		var sdir: String = CharacterModelBuilder.STUDIO_FIGHTERS_DIR + sid + "/"
-		var sglb: String = sdir + sid + ".glb"
-		var ps: PackedScene = load(sglb) as PackedScene
-		if ps == null:
-			printerr("  [STUDIO_PBR] Failed to load: ", sglb)
-			studio_all_ok = false
-			continue
-		var srig: Node3D = ps.instantiate() as Node3D
-		var spbr: Array[ShaderMaterial] = []
-		CharacterModelBuilder._apply_studio_pbr_2k_textures(srig, sdir, sid, Color("#66ff9e"), 0.38, spbr, true)
-		srig.set_meta("pbr_mats", spbr)
-		if spbr.is_empty():
-			printerr("  [STUDIO_PBR] Empty pbr_mats for: ", sid)
-			studio_all_ok = false
-		else:
-			for sm: ShaderMaterial in spbr:
-				var ok_mat: bool = (
-					sm.shader == pbr_shader
-					and bool(sm.get_shader_parameter("use_albedo_tex"))
-					and sm.get_shader_parameter("albedo_tex") is Texture2D
-					and bool(sm.get_shader_parameter("use_normal_tex"))
-					and sm.get_shader_parameter("normal_tex") is Texture2D
-					and bool(sm.get_shader_parameter("use_orm_tex"))
-					and sm.get_shader_parameter("orm_tex") is Texture2D
-					and bool(sm.get_meta("supports_outline", false))
-				)
-				if not ok_mat:
-					printerr("  [STUDIO_PBR] Missing PBR/ORM/outline bindings on: ", sid)
-					studio_all_ok = false
-			CharacterModelBuilder.set_hit_flash(srig, 0.9)
-			CharacterModelBuilder.set_status_visual(srig, Color("#39ff6d"), 0.5)
-			CharacterModelBuilder.apply_outline_setting(srig, true)
-			var sm0: ShaderMaterial = spbr[0]
-			var toggle_on_ok: bool = (
-				sm0.next_pass is ShaderMaterial and (sm0.next_pass as ShaderMaterial).shader == outline_shader
-			)
-			CharacterModelBuilder.apply_outline_setting(srig, false)
-			var toggle_off_ok: bool = sm0.next_pass == null
-			if (
-				absf(float(sm0.get_shader_parameter("hit_flash")) - 0.9) > 0.01
-				or absf(float(sm0.get_shader_parameter("status_intensity")) - 0.5) > 0.01
-				or not toggle_on_ok
-				or not toggle_off_ok
-			):
-				printerr("  [STUDIO_PBR] Runtime combat/outline toggle failed on: ", sid)
-				studio_all_ok = false
-		srig.free()
-	_check(
-		studio_all_ok,
-		"Unified PBR: All 7 studio_3d fighters convert to stylized_pbr with albedo/normal/ORM, combat cues & outline toggle"
-	)
-
-	# 3. Textured legacy assets keep embedded normal and ORM maps after _upgrade_materials
-	var legacy_orm_ok: bool = true
-	var mok: Node3D = CharacterModelBuilder.build_character("mokujin")
-	if mok != null:
-		var mok_mats: Array = mok.get_meta("pbr_mats", [])
-		var mok_found_orm: bool = false
-		for m: Variant in mok_mats:
-			if m is ShaderMaterial:
-				var sm: ShaderMaterial = m as ShaderMaterial
-				if bool(sm.get_shader_parameter("use_normal_tex")) and bool(sm.get_shader_parameter("use_orm_tex")):
-					mok_found_orm = true
-		if not mok_found_orm:
-			printerr("  [LEGACY_ORM] mokujin_stage2 lost normal/ORM maps")
-			legacy_orm_ok = false
-		mok.free()
-	else:
-		legacy_orm_ok = false
-
-	for wid: String in ["chainsaw_sawjer", "katana_shadow"]:
-		var wnode: Node3D = CharacterModelBuilder.instantiate_weapon(wid)
-		var wmats: Array = wnode.get_meta("weapon_mats", [])
-		var w_ok: bool = not wmats.is_empty()
-		for m: Variant in wmats:
-			var sm: ShaderMaterial = m as ShaderMaterial
-			if (
-				sm == null
-				or not bool(sm.get_shader_parameter("use_normal_tex"))
-				or not bool(sm.get_shader_parameter("use_orm_tex"))
-			):
-				w_ok = false
-		if not w_ok:
-			printerr("  [LEGACY_ORM] Weapon lost normal/ORM maps: ", wid)
-			legacy_orm_ok = false
-		wnode.free()
-
-	for acc_id: String in ["goccia_di_mare", "jeff", "silvio_orologio", "trilly"]:
-		var anode: Node3D = CharacterModelBuilder.instantiate_accessory(acc_id)
-		var a_checked: int = 0
-		for n: Node in anode.find_children("*", "MeshInstance3D", true, false):
-			var mi: MeshInstance3D = n as MeshInstance3D
-			if mi == null or mi.mesh == null:
-				continue
-			for s: int in range(mi.mesh.get_surface_count()):
-				var sm: ShaderMaterial = mi.get_active_material(s) as ShaderMaterial
-				if (
-					sm == null
-					or not bool(sm.get_shader_parameter("use_normal_tex"))
-					or not bool(sm.get_shader_parameter("use_orm_tex"))
-				):
-					printerr("  [LEGACY_ORM] Accessory lost normal/ORM maps: ", acc_id)
-					legacy_orm_ok = false
-				a_checked += 1
-		if a_checked == 0:
-			legacy_orm_ok = false
-		anode.free()
-
-	_check(
-		legacy_orm_ok,
-		"Unified PBR: mokujin_stage2, chainsaw_sawjer, katana_shadow & 4 accessories preserve embedded normal + ORM maps"
-	)
-
-
 func _count_type(root: Node, cls: Variant) -> int:
 	var c := 1 if is_instance_of(root, cls) else 0
 	for ch in root.get_children():
@@ -9077,32 +8879,8 @@ func _restore_active_profile_cfg(had_cfg: bool, prev_content: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.ACTIVE_PROFILE_CFG_PATH))
 
 
-func _read_png_ihdr_size(path: String) -> Vector2i:
-	if not FileAccess.file_exists(path):
-		return Vector2i(-1, -1)
-	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return Vector2i(-1, -1)
-	var hdr: PackedByteArray = f.get_buffer(24)
-	f.close()
-	if hdr.size() < 24:
-		return Vector2i(-1, -1)
-	if (
-		hdr[0] != 0x89
-		or hdr[1] != 0x50
-		or hdr[2] != 0x4E
-		or hdr[3] != 0x47
-		or hdr[4] != 0x0D
-		or hdr[5] != 0x0A
-		or hdr[6] != 0x1A
-		or hdr[7] != 0x0A
-	):
-		return Vector2i(-1, -1)
-	if hdr[12] != 0x49 or hdr[13] != 0x48 or hdr[14] != 0x44 or hdr[15] != 0x52:
-		return Vector2i(-1, -1)
-	var w: int = (int(hdr[16]) << 24) | (int(hdr[17]) << 16) | (int(hdr[18]) << 8) | int(hdr[19])
-	var h: int = (int(hdr[20]) << 24) | (int(hdr[21]) << 16) | (int(hdr[22]) << 8) | int(hdr[23])
-	return Vector2i(w, h)
+func _new_runtime_recovery_overlay() -> CanvasLayer:
+	return load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
 
 
 func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
@@ -9114,82 +8892,3 @@ func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
 		if item is Dictionary and str((item as Dictionary).get("name", "")) == target_name:
 			return true
 	return false
-
-
-func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		if not name.begins_with("."):
-			var full := path.path_join(name)
-			if dir.current_is_dir():
-				_scan_dir(full, forbidden, out_found)
-			else:
-				if forbidden.has(name.get_extension().to_lower()):
-					out_found.append(full)
-		name = dir.get_next()
-	dir.list_dir_end()
-
-
-func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var entry := dir.get_next()
-	while entry != "":
-		if not entry.begins_with("."):
-			var full := path.path_join(entry)
-			if dir.current_is_dir():
-				_audit_texture_imports_recursive(full, stats)
-			else:
-				var lower := entry.to_lower()
-				if (
-					lower.ends_with(".png.import")
-					or lower.ends_with(".jpg.import")
-					or lower.ends_with(".jpeg.import")
-					or lower.ends_with(".webp.import")
-				):
-					var cfg := ConfigFile.new()
-					var err := cfg.load(full)
-					var is_ui := full.begins_with("res://assets/ui/")
-					if is_ui:
-						stats["checked_ui"] = int(stats["checked_ui"]) + 1
-						if err != OK:
-							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
-							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var ui_meta: Variant = cfg.get_value("remap", "metadata", {})
-							var ui_vram_ok := (
-								(ui_meta is Dictionary) and bool((ui_meta as Dictionary).get("vram_texture", false))
-							)
-							if ui_mode != 2 or not ui_mip or not ui_vram_ok:
-								(stats["bad_ui"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s)" % [full, ui_mode, str(ui_mip), str(ui_vram_ok)]
-								)
-					else:
-						stats["checked_3d"] = int(stats["checked_3d"]) + 1
-						if err != OK:
-							(stats["bad_3d"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var mode := int(cfg.get_value("params", "compress/mode", -1))
-							var mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var norm := int(cfg.get_value("params", "compress/normal_map", 0))
-							var meta_var: Variant = cfg.get_value("remap", "metadata", {})
-							var vram_ok := (
-								(meta_var is Dictionary) and bool((meta_var as Dictionary).get("vram_texture", false))
-							)
-							var is_normal := (
-								("_normal" in lower) or lower.begins_with("normal_") or lower.begins_with("normal.")
-							)
-							var norm_ok := (not is_normal) or norm == 1
-							if mode != 2 or not mip or not vram_ok or not norm_ok:
-								(stats["bad_3d"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s norm=%d)" % [full, mode, str(mip), str(vram_ok), norm]
-								)
-		entry = dir.get_next()
-	dir.list_dir_end()
