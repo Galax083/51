@@ -3134,9 +3134,7 @@ func _build_tutorial_tab(tab_root: VBoxContainer) -> void:
 
 		var row_card := UiThemeFactory.make_styled_panel(
 			UiThemeFactory.make_dark_glass_panel_style(
-				UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED,
-				Color(0.032, 0.052, 0.064, 0.88),
-				1
+				UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED, Color(0.032, 0.052, 0.064, 0.88), 1
 			)
 		)
 		row_card.name = "TutorialLessonRow_%s" % lid
