@@ -11,7 +11,7 @@ const SCENE_TITLE_SCREEN := "res://scenes/title/title_screen.tscn"
 const SCENE_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
 const SCENE_VIDEO_MONITOR := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const SCENE_TOP_SECRET := "res://scenes/dossier/TopSecretBunkerFile.tscn"
-const SCRIPT_RUNTIME_RECOVERY_OVERLAY := "res://scripts/ui/RuntimeRecoveryOverlay.gd"
+const VerifyProjectHelpers := preload("res://scripts/tools/verify_project_helpers.gd")
 
 var _failures: int = 0
 
@@ -210,7 +210,7 @@ func _ready() -> void:
 	_check(badge_filter_ok, "UiThemeFactory.make_portrait_badge usa TEXTURE_FILTER_LINEAR_WITH_MIPMAPS")
 	# Igiene asset: nessun icon.svg*, docs/references/.gdignore presente e zero .import sotto docs/references/
 	var stray_ref_imports: Array[String] = []
-	_scan_dir("res://docs/references", ["import"], stray_ref_imports)
+	VerifyProjectHelpers.scan_dir("res://docs/references", ["import"], stray_ref_imports)
 	var icon_svg_absent := (
 		(not FileAccess.file_exists("res://icon.svg")) and (not FileAccess.file_exists("res://icon.svg.import"))
 	)
@@ -918,7 +918,7 @@ func _ready() -> void:
 	)
 	var forbidden_ext := ["mp4", "webm", "avi", "mov"]
 	var found_videos: Array[String] = []
-	_scan_dir("res://", forbidden_ext, found_videos)
+	VerifyProjectHelpers.scan_dir("res://", forbidden_ext, found_videos)
 	_check(found_videos.is_empty(), "Zero video esterni non autorizzati nel progetto (trovati: %s)" % str(found_videos))
 
 	# === v1.3 Checks: InputManager, CollisionLayers, BoneAttachment3D, ArenaWalls, SpringArm3D & CameraCut ===
@@ -1024,10 +1024,12 @@ func _ready() -> void:
 		var p_hb := pf2.get_hurtbox()
 		var p_whb := pf2.get_weapon_hitbox()
 		var e_whb := ef2.get_weapon_hitbox()
+		var exp_br: float = pf2.fighter_data.body_radius if pf2.fighter_data != null else 0.38
+		var exp_bh: float = pf2.fighter_data.body_height if pf2.fighter_data != null else 1.72
 		var pf_ok := (
 			p_cap != null
-			and is_equal_approx(p_cap.radius, 0.38)
-			and is_equal_approx(p_cap.height, 1.72)
+			and is_equal_approx(p_cap.radius, exp_br)
+			and is_equal_approx(p_cap.height, exp_bh)
 			and pf2.floor_max_angle > 0.7
 			and pf2.floor_max_angle < 0.9
 			and pf2.collision_layer == CollisionLayers.PLAYER_BODY
@@ -1711,6 +1713,126 @@ func _ready() -> void:
 				"Free Training Suite: telemetria 12-slot, dummy roster, Guard After First Hit, "
 				+ "Record/Playback, corner resets, refill indipendenti e azioni gamepad OK"
 			)
+		)
+
+		# Save State & Multi-Slot Reversal Bank checks
+		var tr_ss_actions_ok: bool = (
+			InputMap.has_action("training_save_state") and InputMap.has_action("training_load_state")
+		)
+		var tr_rec_bank: TrainingDummyRecorder = tr16._dummy_recorder
+		tr_rec_bank.clear()
+		tr_rec_bank.set_active_slot(0)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_active_slot(1)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_GRAB)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_active_slot(2)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_SPECIAL)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_slot_enabled(1, false)
+		tr_rec_bank.set_random_slot_enabled(true)
+		var tr_rnd_ok: bool = true
+		for _ri: int in range(20):
+			if not tr_rec_bank.start_playback(false):
+				tr_rnd_ok = false
+				break
+			var chosen_s: int = tr_rec_bank.get_playing_slot()
+			if chosen_s != 0 and chosen_s != 2:
+				tr_rnd_ok = false
+				break
+			tr_rec_bank.stop_playback()
+		tr_rec_bank.set_random_slot_enabled(false)
+		tr_rec_bank.set_active_slot(0)
+
+		var tr_p1_saved_pos: Vector3 = Vector3(-1.4, 0.02, 0.7)
+		var tr_p2_saved_pos: Vector3 = Vector3(1.1, 0.02, -0.5)
+		tr_pf.global_position = tr_p1_saved_pos
+		tr_ef.global_position = tr_p2_saved_pos
+		tr_pf._rig_mount.rotation.y = 0.65
+		tr_ef._rig_mount.rotation.y = -1.15
+		tr_pf.sim.hp = 640.0
+		tr_pf.sim.sp = 42.0
+		tr_pf.sim.jp = 33.0
+		tr_pf.sim.guard_meter = 55.0
+		tr_pf.sim.sub_cd = 3.2
+		tr_ef.sim.hp = 510.0
+		tr_ef.sim.sp = 77.0
+		var tr_save_ok: bool = tr16.save_training_state()
+		tr_pf.global_position = Vector3(-4.0, 0.02, 0.0)
+		tr_ef.global_position = Vector3(4.0, 0.02, 0.0)
+		tr_pf.sim.hp = 100.0
+		tr_pf.sim.sp = 0.0
+		tr_pf.sim.jp = 0.0
+		tr_pf.sim.guard_meter = 10.0
+		tr_pf.sim.sub_cd = 0.0
+		tr16._p_combo_hits = 5
+		var tr_load_ok: bool = tr16.load_training_state()
+		var tr_snap_restored_ok: bool = (
+			tr_save_ok
+			and tr_load_ok
+			and tr_pf.global_position.distance_to(tr_p1_saved_pos) < 0.01
+			and tr_ef.global_position.distance_to(tr_p2_saved_pos) < 0.01
+			and absf(tr_pf._rig_mount.rotation.y - 0.65) < 0.01
+			and absf(tr_ef._rig_mount.rotation.y - (-1.15)) < 0.01
+			and absf(tr_pf.sim.hp - 640.0) < 0.1
+			and absf(tr_pf.sim.sp - 42.0) < 0.1
+			and absf(tr_pf.sim.jp - 33.0) < 0.1
+			and absf(tr_pf.sim.guard_meter - 55.0) < 0.1
+			and absf(tr_pf.sim.sub_cd - 3.2) < 0.1
+			and absf(tr_ef.sim.hp - 510.0) < 0.1
+			and absf(tr_ef.sim.sp - 77.0) < 0.1
+			and tr16._p_combo_hits == 0
+			and tr_rec_bank.get_slot_frame_count(0) == 1
+			and tr_rec_bank.get_slot_frame_count(2) == 1
+		)
+
+		# Reversal trigger hooks: wakeup, guard_recovery, hit_recovery
+		tr_rec_bank.set_active_slot(0)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_NONE)
+		tr_rec_bank.stop_recording()
+
+		tr16.set_training_reversal_mode("wakeup")
+		tr_ef.sim.state = FighterSimulation.State.GROUNDED_WAKEUP
+		tr_ef.sim.grounded_timer = 0.0
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_wake_ok: bool = tr_rec_bank.is_playing()
+		tr_rec_bank.stop_playback()
+
+		tr16.set_training_dummy_behavior("block")
+		tr16.set_training_reversal_mode("guard_recovery")
+		tr_ef.sim.state = FighterSimulation.State.BLOCKING
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_guard_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
+		tr_rec_bank.stop_playback()
+
+		tr16.set_training_dummy_behavior("stand")
+		tr16.set_training_reversal_mode("hit_recovery")
+		tr_ef.sim.state = FighterSimulation.State.HITSTUN
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_hit_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
+		tr_rec_bank.stop_playback()
+		tr16.set_training_reversal_mode("continuous")
+		tr_rec_bank.clear()
+
+		_check(
+			(
+				tr_ss_actions_ok
+				and tr_rnd_ok
+				and tr_snap_restored_ok
+				and tr_rev_wake_ok
+				and tr_rev_guard_ok
+				and tr_rev_hit_ok
+			),
+			"Training Save State & 5-Slot Reversal Bank (wakeup/guard/hit recovery + random slot) OK"
 		)
 		tr16.free()
 
@@ -3643,7 +3765,7 @@ func _ready() -> void:
 			var ftex_ok: bool = true
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath: String = fdir + "%s_%s.png" % [fid_67, role]
-				var tsz: Vector2i = _read_png_ihdr_size(tpath)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(tpath)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture fighter %s/%s invalida: %s" % [fid_67, role, str(tsz)])
 					ftex_ok = false
@@ -3701,7 +3823,9 @@ func _ready() -> void:
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath_pref: String = wdir + "%s_%s.png" % [wid_67, role]
 				var tpath_alt: String = wdir + "%s.png" % role
-				var tsz: Vector2i = _read_png_ihdr_size(tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(
+					tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt
+				)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture arma %s/%s invalida: %s" % [wid_67, role, str(tsz)])
 					wtex_ok = false
@@ -4137,7 +4261,7 @@ func _ready() -> void:
 		"bad_3d": [],
 		"bad_ui": [],
 	}
-	_audit_texture_imports_recursive("res://assets", tex_audit)
+	VerifyProjectHelpers.audit_texture_imports_recursive("res://assets", tex_audit)
 	var bad_3d_list: Array = tex_audit["bad_3d"]
 	var bad_ui_list: Array = tex_audit["bad_ui"]
 	if not bad_3d_list.is_empty():
@@ -4773,7 +4897,7 @@ func _ready() -> void:
 	var ale_detached_nodes: Array[Node] = []
 	rr_ale.weapon_dropped.connect(
 		func(_f, w_node):
-			if w_node is Node:
+			if w_node is Node and not (w_node as Node).get_meta("managed_by_weapon_actor", false):
 				ale_detached_nodes.append(w_node as Node)
 	)
 	rr_ale._trigger_ko()
@@ -7666,6 +7790,8 @@ func _ready() -> void:
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
+	await _verify_match_history_and_telemetry()
+	await HitboxPipelineVerify.run(self, _check)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7673,6 +7799,312 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _verify_match_history_and_telemetry() -> void:
+	var prev_state: Dictionary = GameState._build_state_dict().duplicate(true)
+	var prev_guest: bool = GameState.is_guest_session
+	var prev_registered: bool = GameState.profile_registered
+	var prev_locale: String = GameState.locale
+
+	GameState.is_guest_session = false
+	GameState.profile_registered = false
+	GameState.matches_played = 0
+	GameState.matches_won = 0
+	GameState.fighter_usage.clear()
+	GameState.fighter_records.clear()
+	GameState.match_history.clear()
+
+	# 1. Training mode and guest session must NOT persist match history or fighter records
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"mokujin",
+			"training",
+			true,
+			1,
+			0,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "mokujin",
+				"p2_is_local": false,
+				"best_of": 1,
+				"p1_max_combo": 9,
+				"p2_max_combo": 0,
+				"p1_damage_dealt": 500,
+				"p2_damage_dealt": 0,
+				"duration_sec": 30,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+	var training_skip_ok: bool = (
+		GameState.match_history.is_empty() and GameState.fighter_records.is_empty() and GameState.matches_played == 0
+	)
+
+	GameState.is_guest_session = true
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"sonny_sawjer",
+			"match",
+			true,
+			2,
+			1,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "sonny_sawjer",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 7,
+				"p2_max_combo": 4,
+				"p1_damage_dealt": 620,
+				"p2_damage_dealt": 410,
+				"duration_sec": 72,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+	var guest_skip_ok: bool = GameState.match_history.is_empty() and GameState.fighter_records.is_empty()
+	GameState.is_guest_session = false
+	GameState.matches_played = 0
+	GameState.matches_won = 0
+	GameState.fighter_usage.clear()
+
+	_check(
+		training_skip_ok and guest_skip_ok,
+		"MatchHistory: training mode & guest session skip persisting match_history and fighter_records OK"
+	)
+
+	# 2. CPU, local P2, and tournament bracket matches record structured entries & per-fighter stats
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"sonny_sawjer",
+			"match",
+			true,
+			2,
+			1,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "sonny_sawjer",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 8,
+				"p2_max_combo": 5,
+				"p1_damage_dealt": 740,
+				"p2_damage_dealt": 520,
+				"duration_sec": 64,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+	(
+		EventBus
+		. emit_match_finished(
+			"aledez",
+			"nastysean",
+			"match",
+			false,
+			1,
+			2,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "aledez",
+				"p2_is_local": true,
+				"best_of": 3,
+				"p1_max_combo": 11,
+				"p2_max_combo": 9,
+				"p1_damage_dealt": 680,
+				"p2_damage_dealt": 810,
+				"duration_sec": 95,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+	(
+		EventBus
+		. emit_match_finished(
+			"sonny_sawjer",
+			"dazz",
+			"tournament_bracket",
+			true,
+			2,
+			0,
+			{
+				"player_id": "sonny_sawjer",
+				"opponent_id": "dazz",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 14,
+				"p2_max_combo": 3,
+				"p1_damage_dealt": 920,
+				"p2_damage_dealt": 310,
+				"duration_sec": 51,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+
+	var ns_rec: Dictionary = GameState.fighter_records.get("nastysean", {}) as Dictionary
+	var ss_rec: Dictionary = GameState.fighter_records.get("sonny_sawjer", {}) as Dictionary
+	var sorted_recs: Array[Dictionary] = GameState.get_sorted_fighter_records()
+	var recent_all: Array[Dictionary] = GameState.get_recent_match_history("all")
+	var recent_vs: Array[Dictionary] = GameState.get_recent_match_history("versus")
+	var recent_tourn: Array[Dictionary] = GameState.get_recent_match_history("tournament")
+	var records_ok: bool = (
+		GameState.match_history.size() == 3
+		and GameState.matches_played == 3
+		and GameState.matches_won == 2
+		and int(GameState.fighter_usage.get("nastysean", 0)) == 2
+		and GameState.get_primary_fighter() == "nastysean"
+		and int(ns_rec.get("played", 0)) == 2
+		and int(ns_rec.get("won", 0)) == 1
+		and int(ns_rec.get("lost", 0)) == 1
+		and int(ns_rec.get("max_combo", 0)) == 11
+		and int(ns_rec.get("max_damage_dealt", 0)) == 740
+		and int(ss_rec.get("played", 0)) == 1
+		and int(ss_rec.get("won", 0)) == 1
+		and sorted_recs.size() == 2
+		and str(sorted_recs[0].get("fighter_id", "")) == "nastysean"
+		and recent_all.size() == 3
+		and str(recent_all[0].get("mode", "")) == "tournament_bracket"
+		and not str(recent_all[0].get("timestamp_utc", "")).is_empty()
+		and recent_vs.size() == 2
+		and recent_tourn.size() == 1
+	)
+	_check(records_ok, "MatchHistory: CPU, local P2 & tournament matches persist history, fighter_records & filters OK")
+
+	# 3. Telemetry UI rendering (populated + filter + EN/IT locale + focus wiring + empty state)
+	var idme_t := IdMeTerminalOverlay.new()
+	add_child(idme_t)
+	GameState.set_locale("en", false)
+	idme_t.open_dossier("telemetry")
+	await get_tree().process_frame
+
+	var title_en: Label = idme_t.find_child("IdMeFighterRecordsTitle", true, false) as Label
+	var hist_title_en: Label = idme_t.find_child("IdMeMatchHistoryTitle", true, false) as Label
+	var f_tourn_btn: Button = idme_t.find_child("IdMeTelemetryFilter_tournament", true, false) as Button
+	var f_all_btn: Button = idme_t.find_child("IdMeTelemetryFilter_all", true, false) as Button
+	var list_all: Node = idme_t.find_child("IdMeMatchHistoryList", true, false)
+	var ui_en_ok: bool = (
+		title_en != null
+		and title_en.text == "PER-FIGHTER PERFORMANCE"
+		and hist_title_en != null
+		and hist_title_en.text == "RECENT MATCH HISTORY"
+		and list_all != null
+		and list_all.get_child_count() == 3
+		and f_all_btn != null
+		and f_tourn_btn != null
+		and not f_all_btn.focus_neighbor_right.is_empty()
+		and not f_all_btn.focus_neighbor_bottom.is_empty()
+	)
+
+	if f_tourn_btn != null:
+		f_tourn_btn.emit_signal("pressed")
+		await get_tree().process_frame
+	var list_tourn: Node = idme_t.find_child("IdMeMatchHistoryList", true, false)
+	var filter_ui_ok: bool = list_tourn != null and list_tourn.get_child_count() == 1
+
+	GameState.set_locale("it", false)
+	await get_tree().process_frame
+	var title_it: Label = idme_t.find_child("IdMeFighterRecordsTitle", true, false) as Label
+	var f_tourn_it: Button = idme_t.find_child("IdMeTelemetryFilter_tournament", true, false) as Button
+	var ui_it_ok: bool = (
+		title_it != null
+		and title_it.text == "PRESTAZIONI PER FIGHTER"
+		and f_tourn_it != null
+		and f_tourn_it.text == "TORNEO"
+	)
+
+	# Empty state check
+	GameState.match_history.clear()
+	GameState.fighter_records.clear()
+	idme_t.open_dossier("telemetry")
+	await get_tree().process_frame
+	var empty_rec_lbl: Label = idme_t.find_child("IdMeFighterRecordsEmpty", true, false) as Label
+	var empty_hist_lbl: Label = idme_t.find_child("IdMeMatchHistoryEmpty", true, false) as Label
+	var empty_ui_ok: bool = empty_rec_lbl != null and empty_hist_lbl != null
+
+	idme_t.close_terminal()
+	remove_child(idme_t)
+	idme_t.free()
+	_check(
+		ui_en_ok and filter_ui_ok and ui_it_ok and empty_ui_ok,
+		"MatchHistory UI: IdMeTerminalOverlay telemetry table, mode filters, EN/IT locale, focus & empty states OK"
+	)
+
+	# 4. Eviction cap at 50 entries
+	for idx: int in range(55):
+		(
+			EventBus
+			. emit_match_finished(
+				"nastysean",
+				"sonny_sawjer",
+				"match",
+				(idx % 2) == 0,
+				2,
+				0,
+				{
+					"player_id": "nastysean",
+					"opponent_id": "sonny_sawjer",
+					"duration_sec": idx + 1,
+				}
+			)
+		)
+	var cap_ok: bool = (
+		GameState.match_history.size() == GameState.MAX_MATCH_HISTORY
+		and int(GameState.match_history[0].get("duration_sec", 0)) == 6
+		and int(GameState.match_history[49].get("duration_sec", 0)) == 55
+	)
+	_check(cap_ok, "MatchHistory: 50-entry cap evicts oldest entries cleanly OK")
+
+	# 5. Backwards-compatible SAVE_VERSION := 3 load without match_history / fighter_records
+	var legacy_v3: Dictionary = {
+		"save_version": GameState.SAVE_VERSION,
+		"slug_uid": "SLG-AAAA-BBBB",
+		"agent_tag": "LEGACY-V3",
+		"matches_played": 12,
+		"matches_won": 7,
+		"fighter_usage": {"nastysean": 9, "sonny_sawjer": 3},
+	}
+	legacy_v3["last_checksum_sha256"] = JSON.stringify(legacy_v3).sha256_text()
+	var legacy_path: String = "user://verify_legacy_v3_match_history.json"
+	var lf: FileAccess = FileAccess.open(legacy_path, FileAccess.WRITE)
+	if lf != null:
+		lf.store_string(JSON.stringify(legacy_v3, "\t"))
+		lf.flush()
+		lf.close()
+	var parsed_res: Dictionary = GameState._read_profile_json_with_status(legacy_path)
+	var legacy_ok: bool = false
+	if str(parsed_res.get("status", "")) == "ok":
+		GameState._reset_profile_state()
+		GameState._apply_progress_dict(parsed_res.get("data", {}) as Dictionary)
+		legacy_ok = (
+			GameState.matches_played == 12
+			and GameState.matches_won == 7
+			and int(GameState.fighter_usage.get("nastysean", 0)) == 9
+			and GameState.match_history.is_empty()
+			and GameState.fighter_records.is_empty()
+		)
+	var abs_legacy: String = ProjectSettings.globalize_path(legacy_path)
+	if FileAccess.file_exists(legacy_path):
+		DirAccess.remove_absolute(abs_legacy)
+	_check(
+		legacy_ok,
+		"MatchHistory: legacy SAVE_VERSION := 3 save without match_history/fighter_records passes checksum & hydrates OK"
+	)
+
+	# Restore GameState
+	GameState._reset_profile_state()
+	GameState._apply_progress_dict(prev_state)
+	GameState.is_guest_session = prev_guest
+	GameState.profile_registered = prev_registered
+	GameState.set_locale(prev_locale, false)
+	UiFocusManager.clear_scope_stack()
 
 
 func _verify_ui_theme_centralization_and_overlays() -> void:
@@ -7793,7 +8225,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
 
 	# Verify initial _build_ui() respects High Contrast when already enabled before instantiation
-	var recov_init_hc: CanvasLayer = load(SCRIPT_RUNTIME_RECOVERY_OVERLAY).new() as CanvasLayer
+	var recov_init_hc: CanvasLayer = _new_runtime_recovery_overlay()
 	add_child(recov_init_hc)
 	var recov_init_bg: ColorRect = recov_init_hc.get("_backdrop") as ColorRect
 	var recov_init_msg: Label = recov_init_hc.get("_message_lbl") as Label
@@ -8327,11 +8759,11 @@ func _verify_priority_focus_scope_stack() -> void:
 	idme_s._input(cancel_ev)
 	var dossier_closed_second: bool = not idme_s.visible
 
-	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel
-	# above IdMeTerminalOverlay and restores focus
+	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay
+	#    and restores focus when dismissed
 	idme_s.open_dossier("identity")
 	var idme_owner_before: Control = get_viewport().gui_get_focus_owner()
-	var rro_s: CanvasLayer = load(SCRIPT_RUNTIME_RECOVERY_OVERLAY).new() as CanvasLayer
+	var rro_s: CanvasLayer = _new_runtime_recovery_overlay()
 	add_child(rro_s)
 	rro_s.visible = true
 	rro_s.call("_open_recovery_focus_scope")
@@ -8379,8 +8811,8 @@ func _verify_priority_focus_scope_stack() -> void:
 		"FocusStack: IdMeTerminalOverlay layered cancel & RuntimeRecoveryOverlay prio-140 trapping/restore OK"
 	)
 
-	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit,
-	# save recovery blocks Quick Menu & keeps movement locked
+	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu
+	#    and keeps movement locked
 	var hub_ps: PackedScene = load(SCENE_HUB) as PackedScene
 	if hub_ps != null:
 		var hub_s: SlugBunkerHub = hub_ps.instantiate() as SlugBunkerHub
@@ -8850,32 +9282,8 @@ func _restore_active_profile_cfg(had_cfg: bool, prev_content: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.ACTIVE_PROFILE_CFG_PATH))
 
 
-func _read_png_ihdr_size(path: String) -> Vector2i:
-	if not FileAccess.file_exists(path):
-		return Vector2i(-1, -1)
-	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return Vector2i(-1, -1)
-	var hdr: PackedByteArray = f.get_buffer(24)
-	f.close()
-	if hdr.size() < 24:
-		return Vector2i(-1, -1)
-	if (
-		hdr[0] != 0x89
-		or hdr[1] != 0x50
-		or hdr[2] != 0x4E
-		or hdr[3] != 0x47
-		or hdr[4] != 0x0D
-		or hdr[5] != 0x0A
-		or hdr[6] != 0x1A
-		or hdr[7] != 0x0A
-	):
-		return Vector2i(-1, -1)
-	if hdr[12] != 0x49 or hdr[13] != 0x48 or hdr[14] != 0x44 or hdr[15] != 0x52:
-		return Vector2i(-1, -1)
-	var w: int = (int(hdr[16]) << 24) | (int(hdr[17]) << 16) | (int(hdr[18]) << 8) | int(hdr[19])
-	var h: int = (int(hdr[20]) << 24) | (int(hdr[21]) << 16) | (int(hdr[22]) << 8) | int(hdr[23])
-	return Vector2i(w, h)
+func _new_runtime_recovery_overlay() -> CanvasLayer:
+	return load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
 
 
 func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
@@ -8887,82 +9295,3 @@ func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
 		if item is Dictionary and str((item as Dictionary).get("name", "")) == target_name:
 			return true
 	return false
-
-
-func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		if not name.begins_with("."):
-			var full := path.path_join(name)
-			if dir.current_is_dir():
-				_scan_dir(full, forbidden, out_found)
-			else:
-				if forbidden.has(name.get_extension().to_lower()):
-					out_found.append(full)
-		name = dir.get_next()
-	dir.list_dir_end()
-
-
-func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var entry := dir.get_next()
-	while entry != "":
-		if not entry.begins_with("."):
-			var full := path.path_join(entry)
-			if dir.current_is_dir():
-				_audit_texture_imports_recursive(full, stats)
-			else:
-				var lower := entry.to_lower()
-				if (
-					lower.ends_with(".png.import")
-					or lower.ends_with(".jpg.import")
-					or lower.ends_with(".jpeg.import")
-					or lower.ends_with(".webp.import")
-				):
-					var cfg := ConfigFile.new()
-					var err := cfg.load(full)
-					var is_ui := full.begins_with("res://assets/ui/")
-					if is_ui:
-						stats["checked_ui"] = int(stats["checked_ui"]) + 1
-						if err != OK:
-							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
-							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var ui_meta: Variant = cfg.get_value("remap", "metadata", {})
-							var ui_vram_ok := (
-								(ui_meta is Dictionary) and bool((ui_meta as Dictionary).get("vram_texture", false))
-							)
-							if ui_mode != 2 or not ui_mip or not ui_vram_ok:
-								(stats["bad_ui"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s)" % [full, ui_mode, str(ui_mip), str(ui_vram_ok)]
-								)
-					else:
-						stats["checked_3d"] = int(stats["checked_3d"]) + 1
-						if err != OK:
-							(stats["bad_3d"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var mode := int(cfg.get_value("params", "compress/mode", -1))
-							var mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var norm := int(cfg.get_value("params", "compress/normal_map", 0))
-							var meta_var: Variant = cfg.get_value("remap", "metadata", {})
-							var vram_ok := (
-								(meta_var is Dictionary) and bool((meta_var as Dictionary).get("vram_texture", false))
-							)
-							var is_normal := (
-								("_normal" in lower) or lower.begins_with("normal_") or lower.begins_with("normal.")
-							)
-							var norm_ok := (not is_normal) or norm == 1
-							if mode != 2 or not mip or not vram_ok or not norm_ok:
-								(stats["bad_3d"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s norm=%d)" % [full, mode, str(mip), str(vram_ok), norm]
-								)
-		entry = dir.get_next()
-	dir.list_dir_end()

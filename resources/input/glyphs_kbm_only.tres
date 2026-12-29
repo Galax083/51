@@ -36,9 +36,11 @@ glyphs = {
 "SUPER": "[U / L+U / RAGE 100%]",
 "SWITCH_NEXT": "[Q]",
 "SWITCH_TAG": "[1-4] / [Q]",
+"TRAINING_LOAD_STATE": "[F6]",
 "TRAINING_PANEL": "[F1]",
 "TRAINING_PLAY": "[F3]",
 "TRAINING_REC": "[F2]",
 "TRAINING_RESET": "[Backspace]",
+"TRAINING_SAVE_STATE": "[F5]",
 "TRANSFORM": "[R]"
 }
