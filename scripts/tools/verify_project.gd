@@ -1889,9 +1889,7 @@ func _ready() -> void:
 		tr_ef.sim.state = FighterSimulation.State.BLOCKING
 		tr_ef.sim.state_timer = 0.005
 		tr_ef._physics_process(0.016)
-		var tr_rev_guard_ok: bool = (
-			tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
-		)
+		var tr_rev_guard_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
 		tr_rec_bank.stop_playback()
 
 		tr16.set_training_dummy_behavior("stand")
@@ -1899,15 +1897,20 @@ func _ready() -> void:
 		tr_ef.sim.state = FighterSimulation.State.HITSTUN
 		tr_ef.sim.state_timer = 0.005
 		tr_ef._physics_process(0.016)
-		var tr_rev_hit_ok: bool = (
-			tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
-		)
+		var tr_rev_hit_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
 		tr_rec_bank.stop_playback()
 		tr16.set_training_reversal_mode("continuous")
 		tr_rec_bank.clear()
 
 		_check(
-			tr_ss_actions_ok and tr_rnd_ok and tr_snap_restored_ok and tr_rev_wake_ok and tr_rev_guard_ok and tr_rev_hit_ok,
+			(
+				tr_ss_actions_ok
+				and tr_rnd_ok
+				and tr_snap_restored_ok
+				and tr_rev_wake_ok
+				and tr_rev_guard_ok
+				and tr_rev_hit_ok
+			),
 			"Training Save State & 5-Slot Reversal Bank (wakeup/guard/hit recovery + random slot) OK"
 		)
 		tr16.free()
