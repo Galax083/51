@@ -1792,6 +1792,123 @@ func _ready() -> void:
 				+ "Record/Playback, corner resets, refill indipendenti e azioni gamepad OK"
 			)
 		)
+
+		# Save State & Multi-Slot Reversal Bank checks
+		var tr_ss_actions_ok: bool = (
+			InputMap.has_action("training_save_state") and InputMap.has_action("training_load_state")
+		)
+		var tr_rec_bank: TrainingDummyRecorder = tr16._dummy_recorder
+		tr_rec_bank.clear()
+		tr_rec_bank.set_active_slot(0)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_active_slot(1)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_GRAB)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_active_slot(2)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_SPECIAL)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_slot_enabled(1, false)
+		tr_rec_bank.set_random_slot_enabled(true)
+		var tr_rnd_ok: bool = true
+		for _ri: int in range(20):
+			if not tr_rec_bank.start_playback(false):
+				tr_rnd_ok = false
+				break
+			var chosen_s: int = tr_rec_bank.get_playing_slot()
+			if chosen_s != 0 and chosen_s != 2:
+				tr_rnd_ok = false
+				break
+			tr_rec_bank.stop_playback()
+		tr_rec_bank.set_random_slot_enabled(false)
+		tr_rec_bank.set_active_slot(0)
+
+		var tr_p1_saved_pos: Vector3 = Vector3(-1.4, 0.02, 0.7)
+		var tr_p2_saved_pos: Vector3 = Vector3(1.1, 0.02, -0.5)
+		tr_pf.global_position = tr_p1_saved_pos
+		tr_ef.global_position = tr_p2_saved_pos
+		tr_pf._rig_mount.rotation.y = 0.65
+		tr_ef._rig_mount.rotation.y = -1.15
+		tr_pf.sim.hp = 640.0
+		tr_pf.sim.sp = 42.0
+		tr_pf.sim.jp = 33.0
+		tr_pf.sim.guard_meter = 55.0
+		tr_pf.sim.sub_cd = 3.2
+		tr_ef.sim.hp = 510.0
+		tr_ef.sim.sp = 77.0
+		var tr_save_ok: bool = tr16.save_training_state()
+		tr_pf.global_position = Vector3(-4.0, 0.02, 0.0)
+		tr_ef.global_position = Vector3(4.0, 0.02, 0.0)
+		tr_pf.sim.hp = 100.0
+		tr_pf.sim.sp = 0.0
+		tr_pf.sim.jp = 0.0
+		tr_pf.sim.guard_meter = 10.0
+		tr_pf.sim.sub_cd = 0.0
+		tr16._p_combo_hits = 5
+		var tr_load_ok: bool = tr16.load_training_state()
+		var tr_snap_restored_ok: bool = (
+			tr_save_ok
+			and tr_load_ok
+			and tr_pf.global_position.distance_to(tr_p1_saved_pos) < 0.01
+			and tr_ef.global_position.distance_to(tr_p2_saved_pos) < 0.01
+			and absf(tr_pf._rig_mount.rotation.y - 0.65) < 0.01
+			and absf(tr_ef._rig_mount.rotation.y - (-1.15)) < 0.01
+			and absf(tr_pf.sim.hp - 640.0) < 0.1
+			and absf(tr_pf.sim.sp - 42.0) < 0.1
+			and absf(tr_pf.sim.jp - 33.0) < 0.1
+			and absf(tr_pf.sim.guard_meter - 55.0) < 0.1
+			and absf(tr_pf.sim.sub_cd - 3.2) < 0.1
+			and absf(tr_ef.sim.hp - 510.0) < 0.1
+			and absf(tr_ef.sim.sp - 77.0) < 0.1
+			and tr16._p_combo_hits == 0
+			and tr_rec_bank.get_slot_frame_count(0) == 1
+			and tr_rec_bank.get_slot_frame_count(2) == 1
+		)
+
+		# Reversal trigger hooks: wakeup, guard_recovery, hit_recovery
+		tr_rec_bank.set_active_slot(0)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_NONE)
+		tr_rec_bank.stop_recording()
+
+		tr16.set_training_reversal_mode("wakeup")
+		tr_ef.sim.state = FighterSimulation.State.GROUNDED_WAKEUP
+		tr_ef.sim.grounded_timer = 0.0
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_wake_ok: bool = tr_rec_bank.is_playing()
+		tr_rec_bank.stop_playback()
+
+		tr16.set_training_dummy_behavior("block")
+		tr16.set_training_reversal_mode("guard_recovery")
+		tr_ef.sim.state = FighterSimulation.State.BLOCKING
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_guard_ok: bool = (
+			tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
+		)
+		tr_rec_bank.stop_playback()
+
+		tr16.set_training_dummy_behavior("stand")
+		tr16.set_training_reversal_mode("hit_recovery")
+		tr_ef.sim.state = FighterSimulation.State.HITSTUN
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_hit_ok: bool = (
+			tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
+		)
+		tr_rec_bank.stop_playback()
+		tr16.set_training_reversal_mode("continuous")
+		tr_rec_bank.clear()
+
+		_check(
+			tr_ss_actions_ok and tr_rnd_ok and tr_snap_restored_ok and tr_rev_wake_ok and tr_rev_guard_ok and tr_rev_hit_ok,
+			"Training Save State & 5-Slot Reversal Bank (wakeup/guard/hit recovery + random slot) OK"
+		)
 		tr16.free()
 
 	# === v1.7 Checks: 5 Arene Batch A, Greybox CSGBox3D, Auto-Cam Storm & Owl Cave Cage Toggle ===
