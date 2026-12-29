@@ -2097,6 +2097,110 @@ msgid "IDME_STAT_VERSUS_VALUE"
 msgstr "%d / %d  (%d%%)"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_RECORDS_TITLE"
+msgstr "PER-FIGHTER PERFORMANCE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_RECORDS_EMPTY"
+msgstr "No fighter matches recorded yet. Complete a Versus or Tournament bout to build your roster breakdown."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_FIGHTER"
+msgstr "FIGHTER"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_WL"
+msgstr "W - L (PLAYED)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_WINRATE"
+msgstr "WIN %"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_MAX_COMBO"
+msgstr "MAX COMBO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_MAX_DMG"
+msgstr "BEST DMG"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_WL_FMT"
+msgstr "%dW - %dL (%d)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_WINRATE_FMT"
+msgstr "%d%%"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COMBO_HIT_FMT"
+msgstr "%d HIT"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DMG_HP_FMT"
+msgstr "%d HP"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_TITLE"
+msgstr "RECENT MATCH HISTORY"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_COUNT_FMT"
+msgstr "%d / %d"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_ALL"
+msgstr "ALL"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_VERSUS"
+msgstr "VERSUS"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_TOURNAMENT"
+msgstr "TOURNAMENT"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_EMPTY"
+msgstr "No completed matches recorded yet. Finish a CPU, local P2, or Tournament bout to log match telemetry."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_FILTER_EMPTY"
+msgstr "No recorded matches match this mode filter."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_OUTCOME_WIN"
+msgstr "WIN"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_OUTCOME_LOSS"
+msgstr "LOSS"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_VERSUS_CPU"
+msgstr "VERSUS (CPU)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_VERSUS_P2"
+msgstr "VERSUS (P2)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_TOURNAMENT"
+msgstr "TOURNAMENT"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_VS_FMT"
+msgstr "%s vs %s"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_SCORE_FMT"
+msgstr "%d - %d"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_META_FMT"
+msgstr "Bo%d  •  Max Combo: %d HIT  •  Damage: %d HP  •  Duration: %ds"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_TAB_ACCOUNT"
 msgstr "04. ACCOUNT"
 

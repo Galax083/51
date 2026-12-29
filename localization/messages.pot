@@ -3406,3 +3406,107 @@ msgstr ""
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_DISPLAY_CONFIRM_REVERT"
 msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_FIGHTER"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_MAX_COMBO"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_MAX_DMG"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_WINRATE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_WL"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COMBO_HIT_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DMG_HP_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_RECORDS_EMPTY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_RECORDS_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_WINRATE_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_WL_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_ALL"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_TOURNAMENT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_VERSUS"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_COUNT_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_EMPTY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_FILTER_EMPTY"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_TITLE"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_META_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_SCORE_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_VS_FMT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_TOURNAMENT"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_VERSUS_CPU"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_VERSUS_P2"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_OUTCOME_LOSS"
+msgstr ""
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_OUTCOME_WIN"
+msgstr ""

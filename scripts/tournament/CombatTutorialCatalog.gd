@@ -123,7 +123,10 @@ const LESSONS: Array[Dictionary] = [
 		"objective_en":
 		"Press {SUBSTITUTION} during enemy pressure to vanish behind Mokujin-X and watch cooldown recover.",
 		"objective_it":
-		"Premi {SUBSTITUTION} sotto pressione per teletrasportarti dietro Mokujin-X e osserva il recupero del cooldown.",
+		(
+			"Premi {SUBSTITUTION} sotto pressione per teletrasportarti dietro Mokujin-X "
+			+ "e osserva il recupero del cooldown."
+		),
 		"prompt_tokens": "{SUBSTITUTION}",
 		"target_count": 2,
 		"dummy_mode": "counter",
