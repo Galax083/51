@@ -338,9 +338,7 @@ func _on_eventbus_match_finished(
 	if not p1_id.is_empty():
 		fighter_usage[p1_id] = int(fighter_usage.get(p1_id, 0)) + 1
 	if not is_guest_session:
-		_record_match_telemetry(
-			p1_id, p2_id, mode_clean, p1_won, p1_rounds, p2_rounds, details
-		)
+		_record_match_telemetry(p1_id, p2_id, mode_clean, p1_won, p1_rounds, p2_rounds, details)
 	compute_investigator_rank()
 	mark_progress_dirty()
 	flush_progress_if_dirty(true)
@@ -2192,16 +2190,19 @@ func get_sorted_fighter_records() -> Array[Dictionary]:
 		var won: int = maxi(0, int(rec.get("won", 0)))
 		var lost: int = maxi(0, int(rec.get("lost", 0)))
 		var win_rate: float = (float(won) / float(played) * 100.0) if played > 0 else 0.0
-		rows.append(
-			{
-				"fighter_id": fid,
-				"played": played,
-				"won": won,
-				"lost": lost,
-				"win_rate": win_rate,
-				"max_combo": maxi(0, int(rec.get("max_combo", 0))),
-				"max_damage_dealt": maxi(0, int(rec.get("max_damage_dealt", 0))),
-			}
+		(
+			rows
+			. append(
+				{
+					"fighter_id": fid,
+					"played": played,
+					"won": won,
+					"lost": lost,
+					"win_rate": win_rate,
+					"max_combo": maxi(0, int(rec.get("max_combo", 0))),
+					"max_damage_dealt": maxi(0, int(rec.get("max_damage_dealt", 0))),
+				}
+			)
 		)
 	rows.sort_custom(Callable(self, "_compare_fighter_record_rows"))
 	return rows
