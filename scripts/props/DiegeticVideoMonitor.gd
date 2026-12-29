@@ -10,6 +10,7 @@ extends Node3D
 signal caption_updated(monitor_title: String, caption_text: String, world_pos: Vector3)
 signal pause_state_changed(is_paused: bool)
 
+const SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
 const VIEWPORT_SIZE: Vector2i = Vector2i(640, 360)
 const CAPTION_POLL_INTERVAL: float = 0.5
 const CAPTION_REEMIT_COOLDOWN: float = 4.5
@@ -52,6 +53,44 @@ var _monitor_active: bool = true
 var _is_paused: bool = false
 var _caption_poll_acc: float = 0.0
 var _caption_cooldown_acc: float = 0.0
+
+
+static func mount(
+	parent: Node,
+	node_name: String,
+	feed_video_path: String,
+	title: String,
+	size: Vector2,
+	accent: Color,
+	pos: Vector3,
+	rot: Vector3 = Vector3.ZERO,
+	caption: String = "",
+	enable_caption: bool = true
+) -> DiegeticVideoMonitor:
+	if parent == null or not is_instance_valid(parent):
+		return null
+	if not ResourceLoader.exists(SCENE_PATH):
+		return null
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	if packed == null:
+		return null
+	var monitor_node: Node = packed.instantiate()
+	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
+	if monitor == null:
+		if monitor_node != null:
+			monitor_node.queue_free()
+		return null
+	monitor.name = node_name
+	monitor.video_path = feed_video_path
+	monitor.monitor_title = title
+	monitor.caption_text = caption
+	monitor.caption_enabled = enable_caption
+	monitor.screen_size = size
+	monitor.accent_color = accent
+	monitor.position = pos
+	monitor.rotation = rot
+	parent.add_child(monitor)
+	return monitor
 
 
 func _ready() -> void:
@@ -241,13 +280,13 @@ func _ensure_caption_bar() -> void:
 		_caption_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_caption_bar.position = Vector2(18.0, float(VIEWPORT_SIZE.y) - 62.0)
 		_caption_bar.size = Vector2(float(VIEWPORT_SIZE.x) - 36.0, 48.0)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92)
-		sb.border_color = accent_color
-		sb.border_width_left = 4
-		sb.border_width_top = 1
-		sb.border_width_right = 1
-		sb.border_width_bottom = 1
+		var sb := UiThemeFactory.make_accent_border_box_style(
+			Color(UiThemeFactory.COL_CRT_BG.r, UiThemeFactory.COL_CRT_BG.g, UiThemeFactory.COL_CRT_BG.b, 0.92),
+			accent_color,
+			4,
+			1,
+			0
+		)
 		UiThemeFactory.apply_panel_style(_caption_bar, sb)
 		var m := UiThemeFactory.make_margin(10, 4, 10, 4)
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -527,7 +566,7 @@ func _mount_procedural_fallback() -> void:
 
 
 func _create_scanline_texture() -> ImageTexture:
-	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
 	for y: int in range(4):
 		var alpha: float = 0.22 if y == 0 else (0.08 if y == 2 else 0.0)
 		var col := Color(0.0, 0.0, 0.0, alpha)

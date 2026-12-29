@@ -352,7 +352,7 @@
         "EventBus",
         "TimeScaleManager",
         "PerfLogger",
-        "DevOverlay"
+        "DebugSuite"
       ],
       "bundle_contracts": {
         "manifest": "sla_bundle_manifest.json",

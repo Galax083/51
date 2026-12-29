@@ -19,14 +19,17 @@ var tab_p2_btn: Button = null
 var frame_data_toggle: CheckButton = null
 var close_btn: Button = null
 
-var _cards_vbox: VBoxContainer = null
+var _backdrop: ColorRect = null
 var _title_lbl: Label = null
+var _pause_pill_host: HBoxContainer = null
 var _pause_pill: PanelContainer = null
+var _cards_vbox: VBoxContainer = null
 var _footer_lbl: Label = null
 var _frame_data_labels: Array[Label] = []
 var _show_frame_data: bool = false
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _p2_is_local: bool = false
+var _refreshing_hc: bool = false
 var _last_target_fighter: FighterActor = null
 var _last_active_slot: int = 1
 var _last_p1_fighter: FighterActor = null
@@ -42,19 +45,33 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_locale_changed")
-		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb):
-			gs.connect("locale_changed", cb)
+	_connect_signals()
 
 
 func _exit_tree() -> void:
+	_disconnect_signals()
+
+
+func _connect_signals() -> void:
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_locale_changed")
-		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb):
-			gs.disconnect("locale_changed", cb)
+		var cb_set := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
+			gs.connect("settings_changed", cb_set)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb_loc):
+			gs.connect("locale_changed", cb_loc)
+
+
+func _disconnect_signals() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_set := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
+			gs.disconnect("settings_changed", cb_set)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb_loc):
+			gs.disconnect("locale_changed", cb_loc)
 
 
 func _on_locale_changed(_locale: String) -> void:
@@ -66,6 +83,40 @@ func _on_locale_changed(_locale: String) -> void:
 		frame_data_toggle.text = tr("MOVELIST_FRAME_DATA_TOGGLE")
 	if _last_target_fighter != null and is_instance_valid(_last_target_fighter):
 		refresh_for_fighter(_last_target_fighter, _last_active_slot, _last_p1_fighter, _last_p2_fighter)
+
+
+func _on_settings_changed() -> void:
+	refresh_high_contrast()
+
+
+func refresh_high_contrast() -> void:
+	if _refreshing_hc:
+		return
+	_refreshing_hc = true
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	UiThemeFactory.apply_shared_theme(self)
+	if _backdrop != null and is_instance_valid(_backdrop):
+		_backdrop.color = UiThemeFactory.COL_HC_BG if hc else Color(0.015, 0.022, 0.036, 0.76)
+	if panel != null and is_instance_valid(panel):
+		UiThemeFactory.style_panel(panel, "glass", UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2)
+	if _title_lbl != null and is_instance_valid(_title_lbl):
+		UiThemeFactory.set_text_color(_title_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
+	if _pause_pill != null and is_instance_valid(_pause_pill) and _pause_pill_host != null and is_instance_valid(_pause_pill_host):
+		var idx: int = _pause_pill.get_index()
+		_pause_pill_host.remove_child(_pause_pill)
+		_pause_pill.free()
+		_pause_pill = _make_pill(tr("MOVELIST_PAUSED_PILL"), UiThemeFactory.COL_WARN)
+		_pause_pill.name = "MovelistPausePill"
+		_pause_pill_host.add_child(_pause_pill)
+		_pause_pill_host.move_child(_pause_pill, idx)
+	if summary_label != null and is_instance_valid(summary_label):
+		UiThemeFactory.set_text_color(summary_label, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_DOSSIER)
+	if _footer_lbl != null and is_instance_valid(_footer_lbl):
+		UiThemeFactory.set_text_color(_footer_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED)
+	if _last_target_fighter != null and is_instance_valid(_last_target_fighter):
+		refresh_for_fighter(_last_target_fighter, _last_active_slot, _last_p1_fighter, _last_p2_fighter)
+	UiThemeFactory.refresh_node_high_contrast(self)
+	_refreshing_hc = false
 
 
 func setup(p2_is_local: bool) -> void:
@@ -89,12 +140,13 @@ func _make_tag(text: String, accent: Color) -> PanelContainer:
 
 
 func _build_ui() -> void:
-	var backdrop := ColorRect.new()
-	backdrop.name = "MovelistBackdrop"
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.015, 0.022, 0.036, 0.76)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(backdrop)
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	_backdrop = ColorRect.new()
+	_backdrop.name = "MovelistBackdrop"
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.color = UiThemeFactory.COL_HC_BG if hc else Color(0.015, 0.022, 0.036, 0.76)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_backdrop)
 
 	var margin := UiThemeFactory.make_margin(64, 36, 64, 36)
 	margin.name = "MovelistSafeMargin"
@@ -113,11 +165,16 @@ func _build_ui() -> void:
 	panel.add_child(root_vb)
 
 	# --- HEADER ROW ---
-	var header_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
+	_pause_pill_host = UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
+	var header_row := _pause_pill_host
 	root_vb.add_child(header_row)
 
 	_title_lbl = UiThemeFactory.make_label(
-		tr("MOVELIST_TITLE"), "heading", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+		tr("MOVELIST_TITLE"),
+		"heading",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
 	)
 	_title_lbl.name = "MovelistTitleLabel"
 	header_row.add_child(_title_lbl)

@@ -14,7 +14,6 @@ const TITLE_OVERLAY_PATH: String = "res://scenes/title/title_screen.tscn"
 const TitleScreenScript := preload("res://scripts/title/TitleScreen.gd")
 const TOURNAMENT_MATCH_SCENE_PATH: String = "res://scenes/tournament/tournament_arena.tscn"
 const BUNKER_FILE_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
-const DIEGETIC_MONITOR_SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
 const NUOVO_MONDO_SCENE_PATH: String = "res://scenes/open_world/nuovo_mondo.tscn"
 const STORY_SCENE_PATH: String = "res://scenes/story/bunker_prologue.tscn"
 
@@ -175,12 +174,14 @@ var _sealed_popup_open: bool = false
 var _sealed_popup_title: Label = null
 var _sealed_popup_msg: Label = null
 var _sealed_popup_close_btn: Button = null
+var _sealed_popup_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _exit_modal: Control = null
 var _exit_modal_open: bool = false
 var _exit_title_lbl: Label = null
 var _exit_desc_lbl: Label = null
 var _exit_cancel_btn: Button = null
 var _exit_confirm_btn: Button = null
+var _exit_modal_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _save_recovery_modal: Control = null
 var _save_recovery_open: bool = false
 var _save_recovery_badge_lbl: Label = null
@@ -193,6 +194,7 @@ var _save_recovery_feedback_lbl: Label = null
 var _save_recovery_import_btn: Button = null
 var _save_recovery_new_btn: Button = null
 var _save_recovery_import_dialog: FileDialog = null
+var _save_recovery_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _hint_bar_lbl: Label = null
 
 # Overlay riutilizzabile (TitleScreen.gd) per Alpha 0.2 -> 0.3
@@ -301,7 +303,7 @@ func _ready() -> void:
 			_refresh_quick_menu_status_badge()
 			if _player != null:
 				_player.load_active_fighter_mesh(GameState.hub_fighter_id)
-				_player.set_movement_locked(false)
+				_sync_player_modal_lock()
 			show_toast(tr("HUB_TOAST_GUEST_AUTO"), 4.2)
 		else:
 			var welcome_msg: String = GameState.consume_auto_login_banner()
@@ -320,6 +322,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_quick_menu_focus_scope.close(false)
+	_sealed_popup_focus_scope.close(false)
+	_exit_modal_focus_scope.close(false)
+	_save_recovery_focus_scope.close(false)
 	if has_node("/root/GameState"):
 		if GameState.settings_changed.is_connected(_on_settings_changed):
 			GameState.settings_changed.disconnect(_on_settings_changed)
@@ -828,28 +834,22 @@ func _build_sector_portals() -> void:
 
 
 func _build_diegetic_cctv_monitor() -> void:
-	if not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
-		return
-	var packed: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
-	if packed == null:
-		return
-	var monitor_node: Node = packed.instantiate()
-	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
-	if monitor == null:
-		monitor_node.queue_free()
-		return
-	monitor.name = "HubCctvMonitor"
-	monitor.video_path = "res://assets/video/monitors/hub_cctv_bunker.ogv"
-	monitor.monitor_title = "CCTV // BUNKER YARD"
-	monitor.caption_text = "MONITOR_HUB_CCTV_CAPTION"
-	monitor.caption_enabled = true
-	monitor.screen_size = Vector2(2.4, 1.35)
-	monitor.accent_color = Color("#34d97b")
 	# Montato in alto sul fianco destro dell'arco torneo, orientato verso lo spawn player, senza collider.
 	var mon_pos := Vector3(5.35, 4.25, -14.55)
-	monitor.position = mon_pos
-	monitor.rotation = Vector3(deg_to_rad(6.0), atan2(-mon_pos.x, 2.5 - mon_pos.z), 0.0)
-	add_child(monitor)
+	var monitor: DiegeticVideoMonitor = DiegeticVideoMonitor.mount(
+		self,
+		"HubCctvMonitor",
+		"res://assets/video/monitors/hub_cctv_bunker.ogv",
+		"CCTV // BUNKER YARD",
+		Vector2(2.4, 1.35),
+		Color("#34d97b"),
+		mon_pos,
+		Vector3(deg_to_rad(6.0), atan2(-mon_pos.x, 2.5 - mon_pos.z), 0.0),
+		"MONITOR_HUB_CCTV_CAPTION",
+		true
+	)
+	if monitor == null:
+		return
 
 	# Staffa di supporto non-collidente collegata al pilastro destro dell'arco torneo.
 	var bracket := MeshInstance3D.new()
@@ -1054,7 +1054,7 @@ func _dress_station_structure(
 
 
 func _make_crt_static_material() -> StandardMaterial3D:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
 	for y: int in range(32):
 		for x: int in range(32):
 			var v: float = 0.12 if ((x * 7 + y * 13) % 5 == 0) else (0.55 if ((x + y * 3) % 4 == 0) else 0.28)
@@ -1698,6 +1698,7 @@ func _build_exit_modal() -> void:
 				get_tree().quit(0)
 	)
 	row.add_child(_exit_confirm_btn)
+	UiFocusManager.wire_horizontal_chain([_exit_cancel_btn, _exit_confirm_btn], true)
 
 
 func _build_save_recovery_modal() -> void:
@@ -1822,6 +1823,7 @@ func _build_save_recovery_modal() -> void:
 	)
 	_save_recovery_new_btn.pressed.connect(_on_save_recovery_new_profile_pressed)
 	actions.add_child(_save_recovery_new_btn)
+	UiFocusManager.wire_horizontal_chain([_save_recovery_import_btn, _save_recovery_new_btn], true)
 
 	_save_recovery_helper_lbl = UiThemeFactory.make_label(
 		tr("HUB_SAVE_REC_HELPER"), "caption", UiThemeFactory.COL_MUTED
@@ -1857,24 +1859,29 @@ func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
 	if _save_recovery_modal != null:
 		_save_recovery_modal.visible = true
 	if _player != null:
-		_player.set_movement_locked(true)
+		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
-	if (
-		DisplayServer.get_name() != "headless"
-		and _save_recovery_import_btn != null
-		and is_instance_valid(_save_recovery_import_btn)
-	):
-		_save_recovery_import_btn.call_deferred("grab_focus")
+	_save_recovery_focus_scope.open(
+		_save_recovery_modal,
+		_save_recovery_import_btn,
+		_save_recovery_new_btn,
+		[],
+		null,
+		20,
+		Callable(self, "_on_save_recovery_cancel_blocked")
+	)
+
+
+func _on_save_recovery_cancel_blocked() -> void:
+	pass
 
 
 func _close_save_recovery_modal() -> void:
 	_save_recovery_open = false
 	if _save_recovery_modal != null:
 		_save_recovery_modal.visible = false
-	if _player != null:
-		_player.set_movement_locked(
-			_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open or _exit_modal_open
-		)
+	_save_recovery_focus_scope.close(true)
+	_sync_player_modal_lock()
 	ensure_camera_active()
 
 
@@ -1924,8 +1931,32 @@ func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 	show_toast(tr("HUB_TOAST_TELEPORT_DONE"))
 
 
+func _has_any_modal_open() -> bool:
+	return (
+		_save_recovery_open
+		or _quick_menu_open
+		or _overlay_open
+		or _id_me_open
+		or _bunker_file_open
+		or _sealed_popup_open
+		or _exit_modal_open
+	)
+
+
+func _sync_player_modal_lock() -> void:
+	if _player == null:
+		return
+	_player.set_movement_locked(_has_any_modal_open())
+
+
+func _on_quick_menu_cancel() -> void:
+	toggle_quick_menu(false)
+
+
 func toggle_quick_menu(force_state: Variant = null) -> void:
 	var next: bool = (not _quick_menu_open) if force_state == null else bool(force_state)
+	if next and _save_recovery_open:
+		return
 	_quick_menu_open = next
 	if next:
 		_refresh_quick_menu_status_badge()
@@ -1934,17 +1965,17 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 	if _quick_menu != null:
 		_quick_menu.visible = next
 	if _player != null:
-		_player.set_movement_locked(next or _overlay_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+		_sync_player_modal_lock()
 		if next:
 			_player.set_mouse_capture(false)
 		else:
 			ensure_camera_active()
 	if next:
-		_quick_menu_focus_scope.open(_quick_menu, _quick_first_btn, _quick_close_btn)
-		if _quick_first_btn != null and is_instance_valid(_quick_first_btn):
-			_quick_first_btn.call_deferred("grab_focus")
+		_quick_menu_focus_scope.open(
+			_quick_menu, _quick_first_btn, _quick_close_btn, [], null, 0, Callable(self, "_on_quick_menu_cancel")
+		)
 	else:
-		_quick_menu_focus_scope.close(false)
+		_quick_menu_focus_scope.close(true)
 
 
 func _open_sealed_popup(title_text: String, msg_text: String) -> void:
@@ -1956,18 +1987,25 @@ func _open_sealed_popup(title_text: String, msg_text: String) -> void:
 	if _sealed_popup != null:
 		_sealed_popup.visible = true
 	if _player != null:
-		_player.set_movement_locked(true)
+		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
-	if _sealed_popup_close_btn != null and is_instance_valid(_sealed_popup_close_btn):
-		_sealed_popup_close_btn.call_deferred("grab_focus")
+	_sealed_popup_focus_scope.open(
+		_sealed_popup,
+		_sealed_popup_close_btn,
+		_sealed_popup_close_btn,
+		[],
+		null,
+		0,
+		Callable(self, "_close_sealed_popup")
+	)
 
 
 func _close_sealed_popup() -> void:
 	_sealed_popup_open = false
 	if _sealed_popup != null:
 		_sealed_popup.visible = false
-	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _exit_modal_open)
+	_sealed_popup_focus_scope.close(true)
+	_sync_player_modal_lock()
 	ensure_camera_active()
 
 
@@ -1976,18 +2014,19 @@ func _open_exit_modal() -> void:
 	if _exit_modal != null:
 		_exit_modal.visible = true
 	if _player != null:
-		_player.set_movement_locked(true)
+		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
-	if _exit_cancel_btn != null and is_instance_valid(_exit_cancel_btn):
-		_exit_cancel_btn.call_deferred("grab_focus")
+	_exit_modal_focus_scope.open(
+		_exit_modal, _exit_cancel_btn, _exit_cancel_btn, [], null, 0, Callable(self, "_close_exit_modal")
+	)
 
 
 func _close_exit_modal() -> void:
 	_exit_modal_open = false
 	if _exit_modal != null:
 		_exit_modal.visible = false
-	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _overlay_open or _id_me_open or _sealed_popup_open)
+	_exit_modal_focus_scope.close(true)
+	_sync_player_modal_lock()
 	ensure_camera_active()
 
 
@@ -2011,23 +2050,45 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _save_recovery_open and _save_recovery_modal != null and _save_recovery_modal.visible:
+		if _save_recovery_focus_scope.handle_input(event):
+			return
+	if _exit_modal_open and _exit_modal != null and _exit_modal.visible:
+		if _exit_modal_focus_scope.handle_input(event):
+			return
+	if _sealed_popup_open and _sealed_popup != null and _sealed_popup.visible:
+		if _sealed_popup_focus_scope.handle_input(event):
+			return
 	if _quick_menu_open and _quick_menu != null and _quick_menu.visible:
 		if _quick_menu_focus_scope.handle_input(event):
 			return
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _save_recovery_open:
+		if (
+			event.is_action_pressed("pause")
+			or event.is_action_pressed("ui_cancel")
+			or event.is_action_pressed("hub_quick_menu")
+		):
+			get_viewport().set_input_as_handled()
+		return
+
 	if _id_me_open:
 		return
 
 	if _sealed_popup_open:
-		if event.is_action_pressed("pause") or event.is_action_pressed("hub_interact"):
+		if (
+			event.is_action_pressed("ui_cancel")
+			or event.is_action_pressed("pause")
+			or event.is_action_pressed("hub_interact")
+		):
 			_close_sealed_popup()
 			get_viewport().set_input_as_handled()
 		return
 
 	if _exit_modal_open:
-		if event.is_action_pressed("pause"):
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
 			_close_exit_modal()
 			get_viewport().set_input_as_handled()
 		return
@@ -2161,7 +2222,7 @@ func _open_title_overlay(overlay_id: String) -> void:
 	_overlay_open = true
 	_overlay_layer.visible = true
 	if _player != null:
-		_player.set_movement_locked(true)
+		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
 
 	match overlay_id:
@@ -2191,8 +2252,7 @@ func _on_title_overlay_closed() -> void:
 	if _overlay_layer != null:
 		_overlay_layer.visible = false
 	_overlay_open = false
-	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+	_sync_player_modal_lock()
 	ensure_camera_active()
 
 
@@ -2223,7 +2283,7 @@ func _open_bunker_file_overlay() -> void:
 	_bunker_file_layer.visible = true
 	_bunker_file_view.visible = true
 	if _player != null:
-		_player.set_movement_locked(true)
+		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
 
 
@@ -2234,8 +2294,7 @@ func _on_bunker_file_closed() -> void:
 		_bunker_file_view.visible = false
 	_bunker_file_open = false
 	_overlay_open = false
-	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _id_me_open or _sealed_popup_open or _exit_modal_open)
+	_sync_player_modal_lock()
 	ensure_camera_active()
 
 
@@ -2278,7 +2337,7 @@ func open_id_me_onboarding(allow_cancel: bool = false) -> void:
 	_overlay_open = true
 	_id_me_layer.visible = true
 	if _player != null:
-		_player.set_movement_locked(true)
+		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
 	_id_me_terminal.open_onboarding(allow_cancel)
 
@@ -2290,7 +2349,7 @@ func open_id_me_dossier(tab: String = "identity") -> void:
 	_overlay_open = true
 	_id_me_layer.visible = true
 	if _player != null:
-		_player.set_movement_locked(true)
+		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
 	_id_me_terminal.open_dossier(tab)
 
@@ -2303,8 +2362,7 @@ func close_id_me_terminal() -> void:
 	_id_me_open = false
 	_id_me_onboarding_active = false
 	_overlay_open = false
-	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
+	_sync_player_modal_lock()
 	ensure_camera_active()
 
 
@@ -2331,8 +2389,7 @@ func _on_id_me_closed() -> void:
 	_id_me_open = false
 	_id_me_onboarding_active = false
 	_overlay_open = false
-	if _player != null:
-		_player.set_movement_locked(_quick_menu_open or _sealed_popup_open or _exit_modal_open)
+	_sync_player_modal_lock()
 	ensure_camera_active()
 
 

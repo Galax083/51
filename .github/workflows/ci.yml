@@ -19,6 +19,11 @@ concurrency:
 env:
   GODOT_VERSION: "4.8"
   GODOT_RELEASE_TAG: "4.8-stable"
+  GODOT_TEMPLATE_DIR: "4.8.stable"
+  # Official SHA-512 digests from godotengine/godot-builds 4.8-stable SHA512-SUMS.txt
+  # Update both digests together whenever GODOT_RELEASE_TAG is changed.
+  GODOT_EDITOR_SHA512: "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
+  GODOT_TEMPLATES_SHA512: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
 
 jobs:
   godot-verify:
@@ -155,6 +160,103 @@ jobs:
             exit 1
           fi
 
+  godot-export-check:
+    name: Godot 4.8 Windows Desktop Export Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute Godot cache digest
+        id: cache-meta
+        run: |
+          set -euo pipefail
+          CACHE_DIGEST="${GODOT_EDITOR_SHA512:0:12}-${GODOT_TEMPLATES_SHA512:0:12}"
+          echo "cache_digest=${CACHE_DIGEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Godot editor & Windows x86_64 templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }}
+          key: godot-${{ env.GODOT_RELEASE_TAG }}-win-x86_64-${{ steps.cache-meta.outputs.cache_digest }}-v2
+
+      - name: Install Godot ${{ env.GODOT_RELEASE_TAG }} & Windows x86_64 templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          GODOT_DIR="${RUNNER_TEMP}/godot"
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
+          mkdir -p "$GODOT_DIR" "$TPL_DIR"
+
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}"
+
+          GODOT_ZIP="${RUNNER_TEMP}/godot.zip"
+          curl -fsSL -o "$GODOT_ZIP" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64.zip"
+          printf '%s  %s\n' "$GODOT_EDITOR_SHA512" "$GODOT_ZIP" | sha512sum -c -
+          unzip -q -o "$GODOT_ZIP" -d "$GODOT_DIR"
+          mv "$GODOT_DIR/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64" "$GODOT_DIR/godot"
+          chmod +x "$GODOT_DIR/godot"
+          rm -f "$GODOT_ZIP"
+
+          TEMPLATES_TPZ="${RUNNER_TEMP}/templates.tpz"
+          curl -fsSL -o "$TEMPLATES_TPZ" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_export_templates.tpz"
+          printf '%s  %s\n' "$GODOT_TEMPLATES_SHA512" "$TEMPLATES_TPZ" | sha512sum -c -
+          unzip -q -j -o "$TEMPLATES_TPZ" \
+            "templates/windows_release_x86_64.exe" \
+            "templates/windows_release_x86_64_console.exe" \
+            "templates/windows_debug_x86_64.exe" \
+            "templates/windows_debug_x86_64_console.exe" \
+            "templates/icudt_godot.dat" \
+            "templates/version.txt" \
+            -d "$TPL_DIR"
+          rm -f "$TEMPLATES_TPZ"
+
+      - name: Import Godot project resources
+        run: |
+          set -euo pipefail
+          GODOT="${RUNNER_TEMP}/godot/godot"
+          "$GODOT" --version
+          "$GODOT" --headless --path . --import --quit
+
+      - name: Export Windows Desktop release and validate outputs
+        run: |
+          set -euo pipefail
+          GODOT="${RUNNER_TEMP}/godot/godot"
+          OUT_DIR="${RUNNER_TEMP}/export-windows"
+          LOG_FILE="${RUNNER_TEMP}/godot-export-windows.log"
+          mkdir -p "$OUT_DIR"
+
+          set +e
+          "$GODOT" --headless --path . --export-release "Windows Desktop" "${OUT_DIR}/TheSlaughterOut.exe" >"$LOG_FILE" 2>&1
+          EXPORT_RC=$?
+          set -e
+          cat "$LOG_FILE"
+
+          if [ "$EXPORT_RC" -ne 0 ]; then
+            echo "::error::Godot Windows Desktop export failed (exit code: ${EXPORT_RC})." >&2
+            exit 1
+          fi
+          if grep -aqE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+            echo "::error::Godot Windows Desktop export reported SCRIPT ERROR or Parse Error." >&2
+            exit 1
+          fi
+          if [ ! -s "${OUT_DIR}/TheSlaughterOut.exe" ]; then
+            echo "::error::Expected non-empty export artifact ${OUT_DIR}/TheSlaughterOut.exe is missing or empty." >&2
+            exit 1
+          fi
+          if [ ! -s "${OUT_DIR}/TheSlaughterOut.pck" ]; then
+            echo "::error::Expected non-empty export artifact ${OUT_DIR}/TheSlaughterOut.pck is missing or empty." >&2
+            exit 1
+          fi
+          ls -lh "${OUT_DIR}/TheSlaughterOut.exe" "${OUT_DIR}/TheSlaughterOut.pck"
+
   python-tools:
     name: Python Tools Syntax Check
     runs-on: ubuntu-latest
@@ -186,10 +288,27 @@ jobs:
           set -euo pipefail
           python3 tools/verify_localization.py
 
+      - name: Run Python unit tests
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          test_files=(tests/test*.py)
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "::error::No Python unit test modules found in tests/." >&2
+            exit 1
+          fi
+          python3 -m unittest discover -s tests -v
+
+      - name: Lint UI theme overrides outside UiThemeFactory.gd
+        run: |
+          set -euo pipefail
+          python3 tools/lint_ui_theme_overrides.py
+
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations
     needs:
       - godot-verify
+      - godot-export-check
       - python-tools
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
