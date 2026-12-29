@@ -2097,6 +2097,110 @@ msgid "IDME_STAT_VERSUS_VALUE"
 msgstr "%d / %d  (%d%%)"
 
 #: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_RECORDS_TITLE"
+msgstr "PER-FIGHTER PERFORMANCE"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_RECORDS_EMPTY"
+msgstr "No fighter matches recorded yet. Complete a Versus or Tournament bout to build your roster breakdown."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_FIGHTER"
+msgstr "FIGHTER"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_WL"
+msgstr "W - L (PLAYED)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_WINRATE"
+msgstr "WIN %"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_MAX_COMBO"
+msgstr "MAX COMBO"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COL_MAX_DMG"
+msgstr "BEST DMG"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_WL_FMT"
+msgstr "%dW - %dL (%d)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FIGHTER_WINRATE_FMT"
+msgstr "%d%%"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_COMBO_HIT_FMT"
+msgstr "%d HIT"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_DMG_HP_FMT"
+msgstr "%d HP"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_TITLE"
+msgstr "RECENT MATCH HISTORY"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_COUNT_FMT"
+msgstr "%d / %d"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_ALL"
+msgstr "ALL"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_VERSUS"
+msgstr "VERSUS"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_FILTER_TOURNAMENT"
+msgstr "TOURNAMENT"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_EMPTY"
+msgstr "No completed matches recorded yet. Finish a CPU, local P2, or Tournament bout to log match telemetry."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_HISTORY_FILTER_EMPTY"
+msgstr "No recorded matches match this mode filter."
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_OUTCOME_WIN"
+msgstr "WIN"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_OUTCOME_LOSS"
+msgstr "LOSS"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_VERSUS_CPU"
+msgstr "VERSUS (CPU)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_VERSUS_P2"
+msgstr "VERSUS (P2)"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MODE_TOURNAMENT"
+msgstr "TOURNAMENT"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_VS_FMT"
+msgstr "%s vs %s"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_SCORE_FMT"
+msgstr "%d - %d"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_MATCH_META_FMT"
+msgstr "Bo%d  •  Max Combo: %d HIT  •  Damage: %d HP  •  Duration: %ds"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
 msgid "IDME_TAB_ACCOUNT"
 msgstr "04. ACCOUNT"
 
@@ -3491,6 +3595,30 @@ msgstr "CONFIRM EXIT"
 msgid "MATCH_PAUSE_EXIT_WARN_TRAINING"
 msgstr "You are about to leave the Training Room and return to the terminal / hub. Continue?"
 
+msgid "MATCH_PAUSE_TITLE_TUTORIAL"
+msgstr "PAUSE — COMBAT TUTORIAL"
+
+msgid "MATCH_PAUSE_TUTORIAL_SKIP"
+msgstr "⏭  SKIP LESSON"
+
+msgid "MATCH_PAUSE_CTX_TUTORIAL_FMT"
+msgstr "COMBAT TUTORIAL · %s"
+
+msgid "MATCH_PAUSE_MODE_TUTORIAL"
+msgstr "COMBAT TUTORIAL"
+
+msgid "MATCH_PAUSE_RESTART_DESC_TUTORIAL"
+msgstr "Reset the current tutorial lesson and fighter positions."
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_TUTORIAL"
+msgstr "↺  RESTART LESSON"
+
+msgid "MATCH_PAUSE_EXIT_WARN_TUTORIAL"
+msgstr "You are about to leave the Combat Tutorial and return to the previous screen. Continue?"
+
+msgid "MATCH_PAUSE_EXIT_CONFIRM_TUTORIAL"
+msgstr "EXIT TUTORIAL"
+
 msgid "MATCH_PAUSE_EXIT_WARN_TOURNAMENT"
 msgstr "WARNING: leaving now will forfeit the active tournament bracket match and return you to the terminal. Confirm exit?"
 
@@ -3566,3 +3694,40 @@ msgstr "RETURN TO HUB"
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_CLOSE"
 msgstr "CLOSE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_TUTORIAL"
+msgstr "06. Tutorial"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_HEADER"
+msgstr "INTERACTIVE COMBAT TUTORIAL — 8 CORE LESSONS"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_DESC"
+msgstr "Master movement, chains, L2 Guard, Guard Break, Grabs, L1 Substitution, SP Specials, and 100 JP Jankie Link before live matches."
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PROGRESS_FMT"
+msgstr "PROGRESS: %d / %d LESSONS COMPLETED"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_START_FULL_BTN"
+msgstr "START FULL TUTORIAL (8 LESSONS)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PRACTICE_BTN"
+msgstr "PRACTICE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_REPLAY_BTN"
+msgstr "REPLAY"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_DONE"
+msgstr "✓ COMPLETED"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
+msgstr "○ PENDING"
+

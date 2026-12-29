@@ -14,6 +14,7 @@ signal resumed
 signal restart_requested
 signal exit_requested
 signal training_panel_requested
+signal tutorial_skip_requested
 
 const TAB_RESUME: int = 0
 const TAB_MOVELIST: int = 1
@@ -56,6 +57,7 @@ var _resume_hdr_sub: Label = null
 var _resume_summary_lbl: Label = null
 var _resume_mode_lbl: Label = null
 var _training_panel_btn: Button = null
+var _tutorial_skip_btn: Button = null
 var _resume_action_btn: Button = null
 
 # Movelist tab refs
@@ -104,6 +106,7 @@ var _last_tick_usec: int = 0
 var _opened_frame: int = -1
 var _match_mode: String = "match"
 var _is_training: bool = false
+var _is_tutorial: bool = false
 var _p2_is_local: bool = false
 var _p1_fighter: FighterActor = null
 var _p2_fighter: FighterActor = null
@@ -467,6 +470,8 @@ func _apply_context(context: Dictionary) -> void:
 		_match_mode = str(context["match_mode"])
 	if context.has("is_training"):
 		_is_training = bool(context["is_training"])
+	if context.has("is_tutorial"):
+		_is_tutorial = bool(context["is_tutorial"])
 	if context.has("p2_is_local"):
 		_p2_is_local = bool(context["p2_is_local"])
 	if context.has("p1_fighter"):
@@ -837,6 +842,15 @@ func _build_resume_pane() -> Control:
 	_training_panel_btn.pressed.connect(_on_training_panel_pressed)
 	vb.add_child(_training_panel_btn)
 
+	_tutorial_skip_btn = Button.new()
+	_tutorial_skip_btn.name = "TutorialSkipLessonButton"
+	_tutorial_skip_btn.text = tr("MATCH_PAUSE_TUTORIAL_SKIP")
+	_tutorial_skip_btn.custom_minimum_size = Vector2(0, 42)
+	_tutorial_skip_btn.focus_mode = Control.FOCUS_ALL
+	_tutorial_skip_btn.visible = false
+	_tutorial_skip_btn.pressed.connect(_on_tutorial_skip_pressed)
+	vb.add_child(_tutorial_skip_btn)
+
 	_resume_action_btn = Button.new()
 	_resume_action_btn.name = "ResumeButton"
 	_resume_action_btn.text = tr("MATCH_PAUSE_RESUME_ACTION")
@@ -1077,17 +1091,22 @@ func _wire_cross_pane_focus() -> void:
 		return
 
 	if _resume_action_btn != null:
-		var resume_target: Control = (
-			_training_panel_btn if (_training_panel_btn != null and _training_panel_btn.visible) else _resume_action_btn
-		)
+		var top_resume_btn: Control = null
+		if _tutorial_skip_btn != null and _tutorial_skip_btn.visible:
+			top_resume_btn = _tutorial_skip_btn
+		elif _training_panel_btn != null and _training_panel_btn.visible:
+			top_resume_btn = _training_panel_btn
+		var resume_target: Control = top_resume_btn if top_resume_btn != null else _resume_action_btn
 		_nav_buttons[TAB_RESUME].focus_neighbor_right = _nav_buttons[TAB_RESUME].get_path_to(resume_target)
 		_resume_action_btn.focus_neighbor_left = _resume_action_btn.get_path_to(_nav_buttons[TAB_RESUME])
 		if _training_panel_btn != null:
 			_training_panel_btn.focus_neighbor_left = _training_panel_btn.get_path_to(_nav_buttons[TAB_RESUME])
-			if _training_panel_btn.visible:
-				UiFocusManager.link_vertical([_training_panel_btn], [_resume_action_btn])
-			else:
-				UiFocusManager.set_neighbor(_resume_action_btn, SIDE_TOP, null)
+		if _tutorial_skip_btn != null:
+			_tutorial_skip_btn.focus_neighbor_left = _tutorial_skip_btn.get_path_to(_nav_buttons[TAB_RESUME])
+		if top_resume_btn != null:
+			UiFocusManager.link_vertical([top_resume_btn], [_resume_action_btn])
+		else:
+			UiFocusManager.set_neighbor(_resume_action_btn, SIDE_TOP, null)
 
 	if _movelist_scroll != null:
 		var mv_first: Control = (
@@ -1198,6 +1217,9 @@ func _focus_nav_button(tab_id: int) -> void:
 func _focus_active_detail_pane() -> bool:
 	match _active_tab:
 		TAB_RESUME:
+			if _tutorial_skip_btn != null and _tutorial_skip_btn.visible:
+				_tutorial_skip_btn.grab_focus()
+				return true
 			if _training_panel_btn != null and _training_panel_btn.visible:
 				_training_panel_btn.grab_focus()
 				return true
@@ -1263,7 +1285,12 @@ func _update_nav_button_styles() -> void:
 
 func _refresh_localized_labels() -> void:
 	if _title_lbl != null:
-		_title_lbl.text = tr("MATCH_PAUSE_TITLE_TRAINING") if _is_training else tr("MATCH_PAUSE_TITLE")
+		if _is_tutorial:
+			_title_lbl.text = tr("MATCH_PAUSE_TITLE_TUTORIAL")
+		elif _is_training:
+			_title_lbl.text = tr("MATCH_PAUSE_TITLE_TRAINING")
+		else:
+			_title_lbl.text = tr("MATCH_PAUSE_TITLE")
 	if _cd_badge_lbl != null:
 		_cd_badge_lbl.text = tr("MATCH_PAUSE_COUNTDOWN_BADGE")
 	if _active_tag_lbl != null:
@@ -1292,7 +1319,10 @@ func _refresh_localized_labels() -> void:
 		_resume_hdr_sub.text = tr("MATCH_PAUSE_RESUME_SUB")
 	if _training_panel_btn != null:
 		_training_panel_btn.text = tr("MATCH_PAUSE_TRAINING_PANEL")
-		_training_panel_btn.visible = _is_training
+		_training_panel_btn.visible = _is_training and not _is_tutorial
+	if _tutorial_skip_btn != null:
+		_tutorial_skip_btn.text = tr("MATCH_PAUSE_TUTORIAL_SKIP")
+		_tutorial_skip_btn.visible = _is_tutorial
 	if _resume_action_btn != null:
 		_resume_action_btn.text = tr("MATCH_PAUSE_RESUME_ACTION")
 	if _settings_hdr_title != null:
@@ -1325,7 +1355,9 @@ func _refresh_all_views() -> void:
 		_p1_status_lbl.text = "P1: %s" % p1_name
 
 	if _context_lbl != null:
-		if _is_training:
+		if _is_tutorial:
+			_context_lbl.text = tr("MATCH_PAUSE_CTX_TUTORIAL_FMT") % _arena_name.to_upper()
+		elif _is_training:
 			_context_lbl.text = tr("MATCH_PAUSE_CTX_TRAINING_FMT") % _arena_name.to_upper()
 		elif _match_mode == "tournament_bracket":
 			_context_lbl.text = tr("MATCH_PAUSE_CTX_TOURNAMENT_FMT") % [_round_num, _best_of]
@@ -1341,7 +1373,9 @@ func _refresh_all_views() -> void:
 			_footer_right_lbl.text = tr("MATCH_PAUSE_FOOTER_INPUT_FMT") % InputPromptManager.get_device_label()
 
 	if _resume_mode_lbl != null:
-		if _is_training:
+		if _is_tutorial:
+			_resume_mode_lbl.text = tr("MATCH_PAUSE_MODE_TUTORIAL")
+		elif _is_training:
 			_resume_mode_lbl.text = tr("MATCH_PAUSE_MODE_TRAINING")
 		elif _match_mode == "tournament_bracket":
 			_resume_mode_lbl.text = tr("MATCH_PAUSE_MODE_TOURNAMENT_FMT") % _best_of
@@ -1526,7 +1560,10 @@ func _make_move_row(move_name: String, input_str: String, badges: Array[Dictiona
 
 func _refresh_restart_and_exit_copy() -> void:
 	if _restart_desc_lbl != null and _restart_confirm_btn != null:
-		if _is_training:
+		if _is_tutorial:
+			_restart_desc_lbl.text = tr("MATCH_PAUSE_RESTART_DESC_TUTORIAL")
+			_restart_confirm_btn.text = tr("MATCH_PAUSE_RESTART_CONFIRM_TUTORIAL")
+		elif _is_training:
 			_restart_desc_lbl.text = tr("MATCH_PAUSE_RESTART_DESC_TRAINING")
 			_restart_confirm_btn.text = tr("MATCH_PAUSE_RESTART_CONFIRM_TRAINING")
 		elif _match_mode == "tournament_bracket":
@@ -1537,12 +1574,19 @@ func _refresh_restart_and_exit_copy() -> void:
 			_restart_confirm_btn.text = tr("MATCH_PAUSE_RESTART_CONFIRM_1V1")
 
 	if _exit_warn_lbl != null:
-		if _is_training:
+		if _is_tutorial:
+			_exit_warn_lbl.text = tr("MATCH_PAUSE_EXIT_WARN_TUTORIAL")
+		elif _is_training:
 			_exit_warn_lbl.text = tr("MATCH_PAUSE_EXIT_WARN_TRAINING")
 		elif _match_mode == "tournament_bracket":
 			_exit_warn_lbl.text = tr("MATCH_PAUSE_EXIT_WARN_TOURNAMENT")
 		else:
 			_exit_warn_lbl.text = tr("MATCH_PAUSE_EXIT_WARN_1V1")
+
+	if _exit_confirm_btn != null:
+		_exit_confirm_btn.text = (
+			tr("MATCH_PAUSE_EXIT_CONFIRM_TUTORIAL") if _is_tutorial else tr("MATCH_PAUSE_EXIT_CONFIRM")
+		)
 
 
 func _on_shared_setting_changed(key: String, _value: Variant) -> void:
@@ -1553,6 +1597,11 @@ func _on_shared_setting_changed(key: String, _value: Variant) -> void:
 func _on_training_panel_pressed() -> void:
 	close_immediate(true)
 	training_panel_requested.emit()
+
+
+func _on_tutorial_skip_pressed() -> void:
+	close_immediate(true)
+	tutorial_skip_requested.emit()
 
 
 func _on_restart_confirmed() -> void:
