@@ -9,7 +9,6 @@ signal overlay_closed
 
 const ARENA_SCENE_PATH: String = "res://scenes/tournament/tournament_arena.tscn"
 const DOSSIER_SCENE_PATH: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
-const DIEGETIC_MONITOR_SCENE_PATH: String = "res://scenes/props/DiegeticVideoMonitor.tscn"
 const DEFAULT_ARENA_ID: String = "monastero_shadowslug"
 const TOTAL_FIGHTER_SLOTS: int = 16
 const MOVES_PER_FIGHTER: int = 15
@@ -892,25 +891,17 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 
 
 func _mount_dreamcore_monitor() -> void:
-	if _sub_viewport == null or not ResourceLoader.exists(DIEGETIC_MONITOR_SCENE_PATH):
-		return
-	var packed: PackedScene = load(DIEGETIC_MONITOR_SCENE_PATH) as PackedScene
-	if packed == null:
-		return
-	var monitor_node: Node = packed.instantiate()
-	var monitor: DiegeticVideoMonitor = monitor_node as DiegeticVideoMonitor
-	if monitor == null:
-		monitor_node.queue_free()
-		return
-	monitor.name = "BunkerDreamcoreMonitor"
-	monitor.video_path = "res://assets/video/monitors/bunker_dreamcore_feed.ogv"
-	monitor.monitor_title = "ARCHIVE // DREAMCORE FEED"
-	monitor.screen_size = Vector2(2.4, 1.35)
-	monitor.accent_color = UiThemeFactory.COL_CYAN
 	# Sullo sfondo destro dietro il fighter, fuori dalla sagoma e dai controlli 2D.
-	monitor.position = Vector3(2.25, 1.25, -2.35)
-	monitor.rotation = Vector3(0.0, -0.35, 0.0)
-	_sub_viewport.add_child(monitor)
+	DiegeticVideoMonitor.mount(
+		_sub_viewport,
+		"BunkerDreamcoreMonitor",
+		"res://assets/video/monitors/bunker_dreamcore_feed.ogv",
+		"ARCHIVE // DREAMCORE FEED",
+		Vector2(2.4, 1.35),
+		UiThemeFactory.COL_CYAN,
+		Vector3(2.25, 1.25, -2.35),
+		Vector3(0.0, -0.35, 0.0)
+	)
 
 
 func _load_fighter_preview(fighter_id: String) -> void:

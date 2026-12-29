@@ -202,7 +202,7 @@ func _physics_process(delta: float) -> void:
 			_cam_pitch_offset = clampf(_cam_pitch_offset - joy_ry * delta * 1.4, -0.35, 0.45)
 			_manual_cam_timer = 1.5
 
-	if _manual_cam_timer <= 0.0 and not _dragging_cam:
+	if GameState.auto_camera and _manual_cam_timer <= 0.0 and not _dragging_cam:
 		_cam_yaw_offset = lerp_angle(_cam_yaw_offset, 0.0, 1.0 - exp(-2.8 * delta))
 		_cam_pitch_offset = lerpf(_cam_pitch_offset, 0.0, 1.0 - exp(-2.8 * delta))
 
