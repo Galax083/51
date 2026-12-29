@@ -329,14 +329,15 @@ class TestPushChangelog(unittest.TestCase):
         self.assertIn("***REDACTED***", str(os_ctx.exception))
 
     def test_main_redacts_secrets_in_stderr_output(self) -> None:
-        canary_token = "INERT_TELEGRAM_CANARY_777"
-        discord_url = _discord_webhook_url(token="INERT_DISCORD_CANARY_888")
+        tg_sentinel = "_".join(("inert", "tg", "canary", "777"))
+        discord_sentinel = "_".join(("inert", "discord", "canary", "888"))
+        discord_url = _discord_webhook_url(token=discord_sentinel)
         with tempfile.TemporaryDirectory() as temp_dir:
             msg_file = Path(temp_dir) / "msg.txt"
             msg_file.write_text("Update", encoding="utf-8")
             env = {
                 "DISCORD_WEBHOOK_URL": discord_url,
-                "TELEGRAM_BOT_TOKEN": canary_token,
+                "TELEGRAM_BOT_TOKEN": tg_sentinel,
                 "TELEGRAM_CHAT_ID": "-100123",
                 "TELEGRAM_MESSAGE_THREAD_ID": "1",
             }
@@ -345,7 +346,7 @@ class TestPushChangelog(unittest.TestCase):
                 mock.patch.dict("os.environ", env, clear=True),
                 mock.patch(
                     "tools.push_changelog.send_notifications",
-                    side_effect=ValueError(f"bad token {canary_token} and {discord_url}"),
+                    side_effect=ValueError(f"bad token {tg_sentinel} and {discord_url}"),
                 ),
                 contextlib.redirect_stderr(err_buf),
             ):
@@ -353,8 +354,8 @@ class TestPushChangelog(unittest.TestCase):
 
         self.assertEqual(rc, 1)
         stderr_text = err_buf.getvalue()
-        self.assertNotIn(canary_token, stderr_text)
-        self.assertNotIn("INERT_DISCORD_CANARY_888", stderr_text)
+        self.assertNotIn(tg_sentinel, stderr_text)
+        self.assertNotIn(discord_sentinel, stderr_text)
         self.assertIn("***REDACTED***", stderr_text)
 
     def test_cli_blocks_ssrf_and_redacts_malformed_webhook_url(self) -> None:
