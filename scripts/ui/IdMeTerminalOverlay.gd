@@ -28,8 +28,16 @@ const DOSSIER_TABS: Array[Dictionary] = [
 	{"id": "account", "label": "IDME_TAB_ACCOUNT"},
 ]
 const BRACKET_KEYS: Array[int] = [4, 8, 12, 16]
+const TELEMETRY_FILTERS: Array[Dictionary] = [
+	{"id": "all", "label": "IDME_FILTER_ALL"},
+	{"id": "versus", "label": "IDME_FILTER_VERSUS"},
+	{"id": "tournament", "label": "IDME_FILTER_TOURNAMENT"},
+]
 const TAG_FORMAT_HINT: String = "Formato: 3–16 caratteri (lettere A-Z, numeri 0-9, -, _ o spazi)."
-const TAG_RECOVERY_HINT: String = "Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, trattino (-), underscore (_) o spazi, poi riprova."
+const TAG_RECOVERY_HINT: String = (
+	"Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, "
+	+ "trattino (-), underscore (_) o spazi, poi riprova."
+)
 
 var current_mode: Mode = Mode.DOSSIER
 
@@ -67,6 +75,11 @@ var _dossier_body: VBoxContainer = null
 var _close_btn: Button = null
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 
+# Riferimenti Tab Telemetria
+var _telemetry_filter: String = "all"
+var _telemetry_filter_btns: Dictionary = {}
+var _telemetry_focus_rows: Array[Control] = []
+
 # Riferimenti Tab Account
 var _account_tag_input: LineEdit = null
 var _account_apply_btn: Button = null
@@ -77,7 +90,6 @@ var _account_import_btn: Button = null
 var _account_feedback_lbl: Label = null
 var _account_avatar_btns: Dictionary = {}
 var _account_fighter_btns: Dictionary = {}
-var _import_dialog: FileDialog = null
 
 
 func _ready() -> void:
@@ -177,7 +189,9 @@ func open_onboarding(allow_cancel: bool = false) -> void:
 	visible = true
 	_play_sfx("ui_select")
 	_focus_scope.set_scroll_container(null)
-	_focus_scope.open(self, _tag_input, _onboarding_confirm_btn)
+	_focus_scope.open(
+		self, _tag_input, _onboarding_confirm_btn, [], null, 0, Callable(self, "_handle_focus_scope_cancel")
+	)
 
 
 func open_dossier(initial_tab: String = "identity") -> void:
@@ -194,7 +208,7 @@ func open_dossier(initial_tab: String = "identity") -> void:
 	_play_sfx("ui_select")
 	var tab_btn: Button = _tab_buttons.get(_active_tab, null) as Button
 	_focus_scope.set_scroll_container(_dossier_scroll)
-	_focus_scope.open(self, tab_btn, _close_btn)
+	_focus_scope.open(self, tab_btn, _close_btn, [], null, 0, Callable(self, "_handle_focus_scope_cancel"))
 
 
 func close_terminal() -> void:
@@ -215,40 +229,24 @@ func close_terminal() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
-		if current_mode == Mode.DOSSIER:
-			get_viewport().set_input_as_handled()
-			close_terminal()
-			return
-		if current_mode == Mode.ONBOARDING:
-			get_viewport().set_input_as_handled()
-			if _allow_cancel:
-				open_dossier("account")
-			return
 	if _focus_scope.handle_input(event, _dossier_scroll):
 		return
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		if current_mode == Mode.DOSSIER:
-			if not _pending_confirm_action.is_empty() or _show_backup_picker:
-				_pending_confirm_action = ""
-				_pending_confirm_target = ""
-				_pending_confirm_label = ""
-				_show_backup_picker = false
-				_play_sfx("switch")
-				_populate_dossier_tab()
-			else:
-				close_terminal()
-		elif current_mode == Mode.ONBOARDING:
-			if _allow_cancel:
-				_on_onboarding_cancel_pressed()
-			else:
-				_on_onboarding_guest_pressed()
+func _handle_focus_scope_cancel() -> void:
+	if current_mode == Mode.DOSSIER:
+		if not _pending_confirm_action.is_empty() or _show_backup_picker:
+			_pending_confirm_action = ""
+			_pending_confirm_target = ""
+			_pending_confirm_label = ""
+			_show_backup_picker = false
+			_play_sfx("switch")
+			_populate_dossier_tab()
+		else:
+			close_terminal()
+	elif current_mode == Mode.ONBOARDING:
+		if _allow_cancel:
+			_on_onboarding_cancel_pressed()
 
 
 func _init_default_selections(from_profile: bool) -> void:
@@ -509,6 +507,7 @@ func _rebuild_dossier_ui() -> void:
 	_dossier_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_dossier_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dossier_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_dossier_scroll.follow_focus = true
 	root_vbox.add_child(_dossier_scroll)
 
 	_dossier_body = UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
@@ -540,6 +539,8 @@ func _populate_dossier_tab() -> void:
 	_account_feedback_lbl = null
 	_account_avatar_btns.clear()
 	_account_fighter_btns.clear()
+	_telemetry_filter_btns.clear()
+	_telemetry_focus_rows.clear()
 	_clear_container_children(_dossier_body)
 
 	match _active_tab:
@@ -674,6 +675,236 @@ func _build_tab_telemetry(parent: VBoxContainer) -> void:
 			_make_stat_tile(tr("IDME_BRACKET_FMT") % b_size, tr("IDME_WINS_FMT") % count, UiThemeFactory.COL_WARN)
 		)
 
+	_build_fighter_records_section(parent)
+	_build_match_history_section(parent)
+
+
+func _make_compact_pill(text: String, color: Color) -> PanelContainer:
+	var pill: PanelContainer = UiThemeFactory.make_status_pill(text, color)
+	if pill.get_child_count() > 0:
+		var lbl: Label = pill.get_child(0) as Label
+		if lbl != null:
+			lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	return pill
+
+
+func _build_fighter_records_section(parent: VBoxContainer) -> void:
+	var panel: PanelContainer = UiThemeFactory.make_panel("card", UiThemeFactory.COL_CYAN)
+	panel.name = "IdMeFighterRecordsPanel"
+	parent.add_child(panel)
+
+	var vbox: VBoxContainer = UiThemeFactory.make_vbox(8)
+	panel.add_child(vbox)
+
+	var title_lbl: Label = UiThemeFactory.make_label(
+		tr("IDME_FIGHTER_RECORDS_TITLE"), "label", UiThemeFactory.COL_CYAN
+	)
+	title_lbl.name = "IdMeFighterRecordsTitle"
+	vbox.add_child(title_lbl)
+
+	var records: Array[Dictionary] = GameState.get_sorted_fighter_records()
+	if records.is_empty():
+		var empty_lbl: Label = UiThemeFactory.make_label(
+			tr("IDME_FIGHTER_RECORDS_EMPTY"), "caption", UiThemeFactory.COL_MUTED
+		)
+		empty_lbl.name = "IdMeFighterRecordsEmpty"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vbox.add_child(empty_lbl)
+		return
+
+	# Intestazione colonne
+	var hdr_row: HBoxContainer = UiThemeFactory.make_hbox(8)
+	vbox.add_child(hdr_row)
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_FIGHTER"), "caption", UiThemeFactory.COL_MUTED, 0, true))
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_WL"), "caption", UiThemeFactory.COL_MUTED, 130, false))
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_WINRATE"), "caption", UiThemeFactory.COL_MUTED, 84, false))
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_MAX_COMBO"), "caption", UiThemeFactory.COL_MUTED, 96, false))
+	hdr_row.add_child(_make_table_cell(tr("IDME_COL_MAX_DMG"), "caption", UiThemeFactory.COL_MUTED, 96, false))
+	vbox.add_child(_make_section_divider())
+
+	for idx: int in range(records.size()):
+		var rec: Dictionary = records[idx]
+		var fid: String = str(rec.get("fighter_id", ""))
+		var f_name: String = _get_fighter_display_name(fid)
+		var f_played: int = int(rec.get("played", 0))
+		var f_won: int = int(rec.get("won", 0))
+		var f_lost: int = int(rec.get("lost", 0))
+		var f_wr: int = int(roundf(float(rec.get("win_rate", 0.0))))
+		var f_combo: int = int(rec.get("max_combo", 0))
+		var f_dmg: int = int(rec.get("max_damage_dealt", 0))
+		var wr_col: Color = UiThemeFactory.COL_ACCENT if f_wr >= 50 else UiThemeFactory.COL_DANGER
+
+		var row: HBoxContainer = UiThemeFactory.make_hbox(8)
+		row.name = "FighterRecordRow_%d" % idx
+		vbox.add_child(row)
+
+		row.add_child(_make_table_cell(f_name, "label", UiThemeFactory.COL_TEXT, 0, true))
+		row.add_child(
+			_make_table_cell(
+				tr("IDME_FIGHTER_WL_FMT") % [f_won, f_lost, f_played], "caption", UiThemeFactory.COL_DOSSIER, 130, false
+			)
+		)
+		row.add_child(_make_table_cell(tr("IDME_FIGHTER_WINRATE_FMT") % f_wr, "label", wr_col, 84, false))
+		row.add_child(
+			_make_table_cell(tr("IDME_COMBO_HIT_FMT") % f_combo, "caption", UiThemeFactory.COL_WARN, 96, false)
+		)
+		row.add_child(
+			_make_table_cell(tr("IDME_DMG_HP_FMT") % f_dmg, "caption", UiThemeFactory.COL_CYAN, 96, false)
+		)
+
+
+func _make_table_cell(
+	text: String, role: String, color: Color, min_width: int, expand_horizontal: bool
+) -> Label:
+	var lbl: Label = UiThemeFactory.make_label(text, role, color)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if expand_horizontal:
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		lbl.custom_minimum_size = Vector2(float(min_width), 0.0)
+	return lbl
+
+
+func _format_match_mode_label(mode_str: String, p2_is_local: bool) -> String:
+	var clean: String = mode_str.strip_edges().to_lower()
+	if clean == "tournament_bracket" or clean == "tournament":
+		return tr("IDME_MODE_TOURNAMENT")
+	if p2_is_local:
+		return tr("IDME_MODE_VERSUS_P2")
+	return tr("IDME_MODE_VERSUS_CPU")
+
+
+func _build_match_history_section(parent: VBoxContainer) -> void:
+	var panel: PanelContainer = UiThemeFactory.make_panel("card", UiThemeFactory.COL_ACCENT)
+	panel.name = "IdMeMatchHistoryPanel"
+	parent.add_child(panel)
+
+	var vbox: VBoxContainer = UiThemeFactory.make_vbox(8)
+	panel.add_child(vbox)
+
+	var all_count: int = GameState.match_history.size()
+	var filtered: Array[Dictionary] = GameState.get_recent_match_history(_telemetry_filter)
+
+	var hdr_row: HBoxContainer = UiThemeFactory.make_hbox(8)
+	vbox.add_child(hdr_row)
+
+	var title_lbl: Label = UiThemeFactory.make_label(
+		tr("IDME_MATCH_HISTORY_TITLE"), "label", UiThemeFactory.COL_ACCENT
+	)
+	title_lbl.name = "IdMeMatchHistoryTitle"
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_row.add_child(title_lbl)
+
+	var count_pill: PanelContainer = _make_compact_pill(
+		tr("IDME_MATCH_HISTORY_COUNT_FMT") % [filtered.size(), all_count], UiThemeFactory.COL_CYAN
+	)
+	count_pill.name = "IdMeMatchHistoryCountPill"
+	hdr_row.add_child(count_pill)
+
+	# Barra filtri modalità (All / Versus / Tournament)
+	var filter_row: HBoxContainer = UiThemeFactory.make_hbox(8)
+	filter_row.name = "IdMeTelemetryFilterRow"
+	vbox.add_child(filter_row)
+
+	_telemetry_filter_btns.clear()
+	for f_def: Dictionary in TELEMETRY_FILTERS:
+		var fid: String = str(f_def.get("id", "all"))
+		var f_btn := Button.new()
+		f_btn.name = "IdMeTelemetryFilter_" + fid
+		f_btn.text = tr(str(f_def.get("label", fid.to_upper())))
+		f_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		f_btn.clip_text = true
+		f_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		f_btn.pressed.connect(_on_telemetry_filter_pressed.bind(fid))
+		UiThemeFactory.set_accessible_label(f_btn, "%s: %s" % [tr("IDME_MATCH_HISTORY_TITLE"), f_btn.text])
+		_apply_selection_button_style(f_btn, fid == _telemetry_filter, UiThemeFactory.COL_CYAN)
+		filter_row.add_child(f_btn)
+		_telemetry_filter_btns[fid] = f_btn
+
+	if filtered.is_empty():
+		var empty_key: String = (
+			"IDME_MATCH_HISTORY_EMPTY" if all_count == 0 else "IDME_MATCH_HISTORY_FILTER_EMPTY"
+		)
+		var empty_lbl: Label = UiThemeFactory.make_label(tr(empty_key), "caption", UiThemeFactory.COL_MUTED)
+		empty_lbl.name = "IdMeMatchHistoryEmpty"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vbox.add_child(empty_lbl)
+		return
+
+	var list_box: VBoxContainer = UiThemeFactory.make_vbox(6)
+	list_box.name = "IdMeMatchHistoryList"
+	vbox.add_child(list_box)
+
+	for idx: int in range(filtered.size()):
+		var entry: Dictionary = filtered[idx]
+		var p1_won: bool = bool(entry.get("p1_won", false))
+		var outcome_col: Color = UiThemeFactory.COL_ACCENT if p1_won else UiThemeFactory.COL_DANGER
+		var outcome_txt: String = tr("IDME_OUTCOME_WIN") if p1_won else tr("IDME_OUTCOME_LOSS")
+		var p1_name: String = _get_fighter_display_name(str(entry.get("player_id", "")))
+		var p2_name: String = _get_fighter_display_name(str(entry.get("opponent_id", "")))
+		var mode_txt: String = _format_match_mode_label(
+			str(entry.get("mode", "match")), bool(entry.get("p2_is_local", false))
+		)
+		var score_txt: String = tr("IDME_MATCH_SCORE_FMT") % [
+			int(entry.get("p1_rounds", 0)), int(entry.get("p2_rounds", 0))
+		]
+		var meta_txt: String = tr("IDME_MATCH_META_FMT") % [
+			int(entry.get("best_of", 3)),
+			int(entry.get("p1_max_combo", 0)),
+			int(entry.get("p1_damage_dealt", 0)),
+			int(entry.get("duration_sec", 0)),
+		]
+
+		var row_card: PanelContainer = UiThemeFactory.make_panel("card", outcome_col)
+		row_card.name = "MatchHistoryRow_%d" % idx
+		row_card.focus_mode = Control.FOCUS_ALL
+		UiThemeFactory.set_accessible_label(
+			row_card,
+			"%s %s %s %s %s" % [outcome_txt, tr("IDME_MATCH_VS_FMT") % [p1_name, p2_name], mode_txt, score_txt, meta_txt]
+		)
+		list_box.add_child(row_card)
+		_telemetry_focus_rows.append(row_card)
+
+		var row_vbox: VBoxContainer = UiThemeFactory.make_vbox(4)
+		row_card.add_child(row_vbox)
+
+		var top_line: HBoxContainer = UiThemeFactory.make_hbox(8)
+		row_vbox.add_child(top_line)
+
+		top_line.add_child(_make_compact_pill(outcome_txt, outcome_col))
+
+		var matchup_lbl: Label = UiThemeFactory.make_label(
+			tr("IDME_MATCH_VS_FMT") % [p1_name, p2_name], "label", UiThemeFactory.COL_TEXT
+		)
+		matchup_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		matchup_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		matchup_lbl.clip_text = true
+		matchup_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		top_line.add_child(matchup_lbl)
+
+		top_line.add_child(_make_compact_pill(mode_txt, UiThemeFactory.COL_CYAN))
+
+		var score_lbl: Label = UiThemeFactory.make_label(score_txt, "label", outcome_col.lightened(0.2))
+		score_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		top_line.add_child(score_lbl)
+
+		var meta_lbl: Label = UiThemeFactory.make_label(meta_txt, "caption", UiThemeFactory.COL_MUTED)
+		meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row_vbox.add_child(meta_lbl)
+
+
+func _on_telemetry_filter_pressed(filter_id: String) -> void:
+	if _telemetry_filter == filter_id:
+		return
+	_telemetry_filter = filter_id
+	_play_sfx("ui_beep")
+	_populate_dossier_tab()
+	var target_btn: Control = _telemetry_filter_btns.get(filter_id, null) as Control
+	if target_btn != null and is_instance_valid(target_btn):
+		UiFocusManager.grab_focus_deferred(target_btn)
+
 
 func _build_tab_archive(parent: VBoxContainer) -> void:
 	var bunker_cnt: int = GameState.bunker_files_examined.size()
@@ -764,24 +995,16 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(_account_apply_btn)
 
-	var acc_av_lbl := Label.new()
+	var acc_av_lbl := UiThemeFactory.make_label("BADGE / AVATAR INVESTIGATIVO", "caption", UiThemeFactory.COL_DOSSIER)
 	acc_av_lbl.name = "AccountAvatarLabel"
-	acc_av_lbl.text = "BADGE / AVATAR INVESTIGATIVO"
-	acc_av_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(acc_av_lbl)
-	acc_av_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	edit_vbox.add_child(acc_av_lbl)
 
 	_account_avatar_btns = _build_avatar_selector(
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected, acc_av_lbl
 	)
 
-	var acc_f_lbl := Label.new()
+	var acc_f_lbl := UiThemeFactory.make_label("FIGHTER PREFERITO IN HUB", "caption", UiThemeFactory.COL_DOSSIER)
 	acc_f_lbl.name = "AccountFighterLabel"
-	acc_f_lbl.text = "FIGHTER PREFERITO IN HUB"
-	acc_f_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(acc_f_lbl)
-	acc_f_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	edit_vbox.add_child(acc_f_lbl)
 
 	_account_fighter_btns = _build_fighter_selector(
@@ -922,34 +1145,27 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	if _show_backup_picker:
 		var bkp_panel := PanelContainer.new()
 		bkp_panel.name = "AccountBackupPickerPanel"
-		bkp_panel.add_theme_stylebox_override(
-			"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
+		UiThemeFactory.apply_panel_style(
+			bkp_panel, UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
 		)
 		parent.add_child(bkp_panel)
 
-		var b_vbox := VBoxContainer.new()
-		b_vbox.add_theme_constant_override("separation", 6)
+		var b_vbox := UiThemeFactory.make_vbox(6)
 		bkp_panel.add_child(b_vbox)
 
-		var b_hdr := Label.new()
-		b_hdr.text = tr("IDME_BACKUPS_HEADER")
-		UiThemeFactory.apply_caption(b_hdr)
-		b_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		var b_hdr := UiThemeFactory.make_label(
+			tr("IDME_BACKUPS_HEADER"), "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
+		)
 		b_vbox.add_child(b_hdr)
 
 		var backups: Array[Dictionary] = GameState.list_profile_backups()
 		if backups.is_empty():
-			var empty_lbl := Label.new()
-			empty_lbl.text = tr("IDME_BACKUPS_EMPTY")
-			empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			UiThemeFactory.apply_caption(empty_lbl)
-			empty_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			var empty_lbl := UiThemeFactory.make_label(tr("IDME_BACKUPS_EMPTY"), "caption", UiThemeFactory.COL_MUTED)
 			b_vbox.add_child(empty_lbl)
 		else:
 			for b_idx: int in range(backups.size()):
 				var b_entry: Dictionary = backups[b_idx]
-				var b_row := HBoxContainer.new()
-				b_row.add_theme_constant_override("separation", 8)
+				var b_row := UiThemeFactory.make_hbox(8)
 				b_vbox.add_child(b_row)
 
 				var b_lbl := Label.new()
@@ -1127,7 +1343,13 @@ func _validate_tag_dict(raw_tag: String) -> Dictionary:
 
 func _format_error_with_recovery(raw_error: String, fallback_msg: String) -> String:
 	var clean: String = raw_error.strip_edges()
-	if clean.is_empty() or clean == "Errore" or clean == tr("COMMON_ERROR") or clean == "Errore aggiornamento identità" or clean == tr("IDME_ERR_UPDATE_IDENTITY"):
+	if (
+		clean.is_empty()
+		or clean == "Errore"
+		or clean == tr("COMMON_ERROR")
+		or clean == "Errore aggiornamento identità"
+		or clean == tr("IDME_ERR_UPDATE_IDENTITY")
+	):
 		return fallback_msg
 	var lower: String = clean.to_lower()
 	if lower.contains("riprova") or lower.contains("inserisci") or lower.contains("verifica"):
@@ -1158,8 +1380,7 @@ func _set_account_feedback(text: String, color: Color, is_error: bool = false) -
 	if _account_feedback_lbl == null:
 		return
 	UiThemeFactory.set_accessibility_live(
-		_account_feedback_lbl,
-		AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
+		_account_feedback_lbl, AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
 	)
 	_account_feedback_lbl.text = text
 	UiThemeFactory.set_text_color(_account_feedback_lbl, color)
@@ -1236,8 +1457,7 @@ func _on_onboarding_confirm_pressed() -> void:
 	else:
 		var raw_err: String = str(res.get("error", "")) if res is Dictionary else ""
 		var err_msg: String = _format_error_with_recovery(
-			raw_err,
-			"Impossibile creare il profilo. " + TAG_RECOVERY_HINT
+			raw_err, "Impossibile creare il profilo. " + TAG_RECOVERY_HINT
 		)
 		if _onboarding_error_lbl != null:
 			_onboarding_error_lbl.text = err_msg
@@ -1292,8 +1512,7 @@ func _on_account_apply_pressed() -> void:
 	else:
 		_play_sfx("glitch")
 		var err_msg: String = _format_error_with_recovery(
-			raw_err,
-			"Impossibile aggiornare l'identità. " + TAG_RECOVERY_HINT
+			raw_err, "Impossibile aggiornare l'identità. " + TAG_RECOVERY_HINT
 		)
 		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER, true)
 
@@ -1359,7 +1578,9 @@ func _on_confirm_account_action_pressed() -> void:
 		else:
 			_play_sfx("glitch")
 			_populate_dossier_tab()
-			_set_account_feedback(str(del_res.get("error", tr("IDME_ERR_DELETE_PROFILE"))), UiThemeFactory.COL_DANGER, true)
+			_set_account_feedback(
+				str(del_res.get("error", tr("IDME_ERR_DELETE_PROFILE"))), UiThemeFactory.COL_DANGER, true
+			)
 	elif action == "import":
 		import_backup_from_path(target)
 
@@ -1405,9 +1626,7 @@ func _on_switch_profile_pressed(uid: String) -> void:
 	_init_default_selections(true)
 	_play_sfx("ui_select")
 	_populate_dossier_tab()
-	_set_account_feedback(
-		tr("IDME_PROFILE_ACTIVATED_FMT") % str(GameState.agent_tag), UiThemeFactory.COL_ACCENT, false
-	)
+	_set_account_feedback(tr("IDME_PROFILE_ACTIVATED_FMT") % str(GameState.agent_tag), UiThemeFactory.COL_ACCENT, false)
 	var fallback_ctrl: Control = (
 		_account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
 	)
@@ -1420,7 +1639,10 @@ func _on_new_profile_pressed() -> void:
 
 func _on_export_backup_pressed() -> void:
 	var res: Variant = GameState.export_profile_backup()
-	var backup_fallback: String = "%s Verifica lo spazio su disco e i permessi della cartella salvataggi, poi riprova." % tr("IDME_ERR_EXPORT_BACKUP")
+	var backup_fallback: String = (
+		"%s Verifica lo spazio su disco e i permessi della cartella salvataggi, poi riprova."
+		% tr("IDME_ERR_EXPORT_BACKUP")
+	)
 	if res is Dictionary:
 		if bool(res.get("ok", false)):
 			_play_sfx("dossier")
@@ -1437,46 +1659,6 @@ func _on_export_backup_pressed() -> void:
 		else:
 			_play_sfx("glitch")
 			_set_account_feedback(backup_fallback, UiThemeFactory.COL_DANGER, true)
-
-
-func _on_import_backup_pressed() -> void:
-	var backups_abs: String = ProjectSettings.globalize_path("user://backups")
-	DirAccess.make_dir_recursive_absolute(backups_abs)
-	if _import_dialog == null or not is_instance_valid(_import_dialog):
-		_import_dialog = FileDialog.new()
-		_import_dialog.name = "ImportBackupFileDialog"
-		_import_dialog.title = tr("IDME_IMPORT_DIALOG_TITLE")
-		_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-		_import_dialog.access = FileDialog.ACCESS_USERDATA
-		_import_dialog.filters = PackedStringArray(["*.json ; Backup JSON"])
-		_import_dialog.file_selected.connect(_on_import_backup_file_selected)
-		add_child(_import_dialog)
-	_import_dialog.current_dir = "user://backups"
-	_play_sfx("ui_beep")
-	if DisplayServer.get_name() != "headless":
-		_import_dialog.popup_centered_ratio(0.65)
-
-
-func _on_import_backup_file_selected(path: String) -> void:
-	var res: Dictionary = GameState.import_profile_backup(path)
-	if bool(res.get("ok", false)):
-		_init_default_selections(true)
-		_play_sfx("dossier")
-		_populate_dossier_tab()
-		var restored_tag: String = str(res.get("agent_tag", GameState.agent_tag))
-		var restored_uid: String = str(res.get("slug_uid", GameState.slug_uid))
-		_set_account_feedback(
-			"BACKUP RIPRISTINATO: %s (%s)" % [restored_tag, restored_uid], UiThemeFactory.COL_ACCENT, false
-		)
-		var fallback_ctrl: Control = (
-			_account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
-		)
-		UiFocusManager.grab_focus_deferred(fallback_ctrl)
-	else:
-		_play_sfx("glitch")
-		var import_fallback: String = "Impossibile importare il backup JSON. Verifica che il file selezionato sia un backup valido e riprova."
-		var err_msg: String = _format_error_with_recovery(str(res.get("error", "")), import_fallback)
-		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER, true)
 
 
 func _ordered_avatar_controls(btn_map: Dictionary) -> Array[Control]:
@@ -1544,6 +1726,28 @@ func _wire_dossier_focus_neighbors() -> void:
 	if _close_btn != null and is_instance_valid(_close_btn) and not tab_ctrls.is_empty():
 		UiFocusManager.link_vertical([_close_btn], tab_ctrls)
 
+	if _active_tab == "telemetry":
+		var filter_ctrls: Array[Control] = []
+		for f_def: Dictionary in TELEMETRY_FILTERS:
+			var fid: String = str(f_def.get("id", "all"))
+			var fb: Control = _telemetry_filter_btns.get(fid, null) as Control
+			if fb != null and is_instance_valid(fb):
+				filter_ctrls.append(fb)
+		if not filter_ctrls.is_empty():
+			UiFocusManager.wire_horizontal_chain(filter_ctrls, false)
+			UiFocusManager.link_vertical(tab_ctrls, filter_ctrls)
+			var valid_rows: Array[Control] = []
+			for r_ctrl: Control in _telemetry_focus_rows:
+				if r_ctrl != null and is_instance_valid(r_ctrl):
+					valid_rows.append(r_ctrl)
+			if not valid_rows.is_empty():
+				UiFocusManager.wire_vertical_chain(valid_rows, false)
+				UiFocusManager.link_vertical(filter_ctrls, [valid_rows[0]])
+		else:
+			for tb: Control in tab_ctrls:
+				UiFocusManager.set_neighbor(tb, SIDE_BOTTOM, null)
+		return
+
 	if _active_tab != "account":
 		for tb: Control in tab_ctrls:
 			UiFocusManager.set_neighbor(tb, SIDE_BOTTOM, null)
@@ -1588,8 +1792,3 @@ func _wire_dossier_focus_neighbors() -> void:
 	if not backup_row.is_empty():
 		UiFocusManager.wire_horizontal_chain(backup_row, false)
 		UiFocusManager.link_vertical(prev_row, backup_row)
-
-
-func _safe_grab_focus(ctrl: Control) -> void:
-	if ctrl != null and is_instance_valid(ctrl) and ctrl.is_inside_tree() and ctrl.is_visible_in_tree():
-		ctrl.grab_focus()

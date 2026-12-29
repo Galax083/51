@@ -29,7 +29,12 @@ static func push_scope(scope: UiFocusScope) -> void:
 	var existing_idx: int = _scope_stack.find(scope)
 	if existing_idx >= 0:
 		_scope_stack.remove_at(existing_idx)
-	_scope_stack.append(scope)
+	var insert_idx: int = _scope_stack.size()
+	for i: int in range(_scope_stack.size()):
+		if _scope_stack[i].priority > scope.priority:
+			insert_idx = i
+			break
+	_scope_stack.insert(insert_idx, scope)
 
 
 static func pop_scope(scope: UiFocusScope) -> void:
@@ -67,6 +72,23 @@ static func is_scope_active(scope: UiFocusScope) -> bool:
 
 static func clear_scope_stack() -> void:
 	_scope_stack.clear()
+
+
+static func _unisolate_controls_in_subtree(target_root: Control, opening_scope: UiFocusScope) -> void:
+	if target_root == null or not is_instance_valid(target_root):
+		return
+	for scope: UiFocusScope in _scope_stack:
+		if scope == null or scope == opening_scope:
+			continue
+		var idx: int = scope._isolated_controls.size() - 1
+		while idx >= 0:
+			var entry: Dictionary = scope._isolated_controls[idx]
+			var ctrl: Control = entry.get("control", null) as Control
+			if ctrl != null and is_instance_valid(ctrl):
+				if ctrl == target_root or target_root.is_ancestor_of(ctrl):
+					ctrl.focus_mode = int(entry.get("focus_mode", Control.FOCUS_ALL)) as Control.FocusMode
+					scope._isolated_controls.remove_at(idx)
+			idx -= 1
 
 
 static func is_control_focusable(ctrl: Control) -> bool:
@@ -299,6 +321,7 @@ static func find_control_by_name(root_node: Node, target_name: String) -> Contro
 class UiFocusScope:
 	extends RefCounted
 	var root: Control = null
+	var priority: int = 0
 	var _previous_focus: Control = null
 	var _fallback_focus: Control = null
 	var _search_root: Control = null
@@ -306,9 +329,21 @@ class UiFocusScope:
 	var _isolated_controls: Array[Dictionary] = []
 	var _last_focused_key: String = ""
 	var _is_open: bool = false
+	var _cancel_callback: Callable = Callable()
 
 	func is_open() -> bool:
 		return _is_open
+
+	func set_priority(scope_priority: int) -> void:
+		priority = scope_priority
+		if _is_open:
+			UiFocusManager.push_scope(self)
+
+	func set_cancel_callback(callback: Callable) -> void:
+		_cancel_callback = callback
+
+	func get_cancel_callback() -> Callable:
+		return _cancel_callback
 
 	func set_scroll_container(scroll: ScrollContainer) -> void:
 		_scroll_container = scroll
@@ -363,7 +398,9 @@ class UiFocusScope:
 		initial_focus: Control = null,
 		fallback_focus: Control = null,
 		background_roots: Array[Node] = [],
-		search_root: Control = null
+		search_root: Control = null,
+		scope_priority: Variant = null,
+		cancel_callback: Callable = Callable()
 	) -> void:
 		if modal_root == null or not is_instance_valid(modal_root):
 			return
@@ -374,6 +411,10 @@ class UiFocusScope:
 		root = modal_root
 		_fallback_focus = fallback_focus
 		_search_root = search_root
+		if scope_priority != null:
+			priority = int(scope_priority)
+		if cancel_callback.is_valid():
+			_cancel_callback = cancel_callback
 
 		if not was_open:
 			var vp: Viewport = modal_root.get_viewport()
@@ -387,8 +428,10 @@ class UiFocusScope:
 		else:
 			UiFocusManager.push_scope(self)
 
-		if not _apply_initial_focus(initial_focus):
-			Callable(self, "_apply_initial_focus").call_deferred(initial_focus)
+		if UiFocusManager.is_scope_active(self):
+			UiFocusManager._unisolate_controls_in_subtree(modal_root, self)
+			if not _apply_initial_focus(initial_focus):
+				Callable(self, "_apply_initial_focus").call_deferred(initial_focus)
 
 	func close(restore_focus: bool = true) -> void:
 		if not _is_open:
@@ -406,20 +449,28 @@ class UiFocusScope:
 		_last_focused_key = ""
 
 		if restore_focus:
+			var next_scope: UiFocusScope = UiFocusManager.get_active_scope()
+			if next_scope != null and next_scope.root != null and is_instance_valid(next_scope.root):
+				if prev != null and is_instance_valid(prev) and next_scope._is_inside_scope(prev):
+					if UiFocusManager.is_control_focusable(prev):
+						prev.grab_focus()
+						return
+					UiFocusManager.grab_focus_deferred(prev)
+					return
+				next_scope.restore_focus_by_key(
+					next_scope._search_root, next_scope.get_last_focused_key(), next_scope._fallback_focus
+				)
+				return
 			if prev != null and is_instance_valid(prev):
 				if UiFocusManager.is_control_focusable(prev):
 					prev.grab_focus()
 					return
 				UiFocusManager.grab_focus_deferred(prev)
-				return
-			var next_scope: UiFocusScope = UiFocusManager.get_active_scope()
-			if next_scope != null and next_scope.root != null and is_instance_valid(next_scope.root):
-				next_scope.restore_focus_by_key(
-					next_scope._search_root, next_scope.get_last_focused_key(), next_scope._fallback_focus
-				)
 
 	func _apply_initial_focus(initial_focus: Control) -> bool:
 		if not _is_open or root == null or not is_instance_valid(root):
+			return false
+		if not UiFocusManager.is_scope_active(self):
 			return false
 		if not root.is_inside_tree() or not root.is_visible_in_tree():
 			return false
@@ -466,6 +517,16 @@ class UiFocusScope:
 			return
 		if excluded_root.is_ancestor_of(node):
 			return
+		for other_scope: UiFocusScope in UiFocusManager._scope_stack:
+			if (
+				other_scope != self
+				and other_scope != null
+				and other_scope.is_open()
+				and other_scope.priority > priority
+			):
+				if other_scope.root != null and is_instance_valid(other_scope.root):
+					if node == other_scope.root or other_scope.root.is_ancestor_of(node):
+						return
 		if node is Control:
 			var ctrl: Control = node as Control
 			var iid: int = ctrl.get_instance_id()
@@ -530,6 +591,15 @@ class UiFocusScope:
 		var owner_in_scope: bool = _is_inside_scope(owner)
 		if owner_in_scope and owner != null and not str(owner.name).is_empty():
 			_last_focused_key = str(owner.name)
+
+		if _cancel_callback.is_valid() and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+			if owner is OptionButton and (owner as OptionButton).get_popup().visible:
+				return false
+			var cancel_res: Variant = _cancel_callback.call()
+			if cancel_res is bool and not bool(cancel_res):
+				return false
+			vp.set_input_as_handled()
+			return true
 
 		# Page Up / Page Down keyboard scrolling on active ScrollContainer
 		if active_scroll != null and is_instance_valid(active_scroll) and active_scroll.is_visible_in_tree():
