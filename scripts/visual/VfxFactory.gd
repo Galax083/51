@@ -10,6 +10,7 @@ static var _unit_box: BoxMesh = null
 static var _ring_torus: TorusMesh = null
 static var _slash_torus: TorusMesh = null
 static var _exp_torus: TorusMesh = null
+static var _trap_torus: TorusMesh = null
 static var _muzzle_sphere: SphereMesh = null
 static var _orb_sphere: SphereMesh = null
 static var _proj_sphere_sm: SphereMesh = null
@@ -71,6 +72,14 @@ static func get_explosion_torus() -> TorusMesh:
 		_exp_torus.inner_radius = 1.0
 		_exp_torus.outer_radius = 1.35
 	return _exp_torus
+
+
+static func get_trap_torus() -> TorusMesh:
+	if _trap_torus == null:
+		_trap_torus = TorusMesh.new()
+		_trap_torus.inner_radius = 0.72
+		_trap_torus.outer_radius = 0.85
+	return _trap_torus
 
 
 static func get_muzzle_sphere() -> SphereMesh:
@@ -178,8 +187,16 @@ static func spawn_ring(
 
 
 static func spawn_slash_arc(
-	parent: Node3D, out_list: Array[Dictionary], origin: Vector3, color: Color, target: Vector3
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	origin: Vector3,
+	color: Color,
+	target: Vector3,
+	vfx_pool: VfxPool = null
 ) -> void:
+	if vfx_pool != null:
+		vfx_pool.spawn_slash_arc(out_list, origin, color, target)
+		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = get_slash_torus()
 	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.08, 0.0, false, color, 4.4)
@@ -243,8 +260,12 @@ static func spawn_line_beam(
 	end_pos: Vector3,
 	color: Color,
 	radius: float,
-	dur: float
+	dur: float,
+	vfx_pool: VfxPool = null
 ) -> void:
+	if vfx_pool != null:
+		vfx_pool.spawn_line_beam(out_list, origin, end_pos, color, radius, dur)
+		return
 	var vec := end_pos - origin
 	var length := maxf(0.1, vec.length())
 	var mi := MeshInstance3D.new()
@@ -264,8 +285,17 @@ static func spawn_line_beam(
 
 
 static func spawn_bone_pillars(
-	parent: Node3D, out_list: Array[Dictionary], center: Vector3, forward: Vector3, color: Color, count: int = 5
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	center: Vector3,
+	forward: Vector3,
+	color: Color,
+	count: int = 5,
+	vfx_pool: VfxPool = null
 ) -> void:
+	if vfx_pool != null:
+		vfx_pool.spawn_bone_pillars(out_list, center, forward, color, count)
+		return
 	var fwd := Vector3(forward.x, 0.0, forward.z).normalized()
 	if fwd.length_squared() < 0.01:
 		fwd = Vector3.FORWARD
@@ -301,7 +331,14 @@ static func spawn_occult_seal(
 		spawn_ring(parent, out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
 		spawn_ring(parent, out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
 	spawn_line_beam(
-		parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48
+		parent,
+		out_list,
+		center + Vector3(0.0, 0.05, 0.0),
+		center + Vector3(0.0, 3.45, 0.0),
+		color,
+		radius * 0.24,
+		0.48,
+		vfx_pool
 	)
 	if GameState.reduce_flash_enabled:
 		return
@@ -326,8 +363,13 @@ static func spawn_debris_chunks(
 	count: int,
 	z_bias: float = 0.0,
 	lifetime: float = 4.5,
-	spread_xy: float = 0.4
+	spread_xy: float = 0.4,
+	vfx_pool: VfxPool = null,
+	out_list: Array[Dictionary] = []
 ) -> void:
+	if vfx_pool != null:
+		vfx_pool.spawn_debris_chunks(out_list, origin, color, count, z_bias, lifetime, spread_xy)
+		return
 	var mat := CharacterModelBuilder.make_pbr_mat(color, 0.82, 0.05, false)
 	var mesh := get_unit_box()
 	for i in range(count):
@@ -383,6 +425,37 @@ static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool:
 			if is_instance_valid(n) and n is Node3D:
 				(n as Node3D).position += vel * delta
 			expired = float(entry["life"]) <= 0.0
+		elif kind == "debris":
+			entry["life"] = float(entry.get("life", 0.0)) - delta
+			var vel: Vector3 = entry.get("vel", Vector3.ZERO)
+			var ang_vel: Vector3 = entry.get("ang_vel", Vector3.ZERO)
+			var gy: float = float(entry.get("ground_y", 0.08))
+			vel.y -= 18.0 * delta
+			if is_instance_valid(n) and n is Node3D:
+				var n3 := n as Node3D
+				var cur_pos := n3.global_position if n3.is_inside_tree() else n3.position
+				cur_pos += vel * delta
+				if cur_pos.y <= gy:
+					cur_pos.y = gy
+					if vel.y < -0.6:
+						vel.y = -vel.y * 0.36
+						vel.x *= 0.62
+						vel.z *= 0.62
+						ang_vel *= 0.55
+					else:
+						vel.y = 0.0
+						var damp := maxf(0.0, 1.0 - 8.0 * delta)
+						vel.x *= damp
+						vel.z *= damp
+						ang_vel *= damp
+				if n3.is_inside_tree():
+					n3.global_position = cur_pos
+				else:
+					n3.position = cur_pos
+				n3.rotation += ang_vel * delta
+			entry["vel"] = vel
+			entry["ang_vel"] = ang_vel
+			expired = float(entry["life"]) <= 0.0
 		elif kind == "flash":
 			entry["t"] = float(entry.get("t", 0.0)) + delta
 			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
@@ -422,7 +495,7 @@ static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool:
 			if is_pooled:
 				if is_instance_valid(n):
 					if vfx_pool != null:
-						vfx_pool.release_node(n)
+						vfx_pool.release_node(n, int(entry.get("pool_gen", -1)))
 					elif n is Node3D:
 						(n as Node3D).visible = false
 			elif is_instance_valid(n):

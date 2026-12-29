@@ -1218,7 +1218,7 @@ func _on_character_switched(char_id: String) -> void:
 
 
 func _spawn_crate_shatter(origin: Vector3) -> void:
-	VfxFactory.spawn_debris_chunks(self, origin, Color("#7d522c"), 10, -4.5, 5.5, 1.0)
+	VfxFactory.spawn_debris_chunks(self, origin, Color("#7d522c"), 10, -4.5, 5.5, 1.0, _vfx_pool, _ring_vfx)
 
 
 func _activate_strager_shrine() -> void:
@@ -1274,7 +1274,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		var seg_len := maxf(0.1, seg.length())
 		var seg_dir := seg / seg_len
 		_spawn_muzzle_flash(origin, beam_col)
-		VfxFactory.spawn_line_beam(self, _ring_vfx, origin, end_pos, beam_col, 0.16, 0.30)
+		VfxFactory.spawn_line_beam(self, _ring_vfx, origin, end_pos, beam_col, 0.16, 0.30, _vfx_pool)
 		if _plasma_target and not _relays_done["plasma"]:
 			var tv := _plasma_target.global_position - origin
 			var tt := clampf(tv.dot(seg_dir), 0.0, seg_len)
@@ -1289,7 +1289,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		var ground_c := Vector3(_player.global_position.x, _player.global_position.y + 0.06, _player.global_position.z)
 		_spawn_ring_vfx(ground_c, Color("#39ff6d"), reach * 1.25)
 		_spawn_ring_vfx(ground_c + Vector3(0, 0.22, 0), Color("#a2ffbd"), reach * 0.78)
-		VfxFactory.spawn_bone_pillars(self, _ring_vfx, ground_c, fwd, Color("#39ff6d"), 5)
+		VfxFactory.spawn_bone_pillars(self, _ring_vfx, ground_c, fwd, Color("#39ff6d"), 5, _vfx_pool)
 		_try_smash_crate(origin)
 		if origin.distance_squared_to(_mokujin_pos + Vector3(0, 1.0, 0)) < (reach + 1.0) * (reach + 1.0):
 			_hit_mokujin(char_id)

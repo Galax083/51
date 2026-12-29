@@ -9,6 +9,7 @@ signal music_track_changed(track_id: String, is_playing: bool)
 signal music_mute_changed(is_muted: bool)
 
 const SAMPLE_RATE := 22050
+const SFX_3D_POOL_SIZE := 12
 const AUDIO_BUSES: Array[String] = ["Master", "BGM", "SFX", "UI", "Voice", "Music", "Ambience", "Ambient"]
 const SFX_CAPTION_COOLDOWN_MS: int = 350
 const AMBIENT_CAPTION_ON_THRESHOLD: float = 0.25
@@ -104,11 +105,13 @@ const ANNOUNCER_CUES: Dictionary = {
 
 var _music_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
+var _sfx_3d_players: Array[AudioStreamPlayer3D] = []
 var _ui_players: Array[AudioStreamPlayer] = []
 var _sfx_cache: Dictionary = {}
 var _music_tracks: Dictionary = {}
 var _current_track: String = ""
 var _sfx_cursor: int = 0
+var _sfx_3d_cursor: int = 0
 var _ui_cursor: int = 0
 var _ambient_players: Dictionary = {}
 var _ambient_streams: Dictionary = {}
@@ -181,6 +184,14 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_sfx_players.append(p)
+
+	for i in range(SFX_3D_POOL_SIZE):
+		var p3d := AudioStreamPlayer3D.new()
+		p3d.name = "Sfx3DPlayer_%d" % i
+		p3d.bus = "SFX"
+		p3d.max_distance = 28.0
+		add_child(p3d)
+		_sfx_3d_players.append(p3d)
 
 	for i in range(2):
 		var up := AudioStreamPlayer.new()
@@ -459,17 +470,29 @@ func play_sfx_3d(parent: Node, sfx_name: String, world_pos: Vector3) -> AudioStr
 	var stream := _ensure_sfx_stream(sfx_name)
 	if stream == null:
 		return null
-	var p := AudioStreamPlayer3D.new()
+	if _sfx_3d_players.is_empty():
+		return null
+	var idx := _sfx_3d_cursor
+	_sfx_3d_cursor = (_sfx_3d_cursor + 1) % _sfx_3d_players.size()
+	var p: AudioStreamPlayer3D = _sfx_3d_players[idx]
+	if not is_instance_valid(p):
+		p = AudioStreamPlayer3D.new()
+		p.name = "Sfx3DPlayer_%d" % idx
+		p.bus = "SFX"
+		p.max_distance = 28.0
+		add_child(p)
+		_sfx_3d_players[idx] = p
+	if p.playing:
+		p.stop()
 	p.bus = "SFX"
 	p.max_distance = 28.0
 	p.stream = stream
-	parent.add_child(p)
-	p.global_position = world_pos
-	if DisplayServer.get_name() != "headless":
-		p.finished.connect(p.queue_free)
-		p.play()
+	if p.is_inside_tree():
+		p.global_position = world_pos
 	else:
-		p.queue_free.call_deferred()
+		p.position = world_pos
+	if DisplayServer.get_name() != "headless":
+		p.play()
 	_emit_sfx_caption(sfx_name, "sfx_3d", world_pos, 1.9)
 	return p
 

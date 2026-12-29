@@ -770,7 +770,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 				if col is RigidBody3D and col.has_method("take_damage"):
 					col.call_deferred("take_damage", dmg * 1.4, fwd * 220.0 + Vector3(0, 30.0, 0))
 		_spawn_muzzle_flash(origin, beam_col)
-		VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, beam_col, 0.16, 0.30)
+		VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, beam_col, 0.16, 0.30, _vfx_pool)
 		_spawn_spark_burst(end_pos, beam_col, 14)
 		# Colpisce Mokujin-X e prop fisici lungo il corridoio del raggio
 		var seg := end_pos - origin
@@ -795,7 +795,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		)
 		_spawn_ring_vfx(ground_c, Color("#39ff6d"), reach * 1.25)
 		_spawn_ring_vfx(ground_c + Vector3(0, 0.24, 0), Color("#a2ffbd"), reach * 0.78)
-		VfxFactory.spawn_bone_pillars(self, _vfx_list, ground_c, fwd, Color("#39ff6d"), 5)
+		VfxFactory.spawn_bone_pillars(self, _vfx_list, ground_c, fwd, Color("#39ff6d"), 5, _vfx_pool)
 		_spawn_spark_burst(ground_c + fwd * 1.6 + Vector3(0, 0.5, 0), Color("#66ff33"), 14)
 		_resolve_melee_world_hit(origin, fwd, reach, dmg, char_id)
 	elif vfx_kind == "seal_implosion":

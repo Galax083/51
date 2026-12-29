@@ -1835,17 +1835,14 @@ func select_training_record_slot(slot_idx: int) -> void:
 	var active: int = _dummy_recorder.set_active_slot(slot_idx)
 	_refresh_training_panel_buttons()
 	var frames: int = _dummy_recorder.get_slot_frame_count(active)
-	_flash_banner(
-		"SLOT %d (%d F)" % [active + 1, frames] if frames > 0 else "SLOT %d VUOTO" % (active + 1),
-		0.7
-	)
+	_flash_banner("SLOT %d (%d F)" % [active + 1, frames] if frames > 0 else "SLOT %d VUOTO" % (active + 1), 0.7)
 
 
 func toggle_training_slot_enabled(slot_idx: int = -1) -> void:
 	if not _is_training or _dummy_recorder == null:
 		return
-	var target: int = _dummy_recorder.get_active_slot() if slot_idx < 0 else clampi(
-		slot_idx, 0, TrainingDummyRecorder.SLOT_COUNT - 1
+	var target: int = (
+		_dummy_recorder.get_active_slot() if slot_idx < 0 else clampi(slot_idx, 0, TrainingDummyRecorder.SLOT_COUNT - 1)
 	)
 	var next_on: bool = not _dummy_recorder.is_slot_enabled(target)
 	_dummy_recorder.set_slot_enabled(target, next_on)
@@ -1895,10 +1892,7 @@ func toggle_dummy_recording() -> void:
 		if _training_telemetry != null:
 			_training_telemetry.set_capture_enabled(true)
 		_refresh_training_panel_buttons()
-		_flash_banner(
-			"SLOT %d SALVATO (%d FRAME)" % [slot_num, frames] if frames > 0 else "REC ANNULLATA",
-			0.9
-		)
+		_flash_banner("SLOT %d SALVATO (%d FRAME)" % [slot_num, frames] if frames > 0 else "REC ANNULLATA", 0.9)
 	else:
 		_dummy_recorder.stop_playback()
 		_enemy_fighter.set_training_dummy_mode("record_playback")
@@ -1933,8 +1927,7 @@ func toggle_dummy_playback(loop: bool = true) -> void:
 	if _dummy_recorder.start_playback(loop):
 		_refresh_training_panel_buttons()
 		_flash_banner(
-			"▶ PLAY SLOT %d (%d F)" % [_dummy_recorder.get_playing_slot() + 1, _dummy_recorder.get_frame_count()],
-			0.8
+			"▶ PLAY SLOT %d (%d F)" % [_dummy_recorder.get_playing_slot() + 1, _dummy_recorder.get_frame_count()], 0.8
 		)
 
 
@@ -2332,12 +2325,10 @@ func _refresh_tutorial_hud_texts() -> void:
 	var tgt_c: int = int(state.get("target_count", 1))
 	var passed: bool = bool(state.get("passed", false))
 	var finished: bool = bool(state.get("finished", false))
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 
 	if _tutorial_step_lbl != null:
-		_tutorial_step_lbl.text = (
-			("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total]
-		)
+		_tutorial_step_lbl.text = (("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total])
 	if _tutorial_title_lbl != null:
 		_tutorial_title_lbl.text = str(state.get("title", "")).to_upper()
 	if _tutorial_obj_lbl != null:
@@ -2381,13 +2372,13 @@ func _on_tutorial_progress_changed(_current: int, _target: int, _passed: bool) -
 
 func _on_tutorial_lesson_completed(_lesson_id: String, _lesson_index: int) -> void:
 	_refresh_tutorial_hud_texts()
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	_flash_banner("✓ LEZIONE SUPERATA!" if is_it else "✓ LESSON PASSED!", 1.2)
 
 
 func _on_tutorial_finished(all_completed: bool) -> void:
 	_refresh_tutorial_hud_texts()
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	if all_completed:
 		_flash_banner("✓ COMBAT TUTORIAL COMPLETATO!" if is_it else "✓ COMBAT TUTORIAL COMPLETE!", 2.2)
 	else:
@@ -3097,13 +3088,16 @@ func _init_callout_styles() -> void:
 		"punish": UiThemeFactory.COL_ACCENT,
 	}
 	_callout_styles = {
-		"first_attack": UiThemeFactory.make_accent_border_box_style(
+		"first_attack":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.08, 0.06, 0.02, 0.88), UiThemeFactory.COL_WARN, 4, 2, 4, 10, 4
 		),
-		"counter": UiThemeFactory.make_accent_border_box_style(
+		"counter":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.09, 0.025, 0.035, 0.88), UiThemeFactory.COL_DANGER, 4, 2, 4, 10, 4
 		),
-		"punish": UiThemeFactory.make_accent_border_box_style(
+		"punish":
+		UiThemeFactory.make_accent_border_box_style(
 			Color(0.025, 0.065, 0.09, 0.88), UiThemeFactory.COL_ACCENT, 4, 2, 4, 10, 4
 		),
 	}
@@ -3135,14 +3129,17 @@ func _build_callout_lane(parent: VBoxContainer, lane_name: String, align_right: 
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if align_right else HORIZONTAL_ALIGNMENT_LEFT
 		badge.add_child(lbl)
 		lane.add_child(badge)
-		pool.append(
-			{
-				"panel": badge,
-				"label": lbl,
-				"timer": 0.0,
-				"duration": 0.0,
-				"tween": null,
-			}
+		(
+			pool
+			. append(
+				{
+					"panel": badge,
+					"label": lbl,
+					"timer": 0.0,
+					"duration": 0.0,
+					"tween": null,
+				}
+			)
 		)
 	return pool
 
@@ -3267,26 +3264,38 @@ func _update_name_labels() -> void:
 			_round_pill_lbl.text = "ROUND %d • BO%d" % [_round_num, _best_of]
 
 
+func _release_pooled_or_free(node_var: Variant, is_pooled: bool, pool_gen: int = -1) -> void:
+	if not is_instance_valid(node_var) or not (node_var is Node):
+		return
+	var node := node_var as Node
+	if is_pooled:
+		if _vfx_pool != null and is_instance_valid(_vfx_pool):
+			_vfx_pool.release_node(node, pool_gen)
+		elif node is Node3D:
+			(node as Node3D).visible = false
+	else:
+		node.queue_free()
+
+
 func _clear_dynamic_entities() -> void:
 	for dw in _dropped_weapons:
 		if is_instance_valid(dw):
 			dw.queue_free()
 	_dropped_weapons.clear()
 	for pr in _projectiles:
-		if is_instance_valid(pr.get("node")):
-			(pr["node"] as Node).queue_free()
+		var pr_pooled := bool(pr.get("pooled", false))
+		_release_pooled_or_free(pr.get("node"), pr_pooled, int(pr.get("pool_gen", -1)))
+		if pr.has("light"):
+			_release_pooled_or_free(pr.get("light"), true, int(pr.get("light_pool_gen", -1)))
 	_projectiles.clear()
 	for tr in _traps:
-		if is_instance_valid(tr.get("node")):
-			(tr["node"] as Node).queue_free()
+		_release_pooled_or_free(tr.get("node"), bool(tr.get("pooled", false)), int(tr.get("pool_gen", -1)))
 	_traps.clear()
 	for pop in _popups:
-		if is_instance_valid(pop.get("node")):
-			(pop["node"] as Node).queue_free()
+		_release_pooled_or_free(pop.get("node"), bool(pop.get("pooled", false)), int(pop.get("pool_gen", -1)))
 	_popups.clear()
 	for vf in _vfx_list:
-		if is_instance_valid(vf.get("node")):
-			(vf["node"] as Node).queue_free()
+		_release_pooled_or_free(vf.get("node"), bool(vf.get("pooled", false)), int(vf.get("pool_gen", -1)))
 	_vfx_list.clear()
 
 
@@ -3567,7 +3576,13 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 			else Vector3.FORWARD
 		)
 		VfxFactory.spawn_bone_pillars(
-			self, _vfx_list, Vector3(attacker.global_position.x, 0.0, attacker.global_position.z), fwd, trail_col, 5
+			self,
+			_vfx_list,
+			Vector3(attacker.global_position.x, 0.0, attacker.global_position.z),
+			fwd,
+			trail_col,
+			5,
+			_vfx_pool
 		)
 	var mv_id_fx := str(mv.get("move_id", ""))
 	if mv_id_fx.is_empty() and attacker.sim.active_move != null:
@@ -3597,39 +3612,66 @@ func _on_projectile_requested(attacker: FighterActor, mv: Dictionary, origin: Ve
 	var spd := float(mv.get("proj_speed", 20.0))
 	var burst := maxi(1, int(mv.get("burst_count", 1)))
 	var sm := VfxFactory.get_proj_sphere(burst > 1)
-	var mat := CharacterModelBuilder.make_pbr_mat(col, 0.08, 0.0, false, col, 5.5)
+	var fallback_mat: StandardMaterial3D = null
+	if _vfx_pool == null:
+		fallback_mat = CharacterModelBuilder.make_pbr_mat(col, 0.08, 0.0, false, col, 5.5)
 	for b in range(burst):
 		var spread := (float(b) - float(burst - 1) * 0.5) * 0.08
 		var dir := forward.rotated(Vector3.UP, spread)
-		var mi := MeshInstance3D.new()
-		mi.mesh = sm
-		mi.material_override = mat
-		mi.position = origin + dir * (float(b) * 0.45)
-		add_child(mi)
-		if b == 0:
-			var pl := OmniLight3D.new()
-			pl.light_color = col
-			pl.light_energy = 2.8
-			pl.omni_range = 5.5
-			pl.shadow_enabled = false
-			pl.distance_fade_enabled = true
-			pl.distance_fade_begin = 18.0
-			pl.distance_fade_length = 6.0
-			mi.add_child(pl)
-		_projectiles.append(
-			{
-				"node": mi,
-				"vel": dir * spd,
-				"attacker": attacker,
-				"move": mv,
-				"dmg_scale": 1.0 / float(burst),
-				"life": 1.6
-			}
-		)
+		var spawn_pos := origin + dir * (float(b) * 0.45)
+		var mi: MeshInstance3D = null
+		var pooled := false
+		var pool_gen := -1
+		var lead_light: OmniLight3D = null
+		var light_gen := -1
+		if _vfx_pool != null:
+			mi = _vfx_pool.acquire_projectile(spawn_pos, col, burst > 1)
+			if mi != null:
+				pooled = true
+				pool_gen = int(mi.get_meta("pool_gen", 0))
+				if b == 0:
+					lead_light = _vfx_pool.acquire_light(spawn_pos, col, 2.8, 5.5, true)
+					if lead_light != null:
+						light_gen = int(lead_light.get_meta("pool_gen", 0))
+		if mi == null:
+			mi = MeshInstance3D.new()
+			mi.mesh = sm
+			mi.material_override = (
+				fallback_mat
+				if fallback_mat != null
+				else CharacterModelBuilder.make_pbr_mat(col, 0.08, 0.0, false, col, 5.5)
+			)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position = spawn_pos
+			add_child(mi)
+			if b == 0:
+				var pl := OmniLight3D.new()
+				pl.light_color = col
+				pl.light_energy = 2.8
+				pl.omni_range = 5.5
+				pl.shadow_enabled = false
+				pl.distance_fade_enabled = true
+				pl.distance_fade_begin = 18.0
+				pl.distance_fade_length = 6.0
+				mi.add_child(pl)
+		var entry: Dictionary = {
+			"node": mi,
+			"vel": dir * spd,
+			"attacker": attacker,
+			"move": mv,
+			"dmg_scale": 1.0 / float(burst),
+			"life": 1.6,
+			"pooled": pooled,
+			"pool_gen": pool_gen,
+		}
+		if lead_light != null:
+			entry["light"] = lead_light
+			entry["light_pool_gen"] = light_gen
+		_projectiles.append(entry)
 
 
 func _spawn_line_fx(origin: Vector3, end_pos: Vector3, color: Color, radius: float, dur: float) -> void:
-	VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, color, radius, dur)
+	VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, color, radius, dur, _vfx_pool)
 
 
 func _on_beam_requested(_attacker: FighterActor, mv: Dictionary, origin: Vector3, end_pos: Vector3) -> void:
@@ -3647,24 +3689,38 @@ func _on_pull_requested(_attacker: FighterActor, mv: Dictionary, origin: Vector3
 func _on_trap_requested(attacker: FighterActor, mv: Dictionary, target_pos: Vector3) -> void:
 	var col: Color = mv.get("trail", Color("#b466ff"))
 	var rad := float(mv.get("trap_radius", 2.9))
-	var mi := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = rad * 0.72
-	tm.outer_radius = rad * 0.85
-	mi.mesh = tm
-	mi.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.12, 0.0, false, col, 3.8)
-	mi.position = Vector3(target_pos.x, 0.08, target_pos.z)
-	add_child(mi)
-	_traps.append(
-		{
-			"node": mi,
-			"pos": Vector3(target_pos.x, 0.0, target_pos.z),
-			"radius": rad,
-			"timer": 0.55,
-			"attacker": attacker,
-			"move": mv,
-			"color": col
-		}
+	var trap_pos := Vector3(target_pos.x, 0.08, target_pos.z)
+	var mi: MeshInstance3D = null
+	var pooled := false
+	var pool_gen := -1
+	if _vfx_pool != null:
+		mi = _vfx_pool.acquire_trap(trap_pos, col, rad)
+		if mi != null:
+			pooled = true
+			pool_gen = int(mi.get_meta("pool_gen", 0))
+	if mi == null:
+		mi = MeshInstance3D.new()
+		mi.mesh = VfxFactory.get_trap_torus()
+		mi.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.12, 0.0, false, col, 3.8)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.scale = Vector3(rad, rad, rad)
+		mi.position = trap_pos
+		add_child(mi)
+	(
+		_traps
+		. append(
+			{
+				"node": mi,
+				"pos": Vector3(target_pos.x, 0.0, target_pos.z),
+				"radius": rad,
+				"timer": 0.55,
+				"attacker": attacker,
+				"move": mv,
+				"color": col,
+				"pooled": pooled,
+				"pool_gen": pool_gen,
+			}
+		)
 	)
 
 
@@ -3676,21 +3732,43 @@ func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
 
 
 func _spawn_slash_arc(origin: Vector3, color: Color, target: Vector3) -> void:
-	VfxFactory.spawn_slash_arc(self, _vfx_list, origin, color, target)
+	VfxFactory.spawn_slash_arc(self, _vfx_list, origin, color, target, _vfx_pool)
 
 
 func _spawn_popup(pos: Vector3, text: String, color: Color) -> void:
-	var lbl := Label3D.new()
-	lbl.text = text
-	lbl.position = pos + Vector3(randf_range(-0.3, 0.3), 1.85, 0.0)
-	lbl.modulate = color
-	lbl.font_size = 42
-	lbl.outline_size = 10
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(lbl)
+	var spawn_pos := pos + Vector3(randf_range(-0.3, 0.3), 1.85, 0.0)
+	var lbl: Label3D = null
+	var pooled := false
+	var pool_gen := -1
+	if _vfx_pool != null:
+		lbl = _vfx_pool.acquire_popup(spawn_pos, text, color)
+		if lbl != null:
+			pooled = true
+			pool_gen = int(lbl.get_meta("pool_gen", 0))
+	if lbl == null:
+		lbl = Label3D.new()
+		lbl.text = text
+		lbl.position = spawn_pos
+		lbl.modulate = color
+		lbl.font_size = 42
+		lbl.outline_size = 10
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(lbl)
 	var popup_dur: float = GameState.get_banner_duration(0.85)
 	var popup_vel_y: float = 1.65 * (0.85 / maxf(0.01, popup_dur))
-	_popups.append({"node": lbl, "life": popup_dur, "max_life": popup_dur, "vel_y": popup_vel_y})
+	(
+		_popups
+		. append(
+			{
+				"node": lbl,
+				"life": popup_dur,
+				"max_life": popup_dur,
+				"vel_y": popup_vel_y,
+				"pooled": pooled,
+				"pool_gen": pool_gen,
+			}
+		)
+	)
 
 
 func _on_status_tick(victim: FighterActor, dmg: float, status_id: String) -> void:
@@ -3818,7 +3896,7 @@ func _on_attack_landed(
 				_e_combo_tween.tween_property(_e_combo_panel, "scale", Vector2.ONE, 0.14)
 
 	if not is_blocked and (attacker == _player_fighter or attacker == _enemy_fighter):
-		var is_enemy_att: bool = (attacker == _enemy_fighter)
+		var is_enemy_att: bool = attacker == _enemy_fighter
 		if not _round_first_attack_awarded:
 			_round_first_attack_awarded = true
 			_push_callout(is_enemy_att, "first_attack", "FIRST ATTACK")
@@ -3852,7 +3930,9 @@ func spawn_ground_impact_vfx(world_pos: Vector3, intensity: float = 1.0) -> void
 		clampi(int(roundf(4.0 * intensity)), 3, 8),
 		0.0,
 		3.2 + intensity,
-		0.35
+		0.35,
+		_vfx_pool,
+		_vfx_list
 	)
 	if is_inside_tree():
 		for node in get_tree().get_nodes_in_group("physics_props"):
@@ -3936,11 +4016,7 @@ func _finalize_ko_slowmo() -> void:
 		_enemy_fighter.set_victory()
 		var p2_perfect: bool = _is_fighter_full_hp(_enemy_fighter)
 		var p2_label: String = "P2" if _p2_is_local else "CPU"
-		_banner_lbl.text = (
-			"PERFECT K.O.! — PUNTO %s" % p2_label
-			if p2_perfect
-			else "K.O.! — PUNTO %s" % p2_label
-		)
+		_banner_lbl.text = ("PERFECT K.O.! — PUNTO %s" % p2_label if p2_perfect else "K.O.! — PUNTO %s" % p2_label)
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"
@@ -4128,7 +4204,10 @@ func _process(delta: float) -> void:
 		var tr: Dictionary = _traps[i]
 		tr["timer"] = float(tr["timer"]) - delta
 		var tn: Node3D = tr["node"]
-		if is_instance_valid(tn):
+		var tr_pooled := bool(tr.get("pooled", false))
+		var tr_gen := int(tr.get("pool_gen", -1))
+		var tn_active := is_instance_valid(tn) and (not tr_pooled or int(tn.get_meta("pool_gen", -1)) == tr_gen)
+		if tn_active:
 			tn.rotation.y += delta * 4.5
 		if float(tr["timer"]) <= 0.0:
 			var tpos: Vector3 = tr["pos"]
@@ -4148,18 +4227,32 @@ func _process(delta: float) -> void:
 				)
 				if flat_dist <= rad:
 					att.apply_move_to_victim(mv, att.opponent)
-			if is_instance_valid(tn):
-				tn.queue_free()
+			_release_pooled_or_free(tn, tr_pooled, tr_gen)
 			_traps.remove_at(i)
 
 	for i in range(_projectiles.size() - 1, -1, -1):
 		var pr: Dictionary = _projectiles[i]
 		pr["life"] = float(pr["life"]) - delta
 		var n: Node3D = pr["node"]
+		var pr_pooled := bool(pr.get("pooled", false))
+		var pr_gen := int(pr.get("pool_gen", -1))
+		var pl: OmniLight3D = pr.get("light") as OmniLight3D
+		var pl_gen := int(pr.get("light_pool_gen", -1))
+		var n_active := is_instance_valid(n) and (not pr_pooled or int(n.get_meta("pool_gen", -1)) == pr_gen)
 		var att: FighterActor = pr["attacker"]
 		var mv: Dictionary = pr["move"]
-		if is_instance_valid(n):
+		if pr_pooled and not n_active:
+			if pl != null:
+				_release_pooled_or_free(pl, true, pl_gen)
+			_projectiles.remove_at(i)
+			continue
+		if n_active:
 			n.position += pr["vel"] * delta
+			if pl != null and is_instance_valid(pl) and int(pl.get_meta("pool_gen", -1)) == pl_gen:
+				if pl.is_inside_tree() and n.is_inside_tree():
+					pl.global_position = n.global_position
+				else:
+					pl.position = n.position
 			if (
 				is_instance_valid(att)
 				and att.opponent
@@ -4170,21 +4263,27 @@ func _process(delta: float) -> void:
 					att.apply_move_to_victim(mv, att.opponent, float(pr.get("dmg_scale", 1.0)))
 					pr["life"] = 0.0
 		if float(pr["life"]) <= 0.0:
-			if is_instance_valid(n):
-				n.queue_free()
+			_release_pooled_or_free(n, pr_pooled, pr_gen)
+			if pl != null:
+				_release_pooled_or_free(pl, true, pl_gen)
 			_projectiles.remove_at(i)
 
 	for i in range(_popups.size() - 1, -1, -1):
 		var pop: Dictionary = _popups[i]
 		pop["life"] = float(pop["life"]) - delta
 		var lbl: Label3D = pop["node"]
-		if is_instance_valid(lbl):
+		var pop_pooled := bool(pop.get("pooled", false))
+		var pop_gen := int(pop.get("pool_gen", -1))
+		var lbl_active := is_instance_valid(lbl) and (not pop_pooled or int(lbl.get_meta("pool_gen", -1)) == pop_gen)
+		if pop_pooled and not lbl_active:
+			_popups.remove_at(i)
+			continue
+		if lbl_active:
 			lbl.position.y += float(pop["vel_y"]) * delta
 			var max_life: float = maxf(0.01, float(pop.get("max_life", 0.85)))
 			lbl.modulate.a = clampf(float(pop["life"]) / max_life, 0.0, 1.0)
 		if float(pop["life"]) <= 0.0:
-			if is_instance_valid(lbl):
-				lbl.queue_free()
+			_release_pooled_or_free(lbl, pop_pooled, pop_gen)
 			_popups.remove_at(i)
 
 	VfxFactory.update_vfx_list(_vfx_list, delta, _vfx_pool)
