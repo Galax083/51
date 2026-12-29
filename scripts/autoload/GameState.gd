@@ -127,6 +127,11 @@ var pending_match: Dictionary = {
 	"opponent_id": "sonny_sawjer",
 	"arena_id": "owl_cave_arena",
 	"cage_enabled": false,
+	"p2_control_mode": "cpu",
+	"p1_control_scheme": "p1_default",
+	"p2_control_scheme": "cpu",
+	"p1_device_id": -1,
+	"p2_device_id": -1,
 }
 var owl_cave_cage_enabled: bool = false
 var equipped_accessories: Array[String] = []

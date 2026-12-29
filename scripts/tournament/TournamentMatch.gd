@@ -151,6 +151,7 @@ var _pause_hold_active: bool = false
 var _pause_hold_elapsed: float = 0.0
 var _end_panel: PanelContainer
 var _rematch_btn: Button
+var _swap_sides_btn: Button = null
 var _char_select_btn: Button
 var _stage_select_btn: Button
 var _end_return_btn: Button
@@ -159,6 +160,9 @@ var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusS
 var _training_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _movelist_opened_from_pause: bool = false
 var _p2_is_local: bool = false
+var _p1_control_scheme: String = "p1_default"
+var _p2_control_scheme: String = "cpu"
+var _sides_swapped_pending: bool = false
 var _match_mode: String = "match"
 var _pause_layer: CanvasLayer = null
 var _pause_modal: ArenaPauseModal = null
@@ -422,7 +426,21 @@ func _ready() -> void:
 		_:
 			p1_scheme = "p1_default"
 			p2_scheme = "cpu"
+	var explicit_p1_scheme: String = str(match_cfg.get("p1_control_scheme", "")).strip_edges()
+	var explicit_p2_scheme: String = str(match_cfg.get("p2_control_scheme", "")).strip_edges()
+	var explicit_p1_dev: int = int(match_cfg.get("p1_device_id", -1))
+	var explicit_p2_dev: int = int(match_cfg.get("p2_device_id", -1))
+	if not explicit_p1_scheme.is_empty():
+		p1_scheme = explicit_p1_scheme
+	if not explicit_p2_scheme.is_empty():
+		p2_scheme = explicit_p2_scheme
+	if _match_mode == "training" or _match_mode == "tournament_bracket":
+		p2_scheme = "cpu"
+		explicit_p2_dev = -1
+	_p1_control_scheme = p1_scheme
+	_p2_control_scheme = p2_scheme
 	_p2_is_local = (p2_scheme != "cpu")
+	_sides_swapped_pending = false
 
 	var is_mirror_match: bool = p_id.to_lower() == e_id.to_lower()
 
@@ -444,7 +462,7 @@ func _ready() -> void:
 		_enemy_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_enemy_fighter.configure_control(2, p2_scheme)
 	_enemy_fighter.set_ai_difficulty(diff)
-	_init_slot_device_bindings(p1_scheme, p2_scheme)
+	_init_slot_device_bindings(p1_scheme, p2_scheme, explicit_p1_dev, explicit_p2_dev)
 
 	_arena_cam.set_fighters(_player_fighter, _enemy_fighter)
 
@@ -1187,6 +1205,16 @@ func _build_hud(arena_id: String) -> void:
 	_rematch_btn.custom_minimum_size = Vector2(0, 42)
 	_rematch_btn.pressed.connect(instant_rematch)
 	evb.add_child(_rematch_btn)
+	_swap_sides_btn = Button.new()
+	_swap_sides_btn.name = "PostMatchSwapSidesButton"
+	_swap_sides_btn.text = "⇄  SCAMBIA LATI (P1 ↔ P2)"
+	_swap_sides_btn.custom_minimum_size = Vector2(0, 40)
+	_swap_sides_btn.visible = _p2_is_local
+	UiThemeFactory.style_button_colors(
+		_swap_sides_btn, UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.92), Color(-1, -1, -1, -1), 1
+	)
+	_swap_sides_btn.pressed.connect(_swap_local_sides)
+	evb.add_child(_swap_sides_btn)
 	_char_select_btn = Button.new()
 	_char_select_btn.name = "PostMatchCharSelectButton"
 	_char_select_btn.text = "⚔  SELEZIONA PERSONAGGIO"
@@ -1205,7 +1233,12 @@ func _build_hud(arena_id: String) -> void:
 	_end_return_btn.custom_minimum_size = Vector2(0, 40)
 	_end_return_btn.pressed.connect(_return_to_hub_or_title)
 	evb.add_child(_end_return_btn)
-	var end_buttons: Array[Control] = [_rematch_btn, _char_select_btn, _stage_select_btn, _end_return_btn]
+	var end_buttons: Array[Control] = [_rematch_btn]
+	if _p2_is_local:
+		end_buttons.append(_swap_sides_btn)
+	end_buttons.append(_char_select_btn)
+	end_buttons.append(_stage_select_btn)
+	end_buttons.append(_end_return_btn)
 	_wire_vertical_focus_chain(end_buttons)
 
 	# --- 2P HOLD-TO-PAUSE COMPACT BADGE (hidden during active combat unless holding pause) ---
@@ -2670,6 +2703,11 @@ func instant_rematch() -> void:
 				return
 		_return_to_hub_or_title()
 		return
+	if _sides_swapped_pending:
+		_sides_swapped_pending = false
+		_end_focus_scope.close(false)
+		get_tree().reload_current_scene()
+		return
 	_p_rounds = 0
 	_e_rounds = 0
 	_round_num = 1
@@ -3891,7 +3929,64 @@ func debug_get_fighters() -> Dictionary:
 	}
 
 
-func _init_slot_device_bindings(p1_scheme: String, p2_scheme: String) -> void:
+func _swap_local_sides() -> void:
+	if not _p2_is_local:
+		return
+	var pm: Dictionary = GameState.pending_match.duplicate(true)
+	var fallback_p1_id: String = _player_fighter.fighter_id if _player_fighter != null else "nastysean"
+	var fallback_p2_id: String = _enemy_fighter.fighter_id if _enemy_fighter != null else "sonny_sawjer"
+	var cur_p1_id: String = str(pm.get("player_id", fallback_p1_id))
+	var cur_p2_id: String = str(pm.get("opponent_id", fallback_p2_id))
+	var cur_p1_scheme: String = str(pm.get("p1_control_scheme", _p1_control_scheme)).strip_edges()
+	var cur_p2_scheme: String = str(pm.get("p2_control_scheme", _p2_control_scheme)).strip_edges()
+	if cur_p1_scheme.is_empty():
+		cur_p1_scheme = _p1_control_scheme
+	if cur_p2_scheme.is_empty():
+		cur_p2_scheme = _p2_control_scheme
+	var cur_p1_dev: int = int(pm.get("p1_device_id", int(_slot_bound_device.get(1, -1))))
+	var cur_p2_dev: int = int(pm.get("p2_device_id", int(_slot_bound_device.get(2, -1))))
+
+	pm["player_id"] = cur_p2_id
+	pm["opponent_id"] = cur_p1_id
+	pm["form_id"] = ""
+	pm["p1_control_scheme"] = cur_p2_scheme
+	pm["p2_control_scheme"] = cur_p1_scheme
+	pm["p1_device_id"] = cur_p2_dev
+	pm["p2_device_id"] = cur_p1_dev
+	pm["p2_control_mode"] = _resolve_p2_mode_for_schemes(cur_p2_scheme, cur_p1_scheme)
+	GameState.pending_match = pm
+	_sides_swapped_pending = not _sides_swapped_pending
+	if has_node("/root/AudioManager"):
+		get_node("/root/AudioManager").call("play_sfx", "ui_select")
+	if _swap_sides_btn != null and is_instance_valid(_swap_sides_btn):
+		_swap_sides_btn.text = (
+			"✓  LATI SCAMBIATI (P1: %s ↔ P2: %s)" % [cur_p2_id.to_upper(), cur_p1_id.to_upper()]
+			if _sides_swapped_pending
+			else "⇄  SCAMBIA LATI (P1 ↔ P2)"
+		)
+	if _end_summary_lbl != null and is_instance_valid(_end_summary_lbl):
+		var swap_note: String = (
+			"\nProssimo set: P1 %s vs P2 %s" % [cur_p2_id.to_upper(), cur_p1_id.to_upper()]
+			if _sides_swapped_pending
+			else "\nOrdine lati ripristinato: P1 %s vs P2 %s" % [cur_p2_id.to_upper(), cur_p1_id.to_upper()]
+		)
+		var base_txt: String = _end_summary_lbl.text.split("\nProssimo set:")[0].split("\nOrdine lati ripristinato:")[0]
+		_end_summary_lbl.text = base_txt + swap_note
+
+
+func _resolve_p2_mode_for_schemes(p1_scheme: String, p2_scheme: String) -> String:
+	if p2_scheme == "cpu" or p2_scheme.is_empty():
+		return "cpu"
+	if p1_scheme.begins_with("pad_") and p2_scheme.begins_with("pad_"):
+		return "pad_vs_pad"
+	if p1_scheme == "kbm_only" or p2_scheme == "kbm_only":
+		return "kbm_vs_pad"
+	return "shared_kb"
+
+
+func _init_slot_device_bindings(
+	p1_scheme: String, p2_scheme: String, explicit_p1_dev: int = -1, explicit_p2_dev: int = -1
+) -> void:
 	_slot_disconnected[1] = false
 	_slot_disconnected[2] = false
 	_slot_bound_device[1] = -1
@@ -3902,33 +3997,45 @@ func _init_slot_device_bindings(p1_scheme: String, p2_scheme: String) -> void:
 		im.call("clear_all_player_devices")
 
 	if p1_scheme.begins_with("pad_"):
-		var dev1: int = -1
-		if _player_fighter != null and _player_fighter.input_channel != null:
+		var dev1: int = explicit_p1_dev
+		if dev1 < 0 and _player_fighter != null and _player_fighter.input_channel != null:
 			dev1 = _player_fighter.input_channel.joy_device_id
 		if dev1 < 0:
 			var slot_str1: String = p1_scheme.substr(4)
 			var slot_idx1: int = int(slot_str1) if slot_str1.is_valid_int() else 0
-			dev1 = int(im.call("get_joypad_device_for_slot", slot_idx1)) if im != null else -1
+			if im != null and bool(im.call("is_joypad_connected", slot_idx1)):
+				dev1 = slot_idx1
+			else:
+				dev1 = int(im.call("get_joypad_device_for_slot", slot_idx1)) if im != null else -1
 		_slot_bound_device[1] = dev1
 		_p1_using_gamepad = true
 		if im != null and dev1 >= 0:
 			im.call("assign_player_device", 1, dev1)
 	elif p1_scheme == "p1_default" and not _p2_is_local and im != null:
-		var last_id: int = int(im.get("last_joy_id"))
-		var cur_dev: String = str(im.get("current_device"))
-		if last_id >= 0 and bool(im.call("is_joypad_connected", last_id)):
-			_slot_bound_device[1] = last_id
-			_p1_using_gamepad = (cur_dev != InputManager.DEVICE_KBM)
-			im.call("assign_player_device", 1, last_id)
+		var dev1_default: int = explicit_p1_dev
+		if dev1_default >= 0 and bool(im.call("is_joypad_connected", dev1_default)):
+			_slot_bound_device[1] = dev1_default
+			_p1_using_gamepad = true
+			im.call("assign_player_device", 1, dev1_default)
+		else:
+			var last_id: int = int(im.get("last_joy_id"))
+			var cur_dev: String = str(im.get("current_device"))
+			if last_id >= 0 and bool(im.call("is_joypad_connected", last_id)):
+				_slot_bound_device[1] = last_id
+				_p1_using_gamepad = (cur_dev != InputManager.DEVICE_KBM)
+				im.call("assign_player_device", 1, last_id)
 
 	if _p2_is_local and p2_scheme.begins_with("pad_"):
-		var dev2: int = -1
-		if _enemy_fighter != null and _enemy_fighter.input_channel != null:
+		var dev2: int = explicit_p2_dev
+		if dev2 < 0 and _enemy_fighter != null and _enemy_fighter.input_channel != null:
 			dev2 = _enemy_fighter.input_channel.joy_device_id
 		if dev2 < 0:
 			var slot_str2: String = p2_scheme.substr(4)
 			var slot_idx2: int = int(slot_str2) if slot_str2.is_valid_int() else 1
-			dev2 = int(im.call("get_joypad_device_for_slot", slot_idx2)) if im != null else -1
+			if im != null and bool(im.call("is_joypad_connected", slot_idx2)):
+				dev2 = slot_idx2
+			else:
+				dev2 = int(im.call("get_joypad_device_for_slot", slot_idx2)) if im != null else -1
 		_slot_bound_device[2] = dev2
 		if im != null and dev2 >= 0:
 			im.call("assign_player_device", 2, dev2)

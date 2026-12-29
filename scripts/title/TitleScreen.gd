@@ -73,6 +73,22 @@ var _selected_opponent_id: String = "sonny_sawjer"
 var _selected_arena_id: String = "owl_cave_arena"
 var _selected_best_of: int = 3
 var _selected_p2_mode: String = "cpu"
+var _p1_control_scheme: String = "p1_default"
+var _p2_control_scheme: String = "cpu"
+var _p1_device_id: int = -1
+var _p2_device_id: int = -1
+var _p1_cursor_idx: int = 0
+var _p2_cursor_idx: int = 1
+var _p1_locked_in: bool = false
+var _p2_locked_in: bool = false
+var _side_select_active: bool = false
+var _side_select_panel: LocalSideSelectPanel = null
+var _roster_slot_buttons: Array[Button] = []
+var _roster_dual_status_lbl: Label = null
+var _roster_pick_p1_btn: Button = null
+var _roster_pick_p2_btn: Button = null
+var _roster_side_toggle_btn: Button = null
+var _roster_joy_axis_latches: Dictionary = {}
 var _selected_pick_target: String = "p1"
 var _selected_bracket_size: int = 8
 var _selected_dummy_mode: String = "stand"
@@ -878,6 +894,15 @@ func _input(event: InputEvent) -> void:
 		if _loading_focus_scope.handle_input(event):
 			return
 	elif _modal_layer != null and _modal_layer.visible:
+		if _active_modal_kind == "tournament" and _active_tournament_tab == "roster":
+			if _side_select_active and _side_select_panel != null and is_instance_valid(_side_select_panel):
+				if _side_select_panel.handle_device_input(event):
+					get_viewport().set_input_as_handled()
+					return
+			elif _is_local_2p_active():
+				if _handle_dual_cursor_roster_input(event):
+					get_viewport().set_input_as_handled()
+					return
 		if _modal_focus_scope.handle_input(event, _modal_scroll):
 			return
 
@@ -1060,6 +1085,14 @@ func _clear_modal_body() -> void:
 	_active_modal_kind = ""
 	_modal_tab_buttons.clear()
 	_modal_tab_content = null
+	_side_select_panel = null
+	_side_select_active = false
+	_roster_slot_buttons.clear()
+	_roster_dual_status_lbl = null
+	_roster_pick_p1_btn = null
+	_roster_pick_p2_btn = null
+	_roster_side_toggle_btn = null
+	_roster_joy_axis_latches.clear()
 	_clear_container_children(_modal_body)
 	_sync_process_state()
 
@@ -1100,6 +1133,15 @@ func _start_tournament_match(mode: String = "match") -> void:
 			break
 	if not valid_opp:
 		opp_id = "sonny_sawjer"
+	var launch_p2_mode: String = _selected_p2_mode if mode == "match" else "cpu"
+	var launch_p1_scheme: String = _p1_control_scheme
+	var launch_p2_scheme: String = _p2_control_scheme if mode == "match" else "cpu"
+	var launch_p1_dev: int = _p1_device_id
+	var launch_p2_dev: int = _p2_device_id if mode == "match" else -1
+	if mode != "match":
+		if launch_p1_scheme == "kb_shared_p1" or launch_p1_scheme == "kb_shared_p2" or launch_p1_scheme == "kbm_only":
+			launch_p1_scheme = "p1_default"
+			launch_p1_dev = -1
 	GameState.pending_match = {
 		"player_id": p_id,
 		"form_id": _selected_form_id,
@@ -1109,7 +1151,11 @@ func _start_tournament_match(mode: String = "match") -> void:
 		"best_of": _selected_best_of,
 		"dummy_mode": _selected_dummy_mode,
 		"cage_enabled": GameState.owl_cave_cage_enabled,
-		"p2_control_mode": _selected_p2_mode if mode == "match" else "cpu",
+		"p2_control_mode": launch_p2_mode,
+		"p1_control_scheme": launch_p1_scheme,
+		"p2_control_scheme": launch_p2_scheme,
+		"p1_device_id": launch_p1_dev,
+		"p2_device_id": launch_p2_dev,
 		"ai_difficulty": GameState.ai_difficulty,
 	}
 	var err := request_async_scene_load(TOURNAMENT_SCENE_PATH)
@@ -2249,6 +2295,7 @@ func _refresh_tournament_tab_styles() -> void:
 
 
 func _open_tournament_modal(active_tab: String = "roster") -> void:
+	_hydrate_roster_from_pending_match()
 	if _active_modal_kind == "tournament" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
 		_refresh_tournament_tab(active_tab)
 		return
@@ -2294,6 +2341,13 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	_refresh_tournament_tab_styles()
 	_preview_rig = null
 	_preview_mount = null
+	_side_select_panel = null
+	_roster_slot_buttons.clear()
+	_roster_dual_status_lbl = null
+	_roster_pick_p1_btn = null
+	_roster_pick_p2_btn = null
+	_roster_side_toggle_btn = null
+	_roster_joy_axis_latches.clear()
 	_clear_container_children(_modal_tab_content)
 	_sync_process_state()
 
@@ -2453,51 +2507,50 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		_restore_tab_focus(restore_focus_name)
 		return
 
-	var pick_bar := UiThemeFactory.make_hbox(10)
+	_side_select_panel = LocalSideSelectPanel.new()
+	_side_select_panel.name = "LocalSideSelectPanel"
+	_side_select_panel.set_input_active(_side_select_active)
+	_side_select_panel.assignment_changed.connect(_on_side_select_assignment_changed)
+	_side_select_panel.selection_confirmed.connect(_on_side_select_confirmed)
+	_side_select_panel.cancel_requested.connect(_on_side_select_cancelled)
+	tab_root.add_child(_side_select_panel)
+	_side_select_panel.apply_config(_get_current_side_config())
+
+	var pick_bar := UiThemeFactory.make_hflow(10, 6)
 	tab_root.add_child(pick_bar)
+	var side_toggle_btn := Button.new()
+	side_toggle_btn.name = "SideSelectModeToggleBtn"
+	side_toggle_btn.pressed.connect(_on_toggle_side_select_input)
+	pick_bar.add_child(side_toggle_btn)
+	_roster_side_toggle_btn = side_toggle_btn
+
 	var p1_pick := Button.new()
 	p1_pick.name = "PickTargetP1Btn"
-	p1_pick.text = tr("TOURNAMENT_SELECT_P1") % _selected_roster_id.to_upper()
-	if _selected_pick_target == "p1":
-		UiThemeFactory.style_button_colors(
-			p1_pick, UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.9), Color(-1, -1, -1, -1), 1
-		)
 	p1_pick.pressed.connect(
-		func():
+		func() -> void:
 			_selected_pick_target = "p1"
-			_refresh_tournament_tab("roster", "PickTargetP1Btn")
+			if _is_local_2p_active():
+				_p1_locked_in = not _p1_locked_in
+				_update_roster_grid_visuals()
+			else:
+				_refresh_tournament_tab("roster", "PickTargetP1Btn")
 	)
 	pick_bar.add_child(p1_pick)
+	_roster_pick_p1_btn = p1_pick
+
 	var p2_pick := Button.new()
 	p2_pick.name = "PickTargetP2Btn"
-	p2_pick.text = tr("TOURNAMENT_SELECT_P2") % _selected_opponent_id.to_upper()
-	if _selected_pick_target == "p2":
-		UiThemeFactory.style_button_colors(
-			p2_pick, UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.9), Color(-1, -1, -1, -1), 1
-		)
 	p2_pick.pressed.connect(
-		func():
+		func() -> void:
 			_selected_pick_target = "p2"
-			_refresh_tournament_tab("roster", "PickTargetP2Btn")
+			if _is_local_2p_active():
+				_p2_locked_in = not _p2_locked_in
+				_update_roster_grid_visuals()
+			else:
+				_refresh_tournament_tab("roster", "PickTargetP2Btn")
 	)
 	pick_bar.add_child(p2_pick)
-
-	var p2_mode_opt := OptionButton.new()
-	p2_mode_opt.name = "LocalModeSelect"
-	var p2_modes := [
-		{"id": "cpu", "label": tr("TOURNAMENT_P2_CPU")},
-		{"id": "pad_vs_pad", "label": tr("TOURNAMENT_P2_PAD_VS_PAD")},
-		{"id": "kbm_vs_pad", "label": tr("TOURNAMENT_P2_KBM_VS_PAD")},
-		{"id": "shared_kb", "label": tr("TOURNAMENT_P2_SHARED_KB")},
-	]
-	var pm_sel := 0
-	for i in range(p2_modes.size()):
-		p2_mode_opt.add_item(str(p2_modes[i]["label"]), i)
-		if str(p2_modes[i]["id"]) == _selected_p2_mode:
-			pm_sel = i
-	p2_mode_opt.selected = pm_sel
-	p2_mode_opt.item_selected.connect(func(idx: int): _selected_p2_mode = str(p2_modes[idx]["id"]))
-	pick_bar.add_child(p2_mode_opt)
+	_roster_pick_p2_btn = p2_pick
 
 	var diff_opt := OptionButton.new()
 	diff_opt.name = "AiDifficultySelect"
@@ -2521,61 +2574,30 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	pick_bar.add_child(diff_opt)
 
 	var grid_hdr := UiThemeFactory.make_label(tr("TOURNAMENT_GRID_HEADER"), "label", UiThemeFactory.COL_MUTED)
+	grid_hdr.name = "RosterDualStatusLabel"
+	grid_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tab_root.add_child(grid_hdr)
+	_roster_dual_status_lbl = grid_hdr
 
 	var slot_grid := UiThemeFactory.make_grid(4, 8, 6)
 	slot_grid.name = "CharacterSelectGrid"
 	tab_root.add_child(slot_grid)
 
+	_roster_slot_buttons.clear()
 	for i in range(16):
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(180, 46)
 		if i < GameDatabase.ROSTER_ORDER.size():
 			var cid := GameDatabase.ROSTER_ORDER[i]
+			var slot_idx: int = i
 			btn.name = "RosterSlotBtn_" + cid
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			UiThemeFactory.apply_button_portrait_icon(btn, cid, 34)
-			var ch := GameDatabase.get_character(cid)
-			var suffix := " [ALT]" if ch.get("status", "") == "ALT_FORM" else ""
-			var tag := ""
-			var is_p1: bool = _selected_roster_id == cid
-			var is_p2: bool = _selected_opponent_id == cid
-			if is_p1:
-				tag += " [P1]"
-			if is_p2:
-				tag += " [P2]"
-			btn.text = str(ch.get("name", cid)) + suffix + tag
-			var slot_col: Color = (
-				UiThemeFactory.COL_ACCENT
-				if is_p1
-				else (UiThemeFactory.COL_CYAN if is_p2 else Color(1.0, 1.0, 1.0, 0.18))
-			)
-			var slot_bg: Color = (
-				Color(0.08, 0.24, 0.16, 0.90)
-				if is_p1
-				else (Color(0.06, 0.20, 0.28, 0.90) if is_p2 else UiThemeFactory.COL_GLASS_BG)
-			)
-			var slot_bw: int = 2 if (is_p1 or is_p2) else 1
-			var focus_col: Color = (
-				UiThemeFactory.COL_CYAN if _selected_pick_target == "p2" else UiThemeFactory.COL_ACCENT
-			)
-			UiThemeFactory.apply_button_states(
-				btn,
-				UiThemeFactory.make_button_style(slot_col, slot_bg, slot_bw),
-				UiThemeFactory.make_button_style(focus_col, Color(0.10, 0.22, 0.26, 0.94), 2),
-				UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.10, 0.26, 0.22, 0.96), 2, 12)
-			)
-			UiThemeFactory.set_text_color(btn, UiThemeFactory.COL_TEXT)
 			btn.pressed.connect(
-				func():
-					if _selected_pick_target == "p2":
-						_selected_opponent_id = cid
-					else:
-						_selected_roster_id = cid
-						_selected_form_id = ""
-					AudioManager.play_sfx("ui_select")
-					_refresh_tournament_tab("roster", "RosterSlotBtn_" + cid)
+				func() -> void:
+					_on_roster_slot_button_pressed(slot_idx, cid)
 			)
+			_roster_slot_buttons.append(btn)
 		else:
 			btn.text = "🔒 SLOT #%02d" % (i + 1)
 			btn.disabled = true
@@ -2589,6 +2611,8 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			)
 			UiThemeFactory.set_text_color(btn, UiThemeFactory.COL_MUTED, "font_disabled_color")
 		slot_grid.add_child(btn)
+
+	_update_roster_grid_visuals()
 
 	var sel := GameDatabase.get_character(_selected_roster_id)
 	var match_box := UiThemeFactory.make_hflow(10, 6)
@@ -2967,6 +2991,10 @@ func _build_tournament_bracket_tab() -> void:
 				"dummy_mode": "stand",
 				"cage_enabled": GameState.owl_cave_cage_enabled,
 				"p2_control_mode": "cpu",
+				"p1_control_scheme": "p1_default",
+				"p2_control_scheme": "cpu",
+				"p1_device_id": -1,
+				"p2_device_id": -1,
 				"ai_difficulty": GameState.ai_difficulty,
 			}
 			AudioManager.play_sfx("ui_select")
@@ -3096,6 +3124,473 @@ func _build_wardrobe_tab() -> void:
 		item_vb.add_child(stat_lbl)
 
 		grid.add_child(item_panel)
+
+
+func _is_local_2p_active() -> bool:
+	return _p2_control_scheme != "cpu" and not _p2_control_scheme.is_empty()
+
+
+func _get_current_side_config() -> Dictionary:
+	return {
+		"p2_control_mode": _selected_p2_mode,
+		"p1_control_scheme": _p1_control_scheme,
+		"p2_control_scheme": _p2_control_scheme,
+		"p1_device_id": _p1_device_id,
+		"p2_device_id": _p2_device_id,
+		"p2_is_local": _is_local_2p_active(),
+	}
+
+
+func _hydrate_roster_from_pending_match() -> void:
+	var pm: Dictionary = GameState.pending_match
+	var p1_id: String = str(pm.get("player_id", ""))
+	if GameDatabase.ROSTER_ORDER.has(p1_id):
+		_selected_roster_id = p1_id
+	var p2_id: String = str(pm.get("opponent_id", ""))
+	if not p2_id.is_empty():
+		for op: Dictionary in GameDatabase.TOURNAMENT_OPPONENTS:
+			if str(op.get("id", "")) == p2_id:
+				_selected_opponent_id = p2_id
+				break
+	var ar_id: String = str(pm.get("arena_id", ""))
+	if not ar_id.is_empty():
+		for ar: Dictionary in GameDatabase.ARENAS:
+			if str(ar.get("id", "")) == ar_id:
+				_selected_arena_id = ar_id
+				break
+
+	var p2_mode: String = str(pm.get("p2_control_mode", _selected_p2_mode)).strip_edges()
+	var p1_scheme: String = str(pm.get("p1_control_scheme", "")).strip_edges()
+	var p2_scheme: String = str(pm.get("p2_control_scheme", "")).strip_edges()
+	var p1_dev: int = int(pm.get("p1_device_id", -1))
+	var p2_dev: int = int(pm.get("p2_device_id", -1))
+
+	if p1_scheme.is_empty() and p2_scheme.is_empty():
+		match p2_mode:
+			"pad_vs_pad":
+				p1_scheme = "pad_0"
+				p2_scheme = "pad_1"
+			"kbm_vs_pad":
+				p1_scheme = "kbm_only"
+				p2_scheme = "pad_0"
+			"shared_kb":
+				p1_scheme = "kb_shared_p1"
+				p2_scheme = "kb_shared_p2"
+			_:
+				p1_scheme = "p1_default"
+				p2_scheme = "cpu"
+	else:
+		if p1_scheme.is_empty():
+			p1_scheme = "p1_default"
+		if p2_scheme.is_empty():
+			p2_scheme = "cpu"
+
+	_selected_p2_mode = p2_mode if not p2_mode.is_empty() else "cpu"
+	_p1_control_scheme = p1_scheme
+	_p2_control_scheme = p2_scheme
+	_p1_device_id = p1_dev
+	_p2_device_id = p2_dev
+
+	var p1_idx: int = GameDatabase.ROSTER_ORDER.find(_selected_roster_id)
+	var p2_idx: int = GameDatabase.ROSTER_ORDER.find(_selected_opponent_id)
+	_p1_cursor_idx = p1_idx if p1_idx >= 0 else 0
+	_p2_cursor_idx = p2_idx if p2_idx >= 0 else mini(1, maxi(0, GameDatabase.ROSTER_ORDER.size() - 1))
+	_p1_locked_in = false
+	_p2_locked_in = false
+	_roster_joy_axis_latches.clear()
+
+
+func _apply_side_select_config(cfg: Dictionary) -> void:
+	_selected_p2_mode = str(cfg.get("p2_control_mode", "cpu"))
+	_p1_control_scheme = str(cfg.get("p1_control_scheme", "p1_default"))
+	_p2_control_scheme = str(cfg.get("p2_control_scheme", "cpu"))
+	_p1_device_id = int(cfg.get("p1_device_id", -1))
+	_p2_device_id = int(cfg.get("p2_device_id", -1))
+	_p1_locked_in = false
+	_p2_locked_in = false
+	_roster_joy_axis_latches.clear()
+	_update_roster_grid_visuals()
+
+
+func _on_side_select_assignment_changed(cfg: Dictionary) -> void:
+	_apply_side_select_config(cfg)
+
+
+func _on_side_select_confirmed(cfg: Dictionary) -> void:
+	_apply_side_select_config(cfg)
+	_side_select_active = false
+	if _side_select_panel != null and is_instance_valid(_side_select_panel):
+		_side_select_panel.set_input_active(false)
+	_update_roster_grid_visuals()
+	if not _roster_slot_buttons.is_empty():
+		var focus_idx: int = clampi(_p1_cursor_idx, 0, _roster_slot_buttons.size() - 1)
+		UiFocusManager.grab_focus_deferred(_roster_slot_buttons[focus_idx])
+
+
+func _on_side_select_cancelled() -> void:
+	_side_select_active = false
+	if _side_select_panel != null and is_instance_valid(_side_select_panel):
+		_side_select_panel.set_input_active(false)
+	_update_roster_grid_visuals()
+
+
+func _on_toggle_side_select_input() -> void:
+	_side_select_active = not _side_select_active
+	if _side_select_panel != null and is_instance_valid(_side_select_panel):
+		_side_select_panel.set_input_active(_side_select_active)
+	AudioManager.play_sfx("ui_beep")
+	_update_roster_grid_visuals()
+
+
+func _on_roster_slot_button_pressed(slot_idx: int, cid: String) -> void:
+	if _is_local_2p_active():
+		if _selected_pick_target == "p2":
+			_p2_cursor_idx = slot_idx
+			_selected_opponent_id = cid
+			_p2_locked_in = true
+		else:
+			_p1_cursor_idx = slot_idx
+			_selected_roster_id = cid
+			_selected_form_id = ""
+			_p1_locked_in = true
+		AudioManager.play_sfx("ui_select")
+		_update_roster_grid_visuals()
+		return
+
+	if _selected_pick_target == "p2":
+		_p2_cursor_idx = slot_idx
+		_selected_opponent_id = cid
+	else:
+		_p1_cursor_idx = slot_idx
+		_selected_roster_id = cid
+		_selected_form_id = ""
+	AudioManager.play_sfx("ui_select")
+	_refresh_tournament_tab("roster", "RosterSlotBtn_" + cid)
+
+
+func _update_roster_grid_visuals() -> void:
+	var is_2p: bool = _is_local_2p_active()
+	var roster_count: int = GameDatabase.ROSTER_ORDER.size()
+	if roster_count > 0:
+		_p1_cursor_idx = clampi(_p1_cursor_idx, 0, roster_count - 1)
+		_p2_cursor_idx = clampi(_p2_cursor_idx, 0, roster_count - 1)
+
+	if _roster_side_toggle_btn != null and is_instance_valid(_roster_side_toggle_btn):
+		_roster_side_toggle_btn.text = (
+			"✓ LATI ATTIVI (PREMI PER ROSTER)" if _side_select_active else "⇄ ASSEGNA LATI / CONTROLLER"
+		)
+		if _side_select_active:
+			UiThemeFactory.style_button_colors(
+				_roster_side_toggle_btn, UiThemeFactory.COL_WARN, Color(0.24, 0.20, 0.06, 0.94), Color(-1, -1, -1, -1), 2
+			)
+		else:
+			UiThemeFactory.style_button_colors(
+				_roster_side_toggle_btn, UiThemeFactory.COL_DOSSIER, UiThemeFactory.COL_GLASS_BG, Color(-1, -1, -1, -1), 1
+			)
+
+	if _roster_pick_p1_btn != null and is_instance_valid(_roster_pick_p1_btn):
+		var p1_lock_suffix: String = " [PRONTO]" if (is_2p and _p1_locked_in) else ""
+		_roster_pick_p1_btn.text = (tr("TOURNAMENT_SELECT_P1") % _selected_roster_id.to_upper()) + p1_lock_suffix
+		if (is_2p and _p1_locked_in) or (not is_2p and _selected_pick_target == "p1"):
+			UiThemeFactory.style_button_colors(
+				_roster_pick_p1_btn, UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.9), Color(-1, -1, -1, -1), 2
+			)
+		else:
+			UiThemeFactory.style_button_colors(
+				_roster_pick_p1_btn, UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_GLASS_BG, Color(-1, -1, -1, -1), 1
+			)
+
+	if _roster_pick_p2_btn != null and is_instance_valid(_roster_pick_p2_btn):
+		var p2_lock_suffix: String = " [PRONTO]" if (is_2p and _p2_locked_in) else ""
+		_roster_pick_p2_btn.text = (tr("TOURNAMENT_SELECT_P2") % _selected_opponent_id.to_upper()) + p2_lock_suffix
+		if (is_2p and _p2_locked_in) or (not is_2p and _selected_pick_target == "p2"):
+			UiThemeFactory.style_button_colors(
+				_roster_pick_p2_btn, UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.9), Color(-1, -1, -1, -1), 2
+			)
+		else:
+			UiThemeFactory.style_button_colors(
+				_roster_pick_p2_btn, UiThemeFactory.COL_CYAN, UiThemeFactory.COL_GLASS_BG, Color(-1, -1, -1, -1), 1
+			)
+
+	if _roster_dual_status_lbl != null and is_instance_valid(_roster_dual_status_lbl):
+		if _side_select_active:
+			_roster_dual_status_lbl.text = (
+				"MODALITA' SELEZIONE LATI ATTIVA — Usa D-Pad/Stick o A/D e Frecce per assegnare i controller, poi Conferma."
+			)
+			UiThemeFactory.set_text_color(_roster_dual_status_lbl, UiThemeFactory.COL_WARN)
+		elif is_2p:
+			if _p1_locked_in and _p2_locked_in:
+				_roster_dual_status_lbl.text = (
+					"2P PRONTI! [P1: %s ✓] vs [P2: %s ✓] — Premi Conferma o AVVIA MATCH per iniziare."
+					% [_selected_roster_id.to_upper(), _selected_opponent_id.to_upper()]
+				)
+				UiThemeFactory.set_text_color(_roster_dual_status_lbl, UiThemeFactory.COL_ACCENT)
+			else:
+				var p1_state: String = "PRONTO ✓" if _p1_locked_in else "IN SELEZIONE"
+				var p2_state: String = "PRONTO ✓" if _p2_locked_in else "IN SELEZIONE"
+				_roster_dual_status_lbl.text = (
+					"DOPPIO CURSORE 2P — P1 (%s)  |  P2 (%s) — Muovi i cursori indipendenti e premi Conferma."
+					% [p1_state, p2_state]
+				)
+				UiThemeFactory.set_text_color(_roster_dual_status_lbl, UiThemeFactory.COL_CYAN)
+		else:
+			_roster_dual_status_lbl.text = tr("TOURNAMENT_GRID_HEADER")
+			UiThemeFactory.set_text_color(_roster_dual_status_lbl, UiThemeFactory.COL_MUTED)
+
+	for i: int in range(_roster_slot_buttons.size()):
+		var btn: Button = _roster_slot_buttons[i]
+		if btn == null or not is_instance_valid(btn) or i >= roster_count:
+			continue
+		var cid: String = GameDatabase.ROSTER_ORDER[i]
+		var ch: Dictionary = GameDatabase.get_character(cid)
+		var suffix: String = " [ALT]" if str(ch.get("status", "")) == "ALT_FORM" else ""
+		var is_p1: bool = (i == _p1_cursor_idx) if is_2p else (_selected_roster_id == cid)
+		var is_p2: bool = (i == _p2_cursor_idx) if is_2p else (_selected_opponent_id == cid)
+
+		var tag: String = ""
+		if is_p1:
+			tag += " [P1 ✓]" if (is_2p and _p1_locked_in) else " [P1]"
+		if is_p2:
+			tag += " [P2 ✓]" if (is_2p and _p2_locked_in) else " [P2]"
+		btn.text = str(ch.get("name", cid)) + suffix + tag
+
+		var slot_col: Color = Color(1.0, 1.0, 1.0, 0.18)
+		var slot_bg: Color = UiThemeFactory.COL_GLASS_BG
+		var slot_bw: int = 1
+		if is_p1 and is_p2:
+			slot_col = UiThemeFactory.COL_WARN
+			slot_bg = Color(0.14, 0.22, 0.18, 0.94)
+			slot_bw = 3 if is_2p else 2
+		elif is_p1:
+			slot_col = UiThemeFactory.COL_ACCENT
+			slot_bg = Color(0.08, 0.30, 0.16, 0.94) if (is_2p and _p1_locked_in) else Color(0.08, 0.24, 0.16, 0.90)
+			slot_bw = 3 if (is_2p and _p1_locked_in) else 2
+		elif is_p2:
+			slot_col = UiThemeFactory.COL_CYAN
+			slot_bg = Color(0.06, 0.26, 0.36, 0.94) if (is_2p and _p2_locked_in) else Color(0.06, 0.20, 0.28, 0.90)
+			slot_bw = 3 if (is_2p and _p2_locked_in) else 2
+
+		var focus_col: Color = (
+			UiThemeFactory.COL_CYAN if _selected_pick_target == "p2" else UiThemeFactory.COL_ACCENT
+		)
+		UiThemeFactory.apply_button_states(
+			btn,
+			UiThemeFactory.make_button_style(slot_col, slot_bg, slot_bw),
+			UiThemeFactory.make_button_style(focus_col, Color(0.10, 0.22, 0.26, 0.94), 2),
+			UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.10, 0.26, 0.22, 0.96), 2, 12)
+		)
+		UiThemeFactory.set_text_color(btn, UiThemeFactory.COL_TEXT)
+
+
+func _handle_dual_cursor_roster_input(event: InputEvent) -> bool:
+	if _roster_slot_buttons.is_empty():
+		return false
+	var focus_owner: Control = get_viewport().gui_get_focus_owner()
+	if focus_owner is OptionButton or focus_owner is LineEdit or focus_owner is TextEdit:
+		return false
+
+	var cmd: Dictionary = _resolve_dual_cursor_input(event)
+	var slot: int = int(cmd.get("slot", 0))
+	if slot == 0:
+		return false
+	var kind: String = str(cmd.get("kind", ""))
+	if kind == "move":
+		_move_player_roster_cursor(slot, int(cmd.get("dx", 0)), int(cmd.get("dy", 0)))
+		return true
+	if kind == "confirm":
+		_confirm_player_roster_cursor(slot)
+		return true
+	if kind == "cancel":
+		return _cancel_player_roster_cursor(slot)
+	return false
+
+
+func _resolve_dual_cursor_input(event: InputEvent) -> Dictionary:
+	if event is InputEventJoypadButton:
+		var jb := event as InputEventJoypadButton
+		if not jb.pressed:
+			return {}
+		var slot: int = _slot_for_joypad_device(jb.device)
+		if slot == 0:
+			return {}
+		match jb.button_index:
+			JOY_BUTTON_DPAD_LEFT:
+				return {"slot": slot, "kind": "move", "dx": -1, "dy": 0}
+			JOY_BUTTON_DPAD_RIGHT:
+				return {"slot": slot, "kind": "move", "dx": 1, "dy": 0}
+			JOY_BUTTON_DPAD_UP:
+				return {"slot": slot, "kind": "move", "dx": 0, "dy": -1}
+			JOY_BUTTON_DPAD_DOWN:
+				return {"slot": slot, "kind": "move", "dx": 0, "dy": 1}
+			JOY_BUTTON_A:
+				return {"slot": slot, "kind": "confirm"}
+			JOY_BUTTON_B:
+				return {"slot": slot, "kind": "cancel"}
+		return {}
+
+	if event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if jm.axis != JOY_AXIS_LEFT_X and jm.axis != JOY_AXIS_LEFT_Y:
+			return {}
+		var slot: int = _slot_for_joypad_device(jm.device)
+		if slot == 0:
+			return {}
+		var latch_key: String = "%d_%d" % [jm.device, jm.axis]
+		var prev_dir: int = int(_roster_joy_axis_latches.get(latch_key, 0))
+		var cur_dir: int = prev_dir
+		if jm.axis_value <= -0.55:
+			cur_dir = -1
+		elif jm.axis_value >= 0.55:
+			cur_dir = 1
+		elif absf(jm.axis_value) <= 0.25:
+			cur_dir = 0
+		_roster_joy_axis_latches[latch_key] = cur_dir
+		if cur_dir != 0 and cur_dir != prev_dir:
+			if jm.axis == JOY_AXIS_LEFT_X:
+				return {"slot": slot, "kind": "move", "dx": cur_dir, "dy": 0}
+			return {"slot": slot, "kind": "move", "dx": 0, "dy": cur_dir}
+		return {}
+
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if not ke.pressed or ke.echo:
+			return {}
+		var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
+		var is_shared_kb: bool = (
+			(_p1_control_scheme == "kb_shared_p1" and _p2_control_scheme == "kb_shared_p2")
+			or (_p1_control_scheme == "kb_shared_p2" and _p2_control_scheme == "kb_shared_p1")
+		)
+		if is_shared_kb:
+			var left_slot: int = 1 if _p1_control_scheme == "kb_shared_p1" else 2
+			var right_slot: int = 2 if left_slot == 1 else 1
+			match code:
+				KEY_A:
+					return {"slot": left_slot, "kind": "move", "dx": -1, "dy": 0}
+				KEY_D:
+					return {"slot": left_slot, "kind": "move", "dx": 1, "dy": 0}
+				KEY_W:
+					return {"slot": left_slot, "kind": "move", "dx": 0, "dy": -1}
+				KEY_S:
+					return {"slot": left_slot, "kind": "move", "dx": 0, "dy": 1}
+				KEY_F, KEY_SPACE:
+					return {"slot": left_slot, "kind": "confirm"}
+				KEY_Q:
+					return {"slot": left_slot, "kind": "cancel"}
+				KEY_LEFT:
+					return {"slot": right_slot, "kind": "move", "dx": -1, "dy": 0}
+				KEY_RIGHT:
+					return {"slot": right_slot, "kind": "move", "dx": 1, "dy": 0}
+				KEY_UP:
+					return {"slot": right_slot, "kind": "move", "dx": 0, "dy": -1}
+				KEY_DOWN:
+					return {"slot": right_slot, "kind": "move", "dx": 0, "dy": 1}
+				KEY_ENTER, KEY_KP_ENTER, KEY_J:
+					return {"slot": right_slot, "kind": "confirm"}
+				KEY_K, KEY_U:
+					return {"slot": right_slot, "kind": "cancel"}
+			return {}
+
+		var kbm_slot: int = 0
+		if _p1_control_scheme == "kbm_only":
+			kbm_slot = 1
+		elif _p2_control_scheme == "kbm_only":
+			kbm_slot = 2
+		if kbm_slot == 0:
+			return {}
+		match code:
+			KEY_A, KEY_LEFT:
+				return {"slot": kbm_slot, "kind": "move", "dx": -1, "dy": 0}
+			KEY_D, KEY_RIGHT:
+				return {"slot": kbm_slot, "kind": "move", "dx": 1, "dy": 0}
+			KEY_W, KEY_UP:
+				return {"slot": kbm_slot, "kind": "move", "dx": 0, "dy": -1}
+			KEY_S, KEY_DOWN:
+				return {"slot": kbm_slot, "kind": "move", "dx": 0, "dy": 1}
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F:
+				return {"slot": kbm_slot, "kind": "confirm"}
+			KEY_BACKSPACE:
+				return {"slot": kbm_slot, "kind": "cancel"}
+	return {}
+
+
+func _slot_for_joypad_device(device_id: int) -> int:
+	if _p1_control_scheme.begins_with("pad_"):
+		var dev1: int = _p1_device_id
+		if dev1 < 0 and _p1_control_scheme.substr(4).is_valid_int():
+			dev1 = int(_p1_control_scheme.substr(4))
+		if dev1 == device_id:
+			return 1
+	if _p2_control_scheme.begins_with("pad_"):
+		var dev2: int = _p2_device_id
+		if dev2 < 0 and _p2_control_scheme.substr(4).is_valid_int():
+			dev2 = int(_p2_control_scheme.substr(4))
+		if dev2 == device_id:
+			return 2
+	return 0
+
+
+func _move_player_roster_cursor(slot: int, dx: int, dy: int) -> void:
+	var roster_count: int = GameDatabase.ROSTER_ORDER.size()
+	if roster_count <= 0:
+		return
+	if slot == 1 and _p1_locked_in:
+		return
+	if slot == 2 and _p2_locked_in:
+		return
+	var cur: int = _p1_cursor_idx if slot == 1 else _p2_cursor_idx
+	var next_idx: int = cur
+	if dx != 0:
+		next_idx = posmod(cur + dx, roster_count)
+	elif dy != 0:
+		var cand: int = cur + dy * 4
+		if cand >= 0 and cand < roster_count:
+			next_idx = cand
+		else:
+			next_idx = posmod(cur + dy, roster_count)
+	if slot == 1:
+		_p1_cursor_idx = next_idx
+		_selected_roster_id = GameDatabase.ROSTER_ORDER[next_idx]
+		_selected_form_id = ""
+	else:
+		_p2_cursor_idx = next_idx
+		_selected_opponent_id = GameDatabase.ROSTER_ORDER[next_idx]
+	AudioManager.play_sfx("ui_beep")
+	_update_roster_grid_visuals()
+
+
+func _confirm_player_roster_cursor(slot: int) -> void:
+	var roster_count: int = GameDatabase.ROSTER_ORDER.size()
+	if roster_count <= 0:
+		return
+	if _p1_locked_in and _p2_locked_in:
+		AudioManager.play_sfx("ui_select")
+		_start_tournament_match("match")
+		return
+	if slot == 1:
+		_p1_cursor_idx = clampi(_p1_cursor_idx, 0, roster_count - 1)
+		_selected_roster_id = GameDatabase.ROSTER_ORDER[_p1_cursor_idx]
+		_selected_form_id = ""
+		_p1_locked_in = true
+	else:
+		_p2_cursor_idx = clampi(_p2_cursor_idx, 0, roster_count - 1)
+		_selected_opponent_id = GameDatabase.ROSTER_ORDER[_p2_cursor_idx]
+		_p2_locked_in = true
+	AudioManager.play_sfx("ui_select")
+	_update_roster_grid_visuals()
+
+
+func _cancel_player_roster_cursor(slot: int) -> bool:
+	if slot == 1 and _p1_locked_in:
+		_p1_locked_in = false
+		AudioManager.play_sfx("ui_beep")
+		_update_roster_grid_visuals()
+		return true
+	if slot == 2 and _p2_locked_in:
+		_p2_locked_in = false
+		AudioManager.play_sfx("ui_beep")
+		_update_roster_grid_visuals()
+		return true
+	return false
 
 
 # ── Modular Overlay Entry-Points (Alpha 0.1 — riuso da SlugBunkerHub.tscn in Alpha 0.2–0.3) ──

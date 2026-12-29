@@ -181,6 +181,10 @@ var _save_recovery_import_btn: Button = null
 var _save_recovery_new_btn: Button = null
 var _save_recovery_import_dialog: FileDialog = null
 var _save_recovery_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _local_side_modal: Control = null
+var _local_side_panel: LocalSideSelectPanel = null
+var _local_side_open: bool = false
+var _local_side_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _hint_bar_lbl: Label = null
 
 # Overlay riutilizzabile (TitleScreen.gd) per Alpha 0.2 -> 0.3
@@ -226,6 +230,7 @@ func _ready() -> void:
 	_setup_player()
 	_build_hud()
 	_build_quick_menu()
+	_build_local_side_modal()
 	_build_sealed_popup()
 	_build_exit_modal()
 	_build_save_recovery_modal()
@@ -1378,6 +1383,21 @@ func _build_quick_menu() -> void:
 	left_col.add_child(versus_btn)
 	_quick_first_btn = versus_btn
 
+	var local_side_btn := _make_multi_menu_button(
+		"QuickLocalSideSelectBtn",
+		"2P LOCALE — LATI & CONTROLLER  ›",
+		"Assegna controller a P1 / P2 o CPU e avvia",
+		UiThemeFactory.COL_CYAN,
+		false,
+		60.0
+	)
+	local_side_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			open_local_side_select_modal()
+	)
+	left_col.add_child(local_side_btn)
+
 	var training_btn := _make_multi_menu_button(
 		"QuickTrainingBtn",
 		"STANZA ALLENAMENTO  ›",
@@ -1516,6 +1536,10 @@ func _build_quick_menu() -> void:
 
 
 func _launch_training_room_direct() -> void:
+	_launch_arena_from_hub("training")
+
+
+func _launch_arena_from_hub(mode: String = "match", side_cfg: Dictionary = {}) -> void:
 	toggle_quick_menu(false)
 	var p_id: String = GameState.hub_fighter_id if has_node("/root/GameState") else "nastysean"
 	if has_node("/root/GameState"):
@@ -1531,22 +1555,132 @@ func _launch_training_room_direct() -> void:
 		var arena_id: String = str(pm.get("arena_id", "owl_cave_arena"))
 		if arena_id.is_empty():
 			arena_id = "owl_cave_arena"
+		var src_cfg: Dictionary = side_cfg if not side_cfg.is_empty() else pm
+		var p2_mode: String = str(src_cfg.get("p2_control_mode", "cpu")) if mode == "match" else "cpu"
+		var p1_scheme: String = str(src_cfg.get("p1_control_scheme", "p1_default"))
+		var p2_scheme: String = str(src_cfg.get("p2_control_scheme", "cpu")) if mode == "match" else "cpu"
+		var p1_dev: int = int(src_cfg.get("p1_device_id", -1))
+		var p2_dev: int = int(src_cfg.get("p2_device_id", -1)) if mode == "match" else -1
+		if mode != "match":
+			if p1_scheme == "kb_shared_p1" or p1_scheme == "kb_shared_p2" or p1_scheme == "kbm_only":
+				p1_scheme = "p1_default"
+				p1_dev = -1
 		GameState.pending_match = {
 			"player_id": p_id,
 			"form_id": str(pm.get("form_id", "")),
 			"opponent_id": opp_id,
 			"arena_id": arena_id,
-			"mode": "training",
+			"mode": mode,
 			"best_of": int(pm.get("best_of", 3)),
 			"dummy_mode": str(pm.get("dummy_mode", "stand")),
 			"cage_enabled": GameState.owl_cave_cage_enabled,
-			"p2_control_mode": "cpu",
+			"p2_control_mode": p2_mode,
+			"p1_control_scheme": p1_scheme,
+			"p2_control_scheme": p2_scheme,
+			"p1_device_id": p1_dev,
+			"p2_device_id": p2_dev,
 			"ai_difficulty": GameState.ai_difficulty,
 		}
 	if has_node("/root/HubSceneRouter"):
 		get_node("/root/HubSceneRouter").call("go_to_scene_async", TOURNAMENT_MATCH_SCENE_PATH, true, "tournament_arch")
 	elif get_tree() != null:
 		get_tree().change_scene_to_file(TOURNAMENT_MATCH_SCENE_PATH)
+
+
+func _build_local_side_modal() -> void:
+	_local_side_modal = Control.new()
+	_local_side_modal.name = "HubLocalSideSelectOverlay"
+	_local_side_modal.theme = _ui_theme
+	_local_side_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_local_side_modal.visible = false
+	_hud_layer.add_child(_local_side_modal)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.02, 0.035, 0.04, 0.76)
+	_local_side_modal.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_local_side_modal.add_child(center)
+
+	var wrap := UiThemeFactory.make_vbox(10)
+	wrap.custom_minimum_size = Vector2(820, 0)
+	center.add_child(wrap)
+
+	_local_side_panel = LocalSideSelectPanel.new()
+	_local_side_panel.name = "HubLocalSideSelectPanel"
+	_local_side_panel.set_cancel_button_visible(true)
+	_local_side_panel.selection_confirmed.connect(_on_hub_side_select_confirmed)
+	_local_side_panel.cancel_requested.connect(_close_local_side_select_modal)
+	wrap.add_child(_local_side_panel)
+
+	var quick_launch_btn := Button.new()
+	quick_launch_btn.name = "HubSideSelectDirectArenaBtn"
+	quick_launch_btn.text = "⚔  AVVIA SUBITO IN ARENA CON QUESTI LATI"
+	quick_launch_btn.custom_minimum_size = Vector2(0, 42)
+	UiThemeFactory.style_button_colors(
+		quick_launch_btn, UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.94), Color(-1, -1, -1, -1), 2
+	)
+	quick_launch_btn.pressed.connect(
+		func() -> void:
+			var cfg: Dictionary = _local_side_panel.get_match_control_config()
+			_close_local_side_select_modal()
+			_launch_arena_from_hub("match", cfg)
+	)
+	wrap.add_child(quick_launch_btn)
+
+
+func open_local_side_select_modal() -> void:
+	if _local_side_modal == null or _local_side_panel == null:
+		return
+	if has_node("/root/GameState"):
+		_local_side_panel.apply_config(GameState.pending_match)
+	else:
+		_local_side_panel.refresh_devices()
+	_local_side_panel.set_input_active(true)
+	_local_side_open = true
+	_local_side_modal.visible = true
+	if _player != null:
+		_sync_player_modal_lock()
+		_player.set_mouse_capture(false)
+	var confirm_btn: Button = _local_side_panel.get_confirm_button()
+	_local_side_focus_scope.open(
+		_local_side_modal,
+		confirm_btn,
+		confirm_btn,
+		[],
+		null,
+		0,
+		Callable(self, "_close_local_side_select_modal")
+	)
+
+
+func _close_local_side_select_modal() -> void:
+	_local_side_open = false
+	if _local_side_panel != null:
+		_local_side_panel.set_input_active(false)
+	if _local_side_modal != null:
+		_local_side_modal.visible = false
+	_local_side_focus_scope.close(true)
+	_sync_player_modal_lock()
+	ensure_camera_active()
+
+
+func _on_hub_side_select_confirmed(cfg: Dictionary) -> void:
+	if has_node("/root/GameState"):
+		var pm: Dictionary = GameState.pending_match.duplicate(true)
+		pm["mode"] = "match"
+		pm["p2_control_mode"] = str(cfg.get("p2_control_mode", "cpu"))
+		pm["p1_control_scheme"] = str(cfg.get("p1_control_scheme", "p1_default"))
+		pm["p2_control_scheme"] = str(cfg.get("p2_control_scheme", "cpu"))
+		pm["p1_device_id"] = int(cfg.get("p1_device_id", -1))
+		pm["p2_device_id"] = int(cfg.get("p2_device_id", -1))
+		GameState.pending_match = pm
+	_close_local_side_select_modal()
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("set_last_portal", "tournament_arch")
+	_open_title_overlay("roster")
 
 
 func _build_sealed_popup() -> void:
@@ -1874,6 +2008,7 @@ func _has_any_modal_open() -> bool:
 	return (
 		_save_recovery_open
 		or _quick_menu_open
+		or _local_side_open
 		or _overlay_open
 		or _id_me_open
 		or _bunker_file_open
@@ -1997,6 +2132,12 @@ func _input(event: InputEvent) -> void:
 			return
 	if _sealed_popup_open and _sealed_popup != null and _sealed_popup.visible:
 		if _sealed_popup_focus_scope.handle_input(event):
+			return
+	if _local_side_open and _local_side_panel != null and _local_side_modal != null and _local_side_modal.visible:
+		if _local_side_panel.handle_device_input(event):
+			get_viewport().set_input_as_handled()
+			return
+		if _local_side_focus_scope.handle_input(event):
 			return
 	if _quick_menu_open and _quick_menu != null and _quick_menu.visible:
 		if _quick_menu_focus_scope.handle_input(event):
