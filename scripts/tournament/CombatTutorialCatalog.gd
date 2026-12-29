@@ -120,8 +120,13 @@ const LESSONS: Array[Dictionary] = [
 		"index": 5,
 		"title_en": "L1 Substitution & Cooldown",
 		"title_it": "Sostituzione L1 e Cooldown",
-		"objective_en": "Press {SUBSTITUTION} during enemy pressure to vanish behind Mokujin-X and watch cooldown recover.",
-		"objective_it": "Premi {SUBSTITUTION} sotto pressione per teletrasportarti dietro Mokujin-X e osserva il recupero del cooldown.",
+		"objective_en":
+		"Press {SUBSTITUTION} during enemy pressure to vanish behind Mokujin-X and watch cooldown recover.",
+		"objective_it":
+		(
+			"Premi {SUBSTITUTION} sotto pressione per teletrasportarti dietro Mokujin-X"
+			+ " e osserva il recupero del cooldown."
+		),
 		"prompt_tokens": "{SUBSTITUTION}",
 		"target_count": 2,
 		"dummy_mode": "counter",
