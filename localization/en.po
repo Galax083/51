@@ -3380,3 +3380,40 @@ msgstr "RETURN TO HUB"
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_CLOSE"
 msgstr "CLOSE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_TUTORIAL"
+msgstr "06. Tutorial"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_HEADER"
+msgstr "INTERACTIVE COMBAT TUTORIAL — 8 CORE LESSONS"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_DESC"
+msgstr "Master movement, chains, L2 Guard, Guard Break, Grabs, L1 Substitution, SP Specials, and 100 JP Jankie Link before live matches."
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PROGRESS_FMT"
+msgstr "PROGRESS: %d / %d LESSONS COMPLETED"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_START_FULL_BTN"
+msgstr "START FULL TUTORIAL (8 LESSONS)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PRACTICE_BTN"
+msgstr "PRACTICE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_REPLAY_BTN"
+msgstr "REPLAY"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_DONE"
+msgstr "✓ COMPLETED"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
+msgstr "○ PENDING"
+
