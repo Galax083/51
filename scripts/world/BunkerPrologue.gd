@@ -59,6 +59,9 @@ var _ambient_weights_cur: Dictionary = {"strager_wind": 0.0, "strager_tape": 0.0
 var _strager_jukebox_manual: bool = false
 var _phys_props_cache: Array = []
 var _phys_props_refresh: float = 0.0
+var _interior_console_xforms: Array[Transform3D] = []
+var _jukebox_xforms: Array[Transform3D] = []
+var _monolith_xforms: Array[Transform3D] = []
 
 
 func _exit_tree() -> void:
@@ -97,6 +100,7 @@ func _ready() -> void:
 	_build_sector_2_generators()
 	_build_sector_3_blue_grid()
 	_build_sector_4_exterior()
+	_finalize_shared_prop_batches()
 	_spawn_player_and_hud()
 
 	_refresh_objectives()
@@ -177,7 +181,7 @@ func _add_dossier_pickup(parent: Node3D, dossier_id: String, pos: Vector3) -> vo
 	marker.position = pos
 	parent.add_child(marker)
 
-	var folder := CharacterModelBuilder.instantiate_prop("dossier_folder", Vector3.ONE * 1.1)
+	var folder := CharacterModelBuilder.instantiate_prop("dossier_folder", Vector3.ONE * 1.1, false)
 	folder.position = Vector3(0, 0.65, 0)
 	folder.rotation_degrees = Vector3(12, 24, 0)
 	marker.add_child(folder)
@@ -344,13 +348,18 @@ func _build_sector_1_studio() -> void:
 		pipe.height = 14.2
 		_add_mesh(sec, pipe, steel, Vector3(6.45, py, -0.5), Vector3(90, 0, 0))
 
+	var sec1_locker_xforms: Array[Transform3D] = []
 	for i in range(3):
-		var lk := CharacterModelBuilder.instantiate_prop("bunker_locker", Vector3.ONE)
-		lk.name = "Locker_%d" % i
-		lk.position = Vector3(-5.8, 0.0, 1.2 - i * 1.1)
-		lk.rotation_degrees = Vector3(0, 90, 0)
-		sec.add_child(lk)
-		_add_prop_collider(lk, "Locker_%d_Col" % i, Vector3(0.9, 2.0, 0.65), Vector3(0.0, 1.0, 0.0))
+		var lk_pos := Vector3(-5.8, 0.0, 1.2 - i * 1.1)
+		sec1_locker_xforms.append(CharacterModelBuilder.make_prop_transform(lk_pos, 90.0, Vector3.ONE))
+		_add_prop_collider(
+			sec, "Locker_%d_Col" % i, Vector3(0.9, 2.0, 0.65), lk_pos + Vector3(0.0, 1.0, 0.0), Vector3(0.0, 90.0, 0.0)
+		)
+	var sec1_locker_batch := CharacterModelBuilder.build_prop_multimesh(
+		"bunker_locker", sec1_locker_xforms, false, 40.0
+	)
+	sec1_locker_batch.name = "Sector1_LockerBatch"
+	sec.add_child(sec1_locker_batch)
 
 	var ladder_mat := CharacterModelBuilder.make_pbr_mat(Color("#525e58"), 0.38, 0.85, false)
 	for sx in [-0.35, 0.35]:
@@ -370,19 +379,17 @@ func _build_sector_1_studio() -> void:
 	fm.height = 0.72
 	_add_mesh(sec, fm, flame_mat, Vector3(5.3, 2.25, 2.4))
 
-	var desk := CharacterModelBuilder.instantiate_prop("bunker_console", Vector3.ONE)
-	desk.name = "MonitorDesk"
-	desk.position = Vector3(5.2, 0.0, -1.2)
-	desk.rotation_degrees = Vector3(0, -90, 0)
-	sec.add_child(desk)
-	_add_prop_collider(desk, "MonitorDesk_Col", Vector3(1.6, 1.5, 0.9), Vector3(0.0, 0.75, 0.0))
+	var desk_pos := Vector3(5.2, 0.0, -1.2)
+	_interior_console_xforms.append(CharacterModelBuilder.make_prop_transform(desk_pos, -90.0, Vector3.ONE))
+	_add_prop_collider(
+		sec, "MonitorDesk_Col", Vector3(1.6, 1.5, 0.9), desk_pos + Vector3(0.0, 0.75, 0.0), Vector3(0.0, -90.0, 0.0)
+	)
 
-	var juke := CharacterModelBuilder.instantiate_prop("bunker_jukebox", Vector3.ONE)
-	juke.name = "Jukebox"
-	juke.position = Vector3(-4.4, 0.0, -3.5)
-	juke.rotation_degrees = Vector3(0, 35, 0)
-	sec.add_child(juke)
-	_add_prop_collider(juke, "Jukebox_Col", Vector3(1.0, 1.9, 0.85), Vector3(0.0, 0.95, 0.0))
+	var juke_pos := Vector3(-4.4, 0.0, -3.5)
+	_jukebox_xforms.append(CharacterModelBuilder.make_prop_transform(juke_pos, 35.0, Vector3.ONE))
+	_add_prop_collider(
+		sec, "Jukebox_Col", Vector3(1.0, 1.9, 0.85), juke_pos + Vector3(0.0, 0.95, 0.0), Vector3(0.0, 35.0, 0.0)
+	)
 	(
 		_interactables
 		. append(
@@ -423,10 +430,16 @@ func _build_sector_1_studio() -> void:
 	crate_bs.size = Vector3(3.0, 2.2, 1.4)
 	crate_cs.shape = crate_bs
 	crate_body.add_child(crate_cs)
+	var blocked_crate_xforms: Array[Transform3D] = []
 	for cx in [-0.95, 0.0, 0.95]:
-		var wc := CharacterModelBuilder.instantiate_prop("wood_crate", Vector3(1.05, 2.1, 1.35))
-		wc.position = Vector3(cx, -1.05, 0.0)
-		crate_body.add_child(wc)
+		blocked_crate_xforms.append(
+			CharacterModelBuilder.make_prop_transform(Vector3(cx, -1.05, 0.0), 0.0, Vector3(1.05, 2.1, 1.35))
+		)
+	var blocked_crate_batch := CharacterModelBuilder.build_prop_multimesh(
+		"wood_crate", blocked_crate_xforms, false, 36.0
+	)
+	blocked_crate_batch.name = "BlockedCrateBatch"
+	crate_body.add_child(blocked_crate_batch)
 	sec.add_child(crate_body)
 	_crate_node = crate_body
 
@@ -572,10 +585,14 @@ func _build_sector_2_generators() -> void:
 		)
 	)
 
-	var oc_desk := CharacterModelBuilder.instantiate_prop("bunker_console", Vector3.ONE * 1.05)
-	oc_desk.name = "OccultConsole"
-	oc_desk.position = Vector3(0.0, 0.0, -18.2)
-	sec.add_child(oc_desk)
+	_interior_console_xforms.append(
+		CharacterModelBuilder.make_prop_transform(Vector3(0.0, 0.0, -18.2), 0.0, Vector3.ONE * 1.05)
+	)
+	var interior_console_batch := CharacterModelBuilder.build_prop_multimesh(
+		"bunker_console", _interior_console_xforms, false, 45.0
+	)
+	interior_console_batch.name = "Interior_ConsoleBatch"
+	sec.add_child(interior_console_batch)
 	_add_relay_indicator(sec, "occult", Vector3(0.0, 2.1, -18.2))
 	_add_dossier_pickup(sec, "project_shadow_slug", Vector3(-2.0, 0.0, -18.2))
 	(
@@ -655,10 +672,9 @@ func _build_sector_3_blue_grid() -> void:
 		)
 	)
 
-	var term_m := CharacterModelBuilder.instantiate_prop("cyber_monolith", Vector3.ONE * 0.55)
-	term_m.name = "MovelistTerminal"
-	term_m.position = Vector3(14.0, 0.0, -15.0)
-	sec.add_child(term_m)
+	_monolith_xforms.append(
+		CharacterModelBuilder.make_prop_transform(Vector3(14.0, 0.0, -15.0), 0.0, Vector3.ONE * 0.55)
+	)
 	(
 		_interactables
 		. append(
@@ -734,12 +750,11 @@ func _build_sector_4_exterior() -> void:
 	sec.add_child(bunker_ext)
 
 	# Doppi lampioni ambrati lungo il viale (senza ombre dinamiche)
+	var sec4_lamp_xforms: Array[Transform3D] = []
 	for side in [-1.0, 1.0]:
 		var lx: float = side * 4.2
-		var slamp := CharacterModelBuilder.instantiate_prop("street_lamp", Vector3.ONE)
-		slamp.position = Vector3(lx, 0.0, -33.5)
-		slamp.rotation_degrees = Vector3(0.0, -90.0 if side < 0.0 else 90.0, 0.0)
-		sec.add_child(slamp)
+		var lyaw: float = -90.0 if side < 0.0 else 90.0
+		sec4_lamp_xforms.append(CharacterModelBuilder.make_prop_transform(Vector3(lx, 0.0, -33.5), lyaw, Vector3.ONE))
 		CharacterModelBuilder.add_volumetric_cone(
 			sec, Vector3(side * 3.1, 5.2, -33.5), Color("#ff9d3b"), 3.0, 5.2, 0.18
 		)
@@ -750,14 +765,19 @@ func _build_sector_4_exterior() -> void:
 		sodium.omni_range = 16.0
 		_configure_omni_perf(sodium, 28.0, 10.0)
 		sec.add_child(sodium)
+	var sec4_lamp_batch := CharacterModelBuilder.build_prop_multimesh("street_lamp", sec4_lamp_xforms, false, 70.0)
+	sec4_lamp_batch.name = "Sector4_StreetLampBatch"
+	sec.add_child(sec4_lamp_batch)
 
 	# Cancellata in ferro battuto e pilastri in pietra con gufi & bracieri (z=-42)
+	var sec4_owl_xforms: Array[Transform3D] = []
+	var sec4_brazier_xforms: Array[Transform3D] = []
 	for side in [-1.0, 1.0]:
 		var px: float = side * 4.8
 		_add_solid_box(sec, "GatePillar_%s" % str(side), Vector3(1.2, 3.8, 1.2), Vector3(px, 1.9, -42.0), curb_mat)
-		var owl := CharacterModelBuilder.instantiate_prop("owl_statue", Vector3.ONE * 0.85)
-		owl.position = Vector3(px, 3.8, -42.0)
-		sec.add_child(owl)
+		sec4_owl_xforms.append(
+			CharacterModelBuilder.make_prop_transform(Vector3(px, 3.8, -42.0), 0.0, Vector3.ONE * 0.85)
+		)
 
 		var ep_x: float = side * 14.0
 		_add_solid_box(
@@ -779,9 +799,7 @@ func _build_sector_4_exterior() -> void:
 
 		# Bracieri gemelli ai lati dell'ingresso
 		var br_pos := Vector3(side * 3.2, 0.0, -40.8)
-		var brz := CharacterModelBuilder.instantiate_prop("stone_brazier", Vector3.ONE * 1.05)
-		brz.position = br_pos
-		sec.add_child(brz)
+		sec4_brazier_xforms.append(CharacterModelBuilder.make_prop_transform(br_pos, 0.0, Vector3.ONE * 1.05))
 		var fm := CylinderMesh.new()
 		fm.top_radius = 0.03
 		fm.bottom_radius = 0.28
@@ -801,6 +819,11 @@ func _build_sector_4_exterior() -> void:
 		_configure_omni_perf(bl, 26.0, 8.0)
 		sec.add_child(bl)
 		_strager_flicker_lights.append({"light": bl, "base": 3.6, "phase": side * 1.7})
+	var sec4_brazier_batch := CharacterModelBuilder.build_prop_multimesh(
+		"stone_brazier", sec4_brazier_xforms, false, 65.0
+	)
+	sec4_brazier_batch.name = "Sector4_BrazierBatch"
+	sec.add_child(sec4_brazier_batch)
 
 	# Placca runica emissiva sul pilastro Ovest del cancello (indizio gufi)
 	var owl_plaque_mesh := BoxMesh.new()
@@ -826,7 +849,7 @@ func _build_sector_4_exterior() -> void:
 	)
 
 	# Interactables del cortile esterno
-	var bench := CharacterModelBuilder.instantiate_prop("park_bench", Vector3.ONE)
+	var bench := CharacterModelBuilder.instantiate_prop("park_bench", Vector3.ONE, false)
 	bench.name = "Bench"
 	bench.position = Vector3(-2.6, 0.0, -32.2)
 	bench.rotation_degrees = Vector3(0.0, 90.0, 0.0)
@@ -844,11 +867,8 @@ func _build_sector_4_exterior() -> void:
 		)
 	)
 
-	var west_cons := CharacterModelBuilder.instantiate_prop("bunker_console", Vector3.ONE)
-	west_cons.name = "FieldConsoleWest"
-	west_cons.position = Vector3(-7.2, 0.0, -35.8)
-	west_cons.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	sec.add_child(west_cons)
+	var sec4_console_xforms: Array[Transform3D] = []
+	sec4_console_xforms.append(CharacterModelBuilder.make_prop_transform(Vector3(-7.2, 0.0, -35.8), 90.0, Vector3.ONE))
 	(
 		_interactables
 		. append(
@@ -961,12 +981,15 @@ func _build_sector_4_exterior() -> void:
 		sec.add_child(ol)
 
 	# Ala Ovest: Archivio, Armadietti, Cilindri Specimen
-	var arch_term := CharacterModelBuilder.instantiate_prop("bunker_console", Vector3.ONE * 1.05)
-	arch_term.name = "StragerArchiveTerminal"
-	arch_term.position = Vector3(-7.2, 0.16, -53.0)
-	arch_term.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	sec.add_child(arch_term)
-	_add_prop_collider(arch_term, "StragerArchiveTerminal_Col", Vector3(1.6, 1.5, 0.9), Vector3(0.0, 0.75, 0.0))
+	var arch_pos := Vector3(-7.2, 0.16, -53.0)
+	sec4_console_xforms.append(CharacterModelBuilder.make_prop_transform(arch_pos, 90.0, Vector3.ONE * 1.05))
+	_add_prop_collider(
+		sec,
+		"StragerArchiveTerminal_Col",
+		Vector3(1.6, 1.5, 0.9) * 1.05,
+		arch_pos + Vector3(0.0, 0.75 * 1.05, 0.0),
+		Vector3(0.0, 90.0, 0.0)
+	)
 	(
 		_interactables
 		. append(
@@ -979,13 +1002,22 @@ func _build_sector_4_exterior() -> void:
 			}
 		)
 	)
+	var strager_locker_xforms: Array[Transform3D] = []
 	for li in range(2):
-		var lk := CharacterModelBuilder.instantiate_prop("bunker_locker", Vector3.ONE)
-		lk.name = "StragerLocker_%d" % li
-		lk.position = Vector3(-8.1, 0.16, -56.2 - float(li) * 1.4)
-		lk.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		sec.add_child(lk)
-		_add_prop_collider(lk, "StragerLocker_%d_Col" % li, Vector3(0.9, 2.0, 0.65), Vector3(0.0, 1.0, 0.0))
+		var slk_pos := Vector3(-8.1, 0.16, -56.2 - float(li) * 1.4)
+		strager_locker_xforms.append(CharacterModelBuilder.make_prop_transform(slk_pos, 90.0, Vector3.ONE))
+		_add_prop_collider(
+			sec,
+			"StragerLocker_%d_Col" % li,
+			Vector3(0.9, 2.0, 0.65),
+			slk_pos + Vector3(0.0, 1.0, 0.0),
+			Vector3(0.0, 90.0, 0.0)
+		)
+	var sec4_locker_batch := CharacterModelBuilder.build_prop_multimesh(
+		"bunker_locker", strager_locker_xforms, false, 50.0
+	)
+	sec4_locker_batch.name = "Sector4_LockerBatch"
+	sec.add_child(sec4_locker_batch)
 	var spec_mat := StandardMaterial3D.new()
 	spec_mat.albedo_color = Color(0.18, 0.95, 0.56, 0.42)
 	spec_mat.emission_enabled = true
@@ -1014,12 +1046,16 @@ func _build_sector_4_exterior() -> void:
 	_spawn_physics_prop(sec, "crate", Vector3(-5.6, 0.22, -57.2))
 
 	# Ala Est: Registratore Inverso & Jukebox
-	var tape_deck := CharacterModelBuilder.instantiate_prop("bunker_console", Vector3.ONE)
-	tape_deck.name = "StragerTapeDeck"
-	tape_deck.position = Vector3(7.2, 0.16, -53.0)
-	tape_deck.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-	sec.add_child(tape_deck)
-	_add_prop_collider(tape_deck, "StragerTapeDeck_Col", Vector3(1.6, 1.5, 0.9), Vector3(0.0, 0.75, 0.0))
+	var tape_pos := Vector3(7.2, 0.16, -53.0)
+	sec4_console_xforms.append(CharacterModelBuilder.make_prop_transform(tape_pos, -90.0, Vector3.ONE))
+	_add_prop_collider(
+		sec, "StragerTapeDeck_Col", Vector3(1.6, 1.5, 0.9), tape_pos + Vector3(0.0, 0.75, 0.0), Vector3(0.0, -90.0, 0.0)
+	)
+	var sec4_console_batch := CharacterModelBuilder.build_prop_multimesh(
+		"bunker_console", sec4_console_xforms, false, 65.0
+	)
+	sec4_console_batch.name = "Sector4_ConsoleBatch"
+	sec.add_child(sec4_console_batch)
 	var tl_mesh := SphereMesh.new()
 	tl_mesh.radius = 0.14
 	tl_mesh.height = 0.28
@@ -1058,12 +1094,15 @@ func _build_sector_4_exterior() -> void:
 			}
 		)
 	)
-	var ejuke := CharacterModelBuilder.instantiate_prop("bunker_jukebox", Vector3.ONE)
-	ejuke.name = "StragerJukebox"
-	ejuke.position = Vector3(7.8, 0.16, -56.6)
-	ejuke.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-	sec.add_child(ejuke)
-	_add_prop_collider(ejuke, "StragerJukebox_Col", Vector3(1.0, 1.9, 0.85), Vector3(0.0, 0.95, 0.0))
+	var ejuke_pos := Vector3(7.8, 0.16, -56.6)
+	_jukebox_xforms.append(CharacterModelBuilder.make_prop_transform(ejuke_pos, -90.0, Vector3.ONE))
+	_add_prop_collider(
+		sec,
+		"StragerJukebox_Col",
+		Vector3(1.0, 1.9, 0.85),
+		ejuke_pos + Vector3(0.0, 0.95, 0.0),
+		Vector3(0.0, -90.0, 0.0)
+	)
 	(
 		_interactables
 		. append(
@@ -1091,9 +1130,12 @@ func _build_sector_4_exterior() -> void:
 	seal_ring.visible = false
 	_strager_runes.append(seal_ring)
 	for sx in [-2.2, 2.2]:
-		var owl_s := CharacterModelBuilder.instantiate_prop("owl_statue", Vector3.ONE * 1.15)
-		owl_s.position = Vector3(sx, 0.16, -54.0)
-		sec.add_child(owl_s)
+		sec4_owl_xforms.append(
+			CharacterModelBuilder.make_prop_transform(Vector3(sx, 0.16, -54.0), 0.0, Vector3.ONE * 1.15)
+		)
+	var sec4_owl_batch := CharacterModelBuilder.build_prop_multimesh("owl_statue", sec4_owl_xforms, true, 75.0)
+	sec4_owl_batch.name = "Sector4_OwlStatueBatch"
+	sec.add_child(sec4_owl_batch)
 	var shrine_lbl := Label3D.new()
 	shrine_lbl.text = "ᚱ  LA STRAGER HOUSE RICORDA  ᚱ"
 	shrine_lbl.position = Vector3(0.0, 3.3, -54.0)
@@ -1124,10 +1166,7 @@ func _build_sector_4_exterior() -> void:
 	)
 
 	# Abside Nord: Monolite Cyber & Scelta Karma Finale
-	var mono := CharacterModelBuilder.instantiate_prop("cyber_monolith", Vector3.ONE)
-	mono.name = "StragerMonolith"
-	mono.position = Vector3(0.0, 0.16, -62.0)
-	sec.add_child(mono)
+	_monolith_xforms.append(CharacterModelBuilder.make_prop_transform(Vector3(0.0, 0.16, -62.0), 0.0, Vector3.ONE))
 	(
 		_interactables
 		. append(
@@ -1142,6 +1181,7 @@ func _build_sector_4_exterior() -> void:
 	)
 
 	# 8 pini ai fianchi con collider tronco
+	var sec4_pine_xforms: Array[Transform3D] = []
 	for p in [
 		Vector3(-12.0, 0.0, -31.0),
 		Vector3(12.0, 0.0, -31.0),
@@ -1152,10 +1192,9 @@ func _build_sector_4_exterior() -> void:
 		Vector3(-16.0, 0.0, -58.0),
 		Vector3(16.0, 0.0, -58.0),
 	]:
-		var pine := CharacterModelBuilder.instantiate_prop("pine_tree", Vector3.ONE * 1.15)
-		pine.position = p
-		pine.rotation_degrees = Vector3(0.0, p.x * 23.0 + p.z * 7.0, 0.0)
-		sec.add_child(pine)
+		sec4_pine_xforms.append(
+			CharacterModelBuilder.make_prop_transform(p, p.x * 23.0 + p.z * 7.0, Vector3.ONE * 1.15)
+		)
 		var tcol := StaticBody3D.new()
 		tcol.position = p + Vector3(0.0, 2.2, 0.0)
 		var tcs := CollisionShape3D.new()
@@ -1165,6 +1204,9 @@ func _build_sector_4_exterior() -> void:
 		tcs.shape = tcyl
 		tcol.add_child(tcs)
 		sec.add_child(tcol)
+	var sec4_pine_batch := CharacterModelBuilder.build_prop_multimesh("pine_tree", sec4_pine_xforms, true, 90.0)
+	sec4_pine_batch.name = "Sector4_PineBatch"
+	sec.add_child(sec4_pine_batch)
 
 	# Neve radioattiva alleggerita (attiva solo all'esterno z < -25)
 	var snow_fx := GPUParticles3D.new()
@@ -1189,6 +1231,15 @@ func _build_sector_4_exterior() -> void:
 	snow_fx.draw_pass_1 = flake
 	sec.add_child(snow_fx)
 	_exterior_snow_fx = snow_fx
+
+
+func _finalize_shared_prop_batches() -> void:
+	var jukebox_batch := CharacterModelBuilder.build_prop_multimesh("bunker_jukebox", _jukebox_xforms, false, 80.0)
+	jukebox_batch.name = "JukeboxBatch"
+	add_child(jukebox_batch)
+	var monolith_batch := CharacterModelBuilder.build_prop_multimesh("cyber_monolith", _monolith_xforms, false, 80.0)
+	monolith_batch.name = "CyberMonolithBatch"
+	add_child(monolith_batch)
 
 
 func _spawn_player_and_hud() -> void:

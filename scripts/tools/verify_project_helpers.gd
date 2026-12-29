@@ -108,3 +108,87 @@ static func audit_texture_imports_recursive(path: String, stats: Dictionary) -> 
 								)
 		entry = dir.get_next()
 	dir.list_dir_end()
+
+
+static func audit_scene_prop_batching(root: Node) -> Dictionary:
+	var stats: Dictionary = {
+		"prop_mi_surfaces": 0,
+		"prop_mi_shadow": 0,
+		"prop_mm_surfaces": 0,
+		"prop_mm_shadow": 0,
+		"pine_mm_surfaces": 0,
+		"pine_tree_instances": 0,
+		"rock_mm_surfaces": 0,
+		"rock_cluster_instances": 0,
+	}
+	_audit_prop_batching_walk(root, stats, false)
+	stats["prop_total_surfaces"] = int(stats["prop_mi_surfaces"]) + int(stats["prop_mm_surfaces"])
+	stats["prop_total_shadow"] = int(stats["prop_mi_shadow"]) + int(stats["prop_mm_shadow"])
+	return stats
+
+
+static func _audit_prop_batching_walk(node: Node, stats: Dictionary, in_prop: bool) -> void:
+	var now_prop: bool = in_prop
+	var nname: String = str(node.name)
+	if (
+		nname.begins_with("Prop_")
+		or nname.begins_with("PropBatch_")
+		or nname.ends_with("Batch")
+		or nname.begins_with("PineGrove_")
+		or node is InteractivePhysicsProp
+		or nname == "SculptedBuggyBody"
+	):
+		now_prop = true
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and (now_prop or nname.begins_with("MergedSurface_")):
+			var sc: int = mi.mesh.get_surface_count()
+			stats["prop_mi_surfaces"] = int(stats["prop_mi_surfaces"]) + sc
+			if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				stats["prop_mi_shadow"] = int(stats["prop_mi_shadow"]) + sc
+	elif node is MultiMeshInstance3D:
+		var mmi: MultiMeshInstance3D = node as MultiMeshInstance3D
+		if mmi.multimesh != null and mmi.multimesh.mesh != null and nname != "PerimeterMountains":
+			var sc: int = mmi.multimesh.mesh.get_surface_count()
+			stats["prop_mm_surfaces"] = int(stats["prop_mm_surfaces"]) + sc
+			if mmi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				stats["prop_mm_shadow"] = int(stats["prop_mm_shadow"]) + sc
+			if nname.begins_with("pine_tree_MM_"):
+				stats["pine_mm_surfaces"] = int(stats["pine_mm_surfaces"]) + sc
+				if nname == "pine_tree_MM_0":
+					stats["pine_tree_instances"] = int(stats["pine_tree_instances"]) + mmi.multimesh.instance_count
+			elif nname.begins_with("rock_cluster_MM_"):
+				stats["rock_mm_surfaces"] = int(stats["rock_mm_surfaces"]) + sc
+				if nname == "rock_cluster_MM_0":
+					stats["rock_cluster_instances"] = (
+						int(stats["rock_cluster_instances"]) + mmi.multimesh.instance_count
+					)
+	for ch: Node in node.get_children():
+		_audit_prop_batching_walk(ch, stats, now_prop)
+
+
+static func verify_prop_merging_contract() -> bool:
+	var expected_max: Dictionary = {
+		"pine_tree": 3,
+		"rock_cluster": 2,
+		"owl_statue": 4,
+		"buggy": 6,
+		"radio_beacon": 2,
+	}
+	for pn: String in expected_max.keys():
+		var entries: Array = CharacterModelBuilder.get_merged_prop_entries(pn)
+		if entries.is_empty() or entries.size() > int(expected_max[pn]):
+			printerr("  [PROP_MERGE] %s merged entries=%d (max=%d)" % [pn, entries.size(), int(expected_max[pn])])
+			return false
+	var no_shadow_prop: Node3D = CharacterModelBuilder.instantiate_prop("bunker_console", Vector3.ONE, false)
+	var shadow_ok: bool = no_shadow_prop != null and no_shadow_prop.get_child_count() > 0
+	if no_shadow_prop != null:
+		for ch: Node in no_shadow_prop.get_children():
+			if ch is MeshInstance3D:
+				var mi: MeshInstance3D = ch as MeshInstance3D
+				if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					shadow_ok = false
+				if not (mi.material_override is ShaderMaterial):
+					shadow_ok = false
+		no_shadow_prop.free()
+	return shadow_ok

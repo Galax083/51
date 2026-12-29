@@ -324,15 +324,19 @@ func _build_world() -> void:
 		)
 	)
 
+	var owl_xforms: Array[Transform3D] = []
 	for os_pos in [Vector2(-29.0, -3.5), Vector2(-19.0, -3.5)]:
 		var oy := TerrainBuilder.get_height_at(os_pos.x, os_pos.y)
 		var owl_p := Vector3(os_pos.x, oy, os_pos.y)
-		_place_prop(
-			"owl_statue", "OwlStatue_%d" % int(os_pos.x), os_pos.x, os_pos.y, 0.72, 15.0 if os_pos.x < -24.0 else -15.0
-		)
+		var owl_yaw := 15.0 if os_pos.x < -24.0 else -15.0
+		owl_xforms.append(CharacterModelBuilder.make_prop_transform(owl_p, owl_yaw, Vector3.ONE * 0.72))
 		_add_cylinder_collider(self, "OwlCol_%d" % int(os_pos.x), owl_p, 0.9, 3.2)
+	var owl_batch := CharacterModelBuilder.build_prop_multimesh("owl_statue", owl_xforms, true, 120.0)
+	owl_batch.name = "OwlStatueBatch"
+	add_child(owl_batch)
 
 	# 3. 4 Lampioni stradali equidistanti lungo la superstrada centrale
+	var lamp_xforms: Array[Transform3D] = []
 	for ld in [
 		{"pos": Vector2(-5.8, 2.0), "rot": 90.0},
 		{"pos": Vector2(5.8, -18.0), "rot": -90.0},
@@ -342,10 +346,7 @@ func _build_world() -> void:
 		var lp2: Vector2 = ld["pos"]
 		var ly := TerrainBuilder.get_height_at(lp2.x, lp2.y)
 		var lp := Vector3(lp2.x, ly, lp2.y)
-		var lamp_node := _place_prop(
-			"street_lamp", "StreetLamp_%d_%d" % [int(lp2.x), int(lp2.y)], lp2.x, lp2.y, 1.0, float(ld["rot"])
-		)
-		_configure_mesh_perf(lamp_node, 110.0, false)
+		lamp_xforms.append(CharacterModelBuilder.make_prop_transform(lp, float(ld["rot"]), Vector3.ONE))
 		_add_cylinder_collider(self, "LampCol_%d_%d" % [int(lp2.x), int(lp2.y)], lp, 0.25, 4.8)
 		CharacterModelBuilder.add_volumetric_cone(self, lp + Vector3(0.0, 5.1, 0.0), Color("#ff9d3b"), 3.2, 5.2, 0.16)
 		var nl := OmniLight3D.new()
@@ -355,12 +356,16 @@ func _build_world() -> void:
 		nl.omni_range = 16.0
 		_configure_omni_perf(nl)
 		add_child(nl)
+	var lamp_batch := CharacterModelBuilder.build_prop_multimesh("street_lamp", lamp_xforms, false, 110.0)
+	lamp_batch.name = "StreetLampBatch"
+	add_child(lamp_batch)
 
 	# 4. 4 Bracieri scenici (2 Obelisco Torneo, 2 ingresso Cittadella SlaughterHouse)
 	var flame_mat := CharacterModelBuilder.make_pbr_mat(Color("#ff8c2e"), 0.1, 0.0, false, Color("#ff6a18"), 4.2)
 	var flame_mesh := SphereMesh.new()
 	flame_mesh.radius = 0.26
 	flame_mesh.height = 0.56
+	var brazier_xforms: Array[Transform3D] = []
 	for bp2 in [
 		Vector2(-20.2, -0.5),
 		Vector2(-27.8, -0.5),
@@ -369,8 +374,7 @@ func _build_world() -> void:
 	]:
 		var by := TerrainBuilder.get_height_at(bp2.x, bp2.y)
 		var bp := Vector3(bp2.x, by, bp2.y)
-		var br_node := _place_prop("stone_brazier", "Brazier_%d_%d" % [int(bp2.x), int(bp2.y)], bp2.x, bp2.y, 1.05, 0.0)
-		_configure_mesh_perf(br_node, 95.0, false)
+		brazier_xforms.append(CharacterModelBuilder.make_prop_transform(bp, 0.0, Vector3.ONE * 1.05))
 		_add_cylinder_collider(self, "BrazierCol_%d_%d" % [int(bp2.x), int(bp2.y)], bp, 0.52, 1.5)
 		var fmi := _add_mesh(self, flame_mesh, flame_mat, bp + Vector3(0.0, 1.38, 0.0))
 		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -382,6 +386,9 @@ func _build_world() -> void:
 		_configure_omni_perf(fl)
 		add_child(fl)
 		_flicker_lights.append({"light": fl, "base": 4.0, "phase": bp.x * 0.7 + bp.z * 0.4})
+	var brazier_batch := CharacterModelBuilder.build_prop_multimesh("stone_brazier", brazier_xforms, false, 95.0)
+	brazier_batch.name = "StoneBrazierBatch"
+	add_child(brazier_batch)
 
 	# 5. Cittadella SlaughterHouse con collisore solido
 	var cit_y := TerrainBuilder.get_height_at(0.0, -78.0)
@@ -484,6 +491,7 @@ func _build_world() -> void:
 	beam_mesh.top_radius = 0.22
 	beam_mesh.bottom_radius = 0.22
 	beam_mesh.height = 46.0
+	var beacon_xforms: Array[Transform3D] = []
 	for bd in beacon_defs:
 		var bid := str(bd["id"])
 		var bx := float(bd["x"])
@@ -492,7 +500,7 @@ func _build_world() -> void:
 		var bpos := Vector3(bx, by, bz)
 		var active := GameState.beacons_activated.has(bid)
 		var bcol := Color("#66ff33") if active else Color("#ff2b4a")
-		_place_prop("radio_beacon", bid + "_Tower", bx, bz, 1.0, 0.0)
+		beacon_xforms.append(CharacterModelBuilder.make_prop_transform(bpos, 0.0, Vector3.ONE))
 		_add_cylinder_collider(self, bid + "_Col", bpos, 0.92, 8.5)
 		var beam_mat := CharacterModelBuilder.make_pbr_mat(bcol, 0.1, 0.0, false, bcol, 3.8)
 		var beam := _add_mesh(self, beam_mesh, beam_mat, bpos + Vector3(0, 32.0, 0))
@@ -517,8 +525,12 @@ func _build_world() -> void:
 				}
 			)
 		)
+	var beacon_batch := CharacterModelBuilder.build_prop_multimesh("radio_beacon", beacon_xforms, true, 160.0)
+	beacon_batch.name = "RadioBeaconBatch"
+	add_child(beacon_batch)
 
 	# 8. 4 Pilastri monumentali simmetrici sul viale della Cittadella
+	var pillar_xforms: Array[Transform3D] = []
 	for pcoord in [
 		Vector2(-11.5, -46.0),
 		Vector2(11.5, -46.0),
@@ -529,9 +541,11 @@ func _build_world() -> void:
 		var pz: float = pcoord.y
 		var py := TerrainBuilder.get_height_at(px, pz)
 		var ppos := Vector3(px, py, pz)
-		var pil := _place_prop("ruined_pillar", "RuinedPillar_%d_%d" % [int(px), int(pz)], px, pz, 1.0, (px + pz) * 7.0)
-		_configure_mesh_perf(pil, 110.0, true)
+		pillar_xforms.append(CharacterModelBuilder.make_prop_transform(ppos, (px + pz) * 7.0, Vector3.ONE))
 		_add_cylinder_collider(self, "PillarCol_%d_%d" % [int(px), int(pz)], ppos, 0.95, 7.0)
+	var pillar_batch := CharacterModelBuilder.build_prop_multimesh("ruined_pillar", pillar_xforms, true, 110.0)
+	pillar_batch.name = "RuinedPillarBatch"
+	add_child(pillar_batch)
 
 	# 9. Due Rampe stunt per il Buggy corazzato
 	add_child(
@@ -609,13 +623,24 @@ func _build_world() -> void:
 		Vector3(18, 0, 34),
 		Vector3(0, 0, 34),
 	]
+	var pine_grove_xforms: Array = [[], [], [], []]
 	for i in range(pine_spots.size()):
 		var pt: Vector3 = pine_spots[i]
 		var hs := rng.randf_range(0.95, 1.48)
+		var yaw := rng.randf_range(0.0, 360.0)
 		var ty := TerrainBuilder.get_height_at(pt.x, pt.z)
-		var pine_node := _place_prop("pine_tree", "Pine_%d" % i, pt.x, pt.z, hs, rng.randf_range(0.0, 360.0))
-		_configure_mesh_perf(pine_node, 95.0, true)
+		var grove_idx: int = mini(int(i / 7), 3)
+		(pine_grove_xforms[grove_idx] as Array).append(
+			CharacterModelBuilder.make_prop_transform(Vector3(pt.x, ty, pt.z), yaw, Vector3.ONE * hs)
+		)
 		_add_cylinder_collider(self, "PineCol_%d" % i, Vector3(pt.x, ty, pt.z), 0.48 * hs, 4.6 * hs)
+	for g_idx in range(pine_grove_xforms.size()):
+		var typed_xforms: Array[Transform3D] = []
+		for xf_v: Variant in pine_grove_xforms[g_idx] as Array:
+			typed_xforms.append(xf_v as Transform3D)
+		var pine_batch := CharacterModelBuilder.build_prop_multimesh("pine_tree", typed_xforms, true, 95.0)
+		pine_batch.name = "PineGrove_%d" % g_idx
+		add_child(pine_batch)
 
 	# 12. 14 Affioramenti rocciosi naturali lungo i crinali e vicino ai fari
 	var rock_spots := [
@@ -634,13 +659,17 @@ func _build_world() -> void:
 		Vector3(-12, 0, 38),
 		Vector3(12, 0, 38),
 	]
+	var rock_xforms: Array[Transform3D] = []
 	for i in range(rock_spots.size()):
 		var rt: Vector3 = rock_spots[i]
 		var rs := rng.randf_range(1.1, 1.95)
+		var ryaw := rng.randf_range(0.0, 360.0)
 		var ry := TerrainBuilder.get_height_at(rt.x, rt.z)
-		var rock_node := _place_prop("rock_cluster", "Rock_%d" % i, rt.x, rt.z, rs, rng.randf_range(0.0, 360.0))
-		_configure_mesh_perf(rock_node, 90.0, true)
+		rock_xforms.append(CharacterModelBuilder.make_prop_transform(Vector3(rt.x, ry, rt.z), ryaw, Vector3.ONE * rs))
 		_add_cylinder_collider(self, "RockCol_%d" % i, Vector3(rt.x, ry, rt.z), 1.15 * rs, 2.2 * rs)
+	var rock_batch := CharacterModelBuilder.build_prop_multimesh("rock_cluster", rock_xforms, true, 90.0)
+	rock_batch.name = "RockClusterBatch"
+	add_child(rock_batch)
 
 	# 13. Catena montuosa perimetrale MultiMesh
 	var snow_mat := CharacterModelBuilder.make_pbr_mat(
