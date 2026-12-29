@@ -4,11 +4,37 @@ extends RefCounted
 ## Factory statica condivisa per mesh primitive VFX (scintille, ring, slash, raggi, proiettili, detriti).
 ## Elimina le allocazioni di Mesh ad ogni colpo/esplosione e deduplica gli helper tra Hub, Prologo e Torneo.
 
+const SHADER_PATHS_BY_KEY: Dictionary = {
+	"slash_arc": "res://assets/library/vfx/vfx_slash_arc.gdshader",
+	"energy_beam": "res://assets/library/vfx/vfx_energy_beam.gdshader",
+	"shockwave_ring": "res://assets/library/vfx/vfx_shockwave_ring.gdshader",
+	"fresnel_aura": "res://assets/library/vfx/vfx_fresnel_aura.gdshader",
+}
+const VFX_STYLE_PRESETS: Dictionary = {
+	"impact_ring": {"ring_width": 0.14, "thickness": 0.35, "speed": 3.0, "intensity": 2.0, "power": 3.0},
+	"shockwave_ring": {"ring_width": 0.16, "thickness": 0.38, "speed": 3.2, "intensity": 2.2, "power": 2.8},
+	"heavy_shockwave": {"ring_width": 0.22, "thickness": 0.48, "speed": 2.4, "intensity": 2.5, "power": 2.4},
+	"kinetic_ring": {"ring_width": 0.12, "thickness": 0.32, "speed": 4.2, "intensity": 2.2, "power": 3.2},
+	"slash_arc": {"ring_width": 0.14, "thickness": 0.36, "speed": 3.6, "intensity": 2.1, "power": 3.0},
+	"chainsaw_slash": {"ring_width": 0.18, "thickness": 0.46, "speed": 4.8, "intensity": 2.4, "power": 2.6},
+	"chainsaw_sparks": {"ring_width": 0.20, "thickness": 0.44, "speed": 4.6, "intensity": 2.3, "power": 2.6},
+	"bone_slash": {"ring_width": 0.15, "thickness": 0.40, "speed": 3.4, "intensity": 2.1, "power": 3.2},
+	"bone_pillars": {"ring_width": 0.20, "thickness": 0.42, "speed": 2.6, "intensity": 2.3, "power": 2.8},
+	"occult_slash": {"ring_width": 0.15, "thickness": 0.42, "speed": 2.8, "intensity": 2.2, "power": 2.5},
+	"occult_seal": {"ring_width": 0.18, "thickness": 0.45, "speed": 2.2, "intensity": 2.4, "power": 2.2},
+	"plasma_arc": {"ring_width": 0.11, "thickness": 0.30, "speed": 5.0, "intensity": 2.5, "power": 3.4},
+	"energy_beam": {"ring_width": 0.12, "thickness": 0.34, "speed": 5.4, "intensity": 2.6, "power": 3.0},
+	"fresnel_aura": {"ring_width": 0.14, "thickness": 0.35, "speed": 3.0, "intensity": 1.8, "power": 2.8},
+}
+
 static var _spark_box_sm: BoxMesh = null
 static var _spark_box_lg: BoxMesh = null
 static var _unit_box: BoxMesh = null
 static var _ring_torus: TorusMesh = null
+static var _ring_plane: PlaneMesh = null
 static var _slash_torus: TorusMesh = null
+static var _slash_quad: QuadMesh = null
+static var _aura_capsule: CapsuleMesh = null
 static var _exp_torus: TorusMesh = null
 static var _muzzle_sphere: SphereMesh = null
 static var _orb_sphere: SphereMesh = null
@@ -18,6 +44,8 @@ static var _exp_sphere: SphereMesh = null
 static var _bolt_capsule: CapsuleMesh = null
 static var _unit_cyl: CylinderMesh = null
 static var _spike_cone: CylinderMesh = null
+static var _shader_cache: Dictionary = {}
+static var _beam_mat_cache: Dictionary = {}
 
 
 static func get_spike_cone() -> CylinderMesh:
@@ -128,6 +156,89 @@ static func get_unit_cylinder() -> CylinderMesh:
 	return _unit_cyl
 
 
+static func get_ring_plane() -> PlaneMesh:
+	if _ring_plane == null:
+		_ring_plane = PlaneMesh.new()
+		_ring_plane.size = Vector2(2.0, 2.0)
+	return _ring_plane
+
+
+static func get_slash_quad() -> QuadMesh:
+	if _slash_quad == null:
+		_slash_quad = QuadMesh.new()
+		_slash_quad.size = Vector2(2.4, 1.4)
+	return _slash_quad
+
+
+static func get_aura_capsule() -> CapsuleMesh:
+	if _aura_capsule == null:
+		_aura_capsule = CapsuleMesh.new()
+		_aura_capsule.radius = 0.58
+		_aura_capsule.height = 1.95
+	return _aura_capsule
+
+
+static func get_combat_shader(shader_key: String) -> Shader:
+	if _shader_cache.has(shader_key):
+		return _shader_cache[shader_key] as Shader
+	var path: String = str(SHADER_PATHS_BY_KEY.get(shader_key, ""))
+	if path.is_empty():
+		return null
+	var sh: Shader = load(path) as Shader
+	if sh != null:
+		_shader_cache[shader_key] = sh
+	return sh
+
+
+static func get_style_preset(style: String) -> Dictionary:
+	if not style.is_empty() and VFX_STYLE_PRESETS.has(style):
+		return VFX_STYLE_PRESETS[style] as Dictionary
+	return VFX_STYLE_PRESETS["impact_ring"] as Dictionary
+
+
+static func apply_shader_preset(mat: ShaderMaterial, shader_key: String, color: Color, style: String = "") -> void:
+	if mat == null:
+		return
+	var preset: Dictionary = get_style_preset(style)
+	mat.set_shader_parameter("color", color)
+	match shader_key:
+		"slash_arc":
+			mat.set_shader_parameter("progress", 0.0)
+			mat.set_shader_parameter("thickness", float(preset.get("thickness", 0.35)))
+		"shockwave_ring":
+			mat.set_shader_parameter("progress", 0.0)
+			mat.set_shader_parameter("ring_width", float(preset.get("ring_width", 0.14)))
+		"energy_beam":
+			mat.set_shader_parameter("speed", float(preset.get("speed", 3.0)))
+			mat.set_shader_parameter("intensity", float(preset.get("intensity", 2.0)))
+		"fresnel_aura":
+			mat.set_shader_parameter("power", float(preset.get("power", 3.0)))
+			var base_i: float = float(preset.get("intensity", 1.6))
+			mat.set_shader_parameter("intensity", 0.0 if GameState.reduce_flash_enabled else base_i)
+
+
+static func make_shader_material(
+	shader_key: String, color: Color, style: String = "", unique: bool = true
+) -> ShaderMaterial:
+	var sh: Shader = get_combat_shader(shader_key)
+	if sh == null:
+		return null
+	if not unique and shader_key == "energy_beam":
+		var cache_key: String = "%s:%s:%s" % [shader_key, style, color.to_html(true)]
+		if _beam_mat_cache.has(cache_key):
+			return _beam_mat_cache[cache_key] as ShaderMaterial
+		var cached := ShaderMaterial.new()
+		cached.shader = sh
+		apply_shader_preset(cached, shader_key, color, style)
+		if _beam_mat_cache.size() < 64:
+			_beam_mat_cache[cache_key] = cached
+		return cached
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	apply_shader_preset(mat, shader_key, color, style)
+	return mat
+
+
 static func spawn_spark_burst(
 	parent: Node3D,
 	out_list: Array[Dictionary],
@@ -164,11 +275,17 @@ static func spawn_ring(
 	color: Color,
 	target_scale: float,
 	dur: float = 0.40,
-	emission_energy: float = 4.4
+	emission_energy: float = 4.4,
+	style: String = "shockwave_ring"
 ) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = get_ring_torus()
-	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.1, 0.0, false, color, emission_energy)
+	var smat: ShaderMaterial = make_shader_material("shockwave_ring", color, style, true)
+	if smat != null:
+		mi.mesh = get_ring_plane()
+		mi.material_override = smat
+	else:
+		mi.mesh = get_ring_torus()
+		mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.1, 0.0, false, color, emission_energy)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
 	mi.scale = Vector3(0.3, 0.3, 0.3)
@@ -178,11 +295,21 @@ static func spawn_ring(
 
 
 static func spawn_slash_arc(
-	parent: Node3D, out_list: Array[Dictionary], origin: Vector3, color: Color, target: Vector3
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	origin: Vector3,
+	color: Color,
+	target: Vector3,
+	style: String = "slash_arc"
 ) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = get_slash_torus()
-	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.08, 0.0, false, color, 4.4)
+	var smat: ShaderMaterial = make_shader_material("slash_arc", color, style, true)
+	if smat != null:
+		mi.mesh = get_slash_quad()
+		mi.material_override = smat
+	else:
+		mi.mesh = get_slash_torus()
+		mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.08, 0.0, false, color, 4.4)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = origin
 	mi.rotation_degrees = Vector3(
@@ -243,13 +370,18 @@ static func spawn_line_beam(
 	end_pos: Vector3,
 	color: Color,
 	radius: float,
-	dur: float
+	dur: float,
+	style: String = "energy_beam"
 ) -> void:
 	var vec := end_pos - origin
 	var length := maxf(0.1, vec.length())
 	var mi := MeshInstance3D.new()
 	mi.mesh = get_unit_cylinder()
-	mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.06, 0.0, false, color, 6.2)
+	var smat: ShaderMaterial = make_shader_material("energy_beam", color, style, false)
+	if smat != null:
+		mi.material_override = smat
+	else:
+		mi.material_override = CharacterModelBuilder.make_pbr_mat(color, 0.06, 0.0, false, color, 6.2)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.global_position = (origin + end_pos) * 0.5
@@ -261,6 +393,41 @@ static func spawn_line_beam(
 	out_list.append(
 		{"kind": "beam", "node": mi, "t": 0.0, "dur": dur, "target": 0.05, "base_r": radius, "base_len": length}
 	)
+
+
+static func spawn_fresnel_aura(
+	parent: Node3D,
+	out_list: Array[Dictionary],
+	pos: Vector3,
+	color: Color,
+	style: String = "fresnel_aura",
+	dur: float = 0.34,
+	target_scale: float = 1.25
+) -> MeshInstance3D:
+	if GameState.reduce_flash_enabled:
+		return null
+	var smat: ShaderMaterial = make_shader_material("fresnel_aura", color, style, true)
+	if smat == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.mesh = get_aura_capsule()
+	mi.material_override = smat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	mi.scale = Vector3.ONE
+	parent.add_child(mi)
+	var base_i: float = float(get_style_preset(style).get("intensity", 1.6))
+	out_list.append(
+		{
+			"kind": "aura",
+			"node": mi,
+			"t": 0.0,
+			"dur": dur,
+			"target": target_scale,
+			"base_intensity": base_i,
+		}
+	)
+	return mi
 
 
 static func spawn_bone_pillars(
@@ -295,14 +462,41 @@ static func spawn_occult_seal(
 	vfx_pool: VfxPool = null
 ) -> void:
 	if vfx_pool != null:
-		vfx_pool.spawn_ring(out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
-		vfx_pool.spawn_ring(out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
+		vfx_pool.spawn_ring(out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2, "occult_seal")
+		vfx_pool.spawn_ring(
+			out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0, "occult_seal"
+		)
+		vfx_pool.spawn_line_beam(
+			out_list,
+			center + Vector3(0.0, 0.05, 0.0),
+			center + Vector3(0.0, 3.45, 0.0),
+			color,
+			radius * 0.24,
+			0.48,
+			"occult_seal"
+		)
 	else:
-		spawn_ring(parent, out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2)
-		spawn_ring(parent, out_list, center + Vector3(0.0, 0.32, 0.0), color.lightened(0.28), radius * 0.65, 0.42, 6.0)
-	spawn_line_beam(
-		parent, out_list, center + Vector3(0.0, 0.05, 0.0), center + Vector3(0.0, 3.45, 0.0), color, radius * 0.24, 0.48
-	)
+		spawn_ring(parent, out_list, center + Vector3(0.0, 0.10, 0.0), color, radius * 1.15, 0.50, 5.2, "occult_seal")
+		spawn_ring(
+			parent,
+			out_list,
+			center + Vector3(0.0, 0.32, 0.0),
+			color.lightened(0.28),
+			radius * 0.65,
+			0.42,
+			6.0,
+			"occult_seal"
+		)
+		spawn_line_beam(
+			parent,
+			out_list,
+			center + Vector3(0.0, 0.05, 0.0),
+			center + Vector3(0.0, 3.45, 0.0),
+			color,
+			radius * 0.24,
+			0.48,
+			"occult_seal"
+		)
 	if GameState.reduce_flash_enabled:
 		return
 	if vfx_pool != null:
@@ -410,6 +604,20 @@ static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool:
 				var sy := sin(prog * PI) * float(entry.get("target", 1.35))
 				(n as Node3D).scale = Vector3(1.0, maxf(0.08, sy), 1.0)
 			expired = prog >= 1.0
+		elif kind == "aura":
+			entry["t"] = float(entry.get("t", 0.0)) + delta
+			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
+			var prog := clampf(float(entry["t"]) / dur, 0.0, 1.0)
+			if is_instance_valid(n) and n is Node3D:
+				var s := lerpf(1.0, float(entry.get("target", 1.25)), prog)
+				(n as Node3D).scale = Vector3(s, s, s)
+				if n is MeshInstance3D:
+					var smat := (n as MeshInstance3D).material_override as ShaderMaterial
+					if smat != null:
+						var base_i := float(entry.get("base_intensity", 1.6))
+						var eff_i := 0.0 if GameState.reduce_flash_enabled else lerpf(base_i, 0.0, prog)
+						smat.set_shader_parameter("intensity", eff_i)
+			expired = prog >= 1.0
 		else:
 			entry["t"] = float(entry.get("t", 0.0)) + delta
 			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
@@ -417,6 +625,10 @@ static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool:
 			if is_instance_valid(n) and n is Node3D:
 				var s := lerpf(0.35, float(entry.get("target", 1.0)), prog)
 				(n as Node3D).scale = Vector3(s, 0.25 if kind == "slash" else s, s)
+				if (kind == "slash" or kind == "ring") and n is MeshInstance3D:
+					var smat := (n as MeshInstance3D).material_override as ShaderMaterial
+					if smat != null:
+						smat.set_shader_parameter("progress", prog)
 			expired = prog >= 1.0
 		if expired:
 			if is_pooled:

@@ -28,6 +28,7 @@ const STANDARD_SOCKETS: Array[String] = [
 const PICKUP_RADIUS_M: float = 1.4
 const KILL_ZONE_Y: float = -2.0
 const SAFE_DROP_Y: float = 0.65
+const TRAIL_MAX_SAMPLES: int = 10
 
 static var _catalog_cache: Dictionary = {}
 static var _catalog_loaded: bool = false
@@ -66,6 +67,10 @@ var _visual_root: Node3D = null
 var _vfx_base: Node3D = null
 var _vfx_tip: Node3D = null
 var _trail_mesh: MeshInstance3D = null
+var _trail_immesh: ImmediateMesh = null
+var _trail_mat: ShaderMaterial = null
+var _trail_active: bool = false
+var _trail_samples: Array[Dictionary] = []
 var _pickup_prompt: Label3D = null
 var _dropped_body: RigidBody3D = null
 
@@ -90,7 +95,7 @@ static func _build_fallback_catalog() -> Dictionary:
 			"vfx_tip": [0.0, 0.04, -1.12],
 			"reach_m": 1.12,
 			"damage_bonus": 1.08,
-			"impact_class": "chainsaw_rend",
+			"impact_class": "blade",
 			"physics":
 			{
 				"mass": 4.2,
@@ -477,8 +482,19 @@ func set_holstered(holstered: bool, sockets: Dictionary) -> void:
 
 
 func set_trail_active(active: bool) -> void:
+	var should_show: bool = active and state == State.EQUIPPED and not is_holstered
+	_trail_active = should_show
+	if not should_show:
+		_trail_samples.clear()
+		if _trail_immesh != null:
+			_trail_immesh.clear_surfaces()
+		if _trail_mesh != null and is_instance_valid(_trail_mesh):
+			_trail_mesh.visible = false
+		return
 	if _trail_mesh != null and is_instance_valid(_trail_mesh):
-		_trail_mesh.visible = active and state == State.EQUIPPED and not is_holstered
+		_trail_mesh.visible = true
+		_sample_trail_segment()
+		_rebuild_trail_ribbon()
 
 
 func drop_to_arena(world_parent: Node3D, drop_transform: Transform3D, impulse: Vector3 = Vector3.ZERO) -> RigidBody3D:
@@ -605,17 +621,28 @@ func get_reach_segment_world() -> Dictionary:
 	}
 
 
-func play_impact_sfx(world_pos: Vector3) -> void:
-	var sfx_id: String = "hit"
-	match impact_class:
+static func resolve_impact_sfx_id(cls: String, wid: String = "") -> String:
+	match cls:
+		"blade":
+			if wid == "chainsaw_sawjer":
+				return "hit_chainsaw"
+			if wid == "bone_claws_awakened":
+				return "hit_bone"
+			return "hit_blade"
+		"heavy":
+			return "hit_heavy"
 		"chainsaw_rend":
-			sfx_id = "heavy_hit"
+			return "hit_chainsaw"
 		"bone_slash":
-			sfx_id = "hit"
+			return "hit_bone"
 		"heavy_blunt":
-			sfx_id = "slam"
+			return "hit_heavy"
 		_:
-			sfx_id = "hit"
+			return "hit_blunt"
+
+
+func play_impact_sfx(world_pos: Vector3, sfx_override: String = "") -> void:
+	var sfx_id: String = sfx_override if not sfx_override.is_empty() else resolve_impact_sfx_id(impact_class, weapon_id)
 	if Engine.is_editor_hint():
 		return
 	var tree: SceneTree = get_tree()
@@ -652,6 +679,9 @@ func get_debug_state() -> Dictionary:
 
 
 func _physics_process(_delta: float) -> void:
+	if state == State.EQUIPPED and _trail_active and not is_holstered:
+		_sample_trail_segment()
+		_rebuild_trail_ribbon()
 	if state != State.DROPPED:
 		return
 	if _dropped_body == null or not is_instance_valid(_dropped_body):
@@ -737,6 +767,10 @@ func _clear_visual_and_body() -> void:
 	_vfx_base = null
 	_vfx_tip = null
 	_trail_mesh = null
+	_trail_immesh = null
+	_trail_mat = null
+	_trail_active = false
+	_trail_samples.clear()
 	if _pickup_prompt != null and is_instance_valid(_pickup_prompt):
 		_pickup_prompt.queue_free()
 	_pickup_prompt = null
@@ -828,28 +862,76 @@ func _ensure_vfx_markers_and_trail() -> void:
 		_visual_root.add_child(tip_marker)
 		_vfx_tip = tip_marker
 
-	var base_local: Vector3 = _local_pos_in_root(_vfx_base, _visual_root)
-	var tip_local: Vector3 = _local_pos_in_root(_vfx_tip, _visual_root)
-	var span_vec: Vector3 = tip_local - base_local
-	var span_len: float = maxf(0.25, span_vec.length())
+	_trail_samples.clear()
+	_trail_active = false
 	_trail_mesh = MeshInstance3D.new()
 	_trail_mesh.name = "WeaponTrailRibbon"
-	var quad: BoxMesh = BoxMesh.new()
-	quad.size = Vector3(0.06, 0.16, span_len)
-	_trail_mesh.mesh = quad
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(_vfx_color.r, _vfx_color.g, _vfx_color.b, 0.62)
-	mat.emission_enabled = true
-	mat.emission = _vfx_color
-	mat.emission_energy_multiplier = 2.4
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_trail_mesh.material_override = mat
+	_trail_mesh.top_level = true
+	_trail_immesh = ImmediateMesh.new()
+	_trail_mesh.mesh = _trail_immesh
+	var trail_style: String = "occult_slash"
+	if weapon_id == "chainsaw_sawjer":
+		trail_style = "chainsaw_slash"
+	elif weapon_id == "bone_claws_awakened":
+		trail_style = "bone_slash"
+	var trail_col := Color(_vfx_color.r, _vfx_color.g, _vfx_color.b, 0.78)
+	_trail_mat = VfxFactory.make_shader_material("slash_arc", trail_col, trail_style, true)
+	if _trail_mat != null:
+		_trail_mat.set_shader_parameter("progress", 0.92)
+		_trail_mesh.material_override = _trail_mat
+	else:
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(_vfx_color.r, _vfx_color.g, _vfx_color.b, 0.62)
+		mat.emission_enabled = true
+		mat.emission = _vfx_color
+		mat.emission_energy_multiplier = 2.4
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_trail_mesh.material_override = mat
 	_trail_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_trail_mesh.position = (base_local + tip_local) * 0.5
 	_trail_mesh.visible = false
 	_visual_root.add_child(_trail_mesh)
+
+
+func _sample_trail_segment() -> void:
+	var seg: Dictionary = get_reach_segment_world()
+	if not bool(seg.get("valid", false)):
+		return
+	var bpos: Vector3 = seg.get("base", Vector3.ZERO) as Vector3
+	var tpos: Vector3 = seg.get("tip", Vector3.ZERO) as Vector3
+	if not _is_finite_vec3(bpos) or not _is_finite_vec3(tpos):
+		return
+	if bpos.distance_squared_to(tpos) < 0.0004:
+		return
+	_trail_samples.append({"base": bpos, "tip": tpos})
+	while _trail_samples.size() > TRAIL_MAX_SAMPLES:
+		_trail_samples.pop_front()
+
+
+func _rebuild_trail_ribbon() -> void:
+	if _trail_immesh == null or _trail_mesh == null or not is_instance_valid(_trail_mesh):
+		return
+	_trail_immesh.clear_surfaces()
+	var n: int = _trail_samples.size()
+	if n < 2:
+		return
+	if _trail_mat != null:
+		var alpha_val: float = 0.42 if GameState.reduce_flash_enabled else 0.85
+		_trail_mat.set_shader_parameter("color", Color(_vfx_color.r, _vfx_color.g, _vfx_color.b, alpha_val))
+		_trail_mat.set_shader_parameter("progress", clampf(float(n) / float(TRAIL_MAX_SAMPLES), 0.35, 0.98))
+	_trail_immesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var inv_denom: float = 1.0 / float(maxi(1, n - 1))
+	for i in range(n):
+		var u: float = float(i) * inv_denom
+		var s: Dictionary = _trail_samples[i]
+		var bpos: Vector3 = s["base"] as Vector3
+		var tpos: Vector3 = s["tip"] as Vector3
+		_trail_immesh.surface_set_uv(Vector2(u, 0.0))
+		_trail_immesh.surface_add_vertex(bpos)
+		_trail_immesh.surface_set_uv(Vector2(u, 1.0))
+		_trail_immesh.surface_add_vertex(tpos)
+	_trail_immesh.surface_end()
 
 
 func _ensure_pickup_prompt() -> void:

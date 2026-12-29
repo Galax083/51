@@ -171,6 +171,7 @@ var _hit_intensity: float = 1.0
 var _hit_airborne: bool = false
 var _anim_time: float = 0.0
 var _stride_phase: float = 0.0
+var _last_footstep_half_stride: int = 0
 var _clash_cooldown: float = 0.0
 var _hitstop_timer: float = 0.0
 var _hitstop_duration: float = 0.0
@@ -907,6 +908,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 		"stun_duration": 0.28,
 	}
 	_stride_phase = 0.0
+	_last_footstep_half_stride = 0
 	active_statuses.clear()
 	if _can_reuse_rig():
 		_reset_rig_in_place()
@@ -1071,7 +1073,7 @@ func _enter_guard_broken() -> void:
 	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		drop_weapon("guard_break")
 	_sync_mirrors()
-	AudioManager.play_sfx("slam")
+	AudioManager.play_sfx("guard_break")
 	guard_broken.emit(self)
 
 
@@ -1147,7 +1149,8 @@ func _trigger_ko() -> void:
 		if dropped != null:
 			_rig_dirty = true
 			weapon_dropped.emit(self, dropped)
-	AudioManager.play_sfx("fatality")
+	var ko_profile: String = fighter_data.voice_profile if fighter_data != null else "default"
+	AudioManager.play_voice_cue("effort_ko", ko_profile)
 	knocked_out.emit(self)
 
 
@@ -1668,6 +1671,17 @@ func _physics_process(delta: float) -> void:
 		and (is_on_floor() or anim == "run" or anim == "walk_back" or anim == "strafe_l" or anim == "strafe_r")
 	):
 		_stride_phase += (horiz_speed * delta / CharacterModelBuilder.DEFAULT_STRIDE_LENGTH) * TAU
+		if horiz_speed > 1.2 and is_on_floor():
+			var half_stride: int = int(floorf(_stride_phase / PI))
+			if half_stride != _last_footstep_half_stride:
+				_last_footstep_half_stride = half_stride
+				var is_heavy_step: bool = (
+					fighter_id == "sansqlv"
+					or fighter_id == "sansqlv_awakened"
+					or fighter_id == "sonny_sawjer"
+					or fighter_id == "nastysean"
+				)
+				AudioManager.play_sfx("footstep_heavy" if is_heavy_step else "footstep_light")
 	var hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
 	var guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
 	var is_guard_broken := sim.state == FighterSimulation.State.GUARD_BROKEN
@@ -2516,7 +2530,13 @@ func _begin_move_data(md: MoveData, heavy_sfx: bool) -> void:
 	_active_move = md.to_dict()
 	_anim_override = md.anim
 	_sync_mirrors()
-	AudioManager.play_sfx("slam" if heavy_sfx else "switch")
+	var swing_cue: String = (
+		md.swing_sfx if not md.swing_sfx.is_empty() else ("whoosh_heavy" if heavy_sfx else "whoosh_light")
+	)
+	AudioManager.play_sfx(swing_cue)
+	if not md.voice_cue.is_empty():
+		var v_prof: String = fighter_data.voice_profile if fighter_data != null else "default"
+		AudioManager.play_voice_cue(md.voice_cue, v_prof)
 	move_triggered.emit(self, _active_move)
 
 
@@ -2705,6 +2725,20 @@ func apply_move_to_victim(
 	)
 	var is_heavy := mv_raw_dmg >= 110.0 or knock >= 7.5
 	var hit_strength := "finisher" if (is_finisher or is_super) else ("heavy" if is_heavy else "light")
+	var victim_has_armor := (
+		victim.sim.state == FighterSimulation.State.ATTACKING
+		and bool(victim._active_move.get("super_armor", false))
+		and not breaks_guard
+	)
+	var move_hit_sfx: String = str(mv.get("hit_sfx", ""))
+	var use_weapon_impact_sfx: bool = (
+		not is_blocked
+		and not will_ko
+		and not victim_has_armor
+		and weapon_actor != null
+		and is_instance_valid(weapon_actor)
+		and weapon_actor.is_equipped()
+	)
 	victim.receive_damage(
 		final_dmg,
 		global_position,
@@ -2716,15 +2750,17 @@ func apply_move_to_victim(
 		block_stun_s,
 		hard_kd,
 		hits_low,
-		hit_strength
+		hit_strength,
+		move_hit_sfx,
+		not use_weapon_impact_sfx
 	)
 	if is_blocked and victim.sim.state != FighterSimulation.State.KO:
 		var guard_drain := clampf(base_dmg * 0.28, 6.0, 45.0)
 		victim._set_guard_meter(victim.sim.guard_meter - guard_drain)
 		if victim.sim.guard_meter <= 0.0:
 			victim._enter_guard_broken()
-	if not is_blocked and weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
-		weapon_actor.play_impact_sfx(victim.global_position + Vector3(0.0, 1.15, 0.0))
+	if use_weapon_impact_sfx and victim.sim.state != FighterSimulation.State.KO:
+		weapon_actor.play_impact_sfx(victim.global_position + Vector3(0.0, 1.15, 0.0), move_hit_sfx)
 	var hit_classification := ""
 	if not is_blocked:
 		if victim_pre_state == FighterSimulation.State.GUARD_BROKEN:
@@ -2756,7 +2792,9 @@ func receive_damage(
 	block_stun_sec: float = 0.16,
 	hard_knockdown: bool = false,
 	hits_low: bool = false,
-	impact_strength: String = ""
+	impact_strength: String = "",
+	hit_sfx_id: String = "",
+	play_hit_sfx: bool = true
 ) -> void:
 	if sim.invuln_timer > 0.0 or sim.state == FighterSimulation.State.KO:
 		return
@@ -2828,17 +2866,19 @@ func receive_damage(
 		_block_recoil_decay = _block_recoil / maxf(0.08, block_stun_sec * 0.95)
 		_hit_reaction_meta["impact_side"] = impact_side
 		_hit_reaction_meta["strength"] = resolved_strength
-		AudioManager.play_sfx("ui_beep")
+		AudioManager.play_sfx("block_hit")
 		return
 
 	if sim.state == FighterSimulation.State.GRABBED:
-		AudioManager.play_sfx("hit")
+		if play_hit_sfx:
+			AudioManager.play_sfx(hit_sfx_id if not hit_sfx_id.is_empty() else "hit_blunt")
 		return
 
 	if not has_armor:
 		if hard_knockdown:
 			_enter_grounded_wakeup()
-			AudioManager.play_sfx("slam")
+			if play_hit_sfx:
+				AudioManager.play_sfx(hit_sfx_id if not hit_sfx_id.is_empty() else "slam")
 			return
 		_hit_intensity = clampf(0.65 + (amount / 160.0) * 0.55 + (absf(knock) / 14.0) * 0.30, 0.65, 1.75)
 		var eff_launch := launch * sim.get_launch_scaling(sim.juggle_hits) if launch > 0.0 else 0.0
@@ -2875,6 +2915,7 @@ func receive_damage(
 			else:
 				_anim_override = "hit_light"
 		_sync_mirrors()
-		AudioManager.play_sfx("hit")
+		if play_hit_sfx:
+			AudioManager.play_sfx(hit_sfx_id if not hit_sfx_id.is_empty() else "hit_blunt")
 	else:
-		AudioManager.play_sfx("ui_beep")
+		AudioManager.play_sfx("super_armor")

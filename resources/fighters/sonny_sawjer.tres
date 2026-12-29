@@ -29,6 +29,10 @@ trail_color = Color(1, 0.16862746, 0.2901961, 1)
 proj_color = Color(1, 0.16862746, 0.2901961, 1)
 effect = "BLEED"
 effect_chance = 0.35
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_chainsaw"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_6vsm0"]
 script = ExtResource("2_pjg3e")
@@ -53,6 +57,10 @@ trail_color = Color(1, 0.35686275, 0.078431375, 1)
 proj_color = Color(1, 0.35686275, 0.078431375, 1)
 effect = "BLEED"
 effect_chance = 0.55
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_chainsaw"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_0h8qi"]
 script = ExtResource("2_pjg3e")
@@ -77,6 +85,10 @@ jp_gain = 12.0
 anim = "uppercut"
 trail_color = Color(1, 0.35686275, 0.078431375, 1)
 proj_color = Color(1, 0.35686275, 0.078431375, 1)
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_ohoeg"]
 script = ExtResource("2_pjg3e")
@@ -104,6 +116,10 @@ proj_color = Color(1, 0.35686275, 0.078431375, 1)
 breaks_guard = true
 effect = "ARMOR_BREAK"
 effect_chance = 0.9
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_chainsaw"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_d56af"]
 script = ExtResource("2_pjg3e")
@@ -132,6 +148,10 @@ breaks_guard = true
 super_armor = true
 effect = "ARMOR_BREAK"
 effect_chance = 1.0
+vfx_style = "chainsaw_sparks"
+swing_sfx = "whoosh_chainsaw"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_ebdrk"]
 script = ExtResource("2_pjg3e")
@@ -153,6 +173,10 @@ anim = "sweep_low"
 trail_color = Color(1, 0.16862746, 0.2901961, 1)
 proj_color = Color(1, 0.16862746, 0.2901961, 1)
 hits_low = true
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_csp7h"]
 script = ExtResource("2_pjg3e")
@@ -176,6 +200,10 @@ kind = "dash"
 anim = "dash_knee"
 trail_color = Color(1, 0.35686275, 0.078431375, 1)
 proj_color = Color(1, 0.35686275, 0.078431375, 1)
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_ov8vm"]
 script = ExtResource("2_pjg3e")
@@ -199,6 +227,10 @@ kind = "dash"
 anim = "dash_knee"
 trail_color = Color(1, 0.16862746, 0.2901961, 1)
 proj_color = Color(1, 0.16862746, 0.2901961, 1)
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_vv8tv"]
 script = ExtResource("2_pjg3e")
@@ -223,6 +255,10 @@ jp_gain = 12.0
 anim = "kick_high"
 trail_color = Color(1, 0.16862746, 0.2901961, 1)
 proj_color = Color(1, 0.16862746, 0.2901961, 1)
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_obupu"]
 script = ExtResource("2_pjg3e")
@@ -246,6 +282,10 @@ jp_gain = 10.0
 anim = "overhead_slam"
 trail_color = Color(1, 0.35686275, 0.078431375, 1)
 proj_color = Color(1, 0.35686275, 0.078431375, 1)
+vfx_style = "chainsaw_sparks"
+swing_sfx = "whoosh_chainsaw"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_l5bfj"]
 script = ExtResource("2_pjg3e")
@@ -275,6 +315,10 @@ trail_color = Color(1, 0.35686275, 0.078431375, 1)
 proj_color = Color(1, 0.35686275, 0.078431375, 1)
 effect = "BLEED"
 effect_chance = 0.75
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_chainsaw"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_vwxd8"]
 script = ExtResource("2_pjg3e")
@@ -304,6 +348,10 @@ proj_color = Color(1, 0.35686275, 0.078431375, 1)
 pull_victim = true
 effect = "BLEED"
 effect_chance = 0.85
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_chainsaw"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_jiqkc"]
 script = ExtResource("2_pjg3e")
@@ -331,6 +379,10 @@ trail_color = Color(1, 0.16862746, 0.2901961, 1)
 proj_color = Color(1, 0.16862746, 0.2901961, 1)
 effect = "BLEED"
 effect_chance = 0.7
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_fkket"]
 script = ExtResource("2_pjg3e")
@@ -365,6 +417,10 @@ super_armor = true
 is_jankie_link = true
 effect = "STUN"
 effect_chance = 1.0
+vfx_style = "chainsaw_slash"
+swing_sfx = "whoosh_chainsaw"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_kiai"
 
 [sub_resource type="Resource" id="Resource_jof3p"]
 script = ExtResource("2_pjg3e")
@@ -390,6 +446,10 @@ kind = "substitution"
 anim = "dash_step"
 trail_color = Color(1, 0.16862746, 0.2901961, 1)
 proj_color = Color(1, 0.16862746, 0.2901961, 1)
+vfx_style = "fresnel_aura"
+swing_sfx = "switch"
+hit_sfx = "hit_chainsaw"
+voice_cue = "effort_light"
 
 [resource]
 script = ExtResource("3_0ok3n")
@@ -400,6 +460,9 @@ archetype = "Rushdown Caotico / Brawler Tecnico"
 idle_style = "chainsaw"
 weapon_id = "chainsaw_sawjer"
 accent_color = Color(1, 0.16862746, 0.2901961, 1)
+voice_profile = "sonny_sawjer"
+hit_vfx_style = "chainsaw_slash"
+sub_color = Color(0.84705883, 0.72156864, 0.36078432, 1)
 atk_stat = 5
 def_stat = 3
 base_move_speed = 7.2

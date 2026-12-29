@@ -27,6 +27,10 @@ trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
 effect = "BLEED"
 effect_chance = 0.35
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_3skbq"]
 script = ExtResource("2_bnt5y")
@@ -51,6 +55,10 @@ trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 effect = "BLEED"
 effect_chance = 0.55
+vfx_style = "kinetic_ring"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_fx6w8"]
 script = ExtResource("2_bnt5y")
@@ -75,6 +83,10 @@ jp_gain = 12.0
 anim = "uppercut"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_blade"
+hit_sfx = "hit_blade"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_jcuug"]
 script = ExtResource("2_bnt5y")
@@ -102,6 +114,10 @@ proj_color = Color(1, 0.6156863, 0.76862746, 1)
 breaks_guard = true
 effect = "ARMOR_BREAK"
 effect_chance = 0.9
+vfx_style = "kinetic_ring"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_gucmu"]
 script = ExtResource("2_bnt5y")
@@ -130,6 +146,10 @@ breaks_guard = true
 super_armor = true
 effect = "ARMOR_BREAK"
 effect_chance = 1.0
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_blade"
+hit_sfx = "hit_blade"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_x1xea"]
 script = ExtResource("2_bnt5y")
@@ -151,6 +171,10 @@ anim = "sweep_low"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
 hits_low = true
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_t3ssy"]
 script = ExtResource("2_bnt5y")
@@ -174,6 +198,10 @@ kind = "dash"
 anim = "dash_knee"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_cwy25"]
 script = ExtResource("2_bnt5y")
@@ -197,6 +225,10 @@ kind = "dash"
 anim = "dash_knee"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_rnt7k"]
 script = ExtResource("2_bnt5y")
@@ -221,6 +253,10 @@ jp_gain = 12.0
 anim = "kick_high"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_06sa1"]
 script = ExtResource("2_bnt5y")
@@ -244,6 +280,10 @@ jp_gain = 10.0
 anim = "overhead_slam"
 trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
+vfx_style = "kinetic_ring"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_ysmqg"]
 script = ExtResource("2_bnt5y")
@@ -273,6 +313,10 @@ trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 effect = "BLEED"
 effect_chance = 0.75
+vfx_style = "kinetic_ring"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_0lih6"]
 script = ExtResource("2_bnt5y")
@@ -301,6 +345,10 @@ trail_color = Color(1, 0.6156863, 0.76862746, 1)
 proj_color = Color(1, 0.6156863, 0.76862746, 1)
 effect = "BLEED"
 effect_chance = 0.85
+vfx_style = "kinetic_ring"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_ru1x6"]
 script = ExtResource("2_bnt5y")
@@ -328,6 +376,10 @@ trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
 effect = "BLEED"
 effect_chance = 0.7
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_62aid"]
 script = ExtResource("2_bnt5y")
@@ -362,6 +414,10 @@ super_armor = true
 is_jankie_link = true
 effect = "STUN"
 effect_chance = 1.0
+vfx_style = "kinetic_ring"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_kiai"
 
 [sub_resource type="Resource" id="Resource_fet5e"]
 script = ExtResource("2_bnt5y")
@@ -387,6 +443,10 @@ kind = "substitution"
 anim = "dash_step"
 trail_color = Color(1, 0.3019608, 0.5529412, 1)
 proj_color = Color(1, 0.3019608, 0.5529412, 1)
+vfx_style = "fresnel_aura"
+swing_sfx = "switch"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [resource]
 script = ExtResource("3_hsgh6")
@@ -396,6 +456,9 @@ display_name = "DazZ"
 archetype = "Rushdown / Caotico Acrobatico"
 weapon_id = "brass_knuckles"
 accent_color = Color(1, 0.3019608, 0.5529412, 1)
+voice_profile = "dazz"
+hit_vfx_style = "kinetic_ring"
+sub_color = Color(1, 0.3019608, 0.5529412, 1)
 def_stat = 3
 vel_stat = 5
 base_move_speed = 7.8

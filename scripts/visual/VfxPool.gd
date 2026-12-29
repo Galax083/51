@@ -13,6 +13,9 @@ const SHADER_PATHS: Array[String] = [
 const POOL_SIZES: Dictionary = {"sparks": 16, "smoke": 4, "blood_dust": 6}
 const DECAL_COUNT := 4
 const RING_COUNT := 16
+const SLASH_COUNT := 12
+const BEAM_COUNT := 8
+const AURA_COUNT := 6
 const FLASH_COUNT := 12
 const MUZZLE_SPHERE_COUNT := 8
 
@@ -23,6 +26,12 @@ var _decals: Array[Decal] = []
 var _decal_cursor: int = 0
 var _rings: Array[MeshInstance3D] = []
 var _ring_cursor: int = 0
+var _slashes: Array[MeshInstance3D] = []
+var _slash_cursor: int = 0
+var _beams: Array[MeshInstance3D] = []
+var _beam_cursor: int = 0
+var _auras: Array[MeshInstance3D] = []
+var _aura_cursor: int = 0
 var _flashes: Array[OmniLight3D] = []
 var _flash_cursor: int = 0
 var _muzzle_spheres: Array[MeshInstance3D] = []
@@ -52,13 +61,62 @@ func initialize_pools() -> void:
 		_decals.append(d)
 	for i in range(RING_COUNT):
 		var mi := MeshInstance3D.new()
-		mi.mesh = VfxFactory.get_ring_torus()
-		mi.material_override = CharacterModelBuilder.make_pbr_mat(Color.WHITE, 0.1, 0.0, false, Color.WHITE, 4.4)
+		var ring_mat: ShaderMaterial = VfxFactory.make_shader_material(
+			"shockwave_ring", Color.WHITE, "shockwave_ring", true
+		)
+		if ring_mat != null:
+			mi.mesh = VfxFactory.get_ring_plane()
+			mi.material_override = ring_mat
+		else:
+			mi.mesh = VfxFactory.get_ring_torus()
+			mi.material_override = CharacterModelBuilder.make_pbr_mat(Color.WHITE, 0.1, 0.0, false, Color.WHITE, 4.4)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
 		mi.set_meta("pool_gen", 0)
 		add_child(mi)
 		_rings.append(mi)
+	for i in range(SLASH_COUNT):
+		var sl := MeshInstance3D.new()
+		var slash_mat: ShaderMaterial = VfxFactory.make_shader_material("slash_arc", Color.WHITE, "slash_arc", true)
+		if slash_mat != null:
+			sl.mesh = VfxFactory.get_slash_quad()
+			sl.material_override = slash_mat
+		else:
+			sl.mesh = VfxFactory.get_slash_torus()
+			sl.material_override = CharacterModelBuilder.make_pbr_mat(Color.WHITE, 0.08, 0.0, false, Color.WHITE, 4.4)
+		sl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sl.visible = false
+		sl.set_meta("pool_gen", 0)
+		add_child(sl)
+		_slashes.append(sl)
+	for i in range(BEAM_COUNT):
+		var bm := MeshInstance3D.new()
+		bm.mesh = VfxFactory.get_unit_cylinder()
+		var beam_mat: ShaderMaterial = VfxFactory.make_shader_material("energy_beam", Color.WHITE, "energy_beam", true)
+		if beam_mat != null:
+			bm.material_override = beam_mat
+		else:
+			bm.material_override = CharacterModelBuilder.make_pbr_mat(Color.WHITE, 0.06, 0.0, false, Color.WHITE, 6.2)
+		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bm.visible = false
+		bm.set_meta("pool_gen", 0)
+		add_child(bm)
+		_beams.append(bm)
+	for i in range(AURA_COUNT):
+		var au := MeshInstance3D.new()
+		au.mesh = VfxFactory.get_aura_capsule()
+		var aura_mat: ShaderMaterial = VfxFactory.make_shader_material(
+			"fresnel_aura", Color.WHITE, "fresnel_aura", true
+		)
+		if aura_mat != null:
+			au.material_override = aura_mat
+		else:
+			au.material_override = CharacterModelBuilder.make_pbr_mat(Color.WHITE, 0.12, 0.0, false, Color.WHITE, 2.4)
+		au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		au.visible = false
+		au.set_meta("pool_gen", 0)
+		add_child(au)
+		_auras.append(au)
 	for i in range(FLASH_COUNT):
 		var fl := OmniLight3D.new()
 		fl.shadow_enabled = false
@@ -151,6 +209,9 @@ func prewarm_shaders() -> Dictionary:
 		"pools": _particles.size(),
 		"decals": _decals.size(),
 		"rings": _rings.size(),
+		"slashes": _slashes.size(),
+		"beams": _beams.size(),
+		"auras": _auras.size(),
 		"flashes": _flashes.size(),
 		"muzzle_spheres": _muzzle_spheres.size(),
 	}
@@ -188,7 +249,8 @@ func spawn_ring(
 	color: Color,
 	target_scale: float,
 	dur: float = 0.40,
-	emission_energy: float = 4.4
+	emission_energy: float = 4.4,
+	style: String = "shockwave_ring"
 ) -> MeshInstance3D:
 	if _rings.is_empty():
 		return null
@@ -202,11 +264,14 @@ func spawn_ring(
 		mi.position = pos
 	mi.rotation = Vector3.ZERO
 	mi.scale = Vector3(0.3, 0.3, 0.3)
-	var mat := mi.material_override as StandardMaterial3D
-	if mat != null:
-		mat.albedo_color = color
-		mat.emission = color
-		mat.emission_energy_multiplier = emission_energy
+	if mi.material_override is ShaderMaterial:
+		VfxFactory.apply_shader_preset(mi.material_override as ShaderMaterial, "shockwave_ring", color, style)
+	else:
+		var mat := mi.material_override as StandardMaterial3D
+		if mat != null:
+			mat.albedo_color = color
+			mat.emission = color
+			mat.emission_energy_multiplier = emission_energy
 	mi.visible = true
 	(
 		out_list
@@ -217,6 +282,140 @@ func spawn_ring(
 				"t": 0.0,
 				"dur": dur,
 				"target": target_scale,
+				"pooled": true,
+				"pool_gen": _pool_gen_counter,
+			}
+		)
+	)
+	return mi
+
+
+func spawn_slash_arc(
+	out_list: Array[Dictionary],
+	origin: Vector3,
+	color: Color,
+	target: Vector3,
+	style: String = "slash_arc",
+	dur: float = 0.16
+) -> MeshInstance3D:
+	if _slashes.is_empty():
+		return null
+	var mi: MeshInstance3D = _slashes[_slash_cursor]
+	_slash_cursor = (_slash_cursor + 1) % _slashes.size()
+	_pool_gen_counter += 1
+	mi.set_meta("pool_gen", _pool_gen_counter)
+	if mi.is_inside_tree():
+		mi.global_position = origin
+	else:
+		mi.position = origin
+	mi.rotation_degrees = Vector3(
+		randf_range(-30.0, 30.0), atan2(target.x - origin.x, target.z - origin.z) * 57.3, randf_range(-40.0, 40.0)
+	)
+	mi.scale = Vector3(0.65, 0.28, 0.65)
+	if mi.material_override is ShaderMaterial:
+		VfxFactory.apply_shader_preset(mi.material_override as ShaderMaterial, "slash_arc", color, style)
+	mi.visible = true
+	(
+		out_list
+		. append(
+			{
+				"kind": "slash",
+				"node": mi,
+				"t": 0.0,
+				"dur": dur,
+				"target": 1.35,
+				"pooled": true,
+				"pool_gen": _pool_gen_counter,
+			}
+		)
+	)
+	return mi
+
+
+func spawn_line_beam(
+	out_list: Array[Dictionary],
+	origin: Vector3,
+	end_pos: Vector3,
+	color: Color,
+	radius: float,
+	dur: float,
+	style: String = "energy_beam"
+) -> MeshInstance3D:
+	if _beams.is_empty():
+		return null
+	var mi: MeshInstance3D = _beams[_beam_cursor]
+	_beam_cursor = (_beam_cursor + 1) % _beams.size()
+	_pool_gen_counter += 1
+	mi.set_meta("pool_gen", _pool_gen_counter)
+	var vec := end_pos - origin
+	var length := maxf(0.1, vec.length())
+	var mid := (origin + end_pos) * 0.5
+	if mi.is_inside_tree():
+		mi.global_position = mid
+	else:
+		mi.position = mid
+	mi.rotation = Vector3.ZERO
+	var up := vec.normalized()
+	if mi.is_inside_tree() and absf(up.dot(Vector3.UP)) < 0.99:
+		mi.look_at(end_pos, Vector3.UP)
+		mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	mi.scale = Vector3(radius, length, radius)
+	if mi.material_override is ShaderMaterial:
+		VfxFactory.apply_shader_preset(mi.material_override as ShaderMaterial, "energy_beam", color, style)
+	mi.visible = true
+	(
+		out_list
+		. append(
+			{
+				"kind": "beam",
+				"node": mi,
+				"t": 0.0,
+				"dur": dur,
+				"target": 0.05,
+				"base_r": radius,
+				"base_len": length,
+				"pooled": true,
+				"pool_gen": _pool_gen_counter,
+			}
+		)
+	)
+	return mi
+
+
+func spawn_fresnel_aura(
+	out_list: Array[Dictionary],
+	pos: Vector3,
+	color: Color,
+	style: String = "fresnel_aura",
+	dur: float = 0.34,
+	target_scale: float = 1.25
+) -> MeshInstance3D:
+	if GameState.reduce_flash_enabled or _auras.is_empty():
+		return null
+	var mi: MeshInstance3D = _auras[_aura_cursor]
+	_aura_cursor = (_aura_cursor + 1) % _auras.size()
+	_pool_gen_counter += 1
+	mi.set_meta("pool_gen", _pool_gen_counter)
+	if mi.is_inside_tree():
+		mi.global_position = pos
+	else:
+		mi.position = pos
+	mi.rotation = Vector3.ZERO
+	mi.scale = Vector3.ONE
+	if mi.material_override is ShaderMaterial:
+		VfxFactory.apply_shader_preset(mi.material_override as ShaderMaterial, "fresnel_aura", color, style)
+	mi.visible = true
+	var base_i: float = float(VfxFactory.get_style_preset(style).get("intensity", 1.6))
+	(
+		out_list
+		. append(
+			{
+				"kind": "aura",
+				"node": mi,
+				"t": 0.0,
+				"dur": dur,
+				"target": target_scale,
+				"base_intensity": base_i,
 				"pooled": true,
 				"pool_gen": _pool_gen_counter,
 			}

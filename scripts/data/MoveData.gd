@@ -53,6 +53,10 @@ const FRAME_RATE := 60.0
 @export var is_jankie_link: bool = false
 @export var effect: String = ""
 @export var effect_chance: float = 0.0
+@export var vfx_style: String = "impact_ring"
+@export var swing_sfx: String = "whoosh_light"
+@export var hit_sfx: String = "hit_blunt"
+@export var voice_cue: String = ""
 
 
 func get_total_frames() -> int:
@@ -151,6 +155,10 @@ func to_dict() -> Dictionary:
 		"is_jankie_link": is_jankie_link,
 		"effect": effect,
 		"effect_chance": effect_chance,
+		"vfx_style": vfx_style,
+		"swing_sfx": swing_sfx,
+		"hit_sfx": hit_sfx,
+		"voice_cue": voice_cue,
 	}
 
 
@@ -200,4 +208,8 @@ static func from_dict(d: Dictionary) -> MoveData:
 	mv.is_jankie_link = bool(d.get("is_jankie_link", false))
 	mv.effect = str(d.get("effect", ""))
 	mv.effect_chance = float(d.get("effect_chance", 0.0))
+	mv.vfx_style = str(d.get("vfx_style", "impact_ring"))
+	mv.swing_sfx = str(d.get("swing_sfx", "whoosh_light"))
+	mv.hit_sfx = str(d.get("hit_sfx", "hit_blunt"))
+	mv.voice_cue = str(d.get("voice_cue", ""))
 	return mv
