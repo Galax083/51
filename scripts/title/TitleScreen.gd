@@ -758,6 +758,7 @@ func _complete_remap_capture(captured_event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	_refresh_settings_tab("controls", _remap_button_name(target_action, target_scope, target_slot))
 
+
 func _handle_unbind_action(action_id: String, scope: String, slot_index: int = -1, focus_target: String = "") -> void:
 	_awaiting_remap_action = ""
 	_awaiting_remap_scope = ""
@@ -768,11 +769,18 @@ func _handle_unbind_action(action_id: String, scope: String, slot_index: int = -
 	_remap_status_is_swap = false
 	if ok:
 		_remap_status_is_warning = false
-		var scope_lbl: String = tr("SETTINGS_REMAP_SCOPE_CONTROLLER") if scope == InputManager.BINDING_SCOPE_GAMEPAD else tr("SETTINGS_REMAP_SCOPE_PC")
-		_remap_status_message = tr("SETTINGS_REMAP_UNBOUND_FMT") % [
-			str(_last_remap_info.get("action_label", action_id)),
-			scope_lbl,
-		]
+		var scope_lbl: String = (
+			tr("SETTINGS_REMAP_SCOPE_CONTROLLER")
+			if scope == InputManager.BINDING_SCOPE_GAMEPAD
+			else tr("SETTINGS_REMAP_SCOPE_PC")
+		)
+		_remap_status_message = (
+			tr("SETTINGS_REMAP_UNBOUND_FMT")
+			% [
+				str(_last_remap_info.get("action_label", action_id)),
+				scope_lbl,
+			]
+		)
 		AudioManager.play_sfx("ui_select")
 	elif bool(_last_remap_info.get("blocked", false)):
 		_remap_status_is_warning = true
@@ -823,7 +831,7 @@ func _input(event: InputEvent) -> void:
 					return
 				_complete_remap_capture(jm)
 				return
-			elif event is InputEventKey:
+			if event is InputEventKey:
 				var gke := event as InputEventKey
 				if gke.pressed and not gke.echo:
 					var gcode: Key = gke.physical_keycode if gke.physical_keycode != 0 else gke.keycode
@@ -841,55 +849,53 @@ func _input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 				return
 			return
-		else:
-			if event is InputEventKey:
-				var ke := event as InputEventKey
-				var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
-				if ke.pressed:
-					if ke.echo:
-						get_viewport().set_input_as_handled()
-						return
-					if code == KEY_DELETE and not ke.ctrl_pressed and not ke.alt_pressed and not ke.shift_pressed:
-						var tgt_act := _awaiting_remap_action
-						var tgt_sc := _awaiting_remap_scope
-						var tgt_sl := _awaiting_remap_slot
-						get_viewport().set_input_as_handled()
-						_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
-						return
-					if _is_modifier_keycode(code):
-						_pending_modifier_key = ke.duplicate() as InputEventKey
-						get_viewport().set_input_as_handled()
-						return
-					_pending_modifier_key = null
-					_complete_remap_capture(ke)
+		if event is InputEventKey:
+			var ke := event as InputEventKey
+			var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
+			if ke.pressed:
+				if ke.echo:
+					get_viewport().set_input_as_handled()
 					return
-				else:
-					if _pending_modifier_key != null and _is_modifier_keycode(code):
-						var pending_code: Key = (
-							_pending_modifier_key.physical_keycode
-							if _pending_modifier_key.physical_keycode != 0
-							else _pending_modifier_key.keycode
-						)
-						if pending_code == code:
-							var standalone := InputEventKey.new()
-							standalone.physical_keycode = code
-							standalone.keycode = code
-							standalone.pressed = true
-							_complete_remap_capture(standalone)
-							return
+				if code == KEY_DELETE and not ke.ctrl_pressed and not ke.alt_pressed and not ke.shift_pressed:
+					var tgt_act := _awaiting_remap_action
+					var tgt_sc := _awaiting_remap_scope
+					var tgt_sl := _awaiting_remap_slot
+					get_viewport().set_input_as_handled()
+					_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
 					return
-			elif event is InputEventMouseButton:
-				var mb := event as InputEventMouseButton
-				if not mb.pressed:
+				if _is_modifier_keycode(code):
+					_pending_modifier_key = ke.duplicate() as InputEventKey
+					get_viewport().set_input_as_handled()
 					return
 				_pending_modifier_key = null
-				_complete_remap_capture(mb)
+				_complete_remap_capture(ke)
 				return
-			elif event is InputEventJoypadButton:
-				if (event as InputEventJoypadButton).pressed:
-					get_viewport().set_input_as_handled()
-				return
+			if _pending_modifier_key != null and _is_modifier_keycode(code):
+				var pending_code: Key = (
+					_pending_modifier_key.physical_keycode
+					if _pending_modifier_key.physical_keycode != 0
+					else _pending_modifier_key.keycode
+				)
+				if pending_code == code:
+					var standalone := InputEventKey.new()
+					standalone.physical_keycode = code
+					standalone.keycode = code
+					standalone.pressed = true
+					_complete_remap_capture(standalone)
+					return
 			return
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if not mb.pressed:
+				return
+			_pending_modifier_key = null
+			_complete_remap_capture(mb)
+			return
+		if event is InputEventJoypadButton:
+			if (event as InputEventJoypadButton).pressed:
+				get_viewport().set_input_as_handled()
+			return
+		return
 	if _loading_layer != null and _loading_layer.visible:
 		if _loading_focus_scope.handle_input(event):
 			return
@@ -967,8 +973,7 @@ func _sync_settings_audio_mute_ui() -> void:
 	if _settings_music_value_lbl != null and is_instance_valid(_settings_music_value_lbl):
 		_settings_music_value_lbl.text = _format_music_volume_label(GameState.music_volume, muted)
 		UiThemeFactory.set_text_color(
-			_settings_music_value_lbl,
-			UiThemeFactory.COL_WARN if muted else UiThemeFactory.COL_TEXT
+			_settings_music_value_lbl, UiThemeFactory.COL_WARN if muted else UiThemeFactory.COL_TEXT
 		)
 
 
@@ -1178,6 +1183,43 @@ func _start_tournament_match(mode: String = "match") -> void:
 
 func _start_training_room() -> void:
 	_start_tournament_match("training")
+
+
+func _start_combat_tutorial(start_index: int = 0, single_lesson: bool = false) -> void:
+	var p_id: String = _selected_roster_id
+	if not GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(p_id):
+		p_id = "nastysean"
+	GameState.pending_match = {
+		"player_id": p_id,
+		"form_id": _selected_form_id,
+		"opponent_id": "mokujin",
+		"arena_id": _selected_arena_id,
+		"mode": "tutorial",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": GameState.owl_cave_cage_enabled,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": GameState.ai_difficulty,
+		"tutorial_lesson_index": maxi(0, start_index),
+		"tutorial_single_lesson": single_lesson,
+		"return_overlay": "tutorial",
+	}
+	var err: Error = request_async_scene_load(TOURNAMENT_SCENE_PATH)
+	if err != OK:
+		var delegated_to_router: bool = _overlay_mode and has_node("/root/HubSceneRouter")
+		if not delegated_to_router:
+			var reason: String = (
+				"busy" if err == ERR_BUSY else ("not_found" if err == ERR_FILE_NOT_FOUND else "request_failed")
+			)
+			printerr("[TitleScreen] Errore avvio tutorial (%d): %s" % [int(err), TOURNAMENT_SCENE_PATH])
+			if has_node("/root/RuntimeRecoveryOverlay"):
+				_emit_scene_load_failure(TOURNAMENT_SCENE_PATH, reason, err)
+			else:
+				_open_load_error_modal(
+					"ERRORE CARICAMENTO SCENA",
+					"Impossibile avviare il Combat Tutorial. Puoi riprovare oppure tornare all'Hub.",
+					TOURNAMENT_SCENE_PATH
+				)
 
 
 func _open_load_error_modal(
@@ -1718,8 +1760,16 @@ func _build_settings_controls_tab() -> void:
 	if not _remap_status_message.is_empty():
 		var status_panel := PanelContainer.new()
 		status_panel.name = "ControlsRemapStatusBanner"
-		var border_col: Color = UiThemeFactory.COL_DANGER if _remap_status_is_warning else (UiThemeFactory.COL_ACCENT if _remap_status_is_swap else UiThemeFactory.COL_CYAN)
-		var bg_col: Color = Color(0.22, 0.05, 0.06, 0.90) if _remap_status_is_warning else (Color(0.04, 0.16, 0.08, 0.90) if _remap_status_is_swap else Color(0.04, 0.14, 0.20, 0.88))
+		var border_col: Color = (
+			UiThemeFactory.COL_DANGER
+			if _remap_status_is_warning
+			else (UiThemeFactory.COL_ACCENT if _remap_status_is_swap else UiThemeFactory.COL_CYAN)
+		)
+		var bg_col: Color = (
+			Color(0.22, 0.05, 0.06, 0.90)
+			if _remap_status_is_warning
+			else (Color(0.04, 0.16, 0.08, 0.90) if _remap_status_is_swap else Color(0.04, 0.14, 0.20, 0.88))
+		)
 		var status_sb := UiThemeFactory.make_panel_style(border_col, bg_col, 1, 14, 12, 6)
 		UiThemeFactory.apply_panel_style(status_panel, status_sb)
 		tab_root.add_child(status_panel)
@@ -2284,13 +2334,16 @@ func _refresh_tournament_tab_styles() -> void:
 		{"id": "wardrobe", "label": tr("TOURNAMENT_TAB_WARDROBE")},
 		{"id": "training", "label": tr("TOURNAMENT_TAB_TRAINING")},
 		{"id": "arenas", "label": tr("TOURNAMENT_TAB_ARENAS")},
+		{"id": "tutorial", "label": tr("TOURNAMENT_TAB_TUTORIAL")},
 	]:
 		var tid: String = str(t["id"])
 		var b: Button = _modal_tab_buttons.get(tid, null) as Button
 		if b == null or not is_instance_valid(b):
 			continue
 		b.text = str(t["label"])
-		var tab_col: Color = UiThemeFactory.COL_CYAN if tid == "training" else UiThemeFactory.COL_ACCENT
+		var tab_col: Color = (
+			UiThemeFactory.COL_CYAN if (tid == "training" or tid == "tutorial") else UiThemeFactory.COL_ACCENT
+		)
 		UiThemeFactory.style_tab_button(b, _active_tournament_tab == tid, tab_col)
 
 
@@ -2311,6 +2364,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 		{"id": "wardrobe", "label": tr("TOURNAMENT_TAB_WARDROBE")},
 		{"id": "training", "label": tr("TOURNAMENT_TAB_TRAINING")},
 		{"id": "arenas", "label": tr("TOURNAMENT_TAB_ARENAS")},
+		{"id": "tutorial", "label": tr("TOURNAMENT_TAB_TUTORIAL")},
 	]:
 		var tid: String = str(t["id"])
 		var b := Button.new()
@@ -2401,6 +2455,11 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	if active_tab == "wardrobe":
 		_build_wardrobe_tab()
+		_restore_tab_focus(restore_focus_name)
+		return
+
+	if active_tab == "tutorial":
+		_build_tutorial_tab(tab_root)
 		_restore_tab_focus(restore_focus_name)
 		return
 
@@ -3030,6 +3089,132 @@ func _format_mult_delta(mult: float) -> String:
 	if pct > 0:
 		return "+%d%%" % pct
 	return "%d%%" % pct
+
+
+func _on_tutorial_full_btn_pressed() -> void:
+	AudioManager.play_sfx("ui_select")
+	_start_combat_tutorial(0, false)
+
+
+func _on_tutorial_lesson_btn_pressed(lesson_idx: int) -> void:
+	AudioManager.play_sfx("ui_select")
+	_start_combat_tutorial(lesson_idx, true)
+
+
+func _build_tutorial_tab(tab_root: VBoxContainer) -> void:
+	var header_card := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN)
+	)
+	header_card.name = "CombatTutorialHeaderCard"
+	tab_root.add_child(header_card)
+	var h_vb := UiThemeFactory.make_vbox(8)
+	header_card.add_child(h_vb)
+
+	var total_lessons: int = CombatTutorialCatalog.get_lesson_count()
+	var completed_count: int = GameState.get_tutorial_completed_count()
+	var locale_code: String = str(GameState.locale)
+
+	var top_row := UiThemeFactory.make_hbox(12)
+	h_vb.add_child(top_row)
+
+	var hdr := UiThemeFactory.make_label(tr("TOURNAMENT_TUTORIAL_HEADER"), "subheading", UiThemeFactory.COL_CYAN)
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(hdr)
+
+	var prog_pill := UiThemeFactory.make_status_pill(
+		tr("TOURNAMENT_TUTORIAL_PROGRESS_FMT") % [completed_count, total_lessons],
+		UiThemeFactory.COL_ACCENT if completed_count >= total_lessons else UiThemeFactory.COL_WARN
+	)
+	prog_pill.name = "TutorialProgressPill"
+	for ch: Node in prog_pill.get_children():
+		if ch is Label:
+			(ch as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+	top_row.add_child(prog_pill)
+
+	var desc := Label.new()
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.text = tr("TOURNAMENT_TUTORIAL_DESC")
+	h_vb.add_child(desc)
+
+	var start_all_btn := Button.new()
+	start_all_btn.name = "StartFullTutorialButton"
+	start_all_btn.text = tr("TOURNAMENT_TUTORIAL_START_FULL_BTN")
+	start_all_btn.custom_minimum_size = Vector2(0, 44)
+	UiThemeFactory.style_button_colors(
+		start_all_btn, UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), Color(-1, -1, -1, -1), 2
+	)
+	start_all_btn.pressed.connect(_on_tutorial_full_btn_pressed)
+	h_vb.add_child(start_all_btn)
+
+	var lessons_list := UiThemeFactory.make_vbox(6)
+	lessons_list.name = "TutorialLessonsList"
+	tab_root.add_child(lessons_list)
+
+	for lesson: Dictionary in CombatTutorialCatalog.get_all_lessons():
+		var lid: String = str(lesson.get("id", ""))
+		var lidx: int = int(lesson.get("index", 0))
+		var is_done: bool = GameState.is_tutorial_lesson_completed(lid)
+		var l_title: String = CombatTutorialCatalog.get_localized_title(lesson, locale_code)
+		var l_obj: String = InputPromptManager.format_tokens(
+			CombatTutorialCatalog.get_localized_objective(lesson, locale_code)
+		)
+		var l_glyphs: String = InputPromptManager.format_tokens(str(lesson.get("prompt_tokens", "")))
+
+		var row_card := UiThemeFactory.make_styled_panel(
+			UiThemeFactory.make_dark_glass_panel_style(
+				UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED,
+				Color(0.032, 0.052, 0.064, 0.88),
+				1
+			)
+		)
+		row_card.name = "TutorialLessonRow_%s" % lid
+		lessons_list.add_child(row_card)
+
+		var row_hb := UiThemeFactory.make_hbox(12)
+		row_card.add_child(row_hb)
+
+		var info_vb := UiThemeFactory.make_vbox(3)
+		info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_hb.add_child(info_vb)
+
+		var title_line := UiThemeFactory.make_hbox(8)
+		info_vb.add_child(title_line)
+
+		var step_lbl := UiThemeFactory.make_label(
+			"%02d." % (lidx + 1), "label", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
+		)
+		title_line.add_child(step_lbl)
+
+		var name_lbl := UiThemeFactory.make_label(
+			l_title, "label", UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, true
+		)
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title_line.add_child(name_lbl)
+
+		var badge_lbl := UiThemeFactory.make_label(
+			tr("TOURNAMENT_TUTORIAL_BADGE_DONE") if is_done else tr("TOURNAMENT_TUTORIAL_BADGE_PENDING"),
+			"caption",
+			UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED,
+			UiThemeFactory.MAX_TEXT_SCALE,
+			false
+		)
+		badge_lbl.name = "TutorialBadge_%s" % lid
+		badge_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		title_line.add_child(badge_lbl)
+
+		var obj_lbl := UiThemeFactory.make_label(
+			"%s  •  %s" % [l_obj, l_glyphs], "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.MAX_TEXT_SCALE, true
+		)
+		obj_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info_vb.add_child(obj_lbl)
+
+		var go_btn := Button.new()
+		go_btn.name = "TutorialLessonBtn_%s" % lid
+		go_btn.text = tr("TOURNAMENT_TUTORIAL_REPLAY_BTN") if is_done else tr("TOURNAMENT_TUTORIAL_PRACTICE_BTN")
+		go_btn.custom_minimum_size = Vector2(128, 38)
+		go_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		go_btn.pressed.connect(_on_tutorial_lesson_btn_pressed.bind(lidx))
+		row_hb.add_child(go_btn)
 
 
 func _build_wardrobe_tab() -> void:

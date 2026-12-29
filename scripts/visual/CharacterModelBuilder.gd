@@ -1481,9 +1481,7 @@ static func _is_studio_fighter_visual_approved(studio_dir: String) -> bool:
 
 
 static func ensure_standard_sockets(
-	rig: Node3D,
-	fallback_anchor: Node3D = null,
-	fallback_offsets: Dictionary = {}
+	rig: Node3D, fallback_anchor: Node3D = null, fallback_offsets: Dictionary = {}
 ) -> Dictionary:
 	var sockets: Dictionary = {}
 	var rig_valid: bool = rig != null and is_instance_valid(rig)

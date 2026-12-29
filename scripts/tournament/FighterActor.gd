@@ -126,6 +126,7 @@ var training_input_suspended: bool = false
 var training_recording_input: bool = false
 var training_remote_channel: PlayerInputChannel = null
 var training_recorder: TrainingDummyRecorder = null
+var training_reversal_mode: String = "continuous"  # continuous | wakeup | guard_recovery | hit_recovery
 
 var _rig_mount: Node3D
 var _grab_socket: Node3D
@@ -545,10 +546,7 @@ func _ensure_standard_sockets() -> void:
 		"Socket_Hip_R": Vector3(0.28, 0.94, 0.08),
 		"Socket_Hip_L": Vector3(-0.28, 0.94, 0.08),
 	}
-	_standard_sockets.merge(
-		CharacterModelBuilder.ensure_standard_sockets(_rig, _rig_mount, fallback_offsets),
-		true
-	)
+	_standard_sockets.merge(CharacterModelBuilder.ensure_standard_sockets(_rig, _rig_mount, fallback_offsets), true)
 
 
 func _setup_default_weapon() -> void:
@@ -941,6 +939,79 @@ func cycle_form() -> void:
 		_setup_default_weapon()
 	AudioManager.play_sfx("occult")
 	form_changed.emit(get_form_label())
+
+
+func set_training_reversal_mode(mode: String) -> void:
+	var norm: String = mode.to_lower()
+	if not ["continuous", "wakeup", "guard_recovery", "hit_recovery"].has(norm):
+		norm = "continuous"
+	training_reversal_mode = norm
+
+
+func _try_trigger_training_reversal(trigger_event: String) -> void:
+	if not training_mode or not is_ai or training_recording_input:
+		return
+	if training_recorder == null or training_reversal_mode != trigger_event:
+		return
+	training_recorder.start_playback(false)
+
+
+func capture_training_snapshot() -> Dictionary:
+	return {
+		"fighter_id": fighter_id,
+		"position": global_position,
+		"facing_yaw": _rig_mount.rotation.y if (_rig_mount != null and is_instance_valid(_rig_mount)) else 0.0,
+		"form_index": _form_index,
+		"sim": sim.to_snapshot(),
+	}
+
+
+func apply_training_snapshot(snap: Dictionary) -> void:
+	if snap.is_empty():
+		return
+	var target_form_idx: int = int(snap.get("form_index", _form_index))
+	if target_form_idx >= 0 and target_form_idx < _forms_list.size() and target_form_idx != _form_index:
+		_form_index = target_form_idx
+		active_form_id = str(_forms_list[_form_index]["id"])
+		_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
+		_refresh_moveset()
+		_rebuild_rig()
+		if _custom_weapon_override_id.is_empty():
+			_setup_default_weapon()
+		form_changed.emit(get_form_label())
+	var pos_v: Variant = snap.get("position", global_position)
+	if pos_v is Vector3:
+		global_position = pos_v as Vector3
+	velocity = Vector3.ZERO
+	if _rig_mount != null and is_instance_valid(_rig_mount):
+		_rig_mount.rotation.y = float(snap.get("facing_yaw", _rig_mount.rotation.y))
+	var sim_v: Variant = snap.get("sim", {})
+	if sim_v is Dictionary and not (sim_v as Dictionary).is_empty():
+		sim.apply_snapshot(sim_v as Dictionary, fighter_data)
+	sim.state = FighterSimulation.State.IDLE_MOVE
+	sim.active_move = null
+	sim.in_active_window = false
+	sim.state_timer = 0.0
+	sim.move_elapsed = 0.0
+	sim.move_frame = 0
+	sim.grounded_timer = 0.0
+	sim.is_wakeup_phase = false
+	sim.invuln_timer = 0.0
+	sim.juggle_hits = 0
+	sim.combo_hits_taken = 0
+	sim.combo_hits_dealt = 0
+	sim.combo_seq.clear()
+	_anim_override = ""
+	_active_move = {}
+	_sync_mirrors()
+	hp_changed.emit(sim.hp, sim.max_hp)
+	sp_changed.emit(sim.sp, sim.max_sp)
+	jp_changed.emit(sim.jp, sim.max_jp)
+	fp_changed.emit(sim.fp, sim.max_fp)
+	guard_changed.emit(sim.guard_meter, MAX_GUARD)
+	var eff_sub: float = sim.get_sub_cooldown(base_sub_cooldown)
+	sub_cd_changed.emit(1.0 - (sim.sub_cd / maxf(0.01, eff_sub)))
+	combo_sequence_changed.emit("")
 
 
 func set_victory() -> void:
@@ -1374,6 +1445,7 @@ func _physics_process(delta: float) -> void:
 			sim.combo_hits_taken = 0
 			sim.juggle_hits = 0
 			_anim_override = ""
+			_try_trigger_training_reversal("wakeup")
 		_sync_mirrors()
 		move_and_slide()
 		CharacterModelBuilder.animate_rig(
@@ -1431,11 +1503,16 @@ func _physics_process(delta: float) -> void:
 			if sim.state == FighterSimulation.State.AIRBORNE_JUGGLED:
 				_enter_grounded_wakeup()
 			else:
+				var exited_state: FighterSimulation.State = sim.state
 				sim.state = FighterSimulation.State.IDLE_MOVE
 				_anim_override = ""
 				_hit_airborne = false
 				_hit_intensity = 1.0
 				_sync_mirrors()
+				if exited_state == FighterSimulation.State.HITSTUN:
+					_try_trigger_training_reversal("hit_recovery")
+				elif exited_state == FighterSimulation.State.BLOCKING:
+					_try_trigger_training_reversal("guard_recovery")
 				var next_buf := sim.consume_buffered_input()
 				if not next_buf.is_empty():
 					_execute_buffered(next_buf)
@@ -1480,10 +1557,10 @@ func _physics_process(delta: float) -> void:
 		var is_playback_active: bool = (
 			is_ai
 			and training_mode
-			and training_dummy_mode == "record_playback"
 			and training_recorder != null
 			and training_recorder.is_playing()
 			and not training_recording_input
+			and (training_dummy_mode == "record_playback" or training_reversal_mode != "continuous")
 		)
 		var playback_stepped: bool = false
 		if (
@@ -2665,6 +2742,14 @@ func receive_damage(
 		elif is_ai and training_dummy_mode == "guard_after_first":
 			_guard_after_first_armed = true
 			_guard_after_first_idle_timer = 0.75
+		if (
+			is_ai
+			and not blocked
+			and training_reversal_mode != "continuous"
+			and training_recorder != null
+			and training_recorder.is_playing()
+		):
+			training_recorder.stop_playback()
 	else:
 		sim.hp = maxf(0.0, sim.hp - amount)
 	hp = sim.hp
