@@ -31,7 +31,7 @@
 - Passa esplicitamente `Model` in `invoke_subagent` e dichiara sempre nel messaggio finale il nome del subagente e il `Model` effettivo (es. `godot-coder → Gemini Helium (High)`).
 
 ## Parità CI & Release Locale (`.github/workflows/ci.yml` e `.github/workflows/release-windows.yml`)
-Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify`, `godot-export-check` e `python-tools`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
+Prima di aprire una pull request, fare push su `main` o creare un tag di release (`alpha-X.Y`), esegui in locale gli stessi controlli automatizzati definiti in `.github/workflows/ci.yml` (`godot-verify`, `godot-export-check`, `python-tools` e `lint-and-guardrails`) e nel gate pre-export di `.github/workflows/release-windows.yml`:
 
 1. **Import risorse Godot 4.8 (headless):**
    ```bash
@@ -80,7 +80,15 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
      python3 tools/release_sync.py --version 0.7 --local-step --godot-check
      ```
    - `tools/release_sync.py` è **fail-closed di default**: se `GODOT_BIN` non esiste, la verifica fallisce con exit code non-zero. Per saltare intenzionalmente la verifica locale Godot è necessario passare esplicitamente `--skip-godot-verify` (incompatibile con `--godot-check`).
-8. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
+8. **Lint, formattazione e secret scanning in CI (job CI `lint-and-guardrails`):**
+   Il job `lint-and-guardrails` in `.github/workflows/ci.yml` installa `ruff==0.17.8`, `gdtoolkit==4.8.0` e `gitleaks` `v8.30.1` (versioni allineate a `.pre-commit-config.yaml`) ed esegue in modalità strict i controlli seguenti (bloccando anche `update-changelog-and-notify` su `main`):
+   ```bash
+   python3 tools/pre_commit_check.py --all --strict-tools
+   ruff format --check .
+   gdformat --check --line-length=120 $(git ls-files -- '*.gd')
+   gitleaks dir --config=.gitleaks.toml --no-banner --redact .
+   ```
+9. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
    - Attivazione una tantum (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):
      ```bash
      git config core.hooksPath .githooks
@@ -91,7 +99,7 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
      ```
    - Linter opzionali (eseguiti automaticamente in modalità strict se installati, oppure obbligatori con `--strict-tools`):
      ```bash
-     pip install ruff gdtoolkit
+     pip install ruff==0.17.8 gdtoolkit==4.8.0
      python tools/pre_commit_check.py --all --strict-tools
      ```
 
