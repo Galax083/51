@@ -7876,6 +7876,8 @@ func _ready() -> void:
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
 	await _verify_match_history_and_telemetry()
+	for anim_chk: Dictionary in VerifyProjectHelpers.verify_animation_tree_and_posture(self):
+		_check(bool(anim_chk.get("ok", false)), str(anim_chk.get("label", "")))
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

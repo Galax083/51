@@ -1355,6 +1355,25 @@ static func _ensure_studio_rig_proxies(rig: Node3D, skel: Skeleton3D) -> Diction
 	}
 
 
+static func _attach_posture_modifier(rig: Node3D, skel: Skeleton3D) -> FighterPostureModifier3D:
+	if skel == null:
+		return null
+	var existing: FighterPostureModifier3D = (
+		skel.find_child("FighterPostureModifier3D", false, false) as FighterPostureModifier3D
+	)
+	if existing != null:
+		return existing
+	var mod := FighterPostureModifier3D.new()
+	mod.active = true
+	skel.add_child(mod)
+	var spring_node: Node = skel.find_child("SpringBoneSimulator3D", false, false)
+	if spring_node != null:
+		skel.move_child(mod, spring_node.get_index())
+	if rig != null:
+		rig.set_meta("posture_modifier", mod)
+	return mod
+
+
 static func _attach_spring_bone_simulator(rig: Node3D, skel: Skeleton3D) -> SpringBoneSimulator3D:
 	if skel == null:
 		return null
@@ -1686,6 +1705,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var studio_bone_anchors: Dictionary = {}
 	if is_studio_3d and studio_skel != null:
 		studio_bone_anchors = _ensure_studio_bone_sockets(rig, skinned_skel)
+		_attach_posture_modifier(rig, skinned_skel)
 		_attach_spring_bone_simulator(rig, skinned_skel)
 		rig.set_meta("studio_skeleton", studio_skel)
 		rig.set_meta("animation_driven_skeleton", true)
@@ -2811,7 +2831,13 @@ static func _animate_studio_rig_extras(
 	delta: float,
 	startup_ratio: float = 0.28,
 	active_end_ratio: float = 0.62,
-	anim_meta: Dictionary = {}
+	anim_meta: Dictionary = {},
+	hp_ratio: float = 1.0,
+	guard_ratio: float = 1.0,
+	is_guard_broken: bool = false,
+	block_recoil: float = 0.0,
+	hit_intensity: float = 1.0,
+	hit_airborne: bool = false
 ) -> void:
 	var float_r: Node3D = j.get("float_r")
 	if float_r:
@@ -2852,11 +2878,30 @@ static func _animate_studio_rig_extras(
 		else _attack_phase(p, startup_ratio, active_end_ratio)
 	)
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, ph.x, ph.y, delta)
+	var posture_mod: FighterPostureModifier3D = (
+		rig.get_meta("posture_modifier") as FighterPostureModifier3D if rig.has_meta("posture_modifier") else null
+	)
+	if posture_mod != null and is_instance_valid(posture_mod):
+		posture_mod.set_posture_state(
+			state,
+			time_sec,
+			p,
+			hp_ratio,
+			guard_ratio,
+			is_guard_broken,
+			block_recoil,
+			hit_intensity,
+			hit_airborne,
+			anim_meta,
+			is_floater
+		)
 	# Drive AnimationTree deterministically when delta <= 0 (immediate pose snapshot) or outside scene tree
 	var tree: AnimationTree = rig.get_meta("anim_tree") as AnimationTree if rig.has_meta("anim_tree") else null
 	if tree != null and is_instance_valid(tree) and tree.active:
 		if delta <= 0.0:
 			tree.advance(0.30)
+			if posture_mod != null and is_instance_valid(posture_mod):
+				posture_mod.apply_immediate()
 			var anim_skel: Skeleton3D = rig.find_child("GeneralSkeleton", true, false) as Skeleton3D
 			if anim_skel != null:
 				anim_skel.force_update_all_bone_transforms()
@@ -2865,6 +2910,8 @@ static func _animate_studio_rig_extras(
 						(ch as BoneAttachment3D).on_skeleton_update()
 		elif not rig.is_inside_tree():
 			tree.advance(delta)
+			if posture_mod != null and is_instance_valid(posture_mod):
+				posture_mod.apply_immediate()
 
 
 static func animate_rig(
@@ -2887,18 +2934,34 @@ static func animate_rig(
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
-	CharacterRigProfile.travel_state(rig, state)
-	apply_facial_expression(rig, state, time_sec)
-	var j: Dictionary = rig.get_meta("joints")
 	var hp_ratio: float = 1.0
 	var meta: Dictionary = anim_meta
 	if hp_ratio_or_meta is Dictionary:
 		meta = hp_ratio_or_meta
 	else:
 		hp_ratio = float(hp_ratio_or_meta)
+	var action_seq: int = int(meta.get("action_seq", -1))
+	CharacterRigProfile.travel_state(rig, state, action_seq, move_progress, meta)
+	apply_facial_expression(rig, state, time_sec)
+	var j: Dictionary = rig.get_meta("joints")
 	if bool(rig.get_meta("animation_driven_skeleton", false)):
 		_animate_studio_rig_extras(
-			rig, j, state, time_sec, idle_style, move_progress, delta, startup_ratio, active_end_ratio, meta
+			rig,
+			j,
+			state,
+			time_sec,
+			idle_style,
+			move_progress,
+			delta,
+			startup_ratio,
+			active_end_ratio,
+			meta,
+			hp_ratio,
+			guard_ratio,
+			is_guard_broken,
+			block_recoil,
+			hit_intensity,
+			hit_airborne
 		)
 		return
 	var body: Node3D = j.get("body")
