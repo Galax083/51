@@ -545,10 +545,7 @@ func _ensure_standard_sockets() -> void:
 		"Socket_Hip_R": Vector3(0.28, 0.94, 0.08),
 		"Socket_Hip_L": Vector3(-0.28, 0.94, 0.08),
 	}
-	_standard_sockets.merge(
-		CharacterModelBuilder.ensure_standard_sockets(_rig, _rig_mount, fallback_offsets),
-		true
-	)
+	_standard_sockets.merge(CharacterModelBuilder.ensure_standard_sockets(_rig, _rig_mount, fallback_offsets), true)
 
 
 func _setup_default_weapon() -> void:

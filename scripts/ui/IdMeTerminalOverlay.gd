@@ -29,7 +29,10 @@ const DOSSIER_TABS: Array[Dictionary] = [
 ]
 const BRACKET_KEYS: Array[int] = [4, 8, 12, 16]
 const TAG_FORMAT_HINT: String = "Formato: 3–16 caratteri (lettere A-Z, numeri 0-9, -, _ o spazi)."
-const TAG_RECOVERY_HINT: String = "Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, trattino (-), underscore (_) o spazi, poi riprova."
+const TAG_RECOVERY_HINT: String = (
+	"Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, "
+	+ "trattino (-), underscore (_) o spazi, poi riprova."
+)
 
 var current_mode: Mode = Mode.DOSSIER
 
@@ -176,7 +179,9 @@ func open_onboarding(allow_cancel: bool = false) -> void:
 	visible = true
 	_play_sfx("ui_select")
 	_focus_scope.set_scroll_container(null)
-	_focus_scope.open(self, _tag_input, _onboarding_confirm_btn)
+	_focus_scope.open(
+		self, _tag_input, _onboarding_confirm_btn, [], null, 0, Callable(self, "_handle_focus_scope_cancel")
+	)
 
 
 func open_dossier(initial_tab: String = "identity") -> void:
@@ -193,7 +198,7 @@ func open_dossier(initial_tab: String = "identity") -> void:
 	_play_sfx("ui_select")
 	var tab_btn: Button = _tab_buttons.get(_active_tab, null) as Button
 	_focus_scope.set_scroll_container(_dossier_scroll)
-	_focus_scope.open(self, tab_btn, _close_btn)
+	_focus_scope.open(self, tab_btn, _close_btn, [], null, 0, Callable(self, "_handle_focus_scope_cancel"))
 
 
 func close_terminal() -> void:
@@ -214,40 +219,24 @@ func close_terminal() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
-		if current_mode == Mode.DOSSIER:
-			get_viewport().set_input_as_handled()
-			close_terminal()
-			return
-		if current_mode == Mode.ONBOARDING:
-			get_viewport().set_input_as_handled()
-			if _allow_cancel:
-				open_dossier("account")
-			return
 	if _focus_scope.handle_input(event, _dossier_scroll):
 		return
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		if current_mode == Mode.DOSSIER:
-			if not _pending_confirm_action.is_empty() or _show_backup_picker:
-				_pending_confirm_action = ""
-				_pending_confirm_target = ""
-				_pending_confirm_label = ""
-				_show_backup_picker = false
-				_play_sfx("switch")
-				_populate_dossier_tab()
-			else:
-				close_terminal()
-		elif current_mode == Mode.ONBOARDING:
-			if _allow_cancel:
-				_on_onboarding_cancel_pressed()
-			else:
-				_on_onboarding_guest_pressed()
+func _handle_focus_scope_cancel() -> void:
+	if current_mode == Mode.DOSSIER:
+		if not _pending_confirm_action.is_empty() or _show_backup_picker:
+			_pending_confirm_action = ""
+			_pending_confirm_target = ""
+			_pending_confirm_label = ""
+			_show_backup_picker = false
+			_play_sfx("switch")
+			_populate_dossier_tab()
+		else:
+			close_terminal()
+	elif current_mode == Mode.ONBOARDING:
+		if _allow_cancel:
+			_on_onboarding_cancel_pressed()
 
 
 func _init_default_selections(from_profile: bool) -> void:
@@ -763,24 +752,16 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(_account_apply_btn)
 
-	var acc_av_lbl := Label.new()
+	var acc_av_lbl := UiThemeFactory.make_label("BADGE / AVATAR INVESTIGATIVO", "caption", UiThemeFactory.COL_DOSSIER)
 	acc_av_lbl.name = "AccountAvatarLabel"
-	acc_av_lbl.text = "BADGE / AVATAR INVESTIGATIVO"
-	acc_av_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(acc_av_lbl)
-	acc_av_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	edit_vbox.add_child(acc_av_lbl)
 
 	_account_avatar_btns = _build_avatar_selector(
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected, acc_av_lbl
 	)
 
-	var acc_f_lbl := Label.new()
+	var acc_f_lbl := UiThemeFactory.make_label("FIGHTER PREFERITO IN HUB", "caption", UiThemeFactory.COL_DOSSIER)
 	acc_f_lbl.name = "AccountFighterLabel"
-	acc_f_lbl.text = "FIGHTER PREFERITO IN HUB"
-	acc_f_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(acc_f_lbl)
-	acc_f_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	edit_vbox.add_child(acc_f_lbl)
 
 	_account_fighter_btns = _build_fighter_selector(
@@ -921,34 +902,27 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	if _show_backup_picker:
 		var bkp_panel := PanelContainer.new()
 		bkp_panel.name = "AccountBackupPickerPanel"
-		bkp_panel.add_theme_stylebox_override(
-			"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
+		UiThemeFactory.apply_panel_style(
+			bkp_panel, UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
 		)
 		parent.add_child(bkp_panel)
 
-		var b_vbox := VBoxContainer.new()
-		b_vbox.add_theme_constant_override("separation", 6)
+		var b_vbox := UiThemeFactory.make_vbox(6)
 		bkp_panel.add_child(b_vbox)
 
-		var b_hdr := Label.new()
-		b_hdr.text = tr("IDME_BACKUPS_HEADER")
-		UiThemeFactory.apply_caption(b_hdr)
-		b_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		var b_hdr := UiThemeFactory.make_label(
+			tr("IDME_BACKUPS_HEADER"), "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
+		)
 		b_vbox.add_child(b_hdr)
 
 		var backups: Array[Dictionary] = GameState.list_profile_backups()
 		if backups.is_empty():
-			var empty_lbl := Label.new()
-			empty_lbl.text = tr("IDME_BACKUPS_EMPTY")
-			empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			UiThemeFactory.apply_caption(empty_lbl)
-			empty_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			var empty_lbl := UiThemeFactory.make_label(tr("IDME_BACKUPS_EMPTY"), "caption", UiThemeFactory.COL_MUTED)
 			b_vbox.add_child(empty_lbl)
 		else:
 			for b_idx: int in range(backups.size()):
 				var b_entry: Dictionary = backups[b_idx]
-				var b_row := HBoxContainer.new()
-				b_row.add_theme_constant_override("separation", 8)
+				var b_row := UiThemeFactory.make_hbox(8)
 				b_vbox.add_child(b_row)
 
 				var b_lbl := Label.new()
@@ -1126,7 +1100,13 @@ func _validate_tag_dict(raw_tag: String) -> Dictionary:
 
 func _format_error_with_recovery(raw_error: String, fallback_msg: String) -> String:
 	var clean: String = raw_error.strip_edges()
-	if clean.is_empty() or clean == "Errore" or clean == tr("COMMON_ERROR") or clean == "Errore aggiornamento identità" or clean == tr("IDME_ERR_UPDATE_IDENTITY"):
+	if (
+		clean.is_empty()
+		or clean == "Errore"
+		or clean == tr("COMMON_ERROR")
+		or clean == "Errore aggiornamento identità"
+		or clean == tr("IDME_ERR_UPDATE_IDENTITY")
+	):
 		return fallback_msg
 	var lower: String = clean.to_lower()
 	if lower.contains("riprova") or lower.contains("inserisci") or lower.contains("verifica"):
@@ -1157,8 +1137,7 @@ func _set_account_feedback(text: String, color: Color, is_error: bool = false) -
 	if _account_feedback_lbl == null:
 		return
 	UiThemeFactory.set_accessibility_live(
-		_account_feedback_lbl,
-		AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
+		_account_feedback_lbl, AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
 	)
 	_account_feedback_lbl.text = text
 	UiThemeFactory.set_text_color(_account_feedback_lbl, color)
@@ -1235,8 +1214,7 @@ func _on_onboarding_confirm_pressed() -> void:
 	else:
 		var raw_err: String = str(res.get("error", "")) if res is Dictionary else ""
 		var err_msg: String = _format_error_with_recovery(
-			raw_err,
-			"Impossibile creare il profilo. " + TAG_RECOVERY_HINT
+			raw_err, "Impossibile creare il profilo. " + TAG_RECOVERY_HINT
 		)
 		if _onboarding_error_lbl != null:
 			_onboarding_error_lbl.text = err_msg
@@ -1291,8 +1269,7 @@ func _on_account_apply_pressed() -> void:
 	else:
 		_play_sfx("glitch")
 		var err_msg: String = _format_error_with_recovery(
-			raw_err,
-			"Impossibile aggiornare l'identità. " + TAG_RECOVERY_HINT
+			raw_err, "Impossibile aggiornare l'identità. " + TAG_RECOVERY_HINT
 		)
 		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER, true)
 
@@ -1358,7 +1335,9 @@ func _on_confirm_account_action_pressed() -> void:
 		else:
 			_play_sfx("glitch")
 			_populate_dossier_tab()
-			_set_account_feedback(str(del_res.get("error", tr("IDME_ERR_DELETE_PROFILE"))), UiThemeFactory.COL_DANGER, true)
+			_set_account_feedback(
+				str(del_res.get("error", tr("IDME_ERR_DELETE_PROFILE"))), UiThemeFactory.COL_DANGER, true
+			)
 	elif action == "import":
 		import_backup_from_path(target)
 
@@ -1404,9 +1383,7 @@ func _on_switch_profile_pressed(uid: String) -> void:
 	_init_default_selections(true)
 	_play_sfx("ui_select")
 	_populate_dossier_tab()
-	_set_account_feedback(
-		tr("IDME_PROFILE_ACTIVATED_FMT") % str(GameState.agent_tag), UiThemeFactory.COL_ACCENT, false
-	)
+	_set_account_feedback(tr("IDME_PROFILE_ACTIVATED_FMT") % str(GameState.agent_tag), UiThemeFactory.COL_ACCENT, false)
 	var fallback_ctrl: Control = (
 		_account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
 	)
@@ -1419,7 +1396,10 @@ func _on_new_profile_pressed() -> void:
 
 func _on_export_backup_pressed() -> void:
 	var res: Variant = GameState.export_profile_backup()
-	var backup_fallback: String = "%s Verifica lo spazio su disco e i permessi della cartella salvataggi, poi riprova." % tr("IDME_ERR_EXPORT_BACKUP")
+	var backup_fallback: String = (
+		"%s Verifica lo spazio su disco e i permessi della cartella salvataggi, poi riprova."
+		% tr("IDME_ERR_EXPORT_BACKUP")
+	)
 	if res is Dictionary:
 		if bool(res.get("ok", false)):
 			_play_sfx("dossier")
