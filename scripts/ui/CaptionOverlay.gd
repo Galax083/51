@@ -206,10 +206,7 @@ func _get_caption_card_width() -> float:
 func _estimate_caption_capacity_height() -> float:
 	var font_px: float = float(_get_caption_font_size())
 	var per_card_h: float = font_px * 1.6 + 20.0
-	return (
-		per_card_h * float(MAX_VISIBLE_CAPTIONS)
-		+ float(UiThemeFactory.SPACE_SM) * float(MAX_VISIBLE_CAPTIONS - 1)
-	)
+	return per_card_h * float(MAX_VISIBLE_CAPTIONS) + float(UiThemeFactory.SPACE_SM) * float(MAX_VISIBLE_CAPTIONS - 1)
 
 
 func _estimate_required_caption_height() -> float:
@@ -273,9 +270,7 @@ func refresh_safe_band() -> void:
 		_anchor_box.offset_left = 0.0
 		_anchor_box.offset_right = 0.0
 		_anchor_box.offset_top = TOP_SAFE_FALLBACK_MARGIN
-		var max_top_bottom: float = maxf(
-			TOP_SAFE_FALLBACK_MARGIN + 40.0, vp_h - target_bottom_inset
-		)
+		var max_top_bottom: float = maxf(TOP_SAFE_FALLBACK_MARGIN + 40.0, vp_h - target_bottom_inset)
 		_anchor_box.offset_bottom = minf(max_top_bottom, TOP_SAFE_FALLBACK_MARGIN + needed_h)
 		if _center != null and is_instance_valid(_center):
 			_center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -284,8 +279,7 @@ func refresh_safe_band() -> void:
 		return
 
 	var band_h: float = minf(
-		maxf(DEFAULT_BAND_HEIGHT, needed_h),
-		maxf(40.0, vp_h - target_bottom_inset - VIEWPORT_EDGE_MARGIN)
+		maxf(DEFAULT_BAND_HEIGHT, needed_h), maxf(40.0, vp_h - target_bottom_inset - VIEWPORT_EDGE_MARGIN)
 	)
 	_anchor_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_anchor_box.grow_vertical = Control.GROW_DIRECTION_BEGIN

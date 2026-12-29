@@ -655,6 +655,11 @@ func _on_settings_changed() -> void:
 			_pause_hold_panel,
 			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.055, 0.082, 0.072, 0.92), 1)
 		)
+	if _pause_hold_lbl and is_instance_valid(_pause_hold_lbl):
+		UiThemeFactory.set_text_color(
+			_pause_hold_lbl,
+			UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT
+		)
 	if _patto_safe_banner and is_instance_valid(_patto_safe_banner):
 		UiThemeFactory.apply_panel_style(
 			_patto_safe_banner,
@@ -1243,7 +1248,7 @@ func _build_hud(arena_id: String) -> void:
 	_pause_hold_lbl = UiThemeFactory.make_label(
 		"2P LOCALE · TIENI PREMUTO PAUSA (0.6s)",
 		"caption",
-		UiThemeFactory.COL_TEXT,
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
 		true
 	)
@@ -3310,10 +3315,18 @@ func _update_tournament_camera(delta: float) -> void:
 		return
 	var mode: int = GameState.tournament_cam_mode % CAM_MODE_NAMES.size()
 	var dz: float = InputManager.stick_deadzone
-	var cam_yaw: float = Input.get_axis("cam_right", "cam_left") if (InputMap.has_action("cam_left") and InputMap.has_action("cam_right")) else 0.0
+	var cam_yaw: float = (
+		Input.get_axis("cam_right", "cam_left")
+		if (InputMap.has_action("cam_left") and InputMap.has_action("cam_right"))
+		else 0.0
+	)
 	if absf(cam_yaw) <= dz:
 		cam_yaw = 0.0
-	var cam_pitch: float = Input.get_axis("cam_down", "cam_up") if (InputMap.has_action("cam_up") and InputMap.has_action("cam_down")) else 0.0
+	var cam_pitch: float = (
+		Input.get_axis("cam_down", "cam_up")
+		if (InputMap.has_action("cam_up") and InputMap.has_action("cam_down"))
+		else 0.0
+	)
 	if absf(cam_pitch) <= dz:
 		cam_pitch = 0.0
 	if absf(cam_yaw) > 0.001 or absf(cam_pitch) > 0.001:
@@ -3761,7 +3774,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_movelist(req_slot, false)
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_auto_cam"):
-		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
+		var next_mode: int = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
+		GameState.set_setting("tournament_cam_mode", next_mode)
 		_cam_mode_lbl.text = InputPromptManager.format_tokens(
 			"{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode]
 		)

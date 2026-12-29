@@ -122,7 +122,7 @@ func _on_settings_changed() -> void:
 func _update_party_grid_columns() -> void:
 	if _party_grid == null or not is_instance_valid(_party_grid):
 		return
-	var text_scale: float = UiThemeFactory.get_text_scale(UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var text_scale: float = clampf(float(GameState.ui_text_scale), 1.0, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	var full_cols: int = maxi(1, GameDatabase.PLAYABLE_PROLOGUE_IDS.size())
 	_party_grid.columns = 2 if text_scale > 1.2 else full_cols
 
@@ -430,7 +430,9 @@ func _build_ui() -> void:
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(180, 12), "Progresso Radio-Fari")
+	_relay_bar = UiThemeFactory.SegmentedBar.new(
+		12, UiThemeFactory.COL_ACCENT, Vector2(180, 12), "Progresso Radio-Fari"
+	)
 	_relay_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_relay_bar.ratio = 0.0
 	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
@@ -1056,7 +1058,11 @@ func show_pause() -> void:
 		},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
-		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
+		{
+			"key": "reduce_flash_enabled",
+			"label": tr("SETTINGS_ACCESS_REDUCE_FLASH"),
+			"val": GameState.reduce_flash_enabled
+		},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])
