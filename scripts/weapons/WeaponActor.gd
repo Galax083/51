@@ -732,6 +732,10 @@ static func resolve_impact_sfx_id(cls: String, wid: String = "") -> String:
 			return "hit_blade"
 		"heavy":
 			return "hit_heavy"
+		"plasma":
+			return "hit_plasma"
+		"blunt":
+			return "hit_blunt"
 		"chainsaw_rend":
 			return "hit_chainsaw"
 		"bone_slash":
