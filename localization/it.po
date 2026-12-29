@@ -3340,3 +3340,67 @@ msgstr "⚠  Pausa deve mantenere almeno un tasto assegnato."
 
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Rimuovi assegnazione"
+
+msgid "SETTINGS_ACCESS_UI_TEXT_SCALE"
+msgstr "Scala Testo Interfaccia (100% - 200%)"
+
+msgid "SETTINGS_ACCESS_CAPTIONS"
+msgstr "Sottotitoli (Closed Captions)"
+
+msgid "ARENA_PAUSE_TITLE"
+msgstr "PAUSA — ARENA SHADOW SLUG"
+
+msgid "ARENA_PAUSE_TITLE_TRAINING"
+msgstr "PAUSA — STANZA ALLENAMENTO"
+
+msgid "ARENA_PAUSE_SUBTITLE"
+msgstr "Simulazione in pausa · Seleziona un'azione o modifica le impostazioni"
+
+msgid "ARENA_PAUSE_BADGE_MATCH"
+msgstr "MATCH 1v1"
+
+msgid "ARENA_PAUSE_BADGE_TRAINING"
+msgstr "TRAINING 04"
+
+msgid "ARENA_PAUSE_BADGE_TOURNAMENT"
+msgstr "TORNEO"
+
+msgid "ARENA_PAUSE_ACTIONS_HEADER"
+msgstr "AZIONI MATCH"
+
+msgid "ARENA_PAUSE_SETTINGS_HEADER"
+msgstr "IMPOSTAZIONI"
+
+msgid "ARENA_PAUSE_BTN_RESUME"
+msgstr "▶  RIPRENDI"
+
+msgid "ARENA_PAUSE_BTN_MOVELIST"
+msgstr "LISTA MOSSE"
+
+msgid "ARENA_PAUSE_BTN_TRAINING_PANEL"
+msgstr "PANNELLO ALLENAMENTO"
+
+msgid "ARENA_PAUSE_BTN_RESTART_MATCH"
+msgstr "↺  RIAVVIA MATCH"
+
+msgid "ARENA_PAUSE_BTN_RESET_TRAINING"
+msgstr "↺  RESET ALLENAMENTO"
+
+msgid "ARENA_PAUSE_BTN_RETURN_TERMINAL"
+msgstr "TORNA AL TERMINALE"
+
+msgid "ARENA_PAUSE_BTN_FORFEIT_TOURNAMENT"
+msgstr "ABBANDONA TORNEO"
+
+msgid "ARENA_PAUSE_FORFEIT_PROMPT"
+msgstr "Abbandonare il match di torneo? Il progresso del turno corrente andrà perso."
+
+msgid "ARENA_PAUSE_FORFEIT_CANCEL"
+msgstr "ANNULLA"
+
+msgid "ARENA_PAUSE_FORFEIT_CONFIRM"
+msgstr "CONFERMA USCITA"
+
+msgid "ARENA_PAUSE_HOLD_FMT"
+msgstr "2P LOCALE · TIENI PREMUTO PAUSA (%.1fs)"
+

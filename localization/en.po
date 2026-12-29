@@ -3340,3 +3340,67 @@ msgstr "⚠  Pause must keep at least one binding."
 
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Clear binding"
+
+msgid "SETTINGS_ACCESS_UI_TEXT_SCALE"
+msgstr "UI Text Scale (100% - 200%)"
+
+msgid "SETTINGS_ACCESS_CAPTIONS"
+msgstr "Subtitles (Closed Captions)"
+
+msgid "ARENA_PAUSE_TITLE"
+msgstr "PAUSE — SHADOW SLUG ARENA"
+
+msgid "ARENA_PAUSE_TITLE_TRAINING"
+msgstr "PAUSE — TRAINING ROOM"
+
+msgid "ARENA_PAUSE_SUBTITLE"
+msgstr "Simulation paused · Choose an action or adjust settings"
+
+msgid "ARENA_PAUSE_BADGE_MATCH"
+msgstr "1v1 MATCH"
+
+msgid "ARENA_PAUSE_BADGE_TRAINING"
+msgstr "TRAINING 04"
+
+msgid "ARENA_PAUSE_BADGE_TOURNAMENT"
+msgstr "TOURNAMENT"
+
+msgid "ARENA_PAUSE_ACTIONS_HEADER"
+msgstr "MATCH ACTIONS"
+
+msgid "ARENA_PAUSE_SETTINGS_HEADER"
+msgstr "SETTINGS"
+
+msgid "ARENA_PAUSE_BTN_RESUME"
+msgstr "▶  RESUME"
+
+msgid "ARENA_PAUSE_BTN_MOVELIST"
+msgstr "MOVE LIST"
+
+msgid "ARENA_PAUSE_BTN_TRAINING_PANEL"
+msgstr "TRAINING PANEL"
+
+msgid "ARENA_PAUSE_BTN_RESTART_MATCH"
+msgstr "↺  RESTART MATCH"
+
+msgid "ARENA_PAUSE_BTN_RESET_TRAINING"
+msgstr "↺  RESET TRAINING"
+
+msgid "ARENA_PAUSE_BTN_RETURN_TERMINAL"
+msgstr "RETURN TO TERMINAL"
+
+msgid "ARENA_PAUSE_BTN_FORFEIT_TOURNAMENT"
+msgstr "FORFEIT TOURNAMENT"
+
+msgid "ARENA_PAUSE_FORFEIT_PROMPT"
+msgstr "Forfeit this tournament match? Current round progress will be lost."
+
+msgid "ARENA_PAUSE_FORFEIT_CANCEL"
+msgstr "CANCEL"
+
+msgid "ARENA_PAUSE_FORFEIT_CONFIRM"
+msgstr "CONFIRM EXIT"
+
+msgid "ARENA_PAUSE_HOLD_FMT"
+msgstr "LOCAL 2P · HOLD PAUSE (%.1fs)"
+

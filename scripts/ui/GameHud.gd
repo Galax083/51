@@ -95,6 +95,7 @@ func _exit_tree() -> void:
 func _on_settings_changed() -> void:
 	if _root and is_instance_valid(_root):
 		UiThemeFactory.apply_shared_theme(_root)
+	UiThemeFactory.refresh_node_typography(self)
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 
@@ -950,6 +951,8 @@ func show_pause() -> void:
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
 		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
+		{"key": "high_contrast_enabled", "label": tr("SETTINGS_ACCESS_HIGH_CONTRAST"), "val": GameState.high_contrast_enabled},
+		{"key": "captions_enabled", "label": tr("SETTINGS_ACCESS_CAPTIONS"), "val": GameState.captions_enabled},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])
@@ -959,6 +962,35 @@ func show_pause() -> void:
 		_overlay_body.add_child(chk)
 		if first_toggle == null:
 			first_toggle = chk
+
+	var audio_hdr := UiThemeFactory.make_label(
+		tr("SETTINGS_TAB_AUDIO"), "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_overlay_body.add_child(audio_hdr)
+
+	for s in [
+		{"key": "master_volume", "label": tr("SETTINGS_AUDIO_MASTER"), "val": GameState.master_volume, "min": 0.0, "max": 1.0, "step": 0.05},
+		{"key": "music_volume", "label": tr("SETTINGS_AUDIO_MUSIC"), "val": GameState.music_volume, "min": 0.0, "max": 1.0, "step": 0.05},
+		{"key": "sfx_volume", "label": tr("SETTINGS_AUDIO_SFX"), "val": GameState.sfx_volume, "min": 0.0, "max": 1.0, "step": 0.05},
+	]:
+		_add_pause_slider_row(str(s["key"]), str(s["label"]), float(s["val"]), float(s["min"]), float(s["max"]), float(s["step"]))
+
+	var access_hdr := UiThemeFactory.make_label(
+		tr("SETTINGS_TAB_ACCESSIBILITY"), "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_overlay_body.add_child(access_hdr)
+
+	_add_pause_slider_row(
+		"screen_shake_percent", tr("SETTINGS_ACCESS_SHAKE"), GameState.screen_shake_percent, 0.0, 1.0, 0.05
+	)
+	_add_pause_slider_row(
+		"ui_text_scale",
+		tr("SETTINGS_ACCESS_UI_TEXT_SCALE"),
+		GameState.ui_text_scale,
+		GameState.UI_TEXT_SCALE_MIN,
+		GameState.UI_TEXT_SCALE_MAX,
+		GameState.UI_TEXT_SCALE_STEP
+	)
 
 	var preset_chk := CheckButton.new()
 	preset_chk.name = "PausePresetCheck"
@@ -990,6 +1022,46 @@ func show_pause() -> void:
 
 	_set_overlay_open(true)
 	_open_overlay_focus(first_toggle)
+
+
+func _add_pause_slider_row(
+	setting_key: String, label_text: String, initial_val: float, min_v: float, max_v: float, step_v: float
+) -> void:
+	var row := UiThemeFactory.make_hbox(12)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_overlay_body.add_child(row)
+
+	var lbl := UiThemeFactory.make_label(
+		label_text, "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lbl)
+
+	var sl := HSlider.new()
+	sl.name = "PauseSlider_" + setting_key
+	sl.min_value = min_v
+	sl.max_value = max_v
+	sl.step = step_v
+	sl.value = initial_val
+	sl.custom_minimum_size = Vector2(200, 26)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pct := UiThemeFactory.make_label(
+		"%d%%" % int(roundf(initial_val * 100.0)),
+		"caption",
+		UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
+	pct.name = "PauseSliderValue_" + setting_key
+	pct.custom_minimum_size = Vector2(56, 0)
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	sl.value_changed.connect(
+		func(v: float) -> void:
+			pct.text = "%d%%" % int(roundf(v * 100.0))
+			GameState.set_setting(setting_key, v)
+	)
+	row.add_child(sl)
+	row.add_child(pct)
 
 
 func show_karma_choice() -> void:

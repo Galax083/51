@@ -6249,6 +6249,205 @@ func _ready() -> void:
 		"ArenaPauseModal: all phases, TimeScaleManager preservation, settings persistence & bracket forfeit confirm OK"
 	)
 
+	# 2b. ArenaPauseModal: movelist handoff, local 2P hold-to-pause, audio/accessibility/locale persistence & GameHud pause
+	var pause_movelist_ok: bool = false
+	var pause_2p_hold_ok: bool = false
+	var pause_ext_settings_ok: bool = false
+	var hud_ext_settings_ok: bool = false
+	var prev_master: float = GameState.master_volume
+	var prev_music: float = GameState.music_volume
+	var prev_sfx: float = GameState.sfx_volume
+	var prev_flash: bool = GameState.reduce_flash_enabled
+	var prev_shake: float = GameState.screen_shake_percent
+	var prev_hc_p: bool = GameState.high_contrast_enabled
+	var prev_scale_p: float = GameState.ui_text_scale
+	var prev_cap: bool = GameState.captions_enabled
+	var prev_loc: String = GameState.locale
+	if pm_match_ps != null:
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"mode": "match",
+			"best_of": 3,
+			"p2_control_mode": "cpu",
+		}
+		var mv_m: Node = pm_match_ps.instantiate()
+		add_child(mv_m)
+		await get_tree().process_frame
+		mv_m.set("_phase", "fight")
+		var mv_pause_ev := InputEventAction.new()
+		mv_pause_ev.action = "pause"
+		mv_pause_ev.pressed = true
+		var mv_cancel_ev := InputEventAction.new()
+		mv_cancel_ev.action = "ui_cancel"
+		mv_cancel_ev.pressed = true
+		mv_m.call("_unhandled_input", mv_pause_ev)
+		var mv_modal: ArenaPauseModal = mv_m.call("get_pause_modal") as ArenaPauseModal
+		var mv_overlay: TournamentMovelistOverlay = mv_m.call("get_movelist_overlay") as TournamentMovelistOverlay
+		if mv_modal != null and mv_modal.visible and mv_overlay != null:
+			var mv_btn: Button = mv_modal.find_child("MovelistButton", true, false) as Button
+			if mv_btn != null:
+				mv_btn.emit_signal("pressed")
+				var cards_box: Node = mv_overlay.find_child("MovelistCardsContainer", true, false)
+				var cards_opened: bool = (
+					mv_overlay.visible
+					and (not mv_modal.visible)
+					and get_tree().paused
+					and cards_box != null
+					and cards_box.get_child_count() > 0
+				)
+				mv_overlay._input(mv_cancel_ev)
+				var returned_to_pause: bool = (
+					(not mv_overlay.visible)
+					and mv_modal.visible
+					and get_tree().paused
+				)
+				pause_movelist_ok = cards_opened and returned_to_pause
+
+			# Verify audio, accessibility & locale controls in ArenaPauseModal
+			var s_master: HSlider = mv_modal.find_child("SettingSlider_master_volume", true, false) as HSlider
+			var s_music: HSlider = mv_modal.find_child("SettingSlider_music_volume", true, false) as HSlider
+			var s_sfx: HSlider = mv_modal.find_child("SettingSlider_sfx_volume", true, false) as HSlider
+			var c_flash: CheckButton = mv_modal.find_child("SettingToggle_reduce_flash_enabled", true, false) as CheckButton
+			var s_shake: HSlider = mv_modal.find_child("SettingSlider_screen_shake_percent", true, false) as HSlider
+			var c_hc: CheckButton = mv_modal.find_child("SettingToggle_high_contrast_enabled", true, false) as CheckButton
+			var s_scale: HSlider = mv_modal.find_child("SettingSlider_ui_text_scale", true, false) as HSlider
+			var c_cap: CheckButton = mv_modal.find_child("SettingToggle_captions_enabled", true, false) as CheckButton
+			var opt_loc: OptionButton = mv_modal.find_child("SettingOption_locale", true, false) as OptionButton
+			if (
+				s_master != null and s_music != null and s_sfx != null
+				and c_flash != null and s_shake != null and c_hc != null
+				and s_scale != null and c_cap != null and opt_loc != null
+			):
+				s_master.value = 0.45
+				s_music.value = 0.35
+				s_sfx.value = 0.55
+				c_flash.button_pressed = not prev_flash
+				s_shake.value = 0.25
+				c_hc.button_pressed = not prev_hc_p
+				s_scale.value = 1.5
+				c_cap.button_pressed = not prev_cap
+				var title_before_loc: String = (
+					(mv_modal.find_child("PauseModalTitle", true, false) as Label).text
+				)
+				var alt_loc_idx: int = 1 if opt_loc.selected == 0 else 0
+				opt_loc.select(alt_loc_idx)
+				opt_loc.item_selected.emit(alt_loc_idx)
+				var title_after_loc: String = (
+					(mv_modal.find_child("PauseModalTitle", true, false) as Label).text
+				)
+				pause_ext_settings_ok = (
+					is_equal_approx(GameState.master_volume, 0.45)
+					and is_equal_approx(GameState.music_volume, 0.35)
+					and is_equal_approx(GameState.sfx_volume, 0.55)
+					and GameState.reduce_flash_enabled == (not prev_flash)
+					and is_equal_approx(GameState.screen_shake_percent, 0.25)
+					and GameState.high_contrast_enabled == (not prev_hc_p)
+					and is_equal_approx(GameState.ui_text_scale, 1.5)
+					and GameState.captions_enabled == (not prev_cap)
+					and title_after_loc != title_before_loc
+				)
+			mv_modal._input(mv_pause_ev)
+		TimeScaleManager.clear_all()
+		remove_child(mv_m)
+		mv_m.free()
+
+		# Verify local 2P hold-to-pause requires PAUSE_HOLD_DURATION (0.6s)
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"mode": "match",
+			"best_of": 3,
+			"p2_control_mode": "shared_kb",
+		}
+		var p2_m: Node = pm_match_ps.instantiate()
+		add_child(p2_m)
+		await get_tree().process_frame
+		p2_m.set("_phase", "fight")
+		var p2_modal: ArenaPauseModal = p2_m.call("get_pause_modal") as ArenaPauseModal
+		var hold_panel: Control = p2_m.get("_pause_hold_panel") as Control
+		Input.action_press("pause")
+		p2_m.call("_unhandled_input", mv_pause_ev)
+		var hold_started_not_paused: bool = (
+			bool(p2_m.get("_pause_hold_active"))
+			and hold_panel != null
+			and hold_panel.visible
+			and (not get_tree().paused)
+			and (p2_modal != null and not p2_modal.visible)
+		)
+		p2_m.call("_update_pause_hold", 0.3)
+		var hold_mid_not_paused: bool = (
+			bool(p2_m.get("_pause_hold_active"))
+			and (not get_tree().paused)
+			and (p2_modal != null and not p2_modal.visible)
+		)
+		p2_m.call("_update_pause_hold", 0.35)
+		Input.action_release("pause")
+		var hold_completed_paused: bool = (
+			(not bool(p2_m.get("_pause_hold_active")))
+			and get_tree().paused
+			and (p2_modal != null and p2_modal.visible)
+		)
+		if p2_modal != null and p2_modal.visible:
+			p2_modal._input(mv_pause_ev)
+		pause_2p_hold_ok = hold_started_not_paused and hold_mid_not_paused and hold_completed_paused
+		TimeScaleManager.clear_all()
+		remove_child(p2_m)
+		p2_m.free()
+
+	# Verify GameHud.show_pause() audio & accessibility controls
+	var hud_p := GameHud.new()
+	add_child(hud_p)
+	hud_p.show_pause()
+	var hs_master: HSlider = hud_p.find_child("PauseSlider_master_volume", true, false) as HSlider
+	var hs_music: HSlider = hud_p.find_child("PauseSlider_music_volume", true, false) as HSlider
+	var hs_sfx: HSlider = hud_p.find_child("PauseSlider_sfx_volume", true, false) as HSlider
+	var hs_shake: HSlider = hud_p.find_child("PauseSlider_screen_shake_percent", true, false) as HSlider
+	var hs_scale: HSlider = hud_p.find_child("PauseSlider_ui_text_scale", true, false) as HSlider
+	var hc_hc: CheckButton = hud_p.find_child("PauseToggle_high_contrast_enabled", true, false) as CheckButton
+	var hc_cap: CheckButton = hud_p.find_child("PauseToggle_captions_enabled", true, false) as CheckButton
+	if (
+		hs_master != null and hs_music != null and hs_sfx != null
+		and hs_shake != null and hs_scale != null and hc_hc != null and hc_cap != null
+	):
+		hs_master.value = 0.65
+		hs_music.value = 0.40
+		hs_sfx.value = 0.75
+		hs_shake.value = 0.50
+		hs_scale.value = 1.25
+		hc_hc.button_pressed = prev_hc_p
+		hc_cap.button_pressed = prev_cap
+		hud_ext_settings_ok = (
+			is_equal_approx(GameState.master_volume, 0.65)
+			and is_equal_approx(GameState.music_volume, 0.40)
+			and is_equal_approx(GameState.sfx_volume, 0.75)
+			and is_equal_approx(GameState.screen_shake_percent, 0.50)
+			and is_equal_approx(GameState.ui_text_scale, 1.25)
+			and GameState.high_contrast_enabled == prev_hc_p
+			and GameState.captions_enabled == prev_cap
+		)
+	hud_p.close_overlay()
+	remove_child(hud_p)
+	hud_p.free()
+
+	# Restore previous GameState settings & locale
+	GameState.set_setting("master_volume", prev_master)
+	GameState.set_setting("music_volume", prev_music)
+	GameState.set_setting("sfx_volume", prev_sfx)
+	GameState.set_setting("reduce_flash_enabled", prev_flash)
+	GameState.set_setting("screen_shake_percent", prev_shake)
+	GameState.set_setting("high_contrast_enabled", prev_hc_p)
+	GameState.set_setting("ui_text_scale", prev_scale_p)
+	GameState.set_setting("captions_enabled", prev_cap)
+	GameState.set_locale(prev_loc, false)
+
+	_check(
+		pause_movelist_ok and pause_2p_hold_ok and pause_ext_settings_ok and hud_ext_settings_ok,
+		"ArenaPauseModal + GameHud: movelist cards return-to-pause, 2P hold-to-pause (0.6s) & audio/accessibility/locale OK"
+	)
+
 	# 3. Training mode InputMap actions, dynamic HUD prompts & training panel focus lifecycle
 	var tr_ergo_ok: bool = false
 	if pm_match_ps != null:
@@ -7652,8 +7851,8 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	GameState.set_setting("high_contrast_enabled", false)
 	GameState.set_setting("ui_text_scale", 1.0)
 
-	# 1. MatchPauseOverlay
-	var pause_ov := MatchPauseOverlay.new()
+	# 1. ArenaPauseModal
+	var pause_ov := ArenaPauseModal.new()
 	add_child(pause_ov)
 	var pause_min_ok: bool = true
 	var pause_stack: Array[Node] = [pause_ov]
@@ -7670,7 +7869,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 					pause_sample_lbl = n as Label
 		for ch: Node in n.get_children():
 			pause_stack.append(ch)
-	var pause_panel_before: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var pause_panel_before: StyleBoxFlat = pause_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var pause_bg_before: Color = pause_panel_before.bg_color if pause_panel_before != null else Color.TRANSPARENT
 	var pause_sz_before: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
 
@@ -7701,7 +7900,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	GameState.set_setting("high_contrast_enabled", true)
 	GameState.set_setting("ui_text_scale", 1.5)
 
-	var pause_panel_hc: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var pause_panel_hc: StyleBoxFlat = pause_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var pause_sz_after: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
 	var pause_hc_ok: bool = (
 		pause_min_ok
@@ -7711,7 +7910,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		and pause_sz_before >= UiThemeFactory.MIN_FONT_SIZE
 		and pause_sz_after > pause_sz_before
 	)
-	_check(pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK")
+	_check(pause_hc_ok, "UiThemeFactory: ArenaPauseModal >= 14px floor, live High Contrast & ui_text_scale refresh OK")
 
 	var rec_panel_hc: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var rec_sz_after: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
