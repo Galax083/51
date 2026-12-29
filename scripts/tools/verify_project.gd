@@ -3249,6 +3249,49 @@ func _ready() -> void:
 		a061_ov_count >= 0, "Alpha 0.6.1: AudioManager.get_studio_audio_override_count() == %d (>= 0)" % a061_ov_count
 	)
 
+	var res_sec_p: Array[String] = ["res://assets/audio/"]
+	var res_sec_e: Array[String] = [".wav"]
+	var res_sec_paths_ok: bool = (
+		StudioOverridesLoader.is_safe_res_path("res://assets/audio/sfx/hit.wav", res_sec_p, res_sec_e)
+		and not StudioOverridesLoader.is_safe_res_path("user://evil.wav", res_sec_p, res_sec_e)
+		and not StudioOverridesLoader.is_safe_res_path("res://assets/audio/../data/hit.wav", res_sec_p, res_sec_e)
+		and not StudioOverridesLoader.is_safe_res_path("res://assets/audio/sfx\\hit.wav", res_sec_p, res_sec_e)
+		and not StudioOverridesLoader.is_safe_res_path("res://assets/audio/sfx/hit.wav\n", res_sec_p, res_sec_e)
+		and not StudioOverridesLoader.is_safe_res_path("res://assets/audio/sfx/evil.tres", res_sec_p, res_sec_e)
+	)
+	var res_sec_ev: Dictionary = {
+		"smug":
+		{"bus": "UI", "volume_db": -6.0, "file": "res://assets/audio/sfx/h.wav", "resource_path": "user://x.tres"},
+		"trav": {"bus": "SFX", "volume_db": -6.0, "resource_path": "res://assets/audio/../x.wav"},
+		"tscn": {"bus": "SFX", "volume_db": -6.0, "resource_path": "res://assets/audio/sfx/x.tscn"},
+		"gd": {"bus": "SFX", "volume_db": -6.0, "resource_path": "res://assets/audio/sfx/x.gd"},
+	}
+	var res_sec_map_ok: bool = StudioOverridesLoader.validate_audio_mapping_dict({"events": res_sec_ev}).is_empty()
+	var res_sec_prev_ov: Dictionary = AudioManager._studio_audio_overrides
+	AudioManager._studio_audio_overrides = {"sec_bad": {"resource_path": "user://evil.tres", "bus": "UI"}}
+	var res_sec_aud_ok: bool = AudioManager._resolve_studio_override("sec_bad").is_empty()
+	AudioManager._studio_audio_overrides = res_sec_prev_ov
+	var res_sec_glb_ok: bool = (
+		WeaponActor._load_cached_glb("user://evil.glb") == null
+		and WeaponActor._load_cached_glb("res://assets/studio_3d/weapons/../evil.glb") == null
+		and WeaponActor._load_cached_glb("res://assets/studio_3d/weapons/evil.tscn") == null
+		and not WeaponActor._glb_cache.has("user://evil.glb")
+	)
+	var res_sec_prev_cat: Dictionary = WeaponActor._catalog_cache
+	var res_sec_prev_ld: bool = WeaponActor._catalog_loaded
+	WeaponActor._catalog_loaded = true
+	WeaponActor._catalog_cache = {"sec_w": {"glb_path": "user://evil.tscn", "weapon_spec_path": "user://evil.json"}}
+	var res_sec_wa: WeaponActor = WeaponActor.new()
+	res_sec_wa.setup("sec_w")
+	var res_sec_wa_ok: bool = res_sec_wa.using_fallback_mesh
+	res_sec_wa.free()
+	WeaponActor._catalog_cache = res_sec_prev_cat
+	WeaponActor._catalog_loaded = res_sec_prev_ld
+	_check(
+		res_sec_paths_ok and res_sec_map_ok and res_sec_aud_ok and res_sec_glb_ok and res_sec_wa_ok,
+		"Security: StudioOverridesLoader, AudioManager & WeaponActor enforce allowlisted res:// paths"
+	)
+
 	# --- Alpha 0.6.2: SIAG-Scene-Analyzer & Scene Capture Audit Bridge ---
 	var a062_repos_path: String = "res://tools/studio_repos.json"
 	var a062_repos_ok: bool = false

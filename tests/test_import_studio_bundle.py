@@ -156,6 +156,131 @@ class TestImportStudioBundleHardening(unittest.TestCase):
                 msg=f"Unexpected errors: {result.errors}",
             )
 
+    def _make_audio_bundle(self, zip_path: Path, events: dict, extra_wavs: list[str] | None = None) -> None:
+        wav_paths = ["sfx/click.wav"] + (extra_wavs or [])
+        manifest = {
+            "source_app": "SLIAG-Audio-Lab",
+            "project": isb.PROJECT_NAME,
+            "target_engine": "Godot 4.8",
+            "files": wav_paths + ["audio_mapping.json"],
+        }
+        payload: dict[str, bytes] = {
+            isb.MANIFEST_FILENAME: json.dumps(manifest).encode("utf-8"),
+            "audio_mapping.json": json.dumps({"events": events}).encode("utf-8"),
+        }
+        wav_bytes = isb._make_pcm_wav(44100, 441)
+        for wp in wav_paths:
+            payload[wp] = wav_bytes
+        _write_bundle(zip_path, payload)
+
+    def test_audio_mapping_key_precedence_smuggling_is_rejected_without_writes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_root = tmp_path / "proj"
+            project_root.mkdir()
+            bundle_zip = tmp_path / "smuggle_audio.zip"
+            self._make_audio_bundle(
+                bundle_zip,
+                {
+                    "ui_confirm": {
+                        "file": "sfx/click.wav",
+                        "resource_path": "user://marker_outside_res.tres",
+                        "bus": "UI",
+                        "volume_db": -6.0,
+                    }
+                },
+            )
+            rc = isb.main(["--bundle", str(bundle_zip), "--apply", "--project-root", str(project_root)])
+            self.assertNotEqual(rc, 0)
+            self.assertFalse((project_root / "data" / "audio_mapping.json").exists())
+            self.assertFalse((project_root / "assets" / "audio" / "sfx" / "click.wav").exists())
+
+    def test_audio_mapping_rejects_traversal_schemes_extensions_and_conflicts(self) -> None:
+        cases = [
+            (
+                "user_scheme",
+                {"ui_confirm": {"resource_path": "user://click.wav", "bus": "UI", "volume_db": -6.0}},
+                None,
+            ),
+            (
+                "traversal",
+                {
+                    "ui_confirm": {
+                        "resource_path": "res://assets/audio/../data/click.wav",
+                        "bus": "UI",
+                        "volume_db": -6.0,
+                    }
+                },
+                None,
+            ),
+            (
+                "tres_ext",
+                {
+                    "ui_confirm": {
+                        "resource_path": "res://assets/audio/sfx/evil.tres",
+                        "bus": "UI",
+                        "volume_db": -6.0,
+                    }
+                },
+                None,
+            ),
+            (
+                "tscn_ext",
+                {
+                    "ui_confirm": {
+                        "resource_path": "res://assets/audio/sfx/evil.tscn",
+                        "bus": "UI",
+                        "volume_db": -6.0,
+                    }
+                },
+                None,
+            ),
+            (
+                "conflicting_keys",
+                {
+                    "ui_confirm": {
+                        "file": "sfx/click.wav",
+                        "resource_path": "res://assets/audio/ui/other.wav",
+                        "bus": "UI",
+                        "volume_db": -6.0,
+                    }
+                },
+                ["ui/other.wav"],
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_root = tmp_path / "proj"
+            project_root.mkdir()
+            for name, events, extra_wavs in cases:
+                with self.subTest(case=name):
+                    bundle_zip = tmp_path / f"{name}.zip"
+                    self._make_audio_bundle(bundle_zip, events, extra_wavs)
+                    res = isb.validate_bundle(bundle_zip, project_root)
+                    self.assertFalse(res.ok, msg=f"Expected {name} to fail validation")
+                    self.assertEqual(len(res.planned_writes), 0)
+
+    def test_audio_mapping_consistent_dual_keys_succeeds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_root = tmp_path / "proj"
+            project_root.mkdir()
+            bundle_zip = tmp_path / "consistent_audio.zip"
+            self._make_audio_bundle(
+                bundle_zip,
+                {
+                    "ui_confirm": {
+                        "file": "sfx/click.wav",
+                        "resource_path": "res://assets/audio/sfx/click.wav",
+                        "bus": "UI",
+                        "volume_db": -6.0,
+                    }
+                },
+            )
+            rc = isb.main(["--bundle", str(bundle_zip), "--apply", "--project-root", str(project_root)])
+            self.assertEqual(rc, 0)
+            self.assertTrue((project_root / "data" / "audio_mapping.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

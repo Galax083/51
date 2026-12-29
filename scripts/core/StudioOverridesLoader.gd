@@ -8,6 +8,9 @@ const AUDIO_MAPPING_PATH: String = "res://data/audio_mapping.json"
 const VISUAL_OVERRIDES_DIR: String = "res://data/studio_overrides/visual"
 const CORE_OVERRIDES_DIR: String = "res://data/studio_overrides/core"
 const ALLOWED_AUDIO_BUSES: Array[String] = ["Master", "SFX", "BGM", "UI", "Ambient"]
+const ALLOWED_AUDIO_PREFIXES: Array[String] = ["res://assets/audio/"]
+const ALLOWED_AUDIO_EXTENSIONS: Array[String] = [".wav"]
+const AUDIO_PATH_KEYS: Array[String] = ["resource_path", "file", "path"]
 
 const VISUAL_OVERRIDE_FILES: Array[String] = [
 	"combat_timings",
@@ -132,18 +135,64 @@ static func has_any_overrides() -> bool:
 	)
 
 
+static func is_safe_res_path(
+	raw_path: String, allowed_prefixes: Array[String], allowed_extensions: Array[String]
+) -> bool:
+	if raw_path.is_empty() or raw_path != raw_path.strip_edges():
+		return false
+	for i: int in range(raw_path.length()):
+		var code: int = raw_path.unicode_at(i)
+		if code < 32 or code == 127:
+			return false
+	if not raw_path.begins_with("res://") or raw_path.contains("\\"):
+		return false
+	var rel: String = raw_path.substr(6)
+	if rel.is_empty() or rel.begins_with("/") or rel.ends_with("/") or rel.contains("://"):
+		return false
+	for seg: String in rel.split("/"):
+		if seg.is_empty() or seg == "." or seg == "..":
+			return false
+	if allowed_prefixes.is_empty() or allowed_extensions.is_empty():
+		return false
+	var prefix_ok: bool = false
+	for prefix: String in allowed_prefixes:
+		if not prefix.begins_with("res://") or not raw_path.begins_with(prefix):
+			continue
+		if raw_path.length() <= prefix.length():
+			continue
+		if not prefix.ends_with("/") and raw_path.substr(prefix.length(), 1) != "/":
+			continue
+		prefix_ok = true
+		break
+	if not prefix_ok:
+		return false
+	var lower_path: String = raw_path.to_lower()
+	var filename: String = lower_path.get_file()
+	for ext: String in allowed_extensions:
+		var norm_ext: String = ext.to_lower()
+		if not norm_ext.begins_with("."):
+			norm_ext = "." + norm_ext
+		if lower_path.ends_with(norm_ext) and filename.length() > norm_ext.length():
+			return true
+	return false
+
+
 static func _extract_resource_path(entry: Dictionary) -> String:
-	var rp_var: Variant = entry.get("resource_path", null)
-	if rp_var is String:
-		var rp: String = (rp_var as String).strip_edges()
-		if not rp.is_empty():
-			return rp
-	var file_var: Variant = entry.get("file", null)
-	if file_var is String:
-		var fp: String = (file_var as String).strip_edges()
-		if not fp.is_empty():
-			return fp
-	return ""
+	var resolved: String = ""
+	for key: String in AUDIO_PATH_KEYS:
+		if not entry.has(key):
+			continue
+		var val_var: Variant = entry.get(key, null)
+		if not (val_var is String):
+			return ""
+		var candidate: String = val_var as String
+		if not is_safe_res_path(candidate, ALLOWED_AUDIO_PREFIXES, ALLOWED_AUDIO_EXTENSIONS):
+			return ""
+		if resolved.is_empty():
+			resolved = candidate
+		elif candidate != resolved:
+			return ""
+	return resolved
 
 
 static func _is_valid_hitfeel_physics(data: Dictionary) -> bool:

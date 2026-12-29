@@ -353,7 +353,11 @@ func _resolve_studio_override(id: String) -> Dictionary:
 	if entry.is_empty():
 		return {}
 	var res_path: String = str(entry.get("resource_path", ""))
-	if res_path.is_empty() or not ResourceLoader.exists(res_path):
+	if not StudioOverridesLoader.is_safe_res_path(
+		res_path, StudioOverridesLoader.ALLOWED_AUDIO_PREFIXES, StudioOverridesLoader.ALLOWED_AUDIO_EXTENSIONS
+	):
+		return {}
+	if not ResourceLoader.exists(res_path):
 		return {}
 	var stream: AudioStream = null
 	if _studio_stream_cache.has(res_path):

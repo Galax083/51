@@ -18,6 +18,13 @@ enum State {
 const CATALOG_PATH: String = "res://data/studio_overrides/weapons_catalog.json"
 const STUDIO_WEAPONS_DIR: String = "res://assets/studio_3d/weapons/"
 const LEGACY_WEAPONS_DIR: String = "res://assets/models/weapons/"
+const ALLOWED_WEAPON_GLB_PREFIXES: Array[String] = [
+	STUDIO_WEAPONS_DIR,
+	LEGACY_WEAPONS_DIR,
+]
+const ALLOWED_WEAPON_GLB_EXTENSIONS: Array[String] = [".glb"]
+const ALLOWED_WEAPON_SIDECAR_PREFIXES: Array[String] = [STUDIO_WEAPONS_DIR]
+const ALLOWED_WEAPON_SIDECAR_EXTENSIONS: Array[String] = [".json"]
 const STANDARD_SOCKETS: Array[String] = [
 	"Socket_Hand_R",
 	"Socket_Hand_L",
@@ -198,6 +205,8 @@ static func load_catalog(force_reload: bool = false) -> Dictionary:
 
 
 static func _load_cached_glb(path: String) -> PackedScene:
+	if not StudioOverridesLoader.is_safe_res_path(path, ALLOWED_WEAPON_GLB_PREFIXES, ALLOWED_WEAPON_GLB_EXTENSIONS):
+		return null
 	if _glb_cache.has(path):
 		return _glb_cache[path] as PackedScene
 	var packed: PackedScene = null
@@ -229,12 +238,21 @@ static func prewarm_weapon(w_id: String) -> void:
 	var clean_id: String = w_id.to_lower()
 	var studio_glb_path: String = "%s%s/%s.glb" % [STUDIO_WEAPONS_DIR, clean_id, clean_id]
 	var legacy_glb_path: String = "%s%s.glb" % [LEGACY_WEAPONS_DIR, clean_id]
-	var glb_path: String = str(base_spec.get("glb_path", ""))
-	var glb_candidates: Array[String] = [studio_glb_path]
-	if not glb_path.is_empty() and glb_path != studio_glb_path:
-		glb_candidates.append(glb_path)
-	if legacy_glb_path != studio_glb_path and legacy_glb_path != glb_path:
-		glb_candidates.append(legacy_glb_path)
+	var raw_glb_path: String = str(base_spec.get("glb_path", ""))
+	var glb_path: String = (
+		raw_glb_path
+		if StudioOverridesLoader.is_safe_res_path(
+			raw_glb_path, ALLOWED_WEAPON_GLB_PREFIXES, ALLOWED_WEAPON_GLB_EXTENSIONS
+		)
+		else ""
+	)
+	var glb_candidates: Array[String] = []
+	for raw_cand: String in [studio_glb_path, glb_path, legacy_glb_path]:
+		if (
+			StudioOverridesLoader.is_safe_res_path(raw_cand, ALLOWED_WEAPON_GLB_PREFIXES, ALLOWED_WEAPON_GLB_EXTENSIONS)
+			and not glb_candidates.has(raw_cand)
+		):
+			glb_candidates.append(raw_cand)
 	for cand_path: String in glb_candidates:
 		var packed: PackedScene = _load_cached_glb(cand_path)
 		if packed != null:
@@ -331,15 +349,32 @@ func setup(
 	var clean_id: String = weapon_id.to_lower()
 	var studio_glb_path: String = "%s%s/%s.glb" % [STUDIO_WEAPONS_DIR, clean_id, clean_id]
 	var legacy_glb_path: String = "%s%s.glb" % [LEGACY_WEAPONS_DIR, clean_id]
-	var glb_path: String = str(base_spec.get("glb_path", ""))
+	var raw_glb_path: String = str(base_spec.get("glb_path", ""))
+	var glb_path: String = (
+		raw_glb_path
+		if StudioOverridesLoader.is_safe_res_path(
+			raw_glb_path, ALLOWED_WEAPON_GLB_PREFIXES, ALLOWED_WEAPON_GLB_EXTENSIONS
+		)
+		else ""
+	)
 	var sidecar_path: String = str(base_spec.get("weapon_spec_path", base_spec.get("spec_path", "")))
 	if sidecar_path.is_empty():
 		var studio_sidecar: String = "%s%s/weapon_spec.json" % [STUDIO_WEAPONS_DIR, clean_id]
-		if FileAccess.file_exists(studio_sidecar):
+		if (
+			StudioOverridesLoader.is_safe_res_path(
+				studio_sidecar, ALLOWED_WEAPON_SIDECAR_PREFIXES, ALLOWED_WEAPON_SIDECAR_EXTENSIONS
+			)
+			and FileAccess.file_exists(studio_sidecar)
+		):
 			sidecar_path = studio_sidecar
 		elif not glb_path.is_empty():
 			sidecar_path = glb_path.get_base_dir().path_join("weapon_spec.json")
-	if not sidecar_path.is_empty() and FileAccess.file_exists(sidecar_path):
+	if (
+		StudioOverridesLoader.is_safe_res_path(
+			sidecar_path, ALLOWED_WEAPON_SIDECAR_PREFIXES, ALLOWED_WEAPON_SIDECAR_EXTENSIONS
+		)
+		and FileAccess.file_exists(sidecar_path)
+	):
 		var sidecar: Dictionary = StudioOverridesLoader.load_json_safe(sidecar_path)
 		if not sidecar.is_empty():
 			for sk: Variant in sidecar.keys():
@@ -390,11 +425,13 @@ func setup(
 	add_child(_visual_root)
 
 	using_fallback_mesh = true
-	var glb_candidates: Array[String] = [studio_glb_path]
-	if not glb_path.is_empty() and glb_path != studio_glb_path:
-		glb_candidates.append(glb_path)
-	if legacy_glb_path != studio_glb_path and legacy_glb_path != glb_path:
-		glb_candidates.append(legacy_glb_path)
+	var glb_candidates: Array[String] = []
+	for raw_cand: String in [studio_glb_path, glb_path, legacy_glb_path]:
+		if (
+			StudioOverridesLoader.is_safe_res_path(raw_cand, ALLOWED_WEAPON_GLB_PREFIXES, ALLOWED_WEAPON_GLB_EXTENSIONS)
+			and not glb_candidates.has(raw_cand)
+		):
+			glb_candidates.append(raw_cand)
 
 	for cand_path: String in glb_candidates:
 		var packed: PackedScene = _load_cached_glb(cand_path)

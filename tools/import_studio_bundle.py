@@ -149,6 +149,7 @@ ALLOWED_DRILL_TAGS = {
     "grab",
 }
 ALLOWED_AUDIO_SUBFOLDERS = {"sfx", "ui", "bgm"}
+AUDIO_PATH_KEYS = ("file", "path", "resource_path")
 ALLOWED_AUDIO_BUSES = {"Master", "SFX", "BGM", "UI", "Ambient"}
 ALLOWED_WAV_SAMPLE_RATES = {44100, 48000}
 
@@ -698,7 +699,7 @@ def _extract_mapping_events(mapping: Any, label: str) -> dict[str, Any]:
 
 
 def _extract_audio_file_ref(entry: dict[str, Any]) -> str | None:
-    for key in ("file", "path", "resource_path"):
+    for key in AUDIO_PATH_KEYS:
         val = entry.get(key)
         if isinstance(val, str) and val:
             return val
@@ -709,6 +710,65 @@ def _strip_res_prefix(raw_ref: str) -> str:
     if raw_ref.startswith("res://"):
         return raw_ref[6:]
     return raw_ref
+
+
+def _validate_audio_mapping_ref(
+    raw_ref: Any,
+    label: str,
+    bundle_wav_refs: set[str],
+    bundle_wav_by_basename: dict[str, str],
+    project_root: Path,
+) -> str:
+    if not isinstance(raw_ref, str) or not raw_ref:
+        raise BundleValidationError(f"{label}: audio path must be a non-empty string")
+    if raw_ref != raw_ref.strip() or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_ref):
+        raise BundleValidationError(f"{label}: control characters or surrounding whitespace forbidden ({raw_ref!r})")
+    if "://" in raw_ref:
+        if not raw_ref.startswith("res://"):
+            raise BundleValidationError(f"{label}: unsupported URI scheme in audio path ({raw_ref!r}); use res://")
+        rel = _validate_safe_rel_path(raw_ref[6:], label)
+        if not rel.startswith("assets/audio/"):
+            raise BundleValidationError(f"{label}: res:// audio path must stay under 'assets/audio/' ({raw_ref!r})")
+        canonical = rel
+    else:
+        rel = _validate_safe_rel_path(raw_ref, label)
+        if rel.startswith("assets/audio/"):
+            canonical = rel
+        elif "/" in rel:
+            first_seg = rel.split("/", 1)[0]
+            if first_seg not in ALLOWED_AUDIO_SUBFOLDERS:
+                raise BundleValidationError(
+                    f"{label}: audio path must stay under 'assets/audio/' or {sorted(ALLOWED_AUDIO_SUBFOLDERS)} "
+                    f"({raw_ref!r})"
+                )
+            canonical = f"assets/audio/{rel}"
+        else:
+            if rel in bundle_wav_by_basename:
+                canonical = bundle_wav_by_basename[rel]
+            else:
+                matched_disk: str | None = None
+                for sub in sorted(ALLOWED_AUDIO_SUBFOLDERS):
+                    cand_rel = f"assets/audio/{sub}/{rel}"
+                    cand_abs = _ensure_within_root(project_root / "assets" / "audio", project_root / cand_rel, label)
+                    if cand_abs.is_file():
+                        matched_disk = cand_rel
+                        break
+                if matched_disk is None:
+                    canonical = f"assets/audio/sfx/{rel}"
+                else:
+                    canonical = matched_disk
+
+    _check_forbidden_extension(canonical, label)
+    if Path(canonical).suffix.lower() != ".wav":
+        raise BundleValidationError(f"{label}: audio path must reference a .wav file ({raw_ref!r})")
+    if not canonical.startswith("assets/audio/") or len(canonical) <= len("assets/audio/"):
+        raise BundleValidationError(f"{label}: audio path must stay under 'assets/audio/' ({raw_ref!r})")
+
+    audio_root = project_root / "assets" / "audio"
+    resolved = _ensure_within_root(audio_root, project_root / canonical, label)
+    if canonical not in bundle_wav_refs and not resolved.is_file():
+        raise BundleValidationError(f"{label}: referenced WAV '{canonical}' not found in bundle or under assets/audio/")
+    return canonical
 
 
 def _infer_audio_subfolders_from_mapping(mapping: dict[str, Any] | None) -> dict[str, str]:
@@ -763,7 +823,7 @@ def _validate_audio_bundle(
 
     inferred_subfolders = _infer_audio_subfolders_from_mapping(mapping_data)
     bundle_wav_refs: set[str] = set()
-    bundle_wav_basenames: set[str] = set()
+    bundle_wav_by_basename: dict[str, str] = {}
 
     for rel_path, data in sorted(entries.items()):
         basename = posixpath.basename(rel_path)
@@ -778,10 +838,8 @@ def _validate_audio_bundle(
             if sub is None:
                 sub = inferred_subfolders.get(basename, "sfx")
             dest_rel = f"assets/audio/{sub}/{basename}"
-            bundle_wav_refs.add(rel_path)
             bundle_wav_refs.add(dest_rel)
-            bundle_wav_refs.add(f"{sub}/{basename}")
-            bundle_wav_basenames.add(basename)
+            bundle_wav_by_basename[basename] = dest_rel
 
         if dest_rel in seen_dests:
             raise BundleValidationError(
@@ -803,36 +861,23 @@ def _validate_audio_bundle(
             vol = entry.get("volume_db")
             if not _is_real_number(vol) or not (-60.0 <= float(vol) <= 0.0):
                 raise BundleValidationError(f"{ev_label}: 'volume_db' must be in [-60.0, 0.0] (got {vol!r})")
-            file_ref = _extract_audio_file_ref(entry)
-            if file_ref is None:
+            present_keys = [k for k in AUDIO_PATH_KEYS if k in entry]
+            if not present_keys:
                 raise BundleValidationError(
                     f"{ev_label}: event must define non-empty string 'file', 'path', or 'resource_path'"
                 )
-            norm_ref = _validate_safe_rel_path(_strip_res_prefix(file_ref), f"{ev_label}.file")
-            _check_forbidden_extension(norm_ref, f"{ev_label}.file")
-            if Path(norm_ref).suffix.lower() != ".wav":
-                raise BundleValidationError(f"{ev_label}: 'file' must reference a .wav ({norm_ref!r})")
-
-            in_bundle = norm_ref in bundle_wav_refs or posixpath.basename(norm_ref) in bundle_wav_basenames
-            if not in_bundle:
-                candidates = [
-                    project_root / norm_ref,
-                    project_root / "assets" / "audio" / norm_ref,
-                ]
-                if "/" not in norm_ref:
-                    candidates.extend(
-                        project_root / "assets" / "audio" / sub / norm_ref for sub in ALLOWED_AUDIO_SUBFOLDERS
-                    )
-                exists_on_disk = False
-                for cand in candidates:
-                    resolved = _ensure_within_root(project_root, cand, f"{ev_label}.file")
-                    if resolved.is_file():
-                        exists_on_disk = True
-                        break
-                if not exists_on_disk:
-                    raise BundleValidationError(
-                        f"{ev_label}: referenced WAV '{norm_ref}' not found in bundle or under project root"
-                    )
+            canonical_by_key: dict[str, str] = {}
+            for key in present_keys:
+                canonical_by_key[key] = _validate_audio_mapping_ref(
+                    entry[key],
+                    f"{ev_label}.{key}",
+                    bundle_wav_refs,
+                    bundle_wav_by_basename,
+                    project_root,
+                )
+            unique_canonicals = set(canonical_by_key.values())
+            if len(unique_canonicals) > 1:
+                raise BundleValidationError(f"{ev_label}: conflicting audio path keys {canonical_by_key!r}")
 
     return planned
 
@@ -3069,6 +3114,144 @@ def run_self_test(project_root: Path) -> int:
             },
         )
 
+        hostile_audio_smuggle = test_dir / "hostile_audio_smuggle.zip"
+        _write_zip(
+            hostile_audio_smuggle,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SLIAG-Audio-Lab",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "files": ["sfx/click.wav", "audio_mapping.json"],
+                    }
+                ),
+                "sfx/click.wav": _make_pcm_wav(44100, 441),
+                "audio_mapping.json": _json_bytes(
+                    {
+                        "events": {
+                            "ui_confirm": {
+                                "file": "sfx/click.wav",
+                                "resource_path": "user://marker_outside_res.tres",
+                                "bus": "UI",
+                                "volume_db": -6.0,
+                            }
+                        }
+                    }
+                ),
+            },
+        )
+
+        hostile_audio_conflict = test_dir / "hostile_audio_conflict.zip"
+        _write_zip(
+            hostile_audio_conflict,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SLIAG-Audio-Lab",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "files": ["sfx/click.wav", "ui/other.wav", "audio_mapping.json"],
+                    }
+                ),
+                "sfx/click.wav": _make_pcm_wav(44100, 441),
+                "ui/other.wav": _make_pcm_wav(44100, 441),
+                "audio_mapping.json": _json_bytes(
+                    {
+                        "events": {
+                            "ui_confirm": {
+                                "file": "sfx/click.wav",
+                                "resource_path": "res://assets/audio/ui/other.wav",
+                                "bus": "UI",
+                                "volume_db": -6.0,
+                            }
+                        }
+                    }
+                ),
+            },
+        )
+
+        hostile_audio_traversal = test_dir / "hostile_audio_traversal.zip"
+        _write_zip(
+            hostile_audio_traversal,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SLIAG-Audio-Lab",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "files": ["sfx/click.wav", "audio_mapping.json"],
+                    }
+                ),
+                "sfx/click.wav": _make_pcm_wav(44100, 441),
+                "audio_mapping.json": _json_bytes(
+                    {
+                        "events": {
+                            "ui_confirm": {
+                                "resource_path": "res://assets/audio/../data/click.wav",
+                                "bus": "UI",
+                                "volume_db": -6.0,
+                            }
+                        }
+                    }
+                ),
+            },
+        )
+
+        hostile_audio_tres = test_dir / "hostile_audio_tres.zip"
+        _write_zip(
+            hostile_audio_tres,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SLIAG-Audio-Lab",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "files": ["sfx/click.wav", "audio_mapping.json"],
+                    }
+                ),
+                "sfx/click.wav": _make_pcm_wav(44100, 441),
+                "audio_mapping.json": _json_bytes(
+                    {
+                        "events": {
+                            "ui_confirm": {
+                                "resource_path": "res://assets/audio/sfx/evil.tres",
+                                "bus": "UI",
+                                "volume_db": -6.0,
+                            }
+                        }
+                    }
+                ),
+            },
+        )
+
+        hostile_audio_tscn = test_dir / "hostile_audio_tscn.zip"
+        _write_zip(
+            hostile_audio_tscn,
+            {
+                MANIFEST_FILENAME: _json_bytes(
+                    {
+                        "source_app": "SLIAG-Audio-Lab",
+                        "project": PROJECT_NAME,
+                        "target_engine": "Godot 4.8",
+                        "files": ["sfx/click.wav", "audio_mapping.json"],
+                    }
+                ),
+                "sfx/click.wav": _make_pcm_wav(44100, 441),
+                "audio_mapping.json": _json_bytes(
+                    {
+                        "events": {
+                            "ui_confirm": {
+                                "resource_path": "res://assets/audio/sfx/evil.tscn",
+                                "bus": "UI",
+                                "volume_db": -6.0,
+                            }
+                        }
+                    }
+                ),
+            },
+        )
+
         hostile_scene_gd = test_dir / "hostile_scene_gd.zip"
         _write_zip(
             hostile_scene_gd,
@@ -3829,6 +4012,11 @@ def run_self_test(project_root: Path) -> int:
             ("hostile_zipslip", hostile_zipslip, "traversal"),
             ("hostile_shader", hostile_shader, "shader_type"),
             ("hostile_bus", hostile_bus, "InvalidBus"),
+            ("hostile_audio_smuggle", hostile_audio_smuggle, "scheme"),
+            ("hostile_audio_conflict", hostile_audio_conflict, "conflicting"),
+            ("hostile_audio_traversal", hostile_audio_traversal, "traversal"),
+            ("hostile_audio_tres", hostile_audio_tres, ".wav"),
+            ("hostile_audio_tscn", hostile_audio_tscn, ".tscn"),
             ("hostile_scene_gd", hostile_scene_gd, ".gd"),
             ("hostile_scene_glb", hostile_scene_glb, "SIAG-3D-Asset-Forge"),
             ("hostile_scene_nan", hostile_scene_nan, "NaN"),
