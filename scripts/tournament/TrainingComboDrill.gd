@@ -182,30 +182,28 @@ func _build_sequence_steps(fd: FighterData, raw_seq: Variant) -> void:
 		if mv == null:
 			continue
 		_step_moves.append(mv)
-		_steps.append(
-			{
-				"move_index": idx,
-				"slot_index": mv.slot_index,
-				"move_id": mv.move_id,
-				"move_name": mv.move_name,
-				"input_notation": mv.input_notation,
-				"drill_type": _classify_move(mv),
-				"completed": false,
-			}
-		)
+		var step_dict: Dictionary = {
+			"move_index": idx,
+			"slot_index": mv.slot_index,
+			"move_id": mv.move_id,
+			"move_name": mv.move_name,
+			"input_notation": mv.input_notation,
+			"drill_type": _classify_move(mv),
+			"completed": false,
+		}
+		_steps.append(step_dict)
 	if _step_moves.is_empty() and _target_move != null:
 		_step_moves.append(_target_move)
-		_steps.append(
-			{
-				"move_index": _target_move_index,
-				"slot_index": _target_move.slot_index,
-				"move_id": _target_move.move_id,
-				"move_name": _target_move.move_name,
-				"input_notation": _target_move.input_notation,
-				"drill_type": _classify_move(_target_move),
-				"completed": false,
-			}
-		)
+		var fallback_step: Dictionary = {
+			"move_index": _target_move_index,
+			"slot_index": _target_move.slot_index,
+			"move_id": _target_move.move_id,
+			"move_name": _target_move.move_name,
+			"input_notation": _target_move.input_notation,
+			"drill_type": _classify_move(_target_move),
+			"completed": false,
+		}
+		_steps.append(fallback_step)
 
 
 func _classify_move(mv: MoveData) -> String:
@@ -345,9 +343,7 @@ func _get_active_step_drill_type() -> String:
 
 func _is_link_window_expired(now_msec: int) -> bool:
 	return (
-		_current_step_index > 0
-		and _last_step_hit_msec >= 0
-		and (now_msec - _last_step_hit_msec) > STEP_LINK_WINDOW_MS
+		_current_step_index > 0 and _last_step_hit_msec >= 0 and (now_msec - _last_step_hit_msec) > STEP_LINK_WINDOW_MS
 	)
 
 

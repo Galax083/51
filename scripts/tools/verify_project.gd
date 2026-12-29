@@ -8037,10 +8037,7 @@ func _verify_multi_step_combo_drills_and_switching() -> void:
 	var two_step_ok: bool = (
 		step1_mid_ok and wrong_reset_ok and tr._combo_drill.is_completed() and tr._combo_drill.get_step_count() == 2
 	)
-	_check(
-		two_step_ok,
-		"Multi-step Combo Drill: sequenza 2-step, reset su mossa errata e feedback HUD per-step OK"
-	)
+	_check(two_step_ok, "Multi-step Combo Drill: sequenza 2-step, reset su mossa errata e feedback HUD per-step OK")
 
 	# 5. 3-step sequence completion & link-window timeout reset
 	tr.switch_training_drill(0, [0, 1, 2])

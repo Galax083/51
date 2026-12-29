@@ -2277,9 +2277,7 @@ func switch_training_drill(target_move_index: int, sequence_move_indices: Array 
 
 func _step_training_drill(delta: int) -> void:
 	var cur_idx: int = (
-		_combo_drill.get_target_move_index()
-		if (_combo_drill != null and is_instance_valid(_combo_drill))
-		else 0
+		_combo_drill.get_target_move_index() if (_combo_drill != null and is_instance_valid(_combo_drill)) else 0
 	)
 	switch_training_drill(posmod(cur_idx + delta, 15))
 
