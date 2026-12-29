@@ -108,3 +108,155 @@ static func audit_texture_imports_recursive(path: String, stats: Dictionary) -> 
 								)
 		entry = dir.get_next()
 	dir.list_dir_end()
+
+
+static func verify_hub_render_pipeline(host: Node) -> void:
+	var prev_preset: String = GameState.graphics_preset
+	var vp: Viewport = host.get_viewport()
+
+	# 1. NuovoMondoHub RenderPipeline2026 wiring & shadow cascade scaling
+	if vp != null:
+		vp.use_occlusion_culling = false
+	GameState.apply_graphics_preset("medium")
+	var nm_ps: PackedScene = load("res://scenes/open_world/nuovo_mondo.tscn") as PackedScene
+	var nm_ok: bool = nm_ps != null
+	if nm_ps != null:
+		var nm_inst: Node = nm_ps.instantiate()
+		host.add_child(nm_inst)
+		var nm_occ_ok: bool = vp == null or vp.use_occlusion_culling
+		var nm_moon: DirectionalLight3D = null
+		for n: Node in nm_inst.find_children("*", "DirectionalLight3D", true, false):
+			var dl: DirectionalLight3D = n as DirectionalLight3D
+			if dl != null and dl.shadow_enabled:
+				nm_moon = dl
+				break
+		var nm_med_ok: bool = (
+			nm_moon != null
+			and nm_moon.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+			and is_equal_approx(nm_moon.directional_shadow_max_distance, RenderPipeline2026.COMPACT_DIR_SHADOW_DIST)
+		)
+		GameState.apply_graphics_preset("low")
+		var nm_low_ok: bool = (
+			nm_moon != null
+			and nm_moon.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+			and is_equal_approx(nm_moon.directional_shadow_max_distance, RenderPipeline2026.COMPACT_DIR_SHADOW_DIST)
+		)
+		GameState.apply_graphics_preset("high")
+		var nm_high_ok: bool = (
+			nm_moon != null
+			and nm_moon.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			and is_equal_approx(nm_moon.directional_shadow_max_distance, RenderPipeline2026.MAX_DIR_SHADOW_DIST)
+			and (vp == null or vp.use_occlusion_culling)
+		)
+		var nm_snow: GPUParticles3D = nm_inst.find_child("BlizzardParticles", true, false) as GPUParticles3D
+		var nm_snow_ok: bool = nm_snow != null and nm_snow.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var nm_budget_ok: bool = (
+			RenderPipeline2026.count_active_shadow_lights(nm_inst)
+			<= RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
+		)
+		nm_ok = nm_occ_ok and nm_med_ok and nm_low_ok and nm_high_ok and nm_snow_ok and nm_budget_ok
+		nm_inst.free()
+	host.call(
+		"_check",
+		nm_ok,
+		"Hub RenderPipeline2026: NuovoMondoHub occlusion, shadow cascades (28m/48m) & BlizzardParticles shadow OFF OK"
+	)
+
+	# 2. BunkerPrologue RenderPipeline2026 wiring, MoonLight z < -25 toggle, BoxOccluder3D & RadioactiveSnow shadow OFF
+	if vp != null:
+		vp.use_occlusion_culling = false
+	GameState.apply_graphics_preset("low")
+	var bp_ps: PackedScene = load("res://scenes/story/bunker_prologue.tscn") as PackedScene
+	var bp_ok: bool = bp_ps != null
+	if bp_ps != null:
+		var bp_inst: Node = bp_ps.instantiate()
+		host.add_child(bp_inst)
+		var bp_occ_vp_ok: bool = vp == null or vp.use_occlusion_culling
+		var moon_light: DirectionalLight3D = bp_inst.find_child("MoonLight", true, false) as DirectionalLight3D
+		var bp_low_indoor_ok: bool = (
+			moon_light != null
+			and not moon_light.shadow_enabled
+			and moon_light.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+			and is_equal_approx(moon_light.directional_shadow_max_distance, RenderPipeline2026.COMPACT_DIR_SHADOW_DIST)
+		)
+		GameState.apply_graphics_preset("medium")
+		var bp_med_indoor_ok: bool = (
+			moon_light != null
+			and not moon_light.shadow_enabled
+			and moon_light.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+			and is_equal_approx(moon_light.directional_shadow_max_distance, RenderPipeline2026.COMPACT_DIR_SHADOW_DIST)
+		)
+		GameState.apply_graphics_preset("high")
+		var bp_high_indoor_ok: bool = (
+			moon_light != null
+			and not moon_light.shadow_enabled
+			and moon_light.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			and is_equal_approx(moon_light.directional_shadow_max_distance, RenderPipeline2026.MAX_DIR_SHADOW_DIST)
+		)
+		var bp_player: Node3D = bp_inst.find_child("Player", true, false) as Node3D
+		var bp_snow: GPUParticles3D = bp_inst.find_child("RadioactiveSnow", true, false) as GPUParticles3D
+		var bp_toggle_ok: bool = false
+		if bp_player != null and moon_light != null and bp_snow != null:
+			bp_player.global_position = Vector3(0.0, 0.2, -30.0)
+			bp_inst.call("_process", 0.016)
+			var ext_on: bool = (
+				moon_light.shadow_enabled
+				and bp_snow.emitting
+				and (
+					RenderPipeline2026.count_active_shadow_lights(bp_inst)
+					<= RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
+				)
+			)
+			bp_player.global_position = Vector3(0.0, 0.2, -10.0)
+			bp_inst.call("_process", 0.016)
+			var int_off: bool = (not moon_light.shadow_enabled) and (not bp_snow.emitting)
+			bp_toggle_ok = ext_on and int_off
+		var bp_snow_sh_ok: bool = (
+			bp_snow != null and bp_snow.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		var box_occ_count: int = 0
+		for occ_n: Node in bp_inst.find_children("*", "OccluderInstance3D", true, false):
+			var occ_inst: OccluderInstance3D = occ_n as OccluderInstance3D
+			if occ_inst != null and occ_inst.occluder is BoxOccluder3D:
+				box_occ_count += 1
+		var bp_occ_nodes_ok: bool = box_occ_count >= 6
+		bp_ok = (
+			bp_occ_vp_ok
+			and bp_low_indoor_ok
+			and bp_med_indoor_ok
+			and bp_high_indoor_ok
+			and bp_toggle_ok
+			and bp_snow_sh_ok
+			and bp_occ_nodes_ok
+		)
+		bp_inst.free()
+	host.call(
+		"_check",
+		bp_ok,
+		"Hub RenderPipeline2026: BunkerPrologue occlusion, MoonLight toggle, BoxOccluder3D & RadioactiveSnow OFF OK"
+	)
+
+	# 3. SlugBunkerHub PostNuclearSnow & SnowRockTerrain shadow casting OFF
+	GameState.apply_graphics_preset("medium")
+	var hub_ps: PackedScene = load("res://scenes/hub/SlugBunkerHub.tscn") as PackedScene
+	var hub_ok: bool = hub_ps != null
+	if hub_ps != null:
+		var hub_inst: Node = hub_ps.instantiate()
+		host.add_child(hub_inst)
+		var hub_snow: GPUParticles3D = hub_inst.find_child("PostNuclearSnow", true, false) as GPUParticles3D
+		var hub_terrain: MeshInstance3D = hub_inst.find_child("SnowRockTerrain", true, false) as MeshInstance3D
+		hub_ok = (
+			hub_snow != null
+			and hub_snow.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			and hub_terrain != null
+			and hub_terrain.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			and (vp == null or vp.use_occlusion_culling)
+		)
+		hub_inst.free()
+	host.call(
+		"_check",
+		hub_ok,
+		"Hub RenderPipeline2026: SlugBunkerHub PostNuclearSnow & SnowRockTerrain shadow casting OFF OK"
+	)
+
+	GameState.apply_graphics_preset(prev_preset if prev_preset in ["low", "medium", "high", "ultra"] else "medium")

@@ -49,6 +49,7 @@ var _strager_radio_ring: MeshInstance3D
 var _strager_runes: Array[Node3D] = []
 var _strager_shrine_on: bool = false
 var _exterior_snow_fx: GPUParticles3D
+var _moon_light: DirectionalLight3D
 var _strager_flicker_lights: Array[Dictionary] = []
 var _strager_tape_lamp: MeshInstance3D
 var _strager_tape_label: Label3D
@@ -98,6 +99,7 @@ func _ready() -> void:
 	_build_sector_3_blue_grid()
 	_build_sector_4_exterior()
 	_spawn_player_and_hud()
+	_apply_render_pipeline_settings()
 
 	_refresh_objectives()
 	_hud.start_dialogue(GameDatabase.INTRO_DIALOGUE)
@@ -106,6 +108,16 @@ func _ready() -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	_apply_render_pipeline_settings()
+
+
+func _apply_render_pipeline_settings() -> void:
+	RenderPipeline2026.configure_viewport(get_viewport())
+	var max_sh: int = RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
+	if _moon_light and is_instance_valid(_moon_light):
+		var is_exterior := _player != null and _player.global_position.z < -25.0
+		_moon_light.shadow_enabled = is_exterior
+	RenderPipeline2026.enforce_shadow_light_budget(self, max_sh)
 
 
 func _build_environment() -> void:
@@ -331,6 +343,8 @@ func _build_sector_1_studio() -> void:
 	_add_solid_box(sec, "WallEast", Vector3(0.5, 5.2, 15.0), Vector3(6.8, 2.6, -0.5), concrete)
 	_add_solid_box(sec, "WallNorthL", Vector3(5.3, 5.2, 0.5), Vector3(-4.35, 2.6, -7.8), concrete)
 	_add_solid_box(sec, "WallNorthR", Vector3(5.3, 5.2, 0.5), Vector3(4.35, 2.6, -7.8), concrete)
+	RenderPipeline2026.add_box_occluder(sec, "Occ_S1_WallNorthL", Vector3(5.1, 5.0, 0.4), Vector3(-4.35, 2.6, -7.8))
+	RenderPipeline2026.add_box_occluder(sec, "Occ_S1_WallNorthR", Vector3(5.1, 5.0, 0.4), Vector3(4.35, 2.6, -7.8))
 
 	var neon_mat := CharacterModelBuilder.make_pbr_mat(Color("#7bffaa"), 0.1, 0.0, false, Color("#39ff6d"), 3.2)
 	for bz in [3.2, -1.2, -5.2]:
@@ -483,6 +497,10 @@ func _build_sector_2_generators() -> void:
 	_add_solid_box(sec, "WallEastN", Vector3(0.5, 6.0, 4.0), Vector3(11.0, 3.0, -24.0), concrete)
 	_add_solid_box(sec, "WallNorthL", Vector3(9.0, 6.0, 0.5), Vector3(-6.5, 3.0, -26.0), concrete)
 	_add_solid_box(sec, "WallNorthR", Vector3(9.0, 6.0, 0.5), Vector3(6.5, 3.0, -26.0), concrete)
+	RenderPipeline2026.add_box_occluder(sec, "Occ_S2_WallEastS", Vector3(0.4, 5.8, 7.8), Vector3(11.0, 3.0, -12.0))
+	RenderPipeline2026.add_box_occluder(sec, "Occ_S2_WallEastN", Vector3(0.4, 5.8, 3.8), Vector3(11.0, 3.0, -24.0))
+	RenderPipeline2026.add_box_occluder(sec, "Occ_S2_WallNorthL", Vector3(8.8, 5.8, 0.4), Vector3(-6.5, 3.0, -26.0))
+	RenderPipeline2026.add_box_occluder(sec, "Occ_S2_WallNorthR", Vector3(8.8, 5.8, 0.4), Vector3(6.5, 3.0, -26.0))
 
 	var airlock_mat := CharacterModelBuilder.make_pbr_mat(Color("#2d393f"), 0.28, 0.88, true, Color("#ffaa33"), 0.45)
 	_airlock_door = _add_solid_box(sec, "AirlockDoor", Vector3(4.0, 4.4, 0.55), Vector3(0.0, 2.2, -26.0), airlock_mat)
@@ -632,6 +650,8 @@ func _build_sector_3_blue_grid() -> void:
 	_add_solid_box(sec, "GridWallE", Vector3(0.5, 6.0, 16.0), Vector3(30.0, 3.0, -19.0), wall_mat)
 	_add_solid_box(sec, "GridWallN", Vector3(19.0, 6.0, 0.5), Vector3(20.5, 3.0, -27.0), wall_mat)
 	_add_solid_box(sec, "GridWallS", Vector3(19.0, 6.0, 0.5), Vector3(20.5, 3.0, -11.0), wall_mat)
+	RenderPipeline2026.add_box_occluder(sec, "Occ_S3_GridWallN", Vector3(18.8, 5.8, 0.4), Vector3(20.5, 3.0, -27.0))
+	RenderPipeline2026.add_box_occluder(sec, "Occ_S3_GridWallS", Vector3(18.8, 5.8, 0.4), Vector3(20.5, 3.0, -11.0))
 
 	# Mokujin-X orientato verso l'ingresso Ovest (-X)
 	_mokujin_rig = CharacterModelBuilder.build_character("mokujin")
@@ -689,16 +709,14 @@ func _build_sector_4_exterior() -> void:
 	sec.name = "Sector4_Exterior"
 	add_child(sec)
 
-	# Unica DirectionalLight3D esterna (luce lunare fredda con ombre)
-	var moon := DirectionalLight3D.new()
-	moon.name = "MoonLight"
-	moon.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-	moon.light_color = Color("#b7d2f0")
-	moon.light_energy = 1.05
-	moon.shadow_enabled = true
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	moon.directional_shadow_max_distance = 75.0
-	sec.add_child(moon)
+	# Unica DirectionalLight3D esterna (luce lunare fredda con ombre gestite da RenderPipeline2026)
+	_moon_light = DirectionalLight3D.new()
+	_moon_light.name = "MoonLight"
+	_moon_light.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
+	_moon_light.light_color = Color("#b7d2f0")
+	_moon_light.light_energy = 1.05
+	_moon_light.shadow_enabled = false
+	sec.add_child(_moon_light)
 
 	var snow_mat := CharacterModelBuilder.make_pbr_mat(
 		Color("#cfdbe6"), 0.78, 0.0, false, Color("#213044"), 0.10, false, true
@@ -1186,6 +1204,7 @@ func _build_sector_4_exterior() -> void:
 	flake.size = Vector3(0.08, 0.08, 0.08)
 	var flake_mat := CharacterModelBuilder.make_pbr_mat(Color("#e8f7ff"), 0.2, 0.0, false, Color("#c2f0d8"), 0.8)
 	flake.material = flake_mat
+	snow_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	snow_fx.draw_pass_1 = flake
 	sec.add_child(snow_fx)
 	_exterior_snow_fx = snow_fx
@@ -1400,10 +1419,15 @@ func _process(delta: float) -> void:
 		_ceiling_fan.rotation.y += delta * 2.2
 	if _flicker_light and is_instance_valid(_flicker_light):
 		_flicker_light.light_energy = 4.2 + sin(_time_acc * 9.0) * 0.18 + (-1.6 if fmod(_time_acc, 5.3) < 0.06 else 0.0)
-	if _exterior_snow_fx and is_instance_valid(_exterior_snow_fx) and _player:
-		var want_snow := _player.global_position.z < -25.0
-		if _exterior_snow_fx.emitting != want_snow:
-			_exterior_snow_fx.emitting = want_snow
+	if _player:
+		var is_exterior := _player.global_position.z < -25.0
+		if _exterior_snow_fx and is_instance_valid(_exterior_snow_fx) and _exterior_snow_fx.emitting != is_exterior:
+			_exterior_snow_fx.emitting = is_exterior
+		if _moon_light and is_instance_valid(_moon_light) and _moon_light.shadow_enabled != is_exterior:
+			_moon_light.shadow_enabled = is_exterior
+			if is_exterior:
+				var max_sh: int = RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
+				RenderPipeline2026.enforce_shadow_light_budget(self, max_sh)
 	if _player and _player.global_position.z < -24.0:
 		for fl_info in _strager_flicker_lights:
 			var fl: OmniLight3D = fl_info["light"]

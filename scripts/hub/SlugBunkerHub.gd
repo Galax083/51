@@ -685,6 +685,7 @@ func _build_exterior_world() -> void:
 	pm.subdivide_depth = 24
 	terrain.mesh = pm
 	terrain.position = Vector3(0.0, -9.2, -18.0)
+	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sh_path: String = "res://shaders/terrain_snow_rock.gdshader"
 	if ResourceLoader.exists(sh_path):
 		var sh: Shader = load(sh_path) as Shader
@@ -755,6 +756,7 @@ func _build_snow_particles() -> void:
 	flake_mat.emission_energy_multiplier = 0.45
 	flake_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flake.material = flake_mat
+	_snow_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_snow_particles.draw_pass_1 = flake
 	add_child(_snow_particles)
 
