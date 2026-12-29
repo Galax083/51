@@ -34,6 +34,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -56,6 +57,49 @@ WINDOWS_WORKFLOW_FILE = "release-windows.yml"
 WINDOWS_GH_EXE = Path(r"C:\Program Files\GitHub CLI\gh.exe")
 PATCH_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 MAJOR_VERSION_RE = re.compile(r"^\d+\.\d+$")
+ALLOWED_DISCORD_WEBHOOK_HOSTS = frozenset(
+    {
+        "discord.com",
+        "discordapp.com",
+        "ptb.discord.com",
+        "canary.discord.com",
+    }
+)
+DISCORD_WEBHOOK_PATH_RE = re.compile(r"^/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$")
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"HTTP redirect ({code}) is not allowed", headers, fp)
+
+    def http_error_302(self, req, fp, code, msg, headers):
+        raise urllib.error.HTTPError(req.full_url, code, f"HTTP redirect ({code}) is not allowed", headers, fp)
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+
+
+def validate_discord_webhook_url(url: str) -> str:
+    if not url or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+        raise ValueError("Webhook Discord non valido in DISCORD_WEBHOOK_URLS.")
+    parsed = urllib.parse.urlsplit(url)
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ValueError("Webhook Discord non valido in DISCORD_WEBHOOK_URLS.") from None
+    if (
+        parsed.scheme != "https"
+        or parsed.username is not None
+        or parsed.password is not None
+        or "@" in parsed.netloc
+        or port is not None
+        or parsed.hostname not in ALLOWED_DISCORD_WEBHOOK_HOSTS
+        or not DISCORD_WEBHOOK_PATH_RE.fullmatch(parsed.path)
+    ):
+        raise ValueError("Webhook Discord non valido in DISCORD_WEBHOOK_URLS.")
+    return url
 
 
 def is_patch_version(version: str) -> bool:
@@ -506,8 +550,10 @@ def send_discord_update(*, mode: str, version: str) -> None:
             "DISCORD_WEBHOOK_URLS mancante o vuoto (configura C:\\SLA\\.env.local o variabile d'ambiente)."
         )
     for url in webhook_urls:
-        if not url.startswith("https://"):
-            raise SystemExit("Webhook Discord non valido in DISCORD_WEBHOOK_URLS.")
+        try:
+            validate_discord_webhook_url(url)
+        except ValueError:
+            raise SystemExit("Webhook Discord non valido in DISCORD_WEBHOOK_URLS.") from None
 
     max_len = PATCH_CHANGELOG_MAX_LEN - 1 if mode == "LOCAL_PATCH_0XY" else MAJOR_CHANGELOG_MAX_LEN
     chunks = chunk_discord_text(message, max_len=max_len)
@@ -524,11 +570,17 @@ def send_discord_update(*, mode: str, version: str) -> None:
                 },
             )
             try:
-                with urllib.request.urlopen(req, timeout=20) as resp:
+                with _NO_REDIRECT_OPENER.open(req, timeout=20) as resp:
+                    if 300 <= resp.status < 400:
+                        raise SystemExit(f"Redirect HTTP {resp.status} non consentito per Discord")
                     if resp.status not in (200, 204):
                         raise SystemExit(f"Discord webhook HTTP {resp.status}")
             except urllib.error.HTTPError as exc:
-                raise SystemExit(f"Errore invio Discord (HTTP {exc.code})") from None
+                code = exc.code
+                exc.close()
+                if 300 <= code < 400:
+                    raise SystemExit(f"Redirect HTTP {code} non consentito per Discord") from None
+                raise SystemExit(f"Errore invio Discord (HTTP {code})") from None
             except urllib.error.URLError as exc:
                 reason = _redact_secrets(str(exc.reason), webhook_urls)
                 raise SystemExit(f"Errore rete Discord: {reason}") from None
@@ -611,8 +663,10 @@ def send_telegram_update(
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            with _NO_REDIRECT_OPENER.open(req, timeout=20) as resp:
                 body = resp.read().decode("utf-8", errors="replace")
+                if 300 <= resp.status < 400:
+                    raise SystemExit(f"Redirect HTTP {resp.status} non consentito per Telegram")
                 if resp.status not in (200, 204):
                     raise SystemExit(f"Telegram API HTTP {resp.status}")
                 try:
@@ -623,7 +677,11 @@ def send_telegram_update(
                     desc = _redact_secrets(str(parsed.get("description", "errore sconosciuto")), tg_secrets)
                     raise SystemExit(f"Errore API Telegram: {desc}")
         except urllib.error.HTTPError as exc:
-            raise SystemExit(f"Errore invio Telegram (HTTP {exc.code})") from None
+            code = exc.code
+            exc.close()
+            if 300 <= code < 400:
+                raise SystemExit(f"Redirect HTTP {code} non consentito per Telegram") from None
+            raise SystemExit(f"Errore invio Telegram (HTTP {code})") from None
         except urllib.error.URLError as exc:
             reason = _redact_secrets(str(exc.reason), tg_secrets)
             raise SystemExit(f"Errore rete Telegram: {reason}") from None
