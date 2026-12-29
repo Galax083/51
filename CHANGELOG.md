@@ -2,6 +2,48 @@
 
 ## 2026-12-29 — Integrazione su main
 
+<!-- push:1cfaa3e5a1277e58485450e5103b21062021b99d -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 01:24 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• ci: add lint-and-guardrails job and fix GDScript lint/format issues (https://github.com/Galax083/51/commit/ad1a59e75accc12d1f9576f907423269fc6a6304)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/f27556021d8cfe4586b188d115b2a8008450140c...1cfaa3e5a1277e58485450e5103b21062021b99d
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52424684466
+
+## 2026-12-29 — Integrazione su main
+
+<!-- push:ca01d9137bff3df5c96774eea28b7f74d909306f -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:15 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix: keep Settings Audio music volume and mute independent with muted suffix (https://github.com/Galax083/51/commit/5b1cc5333037969a366669de1b6ae6009a62d3ec)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/9c3a95dd7b59a291eaab45b853c3146d53f840ba...ca01d9137bff3df5c96774eea28b7f74d909306f
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52415006736
+
+## 2026-12-29 — Integrazione su main
+
+<!-- push:9c3a95dd7b59a291eaab45b853c3146d53f840ba -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:14 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix(ui): complete High Contrast initial-build & movelist overlay colors (https://github.com/Galax083/51/commit/2b5aee59109c79928396a6ae51034d0941e4cb5b)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/b71373b2c25762041447dfcc268a11178941dfd2...9c3a95dd7b59a291eaab45b853c3146d53f840ba
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52414970639
+
+## 2026-12-29 — Integrazione su main
+
 <!-- push:af2599d1a1e7f10e1d04843708349912e14da794 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-29 00:08 UTC  |  Integrazioni: 1
