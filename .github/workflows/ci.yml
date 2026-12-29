@@ -151,6 +151,7 @@ jobs:
 
   godot-export-check:
     name: Godot 4.8 Windows Desktop Export Check
+    needs: [godot-verify, python-tools]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -245,6 +246,38 @@ jobs:
             exit 1
           fi
           ls -lh "${OUT_DIR}/TheSlaughterOut.exe" "${OUT_DIR}/TheSlaughterOut.pck"
+
+      - name: Package Windows Desktop artifact and checksums
+        id: package-windows
+        run: |
+          set -euo pipefail
+          OUT_DIR="${RUNNER_TEMP}/export-windows"
+          ARTIFACT_DIR="${RUNNER_TEMP}/windows-artifact"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          if [ -z "$SHORT_SHA" ]; then
+            echo "::error::Missing GITHUB_SHA for artifact naming." >&2
+            exit 1
+          fi
+          ZIP_NAME="TheSlaughterOut_Windows64_${SHORT_SHA}.zip"
+          rm -rf "$ARTIFACT_DIR"
+          mkdir -p "$ARTIFACT_DIR"
+          (cd "$OUT_DIR" && zip -r9 "${ARTIFACT_DIR}/${ZIP_NAME}" .)
+          (cd "$ARTIFACT_DIR" && sha256sum "${ZIP_NAME}" > SHA256SUMS.txt)
+          test -s "${ARTIFACT_DIR}/${ZIP_NAME}"
+          test -s "${ARTIFACT_DIR}/SHA256SUMS.txt"
+          (cd "$ARTIFACT_DIR" && sha256sum -c SHA256SUMS.txt)
+          ls -lh "${ARTIFACT_DIR}/${ZIP_NAME}"
+          cat "${ARTIFACT_DIR}/SHA256SUMS.txt"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Windows Desktop build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-desktop-${{ steps.package-windows.outputs.short_sha }}
+          path: ${{ runner.temp }}/windows-artifact
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 14 || 5 }}
 
   python-tools:
     name: Python Tools Syntax Check
