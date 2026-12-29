@@ -3239,3 +3239,42 @@ msgstr ""
 msgid "INPUT_KEY_UI_NAV_KBM"
 msgstr ""
 
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_TITLE"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_TITLE_FMT"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_BODY_FMT"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_GENERIC"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_INVALID_SCENE"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_LOAD_FAILED"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_REASON_RETRY_FAILED"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_RETRY"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_RETURN_HUB"
+msgstr ""
+
+#: scripts/hub/HubSceneRouter.gd
+msgid "ROUTER_ERROR_CLOSE"
+msgstr ""

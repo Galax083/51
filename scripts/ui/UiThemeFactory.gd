@@ -44,6 +44,18 @@ const COL_HC_TEXT := Color("#ffffff")
 const COL_HC_BORDER := Color("#ffffff")
 const COL_HC_FOCUS := Color("#ffdf40")
 
+# Flat zero-blur overlay / pause-surface palette tokens
+const COL_SCRIM_DARK := Color(0.03, 0.05, 0.04, 0.72)
+const COL_SCRIM_COUNTDOWN := Color(0.03, 0.05, 0.04, 0.42)
+const COL_FLAT_PANEL_BG := Color(0.062, 0.090, 0.078, 0.94)
+const COL_FLAT_RAIL_BG := Color(0.078, 0.110, 0.096, 0.92)
+const COL_FLAT_STRIP_BG := Color(0.035, 0.058, 0.048, 0.94)
+const COL_FLAT_ROW_BG := Color(0.088, 0.122, 0.106, 0.88)
+const COL_FLAT_BORDER := Color(0.235, 0.294, 0.208, 0.85)
+const COL_CRIMSON := Color("#cc003c")
+const COL_CRIMSON_TEXT := Color("#ffb3b6")
+const COL_SUBTEXT := Color("#baccb0")
+
 # Typography scale
 const MIN_FONT_SIZE: int = 14
 const FONT_CAPTION: int = 14
@@ -512,6 +524,468 @@ static func set_text_color(ctrl: Control, color: Color, key: String = "font_colo
 	if ctrl == null:
 		return
 	ctrl.add_theme_color_override(key, color)
+
+
+static func set_button_colors(
+	btn: Button,
+	normal: Color,
+	hover: Color = Color(-1, -1, -1, -1),
+	focus: Color = Color(-1, -1, -1, -1),
+	pressed: Color = Color(-1, -1, -1, -1)
+) -> void:
+	if btn == null:
+		return
+	if normal.a >= 0.0:
+		btn.add_theme_color_override("font_color", normal)
+	if hover.a >= 0.0:
+		btn.add_theme_color_override("font_hover_color", hover)
+	if focus.a >= 0.0:
+		btn.add_theme_color_override("font_focus_color", focus)
+	if pressed.a >= 0.0:
+		btn.add_theme_color_override("font_pressed_color", pressed)
+
+
+static func get_scrim_color(countdown: bool = false) -> Color:
+	if is_high_contrast():
+		return Color(COL_HC_BG.r, COL_HC_BG.g, COL_HC_BG.b, 0.72 if countdown else 0.94)
+	return COL_SCRIM_COUNTDOWN if countdown else COL_SCRIM_DARK
+
+
+static func get_subtext_color() -> Color:
+	return COL_HC_TEXT if is_high_contrast() else COL_SUBTEXT
+
+
+static func get_accent_color() -> Color:
+	return COL_HC_FOCUS if is_high_contrast() else COL_ACCENT
+
+
+static func get_danger_text_color() -> Color:
+	return COL_HC_TEXT if is_high_contrast() else COL_CRIMSON_TEXT
+
+
+static func apply_label_stylebox(lbl: Label, sb: StyleBox, key: String = "normal") -> void:
+	if lbl == null or sb == null:
+		return
+	lbl.add_theme_stylebox_override(key, sb)
+
+
+static func make_flat_box_style(
+	bg: Color,
+	border: Color,
+	bw_left: int = 1,
+	bw_right: int = 1,
+	bw_top: int = 1,
+	bw_bottom: int = 1,
+	pad_x: int = 12,
+	pad_y: int = 8,
+	radius: int = 3
+) -> StyleBoxFlat:
+	var hc := is_high_contrast()
+	var key := (
+		"flat|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d"
+		% [str(hc), _color_key(bg), _color_key(border), bw_left, bw_right, bw_top, bw_bottom, pad_x, pad_y, radius]
+	)
+	var cached := _get_cached_stylebox(key)
+	if cached != null:
+		return cached
+	var sb := StyleBoxFlat.new()
+	if hc:
+		sb.bg_color = COL_HC_PANEL if bg.get_luminance() > 0.06 else COL_HC_BG
+		sb.border_color = COL_HC_FOCUS if (border == COL_ACCENT or border == COL_HC_FOCUS) else COL_HC_BORDER
+		sb.border_width_left = maxi(2, bw_left) if bw_left > 0 else 0
+		sb.border_width_right = maxi(2, bw_right) if bw_right > 0 else 0
+		sb.border_width_top = maxi(2, bw_top) if bw_top > 0 else 0
+		sb.border_width_bottom = maxi(2, bw_bottom) if bw_bottom > 0 else 0
+	else:
+		sb.bg_color = bg
+		sb.border_color = border
+		sb.border_width_left = bw_left
+		sb.border_width_right = bw_right
+		sb.border_width_top = bw_top
+		sb.border_width_bottom = bw_bottom
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
+	sb.anti_aliasing = true
+	return _store_cached_stylebox(key, sb)
+
+
+static func make_accent_border_box_style(
+	bg: Color,
+	border: Color,
+	left_w: int = 4,
+	other_w: int = 1,
+	radius: int = 4,
+	margin_h: int = 0,
+	margin_v: int = 0
+) -> StyleBoxFlat:
+	var hc := is_high_contrast()
+	var eff_other := maxi(2, other_w) if hc else other_w
+	var eff_bg := COL_HC_BG if hc else bg
+	var eff_border := border
+	if hc and border != COL_HC_FOCUS and border != COL_WARN:
+		eff_border = COL_HC_BORDER
+	var key := (
+		"accent_box|%s|%s|%s|%d|%d|%d|%d|%d"
+		% [str(hc), _color_key(eff_bg), _color_key(eff_border), left_w, eff_other, radius, margin_h, margin_v]
+	)
+	var cached := _get_cached_stylebox(key)
+	if cached != null:
+		return cached
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = eff_bg
+	sb.border_color = eff_border
+	sb.border_width_left = left_w
+	sb.border_width_right = eff_other
+	sb.border_width_top = eff_other
+	sb.border_width_bottom = eff_other
+	sb.set_corner_radius_all(radius)
+	if margin_h > 0:
+		sb.content_margin_left = margin_h
+		sb.content_margin_right = margin_h
+	if margin_v > 0:
+		sb.content_margin_top = margin_v
+		sb.content_margin_bottom = margin_v
+	sb.anti_aliasing = true
+	return _store_cached_stylebox(key, sb)
+
+
+static func make_mutable_panel_style(
+	border_color: Color = COL_ACCENT,
+	bg_color: Color = COL_BG_SOLID,
+	border_w: int = 2,
+	radius: int = 10,
+	pad: int = 2
+) -> StyleBoxFlat:
+	var hc := is_high_contrast()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COL_HC_BG if hc else bg_color
+	sb.border_color = COL_HC_BORDER if hc else border_color
+	sb.set_border_width_all(maxi(2, border_w) if hc else border_w)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = pad
+	sb.content_margin_right = pad
+	sb.content_margin_top = pad
+	sb.content_margin_bottom = pad
+	sb.anti_aliasing = true
+	return sb
+
+
+static func apply_flat_panel(
+	panel: PanelContainer,
+	variant: String = "row",
+	accent: Color = COL_FLAT_BORDER,
+	pad_x: int = -1,
+	pad_y: int = -1
+) -> PanelContainer:
+	if panel == null:
+		return null
+	var sb: StyleBoxFlat
+	match variant:
+		"main":
+			sb = make_flat_box_style(
+				COL_FLAT_PANEL_BG, COL_FLAT_BORDER, 1, 1, 1, 1, 0 if pad_x < 0 else pad_x, 0 if pad_y < 0 else pad_y, 6
+			)
+		"strip_top":
+			sb = make_flat_box_style(
+				COL_FLAT_STRIP_BG,
+				COL_FLAT_BORDER,
+				0,
+				0,
+				0,
+				1,
+				18 if pad_x < 0 else pad_x,
+				10 if pad_y < 0 else pad_y
+			)
+		"strip_bottom":
+			sb = make_flat_box_style(
+				COL_FLAT_STRIP_BG,
+				COL_FLAT_BORDER,
+				0,
+				0,
+				1,
+				0,
+				18 if pad_x < 0 else pad_x,
+				9 if pad_y < 0 else pad_y
+			)
+		"rail":
+			sb = make_flat_box_style(
+				COL_FLAT_RAIL_BG,
+				COL_FLAT_BORDER,
+				0,
+				1,
+				0,
+				0,
+				16 if pad_x < 0 else pad_x,
+				16 if pad_y < 0 else pad_y
+			)
+		"badge":
+			sb = make_flat_box_style(
+				COL_FLAT_RAIL_BG,
+				accent,
+				1,
+				1,
+				1,
+				1,
+				10 if pad_x < 0 else pad_x,
+				4 if pad_y < 0 else pad_y
+			)
+		"pill":
+			sb = make_flat_box_style(
+				COL_FLAT_STRIP_BG,
+				accent,
+				1,
+				1,
+				1,
+				1,
+				7 if pad_x < 0 else pad_x,
+				3 if pad_y < 0 else pad_y
+			)
+		"warn":
+			sb = make_flat_box_style(
+				Color(0.16, 0.04, 0.07, 0.82),
+				COL_CRIMSON,
+				2,
+				1,
+				1,
+				1,
+				16 if pad_x < 0 else pad_x,
+				14 if pad_y < 0 else pad_y
+			)
+		"countdown":
+			sb = make_flat_box_style(
+				COL_FLAT_PANEL_BG,
+				COL_ACCENT,
+				2,
+				2,
+				2,
+				2,
+				24 if pad_x < 0 else pad_x,
+				18 if pad_y < 0 else pad_y,
+				12
+			)
+		_:
+			sb = make_flat_box_style(
+				COL_FLAT_ROW_BG,
+				accent,
+				1,
+				1,
+				1,
+				1,
+				12 if pad_x < 0 else pad_x,
+				9 if pad_y < 0 else pad_y
+			)
+	apply_panel_style(panel, sb)
+	return panel
+
+
+static func style_nav_rail_button(btn: Button, is_active: bool, is_danger: bool = false) -> Button:
+	if btn == null:
+		return null
+	var hc := is_high_contrast()
+	if is_danger:
+		if is_active:
+			var sb_act := make_flat_box_style(
+				COL_HC_PANEL if hc else Color(0.80, 0.0, 0.24, 0.24),
+				COL_HC_FOCUS if hc else COL_CRIMSON,
+				4,
+				1,
+				1,
+				1,
+				14,
+				8
+			)
+			apply_button_states(btn, sb_act, sb_act, sb_act)
+			var fg := COL_HC_FOCUS if hc else Color("#ffdcdc")
+			set_button_colors(btn, fg, fg, fg)
+		else:
+			var sb_idle := make_flat_box_style(
+				COL_HC_BG if hc else Color(0.06, 0.08, 0.07, 0.65),
+				COL_HC_BORDER if hc else Color(0.80, 0.0, 0.24, 0.72),
+				1,
+				1,
+				1,
+				1,
+				14,
+				8
+			)
+			var sb_hov := make_flat_box_style(
+				COL_HC_PANEL if hc else Color(0.80, 0.0, 0.24, 0.18),
+				COL_HC_FOCUS if hc else COL_CRIMSON,
+				2,
+				1,
+				1,
+				1,
+				14,
+				8
+			)
+			apply_button_states(btn, sb_idle, sb_hov, sb_hov)
+			set_button_colors(
+				btn,
+				COL_HC_TEXT if hc else COL_CRIMSON_TEXT,
+				COL_HC_FOCUS if hc else Color("#ffdcdc"),
+				COL_HC_FOCUS if hc else Color("#ffdcdc")
+			)
+	else:
+		if is_active:
+			var sb_act := make_flat_box_style(
+				COL_HC_PANEL if hc else Color(0.22, 1.0, 0.08, 0.16),
+				COL_HC_FOCUS if hc else COL_ACCENT,
+				4,
+				1,
+				1,
+				1,
+				14,
+				8
+			)
+			apply_button_states(btn, sb_act, sb_act, sb_act)
+			var fg := COL_HC_FOCUS if hc else COL_ACCENT
+			set_button_colors(btn, fg, fg, fg)
+		else:
+			var sb_idle := make_flat_box_style(
+				COL_HC_BG if hc else Color(0.06, 0.08, 0.07, 0.65),
+				COL_HC_BORDER if hc else COL_FLAT_BORDER,
+				1,
+				1,
+				1,
+				1,
+				14,
+				8
+			)
+			var sb_hov := make_flat_box_style(
+				COL_HC_PANEL if hc else Color(0.22, 1.0, 0.08, 0.10),
+				COL_HC_FOCUS if hc else COL_ACCENT,
+				2,
+				1,
+				1,
+				1,
+				14,
+				8
+			)
+			apply_button_states(btn, sb_idle, sb_hov, sb_hov)
+			set_button_colors(
+				btn,
+				COL_HC_TEXT if hc else COL_SUBTEXT,
+				COL_HC_FOCUS if hc else COL_TEXT,
+				COL_HC_FOCUS if hc else COL_TEXT
+			)
+	return btn
+
+
+static func style_flat_danger_button(btn: Button) -> Button:
+	if btn == null:
+		return null
+	var hc := is_high_contrast()
+	var sb_n := make_flat_box_style(
+		COL_HC_PANEL if hc else Color(0.60, 0.0, 0.18, 0.78),
+		COL_HC_BORDER if hc else COL_CRIMSON,
+		1,
+		1,
+		1,
+		1,
+		14,
+		8
+	)
+	var sb_h := make_flat_box_style(
+		COL_HC_BG if hc else COL_CRIMSON,
+		COL_HC_FOCUS if hc else Color("#ff6b8a"),
+		2,
+		2,
+		2,
+		2,
+		14,
+		8
+	)
+	apply_button_states(btn, sb_n, sb_h, sb_h, sb_h)
+	var fg := COL_HC_TEXT if hc else COL_TEXT
+	var hov_fg := COL_HC_FOCUS if hc else COL_TEXT
+	set_button_colors(btn, fg, hov_fg, hov_fg)
+	return btn
+
+
+static func style_primary_action_button(btn: Button, col: Color = COL_ACCENT) -> Button:
+	if btn == null:
+		return null
+	var hc := is_high_contrast()
+	var normal_sb := make_button_style(
+		COL_HC_BORDER if hc else col,
+		COL_HC_PANEL if hc else Color(col.r, col.g, col.b, 0.22),
+		2
+	)
+	var hover_sb := make_button_style(
+		COL_HC_FOCUS if hc else col,
+		COL_HC_FOCUS if hc else Color(col.r, col.g, col.b, 0.88),
+		2
+	)
+	apply_button_states(btn, normal_sb, hover_sb)
+	set_button_colors(btn, COL_HC_TEXT if hc else col.lightened(0.24), COL_TEXT_DARK)
+	return btn
+
+
+static func style_remap_slot_button(btn: Button, state: String = "normal") -> Button:
+	if btn == null:
+		return null
+	var hc := is_high_contrast()
+	match state:
+		"listening":
+			apply_button_states(
+				btn,
+				make_button_style(COL_HC_FOCUS if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.14, 0.92), 2),
+				null,
+				make_focus_style(COL_HC_FOCUS if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.14, 0.96), 2, 8)
+			)
+			set_text_color(btn, COL_HC_FOCUS if hc else COL_ACCENT)
+		"updated":
+			apply_button_states(
+				btn,
+				make_button_style(COL_HC_FOCUS if hc else COL_CYAN, COL_HC_PANEL if hc else Color(0.06, 0.22, 0.30, 0.90), 2),
+				null,
+				make_focus_style(COL_HC_FOCUS if hc else COL_CYAN, COL_HC_PANEL if hc else Color(0.06, 0.24, 0.34, 0.96), 2, 8)
+			)
+			set_text_color(btn, COL_HC_FOCUS if hc else COL_CYAN)
+		"swapped":
+			apply_button_states(
+				btn,
+				make_button_style(COL_HC_BORDER if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.20, 0.12, 0.88), 1),
+				null,
+				make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 8)
+			)
+			set_text_color(btn, COL_HC_TEXT if hc else COL_ACCENT)
+		"unbind":
+			apply_button_states(
+				btn,
+				make_button_style(
+					COL_HC_BORDER if hc else Color(1.0, 1.0, 1.0, 0.14),
+					COL_HC_BG if hc else Color(0.05, 0.04, 0.05, 0.88),
+					1
+				),
+				null,
+				make_focus_style(COL_HC_FOCUS if hc else COL_DANGER, COL_HC_PANEL if hc else Color(0.18, 0.05, 0.06, 0.96), 2, 8)
+			)
+			set_text_color(btn, COL_HC_TEXT if hc else COL_MUTED)
+		"reset_all":
+			apply_button_states(
+				btn,
+				make_button_style(COL_HC_BORDER if hc else COL_ACCENT, COL_HC_PANEL if hc else Color(0.06, 0.22, 0.12, 0.90), 2),
+				null,
+				make_focus_style(COL_FOCUS_RING, COL_HC_PANEL if hc else Color(0.08, 0.28, 0.16, 0.96), 2, 8)
+			)
+			set_text_color(btn, COL_HC_FOCUS if hc else COL_ACCENT)
+		_:
+			apply_button_states(
+				btn,
+				make_button_style(
+					COL_HC_BORDER if hc else Color(1.0, 1.0, 1.0, 0.18),
+					COL_HC_BG if hc else Color(0.032, 0.048, 0.068, 0.94),
+					1
+				),
+				null,
+				make_focus_style(COL_FOCUS_RING, COL_FOCUS_BG, 2, 8)
+			)
+			set_text_color(btn, COL_HC_TEXT if hc else COL_TEXT)
+	return btn
 
 
 static func style_combo_label(

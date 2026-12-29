@@ -65,9 +65,9 @@ static func _get_textures(preset: String) -> Dictionary:
 			n2.seed = 144
 			n2.frequency = 0.04
 
-	var albedo_img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var rough_img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var height_img := Image.create(size, size, false, Image.FORMAT_L8)
+	var albedo_img := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+	var rough_img := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+	var height_img := Image.create_empty(size, size, false, Image.FORMAT_L8)
 
 	for y in range(size):
 		for x in range(size):
