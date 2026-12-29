@@ -3380,3 +3380,27 @@ msgstr "RETURN TO HUB"
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_CLOSE"
 msgstr "CLOSE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RANDOM_STAGE_TITLE"
+msgstr "RANDOM STAGE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RANDOM_STAGE_DESC"
+msgstr "Let the system pick a random official arena at match launch."
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RANDOM_STAGE_OPT"
+msgstr "Random Stage"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RANDOM_CHAR_BTN"
+msgstr "RANDOM [%s]"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_PREVIEW_BADGE_P1"
+msgstr "PREVIEW P1"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_PREVIEW_BADGE_P2"
+msgstr "PREVIEW P2"

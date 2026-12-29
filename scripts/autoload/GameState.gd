@@ -125,6 +125,7 @@ var pending_match: Dictionary = {
 	"player_id": "nastysean",
 	"form_id": "",
 	"opponent_id": "sonny_sawjer",
+	"opponent_form_id": "",
 	"arena_id": "owl_cave_arena",
 	"cage_enabled": false,
 }

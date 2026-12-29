@@ -318,7 +318,14 @@ func _ready() -> void:
 	var p_form := str(match_cfg.get("form_id", ""))
 	_is_training = (str(match_cfg.get("mode", "match")) == "training")
 	var e_id := "mokujin" if _is_training else str(match_cfg.get("opponent_id", "sonny_sawjer"))
+	var e_form := "" if _is_training else str(match_cfg.get("opponent_form_id", ""))
 	_arena_id_cached = str(match_cfg.get("arena_id", "owl_cave_arena"))
+	if _arena_id_cached == "random" or GameDatabase.get_arena(_arena_id_cached).is_empty():
+		if not GameDatabase.ARENAS.is_empty():
+			var rand_ar: Dictionary = GameDatabase.ARENAS[randi() % GameDatabase.ARENAS.size()]
+			_arena_id_cached = str(rand_ar.get("id", "owl_cave_arena"))
+		else:
+			_arena_id_cached = "owl_cave_arena"
 	_best_of = 5 if int(match_cfg.get("best_of", 3)) == 5 else 3
 	_rounds_to_win = (_best_of / 2) + 1
 	var initial_dummy_mode := "stand" if _is_training else str(match_cfg.get("dummy_mode", "stand"))
@@ -439,7 +446,7 @@ func _ready() -> void:
 	_enemy_fighter = FighterActor.new()
 	_enemy_fighter.name = "EnemyFighter"
 	add_child(_enemy_fighter)
-	_enemy_fighter.setup(e_id, "", not _p2_is_local, _bounds_radius, 2, is_mirror_match)
+	_enemy_fighter.setup(e_id, e_form, not _p2_is_local, _bounds_radius, 2, is_mirror_match)
 	if _enemy_fighter.has_method("configure_arena_geometry"):
 		_enemy_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_enemy_fighter.configure_control(2, p2_scheme)

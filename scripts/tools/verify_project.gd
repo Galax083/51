@@ -7740,6 +7740,7 @@ func _ready() -> void:
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
+	await _verify_arena_thumbnails_random_and_p2_preview()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7747,6 +7748,168 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _verify_arena_thumbnails_random_and_p2_preview() -> void:
+	var prev_pending: Dictionary = GameState.pending_match.duplicate(true)
+	var ts_ps: PackedScene = load(SCENE_TITLE_SCREEN)
+	var ts := ts_ps.instantiate()
+	add_child(ts)
+
+	# 1. Arenas tab: all 10 thumbnails + Random Stage card
+	ts._open_tournament_modal("arenas")
+	var all_thumbs_ok: bool = ts.find_child("ArenaSelectBtn_random", true, false) != null
+	for raw_ar in GameDatabase.ARENAS:
+		var aid: String = str((raw_ar as Dictionary).get("id", ""))
+		var trect: TextureRect = ts.find_child("ArenaThumb_" + aid, true, false) as TextureRect
+		if trect == null or trect.texture == null:
+			all_thumbs_ok = false
+			printerr("  [ARENA_UI] Missing ArenaThumb texture for: ", aid)
+	_check(all_thumbs_ok, "Arenas tab renders all 10 imported stage thumbnails and Random Stage card")
+
+	# 2. Random Stage selection hides OwlCageToggle and resolves cleanly
+	var rnd_stage_btn: Button = ts.find_child("ArenaSelectBtn_random", true, false) as Button
+	if rnd_stage_btn != null:
+		rnd_stage_btn.pressed.emit()
+	ts._open_tournament_modal("roster")
+	var cage_chk: CheckButton = ts.find_child("OwlCageToggle", true, false) as CheckButton
+	var launch_thumb: TextureRect = ts.find_child("LaunchArenaThumb", true, false) as TextureRect
+	var launch_rnd_badge: Label = ts.find_child("LaunchArenaRandomBadge", true, false) as Label
+	var resolved_ar: String = str(ts._resolve_arena_id(ts._selected_arena_id))
+	var resolved_ar_ok: bool = (
+		ts._selected_arena_id == "random"
+		and cage_chk != null
+		and not cage_chk.visible
+		and launch_rnd_badge != null
+		and launch_rnd_badge.visible
+		and not GameDatabase.get_arena(resolved_ar).is_empty()
+	)
+	# Switch launch bar ArenaSelect to owl_cave_arena and verify compact thumbnail + cage toggle appear
+	var ar_opt: OptionButton = ts.find_child("ArenaSelect", true, false) as OptionButton
+	var owl_idx: int = -1
+	for i in range(GameDatabase.ARENAS.size()):
+		if str((GameDatabase.ARENAS[i] as Dictionary).get("id", "")) == "owl_cave_arena":
+			owl_idx = i + 1
+			break
+	if ar_opt != null and owl_idx >= 0:
+		ar_opt.item_selected.emit(owl_idx)
+	var launch_thumb_ok: bool = (
+		ts._selected_arena_id == "owl_cave_arena"
+		and cage_chk != null
+		and cage_chk.visible
+		and launch_thumb != null
+		and launch_thumb.visible
+		and launch_thumb.texture != null
+	)
+	_check(
+		resolved_ar_ok and launch_thumb_ok,
+		"Random Stage hides OwlCageToggle, resolves to valid arena, and launch bar displays active stage thumbnail"
+	)
+
+	# 3. Random Character in CharacterSelectGrid rolls P1 when P1 active and P2 when P2 active
+	var cg: GridContainer = ts.find_child("CharacterSelectGrid", true, false) as GridContainer
+	var rnd_char_btn: Button = ts.find_child("RosterRandomBtn", true, false) as Button
+	var p1_before: String = str(ts._selected_roster_id)
+	if rnd_char_btn != null:
+		rnd_char_btn.pressed.emit()
+	var p1_after: String = str(ts._selected_roster_id)
+	var p1_rnd_ok: bool = (
+		cg != null
+		and cg.get_child_count() == 16
+		and GameDatabase.ROSTER_ORDER.has(p1_after)
+		and p1_after != p1_before
+	)
+
+	var p2_btn: Button = ts.find_child("PickTargetP2Btn", true, false) as Button
+	if p2_btn != null:
+		p2_btn.pressed.emit()
+	var p2_before: String = str(ts._selected_opponent_id)
+	var rnd_char_btn_p2: Button = ts.find_child("RosterRandomBtn", true, false) as Button
+	if rnd_char_btn_p2 != null:
+		rnd_char_btn_p2.pressed.emit()
+	var p2_after: String = str(ts._selected_opponent_id)
+	var p2_rnd_ok: bool = GameDatabase.ROSTER_ORDER.has(p2_after) and p2_after != p2_before
+	_check(
+		p1_rnd_ok and p2_rnd_ok,
+		"Random Character button keeps 16-slot grid and rolls valid fighters for active P1/P2 target"
+	)
+
+	# 4. Active-target P2 preview updates 3D rig, portrait card, header badge, and alternate form controls
+	ts._selected_roster_id = "nastysean"
+	ts._selected_form_id = ""
+	ts._selected_opponent_id = "sonny_sawjer"
+	ts._selected_opponent_form_id = ""
+	ts._selected_pick_target = "p1"
+	ts._open_tournament_modal("roster")
+	var p2_toggle_btn: Button = ts.find_child("PickTargetP2Btn", true, false) as Button
+	if p2_toggle_btn != null:
+		p2_toggle_btn.pressed.emit()
+	var p2_badge: PanelContainer = ts.find_child("PreviewTargetBadge", true, false) as PanelContainer
+	var p2_badge_txt: String = (
+		(p2_badge.get_child(0) as Label).text
+		if (p2_badge != null and p2_badge.get_child_count() > 0 and p2_badge.get_child(0) is Label)
+		else ""
+	)
+	var p2_header: Label = ts.find_child("PreviewFighterHeader", true, false) as Label
+	var p2_card_base: TextureRect = ts.find_child("FighterCardPortrait", true, false) as TextureRect
+	var p2_form_btn: Button = ts.find_child("FormBtn_sonny_risveglio", true, false) as Button
+	var p2_preview_base_ok: bool = (
+		ts._preview_rig != null
+		and "P2" in p2_badge_txt
+		and p2_header != null
+		and "Sonny" in p2_header.text
+		and p2_card_base != null
+		and p2_card_base.texture == GameDatabase.get_card_texture("sonny_sawjer", "")
+		and p2_form_btn != null
+	)
+	if p2_form_btn != null:
+		p2_form_btn.pressed.emit()
+	var p2_card_alt: TextureRect = ts.find_child("FighterCardPortrait", true, false) as TextureRect
+	var p2_preview_form_ok: bool = (
+		ts._selected_opponent_form_id == "sonny_risveglio"
+		and ts._selected_form_id == ""
+		and p2_card_alt != null
+		and p2_card_alt.texture == GameDatabase.get_card_texture("sonny_sawjer", "sonny_risveglio")
+	)
+	_check(
+		p2_preview_base_ok and p2_preview_form_ok,
+		"PickTargetP2Btn binds 3D rig, portrait card, header badge, and alternate forms to P2"
+	)
+
+	ts.close_overlay()
+	ts.free()
+	await get_tree().process_frame
+
+	# 5. Match startup spawns _enemy_fighter with opponent_form_id active and resolves random arena
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"form_id": "",
+		"opponent_id": "sonny_sawjer",
+		"opponent_form_id": "sonny_risveglio",
+		"arena_id": "random",
+		"mode": "match",
+		"best_of": 3,
+		"dummy_mode": "stand",
+		"cage_enabled": false,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": "normal",
+	}
+	var tm_ps: PackedScene = load("res://scenes/tournament/tournament_arena.tscn")
+	var tm_inst := tm_ps.instantiate()
+	add_child(tm_inst)
+	var p2_spawn_ok: bool = (
+		tm_inst._enemy_fighter != null
+		and str(tm_inst._enemy_fighter.fighter_id) == "sonny_sawjer"
+		and str(tm_inst._enemy_fighter.active_form_id) == "sonny_risveglio"
+		and not GameDatabase.get_arena(str(tm_inst._arena_id_cached)).is_empty()
+	)
+	_check(
+		p2_spawn_ok,
+		"TournamentMatch spawns _enemy_fighter with opponent_form_id active and resolves random arena"
+	)
+	tm_inst.free()
+	GameState.pending_match = prev_pending
+	await get_tree().process_frame
 
 
 func _verify_ui_theme_centralization_and_overlays() -> void:
