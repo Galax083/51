@@ -878,7 +878,6 @@ func _ready() -> void:
 		for _c in range(12):
 			ef._ai_combo_queue.clear()
 			ef._ai_action = "combo"
-			ef._ai_decision_timer = 1.0
 			ef.sim.state = FighterSimulation.State.IDLE_MOVE
 			ef._process_ai(1.0 / 60.0, Vector3(-1.5, 0.0, 0.0))
 			if ef._ai_combo_queue.size() != 2:
@@ -2412,23 +2411,27 @@ func _ready() -> void:
 	)
 	_check(log_ok, "PerfLogger scrive su user://logs/slaughter_perf.log e buffer live")
 
-	if GameState.dev_overlay == null:
-		GameState._attach_dev_overlay()
-	var dev_ok := (
-		GameState.dev_overlay != null
-		and GameState.dev_overlay.find_child("DevTurbo60Button", true, false) != null
-		and GameState.dev_overlay.find_child("DevSaveLogButton", true, false) != null
+	var ds_node: Node = root.get_node_or_null("DebugSuite")
+	if ds_node == null:
+		await get_tree().process_frame
+		ds_node = root.get_node_or_null("DebugSuite")
+	var ds_fx_btns: Dictionary = ds_node.get("_gfx_toggle_btns") as Dictionary if ds_node != null else {}
+	var dev_ok: bool = (
+		ds_node != null
+		and ds_node.find_child("DevTurbo60Button", true, false) != null
+		and ds_node.find_child("DevSaveLogButton", true, false) != null
+		and ds_fx_btns.has("sdfgi_enabled")
+		and ds_fx_btns.has("bloom_enabled")
+		and ds_fx_btns.size() == 6
 	)
 	if dev_ok:
-		GameState.dev_overlay.call("set_overlay_visible", true)
-		var dev_vis: bool = bool(GameState.dev_overlay.call("is_overlay_visible"))
-		GameState.dev_overlay.call("set_overlay_visible", false)
-		dev_ok = dev_vis and not bool(GameState.dev_overlay.call("is_overlay_visible"))
-	_check(dev_ok, "DevOverlay [F3/F9] attivo con controlli Dev Op e toggle visibilità OK")
+		ds_node.call("set_telemetry_visible", true)
+		var dev_vis: bool = bool(ds_node.call("is_telemetry_visible"))
+		ds_node.call("set_telemetry_visible", false)
+		dev_ok = dev_vis and not bool(ds_node.call("is_telemetry_visible"))
+	_check(dev_ok, "DebugSuite TelemetryPanel [F3] attivo con controlli Dev Op e toggle visibilità OK")
 	var dev_close_btn: Control = (
-		GameState.dev_overlay.find_child("DevCloseButton", true, false) as Control
-		if GameState.dev_overlay != null
-		else null
+		ds_node.find_child("DevCloseButton", true, false) as Control if ds_node != null else null
 	)
 	_check(
 		(
@@ -2436,7 +2439,7 @@ func _ready() -> void:
 			and dev_close_btn.custom_minimum_size.x >= 28.0
 			and dev_close_btn.custom_minimum_size.y >= 28.0
 		),
-		"DevOverlay close button target size >= 28x28px (WCAG 2.5.8) OK"
+		"DebugSuite TelemetryPanel close button target size >= 28x28px (WCAG 2.5.8) OK"
 	)
 
 	var perf_defaults_ok := (
@@ -4006,7 +4009,7 @@ func _ready() -> void:
 		)
 		a07a_meta_file.close()
 
-	var a07a_tex_img: Image = Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var a07a_tex_img: Image = Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
 	a07a_tex_img.fill(Color(0.5, 0.5, 1.0, 1.0))
 	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_ALBEDO_FILE))
 	a07a_tex_img.save_png(a07a_fixture_mat_abs.path_join(ArenaMaterialKitLoader.DEFAULT_NORMAL_FILE))
@@ -4326,17 +4329,6 @@ func _ready() -> void:
 		and BuildCapabilities.evaluate_dev_tools_enabled(true, true)
 	)
 	BuildCapabilities.set_test_override(0)
-	var rel_dev := DevOverlay.new()
-	add_child(rel_dev)
-	var rel_dev_inactive: bool = (
-		not DevOverlay.is_dev_build()
-		and rel_dev.get_child_count() == 0
-		and not rel_dev.is_processing_unhandled_input()
-		and not rel_dev.is_overlay_visible()
-	)
-	remove_child(rel_dev)
-	rel_dev.free()
-
 	var ds_script: Script = load("res://scripts/debug/DebugSuite.gd") as Script
 	var rel_ds: Node = ds_script.new() as Node
 	add_child(rel_ds)
@@ -4344,6 +4336,8 @@ func _ready() -> void:
 		not bool(rel_ds.call("is_dev_tools_enabled"))
 		and rel_ds.get_child_count() == 0
 		and not rel_ds.is_processing_unhandled_input()
+		and not bool(rel_ds.call("is_telemetry_visible"))
+		and rel_ds.get("_spike_timer") == null
 	)
 	remove_child(rel_ds)
 	rel_ds.free()
@@ -4391,7 +4385,6 @@ func _ready() -> void:
 	_check(
 		(
 			gate_ok
-			and rel_dev_inactive
 			and rel_ds_inactive
 			and rel_qa_inactive
 			and rel_bootstrap_inactive
@@ -4400,7 +4393,7 @@ func _ready() -> void:
 		),
 		(
 			"BuildCapabilities & DevToolsBootstrapper gate: release disabilita "
-			+ "DebugSuite/DevOverlay/LiveQaRunner, debug/alpha_debug carica dinamicamente e path QA "
+			+ "DebugSuite/LiveQaRunner, debug/alpha_debug carica dinamicamente e path QA "
 			+ "confinati OK"
 		)
 	)
@@ -5758,6 +5751,86 @@ func _ready() -> void:
 		hub_mon_pause_ok,
 		"WCAG 2.2.2: SlugBunkerHub controllo interattivo monitor mette in pausa e riprende HubCctvMonitor OK"
 	)
+
+	var mount_null_ok: bool = (
+		DiegeticVideoMonitor.mount(
+			null,
+			"NullParentMonitor",
+			"",
+			"NULL TEST",
+			Vector2(1.92, 1.08),
+			Color.CYAN,
+			Vector3.ZERO
+		)
+		== null
+	)
+	var mount_pre_ready_ok: bool = false
+	var mount_host := Node3D.new()
+	mount_host.name = "DiegeticMonitorMountHost"
+	add_child(mount_host)
+	var custom_sz := Vector2(3.2, 1.8)
+	var custom_pos := Vector3(1.5, 2.0, -3.0)
+	var custom_rot := Vector3(0.1, 0.2, 0.0)
+	var helper_mon: DiegeticVideoMonitor = DiegeticVideoMonitor.mount(
+		mount_host,
+		"HelperMountedMonitor",
+		"res://assets/video/monitors/nonexistent_helper_test.ogv",
+		"HELPER // TEST",
+		custom_sz,
+		Color("#38b6ff"),
+		custom_pos,
+		custom_rot,
+		"Caption di verifica mount helper.",
+		false
+	)
+	if helper_mon != null:
+		var screen_mi: MeshInstance3D = helper_mon.get_node_or_null("MonitorScreen") as MeshInstance3D
+		var screen_quad: QuadMesh = screen_mi.mesh as QuadMesh if screen_mi != null else null
+		var cap_lbl: Label = helper_mon.find_child("MonitorCaptionLabel", true, false) as Label
+		var title_lbl: Label = helper_mon.find_child("MonitorTitleLabel", true, false) as Label
+		mount_pre_ready_ok = (
+			helper_mon.get_parent() == mount_host
+			and helper_mon.name == "HelperMountedMonitor"
+			and helper_mon.get_video_path() == "res://assets/video/monitors/nonexistent_helper_test.ogv"
+			and helper_mon.monitor_title == "HELPER // TEST"
+			and helper_mon.get_caption_text() == "Caption di verifica mount helper."
+			and not helper_mon.is_caption_enabled()
+			and helper_mon.position.is_equal_approx(custom_pos)
+			and helper_mon.rotation.is_equal_approx(custom_rot)
+			and helper_mon.has_valid_viewport_texture()
+			and screen_quad != null
+			and screen_quad.size.is_equal_approx(custom_sz)
+			and cap_lbl != null
+			and cap_lbl.text == "Caption di verifica mount helper."
+			and title_lbl != null
+			and title_lbl.text == "HELPER // TEST"
+		)
+	remove_child(mount_host)
+	mount_host.free()
+
+	var dossier_mon_ok: bool = false
+	var dossier_mon_ps: PackedScene = load(SCENE_TOP_SECRET) as PackedScene
+	if dossier_mon_ps != null:
+		var dossier_mon_inst: TopSecretBunkerFile = dossier_mon_ps.instantiate() as TopSecretBunkerFile
+		if dossier_mon_inst != null:
+			add_child(dossier_mon_inst)
+			var dossier_mon: DiegeticVideoMonitor = (
+				dossier_mon_inst.find_child("BunkerDreamcoreMonitor", true, false) as DiegeticVideoMonitor
+			)
+			if dossier_mon != null:
+				dossier_mon_ok = (
+					dossier_mon.get_video_path() == "res://assets/video/monitors/bunker_dreamcore_feed.ogv"
+					and dossier_mon.monitor_title == "ARCHIVE // DREAMCORE FEED"
+					and dossier_mon.screen_size.is_equal_approx(Vector2(2.4, 1.35))
+					and dossier_mon.get_caption_text().is_empty()
+					and dossier_mon.has_valid_viewport_texture()
+				)
+			remove_child(dossier_mon_inst)
+			dossier_mon_inst.free()
+	_check(
+		mount_null_ok and mount_pre_ready_ok and dossier_mon_ok,
+		"DiegeticVideoMonitor.mount() gestisce parent null, proprieta pre-_ready e montaggio Dossier OK"
+	)
 	_check(
 		patto_safe_ok,
 		"WCAG 2.3.1: TournamentMatch Jankie Link di Manuelito sopprime _patto_overlay e mostra PattoSafeBanner OK"
@@ -6741,14 +6814,33 @@ func _ready() -> void:
 		"Backup import round-trip: rifiuta tamper, ripristina backup valido + IdMeTerminalOverlay ImportBackupBtn OK"
 	)
 
-	# 5) HubSceneRouter error transitions & HUB_SCENE_PATH loop guard
+	# 5) HubSceneRouter error transitions, PROCESS_MODE_ALWAYS, unpause, sanitization & locale refresh
 	var router_chk: Node = root.get_node_or_null("HubSceneRouter")
 	var router_err_modal_ok: bool = false
+	var router_always_unpause_ok: bool = false
+	var router_sanitize_locale_ok: bool = false
 	if router_chk != null:
+		var router_proc_always: bool = router_chk.process_mode == Node.PROCESS_MODE_ALWAYS
+		get_tree().paused = true
+		var router_unpause_err: Error = router_chk.call(
+			"go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false
+		) as Error
+		var router_unpaused: bool = router_unpause_err == OK and not get_tree().paused
+		router_chk.call("_cancel_transition_ui")
+		get_tree().paused = false
+		router_always_unpause_ok = router_proc_always and router_unpaused
+
 		var failed_signals: Array[String] = []
 		var cb_tf := func(p: String, _r: String) -> void: failed_signals.append(p)
 		router_chk.connect("transition_failed", cb_tf)
-		router_chk.call("_handle_load_failure", "res://scenes/nonexistent_modal_check.tscn", "Test errore scena")
+		router_chk.call(
+			"_handle_load_failure",
+			"res://scenes/nonexistent_modal_check.tscn",
+			"Nuovo tentativo fallito (codice errore 42) su res://scenes/nonexistent_modal_check.tscn"
+		)
+		var err_title_lbl: Label = router_chk.get("_error_title_lbl") as Label
+		var err_msg_lbl: Label = router_chk.get("_error_msg_lbl") as Label
+		var err_retry_btn: Button = router_chk.find_child("RouterErrorRetryBtn", true, false) as Button
 		var err_hub_btn: Button = router_chk.find_child("RouterErrorHubBtn", true, false) as Button
 		var err_close_btn: Button = router_chk.find_child("RouterErrorCloseBtn", true, false) as Button
 		var non_hub_ok: bool = (
@@ -6759,6 +6851,48 @@ func _ready() -> void:
 			and err_close_btn != null
 			and not err_close_btn.visible
 		)
+		var sanitized_ok: bool = (
+			err_title_lbl != null
+			and err_msg_lbl != null
+			and not err_msg_lbl.text.contains("res://")
+			and not err_msg_lbl.text.contains("42")
+			and not err_msg_lbl.text.contains("codice errore")
+			and err_msg_lbl.text.contains("NONEXISTENT MODAL CHECK")
+		)
+		var router_prev_loc: String = TranslationServer.get_locale()
+		TranslationServer.set_locale("en")
+		router_chk.call("_on_locale_changed", "en")
+		var router_en_ok: bool = (
+			err_title_lbl != null
+			and err_title_lbl.text.contains("SCENE LOAD ERROR")
+			and err_msg_lbl != null
+			and err_msg_lbl.text.contains("Unable to complete transition")
+			and not err_msg_lbl.text.contains("res://")
+			and err_retry_btn != null
+			and err_retry_btn.text == "RETRY"
+			and err_hub_btn != null
+			and err_hub_btn.text == "RETURN TO HUB"
+			and err_close_btn != null
+			and err_close_btn.text == "CLOSE"
+		)
+		TranslationServer.set_locale("it")
+		router_chk.call("_on_locale_changed", "it")
+		var router_it_ok: bool = (
+			err_title_lbl != null
+			and err_title_lbl.text.contains("ERRORE CARICAMENTO SCENA")
+			and err_msg_lbl != null
+			and err_msg_lbl.text.contains("Impossibile completare la transizione")
+			and err_retry_btn != null
+			and err_retry_btn.text == "RIPROVA"
+			and err_hub_btn != null
+			and err_hub_btn.text == "TORNA ALL'HUB"
+			and err_close_btn != null
+			and err_close_btn.text == "CHIUDI"
+		)
+		TranslationServer.set_locale(router_prev_loc)
+		router_chk.call("_on_locale_changed", router_prev_loc)
+		router_sanitize_locale_ok = sanitized_ok and router_en_ok and router_it_ok
+
 		router_chk.call("_handle_load_failure", HubSceneRouter.HUB_SCENE_PATH, "Test errore hub")
 		var hub_guard_ok: bool = (
 			bool(router_chk.call("has_load_error"))
@@ -6774,6 +6908,14 @@ func _ready() -> void:
 	_check(
 		router_err_modal_ok,
 		"HubSceneRouter error modal: transition_failed, TORNA ALL'HUB e loop-guard CHIUDI su HUB_SCENE_PATH OK"
+	)
+	_check(
+		router_always_unpause_ok,
+		"HubSceneRouter runtime safety: PROCESS_MODE_ALWAYS e unpause su go_to_scene_async() OK"
+	)
+	_check(
+		router_sanitize_locale_ok,
+		"HubSceneRouter error localization: sanitizzazione res:///codici e refresh _on_locale_changed() (EN/IT) OK"
 	)
 
 	# 6) TitleScreen _open_load_error_modal (danger pill, RIPROVA, TORNA ALL'HUB, no BLOCCATO IN BETA)
@@ -6929,10 +7071,13 @@ func _ready() -> void:
 		and bool(InputManager.get_last_remap_result().get("blocked", false))
 		and InputManager.get_action_binding_label("pause", InputManager.BINDING_SCOPE_PC) != "[-]"
 	)
-	var legacy_migrated: Dictionary = InputManager.normalize_custom_bindings({
+	var legacy_flat_raw: Dictionary = {
 		"interact": {"type": "key", "code": KEY_E},
 		"jump": {"type": "joy_button", "button": JOY_BUTTON_Y},
-	})
+	}
+	var legacy_migrated: Dictionary = InputManager.normalize_custom_bindings(legacy_flat_raw)
+	GameState.set_setting("custom_bindings", legacy_flat_raw)
+	var legacy_flat_gs: Dictionary = GameState.custom_bindings.duplicate(true)
 	var legacy_ok: bool = (
 		legacy_migrated.has("pc")
 		and (legacy_migrated["pc"] as Dictionary).has("interact")
@@ -6940,8 +7085,64 @@ func _ready() -> void:
 		and legacy_migrated.has("gamepad")
 		and (legacy_migrated["gamepad"] as Dictionary).has("jump")
 		and (legacy_migrated["gamepad"]["jump"] is Array)
+		and legacy_flat_gs == legacy_migrated
 	)
-	_check(unbind_help_ok and pause_guard_ok and legacy_ok, "WCAG 2.1.4: unbind scorciatoie, protezione pause e migrazione legacy custom_bindings OK")
+	var legacy_pc_joy_raw: Dictionary = {
+		"attack_light": {
+			"pc": {"type": "key", "code": KEY_J},
+			"joy": {"type": "joy_button", "button": JOY_BUTTON_X},
+		},
+		"dash_step": {
+			"pc": {"type": "mouse", "button": MOUSE_BUTTON_RIGHT},
+			"joy": {"type": "joy_axis", "axis": JOY_AXIS_TRIGGER_RIGHT, "dir": 1},
+		},
+	}
+	var legacy_pc_joy_im: Dictionary = InputManager.normalize_custom_bindings(legacy_pc_joy_raw)
+	GameState.set_setting("custom_bindings", legacy_pc_joy_raw)
+	var legacy_pc_joy_gs: Dictionary = GameState.custom_bindings.duplicate(true)
+	var legacy_pc_joy_ok: bool = (
+		legacy_pc_joy_im.has("pc")
+		and legacy_pc_joy_im.has("gamepad")
+		and (legacy_pc_joy_im["pc"] as Dictionary).has("attack_light")
+		and (legacy_pc_joy_im["pc"] as Dictionary).has("dash_step")
+		and (legacy_pc_joy_im["gamepad"] as Dictionary).has("attack_light")
+		and (legacy_pc_joy_im["gamepad"] as Dictionary).has("dash_step")
+		and int((legacy_pc_joy_im["pc"]["attack_light"][0] as Dictionary).get("code", 0)) == KEY_J
+		and int((legacy_pc_joy_im["gamepad"]["attack_light"][0] as Dictionary).get("button", -1)) == JOY_BUTTON_X
+		and int((legacy_pc_joy_im["pc"]["dash_step"][0] as Dictionary).get("button", 0)) == MOUSE_BUTTON_RIGHT
+		and int((legacy_pc_joy_im["gamepad"]["dash_step"][0] as Dictionary).get("axis", -1)) == JOY_AXIS_TRIGGER_RIGHT
+		and legacy_pc_joy_gs == legacy_pc_joy_im
+	)
+	var scoped_dual_raw: Dictionary = {
+		"pc": {
+			"interact": [
+				{"type": "key", "code": KEY_F, "ctrl_pressed": true},
+				{"type": "key", "code": KEY_G},
+			],
+		},
+		"gamepad": {
+			"jump": [
+				{"type": "joy_button", "button": JOY_BUTTON_A},
+				{"type": "joy_axis", "axis": JOY_AXIS_LEFT_Y, "dir": -1},
+			],
+		},
+	}
+	var scoped_dual_im: Dictionary = InputManager.normalize_custom_bindings(scoped_dual_raw)
+	GameState.set_setting("custom_bindings", scoped_dual_raw)
+	var scoped_dual_gs: Dictionary = GameState.custom_bindings.duplicate(true)
+	var scoped_dual_ok: bool = (
+		scoped_dual_im.has("pc")
+		and scoped_dual_im.has("gamepad")
+		and bool((scoped_dual_im["pc"]["interact"][0] as Dictionary).get("ctrl_pressed", false))
+		and int((scoped_dual_im["pc"]["interact"][1] as Dictionary).get("code", 0)) == KEY_G
+		and int((scoped_dual_im["gamepad"]["jump"][0] as Dictionary).get("button", -1)) == JOY_BUTTON_A
+		and int((scoped_dual_im["gamepad"]["jump"][1] as Dictionary).get("dir", 0)) == -1
+		and scoped_dual_gs == scoped_dual_im
+	)
+	_check(
+		unbind_help_ok and pause_guard_ok and legacy_ok and legacy_pc_joy_ok and scoped_dual_ok,
+		"WCAG 2.1.4: unbind scorciatoie, protezione pause e migrazione legacy custom_bindings OK"
+	)
 
 	# 4) Keyboard camera orbit/pitch defaults in keyboard_only preset
 	InputManager.apply_pc_preset(InputManager.PRESET_KEYBOARD_ONLY)
@@ -7500,8 +7701,10 @@ func _ready() -> void:
 
 	_verify_unified_orm_pbr_rigs()
 	_verify_focus_coordinator_and_joypad_remapping()
+	_verify_priority_focus_scope_stack()
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
+	await _verify_ui_theme_centralization_and_overlays()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7509,6 +7712,117 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _verify_ui_theme_centralization_and_overlays() -> void:
+	var old_hc: bool = GameState.high_contrast_enabled
+	var old_scale: float = GameState.ui_text_scale
+
+	GameState.set_setting("high_contrast_enabled", false)
+	GameState.set_setting("ui_text_scale", 1.0)
+
+	# 1. MatchPauseOverlay
+	var pause_ov := MatchPauseOverlay.new()
+	add_child(pause_ov)
+	var pause_min_ok: bool = true
+	var pause_stack: Array[Node] = [pause_ov]
+	var pause_sample_lbl: Label = null
+	while not pause_stack.is_empty():
+		var n: Node = pause_stack.pop_back()
+		if n is Label or n is Button:
+			var ctrl := n as Control
+			if ctrl.has_meta("ui_typo_base_px"):
+				var fsz: int = ctrl.get_theme_font_size("font_size")
+				if fsz < UiThemeFactory.MIN_FONT_SIZE:
+					pause_min_ok = false
+				if pause_sample_lbl == null and n is Label and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE:
+					pause_sample_lbl = n as Label
+		for ch: Node in n.get_children():
+			pause_stack.append(ch)
+	var pause_panel_before: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var pause_bg_before: Color = pause_panel_before.bg_color if pause_panel_before != null else Color.TRANSPARENT
+	var pause_sz_before: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
+
+	# 2. GamepadReconnectModal
+	var reconnect_ov := GamepadReconnectModal.new()
+	add_child(reconnect_ov)
+	var rec_panel_before: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var rec_bg_before: Color = rec_panel_before.bg_color if rec_panel_before != null else Color.TRANSPARENT
+	var rec_sz_before: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
+
+	# 3. RuntimeRecoveryOverlay (autoload)
+	var recovery_ov: Node = get_tree().root.get_node_or_null("RuntimeRecoveryOverlay")
+	var recov_card: PanelContainer = recovery_ov.get("_card") as PanelContainer if recovery_ov != null else null
+	var recov_msg: Label = recovery_ov.get("_message_lbl") as Label if recovery_ov != null else null
+	var recov_panel_before: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_bg_before: Color = recov_panel_before.bg_color if recov_panel_before != null else Color.TRANSPARENT
+	var recov_sz_before: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
+
+	# 4. TournamentMovelistOverlay
+	var movelist_ov := TournamentMovelistOverlay.new()
+	movelist_ov.setup(false)
+	add_child(movelist_ov)
+	var mv_panel_before: StyleBoxFlat = movelist_ov.panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var mv_bg_before: Color = mv_panel_before.bg_color if mv_panel_before != null else Color.TRANSPARENT
+	var mv_sz_before: int = movelist_ov.summary_label.get_theme_font_size("font_size")
+
+	# Toggle High Contrast ON and scale up typography to 1.5x via live GameState.settings_changed
+	GameState.set_setting("high_contrast_enabled", true)
+	GameState.set_setting("ui_text_scale", 1.5)
+
+	var pause_panel_hc: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var pause_sz_after: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
+	var pause_hc_ok: bool = (
+		pause_min_ok
+		and pause_panel_hc != null
+		and pause_panel_hc.bg_color != pause_bg_before
+		and pause_panel_hc.border_color == UiThemeFactory.COL_HC_BORDER
+		and pause_sz_before >= UiThemeFactory.MIN_FONT_SIZE
+		and pause_sz_after > pause_sz_before
+	)
+	_check(pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK")
+
+	var rec_panel_hc: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var rec_sz_after: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
+	var rec_hc_ok: bool = (
+		rec_panel_hc != null
+		and rec_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
+		and rec_panel_hc.bg_color != rec_bg_before
+		and rec_sz_after > rec_sz_before
+	)
+	_check(rec_hc_ok, "UiThemeFactory: GamepadReconnectModal live High Contrast & ui_text_scale refresh OK")
+
+	var recov_panel_hc: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_sz_after: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
+	var recov_hc_ok: bool = (
+		recov_panel_hc != null
+		and recov_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
+		and recov_panel_hc.bg_color != recov_bg_before
+		and recov_sz_after > recov_sz_before
+	)
+	_check(recov_hc_ok, "UiThemeFactory: RuntimeRecoveryOverlay live High Contrast & ui_text_scale refresh OK")
+
+	var mv_panel_hc: StyleBoxFlat = movelist_ov.panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var mv_sz_after: int = movelist_ov.summary_label.get_theme_font_size("font_size")
+	var mv_hc_ok: bool = (
+		mv_panel_hc != null
+		and mv_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
+		and mv_panel_hc.bg_color != mv_bg_before
+		and mv_sz_after > mv_sz_before
+	)
+	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
+
+	# Clean up temporary overlays and restore settings
+	remove_child(pause_ov)
+	pause_ov.free()
+	remove_child(reconnect_ov)
+	reconnect_ov.free()
+	remove_child(movelist_ov)
+	movelist_ov.free()
+
+	GameState.set_setting("high_contrast_enabled", old_hc)
+	GameState.set_setting("ui_text_scale", old_scale)
+	await get_tree().process_frame
 
 
 func _verify_notification_duration_settings() -> void:
@@ -7826,11 +8140,14 @@ func _verify_focus_coordinator_and_joypad_remapping() -> void:
 	cancel_ev.pressed = true
 	idme_f._input(cancel_ev)
 	var non_dismiss_ok: bool = idme_f.visible and idme_f.current_mode == IdMeTerminalOverlay.Mode.ONBOARDING
+	var idme_f_prev_reg: bool = GameState.profile_registered
+	GameState.profile_registered = true
 	idme_f.open_onboarding(true)
 	idme_f._input(cancel_ev)
 	var dismiss_onb_ok: bool = idme_f.visible and idme_f.current_mode == IdMeTerminalOverlay.Mode.DOSSIER
 	idme_f._input(cancel_ev)
 	var dismiss_dossier_ok: bool = not idme_f.visible
+	GameState.profile_registered = idme_f_prev_reg
 	remove_child(idme_f)
 	idme_f.free()
 	_check(
@@ -7908,6 +8225,206 @@ func _verify_focus_coordinator_and_joypad_remapping() -> void:
 		InputManager.apply_custom_bindings(prev_bindings)
 	InputManager.last_joy_id = prev_joy_id
 	InputManager.set_device(prev_dev)
+	UiFocusManager.clear_scope_stack()
+
+
+func _verify_priority_focus_scope_stack() -> void:
+	UiFocusManager.clear_scope_stack()
+	var cancel_ev := InputEventAction.new()
+	cancel_ev.action = "ui_cancel"
+	cancel_ev.pressed = true
+	var pause_ev := InputEventAction.new()
+	pause_ev.action = "pause"
+	pause_ev.pressed = true
+	var tab_ev := InputEventAction.new()
+	tab_ev.action = "ui_focus_next"
+	tab_ev.pressed = true
+	var qm_ev := InputEventAction.new()
+	qm_ev.action = "hub_quick_menu"
+	qm_ev.pressed = true
+
+	# 1. Priority-ordered UiFocusManager._scope_stack: higher priority stays on top even when lower re-opens
+	var low_root := Control.new()
+	low_root.name = "LowScopeRoot"
+	var low_btn := Button.new()
+	low_btn.name = "LowScopeBtn"
+	low_root.add_child(low_btn)
+	add_child(low_root)
+
+	var high_root := Control.new()
+	high_root.name = "HighScopeRoot"
+	var high_btn := Button.new()
+	high_btn.name = "HighScopeBtn"
+	high_root.add_child(high_btn)
+	add_child(high_root)
+
+	var low_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+	var high_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+	var low_canceled: Array[bool] = [false]
+	var high_canceled: Array[bool] = [false]
+	var low_cb: Callable = func() -> void: low_canceled[0] = true
+	var high_cb: Callable = func() -> void: high_canceled[0] = true
+
+	low_scope.open(low_root, low_btn, low_btn, [], null, 0, low_cb)
+	high_scope.open(high_root, high_btn, high_btn, [], null, 140, high_cb)
+	# Re-opening lower-priority scope must NOT push it above higher-priority scope or steal focus
+	low_scope.open(low_root, low_btn, low_btn, [], null, 0, low_cb)
+	var prio_top_ok: bool = (
+		UiFocusManager.get_active_scope() == high_scope
+		and UiFocusManager.is_scope_active(high_scope)
+		and not UiFocusManager.is_scope_active(low_scope)
+		and get_viewport().gui_get_focus_owner() == high_btn
+	)
+	var low_handled_while_under: bool = low_scope.handle_input(cancel_ev)
+	var high_handled_cancel: bool = high_scope.handle_input(cancel_ev)
+	high_scope.close(true)
+	var after_high_close_ok: bool = (
+		UiFocusManager.get_active_scope() == low_scope and get_viewport().gui_get_focus_owner() == low_btn
+	)
+	low_scope.close(false)
+	remove_child(high_root)
+	high_root.free()
+	remove_child(low_root)
+	low_root.free()
+	_check(
+		(
+			prio_top_ok
+			and not low_handled_while_under
+			and not low_canceled[0]
+			and high_handled_cancel
+			and high_canceled[0]
+			and after_high_close_ok
+		),
+		"FocusStack: priority-ordered UiFocusScope stack, active-only cancel routing & focus restore OK"
+	)
+
+	# 2. IdMeTerminalOverlay: guest onboarding cancel closes terminal; dossier confirmation & backup-picker cancel one step
+	var prev_registered: bool = GameState.profile_registered
+	var idme_s := IdMeTerminalOverlay.new()
+	add_child(idme_s)
+
+	GameState.profile_registered = false
+	idme_s.open_onboarding(true)
+	idme_s._input(cancel_ev)
+	var guest_cancel_closed: bool = not idme_s.visible
+
+	GameState.profile_registered = true
+	idme_s.open_dossier("account")
+	idme_s._pending_confirm_action = "delete_profile"
+	idme_s._input(cancel_ev)
+	var confirm_cleared_only: bool = idme_s.visible and idme_s._pending_confirm_action.is_empty()
+
+	idme_s._show_backup_picker = true
+	idme_s._input(pause_ev)
+	var picker_cleared_only: bool = idme_s.visible and not idme_s._show_backup_picker
+
+	idme_s._input(cancel_ev)
+	var dossier_closed_second: bool = not idme_s.visible
+
+	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay and restores focus
+	idme_s.open_dossier("identity")
+	var idme_owner_before: Control = get_viewport().gui_get_focus_owner()
+	var rro_s: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	add_child(rro_s)
+	rro_s.visible = true
+	rro_s.call("_open_recovery_focus_scope")
+	var rro_owner: Control = get_viewport().gui_get_focus_owner()
+	var rro_card: Control = rro_s.get("_card") as Control
+	var rro_trapped_start: bool = (
+		rro_owner != null
+		and rro_card != null
+		and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
+	)
+	# Lower IdMeTerminalOverlay must ignore cancel while RuntimeRecoveryOverlay (prio 140) is active
+	idme_s._input(cancel_ev)
+	rro_s._input(cancel_ev)
+	var rro_blocks_cancel: bool = rro_s.visible and idme_s.visible
+	# Tab stays trapped inside RecoveryCard
+	rro_s._input(tab_ev)
+	var rro_owner_after_tab: Control = get_viewport().gui_get_focus_owner()
+	var rro_tab_trapped: bool = (
+		rro_owner_after_tab != null
+		and rro_card != null
+		and (rro_owner_after_tab == rro_card or rro_card.is_ancestor_of(rro_owner_after_tab))
+	)
+	rro_s.call("dismiss", "close")
+	var idme_owner_restored: Control = get_viewport().gui_get_focus_owner()
+	var rro_restored_ok: bool = (
+		not rro_s.visible
+		and idme_owner_restored != null
+		and (idme_owner_restored == idme_owner_before or idme_s.is_ancestor_of(idme_owner_restored))
+	)
+	remove_child(rro_s)
+	rro_s.free()
+	idme_s.close_terminal()
+	remove_child(idme_s)
+	idme_s.free()
+	GameState.profile_registered = prev_registered
+	_check(
+		(
+			guest_cancel_closed
+			and confirm_cleared_only
+			and picker_cleared_only
+			and dossier_closed_second
+			and rro_trapped_start
+			and rro_blocks_cancel
+			and rro_tab_trapped
+			and rro_restored_ok
+		),
+		"FocusStack: IdMeTerminalOverlay layered cancel & RuntimeRecoveryOverlay prio-140 trapping/restore OK"
+	)
+
+	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu & keeps movement locked
+	var hub_ps: PackedScene = load(SCENE_HUB) as PackedScene
+	if hub_ps != null:
+		var hub_s: SlugBunkerHub = hub_ps.instantiate() as SlugBunkerHub
+		add_child(hub_s)
+		# Sealed popup: focus trapped & ui_cancel closes it
+		hub_s._open_sealed_popup("SETTORE X", "Bloccato")
+		var sealed_focus_ok: bool = (
+			hub_s._sealed_popup_open
+			and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
+		)
+		hub_s._input(cancel_ev)
+		var sealed_cancel_ok: bool = not hub_s._sealed_popup_open and not hub_s._sealed_popup.visible
+
+		# Exit modal: focus trapped & ui_cancel closes it
+		hub_s._open_exit_modal()
+		var exit_focus_ok: bool = (
+			hub_s._exit_modal_open
+			and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
+		)
+		hub_s._input(cancel_ev)
+		var exit_cancel_ok: bool = not hub_s._exit_modal_open and not hub_s._exit_modal.visible
+
+		# Save recovery modal: blocks Quick Menu on pause/hub_quick_menu and keeps movement locked until closed
+		hub_s._open_save_recovery_modal({"reason": "checksum_mismatch"})
+		hub_s._input(pause_ev)
+		hub_s._unhandled_input(pause_ev)
+		hub_s._unhandled_input(qm_ev)
+		var qm_blocked_ok: bool = hub_s._save_recovery_open and not hub_s._quick_menu_open
+		hub_s.toggle_quick_menu(false)
+		var lock_kept_after_qm: bool = hub_s._player != null and hub_s._player.movement_locked
+		hub_s._close_save_recovery_modal()
+		var lock_released_after_rec: bool = (
+			not hub_s._save_recovery_open and hub_s._player != null and not hub_s._player.movement_locked
+		)
+
+		remove_child(hub_s)
+		hub_s.free()
+		_check(
+			(
+				sealed_focus_ok
+				and sealed_cancel_ok
+				and exit_focus_ok
+				and exit_cancel_ok
+				and qm_blocked_ok
+				and lock_kept_after_qm
+				and lock_released_after_rec
+			),
+			"FocusStack: SlugBunkerHub modal scopes, ui_cancel dismiss, save-recovery guard & movement lock sync OK"
+		)
+
 	UiFocusManager.clear_scope_stack()
 
 
