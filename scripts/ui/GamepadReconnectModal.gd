@@ -180,18 +180,14 @@ func _exit_tree() -> void:
 
 func _connect_signals() -> void:
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb_set := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
-			gs.connect("settings_changed", cb_set)
+		if not GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.connect(_on_settings_changed)
 
 
 func _disconnect_signals() -> void:
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb_set := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
-			gs.disconnect("settings_changed", cb_set)
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
 
 
 func _on_settings_changed() -> void:
