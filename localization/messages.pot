@@ -3239,6 +3239,9 @@ msgstr ""
 msgid "ARENA_PAUSE_TITLE_TRAINING"
 msgstr ""
 
+msgid "ARENA_PAUSE_TITLE_TUTORIAL"
+msgstr ""
+
 msgid "ARENA_PAUSE_SUBTITLE"
 msgstr ""
 
@@ -3246,6 +3249,9 @@ msgid "ARENA_PAUSE_BADGE_MATCH"
 msgstr ""
 
 msgid "ARENA_PAUSE_BADGE_TRAINING"
+msgstr ""
+
+msgid "ARENA_PAUSE_BADGE_TUTORIAL"
 msgstr ""
 
 msgid "ARENA_PAUSE_BADGE_TOURNAMENT"
@@ -3266,13 +3272,22 @@ msgstr ""
 msgid "ARENA_PAUSE_BTN_TRAINING_PANEL"
 msgstr ""
 
+msgid "ARENA_PAUSE_BTN_TUTORIAL_SKIP"
+msgstr ""
+
 msgid "ARENA_PAUSE_BTN_RESTART_MATCH"
 msgstr ""
 
 msgid "ARENA_PAUSE_BTN_RESET_TRAINING"
 msgstr ""
 
+msgid "ARENA_PAUSE_BTN_RESTART_LESSON"
+msgstr ""
+
 msgid "ARENA_PAUSE_BTN_RETURN_TERMINAL"
+msgstr ""
+
+msgid "ARENA_PAUSE_BTN_EXIT_TUTORIAL"
 msgstr ""
 
 msgid "ARENA_PAUSE_BTN_FORFEIT_TOURNAMENT"
