@@ -56,6 +56,7 @@ func _ready() -> void:
 	_spawn_hud()
 	_apply_accessibility_settings()
 
+
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
 		if GameState.settings_changed.is_connected(_on_settings_changed):
@@ -151,9 +152,7 @@ func _make_beacon_active_halo(node_name: String, pos: Vector3) -> Node3D:
 	var halo := Node3D.new()
 	halo.name = node_name
 	halo.position = pos
-	var halo_mat := CharacterModelBuilder.make_pbr_mat(
-		Color("#66ff33"), 0.12, 0.2, false, Color("#66ff33"), 3.6
-	)
+	var halo_mat := CharacterModelBuilder.make_pbr_mat(Color("#66ff33"), 0.12, 0.2, false, Color("#66ff33"), 3.6)
 	var ring_a := TorusMesh.new()
 	ring_a.inner_radius = 1.05
 	ring_a.outer_radius = 1.32
@@ -172,9 +171,7 @@ func _apply_beacon_visual_state(bid: String, active: bool) -> void:
 	var bcol := Color("#66ff33") if active else Color("#ff2b4a")
 	var bm: MeshInstance3D = _beacon_beams.get(bid)
 	if bm and is_instance_valid(bm):
-		bm.material_override = CharacterModelBuilder.make_pbr_mat(
-			bcol, 0.1, 0.0, false, bcol, 4.0 if active else 3.8
-		)
+		bm.material_override = CharacterModelBuilder.make_pbr_mat(bcol, 0.1, 0.0, false, bcol, 4.0 if active else 3.8)
 		bm.scale = Vector3(1.45, 1.0, 1.45) if active else Vector3(0.75, 1.0, 0.75)
 	var halo: Node3D = _beacon_halos.get(bid)
 	if halo and is_instance_valid(halo):
@@ -1152,7 +1149,11 @@ func _process(delta: float) -> void:
 
 	for halo_node in _beacon_halos.values():
 		var halo: Node3D = halo_node
-		if is_instance_valid(halo) and halo.visible and halo.global_position.distance_squared_to(focus_pos) < 65.0 * 65.0:
+		if (
+			is_instance_valid(halo)
+			and halo.visible
+			and halo.global_position.distance_squared_to(focus_pos) < 65.0 * 65.0
+		):
 			halo.rotation.y += delta * 1.15
 
 	if _mokujin_rig and (_mokujin_hit_timer > 0.0 or focus_pos.distance_squared_to(_mokujin_pos) < 42.0 * 42.0):

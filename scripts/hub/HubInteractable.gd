@@ -51,17 +51,21 @@ func _ready() -> void:
 			gs.connect("settings_changed", _on_settings_changed)
 	_apply_motion_state()
 
+
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", _on_settings_changed):
 			gs.disconnect("settings_changed", _on_settings_changed)
 
+
 func _is_reduce_motion_enabled() -> bool:
 	return has_node("/root/GameState") and bool(get_node("/root/GameState").get("reduce_motion_enabled"))
 
+
 func _on_settings_changed() -> void:
 	_apply_motion_state()
+
 
 func _apply_motion_state() -> void:
 	var reduce_motion: bool = _is_reduce_motion_enabled()

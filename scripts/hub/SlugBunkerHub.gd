@@ -152,6 +152,13 @@ var _interact_prompt_lbl: Label = null
 var _toast_panel: PanelContainer = null
 var _toast_lbl: Label = null
 var _toast_timer: float = 0.0
+var _tutorial_banner: PanelContainer = null
+var _tutorial_banner_title_lbl: Label = null
+var _tutorial_banner_desc_lbl: Label = null
+var _tutorial_banner_start_btn: Button = null
+var _tutorial_banner_dismiss_btn: Button = null
+var _tutorial_banner_dismissed: bool = false
+var _quick_tutorial_btn: Button = null
 var _quick_menu: Control = null
 var _quick_menu_open: bool = false
 var _quick_first_btn: Button = null
@@ -304,6 +311,7 @@ func _ready() -> void:
 			var pending_ov: String = str(get_node("/root/HubSceneRouter").call("consume_pending_hub_overlay"))
 			if not pending_ov.is_empty():
 				_open_pending_hub_overlay(pending_ov)
+		_refresh_tutorial_onboarding_ui()
 
 
 func _exit_tree() -> void:
@@ -849,9 +857,7 @@ func _build_diegetic_cctv_monitor() -> void:
 	_register_monitor_pause_interactable(monitor, Vector3(5.35, 0.0, -13.6))
 
 
-func _register_monitor_pause_interactable(
-	monitor: DiegeticVideoMonitor, control_pos: Vector3
-) -> HubInteractable:
+func _register_monitor_pause_interactable(monitor: DiegeticVideoMonitor, control_pos: Vector3) -> HubInteractable:
 	var root_int := get_node_or_null("Interactables") as Node3D
 	var parent_node: Node3D = root_int if root_int != null else self
 	var mon_key: String = "monitor_pause_" + str(monitor.name).to_lower()
@@ -1223,6 +1229,60 @@ func _build_hud() -> void:
 	_toast_panel.add_child(_toast_lbl)
 	root_ui.add_child(_toast_panel)
 
+	# Non-blocking first-launch Combat Tutorial banner (top-right, Dark Glass)
+	_tutorial_banner = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN, Color(0.025, 0.045, 0.072, 0.92), 2)
+	)
+	_tutorial_banner.name = "CombatTutorialBanner"
+	_tutorial_banner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_tutorial_banner.offset_left = -390
+	_tutorial_banner.offset_right = -20
+	_tutorial_banner.offset_top = 18
+	_tutorial_banner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_tutorial_banner.grow_vertical = Control.GROW_DIRECTION_END
+	_tutorial_banner.custom_minimum_size = Vector2(370, 0)
+	_tutorial_banner.visible = false
+	var tut_vb := UiThemeFactory.make_vbox(6)
+	_tutorial_banner.add_child(tut_vb)
+
+	_tutorial_banner_title_lbl = UiThemeFactory.make_label(
+		"COMBAT TUTORIAL — 8 LEZIONI", "label", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_tutorial_banner_title_lbl.name = "TutorialBannerTitle"
+	tut_vb.add_child(_tutorial_banner_title_lbl)
+
+	_tutorial_banner_desc_lbl = UiThemeFactory.make_label(
+		"Impara Parata, Guard Break, Presa, Sostituzione L1, SP e Jankie Link prima di entrare in arena.",
+		"caption",
+		UiThemeFactory.COL_TEXT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		true
+	)
+	_tutorial_banner_desc_lbl.name = "TutorialBannerDesc"
+	_tutorial_banner_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tut_vb.add_child(_tutorial_banner_desc_lbl)
+
+	var tut_btns := UiThemeFactory.make_hbox(8)
+	tut_vb.add_child(tut_btns)
+
+	_tutorial_banner_start_btn = Button.new()
+	_tutorial_banner_start_btn.name = "TutorialBannerStartBtn"
+	_tutorial_banner_start_btn.text = "AVVIA TUTORIAL"
+	_tutorial_banner_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.style_button_colors(
+		_tutorial_banner_start_btn, UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), Color(-1, -1, -1, -1), 2
+	)
+	_tutorial_banner_start_btn.pressed.connect(_launch_combat_tutorial_direct)
+	tut_btns.add_child(_tutorial_banner_start_btn)
+
+	_tutorial_banner_dismiss_btn = Button.new()
+	_tutorial_banner_dismiss_btn.name = "TutorialBannerDismissBtn"
+	_tutorial_banner_dismiss_btn.text = "DOPO"
+	_tutorial_banner_dismiss_btn.pressed.connect(dismiss_tutorial_banner)
+	tut_btns.add_child(_tutorial_banner_dismiss_btn)
+
+	root_ui.add_child(_tutorial_banner)
+
 	_refresh_input_prompts()
 
 
@@ -1391,6 +1451,12 @@ func _build_quick_menu() -> void:
 	training_btn.pressed.connect(func() -> void: _launch_training_room_direct())
 	left_col.add_child(training_btn)
 
+	_quick_tutorial_btn = _make_multi_menu_button(
+		"QuickTutorialBtn", "COMBAT TUTORIAL  ›", "8 lezioni interattive guidate", UiThemeFactory.COL_CYAN, false, 60.0
+	)
+	_quick_tutorial_btn.pressed.connect(func() -> void: _launch_combat_tutorial_direct())
+	left_col.add_child(_quick_tutorial_btn)
+
 	var tournament_btn := _make_multi_menu_button(
 		"QuickTournamentBtn",
 		"TORNEO SHADOWSLUG  ›",
@@ -1549,6 +1615,86 @@ func _launch_training_room_direct() -> void:
 		get_node("/root/HubSceneRouter").call("go_to_scene_async", TOURNAMENT_MATCH_SCENE_PATH, true, "tournament_arch")
 	elif get_tree() != null:
 		get_tree().change_scene_to_file(TOURNAMENT_MATCH_SCENE_PATH)
+
+
+func _launch_combat_tutorial_direct(start_index: int = 0) -> void:
+	toggle_quick_menu(false)
+	var p_id: String = GameState.hub_fighter_id if has_node("/root/GameState") else "nastysean"
+	if has_node("/root/GameState"):
+		var pm: Dictionary = GameState.pending_match
+		var cand_p: String = str(pm.get("player_id", p_id))
+		if GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(cand_p):
+			p_id = cand_p
+		elif not GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(p_id):
+			p_id = "nastysean"
+		var arena_id: String = str(pm.get("arena_id", "owl_cave_arena"))
+		if arena_id.is_empty():
+			arena_id = "owl_cave_arena"
+		GameState.pending_match = {
+			"player_id": p_id,
+			"form_id": str(pm.get("form_id", "")),
+			"opponent_id": "mokujin",
+			"arena_id": arena_id,
+			"mode": "tutorial",
+			"best_of": 3,
+			"dummy_mode": "stand",
+			"cage_enabled": GameState.owl_cave_cage_enabled,
+			"p2_control_mode": "cpu",
+			"ai_difficulty": GameState.ai_difficulty,
+			"tutorial_lesson_index": maxi(0, start_index),
+			"tutorial_single_lesson": false,
+			"return_overlay": "",
+		}
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("go_to_scene_async", TOURNAMENT_MATCH_SCENE_PATH, true, "tournament_arch")
+	elif get_tree() != null:
+		get_tree().change_scene_to_file(TOURNAMENT_MATCH_SCENE_PATH)
+
+
+func dismiss_tutorial_banner() -> void:
+	_tutorial_banner_dismissed = true
+	if _tutorial_banner != null and is_instance_valid(_tutorial_banner):
+		_tutorial_banner.visible = false
+
+
+func is_tutorial_banner_visible() -> bool:
+	return _tutorial_banner != null and is_instance_valid(_tutorial_banner) and _tutorial_banner.visible
+
+
+func _refresh_tutorial_onboarding_ui() -> void:
+	var tut_done: bool = false
+	var done_count: int = 0
+	var is_it: bool = true
+	if has_node("/root/GameState"):
+		tut_done = bool(GameState.tutorial_completed)
+		done_count = GameState.get_tutorial_completed_count()
+		is_it = str(GameState.locale).to_lower().begins_with("it")
+	var total_lessons: int = CombatTutorialCatalog.get_lesson_count()
+	if _tutorial_banner != null and is_instance_valid(_tutorial_banner):
+		_tutorial_banner.visible = (not tut_done) and (not _tutorial_banner_dismissed) and (not _overlay_open)
+		if _tutorial_banner_title_lbl != null:
+			_tutorial_banner_title_lbl.text = (
+				("COMBAT TUTORIAL — %d/%d LEZIONI" % [done_count, total_lessons])
+				if is_it
+				else ("COMBAT TUTORIAL — %d/%d LESSONS" % [done_count, total_lessons])
+			)
+		if _tutorial_banner_desc_lbl != null:
+			_tutorial_banner_desc_lbl.text = (
+				"Impara Parata L2, Guard Break, Presa, Sostituzione L1, SP e Jankie Link prima di entrare in arena."
+				if is_it
+				else "Learn L2 Guard, Guard Break, Grab, L1 Substitution, SP Specials, and 100 JP Jankie Link before live matches."
+			)
+		if _tutorial_banner_start_btn != null:
+			_tutorial_banner_start_btn.text = "AVVIA TUTORIAL" if is_it else "START TUTORIAL"
+		if _tutorial_banner_dismiss_btn != null:
+			_tutorial_banner_dismiss_btn.text = "DOPO" if is_it else "SKIP"
+	if _quick_tutorial_btn != null and is_instance_valid(_quick_tutorial_btn):
+		var sub_txt: String = (
+			("✓ Completato (%d/%d)" % [done_count, total_lessons])
+			if tut_done
+			else ("%d/%d lezioni completate" % [done_count, total_lessons])
+		)
+		_quick_tutorial_btn.text = "COMBAT TUTORIAL  ›\n%s" % sub_txt
 
 
 func _build_sealed_popup() -> void:
@@ -2155,6 +2301,7 @@ func _open_title_overlay(overlay_id: String) -> void:
 
 	_overlay_open = true
 	_overlay_layer.visible = true
+	_refresh_tutorial_onboarding_ui()
 	if _player != null:
 		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
@@ -2162,6 +2309,8 @@ func _open_title_overlay(overlay_id: String) -> void:
 	match overlay_id:
 		"combat_hub":
 			_overlay_host.call("open_combat_hub_overlay", "roster")
+		"tutorial":
+			_overlay_host.call("open_combat_hub_overlay", "tutorial")
 		"bunker_files":
 			_overlay_host.call("open_bunker_files_overlay")
 		"roster", "character_select":
@@ -2188,6 +2337,7 @@ func _on_title_overlay_closed() -> void:
 	_overlay_open = false
 	_sync_player_modal_lock()
 	ensure_camera_active()
+	_refresh_tutorial_onboarding_ui()
 
 
 func _open_bunker_file_overlay() -> void:
@@ -2334,6 +2484,7 @@ func _on_hub_fighter_changed(fighter_id: String) -> void:
 
 func _on_profile_switched(_uid: String) -> void:
 	_refresh_quick_menu_status_badge()
+	_refresh_tutorial_onboarding_ui()
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
@@ -2377,11 +2528,7 @@ func _refresh_interact_banner() -> void:
 func _get_active_binding_scope() -> String:
 	if has_node("/root/InputManager"):
 		var dev: String = str(InputManager.current_device)
-		return (
-			InputManager.BINDING_SCOPE_PC
-			if dev == InputManager.DEVICE_KBM
-			else InputManager.BINDING_SCOPE_GAMEPAD
-		)
+		return InputManager.BINDING_SCOPE_PC if dev == InputManager.DEVICE_KBM else InputManager.BINDING_SCOPE_GAMEPAD
 	return "pc"
 
 
@@ -2408,13 +2555,16 @@ func _get_hub_quick_glyph() -> String:
 func _refresh_input_prompts() -> void:
 	if _hint_bar_lbl != null:
 		if has_node("/root/InputPromptManager"):
-			_hint_bar_lbl.text = InputPromptManager.format_tokens(
-				(
-					"{MOVE} Muovi   {DASH} Corri   %s Interagisci   %s Menu Rapido"
-					% [
-						_get_hub_interact_glyph(),
-						_get_hub_quick_glyph(),
-					]
+			_hint_bar_lbl.text = (
+				InputPromptManager
+				. format_tokens(
+					(
+						"{MOVE} Muovi   {DASH} Corri   %s Interagisci   %s Menu Rapido"
+						% [
+							_get_hub_interact_glyph(),
+							_get_hub_quick_glyph(),
+						]
+					)
 				)
 			)
 		else:

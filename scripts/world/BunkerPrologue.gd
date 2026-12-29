@@ -111,6 +111,7 @@ func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
 	_apply_accessibility_settings()
 
+
 func _apply_accessibility_settings() -> void:
 	if GameState.reduce_motion_enabled:
 		if _flicker_light and is_instance_valid(_flicker_light):
@@ -595,9 +596,7 @@ func _build_sector_2_generators() -> void:
 	var pt_ring_mesh := TorusMesh.new()
 	pt_ring_mesh.inner_radius = 0.70
 	pt_ring_mesh.outer_radius = 0.80
-	_plasma_target_ring = _add_mesh(
-		_plasma_target, pt_ring_mesh, target_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0)
-	)
+	_plasma_target_ring = _add_mesh(_plasma_target, pt_ring_mesh, target_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
 	_plasma_target_ring.name = "PlasmaTargetRing"
 	_plasma_target_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_plasma_target_label = _make_world_state_label(
@@ -942,13 +941,7 @@ func _build_sector_4_exterior() -> void:
 	_strager_radio_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_strager_radio_ring.visible = false
 	_strager_radio_label = _make_world_state_label(
-		sec,
-		"StragerRadioLabel",
-		Vector3(7.2, 2.85, -35.8),
-		"○ RADIO EMERGENZA [OFF]",
-		Color("#ffd6dc"),
-		20.0,
-		28
+		sec, "StragerRadioLabel", Vector3(7.2, 2.85, -35.8), "○ RADIO EMERGENZA [OFF]", Color("#ffd6dc"), 20.0, 28
 	)
 	(
 		_interactables
@@ -1101,13 +1094,7 @@ func _build_sector_4_exterior() -> void:
 	_strager_tape_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_strager_tape_ring.visible = false
 	_strager_tape_label = _make_world_state_label(
-		sec,
-		"StragerTapeLabel",
-		Vector3(7.2, 2.02, -53.0),
-		"■ NASTRO INVERSO [FERMO]",
-		Color("#fff1cc"),
-		18.0,
-		28
+		sec, "StragerTapeLabel", Vector3(7.2, 2.02, -53.0), "■ NASTRO INVERSO [FERMO]", Color("#fff1cc"), 18.0, 28
 	)
 	(
 		_interactables
@@ -1463,7 +1450,9 @@ func _process(delta: float) -> void:
 		if _ceiling_fan and is_instance_valid(_ceiling_fan):
 			_ceiling_fan.rotation.y += delta * 2.2
 		if _flicker_light and is_instance_valid(_flicker_light):
-			_flicker_light.light_energy = 4.2 + sin(_time_acc * 9.0) * 0.18 + (-1.6 if fmod(_time_acc, 5.3) < 0.06 else 0.0)
+			_flicker_light.light_energy = (
+				4.2 + sin(_time_acc * 9.0) * 0.18 + (-1.6 if fmod(_time_acc, 5.3) < 0.06 else 0.0)
+			)
 	if _exterior_snow_fx and is_instance_valid(_exterior_snow_fx) and _player:
 		if GameState.reduce_motion_enabled:
 			if _exterior_snow_fx.emitting or _exterior_snow_fx.visible:
@@ -1501,7 +1490,12 @@ func _process(delta: float) -> void:
 		_ambient_timer = 0.06
 		_update_strager_ambient(0.06)
 
-	if not GameState.reduce_motion_enabled and _plasma_target and is_instance_valid(_plasma_target) and not _relays_done["plasma"]:
+	if (
+		not GameState.reduce_motion_enabled
+		and _plasma_target
+		and is_instance_valid(_plasma_target)
+		and not _relays_done["plasma"]
+	):
 		_plasma_target.position.y = 4.3 + sin(_time_acc * 2.5) * 0.25
 
 	if (
