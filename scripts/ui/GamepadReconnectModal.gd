@@ -143,13 +143,13 @@ class _IconDrawCanvas:
 
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _modal_panel: PanelContainer = null
+var _title_lbl: Label = null
 var _subtitle_lbl: Label = null
 var _return_btn: Button = null
 var _resume_btn: Button = null
 
 var _slot_state: Dictionary = {
-	1:
-	{"active": true, "is_cpu": false, "connected": true, "mode": "kbm", "device_id": -1, "label": "TASTIERA / MOUSE"},
+	1: {"active": true, "is_cpu": false, "connected": true, "mode": "kbm", "device_id": -1, "label": ""},
 	2: {"active": false, "is_cpu": true, "connected": true, "mode": "cpu", "device_id": -1, "label": "CPU"},
 }
 var _slot_ui: Dictionary = {}
@@ -166,6 +166,36 @@ func _init() -> void:
 func _ready() -> void:
 	UiThemeFactory.apply_shared_theme(self)
 	_build_ui()
+	_refresh_all_slots()
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb):
+			gs.connect("locale_changed", cb)
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb):
+			gs.disconnect("locale_changed", cb)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if _title_lbl != null:
+		_title_lbl.text = tr("RECONNECT_MODAL_TITLE")
+	if _subtitle_lbl != null:
+		_subtitle_lbl.text = tr("RECONNECT_MODAL_SUBTITLE")
+	if _return_btn != null:
+		_return_btn.text = tr("RECONNECT_BTN_RETURN_BUNKER")
+	if _resume_btn != null:
+		_resume_btn.text = tr("RECONNECT_BTN_RESUME")
+	for slot: int in [1, 2]:
+		var ui: Dictionary = _slot_ui.get(slot, {})
+		var kbm_btn: Button = ui.get("kbm_btn") as Button
+		if kbm_btn != null:
+			kbm_btn.text = tr("RECONNECT_BTN_SWITCH_KBM")
 	_refresh_all_slots()
 
 
@@ -210,14 +240,14 @@ func _build_ui() -> void:
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(title_col)
 
-	var title_lbl := Label.new()
-	title_lbl.name = "ReconnectModalTitle"
-	title_lbl.text = "CONTROLLER DISCONNESSO"
-	UiThemeFactory.style_outlined_label(title_lbl, 30, UiThemeFactory.COL_TEXT, 3)
-	title_col.add_child(title_lbl)
+	_title_lbl = Label.new()
+	_title_lbl.name = "ReconnectModalTitle"
+	_title_lbl.text = tr("RECONNECT_MODAL_TITLE")
+	UiThemeFactory.style_outlined_label(_title_lbl, 30, UiThemeFactory.COL_TEXT, 3)
+	title_col.add_child(_title_lbl)
 
 	_subtitle_lbl = UiThemeFactory.make_label(
-		"MATCH IN PAUSA · Riconnetti un pad o cambia dispositivo per riprendere",
+		tr("RECONNECT_MODAL_SUBTITLE"),
 		"label",
 		UiThemeFactory.COL_DOSSIER,
 		UiThemeFactory.MAX_TEXT_SCALE,
@@ -245,7 +275,7 @@ func _build_ui() -> void:
 
 	_return_btn = Button.new()
 	_return_btn.name = "ReturnToBunkerButton"
-	_return_btn.text = "Torna al Bunker"
+	_return_btn.text = tr("RECONNECT_BTN_RETURN_BUNKER")
 	_return_btn.custom_minimum_size = Vector2(180, 44)
 	_return_btn.pressed.connect(_on_return_pressed)
 	footer_row.add_child(_return_btn)
@@ -257,7 +287,7 @@ func _build_ui() -> void:
 
 	_resume_btn = Button.new()
 	_resume_btn.name = "ResumeMatchButton"
-	_resume_btn.text = "RIPRENDI MATCH"
+	_resume_btn.text = tr("RECONNECT_BTN_RESUME")
 	_resume_btn.custom_minimum_size = Vector2(210, 44)
 	_resume_btn.disabled = true
 	_resume_btn.pressed.connect(_on_resume_pressed)
@@ -289,7 +319,7 @@ func _build_slot_card(slot: int, parent: Control) -> Dictionary:
 	vbox.add_child(head)
 
 	var title_lbl := UiThemeFactory.make_label(
-		"GIOCATORE %d (P%d)" % [slot, slot], "19", UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
+		tr("RECONNECT_SLOT_PLAYER_FMT") % [slot, slot], "19", UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title_lbl)
@@ -315,10 +345,10 @@ func _build_slot_card(slot: int, parent: Control) -> Dictionary:
 	status_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mid.add_child(status_lbl)
 
-	# Bottom action: Passa a Tastiera / Mouse (+ height-matched spacer when hidden)
+	# Bottom action: Switch to Keyboard / Mouse (+ height-matched spacer when hidden)
 	var kbm_btn := Button.new()
 	kbm_btn.name = "FallbackKeyboardButtonP%d" % slot
-	kbm_btn.text = "Passa a Tastiera / Mouse"
+	kbm_btn.text = tr("RECONNECT_BTN_SWITCH_KBM")
 	kbm_btn.custom_minimum_size = Vector2(0, 42)
 	kbm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kbm_btn.pressed.connect(_on_kbm_fallback_pressed.bind(slot))
@@ -446,11 +476,11 @@ func _refresh_slot_card(slot: int) -> void:
 	var kbm_btn: Button = ui["kbm_btn"] as Button
 	var kbm_spacer: Control = ui["kbm_spacer"] as Control
 
-	title_lbl.text = "GIOCATORE %d (CPU)" % slot if is_cpu else "GIOCATORE %d (P%d)" % [slot, slot]
+	title_lbl.text = (tr("RECONNECT_SLOT_CPU_FMT") % slot) if is_cpu else (tr("RECONNECT_SLOT_PLAYER_FMT") % [slot, slot])
 
 	var border_col: Color = UiThemeFactory.COL_ACCENT
 	var bg_col: Color = Color(0.050, 0.102, 0.068, 0.86)
-	var badge_text: String = "CONNESSO"
+	var badge_text: String = tr("RECONNECT_BADGE_CONNECTED")
 	var badge_col: Color = UiThemeFactory.COL_ACCENT
 
 	if is_cpu:
@@ -460,18 +490,18 @@ func _refresh_slot_card(slot: int) -> void:
 		badge_col = UiThemeFactory.COL_CYAN
 		icon_badge.icon_mode = ICON_MODE_CPU
 		icon_badge.icon_color = UiThemeFactory.COL_CYAN
-		status_lbl.text = label_txt if not label_txt.is_empty() else "CONTROLLATO DA CPU"
+		status_lbl.text = label_txt if not label_txt.is_empty() else tr("RECONNECT_STATUS_CPU")
 		UiThemeFactory.apply_heading(status_lbl)
 		kbm_btn.visible = false
 		kbm_spacer.visible = true
 	elif not connected:
 		border_col = UiThemeFactory.COL_DANGER
 		bg_col = Color(0.118, 0.052, 0.062, 0.86)
-		badge_text = "DISCONNESSO"
+		badge_text = tr("RECONNECT_BADGE_DISCONNECTED")
 		badge_col = UiThemeFactory.COL_DANGER
 		icon_badge.icon_mode = ICON_MODE_DISCONNECTED
 		icon_badge.icon_color = UiThemeFactory.COL_DANGER
-		status_lbl.text = "Premi un tasto sul pad per assegnare"
+		status_lbl.text = tr("RECONNECT_PROMPT_PRESS_PAD")
 		UiThemeFactory.apply_label(status_lbl)
 		kbm_btn.visible = true
 		kbm_btn.disabled = false
@@ -480,17 +510,17 @@ func _refresh_slot_card(slot: int) -> void:
 		border_col = UiThemeFactory.COL_ACCENT
 		bg_col = Color(0.050, 0.102, 0.068, 0.86)
 		if mode == "kbm":
-			badge_text = "TASTIERA"
+			badge_text = tr("RECONNECT_BADGE_KEYBOARD")
 			badge_col = UiThemeFactory.COL_ACCENT
 			icon_badge.icon_mode = ICON_MODE_KEYBOARD
 			icon_badge.icon_color = UiThemeFactory.COL_ACCENT
-			status_lbl.text = label_txt if not label_txt.is_empty() else "TASTIERA / MOUSE"
+			status_lbl.text = label_txt if not label_txt.is_empty() else tr("INPUT_DEVICE_KBM")
 		else:
-			badge_text = "CONNESSO"
+			badge_text = tr("RECONNECT_BADGE_CONNECTED")
 			badge_col = UiThemeFactory.COL_ACCENT
 			icon_badge.icon_mode = ICON_MODE_PAD
 			icon_badge.icon_color = UiThemeFactory.COL_ACCENT
-			status_lbl.text = label_txt if not label_txt.is_empty() else "GAMEPAD"
+			status_lbl.text = label_txt if not label_txt.is_empty() else tr("INPUT_DEVICE_GAMEPAD")
 		UiThemeFactory.apply_font_size(status_lbl, 20)
 		kbm_btn.visible = false
 		kbm_spacer.visible = true

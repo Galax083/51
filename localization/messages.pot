@@ -3226,3 +3226,1363 @@ msgstr ""
 
 msgid "SETTINGS_RESET_PC"
 msgstr ""
+
+# --- Synced pre-existing input/remap keys ---
+
+msgid "INPUT_ACTION_CAM_DOWN"
+msgstr ""
+
+msgid "INPUT_ACTION_CAM_LEFT"
+msgstr ""
+
+msgid "INPUT_ACTION_CAM_RIGHT"
+msgstr ""
+
+msgid "INPUT_ACTION_CAM_UP"
+msgstr ""
+
+msgid "INPUT_ACTION_HELP"
+msgstr ""
+
+msgid "INPUT_ACTION_HUB_INTERACT"
+msgstr ""
+
+msgid "INPUT_ACTION_HUB_QUICK_MENU"
+msgstr ""
+
+msgid "INPUT_ACTION_INTERACT"
+msgstr ""
+
+msgid "INPUT_ACTION_SWITCH_1"
+msgstr ""
+
+msgid "INPUT_ACTION_SWITCH_2"
+msgstr ""
+
+msgid "INPUT_ACTION_SWITCH_3"
+msgstr ""
+
+msgid "INPUT_ACTION_SWITCH_4"
+msgstr ""
+
+msgid "INPUT_ACTION_SWITCH_NEXT"
+msgstr ""
+
+msgid "INPUT_ACTION_TOGGLE_AUTO_CAM"
+msgstr ""
+
+msgid "INPUT_ACTION_TRAINING_PANEL"
+msgstr ""
+
+msgid "INPUT_ACTION_TRAINING_RESET"
+msgstr ""
+
+msgid "SETTINGS_REMAP_CAT_CAMERA"
+msgstr ""
+
+msgid "SETTINGS_REMAP_CAT_COMBAT"
+msgstr ""
+
+msgid "SETTINGS_REMAP_CAT_HUB_WORLD"
+msgstr ""
+
+msgid "SETTINGS_REMAP_CAT_MENUS_TRAINING"
+msgstr ""
+
+msgid "SETTINGS_REMAP_CAT_MOVEMENT"
+msgstr ""
+
+msgid "SETTINGS_REMAP_PAUSE_PROTECTED"
+msgstr ""
+
+msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
+msgstr ""
+
+msgid "SETTINGS_REMAP_UNBOUND_FMT"
+msgstr ""
+
+# --- Full gettext migration (Waves 1-5) ---
+
+msgid "ALBUM_JUKEBOX_STATUS_MUTED_FMT"
+msgstr ""
+
+msgid "ALBUM_JUKEBOX_STATUS_PLAYING_FMT"
+msgstr ""
+
+msgid "ALBUM_JUKEBOX_STATUS_STOPPED"
+msgstr ""
+
+msgid "ALBUM_JUKEBOX_TAG_PLAYING"
+msgstr ""
+
+msgid "CAPTION_AMB_STRAGER_SHRINE"
+msgstr ""
+
+msgid "CAPTION_AMB_STRAGER_TAPE"
+msgstr ""
+
+msgid "CAPTION_AMB_STRAGER_WIND"
+msgstr ""
+
+msgid "CAPTION_ANN_FALLBACK_FMT"
+msgstr ""
+
+msgid "CAPTION_ANN_FIGHT"
+msgstr ""
+
+msgid "CAPTION_ANN_JANKIE_LINK"
+msgstr ""
+
+msgid "CAPTION_ANN_KO"
+msgstr ""
+
+msgid "CAPTION_ANN_ROUND"
+msgstr ""
+
+msgid "CAPTION_DIR_BACK"
+msgstr ""
+
+msgid "CAPTION_DIR_BACK_LEFT"
+msgstr ""
+
+msgid "CAPTION_DIR_BACK_RIGHT"
+msgstr ""
+
+msgid "CAPTION_DIR_LEFT"
+msgstr ""
+
+msgid "CAPTION_DIR_RIGHT"
+msgstr ""
+
+msgid "CAPTION_SFX_DOSSIER"
+msgstr ""
+
+msgid "CAPTION_SFX_FATALITY"
+msgstr ""
+
+msgid "CAPTION_SFX_GLITCH"
+msgstr ""
+
+msgid "CAPTION_SFX_HIT"
+msgstr ""
+
+msgid "CAPTION_SFX_OCCULT"
+msgstr ""
+
+msgid "CAPTION_SFX_PLASMA"
+msgstr ""
+
+msgid "CAPTION_SFX_RADIO_STATIC"
+msgstr ""
+
+msgid "CAPTION_SFX_RELAY_ON"
+msgstr ""
+
+msgid "CAPTION_SFX_SHRINE_CHIME"
+msgstr ""
+
+msgid "CAPTION_SFX_SLAM"
+msgstr ""
+
+msgid "CAPTION_SFX_SWITCH"
+msgstr ""
+
+msgid "CAPTION_SFX_TAPE_REVERSE"
+msgstr ""
+
+msgid "HUB_BANNER_INTERACT_FMT"
+msgstr ""
+
+msgid "HUB_BANNER_SEALED_FMT"
+msgstr ""
+
+msgid "HUB_EXIT_CONFIRM_BTN"
+msgstr ""
+
+msgid "HUB_EXIT_DESC"
+msgstr ""
+
+msgid "HUB_EXIT_STAY_BTN"
+msgstr ""
+
+msgid "HUB_EXIT_TITLE"
+msgstr ""
+
+msgid "HUB_HINT_BAR_FALLBACK_FMT"
+msgstr ""
+
+msgid "HUB_HINT_BAR_TOKENS_FMT"
+msgstr ""
+
+msgid "HUB_INTERACT_DEFAULT_SECTOR"
+msgstr ""
+
+msgid "HUB_INTERACT_DEFAULT_TITLE"
+msgstr ""
+
+msgid "HUB_MM_CLOSE_BTN"
+msgstr ""
+
+msgid "HUB_MM_COL_COMBAT"
+msgstr ""
+
+msgid "HUB_MM_COL_SYSTEM"
+msgstr ""
+
+msgid "HUB_MM_DOSSIER_SUB"
+msgstr ""
+
+msgid "HUB_MM_DOSSIER_TITLE"
+msgstr ""
+
+msgid "HUB_MM_EXIT_TITLE"
+msgstr ""
+
+msgid "HUB_MM_FOOTER_PROMPT"
+msgstr ""
+
+msgid "HUB_MM_IDME_SUB"
+msgstr ""
+
+msgid "HUB_MM_IDME_TITLE"
+msgstr ""
+
+msgid "HUB_MM_SETTINGS_SUB"
+msgstr ""
+
+msgid "HUB_MM_SETTINGS_TITLE"
+msgstr ""
+
+msgid "HUB_MM_STATUS_AGENT_FMT"
+msgstr ""
+
+msgid "HUB_MM_STATUS_GUEST"
+msgstr ""
+
+msgid "HUB_MM_TELEPORT_TOGGLE_FMT"
+msgstr ""
+
+msgid "HUB_MM_TITLE"
+msgstr ""
+
+msgid "HUB_MM_TOURNAMENT_SUB"
+msgstr ""
+
+msgid "HUB_MM_TOURNAMENT_TITLE"
+msgstr ""
+
+msgid "HUB_MM_TRAINING_SUB"
+msgstr ""
+
+msgid "HUB_MM_TRAINING_TITLE"
+msgstr ""
+
+msgid "HUB_MM_VERSUS_SUB"
+msgstr ""
+
+msgid "HUB_MM_VERSUS_TITLE"
+msgstr ""
+
+msgid "HUB_MONITOR_PAUSE"
+msgstr ""
+
+msgid "HUB_MONITOR_RESUME"
+msgstr ""
+
+msgid "HUB_MONITOR_SECTOR"
+msgstr ""
+
+msgid "HUB_MONITOR_SIGN_FMT"
+msgstr ""
+
+msgid "HUB_MONITOR_STATE_PAUSED"
+msgstr ""
+
+msgid "HUB_MONITOR_STATE_PLAYING"
+msgstr ""
+
+msgid "HUB_SAVE_REC_BADGE"
+msgstr ""
+
+msgid "HUB_SAVE_REC_BODY_DEFAULT"
+msgstr ""
+
+msgid "HUB_SAVE_REC_CHECKSUM_CORRUPT"
+msgstr ""
+
+msgid "HUB_SAVE_REC_CHECKSUM_INTEGRITY"
+msgstr ""
+
+msgid "HUB_SAVE_REC_DIALOG_FILTER"
+msgstr ""
+
+msgid "HUB_SAVE_REC_DIALOG_TITLE"
+msgstr ""
+
+msgid "HUB_SAVE_REC_FILE_FMT"
+msgstr ""
+
+msgid "HUB_SAVE_REC_HEADING"
+msgstr ""
+
+msgid "HUB_SAVE_REC_HELPER"
+msgstr ""
+
+msgid "HUB_SAVE_REC_IMPORT_BTN"
+msgstr ""
+
+msgid "HUB_SAVE_REC_IMPORT_ERR_DEFAULT"
+msgstr ""
+
+msgid "HUB_SAVE_REC_NEW_PROFILE_BTN"
+msgstr ""
+
+msgid "HUB_SEALED_CLOSE_BTN"
+msgstr ""
+
+msgid "HUB_SEALED_DEFAULT_MSG"
+msgstr ""
+
+msgid "HUB_SEALED_DEFAULT_TITLE"
+msgstr ""
+
+msgid "HUB_SEALED_TAG"
+msgstr ""
+
+msgid "HUB_SEALED_TITLE_FMT"
+msgstr ""
+
+msgid "HUB_SECTOR_CENTER_FOCUS"
+msgstr ""
+
+msgid "HUB_SECTOR_EXIT_THRESHOLD"
+msgstr ""
+
+msgid "HUB_SECTOR_EXPLORATION"
+msgstr ""
+
+msgid "HUB_SECTOR_LEFT_WING"
+msgstr ""
+
+msgid "HUB_SECTOR_RIGHT_WING"
+msgstr ""
+
+msgid "HUB_SECTOR_STORY"
+msgstr ""
+
+msgid "HUB_SEC_ALBUM_SUB"
+msgstr ""
+
+msgid "HUB_SEC_ALBUM_TITLE"
+msgstr ""
+
+msgid "HUB_SEC_BUNKER_FILES_SUB"
+msgstr ""
+
+msgid "HUB_SEC_BUNKER_FILES_TITLE"
+msgstr ""
+
+msgid "HUB_SEC_EXIT_SUB"
+msgstr ""
+
+msgid "HUB_SEC_EXIT_TITLE"
+msgstr ""
+
+msgid "HUB_SEC_IDME_SUB"
+msgstr ""
+
+msgid "HUB_SEC_IDME_TITLE"
+msgstr ""
+
+msgid "HUB_SEC_NUOVO_MONDO_SUB"
+msgstr ""
+
+msgid "HUB_SEC_NUOVO_MONDO_TITLE"
+msgstr ""
+
+msgid "HUB_SEC_RESEARCH_SUB"
+msgstr ""
+
+msgid "HUB_SEC_RESEARCH_TITLE"
+msgstr ""
+
+msgid "HUB_SEC_SETTINGS_SUB"
+msgstr ""
+
+msgid "HUB_SEC_SETTINGS_TITLE"
+msgstr ""
+
+msgid "HUB_SEC_STORY_SUB"
+msgstr ""
+
+msgid "HUB_SEC_STORY_TITLE"
+msgstr ""
+
+msgid "HUB_SEC_TOURNAMENT_SUB"
+msgstr ""
+
+msgid "HUB_SEC_TOURNAMENT_TITLE"
+msgstr ""
+
+msgid "HUB_TOAST_AGENT_REGISTERED_FMT"
+msgstr ""
+
+msgid "HUB_TOAST_BACKUP_RESTORED_FMT"
+msgstr ""
+
+msgid "HUB_TOAST_BAK_RECOVERED"
+msgstr ""
+
+msgid "HUB_TOAST_BUNKER_FILE_UNAVAILABLE"
+msgstr ""
+
+msgid "HUB_TOAST_GAMEPAD_CONNECTED_FMT"
+msgstr ""
+
+msgid "HUB_TOAST_GAMEPAD_DISCONNECTED"
+msgstr ""
+
+msgid "HUB_TOAST_GUEST_ACTIVE"
+msgstr ""
+
+msgid "HUB_TOAST_GUEST_AUTO"
+msgstr ""
+
+msgid "HUB_TOAST_MONITOR_STATE_FMT"
+msgstr ""
+
+msgid "HUB_TOAST_OVERLAY_UNAVAILABLE"
+msgstr ""
+
+msgid "HUB_TOAST_SCENE_OPEN_ERR_FMT"
+msgstr ""
+
+msgid "HUB_TOAST_TELEPORT_DONE"
+msgstr ""
+
+msgid "HUB_TOAST_WELCOME_AGENT_FMT"
+msgstr ""
+
+msgid "HUD_A11Y_ENERGY_BAR"
+msgstr ""
+
+msgid "HUD_A11Y_PARTY_FMT"
+msgstr ""
+
+msgid "HUD_A11Y_PROMPT"
+msgstr ""
+
+msgid "HUD_A11Y_RELAY_BAR"
+msgstr ""
+
+msgid "HUD_A11Y_RELAY_VAL_FMT"
+msgstr ""
+
+msgid "HUD_A11Y_TOAST"
+msgstr ""
+
+msgid "HUD_ENERGY_LABEL"
+msgstr ""
+
+msgid "IDME_A11Y_AVATAR_BADGE_FMT"
+msgstr ""
+
+msgid "IDME_A11Y_FAV_FIGHTER_FMT"
+msgstr ""
+
+msgid "IDME_A11Y_RANDOM_TAG_DESC"
+msgstr ""
+
+msgid "IDME_A11Y_RANDOM_TAG_NAME"
+msgstr ""
+
+msgid "IDME_A11Y_RANDOM_TAG_TOOLTIP"
+msgstr ""
+
+msgid "IDME_A11Y_TAG_INPUT"
+msgstr ""
+
+msgid "IDME_BACKUP_RESTORED_FULL_FMT"
+msgstr ""
+
+msgid "IDME_ERR_CREATE_PROFILE"
+msgstr ""
+
+msgid "IDME_ERR_EXPORT_BACKUP_HINT_FMT"
+msgstr ""
+
+msgid "IDME_ERR_IMPORT_BACKUP_HINT"
+msgstr ""
+
+msgid "IDME_ERR_SWITCH_PROFILE_HINT_FMT"
+msgstr ""
+
+msgid "IDME_ERR_UPDATE_IDENTITY_PREFIX"
+msgstr ""
+
+msgid "IDME_FIELD_FAV_FIGHTER"
+msgstr ""
+
+msgid "IDME_FIELD_TAG"
+msgstr ""
+
+msgid "IDME_TAG_FORMAT_HINT"
+msgstr ""
+
+msgid "IDME_TAG_PLACEHOLDER_EXAMPLE"
+msgstr ""
+
+msgid "IDME_TAG_RECOVERY_HINT"
+msgstr ""
+
+msgid "INPUT_DEVICE_GAMEPAD"
+msgstr ""
+
+msgid "MATCH_BANNER_CAMERA_FMT"
+msgstr ""
+
+msgid "MATCH_BANNER_KO_P1"
+msgstr ""
+
+msgid "MATCH_BANNER_KO_P2_FMT"
+msgstr ""
+
+msgid "MATCH_BANNER_NO_REC"
+msgstr ""
+
+msgid "MATCH_BANNER_OWL_CAGE_OFF"
+msgstr ""
+
+msgid "MATCH_BANNER_OWL_CAGE_ON"
+msgstr ""
+
+msgid "MATCH_BANNER_PLAY_ACTIVE_FMT"
+msgstr ""
+
+msgid "MATCH_BANNER_PLAY_STOP"
+msgstr ""
+
+msgid "MATCH_BANNER_REC_ACTIVE"
+msgstr ""
+
+msgid "MATCH_BANNER_REC_CANCELLED"
+msgstr ""
+
+msgid "MATCH_BANNER_REC_SAVED_FMT"
+msgstr ""
+
+msgid "MATCH_BANNER_SUBSTITUTION"
+msgstr ""
+
+msgid "MATCH_BANNER_TIME_OVER_DRAW"
+msgstr ""
+
+msgid "MATCH_BANNER_TIME_OVER_P1"
+msgstr ""
+
+msgid "MATCH_BANNER_TIME_OVER_P2_FMT"
+msgstr ""
+
+msgid "MATCH_CAM_AUTO"
+msgstr ""
+
+msgid "MATCH_CAM_CLASSIC"
+msgstr ""
+
+msgid "MATCH_CAM_SHOULDER"
+msgstr ""
+
+msgid "MATCH_COMBO_DMG_FMT"
+msgstr ""
+
+msgid "MATCH_COMBO_HITS_FMT"
+msgstr ""
+
+msgid "MATCH_COMBO_HIT_SINGLE"
+msgstr ""
+
+msgid "MATCH_DENY_SP_FMT"
+msgstr ""
+
+msgid "MATCH_DENY_SUB_CD_FMT"
+msgstr ""
+
+msgid "MATCH_DENY_SUB_UNAVAIL_FMT"
+msgstr ""
+
+msgid "MATCH_DOCK_2P_SUFFIX"
+msgstr ""
+
+msgid "MATCH_DOCK_BLOCK"
+msgstr ""
+
+msgid "MATCH_DOCK_DASH"
+msgstr ""
+
+msgid "MATCH_DOCK_GRAB"
+msgstr ""
+
+msgid "MATCH_DOCK_HEAVY"
+msgstr ""
+
+msgid "MATCH_DOCK_LIGHT"
+msgstr ""
+
+msgid "MATCH_DOCK_MOVE"
+msgstr ""
+
+msgid "MATCH_DOCK_MOVELIST_FMT"
+msgstr ""
+
+msgid "MATCH_DOCK_MOVELIST_TAG"
+msgstr ""
+
+msgid "MATCH_DOCK_PANEL"
+msgstr ""
+
+msgid "MATCH_DOCK_PLAY"
+msgstr ""
+
+msgid "MATCH_DOCK_REC"
+msgstr ""
+
+msgid "MATCH_DOCK_RESET"
+msgstr ""
+
+msgid "MATCH_DOCK_SPECIAL"
+msgstr ""
+
+msgid "MATCH_DOCK_SUB"
+msgstr ""
+
+msgid "MATCH_DRILL_BACK_DOSSIER"
+msgstr ""
+
+msgid "MATCH_DRILL_COMPLETED_BADGE"
+msgstr ""
+
+msgid "MATCH_DRILL_COMPLETED_BANNER"
+msgstr ""
+
+msgid "MATCH_DRILL_FREE_TELEMETRY"
+msgstr ""
+
+msgid "MATCH_DRILL_IN_PROGRESS"
+msgstr ""
+
+msgid "MATCH_DRILL_MOVE_FALLBACK"
+msgstr ""
+
+msgid "MATCH_DRILL_RETRY_BTN"
+msgstr ""
+
+msgid "MATCH_DRILL_TITLE_FMT"
+msgstr ""
+
+msgid "MATCH_DUMMY_BLOCK"
+msgstr ""
+
+msgid "MATCH_DUMMY_COUNTER"
+msgstr ""
+
+msgid "MATCH_DUMMY_CPU"
+msgstr ""
+
+msgid "MATCH_DUMMY_GUARD_AFTER"
+msgstr ""
+
+msgid "MATCH_DUMMY_RECORD_PLAYBACK"
+msgstr ""
+
+msgid "MATCH_DUMMY_STAND"
+msgstr ""
+
+msgid "MATCH_END_BTN_CHAR_SELECT"
+msgstr ""
+
+msgid "MATCH_END_BTN_NEW_BRACKET"
+msgstr ""
+
+msgid "MATCH_END_BTN_NEXT_ROUND"
+msgstr ""
+
+msgid "MATCH_END_BTN_REMATCH"
+msgstr ""
+
+msgid "MATCH_END_BTN_RETURN"
+msgstr ""
+
+msgid "MATCH_END_BTN_STAGE_SELECT"
+msgstr ""
+
+msgid "MATCH_END_CHAMPION_FMT"
+msgstr ""
+
+msgid "MATCH_END_COMBO_1P_FMT"
+msgstr ""
+
+msgid "MATCH_END_COMBO_2P_FMT"
+msgstr ""
+
+msgid "MATCH_END_NEXT_ROUND_FMT"
+msgstr ""
+
+msgid "MATCH_END_SUMMARY_FMT"
+msgstr ""
+
+msgid "MATCH_END_TITLE_LOSS"
+msgstr ""
+
+msgid "MATCH_END_TITLE_P2_WIN"
+msgstr ""
+
+msgid "MATCH_END_TITLE_WIN"
+msgstr ""
+
+msgid "MATCH_HOLD_PAUSE_FMT"
+msgstr ""
+
+msgid "MATCH_JANKIE_READY"
+msgstr ""
+
+msgid "MATCH_MOKUJIN_LABEL"
+msgstr ""
+
+msgid "MATCH_POPUP_BLOCK_FMT"
+msgstr ""
+
+msgid "MATCH_POPUP_GRAB"
+msgstr ""
+
+msgid "MATCH_RP_TOURNAMENT_FMT"
+msgstr ""
+
+msgid "MATCH_RP_TRAINING_FMT"
+msgstr ""
+
+msgid "MATCH_SLOT_CPU"
+msgstr ""
+
+msgid "MATCH_SLOT_KB_P1"
+msgstr ""
+
+msgid "MATCH_SLOT_KB_P2"
+msgstr ""
+
+msgid "MATCH_SUB_READY_FMT"
+msgstr ""
+
+msgid "MATCH_TRAINING_PILL"
+msgstr ""
+
+msgid "MATCH_TRAIN_A11Y_CHECKLIST"
+msgstr ""
+
+msgid "MATCH_TRAIN_A11Y_CLEAR_DESC"
+msgstr ""
+
+msgid "MATCH_TRAIN_A11Y_CLEAR_NAME"
+msgstr ""
+
+msgid "MATCH_TRAIN_CHECKLIST_FMT"
+msgstr ""
+
+msgid "MATCH_TRAIN_DUMMY_FMT"
+msgstr ""
+
+msgid "MATCH_TRAIN_DUMMY_MOKUJIN"
+msgstr ""
+
+msgid "MATCH_TRAIN_HEADER"
+msgstr ""
+
+msgid "MATCH_TRAIN_POS_CENTER"
+msgstr ""
+
+msgid "MATCH_TRAIN_POS_LEFT"
+msgstr ""
+
+msgid "MATCH_TRAIN_POS_RIGHT"
+msgstr ""
+
+msgid "MATCH_TRAIN_RESET_BTN"
+msgstr ""
+
+msgid "MATCH_TRAIN_TOGGLE_HITBOX"
+msgstr ""
+
+msgid "MATCH_TRAIN_TOGGLE_OWL_CAGE"
+msgstr ""
+
+msgid "MATCH_TRAIN_TOGGLE_TELEMETRY"
+msgstr ""
+
+msgid "MONITOR_ARENA_FEED_CAPTION"
+msgstr ""
+
+msgid "MONITOR_CAPTION_FMT"
+msgstr ""
+
+msgid "MONITOR_HUB_CCTV_CAPTION"
+msgstr ""
+
+msgid "MOVELIST_BADGE_ARMOR"
+msgstr ""
+
+msgid "MOVELIST_BADGE_LAUNCH"
+msgstr ""
+
+msgid "MOVELIST_BADGE_LOW"
+msgstr ""
+
+msgid "MOVELIST_BADGE_UNBLOCKABLE"
+msgstr ""
+
+msgid "MOVELIST_CAT_BASE_SUB"
+msgstr ""
+
+msgid "MOVELIST_CAT_BASE_TITLE"
+msgstr ""
+
+msgid "MOVELIST_CAT_JANKIE_SUB"
+msgstr ""
+
+msgid "MOVELIST_CAT_JANKIE_TITLE"
+msgstr ""
+
+msgid "MOVELIST_CAT_SPECIAL_SUB"
+msgstr ""
+
+msgid "MOVELIST_CAT_SPECIAL_TITLE"
+msgstr ""
+
+msgid "MOVELIST_FOOTER_FMT"
+msgstr ""
+
+msgid "MOVELIST_FRAME_DATA_FMT"
+msgstr ""
+
+msgid "MOVELIST_FRAME_DATA_TOGGLE"
+msgstr ""
+
+msgid "MOVELIST_PAUSED_PILL"
+msgstr ""
+
+msgid "MOVELIST_PROP_GUARD_BREAK"
+msgstr ""
+
+msgid "MOVELIST_PROP_KNOCKDOWN"
+msgstr ""
+
+msgid "MOVELIST_PROP_LAUNCHER"
+msgstr ""
+
+msgid "MOVELIST_PROP_LOW_HIT"
+msgstr ""
+
+msgid "MOVELIST_PROP_SUPER_ARMOR"
+msgstr ""
+
+msgid "MOVELIST_RESUME_FMT"
+msgstr ""
+
+msgid "MOVELIST_TITLE"
+msgstr ""
+
+msgid "NM_BEACON_EAST"
+msgstr ""
+
+msgid "NM_BEACON_NORTH"
+msgstr ""
+
+msgid "NM_BEACON_STATE_ACTIVE_FMT"
+msgstr ""
+
+msgid "NM_BEACON_STATE_INACTIVE_FMT"
+msgstr ""
+
+msgid "NM_BEACON_WEST"
+msgstr ""
+
+msgid "NM_COMBO_BRUTAL"
+msgstr ""
+
+msgid "NM_DEST_STORY"
+msgstr ""
+
+msgid "NM_DEST_TOURNAMENT"
+msgstr ""
+
+msgid "NM_DIR_NW"
+msgstr ""
+
+msgid "NM_DIR_SW"
+msgstr ""
+
+msgid "NM_DIR_W"
+msgstr ""
+
+msgid "NM_HELP_BODY"
+msgstr ""
+
+msgid "NM_HELP_TITLE"
+msgstr ""
+
+msgid "NM_HUD_SUBTITLE"
+msgstr ""
+
+msgid "NM_HUD_TITLE"
+msgstr ""
+
+msgid "NM_PAUSE_SUB"
+msgstr ""
+
+msgid "NM_PAUSE_TITLE"
+msgstr ""
+
+msgid "NM_PROMPT_BEACON_FMT"
+msgstr ""
+
+msgid "NM_PROMPT_BUGGY"
+msgstr ""
+
+msgid "NM_PROMPT_BUNKER"
+msgstr ""
+
+msgid "NM_PROMPT_JUKEBOX"
+msgstr ""
+
+msgid "NM_PROMPT_MOKUJIN"
+msgstr ""
+
+msgid "NM_PROMPT_MOVELIST"
+msgstr ""
+
+msgid "NM_PROMPT_TOURNAMENT"
+msgstr ""
+
+msgid "NM_RADAR_ALL_ACTIVE_FMT"
+msgstr ""
+
+msgid "NM_RADAR_INIT"
+msgstr ""
+
+msgid "NM_RADAR_TARGET_FMT"
+msgstr ""
+
+msgid "NM_RICH_PRESENCE"
+msgstr ""
+
+msgid "NM_SIGN_BUNKER"
+msgstr ""
+
+msgid "NM_SIGN_MOKUJIN"
+msgstr ""
+
+msgid "NM_SIGN_TOURNAMENT"
+msgstr ""
+
+msgid "NM_SPEEDOMETER_FMT"
+msgstr ""
+
+msgid "NM_STATUS_BEACONS_FMT"
+msgstr ""
+
+msgid "NM_TOAST_AUTOCAM_OFF"
+msgstr ""
+
+msgid "NM_TOAST_AUTOCAM_ON"
+msgstr ""
+
+msgid "NM_TOAST_BEACON_ACTIVE"
+msgstr ""
+
+msgid "NM_TOAST_JUKEBOX_FMT"
+msgstr ""
+
+msgid "PAUSE_ARENA_SUBTITLE"
+msgstr ""
+
+msgid "PAUSE_ARENA_TITLE_MATCH"
+msgstr ""
+
+msgid "PAUSE_ARENA_TITLE_TRAINING"
+msgstr ""
+
+msgid "PAUSE_BADGE_MATCH_1V1"
+msgstr ""
+
+msgid "PAUSE_BADGE_TOURNAMENT"
+msgstr ""
+
+msgid "PAUSE_BADGE_TRAINING"
+msgstr ""
+
+msgid "PAUSE_BTN_BACK_TO_PAUSE"
+msgstr ""
+
+msgid "PAUSE_BTN_CONFIRM_EXIT"
+msgstr ""
+
+msgid "PAUSE_BTN_EXIT_MATCH"
+msgstr ""
+
+msgid "PAUSE_BTN_FORFEIT_TOURNAMENT"
+msgstr ""
+
+msgid "PAUSE_BTN_MOVELIST"
+msgstr ""
+
+msgid "PAUSE_BTN_RESET_TRAINING"
+msgstr ""
+
+msgid "PAUSE_BTN_RESTART"
+msgstr ""
+
+msgid "PAUSE_BTN_RESTART_MATCH"
+msgstr ""
+
+msgid "PAUSE_BTN_RESUME"
+msgstr ""
+
+msgid "PAUSE_BTN_RETURN_TERMINAL"
+msgstr ""
+
+msgid "PAUSE_BTN_SETTINGS"
+msgstr ""
+
+msgid "PAUSE_BTN_TRAINING_PANEL"
+msgstr ""
+
+msgid "PAUSE_CD_SUB"
+msgstr ""
+
+msgid "PAUSE_CD_TITLE"
+msgstr ""
+
+msgid "PAUSE_COUNTDOWN_BADGE"
+msgstr ""
+
+msgid "PAUSE_CTX_1V1_FMT"
+msgstr ""
+
+msgid "PAUSE_CTX_LOCAL_FMT"
+msgstr ""
+
+msgid "PAUSE_CTX_TOURNAMENT_FMT"
+msgstr ""
+
+msgid "PAUSE_CTX_TRAINING_FMT"
+msgstr ""
+
+msgid "PAUSE_EXIT_CONFIRM_BTN"
+msgstr ""
+
+msgid "PAUSE_EXIT_SUB"
+msgstr ""
+
+msgid "PAUSE_EXIT_TITLE"
+msgstr ""
+
+msgid "PAUSE_EXIT_WARN_1V1"
+msgstr ""
+
+msgid "PAUSE_EXIT_WARN_TOURNAMENT"
+msgstr ""
+
+msgid "PAUSE_EXIT_WARN_TRAINING"
+msgstr ""
+
+msgid "PAUSE_FOOTER_2P_HOLD"
+msgstr ""
+
+msgid "PAUSE_FOOTER_HINT"
+msgstr ""
+
+msgid "PAUSE_FOOTER_INPUT_FMT"
+msgstr ""
+
+msgid "PAUSE_FORFEIT_CONFIRM_MSG"
+msgstr ""
+
+msgid "PAUSE_MATCH_TITLE"
+msgstr ""
+
+msgid "PAUSE_MODE_1V1_FMT"
+msgstr ""
+
+msgid "PAUSE_MODE_LOCAL_2P"
+msgstr ""
+
+msgid "PAUSE_MODE_TOURNAMENT_FMT"
+msgstr ""
+
+msgid "PAUSE_MODE_TRAINING"
+msgstr ""
+
+msgid "PAUSE_MOVELIST_COUNT_FMT"
+msgstr ""
+
+msgid "PAUSE_MOVELIST_DMG_FMT"
+msgstr ""
+
+msgid "PAUSE_MOVELIST_FOOTER"
+msgstr ""
+
+msgid "PAUSE_MOVELIST_SUB_DEFAULT"
+msgstr ""
+
+msgid "PAUSE_MOVELIST_TITLE_FMT"
+msgstr ""
+
+msgid "PAUSE_MOVE_FALLBACK_HEAVY"
+msgstr ""
+
+msgid "PAUSE_MOVE_FALLBACK_LIGHT"
+msgstr ""
+
+msgid "PAUSE_MOVE_FALLBACK_SPECIAL"
+msgstr ""
+
+msgid "PAUSE_MOVE_FALLBACK_SUB"
+msgstr ""
+
+msgid "PAUSE_RESTART_BTN_1V1"
+msgstr ""
+
+msgid "PAUSE_RESTART_BTN_TOURNAMENT"
+msgstr ""
+
+msgid "PAUSE_RESTART_BTN_TRAINING"
+msgstr ""
+
+msgid "PAUSE_RESTART_DESC_1V1"
+msgstr ""
+
+msgid "PAUSE_RESTART_DESC_TOURNAMENT"
+msgstr ""
+
+msgid "PAUSE_RESTART_DESC_TRAINING"
+msgstr ""
+
+msgid "PAUSE_RESTART_SUB"
+msgstr ""
+
+msgid "PAUSE_RESUME_ACTION_BTN"
+msgstr ""
+
+msgid "PAUSE_RESUME_SUB"
+msgstr ""
+
+msgid "PAUSE_RESUME_TITLE"
+msgstr ""
+
+msgid "PAUSE_SECTION_ACTIONS"
+msgstr ""
+
+msgid "PAUSE_SECTION_SETTINGS"
+msgstr ""
+
+msgid "PAUSE_SETTINGS_CONTROLS_FMT"
+msgstr ""
+
+msgid "PAUSE_SETTINGS_PANE_SUB"
+msgstr ""
+
+msgid "PAUSE_SETTINGS_PANE_TITLE"
+msgstr ""
+
+msgid "PAUSE_SETTING_AUTO_CAM"
+msgstr ""
+
+msgid "PAUSE_SETTING_BLOOM"
+msgstr ""
+
+msgid "PAUSE_SETTING_GORE"
+msgstr ""
+
+msgid "PAUSE_SETTING_KB_ONLY_PRESET"
+msgstr ""
+
+msgid "PAUSE_SETTING_OUTLINE"
+msgstr ""
+
+msgid "PAUSE_SETTING_SSAO"
+msgstr ""
+
+msgid "PAUSE_SETTING_VOLUMETRIC_FOG"
+msgstr ""
+
+msgid "PAUSE_STATUS_ACTIVE"
+msgstr ""
+
+msgid "PAUSE_SUMMARY_MATCH_FMT"
+msgstr ""
+
+msgid "PAUSE_SUMMARY_TRAINING_FMT"
+msgstr ""
+
+msgid "PAUSE_TOGGLE_AUTO_CAM"
+msgstr ""
+
+msgid "PAUSE_TOGGLE_BLOOM"
+msgstr ""
+
+msgid "PAUSE_TOGGLE_GORE"
+msgstr ""
+
+msgid "PAUSE_TOGGLE_KBM_PRESET"
+msgstr ""
+
+msgid "PAUSE_TOGGLE_OUTLINE"
+msgstr ""
+
+msgid "PAUSE_TOGGLE_SSAO"
+msgstr ""
+
+msgid "PAUSE_TOGGLE_VOL_FOG"
+msgstr ""
+
+msgid "RECONNECT_BADGE_CONNECTED"
+msgstr ""
+
+msgid "RECONNECT_BADGE_DISCONNECTED"
+msgstr ""
+
+msgid "RECONNECT_BADGE_KEYBOARD"
+msgstr ""
+
+msgid "RECONNECT_BTN_RESUME"
+msgstr ""
+
+msgid "RECONNECT_BTN_RETURN_BUNKER"
+msgstr ""
+
+msgid "RECONNECT_BTN_SWITCH_KBM"
+msgstr ""
+
+msgid "RECONNECT_MODAL_SUBTITLE"
+msgstr ""
+
+msgid "RECONNECT_MODAL_TITLE"
+msgstr ""
+
+msgid "RECONNECT_PROMPT_PRESS_PAD"
+msgstr ""
+
+msgid "RECONNECT_SLOT_CPU_FMT"
+msgstr ""
+
+msgid "RECONNECT_SLOT_PLAYER_FMT"
+msgstr ""
+
+msgid "RECONNECT_STATUS_CPU"
+msgstr ""
+
+msgid "RECONNECT_STATUS_DISCONNECTED"
+msgstr ""
+
+msgid "RECOVERY_BODY_SAVE_CORRUPT"
+msgstr ""
+
+msgid "RECOVERY_BODY_SAVE_PROFILE"
+msgstr ""
+
+msgid "RECOVERY_BODY_SAVE_PROGRESS"
+msgstr ""
+
+msgid "RECOVERY_BODY_SAVE_SETTINGS"
+msgstr ""
+
+msgid "RECOVERY_BODY_SCENE_BUSY"
+msgstr ""
+
+msgid "RECOVERY_BODY_SCENE_GENERIC"
+msgstr ""
+
+msgid "RECOVERY_BODY_SCENE_HUB"
+msgstr ""
+
+msgid "RECOVERY_BTN_CLOSE"
+msgstr ""
+
+msgid "RECOVERY_BTN_NEW_PROFILE"
+msgstr ""
+
+msgid "RECOVERY_BTN_RETRY"
+msgstr ""
+
+msgid "RECOVERY_BTN_RETURN_HUB"
+msgstr ""
+
+msgid "RECOVERY_FALLBACK_GENERIC"
+msgstr ""
+
+msgid "RECOVERY_FEEDBACK_LOAD_RETRY"
+msgstr ""
+
+msgid "RECOVERY_FEEDBACK_WRITE_RETRY"
+msgstr ""
+
+msgid "RECOVERY_PILL_SAVE_LOAD"
+msgstr ""
+
+msgid "RECOVERY_PILL_SAVE_WRITE"
+msgstr ""
+
+msgid "RECOVERY_PILL_SCENE_LOAD"
+msgstr ""
+
+msgid "RECOVERY_TITLE_SAVE_CORRUPT"
+msgstr ""
+
+msgid "RECOVERY_TITLE_SAVE_PROFILE"
+msgstr ""
+
+msgid "RECOVERY_TITLE_SAVE_PROGRESS"
+msgstr ""
+
+msgid "RECOVERY_TITLE_SAVE_SETTINGS"
+msgstr ""
+
+msgid "RECOVERY_TITLE_SCENE_LOAD"
+msgstr ""
+
+msgid "SETTINGS_ACCESS_CAPTIONS_ENABLED"
+msgstr ""
+
+msgid "SETTINGS_ACCESS_CAPTION_SCALE"
+msgstr ""
+
+msgid "SETTINGS_ACCESS_SFX_CAPTIONS"
+msgstr ""
+
+msgid "SETTINGS_ACCESS_UI_TEXT_SCALE"
+msgstr ""
+
+msgid "SETTINGS_AUDIO_AUTOPLAY_TITLE_MUSIC"
+msgstr ""
+
+msgid "TITLE_LOAD_ERR_INTERRUPTED_BODY"
+msgstr ""
+
+msgid "TITLE_LOAD_ERR_INVALID_BODY"
+msgstr ""
+
+msgid "TITLE_LOAD_ERR_PILL"
+msgstr ""
+
+msgid "TITLE_LOAD_ERR_START_BODY"
+msgstr ""
+
+msgid "TITLE_MUSIC_MUTED_BTN"
+msgstr ""
+
+msgid "TITLE_MUSIC_ON_BTN"
+msgstr ""
+
+msgid "TITLE_MUSIC_STOPPED_BTN"
+msgstr ""
+
+msgid "VS_FIGHTER_TAG_FMT"
+msgstr ""

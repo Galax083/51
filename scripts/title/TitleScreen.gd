@@ -231,8 +231,8 @@ func _poll_async_loading() -> void:
 					_emit_scene_load_failure(done_path, "invalid_scene")
 				else:
 					_open_load_error_modal(
-						"ERRORE CARICAMENTO SCENA",
-						"Impossibile caricare la scena dell'arena selezionata. Puoi riprovare oppure tornare all'Hub.",
+						tr("TITLE_LOAD_ERR_TITLE"),
+						tr("TITLE_LOAD_ERR_INVALID_BODY"),
 						done_path
 					)
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -243,8 +243,8 @@ func _poll_async_loading() -> void:
 				_emit_scene_load_failure(failed_path, "load_failed")
 			else:
 				_open_load_error_modal(
-					"ERRORE CARICAMENTO SCENA",
-					"Il caricamento asincrono dell'arena è stato interrotto. Puoi riprovare oppure tornare all'Hub.",
+					tr("TITLE_LOAD_ERR_TITLE"),
+					tr("TITLE_LOAD_ERR_INTERRUPTED_BODY"),
 					failed_path
 				)
 
@@ -929,7 +929,7 @@ func _update_music_mute_button() -> void:
 	var muted: bool = AudioManager.is_music_muted()
 	var focus_sb := UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 10)
 	if muted or not playing:
-		_music_mute_btn.text = "🔇  MUSICA: MUTO [M]  •  RIATTIVA" if muted else "🔇  MUSICA: FERMA [M]  •  AVVIA"
+		_music_mute_btn.text = tr("TITLE_MUSIC_MUTED_BTN") if muted else tr("TITLE_MUSIC_STOPPED_BTN")
 		UiThemeFactory.apply_button_states(
 			_music_mute_btn,
 			UiThemeFactory.make_button_style(UiThemeFactory.COL_WARN, Color(0.16, 0.12, 0.04, 0.88), 1),
@@ -938,7 +938,7 @@ func _update_music_mute_button() -> void:
 		)
 		UiThemeFactory.set_text_color(_music_mute_btn, UiThemeFactory.COL_WARN)
 	else:
-		_music_mute_btn.text = "🔊  MUSICA: ON [M]  •  SILENZIA"
+		_music_mute_btn.text = tr("TITLE_MUSIC_ON_BTN")
 		UiThemeFactory.apply_button_states(
 			_music_mute_btn,
 			UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.18, 0.12, 0.88), 1),
@@ -969,6 +969,7 @@ func _refresh_static_ui_texts() -> void:
 		)
 	if _music_mute_btn != null:
 		_music_mute_btn.tooltip_text = tr("TITLE_MUSIC_MUTE_TOOLTIP")
+		_update_music_mute_button()
 	for entry in _menu_buttons.values():
 		var b: Button = entry.get("btn") as Button
 		if b != null and is_instance_valid(b):
@@ -1099,8 +1100,8 @@ func _start_tournament_match(mode: String = "match") -> void:
 				_emit_scene_load_failure(TOURNAMENT_SCENE_PATH, reason, err)
 			else:
 				_open_load_error_modal(
-					"ERRORE CARICAMENTO SCENA",
-					"Impossibile avviare il caricamento dell'arena. Puoi riprovare oppure tornare all'Hub.",
+					tr("TITLE_LOAD_ERR_TITLE"),
+					tr("TITLE_LOAD_ERR_START_BODY"),
 					TOURNAMENT_SCENE_PATH
 				)
 
@@ -1114,7 +1115,7 @@ func _open_load_error_modal(
 ) -> void:
 	_clear_modal_body()
 	_active_modal_kind = "load_error"
-	var pill := UiThemeFactory.make_status_pill("ERRORE CARICAMENTO", UiThemeFactory.COL_DANGER)
+	var pill := UiThemeFactory.make_status_pill(tr("TITLE_LOAD_ERR_PILL"), UiThemeFactory.COL_DANGER)
 	_modal_body.add_child(pill)
 
 	var lbl := UiThemeFactory.make_label(desc_text, "body", UiThemeFactory.COL_TEXT)
@@ -1126,7 +1127,7 @@ func _open_load_error_modal(
 	var retry_btn := Button.new()
 	retry_btn.name = "LoadErrorRetryBtn"
 	retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	retry_btn.text = "RIPROVA"
+	retry_btn.text = tr("RECOVERY_BTN_RETRY")
 	retry_btn.pressed.connect(
 		func() -> void:
 			_close_modal()
@@ -1138,7 +1139,7 @@ func _open_load_error_modal(
 	var hub_btn := Button.new()
 	hub_btn.name = "LoadErrorHubBtn"
 	hub_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hub_btn.text = "TORNA ALL'HUB"
+	hub_btn.text = tr("RECOVERY_BTN_RETURN_HUB")
 	hub_btn.pressed.connect(
 		func() -> void:
 			_close_modal()
@@ -1501,7 +1502,7 @@ func _build_settings_audio_tab() -> void:
 
 	var autoplay_chk := CheckButton.new()
 	autoplay_chk.name = "AutoplayTitleMusicCheck"
-	autoplay_chk.text = "Avvia musica automaticamente nella schermata iniziale"
+	autoplay_chk.text = tr("SETTINGS_AUDIO_AUTOPLAY_TITLE_MUSIC")
 	autoplay_chk.button_pressed = GameState.autoplay_title_music
 	autoplay_chk.toggled.connect(
 		func(pressed: bool):
@@ -1965,7 +1966,7 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(notif_dur_chk)
 
-	var text_scale_row: HBoxContainer = _add_settings_row("Scala Testo Interfaccia (100% - 200%)")
+	var text_scale_row: HBoxContainer = _add_settings_row(tr("SETTINGS_ACCESS_UI_TEXT_SCALE"))
 	var text_scale_sl: HSlider = HSlider.new()
 	text_scale_sl.name = "UiTextScaleSlider"
 	text_scale_sl.min_value = GameState.UI_TEXT_SCALE_MIN
@@ -1987,7 +1988,7 @@ func _build_settings_accessibility_tab() -> void:
 
 	var captions_chk := CheckButton.new()
 	captions_chk.name = "CaptionsEnabledChk"
-	captions_chk.text = "Sottotitoli (Closed Captions — Annunciatore e Monitor Video)"
+	captions_chk.text = tr("SETTINGS_ACCESS_CAPTIONS_ENABLED")
 	captions_chk.button_pressed = GameState.captions_enabled
 	captions_chk.toggled.connect(
 		func(pressed: bool):
@@ -1998,7 +1999,7 @@ func _build_settings_accessibility_tab() -> void:
 
 	var sfx_captions_chk := CheckButton.new()
 	sfx_captions_chk.name = "SfxCaptionsEnabledChk"
-	sfx_captions_chk.text = "Indicatori Sonori SFX e Ambiente (con direzione 3D)"
+	sfx_captions_chk.text = tr("SETTINGS_ACCESS_SFX_CAPTIONS")
 	sfx_captions_chk.button_pressed = GameState.sfx_captions_enabled
 	sfx_captions_chk.toggled.connect(
 		func(pressed: bool):
@@ -2007,7 +2008,7 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(sfx_captions_chk)
 
-	var cap_scale_row: HBoxContainer = _add_settings_row("Scala Sottotitoli (75% - 200%)")
+	var cap_scale_row: HBoxContainer = _add_settings_row(tr("SETTINGS_ACCESS_CAPTION_SCALE"))
 	var cap_scale_sl: HSlider = HSlider.new()
 	cap_scale_sl.name = "CaptionScaleSlider"
 	cap_scale_sl.min_value = GameState.CAPTION_SCALE_MIN
@@ -2120,13 +2121,13 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 			var status_lbl := UiThemeFactory.make_label("", "body", UiThemeFactory.COL_MUTED)
 			status_lbl.name = "JukeboxStatusLabel"
 			if is_playing and not cur_track.is_empty():
-				status_lbl.text = "STATO: IN RIPRODUZIONE  •  %s" % AudioManager.get_track_title(cur_track)
+				status_lbl.text = tr("ALBUM_JUKEBOX_STATUS_PLAYING_FMT") % AudioManager.get_track_title(cur_track)
 				UiThemeFactory.set_text_color(status_lbl, UiThemeFactory.COL_ACCENT)
 			elif is_muted and not cur_track.is_empty():
-				status_lbl.text = "STATO: FERMO (MUTO)  •  %s" % AudioManager.get_track_title(cur_track)
+				status_lbl.text = tr("ALBUM_JUKEBOX_STATUS_MUTED_FMT") % AudioManager.get_track_title(cur_track)
 				UiThemeFactory.set_text_color(status_lbl, UiThemeFactory.COL_WARN)
 			else:
-				status_lbl.text = "STATO: FERMO  •  Nessuna traccia attiva"
+				status_lbl.text = tr("ALBUM_JUKEBOX_STATUS_STOPPED")
 				UiThemeFactory.set_text_color(status_lbl, UiThemeFactory.COL_MUTED)
 			status_card.add_child(status_lbl)
 			for track in AudioManager.get_track_list():
@@ -2138,7 +2139,10 @@ func _refresh_album_tab(active_tab: String, restore_focus_name: String = "") -> 
 				var l := Label.new()
 				l.name = "JukeboxTrackLabel_" + tr_id
 				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				l.text = "%s  (%s)%s" % [track["title"], track["bpm"], "  [IN RIPRODUZIONE]" if is_active else ""]
+				l.text = (
+					"%s  (%s)%s"
+					% [track["title"], track["bpm"], ("  " + tr("ALBUM_JUKEBOX_TAG_PLAYING")) if is_active else ""]
+				)
 				if is_active:
 					UiThemeFactory.set_text_color(l, UiThemeFactory.COL_ACCENT)
 				row.add_child(l)

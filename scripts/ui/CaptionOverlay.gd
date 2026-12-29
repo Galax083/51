@@ -177,14 +177,14 @@ func _format_direction_prefix(world_pos: Variant) -> String:
 	var fwd_dot: float = horiz.dot(cam_fwd)
 	if fwd_dot < -0.35:
 		if right_dot < -0.35:
-			return "◄ DIETRO SX  "
+			return tr("CAPTION_DIR_BACK_LEFT") + "  "
 		if right_dot > 0.35:
-			return "DIETRO DX ►  "
-		return "▼ DIETRO  "
+			return tr("CAPTION_DIR_BACK_RIGHT") + "  "
+		return tr("CAPTION_DIR_BACK") + "  "
 	if right_dot < -0.25:
-		return "◄ SX  "
+		return tr("CAPTION_DIR_LEFT") + "  "
 	if right_dot > 0.25:
-		return "DX ►  "
+		return tr("CAPTION_DIR_RIGHT") + "  "
 	return "● "
 
 

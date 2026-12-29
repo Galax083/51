@@ -133,6 +133,17 @@ jobs:
             exit 1
           fi
 
+      - name: Run headless localization verification (verify_localization.gd)
+        run: |
+          set -euo pipefail
+          GODOT="${{ runner.temp }}/godot/godot"
+          LOG_FILE="${{ runner.temp }}/godot-verify-localization.log"
+          "$GODOT" --headless --path . -s res://scripts/tools/verify_localization.gd 2>&1 | tee "$LOG_FILE"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$LOG_FILE"; then
+            echo "::error::verify_localization.gd reported SCRIPT ERROR or Parse Error." >&2
+            exit 1
+          fi
+
       - name: Run headless project verification suite (verify_project.tscn)
         run: |
           set -euo pipefail
@@ -169,6 +180,11 @@ jobs:
           fi
           python3 -m py_compile "${files[@]}"
           echo "Compiled ${#files[@]} Python scripts in tools/ successfully."
+
+      - name: Run static localization & gettext catalog verifier
+        run: |
+          set -euo pipefail
+          python3 tools/verify_localization.py
 
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations

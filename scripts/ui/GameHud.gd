@@ -135,6 +135,20 @@ func _refresh_device_ui() -> void:
 		_device_label.text = InputPromptManager.get_compact_device_hint()
 	if _dialogue_next_btn:
 		_dialogue_next_btn.text = InputPromptManager.format_tokens(tr("HUD_DIALOGUE_NEXT"))
+	if _energy_title_label:
+		_energy_title_label.text = tr("HUD_ENERGY_LABEL")
+	if _toast_label:
+		UiThemeFactory.set_accessible_label(_toast_label, tr("HUD_A11Y_TOAST"))
+	if _prompt_label:
+		UiThemeFactory.set_accessible_label(_prompt_label, tr("HUD_A11Y_PROMPT"))
+	for i in range(GameDatabase.PLAYABLE_PROLOGUE_IDS.size()):
+		var cid := GameDatabase.PLAYABLE_PROLOGUE_IDS[i]
+		var btn: Button = _party_buttons.get(cid, null) as Button
+		if btn != null and is_instance_valid(btn):
+			var ch := GameDatabase.get_character(cid)
+			var party_a11y: String = tr("HUD_A11Y_PARTY_FMT") % [i + 1, str(ch["name"])]
+			UiThemeFactory.set_accessible_label(btn, party_a11y, "", party_a11y)
+	_sync_energy_display()
 	_refresh_rank_label()
 	update_active_character(_last_char_id)
 	if _use_custom_status:
@@ -235,13 +249,13 @@ func _build_ui() -> void:
 	tl_vb.add_child(energy_row)
 
 	_energy_title_label = UiThemeFactory.make_label(
-		"ENERGIA", "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+		tr("HUD_ENERGY_LABEL"), "caption", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
 	)
 	_energy_title_label.name = "EnergyTitleLabel"
 	energy_row.add_child(_energy_title_label)
 
 	_energy_bar = UiThemeFactory.SegmentedBar.new(
-		16, UiThemeFactory.COL_ACCENT, Vector2(200, 12), "Energia combattente"
+		16, UiThemeFactory.COL_ACCENT, Vector2(200, 12), tr("HUD_A11Y_ENERGY_BAR")
 	)
 	_energy_bar.name = "EnergyBar"
 	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -284,7 +298,7 @@ func _build_ui() -> void:
 		btn.toggle_mode = true
 		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
-		var party_a11y: String = "Personaggio %d: %s" % [i + 1, str(ch["name"])]
+		var party_a11y: String = tr("HUD_A11Y_PARTY_FMT") % [i + 1, str(ch["name"])]
 		UiThemeFactory.set_accessible_label(btn, party_a11y, "", party_a11y)
 		btn.pressed.connect(
 			func() -> void:
@@ -323,9 +337,9 @@ func _build_ui() -> void:
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari")
+	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), tr("HUD_A11Y_RELAY_BAR"))
 	_relay_bar.ratio = 0.0
-	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
+	_relay_bar.set_accessible_value(tr("HUD_A11Y_RELAY_BAR"), tr("HUD_A11Y_RELAY_VAL_FMT") % [0, _last_relays_total])
 	tr_vb.add_child(_relay_bar)
 
 	_objective_label = UiThemeFactory.make_label(
@@ -373,7 +387,7 @@ func _build_ui() -> void:
 	_toast_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.set_accessible_label(_toast_label, "Notifica HUD")
+	UiThemeFactory.set_accessible_label(_toast_label, tr("HUD_A11Y_TOAST"))
 	UiThemeFactory.set_accessibility_live(_toast_label, AccessibilityServer.LIVE_POLITE)
 	_toast_label.visible = false
 	island.add_child(_toast_label)
@@ -415,7 +429,7 @@ func _build_ui() -> void:
 	_prompt_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.set_accessible_label(_prompt_label, "Suggerimento interazione")
+	UiThemeFactory.set_accessible_label(_prompt_label, tr("HUD_A11Y_PROMPT"))
 	UiThemeFactory.set_accessibility_live(_prompt_label, AccessibilityServer.LIVE_POLITE)
 	_prompt_panel.add_child(_prompt_label)
 
@@ -555,7 +569,7 @@ func _sync_energy_display() -> void:
 	if _energy_value_label:
 		_energy_value_label.text = pct_str
 	if _energy_bar:
-		_energy_bar.set_accessible_value("Energia combattente", pct_str)
+		_energy_bar.set_accessible_value(tr("HUD_A11Y_ENERGY_BAR"), pct_str)
 
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
@@ -566,7 +580,9 @@ func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, doss
 	_last_dossiers_total = dossiers_total
 	if _relay_bar:
 		_relay_bar.ratio = float(relays_on) / maxf(1.0, float(relays_total))
-		_relay_bar.set_accessible_value("Progresso Radio-Fari", "%d su %d" % [relays_on, relays_total])
+		_relay_bar.set_accessible_value(
+			tr("HUD_A11Y_RELAY_BAR"), tr("HUD_A11Y_RELAY_VAL_FMT") % [relays_on, relays_total]
+		)
 	_objective_label.text = (
 		"RELAY: %d/%d   |   DOSSIER: %d/%d\n%s"
 		% [relays_on, relays_total, dossiers_on, dossiers_total, InputPromptManager.get_hud_quick_bar()]

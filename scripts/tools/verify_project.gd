@@ -1513,23 +1513,26 @@ func _ready() -> void:
 		InputPromptManager.current_device = "steam_deck"
 		var sd_dock_txt: String = collect_dock_text.call()
 		var sd_hud_ok: bool = (
-			m_ch._p_sub_lbl.text == "[B] PRONTA"
+			m_ch._p_sub_lbl.text == (tr("MATCH_SUB_READY_FMT") % "[B]")
 			and not m_ch._e_sub_lbl.text.contains("L1")
-			and not sd_dock_txt.contains("L1 Sost")
-			and sd_dock_txt.contains("[B] Sost.")
+			and not sd_dock_txt.contains("L1 %s" % tr("MATCH_DOCK_SUB"))
+			and sd_dock_txt.contains("[B] %s" % tr("MATCH_DOCK_SUB"))
 			and not sd_dock_txt.contains("[F1]")
 			and not sd_dock_txt.contains("[Bksp]")
-			and sd_dock_txt.contains("[X+Y] Presa")
+			and sd_dock_txt.contains("[X+Y] %s" % tr("MATCH_DOCK_GRAB"))
 		)
 		InputPromptManager.current_device = "ps"
 		var ps_dock_txt: String = collect_dock_text.call()
-		var ps_hud_ok: bool = m_ch._p_sub_lbl.text == "[○] PRONTA" and ps_dock_txt.contains("[□+△] Presa")
+		var ps_hud_ok: bool = (
+			m_ch._p_sub_lbl.text == (tr("MATCH_SUB_READY_FMT") % "[○]")
+			and ps_dock_txt.contains("[□+△] %s" % tr("MATCH_DOCK_GRAB"))
+		)
 		InputPromptManager.current_device = "kbm"
 		var kbm_dock_txt: String = collect_dock_text.call()
 		var kbm_hud_ok: bool = (
-			m_ch._p_sub_lbl.text == "[F] PRONTA"
-			and kbm_dock_txt.contains("[F1] Pannello")
-			and kbm_dock_txt.contains("[Bksp] Reset")
+			m_ch._p_sub_lbl.text == (tr("MATCH_SUB_READY_FMT") % "[F]")
+			and kbm_dock_txt.contains("[F1] %s" % tr("MATCH_DOCK_PANEL"))
+			and kbm_dock_txt.contains("[Bksp] %s" % tr("MATCH_DOCK_RESET"))
 		)
 
 		var idme_chk := IdMeTerminalOverlay.new()
@@ -4792,17 +4795,18 @@ func _ready() -> void:
 		InputManager.handle_joy_connection_changed(0, true)
 		var toast_panel_hp: Control = hp_hub.get("_toast_panel") as Control
 		var toast_lbl_hp: Label = hp_hub.get("_toast_lbl") as Label
+		var rec_prefix: String = tr("HUB_TOAST_GAMEPAD_CONNECTED_FMT").split("%s")[0]
 		var rec_toast_ok: bool = (
 			toast_panel_hp != null
 			and toast_panel_hp.visible
-			and ("CONNESSO" in toast_lbl_hp.text)
+			and toast_lbl_hp.text.begins_with(rec_prefix)
 			and (not get_tree().paused)
 		)
 		InputManager.handle_joy_connection_changed(0, false)
 		var disc_toast_ok: bool = (
 			toast_panel_hp != null
 			and toast_panel_hp.visible
-			and ("DISCONNESSO" in toast_lbl_hp.text)
+			and toast_lbl_hp.text == tr("HUB_TOAST_GAMEPAD_DISCONNECTED")
 			and (not get_tree().paused)
 		)
 		hp_hub_ok = rec_toast_ok and disc_toast_ok
@@ -5202,12 +5206,12 @@ func _ready() -> void:
 		m_2p._pending_ko_p1 = true
 		m_2p._pending_ko_p2 = false
 		m_2p._finalize_ko_slowmo()
-		var ko_p2_ok: bool = m_2p._banner_lbl != null and m_2p._banner_lbl.text.contains("PUNTO P2")
+		var ko_p2_ok: bool = m_2p._banner_lbl != null and m_2p._banner_lbl.text == (tr("MATCH_BANNER_KO_P2_FMT") % "P2")
 		m_2p._phase = "fight"
 		pf_2p.hp = 100.0
 		ef_2p.hp = 500.0
 		m_2p.resolve_time_over()
-		var to_p2_ok: bool = m_2p._banner_lbl != null and m_2p._banner_lbl.text.contains("PUNTO P2")
+		var to_p2_ok: bool = m_2p._banner_lbl != null and m_2p._banner_lbl.text == (tr("MATCH_BANNER_TIME_OVER_P2_FMT") % "P2")
 		m_2p._e_rounds = m_2p._rounds_to_win
 		m_2p._finish_match()
 		var max_combo_p2_ok: bool = (
@@ -5324,12 +5328,12 @@ func _ready() -> void:
 		m_cpu._pending_ko_p1 = true
 		m_cpu._pending_ko_p2 = false
 		m_cpu._finalize_ko_slowmo()
-		var ko_cpu_ok: bool = m_cpu._banner_lbl != null and m_cpu._banner_lbl.text.contains("PUNTO CPU")
+		var ko_cpu_ok: bool = m_cpu._banner_lbl != null and m_cpu._banner_lbl.text == (tr("MATCH_BANNER_KO_P2_FMT") % "CPU")
 		m_cpu._phase = "fight"
 		m_cpu._player_fighter.hp = 100.0
 		m_cpu._enemy_fighter.hp = 500.0
 		m_cpu.resolve_time_over()
-		var to_cpu_ok: bool = m_cpu._banner_lbl != null and m_cpu._banner_lbl.text.contains("PUNTO CPU")
+		var to_cpu_ok: bool = m_cpu._banner_lbl != null and m_cpu._banner_lbl.text == (tr("MATCH_BANNER_TIME_OVER_P2_FMT") % "CPU")
 		m_cpu.free()
 		_check(
 			tm_pad_vs_pad_ok and tm_kbm_vs_pad_ok and ko_cpu_ok and to_cpu_ok,
@@ -5658,12 +5662,17 @@ func _ready() -> void:
 		var muted_ok: bool = AudioManager.is_music_muted() and not AudioManager.is_music_playing()
 		t_acc._open_album_modal("jukebox")
 		var jb_status_muted: Label = t_acc.find_child("JukeboxStatusLabel", true, false) as Label
-		var jb_muted_text_ok: bool = jb_status_muted != null and jb_status_muted.text.contains("FERMO")
+		var jb_muted_prefix: String = tr("ALBUM_JUKEBOX_STATUS_MUTED_FMT").split("%s")[0]
+		var jb_muted_text_ok: bool = (
+			jb_status_muted != null
+			and (jb_status_muted.text.begins_with(jb_muted_prefix) or jb_status_muted.text == tr("ALBUM_JUKEBOX_STATUS_STOPPED"))
+		)
 		t_acc._toggle_title_music_mute()
 		var jb_status_play: Label = t_acc.find_child("JukeboxStatusLabel", true, false) as Label
+		var jb_play_prefix: String = tr("ALBUM_JUKEBOX_STATUS_PLAYING_FMT").split("%s")[0]
 		var jb_play_text_ok: bool = (
 			jb_status_play != null
-			and jb_status_play.text.contains("IN RIPRODUZIONE")
+			and jb_status_play.text.begins_with(jb_play_prefix)
 			and jb_status_play.text.contains("Slug Lo-Fi")
 		)
 		t_acc._close_modal()
@@ -5970,18 +5979,24 @@ func _ready() -> void:
 			InputPromptManager.current_device = "kbm"
 			var expected_kbm: String = InputPromptManager.format_tokens_compact("{SUBSTITUTION}")
 			var kbm_ok: bool = (
-				hud_m._p_sub_lbl.text == "%s PRONTA" % expected_kbm
+				hud_m._p_sub_lbl.text == (tr("MATCH_SUB_READY_FMT") % expected_kbm)
 				and hud_m._e_sub_lbl.text == "%s 68%%" % expected_kbm
 			)
 
 			InputPromptManager.current_device = "ps"
-			var ps_ok: bool = hud_m._p_sub_lbl.text == "[○] PRONTA" and hud_m._e_sub_lbl.text == "[○] 68%"
+			var ps_ok: bool = (
+				hud_m._p_sub_lbl.text == (tr("MATCH_SUB_READY_FMT") % "[○]") and hud_m._e_sub_lbl.text == "[○] 68%"
+			)
 
 			InputPromptManager.current_device = "xbox"
-			var xb_ok: bool = hud_m._p_sub_lbl.text == "[B] PRONTA" and hud_m._e_sub_lbl.text == "[B] 68%"
+			var xb_ok: bool = (
+				hud_m._p_sub_lbl.text == (tr("MATCH_SUB_READY_FMT") % "[B]") and hud_m._e_sub_lbl.text == "[B] 68%"
+			)
 
 			InputPromptManager.current_device = "switch"
-			var sw_ok: bool = hud_m._p_sub_lbl.text == "[A] PRONTA" and hud_m._e_sub_lbl.text == "[A] 68%"
+			var sw_ok: bool = (
+				hud_m._p_sub_lbl.text == (tr("MATCH_SUB_READY_FMT") % "[A]") and hud_m._e_sub_lbl.text == "[A] 68%"
+			)
 
 			InputPromptManager.current_device = prev_dev_hud
 			sub_prompts_ok = kbm_ok and ps_ok and xb_ok and sw_ok
@@ -6704,7 +6719,7 @@ func _ready() -> void:
 				and imp_btn != null
 				and new_btn != null
 				and chk_lbl != null
-				and chk_lbl.text.contains("ERRORE DI INTEGRITÀ")
+				and chk_lbl.text == tr("HUB_SAVE_REC_CHECKSUM_INTEGRITY")
 			)
 		hub_rec_inst.free()
 	_check(
@@ -6788,9 +6803,9 @@ func _ready() -> void:
 		var ts_title_lbl: Label = ts_err_inst.get("_modal_title") as Label
 		ts_err_ok = (
 			ts_retry != null
-			and ts_retry.text == "RIPROVA"
+			and ts_retry.text == tr("RECOVERY_BTN_RETRY")
 			and ts_hub != null
-			and ts_hub.text == "TORNA ALL'HUB"
+			and ts_hub.text == tr("RECOVERY_BTN_RETURN_HUB")
 			and ts_title_lbl != null
 			and not ts_title_lbl.text.contains("BLOCCATO IN BETA")
 		)

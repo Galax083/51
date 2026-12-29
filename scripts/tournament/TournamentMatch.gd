@@ -13,14 +13,14 @@ const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
 const DIEGETIC_MONITOR_SCENE_PATH := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const PAUSE_HOLD_DURATION: float = 0.6
 const DRILL_TAPE_SLOTS: int = 12
-const CAM_MODE_NAMES := ["STORM AUTO-CAM", "CLASSICA 2.5D", "SPALLA P1"]
+const CAM_MODE_NAMES := ["MATCH_CAM_AUTO", "MATCH_CAM_CLASSIC", "MATCH_CAM_SHOULDER"]
 const DUMMY_MODES := [
-	{"id": "stand", "label": "Fermo"},
-	{"id": "block", "label": "Parata"},
-	{"id": "guard_after_first", "label": "Parata dopo 1° Colpo"},
-	{"id": "counter", "label": "Contrattacca"},
-	{"id": "record_playback", "label": "Registra / Riproduci"},
-	{"id": "cpu", "label": "CPU"},
+	{"id": "stand", "label_key": "MATCH_DUMMY_STAND"},
+	{"id": "block", "label_key": "MATCH_DUMMY_BLOCK"},
+	{"id": "guard_after_first", "label_key": "MATCH_DUMMY_GUARD_AFTER"},
+	{"id": "counter", "label_key": "MATCH_DUMMY_COUNTER"},
+	{"id": "record_playback", "label_key": "MATCH_DUMMY_RECORD_PLAYBACK"},
+	{"id": "cpu", "label_key": "MATCH_DUMMY_CPU"},
 ]
 
 var _env: Environment
@@ -196,7 +196,13 @@ var _training_regen_sub: bool = true
 var _training_spawn_preset: String = "center"
 var _training_telemetry_visible: bool = true
 var _training_dummy_ids: Array[String] = []
+var _training_dummy_select_opt: OptionButton = null
 var _training_dummy_mode_opt: OptionButton = null
+var _training_tel_chk: CheckButton = null
+var _training_hb_chk: CheckButton = null
+var _training_cage_chk: CheckButton = null
+var _training_checklist_clr_btn: Button = null
+var _drill_back_btn: Button = null
 var _training_rec_btn: Button = null
 var _training_play_btn: Button = null
 var _training_pos_left_btn: Button = null
@@ -263,6 +269,10 @@ func _exit_tree() -> void:
 		GameState.flush_progress_if_dirty()
 		if GameState.settings_changed.is_connected(_on_settings_changed):
 			GameState.settings_changed.disconnect(_on_settings_changed)
+		if GameState.has_signal("locale_changed"):
+			var cb_loc := Callable(self, "_on_locale_changed")
+			if GameState.is_connected("locale_changed", cb_loc):
+				GameState.disconnect("locale_changed", cb_loc)
 	if (
 		has_node("/root/InputPromptManager")
 		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
@@ -333,9 +343,9 @@ func _ready() -> void:
 	RenderPipeline2026.configure_viewport(get_viewport())
 	SteamManager.set_rich_presence(
 		(
-			("Stanza Allenamento — %s" % p_id.to_upper())
+			(tr("MATCH_RP_TRAINING_FMT") % p_id.to_upper())
 			if _is_training
-			else ("Torneo Shadow Slug — %s vs %s" % [p_id.to_upper(), e_id.to_upper()])
+			else (tr("MATCH_RP_TOURNAMENT_FMT") % [p_id.to_upper(), e_id.to_upper()])
 		)
 	)
 	AudioManager.play_arena_music(_arena_id_cached)
@@ -346,6 +356,10 @@ func _ready() -> void:
 	_vfx_pool.prewarm_shaders()
 	_build_patto_overlay()
 	GameState.settings_changed.connect(_on_settings_changed)
+	if GameState.has_signal("locale_changed"):
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if not GameState.is_connected("locale_changed", cb_loc):
+			GameState.connect("locale_changed", cb_loc)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
@@ -519,7 +533,7 @@ func _build_arena_diegetic_monitor(bounds_rect: Vector2) -> void:
 	monitor.name = "ShadowSlugArenaMonitor"
 	monitor.video_path = "res://assets/video/monitors/shadow_slug_arena_loop.ogv"
 	monitor.monitor_title = "SHADOW SLUG // ARENA FEED"
-	monitor.caption_text = "Feed Arena Shadow Slug: trasmissione video ciclica dello scontro nel torneo."
+	monitor.caption_text = "MONITOR_ARENA_FEED_CAPTION"
 	monitor.caption_enabled = true
 	monitor.screen_size = Vector2(3.84, 2.16)
 	monitor.accent_color = Color("#ff3b5c")
@@ -794,14 +808,14 @@ func _build_hud(arena_id: String) -> void:
 	)
 	_p_jp_val_lbl.name = "P1JpValueLabel"
 	p_jp_row.add_child(_p_jp_val_lbl)
-	_p_jl_ready_pill = UiThemeFactory.make_status_pill("JANKIE PRONTO!", UiThemeFactory.COL_WARN)
+	_p_jl_ready_pill = UiThemeFactory.make_status_pill(tr("MATCH_JANKIE_READY"), UiThemeFactory.COL_WARN)
 	_p_jl_ready_pill.name = "P1JankieReadyPill"
 	if _p_jl_ready_pill.get_child_count() > 0 and _p_jl_ready_pill.get_child(0) is Label:
 		(_p_jl_ready_pill.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
 	_p_jl_ready_pill.visible = false
 	p_jp_row.add_child(_p_jl_ready_pill)
 	_p_sub_lbl = UiThemeFactory.make_label(
-		"L1 PRONTA", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+		tr("MATCH_SUB_READY_FMT") % "L1", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
 	)
 	_p_sub_lbl.name = "P1SubStatusLabel"
 	p_jp_row.add_child(_p_sub_lbl)
@@ -927,12 +941,12 @@ func _build_hud(arena_id: String) -> void:
 	e_jp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	e_col.add_child(e_jp_row)
 	_e_sub_lbl = UiThemeFactory.make_label(
-		"L1 PRONTA", "caption", UiThemeFactory.COL_DANGER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+		tr("MATCH_SUB_READY_FMT") % "L1", "caption", UiThemeFactory.COL_DANGER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
 	)
 	_e_sub_lbl.name = "P2SubStatusLabel"
 	e_jp_row.add_child(_e_sub_lbl)
 	_refresh_substitution_labels()
-	_e_jl_ready_pill = UiThemeFactory.make_status_pill("JANKIE PRONTO!", UiThemeFactory.COL_WARN)
+	_e_jl_ready_pill = UiThemeFactory.make_status_pill(tr("MATCH_JANKIE_READY"), UiThemeFactory.COL_WARN)
 	_e_jl_ready_pill.name = "P2JankieReadyPill"
 	if _e_jl_ready_pill.get_child_count() > 0 and _e_jl_ready_pill.get_child(0) is Label:
 		(_e_jl_ready_pill.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -1086,7 +1100,7 @@ func _build_hud(arena_id: String) -> void:
 	_controls_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock_row.add_child(_controls_flow)
 
-	_movelist_hint_chip = UiThemeFactory.make_status_pill("Mosse", UiThemeFactory.COL_ACCENT)
+	_movelist_hint_chip = UiThemeFactory.make_status_pill(tr("MATCH_DOCK_MOVELIST_TAG"), UiThemeFactory.COL_ACCENT)
 	_movelist_hint_chip.name = "MovelistHintChip"
 	_movelist_hint_chip.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_movelist_hint_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1182,25 +1196,25 @@ func _build_hud(arena_id: String) -> void:
 	evb.add_child(_end_summary_lbl)
 	_rematch_btn = Button.new()
 	_rematch_btn.name = "InstantRematchButton"
-	_rematch_btn.text = "↺  RIVINCITA ISTANTANEA"
+	_rematch_btn.text = tr("MATCH_END_BTN_REMATCH")
 	_rematch_btn.custom_minimum_size = Vector2(0, 42)
 	_rematch_btn.pressed.connect(instant_rematch)
 	evb.add_child(_rematch_btn)
 	_char_select_btn = Button.new()
 	_char_select_btn.name = "PostMatchCharSelectButton"
-	_char_select_btn.text = "⚔  SELEZIONA PERSONAGGIO"
+	_char_select_btn.text = tr("MATCH_END_BTN_CHAR_SELECT")
 	_char_select_btn.custom_minimum_size = Vector2(0, 40)
 	_char_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("roster"))
 	evb.add_child(_char_select_btn)
 	_stage_select_btn = Button.new()
 	_stage_select_btn.name = "PostMatchStageSelectButton"
-	_stage_select_btn.text = "🗺  SELEZIONA ARENA"
+	_stage_select_btn.text = tr("MATCH_END_BTN_STAGE_SELECT")
 	_stage_select_btn.custom_minimum_size = Vector2(0, 40)
 	_stage_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("arenas"))
 	evb.add_child(_stage_select_btn)
 	_end_return_btn = Button.new()
 	_end_return_btn.name = "PostMatchReturnButton"
-	_end_return_btn.text = "TORNA AL TERMINALE"
+	_end_return_btn.text = tr("MATCH_END_BTN_RETURN")
 	_end_return_btn.custom_minimum_size = Vector2(0, 40)
 	_end_return_btn.pressed.connect(_return_to_hub_or_title)
 	evb.add_child(_end_return_btn)
@@ -1229,7 +1243,7 @@ func _build_hud(arena_id: String) -> void:
 	_pause_hold_panel.add_child(hold_vb)
 
 	_pause_hold_lbl = Label.new()
-	_pause_hold_lbl.text = "2P LOCALE · TIENI PREMUTO PAUSA (0.6s)"
+	_pause_hold_lbl.text = tr("MATCH_HOLD_PAUSE_FMT") % PAUSE_HOLD_DURATION
 	_pause_hold_lbl.add_theme_font_size_override("font_size", 11)
 	_pause_hold_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	hold_vb.add_child(_pause_hold_lbl)
@@ -1277,7 +1291,7 @@ func _build_training_controls(parent: Control) -> void:
 	_training_panel.add_child(vb)
 
 	_training_panel_hdr = UiThemeFactory.make_label(
-		InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}"),
+		InputPromptManager.format_tokens(tr("MATCH_TRAIN_HEADER")),
 		"caption",
 		UiThemeFactory.COL_ACCENT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
@@ -1300,13 +1314,16 @@ func _build_training_controls(parent: Control) -> void:
 
 	var d_opt := OptionButton.new()
 	d_opt.name = "TrainingDummySelect"
+	_training_dummy_select_opt = d_opt
 	_training_dummy_ids.clear()
 	_training_dummy_ids.append("mokujin")
-	d_opt.add_item("Dummy: Mokujin Infetto", 0)
+	d_opt.add_item(tr("MATCH_TRAIN_DUMMY_MOKUJIN"), 0)
 	for i: int in range(GameDatabase.ROSTER_ORDER.size()):
 		var cid: String = GameDatabase.ROSTER_ORDER[i]
 		_training_dummy_ids.append(cid)
-		d_opt.add_item("Dummy: %s" % str(GameDatabase.get_fighter_profile(cid).get("name", cid)), i + 1)
+		d_opt.add_item(
+			tr("MATCH_TRAIN_DUMMY_FMT") % str(GameDatabase.get_fighter_profile(cid).get("name", cid)), i + 1
+		)
 	var d_idx: int = _training_dummy_ids.find(_enemy_fighter.fighter_id)
 	d_opt.selected = d_idx if d_idx >= 0 else 0
 	d_opt.disabled = false
@@ -1322,7 +1339,7 @@ func _build_training_controls(parent: Control) -> void:
 	_training_dummy_mode_opt = m_opt
 	var m_idx: int = 0
 	for i: int in range(DUMMY_MODES.size()):
-		m_opt.add_item("Dummy: %s" % str(DUMMY_MODES[i]["label"]), i)
+		m_opt.add_item(tr("MATCH_TRAIN_DUMMY_FMT") % tr(str(DUMMY_MODES[i]["label_key"])), i)
 		if str(DUMMY_MODES[i]["id"]) == _enemy_fighter.training_dummy_mode:
 			m_idx = i
 	m_opt.selected = m_idx
@@ -1357,7 +1374,7 @@ func _build_training_controls(parent: Control) -> void:
 
 	_training_pos_left_btn = Button.new()
 	_training_pos_left_btn.name = "TrainingPosLeftButton"
-	_training_pos_left_btn.text = "Angolo SX"
+	_training_pos_left_btn.text = tr("MATCH_TRAIN_POS_LEFT")
 	_training_pos_left_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiThemeFactory.apply_caption(_training_pos_left_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_training_pos_left_btn.pressed.connect(func() -> void: set_training_spawn_preset("left_corner", true))
@@ -1365,7 +1382,7 @@ func _build_training_controls(parent: Control) -> void:
 
 	_training_pos_center_btn = Button.new()
 	_training_pos_center_btn.name = "TrainingPosCenterButton"
-	_training_pos_center_btn.text = "Centro"
+	_training_pos_center_btn.text = tr("MATCH_TRAIN_POS_CENTER")
 	_training_pos_center_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiThemeFactory.apply_caption(_training_pos_center_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_training_pos_center_btn.pressed.connect(func() -> void: set_training_spawn_preset("center", true))
@@ -1373,7 +1390,7 @@ func _build_training_controls(parent: Control) -> void:
 
 	_training_pos_right_btn = Button.new()
 	_training_pos_right_btn.name = "TrainingPosRightButton"
-	_training_pos_right_btn.text = "Angolo DX"
+	_training_pos_right_btn.text = tr("MATCH_TRAIN_POS_RIGHT")
 	_training_pos_right_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiThemeFactory.apply_caption(_training_pos_right_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_training_pos_right_btn.pressed.connect(func() -> void: set_training_spawn_preset("right_corner", true))
@@ -1381,7 +1398,7 @@ func _build_training_controls(parent: Control) -> void:
 
 	_training_reset_btn = Button.new()
 	_training_reset_btn.name = "TrainingResetButton"
-	_training_reset_btn.text = InputPromptManager.format_tokens("↺ RESET {TRAINING_RESET}")
+	_training_reset_btn.text = InputPromptManager.format_tokens(tr("MATCH_TRAIN_RESET_BTN"))
 	UiThemeFactory.apply_caption(_training_reset_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_training_reset_btn.pressed.connect(func() -> void: reset_training_state(_training_spawn_preset))
 	vb.add_child(_training_reset_btn)
@@ -1422,7 +1439,8 @@ func _build_training_controls(parent: Control) -> void:
 
 	var tel_chk := CheckButton.new()
 	tel_chk.name = "ToggleTelemetryButton"
-	tel_chk.text = "Telemetria Frame"
+	tel_chk.text = tr("MATCH_TRAIN_TOGGLE_TELEMETRY")
+	_training_tel_chk = tel_chk
 	UiThemeFactory.apply_caption(tel_chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	tel_chk.button_pressed = _training_telemetry_visible
 	tel_chk.toggled.connect(set_training_telemetry_visible)
@@ -1430,7 +1448,8 @@ func _build_training_controls(parent: Control) -> void:
 
 	var hb_chk := CheckButton.new()
 	hb_chk.name = "ToggleHitboxButton"
-	hb_chk.text = "Hitbox / Hurtbox 3D"
+	hb_chk.text = tr("MATCH_TRAIN_TOGGLE_HITBOX")
+	_training_hb_chk = hb_chk
 	UiThemeFactory.apply_caption(hb_chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	hb_chk.button_pressed = _debug_boxes_enabled
 	hb_chk.toggled.connect(toggle_debug_boxes)
@@ -1456,7 +1475,8 @@ func _build_training_controls(parent: Control) -> void:
 	if _arena_id_cached == "owl_cave_arena":
 		var cage_chk := CheckButton.new()
 		cage_chk.name = "TrainingOwlCageToggle"
-		cage_chk.text = "Gabbia Metallica (Owl Cave)"
+		cage_chk.text = tr("MATCH_TRAIN_TOGGLE_OWL_CAGE")
+		_training_cage_chk = cage_chk
 		UiThemeFactory.apply_caption(cage_chk, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		cage_chk.button_pressed = GameState.owl_cave_cage_enabled
 		cage_chk.toggled.connect(func(on: bool) -> void: set_owl_cave_cage_enabled(on))
@@ -1483,10 +1503,14 @@ func _build_training_checklist_panel(parent: Control) -> void:
 	var hdr_row := HBoxContainer.new()
 	vb.add_child(hdr_row)
 	_training_checklist_hdr = UiThemeFactory.make_label(
-		"CHECKLIST 15 MOSSE (0 / 15)", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+		tr("MATCH_TRAIN_CHECKLIST_FMT") % [0, 15],
+		"caption",
+		UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		true
 	)
 	_training_checklist_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.set_accessible_label(_training_checklist_hdr, "Progresso checklist allenamento")
+	UiThemeFactory.set_accessible_label(_training_checklist_hdr, tr("MATCH_TRAIN_A11Y_CHECKLIST"))
 	UiThemeFactory.set_accessibility_live(_training_checklist_hdr, AccessibilityServer.LIVE_POLITE)
 	hdr_row.add_child(_training_checklist_hdr)
 
@@ -1494,12 +1518,13 @@ func _build_training_checklist_panel(parent: Control) -> void:
 	clr_btn.name = "TrainingChecklistClearBtn"
 	clr_btn.text = "↺"
 	clr_btn.custom_minimum_size = Vector2(28, 28)
+	_training_checklist_clr_btn = clr_btn
 	UiThemeFactory.apply_caption(clr_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	UiThemeFactory.set_accessible_label(
 		clr_btn,
-		"Azzera checklist allenamento",
-		"Ripristina tutte le 15 mosse della checklist di allenamento",
-		"Azzera checklist allenamento"
+		tr("MATCH_TRAIN_A11Y_CLEAR_NAME"),
+		tr("MATCH_TRAIN_A11Y_CLEAR_DESC"),
+		tr("MATCH_TRAIN_A11Y_CLEAR_NAME")
 	)
 	clr_btn.pressed.connect(
 		func():
@@ -1532,7 +1557,7 @@ func _rebuild_training_checklist() -> void:
 		var done: bool = _completed_moves.has(mv.move_id)
 		var notation: String = InputPromptManager.format_tokens(mv.input_notation)
 		var lbl := UiThemeFactory.make_label(
-			"%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, notation],
+			"%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.get_localized_name(), notation],
 			"caption",
 			UiThemeFactory.COL_ACCENT if done else UiThemeFactory.COL_DOSSIER,
 			UiThemeFactory.HUD_MAX_TEXT_SCALE,
@@ -1561,7 +1586,7 @@ func _update_training_checklist_header() -> void:
 	if _training_checklist_hdr == null:
 		return
 	var total := maxi(1, _training_move_labels.size())
-	_training_checklist_hdr.text = "CHECKLIST 15 MOSSE (%d / %d)" % [_completed_moves.size(), total]
+	_training_checklist_hdr.text = tr("MATCH_TRAIN_CHECKLIST_FMT") % [_completed_moves.size(), total]
 
 
 func set_training_dummy_behavior(mode: String) -> void:
@@ -1631,7 +1656,9 @@ func toggle_dummy_recording() -> void:
 		if _training_telemetry != null:
 			_training_telemetry.set_capture_enabled(true)
 		_refresh_training_panel_buttons()
-		_flash_banner("REC SALVATA (%d FRAME)" % frames if frames > 0 else "REC ANNULLATA", 0.9)
+		_flash_banner(
+			(tr("MATCH_BANNER_REC_SAVED_FMT") % frames) if frames > 0 else tr("MATCH_BANNER_REC_CANCELLED"), 0.9
+		)
 	else:
 		_dummy_recorder.stop_playback()
 		_enemy_fighter.set_training_dummy_mode("record_playback")
@@ -1644,7 +1671,7 @@ func toggle_dummy_recording() -> void:
 			_training_telemetry.set_capture_enabled(false)
 		_dummy_recorder.start_recording()
 		_refresh_training_panel_buttons()
-		_flash_banner("● REC DUMMY ATTIVA", 0.9)
+		_flash_banner(tr("MATCH_BANNER_REC_ACTIVE"), 0.9)
 
 
 func toggle_dummy_playback(loop: bool = true) -> void:
@@ -1655,17 +1682,17 @@ func toggle_dummy_playback(loop: bool = true) -> void:
 	if _dummy_recorder.is_playing():
 		_dummy_recorder.stop_playback()
 		_refresh_training_panel_buttons()
-		_flash_banner("PLAYBACK DUMMY STOP", 0.7)
+		_flash_banner(tr("MATCH_BANNER_PLAY_STOP"), 0.7)
 		return
 	if not _dummy_recorder.has_recording():
-		_flash_banner("NESSUNA REGISTRAZIONE DUMMY", 0.8)
+		_flash_banner(tr("MATCH_BANNER_NO_REC"), 0.8)
 		return
 	_enemy_fighter.training_recorder = _dummy_recorder
 	_enemy_fighter.set_training_dummy_mode("record_playback")
 	_sync_dummy_mode_dropdown("record_playback")
 	_dummy_recorder.start_playback(loop)
 	_refresh_training_panel_buttons()
-	_flash_banner("▶ PLAYBACK DUMMY (%d F)" % _dummy_recorder.get_frame_count(), 0.8)
+	_flash_banner(tr("MATCH_BANNER_PLAY_ACTIVE_FMT") % _dummy_recorder.get_frame_count(), 0.8)
 
 
 func _stop_dummy_recording_and_playback(clear_buffer: bool = false) -> void:
@@ -1687,9 +1714,9 @@ func _stop_dummy_recording_and_playback(clear_buffer: bool = false) -> void:
 
 func _refresh_training_panel_buttons() -> void:
 	if _training_panel_hdr != null and is_instance_valid(_training_panel_hdr):
-		_training_panel_hdr.text = "04 STANZA ALLENAMENTO %s" % InputPromptManager.format_tokens("{TRAINING_PANEL}")
+		_training_panel_hdr.text = InputPromptManager.format_tokens(tr("MATCH_TRAIN_HEADER"))
 	if _training_reset_btn != null and is_instance_valid(_training_reset_btn):
-		_training_reset_btn.text = "↺ RESET %s" % InputPromptManager.format_tokens("{TRAINING_RESET}")
+		_training_reset_btn.text = InputPromptManager.format_tokens(tr("MATCH_TRAIN_RESET_BTN"))
 	if _training_rec_btn != null and is_instance_valid(_training_rec_btn):
 		var is_rec: bool = _dummy_recorder != null and _dummy_recorder.is_recording()
 		_training_rec_btn.text = (
@@ -1759,7 +1786,7 @@ func set_owl_cave_cage_enabled(enabled: bool) -> bool:
 	GameState.owl_cave_cage_enabled = enabled
 	var changed := ArenaBuilder.set_owl_cage_enabled(_arena_root, enabled)
 	if changed:
-		_flash_banner("OWL CAVE: GABBIA ATTIVA" if enabled else "OWL CAVE: ARENA APERTA", 0.9)
+		_flash_banner(tr("MATCH_BANNER_OWL_CAGE_ON") if enabled else tr("MATCH_BANNER_OWL_CAGE_OFF"), 0.9)
 	return changed
 
 
@@ -1903,7 +1930,7 @@ func _build_training_drill_hud(parent: Control) -> void:
 	vb.add_child(top_row)
 
 	_drill_title_lbl = UiThemeFactory.make_label(
-		"■ TELEMETRIA LIBERA" if not has_drill else "",
+		tr("MATCH_DRILL_FREE_TELEMETRY") if not has_drill else "",
 		"caption",
 		UiThemeFactory.COL_TEXT if has_drill else UiThemeFactory.COL_ACCENT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
@@ -1913,7 +1940,7 @@ func _build_training_drill_hud(parent: Control) -> void:
 	top_row.add_child(_drill_title_lbl)
 
 	_drill_badge_lbl = UiThemeFactory.make_label(
-		"IN CORSO" if has_drill else "60 FPS LOCKED",
+		tr("MATCH_DRILL_IN_PROGRESS") if has_drill else "60 FPS LOCKED",
 		"caption",
 		UiThemeFactory.COL_WARN if has_drill else UiThemeFactory.COL_MUTED,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
@@ -2020,7 +2047,7 @@ func _build_training_drill_hud(parent: Control) -> void:
 
 		_drill_retry_btn = Button.new()
 		_drill_retry_btn.name = "DrillRetryButton"
-		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+		_drill_retry_btn.text = InputPromptManager.format_tokens(tr("MATCH_DRILL_RETRY_BTN"))
 		_drill_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiThemeFactory.apply_caption(_drill_retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		_drill_retry_btn.pressed.connect(reset_training_state)
@@ -2028,7 +2055,8 @@ func _build_training_drill_hud(parent: Control) -> void:
 
 		var back_btn := Button.new()
 		back_btn.name = "DrillReturnDossierButton"
-		back_btn.text = "Torna al Fascicolo"
+		back_btn.text = tr("MATCH_DRILL_BACK_DOSSIER")
+		_drill_back_btn = back_btn
 		back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiThemeFactory.apply_caption(back_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		back_btn.pressed.connect(return_to_dossier_from_drill)
@@ -2041,19 +2069,19 @@ func _on_drill_state_changed(state: Dictionary) -> void:
 	if _drill_hud_panel == null:
 		return
 	var slot_num: int = int(state.get("target_move_index", 0)) + 1
-	var mv_name: String = str(state.get("move_name", "MOSSA"))
+	var mv_name: String = str(state.get("move_name", tr("MATCH_DRILL_MOVE_FALLBACK")))
 	var nota: String = str(state.get("input_notation", ""))
 	var done: bool = bool(state.get("completed", false))
 	if _drill_title_lbl != null:
-		_drill_title_lbl.text = "DRILL %02d • %s" % [slot_num, mv_name]
+		_drill_title_lbl.text = tr("MATCH_DRILL_TITLE_FMT") % [slot_num, mv_name]
 	if _drill_input_lbl != null:
 		_drill_input_lbl.text = InputPromptManager.format_tokens(nota)
 	if _drill_badge_lbl != null:
 		if done:
-			_drill_badge_lbl.text = "✓ COMPLETATA!"
+			_drill_badge_lbl.text = tr("MATCH_DRILL_COMPLETED_BADGE")
 			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_ACCENT)
 		else:
-			_drill_badge_lbl.text = "IN CORSO"
+			_drill_badge_lbl.text = tr("MATCH_DRILL_IN_PROGRESS")
 			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_WARN)
 
 
@@ -2061,7 +2089,7 @@ func _on_drill_completed(_fighter_id: String, _move_index: int, move_id: String)
 	_mark_training_move_done(move_id)
 	if _combo_drill != null:
 		_on_drill_state_changed(_combo_drill.get_state_dict())
-	_flash_banner("✓ DRILL COMPLETATA!", 1.2)
+	_flash_banner(tr("MATCH_DRILL_COMPLETED_BANNER"), 1.2)
 
 
 func _on_drill_input_recorded(_entry: Dictionary) -> void:
@@ -2188,14 +2216,22 @@ func _refresh_substitution_labels() -> void:
 	if _p_sub_lbl:
 		var p_glyph := _get_substitution_glyph(_player_fighter)
 		var p_ready := _p_sub_ratio >= 0.99
-		_p_sub_lbl.text = "%s PRONTA" % p_glyph if p_ready else "%s %d%%" % [p_glyph, int(roundf(_p_sub_ratio * 100.0))]
+		_p_sub_lbl.text = (
+			(tr("MATCH_SUB_READY_FMT") % p_glyph)
+			if p_ready
+			else ("%s %d%%" % [p_glyph, int(roundf(_p_sub_ratio * 100.0))])
+		)
 		_p_sub_lbl.add_theme_color_override(
 			"font_color", UiThemeFactory.COL_ACCENT if p_ready else UiThemeFactory.COL_MUTED
 		)
 	if _e_sub_lbl:
 		var e_glyph := _get_substitution_glyph(_enemy_fighter)
 		var e_ready := _e_sub_ratio >= 0.99
-		_e_sub_lbl.text = "%s PRONTA" % e_glyph if e_ready else "%s %d%%" % [e_glyph, int(roundf(_e_sub_ratio * 100.0))]
+		_e_sub_lbl.text = (
+			(tr("MATCH_SUB_READY_FMT") % e_glyph)
+			if e_ready
+			else ("%s %d%%" % [e_glyph, int(roundf(_e_sub_ratio * 100.0))])
+		)
 		_e_sub_lbl.add_theme_color_override(
 			"font_color", UiThemeFactory.COL_DANGER if e_ready else UiThemeFactory.COL_MUTED
 		)
@@ -2259,11 +2295,7 @@ func _refresh_controls_and_movelist() -> void:
 			_controls_flow.remove_child(ch_node)
 			ch_node.free()
 		if _p2_is_local and _player_fighter != null and _enemy_fighter != null:
-			var dock_tpl_suffix: String = (
-				"({DEVICE_LABEL}): {MOVE} Muovi {LIGHT} Legg {HEAVY} Pes/GB "
-				+ "{SUBSTITUTION} Sub {SPECIAL} Spec {GRAB} Presa {BLOCK} Parata "
-				+ "{DASH} Dash {TRANSFORM} Forma"
-			)
+			var dock_tpl_suffix: String = tr("MATCH_DOCK_2P_SUFFIX")
 			var p1_tpl: String = "P1 " + dock_tpl_suffix
 			var p2_tpl: String = "P2 " + dock_tpl_suffix
 			var p1_bar: String = _format_dock_token(p1_tpl, _player_fighter.input_channel)
@@ -2272,39 +2304,45 @@ func _refresh_controls_and_movelist() -> void:
 			_controls_flow.add_child(_build_dock_text_chip(p2_bar, UiThemeFactory.COL_DANGER, "P2ControlsSummaryChip"))
 		else:
 			var core_bindings: Array[Array] = [
-				["{MOVE}", "Muovi", UiThemeFactory.COL_DOSSIER],
-				["{LIGHT}", "Leggero", UiThemeFactory.COL_DOSSIER],
-				["{HEAVY}", "Pes/GB", UiThemeFactory.COL_DOSSIER],
-				["{SPECIAL}", "Spec/JL", UiThemeFactory.COL_CYAN],
-				["{SUBSTITUTION}", "Sost.", UiThemeFactory.COL_ACCENT],
-				["{GRAB}", "Presa", UiThemeFactory.COL_WARN],
-				["{BLOCK}", "Parata", UiThemeFactory.COL_DOSSIER],
-				["{DASH}", "Dash", UiThemeFactory.COL_DOSSIER],
+				["{MOVE}", tr("MATCH_DOCK_MOVE"), UiThemeFactory.COL_DOSSIER],
+				["{LIGHT}", tr("MATCH_DOCK_LIGHT"), UiThemeFactory.COL_DOSSIER],
+				["{HEAVY}", tr("MATCH_DOCK_HEAVY"), UiThemeFactory.COL_DOSSIER],
+				["{SPECIAL}", tr("MATCH_DOCK_SPECIAL"), UiThemeFactory.COL_CYAN],
+				["{SUBSTITUTION}", tr("MATCH_DOCK_SUB"), UiThemeFactory.COL_ACCENT],
+				["{GRAB}", tr("MATCH_DOCK_GRAB"), UiThemeFactory.COL_WARN],
+				["{BLOCK}", tr("MATCH_DOCK_BLOCK"), UiThemeFactory.COL_DOSSIER],
+				["{DASH}", tr("MATCH_DOCK_DASH"), UiThemeFactory.COL_DOSSIER],
 			]
 			for entry: Array in core_bindings:
 				_controls_flow.add_child(_build_dock_binding_chip(str(entry[0]), str(entry[1]), entry[2] as Color))
 			if _is_training:
 				_controls_flow.add_child(
-					_build_dock_binding_chip("{TRAINING_PANEL}", "Pannello", UiThemeFactory.COL_CYAN)
+					_build_dock_binding_chip("{TRAINING_PANEL}", tr("MATCH_DOCK_PANEL"), UiThemeFactory.COL_CYAN)
 				)
-				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_RESET}", "Reset", UiThemeFactory.COL_WARN))
-				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_REC}", "Rec", UiThemeFactory.COL_DANGER))
-				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_PLAY}", "Play", UiThemeFactory.COL_ACCENT))
+				_controls_flow.add_child(
+					_build_dock_binding_chip("{TRAINING_RESET}", tr("MATCH_DOCK_RESET"), UiThemeFactory.COL_WARN)
+				)
+				_controls_flow.add_child(
+					_build_dock_binding_chip("{TRAINING_REC}", tr("MATCH_DOCK_REC"), UiThemeFactory.COL_DANGER)
+				)
+				_controls_flow.add_child(
+					_build_dock_binding_chip("{TRAINING_PLAY}", tr("MATCH_DOCK_PLAY"), UiThemeFactory.COL_ACCENT)
+				)
 				_refresh_training_panel_buttons()
 				if _training_telemetry != null and is_instance_valid(_training_telemetry):
 					_training_telemetry.refresh_input_labels()
 					_refresh_drill_tape_ui()
 	if _movelist_hint_lbl != null:
-		_movelist_hint_lbl.text = "%s Mosse" % _format_dock_token("{MOVELIST}")
+		_movelist_hint_lbl.text = tr("MATCH_DOCK_MOVELIST_FMT") % _format_dock_token("{MOVELIST}")
 	if _training_panel_hdr != null and is_instance_valid(_training_panel_hdr):
-		_training_panel_hdr.text = InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}")
+		_training_panel_hdr.text = InputPromptManager.format_tokens(tr("MATCH_TRAIN_HEADER"))
 	if _training_reset_btn != null and is_instance_valid(_training_reset_btn):
-		_training_reset_btn.text = InputPromptManager.format_tokens("↺ RESET {TRAINING_RESET}")
+		_training_reset_btn.text = InputPromptManager.format_tokens(tr("MATCH_TRAIN_RESET_BTN"))
 	if _drill_retry_btn != null and is_instance_valid(_drill_retry_btn):
-		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+		_drill_retry_btn.text = InputPromptManager.format_tokens(tr("MATCH_DRILL_RETRY_BTN"))
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens(
-			"{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()]
+			"{AUTO_CAM} %s" % tr(CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()])
 		)
 	if _device_pill_lbl:
 		var gset := InputPromptManager.get_active_glyph_set()
@@ -2429,7 +2467,7 @@ func _on_fighter_action_denied(
 	if action_id == "special" and reason == "low_sp":
 		var req_sp: int = int(roundf(float(detail.get("required_sp", 25.0))))
 		var missing_sp: int = maxi(1, int(ceilf(float(detail.get("missing_sp", 1.0)))))
-		msg = "SERVONO %d SP (-%d SP)" % [req_sp, missing_sp]
+		msg = tr("MATCH_DENY_SP_FMT") % [req_sp, missing_sp]
 		flash_target = _e_sp_bar if is_enemy else _p_sp_bar
 	elif action_id == "substitution":
 		flash_target = _e_sub_lbl if is_enemy else _p_sub_lbl
@@ -2442,9 +2480,9 @@ func _on_fighter_action_denied(
 			)
 		if reason == "cooldown":
 			var rem: float = maxf(0.1, float(detail.get("remaining_cd", 0.1)))
-			msg = "%s IN RICARICA (%.1fs)" % [sub_tag, rem]
+			msg = tr("MATCH_DENY_SUB_CD_FMT") % [sub_tag, rem]
 		else:
-			msg = "%s NON DISPONIBILE ORA" % sub_tag
+			msg = tr("MATCH_DENY_SUB_UNAVAIL_FMT") % sub_tag
 	else:
 		return
 
@@ -2560,17 +2598,17 @@ func _update_name_labels() -> void:
 	if _is_training:
 		_p_info_lbl.text = "%s [%s]  •  P1" % [str(pp.get("name", "P1")), _player_fighter.get_form_label()]
 		if _enemy_fighter.fighter_id == "mokujin":
-			_e_info_lbl.text = "MOKUJIN INFETTO (2° STADIO)"
+			_e_info_lbl.text = tr("MATCH_MOKUJIN_LABEL")
 		else:
 			_e_info_lbl.text = "DUMMY  •  %s [%s]" % [str(ep.get("name", "DUMMY")), _enemy_fighter.get_form_label()]
 		if _round_pill_lbl:
-			_round_pill_lbl.text = "TRAINING 04"
+			_round_pill_lbl.text = tr("MATCH_TRAINING_PILL")
 	else:
 		var p_pips := "●".repeat(mini(_rounds_to_win, _p_rounds)) + "○".repeat(maxi(0, _rounds_to_win - _p_rounds))
 		var e_pips := "●".repeat(mini(_rounds_to_win, _e_rounds)) + "○".repeat(maxi(0, _rounds_to_win - _e_rounds))
 		_p_info_lbl.text = "%s [%s]  %s" % [str(pp.get("name", "P1")), _player_fighter.get_form_label(), p_pips]
 		if _enemy_fighter.fighter_id == "mokujin":
-			_e_info_lbl.text = "%s  MOKUJIN INFETTO (2° STADIO)" % e_pips
+			_e_info_lbl.text = "%s  %s" % [e_pips, tr("MATCH_MOKUJIN_LABEL")]
 		else:
 			_e_info_lbl.text = "%s  %s [%s]" % [e_pips, str(ep.get("name", "CPU")), _enemy_fighter.get_form_label()]
 		if _round_pill_lbl:
@@ -2778,7 +2816,7 @@ func _on_substitution_triggered(actor: FighterActor) -> void:
 			sub_col = Color("#d066ff")  # Ribaltamento d'Angolo
 	_spawn_burst(actor.global_position + Vector3(0, 1.0, 0), sub_col, 14)
 	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), sub_col, 2.5)
-	_flash_banner("SOSTITUZIONE!", 0.45)
+	_flash_banner(tr("MATCH_BANNER_SUBSTITUTION"), 0.45)
 	if _vfx_pool != null:
 		_vfx_pool.emit_particles("smoke", actor.global_position + Vector3(0, 0.6, 0), sub_col)
 	AudioManager.play_sfx_3d(self, "switch", actor.global_position)
@@ -3050,14 +3088,14 @@ func _on_attack_landed(
 
 	if is_blocked:
 		_spawn_burst(pos, Color("#88c8ff"), 6)
-		_spawn_popup(victim.global_position, "PARATA -%d" % int(roundf(dmg)), Color("#88c8ff"))
+		_spawn_popup(victim.global_position, tr("MATCH_POPUP_BLOCK_FMT") % int(roundf(dmg)), Color("#88c8ff"))
 	else:
 		var burst_col := Color("#ff182e") if GameState.gore_enabled else Color("#39ff6d")
 		var burst_count := 22 if (is_finisher or is_super) else (12 if is_heavy else 6)
 		_spawn_burst(pos, burst_col, burst_count)
 		_spawn_popup(victim.global_position, "-%d" % int(roundf(dmg)), mv.get("trail", Color.WHITE))
 		if str(mv.get("kind", "")) == "grab":
-			_spawn_popup(victim.global_position + Vector3(0, 0.65, 0), "PRESA!", Color("#ffb833"))
+			_spawn_popup(victim.global_position + Vector3(0, 0.65, 0), tr("MATCH_POPUP_GRAB"), Color("#ffb833"))
 		if not applied_status.is_empty():
 			var meta: Dictionary = CombatDatabase.STATUS_META.get(applied_status, {})
 			_spawn_popup(
@@ -3093,8 +3131,10 @@ func _on_attack_landed(
 		_p_max_combo = maxi(_p_max_combo, _p_combo_hits)
 		_p_combo_display_timer = 2.4
 		if _combo_panel and _combo_lbl and _combo_dmg_lbl:
-			_combo_lbl.text = "%d HIT COMBO" % _p_combo_hits if _p_combo_hits >= 2 else "COLPO!"
-			_combo_dmg_lbl.text = "DAMAGE: %d HP" % int(roundf(_p_combo_damage))
+			_combo_lbl.text = (
+				(tr("MATCH_COMBO_HITS_FMT") % _p_combo_hits) if _p_combo_hits >= 2 else tr("MATCH_COMBO_HIT_SINGLE")
+			)
+			_combo_dmg_lbl.text = tr("MATCH_COMBO_DMG_FMT") % int(roundf(_p_combo_damage))
 			_combo_panel.visible = true
 			if is_inside_tree():
 				if _combo_tween != null and _combo_tween.is_valid():
@@ -3112,8 +3152,10 @@ func _on_attack_landed(
 		_e_max_combo = maxi(_e_max_combo, _e_combo_hits)
 		_e_combo_display_timer = 2.4
 		if _e_combo_panel and _e_combo_lbl and _e_combo_dmg_lbl:
-			_e_combo_lbl.text = "%d HIT COMBO" % _e_combo_hits if _e_combo_hits >= 2 else "COLPO!"
-			_e_combo_dmg_lbl.text = "DAMAGE: %d HP" % int(roundf(_e_combo_damage))
+			_e_combo_lbl.text = (
+				(tr("MATCH_COMBO_HITS_FMT") % _e_combo_hits) if _e_combo_hits >= 2 else tr("MATCH_COMBO_HIT_SINGLE")
+			)
+			_e_combo_dmg_lbl.text = tr("MATCH_COMBO_DMG_FMT") % int(roundf(_e_combo_damage))
 			_e_combo_panel.visible = true
 			if is_inside_tree():
 				if _e_combo_tween != null and _e_combo_tween.is_valid():
@@ -3224,11 +3266,11 @@ func _finalize_ko_slowmo() -> void:
 	elif _pending_ko_p2:
 		_p_rounds += 1
 		_player_fighter.set_victory()
-		_banner_lbl.text = "K.O.! — PUNTO P1"
+		_banner_lbl.text = tr("MATCH_BANNER_KO_P1")
 	else:
 		_e_rounds += 1
 		_enemy_fighter.set_victory()
-		_banner_lbl.text = "K.O.! — PUNTO %s" % ("P2" if _p2_is_local else "CPU")
+		_banner_lbl.text = tr("MATCH_BANNER_KO_P2_FMT") % ("P2" if _p2_is_local else "CPU")
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"
@@ -3243,18 +3285,18 @@ func resolve_time_over() -> void:
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
 	if is_equal_approx(_player_fighter.hp, _enemy_fighter.hp):
-		_banner_lbl.text = "TIME OVER — PAREGGIO!"
+		_banner_lbl.text = tr("MATCH_BANNER_TIME_OVER_DRAW")
 		if _p_rounds + 1 < _rounds_to_win and _e_rounds + 1 < _rounds_to_win:
 			_p_rounds += 1
 			_e_rounds += 1
 	elif _player_fighter.hp > _enemy_fighter.hp:
 		_p_rounds += 1
 		_player_fighter.set_victory()
-		_banner_lbl.text = "TIME OVER — PUNTO P1"
+		_banner_lbl.text = tr("MATCH_BANNER_TIME_OVER_P1")
 	else:
 		_e_rounds += 1
 		_enemy_fighter.set_victory()
-		_banner_lbl.text = "TIME OVER — PUNTO %s" % ("P2" if _p2_is_local else "CPU")
+		_banner_lbl.text = tr("MATCH_BANNER_TIME_OVER_P2_FMT") % ("P2" if _p2_is_local else "CPU")
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"
@@ -3550,44 +3592,41 @@ func _finish_match() -> void:
 		GameState.active_tournament = TournamentBracket.report_player_result(GameState.active_tournament, p1_won)
 		if bool(GameState.active_tournament.get("completed", false)):
 			var champ: String = str(GameState.active_tournament.get("champion", ""))
-			extra_note = "\nCampione Torneo: %s" % champ.to_upper()
+			extra_note = tr("MATCH_END_CHAMPION_FMT") % champ.to_upper()
 			if champ == _player_fighter.fighter_id:
 				GameState.record_tournament_bracket_win(
 					int(GameState.active_tournament.get("size", 4)), _player_fighter.fighter_id
 				)
 				recorded_bracket_win = true
 			if _rematch_btn:
-				_rematch_btn.text = "↩  NUOVO TABELLONE"
+				_rematch_btn.text = tr("MATCH_END_BTN_NEW_BRACKET")
 		else:
 			var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
 			extra_note = (
-				"\nProssimo turno: %s vs %s"
+				tr("MATCH_END_NEXT_ROUND_FMT")
 				% [str(nxt.get("round_label", "")), str(nxt.get("opponent_id", "")).to_upper()]
 			)
 			if _rematch_btn:
-				_rematch_btn.text = "▶  PROSSIMO TURNO"
+				_rematch_btn.text = tr("MATCH_END_BTN_NEXT_ROUND")
 	elif _rematch_btn:
-		_rematch_btn.text = "↺  RIVINCITA ISTANTANEA"
+		_rematch_btn.text = tr("MATCH_END_BTN_REMATCH")
 
 	if p1_won:
-		_end_title.text = "VITTORIA! — CAMPIONE"
+		_end_title.text = tr("MATCH_END_TITLE_WIN")
 		UiThemeFactory.set_text_color(_end_title, UiThemeFactory.COL_ACCENT)
 		if not recorded_bracket_win:
 			GameState.record_tournament_win(_player_fighter.fighter_id)
 	else:
-		_end_title.text = ("VITTORIA P2!" if _p2_is_local else "SCONFITTA — RITENTA")
+		_end_title.text = tr("MATCH_END_TITLE_P2_WIN") if _p2_is_local else tr("MATCH_END_TITLE_LOSS")
 		UiThemeFactory.set_text_color(_end_title, UiThemeFactory.COL_DANGER)
 	if _end_summary_lbl:
 		var combo_line := (
-			(
-				"Max Combo P1: %d HIT  |  Max Combo P2: %d HIT  •  Durata: %ds"
-				% [_p_max_combo, _e_max_combo, int(roundf(_match_elapsed))]
-			)
+			(tr("MATCH_END_COMBO_2P_FMT") % [_p_max_combo, _e_max_combo, int(roundf(_match_elapsed))])
 			if _p2_is_local
-			else ("Max Combo P1: %d HIT  •  Durata: %ds" % [_p_max_combo, int(roundf(_match_elapsed))])
+			else (tr("MATCH_END_COMBO_1P_FMT") % [_p_max_combo, int(roundf(_match_elapsed))])
 		)
 		_end_summary_lbl.text = (
-			"Formato: Best of %d  •  Punteggio: %d - %d\n%s\nDanni Inflitti — P1: %d HP  |  %s: %d HP%s"
+			tr("MATCH_END_SUMMARY_FMT")
 			% [
 				_best_of,
 				_p_rounds,
@@ -3764,9 +3803,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_auto_cam"):
 		GameState.tournament_cam_mode = (GameState.tournament_cam_mode + 1) % CAM_MODE_NAMES.size()
 		_cam_mode_lbl.text = InputPromptManager.format_tokens(
-			"{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode]
+			"{AUTO_CAM} %s" % tr(CAM_MODE_NAMES[GameState.tournament_cam_mode])
 		)
-		_flash_banner("CAMERA: %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode], 0.8)
+		_flash_banner(tr("MATCH_BANNER_CAMERA_FMT") % tr(CAM_MODE_NAMES[GameState.tournament_cam_mode]), 0.8)
 
 
 func _wire_vertical_focus_chain(controls: Array[Control]) -> void:
@@ -3849,7 +3888,7 @@ func _update_pause_hold(delta: float) -> void:
 		_pause_hold_bar.ratio = progress
 	if _pause_hold_lbl:
 		_pause_hold_lbl.text = (
-			"2P LOCALE · TIENI PREMUTO PAUSA (%.1fs)" % maxf(0.0, PAUSE_HOLD_DURATION - _pause_hold_elapsed)
+			tr("MATCH_HOLD_PAUSE_FMT") % maxf(0.0, PAUSE_HOLD_DURATION - _pause_hold_elapsed)
 		)
 	if _pause_hold_elapsed >= PAUSE_HOLD_DURATION:
 		_cancel_pause_hold()
@@ -4029,6 +4068,71 @@ func _is_hotplug_pause_phase() -> bool:
 	return _is_training or _phase == "intro" or _phase == "fight" or _phase == "ko_slowmo"
 
 
+func _on_locale_changed(_loc: String) -> void:
+	if _player_fighter != null and _enemy_fighter != null:
+		SteamManager.set_rich_presence(
+			(
+				(tr("MATCH_RP_TRAINING_FMT") % _player_fighter.fighter_id.to_upper())
+				if _is_training
+				else (
+					tr("MATCH_RP_TOURNAMENT_FMT")
+					% [_player_fighter.fighter_id.to_upper(), _enemy_fighter.fighter_id.to_upper()]
+				)
+			)
+		)
+	if _p_jl_ready_pill != null and _p_jl_ready_pill.get_child_count() > 0 and _p_jl_ready_pill.get_child(0) is Label:
+		(_p_jl_ready_pill.get_child(0) as Label).text = tr("MATCH_JANKIE_READY")
+	if _e_jl_ready_pill != null and _e_jl_ready_pill.get_child_count() > 0 and _e_jl_ready_pill.get_child(0) is Label:
+		(_e_jl_ready_pill.get_child(0) as Label).text = tr("MATCH_JANKIE_READY")
+	if _char_select_btn != null and is_instance_valid(_char_select_btn):
+		_char_select_btn.text = tr("MATCH_END_BTN_CHAR_SELECT")
+	if _stage_select_btn != null and is_instance_valid(_stage_select_btn):
+		_stage_select_btn.text = tr("MATCH_END_BTN_STAGE_SELECT")
+	if _end_return_btn != null and is_instance_valid(_end_return_btn):
+		_end_return_btn.text = tr("MATCH_END_BTN_RETURN")
+	if _pause_hold_lbl != null and is_instance_valid(_pause_hold_lbl):
+		_pause_hold_lbl.text = tr("MATCH_HOLD_PAUSE_FMT") % PAUSE_HOLD_DURATION
+	if _training_dummy_select_opt != null and is_instance_valid(_training_dummy_select_opt):
+		if _training_dummy_select_opt.item_count > 0:
+			_training_dummy_select_opt.set_item_text(0, tr("MATCH_TRAIN_DUMMY_MOKUJIN"))
+	if _training_dummy_mode_opt != null and is_instance_valid(_training_dummy_mode_opt):
+		for i: int in range(mini(DUMMY_MODES.size(), _training_dummy_mode_opt.item_count)):
+			_training_dummy_mode_opt.set_item_text(
+				i, tr("MATCH_TRAIN_DUMMY_FMT") % tr(str(DUMMY_MODES[i]["label_key"]))
+			)
+	if _training_pos_left_btn != null and is_instance_valid(_training_pos_left_btn):
+		_training_pos_left_btn.text = tr("MATCH_TRAIN_POS_LEFT")
+	if _training_pos_center_btn != null and is_instance_valid(_training_pos_center_btn):
+		_training_pos_center_btn.text = tr("MATCH_TRAIN_POS_CENTER")
+	if _training_pos_right_btn != null and is_instance_valid(_training_pos_right_btn):
+		_training_pos_right_btn.text = tr("MATCH_TRAIN_POS_RIGHT")
+	if _training_tel_chk != null and is_instance_valid(_training_tel_chk):
+		_training_tel_chk.text = tr("MATCH_TRAIN_TOGGLE_TELEMETRY")
+	if _training_hb_chk != null and is_instance_valid(_training_hb_chk):
+		_training_hb_chk.text = tr("MATCH_TRAIN_TOGGLE_HITBOX")
+	if _training_cage_chk != null and is_instance_valid(_training_cage_chk):
+		_training_cage_chk.text = tr("MATCH_TRAIN_TOGGLE_OWL_CAGE")
+	if _training_checklist_hdr != null and is_instance_valid(_training_checklist_hdr):
+		UiThemeFactory.set_accessible_label(_training_checklist_hdr, tr("MATCH_TRAIN_A11Y_CHECKLIST"))
+	if _training_checklist_clr_btn != null and is_instance_valid(_training_checklist_clr_btn):
+		UiThemeFactory.set_accessible_label(
+			_training_checklist_clr_btn,
+			tr("MATCH_TRAIN_A11Y_CLEAR_NAME"),
+			tr("MATCH_TRAIN_A11Y_CLEAR_DESC"),
+			tr("MATCH_TRAIN_A11Y_CLEAR_NAME")
+		)
+	if _drill_back_btn != null and is_instance_valid(_drill_back_btn):
+		_drill_back_btn.text = tr("MATCH_DRILL_BACK_DOSSIER")
+	if _is_training:
+		_rebuild_training_checklist()
+		if _combo_drill != null and is_instance_valid(_combo_drill):
+			_on_drill_state_changed(_combo_drill.get_state_dict())
+		elif _drill_title_lbl != null and is_instance_valid(_drill_title_lbl):
+			_drill_title_lbl.text = tr("MATCH_DRILL_FREE_TELEMETRY")
+	_update_name_labels()
+	_refresh_controls_and_movelist()
+
+
 func _build_slot_modal_info(slot: int) -> Dictionary:
 	var fighter: FighterActor = _player_fighter if slot == 1 else _enemy_fighter
 	if slot == 2 and not _p2_is_local:
@@ -4038,7 +4142,7 @@ func _build_slot_modal_info(slot: int) -> Dictionary:
 			"connected": true,
 			"mode": "cpu",
 			"device_id": -1,
-			"label": "CONTROLLATO DA CPU",
+			"label": tr("MATCH_SLOT_CPU"),
 		}
 	var is_disc: bool = bool(_slot_disconnected.get(slot, false))
 	var dev_id: int = int(_slot_bound_device.get(slot, -1))
@@ -4051,7 +4155,7 @@ func _build_slot_modal_info(slot: int) -> Dictionary:
 			"connected": false,
 			"mode": "pad",
 			"device_id": -1,
-			"label": "DISCONNESSO",
+			"label": tr("RECONNECT_STATUS_DISCONNECTED"),
 		}
 	if dev_id >= 0 and (scheme.begins_with("pad_") or (slot == 1 and _p1_using_gamepad)):
 		var pad_label: String = (
@@ -4065,11 +4169,11 @@ func _build_slot_modal_info(slot: int) -> Dictionary:
 			"device_id": dev_id,
 			"label": pad_label,
 		}
-	var kb_label: String = "TASTIERA / MOUSE"
+	var kb_label: String = tr("INPUT_DEVICE_KBM")
 	if scheme == "kb_shared_p1":
-		kb_label = "TASTIERA (P1)"
+		kb_label = tr("MATCH_SLOT_KB_P1")
 	elif scheme == "kb_shared_p2":
-		kb_label = "TASTIERA (P2)"
+		kb_label = tr("MATCH_SLOT_KB_P2")
 	return {
 		"active": true,
 		"is_cpu": false,

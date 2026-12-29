@@ -89,6 +89,39 @@ func _initialize() -> void:
 				"MoveData.get_localized_description() EN mismatch"
 			)
 
+	# 6. Verify newly migrated Wave 1-5 domains (EN & IT parity)
+	var domain_checks: Array[Dictionary] = [
+		{"key": "CAPTION_ANN_FIGHT", "en": "ANNOUNCER: FIGHT!", "it": "ANNUNCIATORE: COMBATTI!"},
+		{"key": "CAPTION_SFX_HIT", "en": "[Heavy strike]", "it": "[Colpo potente]"},
+		{"key": "CAPTION_DIR_BACK_LEFT", "en": "◄ BACK L", "it": "◄ DIETRO SX"},
+		{"key": "MONITOR_HUB_CCTV_CAPTION", "en": "Bunker Yard CCTV: looping footage of the snowy courtyard and the Shadow Slug arch.", "it": "CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug."},
+		{"key": "VS_FIGHTER_TAG_FMT", "en": "%s // FIGHTER", "it": "%s // COMBATTENTE"},
+		{"key": "RECOVERY_TITLE_SAVE_CORRUPT", "en": "Corrupted save detected", "it": "Salvataggio danneggiato rilevato"},
+		{"key": "RECONNECT_MODAL_TITLE", "en": "CONTROLLER DISCONNECTED", "it": "CONTROLLER DISCONNESSO"},
+		{"key": "PAUSE_ARENA_TITLE_MATCH", "en": "PAUSED — SHADOW SLUG ARENA", "it": "PAUSA — ARENA SHADOW SLUG"},
+		{"key": "PAUSE_MATCH_TITLE", "en": "MATCH PAUSED", "it": "PAUSA MATCH"},
+		{"key": "MOVELIST_TITLE", "en": "ARENA MOVELIST", "it": "LISTA MOSSE ARENA"},
+		{"key": "SETTINGS_ACCESS_UI_TEXT_SCALE", "en": "UI Text Scale (100% - 200%)", "it": "Scala Testo Interfaccia (100% - 200%)"},
+		{"key": "HUD_A11Y_ENERGY_BAR", "en": "Fighter energy", "it": "Energia combattente"},
+		{"key": "IDME_A11Y_TAG_INPUT", "en": "Investigator tag", "it": "Tag investigatore"},
+		{"key": "HUB_MM_TITLE", "en": "BUNKER MULTI-MENU", "it": "MULTI-MENU BUNKER"},
+		{"key": "NM_RADAR_INIT", "en": "RADAR: INITIALIZING...", "it": "RADAR: INIZIALIZZAZIONE..."},
+		{"key": "MATCH_END_TITLE_WIN", "en": "VICTORY! — CHAMPION", "it": "VITTORIA! — CAMPIONE"},
+		{"key": "MATCH_BANNER_SUBSTITUTION", "en": "SUBSTITUTION!", "it": "SOSTITUZIONE!"},
+	]
+	for chk: Dictionary in domain_checks:
+		var key: String = str(chk["key"])
+		TranslationServer.set_locale("en")
+		_assert(
+			TranslationServer.translate(key) == str(chk["en"]),
+			"EN %s mismatch: got '%s'" % [key, TranslationServer.translate(key)]
+		)
+		TranslationServer.set_locale("it")
+		_assert(
+			TranslationServer.translate(key) == str(chk["it"]),
+			"IT %s mismatch: got '%s'" % [key, TranslationServer.translate(key)]
+		)
+
 	if _failures.is_empty():
 		print("[verify_localization] ALL RUNTIME CHECKS PASSED.")
 		quit(0)
