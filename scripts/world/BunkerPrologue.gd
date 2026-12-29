@@ -219,6 +219,7 @@ func _relay_display_name(key: String) -> String:
 		_:
 			return key.to_upper()
 
+
 func _refresh_relay_visual(key: String) -> void:
 	var done: bool = bool(_relays_done.get(key, false))
 	var col := UiThemeFactory.resolve_semantic_color("active" if done else "inactive")
@@ -236,9 +237,7 @@ func _refresh_relay_visual(key: String) -> void:
 			sm.radius = 0.22
 			sm.height = 0.44
 			lamp.mesh = sm
-		lamp.material_override = CharacterModelBuilder.make_pbr_mat(
-			col, 0.2, 0.3, false, col, 3.4 if done else 2.6
-		)
+		lamp.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.2, 0.3, false, col, 3.4 if done else 2.6)
 	var ring: MeshInstance3D = vis.get("ring") as MeshInstance3D
 	if ring != null and is_instance_valid(ring):
 		ring.visible = done
@@ -248,6 +247,7 @@ func _refresh_relay_visual(key: String) -> void:
 		var title := _relay_display_name(key)
 		var txt := ("[✓] RELAY %s: ON" % title) if done else ("[○] RELAY %s: OFF" % title)
 		UiThemeFactory.configure_world_badge_label(lbl, txt, col, 28.0, 38, 0.009)
+
 
 func _refresh_plasma_target_visual() -> void:
 	if _plasma_target == null or not is_instance_valid(_plasma_target):
@@ -275,6 +275,7 @@ func _refresh_plasma_target_visual() -> void:
 		var txt := "[✓] BERSAGLIO PLASMA\nATTIVO" if done else "[◎] BERSAGLIO PLASMA\nCOLPISCI [3] ALEDEZ"
 		UiThemeFactory.configure_world_badge_label(_plasma_target_label, txt, col, 30.0, 38, 0.009)
 
+
 func _refresh_strager_radio_visual() -> void:
 	if _strager_radio_lamp == null or not is_instance_valid(_strager_radio_lamp):
 		return
@@ -301,6 +302,7 @@ func _refresh_strager_radio_visual() -> void:
 		var txt := "[✓] RADIO EMERGENZA\nONLINE" if active else "[✕] RADIO EMERGENZA\nOFFLINE"
 		UiThemeFactory.configure_world_badge_label(_strager_radio_label, txt, col, 28.0, 38, 0.009)
 
+
 func _refresh_strager_tape_visual() -> void:
 	if _strager_tape_lamp == null or not is_instance_valid(_strager_tape_lamp):
 		return
@@ -325,12 +327,14 @@ func _refresh_strager_tape_visual() -> void:
 		var txt := "[▶] NASTRO INVERSO\nIN RIPRODUZIONE" if active else "[■] NASTRO INVERSO\nIN ATTESA"
 		UiThemeFactory.configure_world_badge_label(_strager_tape_label, txt, col, 26.0, 36, 0.0085)
 
+
 func _refresh_all_indicator_visuals() -> void:
 	for key in _relay_lamps.keys():
 		_refresh_relay_visual(str(key))
 	_refresh_plasma_target_visual()
 	_refresh_strager_radio_visual()
 	_refresh_strager_tape_visual()
+
 
 func _add_relay_indicator(parent: Node3D, key: String, pos: Vector3) -> void:
 	var col := UiThemeFactory.resolve_semantic_color("inactive")

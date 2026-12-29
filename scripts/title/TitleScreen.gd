@@ -2027,12 +2027,13 @@ func _build_settings_accessibility_tab() -> void:
 		if str(p_entry["id"]) == GameState.colorblind_palette:
 			pal_sel = i
 	pal_opt.selected = pal_sel
-	pal_opt.item_selected.connect(func(idx: int) -> void:
-		if idx < 0 or idx >= GameState.COLORBLIND_PALETTE_OPTIONS.size():
-			return
-		var chosen_id := str(GameState.COLORBLIND_PALETTE_OPTIONS[idx]["id"])
-		GameState.set_setting("colorblind_palette", chosen_id)
-		AudioManager.play_sfx("ui_select")
+	pal_opt.item_selected.connect(
+		func(idx: int) -> void:
+			if idx < 0 or idx >= GameState.COLORBLIND_PALETTE_OPTIONS.size():
+				return
+			var chosen_id := str(GameState.COLORBLIND_PALETTE_OPTIONS[idx]["id"])
+			GameState.set_setting("colorblind_palette", chosen_id)
+			AudioManager.play_sfx("ui_select")
 	)
 	pal_row.add_child(pal_opt)
 
@@ -3154,9 +3155,7 @@ func _build_tutorial_tab(tab_root: VBoxContainer) -> void:
 
 		var row_card := UiThemeFactory.make_styled_panel(
 			UiThemeFactory.make_dark_glass_panel_style(
-				UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED,
-				Color(0.032, 0.052, 0.064, 0.88),
-				1
+				UiThemeFactory.COL_ACCENT if is_done else UiThemeFactory.COL_MUTED, Color(0.032, 0.052, 0.064, 0.88), 1
 			)
 		)
 		row_card.name = "TutorialLessonRow_%s" % lid

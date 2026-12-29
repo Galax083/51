@@ -45,7 +45,8 @@ const COL_HC_BORDER := Color("#ffffff")
 const COL_HC_FOCUS := Color("#ffdf40")
 
 const SEMANTIC_PALETTES: Dictionary = {
-	"default": {
+	"default":
+	{
 		"accent": Color("#39FF14"),
 		"accent_soft": Color("#5CE65C"),
 		"cyan": Color("#2EC4E6"),
@@ -61,7 +62,8 @@ const SEMANTIC_PALETTES: Dictionary = {
 		"tape_active": Color("#B466FF"),
 		"muted": Color("#9FB8A8"),
 	},
-	"okabe_ito": {
+	"okabe_ito":
+	{
 		"accent": Color("#56B4E9"),
 		"accent_soft": Color("#7CC8F2"),
 		"cyan": Color("#00A8E8"),
@@ -288,12 +290,7 @@ static func resolve_fighter_accent(
 
 
 static func configure_world_badge_label(
-	lbl: Label3D,
-	text: String,
-	accent_col: Color,
-	max_dist: float = 38.0,
-	font_px: int = 44,
-	px_size: float = 0.011
+	lbl: Label3D, text: String, accent_col: Color, max_dist: float = 38.0, font_px: int = 44, px_size: float = 0.011
 ) -> void:
 	if lbl == null:
 		return
@@ -341,8 +338,7 @@ static func refresh_node_high_contrast(root: Node) -> void:
 			if not role.is_empty():
 				var resolved := resolve_semantic_color(role)
 				(n as Label).add_theme_color_override(
-					"font_color",
-					resolved.lightened(0.24) if hc else resolved.lightened(0.14)
+					"font_color", resolved.lightened(0.24) if hc else resolved.lightened(0.14)
 				)
 		elif n.has_method("refresh_high_contrast"):
 			n.call("refresh_high_contrast")

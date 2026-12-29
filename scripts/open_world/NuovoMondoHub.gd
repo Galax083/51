@@ -59,6 +59,7 @@ func _on_settings_changed() -> void:
 	UiThemeFactory.refresh_node_high_contrast(self)
 	_refresh_all_beacon_visuals()
 
+
 func _refresh_beacon_visual(bid: String) -> void:
 	var vis: Dictionary = _beacon_visuals.get(bid, {})
 	if vis.is_empty():
@@ -67,9 +68,7 @@ func _refresh_beacon_visual(bid: String) -> void:
 	var bcol := UiThemeFactory.resolve_semantic_color("beacon_active" if active else "beacon_inactive")
 	var beam: MeshInstance3D = vis.get("beam") as MeshInstance3D
 	if beam != null and is_instance_valid(beam):
-		beam.material_override = CharacterModelBuilder.make_pbr_mat(
-			bcol, 0.1, 0.0, false, bcol, 4.0 if active else 3.8
-		)
+		beam.material_override = CharacterModelBuilder.make_pbr_mat(bcol, 0.1, 0.0, false, bcol, 4.0 if active else 3.8)
 		beam.scale = Vector3(1.45, 1.0, 1.45) if active else Vector3(0.75, 1.0, 0.75)
 	var inactive_shape: MeshInstance3D = vis.get("inactive_shape") as MeshInstance3D
 	if inactive_shape != null and is_instance_valid(inactive_shape):
@@ -88,6 +87,7 @@ func _refresh_beacon_visual(bid: String) -> void:
 		var bname := str(vis.get("name", bid))
 		var status_txt := ("[✓] %s\nATTIVO" % bname) if active else ("[▲] %s\nINATTIVO" % bname)
 		UiThemeFactory.configure_world_badge_label(lbl, status_txt, bcol, 95.0, 56, 0.018)
+
 
 func _refresh_all_beacon_visuals() -> void:
 	for bid in _beacon_visuals.keys():
@@ -495,10 +495,7 @@ func _build_world() -> void:
 		inactive_shape.name = bid + "_InactiveDiamond"
 		inactive_shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var active_ring_h := _add_mesh(
-			self,
-			active_halo_mesh,
-			CharacterModelBuilder.make_pbr_mat(bcol, 0.14, 0.2, false, bcol, 3.6),
-			crown_pos
+			self, active_halo_mesh, CharacterModelBuilder.make_pbr_mat(bcol, 0.14, 0.2, false, bcol, 3.6), crown_pos
 		)
 		active_ring_h.name = bid + "_ActiveHaloH"
 		active_ring_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

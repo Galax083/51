@@ -100,6 +100,7 @@ func _on_settings_changed() -> void:
 	UiThemeFactory.refresh_node_high_contrast(self)
 	_refresh_palette_colors()
 
+
 func _refresh_palette_colors() -> void:
 	var ch := GameDatabase.get_character(_last_char_id)
 	var fallback_acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
@@ -337,7 +338,9 @@ func _build_ui() -> void:
 	)
 	_status_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tr_hdr.add_child(_status_title_label)
-	var status_pill := UiThemeFactory.make_status_pill("FILE #00", UiThemeFactory.resolve_semantic_color("cyan"), "cyan")
+	var status_pill := UiThemeFactory.make_status_pill(
+		"FILE #00", UiThemeFactory.resolve_semantic_color("cyan"), "cyan"
+	)
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
