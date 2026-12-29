@@ -7731,8 +7731,10 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		var n: Node = pause_stack.pop_back()
 		if n is Label or n is Button:
 			var ctrl := n as Control
+			var fsz: int = ctrl.get_theme_font_size("font_size")
+			if n is Label and fsz < UiThemeFactory.MIN_FONT_SIZE:
+				pause_min_ok = false
 			if ctrl.has_meta("ui_typo_base_px"):
-				var fsz: int = ctrl.get_theme_font_size("font_size")
 				if fsz < UiThemeFactory.MIN_FONT_SIZE:
 					pause_min_ok = false
 				if pause_sample_lbl == null and n is Label and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE:
@@ -7754,6 +7756,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	var recovery_ov: Node = get_tree().root.get_node_or_null("RuntimeRecoveryOverlay")
 	var recov_card: PanelContainer = recovery_ov.get("_card") as PanelContainer if recovery_ov != null else null
 	var recov_msg: Label = recovery_ov.get("_message_lbl") as Label if recovery_ov != null else null
+	var recov_backdrop: ColorRect = recovery_ov.get("_backdrop") as ColorRect if recovery_ov != null else null
 	var recov_panel_before: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
 	var recov_bg_before: Color = recov_panel_before.bg_color if recov_panel_before != null else Color.TRANSPARENT
 	var recov_sz_before: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
@@ -7788,6 +7791,8 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		rec_panel_hc != null
 		and rec_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and rec_panel_hc.bg_color != rec_bg_before
+		and reconnect_ov._scrim != null
+		and reconnect_ov._scrim.color == UiThemeFactory.COL_HC_BG
 		and rec_sz_after > rec_sz_before
 	)
 	_check(rec_hc_ok, "UiThemeFactory: GamepadReconnectModal live High Contrast & ui_text_scale refresh OK")
@@ -7798,6 +7803,8 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		recov_panel_hc != null
 		and recov_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and recov_panel_hc.bg_color != recov_bg_before
+		and recov_backdrop != null
+		and recov_backdrop.color == UiThemeFactory.COL_HC_BG
 		and recov_sz_after > recov_sz_before
 	)
 	_check(recov_hc_ok, "UiThemeFactory: RuntimeRecoveryOverlay live High Contrast & ui_text_scale refresh OK")
@@ -7808,9 +7815,35 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		mv_panel_hc != null
 		and mv_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and mv_panel_hc.bg_color != mv_bg_before
+		and movelist_ov._backdrop != null
+		and movelist_ov._backdrop.color == UiThemeFactory.COL_HC_BG
 		and mv_sz_after > mv_sz_before
 	)
 	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
+
+	# Verify initial _build_ui() respects High Contrast when already enabled before instantiation
+	var recov_init_hc: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	add_child(recov_init_hc)
+	var recov_init_bg: ColorRect = recov_init_hc.get("_backdrop") as ColorRect
+	var recov_init_msg: Label = recov_init_hc.get("_message_lbl") as Label
+	var mv_init_hc := TournamentMovelistOverlay.new()
+	mv_init_hc.setup(false)
+	add_child(mv_init_hc)
+	var init_hc_ok: bool = (
+		recov_init_bg != null
+		and recov_init_bg.color == UiThemeFactory.COL_HC_BG
+		and recov_init_msg != null
+		and recov_init_msg.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+		and mv_init_hc._backdrop != null
+		and mv_init_hc._backdrop.color == UiThemeFactory.COL_HC_BG
+		and mv_init_hc.summary_label.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+		and mv_init_hc._footer_lbl.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+	)
+	_check(init_hc_ok, "UiThemeFactory: Overlays built with High Contrast active initialize COL_HC_* surfaces/labels OK")
+	remove_child(recov_init_hc)
+	recov_init_hc.free()
+	remove_child(mv_init_hc)
+	mv_init_hc.free()
 
 	# Clean up temporary overlays and restore settings
 	remove_child(pause_ov)
