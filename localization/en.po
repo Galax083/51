@@ -3521,3 +3521,7 @@ msgstr "✓ COMPLETED"
 msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr "○ PENDING"
 
+#: resources/fighters/dazz.tres
+msgid "Turbine del Branco"
+msgstr "Pack Whirlwind"
+

@@ -1,0 +1,130 @@
+[gd_resource type="Resource" script_class="FighterFormMoveset" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="1_move"]
+[ext_resource type="Script" path="res://scripts/data/FighterFormMoveset.gd" id="2_form"]
+
+[sub_resource type="Resource" id="Resource_sonny_risveglio_01"]
+script = ExtResource("1_move")
+move_id = "m01_light_combo"
+move_name = "Frustata Tentacolare"
+input_notation = "{LIGHT}→{LIGHT}→{LIGHT}→{LIGHT}"
+description = "Frustate tentacolari a lungo raggio con BLEED elevato; genera JP."
+startup_frames = 7
+recovery_frames = 12
+hit_stun_frames = 21
+block_stun_frames = 11
+damage = 112.0
+multi_hit = 3
+reach = 3.85
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.8
+knockback = 5.0
+sp_gain = 6.0
+jp_gain = 18.0
+anim = "tentacle_whip"
+trail_color = Color(1, 0.08, 0.2, 1)
+proj_color = Color(1, 0.08, 0.2, 1)
+effect = "BLEED"
+effect_chance = 0.72
+
+[sub_resource type="Resource" id="Resource_sonny_risveglio_02"]
+script = ExtResource("1_move")
+move_id = "m11_special_neutral"
+slot_index = 11
+move_name = "Sawjer Tentacle Flurry"
+category = "speciale"
+input_notation = "{SPECIAL} (25 SP)"
+description = "Tempesta tentacolare 4-hit attorno a Sonny (25 SP)."
+startup_frames = 10
+active_frames = 10
+recovery_frames = 17
+hit_stun_frames = 27
+block_stun_frames = 16
+damage = 154.0
+multi_hit = 4
+reach = 4.25
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 8.2
+knockback = 10.2
+sp_cost = 25.0
+sp_gain = 0.0
+jp_gain = 14.0
+kind = "aoe"
+anim = "spin_slash"
+trail_color = Color(1, 0.08, 0.2, 1)
+proj_color = Color(1, 0.08, 0.2, 1)
+effect = "BLEED"
+effect_chance = 1.0
+
+[sub_resource type="Resource" id="Resource_sonny_risveglio_03"]
+script = ExtResource("1_move")
+move_id = "m12_special_offensive"
+slot_index = 12
+move_name = "Mercer Mega-Pull"
+category = "speciale"
+input_notation = "{FWD}+{SPECIAL} (35 SP)"
+description = "Tentacolo estensibile che aggancia e trascina da grande distanza (35 SP)."
+startup_frames = 11
+active_frames = 9
+recovery_frames = 17
+hit_stun_frames = 29
+block_stun_frames = 16
+damage = 162.0
+reach = 7.6
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 2.5
+knockback = -12.5
+sp_cost = 35.0
+sp_gain = 0.0
+jp_gain = 16.0
+kind = "pull"
+anim = "tentacle_whip"
+trail_color = Color(1, 0.08, 0.2, 1)
+proj_color = Color(1, 0.08, 0.2, 1)
+pull_victim = true
+effect = "BLEED"
+effect_chance = 0.95
+
+[sub_resource type="Resource" id="Resource_sonny_risveglio_04"]
+script = ExtResource("1_move")
+move_id = "m14_jankie_link"
+slot_index = 14
+move_name = "Sawjer Combo 45-Hit"
+category = "jankie"
+input_notation = "Combo+{SPECIAL} (100 JP)"
+description = "Jankie Link Risveglio: turbine tentacolare multi-hit ad area (100 JP)."
+startup_frames = 11
+active_frames = 14
+recovery_frames = 21
+hit_stun_frames = 36
+block_stun_frames = 20
+damage = 295.0
+multi_hit = 4
+reach = 5.9
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 16.5
+knockback = 15.4
+launch_velocity = 8.8
+hard_knockdown = true
+jp_cost = 100.0
+sp_gain = 0.0
+jp_gain = 0.0
+kind = "aoe"
+anim = "jl_sonny_nightmare"
+trail_color = Color(1, 0.08, 0.2, 1)
+proj_color = Color(1, 0.08, 0.2, 1)
+breaks_guard = true
+super_armor = true
+is_jankie_link = true
+effect = "BLEED"
+effect_chance = 1.0
+
+[resource]
+script = ExtResource("2_form")
+form_id = "sonny_risveglio"
+fighter_id = "sonny_sawjer"
+archetype = "RISVEGLIO TENTACOLARE"
+idle_style = "chainsaw"
+weapon_id = "chainsaw_sawjer"
+passive_label = "Tentacoli Estensibili: frustate lunghe, Pull e 4-hit BLEED!"
+move_overrides = Array[ExtResource("1_move")]([SubResource("Resource_sonny_risveglio_01"), SubResource("Resource_sonny_risveglio_02"), SubResource("Resource_sonny_risveglio_03"), SubResource("Resource_sonny_risveglio_04")])

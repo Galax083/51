@@ -1,0 +1,131 @@
+[gd_resource type="Resource" script_class="FighterFormMoveset" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="1_move"]
+[ext_resource type="Script" path="res://scripts/data/FighterFormMoveset.gd" id="2_form"]
+
+[sub_resource type="Resource" id="Resource_aledez_shadow_grip_01"]
+script = ExtResource("1_move")
+move_id = "m01_light_combo"
+move_name = "Colpo Silenzioso"
+input_notation = "{LIGHT}→{LIGHT}→{LIGHT}→{LIGHT}"
+description = "Serie silenziosa ad avvio rapido con scarica tattica; genera JP."
+startup_frames = 5
+active_frames = 4
+recovery_frames = 10
+hit_stun_frames = 17
+block_stun_frames = 9
+damage = 88.0
+multi_hit = 2
+reach = 3.05
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.2
+knockback = 4.4
+sp_gain = 6.0
+jp_gain = 18.0
+anim = "jab_l"
+trail_color = Color(0.36, 0.88, 1, 1)
+proj_color = Color(0.36, 0.88, 1, 1)
+effect = "SHOCK"
+effect_chance = 0.45
+
+[sub_resource type="Resource" id="Resource_aledez_shadow_grip_02"]
+script = ExtResource("1_move")
+move_id = "m11_special_neutral"
+slot_index = 11
+move_name = "Dardi Ombra"
+category = "speciale"
+input_notation = "{SPECIAL} (25 SP)"
+description = "Tripla raffica silenziata al plasma che rallenta con SHOCK (25 SP)."
+startup_frames = 9
+active_frames = 8
+recovery_frames = 15
+hit_stun_frames = 23
+block_stun_frames = 14
+damage = 128.0
+reach = 16.5
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = -1.2
+knockback = 8.2
+sp_cost = 25.0
+sp_gain = 0.0
+jp_gain = 14.0
+kind = "projectile"
+anim = "gun_blast"
+trail_color = Color(0.36, 0.88, 1, 1)
+proj_color = Color(0.36, 0.88, 1, 1)
+proj_speed = 29.0
+burst_count = 3
+effect = "SHOCK"
+effect_chance = 0.8
+
+[sub_resource type="Resource" id="Resource_aledez_shadow_grip_03"]
+script = ExtResource("1_move")
+move_id = "m12_special_offensive"
+slot_index = 12
+move_name = "Raggio d'Ombra"
+category = "speciale"
+input_notation = "{FWD}+{SPECIAL} (35 SP)"
+description = "Fascio rail silenzioso che maledice il bersaglio (35 SP)."
+startup_frames = 11
+active_frames = 9
+recovery_frames = 17
+hit_stun_frames = 27
+block_stun_frames = 16
+damage = 154.0
+reach = 15.5
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = -1.5
+knockback = 9.8
+sp_cost = 35.0
+sp_gain = 0.0
+jp_gain = 16.0
+kind = "beam"
+anim = "gun_rail_beam"
+trail_color = Color(0.71, 0.4, 1, 1)
+proj_color = Color(0.71, 0.4, 1, 1)
+effect = "CURSE"
+effect_chance = 0.95
+
+[sub_resource type="Resource" id="Resource_aledez_shadow_grip_04"]
+script = ExtResource("1_move")
+move_id = "m14_jankie_link"
+slot_index = 14
+move_name = "Rail Silenzioso Slug"
+category = "jankie"
+input_notation = "Combo+{SPECIAL} (100 JP)"
+description = "Jankie Link Tattico: fascio rail d'ombra perforante con CURSE (100 JP)."
+startup_frames = 10
+active_frames = 13
+recovery_frames = 19
+hit_stun_frames = 34
+block_stun_frames = 19
+damage = 260.0
+multi_hit = 3
+reach = 17.0
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 0.0
+knockback = 14.8
+launch_velocity = 7.8
+hard_knockdown = true
+jp_cost = 100.0
+sp_gain = 0.0
+jp_gain = 0.0
+kind = "beam"
+anim = "jl_aledez_rail"
+trail_color = Color(0.71, 0.4, 1, 1)
+proj_color = Color(0.71, 0.4, 1, 1)
+breaks_guard = true
+super_armor = true
+is_jankie_link = true
+effect = "CURSE"
+effect_chance = 1.0
+
+[resource]
+script = ExtResource("2_form")
+form_id = "aledez_shadow_grip"
+fighter_id = "aledez"
+archetype = "OMBRA TATTICA"
+idle_style = "gun_kata"
+weapon_id = "plasma_pistol"
+passive_label = "Gun-Kata Silenzioso: frame rapidi, SHOCK e CURSE!"
+move_overrides = Array[ExtResource("1_move")]([SubResource("Resource_aledez_shadow_grip_01"), SubResource("Resource_aledez_shadow_grip_02"), SubResource("Resource_aledez_shadow_grip_03"), SubResource("Resource_aledez_shadow_grip_04")])

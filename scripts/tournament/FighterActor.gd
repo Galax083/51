@@ -336,7 +336,7 @@ func setup(
 			_form_index = i
 			break
 	active_form_id = str(_forms_list[_form_index]["id"])
-	_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
+	_damage_mult = 1.0
 	_refresh_moveset()
 	_custom_weapon_override_id = ""
 	_get_weapon_actor_scene()
@@ -943,7 +943,7 @@ func cycle_form() -> void:
 		return
 	_form_index = (_form_index + 1) % _forms_list.size()
 	active_form_id = str(_forms_list[_form_index]["id"])
-	_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
+	_damage_mult = 1.0
 	_refresh_moveset()
 	_rebuild_rig()
 	if _custom_weapon_override_id.is_empty():
@@ -984,7 +984,7 @@ func apply_training_snapshot(snap: Dictionary) -> void:
 	if target_form_idx >= 0 and target_form_idx < _forms_list.size() and target_form_idx != _form_index:
 		_form_index = target_form_idx
 		active_form_id = str(_forms_list[_form_index]["id"])
-		_damage_mult = 1.0 if active_form_id.is_empty() else 1.15
+		_damage_mult = 1.0
 		_refresh_moveset()
 		_rebuild_rig()
 		if _custom_weapon_override_id.is_empty():
@@ -1240,13 +1240,13 @@ func _can_accept_attack() -> bool:
 
 
 func _resolve_move_by_id(mid: String) -> MoveData:
+	var mbid: Dictionary = moveset.get("move_by_id", {})
+	if mbid.has(mid) and mbid[mid] is MoveData:
+		return mbid[mid] as MoveData
 	if fighter_data != null:
 		var mv := fighter_data.get_move_by_id(mid)
 		if mv != null:
 			return mv
-	var mbid: Dictionary = moveset.get("move_by_id", {})
-	if mbid.has(mid) and mbid[mid] is MoveData:
-		return mbid[mid] as MoveData
 	# Fallback legacy non-Beta
 	var legacy_map := {
 		"m01_light_combo": "1",

@@ -7,6 +7,18 @@ extends RefCounted
 ##   - Transizioni pulite con xfade_time = 0.12s attivate solo quando il rig entra nell'albero.
 
 const STATE_NAMES: Array[String] = ["idle", "run", "attack", "block", "hit", "jump", "overdrive", "ko"]
+const OVERDRIVE_ANIM_STATES: Dictionary = {
+	"overdrive_pose": true,
+	"super_art": true,
+	"jankie_link": true,
+	"jl_aledez_rail": true,
+	"jl_dazz_frenzy": true,
+	"jl_manuelito_pact": true,
+	"jl_nasty_echo": true,
+	"jl_sans_nightfall": true,
+	"jl_sans_bone_storm": true,
+	"jl_sonny_nightmare": true,
+}
 
 const SHARED_BONE_MAP_PATH: String = "res://resources/rigs/humanoid_bone_map.tres"
 const SHARED_ANIM_PACK_PATH: String = "res://assets/studio_3d/animations/humanoid_combat_pack/humanoid_combat_pack.glb"
@@ -203,7 +215,7 @@ static func map_combat_state_to_tree(state: String) -> String:
 	var s := state.to_lower()
 	if s == "ko" or s == "dead" or s == "down":
 		return "ko"
-	if s == "overdrive_pose" or s == "super_art" or s == "jankie_link":
+	if OVERDRIVE_ANIM_STATES.has(s):
 		return "overdrive"
 	if s == "block" or s == "guard":
 		return "block"
