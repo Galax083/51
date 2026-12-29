@@ -40,11 +40,7 @@ signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
 signal action_denied(action_id: String, reason: String, detail: Dictionary)
 signal hit_telemetry_recorded(
-	attacker: FighterActor,
-	victim: FighterActor,
-	combo_scaling: float,
-	hit_classification: String,
-	is_blocked: bool
+	attacker: FighterActor, victim: FighterActor, combo_scaling: float, hit_classification: String, is_blocked: bool
 )
 
 const GRAVITY := 25.0
