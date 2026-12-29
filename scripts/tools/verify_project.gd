@@ -7740,6 +7740,7 @@ func _ready() -> void:
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
+	_verify_multi_step_combo_drills_and_switching()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7747,6 +7748,183 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _verify_multi_step_combo_drills_and_switching() -> void:
+	var tour_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
+	if tour_ps == null:
+		_check(false, "Multi-step Combo Drill: impossibile caricare tournament_arena.tscn")
+		return
+
+	var prev_trials: Dictionary = GameState.combo_trials_completed.duplicate(true)
+	GameState.pending_match = {
+		"mode": "training",
+		"player_id": "nastysean",
+		"form_id": "",
+		"opponent_id": "mokujin",
+		"arena_id": "owl_cave_arena",
+		"dummy_mode": "stand",
+	}
+	var tr: Node = tour_ps.instantiate()
+	add_child(tr)
+
+	var pf: FighterActor = tr._player_fighter
+	var ef: FighterActor = tr._enemy_fighter
+	var fd: FighterData = pf.fighter_data if pf != null else null
+	if pf == null or ef == null or fd == null or fd.moves.size() < 4:
+		_check(false, "Multi-step Combo Drill: fighter/moves non disponibili in Training")
+		tr.free()
+		GameState.combo_trials_completed = prev_trials
+		return
+
+	var free_start_ok: bool = tr._combo_drill == null and tr._drill_btn_box != null and not tr._drill_btn_box.visible
+	var chk_btn: Button = tr.find_child("TrainingChecklistMove_03", true, false) as Button
+	var checklist_btn_ok: bool = chk_btn != null
+	if chk_btn != null:
+		chk_btn.pressed.emit()
+
+	var lazy_drill: TrainingComboDrill = tr._combo_drill
+	var prev_btn: Button = tr.find_child("DrillPrevButton", true, false) as Button
+	var next_btn: Button = tr.find_child("DrillNextButton", true, false) as Button
+	var retry_btn: Button = tr.find_child("DrillRetryButton", true, false) as Button
+	var back_btn: Button = tr.find_child("DrillReturnDossierButton", true, false) as Button
+	var lazy_ok: bool = (
+		free_start_ok
+		and checklist_btn_ok
+		and lazy_drill != null
+		and lazy_drill.get_target_move_index() == 2
+		and tr._drill_btn_box != null
+		and tr._drill_btn_box.visible
+		and prev_btn != null
+		and next_btn != null
+		and retry_btn != null
+		and back_btn != null
+	)
+	_check(
+		lazy_ok,
+		"Multi-step Combo Drill: click su checklist in Free Training avvia drill e rivela Prev/Next/Retry senza reload"
+	)
+
+	# 1. Backward compatibility (single-move drill state keys + completion + checklist [✓])
+	var st_single: Dictionary = lazy_drill.get_state_dict()
+	var keys_ok: bool = (
+		st_single.has("fighter_id")
+		and st_single.has("target_move_index")
+		and st_single.has("move_id")
+		and st_single.has("move_name")
+		and st_single.has("input_notation")
+		and st_single.has("drill_type")
+		and st_single.has("dummy_mode")
+		and st_single.has("optimal_distance")
+		and st_single.has("return_to")
+		and st_single.has("completed")
+		and st_single.has("steps")
+		and int(st_single.get("current_step_index", -1)) == 0
+		and int(st_single.get("step_count", -1)) == 1
+		and (st_single["steps"] as Array).size() == 1
+	)
+	var mv2: MoveData = fd.get_move_by_slot(3)
+	var mv2_dict: Dictionary = mv2.to_dict() if mv2 != null else {}
+	pf.move_triggered.emit(pf, mv2_dict)
+	pf.attack_landed.emit(pf, ef, 60.0, mv2_dict, false, false, "")
+	var chk_done_ok: bool = chk_btn != null and chk_btn.text.begins_with("[✓]")
+	_check(
+		keys_ok and lazy_drill.is_completed() and chk_done_ok,
+		"Multi-step Combo Drill: retrocompatibilità single-move, chiavi get_state_dict e [✓] checklist OK"
+	)
+
+	# 2. Prev / Next wrap-around (0 -> 14 and 14 -> 0) without scene reload
+	var sw0_ok: bool = tr.switch_training_drill(0)
+	prev_btn.pressed.emit()
+	var wrap_prev_ok: bool = tr._combo_drill.get_target_move_index() == 14
+	next_btn.pressed.emit()
+	var wrap_next_ok: bool = tr._combo_drill.get_target_move_index() == 0
+	_check(
+		sw0_ok and wrap_prev_ok and wrap_next_ok and tr._combo_drill == lazy_drill,
+		"Multi-step Combo Drill: DrillPrevButton (0->14) e DrillNextButton (14->0) cambiano drill in-place"
+	)
+
+	# 3. Invalid & out-of-range sequence_move_indices fallback/clamp
+	tr.switch_training_drill(1, ["invalid", null])
+	var fallback_steps: Array = tr._combo_drill.get_steps()
+	var fallback_ok: bool = (
+		tr._combo_drill.get_step_count() == 1
+		and fallback_steps.size() == 1
+		and int((fallback_steps[0] as Dictionary).get("move_index", -1)) == 1
+	)
+	tr.switch_training_drill(0, [-5, 99])
+	var clamped_steps: Array = tr._combo_drill.get_steps()
+	var clamp_ok: bool = (
+		tr._combo_drill.get_step_count() == 2
+		and clamped_steps.size() == 2
+		and int((clamped_steps[0] as Dictionary).get("move_index", -1)) == 0
+		and int((clamped_steps[1] as Dictionary).get("move_index", -1)) == 14
+	)
+	_check(
+		fallback_ok and clamp_ok,
+		"Multi-step Combo Drill: indici invalidi/out-of-range in sequence_move_indices gestiti con fallback/clamp"
+	)
+
+	# 4. 2-step sequence completion, wrong-move reset & HUD step checkmarks
+	var mv0: MoveData = fd.get_move_by_slot(1)
+	var mv1: MoveData = fd.get_move_by_slot(2)
+	var mv3: MoveData = fd.get_move_by_slot(4)
+	var d0: Dictionary = mv0.to_dict() if mv0 != null else {}
+	var d1: Dictionary = mv1.to_dict() if mv1 != null else {}
+	var d2: Dictionary = mv2.to_dict() if mv2 != null else {}
+	var d3: Dictionary = mv3.to_dict() if mv3 != null else {}
+
+	tr.switch_training_drill(0, [0, 1])
+	pf.move_triggered.emit(pf, d0)
+	pf.attack_landed.emit(pf, ef, 40.0, d0, false, false, "")
+	var step1_mid_ok: bool = (
+		tr._combo_drill.get_current_step_index() == 1
+		and not tr._combo_drill.is_completed()
+		and tr._drill_input_lbl != null
+		and tr._drill_input_lbl.text.contains("[✓]")
+		and tr._drill_input_lbl.text.contains("[▶")
+	)
+	# Wrong move resets progress to 0
+	pf.move_triggered.emit(pf, d3)
+	var wrong_reset_ok: bool = tr._combo_drill.get_current_step_index() == 0 and not tr._combo_drill.is_completed()
+	# Complete 2-step sequence cleanly
+	pf.move_triggered.emit(pf, d0)
+	pf.attack_landed.emit(pf, ef, 40.0, d0, false, false, "")
+	pf.move_triggered.emit(pf, d1)
+	pf.attack_landed.emit(pf, ef, 50.0, d1, false, false, "")
+	var two_step_ok: bool = (
+		step1_mid_ok and wrong_reset_ok and tr._combo_drill.is_completed() and tr._combo_drill.get_step_count() == 2
+	)
+	_check(
+		two_step_ok,
+		"Multi-step Combo Drill: sequenza 2-step, reset su mossa errata e feedback HUD per-step OK"
+	)
+
+	# 5. 3-step sequence completion & link-window timeout reset
+	tr.switch_training_drill(0, [0, 1, 2])
+	pf.move_triggered.emit(pf, d0)
+	pf.attack_landed.emit(pf, ef, 40.0, d0, false, false, "")
+	var before_timeout_ok: bool = tr._combo_drill.get_current_step_index() == 1
+	tr._combo_drill._last_step_hit_msec = Time.get_ticks_msec() - (TrainingComboDrill.STEP_LINK_WINDOW_MS + 150)
+	pf.move_triggered.emit(pf, d1)
+	var timeout_reset_ok: bool = tr._combo_drill.get_current_step_index() == 0 and not tr._combo_drill.is_completed()
+
+	pf.move_triggered.emit(pf, d0)
+	pf.attack_landed.emit(pf, ef, 40.0, d0, false, false, "")
+	var s3_1: bool = tr._combo_drill.get_current_step_index() == 1 and not tr._combo_drill.is_completed()
+	pf.move_triggered.emit(pf, d1)
+	pf.attack_landed.emit(pf, ef, 50.0, d1, false, false, "")
+	var s3_2: bool = tr._combo_drill.get_current_step_index() == 2 and not tr._combo_drill.is_completed()
+	pf.move_triggered.emit(pf, d2)
+	pf.attack_landed.emit(pf, ef, 60.0, d2, false, false, "")
+	var s3_3: bool = tr._combo_drill.is_completed() and tr._combo_drill.get_current_step_index() == 3
+	_check(
+		before_timeout_ok and timeout_reset_ok and s3_1 and s3_2 and s3_3,
+		"Multi-step Combo Drill: link-window timeout reset e completamento sequenza 3-step OK"
+	)
+
+	tr.free()
+	GameState.combo_trials_completed = prev_trials
 
 
 func _verify_ui_theme_centralization_and_overlays() -> void:

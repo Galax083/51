@@ -175,7 +175,10 @@ var _last_round_sec: int = -1
 var _training_panel: PanelContainer
 var _training_first_focus: Control = null
 var _training_panel_hdr: Label = null
+var _drill_prev_btn: Button = null
+var _drill_next_btn: Button = null
 var _drill_retry_btn: Button = null
+var _drill_btn_box: VBoxContainer = null
 var _training_checklist_panel: PanelContainer
 var _training_checklist_hdr: Label
 var _training_checklist_box: VBoxContainer
@@ -1526,20 +1529,26 @@ func _rebuild_training_checklist() -> void:
 	var fd: FighterData = _player_fighter.fighter_data
 	if fd == null or fd.moves.is_empty():
 		return
-	for mv in fd.moves:
+	for idx: int in range(fd.moves.size()):
+		var mv: MoveData = fd.moves[idx]
 		if mv == null:
 			continue
 		var done: bool = _completed_moves.has(mv.move_id)
 		var notation: String = InputPromptManager.format_tokens(mv.input_notation)
-		var lbl := UiThemeFactory.make_label(
-			"%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, notation],
-			"caption",
-			UiThemeFactory.COL_ACCENT if done else UiThemeFactory.COL_DOSSIER,
-			UiThemeFactory.HUD_MAX_TEXT_SCALE,
-			true
-		)
-		_training_checklist_box.add_child(lbl)
-		_training_move_labels[mv.move_id] = lbl
+		var move_idx: int = clampi((mv.slot_index - 1) if mv.slot_index > 0 else idx, 0, 14)
+		var btn := Button.new()
+		btn.name = "TrainingChecklistMove_%02d" % mv.slot_index
+		btn.text = "%s %02d. %s — %s" % ["[✓]" if done else "[ ]", mv.slot_index, mv.move_name, notation]
+		btn.flat = true
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiThemeFactory.apply_caption(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		UiThemeFactory.set_text_color(btn, UiThemeFactory.COL_ACCENT if done else UiThemeFactory.COL_DOSSIER)
+		var captured_idx: int = move_idx
+		btn.pressed.connect(func() -> void: switch_training_drill(captured_idx))
+		_training_checklist_box.add_child(btn)
+		_training_move_labels[mv.move_id] = btn
 	_update_training_checklist_header()
 
 
@@ -1550,10 +1559,10 @@ func _mark_training_move_done(move_id: String) -> void:
 		return
 	_completed_moves[move_id] = true
 	if _training_move_labels.has(move_id):
-		var lbl: Label = _training_move_labels[move_id]
-		if is_instance_valid(lbl):
-			lbl.text = lbl.text.replace("[ ]", "[✓]")
-			UiThemeFactory.set_text_color(lbl, UiThemeFactory.COL_ACCENT)
+		var row: Button = _training_move_labels[move_id] as Button
+		if row != null and is_instance_valid(row):
+			row.text = row.text.replace("[ ]", "[✓]")
+			UiThemeFactory.set_text_color(row, UiThemeFactory.COL_ACCENT)
 	_update_training_checklist_header()
 
 
@@ -1879,6 +1888,57 @@ func reset_training_state(spawn_preset: String = "") -> void:
 	_update_drill_frame_data_ui()
 
 
+func switch_training_drill(target_move_index: int, sequence_move_indices: Array = []) -> bool:
+	if not _is_training or _player_fighter == null or _enemy_fighter == null:
+		return false
+	var clamped_idx: int = clampi(target_move_index, 0, 14)
+	if _combo_drill == null or not is_instance_valid(_combo_drill):
+		_combo_drill = TrainingComboDrill.new()
+		_combo_drill.name = "TrainingComboDrill"
+		add_child(_combo_drill)
+		if _training_telemetry != null and is_instance_valid(_training_telemetry):
+			_combo_drill.attach_telemetry(_training_telemetry)
+	var cb_ds := Callable(self, "_on_drill_state_changed")
+	if not _combo_drill.drill_state_changed.is_connected(cb_ds):
+		_combo_drill.drill_state_changed.connect(cb_ds)
+	var cb_dc := Callable(self, "_on_drill_completed")
+	if not _combo_drill.drill_completed.is_connected(cb_dc):
+		_combo_drill.drill_completed.connect(cb_dc)
+
+	var return_to: String = _combo_drill.get_return_to()
+	if return_to.is_empty():
+		return_to = TrainingComboDrill.DEFAULT_RETURN_SCENE
+	var payload: Dictionary = {
+		"fighter_id": _player_fighter.fighter_id,
+		"target_move_index": clamped_idx,
+		"return_to": return_to,
+	}
+	if not sequence_move_indices.is_empty():
+		payload["sequence_move_indices"] = sequence_move_indices.duplicate()
+
+	if not _combo_drill.setup(self, _player_fighter, _enemy_fighter, payload):
+		return false
+
+	_training_telemetry_visible = true
+	if _drill_hud_panel != null and is_instance_valid(_drill_hud_panel):
+		_drill_hud_panel.visible = true
+	if _drill_input_lbl != null and is_instance_valid(_drill_input_lbl):
+		_drill_input_lbl.visible = true
+	if _drill_btn_box != null and is_instance_valid(_drill_btn_box):
+		_drill_btn_box.visible = true
+	reset_training_state()
+	return true
+
+
+func _step_training_drill(delta: int) -> void:
+	var cur_idx: int = (
+		_combo_drill.get_target_move_index()
+		if (_combo_drill != null and is_instance_valid(_combo_drill))
+		else 0
+	)
+	switch_training_drill(posmod(cur_idx + delta, 15))
+
+
 func _build_training_drill_hud(parent: Control) -> void:
 	var has_drill: bool = _combo_drill != null and is_instance_valid(_combo_drill)
 	_drill_hud_panel = UiThemeFactory.make_styled_panel(
@@ -1920,13 +1980,11 @@ func _build_training_drill_hud(parent: Control) -> void:
 	)
 	top_row.add_child(_drill_badge_lbl)
 
-	if has_drill:
-		_drill_input_lbl = UiThemeFactory.make_label(
-			"", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
-		)
-		vb.add_child(_drill_input_lbl)
-	else:
-		_drill_input_lbl = null
+	_drill_input_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	_drill_input_lbl.visible = has_drill
+	vb.add_child(_drill_input_lbl)
 
 	# Input History Tape (12 slot pre-allocati, zero allocazioni per-frame)
 	var tape_row := UiThemeFactory.make_hbox(3)
@@ -2013,26 +2071,49 @@ func _build_training_drill_hud(parent: Control) -> void:
 	)
 	fd_row.add_child(_drill_fd_phase_lbl)
 
+	_drill_btn_box = UiThemeFactory.make_vbox(4)
+	_drill_btn_box.visible = has_drill
+	vb.add_child(_drill_btn_box)
+
+	var nav_row := UiThemeFactory.make_hbox(6)
+	_drill_btn_box.add_child(nav_row)
+
+	_drill_prev_btn = Button.new()
+	_drill_prev_btn.name = "DrillPrevButton"
+	_drill_prev_btn.text = "◀ Drill Prec."
+	_drill_prev_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_drill_prev_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_drill_prev_btn.pressed.connect(func() -> void: _step_training_drill(-1))
+	nav_row.add_child(_drill_prev_btn)
+
+	_drill_next_btn = Button.new()
+	_drill_next_btn.name = "DrillNextButton"
+	_drill_next_btn.text = "Drill Succ. ▶"
+	_drill_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_drill_next_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_drill_next_btn.pressed.connect(func() -> void: _step_training_drill(1))
+	nav_row.add_child(_drill_next_btn)
+
+	var btn_row := UiThemeFactory.make_hbox(6)
+	_drill_btn_box.add_child(btn_row)
+
+	_drill_retry_btn = Button.new()
+	_drill_retry_btn.name = "DrillRetryButton"
+	_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+	_drill_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_drill_retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_drill_retry_btn.pressed.connect(reset_training_state)
+	btn_row.add_child(_drill_retry_btn)
+
+	var back_btn := Button.new()
+	back_btn.name = "DrillReturnDossierButton"
+	back_btn.text = "Torna al Fascicolo"
+	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(back_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	back_btn.pressed.connect(return_to_dossier_from_drill)
+	btn_row.add_child(back_btn)
+
 	if has_drill:
-		var btn_row := UiThemeFactory.make_hbox(6)
-		vb.add_child(btn_row)
-
-		_drill_retry_btn = Button.new()
-		_drill_retry_btn.name = "DrillRetryButton"
-		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
-		_drill_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiThemeFactory.apply_caption(_drill_retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		_drill_retry_btn.pressed.connect(reset_training_state)
-		btn_row.add_child(_drill_retry_btn)
-
-		var back_btn := Button.new()
-		back_btn.name = "DrillReturnDossierButton"
-		back_btn.text = "Torna al Fascicolo"
-		back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiThemeFactory.apply_caption(back_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		back_btn.pressed.connect(return_to_dossier_from_drill)
-		btn_row.add_child(back_btn)
-
 		_on_drill_state_changed(_combo_drill.get_state_dict())
 
 
@@ -2043,14 +2124,37 @@ func _on_drill_state_changed(state: Dictionary) -> void:
 	var mv_name: String = str(state.get("move_name", "MOSSA"))
 	var nota: String = str(state.get("input_notation", ""))
 	var done: bool = bool(state.get("completed", false))
+	var steps_raw: Variant = state.get("steps", [])
+	var steps: Array = steps_raw as Array if steps_raw is Array else []
+	var cur_step: int = int(state.get("current_step_index", 0))
 	if _drill_title_lbl != null:
 		_drill_title_lbl.text = "DRILL %02d • %s" % [slot_num, mv_name]
+		UiThemeFactory.set_text_color(_drill_title_lbl, UiThemeFactory.COL_TEXT)
 	if _drill_input_lbl != null:
-		_drill_input_lbl.text = InputPromptManager.format_tokens(nota)
+		_drill_input_lbl.visible = true
+		if steps.size() > 1:
+			var parts: PackedStringArray = PackedStringArray()
+			for i: int in range(steps.size()):
+				var step_dict: Dictionary = steps[i] as Dictionary if steps[i] is Dictionary else {}
+				var step_nota: String = InputPromptManager.format_tokens(str(step_dict.get("input_notation", "")))
+				var step_done: bool = done or bool(step_dict.get("completed", false))
+				if step_done:
+					parts.append("[✓] %s" % step_nota)
+				elif i == cur_step:
+					parts.append("[▶ %s]" % step_nota)
+				else:
+					parts.append("[ ] %s" % step_nota)
+			_drill_input_lbl.text = "  →  ".join(parts)
+		else:
+			var single_nota: String = InputPromptManager.format_tokens(nota)
+			_drill_input_lbl.text = ("[✓] %s" % single_nota) if done else ("[▶ %s]" % single_nota)
 	if _drill_badge_lbl != null:
 		if done:
 			_drill_badge_lbl.text = "✓ COMPLETATA!"
 			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_ACCENT)
+		elif steps.size() > 1:
+			_drill_badge_lbl.text = "STEP %d/%d" % [mini(cur_step + 1, steps.size()), steps.size()]
+			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_WARN)
 		else:
 			_drill_badge_lbl.text = "IN CORSO"
 			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_WARN)
@@ -2312,7 +2416,7 @@ func _refresh_controls_and_movelist() -> void:
 	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
 		_pause_overlay.refresh_live_data(_build_pause_context())
 	if _combo_drill != null and is_instance_valid(_combo_drill) and _drill_input_lbl != null:
-		_drill_input_lbl.text = InputPromptManager.format_tokens(_combo_drill.get_target_move_notation())
+		_on_drill_state_changed(_combo_drill.get_state_dict())
 
 
 func _set_movelist_slot(slot: int) -> void:
