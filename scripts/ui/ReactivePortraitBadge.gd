@@ -55,15 +55,8 @@ func _rebuild_visuals() -> void:
 	for c: Node in get_children():
 		c.queue_free()
 
-	_stylebox = StyleBoxFlat.new()
-	_stylebox.set_border_width_all(2)
-	_stylebox.set_corner_radius_all(10)
-	_stylebox.content_margin_left = 2
-	_stylebox.content_margin_right = 2
-	_stylebox.content_margin_top = 2
-	_stylebox.content_margin_bottom = 2
-	_stylebox.anti_aliasing = true
-	add_theme_stylebox_override("panel", _stylebox)
+	_stylebox = UiThemeFactory.make_mutable_panel_style(base_accent, UiThemeFactory.COL_BG_SOLID, 2, 10, 2)
+	UiThemeFactory.apply_panel_style(self, _stylebox)
 
 	var inner_sz := Vector2(maxf(8.0, badge_size.x - 4.0), maxf(8.0, badge_size.y - 4.0))
 	_inner = Control.new()
@@ -295,9 +288,7 @@ func _apply_visual_state() -> void:
 	if _portrait_rect != null:
 		_portrait_rect.modulate = target_tint
 	if _monogram_lbl != null:
-		_monogram_lbl.add_theme_color_override(
-			"font_color", UiThemeFactory.COL_HC_TEXT if hc else base_accent.lightened(0.25)
-		)
+		UiThemeFactory.set_text_color(_monogram_lbl, UiThemeFactory.COL_HC_TEXT if hc else base_accent.lightened(0.25))
 		_monogram_lbl.modulate = target_tint
 	if _state_overlay != null:
 		_state_overlay.color = overlay_col
@@ -305,4 +296,4 @@ func _apply_visual_state() -> void:
 		_state_badge_lbl.visible = show_badge
 		if show_badge:
 			_state_badge_lbl.text = badge_text
-			_state_badge_lbl.add_theme_color_override("font_color", badge_col)
+			UiThemeFactory.set_text_color(_state_badge_lbl, badge_col)
