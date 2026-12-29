@@ -308,16 +308,10 @@ func _on_settings_changed() -> void:
 	if _loading_layer and is_instance_valid(_loading_layer):
 		_loading_layer.theme = _terminal_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
-	if (
-		_active_modal_kind == "settings"
-		and _active_settings_tab == "controls"
-		and _modal_tab_content != null
-		and is_instance_valid(_modal_tab_content)
-	):
-		var want_stacked: bool = UiThemeFactory.get_text_scale() > 1.35
-		var was_stacked: bool = bool(_modal_tab_content.get_meta("controls_remap_stacked", false))
-		if want_stacked != was_stacked:
-			call_deferred("_refresh_settings_tab", "controls")
+	if _active_modal_kind == "settings" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
+		_refresh_settings_tab_styles()
+		if _active_settings_tab == "controls":
+			_refresh_settings_tab("controls")
 
 
 func _build_ui() -> void:
@@ -1534,12 +1528,10 @@ func _build_settings_controls_tab() -> void:
 	UiThemeFactory.apply_panel_style(strip_panel, strip_sb)
 	tab_root.add_child(strip_panel)
 
-	var strip_vb := VBoxContainer.new()
-	strip_vb.add_theme_constant_override("separation", 6)
+	var strip_vb := UiThemeFactory.make_vbox(6)
 	strip_panel.add_child(strip_vb)
 
-	var toggles_row := HBoxContainer.new()
-	toggles_row.add_theme_constant_override("separation", 18)
+	var toggles_row := UiThemeFactory.make_hbox(18)
 	strip_vb.add_child(toggles_row)
 
 	var preset_chk := CheckButton.new()
@@ -1574,15 +1566,18 @@ func _build_settings_controls_tab() -> void:
 	)
 	toggles_row.add_child(vib_chk)
 
-	var dz_row := HBoxContainer.new()
-	dz_row.add_theme_constant_override("separation", 12)
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	var dz_row := UiThemeFactory.make_hbox(12)
 	strip_vb.add_child(dz_row)
 
-	var dz_title := Label.new()
-	dz_title.text = tr("SETTINGS_CONTROLS_DEADZONE")
+	var dz_title := UiThemeFactory.make_label(
+		tr("SETTINGS_CONTROLS_DEADZONE"),
+		"label",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	dz_title.custom_minimum_size = Vector2(220, 0)
-	dz_title.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	UiThemeFactory.apply_label(dz_title)
 	dz_row.add_child(dz_title)
 
 	var dz_sl := HSlider.new()
@@ -1592,12 +1587,15 @@ func _build_settings_controls_tab() -> void:
 	dz_sl.step = 0.05
 	dz_sl.value = GameState.stick_deadzone
 	dz_sl.custom_minimum_size = Vector2(260, 22)
-	var dz_lbl := Label.new()
+	var dz_lbl := UiThemeFactory.make_label(
+		"%d%%" % int(roundf(GameState.stick_deadzone * 100.0)),
+		"label",
+		UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_ACCENT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	dz_lbl.name = "ControlsDeadzoneValueLabel"
-	dz_lbl.text = "%d%%" % int(roundf(GameState.stick_deadzone * 100.0))
 	dz_lbl.custom_minimum_size = Vector2(56, 0)
-	dz_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-	UiThemeFactory.apply_label(dz_lbl)
 	dz_sl.value_changed.connect(
 		func(v: float):
 			dz_lbl.text = "%d%%" % int(roundf(v * 100.0))
@@ -1648,35 +1646,31 @@ func _build_settings_controls_tab() -> void:
 	UiThemeFactory.apply_panel_style(header_panel, header_sb)
 	tab_root.add_child(header_panel)
 
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 12)
+	var header_row := UiThemeFactory.make_hbox(12)
 	header_panel.add_child(header_row)
 
-	var h_action := Label.new()
-	h_action.text = tr("SETTINGS_REMAP_COL_ACTION")
+	var muted_col: Color = UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED
+	var h_action := UiThemeFactory.make_label(
+		tr("SETTINGS_REMAP_COL_ACTION"), "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, true
+	)
 	h_action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h_action.size_flags_stretch_ratio = 1.35
-	h_action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	h_action.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	UiThemeFactory.apply_caption(h_action)
 	header_row.add_child(h_action)
 
-	var h_pc := Label.new()
-	h_pc.text = tr("SETTINGS_REMAP_COL_PC")
+	var h_pc := UiThemeFactory.make_label(
+		tr("SETTINGS_REMAP_COL_PC"), "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	h_pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h_pc.size_flags_stretch_ratio = 1.0
 	h_pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h_pc.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	UiThemeFactory.apply_caption(h_pc)
 	header_row.add_child(h_pc)
 
-	var h_gp := Label.new()
-	h_gp.text = tr("SETTINGS_REMAP_COL_CONTROLLER")
+	var h_gp := UiThemeFactory.make_label(
+		tr("SETTINGS_REMAP_COL_CONTROLLER"), "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	h_gp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h_gp.size_flags_stretch_ratio = 1.0
 	h_gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h_gp.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	UiThemeFactory.apply_caption(h_gp)
 	header_row.add_child(h_gp)
 
 	var table_scroll := ScrollContainer.new()
@@ -1691,10 +1685,9 @@ func _build_settings_controls_tab() -> void:
 	var stack_slots: bool = UiThemeFactory.get_text_scale() > 1.35
 	tab_root.set_meta("controls_remap_stacked", stack_slots)
 
-	var table_vb := VBoxContainer.new()
+	var table_vb := UiThemeFactory.make_vbox(3)
 	table_vb.name = "ControlsRemapTable"
 	table_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	table_vb.add_theme_constant_override("separation", 3)
 	table_scroll.add_child(table_vb)
 
 	var updated_action: String = str(_last_remap_info.get("action", ""))
@@ -1718,11 +1711,14 @@ func _build_settings_controls_tab() -> void:
 		var cat_id := str(entry.get("category", "combat"))
 		if cat_id != last_category:
 			last_category = cat_id
-			var cat_hdr := Label.new()
+			var cat_hdr := UiThemeFactory.make_label(
+				tr(str(cat_label_keys.get(cat_id, "SETTINGS_REMAP_CAT_COMBAT"))),
+				"caption",
+				UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_CYAN,
+				UiThemeFactory.MAX_TEXT_SCALE,
+				false
+			)
 			cat_hdr.name = "RemapCatHeader_" + cat_id
-			cat_hdr.text = tr(str(cat_label_keys.get(cat_id, "SETTINGS_REMAP_CAT_COMBAT")))
-			cat_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-			UiThemeFactory.apply_caption(cat_hdr)
 			table_vb.add_child(cat_hdr)
 
 		var is_updated_row: bool = action_id == updated_action
@@ -1736,48 +1732,54 @@ func _build_settings_controls_tab() -> void:
 		UiThemeFactory.apply_panel_style(row_panel, row_sb)
 		table_vb.add_child(row_panel)
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		var row := UiThemeFactory.make_hbox(12)
 		row_panel.add_child(row)
 
-		var label_box := HBoxContainer.new()
+		var label_box := UiThemeFactory.make_hbox(8)
 		label_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label_box.size_flags_stretch_ratio = 1.35
-		label_box.add_theme_constant_override("separation", 8)
 		row.add_child(label_box)
 
-		var act_lbl := Label.new()
-		act_lbl.text = InputManager.get_action_label(entry)
+		var act_lbl := UiThemeFactory.make_label(
+			InputManager.get_action_label(entry),
+			"body",
+			UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
+			UiThemeFactory.MAX_TEXT_SCALE,
+			true
+		)
 		act_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		act_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		act_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
-		UiThemeFactory.apply_body(act_lbl)
 		label_box.add_child(act_lbl)
 
 		if is_updated_row:
-			var badge := Label.new()
-			badge.text = tr("SETTINGS_REMAP_BADGE_UPDATED")
-			badge.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
-			UiThemeFactory.apply_caption(badge)
+			var badge := UiThemeFactory.make_label(
+				tr("SETTINGS_REMAP_BADGE_UPDATED"),
+				"caption",
+				UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_CYAN,
+				UiThemeFactory.MAX_TEXT_SCALE,
+				false
+			)
 			label_box.add_child(badge)
 		elif not swapped_action.is_empty() and action_id == swapped_action:
-			var swap_badge := Label.new()
-			swap_badge.text = tr("SETTINGS_REMAP_BADGE_SWAPPED")
-			swap_badge.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-			UiThemeFactory.apply_caption(swap_badge)
+			var swap_badge := UiThemeFactory.make_label(
+				tr("SETTINGS_REMAP_BADGE_SWAPPED"),
+				"caption",
+				UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_ACCENT,
+				UiThemeFactory.MAX_TEXT_SCALE,
+				false
+			)
 			label_box.add_child(swap_badge)
 
 		for scope in [InputManager.BINDING_SCOPE_PC, InputManager.BINDING_SCOPE_GAMEPAD]:
-			var scope_box := HBoxContainer.new()
+			var scope_box := UiThemeFactory.make_hbox(4)
 			scope_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			scope_box.size_flags_stretch_ratio = 1.0
-			scope_box.add_theme_constant_override("separation", 4)
 			row.add_child(scope_box)
 
-			var slots_box: BoxContainer = VBoxContainer.new() if stack_slots else HBoxContainer.new()
+			var slots_box: BoxContainer = (
+				UiThemeFactory.make_vbox(4) if stack_slots else UiThemeFactory.make_hbox(4)
+			)
 			slots_box.name = "RemapSlotsBox_%s_%s" % [action_id, scope]
 			slots_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			slots_box.add_theme_constant_override("separation", 4)
 			scope_box.add_child(slots_box)
 
 			for slot_idx in range(InputManager.BINDING_SLOT_COUNT):
@@ -1802,48 +1804,16 @@ func _build_settings_controls_tab() -> void:
 				)
 				if is_listening:
 					rbtn.text = "[ ... ]"
-					rbtn.add_theme_stylebox_override(
-						"normal",
-						UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.24, 0.14, 0.92), 2)
-					)
-					rbtn.add_theme_stylebox_override(
-						"focus",
-						UiThemeFactory.make_focus_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.24, 0.14, 0.96), 2, 8)
-					)
-					rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+					UiThemeFactory.style_remap_slot_button(rbtn, "listening")
 				elif is_updated_cell:
 					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
-					rbtn.add_theme_stylebox_override(
-						"normal",
-						UiThemeFactory.make_button_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.22, 0.30, 0.90), 2)
-					)
-					rbtn.add_theme_stylebox_override(
-						"focus",
-						UiThemeFactory.make_focus_style(UiThemeFactory.COL_CYAN, Color(0.06, 0.24, 0.34, 0.96), 2, 8)
-					)
-					rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+					UiThemeFactory.style_remap_slot_button(rbtn, "updated")
 				elif is_swapped_cell:
 					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
-					rbtn.add_theme_stylebox_override(
-						"normal",
-						UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.20, 0.12, 0.88), 1)
-					)
-					rbtn.add_theme_stylebox_override(
-						"focus",
-						UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8)
-					)
-					rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+					UiThemeFactory.style_remap_slot_button(rbtn, "swapped")
 				else:
 					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
-					rbtn.add_theme_stylebox_override(
-						"normal",
-						UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.18), Color(0.032, 0.048, 0.068, 0.94), 1)
-					)
-					rbtn.add_theme_stylebox_override(
-						"focus",
-						UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8)
-					)
-					rbtn.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
+					UiThemeFactory.style_remap_slot_button(rbtn, "normal")
 				rbtn.pressed.connect(
 					func():
 						_awaiting_remap_action = action_id
@@ -1862,31 +1832,21 @@ func _build_settings_controls_tab() -> void:
 			ubtn.size_flags_horizontal = Control.SIZE_SHRINK_END
 			ubtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			ubtn.custom_minimum_size = Vector2(32, 30)
-			ubtn.add_theme_stylebox_override(
-				"normal",
-				UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.14), Color(0.05, 0.04, 0.05, 0.88), 1)
-			)
-			ubtn.add_theme_stylebox_override(
-				"focus",
-				UiThemeFactory.make_focus_style(UiThemeFactory.COL_DANGER, Color(0.18, 0.05, 0.06, 0.96), 2, 8)
-			)
-			ubtn.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			UiThemeFactory.style_remap_slot_button(ubtn, "unbind")
 			ubtn.pressed.connect(
 				func(): _handle_unbind_action(action_id, scope, -1, _unbind_button_name(action_id, scope))
 			)
 			scope_box.add_child(ubtn)
 
 	# 4. Barra azioni footer con reset separati per PC, Controller e Tutto
-	var footer_row := HBoxContainer.new()
+	var footer_row := UiThemeFactory.make_hbox(10)
 	footer_row.name = "ControlsFooterBar"
-	footer_row.add_theme_constant_override("separation", 10)
 	tab_root.add_child(footer_row)
 
-	var footer_tag := Label.new()
-	footer_tag.text = "THE SLAUGHTER~OUT!? // SYSTEM CONFIG"
+	var footer_tag := UiThemeFactory.make_label(
+		"THE SLAUGHTER~OUT!? // SYSTEM CONFIG", "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	footer_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer_tag.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
-	UiThemeFactory.apply_caption(footer_tag)
 	footer_row.add_child(footer_tag)
 
 	var reset_pc_btn := Button.new()
@@ -1925,13 +1885,7 @@ func _build_settings_controls_tab() -> void:
 	reset_all_btn.name = "ResetPredefinitiBtn"
 	reset_all_btn.text = tr("SETTINGS_RESET_ALL")
 	reset_all_btn.custom_minimum_size = Vector2(165, 36)
-	reset_all_btn.add_theme_stylebox_override(
-		"normal", UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.22, 0.12, 0.90), 2)
-	)
-	reset_all_btn.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
-	reset_all_btn.add_theme_stylebox_override(
-		"focus", UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.08, 0.28, 0.16, 0.96), 2, 8)
-	)
+	UiThemeFactory.style_remap_slot_button(reset_all_btn, "reset_all")
 	reset_all_btn.pressed.connect(
 		func():
 			InputManager.reset_bindings_to_default()
