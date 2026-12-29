@@ -117,6 +117,13 @@ def _norm_rel_path(path: str) -> str:
     return path.replace("\\", "/").lstrip("./")
 
 
+def _as_safe_cli_path(rel_path: str) -> str:
+    """Prefix dash-leading relative paths with './' so CLIs cannot parse them as options."""
+    if rel_path.startswith("-"):
+        return f"./{rel_path}"
+    return rel_path
+
+
 def _run_git(repo_root: Path, args: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *args],
@@ -394,7 +401,8 @@ def run_optional_linters(
             pyproject = repo_root / "pyproject.toml"
             if pyproject.is_file():
                 cmd.extend(["--config", str(pyproject)])
-            cmd.extend(existing_py)
+            cmd.append("--")
+            cmd.extend(_as_safe_cli_path(p) for p in existing_py)
             proc = subprocess.run(cmd, cwd=str(repo_root), check=False)
             if proc.returncode != 0:
                 failures.append(f"[ruff] Linting failed with exit code {proc.returncode}.")
@@ -410,7 +418,7 @@ def run_optional_linters(
     elif gd_files:
         existing_gd = [p for p in gd_files if (repo_root / p).is_file()]
         if existing_gd:
-            cmd = [gdlint_bin, *existing_gd]
+            cmd = [gdlint_bin, *(_as_safe_cli_path(p) for p in existing_gd)]
             proc = subprocess.run(cmd, cwd=str(repo_root), check=False)
             if proc.returncode != 0:
                 failures.append(f"[gdlint] Linting failed with exit code {proc.returncode}.")
