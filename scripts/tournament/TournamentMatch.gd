@@ -38,6 +38,7 @@ var _arena_ground_fx_color: Color = Color("#b8afa2")
 
 # Match config & Round State Machine
 var _is_training: bool = false
+var _is_tutorial: bool = false
 var _best_of: int = 3
 var _rounds_to_win: int = 2
 var _p_rounds: int = 0
@@ -227,6 +228,19 @@ var _last_fd_ab: int = -999
 var _last_fd_phase: String = ""
 var _last_fd_cur: int = -1
 
+# Combat Tutorial Runner & HUD
+var _tutorial_runner: CombatTutorialRunner = null
+var _tutorial_hud_panel: PanelContainer = null
+var _tutorial_step_lbl: Label = null
+var _tutorial_title_lbl: Label = null
+var _tutorial_obj_lbl: Label = null
+var _tutorial_glyph_lbl: Label = null
+var _tutorial_progress_lbl: Label = null
+var _tutorial_status_lbl: Label = null
+var _tutorial_retry_btn: Button = null
+var _tutorial_skip_btn: Button = null
+var _tutorial_exit_btn: Button = null
+
 
 func _exit_tree() -> void:
 	_cancel_pause_hold()
@@ -251,6 +265,20 @@ func _exit_tree() -> void:
 		var cb_di := Callable(self, "_on_drill_input_recorded")
 		if _combo_drill.input_recorded.is_connected(cb_di):
 			_combo_drill.input_recorded.disconnect(cb_di)
+	if _tutorial_runner != null and is_instance_valid(_tutorial_runner):
+		var cb_tlc := Callable(self, "_on_tutorial_lesson_changed")
+		if _tutorial_runner.lesson_changed.is_connected(cb_tlc):
+			_tutorial_runner.lesson_changed.disconnect(cb_tlc)
+		var cb_tlp := Callable(self, "_on_tutorial_progress_changed")
+		if _tutorial_runner.lesson_progress_changed.is_connected(cb_tlp):
+			_tutorial_runner.lesson_progress_changed.disconnect(cb_tlp)
+		var cb_tlo := Callable(self, "_on_tutorial_lesson_completed")
+		if _tutorial_runner.lesson_completed.is_connected(cb_tlo):
+			_tutorial_runner.lesson_completed.disconnect(cb_tlo)
+		var cb_tlf := Callable(self, "_on_tutorial_finished")
+		if _tutorial_runner.tutorial_finished.is_connected(cb_tlf):
+			_tutorial_runner.tutorial_finished.disconnect(cb_tlf)
+		_tutorial_runner.teardown()
 	if has_node("/root/GameState"):
 		GameState.set_combat_active(false)
 		GameState.flush_progress_if_dirty()
@@ -281,6 +309,8 @@ func _exit_tree() -> void:
 			_pause_modal.mode_action_requested.disconnect(_on_pause_mode_action_requested)
 		if _pause_modal.training_panel_requested.is_connected(_on_pause_training_panel_requested):
 			_pause_modal.training_panel_requested.disconnect(_on_pause_training_panel_requested)
+		if _pause_modal.tutorial_skip_requested.is_connected(_on_pause_tutorial_skip_requested):
+			_pause_modal.tutorial_skip_requested.disconnect(_on_pause_tutorial_skip_requested)
 		if _pause_modal.return_to_hub_requested.is_connected(_on_pause_return_to_hub_requested):
 			_pause_modal.return_to_hub_requested.disconnect(_on_pause_return_to_hub_requested)
 	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
@@ -316,7 +346,9 @@ func _ready() -> void:
 	var match_cfg := GameState.pending_match
 	var p_id := str(match_cfg.get("player_id", "nastysean"))
 	var p_form := str(match_cfg.get("form_id", ""))
-	_is_training = (str(match_cfg.get("mode", "match")) == "training")
+	var raw_mode := str(match_cfg.get("mode", "match"))
+	_is_tutorial = (raw_mode == "tutorial")
+	_is_training = (raw_mode == "training") or _is_tutorial
 	var e_id := "mokujin" if _is_training else str(match_cfg.get("opponent_id", "sonny_sawjer"))
 	_arena_id_cached = str(match_cfg.get("arena_id", "owl_cave_arena"))
 	_best_of = 5 if int(match_cfg.get("best_of", 3)) == 5 else 3
@@ -471,19 +503,33 @@ func _ready() -> void:
 		add_child(_training_telemetry)
 		_training_telemetry.setup(_player_fighter)
 		_training_telemetry.input_recorded.connect(_on_drill_input_recorded)
-		var drill_cfg_raw: Variant = match_cfg.get("combo_drill", {})
-		var drill_cfg: Dictionary = drill_cfg_raw as Dictionary if drill_cfg_raw is Dictionary else {}
-		if not drill_cfg.is_empty():
-			_combo_drill = TrainingComboDrill.new()
-			_combo_drill.name = "TrainingComboDrill"
-			add_child(_combo_drill)
-			_combo_drill.attach_telemetry(_training_telemetry)
-			if _combo_drill.setup(self, _player_fighter, _enemy_fighter, drill_cfg):
-				_combo_drill.drill_state_changed.connect(_on_drill_state_changed)
-				_combo_drill.drill_completed.connect(_on_drill_completed)
+		if _is_tutorial:
+			_tutorial_runner = CombatTutorialRunner.new()
+			_tutorial_runner.name = "CombatTutorialRunner"
+			add_child(_tutorial_runner)
+			_tutorial_runner.attach_telemetry(_training_telemetry)
+			if _tutorial_runner.setup(self, _player_fighter, _enemy_fighter, match_cfg):
+				_tutorial_runner.lesson_changed.connect(_on_tutorial_lesson_changed)
+				_tutorial_runner.lesson_progress_changed.connect(_on_tutorial_progress_changed)
+				_tutorial_runner.lesson_completed.connect(_on_tutorial_lesson_completed)
+				_tutorial_runner.tutorial_finished.connect(_on_tutorial_finished)
 			else:
-				_combo_drill.queue_free()
-				_combo_drill = null
+				_tutorial_runner.queue_free()
+				_tutorial_runner = null
+		else:
+			var drill_cfg_raw: Variant = match_cfg.get("combo_drill", {})
+			var drill_cfg: Dictionary = drill_cfg_raw as Dictionary if drill_cfg_raw is Dictionary else {}
+			if not drill_cfg.is_empty():
+				_combo_drill = TrainingComboDrill.new()
+				_combo_drill.name = "TrainingComboDrill"
+				add_child(_combo_drill)
+				_combo_drill.attach_telemetry(_training_telemetry)
+				if _combo_drill.setup(self, _player_fighter, _enemy_fighter, drill_cfg):
+					_combo_drill.drill_state_changed.connect(_on_drill_state_changed)
+					_combo_drill.drill_completed.connect(_on_drill_completed)
+				else:
+					_combo_drill.queue_free()
+					_combo_drill = null
 
 	_build_hud(_arena_id_cached)
 	_build_pause_overlay()
@@ -838,7 +884,7 @@ func _build_hud(arena_id: String) -> void:
 	mid_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid_panel.add_child(mid_col)
 	_round_pill_lbl = UiThemeFactory.make_label(
-		"TRAINING 04" if _is_training else ("ROUND 1 • BO%d" % _best_of),
+		"TUTORIAL" if _is_tutorial else ("TRAINING 04" if _is_training else ("ROUND 1 • BO%d" % _best_of)),
 		"caption",
 		UiThemeFactory.COL_CYAN if _is_training else UiThemeFactory.COL_ACCENT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
@@ -1016,7 +1062,7 @@ func _build_hud(arena_id: String) -> void:
 	)
 	combo_vb.add_child(_combo_dmg_lbl)
 
-	if _is_training:
+	if _is_training and not _is_tutorial:
 		_build_training_controls(left_col)
 
 	var mid_center := VBoxContainer.new()
@@ -1027,10 +1073,12 @@ func _build_hud(arena_id: String) -> void:
 	mid_center.alignment = BoxContainer.ALIGNMENT_BEGIN
 	mid_row.add_child(mid_center)
 
+	if _is_tutorial:
+		_build_tutorial_hud(mid_center)
 	if _is_training:
 		_build_training_drill_hud(mid_center)
 
-	if _is_training:
+	if _is_training and not _is_tutorial:
 		_build_training_checklist_panel(mid_row)
 	elif _p2_is_local:
 		var right_col := UiThemeFactory.make_vbox(4)
@@ -1875,8 +1923,191 @@ func reset_training_state(spawn_preset: String = "") -> void:
 	_update_name_labels()
 	if _combo_drill != null and is_instance_valid(_combo_drill):
 		_combo_drill.apply_drill_setup()
+	elif _tutorial_runner != null and is_instance_valid(_tutorial_runner):
+		_tutorial_runner.apply_lesson_setup()
 	_refresh_drill_tape_ui()
 	_update_drill_frame_data_ui()
+
+
+func _build_tutorial_hud(parent: Control) -> void:
+	_tutorial_hud_panel = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN, Color(0.025, 0.042, 0.068, 0.92), 2)
+	)
+	_tutorial_hud_panel.name = "CombatTutorialHudPanel"
+	_tutorial_hud_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_tutorial_hud_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_tutorial_hud_panel.custom_minimum_size = Vector2(540, 0)
+	parent.add_child(_tutorial_hud_panel)
+
+	var vb := UiThemeFactory.make_vbox(6)
+	_tutorial_hud_panel.add_child(vb)
+
+	var top_row := UiThemeFactory.make_hbox(8)
+	vb.add_child(top_row)
+
+	_tutorial_step_lbl = UiThemeFactory.make_label(
+		"LESSON 01 / 08", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_tutorial_step_lbl.name = "TutorialStepLabel"
+	top_row.add_child(_tutorial_step_lbl)
+
+	_tutorial_title_lbl = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	_tutorial_title_lbl.name = "TutorialTitleLabel"
+	_tutorial_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(_tutorial_title_lbl)
+
+	_tutorial_progress_lbl = UiThemeFactory.make_label(
+		"0 / 1", "label", UiThemeFactory.COL_WARN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_tutorial_progress_lbl.name = "TutorialProgressLabel"
+	top_row.add_child(_tutorial_progress_lbl)
+
+	_tutorial_status_lbl = UiThemeFactory.make_label(
+		"IN PROGRESS", "caption", UiThemeFactory.COL_WARN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+	)
+	_tutorial_status_lbl.name = "TutorialStatusLabel"
+	top_row.add_child(_tutorial_status_lbl)
+
+	_tutorial_obj_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	_tutorial_obj_lbl.name = "TutorialObjectiveLabel"
+	_tutorial_obj_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_tutorial_obj_lbl)
+
+	_tutorial_glyph_lbl = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	_tutorial_glyph_lbl.name = "TutorialGlyphLabel"
+	_tutorial_glyph_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_tutorial_glyph_lbl)
+
+	var btn_row := UiThemeFactory.make_hbox(6)
+	btn_row.name = "TutorialActionButtons"
+	vb.add_child(btn_row)
+
+	_tutorial_retry_btn = Button.new()
+	_tutorial_retry_btn.name = "TutorialRetryButton"
+	_tutorial_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_tutorial_retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_tutorial_retry_btn.pressed.connect(
+		func() -> void:
+			if _tutorial_runner != null and is_instance_valid(_tutorial_runner):
+				_tutorial_runner.restart_current_lesson()
+	)
+	btn_row.add_child(_tutorial_retry_btn)
+
+	_tutorial_skip_btn = Button.new()
+	_tutorial_skip_btn.name = "TutorialSkipButton"
+	_tutorial_skip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_tutorial_skip_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_tutorial_skip_btn.pressed.connect(
+		func() -> void:
+			if _tutorial_runner != null and is_instance_valid(_tutorial_runner):
+				_tutorial_runner.skip_to_next_lesson()
+	)
+	btn_row.add_child(_tutorial_skip_btn)
+
+	_tutorial_exit_btn = Button.new()
+	_tutorial_exit_btn.name = "TutorialExitButton"
+	_tutorial_exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_tutorial_exit_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_tutorial_exit_btn.pressed.connect(_return_from_tutorial)
+	btn_row.add_child(_tutorial_exit_btn)
+
+	_refresh_tutorial_hud_texts()
+
+
+func _refresh_tutorial_hud_texts() -> void:
+	if _tutorial_runner == null or not is_instance_valid(_tutorial_runner):
+		return
+	var state: Dictionary = _tutorial_runner.get_state_dict()
+	var idx: int = int(state.get("lesson_index", 0))
+	var total: int = int(state.get("lesson_count", 8))
+	var cur_c: int = int(state.get("current_count", 0))
+	var tgt_c: int = int(state.get("target_count", 1))
+	var passed: bool = bool(state.get("passed", false))
+	var finished: bool = bool(state.get("finished", false))
+	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+
+	if _tutorial_step_lbl != null:
+		_tutorial_step_lbl.text = (
+			("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total]
+		)
+	if _tutorial_title_lbl != null:
+		_tutorial_title_lbl.text = str(state.get("title", "")).to_upper()
+	if _tutorial_obj_lbl != null:
+		_tutorial_obj_lbl.text = InputPromptManager.format_tokens(str(state.get("objective", "")))
+	if _tutorial_glyph_lbl != null:
+		_tutorial_glyph_lbl.text = InputPromptManager.format_tokens(str(state.get("prompt_tokens", "")))
+	if _tutorial_progress_lbl != null:
+		_tutorial_progress_lbl.text = "%d / %d" % [cur_c, tgt_c]
+		UiThemeFactory.set_text_color(
+			_tutorial_progress_lbl, UiThemeFactory.COL_ACCENT if passed else UiThemeFactory.COL_WARN
+		)
+	if _tutorial_status_lbl != null:
+		if finished:
+			_tutorial_status_lbl.text = "✓ TUTORIAL COMPLETATO" if is_it else "✓ TUTORIAL COMPLETE"
+			UiThemeFactory.set_text_color(_tutorial_status_lbl, UiThemeFactory.COL_ACCENT)
+		elif passed:
+			_tutorial_status_lbl.text = "✓ SUPERATA!" if is_it else "✓ PASSED!"
+			UiThemeFactory.set_text_color(_tutorial_status_lbl, UiThemeFactory.COL_ACCENT)
+		else:
+			_tutorial_status_lbl.text = "IN CORSO" if is_it else "ACTIVE"
+			UiThemeFactory.set_text_color(_tutorial_status_lbl, UiThemeFactory.COL_WARN)
+	if _tutorial_retry_btn != null:
+		_tutorial_retry_btn.text = InputPromptManager.format_tokens(
+			"↺ Riavvia {TRAINING_RESET}" if is_it else "↺ Restart {TRAINING_RESET}"
+		)
+	if _tutorial_skip_btn != null:
+		_tutorial_skip_btn.text = "⏭ Salta" if is_it else "⏭ Skip"
+		_tutorial_skip_btn.visible = not finished
+	if _tutorial_exit_btn != null:
+		_tutorial_exit_btn.text = "Esci Tutorial" if is_it else "Exit Tutorial"
+
+
+func _on_tutorial_lesson_changed(_state: Dictionary) -> void:
+	_refresh_tutorial_hud_texts()
+	_refresh_drill_tape_ui()
+
+
+func _on_tutorial_progress_changed(_current: int, _target: int, _passed: bool) -> void:
+	_refresh_tutorial_hud_texts()
+
+
+func _on_tutorial_lesson_completed(_lesson_id: String, _lesson_index: int) -> void:
+	_refresh_tutorial_hud_texts()
+	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	_flash_banner("✓ LEZIONE SUPERATA!" if is_it else "✓ LESSON PASSED!", 1.2)
+
+
+func _on_tutorial_finished(all_completed: bool) -> void:
+	_refresh_tutorial_hud_texts()
+	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	if all_completed:
+		_flash_banner("✓ COMBAT TUTORIAL COMPLETATO!" if is_it else "✓ COMBAT TUTORIAL COMPLETE!", 2.2)
+	else:
+		_flash_banner("✓ ESERCIZIO COMPLETATO!" if is_it else "✓ LESSON COMPLETE!", 1.8)
+
+
+func _return_from_tutorial() -> void:
+	_close_pause_modal(false)
+	_close_movelist(false)
+	_training_focus_scope.close(false)
+	_end_focus_scope.close(false)
+	if _tutorial_runner != null and is_instance_valid(_tutorial_runner):
+		var ret_ov: String = _tutorial_runner.get_return_overlay()
+		_tutorial_runner.teardown()
+		if not ret_ov.is_empty():
+			_return_to_hub_with_overlay(ret_ov)
+			return
+	_return_to_hub_or_title()
+
+
+func get_tutorial_runner() -> CombatTutorialRunner:
+	return _tutorial_runner
 
 
 func _build_training_drill_hud(parent: Control) -> void:
@@ -2297,6 +2528,8 @@ func _refresh_controls_and_movelist() -> void:
 		_training_reset_btn.text = InputPromptManager.format_tokens("↺ RESET {TRAINING_RESET}")
 	if _drill_retry_btn != null and is_instance_valid(_drill_retry_btn):
 		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+	if _is_tutorial and _tutorial_runner != null and is_instance_valid(_tutorial_runner):
+		_refresh_tutorial_hud_texts()
 	if _cam_mode_lbl:
 		_cam_mode_lbl.text = InputPromptManager.format_tokens(
 			"{AUTO_CAM} %s" % CAM_MODE_NAMES[GameState.tournament_cam_mode % CAM_MODE_NAMES.size()]
@@ -2559,7 +2792,7 @@ func _update_name_labels() -> void:
 		else:
 			_e_info_lbl.text = "DUMMY  •  %s [%s]" % [str(ep.get("name", "DUMMY")), _enemy_fighter.get_form_label()]
 		if _round_pill_lbl:
-			_round_pill_lbl.text = "TRAINING 04"
+			_round_pill_lbl.text = "TUTORIAL" if _is_tutorial else "TRAINING 04"
 	else:
 		var p_pips := "●".repeat(mini(_rounds_to_win, _p_rounds)) + "○".repeat(maxi(0, _rounds_to_win - _p_rounds))
 		var e_pips := "●".repeat(mini(_rounds_to_win, _e_rounds)) + "○".repeat(maxi(0, _rounds_to_win - _e_rounds))
@@ -4156,6 +4389,7 @@ func _build_pause_overlay() -> void:
 	_pause_modal.resume_requested.connect(_on_pause_resume_requested)
 	_pause_modal.mode_action_requested.connect(_on_pause_mode_action_requested)
 	_pause_modal.training_panel_requested.connect(_on_pause_training_panel_requested)
+	_pause_modal.tutorial_skip_requested.connect(_on_pause_tutorial_skip_requested)
 	_pause_modal.return_to_hub_requested.connect(_on_pause_return_to_hub_requested)
 	_pause_layer.add_child(_pause_modal)
 
@@ -4183,7 +4417,7 @@ func open_pause_menu() -> void:
 	_refresh_movelist_text()
 	var mv_text: String = _movelist_body.text if _movelist_body != null else ""
 	_set_match_paused(true)
-	_pause_modal.open_modal(_is_training, _match_mode == "tournament_bracket", mv_text)
+	_pause_modal.open_modal(_is_training, _match_mode == "tournament_bracket", mv_text, _is_tutorial)
 
 
 func close_pause_menu() -> void:
@@ -4251,14 +4485,23 @@ func _on_pause_mode_action_requested() -> void:
 
 func _on_pause_training_panel_requested() -> void:
 	close_pause_menu()
-	if _is_training:
+	if _is_training and not _is_tutorial:
 		_set_training_panel_open(true)
+
+
+func _on_pause_tutorial_skip_requested() -> void:
+	close_pause_menu()
+	if _is_tutorial and _tutorial_runner != null and is_instance_valid(_tutorial_runner):
+		_tutorial_runner.skip_to_next_lesson()
 
 
 func _on_pause_return_to_hub_requested() -> void:
 	if _pause_modal != null and _pause_modal.visible:
 		_pause_modal.close_modal()
-	_return_to_hub_or_title()
+	if _is_tutorial:
+		_return_from_tutorial()
+	else:
+		_return_to_hub_or_title()
 
 
 func _set_training_panel_open(open: bool) -> void:
