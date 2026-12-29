@@ -122,6 +122,8 @@ var bunker_files_examined: Array[String] = []
 var training_combos_certified: Array[String] = []
 var evidence_collected: Array[String] = []
 var combo_trials_completed: Dictionary = {}
+var tutorial_completed: bool = false
+var tutorial_lessons_completed: Array[String] = []
 var pending_dossier_state: Dictionary = {}
 
 # Configurazione scontro pendente per Antico Torneo Shadow Slug (roster Beta 7 slot)
@@ -676,6 +678,8 @@ func _reset_profile_state() -> void:
 	training_combos_certified.clear()
 	evidence_collected.clear()
 	combo_trials_completed.clear()
+	tutorial_completed = false
+	tutorial_lessons_completed.clear()
 
 
 func is_valid_slug_uid(uid: String) -> bool:
@@ -1184,6 +1188,8 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	training_combos_certified = _parse_string_array(d.get("training_combos_certified", []))
 	evidence_collected = _parse_string_array(d.get("evidence_collected", []))
 	combo_trials_completed = _normalize_combo_trials(d.get("combo_trials_completed", {}))
+	tutorial_completed = bool(d.get("tutorial_completed", false))
+	tutorial_lessons_completed = _parse_string_array(d.get("tutorial_lessons_completed", []))
 
 
 func _load_legacy_cfg(path: String) -> void:
@@ -1315,6 +1321,8 @@ func _build_state_dict() -> Dictionary:
 		"training_combos_certified": training_combos_certified,
 		"evidence_collected": evidence_collected,
 		"combo_trials_completed": combo_trials_completed,
+		"tutorial_completed": tutorial_completed,
+		"tutorial_lessons_completed": tutorial_lessons_completed,
 	}
 
 
@@ -1954,6 +1962,44 @@ func get_total_trials_completed_count() -> int:
 	return total
 
 
+func mark_tutorial_lesson_completed(lesson_id: String, total_lessons: int = 8) -> bool:
+	var clean_id: String = lesson_id.strip_edges()
+	if clean_id.is_empty():
+		return false
+	var changed: bool = false
+	if not tutorial_lessons_completed.has(clean_id):
+		tutorial_lessons_completed.append(clean_id)
+		changed = true
+	if total_lessons > 0 and tutorial_lessons_completed.size() >= total_lessons and not tutorial_completed:
+		tutorial_completed = true
+		changed = true
+	if changed:
+		compute_investigator_rank()
+		save_progress()
+		profile_changed.emit()
+	return changed
+
+
+func mark_tutorial_completed() -> void:
+	if tutorial_completed:
+		return
+	tutorial_completed = true
+	compute_investigator_rank()
+	save_progress()
+	profile_changed.emit()
+
+
+func is_tutorial_lesson_completed(lesson_id: String) -> bool:
+	var clean_id: String = lesson_id.strip_edges()
+	if clean_id.is_empty():
+		return false
+	return tutorial_lessons_completed.has(clean_id)
+
+
+func get_tutorial_completed_count() -> int:
+	return tutorial_lessons_completed.size()
+
+
 func get_primary_fighter() -> String:
 	if not fighter_usage.is_empty():
 		var best_id: String = ""
@@ -2315,6 +2361,7 @@ func set_setting(key: String, value: Variant) -> void:
 		printerr("[GameState] set_setting(%s): salvataggio impostazioni non riuscito" % key)
 	settings_changed.emit()
 
+
 func _sanitize_notification_duration_scale(raw_scale: float) -> float:
 	if raw_scale <= 0.05:
 		return 0.0
@@ -2394,6 +2441,7 @@ func get_last_status_announcement() -> String:
 	if _message_log.is_empty():
 		return ""
 	return str(_message_log[_message_log.size() - 1].get("announcement", ""))
+
 
 func get_notification_duration(base_duration: float, kind: String = "toast") -> float:
 	var min_floor: float = BANNER_MIN_DURATION if kind == "banner" else TOAST_MIN_DURATION

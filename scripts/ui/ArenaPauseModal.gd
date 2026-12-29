@@ -7,6 +7,7 @@ extends Control
 signal resume_requested
 signal mode_action_requested
 signal training_panel_requested
+signal tutorial_skip_requested
 signal return_to_hub_requested
 signal notification_log_requested
 
@@ -21,6 +22,7 @@ var _resume_btn: Button = null
 var _movelist_btn: Button = null
 var _notif_log_btn: Button = null
 var _training_panel_btn: Button = null
+var _tutorial_skip_btn: Button = null
 var _mode_action_btn: Button = null
 var _return_btn: Button = null
 
@@ -39,6 +41,7 @@ var _movelist_body: Label = null
 var _movelist_back_btn: Button = null
 
 var _is_training: bool = false
+var _is_tutorial: bool = false
 var _requires_forfeit_confirm: bool = false
 var _movelist_open: bool = false
 var _forfeit_open: bool = false
@@ -171,6 +174,14 @@ func _build_ui() -> void:
 	_training_panel_btn.visible = false
 	_training_panel_btn.pressed.connect(_on_training_panel_pressed)
 	actions_col.add_child(_training_panel_btn)
+
+	_tutorial_skip_btn = Button.new()
+	_tutorial_skip_btn.name = "TutorialSkipLessonButton"
+	_tutorial_skip_btn.text = "⏭  SALTA LEZIONE"
+	_tutorial_skip_btn.custom_minimum_size = Vector2(0, 40)
+	_tutorial_skip_btn.visible = false
+	_tutorial_skip_btn.pressed.connect(_on_tutorial_skip_pressed)
+	actions_col.add_child(_tutorial_skip_btn)
 
 	_mode_action_btn = Button.new()
 	_mode_action_btn.name = "ModeActionButton"
@@ -339,27 +350,49 @@ func _configure_focus_neighbors() -> void:
 		_forfeit_confirm_btn.focus_neighbor_right = _forfeit_cancel_btn.get_path()
 
 
-func open_modal(is_training: bool, requires_forfeit_confirm: bool, movelist_text: String = "") -> void:
+func open_modal(
+	is_training: bool, requires_forfeit_confirm: bool, movelist_text: String = "", is_tutorial: bool = false
+) -> void:
 	_is_training = is_training
+	_is_tutorial = is_tutorial
 	_requires_forfeit_confirm = requires_forfeit_confirm
 	_movelist_open = false
 	_forfeit_open = false
 
 	if _title_lbl != null:
-		_title_lbl.text = "PAUSA — STANZA ALLENAMENTO" if _is_training else "PAUSA — ARENA SHADOW SLUG"
+		if _is_tutorial:
+			_title_lbl.text = "PAUSA — COMBAT TUTORIAL"
+		elif _is_training:
+			_title_lbl.text = "PAUSA — STANZA ALLENAMENTO"
+		else:
+			_title_lbl.text = "PAUSA — ARENA SHADOW SLUG"
 	if _mode_badge_lbl != null:
-		if _is_training:
+		if _is_tutorial:
+			_mode_badge_lbl.text = "COMBAT TUTORIAL"
+		elif _is_training:
 			_mode_badge_lbl.text = "TRAINING 04"
 		elif _requires_forfeit_confirm:
 			_mode_badge_lbl.text = "TORNEO"
 		else:
 			_mode_badge_lbl.text = "MATCH 1v1"
 	if _training_panel_btn != null:
-		_training_panel_btn.visible = _is_training
+		_training_panel_btn.visible = _is_training and not _is_tutorial
+	if _tutorial_skip_btn != null:
+		_tutorial_skip_btn.visible = _is_tutorial
 	if _mode_action_btn != null:
-		_mode_action_btn.text = "↺  RESET ALLENAMENTO" if _is_training else "↺  RIAVVIA MATCH"
+		if _is_tutorial:
+			_mode_action_btn.text = "↺  RIAVVIA LEZIONE"
+		elif _is_training:
+			_mode_action_btn.text = "↺  RESET ALLENAMENTO"
+		else:
+			_mode_action_btn.text = "↺  RIAVVIA MATCH"
 	if _return_btn != null:
-		_return_btn.text = "ABBANDONA TORNEO" if _requires_forfeit_confirm else "TORNA AL TERMINALE"
+		if _is_tutorial:
+			_return_btn.text = "ESCI DAL TUTORIAL"
+		elif _requires_forfeit_confirm:
+			_return_btn.text = "ABBANDONA TORNEO"
+		else:
+			_return_btn.text = "TORNA AL TERMINALE"
 	if _forfeit_panel != null:
 		_forfeit_panel.visible = false
 	if _main_content != null:
@@ -432,7 +465,9 @@ func _on_setting_toggled(enabled: bool, setting_key: String) -> void:
 
 func _on_notification_duration_selected(idx: int) -> void:
 	if has_node("/root/GameState") and idx >= 0 and idx < GameState.NOTIFICATION_DURATION_OPTIONS.size():
-		get_node("/root/GameState").call("set_setting", "notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx])
+		get_node("/root/GameState").call(
+			"set_setting", "notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx]
+		)
 
 
 func _on_input_preset_toggled(keyboard_only: bool) -> void:
@@ -456,6 +491,10 @@ func _on_mode_action_pressed() -> void:
 
 func _on_training_panel_pressed() -> void:
 	training_panel_requested.emit()
+
+
+func _on_tutorial_skip_pressed() -> void:
+	tutorial_skip_requested.emit()
 
 
 func _on_return_pressed() -> void:

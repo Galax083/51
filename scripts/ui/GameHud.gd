@@ -164,6 +164,7 @@ func _process(delta: float) -> void:
 		_hide_toast_visual()
 		set_process(false)
 
+
 func _hide_toast_visual() -> void:
 	if _toast_label:
 		_toast_label.visible = false
@@ -171,6 +172,7 @@ func _hide_toast_visual() -> void:
 			var ip: PanelContainer = _toast_label.get_meta("island_panel")
 			if is_instance_valid(ip):
 				ip.visible = false
+
 
 func dismiss_toast() -> void:
 	_toast_sticky = false
@@ -336,7 +338,9 @@ func _build_ui() -> void:
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari")
+	_relay_bar = UiThemeFactory.SegmentedBar.new(
+		12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari"
+	)
 	_relay_bar.ratio = 0.0
 	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
 	tr_vb.add_child(_relay_bar)
@@ -514,6 +518,7 @@ func _build_ui() -> void:
 	_log_overlay.closed.connect(_on_log_overlay_closed)
 	_root.add_child(_log_overlay)
 
+
 func update_active_character(char_id: String) -> void:
 	_last_char_id = char_id
 	var ch := GameDatabase.get_character(char_id)
@@ -646,6 +651,7 @@ func set_prompt(text: String) -> void:
 	_prompt_panel.visible = not formatted.is_empty() and not is_blocking_input()
 	_prompt_label.text = formatted
 
+
 func show_toast(
 	text: String, duration: float = 2.6, category: String = "prologue", source: String = "BunkerPrologue"
 ) -> void:
@@ -671,6 +677,7 @@ func show_toast(
 		_toast_timer = eff_dur
 		set_process(true)
 
+
 func toggle_notification_log(force_state: Variant = null) -> void:
 	if _log_overlay == null or _overlay_kind == "karma":
 		return
@@ -690,6 +697,7 @@ func toggle_notification_log(force_state: Variant = null) -> void:
 			overlay_visibility_changed.emit(true)
 	else:
 		_log_overlay.close_log()
+
 
 func _on_log_overlay_closed() -> void:
 	if _prompt_panel:
@@ -1005,7 +1013,11 @@ func show_pause() -> void:
 		},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
-		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
+		{
+			"key": "reduce_flash_enabled",
+			"label": tr("SETTINGS_ACCESS_REDUCE_FLASH"),
+			"val": GameState.reduce_flash_enabled
+		},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])
@@ -1049,9 +1061,10 @@ func show_pause() -> void:
 		if is_equal_approx(GameState.notification_duration_scale, sc):
 			sel_idx = i
 	dur_opt.select(sel_idx)
-	dur_opt.item_selected.connect(func(idx: int) -> void:
-		if idx >= 0 and idx < GameState.NOTIFICATION_DURATION_OPTIONS.size():
-			GameState.set_setting("notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx])
+	dur_opt.item_selected.connect(
+		func(idx: int) -> void:
+			if idx >= 0 and idx < GameState.NOTIFICATION_DURATION_OPTIONS.size():
+				GameState.set_setting("notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx])
 	)
 	dur_row.add_child(dur_opt)
 
@@ -1059,18 +1072,14 @@ func show_pause() -> void:
 	manual_round_chk.name = "PauseManualRoundAdvanceChk"
 	manual_round_chk.text = "Avanzamento Round Manuale (Torneo)"
 	manual_round_chk.button_pressed = GameState.manual_round_advance_enabled
-	manual_round_chk.toggled.connect(func(v: bool) -> void:
-		GameState.set_setting("manual_round_advance_enabled", v)
-	)
+	manual_round_chk.toggled.connect(func(v: bool) -> void: GameState.set_setting("manual_round_advance_enabled", v))
 	_overlay_body.add_child(manual_round_chk)
 
 	var disable_timer_chk := CheckButton.new()
 	disable_timer_chk.name = "PauseDisableMatchTimerChk"
 	disable_timer_chk.text = "Disattiva Timer Round (Torneo SP / Training)"
 	disable_timer_chk.button_pressed = GameState.disable_match_timer_enabled
-	disable_timer_chk.toggled.connect(func(v: bool) -> void:
-		GameState.set_setting("disable_match_timer_enabled", v)
-	)
+	disable_timer_chk.toggled.connect(func(v: bool) -> void: GameState.set_setting("disable_match_timer_enabled", v))
 	_overlay_body.add_child(disable_timer_chk)
 
 	var log_btn := Button.new()
@@ -1154,7 +1163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_notification_log()
 				get_viewport().set_input_as_handled()
 				return
-			elif ke.physical_keycode == KEY_B and _toast_sticky:
+			if ke.physical_keycode == KEY_B and _toast_sticky:
 				dismiss_toast()
 				get_viewport().set_input_as_handled()
 				return
