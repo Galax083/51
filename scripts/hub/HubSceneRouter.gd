@@ -11,6 +11,12 @@ signal transition_failed(target_path: String, reason: String)
 
 const HUB_SCENE_PATH: String = "res://scenes/hub/SlugBunkerHub.tscn"
 const FADE_DURATION: float = 0.35
+const ERROR_REASON_KEYS: Array[String] = [
+	"ROUTER_ERROR_REASON_GENERIC",
+	"ROUTER_ERROR_REASON_INVALID_SCENE",
+	"ROUTER_ERROR_REASON_LOAD_FAILED",
+	"ROUTER_ERROR_REASON_RETRY_FAILED",
+]
 const SCENE_TITLES: Dictionary = {
 	"res://scenes/hub/SlugBunkerHub.tscn": "SLUG BUNKER VOID HUB",
 	"res://scenes/tournament/tournament_arena.tscn": "ARENA SHADOWSLUG",
@@ -49,11 +55,13 @@ var _error_visible: bool = false
 var _failed_scene_path: String = ""
 var _failed_show_progress: bool = true
 var _failed_title: String = ""
+var _failed_reason_key: String = "ROUTER_ERROR_REASON_GENERIC"
 
 var _last_progress_pct: int = 0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_transition_ui()
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
@@ -92,6 +100,7 @@ func _on_locale_changed(_new_locale: String) -> void:
 			_status_lbl.text = tr("ROUTER_INIT_STREAMING") % 0
 		else:
 			_status_lbl.text = tr("ROUTER_LOADING_RESOURCES") % 0
+	_refresh_error_modal_texts()
 
 
 func _on_settings_changed() -> void:
@@ -165,7 +174,7 @@ func _build_transition_ui() -> void:
 	var evb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_MD)
 	_error_card.add_child(evb)
 
-	_error_title_lbl = UiThemeFactory.make_label("ERRORE CARICAMENTO SCENA", "17", UiThemeFactory.COL_DANGER)
+	_error_title_lbl = UiThemeFactory.make_label(tr("ROUTER_ERROR_TITLE"), "17", UiThemeFactory.COL_DANGER)
 	_error_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	evb.add_child(_error_title_lbl)
 
@@ -179,24 +188,25 @@ func _build_transition_ui() -> void:
 	_error_retry_btn = Button.new()
 	_error_retry_btn.name = "RouterErrorRetryBtn"
 	_error_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_error_retry_btn.text = "RIPROVA"
+	_error_retry_btn.text = tr("ROUTER_ERROR_RETRY")
 	_error_retry_btn.pressed.connect(_on_error_retry_pressed)
 	erow.add_child(_error_retry_btn)
 
 	_error_hub_btn = Button.new()
 	_error_hub_btn.name = "RouterErrorHubBtn"
 	_error_hub_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_error_hub_btn.text = "TORNA ALL'HUB"
+	_error_hub_btn.text = tr("ROUTER_ERROR_RETURN_HUB")
 	_error_hub_btn.pressed.connect(_on_error_return_hub_pressed)
 	erow.add_child(_error_hub_btn)
 
 	_error_close_btn = Button.new()
 	_error_close_btn.name = "RouterErrorCloseBtn"
 	_error_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_error_close_btn.text = "CHIUDI"
+	_error_close_btn.text = tr("ROUTER_ERROR_CLOSE")
 	_error_close_btn.visible = false
 	_error_close_btn.pressed.connect(dismiss_load_error)
 	erow.add_child(_error_close_btn)
+	_refresh_error_modal_texts()
 
 
 func resolve_destination_title(scene_path: String, destination_title: String = "") -> String:
@@ -278,6 +288,7 @@ func _cancel_transition_ui() -> void:
 	_is_transitioning = false
 	_loading_active = false
 	_loading_path = ""
+	_loading_title = ""
 	set_process(false)
 	_ensure_current_scene_camera()
 
@@ -312,6 +323,8 @@ func go_to_scene_async(
 
 	if has_node("/root/TimeScaleManager"):
 		get_node("/root/TimeScaleManager").call("clear_all")
+	if get_tree() != null:
+		get_tree().paused = false
 
 	_layer.visible = true
 	_card.visible = show_progress
@@ -346,12 +359,40 @@ func _hide_error_panel() -> void:
 		_error_card.visible = false
 
 
+func _resolve_error_reason_key(reason: String) -> String:
+	if ERROR_REASON_KEYS.has(reason):
+		return reason
+	return "ROUTER_ERROR_REASON_GENERIC"
+
+
+func _refresh_error_modal_texts() -> void:
+	if _error_title_lbl != null:
+		if _failed_title.is_empty():
+			_error_title_lbl.text = tr("ROUTER_ERROR_TITLE")
+		else:
+			_error_title_lbl.text = tr("ROUTER_ERROR_TITLE_FMT") % _failed_title
+	if _error_msg_lbl != null:
+		if _failed_title.is_empty():
+			_error_msg_lbl.text = ""
+		else:
+			var reason_key: String = _resolve_error_reason_key(_failed_reason_key)
+			_error_msg_lbl.text = tr("ROUTER_ERROR_BODY_FMT") % [_failed_title, tr(reason_key)]
+	if _error_retry_btn != null:
+		_error_retry_btn.text = tr("ROUTER_ERROR_RETRY")
+	if _error_hub_btn != null:
+		_error_hub_btn.text = tr("ROUTER_ERROR_RETURN_HUB")
+	if _error_close_btn != null:
+		_error_close_btn.text = tr("ROUTER_ERROR_CLOSE")
+
+
 func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 	_failed_scene_path = failed_path
 	_failed_show_progress = _show_progress
 	_failed_title = resolve_destination_title(failed_path, _loading_title)
+	_failed_reason_key = _resolve_error_reason_key(reason)
 	_loading_active = false
 	_loading_path = ""
+	_loading_title = ""
 	_is_transitioning = false
 	_error_visible = true
 	set_process(false)
@@ -359,7 +400,7 @@ func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 	if _fade_tween != null and is_instance_valid(_fade_tween):
 		_fade_tween.kill()
 
-	var detail: String = reason if not reason.is_empty() else "Risorsa scena non caricabile."
+	var detail: String = tr(_failed_reason_key)
 	if _layer != null:
 		_layer.visible = true
 	if _bg_rect != null:
@@ -368,10 +409,7 @@ func _handle_load_failure(failed_path: String, reason: String = "") -> void:
 		_scan_rect.color.a = 0.0
 	if _card != null:
 		_card.visible = false
-	if _error_title_lbl != null:
-		_error_title_lbl.text = "ERRORE CARICAMENTO SCENA // %s" % _failed_title
-	if _error_msg_lbl != null:
-		_error_msg_lbl.text = "Impossibile completare la transizione verso:\n%s\n%s" % [failed_path, detail]
+	_refresh_error_modal_texts()
 	var is_hub_target: bool = failed_path == HUB_SCENE_PATH
 	if _error_hub_btn != null:
 		_error_hub_btn.visible = not is_hub_target
@@ -398,7 +436,8 @@ func _on_error_retry_pressed() -> void:
 		return
 	var err: Error = go_to_scene_async(retry_path, retry_progress, "", retry_title)
 	if err != OK:
-		_handle_load_failure(retry_path, "Nuovo tentativo fallito (codice errore %d)." % int(err))
+		printerr("[HubSceneRouter] Nuovo tentativo fallito (%d): %s" % [int(err), retry_path])
+		_handle_load_failure(retry_path, "ROUTER_ERROR_REASON_RETRY_FAILED")
 
 
 func _on_error_return_hub_pressed() -> void:
@@ -485,10 +524,10 @@ func _process(_delta: float) -> void:
 				printerr("[HubSceneRouter] Risorsa scena non valida: ", done_path)
 				if has_node("/root/RuntimeRecoveryOverlay") and has_node("/root/EventBus"):
 					_cancel_transition_ui()
-					transition_failed.emit(done_path, "Risorsa scena non valida o corrotta.")
+					transition_failed.emit(done_path, tr("ROUTER_ERROR_REASON_INVALID_SCENE"))
 					_emit_scene_load_failure(done_path, "invalid_scene", _show_progress, last_hub_portal_id)
 				else:
-					_handle_load_failure(done_path, "Risorsa scena non valida o corrotta.")
+					_handle_load_failure(done_path, "ROUTER_ERROR_REASON_INVALID_SCENE")
 				return
 			if has_node("/root/GameState"):
 				get_node("/root/GameState").call("flush_progress_if_dirty")
@@ -499,10 +538,10 @@ func _process(_delta: float) -> void:
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			var failed_path: String = _loading_path
 			var failed_show_progress: bool = _show_progress
-			printerr("[HubSceneRouter] Errore caricamento asincrono: ", failed_path)
+			printerr("[HubSceneRouter] Errore caricamento asincrono (%d): %s" % [int(status), failed_path])
 			if has_node("/root/RuntimeRecoveryOverlay") and has_node("/root/EventBus"):
 				_cancel_transition_ui()
-				transition_failed.emit(failed_path, "Caricamento asincrono interrotto (stato %d)." % int(status))
+				transition_failed.emit(failed_path, tr("ROUTER_ERROR_REASON_LOAD_FAILED"))
 				_emit_scene_load_failure(failed_path, "load_failed", failed_show_progress, last_hub_portal_id)
 			else:
-				_handle_load_failure(failed_path, "Caricamento asincrono interrotto (stato %d)." % int(status))
+				_handle_load_failure(failed_path, "ROUTER_ERROR_REASON_LOAD_FAILED")

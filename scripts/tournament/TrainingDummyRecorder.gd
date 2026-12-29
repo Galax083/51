@@ -1,16 +1,17 @@
 class_name TrainingDummyRecorder
 extends RefCounted
 
-## Buffer frame-accurate a singolo slot per Record / Playback del Dummy
-## nella Stanza dell'Allenamento 04.
-## Usa PackedFloat32Array e PackedInt32Array per garantire zero allocazioni
-## per-frame durante la riproduzione a 60 FPS.
+## Buffer frame-accurate multi-slot (5 slot pre-allocati) per Record / Playback
+## e Reversal Bank del Dummy nella Stanza dell'Allenamento 04.
+## Usa PackedFloat32Array e PackedInt32Array flat pre-allocati per garantire
+## zero allocazioni heap per-frame durante registrazione, playback e reversal a 60 FPS.
 
 const STATE_IDLE: String = "idle"
 const STATE_RECORDING: String = "recording"
 const STATE_PLAYING: String = "playing"
 
-const MAX_RECORD_FRAMES: int = 600  # 10 secondi a 60 FPS
+const SLOT_COUNT: int = 5
+const MAX_RECORD_FRAMES: int = 600  # 10 secondi a 60 FPS per slot
 
 const BTN_NONE: int = 0
 const BTN_BLOCK: int = 1 << 0
@@ -30,6 +31,9 @@ const REL_DOWN: int = 2
 
 var state: String = STATE_IDLE
 var loop_enabled: bool = true
+var active_slot: int = 0
+var playing_slot: int = 0
+var random_slot_enabled: bool = false
 
 # Campi scalari zero-allocation popolati da step_playback()
 var cur_move_x: float = 0.0
@@ -37,11 +41,35 @@ var cur_move_z: float = 0.0
 var cur_rel_dir: int = REL_NEUTRAL
 var cur_buttons: int = BTN_NONE
 
+# Buffer flat pre-allocati: SLOT_COUNT * MAX_RECORD_FRAMES elementi
 var _move_x: PackedFloat32Array = PackedFloat32Array()
 var _move_z: PackedFloat32Array = PackedFloat32Array()
 var _rel_dir: PackedInt32Array = PackedInt32Array()
 var _buttons: PackedInt32Array = PackedInt32Array()
+var _slot_lengths: PackedInt32Array = PackedInt32Array()
+var _slot_enabled: PackedInt32Array = PackedInt32Array()
+var _rng_candidates: PackedInt32Array = PackedInt32Array()
+
 var _playback_index: int = 0
+var _playback_base: int = 0
+var _playback_length: int = 0
+var _record_base: int = 0
+var _record_length: int = 0
+
+
+func _init() -> void:
+	var total_frames: int = SLOT_COUNT * MAX_RECORD_FRAMES
+	_move_x.resize(total_frames)
+	_move_z.resize(total_frames)
+	_rel_dir.resize(total_frames)
+	_buttons.resize(total_frames)
+	_slot_lengths.resize(SLOT_COUNT)
+	_slot_enabled.resize(SLOT_COUNT)
+	_rng_candidates.resize(SLOT_COUNT)
+	for i: int in range(SLOT_COUNT):
+		_slot_lengths[i] = 0
+		_slot_enabled[i] = 1
+		_rng_candidates[i] = 0
 
 
 static func encode_rel_dir(rel_dir: String) -> int:
@@ -60,41 +88,103 @@ static func decode_rel_dir(code: int) -> String:
 	return InputManager.DIR_NEUTRAL
 
 
+func set_active_slot(slot_idx: int) -> int:
+	var clamped: int = clampi(slot_idx, 0, SLOT_COUNT - 1)
+	if state == STATE_RECORDING:
+		stop_recording()
+	elif state == STATE_PLAYING:
+		stop_playback()
+	active_slot = clamped
+	return active_slot
+
+
+func get_active_slot() -> int:
+	return active_slot
+
+
+func get_playing_slot() -> int:
+	return playing_slot
+
+
+func set_slot_enabled(slot_idx: int, enabled: bool) -> void:
+	var clamped: int = clampi(slot_idx, 0, SLOT_COUNT - 1)
+	_slot_enabled[clamped] = 1 if enabled else 0
+
+
+func is_slot_enabled(slot_idx: int) -> bool:
+	var clamped: int = clampi(slot_idx, 0, SLOT_COUNT - 1)
+	return _slot_enabled[clamped] != 0
+
+
+func set_random_slot_enabled(enabled: bool) -> void:
+	random_slot_enabled = enabled
+
+
+func is_random_slot_enabled() -> bool:
+	return random_slot_enabled
+
+
 func start_recording() -> void:
-	_move_x.clear()
-	_move_z.clear()
-	_rel_dir.clear()
-	_buttons.clear()
+	_record_base = active_slot * MAX_RECORD_FRAMES
+	_record_length = 0
+	_slot_lengths[active_slot] = 0
+	_slot_enabled[active_slot] = 1
 	_playback_index = 0
+	_playback_base = _record_base
+	_playback_length = 0
 	_reset_current_frame()
 	state = STATE_RECORDING
 
 
 func stop_recording() -> int:
 	if state == STATE_RECORDING:
+		_slot_lengths[active_slot] = _record_length
 		state = STATE_IDLE
 	_playback_index = 0
 	_reset_current_frame()
-	return _buttons.size()
+	return _slot_lengths[active_slot]
 
 
 func push_frame(move_x: float, move_z: float, rel_dir_code: int, buttons_mask: int) -> bool:
 	if state != STATE_RECORDING:
 		return false
-	if _buttons.size() >= MAX_RECORD_FRAMES:
+	if _record_length >= MAX_RECORD_FRAMES:
 		stop_recording()
 		return false
-	_move_x.append(move_x)
-	_move_z.append(move_z)
-	_rel_dir.append(rel_dir_code)
-	_buttons.append(buttons_mask)
+	var write_idx: int = _record_base + _record_length
+	_move_x[write_idx] = move_x
+	_move_z[write_idx] = move_z
+	_rel_dir[write_idx] = rel_dir_code
+	_buttons[write_idx] = buttons_mask
+	_record_length += 1
+	_slot_lengths[active_slot] = _record_length
 	return true
 
 
+func _pick_playback_slot() -> int:
+	if random_slot_enabled:
+		var cand_count: int = 0
+		for i: int in range(SLOT_COUNT):
+			if _slot_enabled[i] != 0 and _slot_lengths[i] > 0:
+				_rng_candidates[cand_count] = i
+				cand_count += 1
+		if cand_count == 0:
+			return -1
+		return _rng_candidates[randi() % cand_count]
+	if _slot_enabled[active_slot] != 0 and _slot_lengths[active_slot] > 0:
+		return active_slot
+	return -1
+
+
 func start_playback(loop: bool = true) -> bool:
-	if _buttons.is_empty():
+	var chosen: int = _pick_playback_slot()
+	if chosen < 0:
 		state = STATE_IDLE
+		_playback_length = 0
 		return false
+	playing_slot = chosen
+	_playback_base = chosen * MAX_RECORD_FRAMES
+	_playback_length = _slot_lengths[chosen]
 	loop_enabled = loop
 	_playback_index = 0
 	_reset_current_frame()
@@ -114,18 +204,46 @@ func reset_playback() -> void:
 	_reset_current_frame()
 
 
-func clear() -> void:
-	state = STATE_IDLE
-	_move_x.clear()
-	_move_z.clear()
-	_rel_dir.clear()
-	_buttons.clear()
-	_playback_index = 0
+func clear_slot(slot_idx: int = -1) -> void:
+	var target: int = active_slot if slot_idx < 0 else clampi(slot_idx, 0, SLOT_COUNT - 1)
+	if state == STATE_RECORDING and target == active_slot:
+		state = STATE_IDLE
+		_record_length = 0
+	if state == STATE_PLAYING and target == playing_slot:
+		state = STATE_IDLE
+		_playback_index = 0
+		_playback_length = 0
+	_slot_lengths[target] = 0
 	_reset_current_frame()
 
 
+func clear() -> void:
+	state = STATE_IDLE
+	for i: int in range(SLOT_COUNT):
+		_slot_lengths[i] = 0
+		_slot_enabled[i] = 1
+	_record_length = 0
+	_playback_index = 0
+	_playback_length = 0
+	_reset_current_frame()
+
+
+func has_slot_recording(slot_idx: int = -1) -> bool:
+	var target: int = active_slot if slot_idx < 0 else clampi(slot_idx, 0, SLOT_COUNT - 1)
+	return _slot_lengths[target] > 0
+
+
+func has_any_enabled_recording() -> bool:
+	for i: int in range(SLOT_COUNT):
+		if _slot_enabled[i] != 0 and _slot_lengths[i] > 0:
+			return true
+	return false
+
+
 func has_recording() -> bool:
-	return not _buttons.is_empty()
+	if random_slot_enabled:
+		return has_any_enabled_recording()
+	return _slot_enabled[active_slot] != 0 and _slot_lengths[active_slot] > 0
 
 
 func is_recording() -> bool:
@@ -136,8 +254,15 @@ func is_playing() -> bool:
 	return state == STATE_PLAYING
 
 
+func get_slot_frame_count(slot_idx: int = -1) -> int:
+	var target: int = active_slot if slot_idx < 0 else clampi(slot_idx, 0, SLOT_COUNT - 1)
+	return _slot_lengths[target]
+
+
 func get_frame_count() -> int:
-	return _buttons.size()
+	if state == STATE_PLAYING:
+		return _playback_length
+	return _slot_lengths[active_slot]
 
 
 func get_playback_index() -> int:
@@ -145,21 +270,22 @@ func get_playback_index() -> int:
 
 
 func step_playback() -> bool:
-	if state != STATE_PLAYING or _buttons.is_empty():
+	if state != STATE_PLAYING or _playback_length <= 0:
 		_reset_current_frame()
 		return false
-	if _playback_index >= _buttons.size():
+	if _playback_index >= _playback_length:
 		if loop_enabled:
 			_playback_index = 0
 		else:
 			stop_playback()
 			return false
-	cur_move_x = _move_x[_playback_index]
-	cur_move_z = _move_z[_playback_index]
-	cur_rel_dir = _rel_dir[_playback_index]
-	cur_buttons = _buttons[_playback_index]
+	var read_idx: int = _playback_base + _playback_index
+	cur_move_x = _move_x[read_idx]
+	cur_move_z = _move_z[read_idx]
+	cur_rel_dir = _rel_dir[read_idx]
+	cur_buttons = _buttons[read_idx]
 	_playback_index += 1
-	if _playback_index >= _buttons.size() and not loop_enabled:
+	if _playback_index >= _playback_length and not loop_enabled:
 		state = STATE_IDLE
 		_playback_index = 0
 	return true
