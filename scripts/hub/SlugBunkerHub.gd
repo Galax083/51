@@ -1452,12 +1452,7 @@ func _build_quick_menu() -> void:
 	left_col.add_child(training_btn)
 
 	_quick_tutorial_btn = _make_multi_menu_button(
-		"QuickTutorialBtn",
-		"COMBAT TUTORIAL  ›",
-		"8 lezioni interattive guidate",
-		UiThemeFactory.COL_CYAN,
-		false,
-		60.0
+		"QuickTutorialBtn", "COMBAT TUTORIAL  ›", "8 lezioni interattive guidate", UiThemeFactory.COL_CYAN, false, 60.0
 	)
 	_quick_tutorial_btn.pressed.connect(func() -> void: _launch_combat_tutorial_direct())
 	left_col.add_child(_quick_tutorial_btn)
