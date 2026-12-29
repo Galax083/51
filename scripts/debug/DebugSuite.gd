@@ -161,11 +161,7 @@ func _make_compact_btn(txt: String, cb: Callable, min_w: float = 0.0) -> Button:
 
 
 func _make_header(
-	parent: VBoxContainer,
-	title_text: String,
-	close_cb: Callable,
-	title_col: Color,
-	close_btn_name: String = ""
+	parent: VBoxContainer, title_text: String, close_cb: Callable, title_col: Color, close_btn_name: String = ""
 ) -> void:
 	var row: HBoxContainer = UiThemeFactory.make_hbox(UiThemeFactory.SPACE_XS)
 	parent.add_child(row)
