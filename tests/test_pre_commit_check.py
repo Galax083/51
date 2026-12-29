@@ -267,6 +267,56 @@ class TestPreCommitCheck(unittest.TestCase):
         line = 'var tag: String = "room#1" # trailing comment export var'
         self.assertEqual(pre_commit_check._strip_gd_comment(line), 'var tag: String = "room#1" ')
 
+    def test_staged_and_all_reject_forbidden_binaries_and_allow_game_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp))
+            env = _env_without_linters(Path(tmp))
+
+            # Legitimate game assets must be allowed in both --staged and --all modes.
+            allowed_assets = (
+                ("assets/sprite.png", b"\x89PNG\r\n\x1a\n"),
+                ("assets/model.glb", b"glTF\x02\x00\x00\x00"),
+                ("assets/sfx.ogg", b"OggS\x00\x02"),
+            )
+            (repo / "assets").mkdir(exist_ok=True)
+            for rel_path, content in allowed_assets:
+                (repo / rel_path).write_bytes(content)
+                _git(repo, "add", rel_path)
+
+            res_allowed_staged = _run_checker(repo, "--staged", env=env)
+            self.assertEqual(res_allowed_staged.returncode, 0, res_allowed_staged.stdout + res_allowed_staged.stderr)
+
+            _git(repo, "commit", "-m", "Add allowed game assets")
+            res_allowed_all = _run_checker(repo, "--all", env=env)
+            self.assertEqual(res_allowed_all.returncode, 0, res_allowed_all.stdout + res_allowed_all.stderr)
+
+            # Forbidden compiled binaries and release archives must be blocked in --staged and --all.
+            forbidden_files = (
+                "build.exe",
+                "game.pck",
+                "native.dll",
+                "installer.msi",
+                "release.zip",
+                "archive.7z",
+                "Game.EXE",
+            )
+            for fname in forbidden_files:
+                (repo / fname).write_bytes(b"\x00\x01\x02binary")
+                _git(repo, "add", fname)
+
+                res_staged = _run_checker(repo, "--staged", env=env)
+                self.assertNotEqual(res_staged.returncode, 0, f"Expected --staged block for {fname}")
+                self.assertIn("[binary-guardrail]", res_staged.stderr)
+                self.assertIn(fname, res_staged.stderr)
+
+                res_all = _run_checker(repo, "--all", env=env)
+                self.assertNotEqual(res_all.returncode, 0, f"Expected --all block for {fname}")
+                self.assertIn("[binary-guardrail]", res_all.stderr)
+                self.assertIn(fname, res_all.stderr)
+
+                _git(repo, "reset", "HEAD", fname)
+                (repo / fname).unlink()
+
 
 if __name__ == "__main__":
     unittest.main()

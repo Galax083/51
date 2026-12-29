@@ -46,6 +46,17 @@ BINARY_EXTENSIONS = frozenset(
     }
 )
 
+FORBIDDEN_BINARY_EXTENSIONS = frozenset(
+    {
+        ".7z",
+        ".dll",
+        ".exe",
+        ".msi",
+        ".pck",
+        ".zip",
+    }
+)
+
 GODOT3_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "export var",
@@ -335,6 +346,25 @@ def _is_binary_path(rel_path: str) -> bool:
     return Path(rel_path).suffix.lower() in BINARY_EXTENSIONS
 
 
+def check_forbidden_binaries(files: list[str]) -> list[Finding]:
+    findings: list[Finding] = []
+    for rel_path in files:
+        suffix = Path(rel_path).suffix.lower()
+        if suffix in FORBIDDEN_BINARY_EXTENSIONS:
+            findings.append(
+                Finding(
+                    check="binary-guardrail",
+                    path=rel_path,
+                    line=None,
+                    message=(
+                        f"Forbidden binary/archive extension '{suffix}'. "
+                        "Do not commit compiled build artifacts or release archives to Git."
+                    ),
+                )
+            )
+    return findings
+
+
 def check_secrets(repo_root: Path, files: list[str], *, staged: bool) -> list[Finding]:
     findings: list[Finding] = []
     candidate_files = [p for p in files if _norm_rel_path(p) not in SECRET_ALLOWLIST_PATHS and not _is_binary_path(p)]
@@ -459,6 +489,7 @@ def main(argv: list[str] | None = None) -> int:
     gd_files = [p for p in files if p.endswith(".gd")]
 
     findings: list[Finding] = []
+    findings.extend(check_forbidden_binaries(files))
     findings.extend(check_python_syntax(repo_root, py_files, staged=staged))
     findings.extend(check_json_files(repo_root, json_files, staged=staged))
     findings.extend(check_godot3_syntax(repo_root, gd_files, staged=staged))

@@ -288,6 +288,11 @@ jobs:
           set -euo pipefail
           python3 tools/lint_ui_theme_overrides.py
 
+      - name: Run repository pre-commit checks
+        run: |
+          set -euo pipefail
+          python3 tools/pre_commit_check.py --all
+
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations
     needs:
