@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || format('{0}-{1}-{2}', github.workflow, github.ref, github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -295,6 +295,9 @@ jobs:
       - godot-export-check
       - python-tools
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: changelog-notify-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -391,4 +394,8 @@ jobs:
           MESSAGE_FILE: ${{ runner.temp }}/push-update.txt
         run: |
           set -euo pipefail
+          if [ ! -s "$MESSAGE_FILE" ]; then
+            echo "No new changelog update generated; skipping Discord and Telegram notifications."
+            exit 0
+          fi
           python tools/push_changelog.py notify --message-file "$MESSAGE_FILE"
