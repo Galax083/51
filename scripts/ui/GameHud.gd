@@ -118,7 +118,11 @@ func _on_settings_changed() -> void:
 func _update_dialogue_panel_bounds() -> void:
 	if _dialogue_panel == null or not is_instance_valid(_dialogue_panel):
 		return
-	var scale_val: float = UiThemeFactory.get_text_scale(UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var raw_scale: float = 1.0
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.get("ui_text_scale") != null:
+		raw_scale = float(gs.get("ui_text_scale"))
+	var scale_val: float = clampf(raw_scale, 1.0, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	var height_px: float = DIALOGUE_HEIGHT_SCALED if scale_val > 1.25 else DIALOGUE_HEIGHT_DEFAULT
 	_dialogue_panel.offset_bottom = DIALOGUE_OFFSET_BOTTOM
 	_dialogue_panel.offset_top = DIALOGUE_OFFSET_BOTTOM - height_px
@@ -130,8 +134,7 @@ func _sync_caption_clearance() -> void:
 	var co: Node = get_node("/root/CaptionOverlay")
 	if _dialogue_panel != null and is_instance_valid(_dialogue_panel) and _dialogue_panel.visible:
 		var top_from_bottom: float = maxf(
-			absf(_dialogue_panel.offset_top),
-			_dialogue_panel.size.y + absf(_dialogue_panel.offset_bottom)
+			absf(_dialogue_panel.offset_top), _dialogue_panel.size.y + absf(_dialogue_panel.offset_bottom)
 		)
 		var dlg_px: float = maxf(0.0, top_from_bottom + CAPTION_GAP_PX - CAPTION_BASE_BOTTOM)
 		if co.has_method("set_bottom_clearance"):
@@ -140,10 +143,7 @@ func _sync_caption_clearance() -> void:
 		co.call("clear_bottom_clearance", CAPTION_SOURCE_DIALOGUE)
 
 	if _prompt_panel != null and is_instance_valid(_prompt_panel) and _prompt_panel.visible:
-		var prompt_h: float = maxf(
-			_prompt_panel.size.y,
-			maxf(_prompt_panel.get_combined_minimum_size().y, 56.0)
-		)
+		var prompt_h: float = maxf(_prompt_panel.size.y, maxf(_prompt_panel.get_combined_minimum_size().y, 56.0))
 		var prompt_top_from_bottom: float = prompt_h + absf(_prompt_panel.offset_bottom)
 		var prompt_px: float = maxf(24.0, prompt_top_from_bottom + CAPTION_GAP_PX - CAPTION_BASE_BOTTOM)
 		if co.has_method("set_bottom_clearance"):
@@ -394,7 +394,9 @@ func _build_ui() -> void:
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari")
+	_relay_bar = UiThemeFactory.SegmentedBar.new(
+		12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari"
+	)
 	_relay_bar.ratio = 0.0
 	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
 	tr_vb.add_child(_relay_bar)
@@ -1029,7 +1031,11 @@ func show_pause() -> void:
 		},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
-		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
+		{
+			"key": "reduce_flash_enabled",
+			"label": tr("SETTINGS_ACCESS_REDUCE_FLASH"),
+			"val": GameState.reduce_flash_enabled
+		},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])
