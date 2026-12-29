@@ -67,6 +67,7 @@ var _cam_dist: float = CAM_DIST_DEFAULT
 var _yaw_rad: float = PI
 var _is_dragging_preview: bool = false
 var _anim_time: float = 0.0
+var _preview_pose_state: String = "intro"
 var _joy_axis_x: float = 0.0
 var _joy_motion_axis_x: float = 0.0
 var _joy_motion_device_id: int = -1
@@ -254,7 +255,23 @@ func _process(delta: float) -> void:
 		rotate_preview_yaw(yaw_delta)
 	if _preview_rig != null and is_instance_valid(_preview_rig):
 		_anim_time += delta
-		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _anim_time, _current_idle_style, 0.5, delta)
+		_preview_pose_state = _select_preview_pose(_anim_time)
+		CharacterModelBuilder.animate_rig(
+			_preview_rig, _preview_pose_state, _anim_time, _current_idle_style, 0.5, delta
+		)
+
+
+func _select_preview_pose(elapsed: float) -> String:
+	var t := fmod(maxf(0.0, elapsed), 8.8)
+	if t < 1.4:
+		return "intro"
+	if t < 3.4:
+		return "idle"
+	if t < 4.8:
+		return "taunt"
+	if t < 6.8:
+		return "idle"
+	return "victory"
 
 
 func _input(event: InputEvent) -> void:
@@ -909,9 +926,10 @@ func _load_fighter_preview(fighter_id: String) -> void:
 		return
 	_preview_rig = rig
 	_anim_time = 0.0
+	_preview_pose_state = "intro"
 	_rig_pivot.add_child(_preview_rig)
 	_rig_pivot.rotation.y = _yaw_rad
-	CharacterModelBuilder.animate_rig(_preview_rig, "idle", 0.0, _current_idle_style, 0.5, 0.016)
+	CharacterModelBuilder.animate_rig(_preview_rig, _preview_pose_state, 0.0, _current_idle_style, 0.5, 0.016)
 
 
 func _clear_preview_rig() -> void:

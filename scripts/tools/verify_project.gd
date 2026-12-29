@@ -1889,9 +1889,7 @@ func _ready() -> void:
 		tr_ef.sim.state = FighterSimulation.State.BLOCKING
 		tr_ef.sim.state_timer = 0.005
 		tr_ef._physics_process(0.016)
-		var tr_rev_guard_ok: bool = (
-			tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
-		)
+		var tr_rev_guard_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
 		tr_rec_bank.stop_playback()
 
 		tr16.set_training_dummy_behavior("stand")
@@ -1899,15 +1897,20 @@ func _ready() -> void:
 		tr_ef.sim.state = FighterSimulation.State.HITSTUN
 		tr_ef.sim.state_timer = 0.005
 		tr_ef._physics_process(0.016)
-		var tr_rev_hit_ok: bool = (
-			tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
-		)
+		var tr_rev_hit_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
 		tr_rec_bank.stop_playback()
 		tr16.set_training_reversal_mode("continuous")
 		tr_rec_bank.clear()
 
 		_check(
-			tr_ss_actions_ok and tr_rnd_ok and tr_snap_restored_ok and tr_rev_wake_ok and tr_rev_guard_ok and tr_rev_hit_ok,
+			(
+				tr_ss_actions_ok
+				and tr_rnd_ok
+				and tr_snap_restored_ok
+				and tr_rev_wake_ok
+				and tr_rev_guard_ok
+				and tr_rev_hit_ok
+			),
 			"Training Save State & 5-Slot Reversal Bank (wakeup/guard/hit recovery + random slot) OK"
 		)
 		tr16.free()
@@ -2114,12 +2117,16 @@ func _ready() -> void:
 		var tree9: AnimationTree = rig9.get_node_or_null("FighterAnimationTree") as AnimationTree
 		var ap9: AnimationPlayer = rig9.get_node_or_null("FighterAnimationPlayer") as AnimationPlayer
 		var bt9: AnimationNodeBlendTree = tree9.tree_root as AnimationNodeBlendTree if tree9 != null else null
-		var blend_ok: bool = (
-			bt9 != null
-			and (bt9.get_node("state_machine") is AnimationNodeStateMachine)
-			and (bt9.get_node("upper_add") is AnimationNodeAdd2)
+		var sm9: AnimationNodeStateMachine = (
+			bt9.get_node("state_machine") as AnimationNodeStateMachine if bt9 != null else null
 		)
-		var tracks_ok: bool = ap9 != null
+		var loco_bs_ok: bool = (
+			sm9 != null and sm9.has_node("locomotion") and (sm9.get_node("locomotion") is AnimationNodeBlendSpace2D)
+		)
+		var blend_ok: bool = (
+			bt9 != null and sm9 != null and loco_bs_ok and (bt9.get_node("upper_add") is AnimationNodeAdd2)
+		)
+		var tracks_ok: bool = ap9 != null and CharacterRigProfile.STATE_NAMES.size() >= 23
 		if ap9 != null:
 			for st9: String in CharacterRigProfile.STATE_NAMES:
 				var clip9: Animation = ap9.get_animation(st9) if ap9.has_animation(st9) else null
@@ -2139,7 +2146,30 @@ func _ready() -> void:
 			if arm_b >= 0 and spine_b >= 0:
 				var q_idle: Quaternion = skel9.get_bone_pose_rotation(arm_b)
 				var max_delta: float = 0.0
-				for st_test: String in ["run", "attack", "block", "hit", "jump", "overdrive", "ko"]:
+				for st_test: String in [
+					"run",
+					"walk_back",
+					"strafe_l",
+					"strafe_r",
+					"attack",
+					"block",
+					"hit",
+					"hit_low",
+					"hit_heavy",
+					"hit_air",
+					"jump",
+					"overdrive",
+					"ko",
+					"grounded",
+					"wakeup",
+					"grabbed",
+					"charge_heavy",
+					"victory",
+					"intro",
+					"taunt",
+					"hover_idle",
+					"hover_move",
+				]:
 					CharacterRigProfile.travel_state(rig9, st_test)
 					tree9.advance(0.25)
 					max_delta = maxf(max_delta, q_idle.angle_to(skel9.get_bone_pose_rotation(arm_b)))
@@ -7394,18 +7424,76 @@ func _ready() -> void:
 	)
 
 	# === Distance-based Stride Phase, Directional Locomotion, and Exponential Damping ===
-	# 1. CharacterRigProfile maps all four locomotion states to "run"
+	# 1. CharacterRigProfile maps locomotion/dedicated states explicitly and unknown states to "idle"
 	var rig_map_ok: bool = (
-		CharacterRigProfile.map_combat_state_to_tree("run") == "run"
-		and CharacterRigProfile.map_combat_state_to_tree("walk_back") == "run"
-		and CharacterRigProfile.map_combat_state_to_tree("strafe_l") == "run"
-		and CharacterRigProfile.map_combat_state_to_tree("strafe_r") == "run"
+		CharacterRigProfile.map_combat_state_to_tree("run") == "locomotion"
+		and CharacterRigProfile.map_combat_state_to_tree("walk_back") == "locomotion"
+		and CharacterRigProfile.map_combat_state_to_tree("strafe_l") == "locomotion"
+		and CharacterRigProfile.map_combat_state_to_tree("strafe_r") == "locomotion"
+		and CharacterRigProfile.map_combat_state_to_tree("dash_step") == "locomotion"
+		and CharacterRigProfile.map_combat_state_to_tree("grounded") == "grounded"
+		and CharacterRigProfile.map_combat_state_to_tree("wakeup") == "wakeup"
+		and CharacterRigProfile.map_combat_state_to_tree("grabbed") == "grabbed"
+		and CharacterRigProfile.map_combat_state_to_tree("charge_heavy") == "charge_heavy"
+		and CharacterRigProfile.map_combat_state_to_tree("victory") == "victory"
+		and CharacterRigProfile.map_combat_state_to_tree("intro") == "intro"
+		and CharacterRigProfile.map_combat_state_to_tree("taunt") == "taunt"
+		and CharacterRigProfile.map_combat_state_to_tree("hit_low") == "hit_low"
+		and CharacterRigProfile.map_combat_state_to_tree("hit_heavy") == "hit_heavy"
+		and CharacterRigProfile.map_combat_state_to_tree("hit_air") == "hit_air"
+		and CharacterRigProfile.map_combat_state_to_tree("hover_idle") == "hover_idle"
+		and CharacterRigProfile.map_combat_state_to_tree("hover_move") == "hover_move"
+		and CharacterRigProfile.map_combat_state_to_tree("jab_r") == "attack"
+		and CharacterRigProfile.map_combat_state_to_tree("unknown_unhandled_state") == "idle"
 	)
-	_check(rig_map_ok, "Locomotion: CharacterRigProfile maps run/walk_back/strafe_l/strafe_r to 'run'")
+	_check(
+		rig_map_ok,
+		"Locomotion & States: CharacterRigProfile maps locomotion/dedicated states explicitly and unknown to 'idle'"
+	)
+
+	# 1b. travel_state drives BlendSpace2D blend_position, anim_meta hit variants, dynamic upper_add, and manuelito hover
+	var travel_meta_ok: bool = false
+	var test_rig_meta := CharacterModelBuilder.build_character("nastysean")
+	if test_rig_meta != null:
+		var t_tree: AnimationTree = test_rig_meta.get_meta("anim_tree") as AnimationTree
+		CharacterRigProfile.travel_state(test_rig_meta, "strafe_l", {"move_dir": Vector2(-1.0, 0.0)})
+		var bp_l: Vector2 = t_tree.get("parameters/state_machine/locomotion/blend_position")
+		var st_low := CharacterRigProfile.travel_state(
+			test_rig_meta, "hit", {"hit_low": true, "hit_strength": "light", "hit_progress": 0.1}
+		)
+		var add_light := float(t_tree.get("parameters/upper_add/add_amount"))
+		var st_heavy := CharacterRigProfile.travel_state(
+			test_rig_meta, "hit", {"hit_strength": "heavy", "hit_progress": 0.1}
+		)
+		var add_heavy := float(t_tree.get("parameters/upper_add/add_amount"))
+		var st_air := CharacterRigProfile.travel_state(
+			test_rig_meta, "hit", {"hit_airborne": true, "hit_strength": "heavy", "hit_progress": 0.85}
+		)
+		var add_late := float(t_tree.get("parameters/upper_add/add_amount"))
+		CharacterRigProfile.travel_state(test_rig_meta, "block", {"guard_recoil": 0.8})
+		var add_guard := float(t_tree.get("parameters/upper_add/add_amount"))
+		CharacterRigProfile.travel_state(test_rig_meta, "idle", {})
+		var add_idle := float(t_tree.get("parameters/upper_add/add_amount"))
+		travel_meta_ok = (
+			bp_l.is_equal_approx(Vector2(-1.0, 0.0))
+			and st_low == "hit_low"
+			and st_heavy == "hit_heavy"
+			and st_air == "hit_air"
+			and add_heavy > add_light
+			and add_heavy > add_late
+			and add_guard > 0.2
+			and is_zero_approx(add_idle)
+		)
+		test_rig_meta.free()
+	_check(
+		travel_meta_ok,
+		"CharacterRigProfile.travel_state: BlendSpace2D, hit_low/hit_heavy/hit_air, and dynamic upper_add OK"
+	)
 
 	# 2. Biomechanics & Manuelito floating preserved across walk_back, strafe_l, strafe_r
 	var dir_bio_ok: bool = true
 	var dir_float_ok: bool = true
+	var man_hover_state_ok: bool = true
 	for cid_dir in ["bat_samurai", "manuelito"]:
 		var drig := CharacterModelBuilder.build_character(cid_dir)
 		var dj: Dictionary = drig.get_meta("joints")
@@ -7418,11 +7506,17 @@ func _ready() -> void:
 		var d_base_y: float = float(dj.get("base_y", drig.get_meta("base_body_y", 0.0)))
 		if cid_dir == "bat_samurai" and (d_lfa == null or d_rfa == null or d_ls == null or d_rs == null):
 			dir_bio_ok = false
+		if cid_dir == "manuelito":
+			CharacterModelBuilder.animate_rig(drig, "idle", 0.2, "occult", 0.5, 0.0)
+			if str(drig.get_meta("anim_state_machine_state", "")) != "hover_idle":
+				man_hover_state_ok = false
 		for dst in ["run", "walk_back", "strafe_l", "strafe_r"]:
 			for ph_val in [0.0, 1.2, 2.7, 4.5]:
 				CharacterModelBuilder.animate_rig(
 					drig, dst, ph_val * 0.2, "occult" if cid_dir == "manuelito" else "boxer", 0.5, 0.0, ph_val
 				)
+				if cid_dir == "manuelito" and str(drig.get_meta("anim_state_machine_state", "")) != "hover_move":
+					man_hover_state_ok = false
 				if d_lfa != null and d_rfa != null and (d_lfa.rotation.x < -0.05 or d_rfa.rotation.x < -0.05):
 					dir_bio_ok = false
 				if d_ls != null and d_rs != null and (d_ls.rotation.x > 0.05 or d_rs.rotation.x > 0.05):
@@ -7442,7 +7536,10 @@ func _ready() -> void:
 				):
 					dir_float_ok = false
 		drig.free()
-	_check(dir_bio_ok and dir_float_ok, "Locomotion: walk_back/strafe_l/strafe_r biomechanics & Manuelito float OK")
+	_check(
+		dir_bio_ok and dir_float_ok and man_hover_state_ok,
+		"Locomotion: walk_back/strafe_l/strafe_r biomechanics & Manuelito hover_idle/hover_move float OK"
+	)
 
 	# 3. FighterActor directional locomotion selection + proportional stride phase
 	var loc_tour_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
@@ -7479,6 +7576,11 @@ func _ready() -> void:
 			lpf._physics_process(1.0 / 60.0)
 			var d_fast: float = lpf._stride_phase
 			loc_stride_ok = (d_slow > 0.0 and d_fast > d_slow * 2.5 and absf((d_fast / d_slow) - 3.0) < 0.05)
+			lpf.set_intro()
+			var intro_set_ok: bool = lpf._anim_override == "intro"
+			lpf.clear_intro()
+			var intro_clear_ok: bool = lpf._anim_override == ""
+			loc_dir_ok = loc_dir_ok and intro_set_ok and intro_clear_ok
 		lm_inst.free()
 	_check(
 		loc_dir_ok and loc_stride_ok,
@@ -7900,52 +8002,56 @@ func _verify_match_history_and_telemetry() -> void:
 	GameState.match_history.clear()
 
 	# 1. Training mode and guest session must NOT persist match history or fighter records
-	EventBus.emit_match_finished(
-		"nastysean",
-		"mokujin",
-		"training",
-		true,
-		1,
-		0,
-		{
-			"player_id": "nastysean",
-			"opponent_id": "mokujin",
-			"p2_is_local": false,
-			"best_of": 1,
-			"p1_max_combo": 9,
-			"p2_max_combo": 0,
-			"p1_damage_dealt": 500,
-			"p2_damage_dealt": 0,
-			"duration_sec": 30,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"mokujin",
+			"training",
+			true,
+			1,
+			0,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "mokujin",
+				"p2_is_local": false,
+				"best_of": 1,
+				"p1_max_combo": 9,
+				"p2_max_combo": 0,
+				"p1_damage_dealt": 500,
+				"p2_damage_dealt": 0,
+				"duration_sec": 30,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
 	var training_skip_ok: bool = (
-		GameState.match_history.is_empty()
-		and GameState.fighter_records.is_empty()
-		and GameState.matches_played == 0
+		GameState.match_history.is_empty() and GameState.fighter_records.is_empty() and GameState.matches_played == 0
 	)
 
 	GameState.is_guest_session = true
-	EventBus.emit_match_finished(
-		"nastysean",
-		"sonny_sawjer",
-		"match",
-		true,
-		2,
-		1,
-		{
-			"player_id": "nastysean",
-			"opponent_id": "sonny_sawjer",
-			"p2_is_local": false,
-			"best_of": 3,
-			"p1_max_combo": 7,
-			"p2_max_combo": 4,
-			"p1_damage_dealt": 620,
-			"p2_damage_dealt": 410,
-			"duration_sec": 72,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"sonny_sawjer",
+			"match",
+			true,
+			2,
+			1,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "sonny_sawjer",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 7,
+				"p2_max_combo": 4,
+				"p1_damage_dealt": 620,
+				"p2_damage_dealt": 410,
+				"duration_sec": 72,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
 	var guest_skip_ok: bool = GameState.match_history.is_empty() and GameState.fighter_records.is_empty()
 	GameState.is_guest_session = false
@@ -7959,65 +8065,74 @@ func _verify_match_history_and_telemetry() -> void:
 	)
 
 	# 2. CPU, local P2, and tournament bracket matches record structured entries & per-fighter stats
-	EventBus.emit_match_finished(
-		"nastysean",
-		"sonny_sawjer",
-		"match",
-		true,
-		2,
-		1,
-		{
-			"player_id": "nastysean",
-			"opponent_id": "sonny_sawjer",
-			"p2_is_local": false,
-			"best_of": 3,
-			"p1_max_combo": 8,
-			"p2_max_combo": 5,
-			"p1_damage_dealt": 740,
-			"p2_damage_dealt": 520,
-			"duration_sec": 64,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"sonny_sawjer",
+			"match",
+			true,
+			2,
+			1,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "sonny_sawjer",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 8,
+				"p2_max_combo": 5,
+				"p1_damage_dealt": 740,
+				"p2_damage_dealt": 520,
+				"duration_sec": 64,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
-	EventBus.emit_match_finished(
-		"aledez",
-		"nastysean",
-		"match",
-		false,
-		1,
-		2,
-		{
-			"player_id": "nastysean",
-			"opponent_id": "aledez",
-			"p2_is_local": true,
-			"best_of": 3,
-			"p1_max_combo": 11,
-			"p2_max_combo": 9,
-			"p1_damage_dealt": 680,
-			"p2_damage_dealt": 810,
-			"duration_sec": 95,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"aledez",
+			"nastysean",
+			"match",
+			false,
+			1,
+			2,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "aledez",
+				"p2_is_local": true,
+				"best_of": 3,
+				"p1_max_combo": 11,
+				"p2_max_combo": 9,
+				"p1_damage_dealt": 680,
+				"p2_damage_dealt": 810,
+				"duration_sec": 95,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
-	EventBus.emit_match_finished(
-		"sonny_sawjer",
-		"dazz",
-		"tournament_bracket",
-		true,
-		2,
-		0,
-		{
-			"player_id": "sonny_sawjer",
-			"opponent_id": "dazz",
-			"p2_is_local": false,
-			"best_of": 3,
-			"p1_max_combo": 14,
-			"p2_max_combo": 3,
-			"p1_damage_dealt": 920,
-			"p2_damage_dealt": 310,
-			"duration_sec": 51,
-			"arena_id": "owl_cave_arena",
-		}
+	(
+		EventBus
+		. emit_match_finished(
+			"sonny_sawjer",
+			"dazz",
+			"tournament_bracket",
+			true,
+			2,
+			0,
+			{
+				"player_id": "sonny_sawjer",
+				"opponent_id": "dazz",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 14,
+				"p2_max_combo": 3,
+				"p1_damage_dealt": 920,
+				"p2_damage_dealt": 310,
+				"duration_sec": 51,
+				"arena_id": "owl_cave_arena",
+			}
+		)
 	)
 
 	var ns_rec: Dictionary = GameState.fighter_records.get("nastysean", {}) as Dictionary
@@ -8047,10 +8162,7 @@ func _verify_match_history_and_telemetry() -> void:
 		and recent_vs.size() == 2
 		and recent_tourn.size() == 1
 	)
-	_check(
-		records_ok,
-		"MatchHistory: CPU, local P2 & tournament matches persist history, fighter_records & filters OK"
-	)
+	_check(records_ok, "MatchHistory: CPU, local P2 & tournament matches persist history, fighter_records & filters OK")
 
 	# 3. Telemetry UI rendering (populated + filter + EN/IT locale + focus wiring + empty state)
 	var idme_t := IdMeTerminalOverlay.new()
@@ -8113,18 +8225,21 @@ func _verify_match_history_and_telemetry() -> void:
 
 	# 4. Eviction cap at 50 entries
 	for idx: int in range(55):
-		EventBus.emit_match_finished(
-			"nastysean",
-			"sonny_sawjer",
-			"match",
-			(idx % 2) == 0,
-			2,
-			0,
-			{
-				"player_id": "nastysean",
-				"opponent_id": "sonny_sawjer",
-				"duration_sec": idx + 1,
-			}
+		(
+			EventBus
+			. emit_match_finished(
+				"nastysean",
+				"sonny_sawjer",
+				"match",
+				(idx % 2) == 0,
+				2,
+				0,
+				{
+					"player_id": "nastysean",
+					"opponent_id": "sonny_sawjer",
+					"duration_sec": idx + 1,
+				}
+			)
 		)
 	var cap_ok: bool = (
 		GameState.match_history.size() == GameState.MAX_MATCH_HISTORY

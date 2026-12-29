@@ -32,6 +32,24 @@ class TestAnimationPipeline(unittest.TestCase):
         self.assertTrue(ok, f"Audit failed: {errors}")
         self.assertGreater(len(rows), 7)
 
+    def test_expanded_animation_pack_contains_all_required_states_with_channels(self) -> None:
+        self.assertEqual(
+            set(audit_animation_pipeline.REQUIRED_STATES),
+            set(build_humanoid_animation_pack.STATE_NAMES),
+        )
+        pack_path = (
+            PROJECT_ROOT / "assets" / "studio_3d" / "animations" / "humanoid_combat_pack" / "humanoid_combat_pack.glb"
+        )
+        gltf = audit_animation_pipeline.parse_glb_json(pack_path)
+        anims_by_name = {str(a.get("name", "")): a for a in gltf.get("animations", [])}
+        for state in audit_animation_pipeline.REQUIRED_STATES:
+            self.assertIn(state, anims_by_name, f"Missing clip '{state}' in humanoid_combat_pack.glb")
+            self.assertGreater(
+                len(anims_by_name[state].get("channels", [])),
+                0,
+                f"Clip '{state}' must have at least one keyframed channel",
+            )
+
     def test_all_seven_fighters_approved_and_retargeted(self) -> None:
         for fid in audit_animation_pipeline.REQUIRED_FIGHTERS:
             fdir = PROJECT_ROOT / "assets" / "studio_3d" / "fighters" / fid

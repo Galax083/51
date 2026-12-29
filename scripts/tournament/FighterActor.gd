@@ -40,11 +40,7 @@ signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
 signal action_denied(action_id: String, reason: String, detail: Dictionary)
 signal hit_telemetry_recorded(
-	attacker: FighterActor,
-	victim: FighterActor,
-	combo_scaling: float,
-	hit_classification: String,
-	is_blocked: bool
+	attacker: FighterActor, victim: FighterActor, combo_scaling: float, hit_classification: String, is_blocked: bool
 )
 
 const GRAVITY := 25.0
@@ -1035,6 +1031,20 @@ func set_victory() -> void:
 	_sync_mirrors()
 
 
+func set_intro() -> void:
+	_release_grab()
+	clear_hitstop()
+	_guard_recoil = 0.0
+	_anim_override = "intro"
+	_sync_mirrors()
+
+
+func clear_intro() -> void:
+	if _anim_override == "intro":
+		_anim_override = ""
+		_sync_mirrors()
+
+
 func apply_status(status_id: String) -> void:
 	if status_id.is_empty() or not CombatDatabase.STATUS_META.has(status_id) or sim.state == FighterSimulation.State.KO:
 		return
@@ -1628,11 +1638,25 @@ func _physics_process(delta: float) -> void:
 	_apply_arena_bounds_and_ceiling()
 	_sync_ground_ring_height()
 
+	if match_active and _anim_override == "intro":
+		_anim_override = ""
+		_sync_mirrors()
 	var horiz_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var horiz_speed := horiz_vel.length()
 	var anim := _anim_override if not _anim_override.is_empty() else _state
 	var move_prog := 0.5
-	var anim_meta: Dictionary = {}
+	var anim_meta: Dictionary = {
+		"is_floater": fighter_id == "manuelito",
+	}
+	if horiz_speed > 0.05:
+		var move_dir := _compute_locomotion_dir(horiz_vel)
+		anim_meta["move_dir"] = move_dir
+		anim_meta["move_forward"] = move_dir.y
+		anim_meta["move_right"] = move_dir.x
+	else:
+		anim_meta["move_dir"] = Vector2.ZERO
+		anim_meta["move_forward"] = 0.0
+		anim_meta["move_right"] = 0.0
 	var startup_ratio := 0.28
 	var active_end_ratio := 0.62
 	if sim.state == FighterSimulation.State.ATTACKING:
@@ -1692,7 +1716,7 @@ func _physics_process(delta: float) -> void:
 	)
 
 
-func _select_locomotion_anim(vel_xz: Vector3) -> String:
+func _compute_locomotion_dir(vel_xz: Vector3) -> Vector2:
 	var ref_basis: Basis = (
 		_rig_mount.global_transform.basis
 		if (_rig_mount != null and is_instance_valid(_rig_mount))
@@ -1706,9 +1730,17 @@ func _select_locomotion_anim(vel_xz: Vector3) -> String:
 	rig_right = rig_right.normalized() if rig_right.length_squared() > 0.0001 else Vector3.RIGHT
 	var fwd_dot := vel_xz.dot(rig_fwd)
 	var right_dot := vel_xz.dot(rig_right)
-	if absf(fwd_dot) >= absf(right_dot):
-		return "run" if fwd_dot >= 0.0 else "walk_back"
-	return "strafe_r" if right_dot >= 0.0 else "strafe_l"
+	var v := Vector2(right_dot, fwd_dot)
+	if v.length_squared() > 0.0001:
+		return v.normalized()
+	return Vector2.ZERO
+
+
+func _select_locomotion_anim(vel_xz: Vector3) -> String:
+	var move_dir := _compute_locomotion_dir(vel_xz)
+	if absf(move_dir.y) >= absf(move_dir.x):
+		return "run" if move_dir.y >= 0.0 else "walk_back"
+	return "strafe_r" if move_dir.x >= 0.0 else "strafe_l"
 
 
 func _execute_buffered(buf: Dictionary) -> void:

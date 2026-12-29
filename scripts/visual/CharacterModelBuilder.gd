@@ -2818,10 +2818,18 @@ static func _animate_studio_rig_extras(
 		var fb: Vector3 = j.get("float_r_base", Vector3(0.48, 0.28, -0.24))
 		float_r.position = fb + Vector3(0.0, sin(time_sec * 3.1) * 0.075, cos(time_sec * 2.0) * 0.03)
 		float_r.rotation.y = sin(time_sec * 1.4) * 0.22
+	var is_moving := (
+		state == "run"
+		or state == "walk_back"
+		or state == "strafe_l"
+		or state == "strafe_r"
+		or state == "dash_step"
+		or state == "hover_move"
+	)
 	var float_halo: Node3D = j.get("float_halo")
 	if float_halo:
-		float_halo.rotation.y = time_sec * (2.6 if state == "run" else 1.4)
-		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if state == "run" or state == "dash_step" else 0.0)
+		float_halo.rotation.y = time_sec * (2.6 if is_moving else 1.4)
+		var hscale := 1.0 + sin(time_sec * 3.8) * 0.08 + (0.14 if is_moving else 0.0)
 		float_halo.scale = Vector3(hscale, 1.0, hscale)
 		float_halo.position.y = 0.08 + sin(time_sec * 2.8) * 0.03
 	var is_floater: bool = str(rig.get_meta("char_id", "")) == "manuelito"
@@ -2831,11 +2839,7 @@ static func _animate_studio_rig_extras(
 		var hover := sin(time_sec * 4.2) * 0.06
 		var target_y := (
 			base_y
-			+ (
-				0.30 + hover
-				if state == "run" or state == "dash_step"
-				else (0.0 if state == "ko" or state == "grounded" else 0.24 + hover * 0.5)
-			)
+			+ (0.30 + hover if is_moving else (0.0 if state == "ko" or state == "grounded" else 0.24 + hover * 0.5))
 		)
 		if delta <= 0.0:
 			body.position.y = target_y
@@ -2887,8 +2891,6 @@ static func animate_rig(
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
-	CharacterRigProfile.travel_state(rig, state)
-	apply_facial_expression(rig, state, time_sec)
 	var j: Dictionary = rig.get_meta("joints")
 	var hp_ratio: float = 1.0
 	var meta: Dictionary = anim_meta
@@ -2896,6 +2898,15 @@ static func animate_rig(
 		meta = hp_ratio_or_meta
 	else:
 		hp_ratio = float(hp_ratio_or_meta)
+	var travel_meta: Dictionary = meta.duplicate()
+	if not travel_meta.has("is_floater"):
+		travel_meta["is_floater"] = str(rig.get_meta("char_id", "")) == "manuelito"
+	if block_recoil > float(travel_meta.get("guard_recoil", 0.0)):
+		travel_meta["guard_recoil"] = block_recoil
+	if hit_airborne and not travel_meta.has("hit_airborne"):
+		travel_meta["hit_airborne"] = true
+	CharacterRigProfile.travel_state(rig, state, travel_meta)
+	apply_facial_expression(rig, state, time_sec)
 	if bool(rig.get_meta("animation_driven_skeleton", false)):
 		_animate_studio_rig_extras(
 			rig, j, state, time_sec, idle_style, move_progress, delta, startup_ratio, active_end_ratio, meta
