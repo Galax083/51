@@ -1082,10 +1082,12 @@ func _ready() -> void:
 		var p_hb := pf2.get_hurtbox()
 		var p_whb := pf2.get_weapon_hitbox()
 		var e_whb := ef2.get_weapon_hitbox()
+		var exp_br: float = pf2.fighter_data.body_radius if pf2.fighter_data != null else 0.38
+		var exp_bh: float = pf2.fighter_data.body_height if pf2.fighter_data != null else 1.72
 		var pf_ok := (
 			p_cap != null
-			and is_equal_approx(p_cap.radius, 0.38)
-			and is_equal_approx(p_cap.height, 1.72)
+			and is_equal_approx(p_cap.radius, exp_br)
+			and is_equal_approx(p_cap.height, exp_bh)
 			and pf2.floor_max_angle > 0.7
 			and pf2.floor_max_angle < 0.9
 			and pf2.collision_layer == CollisionLayers.PLAYER_BODY
@@ -4985,7 +4987,7 @@ func _ready() -> void:
 	var ale_detached_nodes: Array[Node] = []
 	rr_ale.weapon_dropped.connect(
 		func(_f, w_node):
-			if w_node is Node:
+			if w_node is Node and not (w_node as Node).get_meta("managed_by_weapon_actor", false):
 				ale_detached_nodes.append(w_node as Node)
 	)
 	rr_ale._trigger_ko()
@@ -7881,6 +7883,8 @@ func _ready() -> void:
 	await VerifyProjectHelpers.verify_training_demo_hud_pin_and_move_metadata(
 		self, SCENE_TOURNAMENT_ARENA, SCENE_TOP_SECRET
 	)
+	await _verify_match_history_and_telemetry()
+	await HitboxPipelineVerify.run(self, _check)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7888,6 +7892,312 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _verify_match_history_and_telemetry() -> void:
+	var prev_state: Dictionary = GameState._build_state_dict().duplicate(true)
+	var prev_guest: bool = GameState.is_guest_session
+	var prev_registered: bool = GameState.profile_registered
+	var prev_locale: String = GameState.locale
+
+	GameState.is_guest_session = false
+	GameState.profile_registered = false
+	GameState.matches_played = 0
+	GameState.matches_won = 0
+	GameState.fighter_usage.clear()
+	GameState.fighter_records.clear()
+	GameState.match_history.clear()
+
+	# 1. Training mode and guest session must NOT persist match history or fighter records
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"mokujin",
+			"training",
+			true,
+			1,
+			0,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "mokujin",
+				"p2_is_local": false,
+				"best_of": 1,
+				"p1_max_combo": 9,
+				"p2_max_combo": 0,
+				"p1_damage_dealt": 500,
+				"p2_damage_dealt": 0,
+				"duration_sec": 30,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+	var training_skip_ok: bool = (
+		GameState.match_history.is_empty() and GameState.fighter_records.is_empty() and GameState.matches_played == 0
+	)
+
+	GameState.is_guest_session = true
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"sonny_sawjer",
+			"match",
+			true,
+			2,
+			1,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "sonny_sawjer",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 7,
+				"p2_max_combo": 4,
+				"p1_damage_dealt": 620,
+				"p2_damage_dealt": 410,
+				"duration_sec": 72,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+	var guest_skip_ok: bool = GameState.match_history.is_empty() and GameState.fighter_records.is_empty()
+	GameState.is_guest_session = false
+	GameState.matches_played = 0
+	GameState.matches_won = 0
+	GameState.fighter_usage.clear()
+
+	_check(
+		training_skip_ok and guest_skip_ok,
+		"MatchHistory: training mode & guest session skip persisting match_history and fighter_records OK"
+	)
+
+	# 2. CPU, local P2, and tournament bracket matches record structured entries & per-fighter stats
+	(
+		EventBus
+		. emit_match_finished(
+			"nastysean",
+			"sonny_sawjer",
+			"match",
+			true,
+			2,
+			1,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "sonny_sawjer",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 8,
+				"p2_max_combo": 5,
+				"p1_damage_dealt": 740,
+				"p2_damage_dealt": 520,
+				"duration_sec": 64,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+	(
+		EventBus
+		. emit_match_finished(
+			"aledez",
+			"nastysean",
+			"match",
+			false,
+			1,
+			2,
+			{
+				"player_id": "nastysean",
+				"opponent_id": "aledez",
+				"p2_is_local": true,
+				"best_of": 3,
+				"p1_max_combo": 11,
+				"p2_max_combo": 9,
+				"p1_damage_dealt": 680,
+				"p2_damage_dealt": 810,
+				"duration_sec": 95,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+	(
+		EventBus
+		. emit_match_finished(
+			"sonny_sawjer",
+			"dazz",
+			"tournament_bracket",
+			true,
+			2,
+			0,
+			{
+				"player_id": "sonny_sawjer",
+				"opponent_id": "dazz",
+				"p2_is_local": false,
+				"best_of": 3,
+				"p1_max_combo": 14,
+				"p2_max_combo": 3,
+				"p1_damage_dealt": 920,
+				"p2_damage_dealt": 310,
+				"duration_sec": 51,
+				"arena_id": "owl_cave_arena",
+			}
+		)
+	)
+
+	var ns_rec: Dictionary = GameState.fighter_records.get("nastysean", {}) as Dictionary
+	var ss_rec: Dictionary = GameState.fighter_records.get("sonny_sawjer", {}) as Dictionary
+	var sorted_recs: Array[Dictionary] = GameState.get_sorted_fighter_records()
+	var recent_all: Array[Dictionary] = GameState.get_recent_match_history("all")
+	var recent_vs: Array[Dictionary] = GameState.get_recent_match_history("versus")
+	var recent_tourn: Array[Dictionary] = GameState.get_recent_match_history("tournament")
+	var records_ok: bool = (
+		GameState.match_history.size() == 3
+		and GameState.matches_played == 3
+		and GameState.matches_won == 2
+		and int(GameState.fighter_usage.get("nastysean", 0)) == 2
+		and GameState.get_primary_fighter() == "nastysean"
+		and int(ns_rec.get("played", 0)) == 2
+		and int(ns_rec.get("won", 0)) == 1
+		and int(ns_rec.get("lost", 0)) == 1
+		and int(ns_rec.get("max_combo", 0)) == 11
+		and int(ns_rec.get("max_damage_dealt", 0)) == 740
+		and int(ss_rec.get("played", 0)) == 1
+		and int(ss_rec.get("won", 0)) == 1
+		and sorted_recs.size() == 2
+		and str(sorted_recs[0].get("fighter_id", "")) == "nastysean"
+		and recent_all.size() == 3
+		and str(recent_all[0].get("mode", "")) == "tournament_bracket"
+		and not str(recent_all[0].get("timestamp_utc", "")).is_empty()
+		and recent_vs.size() == 2
+		and recent_tourn.size() == 1
+	)
+	_check(records_ok, "MatchHistory: CPU, local P2 & tournament matches persist history, fighter_records & filters OK")
+
+	# 3. Telemetry UI rendering (populated + filter + EN/IT locale + focus wiring + empty state)
+	var idme_t := IdMeTerminalOverlay.new()
+	add_child(idme_t)
+	GameState.set_locale("en", false)
+	idme_t.open_dossier("telemetry")
+	await get_tree().process_frame
+
+	var title_en: Label = idme_t.find_child("IdMeFighterRecordsTitle", true, false) as Label
+	var hist_title_en: Label = idme_t.find_child("IdMeMatchHistoryTitle", true, false) as Label
+	var f_tourn_btn: Button = idme_t.find_child("IdMeTelemetryFilter_tournament", true, false) as Button
+	var f_all_btn: Button = idme_t.find_child("IdMeTelemetryFilter_all", true, false) as Button
+	var list_all: Node = idme_t.find_child("IdMeMatchHistoryList", true, false)
+	var ui_en_ok: bool = (
+		title_en != null
+		and title_en.text == "PER-FIGHTER PERFORMANCE"
+		and hist_title_en != null
+		and hist_title_en.text == "RECENT MATCH HISTORY"
+		and list_all != null
+		and list_all.get_child_count() == 3
+		and f_all_btn != null
+		and f_tourn_btn != null
+		and not f_all_btn.focus_neighbor_right.is_empty()
+		and not f_all_btn.focus_neighbor_bottom.is_empty()
+	)
+
+	if f_tourn_btn != null:
+		f_tourn_btn.emit_signal("pressed")
+		await get_tree().process_frame
+	var list_tourn: Node = idme_t.find_child("IdMeMatchHistoryList", true, false)
+	var filter_ui_ok: bool = list_tourn != null and list_tourn.get_child_count() == 1
+
+	GameState.set_locale("it", false)
+	await get_tree().process_frame
+	var title_it: Label = idme_t.find_child("IdMeFighterRecordsTitle", true, false) as Label
+	var f_tourn_it: Button = idme_t.find_child("IdMeTelemetryFilter_tournament", true, false) as Button
+	var ui_it_ok: bool = (
+		title_it != null
+		and title_it.text == "PRESTAZIONI PER FIGHTER"
+		and f_tourn_it != null
+		and f_tourn_it.text == "TORNEO"
+	)
+
+	# Empty state check
+	GameState.match_history.clear()
+	GameState.fighter_records.clear()
+	idme_t.open_dossier("telemetry")
+	await get_tree().process_frame
+	var empty_rec_lbl: Label = idme_t.find_child("IdMeFighterRecordsEmpty", true, false) as Label
+	var empty_hist_lbl: Label = idme_t.find_child("IdMeMatchHistoryEmpty", true, false) as Label
+	var empty_ui_ok: bool = empty_rec_lbl != null and empty_hist_lbl != null
+
+	idme_t.close_terminal()
+	remove_child(idme_t)
+	idme_t.free()
+	_check(
+		ui_en_ok and filter_ui_ok and ui_it_ok and empty_ui_ok,
+		"MatchHistory UI: IdMeTerminalOverlay telemetry table, mode filters, EN/IT locale, focus & empty states OK"
+	)
+
+	# 4. Eviction cap at 50 entries
+	for idx: int in range(55):
+		(
+			EventBus
+			. emit_match_finished(
+				"nastysean",
+				"sonny_sawjer",
+				"match",
+				(idx % 2) == 0,
+				2,
+				0,
+				{
+					"player_id": "nastysean",
+					"opponent_id": "sonny_sawjer",
+					"duration_sec": idx + 1,
+				}
+			)
+		)
+	var cap_ok: bool = (
+		GameState.match_history.size() == GameState.MAX_MATCH_HISTORY
+		and int(GameState.match_history[0].get("duration_sec", 0)) == 6
+		and int(GameState.match_history[49].get("duration_sec", 0)) == 55
+	)
+	_check(cap_ok, "MatchHistory: 50-entry cap evicts oldest entries cleanly OK")
+
+	# 5. Backwards-compatible SAVE_VERSION := 3 load without match_history / fighter_records
+	var legacy_v3: Dictionary = {
+		"save_version": GameState.SAVE_VERSION,
+		"slug_uid": "SLG-AAAA-BBBB",
+		"agent_tag": "LEGACY-V3",
+		"matches_played": 12,
+		"matches_won": 7,
+		"fighter_usage": {"nastysean": 9, "sonny_sawjer": 3},
+	}
+	legacy_v3["last_checksum_sha256"] = JSON.stringify(legacy_v3).sha256_text()
+	var legacy_path: String = "user://verify_legacy_v3_match_history.json"
+	var lf: FileAccess = FileAccess.open(legacy_path, FileAccess.WRITE)
+	if lf != null:
+		lf.store_string(JSON.stringify(legacy_v3, "\t"))
+		lf.flush()
+		lf.close()
+	var parsed_res: Dictionary = GameState._read_profile_json_with_status(legacy_path)
+	var legacy_ok: bool = false
+	if str(parsed_res.get("status", "")) == "ok":
+		GameState._reset_profile_state()
+		GameState._apply_progress_dict(parsed_res.get("data", {}) as Dictionary)
+		legacy_ok = (
+			GameState.matches_played == 12
+			and GameState.matches_won == 7
+			and int(GameState.fighter_usage.get("nastysean", 0)) == 9
+			and GameState.match_history.is_empty()
+			and GameState.fighter_records.is_empty()
+		)
+	var abs_legacy: String = ProjectSettings.globalize_path(legacy_path)
+	if FileAccess.file_exists(legacy_path):
+		DirAccess.remove_absolute(abs_legacy)
+	_check(
+		legacy_ok,
+		"MatchHistory: legacy SAVE_VERSION := 3 save without match_history/fighter_records passes checksum & hydrates OK"
+	)
+
+	# Restore GameState
+	GameState._reset_profile_state()
+	GameState._apply_progress_dict(prev_state)
+	GameState.is_guest_session = prev_guest
+	GameState.profile_registered = prev_registered
+	GameState.set_locale(prev_locale, false)
+	UiFocusManager.clear_scope_stack()
 
 
 func _verify_ui_theme_centralization_and_overlays() -> void:
