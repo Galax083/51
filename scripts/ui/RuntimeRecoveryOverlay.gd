@@ -10,8 +10,11 @@ signal recovery_dismissed(action: String)
 
 const BACKDROP_COLOR := Color(0.015, 0.02, 0.035, 0.86)
 const HUB_SCENE_PATH := "res://scenes/hub/SlugBunkerHub.tscn"
+const FOCUS_SCOPE_PRIORITY: int = 140
 
 var last_recovery_event: Dictionary = {}
+
+var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 
 var _root: Control = null
 var _backdrop: ColorRect = null
@@ -26,31 +29,105 @@ var _backup_restore_buttons: Array[Button] = []
 var _feedback_lbl: Label = null
 var _retry_btn: Button = null
 var _secondary_btn: Button = null
-var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 
 var _active_category: String = ""
 var _active_details: Dictionary = {}
+var _active_accent: Color = UiThemeFactory.COL_WARN
+var _active_pill_text: String = ""
 var _prev_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 var _saved_mouse_mode: bool = false
+var _refreshing_hc: bool = false
 
 
 func _ready() -> void:
 	name = "RuntimeRecoveryOverlay"
 	layer = 140
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_focus_scope.priority = FOCUS_SCOPE_PRIORITY
+	_focus_scope.set_cancel_callback(Callable(self, "_on_cancel_blocked"))
 	_build_ui()
 	visible = false
 	_connect_event_bus()
+	_connect_settings_signal()
 
 
 func _exit_tree() -> void:
 	_focus_scope.close(false)
 	_disconnect_event_bus()
+	_disconnect_settings_signal()
+
+
+func _connect_settings_signal() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_set := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
+			gs.connect("settings_changed", cb_set)
+
+
+func _disconnect_settings_signal() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_set := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
+			gs.disconnect("settings_changed", cb_set)
+
+
+func _on_settings_changed() -> void:
+	refresh_high_contrast()
+
+
+func refresh_high_contrast() -> void:
+	if _refreshing_hc:
+		return
+	_refreshing_hc = true
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	if _root != null and is_instance_valid(_root):
+		UiThemeFactory.apply_shared_theme(_root)
+	if _backdrop != null and is_instance_valid(_backdrop):
+		_backdrop.color = UiThemeFactory.COL_HC_BG if hc else BACKDROP_COLOR
+	if _card != null and is_instance_valid(_card):
+		UiThemeFactory.style_panel(_card, "glass", _active_accent)
+	if not _active_pill_text.is_empty():
+		_set_status_pill(_active_pill_text, _active_accent)
+	if _title_lbl != null and is_instance_valid(_title_lbl):
+		UiThemeFactory.style_outlined_label(
+			_title_lbl, 20, UiThemeFactory.COL_HC_FOCUS if hc else _active_accent, 4
+		)
+	if _message_lbl != null and is_instance_valid(_message_lbl):
+		UiThemeFactory.set_text_color(_message_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
+	if _feedback_lbl != null and is_instance_valid(_feedback_lbl):
+		UiThemeFactory.set_text_color(_feedback_lbl, UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_DANGER)
+	if _root != null and is_instance_valid(_root):
+		UiThemeFactory.refresh_node_high_contrast(_root)
+	_refreshing_hc = false
 
 
 func _input(event: InputEvent) -> void:
-	if visible and DisplayServer.get_name() != "headless":
-		_focus_scope.handle_input(event)
+	if not visible or DisplayServer.get_name() == "headless":
+		return
+	if _focus_scope.handle_input(event):
+		return
+
+
+func _on_cancel_blocked() -> void:
+	pass
+
+
+func _open_recovery_focus_scope() -> void:
+	_wire_focus_neighbors()
+	_focus_scope.set_scroll_container(_backup_scroll if _active_category == "save_load" else null)
+	var initial_btn: Control = _retry_btn if (_retry_btn != null and _retry_btn.visible) else _secondary_btn
+	var fallback_btn: Control = _secondary_btn if (_secondary_btn != null and _secondary_btn.visible) else _retry_btn
+	_focus_scope.open(
+		_root,
+		initial_btn,
+		fallback_btn,
+		[],
+		_card,
+		FOCUS_SCOPE_PRIORITY,
+		Callable(self, "_on_cancel_blocked")
+	)
 
 
 func _connect_event_bus() -> void:
@@ -133,23 +210,18 @@ func _build_ui() -> void:
 	_message_lbl.name = "RecoveryMessageLabel"
 	vbox.add_child(_message_lbl)
 
-	_backup_section = PanelContainer.new()
+	_backup_section = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
 	_backup_section.name = "RecoveryBackupSection"
 	_backup_section.visible = false
-	_backup_section.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
-	)
 	vbox.add_child(_backup_section)
 
-	var backup_vbox := VBoxContainer.new()
-	backup_vbox.add_theme_constant_override("separation", 6)
+	var backup_vbox := UiThemeFactory.make_vbox(6)
 	_backup_section.add_child(backup_vbox)
 
-	var backup_hdr := Label.new()
+	var backup_hdr := UiThemeFactory.make_label("BACKUP LOCALI DISPONIBILI", "caption", UiThemeFactory.COL_CYAN)
 	backup_hdr.name = "RecoveryBackupsHeaderLabel"
-	backup_hdr.text = "BACKUP LOCALI DISPONIBILI"
-	UiThemeFactory.apply_caption(backup_hdr)
-	backup_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
 	backup_vbox.add_child(backup_hdr)
 
 	_backup_scroll = ScrollContainer.new()
@@ -158,10 +230,9 @@ func _build_ui() -> void:
 	_backup_scroll.follow_focus = true
 	backup_vbox.add_child(_backup_scroll)
 
-	_backup_list_box = VBoxContainer.new()
+	_backup_list_box = UiThemeFactory.make_vbox(6)
 	_backup_list_box.name = "RecoveryBackupList"
 	_backup_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_backup_list_box.add_theme_constant_override("separation", 6)
 	_backup_scroll.add_child(_backup_list_box)
 
 	_feedback_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER)
@@ -233,12 +304,9 @@ func refresh_save_backups() -> void:
 						backups.append(item as Dictionary)
 
 	if backups.is_empty():
-		var empty_lbl := Label.new()
+		var empty_lbl := UiThemeFactory.make_label("Nessun backup locale disponibile.", "caption", UiThemeFactory.COL_MUTED)
 		empty_lbl.name = "RecoveryBackupsEmptyLabel"
-		empty_lbl.text = "Nessun backup locale disponibile."
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		UiThemeFactory.apply_caption(empty_lbl)
-		empty_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
 		_backup_list_box.add_child(empty_lbl)
 		if _backup_scroll != null:
 			_backup_scroll.custom_minimum_size = Vector2(0, 28)
@@ -247,16 +315,17 @@ func refresh_save_backups() -> void:
 			_backup_scroll.custom_minimum_size = Vector2(0, mini(backups.size(), 4) * 42)
 		for b_idx: int in range(backups.size()):
 			var b_entry: Dictionary = backups[b_idx]
-			var b_row := HBoxContainer.new()
+			var b_row := UiThemeFactory.make_hbox(8)
 			b_row.name = "RecoveryBackupRow_%d" % b_idx
-			b_row.add_theme_constant_override("separation", 8)
 			_backup_list_box.add_child(b_row)
 
-			var b_lbl := Label.new()
+			var b_lbl := UiThemeFactory.make_label(
+				_sanitize_player_text(str(b_entry.get("display_label", "Backup locale"))),
+				"label",
+				UiThemeFactory.COL_TEXT
+			)
 			b_lbl.name = "RecoveryBackupLabel_%d" % b_idx
-			b_lbl.text = _sanitize_player_text(str(b_entry.get("display_label", "Backup locale")))
 			b_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			UiThemeFactory.apply_label(b_lbl)
 			b_row.add_child(b_lbl)
 
 			var restore_btn := Button.new()
@@ -326,6 +395,8 @@ func _present_recovery(
 
 	_active_category = category
 	_active_details = details.duplicate(true)
+	_active_accent = accent_color
+	_active_pill_text = pill_text
 
 	last_recovery_event = {
 		"category": category,
@@ -342,7 +413,9 @@ func _present_recovery(
 	_set_status_pill(pill_text, accent_color)
 	if _title_lbl != null:
 		_title_lbl.text = safe_title
-		UiThemeFactory.style_outlined_label(_title_lbl, 20, accent_color, 4)
+		UiThemeFactory.style_outlined_label(
+			_title_lbl, 20, UiThemeFactory.COL_HC_FOCUS if UiThemeFactory.is_high_contrast() else accent_color, 4
+		)
 	if _message_lbl != null:
 		_message_lbl.text = safe_body
 	if _feedback_lbl != null:
@@ -375,18 +448,15 @@ func _present_recovery(
 		_saved_mouse_mode = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	visible = true
-	var initial_focus: Control = _retry_btn if (_retry_btn != null and _retry_btn.visible) else _secondary_btn
-	_focus_scope.set_scroll_container(_backup_scroll if category == "save_load" else null)
-	_focus_scope.open(_root, initial_focus, _secondary_btn, [], _card)
+	_open_recovery_focus_scope()
 
 
 func dismiss(action: String = "dismiss") -> void:
 	visible = false
+	_focus_scope.close(true)
 	if _feedback_lbl != null:
 		_feedback_lbl.text = ""
 		_feedback_lbl.visible = false
-	if DisplayServer.get_name() != "headless":
-		_focus_scope.close(true)
 	if _saved_mouse_mode and DisplayServer.get_name() != "headless":
 		if action != "new_profile" and action != "return_to_hub":
 			Input.set_mouse_mode(_prev_mouse_mode)

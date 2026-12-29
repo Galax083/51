@@ -911,8 +911,7 @@ func show_pause() -> void:
 		_overlay_tag.text = tr("HUD_PAUSE_TAG")
 	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else tr("HUD_PAUSE_TITLE")
 
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 12)
+	var lang_row := UiThemeFactory.make_hbox(12)
 	_overlay_body.add_child(lang_row)
 
 	var lang_lbl := Label.new()

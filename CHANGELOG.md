@@ -2,6 +2,90 @@
 
 ## 2026-12-28 — Integrazione su main
 
+<!-- push:8b87730790957dc07a327afd099bd93c3836371e -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:51 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• ci: add dedicated Windows Desktop release export check job (https://github.com/Galax083/51/commit/d21a04b68e67b066ebf941023d6683e038ab2dc7)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/393cd61be4f92d3777acb4fea283a61e699e5b06...8b87730790957dc07a327afd099bd93c3836371e
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52411704480
+
+## 2026-12-28 — Integrazione su main
+
+<!-- push:016f7987bc278a2442fa7e4e19a83e3b21087da1 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:49 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• refactor(gamestate): remove four unused persistence and profile symbols (https://github.com/Galax083/51/commit/78d23367789289d460afcd4e950c1e4906d82698)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/27494cbce165943c373f4dd55a72c5da1f10bb8b...016f7987bc278a2442fa7e4e19a83e3b21087da1
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52411474427
+
+## 2026-12-28 — Integrazione su main
+
+<!-- push:07e927c587ee26534e221fbed7b593f35deb6c03 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:48 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• refactor: extract shared CustomBindingNormalizer in scripts/core (https://github.com/Galax083/51/commit/2b675ccd4a048709b38b64318334a69b0983996d)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/6ad3c101a4c716427a2ffffb99608cafdf57f82a...07e927c587ee26534e221fbed7b593f35deb6c03
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52411254963
+
+## 2026-12-28 — Integrazione su main
+
+<!-- push:c0c4590884f862599e05033cb1c3c620b6f0b346 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:47 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• refactor: consolidate standard socket setup in CharacterModelBuilder (https://github.com/Galax083/51/commit/3712780a5361e57834cff28a34987c01a3bdd503)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/398e0f0c349f352d420cafdb52b2aaebeb6ac67d...c0c4590884f862599e05033cb1c3c620b6f0b346
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52411114189
+
+## 2026-12-28 — Integrazione su main
+
+<!-- push:47c233d801e51a3fe1b6872905e00c2e35f03d7a -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:46 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• ci: run Python unit tests in python-tools job (https://github.com/Galax083/51/commit/6efab09ded43cff924be8b2ac4d9690f7de1df19)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/0a3dc53f2c75c9c9221b5aa63d5694be90357259...47c233d801e51a3fe1b6872905e00c2e35f03d7a
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52410945938
+
+## 2026-12-28 — Integrazione su main
+
+<!-- push:149789735862625688176259694c6504b8660cf1 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-28 23:41 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix(ci): send explicit User-Agent header in push_changelog webhooks (https://github.com/Galax083/51/commit/d8573b911f566545e2f06478cb2a06e9f7ea8bf9)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/ec832d15cf97bb525526ace7cf16a9e0cfaf89be...149789735862625688176259694c6504b8660cf1
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52410197666
+
+## 2026-12-28 — Integrazione su main
+
 <!-- push:adf1500f20a394bc5db2a31460822a418bb1b5be -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-28 16:16 UTC  |  Integrazioni: 1
