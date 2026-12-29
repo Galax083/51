@@ -21,6 +21,12 @@ const DUMMY_MODES := [
 	{"id": "record_playback", "label": "Registra / Riproduci"},
 	{"id": "cpu", "label": "CPU"},
 ]
+const REVERSAL_MODES := [
+	{"id": "continuous", "label": "Loop Continuo"},
+	{"id": "wakeup", "label": "Al Rialzo (Wakeup)"},
+	{"id": "guard_recovery", "label": "Uscita Parata"},
+	{"id": "hit_recovery", "label": "Uscita Hitstun"},
+]
 
 var _env: Environment
 var _arena_cam: ArenaCameraController = null
@@ -188,11 +194,19 @@ var _training_regen_sp: bool = true
 var _training_regen_jp: bool = true
 var _training_regen_sub: bool = true
 var _training_spawn_preset: String = "center"
+var _training_saved_state: Dictionary = {}
+var _training_reversal_mode: String = "continuous"
 var _training_telemetry_visible: bool = true
 var _training_dummy_ids: Array[String] = []
 var _training_dummy_mode_opt: OptionButton = null
 var _training_rec_btn: Button = null
 var _training_play_btn: Button = null
+var _training_slot_btns: Array[Button] = []
+var _training_slot_toggle_btn: Button = null
+var _training_slot_random_btn: Button = null
+var _training_reversal_opt: OptionButton = null
+var _training_save_state_btn: Button = null
+var _training_load_state_btn: Button = null
 var _training_pos_left_btn: Button = null
 var _training_pos_center_btn: Button = null
 var _training_pos_right_btn: Button = null
@@ -498,6 +512,7 @@ func _ready() -> void:
 		_enemy_fighter.set_training_dummy_mode(initial_dummy_mode)
 		_dummy_recorder = TrainingDummyRecorder.new()
 		_enemy_fighter.training_recorder = _dummy_recorder
+		_enemy_fighter.set_training_reversal_mode(_training_reversal_mode)
 		_training_telemetry = TrainingTelemetry.new()
 		_training_telemetry.name = "TrainingTelemetry"
 		add_child(_training_telemetry)
@@ -1321,11 +1336,21 @@ func _build_training_controls(parent: Control) -> void:
 		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.025, 0.045, 0.038, 0.88), 1)
 	)
 	_training_panel.name = "TrainingControlPanel"
-	_training_panel.custom_minimum_size = Vector2(256, 0)
+	_training_panel.custom_minimum_size = Vector2(262, 0)
+	_training_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(_training_panel)
 
+	var sc := ScrollContainer.new()
+	sc.name = "TrainingControlScroll"
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_training_panel.add_child(sc)
+
 	var vb := UiThemeFactory.make_vbox(5)
-	_training_panel.add_child(vb)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(vb)
 
 	_training_panel_hdr = UiThemeFactory.make_label(
 		InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}"),
@@ -1398,6 +1423,75 @@ func _build_training_controls(parent: Control) -> void:
 	UiThemeFactory.apply_caption(_training_play_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_training_play_btn.pressed.connect(toggle_dummy_playback)
 	rec_row.add_child(_training_play_btn)
+
+	# 5-Slot Recording Bank
+	var slot_row := UiThemeFactory.make_hbox(3)
+	slot_row.name = "TrainingSlotBankRow"
+	vb.add_child(slot_row)
+	_training_slot_btns.clear()
+	for slot_i: int in range(TrainingDummyRecorder.SLOT_COUNT):
+		var s_btn := Button.new()
+		s_btn.name = "TrainingSlot%dButton" % (slot_i + 1)
+		s_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiThemeFactory.apply_caption(s_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		var captured_idx: int = slot_i
+		s_btn.pressed.connect(func() -> void: select_training_record_slot(captured_idx))
+		slot_row.add_child(s_btn)
+		_training_slot_btns.append(s_btn)
+
+	var slot_opt_row := UiThemeFactory.make_hbox(4)
+	slot_opt_row.name = "TrainingSlotOptionsRow"
+	vb.add_child(slot_opt_row)
+
+	_training_slot_toggle_btn = Button.new()
+	_training_slot_toggle_btn.name = "TrainingSlotEnableButton"
+	_training_slot_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_training_slot_toggle_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_training_slot_toggle_btn.pressed.connect(func() -> void: toggle_training_slot_enabled(-1))
+	slot_opt_row.add_child(_training_slot_toggle_btn)
+
+	_training_slot_random_btn = Button.new()
+	_training_slot_random_btn.name = "TrainingSlotRandomButton"
+	_training_slot_random_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_training_slot_random_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_training_slot_random_btn.pressed.connect(
+		func() -> void:
+			var next_rnd: bool = _dummy_recorder != null and not _dummy_recorder.is_random_slot_enabled()
+			set_training_random_slot(next_rnd)
+	)
+	slot_opt_row.add_child(_training_slot_random_btn)
+
+	# Reversal Trigger Mode selector
+	var rev_opt := OptionButton.new()
+	rev_opt.name = "TrainingReversalModeSelect"
+	_training_reversal_opt = rev_opt
+	var rev_idx: int = 0
+	for i: int in range(REVERSAL_MODES.size()):
+		rev_opt.add_item("Reversal: %s" % str(REVERSAL_MODES[i]["label"]), i)
+		if str(REVERSAL_MODES[i]["id"]) == _training_reversal_mode:
+			rev_idx = i
+	rev_opt.selected = rev_idx
+	rev_opt.item_selected.connect(func(idx: int) -> void: set_training_reversal_mode(str(REVERSAL_MODES[idx]["id"])))
+	vb.add_child(rev_opt)
+
+	# In-memory Save / Load State Row
+	var state_row := UiThemeFactory.make_hbox(4)
+	state_row.name = "TrainingSaveLoadRow"
+	vb.add_child(state_row)
+
+	_training_save_state_btn = Button.new()
+	_training_save_state_btn.name = "TrainingSaveStateButton"
+	_training_save_state_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_training_save_state_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_training_save_state_btn.pressed.connect(save_training_state)
+	state_row.add_child(_training_save_state_btn)
+
+	_training_load_state_btn = Button.new()
+	_training_load_state_btn.name = "TrainingLoadStateButton"
+	_training_load_state_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_training_load_state_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_training_load_state_btn.pressed.connect(load_training_state)
+	state_row.add_child(_training_load_state_btn)
 
 	# Positional Corner Reset Row
 	var pos_row := UiThemeFactory.make_hbox(3)
@@ -1490,17 +1584,28 @@ func _build_training_controls(parent: Control) -> void:
 		m_opt,
 		_training_rec_btn,
 		_training_play_btn,
-		_training_pos_left_btn,
-		_training_pos_center_btn,
-		_training_pos_right_btn,
-		_training_reset_btn,
-		_training_regen_hp_btn,
-		_training_regen_sp_btn,
-		_training_regen_jp_btn,
-		_training_regen_sub_btn,
-		tel_chk,
-		hb_chk
 	]
+	for s_btn: Button in _training_slot_btns:
+		training_focusables.append(s_btn)
+	training_focusables.append_array(
+		[
+			_training_slot_toggle_btn,
+			_training_slot_random_btn,
+			rev_opt,
+			_training_save_state_btn,
+			_training_load_state_btn,
+			_training_pos_left_btn,
+			_training_pos_center_btn,
+			_training_pos_right_btn,
+			_training_reset_btn,
+			_training_regen_hp_btn,
+			_training_regen_sp_btn,
+			_training_regen_jp_btn,
+			_training_regen_sub_btn,
+			tel_chk,
+			hb_chk
+		]
+	)
 	if _arena_id_cached == "owl_cave_arena":
 		var cage_chk := CheckButton.new()
 		cage_chk.name = "TrainingOwlCageToggle"
@@ -1667,9 +1772,92 @@ func set_training_spawn_preset(preset: String, apply_now: bool = false) -> void:
 		reset_training_state(norm)
 
 
+func has_training_saved_state() -> bool:
+	return not _training_saved_state.is_empty() and _training_saved_state.has("p1") and _training_saved_state.has("p2")
+
+
+func save_training_state() -> bool:
+	if not _is_training or _player_fighter == null or _enemy_fighter == null:
+		return false
+	_training_saved_state = {
+		"p1": _player_fighter.capture_training_snapshot(),
+		"p2": _enemy_fighter.capture_training_snapshot(),
+	}
+	_refresh_training_panel_buttons()
+	_flash_banner("STATO SALVATO", 0.75)
+	return true
+
+
+func load_training_state() -> bool:
+	if not _is_training or not has_training_saved_state():
+		_flash_banner("NESSUNO STATO SALVATO", 0.75)
+		return false
+	reset_training_state("", true)
+	_flash_banner("STATO CARICATO", 0.75)
+	return true
+
+
+func select_training_record_slot(slot_idx: int) -> void:
+	if not _is_training or _dummy_recorder == null:
+		return
+	var was_recording: bool = _dummy_recorder.is_recording()
+	if was_recording:
+		toggle_dummy_recording()
+	var active: int = _dummy_recorder.set_active_slot(slot_idx)
+	_refresh_training_panel_buttons()
+	var frames: int = _dummy_recorder.get_slot_frame_count(active)
+	_flash_banner(
+		"SLOT %d (%d F)" % [active + 1, frames] if frames > 0 else "SLOT %d VUOTO" % (active + 1),
+		0.7
+	)
+
+
+func toggle_training_slot_enabled(slot_idx: int = -1) -> void:
+	if not _is_training or _dummy_recorder == null:
+		return
+	var target: int = _dummy_recorder.get_active_slot() if slot_idx < 0 else clampi(
+		slot_idx, 0, TrainingDummyRecorder.SLOT_COUNT - 1
+	)
+	var next_on: bool = not _dummy_recorder.is_slot_enabled(target)
+	_dummy_recorder.set_slot_enabled(target, next_on)
+	_refresh_training_panel_buttons()
+	_flash_banner("SLOT %d: %s" % [target + 1, "ATTIVO" if next_on else "DISATTIVO"], 0.7)
+
+
+func set_training_random_slot(enabled: bool) -> void:
+	if not _is_training or _dummy_recorder == null:
+		return
+	_dummy_recorder.set_random_slot_enabled(enabled)
+	_refresh_training_panel_buttons()
+	_flash_banner("SLOT CASUALE: %s" % ("ON" if enabled else "OFF"), 0.7)
+
+
+func set_training_reversal_mode(mode: String) -> void:
+	if not _is_training or _enemy_fighter == null:
+		return
+	var norm: String = mode.to_lower()
+	if not ["continuous", "wakeup", "guard_recovery", "hit_recovery"].has(norm):
+		norm = "continuous"
+	_training_reversal_mode = norm
+	_enemy_fighter.set_training_reversal_mode(norm)
+	if norm != "continuous" and _dummy_recorder != null and _dummy_recorder.is_playing():
+		_dummy_recorder.stop_playback()
+	_refresh_training_panel_buttons()
+	var label_txt: String = "LOOP CONTINUO"
+	for entry: Dictionary in REVERSAL_MODES:
+		if str(entry["id"]) == norm:
+			label_txt = str(entry["label"]).to_upper()
+			break
+	if norm == "continuous":
+		_flash_banner("PLAYBACK: %s" % label_txt, 0.8)
+	else:
+		_flash_banner("REVERSAL ARMATO: %s" % label_txt, 0.9)
+
+
 func toggle_dummy_recording() -> void:
 	if not _is_training or _dummy_recorder == null or _player_fighter == null or _enemy_fighter == null:
 		return
+	var slot_num: int = _dummy_recorder.get_active_slot() + 1
 	if _dummy_recorder.is_recording():
 		var frames: int = _dummy_recorder.stop_recording()
 		_enemy_fighter.training_recording_input = false
@@ -1678,7 +1866,10 @@ func toggle_dummy_recording() -> void:
 		if _training_telemetry != null:
 			_training_telemetry.set_capture_enabled(true)
 		_refresh_training_panel_buttons()
-		_flash_banner("REC SALVATA (%d FRAME)" % frames if frames > 0 else "REC ANNULLATA", 0.9)
+		_flash_banner(
+			"SLOT %d SALVATO (%d FRAME)" % [slot_num, frames] if frames > 0 else "REC ANNULLATA",
+			0.9
+		)
 	else:
 		_dummy_recorder.stop_playback()
 		_enemy_fighter.set_training_dummy_mode("record_playback")
@@ -1691,7 +1882,7 @@ func toggle_dummy_recording() -> void:
 			_training_telemetry.set_capture_enabled(false)
 		_dummy_recorder.start_recording()
 		_refresh_training_panel_buttons()
-		_flash_banner("● REC DUMMY ATTIVA", 0.9)
+		_flash_banner("● REC SLOT %d ATTIVA" % slot_num, 0.9)
 
 
 func toggle_dummy_playback(loop: bool = true) -> void:
@@ -1710,9 +1901,12 @@ func toggle_dummy_playback(loop: bool = true) -> void:
 	_enemy_fighter.training_recorder = _dummy_recorder
 	_enemy_fighter.set_training_dummy_mode("record_playback")
 	_sync_dummy_mode_dropdown("record_playback")
-	_dummy_recorder.start_playback(loop)
-	_refresh_training_panel_buttons()
-	_flash_banner("▶ PLAYBACK DUMMY (%d F)" % _dummy_recorder.get_frame_count(), 0.8)
+	if _dummy_recorder.start_playback(loop):
+		_refresh_training_panel_buttons()
+		_flash_banner(
+			"▶ PLAY SLOT %d (%d F)" % [_dummy_recorder.get_playing_slot() + 1, _dummy_recorder.get_frame_count()],
+			0.8
+		)
 
 
 func _stop_dummy_recording_and_playback(clear_buffer: bool = false) -> void:
@@ -1755,6 +1949,49 @@ func _refresh_training_panel_buttons() -> void:
 		UiThemeFactory.set_text_color(
 			_training_play_btn,
 			UiThemeFactory.COL_ACCENT if is_play else (UiThemeFactory.COL_CYAN if has_rec else UiThemeFactory.COL_MUTED)
+		)
+	var active_slot_idx: int = _dummy_recorder.get_active_slot() if _dummy_recorder != null else 0
+	for slot_i: int in range(_training_slot_btns.size()):
+		var s_btn: Button = _training_slot_btns[slot_i]
+		if s_btn == null or not is_instance_valid(s_btn):
+			continue
+		var has_slot_rec: bool = _dummy_recorder != null and _dummy_recorder.has_slot_recording(slot_i)
+		var slot_on: bool = _dummy_recorder == null or _dummy_recorder.is_slot_enabled(slot_i)
+		s_btn.text = "S%d●" % (slot_i + 1) if has_slot_rec else "S%d" % (slot_i + 1)
+		var slot_col: Color = UiThemeFactory.COL_MUTED
+		if slot_i == active_slot_idx:
+			slot_col = UiThemeFactory.COL_ACCENT
+		elif has_slot_rec and slot_on:
+			slot_col = UiThemeFactory.COL_CYAN
+		elif has_slot_rec and not slot_on:
+			slot_col = UiThemeFactory.COL_WARN
+		UiThemeFactory.set_text_color(s_btn, slot_col)
+	if _training_slot_toggle_btn != null and is_instance_valid(_training_slot_toggle_btn):
+		var cur_on: bool = _dummy_recorder == null or _dummy_recorder.is_slot_enabled(active_slot_idx)
+		_training_slot_toggle_btn.text = "S%d: %s" % [active_slot_idx + 1, "ON" if cur_on else "OFF"]
+		UiThemeFactory.set_text_color(
+			_training_slot_toggle_btn, UiThemeFactory.COL_ACCENT if cur_on else UiThemeFactory.COL_MUTED
+		)
+	if _training_slot_random_btn != null and is_instance_valid(_training_slot_random_btn):
+		var rnd_on: bool = _dummy_recorder != null and _dummy_recorder.is_random_slot_enabled()
+		_training_slot_random_btn.text = "CASUALE: %s" % ("ON" if rnd_on else "OFF")
+		UiThemeFactory.set_text_color(
+			_training_slot_random_btn, UiThemeFactory.COL_CYAN if rnd_on else UiThemeFactory.COL_MUTED
+		)
+	if _training_reversal_opt != null and is_instance_valid(_training_reversal_opt):
+		for i: int in range(REVERSAL_MODES.size()):
+			if str(REVERSAL_MODES[i]["id"]) == _training_reversal_mode:
+				_training_reversal_opt.selected = i
+				break
+	if _training_save_state_btn != null and is_instance_valid(_training_save_state_btn):
+		_training_save_state_btn.text = InputPromptManager.format_tokens("SALVA {TRAINING_SAVE_STATE}")
+		UiThemeFactory.set_text_color(_training_save_state_btn, UiThemeFactory.COL_CYAN)
+	if _training_load_state_btn != null and is_instance_valid(_training_load_state_btn):
+		var has_saved: bool = has_training_saved_state()
+		_training_load_state_btn.text = InputPromptManager.format_tokens("CARICA {TRAINING_LOAD_STATE}")
+		_training_load_state_btn.disabled = not has_saved
+		UiThemeFactory.set_text_color(
+			_training_load_state_btn, UiThemeFactory.COL_ACCENT if has_saved else UiThemeFactory.COL_MUTED
 		)
 	if _training_pos_left_btn != null and is_instance_valid(_training_pos_left_btn):
 		UiThemeFactory.set_text_color(
@@ -1817,6 +2054,7 @@ func swap_training_fighter(is_dummy: bool, new_fighter_id: String) -> void:
 	if target == null:
 		return
 	_stop_dummy_recording_and_playback(true)
+	_training_saved_state.clear()
 	var prev_dummy_mode := target.training_dummy_mode
 	var next_p1_id: String = _player_fighter.fighter_id if is_dummy else new_fighter_id
 	var next_p2_id: String = new_fighter_id if is_dummy else _enemy_fighter.fighter_id
@@ -1833,6 +2071,7 @@ func swap_training_fighter(is_dummy: bool, new_fighter_id: String) -> void:
 	if is_dummy:
 		target.training_recorder = _dummy_recorder
 		target.set_training_dummy_mode(prev_dummy_mode)
+		target.set_training_reversal_mode(_training_reversal_mode)
 	else:
 		if _training_telemetry != null and is_instance_valid(_training_telemetry):
 			_training_telemetry.set_player(_player_fighter)
@@ -1881,18 +2120,37 @@ func _clear_training_spawn_zone(
 		rb.sleeping = true
 
 
-func reset_training_state(spawn_preset: String = "") -> void:
+func reset_training_state(spawn_preset: String = "", use_saved_state: bool = false) -> void:
 	_close_pause_modal(true)
 	_close_movelist(false)
 	_stop_dummy_recording_and_playback(false)
 	_clear_denial_feedback()
 	_clear_dynamic_entities()
-	var active_preset: String = (
-		spawn_preset if spawn_preset in ["center", "left_corner", "right_corner"] else _training_spawn_preset
-	)
-	var spawn_pair: Array[Vector3] = _get_training_spawn_positions(active_preset)
-	var p1_spawn: Vector3 = spawn_pair[0]
-	var p2_spawn: Vector3 = spawn_pair[1]
+	var restore_saved: bool = use_saved_state and has_training_saved_state()
+	var p1_spawn: Vector3 = Vector3(-2.8, 0.02, 0.0)
+	var p2_spawn: Vector3 = Vector3(2.8, 0.02, 0.0)
+	var p1_snap: Dictionary = {}
+	var p2_snap: Dictionary = {}
+	if restore_saved:
+		var raw_p1: Variant = _training_saved_state.get("p1", {})
+		var raw_p2: Variant = _training_saved_state.get("p2", {})
+		if raw_p1 is Dictionary:
+			p1_snap = raw_p1 as Dictionary
+		if raw_p2 is Dictionary:
+			p2_snap = raw_p2 as Dictionary
+		var p1_pos_v: Variant = p1_snap.get("position", p1_spawn)
+		var p2_pos_v: Variant = p2_snap.get("position", p2_spawn)
+		if p1_pos_v is Vector3:
+			p1_spawn = p1_pos_v as Vector3
+		if p2_pos_v is Vector3:
+			p2_spawn = p2_pos_v as Vector3
+	else:
+		var active_preset: String = (
+			spawn_preset if spawn_preset in ["center", "left_corner", "right_corner"] else _training_spawn_preset
+		)
+		var spawn_pair: Array[Vector3] = _get_training_spawn_positions(active_preset)
+		p1_spawn = spawn_pair[0]
+		p2_spawn = spawn_pair[1]
 	_clear_training_spawn_zone(p1_spawn, p2_spawn)
 	_p_combo_hits = 0
 	_p_combo_damage = 0.0
@@ -1912,16 +2170,20 @@ func reset_training_state(spawn_preset: String = "") -> void:
 		_p_portrait_badge.reset_combat_state()
 	if _e_portrait_badge != null:
 		_e_portrait_badge.reset_combat_state()
-	if _training_regen_sp:
-		_player_fighter.add_sp(_player_fighter.sim.max_sp)
-		_enemy_fighter.add_sp(_enemy_fighter.sim.max_sp)
-	if _training_regen_jp:
-		_player_fighter.add_jp(_player_fighter.sim.max_jp)
-		_enemy_fighter.add_jp(_enemy_fighter.sim.max_jp)
+	if restore_saved:
+		_player_fighter.apply_training_snapshot(p1_snap)
+		_enemy_fighter.apply_training_snapshot(p2_snap)
+	else:
+		if _training_regen_sp:
+			_player_fighter.add_sp(_player_fighter.sim.max_sp)
+			_enemy_fighter.add_sp(_enemy_fighter.sim.max_sp)
+		if _training_regen_jp:
+			_player_fighter.add_jp(_player_fighter.sim.max_jp)
+			_enemy_fighter.add_jp(_enemy_fighter.sim.max_jp)
 	_player_fighter.match_active = true
 	_enemy_fighter.match_active = true
 	_update_name_labels()
-	if _combo_drill != null and is_instance_valid(_combo_drill):
+	if not restore_saved and _combo_drill != null and is_instance_valid(_combo_drill):
 		_combo_drill.apply_drill_setup()
 	elif _tutorial_runner != null and is_instance_valid(_tutorial_runner):
 		_tutorial_runner.apply_lesson_setup()
@@ -2516,6 +2778,12 @@ func _refresh_controls_and_movelist() -> void:
 				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_RESET}", "Reset", UiThemeFactory.COL_WARN))
 				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_REC}", "Rec", UiThemeFactory.COL_DANGER))
 				_controls_flow.add_child(_build_dock_binding_chip("{TRAINING_PLAY}", "Play", UiThemeFactory.COL_ACCENT))
+				_controls_flow.add_child(
+					_build_dock_binding_chip("{TRAINING_SAVE_STATE}", "Salva", UiThemeFactory.COL_CYAN)
+				)
+				_controls_flow.add_child(
+					_build_dock_binding_chip("{TRAINING_LOAD_STATE}", "Carica", UiThemeFactory.COL_ACCENT)
+				)
 				_refresh_training_panel_buttons()
 				if _training_telemetry != null and is_instance_valid(_training_telemetry):
 					_training_telemetry.refresh_input_labels()
@@ -3895,18 +4163,27 @@ func _resolve_quick_reset_direction() -> String:
 func _handle_training_shortcut_event(event: InputEvent) -> bool:
 	if event.is_echo():
 		return false
-	# Chord gamepad L3 + R3 -> Playback immediato
+	# Chord gamepad L3 + R3 -> Playback immediato; L3 + D-Pad ↓ -> Salva stato
 	if event is InputEventJoypadButton:
 		var jb: InputEventJoypadButton = event as InputEventJoypadButton
 		if jb.pressed:
 			var l3_held: bool = Input.is_joy_button_pressed(jb.device, JOY_BUTTON_LEFT_STICK)
 			var r3_held: bool = Input.is_joy_button_pressed(jb.device, JOY_BUTTON_RIGHT_STICK)
+			if jb.button_index == JOY_BUTTON_DPAD_DOWN and l3_held:
+				save_training_state()
+				return true
 			if (
 				(jb.button_index == JOY_BUTTON_RIGHT_STICK and l3_held)
 				or (jb.button_index == JOY_BUTTON_LEFT_STICK and r3_held)
 			):
 				toggle_dummy_playback()
 				return true
+	if InputMap.has_action("training_save_state") and event.is_action_pressed("training_save_state"):
+		save_training_state()
+		return true
+	if InputMap.has_action("training_load_state") and event.is_action_pressed("training_load_state"):
+		load_training_state()
+		return true
 	if InputMap.has_action("training_dummy_playback") and event.is_action_pressed("training_dummy_playback"):
 		toggle_dummy_playback()
 		return true
