@@ -7740,6 +7740,7 @@ func _ready() -> void:
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
+	await _verify_tournament_bracket_ux_and_persistence()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7747,6 +7748,131 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _verify_tournament_bracket_ux_and_persistence() -> void:
+	var prev_state: Dictionary = GameState._build_state_dict()
+	var prev_bracket: Dictionary = GameState.active_tournament.duplicate(true)
+
+	# 1. Persistence round-trip via _build_state_dict -> JSON -> _apply_progress_dict + legacy v3 fallback
+	var active_br: Dictionary = TournamentBracket.create_bracket(
+		8, "nastysean", "", "normal", 424242, true
+	)
+	active_br = TournamentBracket.report_player_result(active_br, true)
+	var expected_next: Dictionary = TournamentBracket.get_next_player_match(active_br)
+	GameState.active_tournament = active_br
+	var built: Dictionary = GameState._build_state_dict()
+	var json_str: String = JSON.stringify(built)
+	var parsed: Variant = JSON.parse_string(json_str)
+	GameState.active_tournament = {}
+	if parsed is Dictionary:
+		GameState._apply_progress_dict(parsed as Dictionary)
+	var restored_next: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
+	var persist_ok: bool = (
+		not GameState.active_tournament.is_empty()
+		and int(GameState.active_tournament.get("size", 0)) == 8
+		and int(GameState.active_tournament.get("round_index", -1)) == 1
+		and int(GameState.active_tournament.get("rng_seed", 0)) == 424242
+		and str(restored_next.get("opponent_id", "")) == str(expected_next.get("opponent_id", ""))
+		and str(restored_next.get("arena_id", "")) == str(expected_next.get("arena_id", ""))
+	)
+	# Legacy v3 save without active_tournament key must default cleanly to {}
+	var legacy_dict: Dictionary = built.duplicate(true)
+	legacy_dict.erase("active_tournament")
+	GameState._apply_progress_dict(legacy_dict)
+	var legacy_ok: bool = GameState.active_tournament.is_empty()
+	_check(
+		persist_ok and legacy_ok,
+		"Antico Torneo: persistenza active_tournament round-trip JSON e fallback v3 legacy OK"
+	)
+
+	# 2. Seeded randomization varies runs while default deterministic calls remain identical
+	var det_a: Dictionary = TournamentBracket.create_bracket(8, "nastysean", "", "normal")
+	var det_b: Dictionary = TournamentBracket.create_bracket(8, "nastysean", "", "normal")
+	var det_same: bool = JSON.stringify(det_a) == JSON.stringify(det_b)
+	var varied_seeding: bool = false
+	var varied_cpu: bool = false
+	var base_rand: Dictionary = TournamentBracket.create_bracket(
+		8, "nastysean", "", "normal", TournamentBracket.generate_run_seed(), true
+	)
+	var base_after: Dictionary = TournamentBracket.report_player_result(base_rand.duplicate(true), true)
+	var base_rounds_json: String = JSON.stringify(base_rand.get("rounds", []))
+	var base_after_json: String = JSON.stringify(base_after.get("rounds", []))
+	for _attempt: int in range(6):
+		var other_rand: Dictionary = TournamentBracket.create_bracket(
+			8, "nastysean", "", "normal", TournamentBracket.generate_run_seed(), true
+		)
+		var other_after: Dictionary = TournamentBracket.report_player_result(other_rand.duplicate(true), true)
+		if JSON.stringify(other_rand.get("rounds", [])) != base_rounds_json:
+			varied_seeding = true
+		if JSON.stringify(other_after.get("rounds", [])) != base_after_json:
+			varied_cpu = true
+		if varied_seeding and varied_cpu:
+			break
+	_check(
+		det_same and varied_seeding and varied_cpu,
+		"Antico Torneo: randomizzazione con seed varia tabellone/CPU mantenendo compatibilita deterministica"
+	)
+
+	# 3. TournamentBracketTree renders 4/8/12(bye)/16 with zero overlapping cards
+	var tree_ok: bool = true
+	for b_sz: int in [4, 8, 12, 16]:
+		var sample_br: Dictionary = TournamentBracket.create_bracket(b_sz, "nastysean", "", "normal", 1000 + b_sz, true)
+		sample_br = TournamentBracket.report_player_result(sample_br, true)
+		var tree := TournamentBracketTree.new()
+		add_child(tree)
+		tree.set_bracket(sample_br)
+		var rects: Array[Rect2] = tree.get_card_rects()
+		if rects.is_empty():
+			tree_ok = false
+		for i: int in range(rects.size()):
+			for j: int in range(i + 1, rects.size()):
+				if rects[i].intersects(rects[j]):
+					tree_ok = false
+		if b_sz == 12:
+			var bye_nodes: int = 0
+			for ch: Node in tree.get_children():
+				if ch.name.begins_with("BracketBye_"):
+					bye_nodes += 1
+			if bye_nodes != 4:
+				tree_ok = false
+		tree.free()
+	_check(tree_ok, "Antico Torneo: TournamentBracketTree 4/8/12(bye)/16 senza sovrapposizioni")
+
+	# 4. TitleScreen Bracket tab: Resume button, default focus, inline overwrite confirm & cancel preserves run
+	var ts_ps: PackedScene = load(SCENE_TITLE_SCREEN)
+	var ts_node := ts_ps.instantiate()
+	add_child(ts_node)
+	var run_br: Dictionary = TournamentBracket.create_bracket(12, "nastysean", "", "normal", 77777, true)
+	GameState.active_tournament = run_br.duplicate(true)
+	var snapshot_before: String = JSON.stringify(GameState.active_tournament)
+	ts_node._open_tournament_modal("bracket")
+	await get_tree().process_frame
+	var resume_btn: Button = ts_node.find_child("ResumeBracketButton", true, false) as Button
+	var start_btn: Button = ts_node.find_child("StartBracketButton", true, false) as Button
+	var tree_ctrl: Node = ts_node.find_child("TournamentBracketTree", true, false)
+	var has_resume_and_tree: bool = resume_btn != null and start_btn != null and tree_ctrl != null
+	var focused_resume: bool = resume_btn != null and resume_btn.has_focus()
+	var confirm_ok: bool = false
+	if start_btn != null:
+		start_btn.pressed.emit()
+		await get_tree().process_frame
+		var confirm_panel: Control = ts_node.find_child("BracketOverwriteConfirmPanel", true, false) as Control
+		var cancel_btn: Button = ts_node.find_child("CancelOverwriteBracketButton", true, false) as Button
+		if confirm_panel != null and cancel_btn != null:
+			cancel_btn.pressed.emit()
+			await get_tree().process_frame
+			var panel_gone: bool = ts_node.find_child("BracketOverwriteConfirmPanel", true, false) == null
+			var preserved: bool = JSON.stringify(GameState.active_tournament) == snapshot_before
+			confirm_ok = panel_gone and preserved
+	ts_node.free()
+	_check(
+		has_resume_and_tree and focused_resume and confirm_ok,
+		"Antico Torneo: tab Bracket con Resume focus default, albero visivo e conferma sovrascrittura OK"
+	)
+
+	GameState._apply_progress_dict(prev_state)
+	GameState.active_tournament = prev_bracket
 
 
 func _verify_ui_theme_centralization_and_overlays() -> void:

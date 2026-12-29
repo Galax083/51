@@ -2915,8 +2915,20 @@ msgid "TOURNAMENT_BEST_OF_5"
 msgstr "Best of 5 (3 Round)"
 
 #: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_BYE_BADGE"
+msgstr "BYE"
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_CHAMPION_HEADER"
+msgstr "CAMPIONE"
+
+#: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_BRACKET_COMPLETED"
 msgstr "TORNEO COMPLETATO (%d) — CAMPIONE: %s"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_EMPTY_HINT"
+msgstr "Seleziona la dimensione del tabellone (4, 8, 12 o 16) e avvia un nuovo torneo per generare l'albero a eliminazione."
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_BRACKET_HEADER"
@@ -2926,13 +2938,61 @@ msgstr "02. ANTICO TORNEO SHADOWSLUG — TABELLONI 4 / 8 / 12 / 16"
 msgid "TOURNAMENT_BRACKET_IN_PROGRESS"
 msgstr "TORNEO IN CORSO (%d) — %s: %s vs %s"
 
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_NEXT_BADGE"
+msgstr "PROSSIMO"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_OVERWRITE_CANCEL"
+msgstr "MANTIENI TORNEO ATTUALE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_OVERWRITE_CONFIRM"
+msgstr "SOSTITUISCI TORNEO ATTIVO"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_OVERWRITE_WARN"
+msgstr "Un torneo da %d partecipanti è attualmente in corso. Avviare un nuovo tabellone sostituirà la run attuale."
+
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_BRACKET_PARTICIPANTS"
 msgstr "%d PARTECIPANTI"
 
 #: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_RESUME_BTN"
+msgstr "▶  RIPRENDI TORNEO (%s vs %s)"
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_FINAL"
+msgstr "FINALE"
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_PRELIM"
+msgstr "PRELIMINARI (12)"
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_QF"
+msgstr "QUARTI DI FINALE"
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_R16"
+msgstr "OTTAVI"
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_SF"
+msgstr "SEMIFINALI"
+
+#: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_BRACKET_START_BTN"
 msgstr "🏆  AVVIA NUOVO TORNEO (%d)"
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_TBD"
+msgstr "DA DEFINIRE"
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_WINNER_BADGE"
+msgstr "VINC."
 
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_COMBO_ABILITY_FMT"

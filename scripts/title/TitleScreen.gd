@@ -75,6 +75,7 @@ var _selected_best_of: int = 3
 var _selected_p2_mode: String = "cpu"
 var _selected_pick_target: String = "p1"
 var _selected_bracket_size: int = 8
+var _bracket_overwrite_confirm_pending: bool = false
 var _selected_dummy_mode: String = "stand"
 var _card_tex_cache: Dictionary = {}
 
@@ -2255,6 +2256,7 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_clear_modal_body()
 	_active_modal_kind = "tournament"
 	_active_tournament_tab = active_tab
+	_bracket_overwrite_confirm_pending = false
 
 	var tabs := UiThemeFactory.make_hflow(8, 6)
 	_modal_body.add_child(tabs)
@@ -2282,8 +2284,12 @@ func _open_tournament_modal(active_tab: String = "roster") -> void:
 	_modal_body.add_child(_modal_tab_content)
 
 	_refresh_tournament_tab(active_tab)
-	var initial_tab_btn: Control = _modal_tab_buttons.get(_active_tournament_tab, null) as Control
-	_show_modal(tr("TOURNAMENT_MODAL_TITLE") % _get_build_version().to_upper(), true, initial_tab_btn)
+	var initial_focus_ctrl: Control = _modal_tab_buttons.get(_active_tournament_tab, null) as Control
+	if active_tab == "bracket" and _has_resumable_tournament():
+		var resume_btn: Control = UiFocusManager.find_control_by_name(_modal_tab_content, "ResumeBracketButton")
+		if resume_btn != null:
+			initial_focus_ctrl = resume_btn
+	_show_modal(tr("TOURNAMENT_MODAL_TITLE") % _get_build_version().to_upper(), true, initial_focus_ctrl)
 
 
 func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = "") -> void:
@@ -2340,9 +2346,14 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		_restore_tab_focus(restore_focus_name)
 		return
 
+	if active_tab != "bracket":
+		_bracket_overwrite_confirm_pending = false
 	if active_tab == "bracket":
 		_build_tournament_bracket_tab()
-		_restore_tab_focus(restore_focus_name)
+		var bracket_focus: String = restore_focus_name
+		if bracket_focus.is_empty() and _has_resumable_tournament() and not _bracket_overwrite_confirm_pending:
+			bracket_focus = "ResumeBracketButton"
+		_restore_tab_focus(bracket_focus)
 		return
 
 	if active_tab == "wardrobe":
@@ -2918,6 +2929,52 @@ func _restore_tab_focus(restore_focus_name: String) -> void:
 			UiFocusManager.grab_focus_deferred(fallback_tab)
 
 
+func _has_resumable_tournament() -> bool:
+	if GameState.active_tournament.is_empty():
+		return false
+	if not bool(GameState.active_tournament.get("active", false)):
+		return false
+	if bool(GameState.active_tournament.get("completed", false)):
+		return false
+	return not TournamentBracket.get_next_player_match(GameState.active_tournament).is_empty()
+
+
+func _launch_active_tournament_next_match() -> void:
+	var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
+	if nxt.is_empty():
+		return
+	var br_form: String = str(GameState.active_tournament.get("player_form", _selected_form_id))
+	var br_diff: String = str(GameState.active_tournament.get("difficulty", GameState.ai_difficulty))
+	GameState.pending_match = {
+		"player_id": str(nxt["player_id"]),
+		"form_id": br_form,
+		"opponent_id": str(nxt["opponent_id"]),
+		"arena_id": str(nxt["arena_id"]),
+		"mode": "tournament_bracket",
+		"best_of": _selected_best_of,
+		"dummy_mode": "stand",
+		"cage_enabled": GameState.owl_cave_cage_enabled,
+		"p2_control_mode": "cpu",
+		"ai_difficulty": br_diff,
+	}
+	AudioManager.play_sfx("ui_select")
+	request_async_scene_load(TOURNAMENT_SCENE_PATH)
+
+
+func _start_new_tournament_bracket() -> void:
+	_bracket_overwrite_confirm_pending = false
+	GameState.active_tournament = TournamentBracket.create_bracket(
+		_selected_bracket_size,
+		_selected_roster_id,
+		_selected_form_id,
+		GameState.ai_difficulty,
+		TournamentBracket.generate_run_seed(),
+		true
+	)
+	GameState.save_progress()
+	_launch_active_tournament_next_match()
+
+
 func _build_tournament_bracket_tab() -> void:
 	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	card.name = "TournamentBracketCard"
@@ -2927,6 +2984,32 @@ func _build_tournament_bracket_tab() -> void:
 
 	var hdr := UiThemeFactory.make_label(tr("TOURNAMENT_BRACKET_HEADER"), "subheading", UiThemeFactory.COL_ACCENT)
 	vb.add_child(hdr)
+
+	var has_resumable: bool = _has_resumable_tournament()
+	if not has_resumable:
+		_bracket_overwrite_confirm_pending = false
+
+	if has_resumable:
+		var nxt_resume: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
+		var p_nm: String = str(
+			GameDatabase.get_character(str(nxt_resume.get("player_id", ""))).get(
+				"name", str(nxt_resume.get("player_id", "")).to_upper()
+			)
+		)
+		var opp_nm: String = str(
+			GameDatabase.get_character(str(nxt_resume.get("opponent_id", ""))).get(
+				"name", str(nxt_resume.get("opponent_id", "")).to_upper()
+			)
+		)
+		var resume_b := Button.new()
+		resume_b.name = "ResumeBracketButton"
+		resume_b.text = tr("TOURNAMENT_BRACKET_RESUME_BTN") % [p_nm.to_upper(), opp_nm.to_upper()]
+		resume_b.custom_minimum_size = Vector2(0, 44)
+		UiThemeFactory.style_button_colors(
+			resume_b, UiThemeFactory.COL_ACCENT, Color(0.08, 0.30, 0.15, 0.96), Color(-1, -1, -1, -1), 2
+		)
+		resume_b.pressed.connect(func() -> void: _launch_active_tournament_next_match())
+		vb.add_child(resume_b)
 
 	var size_row := UiThemeFactory.make_hbox(8)
 	vb.add_child(size_row)
@@ -2946,37 +3029,72 @@ func _build_tournament_bracket_tab() -> void:
 	start_b.name = "StartBracketButton"
 	start_b.text = tr("TOURNAMENT_BRACKET_START_BTN") % _selected_bracket_size
 	start_b.custom_minimum_size = Vector2(0, 42)
-	UiThemeFactory.style_button_colors(
-		start_b, UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), Color(-1, -1, -1, -1), 2
-	)
+	if has_resumable:
+		UiThemeFactory.style_button_colors(
+			start_b, UiThemeFactory.COL_DOSSIER, Color(0.14, 0.12, 0.08, 0.94), Color(-1, -1, -1, -1), 1
+		)
+	else:
+		UiThemeFactory.style_button_colors(
+			start_b, UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), Color(-1, -1, -1, -1), 2
+		)
 	start_b.pressed.connect(
 		func():
-			GameState.active_tournament = TournamentBracket.create_bracket(
-				_selected_bracket_size, _selected_roster_id, _selected_form_id, GameState.ai_difficulty
-			)
-			var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
-			if nxt.is_empty():
+			if _has_resumable_tournament() and not _bracket_overwrite_confirm_pending:
+				_bracket_overwrite_confirm_pending = true
+				AudioManager.play_sfx("ui_beep")
+				_refresh_tournament_tab("bracket", "CancelOverwriteBracketButton")
 				return
-			GameState.pending_match = {
-				"player_id": str(nxt["player_id"]),
-				"form_id": _selected_form_id,
-				"opponent_id": str(nxt["opponent_id"]),
-				"arena_id": str(nxt["arena_id"]),
-				"mode": "tournament_bracket",
-				"best_of": _selected_best_of,
-				"dummy_mode": "stand",
-				"cage_enabled": GameState.owl_cave_cage_enabled,
-				"p2_control_mode": "cpu",
-				"ai_difficulty": GameState.ai_difficulty,
-			}
-			AudioManager.play_sfx("ui_select")
-			request_async_scene_load(TOURNAMENT_SCENE_PATH)
+			_start_new_tournament_bracket()
 	)
 	vb.add_child(start_b)
+
+	if has_resumable and _bracket_overwrite_confirm_pending:
+		var confirm_panel := UiThemeFactory.make_styled_panel(
+			UiThemeFactory.make_panel_style(UiThemeFactory.COL_WARN, Color(0.18, 0.09, 0.06, 0.95), 2, 10, 12, 10)
+		)
+		confirm_panel.name = "BracketOverwriteConfirmPanel"
+		vb.add_child(confirm_panel)
+
+		var confirm_vb := UiThemeFactory.make_vbox(8)
+		confirm_panel.add_child(confirm_vb)
+
+		var warn_lbl := UiThemeFactory.make_label(
+			tr("TOURNAMENT_BRACKET_OVERWRITE_WARN") % int(GameState.active_tournament.get("size", 8)),
+			"body",
+			UiThemeFactory.COL_WARN
+		)
+		warn_lbl.name = "BracketOverwriteWarnLabel"
+		confirm_vb.add_child(warn_lbl)
+
+		var confirm_row := UiThemeFactory.make_hbox(10)
+		confirm_vb.add_child(confirm_row)
+
+		var cancel_b := Button.new()
+		cancel_b.name = "CancelOverwriteBracketButton"
+		cancel_b.text = tr("TOURNAMENT_BRACKET_OVERWRITE_CANCEL")
+		cancel_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cancel_b.pressed.connect(
+			func() -> void:
+				_bracket_overwrite_confirm_pending = false
+				AudioManager.play_sfx("ui_beep")
+				_refresh_tournament_tab("bracket", "ResumeBracketButton")
+		)
+		confirm_row.add_child(cancel_b)
+
+		var confirm_b := Button.new()
+		confirm_b.name = "ConfirmOverwriteBracketButton"
+		confirm_b.text = tr("TOURNAMENT_BRACKET_OVERWRITE_CONFIRM")
+		confirm_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiThemeFactory.style_button_colors(
+			confirm_b, UiThemeFactory.COL_DANGER, Color(0.32, 0.07, 0.07, 0.96), Color(-1, -1, -1, -1), 2
+		)
+		confirm_b.pressed.connect(func() -> void: _start_new_tournament_bracket())
+		confirm_row.add_child(confirm_b)
 
 	if not GameState.active_tournament.is_empty():
 		var br: Dictionary = GameState.active_tournament
 		var st_lbl := Label.new()
+		st_lbl.name = "BracketStatusLabel"
 		st_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if bool(br.get("completed", false)):
 			st_lbl.text = (
@@ -2995,6 +3113,27 @@ func _build_tournament_bracket_tab() -> void:
 				]
 			)
 		vb.add_child(st_lbl)
+
+		var tree_panel := UiThemeFactory.make_styled_panel(
+			UiThemeFactory.make_panel_style(UiThemeFactory.COL_BORDER_NEUTRAL, Color(0.03, 0.07, 0.05, 0.94), 1, 10, 8, 8)
+		)
+		tree_panel.name = "BracketTreeFrame"
+		vb.add_child(tree_panel)
+
+		var tree_scroll := ScrollContainer.new()
+		tree_scroll.name = "BracketTreeScroll"
+		tree_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var br_size: int = int(br.get("size", 8))
+		tree_scroll.custom_minimum_size = Vector2(0, 220 if br_size <= 4 else 350)
+		tree_panel.add_child(tree_scroll)
+
+		var tree := TournamentBracketTree.new()
+		tree.set_bracket(br)
+		tree_scroll.add_child(tree)
+	else:
+		var empty_lbl := UiThemeFactory.make_label(tr("TOURNAMENT_BRACKET_EMPTY_HINT"), "body", UiThemeFactory.COL_MUTED)
+		empty_lbl.name = "BracketEmptyHintLabel"
+		vb.add_child(empty_lbl)
 
 
 func _format_mult_delta(mult: float) -> String:

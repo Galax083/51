@@ -1166,6 +1166,7 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	training_combos_certified = _parse_string_array(d.get("training_combos_certified", []))
 	evidence_collected = _parse_string_array(d.get("evidence_collected", []))
 	combo_trials_completed = _normalize_combo_trials(d.get("combo_trials_completed", {}))
+	active_tournament = TournamentBracket.sanitize_bracket(d.get("active_tournament", {}))
 
 
 func _load_legacy_cfg(path: String) -> void:
@@ -1294,6 +1295,7 @@ func _build_state_dict() -> Dictionary:
 		"training_combos_certified": training_combos_certified,
 		"evidence_collected": evidence_collected,
 		"combo_trials_completed": combo_trials_completed,
+		"active_tournament": TournamentBracket.sanitize_bracket(active_tournament),
 	}
 
 

@@ -3530,6 +3530,7 @@ func _finish_match() -> void:
 	var recorded_bracket_win: bool = false
 	if _match_mode == "tournament_bracket" and bool(GameState.active_tournament.get("active", false)):
 		GameState.active_tournament = TournamentBracket.report_player_result(GameState.active_tournament, p1_won)
+		GameState.save_progress()
 		if bool(GameState.active_tournament.get("completed", false)):
 			var champ: String = str(GameState.active_tournament.get("champion", ""))
 			extra_note = "\nCampione Torneo: %s" % champ.to_upper()
