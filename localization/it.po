@@ -3382,6 +3382,42 @@ msgid "ROUTER_ERROR_CLOSE"
 msgstr "CHIUDI"
 
 #: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_TUTORIAL"
+msgstr "06. Tutorial"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_HEADER"
+msgstr "COMBAT TUTORIAL INTERATTIVO — 8 LEZIONI CORE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_DESC"
+msgstr "Impara movimento, catene, Parata L2, Guard Break, Prese, Sostituzione L1, Speciali SP e Jankie Link 100 JP prima dei match live."
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PROGRESS_FMT"
+msgstr "PROGRESSO: %d / %d LEZIONI COMPLETATE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_START_FULL_BTN"
+msgstr "AVVIA TUTORIAL COMPLETO (8 LEZIONI)"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PRACTICE_BTN"
+msgstr "ESERCITATI"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_REPLAY_BTN"
+msgstr "RIPETI"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_DONE"
+msgstr "✓ COMPLETATA"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
+msgstr "○ DA COMPLETARE"
+
+#: scripts/title/TitleScreen.gd
 msgid "SETTINGS_VIDEO_MONITOR"
 msgstr "Monitor"
 

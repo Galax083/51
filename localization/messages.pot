@@ -3340,6 +3340,42 @@ msgid "ROUTER_ERROR_CLOSE"
 msgstr ""
 
 #: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TAB_TUTORIAL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_HEADER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_DESC"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PROGRESS_FMT"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_START_FULL_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_PRACTICE_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_REPLAY_BTN"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_DONE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
 msgid "SETTINGS_VIDEO_MONITOR"
 msgstr ""
 
