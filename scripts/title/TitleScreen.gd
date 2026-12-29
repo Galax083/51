@@ -1930,7 +1930,7 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(notif_dur_chk)
 
-	var text_scale_row: HBoxContainer = _add_settings_row("Scala Testo Interfaccia (100% - 200%)")
+	var text_scale_row: HBoxContainer = _add_settings_row(tr("SETTINGS_ACCESS_UI_TEXT_SCALE"))
 	var text_scale_sl: HSlider = HSlider.new()
 	text_scale_sl.name = "UiTextScaleSlider"
 	text_scale_sl.min_value = GameState.UI_TEXT_SCALE_MIN
@@ -1952,7 +1952,7 @@ func _build_settings_accessibility_tab() -> void:
 
 	var captions_chk := CheckButton.new()
 	captions_chk.name = "CaptionsEnabledChk"
-	captions_chk.text = "Sottotitoli (Closed Captions — Annunciatore e Monitor Video)"
+	captions_chk.text = tr("SETTINGS_ACCESS_CAPTIONS")
 	captions_chk.button_pressed = GameState.captions_enabled
 	captions_chk.toggled.connect(
 		func(pressed: bool):
@@ -1963,7 +1963,7 @@ func _build_settings_accessibility_tab() -> void:
 
 	var sfx_captions_chk := CheckButton.new()
 	sfx_captions_chk.name = "SfxCaptionsEnabledChk"
-	sfx_captions_chk.text = "Indicatori Sonori SFX e Ambiente (con direzione 3D)"
+	sfx_captions_chk.text = tr("SETTINGS_ACCESS_SFX_CAPTIONS")
 	sfx_captions_chk.button_pressed = GameState.sfx_captions_enabled
 	sfx_captions_chk.toggled.connect(
 		func(pressed: bool):
@@ -1972,7 +1972,7 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(sfx_captions_chk)
 
-	var cap_scale_row: HBoxContainer = _add_settings_row("Scala Sottotitoli (75% - 200%)")
+	var cap_scale_row: HBoxContainer = _add_settings_row(tr("SETTINGS_ACCESS_CAPTION_SCALE"))
 	var cap_scale_sl: HSlider = HSlider.new()
 	cap_scale_sl.name = "CaptionScaleSlider"
 	cap_scale_sl.min_value = GameState.CAPTION_SCALE_MIN

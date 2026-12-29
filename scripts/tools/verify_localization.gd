@@ -42,6 +42,73 @@ func _initialize() -> void:
 		"IT stamina malus mismatch"
 	)
 
+	# 1b. Verify P0 gameplay, captions, AccessKit, and interruption/recovery keys in EN and IT
+	TranslationServer.set_locale("en")
+	_assert(TranslationServer.translate("CAPTION_ANNOUNCER_FIGHT") == "ANNOUNCER: FIGHT!", "EN announcer caption mismatch")
+	_assert(TranslationServer.translate("CAPTION_SFX_HIT") == "[Heavy strike]", "EN SFX caption mismatch")
+	_assert(
+		TranslationServer.translate("CAPTION_AMBIENT_STRAGER_WIND") == "[Icy wind in the distance]",
+		"EN ambient caption mismatch"
+	)
+	_assert(
+		"looping feed" in TranslationServer.translate("CAPTION_MONITOR_HUB_CCTV"),
+		"EN Hub CCTV monitor caption mismatch"
+	)
+	_assert(
+		"tournament match broadcast" in TranslationServer.translate("CAPTION_MONITOR_ARENA_FEED"),
+		"EN Arena monitor caption mismatch"
+	)
+	_assert(TranslationServer.translate("HUD_A11Y_TOAST") == "HUD notification", "EN HUD AccessKit label mismatch")
+	_assert(
+		TranslationServer.translate("TOURNAMENT_A11Y_CHECKLIST_PROGRESS") == "Training checklist progress",
+		"EN Tournament AccessKit label mismatch"
+	)
+	_assert(
+		TranslationServer.translate("SETTINGS_ACCESS_CAPTIONS")
+		== "Subtitles (Closed Captions — Announcer & Video Monitors)",
+		"EN TitleScreen Accessibility caption toggle mismatch"
+	)
+	_assert(
+		TranslationServer.translate("RECONNECT_MODAL_TITLE") == "CONTROLLER DISCONNECTED",
+		"EN GamepadReconnectModal title mismatch"
+	)
+	_assert(
+		TranslationServer.translate("RECOVERY_SAVE_LOAD_TITLE") == "Corrupted save detected",
+		"EN RuntimeRecoveryOverlay title mismatch"
+	)
+	_assert(
+		TranslationServer.translate("PAUSE_MATCH_TITLE") == "MATCH PAUSED",
+		"EN MatchPauseOverlay title mismatch"
+	)
+	_assert(
+		TranslationServer.translate("HUB_MENU_TITLE") == "BUNKER MULTI-MENU",
+		"EN SlugBunkerHub Multi-Menu title mismatch"
+	)
+	_assert(
+		TranslationServer.translate("MATCH_BTN_INSTANT_REMATCH") == "↺  INSTANT REMATCH",
+		"EN TournamentMatch post-match button mismatch"
+	)
+
+	TranslationServer.set_locale("it")
+	_assert(
+		TranslationServer.translate("CAPTION_ANNOUNCER_FIGHT") == "ANNUNCIATORE: COMBATTI!",
+		"IT announcer caption mismatch"
+	)
+	_assert(TranslationServer.translate("CAPTION_SFX_HIT") == "[Colpo potente]", "IT SFX caption mismatch")
+	_assert(
+		TranslationServer.translate("CAPTION_AMBIENT_STRAGER_WIND") == "[Vento gelido in lontananza]",
+		"IT ambient caption mismatch"
+	)
+	_assert(TranslationServer.translate("HUD_A11Y_TOAST") == "Notifica HUD", "IT HUD AccessKit label mismatch")
+	_assert(
+		TranslationServer.translate("RECONNECT_MODAL_TITLE") == "CONTROLLER DISCONNESSO",
+		"IT GamepadReconnectModal title mismatch"
+	)
+	_assert(
+		TranslationServer.translate("HUB_MENU_TITLE") == "MULTI-MENU BUNKER",
+		"IT SlugBunkerHub Multi-Menu title mismatch"
+	)
+
 	# 2. Verify unsupported locale falls back to English
 	var gs: Node = root.get_node_or_null("GameState")
 	if gs != null:

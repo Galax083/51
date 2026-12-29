@@ -6777,7 +6777,7 @@ func _ready() -> void:
 				and imp_btn != null
 				and new_btn != null
 				and chk_lbl != null
-				and chk_lbl.text.contains("ERRORE DI INTEGRITÀ")
+				and (chk_lbl.text.contains("ERRORE DI INTEGRITÀ") or chk_lbl.text.contains("INTEGRITY ERROR"))
 			)
 		hub_rec_inst.free()
 	_check(

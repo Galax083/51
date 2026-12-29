@@ -218,14 +218,14 @@ func _build_ui() -> void:
 	_secondary_btn = Button.new()
 	_secondary_btn.name = "RecoverySecondaryBtn"
 	_secondary_btn.custom_minimum_size = Vector2(180, 38)
-	_secondary_btn.text = "TORNA ALL'HUB"
+	_secondary_btn.text = tr("RECOVERY_BTN_RETURN_HUB")
 	_secondary_btn.pressed.connect(_on_secondary_pressed)
 	actions.add_child(_secondary_btn)
 
 	_retry_btn = Button.new()
 	_retry_btn.name = "RecoveryRetryBtn"
 	_retry_btn.custom_minimum_size = Vector2(150, 38)
-	_retry_btn.text = "RIPROVA"
+	_retry_btn.text = tr("RECOVERY_BTN_RETRY")
 	_retry_btn.pressed.connect(_on_retry_pressed)
 	actions.add_child(_retry_btn)
 
@@ -242,7 +242,7 @@ func _set_status_pill(text: String, color: Color) -> void:
 static func _sanitize_player_text(raw: String) -> String:
 	var clean: String = raw
 	if clean.contains("res://") or clean.contains("user://") or clean.contains("BLOCCATO IN BETA"):
-		return "Si è verificato un problema imprevisto. Riprova oppure torna all'Hub del Bunker."
+		return TranslationServer.translate("RECOVERY_FALLBACK_ERROR")
 	return clean
 
 
@@ -337,19 +337,14 @@ func get_current_message_text() -> String:
 func _on_save_load_failed(reason: String, details: Dictionary) -> void:
 	var ctx: Dictionary = details.duplicate(true)
 	ctx["reason"] = reason
-	var load_body: String = (
-		"I file del profilo risultano danneggiati e non possono essere caricati. "
-		+ "Per sicurezza sono stati spostati in una cartella di quarantena senza essere eliminati.\n\n"
-		+ "Puoi riprovare il caricamento oppure creare un nuovo profilo mantenendo intatti i file in quarantena."
-	)
 	_present_recovery(
 		"save_load",
-		"RIPRISTINO SALVATAGGIO",
+		tr("RECOVERY_PILL_SAVE_LOAD"),
 		UiThemeFactory.COL_DANGER,
-		"Salvataggio danneggiato rilevato",
-		load_body,
-		"RIPROVA",
-		"CREA NUOVO PROFILO",
+		tr("RECOVERY_SAVE_LOAD_TITLE"),
+		tr("RECOVERY_SAVE_LOAD_BODY"),
+		tr("RECOVERY_BTN_RETRY"),
+		tr("RECOVERY_BTN_NEW_PROFILE"),
 		ctx
 	)
 
@@ -358,25 +353,23 @@ func _on_save_write_failed(scope: String, reason: String, details: Dictionary) -
 	var ctx: Dictionary = details.duplicate(true)
 	ctx["scope"] = scope
 	ctx["reason"] = reason
-	var title_txt: String = "Impossibile salvare i progressi"
-	var body_txt: String = (
-		"Non è stato possibile salvare i progressi correnti sul disco. "
-		+ "Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
-	)
+	var title_txt: String = tr("RECOVERY_SAVE_WRITE_PROGRESS_TITLE")
+	var body_txt: String = tr("RECOVERY_SAVE_WRITE_PROGRESS_BODY")
 	if scope == "profile":
-		title_txt = "Impossibile salvare il profilo"
-		body_txt = (
-			"Non è stato possibile salvare il nuovo profilo sul disco. "
-			+ "Verifica spazio disponibile e permessi della cartella di salvataggio, poi riprova."
-		)
+		title_txt = tr("RECOVERY_SAVE_WRITE_PROFILE_TITLE")
+		body_txt = tr("RECOVERY_SAVE_WRITE_PROFILE_BODY")
 	elif scope == "settings":
-		title_txt = "Impossibile salvare le impostazioni"
-		body_txt = (
-			"Le modifiche alle impostazioni sono attive in questa sessione, "
-			+ "ma non è stato possibile salvarle sul disco. Verifica i permessi della cartella e riprova."
-		)
+		title_txt = tr("RECOVERY_SAVE_WRITE_SETTINGS_TITLE")
+		body_txt = tr("RECOVERY_SAVE_WRITE_SETTINGS_BODY")
 	_present_recovery(
-		"save_write", "AVVISO SALVATAGGIO", UiThemeFactory.COL_WARN, title_txt, body_txt, "RIPROVA", "CHIUDI", ctx
+		"save_write",
+		tr("RECOVERY_PILL_SAVE_WRITE"),
+		UiThemeFactory.COL_WARN,
+		title_txt,
+		body_txt,
+		tr("RECOVERY_BTN_RETRY"),
+		tr("UI_CLOSE"),
+		ctx
 	)
 
 
@@ -385,28 +378,19 @@ func _on_scene_load_failed(scene_path: String, reason: String, details: Dictiona
 	ctx["scene_path"] = scene_path
 	ctx["reason"] = reason
 	var is_hub_target: bool = scene_path == HUB_SCENE_PATH
-	var body_txt: String = (
-		"Non è stato possibile caricare l'area richiesta. "
-		+ "Puoi riprovare il caricamento oppure tornare all'Hub del Bunker."
-	)
+	var body_txt: String = tr("RECOVERY_SCENE_LOAD_BODY")
 	if is_hub_target:
-		body_txt = (
-			"Non è stato possibile caricare l'Hub del Bunker. "
-			+ "Puoi riprovare il caricamento oppure chiudere questo avviso."
-		)
+		body_txt = tr("RECOVERY_SCENE_LOAD_HUB_BODY")
 	elif reason == "busy":
-		body_txt = (
-			"Un altro trasferimento di scena è già in corso. "
-			+ "Attendi un istante e riprova oppure torna all'Hub del Bunker."
-		)
+		body_txt = tr("RECOVERY_SCENE_LOAD_BUSY_BODY")
 	_present_recovery(
 		"scene_load",
-		"RIPRISTINO SCENA",
+		tr("RECOVERY_PILL_SCENE_LOAD"),
 		UiThemeFactory.COL_WARN,
-		"Impossibile caricare la scena",
+		tr("RECOVERY_SCENE_LOAD_TITLE"),
 		body_txt,
-		"RIPROVA",
-		"CHIUDI" if is_hub_target else "TORNA ALL'HUB",
+		tr("RECOVERY_BTN_RETRY"),
+		tr("UI_CLOSE") if is_hub_target else tr("RECOVERY_BTN_RETURN_HUB"),
 		ctx
 	)
 
@@ -419,7 +403,7 @@ func _on_retry_pressed() -> void:
 				if ok:
 					dismiss("retry_ok")
 				elif _feedback_lbl != null:
-					_feedback_lbl.text = "Il salvataggio non è ancora leggibile. Puoi riprovare oppure creare un nuovo profilo."
+					_feedback_lbl.text = tr("RECOVERY_FEEDBACK_SAVE_LOAD_FAILED")
 					_feedback_lbl.visible = true
 		"save_write":
 			var scope: String = str(_active_details.get("scope", "progress"))
@@ -428,7 +412,7 @@ func _on_retry_pressed() -> void:
 				if err == OK:
 					dismiss("retry_ok")
 				elif _feedback_lbl != null:
-					_feedback_lbl.text = "Salvataggio ancora non riuscito. Controlla i permessi della cartella e riprova."
+					_feedback_lbl.text = tr("RECOVERY_FEEDBACK_SAVE_WRITE_FAILED")
 					_feedback_lbl.visible = true
 		"scene_load":
 			var target_path: String = str(_active_details.get("scene_path", ""))

@@ -16,6 +16,8 @@ var _subtitle_lbl: Label = null
 var _mode_badge_lbl: Label = null
 
 var _main_content: HBoxContainer = null
+var _actions_hdr: Label = null
+var _settings_hdr: Label = null
 var _resume_btn: Button = null
 var _movelist_btn: Button = null
 var _training_panel_btn: Button = null
@@ -95,12 +97,12 @@ func _build_ui() -> void:
 
 	_title_lbl = Label.new()
 	_title_lbl.name = "PauseModalTitle"
-	_title_lbl.text = "PAUSA — ARENA SHADOW SLUG"
+	_title_lbl.text = tr("PAUSE_ARENA_TITLE")
 	UiThemeFactory.style_outlined_label(_title_lbl, 26, UiThemeFactory.COL_TEXT, 3)
 	title_col.add_child(_title_lbl)
 
 	_subtitle_lbl = UiThemeFactory.make_label(
-		"Simulazione in pausa · Seleziona un'azione o modifica le impostazioni",
+		tr("PAUSE_ARENA_SUBTITLE"),
 		"caption",
 		UiThemeFactory.COL_DOSSIER,
 		UiThemeFactory.MAX_TEXT_SCALE,
@@ -115,7 +117,7 @@ func _build_ui() -> void:
 		badge_panel, UiThemeFactory.make_capsule_chip_style(Color(0.05, 0.14, 0.11, 0.92), UiThemeFactory.COL_ACCENT)
 	)
 	_mode_badge_lbl = UiThemeFactory.make_label(
-		"MATCH 1v1", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.MAX_TEXT_SCALE, false
+		tr("PAUSE_BADGE_MATCH_1V1"), "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	badge_panel.add_child(_mode_badge_lbl)
 	header_row.add_child(badge_panel)
@@ -134,14 +136,14 @@ func _build_ui() -> void:
 	actions_col.custom_minimum_size = Vector2(360, 0)
 	_main_content.add_child(actions_col)
 
-	var actions_hdr := UiThemeFactory.make_label(
-		"AZIONI MATCH", "label", UiThemeFactory.COL_ACCENT, UiThemeFactory.MAX_TEXT_SCALE, false
+	_actions_hdr = UiThemeFactory.make_label(
+		tr("PAUSE_SECTION_MATCH_ACTIONS"), "label", UiThemeFactory.COL_ACCENT, UiThemeFactory.MAX_TEXT_SCALE, false
 	)
-	actions_col.add_child(actions_hdr)
+	actions_col.add_child(_actions_hdr)
 
 	_resume_btn = Button.new()
 	_resume_btn.name = "ResumeButton"
-	_resume_btn.text = "▶  RIPRENDI"
+	_resume_btn.text = tr("PAUSE_BTN_RESUME_ICON")
 	_resume_btn.custom_minimum_size = Vector2(0, 44)
 	_resume_btn.pressed.connect(_on_resume_pressed)
 	_style_primary_button(_resume_btn, UiThemeFactory.COL_ACCENT)
@@ -149,14 +151,14 @@ func _build_ui() -> void:
 
 	_movelist_btn = Button.new()
 	_movelist_btn.name = "MovelistButton"
-	_movelist_btn.text = "LISTA MOSSE"
+	_movelist_btn.text = tr("PAUSE_BTN_MOVELIST")
 	_movelist_btn.custom_minimum_size = Vector2(0, 40)
 	_movelist_btn.pressed.connect(_open_movelist_view)
 	actions_col.add_child(_movelist_btn)
 
 	_training_panel_btn = Button.new()
 	_training_panel_btn.name = "TrainingPanelButton"
-	_training_panel_btn.text = "PANNELLO ALLENAMENTO"
+	_training_panel_btn.text = tr("PAUSE_BTN_TRAINING_PANEL")
 	_training_panel_btn.custom_minimum_size = Vector2(0, 40)
 	_training_panel_btn.visible = false
 	_training_panel_btn.pressed.connect(_on_training_panel_pressed)
@@ -164,14 +166,14 @@ func _build_ui() -> void:
 
 	_mode_action_btn = Button.new()
 	_mode_action_btn.name = "ModeActionButton"
-	_mode_action_btn.text = "↺  RIAVVIA MATCH"
+	_mode_action_btn.text = tr("PAUSE_BTN_RESTART_MATCH")
 	_mode_action_btn.custom_minimum_size = Vector2(0, 40)
 	_mode_action_btn.pressed.connect(_on_mode_action_pressed)
 	actions_col.add_child(_mode_action_btn)
 
 	_return_btn = Button.new()
 	_return_btn.name = "ReturnToHubButton"
-	_return_btn.text = "TORNA AL TERMINALE"
+	_return_btn.text = tr("PAUSE_BTN_RETURN_TERMINAL")
 	_return_btn.custom_minimum_size = Vector2(0, 42)
 	_return_btn.pressed.connect(_on_return_pressed)
 	actions_col.add_child(_return_btn)
@@ -189,7 +191,7 @@ func _build_ui() -> void:
 	_forfeit_panel.add_child(forfeit_vb)
 
 	_forfeit_lbl = UiThemeFactory.make_label(
-		"Abbandonare il match di torneo? Il progresso del turno corrente andrà perso.",
+		tr("PAUSE_FORFEIT_CONFIRM_BODY"),
 		"caption",
 		UiThemeFactory.COL_WARN
 	)
@@ -201,7 +203,7 @@ func _build_ui() -> void:
 
 	_forfeit_cancel_btn = Button.new()
 	_forfeit_cancel_btn.name = "ForfeitCancelButton"
-	_forfeit_cancel_btn.text = "ANNULLA"
+	_forfeit_cancel_btn.text = tr("COMMON_CANCEL")
 	_forfeit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_forfeit_cancel_btn.custom_minimum_size = Vector2(0, 38)
 	_forfeit_cancel_btn.pressed.connect(_cancel_forfeit_confirmation)
@@ -209,7 +211,7 @@ func _build_ui() -> void:
 
 	_forfeit_confirm_btn = Button.new()
 	_forfeit_confirm_btn.name = "ForfeitConfirmButton"
-	_forfeit_confirm_btn.text = "CONFERMA USCITA"
+	_forfeit_confirm_btn.text = tr("PAUSE_BTN_CONFIRM_EXIT")
 	_forfeit_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_forfeit_confirm_btn.custom_minimum_size = Vector2(0, 38)
 	_forfeit_confirm_btn.pressed.connect(_confirm_forfeit_exit)
@@ -231,32 +233,33 @@ func _build_ui() -> void:
 	settings_col.custom_minimum_size = Vector2(400, 0)
 	_main_content.add_child(settings_col)
 
-	var settings_hdr := UiThemeFactory.make_label(
-		"IMPOSTAZIONI", "label", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
+	_settings_hdr = UiThemeFactory.make_label(
+		tr("PAUSE_SECTION_SETTINGS"), "label", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
 	)
-	settings_col.add_child(settings_hdr)
+	settings_col.add_child(_settings_hdr)
 
 	var toggle_defs: Array[Dictionary] = [
-		{"key": "auto_camera", "label": "Auto-Cam Fluida (Consigliata)"},
-		{"key": "bloom_enabled", "label": "HDR Glow / Bloom"},
-		{"key": "ssao_enabled", "label": "SSAO"},
-		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica"},
-		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati"},
-		{"key": "gore_enabled", "label": "Gore / Fatality Splatter"},
+		{"key": "auto_camera", "l10n": "SETTINGS_AUTO_CAM_RECOMMENDED"},
+		{"key": "bloom_enabled", "l10n": "SETTINGS_BLOOM"},
+		{"key": "ssao_enabled", "l10n": "SETTINGS_SSAO_SHORT"},
+		{"key": "volumetric_fog_enabled", "l10n": "SETTINGS_VOLUMETRIC_FOG"},
+		{"key": "outline_enabled", "l10n": "SETTINGS_OUTLINE"},
+		{"key": "gore_enabled", "l10n": "SETTINGS_GORE"},
 	]
 	_settings_checks.clear()
 	for td: Dictionary in toggle_defs:
 		var setting_key: String = str(td["key"])
 		var chk := CheckButton.new()
 		chk.name = "SettingToggle_%s" % setting_key
-		chk.text = str(td["label"])
+		chk.text = tr(str(td["l10n"]))
+		chk.set_meta("l10n_key", str(td["l10n"]))
 		chk.toggled.connect(_on_setting_toggled.bind(setting_key))
 		settings_col.add_child(chk)
 		_settings_checks[setting_key] = chk
 
 	_preset_chk = CheckButton.new()
 	_preset_chk.name = "SettingToggle_input_preset"
-	_preset_chk.text = "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
+	_preset_chk.text = tr("SETTINGS_CONTROLS_KB_ONLY")
 	_preset_chk.toggled.connect(_on_input_preset_toggled)
 	settings_col.add_child(_preset_chk)
 
@@ -281,7 +284,7 @@ func _build_ui() -> void:
 
 	_movelist_back_btn = Button.new()
 	_movelist_back_btn.name = "PauseMovelistBackButton"
-	_movelist_back_btn.text = "←  TORNA AL MENU PAUSA"
+	_movelist_back_btn.text = tr("PAUSE_BTN_BACK_TO_PAUSE")
 	_movelist_back_btn.custom_minimum_size = Vector2(240, 42)
 	_movelist_back_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_movelist_back_btn.pressed.connect(_close_movelist_view)
@@ -318,20 +321,48 @@ func open_modal(is_training: bool, requires_forfeit_confirm: bool, movelist_text
 	_forfeit_open = false
 
 	if _title_lbl != null:
-		_title_lbl.text = "PAUSA — STANZA ALLENAMENTO" if _is_training else "PAUSA — ARENA SHADOW SLUG"
+		_title_lbl.text = tr("PAUSE_TRAINING_TITLE") if _is_training else tr("PAUSE_ARENA_TITLE")
+	if _subtitle_lbl != null:
+		_subtitle_lbl.text = tr("PAUSE_ARENA_SUBTITLE")
+	if _actions_hdr != null:
+		_actions_hdr.text = tr("PAUSE_SECTION_MATCH_ACTIONS")
+	if _settings_hdr != null:
+		_settings_hdr.text = tr("PAUSE_SECTION_SETTINGS")
+	if _resume_btn != null:
+		_resume_btn.text = tr("PAUSE_BTN_RESUME_ICON")
+	if _movelist_btn != null:
+		_movelist_btn.text = tr("PAUSE_BTN_MOVELIST")
+	if _training_panel_btn != null:
+		_training_panel_btn.text = tr("PAUSE_BTN_TRAINING_PANEL")
+	if _forfeit_lbl != null:
+		_forfeit_lbl.text = tr("PAUSE_FORFEIT_CONFIRM_BODY")
+	if _forfeit_cancel_btn != null:
+		_forfeit_cancel_btn.text = tr("COMMON_CANCEL")
+	if _forfeit_confirm_btn != null:
+		_forfeit_confirm_btn.text = tr("PAUSE_BTN_CONFIRM_EXIT")
+	if _movelist_back_btn != null:
+		_movelist_back_btn.text = tr("PAUSE_BTN_BACK_TO_PAUSE")
+	for key_var: Variant in _settings_checks:
+		var chk: CheckButton = _settings_checks[str(key_var)] as CheckButton
+		if chk != null and is_instance_valid(chk) and chk.has_meta("l10n_key"):
+			chk.text = tr(str(chk.get_meta("l10n_key")))
+	if _preset_chk != null and is_instance_valid(_preset_chk):
+		_preset_chk.text = tr("SETTINGS_CONTROLS_KB_ONLY")
 	if _mode_badge_lbl != null:
 		if _is_training:
-			_mode_badge_lbl.text = "TRAINING 04"
+			_mode_badge_lbl.text = tr("PAUSE_BADGE_TRAINING_04")
 		elif _requires_forfeit_confirm:
-			_mode_badge_lbl.text = "TORNEO"
+			_mode_badge_lbl.text = tr("PAUSE_BADGE_TOURNAMENT")
 		else:
-			_mode_badge_lbl.text = "MATCH 1v1"
+			_mode_badge_lbl.text = tr("PAUSE_BADGE_MATCH_1V1")
 	if _training_panel_btn != null:
 		_training_panel_btn.visible = _is_training
 	if _mode_action_btn != null:
-		_mode_action_btn.text = "↺  RESET ALLENAMENTO" if _is_training else "↺  RIAVVIA MATCH"
+		_mode_action_btn.text = tr("PAUSE_BTN_RESET_TRAINING") if _is_training else tr("PAUSE_BTN_RESTART_MATCH")
 	if _return_btn != null:
-		_return_btn.text = "ABBANDONA TORNEO" if _requires_forfeit_confirm else "TORNA AL TERMINALE"
+		_return_btn.text = (
+			tr("PAUSE_BTN_FORFEIT_TOURNAMENT") if _requires_forfeit_confirm else tr("PAUSE_BTN_RETURN_TERMINAL")
+		)
 	if _forfeit_panel != null:
 		_forfeit_panel.visible = false
 	if _main_content != null:

@@ -3340,3 +3340,767 @@ msgstr "⚠  Pause must keep at least one binding."
 
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Clear binding"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_AMBIENT_STRAGER_SHRINE"
+msgstr "[Shrine resonance]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_AMBIENT_STRAGER_TAPE"
+msgstr "[Magnetic tape looping]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_AMBIENT_STRAGER_WIND"
+msgstr "[Icy wind in the distance]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_ANNOUNCER_FALLBACK_FMT"
+msgstr "ANNOUNCER: %s"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_ANNOUNCER_FIGHT"
+msgstr "ANNOUNCER: FIGHT!"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_ANNOUNCER_JANKIE_LINK"
+msgstr "ANNOUNCER: JANKIE LINK!"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_ANNOUNCER_KO"
+msgstr "ANNOUNCER: K.O.!"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_ANNOUNCER_ROUND"
+msgstr "ANNOUNCER: ROUND!"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "CAPTION_MONITOR_ARENA_FEED"
+msgstr "Shadow Slug Arena Feed: looping tournament match broadcast."
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "CAPTION_MONITOR_HUB_CCTV"
+msgstr "CCTV Bunker Yard: looping feed of the snowy courtyard and the Shadow Slug arch."
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_DOSSIER"
+msgstr "[Dossier recovered]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_FATALITY"
+msgstr "[Final K.O. strike]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_GLITCH"
+msgstr "[Terminal interference]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_HIT"
+msgstr "[Heavy strike]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_OCCULT"
+msgstr "[Occult energy]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_PLASMA"
+msgstr "[Plasma shot]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_RADIO_STATIC"
+msgstr "[Radio static burst]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_RELAY_ON"
+msgstr "[Relay activated]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_SHRINE_CHIME"
+msgstr "[Shrine chime]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_SLAM"
+msgstr "[Heavy slam]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_SWITCH"
+msgstr "[Quick substitution]"
+
+#: scripts/autoload/AudioManager.gd
+msgid "CAPTION_SFX_TAPE_REVERSE"
+msgstr "[Tape rewinding backward]"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_EXIT_BODY"
+msgstr "Do you want to disconnect from the Slug Bunker and quit The Slaughter~out!?"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_EXIT_BTN_QUIT"
+msgstr "DISCONNECT & QUIT"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_EXIT_BTN_STAY"
+msgstr "STAY IN BUNKER"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_EXIT_TITLE"
+msgstr "DISCONNECT TERMINAL // QUIT?"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_CLOSE_BTN"
+msgstr "Close [Tab / Esc]"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_COL_COMBAT"
+msgstr "COMBAT"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_COL_SYSTEM"
+msgstr "TERMINALS & SYSTEM"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_DOSSIER_SUB"
+msgstr "Fighter files and database"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_DOSSIER_TITLE"
+msgstr "TOP SECRET BUNKER FILE"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_EXIT_TITLE"
+msgstr "DISCONNECT / QUIT"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_FOOTER_PROMPT"
+msgstr "[A / Enter] Launch    [B / Esc] Close    [D-Pad / Stick] Navigate"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_IDME_SUB"
+msgstr "Register account or view dossier"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_IDME_TITLE"
+msgstr "ID|ME — AGENT PROFILE"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_SETTINGS_SUB"
+msgstr "Video, Audio, Controls"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_SETTINGS_TITLE"
+msgstr "SETTINGS"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_TITLE"
+msgstr "BUNKER MULTI-MENU"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_TOURNAMENT_SUB"
+msgstr "4 / 8 / 16 tournament bracket"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_TOURNAMENT_TITLE"
+msgstr "SHADOWSLUG TOURNAMENT  ›"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_TRAINING_SUB"
+msgstr "Direct launch to training room"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_TRAINING_TITLE"
+msgstr "TRAINING ROOM  ›"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_VERSUS_SUB"
+msgstr "Pick fighter, arena, and start match"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_MENU_VERSUS_TITLE"
+msgstr "VERSUS — SELECT FIGHTER  ›"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_SAVE_REC_BADGE"
+msgstr "SAVE ERROR"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_SAVE_REC_BODY"
+msgstr "The primary save file appears corrupted and the automatic backup is invalid. You can restore an exported backup or create a new profile."
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_SAVE_REC_CHECKSUM_CORRUPT"
+msgstr "SHA256 CHECKSUM: CORRUPTED OR UNREADABLE FILE"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_SAVE_REC_CHECKSUM_INTEGRITY"
+msgstr "SHA256 CHECKSUM: INTEGRITY ERROR"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_SAVE_REC_HEADING"
+msgstr "ID|ME PROFILE RECOVERY"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_SAVE_REC_HELPER"
+msgstr "Exported backups are located in the user://backups folder"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_SEALED_CLOSE_BTN"
+msgstr "CLOSE NOTICE [Esc / E]"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_SEALED_TITLE"
+msgstr "ACCESS DENIED"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_STATUS_AGENT_FMT"
+msgstr "• AGENT %s // ID CONNECTED"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_STATUS_GUEST"
+msgstr "• GUEST // QUICK ACCESS"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_TELEPORT_TOGGLE_FMT"
+msgstr "3D Portal Teleport (%d active)  %s"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_A11Y_PROMPT"
+msgstr "Interaction prompt"
+
+#: scripts/ui/GameHud.gd
+msgid "HUD_A11Y_TOAST"
+msgstr "HUD notification"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_A11Y_AVATAR_BADGE_FMT"
+msgstr "Avatar badge %s"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_A11Y_HUB_FIGHTER_FMT"
+msgstr "Favorite Hub fighter: %s"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_A11Y_RANDOM_TAG_DESC"
+msgstr "Fills the tag field with a random preset identifier"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_A11Y_RANDOM_TAG_NAME"
+msgstr "Generate random investigator tag"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_A11Y_RANDOM_TAG_TOOLTIP"
+msgstr "Generate a random investigator tag"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_A11Y_TAG_INPUT"
+msgstr "Investigator tag"
+
+#: scripts/ui/IdMeTerminalOverlay.gd
+msgid "IDME_TAG_FORMAT_HINT"
+msgstr "Format: 3–16 characters (letters A-Z, numbers 0-9, -, _ or spaces)."
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_2P_HOLD_PAUSE"
+msgstr "2P LOCAL · HOLD PAUSE (0.6s)"
+
+#: scripts/tournament/TournamentMatch.gd
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "MATCH_BTN_INSTANT_REMATCH"
+msgstr "↺  INSTANT REMATCH"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BTN_NEW_BRACKET"
+msgstr "↩  NEW BRACKET"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BTN_NEXT_ROUND"
+msgstr "▶  NEXT ROUND"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BTN_SELECT_ARENA"
+msgstr "🗺  SELECT ARENA"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BTN_SELECT_FIGHTER"
+msgstr "⚔  SELECT FIGHTER"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_POST_CHAMPION_FMT"
+msgstr "\nTournament Champion: %s"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_POST_COMBO_1P_FMT"
+msgstr "Max Combo P1: %d HIT  •  Duration: %ds"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_POST_COMBO_2P_FMT"
+msgstr "Max Combo P1: %d HIT  |  Max Combo P2: %d HIT  •  Duration: %ds"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_POST_DEFEAT_TITLE"
+msgstr "DEFEAT — TRY AGAIN"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_POST_NEXT_ROUND_FMT"
+msgstr "\nNext round: %s vs %s"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_POST_P2_VICTORY_TITLE"
+msgstr "P2 VICTORY!"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_POST_SUMMARY_FMT"
+msgstr "Format: Best of %d  •  Score: %d - %d\n%s\nDamage Dealt — P1: %d HP  |  %s: %d HP%s"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_POST_VICTORY_TITLE"
+msgstr "VICTORY! — CHAMPION"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_ARENA_SUBTITLE"
+msgstr "Simulation paused · Choose an action or adjust settings"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_ARENA_TITLE"
+msgstr "PAUSED — SHADOW SLUG ARENA"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BADGE_MATCH_1V1"
+msgstr "1v1 MATCH"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BADGE_TOURNAMENT"
+msgstr "TOURNAMENT"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BADGE_TRAINING_04"
+msgstr "TRAINING 04"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_BACK_TO_PAUSE"
+msgstr "←  BACK TO PAUSE MENU"
+
+#: scripts/ui/ArenaPauseModal.gd
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_BTN_CONFIRM_EXIT"
+msgstr "CONFIRM EXIT"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_BTN_CONFIRM_RESTART"
+msgstr "↺  CONFIRM RESTART"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_BTN_CONFIRM_RESTART_TOURNAMENT"
+msgstr "↺  CONFIRM TOURNAMENT RESTART"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_FORFEIT_TOURNAMENT"
+msgstr "FORFEIT TOURNAMENT"
+
+#: scripts/ui/ArenaPauseModal.gd
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_BTN_MOVELIST"
+msgstr "MOVELIST"
+
+#: scripts/ui/ArenaPauseModal.gd
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_BTN_RESET_TRAINING"
+msgstr "↺  RESET TRAINING"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_RESTART_MATCH"
+msgstr "↺  RESTART MATCH"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_BTN_RESUME_COUNTDOWN"
+msgstr "▶  RESUME MATCH (3-2-1)"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_RESUME_ICON"
+msgstr "▶  RESUME"
+
+#: scripts/tournament/TournamentMatch.gd
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_RETURN_TERMINAL"
+msgstr "RETURN TO TERMINAL"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_TRAINING_PANEL"
+msgstr "TRAINING PANEL"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_COUNTDOWN_BADGE"
+msgstr "3-2-1 RESUME COUNTDOWN"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_COUNTDOWN_SUB"
+msgstr "GET READY · ESC TO CANCEL"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_COUNTDOWN_TITLE"
+msgstr "RESUMING MATCH"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_CTX_1V1_FMT"
+msgstr "1V1 MATCH · ROUND %d · BO%d"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_CTX_LOCAL_1V1_FMT"
+msgstr "LOCAL 1V1 · ROUND %d · BO%d"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_CTX_TOURNAMENT_FMT"
+msgstr "SHADOW SLUG TOURNAMENT · ROUND %d · BO%d"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_CTX_TRAINING_FMT"
+msgstr "TRAINING ROOM · %s · FREE PRACTICE"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_EXIT_PANE_SUB"
+msgstr "Irreversible action: confirm before leaving the arena."
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_EXIT_PANE_TITLE"
+msgstr "CONFIRM EXIT MATCH"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_EXIT_WARN_1V1"
+msgstr "WARNING: leaving now will end the current match without recording the result. Confirm exit?"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_EXIT_WARN_TOURNAMENT"
+msgstr "WARNING: leaving now will forfeit the active tournament match and return you to the terminal. Confirm exit?"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_EXIT_WARN_TRAINING"
+msgstr "You are about to leave the Training Room and return to the terminal / hub. Continue?"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_FOOTER_2P_HOLD"
+msgstr "2P LOCAL: HOLD PAUSE (0.6S)"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_FOOTER_HINT"
+msgstr "Up/Down Navigate · Enter Confirm · Esc Resume"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_FOOTER_INPUT_FMT"
+msgstr "INPUT: %s"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_FORFEIT_CONFIRM_BODY"
+msgstr "Forfeit the tournament match? Progress in the current round will be lost."
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MATCH_TITLE"
+msgstr "MATCH PAUSED"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVELIST_COUNT_FMT"
+msgstr "%d MOVES"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVELIST_FOOTER"
+msgstr "GRAB {GRAB}  ·  BLOCK {BLOCK}  ·  DASH {DASH}  ·  SUBSTITUTION {SUBSTITUTION}"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVELIST_SUBTITLE"
+msgstr "Special commands, basic combos, and guard properties"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVELIST_TITLE_FMT"
+msgstr "MOVELIST: %s"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVE_BADGE_ARMOR"
+msgstr "ARMOR"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVE_BADGE_LAUNCH"
+msgstr "LAUNCH"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVE_BADGE_LOW"
+msgstr "LOW"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVE_BADGE_UNBLOCKABLE"
+msgstr "UNBLOCKABLE"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVE_FALLBACK_HEAVY"
+msgstr "Heavy Attack"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVE_FALLBACK_LIGHT"
+msgstr "Light Attack"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVE_FALLBACK_SPECIAL"
+msgstr "Special Technique"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_MOVE_FALLBACK_SUB"
+msgstr "L1 Substitution"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_NAV_EXIT"
+msgstr "EXIT MATCH"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_NAV_RESTART"
+msgstr "RESTART"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_NAV_RESUME"
+msgstr "RESUME"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESTART_DESC_1V1"
+msgstr "1v1 Match: instantly restarts the match from Round 1 with a 0 - 0 score."
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESTART_DESC_TOURNAMENT"
+msgstr "Shadow Slug Tournament: restarting this match will reset the current bracket rounds and restart from Round 1. Confirm?"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESTART_DESC_TRAINING"
+msgstr "Training Room: immediately resets fighter positions, HP, SP/JP meters, and dummy state."
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESTART_PANE_SUB"
+msgstr "Reset the match state according to the active mode."
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_MODE_1V1_FMT"
+msgstr "MODE: 1V1 MATCH (BO%d)"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_MODE_1V1_SHORT"
+msgstr "MODE: 1V1 MATCH"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_MODE_LOCAL_2P"
+msgstr "MODE: LOCAL 1V1 (2P · HOLD-TO-PAUSE ACTIVE)"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_MODE_TOURNAMENT_FMT"
+msgstr "MODE: SHADOW SLUG TOURNAMENT (BO%d)"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_MODE_TRAINING"
+msgstr "MODE: TRAINING ROOM"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_PANE_SUB"
+msgstr "Combat is suspended. Resume with a 3-2-1 countdown."
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_PANE_TITLE"
+msgstr "RESUME MATCH"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_SUMMARY_MATCH_FMT"
+msgstr "%s (%d)  vs  %s (%d)\nRound %d · Arena: %s"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_RESUME_SUMMARY_TRAINING_FMT"
+msgstr "%s vs %s (Dummy)\nArena: %s"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_SECTION_MATCH_ACTIONS"
+msgstr "MATCH ACTIONS"
+
+#: scripts/ui/ArenaPauseModal.gd
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_SECTION_SETTINGS"
+msgstr "SETTINGS"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_SETTINGS_CONTROLS_FMT"
+msgstr "Device: %s\n{MOVE} Move  ·  {LIGHT} Light  ·  {HEAVY} Heavy  ·  {SPECIAL} Special  ·  {GRAB} Grab  ·  {BLOCK} Block  ·  {DASH} Dash"
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_SETTINGS_PANE_SUB"
+msgstr "Adjust graphics and control presets in real time without losing the round."
+
+#: scripts/ui/MatchPauseOverlay.gd
+msgid "PAUSE_SETTINGS_PANE_TITLE"
+msgstr "CONTROLS & SETTINGS"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_TRAINING_TITLE"
+msgstr "PAUSED — TRAINING ROOM"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_BTN_RESUME_MATCH"
+msgstr "RESUME MATCH"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_BTN_RETURN_BUNKER"
+msgstr "Return to Bunker"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_BTN_SWITCH_KBM"
+msgstr "Switch to Keyboard / Mouse"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_DEVICE_GAMEPAD"
+msgstr "GAMEPAD"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "RECONNECT_DEVICE_KB_P1"
+msgstr "KEYBOARD (P1)"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "RECONNECT_DEVICE_KB_P2"
+msgstr "KEYBOARD (P2)"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_MODAL_SUBTITLE"
+msgstr "MATCH PAUSED · Reconnect a controller or switch device to resume"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_MODAL_TITLE"
+msgstr "CONTROLLER DISCONNECTED"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_PLAYER_CPU_FMT"
+msgstr "PLAYER %d (CPU)"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_PLAYER_SLOT_FMT"
+msgstr "PLAYER %d (P%d)"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_PROMPT_PRESS_PAD"
+msgstr "Press a button on the controller to assign"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_STATUS_CONNECTED"
+msgstr "CONNECTED"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_STATUS_CPU_CONTROLLED"
+msgstr "CPU CONTROLLED"
+
+#: scripts/tournament/TournamentMatch.gd
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_STATUS_DISCONNECTED"
+msgstr "DISCONNECTED"
+
+#: scripts/ui/GamepadReconnectModal.gd
+msgid "RECONNECT_STATUS_KEYBOARD"
+msgstr "KEYBOARD"
+
+#: scripts/hub/SlugBunkerHub.gd
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_BTN_NEW_PROFILE"
+msgstr "CREATE NEW PROFILE"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_BTN_RETRY"
+msgstr "RETRY"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_BTN_RETURN_HUB"
+msgstr "RETURN TO HUB"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_FALLBACK_ERROR"
+msgstr "An unexpected problem occurred. Please retry or return to the Bunker Hub."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_FEEDBACK_SAVE_LOAD_FAILED"
+msgstr "The save file is still unreadable. You can retry or create a new profile."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_FEEDBACK_SAVE_WRITE_FAILED"
+msgstr "Save failed again. Check folder permissions and try again."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_PILL_SAVE_LOAD"
+msgstr "SAVE RECOVERY"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_PILL_SAVE_WRITE"
+msgstr "SAVE WARNING"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_PILL_SCENE_LOAD"
+msgstr "SCENE RECOVERY"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SAVE_LOAD_BODY"
+msgstr "Your profile files appear corrupted and cannot be loaded. For safety, they have been moved to a quarantine folder without being deleted.\n\nYou can retry loading or create a new profile while keeping the quarantined files intact."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SAVE_LOAD_TITLE"
+msgstr "Corrupted save detected"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SAVE_WRITE_PROFILE_BODY"
+msgstr "The new profile could not be saved to disk. Check available disk space and save folder permissions, then try again."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SAVE_WRITE_PROFILE_TITLE"
+msgstr "Unable to save profile"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SAVE_WRITE_PROGRESS_BODY"
+msgstr "Current progress could not be saved to disk. Check available disk space and save folder permissions, then try again."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SAVE_WRITE_PROGRESS_TITLE"
+msgstr "Unable to save progress"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SAVE_WRITE_SETTINGS_BODY"
+msgstr "Settings changes are active for this session, but could not be saved to disk. Check folder permissions and try again."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SAVE_WRITE_SETTINGS_TITLE"
+msgstr "Unable to save settings"
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SCENE_LOAD_BODY"
+msgstr "The requested area could not be loaded. You can retry loading or return to the Bunker Hub."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SCENE_LOAD_BUSY_BODY"
+msgstr "Another scene transition is already in progress. Wait a moment and retry, or return to the Bunker Hub."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SCENE_LOAD_HUB_BODY"
+msgstr "The Bunker Hub could not be loaded. You can retry loading or close this notice."
+
+#: scripts/ui/RuntimeRecoveryOverlay.gd
+msgid "RECOVERY_SCENE_LOAD_TITLE"
+msgstr "Unable to load scene"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_CAPTIONS"
+msgstr "Subtitles (Closed Captions — Announcer & Video Monitors)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_CAPTION_SCALE"
+msgstr "Subtitle Scale (75% - 200%)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_SFX_CAPTIONS"
+msgstr "SFX & Ambient Sound Indicators (with 3D direction)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_UI_TEXT_SCALE"
+msgstr "UI Text Scale (100% - 200%)"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "TOURNAMENT_A11Y_CHECKLIST_CLEAR_DESC"
+msgstr "Resets all 15 moves in the training checklist"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "TOURNAMENT_A11Y_CHECKLIST_CLEAR_NAME"
+msgstr "Reset training checklist"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "TOURNAMENT_A11Y_CHECKLIST_PROGRESS"
+msgstr "Training checklist progress"
