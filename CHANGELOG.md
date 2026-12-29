@@ -2,6 +2,20 @@
 
 ## 2026-12-29 — Integrazione su main
 
+<!-- push:af2599d1a1e7f10e1d04843708349912e14da794 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:08 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix: persist camera settings, honor auto-camera in buggy, and auto-unmute music (https://github.com/Galax083/51/commit/845d6c307ec7a507acd73f782fd2fb1b0bdfe355)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/9dd7c29fe11d274d8c83eae75f7cf7bb76a951c4...af2599d1a1e7f10e1d04843708349912e14da794
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52413899128
+
+## 2026-12-29 — Integrazione su main
+
 <!-- push:e591ce18bb1b67ac37dc5e2dd43b0c2052862fb6 -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-29 00:06 UTC  |  Integrazioni: 1
