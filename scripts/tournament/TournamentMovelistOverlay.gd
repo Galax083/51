@@ -89,7 +89,12 @@ func refresh_high_contrast() -> void:
 		UiThemeFactory.style_panel(panel, "glass", UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2)
 	if _title_lbl != null and is_instance_valid(_title_lbl):
 		UiThemeFactory.set_text_color(_title_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
-	if _pause_pill != null and is_instance_valid(_pause_pill) and _pause_pill_host != null and is_instance_valid(_pause_pill_host):
+	if (
+		_pause_pill != null
+		and is_instance_valid(_pause_pill)
+		and _pause_pill_host != null
+		and is_instance_valid(_pause_pill_host)
+	):
 		var idx: int = _pause_pill.get_index()
 		_pause_pill_host.remove_child(_pause_pill)
 		_pause_pill.free()
