@@ -108,7 +108,7 @@ func _refresh_palette_colors() -> void:
 		_energy_bar.fill_color = resolved_acc
 		_energy_bar.queue_redraw()
 	if _energy_value_label:
-		_energy_value_label.add_theme_color_override("font_color", resolved_acc.lightened(0.22))
+		UiThemeFactory.set_text_color(_energy_value_label, resolved_acc.lightened(0.22))
 	if _relay_bar:
 		_relay_bar.fill_color = UiThemeFactory.resolve_semantic_color("accent")
 		_relay_bar.queue_redraw()
@@ -538,7 +538,7 @@ func update_active_character(char_id: String) -> void:
 		_energy_bar.fill_color = acc
 		_energy_bar.queue_redraw()
 	if _energy_value_label:
-		_energy_value_label.add_theme_color_override("font_color", acc.lightened(0.22))
+		UiThemeFactory.set_text_color(_energy_value_label, acc.lightened(0.22))
 	_sync_energy_display()
 	for cid in _party_buttons.keys():
 		var b: Button = _party_buttons[cid]
@@ -953,8 +953,7 @@ func show_pause() -> void:
 		_overlay_tag.text = tr("HUD_PAUSE_TAG")
 	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else tr("HUD_PAUSE_TITLE")
 
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 12)
+	var lang_row := UiThemeFactory.make_hbox(12)
 	_overlay_body.add_child(lang_row)
 
 	var lang_lbl := Label.new()
