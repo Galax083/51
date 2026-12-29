@@ -47,6 +47,9 @@ var _overlay_close_btn: Button
 var _overlay_scroll: ScrollContainer
 var _overlay_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _overlay_kind: String = ""
+var _pause_settings_panel: SharedSettingsPanel = null
+var _pause_resume_btn: Button = null
+var _pause_title_btn: Button = null
 var _paused: bool = false
 var _last_char_id: String = "nastysean"
 var _last_dossier_id: String = ""
@@ -108,7 +111,15 @@ func _on_locale_changed(_new_locale: String) -> void:
 	if _overlay_layer and _overlay_layer.visible:
 		match _overlay_kind:
 			"pause":
-				show_pause()
+				if _overlay_tag:
+					_overlay_tag.text = tr("HUD_PAUSE_TAG")
+				_overlay_title.text = (
+					_pause_title_override if not _pause_title_override.is_empty() else tr("HUD_PAUSE_TITLE")
+				)
+				if _pause_resume_btn != null and is_instance_valid(_pause_resume_btn):
+					_pause_resume_btn.text = tr("HUD_BTN_RESUME")
+				if _pause_title_btn != null and is_instance_valid(_pause_title_btn):
+					_pause_title_btn.text = tr("HUD_BTN_RETURN_TITLE")
 			"karma":
 				show_karma_choice()
 			"dossier":
@@ -478,6 +489,8 @@ func _build_ui() -> void:
 
 	var tag_panel := UiThemeFactory.make_dossier_tag("BUNKER FILE")
 	_overlay_tag = tag_panel.get_child(0) as Label
+	if _overlay_tag != null:
+		_overlay_tag.autowrap_mode = TextServer.AUTOWRAP_OFF
 	hdr.add_child(tag_panel)
 
 	_overlay_title = UiThemeFactory.make_label("", "heading", UiThemeFactory.COL_TEXT)
@@ -716,8 +729,13 @@ func advance_dialogue() -> void:
 
 
 func _clear_overlay() -> void:
-	for c in _overlay_body.get_children():
-		c.queue_free()
+	_pause_settings_panel = null
+	_pause_resume_btn = null
+	_pause_title_btn = null
+	var existing: Array[Node] = _overlay_body.get_children()
+	for c: Node in existing:
+		_overlay_body.remove_child(c)
+		c.free()
 
 
 func _set_overlay_open(is_open: bool) -> void:
@@ -732,12 +750,19 @@ func _set_overlay_open(is_open: bool) -> void:
 func close_overlay() -> void:
 	if _overlay_kind == "karma":
 		return
+	if _pause_settings_panel != null and is_instance_valid(_pause_settings_panel):
+		if _pause_settings_panel.is_listening_for_remap():
+			_pause_settings_panel.cancel_remap_capture(false)
 	_overlay_kind = ""
 	_overlay_focus_scope.close(true)
 	if _paused:
 		_paused = false
 		pause_toggled.emit(false)
 	_set_overlay_open(false)
+
+
+func get_pause_settings_panel() -> SharedSettingsPanel:
+	return _pause_settings_panel
 
 
 func _wire_overlay_focus_neighbors() -> void:
@@ -901,7 +926,7 @@ func show_help() -> void:
 	_open_overlay_focus()
 
 
-func show_pause() -> void:
+func show_pause(initial_tab: String = "video") -> void:
 	_clear_overlay()
 	_overlay_kind = "pause"
 	if not _paused:
@@ -911,86 +936,36 @@ func show_pause() -> void:
 		_overlay_tag.text = tr("HUD_PAUSE_TAG")
 	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else tr("HUD_PAUSE_TITLE")
 
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 12)
-	_overlay_body.add_child(lang_row)
+	_pause_settings_panel = SharedSettingsPanel.new()
+	_pause_settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	_pause_settings_panel.configure(false, false, initial_tab, _overlay_focus_scope)
+	_overlay_body.add_child(_pause_settings_panel)
 
-	var lang_lbl := Label.new()
-	lang_lbl.text = tr("SETTINGS_LANGUAGE")
-	lang_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lang_row.add_child(lang_lbl)
-
-	var lang_opt := OptionButton.new()
-	lang_opt.name = "LanguageSelect"
-	lang_opt.custom_minimum_size = Vector2(220, 32)
-	var lang_sel := 0
-	for i in range(GameState.LOCALE_OPTIONS.size()):
-		var opt_entry: Dictionary = GameState.LOCALE_OPTIONS[i]
-		lang_opt.add_item(str(opt_entry["label"]), i)
-		if str(opt_entry["id"]) == GameState.locale:
-			lang_sel = i
-	lang_opt.selected = lang_sel
-	lang_opt.item_selected.connect(
-		func(idx: int):
-			var chosen_loc := str(GameState.LOCALE_OPTIONS[idx]["id"])
-			GameState.set_locale(chosen_loc, true)
-			AudioManager.play_sfx("ui_beep")
-	)
-	lang_row.add_child(lang_opt)
-
-	var first_toggle: Control = null
-	for t in [
-		{"key": "auto_camera", "label": tr("SETTINGS_AUTO_CAM_RECOMMENDED"), "val": GameState.auto_camera},
-		{"key": "bloom_enabled", "label": tr("SETTINGS_BLOOM"), "val": GameState.bloom_enabled},
-		{"key": "ssao_enabled", "label": tr("SETTINGS_SSAO_SHORT"), "val": GameState.ssao_enabled},
-		{
-			"key": "volumetric_fog_enabled",
-			"label": tr("SETTINGS_VOLUMETRIC_FOG"),
-			"val": GameState.volumetric_fog_enabled
-		},
-		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
-		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
-		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
-	]:
-		var chk := CheckButton.new()
-		chk.name = "PauseToggle_" + str(t["key"])
-		chk.text = t["label"]
-		chk.button_pressed = t["val"]
-		chk.toggled.connect(func(v: bool): GameState.set_setting(t["key"], v))
-		_overlay_body.add_child(chk)
-		if first_toggle == null:
-			first_toggle = chk
-
-	var preset_chk := CheckButton.new()
-	preset_chk.name = "PausePresetCheck"
-	preset_chk.text = tr("SETTINGS_KB_ONLY_PRESET")
-	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
-	preset_chk.toggled.connect(
-		func(v: bool): GameState.set_setting("input_preset", "keyboard_only" if v else "pc_primary")
-	)
-	_overlay_body.add_child(preset_chk)
-
-	var notif_dur_chk := CheckButton.new()
-	notif_dur_chk.name = "ExtendedNotificationDurationChk"
-	notif_dur_chk.text = tr("SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS")
-	notif_dur_chk.button_pressed = GameState.extended_notification_duration_enabled
-	notif_dur_chk.toggled.connect(func(v: bool): GameState.set_setting("extended_notification_duration_enabled", v))
-	_overlay_body.add_child(notif_dur_chk)
-
-	var res_btn := Button.new()
+	var res_btn: Button = Button.new()
 	res_btn.name = "PauseResumeBtn"
 	res_btn.text = tr("HUD_BTN_RESUME")
 	res_btn.pressed.connect(close_overlay)
 	_overlay_body.add_child(res_btn)
+	_pause_resume_btn = res_btn
 
-	var title_btn := Button.new()
+	var title_btn: Button = Button.new()
 	title_btn.name = "PauseTitleBtn"
 	title_btn.text = tr("HUD_BTN_RETURN_TITLE")
-	title_btn.pressed.connect(func(): return_to_title_requested.emit())
+	title_btn.pressed.connect(_on_pause_return_to_title_pressed)
 	_overlay_body.add_child(title_btn)
+	_pause_title_btn = title_btn
+
+	var bottom_btns: Array[Control] = [res_btn, title_btn]
+	_pause_settings_panel.set_external_focus_anchors(_overlay_close_btn, null, bottom_btns)
 
 	_set_overlay_open(true)
-	_open_overlay_focus(first_toggle)
+	var first_ctrl: Control = _pause_settings_panel.get_first_focusable()
+	_open_overlay_focus(first_ctrl)
+	_pause_settings_panel.wire_focus_neighbors()
+
+
+func _on_pause_return_to_title_pressed() -> void:
+	return_to_title_requested.emit()
 
 
 func show_karma_choice() -> void:
@@ -1032,11 +1007,27 @@ func show_karma_choice() -> void:
 
 func _input(event: InputEvent) -> void:
 	if _overlay_layer != null and _overlay_layer.visible:
+		if (
+			_pause_settings_panel != null
+			and is_instance_valid(_pause_settings_panel)
+			and _pause_settings_panel.is_listening_for_remap()
+		):
+			_pause_settings_panel.handle_remap_input(event)
+			return
 		if _overlay_focus_scope.handle_input(event, _overlay_scroll):
 			return
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if (
+		_overlay_layer != null
+		and _overlay_layer.visible
+		and _pause_settings_panel != null
+		and is_instance_valid(_pause_settings_panel)
+		and _pause_settings_panel.is_listening_for_remap()
+	):
+		_pause_settings_panel.handle_remap_input(event)
+		return
 	if (
 		_overlay_layer != null
 		and _overlay_layer.visible

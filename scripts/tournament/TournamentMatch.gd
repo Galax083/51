@@ -166,8 +166,6 @@ var _training_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusS
 var _movelist_opened_from_pause: bool = false
 var _p2_is_local: bool = false
 var _match_mode: String = "match"
-var _pause_layer: CanvasLayer = null
-var _pause_modal: ArenaPauseModal = null
 var _reconnect_layer: CanvasLayer = null
 var _reconnect_modal: GamepadReconnectModal = null
 var _p1_using_gamepad: bool = false
@@ -280,16 +278,15 @@ func _exit_tree() -> void:
 	_end_focus_scope.close(false)
 	_movelist_focus_scope.close(false)
 	_training_focus_scope.close(false)
-	if _pause_modal != null and is_instance_valid(_pause_modal):
-		_pause_modal.close_modal()
-		if _pause_modal.resume_requested.is_connected(_on_pause_resume_requested):
-			_pause_modal.resume_requested.disconnect(_on_pause_resume_requested)
-		if _pause_modal.mode_action_requested.is_connected(_on_pause_mode_action_requested):
-			_pause_modal.mode_action_requested.disconnect(_on_pause_mode_action_requested)
-		if _pause_modal.training_panel_requested.is_connected(_on_pause_training_panel_requested):
-			_pause_modal.training_panel_requested.disconnect(_on_pause_training_panel_requested)
-		if _pause_modal.return_to_hub_requested.is_connected(_on_pause_return_to_hub_requested):
-			_pause_modal.return_to_hub_requested.disconnect(_on_pause_return_to_hub_requested)
+	if _pause_overlay != null and is_instance_valid(_pause_overlay):
+		if _pause_overlay.resumed.is_connected(_on_pause_overlay_resumed):
+			_pause_overlay.resumed.disconnect(_on_pause_overlay_resumed)
+		if _pause_overlay.restart_requested.is_connected(_on_pause_restart_requested):
+			_pause_overlay.restart_requested.disconnect(_on_pause_restart_requested)
+		if _pause_overlay.exit_requested.is_connected(_on_pause_exit_requested):
+			_pause_overlay.exit_requested.disconnect(_on_pause_exit_requested)
+		if _pause_overlay.training_panel_requested.is_connected(_on_pause_training_panel_requested):
+			_pause_overlay.training_panel_requested.disconnect(_on_pause_training_panel_requested)
 	if _reconnect_modal != null and is_instance_valid(_reconnect_modal):
 		_reconnect_modal.close_modal()
 		if _reconnect_modal.pad_assigned.is_connected(_on_reconnect_pad_assigned):
@@ -493,7 +490,6 @@ func _ready() -> void:
 				_combo_drill = null
 
 	_build_hud(_arena_id_cached)
-	_build_pause_overlay()
 	_build_reconnect_overlay()
 	_refresh_controls_and_movelist()
 	if _is_training:
@@ -658,8 +654,8 @@ func _on_settings_changed() -> void:
 	if _e_card and is_instance_valid(_e_card):
 		UiThemeFactory.apply_panel_style(_e_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
 	UiThemeFactory.refresh_node_typography(self)
-	if _pause_modal != null and is_instance_valid(_pause_modal):
-		_pause_modal.refresh_theme_and_settings()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay):
+		_pause_overlay.refresh_theme_and_settings()
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 
@@ -1229,7 +1225,7 @@ func _build_hud(arena_id: String) -> void:
 	_pause_hold_panel.add_child(hold_vb)
 
 	_pause_hold_lbl = Label.new()
-	_pause_hold_lbl.text = "2P LOCALE · TIENI PREMUTO PAUSA (0.6s)"
+	_pause_hold_lbl.text = tr("MATCH_PAUSE_2P_HOLD_FMT") % PAUSE_HOLD_DURATION
 	_pause_hold_lbl.add_theme_font_size_override("font_size", 11)
 	_pause_hold_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	hold_vb.add_child(_pause_hold_lbl)
@@ -1240,8 +1236,10 @@ func _build_hud(arena_id: String) -> void:
 
 	# --- DEDICATED MATCH PAUSE OVERLAY (PROCESS_MODE_WHEN_PAUSED, visible=false during live combat) ---
 	_pause_overlay = MatchPauseOverlay.new()
+	_pause_overlay.resumed.connect(_on_pause_overlay_resumed)
 	_pause_overlay.restart_requested.connect(_on_pause_restart_requested)
 	_pause_overlay.exit_requested.connect(_on_pause_exit_requested)
+	_pause_overlay.training_panel_requested.connect(_on_pause_training_panel_requested)
 	add_child(_pause_overlay)
 
 	_rebuild_portraits()
@@ -2312,8 +2310,6 @@ func _refresh_controls_and_movelist() -> void:
 		if gset != null:
 			UiThemeFactory.set_text_color(_device_pill_lbl, gset.accent_color)
 	_refresh_movelist_text()
-	if _pause_modal != null and is_instance_valid(_pause_modal) and _movelist_body != null:
-		_pause_modal.set_movelist_text(_movelist_body.text)
 	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
 		_pause_overlay.refresh_live_data(_build_pause_context())
 	if _combo_drill != null and is_instance_valid(_combo_drill) and _drill_input_lbl != null:
@@ -2338,7 +2334,7 @@ func _open_movelist(requested_slot: int = -1, from_pause: bool = false) -> void:
 		return
 	if _reconnect_modal != null and _reconnect_modal.visible:
 		return
-	if _pause_modal != null and _pause_modal.visible:
+	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
 		return
 	_movelist_opened_from_pause = from_pause
 	if requested_slot == 1 or requested_slot == 2:
@@ -2363,7 +2359,9 @@ func _close_movelist(allow_return_to_pause: bool = true) -> void:
 	if not was_open:
 		return
 	var reconnect_active: bool = _reconnect_modal != null and _reconnect_modal.visible
-	var pause_active: bool = _pause_modal != null and is_instance_valid(_pause_modal) and _pause_modal.visible
+	var pause_active: bool = (
+		_pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open()
+	)
 	var debug_paused: bool = (
 		has_node("/root/TimeScaleManager") and bool(get_node("/root/TimeScaleManager").call("is_debug_paused"))
 	)
@@ -3531,8 +3529,6 @@ func _finish_match() -> void:
 	_end_camera_cut()
 	_phase = "match_end"
 	_banner_lbl.visible = false
-	if _pause_modal != null and _pause_modal.visible:
-		_pause_modal.close_modal()
 	_end_panel.visible = true
 	_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
 	if _rematch_btn != null and is_instance_valid(_rematch_btn):
@@ -3728,8 +3724,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_close_movelist()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause"):
-		if not event.is_echo() and _is_pausable_phase() and (_reconnect_modal == null or not _reconnect_modal.visible):
-			open_pause_menu()
+		if (
+			not event.is_echo()
+			and _is_pausable_phase()
+			and (_reconnect_modal == null or not _reconnect_modal.visible)
+			and (_pause_overlay == null or not _pause_overlay.is_overlay_open())
+		):
+			if _p2_is_local:
+				_start_pause_hold()
+			else:
+				open_pause_menu()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_released("pause"):
 		_cancel_pause_hold()
@@ -3828,18 +3832,39 @@ func _build_pause_context() -> Dictionary:
 func _open_pause_overlay(initial_tab: int) -> void:
 	if _pause_overlay == null or not is_instance_valid(_pause_overlay):
 		return
+	if _pause_overlay.is_overlay_open():
+		return
+	if _reconnect_modal != null and _reconnect_modal.visible:
+		return
+	if not _is_pausable_phase():
+		return
 	if _movelist_overlay != null and _movelist_overlay.visible:
 		_movelist_overlay.close_overlay(false)
 	_movelist_paused = false
 	if _movelist_panel:
 		_movelist_panel.visible = false
+	if _training_focus_scope.is_open():
+		_training_focus_scope.close(false)
 	_pause_overlay.open_overlay(initial_tab, _build_pause_context())
+
+
+func _start_pause_hold() -> void:
+	if not _p2_is_local or not _is_pausable_phase():
+		return
+	_pause_hold_active = true
+	_pause_hold_elapsed = 0.0
+	if _pause_hold_bar:
+		_pause_hold_bar.ratio = 0.0
+	if _pause_hold_lbl:
+		_pause_hold_lbl.text = tr("MATCH_PAUSE_2P_HOLD_FMT") % PAUSE_HOLD_DURATION
+	if _pause_hold_panel:
+		_pause_hold_panel.visible = true
 
 
 func _update_pause_hold(delta: float) -> void:
 	if not _pause_hold_active:
 		return
-	if not _p2_is_local or _phase == "match_end" or not Input.is_action_pressed("pause"):
+	if not _p2_is_local or not _is_pausable_phase() or not Input.is_action_pressed("pause"):
 		_cancel_pause_hold()
 		return
 	var unscaled_dt: float = delta / maxf(0.05, Engine.time_scale)
@@ -3849,7 +3874,7 @@ func _update_pause_hold(delta: float) -> void:
 		_pause_hold_bar.ratio = progress
 	if _pause_hold_lbl:
 		_pause_hold_lbl.text = (
-			"2P LOCALE · TIENI PREMUTO PAUSA (%.1fs)" % maxf(0.0, PAUSE_HOLD_DURATION - _pause_hold_elapsed)
+			tr("MATCH_PAUSE_2P_HOLD_FMT") % maxf(0.0, PAUSE_HOLD_DURATION - _pause_hold_elapsed)
 		)
 	if _pause_hold_elapsed >= PAUSE_HOLD_DURATION:
 		_cancel_pause_hold()
@@ -3879,8 +3904,8 @@ func _on_pause_exit_requested() -> void:
 	_end_focus_scope.close(false)
 	_close_movelist(false)
 	_training_focus_scope.close(false)
-	if _pause_modal != null and _pause_modal.visible:
-		_pause_modal.close_modal()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay):
+		_pause_overlay.close_immediate(false)
 	_reset_time_scale()
 	_return_to_hub_or_title()
 
@@ -3889,8 +3914,6 @@ func _return_to_hub_with_overlay(overlay_id: String) -> void:
 	_cancel_pause_hold()
 	if _pause_overlay != null and is_instance_valid(_pause_overlay):
 		_pause_overlay.close_immediate(false)
-	if _pause_modal != null and _pause_modal.visible:
-		_pause_modal.close_modal()
 	_end_focus_scope.close(false)
 	_close_movelist(false)
 	_training_focus_scope.close(false)
@@ -4104,8 +4127,8 @@ func _on_gamepad_disconnected(device_id: int, player_slot: int) -> void:
 		_slot_disconnected[2] = true
 		_slot_bound_device[2] = -1
 
-	if _pause_modal != null and _pause_modal.visible:
-		_pause_modal.close_modal()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
+		_pause_overlay.close_immediate(false)
 	var tree: SceneTree = get_tree()
 	if tree != null:
 		tree.paused = true
@@ -4186,8 +4209,8 @@ func _on_reconnect_resume_requested() -> void:
 func _on_reconnect_return_to_hub() -> void:
 	if _reconnect_modal != null:
 		_reconnect_modal.close_modal()
-	if _pause_modal != null and _pause_modal.visible:
-		_pause_modal.close_modal()
+	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
+		_pause_overlay.close_immediate(false)
 	_reset_time_scale()
 	_return_to_hub_or_title()
 
@@ -4197,7 +4220,9 @@ func get_reconnect_modal() -> GamepadReconnectModal:
 
 
 func _is_pause_or_movelist_open() -> bool:
-	var pause_open: bool = _pause_modal != null and is_instance_valid(_pause_modal) and _pause_modal.visible
+	var pause_open: bool = (
+		_pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open()
+	)
 	var movelist_open: bool = (
 		_movelist_paused
 		or (_movelist_overlay != null and is_instance_valid(_movelist_overlay) and _movelist_overlay.visible)
@@ -4213,21 +4238,6 @@ func _set_match_paused(paused: bool) -> void:
 		get_node("/root/TimeScaleManager").call("sync_pause_state")
 
 
-func _build_pause_overlay() -> void:
-	_pause_layer = CanvasLayer.new()
-	_pause_layer.name = "ArenaPauseLayer"
-	_pause_layer.layer = 18
-	_pause_layer.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
-	add_child(_pause_layer)
-
-	_pause_modal = ArenaPauseModal.new()
-	_pause_modal.resume_requested.connect(_on_pause_resume_requested)
-	_pause_modal.mode_action_requested.connect(_on_pause_mode_action_requested)
-	_pause_modal.training_panel_requested.connect(_on_pause_training_panel_requested)
-	_pause_modal.return_to_hub_requested.connect(_on_pause_return_to_hub_requested)
-	_pause_layer.add_child(_pause_modal)
-
-
 func _is_pausable_phase() -> bool:
 	if _end_panel != null and _end_panel.visible:
 		return false
@@ -4236,49 +4246,41 @@ func _is_pausable_phase() -> bool:
 	)
 
 
-func open_pause_menu() -> void:
-	if _pause_modal == null or _pause_modal.visible:
-		return
-	if _reconnect_modal != null and _reconnect_modal.visible:
-		return
-	if not _is_pausable_phase():
-		return
-	if _movelist_overlay != null and _movelist_overlay.visible:
-		_movelist_overlay.close_overlay(false)
-	_movelist_paused = false
-	if _training_focus_scope.is_open():
-		_training_focus_scope.close(false)
-	_refresh_movelist_text()
-	var mv_text: String = _movelist_body.text if _movelist_body != null else ""
-	_set_match_paused(true)
-	_pause_modal.open_modal(_is_training, _match_mode == "tournament_bracket", mv_text)
+func open_pause_menu(initial_tab: int = MatchPauseOverlay.TAB_RESUME) -> void:
+	_open_pause_overlay(initial_tab)
 
 
 func close_pause_menu() -> void:
-	if _pause_modal != null and _pause_modal.visible:
-		_pause_modal.close_modal()
-	_set_match_paused(false)
+	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
+		_pause_overlay.close_immediate(true)
+	else:
+		_set_match_paused(false)
 	var vp: Viewport = get_viewport()
 	if vp != null:
 		vp.gui_release_focus()
 
 
 func _close_pause_modal(unpause: bool = true) -> void:
-	if _pause_modal != null and is_instance_valid(_pause_modal) and _pause_modal.visible:
-		_pause_modal.close_modal()
-	if unpause:
+	if _pause_overlay != null and is_instance_valid(_pause_overlay) and _pause_overlay.is_overlay_open():
+		_pause_overlay.close_immediate(unpause)
+	elif unpause:
 		_set_match_paused(false)
+	if unpause:
 		var vp: Viewport = get_viewport()
 		if vp != null:
 			vp.gui_release_focus()
 
 
-func get_pause_modal() -> ArenaPauseModal:
-	return _pause_modal
+func get_pause_overlay() -> MatchPauseOverlay:
+	return _pause_overlay
+
+
+func get_pause_modal() -> MatchPauseOverlay:
+	return _pause_overlay
 
 
 func get_pause_layer() -> CanvasLayer:
-	return _pause_layer
+	return _pause_overlay
 
 
 func _restart_current_match() -> void:
@@ -4297,36 +4299,16 @@ func _restart_current_match() -> void:
 	_start_round()
 
 
-func _on_pause_resume_requested() -> void:
-	close_pause_menu()
-
-
-func _on_pause_mode_action_requested() -> void:
-	if _pause_modal != null and _pause_modal.visible:
-		_pause_modal.close_modal()
-	_reset_time_scale()
-	var tree: SceneTree = get_tree()
-	if tree != null:
-		tree.paused = false
+func _on_pause_overlay_resumed() -> void:
 	var vp: Viewport = get_viewport()
 	if vp != null:
 		vp.gui_release_focus()
-	if _is_training:
-		reset_training_state()
-	else:
-		_restart_current_match()
 
 
 func _on_pause_training_panel_requested() -> void:
 	close_pause_menu()
 	if _is_training:
 		_set_training_panel_open(true)
-
-
-func _on_pause_return_to_hub_requested() -> void:
-	if _pause_modal != null and _pause_modal.visible:
-		_pause_modal.close_modal()
-	_return_to_hub_or_title()
 
 
 func _set_training_panel_open(open: bool) -> void:

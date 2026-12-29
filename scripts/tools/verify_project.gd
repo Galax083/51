@@ -5490,9 +5490,9 @@ func _ready() -> void:
 		if hud_inst != null:
 			add_child(hud_inst)
 			GameState.reduce_flash_enabled = false
-			hud_inst.show_pause()
+			hud_inst.show_pause("accessibility")
 			var rf_chk: CheckButton = (
-				hud_inst.find_child("PauseToggle_reduce_flash_enabled", true, false) as CheckButton
+				hud_inst.find_child("AccessFlashCheck", true, false) as CheckButton
 			)
 			if rf_chk != null and not rf_chk.button_pressed:
 				rf_chk.button_pressed = true
@@ -6079,13 +6079,26 @@ func _ready() -> void:
 		"InputMap Arena Ergonomics: training_reset/training_panel_toggle bindings, zero combat conflict & dynamic glyphs OK"
 	)
 
-	# 2. ArenaPauseModal across all pausable phases, TimeScaleManager preservation, settings persistence
-	# & bracket forfeit confirm
+	# 2. MatchPauseOverlay consolidation: zero ArenaPauseModal, all pausable phases, TimeScaleManager
+	# preservation, 3-2-1 countdown, 2P hold-to-pause, movelist cards + P1/P2 switcher, SharedSettingsPanel
+	# live persistence & bracket forfeit confirm
 	var pause_all_phases_ok: bool = false
 	var pause_timescale_ok: bool = false
 	var pause_settings_ok: bool = false
+	var pause_movelist_ok: bool = false
+	var pause_2p_hold_ok: bool = false
 	var pause_forfeit_ok: bool = false
 	if pm_match_ps != null:
+		var prev_master_v: float = GameState.master_volume
+		var prev_music_v: float = GameState.music_volume
+		var prev_sfx_v: float = GameState.sfx_volume
+		var prev_rf_v: bool = GameState.reduce_flash_enabled
+		var prev_shake_v: float = GameState.screen_shake_percent
+		var prev_hc_v: bool = GameState.high_contrast_enabled
+		var prev_scale_v: float = GameState.ui_text_scale
+		var prev_cap_v: bool = GameState.captions_enabled
+		var prev_loc_v: String = GameState.locale
+
 		GameState.pending_match = {
 			"player_id": "nastysean",
 			"opponent_id": "sonny_sawjer",
@@ -6097,8 +6110,9 @@ func _ready() -> void:
 		var pause_m: Node = pm_match_ps.instantiate()
 		add_child(pause_m)
 		await get_tree().process_frame
-		var pmodal: ArenaPauseModal = pause_m.call("get_pause_modal") as ArenaPauseModal
-		pause_all_phases_ok = pmodal != null
+		var poverlay: MatchPauseOverlay = pause_m.call("get_pause_overlay") as MatchPauseOverlay
+		var no_legacy_modal: bool = pause_m.find_child("ArenaPauseModal", true, false) == null
+		pause_all_phases_ok = poverlay != null and no_legacy_modal
 		var pause_ev := InputEventAction.new()
 		pause_ev.action = "pause"
 		pause_ev.pressed = true
@@ -6108,22 +6122,27 @@ func _ready() -> void:
 		for ph: String in ["vs_intro", "intro", "fight", "ko_slowmo", "round_end"]:
 			pause_m.set("_phase", ph)
 			pause_m.call("_unhandled_input", pause_ev)
-			var resume_btn_p: Button = (
-				pmodal.find_child("ResumeButton", true, false) as Button if pmodal != null else null
+			var nav0: Button = (
+				poverlay.find_child("PauseNavBtn_0", true, false) as Button if poverlay != null else null
 			)
 			if not (
 				get_tree().paused
-				and pmodal != null
-				and pmodal.visible
-				and resume_btn_p != null
-				and resume_btn_p.has_focus()
+				and poverlay != null
+				and poverlay.visible
+				and nav0 != null
+				and nav0.has_focus()
 			):
 				pause_all_phases_ok = false
-			pmodal._input(cancel_ev if ph == "fight" else pause_ev)
-			if get_tree().paused or (pmodal != null and pmodal.visible):
+			await get_tree().process_frame
+			poverlay._unhandled_input(cancel_ev if ph == "fight" else pause_ev)
+			if not poverlay.is_counting_down():
+				pause_all_phases_ok = false
+			poverlay.advance_countdown_for_test(2.0)
+			if get_tree().paused or poverlay.visible:
 				pause_all_phases_ok = false
 
-		# Verify TimeScaleManager preservation across pause/resume during ko_slowmo
+		# Verify TimeScaleManager preservation across pause/resume countdown during ko_slowmo,
+		# full movelist cards, and live SharedSettingsPanel audio/accessibility/locale persistence
 		pause_m.set("_phase", "ko_slowmo")
 		pause_m.set("_round_timer", 55.5)
 		var fighters_p: Dictionary = pause_m.call("debug_get_fighters")
@@ -6133,16 +6152,94 @@ func _ready() -> void:
 		TimeScaleManager.request_scale("ko_slowmo", 0.25, TimeScaleManager.PRIORITY_KO_SLOWMO, -1.0)
 		pause_m.call("_unhandled_input", pause_ev)
 		var scale_paused_ok: bool = get_tree().paused and is_equal_approx(Engine.time_scale, 1.0)
-		# Verify setting toggle persists via GameState.set_setting
-		var bloom_chk: CheckButton = pmodal.find_child("SettingToggle_bloom_enabled", true, false) as CheckButton
-		if bloom_chk != null:
-			bloom_chk.button_pressed = not prev_bloom_ergo
-			pause_settings_ok = (GameState.bloom_enabled == (not prev_bloom_ergo))
-			bloom_chk.button_pressed = prev_bloom_ergo
-		pmodal._input(pause_ev)
+
+		# Movelist tab check (full move cards for nastysean)
+		poverlay.select_tab(MatchPauseOverlay.TAB_MOVELIST, false)
+		pause_movelist_ok = poverlay.get_movelist_rows_count() >= 10
+
+		# Settings tab check (SharedSettingsPanel 4 tabs + live audio/accessibility/locale)
+		poverlay.select_tab(MatchPauseOverlay.TAB_SETTINGS, false)
+		var sp: SharedSettingsPanel = poverlay.get_settings_panel()
+		if sp != null:
+			var sp_tabs_ok: bool = (
+				sp.find_child("SettingsTab_video", true, false) != null
+				and sp.find_child("SettingsTab_audio", true, false) != null
+				and sp.find_child("SettingsTab_controls", true, false) != null
+				and sp.find_child("SettingsTab_accessibility", true, false) != null
+				and sp.find_child("LanguageSelect", true, false) != null
+			)
+			sp.select_tab("video")
+			var bloom_chk: CheckButton = sp.find_child("VideoToggle_bloom_enabled", true, false) as CheckButton
+			var bloom_ok: bool = false
+			if bloom_chk != null:
+				bloom_chk.button_pressed = not prev_bloom_ergo
+				bloom_ok = (GameState.bloom_enabled == (not prev_bloom_ergo))
+				bloom_chk.button_pressed = prev_bloom_ergo
+			sp.select_tab("audio")
+			var m_sl: HSlider = sp.find_child("AudioSlider_master_volume", true, false) as HSlider
+			var mu_sl: HSlider = sp.find_child("AudioSlider_music_volume", true, false) as HSlider
+			var sfx_sl: HSlider = sp.find_child("AudioSlider_sfx_volume", true, false) as HSlider
+			var audio_ok: bool = false
+			if m_sl != null and mu_sl != null and sfx_sl != null:
+				m_sl.value = 0.45
+				mu_sl.value = 0.35
+				sfx_sl.value = 0.55
+				audio_ok = (
+					is_equal_approx(GameState.master_volume, 0.45)
+					and is_equal_approx(GameState.music_volume, 0.35)
+					and is_equal_approx(GameState.sfx_volume, 0.55)
+				)
+			sp.select_tab("accessibility")
+			var rf_p: CheckButton = sp.find_child("AccessFlashCheck", true, false) as CheckButton
+			var sh_p: HSlider = sp.find_child("AccessShakeSlider", true, false) as HSlider
+			var hc_p: CheckButton = sp.find_child("HighContrastChk", true, false) as CheckButton
+			var ts_p: HSlider = sp.find_child("UiTextScaleSlider", true, false) as HSlider
+			var cap_p: CheckButton = sp.find_child("CaptionsEnabledChk", true, false) as CheckButton
+			var access_ok: bool = false
+			if rf_p != null and sh_p != null and hc_p != null and ts_p != null and cap_p != null:
+				rf_p.button_pressed = not prev_rf_v
+				sh_p.value = 0.30
+				hc_p.button_pressed = not prev_hc_v
+				ts_p.value = 1.25
+				cap_p.button_pressed = not prev_cap_v
+				access_ok = (
+					GameState.reduce_flash_enabled == (not prev_rf_v)
+					and is_equal_approx(GameState.screen_shake_percent, 0.30)
+					and GameState.high_contrast_enabled == (not prev_hc_v)
+					and is_equal_approx(GameState.ui_text_scale, 1.25)
+					and GameState.captions_enabled == (not prev_cap_v)
+				)
+			var loc_target: String = "en" if prev_loc_v != "en" else "it"
+			GameState.set_locale(loc_target, false)
+			var title_p: Label = poverlay.find_child("PauseOverlayTitle", true, false) as Label
+			var loc_ok: bool = title_p != null and title_p.text == tr("MATCH_PAUSE_TITLE")
+			pause_settings_ok = sp_tabs_ok and bloom_ok and audio_ok and access_ok and loc_ok
+
+		# Restore settings
+		GameState.set_setting("master_volume", prev_master_v)
+		GameState.set_setting("music_volume", prev_music_v)
+		GameState.set_setting("sfx_volume", prev_sfx_v)
+		GameState.set_setting("reduce_flash_enabled", prev_rf_v)
+		GameState.set_setting("screen_shake_percent", prev_shake_v)
+		GameState.set_setting("high_contrast_enabled", prev_hc_v)
+		GameState.set_setting("ui_text_scale", prev_scale_v)
+		GameState.set_setting("captions_enabled", prev_cap_v)
+		GameState.set_locale(prev_loc_v, false)
+
+		# Resume via 3-2-1 countdown (including cancel & re-trigger)
+		await get_tree().process_frame
+		poverlay.start_resume_countdown()
+		var cd_started: bool = poverlay.is_counting_down() and get_tree().paused
+		poverlay._unhandled_input(cancel_ev)
+		var cd_cancelled: bool = (not poverlay.is_counting_down()) and poverlay.visible and get_tree().paused
+		poverlay.start_resume_countdown()
+		poverlay.advance_countdown_for_test(2.0)
 		pause_timescale_ok = (
 			scale_paused_ok
+			and cd_started
+			and cd_cancelled
 			and (not get_tree().paused)
+			and (not poverlay.visible)
 			and is_equal_approx(Engine.time_scale, 0.25)
 			and is_equal_approx(p1_p.hp, 640.0)
 			and is_equal_approx(float(pause_m.get("_round_timer")), 55.5)
@@ -6151,29 +6248,95 @@ func _ready() -> void:
 		remove_child(pause_m)
 		pause_m.free()
 
-		# Verify inline forfeit confirmation for tournament_bracket
-		GameState.pending_match["mode"] = "tournament_bracket"
+		# Verify local 2P hold-to-pause (0.6s hold bar + early cancel + P1/P2 movelist switcher)
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"mode": "match",
+			"best_of": 3,
+			"p2_control_mode": "shared_kb",
+		}
+		var local_m: Node = pm_match_ps.instantiate()
+		add_child(local_m)
+		await get_tree().process_frame
+		local_m.set("_phase", "fight")
+		var loverlay: MatchPauseOverlay = local_m.call("get_pause_overlay") as MatchPauseOverlay
+		Input.action_press("pause")
+		local_m.call("_unhandled_input", pause_ev)
+		var hold_started: bool = bool(local_m.get("_pause_hold_active")) and (not get_tree().paused)
+		local_m.call("_update_pause_hold", 0.25)
+		var hold_partial: bool = bool(local_m.get("_pause_hold_active")) and (not loverlay.visible)
+		Input.action_release("pause")
+		local_m.call("_update_pause_hold", 0.05)
+		var hold_cancelled: bool = not bool(local_m.get("_pause_hold_active"))
+		Input.action_press("pause")
+		local_m.call("_unhandled_input", pause_ev)
+		local_m.call("_update_pause_hold", 0.35)
+		local_m.call("_update_pause_hold", 0.35)
+		Input.action_release("pause")
+		var hold_opened: bool = loverlay != null and loverlay.visible and get_tree().paused
+		var p2_switch_ok: bool = false
+		if hold_opened:
+			loverlay.select_tab(MatchPauseOverlay.TAB_MOVELIST, false)
+			var p2_btn: Button = loverlay.find_child("MovelistP2Btn", true, false) as Button
+			if p2_btn != null and p2_btn.visible:
+				loverlay.set_movelist_slot(2)
+				var mv_title: Label = loverlay.find_child("PauseMovelistTitle", true, false) as Label
+				p2_switch_ok = (
+					loverlay.get_movelist_slot() == 2
+					and mv_title != null
+					and mv_title.text.to_upper().contains("SONNY")
+					and loverlay.get_movelist_rows_count() > 0
+				)
+			loverlay.close_immediate(true)
+		pause_2p_hold_ok = hold_started and hold_partial and hold_cancelled and hold_opened and p2_switch_ok
+		TimeScaleManager.clear_all()
+		remove_child(local_m)
+		local_m.free()
+
+		# Verify tournament_bracket forfeit confirmation tab
+		GameState.pending_match = {
+			"player_id": "nastysean",
+			"opponent_id": "sonny_sawjer",
+			"arena_id": "owl_cave_arena",
+			"mode": "tournament_bracket",
+			"best_of": 3,
+			"p2_control_mode": "cpu",
+		}
 		var br_m: Node = pm_match_ps.instantiate()
 		add_child(br_m)
 		await get_tree().process_frame
 		br_m.set("_phase", "fight")
 		br_m.call("_unhandled_input", pause_ev)
-		var br_modal: ArenaPauseModal = br_m.call("get_pause_modal") as ArenaPauseModal
-		if br_modal != null and br_modal.visible:
-			var ret_btn: Button = br_modal.find_child("ReturnToHubButton", true, false) as Button
-			if ret_btn != null:
-				ret_btn.emit_signal("pressed")
-				var confirm_shown: bool = br_modal.is_forfeit_confirm_visible()
-				br_modal._input(cancel_ev)
-				var confirm_cancelled: bool = (not br_modal.is_forfeit_confirm_visible()) and br_modal.visible
-				br_modal._input(pause_ev)
-				pause_forfeit_ok = confirm_shown and confirm_cancelled and (not get_tree().paused)
+		var br_overlay: MatchPauseOverlay = br_m.call("get_pause_overlay") as MatchPauseOverlay
+		if br_overlay != null and br_overlay.visible:
+			br_overlay.select_tab(MatchPauseOverlay.TAB_EXIT, false)
+			var confirm_shown: bool = br_overlay.is_forfeit_confirm_visible()
+			var cancel_btn: Button = br_overlay.find_child("ExitCancelButton", true, false) as Button
+			var confirm_btn: Button = br_overlay.find_child("ExitConfirmButton", true, false) as Button
+			br_overlay.close_immediate(true)
+			pause_forfeit_ok = confirm_shown and cancel_btn != null and confirm_btn != null and (not get_tree().paused)
 		TimeScaleManager.clear_all()
 		remove_child(br_m)
 		br_m.free()
 	_check(
-		pause_all_phases_ok and pause_timescale_ok and pause_settings_ok and pause_forfeit_ok,
-		"ArenaPauseModal: all phases, TimeScaleManager preservation, settings persistence & bracket forfeit confirm OK"
+		(
+			pause_all_phases_ok
+			and pause_timescale_ok
+			and pause_settings_ok
+			and pause_movelist_ok
+			and pause_2p_hold_ok
+			and pause_forfeit_ok
+		),
+		"MatchPauseOverlay: all phases=%s, TimeScaleManager=%s, settings=%s, movelist=%s, 2P hold=%s, forfeit=%s OK" % [
+			pause_all_phases_ok,
+			pause_timescale_ok,
+			pause_settings_ok,
+			pause_movelist_ok,
+			pause_2p_hold_ok,
+			pause_forfeit_ok,
+		]
 	)
 
 	# 3. Training mode InputMap actions, dynamic HUD prompts & training panel focus lifecycle
@@ -7566,7 +7729,7 @@ func _verify_notification_duration_settings() -> void:
 	var hud_ok: bool = false
 	var hud_inst := GameHud.new()
 	add_child(hud_inst)
-	hud_inst.show_pause()
+	hud_inst.show_pause("accessibility")
 	var hud_chk: CheckButton = hud_inst.find_child("ExtendedNotificationDurationChk", true, false) as CheckButton
 	if hud_chk != null and hud_chk.button_pressed == false:
 		hud_chk.button_pressed = true
@@ -7787,8 +7950,9 @@ func _verify_focus_coordinator_and_joypad_remapping() -> void:
 	var pause_ok: bool = (
 		pause_owner != null
 		and is_instance_valid(pause_owner)
-		and str(pause_owner.name) == "PauseToggle_auto_camera"
+		and str(pause_owner.name) == "SettingsTab_video"
 		and not pause_owner.focus_neighbor_bottom.is_empty()
+		and not pause_owner.focus_neighbor_right.is_empty()
 		and UiFocusManager.get_scope_depth() >= 1
 	)
 	hud_f.close_overlay()
