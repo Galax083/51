@@ -202,9 +202,7 @@ func refresh_joypad_cache() -> void:
 	_extract_joy_action_bindings(
 		["block"], [JOY_BUTTON_LEFT_SHOULDER], [], _joy_block_buttons, _joy_block_axes, _joy_block_axis_signs
 	)
-	_extract_joy_action_bindings(
-		["jump"], [JOY_BUTTON_A], [], _joy_jump_buttons, _joy_jump_axes, _joy_jump_axis_signs
-	)
+	_extract_joy_action_bindings(["jump"], [JOY_BUTTON_A], [], _joy_jump_buttons, _joy_jump_axes, _joy_jump_axis_signs)
 	_extract_joy_action_bindings(
 		["dash_step"], [JOY_BUTTON_LEFT_STICK], [], _joy_dash_buttons, _joy_dash_axes, _joy_dash_axis_signs
 	)
@@ -726,7 +724,5 @@ func is_event_special_pressed(event: InputEvent) -> bool:
 				and (ke.physical_keycode == SHARED_P2_SPECIAL_PRIMARY or ke.physical_keycode == SHARED_P2_SPECIAL_ALT)
 			)
 		PROFILE_JOYPAD_SLOT:
-			return _matches_joy_event_pressed(
-				event, _joy_special_buttons, _joy_special_axes, _joy_special_axis_signs
-			)
+			return _matches_joy_event_pressed(event, _joy_special_buttons, _joy_special_axes, _joy_special_axis_signs)
 	return false

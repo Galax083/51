@@ -431,7 +431,11 @@ func _build_ui() -> void:
 	top_hbox.add_child(status_dot)
 
 	_context_lbl = UiThemeFactory.make_label(
-		"TORNEO SHADOW SLUG · ROUND 1 · BO3", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+		"TORNEO SHADOW SLUG · ROUND 1 · BO3",
+		"caption",
+		UiThemeFactory.get_subtext_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	_context_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_subtext_labels.append(_context_lbl)
@@ -577,11 +581,7 @@ func _build_ui() -> void:
 	footer_strip.add_child(footer_hbox)
 
 	_footer_hint_lbl = UiThemeFactory.make_label(
-		"",
-		"caption",
-		UiThemeFactory.get_subtext_color(),
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+		"", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	_footer_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_subtext_labels.append(_footer_hint_lbl)
@@ -646,11 +646,7 @@ func _build_ui() -> void:
 	cd_vbox.add_child(_countdown_bar)
 
 	_countdown_sub_lbl = UiThemeFactory.make_label(
-		"",
-		"caption",
-		UiThemeFactory.get_subtext_color(),
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+		"", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	_countdown_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtext_labels.append(_countdown_sub_lbl)
@@ -1242,7 +1238,11 @@ func _make_move_row(move_name: String, input_str: String, badges: Array[Dictiona
 	hbox.add_child(left_col)
 
 	var name_lbl := UiThemeFactory.make_label(
-		move_name, "label", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
+		move_name,
+		"label",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	left_col.add_child(name_lbl)
 

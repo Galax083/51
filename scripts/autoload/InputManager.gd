@@ -34,44 +34,176 @@ const BINDING_SLOT_COUNT := 2
 
 const REMAPPABLE_ACTIONS: Array[Dictionary] = [
 	# Combat
-	{"action": "attack_light", "category": "combat", "label": "INPUT_ACTION_ATTACK_LIGHT", "aliases": ["atk_1", "ability"], "tokens": ["LIGHT", "ATK1"]},
-	{"action": "attack_heavy", "category": "combat", "label": "INPUT_ACTION_ATTACK_HEAVY", "aliases": ["atk_2"], "tokens": ["HEAVY", "ATK2"]},
-	{"action": "substitution", "category": "combat", "label": "INPUT_ACTION_SUBSTITUTION", "aliases": ["atk_3"], "tokens": ["SUBSTITUTION", "ATK3"]},
-	{"action": "special_move", "category": "combat", "label": "INPUT_ACTION_SPECIAL", "aliases": ["atk_4", "jankie_link"], "tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]},
-	{"action": "transform_form", "category": "combat", "label": "INPUT_ACTION_TRANSFORM", "aliases": [], "tokens": ["TRANSFORM"]},
+	{
+		"action": "attack_light",
+		"category": "combat",
+		"label": "INPUT_ACTION_ATTACK_LIGHT",
+		"aliases": ["atk_1", "ability"],
+		"tokens": ["LIGHT", "ATK1"]
+	},
+	{
+		"action": "attack_heavy",
+		"category": "combat",
+		"label": "INPUT_ACTION_ATTACK_HEAVY",
+		"aliases": ["atk_2"],
+		"tokens": ["HEAVY", "ATK2"]
+	},
+	{
+		"action": "substitution",
+		"category": "combat",
+		"label": "INPUT_ACTION_SUBSTITUTION",
+		"aliases": ["atk_3"],
+		"tokens": ["SUBSTITUTION", "ATK3"]
+	},
+	{
+		"action": "special_move",
+		"category": "combat",
+		"label": "INPUT_ACTION_SPECIAL",
+		"aliases": ["atk_4", "jankie_link"],
+		"tokens": ["SPECIAL", "ATK4", "JANKIE_LINK"]
+	},
+	{
+		"action": "transform_form",
+		"category": "combat",
+		"label": "INPUT_ACTION_TRANSFORM",
+		"aliases": [],
+		"tokens": ["TRANSFORM"]
+	},
 	{"action": "jump", "category": "combat", "label": "INPUT_ACTION_JUMP", "aliases": [], "tokens": ["JUMP"]},
 	{"action": "dash_step", "category": "combat", "label": "INPUT_ACTION_DASH", "aliases": [], "tokens": ["DASH"]},
 	{"action": "block", "category": "combat", "label": "INPUT_ACTION_BLOCK", "aliases": [], "tokens": ["BLOCK"]},
 	{"action": "grab_move", "category": "combat", "label": "INPUT_ACTION_GRAB", "aliases": [], "tokens": ["GRAB"]},
 	# Movement
-	{"action": "move_forward", "category": "movement", "label": "INPUT_ACTION_MOVE_FORWARD", "aliases": [], "tokens": ["FWD"]},
-	{"action": "move_back", "category": "movement", "label": "INPUT_ACTION_MOVE_BACK", "aliases": [], "tokens": ["BACK"]},
+	{
+		"action": "move_forward",
+		"category": "movement",
+		"label": "INPUT_ACTION_MOVE_FORWARD",
+		"aliases": [],
+		"tokens": ["FWD"]
+	},
+	{
+		"action": "move_back",
+		"category": "movement",
+		"label": "INPUT_ACTION_MOVE_BACK",
+		"aliases": [],
+		"tokens": ["BACK"]
+	},
 	{"action": "move_left", "category": "movement", "label": "INPUT_ACTION_MOVE_LEFT", "aliases": [], "tokens": []},
 	{"action": "move_right", "category": "movement", "label": "INPUT_ACTION_MOVE_RIGHT", "aliases": [], "tokens": []},
 	# Camera
-	{"action": "cam_left", "category": "camera", "label": "INPUT_ACTION_CAM_LEFT", "aliases": [], "tokens": ["CAM_LEFT"]},
-	{"action": "cam_right", "category": "camera", "label": "INPUT_ACTION_CAM_RIGHT", "aliases": [], "tokens": ["CAM_RIGHT"]},
+	{
+		"action": "cam_left",
+		"category": "camera",
+		"label": "INPUT_ACTION_CAM_LEFT",
+		"aliases": [],
+		"tokens": ["CAM_LEFT"]
+	},
+	{
+		"action": "cam_right",
+		"category": "camera",
+		"label": "INPUT_ACTION_CAM_RIGHT",
+		"aliases": [],
+		"tokens": ["CAM_RIGHT"]
+	},
 	{"action": "cam_up", "category": "camera", "label": "INPUT_ACTION_CAM_UP", "aliases": [], "tokens": ["CAM_UP"]},
-	{"action": "cam_down", "category": "camera", "label": "INPUT_ACTION_CAM_DOWN", "aliases": [], "tokens": ["CAM_DOWN"]},
-	{"action": "toggle_auto_cam", "category": "camera", "label": "INPUT_ACTION_TOGGLE_AUTO_CAM", "aliases": [], "tokens": ["AUTO_CAM"]},
-	{"action": "cam_orbit_hold", "category": "camera", "label": "INPUT_ACTION_CAM_ORBIT_HOLD", "aliases": [], "tokens": ["CAM_HOLD"]},
+	{
+		"action": "cam_down",
+		"category": "camera",
+		"label": "INPUT_ACTION_CAM_DOWN",
+		"aliases": [],
+		"tokens": ["CAM_DOWN"]
+	},
+	{
+		"action": "toggle_auto_cam",
+		"category": "camera",
+		"label": "INPUT_ACTION_TOGGLE_AUTO_CAM",
+		"aliases": [],
+		"tokens": ["AUTO_CAM"]
+	},
+	{
+		"action": "cam_orbit_hold",
+		"category": "camera",
+		"label": "INPUT_ACTION_CAM_ORBIT_HOLD",
+		"aliases": [],
+		"tokens": ["CAM_HOLD"]
+	},
 	# Hub & World
-	{"action": "interact", "category": "hub_world", "label": "INPUT_ACTION_INTERACT", "aliases": [], "tokens": ["INTERACT"]},
-	{"action": "hub_interact", "category": "hub_world", "label": "INPUT_ACTION_HUB_INTERACT", "aliases": [], "tokens": ["HUB_INTERACT"]},
-	{"action": "hub_quick_menu", "category": "hub_world", "label": "INPUT_ACTION_HUB_QUICK_MENU", "aliases": [], "tokens": ["HUB_QUICK_MENU"]},
-	{"action": "switch_next", "category": "hub_world", "label": "INPUT_ACTION_SWITCH_NEXT", "aliases": [], "tokens": ["SWITCH_NEXT"]},
+	{
+		"action": "interact",
+		"category": "hub_world",
+		"label": "INPUT_ACTION_INTERACT",
+		"aliases": [],
+		"tokens": ["INTERACT"]
+	},
+	{
+		"action": "hub_interact",
+		"category": "hub_world",
+		"label": "INPUT_ACTION_HUB_INTERACT",
+		"aliases": [],
+		"tokens": ["HUB_INTERACT"]
+	},
+	{
+		"action": "hub_quick_menu",
+		"category": "hub_world",
+		"label": "INPUT_ACTION_HUB_QUICK_MENU",
+		"aliases": [],
+		"tokens": ["HUB_QUICK_MENU"]
+	},
+	{
+		"action": "switch_next",
+		"category": "hub_world",
+		"label": "INPUT_ACTION_SWITCH_NEXT",
+		"aliases": [],
+		"tokens": ["SWITCH_NEXT"]
+	},
 	{"action": "switch_1", "category": "hub_world", "label": "INPUT_ACTION_SWITCH_1", "aliases": [], "tokens": []},
 	{"action": "switch_2", "category": "hub_world", "label": "INPUT_ACTION_SWITCH_2", "aliases": [], "tokens": []},
 	{"action": "switch_3", "category": "hub_world", "label": "INPUT_ACTION_SWITCH_3", "aliases": [], "tokens": []},
 	{"action": "switch_4", "category": "hub_world", "label": "INPUT_ACTION_SWITCH_4", "aliases": [], "tokens": []},
 	# Menus & Training
-	{"action": "movelist", "category": "menus_training", "label": "INPUT_ACTION_MOVELIST", "aliases": [], "tokens": ["MOVELIST"]},
+	{
+		"action": "movelist",
+		"category": "menus_training",
+		"label": "INPUT_ACTION_MOVELIST",
+		"aliases": [],
+		"tokens": ["MOVELIST"]
+	},
 	{"action": "help", "category": "menus_training", "label": "INPUT_ACTION_HELP", "aliases": [], "tokens": ["HELP"]},
-	{"action": "pause", "category": "menus_training", "label": "INPUT_ACTION_PAUSE", "aliases": [], "tokens": ["PAUSE"]},
-	{"action": "training_reset", "category": "menus_training", "label": "INPUT_ACTION_TRAINING_RESET", "aliases": ["training_quick_reset"], "tokens": ["TRAINING_RESET"]},
-	{"action": "training_panel", "category": "menus_training", "label": "INPUT_ACTION_TRAINING_PANEL", "aliases": ["training_panel_toggle", "training_toggle_panel"], "tokens": ["TRAINING_PANEL"]},
-	{"action": "training_dummy_record", "category": "menus_training", "label": "INPUT_ACTION_TRAINING_DUMMY_RECORD", "aliases": [], "tokens": ["TRAINING_REC"]},
-	{"action": "training_dummy_playback", "category": "menus_training", "label": "INPUT_ACTION_TRAINING_DUMMY_PLAYBACK", "aliases": [], "tokens": ["TRAINING_PLAY"]},
+	{
+		"action": "pause",
+		"category": "menus_training",
+		"label": "INPUT_ACTION_PAUSE",
+		"aliases": [],
+		"tokens": ["PAUSE"]
+	},
+	{
+		"action": "training_reset",
+		"category": "menus_training",
+		"label": "INPUT_ACTION_TRAINING_RESET",
+		"aliases": ["training_quick_reset"],
+		"tokens": ["TRAINING_RESET"]
+	},
+	{
+		"action": "training_panel",
+		"category": "menus_training",
+		"label": "INPUT_ACTION_TRAINING_PANEL",
+		"aliases": ["training_panel_toggle", "training_toggle_panel"],
+		"tokens": ["TRAINING_PANEL"]
+	},
+	{
+		"action": "training_dummy_record",
+		"category": "menus_training",
+		"label": "INPUT_ACTION_TRAINING_DUMMY_RECORD",
+		"aliases": [],
+		"tokens": ["TRAINING_REC"]
+	},
+	{
+		"action": "training_dummy_playback",
+		"category": "menus_training",
+		"label": "INPUT_ACTION_TRAINING_DUMMY_PLAYBACK",
+		"aliases": [],
+		"tokens": ["TRAINING_PLAY"]
+	},
 ]
 
 const GLYPH_SET_PATHS: Dictionary = {
@@ -881,10 +1013,7 @@ func _classify_joypad(device_id: int) -> String:
 
 
 func _make_key_event(
-	physical_keycode: Key,
-	ctrl_pressed: bool = false,
-	alt_pressed: bool = false,
-	shift_pressed: bool = false
+	physical_keycode: Key, ctrl_pressed: bool = false, alt_pressed: bool = false, shift_pressed: bool = false
 ) -> InputEventKey:
 	var ev := InputEventKey.new()
 	ev.physical_keycode = physical_keycode
@@ -895,10 +1024,7 @@ func _make_key_event(
 
 
 func _make_mouse_event(
-	button_index: MouseButton,
-	ctrl_pressed: bool = false,
-	alt_pressed: bool = false,
-	shift_pressed: bool = false
+	button_index: MouseButton, ctrl_pressed: bool = false, alt_pressed: bool = false, shift_pressed: bool = false
 ) -> InputEventMouseButton:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button_index
@@ -1550,9 +1676,15 @@ func remap_action(action_name: String, event: InputEvent, scope: String = "", sl
 		return false
 	# Cattura gli slot attuali dell'azione target (preservando lo slot secondario/primario opposto se slot_index >= 0)
 	var target_slots := _get_action_slots_in_scope(canonical_action, target_scope)
-	var prev_serialized: Dictionary = (target_slots[clamped_slot] as Dictionary).duplicate(true) if target_slots[clamped_slot] is Dictionary else {}
+	var prev_serialized: Dictionary = (
+		(target_slots[clamped_slot] as Dictionary).duplicate(true) if target_slots[clamped_slot] is Dictionary else {}
+	)
 	var other_slot_idx := 1 - clamped_slot
-	if not replace_all_slots and target_slots[other_slot_idx] is Dictionary and _serialized_events_equal(target_slots[other_slot_idx] as Dictionary, serialized):
+	if (
+		not replace_all_slots
+		and target_slots[other_slot_idx] is Dictionary
+		and _serialized_events_equal(target_slots[other_slot_idx] as Dictionary, serialized)
+	):
 		target_slots[other_slot_idx] = {}
 
 	# Rileva conflitto nello stesso device scope (a livello di singolo slot) e scambia automaticamente
@@ -1851,10 +1983,14 @@ func _format_joypad_event_raw(event: InputEvent, device_type: String) -> String:
 		if bmap.has(jb.button_index):
 			return str(bmap[jb.button_index])
 		match jb.button_index:
-			JOY_BUTTON_DPAD_UP: return "D-Pad ↑"
-			JOY_BUTTON_DPAD_DOWN: return "D-Pad ↓"
-			JOY_BUTTON_DPAD_LEFT: return "D-Pad ←"
-			JOY_BUTTON_DPAD_RIGHT: return "D-Pad →"
+			JOY_BUTTON_DPAD_UP:
+				return "D-Pad ↑"
+			JOY_BUTTON_DPAD_DOWN:
+				return "D-Pad ↓"
+			JOY_BUTTON_DPAD_LEFT:
+				return "D-Pad ←"
+			JOY_BUTTON_DPAD_RIGHT:
+				return "D-Pad →"
 		return "Btn %d" % int(jb.button_index)
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion

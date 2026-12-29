@@ -11,6 +11,7 @@ const SCENE_TITLE_SCREEN := "res://scenes/title/title_screen.tscn"
 const SCENE_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
 const SCENE_VIDEO_MONITOR := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const SCENE_TOP_SECRET := "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const VerifyProjectHelpers := preload("res://scripts/tools/verify_project_helpers.gd")
 
 var _failures: int = 0
 
@@ -220,7 +221,7 @@ func _ready() -> void:
 
 	# Igiene asset: nessun icon.svg*, docs/references/.gdignore presente e zero .import sotto docs/references/
 	var stray_ref_imports: Array[String] = []
-	_scan_dir("res://docs/references", ["import"], stray_ref_imports)
+	VerifyProjectHelpers.scan_dir("res://docs/references", ["import"], stray_ref_imports)
 	var icon_svg_absent := (
 		(not FileAccess.file_exists("res://icon.svg")) and (not FileAccess.file_exists("res://icon.svg.import"))
 	)
@@ -970,7 +971,7 @@ func _ready() -> void:
 
 	var forbidden_ext := ["mp4", "webm", "avi", "mov"]
 	var found_videos: Array[String] = []
-	_scan_dir("res://", forbidden_ext, found_videos)
+	VerifyProjectHelpers.scan_dir("res://", forbidden_ext, found_videos)
 	_check(found_videos.is_empty(), "Zero video esterni non autorizzati nel progetto (trovati: %s)" % str(found_videos))
 
 	# === v1.3 Checks: InputManager, CollisionLayers, BoneAttachment3D, ArenaWalls, SpringArm3D & CameraCut ===
@@ -3732,7 +3733,7 @@ func _ready() -> void:
 			var ftex_ok: bool = true
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath: String = fdir + "%s_%s.png" % [fid_67, role]
-				var tsz: Vector2i = _read_png_ihdr_size(tpath)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(tpath)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture fighter %s/%s invalida: %s" % [fid_67, role, str(tsz)])
 					ftex_ok = false
@@ -3790,7 +3791,9 @@ func _ready() -> void:
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath_pref: String = wdir + "%s_%s.png" % [wid_67, role]
 				var tpath_alt: String = wdir + "%s.png" % role
-				var tsz: Vector2i = _read_png_ihdr_size(tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(
+					tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt
+				)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture arma %s/%s invalida: %s" % [wid_67, role, str(tsz)])
 					wtex_ok = false
@@ -4226,7 +4229,7 @@ func _ready() -> void:
 		"bad_3d": [],
 		"bad_ui": [],
 	}
-	_audit_texture_imports_recursive("res://assets", tex_audit)
+	VerifyProjectHelpers.audit_texture_imports_recursive("res://assets", tex_audit)
 	var bad_3d_list: Array = tex_audit["bad_3d"]
 	var bad_ui_list: Array = tex_audit["bad_ui"]
 	if not bad_3d_list.is_empty():
@@ -5511,24 +5514,17 @@ func _ready() -> void:
 			var paused_now: bool = mon_w.toggle_paused()
 			mon_w._process(0.50)
 			var frozen_ok: bool = (
-				paused_now
-				and mon_w.is_feed_paused()
-				and is_equal_approx(mon_w._anim_time, t_before_pause)
+				paused_now and mon_w.is_feed_paused() and is_equal_approx(mon_w._anim_time, t_before_pause)
 			)
 			var resumed_state: bool = mon_w.toggle_paused()
 			mon_w._process(0.25)
 			var resumed_ok: bool = (
-				not resumed_state
-				and not mon_w.is_feed_paused()
-				and mon_w._anim_time > t_before_pause
+				not resumed_state and not mon_w.is_feed_paused() and mon_w._anim_time > t_before_pause
 			)
 			mon_pause_ok = frozen_ok and resumed_ok
 			remove_child(mon_w)
 			mon_w.free()
-	_check(
-		mon_pause_ok,
-		"WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK"
-	)
+	_check(mon_pause_ok, "WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK")
 
 	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic
 	# Monitor Captions ──
@@ -5539,6 +5535,7 @@ func _ready() -> void:
 
 	var prev_sfx_vol: float = GameState.sfx_volume
 	var prev_voice_vol: float = GameState.voice_volume
+	var prev_music_vol: float = GameState.music_volume
 	var prev_music_muted: bool = GameState.music_muted
 	var prev_autoplay_music: bool = GameState.autoplay_title_music
 	var prev_captions_en: bool = GameState.captions_enabled
@@ -5660,10 +5657,43 @@ func _ready() -> void:
 			and jb_status_play.text.contains("Slug Lo-Fi")
 		)
 		t_acc._close_modal()
+		GameState.set_setting("music_volume", 0.80)
+		AudioManager.set_music_muted(true)
 		t_acc._open_settings_modal("audio")
+		var music_sl: HSlider = t_acc.find_child("AudioSlider_music_volume", true, false) as HSlider
+		var music_val_lbl: Label = t_acc.find_child("AudioValue_music_volume", true, false) as Label
+		var music_mute_chk: CheckButton = t_acc.find_child("AudioMusicMutedCheck", true, false) as CheckButton
+		var mute_ui_init_ok: bool = (
+			music_sl != null
+			and music_val_lbl != null
+			and music_mute_chk != null
+			and music_mute_chk.button_pressed
+			and music_val_lbl.text.contains("MUTO")
+		)
+		if music_sl != null:
+			music_sl.value = 0.40
+		var slider_keeps_mute_ok: bool = (
+			is_equal_approx(GameState.music_volume, 0.40)
+			and GameState.music_muted
+			and music_val_lbl != null
+			and music_val_lbl.text.contains("40%")
+			and music_val_lbl.text.contains("MUTO")
+		)
+		if music_mute_chk != null:
+			music_mute_chk.button_pressed = false
+		var unmute_toggle_ok: bool = (
+			not GameState.music_muted
+			and music_val_lbl != null
+			and not music_val_lbl.text.contains("MUTO")
+			and mute_btn != null
+			and not mute_btn.text.contains("MUTO")
+		)
 		var voice_sl_ok: bool = (
 			t_acc.find_child("AudioSlider_voice_volume", true, false) != null
 			and t_acc.find_child("AutoplayTitleMusicCheck", true, false) != null
+			and mute_ui_init_ok
+			and slider_keeps_mute_ok
+			and unmute_toggle_ok
 		)
 		t_acc._open_settings_modal("accessibility")
 		var cap_ui_ok: bool = (
@@ -5704,9 +5734,7 @@ func _ready() -> void:
 				mon_inters[0].trigger_interact()
 				var resumed_via_hub: bool = not hub_mon.is_feed_paused()
 				hub_mon_pause_ok = (
-					paused_via_hub
-					and resumed_via_hub
-					and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
+					paused_via_hub and resumed_via_hub and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
 				)
 		hub_inst.free()
 	var arena_mon_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
@@ -5754,13 +5782,7 @@ func _ready() -> void:
 
 	var mount_null_ok: bool = (
 		DiegeticVideoMonitor.mount(
-			null,
-			"NullParentMonitor",
-			"",
-			"NULL TEST",
-			Vector2(1.92, 1.08),
-			Color.CYAN,
-			Vector3.ZERO
+			null, "NullParentMonitor", "", "NULL TEST", Vector2(1.92, 1.08), Color.CYAN, Vector3.ZERO
 		)
 		== null
 	)
@@ -5842,6 +5864,7 @@ func _ready() -> void:
 	AudioManager.reset_caption_cooldowns()
 	GameState.set_setting("sfx_volume", prev_sfx_vol)
 	GameState.set_setting("voice_volume", prev_voice_vol)
+	GameState.set_setting("music_volume", prev_music_vol)
 	GameState.set_setting("music_muted", prev_music_muted)
 	GameState.set_setting("autoplay_title_music", prev_autoplay_music)
 	GameState.set_setting("captions_enabled", prev_captions_en)
@@ -6822,9 +6845,9 @@ func _ready() -> void:
 	if router_chk != null:
 		var router_proc_always: bool = router_chk.process_mode == Node.PROCESS_MODE_ALWAYS
 		get_tree().paused = true
-		var router_unpause_err: Error = router_chk.call(
-			"go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false
-		) as Error
+		var router_unpause_err: Error = (
+			router_chk.call("go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false) as Error
+		)
 		var router_unpaused: bool = router_unpause_err == OK and not get_tree().paused
 		router_chk.call("_cancel_transition_ui")
 		get_tree().paused = false
@@ -7014,12 +7037,27 @@ func _ready() -> void:
 
 	# 1) Expanded REMAPPABLE_ACTIONS coverage
 	var req_actions: Array[String] = [
-		"interact", "help", "toggle_auto_cam", "transform_form",
-		"switch_next", "switch_1", "switch_2", "switch_3", "switch_4",
-		"hub_interact", "hub_quick_menu",
-		"move_left", "move_right", "move_forward", "move_back",
-		"cam_left", "cam_right", "cam_up", "cam_down",
-		"training_reset", "training_panel",
+		"interact",
+		"help",
+		"toggle_auto_cam",
+		"transform_form",
+		"switch_next",
+		"switch_1",
+		"switch_2",
+		"switch_3",
+		"switch_4",
+		"hub_interact",
+		"hub_quick_menu",
+		"move_left",
+		"move_right",
+		"move_forward",
+		"move_back",
+		"cam_left",
+		"cam_right",
+		"cam_up",
+		"cam_down",
+		"training_reset",
+		"training_panel",
 	]
 	var remappable_ids: Array[String] = []
 	for re_it: Dictionary in InputManager.REMAPPABLE_ACTIONS:
@@ -7029,7 +7067,10 @@ func _ready() -> void:
 		if not remappable_ids.has(req_act):
 			all_req_present = false
 			break
-	_check(all_req_present, "WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK")
+	_check(
+		all_req_present,
+		"WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK"
+	)
 
 	# 2) Modifier serialization/deserialization + dual-slot preservation + gamepad slot separation
 	InputManager.reset_bindings_to_default()
@@ -7050,7 +7091,9 @@ func _ready() -> void:
 	var dual_remap_ok: bool = InputManager.remap_action("move_forward", mod_ev, InputManager.BINDING_SCOPE_PC, 0)
 	var slot0_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 0)
 	var slot1_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 1)
-	var gp_preserved_lbl: String = InputManager.get_action_binding_label("move_forward", InputManager.BINDING_SCOPE_GAMEPAD)
+	var gp_preserved_lbl: String = InputManager.get_action_binding_label(
+		"move_forward", InputManager.BINDING_SCOPE_GAMEPAD
+	)
 	var dual_slot_ok: bool = (
 		mod_roundtrip_ok
 		and dual_remap_ok
@@ -7058,7 +7101,9 @@ func _ready() -> void:
 		and slot1_lbl.contains("↑")
 		and gp_preserved_lbl != "[-]"
 	)
-	_check(dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK")
+	_check(
+		dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK"
+	)
 
 	# 3) Unbinding character key shortcut + pause protection + legacy custom_bindings migration
 	var unbind_help_ok: bool = (
@@ -7088,11 +7133,13 @@ func _ready() -> void:
 		and legacy_flat_gs == legacy_migrated
 	)
 	var legacy_pc_joy_raw: Dictionary = {
-		"attack_light": {
+		"attack_light":
+		{
 			"pc": {"type": "key", "code": KEY_J},
 			"joy": {"type": "joy_button", "button": JOY_BUTTON_X},
 		},
-		"dash_step": {
+		"dash_step":
+		{
 			"pc": {"type": "mouse", "button": MOUSE_BUTTON_RIGHT},
 			"joy": {"type": "joy_axis", "axis": JOY_AXIS_TRIGGER_RIGHT, "dir": 1},
 		},
@@ -7114,14 +7161,18 @@ func _ready() -> void:
 		and legacy_pc_joy_gs == legacy_pc_joy_im
 	)
 	var scoped_dual_raw: Dictionary = {
-		"pc": {
-			"interact": [
+		"pc":
+		{
+			"interact":
+			[
 				{"type": "key", "code": KEY_F, "ctrl_pressed": true},
 				{"type": "key", "code": KEY_G},
 			],
 		},
-		"gamepad": {
-			"jump": [
+		"gamepad":
+		{
+			"jump":
+			[
 				{"type": "joy_button", "button": JOY_BUTTON_A},
 				{"type": "joy_axis", "axis": JOY_AXIS_LEFT_Y, "dir": -1},
 			],
@@ -7160,232 +7211,13 @@ func _ready() -> void:
 	hub_mod_e.physical_keycode = KEY_E
 	hub_mod_e.ctrl_pressed = true
 	InputManager.remap_action("hub_interact", hub_mod_e, InputManager.BINDING_SCOPE_PC, 0)
-	var hub_prompt_ok: bool = InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	var hub_prompt_ok: bool = (
+		InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	)
 	_check(hub_prompt_ok, "SlugBunkerHub: binding custom hub_interact (Ctrl+E) riflesso nei prompt live OK")
 
-	# 6) 2P PROFILE_JOYPAD_SLOT live gamepad remapping, axis hysteresis & grab_move 1P/2P parity
-	InputManager.reset_bindings_to_default()
-	var grab_1p_rs_ok: bool = false
-	for ev_gm in InputMap.action_get_events("grab_move"):
-		if ev_gm is InputEventJoypadButton and (ev_gm as InputEventJoypadButton).button_index == JOY_BUTTON_RIGHT_STICK:
-			grab_1p_rs_ok = true
-			break
-	InputManager.set_connected_joypads_override([10, 11])
-	var ch_gp0: PlayerInputChannel = InputManager.configure_channel_for_scheme(1, "pad_0")
-	var ch_gp1: PlayerInputChannel = InputManager.configure_channel_for_scheme(2, "pad_1")
-	var ev_remap_light := InputEventJoypadButton.new()
-	ev_remap_light.button_index = JOY_BUTTON_DPAD_DOWN
-	var ev_remap_block := InputEventJoypadMotion.new()
-	ev_remap_block.axis = JOY_AXIS_TRIGGER_LEFT
-	ev_remap_block.axis_value = 1.0
-	var ev_remap_grab := InputEventJoypadButton.new()
-	ev_remap_grab.button_index = JOY_BUTTON_LEFT_SHOULDER
-	var ev_remap_xform := InputEventJoypadButton.new()
-	ev_remap_xform.button_index = JOY_BUTTON_DPAD_UP
-	var gp_remaps_applied: bool = (
-		InputManager.remap_action("attack_light", ev_remap_light, InputManager.BINDING_SCOPE_GAMEPAD, 0)
-		and InputManager.remap_action("block", ev_remap_block, InputManager.BINDING_SCOPE_GAMEPAD, 0)
-		and InputManager.remap_action("grab_move", ev_remap_grab, InputManager.BINDING_SCOPE_GAMEPAD, 0)
-		and InputManager.remap_action("transform_form", ev_remap_xform, InputManager.BINDING_SCOPE_GAMEPAD, 0)
-	)
-	var ev_p0_light := InputEventJoypadButton.new()
-	ev_p0_light.device = 10
-	ev_p0_light.button_index = JOY_BUTTON_DPAD_DOWN
-	ev_p0_light.pressed = true
-	var ev_p1_light := InputEventJoypadButton.new()
-	ev_p1_light.device = 11
-	ev_p1_light.button_index = JOY_BUTTON_DPAD_DOWN
-	ev_p1_light.pressed = true
-	var ev_p0_old_light := InputEventJoypadButton.new()
-	ev_p0_old_light.device = 10
-	ev_p0_old_light.button_index = JOY_BUTTON_X
-	ev_p0_old_light.pressed = true
-	var ev_p1_grab := InputEventJoypadButton.new()
-	ev_p1_grab.device = 11
-	ev_p1_grab.button_index = JOY_BUTTON_LEFT_SHOULDER
-	ev_p1_grab.pressed = true
-	var ev_p0_xform := InputEventJoypadButton.new()
-	ev_p0_xform.device = 10
-	ev_p0_xform.button_index = JOY_BUTTON_DPAD_UP
-	ev_p0_xform.pressed = true
-	var ev_p0_blk_dn := InputEventJoypadMotion.new()
-	ev_p0_blk_dn.device = 10
-	ev_p0_blk_dn.axis = JOY_AXIS_TRIGGER_LEFT
-	ev_p0_blk_dn.axis_value = 0.70
-	var ev_p0_blk_mid := InputEventJoypadMotion.new()
-	ev_p0_blk_mid.device = 10
-	ev_p0_blk_mid.axis = JOY_AXIS_TRIGGER_LEFT
-	ev_p0_blk_mid.axis_value = 0.42
-	var ev_p0_blk_up := InputEventJoypadMotion.new()
-	ev_p0_blk_up.device = 10
-	ev_p0_blk_up.axis = JOY_AXIS_TRIGGER_LEFT
-	ev_p0_blk_up.axis_value = 0.20
-	ch_gp0.record_event(ev_p0_xform)
-	ch_gp1.record_event(ev_p1_grab)
-	ch_gp0.record_event(ev_p0_blk_dn)
-	var blk_pressed_dn: bool = ch_gp0.is_block_pressed()
-	ch_gp0.record_event(ev_p0_blk_mid)
-	var blk_held_mid: bool = ch_gp0.is_block_pressed()
-	ch_gp0.record_event(ev_p0_blk_up)
-	var blk_released_up: bool = not ch_gp0.is_block_pressed()
-	var gp_2p_remap_ok: bool = (
-		grab_1p_rs_ok
-		and gp_remaps_applied
-		and ch_gp0.is_event_light_pressed(ev_p0_light)
-		and ch_gp1.is_event_light_pressed(ev_p1_light)
-		and not ch_gp0.is_event_light_pressed(ev_p0_old_light)
-		and ch_gp0.consume_transform_just_pressed()
-		and ch_gp1.consume_grab_just_pressed()
-		and blk_pressed_dn
-		and blk_held_mid
-		and blk_released_up
-	)
-	InputManager.reset_gamepad_bindings_to_default()
-	var ev_p1_rs := InputEventJoypadButton.new()
-	ev_p1_rs.device = 11
-	ev_p1_rs.button_index = JOY_BUTTON_RIGHT_STICK
-	ev_p1_rs.pressed = true
-	ch_gp1.record_event(ev_p1_rs)
-	var gp_reset_ok: bool = (
-		ch_gp0.is_event_light_pressed(ev_p0_old_light)
-		and not ch_gp0.is_event_light_pressed(ev_p0_light)
-		and ch_gp1.consume_grab_just_pressed()
-	)
-	InputManager.clear_connected_joypads_override()
-	_check(
-		gp_2p_remap_ok and gp_reset_ok,
-		"2P joypad_slot: cache live InputMap, remap bottoni/trigger con isteresi, parità grab_move R3 e reset OK"
-	)
-
-	# 7) New remappable actions (training_dummy_record, training_dummy_playback, cam_orbit_hold)
-	var extra_req: Array[String] = ["training_dummy_record", "training_dummy_playback", "cam_orbit_hold"]
-	var extra_registered_ok: bool = (
-		InputManager.TOKEN_ACTION_MAP.get("TRAINING_REC", "") == "training_dummy_record"
-		and InputManager.TOKEN_ACTION_MAP.get("TRAINING_PLAY", "") == "training_dummy_playback"
-		and InputManager.TOKEN_ACTION_MAP.get("CAM_HOLD", "") == "cam_orbit_hold"
-	)
-	for ea_act: String in extra_req:
-		if not remappable_ids.has(ea_act):
-			extra_registered_ok = false
-		var ea_entry: Dictionary = InputManager._find_remap_entry(ea_act)
-		if ea_entry.is_empty() or InputManager.get_action_label(ea_entry).is_empty():
-			extra_registered_ok = false
-	var ev_rec_f6 := InputEventKey.new()
-	ev_rec_f6.physical_keycode = KEY_F6
-	var ev_play_f7 := InputEventKey.new()
-	ev_play_f7.physical_keycode = KEY_F7
-	var ev_cam_v := InputEventKey.new()
-	ev_cam_v.physical_keycode = KEY_V
-	var extra_remap_ok: bool = (
-		InputManager.remap_action("training_dummy_record", ev_rec_f6, InputManager.BINDING_SCOPE_PC, 0)
-		and InputManager.remap_action("training_dummy_playback", ev_play_f7, InputManager.BINDING_SCOPE_PC, 0)
-		and InputManager.remap_action("cam_orbit_hold", ev_cam_v, InputManager.BINDING_SCOPE_PC, 0)
-	)
-	InputManager.set_device(InputManager.DEVICE_KBM)
-	var extra_persist_ok: bool = (
-		InputPromptManager.glyph("TRAINING_REC").contains("F6")
-		and InputPromptManager.glyph("TRAINING_PLAY").contains("F7")
-		and InputPromptManager.glyph("CAM_HOLD").contains("V")
-		and (GameState.custom_bindings.get("pc", {}) as Dictionary).has("training_dummy_record")
-		and (GameState.custom_bindings.get("pc", {}) as Dictionary).has("training_dummy_playback")
-		and (GameState.custom_bindings.get("pc", {}) as Dictionary).has("cam_orbit_hold")
-	)
-	InputManager.reset_bindings_to_default()
-	var extra_reset_ok: bool = (
-		InputPromptManager.glyph("TRAINING_REC").contains("F2")
-		and InputPromptManager.glyph("TRAINING_PLAY").contains("F3")
-	)
-	_check(
-		extra_registered_ok and extra_remap_ok and extra_persist_ok and extra_reset_ok,
-		"REMAPPABLE_ACTIONS: training_dummy_record, training_dummy_playback e cam_orbit_hold remap/persist/reset OK"
-	)
-
-	# 8) Dynamic UI prompts (WeaponActor, SlugBunkerHub, MatchPauseOverlay) + UI_CONFIRM/UI_CANCEL/UI_NAV tokens
-	InputManager.set_device(InputManager.DEVICE_KBM)
-	var wa_prompt := WeaponActor.new()
-	add_child(wa_prompt)
-	wa_prompt._ensure_pickup_prompt()
-	var pause_ov := MatchPauseOverlay.new()
-	add_child(pause_ov)
-	var hub_prompt_scene: PackedScene = load(SCENE_HUB) as PackedScene
-	var hub_prompt_node: SlugBunkerHub = null
-	if hub_prompt_scene != null:
-		hub_prompt_node = hub_prompt_scene.instantiate() as SlugBunkerHub
-		if hub_prompt_node != null:
-			add_child(hub_prompt_node)
-	await get_tree().process_frame
-
-	var dyn_kbm_ok: bool = (
-		wa_prompt._pickup_prompt != null
-		and wa_prompt._pickup_prompt.text == "[E] RACCOGLI"
-		and pause_ov._footer_hint_lbl.text.contains("[Esc]")
-		and pause_ov._countdown_sub_lbl.text.contains("[Esc]")
-		and (
-			hub_prompt_node == null
-			or (
-				hub_prompt_node._quick_menu_prompt_lbl != null
-				and hub_prompt_node._quick_menu_prompt_lbl.text.contains("[Esc]")
-				and hub_prompt_node._sealed_popup_close_btn != null
-				and hub_prompt_node._sealed_popup_close_btn.text.contains("[E]")
-			)
-		)
-	)
-	InputManager.set_device(InputManager.DEVICE_PS)
-	var dyn_ps_ok: bool = (
-		wa_prompt._pickup_prompt.text == "[○] RACCOGLI"
-		and pause_ov._footer_hint_lbl.text.contains("[×]")
-		and pause_ov._footer_hint_lbl.text.contains("[Options]")
-		and pause_ov._countdown_sub_lbl.text.contains("[Options]")
-		and (
-			hub_prompt_node == null
-			or (
-				hub_prompt_node._quick_menu_prompt_lbl.text.contains("[×]")
-				and hub_prompt_node._quick_menu_prompt_lbl.text.contains("[○]")
-				and hub_prompt_node._sealed_popup_close_btn.text.contains("[○]")
-			)
-		)
-	)
-	InputManager.set_device(InputManager.DEVICE_XBOX)
-	var dyn_xbox_ok: bool = (
-		wa_prompt._pickup_prompt.text == "[B] RACCOGLI"
-		and pause_ov._footer_hint_lbl.text.contains("[A]")
-		and pause_ov._footer_hint_lbl.text.contains("[Menu]")
-	)
-	InputManager.set_device(InputManager.DEVICE_SWITCH)
-	var dyn_switch_ok: bool = (
-		wa_prompt._pickup_prompt.text == "[A] RACCOGLI"
-		and pause_ov._footer_hint_lbl.text.contains("[+]")
-	)
-	InputManager.set_device(InputManager.DEVICE_STEAM_DECK)
-	var dyn_deck_ok: bool = (
-		wa_prompt._pickup_prompt.text == "[B] RACCOGLI"
-		and pause_ov._footer_hint_lbl.text.contains("[A]")
-	)
-	InputManager.set_device(InputManager.DEVICE_KBM)
-	var ev_int_f := InputEventKey.new()
-	ev_int_f.physical_keycode = KEY_F
-	var ev_pause_p := InputEventKey.new()
-	ev_pause_p.physical_keycode = KEY_P
-	InputManager.remap_action("interact", ev_int_f, InputManager.BINDING_SCOPE_PC, 0)
-	InputManager.remap_action("pause", ev_pause_p, InputManager.BINDING_SCOPE_PC, 0)
-	var dyn_remap_ok: bool = (
-		wa_prompt._pickup_prompt.text == "[F] RACCOGLI"
-		and pause_ov._footer_hint_lbl.text.contains("[P]")
-		and pause_ov._countdown_sub_lbl.text.contains("[P]")
-		and (hub_prompt_node == null or hub_prompt_node._sealed_popup_close_btn.text.contains("[F]"))
-	)
-	if hub_prompt_node != null:
-		remove_child(hub_prompt_node)
-		hub_prompt_node.free()
-	remove_child(pause_ov)
-	var pause_disc_ok: bool = not InputPromptManager.input_device_changed.is_connected(pause_ov._on_input_device_changed)
-	pause_ov.free()
-	remove_child(wa_prompt)
-	var wa_disc_ok: bool = not InputPromptManager.input_device_changed.is_connected(wa_prompt._on_input_device_changed)
-	wa_prompt.free()
-	_check(
-		dyn_kbm_ok and dyn_ps_ok and dyn_xbox_ok and dyn_switch_ok and dyn_deck_ok and dyn_remap_ok and pause_disc_ok and wa_disc_ok,
-		"Dynamic Input Prompts: WeaponActor, SlugBunkerHub e MatchPauseOverlay live-switch KBM/PS/Xbox/Switch/Deck, remap e disconnect OK"
+	await VerifyProjectHelpers.run_2p_joypad_and_prompt_checks(
+		self, _check, remappable_ids, SCENE_HUB, InputManager, InputPromptManager, GameState
 	)
 
 	# Restore previous input state cleanly
@@ -7956,11 +7788,17 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		var n: Node = pause_stack.pop_back()
 		if n is Label or n is Button:
 			var ctrl := n as Control
+			var fsz: int = ctrl.get_theme_font_size("font_size")
+			if n is Label and fsz < UiThemeFactory.MIN_FONT_SIZE:
+				pause_min_ok = false
 			if ctrl.has_meta("ui_typo_base_px"):
-				var fsz: int = ctrl.get_theme_font_size("font_size")
 				if fsz < UiThemeFactory.MIN_FONT_SIZE:
 					pause_min_ok = false
-				if pause_sample_lbl == null and n is Label and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE:
+				if (
+					pause_sample_lbl == null
+					and n is Label
+					and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE
+				):
 					pause_sample_lbl = n as Label
 		for ch: Node in n.get_children():
 			pause_stack.append(ch)
@@ -7979,7 +7817,10 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	var recovery_ov: Node = get_tree().root.get_node_or_null("RuntimeRecoveryOverlay")
 	var recov_card: PanelContainer = recovery_ov.get("_card") as PanelContainer if recovery_ov != null else null
 	var recov_msg: Label = recovery_ov.get("_message_lbl") as Label if recovery_ov != null else null
-	var recov_panel_before: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_backdrop: ColorRect = recovery_ov.get("_backdrop") as ColorRect if recovery_ov != null else null
+	var recov_panel_before: StyleBoxFlat = (
+		recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	)
 	var recov_bg_before: Color = recov_panel_before.bg_color if recov_panel_before != null else Color.TRANSPARENT
 	var recov_sz_before: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
 
@@ -8005,7 +7846,9 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		and pause_sz_before >= UiThemeFactory.MIN_FONT_SIZE
 		and pause_sz_after > pause_sz_before
 	)
-	_check(pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK")
+	_check(
+		pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK"
+	)
 
 	var rec_panel_hc: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var rec_sz_after: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
@@ -8013,16 +7856,22 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		rec_panel_hc != null
 		and rec_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and rec_panel_hc.bg_color != rec_bg_before
+		and reconnect_ov._scrim != null
+		and reconnect_ov._scrim.color == UiThemeFactory.COL_HC_BG
 		and rec_sz_after > rec_sz_before
 	)
 	_check(rec_hc_ok, "UiThemeFactory: GamepadReconnectModal live High Contrast & ui_text_scale refresh OK")
 
-	var recov_panel_hc: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	var recov_panel_hc: StyleBoxFlat = (
+		recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
+	)
 	var recov_sz_after: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
 	var recov_hc_ok: bool = (
 		recov_panel_hc != null
 		and recov_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and recov_panel_hc.bg_color != recov_bg_before
+		and recov_backdrop != null
+		and recov_backdrop.color == UiThemeFactory.COL_HC_BG
 		and recov_sz_after > recov_sz_before
 	)
 	_check(recov_hc_ok, "UiThemeFactory: RuntimeRecoveryOverlay live High Contrast & ui_text_scale refresh OK")
@@ -8033,9 +7882,37 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		mv_panel_hc != null
 		and mv_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
 		and mv_panel_hc.bg_color != mv_bg_before
+		and movelist_ov._backdrop != null
+		and movelist_ov._backdrop.color == UiThemeFactory.COL_HC_BG
 		and mv_sz_after > mv_sz_before
 	)
 	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
+
+	# Verify initial _build_ui() respects High Contrast when already enabled before instantiation
+	var recov_init_hc: CanvasLayer = _new_runtime_recovery_overlay()
+	add_child(recov_init_hc)
+	var recov_init_bg: ColorRect = recov_init_hc.get("_backdrop") as ColorRect
+	var recov_init_msg: Label = recov_init_hc.get("_message_lbl") as Label
+	var mv_init_hc := TournamentMovelistOverlay.new()
+	mv_init_hc.setup(false)
+	add_child(mv_init_hc)
+	var init_hc_ok: bool = (
+		recov_init_bg != null
+		and recov_init_bg.color == UiThemeFactory.COL_HC_BG
+		and recov_init_msg != null
+		and recov_init_msg.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+		and mv_init_hc._backdrop != null
+		and mv_init_hc._backdrop.color == UiThemeFactory.COL_HC_BG
+		and mv_init_hc.summary_label.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+		and mv_init_hc._footer_lbl.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
+	)
+	_check(
+		init_hc_ok, "UiThemeFactory: Overlays built with High Contrast active initialize COL_HC_* surfaces/labels OK"
+	)
+	remove_child(recov_init_hc)
+	recov_init_hc.free()
+	remove_child(mv_init_hc)
+	mv_init_hc.free()
 
 	# Clean up temporary overlays and restore settings
 	remove_child(pause_ov)
@@ -8546,19 +8423,18 @@ func _verify_priority_focus_scope_stack() -> void:
 	idme_s._input(cancel_ev)
 	var dossier_closed_second: bool = not idme_s.visible
 
-	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay and restores focus
+	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay
+	#    and restores focus when dismissed
 	idme_s.open_dossier("identity")
 	var idme_owner_before: Control = get_viewport().gui_get_focus_owner()
-	var rro_s: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	var rro_s: CanvasLayer = _new_runtime_recovery_overlay()
 	add_child(rro_s)
 	rro_s.visible = true
 	rro_s.call("_open_recovery_focus_scope")
 	var rro_owner: Control = get_viewport().gui_get_focus_owner()
 	var rro_card: Control = rro_s.get("_card") as Control
 	var rro_trapped_start: bool = (
-		rro_owner != null
-		and rro_card != null
-		and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
+		rro_owner != null and rro_card != null and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
 	)
 	# Lower IdMeTerminalOverlay must ignore cancel while RuntimeRecoveryOverlay (prio 140) is active
 	idme_s._input(cancel_ev)
@@ -8599,7 +8475,8 @@ func _verify_priority_focus_scope_stack() -> void:
 		"FocusStack: IdMeTerminalOverlay layered cancel & RuntimeRecoveryOverlay prio-140 trapping/restore OK"
 	)
 
-	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu & keeps movement locked
+	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu
+	#    and keeps movement locked
 	var hub_ps: PackedScene = load(SCENE_HUB) as PackedScene
 	if hub_ps != null:
 		var hub_s: SlugBunkerHub = hub_ps.instantiate() as SlugBunkerHub
@@ -8607,8 +8484,7 @@ func _verify_priority_focus_scope_stack() -> void:
 		# Sealed popup: focus trapped & ui_cancel closes it
 		hub_s._open_sealed_popup("SETTORE X", "Bloccato")
 		var sealed_focus_ok: bool = (
-			hub_s._sealed_popup_open
-			and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
+			hub_s._sealed_popup_open and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
 		)
 		hub_s._input(cancel_ev)
 		var sealed_cancel_ok: bool = not hub_s._sealed_popup_open and not hub_s._sealed_popup.visible
@@ -8616,8 +8492,7 @@ func _verify_priority_focus_scope_stack() -> void:
 		# Exit modal: focus trapped & ui_cancel closes it
 		hub_s._open_exit_modal()
 		var exit_focus_ok: bool = (
-			hub_s._exit_modal_open
-			and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
+			hub_s._exit_modal_open and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
 		)
 		hub_s._input(cancel_ev)
 		var exit_cancel_ok: bool = not hub_s._exit_modal_open and not hub_s._exit_modal.visible
@@ -9071,32 +8946,8 @@ func _restore_active_profile_cfg(had_cfg: bool, prev_content: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.ACTIVE_PROFILE_CFG_PATH))
 
 
-func _read_png_ihdr_size(path: String) -> Vector2i:
-	if not FileAccess.file_exists(path):
-		return Vector2i(-1, -1)
-	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return Vector2i(-1, -1)
-	var hdr: PackedByteArray = f.get_buffer(24)
-	f.close()
-	if hdr.size() < 24:
-		return Vector2i(-1, -1)
-	if (
-		hdr[0] != 0x89
-		or hdr[1] != 0x50
-		or hdr[2] != 0x4E
-		or hdr[3] != 0x47
-		or hdr[4] != 0x0D
-		or hdr[5] != 0x0A
-		or hdr[6] != 0x1A
-		or hdr[7] != 0x0A
-	):
-		return Vector2i(-1, -1)
-	if hdr[12] != 0x49 or hdr[13] != 0x48 or hdr[14] != 0x44 or hdr[15] != 0x52:
-		return Vector2i(-1, -1)
-	var w: int = (int(hdr[16]) << 24) | (int(hdr[17]) << 16) | (int(hdr[18]) << 8) | int(hdr[19])
-	var h: int = (int(hdr[20]) << 24) | (int(hdr[21]) << 16) | (int(hdr[22]) << 8) | int(hdr[23])
-	return Vector2i(w, h)
+func _new_runtime_recovery_overlay() -> CanvasLayer:
+	return load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
 
 
 func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
@@ -9108,82 +8959,3 @@ func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
 		if item is Dictionary and str((item as Dictionary).get("name", "")) == target_name:
 			return true
 	return false
-
-
-func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		if not name.begins_with("."):
-			var full := path.path_join(name)
-			if dir.current_is_dir():
-				_scan_dir(full, forbidden, out_found)
-			else:
-				if forbidden.has(name.get_extension().to_lower()):
-					out_found.append(full)
-		name = dir.get_next()
-	dir.list_dir_end()
-
-
-func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var entry := dir.get_next()
-	while entry != "":
-		if not entry.begins_with("."):
-			var full := path.path_join(entry)
-			if dir.current_is_dir():
-				_audit_texture_imports_recursive(full, stats)
-			else:
-				var lower := entry.to_lower()
-				if (
-					lower.ends_with(".png.import")
-					or lower.ends_with(".jpg.import")
-					or lower.ends_with(".jpeg.import")
-					or lower.ends_with(".webp.import")
-				):
-					var cfg := ConfigFile.new()
-					var err := cfg.load(full)
-					var is_ui := full.begins_with("res://assets/ui/")
-					if is_ui:
-						stats["checked_ui"] = int(stats["checked_ui"]) + 1
-						if err != OK:
-							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
-							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var ui_meta: Variant = cfg.get_value("remap", "metadata", {})
-							var ui_vram_ok := (
-								(ui_meta is Dictionary) and bool((ui_meta as Dictionary).get("vram_texture", false))
-							)
-							if ui_mode != 2 or not ui_mip or not ui_vram_ok:
-								(stats["bad_ui"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s)" % [full, ui_mode, str(ui_mip), str(ui_vram_ok)]
-								)
-					else:
-						stats["checked_3d"] = int(stats["checked_3d"]) + 1
-						if err != OK:
-							(stats["bad_3d"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var mode := int(cfg.get_value("params", "compress/mode", -1))
-							var mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var norm := int(cfg.get_value("params", "compress/normal_map", 0))
-							var meta_var: Variant = cfg.get_value("remap", "metadata", {})
-							var vram_ok := (
-								(meta_var is Dictionary) and bool((meta_var as Dictionary).get("vram_texture", false))
-							)
-							var is_normal := (
-								("_normal" in lower) or lower.begins_with("normal_") or lower.begins_with("normal.")
-							)
-							var norm_ok := (not is_normal) or norm == 1
-							if mode != 2 or not mip or not vram_ok or not norm_ok:
-								(stats["bad_3d"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s norm=%d)" % [full, mode, str(mip), str(vram_ok), norm]
-								)
-		entry = dir.get_next()
-	dir.list_dir_end()
