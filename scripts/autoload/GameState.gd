@@ -1873,6 +1873,31 @@ func certify_training_combo(combo_id: String) -> void:
 		profile_changed.emit()
 
 
+func _resolve_training_playlist_key(fighter_id: String, playlist_id: String = "combat_fundamentals") -> String:
+	var fid: String = fighter_id.strip_edges().to_lower()
+	var pid: String = playlist_id.strip_edges().to_lower()
+	if pid.is_empty():
+		pid = "combat_fundamentals"
+	if fid.is_empty():
+		return ""
+	return "%s:playlist:%s" % [fid, pid]
+
+
+func certify_training_playlist(fighter_id: String, playlist_id: String = "combat_fundamentals") -> bool:
+	var key: String = _resolve_training_playlist_key(fighter_id, playlist_id)
+	if key.is_empty() or training_combos_certified.has(key):
+		return false
+	certify_training_combo(key)
+	return true
+
+
+func is_training_playlist_certified(fighter_id: String, playlist_id: String = "combat_fundamentals") -> bool:
+	var key: String = _resolve_training_playlist_key(fighter_id, playlist_id)
+	if key.is_empty():
+		return false
+	return training_combos_certified.has(key)
+
+
 func _resolve_combo_trial_key(fighter_id: String, move_index: int, move_id: String = "") -> String:
 	var clean_id: String = move_id.strip_edges()
 	if not clean_id.is_empty():

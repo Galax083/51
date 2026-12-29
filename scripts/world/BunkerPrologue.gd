@@ -9,6 +9,17 @@ const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
 const STRAGER_TAPE_POS := Vector3(7.2, 0.16, -53.0)
 const STRAGER_SHRINE_POS := Vector3(0.0, 0.16, -54.0)
 
+const MOKUJIN_STAGE_ATTACK_CHAIN: int = 0
+const MOKUJIN_STAGE_GUARD: int = 1
+const MOKUJIN_STAGE_GUARD_BREAK: int = 2
+const MOKUJIN_STAGE_SUBSTITUTION: int = 3
+const MOKUJIN_STAGE_DONE: int = 4
+const MOKUJIN_CHAIN_TARGET: int = 3
+const MOKUJIN_TELEGRAPH_COOLDOWN_SEC: float = 1.15
+const MOKUJIN_TELEGRAPH_WINDUP_SEC: float = 1.15
+const MOKUJIN_TELEGRAPH_STRIKE_SEC: float = 0.45
+const MOKUJIN_ENGAGE_RADIUS_SQ: float = 42.25  # 6.5m^2
+
 var _env: Environment
 var _player: PlayerController
 var _hud: GameHud
@@ -30,6 +41,17 @@ var _vfx_pool: VfxPool = null
 var _mokujin_rig: Node3D
 var _mokujin_pos := Vector3(20.5, 0.0, -19.0)
 var _mokujin_hit_timer: float = 0.0
+var _mokujin_drill_stage: int = MOKUJIN_STAGE_ATTACK_CHAIN
+var _mokujin_drill_skipped: bool = false
+var _mokujin_drill_entered: bool = false
+var _mokujin_chain_hits: int = 0
+var _mokujin_telegraph_phase: int = 0
+var _mokujin_telegraph_timer: float = MOKUJIN_TELEGRAPH_COOLDOWN_SEC
+var _mokujin_sub_pressed_in_window: bool = false
+var _mokujin_telegraph_ring: MeshInstance3D = null
+var _mokujin_warn_mat: Material = null
+var _mokujin_guard_mat: Material = null
+var _mokujin_stage_label: Label3D = null
 var _combo_count: int = 0
 var _combo_decay: float = 0.0
 var _plasma_target: Node3D
@@ -62,6 +84,12 @@ var _phys_props_refresh: float = 0.0
 
 
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	if has_node("/root/GameState"):
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
+		if GameState.locale_changed.is_connected(_on_locale_changed):
+			GameState.locale_changed.disconnect(_on_locale_changed)
 	if is_instance_valid(AudioManager):
 		AudioManager.stop_all_ambient()
 		AudioManager.set_music_duck(0.0)
@@ -85,6 +113,8 @@ func _ready() -> void:
 	SteamManager.set_rich_presence("Story Mode — FILE #00: Bunker Slug")
 	GameState.unlock_trophy("first_step")
 	GameState.settings_changed.connect(_on_settings_changed)
+	if not GameState.locale_changed.is_connected(_on_locale_changed):
+		GameState.locale_changed.connect(_on_locale_changed)
 	AudioManager.play_music("slug_lofi")
 	_vfx_pool = VfxPool.new()
 	_vfx_pool.name = "VfxPool"
@@ -106,6 +136,11 @@ func _ready() -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+
+
+func _on_locale_changed(_new_locale: String) -> void:
+	_refresh_mokujin_stage_label()
+	_sync_mokujin_interactable_prompt()
 
 
 func _build_environment() -> void:
@@ -639,6 +674,26 @@ func _build_sector_3_blue_grid() -> void:
 	_mokujin_rig.rotation.y = PI * 0.5
 	sec.add_child(_mokujin_rig)
 
+	_mokujin_warn_mat = CharacterModelBuilder.make_pbr_mat(Color("#ff5238"), 0.12, 0.0, false, Color("#ff3b2f"), 4.2)
+	_mokujin_guard_mat = CharacterModelBuilder.make_pbr_mat(Color("#38d9ff"), 0.14, 0.0, false, Color("#38d9ff"), 3.6)
+	var mk_torus := TorusMesh.new()
+	mk_torus.inner_radius = 0.95
+	mk_torus.outer_radius = 1.15
+	_mokujin_telegraph_ring = _add_mesh(
+		sec, mk_torus, _mokujin_warn_mat, _mokujin_pos + Vector3(0.0, 0.12, 0.0), Vector3(90.0, 0.0, 0.0)
+	)
+	_mokujin_telegraph_ring.name = "MokujinTelegraphRing"
+	_mokujin_telegraph_ring.visible = false
+
+	_mokujin_stage_label = Label3D.new()
+	_mokujin_stage_label.name = "MokujinStageLabel"
+	_mokujin_stage_label.position = _mokujin_pos + Vector3(0.0, 2.35, 0.0)
+	_mokujin_stage_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_mokujin_stage_label.font_size = 36
+	_mokujin_stage_label.modulate = Color("#5ce1ff")
+	sec.add_child(_mokujin_stage_label)
+	_refresh_mokujin_stage_label()
+
 	_spawn_physics_prop(sec, "crate", Vector3(24.5, 0.04, -22.5))
 	_spawn_physics_prop(sec, "explosive_barrel", Vector3(26.0, 0.04, -22.0))
 
@@ -648,9 +703,9 @@ func _build_sector_3_blue_grid() -> void:
 			{
 				"id": "mokujin_hint",
 				"pos": _mokujin_pos,
-				"radius": 3.4,
-				"prompt": "{LIGHT}/{HEAVY} Colpisci Mokujin-X (5+ hit = FATALITY!)",
-				"type": "hint",
+				"radius": 5.2,
+				"prompt": _get_mokujin_drill_prompt(),
+				"type": "mokujin_drill",
 			}
 		)
 	)
@@ -1256,6 +1311,8 @@ func _try_smash_crate(origin: Vector3) -> void:
 func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, forward: Vector3) -> void:
 	var mname := str(move_info.get("name", ""))
 	var slbl := str(move_info.get("step_label", ""))
+	var mkind := str(move_info.get("kind", "light")).to_lower()
+	var is_heavy_atk: bool = mkind == "heavy" or mkind == "finisher"
 	var proj_count := int(move_info.get("proj_count", 0))
 	var reach := float(move_info.get("reach", 4.2))
 	var vfx_kind := str(move_info.get("vfx_kind", "melee"))
@@ -1283,7 +1340,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		var mk_v := (_mokujin_pos + Vector3(0.0, 1.1, 0.0)) - origin
 		var mt := clampf(mk_v.dot(seg_dir), 0.0, seg_len)
 		if (origin + seg_dir * mt).distance_squared_to(_mokujin_pos + Vector3(0.0, 1.1, 0.0)) < 1.8 * 1.8:
-			_hit_mokujin(char_id)
+			_hit_mokujin(char_id, is_heavy_atk)
 		return
 	if vfx_kind == "quake_slam":
 		var ground_c := Vector3(_player.global_position.x, _player.global_position.y + 0.06, _player.global_position.z)
@@ -1292,7 +1349,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		VfxFactory.spawn_bone_pillars(self, _ring_vfx, ground_c, fwd, Color("#39ff6d"), 5)
 		_try_smash_crate(origin)
 		if origin.distance_squared_to(_mokujin_pos + Vector3(0, 1.0, 0)) < (reach + 1.0) * (reach + 1.0):
-			_hit_mokujin(char_id)
+			_hit_mokujin(char_id, true)
 		return
 	if vfx_kind == "seal_implosion":
 		var sc := _player.global_position + fwd * 2.8
@@ -1308,7 +1365,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 		if sc.distance_squared_to(Vector3(0.0, 0.2, -54.0)) < 5.5 * 5.5:
 			_activate_strager_shrine()
 		if sc.distance_squared_to(_mokujin_pos + Vector3(0, 1.0, 0)) < 4.2 * 4.2:
-			_hit_mokujin(char_id)
+			_hit_mokujin(char_id, true)
 		return
 
 	match char_id:
@@ -1322,7 +1379,7 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 					var spread := (float(pi) - float(proj_count - 1) * 0.5) * 0.12
 					var dir := forward.rotated(Vector3.UP, spread).normalized()
 					var bolt := VfxFactory.spawn_bolt_node(self, origin + dir * 0.45, dir, Color("#d066ff"), pi == 0)
-					_projectiles.append({"node": bolt, "vel": dir * 26.0, "life": 2.2})
+					_projectiles.append({"node": bolt, "vel": dir * 26.0, "life": 2.2, "is_heavy": is_heavy_atk})
 			else:
 				_spawn_ring_vfx(origin - Vector3(0, 0.7, 0), Color("#d066ff"), 3.2)
 		"manuelito":
@@ -1345,12 +1402,12 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 					var spread := (float(pi) - float(cnt - 1) * 0.5) * 0.16
 					var dir := forward.rotated(Vector3.UP, spread).normalized()
 					var orb := _add_mesh(self, orb_mesh, rmat, origin + dir * 0.55)
-					_projectiles.append({"node": orb, "vel": dir * 22.0, "life": 2.0})
+					_projectiles.append({"node": orb, "vel": dir * 22.0, "life": 2.0, "is_heavy": is_heavy_atk})
 		_:
 			_spawn_ring_vfx(origin - Vector3(0, 0.7, 0), Color("#ff8a24"), 2.9)
 
 	if char_id != "aledez" and origin.distance_squared_to(_mokujin_pos + Vector3(0, 1.0, 0)) < 3.8 * 3.8:
-		_hit_mokujin(char_id)
+		_hit_mokujin(char_id, is_heavy_atk)
 
 
 func _spawn_muzzle_flash(pos: Vector3, color: Color) -> void:
@@ -1369,7 +1426,7 @@ func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
 		VfxFactory.spawn_ring(self, _ring_vfx, pos, color, target_scale, 0.42, 4.2)
 
 
-func _hit_mokujin(char_id: String) -> void:
+func _hit_mokujin(char_id: String, is_heavy: bool = false) -> void:
 	_combo_count += 1
 	_combo_decay = 2.6
 	_mokujin_hit_timer = 0.26
@@ -1377,7 +1434,251 @@ func _hit_mokujin(char_id: String) -> void:
 	GameState.register_combo(_combo_count)
 	AudioManager.play_sfx("fatality" if _combo_count >= 5 else "hit")
 	_spawn_impact_burst(_mokujin_pos + Vector3(0, 1.2, 0), _combo_count >= 5)
-	_hud.show_combo(_combo_count, "BRUTAL! / FATALITY!" if _combo_count >= 5 else "")
+	if _hud:
+		_hud.show_combo(_combo_count, "BRUTAL! / FATALITY!" if _combo_count >= 5 else "")
+	_on_mokujin_drill_hit(is_heavy)
+
+
+func _is_player_in_sector_3() -> bool:
+	if _player == null:
+		return false
+	var pos: Vector3 = _player.global_position
+	return pos.x > 11.0 and pos.z > -27.5 and pos.z < -10.5
+
+
+func _get_mokujin_drill_prompt() -> String:
+	if _mokujin_drill_skipped:
+		return tr("PROLOGUE_MOKUJIN_PROMPT_SKIPPED")
+	match _mokujin_drill_stage:
+		MOKUJIN_STAGE_ATTACK_CHAIN:
+			return tr("PROLOGUE_MOKUJIN_STAGE_1_PROMPT") % [_mokujin_chain_hits, MOKUJIN_CHAIN_TARGET]
+		MOKUJIN_STAGE_GUARD:
+			return tr("PROLOGUE_MOKUJIN_STAGE_2_PROMPT")
+		MOKUJIN_STAGE_GUARD_BREAK:
+			return tr("PROLOGUE_MOKUJIN_STAGE_3_PROMPT")
+		MOKUJIN_STAGE_SUBSTITUTION:
+			return tr("PROLOGUE_MOKUJIN_STAGE_4_PROMPT")
+		_:
+			return tr("PROLOGUE_MOKUJIN_PROMPT_DONE")
+
+
+func _refresh_mokujin_stage_label() -> void:
+	if _mokujin_stage_label == null or not is_instance_valid(_mokujin_stage_label):
+		return
+	if _mokujin_drill_skipped:
+		_mokujin_stage_label.text = tr("PROLOGUE_MOKUJIN_TAG_FREE")
+		_mokujin_stage_label.modulate = Color("#9fb3c8")
+		return
+	match _mokujin_drill_stage:
+		MOKUJIN_STAGE_ATTACK_CHAIN:
+			_mokujin_stage_label.text = tr("PROLOGUE_MOKUJIN_TAG_1") % [_mokujin_chain_hits, MOKUJIN_CHAIN_TARGET]
+			_mokujin_stage_label.modulate = Color("#5ce1ff")
+		MOKUJIN_STAGE_GUARD:
+			_mokujin_stage_label.text = tr("PROLOGUE_MOKUJIN_TAG_2")
+			_mokujin_stage_label.modulate = Color("#ffbe3b")
+		MOKUJIN_STAGE_GUARD_BREAK:
+			_mokujin_stage_label.text = tr("PROLOGUE_MOKUJIN_TAG_3")
+			_mokujin_stage_label.modulate = Color("#38d9ff")
+		MOKUJIN_STAGE_SUBSTITUTION:
+			_mokujin_stage_label.text = tr("PROLOGUE_MOKUJIN_TAG_4")
+			_mokujin_stage_label.modulate = Color("#ff5c8a")
+		_:
+			_mokujin_stage_label.text = tr("PROLOGUE_MOKUJIN_TAG_DONE")
+			_mokujin_stage_label.modulate = Color("#39ff6d")
+
+
+func _sync_mokujin_interactable_prompt() -> void:
+	var prompt_str: String = _get_mokujin_drill_prompt()
+	for item: Dictionary in _interactables:
+		if str(item.get("id", "")) == "mokujin_hint":
+			item["prompt"] = prompt_str
+			break
+	if str(_active_interactable.get("id", "")) == "mokujin_hint" and _hud != null:
+		_last_prompt_sent = prompt_str
+		_hud.set_prompt(prompt_str)
+
+
+func _advance_mokujin_stage(next_stage: int, pass_key: String) -> void:
+	_mokujin_drill_stage = next_stage
+	_mokujin_telegraph_phase = 0
+	_mokujin_telegraph_timer = MOKUJIN_TELEGRAPH_COOLDOWN_SEC
+	_mokujin_sub_pressed_in_window = false
+	if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+		_mokujin_telegraph_ring.visible = (next_stage == MOKUJIN_STAGE_GUARD_BREAK)
+		if next_stage == MOKUJIN_STAGE_GUARD_BREAK and _mokujin_guard_mat != null:
+			_mokujin_telegraph_ring.material_override = _mokujin_guard_mat
+			_mokujin_telegraph_ring.scale = Vector3.ONE
+	_refresh_mokujin_stage_label()
+	_sync_mokujin_interactable_prompt()
+	if _hud != null:
+		_hud.show_toast(tr(pass_key), 3.0)
+	if next_stage == MOKUJIN_STAGE_DONE:
+		GameState.add_combo_points(3)
+		if GameState.has_method("certify_training_combo"):
+			GameState.certify_training_combo("prologue_sector3_mokujin")
+		AudioManager.play_sfx("dossier")
+	else:
+		AudioManager.play_sfx("relay_on")
+
+
+func _on_mokujin_drill_hit(is_heavy: bool) -> void:
+	if _mokujin_drill_skipped or _mokujin_drill_stage >= MOKUJIN_STAGE_DONE:
+		return
+	if _mokujin_drill_stage == MOKUJIN_STAGE_ATTACK_CHAIN:
+		_mokujin_chain_hits += 1
+		_refresh_mokujin_stage_label()
+		_sync_mokujin_interactable_prompt()
+		if _mokujin_chain_hits >= MOKUJIN_CHAIN_TARGET:
+			_advance_mokujin_stage(MOKUJIN_STAGE_GUARD, "PROLOGUE_MOKUJIN_PASS_1")
+	elif _mokujin_drill_stage == MOKUJIN_STAGE_GUARD_BREAK:
+		if is_heavy:
+			_spawn_ring_vfx(_mokujin_pos + Vector3(0.0, 1.0, 0.0), Color("#38d9ff"), 3.2)
+			_advance_mokujin_stage(MOKUJIN_STAGE_SUBSTITUTION, "PROLOGUE_MOKUJIN_PASS_3")
+		elif _hud != null:
+			_hud.show_toast(tr("PROLOGUE_MOKUJIN_FAIL_GUARD_BREAK"), 2.4)
+
+
+func _update_mokujin_guided_drill(delta: float) -> void:
+	if _player == null or _mokujin_rig == null:
+		return
+	var in_sec3: bool = _is_player_in_sector_3()
+	if (
+		in_sec3
+		and not _mokujin_drill_entered
+		and not _mokujin_drill_skipped
+		and _mokujin_drill_stage < MOKUJIN_STAGE_DONE
+	):
+		_mokujin_drill_entered = true
+		if _hud != null:
+			_hud.show_toast(tr("PROLOGUE_MOKUJIN_INTRO"), 4.2)
+
+	if _mokujin_drill_skipped or _mokujin_drill_stage >= MOKUJIN_STAGE_DONE or not in_sec3:
+		if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+			_mokujin_telegraph_ring.visible = false
+		return
+
+	if _mokujin_drill_stage == MOKUJIN_STAGE_GUARD_BREAK:
+		if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+			_mokujin_telegraph_ring.visible = true
+			if _mokujin_guard_mat != null:
+				_mokujin_telegraph_ring.material_override = _mokujin_guard_mat
+			var shield_s: float = 1.0 + sin(_time_acc * 5.0) * 0.08
+			_mokujin_telegraph_ring.scale = Vector3(shield_s, shield_s, 1.0)
+		return
+
+	if _mokujin_drill_stage != MOKUJIN_STAGE_GUARD and _mokujin_drill_stage != MOKUJIN_STAGE_SUBSTITUTION:
+		if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+			_mokujin_telegraph_ring.visible = false
+		return
+
+	var near_mokujin: bool = _player.global_position.distance_squared_to(_mokujin_pos) <= MOKUJIN_ENGAGE_RADIUS_SQ
+	if not near_mokujin:
+		_mokujin_telegraph_phase = 0
+		_mokujin_telegraph_timer = MOKUJIN_TELEGRAPH_COOLDOWN_SEC
+		_mokujin_sub_pressed_in_window = false
+		if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+			_mokujin_telegraph_ring.visible = false
+		return
+
+	_mokujin_telegraph_timer -= delta
+	if _mokujin_telegraph_phase == 0:
+		if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+			_mokujin_telegraph_ring.visible = false
+		if _mokujin_telegraph_timer <= 0.0:
+			_mokujin_telegraph_phase = 1
+			_mokujin_telegraph_timer = MOKUJIN_TELEGRAPH_WINDUP_SEC
+			_mokujin_sub_pressed_in_window = false
+			if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+				_mokujin_telegraph_ring.material_override = _mokujin_warn_mat
+				_mokujin_telegraph_ring.visible = true
+			AudioManager.play_sfx("ui_beep")
+	elif _mokujin_telegraph_phase == 1:
+		if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+			var frac: float = clampf(1.0 - (_mokujin_telegraph_timer / MOKUJIN_TELEGRAPH_WINDUP_SEC), 0.0, 1.0)
+			var warn_s: float = 0.85 + frac * 0.75
+			_mokujin_telegraph_ring.scale = Vector3(warn_s, warn_s, 1.0)
+		if (
+			_mokujin_drill_stage == MOKUJIN_STAGE_SUBSTITUTION
+			and _mokujin_telegraph_timer <= 0.45
+			and (_mokujin_sub_pressed_in_window or Input.is_action_pressed("substitution"))
+		):
+			_complete_mokujin_substitution()
+			return
+		if _mokujin_telegraph_timer <= 0.0:
+			_mokujin_telegraph_phase = 2
+			_mokujin_telegraph_timer = MOKUJIN_TELEGRAPH_STRIKE_SEC
+			_spawn_ring_vfx(_mokujin_pos + Vector3(0.0, 0.9, 0.0), Color("#ff5238"), 3.4)
+			AudioManager.play_sfx("hit")
+	else:
+		if _mokujin_drill_stage == MOKUJIN_STAGE_GUARD:
+			if Input.is_action_pressed("block"):
+				_spawn_ring_vfx(_player.global_position + Vector3(0.0, 1.0, 0.0), Color("#38d9ff"), 2.4)
+				_advance_mokujin_stage(MOKUJIN_STAGE_GUARD_BREAK, "PROLOGUE_MOKUJIN_PASS_2")
+				return
+		elif _mokujin_drill_stage == MOKUJIN_STAGE_SUBSTITUTION:
+			if _mokujin_sub_pressed_in_window or Input.is_action_pressed("substitution"):
+				_complete_mokujin_substitution()
+				return
+		if _mokujin_telegraph_timer <= 0.0:
+			_mokujin_telegraph_phase = 0
+			_mokujin_telegraph_timer = MOKUJIN_TELEGRAPH_COOLDOWN_SEC
+			_mokujin_sub_pressed_in_window = false
+			if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+				_mokujin_telegraph_ring.visible = false
+			if _hud != null:
+				var fail_key: String = (
+					"PROLOGUE_MOKUJIN_FAIL_GUARD"
+					if _mokujin_drill_stage == MOKUJIN_STAGE_GUARD
+					else "PROLOGUE_MOKUJIN_FAIL_SUB"
+				)
+				_hud.show_toast(tr(fail_key), 2.5)
+
+
+func _complete_mokujin_substitution() -> void:
+	if _player != null:
+		_spawn_ring_vfx(_player.global_position + Vector3(0.0, 0.9, 0.0), Color("#ff5c8a"), 2.6)
+		_player.global_position = _mokujin_pos + Vector3(2.2, 0.15, 0.0)
+		_spawn_ring_vfx(_player.global_position + Vector3(0.0, 0.9, 0.0), Color("#38d9ff"), 2.6)
+	AudioManager.play_sfx("switch")
+	_advance_mokujin_stage(MOKUJIN_STAGE_DONE, "PROLOGUE_MOKUJIN_PASS_4")
+
+
+func skip_mokujin_drill() -> void:
+	_mokujin_drill_skipped = true
+	_mokujin_telegraph_phase = 0
+	_mokujin_sub_pressed_in_window = false
+	if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+		_mokujin_telegraph_ring.visible = false
+	_refresh_mokujin_stage_label()
+	_sync_mokujin_interactable_prompt()
+	if _hud != null:
+		_hud.show_toast(tr("PROLOGUE_MOKUJIN_SKIPPED_TOAST"), 2.8)
+
+
+func restart_mokujin_drill() -> void:
+	_mokujin_drill_skipped = false
+	_mokujin_drill_stage = MOKUJIN_STAGE_ATTACK_CHAIN
+	_mokujin_chain_hits = 0
+	_mokujin_telegraph_phase = 0
+	_mokujin_telegraph_timer = MOKUJIN_TELEGRAPH_COOLDOWN_SEC
+	_mokujin_sub_pressed_in_window = false
+	if _mokujin_telegraph_ring != null and is_instance_valid(_mokujin_telegraph_ring):
+		_mokujin_telegraph_ring.visible = false
+	_refresh_mokujin_stage_label()
+	_sync_mokujin_interactable_prompt()
+	if _hud != null:
+		_hud.show_toast(tr("PROLOGUE_MOKUJIN_RESTART_TOAST"), 2.6)
+
+
+func get_mokujin_drill_state() -> Dictionary:
+	return {
+		"stage": _mokujin_drill_stage,
+		"skipped": _mokujin_drill_skipped,
+		"completed": _mokujin_drill_stage >= MOKUJIN_STAGE_DONE,
+		"chain_hits": _mokujin_chain_hits,
+		"telegraph_phase": _mokujin_telegraph_phase,
+		"prompt": _get_mokujin_drill_prompt(),
+	}
 
 
 func _spawn_impact_burst(pos: Vector3, is_finisher: bool) -> void:
@@ -1438,9 +1739,14 @@ func _process(delta: float) -> void:
 			or (_player and _player.global_position.distance_squared_to(_mokujin_pos) < 28.0 * 28.0)
 		)
 	):
+		_update_mokujin_guided_drill(delta)
 		if _mokujin_hit_timer > 0.0:
 			_mokujin_hit_timer -= delta
 			CharacterModelBuilder.animate_rig(_mokujin_rig, "hit", _time_acc, "grappler", 0.5, delta)
+		elif _mokujin_telegraph_phase == 1:
+			CharacterModelBuilder.animate_rig(_mokujin_rig, "heavy_1", _time_acc, "grappler", 0.5, delta)
+		elif _mokujin_telegraph_phase == 2:
+			CharacterModelBuilder.animate_rig(_mokujin_rig, "hook_r", _time_acc, "grappler", 0.5, delta)
 		else:
 			CharacterModelBuilder.animate_rig(_mokujin_rig, "idle", _time_acc, "grappler", 0.5, delta)
 	if _combo_decay > 0.0:
@@ -1477,7 +1783,7 @@ func _process(delta: float) -> void:
 					_mark_plasma_target_hit()
 					p["life"] = 0.0
 				elif node.global_position.distance_squared_to(_mokujin_pos + Vector3(0, 1.1, 0)) < 1.4 * 1.4:
-					_hit_mokujin("aledez")
+					_hit_mokujin("aledez", bool(p.get("is_heavy", false)))
 					p["life"] = 0.0
 				else:
 					for pp in phys_props:
@@ -1586,6 +1892,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_hud.show_help()
 	elif event.is_action_pressed("movelist") and not _hud.is_blocking_input():
 		_hud.show_movelist(_player.active_char_id)
+	elif event.is_action_pressed("substitution") and not _hud.is_blocking_input():
+		if _mokujin_drill_stage == MOKUJIN_STAGE_SUBSTITUTION and not _mokujin_drill_skipped:
+			_mokujin_sub_pressed_in_window = true
 	elif event.is_action_pressed("interact") and not _hud.is_blocking_input():
 		_execute_interaction()
 
@@ -1624,6 +1933,11 @@ func _execute_interaction() -> void:
 			_mark_relay_done("platform")
 		"movelist":
 			_hud.show_movelist(_player.active_char_id)
+		"mokujin_drill":
+			if _mokujin_drill_skipped or _mokujin_drill_stage >= MOKUJIN_STAGE_DONE:
+				restart_mokujin_drill()
+			else:
+				skip_mokujin_drill()
 		"strager_bench":
 			_strager_events["strager_bench"] = true
 			AudioManager.play_sfx("dossier")

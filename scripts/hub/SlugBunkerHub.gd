@@ -295,7 +295,7 @@ func _ready() -> void:
 			if _player != null:
 				_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 				_sync_player_modal_lock()
-			show_toast("SESSIONE OSPITE ATTIVA — Registra il profilo ID|Me in qualsiasi momento dal terminale", 4.2)
+			show_toast(tr("HUB_GUEST_TOAST_GUIDED"), 5.0)
 		else:
 			var welcome_msg: String = GameState.consume_auto_login_banner()
 			if not welcome_msg.is_empty():
@@ -1450,12 +1450,7 @@ func _build_quick_menu() -> void:
 	left_col.add_child(training_btn)
 
 	_quick_tutorial_btn = _make_multi_menu_button(
-		"QuickTutorialBtn",
-		"COMBAT TUTORIAL  ›",
-		"8 lezioni interattive guidate",
-		UiThemeFactory.COL_CYAN,
-		false,
-		60.0
+		"QuickTutorialBtn", "COMBAT TUTORIAL  ›", "8 lezioni interattive guidate", UiThemeFactory.COL_CYAN, false, 60.0
 	)
 	_quick_tutorial_btn.pressed.connect(func() -> void: _launch_combat_tutorial_direct())
 	left_col.add_child(_quick_tutorial_btn)

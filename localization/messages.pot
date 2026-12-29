@@ -3266,3 +3266,99 @@ msgstr ""
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_CLOSE"
 msgstr ""
+
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_COMBAT_FUNDAMENTALS"
+msgstr ""
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_GUEST_TOAST_GUIDED"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_INTRO"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_1_PROMPT"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_2_PROMPT"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_3_PROMPT"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_4_PROMPT"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PROMPT_SKIPPED"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PROMPT_DONE"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_1"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_2"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_3"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_4"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_FREE"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_DONE"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_1"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_2"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_3"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_4"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_GUARD"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_GUARD_BREAK"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_SUB"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_SKIPPED_TOAST"
+msgstr ""
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_RESTART_TOAST"
+msgstr ""

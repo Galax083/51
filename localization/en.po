@@ -3417,3 +3417,99 @@ msgstr "✓ COMPLETED"
 msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr "○ PENDING"
 
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_COMBAT_FUNDAMENTALS"
+msgstr "COMBAT FUNDAMENTALS (6 STEPS)"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_GUEST_TOAST_GUIDED"
+msgstr "GUEST SESSION ACTIVE — Register ID|Me anytime or open Top Secret Bunker File for guided combat drills"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_INTRO"
+msgstr "SECTOR 3 // MOKUJIN-X GUIDED DRILL (4 STAGES) — Optional: press {INTERACT} near Mokujin-X to skip anytime"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_1_PROMPT"
+msgstr "STAGE 1/4 ATTACK CHAIN (%d/%d): Hit Mokujin-X with {LIGHT}/{HEAVY}  •  {INTERACT} Skip Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_2_PROMPT"
+msgstr "STAGE 2/4 GUARD DEFENSE: Hold {BLOCK} when the red ring flashes  •  {INTERACT} Skip Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_3_PROMPT"
+msgstr "STAGE 3/4 GUARD BREAK: Shatter the blue guard with Heavy {HEAVY}  •  {INTERACT} Skip Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_4_PROMPT"
+msgstr "STAGE 4/4 L1 SUBSTITUTION: Press {SUBSTITUTION} as the red strike lands  •  {INTERACT} Skip Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PROMPT_SKIPPED"
+msgstr "{LIGHT}/{HEAVY} Free Practice vs Mokujin-X  •  {INTERACT} Start Guided Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PROMPT_DONE"
+msgstr "✓ MOKUJIN-X DRILL COMPLETE!  •  {INTERACT} Replay Guided Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_1"
+msgstr "DRILL 1/4: ATTACKS (%d/%d)"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_2"
+msgstr "DRILL 2/4: GUARD STRIKE"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_3"
+msgstr "DRILL 3/4: GUARD BREAK"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_4"
+msgstr "DRILL 4/4: SUBSTITUTION"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_FREE"
+msgstr "MOKUJIN-X [FREE PRACTICE]"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_DONE"
+msgstr "★ MOKUJIN-X DRILL CERTIFIED"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_1"
+msgstr "✓ STAGE 1 PASSED! Next: Hold {BLOCK} to guard Mokujin-X's telegraphed strike"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_2"
+msgstr "✓ GUARD SUCCESS! Next: Break Mokujin-X's guard with a Heavy attack {HEAVY}"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_3"
+msgstr "✓ GUARD BROKEN! Final stage: Press {SUBSTITUTION} during the telegraphed strike"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_4"
+msgstr "✓ MOKUJIN-X GUIDED DRILL COMPLETE (+3 PT)! Proceed to Sector 4 anytime"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_GUARD"
+msgstr "MISSED GUARD — Hold {BLOCK} when the red strike ring flashes and try again"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_GUARD_BREAK"
+msgstr "GUARD HELD — Use a Heavy attack {HEAVY} to shatter Mokujin-X's blue shield"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_SUB"
+msgstr "MISSED SUBSTITUTION — Press {SUBSTITUTION} just as the red strike lands"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_SKIPPED_TOAST"
+msgstr "MOKUJIN-X DRILL SKIPPED — Free practice active (Sector 4 remains open)"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_RESTART_TOAST"
+msgstr "MOKUJIN-X GUIDED DRILL STARTED — Stage 1/4: Land 3 attacks {LIGHT}/{HEAVY}"
+
