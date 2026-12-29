@@ -173,35 +173,41 @@ static func sanitize_bracket(raw: Variant) -> Dictionary:
 	if not SUPPORTED_SIZES.has(sz):
 		return {}
 	var clean_rounds: Array = []
-	for r_item: Variant in (raw_rounds as Array):
+	for r_item: Variant in raw_rounds as Array:
 		if not (r_item is Dictionary):
 			continue
 		var rd: Dictionary = r_item as Dictionary
 		var clean_matches: Array = []
 		var raw_matches: Variant = rd.get("matches", [])
 		if raw_matches is Array:
-			for m_item: Variant in (raw_matches as Array):
+			for m_item: Variant in raw_matches as Array:
 				if not (m_item is Dictionary):
 					continue
 				var md: Dictionary = m_item as Dictionary
-				clean_matches.append(
-					{
-						"a": str(md.get("a", "")),
-						"b": str(md.get("b", "")),
-						"winner": str(md.get("winner", "")),
-					}
+				(
+					clean_matches
+					. append(
+						{
+							"a": str(md.get("a", "")),
+							"b": str(md.get("b", "")),
+							"winner": str(md.get("winner", "")),
+						}
+					)
 				)
 		var clean_byes: Array[String] = []
 		var raw_byes: Variant = rd.get("byes", [])
 		if raw_byes is Array:
-			for b_item: Variant in (raw_byes as Array):
+			for b_item: Variant in raw_byes as Array:
 				clean_byes.append(str(b_item))
-		clean_rounds.append(
-			{
-				"label": str(rd.get("label", get_round_label(clean_matches.size()))),
-				"matches": clean_matches,
-				"byes": clean_byes,
-			}
+		(
+			clean_rounds
+			. append(
+				{
+					"label": str(rd.get("label", get_round_label(clean_matches.size()))),
+					"matches": clean_matches,
+					"byes": clean_byes,
+				}
+			)
 		)
 	if clean_rounds.is_empty():
 		return {}

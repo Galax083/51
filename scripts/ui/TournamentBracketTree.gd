@@ -32,7 +32,10 @@ func set_bracket(bracket: Dictionary) -> void:
 func get_card_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	for child: Node in get_children():
-		if child is PanelContainer and (child.name.begins_with("BracketMatch_") or child.name.begins_with("BracketBye_")):
+		if (
+			child is PanelContainer
+			and (child.name.begins_with("BracketMatch_") or child.name.begins_with("BracketBye_"))
+		):
 			var ctrl: Control = child as Control
 			rects.append(Rect2(ctrl.position, ctrl.size))
 	return rects
@@ -155,7 +158,7 @@ func _rebuild() -> void:
 				var m_dict: Dictionary = (
 					matches[slot_i] if slot_i < matches.size() and matches[slot_i] is Dictionary else {}
 				)
-				var is_next: bool = (r == next_r and slot_i == next_m)
+				var is_next: bool = r == next_r and slot_i == next_m
 				var card_y: float = cy - MATCH_H * 0.5
 				var match_card: PanelContainer = _build_match_card(r, slot_i, m_dict, player_id, is_next)
 				match_card.position = Vector2(x_left, card_y)
@@ -184,19 +187,22 @@ func _rebuild() -> void:
 			var idx_b: int = idx_a + 1
 			if idx_b >= prev_c.size():
 				continue
-			_connectors.append(
-				{
-					"x1": x1,
-					"x_mid": x_mid,
-					"x2": x2,
-					"y_top": float(prev_c[idx_a]),
-					"y_bot": float(prev_c[idx_b]),
-					"y_dst": float(next_c[j]),
-					"top_decided": bool(prev_d[idx_a]),
-					"bot_decided": bool(prev_d[idx_b]),
-					"top_bye": bool(prev_b[idx_a]),
-					"bot_bye": bool(prev_b[idx_b]),
-				}
+			(
+				_connectors
+				. append(
+					{
+						"x1": x1,
+						"x_mid": x_mid,
+						"x2": x2,
+						"y_top": float(prev_c[idx_a]),
+						"y_bot": float(prev_c[idx_b]),
+						"y_dst": float(next_c[j]),
+						"top_decided": bool(prev_d[idx_a]),
+						"bot_decided": bool(prev_d[idx_b]),
+						"top_bye": bool(prev_b[idx_a]),
+						"bot_bye": bool(prev_b[idx_b]),
+					}
+				)
 			)
 
 	# Champion callout directly beneath the Final match card when completed
@@ -237,12 +243,10 @@ func _rebuild() -> void:
 
 
 func _build_bye_card(round_idx: int, bye_idx: int, fighter_id: String, player_id: String) -> PanelContainer:
-	var is_player: bool = (not fighter_id.is_empty() and fighter_id == player_id)
+	var is_player: bool = not fighter_id.is_empty() and fighter_id == player_id
 	var border_col: Color = UiThemeFactory.COL_ACCENT if is_player else UiThemeFactory.COL_CYAN
 	var bg_col: Color = Color(0.05, 0.14, 0.16, 0.92)
-	var card := UiThemeFactory.make_styled_panel(
-		UiThemeFactory.make_panel_style(border_col, bg_col, 1, 8, 8, 4)
-	)
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_panel_style(border_col, bg_col, 1, 8, 8, 4))
 	card.name = "BracketBye_r%d_b%d" % [round_idx, bye_idx]
 	card.focus_mode = Control.FOCUS_NONE
 
@@ -257,7 +261,9 @@ func _build_bye_card(round_idx: int, bye_idx: int, fighter_id: String, player_id
 	nm_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hb.add_child(nm_lbl)
 
-	var badge := UiThemeFactory.make_label("[%s]" % tr("TOURNAMENT_BRACKET_BYE_BADGE"), "caption", UiThemeFactory.COL_CYAN, 1.0, false)
+	var badge := UiThemeFactory.make_label(
+		"[%s]" % tr("TOURNAMENT_BRACKET_BYE_BADGE"), "caption", UiThemeFactory.COL_CYAN, 1.0, false
+	)
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_END
 	hb.add_child(badge)
 
@@ -283,9 +289,7 @@ func _build_match_card(
 		border_col = UiThemeFactory.COL_ACCENT_DIM
 		bg_col = Color(0.04, 0.11, 0.08, 0.94)
 
-	var card := UiThemeFactory.make_styled_panel(
-		UiThemeFactory.make_panel_style(border_col, bg_col, border_w, 8, 8, 4)
-	)
+	var card := UiThemeFactory.make_styled_panel(UiThemeFactory.make_panel_style(border_col, bg_col, border_w, 8, 8, 4))
 	card.name = "BracketMatch_r%d_m%d" % [round_idx, match_idx]
 	card.focus_mode = Control.FOCUS_NONE
 
@@ -298,11 +302,13 @@ func _build_match_card(
 	return card
 
 
-func _build_fighter_row(fighter_id: String, winner_id: String, player_id: String, show_next_badge: bool) -> HBoxContainer:
+func _build_fighter_row(
+	fighter_id: String, winner_id: String, player_id: String, show_next_badge: bool
+) -> HBoxContainer:
 	var hb := UiThemeFactory.make_hbox(4)
-	var is_winner: bool = (not winner_id.is_empty() and fighter_id == winner_id)
-	var is_loser: bool = (not winner_id.is_empty() and fighter_id != winner_id)
-	var is_player: bool = (not fighter_id.is_empty() and fighter_id == player_id)
+	var is_winner: bool = not winner_id.is_empty() and fighter_id == winner_id
+	var is_loser: bool = not winner_id.is_empty() and fighter_id != winner_id
+	var is_player: bool = not fighter_id.is_empty() and fighter_id == player_id
 
 	var txt_col: Color = UiThemeFactory.COL_TEXT
 	var prefix: String = ""

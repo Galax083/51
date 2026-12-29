@@ -11,6 +11,7 @@ const SCENE_TITLE_SCREEN := "res://scenes/title/title_screen.tscn"
 const SCENE_HUB := "res://scenes/hub/SlugBunkerHub.tscn"
 const SCENE_VIDEO_MONITOR := "res://scenes/props/DiegeticVideoMonitor.tscn"
 const SCENE_TOP_SECRET := "res://scenes/dossier/TopSecretBunkerFile.tscn"
+const VerifyProjectHelpers := preload("res://scripts/tools/verify_project_helpers.gd")
 
 var _failures: int = 0
 
@@ -220,7 +221,7 @@ func _ready() -> void:
 
 	# Igiene asset: nessun icon.svg*, docs/references/.gdignore presente e zero .import sotto docs/references/
 	var stray_ref_imports: Array[String] = []
-	_scan_dir("res://docs/references", ["import"], stray_ref_imports)
+	VerifyProjectHelpers.scan_dir("res://docs/references", ["import"], stray_ref_imports)
 	var icon_svg_absent := (
 		(not FileAccess.file_exists("res://icon.svg")) and (not FileAccess.file_exists("res://icon.svg.import"))
 	)
@@ -970,7 +971,7 @@ func _ready() -> void:
 
 	var forbidden_ext := ["mp4", "webm", "avi", "mov"]
 	var found_videos: Array[String] = []
-	_scan_dir("res://", forbidden_ext, found_videos)
+	VerifyProjectHelpers.scan_dir("res://", forbidden_ext, found_videos)
 	_check(found_videos.is_empty(), "Zero video esterni non autorizzati nel progetto (trovati: %s)" % str(found_videos))
 
 	# === v1.3 Checks: InputManager, CollisionLayers, BoneAttachment3D, ArenaWalls, SpringArm3D & CameraCut ===
@@ -1791,6 +1792,126 @@ func _ready() -> void:
 				"Free Training Suite: telemetria 12-slot, dummy roster, Guard After First Hit, "
 				+ "Record/Playback, corner resets, refill indipendenti e azioni gamepad OK"
 			)
+		)
+
+		# Save State & Multi-Slot Reversal Bank checks
+		var tr_ss_actions_ok: bool = (
+			InputMap.has_action("training_save_state") and InputMap.has_action("training_load_state")
+		)
+		var tr_rec_bank: TrainingDummyRecorder = tr16._dummy_recorder
+		tr_rec_bank.clear()
+		tr_rec_bank.set_active_slot(0)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_active_slot(1)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_GRAB)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_active_slot(2)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_SPECIAL)
+		tr_rec_bank.stop_recording()
+		tr_rec_bank.set_slot_enabled(1, false)
+		tr_rec_bank.set_random_slot_enabled(true)
+		var tr_rnd_ok: bool = true
+		for _ri: int in range(20):
+			if not tr_rec_bank.start_playback(false):
+				tr_rnd_ok = false
+				break
+			var chosen_s: int = tr_rec_bank.get_playing_slot()
+			if chosen_s != 0 and chosen_s != 2:
+				tr_rnd_ok = false
+				break
+			tr_rec_bank.stop_playback()
+		tr_rec_bank.set_random_slot_enabled(false)
+		tr_rec_bank.set_active_slot(0)
+
+		var tr_p1_saved_pos: Vector3 = Vector3(-1.4, 0.02, 0.7)
+		var tr_p2_saved_pos: Vector3 = Vector3(1.1, 0.02, -0.5)
+		tr_pf.global_position = tr_p1_saved_pos
+		tr_ef.global_position = tr_p2_saved_pos
+		tr_pf._rig_mount.rotation.y = 0.65
+		tr_ef._rig_mount.rotation.y = -1.15
+		tr_pf.sim.hp = 640.0
+		tr_pf.sim.sp = 42.0
+		tr_pf.sim.jp = 33.0
+		tr_pf.sim.guard_meter = 55.0
+		tr_pf.sim.sub_cd = 3.2
+		tr_ef.sim.hp = 510.0
+		tr_ef.sim.sp = 77.0
+		var tr_save_ok: bool = tr16.save_training_state()
+		tr_pf.global_position = Vector3(-4.0, 0.02, 0.0)
+		tr_ef.global_position = Vector3(4.0, 0.02, 0.0)
+		tr_pf.sim.hp = 100.0
+		tr_pf.sim.sp = 0.0
+		tr_pf.sim.jp = 0.0
+		tr_pf.sim.guard_meter = 10.0
+		tr_pf.sim.sub_cd = 0.0
+		tr16._p_combo_hits = 5
+		var tr_load_ok: bool = tr16.load_training_state()
+		var tr_snap_restored_ok: bool = (
+			tr_save_ok
+			and tr_load_ok
+			and tr_pf.global_position.distance_to(tr_p1_saved_pos) < 0.01
+			and tr_ef.global_position.distance_to(tr_p2_saved_pos) < 0.01
+			and absf(tr_pf._rig_mount.rotation.y - 0.65) < 0.01
+			and absf(tr_ef._rig_mount.rotation.y - (-1.15)) < 0.01
+			and absf(tr_pf.sim.hp - 640.0) < 0.1
+			and absf(tr_pf.sim.sp - 42.0) < 0.1
+			and absf(tr_pf.sim.jp - 33.0) < 0.1
+			and absf(tr_pf.sim.guard_meter - 55.0) < 0.1
+			and absf(tr_pf.sim.sub_cd - 3.2) < 0.1
+			and absf(tr_ef.sim.hp - 510.0) < 0.1
+			and absf(tr_ef.sim.sp - 77.0) < 0.1
+			and tr16._p_combo_hits == 0
+			and tr_rec_bank.get_slot_frame_count(0) == 1
+			and tr_rec_bank.get_slot_frame_count(2) == 1
+		)
+
+		# Reversal trigger hooks: wakeup, guard_recovery, hit_recovery
+		tr_rec_bank.set_active_slot(0)
+		tr_rec_bank.start_recording()
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_LIGHT)
+		tr_rec_bank.push_frame(0.0, 0.0, TrainingDummyRecorder.REL_NEUTRAL, TrainingDummyRecorder.BTN_NONE)
+		tr_rec_bank.stop_recording()
+
+		tr16.set_training_reversal_mode("wakeup")
+		tr_ef.sim.state = FighterSimulation.State.GROUNDED_WAKEUP
+		tr_ef.sim.grounded_timer = 0.0
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_wake_ok: bool = tr_rec_bank.is_playing()
+		tr_rec_bank.stop_playback()
+
+		tr16.set_training_dummy_behavior("block")
+		tr16.set_training_reversal_mode("guard_recovery")
+		tr_ef.sim.state = FighterSimulation.State.BLOCKING
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_guard_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
+		tr_rec_bank.stop_playback()
+
+		tr16.set_training_dummy_behavior("stand")
+		tr16.set_training_reversal_mode("hit_recovery")
+		tr_ef.sim.state = FighterSimulation.State.HITSTUN
+		tr_ef.sim.state_timer = 0.005
+		tr_ef._physics_process(0.016)
+		var tr_rev_hit_ok: bool = tr_rec_bank.is_playing() or tr_ef.sim.state == FighterSimulation.State.ATTACKING
+		tr_rec_bank.stop_playback()
+		tr16.set_training_reversal_mode("continuous")
+		tr_rec_bank.clear()
+
+		_check(
+			(
+				tr_ss_actions_ok
+				and tr_rnd_ok
+				and tr_snap_restored_ok
+				and tr_rev_wake_ok
+				and tr_rev_guard_ok
+				and tr_rev_hit_ok
+			),
+			"Training Save State & 5-Slot Reversal Bank (wakeup/guard/hit recovery + random slot) OK"
 		)
 		tr16.free()
 
@@ -3732,7 +3853,7 @@ func _ready() -> void:
 			var ftex_ok: bool = true
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath: String = fdir + "%s_%s.png" % [fid_67, role]
-				var tsz: Vector2i = _read_png_ihdr_size(tpath)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(tpath)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture fighter %s/%s invalida: %s" % [fid_67, role, str(tsz)])
 					ftex_ok = false
@@ -3790,7 +3911,9 @@ func _ready() -> void:
 			for role: String in ["albedo", "normal_gl", "orm"]:
 				var tpath_pref: String = wdir + "%s_%s.png" % [wid_67, role]
 				var tpath_alt: String = wdir + "%s.png" % role
-				var tsz: Vector2i = _read_png_ihdr_size(tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt)
+				var tsz: Vector2i = VerifyProjectHelpers.read_png_ihdr_size(
+					tpath_pref if FileAccess.file_exists(tpath_pref) else tpath_alt
+				)
 				if tsz.x < 2048 or tsz.y < 2048:
 					printerr("  [A068] Texture arma %s/%s invalida: %s" % [wid_67, role, str(tsz)])
 					wtex_ok = false
@@ -4226,7 +4349,7 @@ func _ready() -> void:
 		"bad_3d": [],
 		"bad_ui": [],
 	}
-	_audit_texture_imports_recursive("res://assets", tex_audit)
+	VerifyProjectHelpers.audit_texture_imports_recursive("res://assets", tex_audit)
 	var bad_3d_list: Array = tex_audit["bad_3d"]
 	var bad_ui_list: Array = tex_audit["bad_ui"]
 	if not bad_3d_list.is_empty():
@@ -5511,24 +5634,17 @@ func _ready() -> void:
 			var paused_now: bool = mon_w.toggle_paused()
 			mon_w._process(0.50)
 			var frozen_ok: bool = (
-				paused_now
-				and mon_w.is_feed_paused()
-				and is_equal_approx(mon_w._anim_time, t_before_pause)
+				paused_now and mon_w.is_feed_paused() and is_equal_approx(mon_w._anim_time, t_before_pause)
 			)
 			var resumed_state: bool = mon_w.toggle_paused()
 			mon_w._process(0.25)
 			var resumed_ok: bool = (
-				not resumed_state
-				and not mon_w.is_feed_paused()
-				and mon_w._anim_time > t_before_pause
+				not resumed_state and not mon_w.is_feed_paused() and mon_w._anim_time > t_before_pause
 			)
 			mon_pause_ok = frozen_ok and resumed_ok
 			remove_child(mon_w)
 			mon_w.free()
-	_check(
-		mon_pause_ok,
-		"WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK"
-	)
+	_check(mon_pause_ok, "WCAG 2.2.2: DiegeticVideoMonitor.toggle_paused() congela e riprende fallback/video OK")
 
 	# ── WCAG 2.2 Audio/Media Accessibility: CaptionOverlay, Voice Bus Decoupling, Title Mute & Diegetic
 	# Monitor Captions ──
@@ -5738,9 +5854,7 @@ func _ready() -> void:
 				mon_inters[0].trigger_interact()
 				var resumed_via_hub: bool = not hub_mon.is_feed_paused()
 				hub_mon_pause_ok = (
-					paused_via_hub
-					and resumed_via_hub
-					and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
+					paused_via_hub and resumed_via_hub and (hub_inst as SlugBunkerHub).get_interactable_count() == 9
 				)
 		hub_inst.free()
 	var arena_mon_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA)
@@ -5788,13 +5902,7 @@ func _ready() -> void:
 
 	var mount_null_ok: bool = (
 		DiegeticVideoMonitor.mount(
-			null,
-			"NullParentMonitor",
-			"",
-			"NULL TEST",
-			Vector2(1.92, 1.08),
-			Color.CYAN,
-			Vector3.ZERO
+			null, "NullParentMonitor", "", "NULL TEST", Vector2(1.92, 1.08), Color.CYAN, Vector3.ZERO
 		)
 		== null
 	)
@@ -6857,9 +6965,9 @@ func _ready() -> void:
 	if router_chk != null:
 		var router_proc_always: bool = router_chk.process_mode == Node.PROCESS_MODE_ALWAYS
 		get_tree().paused = true
-		var router_unpause_err: Error = router_chk.call(
-			"go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false
-		) as Error
+		var router_unpause_err: Error = (
+			router_chk.call("go_to_scene_async", HubSceneRouter.HUB_SCENE_PATH, false) as Error
+		)
 		var router_unpaused: bool = router_unpause_err == OK and not get_tree().paused
 		router_chk.call("_cancel_transition_ui")
 		get_tree().paused = false
@@ -7049,12 +7157,27 @@ func _ready() -> void:
 
 	# 1) Expanded REMAPPABLE_ACTIONS coverage
 	var req_actions: Array[String] = [
-		"interact", "help", "toggle_auto_cam", "transform_form",
-		"switch_next", "switch_1", "switch_2", "switch_3", "switch_4",
-		"hub_interact", "hub_quick_menu",
-		"move_left", "move_right", "move_forward", "move_back",
-		"cam_left", "cam_right", "cam_up", "cam_down",
-		"training_reset", "training_panel",
+		"interact",
+		"help",
+		"toggle_auto_cam",
+		"transform_form",
+		"switch_next",
+		"switch_1",
+		"switch_2",
+		"switch_3",
+		"switch_4",
+		"hub_interact",
+		"hub_quick_menu",
+		"move_left",
+		"move_right",
+		"move_forward",
+		"move_back",
+		"cam_left",
+		"cam_right",
+		"cam_up",
+		"cam_down",
+		"training_reset",
+		"training_panel",
 	]
 	var remappable_ids: Array[String] = []
 	for re_it: Dictionary in InputManager.REMAPPABLE_ACTIONS:
@@ -7064,7 +7187,10 @@ func _ready() -> void:
 		if not remappable_ids.has(req_act):
 			all_req_present = false
 			break
-	_check(all_req_present, "WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK")
+	_check(
+		all_req_present,
+		"WCAG 2.1.4: InputManager.REMAPPABLE_ACTIONS include tutti gli shortcut a carattere singolo e camera/training OK"
+	)
 
 	# 2) Modifier serialization/deserialization + dual-slot preservation + gamepad slot separation
 	InputManager.reset_bindings_to_default()
@@ -7085,7 +7211,9 @@ func _ready() -> void:
 	var dual_remap_ok: bool = InputManager.remap_action("move_forward", mod_ev, InputManager.BINDING_SCOPE_PC, 0)
 	var slot0_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 0)
 	var slot1_lbl: String = InputManager.get_action_slot_binding_label("move_forward", InputManager.BINDING_SCOPE_PC, 1)
-	var gp_preserved_lbl: String = InputManager.get_action_binding_label("move_forward", InputManager.BINDING_SCOPE_GAMEPAD)
+	var gp_preserved_lbl: String = InputManager.get_action_binding_label(
+		"move_forward", InputManager.BINDING_SCOPE_GAMEPAD
+	)
 	var dual_slot_ok: bool = (
 		mod_roundtrip_ok
 		and dual_remap_ok
@@ -7093,7 +7221,9 @@ func _ready() -> void:
 		and slot1_lbl.contains("↑")
 		and gp_preserved_lbl != "[-]"
 	)
-	_check(dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK")
+	_check(
+		dual_slot_ok, "WCAG 2.1.4: persistenza modificatori Ctrl/Alt/Shift e preservazione slot secondario + gamepad OK"
+	)
 
 	# 3) Unbinding character key shortcut + pause protection + legacy custom_bindings migration
 	var unbind_help_ok: bool = (
@@ -7123,11 +7253,13 @@ func _ready() -> void:
 		and legacy_flat_gs == legacy_migrated
 	)
 	var legacy_pc_joy_raw: Dictionary = {
-		"attack_light": {
+		"attack_light":
+		{
 			"pc": {"type": "key", "code": KEY_J},
 			"joy": {"type": "joy_button", "button": JOY_BUTTON_X},
 		},
-		"dash_step": {
+		"dash_step":
+		{
 			"pc": {"type": "mouse", "button": MOUSE_BUTTON_RIGHT},
 			"joy": {"type": "joy_axis", "axis": JOY_AXIS_TRIGGER_RIGHT, "dir": 1},
 		},
@@ -7149,14 +7281,18 @@ func _ready() -> void:
 		and legacy_pc_joy_gs == legacy_pc_joy_im
 	)
 	var scoped_dual_raw: Dictionary = {
-		"pc": {
-			"interact": [
+		"pc":
+		{
+			"interact":
+			[
 				{"type": "key", "code": KEY_F, "ctrl_pressed": true},
 				{"type": "key", "code": KEY_G},
 			],
 		},
-		"gamepad": {
-			"jump": [
+		"gamepad":
+		{
+			"jump":
+			[
 				{"type": "joy_button", "button": JOY_BUTTON_A},
 				{"type": "joy_axis", "axis": JOY_AXIS_LEFT_Y, "dir": -1},
 			],
@@ -7195,7 +7331,9 @@ func _ready() -> void:
 	hub_mod_e.physical_keycode = KEY_E
 	hub_mod_e.ctrl_pressed = true
 	InputManager.remap_action("hub_interact", hub_mod_e, InputManager.BINDING_SCOPE_PC, 0)
-	var hub_prompt_ok: bool = InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	var hub_prompt_ok: bool = (
+		InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
+	)
 	_check(hub_prompt_ok, "SlugBunkerHub: binding custom hub_interact (Ctrl+E) riflesso nei prompt live OK")
 
 	# Restore previous input state cleanly
@@ -7739,8 +7877,13 @@ func _ready() -> void:
 	_verify_priority_focus_scope_stack()
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
-	await _verify_ui_theme_centralization_and_overlays()
-	await _verify_tournament_bracket_ux_and_persistence()
+	await VerifyProjectHelpers.verify_ui_theme_centralization_and_overlays(
+		self, Callable(self, "_check"), Callable(self, "_new_runtime_recovery_overlay")
+	)
+	await VerifyProjectHelpers.verify_tournament_bracket_ux_and_persistence(
+		self, Callable(self, "_check"), SCENE_TITLE_SCREEN
+	)
+	await VerifyProjectHelpers.verify_match_history_and_telemetry(self, Callable(self, "_check"))
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7748,275 +7891,6 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
-
-
-func _verify_tournament_bracket_ux_and_persistence() -> void:
-	var prev_state: Dictionary = GameState._build_state_dict()
-	var prev_bracket: Dictionary = GameState.active_tournament.duplicate(true)
-
-	# 1. Persistence round-trip via _build_state_dict -> JSON -> _apply_progress_dict + legacy v3 fallback
-	var active_br: Dictionary = TournamentBracket.create_bracket(
-		8, "nastysean", "", "normal", 424242, true
-	)
-	active_br = TournamentBracket.report_player_result(active_br, true)
-	var expected_next: Dictionary = TournamentBracket.get_next_player_match(active_br)
-	GameState.active_tournament = active_br
-	var built: Dictionary = GameState._build_state_dict()
-	var json_str: String = JSON.stringify(built)
-	var parsed: Variant = JSON.parse_string(json_str)
-	GameState.active_tournament = {}
-	if parsed is Dictionary:
-		GameState._apply_progress_dict(parsed as Dictionary)
-	var restored_next: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
-	var persist_ok: bool = (
-		not GameState.active_tournament.is_empty()
-		and int(GameState.active_tournament.get("size", 0)) == 8
-		and int(GameState.active_tournament.get("round_index", -1)) == 1
-		and int(GameState.active_tournament.get("rng_seed", 0)) == 424242
-		and str(restored_next.get("opponent_id", "")) == str(expected_next.get("opponent_id", ""))
-		and str(restored_next.get("arena_id", "")) == str(expected_next.get("arena_id", ""))
-	)
-	# Legacy v3 save without active_tournament key must default cleanly to {}
-	var legacy_dict: Dictionary = built.duplicate(true)
-	legacy_dict.erase("active_tournament")
-	GameState._apply_progress_dict(legacy_dict)
-	var legacy_ok: bool = GameState.active_tournament.is_empty()
-	_check(
-		persist_ok and legacy_ok,
-		"Antico Torneo: persistenza active_tournament round-trip JSON e fallback v3 legacy OK"
-	)
-
-	# 2. Seeded randomization varies runs while default deterministic calls remain identical
-	var det_a: Dictionary = TournamentBracket.create_bracket(8, "nastysean", "", "normal")
-	var det_b: Dictionary = TournamentBracket.create_bracket(8, "nastysean", "", "normal")
-	var det_same: bool = JSON.stringify(det_a) == JSON.stringify(det_b)
-	var varied_seeding: bool = false
-	var varied_cpu: bool = false
-	var base_rand: Dictionary = TournamentBracket.create_bracket(
-		8, "nastysean", "", "normal", TournamentBracket.generate_run_seed(), true
-	)
-	var base_after: Dictionary = TournamentBracket.report_player_result(base_rand.duplicate(true), true)
-	var base_rounds_json: String = JSON.stringify(base_rand.get("rounds", []))
-	var base_after_json: String = JSON.stringify(base_after.get("rounds", []))
-	for _attempt: int in range(6):
-		var other_rand: Dictionary = TournamentBracket.create_bracket(
-			8, "nastysean", "", "normal", TournamentBracket.generate_run_seed(), true
-		)
-		var other_after: Dictionary = TournamentBracket.report_player_result(other_rand.duplicate(true), true)
-		if JSON.stringify(other_rand.get("rounds", [])) != base_rounds_json:
-			varied_seeding = true
-		if JSON.stringify(other_after.get("rounds", [])) != base_after_json:
-			varied_cpu = true
-		if varied_seeding and varied_cpu:
-			break
-	_check(
-		det_same and varied_seeding and varied_cpu,
-		"Antico Torneo: randomizzazione con seed varia tabellone/CPU mantenendo compatibilita deterministica"
-	)
-
-	# 3. TournamentBracketTree renders 4/8/12(bye)/16 with zero overlapping cards
-	var tree_ok: bool = true
-	for b_sz: int in [4, 8, 12, 16]:
-		var sample_br: Dictionary = TournamentBracket.create_bracket(b_sz, "nastysean", "", "normal", 1000 + b_sz, true)
-		sample_br = TournamentBracket.report_player_result(sample_br, true)
-		var tree := TournamentBracketTree.new()
-		add_child(tree)
-		tree.set_bracket(sample_br)
-		var rects: Array[Rect2] = tree.get_card_rects()
-		if rects.is_empty():
-			tree_ok = false
-		for i: int in range(rects.size()):
-			for j: int in range(i + 1, rects.size()):
-				if rects[i].intersects(rects[j]):
-					tree_ok = false
-		if b_sz == 12:
-			var bye_nodes: int = 0
-			for ch: Node in tree.get_children():
-				if ch.name.begins_with("BracketBye_"):
-					bye_nodes += 1
-			if bye_nodes != 4:
-				tree_ok = false
-		tree.free()
-	_check(tree_ok, "Antico Torneo: TournamentBracketTree 4/8/12(bye)/16 senza sovrapposizioni")
-
-	# 4. TitleScreen Bracket tab: Resume button, default focus, inline overwrite confirm & cancel preserves run
-	var ts_ps: PackedScene = load(SCENE_TITLE_SCREEN)
-	var ts_node := ts_ps.instantiate()
-	add_child(ts_node)
-	var run_br: Dictionary = TournamentBracket.create_bracket(12, "nastysean", "", "normal", 77777, true)
-	GameState.active_tournament = run_br.duplicate(true)
-	var snapshot_before: String = JSON.stringify(GameState.active_tournament)
-	ts_node._open_tournament_modal("bracket")
-	await get_tree().process_frame
-	var resume_btn: Button = ts_node.find_child("ResumeBracketButton", true, false) as Button
-	var start_btn: Button = ts_node.find_child("StartBracketButton", true, false) as Button
-	var tree_ctrl: Node = ts_node.find_child("TournamentBracketTree", true, false)
-	var has_resume_and_tree: bool = resume_btn != null and start_btn != null and tree_ctrl != null
-	var focused_resume: bool = resume_btn != null and resume_btn.has_focus()
-	var confirm_ok: bool = false
-	if start_btn != null:
-		start_btn.pressed.emit()
-		await get_tree().process_frame
-		var confirm_panel: Control = ts_node.find_child("BracketOverwriteConfirmPanel", true, false) as Control
-		var cancel_btn: Button = ts_node.find_child("CancelOverwriteBracketButton", true, false) as Button
-		if confirm_panel != null and cancel_btn != null:
-			cancel_btn.pressed.emit()
-			await get_tree().process_frame
-			var panel_gone: bool = ts_node.find_child("BracketOverwriteConfirmPanel", true, false) == null
-			var preserved: bool = JSON.stringify(GameState.active_tournament) == snapshot_before
-			confirm_ok = panel_gone and preserved
-	ts_node.free()
-	_check(
-		has_resume_and_tree and focused_resume and confirm_ok,
-		"Antico Torneo: tab Bracket con Resume focus default, albero visivo e conferma sovrascrittura OK"
-	)
-
-	GameState._apply_progress_dict(prev_state)
-	GameState.active_tournament = prev_bracket
-
-
-func _verify_ui_theme_centralization_and_overlays() -> void:
-	var old_hc: bool = GameState.high_contrast_enabled
-	var old_scale: float = GameState.ui_text_scale
-
-	GameState.set_setting("high_contrast_enabled", false)
-	GameState.set_setting("ui_text_scale", 1.0)
-
-	# 1. MatchPauseOverlay
-	var pause_ov := MatchPauseOverlay.new()
-	add_child(pause_ov)
-	var pause_min_ok: bool = true
-	var pause_stack: Array[Node] = [pause_ov]
-	var pause_sample_lbl: Label = null
-	while not pause_stack.is_empty():
-		var n: Node = pause_stack.pop_back()
-		if n is Label or n is Button:
-			var ctrl := n as Control
-			var fsz: int = ctrl.get_theme_font_size("font_size")
-			if n is Label and fsz < UiThemeFactory.MIN_FONT_SIZE:
-				pause_min_ok = false
-			if ctrl.has_meta("ui_typo_base_px"):
-				if fsz < UiThemeFactory.MIN_FONT_SIZE:
-					pause_min_ok = false
-				if pause_sample_lbl == null and n is Label and int(ctrl.get_meta("ui_typo_base_px", 0)) == UiThemeFactory.MIN_FONT_SIZE:
-					pause_sample_lbl = n as Label
-		for ch: Node in n.get_children():
-			pause_stack.append(ch)
-	var pause_panel_before: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
-	var pause_bg_before: Color = pause_panel_before.bg_color if pause_panel_before != null else Color.TRANSPARENT
-	var pause_sz_before: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
-
-	# 2. GamepadReconnectModal
-	var reconnect_ov := GamepadReconnectModal.new()
-	add_child(reconnect_ov)
-	var rec_panel_before: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
-	var rec_bg_before: Color = rec_panel_before.bg_color if rec_panel_before != null else Color.TRANSPARENT
-	var rec_sz_before: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
-
-	# 3. RuntimeRecoveryOverlay (autoload)
-	var recovery_ov: Node = get_tree().root.get_node_or_null("RuntimeRecoveryOverlay")
-	var recov_card: PanelContainer = recovery_ov.get("_card") as PanelContainer if recovery_ov != null else null
-	var recov_msg: Label = recovery_ov.get("_message_lbl") as Label if recovery_ov != null else null
-	var recov_backdrop: ColorRect = recovery_ov.get("_backdrop") as ColorRect if recovery_ov != null else null
-	var recov_panel_before: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
-	var recov_bg_before: Color = recov_panel_before.bg_color if recov_panel_before != null else Color.TRANSPARENT
-	var recov_sz_before: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
-
-	# 4. TournamentMovelistOverlay
-	var movelist_ov := TournamentMovelistOverlay.new()
-	movelist_ov.setup(false)
-	add_child(movelist_ov)
-	var mv_panel_before: StyleBoxFlat = movelist_ov.panel.get_theme_stylebox("panel") as StyleBoxFlat
-	var mv_bg_before: Color = mv_panel_before.bg_color if mv_panel_before != null else Color.TRANSPARENT
-	var mv_sz_before: int = movelist_ov.summary_label.get_theme_font_size("font_size")
-
-	# Toggle High Contrast ON and scale up typography to 1.5x via live GameState.settings_changed
-	GameState.set_setting("high_contrast_enabled", true)
-	GameState.set_setting("ui_text_scale", 1.5)
-
-	var pause_panel_hc: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
-	var pause_sz_after: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
-	var pause_hc_ok: bool = (
-		pause_min_ok
-		and pause_panel_hc != null
-		and pause_panel_hc.bg_color != pause_bg_before
-		and pause_panel_hc.border_color == UiThemeFactory.COL_HC_BORDER
-		and pause_sz_before >= UiThemeFactory.MIN_FONT_SIZE
-		and pause_sz_after > pause_sz_before
-	)
-	_check(pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK")
-
-	var rec_panel_hc: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
-	var rec_sz_after: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
-	var rec_hc_ok: bool = (
-		rec_panel_hc != null
-		and rec_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
-		and rec_panel_hc.bg_color != rec_bg_before
-		and reconnect_ov._scrim != null
-		and reconnect_ov._scrim.color == UiThemeFactory.COL_HC_BG
-		and rec_sz_after > rec_sz_before
-	)
-	_check(rec_hc_ok, "UiThemeFactory: GamepadReconnectModal live High Contrast & ui_text_scale refresh OK")
-
-	var recov_panel_hc: StyleBoxFlat = recov_card.get_theme_stylebox("panel") as StyleBoxFlat if recov_card != null else null
-	var recov_sz_after: int = recov_msg.get_theme_font_size("font_size") if recov_msg != null else 0
-	var recov_hc_ok: bool = (
-		recov_panel_hc != null
-		and recov_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
-		and recov_panel_hc.bg_color != recov_bg_before
-		and recov_backdrop != null
-		and recov_backdrop.color == UiThemeFactory.COL_HC_BG
-		and recov_sz_after > recov_sz_before
-	)
-	_check(recov_hc_ok, "UiThemeFactory: RuntimeRecoveryOverlay live High Contrast & ui_text_scale refresh OK")
-
-	var mv_panel_hc: StyleBoxFlat = movelist_ov.panel.get_theme_stylebox("panel") as StyleBoxFlat
-	var mv_sz_after: int = movelist_ov.summary_label.get_theme_font_size("font_size")
-	var mv_hc_ok: bool = (
-		mv_panel_hc != null
-		and mv_panel_hc.bg_color == UiThemeFactory.COL_HC_BG
-		and mv_panel_hc.bg_color != mv_bg_before
-		and movelist_ov._backdrop != null
-		and movelist_ov._backdrop.color == UiThemeFactory.COL_HC_BG
-		and mv_sz_after > mv_sz_before
-	)
-	_check(mv_hc_ok, "UiThemeFactory: TournamentMovelistOverlay live High Contrast & ui_text_scale refresh OK")
-
-	# Verify initial _build_ui() respects High Contrast when already enabled before instantiation
-	var recov_init_hc: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
-	add_child(recov_init_hc)
-	var recov_init_bg: ColorRect = recov_init_hc.get("_backdrop") as ColorRect
-	var recov_init_msg: Label = recov_init_hc.get("_message_lbl") as Label
-	var mv_init_hc := TournamentMovelistOverlay.new()
-	mv_init_hc.setup(false)
-	add_child(mv_init_hc)
-	var init_hc_ok: bool = (
-		recov_init_bg != null
-		and recov_init_bg.color == UiThemeFactory.COL_HC_BG
-		and recov_init_msg != null
-		and recov_init_msg.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
-		and mv_init_hc._backdrop != null
-		and mv_init_hc._backdrop.color == UiThemeFactory.COL_HC_BG
-		and mv_init_hc.summary_label.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
-		and mv_init_hc._footer_lbl.get_theme_color("font_color") == UiThemeFactory.COL_HC_TEXT
-	)
-	_check(init_hc_ok, "UiThemeFactory: Overlays built with High Contrast active initialize COL_HC_* surfaces/labels OK")
-	remove_child(recov_init_hc)
-	recov_init_hc.free()
-	remove_child(mv_init_hc)
-	mv_init_hc.free()
-
-	# Clean up temporary overlays and restore settings
-	remove_child(pause_ov)
-	pause_ov.free()
-	remove_child(reconnect_ov)
-	reconnect_ov.free()
-	remove_child(movelist_ov)
-	movelist_ov.free()
-
-	GameState.set_setting("high_contrast_enabled", old_hc)
-	GameState.set_setting("ui_text_scale", old_scale)
-	await get_tree().process_frame
 
 
 func _verify_notification_duration_settings() -> void:
@@ -8515,19 +8389,18 @@ func _verify_priority_focus_scope_stack() -> void:
 	idme_s._input(cancel_ev)
 	var dossier_closed_second: bool = not idme_s.visible
 
-	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay and restores focus
+	# 3. RuntimeRecoveryOverlay priority-140 scope traps directional/Tab/cancel above IdMeTerminalOverlay
+	#    and restores focus when dismissed
 	idme_s.open_dossier("identity")
 	var idme_owner_before: Control = get_viewport().gui_get_focus_owner()
-	var rro_s: CanvasLayer = load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
+	var rro_s: CanvasLayer = _new_runtime_recovery_overlay()
 	add_child(rro_s)
 	rro_s.visible = true
 	rro_s.call("_open_recovery_focus_scope")
 	var rro_owner: Control = get_viewport().gui_get_focus_owner()
 	var rro_card: Control = rro_s.get("_card") as Control
 	var rro_trapped_start: bool = (
-		rro_owner != null
-		and rro_card != null
-		and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
+		rro_owner != null and rro_card != null and (rro_owner == rro_card or rro_card.is_ancestor_of(rro_owner))
 	)
 	# Lower IdMeTerminalOverlay must ignore cancel while RuntimeRecoveryOverlay (prio 140) is active
 	idme_s._input(cancel_ev)
@@ -8568,7 +8441,8 @@ func _verify_priority_focus_scope_stack() -> void:
 		"FocusStack: IdMeTerminalOverlay layered cancel & RuntimeRecoveryOverlay prio-140 trapping/restore OK"
 	)
 
-	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu & keeps movement locked
+	# 4. SlugBunkerHub: modal focus scopes, ui_cancel for sealed/exit, save recovery blocks Quick Menu
+	#    and keeps movement locked
 	var hub_ps: PackedScene = load(SCENE_HUB) as PackedScene
 	if hub_ps != null:
 		var hub_s: SlugBunkerHub = hub_ps.instantiate() as SlugBunkerHub
@@ -8576,8 +8450,7 @@ func _verify_priority_focus_scope_stack() -> void:
 		# Sealed popup: focus trapped & ui_cancel closes it
 		hub_s._open_sealed_popup("SETTORE X", "Bloccato")
 		var sealed_focus_ok: bool = (
-			hub_s._sealed_popup_open
-			and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
+			hub_s._sealed_popup_open and get_viewport().gui_get_focus_owner() == hub_s._sealed_popup_close_btn
 		)
 		hub_s._input(cancel_ev)
 		var sealed_cancel_ok: bool = not hub_s._sealed_popup_open and not hub_s._sealed_popup.visible
@@ -8585,8 +8458,7 @@ func _verify_priority_focus_scope_stack() -> void:
 		# Exit modal: focus trapped & ui_cancel closes it
 		hub_s._open_exit_modal()
 		var exit_focus_ok: bool = (
-			hub_s._exit_modal_open
-			and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
+			hub_s._exit_modal_open and get_viewport().gui_get_focus_owner() == hub_s._exit_cancel_btn
 		)
 		hub_s._input(cancel_ev)
 		var exit_cancel_ok: bool = not hub_s._exit_modal_open and not hub_s._exit_modal.visible
@@ -9040,32 +8912,8 @@ func _restore_active_profile_cfg(had_cfg: bool, prev_content: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.ACTIVE_PROFILE_CFG_PATH))
 
 
-func _read_png_ihdr_size(path: String) -> Vector2i:
-	if not FileAccess.file_exists(path):
-		return Vector2i(-1, -1)
-	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return Vector2i(-1, -1)
-	var hdr: PackedByteArray = f.get_buffer(24)
-	f.close()
-	if hdr.size() < 24:
-		return Vector2i(-1, -1)
-	if (
-		hdr[0] != 0x89
-		or hdr[1] != 0x50
-		or hdr[2] != 0x4E
-		or hdr[3] != 0x47
-		or hdr[4] != 0x0D
-		or hdr[5] != 0x0A
-		or hdr[6] != 0x1A
-		or hdr[7] != 0x0A
-	):
-		return Vector2i(-1, -1)
-	if hdr[12] != 0x49 or hdr[13] != 0x48 or hdr[14] != 0x44 or hdr[15] != 0x52:
-		return Vector2i(-1, -1)
-	var w: int = (int(hdr[16]) << 24) | (int(hdr[17]) << 16) | (int(hdr[18]) << 8) | int(hdr[19])
-	var h: int = (int(hdr[20]) << 24) | (int(hdr[21]) << 16) | (int(hdr[22]) << 8) | int(hdr[23])
-	return Vector2i(w, h)
+func _new_runtime_recovery_overlay() -> CanvasLayer:
+	return load("res://scripts/ui/RuntimeRecoveryOverlay.gd").new() as CanvasLayer
 
 
 func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
@@ -9077,82 +8925,3 @@ func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
 		if item is Dictionary and str((item as Dictionary).get("name", "")) == target_name:
 			return true
 	return false
-
-
-func _scan_dir(path: String, forbidden: Array, out_found: Array[String]) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		if not name.begins_with("."):
-			var full := path.path_join(name)
-			if dir.current_is_dir():
-				_scan_dir(full, forbidden, out_found)
-			else:
-				if forbidden.has(name.get_extension().to_lower()):
-					out_found.append(full)
-		name = dir.get_next()
-	dir.list_dir_end()
-
-
-func _audit_texture_imports_recursive(path: String, stats: Dictionary) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var entry := dir.get_next()
-	while entry != "":
-		if not entry.begins_with("."):
-			var full := path.path_join(entry)
-			if dir.current_is_dir():
-				_audit_texture_imports_recursive(full, stats)
-			else:
-				var lower := entry.to_lower()
-				if (
-					lower.ends_with(".png.import")
-					or lower.ends_with(".jpg.import")
-					or lower.ends_with(".jpeg.import")
-					or lower.ends_with(".webp.import")
-				):
-					var cfg := ConfigFile.new()
-					var err := cfg.load(full)
-					var is_ui := full.begins_with("res://assets/ui/")
-					if is_ui:
-						stats["checked_ui"] = int(stats["checked_ui"]) + 1
-						if err != OK:
-							(stats["bad_ui"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var ui_mode := int(cfg.get_value("params", "compress/mode", -1))
-							var ui_mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var ui_meta: Variant = cfg.get_value("remap", "metadata", {})
-							var ui_vram_ok := (
-								(ui_meta is Dictionary) and bool((ui_meta as Dictionary).get("vram_texture", false))
-							)
-							if ui_mode != 2 or not ui_mip or not ui_vram_ok:
-								(stats["bad_ui"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s)" % [full, ui_mode, str(ui_mip), str(ui_vram_ok)]
-								)
-					else:
-						stats["checked_3d"] = int(stats["checked_3d"]) + 1
-						if err != OK:
-							(stats["bad_3d"] as Array).append("%s (parse_err=%d)" % [full, err])
-						else:
-							var mode := int(cfg.get_value("params", "compress/mode", -1))
-							var mip := bool(cfg.get_value("params", "mipmaps/generate", false))
-							var norm := int(cfg.get_value("params", "compress/normal_map", 0))
-							var meta_var: Variant = cfg.get_value("remap", "metadata", {})
-							var vram_ok := (
-								(meta_var is Dictionary) and bool((meta_var as Dictionary).get("vram_texture", false))
-							)
-							var is_normal := (
-								("_normal" in lower) or lower.begins_with("normal_") or lower.begins_with("normal.")
-							)
-							var norm_ok := (not is_normal) or norm == 1
-							if mode != 2 or not mip or not vram_ok or not norm_ok:
-								(stats["bad_3d"] as Array).append(
-									"%s (mode=%d mip=%s vram=%s norm=%d)" % [full, mode, str(mip), str(vram_ok), norm]
-								)
-		entry = dir.get_next()
-	dir.list_dir_end()

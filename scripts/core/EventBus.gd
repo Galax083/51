@@ -8,7 +8,9 @@ signal move_landed(
 )
 signal jankie_link_started(attacker_id: String, victim_id: String)
 signal substitution_triggered(actor_id: String, player_slot: int)
-signal match_finished(winner_id: String, loser_id: String, mode: String, p1_won: bool, p1_rounds: int, p2_rounds: int)
+signal match_finished(
+	winner_id: String, loser_id: String, mode: String, p1_won: bool, p1_rounds: int, p2_rounds: int, details: Dictionary
+)
 signal trophy_unlocked(trophy_id: String)
 signal settings_applied(preset: String)
 signal gamepad_disconnected(device_id: int, player_slot: int)
@@ -95,21 +97,23 @@ func emit_substitution_triggered(actor_id: String, player_slot: int) -> void:
 
 
 func emit_match_finished(
-	winner_id: String, loser_id: String, mode: String, p1_won: bool, p1_rounds: int, p2_rounds: int
+	winner_id: String,
+	loser_id: String,
+	mode: String,
+	p1_won: bool,
+	p1_rounds: int,
+	p2_rounds: int,
+	details: Dictionary = {}
 ) -> void:
-	_push_event(
-		"match",
-		"match_finished",
-		{
-			"winner_id": winner_id,
-			"loser_id": loser_id,
-			"mode": mode,
-			"p1_won": p1_won,
-			"p1_rounds": p1_rounds,
-			"p2_rounds": p2_rounds,
-		}
-	)
-	match_finished.emit(winner_id, loser_id, mode, p1_won, p1_rounds, p2_rounds)
+	var payload: Dictionary = details.duplicate(true)
+	payload["winner_id"] = winner_id
+	payload["loser_id"] = loser_id
+	payload["mode"] = mode
+	payload["p1_won"] = p1_won
+	payload["p1_rounds"] = p1_rounds
+	payload["p2_rounds"] = p2_rounds
+	_push_event("match", "match_finished", payload)
+	match_finished.emit(winner_id, loser_id, mode, p1_won, p1_rounds, p2_rounds, payload)
 
 
 func emit_trophy_unlocked(trophy_id: String) -> void:
