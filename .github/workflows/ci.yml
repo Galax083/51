@@ -283,6 +283,11 @@ jobs:
           fi
           python3 -m unittest discover -s tests -v
 
+      - name: Lint UI theme overrides outside UiThemeFactory.gd
+        run: |
+          set -euo pipefail
+          python3 tools/lint_ui_theme_overrides.py
+
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations
     needs:

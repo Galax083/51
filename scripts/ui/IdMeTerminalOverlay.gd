@@ -749,24 +749,16 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(_account_apply_btn)
 
-	var acc_av_lbl := Label.new()
+	var acc_av_lbl := UiThemeFactory.make_label("BADGE / AVATAR INVESTIGATIVO", "caption", UiThemeFactory.COL_DOSSIER)
 	acc_av_lbl.name = "AccountAvatarLabel"
-	acc_av_lbl.text = "BADGE / AVATAR INVESTIGATIVO"
-	acc_av_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(acc_av_lbl)
-	acc_av_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	edit_vbox.add_child(acc_av_lbl)
 
 	_account_avatar_btns = _build_avatar_selector(
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected, acc_av_lbl
 	)
 
-	var acc_f_lbl := Label.new()
+	var acc_f_lbl := UiThemeFactory.make_label("FIGHTER PREFERITO IN HUB", "caption", UiThemeFactory.COL_DOSSIER)
 	acc_f_lbl.name = "AccountFighterLabel"
-	acc_f_lbl.text = "FIGHTER PREFERITO IN HUB"
-	acc_f_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_caption(acc_f_lbl)
-	acc_f_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	edit_vbox.add_child(acc_f_lbl)
 
 	_account_fighter_btns = _build_fighter_selector(
@@ -907,34 +899,27 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	if _show_backup_picker:
 		var bkp_panel := PanelContainer.new()
 		bkp_panel.name = "AccountBackupPickerPanel"
-		bkp_panel.add_theme_stylebox_override(
-			"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
+		UiThemeFactory.apply_panel_style(
+			bkp_panel, UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
 		)
 		parent.add_child(bkp_panel)
 
-		var b_vbox := VBoxContainer.new()
-		b_vbox.add_theme_constant_override("separation", 6)
+		var b_vbox := UiThemeFactory.make_vbox(6)
 		bkp_panel.add_child(b_vbox)
 
-		var b_hdr := Label.new()
-		b_hdr.text = tr("IDME_BACKUPS_HEADER")
-		UiThemeFactory.apply_caption(b_hdr)
-		b_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+		var b_hdr := UiThemeFactory.make_label(
+			tr("IDME_BACKUPS_HEADER"), "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
+		)
 		b_vbox.add_child(b_hdr)
 
 		var backups: Array[Dictionary] = GameState.list_profile_backups()
 		if backups.is_empty():
-			var empty_lbl := Label.new()
-			empty_lbl.text = tr("IDME_BACKUPS_EMPTY")
-			empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			UiThemeFactory.apply_caption(empty_lbl)
-			empty_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_MUTED)
+			var empty_lbl := UiThemeFactory.make_label(tr("IDME_BACKUPS_EMPTY"), "caption", UiThemeFactory.COL_MUTED)
 			b_vbox.add_child(empty_lbl)
 		else:
 			for b_idx: int in range(backups.size()):
 				var b_entry: Dictionary = backups[b_idx]
-				var b_row := HBoxContainer.new()
-				b_row.add_theme_constant_override("separation", 8)
+				var b_row := UiThemeFactory.make_hbox(8)
 				b_vbox.add_child(b_row)
 
 				var b_lbl := Label.new()
