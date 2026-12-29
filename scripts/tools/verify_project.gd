@@ -1082,10 +1082,12 @@ func _ready() -> void:
 		var p_hb := pf2.get_hurtbox()
 		var p_whb := pf2.get_weapon_hitbox()
 		var e_whb := ef2.get_weapon_hitbox()
+		var exp_br: float = pf2.fighter_data.body_radius if pf2.fighter_data != null else 0.38
+		var exp_bh: float = pf2.fighter_data.body_height if pf2.fighter_data != null else 1.72
 		var pf_ok := (
 			p_cap != null
-			and is_equal_approx(p_cap.radius, 0.38)
-			and is_equal_approx(p_cap.height, 1.72)
+			and is_equal_approx(p_cap.radius, exp_br)
+			and is_equal_approx(p_cap.height, exp_bh)
 			and pf2.floor_max_angle > 0.7
 			and pf2.floor_max_angle < 0.9
 			and pf2.collision_layer == CollisionLayers.PLAYER_BODY
@@ -4985,7 +4987,7 @@ func _ready() -> void:
 	var ale_detached_nodes: Array[Node] = []
 	rr_ale.weapon_dropped.connect(
 		func(_f, w_node):
-			if w_node is Node:
+			if w_node is Node and not (w_node as Node).get_meta("managed_by_weapon_actor", false):
 				ale_detached_nodes.append(w_node as Node)
 	)
 	rr_ale._trigger_ko()
@@ -7891,6 +7893,7 @@ func _ready() -> void:
 	)
 	await _verify_ui_theme_centralization_and_overlays()
 	await _verify_match_history_and_telemetry()
+	await HitboxPipelineVerify.run(self, _check)
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
