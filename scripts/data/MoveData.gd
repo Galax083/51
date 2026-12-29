@@ -24,6 +24,9 @@ const FRAME_RATE := 60.0
 @export var damage: float = 100.0
 @export var multi_hit: int = 1
 @export var reach: float = 2.8
+@export var hitbox_offset: Vector3 = Vector3.ZERO
+@export var hitbox_extents: Vector3 = Vector3.ZERO
+@export var facing_arc_deg: float = 110.0
 @export var velocity_curve: PackedFloat32Array = PackedFloat32Array([0.0, 1.0, 0.3, 0.0])
 @export var dash_speed: float = 6.0
 @export var knockback: float = 6.0
@@ -130,6 +133,9 @@ func to_dict() -> Dictionary:
 		"dmg": damage,
 		"multi_hit": multi_hit,
 		"reach": reach,
+		"hitbox_offset": hitbox_offset,
+		"hitbox_extents": hitbox_extents,
+		"facing_arc_deg": facing_arc_deg,
 		"velocity_curve": velocity_curve,
 		"dash": dash_speed,
 		"knock": knockback,
@@ -181,6 +187,9 @@ static func from_dict(d: Dictionary) -> MoveData:
 	mv.damage = float(d.get("dmg", d.get("damage", 100.0)))
 	mv.multi_hit = maxi(1, int(d.get("multi_hit", 1)))
 	mv.reach = float(d.get("reach", 2.8))
+	mv.hitbox_offset = _parse_vec3_field(d.get("hitbox_offset", Vector3.ZERO), Vector3.ZERO)
+	mv.hitbox_extents = _parse_vec3_field(d.get("hitbox_extents", Vector3.ZERO), Vector3.ZERO)
+	mv.facing_arc_deg = clampf(float(d.get("facing_arc_deg", 110.0)), 15.0, 360.0)
 	var vc: Variant = d.get("velocity_curve", null)
 	if vc is PackedFloat32Array:
 		mv.velocity_curve = vc
@@ -213,3 +222,13 @@ static func from_dict(d: Dictionary) -> MoveData:
 	mv.hit_sfx = str(d.get("hit_sfx", "hit_blunt"))
 	mv.voice_cue = str(d.get("voice_cue", ""))
 	return mv
+
+
+static func _parse_vec3_field(val: Variant, fallback: Vector3) -> Vector3:
+	if val is Vector3:
+		return val as Vector3
+	if val is Array:
+		var arr: Array = val as Array
+		if arr.size() >= 3:
+			return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+	return fallback
