@@ -991,7 +991,11 @@ func show_pause() -> void:
 		},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
-		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
+		{
+			"key": "reduce_flash_enabled",
+			"label": tr("SETTINGS_ACCESS_REDUCE_FLASH"),
+			"val": GameState.reduce_flash_enabled
+		},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])
