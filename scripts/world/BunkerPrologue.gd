@@ -546,9 +546,7 @@ func _build_sector_2_generators() -> void:
 	var pt_ring_mesh := TorusMesh.new()
 	pt_ring_mesh.inner_radius = 0.70
 	pt_ring_mesh.outer_radius = 0.80
-	_plasma_target_ring = _add_mesh(
-		_plasma_target, pt_ring_mesh, target_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0)
-	)
+	_plasma_target_ring = _add_mesh(_plasma_target, pt_ring_mesh, target_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
 	_plasma_target_ring.name = "PlasmaTargetRing"
 	_plasma_target_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_plasma_target_label = _make_world_state_label(
@@ -893,13 +891,7 @@ func _build_sector_4_exterior() -> void:
 	_strager_radio_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_strager_radio_ring.visible = false
 	_strager_radio_label = _make_world_state_label(
-		sec,
-		"StragerRadioLabel",
-		Vector3(7.2, 2.85, -35.8),
-		"○ RADIO EMERGENZA [OFF]",
-		Color("#ffd6dc"),
-		20.0,
-		28
+		sec, "StragerRadioLabel", Vector3(7.2, 2.85, -35.8), "○ RADIO EMERGENZA [OFF]", Color("#ffd6dc"), 20.0, 28
 	)
 	(
 		_interactables
@@ -1052,13 +1044,7 @@ func _build_sector_4_exterior() -> void:
 	_strager_tape_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_strager_tape_ring.visible = false
 	_strager_tape_label = _make_world_state_label(
-		sec,
-		"StragerTapeLabel",
-		Vector3(7.2, 2.02, -53.0),
-		"■ NASTRO INVERSO [FERMO]",
-		Color("#fff1cc"),
-		18.0,
-		28
+		sec, "StragerTapeLabel", Vector3(7.2, 2.02, -53.0), "■ NASTRO INVERSO [FERMO]", Color("#fff1cc"), 18.0, 28
 	)
 	(
 		_interactables

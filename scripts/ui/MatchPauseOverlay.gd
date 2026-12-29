@@ -559,7 +559,11 @@ func _build_ui() -> void:
 	top_hbox.add_child(status_dot)
 
 	_context_lbl = UiThemeFactory.make_label(
-		"TORNEO SHADOW SLUG · ROUND 1 · BO3", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+		"TORNEO SHADOW SLUG · ROUND 1 · BO3",
+		"caption",
+		UiThemeFactory.get_subtext_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	_context_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_subtext_labels.append(_context_lbl)
@@ -757,7 +761,11 @@ func _build_ui() -> void:
 	cd_card.add_child(cd_vbox)
 
 	_cd_title_lbl = UiThemeFactory.make_label(
-		tr("MATCH_PAUSE_COUNTDOWN_TITLE"), "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+		tr("MATCH_PAUSE_COUNTDOWN_TITLE"),
+		"caption",
+		UiThemeFactory.get_subtext_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	_cd_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtext_labels.append(_cd_title_lbl)
@@ -792,9 +800,7 @@ func _build_resume_pane() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	var hdr_info: Dictionary = _make_pane_header(
-		tr("MATCH_PAUSE_RESUME_HEADER"), tr("MATCH_PAUSE_RESUME_SUB")
-	)
+	var hdr_info: Dictionary = _make_pane_header(tr("MATCH_PAUSE_RESUME_HEADER"), tr("MATCH_PAUSE_RESUME_SUB"))
 	_resume_hdr_title = hdr_info["title"] as Label
 	_resume_hdr_sub = hdr_info["sub"] as Label
 	vb.add_child(hdr_info["box"] as Control)
@@ -813,9 +819,7 @@ func _build_resume_pane() -> Control:
 	ivb.add_child(_resume_mode_lbl)
 
 	_resume_summary_lbl = UiThemeFactory.make_label(
-		"",
-		"body",
-		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT
+		"", "body", UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT
 	)
 	_text_labels.append(_resume_summary_lbl)
 	ivb.add_child(_resume_summary_lbl)
@@ -951,9 +955,7 @@ func _build_settings_pane() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	var hdr_info: Dictionary = _make_pane_header(
-		tr("MATCH_PAUSE_SETTINGS_HEADER"), tr("MATCH_PAUSE_SETTINGS_SUB")
-	)
+	var hdr_info: Dictionary = _make_pane_header(tr("MATCH_PAUSE_SETTINGS_HEADER"), tr("MATCH_PAUSE_SETTINGS_SUB"))
 	_settings_hdr_title = hdr_info["title"] as Label
 	_settings_hdr_sub = hdr_info["sub"] as Label
 	vb.add_child(hdr_info["box"] as Control)
@@ -973,9 +975,7 @@ func _build_restart_pane() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	var hdr_info: Dictionary = _make_pane_header(
-		tr("MATCH_PAUSE_RESTART_HEADER"), tr("MATCH_PAUSE_RESTART_SUB")
-	)
+	var hdr_info: Dictionary = _make_pane_header(tr("MATCH_PAUSE_RESTART_HEADER"), tr("MATCH_PAUSE_RESTART_SUB"))
 	_restart_hdr_title = hdr_info["title"] as Label
 	_restart_hdr_sub = hdr_info["sub"] as Label
 	vb.add_child(hdr_info["box"] as Control)
@@ -1026,9 +1026,7 @@ func _build_exit_pane() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	var hdr_info: Dictionary = _make_pane_header(
-		tr("MATCH_PAUSE_EXIT_HEADER"), tr("MATCH_PAUSE_EXIT_SUB")
-	)
+	var hdr_info: Dictionary = _make_pane_header(tr("MATCH_PAUSE_EXIT_HEADER"), tr("MATCH_PAUSE_EXIT_SUB"))
 	_exit_hdr_title = hdr_info["title"] as Label
 	_exit_hdr_sub = hdr_info["sub"] as Label
 	vb.add_child(hdr_info["box"] as Control)
@@ -1080,9 +1078,7 @@ func _wire_cross_pane_focus() -> void:
 
 	if _resume_action_btn != null:
 		var resume_target: Control = (
-			_training_panel_btn
-			if (_training_panel_btn != null and _training_panel_btn.visible)
-			else _resume_action_btn
+			_training_panel_btn if (_training_panel_btn != null and _training_panel_btn.visible) else _resume_action_btn
 		)
 		_nav_buttons[TAB_RESUME].focus_neighbor_right = _nav_buttons[TAB_RESUME].get_path_to(resume_target)
 		_resume_action_btn.focus_neighbor_left = _resume_action_btn.get_path_to(_nav_buttons[TAB_RESUME])
@@ -1111,7 +1107,9 @@ func _wire_cross_pane_focus() -> void:
 		_settings_panel.set_external_focus_anchors(null, _nav_buttons[TAB_SETTINGS])
 		var first_settings_ctrl: Control = _settings_panel.get_first_focusable()
 		if first_settings_ctrl != null and is_instance_valid(first_settings_ctrl):
-			_nav_buttons[TAB_SETTINGS].focus_neighbor_right = _nav_buttons[TAB_SETTINGS].get_path_to(first_settings_ctrl)
+			_nav_buttons[TAB_SETTINGS].focus_neighbor_right = _nav_buttons[TAB_SETTINGS].get_path_to(
+				first_settings_ctrl
+			)
 
 	if _restart_cancel_btn != null and _restart_confirm_btn != null and _restart_cancel_btn.is_inside_tree():
 		_nav_buttons[TAB_RESTART].focus_neighbor_right = _nav_buttons[TAB_RESTART].get_path_to(_restart_cancel_btn)
@@ -1484,7 +1482,11 @@ func _make_move_row(move_name: String, input_str: String, badges: Array[Dictiona
 	hbox.add_child(left_col)
 
 	var name_lbl := UiThemeFactory.make_label(
-		move_name, "label", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
+		move_name,
+		"label",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	left_col.add_child(name_lbl)
 

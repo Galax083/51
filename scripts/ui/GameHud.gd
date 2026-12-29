@@ -334,7 +334,9 @@ func _build_ui() -> void:
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari")
+	_relay_bar = UiThemeFactory.SegmentedBar.new(
+		12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari"
+	)
 	_relay_bar.ratio = 0.0
 	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
 	tr_vb.add_child(_relay_bar)

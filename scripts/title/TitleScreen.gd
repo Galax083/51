@@ -316,9 +316,10 @@ func _on_settings_changed() -> void:
 		_loading_layer.theme = _terminal_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
 	if _active_modal_kind == "settings" and _settings_panel != null and is_instance_valid(_settings_panel):
-		_settings_panel.refresh_from_state()
 		if _active_settings_tab == "controls":
 			_refresh_settings_tab("controls")
+		elif _active_settings_tab == "audio":
+			_settings_panel.sync_audio_mute_ui()
 
 
 func _build_ui() -> void:
@@ -680,11 +681,7 @@ func _build_loading_overlay() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if (
-		_settings_panel != null
-		and is_instance_valid(_settings_panel)
-		and _settings_panel.is_listening_for_remap()
-	):
+	if _settings_panel != null and is_instance_valid(_settings_panel) and _settings_panel.is_listening_for_remap():
 		if _settings_panel.handle_remap_input(event):
 			return
 	if _loading_layer != null and _loading_layer.visible:
@@ -705,11 +702,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if ke.pressed and not ke.echo and (ke.physical_keycode == KEY_M or ke.keycode == KEY_M):
 			var focus_owner: Control = get_viewport().gui_get_focus_owner()
 			var typing_text: bool = (focus_owner is LineEdit) or (focus_owner is TextEdit)
-			if (
-				not typing_text
-				and (_loading_layer == null or not _loading_layer.visible)
-				and (_modal_layer == null or not _modal_layer.visible)
-			):
+			var allow_modal_mute: bool = (
+				_modal_layer == null
+				or not _modal_layer.visible
+				or (_active_modal_kind == "settings" and _active_settings_tab == "audio")
+			)
+			if not typing_text and (_loading_layer == null or not _loading_layer.visible) and allow_modal_mute:
 				get_viewport().set_input_as_handled()
 				_toggle_title_music_mute()
 				return
@@ -737,8 +735,14 @@ func _on_music_track_changed(_track_id: String, _is_playing: bool) -> void:
 
 func _on_music_mute_changed(_is_muted: bool) -> void:
 	_update_music_mute_button()
+	_sync_settings_audio_mute_ui()
 	if _active_modal_kind == "album" and _active_album_tab == "jukebox":
 		_refresh_album_tab("jukebox")
+
+
+func _sync_settings_audio_mute_ui() -> void:
+	if _settings_panel != null and is_instance_valid(_settings_panel):
+		_settings_panel.sync_audio_mute_ui()
 
 
 func _update_music_mute_button() -> void:

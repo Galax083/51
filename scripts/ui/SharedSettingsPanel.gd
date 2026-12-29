@@ -53,6 +53,8 @@ var _tab_buttons: Dictionary = {}
 var _feedback_lbl: Label = null
 var _internal_scroll: ScrollContainer = null
 var _tab_content: VBoxContainer = null
+var _music_muted_chk: CheckButton = null
+var _music_value_lbl: Label = null
 var _top_focus_control: Control = null
 var _left_focus_control: Control = null
 var _bottom_focus_controls: Array[Control] = []
@@ -77,6 +79,11 @@ func _ready() -> void:
 		var cb_loc: Callable = Callable(self, "_on_game_locale_changed")
 		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb_loc):
 			gs.connect("locale_changed", cb_loc)
+	if has_node("/root/AudioManager"):
+		var am: Node = get_node("/root/AudioManager")
+		var cb_mute: Callable = Callable(self, "_on_music_mute_changed")
+		if am.has_signal("music_mute_changed") and not am.is_connected("music_mute_changed", cb_mute):
+			am.connect("music_mute_changed", cb_mute)
 
 
 func _exit_tree() -> void:
@@ -85,6 +92,11 @@ func _exit_tree() -> void:
 		var cb_loc: Callable = Callable(self, "_on_game_locale_changed")
 		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb_loc):
 			gs.disconnect("locale_changed", cb_loc)
+	if has_node("/root/AudioManager"):
+		var am: Node = get_node("/root/AudioManager")
+		var cb_mute: Callable = Callable(self, "_on_music_mute_changed")
+		if am.has_signal("music_mute_changed") and am.is_connected("music_mute_changed", cb_mute):
+			am.disconnect("music_mute_changed", cb_mute)
 
 
 func configure(
@@ -112,9 +124,7 @@ func ensure_built(initial_tab: String = "") -> void:
 
 
 func set_external_focus_anchors(
-	top_ctrl: Control = null,
-	left_ctrl: Control = null,
-	bottom_ctrls: Array[Control] = []
+	top_ctrl: Control = null, left_ctrl: Control = null, bottom_ctrls: Array[Control] = []
 ) -> void:
 	_top_focus_control = top_ctrl
 	_left_focus_control = left_ctrl
@@ -311,63 +321,62 @@ func handle_remap_input(event: InputEvent) -> bool:
 					vp_gm.set_input_as_handled()
 			return true
 		return true
-	else:
-		if event is InputEventKey:
-			var ke: InputEventKey = event as InputEventKey
-			var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
-			if ke.pressed:
-				if ke.echo:
-					var vp_e: Viewport = get_viewport()
-					if vp_e != null:
-						vp_e.set_input_as_handled()
-					return true
-				if code == KEY_DELETE and not ke.ctrl_pressed and not ke.alt_pressed and not ke.shift_pressed:
-					var tgt_act: String = awaiting_remap_action
-					var tgt_sc: String = awaiting_remap_scope
-					var tgt_sl: int = awaiting_remap_slot
-					var vp_d: Viewport = get_viewport()
-					if vp_d != null:
-						vp_d.set_input_as_handled()
-					_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
-					return true
-				if _is_modifier_keycode(code):
-					pending_modifier_key = ke.duplicate() as InputEventKey
-					var vp_m: Viewport = get_viewport()
-					if vp_m != null:
-						vp_m.set_input_as_handled()
-					return true
-				pending_modifier_key = null
-				_complete_remap_capture(ke)
+
+	if event is InputEventKey:
+		var ke: InputEventKey = event as InputEventKey
+		var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
+		if ke.pressed:
+			if ke.echo:
+				var vp_e: Viewport = get_viewport()
+				if vp_e != null:
+					vp_e.set_input_as_handled()
 				return true
-			else:
-				if pending_modifier_key != null and _is_modifier_keycode(code):
-					var pending_code: Key = (
-						pending_modifier_key.physical_keycode
-						if pending_modifier_key.physical_keycode != 0
-						else pending_modifier_key.keycode
-					)
-					if pending_code == code:
-						var standalone: InputEventKey = InputEventKey.new()
-						standalone.physical_keycode = code
-						standalone.keycode = code
-						standalone.pressed = true
-						_complete_remap_capture(standalone)
-						return true
+			if code == KEY_DELETE and not ke.ctrl_pressed and not ke.alt_pressed and not ke.shift_pressed:
+				var tgt_act: String = awaiting_remap_action
+				var tgt_sc: String = awaiting_remap_scope
+				var tgt_sl: int = awaiting_remap_slot
+				var vp_d: Viewport = get_viewport()
+				if vp_d != null:
+					vp_d.set_input_as_handled()
+				_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
 				return true
-		elif event is InputEventMouseButton:
-			var mb: InputEventMouseButton = event as InputEventMouseButton
-			if not mb.pressed:
+			if _is_modifier_keycode(code):
+				pending_modifier_key = ke.duplicate() as InputEventKey
+				var vp_m: Viewport = get_viewport()
+				if vp_m != null:
+					vp_m.set_input_as_handled()
 				return true
 			pending_modifier_key = null
-			_complete_remap_capture(mb)
+			_complete_remap_capture(ke)
 			return true
-		elif event is InputEventJoypadButton:
-			if (event as InputEventJoypadButton).pressed:
-				var vp_jb: Viewport = get_viewport()
-				if vp_jb != null:
-					vp_jb.set_input_as_handled()
-			return true
+		if pending_modifier_key != null and _is_modifier_keycode(code):
+			var pending_code: Key = (
+				pending_modifier_key.physical_keycode
+				if pending_modifier_key.physical_keycode != 0
+				else pending_modifier_key.keycode
+			)
+			if pending_code == code:
+				var standalone: InputEventKey = InputEventKey.new()
+				standalone.physical_keycode = code
+				standalone.keycode = code
+				standalone.pressed = true
+				_complete_remap_capture(standalone)
+				return true
 		return true
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if not mb.pressed:
+			return true
+		pending_modifier_key = null
+		_complete_remap_capture(mb)
+		return true
+	if event is InputEventJoypadButton:
+		if (event as InputEventJoypadButton).pressed:
+			var vp_jb: Viewport = get_viewport()
+			if vp_jb != null:
+				vp_jb.set_input_as_handled()
+		return true
+	return true
 
 
 func wire_focus_neighbors() -> void:
@@ -636,6 +645,8 @@ func _build_video_tab() -> void:
 
 
 func _build_audio_tab() -> void:
+	_music_muted_chk = null
+	_music_value_lbl = null
 	var sl_w: float = 220.0 if in_match_mode else 280.0
 	var sliders: Array[Dictionary] = [
 		{"key": "master_volume", "label": tr("SETTINGS_AUDIO_MASTER"), "val": GameState.master_volume},
@@ -657,11 +668,27 @@ func _build_audio_tab() -> void:
 		sl.custom_minimum_size = Vector2(sl_w, 24)
 		var pct: Label = Label.new()
 		pct.name = "AudioValue_" + skey
-		pct.text = "%d%%" % int(roundf(float(s["val"]) * 100.0))
-		pct.custom_minimum_size = Vector2(56, 0)
+		pct.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if skey == "music_volume":
+			pct.text = _format_music_volume_label(float(s["val"]), GameState.music_muted)
+			UiThemeFactory.set_text_color(
+				pct, UiThemeFactory.COL_WARN if GameState.music_muted else UiThemeFactory.COL_TEXT
+			)
+			_music_value_lbl = pct
+		else:
+			pct.text = "%d%%" % int(roundf(float(s["val"]) * 100.0))
+		pct.custom_minimum_size = Vector2(60, 0)
 		sl.value_changed.connect(_on_float_slider_changed.bind(skey, pct))
 		row.add_child(sl)
 		row.add_child(pct)
+
+	var music_muted_chk: CheckButton = CheckButton.new()
+	music_muted_chk.name = "AudioMusicMutedCheck"
+	music_muted_chk.text = "Silenzia musica (Muto) [M]"
+	music_muted_chk.button_pressed = GameState.music_muted
+	music_muted_chk.toggled.connect(_on_music_muted_toggled)
+	_music_muted_chk = music_muted_chk
+	_tab_content.add_child(music_muted_chk)
 
 	var autoplay_chk: CheckButton = CheckButton.new()
 	autoplay_chk.name = "AutoplayTitleMusicCheck"
@@ -876,7 +903,11 @@ func _build_controls_tab() -> void:
 
 		if is_updated_row:
 			var badge: Label = UiThemeFactory.make_label(
-				tr("SETTINGS_REMAP_BADGE_UPDATED"), "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
+				tr("SETTINGS_REMAP_BADGE_UPDATED"),
+				"caption",
+				UiThemeFactory.COL_CYAN,
+				UiThemeFactory.MAX_TEXT_SCALE,
+				false
 			)
 			label_box.add_child(badge)
 		elif not swapped_action.is_empty() and action_id == swapped_action:
@@ -937,16 +968,22 @@ func _build_controls_tab() -> void:
 						rbtn,
 						UiThemeFactory.make_button_style(UiThemeFactory.COL_ACCENT, Color(0.06, 0.20, 0.12, 0.88), 1),
 						null,
-						UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8)
+						UiThemeFactory.make_focus_style(
+							UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8
+						)
 					)
 					UiThemeFactory.set_text_color(rbtn, UiThemeFactory.COL_ACCENT)
 				else:
 					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
 					UiThemeFactory.apply_button_states(
 						rbtn,
-						UiThemeFactory.make_button_style(Color(1.0, 1.0, 1.0, 0.18), Color(0.032, 0.048, 0.068, 0.94), 1),
+						UiThemeFactory.make_button_style(
+							Color(1.0, 1.0, 1.0, 0.18), Color(0.032, 0.048, 0.068, 0.94), 1
+						),
 						null,
-						UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8)
+						UiThemeFactory.make_focus_style(
+							UiThemeFactory.COL_FOCUS_RING, UiThemeFactory.COL_FOCUS_BG, 2, 8
+						)
 					)
 					UiThemeFactory.set_text_color(rbtn, UiThemeFactory.COL_TEXT)
 				rbtn.pressed.connect(_on_remap_button_pressed.bind(action_id, scope, slot_idx))
@@ -973,7 +1010,11 @@ func _build_controls_tab() -> void:
 
 	if not in_match_mode:
 		var footer_tag: Label = UiThemeFactory.make_label(
-			"THE SLAUGHTER~OUT!? // SYSTEM CONFIG", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.MAX_TEXT_SCALE, false
+			"THE SLAUGHTER~OUT!? // SYSTEM CONFIG",
+			"caption",
+			UiThemeFactory.COL_MUTED,
+			UiThemeFactory.MAX_TEXT_SCALE,
+			false
 		)
 		footer_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		footer_row.add_child(footer_tag)
@@ -1168,9 +1209,38 @@ func _on_bool_toggle_changed(pressed: bool, key: String) -> void:
 	setting_changed.emit(key, pressed)
 
 
+func _format_music_volume_label(volume: float, muted: bool) -> String:
+	var pct_text: String = "%d%%" % int(roundf(volume * 100.0))
+	return "%s (MUTO)" % pct_text if muted else pct_text
+
+
+func _on_music_mute_changed(_is_muted: bool) -> void:
+	sync_audio_mute_ui()
+
+
+func sync_audio_mute_ui() -> void:
+	var muted: bool = AudioManager.is_music_muted()
+	if _music_muted_chk != null and is_instance_valid(_music_muted_chk):
+		_music_muted_chk.set_pressed_no_signal(muted)
+	if _music_value_lbl != null and is_instance_valid(_music_value_lbl):
+		_music_value_lbl.text = _format_music_volume_label(GameState.music_volume, muted)
+		UiThemeFactory.set_text_color(_music_value_lbl, UiThemeFactory.COL_WARN if muted else UiThemeFactory.COL_TEXT)
+
+
+func _on_music_muted_toggled(pressed: bool) -> void:
+	AudioManager.set_music_muted(pressed)
+	if not pressed and AudioManager.get_current_track().is_empty():
+		AudioManager.play_music("slug_lofi")
+	_play_sfx("ui_beep")
+	setting_changed.emit("music_muted", pressed)
+
+
 func _on_float_slider_changed(v: float, key: String, value_lbl: Label) -> void:
 	if value_lbl != null and is_instance_valid(value_lbl):
-		value_lbl.text = "%d%%" % int(roundf(v * 100.0))
+		if key == "music_volume":
+			value_lbl.text = _format_music_volume_label(v, GameState.music_muted)
+		else:
+			value_lbl.text = "%d%%" % int(roundf(v * 100.0))
 	GameState.set_setting(key, v)
 	setting_changed.emit(key, v)
 
@@ -1283,9 +1353,7 @@ func _complete_remap_capture(captured_event: InputEvent) -> void:
 	select_tab("controls", _remap_button_name(target_action, target_scope, target_slot))
 
 
-func _handle_unbind_action(
-	action_id: String, scope: String, slot_index: int = -1, focus_target: String = ""
-) -> void:
+func _handle_unbind_action(action_id: String, scope: String, slot_index: int = -1, focus_target: String = "") -> void:
 	var was_listening: bool = not awaiting_remap_action.is_empty()
 	awaiting_remap_action = ""
 	awaiting_remap_scope = ""
