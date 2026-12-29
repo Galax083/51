@@ -518,7 +518,12 @@ class UiFocusScope:
 		if excluded_root.is_ancestor_of(node):
 			return
 		for other_scope: UiFocusScope in UiFocusManager._scope_stack:
-			if other_scope != self and other_scope != null and other_scope.is_open() and other_scope.priority > priority:
+			if (
+				other_scope != self
+				and other_scope != null
+				and other_scope.is_open()
+				and other_scope.priority > priority
+			):
 				if other_scope.root != null and is_instance_valid(other_scope.root):
 					if node == other_scope.root or other_scope.root.is_ancestor_of(node):
 						return

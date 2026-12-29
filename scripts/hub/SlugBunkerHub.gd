@@ -851,9 +851,7 @@ func _build_diegetic_cctv_monitor() -> void:
 	_register_monitor_pause_interactable(monitor, Vector3(5.35, 0.0, -13.6))
 
 
-func _register_monitor_pause_interactable(
-	monitor: DiegeticVideoMonitor, control_pos: Vector3
-) -> HubInteractable:
+func _register_monitor_pause_interactable(monitor: DiegeticVideoMonitor, control_pos: Vector3) -> HubInteractable:
 	var root_int := get_node_or_null("Interactables") as Node3D
 	var parent_node: Node3D = root_int if root_int != null else self
 	var mon_key: String = "monitor_pause_" + str(monitor.name).to_lower()
@@ -1273,7 +1271,9 @@ func _on_locale_changed(_new_locale: String) -> void:
 	var was_quick_open: bool = _quick_menu != null and is_instance_valid(_quick_menu) and _quick_menu.visible
 	var was_sealed_open: bool = _sealed_popup != null and is_instance_valid(_sealed_popup) and _sealed_popup.visible
 	var was_exit_open: bool = _exit_modal != null and is_instance_valid(_exit_modal) and _exit_modal.visible
-	var was_rec_open: bool = _save_recovery_modal != null and is_instance_valid(_save_recovery_modal) and _save_recovery_modal.visible
+	var was_rec_open: bool = (
+		_save_recovery_modal != null and is_instance_valid(_save_recovery_modal) and _save_recovery_modal.visible
+	)
 	for overlay_node in [_quick_menu, _sealed_popup, _exit_modal, _save_recovery_modal]:
 		if overlay_node != null and is_instance_valid(overlay_node):
 			overlay_node.queue_free()
@@ -1387,12 +1387,7 @@ func _build_quick_menu() -> void:
 	left_col.add_child(left_hdr)
 
 	var versus_btn := _make_multi_menu_button(
-		"QuickVersusBtn",
-		tr("HUB_MENU_VERSUS_TITLE"),
-		tr("HUB_MENU_VERSUS_SUB"),
-		UiThemeFactory.COL_ACCENT,
-		true,
-		66.0
+		"QuickVersusBtn", tr("HUB_MENU_VERSUS_TITLE"), tr("HUB_MENU_VERSUS_SUB"), UiThemeFactory.COL_ACCENT, true, 66.0
 	)
 	versus_btn.pressed.connect(
 		func() -> void:
@@ -1442,7 +1437,12 @@ func _build_quick_menu() -> void:
 	right_col.add_child(right_hdr)
 
 	var dossier_btn := _make_multi_menu_button(
-		"QuickDossierBtn", tr("HUB_MENU_DOSSIER_TITLE"), tr("HUB_MENU_DOSSIER_SUB"), UiThemeFactory.COL_CYAN, false, 52.0
+		"QuickDossierBtn",
+		tr("HUB_MENU_DOSSIER_TITLE"),
+		tr("HUB_MENU_DOSSIER_SUB"),
+		UiThemeFactory.COL_CYAN,
+		false,
+		52.0
 	)
 	dossier_btn.pressed.connect(
 		func() -> void:
@@ -1466,7 +1466,12 @@ func _build_quick_menu() -> void:
 	right_col.add_child(idme_btn)
 
 	var settings_btn := _make_multi_menu_button(
-		"QuickSettingsBtn", tr("HUB_MENU_SETTINGS_TITLE"), tr("HUB_MENU_SETTINGS_SUB"), UiThemeFactory.COL_ACCENT, false, 52.0
+		"QuickSettingsBtn",
+		tr("HUB_MENU_SETTINGS_TITLE"),
+		tr("HUB_MENU_SETTINGS_SUB"),
+		UiThemeFactory.COL_ACCENT,
+		false,
+		52.0
 	)
 	settings_btn.pressed.connect(
 		func() -> void:
@@ -2391,11 +2396,7 @@ func _refresh_interact_banner() -> void:
 func _get_active_binding_scope() -> String:
 	if has_node("/root/InputManager"):
 		var dev: String = str(InputManager.current_device)
-		return (
-			InputManager.BINDING_SCOPE_PC
-			if dev == InputManager.DEVICE_KBM
-			else InputManager.BINDING_SCOPE_GAMEPAD
-		)
+		return InputManager.BINDING_SCOPE_PC if dev == InputManager.DEVICE_KBM else InputManager.BINDING_SCOPE_GAMEPAD
 	return "pc"
 
 
@@ -2422,13 +2423,16 @@ func _get_hub_quick_glyph() -> String:
 func _refresh_input_prompts() -> void:
 	if _hint_bar_lbl != null:
 		if has_node("/root/InputPromptManager"):
-			_hint_bar_lbl.text = InputPromptManager.format_tokens(
-				(
-					"{MOVE} Muovi   {DASH} Corri   %s Interagisci   %s Menu Rapido"
-					% [
-						_get_hub_interact_glyph(),
-						_get_hub_quick_glyph(),
-					]
+			_hint_bar_lbl.text = (
+				InputPromptManager
+				. format_tokens(
+					(
+						"{MOVE} Muovi   {DASH} Corri   %s Interagisci   %s Menu Rapido"
+						% [
+							_get_hub_interact_glyph(),
+							_get_hub_quick_glyph(),
+						]
+					)
 				)
 			)
 		else:

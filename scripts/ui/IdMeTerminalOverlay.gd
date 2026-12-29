@@ -29,7 +29,10 @@ const DOSSIER_TABS: Array[Dictionary] = [
 ]
 const BRACKET_KEYS: Array[int] = [4, 8, 12, 16]
 const TAG_FORMAT_HINT: String = "IDME_TAG_FORMAT_HINT"
-const TAG_RECOVERY_HINT: String = "Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, trattino (-), underscore (_) o spazi, poi riprova."
+const TAG_RECOVERY_HINT: String = (
+	"Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, "
+	+ "trattino (-), underscore (_) o spazi, poi riprova."
+)
 
 var current_mode: Mode = Mode.DOSSIER
 
@@ -1097,7 +1100,13 @@ func _validate_tag_dict(raw_tag: String) -> Dictionary:
 
 func _format_error_with_recovery(raw_error: String, fallback_msg: String) -> String:
 	var clean: String = raw_error.strip_edges()
-	if clean.is_empty() or clean == "Errore" or clean == tr("COMMON_ERROR") or clean == "Errore aggiornamento identità" or clean == tr("IDME_ERR_UPDATE_IDENTITY"):
+	if (
+		clean.is_empty()
+		or clean == "Errore"
+		or clean == tr("COMMON_ERROR")
+		or clean == "Errore aggiornamento identità"
+		or clean == tr("IDME_ERR_UPDATE_IDENTITY")
+	):
 		return fallback_msg
 	var lower: String = clean.to_lower()
 	if lower.contains("riprova") or lower.contains("inserisci") or lower.contains("verifica"):
@@ -1128,8 +1137,7 @@ func _set_account_feedback(text: String, color: Color, is_error: bool = false) -
 	if _account_feedback_lbl == null:
 		return
 	UiThemeFactory.set_accessibility_live(
-		_account_feedback_lbl,
-		AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
+		_account_feedback_lbl, AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
 	)
 	_account_feedback_lbl.text = text
 	UiThemeFactory.set_text_color(_account_feedback_lbl, color)
@@ -1206,8 +1214,7 @@ func _on_onboarding_confirm_pressed() -> void:
 	else:
 		var raw_err: String = str(res.get("error", "")) if res is Dictionary else ""
 		var err_msg: String = _format_error_with_recovery(
-			raw_err,
-			"Impossibile creare il profilo. " + TAG_RECOVERY_HINT
+			raw_err, "Impossibile creare il profilo. " + TAG_RECOVERY_HINT
 		)
 		if _onboarding_error_lbl != null:
 			_onboarding_error_lbl.text = err_msg
@@ -1262,8 +1269,7 @@ func _on_account_apply_pressed() -> void:
 	else:
 		_play_sfx("glitch")
 		var err_msg: String = _format_error_with_recovery(
-			raw_err,
-			"Impossibile aggiornare l'identità. " + TAG_RECOVERY_HINT
+			raw_err, "Impossibile aggiornare l'identità. " + TAG_RECOVERY_HINT
 		)
 		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER, true)
 
@@ -1329,7 +1335,9 @@ func _on_confirm_account_action_pressed() -> void:
 		else:
 			_play_sfx("glitch")
 			_populate_dossier_tab()
-			_set_account_feedback(str(del_res.get("error", tr("IDME_ERR_DELETE_PROFILE"))), UiThemeFactory.COL_DANGER, true)
+			_set_account_feedback(
+				str(del_res.get("error", tr("IDME_ERR_DELETE_PROFILE"))), UiThemeFactory.COL_DANGER, true
+			)
 	elif action == "import":
 		import_backup_from_path(target)
 
@@ -1375,9 +1383,7 @@ func _on_switch_profile_pressed(uid: String) -> void:
 	_init_default_selections(true)
 	_play_sfx("ui_select")
 	_populate_dossier_tab()
-	_set_account_feedback(
-		tr("IDME_PROFILE_ACTIVATED_FMT") % str(GameState.agent_tag), UiThemeFactory.COL_ACCENT, false
-	)
+	_set_account_feedback(tr("IDME_PROFILE_ACTIVATED_FMT") % str(GameState.agent_tag), UiThemeFactory.COL_ACCENT, false)
 	var fallback_ctrl: Control = (
 		_account_tag_input if _account_tag_input != null else (_tab_buttons.get(_active_tab, null) as Control)
 	)
@@ -1390,7 +1396,10 @@ func _on_new_profile_pressed() -> void:
 
 func _on_export_backup_pressed() -> void:
 	var res: Variant = GameState.export_profile_backup()
-	var backup_fallback: String = "%s Verifica lo spazio su disco e i permessi della cartella salvataggi, poi riprova." % tr("IDME_ERR_EXPORT_BACKUP")
+	var backup_fallback: String = (
+		"%s Verifica lo spazio su disco e i permessi della cartella salvataggi, poi riprova."
+		% tr("IDME_ERR_EXPORT_BACKUP")
+	)
 	if res is Dictionary:
 		if bool(res.get("ok", false)):
 			_play_sfx("dossier")

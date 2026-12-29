@@ -376,7 +376,11 @@ func _build_slot_card(slot: int, parent: Control) -> Dictionary:
 	vbox.add_child(head)
 
 	var title_lbl := UiThemeFactory.make_label(
-		tr("RECONNECT_PLAYER_SLOT_FMT") % [slot, slot], "19", UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
+		tr("RECONNECT_PLAYER_SLOT_FMT") % [slot, slot],
+		"19",
+		UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title_lbl)

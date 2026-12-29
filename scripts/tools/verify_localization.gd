@@ -44,7 +44,9 @@ func _initialize() -> void:
 
 	# 1b. Verify P0 gameplay, captions, AccessKit, and interruption/recovery keys in EN and IT
 	TranslationServer.set_locale("en")
-	_assert(TranslationServer.translate("CAPTION_ANNOUNCER_FIGHT") == "ANNOUNCER: FIGHT!", "EN announcer caption mismatch")
+	_assert(
+		TranslationServer.translate("CAPTION_ANNOUNCER_FIGHT") == "ANNOUNCER: FIGHT!", "EN announcer caption mismatch"
+	)
 	_assert(TranslationServer.translate("CAPTION_SFX_HIT") == "[Heavy strike]", "EN SFX caption mismatch")
 	_assert(
 		TranslationServer.translate("CAPTION_AMBIENT_STRAGER_WIND") == "[Icy wind in the distance]",
@@ -64,8 +66,10 @@ func _initialize() -> void:
 		"EN Tournament AccessKit label mismatch"
 	)
 	_assert(
-		TranslationServer.translate("SETTINGS_ACCESS_CAPTIONS")
-		== "Subtitles (Closed Captions — Announcer & Video Monitors)",
+		(
+			TranslationServer.translate("SETTINGS_ACCESS_CAPTIONS")
+			== "Subtitles (Closed Captions — Announcer & Video Monitors)"
+		),
 		"EN TitleScreen Accessibility caption toggle mismatch"
 	)
 	_assert(
@@ -76,10 +80,7 @@ func _initialize() -> void:
 		TranslationServer.translate("RECOVERY_SAVE_LOAD_TITLE") == "Corrupted save detected",
 		"EN RuntimeRecoveryOverlay title mismatch"
 	)
-	_assert(
-		TranslationServer.translate("PAUSE_MATCH_TITLE") == "MATCH PAUSED",
-		"EN MatchPauseOverlay title mismatch"
-	)
+	_assert(TranslationServer.translate("PAUSE_MATCH_TITLE") == "MATCH PAUSED", "EN MatchPauseOverlay title mismatch")
 	_assert(
 		TranslationServer.translate("HUB_MENU_TITLE") == "BUNKER MULTI-MENU",
 		"EN SlugBunkerHub Multi-Menu title mismatch"
