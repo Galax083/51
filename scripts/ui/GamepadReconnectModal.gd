@@ -372,7 +372,11 @@ func _build_slot_card(slot: int, parent: Control) -> Dictionary:
 	vbox.add_child(head)
 
 	var title_lbl := UiThemeFactory.make_label(
-		tr("RECONNECT_SLOT_PLAYER_FMT") % [slot, slot], "19", UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
+		tr("RECONNECT_SLOT_PLAYER_FMT") % [slot, slot],
+		"19",
+		UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title_lbl)
@@ -529,7 +533,9 @@ func _refresh_slot_card(slot: int) -> void:
 	var kbm_btn: Button = ui["kbm_btn"] as Button
 	var kbm_spacer: Control = ui["kbm_spacer"] as Control
 
-	title_lbl.text = (tr("RECONNECT_SLOT_CPU_FMT") % slot) if is_cpu else (tr("RECONNECT_SLOT_PLAYER_FMT") % [slot, slot])
+	title_lbl.text = (
+		(tr("RECONNECT_SLOT_CPU_FMT") % slot) if is_cpu else (tr("RECONNECT_SLOT_PLAYER_FMT") % [slot, slot])
+	)
 
 	var border_col: Color = UiThemeFactory.COL_ACCENT
 	var bg_col: Color = Color(0.050, 0.102, 0.068, 0.86)

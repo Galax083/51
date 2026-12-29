@@ -94,14 +94,26 @@ func _initialize() -> void:
 		{"key": "CAPTION_ANN_FIGHT", "en": "ANNOUNCER: FIGHT!", "it": "ANNUNCIATORE: COMBATTI!"},
 		{"key": "CAPTION_SFX_HIT", "en": "[Heavy strike]", "it": "[Colpo potente]"},
 		{"key": "CAPTION_DIR_BACK_LEFT", "en": "◄ BACK L", "it": "◄ DIETRO SX"},
-		{"key": "MONITOR_HUB_CCTV_CAPTION", "en": "Bunker Yard CCTV: looping footage of the snowy courtyard and the Shadow Slug arch.", "it": "CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug."},
+		{
+			"key": "MONITOR_HUB_CCTV_CAPTION",
+			"en": "Bunker Yard CCTV: looping footage of the snowy courtyard and the Shadow Slug arch.",
+			"it": "CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug."
+		},
 		{"key": "VS_FIGHTER_TAG_FMT", "en": "%s // FIGHTER", "it": "%s // COMBATTENTE"},
-		{"key": "RECOVERY_TITLE_SAVE_CORRUPT", "en": "Corrupted save detected", "it": "Salvataggio danneggiato rilevato"},
+		{
+			"key": "RECOVERY_TITLE_SAVE_CORRUPT",
+			"en": "Corrupted save detected",
+			"it": "Salvataggio danneggiato rilevato"
+		},
 		{"key": "RECONNECT_MODAL_TITLE", "en": "CONTROLLER DISCONNECTED", "it": "CONTROLLER DISCONNESSO"},
 		{"key": "PAUSE_ARENA_TITLE_MATCH", "en": "PAUSED — SHADOW SLUG ARENA", "it": "PAUSA — ARENA SHADOW SLUG"},
 		{"key": "PAUSE_MATCH_TITLE", "en": "MATCH PAUSED", "it": "PAUSA MATCH"},
 		{"key": "MOVELIST_TITLE", "en": "ARENA MOVELIST", "it": "LISTA MOSSE ARENA"},
-		{"key": "SETTINGS_ACCESS_UI_TEXT_SCALE", "en": "UI Text Scale (100% - 200%)", "it": "Scala Testo Interfaccia (100% - 200%)"},
+		{
+			"key": "SETTINGS_ACCESS_UI_TEXT_SCALE",
+			"en": "UI Text Scale (100% - 200%)",
+			"it": "Scala Testo Interfaccia (100% - 200%)"
+		},
 		{"key": "HUD_A11Y_ENERGY_BAR", "en": "Fighter energy", "it": "Energia combattente"},
 		{"key": "IDME_A11Y_TAG_INPUT", "en": "Investigator tag", "it": "Tag investigatore"},
 		{"key": "HUB_MM_TITLE", "en": "BUNKER MULTI-MENU", "it": "MULTI-MENU BUNKER"},

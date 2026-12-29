@@ -294,9 +294,7 @@ func _ready() -> void:
 			_open_save_recovery_modal(recovery_notice)
 		elif recovery_status == "recovered_bak":
 			GameState.consume_auto_login_banner()
-			var bak_msg: String = str(
-				recovery_notice.get("message", tr("HUB_TOAST_BAK_RECOVERED"))
-			)
+			var bak_msg: String = str(recovery_notice.get("message", tr("HUB_TOAST_BAK_RECOVERED")))
 			show_toast(bak_msg, 5.0)
 		elif not GameState.profile_registered and not GameState.is_guest_session:
 			GameState.start_guest_session()
@@ -866,9 +864,7 @@ func _build_diegetic_cctv_monitor() -> void:
 	_register_monitor_pause_interactable(monitor, Vector3(5.35, 0.0, -13.6))
 
 
-func _register_monitor_pause_interactable(
-	monitor: DiegeticVideoMonitor, control_pos: Vector3
-) -> HubInteractable:
+func _register_monitor_pause_interactable(monitor: DiegeticVideoMonitor, control_pos: Vector3) -> HubInteractable:
 	var root_int := get_node_or_null("Interactables") as Node3D
 	var parent_node: Node3D = root_int if root_int != null else self
 	var mon_key: String = "monitor_pause_" + str(monitor.name).to_lower()
@@ -1389,12 +1385,7 @@ func _build_quick_menu() -> void:
 
 	_quick_menu_buttons.clear()
 	var versus_btn := _make_multi_menu_button(
-		"QuickVersusBtn",
-		tr("HUB_MM_VERSUS_TITLE"),
-		tr("HUB_MM_VERSUS_SUB"),
-		UiThemeFactory.COL_ACCENT,
-		true,
-		66.0
+		"QuickVersusBtn", tr("HUB_MM_VERSUS_TITLE"), tr("HUB_MM_VERSUS_SUB"), UiThemeFactory.COL_ACCENT, true, 66.0
 	)
 	_quick_menu_buttons.append({"btn": versus_btn, "title_key": "HUB_MM_VERSUS_TITLE", "sub_key": "HUB_MM_VERSUS_SUB"})
 	versus_btn.pressed.connect(
@@ -1451,12 +1442,7 @@ func _build_quick_menu() -> void:
 	right_col.add_child(_quick_right_hdr)
 
 	var dossier_btn := _make_multi_menu_button(
-		"QuickDossierBtn",
-		tr("HUB_MM_DOSSIER_TITLE"),
-		tr("HUB_MM_DOSSIER_SUB"),
-		UiThemeFactory.COL_CYAN,
-		false,
-		52.0
+		"QuickDossierBtn", tr("HUB_MM_DOSSIER_TITLE"), tr("HUB_MM_DOSSIER_SUB"), UiThemeFactory.COL_CYAN, false, 52.0
 	)
 	_quick_menu_buttons.append(
 		{"btn": dossier_btn, "title_key": "HUB_MM_DOSSIER_TITLE", "sub_key": "HUB_MM_DOSSIER_SUB"}
@@ -1471,12 +1457,7 @@ func _build_quick_menu() -> void:
 	right_col.add_child(dossier_btn)
 
 	var idme_btn := _make_multi_menu_button(
-		"QuickIdMeBtn",
-		tr("HUB_MM_IDME_TITLE"),
-		tr("HUB_MM_IDME_SUB"),
-		UiThemeFactory.COL_ACCENT,
-		false,
-		52.0
+		"QuickIdMeBtn", tr("HUB_MM_IDME_TITLE"), tr("HUB_MM_IDME_SUB"), UiThemeFactory.COL_ACCENT, false, 52.0
 	)
 	_quick_menu_buttons.append({"btn": idme_btn, "title_key": "HUB_MM_IDME_TITLE", "sub_key": "HUB_MM_IDME_SUB"})
 	idme_btn.pressed.connect(
@@ -2141,11 +2122,13 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 			if has_node("/root/AudioManager"):
 				AudioManager.play_sfx("ui_beep")
 			show_toast(
-				tr("HUB_TOAST_MONITOR_STATE_FMT")
-				% [
-					mon.monitor_title,
-					tr("HUB_MONITOR_STATE_PAUSED") if now_paused else tr("HUB_MONITOR_STATE_PLAYING"),
-				],
+				(
+					tr("HUB_TOAST_MONITOR_STATE_FMT")
+					% [
+						mon.monitor_title,
+						tr("HUB_MONITOR_STATE_PAUSED") if now_paused else tr("HUB_MONITOR_STATE_PLAYING"),
+					]
+				),
 				2.0
 			)
 		return
@@ -2443,11 +2426,7 @@ func _refresh_interact_banner() -> void:
 func _get_active_binding_scope() -> String:
 	if has_node("/root/InputManager"):
 		var dev: String = str(InputManager.current_device)
-		return (
-			InputManager.BINDING_SCOPE_PC
-			if dev == InputManager.DEVICE_KBM
-			else InputManager.BINDING_SCOPE_GAMEPAD
-		)
+		return InputManager.BINDING_SCOPE_PC if dev == InputManager.DEVICE_KBM else InputManager.BINDING_SCOPE_GAMEPAD
 	return "pc"
 
 
@@ -2474,12 +2453,17 @@ func _get_hub_quick_glyph() -> String:
 func _refresh_input_prompts() -> void:
 	if _hint_bar_lbl != null:
 		if has_node("/root/InputPromptManager"):
-			_hint_bar_lbl.text = InputPromptManager.format_tokens(
-				tr("HUB_HINT_BAR_TOKENS_FMT")
-				% [
-					_get_hub_interact_glyph(),
-					_get_hub_quick_glyph(),
-				]
+			_hint_bar_lbl.text = (
+				InputPromptManager
+				. format_tokens(
+					(
+						tr("HUB_HINT_BAR_TOKENS_FMT")
+						% [
+							_get_hub_interact_glyph(),
+							_get_hub_quick_glyph(),
+						]
+					)
+				)
 			)
 		else:
 			_hint_bar_lbl.text = (

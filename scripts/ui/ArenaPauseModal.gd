@@ -97,7 +97,9 @@ func _refresh_localized_labels() -> void:
 	if _mode_action_btn != null:
 		_mode_action_btn.text = tr("PAUSE_BTN_RESET_TRAINING") if _is_training else tr("PAUSE_BTN_RESTART_MATCH")
 	if _return_btn != null:
-		_return_btn.text = tr("PAUSE_BTN_FORFEIT_TOURNAMENT") if _requires_forfeit_confirm else tr("PAUSE_BTN_RETURN_TERMINAL")
+		_return_btn.text = (
+			tr("PAUSE_BTN_FORFEIT_TOURNAMENT") if _requires_forfeit_confirm else tr("PAUSE_BTN_RETURN_TERMINAL")
+		)
 	if _forfeit_lbl != null:
 		_forfeit_lbl.text = tr("PAUSE_FORFEIT_CONFIRM_MSG")
 	if _forfeit_cancel_btn != null:
@@ -169,11 +171,7 @@ func _build_ui() -> void:
 	title_col.add_child(_title_lbl)
 
 	_subtitle_lbl = UiThemeFactory.make_label(
-		tr("PAUSE_ARENA_SUBTITLE"),
-		"caption",
-		UiThemeFactory.COL_DOSSIER,
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+		tr("PAUSE_ARENA_SUBTITLE"), "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	_subtitle_lbl.name = "PauseModalSubtitle"
 	title_col.add_child(_subtitle_lbl)
@@ -257,11 +255,7 @@ func _build_ui() -> void:
 	var forfeit_vb := UiThemeFactory.make_vbox(8)
 	_forfeit_panel.add_child(forfeit_vb)
 
-	_forfeit_lbl = UiThemeFactory.make_label(
-		tr("PAUSE_FORFEIT_CONFIRM_MSG"),
-		"caption",
-		UiThemeFactory.COL_WARN
-	)
+	_forfeit_lbl = UiThemeFactory.make_label(tr("PAUSE_FORFEIT_CONFIRM_MSG"), "caption", UiThemeFactory.COL_WARN)
 	_forfeit_lbl.name = "ForfeitConfirmLabel"
 	forfeit_vb.add_child(_forfeit_lbl)
 

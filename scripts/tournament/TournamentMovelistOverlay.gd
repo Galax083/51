@@ -101,7 +101,12 @@ func refresh_high_contrast() -> void:
 		UiThemeFactory.style_panel(panel, "glass", UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2)
 	if _title_lbl != null and is_instance_valid(_title_lbl):
 		UiThemeFactory.set_text_color(_title_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
-	if _pause_pill != null and is_instance_valid(_pause_pill) and _pause_pill_host != null and is_instance_valid(_pause_pill_host):
+	if (
+		_pause_pill != null
+		and is_instance_valid(_pause_pill)
+		and _pause_pill_host != null
+		and is_instance_valid(_pause_pill_host)
+	):
 		var idx: int = _pause_pill.get_index()
 		_pause_pill_host.remove_child(_pause_pill)
 		_pause_pill.free()
@@ -224,7 +229,7 @@ func _build_ui() -> void:
 
 	# --- FIGHTER SUMMARY LINE (also preserves _movelist_body compatibility) ---
 	summary_label = UiThemeFactory.make_label(
-		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
+		"", "label", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
 	)
 	summary_label.name = "MovelistSummaryLabel"
 	summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -245,7 +250,9 @@ func _build_ui() -> void:
 	scroll_container.add_child(_cards_vbox)
 
 	# --- FOOTER HINT ---
-	_footer_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_footer_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE
+	)
 	_footer_lbl.name = "MovelistFooterLabel"
 	_footer_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -294,16 +301,16 @@ func refresh_for_fighter(
 	_last_p2_fighter = p2_fighter
 
 	if _p2_is_local and tab_p1_btn != null and tab_p2_btn != null and p1_fighter != null:
+		var hc: bool = UiThemeFactory.is_high_contrast()
 		var p1_label: String = "P1: %s" % p1_fighter.fighter_id.to_upper()
 		var p2_label: String = "P2: %s" % (p2_fighter.fighter_id.to_upper() if p2_fighter != null else "P2")
 		tab_p1_btn.text = ("▶ " + p1_label) if active_slot == 1 else p1_label
 		tab_p2_btn.text = ("▶ " + p2_label) if active_slot == 2 else p2_label
-		UiThemeFactory.set_text_color(
-			tab_p1_btn, UiThemeFactory.COL_ACCENT if active_slot == 1 else UiThemeFactory.COL_MUTED
-		)
-		UiThemeFactory.set_text_color(
-			tab_p2_btn, UiThemeFactory.COL_DANGER if active_slot == 2 else UiThemeFactory.COL_MUTED
-		)
+		var p1_active_col: Color = UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_ACCENT
+		var p2_active_col: Color = UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_DANGER
+		var inactive_col: Color = UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED
+		UiThemeFactory.set_text_color(tab_p1_btn, p1_active_col if active_slot == 1 else inactive_col)
+		UiThemeFactory.set_text_color(tab_p2_btn, p2_active_col if active_slot == 2 else inactive_col)
 
 	var ch: PlayerInputChannel = target_fighter.input_channel
 	var dev_label: String = (
@@ -427,7 +434,10 @@ func _add_category_section(
 	hdr_row.add_child(pill)
 
 	var sub_lbl := UiThemeFactory.make_label(
-		subtitle, "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE
+		subtitle,
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_MUTED,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
 	)
 	sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr_row.add_child(sub_lbl)
@@ -437,6 +447,7 @@ func _add_category_section(
 
 
 func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChannel) -> PanelContainer:
+	var hc: bool = UiThemeFactory.is_high_contrast()
 	var card := PanelContainer.new()
 	card.name = "MoveCard_%s" % (mv.move_id if not mv.move_id.is_empty() else str(mv.slot_index))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -457,7 +468,10 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 	vb.add_child(top_row)
 
 	var name_lbl := UiThemeFactory.make_label(
-		"%02d. %s" % [mv.slot_index, mv.get_localized_name()], "body", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+		"%02d. %s" % [mv.slot_index, mv.get_localized_name()],
+		"body",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE
 	)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(name_lbl)
@@ -520,7 +534,10 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 	var loc_desc: String = mv.get_localized_description()
 	if not loc_desc.is_empty():
 		var desc_lbl := UiThemeFactory.make_label(
-			loc_desc, "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE
+			loc_desc,
+			"caption",
+			UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_DOSSIER,
+			UiThemeFactory.HUD_MAX_TEXT_SCALE
 		)
 		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vb.add_child(desc_lbl)
@@ -537,7 +554,11 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 		]
 	)
 	var fd_lbl := UiThemeFactory.make_label(
-		fd_text, "caption", UiThemeFactory.COL_MUTED, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
+		fd_text,
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
 	)
 	fd_lbl.name = "FrameDataLabel"
 	fd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

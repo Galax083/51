@@ -1,5 +1,75 @@
 # Changelog
 
+## 2026-12-29 — Integrazione su main
+
+<!-- push:ca01d9137bff3df5c96774eea28b7f74d909306f -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:15 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix: keep Settings Audio music volume and mute independent with muted suffix (https://github.com/Galax083/51/commit/5b1cc5333037969a366669de1b6ae6009a62d3ec)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/9c3a95dd7b59a291eaab45b853c3146d53f840ba...ca01d9137bff3df5c96774eea28b7f74d909306f
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52415006736
+
+## 2026-12-29 — Integrazione su main
+
+<!-- push:9c3a95dd7b59a291eaab45b853c3146d53f840ba -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:14 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix(ui): complete High Contrast initial-build & movelist overlay colors (https://github.com/Galax083/51/commit/2b5aee59109c79928396a6ae51034d0941e4cb5b)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/b71373b2c25762041447dfcc268a11178941dfd2...9c3a95dd7b59a291eaab45b853c3146d53f840ba
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52414970639
+
+## 2026-12-29 — Integrazione su main
+
+<!-- push:af2599d1a1e7f10e1d04843708349912e14da794 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:08 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix: persist camera settings, honor auto-camera in buggy, and auto-unmute music (https://github.com/Galax083/51/commit/845d6c307ec7a507acd73f782fd2fb1b0bdfe355)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/9dd7c29fe11d274d8c83eae75f7cf7bb76a951c4...af2599d1a1e7f10e1d04843708349912e14da794
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52413899128
+
+## 2026-12-29 — Integrazione su main
+
+<!-- push:e591ce18bb1b67ac37dc5e2dd43b0c2052862fb6 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:06 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• fix(router): enable always-process, unpause transitions, and localize sanitized errors (https://github.com/Galax083/51/commit/54676424a701f482ee1b83fe93e5bb7099eb6ccd)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/ec029b8af0d6f88e0bb8a03ac5c2472dfe222f1b...e591ce18bb1b67ac37dc5e2dd43b0c2052862fb6
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52413840152
+
+## 2026-12-29 — Integrazione su main
+
+<!-- push:3e6dbb57d1a850b57726022e1ebb1391eb2d69f9 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 00:05 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• feat(ui): unify overlays on priority-aware UiFocusScope stack (https://github.com/Galax083/51/commit/34b1c883454f4d88c8ca07b33a0cdd80973844aa)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/ab71e665313de66507185be936614c83db6695e7...3e6dbb57d1a850b57726022e1ebb1391eb2d69f9
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52413718867
+
 ## 2026-12-28 — Integrazione su main
 
 <!-- push:8b87730790957dc07a327afd099bd93c3836371e -->

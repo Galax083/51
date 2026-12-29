@@ -632,11 +632,7 @@ func _build_ui() -> void:
 	footer_strip.add_child(footer_hbox)
 
 	_footer_hint_lbl = UiThemeFactory.make_label(
-		tr("PAUSE_FOOTER_HINT"),
-		"caption",
-		UiThemeFactory.get_subtext_color(),
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+		tr("PAUSE_FOOTER_HINT"), "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	_footer_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_subtext_labels.append(_footer_hint_lbl)
@@ -701,11 +697,7 @@ func _build_ui() -> void:
 	cd_vbox.add_child(_countdown_bar)
 
 	_cd_sub_lbl = UiThemeFactory.make_label(
-		tr("PAUSE_CD_SUB"),
-		"caption",
-		UiThemeFactory.get_subtext_color(),
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+		tr("PAUSE_CD_SUB"), "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	_cd_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtext_labels.append(_cd_sub_lbl)
@@ -1174,8 +1166,7 @@ func _refresh_all_views() -> void:
 			_resume_summary_lbl.text = tr("PAUSE_SUMMARY_TRAINING_FMT") % [p1_name, p2_name, _arena_name]
 		else:
 			_resume_summary_lbl.text = (
-				tr("PAUSE_SUMMARY_MATCH_FMT")
-				% [p1_name, _p1_rounds, p2_name, _p2_rounds, _round_num, _arena_name]
+				tr("PAUSE_SUMMARY_MATCH_FMT") % [p1_name, _p1_rounds, p2_name, _p2_rounds, _round_num, _arena_name]
 			)
 
 	_refresh_movelist_rows()
@@ -1267,7 +1258,11 @@ func _make_move_row(move_name: String, input_str: String, badges: Array[Dictiona
 	hbox.add_child(left_col)
 
 	var name_lbl := UiThemeFactory.make_label(
-		move_name, "label", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, UiThemeFactory.MAX_TEXT_SCALE, false
+		move_name,
+		"label",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	left_col.add_child(name_lbl)
 
