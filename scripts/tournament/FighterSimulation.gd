@@ -21,6 +21,12 @@ enum State {
 	VICTORY,
 }
 
+enum HitState {
+	NORMAL,
+	COUNTER,
+	PUNISH,
+}
+
 const FRAME_RATE := 60.0
 const MAX_HP := 1000.0
 const MAX_SP := 100.0
@@ -245,6 +251,33 @@ func get_gravity_scaling(juggle_count: int) -> float:
 
 func get_launch_scaling(juggle_count: int) -> float:
 	return maxf(0.35, 1.0 - float(maxi(0, juggle_count)) * 0.16)
+
+
+static func classify_hit_state(
+	victim_state: State, victim_move: MoveData = null, victim_move_frame: int = 0, is_blocked: bool = false
+) -> HitState:
+	if is_blocked:
+		return HitState.NORMAL
+	if victim_state == State.GUARD_BROKEN:
+		return HitState.PUNISH
+	if victim_state == State.ATTACKING:
+		if victim_move != null:
+			var active_end_frame: int = victim_move.startup_frames + victim_move.active_frames
+			if victim_move_frame < active_end_frame:
+				return HitState.COUNTER
+			return HitState.PUNISH
+		return HitState.COUNTER
+	return HitState.NORMAL
+
+
+static func hit_state_to_string(hs: HitState) -> String:
+	match hs:
+		HitState.COUNTER:
+			return "counter"
+		HitState.PUNISH:
+			return "punish"
+		_:
+			return "normal"
 
 
 static func resolve_clash_or_trade(a: FighterSimulation, b: FighterSimulation) -> String:
