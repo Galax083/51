@@ -242,6 +242,8 @@ const TOKEN_ACTION_MAP: Dictionary = {
 	"TRAINING_PANEL": "training_panel",
 	"TRAINING_REC": "training_dummy_record",
 	"TRAINING_PLAY": "training_dummy_playback",
+	"TRAINING_SAVE_STATE": "training_save_state",
+	"TRAINING_LOAD_STATE": "training_load_state",
 	"CAM_HOLD": "cam_orbit_hold",
 	"CAM_LEFT": "cam_left",
 	"CAM_RIGHT": "cam_right",
@@ -364,6 +366,8 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"HOLD": "INPUT_KEY_HOLD",
 	"TRAINING_REC": "[F2]",
 	"TRAINING_PLAY": "[F3]",
+	"TRAINING_SAVE_STATE": "[F5]",
+	"TRAINING_LOAD_STATE": "[F6]",
 	"UI_CONFIRM": "INPUT_KEY_ENTER",
 	"UI_CANCEL": "[Esc]",
 	"UI_NAV": "INPUT_KEY_UI_NAV_KBM",
@@ -409,6 +413,8 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"HOLD": "INPUT_KEY_HOLD",
 	"TRAINING_REC": "[F2]",
 	"TRAINING_PLAY": "[F3]",
+	"TRAINING_SAVE_STATE": "[F5]",
+	"TRAINING_LOAD_STATE": "[F6]",
 	"UI_CONFIRM": "INPUT_KEY_ENTER",
 	"UI_CANCEL": "[Esc]",
 	"UI_NAV": "INPUT_KEY_UI_NAV_KBM",
@@ -522,6 +528,8 @@ const GLYPHS: Dictionary = {
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
+		"TRAINING_SAVE_STATE": "[L3+D-Pad ↓]",
+		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
 		"UI_CONFIRM": "[×]",
 		"UI_CANCEL": "[○]",
 		"UI_NAV": "[D-Pad / Stick]",
@@ -561,6 +569,8 @@ const GLYPHS: Dictionary = {
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_REC": "[RS]",
 		"TRAINING_PLAY": "[LS+RS]",
+		"TRAINING_SAVE_STATE": "[LS+D-Pad ↓]",
+		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
 		"UI_CONFIRM": "[A]",
 		"UI_CANCEL": "[B]",
 		"UI_NAV": "[D-Pad / Stick]",
@@ -600,6 +610,8 @@ const GLYPHS: Dictionary = {
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_REC": "[R-Stick]",
 		"TRAINING_PLAY": "[L+R Stick]",
+		"TRAINING_SAVE_STATE": "[L-Stick+D-Pad ↓]",
+		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
 		"UI_CONFIRM": "[B]",
 		"UI_CANCEL": "[A]",
 		"UI_NAV": "[D-Pad / Stick]",
@@ -639,6 +651,8 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PANEL": "[D-Pad →]",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
+		"TRAINING_SAVE_STATE": "[L3+D-Pad ↓]",
+		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
 		"UI_CONFIRM": "[A]",
 		"UI_CANCEL": "[B]",
 		"UI_NAV": "[D-Pad / Stick]",
@@ -678,6 +692,8 @@ const GLYPHS: Dictionary = {
 		"HOLD": "INPUT_KEY_HOLD",
 		"TRAINING_REC": "[R3]",
 		"TRAINING_PLAY": "[L3+R3]",
+		"TRAINING_SAVE_STATE": "[L3+D-Pad ↓]",
+		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
 		"UI_CONFIRM": "[Btn S]",
 		"UI_CANCEL": "[Btn E]",
 		"UI_NAV": "[D-Pad / Stick]",
@@ -1123,6 +1139,19 @@ func _ensure_training_actions() -> void:
 		[
 			_make_key_event(KEY_F3),
 			_make_joy_button_event(JOY_BUTTON_DPAD_UP),
+		]
+	)
+	_ensure_action_bindings(
+		"training_save_state",
+		[
+			_make_key_event(KEY_F5),
+		]
+	)
+	_ensure_action_bindings(
+		"training_load_state",
+		[
+			_make_key_event(KEY_F6),
+			_make_joy_button_event(JOY_BUTTON_DPAD_DOWN),
 		]
 	)
 
@@ -2398,6 +2427,9 @@ func apply_pc_preset(preset_id: String) -> void:
 	_replace_pc_events("training_toggle_panel", [_make_key_event(KEY_F1)])
 	_replace_pc_events("training_dummy_record", [_make_key_event(KEY_F2)])
 	_replace_pc_events("training_dummy_playback", [_make_key_event(KEY_F3)])
+	_replace_pc_events("training_save_state", [_make_key_event(KEY_F5)])
+	_replace_pc_events("training_load_state", [_make_key_event(KEY_F6)])
+	_ensure_joy_button_event("training_load_state", JOY_BUTTON_DPAD_DOWN)
 	_replace_pc_events("cam_orbit_hold", [_make_key_event(KEY_ALT), _make_mouse_event(MOUSE_BUTTON_MIDDLE)])
 	_refresh_kbm_channels()
 

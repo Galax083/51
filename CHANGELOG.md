@@ -2,6 +2,35 @@
 
 ## 2026-12-29 — Integrazione su main
 
+<!-- push:66d6098357e03c237de229348242a160d15e0cc7 -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 19:52 UTC  |  Integrazioni: 2
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• feat(combat): build data-driven 3D hitbox and hurtbox geometry pipeline (https://github.com/Galax083/51/commit/e17d43bcacf436bf86ba84601eefba5ca891c181)
+• style(ci): fix gdlint and gdformat guardrail violations (https://github.com/Galax083/51/commit/fd875840c94a7236b4f69408b1eeec918c2e5342)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/ec9ebc54aeb67622af78d44432832ad1b6bb533c...66d6098357e03c237de229348242a160d15e0cc7
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52600553009
+
+## 2026-12-29 — Integrazione su main
+
+<!-- push:1cfaa3e5a1277e58485450e5103b21062021b99d -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-29 01:24 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• ci: add lint-and-guardrails job and fix GDScript lint/format issues (https://github.com/Galax083/51/commit/ad1a59e75accc12d1f9576f907423269fc6a6304)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/f27556021d8cfe4586b188d115b2a8008450140c...1cfaa3e5a1277e58485450e5103b21062021b99d
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52424684466
+
+## 2026-12-29 — Integrazione su main
+
 <!-- push:ca01d9137bff3df5c96774eea28b7f74d909306f -->
 ✨ The Slaughter~out!? — Nuovo aggiornamento
 🗓️ 2026-12-29 00:15 UTC  |  Integrazioni: 1
