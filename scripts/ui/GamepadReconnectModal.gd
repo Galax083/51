@@ -142,10 +142,14 @@ class _IconDrawCanvas:
 
 
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _scrim: ColorRect = null
 var _modal_panel: PanelContainer = null
+var _title_lbl: Label = null
 var _subtitle_lbl: Label = null
 var _return_btn: Button = null
 var _resume_btn: Button = null
+var _dividers: Array[ColorRect] = []
+var _refreshing_hc: bool = false
 
 var _slot_state: Dictionary = {
 	1:
@@ -167,15 +171,69 @@ func _ready() -> void:
 	UiThemeFactory.apply_shared_theme(self)
 	_build_ui()
 	_refresh_all_slots()
+	_connect_signals()
+
+
+func _exit_tree() -> void:
+	_disconnect_signals()
+
+
+func _connect_signals() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_set := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
+			gs.connect("settings_changed", cb_set)
+
+
+func _disconnect_signals() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb_set := Callable(self, "_on_settings_changed")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
+			gs.disconnect("settings_changed", cb_set)
+
+
+func _on_settings_changed() -> void:
+	refresh_high_contrast()
+
+
+func refresh_high_contrast() -> void:
+	if _refreshing_hc:
+		return
+	_refreshing_hc = true
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	UiThemeFactory.apply_shared_theme(self)
+	if _scrim != null and is_instance_valid(_scrim):
+		_scrim.color = UiThemeFactory.COL_HC_BG if hc else Color(0.02, 0.038, 0.028, 0.76)
+	if _modal_panel != null and is_instance_valid(_modal_panel):
+		var modal_sb: StyleBoxFlat = UiThemeFactory.make_dark_glass_panel_style(
+			UiThemeFactory.COL_ACCENT, Color(0.044, 0.070, 0.056, 0.94), 2, 14, 34, 29
+		)
+		UiThemeFactory.apply_panel_style(_modal_panel, modal_sb)
+	if _title_lbl != null and is_instance_valid(_title_lbl):
+		UiThemeFactory.style_outlined_label(
+			_title_lbl, 30, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, 3
+		)
+	if _subtitle_lbl != null and is_instance_valid(_subtitle_lbl):
+		UiThemeFactory.set_text_color(_subtitle_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_DOSSIER)
+	for div: ColorRect in _dividers:
+		if div != null and is_instance_valid(div):
+			div.color = UiThemeFactory.COL_HC_BORDER if hc else Color(1.0, 1.0, 1.0, 0.12)
+	_refresh_all_slots()
+	UiThemeFactory.refresh_node_high_contrast(self)
+	_refreshing_hc = false
 
 
 func _build_ui() -> void:
-	var scrim := ColorRect.new()
-	scrim.name = "ModalDimScrim"
-	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scrim.color = Color(0.02, 0.038, 0.028, 0.76)
-	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(scrim)
+	_dividers.clear()
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	_scrim = ColorRect.new()
+	_scrim.name = "ModalDimScrim"
+	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scrim.color = UiThemeFactory.COL_HC_BG if hc else Color(0.02, 0.038, 0.028, 0.76)
+	_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_scrim)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -210,16 +268,18 @@ func _build_ui() -> void:
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(title_col)
 
-	var title_lbl := Label.new()
-	title_lbl.name = "ReconnectModalTitle"
-	title_lbl.text = "CONTROLLER DISCONNESSO"
-	UiThemeFactory.style_outlined_label(title_lbl, 30, UiThemeFactory.COL_TEXT, 3)
-	title_col.add_child(title_lbl)
+	_title_lbl = Label.new()
+	_title_lbl.name = "ReconnectModalTitle"
+	_title_lbl.text = "CONTROLLER DISCONNESSO"
+	UiThemeFactory.style_outlined_label(
+		_title_lbl, 30, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT, 3
+	)
+	title_col.add_child(_title_lbl)
 
 	_subtitle_lbl = UiThemeFactory.make_label(
 		"MATCH IN PAUSA · Riconnetti un pad o cambia dispositivo per riprendere",
 		"label",
-		UiThemeFactory.COL_DOSSIER,
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_DOSSIER,
 		UiThemeFactory.MAX_TEXT_SCALE,
 		false
 	)
@@ -269,8 +329,9 @@ func _make_divider() -> ColorRect:
 	var div := ColorRect.new()
 	div.custom_minimum_size = Vector2(0, 1)
 	div.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	div.color = Color(1.0, 1.0, 1.0, 0.12)
+	div.color = UiThemeFactory.COL_HC_BORDER if UiThemeFactory.is_high_contrast() else Color(1.0, 1.0, 1.0, 0.12)
 	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dividers.append(div)
 	return div
 
 
@@ -495,6 +556,8 @@ func _refresh_slot_card(slot: int) -> void:
 		kbm_btn.visible = false
 		kbm_spacer.visible = true
 
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	icon_badge._apply_box_style()
 	var card_sb: StyleBoxFlat = UiThemeFactory.make_panel_style(
 		Color(border_col.r, border_col.g, border_col.b, 0.68), bg_col, 2, 10, 22, 20
 	)
@@ -505,25 +568,42 @@ func _refresh_slot_card(slot: int) -> void:
 	)
 	UiThemeFactory.apply_panel_style(badge_panel, pill_sb)
 	badge_lbl.text = badge_text
-	UiThemeFactory.set_text_color(badge_lbl, badge_col.lightened(0.18))
+	UiThemeFactory.set_text_color(badge_lbl, UiThemeFactory.COL_HC_TEXT if hc else badge_col.lightened(0.18))
+	UiThemeFactory.set_text_color(title_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
+	UiThemeFactory.set_text_color(status_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
 
 
 func _style_resume_button(enabled: bool) -> void:
 	if _resume_btn == null:
 		return
-	var col: Color = UiThemeFactory.COL_ACCENT
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	var col: Color = UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_ACCENT
 	if enabled:
-		var normal_sb: StyleBoxFlat = UiThemeFactory.make_button_style(col, Color(col.r, col.g, col.b, 0.24), 2)
-		var hover_sb: StyleBoxFlat = UiThemeFactory.make_button_style(col, Color(col.r, col.g, col.b, 0.88), 2)
+		var normal_sb: StyleBoxFlat = UiThemeFactory.make_button_style(
+			UiThemeFactory.COL_HC_BORDER if hc else col,
+			UiThemeFactory.COL_HC_PANEL if hc else Color(col.r, col.g, col.b, 0.24),
+			2
+		)
+		var hover_sb: StyleBoxFlat = UiThemeFactory.make_button_style(
+			UiThemeFactory.COL_HC_FOCUS if hc else col,
+			UiThemeFactory.COL_HC_FOCUS if hc else Color(col.r, col.g, col.b, 0.88),
+			2
+		)
 		UiThemeFactory.apply_button_states(_resume_btn, normal_sb, hover_sb)
-		UiThemeFactory.set_text_color(_resume_btn, col.lightened(0.25))
+		UiThemeFactory.set_text_color(_resume_btn, UiThemeFactory.COL_HC_TEXT if hc else col.lightened(0.25))
 		UiThemeFactory.set_text_color(_resume_btn, UiThemeFactory.COL_TEXT_DARK, "font_hover_color")
 	else:
 		var dis_sb: StyleBoxFlat = UiThemeFactory.make_button_style(
-			Color(col.r, col.g, col.b, 0.28), Color(col.r, col.g, col.b, 0.10), 1
+			Color(0.68, 0.74, 0.82, 1.0) if hc else Color(col.r, col.g, col.b, 0.28),
+			UiThemeFactory.COL_HC_BG if hc else Color(col.r, col.g, col.b, 0.10),
+			2 if hc else 1
 		)
 		UiThemeFactory.apply_button_states(_resume_btn, null, null, null, null, dis_sb)
-		UiThemeFactory.set_text_color(_resume_btn, Color(col.r, col.g, col.b, 0.45), "font_disabled_color")
+		UiThemeFactory.set_text_color(
+			_resume_btn,
+			Color(0.76, 0.82, 0.90, 0.92) if hc else Color(col.r, col.g, col.b, 0.45),
+			"font_disabled_color"
+		)
 
 
 func _input(event: InputEvent) -> void:
