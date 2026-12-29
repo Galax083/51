@@ -2030,12 +2030,10 @@ func _refresh_tutorial_hud_texts() -> void:
 	var tgt_c: int = int(state.get("target_count", 1))
 	var passed: bool = bool(state.get("passed", false))
 	var finished: bool = bool(state.get("finished", false))
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 
 	if _tutorial_step_lbl != null:
-		_tutorial_step_lbl.text = (
-			("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total]
-		)
+		_tutorial_step_lbl.text = (("LEZIONE %02d / %02d" if is_it else "LESSON %02d / %02d") % [idx + 1, total])
 	if _tutorial_title_lbl != null:
 		_tutorial_title_lbl.text = str(state.get("title", "")).to_upper()
 	if _tutorial_obj_lbl != null:
@@ -2079,13 +2077,13 @@ func _on_tutorial_progress_changed(_current: int, _target: int, _passed: bool) -
 
 func _on_tutorial_lesson_completed(_lesson_id: String, _lesson_index: int) -> void:
 	_refresh_tutorial_hud_texts()
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	_flash_banner("✓ LEZIONE SUPERATA!" if is_it else "✓ LESSON PASSED!", 1.2)
 
 
 func _on_tutorial_finished(all_completed: bool) -> void:
 	_refresh_tutorial_hud_texts()
-	var is_it: bool = (has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it"))
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	if all_completed:
 		_flash_banner("✓ COMBAT TUTORIAL COMPLETATO!" if is_it else "✓ COMBAT TUTORIAL COMPLETE!", 2.2)
 	else:
