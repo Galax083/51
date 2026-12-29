@@ -41,7 +41,6 @@ class TestReleaseExportConfig(unittest.TestCase):
             "docs/*",
             "scripts/debug/*",
             "scripts/tools/*",
-            "scripts/ui/DevOverlay.gd",
         ):
             self.assertIn(
                 required,
@@ -64,7 +63,7 @@ class TestReleaseExportConfig(unittest.TestCase):
         self.assertIn("alpha_debug", features)
         exclude_raw = cfg["preset.1"]["exclude_filter"].strip('"')
         exclude_items = {item.strip() for item in exclude_raw.split(",") if item.strip()}
-        for kept in ("scripts/debug/*", "scripts/tools/*", "scripts/ui/DevOverlay.gd"):
+        for kept in ("scripts/debug/*", "scripts/tools/*"):
             self.assertNotIn(
                 kept,
                 exclude_items,
@@ -85,10 +84,8 @@ class TestReleaseExportConfig(unittest.TestCase):
         excluded_prefixes = (
             "scripts/debug/",
             "scripts/tools/",
-            "scripts/ui/DevOverlay.gd",
         )
         forbidden_types = (
-            "DevOverlay",
             "DebugSuite",
             "LiveQaRunner",
             "ReproSnapshotExporter",

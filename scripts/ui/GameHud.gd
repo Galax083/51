@@ -320,7 +320,9 @@ func _build_ui() -> void:
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
-	_relay_bar = UiThemeFactory.SegmentedBar.new(12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari")
+	_relay_bar = UiThemeFactory.SegmentedBar.new(
+		12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari"
+	)
 	_relay_bar.ratio = 0.0
 	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
 	tr_vb.add_child(_relay_bar)
@@ -908,8 +910,7 @@ func show_pause() -> void:
 		_overlay_tag.text = tr("HUD_PAUSE_TAG")
 	_overlay_title.text = _pause_title_override if not _pause_title_override.is_empty() else tr("HUD_PAUSE_TITLE")
 
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 12)
+	var lang_row := UiThemeFactory.make_hbox(12)
 	_overlay_body.add_child(lang_row)
 
 	var lang_lbl := Label.new()
@@ -947,7 +948,11 @@ func show_pause() -> void:
 		},
 		{"key": "outline_enabled", "label": tr("SETTINGS_OUTLINE"), "val": GameState.outline_enabled},
 		{"key": "gore_enabled", "label": tr("SETTINGS_GORE"), "val": GameState.gore_enabled},
-		{"key": "reduce_flash_enabled", "label": tr("SETTINGS_ACCESS_REDUCE_FLASH"), "val": GameState.reduce_flash_enabled},
+		{
+			"key": "reduce_flash_enabled",
+			"label": tr("SETTINGS_ACCESS_REDUCE_FLASH"),
+			"val": GameState.reduce_flash_enabled
+		},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])

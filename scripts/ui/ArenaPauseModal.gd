@@ -7,6 +7,7 @@ extends Control
 signal resume_requested
 signal mode_action_requested
 signal training_panel_requested
+signal tutorial_skip_requested
 signal return_to_hub_requested
 
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
@@ -19,6 +20,7 @@ var _main_content: HBoxContainer = null
 var _resume_btn: Button = null
 var _movelist_btn: Button = null
 var _training_panel_btn: Button = null
+var _tutorial_skip_btn: Button = null
 var _mode_action_btn: Button = null
 var _return_btn: Button = null
 
@@ -36,6 +38,7 @@ var _movelist_body: Label = null
 var _movelist_back_btn: Button = null
 
 var _is_training: bool = false
+var _is_tutorial: bool = false
 var _requires_forfeit_confirm: bool = false
 var _movelist_open: bool = false
 var _forfeit_open: bool = false
@@ -68,11 +71,7 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	var outer_margin := MarginContainer.new()
-	outer_margin.add_theme_constant_override("margin_left", 28)
-	outer_margin.add_theme_constant_override("margin_right", 28)
-	outer_margin.add_theme_constant_override("margin_top", 24)
-	outer_margin.add_theme_constant_override("margin_bottom", 24)
+	var outer_margin := UiThemeFactory.make_margin(28, 24, 28, 24)
 	center.add_child(outer_margin)
 
 	_modal_panel = PanelContainer.new()
@@ -86,18 +85,15 @@ func _build_ui() -> void:
 	UiThemeFactory.add_corner_brackets(_modal_panel, UiThemeFactory.COL_ACCENT, 20.0, 1.4)
 	outer_margin.add_child(_modal_panel)
 
-	var root_vbox := VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 16)
+	var root_vbox := UiThemeFactory.make_vbox(16)
 	_modal_panel.add_child(root_vbox)
 
 	# --- HEADER ---
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 12)
+	var header_row := UiThemeFactory.make_hbox(12)
 	root_vbox.add_child(header_row)
 
-	var title_col := VBoxContainer.new()
+	var title_col := UiThemeFactory.make_vbox(2)
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_col.add_theme_constant_override("separation", 2)
 	header_row.add_child(title_col)
 
 	_title_lbl = Label.new()
@@ -106,45 +102,44 @@ func _build_ui() -> void:
 	UiThemeFactory.style_outlined_label(_title_lbl, 26, UiThemeFactory.COL_TEXT, 3)
 	title_col.add_child(_title_lbl)
 
-	_subtitle_lbl = Label.new()
+	_subtitle_lbl = UiThemeFactory.make_label(
+		"Simulazione in pausa · Seleziona un'azione o modifica le impostazioni",
+		"caption",
+		UiThemeFactory.COL_DOSSIER,
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
+	)
 	_subtitle_lbl.name = "PauseModalSubtitle"
-	_subtitle_lbl.text = "Simulazione in pausa · Seleziona un'azione o modifica le impostazioni"
-	UiThemeFactory.apply_caption(_subtitle_lbl)
-	_subtitle_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_DOSSIER)
 	title_col.add_child(_subtitle_lbl)
 
 	var badge_panel := PanelContainer.new()
 	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_capsule_chip_style(Color(0.05, 0.14, 0.11, 0.92), UiThemeFactory.COL_ACCENT)
+	UiThemeFactory.apply_panel_style(
+		badge_panel, UiThemeFactory.make_capsule_chip_style(Color(0.05, 0.14, 0.11, 0.92), UiThemeFactory.COL_ACCENT)
 	)
-	_mode_badge_lbl = Label.new()
-	_mode_badge_lbl.text = "MATCH 1v1"
-	UiThemeFactory.apply_caption(_mode_badge_lbl)
-	_mode_badge_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	_mode_badge_lbl = UiThemeFactory.make_label(
+		"MATCH 1v1", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	badge_panel.add_child(_mode_badge_lbl)
 	header_row.add_child(badge_panel)
 
 	root_vbox.add_child(_make_divider())
 
 	# --- MAIN TWO-COLUMN BODY ---
-	_main_content = HBoxContainer.new()
+	_main_content = UiThemeFactory.make_hbox(24)
 	_main_content.name = "PauseMainContent"
-	_main_content.add_theme_constant_override("separation", 24)
 	root_vbox.add_child(_main_content)
 
 	# Left column: Primary Actions
-	var actions_col := VBoxContainer.new()
+	var actions_col := UiThemeFactory.make_vbox(10)
 	actions_col.name = "PauseActionsColumn"
 	actions_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions_col.custom_minimum_size = Vector2(360, 0)
-	actions_col.add_theme_constant_override("separation", 10)
 	_main_content.add_child(actions_col)
 
-	var actions_hdr := Label.new()
-	actions_hdr.text = "AZIONI MATCH"
-	UiThemeFactory.apply_label(actions_hdr)
-	actions_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_ACCENT)
+	var actions_hdr := UiThemeFactory.make_label(
+		"AZIONI MATCH", "label", UiThemeFactory.COL_ACCENT, UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	actions_col.add_child(actions_hdr)
 
 	_resume_btn = Button.new()
@@ -170,6 +165,14 @@ func _build_ui() -> void:
 	_training_panel_btn.pressed.connect(_on_training_panel_pressed)
 	actions_col.add_child(_training_panel_btn)
 
+	_tutorial_skip_btn = Button.new()
+	_tutorial_skip_btn.name = "TutorialSkipLessonButton"
+	_tutorial_skip_btn.text = "⏭  SALTA LEZIONE"
+	_tutorial_skip_btn.custom_minimum_size = Vector2(0, 40)
+	_tutorial_skip_btn.visible = false
+	_tutorial_skip_btn.pressed.connect(_on_tutorial_skip_pressed)
+	actions_col.add_child(_tutorial_skip_btn)
+
 	_mode_action_btn = Button.new()
 	_mode_action_btn.name = "ModeActionButton"
 	_mode_action_btn.text = "↺  RIAVVIA MATCH"
@@ -188,25 +191,23 @@ func _build_ui() -> void:
 	_forfeit_panel = PanelContainer.new()
 	_forfeit_panel.name = "ForfeitConfirmPanel"
 	_forfeit_panel.visible = false
-	_forfeit_panel.add_theme_stylebox_override(
-		"panel", UiThemeFactory.make_panel_style(UiThemeFactory.COL_DANGER, Color(0.14, 0.045, 0.06, 0.95), 2)
+	UiThemeFactory.apply_panel_style(
+		_forfeit_panel, UiThemeFactory.make_panel_style(UiThemeFactory.COL_DANGER, Color(0.14, 0.045, 0.06, 0.95), 2)
 	)
 	actions_col.add_child(_forfeit_panel)
 
-	var forfeit_vb := VBoxContainer.new()
-	forfeit_vb.add_theme_constant_override("separation", 8)
+	var forfeit_vb := UiThemeFactory.make_vbox(8)
 	_forfeit_panel.add_child(forfeit_vb)
 
-	_forfeit_lbl = Label.new()
+	_forfeit_lbl = UiThemeFactory.make_label(
+		"Abbandonare il match di torneo? Il progresso del turno corrente andrà perso.",
+		"caption",
+		UiThemeFactory.COL_WARN
+	)
 	_forfeit_lbl.name = "ForfeitConfirmLabel"
-	_forfeit_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_forfeit_lbl.text = "Abbandonare il match di torneo? Il progresso del turno corrente andrà perso."
-	UiThemeFactory.apply_caption(_forfeit_lbl)
-	_forfeit_lbl.add_theme_color_override("font_color", UiThemeFactory.COL_WARN)
 	forfeit_vb.add_child(_forfeit_lbl)
 
-	var forfeit_btns := HBoxContainer.new()
-	forfeit_btns.add_theme_constant_override("separation", 10)
+	var forfeit_btns := UiThemeFactory.make_hbox(10)
 	forfeit_vb.add_child(forfeit_btns)
 
 	_forfeit_cancel_btn = Button.new()
@@ -235,17 +236,15 @@ func _build_ui() -> void:
 	_main_content.add_child(vdiv)
 
 	# Right column: Settings matching GameHud.gd
-	var settings_col := VBoxContainer.new()
+	var settings_col := UiThemeFactory.make_vbox(8)
 	settings_col.name = "PauseSettingsColumn"
 	settings_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_col.custom_minimum_size = Vector2(400, 0)
-	settings_col.add_theme_constant_override("separation", 8)
 	_main_content.add_child(settings_col)
 
-	var settings_hdr := Label.new()
-	settings_hdr.text = "IMPOSTAZIONI"
-	UiThemeFactory.apply_label(settings_hdr)
-	settings_hdr.add_theme_color_override("font_color", UiThemeFactory.COL_CYAN)
+	var settings_hdr := UiThemeFactory.make_label(
+		"IMPOSTAZIONI", "label", UiThemeFactory.COL_CYAN, UiThemeFactory.MAX_TEXT_SCALE, false
+	)
 	settings_col.add_child(settings_hdr)
 
 	var toggle_defs: Array[Dictionary] = [
@@ -273,10 +272,9 @@ func _build_ui() -> void:
 	settings_col.add_child(_preset_chk)
 
 	# --- MOVELIST SUB-VIEW (hidden until MovelistButton is clicked) ---
-	_movelist_view = VBoxContainer.new()
+	_movelist_view = UiThemeFactory.make_vbox(12)
 	_movelist_view.name = "PauseMovelistView"
 	_movelist_view.visible = false
-	_movelist_view.add_theme_constant_override("separation", 12)
 	root_vbox.add_child(_movelist_view)
 
 	_movelist_scroll = ScrollContainer.new()
@@ -287,12 +285,9 @@ func _build_ui() -> void:
 	_movelist_scroll.focus_mode = Control.FOCUS_ALL
 	_movelist_view.add_child(_movelist_scroll)
 
-	_movelist_body = Label.new()
+	_movelist_body = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
 	_movelist_body.name = "PauseMovelistBody"
 	_movelist_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_movelist_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.apply_label(_movelist_body)
-	_movelist_body.add_theme_color_override("font_color", UiThemeFactory.COL_TEXT)
 	_movelist_scroll.add_child(_movelist_body)
 
 	_movelist_back_btn = Button.new()
@@ -316,14 +311,7 @@ func _make_divider() -> ColorRect:
 
 
 func _style_primary_button(btn: Button, col: Color) -> void:
-	if btn == null:
-		return
-	var normal_sb: StyleBoxFlat = UiThemeFactory.make_button_style(col, Color(col.r, col.g, col.b, 0.22), 2)
-	var hover_sb: StyleBoxFlat = UiThemeFactory.make_button_style(col, Color(col.r, col.g, col.b, 0.88), 2)
-	btn.add_theme_stylebox_override("normal", normal_sb)
-	btn.add_theme_stylebox_override("hover", hover_sb)
-	btn.add_theme_color_override("font_color", col.lightened(0.24))
-	btn.add_theme_color_override("font_hover_color", UiThemeFactory.COL_TEXT_DARK)
+	UiThemeFactory.style_primary_action_button(btn, col)
 
 
 func _configure_focus_neighbors() -> void:
@@ -334,27 +322,49 @@ func _configure_focus_neighbors() -> void:
 		_forfeit_confirm_btn.focus_neighbor_right = _forfeit_cancel_btn.get_path()
 
 
-func open_modal(is_training: bool, requires_forfeit_confirm: bool, movelist_text: String = "") -> void:
+func open_modal(
+	is_training: bool, requires_forfeit_confirm: bool, movelist_text: String = "", is_tutorial: bool = false
+) -> void:
 	_is_training = is_training
+	_is_tutorial = is_tutorial
 	_requires_forfeit_confirm = requires_forfeit_confirm
 	_movelist_open = false
 	_forfeit_open = false
 
 	if _title_lbl != null:
-		_title_lbl.text = "PAUSA — STANZA ALLENAMENTO" if _is_training else "PAUSA — ARENA SHADOW SLUG"
+		if _is_tutorial:
+			_title_lbl.text = "PAUSA — COMBAT TUTORIAL"
+		elif _is_training:
+			_title_lbl.text = "PAUSA — STANZA ALLENAMENTO"
+		else:
+			_title_lbl.text = "PAUSA — ARENA SHADOW SLUG"
 	if _mode_badge_lbl != null:
-		if _is_training:
+		if _is_tutorial:
+			_mode_badge_lbl.text = "COMBAT TUTORIAL"
+		elif _is_training:
 			_mode_badge_lbl.text = "TRAINING 04"
 		elif _requires_forfeit_confirm:
 			_mode_badge_lbl.text = "TORNEO"
 		else:
 			_mode_badge_lbl.text = "MATCH 1v1"
 	if _training_panel_btn != null:
-		_training_panel_btn.visible = _is_training
+		_training_panel_btn.visible = _is_training and not _is_tutorial
+	if _tutorial_skip_btn != null:
+		_tutorial_skip_btn.visible = _is_tutorial
 	if _mode_action_btn != null:
-		_mode_action_btn.text = "↺  RESET ALLENAMENTO" if _is_training else "↺  RIAVVIA MATCH"
+		if _is_tutorial:
+			_mode_action_btn.text = "↺  RIAVVIA LEZIONE"
+		elif _is_training:
+			_mode_action_btn.text = "↺  RESET ALLENAMENTO"
+		else:
+			_mode_action_btn.text = "↺  RIAVVIA MATCH"
 	if _return_btn != null:
-		_return_btn.text = "ABBANDONA TORNEO" if _requires_forfeit_confirm else "TORNA AL TERMINALE"
+		if _is_tutorial:
+			_return_btn.text = "ESCI DAL TUTORIAL"
+		elif _requires_forfeit_confirm:
+			_return_btn.text = "ABBANDONA TORNEO"
+		else:
+			_return_btn.text = "TORNA AL TERMINALE"
 	if _forfeit_panel != null:
 		_forfeit_panel.visible = false
 	if _main_content != null:
@@ -436,6 +446,10 @@ func _on_mode_action_pressed() -> void:
 
 func _on_training_panel_pressed() -> void:
 	training_panel_requested.emit()
+
+
+func _on_tutorial_skip_pressed() -> void:
+	tutorial_skip_requested.emit()
 
 
 func _on_return_pressed() -> void:

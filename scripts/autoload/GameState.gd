@@ -17,13 +17,13 @@ signal save_recovery_resolved(choice: String)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVE_DATA_PATH := "user://save_data.json"
-const LEGACY_SAVE_DATA_PATH := "user://save_data.json"
 const LEGACY_SAVE_PATH := "user://save_profile.cfg"
 const ACTIVE_PROFILE_CFG_PATH := "user://active_profile.cfg"
 const PROFILES_DIR := "user://profiles"
 const QA_SANDBOX_PREFIX := "user://live_qa_sandbox/"
 const SETTINGS_VERSION := 3
 const SAVE_VERSION := 3
+const MAX_MATCH_HISTORY: int = 50
 const DIRTY_FLUSH_DEBOUNCE_SEC: float = 1.0
 const UI_TEXT_SCALE_MIN: float = 1.0
 const UI_TEXT_SCALE_MAX: float = 2.0
@@ -34,7 +34,6 @@ const CAPTION_SCALE_STEP: float = 0.05
 const TOAST_MIN_DURATION: float = 3.5
 const BANNER_MIN_DURATION: float = 2.0
 const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
-const DEV_OVERLAY_SCRIPT_PATH: String = "res://scripts/ui/DevOverlay.gd"
 
 const OFFICIAL_HUB_FIGHTERS: Array[String] = [
 	"nastysean",
@@ -113,6 +112,8 @@ var matches_played: int = 0
 var matches_won: int = 0
 var tournament_wins_by_bracket: Dictionary = {"4": 0, "8": 0, "12": 0, "16": 0}
 var fighter_usage: Dictionary = {}
+var fighter_records: Dictionary = {}
+var match_history: Array[Dictionary] = []
 var max_combo_damage: int = 0
 var jankie_links_total: int = 0
 var substitutions_total: int = 0
@@ -120,6 +121,8 @@ var bunker_files_examined: Array[String] = []
 var training_combos_certified: Array[String] = []
 var evidence_collected: Array[String] = []
 var combo_trials_completed: Dictionary = {}
+var tutorial_completed: bool = false
+var tutorial_lessons_completed: Array[String] = []
 var pending_dossier_state: Dictionary = {}
 
 # Configurazione scontro pendente per Antico Torneo Shadow Slug (roster Beta 7 slot)
@@ -186,7 +189,6 @@ var sfx_captions_enabled: bool = true
 var caption_scale: float = 1.0
 var extended_notification_duration_enabled: bool = false
 
-var dev_overlay: CanvasLayer = null
 var save_recovery_pending: bool = false
 var pending_save_recovery: Dictionary = {}
 var last_quarantined_files: Array[String] = []
@@ -237,8 +239,6 @@ func _ready() -> void:
 	_connect_event_bus()
 	PerfLogger.init_session()
 	call_deferred("apply_video_settings")
-	if dev_tools_enabled:
-		call_deferred("_attach_dev_overlay")
 
 
 func _notification(what: int) -> void:
@@ -294,23 +294,6 @@ func flush_progress_if_dirty(allow_async: bool = true) -> Error:
 	return save_progress(allow_async)
 
 
-func _attach_dev_overlay() -> void:
-	if not BuildCapabilities.are_dev_tools_enabled():
-		return
-	if dev_overlay != null or get_node_or_null("DevOverlay") != null:
-		return
-	if not ResourceLoader.exists(DEV_OVERLAY_SCRIPT_PATH):
-		return
-	var overlay_script: Resource = ResourceLoader.load(DEV_OVERLAY_SCRIPT_PATH)
-	if not (overlay_script is GDScript):
-		return
-	var inst: Variant = (overlay_script as GDScript).new()
-	if not (inst is CanvasLayer):
-		return
-	dev_overlay = inst as CanvasLayer
-	add_child(dev_overlay)
-
-
 func _connect_event_bus() -> void:
 	if not has_node("/root/EventBus"):
 		return
@@ -333,19 +316,89 @@ func _on_eventbus_substitution_triggered(_actor_id: String, _player_slot: int) -
 
 
 func _on_eventbus_match_finished(
-	winner_id: String, loser_id: String, _mode: String, p1_won: bool, _p1_rounds: int, _p2_rounds: int
+	winner_id: String,
+	loser_id: String,
+	mode: String,
+	p1_won: bool,
+	p1_rounds: int,
+	p2_rounds: int,
+	details: Dictionary = {}
 ) -> void:
 	set_combat_active(false)
+	var mode_clean: String = mode.strip_edges().to_lower()
+	if mode_clean.is_empty():
+		mode_clean = "match"
+	if mode_clean == "training":
+		return
 	matches_played += 1
 	if p1_won:
 		matches_won += 1
-	var p1_id: String = winner_id if p1_won else loser_id
+	var p1_id: String = str(details.get("player_id", winner_id if p1_won else loser_id)).strip_edges().to_lower()
+	var p2_id: String = str(details.get("opponent_id", loser_id if p1_won else winner_id)).strip_edges().to_lower()
 	if not p1_id.is_empty():
 		fighter_usage[p1_id] = int(fighter_usage.get(p1_id, 0)) + 1
+	if not is_guest_session:
+		_record_match_telemetry(p1_id, p2_id, mode_clean, p1_won, p1_rounds, p2_rounds, details)
 	compute_investigator_rank()
 	mark_progress_dirty()
 	flush_progress_if_dirty(true)
 	profile_changed.emit()
+
+
+func _record_match_telemetry(
+	p1_id: String,
+	p2_id: String,
+	mode_clean: String,
+	p1_won: bool,
+	p1_rounds: int,
+	p2_rounds: int,
+	details: Dictionary = {}
+) -> void:
+	if is_guest_session or mode_clean == "training":
+		return
+	var p1_max_combo: int = maxi(0, int(details.get("p1_max_combo", 0)))
+	var p2_max_combo: int = maxi(0, int(details.get("p2_max_combo", 0)))
+	var p1_dmg: int = maxi(0, int(details.get("p1_damage_dealt", 0)))
+	var p2_dmg: int = maxi(0, int(details.get("p2_damage_dealt", 0)))
+	var duration_sec: int = maxi(0, int(details.get("duration_sec", 0)))
+	var default_best_of: int = maxi(1, maxi(p1_rounds, p2_rounds) * 2 - 1)
+	var best_of: int = maxi(1, int(details.get("best_of", default_best_of)))
+	var p2_is_local: bool = bool(details.get("p2_is_local", false))
+	var arena_id: String = str(details.get("arena_id", str(pending_match.get("arena_id", "")))).strip_edges().to_lower()
+	var ts_utc: String = str(details.get("timestamp_utc", "")).strip_edges()
+	if ts_utc.is_empty():
+		ts_utc = _utc_now_iso()
+
+	if not p1_id.is_empty():
+		var rec_v: Variant = fighter_records.get(p1_id, {})
+		var rec: Dictionary = (rec_v as Dictionary).duplicate(true) if rec_v is Dictionary else {}
+		rec["played"] = maxi(0, int(rec.get("played", 0))) + 1
+		rec["won"] = maxi(0, int(rec.get("won", 0))) + (1 if p1_won else 0)
+		rec["lost"] = maxi(0, int(rec.get("lost", 0))) + (0 if p1_won else 1)
+		rec["max_combo"] = maxi(maxi(0, int(rec.get("max_combo", 0))), p1_max_combo)
+		rec["max_damage_dealt"] = maxi(maxi(0, int(rec.get("max_damage_dealt", 0))), p1_dmg)
+		fighter_records[p1_id] = rec
+
+	var entry: Dictionary = {
+		"player_id": p1_id,
+		"opponent_id": p2_id,
+		"mode": mode_clean,
+		"p2_is_local": p2_is_local,
+		"best_of": best_of,
+		"p1_won": p1_won,
+		"p1_rounds": maxi(0, p1_rounds),
+		"p2_rounds": maxi(0, p2_rounds),
+		"p1_max_combo": p1_max_combo,
+		"p2_max_combo": p2_max_combo,
+		"p1_damage_dealt": p1_dmg,
+		"p2_damage_dealt": p2_dmg,
+		"duration_sec": duration_sec,
+		"arena_id": arena_id,
+		"timestamp_utc": ts_utc,
+	}
+	match_history.append(entry)
+	while match_history.size() > MAX_MATCH_HISTORY:
+		match_history.remove_at(0)
 
 
 func _utc_now_iso() -> String:
@@ -632,138 +685,6 @@ func _normalize_bracket_dict(raw: Variant) -> Dictionary:
 	return out
 
 
-func _normalize_serialized_event(raw_ev: Variant) -> Dictionary:
-	if not (raw_ev is Dictionary):
-		return {}
-	var d: Dictionary = raw_ev as Dictionary
-	if d.is_empty():
-		return {}
-	var t: String = str(d.get("type", ""))
-	match t:
-		"key":
-			var code: int = int(d.get("code", 0))
-			if code == 0:
-				return {}
-			return {
-				"type": "key",
-				"code": code,
-				"ctrl_pressed": bool(d.get("ctrl_pressed", false)),
-				"alt_pressed": bool(d.get("alt_pressed", false)),
-				"shift_pressed": bool(d.get("shift_pressed", false)),
-			}
-		"mouse":
-			var btn: int = int(d.get("button", 0))
-			if btn == 0:
-				return {}
-			return {
-				"type": "mouse",
-				"button": btn,
-				"ctrl_pressed": bool(d.get("ctrl_pressed", false)),
-				"alt_pressed": bool(d.get("alt_pressed", false)),
-				"shift_pressed": bool(d.get("shift_pressed", false)),
-			}
-		"joy_button":
-			var jbtn: int = int(d.get("button", -1))
-			if jbtn < 0:
-				return {}
-			return {"type": "joy_button", "button": jbtn}
-		"joy_axis":
-			var axis: int = int(d.get("axis", -1))
-			if axis < 0:
-				return {}
-			return {"type": "joy_axis", "axis": axis, "dir": 1 if int(d.get("dir", 1)) >= 0 else -1}
-	return {}
-
-
-func _normalize_binding_slots(raw_val: Variant, expected_scope: String) -> Array:
-	var slots: Array = [{}, {}]
-	if raw_val is Array:
-		var arr: Array = raw_val as Array
-		for i in range(mini(arr.size(), 2)):
-			var norm_ev: Dictionary = _normalize_serialized_event(arr[i])
-			if norm_ev.is_empty():
-				continue
-			var ev_t: String = str(norm_ev.get("type", ""))
-			var is_gp: bool = (ev_t == "joy_button" or ev_t == "joy_axis")
-			if (expected_scope == "gamepad" and is_gp) or (expected_scope == "pc" and not is_gp):
-				slots[i] = norm_ev
-		return slots
-	if raw_val is Dictionary:
-		var d: Dictionary = raw_val as Dictionary
-		if bool(d.get("unbound", false)) or d.is_empty():
-			return slots
-		var norm_single: Dictionary = _normalize_serialized_event(d)
-		if not norm_single.is_empty():
-			var ev_t: String = str(norm_single.get("type", ""))
-			var is_gp: bool = (ev_t == "joy_button" or ev_t == "joy_axis")
-			if (expected_scope == "gamepad" and is_gp) or (expected_scope == "pc" and not is_gp):
-				slots[0] = norm_single
-	return slots
-
-
-func _normalize_custom_bindings(raw: Variant) -> Dictionary:
-	if not (raw is Dictionary):
-		return {}
-	var src: Dictionary = raw as Dictionary
-	if src.is_empty():
-		return {}
-	var pc_map: Dictionary = {}
-	var gamepad_map: Dictionary = {}
-	var is_scoped: bool = false
-	if src.has("pc") and src["pc"] is Dictionary:
-		is_scoped = true
-	if src.has("gamepad") and src["gamepad"] is Dictionary:
-		is_scoped = true
-	if is_scoped:
-		var raw_pc: Variant = src.get("pc", {})
-		if raw_pc is Dictionary:
-			for k_v: Variant in (raw_pc as Dictionary).keys():
-				var ev_v: Variant = (raw_pc as Dictionary)[k_v]
-				if ev_v is Array or ev_v is Dictionary:
-					pc_map[str(k_v)] = _normalize_binding_slots(ev_v, "pc")
-		var raw_gp: Variant = src.get("gamepad", {})
-		if raw_gp is Dictionary:
-			for k_v: Variant in (raw_gp as Dictionary).keys():
-				var ev_v: Variant = (raw_gp as Dictionary)[k_v]
-				if ev_v is Array or ev_v is Dictionary:
-					gamepad_map[str(k_v)] = _normalize_binding_slots(ev_v, "gamepad")
-	else:
-		# Migrazione trasparente da custom_bindings piatto legacy (pre-dual-column / pre-dual-slot)
-		for k_v: Variant in src.keys():
-			var act_key: String = str(k_v)
-			if act_key == "pc" or act_key == "gamepad":
-				continue
-			var ev_v: Variant = src[k_v]
-			if ev_v is Array:
-				var pc_slots: Array = _normalize_binding_slots(ev_v, "pc")
-				var gp_slots: Array = _normalize_binding_slots(ev_v, "gamepad")
-				if not (pc_slots[0] as Dictionary).is_empty() or not (pc_slots[1] as Dictionary).is_empty():
-					pc_map[act_key] = pc_slots
-				if not (gp_slots[0] as Dictionary).is_empty() or not (gp_slots[1] as Dictionary).is_empty():
-					gamepad_map[act_key] = gp_slots
-				continue
-			if not (ev_v is Dictionary):
-				continue
-			var ev_dict: Dictionary = ev_v as Dictionary
-			if bool(ev_dict.get("unbound", false)):
-				pc_map[act_key] = [{}, {}]
-				continue
-			var norm_ev: Dictionary = _normalize_serialized_event(ev_dict)
-			if norm_ev.is_empty():
-				continue
-			var ev_type: String = str(norm_ev.get("type", ""))
-			if ev_type == "joy_button" or ev_type == "joy_axis":
-				gamepad_map[act_key] = [norm_ev, {}]
-			else:
-				pc_map[act_key] = [norm_ev, {}]
-	var out: Dictionary = {}
-	if not pc_map.is_empty():
-		out["pc"] = pc_map
-	if not gamepad_map.is_empty():
-		out["gamepad"] = gamepad_map
-	return out
-
-
 func _normalize_combo_trials(raw: Variant) -> Dictionary:
 	var out: Dictionary = {}
 	if not (raw is Dictionary):
@@ -781,6 +702,73 @@ func _normalize_combo_trials(raw: Variant) -> Dictionary:
 				if not entry.is_empty() and not arr.has(entry):
 					arr.append(entry)
 			out[fid] = arr
+	return out
+
+
+func _normalize_match_entry(raw: Variant) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	var src: Dictionary = raw as Dictionary
+	var player_id: String = str(src.get("player_id", "")).strip_edges().to_lower()
+	var opponent_id: String = str(src.get("opponent_id", "")).strip_edges().to_lower()
+	var mode_clean: String = str(src.get("mode", "match")).strip_edges().to_lower()
+	if mode_clean.is_empty():
+		mode_clean = "match"
+	return {
+		"player_id": player_id,
+		"opponent_id": opponent_id,
+		"mode": mode_clean,
+		"p2_is_local": bool(src.get("p2_is_local", false)),
+		"best_of": maxi(1, int(src.get("best_of", 3))),
+		"p1_won": bool(src.get("p1_won", false)),
+		"p1_rounds": maxi(0, int(src.get("p1_rounds", 0))),
+		"p2_rounds": maxi(0, int(src.get("p2_rounds", 0))),
+		"p1_max_combo": maxi(0, int(src.get("p1_max_combo", 0))),
+		"p2_max_combo": maxi(0, int(src.get("p2_max_combo", 0))),
+		"p1_damage_dealt": maxi(0, int(src.get("p1_damage_dealt", 0))),
+		"p2_damage_dealt": maxi(0, int(src.get("p2_damage_dealt", 0))),
+		"duration_sec": maxi(0, int(src.get("duration_sec", 0))),
+		"arena_id": str(src.get("arena_id", "")).strip_edges().to_lower(),
+		"timestamp_utc": str(src.get("timestamp_utc", "")).strip_edges(),
+	}
+
+
+func _normalize_match_history(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not (raw is Array):
+		return out
+	for item: Variant in raw as Array:
+		var entry: Dictionary = _normalize_match_entry(item)
+		if not entry.is_empty():
+			out.append(entry)
+	while out.size() > MAX_MATCH_HISTORY:
+		out.remove_at(0)
+	return out
+
+
+func _normalize_fighter_records(raw: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not (raw is Dictionary):
+		return out
+	var src: Dictionary = raw as Dictionary
+	for fid_v: Variant in src.keys():
+		var fid: String = str(fid_v).strip_edges().to_lower()
+		if fid.is_empty():
+			continue
+		var val: Variant = src[fid_v]
+		if not (val is Dictionary):
+			continue
+		var rec: Dictionary = val as Dictionary
+		var won: int = maxi(0, int(rec.get("won", 0)))
+		var lost: int = maxi(0, int(rec.get("lost", 0)))
+		var played: int = maxi(won + lost, int(rec.get("played", won + lost)))
+		out[fid] = {
+			"played": played,
+			"won": won,
+			"lost": lost,
+			"max_combo": maxi(0, int(rec.get("max_combo", 0))),
+			"max_damage_dealt": maxi(0, int(rec.get("max_damage_dealt", 0))),
+		}
 	return out
 
 
@@ -814,6 +802,8 @@ func _reset_profile_state() -> void:
 	matches_won = 0
 	tournament_wins_by_bracket = {"4": 0, "8": 0, "12": 0, "16": 0}
 	fighter_usage.clear()
+	fighter_records.clear()
+	match_history.clear()
 	max_combo_damage = 0
 	jankie_links_total = 0
 	substitutions_total = 0
@@ -821,6 +811,8 @@ func _reset_profile_state() -> void:
 	training_combos_certified.clear()
 	evidence_collected.clear()
 	combo_trials_completed.clear()
+	tutorial_completed = false
+	tutorial_lessons_completed.clear()
 
 
 func is_valid_slug_uid(uid: String) -> bool:
@@ -1229,7 +1221,7 @@ func _load_settings_cfg(path: String) -> void:
 	stick_deadzone = clampf(float(cfg.get_value("controls", "stick_deadzone", stick_deadzone)), 0.10, 0.50)
 	vibration_enabled = bool(cfg.get_value("controls", "vibration_enabled", vibration_enabled))
 	var raw_binds: Variant = cfg.get_value("controls", "custom_bindings", {})
-	custom_bindings = _normalize_custom_bindings(raw_binds)
+	custom_bindings = CustomBindingNormalizer.normalize_custom_bindings(raw_binds)
 
 	screen_shake_percent = clampf(
 		float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0
@@ -1313,6 +1305,8 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	)
 	var fu: Variant = d.get("fighter_usage", {})
 	fighter_usage = (fu as Dictionary).duplicate(true) if fu is Dictionary else {}
+	fighter_records = _normalize_fighter_records(d.get("fighter_records", {}))
+	match_history = _normalize_match_history(d.get("match_history", []))
 	max_combo_damage = int(d.get("max_combo_damage", max_combo_damage))
 	jankie_links_total = int(d.get("jankie_links_total", jankie_links_total))
 	substitutions_total = int(d.get("substitutions_total", substitutions_total))
@@ -1320,13 +1314,8 @@ func _apply_progress_dict(d: Dictionary) -> void:
 	training_combos_certified = _parse_string_array(d.get("training_combos_certified", []))
 	evidence_collected = _parse_string_array(d.get("evidence_collected", []))
 	combo_trials_completed = _normalize_combo_trials(d.get("combo_trials_completed", {}))
-
-
-func _load_progress_json(path: String) -> void:
-	var d: Dictionary = _read_json_dict_with_bak_recovery(path)
-	if d.is_empty():
-		return
-	_apply_progress_dict(d)
+	tutorial_completed = bool(d.get("tutorial_completed", false))
+	tutorial_lessons_completed = _parse_string_array(d.get("tutorial_lessons_completed", []))
 
 
 func _load_legacy_cfg(path: String) -> void:
@@ -1448,6 +1437,8 @@ func _build_state_dict() -> Dictionary:
 		"matches_won": matches_won,
 		"tournament_wins_by_bracket": tournament_wins_by_bracket,
 		"fighter_usage": fighter_usage,
+		"fighter_records": fighter_records,
+		"match_history": match_history,
 		"max_combo_damage": max_combo_damage,
 		"jankie_links_total": jankie_links_total,
 		"substitutions_total": substitutions_total,
@@ -1455,6 +1446,8 @@ func _build_state_dict() -> Dictionary:
 		"training_combos_certified": training_combos_certified,
 		"evidence_collected": evidence_collected,
 		"combo_trials_completed": combo_trials_completed,
+		"tutorial_completed": tutorial_completed,
+		"tutorial_lessons_completed": tutorial_lessons_completed,
 	}
 
 
@@ -2094,6 +2087,44 @@ func get_total_trials_completed_count() -> int:
 	return total
 
 
+func mark_tutorial_lesson_completed(lesson_id: String, total_lessons: int = 8) -> bool:
+	var clean_id: String = lesson_id.strip_edges()
+	if clean_id.is_empty():
+		return false
+	var changed: bool = false
+	if not tutorial_lessons_completed.has(clean_id):
+		tutorial_lessons_completed.append(clean_id)
+		changed = true
+	if total_lessons > 0 and tutorial_lessons_completed.size() >= total_lessons and not tutorial_completed:
+		tutorial_completed = true
+		changed = true
+	if changed:
+		compute_investigator_rank()
+		save_progress()
+		profile_changed.emit()
+	return changed
+
+
+func mark_tutorial_completed() -> void:
+	if tutorial_completed:
+		return
+	tutorial_completed = true
+	compute_investigator_rank()
+	save_progress()
+	profile_changed.emit()
+
+
+func is_tutorial_lesson_completed(lesson_id: String) -> bool:
+	var clean_id: String = lesson_id.strip_edges()
+	if clean_id.is_empty():
+		return false
+	return tutorial_lessons_completed.has(clean_id)
+
+
+func get_tutorial_completed_count() -> int:
+	return tutorial_lessons_completed.size()
+
+
 func get_primary_fighter() -> String:
 	if not fighter_usage.is_empty():
 		var best_id: String = ""
@@ -2106,6 +2137,68 @@ func get_primary_fighter() -> String:
 		if best_count > 0 and not best_id.is_empty():
 			return _sanitize_hub_fighter(best_id)
 	return _sanitize_hub_fighter(hub_fighter_id)
+
+
+func _compare_fighter_record_rows(a: Dictionary, b: Dictionary) -> bool:
+	var ap: int = int(a.get("played", 0))
+	var bp: int = int(b.get("played", 0))
+	if ap != bp:
+		return ap > bp
+	var aw: int = int(a.get("won", 0))
+	var bw: int = int(b.get("won", 0))
+	if aw != bw:
+		return aw > bw
+	return str(a.get("fighter_id", "")) < str(b.get("fighter_id", ""))
+
+
+func get_sorted_fighter_records() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for fid_v: Variant in fighter_records.keys():
+		var fid: String = str(fid_v).strip_edges().to_lower()
+		if fid.is_empty():
+			continue
+		var rec_v: Variant = fighter_records.get(fid_v, null)
+		if not (rec_v is Dictionary):
+			continue
+		var rec: Dictionary = rec_v as Dictionary
+		var played: int = maxi(0, int(rec.get("played", 0)))
+		var won: int = maxi(0, int(rec.get("won", 0)))
+		var lost: int = maxi(0, int(rec.get("lost", 0)))
+		var win_rate: float = (float(won) / float(played) * 100.0) if played > 0 else 0.0
+		(
+			rows
+			. append(
+				{
+					"fighter_id": fid,
+					"played": played,
+					"won": won,
+					"lost": lost,
+					"win_rate": win_rate,
+					"max_combo": maxi(0, int(rec.get("max_combo", 0))),
+					"max_damage_dealt": maxi(0, int(rec.get("max_damage_dealt", 0))),
+				}
+			)
+		)
+	rows.sort_custom(Callable(self, "_compare_fighter_record_rows"))
+	return rows
+
+
+func get_recent_match_history(mode_filter: String = "all") -> Array[Dictionary]:
+	var filter_clean: String = mode_filter.strip_edges().to_lower()
+	if filter_clean.is_empty():
+		filter_clean = "all"
+	var out: Array[Dictionary] = []
+	for i: int in range(match_history.size() - 1, -1, -1):
+		var entry: Dictionary = match_history[i]
+		var entry_mode: String = str(entry.get("mode", "match")).strip_edges().to_lower()
+		var include_entry: bool = true
+		if filter_clean == "versus":
+			include_entry = entry_mode == "match" or entry_mode == "versus"
+		elif filter_clean == "tournament":
+			include_entry = entry_mode == "tournament_bracket" or entry_mode == "tournament"
+		if include_entry:
+			out.append(entry.duplicate(true))
+	return out
 
 
 func get_avatar_info(avatar_id: String = "") -> Dictionary:
@@ -2128,12 +2221,6 @@ func _sanitize_equipped_accessories(raw_ids: Array[String]) -> Array[String]:
 		if clean.size() >= StatModifier.MAX_EQUIPPED_ACCESSORIES:
 			break
 	return clean
-
-
-func toggle_accessory(acc_id: String) -> bool:
-	# DEC-02: tutti i 21 accessori sono sempre attivi sotto cap StatModifier.compose (nessun toggle manuale ON/OFF).
-	var target: String = acc_id.strip_edges().to_lower()
-	return not GameDatabase.get_wardrobe_accessory(target).is_empty()
 
 
 func get_active_wardrobe_modifiers() -> Array[StatModifier]:
@@ -2228,15 +2315,6 @@ func apply_video_settings(vp: Viewport = null) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_size(res)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED)
-
-
-func set_agent_tag(new_tag: String) -> void:
-	var clean: String = new_tag.strip_edges().left(16)
-	if clean.is_empty():
-		return
-	agent_tag = clean.to_upper()
-	save_progress()
-	profile_changed.emit()
 
 
 func apply_karma_choice(delta: int, label: String) -> void:
@@ -2435,7 +2513,7 @@ func set_setting(key: String, value: Variant) -> void:
 				var im: Node = get_node("/root/InputManager")
 				im.set("vibration_enabled", vibration_enabled)
 		"custom_bindings":
-			custom_bindings = _normalize_custom_bindings(value)
+			custom_bindings = CustomBindingNormalizer.normalize_custom_bindings(value)
 		"screen_shake_percent":
 			screen_shake_percent = clampf(float(value), 0.0, 1.0)
 		"reduce_flash_enabled":

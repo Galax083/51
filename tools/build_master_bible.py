@@ -1039,7 +1039,7 @@ def collect_snapshot() -> dict[str, Any]:
                 "EventBus",
                 "TimeScaleManager",
                 "PerfLogger",
-                "DevOverlay",
+                "DebugSuite",
             ],
             "bundle_contracts": {
                 "manifest": "sla_bundle_manifest.json",
