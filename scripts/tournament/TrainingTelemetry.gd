@@ -169,8 +169,8 @@ func refresh_live_frame_data() -> bool:
 	var s_f: int = mv.startup_frames if mv != null else 0
 	var a_f: int = mv.active_frames if mv != null else 0
 	var r_f: int = mv.recovery_frames if mv != null else 0
-	var adv_hit: int = (mv.hit_stun_frames - r_f) if mv != null else 0
-	var adv_blk: int = (mv.block_stun_frames - r_f) if mv != null else 0
+	var adv_hit: int = mv.get_advantage_on_hit() if mv != null else 0
+	var adv_blk: int = mv.get_advantage_on_block() if mv != null else 0
 	var m_name: String = mv.move_name if mv != null else ""
 
 	var changed: bool = (

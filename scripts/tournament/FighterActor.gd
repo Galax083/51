@@ -2415,6 +2415,21 @@ func _hitbox_overlaps_opponent() -> bool:
 	return _weapon_hitbox.overlaps_area(opponent._hurtbox)
 
 
+func play_demo_move(md: MoveData) -> float:
+	if md == null or sim == null or sim.state == FighterSimulation.State.KO:
+		return 0.0
+	clear_hitstop()
+	_is_blocking = false
+	if opponent != null and is_instance_valid(opponent):
+		var to_opp: Vector3 = opponent.global_position - global_position
+		to_opp.y = 0.0
+		if to_opp.length_squared() > 0.001:
+			rotation.y = atan2(-to_opp.x, -to_opp.z)
+	var heavy_sfx: bool = md.damage >= 130.0 or md.breaks_guard or md.is_jankie_link
+	_begin_move_data(md, heavy_sfx)
+	return md.get_total_duration()
+
+
 func _begin_move_data(md: MoveData, heavy_sfx: bool) -> void:
 	sim.active_move = md
 	sim.move_elapsed = 0.0

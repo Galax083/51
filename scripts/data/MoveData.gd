@@ -4,6 +4,13 @@ extends Resource
 ## Risorsa data-driven v1.5 per singola mossa/combo con frame data a 60 FPS,
 ## curva di velocità, costi/guadagni SP & JP, priorità e flag di bilanciamento.
 
+enum AttackHeight {
+	HIGH,
+	MID,
+	LOW,
+	OVERHEAD,
+}
+
 const FRAME_RATE := 60.0
 
 @export var move_id: String = ""
@@ -46,13 +53,30 @@ const FRAME_RATE := 60.0
 @export var burst_count: int = 1
 @export var trap_radius: float = 2.9
 @export var breaks_guard: bool = false
-@export var hits_low: bool = false
+@export var attack_height: AttackHeight = AttackHeight.MID:
+	set(value):
+		attack_height = value
+		_attack_height_explicit = true
+		var should_be_low: bool = value == AttackHeight.LOW
+		if hits_low != should_be_low:
+			hits_low = should_be_low
+@export var hits_low: bool = false:
+	set(value):
+		hits_low = value
+		if value:
+			_attack_height_explicit = true
+			if attack_height != AttackHeight.LOW:
+				attack_height = AttackHeight.LOW
+		elif attack_height == AttackHeight.LOW:
+			attack_height = AttackHeight.MID
 @export var super_armor: bool = false
 @export var pull_victim: bool = false
 @export var heal_self: float = 0.0
 @export var is_jankie_link: bool = false
 @export var effect: String = ""
 @export var effect_chance: float = 0.0
+
+var _attack_height_explicit: bool = false
 
 
 func get_total_frames() -> int:
@@ -84,6 +108,38 @@ func get_hit_stun_sec() -> float:
 
 func get_block_stun_sec() -> float:
 	return maxf(0.08, float(maxi(1, block_stun_frames)) / FRAME_RATE)
+
+
+func get_advantage_on_hit() -> int:
+	return hit_stun_frames - recovery_frames
+
+
+func get_advantage_on_block() -> int:
+	return block_stun_frames - recovery_frames
+
+
+func get_attack_height() -> AttackHeight:
+	if hits_low:
+		return AttackHeight.LOW
+	if _attack_height_explicit or attack_height != AttackHeight.MID:
+		return attack_height
+	if anim == "overhead_slam" or category == "aerea":
+		return AttackHeight.OVERHEAD
+	if anim == "kick_high" or anim == "jab_l" or anim == "jab_r":
+		return AttackHeight.HIGH
+	return AttackHeight.MID
+
+
+func get_attack_height_label() -> String:
+	match get_attack_height():
+		AttackHeight.HIGH:
+			return "HIGH"
+		AttackHeight.LOW:
+			return "LOW"
+		AttackHeight.OVERHEAD:
+			return "OVERHEAD"
+		_:
+			return "MID"
 
 
 func sample_velocity_curve(t: float) -> float:
@@ -144,7 +200,11 @@ func to_dict() -> Dictionary:
 		"burst_count": burst_count,
 		"trap_radius": trap_radius,
 		"breaks_guard": breaks_guard,
+		"attack_height": int(get_attack_height()),
+		"attack_height_label": get_attack_height_label(),
 		"hits_low": hits_low,
+		"advantage_on_hit": get_advantage_on_hit(),
+		"advantage_on_block": get_advantage_on_block(),
 		"super_armor": super_armor,
 		"pull_victim": pull_victim,
 		"heal_self": heal_self,
@@ -193,7 +253,22 @@ static func from_dict(d: Dictionary) -> MoveData:
 	mv.burst_count = maxi(1, int(d.get("burst_count", 1)))
 	mv.trap_radius = float(d.get("trap_radius", 2.9))
 	mv.breaks_guard = bool(d.get("breaks_guard", false))
-	mv.hits_low = bool(d.get("hits_low", false))
+	if d.has("attack_height"):
+		var raw_height: Variant = d.get("attack_height")
+		if raw_height is int:
+			mv.attack_height = clampi(int(raw_height), AttackHeight.HIGH, AttackHeight.OVERHEAD) as AttackHeight
+		elif raw_height is String:
+			match str(raw_height).strip_edges().to_upper():
+				"HIGH":
+					mv.attack_height = AttackHeight.HIGH
+				"LOW":
+					mv.attack_height = AttackHeight.LOW
+				"OVERHEAD":
+					mv.attack_height = AttackHeight.OVERHEAD
+				_:
+					mv.attack_height = AttackHeight.MID
+	if bool(d.get("hits_low", false)):
+		mv.hits_low = true
 	mv.super_armor = bool(d.get("super_armor", false))
 	mv.pull_victim = bool(d.get("pull_victim", false))
 	mv.heal_self = float(d.get("heal_self", 0.0))

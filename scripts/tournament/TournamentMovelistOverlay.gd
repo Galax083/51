@@ -9,6 +9,8 @@ extends Control
 
 signal close_requested
 signal slot_selected(slot: int)
+signal demo_requested(move_data: MoveData)
+signal pin_toggled(move_data: MoveData)
 
 var panel: PanelContainer = null
 var scroll_container: ScrollContainer = null
@@ -26,7 +28,10 @@ var _pause_pill: PanelContainer = null
 var _cards_vbox: VBoxContainer = null
 var _footer_lbl: Label = null
 var _frame_data_labels: Array[Label] = []
+var _pin_buttons: Dictionary = {}
 var _show_frame_data: bool = false
+var _training_mode: bool = false
+var _pinned_move_id: String = ""
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _p2_is_local: bool = false
 var _refreshing_hc: bool = false
@@ -102,10 +107,59 @@ func refresh_high_contrast() -> void:
 	_refreshing_hc = false
 
 
-func setup(p2_is_local: bool) -> void:
+func setup(p2_is_local: bool, training_mode: bool = false) -> void:
 	_p2_is_local = p2_is_local
+	_training_mode = training_mode
 	UiThemeFactory.apply_shared_theme(self)
 	_build_ui()
+
+
+func set_training_mode(enabled: bool) -> void:
+	if _training_mode == enabled:
+		return
+	_training_mode = enabled
+	if _last_target_fighter != null and is_instance_valid(_last_target_fighter):
+		refresh_for_fighter(_last_target_fighter, _last_active_slot, _last_p1_fighter, _last_p2_fighter)
+
+
+func is_training_mode() -> bool:
+	return _training_mode
+
+
+func set_pinned_move_id(move_id: String) -> void:
+	_pinned_move_id = move_id
+	_sync_pin_button_states()
+
+
+func _sync_pin_button_states() -> void:
+	for key_v: Variant in _pin_buttons.keys():
+		var key: String = str(key_v)
+		var btn: Button = _pin_buttons[key_v] as Button
+		if btn == null or not is_instance_valid(btn):
+			continue
+		var is_pinned: bool = not _pinned_move_id.is_empty() and key == _pinned_move_id
+		btn.set_pressed_no_signal(is_pinned)
+		btn.text = "📌 Pinned" if is_pinned else "📌 Pin to HUD"
+
+
+func _get_attack_height_color(height: MoveData.AttackHeight) -> Color:
+	match height:
+		MoveData.AttackHeight.LOW:
+			return UiThemeFactory.COL_CYAN
+		MoveData.AttackHeight.OVERHEAD:
+			return UiThemeFactory.COL_WARN
+		MoveData.AttackHeight.HIGH:
+			return UiThemeFactory.COL_DOSSIER
+		_:
+			return UiThemeFactory.COL_ACCENT
+
+
+func _get_advantage_color(adv: int) -> Color:
+	if adv > 0:
+		return UiThemeFactory.COL_ACCENT
+	if adv < 0:
+		return UiThemeFactory.COL_DANGER
+	return UiThemeFactory.COL_DOSSIER
 
 
 func _make_pill(text: String, color: Color) -> PanelContainer:
@@ -326,6 +380,7 @@ func _format_input(raw: String, ch: PlayerInputChannel) -> String:
 
 func _clear_cards_sync() -> void:
 	_frame_data_labels.clear()
+	_pin_buttons.clear()
 	if _cards_vbox == null:
 		return
 	var existing: Array[Node] = _cards_vbox.get_children()
@@ -475,40 +530,42 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 		cd_pill.name = "CostPill"
 		top_row.add_child(cd_pill)
 
-	# Row 2: Property badges
+	# Row 2: Property badges (explicit AttackHeight + signed Frame Advantage + combat properties)
 	var props_flow := UiThemeFactory.make_hflow(UiThemeFactory.SPACE_SM, UiThemeFactory.SPACE_XS)
 	props_flow.name = "PropertyBadgesFlow"
-	var has_props: bool = false
+
+	var height_enum: MoveData.AttackHeight = mv.get_attack_height()
+	var height_pill := _make_pill(mv.get_attack_height_label(), _get_attack_height_color(height_enum))
+	height_pill.name = "AttackHeightBadge"
+	props_flow.add_child(height_pill)
+
+	var adv_hit: int = mv.get_advantage_on_hit()
+	var adv_blk: int = mv.get_advantage_on_block()
+	var hit_adv_pill := _make_pill("On Hit %+d" % adv_hit, _get_advantage_color(adv_hit))
+	hit_adv_pill.name = "OnHitAdvantageBadge"
+	props_flow.add_child(hit_adv_pill)
+
+	var blk_adv_pill := _make_pill("On Block %+d" % adv_blk, _get_advantage_color(adv_blk))
+	blk_adv_pill.name = "OnBlockAdvantageBadge"
+	props_flow.add_child(blk_adv_pill)
 
 	if mv.damage > 0.0:
 		props_flow.add_child(_make_pill("%d DMG" % int(roundf(mv.damage)), UiThemeFactory.COL_DOSSIER))
-		has_props = true
 	if mv.breaks_guard:
 		props_flow.add_child(_make_pill("SPEZZA GUARDIA", UiThemeFactory.COL_WARN))
-		has_props = true
-	if mv.hits_low:
-		props_flow.add_child(_make_pill("COLPO BASSO", UiThemeFactory.COL_CYAN))
-		has_props = true
 	if mv.launch_velocity > 0.0:
 		props_flow.add_child(_make_pill("LANCIO", UiThemeFactory.COL_ACCENT))
-		has_props = true
 	if mv.super_armor:
 		props_flow.add_child(_make_pill("SUPER ARMOR", Color("#ff9c42")))
-		has_props = true
 	if mv.hard_knockdown:
 		props_flow.add_child(_make_pill("ATTERRAMENTO", UiThemeFactory.COL_DANGER))
-		has_props = true
 	if not mv.effect.is_empty() and CombatDatabase.STATUS_META.has(mv.effect):
 		var meta: Dictionary = CombatDatabase.STATUS_META[mv.effect]
 		var st_label: String = str(meta.get("label", mv.effect))
 		var st_col: Color = meta.get("color", UiThemeFactory.COL_ACCENT)
 		props_flow.add_child(_make_pill(st_label, st_col))
-		has_props = true
 
-	if has_props:
-		vb.add_child(props_flow)
-	else:
-		props_flow.free()
+	vb.add_child(props_flow)
 
 	# Row 3: Description
 	if not mv.description.is_empty():
@@ -521,15 +578,15 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vb.add_child(desc_lbl)
 
-	# Row 4: Optional Frame Data (S / A / R)
+	# Row 4: Optional Frame Data (S / A / R + computed On Hit / On Block advantage)
 	var fd_text := (
-		"Frame Data (60fps):  S:%df  •  A:%df  •  R:%df   |   Hitstun: %df   •   Blockstun: %df"
+		"Frame Data (60fps):  S:%df  •  A:%df  •  R:%df   |   On Hit: %+df   •   On Block: %+df"
 		% [
 			mv.startup_frames,
 			mv.active_frames,
 			mv.recovery_frames,
-			mv.hit_stun_frames,
-			mv.block_stun_frames,
+			adv_hit,
+			adv_blk,
 		]
 	)
 	var fd_lbl := UiThemeFactory.make_label(
@@ -545,7 +602,57 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 	vb.add_child(fd_lbl)
 	_frame_data_labels.append(fd_lbl)
 
+	# Row 5: Training Mode live actions (Play Demo + Pin to HUD) — disabled outside Training Mode
+	if _training_mode:
+		var actions_row := UiThemeFactory.make_hbox(8)
+		actions_row.name = "TrainingMoveActionsRow"
+		vb.add_child(actions_row)
+
+		var demo_btn := Button.new()
+		demo_btn.name = "PlayDemoButton"
+		demo_btn.text = "▶ Play Demo"
+		demo_btn.focus_mode = Control.FOCUS_ALL
+		UiThemeFactory.apply_caption(demo_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		UiThemeFactory.set_accessible_label(
+			demo_btn, "Play Demo: %s" % mv.move_name, "", "Esegui dimostrazione live di %s" % mv.move_name
+		)
+		demo_btn.pressed.connect(_on_demo_button_pressed.bind(mv))
+		actions_row.add_child(demo_btn)
+
+		var move_key: String = mv.move_id if not mv.move_id.is_empty() else str(mv.slot_index)
+		var is_pinned: bool = not _pinned_move_id.is_empty() and move_key == _pinned_move_id
+		var pin_btn := Button.new()
+		pin_btn.name = "PinHudButton"
+		pin_btn.toggle_mode = true
+		pin_btn.button_pressed = is_pinned
+		pin_btn.text = "📌 Pinned" if is_pinned else "📌 Pin to HUD"
+		pin_btn.focus_mode = Control.FOCUS_ALL
+		UiThemeFactory.apply_caption(pin_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		UiThemeFactory.set_accessible_label(
+			pin_btn, "Pin to HUD: %s" % mv.move_name, "", "Fissa %s sull'HUD di allenamento" % mv.move_name
+		)
+		pin_btn.pressed.connect(_on_pin_button_pressed.bind(mv))
+		actions_row.add_child(pin_btn)
+		_pin_buttons[move_key] = pin_btn
+
 	return card
+
+
+func _on_demo_button_pressed(mv: MoveData) -> void:
+	if not _training_mode or mv == null:
+		return
+	AudioManager.play_sfx("ui_select")
+	demo_requested.emit(mv)
+
+
+func _on_pin_button_pressed(mv: MoveData) -> void:
+	if not _training_mode or mv == null:
+		return
+	AudioManager.play_sfx("ui_beep")
+	var move_key: String = mv.move_id if not mv.move_id.is_empty() else str(mv.slot_index)
+	_pinned_move_id = "" if _pinned_move_id == move_key else move_key
+	_sync_pin_button_states()
+	pin_toggled.emit(mv)
 
 
 func _input(event: InputEvent) -> void:

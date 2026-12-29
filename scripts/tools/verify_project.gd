@@ -7740,6 +7740,7 @@ func _ready() -> void:
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
+	await _verify_training_demo_hud_pin_and_move_metadata()
 
 	await get_tree().process_frame
 	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -7747,6 +7748,193 @@ func _ready() -> void:
 
 	print("=== RISULTATO: %d errori ===" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _verify_training_demo_hud_pin_and_move_metadata() -> void:
+	# 1. MoveData AttackHeight enum, hits_low sync & frame advantage helpers
+	var md_test := MoveData.new()
+	md_test.startup_frames = 8
+	md_test.active_frames = 6
+	md_test.recovery_frames = 14
+	md_test.hit_stun_frames = 20
+	md_test.block_stun_frames = 10
+	md_test.attack_height = MoveData.AttackHeight.LOW
+	var low_sync_ok: bool = md_test.hits_low and md_test.get_attack_height_label() == "LOW"
+	md_test.attack_height = MoveData.AttackHeight.OVERHEAD
+	var oh_sync_ok: bool = (not md_test.hits_low) and md_test.get_attack_height_label() == "OVERHEAD"
+	md_test.hits_low = true
+	var rev_sync_ok: bool = md_test.get_attack_height() == MoveData.AttackHeight.LOW
+	var adv_ok: bool = (
+		md_test.get_advantage_on_hit() == (md_test.hit_stun_frames - md_test.recovery_frames)
+		and md_test.get_advantage_on_block() == (md_test.block_stun_frames - md_test.recovery_frames)
+		and md_test.get_advantage_on_hit() == 6
+		and md_test.get_advantage_on_block() == -4
+	)
+	_check(
+		low_sync_ok and oh_sync_ok and rev_sync_ok and adv_ok,
+		"MoveData: AttackHeight enum, hits_low sync e get_advantage_on_hit/block OK"
+	)
+
+	# 2. Competitive match: Play Demo & Pin to HUD must be disabled outside Training Mode
+	var prev_pending: Dictionary = GameState.pending_match.duplicate(true)
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "sonny_sawjer",
+		"arena_id": "owl_cave_arena",
+		"mode": "match",
+		"best_of": 3,
+	}
+	var comp_subvp_count: int = -1
+	var comp_ps: PackedScene = load(SCENE_TOURNAMENT_ARENA) as PackedScene
+	if comp_ps != null:
+		var comp_m: Node = comp_ps.instantiate()
+		add_child(comp_m)
+		await get_tree().process_frame
+		comp_subvp_count = comp_m.find_children("*", "SubViewport", true, false).size()
+		comp_m.call("_open_movelist", 1)
+		await get_tree().process_frame
+		var comp_ov: TournamentMovelistOverlay = comp_m.call("get_movelist_overlay") as TournamentMovelistOverlay
+		var comp_no_training_btns: bool = (
+			comp_ov != null
+			and not comp_ov.is_training_mode()
+			and comp_ov.find_child("PlayDemoButton", true, false) == null
+			and comp_ov.find_child("PinHudButton", true, false) == null
+			and comp_ov.find_child("AttackHeightBadge", true, false) != null
+			and comp_ov.find_child("OnHitAdvantageBadge", true, false) != null
+			and comp_ov.find_child("OnBlockAdvantageBadge", true, false) != null
+		)
+		comp_m.call("_close_movelist", false)
+		remove_child(comp_m)
+		comp_m.free()
+		_check(
+			comp_no_training_btns,
+			"TournamentMovelistOverlay: badge AttackHeight/Advantage presenti e Demo/Pin disabilitati fuori Training OK"
+		)
+
+	# 3. Training Mode: Play Demo, Pin to HUD, device switch & zero new SubViewports
+	GameState.pending_match = {
+		"player_id": "nastysean",
+		"opponent_id": "mokujin",
+		"arena_id": "owl_cave_arena",
+		"mode": "training",
+	}
+	if comp_ps != null:
+		var tr_m: Node = comp_ps.instantiate()
+		add_child(tr_m)
+		await get_tree().process_frame
+		var subvp_count: int = tr_m.find_children("*", "SubViewport", true, false).size()
+		tr_m.call("_open_movelist", 1)
+		await get_tree().process_frame
+		var tr_ov: TournamentMovelistOverlay = tr_m.call("get_movelist_overlay") as TournamentMovelistOverlay
+		var tr_player: FighterActor = tr_m.get("_player_fighter") as FighterActor
+		var tr_tel: TrainingTelemetry = tr_m.get("_training_telemetry") as TrainingTelemetry
+		var fd: FighterData = tr_player.fighter_data if tr_player != null else null
+		var sample_mv: MoveData = fd.moves[5] if (fd != null and fd.moves.size() > 5) else null
+
+		var tr_cards_ok: bool = (
+			tr_ov != null
+			and tr_ov.is_training_mode()
+			and tr_ov.find_child("PlayDemoButton", true, false) != null
+			and tr_ov.find_child("PinHudButton", true, false) != null
+			and subvp_count == comp_subvp_count
+			and tr_ov.find_children("*", "SubViewport", true, false).size() == 0
+		)
+
+		# Pin to HUD + Telemetry advantage parity + device switch + unpin
+		var pin_ok: bool = false
+		if tr_ov != null and sample_mv != null:
+			tr_ov.pin_toggled.emit(sample_mv)
+			var pin_panel: PanelContainer = tr_m.call("get_pinned_move_panel") as PanelContainer
+			var pin_input_lbl: Label = (
+				pin_panel.find_child("PinnedMoveInputLabel", true, false) as Label if pin_panel != null else null
+			)
+			var pin_adv_lbl: Label = (
+				pin_panel.find_child("PinnedMoveAdvantageLabel", true, false) as Label if pin_panel != null else null
+			)
+			if tr_tel != null:
+				tr_tel.refresh_live_frame_data()
+			var tel_match: bool = (
+				tr_tel != null
+				and tr_tel.live_advantage_hit == sample_mv.get_advantage_on_hit()
+				and tr_tel.live_advantage_block == sample_mv.get_advantage_on_block()
+			)
+			var adv_txt: String = pin_adv_lbl.text if pin_adv_lbl != null else ""
+			var prev_dev: String = InputPromptManager.current_device
+			InputPromptManager.current_device = "kbm"
+			var kb_txt: String = pin_input_lbl.text if pin_input_lbl != null else ""
+			InputPromptManager.current_device = "xbox"
+			var xb_txt: String = pin_input_lbl.text if pin_input_lbl != null else ""
+			InputPromptManager.current_device = prev_dev
+			tr_m.call("cycle_pinned_move", 1)
+			var cycled_mv: MoveData = tr_m.call("get_pinned_move") as MoveData
+			var pinned_vis_ok: bool = (
+				pin_panel != null
+				and pin_panel.visible
+				and ("HIT %+d" % sample_mv.get_advantage_on_hit()) in adv_txt
+				and ("BLK %+d" % sample_mv.get_advantage_on_block()) in adv_txt
+				and tel_match
+				and kb_txt != xb_txt
+				and cycled_mv != null
+				and cycled_mv != sample_mv
+			)
+			tr_m.call("unpin_move")
+			pin_ok = pinned_vis_ok and (not pin_panel.visible) and tr_m.call("get_pinned_move") == null
+
+		# Play Demo closes movelist, triggers move on FighterActor, and restores input lock
+		var demo_ok: bool = false
+		if tr_ov != null and sample_mv != null and tr_player != null:
+			tr_ov.demo_requested.emit(sample_mv)
+			var started_ok: bool = (
+				not tr_ov.visible
+				and not get_tree().paused
+				and bool(tr_m.call("is_training_demo_active"))
+				and tr_player.training_input_suspended
+				and tr_player.sim.active_move == sample_mv
+			)
+			var demo_steps: int = int(ceilf((sample_mv.get_total_duration() + 0.15) / 0.05))
+			for _di: int in range(demo_steps):
+				tr_m._process(0.05)
+			demo_ok = (
+				started_ok
+				and (not bool(tr_m.call("is_training_demo_active")))
+				and (not tr_player.training_input_suspended)
+			)
+
+		remove_child(tr_m)
+		tr_m.free()
+		_check(
+			tr_cards_ok and pin_ok and demo_ok,
+			"Training Mode: Play Demo (zero input lock leak), Pin to HUD (glyph switch/unpin) e 0 nuovi SubViewport OK"
+		)
+	GameState.pending_match = prev_pending
+
+	# 4. TopSecretBunkerFile: selecting a move row plays mv.anim on _preview_rig and returns to idle
+	var bf_ps: PackedScene = load(SCENE_TOP_SECRET) as PackedScene
+	if bf_ps != null:
+		var bf_inst: TopSecretBunkerFile = bf_ps.instantiate() as TopSecretBunkerFile
+		add_child(bf_inst)
+		await get_tree().process_frame
+		bf_inst.select_fighter("nastysean")
+		bf_inst.select_tab(TopSecretBunkerFile.TAB_MOVES)
+		await get_tree().process_frame
+		var fd_ns: FighterData = CombatDatabase.get_fighter_data("nastysean")
+		var target_mv: MoveData = fd_ns.moves[5] if (fd_ns != null and fd_ns.moves.size() > 5) else null
+		bf_inst.call("_on_move_row_selected", 5)
+		var playing_ok: bool = (
+			target_mv != null
+			and bf_inst.is_playing_preview_move()
+			and bf_inst.get_preview_move_anim() == target_mv.anim
+		)
+		var step_count: int = int(ceilf((target_mv.get_total_duration() + 0.12) / 0.05)) if target_mv != null else 10
+		for _bi: int in range(step_count):
+			bf_inst._process(0.05)
+		var returned_idle_ok: bool = not bf_inst.is_playing_preview_move() and bf_inst.get_preview_move_anim().is_empty()
+		remove_child(bf_inst)
+		bf_inst.free()
+		_check(
+			playing_ok and returned_idle_ok,
+			"TopSecretBunkerFile: selezione mossa riproduce mv.anim su _preview_rig e ritorna a idle OK"
+		)
 
 
 func _verify_ui_theme_centralization_and_overlays() -> void:
