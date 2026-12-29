@@ -2210,6 +2210,17 @@ func _ready() -> void:
 		remove_child(rig9)
 		rig9.free()
 
+	var per_fighter_anim_res: Dictionary = VerifyProjectHelpers.verify_per_fighter_animation_packs(self)
+	_check(
+		(
+			bool(per_fighter_anim_res.get("packs_ok", false))
+			and bool(per_fighter_anim_res.get("filter_ok", false))
+			and bool(per_fighter_anim_res.get("sig_travel_ok", false))
+			and bool(per_fighter_anim_res.get("distinct_ok", false))
+		),
+		"7 fighter animation pack dedicati, pose distinte per arma, clip firma e UPPER_BODY_FILTER_TRACKS validi"
+	)
+
 	_check(
 		total_moves_v19 == 105 and uids_and_sigs_ok,
 		"7 fighter ufficiali Beta: 105 mosse totali, UID ufficiali e mosse firma presenti"

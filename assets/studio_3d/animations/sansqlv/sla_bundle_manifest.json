@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "source_app": "SIAG-3D-Asset-Forge",
+  "project": "The Slaughter~out!?",
+  "target_engine": "Godot 4.8",
+  "asset_id": "sansqlv",
+  "asset_type": "animation_pack",
+  "coord_system": "Y-Up, -Z Forward",
+  "normal_format": "OpenGL +Y",
+  "files": [
+    "sansqlv_anims.glb",
+    "asset_meta.json"
+  ]
+}

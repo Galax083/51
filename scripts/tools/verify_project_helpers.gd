@@ -108,3 +108,113 @@ static func audit_texture_imports_recursive(path: String, stats: Dictionary) -> 
 								)
 		entry = dir.get_next()
 	dir.list_dir_end()
+
+
+static func verify_per_fighter_animation_packs(host: Node) -> Dictionary:
+	var fighters: Array[String] = [
+		"aledez",
+		"dazz",
+		"manuelito",
+		"nastysean",
+		"sansqlv",
+		"sansqlv_awakened",
+		"sonny_sawjer",
+	]
+	var sig_probes: Dictionary = {
+		"sonny_sawjer": "chainsaw_rip",
+		"aledez": "gun_shot",
+		"manuelito": "occult_palm_slash",
+		"sansqlv_awakened": "slash_h",
+		"sansqlv": "sans_quake_slam",
+		"nastysean": "hook_r",
+		"dazz": "spin_kick",
+	}
+	var packs_ok: bool = true
+	var filter_ok: bool = true
+	var sig_travel_ok: bool = true
+	var idle_poses: Dictionary = {}
+	var attack_poses: Dictionary = {}
+
+	for fid: String in fighters:
+		var rig: Node3D = CharacterModelBuilder.build_character(fid)
+		host.add_child(rig)
+		var pack_id: String = str(rig.get_meta("anim_pack_id", ""))
+		var lib_a: AnimationLibrary = CharacterRigProfile.get_animation_library_for_fighter(fid)
+		var lib_b: AnimationLibrary = CharacterRigProfile.get_animation_library_for_fighter(fid)
+		if pack_id != fid or lib_a == null or lib_a != lib_b:
+			printerr("  [ANIM_PACK] Invalid pack_id or cache for %s: pack_id=%s" % [fid, pack_id])
+			packs_ok = false
+
+		var skel: Skeleton3D = rig.find_child("GeneralSkeleton", true, false) as Skeleton3D
+		var tree: AnimationTree = rig.get_node_or_null("FighterAnimationTree") as AnimationTree
+		if skel == null or tree == null:
+			printerr("  [ANIM_PACK] Missing GeneralSkeleton or FighterAnimationTree for %s" % fid)
+			packs_ok = false
+			host.remove_child(rig)
+			rig.free()
+			continue
+
+		for track_path: String in CharacterRigProfile.UPPER_BODY_FILTER_TRACKS:
+			var bone_name: String = track_path.get_slice(":", 1)
+			if skel.find_bone(bone_name) < 0:
+				printerr("  [ANIM_PACK] UPPER_BODY_FILTER_TRACKS bone '%s' missing on %s" % [bone_name, fid])
+				filter_ok = false
+
+		tree.active = true
+		tree.advance(0.12)
+		var r_arm: int = skel.find_bone("RightUpperArm")
+		var l_arm: int = skel.find_bone("LeftUpperArm")
+		if r_arm >= 0 and l_arm >= 0:
+			idle_poses[fid] = [skel.get_bone_pose_rotation(r_arm), skel.get_bone_pose_rotation(l_arm)]
+
+		CharacterRigProfile.travel_state(rig, "attack")
+		tree.advance(0.25)
+		if r_arm >= 0 and l_arm >= 0:
+			attack_poses[fid] = [skel.get_bone_pose_rotation(r_arm), skel.get_bone_pose_rotation(l_arm)]
+
+		var sig_name: String = str(sig_probes.get(fid, ""))
+		if not sig_name.is_empty():
+			var travelled: String = CharacterRigProfile.travel_state(rig, sig_name)
+			tree.advance(0.15)
+			if travelled != sig_name:
+				printerr(
+					"  [ANIM_PACK] Signature travel failed for %s: expected %s got %s" % [fid, sig_name, travelled]
+				)
+				sig_travel_ok = false
+
+		var fallback_state: String = CharacterRigProfile.travel_state(rig, "unauthored_future_move")
+		if fallback_state != "attack":
+			printerr("  [ANIM_PACK] Fallback travel failed for %s: got %s" % [fid, fallback_state])
+			sig_travel_ok = false
+
+		CharacterRigProfile.set_upper_body_add_amount(rig, 0.35)
+		tree.advance(0.10)
+		CharacterRigProfile.set_upper_body_add_amount(rig, 0.0)
+
+		host.remove_child(rig)
+		rig.free()
+
+	var distinct_ok: bool = false
+	if idle_poses.has("sonny_sawjer") and idle_poses.has("aledez"):
+		var s_idle: Array = idle_poses["sonny_sawjer"] as Array
+		var a_idle: Array = idle_poses["aledez"] as Array
+		var s_atk: Array = attack_poses.get("sonny_sawjer", s_idle) as Array
+		var a_atk: Array = attack_poses.get("aledez", a_idle) as Array
+		var idle_diff: float = maxf(
+			(s_idle[0] as Quaternion).angle_to(a_idle[0] as Quaternion),
+			(s_idle[1] as Quaternion).angle_to(a_idle[1] as Quaternion)
+		)
+		var atk_diff: float = maxf(
+			(s_atk[0] as Quaternion).angle_to(a_atk[0] as Quaternion),
+			(s_atk[1] as Quaternion).angle_to(a_atk[1] as Quaternion)
+		)
+		distinct_ok = idle_diff > 0.05 and atk_diff > 0.05
+		if not distinct_ok:
+			printerr("  [ANIM_PACK] Poses not distinct: idle_diff=%.4f atk_diff=%.4f" % [idle_diff, atk_diff])
+
+	return {
+		"packs_ok": packs_ok,
+		"filter_ok": filter_ok,
+		"sig_travel_ok": sig_travel_ok,
+		"distinct_ok": distinct_ok,
+	}
