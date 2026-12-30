@@ -30,6 +30,12 @@ extends Resource
 @export var innate_modifiers: Array[StatModifier] = []
 @export var moves: Array[MoveData] = []
 
+@export_group("Collision & Hurtbox")
+@export var body_radius: float = 0.38
+@export var body_height: float = 1.72
+@export var hurtbox_radius: float = 0.44
+@export var hurtbox_height: float = 1.76
+
 @export_group("2D Art & Portraits")
 @export var portrait_texture: Texture2D = null
 @export var card_texture: Texture2D = null
