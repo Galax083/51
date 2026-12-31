@@ -454,7 +454,10 @@ func _ready() -> void:
 		"InputPromptManager"
 	]:
 		var al_node := root.get_node_or_null(al_name)
-		if al_node != null and _count_type(al_node, Node3D) > 0:
+		var unexpected_3d := _count_type(al_node, Node3D) if al_node != null else 0
+		if al_name == "AudioManager" and al_node != null:
+			unexpected_3d -= _count_type(al_node, AudioStreamPlayer3D)
+		if unexpected_3d > 0:
 			printerr("  [V14] Autoload %s contiene Node3D!" % al_name)
 			autoloads_clean = false
 	_check(autoloads_clean, "Zero Node3D in tutti gli 8 Autoload all'avvio")
@@ -5486,34 +5489,129 @@ func _ready() -> void:
 	var vfx_ef := vfx_m.find_child("EnemyFighter", true, false) as FighterActor
 	var pool_nodes_before: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
 	var match_nodes_before: int = vfx_m.get_child_count()
+	var audio_nodes_before: int = AudioManager.get_child_count()
+	AudioManager._ensure_sfx_stream("hit")
+	AudioManager._ensure_sfx_stream("switch")
+	AudioManager._ensure_sfx_stream("slam")
+	var all_pooled_meshes_shadow_off := true
+	if vfx_pool_chk != null:
+		for ch in vfx_pool_chk.get_children():
+			if ch is MeshInstance3D:
+				if (ch as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					all_pooled_meshes_shadow_off = false
+	var audio_3d_pool_ok: bool = AudioManager._sfx_3d_players.size() == AudioManager.SFX_3D_POOL_SIZE
+	for p3d_slot in AudioManager._sfx_3d_players:
+		if not is_instance_valid(p3d_slot) or p3d_slot.bus != &"SFX":
+			audio_3d_pool_ok = false
+	var trap_torus_cached: bool = (
+		VfxFactory.get_trap_torus() != null and VfxFactory.get_trap_torus() == VfxFactory.get_trap_torus()
+	)
 	var pool_sizes_ok: bool = (
 		vfx_pool_chk != null
 		and int(VfxPool.POOL_SIZES.get("sparks", 0)) >= 16
 		and vfx_pool_chk._rings.size() == VfxPool.RING_COUNT
 		and vfx_pool_chk._flashes.size() == VfxPool.FLASH_COUNT
 		and vfx_pool_chk._muzzle_spheres.size() == VfxPool.MUZZLE_SPHERE_COUNT
+		and vfx_pool_chk._popups.size() == VfxPool.POPUP_COUNT
+		and vfx_pool_chk._debris.size() == VfxPool.DEBRIS_COUNT
+		and vfx_pool_chk._slashes.size() == VfxPool.SLASH_COUNT
+		and vfx_pool_chk._beams.size() == VfxPool.BEAM_COUNT
+		and vfx_pool_chk._pillars.size() == VfxPool.PILLAR_COUNT
+		and vfx_pool_chk._projectiles.size() == VfxPool.PROJECTILE_COUNT
+		and vfx_pool_chk._traps.size() == VfxPool.TRAP_COUNT
+		and all_pooled_meshes_shadow_off
+		and audio_3d_pool_ok
+		and trap_torus_cached
 	)
+	var test_proj_mv := {"proj_color": Color("#d066ff"), "proj_speed": 20.0, "burst_count": 3, "dmg": 40.0}
+	var test_trap_mv := {"trail": Color("#b466ff"), "trap_radius": 2.9, "dmg": 60.0}
+	var test_beam_mv := {"trail": Color("#5ce1ff"), "anim": "super_art"}
+	var max_pool_delta := 0
+	var max_match_delta := 0
+	var max_audio_delta := 0
+	var burst_peak_us := 0
+	var burst_total_us := 0
 	for hit_i in range(24):
+		var burst_t0 := Time.get_ticks_usec()
 		vfx_m._spawn_burst(vfx_ef.global_position + Vector3(0, 1.1, 0), Color("#ff182e"), 14)
 		vfx_m._spawn_ring_vfx(vfx_ef.global_position + Vector3(0, 0.2, 0), Color("#ff8a24"), 2.8)
 		vfx_pool_chk.spawn_muzzle_flash(vfx_m._vfx_list, vfx_pf.global_position + Vector3(0, 1.1, 0), Color("#5ce1ff"))
+		vfx_m._spawn_popup(vfx_ef.global_position, "-140", Color("#ff4466"))
+		vfx_m._spawn_slash_arc(vfx_pf.global_position + Vector3(0, 1.15, 0), Color("#ff8a24"), vfx_ef.global_position)
+		vfx_m._on_beam_requested(
+			vfx_pf,
+			test_beam_mv,
+			vfx_pf.global_position + Vector3(0, 1.1, 0),
+			vfx_ef.global_position + Vector3(0, 1.1, 0)
+		)
+		VfxFactory.spawn_bone_pillars(
+			vfx_m,
+			vfx_m._vfx_list,
+			Vector3(vfx_pf.global_position.x, 0.0, vfx_pf.global_position.z),
+			Vector3.FORWARD,
+			Color("#39ff6d"),
+			5,
+			vfx_pool_chk
+		)
+		vfx_m._on_projectile_requested(
+			vfx_pf, test_proj_mv, vfx_pf.global_position + Vector3(0, 1.1, 0), Vector3.FORWARD
+		)
+		vfx_m._on_trap_requested(vfx_pf, test_trap_mv, vfx_ef.global_position)
+		vfx_m.spawn_ground_impact_vfx(vfx_ef.global_position, 1.45)
+		var p3d_burst: AudioStreamPlayer3D = AudioManager.play_sfx_3d(vfx_m, "hit", vfx_ef.global_position)
+		if p3d_burst == null or p3d_burst.bus != &"SFX":
+			audio_3d_pool_ok = false
 		vfx_m._process(0.15)
-	for settle_i in range(8):
+		var burst_dt := Time.get_ticks_usec() - burst_t0
+		burst_total_us += burst_dt
+		burst_peak_us = maxi(burst_peak_us, burst_dt)
+		max_pool_delta = maxi(max_pool_delta, vfx_pool_chk.get_child_count() - pool_nodes_before)
+		max_match_delta = maxi(max_match_delta, vfx_m.get_child_count() - match_nodes_before)
+		max_audio_delta = maxi(max_audio_delta, AudioManager.get_child_count() - audio_nodes_before)
+	for settle_i in range(40):
 		vfx_m._process(0.15)
 	var pool_nodes_after: int = vfx_pool_chk.get_child_count() if vfx_pool_chk != null else -1
 	var match_nodes_after: int = vfx_m.get_child_count()
+	var audio_nodes_after: int = AudioManager.get_child_count()
 	var steady_bounded_ok: bool = (
 		pool_sizes_ok
+		and audio_3d_pool_ok
 		and pool_nodes_before > 0
 		and pool_nodes_after == pool_nodes_before
 		and match_nodes_after == match_nodes_before
+		and audio_nodes_after == audio_nodes_before
+		and max_pool_delta == 0
+		and max_match_delta == 0
+		and max_audio_delta == 0
 		and vfx_m._vfx_list.is_empty()
+		and vfx_m._popups.is_empty()
+		and vfx_m._projectiles.is_empty()
+		and vfx_m._traps.is_empty()
 	)
 	_check(
 		steady_bounded_ok,
 		(
-			"VfxPool steady-state combat bursts: pool=%d->%d match=%d->%d active_vfx=%d"
-			% [pool_nodes_before, pool_nodes_after, match_nodes_before, match_nodes_after, vfx_m._vfx_list.size()]
+			(
+				"VfxPool+Audio3D steady-state bursts: pool=%d->%d(max+%d) match=%d->%d(max+%d) "
+				+ "audio=%d->%d(max+%d) active=%d/%d/%d/%d avg=%dus peak=%dus"
+			)
+			% [
+				pool_nodes_before,
+				pool_nodes_after,
+				max_pool_delta,
+				match_nodes_before,
+				match_nodes_after,
+				max_match_delta,
+				audio_nodes_before,
+				audio_nodes_after,
+				max_audio_delta,
+				vfx_m._vfx_list.size(),
+				vfx_m._popups.size(),
+				vfx_m._projectiles.size(),
+				vfx_m._traps.size(),
+				burst_total_us / 24,
+				burst_peak_us,
+			]
 		)
 	)
 	vfx_m.free()
@@ -5718,7 +5816,7 @@ func _ready() -> void:
 	AudioManager.play_announcer("ko")
 	AudioManager.play_announcer("jankie_link")
 	var cap_p3d: AudioStreamPlayer3D = AudioManager.play_sfx_3d(self, "hit", Vector3(4.0, 1.0, 0.0))
-	if cap_p3d != null and is_instance_valid(cap_p3d):
+	if cap_p3d != null and is_instance_valid(cap_p3d) and cap_p3d.get_parent() == self:
 		cap_p3d.free()
 	AudioManager.set_ambient_layer("strager_wind", 0.15)  # below 0.25 -> must not emit
 	AudioManager.set_ambient_layer("strager_wind", 0.45)  # crosses 0.25 -> emits once
