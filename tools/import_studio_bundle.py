@@ -93,6 +93,7 @@ REQUIRED_WEAPON_MARKERS = ("VFX_Base", "VFX_Tip")
 ALLOWED_WEAPON_DRAW_MODES = {"always_held", "draw_on_attack"}
 ALLOWED_WEAPON_IMPACT_CLASSES = {"blade", "blunt", "heavy", "improvised"}
 ALLOWED_3D_PBR_PNG_RE = re.compile(r"^(?:[A-Za-z0-9_-]+_)?(?:albedo|normal_gl|orm|emissive_mask)\.png$", re.IGNORECASE)
+ALLOWED_3D_GLB_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.glb$", re.IGNORECASE)
 TEXTURE_3D_IMPORT_EXTS = {".png", ".jpg", ".jpeg"}
 PBR_STANDARD_2026_2K = "2026_stylized_pbr_2k"
 ALLOWED_2026_PBR_RESOLUTIONS = {1024, 2048, 4096}
@@ -153,6 +154,8 @@ ALLOWED_AUDIO_BUSES = {"Master", "SFX", "BGM", "UI", "Ambient"}
 ALLOWED_WAV_SAMPLE_RATES = {44100, 48000}
 
 DRIVE_LETTER_RE = re.compile(r"^[A-Za-z]:")
+UNSAFE_PATH_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+UNSAFE_PATH_SYNTAX_RE = re.compile(r'["\'\[\];=]')
 SHADER_TYPE_RE = re.compile(r"\bshader_type\s+(?:spatial|canvas_item)\s*;")
 BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 LINE_COMMENT_RE = re.compile(r"//[^\n]*")
@@ -210,6 +213,8 @@ def _validate_safe_rel_path(raw_path: str, label: str) -> str:
         raise BundleValidationError(f"{label}: empty or non-string path")
     if "\x00" in raw_path:
         raise BundleValidationError(f"{label}: null byte in path {raw_path!r}")
+    if UNSAFE_PATH_CONTROL_RE.search(raw_path):
+        raise BundleValidationError(f"{label}: control or line-separator character forbidden in path {raw_path!r}")
     if "\\" in raw_path:
         raise BundleValidationError(f"{label}: backslash separator forbidden in {raw_path!r}")
     if raw_path.startswith("/"):
@@ -225,6 +230,14 @@ def _validate_safe_rel_path(raw_path: str, label: str) -> str:
             raise BundleValidationError(f"{label}: path traversal '..' forbidden ({raw_path!r})")
         if part == "" or part == ".":
             raise BundleValidationError(f"{label}: non-canonical segment in path ({raw_path!r})")
+        if UNSAFE_PATH_CONTROL_RE.search(part):
+            raise BundleValidationError(
+                f"{label}: control or line-separator character forbidden in segment {part!r} ({raw_path!r})"
+            )
+        if UNSAFE_PATH_SYNTAX_RE.search(part):
+            raise BundleValidationError(
+                f"{label}: unsafe quote or INI syntax character forbidden in segment {part!r} ({raw_path!r})"
+            )
 
     norm = posixpath.normpath(stripped)
     if norm in ("", ".", "..") or norm.startswith("/") or norm.startswith("../"):
@@ -1166,6 +1179,7 @@ def _validate_animation_pack_glb(data: bytes, label: str) -> list[str]:
 
 
 def _build_3d_glb_import_bytes(dest_rel: str, asset_type: str, existing_import_path: Path | None = None) -> bytes:
+    dest_rel = _validate_safe_rel_path(dest_rel, "import.source_file")
     retarget_node_block = (
         '"nodes": {\n'
         '"PATH:Skeleton3D": {\n'
@@ -1283,6 +1297,7 @@ def _build_3d_glb_import_bytes(dest_rel: str, asset_type: str, existing_import_p
 
 
 def _build_3d_texture_import_bytes(dest_rel: str, existing_import_path: Path | None = None) -> bytes:
+    dest_rel = _validate_safe_rel_path(dest_rel, "import.source_file")
     is_normal = _is_normal_map_texture_name(dest_rel)
     normal_val = "1" if is_normal else "0"
     if existing_import_path is not None and existing_import_path.is_file():
@@ -1382,6 +1397,10 @@ def _validate_3d_asset_bundle(
         if ext == ".glb":
             if asset_type == "arena_material_kit":
                 raise BundleValidationError(f"{rel_path}: .glb files are not allowed in 'arena_material_kit' bundles")
+            if not ALLOWED_3D_GLB_RE.fullmatch(basename):
+                raise BundleValidationError(
+                    f"{rel_path}: .glb filename '{basename}' must match {ALLOWED_3D_GLB_RE.pattern!r}"
+                )
             _validate_glb_bytes(data, rel_path)
             glb_paths.append(rel_path)
         elif ext == ".png":
