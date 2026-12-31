@@ -501,7 +501,8 @@ func _rebuild_rig() -> void:
 	_weapon_hitbox = null
 	var managed_w_id: String = _custom_weapon_override_id
 	if managed_w_id.is_empty():
-		managed_w_id = WeaponActor.get_default_weapon_for_fighter(fighter_id, active_form_id)
+		var data_w_id: String = fighter_data.weapon_id if fighter_data != null else ""
+		managed_w_id = WeaponActor.get_default_weapon_for_fighter(fighter_id, active_form_id, data_w_id)
 	var managed_sockets: Array[String] = WeaponActor.get_managed_sockets_for_weapon(managed_w_id)
 	_rig = CharacterModelBuilder.build_character(fighter_id, active_form_id, managed_sockets)
 	_rig_mount.add_child(_rig)
