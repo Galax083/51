@@ -67,6 +67,8 @@ var _active_modal_args: Array = []
 var _preview_rig: Node3D
 var _preview_mount: Node3D
 var _preview_idle_style: String = "boxer"
+var _preview_pose_timer: float = 0.0
+var _preview_pose_state: String = "intro"
 var _selected_roster_id: String = "nastysean"
 var _selected_form_id: String = ""
 var _selected_opponent_id: String = "sonny_sawjer"
@@ -194,13 +196,28 @@ func _sync_process_state() -> void:
 	set_process(_loading_active or has_preview)
 
 
+func _select_preview_pose(elapsed: float) -> String:
+	var t := fmod(maxf(0.0, elapsed), 8.8)
+	if t < 1.4:
+		return "intro"
+	if t < 3.4:
+		return "idle"
+	if t < 4.8:
+		return "taunt"
+	if t < 6.8:
+		return "idle"
+	return "victory"
+
+
 func _process(delta: float) -> void:
 	if _loading_active:
 		_poll_async_loading()
 	if _preview_rig and is_instance_valid(_preview_rig):
 		_time_acc += delta
+		_preview_pose_timer += delta
+		_preview_pose_state = _select_preview_pose(_preview_pose_timer)
 		_preview_rig.rotation.y += delta * 0.55
-		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, delta)
+		CharacterModelBuilder.animate_rig(_preview_rig, _preview_pose_state, _time_acc, _preview_idle_style, 0.5, delta)
 
 
 func _poll_async_loading() -> void:
@@ -2802,7 +2819,9 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	_preview_rig = CharacterModelBuilder.build_character(_selected_roster_id, _selected_form_id)
 	_preview_rig.rotation.y = PI
 	_preview_mount.add_child(_preview_rig)
-	CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, 0.0)
+	_preview_pose_timer = 0.0
+	_preview_pose_state = "intro"
+	CharacterModelBuilder.animate_rig(_preview_rig, _preview_pose_state, _time_acc, _preview_idle_style, 0.5, 0.0)
 	_sync_process_state()
 
 	var card_tex: Texture2D = _get_card_texture(_selected_roster_id, _selected_form_id)

@@ -20,7 +20,31 @@ REQUIRED_FIGHTERS = (
     "sansqlv_awakened",
     "sonny_sawjer",
 )
-REQUIRED_STATES = ("idle", "run", "attack", "block", "hit", "jump", "overdrive", "ko")
+REQUIRED_STATES = (
+    "idle",
+    "run",
+    "attack",
+    "block",
+    "hit",
+    "jump",
+    "overdrive",
+    "ko",
+    "grounded",
+    "wakeup",
+    "grabbed",
+    "charge_heavy",
+    "walk_back",
+    "strafe_l",
+    "strafe_r",
+    "hit_low",
+    "hit_heavy",
+    "hit_air",
+    "victory",
+    "intro",
+    "taunt",
+    "hover_idle",
+    "hover_move",
+)
 
 
 def parse_glb_json(glb_path: Path) -> dict[str, Any]:
@@ -69,8 +93,9 @@ def run_audit(project_root: Path, csv_out: Path | None = None) -> tuple[bool, li
     if pack_row is None:
         errors.append(f"Missing shared animation pack GLB: {pack_rel}")
     else:
-        if pack_row["animations"] < 8:
-            errors.append(f"Shared animation pack has only {pack_row['animations']} animations (need >= 8)")
+        min_anims = len(REQUIRED_STATES)
+        if pack_row["animations"] < min_anims:
+            errors.append(f"Shared animation pack has only {pack_row['animations']} animations (need >= {min_anims})")
         missing_states = [s for s in REQUIRED_STATES if s not in pack_row["animation_names"]]
         if missing_states:
             errors.append(f"Shared animation pack missing required states: {missing_states}")

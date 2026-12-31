@@ -2,7 +2,7 @@
 """Generate the shared humanoid combat animation pack GLB for The Slaughter~out!? (Godot 4.8).
 
 Produces a valid glTF 2.0 binary (.glb) containing the canonical 16-joint SIAG-3D-Asset-Forge
-humanoid skeleton and baked keyframe animations for all 8 CharacterRigProfile.STATE_NAMES
+humanoid skeleton and baked keyframe animations for all 23 CharacterRigProfile.STATE_NAMES
 plus fighter signature moves and an upper-body additive hit-flinch clip.
 """
 
@@ -46,6 +46,21 @@ STATE_NAMES: tuple[str, ...] = (
     "jump",
     "overdrive",
     "ko",
+    "grounded",
+    "wakeup",
+    "grabbed",
+    "charge_heavy",
+    "walk_back",
+    "strafe_l",
+    "strafe_r",
+    "hit_low",
+    "hit_heavy",
+    "hit_air",
+    "victory",
+    "intro",
+    "taunt",
+    "hover_idle",
+    "hover_move",
 )
 
 
@@ -366,6 +381,275 @@ def _sample_pose(
             "Thigh_R": (-0.22, 0.0, 0.08),
             "Shin_R": (-0.26, 0.0, 0.0),
         }
+    elif clip == "grounded":
+        breath = math.sin(p * tau) * 0.03
+        pelvis_t = (0.0, 0.22 + breath * 0.15, 0.32)
+        e = {
+            "Pelvis": (1.46, 0.0, 0.06),
+            "Torso": (0.14 + breath, 0.04, 0.04),
+            "Head": (0.22 + breath * 0.5, -0.10, 0.08),
+            "UpperArm_L": (0.30, 0.0, -0.68),
+            "Forearm_L": (0.26, 0.0, 0.0),
+            "UpperArm_R": (0.24, 0.0, 0.64),
+            "Forearm_R": (0.28, 0.0, 0.0),
+            "Thigh_L": (0.12, 0.0, -0.16),
+            "Shin_L": (-0.18, 0.0, 0.0),
+            "Foot_L": (0.08, 0.0, 0.0),
+            "Thigh_R": (0.08, 0.0, 0.18),
+            "Shin_R": (-0.22, 0.0, 0.0),
+            "Foot_R": (0.08, 0.0, 0.0),
+        }
+    elif clip == "wakeup":
+        rise = p * p * (3.0 - 2.0 * p)
+        crouch = math.sin(p * pi)
+        pelvis_t = (0.0, 0.22 * (1.0 - rise) + pelvis_y * rise - 0.14 * crouch, 0.30 * (1.0 - rise))
+        e = {
+            "Pelvis": (1.42 * (1.0 - rise) - 0.10 * crouch, 0.10 * rise, 0.0),
+            "Torso": (0.16 * (1.0 - rise) - 0.24 * crouch, 0.08 * rise, 0.0),
+            "Head": (0.20 * (1.0 - rise) + 0.12 * crouch, -0.06 * rise, 0.0),
+            "UpperArm_L": (0.35 + 0.55 * crouch + 0.36 * rise, -0.14 * rise, -0.52 * (1.0 - rise) - 0.18),
+            "Forearm_L": (0.30 + 0.85 * rise, 0.0, 0.0),
+            "UpperArm_R": (0.35 + 0.45 * crouch + 0.30 * rise, 0.14 * rise, 0.52 * (1.0 - rise) + 0.18),
+            "Forearm_R": (0.30 + 0.82 * rise, 0.0, 0.0),
+            "Thigh_L": (0.14 + 0.65 * crouch, 0.0, -0.10),
+            "Shin_L": (-0.20 - 0.95 * crouch, 0.0, 0.0),
+            "Foot_L": (0.06, 0.0, 0.0),
+            "Thigh_R": (0.08 + 0.45 * crouch, 0.0, 0.10),
+            "Shin_R": (-0.20 - 0.72 * crouch, 0.0, 0.0),
+            "Foot_R": (0.06, 0.0, 0.0),
+        }
+    elif clip == "grabbed":
+        struggle = math.sin(p * tau * 2.0)
+        pelvis_t = (0.0, pelvis_y + 0.14 + struggle * 0.02, 0.06)
+        e = {
+            "Pelvis": (0.18, struggle * 0.12, struggle * 0.08),
+            "Torso": (0.24, -struggle * 0.18, struggle * 0.10),
+            "Head": (0.28, struggle * 0.20, -struggle * 0.08),
+            "UpperArm_L": (0.62 + struggle * 0.18, -0.18, -0.44),
+            "Forearm_L": (0.95 + struggle * 0.15, 0.0, 0.0),
+            "UpperArm_R": (0.62 - struggle * 0.18, 0.18, 0.44),
+            "Forearm_R": (0.95 - struggle * 0.15, 0.0, 0.0),
+            "Thigh_L": (0.34 + struggle * 0.16, 0.0, -0.08),
+            "Shin_L": (-0.64 - struggle * 0.14, 0.0, 0.0),
+            "Thigh_R": (0.26 - struggle * 0.16, 0.0, 0.08),
+            "Shin_R": (-0.58 + struggle * 0.14, 0.0, 0.0),
+        }
+    elif clip == "charge_heavy":
+        tremor = math.sin(p * tau * 3.0) * 0.04
+        coil = 0.85 + 0.15 * math.sin(p * tau)
+        pelvis_t = (0.0, pelvis_y - 0.12 * coil, 0.04)
+        e = {
+            "Pelvis": (-0.12, -0.36 * coil, tremor),
+            "Torso": (-0.18, -0.52 * coil + tremor, -tremor),
+            "Head": (0.14, 0.42 * coil, 0.0),
+            "UpperArm_R": (0.18 - 0.34 * coil + tremor, 0.30, 0.32),
+            "Forearm_R": (1.28 + tremor, 0.0, 0.0),
+            "Hand_R": (0.12, 0.0, 0.0),
+            "UpperArm_L": (0.98, -0.24, -0.22),
+            "Forearm_L": (0.88, 0.0, 0.0),
+            "Thigh_L": (0.38, 0.0, -0.12),
+            "Shin_L": (-0.54, 0.0, 0.0),
+            "Thigh_R": (-0.32, 0.0, 0.12),
+            "Shin_R": (-0.48, 0.0, 0.0),
+        }
+    elif clip == "walk_back":
+        ang = p * tau
+        s = math.sin(ang)
+        c = math.cos(ang)
+        pelvis_t = (0.0, pelvis_y - 0.04 + abs(c) * 0.035, 0.0)
+        e = {
+            "Pelvis": (-0.04, 0.12 + s * 0.10, -s * 0.03),
+            "Torso": (-0.06, -s * 0.12, s * 0.03),
+            "Head": (0.06, -0.06, 0.0),
+            "UpperArm_L": (0.86 + s * 0.14, -0.18, -0.18),
+            "Forearm_L": (1.22, 0.0, 0.0),
+            "UpperArm_R": (0.78 - s * 0.14, 0.18, 0.18),
+            "Forearm_R": (1.16, 0.0, 0.0),
+            "Thigh_L": (-s * 0.48 - 0.06, 0.0, -0.06),
+            "Shin_L": (-max(0.10, math.sin(ang + 1.0) * 0.54 + 0.24), 0.0, 0.0),
+            "Foot_L": (-0.08 * s, 0.0, 0.0),
+            "Thigh_R": (s * 0.48 - 0.06, 0.0, 0.06),
+            "Shin_R": (-max(0.10, math.sin(ang + pi + 1.0) * 0.54 + 0.24), 0.0, 0.0),
+            "Foot_R": (0.08 * s, 0.0, 0.0),
+        }
+    elif clip == "strafe_l":
+        ang = p * tau
+        s = math.sin(ang)
+        c = math.cos(ang)
+        pelvis_t = (0.0, pelvis_y - 0.05 + abs(c) * 0.03, 0.0)
+        e = {
+            "Pelvis": (-0.06, 0.16, 0.08 + s * 0.05),
+            "Torso": (-0.08, -0.10, -0.10 - s * 0.04),
+            "Head": (0.06, -0.06, 0.06),
+            "UpperArm_L": (0.84, -0.16, -0.22 - max(0.0, s) * 0.12),
+            "Forearm_L": (1.20, 0.0, 0.0),
+            "UpperArm_R": (0.80, 0.16, 0.20),
+            "Forearm_R": (1.16, 0.0, 0.0),
+            "Thigh_L": (0.14 + s * 0.18, 0.0, -0.22 - max(0.0, s) * 0.26),
+            "Shin_L": (-0.24 - max(0.0, -s) * 0.28, 0.0, 0.0),
+            "Thigh_R": (0.10 - s * 0.18, 0.0, 0.14 + max(0.0, -s) * 0.22),
+            "Shin_R": (-0.24 - max(0.0, s) * 0.28, 0.0, 0.0),
+        }
+    elif clip == "strafe_r":
+        ang = p * tau
+        s = math.sin(ang)
+        c = math.cos(ang)
+        pelvis_t = (0.0, pelvis_y - 0.05 + abs(c) * 0.03, 0.0)
+        e = {
+            "Pelvis": (-0.06, -0.16, -0.08 - s * 0.05),
+            "Torso": (-0.08, 0.10, 0.10 + s * 0.04),
+            "Head": (0.06, 0.06, -0.06),
+            "UpperArm_L": (0.80, -0.16, -0.20),
+            "Forearm_L": (1.16, 0.0, 0.0),
+            "UpperArm_R": (0.84, 0.16, 0.22 + max(0.0, s) * 0.12),
+            "Forearm_R": (1.20, 0.0, 0.0),
+            "Thigh_L": (0.10 - s * 0.18, 0.0, -0.14 - max(0.0, -s) * 0.22),
+            "Shin_L": (-0.24 - max(0.0, s) * 0.28, 0.0, 0.0),
+            "Thigh_R": (0.14 + s * 0.18, 0.0, 0.22 + max(0.0, s) * 0.26),
+            "Shin_R": (-0.24 - max(0.0, -s) * 0.28, 0.0, 0.0),
+        }
+    elif clip == "hit_low":
+        snap = math.sin(min(p / 0.70, 1.0) * pi)
+        pelvis_t = (0.0, pelvis_y - 0.16 * snap, 0.05 * snap)
+        e = {
+            "Pelvis": (-0.22 * snap, 0.10 * snap, 0.06 * snap),
+            "Torso": (-0.42 * snap, -0.14 * snap, 0.08 * snap),
+            "Head": (0.28 * snap, 0.08 * snap, 0.06 * snap),
+            "UpperArm_L": (0.58 + 0.24 * snap, -0.12, -0.26 * snap - 0.18),
+            "Forearm_L": (0.90, 0.0, 0.0),
+            "UpperArm_R": (0.54 + 0.24 * snap, 0.12, 0.26 * snap + 0.18),
+            "Forearm_R": (0.90, 0.0, 0.0),
+            "Thigh_L": (0.48 * snap + 0.10, 0.0, -0.08),
+            "Shin_L": (-0.78 * snap - 0.16, 0.0, 0.0),
+            "Thigh_R": (0.32 * snap - 0.08, 0.0, 0.08),
+            "Shin_R": (-0.62 * snap - 0.16, 0.0, 0.0),
+        }
+    elif clip == "hit_heavy":
+        snap = math.sin(min(p / 0.72, 1.0) * pi)
+        pelvis_t = (0.0, pelvis_y - 0.10 * snap, 0.14 * snap)
+        e = {
+            "Pelvis": (0.34 * snap, -0.22 * snap, 0.14 * snap),
+            "Torso": (0.56 * snap, -0.34 * snap, 0.18 * snap),
+            "Head": (0.48 * snap, 0.24 * snap, 0.16 * snap),
+            "UpperArm_L": (0.24 + 0.42 * snap, 0.0, -0.68 * snap - 0.18),
+            "Forearm_L": (0.45, 0.0, 0.0),
+            "UpperArm_R": (0.28 + 0.46 * snap, 0.0, 0.68 * snap + 0.18),
+            "Forearm_R": (0.45, 0.0, 0.0),
+            "Thigh_L": (0.26 * snap + 0.12, 0.0, -0.10),
+            "Shin_L": (-0.42 * snap - 0.14, 0.0, 0.0),
+            "Thigh_R": (-0.24 * snap - 0.08, 0.0, 0.10),
+            "Shin_R": (-0.36 * snap - 0.14, 0.0, 0.0),
+        }
+    elif clip == "hit_air":
+        spin = math.sin(p * pi)
+        pelvis_t = (0.0, pelvis_y + 0.18 * spin, 0.12 * spin)
+        e = {
+            "Pelvis": (0.72 * spin + 0.22, 0.18 * spin, 0.22 * spin),
+            "Torso": (0.38 * spin, -0.16 * spin, 0.14 * spin),
+            "Head": (0.34 * spin, 0.18 * spin, 0.12 * spin),
+            "UpperArm_L": (0.95 * spin + 0.30, 0.0, -0.78 * spin - 0.24),
+            "Forearm_L": (0.35, 0.0, 0.0),
+            "UpperArm_R": (0.90 * spin + 0.30, 0.0, 0.78 * spin + 0.24),
+            "Forearm_R": (0.35, 0.0, 0.0),
+            "Thigh_L": (0.54 * spin + 0.18, 0.0, -0.18),
+            "Shin_L": (-0.84 * spin - 0.22, 0.0, 0.0),
+            "Thigh_R": (0.28 * spin - 0.10, 0.0, 0.18),
+            "Shin_R": (-0.58 * spin - 0.18, 0.0, 0.0),
+        }
+    elif clip == "victory":
+        lift = p * p * (3.0 - 2.0 * p)
+        pulse = math.sin(p * tau) * 0.04
+        pelvis_t = (0.0, pelvis_y + 0.04 * lift + pulse * 0.2, 0.0)
+        e = {
+            "Pelvis": (0.06 * lift, -0.14 * lift, 0.0),
+            "Torso": (0.14 * lift + pulse, -0.16 * lift, -0.05 * lift),
+            "Head": (-0.14 * lift, 0.12 * lift, 0.04 * lift),
+            "UpperArm_R": (0.64 + 1.88 * lift, 0.18 * lift, 0.32 * lift + 0.18),
+            "Forearm_R": (1.10 * (1.0 - lift) + 0.32 * lift, 0.0, 0.0),
+            "Hand_R": (0.12 * lift, 0.0, 0.0),
+            "UpperArm_L": (0.58 - 0.18 * lift, -0.18, -0.34 * lift - 0.18),
+            "Forearm_L": (1.05 - 0.30 * lift, 0.0, 0.0),
+            "Thigh_L": (0.16, 0.0, -0.10),
+            "Shin_L": (-0.18, 0.0, 0.0),
+            "Thigh_R": (-0.14, 0.0, 0.10),
+            "Shin_R": (-0.16, 0.0, 0.0),
+        }
+    elif clip == "intro":
+        flourish = math.sin(p * pi)
+        settle = p * p * (3.0 - 2.0 * p)
+        pelvis_t = (0.0, pelvis_y - 0.04 * flourish, 0.0)
+        e = {
+            "Pelvis": (-0.05 * settle, -0.24 * (1.0 - settle) + 0.14 * settle, 0.0),
+            "Torso": (0.08 * (1.0 - settle) - 0.06 * settle, -0.28 * (1.0 - settle) + 0.08 * settle, 0.0),
+            "Head": (-0.08 * flourish, 0.18 * (1.0 - settle) - 0.08 * settle, 0.0),
+            "UpperArm_L": (0.26 + 0.85 * flourish + 0.46 * settle, -0.20, -0.42 * flourish - 0.18),
+            "Forearm_L": (0.40 + 0.78 * settle, 0.0, 0.0),
+            "UpperArm_R": (0.26 + 0.95 * flourish + 0.38 * settle, 0.22, 0.44 * flourish + 0.18),
+            "Forearm_R": (0.40 + 0.72 * settle, 0.0, 0.0),
+            "Thigh_L": (0.18 * settle, 0.0, -0.08),
+            "Shin_L": (-0.22 * settle - 0.06, 0.0, 0.0),
+            "Thigh_R": (-0.14 * settle, 0.0, 0.08),
+            "Shin_R": (-0.18 * settle - 0.06, 0.0, 0.0),
+        }
+    elif clip == "taunt":
+        beckon = math.sin(p * tau * 2.0)
+        swagger = math.sin(p * pi)
+        pelvis_t = (0.0, pelvis_y + 0.02 * swagger, 0.0)
+        e = {
+            "Pelvis": (0.08 * swagger, 0.22 * swagger, -0.06 * swagger),
+            "Torso": (0.12 * swagger, 0.20 * swagger, 0.06 * swagger),
+            "Head": (-0.08 * swagger, -0.22 * swagger, 0.08 * beckon),
+            "UpperArm_R": (1.28 + 0.18 * swagger, 0.16, 0.24),
+            "Forearm_R": (0.68 + 0.48 * (0.5 + 0.5 * beckon), 0.0, 0.0),
+            "Hand_R": (0.18 * beckon, 0.0, 0.0),
+            "UpperArm_L": (0.34, -0.18, -0.34),
+            "Forearm_L": (0.92, 0.0, 0.0),
+            "Thigh_L": (0.16, 0.0, -0.10),
+            "Shin_L": (-0.20, 0.0, 0.0),
+            "Thigh_R": (-0.12, 0.0, 0.10),
+            "Shin_R": (-0.16, 0.0, 0.0),
+        }
+    elif clip == "hover_idle":
+        bob = math.sin(p * tau)
+        drift = math.cos(p * tau)
+        pelvis_t = (0.0, pelvis_y + 0.12 + bob * 0.045, 0.0)
+        e = {
+            "Pelvis": (0.06 + bob * 0.03, drift * 0.06, drift * 0.03),
+            "Torso": (0.04 - bob * 0.03, -drift * 0.05, -drift * 0.02),
+            "Head": (-0.06 + bob * 0.03, 0.0, drift * 0.03),
+            "UpperArm_L": (0.54 + bob * 0.08, -0.22, -0.36 - bob * 0.04),
+            "Forearm_L": (0.72 + bob * 0.05, 0.0, 0.0),
+            "Hand_L": (0.14, 0.0, -0.10),
+            "UpperArm_R": (0.54 - bob * 0.08, 0.22, 0.36 + bob * 0.04),
+            "Forearm_R": (0.72 - bob * 0.05, 0.0, 0.0),
+            "Hand_R": (0.14, 0.0, 0.10),
+            "Thigh_L": (-0.18 + bob * 0.03, 0.0, -0.08),
+            "Shin_L": (-0.34 - bob * 0.03, 0.0, 0.0),
+            "Foot_L": (0.18, 0.0, 0.0),
+            "Thigh_R": (-0.24 - bob * 0.03, 0.0, 0.08),
+            "Shin_R": (-0.42 + bob * 0.03, 0.0, 0.0),
+            "Foot_R": (0.20, 0.0, 0.0),
+        }
+    elif clip == "hover_move":
+        bob = math.sin(p * tau)
+        pelvis_t = (0.0, pelvis_y + 0.16 + bob * 0.04, 0.0)
+        e = {
+            "Pelvis": (-0.24 + bob * 0.03, 0.0, bob * 0.04),
+            "Torso": (-0.20 - bob * 0.03, 0.0, -bob * 0.03),
+            "Head": (0.28, 0.0, 0.0),
+            "UpperArm_L": (0.26 + bob * 0.06, -0.28, -0.48),
+            "Forearm_L": (0.52, 0.0, 0.0),
+            "Hand_L": (0.16, 0.0, -0.12),
+            "UpperArm_R": (0.26 - bob * 0.06, 0.28, 0.48),
+            "Forearm_R": (0.52, 0.0, 0.0),
+            "Hand_R": (0.16, 0.0, 0.12),
+            "Thigh_L": (-0.34 + bob * 0.04, 0.0, -0.08),
+            "Shin_L": (-0.48, 0.0, 0.0),
+            "Foot_L": (0.24, 0.0, 0.0),
+            "Thigh_R": (-0.42 - bob * 0.04, 0.0, 0.08),
+            "Shin_R": (-0.56, 0.0, 0.0),
+            "Foot_R": (0.26, 0.0, 0.0),
+        }
     return pelvis_t, e
 
 
@@ -378,6 +662,21 @@ CLIP_SPECS: list[tuple[str, float, int]] = [
     ("jump", 0.6, 11),
     ("overdrive", 0.8, 13),
     ("ko", 0.8, 13),
+    ("grounded", 0.8, 9),
+    ("wakeup", 0.65, 11),
+    ("grabbed", 0.6, 11),
+    ("charge_heavy", 0.7, 11),
+    ("walk_back", 0.7, 13),
+    ("strafe_l", 0.65, 13),
+    ("strafe_r", 0.65, 13),
+    ("hit_low", 0.42, 9),
+    ("hit_heavy", 0.52, 11),
+    ("hit_air", 0.55, 11),
+    ("victory", 1.1, 13),
+    ("intro", 1.0, 13),
+    ("taunt", 1.0, 13),
+    ("hover_idle", 1.2, 13),
+    ("hover_move", 0.75, 13),
     ("hit_flinch_upper", 0.35, 7),
     ("jab_l", 0.4, 9),
     ("jab_r", 0.4, 9),

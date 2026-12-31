@@ -3340,6 +3340,10 @@ func _start_round() -> void:
 		_phase = "intro"
 		_phase_timer = 1.2
 		_banner_lbl.text = "ROUND %d" % _round_num
+	if _player_fighter != null and is_instance_valid(_player_fighter):
+		_player_fighter.set_intro()
+	if _enemy_fighter != null and is_instance_valid(_enemy_fighter):
+		_enemy_fighter.set_intro()
 	_banner_lbl.visible = true
 	_update_name_labels()
 
@@ -4200,8 +4204,13 @@ func _process(delta: float) -> void:
 					_banner_lbl.visible = false
 					_phase = "fight"
 					GameState.set_combat_active(true)
+					_player_fighter.clear_intro()
+					_enemy_fighter.clear_intro()
 					_player_fighter.match_active = true
 					_enemy_fighter.match_active = true
+				else:
+					_player_fighter.set_intro()
+					_enemy_fighter.set_intro()
 		"intro":
 			_phase_timer -= delta
 			if _phase_timer <= 0.45 and not _banner_lbl.text.ends_with("FIGHT!"):
@@ -4211,6 +4220,8 @@ func _process(delta: float) -> void:
 				_banner_lbl.visible = false
 				_phase = "fight"
 				GameState.set_combat_active(true)
+				_player_fighter.clear_intro()
+				_enemy_fighter.clear_intro()
 				_player_fighter.match_active = true
 				_enemy_fighter.match_active = true
 		"fight":
