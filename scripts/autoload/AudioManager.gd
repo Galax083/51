@@ -56,31 +56,31 @@ const VALID_AMBIENT_IDS: Dictionary = {
 }
 
 const ANNOUNCER_CAPTIONS: Dictionary = {
-	"round": "ANNUNCIATORE: ROUND!",
-	"fight": "ANNUNCIATORE: COMBATTI!",
-	"ko": "ANNUNCIATORE: K.O.!",
-	"jankie_link": "ANNUNCIATORE: JANKIE LINK!",
+	"round": "CAPTION_ANNOUNCER_ROUND",
+	"fight": "CAPTION_ANNOUNCER_FIGHT",
+	"ko": "CAPTION_ANNOUNCER_KO",
+	"jankie_link": "CAPTION_ANNOUNCER_JANKIE_LINK",
 }
 
 const SFX_CAPTIONS: Dictionary = {
-	"hit": "[Colpo potente]",
-	"slam": "[Impatto pesante]",
-	"plasma": "[Sparo al plasma]",
-	"occult": "[Energia occulta]",
-	"fatality": "[Colpo finale K.O.]",
-	"relay_on": "[Relè attivato]",
-	"glitch": "[Interferenza terminale]",
-	"dossier": "[Dossier recuperato]",
-	"tape_reverse": "[Nastro riavvolto al contrario]",
-	"shrine_chime": "[Rintocco del santuario]",
-	"radio_static": "[Scarica statica radio]",
-	"switch": "[Sostituzione rapida]",
+	"hit": "CAPTION_SFX_HIT",
+	"slam": "CAPTION_SFX_SLAM",
+	"plasma": "CAPTION_SFX_PLASMA",
+	"occult": "CAPTION_SFX_OCCULT",
+	"fatality": "CAPTION_SFX_FATALITY",
+	"relay_on": "CAPTION_SFX_RELAY_ON",
+	"glitch": "CAPTION_SFX_GLITCH",
+	"dossier": "CAPTION_SFX_DOSSIER",
+	"tape_reverse": "CAPTION_SFX_TAPE_REVERSE",
+	"shrine_chime": "CAPTION_SFX_SHRINE_CHIME",
+	"radio_static": "CAPTION_SFX_RADIO_STATIC",
+	"switch": "CAPTION_SFX_SWITCH",
 }
 
 const AMBIENT_CAPTIONS: Dictionary = {
-	"strager_wind": "[Vento gelido in lontananza]",
-	"strager_tape": "[Nastro magnetico in loop]",
-	"strager_shrine": "[Risonanza del santuario]",
+	"strager_wind": "CAPTION_AMBIENT_STRAGER_WIND",
+	"strager_tape": "CAPTION_AMBIENT_STRAGER_TAPE",
+	"strager_shrine": "CAPTION_AMBIENT_STRAGER_SHRINE",
 }
 const ARENA_MUSIC: Dictionary = {
 	"menu": "slug_lofi",
@@ -426,7 +426,7 @@ func _emit_sfx_caption(sfx_name: String, category: String, world_pos: Variant, d
 	if now_ms - last_ms < SFX_CAPTION_COOLDOWN_MS:
 		return
 	_sfx_caption_last_ms[key] = now_ms
-	caption_emitted.emit(sfx_name, str(SFX_CAPTIONS[sfx_name]), category, world_pos, duration)
+	caption_emitted.emit(sfx_name, tr(str(SFX_CAPTIONS[sfx_name])), category, world_pos, duration)
 
 
 func reset_caption_cooldowns() -> void:
@@ -445,7 +445,10 @@ func play_announcer(cue_id: String) -> void:
 	_voice_player.volume_db = -2.0
 	if DisplayServer.get_name() != "headless":
 		_voice_player.play()
-	var cap_text: String = str(ANNOUNCER_CAPTIONS.get(cue_id, "ANNUNCIATORE: " + cue_id.to_upper()))
+	var cap_key: String = str(ANNOUNCER_CAPTIONS.get(cue_id, ""))
+	var cap_text: String = (
+		tr(cap_key) if not cap_key.is_empty() else (tr("CAPTION_ANNOUNCER_FALLBACK_FMT") % cue_id.to_upper())
+	)
 	caption_emitted.emit(cue_id, cap_text, "voice", null, 2.6)
 
 
@@ -498,7 +501,7 @@ func set_ambient_layer(layer_id: String, weight: float) -> void:
 	if w >= AMBIENT_CAPTION_ON_THRESHOLD and not bool(_ambient_caption_active.get(layer_id, false)):
 		_ambient_caption_active[layer_id] = true
 		if AMBIENT_CAPTIONS.has(layer_id):
-			caption_emitted.emit(layer_id, str(AMBIENT_CAPTIONS[layer_id]), "ambient", null, 3.0)
+			caption_emitted.emit(layer_id, tr(str(AMBIENT_CAPTIONS[layer_id])), "ambient", null, 3.0)
 	var stream := _ensure_ambient_stream(layer_id)
 	if stream == null:
 		return

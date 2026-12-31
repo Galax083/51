@@ -581,7 +581,7 @@ func _build_arena_diegetic_monitor(bounds_rect: Vector2) -> void:
 		Color("#ff3b5c"),
 		Vector3(0.0, 4.85, -outer_z),
 		Vector3(deg_to_rad(8.0), 0.0, 0.0),
-		"Feed Arena Shadow Slug: trasmissione video ciclica dello scontro nel torneo.",
+		tr("CAPTION_MONITOR_ARENA_FEED"),
 		true
 	)
 
@@ -1275,25 +1275,25 @@ func _build_hud(arena_id: String) -> void:
 	evb.add_child(_end_summary_lbl)
 	_rematch_btn = Button.new()
 	_rematch_btn.name = "InstantRematchButton"
-	_rematch_btn.text = "↺  RIVINCITA ISTANTANEA"
+	_rematch_btn.text = tr("MATCH_BTN_INSTANT_REMATCH")
 	_rematch_btn.custom_minimum_size = Vector2(0, 42)
 	_rematch_btn.pressed.connect(instant_rematch)
 	evb.add_child(_rematch_btn)
 	_char_select_btn = Button.new()
 	_char_select_btn.name = "PostMatchCharSelectButton"
-	_char_select_btn.text = "⚔  SELEZIONA PERSONAGGIO"
+	_char_select_btn.text = tr("MATCH_BTN_SELECT_FIGHTER")
 	_char_select_btn.custom_minimum_size = Vector2(0, 40)
 	_char_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("roster"))
 	evb.add_child(_char_select_btn)
 	_stage_select_btn = Button.new()
 	_stage_select_btn.name = "PostMatchStageSelectButton"
-	_stage_select_btn.text = "🗺  SELEZIONA ARENA"
+	_stage_select_btn.text = tr("MATCH_BTN_SELECT_ARENA")
 	_stage_select_btn.custom_minimum_size = Vector2(0, 40)
 	_stage_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("arenas"))
 	evb.add_child(_stage_select_btn)
 	_end_return_btn = Button.new()
 	_end_return_btn.name = "PostMatchReturnButton"
-	_end_return_btn.text = "TORNA AL TERMINALE"
+	_end_return_btn.text = tr("PAUSE_BTN_RETURN_TERMINAL")
 	_end_return_btn.custom_minimum_size = Vector2(0, 40)
 	_end_return_btn.pressed.connect(_return_to_hub_or_title)
 	evb.add_child(_end_return_btn)
@@ -1321,7 +1321,7 @@ func _build_hud(arena_id: String) -> void:
 	_pause_hold_panel.add_child(hold_vb)
 
 	_pause_hold_lbl = UiThemeFactory.make_label(
-		"2P LOCALE · TIENI PREMUTO PAUSA (0.6s)",
+		tr("MATCH_2P_HOLD_PAUSE"),
 		"caption",
 		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
@@ -1668,7 +1668,7 @@ func _build_training_checklist_panel(parent: Control) -> void:
 		"CHECKLIST 15 MOSSE (0 / 15)", "caption", UiThemeFactory.COL_ACCENT, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
 	)
 	_training_checklist_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.set_accessible_label(_training_checklist_hdr, "Progresso checklist allenamento")
+	UiThemeFactory.set_accessible_label(_training_checklist_hdr, tr("TOURNAMENT_A11Y_CHECKLIST_PROGRESS"))
 	UiThemeFactory.set_accessibility_live(_training_checklist_hdr, AccessibilityServer.LIVE_POLITE)
 	hdr_row.add_child(_training_checklist_hdr)
 
@@ -1679,9 +1679,9 @@ func _build_training_checklist_panel(parent: Control) -> void:
 	UiThemeFactory.apply_caption(clr_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	UiThemeFactory.set_accessible_label(
 		clr_btn,
-		"Azzera checklist allenamento",
-		"Ripristina tutte le 15 mosse della checklist di allenamento",
-		"Azzera checklist allenamento"
+		tr("TOURNAMENT_A11Y_CHECKLIST_CLEAR_NAME"),
+		tr("TOURNAMENT_A11Y_CHECKLIST_CLEAR_DESC"),
+		tr("TOURNAMENT_A11Y_CHECKLIST_CLEAR_NAME")
 	)
 	clr_btn.pressed.connect(
 		func():
@@ -4288,44 +4288,41 @@ func _finish_match() -> void:
 		GameState.active_tournament = TournamentBracket.report_player_result(GameState.active_tournament, p1_won)
 		if bool(GameState.active_tournament.get("completed", false)):
 			var champ: String = str(GameState.active_tournament.get("champion", ""))
-			extra_note = "\nCampione Torneo: %s" % champ.to_upper()
+			extra_note = tr("MATCH_POST_CHAMPION_FMT") % champ.to_upper()
 			if champ == _player_fighter.fighter_id:
 				GameState.record_tournament_bracket_win(
 					int(GameState.active_tournament.get("size", 4)), _player_fighter.fighter_id
 				)
 				recorded_bracket_win = true
 			if _rematch_btn:
-				_rematch_btn.text = "↩  NUOVO TABELLONE"
+				_rematch_btn.text = tr("MATCH_BTN_NEW_BRACKET")
 		else:
 			var nxt: Dictionary = TournamentBracket.get_next_player_match(GameState.active_tournament)
 			extra_note = (
-				"\nProssimo turno: %s vs %s"
+				tr("MATCH_POST_NEXT_ROUND_FMT")
 				% [str(nxt.get("round_label", "")), str(nxt.get("opponent_id", "")).to_upper()]
 			)
 			if _rematch_btn:
-				_rematch_btn.text = "▶  PROSSIMO TURNO"
+				_rematch_btn.text = tr("MATCH_BTN_NEXT_ROUND")
 	elif _rematch_btn:
-		_rematch_btn.text = "↺  RIVINCITA ISTANTANEA"
+		_rematch_btn.text = tr("MATCH_BTN_INSTANT_REMATCH")
 
 	if p1_won:
-		_end_title.text = "VITTORIA! — CAMPIONE"
+		_end_title.text = tr("MATCH_POST_VICTORY_TITLE")
 		UiThemeFactory.set_text_color(_end_title, UiThemeFactory.COL_ACCENT)
 		if not recorded_bracket_win:
 			GameState.record_tournament_win(_player_fighter.fighter_id)
 	else:
-		_end_title.text = ("VITTORIA P2!" if _p2_is_local else "SCONFITTA — RITENTA")
+		_end_title.text = (tr("MATCH_POST_P2_VICTORY_TITLE") if _p2_is_local else tr("MATCH_POST_DEFEAT_TITLE"))
 		UiThemeFactory.set_text_color(_end_title, UiThemeFactory.COL_DANGER)
 	if _end_summary_lbl:
 		var combo_line := (
-			(
-				"Max Combo P1: %d HIT  |  Max Combo P2: %d HIT  •  Durata: %ds"
-				% [_p_max_combo, _e_max_combo, int(roundf(_match_elapsed))]
-			)
+			(tr("MATCH_POST_COMBO_2P_FMT") % [_p_max_combo, _e_max_combo, int(roundf(_match_elapsed))])
 			if _p2_is_local
-			else ("Max Combo P1: %d HIT  •  Durata: %ds" % [_p_max_combo, int(roundf(_match_elapsed))])
+			else (tr("MATCH_POST_COMBO_1P_FMT") % [_p_max_combo, int(roundf(_match_elapsed))])
 		)
 		_end_summary_lbl.text = (
-			"Formato: Best of %d  •  Punteggio: %d - %d\n%s\nDanni Inflitti — P1: %d HP  |  %s: %d HP%s"
+			tr("MATCH_POST_SUMMARY_FMT")
 			% [
 				_best_of,
 				_p_rounds,
@@ -4740,7 +4737,7 @@ func _build_slot_modal_info(slot: int) -> Dictionary:
 			"connected": false,
 			"mode": "pad",
 			"device_id": -1,
-			"label": "DISCONNESSO",
+			"label": tr("RECONNECT_STATUS_DISCONNECTED"),
 		}
 	if dev_id >= 0 and (scheme.begins_with("pad_") or (slot == 1 and _p1_using_gamepad)):
 		var pad_label: String = (
@@ -4754,11 +4751,11 @@ func _build_slot_modal_info(slot: int) -> Dictionary:
 			"device_id": dev_id,
 			"label": pad_label,
 		}
-	var kb_label: String = "TASTIERA / MOUSE"
+	var kb_label: String = tr("INPUT_DEVICE_KBM")
 	if scheme == "kb_shared_p1":
-		kb_label = "TASTIERA (P1)"
+		kb_label = tr("RECONNECT_DEVICE_KB_P1")
 	elif scheme == "kb_shared_p2":
-		kb_label = "TASTIERA (P2)"
+		kb_label = tr("RECONNECT_DEVICE_KB_P2")
 	return {
 		"active": true,
 		"is_cpu": false,

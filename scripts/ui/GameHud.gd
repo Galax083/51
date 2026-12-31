@@ -101,6 +101,10 @@ func _on_settings_changed() -> void:
 func _on_locale_changed(_new_locale: String) -> void:
 	if _overlay_close_btn:
 		_overlay_close_btn.text = tr("UI_CLOSE")
+	if _toast_label:
+		UiThemeFactory.set_accessible_label(_toast_label, tr("HUD_A11Y_TOAST"))
+	if _prompt_label:
+		UiThemeFactory.set_accessible_label(_prompt_label, tr("HUD_A11Y_PROMPT"))
 	_on_combo_points_changed(GameState.combo_points)
 	_refresh_device_ui()
 	if _dialogue_panel and _dialogue_panel.visible:
@@ -375,7 +379,7 @@ func _build_ui() -> void:
 	_toast_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.set_accessible_label(_toast_label, "Notifica HUD")
+	UiThemeFactory.set_accessible_label(_toast_label, tr("HUD_A11Y_TOAST"))
 	UiThemeFactory.set_accessibility_live(_toast_label, AccessibilityServer.LIVE_POLITE)
 	_toast_label.visible = false
 	island.add_child(_toast_label)
@@ -417,7 +421,7 @@ func _build_ui() -> void:
 	_prompt_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.set_accessible_label(_prompt_label, "Suggerimento interazione")
+	UiThemeFactory.set_accessible_label(_prompt_label, tr("HUD_A11Y_PROMPT"))
 	UiThemeFactory.set_accessibility_live(_prompt_label, AccessibilityServer.LIVE_POLITE)
 	_prompt_panel.add_child(_prompt_label)
 

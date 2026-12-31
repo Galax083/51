@@ -33,7 +33,7 @@ const TELEMETRY_FILTERS: Array[Dictionary] = [
 	{"id": "versus", "label": "IDME_FILTER_VERSUS"},
 	{"id": "tournament", "label": "IDME_FILTER_TOURNAMENT"},
 ]
-const TAG_FORMAT_HINT: String = "Formato: 3–16 caratteri (lettere A-Z, numeri 0-9, -, _ o spazi)."
+const TAG_FORMAT_HINT: String = "IDME_TAG_FORMAT_HINT"
 const TAG_RECOVERY_HINT: String = (
 	"Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, "
 	+ "trattino (-), underscore (_) o spazi, poi riprova."
@@ -361,7 +361,7 @@ func _rebuild_onboarding_ui() -> void:
 	)
 	root_vbox.add_child(tag_header)
 
-	var tag_hint_lbl := UiThemeFactory.make_label(TAG_FORMAT_HINT, "caption", UiThemeFactory.COL_MUTED)
+	var tag_hint_lbl := UiThemeFactory.make_label(tr(TAG_FORMAT_HINT), "caption", UiThemeFactory.COL_MUTED)
 	tag_hint_lbl.name = "OnboardingTagFormatHint"
 	root_vbox.add_child(tag_hint_lbl)
 
@@ -376,7 +376,7 @@ func _rebuild_onboarding_ui() -> void:
 	_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tag_input.text_changed.connect(_on_onboarding_tag_changed)
 	_tag_input.text_submitted.connect(_on_onboarding_tag_submitted)
-	UiThemeFactory.set_accessible_label(_tag_input, "Tag investigatore", TAG_FORMAT_HINT)
+	UiThemeFactory.set_accessible_label(_tag_input, tr("IDME_A11Y_TAG_INPUT"), tr(TAG_FORMAT_HINT))
 	tag_row.add_child(_tag_input)
 
 	_onboarding_random_btn = Button.new()
@@ -385,9 +385,9 @@ func _rebuild_onboarding_ui() -> void:
 	_onboarding_random_btn.pressed.connect(_on_random_tag_pressed)
 	UiThemeFactory.set_accessible_label(
 		_onboarding_random_btn,
-		"Genera tag investigatore casuale",
-		"Compila il campo tag con un identificativo predefinito casuale",
-		"Genera un tag investigatore casuale"
+		tr("IDME_A11Y_RANDOM_TAG_NAME"),
+		tr("IDME_A11Y_RANDOM_TAG_DESC"),
+		tr("IDME_A11Y_RANDOM_TAG_TOOLTIP")
 	)
 	tag_row.add_child(_onboarding_random_btn)
 
@@ -969,7 +969,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	acc_tag_lbl.name = "AccountTagLabel"
 	edit_vbox.add_child(acc_tag_lbl)
 
-	var acc_tag_hint_lbl := UiThemeFactory.make_label(TAG_FORMAT_HINT, "caption", UiThemeFactory.COL_MUTED)
+	var acc_tag_hint_lbl := UiThemeFactory.make_label(tr(TAG_FORMAT_HINT), "caption", UiThemeFactory.COL_MUTED)
 	acc_tag_hint_lbl.name = "AccountTagFormatHint"
 	edit_vbox.add_child(acc_tag_hint_lbl)
 
@@ -978,11 +978,11 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 
 	_account_tag_input = LineEdit.new()
 	_account_tag_input.name = "AccountTagInput"
-	_account_tag_input.placeholder_text = "ES. AGENT-47"
+	_account_tag_input.placeholder_text = tr("IDME_TAG_PLACEHOLDER")
 	_account_tag_input.max_length = 16
 	_account_tag_input.text = str(GameState.agent_tag)
 	_account_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.set_accessible_label(_account_tag_input, "Tag investigatore", TAG_FORMAT_HINT)
+	UiThemeFactory.set_accessible_label(_account_tag_input, tr("IDME_A11Y_TAG_INPUT"), tr(TAG_FORMAT_HINT))
 	tag_row.add_child(_account_tag_input)
 
 	_account_apply_btn = Button.new()
@@ -991,7 +991,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(_account_apply_btn)
 
-	var acc_av_lbl := UiThemeFactory.make_label("BADGE / AVATAR INVESTIGATIVO", "caption", UiThemeFactory.COL_DOSSIER)
+	var acc_av_lbl := UiThemeFactory.make_label(tr("IDME_FIELD_AVATAR_BADGE"), "caption", UiThemeFactory.COL_DOSSIER)
 	acc_av_lbl.name = "AccountAvatarLabel"
 	edit_vbox.add_child(acc_av_lbl)
 
@@ -999,7 +999,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected, acc_av_lbl
 	)
 
-	var acc_f_lbl := UiThemeFactory.make_label("FIGHTER PREFERITO IN HUB", "caption", UiThemeFactory.COL_DOSSIER)
+	var acc_f_lbl := UiThemeFactory.make_label(tr("IDME_FIELD_HUB_FIGHTER"), "caption", UiThemeFactory.COL_DOSSIER)
 	acc_f_lbl.name = "AccountFighterLabel"
 	edit_vbox.add_child(acc_f_lbl)
 
@@ -1203,7 +1203,7 @@ func _build_avatar_selector(
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 48)
 		btn.pressed.connect(on_select.bind(av_id))
-		UiThemeFactory.set_accessible_label(btn, "Badge avatar %s" % lbl_text)
+		UiThemeFactory.set_accessible_label(btn, tr("IDME_A11Y_AVATAR_BADGE_FMT") % lbl_text)
 		grid.add_child(btn)
 		if section_label != null:
 			UiThemeFactory.link_labeled_by(btn, [section_label])
@@ -1229,7 +1229,7 @@ func _build_fighter_selector(
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 38)
 		btn.pressed.connect(on_select.bind(fid))
-		UiThemeFactory.set_accessible_label(btn, "Fighter preferito in Hub: %s" % btn.text)
+		UiThemeFactory.set_accessible_label(btn, tr("IDME_A11Y_HUB_FIGHTER_FMT") % btn.text)
 		grid.add_child(btn)
 		if section_label != null:
 			UiThemeFactory.link_labeled_by(btn, [section_label])

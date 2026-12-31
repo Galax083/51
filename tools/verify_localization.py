@@ -13,12 +13,19 @@ TARGET_SCRIPTS = [
     "scripts/autoload/GameState.gd",
     "scripts/autoload/SteamManager.gd",
     "scripts/autoload/InputManager.gd",
+    "scripts/autoload/AudioManager.gd",
     "scripts/ui/InputPromptManager.gd",
     "scripts/data/InputGlyphSet.gd",
     "scripts/hub/HubSceneRouter.gd",
+    "scripts/hub/SlugBunkerHub.gd",
     "scripts/dossier/TopSecretBunkerFile.gd",
     "scripts/ui/IdMeTerminalOverlay.gd",
     "scripts/ui/GameHud.gd",
+    "scripts/ui/GamepadReconnectModal.gd",
+    "scripts/ui/RuntimeRecoveryOverlay.gd",
+    "scripts/ui/ArenaPauseModal.gd",
+    "scripts/ui/MatchPauseOverlay.gd",
+    "scripts/tournament/TournamentMatch.gd",
     "scripts/title/TitleScreen.gd",
     "scripts/data/MoveData.gd",
     "scripts/data/StatModifier.gd",
@@ -196,7 +203,7 @@ def check_code_coverage(pot: dict[str, str], errors: list[str]) -> None:
         for m in re.finditer(r'TranslationServer\.translate\(\s*"([^"]+)"\s*\)', txt):
             referenced.setdefault(m.group(1), set()).add(rel)
         for m in re.finditer(
-            r'"((?:RANK|STEAM_STATUS|INPUT|ROUTER|DOSSIER|IDME|HUD|TITLE|SETTINGS|ALBUM|TOURNAMENT|BUNKER_FILES|RESEARCH|COMMON|UI|MOD|MOVE|DB)_[A-Z0-9_]+)"',
+            r'"((?:RANK|STEAM_STATUS|INPUT|ROUTER|DOSSIER|IDME|HUD|TITLE|SETTINGS|ALBUM|TOURNAMENT|BUNKER_FILES|RESEARCH|COMMON|UI|MOD|MOVE|DB|CAPTION|RECONNECT|RECOVERY|PAUSE|MATCH)_[A-Z0-9_]+|HUB_(?:EXIT|MENU|SAVE|SEALED|STATUS|TELEPORT)_[A-Z0-9_]+)"',
             txt,
         ):
             referenced.setdefault(m.group(1), set()).add(rel)

@@ -254,6 +254,8 @@ func _ready() -> void:
 			and not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
 		):
 			GameState.save_recovery_resolved.connect(_on_save_recovery_resolved)
+		if GameState.has_signal("locale_changed") and not GameState.locale_changed.is_connected(_on_locale_changed):
+			GameState.locale_changed.connect(_on_locale_changed)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
@@ -330,6 +332,8 @@ func _exit_tree() -> void:
 			and GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
 		):
 			GameState.save_recovery_resolved.disconnect(_on_save_recovery_resolved)
+		if GameState.has_signal("locale_changed") and GameState.locale_changed.is_connected(_on_locale_changed):
+			GameState.locale_changed.disconnect(_on_locale_changed)
 	if (
 		has_node("/root/InputPromptManager")
 		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
@@ -834,7 +838,7 @@ func _build_diegetic_cctv_monitor() -> void:
 		Color("#34d97b"),
 		mon_pos,
 		Vector3(deg_to_rad(6.0), atan2(-mon_pos.x, 2.5 - mon_pos.z), 0.0),
-		"CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug.",
+		tr("CAPTION_MONITOR_HUB_CCTV"),
 		true
 	)
 	if monitor == null:
@@ -1325,13 +1329,37 @@ func _make_multi_menu_button(
 	return btn
 
 
+func _on_locale_changed(_new_locale: String) -> void:
+	var was_quick_open: bool = _quick_menu != null and is_instance_valid(_quick_menu) and _quick_menu.visible
+	var was_sealed_open: bool = _sealed_popup != null and is_instance_valid(_sealed_popup) and _sealed_popup.visible
+	var was_exit_open: bool = _exit_modal != null and is_instance_valid(_exit_modal) and _exit_modal.visible
+	var was_rec_open: bool = (
+		_save_recovery_modal != null and is_instance_valid(_save_recovery_modal) and _save_recovery_modal.visible
+	)
+	for overlay_node in [_quick_menu, _sealed_popup, _exit_modal, _save_recovery_modal]:
+		if overlay_node != null and is_instance_valid(overlay_node):
+			overlay_node.queue_free()
+	_build_quick_menu()
+	_build_sealed_popup()
+	_build_exit_modal()
+	_build_save_recovery_modal()
+	if _quick_menu != null:
+		_quick_menu.visible = was_quick_open
+	if _sealed_popup != null:
+		_sealed_popup.visible = was_sealed_open
+	if _exit_modal != null:
+		_exit_modal.visible = was_exit_open
+	if _save_recovery_modal != null:
+		_save_recovery_modal.visible = was_rec_open
+
+
 func _refresh_quick_menu_status_badge() -> void:
 	if _quick_status_badge_lbl == null or not is_instance_valid(_quick_status_badge_lbl):
 		return
 	if has_node("/root/GameState") and GameState.profile_registered:
-		_quick_status_badge_lbl.text = "• AGENTE %s // ID CONNESSO" % str(GameState.agent_tag).to_upper()
+		_quick_status_badge_lbl.text = tr("HUB_STATUS_AGENT_FMT") % str(GameState.agent_tag).to_upper()
 	else:
-		_quick_status_badge_lbl.text = "• OSPITE // ACCESSO RAPIDO"
+		_quick_status_badge_lbl.text = tr("HUB_STATUS_GUEST")
 
 
 func _set_quick_teleport_expanded(expanded: bool) -> void:
@@ -1340,7 +1368,7 @@ func _set_quick_teleport_expanded(expanded: bool) -> void:
 		_quick_teleport_grid.visible = expanded
 	if _quick_teleport_toggle_btn != null and is_instance_valid(_quick_teleport_toggle_btn):
 		var arrow: String = "▴" if expanded else "▾"
-		_quick_teleport_toggle_btn.text = "Teletrasporto Varchi 3D (%d attivi)  %s" % [_quick_teleport_count, arrow]
+		_quick_teleport_toggle_btn.text = tr("HUB_TELEPORT_TOGGLE_FMT") % [_quick_teleport_count, arrow]
 
 
 func _build_quick_menu() -> void:
@@ -1381,13 +1409,13 @@ func _build_quick_menu() -> void:
 	vb.add_child(header_row)
 
 	var title := Label.new()
-	title.text = "MULTI-MENU BUNKER"
+	title.text = tr("HUB_MENU_TITLE")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UiThemeFactory.style_outlined_label(title, 22, UiThemeFactory.COL_TEXT, 4)
 	header_row.add_child(title)
 
-	var status_pill := UiThemeFactory.make_status_pill("• OSPITE // ACCESSO RAPIDO", UiThemeFactory.COL_ACCENT)
+	var status_pill := UiThemeFactory.make_status_pill(tr("HUB_STATUS_GUEST"), UiThemeFactory.COL_ACCENT)
 	status_pill.name = "QuickStatusBadge"
 	status_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for ch: Node in status_pill.get_children():
@@ -1400,7 +1428,7 @@ func _build_quick_menu() -> void:
 	_quick_close_btn = Button.new()
 	_quick_close_btn.name = "QuickCloseBtn"
 	_quick_close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_quick_close_btn.text = "Chiudi [Tab / Esc]"
+	_quick_close_btn.text = tr("HUB_MENU_CLOSE_BTN")
 	_quick_close_btn.pressed.connect(func() -> void: toggle_quick_menu(false))
 	header_row.add_child(_quick_close_btn)
 
@@ -1417,16 +1445,11 @@ func _build_quick_menu() -> void:
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(left_col)
 
-	var left_hdr := UiThemeFactory.make_label("COMBATTIMENTO", "caption", UiThemeFactory.COL_MUTED)
+	var left_hdr := UiThemeFactory.make_label(tr("HUB_MENU_COL_COMBAT"), "caption", UiThemeFactory.COL_MUTED)
 	left_col.add_child(left_hdr)
 
 	var versus_btn := _make_multi_menu_button(
-		"QuickVersusBtn",
-		"VERSUS — SELEZIONA FIGHTER  ›",
-		"Scegli lottatore, arena e avvia il match",
-		UiThemeFactory.COL_ACCENT,
-		true,
-		66.0
+		"QuickVersusBtn", tr("HUB_MENU_VERSUS_TITLE"), tr("HUB_MENU_VERSUS_SUB"), UiThemeFactory.COL_ACCENT, true, 66.0
 	)
 	versus_btn.pressed.connect(
 		func() -> void:
@@ -1440,8 +1463,8 @@ func _build_quick_menu() -> void:
 
 	var training_btn := _make_multi_menu_button(
 		"QuickTrainingBtn",
-		"STANZA ALLENAMENTO  ›",
-		"Avvio diretto training room",
+		tr("HUB_MENU_TRAINING_TITLE"),
+		tr("HUB_MENU_TRAINING_SUB"),
 		UiThemeFactory.COL_ACCENT,
 		false,
 		66.0
@@ -1457,8 +1480,8 @@ func _build_quick_menu() -> void:
 
 	var tournament_btn := _make_multi_menu_button(
 		"QuickTournamentBtn",
-		"TORNEO SHADOWSLUG  ›",
-		"Tabellone torneo 4 / 8 / 16",
+		tr("HUB_MENU_TOURNAMENT_TITLE"),
+		tr("HUB_MENU_TOURNAMENT_SUB"),
 		UiThemeFactory.COL_ACCENT,
 		false,
 		66.0
@@ -1478,11 +1501,16 @@ func _build_quick_menu() -> void:
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right_col)
 
-	var right_hdr := UiThemeFactory.make_label("TERMINALI & SISTEMA", "caption", UiThemeFactory.COL_MUTED)
+	var right_hdr := UiThemeFactory.make_label(tr("HUB_MENU_COL_SYSTEM"), "caption", UiThemeFactory.COL_MUTED)
 	right_col.add_child(right_hdr)
 
 	var dossier_btn := _make_multi_menu_button(
-		"QuickDossierBtn", "TOP SECRET BUNKER FILE", "Schede fighter e database", UiThemeFactory.COL_CYAN, false, 52.0
+		"QuickDossierBtn",
+		tr("HUB_MENU_DOSSIER_TITLE"),
+		tr("HUB_MENU_DOSSIER_SUB"),
+		UiThemeFactory.COL_CYAN,
+		false,
+		52.0
 	)
 	dossier_btn.pressed.connect(
 		func() -> void:
@@ -1494,7 +1522,7 @@ func _build_quick_menu() -> void:
 	right_col.add_child(dossier_btn)
 
 	var idme_btn := _make_multi_menu_button(
-		"QuickIdMeBtn", "ID|ME — PROFILO AGENTE", "Registra account o dossier", UiThemeFactory.COL_ACCENT, false, 52.0
+		"QuickIdMeBtn", tr("HUB_MENU_IDME_TITLE"), tr("HUB_MENU_IDME_SUB"), UiThemeFactory.COL_ACCENT, false, 52.0
 	)
 	idme_btn.pressed.connect(
 		func() -> void:
@@ -1506,7 +1534,12 @@ func _build_quick_menu() -> void:
 	right_col.add_child(idme_btn)
 
 	var settings_btn := _make_multi_menu_button(
-		"QuickSettingsBtn", "IMPOSTAZIONI", "Video, Audio, Controlli", UiThemeFactory.COL_ACCENT, false, 52.0
+		"QuickSettingsBtn",
+		tr("HUB_MENU_SETTINGS_TITLE"),
+		tr("HUB_MENU_SETTINGS_SUB"),
+		UiThemeFactory.COL_ACCENT,
+		false,
+		52.0
 	)
 	settings_btn.pressed.connect(
 		func() -> void:
@@ -1518,7 +1551,7 @@ func _build_quick_menu() -> void:
 	right_col.add_child(settings_btn)
 
 	var exit_btn := _make_multi_menu_button(
-		"QuickExitGameBtn", "DISCONNETTI / ESCI", "", UiThemeFactory.COL_DANGER, false, 42.0
+		"QuickExitGameBtn", tr("HUB_MENU_EXIT_TITLE"), "", UiThemeFactory.COL_DANGER, false, 42.0
 	)
 	exit_btn.pressed.connect(
 		func() -> void:
@@ -1569,9 +1602,7 @@ func _build_quick_menu() -> void:
 	var footer_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(footer_row)
 
-	var prompt_lbl := UiThemeFactory.make_label(
-		"[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga", "caption", UiThemeFactory.COL_MUTED
-	)
+	var prompt_lbl := UiThemeFactory.make_label(tr("HUB_MENU_FOOTER_PROMPT"), "caption", UiThemeFactory.COL_MUTED)
 	prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer_row.add_child(prompt_lbl)
 
@@ -1719,7 +1750,7 @@ func _build_sealed_popup() -> void:
 	var vb := UiThemeFactory.make_vbox(10)
 	card.add_child(vb)
 
-	_sealed_popup_title = UiThemeFactory.make_label("ACCESSO NEGATO", "heading", UiThemeFactory.COL_DANGER)
+	_sealed_popup_title = UiThemeFactory.make_label(tr("HUB_SEALED_TITLE"), "heading", UiThemeFactory.COL_DANGER)
 	vb.add_child(_sealed_popup_title)
 
 	_sealed_popup_msg = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
@@ -1727,7 +1758,7 @@ func _build_sealed_popup() -> void:
 
 	_sealed_popup_close_btn = Button.new()
 	_sealed_popup_close_btn.name = "SealedPopupCloseBtn"
-	_sealed_popup_close_btn.text = "CHIUDI AVVISO [Esc / E]"
+	_sealed_popup_close_btn.text = tr("HUB_SEALED_CLOSE_BTN")
 	_sealed_popup_close_btn.pressed.connect(_close_sealed_popup)
 	vb.add_child(_sealed_popup_close_btn)
 
@@ -1756,12 +1787,10 @@ func _build_exit_modal() -> void:
 	var vb := UiThemeFactory.make_vbox(10)
 	card.add_child(vb)
 
-	var title := UiThemeFactory.make_label("DISCONNETTI TERMINALE // USCIRE?", "heading", UiThemeFactory.COL_WARN)
+	var title := UiThemeFactory.make_label(tr("HUB_EXIT_TITLE"), "heading", UiThemeFactory.COL_WARN)
 	vb.add_child(title)
 
-	var desc := UiThemeFactory.make_label(
-		"Vuoi disconnetterti dal Bunker Slug e chiudere The Slaughter~out!?", "body", UiThemeFactory.COL_TEXT
-	)
+	var desc := UiThemeFactory.make_label(tr("HUB_EXIT_BODY"), "body", UiThemeFactory.COL_TEXT)
 	vb.add_child(desc)
 
 	var row := UiThemeFactory.make_hbox(12)
@@ -1770,14 +1799,14 @@ func _build_exit_modal() -> void:
 	_exit_cancel_btn = Button.new()
 	_exit_cancel_btn.name = "ExitCancelBtn"
 	_exit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_exit_cancel_btn.text = "RESTA NEL BUNKER"
+	_exit_cancel_btn.text = tr("HUB_EXIT_BTN_STAY")
 	_exit_cancel_btn.pressed.connect(_close_exit_modal)
 	row.add_child(_exit_cancel_btn)
 
 	var confirm_btn := Button.new()
 	confirm_btn.name = "ExitConfirmBtn"
 	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	confirm_btn.text = "DISCONNETTI ED ESCI"
+	confirm_btn.text = tr("HUB_EXIT_BTN_QUIT")
 	confirm_btn.pressed.connect(
 		func() -> void:
 			if get_tree() != null:
@@ -1825,7 +1854,7 @@ func _build_save_recovery_modal() -> void:
 	header.alignment = BoxContainer.ALIGNMENT_BEGIN
 	vb.add_child(header)
 
-	var badge_pill := UiThemeFactory.make_status_pill("ERRORE SALVATAGGIO", UiThemeFactory.COL_DANGER)
+	var badge_pill := UiThemeFactory.make_status_pill(tr("HUB_SAVE_REC_BADGE"), UiThemeFactory.COL_DANGER)
 	badge_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	badge_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for ch: Node in badge_pill.get_children():
@@ -1834,18 +1863,14 @@ func _build_save_recovery_modal() -> void:
 	header.add_child(badge_pill)
 
 	var heading := UiThemeFactory.make_label(
-		"RECUPERO PROFILO ID|ME", "heading", UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY
+		tr("HUB_SAVE_REC_HEADING"), "heading", UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY
 	)
 	heading.name = "SaveRecoveryHeading"
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(heading)
 
-	var recovery_body_txt := (
-		"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
-		+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
-	)
-	_save_recovery_body_lbl = UiThemeFactory.make_label(recovery_body_txt, "body", UiThemeFactory.COL_TEXT)
+	_save_recovery_body_lbl = UiThemeFactory.make_label(tr("HUB_SAVE_REC_BODY"), "body", UiThemeFactory.COL_TEXT)
 	_save_recovery_body_lbl.name = "SaveRecoveryBodyLabel"
 	vb.add_child(_save_recovery_body_lbl)
 
@@ -1865,7 +1890,7 @@ func _build_save_recovery_modal() -> void:
 	diag_vb.add_child(_save_recovery_file_lbl)
 
 	_save_recovery_checksum_lbl = UiThemeFactory.make_label(
-		"CHECKSUM SHA256: ERRORE DI INTEGRITÀ", "caption", UiThemeFactory.COL_DANGER.lightened(0.25)
+		tr("HUB_SAVE_REC_CHECKSUM_INTEGRITY"), "caption", UiThemeFactory.COL_DANGER.lightened(0.25)
 	)
 	_save_recovery_checksum_lbl.name = "SaveRecoveryChecksumLabel"
 	diag_vb.add_child(_save_recovery_checksum_lbl)
@@ -1883,7 +1908,7 @@ func _build_save_recovery_modal() -> void:
 	_save_recovery_import_btn.name = "SaveRecoveryImportBtn"
 	_save_recovery_import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_recovery_import_btn.custom_minimum_size = Vector2(0, 44)
-	_save_recovery_import_btn.text = "IMPORTA BACKUP JSON"
+	_save_recovery_import_btn.text = tr("IDME_BTN_IMPORT_BACKUP")
 	UiThemeFactory.apply_button_states(
 		_save_recovery_import_btn,
 		UiThemeFactory.make_button_style(
@@ -1904,7 +1929,7 @@ func _build_save_recovery_modal() -> void:
 	_save_recovery_new_btn.name = "SaveRecoveryNewProfileBtn"
 	_save_recovery_new_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_recovery_new_btn.custom_minimum_size = Vector2(0, 44)
-	_save_recovery_new_btn.text = "CREA NUOVO PROFILO"
+	_save_recovery_new_btn.text = tr("RECOVERY_BTN_NEW_PROFILE")
 	UiThemeFactory.style_button_colors(
 		_save_recovery_new_btn, Color(0.96, 0.94, 0.90, 0.28), Color(0.09, 0.11, 0.10, 0.78), UiThemeFactory.COL_TEXT, 1
 	)
@@ -1912,9 +1937,7 @@ func _build_save_recovery_modal() -> void:
 	actions.add_child(_save_recovery_new_btn)
 	UiFocusManager.wire_horizontal_chain([_save_recovery_import_btn, _save_recovery_new_btn], true)
 
-	var helper_lbl := UiThemeFactory.make_label(
-		"I backup esportati si trovano nella cartella user://backups", "caption", UiThemeFactory.COL_MUTED
-	)
+	var helper_lbl := UiThemeFactory.make_label(tr("HUB_SAVE_REC_HELPER"), "caption", UiThemeFactory.COL_MUTED)
 	helper_lbl.name = "SaveRecoveryHelperLabel"
 	helper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(helper_lbl)
@@ -1935,9 +1958,9 @@ func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
 		_save_recovery_file_lbl.text = "FILE: %s" % (file_path if not file_path.is_empty() else "user://save_data.json")
 	if _save_recovery_checksum_lbl != null:
 		if reason == "checksum_mismatch":
-			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
+			_save_recovery_checksum_lbl.text = tr("HUB_SAVE_REC_CHECKSUM_INTEGRITY")
 		else:
-			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: FILE CORROTTO O NON LEGGIBILE"
+			_save_recovery_checksum_lbl.text = tr("HUB_SAVE_REC_CHECKSUM_CORRUPT")
 	if _save_recovery_feedback_lbl != null:
 		_save_recovery_feedback_lbl.text = ""
 		_save_recovery_feedback_lbl.visible = false

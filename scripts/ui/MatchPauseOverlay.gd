@@ -118,6 +118,9 @@ func _connect_signals() -> void:
 		var cb_set := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
 			gs.connect("settings_changed", cb_set)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb_loc):
+			gs.connect("locale_changed", cb_loc)
 
 
 func _disconnect_signals() -> void:
@@ -126,10 +129,17 @@ func _disconnect_signals() -> void:
 		var cb_set := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
 			gs.disconnect("settings_changed", cb_set)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb_loc):
+			gs.disconnect("locale_changed", cb_loc)
 
 
 func _on_settings_changed() -> void:
 	refresh_high_contrast()
+
+
+func _on_locale_changed(_new_locale: String) -> void:
+	_refresh_all_views()
 
 
 func refresh_high_contrast() -> void:
@@ -434,7 +444,7 @@ func _build_ui() -> void:
 	top_hbox.add_child(cd_badge)
 
 	var cd_badge_lbl := UiThemeFactory.make_label(
-		"3-2-1 CONTO ALLA ROVESCIA AL RIPRISTINO",
+		tr("PAUSE_COUNTDOWN_BADGE"),
 		"caption",
 		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.MAX_TEXT_SCALE,
@@ -471,7 +481,7 @@ func _build_ui() -> void:
 	header_box.add_child(eyebrow)
 
 	var title_lbl := UiThemeFactory.make_label(
-		"PAUSA MATCH",
+		tr("PAUSE_MATCH_TITLE"),
 		"28",
 		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.MAX_TEXT_SCALE,
@@ -489,18 +499,19 @@ func _build_ui() -> void:
 	rail_vbox.add_child(nav_box)
 
 	var nav_defs: Array[Dictionary] = [
-		{"id": TAB_RESUME, "label": "RIPRENDI", "danger": false},
-		{"id": TAB_MOVELIST, "label": "LISTA MOSSE", "danger": false},
-		{"id": TAB_SETTINGS, "label": "IMPOSTAZIONI", "danger": false},
-		{"id": TAB_RESTART, "label": "RICOMINCIA", "danger": false},
-		{"id": TAB_EXIT, "label": "ESCI DAL MATCH", "danger": true},
+		{"id": TAB_RESUME, "l10n": "PAUSE_NAV_RESUME", "danger": false},
+		{"id": TAB_MOVELIST, "l10n": "PAUSE_BTN_MOVELIST", "danger": false},
+		{"id": TAB_SETTINGS, "l10n": "PAUSE_SECTION_SETTINGS", "danger": false},
+		{"id": TAB_RESTART, "l10n": "PAUSE_NAV_RESTART", "danger": false},
+		{"id": TAB_EXIT, "l10n": "PAUSE_NAV_EXIT", "danger": true},
 	]
 	_nav_buttons.clear()
 	for def in nav_defs:
 		var tab_id: int = int(def["id"])
 		var btn := Button.new()
 		btn.name = "PauseNavBtn_%d" % tab_id
-		btn.text = str(def["label"])
+		btn.text = tr(str(def["l10n"]))
+		btn.set_meta("l10n_key", str(def["l10n"]))
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.custom_minimum_size = Vector2(0, 44)
 		btn.focus_mode = Control.FOCUS_ALL
@@ -569,11 +580,7 @@ func _build_ui() -> void:
 	footer_strip.add_child(footer_hbox)
 
 	_footer_hint_lbl = UiThemeFactory.make_label(
-		"Su/Giu Naviga · Invio Conferma · Esc Riprendi",
-		"caption",
-		UiThemeFactory.get_subtext_color(),
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+		tr("PAUSE_FOOTER_HINT"), "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	_footer_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_subtext_labels.append(_footer_hint_lbl)
@@ -594,7 +601,7 @@ func _build_ui() -> void:
 	badge_hbox.add_child(badge_dot)
 
 	_footer_right_lbl = UiThemeFactory.make_label(
-		"2P LOCALE: TIENI PREMUTO PAUSA (0.6S)",
+		tr("PAUSE_FOOTER_2P_HOLD"),
 		"caption",
 		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.MAX_TEXT_SCALE,
@@ -621,7 +628,7 @@ func _build_ui() -> void:
 	cd_card.add_child(cd_vbox)
 
 	var cd_title := UiThemeFactory.make_label(
-		"RIPRESA DEL MATCH", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+		tr("PAUSE_COUNTDOWN_TITLE"), "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	cd_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtext_labels.append(cd_title)
@@ -638,11 +645,7 @@ func _build_ui() -> void:
 	cd_vbox.add_child(_countdown_bar)
 
 	var cd_sub := UiThemeFactory.make_label(
-		"PREPARA I COMANDI · ESC PER ANNULLARE",
-		"caption",
-		UiThemeFactory.get_subtext_color(),
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+		tr("PAUSE_COUNTDOWN_SUB"), "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	cd_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtext_labels.append(cd_sub)
@@ -654,9 +657,7 @@ func _build_resume_pane() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	var hdr := _make_pane_header(
-		"RIPRENDI MATCH", "Il combattimento è sospeso. Riprendi con conto alla rovescia 3-2-1."
-	)
+	var hdr := _make_pane_header(tr("PAUSE_RESUME_PANE_TITLE"), tr("PAUSE_RESUME_PANE_SUB"))
 	vb.add_child(hdr)
 
 	var info_card := PanelContainer.new()
@@ -667,7 +668,11 @@ func _build_resume_pane() -> Control:
 	info_card.add_child(ivb)
 
 	_resume_mode_lbl = UiThemeFactory.make_label(
-		"MODALITÀ: SCONTRO 1V1", "caption", UiThemeFactory.get_accent_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+		tr("PAUSE_RESUME_MODE_1V1_SHORT"),
+		"caption",
+		UiThemeFactory.get_accent_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	_accent_labels.append(_resume_mode_lbl)
 	ivb.add_child(_resume_mode_lbl)
@@ -685,7 +690,7 @@ func _build_resume_pane() -> Control:
 	vb.add_child(spacer)
 
 	_resume_action_btn = Button.new()
-	_resume_action_btn.text = "▶  RIPRENDI IL MATCH (3-2-1)"
+	_resume_action_btn.text = tr("PAUSE_BTN_RESUME_COUNTDOWN")
 	_resume_action_btn.custom_minimum_size = Vector2(0, 46)
 	_resume_action_btn.focus_mode = Control.FOCUS_ALL
 	UiThemeFactory.apply_body(_resume_action_btn)
@@ -708,7 +713,7 @@ func _build_movelist_pane() -> Control:
 	top_row.add_child(title_col)
 
 	_movelist_title_lbl = UiThemeFactory.make_label(
-		"LISTA MOSSE",
+		tr("PAUSE_BTN_MOVELIST"),
 		"title",
 		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.MAX_TEXT_SCALE,
@@ -718,7 +723,7 @@ func _build_movelist_pane() -> Control:
 	title_col.add_child(_movelist_title_lbl)
 
 	_movelist_subtitle_lbl = UiThemeFactory.make_label(
-		"Comandi speciali, combo base e proprietà di guardia",
+		tr("PAUSE_MOVELIST_SUBTITLE"),
 		"caption",
 		UiThemeFactory.get_subtext_color(),
 		UiThemeFactory.MAX_TEXT_SCALE,
@@ -733,7 +738,11 @@ func _build_movelist_pane() -> Control:
 	top_row.add_child(count_badge)
 
 	_movelist_count_lbl = UiThemeFactory.make_label(
-		"0 TECNICHE", "caption", UiThemeFactory.get_accent_color(), UiThemeFactory.MAX_TEXT_SCALE, false
+		tr("PAUSE_MOVELIST_COUNT_FMT") % 0,
+		"caption",
+		UiThemeFactory.get_accent_color(),
+		UiThemeFactory.MAX_TEXT_SCALE,
+		false
 	)
 	_accent_labels.append(_movelist_count_lbl)
 	count_badge.add_child(_movelist_count_lbl)
@@ -767,11 +776,7 @@ func _build_settings_pane() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	vb.add_child(
-		_make_pane_header(
-			"COMANDI & IMPOSTAZIONI", "Modifica grafica e preset di controllo in tempo reale senza perdere il round."
-		)
-	)
+	vb.add_child(_make_pane_header(tr("PAUSE_SETTINGS_PANE_TITLE"), tr("PAUSE_SETTINGS_PANE_SUB")))
 
 	var ctrl_card := PanelContainer.new()
 	_register_flat_panel(ctrl_card, "row", UiThemeFactory.COL_FLAT_BORDER, 12, 8)
@@ -792,19 +797,20 @@ func _build_settings_pane() -> Control:
 	scroll.add_child(list_box)
 
 	var toggle_defs: Array[Dictionary] = [
-		{"key": "auto_camera", "label": "Auto-Cam Fluida (Consigliata)"},
-		{"key": "bloom_enabled", "label": "HDR Glow / Bloom"},
-		{"key": "ssao_enabled", "label": "SSAO"},
-		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica"},
-		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati"},
-		{"key": "gore_enabled", "label": "Gore / Fatality Splatter"},
+		{"key": "auto_camera", "l10n": "SETTINGS_AUTO_CAM_RECOMMENDED"},
+		{"key": "bloom_enabled", "l10n": "SETTINGS_BLOOM"},
+		{"key": "ssao_enabled", "l10n": "SETTINGS_SSAO_SHORT"},
+		{"key": "volumetric_fog_enabled", "l10n": "SETTINGS_VOLUMETRIC_FOG"},
+		{"key": "outline_enabled", "l10n": "SETTINGS_OUTLINE"},
+		{"key": "gore_enabled", "l10n": "SETTINGS_GORE"},
 	]
 	_settings_checks.clear()
 	for t in toggle_defs:
 		var setting_key: String = str(t["key"])
 		var chk := CheckButton.new()
 		chk.name = "SettingToggle_%s" % setting_key
-		chk.text = str(t["label"])
+		chk.text = tr(str(t["l10n"]))
+		chk.set_meta("l10n_key", str(t["l10n"]))
 		chk.focus_mode = Control.FOCUS_ALL
 		chk.custom_minimum_size = Vector2(0, 38)
 		chk.toggled.connect(
@@ -818,7 +824,7 @@ func _build_settings_pane() -> Control:
 
 	_settings_preset_chk = CheckButton.new()
 	_settings_preset_chk.name = "SettingToggle_input_preset"
-	_settings_preset_chk.text = "Preset Comandi: Solo Tastiera (WASD + J/K/L/U/I)"
+	_settings_preset_chk.text = tr("SETTINGS_CONTROLS_KB_ONLY")
 	_settings_preset_chk.focus_mode = Control.FOCUS_ALL
 	_settings_preset_chk.custom_minimum_size = Vector2(0, 38)
 	_settings_preset_chk.toggled.connect(
@@ -839,7 +845,7 @@ func _build_restart_pane() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	vb.add_child(_make_pane_header("RICOMINCIA", "Ripristina lo stato dello scontro in base alla modalità attiva."))
+	vb.add_child(_make_pane_header(tr("PAUSE_NAV_RESTART"), tr("PAUSE_RESTART_PANE_SUB")))
 
 	var card := PanelContainer.new()
 	_register_flat_panel(card, "row", UiThemeFactory.COL_FLAT_BORDER, 16, 14)
@@ -859,7 +865,7 @@ func _build_restart_pane() -> Control:
 	vb.add_child(btn_row)
 
 	_restart_cancel_btn = Button.new()
-	_restart_cancel_btn.text = "ANNULLA"
+	_restart_cancel_btn.text = tr("COMMON_CANCEL")
 	_restart_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_restart_cancel_btn.custom_minimum_size = Vector2(0, 44)
 	_restart_cancel_btn.focus_mode = Control.FOCUS_ALL
@@ -868,7 +874,7 @@ func _build_restart_pane() -> Control:
 	btn_row.add_child(_restart_cancel_btn)
 
 	_restart_confirm_btn = Button.new()
-	_restart_confirm_btn.text = "↺  CONFERMA RIAVVIO"
+	_restart_confirm_btn.text = tr("PAUSE_BTN_CONFIRM_RESTART")
 	_restart_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_restart_confirm_btn.custom_minimum_size = Vector2(0, 44)
 	_restart_confirm_btn.focus_mode = Control.FOCUS_ALL
@@ -884,9 +890,7 @@ func _build_exit_pane() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	var hdr := _make_pane_header(
-		"CONFERMA USCITA DAL MATCH", "Azione irreversibile: conferma prima di lasciare l'arena."
-	)
+	var hdr := _make_pane_header(tr("PAUSE_EXIT_PANE_TITLE"), tr("PAUSE_EXIT_PANE_SUB"))
 	vb.add_child(hdr)
 
 	var warn_card := PanelContainer.new()
@@ -906,7 +910,7 @@ func _build_exit_pane() -> Control:
 
 	_exit_cancel_btn = Button.new()
 	_exit_cancel_btn.name = "ExitCancelButton"
-	_exit_cancel_btn.text = "ANNULLA"
+	_exit_cancel_btn.text = tr("COMMON_CANCEL")
 	_exit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_exit_cancel_btn.custom_minimum_size = Vector2(0, 44)
 	_exit_cancel_btn.focus_mode = Control.FOCUS_ALL
@@ -916,7 +920,7 @@ func _build_exit_pane() -> Control:
 
 	_exit_confirm_btn = Button.new()
 	_exit_confirm_btn.name = "ExitConfirmButton"
-	_exit_confirm_btn.text = "CONFERMA USCITA"
+	_exit_confirm_btn.text = tr("PAUSE_BTN_CONFIRM_EXIT")
 	_exit_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_exit_confirm_btn.custom_minimum_size = Vector2(0, 44)
 	_exit_confirm_btn.focus_mode = Control.FOCUS_ALL
@@ -1080,38 +1084,58 @@ func _refresh_all_views() -> void:
 	if _p1_status_lbl:
 		_p1_status_lbl.text = "P1: %s" % p1_name
 
+	for btn: Button in _nav_buttons:
+		if btn != null and is_instance_valid(btn) and btn.has_meta("l10n_key"):
+			btn.text = tr(str(btn.get_meta("l10n_key")))
+	if _footer_hint_lbl:
+		_footer_hint_lbl.text = tr("PAUSE_FOOTER_HINT")
+	if _resume_action_btn:
+		_resume_action_btn.text = tr("PAUSE_BTN_RESUME_COUNTDOWN")
+	if _restart_cancel_btn:
+		_restart_cancel_btn.text = tr("COMMON_CANCEL")
+	if _exit_cancel_btn:
+		_exit_cancel_btn.text = tr("COMMON_CANCEL")
+	if _exit_confirm_btn:
+		_exit_confirm_btn.text = tr("PAUSE_BTN_CONFIRM_EXIT")
+	for key_var in _settings_checks.keys():
+		var chk: CheckButton = _settings_checks[str(key_var)] as CheckButton
+		if chk != null and is_instance_valid(chk) and chk.has_meta("l10n_key"):
+			chk.text = tr(str(chk.get_meta("l10n_key")))
+	if _settings_preset_chk != null and is_instance_valid(_settings_preset_chk):
+		_settings_preset_chk.text = tr("SETTINGS_CONTROLS_KB_ONLY")
+
 	if _context_lbl:
 		if _is_training:
-			_context_lbl.text = "STANZA ALLENAMENTO · %s · FREE PRACTICE" % _arena_name.to_upper()
+			_context_lbl.text = tr("PAUSE_CTX_TRAINING_FMT") % _arena_name.to_upper()
 		elif _match_mode == "tournament_bracket":
-			_context_lbl.text = "TORNEO SHADOW SLUG · ROUND %d · BO%d" % [_round_num, _best_of]
+			_context_lbl.text = tr("PAUSE_CTX_TOURNAMENT_FMT") % [_round_num, _best_of]
 		elif _p2_is_local:
-			_context_lbl.text = "1V1 LOCALE · ROUND %d · BO%d" % [_round_num, _best_of]
+			_context_lbl.text = tr("PAUSE_CTX_LOCAL_1V1_FMT") % [_round_num, _best_of]
 		else:
-			_context_lbl.text = "SCONTRO 1V1 · ROUND %d · BO%d" % [_round_num, _best_of]
+			_context_lbl.text = tr("PAUSE_CTX_1V1_FMT") % [_round_num, _best_of]
 
 	if _footer_right_lbl:
 		if _p2_is_local:
-			_footer_right_lbl.text = "2P LOCALE: TIENI PREMUTO PAUSA (0.6S)"
+			_footer_right_lbl.text = tr("PAUSE_FOOTER_2P_HOLD")
 		else:
-			_footer_right_lbl.text = "INPUT: %s" % InputPromptManager.get_device_label()
+			_footer_right_lbl.text = tr("PAUSE_FOOTER_INPUT_FMT") % InputPromptManager.get_device_label()
 
 	if _resume_mode_lbl:
 		if _is_training:
-			_resume_mode_lbl.text = "MODALITÀ: STANZA DELL'ALLENAMENTO"
+			_resume_mode_lbl.text = tr("PAUSE_RESUME_MODE_TRAINING")
 		elif _match_mode == "tournament_bracket":
-			_resume_mode_lbl.text = "MODALITÀ: TORNEO SHADOW SLUG (BO%d)" % _best_of
+			_resume_mode_lbl.text = tr("PAUSE_RESUME_MODE_TOURNAMENT_FMT") % _best_of
 		elif _p2_is_local:
-			_resume_mode_lbl.text = "MODALITÀ: 1V1 LOCALE (2P · HOLD-TO-PAUSE ATTIVO)"
+			_resume_mode_lbl.text = tr("PAUSE_RESUME_MODE_LOCAL_2P")
 		else:
-			_resume_mode_lbl.text = "MODALITÀ: SCONTRO 1V1 (BO%d)" % _best_of
+			_resume_mode_lbl.text = tr("PAUSE_RESUME_MODE_1V1_FMT") % _best_of
 
 	if _resume_summary_lbl:
 		if _is_training:
-			_resume_summary_lbl.text = "%s vs %s (Dummy)\nArena: %s" % [p1_name, p2_name, _arena_name]
+			_resume_summary_lbl.text = tr("PAUSE_RESUME_SUMMARY_TRAINING_FMT") % [p1_name, p2_name, _arena_name]
 		else:
 			_resume_summary_lbl.text = (
-				"%s (%d)  vs  %s (%d)\nRound %d · Arena: %s"
+				tr("PAUSE_RESUME_SUMMARY_MATCH_FMT")
 				% [p1_name, _p1_rounds, p2_name, _p2_rounds, _round_num, _arena_name]
 			)
 
@@ -1129,17 +1153,17 @@ func _refresh_movelist_rows() -> void:
 
 	var p1_name: String = _get_fighter_display_name(_p1_fighter, "FIGHTER")
 	if _movelist_title_lbl:
-		_movelist_title_lbl.text = "LISTA MOSSE: %s" % p1_name
+		_movelist_title_lbl.text = tr("PAUSE_MOVELIST_TITLE_FMT") % p1_name
 
 	if _p1_fighter == null or not is_instance_valid(_p1_fighter):
 		if _movelist_count_lbl:
-			_movelist_count_lbl.text = "0 TECNICHE"
+			_movelist_count_lbl.text = tr("PAUSE_MOVELIST_COUNT_FMT") % 0
 		return
 
 	var ms: Dictionary = _p1_fighter.moveset
 	var fd: FighterData = _p1_fighter.fighter_data
 	if _movelist_subtitle_lbl:
-		var archetype: String = str(ms.get("archetype", "Comandi speciali, combo base e proprietà di guardia"))
+		var archetype: String = str(ms.get("archetype", tr("PAUSE_MOVELIST_SUBTITLE")))
 		_movelist_subtitle_lbl.text = "%s · %s" % [archetype, InputPromptManager.get_device_label()]
 
 	var row_count: int = 0
@@ -1156,25 +1180,27 @@ func _refresh_movelist_rows() -> void:
 				{"text": frame_txt, "style": "muted"},
 			]
 			if mv.breaks_guard:
-				badges.append({"text": "IMPARABILE", "style": "danger"})
+				badges.append({"text": tr("PAUSE_MOVE_BADGE_UNBLOCKABLE"), "style": "danger"})
 			elif mv.hits_low:
-				badges.append({"text": "BASSO", "style": "muted"})
+				badges.append({"text": tr("PAUSE_MOVE_BADGE_LOW"), "style": "muted"})
 			elif mv.super_armor:
-				badges.append({"text": "ARMOR", "style": "accent"})
+				badges.append({"text": tr("PAUSE_MOVE_BADGE_ARMOR"), "style": "accent"})
 			if mv.launch_velocity > 0.0:
-				badges.append({"text": "LAUNCH", "style": "accent"})
+				badges.append({"text": tr("PAUSE_MOVE_BADGE_LAUNCH"), "style": "accent"})
 			if mv.sp_cost > 0.0:
 				badges.append({"text": "%d SP" % int(mv.sp_cost), "style": "accent"})
 			elif mv.jp_cost > 0.0:
 				badges.append({"text": "%d JP" % int(mv.jp_cost), "style": "danger"})
-			_movelist_rows_box.add_child(_make_move_row("%02d. %s" % [mv.slot_index, mv.move_name], input_txt, badges))
+			_movelist_rows_box.add_child(
+				_make_move_row("%02d. %s" % [mv.slot_index, mv.get_localized_name()], input_txt, badges)
+			)
 	else:
 		var btns: Dictionary = ms.get("buttons", {})
 		var fallback_rows: Array[Dictionary] = [
-			{"name": str(btns.get("1", {}).get("name", "Attacco Leggero")), "input": "{LIGHT}"},
-			{"name": str(btns.get("2", {}).get("name", "Attacco Pesante")), "input": "{HEAVY}"},
-			{"name": "Sostituzione L1", "input": "{SUBSTITUTION}"},
-			{"name": str(btns.get("4", {}).get("name", "Tecnica Speciale")), "input": "{SPECIAL}"},
+			{"name": str(btns.get("1", {}).get("name", tr("PAUSE_MOVE_FALLBACK_LIGHT"))), "input": "{LIGHT}"},
+			{"name": str(btns.get("2", {}).get("name", tr("PAUSE_MOVE_FALLBACK_HEAVY"))), "input": "{HEAVY}"},
+			{"name": tr("PAUSE_MOVE_FALLBACK_SUB"), "input": "{SUBSTITUTION}"},
+			{"name": str(btns.get("4", {}).get("name", tr("PAUSE_MOVE_FALLBACK_SPECIAL"))), "input": "{SPECIAL}"},
 		]
 		for fr in fallback_rows:
 			row_count += 1
@@ -1183,11 +1209,9 @@ func _refresh_movelist_rows() -> void:
 			)
 
 	if _movelist_count_lbl:
-		_movelist_count_lbl.text = "%d TECNICHE" % row_count
+		_movelist_count_lbl.text = tr("PAUSE_MOVELIST_COUNT_FMT") % row_count
 	if _movelist_footer_lbl:
-		_movelist_footer_lbl.text = InputPromptManager.format_tokens(
-			"PRESA {GRAB}  ·  PARATA {BLOCK}  ·  DASH {DASH}  ·  SOSTITUZIONE {SUBSTITUTION}"
-		)
+		_movelist_footer_lbl.text = InputPromptManager.format_tokens(tr("PAUSE_MOVELIST_FOOTER"))
 
 
 func _make_move_row(move_name: String, input_str: String, badges: Array[Dictionary]) -> PanelContainer:
@@ -1269,47 +1293,29 @@ func _sync_settings_toggles() -> void:
 func _refresh_settings_controls_text() -> void:
 	if _settings_controls_lbl == null:
 		return
-	var raw: String = (
-		(
-			"Dispositivo: %s\n{MOVE} Muovi  ·  {LIGHT} Leggero  ·  {HEAVY} Pesante  ·  "
-			+ "{SPECIAL} Speciale  ·  {GRAB} Presa  ·  {BLOCK} Parata  ·  {DASH} Dash"
-		)
-		% InputPromptManager.get_device_label()
-	)
+	var raw: String = tr("PAUSE_SETTINGS_CONTROLS_FMT") % InputPromptManager.get_device_label()
 	_settings_controls_lbl.text = InputPromptManager.format_tokens(raw)
 
 
 func _refresh_restart_and_exit_copy() -> void:
 	if _restart_desc_lbl and _restart_confirm_btn:
 		if _is_training:
-			_restart_desc_lbl.text = (
-				"Stanza dell'Allenamento: ripristina immediatamente le posizioni dei fighter, "
-				+ "HP, barre SP/JP e stato del dummy."
-			)
-			_restart_confirm_btn.text = "↺  RESET ALLENAMENTO"
+			_restart_desc_lbl.text = tr("PAUSE_RESTART_DESC_TRAINING")
+			_restart_confirm_btn.text = tr("PAUSE_BTN_RESET_TRAINING")
 		elif _match_mode == "tournament_bracket":
-			_restart_desc_lbl.text = (
-				"Torneo Shadow Slug: riavviare questo incontro azzererà i round del match "
-				+ "di tabellone corrente e ripartirà dal Round 1. Confermi?"
-			)
-			_restart_confirm_btn.text = "↺  CONFERMA RIAVVIO TORNEO"
+			_restart_desc_lbl.text = tr("PAUSE_RESTART_DESC_TOURNAMENT")
+			_restart_confirm_btn.text = tr("PAUSE_BTN_CONFIRM_RESTART_TOURNAMENT")
 		else:
-			_restart_desc_lbl.text = "Scontro 1v1: riavvia istantaneamente la partita dal Round 1 con punteggio 0 - 0."
-			_restart_confirm_btn.text = "↺  RIVINCITA ISTANTANEA"
+			_restart_desc_lbl.text = tr("PAUSE_RESTART_DESC_1V1")
+			_restart_confirm_btn.text = tr("MATCH_BTN_INSTANT_REMATCH")
 
 	if _exit_warn_lbl:
 		if _is_training:
-			_exit_warn_lbl.text = "Stai per uscire dalla Stanza dell'Allenamento e tornare al terminale / hub. Vuoi continuare?"
+			_exit_warn_lbl.text = tr("PAUSE_EXIT_WARN_TRAINING")
 		elif _match_mode == "tournament_bracket":
-			_exit_warn_lbl.text = (
-				"ATTENZIONE: uscire ora interromperà il match di torneo in corso "
-				+ "(forfait del round attivo) e tornerai al terminale. Confermi l'uscita?"
-			)
+			_exit_warn_lbl.text = tr("PAUSE_EXIT_WARN_TOURNAMENT")
 		else:
-			_exit_warn_lbl.text = (
-				"ATTENZIONE: uscire ora terminerà lo scontro in corso senza registrare il risultato. "
-				+ "Confermi l'uscita?"
-			)
+			_exit_warn_lbl.text = tr("PAUSE_EXIT_WARN_1V1")
 
 
 func _on_restart_confirmed() -> void:
