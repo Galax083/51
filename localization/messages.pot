@@ -2877,7 +2877,19 @@ msgid "TOURNAMENT_BEST_OF_5"
 msgstr ""
 
 #: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_BYE_BADGE"
+msgstr ""
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_CHAMPION_HEADER"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_BRACKET_COMPLETED"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_EMPTY_HINT"
 msgstr ""
 
 #: scripts/title/TitleScreen.gd
@@ -2888,12 +2900,60 @@ msgstr ""
 msgid "TOURNAMENT_BRACKET_IN_PROGRESS"
 msgstr ""
 
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_NEXT_BADGE"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_OVERWRITE_CANCEL"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_OVERWRITE_CONFIRM"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_OVERWRITE_WARN"
+msgstr ""
+
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_BRACKET_PARTICIPANTS"
 msgstr ""
 
 #: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_BRACKET_RESUME_BTN"
+msgstr ""
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_FINAL"
+msgstr ""
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_PRELIM"
+msgstr ""
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_QF"
+msgstr ""
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_R16"
+msgstr ""
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_ROUND_SF"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_BRACKET_START_BTN"
+msgstr ""
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_TBD"
+msgstr ""
+
+#: scripts/ui/TournamentBracketTree.gd
+msgid "TOURNAMENT_BRACKET_WINNER_BADGE"
 msgstr ""
 
 #: scripts/title/TitleScreen.gd
