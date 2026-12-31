@@ -178,16 +178,6 @@ var _exit_modal: Control = null
 var _exit_modal_open: bool = false
 var _exit_cancel_btn: Button = null
 var _exit_modal_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
-var _save_recovery_modal: Control = null
-var _save_recovery_open: bool = false
-var _save_recovery_body_lbl: Label = null
-var _save_recovery_file_lbl: Label = null
-var _save_recovery_checksum_lbl: Label = null
-var _save_recovery_feedback_lbl: Label = null
-var _save_recovery_import_btn: Button = null
-var _save_recovery_new_btn: Button = null
-var _save_recovery_import_dialog: FileDialog = null
-var _save_recovery_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _hint_bar_lbl: Label = null
 
 # Overlay riutilizzabile (TitleScreen.gd) per Alpha 0.2 -> 0.3
@@ -235,7 +225,6 @@ func _ready() -> void:
 	_build_quick_menu()
 	_build_sealed_popup()
 	_build_exit_modal()
-	_build_save_recovery_modal()
 
 	RenderPipeline2026.configure_viewport(get_viewport())
 	var max_sh: int = RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
@@ -254,6 +243,17 @@ func _ready() -> void:
 			and not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
 		):
 			GameState.save_recovery_resolved.connect(_on_save_recovery_resolved)
+	if has_node("/root/RuntimeRecoveryOverlay"):
+		var rro_conn: Node = get_node("/root/RuntimeRecoveryOverlay")
+		var cb_rro_open := Callable(self, "_on_runtime_recovery_opened")
+		if rro_conn.has_signal("recovery_opened") and not rro_conn.is_connected("recovery_opened", cb_rro_open):
+			rro_conn.connect("recovery_opened", cb_rro_open)
+		var cb_rro_dismiss := Callable(self, "_on_runtime_recovery_dismissed")
+		if (
+			rro_conn.has_signal("recovery_dismissed")
+			and not rro_conn.is_connected("recovery_dismissed", cb_rro_dismiss)
+		):
+			rro_conn.connect("recovery_dismissed", cb_rro_dismiss)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
@@ -278,9 +278,11 @@ func _ready() -> void:
 		if recovery_status == "failed" or GameState.save_recovery_pending:
 			if has_node("/root/RuntimeRecoveryOverlay"):
 				var rro: Node = get_node("/root/RuntimeRecoveryOverlay")
-				if rro.has_method("is_recovery_visible") and bool(rro.call("is_recovery_visible")):
-					rro.call("dismiss", "hub_modal")
-			_open_save_recovery_modal(recovery_notice)
+				if rro.has_method("refresh_save_backups"):
+					rro.call("refresh_save_backups")
+			if _player != null:
+				_player.set_movement_locked(true)
+				_player.set_mouse_capture(false)
 		elif recovery_status == "recovered_bak":
 			GameState.consume_auto_login_banner()
 			var bak_msg: String = str(
@@ -301,11 +303,7 @@ func _ready() -> void:
 			if not welcome_msg.is_empty():
 				show_toast(welcome_msg, 3.6)
 
-	if (
-		not _id_me_open
-		and not _save_recovery_open
-		and not (has_node("/root/GameState") and GameState.save_recovery_pending)
-	):
+	if not _id_me_open and not _is_runtime_recovery_active():
 		if has_node("/root/HubSceneRouter"):
 			var pending_ov: String = str(get_node("/root/HubSceneRouter").call("consume_pending_hub_overlay"))
 			if not pending_ov.is_empty():
@@ -317,7 +315,6 @@ func _exit_tree() -> void:
 	_quick_menu_focus_scope.close(false)
 	_sealed_popup_focus_scope.close(false)
 	_exit_modal_focus_scope.close(false)
-	_save_recovery_focus_scope.close(false)
 	if has_node("/root/GameState"):
 		if GameState.settings_changed.is_connected(_on_settings_changed):
 			GameState.settings_changed.disconnect(_on_settings_changed)
@@ -330,6 +327,14 @@ func _exit_tree() -> void:
 			and GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
 		):
 			GameState.save_recovery_resolved.disconnect(_on_save_recovery_resolved)
+	if has_node("/root/RuntimeRecoveryOverlay"):
+		var rro_disc: Node = get_node("/root/RuntimeRecoveryOverlay")
+		var cb_rro_open := Callable(self, "_on_runtime_recovery_opened")
+		if rro_disc.has_signal("recovery_opened") and rro_disc.is_connected("recovery_opened", cb_rro_open):
+			rro_disc.disconnect("recovery_opened", cb_rro_open)
+		var cb_rro_dismiss := Callable(self, "_on_runtime_recovery_dismissed")
+		if rro_disc.has_signal("recovery_dismissed") and rro_disc.is_connected("recovery_dismissed", cb_rro_dismiss):
+			rro_disc.disconnect("recovery_dismissed", cb_rro_dismiss)
 	if (
 		has_node("/root/InputPromptManager")
 		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
@@ -1787,225 +1792,26 @@ func _build_exit_modal() -> void:
 	UiFocusManager.wire_horizontal_chain([_exit_cancel_btn, confirm_btn], true)
 
 
-func _build_save_recovery_modal() -> void:
-	_save_recovery_modal = Control.new()
-	_save_recovery_modal.name = "SaveRecoveryModalOverlay"
-	_save_recovery_modal.theme = _ui_theme
-	_save_recovery_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_save_recovery_modal.mouse_filter = Control.MOUSE_FILTER_STOP
-	_save_recovery_modal.visible = false
-	_hud_layer.add_child(_save_recovery_modal)
-
-	var dim := ColorRect.new()
-	dim.name = "SaveRecoveryDim"
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.015, 0.025, 0.02, 0.90)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_save_recovery_modal.add_child(dim)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_save_recovery_modal.add_child(center)
-
-	var card := UiThemeFactory.make_styled_panel(
-		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY)
-	)
-	card.name = "SaveRecoveryCard"
-	card.custom_minimum_size = Vector2(560, 0)
-	center.add_child(card)
-	UiThemeFactory.add_corner_brackets(card, UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, 22.0, 1.3)
-
-	var margin := UiThemeFactory.make_margin(24, 22, 24, 20)
-	card.add_child(margin)
-
-	var vb := UiThemeFactory.make_vbox(14)
-	margin.add_child(vb)
-
-	var header := UiThemeFactory.make_hbox(12)
-	header.alignment = BoxContainer.ALIGNMENT_BEGIN
-	vb.add_child(header)
-
-	var badge_pill := UiThemeFactory.make_status_pill("ERRORE SALVATAGGIO", UiThemeFactory.COL_DANGER)
-	badge_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	badge_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for ch: Node in badge_pill.get_children():
-		if ch is Label:
-			(ch as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
-	header.add_child(badge_pill)
-
-	var heading := UiThemeFactory.make_label(
-		"RECUPERO PROFILO ID|ME", "heading", UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY
-	)
-	heading.name = "SaveRecoveryHeading"
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	header.add_child(heading)
-
-	var recovery_body_txt := (
-		"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
-		+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
-	)
-	_save_recovery_body_lbl = UiThemeFactory.make_label(recovery_body_txt, "body", UiThemeFactory.COL_TEXT)
-	_save_recovery_body_lbl.name = "SaveRecoveryBodyLabel"
-	vb.add_child(_save_recovery_body_lbl)
-
-	var diag_panel := UiThemeFactory.make_styled_panel(
-		UiThemeFactory.make_panel_style(Color(0.56, 0.66, 0.60, 0.28), Color(0.024, 0.039, 0.031, 0.92), 1, 6, 14, 10)
-	)
-	diag_panel.name = "SaveRecoveryDiagBox"
-	vb.add_child(diag_panel)
-
-	var diag_vb := UiThemeFactory.make_vbox(4)
-	diag_panel.add_child(diag_vb)
-
-	_save_recovery_file_lbl = UiThemeFactory.make_label(
-		"FILE: user://save_data.json", "caption", UiThemeFactory.COL_MUTED
-	)
-	_save_recovery_file_lbl.name = "SaveRecoveryFileLabel"
-	diag_vb.add_child(_save_recovery_file_lbl)
-
-	_save_recovery_checksum_lbl = UiThemeFactory.make_label(
-		"CHECKSUM SHA256: ERRORE DI INTEGRITÀ", "caption", UiThemeFactory.COL_DANGER.lightened(0.25)
-	)
-	_save_recovery_checksum_lbl.name = "SaveRecoveryChecksumLabel"
-	diag_vb.add_child(_save_recovery_checksum_lbl)
-
-	_save_recovery_feedback_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_DANGER)
-	_save_recovery_feedback_lbl.name = "SaveRecoveryFeedbackLabel"
-	_save_recovery_feedback_lbl.visible = false
-	vb.add_child(_save_recovery_feedback_lbl)
-
-	var actions := UiThemeFactory.make_hbox(14)
-	actions.name = "SaveRecoveryActionsRow"
-	vb.add_child(actions)
-
-	_save_recovery_import_btn = Button.new()
-	_save_recovery_import_btn.name = "SaveRecoveryImportBtn"
-	_save_recovery_import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_save_recovery_import_btn.custom_minimum_size = Vector2(0, 44)
-	_save_recovery_import_btn.text = "IMPORTA BACKUP JSON"
-	UiThemeFactory.apply_button_states(
-		_save_recovery_import_btn,
-		UiThemeFactory.make_button_style(
-			UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY, 1
-		),
-		UiThemeFactory.make_button_style(
-			UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY.lightened(0.15),
-			UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY.lightened(0.15),
-			1
-		)
-	)
-	UiThemeFactory.set_text_color(_save_recovery_import_btn, UiThemeFactory.COL_CRT_BG)
-	UiThemeFactory.set_text_color(_save_recovery_import_btn, UiThemeFactory.COL_CRT_BG, "font_hover_color")
-	_save_recovery_import_btn.pressed.connect(_on_save_recovery_import_pressed)
-	actions.add_child(_save_recovery_import_btn)
-
-	_save_recovery_new_btn = Button.new()
-	_save_recovery_new_btn.name = "SaveRecoveryNewProfileBtn"
-	_save_recovery_new_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_save_recovery_new_btn.custom_minimum_size = Vector2(0, 44)
-	_save_recovery_new_btn.text = "CREA NUOVO PROFILO"
-	UiThemeFactory.style_button_colors(
-		_save_recovery_new_btn, Color(0.96, 0.94, 0.90, 0.28), Color(0.09, 0.11, 0.10, 0.78), UiThemeFactory.COL_TEXT, 1
-	)
-	_save_recovery_new_btn.pressed.connect(_on_save_recovery_new_profile_pressed)
-	actions.add_child(_save_recovery_new_btn)
-	UiFocusManager.wire_horizontal_chain([_save_recovery_import_btn, _save_recovery_new_btn], true)
-
-	var helper_lbl := UiThemeFactory.make_label(
-		"I backup esportati si trovano nella cartella user://backups", "caption", UiThemeFactory.COL_MUTED
-	)
-	helper_lbl.name = "SaveRecoveryHelperLabel"
-	helper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(helper_lbl)
+func _is_runtime_recovery_active() -> bool:
+	if has_node("/root/GameState") and GameState.save_recovery_pending:
+		return true
+	if has_node("/root/RuntimeRecoveryOverlay"):
+		var rro: Node = get_node("/root/RuntimeRecoveryOverlay")
+		if rro.has_method("is_recovery_visible") and bool(rro.call("is_recovery_visible")):
+			return true
+	return false
 
 
-func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
-	_save_recovery_open = true
-	var file_path: String = str(notice.get("file_path", ""))
-	if file_path.is_empty() and has_node("/root/GameState"):
-		file_path = str(GameState.last_recovery_context.get("file_path", GameState.SAVE_DATA_PATH))
-	var reason: String = str(notice.get("reason", ""))
-	if reason.is_empty() and has_node("/root/GameState"):
-		reason = str(GameState.last_recovery_context.get("reason", "corrupted"))
-	var body_txt: String = str(notice.get("message", ""))
-	if not body_txt.is_empty() and _save_recovery_body_lbl != null:
-		_save_recovery_body_lbl.text = body_txt
-	if _save_recovery_file_lbl != null:
-		_save_recovery_file_lbl.text = "FILE: %s" % (file_path if not file_path.is_empty() else "user://save_data.json")
-	if _save_recovery_checksum_lbl != null:
-		if reason == "checksum_mismatch":
-			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
-		else:
-			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: FILE CORROTTO O NON LEGGIBILE"
-	if _save_recovery_feedback_lbl != null:
-		_save_recovery_feedback_lbl.text = ""
-		_save_recovery_feedback_lbl.visible = false
-	if _save_recovery_modal != null:
-		_save_recovery_modal.visible = true
+func _on_runtime_recovery_opened(_category: String, _details: Dictionary) -> void:
 	if _player != null:
 		_sync_player_modal_lock()
 		_player.set_mouse_capture(false)
-	_save_recovery_focus_scope.open(
-		_save_recovery_modal,
-		_save_recovery_import_btn,
-		_save_recovery_new_btn,
-		[],
-		null,
-		20,
-		Callable(self, "_on_save_recovery_cancel_blocked")
-	)
 
 
-func _on_save_recovery_cancel_blocked() -> void:
-	pass
-
-
-func _close_save_recovery_modal() -> void:
-	_save_recovery_open = false
-	if _save_recovery_modal != null:
-		_save_recovery_modal.visible = false
-	_save_recovery_focus_scope.close(true)
+func _on_runtime_recovery_dismissed(_action: String) -> void:
 	_sync_player_modal_lock()
-	ensure_camera_active()
-
-
-func _on_save_recovery_import_pressed() -> void:
-	var backups_abs: String = ProjectSettings.globalize_path("user://backups")
-	DirAccess.make_dir_recursive_absolute(backups_abs)
-	if _save_recovery_import_dialog == null or not is_instance_valid(_save_recovery_import_dialog):
-		_save_recovery_import_dialog = FileDialog.new()
-		_save_recovery_import_dialog.name = "SaveRecoveryImportDialog"
-		_save_recovery_import_dialog.title = "Seleziona Backup Profilo JSON"
-		_save_recovery_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-		_save_recovery_import_dialog.access = FileDialog.ACCESS_USERDATA
-		_save_recovery_import_dialog.filters = PackedStringArray(["*.json ; Backup JSON"])
-		_save_recovery_import_dialog.file_selected.connect(_on_save_recovery_file_selected)
-		_save_recovery_modal.add_child(_save_recovery_import_dialog)
-	_save_recovery_import_dialog.current_dir = "user://backups"
-	if DisplayServer.get_name() != "headless":
-		_save_recovery_import_dialog.popup_centered_ratio(0.65)
-
-
-func _on_save_recovery_file_selected(path: String) -> void:
-	if not has_node("/root/GameState"):
-		return
-	var res: Dictionary = GameState.import_profile_backup(path)
-	if bool(res.get("ok", false)):
-		_close_save_recovery_modal()
-		_refresh_quick_menu_status_badge()
-		if _player != null:
-			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
-		show_toast("BACKUP RIPRISTINATO: %s // ID CONNESSO" % GameState.agent_tag, 4.0)
-	elif _save_recovery_feedback_lbl != null:
-		_save_recovery_feedback_lbl.text = str(res.get("error", "Errore importazione backup JSON."))
-		_save_recovery_feedback_lbl.visible = true
-
-
-func _on_save_recovery_new_profile_pressed() -> void:
-	_close_save_recovery_modal()
-	if has_node("/root/GameState"):
-		GameState.confirm_new_profile_after_corruption()
+	if not _has_any_modal_open():
+		ensure_camera_active()
 
 
 func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
@@ -2018,7 +1824,7 @@ func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 
 func _has_any_modal_open() -> bool:
 	return (
-		_save_recovery_open
+		_is_runtime_recovery_active()
 		or _quick_menu_open
 		or _overlay_open
 		or _id_me_open
@@ -2031,7 +1837,10 @@ func _has_any_modal_open() -> bool:
 func _sync_player_modal_lock() -> void:
 	if _player == null:
 		return
-	_player.set_movement_locked(_has_any_modal_open())
+	var locked: bool = _has_any_modal_open()
+	_player.set_movement_locked(locked)
+	if locked:
+		_player.set_mouse_capture(false)
 
 
 func _on_quick_menu_cancel() -> void:
@@ -2040,7 +1849,7 @@ func _on_quick_menu_cancel() -> void:
 
 func toggle_quick_menu(force_state: Variant = null) -> void:
 	var next: bool = (not _quick_menu_open) if force_state == null else bool(force_state)
-	if next and _save_recovery_open:
+	if next and _is_runtime_recovery_active():
 		return
 	_quick_menu_open = next
 	if next:
@@ -2053,7 +1862,7 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 		_sync_player_modal_lock()
 		if next:
 			_player.set_mouse_capture(false)
-		else:
+		elif not _is_runtime_recovery_active():
 			ensure_camera_active()
 	if next:
 		_quick_menu_focus_scope.open(
@@ -2135,9 +1944,6 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _save_recovery_open and _save_recovery_modal != null and _save_recovery_modal.visible:
-		if _save_recovery_focus_scope.handle_input(event):
-			return
 	if _exit_modal_open and _exit_modal != null and _exit_modal.visible:
 		if _exit_modal_focus_scope.handle_input(event):
 			return
@@ -2150,13 +1956,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _save_recovery_open:
-		if (
-			event.is_action_pressed("pause")
-			or event.is_action_pressed("ui_cancel")
-			or event.is_action_pressed("hub_quick_menu")
-		):
-			get_viewport().set_input_as_handled()
+	if _is_runtime_recovery_active():
 		return
 
 	if _id_me_open:
@@ -2492,14 +2292,14 @@ func _on_profile_switched(_uid: String) -> void:
 func _on_save_recovery_resolved(choice: String) -> void:
 	if not has_node("/root/GameState"):
 		return
-	if _save_recovery_open:
-		_close_save_recovery_modal()
 	if choice == "new_profile" and not GameState.profile_registered:
 		open_id_me_onboarding(true)
 	elif choice == "reloaded" and GameState.profile_registered:
 		_refresh_quick_menu_status_badge()
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
+		_sync_player_modal_lock()
+		ensure_camera_active()
 		var welcome_msg: String = GameState.consume_auto_login_banner()
 		if not welcome_msg.is_empty():
 			show_toast(welcome_msg, 3.6)
@@ -2604,8 +2404,6 @@ func _on_settings_changed() -> void:
 		_sealed_popup.theme = _ui_theme
 	if _exit_modal and is_instance_valid(_exit_modal):
 		_exit_modal.theme = _ui_theme
-	if _save_recovery_modal and is_instance_valid(_save_recovery_modal):
-		_save_recovery_modal.theme = _ui_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
 
 

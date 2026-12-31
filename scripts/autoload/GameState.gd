@@ -195,7 +195,11 @@ var last_quarantined_files: Array[String] = []
 var last_recovery_context: Dictionary = {}
 
 var _qa_sandbox: bool = false
-var _progress_dirty: bool = false
+var _progress_dirty_gen: int = 0
+var _progress_flushed_gen: int = 0
+var _progress_state_epoch: int = 0
+var _progress_gen_mutex: Mutex = Mutex.new()
+var _completed_async_writes: Array[Dictionary] = []
 var _combat_active: bool = false
 var _dirty_flush_timer: Timer = null
 var _save_io_mutex: Mutex = Mutex.new()
@@ -253,7 +257,43 @@ func _on_dirty_flush_timeout() -> void:
 
 
 func is_progress_dirty() -> bool:
-	return _progress_dirty
+	return _progress_dirty_gen > _progress_flushed_gen
+
+
+func _clear_progress_dirty_state() -> void:
+	_progress_flushed_gen = _progress_dirty_gen
+
+
+func _reset_progress_dirty_tracking() -> void:
+	_progress_state_epoch += 1
+	_progress_flushed_gen = _progress_dirty_gen
+	_progress_gen_mutex.lock()
+	_completed_async_writes.clear()
+	_progress_gen_mutex.unlock()
+
+
+func _apply_progress_write_success(target_gen: int, target_epoch: int, target_uid: String) -> void:
+	if is_guest_session:
+		return
+	if target_epoch != _progress_state_epoch:
+		return
+	if target_uid != slug_uid:
+		return
+	if target_gen > _progress_flushed_gen:
+		_progress_flushed_gen = mini(target_gen, _progress_dirty_gen)
+
+
+func _on_progress_write_succeeded(target_gen: int, target_epoch: int, target_uid: String) -> void:
+	_apply_progress_write_success(target_gen, target_epoch, target_uid)
+
+
+func _drain_completed_async_writes() -> void:
+	_progress_gen_mutex.lock()
+	var completed: Array[Dictionary] = _completed_async_writes.duplicate()
+	_completed_async_writes.clear()
+	_progress_gen_mutex.unlock()
+	for entry: Dictionary in completed:
+		_apply_progress_write_success(int(entry.get("gen", 0)), int(entry.get("epoch", -1)), str(entry.get("uid", "")))
 
 
 func is_combat_active() -> bool:
@@ -273,7 +313,7 @@ func get_progress_disk_write_count() -> int:
 func mark_progress_dirty() -> void:
 	if is_guest_session:
 		return
-	_progress_dirty = true
+	_progress_dirty_gen += 1
 	if not _combat_active and _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer) and is_inside_tree():
 		_dirty_flush_timer.start(DIRTY_FLUSH_DEBOUNCE_SEC)
 
@@ -282,12 +322,13 @@ func wait_for_pending_progress_write() -> void:
 	if _pending_save_task_id >= 0:
 		WorkerThreadPool.wait_for_task_completion(_pending_save_task_id)
 		_pending_save_task_id = -1
+	_drain_completed_async_writes()
 
 
 func flush_progress_if_dirty(allow_async: bool = true) -> Error:
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
 		_dirty_flush_timer.stop()
-	if not _progress_dirty:
+	if not is_progress_dirty():
 		if not allow_async:
 			wait_for_pending_progress_write()
 		return OK
@@ -773,6 +814,7 @@ func _normalize_fighter_records(raw: Variant) -> Dictionary:
 
 
 func _reset_profile_state() -> void:
+	_reset_progress_dirty_tracking()
 	slug_uid = ""
 	agent_tag = "AGENT-00"
 	agent_avatar = "fbi_shield"
@@ -1451,11 +1493,28 @@ func _build_state_dict() -> Dictionary:
 	}
 
 
-func _write_progress_payload_locked(target_path: String, payload: String, emit_failure_deferred: bool = false) -> Error:
+func _write_progress_payload_locked(
+	target_path: String,
+	payload: String,
+	emit_failure_deferred: bool = false,
+	target_gen: int = -1,
+	target_epoch: int = -1,
+	target_uid: String = "",
+	is_async: bool = false
+) -> Error:
 	_save_io_mutex.lock()
 	var err: Error = _atomic_write_text_with_backup(target_path, payload)
 	_save_io_mutex.unlock()
-	if err != OK and emit_failure_deferred:
+	if err == OK:
+		if target_gen > 0:
+			if is_async:
+				_progress_gen_mutex.lock()
+				_completed_async_writes.append({"gen": target_gen, "epoch": target_epoch, "uid": target_uid})
+				_progress_gen_mutex.unlock()
+				call_deferred("_on_progress_write_succeeded", target_gen, target_epoch, target_uid)
+			else:
+				_apply_progress_write_success(target_gen, target_epoch, target_uid)
+	elif emit_failure_deferred:
 		call_deferred("_emit_save_write_failed", "progress", err)
 	return err
 
@@ -1464,19 +1523,19 @@ func save_progress(async_write: bool = false, emit_failure: bool = true) -> Erro
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
 		_dirty_flush_timer.stop()
 	if is_guest_session:
-		_progress_dirty = false
+		_clear_progress_dirty_state()
 		return OK
 	if slug_uid.is_empty():
 		if not profile_registered:
-			_progress_dirty = false
+			_clear_progress_dirty_state()
 			return OK
 		slug_uid = generate_slug_uid(agent_tag, "auto")
 	if not is_valid_slug_uid(slug_uid):
-		_progress_dirty = false
+		_clear_progress_dirty_state()
 		return ERR_INVALID_PARAMETER
 	var profile_path: String = get_profile_save_path(slug_uid)
 	if profile_path.is_empty() or not _is_path_within_dir(profile_path, _p_profiles_dir()):
-		_progress_dirty = false
+		_clear_progress_dirty_state()
 		return ERR_INVALID_PARAMETER
 	last_updated_utc = _utc_now_iso()
 	var state_dict: Dictionary = _build_state_dict()
@@ -1491,18 +1550,26 @@ func save_progress(async_write: bool = false, emit_failure: bool = true) -> Erro
 	}
 	var abs_target: String = ProjectSettings.globalize_path(profile_path)
 	if not _is_path_within_dir(abs_target, _p_profiles_dir()):
-		_progress_dirty = false
+		_clear_progress_dirty_state()
 		return ERR_INVALID_PARAMETER
 	var payload: String = JSON.stringify(state_dict, "\t")
-	_progress_dirty = false
 	wait_for_pending_progress_write()
+	if _progress_dirty_gen <= _progress_flushed_gen:
+		_progress_dirty_gen += 1
+	var target_gen: int = _progress_dirty_gen
+	var target_epoch: int = _progress_state_epoch
+	var target_uid: String = slug_uid
 	_progress_disk_writes += 1
 	if async_write:
 		_pending_save_task_id = WorkerThreadPool.add_task(
-			Callable(self, "_write_progress_payload_locked").bind(abs_target, payload, emit_failure)
+			Callable(self, "_write_progress_payload_locked").bind(
+				abs_target, payload, emit_failure, target_gen, target_epoch, target_uid, true
+			)
 		)
 		return OK
-	var err: Error = _write_progress_payload_locked(abs_target, payload, false)
+	var err: Error = _write_progress_payload_locked(
+		abs_target, payload, false, target_gen, target_epoch, target_uid, false
+	)
 	if err != OK and emit_failure:
 		_emit_save_write_failed("progress", err)
 	return err
@@ -1575,7 +1642,6 @@ func compute_investigator_rank() -> String:
 func start_guest_session(fighter_id: String = "") -> void:
 	if _dirty_flush_timer != null and is_instance_valid(_dirty_flush_timer):
 		_dirty_flush_timer.stop()
-	_progress_dirty = false
 	_reset_profile_state()
 	is_guest_session = true
 	profile_registered = false
@@ -1899,9 +1965,14 @@ func import_profile_backup(path: String) -> Dictionary:
 				"ok": false,
 				"slug_uid": "",
 				"agent_tag": "",
-				"error": "Checksum SHA256 non valido: il backup risulta danneggiato o alterato."
+				"error": "Il backup selezionato risulta danneggiato o alterato e non può essere ripristinato."
 			}
-		return {"ok": false, "slug_uid": "", "agent_tag": "", "error": "Formato backup JSON non valido."}
+		return {
+			"ok": false,
+			"slug_uid": "",
+			"agent_tag": "",
+			"error": "Il file di backup selezionato non è valido o non è leggibile."
+		}
 
 	var d: Dictionary = (parsed_res.get("data", {}) as Dictionary).duplicate(true)
 	var tag_check: Dictionary = validate_agent_tag(str(d.get("agent_tag", "")))
@@ -1925,7 +1996,7 @@ func import_profile_backup(path: String) -> Dictionary:
 			"cloud_provider": str(d.get("cloud_provider", "local_only")),
 		}
 	elif not is_valid_slug_uid(target_uid):
-		return {"ok": false, "slug_uid": "", "error": "Identificatore profilo (slug_uid) non valido nel backup."}
+		return {"ok": false, "slug_uid": "", "error": "I dati del profilo nel backup non sono validi."}
 
 	wait_for_pending_progress_write()
 	var target_path: String = get_profile_save_path(target_uid)

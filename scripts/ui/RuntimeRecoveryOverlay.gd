@@ -22,6 +22,10 @@ var _card: PanelContainer = null
 var _pill_container: HBoxContainer = null
 var _title_lbl: Label = null
 var _message_lbl: Label = null
+var _backup_section: PanelContainer = null
+var _backup_scroll: ScrollContainer = null
+var _backup_list_box: VBoxContainer = null
+var _backup_restore_buttons: Array[Button] = []
 var _feedback_lbl: Label = null
 var _retry_btn: Button = null
 var _secondary_btn: Button = null
@@ -98,7 +102,7 @@ func refresh_high_contrast() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or DisplayServer.get_name() == "headless":
 		return
 	if _focus_scope.handle_input(event):
 		return
@@ -109,7 +113,8 @@ func _on_cancel_blocked() -> void:
 
 
 func _open_recovery_focus_scope() -> void:
-	UiFocusManager.wire_horizontal_chain([_secondary_btn, _retry_btn], true)
+	_wire_focus_neighbors()
+	_focus_scope.set_scroll_container(_backup_scroll if _active_category == "save_load" else null)
 	var initial_btn: Control = _retry_btn if (_retry_btn != null and _retry_btn.visible) else _secondary_btn
 	var fallback_btn: Control = _secondary_btn if (_secondary_btn != null and _secondary_btn.visible) else _retry_btn
 	_focus_scope.open(
@@ -171,7 +176,7 @@ func _build_ui() -> void:
 
 	_card = UiThemeFactory.make_panel("glass", UiThemeFactory.COL_WARN)
 	_card.name = "RecoveryCard"
-	_card.custom_minimum_size = Vector2(540, 0)
+	_card.custom_minimum_size = Vector2(560, 0)
 	center.add_child(_card)
 	UiThemeFactory.attach_glass_blur_backdrop(_card)
 	UiThemeFactory.add_corner_brackets(_card, UiThemeFactory.COL_WARN)
@@ -199,6 +204,33 @@ func _build_ui() -> void:
 	_message_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
 	_message_lbl.name = "RecoveryMessageLabel"
 	vbox.add_child(_message_lbl)
+
+	_backup_section = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_PANEL_ALT, 1)
+	)
+	_backup_section.name = "RecoveryBackupSection"
+	_backup_section.visible = false
+	vbox.add_child(_backup_section)
+
+	var backup_vbox := UiThemeFactory.make_vbox(6)
+	_backup_section.add_child(backup_vbox)
+
+	var backup_hdr := UiThemeFactory.make_label(
+		"BACKUP LOCALI DISPONIBILI", "caption", UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_CYAN
+	)
+	backup_hdr.name = "RecoveryBackupsHeaderLabel"
+	backup_vbox.add_child(backup_hdr)
+
+	_backup_scroll = ScrollContainer.new()
+	_backup_scroll.name = "RecoveryBackupScroll"
+	_backup_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_backup_scroll.follow_focus = true
+	backup_vbox.add_child(_backup_scroll)
+
+	_backup_list_box = UiThemeFactory.make_vbox(6)
+	_backup_list_box.name = "RecoveryBackupList"
+	_backup_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_backup_scroll.add_child(_backup_list_box)
 
 	_feedback_lbl = UiThemeFactory.make_label(
 		"", "caption", UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_DANGER
@@ -238,9 +270,115 @@ func _set_status_pill(text: String, color: Color) -> void:
 
 static func _sanitize_player_text(raw: String) -> String:
 	var clean: String = raw
-	if clean.contains("res://") or clean.contains("user://") or clean.contains("BLOCCATO IN BETA"):
-		return "Si è verificato un problema imprevisto. Riprova oppure torna all'Hub del Bunker."
+	var lower: String = clean.to_lower()
+	if (
+		lower.contains("res://")
+		or lower.contains("user://")
+		or lower.contains("sha256")
+		or lower.contains("sha-256")
+		or lower.contains("checksum")
+		or lower.contains("json")
+		or clean.contains("BLOCCATO IN BETA")
+	):
+		return "Si è verificato un problema imprevisto. Riprova oppure scegli un'altra opzione di ripristino."
 	return clean
+
+
+func refresh_save_backups() -> void:
+	_backup_restore_buttons.clear()
+	if _backup_list_box == null:
+		return
+	for child: Node in _backup_list_box.get_children():
+		_backup_list_box.remove_child(child)
+		child.queue_free()
+
+	var backups: Array[Dictionary] = []
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if gs.has_method("list_profile_backups"):
+			var raw_backups: Variant = gs.call("list_profile_backups")
+			if raw_backups is Array:
+				for item: Variant in raw_backups as Array:
+					if item is Dictionary:
+						backups.append(item as Dictionary)
+
+	if backups.is_empty():
+		var empty_lbl := UiThemeFactory.make_label(
+			"Nessun backup locale disponibile.", "caption", UiThemeFactory.COL_MUTED
+		)
+		empty_lbl.name = "RecoveryBackupsEmptyLabel"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_backup_list_box.add_child(empty_lbl)
+		if _backup_scroll != null:
+			_backup_scroll.custom_minimum_size = Vector2(0, 28)
+	else:
+		if _backup_scroll != null:
+			_backup_scroll.custom_minimum_size = Vector2(0, mini(backups.size(), 4) * 42)
+		for b_idx: int in range(backups.size()):
+			var b_entry: Dictionary = backups[b_idx]
+			var b_row := UiThemeFactory.make_hbox(8)
+			b_row.name = "RecoveryBackupRow_%d" % b_idx
+			_backup_list_box.add_child(b_row)
+
+			var b_lbl := UiThemeFactory.make_label(
+				_sanitize_player_text(str(b_entry.get("display_label", "Backup locale"))),
+				"label",
+				UiThemeFactory.COL_TEXT
+			)
+			b_lbl.name = "RecoveryBackupLabel_%d" % b_idx
+			b_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b_row.add_child(b_lbl)
+
+			var restore_btn := Button.new()
+			restore_btn.name = "RecoveryRestoreBackupBtn_%d" % b_idx
+			restore_btn.text = "RIPRISTINA"
+			restore_btn.custom_minimum_size = Vector2(120, 34)
+			restore_btn.pressed.connect(_on_restore_backup_pressed.bind(str(b_entry.get("path", ""))))
+			b_row.add_child(restore_btn)
+			_backup_restore_buttons.append(restore_btn)
+
+	_wire_focus_neighbors()
+
+
+func _wire_focus_neighbors() -> void:
+	var has_retry: bool = _retry_btn != null and is_instance_valid(_retry_btn) and _retry_btn.visible
+	var has_secondary: bool = _secondary_btn != null and is_instance_valid(_secondary_btn) and _secondary_btn.visible
+	var primary_action: Button = _retry_btn if has_retry else (_secondary_btn if has_secondary else null)
+
+	var valid_backups: Array[Button] = []
+	for btn: Button in _backup_restore_buttons:
+		if btn != null and is_instance_valid(btn) and btn.visible:
+			valid_backups.append(btn)
+
+	var first_backup: Button = valid_backups[0] if not valid_backups.is_empty() else null
+	var last_backup: Button = valid_backups[valid_backups.size() - 1] if not valid_backups.is_empty() else null
+
+	if has_retry:
+		_retry_btn.focus_neighbor_left = _retry_btn.get_path_to(_secondary_btn) if has_secondary else NodePath(".")
+		_retry_btn.focus_neighbor_right = _retry_btn.get_path_to(_secondary_btn) if has_secondary else NodePath(".")
+		_retry_btn.focus_neighbor_top = _retry_btn.get_path_to(last_backup) if last_backup != null else NodePath(".")
+		_retry_btn.focus_neighbor_bottom = (
+			_retry_btn.get_path_to(first_backup) if first_backup != null else NodePath(".")
+		)
+
+	if has_secondary:
+		_secondary_btn.focus_neighbor_left = _secondary_btn.get_path_to(_retry_btn) if has_retry else NodePath(".")
+		_secondary_btn.focus_neighbor_right = _secondary_btn.get_path_to(_retry_btn) if has_retry else NodePath(".")
+		_secondary_btn.focus_neighbor_top = (
+			_secondary_btn.get_path_to(last_backup) if last_backup != null else NodePath(".")
+		)
+		_secondary_btn.focus_neighbor_bottom = (
+			_secondary_btn.get_path_to(first_backup) if first_backup != null else NodePath(".")
+		)
+
+	for i: int in range(valid_backups.size()):
+		var cur: Button = valid_backups[i]
+		var prev_ctrl: Button = valid_backups[i - 1] if i > 0 else primary_action
+		var next_ctrl: Button = valid_backups[i + 1] if i < valid_backups.size() - 1 else primary_action
+		cur.focus_neighbor_left = NodePath(".")
+		cur.focus_neighbor_right = NodePath(".")
+		cur.focus_neighbor_top = cur.get_path_to(prev_ctrl) if prev_ctrl != null else NodePath(".")
+		cur.focus_neighbor_bottom = cur.get_path_to(next_ctrl) if next_ctrl != null else NodePath(".")
 
 
 func _present_recovery(
@@ -290,6 +428,14 @@ func _present_recovery(
 	if _secondary_btn != null:
 		_secondary_btn.text = secondary_label
 		_secondary_btn.visible = not secondary_label.is_empty()
+	if _backup_section != null:
+		var show_backups: bool = category == "save_load"
+		_backup_section.visible = show_backups
+		if show_backups:
+			refresh_save_backups()
+		else:
+			_backup_restore_buttons.clear()
+			_wire_focus_neighbors()
 
 	recovery_opened.emit(category, _active_details)
 
@@ -331,13 +477,47 @@ func get_current_message_text() -> String:
 	return _message_lbl.text if _message_lbl != null else ""
 
 
+func get_current_feedback_text() -> String:
+	return _feedback_lbl.text if _feedback_lbl != null else ""
+
+
+func get_backup_restore_buttons() -> Array[Button]:
+	return _backup_restore_buttons.duplicate()
+
+
+func _on_restore_backup_pressed(backup_path: String) -> void:
+	if not has_node("/root/GameState"):
+		return
+	var res: Dictionary = get_node("/root/GameState").call("import_profile_backup", backup_path) as Dictionary
+	if bool(res.get("ok", false)):
+		dismiss("reloaded")
+		return
+	var raw_err: String = str(
+		res.get(
+			"error",
+			"Impossibile ripristinare il backup selezionato. Scegli un altro backup oppure crea un nuovo profilo."
+		)
+	)
+	if _feedback_lbl != null:
+		_feedback_lbl.text = _sanitize_player_text(raw_err)
+		_feedback_lbl.visible = true
+	if DisplayServer.get_name() != "headless" and _card != null and is_instance_valid(_card):
+		var vp: Viewport = get_viewport()
+		var owner: Control = vp.gui_get_focus_owner() if vp != null else null
+		if owner == null or not is_instance_valid(owner) or (owner != _card and not _card.is_ancestor_of(owner)):
+			var fallback_ctrl: Control = _retry_btn if (_retry_btn != null and _retry_btn.visible) else _secondary_btn
+			if fallback_ctrl != null and is_instance_valid(fallback_ctrl):
+				fallback_ctrl.call_deferred("grab_focus")
+
+
 func _on_save_load_failed(reason: String, details: Dictionary) -> void:
 	var ctx: Dictionary = details.duplicate(true)
 	ctx["reason"] = reason
 	var load_body: String = (
 		"I file del profilo risultano danneggiati e non possono essere caricati. "
 		+ "Per sicurezza sono stati spostati in una cartella di quarantena senza essere eliminati.\n\n"
-		+ "Puoi riprovare il caricamento oppure creare un nuovo profilo mantenendo intatti i file in quarantena."
+		+ "Puoi riprovare il caricamento, ripristinare un backup locale qui sotto "
+		+ "oppure creare un nuovo profilo mantenendo intatti i file in quarantena."
 	)
 	_present_recovery(
 		"save_load",

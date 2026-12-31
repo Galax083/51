@@ -3319,6 +3319,63 @@ func _ready() -> void:
 					and str(async_d.get("last_checksum_sha256", "")) == GameState.last_checksum_sha256
 				)
 	_check(coal_async_ok, "Coalescing flush asincrono WorkerThreadPool: persistenza e checksum OK")
+
+	# Regression: failed async write keeps is_progress_dirty() true and subsequent flush retries cleanly
+	GameState.record_combo_damage(650)
+	var coal_tmp_blocker_abs: String = ProjectSettings.globalize_path(coal_save_path + ".tmp")
+	DirAccess.make_dir_recursive_absolute(coal_tmp_blocker_abs)
+	GameState.save_progress(true, false)
+	GameState.wait_for_pending_progress_write()
+	var failed_async_kept_dirty: bool = GameState.is_progress_dirty()
+	DirAccess.remove_absolute(coal_tmp_blocker_abs)
+	var retry_after_fail_err: Error = GameState.flush_progress_if_dirty(false)
+	var retry_after_fail_ok: bool = false
+	if retry_after_fail_err == OK and not GameState.is_progress_dirty() and FileAccess.file_exists(coal_save_path):
+		var retry_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if retry_f != null:
+			var retry_parsed: Variant = JSON.parse_string(retry_f.get_as_text())
+			retry_f.close()
+			if retry_parsed is Dictionary:
+				retry_after_fail_ok = int((retry_parsed as Dictionary).get("max_combo_damage", 0)) == 650
+
+	# Regression: concurrent mark_progress_dirty() during in-flight async write keeps dirty true after first write
+	GameState.record_combo_damage(700)
+	GameState.save_progress(true, false)
+	GameState.record_combo_damage(777)
+	GameState.wait_for_pending_progress_write()
+	var concurrent_kept_dirty: bool = GameState.is_progress_dirty()
+	var concurrent_flush_err: Error = GameState.flush_progress_if_dirty(false)
+	var concurrent_flushed_ok: bool = false
+	if concurrent_flush_err == OK and not GameState.is_progress_dirty() and FileAccess.file_exists(coal_save_path):
+		var conc_f: FileAccess = FileAccess.open(coal_save_path, FileAccess.READ)
+		if conc_f != null:
+			var conc_parsed: Variant = JSON.parse_string(conc_f.get_as_text())
+			conc_f.close()
+			if conc_parsed is Dictionary:
+				concurrent_flushed_ok = int((conc_parsed as Dictionary).get("max_combo_damage", 0)) == 777
+
+	# Regression: stale worker completion from an earlier epoch never clears newer dirty state
+	var stale_epoch: int = int(GameState.get("_progress_state_epoch"))
+	var stale_uid: String = GameState.slug_uid
+	GameState.start_guest_session()
+	var switched_back_ok: bool = GameState.switch_profile(coal_uid)
+	GameState.mark_progress_dirty()
+	var cur_dirty_gen: int = int(GameState.get("_progress_dirty_gen"))
+	GameState.call("_apply_progress_write_success", cur_dirty_gen, stale_epoch, stale_uid)
+	var stale_guard_ok: bool = switched_back_ok and GameState.is_progress_dirty()
+	GameState.flush_progress_if_dirty(false)
+
+	_check(
+		(
+			failed_async_kept_dirty
+			and retry_after_fail_ok
+			and concurrent_kept_dirty
+			and concurrent_flushed_ok
+			and stale_guard_ok
+		),
+		"Dirty generation counter: async failure retention, concurrent dirty write e stale epoch guard OK"
+	)
+
 	if not coal_uid.is_empty():
 		_remove_dir_recursive(ProjectSettings.globalize_path("%s/%s" % [GameState.PROFILES_DIR, coal_uid]))
 	_restore_active_profile_cfg(coal_had_cfg, coal_prev_cfg)
@@ -6889,7 +6946,8 @@ func _ready() -> void:
 		"Save checksum legacy: salvataggi senza last_checksum_sha256 caricati senza falsi positivi OK"
 	)
 
-	# 3) Total load failure (checksum mismatch on both files) -> failed notice + SlugBunkerHub Save Recovery Modal
+	# 3) Total load failure (checksum mismatch on both files) -> unified RuntimeRecoveryOverlay (no hub FileDialog modal)
+	var default_bkp_path: String = GameState.export_profile_backup("user://backups")
 	var wf_both1: FileAccess = FileAccess.open(chk_save_path, FileAccess.WRITE)
 	if wf_both1 != null:
 		wf_both1.store_string(chk_tampered_txt)
@@ -6907,30 +6965,61 @@ func _ready() -> void:
 		and str(GameState.pending_save_recovery.get("status", "")) == "failed"
 		and str(GameState.pending_save_recovery.get("reason", "")) == "checksum_mismatch"
 	)
-	var hub_modal_ok: bool = false
+	var unified_rec_ok: bool = false
 	var hub_rec_ps: PackedScene = load(HubSceneRouter.HUB_SCENE_PATH) as PackedScene
-	if hub_rec_ps != null:
+	var rro_chk: Node = root.get_node_or_null("RuntimeRecoveryOverlay")
+	if hub_rec_ps != null and rro_chk != null:
 		var hub_rec_inst: Node = hub_rec_ps.instantiate()
 		add_child(hub_rec_inst)
 		var hub_rec: SlugBunkerHub = hub_rec_inst as SlugBunkerHub
 		if hub_rec != null:
-			var imp_btn: Node = hub_rec.find_child("SaveRecoveryImportBtn", true, false)
-			var new_btn: Node = hub_rec.find_child("SaveRecoveryNewProfileBtn", true, false)
-			var chk_lbl: Label = hub_rec.find_child("SaveRecoveryChecksumLabel", true, false) as Label
-			hub_modal_ok = (
-				hub_rec._save_recovery_open
-				and imp_btn != null
-				and new_btn != null
-				and chk_lbl != null
-				and chk_lbl.text.contains("ERRORE DI INTEGRITÀ")
+			var legacy_modal: Node = hub_rec.find_child("SaveRecoveryModalOverlay", true, false)
+			var legacy_dialog: Node = hub_rec.find_child("SaveRecoveryImportDialog", true, false)
+			var rro_ev: Dictionary = rro_chk.get("last_recovery_event") as Dictionary
+			var rro_retry_btn: Button = rro_chk.find_child("RecoveryRetryBtn", true, false) as Button
+			var rro_sec_btn: Button = rro_chk.find_child("RecoverySecondaryBtn", true, false) as Button
+			var rro_bkp_btns: Variant = rro_chk.call("get_backup_restore_buttons")
+			var bkp_btn_count: int = (rro_bkp_btns as Array).size() if rro_bkp_btns is Array else 0
+			var rro_title_low: String = str(rro_chk.call("get_current_title_text")).to_lower()
+			var rro_msg_low: String = str(rro_chk.call("get_current_message_text")).to_lower()
+			var no_jargon_ok: bool = (
+				not rro_title_low.contains("res://")
+				and not rro_title_low.contains("user://")
+				and not rro_title_low.contains("sha256")
+				and not rro_title_low.contains("json")
+				and not rro_msg_low.contains("res://")
+				and not rro_msg_low.contains("user://")
+				and not rro_msg_low.contains("sha256")
+				and not rro_msg_low.contains("json")
+			)
+			var focus_wired_ok: bool = (
+				rro_retry_btn != null
+				and rro_sec_btn != null
+				and not rro_retry_btn.focus_neighbor_left.is_empty()
+				and not rro_retry_btn.focus_neighbor_bottom.is_empty()
+			)
+			unified_rec_ok = (
+				legacy_modal == null
+				and legacy_dialog == null
+				and bool(hub_rec.call("_is_runtime_recovery_active"))
+				and str(rro_ev.get("category", "")) == "save_load"
+				and rro_retry_btn != null
+				and rro_sec_btn != null
+				and bkp_btn_count > 0
+				and no_jargon_ok
+				and focus_wired_ok
 			)
 		hub_rec_inst.free()
 	_check(
-		fail_pending_ok and hub_modal_ok,
-		"Save total failure: pending_save_recovery failed + SlugBunkerHub Save Recovery Modal OK"
+		fail_pending_ok and unified_rec_ok,
+		(
+			"Save total failure: unified RuntimeRecoveryOverlay "
+			+ "(Retry + inline backup list + Create New Profile, no FileDialog/jargon) OK"
+		)
 	)
 
-	# 4) import_profile_backup round-trip (reject tampered, restore valid) + IdMeTerminalOverlay ImportBackupBtn
+	# 4) import_profile_backup round-trip (reject tampered with plain Italian,
+	# restore valid via RuntimeRecoveryOverlay) + IdMeTerminalOverlay ImportBackupBtn
 	var chk_bad_bkp: String = chk_bkp_dir + "/tampered_backup.json"
 	var wf_bad_bkp: FileAccess = FileAccess.open(chk_bad_bkp, FileAccess.WRITE)
 	if wf_bad_bkp != null:
@@ -6938,10 +7027,40 @@ func _ready() -> void:
 		wf_bad_bkp.flush()
 		wf_bad_bkp.close()
 	var bad_imp_res: Dictionary = GameState.import_profile_backup(chk_bad_bkp)
-	var good_imp_res: Dictionary = GameState.import_profile_backup(chk_bkp_path)
+	var bad_err_low: String = str(bad_imp_res.get("error", "")).to_lower()
+	var bad_err_plain_ok: bool = (
+		not bad_err_low.is_empty()
+		and not bad_err_low.contains("sha256")
+		and not bad_err_low.contains("json")
+		and not bad_err_low.contains("user://")
+		and not bad_err_low.contains("res://")
+	)
+	var rro_dismiss_actions: Array[String] = []
+	var cb_rro_d := func(act: String) -> void: rro_dismiss_actions.append(act)
+	var rro_bad_feedback_ok: bool = true
+	if rro_chk != null:
+		rro_chk.connect("recovery_dismissed", cb_rro_d)
+		rro_chk.call("_on_restore_backup_pressed", chk_bad_bkp)
+		var bad_fb_low: String = str(rro_chk.call("get_current_feedback_text")).to_lower()
+		rro_bad_feedback_ok = (
+			not bad_fb_low.is_empty()
+			and not bad_fb_low.contains("sha256")
+			and not bad_fb_low.contains("json")
+			and not bad_fb_low.contains("user://")
+			and not bad_fb_low.contains("res://")
+			and rro_dismiss_actions.is_empty()
+		)
+		rro_chk.call("_on_restore_backup_pressed", chk_bkp_path)
+		rro_chk.disconnect("recovery_dismissed", cb_rro_d)
+	else:
+		GameState.import_profile_backup(chk_bkp_path)
+	if not default_bkp_path.is_empty() and FileAccess.file_exists(default_bkp_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(default_bkp_path))
 	var imp_roundtrip_ok: bool = (
 		not bool(bad_imp_res.get("ok", true))
-		and bool(good_imp_res.get("ok", false))
+		and bad_err_plain_ok
+		and rro_bad_feedback_ok
+		and (rro_chk == null or rro_dismiss_actions.has("reloaded"))
 		and GameState.profile_registered
 		and not GameState.save_recovery_pending
 		and GameState.agent_tag == "CHK-TEST"
@@ -8923,17 +9042,20 @@ func _verify_priority_focus_scope_stack() -> void:
 		hub_s._input(cancel_ev)
 		var exit_cancel_ok: bool = not hub_s._exit_modal_open and not hub_s._exit_modal.visible
 
-		# Save recovery modal: blocks Quick Menu on pause/hub_quick_menu and keeps movement locked until closed
-		hub_s._open_save_recovery_modal({"reason": "checksum_mismatch"})
+		# Save recovery: blocks Quick Menu on pause/hub_quick_menu and keeps movement locked until dismissed
+		var prev_recovery_pending: bool = GameState.save_recovery_pending
+		GameState.save_recovery_pending = true
+		hub_s._on_runtime_recovery_opened("save_load", {"reason": "checksum_mismatch"})
 		hub_s._input(pause_ev)
 		hub_s._unhandled_input(pause_ev)
 		hub_s._unhandled_input(qm_ev)
-		var qm_blocked_ok: bool = hub_s._save_recovery_open and not hub_s._quick_menu_open
+		var qm_blocked_ok: bool = hub_s._is_runtime_recovery_active() and not hub_s._quick_menu_open
 		hub_s.toggle_quick_menu(false)
 		var lock_kept_after_qm: bool = hub_s._player != null and hub_s._player.movement_locked
-		hub_s._close_save_recovery_modal()
+		GameState.save_recovery_pending = prev_recovery_pending
+		hub_s._on_runtime_recovery_dismissed("reloaded")
 		var lock_released_after_rec: bool = (
-			not hub_s._save_recovery_open and hub_s._player != null and not hub_s._player.movement_locked
+			not hub_s._is_runtime_recovery_active() and hub_s._player != null and not hub_s._player.movement_locked
 		)
 
 		remove_child(hub_s)
