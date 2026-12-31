@@ -1,10 +1,10 @@
 # The Slaughter~out!? Retrogame's — Versione Finale (`Alpha 0.7` · Progetto Deprecato)
 
 > [!WARNING]
-> **PROGETTO DEPRECATO / ARCHIVIATO** — Questa è la **versione finale congelata** (`alpha-0.7-final`) di *The Slaughter~out!?* su Godot 4.8 Forward+. Lo sviluppo attivo su questo repository è terminato e il progetto viene mantenuto su GitHub esclusivamente a scopo di archivio e riferimento.
+> **PROGETTO DEPRECATO / ARCHIVIATO** — Questa è la **versione finale congelata** (`alpha-0.7`) di *The Slaughter~out!?* su Godot 4.8 Forward+. Lo sviluppo attivo su questo repository è terminato e il progetto viene mantenuto su GitHub esclusivamente a scopo di archivio e riferimento.
 
-> **Download Windows (64-bit):** [`TheSlaughterOut_Windows64_alpha-0.7-final.zip`](https://github.com/Galax083/51/releases/download/alpha-0.7-final/TheSlaughterOut_Windows64_alpha-0.7-final.zip)  
-> **Release GitHub:** [`alpha-0.7-final`](https://github.com/Galax083/51/releases/tag/alpha-0.7-final)
+> **Download Windows (64-bit):** [`TheSlaughterOut_Windows64_alpha-0.7.zip`](https://github.com/Galax083/51/releases/download/alpha-0.7/TheSlaughterOut_Windows64_alpha-0.7.zip)  
+> **Release GitHub:** [`alpha-0.7`](https://github.com/Galax083/51/releases/tag/alpha-0.7)
 
 ## Stato finale implementato (`Alpha 0.7` — Final Snapshot)
 - **Combat System & Hitbox 3D Data-Driven:** 7 fighter giocabili × 15 mosse (`105` mosse) + `Mokujin Stage II`, pipeline hitbox/hurtbox 3D data-driven (`HitboxPipelineVerify`), hitstop via `TimeScaleManager`, frame-driven attack phases, hit-reaction direzionali, Weapon Actor Livello 2 (`chainsaw_sawjer`, `bone_claws_awakened`, `goat_skull_totem`), Utility AI, Torneo `4/8/12/16` e 2P locale.
@@ -37,7 +37,7 @@
 *(I glifi su schermo si adattano automaticamente quando colleghi un controller PlayStation, Xbox o Switch.)*
 
 ## Come avviare su Windows (64-bit)
-- **Eseguibile pronto:** estrai `TheSlaughterOut_Windows64_alpha-0.7-final.zip` e avvia `TheSlaughterOut.exe` (mantieni `TheSlaughterOut.pck` nella stessa cartella). Richiede GPU **Vulkan 1.2+** o **Direct3D 12**.
+- **Eseguibile pronto:** estrai `TheSlaughterOut_Windows64_alpha-0.7.zip` e avvia `TheSlaughterOut.exe` (mantieni `TheSlaughterOut.pck` nella stessa cartella). Richiede GPU **Vulkan 1.2+** o **Direct3D 12**.
 - **Progetto sorgente:** apri `project.godot` in **Godot 4.8 Standard** e premi **F5**.
 
 ## Verifica headless

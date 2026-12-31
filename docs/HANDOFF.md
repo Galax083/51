@@ -1,8 +1,8 @@
 # HANDOFF — The Slaughter~out!? (`Galax083/51`)
 
 ## Versione Finale
-- **Stato:** **Progetto Deprecato / Versione Finale Archiviata su GitHub (`alpha-0.7-final`)**
-- Lo sviluppo attivo è terminato. Il repository e la build Windows 64-bit sono congelati e archiviati su GitHub (`Galax083/51`, tag `alpha-0.7-final`), includendo tutte le integrazioni su `main` (Step 7A.4 + PR fino alla #155).
+- **Stato:** **Progetto Deprecato / Versione Finale Archiviata su GitHub (`alpha-0.7`)**
+- Lo sviluppo attivo è terminato. Il repository e la build Windows 64-bit sono congelati e archiviati su GitHub (`Galax083/51`, tag `alpha-0.7`), includendo tutte le integrazioni su `main` (Step 7A.4 + PR fino alla #155).
 
 ## Riepilogo Finale (`Alpha 0.7 — Final`)
 - **Accessori & Bilanciamento:** 21 accessori sempre attivi senza toggle ON/OFF + cap anti-accumulo in `StatModifier.gd` + migrazione salvataggio v3 non distruttiva.
