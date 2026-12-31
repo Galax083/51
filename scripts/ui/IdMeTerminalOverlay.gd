@@ -33,11 +33,8 @@ const TELEMETRY_FILTERS: Array[Dictionary] = [
 	{"id": "versus", "label": "IDME_FILTER_VERSUS"},
 	{"id": "tournament", "label": "IDME_FILTER_TOURNAMENT"},
 ]
-const TAG_FORMAT_HINT: String = "Formato: 3–16 caratteri (lettere A-Z, numeri 0-9, -, _ o spazi)."
-const TAG_RECOVERY_HINT: String = (
-	"Inserisci da 3 a 16 caratteri usando solo lettere A-Z, numeri 0-9, "
-	+ "trattino (-), underscore (_) o spazi, poi riprova."
-)
+const TAG_FORMAT_HINT_KEY: String = "IDME_TAG_FORMAT_HINT"
+const TAG_RECOVERY_HINT_KEY: String = "IDME_TAG_RECOVERY_HINT"
 
 var current_mode: Mode = Mode.DOSSIER
 
@@ -361,7 +358,7 @@ func _rebuild_onboarding_ui() -> void:
 	)
 	root_vbox.add_child(tag_header)
 
-	var tag_hint_lbl := UiThemeFactory.make_label(TAG_FORMAT_HINT, "caption", UiThemeFactory.COL_MUTED)
+	var tag_hint_lbl := UiThemeFactory.make_label(tr(TAG_FORMAT_HINT_KEY), "caption", UiThemeFactory.COL_MUTED)
 	tag_hint_lbl.name = "OnboardingTagFormatHint"
 	root_vbox.add_child(tag_hint_lbl)
 
@@ -376,7 +373,7 @@ func _rebuild_onboarding_ui() -> void:
 	_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tag_input.text_changed.connect(_on_onboarding_tag_changed)
 	_tag_input.text_submitted.connect(_on_onboarding_tag_submitted)
-	UiThemeFactory.set_accessible_label(_tag_input, "Tag investigatore", TAG_FORMAT_HINT)
+	UiThemeFactory.set_accessible_label(_tag_input, tr("IDME_A11Y_TAG_INPUT"), tr(TAG_FORMAT_HINT_KEY))
 	tag_row.add_child(_tag_input)
 
 	_onboarding_random_btn = Button.new()
@@ -385,9 +382,9 @@ func _rebuild_onboarding_ui() -> void:
 	_onboarding_random_btn.pressed.connect(_on_random_tag_pressed)
 	UiThemeFactory.set_accessible_label(
 		_onboarding_random_btn,
-		"Genera tag investigatore casuale",
-		"Compila il campo tag con un identificativo predefinito casuale",
-		"Genera un tag investigatore casuale"
+		tr("IDME_A11Y_RANDOM_TAG_NAME"),
+		tr("IDME_A11Y_RANDOM_TAG_DESC"),
+		tr("IDME_A11Y_RANDOM_TAG_TOOLTIP")
 	)
 	tag_row.add_child(_onboarding_random_btn)
 
@@ -965,11 +962,11 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	var sec1 := UiThemeFactory.make_label(tr("IDME_ACCOUNT_EDIT_TITLE"), "label", UiThemeFactory.COL_ACCENT)
 	edit_vbox.add_child(sec1)
 
-	var acc_tag_lbl := UiThemeFactory.make_label("TAG INVESTIGATORE", "caption", UiThemeFactory.COL_DOSSIER)
+	var acc_tag_lbl := UiThemeFactory.make_label(tr("IDME_FIELD_TAG"), "caption", UiThemeFactory.COL_DOSSIER)
 	acc_tag_lbl.name = "AccountTagLabel"
 	edit_vbox.add_child(acc_tag_lbl)
 
-	var acc_tag_hint_lbl := UiThemeFactory.make_label(TAG_FORMAT_HINT, "caption", UiThemeFactory.COL_MUTED)
+	var acc_tag_hint_lbl := UiThemeFactory.make_label(tr(TAG_FORMAT_HINT_KEY), "caption", UiThemeFactory.COL_MUTED)
 	acc_tag_hint_lbl.name = "AccountTagFormatHint"
 	edit_vbox.add_child(acc_tag_hint_lbl)
 
@@ -978,11 +975,11 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 
 	_account_tag_input = LineEdit.new()
 	_account_tag_input.name = "AccountTagInput"
-	_account_tag_input.placeholder_text = "ES. AGENT-47"
+	_account_tag_input.placeholder_text = tr("IDME_TAG_PLACEHOLDER_EXAMPLE")
 	_account_tag_input.max_length = 16
 	_account_tag_input.text = str(GameState.agent_tag)
 	_account_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiThemeFactory.set_accessible_label(_account_tag_input, "Tag investigatore", TAG_FORMAT_HINT)
+	UiThemeFactory.set_accessible_label(_account_tag_input, tr("IDME_A11Y_TAG_INPUT"), tr(TAG_FORMAT_HINT_KEY))
 	tag_row.add_child(_account_tag_input)
 
 	_account_apply_btn = Button.new()
@@ -991,7 +988,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(_account_apply_btn)
 
-	var acc_av_lbl := UiThemeFactory.make_label("BADGE / AVATAR INVESTIGATIVO", "caption", UiThemeFactory.COL_DOSSIER)
+	var acc_av_lbl := UiThemeFactory.make_label(tr("IDME_FIELD_AVATAR_BADGE"), "caption", UiThemeFactory.COL_DOSSIER)
 	acc_av_lbl.name = "AccountAvatarLabel"
 	edit_vbox.add_child(acc_av_lbl)
 
@@ -999,7 +996,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected, acc_av_lbl
 	)
 
-	var acc_f_lbl := UiThemeFactory.make_label("FIGHTER PREFERITO IN HUB", "caption", UiThemeFactory.COL_DOSSIER)
+	var acc_f_lbl := UiThemeFactory.make_label(tr("IDME_FIELD_FAV_FIGHTER"), "caption", UiThemeFactory.COL_DOSSIER)
 	acc_f_lbl.name = "AccountFighterLabel"
 	edit_vbox.add_child(acc_f_lbl)
 
@@ -1203,7 +1200,7 @@ func _build_avatar_selector(
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 48)
 		btn.pressed.connect(on_select.bind(av_id))
-		UiThemeFactory.set_accessible_label(btn, "Badge avatar %s" % lbl_text)
+		UiThemeFactory.set_accessible_label(btn, tr("IDME_A11Y_AVATAR_BADGE_FMT") % lbl_text)
 		grid.add_child(btn)
 		if section_label != null:
 			UiThemeFactory.link_labeled_by(btn, [section_label])
@@ -1229,7 +1226,7 @@ func _build_fighter_selector(
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 38)
 		btn.pressed.connect(on_select.bind(fid))
-		UiThemeFactory.set_accessible_label(btn, "Fighter preferito in Hub: %s" % btn.text)
+		UiThemeFactory.set_accessible_label(btn, tr("IDME_A11Y_FAV_FIGHTER_FMT") % btn.text)
 		grid.add_child(btn)
 		if section_label != null:
 			UiThemeFactory.link_labeled_by(btn, [section_label])
@@ -1330,27 +1327,30 @@ func _validate_tag_dict(raw_tag: String) -> Dictionary:
 		return res
 	if res is bool:
 		var ok_b: bool = bool(res)
-		return {"ok": ok_b, "error": "" if ok_b else ("%s %s" % [tr("IDME_ERR_INVALID_TAG"), TAG_RECOVERY_HINT])}
+		return {
+			"ok": ok_b, "error": "" if ok_b else ("%s %s" % [tr("IDME_ERR_INVALID_TAG"), tr(TAG_RECOVERY_HINT_KEY)])
+		}
 	if res is String:
 		var err_s: String = str(res)
 		return {"ok": err_s.is_empty(), "error": err_s}
-	return {"ok": false, "error": "%s %s" % [tr("IDME_ERR_INVALID_TAG"), TAG_RECOVERY_HINT]}
+	return {"ok": false, "error": "%s %s" % [tr("IDME_ERR_INVALID_TAG"), tr(TAG_RECOVERY_HINT_KEY)]}
 
 
 func _format_error_with_recovery(raw_error: String, fallback_msg: String) -> String:
 	var clean: String = raw_error.strip_edges()
-	if (
-		clean.is_empty()
-		or clean == "Errore"
-		or clean == tr("COMMON_ERROR")
-		or clean == "Errore aggiornamento identità"
-		or clean == tr("IDME_ERR_UPDATE_IDENTITY")
-	):
+	if clean.is_empty() or clean == tr("COMMON_ERROR") or clean == tr("IDME_ERR_UPDATE_IDENTITY"):
 		return fallback_msg
 	var lower: String = clean.to_lower()
-	if lower.contains("riprova") or lower.contains("inserisci") or lower.contains("verifica"):
+	if (
+		lower.contains("riprova")
+		or lower.contains("inserisci")
+		or lower.contains("verifica")
+		or lower.contains("try again")
+		or lower.contains("enter ")
+		or lower.contains("check ")
+	):
 		return clean
-	return "%s %s" % [clean, TAG_RECOVERY_HINT]
+	return "%s %s" % [clean, tr(TAG_RECOVERY_HINT_KEY)]
 
 
 func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
@@ -1363,7 +1363,7 @@ func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
 		else:
 			var raw_err: String = str(val_res.get("error", ""))
 			_tag_validation_lbl.text = _format_error_with_recovery(
-				raw_err, "%s %s" % [tr("IDME_ERR_INVALID_TAG"), TAG_RECOVERY_HINT]
+				raw_err, "%s %s" % [tr("IDME_ERR_INVALID_TAG"), tr(TAG_RECOVERY_HINT_KEY)]
 			)
 			UiThemeFactory.set_text_color(_tag_validation_lbl, UiThemeFactory.COL_DANGER)
 	if _slug_preview_lbl != null:
@@ -1453,7 +1453,7 @@ func _on_onboarding_confirm_pressed() -> void:
 	else:
 		var raw_err: String = str(res.get("error", "")) if res is Dictionary else ""
 		var err_msg: String = _format_error_with_recovery(
-			raw_err, "Impossibile creare il profilo. " + TAG_RECOVERY_HINT
+			raw_err, "%s %s" % [tr("IDME_ERR_CREATE_PROFILE"), tr(TAG_RECOVERY_HINT_KEY)]
 		)
 		if _onboarding_error_lbl != null:
 			_onboarding_error_lbl.text = err_msg
@@ -1508,7 +1508,7 @@ func _on_account_apply_pressed() -> void:
 	else:
 		_play_sfx("glitch")
 		var err_msg: String = _format_error_with_recovery(
-			raw_err, "Impossibile aggiornare l'identità. " + TAG_RECOVERY_HINT
+			raw_err, "%s %s" % [tr("IDME_ERR_UPDATE_IDENTITY_PREFIX"), tr(TAG_RECOVERY_HINT_KEY)]
 		)
 		_set_account_feedback(err_msg, UiThemeFactory.COL_DANGER, true)
 
@@ -1614,9 +1614,7 @@ func _on_switch_profile_pressed(uid: String) -> void:
 		_play_sfx("glitch")
 		_populate_dossier_tab()
 		_set_account_feedback(
-			"%s Verifica che il salvataggio locale sia disponibile e riprova." % tr("IDME_ERR_SWITCH_PROFILE"),
-			UiThemeFactory.COL_DANGER,
-			true
+			tr("IDME_ERR_SWITCH_PROFILE_HINT_FMT") % tr("IDME_ERR_SWITCH_PROFILE"), UiThemeFactory.COL_DANGER, true
 		)
 		return
 	_init_default_selections(true)
@@ -1635,10 +1633,7 @@ func _on_new_profile_pressed() -> void:
 
 func _on_export_backup_pressed() -> void:
 	var res: Variant = GameState.export_profile_backup()
-	var backup_fallback: String = (
-		"%s Verifica lo spazio su disco e i permessi della cartella salvataggi, poi riprova."
-		% tr("IDME_ERR_EXPORT_BACKUP")
-	)
+	var backup_fallback: String = tr("IDME_ERR_EXPORT_BACKUP_HINT_FMT") % tr("IDME_ERR_EXPORT_BACKUP")
 	if res is Dictionary:
 		if bool(res.get("ok", false)):
 			_play_sfx("dossier")

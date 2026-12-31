@@ -34,6 +34,9 @@ var _time_acc: float = 0.0
 var _last_speed_kmh: int = -1
 
 var _hud: GameHud
+var _hatch_lbl: Label3D
+var _ob_lbl: Label3D
+var _mk_lbl: Label3D
 var _last_prompt_raw: String = ""
 var _interact_timer: float = 0.0
 var _last_compass_text: String = ""
@@ -41,9 +44,13 @@ var _beacon_targets: Array[Dictionary] = []
 
 
 func _ready() -> void:
-	SteamManager.set_rich_presence("~Nuovo Mondo~ — Esplorazione Valle Post-Nucleare")
+	SteamManager.set_rich_presence(tr("NM_RICH_PRESENCE"))
 	AudioManager.play_music("winter_wind")
 	GameState.settings_changed.connect(_on_settings_changed)
+	if GameState.has_signal("locale_changed"):
+		var cb := Callable(self, "_on_locale_changed")
+		if not GameState.is_connected("locale_changed", cb):
+			GameState.connect("locale_changed", cb)
 	_vfx_pool = VfxPool.new()
 	_vfx_pool.name = "VfxPool"
 	add_child(_vfx_pool)
@@ -53,6 +60,38 @@ func _ready() -> void:
 	_build_world()
 	_spawn_actors()
 	_spawn_hud()
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if gs.has_signal("locale_changed"):
+			var cb := Callable(self, "_on_locale_changed")
+			if gs.is_connected("locale_changed", cb):
+				gs.disconnect("locale_changed", cb)
+
+
+func _on_locale_changed(_loc: String) -> void:
+	SteamManager.set_rich_presence(tr("NM_RICH_PRESENCE"))
+	if _hatch_lbl and is_instance_valid(_hatch_lbl):
+		_hatch_lbl.text = tr("NM_SIGN_BUNKER")
+	if _ob_lbl and is_instance_valid(_ob_lbl):
+		_ob_lbl.text = tr("NM_SIGN_TOURNAMENT")
+	if _mk_lbl and is_instance_valid(_mk_lbl):
+		_mk_lbl.text = tr("NM_SIGN_MOKUJIN")
+	for bid_var in _beacon_names.keys():
+		var bid: String = str(bid_var)
+		_apply_beacon_visual_state(bid, GameState.beacons_activated.has(bid))
+	_refresh_hud_localized_copy()
+	_last_compass_text = ""
+	_last_prompt_raw = ""
+	_last_speed_kmh = -1
+	if _hud and _in_vehicle and _buggy:
+		_hud.set_speedometer(true, tr("NM_SPEEDOMETER_FMT") % _buggy.get_speed_kmh())
+	if _hud and not _active_interactable.is_empty() and not _in_vehicle:
+		var p_raw := _resolve_interactable_prompt(_active_interactable)
+		_last_prompt_raw = p_raw
+		_hud.set_prompt(p_raw)
 
 
 func _on_settings_changed() -> void:
@@ -134,12 +173,12 @@ func _apply_beacon_visual_state(bid: String, active: bool) -> void:
 		halo.visible = active
 	var lbl: Label3D = _beacon_labels.get(bid)
 	if lbl and is_instance_valid(lbl):
-		var bname := str(_beacon_names.get(bid, bid)).to_upper()
+		var bname := tr(str(_beacon_names.get(bid, bid))).to_upper()
 		if active:
-			lbl.text = "★ %s\n[ATTIVO]" % bname
+			lbl.text = tr("NM_BEACON_STATE_ACTIVE_FMT") % bname
 			lbl.modulate = Color("#d8ffbf")
 		else:
-			lbl.text = "○ %s\n[INATTIVO]" % bname
+			lbl.text = tr("NM_BEACON_STATE_INACTIVE_FMT") % bname
 			lbl.modulate = Color("#ffd6dc")
 
 
@@ -267,15 +306,15 @@ func _build_world() -> void:
 	b_light.omni_range = 14.0
 	_configure_omni_perf(b_light)
 	add_child(b_light)
-	var hatch_lbl := Label3D.new()
-	hatch_lbl.text = "BUNKER SLUG // STORY MODE"
-	hatch_lbl.position = Vector3(bh_x, bh_y + 3.9, bh_z)
-	hatch_lbl.modulate = Color("#66ff33")
-	hatch_lbl.font_size = 46
-	hatch_lbl.outline_size = 10
-	hatch_lbl.outline_modulate = Color("#050a06")
-	hatch_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(hatch_lbl)
+	_hatch_lbl = Label3D.new()
+	_hatch_lbl.text = tr("NM_SIGN_BUNKER")
+	_hatch_lbl.position = Vector3(bh_x, bh_y + 3.9, bh_z)
+	_hatch_lbl.modulate = Color("#66ff33")
+	_hatch_lbl.font_size = 46
+	_hatch_lbl.outline_size = 10
+	_hatch_lbl.outline_modulate = Color("#050a06")
+	_hatch_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(_hatch_lbl)
 	(
 		_interactables
 		. append(
@@ -283,7 +322,7 @@ func _build_world() -> void:
 				"id": "bunker_hatch",
 				"pos": Vector3(bh_x, bh_y, 14.5),
 				"radius": 4.2,
-				"prompt": "{INTERACT} Entra nel Bunker Slug (Story Mode FILE #00)",
+				"prompt_key": "NM_PROMPT_BUNKER",
 				"type": "story",
 			}
 		)
@@ -295,15 +334,15 @@ func _build_world() -> void:
 	var ob_y := TerrainBuilder.get_height_at(ob_x, ob_z)
 	_place_prop("tournament_obelisk", "TournamentObelisk", ob_x, ob_z, 1.0, 0.0)
 	_add_box_collider(self, "TournamentObeliskCol", Vector3(ob_x, ob_y, ob_z), Vector3(3.2, 7.2, 3.2))
-	var ob_lbl := Label3D.new()
-	ob_lbl.text = "TORNEO SHADOW SLUG // 1v1"
-	ob_lbl.position = Vector3(ob_x, ob_y + 9.2, ob_z)
-	ob_lbl.modulate = Color("#ff9d2e")
-	ob_lbl.font_size = 44
-	ob_lbl.outline_size = 10
-	ob_lbl.outline_modulate = Color("#050a06")
-	ob_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(ob_lbl)
+	_ob_lbl = Label3D.new()
+	_ob_lbl.text = tr("NM_SIGN_TOURNAMENT")
+	_ob_lbl.position = Vector3(ob_x, ob_y + 9.2, ob_z)
+	_ob_lbl.modulate = Color("#ff9d2e")
+	_ob_lbl.font_size = 44
+	_ob_lbl.outline_size = 10
+	_ob_lbl.outline_modulate = Color("#050a06")
+	_ob_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(_ob_lbl)
 	var ob_light := OmniLight3D.new()
 	ob_light.position = Vector3(ob_x, ob_y + 4.4, ob_z + 2.8)
 	ob_light.light_color = Color("#ff9433")
@@ -318,7 +357,7 @@ func _build_world() -> void:
 				"id": "tournament_obelisk",
 				"pos": Vector3(ob_x, ob_y, -2.5),
 				"radius": 4.6,
-				"prompt": "{INTERACT} Entra nell'Antico Torneo Shadow Slug (1v1)",
+				"prompt_key": "NM_PROMPT_TOURNAMENT",
 				"type": "tournament",
 			}
 		)
@@ -404,15 +443,15 @@ func _build_world() -> void:
 	_mokujin_rig.position = _mokujin_pos
 	add_child(_mokujin_rig)
 	_add_cylinder_collider(self, "MokujinCol", _mokujin_pos, 0.48, 1.85)
-	var mk_lbl := Label3D.new()
-	mk_lbl.text = "POLIGONO // MOKUJIN-X"
-	mk_lbl.position = _mokujin_pos + Vector3(0.0, 2.8, 0.0)
-	mk_lbl.modulate = Color("#5ce1ff")
-	mk_lbl.font_size = 38
-	mk_lbl.outline_size = 10
-	mk_lbl.outline_modulate = Color("#050a06")
-	mk_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(mk_lbl)
+	_mk_lbl = Label3D.new()
+	_mk_lbl.text = tr("NM_SIGN_MOKUJIN")
+	_mk_lbl.position = _mokujin_pos + Vector3(0.0, 2.8, 0.0)
+	_mk_lbl.modulate = Color("#5ce1ff")
+	_mk_lbl.font_size = 38
+	_mk_lbl.outline_size = 10
+	_mk_lbl.outline_modulate = Color("#050a06")
+	_mk_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(_mk_lbl)
 	(
 		_interactables
 		. append(
@@ -420,7 +459,7 @@ func _build_world() -> void:
 				"id": "mokujin_hub_hint",
 				"pos": _mokujin_pos,
 				"radius": 4.5,
-				"prompt": "{LIGHT} / {HEAVY} Testa Combo su Mokujin-X  •  {MOVELIST} Lista Mosse",
+				"prompt_key": "NM_PROMPT_MOKUJIN",
 				"type": "hint",
 			}
 		)
@@ -436,7 +475,7 @@ func _build_world() -> void:
 				"id": "hub_movelist_term",
 				"pos": Vector3(13.5, tm_y, -14.0),
 				"radius": 3.0,
-				"prompt": "{INTERACT} Apri Lista Mosse & Combo Sbloccabili",
+				"prompt_key": "NM_PROMPT_MOVELIST",
 				"type": "movelist",
 			}
 		)
@@ -468,7 +507,7 @@ func _build_world() -> void:
 				"id": "hub_jukebox",
 				"pos": juke_pos,
 				"radius": 3.2,
-				"prompt": "{INTERACT} Cambia Traccia Audio (Slug Bunker Jukebox)",
+				"prompt_key": "NM_PROMPT_JUKEBOX",
 				"type": "jukebox",
 			}
 		)
@@ -476,9 +515,9 @@ func _build_world() -> void:
 
 	# 7. Radio-Fari con collisori solidi
 	var beacon_defs := [
-		{"id": "beacon_east", "x": 32.0, "z": 6.0, "name": "Radio-Faro Est"},
-		{"id": "beacon_west", "x": -44.0, "z": -28.0, "name": "Radio-Faro Ovest"},
-		{"id": "beacon_north", "x": 26.0, "z": -48.0, "name": "Radio-Faro Nord"},
+		{"id": "beacon_east", "x": 32.0, "z": 6.0, "name_key": "NM_BEACON_EAST"},
+		{"id": "beacon_west", "x": -44.0, "z": -28.0, "name_key": "NM_BEACON_WEST"},
+		{"id": "beacon_north", "x": 26.0, "z": -48.0, "name_key": "NM_BEACON_NORTH"},
 	]
 	var beam_mesh := CylinderMesh.new()
 	beam_mesh.top_radius = 0.22
@@ -499,11 +538,11 @@ func _build_world() -> void:
 		beam.name = bid + "_Beam"
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_beacon_beams[bid] = beam
-		_beacon_names[bid] = str(bd["name"])
+		_beacon_names[bid] = str(bd["name_key"])
 		_beacon_labels[bid] = _make_beacon_state_label(bid + "_StateLabel", bpos + Vector3(0.0, 9.6, 0.0))
 		_beacon_halos[bid] = _make_beacon_active_halo(bid + "_ActiveHalo", bpos + Vector3(0.0, 8.2, 0.0))
 		_apply_beacon_visual_state(bid, active)
-		_beacon_targets.append({"id": bid, "name": str(bd["name"]), "pos": bpos})
+		_beacon_targets.append({"id": bid, "name_key": str(bd["name_key"]), "pos": bpos})
 		(
 			_interactables
 			. append(
@@ -511,7 +550,8 @@ func _build_world() -> void:
 					"id": bid,
 					"pos": bpos,
 					"radius": 4.8,
-					"prompt": "{INTERACT} Attiva %s" % str(bd["name"]),
+					"prompt_key": "NM_PROMPT_BEACON_FMT",
+					"name_key": str(bd["name_key"]),
 					"type": "beacon",
 					"beacon_id": bid,
 				}
@@ -725,7 +765,7 @@ func _spawn_actors() -> void:
 	_player.auto_cam_changed.connect(
 		func(on: bool):
 			if _hud:
-				_hud.show_toast("AUTO-CAM: %s" % ("ATTIVA" if on else "DISATTIVA"), 1.6)
+				_hud.show_toast(tr("NM_TOAST_AUTOCAM_ON") if on else tr("NM_TOAST_AUTOCAM_OFF"), 1.6)
 	)
 	add_child(_player)
 
@@ -926,7 +966,7 @@ func _hit_mokujin(char_id: String, _dmg: float) -> void:
 		12 if _combo_count >= 5 else 7
 	)
 	if _hud:
-		_hud.show_combo(_combo_count, "BRUTAL!" if _combo_count >= 5 else "")
+		_hud.show_combo(_combo_count, tr("NM_COMBO_BRUTAL") if _combo_count >= 5 else "")
 
 
 func _spawn_hud() -> void:
@@ -943,25 +983,16 @@ func _spawn_hud() -> void:
 	_hud.party_character_selected.connect(_on_party_btn_pressed)
 	_hud.return_to_title_requested.connect(_return_to_hub)
 	add_child(_hud)
-	_hud.set_status_header("NUOVO MONDO", "VALLE v1.1")
-	_hud.set_compass_text("RADAR: INIZIALIZZAZIONE...")
-	_hud.configure_overlay_copy(
-		"~NUOVO MONDO~ — PAUSA",
-		"Spara ai barili o colpisci Mokujin-X nel poligono a Est per guadagnare punti!",
-		"COMANDI — ~NUOVO MONDO~",
-		(
-			"• {MOVE}: Movimento   • {JUMP}: Salto\n"
-			+ "• [1-4] / {SWITCH_NEXT}: Switch Personaggi\n"
-			+ "• {LIGHT}: Attacco Leggero / Sparo Plasma (AleDez)\n"
-			+ "• {HEAVY}: Attacco Pesante / Finisher Combo\n"
-			+ "• {DASH}: Scatto rapido\n"
-			+ "• {CAM_HOLD} o {CAM_ROT}: Ruota camera (tasto dedicato)\n"
-			+ "• {AUTO_CAM}: Attiva/Disattiva Auto-Cam\n"
-			+ "• {INTERACT}: Radio-Fari, Buggy, Bunker, Torneo, Jukebox\n"
-			+ "• {MOVELIST}: Lista Mosse & Combo sbloccabili"
-		)
-	)
+	_hud.set_compass_text(tr("NM_RADAR_INIT"))
+	_refresh_hud_localized_copy()
 	_hud.update_active_character(_player.active_char_id)
+
+
+func _refresh_hud_localized_copy() -> void:
+	if _hud == null:
+		return
+	_hud.set_status_header(tr("NM_HUD_TITLE"), tr("NM_HUD_SUBTITLE"))
+	_hud.configure_overlay_copy(tr("NM_PAUSE_TITLE"), tr("NM_PAUSE_SUB"), tr("NM_HELP_TITLE"), tr("NM_HELP_BODY"))
 	_refresh_status()
 
 
@@ -969,11 +1000,19 @@ func _refresh_status() -> void:
 	if _hud:
 		_hud.set_status_progress(
 			float(GameState.beacons_activated.size()) / 3.0,
-			(
-				"RADIO-FARI: %d/3  •  {MOVELIST} Lista Mosse\n{HELP} Comandi  {INTERACT} Buggy/Fari  {PAUSE} Pausa"
-				% GameState.beacons_activated.size()
-			)
+			tr("NM_STATUS_BEACONS_FMT") % GameState.beacons_activated.size()
 		)
+
+
+func _resolve_interactable_prompt(item: Dictionary) -> String:
+	if item.is_empty():
+		return ""
+	var pkey: String = str(item.get("prompt_key", ""))
+	if pkey.is_empty():
+		return str(item.get("prompt", ""))
+	if pkey == "NM_PROMPT_BEACON_FMT":
+		return tr(pkey) % tr(str(item.get("name_key", "")))
+	return tr(pkey)
 
 
 func _on_party_btn_pressed(char_id: String) -> void:
@@ -1048,9 +1087,7 @@ func _toggle_vehicle() -> void:
 		_player.velocity = Vector3.ZERO
 		_player.global_position = _find_safe_dismount_position()
 	if _hud:
-		_hud.set_speedometer(
-			_in_vehicle, ("%d KM/H  {DASH} Boost  {INTERACT} Scendi" % _buggy.get_speed_kmh()) if _in_vehicle else ""
-		)
+		_hud.set_speedometer(_in_vehicle, (tr("NM_SPEEDOMETER_FMT") % _buggy.get_speed_kmh()) if _in_vehicle else "")
 		if _in_vehicle:
 			_last_prompt_raw = ""
 			_hud.set_prompt("")
@@ -1072,21 +1109,21 @@ func _update_compass(focus_pos: Vector3) -> void:
 		var d2 := Vector2(bp.x - focus_pos.x, bp.z - focus_pos.z).length_squared()
 		if d2 < best_d2:
 			best_d2 = d2
-			best_name = str(bt["name"]).to_upper()
+			best_name = tr(str(bt["name_key"])).to_upper()
 			best_vec = bp - focus_pos
 	var text := ""
 	if best_name.is_empty():
 		var cit_vec := Vector3(0.0, 0.0, -78.0) - focus_pos
 		var cd := int(roundf(Vector2(cit_vec.x, cit_vec.z).length()))
-		text = "RADAR: TUTTI I FARI ATTIVI • CITTADELLA %dm [N]" % cd
+		text = tr("NM_RADAR_ALL_ACTIVE_FMT") % cd
 	else:
 		var dist := int(roundf(sqrt(best_d2)))
 		var ang := atan2(best_vec.x, -best_vec.z)
-		var dirs := ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
+		var dirs := ["N", "NE", "E", "SE", "S", tr("NM_DIR_SW"), tr("NM_DIR_W"), tr("NM_DIR_NW")]
 		var idx := int(roundf(ang / (PI * 0.25))) % 8
 		if idx < 0:
 			idx += 8
-		text = "RADAR: %s • %dm [%s]" % [best_name, dist, dirs[idx]]
+		text = tr("NM_RADAR_TARGET_FMT") % [best_name, dist, dirs[idx]]
 	if text != _last_compass_text:
 		_last_compass_text = text
 		_hud.set_compass_text(text)
@@ -1180,7 +1217,7 @@ func _process(delta: float) -> void:
 		if kmh != _last_speed_kmh:
 			_last_speed_kmh = kmh
 			if _hud:
-				_hud.set_speedometer(true, "%d KM/H  {DASH} Boost  {INTERACT} Scendi" % kmh)
+				_hud.set_speedometer(true, tr("NM_SPEEDOMETER_FMT") % kmh)
 		if not _last_prompt_raw.is_empty():
 			_last_prompt_raw = ""
 			if _hud:
@@ -1193,7 +1230,7 @@ func _process(delta: float) -> void:
 	var best: Dictionary = {}
 	var best_d2 := 999999.0
 	if _player.global_position.distance_squared_to(_buggy.global_position) < 4.8 * 4.8:
-		best = {"type": "buggy", "prompt": "{INTERACT} Guida Buggy Corazzato — Slug Interceptor"}
+		best = {"type": "buggy", "prompt_key": "NM_PROMPT_BUGGY"}
 	else:
 		for item in _interactables:
 			if item["type"] == "beacon" and GameState.beacons_activated.has(item["beacon_id"]):
@@ -1204,7 +1241,7 @@ func _process(delta: float) -> void:
 				best = item
 				best_d2 = d2
 	_active_interactable = best
-	var p_raw := str(best.get("prompt", ""))
+	var p_raw := _resolve_interactable_prompt(best)
 	if p_raw != _last_prompt_raw:
 		_last_prompt_raw = p_raw
 		if _hud:
@@ -1241,9 +1278,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				"buggy":
 					_toggle_vehicle()
 				"story":
-					_go_to_scene(STORY_SCENE_PATH, "02 Story Mode")
+					_go_to_scene(STORY_SCENE_PATH, tr("NM_DEST_STORY"))
 				"tournament":
-					_go_to_scene(TOURNAMENT_SCENE_PATH, "Antico Torneo ShadowSlug")
+					_go_to_scene(TOURNAMENT_SCENE_PATH, tr("NM_DEST_TOURNAMENT"))
 				"movelist":
 					_hud.show_movelist(_player.active_char_id)
 				"jukebox":
@@ -1256,11 +1293,11 @@ func _unhandled_input(event: InputEvent) -> void:
 							break
 					AudioManager.play_music(str(tracks[idx]["id"]))
 					AudioManager.play_sfx("relay_on")
-					_hud.show_toast("JUKEBOX: %s" % str(tracks[idx]["title"]), 2.2)
+					_hud.show_toast(tr("NM_TOAST_JUKEBOX_FMT") % str(tracks[idx]["title"]), 2.2)
 				"beacon":
 					var bid := str(_active_interactable["beacon_id"])
 					if GameState.unlock_beacon(bid):
 						AudioManager.play_sfx("relay_on")
 						_apply_beacon_visual_state(bid, true)
-						_hud.show_toast("RADIO-FARO ATTIVO! +3 PT COMBO", 2.2)
+						_hud.show_toast(tr("NM_TOAST_BEACON_ACTIVE"), 2.2)
 						_refresh_status()

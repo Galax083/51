@@ -104,6 +104,9 @@ func _ready() -> void:
 		var cb := Callable(self, "_sync_caption_visibility")
 		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
 			gs.connect("settings_changed", cb)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb_loc):
+			gs.connect("locale_changed", cb_loc)
 	_sync_caption_visibility()
 	_sync_viewport_update_mode()
 
@@ -114,6 +117,13 @@ func _exit_tree() -> void:
 		var cb := Callable(self, "_sync_caption_visibility")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
 			gs.disconnect("settings_changed", cb)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb_loc):
+			gs.disconnect("locale_changed", cb_loc)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	_sync_caption_visibility()
 
 
 func set_monitor_active(active: bool) -> void:
@@ -212,7 +222,8 @@ func get_video_path() -> String:
 
 
 func get_caption_text() -> String:
-	return caption_text
+	var clean: String = caption_text.strip_edges()
+	return tr(clean) if not clean.is_empty() else ""
 
 
 func is_caption_enabled() -> bool:
@@ -220,10 +231,10 @@ func is_caption_enabled() -> bool:
 
 
 func emit_caption_to_overlay(duration: float = 3.5) -> bool:
-	var clean: String = caption_text.strip_edges()
+	var clean: String = get_caption_text()
 	if not caption_enabled or clean.is_empty():
 		return false
-	var formatted: String = "[VIDEO — %s] %s" % [monitor_title, clean]
+	var formatted: String = tr("MONITOR_CAPTION_FMT") % [monitor_title, clean]
 	caption_updated.emit(monitor_title, clean, global_position)
 	if has_node("/root/CaptionOverlay"):
 		var co: Node = get_node("/root/CaptionOverlay")
@@ -286,7 +297,7 @@ func _ensure_caption_bar() -> void:
 		m.add_child(_caption_label)
 		_sub_viewport.add_child(_caption_bar)
 	if _caption_label != null and is_instance_valid(_caption_label):
-		_caption_label.text = caption_text.strip_edges()
+		_caption_label.text = get_caption_text()
 
 
 func _sync_caption_visibility() -> void:
@@ -295,7 +306,7 @@ func _sync_caption_visibility() -> void:
 	var cc_on: bool = false
 	if has_node("/root/GameState"):
 		cc_on = bool(get_node("/root/GameState").get("captions_enabled"))
-	var clean: String = caption_text.strip_edges()
+	var clean: String = get_caption_text()
 	if _caption_label != null and is_instance_valid(_caption_label):
 		_caption_label.text = clean
 	_caption_bar.visible = cc_on and caption_enabled and not clean.is_empty()

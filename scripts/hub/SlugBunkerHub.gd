@@ -20,9 +20,9 @@ const STORY_SCENE_PATH: String = "res://scenes/story/bunker_prologue.tscn"
 const SECTOR_DEFS: Array[Dictionary] = [
 	{
 		"id": "tournament_arch",
-		"title": "Antico Torneo ShadowSlug",
-		"subtitle": "Arco monumentale arena · Combattimento & Torneo",
-		"sector": "CENTRO // FOCUS",
+		"title": "HUB_SEC_TOURNAMENT_TITLE",
+		"subtitle": "HUB_SEC_TOURNAMENT_SUB",
+		"sector": "HUB_SECTOR_CENTER_FOCUS",
 		"pos": Vector3(0.0, 0.0, -15.2),
 		"yaw": 0.0,
 		"sealed": false,
@@ -32,9 +32,9 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	},
 	{
 		"id": "bunker_files",
-		"title": "Top Secret Bunker File",
-		"subtitle": "Database Personaggi & Schede Fighter",
-		"sector": "ALA SINISTRA",
+		"title": "HUB_SEC_BUNKER_FILES_TITLE",
+		"subtitle": "HUB_SEC_BUNKER_FILES_SUB",
+		"sector": "HUB_SECTOR_LEFT_WING",
 		"pos": Vector3(-9.3, 0.0, -12.8),
 		"yaw": 0.63,
 		"sealed": false,
@@ -44,9 +44,9 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	},
 	{
 		"id": "id_me_terminal",
-		"title": "Id|me",
-		"subtitle": "Terminale di identificazione utente",
-		"sector": "ALA SINISTRA",
+		"title": "HUB_SEC_IDME_TITLE",
+		"subtitle": "HUB_SEC_IDME_SUB",
+		"sector": "HUB_SECTOR_LEFT_WING",
 		"pos": Vector3(-15.0, 0.0, -4.9),
 		"yaw": 1.26,
 		"sealed": false,
@@ -56,9 +56,9 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	},
 	{
 		"id": "album_trophies",
-		"title": "Album, Trofei & Prove",
-		"subtitle": "Stanza archiviazione evidenze & trofei",
-		"sector": "ALA SINISTRA",
+		"title": "HUB_SEC_ALBUM_TITLE",
+		"subtitle": "HUB_SEC_ALBUM_SUB",
+		"sector": "HUB_SECTOR_LEFT_WING",
 		"pos": Vector3(-15.0, 0.0, 4.9),
 		"yaw": 1.88,
 		"sealed": false,
@@ -68,9 +68,9 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	},
 	{
 		"id": "nuovo_mondo",
-		"title": "01 ~Nuovo Mondo~",
-		"subtitle": "Valle post-nucleare aperta · Esplorazione & Poligono",
-		"sector": "SETTORE ESPLORAZIONE",
+		"title": "HUB_SEC_NUOVO_MONDO_TITLE",
+		"subtitle": "HUB_SEC_NUOVO_MONDO_SUB",
+		"sector": "HUB_SECTOR_EXPLORATION",
 		"pos": Vector3(-9.3, 0.0, 12.8),
 		"yaw": 2.51,
 		"sealed": false,
@@ -81,9 +81,9 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	},
 	{
 		"id": "research_files",
-		"title": "Slaughterhouse Research Files",
-		"subtitle": "Dati, canali social & merchandising",
-		"sector": "ALA DESTRA",
+		"title": "HUB_SEC_RESEARCH_TITLE",
+		"subtitle": "HUB_SEC_RESEARCH_SUB",
+		"sector": "HUB_SECTOR_RIGHT_WING",
 		"pos": Vector3(11.2, 0.0, -11.2),
 		"yaw": -0.79,
 		"sealed": false,
@@ -93,9 +93,9 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	},
 	{
 		"id": "settings_console",
-		"title": "Impostazioni",
-		"subtitle": "Console configurazione sistema (Video/Audio/Controlli)",
-		"sector": "ALA DESTRA",
+		"title": "HUB_SEC_SETTINGS_TITLE",
+		"subtitle": "HUB_SEC_SETTINGS_SUB",
+		"sector": "HUB_SECTOR_RIGHT_WING",
 		"pos": Vector3(15.8, 0.0, 0.0),
 		"yaw": -1.57,
 		"sealed": false,
@@ -105,9 +105,9 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	},
 	{
 		"id": "story_mode",
-		"title": "02 Story Mode",
-		"subtitle": "Fascicolo #00: Winter Protocol · Prologo investigativo",
-		"sector": "SETTORE STORIA",
+		"title": "HUB_SEC_STORY_TITLE",
+		"subtitle": "HUB_SEC_STORY_SUB",
+		"sector": "HUB_SECTOR_STORY",
 		"pos": Vector3(11.2, 0.0, 11.2),
 		"yaw": -2.36,
 		"sealed": false,
@@ -118,9 +118,9 @@ const SECTOR_DEFS: Array[Dictionary] = [
 	},
 	{
 		"id": "exit_terminal",
-		"title": "Disconnetti Terminale",
-		"subtitle": "Esci dal Gioco / Chiudi Sessione Bunker",
-		"sector": "SOGLIA USCITA",
+		"title": "HUB_SEC_EXIT_TITLE",
+		"subtitle": "HUB_SEC_EXIT_SUB",
+		"sector": "HUB_SECTOR_EXIT_THRESHOLD",
 		"pos": Vector3(0.0, 0.0, 16.4),
 		"yaw": PI,
 		"sealed": false,
@@ -138,6 +138,8 @@ var _slaughter_house: Node3D = null
 var _interactables: Array[HubInteractable] = []
 var _monitor_interactables: Array[HubInteractable] = []
 var _monitor_by_interactable_id: Dictionary = {}
+var _sector_signs: Array[Dictionary] = []
+var _monitor_signs: Array[Dictionary] = []
 var _active_interactable: HubInteractable = null
 
 # UI Dark Glass
@@ -160,6 +162,12 @@ var _tutorial_banner_dismissed: bool = false
 var _quick_tutorial_btn: Button = null
 var _quick_menu: Control = null
 var _quick_menu_open: bool = false
+var _quick_title_lbl: Label = null
+var _quick_left_hdr: Label = null
+var _quick_right_hdr: Label = null
+var _quick_footer_prompt_lbl: Label = null
+var _quick_menu_buttons: Array[Dictionary] = []
+var _quick_teleport_buttons: Array[Dictionary] = []
 var _quick_first_btn: Button = null
 var _quick_close_btn: Button = null
 var _quick_status_badge_lbl: Label = null
@@ -176,10 +184,16 @@ var _sealed_popup_close_btn: Button = null
 var _sealed_popup_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _exit_modal: Control = null
 var _exit_modal_open: bool = false
+var _exit_title_lbl: Label = null
+var _exit_desc_lbl: Label = null
 var _exit_cancel_btn: Button = null
+var _exit_confirm_btn: Button = null
 var _exit_modal_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _save_recovery_modal: Control = null
 var _save_recovery_open: bool = false
+var _save_recovery_badge_lbl: Label = null
+var _save_recovery_heading_lbl: Label = null
+var _save_recovery_helper_lbl: Label = null
 var _save_recovery_body_lbl: Label = null
 var _save_recovery_file_lbl: Label = null
 var _save_recovery_checksum_lbl: Label = null
@@ -254,6 +268,10 @@ func _ready() -> void:
 			and not GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
 		):
 			GameState.save_recovery_resolved.connect(_on_save_recovery_resolved)
+		if GameState.has_signal("locale_changed"):
+			var cb_loc := Callable(self, "_on_locale_changed")
+			if not GameState.is_connected("locale_changed", cb_loc):
+				GameState.connect("locale_changed", cb_loc)
 	if has_node("/root/InputPromptManager"):
 		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	if has_node("/root/EventBus"):
@@ -283,11 +301,7 @@ func _ready() -> void:
 			_open_save_recovery_modal(recovery_notice)
 		elif recovery_status == "recovered_bak":
 			GameState.consume_auto_login_banner()
-			var bak_msg: String = str(
-				recovery_notice.get(
-					"message", "AVVISO INTEGRITÀ: profilo ripristinato automaticamente dal backup (.bak)."
-				)
-			)
+			var bak_msg: String = str(recovery_notice.get("message", tr("HUB_TOAST_BAK_RECOVERED")))
 			show_toast(bak_msg, 5.0)
 		elif not GameState.profile_registered and not GameState.is_guest_session:
 			GameState.start_guest_session()
@@ -295,7 +309,7 @@ func _ready() -> void:
 			if _player != null:
 				_player.load_active_fighter_mesh(GameState.hub_fighter_id)
 				_sync_player_modal_lock()
-			show_toast("SESSIONE OSPITE ATTIVA — Registra il profilo ID|Me in qualsiasi momento dal terminale", 4.2)
+			show_toast(tr("HUB_TOAST_GUEST_AUTO"), 4.2)
 		else:
 			var welcome_msg: String = GameState.consume_auto_login_banner()
 			if not welcome_msg.is_empty():
@@ -330,6 +344,10 @@ func _exit_tree() -> void:
 			and GameState.save_recovery_resolved.is_connected(_on_save_recovery_resolved)
 		):
 			GameState.save_recovery_resolved.disconnect(_on_save_recovery_resolved)
+		if GameState.has_signal("locale_changed"):
+			var cb_loc := Callable(self, "_on_locale_changed")
+			if GameState.is_connected("locale_changed", cb_loc):
+				GameState.disconnect("locale_changed", cb_loc)
 	if (
 		has_node("/root/InputPromptManager")
 		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
@@ -782,15 +800,14 @@ func _build_sector_portals() -> void:
 		# Diegetic Slug Bunker Terminal signage
 		var sign_lbl := Label3D.new()
 		sign_lbl.name = "Sign_" + str(def["id"])
-		sign_lbl.text = (
-			("%s\n[SIGILLATO]" % str(def["title"])) if sealed else ("%s\n%s" % [str(def["sector"]), str(def["title"])])
-		)
+		sign_lbl.text = _format_sector_sign_text(def)
 		sign_lbl.position = Vector3(0.0, 4.15 if kind == "arch" else 3.05, 0.35)
 		sign_lbl.font_size = 26 if kind == "arch" else 20
 		sign_lbl.outline_size = 8
 		sign_lbl.modulate = Color("#ff3b5c") if sealed else accent.lightened(0.25)
 		sign_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		station.add_child(sign_lbl)
+		_sector_signs.append({"label": sign_lbl, "def": def})
 
 		# Compute teleport anchor slightly in front of station facing it
 		var fwd: Vector3 = Basis(Vector3.UP, yaw).z
@@ -834,7 +851,7 @@ func _build_diegetic_cctv_monitor() -> void:
 		Color("#34d97b"),
 		mon_pos,
 		Vector3(deg_to_rad(6.0), atan2(-mon_pos.x, 2.5 - mon_pos.z), 0.0),
-		"CCTV Bunker Yard: ripresa ciclica del cortile innevato e dell'arco Shadow Slug.",
+		"MONITOR_HUB_CCTV_CAPTION",
 		true
 	)
 	if monitor == null:
@@ -867,20 +884,21 @@ func _register_monitor_pause_interactable(monitor: DiegeticVideoMonitor, control
 
 	var sign_lbl := Label3D.new()
 	sign_lbl.name = "Sign_" + mon_key
-	sign_lbl.text = "%s\n[PAUSA / PLAY]" % monitor.monitor_title
+	sign_lbl.text = tr("HUB_MONITOR_SIGN_FMT") % monitor.monitor_title
 	sign_lbl.position = Vector3(0.0, 1.85, 0.0)
 	sign_lbl.font_size = 18
 	sign_lbl.outline_size = 6
 	sign_lbl.modulate = monitor.accent_color.lightened(0.2)
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	station.add_child(sign_lbl)
+	_monitor_signs.append({"label": sign_lbl, "title": monitor.monitor_title})
 
 	var inter := HubInteractable.new()
 	inter.name = "Interact_" + mon_key
 	inter.interact_id = mon_key
 	inter.display_title = monitor.monitor_title
 	inter.subtitle = _get_monitor_pause_subtitle(monitor.is_feed_paused())
-	inter.sector_label = "CONTROLLO MONITOR"
+	inter.sector_label = "HUB_MONITOR_SECTOR"
 	inter.is_sealed = false
 	inter.accent_color = monitor.accent_color
 	inter.radius = 2.0
@@ -900,7 +918,14 @@ func _register_monitor_pause_interactable(monitor: DiegeticVideoMonitor, control
 
 
 func _get_monitor_pause_subtitle(is_paused: bool) -> String:
-	return "Riprendi feed video" if is_paused else "Metti in pausa feed video"
+	return "HUB_MONITOR_RESUME" if is_paused else "HUB_MONITOR_PAUSE"
+
+
+func _format_sector_sign_text(def: Dictionary) -> String:
+	var title_txt: String = tr(str(def["title"]))
+	if bool(def["sealed"]):
+		return "%s\n%s" % [title_txt, tr("HUB_SEALED_TAG")]
+	return "%s\n%s" % [tr(str(def["sector"])), title_txt]
 
 
 func _dress_station_structure(
@@ -1329,9 +1354,9 @@ func _refresh_quick_menu_status_badge() -> void:
 	if _quick_status_badge_lbl == null or not is_instance_valid(_quick_status_badge_lbl):
 		return
 	if has_node("/root/GameState") and GameState.profile_registered:
-		_quick_status_badge_lbl.text = "• AGENTE %s // ID CONNESSO" % str(GameState.agent_tag).to_upper()
+		_quick_status_badge_lbl.text = tr("HUB_MM_STATUS_AGENT_FMT") % str(GameState.agent_tag).to_upper()
 	else:
-		_quick_status_badge_lbl.text = "• OSPITE // ACCESSO RAPIDO"
+		_quick_status_badge_lbl.text = tr("HUB_MM_STATUS_GUEST")
 
 
 func _set_quick_teleport_expanded(expanded: bool) -> void:
@@ -1340,7 +1365,7 @@ func _set_quick_teleport_expanded(expanded: bool) -> void:
 		_quick_teleport_grid.visible = expanded
 	if _quick_teleport_toggle_btn != null and is_instance_valid(_quick_teleport_toggle_btn):
 		var arrow: String = "▴" if expanded else "▾"
-		_quick_teleport_toggle_btn.text = "Teletrasporto Varchi 3D (%d attivi)  %s" % [_quick_teleport_count, arrow]
+		_quick_teleport_toggle_btn.text = tr("HUB_MM_TELEPORT_TOGGLE_FMT") % [_quick_teleport_count, arrow]
 
 
 func _build_quick_menu() -> void:
@@ -1380,14 +1405,14 @@ func _build_quick_menu() -> void:
 	var header_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(header_row)
 
-	var title := Label.new()
-	title.text = "MULTI-MENU BUNKER"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	UiThemeFactory.style_outlined_label(title, 22, UiThemeFactory.COL_TEXT, 4)
-	header_row.add_child(title)
+	_quick_title_lbl = Label.new()
+	_quick_title_lbl.text = tr("HUB_MM_TITLE")
+	_quick_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quick_title_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiThemeFactory.style_outlined_label(_quick_title_lbl, 22, UiThemeFactory.COL_TEXT, 4)
+	header_row.add_child(_quick_title_lbl)
 
-	var status_pill := UiThemeFactory.make_status_pill("• OSPITE // ACCESSO RAPIDO", UiThemeFactory.COL_ACCENT)
+	var status_pill := UiThemeFactory.make_status_pill(tr("HUB_MM_STATUS_GUEST"), UiThemeFactory.COL_ACCENT)
 	status_pill.name = "QuickStatusBadge"
 	status_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for ch: Node in status_pill.get_children():
@@ -1400,7 +1425,7 @@ func _build_quick_menu() -> void:
 	_quick_close_btn = Button.new()
 	_quick_close_btn.name = "QuickCloseBtn"
 	_quick_close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_quick_close_btn.text = "Chiudi [Tab / Esc]"
+	_quick_close_btn.text = tr("HUB_MM_CLOSE_BTN")
 	_quick_close_btn.pressed.connect(func() -> void: toggle_quick_menu(false))
 	header_row.add_child(_quick_close_btn)
 
@@ -1417,17 +1442,14 @@ func _build_quick_menu() -> void:
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(left_col)
 
-	var left_hdr := UiThemeFactory.make_label("COMBATTIMENTO", "caption", UiThemeFactory.COL_MUTED)
-	left_col.add_child(left_hdr)
+	_quick_left_hdr = UiThemeFactory.make_label(tr("HUB_MM_COL_COMBAT"), "caption", UiThemeFactory.COL_MUTED)
+	left_col.add_child(_quick_left_hdr)
 
+	_quick_menu_buttons.clear()
 	var versus_btn := _make_multi_menu_button(
-		"QuickVersusBtn",
-		"VERSUS — SELEZIONA FIGHTER  ›",
-		"Scegli lottatore, arena e avvia il match",
-		UiThemeFactory.COL_ACCENT,
-		true,
-		66.0
+		"QuickVersusBtn", tr("HUB_MM_VERSUS_TITLE"), tr("HUB_MM_VERSUS_SUB"), UiThemeFactory.COL_ACCENT, true, 66.0
 	)
+	_quick_menu_buttons.append({"btn": versus_btn, "title_key": "HUB_MM_VERSUS_TITLE", "sub_key": "HUB_MM_VERSUS_SUB"})
 	versus_btn.pressed.connect(
 		func() -> void:
 			toggle_quick_menu(false)
@@ -1440,11 +1462,14 @@ func _build_quick_menu() -> void:
 
 	var training_btn := _make_multi_menu_button(
 		"QuickTrainingBtn",
-		"STANZA ALLENAMENTO  ›",
-		"Avvio diretto training room",
+		tr("HUB_MM_TRAINING_TITLE"),
+		tr("HUB_MM_TRAINING_SUB"),
 		UiThemeFactory.COL_ACCENT,
 		false,
 		66.0
+	)
+	_quick_menu_buttons.append(
+		{"btn": training_btn, "title_key": "HUB_MM_TRAINING_TITLE", "sub_key": "HUB_MM_TRAINING_SUB"}
 	)
 	training_btn.pressed.connect(func() -> void: _launch_training_room_direct())
 	left_col.add_child(training_btn)
@@ -1457,11 +1482,14 @@ func _build_quick_menu() -> void:
 
 	var tournament_btn := _make_multi_menu_button(
 		"QuickTournamentBtn",
-		"TORNEO SHADOWSLUG  ›",
-		"Tabellone torneo 4 / 8 / 16",
+		tr("HUB_MM_TOURNAMENT_TITLE"),
+		tr("HUB_MM_TOURNAMENT_SUB"),
 		UiThemeFactory.COL_ACCENT,
 		false,
 		66.0
+	)
+	_quick_menu_buttons.append(
+		{"btn": tournament_btn, "title_key": "HUB_MM_TOURNAMENT_TITLE", "sub_key": "HUB_MM_TOURNAMENT_SUB"}
 	)
 	tournament_btn.pressed.connect(
 		func() -> void:
@@ -1478,11 +1506,14 @@ func _build_quick_menu() -> void:
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right_col)
 
-	var right_hdr := UiThemeFactory.make_label("TERMINALI & SISTEMA", "caption", UiThemeFactory.COL_MUTED)
-	right_col.add_child(right_hdr)
+	_quick_right_hdr = UiThemeFactory.make_label(tr("HUB_MM_COL_SYSTEM"), "caption", UiThemeFactory.COL_MUTED)
+	right_col.add_child(_quick_right_hdr)
 
 	var dossier_btn := _make_multi_menu_button(
-		"QuickDossierBtn", "TOP SECRET BUNKER FILE", "Schede fighter e database", UiThemeFactory.COL_CYAN, false, 52.0
+		"QuickDossierBtn", tr("HUB_MM_DOSSIER_TITLE"), tr("HUB_MM_DOSSIER_SUB"), UiThemeFactory.COL_CYAN, false, 52.0
+	)
+	_quick_menu_buttons.append(
+		{"btn": dossier_btn, "title_key": "HUB_MM_DOSSIER_TITLE", "sub_key": "HUB_MM_DOSSIER_SUB"}
 	)
 	dossier_btn.pressed.connect(
 		func() -> void:
@@ -1494,8 +1525,9 @@ func _build_quick_menu() -> void:
 	right_col.add_child(dossier_btn)
 
 	var idme_btn := _make_multi_menu_button(
-		"QuickIdMeBtn", "ID|ME — PROFILO AGENTE", "Registra account o dossier", UiThemeFactory.COL_ACCENT, false, 52.0
+		"QuickIdMeBtn", tr("HUB_MM_IDME_TITLE"), tr("HUB_MM_IDME_SUB"), UiThemeFactory.COL_ACCENT, false, 52.0
 	)
+	_quick_menu_buttons.append({"btn": idme_btn, "title_key": "HUB_MM_IDME_TITLE", "sub_key": "HUB_MM_IDME_SUB"})
 	idme_btn.pressed.connect(
 		func() -> void:
 			toggle_quick_menu(false)
@@ -1506,7 +1538,15 @@ func _build_quick_menu() -> void:
 	right_col.add_child(idme_btn)
 
 	var settings_btn := _make_multi_menu_button(
-		"QuickSettingsBtn", "IMPOSTAZIONI", "Video, Audio, Controlli", UiThemeFactory.COL_ACCENT, false, 52.0
+		"QuickSettingsBtn",
+		tr("HUB_MM_SETTINGS_TITLE"),
+		tr("HUB_MM_SETTINGS_SUB"),
+		UiThemeFactory.COL_ACCENT,
+		false,
+		52.0
+	)
+	_quick_menu_buttons.append(
+		{"btn": settings_btn, "title_key": "HUB_MM_SETTINGS_TITLE", "sub_key": "HUB_MM_SETTINGS_SUB"}
 	)
 	settings_btn.pressed.connect(
 		func() -> void:
@@ -1518,8 +1558,9 @@ func _build_quick_menu() -> void:
 	right_col.add_child(settings_btn)
 
 	var exit_btn := _make_multi_menu_button(
-		"QuickExitGameBtn", "DISCONNETTI / ESCI", "", UiThemeFactory.COL_DANGER, false, 42.0
+		"QuickExitGameBtn", tr("HUB_MM_EXIT_TITLE"), "", UiThemeFactory.COL_DANGER, false, 42.0
 	)
+	_quick_menu_buttons.append({"btn": exit_btn, "title_key": "HUB_MM_EXIT_TITLE", "sub_key": ""})
 	exit_btn.pressed.connect(
 		func() -> void:
 			toggle_quick_menu(false)
@@ -1549,6 +1590,7 @@ func _build_quick_menu() -> void:
 	_quick_teleport_grid.visible = false
 	vb.add_child(_quick_teleport_grid)
 
+	_quick_teleport_buttons.clear()
 	for inter: HubInteractable in _interactables:
 		if inter.is_sealed or inter.target_overlay == "exit":
 			continue
@@ -1556,11 +1598,12 @@ func _build_quick_menu() -> void:
 		btn.name = "TpBtn_" + inter.interact_id
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.text = "%s — %s" % [inter.sector_label, inter.display_title]
+		btn.text = "%s — %s" % [tr(inter.sector_label), tr(inter.display_title)]
 		var target_pos: Vector3 = inter.anchor_position
 		var target_yaw: float = inter.anchor_yaw
 		btn.pressed.connect(func() -> void: teleport_to_poi(target_pos, target_yaw))
 		_quick_teleport_grid.add_child(btn)
+		_quick_teleport_buttons.append({"btn": btn, "inter": inter})
 
 	_set_quick_teleport_expanded(false)
 
@@ -1569,11 +1612,11 @@ func _build_quick_menu() -> void:
 	var footer_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(footer_row)
 
-	var prompt_lbl := UiThemeFactory.make_label(
-		"[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga", "caption", UiThemeFactory.COL_MUTED
+	_quick_footer_prompt_lbl = UiThemeFactory.make_label(
+		tr("HUB_MM_FOOTER_PROMPT"), "caption", UiThemeFactory.COL_MUTED
 	)
-	prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer_row.add_child(prompt_lbl)
+	_quick_footer_prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer_row.add_child(_quick_footer_prompt_lbl)
 
 	var bunker_id_lbl := UiThemeFactory.make_label("BUNKER-01 // VOID HUB", "caption", UiThemeFactory.COL_ACCENT_DIM)
 	footer_row.add_child(bunker_id_lbl)
@@ -1719,7 +1762,9 @@ func _build_sealed_popup() -> void:
 	var vb := UiThemeFactory.make_vbox(10)
 	card.add_child(vb)
 
-	_sealed_popup_title = UiThemeFactory.make_label("ACCESSO NEGATO", "heading", UiThemeFactory.COL_DANGER)
+	_sealed_popup_title = UiThemeFactory.make_label(
+		tr("HUB_SEALED_DEFAULT_TITLE"), "heading", UiThemeFactory.COL_DANGER
+	)
 	vb.add_child(_sealed_popup_title)
 
 	_sealed_popup_msg = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT)
@@ -1727,7 +1772,7 @@ func _build_sealed_popup() -> void:
 
 	_sealed_popup_close_btn = Button.new()
 	_sealed_popup_close_btn.name = "SealedPopupCloseBtn"
-	_sealed_popup_close_btn.text = "CHIUDI AVVISO [Esc / E]"
+	_sealed_popup_close_btn.text = tr("HUB_SEALED_CLOSE_BTN")
 	_sealed_popup_close_btn.pressed.connect(_close_sealed_popup)
 	vb.add_child(_sealed_popup_close_btn)
 
@@ -1756,13 +1801,11 @@ func _build_exit_modal() -> void:
 	var vb := UiThemeFactory.make_vbox(10)
 	card.add_child(vb)
 
-	var title := UiThemeFactory.make_label("DISCONNETTI TERMINALE // USCIRE?", "heading", UiThemeFactory.COL_WARN)
-	vb.add_child(title)
+	_exit_title_lbl = UiThemeFactory.make_label(tr("HUB_EXIT_TITLE"), "heading", UiThemeFactory.COL_WARN)
+	vb.add_child(_exit_title_lbl)
 
-	var desc := UiThemeFactory.make_label(
-		"Vuoi disconnetterti dal Bunker Slug e chiudere The Slaughter~out!?", "body", UiThemeFactory.COL_TEXT
-	)
-	vb.add_child(desc)
+	_exit_desc_lbl = UiThemeFactory.make_label(tr("HUB_EXIT_DESC"), "body", UiThemeFactory.COL_TEXT)
+	vb.add_child(_exit_desc_lbl)
 
 	var row := UiThemeFactory.make_hbox(12)
 	vb.add_child(row)
@@ -1770,21 +1813,21 @@ func _build_exit_modal() -> void:
 	_exit_cancel_btn = Button.new()
 	_exit_cancel_btn.name = "ExitCancelBtn"
 	_exit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_exit_cancel_btn.text = "RESTA NEL BUNKER"
+	_exit_cancel_btn.text = tr("HUB_EXIT_STAY_BTN")
 	_exit_cancel_btn.pressed.connect(_close_exit_modal)
 	row.add_child(_exit_cancel_btn)
 
-	var confirm_btn := Button.new()
-	confirm_btn.name = "ExitConfirmBtn"
-	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	confirm_btn.text = "DISCONNETTI ED ESCI"
-	confirm_btn.pressed.connect(
+	_exit_confirm_btn = Button.new()
+	_exit_confirm_btn.name = "ExitConfirmBtn"
+	_exit_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_exit_confirm_btn.text = tr("HUB_EXIT_CONFIRM_BTN")
+	_exit_confirm_btn.pressed.connect(
 		func() -> void:
 			if get_tree() != null:
 				get_tree().quit(0)
 	)
-	row.add_child(confirm_btn)
-	UiFocusManager.wire_horizontal_chain([_exit_cancel_btn, confirm_btn], true)
+	row.add_child(_exit_confirm_btn)
+	UiFocusManager.wire_horizontal_chain([_exit_cancel_btn, _exit_confirm_btn], true)
 
 
 func _build_save_recovery_modal() -> void:
@@ -1825,27 +1868,26 @@ func _build_save_recovery_modal() -> void:
 	header.alignment = BoxContainer.ALIGNMENT_BEGIN
 	vb.add_child(header)
 
-	var badge_pill := UiThemeFactory.make_status_pill("ERRORE SALVATAGGIO", UiThemeFactory.COL_DANGER)
+	var badge_pill := UiThemeFactory.make_status_pill(tr("HUB_SAVE_REC_BADGE"), UiThemeFactory.COL_DANGER)
 	badge_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	badge_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for ch: Node in badge_pill.get_children():
 		if ch is Label:
-			(ch as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+			_save_recovery_badge_lbl = ch as Label
+			_save_recovery_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	header.add_child(badge_pill)
 
-	var heading := UiThemeFactory.make_label(
-		"RECUPERO PROFILO ID|ME", "heading", UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY
+	_save_recovery_heading_lbl = UiThemeFactory.make_label(
+		tr("HUB_SAVE_REC_HEADING"), "heading", UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY
 	)
-	heading.name = "SaveRecoveryHeading"
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	header.add_child(heading)
+	_save_recovery_heading_lbl.name = "SaveRecoveryHeading"
+	_save_recovery_heading_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_save_recovery_heading_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(_save_recovery_heading_lbl)
 
-	var recovery_body_txt := (
-		"Il file di salvataggio principale risulta danneggiato e il backup automatico non è valido. "
-		+ "Puoi ripristinare un backup esportato oppure creare un nuovo profilo."
+	_save_recovery_body_lbl = UiThemeFactory.make_label(
+		tr("HUB_SAVE_REC_BODY_DEFAULT"), "body", UiThemeFactory.COL_TEXT
 	)
-	_save_recovery_body_lbl = UiThemeFactory.make_label(recovery_body_txt, "body", UiThemeFactory.COL_TEXT)
 	_save_recovery_body_lbl.name = "SaveRecoveryBodyLabel"
 	vb.add_child(_save_recovery_body_lbl)
 
@@ -1859,13 +1901,13 @@ func _build_save_recovery_modal() -> void:
 	diag_panel.add_child(diag_vb)
 
 	_save_recovery_file_lbl = UiThemeFactory.make_label(
-		"FILE: user://save_data.json", "caption", UiThemeFactory.COL_MUTED
+		tr("HUB_SAVE_REC_FILE_FMT") % "user://save_data.json", "caption", UiThemeFactory.COL_MUTED
 	)
 	_save_recovery_file_lbl.name = "SaveRecoveryFileLabel"
 	diag_vb.add_child(_save_recovery_file_lbl)
 
 	_save_recovery_checksum_lbl = UiThemeFactory.make_label(
-		"CHECKSUM SHA256: ERRORE DI INTEGRITÀ", "caption", UiThemeFactory.COL_DANGER.lightened(0.25)
+		tr("HUB_SAVE_REC_CHECKSUM_INTEGRITY"), "caption", UiThemeFactory.COL_DANGER.lightened(0.25)
 	)
 	_save_recovery_checksum_lbl.name = "SaveRecoveryChecksumLabel"
 	diag_vb.add_child(_save_recovery_checksum_lbl)
@@ -1883,7 +1925,7 @@ func _build_save_recovery_modal() -> void:
 	_save_recovery_import_btn.name = "SaveRecoveryImportBtn"
 	_save_recovery_import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_recovery_import_btn.custom_minimum_size = Vector2(0, 44)
-	_save_recovery_import_btn.text = "IMPORTA BACKUP JSON"
+	_save_recovery_import_btn.text = tr("HUB_SAVE_REC_IMPORT_BTN")
 	UiThemeFactory.apply_button_states(
 		_save_recovery_import_btn,
 		UiThemeFactory.make_button_style(
@@ -1904,7 +1946,7 @@ func _build_save_recovery_modal() -> void:
 	_save_recovery_new_btn.name = "SaveRecoveryNewProfileBtn"
 	_save_recovery_new_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_recovery_new_btn.custom_minimum_size = Vector2(0, 44)
-	_save_recovery_new_btn.text = "CREA NUOVO PROFILO"
+	_save_recovery_new_btn.text = tr("HUB_SAVE_REC_NEW_PROFILE_BTN")
 	UiThemeFactory.style_button_colors(
 		_save_recovery_new_btn, Color(0.96, 0.94, 0.90, 0.28), Color(0.09, 0.11, 0.10, 0.78), UiThemeFactory.COL_TEXT, 1
 	)
@@ -1912,12 +1954,12 @@ func _build_save_recovery_modal() -> void:
 	actions.add_child(_save_recovery_new_btn)
 	UiFocusManager.wire_horizontal_chain([_save_recovery_import_btn, _save_recovery_new_btn], true)
 
-	var helper_lbl := UiThemeFactory.make_label(
-		"I backup esportati si trovano nella cartella user://backups", "caption", UiThemeFactory.COL_MUTED
+	_save_recovery_helper_lbl = UiThemeFactory.make_label(
+		tr("HUB_SAVE_REC_HELPER"), "caption", UiThemeFactory.COL_MUTED
 	)
-	helper_lbl.name = "SaveRecoveryHelperLabel"
-	helper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(helper_lbl)
+	_save_recovery_helper_lbl.name = "SaveRecoveryHelperLabel"
+	_save_recovery_helper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_save_recovery_helper_lbl)
 
 
 func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
@@ -1932,12 +1974,14 @@ func _open_save_recovery_modal(notice: Dictionary = {}) -> void:
 	if not body_txt.is_empty() and _save_recovery_body_lbl != null:
 		_save_recovery_body_lbl.text = body_txt
 	if _save_recovery_file_lbl != null:
-		_save_recovery_file_lbl.text = "FILE: %s" % (file_path if not file_path.is_empty() else "user://save_data.json")
+		_save_recovery_file_lbl.text = (
+			tr("HUB_SAVE_REC_FILE_FMT") % (file_path if not file_path.is_empty() else "user://save_data.json")
+		)
 	if _save_recovery_checksum_lbl != null:
 		if reason == "checksum_mismatch":
-			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: ERRORE DI INTEGRITÀ"
+			_save_recovery_checksum_lbl.text = tr("HUB_SAVE_REC_CHECKSUM_INTEGRITY")
 		else:
-			_save_recovery_checksum_lbl.text = "CHECKSUM SHA256: FILE CORROTTO O NON LEGGIBILE"
+			_save_recovery_checksum_lbl.text = tr("HUB_SAVE_REC_CHECKSUM_CORRUPT")
 	if _save_recovery_feedback_lbl != null:
 		_save_recovery_feedback_lbl.text = ""
 		_save_recovery_feedback_lbl.visible = false
@@ -1976,10 +2020,10 @@ func _on_save_recovery_import_pressed() -> void:
 	if _save_recovery_import_dialog == null or not is_instance_valid(_save_recovery_import_dialog):
 		_save_recovery_import_dialog = FileDialog.new()
 		_save_recovery_import_dialog.name = "SaveRecoveryImportDialog"
-		_save_recovery_import_dialog.title = "Seleziona Backup Profilo JSON"
+		_save_recovery_import_dialog.title = tr("HUB_SAVE_REC_DIALOG_TITLE")
 		_save_recovery_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 		_save_recovery_import_dialog.access = FileDialog.ACCESS_USERDATA
-		_save_recovery_import_dialog.filters = PackedStringArray(["*.json ; Backup JSON"])
+		_save_recovery_import_dialog.filters = PackedStringArray([tr("HUB_SAVE_REC_DIALOG_FILTER")])
 		_save_recovery_import_dialog.file_selected.connect(_on_save_recovery_file_selected)
 		_save_recovery_modal.add_child(_save_recovery_import_dialog)
 	_save_recovery_import_dialog.current_dir = "user://backups"
@@ -1996,9 +2040,9 @@ func _on_save_recovery_file_selected(path: String) -> void:
 		_refresh_quick_menu_status_badge()
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
-		show_toast("BACKUP RIPRISTINATO: %s // ID CONNESSO" % GameState.agent_tag, 4.0)
+		show_toast(tr("HUB_TOAST_BACKUP_RESTORED_FMT") % GameState.agent_tag, 4.0)
 	elif _save_recovery_feedback_lbl != null:
-		_save_recovery_feedback_lbl.text = str(res.get("error", "Errore importazione backup JSON."))
+		_save_recovery_feedback_lbl.text = str(res.get("error", tr("HUB_SAVE_REC_IMPORT_ERR_DEFAULT")))
 		_save_recovery_feedback_lbl.visible = true
 
 
@@ -2013,7 +2057,7 @@ func teleport_to_poi(target_pos: Vector3, target_yaw: float = 0.0) -> void:
 		_player.teleport_to_anchor(target_pos, target_yaw)
 	toggle_quick_menu(false)
 	ensure_camera_active()
-	show_toast("Teletrasporto completato")
+	show_toast(tr("HUB_TOAST_TELEPORT_DONE"))
 
 
 func _has_any_modal_open() -> bool:
@@ -2066,9 +2110,9 @@ func toggle_quick_menu(force_state: Variant = null) -> void:
 func _open_sealed_popup(title_text: String, msg_text: String) -> void:
 	_sealed_popup_open = true
 	if _sealed_popup_title != null:
-		_sealed_popup_title.text = "SETTORE SIGILLATO // %s" % title_text.to_upper()
+		_sealed_popup_title.text = tr("HUB_SEALED_TITLE_FMT") % tr(title_text).to_upper()
 	if _sealed_popup_msg != null:
-		_sealed_popup_msg.text = msg_text if not msg_text.is_empty() else "ACCESSO NEGATO IN ALPHA"
+		_sealed_popup_msg.text = tr(msg_text) if not msg_text.is_empty() else tr("HUB_SEALED_DEFAULT_MSG")
 	if _sealed_popup != null:
 		_sealed_popup.visible = true
 	if _player != null:
@@ -2225,7 +2269,16 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 			_refresh_interact_banner()
 			if has_node("/root/AudioManager"):
 				AudioManager.play_sfx("ui_beep")
-			show_toast("%s — %s" % [mon.monitor_title, "IN PAUSA" if now_paused else "IN RIPRODUZIONE"], 2.0)
+			show_toast(
+				(
+					tr("HUB_TOAST_MONITOR_STATE_FMT")
+					% [
+						mon.monitor_title,
+						tr("HUB_MONITOR_STATE_PAUSED") if now_paused else tr("HUB_MONITOR_STATE_PLAYING"),
+					]
+				),
+				2.0
+			)
 		return
 	if inter.is_sealed:
 		inter.play_denied_feedback()
@@ -2238,12 +2291,12 @@ func _on_interactable_triggered(inter: HubInteractable) -> void:
 		if has_node("/root/HubSceneRouter"):
 			var err: Error = (
 				get_node("/root/HubSceneRouter").call(
-					"go_to_scene_async", inter.target_scene, true, inter.interact_id, inter.display_title
+					"go_to_scene_async", inter.target_scene, true, inter.interact_id, tr(inter.display_title)
 				)
 				as Error
 			)
 			if err != OK and err != ERR_BUSY:
-				show_toast("Impossibile aprire %s" % inter.display_title)
+				show_toast(tr("HUB_TOAST_SCENE_OPEN_ERR_FMT") % tr(inter.display_title))
 		elif get_tree() != null:
 			get_tree().change_scene_to_file(inter.target_scene)
 		return
@@ -2283,14 +2336,14 @@ func _open_title_overlay(overlay_id: String) -> void:
 	if _overlay_host == null or not is_instance_valid(_overlay_host):
 		var ps: PackedScene = load(TITLE_OVERLAY_PATH) as PackedScene
 		if ps == null:
-			show_toast("Overlay non disponibile")
+			show_toast(tr("HUB_TOAST_OVERLAY_UNAVAILABLE"))
 			return
 		var inst: Node = ps.instantiate()
 		_overlay_host = inst as TitleScreenScript
 		if _overlay_host == null:
 			if inst != null:
 				inst.queue_free()
-			show_toast("Overlay non disponibile")
+			show_toast(tr("HUB_TOAST_OVERLAY_UNAVAILABLE"))
 			return
 		_overlay_layer.add_child(_overlay_host)
 		_overlay_host.call("set_overlay_mode", true)
@@ -2347,14 +2400,14 @@ func _open_bunker_file_overlay() -> void:
 	if _bunker_file_view == null or not is_instance_valid(_bunker_file_view):
 		var ps: PackedScene = load(BUNKER_FILE_SCENE_PATH) as PackedScene
 		if ps == null:
-			show_toast("Top Secret Bunker File non disponibile")
+			show_toast(tr("HUB_TOAST_BUNKER_FILE_UNAVAILABLE"))
 			return
 		var inst: Node = ps.instantiate()
 		_bunker_file_view = inst as TopSecretBunkerFile
 		if _bunker_file_view == null:
 			if inst != null:
 				inst.queue_free()
-			show_toast("Top Secret Bunker File non disponibile")
+			show_toast(tr("HUB_TOAST_BUNKER_FILE_UNAVAILABLE"))
 			return
 		_bunker_file_layer.add_child(_bunker_file_view)
 		_bunker_file_view.call("set_overlay_mode", true)
@@ -2454,7 +2507,7 @@ func _on_id_me_onboarding_completed(_uid: String) -> void:
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
-		show_toast("AGENTE %s REGISTRATO // %s" % [GameState.agent_tag, GameState.slug_uid])
+		show_toast(tr("HUB_TOAST_AGENT_REGISTERED_FMT") % [GameState.agent_tag, GameState.slug_uid])
 
 
 func _on_id_me_guest_selected() -> void:
@@ -2462,7 +2515,7 @@ func _on_id_me_guest_selected() -> void:
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
-		show_toast("SESSIONE OSPITE ATTIVA // ACCESSO RAPIDO", 3.0)
+		show_toast(tr("HUB_TOAST_GUEST_ACTIVE"), 3.0)
 
 
 func _on_id_me_closed() -> void:
@@ -2486,7 +2539,7 @@ func _on_profile_switched(_uid: String) -> void:
 	if has_node("/root/GameState"):
 		if _player != null:
 			_player.load_active_fighter_mesh(GameState.hub_fighter_id)
-		show_toast("BENTORNATO AGENTE %s // ID CONNESSO" % GameState.agent_tag, 3.0)
+		show_toast(tr("HUB_TOAST_WELCOME_AGENT_FMT") % GameState.agent_tag, 3.0)
 
 
 func _on_save_recovery_resolved(choice: String) -> void:
@@ -2512,15 +2565,15 @@ func _refresh_interact_banner() -> void:
 		_interact_banner.visible = false
 		return
 	_interact_banner.visible = true
-	_interact_sector_lbl.text = _active_interactable.sector_label
-	_interact_title_lbl.text = _active_interactable.display_title
+	_interact_sector_lbl.text = tr(_active_interactable.sector_label)
+	_interact_title_lbl.text = tr(_active_interactable.display_title)
 	var glyph_txt: String = _get_hub_interact_glyph()
 	if _active_interactable.is_sealed:
 		UiThemeFactory.set_text_color(_interact_sector_lbl, UiThemeFactory.COL_DANGER)
-		_interact_prompt_lbl.text = "[SIGILLATO] %s" % _active_interactable.subtitle
+		_interact_prompt_lbl.text = tr("HUB_BANNER_SEALED_FMT") % tr(_active_interactable.subtitle)
 	else:
 		UiThemeFactory.set_text_color(_interact_sector_lbl, _active_interactable.accent_color)
-		_interact_prompt_lbl.text = "%s Interagisci — %s" % [glyph_txt, _active_interactable.subtitle]
+		_interact_prompt_lbl.text = tr("HUB_BANNER_INTERACT_FMT") % [glyph_txt, tr(_active_interactable.subtitle)]
 
 
 func _get_active_binding_scope() -> String:
@@ -2557,7 +2610,7 @@ func _refresh_input_prompts() -> void:
 				InputPromptManager
 				. format_tokens(
 					(
-						"{MOVE} Muovi   {DASH} Corri   %s Interagisci   %s Menu Rapido"
+						tr("HUB_HINT_BAR_TOKENS_FMT")
 						% [
 							_get_hub_interact_glyph(),
 							_get_hub_quick_glyph(),
@@ -2567,7 +2620,7 @@ func _refresh_input_prompts() -> void:
 			)
 		else:
 			_hint_bar_lbl.text = (
-				"[WASD / Stick] Muovi   [Shift / R2] Corri   %s Interagisci   %s Menu Rapido"
+				tr("HUB_HINT_BAR_FALLBACK_FMT")
 				% [
 					_get_hub_interact_glyph(),
 					_get_hub_quick_glyph(),
@@ -2576,12 +2629,71 @@ func _refresh_input_prompts() -> void:
 	_refresh_interact_banner()
 
 
+func _on_locale_changed(_loc: String) -> void:
+	for s_info in _sector_signs:
+		var lbl: Label3D = s_info.get("label") as Label3D
+		if lbl != null and is_instance_valid(lbl):
+			lbl.text = _format_sector_sign_text(s_info.get("def", {}))
+	for m_info in _monitor_signs:
+		var mlbl: Label3D = m_info.get("label") as Label3D
+		if mlbl != null and is_instance_valid(mlbl):
+			mlbl.text = tr("HUB_MONITOR_SIGN_FMT") % str(m_info.get("title", ""))
+	if _quick_title_lbl and is_instance_valid(_quick_title_lbl):
+		_quick_title_lbl.text = tr("HUB_MM_TITLE")
+	if _quick_close_btn and is_instance_valid(_quick_close_btn):
+		_quick_close_btn.text = tr("HUB_MM_CLOSE_BTN")
+	if _quick_left_hdr and is_instance_valid(_quick_left_hdr):
+		_quick_left_hdr.text = tr("HUB_MM_COL_COMBAT")
+	if _quick_right_hdr and is_instance_valid(_quick_right_hdr):
+		_quick_right_hdr.text = tr("HUB_MM_COL_SYSTEM")
+	for b_info in _quick_menu_buttons:
+		var btn: Button = b_info.get("btn") as Button
+		if btn != null and is_instance_valid(btn):
+			var t_txt: String = tr(str(b_info.get("title_key", "")))
+			var s_key: String = str(b_info.get("sub_key", ""))
+			var s_txt: String = tr(s_key) if not s_key.is_empty() else ""
+			btn.text = ("%s\n%s" % [t_txt, s_txt]) if not s_txt.is_empty() else t_txt
+	for tp_info in _quick_teleport_buttons:
+		var tp_btn: Button = tp_info.get("btn") as Button
+		var tp_inter: HubInteractable = tp_info.get("inter") as HubInteractable
+		if tp_btn != null and is_instance_valid(tp_btn) and tp_inter != null and is_instance_valid(tp_inter):
+			tp_btn.text = "%s — %s" % [tr(tp_inter.sector_label), tr(tp_inter.display_title)]
+	if _quick_footer_prompt_lbl and is_instance_valid(_quick_footer_prompt_lbl):
+		_quick_footer_prompt_lbl.text = tr("HUB_MM_FOOTER_PROMPT")
+	_refresh_quick_menu_status_badge()
+	_set_quick_teleport_expanded(_quick_teleport_expanded)
+	if _sealed_popup_close_btn and is_instance_valid(_sealed_popup_close_btn):
+		_sealed_popup_close_btn.text = tr("HUB_SEALED_CLOSE_BTN")
+	if _exit_title_lbl and is_instance_valid(_exit_title_lbl):
+		_exit_title_lbl.text = tr("HUB_EXIT_TITLE")
+	if _exit_desc_lbl and is_instance_valid(_exit_desc_lbl):
+		_exit_desc_lbl.text = tr("HUB_EXIT_DESC")
+	if _exit_cancel_btn and is_instance_valid(_exit_cancel_btn):
+		_exit_cancel_btn.text = tr("HUB_EXIT_STAY_BTN")
+	if _exit_confirm_btn and is_instance_valid(_exit_confirm_btn):
+		_exit_confirm_btn.text = tr("HUB_EXIT_CONFIRM_BTN")
+	if _save_recovery_badge_lbl and is_instance_valid(_save_recovery_badge_lbl):
+		_save_recovery_badge_lbl.text = tr("HUB_SAVE_REC_BADGE")
+	if _save_recovery_heading_lbl and is_instance_valid(_save_recovery_heading_lbl):
+		_save_recovery_heading_lbl.text = tr("HUB_SAVE_REC_HEADING")
+	if _save_recovery_import_btn and is_instance_valid(_save_recovery_import_btn):
+		_save_recovery_import_btn.text = tr("HUB_SAVE_REC_IMPORT_BTN")
+	if _save_recovery_new_btn and is_instance_valid(_save_recovery_new_btn):
+		_save_recovery_new_btn.text = tr("HUB_SAVE_REC_NEW_PROFILE_BTN")
+	if _save_recovery_helper_lbl and is_instance_valid(_save_recovery_helper_lbl):
+		_save_recovery_helper_lbl.text = tr("HUB_SAVE_REC_HELPER")
+	if _save_recovery_import_dialog and is_instance_valid(_save_recovery_import_dialog):
+		_save_recovery_import_dialog.title = tr("HUB_SAVE_REC_DIALOG_TITLE")
+		_save_recovery_import_dialog.filters = PackedStringArray([tr("HUB_SAVE_REC_DIALOG_FILTER")])
+	_refresh_input_prompts()
+
+
 func _on_input_device_changed(_dev: String) -> void:
 	_refresh_input_prompts()
 
 
 func _on_gamepad_disconnected(_device_id: int, _player_slot: int) -> void:
-	show_toast("CONTROLLER DISCONNESSO — Passaggio a Tastiera / Mouse", 3.2)
+	show_toast(tr("HUB_TOAST_GAMEPAD_DISCONNECTED"), 3.2)
 	_refresh_input_prompts()
 
 
@@ -2589,7 +2701,7 @@ func _on_gamepad_reconnected(device_id: int, _player_slot: int) -> void:
 	var pad_name: String = "GAMEPAD"
 	if has_node("/root/InputManager"):
 		pad_name = str(get_node("/root/InputManager").call("get_joypad_display_name", device_id))
-	show_toast("CONTROLLER CONNESSO — %s" % pad_name, 2.8)
+	show_toast(tr("HUB_TOAST_GAMEPAD_CONNECTED_FMT") % pad_name, 2.8)
 	_refresh_input_prompts()
 
 

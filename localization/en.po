@@ -3445,6 +3445,1292 @@ msgstr "⚠  Pause must keep at least one binding."
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Clear binding"
 
+# --- Full gettext migration (Waves 1-5) ---
+
+msgid "ALBUM_JUKEBOX_STATUS_MUTED_FMT"
+msgstr "STATUS: STOPPED (MUTED)  •  %s"
+
+msgid "ALBUM_JUKEBOX_STATUS_PLAYING_FMT"
+msgstr "STATUS: PLAYING  •  %s"
+
+msgid "ALBUM_JUKEBOX_STATUS_STOPPED"
+msgstr "STATUS: STOPPED  •  No active track"
+
+msgid "ALBUM_JUKEBOX_TAG_PLAYING"
+msgstr "[PLAYING]"
+
+msgid "CAPTION_AMB_STRAGER_SHRINE"
+msgstr "[Shrine resonance]"
+
+msgid "CAPTION_AMB_STRAGER_TAPE"
+msgstr "[Magnetic tape looping]"
+
+msgid "CAPTION_AMB_STRAGER_WIND"
+msgstr "[Freezing wind in the distance]"
+
+msgid "CAPTION_ANN_FALLBACK_FMT"
+msgstr "ANNOUNCER: %s"
+
+msgid "CAPTION_ANN_FIGHT"
+msgstr "ANNOUNCER: FIGHT!"
+
+msgid "CAPTION_ANN_JANKIE_LINK"
+msgstr "ANNOUNCER: JANKIE LINK!"
+
+msgid "CAPTION_ANN_KO"
+msgstr "ANNOUNCER: K.O.!"
+
+msgid "CAPTION_ANN_ROUND"
+msgstr "ANNOUNCER: ROUND!"
+
+msgid "CAPTION_DIR_BACK"
+msgstr "▼ BEHIND"
+
+msgid "CAPTION_DIR_BACK_LEFT"
+msgstr "◄ BACK L"
+
+msgid "CAPTION_DIR_BACK_RIGHT"
+msgstr "BACK R ►"
+
+msgid "CAPTION_DIR_LEFT"
+msgstr "◄ L"
+
+msgid "CAPTION_DIR_RIGHT"
+msgstr "R ►"
+
+msgid "CAPTION_SFX_DOSSIER"
+msgstr "[Dossier recovered]"
+
+msgid "CAPTION_SFX_FATALITY"
+msgstr "[Final K.O. blow]"
+
+msgid "CAPTION_SFX_GLITCH"
+msgstr "[Terminal interference]"
+
+msgid "CAPTION_SFX_HIT"
+msgstr "[Heavy strike]"
+
+msgid "CAPTION_SFX_OCCULT"
+msgstr "[Occult energy]"
+
+msgid "CAPTION_SFX_PLASMA"
+msgstr "[Plasma shot]"
+
+msgid "CAPTION_SFX_RADIO_STATIC"
+msgstr "[Radio static burst]"
+
+msgid "CAPTION_SFX_RELAY_ON"
+msgstr "[Relay activated]"
+
+msgid "CAPTION_SFX_SHRINE_CHIME"
+msgstr "[Shrine chime]"
+
+msgid "CAPTION_SFX_SLAM"
+msgstr "[Heavy impact]"
+
+msgid "CAPTION_SFX_SWITCH"
+msgstr "[Quick substitution]"
+
+msgid "CAPTION_SFX_TAPE_REVERSE"
+msgstr "[Tape rewinding in reverse]"
+
+msgid "HUB_BANNER_INTERACT_FMT"
+msgstr "%s Interact — %s"
+
+msgid "HUB_BANNER_SEALED_FMT"
+msgstr "[SEALED] %s"
+
+msgid "HUB_EXIT_CONFIRM_BTN"
+msgstr "DISCONNECT & EXIT"
+
+msgid "HUB_EXIT_DESC"
+msgstr "Disconnect from the Slug Bunker and quit The Slaughter~out!?"
+
+msgid "HUB_EXIT_STAY_BTN"
+msgstr "STAY IN BUNKER"
+
+msgid "HUB_EXIT_TITLE"
+msgstr "DISCONNECT TERMINAL // QUIT?"
+
+msgid "HUB_HINT_BAR_FALLBACK_FMT"
+msgstr "[WASD / Stick] Move   [Shift / R2] Run   %s Interact   %s Quick Menu"
+
+msgid "HUB_HINT_BAR_TOKENS_FMT"
+msgstr "{MOVE} Move   {DASH} Run   %s Interact   %s Quick Menu"
+
+msgid "HUB_INTERACT_DEFAULT_SECTOR"
+msgstr "SECTOR"
+
+msgid "HUB_INTERACT_DEFAULT_TITLE"
+msgstr "Terminal"
+
+msgid "HUB_MM_CLOSE_BTN"
+msgstr "Close [Tab / Esc]"
+
+msgid "HUB_MM_COL_COMBAT"
+msgstr "COMBAT"
+
+msgid "HUB_MM_COL_SYSTEM"
+msgstr "TERMINALS & SYSTEM"
+
+msgid "HUB_MM_DOSSIER_SUB"
+msgstr "Fighter sheets and database"
+
+msgid "HUB_MM_DOSSIER_TITLE"
+msgstr "TOP SECRET BUNKER FILE"
+
+msgid "HUB_MM_EXIT_TITLE"
+msgstr "DISCONNECT / EXIT"
+
+msgid "HUB_MM_FOOTER_PROMPT"
+msgstr "[A / Enter] Launch    [B / Esc] Close    [D-Pad / Stick] Navigate"
+
+msgid "HUB_MM_IDME_SUB"
+msgstr "Register account or dossier"
+
+msgid "HUB_MM_IDME_TITLE"
+msgstr "ID|ME — AGENT PROFILE"
+
+msgid "HUB_MM_SETTINGS_SUB"
+msgstr "Video, Audio, Controls"
+
+msgid "HUB_MM_SETTINGS_TITLE"
+msgstr "SETTINGS"
+
+msgid "HUB_MM_STATUS_AGENT_FMT"
+msgstr "• AGENT %s // ID CONNECTED"
+
+msgid "HUB_MM_STATUS_GUEST"
+msgstr "• GUEST // QUICK ACCESS"
+
+msgid "HUB_MM_TELEPORT_TOGGLE_FMT"
+msgstr "3D Portal Teleport (%d active)  %s"
+
+msgid "HUB_MM_TITLE"
+msgstr "BUNKER MULTI-MENU"
+
+msgid "HUB_MM_TOURNAMENT_SUB"
+msgstr "4 / 8 / 16 tournament bracket"
+
+msgid "HUB_MM_TOURNAMENT_TITLE"
+msgstr "SHADOWSLUG TOURNAMENT  ›"
+
+msgid "HUB_MM_TRAINING_SUB"
+msgstr "Direct training room launch"
+
+msgid "HUB_MM_TRAINING_TITLE"
+msgstr "TRAINING ROOM  ›"
+
+msgid "HUB_MM_VERSUS_SUB"
+msgstr "Pick fighter, arena and start match"
+
+msgid "HUB_MM_VERSUS_TITLE"
+msgstr "VERSUS — SELECT FIGHTER  ›"
+
+msgid "HUB_MONITOR_PAUSE"
+msgstr "Pause video feed"
+
+msgid "HUB_MONITOR_RESUME"
+msgstr "Resume video feed"
+
+msgid "HUB_MONITOR_SECTOR"
+msgstr "MONITOR CONTROL"
+
+msgid "HUB_MONITOR_SIGN_FMT"
+msgstr "%s\n[PAUSE / PLAY]"
+
+msgid "HUB_MONITOR_STATE_PAUSED"
+msgstr "PAUSED"
+
+msgid "HUB_MONITOR_STATE_PLAYING"
+msgstr "PLAYING"
+
+msgid "HUB_SAVE_REC_BADGE"
+msgstr "SAVE ERROR"
+
+msgid "HUB_SAVE_REC_BODY_DEFAULT"
+msgstr "The main save file appears corrupted and the automatic backup is invalid. You can restore an exported backup or create a new profile."
+
+msgid "HUB_SAVE_REC_CHECKSUM_CORRUPT"
+msgstr "SHA256 CHECKSUM: CORRUPTED OR UNREADABLE FILE"
+
+msgid "HUB_SAVE_REC_CHECKSUM_INTEGRITY"
+msgstr "SHA256 CHECKSUM: INTEGRITY ERROR"
+
+msgid "HUB_SAVE_REC_DIALOG_FILTER"
+msgstr "*.json ; JSON Backup"
+
+msgid "HUB_SAVE_REC_DIALOG_TITLE"
+msgstr "Select JSON Profile Backup"
+
+msgid "HUB_SAVE_REC_FILE_FMT"
+msgstr "FILE: %s"
+
+msgid "HUB_SAVE_REC_HEADING"
+msgstr "ID|ME PROFILE RECOVERY"
+
+msgid "HUB_SAVE_REC_HELPER"
+msgstr "Exported backups are stored in the user://backups folder"
+
+msgid "HUB_SAVE_REC_IMPORT_BTN"
+msgstr "IMPORT JSON BACKUP"
+
+msgid "HUB_SAVE_REC_IMPORT_ERR_DEFAULT"
+msgstr "Error importing JSON backup."
+
+msgid "HUB_SAVE_REC_NEW_PROFILE_BTN"
+msgstr "CREATE NEW PROFILE"
+
+msgid "HUB_SEALED_CLOSE_BTN"
+msgstr "CLOSE NOTICE [Esc / E]"
+
+msgid "HUB_SEALED_DEFAULT_MSG"
+msgstr "ACCESS DENIED IN ALPHA"
+
+msgid "HUB_SEALED_DEFAULT_TITLE"
+msgstr "ACCESS DENIED"
+
+msgid "HUB_SEALED_TAG"
+msgstr "SEALED"
+
+msgid "HUB_SEALED_TITLE_FMT"
+msgstr "SEALED SECTOR // %s"
+
+msgid "HUB_SECTOR_CENTER_FOCUS"
+msgstr "CENTER // FOCUS"
+
+msgid "HUB_SECTOR_EXIT_THRESHOLD"
+msgstr "EXIT THRESHOLD"
+
+msgid "HUB_SECTOR_EXPLORATION"
+msgstr "EXPLORATION SECTOR"
+
+msgid "HUB_SECTOR_LEFT_WING"
+msgstr "LEFT WING"
+
+msgid "HUB_SECTOR_RIGHT_WING"
+msgstr "RIGHT WING"
+
+msgid "HUB_SECTOR_STORY"
+msgstr "STORY SECTOR"
+
+msgid "HUB_SEC_ALBUM_SUB"
+msgstr "Evidence & trophy archive room"
+
+msgid "HUB_SEC_ALBUM_TITLE"
+msgstr "Album, Trophies & Evidence"
+
+msgid "HUB_SEC_BUNKER_FILES_SUB"
+msgstr "Character Database & Fighter Sheets"
+
+msgid "HUB_SEC_BUNKER_FILES_TITLE"
+msgstr "Top Secret Bunker File"
+
+msgid "HUB_SEC_EXIT_SUB"
+msgstr "Quit Game / Close Bunker Session"
+
+msgid "HUB_SEC_EXIT_TITLE"
+msgstr "Disconnect Terminal"
+
+msgid "HUB_SEC_IDME_SUB"
+msgstr "User identification terminal"
+
+msgid "HUB_SEC_IDME_TITLE"
+msgstr "Id|me"
+
+msgid "HUB_SEC_NUOVO_MONDO_SUB"
+msgstr "Open post-nuclear valley · Exploration & Range"
+
+msgid "HUB_SEC_NUOVO_MONDO_TITLE"
+msgstr "01 ~Nuovo Mondo~"
+
+msgid "HUB_SEC_RESEARCH_SUB"
+msgstr "Data, social channels & merch"
+
+msgid "HUB_SEC_RESEARCH_TITLE"
+msgstr "Slaughterhouse Research Files"
+
+msgid "HUB_SEC_SETTINGS_SUB"
+msgstr "System configuration console (Video/Audio/Controls)"
+
+msgid "HUB_SEC_SETTINGS_TITLE"
+msgstr "Settings"
+
+msgid "HUB_SEC_STORY_SUB"
+msgstr "File #00: Winter Protocol · Investigative Prologue"
+
+msgid "HUB_SEC_STORY_TITLE"
+msgstr "02 Story Mode"
+
+msgid "HUB_SEC_TOURNAMENT_SUB"
+msgstr "Monumental arena arch · Combat & Tournament"
+
+msgid "HUB_SEC_TOURNAMENT_TITLE"
+msgstr "Ancient ShadowSlug Tournament"
+
+msgid "HUB_TOAST_AGENT_REGISTERED_FMT"
+msgstr "AGENT %s REGISTERED // %s"
+
+msgid "HUB_TOAST_BACKUP_RESTORED_FMT"
+msgstr "BACKUP RESTORED: %s // ID CONNECTED"
+
+msgid "HUB_TOAST_BAK_RECOVERED"
+msgstr "INTEGRITY NOTICE: profile automatically restored from backup (.bak)."
+
+msgid "HUB_TOAST_BUNKER_FILE_UNAVAILABLE"
+msgstr "Top Secret Bunker File unavailable"
+
+msgid "HUB_TOAST_GAMEPAD_CONNECTED_FMT"
+msgstr "CONTROLLER CONNECTED — %s"
+
+msgid "HUB_TOAST_GAMEPAD_DISCONNECTED"
+msgstr "CONTROLLER DISCONNECTED — Switching to Keyboard / Mouse"
+
+msgid "HUB_TOAST_GUEST_ACTIVE"
+msgstr "GUEST SESSION ACTIVE // QUICK ACCESS"
+
+msgid "HUB_TOAST_GUEST_AUTO"
+msgstr "GUEST SESSION ACTIVE — Register your ID|Me profile anytime from the terminal"
+
+msgid "HUB_TOAST_MONITOR_STATE_FMT"
+msgstr "%s — %s"
+
+msgid "HUB_TOAST_OVERLAY_UNAVAILABLE"
+msgstr "Overlay unavailable"
+
+msgid "HUB_TOAST_SCENE_OPEN_ERR_FMT"
+msgstr "Unable to open %s"
+
+msgid "HUB_TOAST_TELEPORT_DONE"
+msgstr "Teleport completed"
+
+msgid "HUB_TOAST_WELCOME_AGENT_FMT"
+msgstr "WELCOME BACK AGENT %s // ID CONNECTED"
+
+msgid "HUD_A11Y_ENERGY_BAR"
+msgstr "Fighter energy"
+
+msgid "HUD_A11Y_PARTY_FMT"
+msgstr "Character %d: %s"
+
+msgid "HUD_A11Y_PROMPT"
+msgstr "Interaction prompt"
+
+msgid "HUD_A11Y_RELAY_BAR"
+msgstr "Radio-Beacon progress"
+
+msgid "HUD_A11Y_RELAY_VAL_FMT"
+msgstr "%d of %d"
+
+msgid "HUD_A11Y_TOAST"
+msgstr "HUD notification"
+
+msgid "HUD_ENERGY_LABEL"
+msgstr "ENERGY"
+
+msgid "IDME_A11Y_AVATAR_BADGE_FMT"
+msgstr "Avatar badge %s"
+
+msgid "IDME_A11Y_FAV_FIGHTER_FMT"
+msgstr "Favorite Hub fighter: %s"
+
+msgid "IDME_A11Y_RANDOM_TAG_DESC"
+msgstr "Fills the tag field with a random preset identifier"
+
+msgid "IDME_A11Y_RANDOM_TAG_NAME"
+msgstr "Generate random investigator tag"
+
+msgid "IDME_A11Y_RANDOM_TAG_TOOLTIP"
+msgstr "Generate a random investigator tag"
+
+msgid "IDME_A11Y_TAG_INPUT"
+msgstr "Investigator tag"
+
+msgid "IDME_BACKUP_RESTORED_FULL_FMT"
+msgstr "BACKUP RESTORED: %s (%s)"
+
+msgid "IDME_ERR_CREATE_PROFILE"
+msgstr "Unable to create profile."
+
+msgid "IDME_ERR_EXPORT_BACKUP_HINT_FMT"
+msgstr "%s Check disk space and save folder permissions, then try again."
+
+msgid "IDME_ERR_IMPORT_BACKUP_HINT"
+msgstr "Unable to import JSON backup. Verify that the selected file is a valid backup and try again."
+
+msgid "IDME_ERR_SWITCH_PROFILE_HINT_FMT"
+msgstr "%s Verify that local save data is available and try again."
+
+msgid "IDME_ERR_UPDATE_IDENTITY_PREFIX"
+msgstr "Unable to update identity."
+
+msgid "IDME_FIELD_FAV_FIGHTER"
+msgstr "FAVORITE HUB FIGHTER"
+
+msgid "IDME_FIELD_TAG"
+msgstr "INVESTIGATOR TAG"
+
+msgid "IDME_TAG_FORMAT_HINT"
+msgstr "Format: 3–16 characters (letters A-Z, numbers 0-9, -, _ or spaces)."
+
+msgid "IDME_TAG_PLACEHOLDER_EXAMPLE"
+msgstr "E.G. AGENT-47"
+
+msgid "IDME_TAG_RECOVERY_HINT"
+msgstr "Enter 3 to 16 characters using only letters A-Z, numbers 0-9, hyphen (-), underscore (_) or spaces, then try again."
+
+msgid "INPUT_DEVICE_GAMEPAD"
+msgstr "GAMEPAD"
+
+msgid "MATCH_BANNER_CAMERA_FMT"
+msgstr "CAMERA: %s"
+
+msgid "MATCH_BANNER_KO_P1"
+msgstr "K.O.! — P1 POINT"
+
+msgid "MATCH_BANNER_KO_P2_FMT"
+msgstr "K.O.! — %s POINT"
+
+msgid "MATCH_BANNER_NO_REC"
+msgstr "NO DUMMY RECORDING"
+
+msgid "MATCH_BANNER_OWL_CAGE_OFF"
+msgstr "OWL CAVE: OPEN ARENA"
+
+msgid "MATCH_BANNER_OWL_CAGE_ON"
+msgstr "OWL CAVE: CAGE ACTIVE"
+
+msgid "MATCH_BANNER_PLAY_ACTIVE_FMT"
+msgstr "▶ DUMMY PLAYBACK (%d F)"
+
+msgid "MATCH_BANNER_PLAY_STOP"
+msgstr "DUMMY PLAYBACK STOP"
+
+msgid "MATCH_BANNER_REC_ACTIVE"
+msgstr "● DUMMY REC ACTIVE"
+
+msgid "MATCH_BANNER_REC_CANCELLED"
+msgstr "REC CANCELLED"
+
+msgid "MATCH_BANNER_REC_SAVED_FMT"
+msgstr "REC SAVED (%d FRAMES)"
+
+msgid "MATCH_BANNER_SUBSTITUTION"
+msgstr "SUBSTITUTION!"
+
+msgid "MATCH_BANNER_TIME_OVER_DRAW"
+msgstr "TIME OVER — DRAW!"
+
+msgid "MATCH_BANNER_TIME_OVER_P1"
+msgstr "TIME OVER — P1 POINT"
+
+msgid "MATCH_BANNER_TIME_OVER_P2_FMT"
+msgstr "TIME OVER — %s POINT"
+
+msgid "MATCH_CAM_AUTO"
+msgstr "STORM AUTO-CAM"
+
+msgid "MATCH_CAM_CLASSIC"
+msgstr "CLASSIC 2.5D"
+
+msgid "MATCH_CAM_SHOULDER"
+msgstr "P1 SHOULDER"
+
+msgid "MATCH_COMBO_DMG_FMT"
+msgstr "DAMAGE: %d HP"
+
+msgid "MATCH_COMBO_HITS_FMT"
+msgstr "%d HIT COMBO"
+
+msgid "MATCH_COMBO_HIT_SINGLE"
+msgstr "HIT!"
+
+msgid "MATCH_DENY_SP_FMT"
+msgstr "NEED %d SP (-%d SP)"
+
+msgid "MATCH_DENY_SUB_CD_FMT"
+msgstr "%s RECHARGING (%.1fs)"
+
+msgid "MATCH_DENY_SUB_UNAVAIL_FMT"
+msgstr "%s NOT AVAILABLE NOW"
+
+msgid "MATCH_DOCK_2P_SUFFIX"
+msgstr "({DEVICE_LABEL}): {MOVE} Move {LIGHT} Light {HEAVY} Hvy/GB {SUBSTITUTION} Sub {SPECIAL} Spec {GRAB} Grab {BLOCK} Block {DASH} Dash {TRANSFORM} Form"
+
+msgid "MATCH_DOCK_BLOCK"
+msgstr "Block"
+
+msgid "MATCH_DOCK_DASH"
+msgstr "Dash"
+
+msgid "MATCH_DOCK_GRAB"
+msgstr "Grab"
+
+msgid "MATCH_DOCK_HEAVY"
+msgstr "Hvy/GB"
+
+msgid "MATCH_DOCK_LIGHT"
+msgstr "Light"
+
+msgid "MATCH_DOCK_MOVE"
+msgstr "Move"
+
+msgid "MATCH_DOCK_MOVELIST_FMT"
+msgstr "%s Moves"
+
+msgid "MATCH_DOCK_MOVELIST_TAG"
+msgstr "Moves"
+
+msgid "MATCH_DOCK_PANEL"
+msgstr "Panel"
+
+msgid "MATCH_DOCK_PLAY"
+msgstr "Play"
+
+msgid "MATCH_DOCK_REC"
+msgstr "Rec"
+
+msgid "MATCH_DOCK_RESET"
+msgstr "Reset"
+
+msgid "MATCH_DOCK_SPECIAL"
+msgstr "Spec/JL"
+
+msgid "MATCH_DOCK_SUB"
+msgstr "Sub"
+
+msgid "MATCH_DRILL_BACK_DOSSIER"
+msgstr "Return to Dossier"
+
+msgid "MATCH_DRILL_COMPLETED_BADGE"
+msgstr "✓ COMPLETED!"
+
+msgid "MATCH_DRILL_COMPLETED_BANNER"
+msgstr "✓ DRILL COMPLETED!"
+
+msgid "MATCH_DRILL_FREE_TELEMETRY"
+msgstr "■ FREE TELEMETRY"
+
+msgid "MATCH_DRILL_IN_PROGRESS"
+msgstr "IN PROGRESS"
+
+msgid "MATCH_DRILL_MOVE_FALLBACK"
+msgstr "MOVE"
+
+msgid "MATCH_DRILL_RETRY_BTN"
+msgstr "Retry Drill {TRAINING_RESET}"
+
+msgid "MATCH_DRILL_TITLE_FMT"
+msgstr "DRILL %02d • %s"
+
+msgid "MATCH_DUMMY_BLOCK"
+msgstr "Block"
+
+msgid "MATCH_DUMMY_COUNTER"
+msgstr "Counterattack"
+
+msgid "MATCH_DUMMY_CPU"
+msgstr "CPU"
+
+msgid "MATCH_DUMMY_GUARD_AFTER"
+msgstr "Guard After 1st Hit"
+
+msgid "MATCH_DUMMY_RECORD_PLAYBACK"
+msgstr "Record / Playback"
+
+msgid "MATCH_DUMMY_STAND"
+msgstr "Stand"
+
+msgid "MATCH_END_BTN_CHAR_SELECT"
+msgstr "⚔  SELECT CHARACTER"
+
+msgid "MATCH_END_BTN_NEW_BRACKET"
+msgstr "↩  NEW BRACKET"
+
+msgid "MATCH_END_BTN_NEXT_ROUND"
+msgstr "▶  NEXT ROUND"
+
+msgid "MATCH_END_BTN_REMATCH"
+msgstr "↺  INSTANT REMATCH"
+
+msgid "MATCH_END_BTN_RETURN"
+msgstr "RETURN TO TERMINAL"
+
+msgid "MATCH_END_BTN_STAGE_SELECT"
+msgstr "🗺  SELECT ARENA"
+
+msgid "MATCH_END_CHAMPION_FMT"
+msgstr "\nTournament Champion: %s"
+
+msgid "MATCH_END_COMBO_1P_FMT"
+msgstr "Max Combo P1: %d HIT  •  Duration: %ds"
+
+msgid "MATCH_END_COMBO_2P_FMT"
+msgstr "Max Combo P1: %d HIT  |  Max Combo P2: %d HIT  •  Duration: %ds"
+
+msgid "MATCH_END_NEXT_ROUND_FMT"
+msgstr "\nNext round: %s vs %s"
+
+msgid "MATCH_END_SUMMARY_FMT"
+msgstr "Format: Best of %d  •  Score: %d - %d\n%s\nDamage Dealt — P1: %d HP  |  %s: %d HP%s"
+
+msgid "MATCH_END_TITLE_LOSS"
+msgstr "DEFEAT — TRY AGAIN"
+
+msgid "MATCH_END_TITLE_P2_WIN"
+msgstr "P2 VICTORY!"
+
+msgid "MATCH_END_TITLE_WIN"
+msgstr "VICTORY! — CHAMPION"
+
+msgid "MATCH_HOLD_PAUSE_FMT"
+msgstr "LOCAL 2P · HOLD PAUSE (%.1fs)"
+
+msgid "MATCH_JANKIE_READY"
+msgstr "JANKIE READY!"
+
+msgid "MATCH_MOKUJIN_LABEL"
+msgstr "INFECTED MOKUJIN (STAGE 2)"
+
+msgid "MATCH_POPUP_BLOCK_FMT"
+msgstr "BLOCK -%d"
+
+msgid "MATCH_POPUP_GRAB"
+msgstr "GRAB!"
+
+msgid "MATCH_RP_TOURNAMENT_FMT"
+msgstr "Shadow Slug Tournament — %s vs %s"
+
+msgid "MATCH_RP_TRAINING_FMT"
+msgstr "Training Room — %s"
+
+msgid "MATCH_SLOT_CPU"
+msgstr "CPU CONTROLLED"
+
+msgid "MATCH_SLOT_KB_P1"
+msgstr "KEYBOARD (P1)"
+
+msgid "MATCH_SLOT_KB_P2"
+msgstr "KEYBOARD (P2)"
+
+msgid "MATCH_SUB_READY_FMT"
+msgstr "%s READY"
+
+msgid "MATCH_TRAINING_PILL"
+msgstr "TRAINING 04"
+
+msgid "MATCH_TRAIN_A11Y_CHECKLIST"
+msgstr "Training checklist progress"
+
+msgid "MATCH_TRAIN_A11Y_CLEAR_DESC"
+msgstr "Resets all 15 moves in the training checklist"
+
+msgid "MATCH_TRAIN_A11Y_CLEAR_NAME"
+msgstr "Reset training checklist"
+
+msgid "MATCH_TRAIN_CHECKLIST_FMT"
+msgstr "15-MOVE CHECKLIST (%d / %d)"
+
+msgid "MATCH_TRAIN_DUMMY_FMT"
+msgstr "Dummy: %s"
+
+msgid "MATCH_TRAIN_DUMMY_MOKUJIN"
+msgstr "Dummy: Infected Mokujin"
+
+msgid "MATCH_TRAIN_HEADER"
+msgstr "04 TRAINING ROOM {TRAINING_PANEL}"
+
+msgid "MATCH_TRAIN_POS_CENTER"
+msgstr "Center"
+
+msgid "MATCH_TRAIN_POS_LEFT"
+msgstr "Left Corner"
+
+msgid "MATCH_TRAIN_POS_RIGHT"
+msgstr "Right Corner"
+
+msgid "MATCH_TRAIN_RESET_BTN"
+msgstr "↺ RESET {TRAINING_RESET}"
+
+msgid "MATCH_TRAIN_TOGGLE_HITBOX"
+msgstr "3D Hitbox / Hurtbox"
+
+msgid "MATCH_TRAIN_TOGGLE_OWL_CAGE"
+msgstr "Metal Cage (Owl Cave)"
+
+msgid "MATCH_TRAIN_TOGGLE_TELEMETRY"
+msgstr "Frame Telemetry"
+
+msgid "MONITOR_ARENA_FEED_CAPTION"
+msgstr "Shadow Slug Arena Feed: looping video broadcast of the tournament match."
+
+msgid "MONITOR_CAPTION_FMT"
+msgstr "[VIDEO — %s] %s"
+
+msgid "MONITOR_HUB_CCTV_CAPTION"
+msgstr "Bunker Yard CCTV: looping footage of the snowy courtyard and the Shadow Slug arch."
+
+msgid "MOVELIST_BADGE_ARMOR"
+msgstr "ARMOR"
+
+msgid "MOVELIST_BADGE_LAUNCH"
+msgstr "LAUNCH"
+
+msgid "MOVELIST_BADGE_LOW"
+msgstr "LOW"
+
+msgid "MOVELIST_BADGE_UNBLOCKABLE"
+msgstr "UNBLOCKABLE"
+
+msgid "MOVELIST_CAT_BASE_SUB"
+msgstr "Basic movement, combos, grabs and defense (generate SP and JP)"
+
+msgid "MOVELIST_CAT_BASE_TITLE"
+msgstr "BASE MOVES & COMBOS"
+
+msgid "MOVELIST_CAT_JANKIE_SUB"
+msgstr "Ultimate technique available at 100% JP gauge"
+
+msgid "MOVELIST_CAT_JANKIE_TITLE"
+msgstr "JANKIE LINK (100 JP)"
+
+msgid "MOVELIST_CAT_SPECIAL_SUB"
+msgstr "Directional techniques powered by SP gauge (25 / 30 / 35 SP thresholds)"
+
+msgid "MOVELIST_CAT_SPECIAL_TITLE"
+msgstr "SPECIAL MOVES (SP)"
+
+msgid "MOVELIST_FOOTER_FMT"
+msgstr "GRAB {GRAB}  •  BLOCK {BLOCK}  •  DASH {DASH}  •  FORM {TRANSFORM}  •  Close: {MOVELIST} / {PAUSE}"
+
+msgid "MOVELIST_FRAME_DATA_FMT"
+msgstr "Frame Data (60fps):  S:%df  •  A:%df  •  R:%df   |   Hitstun: %df   •   Blockstun: %df"
+
+msgid "MOVELIST_FRAME_DATA_TOGGLE"
+msgstr "Frame Data S/A/R"
+
+msgid "MOVELIST_PAUSED_PILL"
+msgstr "COMBAT PAUSED"
+
+msgid "MOVELIST_PROP_GUARD_BREAK"
+msgstr "GUARD BREAK"
+
+msgid "MOVELIST_PROP_KNOCKDOWN"
+msgstr "KNOCKDOWN"
+
+msgid "MOVELIST_PROP_LAUNCHER"
+msgstr "LAUNCHER"
+
+msgid "MOVELIST_PROP_LOW_HIT"
+msgstr "LOW HIT"
+
+msgid "MOVELIST_PROP_SUPER_ARMOR"
+msgstr "SUPER ARMOR"
+
+msgid "MOVELIST_RESUME_FMT"
+msgstr "Resume {PAUSE}"
+
+msgid "MOVELIST_TITLE"
+msgstr "ARENA MOVELIST"
+
+msgid "NM_BEACON_EAST"
+msgstr "East Radio-Beacon"
+
+msgid "NM_BEACON_NORTH"
+msgstr "North Radio-Beacon"
+
+msgid "NM_BEACON_STATE_ACTIVE_FMT"
+msgstr "★ %s\n[ACTIVE]"
+
+msgid "NM_BEACON_STATE_INACTIVE_FMT"
+msgstr "○ %s\n[INACTIVE]"
+
+msgid "NM_BEACON_WEST"
+msgstr "West Radio-Beacon"
+
+msgid "NM_COMBO_BRUTAL"
+msgstr "BRUTAL!"
+
+msgid "NM_DEST_STORY"
+msgstr "02 Story Mode"
+
+msgid "NM_DEST_TOURNAMENT"
+msgstr "Ancient ShadowSlug Tournament"
+
+msgid "NM_DIR_NW"
+msgstr "NW"
+
+msgid "NM_DIR_SW"
+msgstr "SW"
+
+msgid "NM_DIR_W"
+msgstr "W"
+
+msgid "NM_HELP_BODY"
+msgstr "• {MOVE}: Move   • {JUMP}: Jump\n• [1-4] / {SWITCH_NEXT}: Switch Characters\n• {LIGHT}: Light Attack / Plasma Shot (AleDez)\n• {HEAVY}: Heavy Attack / Combo Finisher\n• {DASH}: Quick Dash\n• {CAM_HOLD} or {CAM_ROT}: Rotate camera (dedicated key)\n• {AUTO_CAM}: Toggle Auto-Cam\n• {INTERACT}: Radio-Beacons, Buggy, Bunker, Tournament, Jukebox\n• {MOVELIST}: Unlockable Movelist & Combos"
+
+msgid "NM_HELP_TITLE"
+msgstr "CONTROLS — ~NUOVO MONDO~"
+
+msgid "NM_HUD_SUBTITLE"
+msgstr "VALLEY v1.1"
+
+msgid "NM_HUD_TITLE"
+msgstr "NUOVO MONDO"
+
+msgid "NM_PAUSE_SUB"
+msgstr "Shoot barrels or strike Mokujin-X in the East firing range to earn points!"
+
+msgid "NM_PAUSE_TITLE"
+msgstr "~NUOVO MONDO~ — PAUSED"
+
+msgid "NM_PROMPT_BEACON_FMT"
+msgstr "{INTERACT} Activate %s"
+
+msgid "NM_PROMPT_BUGGY"
+msgstr "{INTERACT} Drive Armored Buggy — Slug Interceptor"
+
+msgid "NM_PROMPT_BUNKER"
+msgstr "{INTERACT} Enter Slug Bunker (Story Mode FILE #00)"
+
+msgid "NM_PROMPT_JUKEBOX"
+msgstr "{INTERACT} Change Audio Track (Slug Bunker Jukebox)"
+
+msgid "NM_PROMPT_MOKUJIN"
+msgstr "{LIGHT} / {HEAVY} Test Combos on Mokujin-X  •  {MOVELIST} Movelist"
+
+msgid "NM_PROMPT_MOVELIST"
+msgstr "{INTERACT} Open Movelist & Unlockable Combos"
+
+msgid "NM_PROMPT_TOURNAMENT"
+msgstr "{INTERACT} Enter Ancient Shadow Slug Tournament (1v1)"
+
+msgid "NM_RADAR_ALL_ACTIVE_FMT"
+msgstr "RADAR: ALL BEACONS ACTIVE • CITADEL %dm [N]"
+
+msgid "NM_RADAR_INIT"
+msgstr "RADAR: INITIALIZING..."
+
+msgid "NM_RADAR_TARGET_FMT"
+msgstr "RADAR: %s • %dm [%s]"
+
+msgid "NM_RICH_PRESENCE"
+msgstr "~Nuovo Mondo~ — Post-Nuclear Valley Exploration"
+
+msgid "NM_SIGN_BUNKER"
+msgstr "SLUG BUNKER // STORY MODE"
+
+msgid "NM_SIGN_MOKUJIN"
+msgstr "RANGE // MOKUJIN-X"
+
+msgid "NM_SIGN_TOURNAMENT"
+msgstr "SHADOW SLUG TOURNAMENT // 1v1"
+
+msgid "NM_SPEEDOMETER_FMT"
+msgstr "%d KM/H  {DASH} Boost  {INTERACT} Exit"
+
+msgid "NM_STATUS_BEACONS_FMT"
+msgstr "RADIO-BEACONS: %d/3  •  {MOVELIST} Movelist\n{HELP} Controls  {INTERACT} Buggy/Beacons  {PAUSE} Pause"
+
+msgid "NM_TOAST_AUTOCAM_OFF"
+msgstr "AUTO-CAM: OFF"
+
+msgid "NM_TOAST_AUTOCAM_ON"
+msgstr "AUTO-CAM: ON"
+
+msgid "NM_TOAST_BEACON_ACTIVE"
+msgstr "RADIO-BEACON ACTIVE! +3 COMBO PTS"
+
+msgid "NM_TOAST_JUKEBOX_FMT"
+msgstr "JUKEBOX: %s"
+
+msgid "PAUSE_ARENA_SUBTITLE"
+msgstr "Simulation paused · Select an action or adjust settings"
+
+msgid "PAUSE_ARENA_TITLE_MATCH"
+msgstr "PAUSED — SHADOW SLUG ARENA"
+
+msgid "PAUSE_ARENA_TITLE_TRAINING"
+msgstr "PAUSED — TRAINING ROOM"
+
+msgid "PAUSE_BADGE_MATCH_1V1"
+msgstr "1v1 MATCH"
+
+msgid "PAUSE_BADGE_TOURNAMENT"
+msgstr "TOURNAMENT"
+
+msgid "PAUSE_BADGE_TRAINING"
+msgstr "TRAINING 04"
+
+msgid "PAUSE_BTN_BACK_TO_PAUSE"
+msgstr "←  BACK TO PAUSE MENU"
+
+msgid "PAUSE_BTN_CONFIRM_EXIT"
+msgstr "CONFIRM EXIT"
+
+msgid "PAUSE_BTN_EXIT_MATCH"
+msgstr "EXIT MATCH"
+
+msgid "PAUSE_BTN_FORFEIT_TOURNAMENT"
+msgstr "FORFEIT TOURNAMENT"
+
+msgid "PAUSE_BTN_MOVELIST"
+msgstr "MOVELIST"
+
+msgid "PAUSE_BTN_RESET_TRAINING"
+msgstr "↺  RESET TRAINING"
+
+msgid "PAUSE_BTN_RESTART"
+msgstr "RESTART"
+
+msgid "PAUSE_BTN_RESTART_MATCH"
+msgstr "↺  RESTART MATCH"
+
+msgid "PAUSE_BTN_RESUME"
+msgstr "▶  RESUME"
+
+msgid "PAUSE_BTN_RETURN_TERMINAL"
+msgstr "RETURN TO TERMINAL"
+
+msgid "PAUSE_BTN_SETTINGS"
+msgstr "SETTINGS"
+
+msgid "PAUSE_BTN_TRAINING_PANEL"
+msgstr "TRAINING PANEL"
+
+msgid "PAUSE_CD_SUB"
+msgstr "READY CONTROLS · ESC TO CANCEL"
+
+msgid "PAUSE_CD_TITLE"
+msgstr "RESUMING MATCH"
+
+msgid "PAUSE_COUNTDOWN_BADGE"
+msgstr "3-2-1 COUNTDOWN ON RESUME"
+
+msgid "PAUSE_CTX_1V1_FMT"
+msgstr "1V1 VERSUS · ROUND %d · BO%d"
+
+msgid "PAUSE_CTX_LOCAL_FMT"
+msgstr "LOCAL 1V1 · ROUND %d · BO%d"
+
+msgid "PAUSE_CTX_TOURNAMENT_FMT"
+msgstr "SHADOW SLUG TOURNAMENT · ROUND %d · BO%d"
+
+msgid "PAUSE_CTX_TRAINING_FMT"
+msgstr "TRAINING ROOM · %s · FREE PRACTICE"
+
+msgid "PAUSE_EXIT_CONFIRM_BTN"
+msgstr "CONFIRM EXIT"
+
+msgid "PAUSE_EXIT_SUB"
+msgstr "Irreversible action: confirm before leaving the arena."
+
+msgid "PAUSE_EXIT_TITLE"
+msgstr "CONFIRM MATCH EXIT"
+
+msgid "PAUSE_EXIT_WARN_1V1"
+msgstr "WARNING: exiting now will end the current match without recording the result. Confirm exit?"
+
+msgid "PAUSE_EXIT_WARN_TOURNAMENT"
+msgstr "WARNING: exiting now will forfeit the active tournament match and return you to the terminal. Confirm exit?"
+
+msgid "PAUSE_EXIT_WARN_TRAINING"
+msgstr "You are about to leave the Training Room and return to the terminal / hub. Continue?"
+
+msgid "PAUSE_FOOTER_2P_HOLD"
+msgstr "LOCAL 2P: HOLD PAUSE (0.6S)"
+
+msgid "PAUSE_FOOTER_HINT"
+msgstr "Up/Down Navigate · Enter Confirm · Esc Resume"
+
+msgid "PAUSE_FOOTER_INPUT_FMT"
+msgstr "INPUT: %s"
+
+msgid "PAUSE_FORFEIT_CONFIRM_MSG"
+msgstr "Forfeit the tournament match? Progress for the current round will be lost."
+
+msgid "PAUSE_MATCH_TITLE"
+msgstr "MATCH PAUSED"
+
+msgid "PAUSE_MODE_1V1_FMT"
+msgstr "MODE: 1V1 VERSUS (BO%d)"
+
+msgid "PAUSE_MODE_LOCAL_2P"
+msgstr "MODE: LOCAL 1V1 (2P · HOLD-TO-PAUSE ACTIVE)"
+
+msgid "PAUSE_MODE_TOURNAMENT_FMT"
+msgstr "MODE: SHADOW SLUG TOURNAMENT (BO%d)"
+
+msgid "PAUSE_MODE_TRAINING"
+msgstr "MODE: TRAINING ROOM"
+
+msgid "PAUSE_MOVELIST_COUNT_FMT"
+msgstr "%d TECHNIQUES"
+
+msgid "PAUSE_MOVELIST_DMG_FMT"
+msgstr "DMG %d"
+
+msgid "PAUSE_MOVELIST_FOOTER"
+msgstr "GRAB {GRAB}  ·  BLOCK {BLOCK}  ·  DASH {DASH}  ·  SUBSTITUTION {SUBSTITUTION}"
+
+msgid "PAUSE_MOVELIST_SUB_DEFAULT"
+msgstr "Special commands, base combos and guard properties"
+
+msgid "PAUSE_MOVELIST_TITLE_FMT"
+msgstr "MOVELIST: %s"
+
+msgid "PAUSE_MOVE_FALLBACK_HEAVY"
+msgstr "Heavy Attack"
+
+msgid "PAUSE_MOVE_FALLBACK_LIGHT"
+msgstr "Light Attack"
+
+msgid "PAUSE_MOVE_FALLBACK_SPECIAL"
+msgstr "Special Technique"
+
+msgid "PAUSE_MOVE_FALLBACK_SUB"
+msgstr "L1 Substitution"
+
+msgid "PAUSE_RESTART_BTN_1V1"
+msgstr "↺  INSTANT REMATCH"
+
+msgid "PAUSE_RESTART_BTN_TOURNAMENT"
+msgstr "↺  CONFIRM TOURNAMENT RESTART"
+
+msgid "PAUSE_RESTART_BTN_TRAINING"
+msgstr "↺  RESET TRAINING"
+
+msgid "PAUSE_RESTART_DESC_1V1"
+msgstr "1v1 Versus: instantly restarts the match from Round 1 with score 0 - 0."
+
+msgid "PAUSE_RESTART_DESC_TOURNAMENT"
+msgstr "Shadow Slug Tournament: restarting this bout will reset the current bracket match rounds and restart from Round 1. Confirm?"
+
+msgid "PAUSE_RESTART_DESC_TRAINING"
+msgstr "Training Room: immediately resets fighter positions, HP, SP/JP gauges and dummy state."
+
+msgid "PAUSE_RESTART_SUB"
+msgstr "Reset the bout state according to the active game mode."
+
+msgid "PAUSE_RESUME_ACTION_BTN"
+msgstr "▶  RESUME MATCH (3-2-1)"
+
+msgid "PAUSE_RESUME_SUB"
+msgstr "Combat is paused. Resume with a 3-2-1 countdown."
+
+msgid "PAUSE_RESUME_TITLE"
+msgstr "RESUME MATCH"
+
+msgid "PAUSE_SECTION_ACTIONS"
+msgstr "MATCH ACTIONS"
+
+msgid "PAUSE_SECTION_SETTINGS"
+msgstr "SETTINGS"
+
+msgid "PAUSE_SETTINGS_CONTROLS_FMT"
+msgstr "Device: %s\n{MOVE} Move  ·  {LIGHT} Light  ·  {HEAVY} Heavy  ·  {SPECIAL} Special  ·  {GRAB} Grab  ·  {BLOCK} Block  ·  {DASH} Dash"
+
+msgid "PAUSE_SETTINGS_PANE_SUB"
+msgstr "Adjust graphics and control presets live without losing the round."
+
+msgid "PAUSE_SETTINGS_PANE_TITLE"
+msgstr "CONTROLS & SETTINGS"
+
+msgid "PAUSE_SETTING_AUTO_CAM"
+msgstr "Smooth Auto-Cam (Recommended)"
+
+msgid "PAUSE_SETTING_BLOOM"
+msgstr "HDR Glow / Bloom"
+
+msgid "PAUSE_SETTING_GORE"
+msgstr "Gore / Fatality Splatter"
+
+msgid "PAUSE_SETTING_KB_ONLY_PRESET"
+msgstr "Control Preset: Keyboard Only (WASD + J/K/L/U/I)"
+
+msgid "PAUSE_SETTING_OUTLINE"
+msgstr "Stylized 3D Outlines"
+
+msgid "PAUSE_SETTING_SSAO"
+msgstr "SSAO"
+
+msgid "PAUSE_SETTING_VOLUMETRIC_FOG"
+msgstr "Volumetric Fog"
+
+msgid "PAUSE_STATUS_ACTIVE"
+msgstr "ACTIVE"
+
+msgid "PAUSE_SUMMARY_MATCH_FMT"
+msgstr "%s (%d)  vs  %s (%d)\nRound %d · Arena: %s"
+
+msgid "PAUSE_SUMMARY_TRAINING_FMT"
+msgstr "%s vs %s (Dummy)\nArena: %s"
+
+msgid "PAUSE_TOGGLE_AUTO_CAM"
+msgstr "Smooth Auto-Cam (Recommended)"
+
+msgid "PAUSE_TOGGLE_BLOOM"
+msgstr "HDR Glow / Bloom"
+
+msgid "PAUSE_TOGGLE_GORE"
+msgstr "Gore / Fatality Splatter"
+
+msgid "PAUSE_TOGGLE_KBM_PRESET"
+msgstr "Control Preset: Keyboard Only (WASD + J/K/L/U/I)"
+
+msgid "PAUSE_TOGGLE_OUTLINE"
+msgstr "Stylized 3D Outlines"
+
+msgid "PAUSE_TOGGLE_SSAO"
+msgstr "SSAO"
+
+msgid "PAUSE_TOGGLE_VOL_FOG"
+msgstr "Volumetric Fog"
+
+msgid "RECONNECT_BADGE_CONNECTED"
+msgstr "CONNECTED"
+
+msgid "RECONNECT_BADGE_DISCONNECTED"
+msgstr "DISCONNECTED"
+
+msgid "RECONNECT_BADGE_KEYBOARD"
+msgstr "KEYBOARD"
+
+msgid "RECONNECT_BTN_RESUME"
+msgstr "RESUME MATCH"
+
+msgid "RECONNECT_BTN_RETURN_BUNKER"
+msgstr "Return to Bunker"
+
+msgid "RECONNECT_BTN_SWITCH_KBM"
+msgstr "Switch to Keyboard / Mouse"
+
+msgid "RECONNECT_MODAL_SUBTITLE"
+msgstr "MATCH PAUSED · Reconnect a controller or switch device to resume"
+
+msgid "RECONNECT_MODAL_TITLE"
+msgstr "CONTROLLER DISCONNECTED"
+
+msgid "RECONNECT_PROMPT_PRESS_PAD"
+msgstr "Press a button on the controller to assign"
+
+msgid "RECONNECT_SLOT_CPU_FMT"
+msgstr "PLAYER %d (CPU)"
+
+msgid "RECONNECT_SLOT_PLAYER_FMT"
+msgstr "PLAYER %d (P%d)"
+
+msgid "RECONNECT_STATUS_CPU"
+msgstr "CPU CONTROLLED"
+
+msgid "RECONNECT_STATUS_DISCONNECTED"
+msgstr "DISCONNECTED"
+
+msgid "RECOVERY_BODY_SAVE_CORRUPT"
+msgstr "Profile files appear corrupted and cannot be loaded. For safety, they have been moved to a quarantine folder without being deleted.\n\nYou can retry loading or create a new profile while keeping the quarantined files intact."
+
+msgid "RECOVERY_BODY_SAVE_PROFILE"
+msgstr "Could not save the new profile to disk. Check available disk space and save folder permissions, then try again."
+
+msgid "RECOVERY_BODY_SAVE_PROGRESS"
+msgstr "Could not save current progress to disk. Check available disk space and save folder permissions, then try again."
+
+msgid "RECOVERY_BODY_SAVE_SETTINGS"
+msgstr "Settings changes are active in this session, but could not be saved to disk. Check folder permissions and try again."
+
+msgid "RECOVERY_BODY_SCENE_BUSY"
+msgstr "Another scene transition is already in progress. Wait a moment and retry, or return to the Bunker Hub."
+
+msgid "RECOVERY_BODY_SCENE_GENERIC"
+msgstr "Could not load the requested area. You can retry loading or return to the Bunker Hub."
+
+msgid "RECOVERY_BODY_SCENE_HUB"
+msgstr "Could not load the Bunker Hub. You can retry loading or close this notice."
+
+msgid "RECOVERY_BTN_CLOSE"
+msgstr "CLOSE"
+
+msgid "RECOVERY_BTN_NEW_PROFILE"
+msgstr "CREATE NEW PROFILE"
+
+msgid "RECOVERY_BTN_RETRY"
+msgstr "RETRY"
+
+msgid "RECOVERY_BTN_RETURN_HUB"
+msgstr "RETURN TO HUB"
+
+msgid "RECOVERY_FALLBACK_GENERIC"
+msgstr "An unexpected issue occurred. Please retry or return to the Bunker Hub."
+
+msgid "RECOVERY_FEEDBACK_LOAD_RETRY"
+msgstr "Save data is still unreadable. You can retry or create a new profile."
+
+msgid "RECOVERY_FEEDBACK_WRITE_RETRY"
+msgstr "Save still failed. Check folder permissions and try again."
+
+msgid "RECOVERY_PILL_SAVE_LOAD"
+msgstr "SAVE RECOVERY"
+
+msgid "RECOVERY_PILL_SAVE_WRITE"
+msgstr "SAVE WARNING"
+
+msgid "RECOVERY_PILL_SCENE_LOAD"
+msgstr "SCENE RECOVERY"
+
+msgid "RECOVERY_TITLE_SAVE_CORRUPT"
+msgstr "Corrupted save detected"
+
+msgid "RECOVERY_TITLE_SAVE_PROFILE"
+msgstr "Unable to save profile"
+
+msgid "RECOVERY_TITLE_SAVE_PROGRESS"
+msgstr "Unable to save progress"
+
+msgid "RECOVERY_TITLE_SAVE_SETTINGS"
+msgstr "Unable to save settings"
+
+msgid "RECOVERY_TITLE_SCENE_LOAD"
+msgstr "Unable to load scene"
+
+msgid "SETTINGS_ACCESS_CAPTIONS_ENABLED"
+msgstr "Subtitles (Closed Captions — Announcer & Video Monitors)"
+
+msgid "SETTINGS_ACCESS_CAPTION_SCALE"
+msgstr "Caption Scale (75% - 200%)"
+
+msgid "SETTINGS_ACCESS_SFX_CAPTIONS"
+msgstr "SFX & Ambience Sound Indicators (with 3D direction)"
+
+msgid "SETTINGS_ACCESS_UI_TEXT_SCALE"
+msgstr "UI Text Scale (100% - 200%)"
+
+msgid "SETTINGS_AUDIO_AUTOPLAY_TITLE_MUSIC"
+msgstr "Auto-play music on the title screen"
+
+msgid "TITLE_LOAD_ERR_INTERRUPTED_BODY"
+msgstr "Asynchronous arena loading was interrupted. You can retry or return to the Hub."
+
+msgid "TITLE_LOAD_ERR_INVALID_BODY"
+msgstr "Could not load the selected arena scene. You can retry or return to the Hub."
+
+msgid "TITLE_LOAD_ERR_PILL"
+msgstr "LOADING ERROR"
+
+msgid "TITLE_LOAD_ERR_START_BODY"
+msgstr "Could not start loading the arena. You can retry or return to the Hub."
+
+msgid "TITLE_MUSIC_MUTED_BTN"
+msgstr "🔇  MUSIC: MUTED [M]  •  UNMUTE"
+
+msgid "TITLE_MUSIC_ON_BTN"
+msgstr "🔊  MUSIC: ON [M]  •  MUTE"
+
+msgid "TITLE_MUSIC_STOPPED_BTN"
+msgstr "🔇  MUSIC: STOPPED [M]  •  PLAY"
+
+msgid "VS_FIGHTER_TAG_FMT"
+msgstr "%s // FIGHTER"
+
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_TITLE"
 msgstr "SCENE LOAD ERROR"
@@ -3520,4 +4806,60 @@ msgstr "✓ COMPLETED"
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr "○ PENDING"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_ARENA_TITLE_TUTORIAL"
+msgstr "PAUSE — COMBAT TUTORIAL"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BADGE_TUTORIAL"
+msgstr "COMBAT TUTORIAL"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_SKIP_LESSON"
+msgstr "⏭  SKIP LESSON"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_RESTART_LESSON"
+msgstr "↺  RESTART LESSON"
+
+#: scripts/ui/ArenaPauseModal.gd
+msgid "PAUSE_BTN_EXIT_TUTORIAL"
+msgstr "EXIT TUTORIAL"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BANNER_PERFECT_KO_P1"
+msgstr "PERFECT K.O.! — P1 POINT"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BANNER_PERFECT_KO_P2_FMT"
+msgstr "PERFECT K.O.! — %s POINT"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BANNER_PLAY_SLOT_ACTIVE_FMT"
+msgstr "▶ PLAY SLOT %d (%d F)"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BANNER_REC_SLOT_ACTIVE_FMT"
+msgstr "● REC SLOT %d ACTIVE"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_BANNER_REC_SLOT_SAVED_FMT"
+msgstr "SLOT %d SAVED (%d FRAMES)"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_COMBO_SCALING_FMT"
+msgstr "SCALING: %d%%"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_DOCK_LOAD_STATE"
+msgstr "Load"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_DOCK_SAVE_STATE"
+msgstr "Save"
+
+#: scripts/tournament/TournamentMatch.gd
+msgid "MATCH_TUTORIAL_PILL"
+msgstr "TUTORIAL"
 

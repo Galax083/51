@@ -58,6 +58,9 @@ func _connect_signals() -> void:
 		var cb_set := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
 			gs.connect("settings_changed", cb_set)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb_loc):
+			gs.connect("locale_changed", cb_loc)
 
 
 func _disconnect_signals() -> void:
@@ -66,6 +69,20 @@ func _disconnect_signals() -> void:
 		var cb_set := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
 			gs.disconnect("settings_changed", cb_set)
+		var cb_loc := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb_loc):
+			gs.disconnect("locale_changed", cb_loc)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if _title_lbl != null:
+		_title_lbl.text = tr("MOVELIST_TITLE")
+	if _pause_pill != null and _pause_pill.get_child_count() > 0 and _pause_pill.get_child(0) is Label:
+		(_pause_pill.get_child(0) as Label).text = tr("MOVELIST_PAUSED_PILL")
+	if frame_data_toggle != null:
+		frame_data_toggle.text = tr("MOVELIST_FRAME_DATA_TOGGLE")
+	if _last_target_fighter != null and is_instance_valid(_last_target_fighter):
+		refresh_for_fighter(_last_target_fighter, _last_active_slot, _last_p1_fighter, _last_p2_fighter)
 
 
 func _on_settings_changed() -> void:
@@ -93,7 +110,7 @@ func refresh_high_contrast() -> void:
 		var idx: int = _pause_pill.get_index()
 		_pause_pill_host.remove_child(_pause_pill)
 		_pause_pill.free()
-		_pause_pill = _make_pill("COMBATTIMENTO IN PAUSA", UiThemeFactory.COL_WARN)
+		_pause_pill = _make_pill(tr("MOVELIST_PAUSED_PILL"), UiThemeFactory.COL_WARN)
 		_pause_pill.name = "MovelistPausePill"
 		_pause_pill_host.add_child(_pause_pill)
 		_pause_pill_host.move_child(_pause_pill, idx)
@@ -158,7 +175,7 @@ func _build_ui() -> void:
 	root_vb.add_child(header_row)
 
 	_title_lbl = UiThemeFactory.make_label(
-		"LISTA MOSSE ARENA",
+		tr("MOVELIST_TITLE"),
 		"heading",
 		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
@@ -167,7 +184,7 @@ func _build_ui() -> void:
 	_title_lbl.name = "MovelistTitleLabel"
 	header_row.add_child(_title_lbl)
 
-	_pause_pill = _make_pill("COMBATTIMENTO IN PAUSA", UiThemeFactory.COL_WARN)
+	_pause_pill = _make_pill(tr("MOVELIST_PAUSED_PILL"), UiThemeFactory.COL_WARN)
 	_pause_pill.name = "MovelistPausePill"
 	header_row.add_child(_pause_pill)
 
@@ -177,7 +194,7 @@ func _build_ui() -> void:
 
 	frame_data_toggle = CheckButton.new()
 	frame_data_toggle.name = "FrameDataToggleButton"
-	frame_data_toggle.text = "Frame Data S/A/R"
+	frame_data_toggle.text = tr("MOVELIST_FRAME_DATA_TOGGLE")
 	frame_data_toggle.button_pressed = _show_frame_data
 	UiThemeFactory.apply_caption(frame_data_toggle, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	frame_data_toggle.toggled.connect(_on_frame_data_toggled)
@@ -185,7 +202,7 @@ func _build_ui() -> void:
 
 	close_btn = Button.new()
 	close_btn.name = "MovelistCloseButton"
-	close_btn.text = InputPromptManager.format_tokens("Riprendi {PAUSE}")
+	close_btn.text = InputPromptManager.format_tokens(tr("MOVELIST_RESUME_FMT"))
 	UiThemeFactory.apply_caption(close_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 	close_btn.pressed.connect(func() -> void: close_requested.emit())
 	header_row.add_child(close_btn)
@@ -314,11 +331,9 @@ func refresh_for_fighter(
 	summary_label.text = "  •  ".join(summary_parts)
 
 	if close_btn != null:
-		close_btn.text = _format_input("Riprendi {PAUSE}", ch)
+		close_btn.text = _format_input(tr("MOVELIST_RESUME_FMT"), ch)
 
-	var raw_footer: String = (
-		"PRESA {GRAB}  •  PARATA {BLOCK}  •  DASH {DASH}  •  " + "FORMA {TRANSFORM}  •  Chiudi: {MOVELIST} / {PAUSE}"
-	)
+	var raw_footer: String = tr("MOVELIST_FOOTER_FMT")
 	if _footer_lbl != null:
 		_footer_lbl.text = _format_input(raw_footer, ch)
 
@@ -376,24 +391,24 @@ func _rebuild_move_cards(fd: FighterData, ms: Dictionary, ch: PlayerInputChannel
 				base_moves.append(fallback_mv)
 
 	_add_category_section(
-		"MOSSE BASE & COMBO",
-		"Movimenti base, combo, prese e difesa (generano SP e JP)",
+		tr("MOVELIST_CAT_BASE_TITLE"),
+		tr("MOVELIST_CAT_BASE_SUB"),
 		UiThemeFactory.COL_ACCENT,
 		base_moves,
 		ch,
 		"BaseMovesSection"
 	)
 	_add_category_section(
-		"MOSSE SPECIALI (SP)",
-		"Tecniche direzionali potenziate da barra SP (soglie 25 / 30 / 35 SP)",
+		tr("MOVELIST_CAT_SPECIAL_TITLE"),
+		tr("MOVELIST_CAT_SPECIAL_SUB"),
 		UiThemeFactory.COL_CYAN,
 		special_moves,
 		ch,
 		"SpecialMovesSection"
 	)
 	_add_category_section(
-		"JANKIE LINK (100 JP)",
-		"Tecnica suprema attivabile con barra JP al 100%",
+		tr("MOVELIST_CAT_JANKIE_TITLE"),
+		tr("MOVELIST_CAT_JANKIE_SUB"),
 		UiThemeFactory.COL_WARN,
 		jankie_moves,
 		ch,
@@ -453,7 +468,7 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 	vb.add_child(top_row)
 
 	var name_lbl := UiThemeFactory.make_label(
-		"%02d. %s" % [mv.slot_index, mv.move_name],
+		"%02d. %s" % [mv.slot_index, mv.get_localized_name()],
 		"body",
 		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE
@@ -489,19 +504,19 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 		props_flow.add_child(_make_pill("%d DMG" % int(roundf(mv.damage)), UiThemeFactory.COL_DOSSIER))
 		has_props = true
 	if mv.breaks_guard:
-		props_flow.add_child(_make_pill("SPEZZA GUARDIA", UiThemeFactory.COL_WARN))
+		props_flow.add_child(_make_pill(tr("MOVELIST_PROP_GUARD_BREAK"), UiThemeFactory.COL_WARN))
 		has_props = true
 	if mv.hits_low:
-		props_flow.add_child(_make_pill("COLPO BASSO", UiThemeFactory.COL_CYAN))
+		props_flow.add_child(_make_pill(tr("MOVELIST_PROP_LOW_HIT"), UiThemeFactory.COL_CYAN))
 		has_props = true
 	if mv.launch_velocity > 0.0:
-		props_flow.add_child(_make_pill("LANCIO", UiThemeFactory.COL_ACCENT))
+		props_flow.add_child(_make_pill(tr("MOVELIST_PROP_LAUNCHER"), UiThemeFactory.COL_ACCENT))
 		has_props = true
 	if mv.super_armor:
-		props_flow.add_child(_make_pill("SUPER ARMOR", Color("#ff9c42")))
+		props_flow.add_child(_make_pill(tr("MOVELIST_PROP_SUPER_ARMOR"), Color("#ff9c42")))
 		has_props = true
 	if mv.hard_knockdown:
-		props_flow.add_child(_make_pill("ATTERRAMENTO", UiThemeFactory.COL_DANGER))
+		props_flow.add_child(_make_pill(tr("MOVELIST_PROP_KNOCKDOWN"), UiThemeFactory.COL_DANGER))
 		has_props = true
 	if not mv.effect.is_empty() and CombatDatabase.STATUS_META.has(mv.effect):
 		var meta: Dictionary = CombatDatabase.STATUS_META[mv.effect]
@@ -516,9 +531,10 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 		props_flow.free()
 
 	# Row 3: Description
-	if not mv.description.is_empty():
+	var loc_desc: String = mv.get_localized_description()
+	if not loc_desc.is_empty():
 		var desc_lbl := UiThemeFactory.make_label(
-			mv.description,
+			loc_desc,
 			"caption",
 			UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_DOSSIER,
 			UiThemeFactory.HUD_MAX_TEXT_SCALE
@@ -528,7 +544,7 @@ func _build_move_card(mv: MoveData, section_accent: Color, ch: PlayerInputChanne
 
 	# Row 4: Optional Frame Data (S / A / R)
 	var fd_text := (
-		"Frame Data (60fps):  S:%df  •  A:%df  •  R:%df   |   Hitstun: %df   •   Blockstun: %df"
+		tr("MOVELIST_FRAME_DATA_FMT")
 		% [
 			mv.startup_frames,
 			mv.active_frames,

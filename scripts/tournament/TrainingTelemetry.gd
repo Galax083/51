@@ -171,7 +171,7 @@ func refresh_live_frame_data() -> bool:
 	var r_f: int = mv.recovery_frames if mv != null else 0
 	var adv_hit: int = (mv.hit_stun_frames - r_f) if mv != null else 0
 	var adv_blk: int = (mv.block_stun_frames - r_f) if mv != null else 0
-	var m_name: String = mv.move_name if mv != null else ""
+	var m_name: String = mv.get_localized_name() if mv != null else ""
 
 	var changed: bool = (
 		live_startup_frames != s_f

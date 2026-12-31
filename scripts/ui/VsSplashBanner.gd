@@ -28,6 +28,26 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _ready() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb):
+			gs.connect("locale_changed", cb)
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb):
+			gs.disconnect("locale_changed", cb)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	refresh_high_contrast()
+
+
 static func is_owl_cave_canonical_matchup(p1_id: String, p2_id: String, p_arena_id: String) -> bool:
 	if p_arena_id != "owl_cave_arena":
 		return false
@@ -197,7 +217,7 @@ func _make_fighter_card(
 	card.add_child(vb)
 
 	var tag_lbl := UiThemeFactory.make_label(
-		"%s // COMBATTENTE" % slot_tag,
+		tr("VS_FIGHTER_TAG_FMT") % slot_tag,
 		"caption",
 		UiThemeFactory.COL_HC_TEXT if hc else accent.lightened(0.2),
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,

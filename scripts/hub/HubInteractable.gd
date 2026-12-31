@@ -9,9 +9,9 @@ signal player_exited(interactable: HubInteractable)
 signal interacted(interactable: HubInteractable)
 
 @export var interact_id: String = ""
-@export var display_title: String = "Terminale"
+@export var display_title: String = "HUB_INTERACT_DEFAULT_TITLE"
 @export var subtitle: String = ""
-@export var sector_label: String = "SETTORE"
+@export var sector_label: String = "HUB_INTERACT_DEFAULT_SECTOR"
 @export var is_sealed: bool = false
 @export var sealed_message: String = ""
 @export var target_overlay: String = ""
@@ -45,7 +45,27 @@ func _ready() -> void:
 	_ensure_holo_marker()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", cb):
+			gs.connect("locale_changed", cb)
 	set_process(is_sealed)
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		var cb := Callable(self, "_on_locale_changed")
+		if gs.has_signal("locale_changed") and gs.is_connected("locale_changed", cb):
+			gs.disconnect("locale_changed", cb)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if _holo_marker != null and is_instance_valid(_holo_marker):
+		var lbl: Label3D = _holo_marker.get_node_or_null("HoloLabel") as Label3D
+		if lbl != null and is_sealed:
+			lbl.text = tr("HUB_SEALED_TAG")
 
 
 func _ensure_trigger_shape() -> void:
@@ -89,7 +109,7 @@ func _ensure_holo_marker() -> void:
 
 	var lbl := Label3D.new()
 	lbl.name = "HoloLabel"
-	lbl.text = "SIGILLATO" if is_sealed else "◆"
+	lbl.text = tr("HUB_SEALED_TAG") if is_sealed else "◆"
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
 	lbl.font_size = 28 if is_sealed else 38

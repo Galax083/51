@@ -13,13 +13,27 @@ TARGET_SCRIPTS = [
     "scripts/autoload/GameState.gd",
     "scripts/autoload/SteamManager.gd",
     "scripts/autoload/InputManager.gd",
+    "scripts/autoload/AudioManager.gd",
     "scripts/ui/InputPromptManager.gd",
     "scripts/data/InputGlyphSet.gd",
     "scripts/hub/HubSceneRouter.gd",
+    "scripts/hub/HubInteractable.gd",
+    "scripts/hub/SlugBunkerHub.gd",
+    "scripts/open_world/NuovoMondoHub.gd",
     "scripts/dossier/TopSecretBunkerFile.gd",
     "scripts/ui/IdMeTerminalOverlay.gd",
     "scripts/ui/GameHud.gd",
+    "scripts/ui/CaptionOverlay.gd",
+    "scripts/ui/VsSplashBanner.gd",
+    "scripts/ui/RuntimeRecoveryOverlay.gd",
+    "scripts/ui/GamepadReconnectModal.gd",
+    "scripts/ui/ArenaPauseModal.gd",
+    "scripts/ui/MatchPauseOverlay.gd",
+    "scripts/props/DiegeticVideoMonitor.gd",
     "scripts/title/TitleScreen.gd",
+    "scripts/tournament/TournamentMatch.gd",
+    "scripts/tournament/TournamentMovelistOverlay.gd",
+    "scripts/tournament/TrainingTelemetry.gd",
     "scripts/data/MoveData.gd",
     "scripts/data/StatModifier.gd",
     "scripts/autoload/GameDatabase.gd",
@@ -196,7 +210,7 @@ def check_code_coverage(pot: dict[str, str], errors: list[str]) -> None:
         for m in re.finditer(r'TranslationServer\.translate\(\s*"([^"]+)"\s*\)', txt):
             referenced.setdefault(m.group(1), set()).add(rel)
         for m in re.finditer(
-            r'"((?:RANK|STEAM_STATUS|INPUT|ROUTER|DOSSIER|IDME|HUD|TITLE|SETTINGS|ALBUM|TOURNAMENT|BUNKER_FILES|RESEARCH|COMMON|UI|MOD|MOVE|DB)_[A-Z0-9_]+)"',
+            r'"((?:RANK|STEAM_STATUS|INPUT|ROUTER|DOSSIER|IDME|HUD|TITLE|SETTINGS|ALBUM|TOURNAMENT|BUNKER_FILES|RESEARCH|COMMON|UI|MOD|MOVE|DB|CAPTION|MONITOR|VS|HUB|RECOVERY|RECONNECT|PAUSE|MOVELIST|NM|MATCH)_[A-Z0-9_]+)"',
             txt,
         ):
             referenced.setdefault(m.group(1), set()).add(rel)
@@ -204,7 +218,8 @@ def check_code_coverage(pot: dict[str, str], errors: list[str]) -> None:
             for m in re.finditer(r'^move_name\s*=\s*"([^"]+)"', txt, re.M):
                 referenced.setdefault(m.group(1), set()).add(rel)
 
-    missing = sorted(set(referenced.keys()) - pot_keys)
+    non_loc_tokens = {"HUB_INTERACT", "HUB_QUICK_MENU"}
+    missing = sorted(set(referenced.keys()) - pot_keys - non_loc_tokens)
     for k in missing:
         errors.append(f"Referenced key {k!r} missing from messages.pot (used in {sorted(referenced[k])})")
 
@@ -226,6 +241,25 @@ def check_no_hardcoded_italian(errors: list[str]) -> None:
         r'"SCELTA PERSONAGGI —',
         r'"AVVIA SCONTRO 1v1"',
         r'"CARICAMENTO RISORSE',
+        r'"ANNUNCIATORE:',
+        r'"\[Colpo potente\]"',
+        r'"◄ DIETRO SX',
+        r'"CONTROLLER DISCONNESSO"',
+        r'"MULTI-MENU BUNKER"',
+        r'"SETTORE SIGILLATO //',
+        r'"PAUSA — ARENA SHADOW SLUG"',
+        r'"PAUSA MATCH"',
+        r'"LISTA MOSSE ARENA"',
+        r'"VITTORIA! — CAMPIONE"',
+        r'"SCONFITTA — RITENTA"',
+        r'"JANKIE PRONTO!"',
+        r'"SOSTITUZIONE!"',
+        r'"Salvataggio danneggiato rilevato"',
+        r'"Sottotitoli \(Closed Captions',
+        r'"Scala Testo Interfaccia',
+        r'"Energia combattente"',
+        r'"Progresso Radio-Fari"',
+        r'"RADAR: INIZIALIZZAZIONE',
     ]
     for rel in TARGET_SCRIPTS + TARGET_RESOURCES:
         txt = (ROOT / rel).read_text(encoding="utf-8")
