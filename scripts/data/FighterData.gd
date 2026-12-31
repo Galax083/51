@@ -12,6 +12,9 @@ extends Resource
 @export var idle_style: String = "boxer"
 @export var weapon_id: String = ""
 @export var accent_color: Color = Color("#ff7b1c")
+@export var voice_profile: String = "default"
+@export var hit_vfx_style: String = "impact_ring"
+@export var sub_color: Color = Color("#5ce1ff")
 
 @export var max_hp: float = 1000.0
 @export var max_sp: float = 100.0

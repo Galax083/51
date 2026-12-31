@@ -11,6 +11,7 @@ signal music_mute_changed(is_muted: bool)
 const SAMPLE_RATE := 22050
 const AUDIO_BUSES: Array[String] = ["Master", "BGM", "SFX", "UI", "Voice", "Music", "Ambience", "Ambient"]
 const SFX_CAPTION_COOLDOWN_MS: int = 350
+const DEFAULT_COMBAT_PITCH_JITTER: float = 0.08
 const AMBIENT_CAPTION_ON_THRESHOLD: float = 0.25
 const AMBIENT_CAPTION_OFF_THRESHOLD: float = 0.005
 const UI_SFX_IDS: Dictionary = {
@@ -19,6 +20,23 @@ const UI_SFX_IDS: Dictionary = {
 	"ui_deny": true,
 	"glitch": true,
 	"dossier": true,
+}
+const VOICE_SFX_IDS: Dictionary = {
+	"effort_light": true,
+	"effort_heavy": true,
+	"effort_kiai": true,
+	"effort_hurt": true,
+	"effort_ko": true,
+}
+const VOICE_PROFILE_PITCH: Dictionary = {
+	"default": 1.0,
+	"aledez": 1.06,
+	"dazz": 1.14,
+	"manuelito": 0.90,
+	"nastysean": 0.96,
+	"sansqlv": 0.84,
+	"sansqlv_awakened": 0.78,
+	"sonny_sawjer": 0.88,
 }
 const VALID_SFX_IDS: Dictionary = {
 	"ui_beep": true,
@@ -37,6 +55,29 @@ const VALID_SFX_IDS: Dictionary = {
 	"tape_reverse": true,
 	"shrine_chime": true,
 	"radio_static": true,
+	"hit_blade": true,
+	"hit_chainsaw": true,
+	"hit_heavy": true,
+	"hit_blunt": true,
+	"hit_plasma": true,
+	"hit_occult": true,
+	"hit_bone": true,
+	"whoosh_light": true,
+	"whoosh_heavy": true,
+	"whoosh_blade": true,
+	"whoosh_chainsaw": true,
+	"whoosh_occult": true,
+	"whoosh_plasma": true,
+	"block_hit": true,
+	"super_armor": true,
+	"guard_break": true,
+	"footstep_light": true,
+	"footstep_heavy": true,
+	"effort_light": true,
+	"effort_heavy": true,
+	"effort_kiai": true,
+	"effort_hurt": true,
+	"effort_ko": true,
 }
 const VALID_MUSIC_IDS: Dictionary = {
 	"slug_lofi": true,
@@ -64,6 +105,29 @@ const ANNOUNCER_CAPTIONS: Dictionary = {
 
 const SFX_CAPTIONS: Dictionary = {
 	"hit": "[Colpo potente]",
+	"hit_blade": "[Fendente di lama]",
+	"hit_chainsaw": "[Squarcio di motosega]",
+	"hit_heavy": "[Impatto brutale]",
+	"hit_blunt": "[Colpo secco]",
+	"hit_plasma": "[Impatto al plasma]",
+	"hit_occult": "[Impatto occulto]",
+	"hit_bone": "[Fendente d'osso]",
+	"whoosh_light": "[Fendente rapido]",
+	"whoosh_heavy": "[Fendente pesante]",
+	"whoosh_blade": "[Lama che fende l'aria]",
+	"whoosh_chainsaw": "[Motosega accelerata]",
+	"whoosh_occult": "[Onda occulta]",
+	"whoosh_plasma": "[Scarica al plasma]",
+	"block_hit": "[Colpo parato]",
+	"super_armor": "[Armatura super]",
+	"guard_break": "[Guardia spezzata]",
+	"footstep_light": "[Passo rapido]",
+	"footstep_heavy": "[Passo pesante]",
+	"effort_light": "[Sforzo vocale]",
+	"effort_heavy": "[Grido d'attacco]",
+	"effort_kiai": "[Urlo speciale]",
+	"effort_hurt": "[Verso di dolore]",
+	"effort_ko": "[Gemito K.O.]",
 	"slam": "[Impatto pesante]",
 	"plasma": "[Sparo al plasma]",
 	"occult": "[Energia occulta]",
@@ -102,14 +166,19 @@ const ANNOUNCER_CUES: Dictionary = {
 	"jankie_link": "occult",
 }
 
+var sfx_pitch_jitter: float = DEFAULT_COMBAT_PITCH_JITTER
+var last_sfx_pitch_scale: float = 1.0
+
 var _music_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _ui_players: Array[AudioStreamPlayer] = []
+var _voice_effort_players: Array[AudioStreamPlayer] = []
 var _sfx_cache: Dictionary = {}
 var _music_tracks: Dictionary = {}
 var _current_track: String = ""
 var _sfx_cursor: int = 0
 var _ui_cursor: int = 0
+var _voice_effort_cursor: int = 0
 var _ambient_players: Dictionary = {}
 var _ambient_streams: Dictionary = {}
 var _ambient_weights: Dictionary = {}
@@ -188,6 +257,13 @@ func _ready() -> void:
 		up.bus = "UI"
 		add_child(up)
 		_ui_players.append(up)
+
+	for i in range(4):
+		var vp := AudioStreamPlayer.new()
+		vp.name = "VoiceEffortPlayer_%d" % i
+		vp.bus = "Voice"
+		add_child(vp)
+		_voice_effort_players.append(vp)
 
 	_studio_audio_overrides = StudioOverridesLoader.load_audio_mapping()
 	_studio_stream_cache = {}
@@ -397,6 +473,8 @@ func _apply_volumes() -> void:
 		p.volume_db = -4.0
 	for up in _ui_players:
 		up.volume_db = -4.0
+	for vp in _voice_effort_players:
+		vp.volume_db = -3.0
 	_refresh_ambient_volumes()
 
 
@@ -453,15 +531,64 @@ func play_arena_music(arena_id: String) -> void:
 	play_music(ARENA_MUSIC.get(arena_id, ARENA_MUSIC["menu"]))
 
 
-func play_sfx_3d(parent: Node, sfx_name: String, world_pos: Vector3) -> AudioStreamPlayer3D:
+func _compute_pitch_scale(base_pitch: float, jitter: float) -> float:
+	if jitter <= 0.0:
+		return clampf(base_pitch, 0.5, 2.0)
+	return clampf(base_pitch + randf_range(-jitter, jitter), 0.5, 2.0)
+
+
+func play_voice_cue(cue_id: String, voice_profile: String = "default", pitch_jitter: float = 0.06) -> void:
+	if cue_id.is_empty():
+		return
+	var profile_key: String = voice_profile if not voice_profile.is_empty() else "default"
+	var ov: Dictionary = _resolve_studio_override("%s_%s" % [profile_key, cue_id])
+	if ov.is_empty():
+		ov = _resolve_studio_override(cue_id)
+	var base_pitch: float = float(VOICE_PROFILE_PITCH.get(profile_key, 1.0))
+	var eff_jitter: float = maxf(0.0, pitch_jitter)
+	var vp: AudioStreamPlayer = _voice_player
+	if not _voice_effort_players.is_empty():
+		vp = _voice_effort_players[_voice_effort_cursor]
+		_voice_effort_cursor = (_voice_effort_cursor + 1) % _voice_effort_players.size()
+	if not ov.is_empty():
+		vp.bus = str(ov.get("bus", "Voice"))
+		vp.volume_db = float(ov.get("volume_db", -3.0))
+		var p_min: float = float(ov.get("pitch_min", base_pitch))
+		var p_max: float = float(ov.get("pitch_max", base_pitch))
+		vp.pitch_scale = randf_range(p_min, p_max) if p_max > p_min else _compute_pitch_scale(p_min, eff_jitter)
+		vp.stream = ov["stream"] as AudioStream
+		last_sfx_pitch_scale = vp.pitch_scale
+		if DisplayServer.get_name() != "headless":
+			vp.play()
+		_emit_sfx_caption(cue_id, "voice", null, 1.6)
+		return
+	var stream := _ensure_sfx_stream(cue_id)
+	if stream == null:
+		return
+	vp.bus = "Voice"
+	vp.volume_db = -3.0
+	vp.pitch_scale = _compute_pitch_scale(base_pitch, eff_jitter)
+	vp.stream = stream
+	last_sfx_pitch_scale = vp.pitch_scale
+	if DisplayServer.get_name() != "headless":
+		vp.play()
+	_emit_sfx_caption(cue_id, "voice", null, 1.6)
+
+
+func play_sfx_3d(parent: Node, sfx_name: String, world_pos: Vector3, pitch_jitter: float = -1.0) -> AudioStreamPlayer3D:
 	if parent == null:
 		return null
 	var stream := _ensure_sfx_stream(sfx_name)
 	if stream == null:
 		return null
+	var eff_jitter: float = (
+		(0.0 if UI_SFX_IDS.has(sfx_name) else sfx_pitch_jitter) if pitch_jitter < 0.0 else maxf(0.0, pitch_jitter)
+	)
 	var p := AudioStreamPlayer3D.new()
-	p.bus = "SFX"
+	p.bus = "Voice" if VOICE_SFX_IDS.has(sfx_name) else "SFX"
 	p.max_distance = 28.0
+	p.pitch_scale = _compute_pitch_scale(1.0, eff_jitter)
+	last_sfx_pitch_scale = p.pitch_scale
 	p.stream = stream
 	parent.add_child(p)
 	p.global_position = world_pos
@@ -563,14 +690,20 @@ func _ensure_ambient_stream(layer_id: String) -> AudioStreamWAV:
 	return null
 
 
-func play_sfx(sfx_name: String) -> void:
+func play_sfx(sfx_name: String, pitch_jitter: float = -1.0) -> void:
+	var eff_jitter: float = (
+		(0.0 if UI_SFX_IDS.has(sfx_name) else sfx_pitch_jitter) if pitch_jitter < 0.0 else maxf(0.0, pitch_jitter)
+	)
 	var ov: Dictionary = _resolve_studio_override(sfx_name)
 	if not ov.is_empty():
-		var ov_bus: String = str(ov.get("bus", "SFX"))
+		var ov_bus: String = str(ov.get("bus", "Voice" if VOICE_SFX_IDS.has(sfx_name) else "SFX"))
 		var ov_player: AudioStreamPlayer
 		if (ov_bus == "UI" or UI_SFX_IDS.has(sfx_name)) and not _ui_players.is_empty():
 			ov_player = _ui_players[_ui_cursor]
 			_ui_cursor = (_ui_cursor + 1) % _ui_players.size()
+		elif (ov_bus == "Voice" or VOICE_SFX_IDS.has(sfx_name)) and not _voice_effort_players.is_empty():
+			ov_player = _voice_effort_players[_voice_effort_cursor]
+			_voice_effort_cursor = (_voice_effort_cursor + 1) % _voice_effort_players.size()
 		else:
 			ov_player = _sfx_players[_sfx_cursor]
 			_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
@@ -578,11 +711,14 @@ func play_sfx(sfx_name: String) -> void:
 		ov_player.volume_db = float(ov.get("volume_db", -4.0))
 		var p_min: float = float(ov.get("pitch_min", 1.0))
 		var p_max: float = float(ov.get("pitch_max", 1.0))
-		ov_player.pitch_scale = randf_range(p_min, p_max) if p_max > p_min else p_min
+		ov_player.pitch_scale = (
+			randf_range(p_min, p_max) if p_max > p_min else _compute_pitch_scale(p_min, eff_jitter)
+		)
+		last_sfx_pitch_scale = ov_player.pitch_scale
 		ov_player.stream = ov["stream"] as AudioStream
 		if DisplayServer.get_name() != "headless":
 			ov_player.play()
-		_emit_sfx_caption(sfx_name, "sfx", null, 1.8)
+		_emit_sfx_caption(sfx_name, "voice" if VOICE_SFX_IDS.has(sfx_name) else "sfx", null, 1.8)
 		return
 	var stream := _ensure_sfx_stream(sfx_name)
 	if stream == null:
@@ -592,16 +728,21 @@ func play_sfx(sfx_name: String) -> void:
 		p = _ui_players[_ui_cursor]
 		_ui_cursor = (_ui_cursor + 1) % _ui_players.size()
 		p.bus = "UI"
+	elif VOICE_SFX_IDS.has(sfx_name) and not _voice_effort_players.is_empty():
+		p = _voice_effort_players[_voice_effort_cursor]
+		_voice_effort_cursor = (_voice_effort_cursor + 1) % _voice_effort_players.size()
+		p.bus = "Voice"
 	else:
 		p = _sfx_players[_sfx_cursor]
 		_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
 		p.bus = "SFX"
-	p.volume_db = -4.0
-	p.pitch_scale = 1.0
+	p.volume_db = -3.0 if VOICE_SFX_IDS.has(sfx_name) else -4.0
+	p.pitch_scale = _compute_pitch_scale(1.0, eff_jitter)
+	last_sfx_pitch_scale = p.pitch_scale
 	p.stream = stream
 	if DisplayServer.get_name() != "headless":
 		p.play()
-	_emit_sfx_caption(sfx_name, "sfx", null, 1.8)
+	_emit_sfx_caption(sfx_name, "voice" if VOICE_SFX_IDS.has(sfx_name) else "sfx", null, 1.8)
 
 
 func play_music(track_id: String) -> void:
@@ -835,40 +976,87 @@ static func _push_i16(buf: PackedByteArray, idx: int, v: float) -> void:
 
 
 static func _synthesize_sfx(sfx_id: String) -> AudioStreamWAV:
+	var wav: AudioStreamWAV = null
 	match sfx_id:
 		"ui_beep":
-			return _gen_tone_sweep(780.0, 1020.0, 0.065, 0.25, "square")
+			wav = _gen_tone_sweep(780.0, 1020.0, 0.065, 0.25, "square")
 		"ui_select":
-			return _gen_tone_sweep(420.0, 840.0, 0.11, 0.28, "triangle")
+			wav = _gen_tone_sweep(420.0, 840.0, 0.11, 0.28, "triangle")
 		"ui_deny":
-			return _gen_ui_deny(0.15, 0.28)
+			wav = _gen_ui_deny(0.15, 0.28)
 		"jump":
-			return _gen_tone_sweep(190.0, 480.0, 0.14, 0.28, "sine")
+			wav = _gen_tone_sweep(190.0, 480.0, 0.14, 0.28, "sine")
 		"switch":
-			return _gen_tone_sweep(520.0, 260.0, 0.09, 0.26, "square")
+			wav = _gen_tone_sweep(520.0, 260.0, 0.09, 0.26, "square")
 		"slam":
-			return _gen_noise_boom(0.32, 0.65)
+			wav = _gen_noise_boom(0.32, 0.65)
 		"plasma":
-			return _gen_tone_sweep(1150.0, 260.0, 0.18, 0.34, "saw")
+			wav = _gen_tone_sweep(1150.0, 260.0, 0.18, 0.34, "saw")
 		"occult":
-			return _gen_chord([220.0, 261.6, 311.1, 440.0], 0.48, 0.26)
+			wav = _gen_chord([220.0, 261.6, 311.1, 440.0], 0.48, 0.26)
 		"hit":
-			return _gen_noise_boom(0.11, 0.50)
+			wav = _gen_noise_boom(0.11, 0.50)
 		"fatality":
-			return _gen_chord([110.0, 116.5, 220.0, 311.1], 0.65, 0.42)
+			wav = _gen_chord([110.0, 116.5, 220.0, 311.1], 0.65, 0.42)
 		"relay_on":
-			return _gen_chord([330.0, 440.0, 659.2], 0.42, 0.26)
+			wav = _gen_chord([330.0, 440.0, 659.2], 0.42, 0.26)
 		"glitch":
-			return _gen_glitch(0.28, 0.35)
+			wav = _gen_glitch(0.28, 0.35)
 		"dossier":
-			return _gen_chord([523.2, 659.2, 783.9], 0.24, 0.22)
+			wav = _gen_chord([523.2, 659.2, 783.9], 0.24, 0.22)
 		"tape_reverse":
-			return _gen_tape_reverse_sfx(0.55, 0.34)
+			wav = _gen_tape_reverse_sfx(0.55, 0.34)
 		"shrine_chime":
-			return _gen_shrine_chime(0.95, 0.38)
+			wav = _gen_shrine_chime(0.95, 0.38)
 		"radio_static":
-			return _gen_radio_static(0.36, 0.28)
-	return null
+			wav = _gen_radio_static(0.36, 0.28)
+		"hit_blade":
+			wav = _gen_blade_impact(0.14, 0.52)
+		"hit_chainsaw":
+			wav = _gen_chainsaw_impact(0.22, 0.56)
+		"hit_heavy":
+			wav = _gen_heavy_impact(0.24, 0.64)
+		"hit_blunt":
+			wav = _gen_noise_boom(0.10, 0.48)
+		"hit_plasma":
+			wav = _gen_tone_sweep(1380.0, 210.0, 0.16, 0.42, "saw")
+		"hit_occult":
+			wav = _gen_chord([185.0, 233.1, 311.1, 466.2], 0.26, 0.38)
+		"hit_bone":
+			wav = _gen_blade_impact(0.16, 0.50)
+		"whoosh_light":
+			wav = _gen_whoosh(520.0, 180.0, 0.11, 0.30, 0.08)
+		"whoosh_heavy":
+			wav = _gen_whoosh(290.0, 85.0, 0.20, 0.40, 0.14)
+		"whoosh_blade":
+			wav = _gen_whoosh(940.0, 320.0, 0.14, 0.34, 0.28)
+		"whoosh_chainsaw":
+			wav = _gen_chainsaw_impact(0.18, 0.38)
+		"whoosh_occult":
+			wav = _gen_whoosh(410.0, 140.0, 0.22, 0.34, 0.22)
+		"whoosh_plasma":
+			wav = _gen_tone_sweep(780.0, 1520.0, 0.13, 0.30, "saw")
+		"block_hit":
+			wav = _gen_block_impact(0.12, 0.46)
+		"super_armor":
+			wav = _gen_armor_clang(0.22, 0.48)
+		"guard_break":
+			wav = _gen_guard_break(0.36, 0.62)
+		"footstep_light":
+			wav = _gen_footstep(0.065, 0.22, 130.0)
+		"footstep_heavy":
+			wav = _gen_footstep(0.085, 0.30, 78.0)
+		"effort_light":
+			wav = _gen_vocal_effort(170.0, 125.0, 620.0, 1320.0, 0.12, 0.34)
+		"effort_heavy":
+			wav = _gen_vocal_effort(150.0, 96.0, 520.0, 1180.0, 0.20, 0.42)
+		"effort_kiai":
+			wav = _gen_vocal_effort(215.0, 155.0, 760.0, 1680.0, 0.28, 0.46)
+		"effort_hurt":
+			wav = _gen_vocal_effort(195.0, 112.0, 580.0, 1240.0, 0.17, 0.38)
+		"effort_ko":
+			wav = _gen_vocal_effort(160.0, 72.0, 460.0, 980.0, 0.42, 0.44)
+	return wav
 
 
 static func _synthesize_all_sfx() -> Dictionary:
@@ -1221,4 +1409,174 @@ static func _gen_radio_static(dur: float, amp: float) -> AudioStreamWAV:
 		var carrier := sin(TAU * 1448.0 * t_sec) * 0.16 + sin(TAU * 724.0 * t_sec) * 0.20
 		var burst := 1.0 if (int(i / 650) % 3 != 1) else 0.45
 		_push_i16(buf, i, (lp * 0.78 * burst + carrier) * squelch * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_blade_impact(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2117
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var freq := lerpf(1680.0, 420.0, t)
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := pow(1.0 - t, 1.8)
+		var metallic := sin(phase) * 0.45 + sin(phase * 2.37) * 0.25
+		var slice_noise := rng.randf_range(-1.0, 1.0) * 0.42 * pow(1.0 - t, 0.9)
+		_push_i16(buf, i, (metallic + slice_noise) * env * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_chainsaw_impact(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var freq := lerpf(165.0, 74.0, t) * (1.0 + 0.14 * sin(TAU * 36.0 * t))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var saw := 2.0 * fmod(phase / TAU, 1.0) - 1.0
+		var env := sin(minf(t * 16.0, 1.0) * PI * 0.5) * pow(1.0 - t, 1.2)
+		var grit := rng.randf_range(-1.0, 1.0) * 0.45
+		_push_i16(buf, i, (saw * 0.58 + grit) * env * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_heavy_impact(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7741
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var freq := lerpf(135.0, 28.0, pow(t, 0.65))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := pow(1.0 - t, 1.7)
+		var punch := sin(phase) * 0.72 + rng.randf_range(-1.0, 1.0) * 0.34 * pow(1.0 - t, 2.2)
+		_push_i16(buf, i, punch * env * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_whoosh(f0: float, f1: float, dur: float, amp: float, grit: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3309
+	var lp := 0.0
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var freq := lerpf(f0, f1, t)
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := sin(t * PI)
+		var alpha := clampf(freq / (float(SAMPLE_RATE) * 0.25), 0.02, 0.65)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), alpha)
+		var tone := sin(phase) * grit
+		_push_i16(buf, i, (lp * (1.0 - grit * 0.5) + tone) * env * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_block_impact(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8088
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var freq := lerpf(320.0, 145.0, t)
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := pow(1.0 - t, 2.6)
+		var thud := sin(phase) * 0.60 + sin(phase * 1.92) * 0.28 + rng.randf_range(-1.0, 1.0) * 0.16
+		_push_i16(buf, i, thud * env * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_armor_clang(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var partials: Array[float] = [420.0, 678.0, 1045.0, 1590.0]
+	var n := float(partials.size())
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var t_sec := float(i) / float(SAMPLE_RATE)
+		var env := pow(1.0 - t, 1.9)
+		var s := 0.0
+		for pf in partials:
+			s += sin(TAU * pf * t_sec)
+		_push_i16(buf, i, (s / n) * env * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_guard_break(dur: float, amp: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9001
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var t_sec := float(i) / float(SAMPLE_RATE)
+		var bass_f := lerpf(125.0, 34.0, t)
+		phase += TAU * bass_f / float(SAMPLE_RATE)
+		var env := pow(1.0 - t, 1.45)
+		var shatter := (
+			(sin(TAU * 1340.0 * t_sec) + sin(TAU * 1970.0 * t_sec) + rng.randf_range(-1.0, 1.0))
+			* 0.28
+			* pow(1.0 - t, 2.2)
+		)
+		var boom := sin(phase) * 0.62
+		_push_i16(buf, i, (boom + shatter) * env * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_footstep(dur: float, amp: float, low_freq: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	var lp := 0.0
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var freq := lerpf(low_freq * 1.4, low_freq * 0.55, t)
+		phase += TAU * freq / float(SAMPLE_RATE)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.18)
+		var env := pow(1.0 - t, 2.8)
+		_push_i16(buf, i, (sin(phase) * 0.55 + lp * 0.45) * env * amp)
+	return _make_wav(buf, false)
+
+
+static func _gen_vocal_effort(
+	f0: float, f1: float, formant1: float, formant2: float, dur: float, amp: float
+) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * dur)
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6123
+	var phase := 0.0
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count))
+		var t_sec := float(i) / float(SAMPLE_RATE)
+		var pitch := lerpf(f0, f1, t)
+		phase += TAU * pitch / float(SAMPLE_RATE)
+		var env := sin(minf(t * 9.0, 1.0) * PI * 0.5) * pow(1.0 - t, 1.35)
+		var glottal := sin(phase) * 0.55 + sin(phase * 2.0) * 0.25
+		var formants := sin(TAU * formant1 * t_sec) * 0.35 + sin(TAU * formant2 * t_sec) * 0.18
+		var breath := rng.randf_range(-1.0, 1.0) * 0.14
+		_push_i16(buf, i, (glottal * (0.65 + formants) + breath) * env * amp)
 	return _make_wav(buf, false)

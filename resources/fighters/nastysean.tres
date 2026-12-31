@@ -36,6 +36,10 @@ trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 effect = "SHOCK"
 effect_chance = 0.35
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_08mn4"]
 script = ExtResource("2_oa1cd")
@@ -61,6 +65,10 @@ trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 effect = "SHOCK"
 effect_chance = 0.55
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_lpyj2"]
 script = ExtResource("2_oa1cd")
@@ -88,6 +96,10 @@ jp_gain = 12.0
 anim = "uppercut"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_rofkr"]
 script = ExtResource("2_oa1cd")
@@ -116,6 +128,10 @@ proj_color = Color(0.36078432, 0.88235295, 1, 1)
 breaks_guard = true
 effect = "ARMOR_BREAK"
 effect_chance = 0.9
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_r07df"]
 script = ExtResource("2_oa1cd")
@@ -147,6 +163,10 @@ breaks_guard = true
 super_armor = true
 effect = "ARMOR_BREAK"
 effect_chance = 1.0
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_ck4ny"]
 script = ExtResource("2_oa1cd")
@@ -171,6 +191,10 @@ anim = "sweep_low"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 hits_low = true
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_y0sbo"]
 script = ExtResource("2_oa1cd")
@@ -197,6 +221,10 @@ kind = "dash"
 anim = "dash_knee"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_0fjns"]
 script = ExtResource("2_oa1cd")
@@ -223,6 +251,10 @@ kind = "dash"
 anim = "dash_knee"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_wjvgt"]
 script = ExtResource("2_oa1cd")
@@ -248,6 +280,10 @@ jp_gain = 12.0
 anim = "kick_high"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
+vfx_style = "slash_arc"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_mvxoo"]
 script = ExtResource("2_oa1cd")
@@ -274,6 +310,10 @@ jp_gain = 10.0
 anim = "overhead_slam"
 trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_wooex"]
 script = ExtResource("2_oa1cd")
@@ -304,6 +344,10 @@ trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 effect = "SHOCK"
 effect_chance = 0.75
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_43bem"]
 script = ExtResource("2_oa1cd")
@@ -335,6 +379,10 @@ trail_color = Color(0.36078432, 0.88235295, 1, 1)
 proj_color = Color(0.36078432, 0.88235295, 1, 1)
 effect = "SHOCK"
 effect_chance = 0.85
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_ia1pv"]
 script = ExtResource("2_oa1cd")
@@ -365,6 +413,10 @@ trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 effect = "SHOCK"
 effect_chance = 0.7
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_cgy0a"]
 script = ExtResource("2_oa1cd")
@@ -402,6 +454,10 @@ super_armor = true
 is_jankie_link = true
 effect = "STUN"
 effect_chance = 1.0
+vfx_style = "heavy_shockwave"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_heavy"
+voice_cue = "effort_kiai"
 
 [sub_resource type="Resource" id="Resource_v1ijj"]
 script = ExtResource("2_oa1cd")
@@ -427,6 +483,10 @@ kind = "substitution"
 anim = "dash_step"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
+vfx_style = "fresnel_aura"
+swing_sfx = "switch"
+hit_sfx = "hit_blunt"
+voice_cue = "effort_light"
 
 [resource]
 script = ExtResource("3_7xnxn")
@@ -435,6 +495,9 @@ character_uid = "15120031570"
 display_name = "Nastysean"
 archetype = "Hybrid Rushdown / Counter-Striker"
 weapon_id = "brass_knuckles"
+voice_profile = "nastysean"
+hit_vfx_style = "heavy_shockwave"
+sub_color = Color(1, 0.48235294, 0.10980392, 1)
 base_move_speed = 7.4
 jump_velocity = 10.6
 innate_modifiers = Array[ExtResource("1_wltif")]([SubResource("Resource_6kjn3")])

@@ -3453,19 +3453,11 @@ func _build_patto_overlay() -> void:
 
 func _on_substitution_triggered(actor: FighterActor) -> void:
 	var sub_col := Color("#5ce1ff")
-	match actor.fighter_id:
-		"sonny_sawjer":
-			sub_col = Color("#d8b85c")  # Ombra di Paglia
-		"sansqlv_awakened":
-			sub_col = Color("#a2ffbd")  # Sostituzione Ossea
-		"manuelito":
-			sub_col = Color("#b466ff")  # Sostituzione d'Ombra
-		"dazz":
-			sub_col = Color("#ff4d8d")  # Passo d'Ombra
-		"aledez":
-			sub_col = Color("#d066ff")  # Ribaltamento d'Angolo
+	if actor.fighter_data != null:
+		sub_col = actor.fighter_data.sub_color
 	_spawn_burst(actor.global_position + Vector3(0, 1.0, 0), sub_col, 14)
-	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), sub_col, 2.5)
+	_spawn_ring_vfx(actor.global_position + Vector3(0, 0.35, 0), sub_col, 2.5, "shockwave_ring")
+	_spawn_aura_vfx(actor.global_position + Vector3(0, 1.0, 0), sub_col, "fresnel_aura", 0.30, 1.3)
 	_flash_banner("SOSTITUZIONE!", 0.45)
 	if _vfx_pool != null:
 		_vfx_pool.emit_particles("smoke", actor.global_position + Vector3(0, 0.6, 0), sub_col)
@@ -3510,7 +3502,6 @@ func _on_guard_broken(victim: FighterActor) -> void:
 	if _vfx_pool != null:
 		_vfx_pool.emit_particles("sparks", victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"))
 	_flash_banner("GUARD BREAK!", 0.65)
-	AudioManager.play_sfx("slam")
 
 
 func _on_clash_occurred(a: FighterActor, b: FighterActor, midpoint: Vector3) -> void:
@@ -3546,18 +3537,12 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 			_arena_cam.trigger_super_zoom(0.55)
 		trigger_camera_cut(attacker, attacker.opponent, "jankie_link", 0.75)
 		_flash_banner(mv_name + "!", 0.75)
-	if (
-		attacker.fighter_id == "sonny_sawjer"
-		and (
-			an == "slash_h"
-			or an == "chainsaw_rip"
-			or an == "dash_slash"
-			or an == "spin_slash"
-			or an == "overdrive_pose"
-		)
-	):
-		_spawn_burst(attacker.get_weapon_tip_pos(), Color("#ff7b1c"), 10)
-	if attacker.fighter_id == "sansqlv" and (an == "sans_quake_slam" or an == "ground_pound"):
+	var vfx_style := str(mv.get("vfx_style", ""))
+	if vfx_style.is_empty() and attacker.fighter_data != null:
+		vfx_style = attacker.fighter_data.hit_vfx_style
+	if vfx_style == "chainsaw_slash" or vfx_style == "chainsaw_sparks":
+		_spawn_burst(attacker.get_weapon_tip_pos(), trail_col, 10)
+	if vfx_style == "bone_pillars":
 		var fwd := (
 			(attacker.opponent.global_position - attacker.global_position).normalized()
 			if attacker.opponent
@@ -3571,7 +3556,7 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 		mv_id_fx = attacker.sim.active_move.move_id
 	if mv_id_fx == "m10_air_slam" or an == "overhead_slam" or an == "sans_quake_slam" or an == "ground_pound":
 		spawn_ground_impact_vfx(attacker.global_position, 1.35)
-	if attacker.fighter_id == "manuelito" and an == "occult_nova":
+	if vfx_style == "occult_seal":
 		VfxFactory.spawn_occult_seal(
 			self,
 			_vfx_list,
@@ -3580,13 +3565,17 @@ func _on_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 			2.8,
 			_vfx_pool
 		)
+	if vfx_style == "fresnel_aura" or bool(mv.get("super_armor", false)) or bool(mv.get("is_jankie_link", false)):
+		_spawn_aura_vfx(attacker.global_position + Vector3(0.0, 1.0, 0.0), trail_col, vfx_style, 0.36, 1.28)
 	if kind == "aoe":
-		_spawn_ring_vfx(attacker.global_position + Vector3(0, 0.2, 0), trail_col, float(mv.get("reach", 4.6)))
+		_spawn_ring_vfx(
+			attacker.global_position + Vector3(0, 0.2, 0), trail_col, float(mv.get("reach", 4.6)), vfx_style
+		)
 	elif kind == "melee" or kind == "dash" or kind == "grab":
 		var tgt := (
 			attacker.opponent.global_position if attacker.opponent else attacker.global_position + Vector3.FORWARD
 		)
-		_spawn_slash_arc(attacker.global_position + Vector3(0, 1.15, 0), trail_col, tgt)
+		_spawn_slash_arc(attacker.global_position + Vector3(0, 1.15, 0), trail_col, tgt, vfx_style)
 
 
 func _on_projectile_requested(attacker: FighterActor, mv: Dictionary, origin: Vector3, forward: Vector3) -> void:
@@ -3625,20 +3614,27 @@ func _on_projectile_requested(attacker: FighterActor, mv: Dictionary, origin: Ve
 		)
 
 
-func _spawn_line_fx(origin: Vector3, end_pos: Vector3, color: Color, radius: float, dur: float) -> void:
-	VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, color, radius, dur)
+func _spawn_line_fx(
+	origin: Vector3, end_pos: Vector3, color: Color, radius: float, dur: float, style: String = "energy_beam"
+) -> void:
+	if _vfx_pool != null:
+		_vfx_pool.spawn_line_beam(_vfx_list, origin, end_pos, color, radius, dur, style)
+	else:
+		VfxFactory.spawn_line_beam(self, _vfx_list, origin, end_pos, color, radius, dur, style)
 
 
 func _on_beam_requested(_attacker: FighterActor, mv: Dictionary, origin: Vector3, end_pos: Vector3) -> void:
 	var col: Color = mv.get("trail", Color("#5ce1ff"))
 	var an := str(mv.get("anim", ""))
-	_spawn_line_fx(origin, end_pos, col, 0.24 if (an == "super_art" or an == "overdrive_pose") else 0.14, 0.28)
+	var style := str(mv.get("vfx_style", "energy_beam"))
+	_spawn_line_fx(origin, end_pos, col, 0.24 if (an == "super_art" or an == "overdrive_pose") else 0.14, 0.28, style)
 	_add_camera_shake(0.26)
 
 
 func _on_pull_requested(_attacker: FighterActor, mv: Dictionary, origin: Vector3, target_pos: Vector3) -> void:
 	var col: Color = mv.get("trail", Color("#ff2b4a"))
-	_spawn_line_fx(origin, target_pos, col, 0.07, 0.22)
+	var style := str(mv.get("vfx_style", "energy_beam"))
+	_spawn_line_fx(origin, target_pos, col, 0.07, 0.22, style)
 
 
 func _on_trap_requested(attacker: FighterActor, mv: Dictionary, target_pos: Vector3) -> void:
@@ -3665,15 +3661,27 @@ func _on_trap_requested(attacker: FighterActor, mv: Dictionary, target_pos: Vect
 	)
 
 
-func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float) -> void:
+func _spawn_ring_vfx(pos: Vector3, color: Color, target_scale: float, style: String = "shockwave_ring") -> void:
 	if _vfx_pool != null:
-		_vfx_pool.spawn_ring(_vfx_list, pos, color, target_scale, 0.42, 4.6)
+		_vfx_pool.spawn_ring(_vfx_list, pos, color, target_scale, 0.42, 4.6, style)
 	else:
-		VfxFactory.spawn_ring(self, _vfx_list, pos, color, target_scale, 0.42, 4.6)
+		VfxFactory.spawn_ring(self, _vfx_list, pos, color, target_scale, 0.42, 4.6, style)
 
 
-func _spawn_slash_arc(origin: Vector3, color: Color, target: Vector3) -> void:
-	VfxFactory.spawn_slash_arc(self, _vfx_list, origin, color, target)
+func _spawn_slash_arc(origin: Vector3, color: Color, target: Vector3, style: String = "slash_arc") -> void:
+	if _vfx_pool != null:
+		_vfx_pool.spawn_slash_arc(_vfx_list, origin, color, target, style)
+	else:
+		VfxFactory.spawn_slash_arc(self, _vfx_list, origin, color, target, style)
+
+
+func _spawn_aura_vfx(
+	pos: Vector3, color: Color, style: String = "fresnel_aura", dur: float = 0.34, target_scale: float = 1.25
+) -> void:
+	if _vfx_pool != null:
+		_vfx_pool.spawn_fresnel_aura(_vfx_list, pos, color, style, dur, target_scale)
+	else:
+		VfxFactory.spawn_fresnel_aura(self, _vfx_list, pos, color, style, dur, target_scale)
 
 
 func _spawn_popup(pos: Vector3, text: String, color: Color) -> void:
@@ -3745,6 +3753,13 @@ func _on_attack_landed(
 				"%s!" % str(meta.get("label", applied_status)),
 				meta.get("color", Color.YELLOW)
 			)
+		if (
+			victim.sim.state == FighterSimulation.State.ATTACKING
+			and bool(victim._active_move.get("super_armor", false))
+		):
+			_spawn_aura_vfx(
+				victim.global_position + Vector3(0.0, 1.0, 0.0), Color("#ffb833"), "fresnel_aura", 0.30, 1.22
+			)
 		if is_heavy or is_finisher or is_super or str(mv.get("move_id", "")) == "m10_air_slam":
 			spawn_ground_impact_vfx(victim.global_position, 1.45 if (is_finisher or is_super) else 1.0)
 			if _vfx_pool != null:
@@ -3753,7 +3768,6 @@ func _on_attack_landed(
 				_vfx_pool.spawn_decal(
 					Vector3(victim.global_position.x, 0.05, victim.global_position.z), burst_col.darkened(0.5), 0.8, 4.0
 				)
-			AudioManager.play_sfx_3d(self, "hit", pos)
 
 	var r_scale: float = 0.45 if is_blocked else 1.0
 	var r_weak: float = (0.55 if (is_finisher or is_super) else (0.35 if is_heavy else 0.18)) * r_scale

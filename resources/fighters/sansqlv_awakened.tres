@@ -28,6 +28,10 @@ trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 effect = "BLEED"
 effect_chance = 0.35
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_blade"
+hit_sfx = "hit_bone"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_lfc7m"]
 script = ExtResource("2_yuw7k")
@@ -53,6 +57,10 @@ trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 effect = "BLEED"
 effect_chance = 0.55
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_blade"
+hit_sfx = "hit_bone"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_1lvol"]
 script = ExtResource("2_yuw7k")
@@ -80,6 +88,10 @@ jp_gain = 12.0
 anim = "sans_bone_upper"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_blade"
+hit_sfx = "hit_bone"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_hv2it"]
 script = ExtResource("2_yuw7k")
@@ -108,6 +120,10 @@ proj_color = Color(0.63529414, 1, 0.7411765, 1)
 breaks_guard = true
 effect = "ARMOR_BREAK"
 effect_chance = 0.9
+vfx_style = "bone_pillars"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_bone"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_mjy4r"]
 script = ExtResource("2_yuw7k")
@@ -139,6 +155,10 @@ breaks_guard = true
 super_armor = true
 effect = "ARMOR_BREAK"
 effect_chance = 1.0
+vfx_style = "bone_pillars"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_bone"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_usbau"]
 script = ExtResource("2_yuw7k")
@@ -163,6 +183,10 @@ anim = "sweep_low"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 hits_low = true
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_bone"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_vmwnw"]
 script = ExtResource("2_yuw7k")
@@ -189,6 +213,10 @@ kind = "dash"
 anim = "dash_knee"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_bone"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_3wp5g"]
 script = ExtResource("2_yuw7k")
@@ -215,6 +243,10 @@ kind = "dash"
 anim = "dash_knee"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_bone"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_toqiw"]
 script = ExtResource("2_yuw7k")
@@ -240,6 +272,10 @@ jp_gain = 12.0
 anim = "kick_high"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_bone"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_jbu4i"]
 script = ExtResource("2_yuw7k")
@@ -266,6 +302,10 @@ jp_gain = 10.0
 anim = "overhead_slam"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_bone"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_x2b3n"]
 script = ExtResource("2_yuw7k")
@@ -298,6 +338,10 @@ trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 effect = "BLEED"
 effect_chance = 0.75
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_blade"
+hit_sfx = "hit_bone"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_2ejp1"]
 script = ExtResource("2_yuw7k")
@@ -329,6 +373,10 @@ trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 effect = "BLEED"
 effect_chance = 0.85
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_blade"
+hit_sfx = "hit_bone"
+voice_cue = "effort_heavy"
 
 [sub_resource type="Resource" id="Resource_oqe0k"]
 script = ExtResource("2_yuw7k")
@@ -359,6 +407,10 @@ trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 effect = "BLEED"
 effect_chance = 0.7
+vfx_style = "bone_slash"
+swing_sfx = "whoosh_light"
+hit_sfx = "hit_bone"
+voice_cue = "effort_light"
 
 [sub_resource type="Resource" id="Resource_h33dq"]
 script = ExtResource("2_yuw7k")
@@ -396,6 +448,10 @@ super_armor = true
 is_jankie_link = true
 effect = "STUN"
 effect_chance = 1.0
+vfx_style = "bone_pillars"
+swing_sfx = "whoosh_heavy"
+hit_sfx = "hit_bone"
+voice_cue = "effort_kiai"
 
 [sub_resource type="Resource" id="Resource_1h8q0"]
 script = ExtResource("2_yuw7k")
@@ -421,6 +477,10 @@ kind = "substitution"
 anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
+vfx_style = "fresnel_aura"
+swing_sfx = "switch"
+hit_sfx = "hit_bone"
+voice_cue = "effort_light"
 
 [resource]
 script = ExtResource("3_f5hkf")
@@ -431,6 +491,9 @@ archetype = "Hybrid Rushdown / Bone-Blade Bruiser"
 idle_style = "samurai"
 weapon_id = "bone_blade"
 accent_color = Color(0.22352941, 1, 0.42745098, 1)
+voice_profile = "sansqlv_awakened"
+hit_vfx_style = "bone_slash"
+sub_color = Color(0.63529414, 1, 0.7411765, 1)
 atk_stat = 5
 def_stat = 5
 base_move_speed = 6.4
