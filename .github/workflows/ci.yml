@@ -289,82 +289,42 @@ jobs:
           python3 tools/lint_ui_theme_overrides.py
 
   lint-and-guardrails:
-    name: Lint, Format & Secret Guardrails
+    name: Pre-Commit & Guardrails
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-    env:
-      # Keep versions in sync with .pre-commit-config.yaml
-      RUFF_VERSION: "0.17.8"
-      GDTOOLKIT_VERSION: "4.8.0"
-      GITLEAKS_VERSION: "8.30.1"
-      GITLEAKS_LINUX_X64_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3
+        id: setup-python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: ".github/workflows/ci.yml"
 
-      - name: Install pinned Python linters and formatters
-        run: |
-          set -euo pipefail
-          python3 -m pip install --upgrade "ruff==${RUFF_VERSION}" "gdtoolkit==${GDTOOLKIT_VERSION}"
-          ruff --version
-          gdlint --version
-          gdformat --version
-
-      - name: Run repository guardrails and strict linters (pre_commit_check.py)
-        run: |
-          set -euo pipefail
-          python3 tools/pre_commit_check.py --all --strict-tools
-
-      - name: Check Python formatting (ruff format --check)
-        run: |
-          set -euo pipefail
-          ruff format --check .
-
-      - name: Check GDScript formatting (gdformat --check)
-        run: |
-          set -euo pipefail
-          mapfile -d '' gd_files < <(git ls-files -z -- '*.gd')
-          if [ "${#gd_files[@]}" -eq 0 ]; then
-            echo "::error::No tracked .gd files found to format-check." >&2
-            exit 1
-          fi
-          gdformat --check --line-length=120 "${gd_files[@]}"
-
-      - name: Cache gitleaks v${{ env.GITLEAKS_VERSION }}
-        id: gitleaks-cache
+      - name: Cache pre-commit environments
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/gitleaks
-          key: gitleaks-v${{ env.GITLEAKS_VERSION }}-linux-x64-${{ env.GITLEAKS_LINUX_X64_SHA256 }}
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
-      - name: Install gitleaks v${{ env.GITLEAKS_VERSION }}
-        if: steps.gitleaks-cache.outputs.cache-hit != 'true'
+      - name: Install pre-commit
         run: |
           set -euo pipefail
-          GITLEAKS_DIR="${RUNNER_TEMP}/gitleaks"
-          mkdir -p "$GITLEAKS_DIR"
-          ARCHIVE="${RUNNER_TEMP}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSL -o "$ARCHIVE" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          printf '%s  %s\n' "$GITLEAKS_LINUX_X64_SHA256" "$ARCHIVE" | sha256sum -c -
-          tar -xzf "$ARCHIVE" -C "$GITLEAKS_DIR" gitleaks
-          chmod +x "${GITLEAKS_DIR}/gitleaks"
-          rm -f "$ARCHIVE"
+          python3 -m pip install --upgrade pre-commit
 
-      - name: Scan repository for secrets (gitleaks)
+      - name: Run pre-commit hooks
         run: |
           set -euo pipefail
-          "${RUNNER_TEMP}/gitleaks/gitleaks" version
-          "${RUNNER_TEMP}/gitleaks/gitleaks" dir --config=.gitleaks.toml --no-banner --redact .
+          pre-commit run --all-files --show-diff-on-failure
+
+      - name: Run repository guardrail check
+        run: |
+          set -euo pipefail
+          python3 tools/pre_commit_check.py --all
 
   update-changelog-and-notify:
     name: Update Changelog & Notify Integrations

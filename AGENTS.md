@@ -79,13 +79,11 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
      python3 tools/release_sync.py --version 0.7 --local-step --godot-check
      ```
    - `tools/release_sync.py` è **fail-closed di default**: se `GODOT_BIN` non esiste, la verifica fallisce con exit code non-zero. Per saltare intenzionalmente la verifica locale Godot è necessario passare esplicitamente `--skip-godot-verify` (incompatibile con `--godot-check`).
-8. **Lint, formattazione e secret scanning in CI (job CI `lint-and-guardrails`):**
-   Il job `lint-and-guardrails` in `.github/workflows/ci.yml` installa `ruff==0.17.8`, `gdtoolkit==4.8.0` e `gitleaks` `v8.30.1` (versioni allineate a `.pre-commit-config.yaml`) ed esegue in modalità strict i controlli seguenti (bloccando anche `update-changelog-and-notify` su `main`):
+8. **Parità job `lint-and-guardrails` (eseguito in CI su ogni PR e push su `main`, richiesto da `update-changelog-and-notify`):**
+   Il job `lint-and-guardrails` in `.github/workflows/ci.yml` esegue tutti gli hook version-pinned definiti in `.pre-commit-config.yaml` (`pre-commit-hooks`, `ruff`, `gdlint`, `gdformat`, `gitleaks`) più i guardrail di repository:
    ```bash
-   python3 tools/pre_commit_check.py --all --strict-tools
-   ruff format --check .
-   gdformat --check --line-length=120 $(git ls-files -- '*.gd')
-   gitleaks dir --config=.gitleaks.toml --no-banner --redact .
+   pre-commit run --all-files --show-diff-on-failure
+   python3 tools/pre_commit_check.py --all
    ```
 9. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
    - Attivazione una tantum (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):

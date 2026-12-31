@@ -3520,4 +3520,3 @@ msgstr "✓ COMPLETATA"
 #: scripts/title/TitleScreen.gd
 msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr "○ DA COMPLETARE"
-
