@@ -288,6 +288,11 @@ jobs:
           set -euo pipefail
           python3 tools/lint_ui_theme_overrides.py
 
+      - name: Verify localization catalogs and coverage
+        run: |
+          set -euo pipefail
+          python3 tools/verify_localization.py
+
   lint-and-guardrails:
     name: Lint, Format & Secret Guardrails
     runs-on: ubuntu-latest
