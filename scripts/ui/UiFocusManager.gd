@@ -83,11 +83,14 @@ static func _unisolate_controls_in_subtree(target_root: Control, opening_scope: 
 		var idx: int = scope._isolated_controls.size() - 1
 		while idx >= 0:
 			var entry: Dictionary = scope._isolated_controls[idx]
-			var ctrl: Control = entry.get("control", null) as Control
-			if ctrl != null and is_instance_valid(ctrl):
+			var raw_ctrl: Variant = entry.get("control", null)
+			if raw_ctrl != null and is_instance_valid(raw_ctrl) and raw_ctrl is Control:
+				var ctrl: Control = raw_ctrl as Control
 				if ctrl == target_root or target_root.is_ancestor_of(ctrl):
 					ctrl.focus_mode = int(entry.get("focus_mode", Control.FOCUS_ALL)) as Control.FocusMode
 					scope._isolated_controls.remove_at(idx)
+			else:
+				scope._isolated_controls.remove_at(idx)
 			idx -= 1
 
 
@@ -547,8 +550,9 @@ class UiFocusScope:
 
 	func _restore_isolated_controls() -> void:
 		for entry: Dictionary in _isolated_controls:
-			var ctrl: Control = entry.get("control", null) as Control
-			if ctrl != null and is_instance_valid(ctrl):
+			var raw_ctrl: Variant = entry.get("control", null)
+			if raw_ctrl != null and is_instance_valid(raw_ctrl) and raw_ctrl is Control:
+				var ctrl: Control = raw_ctrl as Control
 				ctrl.focus_mode = int(entry.get("focus_mode", Control.FOCUS_ALL)) as Control.FocusMode
 		_isolated_controls.clear()
 

@@ -252,6 +252,20 @@ var _last_fd_ab: int = -999
 var _last_fd_phase: String = ""
 var _last_fd_cur: int = -1
 
+# Training Live Demo & Pinned Move HUD Strip (zero per-frame allocations)
+var _demo_active: bool = false
+var _demo_timer: float = 0.0
+var _pinned_move: MoveData = null
+var _pinned_move_panel: PanelContainer = null
+var _pinned_title_lbl: Label = null
+var _pinned_height_pill: PanelContainer = null
+var _pinned_height_lbl: Label = null
+var _pinned_input_lbl: Label = null
+var _pinned_adv_lbl: Label = null
+var _pinned_demo_btn: Button = null
+var _pinned_next_btn: Button = null
+var _pinned_unpin_btn: Button = null
+
 # Combat Tutorial Runner & HUD
 var _tutorial_runner: CombatTutorialRunner = null
 var _tutorial_hud_panel: PanelContainer = null
@@ -268,6 +282,8 @@ var _tutorial_exit_btn: Button = null
 
 func _exit_tree() -> void:
 	_cancel_pause_hold()
+	_finish_training_demo()
+	unpin_move()
 	_clear_callout_lanes()
 	if _pause_overlay != null and is_instance_valid(_pause_overlay):
 		_pause_overlay.close_immediate(false)
@@ -710,6 +726,8 @@ func _on_settings_changed() -> void:
 		UiThemeFactory.apply_shared_theme(_hud_root)
 	if _movelist_overlay and is_instance_valid(_movelist_overlay):
 		UiThemeFactory.apply_shared_theme(_movelist_overlay)
+	if _pinned_move_panel != null and is_instance_valid(_pinned_move_panel):
+		_refresh_pinned_move_ui()
 	if _p_card and is_instance_valid(_p_card):
 		UiThemeFactory.apply_panel_style(_p_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	if _e_card and is_instance_valid(_e_card):
@@ -1110,7 +1128,14 @@ func _build_hud(arena_id: String) -> void:
 	if _is_tutorial:
 		_build_tutorial_hud(mid_center)
 	if _is_training:
-		_build_training_drill_hud(mid_center)
+		var training_hud_row := UiThemeFactory.make_hbox(10)
+		training_hud_row.name = "TrainingCenterHudRow"
+		training_hud_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		training_hud_row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		training_hud_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mid_center.add_child(training_hud_row)
+		_build_training_drill_hud(training_hud_row)
+		_build_pinned_move_hud(training_hud_row)
 
 	if _is_training and not _is_tutorial:
 		_build_training_checklist_panel(mid_row)
@@ -1236,9 +1261,11 @@ func _build_hud(arena_id: String) -> void:
 	add_child(_movelist_layer)
 
 	_movelist_overlay = TournamentMovelistOverlay.new()
-	_movelist_overlay.setup(_p2_is_local)
+	_movelist_overlay.setup(_p2_is_local, _is_training)
 	_movelist_overlay.close_requested.connect(_close_movelist)
 	_movelist_overlay.slot_selected.connect(_set_movelist_slot)
+	_movelist_overlay.demo_requested.connect(_on_movelist_demo_requested)
+	_movelist_overlay.pin_toggled.connect(_on_movelist_pin_toggled)
 	_movelist_layer.add_child(_movelist_overlay)
 
 	_movelist_panel = _movelist_overlay.panel
@@ -2145,6 +2172,7 @@ func _clear_training_spawn_zone(
 func reset_training_state(spawn_preset: String = "", use_saved_state: bool = false) -> void:
 	_close_pause_modal(true)
 	_close_movelist(false)
+	_finish_training_demo()
 	_stop_dummy_recording_and_playback(false)
 	_clear_denial_feedback()
 	_clear_dynamic_entities()
@@ -2560,6 +2588,240 @@ func _build_training_drill_hud(parent: Control) -> void:
 		_on_drill_state_changed(_combo_drill.get_state_dict())
 
 
+func _build_pinned_move_hud(parent: Control) -> void:
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	_pinned_move_panel = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN, Color(0.024, 0.036, 0.056, 0.88), 1)
+	)
+	_pinned_move_panel.name = "PinnedMoveHudPanel"
+	_pinned_move_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_pinned_move_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_pinned_move_panel.custom_minimum_size = Vector2(280, 0)
+	_pinned_move_panel.visible = false
+	parent.add_child(_pinned_move_panel)
+
+	var vb := UiThemeFactory.make_vbox(4)
+	_pinned_move_panel.add_child(vb)
+
+	var hdr_row := UiThemeFactory.make_hbox(6)
+	vb.add_child(hdr_row)
+
+	_pinned_title_lbl = UiThemeFactory.make_label(
+		"",
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
+	_pinned_title_lbl.name = "PinnedMoveTitleLabel"
+	_pinned_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_row.add_child(_pinned_title_lbl)
+
+	_pinned_height_pill = UiThemeFactory.make_status_pill("MID", UiThemeFactory.COL_ACCENT)
+	_pinned_height_pill.name = "PinnedMoveHeightBadge"
+	if _pinned_height_pill.get_child_count() > 0 and _pinned_height_pill.get_child(0) is Label:
+		_pinned_height_lbl = _pinned_height_pill.get_child(0) as Label
+		_pinned_height_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hdr_row.add_child(_pinned_height_pill)
+
+	_pinned_input_lbl = UiThemeFactory.make_label(
+		"",
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_CYAN,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		true
+	)
+	_pinned_input_lbl.name = "PinnedMoveInputLabel"
+	vb.add_child(_pinned_input_lbl)
+
+	_pinned_adv_lbl = UiThemeFactory.make_label(
+		"",
+		"caption",
+		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_DOSSIER,
+		UiThemeFactory.HUD_MAX_TEXT_SCALE,
+		false
+	)
+	_pinned_adv_lbl.name = "PinnedMoveAdvantageLabel"
+	vb.add_child(_pinned_adv_lbl)
+
+	var btn_row := UiThemeFactory.make_hbox(6)
+	btn_row.name = "PinnedMoveControlsRow"
+	vb.add_child(btn_row)
+
+	_pinned_demo_btn = Button.new()
+	_pinned_demo_btn.name = "PinnedDemoButton"
+	_pinned_demo_btn.text = "▶ Demo"
+	_pinned_demo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_pinned_demo_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pinned_demo_btn.pressed.connect(func() -> void: _on_movelist_demo_requested(_pinned_move))
+	btn_row.add_child(_pinned_demo_btn)
+
+	_pinned_next_btn = Button.new()
+	_pinned_next_btn.name = "PinnedNextButton"
+	_pinned_next_btn.text = "Next ▸"
+	_pinned_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_pinned_next_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pinned_next_btn.pressed.connect(cycle_pinned_move.bind(1))
+	btn_row.add_child(_pinned_next_btn)
+
+	_pinned_unpin_btn = Button.new()
+	_pinned_unpin_btn.name = "PinnedUnpinButton"
+	_pinned_unpin_btn.text = "✕ Unpin"
+	_pinned_unpin_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_caption(_pinned_unpin_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_pinned_unpin_btn.pressed.connect(unpin_move)
+	btn_row.add_child(_pinned_unpin_btn)
+
+
+func _on_movelist_demo_requested(mv: MoveData) -> void:
+	if not _is_training or mv == null or _player_fighter == null or not is_instance_valid(_player_fighter):
+		return
+	_close_movelist(false)
+	_stop_dummy_recording_and_playback(false)
+	_player_fighter.training_input_suspended = true
+	var dur: float = _player_fighter.play_demo_move(mv)
+	if dur <= 0.0:
+		_player_fighter.training_input_suspended = false
+		_demo_active = false
+		_demo_timer = 0.0
+		return
+	_demo_active = true
+	_demo_timer = dur + 0.06
+	_flash_banner("▶ DEMO: %s" % mv.move_name.to_upper(), 0.75)
+
+
+func _finish_training_demo() -> void:
+	if not _demo_active:
+		return
+	_demo_active = false
+	_demo_timer = 0.0
+	var recording_active: bool = _dummy_recorder != null and _dummy_recorder.is_recording()
+	if _player_fighter != null and is_instance_valid(_player_fighter) and not recording_active:
+		_player_fighter.training_input_suspended = false
+
+
+func is_training_demo_active() -> bool:
+	return _demo_active
+
+
+func _on_movelist_pin_toggled(mv: MoveData) -> void:
+	if not _is_training:
+		return
+	if mv == null:
+		unpin_move()
+		return
+	var cur_key: String = _pinned_move.move_id if (_pinned_move != null and not _pinned_move.move_id.is_empty()) else ""
+	var new_key: String = mv.move_id if not mv.move_id.is_empty() else str(mv.slot_index)
+	if _pinned_move != null and ((not cur_key.is_empty() and cur_key == new_key) or (_pinned_move == mv)):
+		unpin_move()
+	else:
+		pin_move(mv)
+
+
+func pin_move(mv: MoveData) -> void:
+	if not _is_training or mv == null:
+		return
+	_pinned_move = mv
+	if _movelist_overlay != null and is_instance_valid(_movelist_overlay):
+		var move_key: String = mv.move_id if not mv.move_id.is_empty() else str(mv.slot_index)
+		_movelist_overlay.set_pinned_move_id(move_key)
+	if _training_telemetry != null and is_instance_valid(_training_telemetry) and _combo_drill == null:
+		_training_telemetry.set_fallback_move(mv)
+	_refresh_pinned_move_ui()
+
+
+func unpin_move() -> void:
+	_pinned_move = null
+	if _pinned_move_panel != null and is_instance_valid(_pinned_move_panel):
+		_pinned_move_panel.visible = false
+	if _movelist_overlay != null and is_instance_valid(_movelist_overlay):
+		_movelist_overlay.set_pinned_move_id("")
+
+
+func cycle_pinned_move(step: int = 1) -> void:
+	if not _is_training or _player_fighter == null or not is_instance_valid(_player_fighter):
+		return
+	var fd: FighterData = _player_fighter.fighter_data
+	if fd == null or fd.moves.is_empty():
+		return
+	var total: int = fd.moves.size()
+	var cur_idx: int = -1
+	if _pinned_move != null:
+		for i: int in range(total):
+			if (
+				fd.moves[i] == _pinned_move
+				or (
+					fd.moves[i] != null
+					and not _pinned_move.move_id.is_empty()
+					and fd.moves[i].move_id == _pinned_move.move_id
+				)
+			):
+				cur_idx = i
+				break
+	var next_idx: int = posmod(cur_idx + step, total)
+	var next_mv: MoveData = fd.moves[next_idx]
+	if next_mv != null:
+		pin_move(next_mv)
+
+
+func get_pinned_move() -> MoveData:
+	return _pinned_move
+
+
+func get_pinned_move_panel() -> PanelContainer:
+	return _pinned_move_panel
+
+
+func _refresh_pinned_move_ui() -> void:
+	if _pinned_move_panel == null or not is_instance_valid(_pinned_move_panel):
+		return
+	if not _is_training or _pinned_move == null:
+		_pinned_move_panel.visible = false
+		return
+	var hc: bool = UiThemeFactory.is_high_contrast()
+	_pinned_move_panel.visible = true
+	UiThemeFactory.apply_panel_style(
+		_pinned_move_panel,
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN, Color(0.024, 0.036, 0.056, 0.88), 1)
+	)
+	if _pinned_title_lbl != null:
+		_pinned_title_lbl.text = "📌 %02d. %s" % [_pinned_move.slot_index, _pinned_move.move_name]
+		UiThemeFactory.set_text_color(_pinned_title_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT)
+	var h_col: Color = UiThemeFactory.COL_ACCENT
+	match _pinned_move.get_attack_height():
+		MoveData.AttackHeight.LOW:
+			h_col = UiThemeFactory.COL_CYAN
+		MoveData.AttackHeight.OVERHEAD:
+			h_col = UiThemeFactory.COL_WARN
+		MoveData.AttackHeight.HIGH:
+			h_col = UiThemeFactory.COL_DOSSIER
+		_:
+			h_col = UiThemeFactory.COL_ACCENT
+	if _pinned_height_pill != null:
+		UiThemeFactory.apply_panel_style(
+			_pinned_height_pill,
+			UiThemeFactory.make_panel_style(h_col, Color(h_col.r, h_col.g, h_col.b, 0.16), 1, 6, 8, 2)
+		)
+	if _pinned_height_lbl != null:
+		_pinned_height_lbl.text = _pinned_move.get_attack_height_label()
+		UiThemeFactory.set_text_color(_pinned_height_lbl, UiThemeFactory.COL_HC_TEXT if hc else h_col)
+	if _pinned_input_lbl != null:
+		_pinned_input_lbl.text = InputPromptManager.format_tokens(_pinned_move.input_notation)
+		UiThemeFactory.set_text_color(_pinned_input_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_CYAN)
+	if _pinned_adv_lbl != null:
+		_pinned_adv_lbl.text = (
+			"S:%d A:%d R:%d  |  HIT %+d  BLK %+d"
+			% [
+				_pinned_move.startup_frames,
+				_pinned_move.active_frames,
+				_pinned_move.recovery_frames,
+				_pinned_move.get_advantage_on_hit(),
+				_pinned_move.get_advantage_on_block(),
+			]
+		)
+		UiThemeFactory.set_text_color(_pinned_adv_lbl, UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_DOSSIER)
+
+
 func _on_drill_state_changed(state: Dictionary) -> void:
 	if _drill_hud_panel == null:
 		return
@@ -2845,6 +3107,8 @@ func _refresh_controls_and_movelist() -> void:
 		_pause_overlay.refresh_live_data(_build_pause_context())
 	if _combo_drill != null and is_instance_valid(_combo_drill) and _drill_input_lbl != null:
 		_drill_input_lbl.text = InputPromptManager.format_tokens(_combo_drill.get_target_move_notation())
+	if _is_training:
+		_refresh_pinned_move_ui()
 
 
 func _set_movelist_slot(slot: int) -> void:
@@ -2867,6 +3131,7 @@ func _open_movelist(requested_slot: int = -1, from_pause: bool = false) -> void:
 		return
 	if _pause_modal != null and _pause_modal.visible:
 		return
+	_finish_training_demo()
 	_movelist_opened_from_pause = from_pause
 	if requested_slot == 1 or requested_slot == 2:
 		_movelist_slot = requested_slot if (_p2_is_local and _enemy_fighter != null) else 1
@@ -4186,6 +4451,10 @@ func _process(delta: float) -> void:
 
 	if _is_training and _training_telemetry != null and is_instance_valid(_training_telemetry):
 		_update_drill_frame_data_ui()
+	if _is_training and _demo_active:
+		_demo_timer -= delta
+		if _demo_timer <= 0.0 or _player_fighter == null or not is_instance_valid(_player_fighter):
+			_finish_training_demo()
 
 	match _phase:
 		"vs_intro":
@@ -4933,6 +5202,7 @@ func open_pause_menu() -> void:
 		return
 	if not _is_pausable_phase():
 		return
+	_finish_training_demo()
 	if _movelist_overlay != null and _movelist_overlay.visible:
 		_movelist_overlay.close_overlay(false)
 	_movelist_paused = false

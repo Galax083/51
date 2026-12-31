@@ -7874,12 +7874,15 @@ func _ready() -> void:
 	hr_rig.free()
 	hs_match.free()
 
-	_verify_unified_orm_pbr_rigs()
+	VerifyProjectHelpers.verify_unified_orm_pbr_rigs(self)
 	_verify_focus_coordinator_and_joypad_remapping()
 	_verify_priority_focus_scope_stack()
 	await _verify_hitstop_and_anim_curves()
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
+	await VerifyProjectHelpers.verify_training_demo_hud_pin_and_move_metadata(
+		self, SCENE_TOURNAMENT_ARENA, SCENE_TOP_SECRET
+	)
 	await _verify_match_history_and_telemetry()
 	await HitboxPipelineVerify.run(self, _check)
 
@@ -9137,190 +9140,6 @@ func _verify_hitstop_and_anim_curves() -> void:
 	_check(blk_pose_ok, "Block recoil: 'block' pose kicks torso/arms back with anatomical clamps preserved")
 	_check(
 		hit_pose_ok, "Hit reaction: heavy and airborne hits exaggerate torso lean and arm flare vs light grounded hits"
-	)
-
-
-func _verify_unified_orm_pbr_rigs() -> void:
-	var pbr_shader: Shader = load("res://shaders/stylized_pbr.gdshader") as Shader
-	var outline_shader: Shader = load("res://shaders/stylized_outline.gdshader") as Shader
-
-	# 1. Streetwear Nastysean: all body meshes in pbr_mats, ShirtWhite roughness preserved, hit-
-	# flash/status/outline toggle, per-rig isolation
-	var sw_rig_a: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
-	var sw_rig_b: Node3D = CharacterModelBuilder._build_streetwear_nastysean()
-	var sw_mats_a: Array = sw_rig_a.get_meta("pbr_mats", []) if sw_rig_a != null else []
-	var sw_mats_b: Array = sw_rig_b.get_meta("pbr_mats", []) if sw_rig_b != null else []
-	var sw_body_ok: bool = sw_mats_a.size() >= 13
-	var shirt_rough_ok: bool = false
-	var sw_model: Node = sw_rig_a.find_child("StreetwearModel", true, false) if sw_rig_a != null else null
-	if sw_model != null:
-		for n: Node in sw_model.find_children("*", "MeshInstance3D", true, false):
-			var mi: MeshInstance3D = n as MeshInstance3D
-			if mi == null or mi.mesh == null:
-				continue
-			for s: int in range(mi.mesh.get_surface_count()):
-				var sm: ShaderMaterial = mi.get_active_material(s) as ShaderMaterial
-				if sm == null or sm.shader != pbr_shader or not sw_mats_a.has(sm):
-					sw_body_ok = false
-				elif mi.name == "ShirtWhite":
-					var r_val: float = float(sm.get_shader_parameter("roughness_val"))
-					shirt_rough_ok = absf(r_val - 0.88) < 0.02
-	CharacterModelBuilder.set_hit_flash(sw_rig_a, 0.75)
-	CharacterModelBuilder.set_status_visual(sw_rig_a, Color("#ff3b4a"), 0.65)
-	var sw_flash_isolated: bool = sw_mats_a.size() > 0 and sw_mats_b.size() > 0
-	if sw_flash_isolated:
-		var sma0: ShaderMaterial = sw_mats_a[0] as ShaderMaterial
-		var smb0: ShaderMaterial = sw_mats_b[0] as ShaderMaterial
-		var smb0_flash_var: Variant = smb0.get_shader_parameter("hit_flash")
-		var smb0_flash: float = 0.0 if smb0_flash_var == null else float(smb0_flash_var)
-		sw_flash_isolated = (
-			sma0 != smb0
-			and absf(float(sma0.get_shader_parameter("hit_flash")) - 0.75) < 0.01
-			and absf(smb0_flash) < 0.01
-			and absf(float(sma0.get_shader_parameter("status_intensity")) - 0.65) < 0.01
-		)
-	CharacterModelBuilder.apply_outline_setting(sw_rig_a, true)
-	var sw_outline_on: bool = false
-	var sw_outline_off: bool = true
-	if sw_model != null:
-		var shirt_node: MeshInstance3D = sw_model.find_child("ShirtWhite", true, false) as MeshInstance3D
-		if shirt_node != null:
-			var sm_sh: ShaderMaterial = shirt_node.get_active_material(0) as ShaderMaterial
-			sw_outline_on = (
-				sm_sh != null
-				and sm_sh.next_pass is ShaderMaterial
-				and (sm_sh.next_pass as ShaderMaterial).shader == outline_shader
-			)
-			CharacterModelBuilder.apply_outline_setting(sw_rig_a, false)
-			sw_outline_off = sm_sh != null and sm_sh.next_pass == null
-	_check(
-		sw_body_ok and shirt_rough_ok,
-		"Unified PBR: Nastysean streetwear body meshes in pbr_mats & ShirtWhite roughness=0.88"
-	)
-	_check(sw_flash_isolated, "Unified PBR: Nastysean streetwear hit_flash/status_intensity & per-rig isolation")
-	_check(sw_outline_on and sw_outline_off, "Unified PBR: Nastysean streetwear apply_outline_setting true/false")
-	if sw_rig_a != null:
-		sw_rig_a.free()
-	if sw_rig_b != null:
-		sw_rig_b.free()
-
-	# 2. All seven studio_3d fighters: ShaderMaterial + albedo/normal/ORM + pbr_mats + hit_flash/status/outline toggle
-	var studio_ids: Array[String] = [
-		"nastysean", "sonny_sawjer", "sansqlv", "sansqlv_awakened", "aledez", "dazz", "manuelito"
-	]
-	var studio_all_ok: bool = true
-	for sid: String in studio_ids:
-		var sdir: String = CharacterModelBuilder.STUDIO_FIGHTERS_DIR + sid + "/"
-		var sglb: String = sdir + sid + ".glb"
-		var ps: PackedScene = load(sglb) as PackedScene
-		if ps == null:
-			printerr("  [STUDIO_PBR] Failed to load: ", sglb)
-			studio_all_ok = false
-			continue
-		var srig: Node3D = ps.instantiate() as Node3D
-		var spbr: Array[ShaderMaterial] = []
-		CharacterModelBuilder._apply_studio_pbr_2k_textures(srig, sdir, sid, Color("#66ff9e"), 0.38, spbr, true)
-		srig.set_meta("pbr_mats", spbr)
-		if spbr.is_empty():
-			printerr("  [STUDIO_PBR] Empty pbr_mats for: ", sid)
-			studio_all_ok = false
-		else:
-			for sm: ShaderMaterial in spbr:
-				var ok_mat: bool = (
-					sm.shader == pbr_shader
-					and bool(sm.get_shader_parameter("use_albedo_tex"))
-					and sm.get_shader_parameter("albedo_tex") is Texture2D
-					and bool(sm.get_shader_parameter("use_normal_tex"))
-					and sm.get_shader_parameter("normal_tex") is Texture2D
-					and bool(sm.get_shader_parameter("use_orm_tex"))
-					and sm.get_shader_parameter("orm_tex") is Texture2D
-					and bool(sm.get_meta("supports_outline", false))
-				)
-				if not ok_mat:
-					printerr("  [STUDIO_PBR] Missing PBR/ORM/outline bindings on: ", sid)
-					studio_all_ok = false
-			CharacterModelBuilder.set_hit_flash(srig, 0.9)
-			CharacterModelBuilder.set_status_visual(srig, Color("#39ff6d"), 0.5)
-			CharacterModelBuilder.apply_outline_setting(srig, true)
-			var sm0: ShaderMaterial = spbr[0]
-			var toggle_on_ok: bool = (
-				sm0.next_pass is ShaderMaterial and (sm0.next_pass as ShaderMaterial).shader == outline_shader
-			)
-			CharacterModelBuilder.apply_outline_setting(srig, false)
-			var toggle_off_ok: bool = sm0.next_pass == null
-			if (
-				absf(float(sm0.get_shader_parameter("hit_flash")) - 0.9) > 0.01
-				or absf(float(sm0.get_shader_parameter("status_intensity")) - 0.5) > 0.01
-				or not toggle_on_ok
-				or not toggle_off_ok
-			):
-				printerr("  [STUDIO_PBR] Runtime combat/outline toggle failed on: ", sid)
-				studio_all_ok = false
-		srig.free()
-	_check(
-		studio_all_ok,
-		"Unified PBR: All 7 studio_3d fighters convert to stylized_pbr with albedo/normal/ORM, combat cues & outline toggle"
-	)
-
-	# 3. Textured legacy assets keep embedded normal and ORM maps after _upgrade_materials
-	var legacy_orm_ok: bool = true
-	var mok: Node3D = CharacterModelBuilder.build_character("mokujin")
-	if mok != null:
-		var mok_mats: Array = mok.get_meta("pbr_mats", [])
-		var mok_found_orm: bool = false
-		for m: Variant in mok_mats:
-			if m is ShaderMaterial:
-				var sm: ShaderMaterial = m as ShaderMaterial
-				if bool(sm.get_shader_parameter("use_normal_tex")) and bool(sm.get_shader_parameter("use_orm_tex")):
-					mok_found_orm = true
-		if not mok_found_orm:
-			printerr("  [LEGACY_ORM] mokujin_stage2 lost normal/ORM maps")
-			legacy_orm_ok = false
-		mok.free()
-	else:
-		legacy_orm_ok = false
-
-	for wid: String in ["chainsaw_sawjer", "katana_shadow"]:
-		var wnode: Node3D = CharacterModelBuilder.instantiate_weapon(wid)
-		var wmats: Array = wnode.get_meta("weapon_mats", [])
-		var w_ok: bool = not wmats.is_empty()
-		for m: Variant in wmats:
-			var sm: ShaderMaterial = m as ShaderMaterial
-			if (
-				sm == null
-				or not bool(sm.get_shader_parameter("use_normal_tex"))
-				or not bool(sm.get_shader_parameter("use_orm_tex"))
-			):
-				w_ok = false
-		if not w_ok:
-			printerr("  [LEGACY_ORM] Weapon lost normal/ORM maps: ", wid)
-			legacy_orm_ok = false
-		wnode.free()
-
-	for acc_id: String in ["goccia_di_mare", "jeff", "silvio_orologio", "trilly"]:
-		var anode: Node3D = CharacterModelBuilder.instantiate_accessory(acc_id)
-		var a_checked: int = 0
-		for n: Node in anode.find_children("*", "MeshInstance3D", true, false):
-			var mi: MeshInstance3D = n as MeshInstance3D
-			if mi == null or mi.mesh == null:
-				continue
-			for s: int in range(mi.mesh.get_surface_count()):
-				var sm: ShaderMaterial = mi.get_active_material(s) as ShaderMaterial
-				if (
-					sm == null
-					or not bool(sm.get_shader_parameter("use_normal_tex"))
-					or not bool(sm.get_shader_parameter("use_orm_tex"))
-				):
-					printerr("  [LEGACY_ORM] Accessory lost normal/ORM maps: ", acc_id)
-					legacy_orm_ok = false
-				a_checked += 1
-		if a_checked == 0:
-			legacy_orm_ok = false
-		anode.free()
-
-	_check(
-		legacy_orm_ok,
-		"Unified PBR: mokujin_stage2, chainsaw_sawjer, katana_shadow & 4 accessories preserve embedded normal + ORM maps"
 	)
 
 

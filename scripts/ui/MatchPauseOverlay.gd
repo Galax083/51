@@ -1150,16 +1150,31 @@ func _refresh_movelist_rows() -> void:
 			row_count += 1
 			var input_txt: String = InputPromptManager.format_tokens(mv.input_notation)
 			var dmg_txt: String = "DMG %d" % int(roundf(mv.damage))
-			var frame_txt: String = "%d/%d/%df" % [mv.startup_frames, mv.active_frames, mv.recovery_frames]
+			var adv_hit: int = mv.get_advantage_on_hit()
+			var adv_blk: int = mv.get_advantage_on_block()
+			var frame_txt: String = (
+				"S%d/A%d/R%d · Hit %+d · Blk %+d"
+				% [mv.startup_frames, mv.active_frames, mv.recovery_frames, adv_hit, adv_blk]
+			)
+			var height: MoveData.AttackHeight = mv.get_attack_height()
+			var height_style: String = "neutral"
+			match height:
+				MoveData.AttackHeight.LOW:
+					height_style = "accent"
+				MoveData.AttackHeight.OVERHEAD:
+					height_style = "danger"
+				MoveData.AttackHeight.HIGH:
+					height_style = "muted"
+				_:
+					height_style = "neutral"
 			var badges: Array[Dictionary] = [
+				{"text": mv.get_attack_height_label(), "style": height_style},
 				{"text": dmg_txt, "style": "danger" if mv.damage >= 180.0 else "neutral"},
 				{"text": frame_txt, "style": "muted"},
 			]
 			if mv.breaks_guard:
 				badges.append({"text": "IMPARABILE", "style": "danger"})
-			elif mv.hits_low:
-				badges.append({"text": "BASSO", "style": "muted"})
-			elif mv.super_armor:
+			if mv.super_armor:
 				badges.append({"text": "ARMOR", "style": "accent"})
 			if mv.launch_velocity > 0.0:
 				badges.append({"text": "LAUNCH", "style": "accent"})

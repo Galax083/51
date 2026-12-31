@@ -67,6 +67,10 @@ var _cam_dist: float = CAM_DIST_DEFAULT
 var _yaw_rad: float = PI
 var _is_dragging_preview: bool = false
 var _anim_time: float = 0.0
+var _preview_move_anim: String = ""
+var _preview_move_elapsed: float = 0.0
+var _preview_move_duration: float = 0.0
+var _preview_move_phase_ratios: Vector2 = Vector2(0.28, 0.62)
 var _joy_axis_x: float = 0.0
 var _joy_motion_axis_x: float = 0.0
 var _joy_motion_device_id: int = -1
@@ -254,7 +258,29 @@ func _process(delta: float) -> void:
 		rotate_preview_yaw(yaw_delta)
 	if _preview_rig != null and is_instance_valid(_preview_rig):
 		_anim_time += delta
-		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _anim_time, _current_idle_style, 0.5, delta)
+		if not _preview_move_anim.is_empty() and _preview_move_duration > 0.0:
+			_preview_move_elapsed += delta
+			if _preview_move_elapsed < _preview_move_duration:
+				var progress: float = clampf(_preview_move_elapsed / _preview_move_duration, 0.0, 1.0)
+				CharacterModelBuilder.animate_rig(
+					_preview_rig,
+					_preview_move_anim,
+					_anim_time,
+					_current_idle_style,
+					progress,
+					delta,
+					-1.0,
+					1.0,
+					1.0,
+					false,
+					_preview_move_phase_ratios.x,
+					_preview_move_phase_ratios.y
+				)
+			else:
+				_reset_preview_move_anim()
+				CharacterModelBuilder.animate_rig(_preview_rig, "idle", _anim_time, _current_idle_style, 0.5, delta)
+		else:
+			CharacterModelBuilder.animate_rig(_preview_rig, "idle", _anim_time, _current_idle_style, 0.5, delta)
 
 
 func _input(event: InputEvent) -> void:
@@ -915,11 +941,63 @@ func _load_fighter_preview(fighter_id: String) -> void:
 
 
 func _clear_preview_rig() -> void:
+	_reset_preview_move_anim()
 	if _preview_rig != null and is_instance_valid(_preview_rig):
 		if _preview_rig.get_parent() != null:
 			_preview_rig.get_parent().remove_child(_preview_rig)
 		_preview_rig.queue_free()
 	_preview_rig = null
+
+
+func _reset_preview_move_anim() -> void:
+	_preview_move_anim = ""
+	_preview_move_elapsed = 0.0
+	_preview_move_duration = 0.0
+	_preview_move_phase_ratios = Vector2(0.28, 0.62)
+
+
+func _get_move_data_at(move_idx: int) -> MoveData:
+	var fd: FighterData = CombatDatabase.get_fighter_data(_current_fighter_id)
+	if fd != null and move_idx >= 0 and move_idx < fd.moves.size() and fd.moves[move_idx] != null:
+		return fd.moves[move_idx]
+	if move_idx >= 0 and move_idx < _current_moves_cache.size():
+		return MoveData.from_dict(_current_moves_cache[move_idx])
+	return null
+
+
+func play_preview_move(move_idx: int) -> bool:
+	var mv: MoveData = _get_move_data_at(move_idx)
+	if mv == null or mv.anim.is_empty():
+		_reset_preview_move_anim()
+		return false
+	_preview_move_anim = mv.anim
+	_preview_move_elapsed = 0.0
+	_preview_move_duration = maxf(0.18, mv.get_total_duration())
+	_preview_move_phase_ratios = mv.get_phase_ratios()
+	if _preview_rig != null and is_instance_valid(_preview_rig):
+		CharacterModelBuilder.animate_rig(
+			_preview_rig,
+			_preview_move_anim,
+			_anim_time,
+			_current_idle_style,
+			0.0,
+			0.016,
+			-1.0,
+			1.0,
+			1.0,
+			false,
+			_preview_move_phase_ratios.x,
+			_preview_move_phase_ratios.y
+		)
+	return true
+
+
+func get_preview_move_anim() -> String:
+	return _preview_move_anim
+
+
+func is_playing_preview_move() -> bool:
+	return not _preview_move_anim.is_empty() and _preview_move_duration > 0.0
 
 
 func _apply_preview_camera_transform() -> void:
@@ -1521,6 +1599,7 @@ func _on_move_row_selected(move_idx: int) -> void:
 	_selected_move_index = clampi(move_idx, 0, maxi(0, _move_row_buttons.size() - 1))
 	_play_sfx("ui_beep")
 	_refresh_move_row_highlights()
+	play_preview_move(_selected_move_index)
 
 
 func _on_launch_drill_pressed() -> void:
