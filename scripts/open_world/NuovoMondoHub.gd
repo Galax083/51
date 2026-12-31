@@ -53,12 +53,20 @@ func _ready() -> void:
 	_build_world()
 	_spawn_actors()
 	_spawn_hud()
+	_apply_render_pipeline_settings()
 
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
 	UiThemeFactory.refresh_node_high_contrast(self)
+	_apply_render_pipeline_settings()
+
+
+func _apply_render_pipeline_settings() -> void:
+	RenderPipeline2026.configure_viewport(get_viewport())
+	var max_sh: int = RenderPipeline2026.get_preset_max_shadow_lights(GameState.graphics_preset)
+	RenderPipeline2026.enforce_shadow_light_budget(self, max_sh)
 
 
 func _add_cylinder_collider(
