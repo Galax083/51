@@ -107,6 +107,10 @@ func _ready() -> void:
 		if pr:
 			pr.free()
 	_check(props_ok, "Tutti i %d prop GLB caricati" % all_props.size())
+	_check(
+		VerifyProjectHelpers.verify_prop_merging_contract(),
+		"Prop merging cache & cast_shadows=false contract verificato in CharacterModelBuilder"
+	)
 
 	# 8 armi GLB esterne
 	var weapon_files := [
@@ -541,6 +545,24 @@ func _ready() -> void:
 		)
 		var p_props := _count_type(p_inst, InteractivePhysicsProp)
 		_check(p_props >= 6, "BunkerPrologue ha >= 6 InteractivePhysicsProp (trovati: %d)" % p_props)
+		var bp_audit: Dictionary = VerifyProjectHelpers.audit_scene_prop_batching(p_inst)
+		_check(
+			(
+				int(bp_audit["prop_total_surfaces"]) < 100
+				and int(bp_audit["prop_total_shadow"]) < 80
+				and int(bp_audit["pine_mm_surfaces"]) <= 3
+				and int(bp_audit["pine_tree_instances"]) == 8
+			),
+			(
+				"BunkerPrologue prop batching: total=%d (<100), shadow=%d (<80), pine_mm=%d (%d trees)"
+				% [
+					int(bp_audit["prop_total_surfaces"]),
+					int(bp_audit["prop_total_shadow"]),
+					int(bp_audit["pine_mm_surfaces"]),
+					int(bp_audit["pine_tree_instances"]),
+				]
+			)
+		)
 		p_inst.free()
 
 	# TournamentArena — 4-button combo, grab vs block, super/rage, signals, weapon drop on KO
@@ -953,6 +975,26 @@ func _ready() -> void:
 		)
 		var h_props := _count_type(h_inst, InteractivePhysicsProp)
 		_check(h_props >= 15, "NuovoMondoHub ha >= 15 InteractivePhysicsProp (trovati: %d)" % h_props)
+		var hub_audit: Dictionary = VerifyProjectHelpers.audit_scene_prop_batching(h_inst)
+		_check(
+			(
+				int(hub_audit["prop_total_surfaces"]) < 100
+				and int(hub_audit["pine_mm_surfaces"]) <= 12
+				and int(hub_audit["pine_tree_instances"]) == 28
+				and int(hub_audit["rock_mm_surfaces"]) == 2
+				and int(hub_audit["rock_cluster_instances"]) == 14
+			),
+			(
+				"NuovoMondoHub prop batching: total=%d (<100), pine_mm=%d (%d trees), rock_mm=%d (%d rocks)"
+				% [
+					int(hub_audit["prop_total_surfaces"]),
+					int(hub_audit["pine_mm_surfaces"]),
+					int(hub_audit["pine_tree_instances"]),
+					int(hub_audit["rock_mm_surfaces"]),
+					int(hub_audit["rock_cluster_instances"]),
+				]
+			)
+		)
 		h_inst.free()
 
 	# Database & zero video esterni non autorizzati

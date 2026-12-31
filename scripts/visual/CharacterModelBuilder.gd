@@ -97,6 +97,7 @@ static var _glb_cache: Dictionary = {}
 static var _studio_texture_cache: Dictionary = {}
 static var _pbr_mat_cache: Dictionary = {}
 static var _prop_mat_cache: Dictionary = {}
+static var _prop_merged_cache: Dictionary = {}
 
 
 static func get_outline_material() -> ShaderMaterial:
@@ -257,18 +258,171 @@ static func _load_packed(path: String) -> PackedScene:
 	return ps
 
 
-static func instantiate_prop(prop_name: String, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
+static func _collect_static_prop_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.skin == null and mi.skeleton.is_empty():
+			out.append(mi)
+	for ch: Node in node.get_children():
+		_collect_static_prop_meshes(ch, out)
+
+
+static func _compute_relative_transform(node: Node3D, ancestor: Node3D) -> Transform3D:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+static func _set_cast_shadow_recursive(node: Node, cast_shadows: bool) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if cast_shadows
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+	for ch: Node in node.get_children():
+		_set_cast_shadow_recursive(ch, cast_shadows)
+
+
+static func make_prop_transform(pos: Vector3, yaw_deg: float = 0.0, scale_vec: Vector3 = Vector3.ONE) -> Transform3D:
+	var basis: Basis = Basis.from_euler(Vector3(0.0, deg_to_rad(yaw_deg), 0.0)).scaled_local(scale_vec)
+	return Transform3D(basis, pos)
+
+
+static func get_merged_prop_entries(prop_name: String) -> Array:
+	if _prop_merged_cache.has(prop_name):
+		return _prop_merged_cache[prop_name] as Array
+	var ps := _load_packed(PROP_GLB_DIR + prop_name + ".glb")
+	if ps == null:
+		return []
+	var root := ps.instantiate() as Node3D
+	if root == null:
+		return []
+	var dummy_mats: Array[ShaderMaterial] = []
+	_upgrade_materials(root, Color("#c8e8d8"), 0.16, dummy_mats, false, true)
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_static_prop_meshes(root, mesh_nodes)
+	if mesh_nodes.is_empty():
+		root.free()
+		return []
+
+	var groups: Dictionary = {}
+	for mi: MeshInstance3D in mesh_nodes:
+		var rel: Transform3D = _compute_relative_transform(mi, root)
+		for s: int in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.get_active_material(s)
+			var key_id: int = mat.get_instance_id() if mat != null else 0
+			if not groups.has(key_id):
+				groups[key_id] = {"mat": mat, "items": []}
+			(groups[key_id]["items"] as Array).append({"mesh": mi.mesh, "surf": s, "xform": rel})
+
+	var merged_entries: Array = []
+	for key_id: Variant in groups.keys():
+		var g: Dictionary = groups[key_id] as Dictionary
+		var items: Array = g["items"] as Array
+		var mat: Material = g["mat"] as Material
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var any_added: bool = false
+		for item_v: Variant in items:
+			var item: Dictionary = item_v as Dictionary
+			var m: Mesh = item["mesh"] as Mesh
+			var s_idx: int = int(item["surf"])
+			if m is ArrayMesh:
+				var am_src: ArrayMesh = m as ArrayMesh
+				if am_src.surface_get_primitive_type(s_idx) == Mesh.PRIMITIVE_TRIANGLES:
+					st.append_from(m, s_idx, item["xform"] as Transform3D)
+					any_added = true
+			else:
+				st.append_from(m, s_idx, item["xform"] as Transform3D)
+				any_added = true
+		if not any_added:
+			root.free()
+			return []
+		var merged_mesh: ArrayMesh = st.commit()
+		if merged_mesh == null:
+			root.free()
+			return []
+		merged_entries.append({"mesh": merged_mesh, "mat": mat})
+
+	root.free()
+	_prop_merged_cache[prop_name] = merged_entries
+	return merged_entries
+
+
+static func instantiate_prop(prop_name: String, scale_vec: Vector3 = Vector3.ONE, cast_shadows: bool = true) -> Node3D:
 	var ps := _load_packed(PROP_GLB_DIR + prop_name + ".glb")
 	if ps == null:
 		var fallback := Node3D.new()
 		fallback.name = "MissingProp_" + prop_name
 		return fallback
-	var node := ps.instantiate() as Node3D
+	var entries: Array = get_merged_prop_entries(prop_name)
+	if entries.is_empty():
+		var raw_node := ps.instantiate() as Node3D
+		raw_node.name = "Prop_" + prop_name
+		raw_node.scale = scale_vec
+		var dummy_mats: Array[ShaderMaterial] = []
+		_upgrade_materials(raw_node, Color("#c8e8d8"), 0.16, dummy_mats, false, true)
+		if not cast_shadows:
+			_set_cast_shadow_recursive(raw_node, false)
+		return raw_node
+	var node := Node3D.new()
 	node.name = "Prop_" + prop_name
 	node.scale = scale_vec
-	var dummy_mats: Array[ShaderMaterial] = []
-	_upgrade_materials(node, Color("#c8e8d8"), 0.16, dummy_mats, false, true)
+	var shadow_mode := (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
+	var idx: int = 0
+	for entry_v: Variant in entries:
+		var entry: Dictionary = entry_v as Dictionary
+		var mi := MeshInstance3D.new()
+		mi.name = "MergedSurface_%d" % idx
+		mi.mesh = entry["mesh"] as ArrayMesh
+		mi.material_override = entry["mat"] as Material
+		mi.cast_shadow = shadow_mode
+		node.add_child(mi)
+		idx += 1
 	return node
+
+
+static func build_prop_multimesh(
+	prop_name: String, transforms: Array[Transform3D], cast_shadows: bool = true, cull_dist: float = 0.0
+) -> Node3D:
+	var batch := Node3D.new()
+	batch.name = "PropBatch_" + prop_name
+	if transforms.is_empty():
+		return batch
+	var entries: Array = get_merged_prop_entries(prop_name)
+	if entries.is_empty():
+		return batch
+	var shadow_mode := (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
+	var idx: int = 0
+	for entry_v: Variant in entries:
+		var entry: Dictionary = entry_v as Dictionary
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = entry["mesh"] as ArrayMesh
+		mm.instance_count = transforms.size()
+		for i: int in range(transforms.size()):
+			mm.set_instance_transform(i, transforms[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "%s_MM_%d" % [prop_name, idx]
+		mmi.multimesh = mm
+		mmi.material_override = entry["mat"] as Material
+		mmi.cast_shadow = shadow_mode
+		if cull_dist > 0.0:
+			mmi.visibility_range_end = cull_dist
+			mmi.visibility_range_end_margin = minf(12.0, cull_dist * 0.12)
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		batch.add_child(mmi)
+		idx += 1
+	return batch
 
 
 static func instantiate_accessory(acc_id: String, scale_vec: Vector3 = Vector3.ONE) -> Node3D:
