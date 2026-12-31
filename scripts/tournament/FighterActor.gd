@@ -68,6 +68,11 @@ const WEAPON_ACTOR_SCENE_PATH: String = "res://scenes/weapons/WeaponActor.tscn"
 const P1_RING_COLOR := Color("#2f9bff")
 const P2_RING_COLOR := Color("#ff3b4e")
 const GROUND_RING_Y_OFFSET := 0.025
+const UNARMED_HITBOX_EXTENTS := Vector3(0.22, 0.22, 0.32)
+const UNARMED_HITBOX_OFFSET := Vector3(0.0, 0.0, -0.22)
+const GRAB_HITBOX_EXTENTS := Vector3(0.70, 0.95, 1.10)
+const GRAB_HITBOX_OFFSET := Vector3(-0.35, 0.05, -0.68)
+const GRAB_FACING_ARC_DEG := 100.0
 
 static var _weapon_actor_scene: PackedScene = null
 static var _weapon_actor_scene_loaded: bool = false
@@ -140,6 +145,8 @@ var _built_fighter_id: String = ""
 var _built_form_id: String = ""
 var _rig_dirty: bool = false
 var _hurtbox: Area3D
+var _body_col: CollisionShape3D = null
+var _hurtbox_col: CollisionShape3D = null
 var _weapon_hitbox: Area3D
 var _standard_sockets: Dictionary = {}
 var _custom_weapon_override_id: String = ""
@@ -301,6 +308,7 @@ func setup(
 	_update_ground_ring_visual()
 
 	fighter_data = CombatDatabase.get_fighter_data(fighter_id)
+	_apply_body_and_hurtbox_dimensions()
 	sim.configure(fighter_data, extra_modifiers)
 
 	var prof := GameDatabase.get_fighter_profile(fighter_id)
@@ -336,10 +344,11 @@ func setup(
 	_refresh_moveset()
 	_custom_weapon_override_id = ""
 	_get_weapon_actor_scene()
+	var data_w_id: String = fighter_data.weapon_id if fighter_data != null else ""
 	for form_entry: Dictionary in _forms_list:
 		var fid: String = str(form_entry.get("id", ""))
 		CharacterModelBuilder.prewarm_character(fighter_id, fid)
-		var form_w_id: String = WeaponActor.get_default_weapon_for_fighter(fighter_id, fid)
+		var form_w_id: String = WeaponActor.get_default_weapon_for_fighter(fighter_id, fid, data_w_id)
 		if not form_w_id.is_empty():
 			WeaponActor.prewarm_weapon(form_w_id)
 	_rebuild_rig()
@@ -392,18 +401,21 @@ func _ready() -> void:
 	col.shape = cap
 	col.position = Vector3(0.0, 0.86, 0.0)
 	add_child(col)
+	_body_col = col
 
 	_hurtbox = Area3D.new()
 	_hurtbox.name = "Hurtbox"
 	_hurtbox.monitoring = false
 	_hurtbox.monitorable = true
 	var hb_col := CollisionShape3D.new()
+	hb_col.name = "HurtboxShape"
 	var hb_cap := CapsuleShape3D.new()
 	hb_cap.radius = 0.44
 	hb_cap.height = 1.76
 	hb_col.shape = hb_cap
 	hb_col.position = Vector3(0.0, 0.88, 0.0)
 	_hurtbox.add_child(hb_col)
+	_hurtbox_col = hb_col
 	add_child(_hurtbox)
 	_apply_collision_layers()
 
@@ -498,8 +510,8 @@ func _rebuild_rig() -> void:
 	_rig_dirty = false
 	_apply_slot_and_mirror_visuals()
 	_update_ground_ring_visual()
-	_weapon_hitbox = CharacterModelBuilder.attach_weapon_hitbox(_rig, is_ai)
 	_ensure_standard_sockets()
+	_weapon_hitbox = CharacterModelBuilder.attach_weapon_hitbox(_rig, is_ai, _get_active_weapon_hitbox_spec())
 	if saved_weapon != null and is_instance_valid(saved_weapon):
 		var target_sock_name: String = (
 			saved_weapon.holster_socket if saved_weapon.draw_mode == "draw_on_attack" else saved_weapon.grip_socket
@@ -507,6 +519,7 @@ func _rebuild_rig() -> void:
 		var sock_node: Node3D = _resolve_socket_node(target_sock_name)
 		if sock_node != null:
 			saved_weapon.attach_to_socket(sock_node, target_sock_name)
+	_restore_base_weapon_hitbox()
 	_refresh_debug_boxes()
 
 
@@ -531,6 +544,7 @@ func _reset_rig_in_place() -> void:
 	CharacterModelBuilder.animate_rig(_rig, "idle", 0.0, idle_style, 0.0, 1.0)
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
+	_restore_base_weapon_hitbox()
 	_refresh_debug_boxes()
 
 
@@ -561,11 +575,81 @@ func _ensure_standard_sockets() -> void:
 func _setup_default_weapon() -> void:
 	var target_w_id: String = _custom_weapon_override_id
 	if target_w_id.is_empty():
-		target_w_id = WeaponActor.get_default_weapon_for_fighter(fighter_id, active_form_id)
+		var data_w_id: String = fighter_data.weapon_id if fighter_data != null else ""
+		target_w_id = WeaponActor.get_default_weapon_for_fighter(fighter_id, active_form_id, data_w_id)
 	if target_w_id.is_empty():
 		_free_weapon_actor()
 		return
 	equip_weapon(target_w_id, false)
+
+
+func _apply_body_and_hurtbox_dimensions() -> void:
+	var br: float = fighter_data.body_radius if fighter_data != null else 0.38
+	var bh: float = fighter_data.body_height if fighter_data != null else 1.72
+	var hr: float = fighter_data.hurtbox_radius if fighter_data != null else 0.44
+	var hh: float = fighter_data.hurtbox_height if fighter_data != null else 1.76
+	br = maxf(0.15, br)
+	bh = maxf(br * 2.0 + 0.05, bh)
+	hr = maxf(0.15, hr)
+	hh = maxf(hr * 2.0 + 0.05, hh)
+	if _body_col != null and is_instance_valid(_body_col):
+		var cap := _body_col.shape as CapsuleShape3D
+		if cap == null:
+			cap = CapsuleShape3D.new()
+			_body_col.shape = cap
+		cap.radius = br
+		cap.height = bh
+		_body_col.position = Vector3(0.0, bh * 0.5, 0.0)
+	if _hurtbox_col != null and is_instance_valid(_hurtbox_col):
+		var hb_cap := _hurtbox_col.shape as CapsuleShape3D
+		if hb_cap == null:
+			hb_cap = CapsuleShape3D.new()
+			_hurtbox_col.shape = hb_cap
+		hb_cap.radius = hr
+		hb_cap.height = hh
+		_hurtbox_col.position = Vector3(0.0, hh * 0.5, 0.0)
+	_refresh_debug_boxes()
+
+
+func _get_active_weapon_hitbox_spec() -> Dictionary:
+	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
+		return weapon_actor.get_spec()
+	if is_disarmed:
+		return {
+			"hitbox_shape": "box",
+			"hitbox_extents": UNARMED_HITBOX_EXTENTS,
+			"hitbox_offset": UNARMED_HITBOX_OFFSET,
+		}
+	var target_w_id: String = _custom_weapon_override_id
+	if target_w_id.is_empty():
+		var data_w_id: String = fighter_data.weapon_id if fighter_data != null else ""
+		target_w_id = WeaponActor.get_default_weapon_for_fighter(fighter_id, active_form_id, data_w_id)
+	if not target_w_id.is_empty():
+		var spec: Dictionary = WeaponActor.get_weapon_spec(target_w_id)
+		if not spec.is_empty():
+			return spec
+	return {
+		"hitbox_shape": "box",
+		"hitbox_extents": UNARMED_HITBOX_EXTENTS,
+		"hitbox_offset": UNARMED_HITBOX_OFFSET,
+	}
+
+
+func _restore_base_weapon_hitbox() -> void:
+	if _weapon_hitbox == null or not is_instance_valid(_weapon_hitbox):
+		return
+	CharacterModelBuilder.apply_weapon_hitbox_spec(_weapon_hitbox, _get_active_weapon_hitbox_spec())
+	_refresh_debug_boxes()
+
+
+func _apply_move_hitbox_override(md: MoveData) -> void:
+	if _weapon_hitbox == null or not is_instance_valid(_weapon_hitbox):
+		return
+	if md != null and md.hitbox_extents.length_squared() > 0.0001:
+		CharacterModelBuilder.configure_hitbox_shape(_weapon_hitbox, "box", md.hitbox_extents, md.hitbox_offset)
+		_refresh_debug_boxes()
+	else:
+		_restore_base_weapon_hitbox()
 
 
 func _free_weapon_actor() -> void:
@@ -580,6 +664,7 @@ func _free_weapon_actor() -> void:
 	is_disarmed = false
 	_weapon_prev_attack_active = false
 	_weapon_prev_attacking_state = false
+	_restore_base_weapon_hitbox()
 
 
 static func _get_weapon_actor_scene() -> PackedScene:
@@ -621,6 +706,7 @@ func equip_weapon(w_id: String, is_custom_override: bool = true) -> WeaponActor:
 		inst.attach_to_socket(sock_node, target_sock_name)
 	elif _rig_mount != null:
 		_rig_mount.add_child(inst)
+	_restore_base_weapon_hitbox()
 	return inst
 
 
@@ -647,6 +733,7 @@ func drop_weapon(reason: String = "guard_break") -> Node3D:
 	is_disarmed = true
 	_weapon_prev_attack_active = false
 	_weapon_prev_attacking_state = false
+	_restore_base_weapon_hitbox()
 	if dropped_body != null:
 		weapon_dropped.emit(self, dropped_body)
 	return dropped_body
@@ -670,6 +757,7 @@ func try_pickup_weapon(force: bool = false) -> bool:
 		is_disarmed = false
 		_weapon_prev_attack_active = false
 		_weapon_prev_attacking_state = false
+		_restore_base_weapon_hitbox()
 	return ok
 
 
@@ -734,19 +822,43 @@ func _make_debug_box_mat(col: Color) -> StandardMaterial3D:
 	return mat
 
 
+func _get_hitbox_collision_shape() -> CollisionShape3D:
+	if _weapon_hitbox == null or not is_instance_valid(_weapon_hitbox):
+		return null
+	var cs := _weapon_hitbox.get_node_or_null("WeaponHitboxShape") as CollisionShape3D
+	if cs != null:
+		return cs
+	for child in _weapon_hitbox.get_children():
+		if child is CollisionShape3D:
+			return child as CollisionShape3D
+	return null
+
+
 func _refresh_debug_boxes() -> void:
 	if _hurtbox != null and is_instance_valid(_hurtbox):
+		var hr: float = 0.44
+		var hh: float = 1.76
+		var hpos: Vector3 = Vector3(0.0, 0.88, 0.0)
+		if _hurtbox_col != null and is_instance_valid(_hurtbox_col):
+			hpos = _hurtbox_col.position
+			var hcap := _hurtbox_col.shape as CapsuleShape3D
+			if hcap != null:
+				hr = hcap.radius
+				hh = hcap.height
 		if _debug_hurtbox_mesh == null or not is_instance_valid(_debug_hurtbox_mesh):
 			_debug_hurtbox_mesh = MeshInstance3D.new()
 			_debug_hurtbox_mesh.name = "DebugHurtboxMesh"
-			var cm := CapsuleMesh.new()
-			cm.radius = 0.46
-			cm.height = 1.78
-			_debug_hurtbox_mesh.mesh = cm
-			_debug_hurtbox_mesh.position = Vector3(0.0, 0.88, 0.0)
+			_debug_hurtbox_mesh.mesh = CapsuleMesh.new()
 			_debug_hurtbox_mesh.material_override = _make_debug_box_mat(Color(0.20, 0.95, 0.48, 0.24))
 			_debug_hurtbox_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_hurtbox.add_child(_debug_hurtbox_mesh)
+		var cm := _debug_hurtbox_mesh.mesh as CapsuleMesh
+		if cm == null:
+			cm = CapsuleMesh.new()
+			_debug_hurtbox_mesh.mesh = cm
+		cm.radius = hr + 0.02
+		cm.height = hh + 0.02
+		_debug_hurtbox_mesh.position = hpos
 		_debug_hurtbox_mesh.visible = _debug_boxes_visible
 
 	var hb_parent: Node3D = (
@@ -763,22 +875,44 @@ func _refresh_debug_boxes() -> void:
 		if _debug_hitbox_mesh == null or not is_instance_valid(_debug_hitbox_mesh):
 			_debug_hitbox_mesh = MeshInstance3D.new()
 			_debug_hitbox_mesh.name = "DebugHitboxMesh"
-			var sm := SphereMesh.new()
-			sm.radius = 0.34
-			sm.height = 0.68
-			_debug_hitbox_mesh.mesh = sm
-			if hb_parent == _rig_mount:
-				_debug_hitbox_mesh.position = Vector3(0.0, 1.15, -0.75)
 			_debug_hitbox_mesh.material_override = _make_debug_box_mat(Color(1.0, 0.24, 0.30, 0.32))
 			_debug_hitbox_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			hb_parent.add_child(_debug_hitbox_mesh)
+		var hb_cs: CollisionShape3D = _get_hitbox_collision_shape()
+		if hb_cs != null and hb_cs.shape != null:
+			if hb_cs.shape is CapsuleShape3D:
+				var cshape := hb_cs.shape as CapsuleShape3D
+				var dcm := _debug_hitbox_mesh.mesh as CapsuleMesh
+				if dcm == null:
+					dcm = CapsuleMesh.new()
+					_debug_hitbox_mesh.mesh = dcm
+				dcm.radius = cshape.radius
+				dcm.height = cshape.height
+			elif hb_cs.shape is BoxShape3D:
+				var bshape := hb_cs.shape as BoxShape3D
+				var dbm := _debug_hitbox_mesh.mesh as BoxMesh
+				if dbm == null:
+					dbm = BoxMesh.new()
+					_debug_hitbox_mesh.mesh = dbm
+				dbm.size = bshape.size
+			_debug_hitbox_mesh.position = hb_cs.position
+			_debug_hitbox_mesh.rotation = hb_cs.rotation
+		else:
+			if not (_debug_hitbox_mesh.mesh is BoxMesh):
+				var fallback_bm := BoxMesh.new()
+				fallback_bm.size = UNARMED_HITBOX_EXTENTS
+				_debug_hitbox_mesh.mesh = fallback_bm
+			_debug_hitbox_mesh.position = (
+				Vector3(0.0, 1.15, -0.75) if hb_parent == _rig_mount else UNARMED_HITBOX_OFFSET
+			)
+			_debug_hitbox_mesh.rotation = Vector3.ZERO
+		_debug_hitbox_mesh.scale = Vector3.ONE
 		_debug_hitbox_mesh.visible = _debug_boxes_visible
 		if _debug_boxes_visible:
 			var is_active := (
 				sim.in_active_window
 				or (_weapon_hitbox != null and is_instance_valid(_weapon_hitbox) and _weapon_hitbox.monitoring)
 			)
-			_debug_hitbox_mesh.scale = Vector3.ONE * (1.35 if is_active else 0.72)
 			var mat := _debug_hitbox_mesh.material_override as StandardMaterial3D
 			if mat:
 				mat.albedo_color = Color(1.0, 0.16, 0.22, 0.62) if is_active else Color(1.0, 0.35, 0.25, 0.20)
@@ -884,6 +1018,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_reset_grab_chord_buffer()
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
+	_restore_base_weapon_hitbox()
 	_ai_combo_queue.clear()
 	_counter_pending = false
 	_counter_delay = 0.0
@@ -1015,6 +1150,7 @@ func apply_training_snapshot(snap: Dictionary) -> void:
 	sim.combo_seq.clear()
 	_anim_override = ""
 	_active_move = {}
+	_restore_base_weapon_hitbox()
 	_sync_mirrors()
 	hp_changed.emit(sim.hp, sim.max_hp)
 	sp_changed.emit(sim.sp, sim.max_sp)
@@ -1475,6 +1611,8 @@ func _physics_process(delta: float) -> void:
 		var start_f := mv.startup_frames
 		var end_f := mv.startup_frames + mv.active_frames
 		sim.in_active_window = (sim.move_frame >= start_f and sim.move_frame < end_f)
+		if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox) and _weapon_hitbox.is_inside_tree():
+			_weapon_hitbox.monitoring = sim.in_active_window
 
 		var prog := clampf(sim.move_elapsed / maxf(0.05, sim.move_duration), 0.0, 1.0)
 		if opponent and is_instance_valid(opponent) and absf(mv.dash_speed) > 0.05 and sim.move_frame < end_f + 4:
@@ -1504,6 +1642,7 @@ func _physics_process(delta: float) -> void:
 			sim.active_move = null
 			sim.in_active_window = false
 			_anim_override = ""
+			_restore_base_weapon_hitbox()
 			_sync_mirrors()
 			var next_buf := sim.consume_buffered_input()
 			if not next_buf.is_empty():
@@ -2485,24 +2624,142 @@ func perform_grab() -> Dictionary:
 	md.breaks_guard = true
 	if md.damage < 50.0:
 		md.damage = 135.0
-	md.reach = maxf(md.reach, 2.95)
+	md.reach = 1.65
+	if md.hitbox_extents.length_squared() <= 0.0001:
+		md.hitbox_extents = GRAB_HITBOX_EXTENTS
+		md.hitbox_offset = GRAB_HITBOX_OFFSET
+	md.facing_arc_deg = GRAB_FACING_ARC_DEG
 	sim.combo_seq.clear()
 	combo_sequence_changed.emit("PRESA: %s" % md.move_name)
 	_begin_move_data(md, true)
 	return md.to_dict()
 
 
+func _is_opponent_in_facing_arc(arc_deg: float) -> bool:
+	if opponent == null or not is_instance_valid(opponent):
+		return false
+	if _rig_mount == null or not is_instance_valid(_rig_mount):
+		return true
+	var to_opp: Vector3 = opponent.global_position - global_position
+	to_opp.y = 0.0
+	if to_opp.length_squared() < 0.0001:
+		return true
+	var fwd: Vector3 = -_rig_mount.global_transform.basis.z
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.0001:
+		return true
+	var cos_angle: float = fwd.normalized().dot(to_opp.normalized())
+	var min_dot: float = cos(deg_to_rad(clampf(arc_deg, 15.0, 360.0) * 0.5))
+	return cos_angle >= min_dot
+
+
+static func _segment_to_local_box_overlaps(
+	box_xf: Transform3D, half_ext: Vector3, seg_a: Vector3, seg_b: Vector3, cap_radius: float
+) -> bool:
+	var inv_xf: Transform3D = box_xf.affine_inverse()
+	var la: Vector3 = inv_xf * seg_a
+	var lb: Vector3 = inv_xf * seg_b
+	var lo: float = 0.0
+	var hi: float = 1.0
+	for _iter in range(14):
+		var m1: float = lo + (hi - lo) / 3.0
+		var m2: float = hi - (hi - lo) / 3.0
+		var p1: Vector3 = la.lerp(lb, m1)
+		var c1: Vector3 = Vector3(
+			clampf(p1.x, -half_ext.x, half_ext.x),
+			clampf(p1.y, -half_ext.y, half_ext.y),
+			clampf(p1.z, -half_ext.z, half_ext.z)
+		)
+		var d1: float = (box_xf * p1).distance_squared_to(box_xf * c1)
+		var p2: Vector3 = la.lerp(lb, m2)
+		var c2: Vector3 = Vector3(
+			clampf(p2.x, -half_ext.x, half_ext.x),
+			clampf(p2.y, -half_ext.y, half_ext.y),
+			clampf(p2.z, -half_ext.z, half_ext.z)
+		)
+		var d2: float = (box_xf * p2).distance_squared_to(box_xf * c2)
+		if d1 < d2:
+			hi = m2
+		else:
+			lo = m1
+	var best_t: float = (lo + hi) * 0.5
+	var best_p: Vector3 = la.lerp(lb, best_t)
+	var best_c: Vector3 = Vector3(
+		clampf(best_p.x, -half_ext.x, half_ext.x),
+		clampf(best_p.y, -half_ext.y, half_ext.y),
+		clampf(best_p.z, -half_ext.z, half_ext.z)
+	)
+	return (box_xf * best_p).distance_squared_to(box_xf * best_c) <= cap_radius * cap_radius
+
+
+func _hitbox_shape_intersects_hurtbox(hb_cs: CollisionShape3D, opp_cs: CollisionShape3D) -> bool:
+	if hb_cs == null or opp_cs == null or hb_cs.shape == null or opp_cs.shape == null:
+		return false
+	var opp_cap := opp_cs.shape as CapsuleShape3D
+	if opp_cap == null:
+		return false
+	var opp_xf: Transform3D = opp_cs.global_transform
+	var opp_half_seg: float = maxf(0.0, opp_cap.height * 0.5 - opp_cap.radius)
+	var opp_p0: Vector3 = opp_xf * Vector3(0.0, -opp_half_seg, 0.0)
+	var opp_p1: Vector3 = opp_xf * Vector3(0.0, opp_half_seg, 0.0)
+	if hb_cs.shape is BoxShape3D:
+		var bs := hb_cs.shape as BoxShape3D
+		return _segment_to_local_box_overlaps(hb_cs.global_transform, bs.size * 0.5, opp_p0, opp_p1, opp_cap.radius)
+	if hb_cs.shape is CapsuleShape3D:
+		var cap := hb_cs.shape as CapsuleShape3D
+		var cap_xf: Transform3D = hb_cs.global_transform
+		var cap_half_seg: float = maxf(0.0, cap.height * 0.5 - cap.radius)
+		var cap_p0: Vector3 = cap_xf * Vector3(0.0, -cap_half_seg, 0.0)
+		var cap_p1: Vector3 = cap_xf * Vector3(0.0, cap_half_seg, 0.0)
+		var closest: PackedVector3Array = Geometry3D.get_closest_points_between_segments(cap_p0, cap_p1, opp_p0, opp_p1)
+		if closest.size() >= 2:
+			var r_sum: float = cap.radius + opp_cap.radius
+			return closest[0].distance_squared_to(closest[1]) <= r_sum * r_sum
+	return false
+
+
 func _hitbox_overlaps_opponent() -> bool:
-	if _weapon_hitbox == null or not is_instance_valid(_weapon_hitbox) or not _weapon_hitbox.monitoring:
+	if _weapon_hitbox == null or not is_instance_valid(_weapon_hitbox) or not _weapon_hitbox.is_inside_tree():
 		return false
 	if (
 		opponent == null
 		or not is_instance_valid(opponent)
 		or opponent._hurtbox == null
 		or not is_instance_valid(opponent._hurtbox)
+		or not opponent._hurtbox.is_inside_tree()
 	):
 		return false
-	return _weapon_hitbox.overlaps_area(opponent._hurtbox)
+	if (_weapon_hitbox.collision_mask & opponent._hurtbox.collision_layer) == 0:
+		return false
+	if not _weapon_hitbox.monitoring and sim.state == FighterSimulation.State.ATTACKING and sim.active_move != null:
+		_weapon_hitbox.monitoring = true
+	if not _weapon_hitbox.monitoring:
+		return false
+	_weapon_hitbox.force_update_transform()
+	opponent._hurtbox.force_update_transform()
+	if _weapon_hitbox.overlaps_area(opponent._hurtbox):
+		return true
+	var hb_cs: CollisionShape3D = _get_hitbox_collision_shape()
+	if hb_cs == null or hb_cs.shape == null:
+		return false
+	hb_cs.force_update_transform()
+	var w3d := get_world_3d()
+	if w3d != null and w3d.direct_space_state != null:
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = hb_cs.shape
+		query.transform = hb_cs.global_transform
+		query.collision_mask = _weapon_hitbox.collision_mask
+		query.collide_with_areas = true
+		query.collide_with_bodies = false
+		var hits: Array[Dictionary] = w3d.direct_space_state.intersect_shape(query, 8)
+		for hit_dict in hits:
+			if hit_dict.get("collider", null) == opponent._hurtbox:
+				return true
+	var opp_cs: CollisionShape3D = opponent._hurtbox_col
+	if opp_cs != null and is_instance_valid(opp_cs):
+		opp_cs.force_update_transform()
+		return _hitbox_shape_intersects_hurtbox(hb_cs, opp_cs)
+	return false
 
 
 func _begin_move_data(md: MoveData, heavy_sfx: bool) -> void:
@@ -2517,6 +2774,7 @@ func _begin_move_data(md: MoveData, heavy_sfx: bool) -> void:
 	sim.state = FighterSimulation.State.ATTACKING
 	_active_move = md.to_dict()
 	_anim_override = md.anim
+	_apply_move_hitbox_override(md)
 	_sync_mirrors()
 	AudioManager.play_sfx("slam" if heavy_sfx else "switch")
 	move_triggered.emit(self, _active_move)
@@ -2558,20 +2816,9 @@ func _resolve_active_move(tick_idx: int, tick_total: int) -> void:
 			apply_move_to_victim(_active_move, opponent, 1.0 / float(tick_total), tick_idx == tick_total)
 		return
 
-	var dist := global_position.distance_to(opponent.global_position)
-	var eff_reach: float = maxf(2.6, md.reach)
-	if weapon_actor != null and is_instance_valid(weapon_actor):
-		if weapon_actor.is_equipped():
-			var seg: Dictionary = weapon_actor.get_reach_segment_world()
-			var seg_len: float = (
-				float(seg.get("length", weapon_actor.reach_m))
-				if bool(seg.get("valid", false))
-				else weapon_actor.reach_m
-			)
-			eff_reach = maxf(eff_reach, 1.85 + maxf(seg_len, weapon_actor.reach_m))
-		elif is_disarmed:
-			eff_reach *= 0.78
-	if not (_hitbox_overlaps_opponent() or dist <= eff_reach):
+	if not _is_opponent_in_facing_arc(md.facing_arc_deg):
+		return
+	if not _hitbox_overlaps_opponent():
 		return
 
 	# Clash / Trade check su scontri simultanei
@@ -2599,6 +2846,8 @@ func _resolve_active_move(tick_idx: int, tick_total: int) -> void:
 			opponent.sim.in_active_window = false
 			_anim_override = ""
 			opponent._anim_override = ""
+			_restore_base_weapon_hitbox()
+			opponent._restore_base_weapon_hitbox()
 			_sync_mirrors()
 			opponent._sync_mirrors()
 			clash_occurred.emit(self, opponent, (global_position + opponent.global_position) * 0.5 + Vector3(0, 1.2, 0))
@@ -2623,11 +2872,28 @@ func apply_move_to_victim(
 	var victim_pre_state := victim.sim.state
 	var victim_pre_move := victim.sim.active_move
 	var victim_pre_move_frame := victim.sim.move_frame
+	var kind := str(mv.get("kind", "melee"))
+	var weapon_dmg_mult := 1.0
+	if (
+		kind != "projectile"
+		and kind != "beam"
+		and kind != "trap"
+		and kind != "pull"
+		and weapon_actor != null
+		and is_instance_valid(weapon_actor)
+		and weapon_actor.is_equipped()
+	):
+		weapon_dmg_mult = maxf(0.1, weapon_actor.damage_bonus)
 	var raw_dmg := (
-		base_dmg * (0.88 + atk_stat * 0.04) * _damage_mult * atk_weak * sim.effective_modifier.atk_mult * combo_scaling
+		base_dmg
+		* (0.88 + atk_stat * 0.04)
+		* _damage_mult
+		* weapon_dmg_mult
+		* atk_weak
+		* sim.effective_modifier.atk_mult
+		* combo_scaling
 	)
 	var curse_mult := 1.30 if victim.active_statuses.has("CURSE") else 1.0
-	var kind := str(mv.get("kind", "melee"))
 	var breaks_guard := bool(mv.get("breaks_guard", false)) or kind == "grab"
 	var hits_low := bool(mv.get("hits_low", false))
 	var victim_blocking := (

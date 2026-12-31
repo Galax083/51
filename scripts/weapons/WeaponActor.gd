@@ -172,6 +172,79 @@ static func _build_fallback_catalog() -> Dictionary:
 			"glb_path": "res://assets/studio_3d/weapons/goat_skull_totem/goat_skull_totem.glb",
 			"weapon_spec_path": "res://assets/studio_3d/weapons/goat_skull_totem/weapon_spec.json",
 			"fallback_style": "goat_totem",
+			"hitbox_shape": "capsule",
+			"hitbox_extents": [0.16, 0.16, 0.66],
+			"hitbox_offset": [0.0, 0.02, -0.58],
+		},
+		"plasma_pistol":
+		{
+			"weapon_id": "plasma_pistol",
+			"display_name": "Pistola al Plasma",
+			"owner_fighter_id": "aledez",
+			"grip_socket": "Socket_Hand_R",
+			"holster_socket": "Socket_Hip_R",
+			"draw_mode": "always_held",
+			"grip_origin": [0.0, 0.0, 0.0],
+			"vfx_base": [0.0, 0.02, -0.06],
+			"vfx_tip": [0.0, 0.02, -0.52],
+			"reach_m": 0.52,
+			"damage_bonus": 1.05,
+			"impact_class": "plasma",
+			"physics":
+			{
+				"mass": 1.6,
+				"friction": 0.60,
+				"bounce": 0.20,
+				"collider_size": [0.14, 0.16, 0.44],
+			},
+			"pbr_palette":
+			{
+				"primary": "#2A2438",
+				"secondary": "#1A1822",
+				"accent": "#D066FF",
+				"vfx": "#D066FF",
+			},
+			"glb_path": "res://assets/models/weapons/plasma_pistol.glb",
+			"weapon_spec_path": "",
+			"fallback_style": "plasma_pistol",
+			"hitbox_shape": "box",
+			"hitbox_extents": [0.14, 0.16, 0.44],
+			"hitbox_offset": [0.0, 0.02, -0.26],
+		},
+		"brass_knuckles":
+		{
+			"weapon_id": "brass_knuckles",
+			"display_name": "Tirapugni d'Ottone",
+			"owner_fighter_id": "nastysean",
+			"grip_socket": "Socket_Hand_R",
+			"holster_socket": "Socket_Hip_R",
+			"draw_mode": "always_held",
+			"grip_origin": [0.0, 0.0, 0.0],
+			"vfx_base": [0.0, 0.01, -0.04],
+			"vfx_tip": [0.0, 0.01, -0.44],
+			"reach_m": 0.44,
+			"damage_bonus": 1.04,
+			"impact_class": "blunt",
+			"physics":
+			{
+				"mass": 0.85,
+				"friction": 0.68,
+				"bounce": 0.24,
+				"collider_size": [0.20, 0.16, 0.36],
+			},
+			"pbr_palette":
+			{
+				"primary": "#D4A43C",
+				"secondary": "#3A3122",
+				"accent": "#FF9C42",
+				"vfx": "#FF9C42",
+			},
+			"glb_path": "res://assets/models/weapons/brass_knuckles.glb",
+			"weapon_spec_path": "",
+			"fallback_style": "brass_knuckles",
+			"hitbox_shape": "box",
+			"hitbox_extents": [0.20, 0.16, 0.36],
+			"hitbox_offset": [0.0, 0.01, -0.22],
 		},
 	}
 
@@ -264,7 +337,17 @@ static func prewarm_weapon(w_id: String) -> void:
 			break
 
 
-static func get_default_weapon_for_fighter(f_id: String, form_id: String = "") -> String:
+static func get_weapon_spec(w_id: String) -> Dictionary:
+	if w_id.is_empty():
+		return {}
+	var catalog: Dictionary = load_catalog()
+	var entry: Variant = catalog.get(w_id, null)
+	if entry is Dictionary:
+		return (entry as Dictionary).duplicate(true)
+	return {}
+
+
+static func get_default_weapon_for_fighter(f_id: String, form_id: String = "", data_weapon_id: String = "") -> String:
 	var id_low: String = f_id.to_lower()
 	var form_low: String = form_id.to_lower()
 	if id_low == "sonny_sawjer":
@@ -275,6 +358,20 @@ static func get_default_weapon_for_fighter(f_id: String, form_id: String = "") -
 		return "bone_claws_awakened"
 	if id_low == "manuelito":
 		return "goat_skull_totem"
+	if id_low == "aledez":
+		return "plasma_pistol"
+	if id_low in ["dazz", "nastysean", "sansqlv"]:
+		return "brass_knuckles"
+	var clean_data_id: String = data_weapon_id.strip_edges().to_lower()
+	if not clean_data_id.is_empty():
+		if clean_data_id == "bone_blade":
+			return "bone_claws_awakened"
+		if clean_data_id == "occult_grimoire":
+			return "goat_skull_totem"
+		var catalog: Dictionary = load_catalog()
+		if catalog.has(clean_data_id):
+			return clean_data_id
+		return clean_data_id
 	return ""
 
 
@@ -448,6 +545,10 @@ func is_equipped() -> bool:
 
 func is_dropped() -> bool:
 	return state == State.DROPPED
+
+
+func get_spec() -> Dictionary:
+	return _spec.duplicate(true)
 
 
 func get_dropped_body() -> RigidBody3D:

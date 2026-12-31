@@ -872,7 +872,60 @@ static func _attach_single_weapon(
 	return w
 
 
-static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool) -> Area3D:
+static func _parse_hitbox_vec3(raw: Variant, fallback: Vector3) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array:
+		var arr: Array = raw as Array
+		if arr.size() >= 3:
+			return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+	return fallback
+
+
+static func configure_hitbox_shape(
+	area: Area3D, shape_type: String, extents: Vector3, offset: Vector3
+) -> CollisionShape3D:
+	if area == null or not is_instance_valid(area):
+		return null
+	var cs: CollisionShape3D = area.get_node_or_null("WeaponHitboxShape") as CollisionShape3D
+	if cs == null:
+		for child in area.get_children():
+			if child is CollisionShape3D:
+				cs = child as CollisionShape3D
+				cs.name = "WeaponHitboxShape"
+				break
+	if cs == null:
+		cs = CollisionShape3D.new()
+		cs.name = "WeaponHitboxShape"
+		area.add_child(cs)
+	var shape_kind: String = shape_type.strip_edges().to_lower()
+	if shape_kind == "capsule":
+		var cap := CapsuleShape3D.new()
+		cap.radius = maxf(0.06, maxf(extents.x, extents.y) * 0.5)
+		cap.height = maxf(cap.radius * 2.0 + 0.02, extents.z)
+		cs.shape = cap
+		cs.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	else:
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(maxf(0.08, extents.x), maxf(0.08, extents.y), maxf(0.08, extents.z))
+		cs.shape = bs
+		cs.rotation_degrees = Vector3.ZERO
+	cs.position = offset
+	return cs
+
+
+static func apply_weapon_hitbox_spec(area: Area3D, weapon_spec: Dictionary) -> CollisionShape3D:
+	var shape_kind: String = str(weapon_spec.get("hitbox_shape", "box")).to_lower()
+	var extents: Vector3 = _parse_hitbox_vec3(
+		weapon_spec.get("hitbox_extents", Vector3(0.32, 0.32, 1.15)), Vector3(0.32, 0.32, 1.15)
+	)
+	var offset: Vector3 = _parse_hitbox_vec3(
+		weapon_spec.get("hitbox_offset", Vector3(0.0, 0.0, -0.45)), Vector3(0.0, 0.0, -0.45)
+	)
+	return configure_hitbox_shape(area, shape_kind, extents, offset)
+
+
+static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool, weapon_spec: Dictionary = {}) -> Area3D:
 	if rig == null:
 		return null
 	if rig.has_meta("weapon_hitbox"):
@@ -887,14 +940,13 @@ static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool) -> Area3D:
 	)
 	area.monitoring = false
 	area.monitorable = true
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.32, 0.32, 1.15)
-	cs.shape = bs
-	cs.position = Vector3(0.0, 0.0, -0.45)
-	area.add_child(cs)
+	apply_weapon_hitbox_spec(area, weapon_spec)
 	var mounted := false
-	if rig.has_meta("primary_weapon"):
+	var hand_sock := rig.find_child("Socket_Hand_R", true, false) as Node3D
+	if hand_sock != null:
+		hand_sock.add_child(area)
+		mounted = true
+	if not mounted and rig.has_meta("primary_weapon"):
 		var pw: Variant = rig.get_meta("primary_weapon")
 		if pw is Node3D and is_instance_valid(pw):
 			(pw as Node3D).add_child(area)
