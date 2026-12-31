@@ -271,6 +271,29 @@ func reset_manual_orbit() -> void:
 	_cam_orbit_held = false
 
 
+func capture_orbit_state() -> Dictionary:
+	return {
+		"manual_yaw_offset": _manual_yaw_offset,
+		"manual_pitch_offset": _manual_pitch_offset,
+		"manual_cam_timer": _manual_cam_timer,
+		"cam_side_sign": _cam_side_sign,
+		"cam_mode": GameState.tournament_cam_mode if has_node("/root/GameState") else 0,
+	}
+
+
+func apply_orbit_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	_manual_yaw_offset = _sanitize_float(float(state.get("manual_yaw_offset", 0.0)), 0.0)
+	_manual_pitch_offset = clampf(_sanitize_float(float(state.get("manual_pitch_offset", 0.0)), 0.0), -0.22, 0.56)
+	_manual_cam_timer = maxf(0.0, _sanitize_float(float(state.get("manual_cam_timer", 0.0)), 0.0))
+	var side: float = _sanitize_float(float(state.get("cam_side_sign", 1.0)), 1.0)
+	_cam_side_sign = -1.0 if side < 0.0 else 1.0
+	if has_node("/root/GameState") and state.has("cam_mode"):
+		GameState.tournament_cam_mode = clampi(int(state.get("cam_mode", 0)), 0, CAM_MODE_NAMES.size() - 1)
+	_cam_orbit_held = false
+
+
 func reset_for_round() -> void:
 	reset_manual_orbit()
 	_shake_strength = 0.0

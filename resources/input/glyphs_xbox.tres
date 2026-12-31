@@ -36,6 +36,7 @@ glyphs = {
 "SWITCH_NEXT": "[RB]",
 "SWITCH_TAG": "[RB]",
 "TRAINING_LOAD_STATE": "[D-Pad ↓]",
+"TRAINING_NEXT_PRESET": "[LS+D-Pad →]",
 "TRAINING_PANEL": "[D-Pad →]",
 "TRAINING_PLAY": "[LS+RS]",
 "TRAINING_REC": "[RS]",

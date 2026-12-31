@@ -136,6 +136,7 @@ var training_input_suspended: bool = false
 var training_recording_input: bool = false
 var training_remote_channel: PlayerInputChannel = null
 var training_recorder: TrainingDummyRecorder = null
+var training_reversal_controller: TrainingReversalController = null
 var training_reversal_mode: String = "continuous"  # continuous | wakeup | guard_recovery | hit_recovery
 
 var _rig_mount: Node3D
@@ -1090,12 +1091,25 @@ func set_training_reversal_mode(mode: String) -> void:
 	training_reversal_mode = norm
 
 
-func _try_trigger_training_reversal(trigger_event: String) -> void:
+func _on_training_state_exit(trigger_code: int) -> bool:
 	if not training_mode or not is_ai or training_recording_input:
-		return
-	if training_recorder == null or training_reversal_mode != trigger_event:
-		return
-	training_recorder.start_playback(false)
+		return false
+	if training_reversal_controller != null and training_reversal_controller.has_trigger_slots(trigger_code):
+		return training_reversal_controller.on_state_exit(trigger_code)
+	if training_recorder == null:
+		return false
+	if (
+		(trigger_code == TrainingReversalController.TRIGGER_WAKEUP and training_reversal_mode == "wakeup")
+		or (
+			trigger_code == TrainingReversalController.TRIGGER_GUARD_RECOVERY
+			and training_reversal_mode == "guard_recovery"
+		)
+		or (
+			trigger_code == TrainingReversalController.TRIGGER_HIT_RECOVERY and training_reversal_mode == "hit_recovery"
+		)
+	):
+		return training_recorder.start_playback(false)
+	return false
 
 
 func capture_training_snapshot() -> Dictionary:
@@ -1104,6 +1118,7 @@ func capture_training_snapshot() -> Dictionary:
 		"position": global_position,
 		"facing_yaw": _rig_mount.rotation.y if (_rig_mount != null and is_instance_valid(_rig_mount)) else 0.0,
 		"form_index": _form_index,
+		"active_form_id": active_form_id,
 		"sim": sim.to_snapshot(),
 	}
 
@@ -1124,6 +1139,9 @@ func apply_training_snapshot(snap: Dictionary) -> void:
 	var pos_v: Variant = snap.get("position", global_position)
 	if pos_v is Vector3:
 		global_position = pos_v as Vector3
+	elif pos_v is Array and (pos_v as Array).size() >= 3:
+		var pa: Array = pos_v as Array
+		global_position = Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
 	velocity = Vector3.ZERO
 	if _rig_mount != null and is_instance_valid(_rig_mount):
 		_rig_mount.rotation.y = float(snap.get("facing_yaw", _rig_mount.rotation.y))
@@ -1588,7 +1606,8 @@ func _physics_process(delta: float) -> void:
 			sim.combo_hits_taken = 0
 			sim.juggle_hits = 0
 			_anim_override = ""
-			_try_trigger_training_reversal("wakeup")
+			if training_mode:
+				_on_training_state_exit(TrainingReversalController.TRIGGER_WAKEUP)
 		_sync_mirrors()
 		move_and_slide()
 		CharacterModelBuilder.animate_rig(
@@ -1596,6 +1615,7 @@ func _physics_process(delta: float) -> void:
 		)
 		return
 
+	var reversal_armed_this_tick: bool = false
 	# Stato Attacking guidato da Frame Data 60 FPS + velocity_curve
 	if sim.state == FighterSimulation.State.ATTACKING and sim.active_move != null:
 		var mv := sim.active_move
@@ -1655,10 +1675,15 @@ func _physics_process(delta: float) -> void:
 				_hit_airborne = false
 				_hit_intensity = 1.0
 				_sync_mirrors()
-				if exited_state == FighterSimulation.State.HITSTUN:
-					_try_trigger_training_reversal("hit_recovery")
-				elif exited_state == FighterSimulation.State.BLOCKING:
-					_try_trigger_training_reversal("guard_recovery")
+				if training_mode:
+					if exited_state == FighterSimulation.State.HITSTUN:
+						reversal_armed_this_tick = _on_training_state_exit(
+							TrainingReversalController.TRIGGER_HIT_RECOVERY
+						)
+					elif exited_state == FighterSimulation.State.BLOCKING:
+						reversal_armed_this_tick = _on_training_state_exit(
+							TrainingReversalController.TRIGGER_GUARD_RECOVERY
+						)
 				var next_buf := sim.consume_buffered_input()
 				if not next_buf.is_empty():
 					_execute_buffered(next_buf)
@@ -1700,13 +1725,34 @@ func _physics_process(delta: float) -> void:
 			var target_yaw := atan2(-to_opp.x, -to_opp.z)
 			_rig_mount.rotation.y = ExpDamp.damp_angle(_rig_mount.rotation.y, target_yaw, DAMP_LAMBDA_FACING, delta)
 
+		if (
+			is_ai
+			and training_mode
+			and not training_recording_input
+			and not reversal_armed_this_tick
+			and training_reversal_controller != null
+			and training_reversal_controller.has_pending_reversal()
+			and (
+				sim.state == FighterSimulation.State.IDLE_MOVE
+				or sim.state == FighterSimulation.State.BLOCKING
+				or sim.state == FighterSimulation.State.ATTACKING
+				or sim.state == FighterSimulation.State.DASH
+			)
+		):
+			training_reversal_controller.step_delay()
+
+		var has_reversal_bank: bool = (
+			training_reversal_controller != null and training_reversal_controller.has_any_trigger_mask()
+		)
 		var is_playback_active: bool = (
 			is_ai
 			and training_mode
 			and training_recorder != null
 			and training_recorder.is_playing()
 			and not training_recording_input
-			and (training_dummy_mode == "record_playback" or training_reversal_mode != "continuous")
+			and (
+				training_dummy_mode == "record_playback" or training_reversal_mode != "continuous" or has_reversal_bank
+			)
 		)
 		var playback_stepped: bool = false
 		if (
@@ -3031,14 +3077,15 @@ func receive_damage(
 		elif is_ai and training_dummy_mode == "guard_after_first":
 			_guard_after_first_armed = true
 			_guard_after_first_idle_timer = 0.75
-		if (
-			is_ai
-			and not blocked
-			and training_reversal_mode != "continuous"
-			and training_recorder != null
-			and training_recorder.is_playing()
-		):
-			training_recorder.stop_playback()
+		if is_ai and not blocked:
+			if training_reversal_controller != null:
+				training_reversal_controller.cancel_pending()
+			var rev_active: bool = (
+				training_reversal_mode != "continuous"
+				or (training_reversal_controller != null and training_reversal_controller.has_any_trigger_mask())
+			)
+			if rev_active and training_recorder != null and training_recorder.is_playing():
+				training_recorder.stop_playback()
 	else:
 		sim.hp = maxf(0.0, sim.hp - amount)
 	hp = sim.hp

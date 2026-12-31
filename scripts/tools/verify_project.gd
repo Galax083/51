@@ -1915,6 +1915,10 @@ func _ready() -> void:
 			),
 			"Training Save State & 5-Slot Reversal Bank (wakeup/guard/hit recovery + random slot) OK"
 		)
+		_check(
+			TrainingPresetVerify.run_checks(tr16, tr_pf, tr_ef),
+			"Persistent Training Presets (user://training_presets) & 8-Slot Weighted Reversal Controller OK"
+		)
 		tr16.free()
 
 	# === v1.7 Checks: 5 Arene Batch A, Greybox CSGBox3D, Auto-Cam Storm & Owl Cave Cage Toggle ===

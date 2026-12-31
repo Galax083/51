@@ -221,6 +221,7 @@ const TOKEN_ACTION_MAP: Dictionary = {
 	"TRAINING_PANEL": "training_panel",
 	"TRAINING_SAVE_STATE": "training_save_state",
 	"TRAINING_LOAD_STATE": "training_load_state",
+	"TRAINING_NEXT_PRESET": "training_next_preset",
 	"CAM_LEFT": "cam_left",
 	"CAM_RIGHT": "cam_right",
 	"CAM_UP": "cam_up",
@@ -344,6 +345,7 @@ const GLYPHS_KBM_PRIMARY: Dictionary = {
 	"TRAINING_PLAY": "[F3]",
 	"TRAINING_SAVE_STATE": "[F5]",
 	"TRAINING_LOAD_STATE": "[F6]",
+	"TRAINING_NEXT_PRESET": "[F7]",
 	"DEVICE_LABEL": "INPUT_DEVICE_KBM",
 }
 
@@ -388,6 +390,7 @@ const GLYPHS_KBM_KB_ONLY: Dictionary = {
 	"TRAINING_PLAY": "[F3]",
 	"TRAINING_SAVE_STATE": "[F5]",
 	"TRAINING_LOAD_STATE": "[F6]",
+	"TRAINING_NEXT_PRESET": "[F7]",
 	"DEVICE_LABEL": "INPUT_DEVICE_KBM_ONLY",
 }
 
@@ -494,6 +497,7 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[L3+R3]",
 		"TRAINING_SAVE_STATE": "[L3+D-Pad ↓]",
 		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
+		"TRAINING_NEXT_PRESET": "[L3+D-Pad →]",
 		"DEVICE_LABEL": "PLAYSTATION",
 	},
 	"xbox":
@@ -532,6 +536,7 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[LS+RS]",
 		"TRAINING_SAVE_STATE": "[LS+D-Pad ↓]",
 		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
+		"TRAINING_NEXT_PRESET": "[LS+D-Pad →]",
 		"DEVICE_LABEL": "XBOX",
 	},
 	"switch":
@@ -570,6 +575,7 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[L+R Stick]",
 		"TRAINING_SAVE_STATE": "[L-Stick+D-Pad ↓]",
 		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
+		"TRAINING_NEXT_PRESET": "[L-Stick+D-Pad →]",
 		"DEVICE_LABEL": "NINTENDO SWITCH",
 	},
 	"steam_deck":
@@ -608,6 +614,7 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[L3+R3]",
 		"TRAINING_SAVE_STATE": "[L3+D-Pad ↓]",
 		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
+		"TRAINING_NEXT_PRESET": "[L3+D-Pad →]",
 		"DEVICE_LABEL": "STEAM DECK",
 	},
 	"gamepad":
@@ -646,6 +653,7 @@ const GLYPHS: Dictionary = {
 		"TRAINING_PLAY": "[L3+R3]",
 		"TRAINING_SAVE_STATE": "[L3+D-Pad ↓]",
 		"TRAINING_LOAD_STATE": "[D-Pad ↓]",
+		"TRAINING_NEXT_PRESET": "[L3+D-Pad →]",
 		"DEVICE_LABEL": "GAMEPAD",
 	},
 }
@@ -1100,6 +1108,12 @@ func _ensure_training_actions() -> void:
 		[
 			_make_key_event(KEY_F6),
 			_make_joy_button_event(JOY_BUTTON_DPAD_DOWN),
+		]
+	)
+	_ensure_action_bindings(
+		"training_next_preset",
+		[
+			_make_key_event(KEY_F7),
 		]
 	)
 
@@ -2346,6 +2360,7 @@ func apply_pc_preset(preset_id: String) -> void:
 	_replace_pc_events("training_save_state", [_make_key_event(KEY_F5)])
 	_replace_pc_events("training_load_state", [_make_key_event(KEY_F6)])
 	_ensure_joy_button_event("training_load_state", JOY_BUTTON_DPAD_DOWN)
+	_replace_pc_events("training_next_preset", [_make_key_event(KEY_F7)])
 	_replace_pc_events("cam_orbit_hold", [_make_key_event(KEY_ALT), _make_mouse_event(MOUSE_BUTTON_MIDDLE)])
 	_refresh_kbm_channels()
 

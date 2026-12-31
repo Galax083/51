@@ -1,7 +1,7 @@
 class_name TrainingDummyRecorder
 extends RefCounted
 
-## Buffer frame-accurate multi-slot (5 slot pre-allocati) per Record / Playback
+## Buffer frame-accurate multi-slot (8 slot pre-allocati) per Record / Playback
 ## e Reversal Bank del Dummy nella Stanza dell'Allenamento 04.
 ## Usa PackedFloat32Array e PackedInt32Array flat pre-allocati per garantire
 ## zero allocazioni heap per-frame durante registrazione, playback e reversal a 60 FPS.
@@ -10,7 +10,7 @@ const STATE_IDLE: String = "idle"
 const STATE_RECORDING: String = "recording"
 const STATE_PLAYING: String = "playing"
 
-const SLOT_COUNT: int = 5
+const SLOT_COUNT: int = 8
 const MAX_RECORD_FRAMES: int = 600  # 10 secondi a 60 FPS per slot
 
 const BTN_NONE: int = 0
@@ -182,14 +182,98 @@ func start_playback(loop: bool = true) -> bool:
 		state = STATE_IDLE
 		_playback_length = 0
 		return false
-	playing_slot = chosen
-	_playback_base = chosen * MAX_RECORD_FRAMES
-	_playback_length = _slot_lengths[chosen]
+	return start_playback_slot(chosen, loop)
+
+
+func start_playback_slot(slot_idx: int, loop: bool = false) -> bool:
+	var target: int = clampi(slot_idx, 0, SLOT_COUNT - 1)
+	if _slot_enabled[target] == 0 or _slot_lengths[target] <= 0:
+		state = STATE_IDLE
+		_playback_length = 0
+		return false
+	playing_slot = target
+	_playback_base = target * MAX_RECORD_FRAMES
+	_playback_length = _slot_lengths[target]
 	loop_enabled = loop
 	_playback_index = 0
 	_reset_current_frame()
 	state = STATE_PLAYING
 	return true
+
+
+func export_slot_data(slot_idx: int) -> Dictionary:
+	var target: int = clampi(slot_idx, 0, SLOT_COUNT - 1)
+	var count: int = _slot_lengths[target]
+	var base: int = target * MAX_RECORD_FRAMES
+	var mx: Array[float] = []
+	var mz: Array[float] = []
+	var rd: Array[int] = []
+	var bt: Array[int] = []
+	for i: int in range(count):
+		var idx: int = base + i
+		mx.append(_move_x[idx])
+		mz.append(_move_z[idx])
+		rd.append(_rel_dir[idx])
+		bt.append(_buttons[idx])
+	return {
+		"slot": target,
+		"enabled": _slot_enabled[target] != 0,
+		"move_x": mx,
+		"move_z": mz,
+		"rel_dir": rd,
+		"buttons": bt,
+	}
+
+
+func import_slot_data(slot_idx: int, data: Dictionary) -> bool:
+	var target: int = clampi(slot_idx, 0, SLOT_COUNT - 1)
+	clear_slot(target)
+	if data.is_empty():
+		return false
+	_slot_enabled[target] = 1 if bool(data.get("enabled", true)) else 0
+	var raw_mx: Variant = data.get("move_x", [])
+	var raw_mz: Variant = data.get("move_z", [])
+	var raw_rd: Variant = data.get("rel_dir", [])
+	var raw_bt: Variant = data.get("buttons", [])
+	if not (raw_mx is Array) or not (raw_mz is Array) or not (raw_rd is Array) or not (raw_bt is Array):
+		return false
+	var mx_arr: Array = raw_mx as Array
+	var mz_arr: Array = raw_mz as Array
+	var rd_arr: Array = raw_rd as Array
+	var bt_arr: Array = raw_bt as Array
+	var count: int = mini(
+		MAX_RECORD_FRAMES, mini(mini(mx_arr.size(), mz_arr.size()), mini(rd_arr.size(), bt_arr.size()))
+	)
+	var base: int = target * MAX_RECORD_FRAMES
+	for i: int in range(count):
+		var idx: int = base + i
+		var fx: float = float(mx_arr[i])
+		var fz: float = float(mz_arr[i])
+		_move_x[idx] = clampf(0.0 if (is_nan(fx) or is_inf(fx)) else fx, -1.0, 1.0)
+		_move_z[idx] = clampf(0.0 if (is_nan(fz) or is_inf(fz)) else fz, -1.0, 1.0)
+		_rel_dir[idx] = clampi(int(rd_arr[i]), REL_NEUTRAL, REL_DOWN)
+		_buttons[idx] = int(bt_arr[i])
+	_slot_lengths[target] = count
+	return true
+
+
+func export_all_slots() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i: int in range(SLOT_COUNT):
+		if _slot_lengths[i] > 0 or _slot_enabled[i] == 0:
+			out.append(export_slot_data(i))
+	return out
+
+
+func import_all_slots(slots_data: Array) -> void:
+	clear()
+	for entry: Variant in slots_data:
+		if not (entry is Dictionary):
+			continue
+		var d: Dictionary = entry as Dictionary
+		var s_idx: int = int(d.get("slot", -1))
+		if s_idx >= 0 and s_idx < SLOT_COUNT:
+			import_slot_data(s_idx, d)
 
 
 func stop_playback() -> void:
