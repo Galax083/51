@@ -333,7 +333,8 @@ static func spawn_debris_chunks(
 	for i in range(count):
 		var rb := RigidBody3D.new()
 		rb.mass = 2.0
-		rb.collision_layer = CollisionLayers.DESTRUCTIBLES
+		# Cosmetic VFX debris bounces off WORLD | ARENA_WALL (DEBRIS_MASK) without obstructing fighters.
+		rb.collision_layer = 0
 		rb.collision_mask = CollisionLayers.DEBRIS_MASK
 		rb.position = (
 			origin
