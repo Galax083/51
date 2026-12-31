@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_5s843"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_yuw7k"]
+[ext_resource type="Script" path="res://scripts/data/ComboRoute.gd" id="combo_route_gd"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_f5hkf"]
 [ext_resource type="Texture2D" path="res://assets/ui/portrait_sansqlv_awakened.jpg" id="4_portrait"]
 
@@ -23,12 +24,12 @@ dash_speed = 5.2
 knockback = 4.2
 sp_gain = 6.0
 jp_gain = 18.0
-anim = "slash_h"
+anim = "iaido_draw"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 effect = "BLEED"
 effect_chance = 0.35
-
+cancel_window_sec = 0.11
 [sub_resource type="Resource" id="Resource_lfc7m"]
 script = ExtResource("2_yuw7k")
 move_id = "m02_heavy_combo"
@@ -48,7 +49,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 7.6
 sp_gain = 20.0
-anim = "spin_slash"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 effect = "BLEED"
@@ -77,7 +78,7 @@ knockback = 4.6
 launch_velocity = 10.6
 sp_gain = 12.0
 jp_gain = 12.0
-anim = "sans_bone_upper"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 
@@ -102,7 +103,7 @@ dash_speed = 7.0
 knockback = 9.2
 sp_gain = 12.0
 jp_gain = 10.0
-anim = "sans_quake_slam"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 breaks_guard = true
@@ -132,7 +133,7 @@ dash_speed = 8.2
 knockback = 10.5
 sp_gain = 14.0
 jp_gain = 10.0
-anim = "sans_quake_slam"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 breaks_guard = true
@@ -159,7 +160,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 5.4
 jp_gain = 10.0
-anim = "sweep_low"
+anim = "iaido_draw"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 hits_low = true
@@ -186,7 +187,7 @@ dash_speed = 14.5
 knockback = 8.0
 sp_gain = 12.0
 kind = "dash"
-anim = "dash_knee"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 
@@ -212,7 +213,7 @@ dash_speed = 16.0
 knockback = 5.8
 jp_gain = 10.0
 kind = "dash"
-anim = "dash_knee"
+anim = "iaido_draw"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 
@@ -237,7 +238,7 @@ dash_speed = 5.5
 knockback = 4.2
 launch_velocity = 4.6
 jp_gain = 12.0
-anim = "kick_high"
+anim = "iaido_draw"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 
@@ -263,7 +264,7 @@ knockback = 8.8
 hard_knockdown = true
 sp_gain = 10.0
 jp_gain = 10.0
-anim = "overhead_slam"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 
@@ -293,7 +294,7 @@ sp_cost = 25.0
 sp_gain = 0.0
 jp_gain = 14.0
 kind = "aoe"
-anim = "spin_slash"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 effect = "BLEED"
@@ -324,7 +325,7 @@ sp_cost = 35.0
 sp_gain = 0.0
 jp_gain = 16.0
 kind = "dash"
-anim = "dash_slash"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 effect = "BLEED"
@@ -354,7 +355,7 @@ sp_cost = 30.0
 sp_gain = 0.0
 jp_gain = 14.0
 kind = "counter"
-anim = "grab_throw"
+anim = "iaido_draw"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 effect = "BLEED"
@@ -388,7 +389,7 @@ jp_cost = 100.0
 sp_gain = 0.0
 jp_gain = 0.0
 kind = "aoe"
-anim = "overdrive_pose"
+anim = "iaido_draw"
 trail_color = Color(0.63529414, 1, 0.7411765, 1)
 proj_color = Color(0.63529414, 1, 0.7411765, 1)
 breaks_guard = true
@@ -416,11 +417,291 @@ dash_speed = 0.0
 knockback = 0.0
 sp_gain = 0.0
 jp_gain = 0.0
-cooldown = 4.0
+cooldown = 3.8
 kind = "substitution"
-anim = "dash_step"
+anim = "iaido_draw"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
+sub_teleport_distance = 2.05
+sub_invuln_sec = 0.42
+sub_sfx_id = "slam"
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_l1"]
+script = ExtResource("2_yuw7k")
+move_id = "sans_aw_l1"
+move_name = "Taglio Orizzontale"
+category = "combo"
+startup_frames = 6
+active_frames = 5
+recovery_frames = 10
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 74.0
+reach = 3.0
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.6
+knockback = 4.0
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "slash_h"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+effect = "BLEED"
+effect_chance = 0.3
+cancel_window_sec = 0.13
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_l2"]
+script = ExtResource("2_yuw7k")
+move_id = "sans_aw_l2"
+move_name = "Fendente Verticale"
+category = "combo"
+startup_frames = 7
+active_frames = 5
+recovery_frames = 11
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 90.0
+reach = 3.1
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.2
+knockback = 5.0
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "slash_v"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+effect = "BLEED"
+effect_chance = 0.45
+cancel_window_sec = 0.13
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_l3"]
+script = ExtResource("2_yuw7k")
+move_id = "sans_aw_l3"
+move_name = "Turbine di Lame"
+category = "combo"
+startup_frames = 8
+active_frames = 6
+recovery_frames = 13
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 116.0
+reach = 3.3
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.8
+knockback = 7.4
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "spin_slash"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+effect = "BLEED"
+effect_chance = 0.65
+cancel_window_sec = 0.12
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_h1"]
+script = ExtResource("2_yuw7k")
+move_id = "sans_aw_h1"
+move_name = "Scatto Fendente"
+category = "combo"
+startup_frames = 10
+active_frames = 6
+recovery_frames = 14
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 120.0
+reach = 3.25
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.0
+knockback = 6.8
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "dash_slash"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+effect = "BLEED"
+effect_chance = 0.5
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_h2"]
+script = ExtResource("2_yuw7k")
+move_id = "sans_aw_h2"
+move_name = "Ascesa d'Osso"
+category = "combo"
+startup_frames = 11
+active_frames = 7
+recovery_frames = 15
+hit_stun_frames = 21
+block_stun_frames = 11
+damage = 140.0
+reach = 3.3
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.2
+knockback = 8.0
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "sans_bone_upper"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+effect = "BLEED"
+effect_chance = 0.6
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_h3"]
+script = ExtResource("2_yuw7k")
+move_id = "sans_aw_h3"
+move_name = "Cataclisma della Maschera"
+category = "combo"
+startup_frames = 13
+active_frames = 8
+recovery_frames = 17
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 178.0
+reach = 3.5
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.6
+knockback = 10.8
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "sans_quake_slam"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+effect = "BLEED"
+effect_chance = 0.85
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_lh"]
+script = ExtResource("2_yuw7k")
+move_id = "sans_aw_lh"
+move_name = "Squarcio Risvegliato"
+category = "mista"
+startup_frames = 8
+active_frames = 6
+recovery_frames = 13
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 128.0
+reach = 3.2
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.8
+knockback = 7.6
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "slash_v"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+effect = "BLEED"
+effect_chance = 0.75
+cancel_window_sec = 0.12
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_finisher"]
+script = ExtResource("2_yuw7k")
+move_id = "sans_aw_finisher"
+move_name = "Mietitura Cremisi"
+category = "finisher"
+startup_frames = 11
+active_frames = 8
+recovery_frames = 17
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 188.0
+reach = 3.55
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 8.0
+knockback = 12.2
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "scythe_reap"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+effect = "BLEED"
+effect_chance = 0.95
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_grab"]
+script = ExtResource("2_yuw7k")
+move_id = "grab_base"
+move_name = "Morsa d'Osso Risvegliata"
+category = "presa"
+startup_frames = 7
+active_frames = 7
+recovery_frames = 16
+hit_stun_frames = 27
+block_stun_frames = 12
+damage = 148.0
+reach = 3.2
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.8
+knockback = 11.8
+launch_velocity = 5.0
+sp_gain = 12.0
+jp_gain = 12.0
+kind = "grab"
+anim = "grab_throw"
+trail_color = Color(0.22352941, 1, 0.42745098, 1)
+proj_color = Color(0.22352941, 1, 0.42745098, 1)
+breaks_guard = true
+effect = "BLEED"
+effect_chance = 0.85
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_route_light"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_aw_base_light"
+route_name = "Fendenti della Maschera"
+input_sequence = Array[String](["L", "L", "L"])
+steps = Array[ExtResource("2_yuw7k")]([SubResource("Resource_sansqlv_awakened_l1"), SubResource("Resource_sansqlv_awakened_l2"), SubResource("Resource_sansqlv_awakened_l3")])
+default_unlocked = true
+unlock_id = "sans_aw_base_light"
+branch_targets = Array[String](["sans_aw_rend_hook", "sans_aw_launcher_chain", "sans_aw_crimson_reap"])
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_route_heavy"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_aw_base_heavy"
+route_name = "Giudizio d'Osso"
+input_sequence = Array[String](["H", "H", "H"])
+steps = Array[ExtResource("2_yuw7k")]([SubResource("Resource_sansqlv_awakened_h1"), SubResource("Resource_sansqlv_awakened_h2"), SubResource("Resource_sansqlv_awakened_h3")])
+default_unlocked = true
+unlock_id = "sans_aw_base_heavy"
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_route_lh"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_aw_rend_hook"
+route_name = "Squarcio Risvegliato"
+input_sequence = Array[String](["L", "H"])
+steps = Array[ExtResource("2_yuw7k")]([SubResource("Resource_sansqlv_awakened_lh")])
+default_unlocked = true
+unlock_id = "sans_aw_rend_hook"
+branch_targets = Array[String](["sans_aw_guard_chain"])
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_route_llh"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_aw_launcher_chain"
+route_name = "Lancio Osseo"
+input_sequence = Array[String](["L", "L", "H"])
+steps = Array[ExtResource("2_yuw7k")]([SubResource("Resource_1lvol")])
+default_unlocked = true
+unlock_id = "sans_aw_launcher_chain"
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_route_lhh"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_aw_guard_chain"
+route_name = "Frattura d'Osso"
+input_sequence = Array[String](["L", "H", "H"])
+steps = Array[ExtResource("2_yuw7k")]([SubResource("Resource_hv2it")])
+default_unlocked = true
+unlock_id = "sans_aw_guard_chain"
+
+[sub_resource type="Resource" id="Resource_sansqlv_awakened_route_lllh"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_aw_crimson_reap"
+route_name = "Mietitura Cremisi"
+input_sequence = Array[String](["L", "L", "L", "H"])
+steps = Array[ExtResource("2_yuw7k")]([SubResource("Resource_sansqlv_awakened_finisher")])
+default_unlocked = true
+unlock_id = "sans_aw_crimson_reap"
 
 [resource]
 script = ExtResource("3_f5hkf")
@@ -440,6 +721,8 @@ body_height = 1.9
 hurtbox_radius = 0.52
 hurtbox_height = 1.94
 moves = Array[ExtResource("2_yuw7k")]([SubResource("Resource_61d8s"), SubResource("Resource_lfc7m"), SubResource("Resource_1lvol"), SubResource("Resource_hv2it"), SubResource("Resource_mjy4r"), SubResource("Resource_usbau"), SubResource("Resource_vmwnw"), SubResource("Resource_3wp5g"), SubResource("Resource_toqiw"), SubResource("Resource_jbu4i"), SubResource("Resource_x2b3n"), SubResource("Resource_2ejp1"), SubResource("Resource_oqe0k"), SubResource("Resource_h33dq"), SubResource("Resource_1h8q0")])
+combo_routes = Array[ExtResource("combo_route_gd")]([SubResource("Resource_sansqlv_awakened_route_light"), SubResource("Resource_sansqlv_awakened_route_heavy"), SubResource("Resource_sansqlv_awakened_route_lh"), SubResource("Resource_sansqlv_awakened_route_llh"), SubResource("Resource_sansqlv_awakened_route_lhh"), SubResource("Resource_sansqlv_awakened_route_lllh")])
+grab_move = SubResource("Resource_sansqlv_awakened_grab")
 portrait_texture = ExtResource("4_portrait")
 card_texture = ExtResource("4_portrait")
 vs_bust_texture = ExtResource("4_portrait")

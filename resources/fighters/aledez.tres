@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_rk8tn"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_fgq1h"]
+[ext_resource type="Script" path="res://scripts/data/ComboRoute.gd" id="combo_route_gd"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_croag"]
 [ext_resource type="Texture2D" path="res://assets/ui/portrait_aledez.jpg" id="4_portrait"]
 [ext_resource type="Texture2D" path="res://assets/ui/portrait_form_aledez_shadow_grip.jpg" id="5_aledez_shadow_grip"]
@@ -26,12 +27,12 @@ dash_speed = 5.2
 knockback = 4.2
 sp_gain = 6.0
 jp_gain = 18.0
-anim = "gun_shot"
+anim = "gun_spin"
 trail_color = Color(0.8156863, 0.4, 1, 1)
 proj_color = Color(0.8156863, 0.4, 1, 1)
 effect = "BURN"
 effect_chance = 0.35
-
+cancel_window_sec = 0.09
 [sub_resource type="Resource" id="Resource_yiid5"]
 script = ExtResource("2_fgq1h")
 move_id = "m02_heavy_combo"
@@ -51,7 +52,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 7.6
 sp_gain = 20.0
-anim = "gun_blast"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 effect = "BURN"
@@ -80,7 +81,7 @@ knockback = 4.6
 launch_velocity = 10.6
 sp_gain = 12.0
 jp_gain = 12.0
-anim = "spin_kick"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 
@@ -105,7 +106,7 @@ dash_speed = 7.0
 knockback = 9.2
 sp_gain = 12.0
 jp_gain = 10.0
-anim = "gun_blast"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 breaks_guard = true
@@ -135,7 +136,7 @@ dash_speed = 8.2
 knockback = 10.5
 sp_gain = 14.0
 jp_gain = 10.0
-anim = "gun_rail_beam"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 breaks_guard = true
@@ -162,7 +163,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 5.4
 jp_gain = 10.0
-anim = "sweep_low"
+anim = "gun_spin"
 trail_color = Color(0.8156863, 0.4, 1, 1)
 proj_color = Color(0.8156863, 0.4, 1, 1)
 hits_low = true
@@ -189,7 +190,7 @@ dash_speed = 14.5
 knockback = 8.0
 sp_gain = 12.0
 kind = "dash"
-anim = "dash_knee"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 
@@ -215,7 +216,7 @@ dash_speed = 16.0
 knockback = 5.8
 jp_gain = 10.0
 kind = "dash"
-anim = "dash_knee"
+anim = "gun_spin"
 trail_color = Color(0.8156863, 0.4, 1, 1)
 proj_color = Color(0.8156863, 0.4, 1, 1)
 
@@ -240,7 +241,7 @@ dash_speed = 5.5
 knockback = 4.2
 launch_velocity = 4.6
 jp_gain = 12.0
-anim = "kick_high"
+anim = "gun_spin"
 trail_color = Color(0.8156863, 0.4, 1, 1)
 proj_color = Color(0.8156863, 0.4, 1, 1)
 
@@ -266,7 +267,7 @@ knockback = 8.8
 hard_knockdown = true
 sp_gain = 10.0
 jp_gain = 10.0
-anim = "overhead_slam"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 
@@ -292,7 +293,7 @@ sp_cost = 25.0
 sp_gain = 0.0
 jp_gain = 14.0
 kind = "projectile"
-anim = "gun_blast"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_speed = 24.0
@@ -322,7 +323,7 @@ sp_cost = 35.0
 sp_gain = 0.0
 jp_gain = 16.0
 kind = "beam"
-anim = "gun_rail_beam"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 effect = "BURN"
@@ -386,7 +387,7 @@ jp_cost = 100.0
 sp_gain = 0.0
 jp_gain = 0.0
 kind = "aoe"
-anim = "overdrive_pose"
+anim = "gun_spin"
 trail_color = Color(1, 0.48235294, 0.10980392, 1)
 proj_color = Color(1, 0.48235294, 0.10980392, 1)
 breaks_guard = true
@@ -414,11 +415,289 @@ dash_speed = 0.0
 knockback = 0.0
 sp_gain = 0.0
 jp_gain = 0.0
-cooldown = 4.0
+cooldown = 3.7
 kind = "substitution"
-anim = "dash_step"
+anim = "gun_spin"
 trail_color = Color(0.8156863, 0.4, 1, 1)
 proj_color = Color(0.8156863, 0.4, 1, 1)
+sub_teleport_distance = 2.35
+sub_invuln_sec = 0.42
+sub_sfx_id = "plasma"
+
+[sub_resource type="Resource" id="Resource_aledez_l1"]
+script = ExtResource("2_fgq1h")
+move_id = "aledez_l1"
+move_name = "Tiro Rapido I"
+category = "combo"
+startup_frames = 6
+active_frames = 5
+recovery_frames = 10
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 68.0
+reach = 2.9
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.8
+knockback = 3.6
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "gun_shot"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+cancel_window_sec = 0.12
+
+[sub_resource type="Resource" id="Resource_aledez_l2"]
+script = ExtResource("2_fgq1h")
+move_id = "aledez_l2"
+move_name = "Doppio Scatto Plasma"
+category = "combo"
+startup_frames = 7
+active_frames = 5
+recovery_frames = 11
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 82.0
+reach = 3.05
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.4
+knockback = 4.2
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "gun_blast"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+effect = "BURN"
+effect_chance = 0.35
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_aledez_l3"]
+script = ExtResource("2_fgq1h")
+move_id = "aledez_l3"
+move_name = "Colpo Critico Dritto"
+category = "combo"
+startup_frames = 8
+active_frames = 6
+recovery_frames = 13
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 105.0
+reach = 3.25
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.2
+knockback = 6.8
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "gun_spin"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+effect = "BURN"
+effect_chance = 0.55
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_aledez_h1"]
+script = ExtResource("2_fgq1h")
+move_id = "aledez_h1"
+move_name = "Salva al Plasma"
+category = "combo"
+startup_frames = 10
+active_frames = 6
+recovery_frames = 14
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 112.0
+reach = 3.2
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.8
+knockback = 6.2
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "gun_blast"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+effect = "BURN"
+effect_chance = 0.4
+cancel_window_sec = 0.09
+
+[sub_resource type="Resource" id="Resource_aledez_h2"]
+script = ExtResource("2_fgq1h")
+move_id = "aledez_h2"
+move_name = "Calcio Giroscopico"
+category = "combo"
+startup_frames = 11
+active_frames = 7
+recovery_frames = 15
+hit_stun_frames = 21
+block_stun_frames = 11
+damage = 128.0
+reach = 3.3
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.5
+knockback = 7.4
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "spin_kick"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+effect = "SHOCK"
+effect_chance = 0.45
+cancel_window_sec = 0.09
+
+[sub_resource type="Resource" id="Resource_aledez_h3"]
+script = ExtResource("2_fgq1h")
+move_id = "aledez_h3"
+move_name = "Scarica Rail Finale"
+category = "combo"
+startup_frames = 13
+active_frames = 8
+recovery_frames = 17
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 165.0
+reach = 3.6
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.0
+knockback = 9.8
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "gun_rail_beam"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+effect = "BURN"
+effect_chance = 0.8
+cancel_window_sec = 0.08
+
+[sub_resource type="Resource" id="Resource_aledez_lh"]
+script = ExtResource("2_fgq1h")
+move_id = "aledez_lh"
+move_name = "Doppio Scatto Rail"
+category = "mista"
+startup_frames = 9
+active_frames = 6
+recovery_frames = 14
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 124.0
+reach = 3.4
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.4
+knockback = 7.5
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "gun_rail_beam"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+effect = "BURN"
+effect_chance = 0.65
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_aledez_finisher"]
+script = ExtResource("2_fgq1h")
+move_id = "aledez_finisher"
+move_name = "Eclipse Barrage"
+category = "finisher"
+startup_frames = 11
+active_frames = 8
+recovery_frames = 17
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 178.0
+reach = 3.6
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.4
+knockback = 11.2
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "overdrive_pose"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+effect = "BURN"
+effect_chance = 0.9
+cancel_window_sec = 0.08
+
+[sub_resource type="Resource" id="Resource_aledez_grab"]
+script = ExtResource("2_fgq1h")
+move_id = "grab_base"
+move_name = "Disarmo Gun-Kata"
+category = "presa"
+startup_frames = 7
+active_frames = 6
+recovery_frames = 15
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 120.0
+reach = 3.15
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.8
+knockback = 10.5
+launch_velocity = 4.4
+sp_gain = 12.0
+jp_gain = 12.0
+kind = "grab"
+anim = "grab_throw"
+trail_color = Color(0.8156863, 0.4, 1, 1)
+proj_color = Color(0.8156863, 0.4, 1, 1)
+breaks_guard = true
+effect = "BURN"
+effect_chance = 0.65
+cancel_window_sec = 0.08
+
+[sub_resource type="Resource" id="Resource_aledez_route_light"]
+script = ExtResource("combo_route_gd")
+route_id = "aledez_base_light"
+route_name = "Gun-Kata Precisione"
+input_sequence = Array[String](["L", "L", "L"])
+steps = Array[ExtResource("2_fgq1h")]([SubResource("Resource_aledez_l1"), SubResource("Resource_aledez_l2"), SubResource("Resource_aledez_l3")])
+default_unlocked = true
+unlock_id = "aledez_base_light"
+branch_targets = Array[String](["aledez_recoil_double", "aledez_wall_flip", "aledez_eclipse_barrage"])
+
+[sub_resource type="Resource" id="Resource_aledez_route_heavy"]
+script = ExtResource("combo_route_gd")
+route_id = "aledez_base_heavy"
+route_name = "Cannone Rail al Plasma"
+input_sequence = Array[String](["H", "H", "H"])
+steps = Array[ExtResource("2_fgq1h")]([SubResource("Resource_aledez_h1"), SubResource("Resource_aledez_h2"), SubResource("Resource_aledez_h3")])
+default_unlocked = true
+unlock_id = "aledez_base_heavy"
+
+[sub_resource type="Resource" id="Resource_aledez_route_lh"]
+script = ExtResource("combo_route_gd")
+route_id = "aledez_recoil_double"
+route_name = "Doppio Scatto Rail"
+input_sequence = Array[String](["L", "H"])
+steps = Array[ExtResource("2_fgq1h")]([SubResource("Resource_aledez_lh")])
+default_unlocked = true
+unlock_id = "aledez_recoil_double"
+branch_targets = Array[String](["aledez_guard_chain"])
+
+[sub_resource type="Resource" id="Resource_aledez_route_llh"]
+script = ExtResource("combo_route_gd")
+route_id = "aledez_wall_flip"
+route_name = "Calcio Acrobatico Plasma"
+input_sequence = Array[String](["L", "L", "H"])
+steps = Array[ExtResource("2_fgq1h")]([SubResource("Resource_347y6")])
+default_unlocked = true
+unlock_id = "aledez_wall_flip"
+
+[sub_resource type="Resource" id="Resource_aledez_route_lhh"]
+script = ExtResource("combo_route_gd")
+route_id = "aledez_guard_chain"
+route_name = "Breccia Rail"
+input_sequence = Array[String](["L", "H", "H"])
+steps = Array[ExtResource("2_fgq1h")]([SubResource("Resource_kn4mw")])
+default_unlocked = true
+unlock_id = "aledez_guard_chain"
+
+[sub_resource type="Resource" id="Resource_aledez_route_lllh"]
+script = ExtResource("combo_route_gd")
+route_id = "aledez_eclipse_barrage"
+route_name = "Eclipse Barrage"
+input_sequence = Array[String](["L", "L", "L", "H"])
+steps = Array[ExtResource("2_fgq1h")]([SubResource("Resource_aledez_finisher")])
+default_unlocked = true
+unlock_id = "aledez_eclipse_barrage"
 
 [resource]
 script = ExtResource("3_croag")
@@ -438,6 +717,8 @@ body_height = 1.68
 hurtbox_radius = 0.4
 hurtbox_height = 1.72
 moves = Array[ExtResource("2_fgq1h")]([SubResource("Resource_qp350"), SubResource("Resource_yiid5"), SubResource("Resource_347y6"), SubResource("Resource_kn4mw"), SubResource("Resource_lq0t3"), SubResource("Resource_xibhl"), SubResource("Resource_kbli7"), SubResource("Resource_8m1t5"), SubResource("Resource_gslm8"), SubResource("Resource_0tx1k"), SubResource("Resource_0rs2f"), SubResource("Resource_l7am6"), SubResource("Resource_fexy1"), SubResource("Resource_5ibvv"), SubResource("Resource_rfni1")])
+combo_routes = Array[ExtResource("combo_route_gd")]([SubResource("Resource_aledez_route_light"), SubResource("Resource_aledez_route_heavy"), SubResource("Resource_aledez_route_lh"), SubResource("Resource_aledez_route_llh"), SubResource("Resource_aledez_route_lhh"), SubResource("Resource_aledez_route_lllh")])
+grab_move = SubResource("Resource_aledez_grab")
 portrait_texture = ExtResource("4_portrait")
 card_texture = ExtResource("4_portrait")
 vs_bust_texture = ExtResource("4_portrait")

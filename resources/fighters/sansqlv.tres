@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/StatModifier.gd" id="1_wdbgf"]
 [ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="2_hya46"]
+[ext_resource type="Script" path="res://scripts/data/ComboRoute.gd" id="combo_route_gd"]
 [ext_resource type="Script" path="res://scripts/data/FighterData.gd" id="3_na1vb"]
 [ext_resource type="Texture2D" path="res://assets/ui/portrait_sansqlv.jpg" id="4_portrait"]
 [ext_resource type="Texture2D" path="res://assets/ui/portrait_form_sansqlv_shadow_grip.jpg" id="5_sansqlv_shadow_grip"]
@@ -26,12 +27,12 @@ dash_speed = 5.2
 knockback = 4.2
 sp_gain = 6.0
 jp_gain = 18.0
-anim = "hook_l"
+anim = "dash_step"
 trail_color = Color(0.41960785, 1, 0.5411765, 1)
 proj_color = Color(0.41960785, 1, 0.5411765, 1)
 effect = "ARMOR_BREAK"
 effect_chance = 0.35
-
+cancel_window_sec = 0.1
 [sub_resource type="Resource" id="Resource_6nr8d"]
 script = ExtResource("2_hya46")
 move_id = "m02_heavy_combo"
@@ -51,7 +52,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 7.6
 sp_gain = 20.0
-anim = "sans_shoulder_ram"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 effect = "ARMOR_BREAK"
@@ -80,7 +81,7 @@ knockback = 4.6
 launch_velocity = 10.6
 sp_gain = 12.0
 jp_gain = 12.0
-anim = "sans_bone_upper"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 
@@ -105,7 +106,7 @@ dash_speed = 7.0
 knockback = 9.2
 sp_gain = 12.0
 jp_gain = 10.0
-anim = "sans_quake_slam"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 breaks_guard = true
@@ -135,7 +136,7 @@ dash_speed = 8.2
 knockback = 10.5
 sp_gain = 14.0
 jp_gain = 10.0
-anim = "sans_quake_slam"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 breaks_guard = true
@@ -162,7 +163,7 @@ velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
 dash_speed = 6.2
 knockback = 5.4
 jp_gain = 10.0
-anim = "sweep_low"
+anim = "dash_step"
 trail_color = Color(0.41960785, 1, 0.5411765, 1)
 proj_color = Color(0.41960785, 1, 0.5411765, 1)
 hits_low = true
@@ -189,7 +190,7 @@ dash_speed = 14.5
 knockback = 8.0
 sp_gain = 12.0
 kind = "dash"
-anim = "dash_knee"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 
@@ -215,7 +216,7 @@ dash_speed = 16.0
 knockback = 5.8
 jp_gain = 10.0
 kind = "dash"
-anim = "dash_knee"
+anim = "dash_step"
 trail_color = Color(0.41960785, 1, 0.5411765, 1)
 proj_color = Color(0.41960785, 1, 0.5411765, 1)
 
@@ -240,7 +241,7 @@ dash_speed = 5.5
 knockback = 4.2
 launch_velocity = 4.6
 jp_gain = 12.0
-anim = "kick_high"
+anim = "dash_step"
 trail_color = Color(0.41960785, 1, 0.5411765, 1)
 proj_color = Color(0.41960785, 1, 0.5411765, 1)
 
@@ -266,7 +267,7 @@ knockback = 8.8
 hard_knockdown = true
 sp_gain = 10.0
 jp_gain = 10.0
-anim = "overhead_slam"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 
@@ -294,7 +295,7 @@ knockback = 8.8
 sp_cost = 25.0
 sp_gain = 0.0
 jp_gain = 14.0
-anim = "overhead_slam"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 effect = "ARMOR_BREAK"
@@ -325,7 +326,7 @@ sp_cost = 35.0
 sp_gain = 0.0
 jp_gain = 16.0
 kind = "dash"
-anim = "sans_shoulder_ram"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 effect = "ARMOR_BREAK"
@@ -355,7 +356,7 @@ sp_cost = 30.0
 sp_gain = 0.0
 jp_gain = 14.0
 kind = "counter"
-anim = "grab_throw"
+anim = "dash_step"
 trail_color = Color(0.41960785, 1, 0.5411765, 1)
 proj_color = Color(0.41960785, 1, 0.5411765, 1)
 effect = "ARMOR_BREAK"
@@ -389,7 +390,7 @@ jp_cost = 100.0
 sp_gain = 0.0
 jp_gain = 0.0
 kind = "aoe"
-anim = "overdrive_pose"
+anim = "dash_step"
 trail_color = Color(0.22352941, 1, 0.42745098, 1)
 proj_color = Color(0.22352941, 1, 0.42745098, 1)
 breaks_guard = true
@@ -422,6 +423,284 @@ kind = "substitution"
 anim = "dash_step"
 trail_color = Color(0.41960785, 1, 0.5411765, 1)
 proj_color = Color(0.41960785, 1, 0.5411765, 1)
+sub_teleport_distance = 1.75
+sub_invuln_sec = 0.4
+sub_sfx_id = "switch"
+
+[sub_resource type="Resource" id="Resource_sansqlv_l1"]
+script = ExtResource("2_hya46")
+move_id = "sans_l1"
+move_name = "Gancio Pesante"
+category = "combo"
+startup_frames = 7
+active_frames = 5
+recovery_frames = 11
+hit_stun_frames = 16
+block_stun_frames = 9
+damage = 76.0
+reach = 2.85
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.0
+knockback = 4.2
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "hook_r"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_sansqlv_l2"]
+script = ExtResource("2_hya46")
+move_id = "sans_l2"
+move_name = "Gomitata Brutale"
+category = "combo"
+startup_frames = 8
+active_frames = 6
+recovery_frames = 12
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 92.0
+reach = 2.95
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.6
+knockback = 5.2
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "elbow_l"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+effect = "ARMOR_BREAK"
+effect_chance = 0.35
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_sansqlv_l3"]
+script = ExtResource("2_hya46")
+move_id = "sans_l3"
+move_name = "Gut Crusher"
+category = "combo"
+startup_frames = 9
+active_frames = 6
+recovery_frames = 14
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 118.0
+reach = 3.15
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.2
+knockback = 7.6
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "slam_double"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+effect = "ARMOR_BREAK"
+effect_chance = 0.55
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_sansqlv_h1"]
+script = ExtResource("2_hya46")
+move_id = "sans_h1"
+move_name = "Spallata Blindata"
+category = "combo"
+startup_frames = 11
+active_frames = 6
+recovery_frames = 14
+hit_stun_frames = 18
+block_stun_frames = 10
+damage = 122.0
+reach = 3.1
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.6
+knockback = 7.0
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "sans_shoulder_ram"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+effect = "ARMOR_BREAK"
+effect_chance = 0.45
+cancel_window_sec = 0.1
+
+[sub_resource type="Resource" id="Resource_sansqlv_h2"]
+script = ExtResource("2_hya46")
+move_id = "sans_h2"
+move_name = "Montante d'Osso"
+category = "combo"
+startup_frames = 12
+active_frames = 7
+recovery_frames = 15
+hit_stun_frames = 21
+block_stun_frames = 11
+damage = 142.0
+reach = 3.2
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.8
+knockback = 8.2
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "sans_bone_upper"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+effect = "STUN"
+effect_chance = 0.4
+cancel_window_sec = 0.09
+
+[sub_resource type="Resource" id="Resource_sansqlv_h3"]
+script = ExtResource("2_hya46")
+move_id = "sans_h3"
+move_name = "Schianto Sismico"
+category = "combo"
+startup_frames = 14
+active_frames = 8
+recovery_frames = 17
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 176.0
+reach = 3.4
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.2
+knockback = 10.6
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "sans_quake_slam"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+effect = "ARMOR_BREAK"
+effect_chance = 0.8
+cancel_window_sec = 0.09
+
+[sub_resource type="Resource" id="Resource_sansqlv_lh"]
+script = ExtResource("2_hya46")
+move_id = "sans_lh"
+move_name = "Wrecking Shoulder"
+category = "mista"
+startup_frames = 9
+active_frames = 7
+recovery_frames = 14
+hit_stun_frames = 21
+block_stun_frames = 11
+damage = 132.0
+reach = 3.15
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.2
+knockback = 8.0
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "sans_shoulder_ram"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+effect = "ARMOR_BREAK"
+effect_chance = 0.75
+cancel_window_sec = 0.11
+
+[sub_resource type="Resource" id="Resource_sansqlv_finisher"]
+script = ExtResource("2_hya46")
+move_id = "sans_finisher"
+move_name = "Forest of Bones"
+category = "finisher"
+startup_frames = 12
+active_frames = 8
+recovery_frames = 18
+hit_stun_frames = 24
+block_stun_frames = 12
+damage = 190.0
+reach = 3.5
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.4
+knockback = 12.0
+hard_knockdown = true
+sp_gain = 8.0
+jp_gain = 10.0
+anim = "sans_quake_slam"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+effect = "ARMOR_BREAK"
+effect_chance = 0.95
+cancel_window_sec = 0.09
+
+[sub_resource type="Resource" id="Resource_sansqlv_grab"]
+script = ExtResource("2_hya46")
+move_id = "grab_base"
+move_name = "Schianto del Brawler"
+category = "presa"
+startup_frames = 7
+active_frames = 8
+recovery_frames = 16
+hit_stun_frames = 28
+block_stun_frames = 12
+damage = 150.0
+reach = 3.1
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.8
+knockback = 12.0
+launch_velocity = 4.5
+sp_gain = 12.0
+jp_gain = 12.0
+kind = "grab"
+anim = "grab_throw"
+trail_color = Color(0.41960785, 1, 0.5411765, 1)
+proj_color = Color(0.41960785, 1, 0.5411765, 1)
+breaks_guard = true
+effect = "ARMOR_BREAK"
+effect_chance = 0.75
+cancel_window_sec = 0.09
+
+[sub_resource type="Resource" id="Resource_sansqlv_route_light"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_base_light"
+route_name = "Combo Grappler"
+input_sequence = Array[String](["L", "L", "L"])
+steps = Array[ExtResource("2_hya46")]([SubResource("Resource_sansqlv_l1"), SubResource("Resource_sansqlv_l2"), SubResource("Resource_sansqlv_l3")])
+default_unlocked = true
+unlock_id = "sans_base_light"
+branch_targets = Array[String](["sans_wrecking_shoulder", "sans_bone_eruption", "sans_forest_bones"])
+
+[sub_resource type="Resource" id="Resource_sansqlv_route_heavy"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_base_heavy"
+route_name = "Frantuma-Ossa Sismico"
+input_sequence = Array[String](["H", "H", "H"])
+steps = Array[ExtResource("2_hya46")]([SubResource("Resource_sansqlv_h1"), SubResource("Resource_sansqlv_h2"), SubResource("Resource_sansqlv_h3")])
+default_unlocked = true
+unlock_id = "sans_base_heavy"
+
+[sub_resource type="Resource" id="Resource_sansqlv_route_lh"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_wrecking_shoulder"
+route_name = "Wrecking Shoulder"
+input_sequence = Array[String](["L", "H"])
+steps = Array[ExtResource("2_hya46")]([SubResource("Resource_sansqlv_lh")])
+default_unlocked = true
+unlock_id = "sans_wrecking_shoulder"
+branch_targets = Array[String](["sans_guard_chain"])
+
+[sub_resource type="Resource" id="Resource_sansqlv_route_llh"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_bone_eruption"
+route_name = "Bone Spire Eruption"
+input_sequence = Array[String](["L", "L", "H"])
+steps = Array[ExtResource("2_hya46")]([SubResource("Resource_gspxb")])
+default_unlocked = true
+unlock_id = "sans_bone_eruption"
+
+[sub_resource type="Resource" id="Resource_sansqlv_route_lhh"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_guard_chain"
+route_name = "Frattura Sismica"
+input_sequence = Array[String](["L", "H", "H"])
+steps = Array[ExtResource("2_hya46")]([SubResource("Resource_s0yjb")])
+default_unlocked = true
+unlock_id = "sans_guard_chain"
+
+[sub_resource type="Resource" id="Resource_sansqlv_route_lllh"]
+script = ExtResource("combo_route_gd")
+route_id = "sans_forest_bones"
+route_name = "Forest of Bones"
+input_sequence = Array[String](["L", "L", "L", "H"])
+steps = Array[ExtResource("2_hya46")]([SubResource("Resource_sansqlv_finisher")])
+default_unlocked = true
+unlock_id = "sans_forest_bones"
 
 [resource]
 script = ExtResource("3_na1vb")
@@ -442,6 +721,8 @@ body_height = 1.84
 hurtbox_radius = 0.5
 hurtbox_height = 1.88
 moves = Array[ExtResource("2_hya46")]([SubResource("Resource_tgj2m"), SubResource("Resource_6nr8d"), SubResource("Resource_gspxb"), SubResource("Resource_s0yjb"), SubResource("Resource_w3eev"), SubResource("Resource_y3nuh"), SubResource("Resource_2tkqo"), SubResource("Resource_k25k6"), SubResource("Resource_qlicg"), SubResource("Resource_hcxvt"), SubResource("Resource_cx2jj"), SubResource("Resource_0j7tc"), SubResource("Resource_xufub"), SubResource("Resource_rrkrr"), SubResource("Resource_elqli")])
+combo_routes = Array[ExtResource("combo_route_gd")]([SubResource("Resource_sansqlv_route_light"), SubResource("Resource_sansqlv_route_heavy"), SubResource("Resource_sansqlv_route_lh"), SubResource("Resource_sansqlv_route_llh"), SubResource("Resource_sansqlv_route_lhh"), SubResource("Resource_sansqlv_route_lllh")])
+grab_move = SubResource("Resource_sansqlv_grab")
 portrait_texture = ExtResource("4_portrait")
 card_texture = ExtResource("4_portrait")
 vs_bust_texture = ExtResource("4_portrait")
