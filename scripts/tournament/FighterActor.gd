@@ -99,6 +99,7 @@ var final_bar_enabled: bool = false
 var combo_hits: int = 0
 var last_hit_combo_scaling: float = 1.0
 var last_hit_classification: String = ""
+var last_hit_absorbed_armor: bool = false
 
 var atk_stat: float = 4.0
 var def_stat: float = 4.0
@@ -1008,6 +1009,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	_combo_damage_accum = 0.0
 	last_hit_combo_scaling = 1.0
 	last_hit_classification = ""
+	last_hit_absorbed_armor = false
 	_clash_cooldown = 0.0
 	_last_relative_dir = InputManager.DIR_NEUTRAL
 	_reset_grab_chord_buffer()
@@ -2999,6 +3001,7 @@ func apply_move_to_victim(
 				hit_classification = "counter"
 	last_hit_combo_scaling = combo_scaling
 	last_hit_classification = hit_classification
+	last_hit_absorbed_armor = victim.last_hit_absorbed_armor
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
 	hit_telemetry_recorded.emit(self, victim, combo_scaling, hit_classification, is_blocked)
 	if has_node("/root/EventBus"):
@@ -3065,7 +3068,10 @@ func receive_damage(
 		right_axis = right_axis.normalized() if right_axis.length_squared() > 0.001 else Vector3.RIGHT
 		impact_side = clampf(to_from.normalized().dot(right_axis), -1.0, 1.0)
 
+	last_hit_absorbed_armor = false
 	var has_armor := sim.state == FighterSimulation.State.ATTACKING and bool(_active_move.get("super_armor", false))
+	if has_armor and not blocked and sim.hp > 0.0:
+		last_hit_absorbed_armor = true
 	var push := global_position - from_pos
 	push.y = 0.0
 	if push.length() > 0.05:

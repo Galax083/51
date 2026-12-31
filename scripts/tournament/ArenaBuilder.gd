@@ -263,10 +263,46 @@ static func _add_embers(
 	pm.initial_velocity_min = 0.35
 	pm.initial_velocity_max = 1.25
 	pm.gravity = Vector3(0.0, 0.18, 0.0)
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.72, 1.0])
+	grad.colors = PackedColorArray(
+		[
+			Color(1.0, 1.0, 1.0, 0.0),
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(1.0, 0.88, 0.72, 0.8),
+			Color(1.0, 0.72, 0.5, 0.0),
+		]
+	)
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = grad
+	pm.color_ramp = ramp
+	var a_curve := Curve.new()
+	a_curve.add_point(Vector2(0.0, 0.0))
+	a_curve.add_point(Vector2(0.20, 0.92))
+	a_curve.add_point(Vector2(0.70, 0.78))
+	a_curve.add_point(Vector2(1.0, 0.0))
+	var a_tex := CurveTexture.new()
+	a_tex.curve = a_curve
+	pm.alpha_curve = a_tex
+	var s_curve := Curve.new()
+	s_curve.add_point(Vector2(0.0, 0.25))
+	s_curve.add_point(Vector2(0.32, 1.0))
+	s_curve.add_point(Vector2(1.0, 0.15))
+	var s_tex := CurveTexture.new()
+	s_tex.curve = s_curve
+	pm.scale_curve = s_tex
 	fx.process_material = pm
-	var speck := BoxMesh.new()
-	speck.size = Vector3(0.055, 0.055, 0.055)
-	speck.material = CharacterModelBuilder.make_pbr_mat(color, 0.12, 0.0, false, color, 3.8)
+	var speck := QuadMesh.new()
+	speck.size = Vector2(0.11, 0.11)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = color
+	mat.albedo_texture = VfxFactory.get_soft_particle_texture()
+	speck.material = mat
 	fx.draw_pass_1 = speck
 	parent.add_child(fx)
 

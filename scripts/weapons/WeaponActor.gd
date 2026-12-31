@@ -28,6 +28,8 @@ const STANDARD_SOCKETS: Array[String] = [
 const PICKUP_RADIUS_M: float = 1.4
 const KILL_ZONE_Y: float = -2.0
 const SAFE_DROP_Y: float = 0.65
+const TRAIL_MAX_SAMPLES: int = 10
+const TRAIL_SAMPLE_LIFETIME: float = 0.14
 
 static var _catalog_cache: Dictionary = {}
 static var _catalog_loaded: bool = false
@@ -66,6 +68,9 @@ var _visual_root: Node3D = null
 var _vfx_base: Node3D = null
 var _vfx_tip: Node3D = null
 var _trail_mesh: MeshInstance3D = null
+var _trail_imm_mesh: ImmediateMesh = null
+var _trail_active: bool = false
+var _trail_samples: Array[Dictionary] = []
 var _pickup_prompt: Label3D = null
 var _dropped_body: RigidBody3D = null
 
@@ -578,8 +583,96 @@ func set_holstered(holstered: bool, sockets: Dictionary) -> void:
 
 
 func set_trail_active(active: bool) -> void:
+	var should_active := active and state == State.EQUIPPED and not is_holstered
+	_trail_active = should_active
+	if not should_active:
+		_clear_trail_ribbon()
+		return
 	if _trail_mesh != null and is_instance_valid(_trail_mesh):
-		_trail_mesh.visible = active and state == State.EQUIPPED and not is_holstered
+		if _trail_samples.is_empty():
+			_push_trail_sample()
+
+
+func _clear_trail_ribbon() -> void:
+	_trail_samples.clear()
+	if _trail_imm_mesh != null:
+		_trail_imm_mesh.clear_surfaces()
+	if _trail_mesh != null and is_instance_valid(_trail_mesh):
+		_trail_mesh.visible = false
+
+
+func _push_trail_sample() -> void:
+	var seg: Dictionary = get_reach_segment_world()
+	if not bool(seg.get("valid", false)):
+		return
+	var bpos: Vector3 = seg.get("base", Vector3.ZERO)
+	var tpos: Vector3 = seg.get("tip", Vector3.ZERO)
+	if not _is_finite_vec3(bpos) or not _is_finite_vec3(tpos):
+		return
+	_trail_samples.append({"base": bpos, "tip": tpos, "age": 0.0})
+	while _trail_samples.size() > TRAIL_MAX_SAMPLES:
+		_trail_samples.pop_front()
+
+
+func _process(delta: float) -> void:
+	if _trail_mesh == null or not is_instance_valid(_trail_mesh) or _trail_imm_mesh == null:
+		return
+	if not _trail_active or state != State.EQUIPPED or is_holstered:
+		if _trail_mesh.visible or not _trail_samples.is_empty():
+			_clear_trail_ribbon()
+		return
+	for i in range(_trail_samples.size() - 1, -1, -1):
+		var s_entry: Dictionary = _trail_samples[i]
+		s_entry["age"] = float(s_entry.get("age", 0.0)) + delta
+		if float(s_entry["age"]) >= TRAIL_SAMPLE_LIFETIME:
+			_trail_samples.remove_at(i)
+	var seg: Dictionary = get_reach_segment_world()
+	if bool(seg.get("valid", false)):
+		var bpos: Vector3 = seg.get("base", Vector3.ZERO)
+		var tpos: Vector3 = seg.get("tip", Vector3.ZERO)
+		if _is_finite_vec3(bpos) and _is_finite_vec3(tpos):
+			var should_append := _trail_samples.is_empty()
+			if not should_append:
+				var last_s: Dictionary = _trail_samples[_trail_samples.size() - 1]
+				var last_tip: Vector3 = last_s.get("tip", tpos)
+				var last_base: Vector3 = last_s.get("base", bpos)
+				should_append = (
+					last_tip.distance_squared_to(tpos) > 0.0004 or last_base.distance_squared_to(bpos) > 0.0004
+				)
+			if should_append:
+				_trail_samples.append({"base": bpos, "tip": tpos, "age": 0.0})
+				while _trail_samples.size() > TRAIL_MAX_SAMPLES:
+					_trail_samples.pop_front()
+	_rebuild_trail_ribbon()
+
+
+func _rebuild_trail_ribbon() -> void:
+	_trail_imm_mesh.clear_surfaces()
+	var count := _trail_samples.size()
+	if count < 2:
+		_trail_mesh.visible = false
+		return
+	if _trail_mesh.is_inside_tree():
+		_trail_mesh.global_transform = Transform3D.IDENTITY
+	var max_alpha := 0.35 if GameState.reduce_flash_enabled else 0.82
+	var tip_col := _vfx_color.lightened(0.28)
+	var base_col := _vfx_color.darkened(0.12)
+	_trail_imm_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in range(count):
+		var u := float(i) / float(count - 1)
+		var s_entry: Dictionary = _trail_samples[i]
+		var age_fade := clampf(1.0 - float(s_entry.get("age", 0.0)) / TRAIL_SAMPLE_LIFETIME, 0.0, 1.0)
+		var alpha := u * u * age_fade * max_alpha
+		var bpos: Vector3 = s_entry.get("base", Vector3.ZERO)
+		var tpos: Vector3 = s_entry.get("tip", Vector3.ZERO)
+		_trail_imm_mesh.surface_set_color(Color(base_col.r, base_col.g, base_col.b, alpha * 0.45))
+		_trail_imm_mesh.surface_set_uv(Vector2(u, 0.0))
+		_trail_imm_mesh.surface_add_vertex(bpos)
+		_trail_imm_mesh.surface_set_color(Color(tip_col.r, tip_col.g, tip_col.b, alpha))
+		_trail_imm_mesh.surface_set_uv(Vector2(u, 1.0))
+		_trail_imm_mesh.surface_add_vertex(tpos)
+	_trail_imm_mesh.surface_end()
+	_trail_mesh.visible = true
 
 
 func drop_to_arena(world_parent: Node3D, drop_transform: Transform3D, impulse: Vector3 = Vector3.ZERO) -> RigidBody3D:
@@ -838,6 +931,9 @@ func _clear_visual_and_body() -> void:
 	_vfx_base = null
 	_vfx_tip = null
 	_trail_mesh = null
+	_trail_imm_mesh = null
+	_trail_active = false
+	_trail_samples.clear()
 	if _pickup_prompt != null and is_instance_valid(_pickup_prompt):
 		_pickup_prompt.queue_free()
 	_pickup_prompt = null
@@ -929,27 +1025,23 @@ func _ensure_vfx_markers_and_trail() -> void:
 		_visual_root.add_child(tip_marker)
 		_vfx_tip = tip_marker
 
-	var base_local: Vector3 = _local_pos_in_root(_vfx_base, _visual_root)
-	var tip_local: Vector3 = _local_pos_in_root(_vfx_tip, _visual_root)
-	var span_vec: Vector3 = tip_local - base_local
-	var span_len: float = maxf(0.25, span_vec.length())
 	_trail_mesh = MeshInstance3D.new()
 	_trail_mesh.name = "WeaponTrailRibbon"
-	var quad: BoxMesh = BoxMesh.new()
-	quad.size = Vector3(0.06, 0.16, span_len)
-	_trail_mesh.mesh = quad
+	_trail_mesh.top_level = true
+	_trail_imm_mesh = ImmediateMesh.new()
+	_trail_mesh.mesh = _trail_imm_mesh
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(_vfx_color.r, _vfx_color.g, _vfx_color.b, 0.62)
-	mat.emission_enabled = true
-	mat.emission = _vfx_color
-	mat.emission_energy_multiplier = 2.4
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color.WHITE
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_trail_mesh.material_override = mat
 	_trail_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_trail_mesh.position = (base_local + tip_local) * 0.5
 	_trail_mesh.visible = false
+	_trail_samples.clear()
+	_trail_active = false
 	_visual_root.add_child(_trail_mesh)
 
 
