@@ -1,9 +1,10 @@
 {
-  "current_version": "0.6.9",
-  "current_label": "Alpha 0.6.9",
-  "release_type": "patch",
-  "cycle_slot": "10/10",
-  "next_milestone": "Alpha 0.7",
-  "step_7a_status": "ready",
-  "updated_at": "2026-12-27"
+  "current_version": "0.7.0",
+  "current_label": "Alpha 0.7 (Final - Deprecated)",
+  "release_type": "final_archived",
+  "status": "deprecated",
+  "cycle_slot": "final",
+  "next_milestone": "none (project deprecated)",
+  "step_7a_status": "completed",
+  "updated_at": "2026-12-31"
 }
