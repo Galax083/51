@@ -12,6 +12,7 @@ signal input_recorded(entry: Dictionary)
 const DEFAULT_RETURN_SCENE: String = "res://scenes/dossier/TopSecretBunkerFile.tscn"
 const INPUT_HISTORY_MAX: int = TrainingTelemetry.INPUT_HISTORY_MAX
 const TRIGGER_CONFIRM_WINDOW_MS: int = 1200
+const STEP_LINK_WINDOW_MS: int = 1800
 
 const DIST_CLOSE: float = 1.45
 const DIST_SUB: float = 1.80
@@ -48,6 +49,10 @@ var _required_dummy_mode: String = "stand"
 var _optimal_distance: float = DIST_CLOSE
 var _completed: bool = false
 var _recent_target_trigger_msec: int = -10000
+var _step_moves: Array[MoveData] = []
+var _steps: Array[Dictionary] = []
+var _current_step_index: int = 0
+var _last_step_hit_msec: int = -10000
 var _signals_connected: bool = false
 var _telemetry: TrainingTelemetry = null
 var _owns_telemetry: bool = false
@@ -108,6 +113,10 @@ func setup(match_node: Node, player: FighterActor, dummy: FighterActor, payload:
 	_dummy = dummy
 	_completed = false
 	_recent_target_trigger_msec = -10000
+	_step_moves.clear()
+	_steps.clear()
+	_current_step_index = 0
+	_last_step_hit_msec = -10000
 
 	if _player == null or _dummy == null:
 		return false
@@ -126,9 +135,7 @@ func setup(match_node: Node, player: FighterActor, dummy: FighterActor, payload:
 	if fd == null or fd.moves.is_empty():
 		return false
 
-	_target_move = fd.get_move_by_slot(_target_move_index + 1)
-	if _target_move == null and _target_move_index >= 0 and _target_move_index < fd.moves.size():
-		_target_move = fd.moves[_target_move_index]
+	_target_move = _resolve_move_for_index(fd, _target_move_index)
 	if _target_move == null:
 		return false
 
@@ -136,15 +143,84 @@ func setup(match_node: Node, player: FighterActor, dummy: FighterActor, payload:
 	_target_move_name = _target_move.move_name
 	_target_move_notation = _target_move.input_notation
 
+	_build_sequence_steps(fd, payload.get("sequence_move_indices", []))
 	_classify_drill()
 	_connect_fighter_signals()
 	var tel: TrainingTelemetry = _ensure_telemetry()
 	tel.set_player(_player)
-	tel.set_fallback_move(_target_move)
+	tel.set_fallback_move(_get_active_step_move())
 	tel.clear_history()
 	refresh_live_frame_data()
 	drill_state_changed.emit(get_state_dict())
 	return true
+
+
+func _resolve_move_for_index(fd: FighterData, move_index: int) -> MoveData:
+	var clamped: int = clampi(move_index, 0, 14)
+	var mv: MoveData = fd.get_move_by_slot(clamped + 1)
+	if mv == null and clamped >= 0 and clamped < fd.moves.size():
+		mv = fd.moves[clamped]
+	return mv
+
+
+func _build_sequence_steps(fd: FighterData, raw_seq: Variant) -> void:
+	_step_moves.clear()
+	_steps.clear()
+	var resolved_indices: Array[int] = []
+	if raw_seq is Array:
+		for item: Variant in raw_seq as Array:
+			if item is int:
+				resolved_indices.append(clampi(int(item), 0, 14))
+			elif item is float:
+				resolved_indices.append(clampi(int(item), 0, 14))
+			elif item is String and (item as String).strip_edges().is_valid_int():
+				resolved_indices.append(clampi((item as String).strip_edges().to_int(), 0, 14))
+	if resolved_indices.is_empty():
+		resolved_indices.append(_target_move_index)
+	for idx: int in resolved_indices:
+		var mv: MoveData = _resolve_move_for_index(fd, idx)
+		if mv == null:
+			continue
+		_step_moves.append(mv)
+		var step_dict: Dictionary = {
+			"move_index": idx,
+			"slot_index": mv.slot_index,
+			"move_id": mv.move_id,
+			"move_name": mv.move_name,
+			"input_notation": mv.input_notation,
+			"drill_type": _classify_move(mv),
+			"completed": false,
+		}
+		_steps.append(step_dict)
+	if _step_moves.is_empty() and _target_move != null:
+		_step_moves.append(_target_move)
+		var fallback_step: Dictionary = {
+			"move_index": _target_move_index,
+			"slot_index": _target_move.slot_index,
+			"move_id": _target_move.move_id,
+			"move_name": _target_move.move_name,
+			"input_notation": _target_move.input_notation,
+			"drill_type": _classify_move(_target_move),
+			"completed": false,
+		}
+		_steps.append(fallback_step)
+
+
+func _classify_move(mv: MoveData) -> String:
+	if mv == null:
+		return DRILL_BASE
+	var kind_l: String = mv.kind.to_lower()
+	var name_l: String = mv.move_name.to_lower()
+	var nota_l: String = mv.input_notation.to_lower()
+	if mv.slot_index == 15 or kind_l == "sub" or kind_l == "substitution" or mv.move_id == "m15_substitution":
+		return DRILL_SUBSTITUTION_L1
+	if mv.is_jankie_link or mv.jp_cost >= 100.0 or mv.slot_index == 14:
+		return DRILL_JANKIE_LINK
+	if mv.sp_cost > 0.0 and mv.jp_cost <= 0.0:
+		return DRILL_SPECIAL_SP
+	if mv.breaks_guard or mv.slot_index == 5 or nota_l.contains("tenuto") or name_l.contains("tenuto"):
+		return DRILL_GUARD_BREAK
+	return DRILL_BASE
 
 
 func _classify_drill() -> void:
@@ -153,37 +229,21 @@ func _classify_drill() -> void:
 	var nota_l: String = _target_move.input_notation.to_lower()
 
 	_is_grab_drill = (kind_l == "grab" or name_l.contains("presa") or nota_l.contains("presa"))
+	_drill_type = _classify_move(_target_move)
 
-	if (
-		_target_move.slot_index == 15
-		or kind_l == "sub"
-		or kind_l == "substitution"
-		or _target_move_id == "m15_substitution"
-	):
-		_drill_type = DRILL_SUBSTITUTION_L1
-		_required_dummy_mode = "counter"
-		_optimal_distance = DIST_SUB
-	elif _target_move.is_jankie_link or _target_move.jp_cost >= 100.0 or _target_move.slot_index == 14:
-		_drill_type = DRILL_JANKIE_LINK
-		_required_dummy_mode = "stand"
-		_optimal_distance = DIST_RANGED
-	elif _target_move.sp_cost > 0.0 and _target_move.jp_cost <= 0.0:
-		_drill_type = DRILL_SPECIAL_SP
-		_required_dummy_mode = "stand"
-		_optimal_distance = DIST_RANGED
-	elif (
-		_target_move.breaks_guard
-		or _target_move.slot_index == 5
-		or nota_l.contains("tenuto")
-		or name_l.contains("tenuto")
-	):
-		_drill_type = DRILL_GUARD_BREAK
-		_required_dummy_mode = "block"
-		_optimal_distance = DIST_CLOSE
-	else:
-		_drill_type = DRILL_BASE
-		_required_dummy_mode = "stand"
-		_optimal_distance = DIST_CLOSE
+	match _drill_type:
+		DRILL_SUBSTITUTION_L1:
+			_required_dummy_mode = "counter"
+			_optimal_distance = DIST_SUB
+		DRILL_JANKIE_LINK, DRILL_SPECIAL_SP:
+			_required_dummy_mode = "stand"
+			_optimal_distance = DIST_RANGED
+		DRILL_GUARD_BREAK:
+			_required_dummy_mode = "block"
+			_optimal_distance = DIST_CLOSE
+		_:
+			_required_dummy_mode = "stand"
+			_optimal_distance = DIST_CLOSE
 
 	if _is_grab_drill:
 		_optimal_distance = DIST_CLOSE
@@ -233,7 +293,7 @@ func apply_drill_setup() -> void:
 	if _player == null or _dummy == null or not is_instance_valid(_player) or not is_instance_valid(_dummy):
 		return
 	_completed = false
-	_recent_target_trigger_msec = -10000
+	_reset_sequence_progress(false)
 
 	var half_dist: float = _optimal_distance * 0.5
 	_player.global_position = Vector3(-half_dist, 0.02, 0.0)
@@ -245,11 +305,23 @@ func apply_drill_setup() -> void:
 	_dummy.set_training_dummy_mode(_required_dummy_mode)
 	_player.training_mode = true
 
-	if _drill_type == DRILL_SPECIAL_SP:
+	var needs_sp: bool = _drill_type == DRILL_SPECIAL_SP
+	var needs_jp: bool = _drill_type == DRILL_JANKIE_LINK
+	var needs_sub: bool = _drill_type == DRILL_SUBSTITUTION_L1
+	for sm: MoveData in _step_moves:
+		if sm == null:
+			continue
+		if sm.sp_cost > 0.0:
+			needs_sp = true
+		if sm.is_jankie_link or sm.jp_cost >= 100.0 or sm.slot_index == 14:
+			needs_jp = true
+		if sm.slot_index == 15 or sm.move_id == "m15_substitution":
+			needs_sub = true
+	if needs_sp:
 		_player.add_sp(100.0)
-	elif _drill_type == DRILL_JANKIE_LINK:
+	if needs_jp:
 		_player.add_jp(100.0)
-	elif _drill_type == DRILL_SUBSTITUTION_L1:
+	if needs_sub:
 		_player.sim.sub_cd = 0.0
 		_player.sub_cd_changed.emit(1.0)
 
@@ -257,31 +329,95 @@ func apply_drill_setup() -> void:
 	drill_state_changed.emit(get_state_dict())
 
 
-func _move_matches_target(mv: Dictionary) -> bool:
-	if _target_move == null:
+func _get_active_step_move() -> MoveData:
+	if _current_step_index >= 0 and _current_step_index < _step_moves.size():
+		return _step_moves[_current_step_index]
+	return _target_move
+
+
+func _get_active_step_drill_type() -> String:
+	if _current_step_index >= 0 and _current_step_index < _steps.size():
+		return str(_steps[_current_step_index].get("drill_type", _drill_type))
+	return _drill_type
+
+
+func _is_link_window_expired(now_msec: int) -> bool:
+	return (
+		_current_step_index > 0 and _last_step_hit_msec >= 0 and (now_msec - _last_step_hit_msec) > STEP_LINK_WINDOW_MS
+	)
+
+
+func _reset_sequence_progress(emit_state: bool = true) -> void:
+	_current_step_index = 0
+	_last_step_hit_msec = -10000
+	_recent_target_trigger_msec = -10000
+	for step: Dictionary in _steps:
+		step["completed"] = false
+	if _telemetry != null and is_instance_valid(_telemetry) and _get_active_step_move() != null:
+		_telemetry.set_fallback_move(_get_active_step_move())
+	if emit_state:
+		drill_state_changed.emit(get_state_dict())
+
+
+func _advance_step() -> void:
+	if _completed:
+		return
+	if _current_step_index >= 0 and _current_step_index < _steps.size():
+		_steps[_current_step_index]["completed"] = true
+	_current_step_index += 1
+	_last_step_hit_msec = Time.get_ticks_msec()
+	_recent_target_trigger_msec = -10000
+	if _current_step_index >= maxi(1, _step_moves.size()):
+		_complete_drill()
+		return
+	if _telemetry != null and is_instance_valid(_telemetry) and _get_active_step_move() != null:
+		_telemetry.set_fallback_move(_get_active_step_move())
+	drill_state_changed.emit(get_state_dict())
+
+
+func _move_matches_move(mv: Dictionary, expected: MoveData) -> bool:
+	if expected == null:
 		return false
 	var mv_id: String = str(mv.get("move_id", ""))
-	if not mv_id.is_empty() and mv_id == _target_move_id:
+	if not mv_id.is_empty() and mv_id == expected.move_id:
 		return true
 	var mv_slot: int = int(mv.get("slot_index", -1))
-	if mv_slot > 0 and mv_slot == _target_move.slot_index:
+	if mv_slot > 0 and mv_slot == expected.slot_index:
 		return true
 	var mv_name: String = str(mv.get("name", mv.get("move_name", ""))).to_lower()
-	if not mv_name.is_empty() and mv_name == _target_move_name.to_lower():
+	if not mv_name.is_empty() and mv_name == expected.move_name.to_lower():
 		return true
 	if _player != null and is_instance_valid(_player) and _player.sim.active_move != null:
-		if _player.sim.active_move.move_id == _target_move_id:
+		if _player.sim.active_move.move_id == expected.move_id:
 			return true
 	return false
+
+
+func _move_matches_target(mv: Dictionary) -> bool:
+	return _move_matches_move(mv, _get_active_step_move())
 
 
 func _on_player_move_triggered(attacker: FighterActor, mv: Dictionary) -> void:
 	if attacker != _player or _completed:
 		return
-	if _move_matches_target(mv):
-		_recent_target_trigger_msec = Time.get_ticks_msec()
-		if _drill_type == DRILL_SUBSTITUTION_L1 or _drill_type == DRILL_JANKIE_LINK:
-			_complete_drill()
+	var now_msec: int = Time.get_ticks_msec()
+	if _is_link_window_expired(now_msec):
+		_reset_sequence_progress(true)
+	var active_move: MoveData = _get_active_step_move()
+	var active_type: String = _get_active_step_drill_type()
+	if _move_matches_move(mv, active_move):
+		_recent_target_trigger_msec = now_msec
+		if active_type == DRILL_SUBSTITUTION_L1 or active_type == DRILL_JANKIE_LINK:
+			_advance_step()
+		return
+	if _current_step_index > 0:
+		_reset_sequence_progress(true)
+		var first_move: MoveData = _get_active_step_move()
+		var first_type: String = _get_active_step_drill_type()
+		if _move_matches_move(mv, first_move):
+			_recent_target_trigger_msec = now_msec
+			if first_type == DRILL_SUBSTITUTION_L1 or first_type == DRILL_JANKIE_LINK:
+				_advance_step()
 
 
 func _on_player_attack_landed(
@@ -295,32 +431,62 @@ func _on_player_attack_landed(
 ) -> void:
 	if attacker != _player or victim != _dummy or _completed:
 		return
-	var matched: bool = _move_matches_target(mv)
-	var within_window: bool = (Time.get_ticks_msec() - _recent_target_trigger_msec) <= TRIGGER_CONFIRM_WINDOW_MS
-	match _drill_type:
+	var now_msec: int = Time.get_ticks_msec()
+	if _is_link_window_expired(now_msec):
+		_reset_sequence_progress(true)
+	var active_move: MoveData = _get_active_step_move()
+	var active_type: String = _get_active_step_drill_type()
+	var matched: bool = _move_matches_move(mv, active_move)
+	var within_window: bool = (now_msec - _recent_target_trigger_msec) <= TRIGGER_CONFIRM_WINDOW_MS
+	if (
+		not matched
+		and _current_step_index > 0
+		and _current_step_index - 1 < _step_moves.size()
+		and _move_matches_move(mv, _step_moves[_current_step_index - 1])
+		and (now_msec - _last_step_hit_msec) <= TRIGGER_CONFIRM_WINDOW_MS
+	):
+		return
+	var step_ok: bool = false
+	match active_type:
 		DRILL_GUARD_BREAK:
-			if matched or within_window or bool(mv.get("breaks_guard", false)):
-				_complete_drill()
+			step_ok = matched or within_window or bool(mv.get("breaks_guard", false))
 		DRILL_JANKIE_LINK:
-			if matched or within_window or bool(mv.get("is_jankie_link", false)):
-				_complete_drill()
+			step_ok = matched or within_window or bool(mv.get("is_jankie_link", false))
 		DRILL_SPECIAL_SP, DRILL_BASE:
-			if not is_blocked and (matched or within_window):
-				_complete_drill()
+			step_ok = not is_blocked and (matched or within_window)
+	if step_ok:
+		_advance_step()
+		return
+	if _current_step_index > 0 and not matched:
+		_reset_sequence_progress(true)
+		var first_move: MoveData = _get_active_step_move()
+		var first_type: String = _get_active_step_drill_type()
+		if _move_matches_move(mv, first_move):
+			var first_ok: bool = (
+				(first_type == DRILL_GUARD_BREAK)
+				or (first_type == DRILL_JANKIE_LINK)
+				or (not is_blocked and (first_type == DRILL_SPECIAL_SP or first_type == DRILL_BASE))
+			)
+			if first_ok:
+				_advance_step()
 
 
 func _on_player_substitution_triggered(actor: FighterActor) -> void:
 	if actor != _player or _completed:
 		return
-	if _drill_type == DRILL_SUBSTITUTION_L1:
-		_complete_drill()
+	if _is_link_window_expired(Time.get_ticks_msec()):
+		_reset_sequence_progress(true)
+	if _get_active_step_drill_type() == DRILL_SUBSTITUTION_L1:
+		_advance_step()
 
 
 func _on_dummy_guard_broken(victim: FighterActor) -> void:
 	if victim != _dummy or _completed:
 		return
-	if _drill_type == DRILL_GUARD_BREAK:
-		_complete_drill()
+	if _is_link_window_expired(Time.get_ticks_msec()):
+		_reset_sequence_progress(true)
+	if _get_active_step_drill_type() == DRILL_GUARD_BREAK:
+		_advance_step()
 
 
 func _complete_drill() -> void:
@@ -371,6 +537,9 @@ func get_live_frame_data() -> Dictionary:
 
 
 func get_state_dict() -> Dictionary:
+	var steps_copy: Array[Dictionary] = []
+	for step: Dictionary in _steps:
+		steps_copy.append(step.duplicate())
 	return {
 		"fighter_id": _fighter_id,
 		"target_move_index": _target_move_index,
@@ -382,7 +551,25 @@ func get_state_dict() -> Dictionary:
 		"optimal_distance": _optimal_distance,
 		"return_to": _return_to,
 		"completed": _completed,
+		"steps": steps_copy,
+		"current_step_index": _current_step_index,
+		"step_count": _steps.size(),
 	}
+
+
+func get_steps() -> Array[Dictionary]:
+	var steps_copy: Array[Dictionary] = []
+	for step: Dictionary in _steps:
+		steps_copy.append(step.duplicate())
+	return steps_copy
+
+
+func get_current_step_index() -> int:
+	return _current_step_index
+
+
+func get_step_count() -> int:
+	return _steps.size()
 
 
 func get_fighter_id() -> String:
