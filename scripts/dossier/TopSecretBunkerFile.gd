@@ -1229,9 +1229,8 @@ func _build_tab_moves(parent: VBoxContainer) -> void:
 		input_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row_hb.add_child(input_lbl)
 
-		var frame_lbl := UiThemeFactory.make_label(
-			"S%d/A%d/R%d" % [startup_f, active_f, recovery_f], "caption", UiThemeFactory.COL_DOSSIER_MANILA
-		)
+		var frame_text: String = "S%d/A%d/R%d" % [startup_f, active_f, recovery_f]
+		var frame_lbl := UiThemeFactory.make_label(frame_text, "caption", UiThemeFactory.COL_DOSSIER_MANILA)
 		frame_lbl.custom_minimum_size = Vector2(96, 0)
 		frame_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		frame_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1571,7 +1570,9 @@ func _on_input_device_changed(_device_name: String) -> void:
 			if row_btn != null and is_instance_valid(row_btn):
 				var mv: Dictionary = _current_moves_cache[i]
 				var mv_id: String = str(mv.get("move_id", ""))
-				var mv_name: String = str(mv.get("name", "Mossa %02d" % (i + 1)))
+				var mv_name: String = (
+					_move_names[i] if i < _move_names.size() else str(mv.get("name", "Mossa %02d" % (i + 1)))
+				)
 				var startup_f: int = int(mv.get("startup_frames", 0))
 				var active_f: int = int(mv.get("active_frames", 0))
 				var recovery_f: int = int(mv.get("recovery_frames", 0))

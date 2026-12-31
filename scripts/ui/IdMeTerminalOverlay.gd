@@ -359,6 +359,7 @@ func _rebuild_onboarding_ui() -> void:
 	var tag_header := UiThemeFactory.make_label(
 		tr("IDME_FIELD_INVESTIGATOR_TAG"), "caption", UiThemeFactory.COL_DOSSIER
 	)
+	tag_header.name = "OnboardingTagLabel"
 	root_vbox.add_child(tag_header)
 
 	var tag_hint_lbl := UiThemeFactory.make_label(TAG_FORMAT_HINT, "caption", UiThemeFactory.COL_MUTED)
@@ -392,6 +393,7 @@ func _rebuild_onboarding_ui() -> void:
 	tag_row.add_child(_onboarding_random_btn)
 
 	_tag_validation_lbl = Label.new()
+	_tag_validation_lbl.name = "OnboardingTagValidationLabel"
 	_tag_validation_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_tag_validation_lbl)
 	UiThemeFactory.set_accessibility_live(_tag_validation_lbl, AccessibilityServer.LIVE_POLITE)
@@ -424,6 +426,7 @@ func _rebuild_onboarding_ui() -> void:
 	preview_panel.add_child(_slug_preview_lbl)
 
 	_onboarding_error_lbl = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_DANGER)
+	_onboarding_error_lbl.name = "OnboardingErrorLabel"
 	_onboarding_error_lbl.visible = false
 	_onboarding_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.set_accessibility_live(_onboarding_error_lbl, AccessibilityServer.LIVE_ASSERTIVE)
@@ -965,7 +968,9 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	var sec1 := UiThemeFactory.make_label(tr("IDME_ACCOUNT_EDIT_TITLE"), "label", UiThemeFactory.COL_ACCENT)
 	edit_vbox.add_child(sec1)
 
-	var acc_tag_lbl := UiThemeFactory.make_label("TAG INVESTIGATORE", "caption", UiThemeFactory.COL_DOSSIER)
+	var acc_tag_lbl := UiThemeFactory.make_label(
+		tr("IDME_FIELD_INVESTIGATOR_TAG"), "caption", UiThemeFactory.COL_DOSSIER
+	)
 	acc_tag_lbl.name = "AccountTagLabel"
 	edit_vbox.add_child(acc_tag_lbl)
 
@@ -978,7 +983,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 
 	_account_tag_input = LineEdit.new()
 	_account_tag_input.name = "AccountTagInput"
-	_account_tag_input.placeholder_text = "ES. AGENT-47"
+	_account_tag_input.placeholder_text = tr("IDME_TAG_PLACEHOLDER")
 	_account_tag_input.max_length = 16
 	_account_tag_input.text = str(GameState.agent_tag)
 	_account_tag_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -991,7 +996,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	_account_apply_btn.pressed.connect(_on_account_apply_pressed)
 	tag_row.add_child(_account_apply_btn)
 
-	var acc_av_lbl := UiThemeFactory.make_label("BADGE / AVATAR INVESTIGATIVO", "caption", UiThemeFactory.COL_DOSSIER)
+	var acc_av_lbl := UiThemeFactory.make_label(tr("IDME_FIELD_AVATAR_BADGE"), "caption", UiThemeFactory.COL_DOSSIER)
 	acc_av_lbl.name = "AccountAvatarLabel"
 	edit_vbox.add_child(acc_av_lbl)
 
@@ -999,7 +1004,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 		edit_vbox, _selected_avatar, "AccountAvatarBtn_", _on_account_avatar_selected, acc_av_lbl
 	)
 
-	var acc_f_lbl := UiThemeFactory.make_label("FIGHTER PREFERITO IN HUB", "caption", UiThemeFactory.COL_DOSSIER)
+	var acc_f_lbl := UiThemeFactory.make_label(tr("IDME_FIELD_HUB_FIGHTER"), "caption", UiThemeFactory.COL_DOSSIER)
 	acc_f_lbl.name = "AccountFighterLabel"
 	edit_vbox.add_child(acc_f_lbl)
 
@@ -1008,6 +1013,7 @@ func _build_tab_account(parent: VBoxContainer) -> void:
 	)
 
 	_account_feedback_lbl = Label.new()
+	_account_feedback_lbl.name = "AccountFeedbackLabel"
 	_account_feedback_lbl.visible = false
 	_account_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_caption(_account_feedback_lbl)
@@ -1375,8 +1381,10 @@ func _refresh_onboarding_tag_feedback(raw_tag: String) -> void:
 func _set_account_feedback(text: String, color: Color, is_error: bool = false) -> void:
 	if _account_feedback_lbl == null:
 		return
+	var effective_error: bool = is_error or (color == UiThemeFactory.COL_DANGER)
 	UiThemeFactory.set_accessibility_live(
-		_account_feedback_lbl, AccessibilityServer.LIVE_ASSERTIVE if is_error else AccessibilityServer.LIVE_POLITE
+		_account_feedback_lbl,
+		AccessibilityServer.LIVE_ASSERTIVE if effective_error else AccessibilityServer.LIVE_POLITE
 	)
 	_account_feedback_lbl.text = text
 	UiThemeFactory.set_text_color(_account_feedback_lbl, color)
