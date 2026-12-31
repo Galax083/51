@@ -288,6 +288,11 @@ jobs:
           set -euo pipefail
           python3 tools/lint_ui_theme_overrides.py
 
+      - name: Run repository pre-commit checks
+        run: |
+          set -euo pipefail
+          python3 tools/pre_commit_check.py --all
+
   lint-and-guardrails:
     name: Lint, Format & Secret Guardrails
     runs-on: ubuntu-latest

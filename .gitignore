@@ -7,6 +7,14 @@
 builds/
 *.translation
 
+# Build artifacts & release archives
+*.exe
+*.pck
+*.dll
+*.msi
+*.zip
+*.7z
+
 # OS / Editor files
 .DS_Store
 Thumbs.db
