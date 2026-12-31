@@ -9,25 +9,6 @@ signal overlay_closed
 
 const TOURNAMENT_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
 
-const PRESET_OPTIONS: Array[Dictionary] = [
-	{"id": "low", "label": "SETTINGS_PRESET_LOW"},
-	{"id": "medium", "label": "SETTINGS_PRESET_MEDIUM"},
-	{"id": "high", "label": "SETTINGS_PRESET_HIGH"},
-	{"id": "ultra", "label": "SETTINGS_PRESET_ULTRA"},
-]
-
-const WINDOW_MODE_OPTIONS: Array[Dictionary] = [
-	{"id": "windowed", "label": "SETTINGS_WIN_WINDOWED"},
-	{"id": "borderless", "label": "SETTINGS_WIN_BORDERLESS"},
-	{"id": "fullscreen", "label": "SETTINGS_WIN_FULLSCREEN"},
-]
-
-const SCALING_MODE_OPTIONS: Array[Dictionary] = [
-	{"id": "bilinear", "label": "Bilinear"},
-	{"id": "fsr", "label": "FSR 1.0"},
-	{"id": "fsr2", "label": "FSR 2.2"},
-]
-
 var _time_acc: float = 0.0
 var _terminal_theme: Theme = null
 var _ui_root: Control
@@ -52,8 +33,6 @@ var _active_tournament_tab: String = "roster"
 var _id_badge_btn: Button
 var _id_me_terminal: IdMeTerminalOverlay = null
 var _music_mute_btn: Button = null
-var _settings_music_muted_chk: CheckButton = null
-var _settings_music_value_lbl: Label = null
 var _vignette_rect: ColorRect
 var _badge_lbl: Label = null
 var _subtitle_lbl: Label = null
@@ -88,15 +67,41 @@ var _loading_active: bool = false
 var _loading_path: String = ""
 var _loading_progress: Array = []
 
-# Stato rimappatura controlli
-var _awaiting_remap_action: String = ""
-var _awaiting_remap_scope: String = ""
-var _awaiting_remap_slot: int = 0
-var _pending_modifier_key: InputEventKey = null
-var _last_remap_info: Dictionary = {}
-var _remap_status_message: String = ""
-var _remap_status_is_swap: bool = false
-var _remap_status_is_warning: bool = false
+# Pannello impostazioni condiviso e delegatori rimappatura
+var _settings_panel: SharedSettingsPanel = null
+
+var _awaiting_remap_action: String:
+	get:
+		return (
+			_settings_panel.awaiting_remap_action
+			if (_settings_panel != null and is_instance_valid(_settings_panel))
+			else ""
+		)
+	set(v):
+		if _settings_panel != null and is_instance_valid(_settings_panel):
+			_settings_panel.awaiting_remap_action = v
+
+var _awaiting_remap_scope: String:
+	get:
+		return (
+			_settings_panel.awaiting_remap_scope
+			if (_settings_panel != null and is_instance_valid(_settings_panel))
+			else ""
+		)
+	set(v):
+		if _settings_panel != null and is_instance_valid(_settings_panel):
+			_settings_panel.awaiting_remap_scope = v
+
+var _awaiting_remap_slot: int:
+	get:
+		return (
+			_settings_panel.awaiting_remap_slot
+			if (_settings_panel != null and is_instance_valid(_settings_panel))
+			else 0
+		)
+	set(v):
+		if _settings_panel != null and is_instance_valid(_settings_panel):
+			_settings_panel.awaiting_remap_slot = v
 
 
 func _get_card_texture(card_key: String, form_id: String = "") -> Texture2D:
@@ -310,10 +315,11 @@ func _on_settings_changed() -> void:
 	if _loading_layer and is_instance_valid(_loading_layer):
 		_loading_layer.theme = _terminal_theme
 	UiThemeFactory.refresh_node_high_contrast(self)
-	if _active_modal_kind == "settings" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
-		_refresh_settings_tab_styles()
+	if _active_modal_kind == "settings" and _settings_panel != null and is_instance_valid(_settings_panel):
 		if _active_settings_tab == "controls":
 			_refresh_settings_tab("controls")
+		elif _active_settings_tab == "audio":
+			_settings_panel.sync_audio_mute_ui()
 
 
 func _build_ui() -> void:
@@ -674,212 +680,10 @@ func _build_loading_overlay() -> void:
 	vb.add_child(_loading_cancel_btn)
 
 
-func _remap_button_name(action_id: String, scope: String, slot_index: int = 0) -> String:
-	if slot_index > 0:
-		return "RemapBtn_%s_%s_alt" % [scope, action_id]
-	return "RemapBtn_%s_%s" % [scope, action_id]
-
-
-func _unbind_button_name(action_id: String, scope: String) -> String:
-	return "UnbindBtn_%s_%s" % [scope, action_id]
-
-
-func _is_modifier_keycode(code: Key) -> bool:
-	return code == KEY_CTRL or code == KEY_SHIFT or code == KEY_ALT or code == KEY_META
-
-
-func _cancel_remap_capture() -> void:
-	var cancelled_action: String = _awaiting_remap_action
-	var cancelled_scope: String = _awaiting_remap_scope
-	var cancelled_slot: int = _awaiting_remap_slot
-	_awaiting_remap_action = ""
-	_awaiting_remap_scope = ""
-	_awaiting_remap_slot = 0
-	_pending_modifier_key = null
-	get_viewport().set_input_as_handled()
-	AudioManager.play_sfx("ui_beep")
-	_refresh_settings_tab("controls", _remap_button_name(cancelled_action, cancelled_scope, cancelled_slot))
-
-
-func _complete_remap_capture(captured_event: InputEvent) -> void:
-	var target_action: String = _awaiting_remap_action
-	var target_scope: String = _awaiting_remap_scope
-	var target_slot: int = _awaiting_remap_slot
-	_awaiting_remap_action = ""
-	_awaiting_remap_scope = ""
-	_awaiting_remap_slot = 0
-	_pending_modifier_key = null
-	if InputManager.remap_action(target_action, captured_event, target_scope, target_slot):
-		AudioManager.play_sfx("ui_select")
-		_last_remap_info = InputManager.get_last_remap_result()
-		_remap_status_is_warning = false
-		if bool(_last_remap_info.get("swapped", false)):
-			_remap_status_is_swap = true
-			_remap_status_message = (
-				tr("SETTINGS_REMAP_SWAPPED_FMT")
-				% [
-					str(_last_remap_info.get("swapped_action_label", "")),
-					str(_last_remap_info.get("action_label", "")),
-					str(_last_remap_info.get("new_label", "")),
-					str(_last_remap_info.get("swapped_to_label", "")),
-				]
-			)
-		else:
-			_remap_status_is_swap = false
-			var scope_lbl: String = (
-				tr("SETTINGS_REMAP_SCOPE_CONTROLLER")
-				if target_scope == InputManager.BINDING_SCOPE_GAMEPAD
-				else tr("SETTINGS_REMAP_SCOPE_PC")
-			)
-			_remap_status_message = (
-				tr("SETTINGS_REMAP_UPDATED_FMT")
-				% [
-					str(_last_remap_info.get("action_label", target_action)),
-					scope_lbl,
-					str(_last_remap_info.get("new_label", "")),
-				]
-			)
-	get_viewport().set_input_as_handled()
-	_refresh_settings_tab("controls", _remap_button_name(target_action, target_scope, target_slot))
-
-
-func _handle_unbind_action(action_id: String, scope: String, slot_index: int = -1, focus_target: String = "") -> void:
-	_awaiting_remap_action = ""
-	_awaiting_remap_scope = ""
-	_awaiting_remap_slot = 0
-	_pending_modifier_key = null
-	var ok: bool = InputManager.unbind_action(action_id, scope, slot_index)
-	_last_remap_info = InputManager.get_last_remap_result()
-	_remap_status_is_swap = false
-	if ok:
-		_remap_status_is_warning = false
-		var scope_lbl: String = (
-			tr("SETTINGS_REMAP_SCOPE_CONTROLLER")
-			if scope == InputManager.BINDING_SCOPE_GAMEPAD
-			else tr("SETTINGS_REMAP_SCOPE_PC")
-		)
-		_remap_status_message = (
-			tr("SETTINGS_REMAP_UNBOUND_FMT")
-			% [
-				str(_last_remap_info.get("action_label", action_id)),
-				scope_lbl,
-			]
-		)
-		AudioManager.play_sfx("ui_select")
-	elif bool(_last_remap_info.get("blocked", false)):
-		_remap_status_is_warning = true
-		_remap_status_message = tr("SETTINGS_REMAP_PAUSE_PROTECTED")
-		AudioManager.play_sfx("ui_beep")
-	var next_focus: String = focus_target if not focus_target.is_empty() else _unbind_button_name(action_id, scope)
-	_refresh_settings_tab("controls", next_focus)
-
-
 func _input(event: InputEvent) -> void:
-	if not _awaiting_remap_action.is_empty():
-		var is_esc_key: bool = false
-		if event is InputEventKey:
-			var ke_chk := event as InputEventKey
-			if ke_chk.pressed and not ke_chk.echo:
-				var chk_code: Key = ke_chk.physical_keycode if ke_chk.physical_keycode != 0 else ke_chk.keycode
-				if chk_code == KEY_ESCAPE:
-					is_esc_key = true
-		var is_ui_cancel: bool = event.is_action_pressed("ui_cancel")
-		var is_pad_cancel: bool = false
-		if event is InputEventJoypadButton:
-			var jb_chk := event as InputEventJoypadButton
-			if (
-				jb_chk.pressed
-				and (
-					jb_chk.button_index == JOY_BUTTON_B
-					or (
-						_awaiting_remap_scope != InputManager.BINDING_SCOPE_GAMEPAD
-						and (jb_chk.button_index == JOY_BUTTON_BACK or jb_chk.button_index == JOY_BUTTON_START)
-					)
-				)
-			):
-				is_pad_cancel = true
-		if is_esc_key or is_ui_cancel or is_pad_cancel:
-			_cancel_remap_capture()
+	if _settings_panel != null and is_instance_valid(_settings_panel) and _settings_panel.is_listening_for_remap():
+		if _settings_panel.handle_remap_input(event):
 			return
-
-		if _awaiting_remap_scope == InputManager.BINDING_SCOPE_GAMEPAD:
-			if event is InputEventJoypadButton:
-				var jb := event as InputEventJoypadButton
-				if not jb.pressed:
-					return
-				_complete_remap_capture(jb)
-				return
-			if event is InputEventJoypadMotion:
-				var jm := event as InputEventJoypadMotion
-				if absf(jm.axis_value) < InputManager.stick_deadzone:
-					return
-				_complete_remap_capture(jm)
-				return
-			if event is InputEventKey:
-				var gke := event as InputEventKey
-				if gke.pressed and not gke.echo:
-					var gcode: Key = gke.physical_keycode if gke.physical_keycode != 0 else gke.keycode
-					if gcode == KEY_DELETE:
-						var tgt_act := _awaiting_remap_action
-						var tgt_sc := _awaiting_remap_scope
-						var tgt_sl := _awaiting_remap_slot
-						get_viewport().set_input_as_handled()
-						_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
-						return
-					get_viewport().set_input_as_handled()
-				return
-			if event is InputEventMouseButton:
-				if (event as InputEventMouseButton).pressed:
-					get_viewport().set_input_as_handled()
-				return
-			return
-		if event is InputEventKey:
-			var ke := event as InputEventKey
-			var code: Key = ke.physical_keycode if ke.physical_keycode != 0 else ke.keycode
-			if ke.pressed:
-				if ke.echo:
-					get_viewport().set_input_as_handled()
-					return
-				if code == KEY_DELETE and not ke.ctrl_pressed and not ke.alt_pressed and not ke.shift_pressed:
-					var tgt_act := _awaiting_remap_action
-					var tgt_sc := _awaiting_remap_scope
-					var tgt_sl := _awaiting_remap_slot
-					get_viewport().set_input_as_handled()
-					_handle_unbind_action(tgt_act, tgt_sc, tgt_sl, _remap_button_name(tgt_act, tgt_sc, tgt_sl))
-					return
-				if _is_modifier_keycode(code):
-					_pending_modifier_key = ke.duplicate() as InputEventKey
-					get_viewport().set_input_as_handled()
-					return
-				_pending_modifier_key = null
-				_complete_remap_capture(ke)
-				return
-			if _pending_modifier_key != null and _is_modifier_keycode(code):
-				var pending_code: Key = (
-					_pending_modifier_key.physical_keycode
-					if _pending_modifier_key.physical_keycode != 0
-					else _pending_modifier_key.keycode
-				)
-				if pending_code == code:
-					var standalone := InputEventKey.new()
-					standalone.physical_keycode = code
-					standalone.keycode = code
-					standalone.pressed = true
-					_complete_remap_capture(standalone)
-					return
-			return
-		if event is InputEventMouseButton:
-			var mb := event as InputEventMouseButton
-			if not mb.pressed:
-				return
-			_pending_modifier_key = null
-			_complete_remap_capture(mb)
-			return
-		if event is InputEventJoypadButton:
-			if (event as InputEventJoypadButton).pressed:
-				get_viewport().set_input_as_handled()
-			return
-		return
 	if _loading_layer != null and _loading_layer.visible:
 		if _loading_focus_scope.handle_input(event):
 			return
@@ -936,20 +740,9 @@ func _on_music_mute_changed(_is_muted: bool) -> void:
 		_refresh_album_tab("jukebox")
 
 
-func _format_music_volume_label(volume: float, muted: bool) -> String:
-	var pct_text: String = "%d%%" % int(roundf(volume * 100.0))
-	return "%s (MUTO)" % pct_text if muted else pct_text
-
-
 func _sync_settings_audio_mute_ui() -> void:
-	var muted: bool = AudioManager.is_music_muted()
-	if _settings_music_muted_chk != null and is_instance_valid(_settings_music_muted_chk):
-		_settings_music_muted_chk.set_pressed_no_signal(muted)
-	if _settings_music_value_lbl != null and is_instance_valid(_settings_music_value_lbl):
-		_settings_music_value_lbl.text = _format_music_volume_label(GameState.music_volume, muted)
-		UiThemeFactory.set_text_color(
-			_settings_music_value_lbl, UiThemeFactory.COL_WARN if muted else UiThemeFactory.COL_TEXT
-		)
+	if _settings_panel != null and is_instance_valid(_settings_panel):
+		_settings_panel.sync_audio_mute_ui()
 
 
 func _update_music_mute_button() -> void:
@@ -1025,9 +818,8 @@ func _on_locale_changed(_new_locale: String) -> void:
 		return
 	match _active_modal_kind:
 		"settings":
-			var stab := _active_settings_tab
-			_active_modal_kind = ""
-			_open_settings_modal(stab if not stab.is_empty() else "video")
+			if _modal_title != null:
+				_modal_title.text = tr("SETTINGS_MODAL_TITLE")
 		"album":
 			var atab := _active_album_tab
 			_active_modal_kind = ""
@@ -1054,14 +846,7 @@ func _clear_container_children(container: Node) -> void:
 func _clear_modal_body() -> void:
 	_preview_rig = null
 	_preview_mount = null
-	_awaiting_remap_action = ""
-	_awaiting_remap_scope = ""
-	_awaiting_remap_slot = 0
-	_pending_modifier_key = null
-	_last_remap_info.clear()
-	_remap_status_message = ""
-	_remap_status_is_swap = false
-	_remap_status_is_warning = false
+	_settings_panel = null
 	_active_modal_kind = ""
 	_modal_tab_buttons.clear()
 	_modal_tab_content = null
@@ -1260,31 +1045,6 @@ func _tab_content_root() -> VBoxContainer:
 	return _modal_body
 
 
-func _add_settings_row(label_text: String) -> HBoxContainer:
-	var row := UiThemeFactory.make_hbox(12)
-	_tab_content_root().add_child(row)
-	var lbl := Label.new()
-	lbl.text = label_text
-	lbl.custom_minimum_size = Vector2(260, 0)
-	row.add_child(lbl)
-	return row
-
-
-func _refresh_settings_tab_styles() -> void:
-	for tab_def: Dictionary in [
-		{"id": "video", "label": tr("SETTINGS_TAB_VIDEO")},
-		{"id": "audio", "label": tr("SETTINGS_TAB_AUDIO")},
-		{"id": "controls", "label": tr("SETTINGS_TAB_CONTROLS")},
-		{"id": "accessibility", "label": tr("SETTINGS_TAB_ACCESSIBILITY")},
-	]:
-		var tid: String = str(tab_def["id"])
-		var b: Button = _modal_tab_buttons.get(tid, null) as Button
-		if b == null or not is_instance_valid(b):
-			continue
-		b.text = str(tab_def["label"]) + ("  ●" if _active_settings_tab == tid else "")
-		UiThemeFactory.style_tab_button(b, _active_settings_tab == tid, UiThemeFactory.COL_ACCENT)
-
-
 func _wire_modal_focus_neighbors(ordered_tab_ids: Array[String], grid_columns: int = 1) -> void:
 	var tab_ctrls: Array[Control] = []
 	for tid: String in ordered_tab_ids:
@@ -1311,786 +1071,42 @@ func _wire_modal_focus_neighbors(ordered_tab_ids: Array[String], grid_columns: i
 			UiFocusManager.link_vertical(tab_ctrls, [content_ctrls[0]])
 
 
+func _on_shared_settings_tab_changed(tab_id: String) -> void:
+	_active_settings_tab = tab_id
+
+
 func _refresh_settings_tab(active_tab: String, restore_focus_name: String = "") -> void:
-	if _active_modal_kind != "settings" or _modal_tab_content == null or not is_instance_valid(_modal_tab_content):
+	if _active_modal_kind != "settings" or _settings_panel == null or not is_instance_valid(_settings_panel):
 		_open_settings_modal(active_tab)
 		return
-	var target_key: String = restore_focus_name
-	if target_key.is_empty() and _active_settings_tab == active_tab:
-		target_key = _modal_focus_scope.capture_focus_key(_modal_tab_content)
 	_active_settings_tab = active_tab
-	_refresh_settings_tab_styles()
-	_clear_container_children(_modal_tab_content)
-	match _active_settings_tab:
-		"video":
-			_build_settings_video_tab()
-		"audio":
-			_build_settings_audio_tab()
-		"controls":
-			_build_settings_controls_tab()
-		"accessibility":
-			_build_settings_accessibility_tab()
-	_wire_modal_focus_neighbors(["video", "audio", "controls", "accessibility"], 1)
-	if not target_key.is_empty():
-		var fallback_tab: Control = _modal_tab_buttons.get(_active_settings_tab, null) as Control
-		if not _modal_focus_scope.restore_focus_by_key(_modal_tab_content, target_key, fallback_tab):
-			var target_ctrl: Control = UiFocusManager.find_control_by_name(_modal_tab_content, target_key)
-			if target_ctrl != null:
-				UiFocusManager.grab_focus_deferred(target_ctrl)
-			elif fallback_tab != null:
-				UiFocusManager.grab_focus_deferred(fallback_tab)
+	_settings_panel.select_tab(active_tab, restore_focus_name)
+	_modal_tab_content = _settings_panel.get_tab_content_container()
 
 
 func _open_settings_modal(active_tab: String = "video") -> void:
-	if _active_modal_kind == "settings" and _modal_tab_content != null and is_instance_valid(_modal_tab_content):
+	if _active_modal_kind == "settings" and _settings_panel != null and is_instance_valid(_settings_panel):
 		_refresh_settings_tab(active_tab)
 		return
 	_clear_modal_body()
 	_active_modal_kind = "settings"
 	_active_settings_tab = active_tab
 
-	var lang_row := UiThemeFactory.make_hbox(12)
-	_modal_body.add_child(lang_row)
-	var lang_lbl := Label.new()
-	lang_lbl.text = tr("SETTINGS_LANGUAGE")
-	lang_lbl.custom_minimum_size = Vector2(260, 0)
-	lang_row.add_child(lang_lbl)
-	var lang_opt := OptionButton.new()
-	lang_opt.name = "LanguageSelect"
-	lang_opt.custom_minimum_size = Vector2(240, 32)
-	var lang_sel := 0
-	for i in range(GameState.LOCALE_OPTIONS.size()):
-		var opt: Dictionary = GameState.LOCALE_OPTIONS[i]
-		lang_opt.add_item(str(opt["label"]), i)
-		if str(opt["id"]) == GameState.locale:
-			lang_sel = i
-	lang_opt.selected = lang_sel
-	lang_opt.item_selected.connect(
-		func(idx: int):
-			var chosen := str(GameState.LOCALE_OPTIONS[idx]["id"])
-			AudioManager.play_sfx("ui_select")
-			GameState.set_locale(chosen, true)
-	)
-	lang_row.add_child(lang_opt)
+	_settings_panel = SharedSettingsPanel.new()
+	_settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	_settings_panel.configure(false, false, active_tab, _modal_focus_scope)
+	_settings_panel.tab_changed.connect(_on_shared_settings_tab_changed)
+	_modal_body.add_child(_settings_panel)
+	_settings_panel.set_external_focus_anchors(_modal_close_btn)
+	_modal_tab_content = _settings_panel.get_tab_content_container()
 
-	var tabs := UiThemeFactory.make_hbox(8)
-	_modal_body.add_child(tabs)
-
-	for t: Dictionary in [
-		{"id": "video", "label": tr("SETTINGS_TAB_VIDEO")},
-		{"id": "audio", "label": tr("SETTINGS_TAB_AUDIO")},
-		{"id": "controls", "label": tr("SETTINGS_TAB_CONTROLS")},
-		{"id": "accessibility", "label": tr("SETTINGS_TAB_ACCESSIBILITY")},
-	]:
-		var tid: String = str(t["id"])
-		var b := Button.new()
-		b.name = "SettingsTab_" + tid
-		b.pressed.connect(
-			func() -> void:
-				AudioManager.play_sfx("ui_beep")
-				_refresh_settings_tab(tid)
-		)
-		tabs.add_child(b)
-		_modal_tab_buttons[tid] = b
-
-	_modal_tab_content = UiThemeFactory.make_vbox(10)
-	_modal_tab_content.name = "SettingsTabContent"
-	_modal_tab_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_modal_body.add_child(_modal_tab_content)
-
-	_refresh_settings_tab(active_tab)
-	var initial_tab_btn: Control = _modal_tab_buttons.get(_active_settings_tab, null) as Control
+	var initial_tab_btn: Control = _settings_panel.get_tab_button(_active_settings_tab)
 	_show_modal(tr("SETTINGS_MODAL_TITLE"), false, initial_tab_btn)
+	_settings_panel.wire_focus_neighbors()
 
 
-func _build_settings_video_tab() -> void:
-	var preset_row := _add_settings_row(tr("SETTINGS_VIDEO_PRESET"))
-	var preset_opt := OptionButton.new()
-	preset_opt.name = "VideoPresetOption"
-	preset_opt.custom_minimum_size = Vector2(240, 32)
-	var p_sel := 2
-	for i in range(PRESET_OPTIONS.size()):
-		preset_opt.add_item(tr(str(PRESET_OPTIONS[i]["label"])), i)
-		if str(PRESET_OPTIONS[i]["id"]) == GameState.graphics_preset:
-			p_sel = i
-	preset_opt.selected = p_sel
-	preset_opt.item_selected.connect(
-		func(idx: int):
-			GameState.set_setting("graphics_preset", str(PRESET_OPTIONS[idx]["id"]))
-			AudioManager.play_sfx("ui_select")
-			_refresh_settings_tab("video", "VideoPresetOption")
-	)
-	preset_row.add_child(preset_opt)
-
-	var res_row := _add_settings_row(tr("SETTINGS_VIDEO_RESOLUTION"))
-	var res_opt := OptionButton.new()
-	res_opt.name = "VideoResOption"
-	res_opt.custom_minimum_size = Vector2(240, 32)
-	for i in range(GameState.VIDEO_RESOLUTIONS.size()):
-		var rv: Vector2i = GameState.VIDEO_RESOLUTIONS[i]
-		res_opt.add_item("%dx%d" % [rv.x, rv.y], i)
-	res_opt.selected = clampi(GameState.resolution_index, 0, GameState.VIDEO_RESOLUTIONS.size() - 1)
-	res_opt.item_selected.connect(
-		func(idx: int):
-			GameState.set_setting("resolution_index", idx)
-			AudioManager.play_sfx("ui_beep")
-	)
-	res_row.add_child(res_opt)
-
-	var wm_row := _add_settings_row(tr("SETTINGS_VIDEO_WINDOW_MODE"))
-	var wm_opt := OptionButton.new()
-	wm_opt.name = "VideoWindowModeOption"
-	wm_opt.custom_minimum_size = Vector2(240, 32)
-	var wm_sel := 0
-	for i in range(WINDOW_MODE_OPTIONS.size()):
-		wm_opt.add_item(tr(str(WINDOW_MODE_OPTIONS[i]["label"])), i)
-		if str(WINDOW_MODE_OPTIONS[i]["id"]) == GameState.window_mode:
-			wm_sel = i
-	wm_opt.selected = wm_sel
-	wm_opt.item_selected.connect(
-		func(idx: int):
-			GameState.set_setting("window_mode", str(WINDOW_MODE_OPTIONS[idx]["id"]))
-			AudioManager.play_sfx("ui_beep")
-	)
-	wm_row.add_child(wm_opt)
-
-	var sc_row := _add_settings_row(tr("SETTINGS_VIDEO_UPSCALING"))
-	var sc_opt := OptionButton.new()
-	sc_opt.name = "VideoScalingOption"
-	sc_opt.custom_minimum_size = Vector2(240, 32)
-	var sc_sel := 2
-	for i in range(SCALING_MODE_OPTIONS.size()):
-		sc_opt.add_item(str(SCALING_MODE_OPTIONS[i]["label"]), i)
-		if str(SCALING_MODE_OPTIONS[i]["id"]) == GameState.scaling_3d_mode:
-			sc_sel = i
-	sc_opt.selected = sc_sel
-	sc_opt.item_selected.connect(
-		func(idx: int):
-			GameState.set_setting("scaling_3d_mode", str(SCALING_MODE_OPTIONS[idx]["id"]))
-			AudioManager.play_sfx("ui_beep")
-	)
-	sc_row.add_child(sc_opt)
-
-	var scale_row := _add_settings_row(tr("SETTINGS_VIDEO_SCALE_3D"))
-	var scale_sl := HSlider.new()
-	scale_sl.name = "VideoScaleSlider"
-	scale_sl.min_value = 0.50
-	scale_sl.max_value = 1.00
-	scale_sl.step = 0.05
-	scale_sl.value = GameState.scaling_3d_scale
-	scale_sl.custom_minimum_size = Vector2(260, 24)
-	var scale_val := Label.new()
-	scale_val.text = "%d%%" % int(roundf(GameState.scaling_3d_scale * 100.0))
-	scale_val.custom_minimum_size = Vector2(60, 0)
-	scale_sl.value_changed.connect(
-		func(v: float):
-			scale_val.text = "%d%%" % int(roundf(v * 100.0))
-			GameState.set_setting("scaling_3d_scale", v)
-	)
-	scale_row.add_child(scale_sl)
-	scale_row.add_child(scale_val)
-
-	var fps_row := _add_settings_row(tr("SETTINGS_VIDEO_FPS_CAP"))
-	var fps_opt := OptionButton.new()
-	fps_opt.name = "VideoFpsOption"
-	fps_opt.custom_minimum_size = Vector2(240, 32)
-	var fps_sel := 0
-	for i in range(GameState.FPS_CAP_OPTIONS.size()):
-		var cap: int = int(GameState.FPS_CAP_OPTIONS[i])
-		fps_opt.add_item(tr("SETTINGS_VIDEO_FPS_UNLIMITED") if cap == 0 else ("%d FPS" % cap), i)
-		if cap == GameState.fps_cap:
-			fps_sel = i
-	fps_opt.selected = fps_sel
-	fps_opt.item_selected.connect(
-		func(idx: int):
-			GameState.set_setting("fps_cap", int(GameState.FPS_CAP_OPTIONS[idx]))
-			AudioManager.play_sfx("ui_beep")
-	)
-	fps_row.add_child(fps_opt)
-
-	var toggles := [
-		{"key": "vsync_enabled", "label": tr("SETTINGS_VIDEO_VSYNC"), "val": GameState.vsync_enabled},
-		{"key": "auto_camera", "label": tr("SETTINGS_VIDEO_AUTO_CAMERA"), "val": GameState.auto_camera},
-		{"key": "outline_enabled", "label": tr("SETTINGS_VIDEO_OUTLINE"), "val": GameState.outline_enabled},
-		{"key": "gore_enabled", "label": tr("SETTINGS_VIDEO_GORE"), "val": GameState.gore_enabled},
-		{"key": "bloom_enabled", "label": tr("SETTINGS_VIDEO_BLOOM"), "val": GameState.bloom_enabled},
-		{"key": "ssao_enabled", "label": tr("SETTINGS_VIDEO_SSAO"), "val": GameState.ssao_enabled},
-		{
-			"key": "volumetric_fog_enabled",
-			"label": tr("SETTINGS_VIDEO_VOL_FOG"),
-			"val": GameState.volumetric_fog_enabled
-		},
-	]
-	for t in toggles:
-		var chk := CheckButton.new()
-		chk.name = "VideoToggle_" + str(t["key"])
-		chk.text = str(t["label"])
-		chk.button_pressed = bool(t["val"])
-		var tkey := str(t["key"])
-		chk.toggled.connect(
-			func(pressed: bool):
-				GameState.set_setting(tkey, pressed)
-				AudioManager.play_sfx("ui_beep")
-		)
-		_tab_content_root().add_child(chk)
-
-
-func _build_settings_audio_tab() -> void:
-	_settings_music_muted_chk = null
-	_settings_music_value_lbl = null
-	var sliders := [
-		{"key": "master_volume", "label": tr("SETTINGS_AUDIO_MASTER"), "val": GameState.master_volume},
-		{"key": "music_volume", "label": tr("SETTINGS_AUDIO_MUSIC"), "val": GameState.music_volume},
-		{"key": "voice_volume", "label": tr("SETTINGS_AUDIO_VOICE"), "val": GameState.voice_volume},
-		{"key": "sfx_volume", "label": tr("SETTINGS_AUDIO_SFX"), "val": GameState.sfx_volume},
-		{"key": "ambience_volume", "label": tr("SETTINGS_AUDIO_AMBIENCE"), "val": GameState.ambience_volume},
-		{"key": "ui_volume", "label": tr("SETTINGS_AUDIO_UI"), "val": GameState.ui_volume},
-	]
-	for s in sliders:
-		var skey := str(s["key"])
-		var row := _add_settings_row(str(s["label"]))
-		var sl := HSlider.new()
-		sl.name = "AudioSlider_" + skey
-		sl.min_value = 0.0
-		sl.max_value = 1.0
-		sl.step = 0.05
-		sl.value = float(s["val"])
-		sl.custom_minimum_size = Vector2(280, 24)
-		var pct := Label.new()
-		pct.name = "AudioValue_" + skey
-		if skey == "music_volume":
-			pct.text = _format_music_volume_label(float(s["val"]), GameState.music_muted)
-			UiThemeFactory.set_text_color(
-				pct, UiThemeFactory.COL_WARN if GameState.music_muted else UiThemeFactory.COL_TEXT
-			)
-			_settings_music_value_lbl = pct
-		else:
-			pct.text = "%d%%" % int(roundf(float(s["val"]) * 100.0))
-		pct.custom_minimum_size = Vector2(60, 0)
-		sl.value_changed.connect(
-			func(v: float):
-				if skey == "music_volume":
-					pct.text = _format_music_volume_label(v, GameState.music_muted)
-				else:
-					pct.text = "%d%%" % int(roundf(v * 100.0))
-				GameState.set_setting(skey, v)
-		)
-		row.add_child(sl)
-		row.add_child(pct)
-
-	var music_muted_chk := CheckButton.new()
-	music_muted_chk.name = "AudioMusicMutedCheck"
-	music_muted_chk.text = "Silenzia musica (Muto) [M]"
-	music_muted_chk.button_pressed = GameState.music_muted
-	music_muted_chk.toggled.connect(
-		func(pressed: bool):
-			AudioManager.set_music_muted(pressed)
-			if not pressed and AudioManager.get_current_track().is_empty():
-				AudioManager.play_music("slug_lofi")
-			AudioManager.play_sfx("ui_beep")
-	)
-	_settings_music_muted_chk = music_muted_chk
-	_tab_content_root().add_child(music_muted_chk)
-
-	var autoplay_chk := CheckButton.new()
-	autoplay_chk.name = "AutoplayTitleMusicCheck"
-	autoplay_chk.text = "Avvia musica automaticamente nella schermata iniziale"
-	autoplay_chk.button_pressed = GameState.autoplay_title_music
-	autoplay_chk.toggled.connect(
-		func(pressed: bool):
-			GameState.set_setting("autoplay_title_music", pressed)
-			AudioManager.play_sfx("ui_beep")
-	)
-	_tab_content_root().add_child(autoplay_chk)
-
-
-func _build_settings_controls_tab() -> void:
-	var tab_root: VBoxContainer = _tab_content_root()
-
-	# 1. Fascia controlli compatta superiore (Preset PC, Deadzone, Vibrazione)
-	var strip_panel := PanelContainer.new()
-	var strip_sb := UiThemeFactory.make_panel_style(
-		Color(1.0, 1.0, 1.0, 0.14), Color(0.055, 0.078, 0.105, 0.88), 1, 14, 12, 8
-	)
-	UiThemeFactory.apply_panel_style(strip_panel, strip_sb)
-	tab_root.add_child(strip_panel)
-
-	var strip_vb := UiThemeFactory.make_vbox(6)
-	strip_panel.add_child(strip_vb)
-
-	var toggles_row := UiThemeFactory.make_hbox(18)
-	strip_vb.add_child(toggles_row)
-
-	var preset_chk := CheckButton.new()
-	preset_chk.name = "ControlsPresetCheck"
-	preset_chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preset_chk.text = tr("SETTINGS_CONTROLS_KB_ONLY")
-	preset_chk.button_pressed = GameState.input_preset == "keyboard_only"
-	preset_chk.toggled.connect(
-		func(pressed: bool):
-			var preset_id := "keyboard_only" if pressed else "pc_primary"
-			GameState.set_setting("input_preset", preset_id)
-			_last_remap_info.clear()
-			_remap_status_is_swap = false
-			_remap_status_is_warning = false
-			_remap_status_message = (
-				tr("SETTINGS_REMAP_PRESET_UPDATED_FMT")
-				% (tr("SETTINGS_PRESET_KB_ONLY_SHORT") if pressed else tr("SETTINGS_PRESET_KBM_SHORT"))
-			)
-			AudioManager.play_sfx("ui_beep")
-			_refresh_settings_tab("controls", "ControlsPresetCheck")
-	)
-	toggles_row.add_child(preset_chk)
-
-	var vib_chk := CheckButton.new()
-	vib_chk.name = "ControlsVibrationCheck"
-	vib_chk.text = tr("SETTINGS_CONTROLS_VIBRATION")
-	vib_chk.button_pressed = GameState.vibration_enabled
-	vib_chk.toggled.connect(
-		func(pressed: bool):
-			GameState.set_setting("vibration_enabled", pressed)
-			AudioManager.play_sfx("ui_beep")
-	)
-	toggles_row.add_child(vib_chk)
-
-	var hc: bool = UiThemeFactory.is_high_contrast()
-	var dz_row := UiThemeFactory.make_hbox(12)
-	strip_vb.add_child(dz_row)
-
-	var dz_title := UiThemeFactory.make_label(
-		tr("SETTINGS_CONTROLS_DEADZONE"),
-		"label",
-		UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED,
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
-	)
-	dz_title.custom_minimum_size = Vector2(220, 0)
-	dz_row.add_child(dz_title)
-
-	var dz_sl := HSlider.new()
-	dz_sl.name = "ControlsDeadzoneSlider"
-	dz_sl.min_value = 0.10
-	dz_sl.max_value = 0.50
-	dz_sl.step = 0.05
-	dz_sl.value = GameState.stick_deadzone
-	dz_sl.custom_minimum_size = Vector2(260, 22)
-	var dz_lbl := UiThemeFactory.make_label(
-		"%d%%" % int(roundf(GameState.stick_deadzone * 100.0)),
-		"label",
-		UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_ACCENT,
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
-	)
-	dz_lbl.name = "ControlsDeadzoneValueLabel"
-	dz_lbl.custom_minimum_size = Vector2(56, 0)
-	dz_sl.value_changed.connect(
-		func(v: float):
-			dz_lbl.text = "%d%%" % int(roundf(v * 100.0))
-			GameState.set_setting("stick_deadzone", v)
-	)
-	dz_row.add_child(dz_sl)
-	dz_row.add_child(dz_lbl)
-
-	# 2. Banner istruzioni (ciano) + conferma scambio conflitti (verde fosforo)
-	var hint_text := ""
-	if not _awaiting_remap_action.is_empty():
-		var awaiting_scope_lbl := (
-			tr("SETTINGS_REMAP_SCOPE_CONTROLLER")
-			if _awaiting_remap_scope == InputManager.BINDING_SCOPE_GAMEPAD
-			else tr("SETTINGS_REMAP_SCOPE_PC")
-		)
-		var awaiting_action_lbl := _awaiting_remap_action
-		for e_it in InputManager.REMAPPABLE_ACTIONS:
-			if str(e_it.get("action", "")) == _awaiting_remap_action:
-				awaiting_action_lbl = InputManager.get_action_label(e_it)
-				break
-		hint_text = tr("SETTINGS_REMAP_LISTENING_FMT") % [awaiting_action_lbl, awaiting_scope_lbl]
-	else:
-		hint_text = tr("SETTINGS_CONTROLS_REMAP_HINT")
-	var hint := UiThemeFactory.make_label(hint_text, "label", UiThemeFactory.COL_CYAN)
-	hint.name = "ControlsRemapHintLabel"
-	tab_root.add_child(hint)
-
-	if not _remap_status_message.is_empty():
-		var status_panel := PanelContainer.new()
-		status_panel.name = "ControlsRemapStatusBanner"
-		var border_col: Color = (
-			UiThemeFactory.COL_DANGER
-			if _remap_status_is_warning
-			else (UiThemeFactory.COL_ACCENT if _remap_status_is_swap else UiThemeFactory.COL_CYAN)
-		)
-		var bg_col: Color = (
-			Color(0.22, 0.05, 0.06, 0.90)
-			if _remap_status_is_warning
-			else (Color(0.04, 0.16, 0.08, 0.90) if _remap_status_is_swap else Color(0.04, 0.14, 0.20, 0.88))
-		)
-		var status_sb := UiThemeFactory.make_panel_style(border_col, bg_col, 1, 14, 12, 6)
-		UiThemeFactory.apply_panel_style(status_panel, status_sb)
-		tab_root.add_child(status_panel)
-
-		var status_lbl := UiThemeFactory.make_label(_remap_status_message, "label", border_col)
-		status_lbl.name = "ControlsRemapStatusLabel"
-		status_panel.add_child(status_lbl)
-
-	# 3. Tabella rimappatura a doppia colonna con slot Primario/Secondario e Unbind
-	var header_panel := PanelContainer.new()
-	header_panel.name = "ControlsTableHeader"
-	var header_sb := UiThemeFactory.make_panel_style(
-		Color(1.0, 1.0, 1.0, 0.14), Color(0.04, 0.06, 0.085, 0.94), 1, 14, 12, 6
-	)
-	UiThemeFactory.apply_panel_style(header_panel, header_sb)
-	tab_root.add_child(header_panel)
-
-	var header_row := UiThemeFactory.make_hbox(12)
-	header_panel.add_child(header_row)
-
-	var muted_col: Color = UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED
-	var h_action := UiThemeFactory.make_label(
-		tr("SETTINGS_REMAP_COL_ACTION"), "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
-	)
-	h_action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header_row.add_child(h_action)
-
-	var h_pc := UiThemeFactory.make_label(
-		tr("SETTINGS_REMAP_COL_PC"), "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
-	)
-	h_pc.custom_minimum_size = Vector2(256, 0)
-	h_pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header_row.add_child(h_pc)
-
-	var h_gp := UiThemeFactory.make_label(
-		tr("SETTINGS_REMAP_COL_CONTROLLER"), "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
-	)
-	h_gp.custom_minimum_size = Vector2(256, 0)
-	h_gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header_row.add_child(h_gp)
-
-	var table_scroll := ScrollContainer.new()
-	table_scroll.name = "ControlsRemapScroll"
-	table_scroll.custom_minimum_size = Vector2(0, 215 if not _remap_status_message.is_empty() else 252)
-	table_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	table_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	table_scroll.follow_focus = true
-	tab_root.add_child(table_scroll)
-
-	var table_vb := UiThemeFactory.make_vbox(3)
-	table_vb.name = "ControlsRemapTable"
-	table_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	table_scroll.add_child(table_vb)
-
-	var updated_action: String = str(_last_remap_info.get("action", ""))
-	var updated_scope: String = str(_last_remap_info.get("scope", ""))
-	var updated_slot: int = int(_last_remap_info.get("slot", 0))
-	var swapped_action: String = (
-		str(_last_remap_info.get("swapped_action", "")) if bool(_last_remap_info.get("swapped", false)) else ""
-	)
-	var last_category: String = ""
-	var cat_label_keys: Dictionary = {
-		"combat": "SETTINGS_REMAP_CAT_COMBAT",
-		"movement": "SETTINGS_REMAP_CAT_MOVEMENT",
-		"camera": "SETTINGS_REMAP_CAT_CAMERA",
-		"hub_world": "SETTINGS_REMAP_CAT_HUB_WORLD",
-		"menus_training": "SETTINGS_REMAP_CAT_MENUS_TRAINING",
-	}
-
-	for i in range(InputManager.REMAPPABLE_ACTIONS.size()):
-		var entry: Dictionary = InputManager.REMAPPABLE_ACTIONS[i]
-		var action_id := str(entry["action"])
-		var cat_id := str(entry.get("category", "combat"))
-		if cat_id != last_category:
-			last_category = cat_id
-			var cat_hdr := UiThemeFactory.make_label(
-				tr(str(cat_label_keys.get(cat_id, "SETTINGS_REMAP_CAT_COMBAT"))),
-				"caption",
-				UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_CYAN,
-				UiThemeFactory.MAX_TEXT_SCALE,
-				false
-			)
-			cat_hdr.name = "RemapCatHeader_" + cat_id
-			table_vb.add_child(cat_hdr)
-
-		var is_updated_row: bool = action_id == updated_action
-		var row_bg: Color = Color(0.06, 0.088, 0.118, 0.72) if (i % 2 == 1) else Color(0.042, 0.062, 0.086, 0.52)
-		var row_border: Color = UiThemeFactory.COL_CYAN if is_updated_row else Color(1.0, 1.0, 1.0, 0.08)
-
-		var row_panel := PanelContainer.new()
-		row_panel.name = "RemapRow_" + action_id
-		row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var row_sb := UiThemeFactory.make_panel_style(row_border, row_bg, 1, 14, 12, 4)
-		UiThemeFactory.apply_panel_style(row_panel, row_sb)
-		table_vb.add_child(row_panel)
-
-		var row := UiThemeFactory.make_hbox(12)
-		row_panel.add_child(row)
-
-		var label_box := UiThemeFactory.make_hbox(8)
-		label_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label_box)
-
-		var act_lbl := UiThemeFactory.make_label(
-			InputManager.get_action_label(entry),
-			"body",
-			UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
-			UiThemeFactory.MAX_TEXT_SCALE,
-			false
-		)
-		label_box.add_child(act_lbl)
-
-		if is_updated_row:
-			var badge := UiThemeFactory.make_label(
-				tr("SETTINGS_REMAP_BADGE_UPDATED"),
-				"caption",
-				UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_CYAN,
-				UiThemeFactory.MAX_TEXT_SCALE,
-				false
-			)
-			label_box.add_child(badge)
-		elif not swapped_action.is_empty() and action_id == swapped_action:
-			var swap_badge := UiThemeFactory.make_label(
-				tr("SETTINGS_REMAP_BADGE_SWAPPED"),
-				"caption",
-				UiThemeFactory.COL_HC_FOCUS if hc else UiThemeFactory.COL_ACCENT,
-				UiThemeFactory.MAX_TEXT_SCALE,
-				false
-			)
-			label_box.add_child(swap_badge)
-
-		for scope in [InputManager.BINDING_SCOPE_PC, InputManager.BINDING_SCOPE_GAMEPAD]:
-			var scope_box := UiThemeFactory.make_hbox(4)
-			scope_box.custom_minimum_size = Vector2(256, 30)
-			row.add_child(scope_box)
-
-			for slot_idx in range(InputManager.BINDING_SLOT_COUNT):
-				var rbtn := Button.new()
-				rbtn.name = _remap_button_name(action_id, scope, slot_idx)
-				rbtn.custom_minimum_size = Vector2(110 if slot_idx == 0 else 106, 30)
-				rbtn.clip_text = true
-				var is_listening: bool = (
-					_awaiting_remap_action == action_id
-					and _awaiting_remap_scope == scope
-					and _awaiting_remap_slot == slot_idx
-				)
-				var is_updated_cell: bool = (
-					action_id == updated_action
-					and scope == updated_scope
-					and (updated_slot == slot_idx or updated_slot < 0)
-				)
-				var is_swapped_cell: bool = (
-					not swapped_action.is_empty() and action_id == swapped_action and scope == updated_scope
-				)
-				if is_listening:
-					rbtn.text = "[ ... ]"
-					UiThemeFactory.style_remap_slot_button(rbtn, "listening")
-				elif is_updated_cell:
-					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
-					UiThemeFactory.style_remap_slot_button(rbtn, "updated")
-				elif is_swapped_cell:
-					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
-					UiThemeFactory.style_remap_slot_button(rbtn, "swapped")
-				else:
-					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
-					UiThemeFactory.style_remap_slot_button(rbtn, "normal")
-				rbtn.pressed.connect(
-					func():
-						_awaiting_remap_action = action_id
-						_awaiting_remap_scope = scope
-						_awaiting_remap_slot = slot_idx
-						_pending_modifier_key = null
-						AudioManager.play_sfx("ui_beep")
-						_refresh_settings_tab("controls", _remap_button_name(action_id, scope, slot_idx))
-				)
-				scope_box.add_child(rbtn)
-
-			var ubtn := Button.new()
-			ubtn.name = _unbind_button_name(action_id, scope)
-			ubtn.text = "×"
-			ubtn.tooltip_text = tr("SETTINGS_REMAP_UNBIND_TOOLTIP")
-			ubtn.custom_minimum_size = Vector2(32, 30)
-			UiThemeFactory.style_remap_slot_button(ubtn, "unbind")
-			ubtn.pressed.connect(
-				func(): _handle_unbind_action(action_id, scope, -1, _unbind_button_name(action_id, scope))
-			)
-			scope_box.add_child(ubtn)
-
-	# 4. Barra azioni footer con reset separati per PC, Controller e Tutto
-	var footer_row := UiThemeFactory.make_hbox(10)
-	footer_row.name = "ControlsFooterBar"
-	tab_root.add_child(footer_row)
-
-	var footer_tag := UiThemeFactory.make_label(
-		"THE SLAUGHTER~OUT!? // SYSTEM CONFIG", "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
-	)
-	footer_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer_row.add_child(footer_tag)
-
-	var reset_pc_btn := Button.new()
-	reset_pc_btn.name = "ResetPcBindingsBtn"
-	reset_pc_btn.text = tr("SETTINGS_RESET_PC")
-	reset_pc_btn.custom_minimum_size = Vector2(150, 36)
-	reset_pc_btn.pressed.connect(
-		func():
-			InputManager.reset_pc_bindings_to_default()
-			_last_remap_info.clear()
-			_remap_status_is_swap = false
-			_remap_status_is_warning = false
-			_remap_status_message = tr("SETTINGS_REMAP_RESET_PC_DONE")
-			AudioManager.play_sfx("ui_select")
-			_refresh_settings_tab("controls", "ResetPcBindingsBtn")
-	)
-	footer_row.add_child(reset_pc_btn)
-
-	var reset_gp_btn := Button.new()
-	reset_gp_btn.name = "ResetGamepadBindingsBtn"
-	reset_gp_btn.text = tr("SETTINGS_RESET_CONTROLLER")
-	reset_gp_btn.custom_minimum_size = Vector2(185, 36)
-	reset_gp_btn.pressed.connect(
-		func():
-			InputManager.reset_gamepad_bindings_to_default()
-			_last_remap_info.clear()
-			_remap_status_is_swap = false
-			_remap_status_is_warning = false
-			_remap_status_message = tr("SETTINGS_REMAP_RESET_CONTROLLER_DONE")
-			AudioManager.play_sfx("ui_select")
-			_refresh_settings_tab("controls", "ResetGamepadBindingsBtn")
-	)
-	footer_row.add_child(reset_gp_btn)
-
-	var reset_all_btn := Button.new()
-	reset_all_btn.name = "ResetPredefinitiBtn"
-	reset_all_btn.text = tr("SETTINGS_RESET_ALL")
-	reset_all_btn.custom_minimum_size = Vector2(165, 36)
-	UiThemeFactory.style_remap_slot_button(reset_all_btn, "reset_all")
-	reset_all_btn.pressed.connect(
-		func():
-			InputManager.reset_bindings_to_default()
-			_last_remap_info.clear()
-			_remap_status_is_swap = false
-			_remap_status_is_warning = false
-			_remap_status_message = tr("SETTINGS_REMAP_RESET_ALL_DONE")
-			AudioManager.play_sfx("ui_select")
-			_refresh_settings_tab("controls", "ResetPredefinitiBtn")
-	)
-	footer_row.add_child(reset_all_btn)
-
-
-func _build_settings_accessibility_tab() -> void:
-	var tab_root: VBoxContainer = _tab_content_root()
-	var shake_row := _add_settings_row(tr("SETTINGS_ACCESS_SHAKE"))
-	var shake_sl := HSlider.new()
-	shake_sl.name = "AccessShakeSlider"
-	shake_sl.min_value = 0.0
-	shake_sl.max_value = 1.0
-	shake_sl.step = 0.05
-	shake_sl.value = GameState.screen_shake_percent
-	shake_sl.custom_minimum_size = Vector2(280, 24)
-	var shake_lbl := Label.new()
-	shake_lbl.text = "%d%%" % int(roundf(GameState.screen_shake_percent * 100.0))
-	shake_lbl.custom_minimum_size = Vector2(60, 0)
-	shake_sl.value_changed.connect(
-		func(v: float):
-			shake_lbl.text = "%d%%" % int(roundf(v * 100.0))
-			GameState.set_setting("screen_shake_percent", v)
-	)
-	shake_row.add_child(shake_sl)
-	shake_row.add_child(shake_lbl)
-
-	var flash_chk := CheckButton.new()
-	flash_chk.name = "AccessFlashCheck"
-	flash_chk.text = tr("SETTINGS_ACCESS_REDUCE_FLASH")
-	flash_chk.button_pressed = GameState.reduce_flash_enabled
-	flash_chk.toggled.connect(
-		func(pressed: bool):
-			GameState.set_setting("reduce_flash_enabled", pressed)
-			AudioManager.play_sfx("ui_beep")
-	)
-	tab_root.add_child(flash_chk)
-
-	var hc_chk := CheckButton.new()
-	hc_chk.name = "HighContrastChk"
-	hc_chk.text = tr("SETTINGS_ACCESS_HIGH_CONTRAST")
-	hc_chk.button_pressed = GameState.high_contrast_enabled
-	hc_chk.toggled.connect(
-		func(pressed: bool):
-			GameState.set_setting("high_contrast_enabled", pressed)
-			AudioManager.play_sfx("ui_beep")
-	)
-	tab_root.add_child(hc_chk)
-
-	var notif_dur_chk := CheckButton.new()
-	notif_dur_chk.name = "ExtendedNotificationDurationChk"
-	notif_dur_chk.text = tr("SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS")
-	notif_dur_chk.button_pressed = GameState.extended_notification_duration_enabled
-	notif_dur_chk.toggled.connect(
-		func(pressed: bool):
-			GameState.set_setting("extended_notification_duration_enabled", pressed)
-			AudioManager.play_sfx("ui_beep")
-	)
-	tab_root.add_child(notif_dur_chk)
-
-	var text_scale_row: HBoxContainer = _add_settings_row("Scala Testo Interfaccia (100% - 200%)")
-	var text_scale_sl: HSlider = HSlider.new()
-	text_scale_sl.name = "UiTextScaleSlider"
-	text_scale_sl.min_value = GameState.UI_TEXT_SCALE_MIN
-	text_scale_sl.max_value = GameState.UI_TEXT_SCALE_MAX
-	text_scale_sl.step = GameState.UI_TEXT_SCALE_STEP
-	text_scale_sl.value = GameState.ui_text_scale
-	text_scale_sl.custom_minimum_size = Vector2(280, 28)
-	var text_scale_lbl: Label = Label.new()
-	text_scale_lbl.name = "UiTextScaleValueLabel"
-	text_scale_lbl.text = "%d%%" % int(roundf(GameState.ui_text_scale * 100.0))
-	text_scale_lbl.custom_minimum_size = Vector2(72, 0)
-	text_scale_sl.value_changed.connect(
-		func(v: float) -> void:
-			text_scale_lbl.text = "%d%%" % int(roundf(v * 100.0))
-			GameState.set_setting("ui_text_scale", v)
-	)
-	text_scale_row.add_child(text_scale_sl)
-	text_scale_row.add_child(text_scale_lbl)
-
-	var captions_chk := CheckButton.new()
-	captions_chk.name = "CaptionsEnabledChk"
-	captions_chk.text = "Sottotitoli (Closed Captions — Annunciatore e Monitor Video)"
-	captions_chk.button_pressed = GameState.captions_enabled
-	captions_chk.toggled.connect(
-		func(pressed: bool):
-			GameState.set_setting("captions_enabled", pressed)
-			AudioManager.play_sfx("ui_beep")
-	)
-	tab_root.add_child(captions_chk)
-
-	var sfx_captions_chk := CheckButton.new()
-	sfx_captions_chk.name = "SfxCaptionsEnabledChk"
-	sfx_captions_chk.text = "Indicatori Sonori SFX e Ambiente (con direzione 3D)"
-	sfx_captions_chk.button_pressed = GameState.sfx_captions_enabled
-	sfx_captions_chk.toggled.connect(
-		func(pressed: bool):
-			GameState.set_setting("sfx_captions_enabled", pressed)
-			AudioManager.play_sfx("ui_beep")
-	)
-	tab_root.add_child(sfx_captions_chk)
-
-	var cap_scale_row: HBoxContainer = _add_settings_row("Scala Sottotitoli (75% - 200%)")
-	var cap_scale_sl: HSlider = HSlider.new()
-	cap_scale_sl.name = "CaptionScaleSlider"
-	cap_scale_sl.min_value = GameState.CAPTION_SCALE_MIN
-	cap_scale_sl.max_value = GameState.CAPTION_SCALE_MAX
-	cap_scale_sl.step = GameState.CAPTION_SCALE_STEP
-	cap_scale_sl.value = GameState.caption_scale
-	cap_scale_sl.custom_minimum_size = Vector2(280, 28)
-	var cap_scale_lbl: Label = Label.new()
-	cap_scale_lbl.name = "CaptionScaleValueLabel"
-	cap_scale_lbl.text = "%d%%" % int(roundf(GameState.caption_scale * 100.0))
-	cap_scale_lbl.custom_minimum_size = Vector2(72, 0)
-	cap_scale_sl.value_changed.connect(
-		func(v: float) -> void:
-			cap_scale_lbl.text = "%d%%" % int(roundf(v * 100.0))
-			GameState.set_setting("caption_scale", v)
-	)
-	cap_scale_row.add_child(cap_scale_sl)
-	cap_scale_row.add_child(cap_scale_lbl)
-
-	var note := UiThemeFactory.make_label(tr("SETTINGS_ACCESS_NOTE"), "body", UiThemeFactory.COL_MUTED)
-	tab_root.add_child(note)
+func get_settings_panel() -> SharedSettingsPanel:
+	return _settings_panel
 
 
 func _refresh_album_tab_styles() -> void:

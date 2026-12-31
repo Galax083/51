@@ -3445,6 +3445,216 @@ msgstr "⚠  Pause must keep at least one binding."
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Clear binding"
 
+msgid "SETTINGS_VIDEO_APPLIED_LIVE"
+msgstr "✓  Video settings applied live."
+
+msgid "SETTINGS_AUDIO_AUTOPLAY_TITLE"
+msgstr "Autoplay music on Title Screen"
+
+msgid "SETTINGS_ACCESS_UI_TEXT_SCALE"
+msgstr "Interface Text Scale (100% - 200%)"
+
+msgid "SETTINGS_ACCESS_CAPTIONS"
+msgstr "Closed Captions (Announcer & Video Monitors)"
+
+msgid "SETTINGS_ACCESS_SFX_CAPTIONS"
+msgstr "SFX & Ambience Sound Indicators (with 3D direction)"
+
+msgid "SETTINGS_ACCESS_CAPTION_SCALE"
+msgstr "Caption Scale (75% - 200%)"
+
+msgid "MATCH_PAUSE_2P_HOLD_FMT"
+msgstr "LOCAL 2P · HOLD PAUSE (%.1fs)"
+
+msgid "MATCH_PAUSE_COUNTDOWN_BADGE"
+msgstr "3-2-1 RESUME COUNTDOWN"
+
+msgid "MATCH_PAUSE_TITLE"
+msgstr "MATCH PAUSED"
+
+msgid "MATCH_PAUSE_TITLE_TRAINING"
+msgstr "TRAINING PAUSED"
+
+msgid "MATCH_PAUSE_NAV_RESUME"
+msgstr "RESUME"
+
+msgid "MATCH_PAUSE_NAV_MOVELIST"
+msgstr "MOVELIST"
+
+msgid "MATCH_PAUSE_NAV_SETTINGS"
+msgstr "SETTINGS"
+
+msgid "MATCH_PAUSE_NAV_RESTART"
+msgstr "RESTART"
+
+msgid "MATCH_PAUSE_NAV_EXIT"
+msgstr "EXIT MATCH"
+
+msgid "MATCH_PAUSE_ACTIVE_TAG"
+msgstr "ACTIVE"
+
+msgid "MATCH_PAUSE_FOOTER_HINT"
+msgstr "Up/Down Navigate · Enter Confirm · Esc Resume"
+
+msgid "MATCH_PAUSE_FOOTER_2P_HOLD"
+msgstr "LOCAL 2P: HOLD PAUSE (0.6S)"
+
+msgid "MATCH_PAUSE_FOOTER_INPUT_FMT"
+msgstr "INPUT: %s"
+
+msgid "MATCH_PAUSE_COUNTDOWN_TITLE"
+msgstr "RESUMING MATCH"
+
+msgid "MATCH_PAUSE_COUNTDOWN_SUB"
+msgstr "READY CONTROLS · ESC TO CANCEL"
+
+msgid "MATCH_PAUSE_RESUME_HEADER"
+msgstr "RESUME MATCH"
+
+msgid "MATCH_PAUSE_RESUME_SUB"
+msgstr "Combat is suspended. Resume with a 3-2-1 countdown."
+
+msgid "MATCH_PAUSE_TRAINING_PANEL"
+msgstr "TRAINING PANEL"
+
+msgid "MATCH_PAUSE_RESUME_ACTION"
+msgstr "▶  RESUME MATCH (3-2-1)"
+
+msgid "MATCH_PAUSE_MOVELIST_SUB_DEFAULT"
+msgstr "Special commands, base combos, and guard properties"
+
+msgid "MATCH_PAUSE_MOVELIST_TITLE_FMT"
+msgstr "MOVELIST: %s"
+
+msgid "MATCH_PAUSE_MOVES_COUNT_FMT"
+msgstr "%d MOVES"
+
+msgid "MATCH_PAUSE_MOVELIST_FOOTER"
+msgstr "GRAB {GRAB}  ·  BLOCK {BLOCK}  ·  DASH {DASH}  ·  SUBSTITUTION {SUBSTITUTION}"
+
+msgid "MATCH_PAUSE_BADGE_UNBLOCKABLE"
+msgstr "UNBLOCKABLE"
+
+msgid "MATCH_PAUSE_BADGE_LOW"
+msgstr "LOW"
+
+msgid "MATCH_PAUSE_MOVE_LIGHT"
+msgstr "Light Attack"
+
+msgid "MATCH_PAUSE_MOVE_HEAVY"
+msgstr "Heavy Attack"
+
+msgid "MATCH_PAUSE_MOVE_SUB"
+msgstr "L1 Substitution"
+
+msgid "MATCH_PAUSE_MOVE_SPECIAL"
+msgstr "Special Technique"
+
+msgid "MATCH_PAUSE_SETTINGS_HEADER"
+msgstr "CONTROLS & SETTINGS"
+
+msgid "MATCH_PAUSE_SETTINGS_SUB"
+msgstr "Adjust video, audio, controls, and accessibility live without losing the round."
+
+msgid "MATCH_PAUSE_RESTART_HEADER"
+msgstr "RESTART"
+
+msgid "MATCH_PAUSE_RESTART_SUB"
+msgstr "Reset match state for the active mode."
+
+msgid "MATCH_PAUSE_CANCEL"
+msgstr "CANCEL"
+
+msgid "MATCH_PAUSE_RESTART_DESC_TRAINING"
+msgstr "Training Room: immediately resets fighter positions, HP, SP/JP bars, and dummy state."
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_TRAINING"
+msgstr "↺  RESET TRAINING"
+
+msgid "MATCH_PAUSE_RESTART_DESC_TOURNAMENT"
+msgstr "Shadow Slug Tournament: restarting this match will reset current bracket rounds and restart from Round 1. Confirm?"
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_TOURNAMENT"
+msgstr "↺  CONFIRM TOURNAMENT RESTART"
+
+msgid "MATCH_PAUSE_RESTART_DESC_1V1"
+msgstr "1v1 Match: instantly restarts the match from Round 1 with a 0 - 0 score."
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_1V1"
+msgstr "↺  INSTANT REMATCH"
+
+msgid "MATCH_PAUSE_EXIT_HEADER"
+msgstr "CONFIRM MATCH EXIT"
+
+msgid "MATCH_PAUSE_EXIT_SUB"
+msgstr "Irreversible action: confirm before leaving the arena."
+
+msgid "MATCH_PAUSE_EXIT_CONFIRM"
+msgstr "CONFIRM EXIT"
+
+msgid "MATCH_PAUSE_EXIT_WARN_TRAINING"
+msgstr "You are about to leave the Training Room and return to the terminal / hub. Continue?"
+
+msgid "MATCH_PAUSE_TITLE_TUTORIAL"
+msgstr "PAUSE — COMBAT TUTORIAL"
+
+msgid "MATCH_PAUSE_TUTORIAL_SKIP"
+msgstr "⏭  SKIP LESSON"
+
+msgid "MATCH_PAUSE_CTX_TUTORIAL_FMT"
+msgstr "COMBAT TUTORIAL · %s"
+
+msgid "MATCH_PAUSE_MODE_TUTORIAL"
+msgstr "COMBAT TUTORIAL"
+
+msgid "MATCH_PAUSE_RESTART_DESC_TUTORIAL"
+msgstr "Reset the current tutorial lesson and fighter positions."
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_TUTORIAL"
+msgstr "↺  RESTART LESSON"
+
+msgid "MATCH_PAUSE_EXIT_WARN_TUTORIAL"
+msgstr "You are about to leave the Combat Tutorial and return to the previous screen. Continue?"
+
+msgid "MATCH_PAUSE_EXIT_CONFIRM_TUTORIAL"
+msgstr "EXIT TUTORIAL"
+
+msgid "MATCH_PAUSE_EXIT_WARN_TOURNAMENT"
+msgstr "WARNING: leaving now will forfeit the active tournament bracket match and return you to the terminal. Confirm exit?"
+
+msgid "MATCH_PAUSE_EXIT_WARN_1V1"
+msgstr "WARNING: leaving now will end the active match without recording the result. Confirm exit?"
+
+msgid "MATCH_PAUSE_CTX_TRAINING_FMT"
+msgstr "TRAINING ROOM · %s · FREE PRACTICE"
+
+msgid "MATCH_PAUSE_CTX_TOURNAMENT_FMT"
+msgstr "SHADOW SLUG TOURNAMENT · ROUND %d · BO%d"
+
+msgid "MATCH_PAUSE_CTX_LOCAL_2P_FMT"
+msgstr "LOCAL 1V1 · ROUND %d · BO%d"
+
+msgid "MATCH_PAUSE_CTX_1V1_FMT"
+msgstr "1V1 MATCH · ROUND %d · BO%d"
+
+msgid "MATCH_PAUSE_MODE_TRAINING"
+msgstr "MODE: TRAINING ROOM"
+
+msgid "MATCH_PAUSE_MODE_TOURNAMENT_FMT"
+msgstr "MODE: SHADOW SLUG TOURNAMENT (BO%d)"
+
+msgid "MATCH_PAUSE_MODE_LOCAL_2P"
+msgstr "MODE: LOCAL 1V1 (2P · HOLD-TO-PAUSE ACTIVE)"
+
+msgid "MATCH_PAUSE_MODE_1V1_FMT"
+msgstr "MODE: 1V1 MATCH (BO%d)"
+
+msgid "MATCH_PAUSE_SUMMARY_TRAINING_FMT"
+msgstr "%s vs %s (Dummy)\nArena: %s"
+
+msgid "MATCH_PAUSE_SUMMARY_MATCH_FMT"
+msgstr "%s (%d)  vs  %s (%d)\nRound %d · Arena: %s"
+
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_TITLE"
 msgstr "SCENE LOAD ERROR"

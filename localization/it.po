@@ -3445,6 +3445,216 @@ msgstr "⚠  Pausa deve mantenere almeno un tasto assegnato."
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Rimuovi assegnazione"
 
+msgid "SETTINGS_VIDEO_APPLIED_LIVE"
+msgstr "✓  Impostazioni video applicate in tempo reale."
+
+msgid "SETTINGS_AUDIO_AUTOPLAY_TITLE"
+msgstr "Avvia musica automaticamente nella schermata iniziale"
+
+msgid "SETTINGS_ACCESS_UI_TEXT_SCALE"
+msgstr "Scala Testo Interfaccia (100% - 200%)"
+
+msgid "SETTINGS_ACCESS_CAPTIONS"
+msgstr "Sottotitoli (Closed Captions — Annunciatore e Monitor Video)"
+
+msgid "SETTINGS_ACCESS_SFX_CAPTIONS"
+msgstr "Indicatori Sonori SFX e Ambiente (con direzione 3D)"
+
+msgid "SETTINGS_ACCESS_CAPTION_SCALE"
+msgstr "Scala Sottotitoli (75% - 200%)"
+
+msgid "MATCH_PAUSE_2P_HOLD_FMT"
+msgstr "2P LOCALE · TIENI PREMUTO PAUSA (%.1fs)"
+
+msgid "MATCH_PAUSE_COUNTDOWN_BADGE"
+msgstr "3-2-1 CONTO ALLA ROVESCIA AL RIPRISTINO"
+
+msgid "MATCH_PAUSE_TITLE"
+msgstr "PAUSA MATCH"
+
+msgid "MATCH_PAUSE_TITLE_TRAINING"
+msgstr "PAUSA ALLENAMENTO"
+
+msgid "MATCH_PAUSE_NAV_RESUME"
+msgstr "RIPRENDI"
+
+msgid "MATCH_PAUSE_NAV_MOVELIST"
+msgstr "LISTA MOSSE"
+
+msgid "MATCH_PAUSE_NAV_SETTINGS"
+msgstr "IMPOSTAZIONI"
+
+msgid "MATCH_PAUSE_NAV_RESTART"
+msgstr "RICOMINCIA"
+
+msgid "MATCH_PAUSE_NAV_EXIT"
+msgstr "ESCI DAL MATCH"
+
+msgid "MATCH_PAUSE_ACTIVE_TAG"
+msgstr "ATTIVO"
+
+msgid "MATCH_PAUSE_FOOTER_HINT"
+msgstr "Su/Giù Naviga · Invio Conferma · Esc Riprendi"
+
+msgid "MATCH_PAUSE_FOOTER_2P_HOLD"
+msgstr "2P LOCALE: TIENI PREMUTO PAUSA (0.6S)"
+
+msgid "MATCH_PAUSE_FOOTER_INPUT_FMT"
+msgstr "INPUT: %s"
+
+msgid "MATCH_PAUSE_COUNTDOWN_TITLE"
+msgstr "RIPRESA DEL MATCH"
+
+msgid "MATCH_PAUSE_COUNTDOWN_SUB"
+msgstr "PREPARA I COMANDI · ESC PER ANNULLARE"
+
+msgid "MATCH_PAUSE_RESUME_HEADER"
+msgstr "RIPRENDI MATCH"
+
+msgid "MATCH_PAUSE_RESUME_SUB"
+msgstr "Il combattimento è sospeso. Riprendi con conto alla rovescia 3-2-1."
+
+msgid "MATCH_PAUSE_TRAINING_PANEL"
+msgstr "PANNELLO ALLENAMENTO"
+
+msgid "MATCH_PAUSE_RESUME_ACTION"
+msgstr "▶  RIPRENDI IL MATCH (3-2-1)"
+
+msgid "MATCH_PAUSE_MOVELIST_SUB_DEFAULT"
+msgstr "Comandi speciali, combo base e proprietà di guardia"
+
+msgid "MATCH_PAUSE_MOVELIST_TITLE_FMT"
+msgstr "LISTA MOSSE: %s"
+
+msgid "MATCH_PAUSE_MOVES_COUNT_FMT"
+msgstr "%d TECNICHE"
+
+msgid "MATCH_PAUSE_MOVELIST_FOOTER"
+msgstr "PRESA {GRAB}  ·  PARATA {BLOCK}  ·  DASH {DASH}  ·  SOSTITUZIONE {SUBSTITUTION}"
+
+msgid "MATCH_PAUSE_BADGE_UNBLOCKABLE"
+msgstr "IMPARABILE"
+
+msgid "MATCH_PAUSE_BADGE_LOW"
+msgstr "BASSO"
+
+msgid "MATCH_PAUSE_MOVE_LIGHT"
+msgstr "Attacco Leggero"
+
+msgid "MATCH_PAUSE_MOVE_HEAVY"
+msgstr "Attacco Pesante"
+
+msgid "MATCH_PAUSE_MOVE_SUB"
+msgstr "Sostituzione L1"
+
+msgid "MATCH_PAUSE_MOVE_SPECIAL"
+msgstr "Tecnica Speciale"
+
+msgid "MATCH_PAUSE_SETTINGS_HEADER"
+msgstr "COMANDI & IMPOSTAZIONI"
+
+msgid "MATCH_PAUSE_SETTINGS_SUB"
+msgstr "Modifica video, audio, comandi e accessibilità in tempo reale senza perdere il round."
+
+msgid "MATCH_PAUSE_RESTART_HEADER"
+msgstr "RICOMINCIA"
+
+msgid "MATCH_PAUSE_RESTART_SUB"
+msgstr "Ripristina lo stato dello scontro in base alla modalità attiva."
+
+msgid "MATCH_PAUSE_CANCEL"
+msgstr "ANNULLA"
+
+msgid "MATCH_PAUSE_RESTART_DESC_TRAINING"
+msgstr "Stanza dell'Allenamento: ripristina immediatamente le posizioni dei fighter, HP, barre SP/JP e stato del dummy."
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_TRAINING"
+msgstr "↺  RESET ALLENAMENTO"
+
+msgid "MATCH_PAUSE_RESTART_DESC_TOURNAMENT"
+msgstr "Torneo Shadow Slug: riavviare questo incontro azzererà i round del match di tabellone corrente e ripartirà dal Round 1. Confermi?"
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_TOURNAMENT"
+msgstr "↺  CONFERMA RIAVVIO TORNEO"
+
+msgid "MATCH_PAUSE_RESTART_DESC_1V1"
+msgstr "Scontro 1v1: riavvia istantaneamente la partita dal Round 1 con punteggio 0 - 0."
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_1V1"
+msgstr "↺  RIVINCITA ISTANTANEA"
+
+msgid "MATCH_PAUSE_EXIT_HEADER"
+msgstr "CONFERMA USCITA DAL MATCH"
+
+msgid "MATCH_PAUSE_EXIT_SUB"
+msgstr "Azione irreversibile: conferma prima di lasciare l'arena."
+
+msgid "MATCH_PAUSE_EXIT_CONFIRM"
+msgstr "CONFERMA USCITA"
+
+msgid "MATCH_PAUSE_EXIT_WARN_TRAINING"
+msgstr "Stai per uscire dalla Stanza dell'Allenamento e tornare al terminale / hub. Vuoi continuare?"
+
+msgid "MATCH_PAUSE_TITLE_TUTORIAL"
+msgstr "PAUSA — COMBAT TUTORIAL"
+
+msgid "MATCH_PAUSE_TUTORIAL_SKIP"
+msgstr "⏭  SALTA LEZIONE"
+
+msgid "MATCH_PAUSE_CTX_TUTORIAL_FMT"
+msgstr "COMBAT TUTORIAL · %s"
+
+msgid "MATCH_PAUSE_MODE_TUTORIAL"
+msgstr "COMBAT TUTORIAL"
+
+msgid "MATCH_PAUSE_RESTART_DESC_TUTORIAL"
+msgstr "Ripristina la lezione corrente e le posizioni dei lottatori."
+
+msgid "MATCH_PAUSE_RESTART_CONFIRM_TUTORIAL"
+msgstr "↺  RIAVVIA LEZIONE"
+
+msgid "MATCH_PAUSE_EXIT_WARN_TUTORIAL"
+msgstr "Stai per uscire dal Combat Tutorial e tornare alla schermata precedente. Vuoi continuare?"
+
+msgid "MATCH_PAUSE_EXIT_CONFIRM_TUTORIAL"
+msgstr "ESCI DAL TUTORIAL"
+
+msgid "MATCH_PAUSE_EXIT_WARN_TOURNAMENT"
+msgstr "ATTENZIONE: uscire ora interromperà il match di torneo in corso (forfait del round attivo) e tornerai al terminale. Confermi l'uscita?"
+
+msgid "MATCH_PAUSE_EXIT_WARN_1V1"
+msgstr "ATTENZIONE: uscire ora terminerà lo scontro in corso senza registrare il risultato. Confermi l'uscita?"
+
+msgid "MATCH_PAUSE_CTX_TRAINING_FMT"
+msgstr "STANZA ALLENAMENTO · %s · FREE PRACTICE"
+
+msgid "MATCH_PAUSE_CTX_TOURNAMENT_FMT"
+msgstr "TORNEO SHADOW SLUG · ROUND %d · BO%d"
+
+msgid "MATCH_PAUSE_CTX_LOCAL_2P_FMT"
+msgstr "1V1 LOCALE · ROUND %d · BO%d"
+
+msgid "MATCH_PAUSE_CTX_1V1_FMT"
+msgstr "SCONTRO 1V1 · ROUND %d · BO%d"
+
+msgid "MATCH_PAUSE_MODE_TRAINING"
+msgstr "MODALITÀ: STANZA DELL'ALLENAMENTO"
+
+msgid "MATCH_PAUSE_MODE_TOURNAMENT_FMT"
+msgstr "MODALITÀ: TORNEO SHADOW SLUG (BO%d)"
+
+msgid "MATCH_PAUSE_MODE_LOCAL_2P"
+msgstr "MODALITÀ: 1V1 LOCALE (2P · HOLD-TO-PAUSE ATTIVO)"
+
+msgid "MATCH_PAUSE_MODE_1V1_FMT"
+msgstr "MODALITÀ: SCONTRO 1V1 (BO%d)"
+
+msgid "MATCH_PAUSE_SUMMARY_TRAINING_FMT"
+msgstr "%s vs %s (Dummy)\nArena: %s"
+
+msgid "MATCH_PAUSE_SUMMARY_MATCH_FMT"
+msgstr "%s (%d)  vs  %s (%d)\nRound %d · Arena: %s"
+
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_TITLE"
 msgstr "ERRORE CARICAMENTO SCENA"
