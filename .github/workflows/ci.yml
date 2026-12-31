@@ -33,28 +33,37 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Compute Godot cache digest
+        id: cache-meta
+        run: |
+          set -euo pipefail
+          CACHE_DIGEST="${GODOT_EDITOR_SHA512:0:12}"
+          echo "cache_digest=${CACHE_DIGEST}" >> "$GITHUB_OUTPUT"
 
       - name: Cache Godot ${{ env.GODOT_RELEASE_TAG }} Linux editor
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/godot
-          key: godot-${{ env.GODOT_RELEASE_TAG }}-linux-x86_64-v1
+          key: godot-${{ env.GODOT_RELEASE_TAG }}-linux-x86_64-${{ steps.cache-meta.outputs.cache_digest }}-v2
 
       - name: Install Godot ${{ env.GODOT_RELEASE_TAG }} Linux editor
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          GODOT_DIR="${{ runner.temp }}/godot"
+          GODOT_DIR="${RUNNER_TEMP}/godot"
           mkdir -p "$GODOT_DIR"
 
-          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${{ env.GODOT_RELEASE_TAG }}"
-          curl -fsSL -o "${{ runner.temp }}/godot.zip" "${BASE_URL}/Godot_v${{ env.GODOT_RELEASE_TAG }}_linux.x86_64.zip"
-          unzip -q -o "${{ runner.temp }}/godot.zip" -d "$GODOT_DIR"
-          mv "$GODOT_DIR/Godot_v${{ env.GODOT_RELEASE_TAG }}_linux.x86_64" "$GODOT_DIR/godot"
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}"
+          GODOT_ZIP="${RUNNER_TEMP}/godot.zip"
+          curl -fsSL -o "$GODOT_ZIP" "${BASE_URL}/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64.zip"
+          printf '%s  %s\n' "$GODOT_EDITOR_SHA512" "$GODOT_ZIP" | sha512sum -c -
+          unzip -q -o "$GODOT_ZIP" -d "$GODOT_DIR"
+          mv "$GODOT_DIR/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64" "$GODOT_DIR/godot"
           chmod +x "$GODOT_DIR/godot"
-          rm -f "${{ runner.temp }}/godot.zip"
+          rm -f "$GODOT_ZIP"
 
       - name: Import Godot project resources
         run: |
@@ -158,7 +167,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Compute Godot cache digest
         id: cache-meta
@@ -169,7 +178,7 @@ jobs:
 
       - name: Cache Godot editor & Windows x86_64 templates
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ${{ runner.temp }}/godot
@@ -253,10 +262,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Python 3
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
 
@@ -303,10 +312,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
           cache: "pip"
@@ -342,7 +351,7 @@ jobs:
 
       - name: Cache gitleaks v${{ env.GITLEAKS_VERSION }}
         id: gitleaks-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/gitleaks
           key: gitleaks-v${{ env.GITLEAKS_VERSION }}-linux-x64-${{ env.GITLEAKS_LINUX_X64_SHA256 }}
@@ -381,13 +390,13 @@ jobs:
 
     steps:
       - name: Checkout complete commit history
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           fetch-depth: 0
 
       - name: Set up Python 3
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
 
