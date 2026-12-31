@@ -617,6 +617,7 @@ func _build_ui() -> void:
 
 	_modal_body = UiThemeFactory.make_vbox(10)
 	_modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modal_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_modal_scroll.add_child(_modal_body)
 
 
@@ -1396,6 +1397,7 @@ func _open_settings_modal(active_tab: String = "video") -> void:
 	_modal_tab_content = UiThemeFactory.make_vbox(10)
 	_modal_tab_content.name = "SettingsTabContent"
 	_modal_tab_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modal_tab_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_modal_body.add_child(_modal_tab_content)
 
 	_refresh_settings_tab(active_tab)
@@ -1736,12 +1738,12 @@ func _build_settings_controls_tab() -> void:
 	var header_panel := PanelContainer.new()
 	header_panel.name = "ControlsTableHeader"
 	var header_sb := UiThemeFactory.make_panel_style(
-		Color(1.0, 1.0, 1.0, 0.14), Color(0.04, 0.06, 0.085, 0.94), 1, 14, 12, 6
+		Color(1.0, 1.0, 1.0, 0.14), Color(0.04, 0.06, 0.085, 0.94), 1, 14, 8, 6
 	)
 	UiThemeFactory.apply_panel_style(header_panel, header_sb)
 	tab_root.add_child(header_panel)
 
-	var header_row := UiThemeFactory.make_hbox(12)
+	var header_row := UiThemeFactory.make_hbox(8)
 	header_panel.add_child(header_row)
 
 	var muted_col: Color = UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_MUTED
@@ -1754,21 +1756,22 @@ func _build_settings_controls_tab() -> void:
 	var h_pc := UiThemeFactory.make_label(
 		tr("SETTINGS_REMAP_COL_PC"), "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
 	)
-	h_pc.custom_minimum_size = Vector2(256, 0)
+	h_pc.custom_minimum_size = Vector2(304, 0)
 	h_pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header_row.add_child(h_pc)
 
 	var h_gp := UiThemeFactory.make_label(
 		tr("SETTINGS_REMAP_COL_CONTROLLER"), "caption", muted_col, UiThemeFactory.MAX_TEXT_SCALE, false
 	)
-	h_gp.custom_minimum_size = Vector2(256, 0)
+	h_gp.custom_minimum_size = Vector2(304, 0)
 	h_gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header_row.add_child(h_gp)
 
 	var table_scroll := ScrollContainer.new()
 	table_scroll.name = "ControlsRemapScroll"
-	table_scroll.custom_minimum_size = Vector2(0, 215 if not _remap_status_message.is_empty() else 252)
+	table_scroll.custom_minimum_size = Vector2(0, 180)
 	table_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	table_scroll.follow_focus = true
 	tab_root.add_child(table_scroll)
@@ -1816,14 +1819,14 @@ func _build_settings_controls_tab() -> void:
 		var row_panel := PanelContainer.new()
 		row_panel.name = "RemapRow_" + action_id
 		row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var row_sb := UiThemeFactory.make_panel_style(row_border, row_bg, 1, 14, 12, 4)
+		var row_sb := UiThemeFactory.make_panel_style(row_border, row_bg, 1, 14, 8, 4)
 		UiThemeFactory.apply_panel_style(row_panel, row_sb)
 		table_vb.add_child(row_panel)
 
-		var row := UiThemeFactory.make_hbox(12)
+		var row := UiThemeFactory.make_hbox(8)
 		row_panel.add_child(row)
 
-		var label_box := UiThemeFactory.make_hbox(8)
+		var label_box := UiThemeFactory.make_hbox(6)
 		label_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label_box)
 
@@ -1832,8 +1835,9 @@ func _build_settings_controls_tab() -> void:
 			"body",
 			UiThemeFactory.COL_HC_TEXT if hc else UiThemeFactory.COL_TEXT,
 			UiThemeFactory.MAX_TEXT_SCALE,
-			false
+			true
 		)
+		act_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label_box.add_child(act_lbl)
 
 		if is_updated_row:
@@ -1856,15 +1860,16 @@ func _build_settings_controls_tab() -> void:
 			label_box.add_child(swap_badge)
 
 		for scope in [InputManager.BINDING_SCOPE_PC, InputManager.BINDING_SCOPE_GAMEPAD]:
-			var scope_box := UiThemeFactory.make_hbox(4)
-			scope_box.custom_minimum_size = Vector2(256, 30)
+			var scope_box := UiThemeFactory.make_hbox(3)
+			scope_box.custom_minimum_size = Vector2(304, 32)
 			row.add_child(scope_box)
 
 			for slot_idx in range(InputManager.BINDING_SLOT_COUNT):
 				var rbtn := Button.new()
 				rbtn.name = _remap_button_name(action_id, scope, slot_idx)
-				rbtn.custom_minimum_size = Vector2(110 if slot_idx == 0 else 106, 30)
-				rbtn.clip_text = true
+				rbtn.custom_minimum_size = Vector2(134, 32)
+				rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				rbtn.clip_text = false
 				var is_listening: bool = (
 					_awaiting_remap_action == action_id
 					and _awaiting_remap_scope == scope
@@ -1890,6 +1895,35 @@ func _build_settings_controls_tab() -> void:
 				else:
 					rbtn.text = InputManager.get_action_slot_binding_label(action_id, scope, slot_idx)
 					UiThemeFactory.style_remap_slot_button(rbtn, "normal")
+				var compact_normal: StyleBox = null
+				var compact_hover: StyleBox = null
+				var compact_focus: StyleBox = null
+				var compact_pressed: StyleBox = null
+				if rbtn.has_theme_stylebox_override("normal"):
+					compact_normal = rbtn.get_theme_stylebox("normal").duplicate()
+					compact_normal.content_margin_left = 6.0
+					compact_normal.content_margin_right = 6.0
+					compact_normal.content_margin_top = 4.0
+					compact_normal.content_margin_bottom = 4.0
+				if rbtn.has_theme_stylebox_override("hover"):
+					compact_hover = rbtn.get_theme_stylebox("hover").duplicate()
+					compact_hover.content_margin_left = 6.0
+					compact_hover.content_margin_right = 6.0
+					compact_hover.content_margin_top = 4.0
+					compact_hover.content_margin_bottom = 4.0
+				if rbtn.has_theme_stylebox_override("focus"):
+					compact_focus = rbtn.get_theme_stylebox("focus").duplicate()
+					compact_focus.content_margin_left = 6.0
+					compact_focus.content_margin_right = 6.0
+					compact_focus.content_margin_top = 4.0
+					compact_focus.content_margin_bottom = 4.0
+				if rbtn.has_theme_stylebox_override("pressed"):
+					compact_pressed = rbtn.get_theme_stylebox("pressed").duplicate()
+					compact_pressed.content_margin_left = 6.0
+					compact_pressed.content_margin_right = 6.0
+					compact_pressed.content_margin_top = 4.0
+					compact_pressed.content_margin_bottom = 4.0
+				UiThemeFactory.apply_button_states(rbtn, compact_normal, compact_hover, compact_focus, compact_pressed)
 				rbtn.pressed.connect(
 					func():
 						_awaiting_remap_action = action_id

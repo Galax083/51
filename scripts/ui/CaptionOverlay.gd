@@ -10,10 +10,14 @@ signal caption_displayed(entry: Dictionary)
 const MAX_VISIBLE_CAPTIONS: int = 3
 const BASE_FONT_SIZE: int = 17
 const DEFAULT_DURATION: float = 2.4
+const BASE_OFFSET_TOP: float = -240.0
+const BASE_OFFSET_BOTTOM: float = -78.0
 
 var _root: Control = null
+var _anchor_margin: MarginContainer = null
 var _stack: VBoxContainer = null
 var _entries: Array[Dictionary] = []
+var _bottom_clearances: Dictionary = {}
 
 
 func _ready() -> void:
@@ -27,6 +31,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_disconnect_signals()
+	_bottom_clearances.clear()
 	clear_captions()
 
 
@@ -68,10 +73,12 @@ func _build_ui() -> void:
 	anchor_box.name = "CaptionAnchorMargin"
 	anchor_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	anchor_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	anchor_box.offset_top = -240.0
-	anchor_box.offset_bottom = -78.0
+	anchor_box.offset_top = BASE_OFFSET_TOP
+	anchor_box.offset_bottom = BASE_OFFSET_BOTTOM
 	anchor_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(anchor_box)
+	_anchor_margin = anchor_box
+	_apply_bottom_clearance()
 
 	var center := CenterContainer.new()
 	center.name = "CaptionCenter"
@@ -85,6 +92,40 @@ func _build_ui() -> void:
 	_stack.alignment = BoxContainer.ALIGNMENT_END
 	_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(_stack)
+
+
+func set_bottom_clearance(source_id: String, pixels: float) -> void:
+	if source_id.is_empty():
+		return
+	if pixels <= 0.0:
+		clear_bottom_clearance(source_id)
+		return
+	_bottom_clearances[source_id] = pixels
+	_apply_bottom_clearance()
+
+
+func clear_bottom_clearance(source_id: String) -> void:
+	if source_id.is_empty() or not _bottom_clearances.has(source_id):
+		return
+	_bottom_clearances.erase(source_id)
+	_apply_bottom_clearance()
+
+
+func get_active_bottom_clearance() -> float:
+	var max_px: float = 0.0
+	for val: Variant in _bottom_clearances.values():
+		var px: float = float(val)
+		if px > max_px:
+			max_px = px
+	return max_px
+
+
+func _apply_bottom_clearance() -> void:
+	if _anchor_margin == null or not is_instance_valid(_anchor_margin):
+		return
+	var clearance: float = get_active_bottom_clearance()
+	_anchor_margin.offset_bottom = BASE_OFFSET_BOTTOM - clearance
+	_anchor_margin.offset_top = BASE_OFFSET_TOP - clearance
 
 
 func _on_audio_caption_emitted(

@@ -7,7 +7,19 @@ signal return_to_title_requested
 signal overlay_visibility_changed(is_open: bool)
 signal party_character_selected(char_id: String)
 
+const CAPTION_SOURCE_DIALOGUE: String = "game_hud_dialogue"
+const CAPTION_SOURCE_PROMPT: String = "game_hud_prompt"
+const CAPTION_BASE_BOTTOM: float = 78.0
+const CAPTION_GAP_PX: float = 12.0
+const TOP_LEFT_MAX_RIGHT_X: float = 408.0
+const TOP_LEFT_POS_X: float = 20.0
+const TOP_LEFT_MAX_WIDTH: float = TOP_LEFT_MAX_RIGHT_X - TOP_LEFT_POS_X
+const DIALOGUE_OFFSET_BOTTOM: float = -28.0
+const DIALOGUE_HEIGHT_DEFAULT: float = 148.0
+const DIALOGUE_HEIGHT_SCALED: float = 184.0
+
 var _root: Control
+var _top_left_panel: PanelContainer
 var _party_buttons: Dictionary = {}
 var _active_portrait_slot: Control
 var _active_label: Label
@@ -33,6 +45,7 @@ var _toast_label: Label
 var _toast_timer: float = 0.0
 
 var _dialogue_panel: PanelContainer
+var _dialogue_scroll: ScrollContainer
 var _dialogue_speaker: Label
 var _dialogue_text: Label
 var _dialogue_next_btn: Button
@@ -81,6 +94,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_clear_caption_clearances()
 	_overlay_focus_scope.close(false)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
@@ -95,7 +109,56 @@ func _exit_tree() -> void:
 func _on_settings_changed() -> void:
 	if _root and is_instance_valid(_root):
 		UiThemeFactory.apply_shared_theme(_root)
+	UiThemeFactory.refresh_node_typography(self)
 	UiThemeFactory.refresh_node_high_contrast(self)
+	_update_dialogue_panel_bounds()
+	_sync_caption_clearance()
+
+
+func _update_dialogue_panel_bounds() -> void:
+	if _dialogue_panel == null or not is_instance_valid(_dialogue_panel):
+		return
+	var raw_scale: float = 1.0
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.get("ui_text_scale") != null:
+		raw_scale = float(gs.get("ui_text_scale"))
+	var scale_val: float = clampf(raw_scale, 1.0, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var height_px: float = DIALOGUE_HEIGHT_SCALED if scale_val > 1.25 else DIALOGUE_HEIGHT_DEFAULT
+	_dialogue_panel.offset_bottom = DIALOGUE_OFFSET_BOTTOM
+	_dialogue_panel.offset_top = DIALOGUE_OFFSET_BOTTOM - height_px
+
+
+func _sync_caption_clearance() -> void:
+	if not has_node("/root/CaptionOverlay"):
+		return
+	var co: Node = get_node("/root/CaptionOverlay")
+	if _dialogue_panel != null and is_instance_valid(_dialogue_panel) and _dialogue_panel.visible:
+		var top_from_bottom: float = maxf(
+			absf(_dialogue_panel.offset_top), _dialogue_panel.size.y + absf(_dialogue_panel.offset_bottom)
+		)
+		var dlg_px: float = maxf(0.0, top_from_bottom + CAPTION_GAP_PX - CAPTION_BASE_BOTTOM)
+		if co.has_method("set_bottom_clearance"):
+			co.call("set_bottom_clearance", CAPTION_SOURCE_DIALOGUE, dlg_px)
+	elif co.has_method("clear_bottom_clearance"):
+		co.call("clear_bottom_clearance", CAPTION_SOURCE_DIALOGUE)
+
+	if _prompt_panel != null and is_instance_valid(_prompt_panel) and _prompt_panel.visible:
+		var prompt_h: float = maxf(_prompt_panel.size.y, maxf(_prompt_panel.get_combined_minimum_size().y, 56.0))
+		var prompt_top_from_bottom: float = prompt_h + absf(_prompt_panel.offset_bottom)
+		var prompt_px: float = maxf(24.0, prompt_top_from_bottom + CAPTION_GAP_PX - CAPTION_BASE_BOTTOM)
+		if co.has_method("set_bottom_clearance"):
+			co.call("set_bottom_clearance", CAPTION_SOURCE_PROMPT, prompt_px)
+	elif co.has_method("clear_bottom_clearance"):
+		co.call("clear_bottom_clearance", CAPTION_SOURCE_PROMPT)
+
+
+func _clear_caption_clearances() -> void:
+	if not has_node("/root/CaptionOverlay"):
+		return
+	var co: Node = get_node("/root/CaptionOverlay")
+	if co.has_method("clear_bottom_clearance"):
+		co.call("clear_bottom_clearance", CAPTION_SOURCE_DIALOGUE)
+		co.call("clear_bottom_clearance", CAPTION_SOURCE_PROMPT)
 
 
 func _on_locale_changed(_new_locale: String) -> void:
@@ -185,10 +248,14 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
-	# Top-left CRT fighter card
+	# Top-left CRT fighter card (capped at x <= 408 to stay clear of DynamicIslandToast at x = 420)
 	var top_left := UiThemeFactory.make_panel("default", Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1)
-	top_left.position = Vector2(20, 18)
-	top_left.custom_minimum_size = Vector2(390, 0)
+	top_left.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	top_left.offset_left = TOP_LEFT_POS_X
+	top_left.offset_top = 18.0
+	top_left.offset_right = TOP_LEFT_MAX_RIGHT_X
+	top_left.custom_minimum_size = Vector2(TOP_LEFT_MAX_WIDTH, 0)
+	_top_left_panel = top_left
 	_root.add_child(top_left)
 	UiThemeFactory.add_corner_brackets(top_left, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
 
@@ -206,9 +273,11 @@ func _build_ui() -> void:
 	tl_hdr.add_child(_active_portrait_slot)
 
 	_active_label = UiThemeFactory.make_label(
-		"Nastysean", "17", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE
+		"Nastysean", "17", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
 	)
 	_active_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_active_label.clip_text = true
+	_active_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	tl_hdr.add_child(_active_label)
 
 	var pt_chip := UiThemeFactory.make_panel("chip", Color(1.0, 1.0, 1.0, 0.22), Color(1.0, 1.0, 1.0, 0.12))
@@ -241,7 +310,7 @@ func _build_ui() -> void:
 	energy_row.add_child(_energy_title_label)
 
 	_energy_bar = UiThemeFactory.SegmentedBar.new(
-		16, UiThemeFactory.COL_ACCENT, Vector2(200, 12), "Energia combattente"
+		16, UiThemeFactory.COL_ACCENT, Vector2(140, 12), "Energia combattente"
 	)
 	_energy_bar.name = "EnergyBar"
 	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -267,11 +336,11 @@ func _build_ui() -> void:
 
 	var seg_wrap := PanelContainer.new()
 	var seg_sb := UiThemeFactory.make_capsule_chip_style(
-		Color(0.02, 0.03, 0.05, 0.56), Color(1.0, 1.0, 1.0, 0.14), 16, 4, 4
+		Color(0.02, 0.03, 0.05, 0.56), Color(1.0, 1.0, 1.0, 0.14), 16, 3, 3
 	)
 	UiThemeFactory.apply_panel_style(seg_wrap, seg_sb)
 	tl_vb.add_child(seg_wrap)
-	var party_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_XS)
+	var party_row := UiThemeFactory.make_hbox(2)
 	seg_wrap.add_child(party_row)
 
 	for i in range(GameDatabase.PLAYABLE_PROLOGUE_IDS.size()):
@@ -280,10 +349,12 @@ func _build_ui() -> void:
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "%d %s" % [i + 1, str(ch["name"]).split(" ")[0]]
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.toggle_mode = true
 		UiThemeFactory.apply_label(btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-		UiThemeFactory.apply_button_portrait_icon(btn, cid, 22)
+		UiThemeFactory.apply_button_portrait_icon(btn, cid, 18)
 		var party_a11y: String = "Personaggio %d: %s" % [i + 1, str(ch["name"])]
 		UiThemeFactory.set_accessible_label(btn, party_a11y, "", party_a11y)
 		btn.pressed.connect(
@@ -412,6 +483,8 @@ func _build_ui() -> void:
 	_prompt_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_prompt_panel.custom_minimum_size = Vector2(560, 0)
 	_prompt_panel.visible = false
+	_prompt_panel.resized.connect(_sync_caption_clearance)
+	_prompt_panel.visibility_changed.connect(_sync_caption_clearance)
 	_root.add_child(_prompt_panel)
 
 	_prompt_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
@@ -426,10 +499,11 @@ func _build_ui() -> void:
 	_dialogue_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_dialogue_panel.offset_left = 110
 	_dialogue_panel.offset_right = -110
-	_dialogue_panel.offset_top = -176
-	_dialogue_panel.offset_bottom = -28
 	_dialogue_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_dialogue_panel.visible = false
+	_dialogue_panel.resized.connect(_sync_caption_clearance)
+	_dialogue_panel.visibility_changed.connect(_sync_caption_clearance)
+	_update_dialogue_panel_bounds()
 	_root.add_child(_dialogue_panel)
 	UiThemeFactory.add_corner_brackets(_dialogue_panel, UiThemeFactory.COL_ACCENT, 22.0, 1.2)
 
@@ -441,10 +515,18 @@ func _build_ui() -> void:
 	)
 	d_vb.add_child(_dialogue_speaker)
 
+	_dialogue_scroll = ScrollContainer.new()
+	_dialogue_scroll.name = "DialogueTextScroll"
+	_dialogue_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dialogue_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_dialogue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	d_vb.add_child(_dialogue_scroll)
+
 	_dialogue_text = Label.new()
+	_dialogue_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiThemeFactory.apply_subheading(_dialogue_text, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	d_vb.add_child(_dialogue_text)
+	_dialogue_scroll.add_child(_dialogue_text)
 
 	_dialogue_next_btn = Button.new()
 	_dialogue_next_btn.text = InputPromptManager.format_tokens(tr("HUD_DIALOGUE_NEXT"))
@@ -523,25 +605,17 @@ func update_active_character(char_id: String) -> void:
 		var b: Button = _party_buttons[cid]
 		var is_sel: bool = str(cid) == char_id
 		if is_sel:
-			UiThemeFactory.style_button(b, "custom", acc, 1, acc)
+			var sel_sb := UiThemeFactory.make_button_style(acc, acc, 1, 10, 4, 4)
+			UiThemeFactory.apply_button_states(b, sel_sb)
 			UiThemeFactory.set_text_color(b, UiThemeFactory.COL_TEXT_DARK)
-			UiThemeFactory.apply_toggle_button_state(
-				b,
-				true,
-				b.get_theme_stylebox("normal") if b.has_theme_stylebox_override("normal") else null,
-				UiThemeFactory.COL_TEXT_DARK
-			)
+			UiThemeFactory.apply_toggle_button_state(b, true, sel_sb, UiThemeFactory.COL_TEXT_DARK)
 		else:
-			UiThemeFactory.style_button(b, "custom", Color(1.0, 1.0, 1.0, 0.0), 1, Color(1.0, 1.0, 1.0, 0.06))
-			UiThemeFactory.set_text_color(b, UiThemeFactory.COL_MUTED)
-			UiThemeFactory.apply_toggle_button_state(
-				b,
-				false,
-				null,
-				null,
-				b.get_theme_stylebox("normal") if b.has_theme_stylebox_override("normal") else null,
-				UiThemeFactory.COL_MUTED
+			var unsel_sb := UiThemeFactory.make_button_style(
+				Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 0.06), 1, 10, 4, 4
 			)
+			UiThemeFactory.apply_button_states(b, unsel_sb)
+			UiThemeFactory.set_text_color(b, UiThemeFactory.COL_MUTED)
+			UiThemeFactory.apply_toggle_button_state(b, false, null, null, unsel_sb, UiThemeFactory.COL_MUTED)
 
 
 func set_energy_ratio(ratio: float) -> void:
@@ -631,6 +705,7 @@ func set_prompt(text: String) -> void:
 	var formatted := InputPromptManager.format_tokens(text) if not text.is_empty() else ""
 	_prompt_panel.visible = not formatted.is_empty() and not is_blocking_input()
 	_prompt_label.text = formatted
+	_sync_caption_clearance()
 
 
 func show_toast(text: String, duration: float = 2.6) -> void:
@@ -671,9 +746,11 @@ func start_dialogue(lines: Array[Dictionary], on_complete: Callable = Callable()
 		return
 	_dialogue_queue = lines.duplicate(true)
 	_dialogue_callback = on_complete
+	_update_dialogue_panel_bounds()
 	_dialogue_panel.visible = true
 	_prompt_panel.visible = false
 	_show_current_dialogue()
+	_sync_caption_clearance()
 
 
 static func format_dialogue_speaker(speaker: String, tone: String) -> String:
@@ -689,6 +766,7 @@ static func format_dialogue_speaker(speaker: String, tone: String) -> String:
 func _show_current_dialogue() -> void:
 	if _dialogue_queue.is_empty():
 		_dialogue_panel.visible = false
+		_sync_caption_clearance()
 		if _dialogue_callback.is_valid():
 			var cb := _dialogue_callback
 			_dialogue_callback = Callable()
@@ -706,6 +784,8 @@ func _show_current_dialogue() -> void:
 		_:
 			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_ACCENT)
 	_dialogue_text.text = InputPromptManager.format_tokens(tr(str(line.get("text", ""))))
+	if _dialogue_scroll != null and is_instance_valid(_dialogue_scroll):
+		_dialogue_scroll.scroll_vertical = 0
 
 
 func advance_dialogue() -> void:
