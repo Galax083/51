@@ -3521,3 +3521,34 @@ msgstr "✓ COMPLETATA"
 msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr "○ DA COMPLETARE"
 
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_MONITOR"
+msgstr "Monitor"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_MONITOR_FMT"
+msgstr "Schermo %d (%dx%d)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_MONITOR_SIMPLE_FMT"
+msgstr "Schermo %d"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_VIDEO_RESET_DEFAULTS"
+msgstr "Ripristina Video"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_DISPLAY_CONFIRM_TITLE"
+msgstr "CONFERMA IMPOSTAZIONI SCHERMO"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_DISPLAY_CONFIRM_BODY_FMT"
+msgstr "Mantenere queste impostazioni schermo? Ripristino automatico tra %d s."
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_DISPLAY_CONFIRM_KEEP"
+msgstr "Mantieni"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_DISPLAY_CONFIRM_REVERT"
+msgstr "Ripristina"
