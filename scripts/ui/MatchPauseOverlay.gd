@@ -76,6 +76,7 @@ var _exit_confirm_btn: Button
 var _countdown_center: CenterContainer
 var _countdown_num_lbl: Label
 var _countdown_bar: UiThemeFactory.SegmentedBar
+var _countdown_sub_lbl: Label
 var _counting_down: bool = false
 var _countdown_remaining: float = 0.0
 var _countdown_last_digit: int = -1
@@ -104,6 +105,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_ui()
+	_refresh_input_prompts()
 	_connect_signals()
 	visible = false
 
@@ -118,6 +120,11 @@ func _connect_signals() -> void:
 		var cb_set := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
 			gs.connect("settings_changed", cb_set)
+	if (
+		has_node("/root/InputPromptManager")
+		and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
+		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 
 
 func _disconnect_signals() -> void:
@@ -126,6 +133,11 @@ func _disconnect_signals() -> void:
 		var cb_set := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
 			gs.disconnect("settings_changed", cb_set)
+	if (
+		has_node("/root/InputPromptManager")
+		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 
 
 func _on_settings_changed() -> void:
@@ -569,11 +581,7 @@ func _build_ui() -> void:
 	footer_strip.add_child(footer_hbox)
 
 	_footer_hint_lbl = UiThemeFactory.make_label(
-		"Su/Giu Naviga · Invio Conferma · Esc Riprendi",
-		"caption",
-		UiThemeFactory.get_subtext_color(),
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+		"", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
 	_footer_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_subtext_labels.append(_footer_hint_lbl)
@@ -637,16 +645,12 @@ func _build_ui() -> void:
 	_countdown_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cd_vbox.add_child(_countdown_bar)
 
-	var cd_sub := UiThemeFactory.make_label(
-		"PREPARA I COMANDI · ESC PER ANNULLARE",
-		"caption",
-		UiThemeFactory.get_subtext_color(),
-		UiThemeFactory.MAX_TEXT_SCALE,
-		false
+	_countdown_sub_lbl = UiThemeFactory.make_label(
+		"", "caption", UiThemeFactory.get_subtext_color(), UiThemeFactory.MAX_TEXT_SCALE, false
 	)
-	cd_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_subtext_labels.append(cd_sub)
-	cd_vbox.add_child(cd_sub)
+	_countdown_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_subtext_labels.append(_countdown_sub_lbl)
+	cd_vbox.add_child(_countdown_sub_lbl)
 
 
 func _build_resume_pane() -> Control:
@@ -1115,10 +1119,40 @@ func _refresh_all_views() -> void:
 				% [p1_name, _p1_rounds, p2_name, _p2_rounds, _round_num, _arena_name]
 			)
 
+	_refresh_input_prompts()
 	_refresh_movelist_rows()
 	_sync_settings_toggles()
 	_refresh_settings_controls_text()
 	_refresh_restart_and_exit_copy()
+
+
+func _refresh_input_prompts() -> void:
+	if _footer_hint_lbl != null:
+		if has_node("/root/InputPromptManager"):
+			_footer_hint_lbl.text = InputPromptManager.format_tokens(
+				"{UI_NAV} Naviga · {UI_CONFIRM} Conferma · {PAUSE} Riprendi"
+			)
+		else:
+			_footer_hint_lbl.text = "[Su/Giù] Naviga · [Invio] Conferma · [Esc] Riprendi"
+	if _countdown_sub_lbl != null:
+		if has_node("/root/InputPromptManager"):
+			var pause_g: String = InputPromptManager.format_tokens("{PAUSE}")
+			var cancel_g: String = InputPromptManager.format_tokens("{UI_CANCEL}")
+			if pause_g == cancel_g:
+				_countdown_sub_lbl.text = "PREPARA I COMANDI · %s PER ANNULLARE" % pause_g
+			else:
+				_countdown_sub_lbl.text = "PREPARA I COMANDI · %s / %s PER ANNULLARE" % [pause_g, cancel_g]
+		else:
+			_countdown_sub_lbl.text = "PREPARA I COMANDI · [Esc] PER ANNULLARE"
+	if _footer_right_lbl != null and not _p2_is_local and has_node("/root/InputPromptManager"):
+		_footer_right_lbl.text = "INPUT: %s" % InputPromptManager.get_device_label()
+
+
+func _on_input_device_changed(_device_type: String) -> void:
+	_refresh_input_prompts()
+	if visible:
+		_refresh_movelist_rows()
+		_refresh_settings_controls_text()
 
 
 func _refresh_movelist_rows() -> void:

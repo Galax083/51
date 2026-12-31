@@ -378,6 +378,13 @@ static func get_default_weapon_for_fighter(f_id: String, form_id: String = "", d
 func _enter_tree() -> void:
 	if not is_in_group("weapons"):
 		add_to_group("weapons")
+	if _pickup_prompt != null and is_instance_valid(_pickup_prompt):
+		_refresh_pickup_prompt()
+		if (
+			has_node("/root/InputPromptManager")
+			and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+		):
+			InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 
 
 func setup(
@@ -827,6 +834,12 @@ func cleanup_dropped_body() -> void:
 
 
 func _exit_tree() -> void:
+	if (
+		is_inside_tree()
+		and has_node("/root/InputPromptManager")
+		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 	_cleanup_dropped_body(true)
 
 
@@ -956,7 +969,6 @@ func _ensure_vfx_markers_and_trail() -> void:
 func _ensure_pickup_prompt() -> void:
 	_pickup_prompt = Label3D.new()
 	_pickup_prompt.name = "PickupPrompt"
-	_pickup_prompt.text = "[E] RACCOGLI"
 	_pickup_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_pickup_prompt.font_size = 36
 	_pickup_prompt.outline_size = 8
@@ -964,6 +976,26 @@ func _ensure_pickup_prompt() -> void:
 	_pickup_prompt.no_depth_test = true
 	_pickup_prompt.visible = false
 	add_child(_pickup_prompt)
+	_refresh_pickup_prompt()
+	if (
+		is_inside_tree()
+		and has_node("/root/InputPromptManager")
+		and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
+		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
+
+
+func _refresh_pickup_prompt() -> void:
+	if _pickup_prompt == null or not is_instance_valid(_pickup_prompt):
+		return
+	if is_inside_tree() and has_node("/root/InputPromptManager"):
+		_pickup_prompt.text = InputPromptManager.format_tokens("{INTERACT} RACCOGLI")
+	else:
+		_pickup_prompt.text = "[E] RACCOGLI"
+
+
+func _on_input_device_changed(_device_type: String) -> void:
+	_refresh_pickup_prompt()
 
 
 func _apply_optional_pbr_overrides(model_node: Node3D, base_dir: String) -> void:

@@ -3445,6 +3445,18 @@ msgstr "⚠  Pause must keep at least one binding."
 msgid "SETTINGS_REMAP_UNBIND_TOOLTIP"
 msgstr "Clear binding"
 
+msgid "INPUT_ACTION_CAM_ORBIT_HOLD"
+msgstr "Orbit Camera (Hold)"
+
+msgid "INPUT_ACTION_TRAINING_DUMMY_RECORD"
+msgstr "Training Dummy Record"
+
+msgid "INPUT_ACTION_TRAINING_DUMMY_PLAYBACK"
+msgstr "Training Dummy Playback"
+
+msgid "INPUT_KEY_UI_NAV_KBM"
+msgstr "[Up/Down]"
+
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_TITLE"
 msgstr "SCENE LOAD ERROR"

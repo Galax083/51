@@ -165,6 +165,7 @@ var _quick_close_btn: Button = null
 var _quick_status_badge_lbl: Label = null
 var _quick_teleport_toggle_btn: Button = null
 var _quick_teleport_grid: GridContainer = null
+var _quick_menu_prompt_lbl: Label = null
 var _quick_teleport_expanded: bool = false
 var _quick_teleport_count: int = 0
 var _quick_menu_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
@@ -1569,11 +1570,9 @@ func _build_quick_menu() -> void:
 	var footer_row := UiThemeFactory.make_hbox(12)
 	vb.add_child(footer_row)
 
-	var prompt_lbl := UiThemeFactory.make_label(
-		"[A / Invio] Avvia    [B / Esc] Chiudi    [D-Pad / Stick] Naviga", "caption", UiThemeFactory.COL_MUTED
-	)
-	prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer_row.add_child(prompt_lbl)
+	_quick_menu_prompt_lbl = UiThemeFactory.make_label("", "caption", UiThemeFactory.COL_MUTED)
+	_quick_menu_prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer_row.add_child(_quick_menu_prompt_lbl)
 
 	var bunker_id_lbl := UiThemeFactory.make_label("BUNKER-01 // VOID HUB", "caption", UiThemeFactory.COL_ACCENT_DIM)
 	footer_row.add_child(bunker_id_lbl)
@@ -1727,9 +1726,10 @@ func _build_sealed_popup() -> void:
 
 	_sealed_popup_close_btn = Button.new()
 	_sealed_popup_close_btn.name = "SealedPopupCloseBtn"
-	_sealed_popup_close_btn.text = "CHIUDI AVVISO [Esc / E]"
+	_sealed_popup_close_btn.text = ""
 	_sealed_popup_close_btn.pressed.connect(_close_sealed_popup)
 	vb.add_child(_sealed_popup_close_btn)
+	_refresh_input_prompts()
 
 
 func _build_exit_modal() -> void:
@@ -2573,6 +2573,23 @@ func _refresh_input_prompts() -> void:
 					_get_hub_quick_glyph(),
 				]
 			)
+	if _quick_menu_prompt_lbl != null and is_instance_valid(_quick_menu_prompt_lbl):
+		if has_node("/root/InputPromptManager"):
+			_quick_menu_prompt_lbl.text = InputPromptManager.format_tokens(
+				"{UI_CONFIRM} Avvia    {UI_CANCEL} Chiudi    {UI_NAV} Naviga"
+			)
+		else:
+			_quick_menu_prompt_lbl.text = "[Invio] Avvia    [Esc] Chiudi    [Su/Giù] Naviga"
+	if _sealed_popup_close_btn != null and is_instance_valid(_sealed_popup_close_btn):
+		if has_node("/root/InputPromptManager"):
+			var cancel_g: String = InputPromptManager.format_tokens("{UI_CANCEL}")
+			var interact_g: String = InputPromptManager.format_tokens("{INTERACT}")
+			if cancel_g == interact_g:
+				_sealed_popup_close_btn.text = "CHIUDI AVVISO %s" % cancel_g
+			else:
+				_sealed_popup_close_btn.text = "CHIUDI AVVISO %s / %s" % [cancel_g, interact_g]
+		else:
+			_sealed_popup_close_btn.text = "CHIUDI AVVISO [Esc] / [E]"
 	_refresh_interact_banner()
 
 

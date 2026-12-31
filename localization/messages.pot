@@ -3227,6 +3227,18 @@ msgstr ""
 msgid "SETTINGS_RESET_PC"
 msgstr ""
 
+msgid "INPUT_ACTION_CAM_ORBIT_HOLD"
+msgstr ""
+
+msgid "INPUT_ACTION_TRAINING_DUMMY_RECORD"
+msgstr ""
+
+msgid "INPUT_ACTION_TRAINING_DUMMY_PLAYBACK"
+msgstr ""
+
+msgid "INPUT_KEY_UI_NAV_KBM"
+msgstr ""
+
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_TITLE"
 msgstr ""

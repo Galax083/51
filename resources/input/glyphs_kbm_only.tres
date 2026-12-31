@@ -42,5 +42,8 @@ glyphs = {
 "TRAINING_REC": "[F2]",
 "TRAINING_RESET": "[Backspace]",
 "TRAINING_SAVE_STATE": "[F5]",
-"TRANSFORM": "[R]"
+"TRANSFORM": "[R]",
+"UI_CANCEL": "[Esc]",
+"UI_CONFIRM": "INPUT_KEY_ENTER",
+"UI_NAV": "INPUT_KEY_UI_NAV_KBM"
 }

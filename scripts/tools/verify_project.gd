@@ -1414,13 +1414,13 @@ func _ready() -> void:
 			and sd_class_ok
 			and ps_set != null
 			and ps_set.device_id == "ps"
-			and ps_grab == "[□+△]"
+			and ps_grab == "[R3 / □+△]"
 			and sw_set != null
 			and sw_set.device_id == "switch"
-			and sw_grab == "[Y+X]"
+			and sw_grab == "[R-Stick / Y+X]"
 			and sd_set != null
 			and sd_set.device_id == "steam_deck"
-			and sd_grab == "[X+Y]"
+			and sd_grab == "[R3 / X+Y]"
 			and sd_blk == "[L1]"
 			and sd_sub == "[B]"
 		),
@@ -1521,11 +1521,11 @@ func _ready() -> void:
 			and sd_dock_txt.contains("[B] Sost.")
 			and not sd_dock_txt.contains("[F1]")
 			and not sd_dock_txt.contains("[Bksp]")
-			and sd_dock_txt.contains("[X+Y] Presa")
+			and sd_dock_txt.contains("[R3] Presa")
 		)
 		InputPromptManager.current_device = "ps"
 		var ps_dock_txt: String = collect_dock_text.call()
-		var ps_hud_ok: bool = m_ch._p_sub_lbl.text == "[○] PRONTA" and ps_dock_txt.contains("[□+△] Presa")
+		var ps_hud_ok: bool = m_ch._p_sub_lbl.text == "[○] PRONTA" and ps_dock_txt.contains("[R3] Presa")
 		InputPromptManager.current_device = "kbm"
 		var kbm_dock_txt: String = collect_dock_text.call()
 		var kbm_hud_ok: bool = (
@@ -7337,6 +7337,10 @@ func _ready() -> void:
 		InputManager.get_action_binding_label("hub_interact", InputManager.BINDING_SCOPE_PC).contains("Ctrl+E")
 	)
 	_check(hub_prompt_ok, "SlugBunkerHub: binding custom hub_interact (Ctrl+E) riflesso nei prompt live OK")
+
+	await VerifyProjectHelpers.run_2p_joypad_and_prompt_checks(
+		self, _check, remappable_ids, SCENE_HUB, InputManager, InputPromptManager, GameState
+	)
 
 	# Restore previous input state cleanly
 	InputManager.reset_bindings_to_default()
