@@ -51,7 +51,8 @@ func _initialize() -> void:
 
 		# 3. Verify live locale switching emits locale_changed and updates rank
 		var emitted: Array[String] = []
-		gs.connect("locale_changed", func(loc: String): emitted.append(loc))
+		var locale_sig: Signal = gs.get("locale_changed")
+		locale_sig.connect(func(loc: String): emitted.append(loc))
 		gs.call("set_locale", "en", false)
 		_assert(TranslationServer.get_locale().begins_with("en"), "set_locale('en') did not update TranslationServer")
 		gs.call("set_locale", "it", false)

@@ -77,7 +77,35 @@ GODOT3_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         re.compile(r"\.instance\s*\("),
         "Use Godot 4 '.instantiate()' instead of Godot 3 '.instance()'.",
     ),
+    (
+        ".emit_signal()",
+        re.compile(r"\.emit_signal\s*\("),
+        "Use Godot 4 typed 'signal_name.emit(...)' instead of '.emit_signal(...)'.",
+    ),
+    (
+        '.connect("...")',
+        re.compile(r"""\.connect\s*\(\s*&?["']"""),
+        "Use Godot 4 typed 'signal_name.connect(callable)' instead of string-based '.connect(...)'.",
+    ),
+    (
+        '.disconnect("...")',
+        re.compile(r"""\.disconnect\s*\(\s*&?["']"""),
+        "Use Godot 4 typed 'signal_name.disconnect(callable)' instead of string-based '.disconnect(...)'.",
+    ),
+    (
+        '.is_connected("...")',
+        re.compile(r"""\.is_connected\s*\(\s*&?["']"""),
+        "Use Godot 4 typed 'signal_name.is_connected(callable)' instead of string-based '.is_connected(...)'.",
+    ),
+    (
+        '.has_signal("...")',
+        re.compile(r"""\.has_signal\s*\(\s*&?["']"""),
+        "Use typed Godot 4 signals instead of '.has_signal(...)' "
+        "(or annotate intentional contract assertions with '# pre-commit: allow-has-signal').",
+    ),
 )
+
+HAS_SIGNAL_ALLOW_MARKER = "pre-commit: allow-has-signal"
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -318,7 +346,10 @@ def check_godot3_syntax(repo_root: Path, gd_files: list[str], *, staged: bool) -
         code = _strip_gd_comment(line)
         if not code.strip():
             continue
+        comment = line[len(code) :]
         for token_name, pattern, guidance in GODOT3_PATTERNS:
+            if token_name == '.has_signal("...")' and HAS_SIGNAL_ALLOW_MARKER in comment:
+                continue
             if pattern.search(code):
                 findings.append(
                     Finding(

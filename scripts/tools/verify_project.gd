@@ -4771,9 +4771,9 @@ func _ready() -> void:
 		im_always_ok and im_joy_conn_ok, "Alpha 0.7: InputManager PROCESS_MODE_ALWAYS e joy_connection_changed connesso"
 	)
 
-	var eb_has_hotplug: bool = (
-		EventBus.has_signal("gamepad_disconnected") and EventBus.has_signal("gamepad_reconnected")
-	)
+	var eb_has_disc: bool = EventBus.has_signal("gamepad_disconnected")  # pre-commit: allow-has-signal
+	var eb_has_rec: bool = EventBus.has_signal("gamepad_reconnected")  # pre-commit: allow-has-signal
+	var eb_has_hotplug: bool = eb_has_disc and eb_has_rec
 	var hp_events: Array[String] = []
 	var hp_disc_cb := func(dev_id: int, slot: int) -> void: hp_events.append("disc:%d:%d" % [dev_id, slot])
 	var hp_rec_cb := func(dev_id: int, slot: int) -> void: hp_events.append("rec:%d:%d" % [dev_id, slot])
@@ -6006,7 +6006,7 @@ func _ready() -> void:
 	var guest_btn: Button = guest_idme.find_child("OnboardingGuestBtn", true, false) as Button
 	var guest_btn_exists: bool = guest_btn != null
 	if guest_btn != null:
-		guest_btn.emit_signal("pressed")
+		guest_btn.pressed.emit()
 	GameState.mark_progress_dirty()
 	GameState.save_progress(false, false)
 	var guest_ok: bool = (
@@ -6054,7 +6054,7 @@ func _ready() -> void:
 			)
 			if tp_toggle != null and tp_grid != null:
 				var collapsed_init: bool = not tp_grid.visible
-				tp_toggle.emit_signal("pressed")
+				tp_toggle.pressed.emit()
 				var expanded_after: bool = tp_grid.visible
 				mm_tp_toggle_ok = collapsed_init and expanded_after
 
@@ -6068,7 +6068,7 @@ func _ready() -> void:
 				if db == null:
 					mm_direct_ok = false
 					continue
-				db.emit_signal("pressed")
+				db.pressed.emit()
 				if (
 					not mm_hub._overlay_open
 					or (mm_hub.get_player() != null and not mm_hub.get_player().movement_locked)
@@ -6380,7 +6380,7 @@ func _ready() -> void:
 		if br_modal != null and br_modal.visible:
 			var ret_btn: Button = br_modal.find_child("ReturnToHubButton", true, false) as Button
 			if ret_btn != null:
-				ret_btn.emit_signal("pressed")
+				ret_btn.pressed.emit()
 				var confirm_shown: bool = br_modal.is_forfeit_confirm_visible()
 				br_modal._input(cancel_ev)
 				var confirm_cancelled: bool = (not br_modal.is_forfeit_confirm_visible()) and br_modal.visible
@@ -6563,13 +6563,13 @@ func _ready() -> void:
 	var sw_confirm_shown: bool = false
 	var sw_confirmed_ok: bool = false
 	if sw_btn != null:
-		sw_btn.emit_signal("pressed")
+		sw_btn.pressed.emit()
 		sw_confirm_shown = (
 			idme_v.find_child("AccountConfirmPanel", true, false) != null and GameState.slug_uid == saved_uid_2
 		)
 		var c_ok_btn: Button = idme_v.find_child("AccountConfirmActionBtn", true, false) as Button
 		if c_ok_btn != null:
-			c_ok_btn.emit_signal("pressed")
+			c_ok_btn.pressed.emit()
 			sw_confirmed_ok = (GameState.slug_uid == saved_uid_1)
 
 	# Export & Import backup (plain-language feedback, no user://)
@@ -6586,11 +6586,11 @@ func _ready() -> void:
 	var del_confirm_shown: bool = false
 	var del_confirmed_ok: bool = false
 	if del_btn != null:
-		del_btn.emit_signal("pressed")
+		del_btn.pressed.emit()
 		del_confirm_shown = idme_v.find_child("AccountConfirmPanel", true, false) != null
 		var d_ok_btn: Button = idme_v.find_child("AccountConfirmActionBtn", true, false) as Button
 		if d_ok_btn != null:
-			d_ok_btn.emit_signal("pressed")
+			d_ok_btn.pressed.emit()
 			del_confirmed_ok = not DirAccess.dir_exists_absolute(
 				ProjectSettings.globalize_path("%s/%s" % [GameState.PROFILES_DIR, saved_uid_2])
 			)
@@ -6977,7 +6977,7 @@ func _ready() -> void:
 
 		var failed_signals: Array[String] = []
 		var cb_tf := func(p: String, _r: String) -> void: failed_signals.append(p)
-		router_chk.connect("transition_failed", cb_tf)
+		HubSceneRouter.transition_failed.connect(cb_tf)
 		router_chk.call(
 			"_handle_load_failure",
 			"res://scenes/nonexistent_modal_check.tscn",
@@ -7048,7 +7048,7 @@ func _ready() -> void:
 			and err_close_btn.visible
 		)
 		router_chk.call("dismiss_load_error")
-		router_chk.disconnect("transition_failed", cb_tf)
+		HubSceneRouter.transition_failed.disconnect(cb_tf)
 		router_err_modal_ok = non_hub_ok and hub_guard_ok and failed_signals.size() == 2
 	_check(
 		router_err_modal_ok,
@@ -7122,7 +7122,7 @@ func _ready() -> void:
 		)
 		var rbtn_light: Button = ts_remap_inst.find_child("RemapBtn_pc_attack_light", true, false) as Button
 		if rbtn_light != null:
-			rbtn_light.emit_signal("pressed")
+			rbtn_light.pressed.emit()
 		var awaiting_before_joy: String = str(ts_remap_inst.get("_awaiting_remap_action"))
 		var joy_cancel_ev := InputEventJoypadButton.new()
 		joy_cancel_ev.button_index = JOY_BUTTON_B
@@ -7132,7 +7132,7 @@ func _ready() -> void:
 
 		var rbtn_jump: Button = ts_remap_inst.find_child("RemapBtn_gamepad_jump", true, false) as Button
 		if rbtn_jump != null:
-			rbtn_jump.emit_signal("pressed")
+			rbtn_jump.pressed.emit()
 		var esc_ev := InputEventKey.new()
 		esc_ev.physical_keycode = KEY_ESCAPE
 		esc_ev.keycode = KEY_ESCAPE
@@ -8094,7 +8094,7 @@ func _verify_match_history_and_telemetry() -> void:
 	)
 
 	if f_tourn_btn != null:
-		f_tourn_btn.emit_signal("pressed")
+		f_tourn_btn.pressed.emit()
 		await get_tree().process_frame
 	var list_tourn: Node = idme_t.find_child("IdMeMatchHistoryList", true, false)
 	var filter_ui_ok: bool = list_tourn != null and list_tourn.get_child_count() == 1

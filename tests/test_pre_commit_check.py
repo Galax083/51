@@ -267,6 +267,50 @@ class TestPreCommitCheck(unittest.TestCase):
         line = 'var tag: String = "room#1" # trailing comment export var'
         self.assertEqual(pre_commit_check._strip_gd_comment(line), 'var tag: String = "room#1" ')
 
+    def test_staged_string_based_signals_fail_and_typed_signals_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp))
+            env = _env_without_linters(Path(tmp))
+
+            (repo / "typed_signals.gd").write_text(
+                "extends Node\n"
+                "func _ready() -> void:\n"
+                "    if not EventBus.save_load_failed.is_connected(_on_failed):\n"
+                "        EventBus.save_load_failed.connect(_on_failed)\n"
+                "    EventBus.save_load_failed.disconnect(_on_failed)\n"
+                "    btn.pressed.emit()\n"
+                '    var ok: bool = EventBus.has_signal("gamepad_disconnected")  # pre-commit: allow-has-signal\n',
+                encoding="utf-8",
+            )
+            _git(repo, "add", "typed_signals.gd")
+            res_ok = _run_checker(repo, "--staged", env=env)
+            self.assertEqual(res_ok.returncode, 0, res_ok.stdout + res_ok.stderr)
+
+            cases = [
+                ('btn.emit_signal("pressed")', ".emit_signal()"),
+                ('EventBus.connect("save_load_failed", _on_failed)', '.connect("...")'),
+                ("EventBus.connect('save_load_failed', _on_failed)", '.connect("...")'),
+                ('EventBus.connect(&"save_load_failed", _on_failed)', '.connect("...")'),
+                ('EventBus.disconnect("save_load_failed", _on_failed)', '.disconnect("...")'),
+                ('EventBus.is_connected("save_load_failed", _on_failed)', '.is_connected("...")'),
+                ('EventBus.has_signal("save_load_failed")', '.has_signal("...")'),
+                (
+                    'EventBus.connect("save_load_failed", _on_failed)  # pre-commit: allow-has-signal',
+                    '.connect("...")',
+                ),
+            ]
+            for idx, (snippet, expected_token) in enumerate(cases):
+                fname = f"legacy_sig_{idx}.gd"
+                (repo / fname).write_text(snippet + "\n", encoding="utf-8")
+                _git(repo, "add", fname)
+                res = _run_checker(repo, "--staged", env=env)
+                self.assertNotEqual(res.returncode, 0, f"Expected failure for {expected_token}: {snippet}")
+                self.assertIn("[godot3-syntax]", res.stderr)
+                self.assertIn(expected_token, res.stderr)
+                self.assertIn(fname, res.stderr)
+                _git(repo, "reset", "HEAD", fname)
+                (repo / fname).unlink()
+
 
 if __name__ == "__main__":
     unittest.main()
