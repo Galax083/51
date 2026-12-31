@@ -98,23 +98,18 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	UiThemeFactory.apply_shared_theme(self)
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
-			gs.connect("settings_changed", cb)
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		var cb_dev := Callable(self, "_on_input_device_changed")
-		if ipm.has_signal("input_device_changed") and not ipm.is_connected("input_device_changed", cb_dev):
-			ipm.connect("input_device_changed", cb_dev)
+	if has_node("/root/GameState") and not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
+	if (
+		has_node("/root/InputPromptManager")
+		and not InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
+		InputPromptManager.input_device_changed.connect(_on_input_device_changed)
 	visible = false
 	set_process(false)
 	set_physics_process(false)
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		if gs.has_signal("locale_changed") and not gs.is_connected("locale_changed", _on_locale_changed):
-			gs.connect("locale_changed", _on_locale_changed)
+	if has_node("/root/GameState") and not GameState.locale_changed.is_connected(_on_locale_changed):
+		GameState.locale_changed.connect(_on_locale_changed)
 
 
 func _on_locale_changed(_new_locale: String) -> void:
@@ -135,16 +130,13 @@ func _on_locale_changed(_new_locale: String) -> void:
 
 func _exit_tree() -> void:
 	_focus_scope.close(false)
-	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
-			gs.disconnect("settings_changed", cb)
-	if has_node("/root/InputPromptManager"):
-		var ipm: Node = get_node("/root/InputPromptManager")
-		var cb_dev := Callable(self, "_on_input_device_changed")
-		if ipm.has_signal("input_device_changed") and ipm.is_connected("input_device_changed", cb_dev):
-			ipm.disconnect("input_device_changed", cb_dev)
+	if has_node("/root/GameState") and GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
+	if (
+		has_node("/root/InputPromptManager")
+		and InputPromptManager.input_device_changed.is_connected(_on_input_device_changed)
+	):
+		InputPromptManager.input_device_changed.disconnect(_on_input_device_changed)
 
 
 func _format_prompt(template: String) -> String:

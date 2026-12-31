@@ -49,10 +49,8 @@ func _ready() -> void:
 			set_rich_presence(TOKEN_TERMINAL)
 	else:
 		steam_available = false
-	if has_node("/root/GameState"):
-		var gs_node: Node = get_node("/root/GameState")
-		if gs_node.has_signal("locale_changed") and not gs_node.is_connected("locale_changed", _on_locale_changed):
-			gs_node.connect("locale_changed", _on_locale_changed)
+	if has_node("/root/GameState") and not GameState.locale_changed.is_connected(_on_locale_changed):
+		GameState.locale_changed.connect(_on_locale_changed)
 	set_process(steam_available and _steam_singleton != null)
 
 

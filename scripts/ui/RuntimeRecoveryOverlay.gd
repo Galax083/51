@@ -55,18 +55,14 @@ func _exit_tree() -> void:
 
 func _connect_settings_signal() -> void:
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb_set := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
-			gs.connect("settings_changed", cb_set)
+		if not GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.connect(_on_settings_changed)
 
 
 func _disconnect_settings_signal() -> void:
 	if has_node("/root/GameState"):
-		var gs: Node = get_node("/root/GameState")
-		var cb_set := Callable(self, "_on_settings_changed")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
-			gs.disconnect("settings_changed", cb_set)
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
 
 
 func _on_settings_changed() -> void:
@@ -120,31 +116,23 @@ func _open_recovery_focus_scope() -> void:
 func _connect_event_bus() -> void:
 	if not has_node("/root/EventBus"):
 		return
-	var bus: Node = get_node("/root/EventBus")
-	var cb_load := Callable(self, "_on_save_load_failed")
-	if bus.has_signal("save_load_failed") and not bus.is_connected("save_load_failed", cb_load):
-		bus.connect("save_load_failed", cb_load)
-	var cb_write := Callable(self, "_on_save_write_failed")
-	if bus.has_signal("save_write_failed") and not bus.is_connected("save_write_failed", cb_write):
-		bus.connect("save_write_failed", cb_write)
-	var cb_scene := Callable(self, "_on_scene_load_failed")
-	if bus.has_signal("scene_load_failed") and not bus.is_connected("scene_load_failed", cb_scene):
-		bus.connect("scene_load_failed", cb_scene)
+	if not EventBus.save_load_failed.is_connected(_on_save_load_failed):
+		EventBus.save_load_failed.connect(_on_save_load_failed)
+	if not EventBus.save_write_failed.is_connected(_on_save_write_failed):
+		EventBus.save_write_failed.connect(_on_save_write_failed)
+	if not EventBus.scene_load_failed.is_connected(_on_scene_load_failed):
+		EventBus.scene_load_failed.connect(_on_scene_load_failed)
 
 
 func _disconnect_event_bus() -> void:
 	if not has_node("/root/EventBus"):
 		return
-	var bus: Node = get_node("/root/EventBus")
-	var cb_load := Callable(self, "_on_save_load_failed")
-	if bus.has_signal("save_load_failed") and bus.is_connected("save_load_failed", cb_load):
-		bus.disconnect("save_load_failed", cb_load)
-	var cb_write := Callable(self, "_on_save_write_failed")
-	if bus.has_signal("save_write_failed") and bus.is_connected("save_write_failed", cb_write):
-		bus.disconnect("save_write_failed", cb_write)
-	var cb_scene := Callable(self, "_on_scene_load_failed")
-	if bus.has_signal("scene_load_failed") and bus.is_connected("scene_load_failed", cb_scene):
-		bus.disconnect("scene_load_failed", cb_scene)
+	if EventBus.save_load_failed.is_connected(_on_save_load_failed):
+		EventBus.save_load_failed.disconnect(_on_save_load_failed)
+	if EventBus.save_write_failed.is_connected(_on_save_write_failed):
+		EventBus.save_write_failed.disconnect(_on_save_write_failed)
+	if EventBus.scene_load_failed.is_connected(_on_scene_load_failed):
+		EventBus.scene_load_failed.disconnect(_on_scene_load_failed)
 
 
 func _build_ui() -> void:
