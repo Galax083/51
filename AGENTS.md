@@ -55,7 +55,16 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
    ! grep -aqE "SCRIPT ERROR|Parse Error|\[FAIL\]" /tmp/godot-verify-project.log
    ```
    *(Criteri di fallimento identici al gate pre-export di `.github/workflows/release-windows.yml` e a `tools/release_sync.py`: qualsiasi exit code non-zero oppure qualsiasi riga corrispondente a `SCRIPT ERROR`, `Parse Error` o `[FAIL]` blocca l'export e la pubblicazione della release.)*
-5. **Verifica export release Windows Desktop (`godot-export-check`, richiede i template Windows `x86_64` per Godot `4.8.stable` installati):**
+5. **Smoke check export pack `.pck` (`Windows Desktop`, senza template Windows — parte di `godot-verify`, deve terminare con exit code `0`, zero righe `SCRIPT ERROR` o `Parse Error`, e generare un `.pck` non vuoto):**
+   ```bash
+   set -o pipefail
+   mkdir -p /tmp/export-check
+   godot --headless --path . --export-pack "Windows Desktop" /tmp/export-check/TheSlaughterOut.pck 2>&1 | tee /tmp/godot-export-pack.log
+   ! grep -aqE "SCRIPT ERROR|Parse Error" /tmp/godot-export-pack.log
+   test -s /tmp/export-check/TheSlaughterOut.pck
+   ```
+   *(Valida i filtri di `export_presets.cfg` e l'impacchettamento delle risorse senza scaricare i template Windows; l'assemblaggio completo di `TheSlaughterOut.exe` è verificato in `godot-export-check` e pubblicato in `.github/workflows/release-windows.yml`.)*
+6. **Verifica export release Windows Desktop (`godot-export-check`, richiede i template Windows `x86_64` per Godot `4.8.stable` installati):**
    ```bash
    set -euo pipefail
    OUT_DIR="${TMPDIR:-/tmp}/godot-export-windows"
@@ -66,20 +75,20 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
    test -s "${OUT_DIR}/TheSlaughterOut.pck"
    ```
    *(Criteri di fallimento identici al job `godot-export-check` in `.github/workflows/ci.yml`: il controllo fallisce se il comando di export termina con exit code non-zero, se il log catturato contiene `SCRIPT ERROR` o `Parse Error`, oppure se `TheSlaughterOut.exe` o `TheSlaughterOut.pck` risultano mancanti o vuoti.)*
-6. **Controllo sintattico e test unitari Python (job CI `python-tools`):**
+7. **Controllo sintattico e test unitari Python (job CI `python-tools`):**
    Il job `python-tools` in `.github/workflows/ci.yml` esegue sia la compilazione sintattica di tutti gli script in `tools/` sia l'intera suite di test unitari in `tests/`:
    ```bash
    python3 -m py_compile tools/*.py
    python3 -m unittest discover -s tests -v
    ```
-7. **Verifica locale Godot tramite `tools/release_sync.py` (fail-closed di default):**
+8. **Verifica locale Godot tramite `tools/release_sync.py` (fail-closed di default):**
    - `tools/release_sync.py` risolve `GODOT_BIN` nell'ordine: `godot` nel `PATH`, `C:/Tools/Godot/godot.cmd` (Windows) oppure `~/tools/godot/godot`.
    - Controllo headless locale (esegue `--headless --path . --quit` e `res://scenes/tools/verify_project.tscn`):
      ```bash
      python3 tools/release_sync.py --version 0.7 --local-step --godot-check
      ```
    - `tools/release_sync.py` è **fail-closed di default**: se `GODOT_BIN` non esiste, la verifica fallisce con exit code non-zero. Per saltare intenzionalmente la verifica locale Godot è necessario passare esplicitamente `--skip-godot-verify` (incompatibile con `--godot-check`).
-8. **Lint, formattazione e secret scanning in CI (job CI `lint-and-guardrails`):**
+9. **Lint, formattazione e secret scanning in CI (job CI `lint-and-guardrails`):**
    Il job `lint-and-guardrails` in `.github/workflows/ci.yml` installa `ruff==0.17.8`, `gdtoolkit==4.8.0` e `gitleaks` `v8.30.1` (versioni allineate a `.pre-commit-config.yaml`) ed esegue in modalità strict i controlli seguenti (bloccando anche `update-changelog-and-notify` su `main`):
    ```bash
    python3 tools/pre_commit_check.py --all --strict-tools
@@ -87,7 +96,7 @@ Prima di aprire una pull request, fare push su `main` o creare un tag di release
    gdformat --check --line-length=120 $(git ls-files -- '*.gd')
    gitleaks dir --config=.gitleaks.toml --no-banner --redact .
    ```
-9. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
+10. **Hook Git locali (`.githooks/pre-commit`) e verifica completa (`tools/pre_commit_check.py`):**
    - Attivazione una tantum (Windows `C:\SLA` e Linux, zero dipendenze esterne richieste):
      ```bash
      git config core.hooksPath .githooks
