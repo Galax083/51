@@ -1738,6 +1738,11 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var studio_bone_anchors: Dictionary = {}
 	if is_studio_3d and studio_skel != null:
 		studio_bone_anchors = _ensure_studio_bone_sockets(rig, skinned_skel)
+		var stance_mod := StudioStanceModifier.new()
+		stance_mod.name = "StudioStanceModifier"
+		stance_mod.active = true
+		studio_skel.add_child(stance_mod)
+		rig.set_meta("studio_stance_modifier", stance_mod)
 		_attach_spring_bone_simulator(rig, skinned_skel)
 		rig.set_meta("studio_skeleton", studio_skel)
 		rig.set_meta("animation_driven_skeleton", true)
@@ -2904,13 +2909,35 @@ static func _animate_studio_rig_extras(
 		else _attack_phase(p, startup_ratio, active_end_ratio)
 	)
 	_animate_dynamic_weapons(j, state, time_sec, idle_style, p, ph.x, ph.y, delta)
+	var stance_mod: StudioStanceModifier = (
+		rig.get_meta("studio_stance_modifier") as StudioStanceModifier
+		if rig.has_meta("studio_stance_modifier")
+		else null
+	)
+	if stance_mod != null and is_instance_valid(stance_mod):
+		stance_mod.set_stance_state(idle_style, state, time_sec, p, delta)
 	# Drive AnimationTree deterministically when delta <= 0 (immediate pose snapshot) or outside scene tree
 	var tree: AnimationTree = rig.get_meta("anim_tree") as AnimationTree if rig.has_meta("anim_tree") else null
 	if tree != null and is_instance_valid(tree) and tree.active:
 		if delta <= 0.0:
-			tree.advance(0.30)
-			var anim_skel: Skeleton3D = rig.find_child("GeneralSkeleton", true, false) as Skeleton3D
-			if anim_skel != null:
+			var adv_dt: float = 0.30
+			if bool(rig.get_meta("anim_oneshot_active", false)):
+				var clip_len: float = float(rig.get_meta("anim_oneshot_clip_length", 0.5))
+				var t_scale: float = maxf(0.1, float(rig.get_meta("anim_oneshot_time_scale", 1.0)))
+				adv_dt = maxf(0.016, (clip_len * clampf(p, 0.05, 0.95)) / t_scale)
+				tree.advance(0.016)
+				tree.advance(maxf(0.0, adv_dt - 0.016))
+			else:
+				tree.advance(adv_dt)
+			var anim_skel: Skeleton3D = (
+				(
+					rig.get_meta("studio_skeleton") as Skeleton3D
+					if rig.has_meta("studio_skeleton")
+					else rig.find_child("GeneralSkeleton", true, false)
+				)
+				as Skeleton3D
+			)
+			if anim_skel != null and is_instance_valid(anim_skel):
 				anim_skel.force_update_all_bone_transforms()
 				for ch in anim_skel.get_children():
 					if ch is BoneAttachment3D:
@@ -2939,15 +2966,16 @@ static func animate_rig(
 ) -> void:
 	if rig == null or not rig.has_meta("joints"):
 		return
-	CharacterRigProfile.travel_state(rig, state)
-	apply_facial_expression(rig, state, time_sec)
-	var j: Dictionary = rig.get_meta("joints")
 	var hp_ratio: float = 1.0
 	var meta: Dictionary = anim_meta
 	if hp_ratio_or_meta is Dictionary:
 		meta = hp_ratio_or_meta
 	else:
 		hp_ratio = float(hp_ratio_or_meta)
+	var move_dur: float = float(meta.get("move_duration", 0.0)) if meta is Dictionary else 0.0
+	CharacterRigProfile.travel_state(rig, state, move_progress, move_dur)
+	apply_facial_expression(rig, state, time_sec)
+	var j: Dictionary = rig.get_meta("joints")
 	if bool(rig.get_meta("animation_driven_skeleton", false)):
 		_animate_studio_rig_extras(
 			rig, j, state, time_sec, idle_style, move_progress, delta, startup_ratio, active_end_ratio, meta
