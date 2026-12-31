@@ -173,6 +173,7 @@ var _block_recoil_decay: float = 6.0
 var _hit_intensity: float = 1.0
 var _hit_airborne: bool = false
 var _anim_time: float = 0.0
+var _anim_action_seq: int = 0
 var _stride_phase: float = 0.0
 var _clash_cooldown: float = 0.0
 var _hitstop_timer: float = 0.0
@@ -1179,6 +1180,7 @@ func apply_status(status_id: String) -> void:
 		sim.state = FighterSimulation.State.HITSTUN
 		sim.state_timer = maxf(sim.state_timer, float(meta.get("dur", 1.1)))
 		_anim_override = "stun"
+		_anim_action_seq += 1
 	elif bool(meta.get("no_block", false)) and sim.state == FighterSimulation.State.BLOCKING:
 		_enter_guard_broken()
 	_sync_mirrors()
@@ -1197,6 +1199,7 @@ func _enter_guard_broken() -> void:
 	sim.state = FighterSimulation.State.GUARD_BROKEN
 	sim.state_timer = FighterSimulation.GUARD_BREAK_STUN
 	_anim_override = "guard_broken"
+	_anim_action_seq += 1
 	_is_blocking = false
 	_guard_recoil = 0.0
 	_set_guard_meter(0.0, true)
@@ -1215,6 +1218,7 @@ func _enter_grounded_wakeup() -> void:
 	sim.state_timer = FighterSimulation.WAKEUP_GROUND_TIME + FighterSimulation.WAKEUP_RISE_TIME
 	sim.invuln_timer = FighterSimulation.WAKEUP_GROUND_TIME + FighterSimulation.WAKEUP_RISE_TIME
 	_anim_override = "grounded"
+	_anim_action_seq += 1
 	_sync_mirrors()
 
 
@@ -1229,6 +1233,7 @@ func _start_grab_hold(victim: FighterActor) -> void:
 	victim.sim.state = FighterSimulation.State.GRABBED
 	victim.sim.state_timer = maxf(0.35, sim.move_duration)
 	victim._anim_override = "grabbed"
+	victim._anim_action_seq += 1
 	victim._sync_mirrors()
 
 
@@ -1244,6 +1249,7 @@ func _release_grab(apply_post_state: bool = true) -> void:
 			v.sim.state = FighterSimulation.State.HITSTUN
 			v.sim.state_timer = 0.25
 			v._anim_override = "hit"
+			v._anim_action_seq += 1
 			v._sync_mirrors()
 
 
@@ -1269,6 +1275,7 @@ func _trigger_ko() -> void:
 	sim.state = FighterSimulation.State.KO
 	sim.state_timer = 99.0
 	_anim_override = "ko"
+	_anim_action_seq += 1
 	_sync_mirrors()
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
@@ -1567,7 +1574,26 @@ func _physics_process(delta: float) -> void:
 				_anim_override = ""
 				_sync_mirrors()
 		move_and_slide()
-		CharacterModelBuilder.animate_rig(_rig, "grabbed", _anim_time, idle_style, 0.5, delta)
+		var grab_hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
+		var grab_guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
+		CharacterModelBuilder.animate_rig(
+			_rig,
+			"grabbed",
+			_anim_time,
+			idle_style,
+			0.5,
+			delta,
+			-1.0,
+			grab_hp_ratio,
+			grab_guard_ratio,
+			false,
+			0.28,
+			0.62,
+			0.0,
+			1.0,
+			false,
+			{"action_seq": _anim_action_seq, "move_progress": 0.5}
+		)
 		return
 
 	# Stato Grounded / Wakeup con i-frames
@@ -1591,8 +1617,26 @@ func _physics_process(delta: float) -> void:
 			_try_trigger_training_reversal("wakeup")
 		_sync_mirrors()
 		move_and_slide()
+		var g_prog := wake_prog if sim.is_wakeup_phase else 0.5
+		var g_hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
+		var g_guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
 		CharacterModelBuilder.animate_rig(
-			_rig, _anim_override, _anim_time, idle_style, wake_prog if sim.is_wakeup_phase else 0.5, delta
+			_rig,
+			_anim_override,
+			_anim_time,
+			idle_style,
+			g_prog,
+			delta,
+			-1.0,
+			g_hp_ratio,
+			g_guard_ratio,
+			false,
+			0.28,
+			0.62,
+			0.0,
+			1.0,
+			false,
+			{"action_seq": _anim_action_seq, "move_progress": g_prog}
 		)
 		return
 
@@ -1767,12 +1811,13 @@ func _physics_process(delta: float) -> void:
 	var horiz_speed := horiz_vel.length()
 	var anim := _anim_override if not _anim_override.is_empty() else _state
 	var move_prog := 0.5
-	var anim_meta: Dictionary = {}
+	var anim_meta: Dictionary = {"action_seq": _anim_action_seq}
 	var startup_ratio := 0.28
 	var active_end_ratio := 0.62
 	if sim.state == FighterSimulation.State.ATTACKING:
 		var total_dur := maxf(0.05, sim.move_duration)
 		move_prog = clampf(sim.move_elapsed / total_dur, 0.0, 1.0)
+		anim_meta["move_duration"] = total_dur
 		if sim.active_move != null:
 			anim_meta["phase_ratios"] = sim.active_move.get_phase_ratios()
 			startup_ratio = clampf(sim.active_move.get_startup_duration() / total_dur, 0.05, 0.85)
@@ -1803,6 +1848,7 @@ func _physics_process(delta: float) -> void:
 		and (is_on_floor() or anim == "run" or anim == "walk_back" or anim == "strafe_l" or anim == "strafe_r")
 	):
 		_stride_phase += (horiz_speed * delta / CharacterModelBuilder.DEFAULT_STRIDE_LENGTH) * TAU
+	anim_meta["move_progress"] = move_prog
 	var hp_ratio := clampf(sim.hp / maxf(1.0, sim.max_hp), 0.0, 1.0)
 	var guard_ratio := clampf(sim.guard_meter / 100.0, 0.0, 1.0)
 	var is_guard_broken := sim.state == FighterSimulation.State.GUARD_BROKEN
@@ -2768,6 +2814,7 @@ func _begin_move_data(md: MoveData, heavy_sfx: bool) -> void:
 	sim.state = FighterSimulation.State.ATTACKING
 	_active_move = md.to_dict()
 	_anim_override = md.anim
+	_anim_action_seq += 1
 	_apply_move_hitbox_override(md)
 	_sync_mirrors()
 	AudioManager.play_sfx("slam" if heavy_sfx else "switch")
@@ -3119,6 +3166,7 @@ func receive_damage(
 				"stun_duration": sim.state_timer,
 			}
 			_anim_override = "hit_air"
+			_anim_action_seq += 1
 		elif sim.state != FighterSimulation.State.GRABBED and sim.state != FighterSimulation.State.GUARD_BROKEN:
 			sim.state = FighterSimulation.State.HITSTUN
 			sim.state_timer = maxf(sim.state_timer, hit_stun_sec)
@@ -3136,6 +3184,7 @@ func receive_damage(
 				_anim_override = "hit_heavy"
 			else:
 				_anim_override = "hit_light"
+			_anim_action_seq += 1
 		_sync_mirrors()
 		AudioManager.play_sfx("hit")
 	else:
