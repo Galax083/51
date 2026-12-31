@@ -3521,3 +3521,99 @@ msgstr "✓ COMPLETATA"
 msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr "○ DA COMPLETARE"
 
+#: scripts/dossier/TopSecretBunkerFile.gd
+msgid "DOSSIER_COMBAT_FUNDAMENTALS"
+msgstr "FONDAMENTALI COMBAT (6 PASSI)"
+
+#: scripts/hub/SlugBunkerHub.gd
+msgid "HUB_GUEST_TOAST_GUIDED"
+msgstr "SESSIONE OSPITE ATTIVA — Registra ID|Me o apri Top Secret Bunker File per i drill guidati"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_INTRO"
+msgstr "SETTORE 3 // DRILL GUIDATO MOKUJIN-X (4 FASI) — Opzionale: premi {INTERACT} vicino a Mokujin-X per saltare"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_1_PROMPT"
+msgstr "FASE 1/4 CATENA ATTACCHI (%d/%d): Colpisci Mokujin-X con {LIGHT}/{HEAVY}  •  {INTERACT} Salta Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_2_PROMPT"
+msgstr "FASE 2/4 PARATA: Tieni premuto {BLOCK} al lampo dell'anello rosso  •  {INTERACT} Salta Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_3_PROMPT"
+msgstr "FASE 3/4 GUARD BREAK: Spezza la guardia blu con Pesante {HEAVY}  •  {INTERACT} Salta Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_STAGE_4_PROMPT"
+msgstr "FASE 4/4 SOSTITUZIONE L1: Premi {SUBSTITUTION} all'impatto del colpo rosso  •  {INTERACT} Salta Drill"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PROMPT_SKIPPED"
+msgstr "{LIGHT}/{HEAVY} Pratica Libera su Mokujin-X  •  {INTERACT} Avvia Drill Guidato"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PROMPT_DONE"
+msgstr "✓ DRILL MOKUJIN-X COMPLETATO!  •  {INTERACT} Ripeti Drill Guidato"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_1"
+msgstr "DRILL 1/4: ATTACCHI (%d/%d)"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_2"
+msgstr "DRILL 2/4: PARA IL COLPO"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_3"
+msgstr "DRILL 3/4: GUARD BREAK"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_4"
+msgstr "DRILL 4/4: SOSTITUZIONE"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_FREE"
+msgstr "MOKUJIN-X [PRATICA LIBERA]"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_TAG_DONE"
+msgstr "★ DRILL MOKUJIN-X CERTIFICATO"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_1"
+msgstr "✓ FASE 1 SUPERATA! Prossima: Tieni premuto {BLOCK} per parare il colpo telegrafato"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_2"
+msgstr "✓ PARATA RIUSCITA! Prossima: Spezza la guardia di Mokujin-X con Pesante {HEAVY}"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_3"
+msgstr "✓ GUARDIA SPEZZATA! Ultima fase: Premi {SUBSTITUTION} durante il colpo telegrafato"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_PASS_4"
+msgstr "✓ DRILL GUIDATO MOKUJIN-X COMPLETATO (+3 PT)! Puoi proseguire al Settore 4"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_GUARD"
+msgstr "PARATA MANCATA — Tieni premuto {BLOCK} quando l'anello rosso lampeggia e riprova"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_GUARD_BREAK"
+msgstr "GUARDIA INTEGRA — Usa un attacco Pesante {HEAVY} per spezzare lo scudo blu"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_FAIL_SUB"
+msgstr "SOSTITUZIONE MANCATA — Premi {SUBSTITUTION} proprio mentre il colpo rosso colpisce"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_SKIPPED_TOAST"
+msgstr "DRILL MOKUJIN-X SALTATO — Pratica libera attiva (il Settore 4 resta accessibile)"
+
+#: scripts/world/BunkerPrologue.gd
+msgid "PROLOGUE_MOKUJIN_RESTART_TOAST"
+msgstr "DRILL GUIDATO MOKUJIN-X AVVIATO — Fase 1/4: Metti a segno 3 attacchi {LIGHT}/{HEAVY}"
+

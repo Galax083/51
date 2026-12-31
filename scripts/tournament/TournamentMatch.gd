@@ -193,6 +193,7 @@ var _training_panel: PanelContainer
 var _training_first_focus: Control = null
 var _training_panel_hdr: Label = null
 var _drill_retry_btn: Button = null
+var _drill_next_btn: Button = null
 var _training_checklist_panel: PanelContainer
 var _training_checklist_hdr: Label
 var _training_checklist_box: VBoxContainer
@@ -235,6 +236,7 @@ var _combo_drill: TrainingComboDrill = null
 var _drill_hud_panel: PanelContainer = null
 var _drill_title_lbl: Label = null
 var _drill_input_lbl: Label = null
+var _drill_objective_lbl: Label = null
 var _drill_badge_lbl: Label = null
 var _drill_tape_labels: Array[Label] = []
 var _drill_fd_track: Control = null
@@ -290,6 +292,12 @@ func _exit_tree() -> void:
 		var cb_di := Callable(self, "_on_drill_input_recorded")
 		if _combo_drill.input_recorded.is_connected(cb_di):
 			_combo_drill.input_recorded.disconnect(cb_di)
+		var cb_ps := Callable(self, "_on_drill_playlist_step_changed")
+		if _combo_drill.playlist_step_changed.is_connected(cb_ps):
+			_combo_drill.playlist_step_changed.disconnect(cb_ps)
+		var cb_pc := Callable(self, "_on_drill_playlist_completed")
+		if _combo_drill.playlist_completed.is_connected(cb_pc):
+			_combo_drill.playlist_completed.disconnect(cb_pc)
 	if _tutorial_runner != null and is_instance_valid(_tutorial_runner):
 		var cb_tlc := Callable(self, "_on_tutorial_lesson_changed")
 		if _tutorial_runner.lesson_changed.is_connected(cb_tlc):
@@ -553,6 +561,8 @@ func _ready() -> void:
 				if _combo_drill.setup(self, _player_fighter, _enemy_fighter, drill_cfg):
 					_combo_drill.drill_state_changed.connect(_on_drill_state_changed)
 					_combo_drill.drill_completed.connect(_on_drill_completed)
+					_combo_drill.playlist_step_changed.connect(_on_drill_playlist_step_changed)
+					_combo_drill.playlist_completed.connect(_on_drill_playlist_completed)
 				else:
 					_combo_drill.queue_free()
 					_combo_drill = null
@@ -2449,8 +2459,14 @@ func _build_training_drill_hud(parent: Control) -> void:
 			"", "caption", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
 		)
 		vb.add_child(_drill_input_lbl)
+		_drill_objective_lbl = UiThemeFactory.make_label(
+			"", "caption", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+		)
+		_drill_objective_lbl.visible = false
+		vb.add_child(_drill_objective_lbl)
 	else:
 		_drill_input_lbl = null
+		_drill_objective_lbl = null
 
 	# Input History Tape (12 slot pre-allocati, zero allocazioni per-frame)
 	var tape_row := UiThemeFactory.make_hbox(3)
@@ -2538,20 +2554,34 @@ func _build_training_drill_hud(parent: Control) -> void:
 	fd_row.add_child(_drill_fd_phase_lbl)
 
 	if has_drill:
+		var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 		var btn_row := UiThemeFactory.make_hbox(6)
 		vb.add_child(btn_row)
 
 		_drill_retry_btn = Button.new()
 		_drill_retry_btn.name = "DrillRetryButton"
-		_drill_retry_btn.text = InputPromptManager.format_tokens("Ripeti Drill {TRAINING_RESET}")
+		_drill_retry_btn.text = InputPromptManager.format_tokens(
+			"Ripeti Drill {TRAINING_RESET}" if is_it else "Retry Drill {TRAINING_RESET}"
+		)
 		_drill_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiThemeFactory.apply_caption(_drill_retry_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		_drill_retry_btn.pressed.connect(reset_training_state)
 		btn_row.add_child(_drill_retry_btn)
 
+		if _combo_drill.is_playlist_mode():
+			_drill_next_btn = Button.new()
+			_drill_next_btn.name = "DrillNextStepButton"
+			_drill_next_btn.text = "Prossimo Passo →" if is_it else "Next Step →"
+			_drill_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			UiThemeFactory.apply_caption(_drill_next_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+			_drill_next_btn.pressed.connect(_on_drill_next_step_pressed)
+			btn_row.add_child(_drill_next_btn)
+		else:
+			_drill_next_btn = null
+
 		var back_btn := Button.new()
 		back_btn.name = "DrillReturnDossierButton"
-		back_btn.text = "Torna al Fascicolo"
+		back_btn.text = "Torna al Fascicolo" if is_it else "Back to Dossier"
 		back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiThemeFactory.apply_caption(back_btn, UiThemeFactory.HUD_MAX_TEXT_SCALE)
 		back_btn.pressed.connect(return_to_dossier_from_drill)
@@ -2563,28 +2593,82 @@ func _build_training_drill_hud(parent: Control) -> void:
 func _on_drill_state_changed(state: Dictionary) -> void:
 	if _drill_hud_panel == null:
 		return
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
 	var slot_num: int = int(state.get("target_move_index", 0)) + 1
 	var mv_name: String = str(state.get("move_name", "MOSSA"))
 	var nota: String = str(state.get("input_notation", ""))
+	var obj_text: String = str(state.get("objective_text", ""))
 	var done: bool = bool(state.get("completed", false))
+	var is_playlist: bool = bool(state.get("is_playlist", false))
+	var pl_step: int = int(state.get("playlist_step", 0))
+	var pl_total: int = int(state.get("playlist_total", 0))
+	var pl_done: bool = bool(state.get("playlist_completed", false))
+	var has_next: bool = bool(state.get("has_next_step", false))
+
 	if _drill_title_lbl != null:
-		_drill_title_lbl.text = "DRILL %02d • %s" % [slot_num, mv_name]
+		if is_playlist and pl_total > 0:
+			var step_prefix: String = "Passo" if is_it else "Step"
+			_drill_title_lbl.text = "%s %d / %d • %s" % [step_prefix, pl_step + 1, pl_total, mv_name]
+		else:
+			_drill_title_lbl.text = "DRILL %02d • %s" % [slot_num, mv_name]
 	if _drill_input_lbl != null:
 		_drill_input_lbl.text = InputPromptManager.format_tokens(nota)
+	if _drill_objective_lbl != null:
+		if not obj_text.is_empty():
+			_drill_objective_lbl.text = InputPromptManager.format_tokens(obj_text)
+			_drill_objective_lbl.visible = true
+		else:
+			_drill_objective_lbl.visible = false
 	if _drill_badge_lbl != null:
-		if done:
-			_drill_badge_lbl.text = "✓ COMPLETATA!"
+		if pl_done:
+			_drill_badge_lbl.text = "✓ PLAYLIST COMPLETATA!" if is_it else "✓ PLAYLIST COMPLETE!"
+			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_ACCENT)
+		elif done:
+			_drill_badge_lbl.text = "✓ COMPLETATA!" if is_it else "✓ PASSED!"
 			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_ACCENT)
 		else:
-			_drill_badge_lbl.text = "IN CORSO"
+			_drill_badge_lbl.text = "IN CORSO" if is_it else "ACTIVE"
 			UiThemeFactory.set_text_color(_drill_badge_lbl, UiThemeFactory.COL_WARN)
+	if _drill_next_btn != null and is_instance_valid(_drill_next_btn):
+		_drill_next_btn.visible = is_playlist
+		if pl_done:
+			_drill_next_btn.disabled = false
+			_drill_next_btn.text = "Termina →" if is_it else "Finish →"
+		else:
+			_drill_next_btn.disabled = not has_next
+			_drill_next_btn.text = "Prossimo Passo →" if is_it else "Next Step →"
+
+
+func _on_drill_next_step_pressed() -> void:
+	if _combo_drill == null or not is_instance_valid(_combo_drill):
+		return
+	if _combo_drill.is_playlist_completed():
+		return_to_dossier_from_drill()
+		return
+	_combo_drill.advance_playlist_step()
+
+
+func _on_drill_playlist_step_changed(_step_index: int, _total_steps: int, state: Dictionary) -> void:
+	_on_drill_state_changed(state)
+
+
+func _on_drill_playlist_completed(_fighter_id: String, _playlist_id: String) -> void:
+	if _combo_drill != null and is_instance_valid(_combo_drill):
+		_on_drill_state_changed(_combo_drill.get_state_dict())
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
+	_flash_banner("✓ COMBAT FUNDAMENTALS COMPLETATO!" if is_it else "✓ COMBAT FUNDAMENTALS COMPLETE!", 2.0)
 
 
 func _on_drill_completed(_fighter_id: String, _move_index: int, move_id: String) -> void:
 	_mark_training_move_done(move_id)
 	if _combo_drill != null:
 		_on_drill_state_changed(_combo_drill.get_state_dict())
-	_flash_banner("✓ DRILL COMPLETATA!", 1.2)
+	var is_it: bool = has_node("/root/GameState") and str(GameState.locale).to_lower().begins_with("it")
+	if _combo_drill != null and is_instance_valid(_combo_drill) and _combo_drill.is_playlist_mode():
+		if not _combo_drill.is_playlist_completed():
+			_flash_banner("✓ PASSO SUPERATO!" if is_it else "✓ STEP PASSED!", 1.0)
+	else:
+		_flash_banner("✓ DRILL COMPLETATA!" if is_it else "✓ DRILL COMPLETE!", 1.2)
 
 
 func _on_drill_input_recorded(_entry: Dictionary) -> void:

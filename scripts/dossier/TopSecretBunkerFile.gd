@@ -90,6 +90,7 @@ var _tab_body: VBoxContainer = null
 var _tab_scroll: ScrollContainer = null
 var _moves_footer: HBoxContainer = null
 var _selected_move_lbl: Label = null
+var _launch_fundamentals_btn: Button = null
 var _launch_drill_btn: Button = null
 var _move_row_buttons: Array[Button] = []
 var _move_input_labels: Array[Label] = []
@@ -173,6 +174,7 @@ func _on_locale_changed(_new_locale: String) -> void:
 		_close_btn.text = tr("UI_CLOSE_ESC")
 	if _launch_drill_btn != null:
 		_launch_drill_btn.text = tr("DOSSIER_TRY_COMBO_DRILL")
+	_refresh_fundamentals_button_state()
 	for i: int in range(mini(_tab_buttons.size(), TAB_LABELS.size())):
 		if _tab_buttons[i] != null:
 			_tab_buttons[i].text = tr(TAB_LABELS[i])
@@ -363,6 +365,179 @@ func get_preview_state() -> Dictionary:
 		"has_rig": has_rig,
 		"selected_move_index": _selected_move_index,
 	}
+
+
+func build_fundamentals_playlist(fighter_id: String) -> Array[Dictionary]:
+	var clean_id: String = fighter_id.strip_edges().to_lower()
+	var fd: FighterData = CombatDatabase.get_fighter_data(clean_id)
+	var guard_break_idx: int = 3
+	var sp_idx: int = 10
+	var jl_idx: int = 13
+	var sub_idx: int = 14
+	var gb_move: MoveData = null
+	var sp_move: MoveData = null
+	var jl_move: MoveData = null
+	var sub_move: MoveData = null
+
+	if fd != null and not fd.moves.is_empty():
+		for i: int in range(fd.moves.size()):
+			var mv: MoveData = fd.moves[i]
+			if mv == null:
+				continue
+			var kind_l: String = mv.kind.to_lower()
+			if (
+				gb_move == null
+				and mv.breaks_guard
+				and not mv.is_jankie_link
+				and mv.jp_cost < 100.0
+				and kind_l != "grab"
+			):
+				gb_move = mv
+				guard_break_idx = i
+			if sp_move == null and mv.sp_cost > 0.0 and mv.jp_cost <= 0.0:
+				sp_move = mv
+				sp_idx = i
+			if jl_move == null and (mv.is_jankie_link or mv.jp_cost >= 100.0 or mv.slot_index == 14):
+				jl_move = mv
+				jl_idx = i
+			if sub_move == null and (kind_l == "substitution" or kind_l == "sub" or mv.slot_index == 15):
+				sub_move = mv
+				sub_idx = i
+
+	return [
+		{
+			"drill_type": TrainingComboDrill.DRILL_GUARD_DEFENSE,
+			"target_move_index": 0,
+			"move_id": "fundamentals_guard_defense",
+			"title_en": "Guard Defense (L2)",
+			"title_it": "Parata Difensiva (L2)",
+			"input_notation": "{HOLD} {BLOCK}",
+			"objective_en": "Hold {BLOCK} to guard Mokujin-X's strike.",
+			"objective_it": "Tieni premuto {BLOCK} per parare il colpo di Mokujin-X.",
+			"dummy_mode": "counter",
+			"optimal_distance": 1.55,
+			"is_synthetic": true,
+		},
+		{
+			"drill_type": TrainingComboDrill.DRILL_GUARD_BREAK,
+			"target_move_index": guard_break_idx,
+			"move_id": gb_move.move_id if gb_move != null else "m04_guard_breaker",
+			"title_en": "Guard Break • %s" % (gb_move.move_name if gb_move != null else "Guard Breaker"),
+			"title_it": "Guard Break • %s" % (gb_move.move_name if gb_move != null else "Guard Breaker"),
+			"input_notation": gb_move.input_notation if gb_move != null else "{HOLD} {HEAVY}",
+			"objective_en": "Shatter Mokujin-X's guard with a Guard Break strike.",
+			"objective_it": "Spezza la parata di Mokujin-X con un colpo Guard Break.",
+			"dummy_mode": "block",
+			"optimal_distance": TrainingComboDrill.DIST_CLOSE,
+		},
+		{
+			"drill_type": TrainingComboDrill.DRILL_GRAB,
+			"target_move_index": 0,
+			"move_id": "grab_base",
+			"title_en": "Close-Range Grab",
+			"title_it": "Presa Ravvicinata",
+			"input_notation": "{GRAB}",
+			"objective_en": "Throw a guarding opponent with {GRAB}.",
+			"objective_it": "Supera la parata avversaria con una Presa {GRAB}.",
+			"dummy_mode": "block",
+			"optimal_distance": TrainingComboDrill.DIST_CLOSE,
+			"is_synthetic": true,
+		},
+		{
+			"drill_type": TrainingComboDrill.DRILL_SUBSTITUTION_L1,
+			"target_move_index": sub_idx,
+			"move_id": sub_move.move_id if sub_move != null else "m15_substitution",
+			"title_en": "L1 Substitution",
+			"title_it": "Sostituzione L1",
+			"input_notation": sub_move.input_notation if sub_move != null else "{SUBSTITUTION}",
+			"objective_en": "Press {SUBSTITUTION} during enemy pressure to vanish behind Mokujin-X.",
+			"objective_it": "Premi {SUBSTITUTION} sotto pressione per apparire dietro Mokujin-X.",
+			"dummy_mode": "counter",
+			"dummy_auto_probe": true,
+			"optimal_distance": TrainingComboDrill.DIST_SUB,
+		},
+		{
+			"drill_type": TrainingComboDrill.DRILL_SPECIAL_SP,
+			"target_move_index": sp_idx,
+			"move_id": sp_move.move_id if sp_move != null else "m11_special_neutral",
+			"title_en": "SP Special • %s" % (sp_move.move_name if sp_move != null else "SP Special"),
+			"title_it": "Speciale SP • %s" % (sp_move.move_name if sp_move != null else "Speciale SP"),
+			"input_notation": sp_move.input_notation if sp_move != null else "{SPECIAL}",
+			"objective_en": "Spend SP meter to land a special move.",
+			"objective_it": "Spendi barra SP per mandare a segno una mossa speciale.",
+			"dummy_mode": "stand",
+			"optimal_distance": TrainingComboDrill.DIST_RANGED,
+		},
+		{
+			"drill_type": TrainingComboDrill.DRILL_JANKIE_LINK,
+			"target_move_index": jl_idx,
+			"move_id": jl_move.move_id if jl_move != null else "m14_jankie_link",
+			"title_en": "100 JP Jankie Link • %s" % (jl_move.move_name if jl_move != null else "Jankie Link"),
+			"title_it": "Jankie Link 100 JP • %s" % (jl_move.move_name if jl_move != null else "Jankie Link"),
+			"input_notation": jl_move.input_notation if jl_move != null else "{JANKIE_LINK}",
+			"objective_en": "Unleash your 100 JP Jankie Link ultimate.",
+			"objective_it": "Scatena la tecnica finale Jankie Link a 100 JP.",
+			"dummy_mode": "stand",
+			"optimal_distance": TrainingComboDrill.DIST_RANGED,
+		},
+	]
+
+
+func launch_fundamentals_playlist(fighter_id: String) -> void:
+	var clean_id: String = fighter_id.strip_edges().to_lower()
+	if clean_id.is_empty() or clean_id.begins_with("classified"):
+		return
+	var playlist: Array[Dictionary] = build_fundamentals_playlist(clean_id)
+	if playlist.is_empty():
+		return
+	if has_node("/root/GameState"):
+		GameState.pending_dossier_state = {
+			"fighter_id": clean_id,
+			"tab": TAB_MOVES,
+		}
+		GameState.pending_match = {
+			"mode": "training",
+			"player_id": clean_id,
+			"form_id": "",
+			"opponent_id": "mokujin",
+			"arena_id": DEFAULT_ARENA_ID,
+			"cage_enabled": false,
+			"combo_drill":
+			{
+				"fighter_id": clean_id,
+				"target_move_index": int(playlist[0].get("target_move_index", 0)),
+				"playlist_id": TrainingComboDrill.DEFAULT_PLAYLIST_ID,
+				"playlist": playlist,
+				"return_to": DOSSIER_SCENE_PATH,
+				"return_fighter_id": clean_id,
+				"return_tab": TAB_MOVES,
+			},
+		}
+	_play_sfx("ui_select")
+	if has_node("/root/HubSceneRouter"):
+		var router: Node = get_node("/root/HubSceneRouter")
+		var router_err: Error = router.call("go_to_scene_async", ARENA_SCENE_PATH, true) as Error
+		if router_err != OK:
+			printerr("[TopSecretBunkerFile] Avvio playlist Combat Fundamentals fallito (%d)" % int(router_err))
+	elif get_tree() != null:
+		var direct_err: Error = get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+		if direct_err != OK:
+			printerr("[TopSecretBunkerFile] Cambio scena playlist fallito (%d)" % int(direct_err))
+			if has_node("/root/EventBus"):
+				var reason: String = "not_found" if direct_err == ERR_FILE_NOT_FOUND else "load_failed"
+				(
+					get_node("/root/EventBus")
+					. call(
+						"emit_scene_load_failed",
+						ARENA_SCENE_PATH,
+						reason,
+						{
+							"show_progress": true,
+							"source": "TopSecretBunkerFile",
+							"error_code": int(direct_err),
+						}
+					)
+				)
 
 
 func launch_combo_drill(fighter_id: String, target_move_index: int) -> void:
@@ -870,6 +1045,21 @@ func _build_dossier_card(parent: VBoxContainer) -> void:
 	_selected_move_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_moves_footer.add_child(_selected_move_lbl)
 
+	_launch_fundamentals_btn = Button.new()
+	_launch_fundamentals_btn.name = "LaunchCombatFundamentalsBtn"
+	_launch_fundamentals_btn.text = tr("DOSSIER_COMBAT_FUNDAMENTALS")
+	_launch_fundamentals_btn.focus_mode = Control.FOCUS_ALL
+	_launch_fundamentals_btn.custom_minimum_size = Vector2(228, 36)
+	UiThemeFactory.style_button_colors(
+		_launch_fundamentals_btn,
+		UiThemeFactory.COL_CYAN,
+		Color(0.06, 0.16, 0.24, 0.94),
+		UiThemeFactory.COL_CRT_PHOSPHOR_PRIMARY,
+		1
+	)
+	_launch_fundamentals_btn.pressed.connect(_on_launch_fundamentals_pressed)
+	_moves_footer.add_child(_launch_fundamentals_btn)
+
 	_launch_drill_btn = Button.new()
 	_launch_drill_btn.name = "LaunchComboDrillBtn"
 	_launch_drill_btn.text = tr("DOSSIER_TRY_COMBO_DRILL")
@@ -941,6 +1131,9 @@ func _populate_active_tab() -> void:
 	if _current_slot_is_classified:
 		if _moves_footer != null:
 			_moves_footer.visible = false
+		if _launch_drill_btn != null:
+			_launch_drill_btn.disabled = true
+		_refresh_fundamentals_button_state()
 		_build_classified_panel(_tab_body)
 		return
 
@@ -1014,15 +1207,26 @@ func _wire_focus_neighbors() -> void:
 		if selected_slot_btn != null:
 			for mv_b: Button in _move_row_buttons:
 				UiFocusManager.set_neighbor(mv_b, SIDE_LEFT, selected_slot_btn)
+		var footer_btns: Array[Control] = []
+		if (
+			_launch_fundamentals_btn != null
+			and is_instance_valid(_launch_fundamentals_btn)
+			and _launch_fundamentals_btn.visible
+			and not _launch_fundamentals_btn.disabled
+		):
+			footer_btns.append(_launch_fundamentals_btn)
 		if (
 			_launch_drill_btn != null
 			and is_instance_valid(_launch_drill_btn)
 			and _launch_drill_btn.visible
 			and not _launch_drill_btn.disabled
 		):
-			UiFocusManager.link_vertical([_move_row_buttons[_move_row_buttons.size() - 1]], [_launch_drill_btn])
+			footer_btns.append(_launch_drill_btn)
+		if not footer_btns.is_empty():
+			UiFocusManager.wire_horizontal_chain(footer_btns, false)
+			UiFocusManager.link_vertical([_move_row_buttons[_move_row_buttons.size() - 1]], footer_btns)
 			if selected_slot_btn != null:
-				UiFocusManager.set_neighbor(_launch_drill_btn, SIDE_LEFT, selected_slot_btn)
+				UiFocusManager.set_neighbor(footer_btns[0], SIDE_LEFT, selected_slot_btn)
 	else:
 		for tab_b: Button in _tab_buttons:
 			UiFocusManager.set_neighbor(tab_b, SIDE_BOTTOM, null)
@@ -1445,6 +1649,26 @@ func _refresh_move_row_highlights() -> void:
 
 	if _launch_drill_btn != null:
 		_launch_drill_btn.disabled = (_current_slot_is_classified or _move_row_buttons.is_empty())
+	_refresh_fundamentals_button_state()
+
+
+func _refresh_fundamentals_button_state() -> void:
+	if _launch_fundamentals_btn == null:
+		return
+	_launch_fundamentals_btn.disabled = (_current_slot_is_classified or _move_row_buttons.is_empty())
+	var certified: bool = false
+	if (
+		not _current_slot_is_classified
+		and has_node("/root/GameState")
+		and GameState.has_method("is_training_playlist_certified")
+	):
+		certified = bool(
+			GameState.call(
+				"is_training_playlist_certified", _current_fighter_id, TrainingComboDrill.DEFAULT_PLAYLIST_ID
+			)
+		)
+	var base_lbl: String = tr("DOSSIER_COMBAT_FUNDAMENTALS")
+	_launch_fundamentals_btn.text = ("✓ " + base_lbl) if certified else base_lbl
 
 
 func _refresh_total_trials_header() -> void:
@@ -1521,6 +1745,12 @@ func _on_move_row_selected(move_idx: int) -> void:
 	_selected_move_index = clampi(move_idx, 0, maxi(0, _move_row_buttons.size() - 1))
 	_play_sfx("ui_beep")
 	_refresh_move_row_highlights()
+
+
+func _on_launch_fundamentals_pressed() -> void:
+	if _current_slot_is_classified:
+		return
+	launch_fundamentals_playlist(_current_fighter_id)
 
 
 func _on_launch_drill_pressed() -> void:
