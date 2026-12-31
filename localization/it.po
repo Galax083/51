@@ -3521,3 +3521,26 @@ msgstr "✓ COMPLETATA"
 msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr "○ DA COMPLETARE"
 
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RANDOM_STAGE_TITLE"
+msgstr "ARENA CASUALE"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RANDOM_STAGE_DESC"
+msgstr "Lascia che il sistema scelga un'arena ufficiale casuale all'avvio del match."
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RANDOM_STAGE_OPT"
+msgstr "Arena Casuale"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_RANDOM_CHAR_BTN"
+msgstr "CASUALE [%s]"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_PREVIEW_BADGE_P1"
+msgstr "ANTEPRIMA P1"
+
+#: scripts/title/TitleScreen.gd
+msgid "TOURNAMENT_PREVIEW_BADGE_P2"
+msgstr "ANTEPRIMA P2"

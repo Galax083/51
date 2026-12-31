@@ -8,6 +8,7 @@ extends Control
 signal overlay_closed
 
 const TOURNAMENT_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
+const RANDOM_ARENA_ID := "random"
 
 const PRESET_OPTIONS: Array[Dictionary] = [
 	{"id": "low", "label": "SETTINGS_PRESET_LOW"},
@@ -70,6 +71,7 @@ var _preview_idle_style: String = "boxer"
 var _selected_roster_id: String = "nastysean"
 var _selected_form_id: String = ""
 var _selected_opponent_id: String = "sonny_sawjer"
+var _selected_opponent_form_id: String = ""
 var _selected_arena_id: String = "owl_cave_arena"
 var _selected_best_of: int = 3
 var _selected_p2_mode: String = "cpu"
@@ -77,6 +79,7 @@ var _selected_pick_target: String = "p1"
 var _selected_bracket_size: int = 8
 var _selected_dummy_mode: String = "stand"
 var _card_tex_cache: Dictionary = {}
+var _arena_thumb_cache: Dictionary = {}
 
 # Overlay di caricamento asincrono arena
 var _loading_layer: Control
@@ -112,6 +115,75 @@ func _get_card_texture(card_key: String, form_id: String = "") -> Texture2D:
 	if tex != null:
 		_card_tex_cache[cache_key] = tex
 	return tex
+
+
+func _get_arena_thumbnail_texture(arena_id: String) -> Texture2D:
+	if arena_id.is_empty() or arena_id == RANDOM_ARENA_ID:
+		return null
+	if _arena_thumb_cache.has(arena_id):
+		return _arena_thumb_cache[arena_id] as Texture2D
+	var tex: Texture2D = GameDatabase.get_arena_thumbnail_texture(arena_id)
+	if tex != null:
+		_arena_thumb_cache[arena_id] = tex
+	return tex
+
+
+func _resolve_arena_id(arena_id: String) -> String:
+	if arena_id != RANDOM_ARENA_ID and not GameDatabase.get_arena(arena_id).is_empty():
+		return arena_id
+	if not GameDatabase.ARENAS.is_empty():
+		var pick: Dictionary = GameDatabase.ARENAS[randi() % GameDatabase.ARENAS.size()]
+		var picked_id: String = str(pick.get("id", ""))
+		if not picked_id.is_empty():
+			return picked_id
+	return "owl_cave_arena"
+
+
+func _pick_random_fighter_id(exclude_id: String = "") -> String:
+	if GameDatabase.ROSTER_ORDER.is_empty():
+		return "nastysean"
+	var pool: Array[String] = []
+	for cid: String in GameDatabase.ROSTER_ORDER:
+		if cid != exclude_id:
+			pool.append(cid)
+	if pool.is_empty():
+		return GameDatabase.ROSTER_ORDER[0]
+	return pool[randi() % pool.size()]
+
+
+func _make_arena_thumb_panel(
+	arena_id: String, thumb_size: Vector2, accent_col: Color, thumb_name: String, random_badge_name: String = ""
+) -> PanelContainer:
+	var frame := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_panel_style(accent_col, UiThemeFactory.COL_BG, 1, 6, 3, 3)
+	)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.custom_minimum_size = thumb_size + Vector2(6.0, 6.0)
+	var holder := Control.new()
+	holder.custom_minimum_size = thumb_size
+	holder.clip_contents = true
+	frame.add_child(holder)
+
+	var tex: Texture2D = _get_arena_thumbnail_texture(arena_id)
+	var rect := TextureRect.new()
+	rect.name = thumb_name
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.texture = tex
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	rect.visible = (tex != null)
+	holder.add_child(rect)
+
+	var badge := UiThemeFactory.make_label("?", "heading", accent_col, 0.0, false)
+	if not random_badge_name.is_empty():
+		badge.name = random_badge_name
+	badge.set_anchors_preset(Control.PRESET_FULL_RECT)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.visible = (tex == null)
+	holder.add_child(badge)
+	return frame
 
 
 func _get_build_version() -> String:
@@ -1105,15 +1177,18 @@ func _start_tournament_match(mode: String = "match") -> void:
 			break
 	if not valid_opp:
 		opp_id = "sonny_sawjer"
+	var resolved_arena_id: String = _resolve_arena_id(_selected_arena_id)
+	var opp_form_id: String = "" if mode == "training" else _selected_opponent_form_id
 	GameState.pending_match = {
 		"player_id": p_id,
 		"form_id": _selected_form_id,
 		"opponent_id": opp_id,
-		"arena_id": _selected_arena_id,
+		"opponent_form_id": opp_form_id,
+		"arena_id": resolved_arena_id,
 		"mode": mode,
 		"best_of": _selected_best_of,
 		"dummy_mode": _selected_dummy_mode,
-		"cage_enabled": GameState.owl_cave_cage_enabled,
+		"cage_enabled": GameState.owl_cave_cage_enabled and resolved_arena_id == "owl_cave_arena",
 		"p2_control_mode": _selected_p2_mode if mode == "match" else "cpu",
 		"ai_difficulty": GameState.ai_difficulty,
 	}
@@ -2361,19 +2436,70 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			break
 	if not opp_ok:
 		_selected_opponent_id = "sonny_sawjer"
+		_selected_opponent_form_id = ""
 
 	var tab_root: VBoxContainer = _modal_tab_content
 
 	if active_tab == "arenas":
 		var ahdr := UiThemeFactory.make_label(tr("TOURNAMENT_ARENAS_HEADER"), "body", UiThemeFactory.COL_CYAN)
 		tab_root.add_child(ahdr)
+
+		var rnd_selected: bool = _selected_arena_id == RANDOM_ARENA_ID
+		var rnd_accent: Color = UiThemeFactory.COL_ACCENT if rnd_selected else UiThemeFactory.COL_CYAN
+		var rnd_card := UiThemeFactory.make_styled_panel(
+			UiThemeFactory.make_panel_style(
+				rnd_accent,
+				Color(0.06, 0.22, 0.16, 0.90) if rnd_selected else UiThemeFactory.COL_GLASS_BG,
+				2 if rnd_selected else 1
+			)
+		)
+		rnd_card.name = "ArenaCard_random"
+		tab_root.add_child(rnd_card)
+		var rnd_hb := UiThemeFactory.make_hbox(12)
+		rnd_card.add_child(rnd_hb)
+		rnd_hb.add_child(
+			_make_arena_thumb_panel(
+				RANDOM_ARENA_ID, Vector2(120, 68), rnd_accent, "ArenaThumb_random", "ArenaThumbRandomBadge"
+			)
+		)
+		var rnd_lbl := Label.new()
+		rnd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rnd_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rnd_lbl.text = "%s\n%s" % [tr("TOURNAMENT_RANDOM_STAGE_TITLE"), tr("TOURNAMENT_RANDOM_STAGE_DESC")]
+		rnd_hb.add_child(rnd_lbl)
+		var rnd_btn := Button.new()
+		rnd_btn.name = "ArenaSelectBtn_random"
+		rnd_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rnd_btn.text = tr("TOURNAMENT_ARENA_SELECTED") if rnd_selected else tr("TOURNAMENT_ARENA_USE")
+		if rnd_selected:
+			UiThemeFactory.style_button_colors(
+				rnd_btn, UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.92), Color(-1, -1, -1, -1), 2
+			)
+		rnd_btn.pressed.connect(
+			func() -> void:
+				_selected_arena_id = RANDOM_ARENA_ID
+				AudioManager.play_sfx("ui_select")
+				_refresh_tournament_tab("arenas", "ArenaSelectBtn_random")
+		)
+		rnd_hb.add_child(rnd_btn)
+
 		for raw_a in GameDatabase.ARENAS:
 			var a: Dictionary = GameDatabase.localize_entry(raw_a)
 			var aid_str := str(a.get("id", ""))
-			var card := PanelContainer.new()
+			var is_sel_arena: bool = _selected_arena_id == aid_str
+			var ar_accent: Color = a.get("accent", UiThemeFactory.COL_CYAN) as Color
+			var card := UiThemeFactory.make_styled_panel(
+				UiThemeFactory.make_panel_style(
+					UiThemeFactory.COL_ACCENT if is_sel_arena else ar_accent,
+					Color(0.06, 0.20, 0.14, 0.88) if is_sel_arena else UiThemeFactory.COL_GLASS_BG,
+					2 if is_sel_arena else 1
+				)
+			)
+			card.name = "ArenaCard_" + aid_str
 			tab_root.add_child(card)
-			var hb := UiThemeFactory.make_hbox(10)
+			var hb := UiThemeFactory.make_hbox(12)
 			card.add_child(hb)
+			hb.add_child(_make_arena_thumb_panel(aid_str, Vector2(120, 68), ar_accent, "ArenaThumb_" + aid_str))
 			var l := Label.new()
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2381,9 +2507,12 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			hb.add_child(l)
 			var sel_b := Button.new()
 			sel_b.name = "ArenaSelectBtn_" + aid_str
-			sel_b.text = (
-				tr("TOURNAMENT_ARENA_SELECTED") if _selected_arena_id == aid_str else tr("TOURNAMENT_ARENA_USE")
-			)
+			sel_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sel_b.text = tr("TOURNAMENT_ARENA_SELECTED") if is_sel_arena else tr("TOURNAMENT_ARENA_USE")
+			if is_sel_arena:
+				UiThemeFactory.style_button_colors(
+					sel_b, UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.92), Color(-1, -1, -1, -1), 2
+				)
 			sel_b.pressed.connect(
 				func():
 					_selected_arena_id = aid_str
@@ -2453,7 +2582,9 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 				td_idx = i
 		td_opt.selected = td_idx
 		td_opt.item_selected.connect(
-			func(idx: int): _selected_opponent_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx]["id"])
+			func(idx: int):
+				_selected_opponent_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx]["id"])
+				_selected_opponent_form_id = ""
 		)
 		tr_row.add_child(td_opt)
 
@@ -2481,16 +2612,20 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		ta_cage_chk.toggled.connect(func(on: bool): GameState.owl_cave_cage_enabled = on)
 
 		var ta_opt := OptionButton.new()
+		ta_opt.add_item(tr("TOURNAMENT_ARENA_FMT") % tr("TOURNAMENT_RANDOM_STAGE_OPT"), 0)
 		var ta_idx := 0
 		for i in range(GameDatabase.ARENAS.size()):
 			var ar: Dictionary = GameDatabase.localize_entry(GameDatabase.ARENAS[i])
-			ta_opt.add_item(tr("TOURNAMENT_ARENA_FMT") % str(ar["name"]), i)
+			ta_opt.add_item(tr("TOURNAMENT_ARENA_FMT") % str(ar["name"]), i + 1)
 			if str(ar["id"]) == _selected_arena_id:
-				ta_idx = i
+				ta_idx = i + 1
 		ta_opt.selected = ta_idx
 		ta_opt.item_selected.connect(
 			func(idx: int):
-				_selected_arena_id = str(GameDatabase.ARENAS[idx]["id"])
+				if idx == 0:
+					_selected_arena_id = RANDOM_ARENA_ID
+				else:
+					_selected_arena_id = str(GameDatabase.ARENAS[idx - 1]["id"])
 				ta_cage_chk.visible = (_selected_arena_id == "owl_cave_arena")
 		)
 		tr_row.add_child(ta_opt)
@@ -2629,11 +2764,40 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 				func():
 					if _selected_pick_target == "p2":
 						_selected_opponent_id = cid
+						_selected_opponent_form_id = ""
 					else:
 						_selected_roster_id = cid
 						_selected_form_id = ""
 					AudioManager.play_sfx("ui_select")
 					_refresh_tournament_tab("roster", "RosterSlotBtn_" + cid)
+			)
+		elif i == GameDatabase.ROSTER_ORDER.size():
+			btn.name = "RosterRandomBtn"
+			btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			var rnd_side_tag: String = "P2" if _selected_pick_target == "p2" else "P1"
+			btn.text = tr("TOURNAMENT_RANDOM_CHAR_BTN") % rnd_side_tag
+			var rnd_col: Color = UiThemeFactory.COL_CYAN if _selected_pick_target == "p2" else UiThemeFactory.COL_ACCENT
+			var rnd_bg: Color = (
+				Color(0.06, 0.22, 0.30, 0.92) if _selected_pick_target == "p2" else Color(0.08, 0.24, 0.16, 0.92)
+			)
+			UiThemeFactory.apply_button_states(
+				btn,
+				UiThemeFactory.make_button_style(rnd_col, rnd_bg, 2),
+				UiThemeFactory.make_button_style(rnd_col, Color(0.10, 0.26, 0.30, 0.96), 2),
+				UiThemeFactory.make_focus_style(UiThemeFactory.COL_FOCUS_RING, Color(0.10, 0.26, 0.22, 0.96), 2, 12)
+			)
+			UiThemeFactory.set_text_color(btn, UiThemeFactory.COL_TEXT)
+			UiThemeFactory.set_accessible_label(btn, btn.text, tr("TOURNAMENT_GRID_HEADER"))
+			btn.pressed.connect(
+				func() -> void:
+					if _selected_pick_target == "p2":
+						_selected_opponent_id = _pick_random_fighter_id(_selected_opponent_id)
+						_selected_opponent_form_id = ""
+					else:
+						_selected_roster_id = _pick_random_fighter_id(_selected_roster_id)
+						_selected_form_id = ""
+					AudioManager.play_sfx("ui_select")
+					_refresh_tournament_tab("roster", "RosterRandomBtn")
 			)
 		else:
 			btn.text = "🔒 SLOT #%02d" % (i + 1)
@@ -2649,7 +2813,11 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			UiThemeFactory.set_text_color(btn, UiThemeFactory.COL_MUTED, "font_disabled_color")
 		slot_grid.add_child(btn)
 
-	var sel := GameDatabase.get_character(_selected_roster_id)
+	var is_p2_target: bool = _selected_pick_target == "p2"
+	var preview_id: String = _selected_opponent_id if is_p2_target else _selected_roster_id
+	var preview_form_id: String = _selected_opponent_form_id if is_p2_target else _selected_form_id
+	var target_accent: Color = UiThemeFactory.COL_CYAN if is_p2_target else UiThemeFactory.COL_ACCENT
+	var sel := GameDatabase.get_character(preview_id)
 	var match_box := UiThemeFactory.make_hflow(10, 6)
 	match_box.name = "TournamentLaunchBar"
 	tab_root.add_child(match_box)
@@ -2667,13 +2835,30 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			opp_sel_idx = i
 	opp_opt.selected = opp_sel_idx
 	opp_opt.item_selected.connect(
-		func(idx: int): _selected_opponent_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx]["id"])
+		func(idx: int):
+			_selected_opponent_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx]["id"])
+			_selected_opponent_form_id = ""
+			_refresh_tournament_tab("roster", "OpponentSelect")
 	)
 	match_box.add_child(opp_opt)
 
 	var ar_lbl := Label.new()
 	ar_lbl.text = tr("TOURNAMENT_ARENA_LABEL")
 	match_box.add_child(ar_lbl)
+
+	var launch_thumb_accent: Color = (
+		UiThemeFactory.COL_CYAN
+		if _selected_arena_id == RANDOM_ARENA_ID
+		else (GameDatabase.get_arena(_selected_arena_id).get("accent", UiThemeFactory.COL_CYAN) as Color)
+	)
+	var launch_thumb_frame := _make_arena_thumb_panel(
+		_selected_arena_id, Vector2(64, 36), launch_thumb_accent, "LaunchArenaThumb", "LaunchArenaRandomBadge"
+	)
+	launch_thumb_frame.name = "LaunchArenaThumbFrame"
+	match_box.add_child(launch_thumb_frame)
+	var launch_thumb_rect: TextureRect = launch_thumb_frame.find_child("LaunchArenaThumb", true, false) as TextureRect
+	var launch_thumb_badge: Label = launch_thumb_frame.find_child("LaunchArenaRandomBadge", true, false) as Label
+
 	var ar_cage_chk := CheckButton.new()
 	ar_cage_chk.name = "OwlCageToggle"
 	ar_cage_chk.text = tr("TOURNAMENT_OWL_CAGE")
@@ -2683,17 +2868,27 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	var ar_opt := OptionButton.new()
 	ar_opt.name = "ArenaSelect"
+	ar_opt.add_item(tr("TOURNAMENT_RANDOM_STAGE_OPT"), 0)
 	var ar_sel_idx := 0
 	for i in range(GameDatabase.ARENAS.size()):
 		var ar: Dictionary = GameDatabase.localize_entry(GameDatabase.ARENAS[i])
-		ar_opt.add_item(str(ar["name"]), i)
+		ar_opt.add_item(str(ar["name"]), i + 1)
 		if str(ar["id"]) == _selected_arena_id:
-			ar_sel_idx = i
+			ar_sel_idx = i + 1
 	ar_opt.selected = ar_sel_idx
 	ar_opt.item_selected.connect(
 		func(idx: int):
-			_selected_arena_id = str(GameDatabase.ARENAS[idx]["id"])
+			if idx == 0:
+				_selected_arena_id = RANDOM_ARENA_ID
+			else:
+				_selected_arena_id = str(GameDatabase.ARENAS[idx - 1]["id"])
 			ar_cage_chk.visible = (_selected_arena_id == "owl_cave_arena")
+			var new_tex: Texture2D = _get_arena_thumbnail_texture(_selected_arena_id)
+			if launch_thumb_rect != null and is_instance_valid(launch_thumb_rect):
+				launch_thumb_rect.texture = new_tex
+				launch_thumb_rect.visible = (new_tex != null)
+			if launch_thumb_badge != null and is_instance_valid(launch_thumb_badge):
+				launch_thumb_badge.visible = (new_tex == null)
 	)
 	match_box.add_child(ar_opt)
 	match_box.add_child(ar_cage_chk)
@@ -2735,7 +2930,9 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	var split := UiThemeFactory.make_hbox(18)
 	tab_root.add_child(split)
 
-	var vp_frame := PanelContainer.new()
+	var vp_frame := UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_panel_style(target_accent, UiThemeFactory.COL_BG, 2, 8, 6, 6)
+	)
 	vp_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	vp_frame.custom_minimum_size = Vector2(268, 250)
 	split.add_child(vp_frame)
@@ -2797,21 +2994,21 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 
 	_preview_mount = Node3D.new()
 	svp.add_child(_preview_mount)
-	var sel_mv := CombatDatabase.get_moveset(_selected_roster_id, _selected_form_id)
+	var sel_mv := CombatDatabase.get_moveset(preview_id, preview_form_id)
 	_preview_idle_style = str(sel_mv.get("idle_style", "boxer"))
-	_preview_rig = CharacterModelBuilder.build_character(_selected_roster_id, _selected_form_id)
+	_preview_rig = CharacterModelBuilder.build_character(preview_id, preview_form_id)
 	_preview_rig.rotation.y = PI
 	_preview_mount.add_child(_preview_rig)
 	CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, 0.0)
 	_sync_process_state()
 
-	var card_tex: Texture2D = _get_card_texture(_selected_roster_id, _selected_form_id)
+	var card_tex: Texture2D = _get_card_texture(preview_id, preview_form_id)
 	if card_tex != null:
 		var cframe := PanelContainer.new()
 		cframe.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		cframe.custom_minimum_size = Vector2(180, 250)
 		split.add_child(cframe)
-		UiThemeFactory.add_corner_brackets(cframe, sel.get("accent_color", UiThemeFactory.COL_ACCENT), 10.0, 2.0)
+		UiThemeFactory.add_corner_brackets(cframe, target_accent, 10.0, 2.0)
 		var crect := TextureRect.new()
 		crect.name = "FighterCardPortrait"
 		crect.texture = card_tex
@@ -2825,11 +3022,23 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.add_child(info)
 
-	var head := UiThemeFactory.make_label(
-		"%s  —  %s" % [sel["name"], sel["role"]], "heading", sel.get("accent_color", UiThemeFactory.COL_ACCENT) as Color
+	var head_row := UiThemeFactory.make_hbox(8)
+	head_row.name = "PreviewHeaderRow"
+	info.add_child(head_row)
+
+	var target_badge := UiThemeFactory.make_status_pill(
+		tr("TOURNAMENT_PREVIEW_BADGE_P2") if is_p2_target else tr("TOURNAMENT_PREVIEW_BADGE_P1"), target_accent
 	)
+	target_badge.name = "PreviewTargetBadge"
+	if target_badge.get_child_count() > 0 and target_badge.get_child(0) is Label:
+		(target_badge.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+	head_row.add_child(target_badge)
+
+	var head := UiThemeFactory.make_label("%s  —  %s" % [sel["name"], sel["role"]], "heading", target_accent)
+	head.name = "PreviewFighterHeader"
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiThemeFactory.apply_font_size(head, 20)
-	info.add_child(head)
+	head_row.add_child(head)
 
 	if not sel_mv.is_empty():
 		var arch_pill := UiThemeFactory.make_status_pill(
@@ -2878,10 +3087,13 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 		info.add_child(f_row)
 		var base_b := Button.new()
 		base_b.name = "FormBaseBtn"
-		base_b.text = tr("TOURNAMENT_BASE_FORM") + (" ✓" if _selected_form_id.is_empty() else "")
+		base_b.text = tr("TOURNAMENT_BASE_FORM") + (" ✓" if preview_form_id.is_empty() else "")
 		base_b.pressed.connect(
 			func():
-				_selected_form_id = ""
+				if is_p2_target:
+					_selected_opponent_form_id = ""
+				else:
+					_selected_form_id = ""
 				AudioManager.play_sfx("ui_beep")
 				_refresh_tournament_tab("roster", "FormBaseBtn")
 		)
@@ -2890,10 +3102,13 @@ func _refresh_tournament_tab(active_tab: String, restore_focus_name: String = ""
 			var fid := str(f["id"])
 			var fb := Button.new()
 			fb.name = "FormBtn_" + fid
-			fb.text = str(f["tag"]) + (" ✓" if _selected_form_id == fid else "")
+			fb.text = str(f["tag"]) + (" ✓" if preview_form_id == fid else "")
 			fb.pressed.connect(
 				func():
-					_selected_form_id = fid
+					if is_p2_target:
+						_selected_opponent_form_id = fid
+					else:
+						_selected_form_id = fid
 					AudioManager.play_sfx("occult")
 					_refresh_tournament_tab("roster", "FormBtn_" + fid)
 			)
@@ -3020,6 +3235,7 @@ func _build_tournament_bracket_tab() -> void:
 				"player_id": str(nxt["player_id"]),
 				"form_id": _selected_form_id,
 				"opponent_id": str(nxt["opponent_id"]),
+				"opponent_form_id": "",
 				"arena_id": str(nxt["arena_id"]),
 				"mode": "tournament_bracket",
 				"best_of": _selected_best_of,
