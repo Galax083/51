@@ -11,7 +11,6 @@ extends Node3D
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
 const PAUSE_HOLD_DURATION: float = 0.6
-const CALLOUT_POOL_SIZE: int = 3
 const DRILL_TAPE_SLOTS: int = 12
 const CAM_MODE_NAMES := ["STORM AUTO-CAM", "CLASSICA 2.5D", "SPALLA P1"]
 const DUMMY_MODES := [
@@ -72,16 +71,13 @@ var _dropped_weapons: Array[RigidBody3D] = []
 # Match telemetry (for Combo/Damage HUD & End Summary)
 var _p_combo_hits: int = 0
 var _p_combo_damage: float = 0.0
-var _p_combo_display_timer: float = 0.0
 var _e_combo_hits: int = 0
 var _e_combo_damage: float = 0.0
-var _e_combo_display_timer: float = 0.0
 var _p_total_dmg_dealt: float = 0.0
 var _e_total_dmg_dealt: float = 0.0
 var _p_max_combo: int = 0
 var _e_max_combo: int = 0
 var _match_elapsed: float = 0.0
-var _round_first_attack_awarded: bool = false
 
 # HUD refs
 var _hud_root: Control
@@ -138,22 +134,13 @@ var _movelist_hint_chip: PanelContainer
 var _movelist_hint_lbl: Label
 var _timer_lbl: Label
 var _banner_lbl: Label
+var _hud_callout_presenter: CombatHudCalloutPresenter = null
 var _combo_panel: PanelContainer
 var _combo_lbl: Label
 var _combo_dmg_lbl: Label
-var _combo_scaling_lbl: Label
-var _combo_tween: Tween
 var _e_combo_panel: PanelContainer
 var _e_combo_lbl: Label
 var _e_combo_dmg_lbl: Label
-var _e_combo_scaling_lbl: Label
-var _e_combo_tween: Tween
-var _p_callout_lane: VBoxContainer
-var _e_callout_lane: VBoxContainer
-var _p_callout_pool: Array[Dictionary] = []
-var _e_callout_pool: Array[Dictionary] = []
-var _callout_styles: Dictionary = {}
-var _callout_colors: Dictionary = {}
 var _movelist_layer: CanvasLayer = null
 var _movelist_overlay: TournamentMovelistOverlay = null
 var _movelist_paused: bool = false
@@ -268,7 +255,8 @@ var _tutorial_exit_btn: Button = null
 
 func _exit_tree() -> void:
 	_cancel_pause_hold()
-	_clear_callout_lanes()
+	if _hud_callout_presenter != null:
+		_hud_callout_presenter.reset_round()
 	if _pause_overlay != null and is_instance_valid(_pause_overlay):
 		_pause_overlay.close_immediate(false)
 	_training_focus_scope.close(false)
@@ -695,6 +683,7 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 	f.trap_requested.connect(_on_trap_requested)
 	f.pull_requested.connect(_on_pull_requested)
 	f.attack_landed.connect(_on_attack_landed)
+	f.hit_telemetry_recorded.connect(_on_hit_telemetry_recorded)
 	f.status_tick_damaged.connect(_on_status_tick)
 	f.knocked_out.connect(_on_fighter_ko)
 	f.weapon_dropped.connect(_on_weapon_dropped)
@@ -1070,35 +1059,6 @@ func _build_hud(arena_id: String) -> void:
 	UiThemeFactory.style_outlined_label(_p_chain_lbl, 13, UiThemeFactory.COL_ACCENT, 4)
 	left_col.add_child(_p_chain_lbl)
 
-	_init_callout_styles()
-	_combo_panel = UiThemeFactory.make_styled_panel(
-		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_WARN, Color(0.06, 0.045, 0.025, 0.84), 1)
-	)
-	_combo_panel.name = "ComboDamagePanel"
-	_combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_combo_panel.visible = false
-	left_col.add_child(_combo_panel)
-	var combo_vb := UiThemeFactory.make_vbox(1)
-	combo_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_combo_panel.add_child(combo_vb)
-	_combo_lbl = Label.new()
-	UiThemeFactory.style_combo_label(_combo_lbl, 26, UiThemeFactory.COL_WARN)
-	combo_vb.add_child(_combo_lbl)
-	_combo_dmg_lbl = UiThemeFactory.make_label(
-		"", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
-	)
-	combo_vb.add_child(_combo_dmg_lbl)
-	_combo_scaling_lbl = UiThemeFactory.make_label(
-		"", "caption", UiThemeFactory.COL_WARN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
-	)
-	_combo_scaling_lbl.name = "ComboScalingLabel"
-	combo_vb.add_child(_combo_scaling_lbl)
-
-	_p_callout_pool = _build_callout_lane(left_col, "P1CalloutLane", false)
-
-	if _is_training and not _is_tutorial:
-		_build_training_controls(left_col)
-
 	var mid_center := VBoxContainer.new()
 	mid_center.name = "CenterDrillSlot"
 	mid_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1112,10 +1072,11 @@ func _build_hud(arena_id: String) -> void:
 	if _is_training:
 		_build_training_drill_hud(mid_center)
 
+	var right_col: VBoxContainer = null
 	if _is_training and not _is_tutorial:
 		_build_training_checklist_panel(mid_row)
 	else:
-		var right_col := UiThemeFactory.make_vbox(4)
+		right_col = UiThemeFactory.make_vbox(4)
 		right_col.name = "P2RightColumn"
 		right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mid_row.add_child(right_col)
@@ -1132,33 +1093,17 @@ func _build_hud(arena_id: String) -> void:
 		UiThemeFactory.style_outlined_label(_e_chain_lbl, 13, UiThemeFactory.COL_DANGER, 4)
 		right_col.add_child(_e_chain_lbl)
 
-		_e_combo_panel = UiThemeFactory.make_styled_panel(
-			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER, Color(0.06, 0.025, 0.035, 0.84), 1)
-		)
-		_e_combo_panel.name = "P2ComboDamagePanel"
-		_e_combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_e_combo_panel.visible = false
-		right_col.add_child(_e_combo_panel)
-		var e_combo_vb := UiThemeFactory.make_vbox(1)
-		e_combo_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_e_combo_panel.add_child(e_combo_vb)
-		_e_combo_lbl = Label.new()
-		_e_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		UiThemeFactory.style_combo_label(_e_combo_lbl, 26, UiThemeFactory.COL_DANGER)
-		e_combo_vb.add_child(_e_combo_lbl)
-		_e_combo_dmg_lbl = UiThemeFactory.make_label(
-			"", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
-		)
-		_e_combo_dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		e_combo_vb.add_child(_e_combo_dmg_lbl)
-		_e_combo_scaling_lbl = UiThemeFactory.make_label(
-			"", "caption", UiThemeFactory.COL_DANGER, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
-		)
-		_e_combo_scaling_lbl.name = "P2ComboScalingLabel"
-		_e_combo_scaling_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		e_combo_vb.add_child(_e_combo_scaling_lbl)
+	_hud_callout_presenter = CombatHudCalloutPresenter.new()
+	_hud_callout_presenter.setup(left_col, right_col, _is_training)
+	_combo_panel = _hud_callout_presenter.get_p1_combo_panel()
+	_combo_lbl = _hud_callout_presenter.get_p1_combo_label()
+	_combo_dmg_lbl = _hud_callout_presenter.get_p1_combo_damage_label()
+	_e_combo_panel = _hud_callout_presenter.get_p2_combo_panel()
+	_e_combo_lbl = _hud_callout_presenter.get_p2_combo_label()
+	_e_combo_dmg_lbl = _hud_callout_presenter.get_p2_combo_damage_label()
 
-		_e_callout_pool = _build_callout_lane(right_col, "P2CalloutLane", true)
+	if _is_training and not _is_tutorial:
+		_build_training_controls(left_col)
 
 	# --- BOTTOM CONTROLS DOCK (Responsive, zero ellipsis truncation) ---
 	var arena_info := GameDatabase.get_arena(arena_id)
@@ -2176,20 +2121,11 @@ func reset_training_state(spawn_preset: String = "", use_saved_state: bool = fal
 	_clear_training_spawn_zone(p1_spawn, p2_spawn)
 	_p_combo_hits = 0
 	_p_combo_damage = 0.0
-	_p_combo_display_timer = 0.0
 	_e_combo_hits = 0
 	_e_combo_damage = 0.0
-	_e_combo_display_timer = 0.0
-	_round_first_attack_awarded = false
-	if _combo_panel:
-		_combo_panel.visible = false
-	if _combo_scaling_lbl:
-		_combo_scaling_lbl.text = ""
-	if _e_combo_panel:
-		_e_combo_panel.visible = false
-	if _e_combo_scaling_lbl:
-		_e_combo_scaling_lbl.text = ""
-	_clear_callout_lanes()
+	if _hud_callout_presenter != null:
+		_hud_callout_presenter.reset_round()
+		_hud_callout_presenter.reset_banner_style(_banner_lbl)
 	_phase = "fight"
 	GameState.set_combat_active(true)
 	_timer_lbl.text = "∞"
@@ -3076,169 +3012,11 @@ func _tick_status_pill_timers(fighter: FighterActor, pill_map: Dictionary) -> vo
 func _flash_banner(text: String, dur: float = 0.7) -> void:
 	if _banner_lbl == null or _phase != "fight":
 		return
+	if _hud_callout_presenter != null:
+		_hud_callout_presenter.reset_banner_style(_banner_lbl)
 	_banner_lbl.text = text
 	_banner_lbl.visible = true
 	_flash_timer = GameState.get_banner_duration(dur)
-
-
-func _init_callout_styles() -> void:
-	_callout_colors = {
-		"first_attack": UiThemeFactory.COL_WARN,
-		"counter": UiThemeFactory.COL_DANGER,
-		"punish": UiThemeFactory.COL_ACCENT,
-	}
-	_callout_styles = {
-		"first_attack":
-		UiThemeFactory.make_accent_border_box_style(
-			Color(0.08, 0.06, 0.02, 0.88), UiThemeFactory.COL_WARN, 4, 2, 4, 10, 4
-		),
-		"counter":
-		UiThemeFactory.make_accent_border_box_style(
-			Color(0.09, 0.025, 0.035, 0.88), UiThemeFactory.COL_DANGER, 4, 2, 4, 10, 4
-		),
-		"punish":
-		UiThemeFactory.make_accent_border_box_style(
-			Color(0.025, 0.065, 0.09, 0.88), UiThemeFactory.COL_ACCENT, 4, 2, 4, 10, 4
-		),
-	}
-
-
-func _build_callout_lane(parent: VBoxContainer, lane_name: String, align_right: bool) -> Array[Dictionary]:
-	var lane := UiThemeFactory.make_vbox(4)
-	lane.name = lane_name
-	lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lane.size_flags_horizontal = Control.SIZE_SHRINK_END if align_right else Control.SIZE_SHRINK_BEGIN
-	parent.add_child(lane)
-	if align_right:
-		_e_callout_lane = lane
-	else:
-		_p_callout_lane = lane
-	var default_style: StyleBox = _callout_styles.get("first_attack") as StyleBox
-	var pool: Array[Dictionary] = []
-	for idx: int in range(CALLOUT_POOL_SIZE):
-		var badge := UiThemeFactory.make_styled_panel(default_style)
-		badge.name = "%sBadge%d" % [lane_name, idx]
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.size_flags_horizontal = Control.SIZE_SHRINK_END if align_right else Control.SIZE_SHRINK_BEGIN
-		badge.visible = false
-		var lbl := UiThemeFactory.make_label(
-			"", "label", UiThemeFactory.COL_WARN, UiThemeFactory.HUD_MAX_TEXT_SCALE, false
-		)
-		lbl.name = "%sLabel%d" % [lane_name, idx]
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if align_right else HORIZONTAL_ALIGNMENT_LEFT
-		badge.add_child(lbl)
-		lane.add_child(badge)
-		(
-			pool
-			. append(
-				{
-					"panel": badge,
-					"label": lbl,
-					"timer": 0.0,
-					"duration": 0.0,
-					"tween": null,
-				}
-			)
-		)
-	return pool
-
-
-func _push_callout(is_enemy: bool, callout_id: String, text: String) -> void:
-	var pool: Array[Dictionary] = _e_callout_pool if is_enemy else _p_callout_pool
-	if pool.is_empty():
-		return
-	var target_idx: int = -1
-	var min_timer: float = INF
-	for i: int in range(pool.size()):
-		var entry: Dictionary = pool[i]
-		var panel: PanelContainer = entry["panel"] as PanelContainer
-		var rem: float = float(entry["timer"])
-		if panel != null and (not panel.visible or rem <= 0.0):
-			target_idx = i
-			break
-		if rem < min_timer:
-			min_timer = rem
-			target_idx = i
-	if target_idx < 0:
-		return
-	var slot: Dictionary = pool[target_idx]
-	var badge: PanelContainer = slot["panel"] as PanelContainer
-	var lbl: Label = slot["label"] as Label
-	if badge == null or not is_instance_valid(badge) or lbl == null or not is_instance_valid(lbl):
-		return
-	var style: StyleBox = _callout_styles.get(callout_id, _callout_styles.get("first_attack")) as StyleBox
-	var col: Color = _callout_colors.get(callout_id, UiThemeFactory.COL_WARN)
-	UiThemeFactory.apply_panel_style(badge, style)
-	UiThemeFactory.set_text_color(lbl, col)
-	lbl.text = text
-	badge.visible = true
-	badge.modulate = Color.WHITE
-	badge.scale = Vector2.ONE
-	var dur: float = GameState.get_banner_duration(1.15)
-	slot["timer"] = dur
-	slot["duration"] = dur
-	var prev_tw: Tween = slot["tween"] as Tween
-	if prev_tw != null and prev_tw.is_valid():
-		prev_tw.kill()
-	slot["tween"] = null
-	if is_inside_tree() and not GameState.reduce_flash_enabled:
-		badge.pivot_offset = badge.size * 0.5
-		badge.scale = Vector2(1.12, 1.12)
-		var tw := create_tween()
-		tw.tween_property(badge, "scale", Vector2.ONE, 0.14)
-		slot["tween"] = tw
-
-
-func _tick_callout_lane(pool: Array[Dictionary], delta: float) -> void:
-	for entry: Dictionary in pool:
-		var rem: float = float(entry["timer"])
-		if rem <= 0.0:
-			continue
-		rem -= delta
-		if rem <= 0.0:
-			entry["timer"] = 0.0
-			entry["duration"] = 0.0
-			var tw: Tween = entry["tween"] as Tween
-			if tw != null and tw.is_valid():
-				tw.kill()
-			entry["tween"] = null
-			var badge: PanelContainer = entry["panel"] as PanelContainer
-			var lbl: Label = entry["label"] as Label
-			if badge != null and is_instance_valid(badge):
-				badge.visible = false
-				badge.scale = Vector2.ONE
-				badge.modulate = Color.WHITE
-			if lbl != null and is_instance_valid(lbl):
-				lbl.text = ""
-		else:
-			entry["timer"] = rem
-
-
-func _clear_callout_lanes() -> void:
-	for pool: Array[Dictionary] in [_p_callout_pool, _e_callout_pool]:
-		for entry: Dictionary in pool:
-			entry["timer"] = 0.0
-			entry["duration"] = 0.0
-			var tw: Tween = entry["tween"] as Tween
-			if tw != null and tw.is_valid():
-				tw.kill()
-			entry["tween"] = null
-			var badge: PanelContainer = entry["panel"] as PanelContainer
-			var lbl: Label = entry["label"] as Label
-			if badge != null and is_instance_valid(badge):
-				badge.visible = false
-				badge.scale = Vector2.ONE
-				badge.modulate = Color.WHITE
-			if lbl != null and is_instance_valid(lbl):
-				lbl.text = ""
-
-
-func _is_fighter_full_hp(f: FighterActor) -> bool:
-	if f == null or not is_instance_valid(f) or f.sim == null:
-		return false
-	var max_hp_v: float = maxf(1.0, f.sim.max_hp)
-	return f.sim.hp >= max_hp_v - 0.01 and f.hp >= max_hp_v - 0.01
 
 
 func _update_name_labels() -> void:
@@ -3301,13 +3079,10 @@ func _start_round() -> void:
 	_pending_ko_p1 = false
 	_pending_ko_p2 = false
 	_ko_slowmo_timer = 0.0
-	_round_first_attack_awarded = false
 	_p_combo_hits = 0
 	_p_combo_damage = 0.0
-	_p_combo_display_timer = 0.0
 	_e_combo_hits = 0
 	_e_combo_damage = 0.0
-	_e_combo_display_timer = 0.0
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
 	_player_fighter.reset_for_round(Vector3(-3.0, 0.2, 0.0))
@@ -3316,15 +3091,9 @@ func _start_round() -> void:
 		_p_portrait_badge.reset_combat_state()
 	if _e_portrait_badge != null:
 		_e_portrait_badge.reset_combat_state()
-	if _combo_panel:
-		_combo_panel.visible = false
-	if _combo_scaling_lbl:
-		_combo_scaling_lbl.text = ""
-	if _e_combo_panel:
-		_e_combo_panel.visible = false
-	if _e_combo_scaling_lbl:
-		_e_combo_scaling_lbl.text = ""
-	_clear_callout_lanes()
+	if _hud_callout_presenter != null:
+		_hud_callout_presenter.reset_round()
+		_hud_callout_presenter.reset_banner_style(_banner_lbl)
 	_p_move_lbl.text = ""
 	_p_chain_lbl.text = ""
 	if _e_move_lbl:
@@ -3509,6 +3278,8 @@ func _on_guard_broken(victim: FighterActor) -> void:
 	_trigger_combat_hitstop(0.048, gb_attacker, victim, false, 0.055)
 	if _vfx_pool != null:
 		_vfx_pool.emit_particles("sparks", victim.global_position + Vector3(0, 1.15, 0), Color("#ffb833"))
+	if _hud_callout_presenter != null:
+		_hud_callout_presenter.push_guard_break(gb_attacker == _enemy_fighter)
 	_flash_banner("GUARD BREAK!", 0.65)
 	AudioManager.play_sfx("slam")
 
@@ -3519,6 +3290,8 @@ func _on_clash_occurred(a: FighterActor, b: FighterActor, midpoint: Vector3) -> 
 	_spawn_popup(midpoint, "CLASH!", Color("#5ce1ff"))
 	_add_camera_shake(0.30)
 	_trigger_combat_hitstop(0.032, a, b, true, 0.038)
+	if _hud_callout_presenter != null:
+		_hud_callout_presenter.push_clash()
 	_flash_banner("CLASH!", 0.50)
 	AudioManager.play_sfx("switch")
 
@@ -3701,6 +3474,20 @@ func _on_status_tick(victim: FighterActor, dmg: float, status_id: String) -> voi
 		_e_portrait_badge.trigger_hit_flash(false, false)
 
 
+func _on_hit_telemetry_recorded(
+	attacker: FighterActor,
+	_victim: FighterActor,
+	combo_scaling: float,
+	hit_state: FighterSimulation.HitState,
+	is_blocked: bool
+) -> void:
+	if _hud_callout_presenter == null:
+		return
+	if attacker != _player_fighter and attacker != _enemy_fighter:
+		return
+	_hud_callout_presenter.record_hit_telemetry(attacker == _enemy_fighter, combo_scaling, hit_state, is_blocked)
+
+
 func _on_attack_landed(
 	attacker: FighterActor,
 	victim: FighterActor,
@@ -3769,61 +3556,24 @@ func _on_attack_landed(
 		scaling_val = attacker.last_hit_combo_scaling
 	elif victim != null and victim.sim != null:
 		scaling_val = victim.sim.get_damage_scaling(maxi(0, victim.sim.combo_hits_taken - 1))
-	var scaling_pct: int = int(roundf(clampf(scaling_val, 0.0, 1.0) * 100.0))
+	var fallback_hit_state: FighterSimulation.HitState = (
+		attacker.last_hit_state if attacker != null else FighterSimulation.HitState.NORMAL
+	)
 
-	if attacker == _player_fighter and not is_blocked:
-		if attacker.combo_hits <= 1:
-			_p_combo_damage = dmg
-		else:
-			_p_combo_damage += dmg
-		_p_combo_hits = attacker.combo_hits
-		_p_max_combo = maxi(_p_max_combo, _p_combo_hits)
-		_p_combo_display_timer = 2.4
-		if _combo_panel and _combo_lbl and _combo_dmg_lbl:
-			_combo_lbl.text = "%d HIT COMBO" % _p_combo_hits if _p_combo_hits >= 2 else "COLPO!"
-			_combo_dmg_lbl.text = "DAMAGE: %d HP" % int(roundf(_p_combo_damage))
-			if _combo_scaling_lbl:
-				_combo_scaling_lbl.text = "SCALING: %d%%" % scaling_pct
-			_combo_panel.visible = true
-			if is_inside_tree():
-				if _combo_tween != null and _combo_tween.is_valid():
-					_combo_tween.kill()
-				_combo_panel.pivot_offset = _combo_panel.size * 0.5
-				_combo_panel.scale = Vector2(1.14, 1.14)
-				_combo_tween = create_tween()
-				_combo_tween.tween_property(_combo_panel, "scale", Vector2.ONE, 0.14)
-	elif attacker == _enemy_fighter and not is_blocked:
-		if attacker.combo_hits <= 1:
-			_e_combo_damage = dmg
-		else:
-			_e_combo_damage += dmg
-		_e_combo_hits = attacker.combo_hits
-		_e_max_combo = maxi(_e_max_combo, _e_combo_hits)
-		_e_combo_display_timer = 2.4
-		if _e_combo_panel and _e_combo_lbl and _e_combo_dmg_lbl:
-			_e_combo_lbl.text = "%d HIT COMBO" % _e_combo_hits if _e_combo_hits >= 2 else "COLPO!"
-			_e_combo_dmg_lbl.text = "DAMAGE: %d HP" % int(roundf(_e_combo_damage))
-			if _e_combo_scaling_lbl:
-				_e_combo_scaling_lbl.text = "SCALING: %d%%" % scaling_pct
-			_e_combo_panel.visible = true
-			if is_inside_tree():
-				if _e_combo_tween != null and _e_combo_tween.is_valid():
-					_e_combo_tween.kill()
-				_e_combo_panel.pivot_offset = _e_combo_panel.size * 0.5
-				_e_combo_panel.scale = Vector2(1.14, 1.14)
-				_e_combo_tween = create_tween()
-				_e_combo_tween.tween_property(_e_combo_panel, "scale", Vector2.ONE, 0.14)
-
-	if not is_blocked and (attacker == _player_fighter or attacker == _enemy_fighter):
+	if _hud_callout_presenter != null and (attacker == _player_fighter or attacker == _enemy_fighter):
 		var is_enemy_att: bool = attacker == _enemy_fighter
-		if not _round_first_attack_awarded:
-			_round_first_attack_awarded = true
-			_push_callout(is_enemy_att, "first_attack", "FIRST ATTACK")
-		var hit_cls: String = attacker.last_hit_classification
-		if hit_cls == "counter":
-			_push_callout(is_enemy_att, "counter", "COUNTER HIT")
-		elif hit_cls == "punish":
-			_push_callout(is_enemy_att, "punish", "PUNISH")
+		var res: Dictionary = _hud_callout_presenter.record_hit(
+			is_enemy_att, attacker.combo_hits, dmg, scaling_val, fallback_hit_state, is_blocked
+		)
+		if not is_blocked:
+			if is_enemy_att:
+				_e_combo_hits = int(res["hits"])
+				_e_combo_damage = float(res["damage"])
+				_e_max_combo = maxi(_e_max_combo, _e_combo_hits)
+			else:
+				_p_combo_hits = int(res["hits"])
+				_p_combo_damage = float(res["damage"])
+				_p_max_combo = maxi(_p_max_combo, _p_combo_hits)
 
 	if is_finisher and not _is_training:
 		_banner_lbl.text = "BRUTAL! / K.O.!"
@@ -3914,7 +3664,10 @@ func _finalize_ko_slowmo() -> void:
 		Engine.time_scale = 1.0
 	_end_camera_cut()
 	if _pending_ko_p1 and _pending_ko_p2:
-		_banner_lbl.text = "DOUBLE K.O.!"
+		if _hud_callout_presenter != null:
+			_hud_callout_presenter.apply_ko_banner(_banner_lbl, null, "", true)
+		else:
+			_banner_lbl.text = "DOUBLE K.O.!"
 		if _p_rounds + 1 < _rounds_to_win and _e_rounds + 1 < _rounds_to_win:
 			_p_rounds += 1
 			_e_rounds += 1
@@ -3926,14 +3679,18 @@ func _finalize_ko_slowmo() -> void:
 	elif _pending_ko_p2:
 		_p_rounds += 1
 		_player_fighter.set_victory()
-		var p1_perfect: bool = _is_fighter_full_hp(_player_fighter)
-		_banner_lbl.text = "PERFECT K.O.! — PUNTO P1" if p1_perfect else "K.O.! — PUNTO P1"
+		if _hud_callout_presenter != null:
+			_hud_callout_presenter.apply_ko_banner(_banner_lbl, _player_fighter, "P1", false)
+		else:
+			_banner_lbl.text = "K.O.! — PUNTO P1"
 	else:
 		_e_rounds += 1
 		_enemy_fighter.set_victory()
-		var p2_perfect: bool = _is_fighter_full_hp(_enemy_fighter)
 		var p2_label: String = "P2" if _p2_is_local else "CPU"
-		_banner_lbl.text = ("PERFECT K.O.! — PUNTO %s" % p2_label if p2_perfect else "K.O.! — PUNTO %s" % p2_label)
+		if _hud_callout_presenter != null:
+			_hud_callout_presenter.apply_ko_banner(_banner_lbl, _enemy_fighter, p2_label, false)
+		else:
+			_banner_lbl.text = "K.O.! — PUNTO %s" % p2_label
 	_banner_lbl.visible = true
 	_update_name_labels()
 	_phase = "round_end"
@@ -4096,26 +3853,14 @@ func _process(delta: float) -> void:
 	_tick_status_pill_timers(_player_fighter, _p_status_pills)
 	_tick_status_pill_timers(_enemy_fighter, _e_status_pills)
 
-	if _p_combo_display_timer > 0.0:
-		_p_combo_display_timer -= delta
-		if _p_combo_display_timer <= 0.0 and _combo_panel:
-			_combo_panel.visible = false
+	if _hud_callout_presenter != null:
+		var expired_mask: int = _hud_callout_presenter.tick(delta)
+		if (expired_mask & 1) != 0:
 			_p_combo_damage = 0.0
 			_p_combo_hits = 0
-			if _combo_scaling_lbl:
-				_combo_scaling_lbl.text = ""
-
-	if _e_combo_display_timer > 0.0:
-		_e_combo_display_timer -= delta
-		if _e_combo_display_timer <= 0.0 and _e_combo_panel:
-			_e_combo_panel.visible = false
+		if (expired_mask & 2) != 0:
 			_e_combo_damage = 0.0
 			_e_combo_hits = 0
-			if _e_combo_scaling_lbl:
-				_e_combo_scaling_lbl.text = ""
-
-	_tick_callout_lane(_p_callout_pool, delta)
-	_tick_callout_lane(_e_callout_pool, delta)
 
 	for i in range(_traps.size() - 1, -1, -1):
 		var tr: Dictionary = _traps[i]

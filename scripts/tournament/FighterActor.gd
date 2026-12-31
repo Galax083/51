@@ -40,7 +40,11 @@ signal weapon_dropped(victim: FighterActor, weapon_node: Node3D)
 signal substitution_triggered(actor: FighterActor)
 signal action_denied(action_id: String, reason: String, detail: Dictionary)
 signal hit_telemetry_recorded(
-	attacker: FighterActor, victim: FighterActor, combo_scaling: float, hit_classification: String, is_blocked: bool
+	attacker: FighterActor,
+	victim: FighterActor,
+	combo_scaling: float,
+	hit_state: FighterSimulation.HitState,
+	is_blocked: bool
 )
 
 const GRAVITY := 25.0
@@ -98,6 +102,7 @@ var fp: float = 0.0
 var final_bar_enabled: bool = false
 var combo_hits: int = 0
 var last_hit_combo_scaling: float = 1.0
+var last_hit_state: FighterSimulation.HitState = FighterSimulation.HitState.NORMAL
 var last_hit_classification: String = ""
 
 var atk_stat: float = 4.0
@@ -1007,6 +1012,7 @@ func reset_for_round(spawn_pos: Vector3) -> void:
 	sim.reset_round()
 	_combo_damage_accum = 0.0
 	last_hit_combo_scaling = 1.0
+	last_hit_state = FighterSimulation.HitState.NORMAL
 	last_hit_classification = ""
 	_clash_cooldown = 0.0
 	_last_relative_dir = InputManager.DIR_NEUTRAL
@@ -2987,20 +2993,16 @@ func apply_move_to_victim(
 			victim._enter_guard_broken()
 	if not is_blocked and weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
 		weapon_actor.play_impact_sfx(victim.global_position + Vector3(0.0, 1.15, 0.0))
-	var hit_classification := ""
-	if not is_blocked:
-		if victim_pre_state == FighterSimulation.State.GUARD_BROKEN:
-			hit_classification = "punish"
-		elif victim_pre_state == FighterSimulation.State.ATTACKING:
-			if victim_pre_move != null:
-				var victim_end_f: int = victim_pre_move.startup_frames + victim_pre_move.active_frames
-				hit_classification = "counter" if victim_pre_move_frame < victim_end_f else "punish"
-			else:
-				hit_classification = "counter"
+	var hit_state := FighterSimulation.classify_hit_state(
+		victim_pre_state, victim_pre_move, victim_pre_move_frame, is_blocked
+	)
 	last_hit_combo_scaling = combo_scaling
-	last_hit_classification = hit_classification
+	last_hit_state = hit_state
+	last_hit_classification = (
+		"" if hit_state == FighterSimulation.HitState.NORMAL else FighterSimulation.hit_state_to_string(hit_state)
+	)
+	hit_telemetry_recorded.emit(self, victim, combo_scaling, hit_state, is_blocked)
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
-	hit_telemetry_recorded.emit(self, victim, combo_scaling, hit_classification, is_blocked)
 	if has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_move_landed(
 			fighter_id, victim.fighter_id, str(mv.get("id", "")), final_dmg, is_blocked, is_finisher

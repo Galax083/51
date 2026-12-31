@@ -7881,6 +7881,7 @@ func _ready() -> void:
 	_verify_notification_duration_settings()
 	await _verify_ui_theme_centralization_and_overlays()
 	await _verify_match_history_and_telemetry()
+	_verify_combat_hud_callout_presenter()
 	await HitboxPipelineVerify.run(self, _check)
 
 	await get_tree().process_frame
@@ -9385,3 +9386,218 @@ func _has_named_entry(arr_var: Variant, target_name: String) -> bool:
 		if item is Dictionary and str((item as Dictionary).get("name", "")) == target_name:
 			return true
 	return false
+
+
+func _verify_combat_hud_callout_presenter() -> void:
+	# 1. Pure FighterSimulation.classify_hit_state unit tests (zero Node references)
+	var test_mv := MoveData.new()
+	test_mv.move_id = "test_jab"
+	test_mv.startup_frames = 6
+	test_mv.active_frames = 4
+	test_mv.recovery_frames = 10
+
+	var hs_idle: FighterSimulation.HitState = FighterSimulation.classify_hit_state(
+		FighterSimulation.State.IDLE_MOVE, null, 0, false
+	)
+	var hs_startup: FighterSimulation.HitState = FighterSimulation.classify_hit_state(
+		FighterSimulation.State.ATTACKING, test_mv, 2, false
+	)
+	var hs_active: FighterSimulation.HitState = FighterSimulation.classify_hit_state(
+		FighterSimulation.State.ATTACKING, test_mv, 8, false
+	)
+	var hs_recovery: FighterSimulation.HitState = FighterSimulation.classify_hit_state(
+		FighterSimulation.State.ATTACKING, test_mv, 10, false
+	)
+	var hs_late_rec: FighterSimulation.HitState = FighterSimulation.classify_hit_state(
+		FighterSimulation.State.ATTACKING, test_mv, 15, false
+	)
+	var hs_guard_broken: FighterSimulation.HitState = FighterSimulation.classify_hit_state(
+		FighterSimulation.State.GUARD_BROKEN, null, 0, false
+	)
+	var hs_blocked_atk: FighterSimulation.HitState = FighterSimulation.classify_hit_state(
+		FighterSimulation.State.ATTACKING, test_mv, 2, true
+	)
+	var hs_blocked_gb: FighterSimulation.HitState = FighterSimulation.classify_hit_state(
+		FighterSimulation.State.GUARD_BROKEN, null, 0, true
+	)
+	var hs_str_ok: bool = (
+		FighterSimulation.hit_state_to_string(FighterSimulation.HitState.NORMAL) == "normal"
+		and FighterSimulation.hit_state_to_string(FighterSimulation.HitState.COUNTER) == "counter"
+		and FighterSimulation.hit_state_to_string(FighterSimulation.HitState.PUNISH) == "punish"
+	)
+	_check(
+		(
+			hs_idle == FighterSimulation.HitState.NORMAL
+			and hs_startup == FighterSimulation.HitState.COUNTER
+			and hs_active == FighterSimulation.HitState.COUNTER
+			and hs_recovery == FighterSimulation.HitState.PUNISH
+			and hs_late_rec == FighterSimulation.HitState.PUNISH
+			and hs_guard_broken == FighterSimulation.HitState.PUNISH
+			and hs_blocked_atk == FighterSimulation.HitState.NORMAL
+			and hs_blocked_gb == FighterSimulation.HitState.NORMAL
+			and hs_str_ok
+		),
+		"FighterSimulation.classify_hit_state copre NORMAL/COUNTER/PUNISH e blocked OK"
+	)
+
+	# 2. VS CPU TournamentMatch + CombatHudCalloutPresenter + hit_telemetry_recorded + Perfect KO
+	var prev_pending: Dictionary = GameState.pending_match.duplicate(true)
+	var arena_ps: PackedScene = load(SlugBunkerHub.TOURNAMENT_MATCH_SCENE_PATH) as PackedScene
+	if arena_ps != null:
+		GameState.pending_match = {
+			"p1": "nastysean",
+			"p2": "sonny_sawjer",
+			"arena": "owl_cave_arena",
+			"mode": "vs_cpu",
+			"best_of": 3,
+			"p2_local": false,
+		}
+		var cpu_match: Node = arena_ps.instantiate()
+		add_child(cpu_match)
+		var presenter: CombatHudCalloutPresenter = cpu_match._hud_callout_presenter
+		var p1_panel: Control = cpu_match.find_child("ComboDamagePanel", true, false) as Control
+		var p2_panel: Control = cpu_match.find_child("P2ComboDamagePanel", true, false) as Control
+		var p1_scaling_lbl: Label = cpu_match.find_child("ComboScalingLabel", true, false) as Label
+		var p2_scaling_lbl: Label = cpu_match.find_child("P2ComboScalingLabel", true, false) as Label
+		var p1_lane: Control = cpu_match.find_child("P1CalloutLane", true, false) as Control
+		var p2_lane: Control = cpu_match.find_child("P2CalloutLane", true, false) as Control
+
+		var pf: FighterActor = cpu_match._player_fighter
+		var ef: FighterActor = cpu_match._enemy_fighter
+		cpu_match._phase = "fight"
+
+		# Observe additive hit_telemetry_recorded signal without altering attack_landed
+		var telemetry_log: Array[Dictionary] = []
+		var on_tel: Callable = func(
+			_att: FighterActor, _vic: FighterActor, scaling: float, h_state: FighterSimulation.HitState, blocked: bool
+		) -> void:
+			telemetry_log.append({"scaling": scaling, "hit_state": h_state, "blocked": blocked})
+		pf.hit_telemetry_recorded.connect(on_tel)
+
+		# P1 Counter Hit on CPU during startup -> FIRST ATTACK + COUNTER HIT + 100% scaling
+		ef.sim.state = FighterSimulation.State.ATTACKING
+		ef.sim.active_move = test_mv
+		ef.sim.move_frame = 2
+		pf.apply_move_to_victim({"dmg": 80.0, "kind": "melee", "trail": Color.YELLOW}, ef, 1.0, false)
+		var p1_first_texts: Array[String] = _collect_visible_label_texts(p1_lane)
+
+		# CPU Punish on P1 during guard break -> P2ComboDamagePanel visible in VS CPU + PUNISH
+		pf.sim.state = FighterSimulation.State.GUARD_BROKEN
+		ef.apply_move_to_victim({"dmg": 95.0, "kind": "melee", "trail": Color.RED}, pf, 1.0, false)
+		var p2_punish_texts: Array[String] = _collect_visible_label_texts(p2_lane)
+
+		# Guard Break & Clash callouts
+		cpu_match._on_guard_broken(ef)
+		cpu_match._on_clash_occurred(pf, ef, Vector3.ZERO)
+		var p1_event_texts: Array[String] = _collect_visible_label_texts(p1_lane)
+
+		var vs_cpu_ok: bool = (
+			presenter != null
+			and not presenter.is_compact_mode()
+			and p1_panel != null
+			and p1_panel.visible
+			and p2_panel != null
+			and p2_panel.visible
+			and p1_scaling_lbl != null
+			and p1_scaling_lbl.text == "SCALING: 100%"
+			and p2_scaling_lbl != null
+			and p2_scaling_lbl.text == "SCALING: 100%"
+			and telemetry_log.size() == 1
+			and int(telemetry_log[0]["hit_state"]) == int(FighterSimulation.HitState.COUNTER)
+			and not bool(telemetry_log[0]["blocked"])
+			and p1_first_texts.has("FIRST ATTACK")
+			and p1_first_texts.has("COUNTER HIT")
+			and p2_punish_texts.has("PUNISH")
+			and p1_event_texts.has("GUARD BREAK!")
+			and p1_event_texts.has("CLASH!")
+		)
+		_check(vs_cpu_ok, "CombatHudCalloutPresenter: VS CPU combo panels, scaling %, telemetry e callout OK")
+
+		# Timer decay & round reset
+		presenter.tick(3.0)
+		var decayed_ok: bool = (
+			not p1_panel.visible
+			and not p2_panel.visible
+			and _collect_visible_label_texts(p1_lane).is_empty()
+			and _collect_visible_label_texts(p2_lane).is_empty()
+		)
+		presenter.reset_round()
+		var reset_ok: bool = decayed_ok and not presenter.is_first_attack_awarded()
+		_check(
+			reset_ok, "CombatHudCalloutPresenter: timer decay e reset_round azzerano pannelli/callout/first_attack OK"
+		)
+
+		# Perfect KO vs normal KO banner promotion in _finalize_ko_slowmo
+		pf.sim.hp = pf.sim.max_hp
+		pf.hp = pf.sim.max_hp
+		ef.sim.hp = 0.0
+		ef.hp = 0.0
+		cpu_match._pending_ko_p1 = false
+		cpu_match._pending_ko_p2 = true
+		cpu_match._finalize_ko_slowmo()
+		var perfect_ko_ok: bool = (
+			cpu_match._banner_lbl != null
+			and cpu_match._banner_lbl.text.contains("PERFECT K.O.!")
+			and cpu_match._banner_lbl.text.contains("PUNTO P1")
+		)
+		pf.sim.hp = pf.sim.max_hp - 120.0
+		pf.hp = pf.sim.hp
+		cpu_match._pending_ko_p1 = false
+		cpu_match._pending_ko_p2 = true
+		cpu_match._finalize_ko_slowmo()
+		var normal_ko_ok: bool = (
+			cpu_match._banner_lbl != null
+			and not cpu_match._banner_lbl.text.contains("PERFECT")
+			and cpu_match._banner_lbl.text.contains("K.O.!")
+		)
+		_check(
+			perfect_ko_ok and normal_ko_ok,
+			"CombatHudCalloutPresenter: _finalize_ko_slowmo promuove PERFECT K.O.! a full HP e standard K.O.! se danneggiato OK"
+		)
+
+		remove_child(cpu_match)
+		cpu_match.free()
+
+		# 3. Training Mode compact presenter + checklist preservation
+		GameState.pending_match = {
+			"p1": "nastysean",
+			"p2": "mokujin",
+			"arena": "owl_cave_arena",
+			"mode": "training",
+			"best_of": 3,
+			"p2_local": false,
+		}
+		var tr_match: Node = arena_ps.instantiate()
+		add_child(tr_match)
+		var tr_presenter: CombatHudCalloutPresenter = tr_match._hud_callout_presenter
+		var tr_compact_ok: bool = (
+			tr_presenter != null
+			and tr_presenter.is_compact_mode()
+			and tr_presenter.get_callout_pool_size(false) == CombatHudCalloutPresenter.COMPACT_CALLOUT_POOL_SIZE
+			and tr_match.find_child("ComboDamagePanel", true, false) != null
+			and tr_match._training_checklist_panel != null
+			and tr_match.find_child("P2ComboDamagePanel", true, false) == null
+		)
+		_check(
+			tr_compact_ok,
+			"CombatHudCalloutPresenter: Training Mode attiva compact_mode e preserva TrainingChecklistPanel senza overlap OK"
+		)
+		remove_child(tr_match)
+		tr_match.free()
+
+	GameState.pending_match = prev_pending
+
+
+func _collect_visible_label_texts(root: Node) -> Array[String]:
+	var out: Array[String] = []
+	if root == null:
+		return out
+	for child: Node in root.get_children():
+		if child is Control and not (child as Control).visible:
+			continue
+		if child is Label:
+			var t: String = (child as Label).text
+			if not t.is_empty():
+				out.append(t)
+		out.append_array(_collect_visible_label_texts(child))
+	return out
