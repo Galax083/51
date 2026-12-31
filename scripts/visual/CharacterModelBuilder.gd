@@ -72,8 +72,28 @@ const ATTACK_BROW_STATES: Dictionary = {
 	"cast_rune": true,
 	"cast_wave": true,
 	"grimoire_beam": true,
+	"tentacle_whip": true,
 	"super_art": true,
 	"overdrive_pose": true,
+	"jl_aledez_rail": true,
+	"jl_dazz_frenzy": true,
+	"jl_manuelito_pact": true,
+	"jl_nasty_echo": true,
+	"jl_sans_nightfall": true,
+	"jl_sans_bone_storm": true,
+	"jl_sonny_nightmare": true,
+}
+const OVERDRIVE_STATES: Dictionary = {
+	"overdrive_pose": true,
+	"super_art": true,
+	"jankie_link": true,
+	"jl_aledez_rail": true,
+	"jl_dazz_frenzy": true,
+	"jl_manuelito_pact": true,
+	"jl_nasty_echo": true,
+	"jl_sans_nightfall": true,
+	"jl_sans_bone_storm": true,
+	"jl_sonny_nightmare": true,
 }
 const HIT_BROW_STATES: Dictionary = {
 	"hit": true,
@@ -2629,7 +2649,7 @@ static func apply_facial_expression(rig: Node3D, state: String, time_sec: float)
 	if rig == null or not rig.has_meta("joints"):
 		return {}
 	var j: Dictionary = rig.get_meta("joints")
-	var is_overdrive := state == "overdrive_pose" or state == "super_art" or state == "jankie_link"
+	var is_overdrive := OVERDRIVE_STATES.has(state)
 	var is_victory := state == "victory"
 	var is_ko := state == "ko"
 	var is_atk := ATTACK_BROW_STATES.has(state)
@@ -3501,6 +3521,85 @@ static func animate_rig(
 			t_rl = Vector3(-0.20, 0.0, 0.0)
 			t_rs = Vector3(-0.40, 0.0, 0.0)
 			t_cape = Vector3(-0.88, 0.0, 0.0)
+		"jl_aledez_rail":
+			t_by = base_y + 0.06 * sin(p * PI)
+			t_body = Vector3(0.18 * hit - 0.12 * wind, -0.32, 0.0)
+			t_la = Vector3(1.54, 0.28, -0.06)
+			t_ra = Vector3(1.58, -0.22, 0.06)
+			t_lfa = Vector3(0.18, 0.0, 0.0)
+			t_rfa = Vector3(0.08, 0.0, 0.0)
+			t_ll = Vector3(0.36, 0.0, 0.0)
+			t_ls = Vector3(-0.48, 0.0, 0.0)
+			t_rl = Vector3(-0.34, 0.0, 0.0)
+			t_rs = Vector3(-0.32, 0.0, 0.0)
+			t_cape = Vector3(-0.72, 0.0, 0.0)
+		"jl_dazz_frenzy":
+			t_by = base_y + 0.18 * sin(p * PI)
+			t_body = Vector3(-0.34, p * TAU * 2.0, 0.16 * sin(p * PI * 4.0))
+			t_la = Vector3(1.35, -0.55, -0.72)
+			t_ra = Vector3(1.35, 0.55, 0.72)
+			t_lfa = Vector3(0.42, 0.0, 0.0)
+			t_rfa = Vector3(0.42, 0.0, 0.0)
+			t_ll = Vector3(0.55 * sin(p * PI * 4.0), 0.0, 0.0)
+			t_ls = Vector3(-0.62, 0.0, 0.0)
+			t_rl = Vector3(-0.55 * sin(p * PI * 4.0), 0.0, 0.0)
+			t_rs = Vector3(-0.62, 0.0, 0.0)
+		"jl_manuelito_pact":
+			t_by = base_y + (0.42 if is_floater else 0.34 * sin(p * PI))
+			t_body = Vector3(0.22 * wind - 0.18 * hit, 0.0, 0.0)
+			t_la = Vector3(1.82, -0.62, -0.82)
+			t_ra = Vector3(1.82, 0.62, 0.82)
+			t_lfa = Vector3(0.24, 0.0, 0.0)
+			t_rfa = Vector3(0.24, 0.0, 0.0)
+			t_ll = Vector3(0.18, 0.0, 0.0)
+			t_ls = Vector3(-0.32, 0.0, 0.0)
+			t_rl = Vector3(-0.14, 0.0, 0.0)
+			t_rs = Vector3(-0.36, 0.0, 0.0)
+			t_cape = Vector3(-0.95, 0.0, 0.0)
+		"jl_nasty_echo":
+			t_by = base_y + 0.12 * sin(p * PI)
+			t_body = Vector3(-0.28 * hit, -0.52 * wind + 0.68 * hit, 0.0)
+			t_la = Vector3(lerpf(0.62, 1.72, hit), -0.20, -0.22)
+			t_ra = Vector3(lerpf(1.78, 0.55, hit), 0.25, 0.22)
+			t_lfa = Vector3(lerpf(0.95, 0.06, hit), 0.0, 0.0)
+			t_rfa = Vector3(lerpf(0.12, 0.92, hit), 0.0, 0.0)
+			t_ll = Vector3(0.42, 0.0, 0.0)
+			t_ls = Vector3(-0.52, 0.0, 0.0)
+			t_rl = Vector3(-0.38, 0.0, 0.0)
+			t_rs = Vector3(-0.26, 0.0, 0.0)
+		"jl_sans_nightfall":
+			t_by = base_y + 0.22 * wind - 0.10 * hit
+			t_body = Vector3(0.32 * wind - 0.44 * hit, 0.0, 0.0)
+			t_la = Vector3(lerpf(2.35, 0.85, hit), -0.18, -0.16)
+			t_ra = Vector3(lerpf(2.35, 0.85, hit), 0.18, 0.16)
+			t_lfa = Vector3(lerpf(0.55, 0.16, hit), 0.0, 0.0)
+			t_rfa = Vector3(lerpf(0.55, 0.16, hit), 0.0, 0.0)
+			t_ll = Vector3(0.32, 0.0, 0.0)
+			t_ls = Vector3(-0.56, 0.0, 0.0)
+			t_rl = Vector3(-0.28, 0.0, 0.0)
+			t_rs = Vector3(-0.48, 0.0, 0.0)
+		"jl_sans_bone_storm":
+			t_by = base_y + 0.16 * sin(p * PI)
+			t_body = Vector3(-0.18 * hit, -0.75 * wind + 1.15 * hit, 0.0)
+			t_la = Vector3(1.42, -0.78 * hit, -0.88)
+			t_ra = Vector3(1.42, 0.78 * hit, 0.88)
+			t_lfa = Vector3(0.14, 0.0, 0.0)
+			t_rfa = Vector3(0.14, 0.0, 0.0)
+			t_ll = Vector3(0.36, 0.0, 0.0)
+			t_ls = Vector3(-0.48, 0.0, 0.0)
+			t_rl = Vector3(-0.32, 0.0, 0.0)
+			t_rs = Vector3(-0.42, 0.0, 0.0)
+		"jl_sonny_nightmare":
+			t_by = base_y + 0.10 * sin(p * PI)
+			t_body = Vector3(-0.30 * hit, -0.45 * wind + 0.55 * hit, 0.12 * sin(p * PI * 6.0))
+			t_la = Vector3(lerpf(1.90, 1.32, hit), -0.30, -0.25)
+			t_ra = Vector3(lerpf(2.20, 1.18, hit), 0.24, 0.28)
+			t_lfa = Vector3(lerpf(0.65, 0.22, hit), 0.0, 0.0)
+			t_rfa = Vector3(lerpf(0.55, 0.14, hit), 0.0, 0.0)
+			t_ll = Vector3(0.40, 0.0, 0.0)
+			t_ls = Vector3(-0.54, 0.0, 0.0)
+			t_rl = Vector3(-0.34, 0.0, 0.0)
+			t_rs = Vector3(-0.40, 0.0, 0.0)
 		"hit", "hit_light", "hit_heavy", "hit_low", "hit_air":
 			if state == "hit" and meta.is_empty():
 				var hi := clampf(hit_intensity, 0.5, 2.0)
@@ -3788,7 +3887,7 @@ static func animate_rig(
 		t_la.z += break_tremor * 0.6
 		t_ra.z -= break_tremor * 0.6
 
-	if state == "overdrive_pose" or state == "super_art" or state == "jankie_link":
+	if OVERDRIVE_STATES.has(state):
 		var od_hum := sin(time_sec * 26.0) * 0.015
 		t_by += 0.025
 		t_body.z += od_hum
@@ -3896,7 +3995,7 @@ static func _animate_dynamic_weapons(
 				state == "tentacle_whip"
 				or state == "grab_throw"
 				or state == "chainsaw_rip"
-				or state == "overdrive_pose"
+				or OVERDRIVE_STATES.has(state)
 			)
 			else 0.0
 		)
@@ -3910,7 +4009,7 @@ static func _animate_dynamic_weapons(
 				state == "tentacle_whip"
 				or state == "grab_throw"
 				or state == "chainsaw_rip"
-				or state == "overdrive_pose"
+				or OVERDRIVE_STATES.has(state)
 			)
 			else 0.0
 		)
@@ -4083,22 +4182,15 @@ static func _animate_dynamic_weapons(
 	var mod_pos_w := 1.0 if delta <= 0.0 else ExpDamp.weight(WEAPON_MODULE_POS_LAMBDA, delta)
 	var blunt_mod: Node3D = j.get("blunt_module")
 	if blunt_mod and is_instance_valid(blunt_mod):
-		blunt_mod.visible = (
-			state == "overhead_slam" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art"
-		)
+		blunt_mod.visible = state == "overhead_slam" or state == "sans_quake_slam" or OVERDRIVE_STATES.has(state)
 	var blades_mod: Node3D = j.get("bone_blades_module")
 	if blades_mod and is_instance_valid(blades_mod):
-		var bsc := (
-			1.28
-			if (
-				state == "spin_slash" or state == "sans_quake_slam" or state == "overdrive_pose" or state == "super_art"
-			)
-			else 1.0
-		)
+		var blade_surge := state == "spin_slash" or state == "sans_quake_slam" or OVERDRIVE_STATES.has(state)
+		var bsc := 1.28 if blade_surge else 1.0
 		blades_mod.scale = blades_mod.scale.lerp(Vector3(bsc, 1.0, bsc), mod_scale_w)
 	var rifle_mod: Node3D = j.get("energy_rifle_module")
 	if rifle_mod and is_instance_valid(rifle_mod):
-		var active_rifle := state == "gun_rail_beam" or state == "overdrive_pose" or state == "super_art"
+		var active_rifle := state == "gun_rail_beam" or OVERDRIVE_STATES.has(state)
 		rifle_mod.position = rifle_mod.position.lerp(
 			Vector3(0.28, 0.22, -0.35) if active_rifle else Vector3(0.16, 0.18, 0.24), mod_pos_w
 		)
@@ -4110,11 +4202,7 @@ static func _animate_dynamic_weapons(
 	var chains_mod: Node3D = j.get("occult_chains_module")
 	if chains_mod and is_instance_valid(chains_mod):
 		var c_atk := (
-			state == "cast_wave"
-			or state == "cast_rune"
-			or state == "tentacle_whip"
-			or state == "overdrive_pose"
-			or state == "super_art"
+			state == "cast_wave" or state == "cast_rune" or state == "tentacle_whip" or OVERDRIVE_STATES.has(state)
 		)
 		chains_mod.rotation.y = time_sec * (5.2 if c_atk else 1.6)
 		var ch_sc := 1.22 if c_atk else (1.0 + sin(time_sec * 2.8) * 0.06)

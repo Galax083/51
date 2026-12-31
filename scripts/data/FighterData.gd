@@ -29,6 +29,7 @@ extends Resource
 
 @export var innate_modifiers: Array[StatModifier] = []
 @export var moves: Array[MoveData] = []
+@export var form_overrides: Dictionary = {}
 
 @export_group("Collision & Hurtbox")
 @export var body_radius: float = 0.38
@@ -76,6 +77,19 @@ func get_move_by_id(mid: String) -> MoveData:
 	for mv in moves:
 		if mv != null and mv.move_id == mid:
 			return mv
+	return null
+
+
+func get_form_moveset(form_id: String) -> FighterFormMoveset:
+	if form_id.is_empty() or not form_overrides.has(form_id):
+		return null
+	var entry: Variant = form_overrides[form_id]
+	if entry is FighterFormMoveset:
+		return entry as FighterFormMoveset
+	if entry is String:
+		var p: String = str(entry)
+		if not p.is_empty() and ResourceLoader.exists(p):
+			return load(p) as FighterFormMoveset
 	return null
 
 

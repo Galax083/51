@@ -1,0 +1,129 @@
+[gd_resource type="Resource" script_class="FighterFormMoveset" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="1_move"]
+[ext_resource type="Script" path="res://scripts/data/FighterFormMoveset.gd" id="2_form"]
+
+[sub_resource type="Resource" id="Resource_manuelito_demon_01"]
+script = ExtResource("1_move")
+move_id = "m01_light_combo"
+move_name = "Artigli Infernali"
+input_notation = "{LIGHT}→{LIGHT}→{LIGHT}→{LIGHT}"
+description = "Raffica demoniaca di artigli cremisi a portata estesa; genera JP."
+startup_frames = 6
+recovery_frames = 11
+hit_stun_frames = 20
+block_stun_frames = 11
+damage = 104.0
+multi_hit = 3
+reach = 3.35
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.4
+knockback = 4.8
+sp_gain = 6.0
+jp_gain = 18.0
+anim = "occult_palm_slash"
+trail_color = Color(1, 0.2, 0.38, 1)
+proj_color = Color(1, 0.2, 0.38, 1)
+effect = "CURSE"
+effect_chance = 0.55
+
+[sub_resource type="Resource" id="Resource_manuelito_demon_02"]
+script = ExtResource("1_move")
+move_id = "m11_special_neutral"
+slot_index = 11
+move_name = "Raggio del Grimorio"
+category = "speciale"
+input_notation = "{SPECIAL} (25 SP)"
+description = "Fascio occulto demoniaco proiettato dal grimorio (25 SP)."
+startup_frames = 11
+active_frames = 9
+recovery_frames = 17
+hit_stun_frames = 27
+block_stun_frames = 16
+damage = 144.0
+reach = 13.5
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 0.0
+knockback = 9.6
+sp_cost = 25.0
+sp_gain = 0.0
+jp_gain = 14.0
+kind = "beam"
+anim = "grimoire_beam"
+trail_color = Color(1, 0.2, 0.38, 1)
+proj_color = Color(1, 0.2, 0.38, 1)
+effect = "CURSE"
+effect_chance = 0.9
+
+[sub_resource type="Resource" id="Resource_manuelito_demon_03"]
+script = ExtResource("1_move")
+move_id = "m13_special_tactical"
+slot_index = 13
+move_name = "Sigillo dell'Abisso"
+category = "speciale"
+input_notation = "{BACK}+{SPECIAL} (30 SP)"
+description = "Trappola demoniaca a raggio maggiorato che infligge CURSE (30 SP)."
+active_frames = 10
+recovery_frames = 15
+hit_stun_frames = 26
+block_stun_frames = 14
+damage = 132.0
+reach = 11.5
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 0.0
+knockback = 10.4
+sp_cost = 30.0
+sp_gain = 0.0
+jp_gain = 14.0
+kind = "trap"
+anim = "occult_nova"
+trail_color = Color(1, 0.2, 0.38, 1)
+proj_color = Color(1, 0.2, 0.38, 1)
+trap_radius = 3.8
+effect = "CURSE"
+effect_chance = 0.95
+
+[sub_resource type="Resource" id="Resource_manuelito_demon_04"]
+script = ExtResource("1_move")
+move_id = "m14_jankie_link"
+slot_index = 14
+move_name = "Patto di Baphomet"
+category = "jankie"
+input_notation = "Combo+{SPECIAL} (100 JP)"
+description = "Jankie Link Demoniaco: catene infernali e implosione maledetta (100 JP)."
+startup_frames = 12
+active_frames = 14
+recovery_frames = 21
+hit_stun_frames = 36
+block_stun_frames = 20
+damage = 286.0
+multi_hit = 4
+reach = 8.2
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.5
+knockback = -12.0
+launch_velocity = 8.8
+hard_knockdown = true
+jp_cost = 100.0
+sp_gain = 0.0
+jp_gain = 0.0
+kind = "pull"
+anim = "jl_manuelito_pact"
+trail_color = Color(1, 0.2, 0.38, 1)
+proj_color = Color(1, 0.2, 0.38, 1)
+breaks_guard = true
+super_armor = true
+pull_victim = true
+is_jankie_link = true
+effect = "CURSE"
+effect_chance = 1.0
+
+[resource]
+script = ExtResource("2_form")
+form_id = "manuelito_demon"
+fighter_id = "manuelito"
+archetype = "FORMA DEMONIACA"
+idle_style = "occult"
+weapon_id = "occult_grimoire"
+passive_label = "Grimorio Demoniaco: raggi occulti, trappole ampliate e CURSE totale!"
+move_overrides = Array[ExtResource("1_move")]([SubResource("Resource_manuelito_demon_01"), SubResource("Resource_manuelito_demon_02"), SubResource("Resource_manuelito_demon_03"), SubResource("Resource_manuelito_demon_04")])

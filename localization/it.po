@@ -3521,3 +3521,7 @@ msgstr "✓ COMPLETATA"
 msgid "TOURNAMENT_TUTORIAL_BADGE_PENDING"
 msgstr "○ DA COMPLETARE"
 
+#: resources/fighters/dazz.tres
+msgid "Turbine del Branco"
+msgstr "Turbine del Branco"
+

@@ -1,0 +1,120 @@
+[gd_resource type="Resource" script_class="FighterFormMoveset" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="1_move"]
+[ext_resource type="Script" path="res://scripts/data/FighterFormMoveset.gd" id="2_form"]
+
+[sub_resource type="Resource" id="Resource_sansqlv_shadow_grip_01"]
+script = ExtResource("1_move")
+move_id = "m01_light_combo"
+move_name = "Palmo Shaolin"
+input_notation = "{LIGHT}→{LIGHT}→{LIGHT}→{LIGHT}"
+description = "Palmi rapidi in stance Shaolin con avvio accelerato; genera JP."
+startup_frames = 5
+active_frames = 5
+recovery_frames = 10
+block_stun_frames = 9
+damage = 98.0
+multi_hit = 3
+reach = 2.7
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.6
+knockback = 4.4
+sp_gain = 6.0
+jp_gain = 18.0
+anim = "palm_r"
+trail_color = Color(0.42, 1, 0.54, 1)
+proj_color = Color(0.42, 1, 0.54, 1)
+effect = "ARMOR_BREAK"
+effect_chance = 0.45
+
+[sub_resource type="Resource" id="Resource_sansqlv_shadow_grip_02"]
+script = ExtResource("1_move")
+move_id = "m02_heavy_combo"
+slot_index = 2
+move_name = "Gomitata Fulminea"
+input_notation = "{HEAVY}→{HEAVY}→{HEAVY}"
+description = "Gomitata Shaolin veloce con super armor e guard break; genera SP."
+startup_frames = 11
+active_frames = 7
+recovery_frames = 15
+hit_stun_frames = 25
+block_stun_frames = 14
+damage = 168.0
+reach = 2.95
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.4
+knockback = 8.2
+sp_gain = 20.0
+anim = "elbow_l"
+trail_color = Color(0.22, 1, 0.43, 1)
+proj_color = Color(0.22, 1, 0.43, 1)
+breaks_guard = true
+super_armor = true
+effect = "ARMOR_BREAK"
+effect_chance = 0.75
+
+[sub_resource type="Resource" id="Resource_sansqlv_shadow_grip_03"]
+script = ExtResource("1_move")
+move_id = "m11_special_neutral"
+slot_index = 11
+move_name = "Pugno del Silenzio"
+category = "speciale"
+input_notation = "{SPECIAL} (25 SP)"
+description = "Impatto concentrato sui punti vitali che stordisce (25 SP)."
+startup_frames = 10
+active_frames = 7
+recovery_frames = 15
+hit_stun_frames = 26
+block_stun_frames = 14
+damage = 134.0
+reach = 3.2
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 7.8
+knockback = 9.4
+sp_cost = 25.0
+sp_gain = 0.0
+jp_gain = 14.0
+anim = "elbow_l"
+trail_color = Color(0.42, 1, 0.54, 1)
+proj_color = Color(0.42, 1, 0.54, 1)
+breaks_guard = true
+effect = "STUN"
+effect_chance = 0.75
+
+[sub_resource type="Resource" id="Resource_sansqlv_shadow_grip_04"]
+script = ExtResource("1_move")
+move_id = "m12_special_offensive"
+slot_index = 12
+move_name = "Scatto Fantasma"
+category = "speciale"
+input_notation = "{FWD}+{SPECIAL} (35 SP)"
+description = "Ginocchiata fulminea in scatto Shaolin (35 SP)."
+startup_frames = 9
+active_frames = 8
+recovery_frames = 15
+hit_stun_frames = 26
+block_stun_frames = 14
+damage = 152.0
+reach = 4.15
+velocity_curve = PackedFloat32Array(0.2, 1, 0.85, 0.15)
+dash_speed = 17.2
+knockback = 9.8
+sp_cost = 35.0
+sp_gain = 0.0
+jp_gain = 16.0
+kind = "dash"
+anim = "dash_knee"
+trail_color = Color(0.22, 1, 0.43, 1)
+proj_color = Color(0.22, 1, 0.43, 1)
+effect = "STUN"
+effect_chance = 0.7
+
+[resource]
+script = ExtResource("2_form")
+form_id = "sansqlv_shadow_grip"
+fighter_id = "sansqlv"
+archetype = "SHAOLIN SILENZIOSO"
+idle_style = "boxer"
+weapon_id = "brass_knuckles"
+passive_label = "Stance Shaolin: frame rapidi, colpi silenziosi e STUN!"
+move_overrides = Array[ExtResource("1_move")]([SubResource("Resource_sansqlv_shadow_grip_01"), SubResource("Resource_sansqlv_shadow_grip_02"), SubResource("Resource_sansqlv_shadow_grip_03"), SubResource("Resource_sansqlv_shadow_grip_04")])

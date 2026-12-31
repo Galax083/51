@@ -1,0 +1,155 @@
+[gd_resource type="Resource" script_class="FighterFormMoveset" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="1_move"]
+[ext_resource type="Script" path="res://scripts/data/FighterFormMoveset.gd" id="2_form"]
+
+[sub_resource type="Resource" id="Resource_sansqlv_katana_grip_01"]
+script = ExtResource("1_move")
+move_id = "m01_light_combo"
+move_name = "Taglio Odachi"
+input_notation = "{LIGHT}→{LIGHT}→{LIGHT}→{LIGHT}"
+description = "Ampio fendente Odachi con portata maggiorata; genera JP."
+startup_frames = 9
+hit_stun_frames = 22
+block_stun_frames = 13
+damage = 118.0
+multi_hit = 2
+reach = 3.5
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.8
+knockback = 5.8
+sp_gain = 6.0
+jp_gain = 18.0
+anim = "slash_h"
+trail_color = Color(0.42, 1, 0.54, 1)
+proj_color = Color(0.42, 1, 0.54, 1)
+effect = "BLEED"
+effect_chance = 0.5
+
+[sub_resource type="Resource" id="Resource_sansqlv_katana_grip_02"]
+script = ExtResource("1_move")
+move_id = "m02_heavy_combo"
+slot_index = 2
+move_name = "Spacca-Elmi Verticale"
+input_notation = "{HEAVY}→{HEAVY}→{HEAVY}"
+description = "Fendente verticale Odachi con super armor e guard break; genera SP."
+startup_frames = 15
+active_frames = 8
+recovery_frames = 19
+hit_stun_frames = 28
+block_stun_frames = 18
+damage = 194.0
+reach = 3.75
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 5.2
+knockback = 9.6
+sp_gain = 20.0
+anim = "slash_v"
+trail_color = Color(0.64, 1, 0.74, 1)
+proj_color = Color(0.64, 1, 0.74, 1)
+breaks_guard = true
+super_armor = true
+effect = "ARMOR_BREAK"
+effect_chance = 0.85
+
+[sub_resource type="Resource" id="Resource_sansqlv_katana_grip_03"]
+script = ExtResource("1_move")
+move_id = "m11_special_neutral"
+slot_index = 11
+move_name = "Onda Katana"
+category = "speciale"
+input_notation = "{SPECIAL} (25 SP)"
+description = "Fendente al suolo che scatena un'onda d'urto ad area (25 SP)."
+startup_frames = 13
+active_frames = 9
+recovery_frames = 18
+hit_stun_frames = 28
+block_stun_frames = 17
+damage = 154.0
+reach = 4.55
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 3.0
+knockback = 11.2
+launch_velocity = 6.4
+sp_cost = 25.0
+sp_gain = 0.0
+jp_gain = 14.0
+kind = "aoe"
+anim = "ground_pound"
+trail_color = Color(0.22, 1, 0.43, 1)
+proj_color = Color(0.22, 1, 0.43, 1)
+effect = "ARMOR_BREAK"
+effect_chance = 0.9
+
+[sub_resource type="Resource" id="Resource_sansqlv_katana_grip_04"]
+script = ExtResource("1_move")
+move_id = "m12_special_offensive"
+slot_index = 12
+move_name = "Carica Samurai"
+category = "speciale"
+input_notation = "{FWD}+{SPECIAL} (35 SP)"
+description = "Carica corazzata con lama Odachi protesa (35 SP)."
+startup_frames = 12
+active_frames = 9
+recovery_frames = 18
+hit_stun_frames = 30
+block_stun_frames = 17
+damage = 172.0
+reach = 4.45
+velocity_curve = PackedFloat32Array(0.2, 1, 0.85, 0.15)
+dash_speed = 16.0
+knockback = 11.8
+sp_cost = 35.0
+sp_gain = 0.0
+jp_gain = 16.0
+kind = "dash"
+anim = "dash_slash"
+trail_color = Color(0.64, 1, 0.74, 1)
+proj_color = Color(0.64, 1, 0.74, 1)
+super_armor = true
+effect = "BLEED"
+effect_chance = 0.9
+
+[sub_resource type="Resource" id="Resource_sansqlv_katana_grip_05"]
+script = ExtResource("1_move")
+move_id = "m14_jankie_link"
+slot_index = 14
+move_name = "Taglio del Colosso Slug"
+category = "jankie"
+input_notation = "Combo+{SPECIAL} (100 JP)"
+description = "Jankie Link Odachi: fendente colossale a 3 colpi con BLEED (100 JP)."
+startup_frames = 14
+active_frames = 13
+recovery_frames = 22
+hit_stun_frames = 36
+block_stun_frames = 22
+damage = 295.0
+multi_hit = 3
+reach = 5.9
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 13.0
+knockback = 16.2
+launch_velocity = 8.8
+hard_knockdown = true
+jp_cost = 100.0
+sp_gain = 0.0
+jp_gain = 0.0
+kind = "aoe"
+anim = "jl_sans_nightfall"
+trail_color = Color(0.64, 1, 0.74, 1)
+proj_color = Color(0.64, 1, 0.74, 1)
+breaks_guard = true
+super_armor = true
+is_jankie_link = true
+effect = "BLEED"
+effect_chance = 1.0
+
+[resource]
+script = ExtResource("2_form")
+form_id = "sansqlv_katana_grip"
+fighter_id = "sansqlv"
+archetype = "SAMURAI PESANTE ODACHI"
+idle_style = "samurai"
+weapon_id = "katana_shadow"
+passive_label = "Odachi Bushido: portata ampia, ARMOR_BREAK e BLEED!"
+move_overrides = Array[ExtResource("1_move")]([SubResource("Resource_sansqlv_katana_grip_01"), SubResource("Resource_sansqlv_katana_grip_02"), SubResource("Resource_sansqlv_katana_grip_03"), SubResource("Resource_sansqlv_katana_grip_04"), SubResource("Resource_sansqlv_katana_grip_05")])

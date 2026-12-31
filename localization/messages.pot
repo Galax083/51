@@ -3266,3 +3266,7 @@ msgstr ""
 #: scripts/hub/HubSceneRouter.gd
 msgid "ROUTER_ERROR_CLOSE"
 msgstr ""
+
+#: resources/fighters/dazz.tres
+msgid "Turbine del Branco"
+msgstr ""

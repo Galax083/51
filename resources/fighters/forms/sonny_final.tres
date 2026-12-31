@@ -1,0 +1,135 @@
+[gd_resource type="Resource" script_class="FighterFormMoveset" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MoveData.gd" id="1_move"]
+[ext_resource type="Script" path="res://scripts/data/FighterFormMoveset.gd" id="2_form"]
+
+[sub_resource type="Resource" id="Resource_sonny_final_01"]
+script = ExtResource("1_move")
+move_id = "m02_heavy_combo"
+slot_index = 2
+move_name = "Squarcio Cremisi"
+input_notation = "{HEAVY}→{HEAVY}→{HEAVY}"
+description = "Motosega cremisi con super armor e BLEED garantito; genera SP."
+startup_frames = 12
+active_frames = 9
+recovery_frames = 17
+hit_stun_frames = 27
+block_stun_frames = 16
+damage = 192.0
+multi_hit = 3
+reach = 3.65
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 6.8
+knockback = 8.8
+sp_gain = 20.0
+anim = "chainsaw_rip"
+trail_color = Color(1, 0.07, 0.2, 1)
+proj_color = Color(1, 0.07, 0.2, 1)
+super_armor = true
+effect = "BLEED"
+effect_chance = 1.0
+
+[sub_resource type="Resource" id="Resource_sonny_final_02"]
+script = ExtResource("1_move")
+move_id = "m11_special_neutral"
+slot_index = 11
+move_name = "Carica Sventratrice"
+category = "speciale"
+input_notation = "{SPECIAL} (25 SP)"
+description = "Carica biomeccanica corazzata che sfonda la guardia (25 SP)."
+startup_frames = 11
+active_frames = 9
+recovery_frames = 17
+hit_stun_frames = 28
+block_stun_frames = 16
+damage = 165.0
+reach = 4.35
+velocity_curve = PackedFloat32Array(0.2, 1, 0.85, 0.15)
+dash_speed = 20.0
+knockback = 11.4
+sp_cost = 25.0
+sp_gain = 0.0
+jp_gain = 14.0
+kind = "dash"
+anim = "dash_slash"
+trail_color = Color(1, 0.07, 0.2, 1)
+proj_color = Color(1, 0.07, 0.2, 1)
+breaks_guard = true
+super_armor = true
+effect = "ARMOR_BREAK"
+effect_chance = 1.0
+
+[sub_resource type="Resource" id="Resource_sonny_final_03"]
+script = ExtResource("1_move")
+move_id = "m13_special_tactical"
+slot_index = 13
+move_name = "Morso del Torace"
+category = "speciale"
+input_notation = "{BACK}+{SPECIAL} (30 SP)"
+description = "Presa con fauci toraciche che attira il nemico e drena HP (30 SP)."
+startup_frames = 9
+active_frames = 8
+recovery_frames = 16
+hit_stun_frames = 28
+block_stun_frames = 14
+damage = 148.0
+reach = 4.9
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 4.5
+knockback = -10.5
+sp_cost = 30.0
+sp_gain = 0.0
+jp_gain = 14.0
+kind = "grab"
+anim = "grab_throw"
+trail_color = Color(1, 0.07, 0.2, 1)
+proj_color = Color(1, 0.07, 0.2, 1)
+breaks_guard = true
+pull_victim = true
+heal_self = 45.0
+effect = "BLEED"
+effect_chance = 1.0
+
+[sub_resource type="Resource" id="Resource_sonny_final_04"]
+script = ExtResource("1_move")
+move_id = "m14_jankie_link"
+slot_index = 14
+move_name = "Apocalisse Sawjer"
+category = "jankie"
+input_notation = "Combo+{SPECIAL} (100 JP)"
+description = "Jankie Link Stadio Finale: assalto biomeccanico 5-hit con STUN (100 JP)."
+startup_frames = 12
+active_frames = 15
+recovery_frames = 22
+hit_stun_frames = 38
+block_stun_frames = 21
+damage = 310.0
+multi_hit = 5
+reach = 6.0
+velocity_curve = PackedFloat32Array(0, 0.9, 0.3, 0)
+dash_speed = 17.0
+knockback = 16.5
+launch_velocity = 9.2
+hard_knockdown = true
+jp_cost = 100.0
+sp_gain = 0.0
+jp_gain = 0.0
+kind = "aoe"
+anim = "jl_sonny_nightmare"
+trail_color = Color(1, 0.07, 0.2, 1)
+proj_color = Color(1, 0.07, 0.2, 1)
+breaks_guard = true
+super_armor = true
+is_jankie_link = true
+effect = "STUN"
+effect_chance = 1.0
+
+[resource]
+script = ExtResource("2_form")
+form_id = "sonny_final"
+fighter_id = "sonny_sawjer"
+archetype = "STADIO FINALE BIOMECCANICO"
+idle_style = "chainsaw"
+weapon_id = "chainsaw_sawjer"
+passive_label = "Fauci Toraciche + Motosega Cremisi: drenaggio HP e 5-hit!"
+move_overrides = Array[ExtResource("1_move")]([SubResource("Resource_sonny_final_01"), SubResource("Resource_sonny_final_02"), SubResource("Resource_sonny_final_03"), SubResource("Resource_sonny_final_04")])
