@@ -3,7 +3,7 @@
 > [!WARNING]
 > **PROGETTO DEPRECATO / ARCHIVIATO** — Questa è la **versione finale congelata** (`alpha-0.7`) di *The Slaughter~out!?* su Godot 4.8 Forward+. Lo sviluppo attivo su questo repository è terminato e il progetto viene mantenuto su GitHub esclusivamente a scopo di archivio e riferimento.
 
-> **Download Windows (64-bit):** [`TheSlaughterOut_Windows64_alpha-0.7.zip`](https://github.com/Galax083/51/releases/download/alpha-0.7/TheSlaughterOut_Windows64_alpha-0.7.zip)  
+> **Download Windows (64-bit):** [`TheSlaughterOut_Windows64_alpha-0.7.zip`](https://github.com/Galax083/51/releases/download/alpha-0.7/TheSlaughterOut_Windows64_alpha-0.7.zip)
 > **Release GitHub:** [`alpha-0.7`](https://github.com/Galax083/51/releases/tag/alpha-0.7)
 
 ## Stato finale implementato (`Alpha 0.7` — Final Snapshot)

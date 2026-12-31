@@ -1219,7 +1219,7 @@ static func _resolve_portrait_texture(fighter_id: String, form_id: String = "") 
 	return null
 
 
-static func get_fighter_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
+static func _get_fighter_portrait_texture(fighter_id: String, form_id: String = "") -> Texture2D:
 	var key := fighter_id.strip_edges().to_lower()
 	if key.is_empty():
 		return null
@@ -1243,7 +1243,7 @@ static func get_fighter_head_portrait(fighter_id: String, form_id: String = "") 
 				_head_portrait_cache[cache_key] = dedicated_tex
 				return dedicated_tex
 
-	var base_tex := get_fighter_portrait_texture(key, form_id)
+	var base_tex := _get_fighter_portrait_texture(key, form_id)
 	if base_tex == null:
 		_head_portrait_cache[cache_key] = null
 		return null
