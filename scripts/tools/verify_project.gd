@@ -6394,6 +6394,15 @@ func _ready() -> void:
 		"ArenaPauseModal: all phases, TimeScaleManager preservation, settings persistence & bracket forfeit confirm OK"
 	)
 
+	# 2b. ArenaPauseModal: movelist handoff, local 2P hold-to-pause, audio/accessibility/locale persistence & GameHud pause
+	var pause_ext_ok: bool = await VerifyProjectHelpers.verify_arena_pause_and_hud_settings(
+		self, pm_match_ps, GameState, TimeScaleManager
+	)
+	_check(
+		pause_ext_ok,
+		"ArenaPauseModal + GameHud: movelist cards return-to-pause, 2P hold-to-pause (0.6s) & audio/accessibility/locale OK"
+	)
+
 	# 3. Training mode InputMap actions, dynamic HUD prompts & training panel focus lifecycle
 	var tr_ergo_ok: bool = false
 	if pm_match_ps != null:
@@ -8204,8 +8213,8 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	GameState.set_setting("high_contrast_enabled", false)
 	GameState.set_setting("ui_text_scale", 1.0)
 
-	# 1. MatchPauseOverlay
-	var pause_ov := MatchPauseOverlay.new()
+	# 1. ArenaPauseModal
+	var pause_ov := ArenaPauseModal.new()
 	add_child(pause_ov)
 	var pause_min_ok: bool = true
 	var pause_stack: Array[Node] = [pause_ov]
@@ -8228,7 +8237,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 					pause_sample_lbl = n as Label
 		for ch: Node in n.get_children():
 			pause_stack.append(ch)
-	var pause_panel_before: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var pause_panel_before: StyleBoxFlat = pause_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var pause_bg_before: Color = pause_panel_before.bg_color if pause_panel_before != null else Color.TRANSPARENT
 	var pause_sz_before: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
 
@@ -8262,7 +8271,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 	GameState.set_setting("high_contrast_enabled", true)
 	GameState.set_setting("ui_text_scale", 1.5)
 
-	var pause_panel_hc: StyleBoxFlat = pause_ov._main_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var pause_panel_hc: StyleBoxFlat = pause_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var pause_sz_after: int = pause_sample_lbl.get_theme_font_size("font_size") if pause_sample_lbl != null else 0
 	var pause_hc_ok: bool = (
 		pause_min_ok
@@ -8272,9 +8281,7 @@ func _verify_ui_theme_centralization_and_overlays() -> void:
 		and pause_sz_before >= UiThemeFactory.MIN_FONT_SIZE
 		and pause_sz_after > pause_sz_before
 	)
-	_check(
-		pause_hc_ok, "UiThemeFactory: MatchPauseOverlay >= 14px floor, live High Contrast & ui_text_scale refresh OK"
-	)
+	_check(pause_hc_ok, "UiThemeFactory: ArenaPauseModal >= 14px floor, live High Contrast & ui_text_scale refresh OK")
 
 	var rec_panel_hc: StyleBoxFlat = reconnect_ov._modal_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var rec_sz_after: int = reconnect_ov._subtitle_lbl.get_theme_font_size("font_size")
