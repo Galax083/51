@@ -779,6 +779,14 @@ static func _strip_blocking_colliders(node: Node) -> void:
 		_strip_blocking_colliders(c)
 
 
+static func _canonical_weapon_socket(socket_name: String) -> String:
+	if socket_name == "RightWeaponSocket":
+		return "Socket_Hand_R"
+	if socket_name == "LeftWeaponSocket":
+		return "Socket_Hand_L"
+	return socket_name
+
+
 static func attach_via_bone_or_socket(
 	rig: Node3D, socket_name: String, bone_candidates: Array[String], child: Node3D
 ) -> Node3D:
@@ -794,15 +802,29 @@ static func attach_via_bone_or_socket(
 		if alias_sock != null:
 			alias_sock.add_child(child)
 			return alias_sock
-	var skel := _find_skeleton(rig)
+	var skel: Skeleton3D = rig.find_child("OriginalSkeleton", true, false) as Skeleton3D
+	if skel == null:
+		skel = _find_skeleton(rig)
 	if skel != null:
 		for bone_cand in bone_candidates:
 			var b_idx := skel.find_bone(bone_cand)
 			if b_idx >= 0:
-				var attach := BoneAttachment3D.new()
-				attach.name = "BoneAttach_" + socket_name
-				attach.bone_name = bone_cand
-				skel.add_child(attach)
+				var attach_name: String = "BoneAttach_" + socket_name
+				var attach: BoneAttachment3D = skel.find_child(attach_name, false, false) as BoneAttachment3D
+				if attach == null:
+					attach = BoneAttachment3D.new()
+					attach.name = attach_name
+					attach.bone_name = bone_cand
+					skel.add_child(attach)
+				if socket_name == "FloatingSocket_R":
+					var float_anchor: Node3D = attach.find_child("FloatingSocket_R", false, false) as Node3D
+					if float_anchor == null:
+						float_anchor = Marker3D.new()
+						float_anchor.name = "FloatingSocket_R"
+						float_anchor.position = Vector3(0.48, 0.28, -0.24)
+						attach.add_child(float_anchor)
+					float_anchor.add_child(child)
+					return attach
 				attach.add_child(child)
 				return attach
 	var sock := rig.find_child(socket_name, true, false) as Node3D
@@ -819,7 +841,7 @@ static func _bone_candidates_for_socket(socket_name: String) -> Array[String]:
 		"LeftWeaponSocket":
 			return ["LeftHand", "Hand_L", "hand.L", "mixamorig:LeftHand"]
 		"FloatingSocket_R":
-			return ["Spine2", "Chest", "UpperChest"]
+			return ["Spine2", "Chest", "UpperChest", "Torso", "Spine"]
 		_:
 			return []
 
@@ -945,35 +967,48 @@ static func attach_weapon_hitbox(rig: Node3D, is_enemy: bool, weapon_spec: Dicti
 
 
 static func attach_character_weapons(
-	rig: Node3D, char_id: String, form_id: String, pbr_mats: Array[ShaderMaterial]
+	rig: Node3D,
+	char_id: String,
+	form_id: String,
+	pbr_mats: Array[ShaderMaterial],
+	managed_weapon_sockets: Array[String] = []
 ) -> Node3D:
 	var loadout := get_weapon_loadout(char_id, form_id)
 	if loadout.is_empty():
 		return null
-	var primary := _attach_single_weapon(
-		rig,
-		str(loadout.get("socket", "RightWeaponSocket")),
-		str(loadout.get("weapon", "")),
-		loadout.get("tint", Color.WHITE),
-		float(loadout.get("glow", 0.0)),
-		loadout.get("rot", Vector3.ZERO),
-		float(loadout.get("scale", 1.0)),
-		pbr_mats
-	)
-	if loadout.has("secondary"):
-		var sec: Dictionary = loadout["secondary"]
-		var secondary := _attach_single_weapon(
+	var managed_canon: Dictionary = {}
+	for ms: String in managed_weapon_sockets:
+		if not ms.is_empty():
+			managed_canon[_canonical_weapon_socket(ms)] = true
+	var primary_sock: String = str(loadout.get("socket", "RightWeaponSocket"))
+	var primary: Node3D = null
+	if not managed_canon.has(_canonical_weapon_socket(primary_sock)):
+		primary = _attach_single_weapon(
 			rig,
-			str(sec.get("socket", "LeftWeaponSocket")),
-			str(sec.get("weapon", "")),
-			sec.get("tint", Color.WHITE),
-			float(sec.get("glow", 0.0)),
-			sec.get("rot", Vector3.ZERO),
-			float(sec.get("scale", 1.0)),
+			primary_sock,
+			str(loadout.get("weapon", "")),
+			loadout.get("tint", Color.WHITE),
+			float(loadout.get("glow", 0.0)),
+			loadout.get("rot", Vector3.ZERO),
+			float(loadout.get("scale", 1.0)),
 			pbr_mats
 		)
-		if secondary:
-			rig.set_meta("secondary_weapon", secondary)
+	if loadout.has("secondary"):
+		var sec: Dictionary = loadout["secondary"]
+		var sec_sock: String = str(sec.get("socket", "LeftWeaponSocket"))
+		if not managed_canon.has(_canonical_weapon_socket(sec_sock)):
+			var secondary := _attach_single_weapon(
+				rig,
+				sec_sock,
+				str(sec.get("weapon", "")),
+				sec.get("tint", Color.WHITE),
+				float(sec.get("glow", 0.0)),
+				sec.get("rot", Vector3.ZERO),
+				float(sec.get("scale", 1.0)),
+				pbr_mats
+			)
+			if secondary:
+				rig.set_meta("secondary_weapon", secondary)
 	if primary:
 		rig.set_meta("primary_weapon", primary)
 		var tip := primary.find_child("TipAnchor", true, false) as Node3D
@@ -1479,8 +1514,9 @@ static func _ensure_studio_bone_sockets(rig: Node3D, skel: Skeleton3D) -> Dictio
 			marker.position = spec["pos"] as Vector3
 			ba.add_child(marker)
 			result[sname] = marker
-	# Also ensure Head and RightLowerArm BoneAttachment3D anchors for modular kits
+	# Also ensure Torso, Head, and Forearm BoneAttachment3D anchors for modular kits
 	for aux in [
+		{"key": "torso", "name": "BoneAttach_Torso", "bones": ["Torso", "Spine2", "Spine", "Chest", "UpperChest"]},
 		{"key": "head", "name": "BoneAttach_Head", "bones": ["Head"]},
 		{"key": "r_fa", "name": "BoneAttach_RightForearm", "bones": ["RightLowerArm", "Forearm_R"]},
 		{"key": "l_fa", "name": "BoneAttach_LeftForearm", "bones": ["LeftLowerArm", "Forearm_L"]},
@@ -1677,7 +1713,9 @@ static func _apply_studio_pbr_2k_textures(
 	return created
 
 
-static func build_character(char_id: String, form_id: String = "") -> Node3D:
+static func build_character(
+	char_id: String, form_id: String = "", managed_weapon_sockets: Array[String] = []
+) -> Node3D:
 	var clean_id: String = char_id.to_lower()
 	var studio_dir: String = STUDIO_FIGHTERS_DIR + clean_id + "/"
 	var studio_glb_path: String = studio_dir + clean_id + ".glb"
@@ -1690,7 +1728,9 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	if not is_studio_3d:
 		if char_id == "sansqlv_awakened":
-			var awakened_rig := build_character("sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id)
+			var awakened_rig := build_character(
+				"sansqlv", "sansqlv_awakened" if form_id.is_empty() else form_id, managed_weapon_sockets
+			)
 			awakened_rig.name = "Rig_sansqlv_awakened"
 			return awakened_rig
 
@@ -1752,7 +1792,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		rig.set_meta("studio_3d_source", false)
 		rig.set_meta("animation_driven_skeleton", false)
 		_upgrade_materials(rig, rim_col, base_rim_str, pbr_mats, true)
-	attach_character_weapons(rig, char_id, form_id, pbr_mats)
+	attach_character_weapons(rig, char_id, form_id, pbr_mats, managed_weapon_sockets)
 	if not is_studio_3d:
 		ensure_standard_sockets(rig)
 	_apply_form_visuals(rig, char_id, form_id, pbr_mats)
@@ -1804,10 +1844,10 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	var eye_r := rig.find_child("Eye_R", true, false) as Node3D
 	var primary_w: Node3D = (rig.get_meta("primary_weapon") as Node3D) if rig.has_meta("primary_weapon") else null
 	var secondary_w: Node3D = (rig.get_meta("secondary_weapon") as Node3D) if rig.has_meta("secondary_weapon") else null
-	var tent_l := rig.find_child("TentacleL", true, false) as Node3D
-	var tent_r := rig.find_child("TentacleR", true, false) as Node3D
-	var chest_maw := rig.find_child("ChestMaw", true, false) as Node3D
-	var bone_spikes := rig.find_child("BoneSpikes", true, false) as Node3D
+	var tent_l: Node3D = null if is_studio_3d else rig.find_child("TentacleL", true, false) as Node3D
+	var tent_r: Node3D = null if is_studio_3d else rig.find_child("TentacleR", true, false) as Node3D
+	var chest_maw: Node3D = null if is_studio_3d else rig.find_child("ChestMaw", true, false) as Node3D
+	var bone_spikes: Node3D = null if is_studio_3d else rig.find_child("BoneSpikes", true, false) as Node3D
 
 	var w_sock_r: Node3D = rig.find_child("RightWeaponSocket", true, false) as Node3D
 	if w_sock_r == null:
@@ -1819,8 +1859,9 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 
 	var joints := {
 		"body": rig.find_child("BodyPivot", true, false) as Node3D,
-		"torso": studio_proxies.get("torso", null) as Node3D,
+		"torso": studio_bone_anchors.get("torso", studio_proxies.get("torso", null)) as Node3D,
 		"head": studio_bone_anchors.get("head", rig.find_child("HeadPivot", true, false)) as Node3D,
+		"is_studio_3d": is_studio_3d,
 		"l_arm": rig.find_child("LeftArm", true, false) as Node3D,
 		"r_arm": rig.find_child("RightArm", true, false) as Node3D,
 		"l_fa": studio_bone_anchors.get("l_fa", rig.find_child("LeftForearm", true, false)) as Node3D,
@@ -1952,6 +1993,7 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 	# v1.9: Signature modular kits for the 7 official Beta fighters
 	var head_p: Node3D = joints["head"]
 	var rfa_p: Node3D = joints["r_fa"]
+	var torso_p: Node3D = joints["torso"]
 	if char_id == "sansqlv" and form_id.is_empty():
 		var blunt := Node3D.new()
 		blunt.name = "BluntObjectModule"
@@ -2001,8 +2043,9 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		rifle.add_child(rbody)
 		rifle.position = Vector3(0.16, 0.18, 0.24)
 		rifle.rotation_degrees = Vector3(-18.0, 8.0, 26.0)
-		if body:
-			body.add_child(rifle)
+		var rifle_parent: Node3D = torso_p if is_studio_3d and torso_p != null else body
+		if rifle_parent:
+			rifle_parent.add_child(rifle)
 		else:
 			rig.add_child(rifle)
 		joints["energy_rifle_module"] = rifle
@@ -2064,8 +2107,9 @@ static func build_character(char_id: String, form_id: String = "") -> Node3D:
 		ring_mi.material_override = cmat
 		ring_mi.position = Vector3(0.0, 0.08, 0.0)
 		chains.add_child(ring_mi)
-		if body:
-			body.add_child(chains)
+		var chains_parent: Node3D = torso_p if is_studio_3d and torso_p != null else body
+		if chains_parent:
+			chains_parent.add_child(chains)
 		else:
 			rig.add_child(chains)
 		joints["occult_chains_module"] = chains
@@ -3871,63 +3915,67 @@ static func _animate_dynamic_weapons(
 	var is_atk := ATTACK_BROW_STATES.has(state)
 	var ww := 1.0 if delta <= 0.0 else ExpDamp.weight(WEAPON_BLEND_LAMBDA, delta)
 
-	# 1. Spine ossee di SansQlv: si espandono durante sans_quake_slam / attacchi
-	var bone_spikes: Node3D = j.get("bone_spikes")
-	if bone_spikes and bone_spikes.visible:
-		var bsc: Vector3 = j.get("bone_spikes_base_sc", Vector3.ONE)
-		var flare := (
-			1.0
-			+ (
-				sin(p * PI) * 0.38
-				if state == "sans_quake_slam" or state == "ground_pound"
-				else (0.14 if is_atk else 0.0)
+	if not bool(j.get("is_studio_3d", false)):
+		# 1. Spine ossee di SansQlv: si espandono durante sans_quake_slam / attacchi
+		var bone_spikes: Node3D = j.get("bone_spikes")
+		if bone_spikes and is_instance_valid(bone_spikes) and bone_spikes.visible:
+			var bsc: Vector3 = j.get("bone_spikes_base_sc", Vector3.ONE)
+			var flare := (
+				1.0
+				+ (
+					sin(p * PI) * 0.38
+					if state == "sans_quake_slam" or state == "ground_pound"
+					else (0.14 if is_atk else 0.0)
+				)
 			)
-		)
-		bone_spikes.scale = bsc * flare
+			bone_spikes.scale = bsc * flare
 
-	# 2. Tentacoli e fauci toraciche di Sonny Sawjer
-	var tent_l: Node3D = j.get("tentacle_l")
-	var tent_r: Node3D = j.get("tentacle_r")
-	if tent_l and tent_l.visible:
-		var tl_sc: Vector3 = j.get("tent_l_base_sc", Vector3.ONE)
-		var lash := (
-			hit * 0.95
-			if (
-				state == "tentacle_whip"
-				or state == "grab_throw"
-				or state == "chainsaw_rip"
-				or state == "overdrive_pose"
+		# 2. Tentacoli e fauci toraciche di Sonny Sawjer
+		var tent_l: Node3D = j.get("tentacle_l")
+		var tent_r: Node3D = j.get("tentacle_r")
+		if tent_l and is_instance_valid(tent_l) and tent_l.visible:
+			var tl_sc: Vector3 = j.get("tent_l_base_sc", Vector3.ONE)
+			var lash := (
+				hit * 0.95
+				if (
+					state == "tentacle_whip"
+					or state == "grab_throw"
+					or state == "chainsaw_rip"
+					or state == "overdrive_pose"
+				)
+				else 0.0
 			)
-			else 0.0
-		)
-		tent_l.rotation = Vector3(sin(time_sec * 3.8) * 0.14 + lash, cos(time_sec * 2.9) * 0.16, -0.10 - lash * 0.25)
-		tent_l.scale = Vector3(tl_sc.x, tl_sc.y, tl_sc.z * (1.0 + lash * 0.45))
-	if tent_r and tent_r.visible:
-		var tr_sc: Vector3 = j.get("tent_r_base_sc", Vector3.ONE)
-		var lash_r := (
-			hit * 0.95
-			if (
-				state == "tentacle_whip"
-				or state == "grab_throw"
-				or state == "chainsaw_rip"
-				or state == "overdrive_pose"
+			tent_l.rotation = Vector3(
+				sin(time_sec * 3.8) * 0.14 + lash, cos(time_sec * 2.9) * 0.16, -0.10 - lash * 0.25
 			)
-			else 0.0
-		)
-		tent_r.rotation = Vector3(
-			cos(time_sec * 4.1) * 0.14 + lash_r, -sin(time_sec * 3.2) * 0.16, 0.10 + lash_r * 0.25
-		)
-		tent_r.scale = Vector3(tr_sc.x, tr_sc.y, tr_sc.z * (1.0 + lash_r * 0.45))
-	var chest_maw: Node3D = j.get("chest_maw")
-	if chest_maw and chest_maw.visible:
-		var cm_sc: Vector3 = j.get("chest_maw_base_sc", Vector3.ONE)
-		var pulse := 1.0 + absf(sin(time_sec * 6.0)) * 0.24 + (0.20 * hit if is_atk else 0.0)
-		chest_maw.scale = Vector3(cm_sc.x * (1.0 + (pulse - 1.0) * 0.25), cm_sc.y * pulse, cm_sc.z)
+			tent_l.scale = Vector3(tl_sc.x, tl_sc.y, tl_sc.z * (1.0 + lash * 0.45))
+		if tent_r and is_instance_valid(tent_r) and tent_r.visible:
+			var tr_sc: Vector3 = j.get("tent_r_base_sc", Vector3.ONE)
+			var lash_r := (
+				hit * 0.95
+				if (
+					state == "tentacle_whip"
+					or state == "grab_throw"
+					or state == "chainsaw_rip"
+					or state == "overdrive_pose"
+				)
+				else 0.0
+			)
+			tent_r.rotation = Vector3(
+				cos(time_sec * 4.1) * 0.14 + lash_r, -sin(time_sec * 3.2) * 0.16, 0.10 + lash_r * 0.25
+			)
+			tent_r.scale = Vector3(tr_sc.x, tr_sc.y, tr_sc.z * (1.0 + lash_r * 0.45))
+		var chest_maw: Node3D = j.get("chest_maw")
+		if chest_maw and is_instance_valid(chest_maw) and chest_maw.visible:
+			var cm_sc: Vector3 = j.get("chest_maw_base_sc", Vector3.ONE)
+			var pulse := 1.0 + absf(sin(time_sec * 6.0)) * 0.24 + (0.20 * hit if is_atk else 0.0)
+			chest_maw.scale = Vector3(cm_sc.x * (1.0 + (pulse - 1.0) * 0.25), cm_sc.y * pulse, cm_sc.z)
 
 	# 3. Arma primaria dinamica
-	var pw: Node3D = j.get("primary_w")
+	var pw_v: Variant = j.get("primary_w")
+	var pw: Node3D = pw_v as Node3D if is_instance_valid(pw_v) and pw_v is Node3D else null
 	var pw_id: String = str(j.get("primary_w_id", ""))
-	if pw and is_instance_valid(pw):
+	if pw != null:
 		var base_rot: Vector3 = j.get("primary_w_base_rot", Vector3.ZERO)
 		var base_pos: Vector3 = j.get("primary_w_base_pos", Vector3.ZERO)
 		var tgt_rot := base_rot
@@ -4014,13 +4062,13 @@ static func _animate_dynamic_weapons(
 			var pr: Node3D = j.get("grim_pg_r")
 			var base_l_rz := float(j.get("grim_cov_l_rz", -0.34))
 			var base_r_rz := float(j.get("grim_cov_r_rz", 0.34))
-			if cl:
+			if cl and is_instance_valid(cl):
 				cl.rotation.z = lerpf(cl.rotation.z, base_l_rz - open_amt, ww)
-			if pl:
+			if pl and is_instance_valid(pl):
 				pl.rotation.z = lerpf(pl.rotation.z, base_l_rz - open_amt * 0.85, ww)
-			if cr:
+			if cr and is_instance_valid(cr):
 				cr.rotation.z = lerpf(cr.rotation.z, base_r_rz + open_amt, ww)
-			if pr:
+			if pr and is_instance_valid(pr):
 				pr.rotation.z = lerpf(pr.rotation.z, base_r_rz + open_amt * 0.85, ww)
 
 			var float_r: Node3D = j.get("float_r")
@@ -4039,6 +4087,11 @@ static func _animate_dynamic_weapons(
 					var ang := p * TAU * 2.0
 					float_r.position = Vector3(cos(ang) * 0.68, fb.y + 0.08, sin(ang) * 0.68)
 					float_r.rotation = Vector3(0.25, -ang, 0.0)
+				else:
+					var hover_pos := fb + Vector3(0.0, sin(time_sec * 2.8) * 0.055, cos(time_sec * 1.9) * 0.025)
+					float_r.position = float_r.position.lerp(hover_pos, ww)
+					var hover_rot := Vector3(sin(time_sec * 1.7) * 0.06, cos(time_sec * 1.3) * 0.10, 0.0)
+					_blend_vec3(float_r, hover_rot, ww)
 
 		elif pw_id == "brass_knuckles":
 			if (
@@ -4116,6 +4169,7 @@ static func _animate_dynamic_weapons(
 			or state == "overdrive_pose"
 			or state == "super_art"
 		)
+		chains_mod.position.y = sin(time_sec * 3.1) * 0.04
 		chains_mod.rotation.y = time_sec * (5.2 if c_atk else 1.6)
 		var ch_sc := 1.22 if c_atk else (1.0 + sin(time_sec * 2.8) * 0.06)
 		chains_mod.scale = Vector3(ch_sc, 1.0, ch_sc)

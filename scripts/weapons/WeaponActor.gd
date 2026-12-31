@@ -375,6 +375,20 @@ static func get_default_weapon_for_fighter(f_id: String, form_id: String = "", d
 	return ""
 
 
+static func get_managed_sockets_for_weapon(w_id: String) -> Array[String]:
+	var sockets: Array[String] = []
+	if w_id.is_empty():
+		return sockets
+	var catalog: Dictionary = load_catalog()
+	var spec_var: Variant = catalog.get(w_id, {})
+	var grip_sock: String = "Socket_Hand_R"
+	if spec_var is Dictionary:
+		grip_sock = str((spec_var as Dictionary).get("grip_socket", "Socket_Hand_R"))
+	if not grip_sock.is_empty():
+		sockets.append(grip_sock)
+	return sockets
+
+
 func _enter_tree() -> void:
 	if not is_in_group("weapons"):
 		add_to_group("weapons")

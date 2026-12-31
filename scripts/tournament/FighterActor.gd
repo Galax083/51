@@ -499,7 +499,12 @@ func _rebuild_rig() -> void:
 			continue
 		c.queue_free()
 	_weapon_hitbox = null
-	_rig = CharacterModelBuilder.build_character(fighter_id, active_form_id)
+	var managed_w_id: String = _custom_weapon_override_id
+	if managed_w_id.is_empty():
+		var data_w_id: String = fighter_data.weapon_id if fighter_data != null else ""
+		managed_w_id = WeaponActor.get_default_weapon_for_fighter(fighter_id, active_form_id, data_w_id)
+	var managed_sockets: Array[String] = WeaponActor.get_managed_sockets_for_weapon(managed_w_id)
+	_rig = CharacterModelBuilder.build_character(fighter_id, active_form_id, managed_sockets)
 	_rig_mount.add_child(_rig)
 	_built_fighter_id = fighter_id
 	_built_form_id = active_form_id
@@ -576,7 +581,7 @@ func _setup_default_weapon() -> void:
 	if target_w_id.is_empty():
 		_free_weapon_actor()
 		return
-	equip_weapon(target_w_id)
+	equip_weapon(target_w_id, false)
 
 
 func _apply_body_and_hurtbox_dimensions() -> void:
@@ -671,12 +676,13 @@ static func _get_weapon_actor_scene() -> PackedScene:
 	return _weapon_actor_scene
 
 
-func equip_weapon(w_id: String) -> WeaponActor:
+func equip_weapon(w_id: String, is_custom_override: bool = true) -> WeaponActor:
 	if w_id.is_empty():
 		_custom_weapon_override_id = ""
 		_free_weapon_actor()
 		return null
-	_custom_weapon_override_id = w_id
+	if is_custom_override:
+		_custom_weapon_override_id = w_id
 	_free_weapon_actor()
 	if _standard_sockets.is_empty():
 		_ensure_standard_sockets()
@@ -1272,8 +1278,9 @@ func _trigger_ko() -> void:
 	_sync_mirrors()
 	if _weapon_hitbox != null and is_instance_valid(_weapon_hitbox):
 		_weapon_hitbox.monitoring = false
-	if weapon_actor != null and is_instance_valid(weapon_actor) and weapon_actor.is_equipped():
-		drop_weapon("ko")
+	if weapon_actor != null and is_instance_valid(weapon_actor):
+		if weapon_actor.is_equipped():
+			drop_weapon("ko")
 	else:
 		var dropped := CharacterModelBuilder.detach_primary_weapon(_rig)
 		if dropped != null:
