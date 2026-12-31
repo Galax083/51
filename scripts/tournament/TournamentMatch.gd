@@ -28,6 +28,7 @@ const REVERSAL_MODES := [
 	{"id": "guard_recovery", "label": "Uscita Parata"},
 	{"id": "hit_recovery", "label": "Uscita Hitstun"},
 ]
+const REPLAY_SPEEDS: Array[float] = [0.5, 1.0, 2.0]
 
 var _env: Environment
 var _arena_cam: ArenaCameraController = null
@@ -230,6 +231,27 @@ var _dummy_recorder: TrainingDummyRecorder = null
 var _tape_chip_normal_sb: StyleBoxFlat = null
 var _tape_chip_latest_sb: StyleBoxFlat = null
 
+# Match Replay Recorder & Read-Only Playback Mode
+var _is_replay: bool = false
+var _replay_recorder: MatchReplayRecorder = null
+var _replay_match_id: String = ""
+var _replay_seed: int = 0
+var _replay_player_form_id: String = ""
+var _replay_opponent_form_id: String = ""
+var _replay_paused: bool = false
+var _replay_speed_idx: int = 1
+var _replay_return_overlay: String = "id_me_telemetry"
+var _replay_hud_layer: CanvasLayer = null
+var _replay_hud_panel: PanelContainer = null
+var _replay_status_lbl: Label = null
+var _replay_pause_btn: Button = null
+var _replay_speed_btn: Button = null
+var _replay_prev_round_btn: Button = null
+var _replay_next_round_btn: Button = null
+var _replay_restart_btn: Button = null
+var _replay_exit_btn: Button = null
+var _replay_last_hud_sec: int = -1
+
 # Training Telemetry & Combo Drill HUD (Alpha 0.6+)
 var _combo_drill: TrainingComboDrill = null
 var _drill_hud_panel: PanelContainer = null
@@ -369,23 +391,59 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_reset_time_scale()
 	var match_cfg := GameState.pending_match
+	var raw_mode := str(match_cfg.get("mode", "match"))
+	_is_replay = (raw_mode == "replay")
+	_is_tutorial = (raw_mode == "tutorial") and not _is_replay
+	_is_training = ((raw_mode == "training") or _is_tutorial) and not _is_replay
+
 	var p_id := str(match_cfg.get("player_id", "nastysean"))
 	var p_form := str(match_cfg.get("form_id", ""))
-	var raw_mode := str(match_cfg.get("mode", "match"))
-	_is_tutorial = (raw_mode == "tutorial")
-	_is_training = (raw_mode == "training") or _is_tutorial
+	var e_form := str(match_cfg.get("opponent_form_id", ""))
 	var e_id := "mokujin" if _is_training else str(match_cfg.get("opponent_id", "sonny_sawjer"))
 	_arena_id_cached = str(match_cfg.get("arena_id", "owl_cave_arena"))
 	_best_of = 5 if int(match_cfg.get("best_of", 3)) == 5 else 3
+	var replay_cage_override: Variant = null
+	var replay_p2_local_override: Variant = null
+	var replay_diff_override: String = ""
+
+	if _is_replay:
+		_replay_return_overlay = str(match_cfg.get("return_overlay", "id_me_telemetry")).strip_edges()
+		if _replay_return_overlay.is_empty():
+			_replay_return_overlay = "id_me_telemetry"
+		var replay_path: String = str(match_cfg.get("replay_path", "")).strip_edges()
+		_replay_recorder = MatchReplayRecorder.load_from_file(replay_path)
+		if _replay_recorder != null:
+			var rmeta: Dictionary = _replay_recorder.metadata
+			var rec_ver: String = str(rmeta.get("build_version", "")).strip_edges()
+			if rec_ver != GameState.get_build_version():
+				_replay_recorder = null
+			else:
+				p_id = str(rmeta.get("player_id", p_id))
+				p_form = str(rmeta.get("player_form_id", p_form))
+				e_id = str(rmeta.get("opponent_id", e_id))
+				e_form = str(rmeta.get("opponent_form_id", e_form))
+				_arena_id_cached = str(rmeta.get("arena_id", _arena_id_cached))
+				_best_of = 5 if int(rmeta.get("best_of", _best_of)) == 5 else 3
+				_replay_seed = int(rmeta.get("rng_seed", 1337))
+				replay_cage_override = bool(rmeta.get("cage_enabled", false))
+				replay_p2_local_override = bool(rmeta.get("p2_is_local", false))
+				replay_diff_override = str(rmeta.get("ai_difficulty", GameState.ai_difficulty))
+
+	_replay_player_form_id = p_form
+	_replay_opponent_form_id = e_form
 	_rounds_to_win = (_best_of / 2) + 1
 	var initial_dummy_mode := "stand" if _is_training else str(match_cfg.get("dummy_mode", "stand"))
 
 	RenderPipeline2026.configure_viewport(get_viewport())
 	SteamManager.set_rich_presence(
 		(
-			("Stanza Allenamento — %s" % p_id.to_upper())
-			if _is_training
-			else ("Torneo Shadow Slug — %s vs %s" % [p_id.to_upper(), e_id.to_upper()])
+			("Replay — %s vs %s" % [p_id.to_upper(), e_id.to_upper()])
+			if _is_replay
+			else (
+				("Stanza Allenamento — %s" % p_id.to_upper())
+				if _is_training
+				else ("Torneo Shadow Slug — %s vs %s" % [p_id.to_upper(), e_id.to_upper()])
+			)
 		)
 	)
 	AudioManager.play_arena_music(_arena_id_cached)
@@ -409,13 +467,18 @@ func _ready() -> void:
 	if has_node("/root/InputManager"):
 		InputManager.joypad_slots_changed.connect(_on_joypad_slots_changed)
 
+	var cage_enabled_val: bool = (
+		bool(replay_cage_override)
+		if replay_cage_override != null
+		else bool(match_cfg.get("cage_enabled", GameState.owl_cave_cage_enabled))
+	)
 	var t_build0 := Time.get_ticks_usec()
 	var arena_data := (
 		ArenaBuilder
 		. build_arena(
 			_arena_id_cached,
 			{
-				"cage_enabled": bool(match_cfg.get("cage_enabled", GameState.owl_cave_cage_enabled)),
+				"cage_enabled": cage_enabled_val,
 				"is_training": _is_training,
 			}
 		)
@@ -463,7 +526,11 @@ func _ready() -> void:
 
 	_match_mode = str(match_cfg.get("mode", "match"))
 	var p2_mode: String = str(match_cfg.get("p2_control_mode", "cpu"))
-	var diff: String = str(match_cfg.get("ai_difficulty", GameState.ai_difficulty))
+	var diff: String = (
+		replay_diff_override
+		if not replay_diff_override.is_empty()
+		else str(match_cfg.get("ai_difficulty", GameState.ai_difficulty))
+	)
 	var p1_scheme := "p1_default"
 	var p2_scheme := "cpu"
 	match p2_mode:
@@ -479,7 +546,7 @@ func _ready() -> void:
 		_:
 			p1_scheme = "p1_default"
 			p2_scheme = "cpu"
-	_p2_is_local = (p2_scheme != "cpu")
+	_p2_is_local = bool(replay_p2_local_override) if replay_p2_local_override != null else (p2_scheme != "cpu")
 
 	var is_mirror_match: bool = p_id.to_lower() == e_id.to_lower()
 
@@ -496,7 +563,7 @@ func _ready() -> void:
 	_enemy_fighter = FighterActor.new()
 	_enemy_fighter.name = "EnemyFighter"
 	add_child(_enemy_fighter)
-	_enemy_fighter.setup(e_id, "", not _p2_is_local, _bounds_radius, 2, is_mirror_match)
+	_enemy_fighter.setup(e_id, e_form, not _p2_is_local, _bounds_radius, 2, is_mirror_match)
 	if _enemy_fighter.has_method("configure_arena_geometry"):
 		_enemy_fighter.call("configure_arena_geometry", bounds_rect, canopy_zone)
 	_enemy_fighter.configure_control(2, p2_scheme)
@@ -561,10 +628,13 @@ func _ready() -> void:
 	_build_pause_overlay()
 	_build_reconnect_overlay()
 	_refresh_controls_and_movelist()
-	if _is_training:
+	if _is_replay:
+		_setup_replay_playback_mode()
+	elif _is_training:
 		_rebuild_training_checklist()
 		reset_training_state()
 	else:
+		_setup_match_replay_recording(p_id, p_form, e_id, e_form, cage_enabled_val, diff)
 		_start_round()
 
 
@@ -3310,6 +3380,12 @@ func _start_round() -> void:
 	_e_combo_display_timer = 0.0
 	_player_fighter.match_active = false
 	_enemy_fighter.match_active = false
+	_player_fighter.clear_replay_buffers()
+	_enemy_fighter.clear_replay_buffers()
+	if _replay_seed != 0:
+		seed(_replay_seed + _round_num)
+	if not _is_replay and not _is_training and _replay_recorder != null and _replay_recorder.is_recording():
+		_replay_recorder.mark_round_start(_p_rounds, _e_rounds)
 	_player_fighter.reset_for_round(Vector3(-3.0, 0.2, 0.0))
 	_enemy_fighter.reset_for_round(Vector3(3.0, 0.2, 0.0))
 	if _p_portrait_badge != null:
@@ -3345,6 +3421,9 @@ func _start_round() -> void:
 
 
 func instant_rematch() -> void:
+	if _is_replay:
+		restart_replay()
+		return
 	_close_pause_modal(true)
 	_close_movelist(false)
 	_reset_time_scale()
@@ -3938,8 +4017,9 @@ func _finalize_ko_slowmo() -> void:
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.6
-	GameState.set_combat_active(false)
-	GameState.flush_progress_if_dirty()
+	if not _is_replay:
+		GameState.set_combat_active(false)
+		GameState.flush_progress_if_dirty()
 
 
 func resolve_time_over() -> void:
@@ -3964,8 +4044,9 @@ func resolve_time_over() -> void:
 	_update_name_labels()
 	_phase = "round_end"
 	_phase_timer = 1.8
-	GameState.set_combat_active(false)
-	GameState.flush_progress_if_dirty()
+	if not _is_replay:
+		GameState.set_combat_active(false)
+		GameState.flush_progress_if_dirty()
 
 
 func _add_camera_shake(amount: float) -> void:
@@ -4199,7 +4280,8 @@ func _process(delta: float) -> void:
 				if _phase_timer <= 0.0:
 					_banner_lbl.visible = false
 					_phase = "fight"
-					GameState.set_combat_active(true)
+					if not _is_replay:
+						GameState.set_combat_active(true)
 					_player_fighter.match_active = true
 					_enemy_fighter.match_active = true
 		"intro":
@@ -4210,7 +4292,8 @@ func _process(delta: float) -> void:
 			if _phase_timer <= 0.0:
 				_banner_lbl.visible = false
 				_phase = "fight"
-				GameState.set_combat_active(true)
+				if not _is_replay:
+					GameState.set_combat_active(true)
 				_player_fighter.match_active = true
 				_enemy_fighter.match_active = true
 		"fight":
@@ -4242,6 +4325,43 @@ func _process(delta: float) -> void:
 					_start_round()
 
 
+func _physics_process(_delta: float) -> void:
+	if _phase != "fight":
+		return
+	if _is_replay:
+		if _replay_recorder == null or _replay_paused:
+			return
+		if _replay_recorder.step_playback():
+			_player_fighter.set_replay_input(
+				_replay_recorder.cur_p1_move_x,
+				_replay_recorder.cur_p1_move_z,
+				_replay_recorder.cur_p1_rel_dir,
+				_replay_recorder.cur_p1_buttons
+			)
+			_enemy_fighter.set_replay_input(
+				_replay_recorder.cur_p2_move_x,
+				_replay_recorder.cur_p2_move_z,
+				_replay_recorder.cur_p2_rel_dir,
+				_replay_recorder.cur_p2_buttons
+			)
+			_update_replay_hud_status()
+		elif _replay_recorder.is_playback_finished():
+			_finish_match()
+	elif not _is_training and _replay_recorder != null and _replay_recorder.is_recording():
+		var p1_btns: int = _player_fighter.consume_replay_frame_buttons()
+		var p2_btns: int = _enemy_fighter.consume_replay_frame_buttons()
+		_replay_recorder.push_frame(
+			_player_fighter._replay_frame_move_x,
+			_player_fighter._replay_frame_move_z,
+			_player_fighter._replay_frame_rel_dir,
+			p1_btns,
+			_enemy_fighter._replay_frame_move_x,
+			_enemy_fighter._replay_frame_move_z,
+			_enemy_fighter._replay_frame_rel_dir,
+			p2_btns
+		)
+
+
 func _finish_match() -> void:
 	_cancel_pause_hold()
 	if _pause_overlay != null and is_instance_valid(_pause_overlay):
@@ -4260,12 +4380,69 @@ func _finish_match() -> void:
 		_rematch_btn.call_deferred("grab_focus")
 	var p2_tag := "P2" if _p2_is_local else "CPU"
 	var p1_won := _p_rounds >= _rounds_to_win
+
+	if _is_replay:
+		_player_fighter.match_active = false
+		_enemy_fighter.match_active = false
+		if _replay_recorder != null:
+			_replay_recorder.stop_playback()
+		if _char_select_btn != null:
+			_char_select_btn.visible = false
+		if _stage_select_btn != null:
+			_stage_select_btn.visible = false
+		if _rematch_btn != null:
+			_rematch_btn.text = tr("REPLAY_BTN_WATCH_AGAIN")
+		if _end_return_btn != null:
+			_end_return_btn.text = tr("REPLAY_BTN_EXIT_TERMINAL")
+		_end_title.text = tr("REPLAY_END_TITLE")
+		UiThemeFactory.set_text_color(_end_title, UiThemeFactory.COL_CYAN)
+		if _end_summary_lbl != null:
+			var replay_fmt: String = (
+				"Formato: Best of %d  •  Punteggio: %d - %d\n"
+				+ "Max Combo P1: %d HIT  •  Durata: %ds\n"
+				+ "Danni Inflitti — P1: %d HP  |  %s: %d HP"
+			)
+			_end_summary_lbl.text = (
+				replay_fmt
+				% [
+					_best_of,
+					_p_rounds,
+					_e_rounds,
+					_p_max_combo,
+					int(roundf(_match_elapsed)),
+					int(roundf(_p_total_dmg_dealt)),
+					p2_tag,
+					int(roundf(_e_total_dmg_dealt)),
+				]
+			)
+		return
+
+	var replay_save_res: Dictionary = {}
+	if not _is_training and _replay_recorder != null and _replay_recorder.is_recording():
+		(
+			_replay_recorder
+			. stop_recording(
+				{
+					"p1_won": p1_won,
+					"p1_rounds": _p_rounds,
+					"p2_rounds": _e_rounds,
+					"duration_sec": int(roundf(_match_elapsed)),
+				}
+			)
+		)
+		replay_save_res = MatchReplayLibrary.save_match_replay(GameState, _replay_recorder, _replay_match_id)
+
 	if has_node("/root/EventBus"):
 		var win_id: String = _player_fighter.fighter_id if p1_won else _enemy_fighter.fighter_id
 		var lose_id: String = _enemy_fighter.fighter_id if p1_won else _player_fighter.fighter_id
 		var match_details: Dictionary = {
+			"match_id": str(replay_save_res.get("match_id", _replay_match_id)),
+			"replay_file": str(replay_save_res.get("replay_file", "")),
+			"build_version": str(replay_save_res.get("build_version", GameState.get_build_version())),
 			"player_id": _player_fighter.fighter_id,
+			"form_id": _replay_player_form_id,
 			"opponent_id": _enemy_fighter.fighter_id,
+			"opponent_form_id": _replay_opponent_form_id,
 			"mode": _match_mode,
 			"p2_is_local": _p2_is_local,
 			"best_of": _best_of,
@@ -4456,6 +4633,37 @@ func _handle_training_shortcut_event(event: InputEvent) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_replay:
+		if event.is_echo():
+			return
+		if event.is_action_pressed("ui_cancel"):
+			exit_replay_to_terminal()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("pause"):
+			toggle_replay_pause()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey:
+			var rke: InputEventKey = event as InputEventKey
+			if rke.pressed:
+				if rke.keycode == KEY_SPACE or rke.keycode == KEY_P:
+					toggle_replay_pause()
+					get_viewport().set_input_as_handled()
+					return
+				if rke.keycode == KEY_S:
+					cycle_replay_speed()
+					get_viewport().set_input_as_handled()
+					return
+				if rke.keycode == KEY_BRACKETLEFT:
+					skip_replay_round(-1)
+					get_viewport().set_input_as_handled()
+					return
+				if rke.keycode == KEY_BRACKETRIGHT:
+					skip_replay_round(1)
+					get_viewport().set_input_as_handled()
+					return
+		return
 	if _is_training and _handle_training_shortcut_event(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -4632,6 +4840,9 @@ func _return_to_hub_with_overlay(overlay_id: String) -> void:
 
 
 func _return_to_hub_or_title() -> void:
+	if _is_replay:
+		exit_replay_to_terminal()
+		return
 	_end_focus_scope.close(false)
 	_close_pause_modal(false)
 	_close_movelist(false)
@@ -5058,3 +5269,285 @@ func _toggle_training_panel() -> void:
 		_set_training_panel_open(true)
 	else:
 		_set_training_panel_open(false)
+
+
+# --- Match Replay Recording & Read-Only Playback ---
+
+
+func _setup_match_replay_recording(
+	p_id: String, p_form: String, e_id: String, e_form: String, cage_enabled: bool, ai_diff: String
+) -> void:
+	_replay_match_id = MatchReplayLibrary.generate_match_id(GameState)
+	_replay_seed = int(Time.get_unix_time_from_system()) ^ int(Time.get_ticks_usec() & 0x7FFFFFFF)
+	if _replay_seed == 0:
+		_replay_seed = 1337
+	_replay_recorder = MatchReplayRecorder.new()
+	(
+		_replay_recorder
+		. start_recording(
+			{
+				"match_id": _replay_match_id,
+				"build_version": GameState.get_build_version(),
+				"rng_seed": _replay_seed,
+				"player_id": p_id,
+				"player_form_id": p_form,
+				"opponent_id": e_id,
+				"opponent_form_id": e_form,
+				"arena_id": _arena_id_cached,
+				"cage_enabled": cage_enabled,
+				"mode": _match_mode,
+				"p2_is_local": _p2_is_local,
+				"ai_difficulty": ai_diff,
+				"best_of": _best_of,
+			}
+		)
+	)
+	_player_fighter.match_replay_recording = true
+	_enemy_fighter.match_replay_recording = true
+	process_physics_priority = 10
+
+
+func _setup_replay_playback_mode() -> void:
+	_player_fighter.match_replay_recording = false
+	_enemy_fighter.match_replay_recording = false
+	_player_fighter.match_replay_playback = true
+	_enemy_fighter.match_replay_playback = true
+	_replay_paused = false
+	_replay_speed_idx = 1
+	process_physics_priority = -10
+	_build_replay_hud()
+	if _replay_recorder == null or not _replay_recorder.start_playback():
+		_finish_match()
+		return
+	_start_round()
+	_update_replay_hud_status(true)
+
+
+func _build_replay_hud() -> void:
+	if _replay_hud_layer != null and is_instance_valid(_replay_hud_layer):
+		return
+	_replay_hud_layer = CanvasLayer.new()
+	_replay_hud_layer.name = "ReplayHudLayer"
+	_replay_hud_layer.layer = 16
+	_replay_hud_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_replay_hud_layer)
+
+	var anchor_root := Control.new()
+	anchor_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	anchor_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_replay_hud_layer.add_child(anchor_root)
+
+	_replay_hud_panel = UiThemeFactory.make_panel("glass", UiThemeFactory.COL_CYAN)
+	_replay_hud_panel.name = "ReplayControlPanel"
+	_replay_hud_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_replay_hud_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_replay_hud_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_replay_hud_panel.offset_bottom = -18.0
+	_replay_hud_panel.offset_top = -82.0
+	_replay_hud_panel.offset_left = -360.0
+	_replay_hud_panel.offset_right = 360.0
+	anchor_root.add_child(_replay_hud_panel)
+
+	var hbox: HBoxContainer = UiThemeFactory.make_hbox(8)
+	_replay_hud_panel.add_child(hbox)
+
+	_replay_status_lbl = UiThemeFactory.make_label("REPLAY", "caption", UiThemeFactory.COL_CYAN)
+	_replay_status_lbl.name = "ReplayStatusLabel"
+	_replay_status_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_replay_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox.add_child(_replay_status_lbl)
+
+	_replay_pause_btn = UiThemeFactory.make_button(tr("REPLAY_BTN_PAUSE"), "cyan")
+	_replay_pause_btn.name = "ReplayPauseBtn"
+	_replay_pause_btn.pressed.connect(toggle_replay_pause)
+	hbox.add_child(_replay_pause_btn)
+
+	_replay_speed_btn = UiThemeFactory.make_button("1.0x", "cyan")
+	_replay_speed_btn.name = "ReplaySpeedBtn"
+	_replay_speed_btn.pressed.connect(cycle_replay_speed)
+	hbox.add_child(_replay_speed_btn)
+
+	_replay_prev_round_btn = Button.new()
+	_replay_prev_round_btn.name = "ReplayPrevRoundBtn"
+	_replay_prev_round_btn.text = tr("REPLAY_BTN_PREV_ROUND")
+	_replay_prev_round_btn.pressed.connect(skip_replay_round.bind(-1))
+	hbox.add_child(_replay_prev_round_btn)
+
+	_replay_next_round_btn = Button.new()
+	_replay_next_round_btn.name = "ReplayNextRoundBtn"
+	_replay_next_round_btn.text = tr("REPLAY_BTN_NEXT_ROUND")
+	_replay_next_round_btn.pressed.connect(skip_replay_round.bind(1))
+	hbox.add_child(_replay_next_round_btn)
+
+	_replay_restart_btn = Button.new()
+	_replay_restart_btn.name = "ReplayRestartBtn"
+	_replay_restart_btn.text = tr("REPLAY_BTN_RESTART")
+	_replay_restart_btn.pressed.connect(restart_replay)
+	hbox.add_child(_replay_restart_btn)
+
+	_replay_exit_btn = UiThemeFactory.make_button(tr("REPLAY_BTN_EXIT_TERMINAL"), "danger")
+	_replay_exit_btn.name = "ReplayExitBtn"
+	_replay_exit_btn.pressed.connect(exit_replay_to_terminal)
+	hbox.add_child(_replay_exit_btn)
+
+	(
+		UiFocusManager
+		. wire_horizontal_chain(
+			[
+				_replay_pause_btn,
+				_replay_speed_btn,
+				_replay_prev_round_btn,
+				_replay_next_round_btn,
+				_replay_restart_btn,
+				_replay_exit_btn,
+			],
+			false
+		)
+	)
+	_update_replay_hud_status(true)
+
+
+func _update_replay_hud_status(force: bool = false) -> void:
+	if not _is_replay or _replay_recorder == null:
+		return
+	var cur_f: int = _replay_recorder.get_playback_index()
+	var tot_f: int = maxi(1, _replay_recorder.get_frame_count())
+	var cur_s: int = cur_f / 60
+	var tot_s: int = tot_f / 60
+	if not force and cur_s == _replay_last_hud_sec:
+		return
+	_replay_last_hud_sec = cur_s
+	var spd: float = REPLAY_SPEEDS[clampi(_replay_speed_idx, 0, REPLAY_SPEEDS.size() - 1)]
+	var r_count: int = _replay_recorder.get_round_count()
+	if _replay_status_lbl != null:
+		var state_tag: String = tr("REPLAY_HUD_PAUSED") if _replay_paused else tr("REPLAY_HUD_PLAYING")
+		_replay_status_lbl.text = (
+			"%s  •  R%d/%d  •  %02d:%02d / %02d:%02d  •  %.1fx"
+			% [state_tag, _round_num, r_count, cur_s / 60, cur_s % 60, tot_s / 60, tot_s % 60, spd]
+		)
+	if _replay_pause_btn != null:
+		_replay_pause_btn.text = tr("REPLAY_BTN_RESUME") if _replay_paused else tr("REPLAY_BTN_PAUSE")
+	if _replay_speed_btn != null:
+		_replay_speed_btn.text = "%.1fx" % spd
+	if _replay_prev_round_btn != null:
+		_replay_prev_round_btn.disabled = r_count <= 1 or _round_num <= 1
+	if _replay_next_round_btn != null:
+		_replay_next_round_btn.disabled = r_count <= 1 or _round_num >= r_count
+
+
+func _apply_replay_speed() -> void:
+	var spd: float = REPLAY_SPEEDS[clampi(_replay_speed_idx, 0, REPLAY_SPEEDS.size() - 1)]
+	if has_node("/root/TimeScaleManager"):
+		var tsm: Node = get_node("/root/TimeScaleManager")
+		if absf(spd - 1.0) < 0.01:
+			tsm.call("release_scale", "replay_speed")
+		else:
+			tsm.call("request_scale", "replay_speed", spd, TimeScaleManager.PRIORITY_SYSTEM, -1.0)
+	else:
+		Engine.time_scale = 1.0 if _replay_paused else spd
+
+
+func toggle_replay_pause() -> void:
+	if not _is_replay or _phase == "match_end":
+		return
+	_replay_paused = not _replay_paused
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = _replay_paused
+	if has_node("/root/TimeScaleManager"):
+		get_node("/root/TimeScaleManager").call("sync_pause_state")
+	_update_replay_hud_status(true)
+
+
+func cycle_replay_speed() -> float:
+	if not _is_replay:
+		return 1.0
+	_replay_speed_idx = (_replay_speed_idx + 1) % REPLAY_SPEEDS.size()
+	_apply_replay_speed()
+	_update_replay_hud_status(true)
+	return REPLAY_SPEEDS[_replay_speed_idx]
+
+
+func skip_replay_round(delta_rounds: int) -> int:
+	if not _is_replay or _replay_recorder == null:
+		return _round_num
+	var r_count: int = _replay_recorder.get_round_count()
+	if r_count <= 1:
+		return _round_num
+	var target_round: int = clampi(_round_num + delta_rounds, 1, r_count)
+	if target_round == _round_num:
+		return _round_num
+	if _replay_paused:
+		toggle_replay_pause()
+	if _end_panel != null:
+		_end_panel.visible = false
+	_end_focus_scope.close(false)
+	_round_num = target_round
+	var scores: Vector2i = _replay_recorder.get_round_scores(target_round - 1)
+	_p_rounds = scores.x
+	_e_rounds = scores.y
+	var start_f: int = _replay_recorder.get_round_start_frame(target_round - 1)
+	_replay_recorder.seek_to_frame(start_f)
+	_start_round()
+	_apply_replay_speed()
+	_update_replay_hud_status(true)
+	return _round_num
+
+
+func restart_replay() -> void:
+	if not _is_replay or _replay_recorder == null:
+		return
+	_replay_paused = false
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = false
+	_replay_speed_idx = 1
+	_reset_time_scale()
+	if _end_panel != null:
+		_end_panel.visible = false
+	_end_focus_scope.close(false)
+	_p_rounds = 0
+	_e_rounds = 0
+	_round_num = 1
+	_p_max_combo = 0
+	_e_max_combo = 0
+	_p_total_dmg_dealt = 0.0
+	_e_total_dmg_dealt = 0.0
+	_match_elapsed = 0.0
+	_replay_recorder.start_playback()
+	_start_round()
+	_update_replay_hud_status(true)
+
+
+func exit_replay_to_terminal() -> void:
+	_replay_paused = false
+	_replay_speed_idx = 1
+	_cancel_pause_hold()
+	_end_focus_scope.close(false)
+	_close_pause_modal(false)
+	_close_movelist(false)
+	_training_focus_scope.close(false)
+	_reset_time_scale()
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.paused = false
+	if has_node("/root/HubSceneRouter"):
+		get_node("/root/HubSceneRouter").call("return_to_hub", "tournament_arch", _replay_return_overlay)
+	elif tree != null:
+		tree.change_scene_to_file(TITLE_SCENE_PATH)
+
+
+func is_replay_mode() -> bool:
+	return _is_replay
+
+
+func get_replay_recorder() -> MatchReplayRecorder:
+	return _replay_recorder
+
+
+func get_replay_speed() -> float:
+	return REPLAY_SPEEDS[clampi(_replay_speed_idx, 0, REPLAY_SPEEDS.size() - 1)]
+
+
+func is_replay_paused() -> bool:
+	return _replay_paused

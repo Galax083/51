@@ -137,6 +137,17 @@ var training_recording_input: bool = false
 var training_remote_channel: PlayerInputChannel = null
 var training_recorder: TrainingDummyRecorder = null
 var training_reversal_mode: String = "continuous"  # continuous | wakeup | guard_recovery | hit_recovery
+var match_replay_recording: bool = false
+var match_replay_playback: bool = false
+var _replay_frame_move_x: float = 0.0
+var _replay_frame_move_z: float = 0.0
+var _replay_frame_rel_dir: int = MatchReplayRecorder.REL_NEUTRAL
+var _replay_frame_buttons: int = MatchReplayRecorder.BTN_NONE
+var _replay_in_move_x: float = 0.0
+var _replay_in_move_z: float = 0.0
+var _replay_in_rel_dir: int = MatchReplayRecorder.REL_NEUTRAL
+var _replay_in_buttons: int = MatchReplayRecorder.BTN_NONE
+var _replay_in_active: bool = false
 
 var _rig_mount: Node3D
 var _grab_socket: Node3D
@@ -1480,11 +1491,14 @@ func _physics_process(delta: float) -> void:
 			sim.combo_seq.clear()
 			combo_sequence_changed.emit("")
 
-	if not is_ai and match_active:
+	if not is_ai and match_active and not match_replay_playback:
 		_tick_grab_chord_buffer()
 
 	# Hold heavy detection (RMB / △ tenuto per Guard Break)
-	var active_human_ctrl: bool = (not is_ai and not training_input_suspended) or (is_ai and training_recording_input)
+	var active_human_ctrl: bool = (
+		not match_replay_playback
+		and ((not is_ai and not training_input_suspended) or (is_ai and training_recording_input))
+	)
 	if sim.heavy_held and active_human_ctrl and match_active:
 		sim.heavy_hold_time += delta
 		if (
@@ -1495,6 +1509,8 @@ func _physics_process(delta: float) -> void:
 			sim.heavy_charge_triggered = true
 			if is_ai and training_recording_input:
 				_pending_record_buttons |= TrainingDummyRecorder.BTN_HEAVY_CHARGED
+			if match_replay_recording:
+				_replay_frame_buttons |= MatchReplayRecorder.BTN_HEAVY_CHARGED
 			perform_heavy(_last_relative_dir, true)
 
 	if match_active:
@@ -1679,7 +1695,7 @@ func _physics_process(delta: float) -> void:
 			if is_att_active != _weapon_prev_attack_active:
 				_weapon_prev_attack_active = is_att_active
 				weapon_actor.set_trail_active(is_att_active)
-		elif not is_ai and is_disarmed and match_active:
+		elif not is_ai and not match_replay_playback and is_disarmed and match_active:
 			var e_down: bool = Input.is_physical_key_pressed(KEY_E)
 			var interact_pressed: bool = (
 				(InputMap.has_action("interact") and Input.is_action_just_pressed("interact"))
@@ -1687,11 +1703,18 @@ func _physics_process(delta: float) -> void:
 			)
 			_pickup_e_was_down = e_down
 			if interact_pressed and weapon_actor.can_be_picked_up_by(self):
+				if match_replay_recording:
+					_replay_frame_buttons |= MatchReplayRecorder.BTN_PICKUP_WEAPON
 				try_pickup_weapon()
 		else:
 			_pickup_e_was_down = false
 	else:
 		_pickup_e_was_down = false
+
+	if match_replay_recording:
+		_replay_frame_move_x = 0.0
+		_replay_frame_move_z = 0.0
+		_replay_frame_rel_dir = MatchReplayRecorder.encode_rel_dir(_last_relative_dir)
 
 	if match_active and opponent and is_instance_valid(opponent):
 		var to_opp := opponent.global_position - global_position
@@ -1700,38 +1723,17 @@ func _physics_process(delta: float) -> void:
 			var target_yaw := atan2(-to_opp.x, -to_opp.z)
 			_rig_mount.rotation.y = ExpDamp.damp_angle(_rig_mount.rotation.y, target_yaw, DAMP_LAMBDA_FACING, delta)
 
-		var is_playback_active: bool = (
-			is_ai
-			and training_mode
-			and training_recorder != null
-			and training_recorder.is_playing()
-			and not training_recording_input
-			and (training_dummy_mode == "record_playback" or training_reversal_mode != "continuous")
-		)
-		var playback_stepped: bool = false
-		if (
-			is_playback_active
-			and (
-				sim.state == FighterSimulation.State.IDLE_MOVE
-				or sim.state == FighterSimulation.State.BLOCKING
-				or sim.state == FighterSimulation.State.ATTACKING
-				or sim.state == FighterSimulation.State.DASH
-			)
-		):
-			playback_stepped = training_recorder.step_playback()
-			if playback_stepped:
-				_apply_playback_frame_actions()
-
-		if sim.state == FighterSimulation.State.IDLE_MOVE or sim.state == FighterSimulation.State.BLOCKING:
-			if is_ai:
-				if training_recording_input:
-					_process_player_input(delta)
-				elif playback_stepped:
-					_process_playback_movement(delta)
+		if match_replay_playback:
+			if (
+				_replay_in_active
+				and sim.state != FighterSimulation.State.KO
+				and sim.state != FighterSimulation.State.VICTORY
+			):
+				_apply_match_replay_actions()
+			if sim.state == FighterSimulation.State.IDLE_MOVE or sim.state == FighterSimulation.State.BLOCKING:
+				if _replay_in_active:
+					_process_match_replay_movement(delta)
 				else:
-					_process_ai(delta, to_opp)
-			else:
-				if training_input_suspended:
 					if sim.state == FighterSimulation.State.BLOCKING:
 						sim.state = FighterSimulation.State.IDLE_MOVE
 						_anim_override = ""
@@ -1739,21 +1741,76 @@ func _physics_process(delta: float) -> void:
 					velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE, delta)
 					velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE, delta)
 					_state = "idle"
-				else:
-					_process_player_input(delta)
+			else:
+				var rp_drag_lambda := (
+					DAMP_LAMBDA_DASH
+					if sim.state == FighterSimulation.State.DASH
+					else (DAMP_LAMBDA_HITSTUN if sim.state == FighterSimulation.State.HITSTUN else DAMP_LAMBDA_AIR_DRAG)
+				)
+				if sim.state != FighterSimulation.State.ATTACKING:
+					velocity.x = ExpDamp.damp_float(velocity.x, 0.0, rp_drag_lambda, delta)
+					velocity.z = ExpDamp.damp_float(velocity.z, 0.0, rp_drag_lambda, delta)
+			_replay_in_active = false
 		else:
-			if is_ai and training_recording_input and training_recorder != null and training_recorder.is_recording():
-				var rec_rel: int = TrainingDummyRecorder.encode_rel_dir(_last_relative_dir)
-				training_recorder.push_frame(0.0, 0.0, rec_rel, _pending_record_buttons)
-				_pending_record_buttons = 0
-			var drag_lambda := (
-				DAMP_LAMBDA_DASH
-				if sim.state == FighterSimulation.State.DASH
-				else (DAMP_LAMBDA_HITSTUN if sim.state == FighterSimulation.State.HITSTUN else DAMP_LAMBDA_AIR_DRAG)
+			var is_playback_active: bool = (
+				is_ai
+				and training_mode
+				and training_recorder != null
+				and training_recorder.is_playing()
+				and not training_recording_input
+				and (training_dummy_mode == "record_playback" or training_reversal_mode != "continuous")
 			)
-			if sim.state != FighterSimulation.State.ATTACKING:
-				velocity.x = ExpDamp.damp_float(velocity.x, 0.0, drag_lambda, delta)
-				velocity.z = ExpDamp.damp_float(velocity.z, 0.0, drag_lambda, delta)
+			var playback_stepped: bool = false
+			if (
+				is_playback_active
+				and (
+					sim.state == FighterSimulation.State.IDLE_MOVE
+					or sim.state == FighterSimulation.State.BLOCKING
+					or sim.state == FighterSimulation.State.ATTACKING
+					or sim.state == FighterSimulation.State.DASH
+				)
+			):
+				playback_stepped = training_recorder.step_playback()
+				if playback_stepped:
+					_apply_playback_frame_actions()
+
+			if sim.state == FighterSimulation.State.IDLE_MOVE or sim.state == FighterSimulation.State.BLOCKING:
+				if is_ai:
+					if training_recording_input:
+						_process_player_input(delta)
+					elif playback_stepped:
+						_process_playback_movement(delta)
+					else:
+						_process_ai(delta, to_opp)
+				else:
+					if training_input_suspended:
+						if sim.state == FighterSimulation.State.BLOCKING:
+							sim.state = FighterSimulation.State.IDLE_MOVE
+							_anim_override = ""
+							_sync_mirrors()
+						velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE, delta)
+						velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE, delta)
+						_state = "idle"
+					else:
+						_process_player_input(delta)
+			else:
+				if (
+					is_ai
+					and training_recording_input
+					and training_recorder != null
+					and training_recorder.is_recording()
+				):
+					var rec_rel: int = TrainingDummyRecorder.encode_rel_dir(_last_relative_dir)
+					training_recorder.push_frame(0.0, 0.0, rec_rel, _pending_record_buttons)
+					_pending_record_buttons = 0
+				var drag_lambda := (
+					DAMP_LAMBDA_DASH
+					if sim.state == FighterSimulation.State.DASH
+					else (DAMP_LAMBDA_HITSTUN if sim.state == FighterSimulation.State.HITSTUN else DAMP_LAMBDA_AIR_DRAG)
+				)
+				if sim.state != FighterSimulation.State.ATTACKING:
+					velocity.x = ExpDamp.damp_float(velocity.x, 0.0, drag_lambda, delta)
+					velocity.z = ExpDamp.damp_float(velocity.z, 0.0, drag_lambda, delta)
 	else:
 		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
 		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE_SLOW, delta)
@@ -1958,6 +2015,11 @@ func _process_player_input(delta: float) -> void:
 		if is_rec:
 			frame_btns |= TrainingDummyRecorder.BTN_BLOCK
 			training_recorder.push_frame(0.0, 0.0, TrainingDummyRecorder.encode_rel_dir(_last_relative_dir), frame_btns)
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_BLOCK
+			_replay_frame_move_x = 0.0
+			_replay_frame_move_z = 0.0
+			_replay_frame_rel_dir = MatchReplayRecorder.encode_rel_dir(_last_relative_dir)
 		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
 		_sync_mirrors()
@@ -1972,16 +2034,25 @@ func _process_player_input(delta: float) -> void:
 	if ch.consume_transform_just_pressed():
 		if is_rec:
 			frame_btns |= TrainingDummyRecorder.BTN_TRANSFORM
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_TRANSFORM
 		cycle_form()
 	if ch.consume_grab_just_pressed():
 		if is_rec:
 			frame_btns |= TrainingDummyRecorder.BTN_GRAB
 			training_recorder.push_frame(0.0, 0.0, TrainingDummyRecorder.encode_rel_dir(_last_relative_dir), frame_btns)
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_GRAB
+			_replay_frame_move_x = 0.0
+			_replay_frame_move_z = 0.0
+			_replay_frame_rel_dir = MatchReplayRecorder.encode_rel_dir(_last_relative_dir)
 		perform_grab()
 		return
 	if ch.consume_jump_just_pressed() and is_on_floor():
 		if is_rec:
 			frame_btns |= TrainingDummyRecorder.BTN_JUMP
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_JUMP
 		velocity.y = jump_velocity
 		AudioManager.play_sfx("jump")
 
@@ -2013,6 +2084,11 @@ func _process_player_input(delta: float) -> void:
 			training_recorder.push_frame(
 				wish.x, wish.z, TrainingDummyRecorder.encode_rel_dir(_last_relative_dir), frame_btns
 			)
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_DASH
+			_replay_frame_move_x = wish.x
+			_replay_frame_move_z = wish.z
+			_replay_frame_rel_dir = MatchReplayRecorder.encode_rel_dir(_last_relative_dir)
 		var d_dir := wish
 		if d_dir.length_squared() < 0.05 and opponent and is_instance_valid(opponent):
 			d_dir = opponent.global_position - global_position
@@ -2025,6 +2101,10 @@ func _process_player_input(delta: float) -> void:
 		training_recorder.push_frame(
 			wish.x, wish.z, TrainingDummyRecorder.encode_rel_dir(_last_relative_dir), frame_btns
 		)
+	if match_replay_recording:
+		_replay_frame_move_x = wish.x
+		_replay_frame_move_z = wish.z
+		_replay_frame_rel_dir = MatchReplayRecorder.encode_rel_dir(_last_relative_dir)
 
 	var spd := _effective_speed()
 	velocity.x = ExpDamp.damp_float(velocity.x, wish.x * spd, DAMP_LAMBDA_MOVE, delta)
@@ -2098,6 +2178,114 @@ func _process_playback_movement(delta: float) -> void:
 
 	var wish: Vector3 = Vector3(training_recorder.cur_move_x, 0.0, training_recorder.cur_move_z)
 	if (btns & TrainingDummyRecorder.BTN_DASH) != 0 and sim.dash_cd <= 0.0:
+		var d_dir: Vector3 = wish
+		if d_dir.length_squared() < 0.05 and opponent and is_instance_valid(opponent):
+			d_dir = opponent.global_position - global_position
+			d_dir.y = 0.0
+			d_dir = d_dir.normalized()
+		_start_dash_step(d_dir)
+		return
+
+	var spd: float = _effective_speed()
+	velocity.x = ExpDamp.damp_float(velocity.x, wish.x * spd, DAMP_LAMBDA_MOVE, delta)
+	velocity.z = ExpDamp.damp_float(velocity.z, wish.z * spd, DAMP_LAMBDA_MOVE, delta)
+	_state = "run" if wish.length() > 0.1 else "idle"
+
+
+func set_replay_input(move_x: float, move_z: float, rel_dir_code: int, buttons: int) -> void:
+	_replay_in_move_x = move_x
+	_replay_in_move_z = move_z
+	_replay_in_rel_dir = rel_dir_code
+	_replay_in_buttons = buttons
+	_replay_in_active = true
+
+
+func clear_replay_buffers() -> void:
+	_replay_frame_move_x = 0.0
+	_replay_frame_move_z = 0.0
+	_replay_frame_rel_dir = MatchReplayRecorder.REL_NEUTRAL
+	_replay_frame_buttons = MatchReplayRecorder.BTN_NONE
+	_replay_in_move_x = 0.0
+	_replay_in_move_z = 0.0
+	_replay_in_rel_dir = MatchReplayRecorder.REL_NEUTRAL
+	_replay_in_buttons = MatchReplayRecorder.BTN_NONE
+	_replay_in_active = false
+
+
+func consume_replay_frame_buttons() -> int:
+	var btns: int = _replay_frame_buttons
+	_replay_frame_buttons = MatchReplayRecorder.BTN_NONE
+	return btns
+
+
+func _apply_match_replay_actions() -> void:
+	var btns: int = _replay_in_buttons
+	var rdir: String = MatchReplayRecorder.decode_rel_dir(_replay_in_rel_dir)
+	_last_relative_dir = rdir
+	if (btns & MatchReplayRecorder.BTN_PICKUP_WEAPON) != 0 and is_disarmed and weapon_actor != null:
+		if weapon_actor.can_be_picked_up_by(self):
+			try_pickup_weapon()
+	if (btns & MatchReplayRecorder.BTN_SUB) != 0:
+		perform_substitution()
+		return
+	if (btns & MatchReplayRecorder.BTN_TRANSFORM) != 0:
+		cycle_form()
+	if (btns & MatchReplayRecorder.BTN_JANKIE_LINK) != 0:
+		perform_jankie_link()
+		return
+	if (btns & MatchReplayRecorder.BTN_GRAB) != 0:
+		if _can_accept_attack():
+			perform_grab()
+		else:
+			sim.queue_input("grab", rdir)
+		return
+	if (btns & MatchReplayRecorder.BTN_LIGHT) != 0:
+		if _can_accept_attack():
+			perform_light(rdir)
+		else:
+			sim.queue_input("light", rdir)
+		return
+	if (btns & MatchReplayRecorder.BTN_HEAVY_CHARGED) != 0:
+		if _can_accept_attack():
+			perform_heavy(rdir, true)
+		else:
+			sim.queue_input("heavy_charged", rdir)
+		return
+	if (btns & MatchReplayRecorder.BTN_HEAVY) != 0:
+		if _can_accept_attack():
+			perform_heavy(rdir, false)
+		else:
+			sim.queue_input("heavy", rdir)
+		return
+	if (btns & MatchReplayRecorder.BTN_SPECIAL) != 0:
+		if _can_accept_attack():
+			perform_special(rdir)
+		else:
+			sim.queue_input("special", rdir)
+		return
+
+
+func _process_match_replay_movement(delta: float) -> void:
+	var btns: int = _replay_in_buttons
+	var no_block: bool = active_statuses.has("ARMOR_BREAK") or sim.state == FighterSimulation.State.GUARD_BROKEN
+	if (btns & MatchReplayRecorder.BTN_BLOCK) != 0 and not no_block:
+		sim.state = FighterSimulation.State.BLOCKING
+		_anim_override = "block"
+		_sync_mirrors()
+		velocity.x = ExpDamp.damp_float(velocity.x, 0.0, DAMP_LAMBDA_MOVE, delta)
+		velocity.z = ExpDamp.damp_float(velocity.z, 0.0, DAMP_LAMBDA_MOVE, delta)
+		return
+	if sim.state == FighterSimulation.State.BLOCKING:
+		sim.state = FighterSimulation.State.IDLE_MOVE
+		_anim_override = ""
+		_sync_mirrors()
+
+	if (btns & MatchReplayRecorder.BTN_JUMP) != 0 and is_on_floor():
+		velocity.y = jump_velocity
+		AudioManager.play_sfx("jump")
+
+	var wish: Vector3 = Vector3(_replay_in_move_x, 0.0, _replay_in_move_z)
+	if (btns & MatchReplayRecorder.BTN_DASH) != 0 and sim.dash_cd <= 0.0:
 		var d_dir: Vector3 = wish
 		if d_dir.length_squared() < 0.05 and opponent and is_instance_valid(opponent):
 			d_dir = opponent.global_position - global_position
@@ -2202,7 +2390,7 @@ func perform_substitution() -> bool:
 	combo_sequence_changed.emit(sub_banner)
 	AudioManager.play_sfx("switch")
 	substitution_triggered.emit(self)
-	if has_node("/root/EventBus"):
+	if not match_replay_playback and has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_substitution_triggered(fighter_id, player_slot)
 	return true
 
@@ -2216,6 +2404,8 @@ func _reset_grab_chord_buffer() -> void:
 func _flush_buffered_light() -> void:
 	if is_ai and training_recording_input:
 		_pending_record_buttons |= TrainingDummyRecorder.BTN_LIGHT
+	if match_replay_recording:
+		_replay_frame_buttons |= MatchReplayRecorder.BTN_LIGHT
 	if _can_accept_attack():
 		perform_light(_chord_light_dir)
 	else:
@@ -2240,6 +2430,8 @@ func _trigger_chord_grab() -> void:
 	_chord_consumed_heavy = true
 	if is_ai and training_recording_input:
 		_pending_record_buttons |= TrainingDummyRecorder.BTN_GRAB
+	if match_replay_recording:
+		_replay_frame_buttons |= MatchReplayRecorder.BTN_GRAB
 	if _can_accept_attack():
 		perform_grab()
 	else:
@@ -2247,7 +2439,7 @@ func _trigger_chord_grab() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not match_active:
+	if not match_active or match_replay_playback:
 		return
 	if is_ai and not training_recording_input:
 		return
@@ -2261,6 +2453,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if ch.is_event_substitution_pressed(event):
 		if is_rec:
 			_pending_record_buttons |= TrainingDummyRecorder.BTN_SUB
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_SUB
 		perform_substitution()
 		return
 	if ch.is_event_light_pressed(event):
@@ -2290,6 +2484,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if sim.heavy_held and not sim.heavy_charge_triggered:
 			if is_rec:
 				_pending_record_buttons |= TrainingDummyRecorder.BTN_HEAVY
+			if match_replay_recording:
+				_replay_frame_buttons |= MatchReplayRecorder.BTN_HEAVY
 			if _can_accept_attack():
 				perform_heavy(_last_relative_dir, false)
 			else:
@@ -2300,6 +2496,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if ch.is_event_special_pressed(event):
 		if is_rec:
 			_pending_record_buttons |= TrainingDummyRecorder.BTN_SPECIAL
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_SPECIAL
 		if _can_accept_attack():
 			perform_special(_last_relative_dir)
 		else:
@@ -2395,10 +2593,16 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 		var next_a: String = _ai_combo_queue.pop_front()
 		match next_a:
 			"L":
+				if match_replay_recording:
+					_replay_frame_buttons |= MatchReplayRecorder.BTN_LIGHT
 				perform_light()
 			"H":
+				if match_replay_recording:
+					_replay_frame_buttons |= MatchReplayRecorder.BTN_HEAVY
 				perform_heavy()
 			"S":
+				if match_replay_recording:
+					_replay_frame_buttons |= MatchReplayRecorder.BTN_SPECIAL
 				perform_special()
 		return
 
@@ -2409,6 +2613,8 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 	):
 		var sub_p: float = float(prof.get("sub_chance", 0.0))
 		if sub_p > 0.0 and randf() < sub_p * delta * 3.0:
+			if match_replay_recording:
+				_replay_frame_buttons |= MatchReplayRecorder.BTN_SUB
 			perform_substitution()
 			return
 
@@ -2422,10 +2628,14 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 			and _form_index == 0
 			and randf() < 0.25 * float(prof["aggression"])
 		):
+			if match_replay_recording:
+				_replay_frame_buttons |= MatchReplayRecorder.BTN_TRANSFORM
 			cycle_form()
 
 	var want_block: bool = _ai_action == "block" and not armor_broken
 	if want_block:
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_BLOCK
 		sim.state = FighterSimulation.State.BLOCKING
 		_anim_override = "block"
 		_sync_mirrors()
@@ -2438,21 +2648,33 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 		_sync_mirrors()
 
 	if _ai_action == "jankie":
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_JANKIE_LINK
 		perform_jankie_link()
 		_ai_action = "strafe"
 		return
 	if _ai_action == "guard_break":
 		if randf() < 0.5:
+			if match_replay_recording:
+				_replay_frame_buttons |= MatchReplayRecorder.BTN_HEAVY_CHARGED
 			perform_heavy("neutral", true)
 		else:
+			if match_replay_recording:
+				_replay_frame_buttons |= MatchReplayRecorder.BTN_GRAB
 			perform_grab()
 		_ai_action = "strafe"
 		return
 	if _ai_action == "special_up":
+		if match_replay_recording:
+			_replay_frame_rel_dir = MatchReplayRecorder.REL_UP
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_SPECIAL
 		perform_special("up")
 		_ai_action = "approach"
 		return
 	if _ai_action == "special":
+		if match_replay_recording:
+			_replay_frame_rel_dir = MatchReplayRecorder.REL_NEUTRAL
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_SPECIAL
 		perform_special("neutral")
 		_ai_action = "strafe"
 		return
@@ -2462,10 +2684,14 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 		else:
 			_ai_combo_queue.assign(["L", "H", "H"])
 		_ai_combo_queue.pop_front()
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_LIGHT
 		perform_light()
 		_ai_action = "strafe"
 		return
 	if _ai_action == "light":
+		if match_replay_recording:
+			_replay_frame_buttons |= MatchReplayRecorder.BTN_LIGHT
 		perform_light()
 		_ai_action = "strafe"
 		return
@@ -2475,6 +2701,9 @@ func _process_ai(delta: float, to_opp: Vector3) -> void:
 		dir = to_opp.normalized()
 	elif _ai_action == "strafe" and dist > 0.1:
 		dir = Vector3(-to_opp.z, 0.0, to_opp.x).normalized() * (1.0 if sin(_anim_time * 1.4) >= 0.0 else -1.0)
+	if match_replay_recording:
+		_replay_frame_move_x = dir.x * 0.84
+		_replay_frame_move_z = dir.z * 0.84
 	var spd := _effective_speed() * 0.84
 	velocity.x = ExpDamp.damp_float(velocity.x, dir.x * spd, DAMP_LAMBDA_MOVE_SLOW, delta)
 	velocity.z = ExpDamp.damp_float(velocity.z, dir.z * spd, DAMP_LAMBDA_MOVE_SLOW, delta)
@@ -2602,7 +2831,7 @@ func perform_jankie_link() -> MoveData:
 	jp_changed.emit(sim.jp, sim.max_jp)
 	sim.combo_seq.clear()
 	combo_sequence_changed.emit("JANKIE LINK: %s!" % md.move_name)
-	if has_node("/root/EventBus"):
+	if not match_replay_playback and has_node("/root/EventBus"):
 		var opp_id: String = opponent.fighter_id if opponent != null else ""
 		get_node("/root/EventBus").emit_jankie_link_started(fighter_id, opp_id)
 	_begin_move_data(md, true)
@@ -2933,7 +3162,7 @@ func apply_move_to_victim(
 			sim.hp = minf(sim.max_hp, sim.hp + heal_amt)
 			hp = sim.hp
 			hp_changed.emit(sim.hp, sim.max_hp)
-		if not is_ai:
+		if not is_ai and not match_replay_playback:
 			GameState.register_combo(sim.combo_hits_dealt)
 			GameState.record_char_hit(fighter_id, 1)
 			GameState.record_combo_damage(int(roundf(_combo_damage_accum)))
@@ -3001,7 +3230,7 @@ func apply_move_to_victim(
 	last_hit_classification = hit_classification
 	attack_landed.emit(self, victim, final_dmg, mv, is_blocked, is_finisher, applied_status)
 	hit_telemetry_recorded.emit(self, victim, combo_scaling, hit_classification, is_blocked)
-	if has_node("/root/EventBus"):
+	if not match_replay_playback and has_node("/root/EventBus"):
 		get_node("/root/EventBus").emit_move_landed(
 			fighter_id, victim.fighter_id, str(mv.get("id", "")), final_dmg, is_blocked, is_finisher
 		)

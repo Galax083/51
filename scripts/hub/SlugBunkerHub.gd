@@ -2268,6 +2268,12 @@ func _open_pending_hub_overlay(overlay_id: String) -> void:
 	if overlay_id == "id_me":
 		_open_id_me_from_hub()
 		return
+	if overlay_id == "id_me_telemetry":
+		if has_node("/root/GameState") and not GameState.profile_registered:
+			open_id_me_onboarding(true)
+		else:
+			open_id_me_dossier("telemetry")
+		return
 	_open_title_overlay(overlay_id)
 
 
