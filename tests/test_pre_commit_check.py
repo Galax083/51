@@ -267,6 +267,71 @@ class TestPreCommitCheck(unittest.TestCase):
         line = 'var tag: String = "room#1" # trailing comment export var'
         self.assertEqual(pre_commit_check._strip_gd_comment(line), 'var tag: String = "room#1" ')
 
+    def test_as_safe_cli_path_prefixes_dash_paths(self) -> None:
+        self.assertEqual(
+            pre_commit_check._as_safe_cli_path("--output-file=../canary_output.py"),
+            "./--output-file=../canary_output.py",
+        )
+        self.assertEqual(pre_commit_check._as_safe_cli_path("-flag.gd"), "./-flag.gd")
+        self.assertEqual(pre_commit_check._as_safe_cli_path("tools/pre_commit_check.py"), "tools/pre_commit_check.py")
+        self.assertEqual(pre_commit_check._as_safe_cli_path("dir/-nested.py"), "dir/-nested.py")
+
+    def test_dash_prefixed_paths_do_not_inject_linter_options(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            repo = _init_temp_repo(tmp_path)
+
+            dash_py = "--output-file=../canary_output.py"
+            dash_gd = "-bad-flag.gd"
+            (repo / "--output-file=..").mkdir()
+            (repo / "lint_sample.py").write_text("import os\n\nx = 1\n", encoding="utf-8")
+            (repo / dash_py).write_text("# inert marker\n", encoding="utf-8")
+            (repo / dash_gd).write_text("extends Node3D\n", encoding="utf-8")
+            _git(repo, "add", "--", "lint_sample.py", dash_py, dash_gd)
+
+            # Verify mock ruff and mock gdlint receive safe non-option arguments in --staged mode
+            env = _env_without_linters(tmp_path)
+            ruff_log = tmp_path / "ruff_args.txt"
+            gdlint_log = tmp_path / "gdlint_args.txt"
+
+            fake_ruff = Path(env["PATH"]) / "ruff"
+            fake_ruff.write_text(
+                f"#!/usr/bin/env sh\nprintf '%s\\n' \"$@\" > '{ruff_log}'\nexit 0\n",
+                encoding="utf-8",
+            )
+            fake_ruff.chmod(0o755)
+
+            fake_gdlint = Path(env["PATH"]) / "gdlint"
+            fake_gdlint.write_text(
+                f"#!/usr/bin/env sh\nprintf '%s\\n' \"$@\" > '{gdlint_log}'\nexit 0\n",
+                encoding="utf-8",
+            )
+            fake_gdlint.chmod(0o755)
+
+            res_staged = _run_checker(repo, "--staged", env=env)
+            self.assertEqual(res_staged.returncode, 0, res_staged.stdout + res_staged.stderr)
+
+            ruff_args = ruff_log.read_text(encoding="utf-8").splitlines()
+            self.assertIn("--", ruff_args)
+            ruff_file_args = ruff_args[ruff_args.index("--") + 1 :]
+            self.assertEqual(ruff_file_args, [f"./{dash_py}", "lint_sample.py"])
+            self.assertTrue(all(not arg.startswith("-") for arg in ruff_file_args))
+
+            gdlint_args = gdlint_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(gdlint_args, [f"./{dash_gd}"])
+            self.assertTrue(all(not arg.startswith("-") for arg in gdlint_args))
+
+            # Commit and verify real ruff (when installed) does not write canary_output.py outside repo root
+            _git(repo, "commit", "-m", "Add dash-prefixed files")
+            if shutil.which("ruff") is not None:
+                res_real_ruff = _run_checker(repo, "--all")
+                self.assertNotEqual(res_real_ruff.returncode, 0)
+                self.assertIn("[ruff]", res_real_ruff.stderr)
+                self.assertFalse(
+                    (repo.parent / "canary_output.py").exists(),
+                    "ruff must not interpret dash-prefixed file paths as --output-file",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
