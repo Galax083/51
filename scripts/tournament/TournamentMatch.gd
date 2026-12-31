@@ -171,7 +171,22 @@ var _rematch_btn: Button
 var _char_select_btn: Button
 var _stage_select_btn: Button
 var _end_return_btn: Button
+var _rematch_config_panel: PanelContainer = null
+var _rematch_preview_lbl: Label = null
+var _rematch_p1_opt: OptionButton = null
+var _rematch_p2_opt: OptionButton = null
+var _rematch_arena_opt: OptionButton = null
+var _rematch_best_of_opt: OptionButton = null
+var _rematch_cage_chk: CheckButton = null
+var _rematch_start_btn: Button = null
+var _rematch_back_btn: Button = null
+var _rematch_p1_id: String = "nastysean"
+var _rematch_p2_id: String = "sonny_sawjer"
+var _rematch_arena_id: String = "owl_cave_arena"
+var _rematch_best_of: int = 3
+var _rematch_cage_enabled: bool = false
 var _end_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
+var _rematch_config_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _movelist_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _training_focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _movelist_opened_from_pause: bool = false
@@ -273,6 +288,7 @@ func _exit_tree() -> void:
 		_pause_overlay.close_immediate(false)
 	_training_focus_scope.close(false)
 	_end_focus_scope.close(false)
+	_rematch_config_focus_scope.close(false)
 	_movelist_paused = false
 	_movelist_opened_from_pause = false
 	_reset_time_scale()
@@ -714,6 +730,16 @@ func _on_settings_changed() -> void:
 		UiThemeFactory.apply_panel_style(_p_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT))
 	if _e_card and is_instance_valid(_e_card):
 		UiThemeFactory.apply_panel_style(_e_card, UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_DANGER))
+	if _end_panel and is_instance_valid(_end_panel):
+		UiThemeFactory.apply_panel_style(
+			_end_panel,
+			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, UiThemeFactory.COL_BG_SOLID, 2)
+		)
+	if _rematch_config_panel and is_instance_valid(_rematch_config_panel):
+		UiThemeFactory.apply_panel_style(
+			_rematch_config_panel,
+			UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_BG_SOLID, 2)
+		)
 	if _pause_hold_panel and is_instance_valid(_pause_hold_panel):
 		UiThemeFactory.apply_panel_style(
 			_pause_hold_panel,
@@ -1283,13 +1309,13 @@ func _build_hud(arena_id: String) -> void:
 	_char_select_btn.name = "PostMatchCharSelectButton"
 	_char_select_btn.text = "⚔  SELEZIONA PERSONAGGIO"
 	_char_select_btn.custom_minimum_size = Vector2(0, 40)
-	_char_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("roster"))
+	_char_select_btn.pressed.connect(_open_post_match_rematch_config.bind("p1"))
 	evb.add_child(_char_select_btn)
 	_stage_select_btn = Button.new()
 	_stage_select_btn.name = "PostMatchStageSelectButton"
 	_stage_select_btn.text = "🗺  SELEZIONA ARENA"
 	_stage_select_btn.custom_minimum_size = Vector2(0, 40)
-	_stage_select_btn.pressed.connect(_return_to_hub_with_overlay.bind("arenas"))
+	_stage_select_btn.pressed.connect(_open_post_match_rematch_config.bind("arena"))
 	evb.add_child(_stage_select_btn)
 	_end_return_btn = Button.new()
 	_end_return_btn.name = "PostMatchReturnButton"
@@ -1299,6 +1325,8 @@ func _build_hud(arena_id: String) -> void:
 	evb.add_child(_end_return_btn)
 	var end_buttons: Array[Control] = [_rematch_btn, _char_select_btn, _stage_select_btn, _end_return_btn]
 	_wire_vertical_focus_chain(end_buttons)
+
+	_build_post_match_rematch_config_panel(root)
 
 	# --- 2P HOLD-TO-PAUSE COMPACT BADGE (hidden during active combat unless holding pause) ---
 	_pause_hold_panel = PanelContainer.new()
@@ -3379,7 +3407,283 @@ func instant_rematch() -> void:
 	if _end_panel:
 		_end_panel.visible = false
 	_end_focus_scope.close(true)
+	if _rematch_config_panel:
+		_rematch_config_panel.visible = false
+	_rematch_config_focus_scope.close(false)
 	_start_round()
+
+
+func _build_post_match_rematch_config_panel(parent_root: Control) -> void:
+	_rematch_config_panel = UiThemeFactory.make_styled_panel(
+		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_CYAN, UiThemeFactory.COL_BG_SOLID, 2)
+	)
+	_rematch_config_panel.name = "PostMatchRematchConfigPanel"
+	_rematch_config_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_rematch_config_panel.offset_left = -310
+	_rematch_config_panel.offset_right = 310
+	_rematch_config_panel.offset_top = -235
+	_rematch_config_panel.offset_bottom = 235
+	_rematch_config_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_rematch_config_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_rematch_config_panel.custom_minimum_size = Vector2(620, 0)
+	_rematch_config_panel.visible = false
+	parent_root.add_child(_rematch_config_panel)
+
+	var vb := UiThemeFactory.make_vbox(10)
+	_rematch_config_panel.add_child(vb)
+
+	var title := UiThemeFactory.make_label(
+		"CONFIGURA RIVINCITA", "title", UiThemeFactory.COL_CYAN, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiThemeFactory.apply_font_size(title, 22, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	vb.add_child(title)
+
+	_rematch_preview_lbl = UiThemeFactory.make_label(
+		"", "label", UiThemeFactory.COL_DOSSIER, UiThemeFactory.HUD_MAX_TEXT_SCALE, true
+	)
+	_rematch_preview_lbl.name = "RematchConfigPreviewLabel"
+	_rematch_preview_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_rematch_preview_lbl)
+
+	var p1_row := UiThemeFactory.make_hbox(12)
+	vb.add_child(p1_row)
+	var p1_lbl := UiThemeFactory.make_label("FIGHTER P1", "label", UiThemeFactory.COL_TEXT)
+	p1_lbl.custom_minimum_size = Vector2(150, 0)
+	p1_row.add_child(p1_lbl)
+	_rematch_p1_opt = OptionButton.new()
+	_rematch_p1_opt.name = "RematchP1Select"
+	_rematch_p1_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i: int in range(GameDatabase.TOURNAMENT_PLAYABLE_IDS.size()):
+		var fid: String = GameDatabase.TOURNAMENT_PLAYABLE_IDS[i]
+		var fname: String = str(GameDatabase.get_fighter_profile(fid).get("name", fid))
+		_rematch_p1_opt.add_item(fname, i)
+	_rematch_p1_opt.item_selected.connect(
+		func(idx: int) -> void:
+			if idx >= 0 and idx < GameDatabase.TOURNAMENT_PLAYABLE_IDS.size():
+				_rematch_p1_id = GameDatabase.TOURNAMENT_PLAYABLE_IDS[idx]
+				_refresh_rematch_config_summary()
+	)
+	p1_row.add_child(_rematch_p1_opt)
+
+	var p2_row := UiThemeFactory.make_hbox(12)
+	vb.add_child(p2_row)
+	var p2_lbl := UiThemeFactory.make_label("AVVERSARIO P2", "label", UiThemeFactory.COL_TEXT)
+	p2_lbl.custom_minimum_size = Vector2(150, 0)
+	p2_row.add_child(p2_lbl)
+	_rematch_p2_opt = OptionButton.new()
+	_rematch_p2_opt.name = "RematchP2Select"
+	_rematch_p2_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i: int in range(GameDatabase.TOURNAMENT_OPPONENTS.size()):
+		var op: Dictionary = GameDatabase.localize_entry(GameDatabase.TOURNAMENT_OPPONENTS[i])
+		_rematch_p2_opt.add_item(str(op.get("name", op.get("id", ""))), i)
+	_rematch_p2_opt.item_selected.connect(
+		func(idx: int) -> void:
+			if idx >= 0 and idx < GameDatabase.TOURNAMENT_OPPONENTS.size():
+				_rematch_p2_id = str(GameDatabase.TOURNAMENT_OPPONENTS[idx].get("id", "sonny_sawjer"))
+				_refresh_rematch_config_summary()
+	)
+	p2_row.add_child(_rematch_p2_opt)
+
+	var ar_row := UiThemeFactory.make_hbox(12)
+	vb.add_child(ar_row)
+	var ar_lbl := UiThemeFactory.make_label("ARENA", "label", UiThemeFactory.COL_TEXT)
+	ar_lbl.custom_minimum_size = Vector2(150, 0)
+	ar_row.add_child(ar_lbl)
+	_rematch_arena_opt = OptionButton.new()
+	_rematch_arena_opt.name = "RematchArenaSelect"
+	_rematch_arena_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i: int in range(GameDatabase.ARENAS.size()):
+		var ar: Dictionary = GameDatabase.localize_entry(GameDatabase.ARENAS[i])
+		_rematch_arena_opt.add_item(str(ar.get("name", ar.get("id", ""))), i)
+	_rematch_arena_opt.item_selected.connect(
+		func(idx: int) -> void:
+			if idx >= 0 and idx < GameDatabase.ARENAS.size():
+				_rematch_arena_id = str(GameDatabase.ARENAS[idx].get("id", "owl_cave_arena"))
+				if _rematch_cage_chk != null:
+					_rematch_cage_chk.visible = (_rematch_arena_id == "owl_cave_arena")
+				_rewire_rematch_config_focus()
+				_refresh_rematch_config_summary()
+	)
+	ar_row.add_child(_rematch_arena_opt)
+
+	var bo_row := UiThemeFactory.make_hbox(12)
+	vb.add_child(bo_row)
+	var bo_lbl := UiThemeFactory.make_label("FORMATO", "label", UiThemeFactory.COL_TEXT)
+	bo_lbl.custom_minimum_size = Vector2(150, 0)
+	bo_row.add_child(bo_lbl)
+	_rematch_best_of_opt = OptionButton.new()
+	_rematch_best_of_opt.name = "RematchBestOfSelect"
+	_rematch_best_of_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rematch_best_of_opt.add_item("Best of 3", 0)
+	_rematch_best_of_opt.add_item("Best of 5", 1)
+	_rematch_best_of_opt.item_selected.connect(
+		func(idx: int) -> void:
+			_rematch_best_of = 5 if idx == 1 else 3
+			_refresh_rematch_config_summary()
+	)
+	bo_row.add_child(_rematch_best_of_opt)
+
+	_rematch_cage_chk = CheckButton.new()
+	_rematch_cage_chk.name = "RematchOwlCageToggle"
+	_rematch_cage_chk.text = "Gabbia Owl Cave"
+	_rematch_cage_chk.toggled.connect(
+		func(on: bool) -> void:
+			_rematch_cage_enabled = on
+			_refresh_rematch_config_summary()
+	)
+	vb.add_child(_rematch_cage_chk)
+
+	_rematch_start_btn = Button.new()
+	_rematch_start_btn.name = "RematchStartButton"
+	_rematch_start_btn.text = "▶  AVVIA MATCH"
+	_rematch_start_btn.custom_minimum_size = Vector2(0, 42)
+	UiThemeFactory.style_button_colors(
+		_rematch_start_btn, UiThemeFactory.COL_ACCENT, Color(0.08, 0.28, 0.14, 0.96), Color(-1, -1, -1, -1), 2
+	)
+	_rematch_start_btn.pressed.connect(_start_configured_rematch)
+	vb.add_child(_rematch_start_btn)
+
+	_rematch_back_btn = Button.new()
+	_rematch_back_btn.name = "RematchBackButton"
+	_rematch_back_btn.text = "←  INDIETRO [Esc / B]"
+	_rematch_back_btn.custom_minimum_size = Vector2(0, 38)
+	_rematch_back_btn.pressed.connect(_close_post_match_rematch_config.bind(true))
+	vb.add_child(_rematch_back_btn)
+
+	_rewire_rematch_config_focus()
+
+
+func _rewire_rematch_config_focus() -> void:
+	var ctrls: Array[Control] = []
+	for c: Control in [
+		_rematch_p1_opt,
+		_rematch_p2_opt,
+		_rematch_arena_opt,
+		_rematch_best_of_opt,
+		_rematch_cage_chk,
+		_rematch_start_btn,
+		_rematch_back_btn,
+	]:
+		if c != null and is_instance_valid(c) and c.visible:
+			ctrls.append(c)
+	_wire_vertical_focus_chain(ctrls)
+
+
+func _sync_rematch_config_from_match() -> void:
+	var cur_p1: String = _player_fighter.fighter_id if _player_fighter != null else str(GameState.pending_match.get("player_id", "nastysean"))
+	var cur_p2: String = _enemy_fighter.fighter_id if _enemy_fighter != null else str(GameState.pending_match.get("opponent_id", "sonny_sawjer"))
+	_rematch_p1_id = cur_p1 if GameDatabase.TOURNAMENT_PLAYABLE_IDS.has(cur_p1) else "nastysean"
+	_rematch_p2_id = cur_p2
+	_rematch_arena_id = _arena_id_cached if not _arena_id_cached.is_empty() else "owl_cave_arena"
+	_rematch_best_of = 5 if _best_of == 5 else 3
+	_rematch_cage_enabled = bool(GameState.pending_match.get("cage_enabled", GameState.owl_cave_cage_enabled))
+
+	if _rematch_p1_opt != null:
+		var p1_idx: int = GameDatabase.TOURNAMENT_PLAYABLE_IDS.find(_rematch_p1_id)
+		_rematch_p1_opt.selected = maxi(0, p1_idx)
+	if _rematch_p2_opt != null:
+		var p2_idx: int = 0
+		for i: int in range(GameDatabase.TOURNAMENT_OPPONENTS.size()):
+			if str(GameDatabase.TOURNAMENT_OPPONENTS[i].get("id", "")) == _rematch_p2_id:
+				p2_idx = i
+				break
+		_rematch_p2_opt.selected = p2_idx
+		if p2_idx >= 0 and p2_idx < GameDatabase.TOURNAMENT_OPPONENTS.size():
+			_rematch_p2_id = str(GameDatabase.TOURNAMENT_OPPONENTS[p2_idx].get("id", "sonny_sawjer"))
+	if _rematch_arena_opt != null:
+		var ar_idx: int = 0
+		for i: int in range(GameDatabase.ARENAS.size()):
+			if str(GameDatabase.ARENAS[i].get("id", "")) == _rematch_arena_id:
+				ar_idx = i
+				break
+		_rematch_arena_opt.selected = ar_idx
+		if ar_idx >= 0 and ar_idx < GameDatabase.ARENAS.size():
+			_rematch_arena_id = str(GameDatabase.ARENAS[ar_idx].get("id", "owl_cave_arena"))
+	if _rematch_best_of_opt != null:
+		_rematch_best_of_opt.selected = 1 if _rematch_best_of == 5 else 0
+	if _rematch_cage_chk != null:
+		_rematch_cage_chk.button_pressed = _rematch_cage_enabled
+		_rematch_cage_chk.visible = (_rematch_arena_id == "owl_cave_arena")
+	_rewire_rematch_config_focus()
+	_refresh_rematch_config_summary()
+
+
+func _refresh_rematch_config_summary() -> void:
+	if _rematch_preview_lbl == null or not is_instance_valid(_rematch_preview_lbl):
+		return
+	var p1_name: String = str(GameDatabase.get_fighter_profile(_rematch_p1_id).get("name", _rematch_p1_id)).to_upper()
+	var p2_name: String = _rematch_p2_id.to_upper()
+	for raw_op in GameDatabase.TOURNAMENT_OPPONENTS:
+		var op: Dictionary = GameDatabase.localize_entry(raw_op)
+		if str(op.get("id", "")) == _rematch_p2_id:
+			p2_name = str(op.get("name", _rematch_p2_id)).to_upper()
+			break
+	var ar_name: String = _rematch_arena_id.to_upper()
+	for raw_ar in GameDatabase.ARENAS:
+		var ar: Dictionary = GameDatabase.localize_entry(raw_ar)
+		if str(ar.get("id", "")) == _rematch_arena_id:
+			ar_name = str(ar.get("name", _rematch_arena_id))
+			break
+	var cage_tag: String = " · Gabbia ON" if (_rematch_arena_id == "owl_cave_arena" and _rematch_cage_enabled) else ""
+	_rematch_preview_lbl.text = "%s  VS  %s  ·  %s  (Bo%d%s)" % [p1_name, p2_name, ar_name, _rematch_best_of, cage_tag]
+
+
+func _open_post_match_rematch_config(initial_focus: String = "p1") -> void:
+	if _match_mode == "tournament_bracket" or _rematch_config_panel == null:
+		return
+	_sync_rematch_config_from_match()
+	if _end_panel != null:
+		_end_panel.visible = false
+	_end_focus_scope.close(false)
+	_rematch_config_panel.visible = true
+	var focus_target: Control = _rematch_arena_opt if initial_focus == "arena" else _rematch_p1_opt
+	if focus_target == null or not is_instance_valid(focus_target):
+		focus_target = _rematch_start_btn
+	_rematch_config_focus_scope.open(_rematch_config_panel, focus_target, _rematch_back_btn)
+	if focus_target != null and is_instance_valid(focus_target):
+		focus_target.grab_focus()
+		focus_target.call_deferred("grab_focus")
+
+
+func _close_post_match_rematch_config(restore_end_panel: bool = true) -> void:
+	if _rematch_config_panel != null:
+		_rematch_config_panel.visible = false
+	_rematch_config_focus_scope.close(false)
+	if restore_end_panel and _phase == "match_end" and _end_panel != null:
+		_end_panel.visible = true
+		_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
+		if _rematch_btn != null and is_instance_valid(_rematch_btn):
+			_rematch_btn.grab_focus()
+			_rematch_btn.call_deferred("grab_focus")
+
+
+func _start_configured_rematch() -> void:
+	if _match_mode == "tournament_bracket":
+		return
+	var prev_p1: String = _player_fighter.fighter_id if _player_fighter != null else str(GameState.pending_match.get("player_id", "nastysean"))
+	var next_form: String = str(GameState.pending_match.get("form_id", "")) if _rematch_p1_id == prev_p1 else ""
+	GameState.owl_cave_cage_enabled = _rematch_cage_enabled
+	GameState.pending_match = {
+		"player_id": _rematch_p1_id,
+		"form_id": next_form,
+		"opponent_id": _rematch_p2_id,
+		"arena_id": _rematch_arena_id,
+		"mode": "training" if _is_training else "match",
+		"best_of": _rematch_best_of,
+		"dummy_mode": str(GameState.pending_match.get("dummy_mode", "stand")),
+		"cage_enabled": _rematch_cage_enabled,
+		"p2_control_mode": "local_2p" if _p2_is_local else "cpu",
+		"ai_difficulty": str(GameState.pending_match.get("ai_difficulty", GameState.ai_difficulty)),
+	}
+	_close_post_match_rematch_config(false)
+	_end_focus_scope.close(false)
+	_close_pause_modal(true)
+	_close_movelist(false)
+	_reset_time_scale()
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.reload_current_scene()
 
 
 func _on_weapon_dropped(_victim: FighterActor, w_node: Node3D) -> void:
@@ -4253,6 +4557,20 @@ func _finish_match() -> void:
 	_banner_lbl.visible = false
 	if _pause_modal != null and _pause_modal.visible:
 		_pause_modal.close_modal()
+	if _rematch_config_panel != null:
+		_rematch_config_panel.visible = false
+	_rematch_config_focus_scope.close(false)
+	var is_bracket_run: bool = (_match_mode == "tournament_bracket")
+	if _char_select_btn != null:
+		_char_select_btn.visible = not is_bracket_run
+	if _stage_select_btn != null:
+		_stage_select_btn.visible = not is_bracket_run
+	var visible_end_buttons: Array[Control] = [_rematch_btn]
+	if not is_bracket_run:
+		visible_end_buttons.append(_char_select_btn)
+		visible_end_buttons.append(_stage_select_btn)
+	visible_end_buttons.append(_end_return_btn)
+	_wire_vertical_focus_chain(visible_end_buttons)
 	_end_panel.visible = true
 	_end_focus_scope.open(_end_panel, _rematch_btn, _rematch_btn)
 	if _rematch_btn != null and is_instance_valid(_rematch_btn):
@@ -4362,7 +4680,19 @@ func _input(event: InputEvent) -> void:
 		elif event is InputEventMouseButton:
 			if (event as InputEventMouseButton).pressed:
 				_p1_using_gamepad = false
-	if _end_panel != null and _end_panel.visible:
+	if _rematch_config_panel != null and _rematch_config_panel.visible:
+		if event.is_action_pressed("ui_cancel"):
+			var vp_rc: Viewport = get_viewport()
+			var rc_focus: Control = vp_rc.gui_get_focus_owner() if vp_rc != null else null
+			var rc_opt_open: bool = rc_focus is OptionButton and (rc_focus as OptionButton).get_popup().visible
+			if not rc_opt_open:
+				_close_post_match_rematch_config(true)
+				if vp_rc != null:
+					vp_rc.set_input_as_handled()
+				return
+		if _rematch_config_focus_scope.handle_input(event):
+			return
+	elif _end_panel != null and _end_panel.visible:
 		if _end_focus_scope.handle_input(event):
 			return
 	elif _is_training and _training_panel != null and _training_panel.visible and _training_focus_scope.is_open():
@@ -4485,6 +4815,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			event.is_echo()
 			or _phase == "match_end"
 			or (_end_panel != null and _end_panel.visible)
+			or (_rematch_config_panel != null and _rematch_config_panel.visible)
 			or (_reconnect_modal != null and _reconnect_modal.visible)
 		):
 			return
@@ -4602,6 +4933,7 @@ func _on_pause_restart_requested() -> void:
 func _on_pause_exit_requested() -> void:
 	_cancel_pause_hold()
 	_end_focus_scope.close(false)
+	_rematch_config_focus_scope.close(false)
 	_close_movelist(false)
 	_training_focus_scope.close(false)
 	if _pause_modal != null and _pause_modal.visible:
@@ -4617,6 +4949,7 @@ func _return_to_hub_with_overlay(overlay_id: String) -> void:
 	if _pause_modal != null and _pause_modal.visible:
 		_pause_modal.close_modal()
 	_end_focus_scope.close(false)
+	_rematch_config_focus_scope.close(false)
 	_close_movelist(false)
 	_training_focus_scope.close(false)
 	_reset_time_scale()
@@ -4633,6 +4966,7 @@ func _return_to_hub_with_overlay(overlay_id: String) -> void:
 
 func _return_to_hub_or_title() -> void:
 	_end_focus_scope.close(false)
+	_rematch_config_focus_scope.close(false)
 	_close_pause_modal(false)
 	_close_movelist(false)
 	_training_focus_scope.close(false)

@@ -7,6 +7,7 @@ extends Node3D
 ## PerimeterMountains MultiMesh, proiettili plasma/runa Overworld e HUD Slug Bunker.
 
 const TITLE_SCENE_PATH := "res://scenes/title/title_screen.tscn"
+const TitleScreenScript := preload("res://scripts/title/TitleScreen.gd")
 const STORY_SCENE_PATH := "res://scenes/story/bunker_prologue.tscn"
 const TOURNAMENT_SCENE_PATH := "res://scenes/tournament/tournament_arena.tscn"
 
@@ -38,6 +39,10 @@ var _last_prompt_raw: String = ""
 var _interact_timer: float = 0.0
 var _last_compass_text: String = ""
 var _beacon_targets: Array[Dictionary] = []
+var _combat_overlay_layer: CanvasLayer = null
+var _combat_overlay_host: TitleScreenScript = null
+var _combat_overlay_open: bool = false
+var _prev_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 
 
 func _ready() -> void:
@@ -936,9 +941,9 @@ func _spawn_hud() -> void:
 	_hud.overlay_visibility_changed.connect(
 		func(is_open: bool):
 			if _player:
-				_player.movement_locked = is_open or _in_vehicle
+				_player.movement_locked = is_open or _in_vehicle or _combat_overlay_open
 			if _buggy != null:
-				_buggy.movement_locked = is_open
+				_buggy.movement_locked = is_open or _combat_overlay_open
 	)
 	_hud.party_character_selected.connect(_on_party_btn_pressed)
 	_hud.return_to_title_requested.connect(_return_to_hub)
@@ -977,11 +982,70 @@ func _refresh_status() -> void:
 
 
 func _on_party_btn_pressed(char_id: String) -> void:
-	if _in_vehicle or _player == null:
+	if _in_vehicle or _player == null or _combat_overlay_open:
 		return
 	if _hud != null and _hud.is_blocking_input():
 		return
 	_player.switch_character(char_id)
+
+
+func is_combat_overlay_open() -> bool:
+	return _combat_overlay_open
+
+
+func _open_combat_setup_overlay() -> void:
+	if _combat_overlay_open:
+		return
+	if _combat_overlay_layer == null or not is_instance_valid(_combat_overlay_layer):
+		_combat_overlay_layer = CanvasLayer.new()
+		_combat_overlay_layer.name = "NuovoMondoCombatOverlayLayer"
+		_combat_overlay_layer.layer = 20
+		add_child(_combat_overlay_layer)
+	if _combat_overlay_host == null or not is_instance_valid(_combat_overlay_host):
+		var ps: PackedScene = load(TITLE_SCENE_PATH) as PackedScene
+		if ps == null:
+			if _hud:
+				_hud.show_toast("Overlay Torneo non disponibile", 2.0)
+			return
+		var inst: Node = ps.instantiate()
+		_combat_overlay_host = inst as TitleScreenScript
+		if _combat_overlay_host == null:
+			if inst != null:
+				inst.queue_free()
+			if _hud:
+				_hud.show_toast("Overlay Torneo non disponibile", 2.0)
+			return
+		_combat_overlay_layer.add_child(_combat_overlay_host)
+		_combat_overlay_host.set_overlay_mode(true)
+		if not _combat_overlay_host.overlay_closed.is_connected(_on_combat_setup_overlay_closed):
+			_combat_overlay_host.overlay_closed.connect(_on_combat_setup_overlay_closed)
+
+	_combat_overlay_open = true
+	_combat_overlay_layer.visible = true
+	_prev_mouse_mode = Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _player != null:
+		_player.movement_locked = true
+		_combat_overlay_host.preselect_fighter(_player.active_char_id)
+	if _buggy != null:
+		_buggy.movement_locked = true
+	if not _last_prompt_raw.is_empty():
+		_last_prompt_raw = ""
+		if _hud:
+			_hud.set_prompt("")
+	_combat_overlay_host.open_combat_hub_overlay("roster")
+
+
+func _on_combat_setup_overlay_closed() -> void:
+	_combat_overlay_open = false
+	if _combat_overlay_layer != null and is_instance_valid(_combat_overlay_layer):
+		_combat_overlay_layer.visible = false
+	Input.mouse_mode = _prev_mouse_mode
+	var hud_blocking: bool = _hud != null and _hud.is_blocking_input()
+	if _player != null:
+		_player.movement_locked = hud_blocking or _in_vehicle
+	if _buggy != null:
+		_buggy.movement_locked = hud_blocking
 
 
 func _return_to_hub() -> void:
@@ -1187,6 +1251,13 @@ func _process(delta: float) -> void:
 				_hud.set_prompt("")
 		return
 
+	if _combat_overlay_open:
+		if not _last_prompt_raw.is_empty():
+			_last_prompt_raw = ""
+			if _hud:
+				_hud.set_prompt("")
+		return
+
 	if not do_scan:
 		return
 
@@ -1212,6 +1283,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _combat_overlay_open:
+		return
 	if not _hud:
 		return
 	if _hud.is_blocking_input() and event.is_action_pressed("ui_cancel"):
@@ -1243,7 +1316,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				"story":
 					_go_to_scene(STORY_SCENE_PATH, "02 Story Mode")
 				"tournament":
-					_go_to_scene(TOURNAMENT_SCENE_PATH, "Antico Torneo ShadowSlug")
+					_open_combat_setup_overlay()
 				"movelist":
 					_hud.show_movelist(_player.active_char_id)
 				"jukebox":
