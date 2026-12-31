@@ -21,6 +21,25 @@ REQUIRED_FIGHTERS = (
     "sonny_sawjer",
 )
 REQUIRED_STATES = ("idle", "run", "attack", "block", "hit", "jump", "overdrive", "ko")
+CANONICAL_JOINTS = (
+    "BodyPivot",
+    "Pelvis",
+    "Torso",
+    "Head",
+    "UpperArm_L",
+    "Forearm_L",
+    "Hand_L",
+    "UpperArm_R",
+    "Forearm_R",
+    "Hand_R",
+    "Thigh_L",
+    "Shin_L",
+    "Foot_L",
+    "Thigh_R",
+    "Shin_R",
+    "Foot_R",
+)
+SHARED_BONE_MAP_RES = "res://resources/rigs/humanoid_bone_map.tres"
 
 
 def parse_glb_json(glb_path: Path) -> dict[str, Any]:
@@ -38,19 +57,49 @@ def audit_glb(glb_path: Path, project_root: Path) -> dict[str, Any]:
     skins = gltf.get("skins", [])
     anims = gltf.get("animations", [])
     meshes = gltf.get("meshes", [])
+    nodes = gltf.get("nodes", [])
     morph_targets = sum(len(prim.get("targets", [])) for mesh in meshes for prim in mesh.get("primitives", []))
-    joint_count = len(skins[0].get("joints", [])) if skins else 0
+    joint_indices = skins[0].get("joints", []) if skins else []
+    joint_count = len(joint_indices)
+    joint_names = [
+        str(nodes[idx].get("name", "")) for idx in joint_indices if isinstance(idx, int) and 0 <= idx < len(nodes)
+    ]
     anim_names = [str(a.get("name", "")) for a in anims]
-    total_channels = sum(len(a.get("channels", [])) for a in anims)
+    anim_channels_by_name = {str(a.get("name", "")): len(a.get("channels", [])) for a in anims}
+    total_channels = sum(anim_channels_by_name.values())
     return {
         "rel_path": glb_path.relative_to(project_root).as_posix(),
         "skins": len(skins),
         "joints": joint_count,
+        "joint_names": joint_names,
         "animations": len(anims),
         "animation_channels": total_channels,
         "animation_names": anim_names,
+        "anim_channels_by_name": anim_channels_by_name,
         "morph_targets": morph_targets,
     }
+
+
+def _validate_animation_pack_row(pack_row: dict[str, Any], label: str, errors: list[str]) -> None:
+    if pack_row["skins"] != 1 or pack_row["joints"] != len(CANONICAL_JOINTS):
+        errors.append(
+            f"{label} invalid skeleton: skins={pack_row['skins']} joints={pack_row['joints']} "
+            f"(expected skins=1, joints={len(CANONICAL_JOINTS)})"
+        )
+    missing_joints = [j for j in CANONICAL_JOINTS if j not in pack_row.get("joint_names", [])]
+    if missing_joints:
+        errors.append(f"{label} missing canonical joints: {missing_joints}")
+    if pack_row["animations"] < len(REQUIRED_STATES):
+        errors.append(f"{label} has only {pack_row['animations']} animations (need >= {len(REQUIRED_STATES)})")
+    missing_states = [s for s in REQUIRED_STATES if s not in pack_row["animation_names"]]
+    if missing_states:
+        errors.append(f"{label} missing required states: {missing_states}")
+    if pack_row["animation_channels"] <= 0:
+        errors.append(f"{label} has zero animation channels")
+    channels_by_name = pack_row.get("anim_channels_by_name", {})
+    for st in REQUIRED_STATES:
+        if st in channels_by_name and channels_by_name[st] <= 0:
+            errors.append(f"{label} state '{st}' has zero animation channels")
 
 
 def run_audit(project_root: Path, csv_out: Path | None = None) -> tuple[bool, list[dict[str, Any]], list[str]]:
@@ -69,25 +118,42 @@ def run_audit(project_root: Path, csv_out: Path | None = None) -> tuple[bool, li
     if pack_row is None:
         errors.append(f"Missing shared animation pack GLB: {pack_rel}")
     else:
-        if pack_row["animations"] < 8:
-            errors.append(f"Shared animation pack has only {pack_row['animations']} animations (need >= 8)")
-        missing_states = [s for s in REQUIRED_STATES if s not in pack_row["animation_names"]]
-        if missing_states:
-            errors.append(f"Shared animation pack missing required states: {missing_states}")
-        if pack_row["animation_channels"] <= 0:
-            errors.append("Shared animation pack has zero animation channels")
+        _validate_animation_pack_row(pack_row, "Shared animation pack", errors)
 
-    # Check all 7 studio_3d fighters
+    # Check all 7 studio_3d fighters and their dedicated animation packs
     for fid in REQUIRED_FIGHTERS:
         f_rel = f"assets/studio_3d/fighters/{fid}/{fid}.glb"
         f_row = by_path.get(f_rel)
         if f_row is None:
             errors.append(f"Missing studio_3d fighter GLB: {f_rel}")
-            continue
-        if f_row["skins"] != 1 or f_row["joints"] != 16:
+        elif f_row["skins"] != 1 or f_row["joints"] != 16:
             errors.append(
-                f"Fighter {fid} invalid skin: skins={f_row['skins']} joints={f_row['joints']} (expected skins=1, joints=16)"
+                f"Fighter {fid} invalid skin: skins={f_row['skins']} joints={f_row['joints']} "
+                "(expected skins=1, joints=16)"
             )
+
+        anim_dir = project_root / "assets" / "studio_3d" / "animations" / fid
+        anim_rel = f"assets/studio_3d/animations/{fid}/{fid}_anims.glb"
+        anim_row = by_path.get(anim_rel)
+        if anim_row is None:
+            errors.append(f"Missing fighter animation pack GLB: {anim_rel}")
+        else:
+            _validate_animation_pack_row(anim_row, f"Fighter animation pack '{fid}'", errors)
+            if "hit_flinch_upper" not in anim_row["animation_names"]:
+                errors.append(f"Fighter animation pack '{fid}' missing 'hit_flinch_upper' clip")
+
+        for sidecar in ("asset_meta.json", "sla_bundle_manifest.json", f"{fid}_anims.glb.import"):
+            sidecar_path = anim_dir / sidecar
+            if not sidecar_path.is_file():
+                errors.append(f"Missing fighter animation pack file: assets/studio_3d/animations/{fid}/{sidecar}")
+
+        imp_path = anim_dir / f"{fid}_anims.glb.import"
+        if imp_path.is_file():
+            imp_text = imp_path.read_text(encoding="utf-8")
+            if 'importer="animation_library"' not in imp_text:
+                errors.append(f"Fighter animation pack '{fid}' .glb.import must use importer=\"animation_library\"")
+            if SHARED_BONE_MAP_RES not in imp_text:
+                errors.append(f"Fighter animation pack '{fid}' .glb.import missing bone_map '{SHARED_BONE_MAP_RES}'")
 
     if csv_out is not None:
         csv_out.parent.mkdir(parents=True, exist_ok=True)
