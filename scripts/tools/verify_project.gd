@@ -1253,18 +1253,33 @@ func _ready() -> void:
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
 	var old_hc := GameState.high_contrast_enabled
+	var old_palette: String = GameState.colorblind_palette
 	var old_text_scale: float = GameState.ui_text_scale
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
 	GameState.set_setting("high_contrast_enabled", true)
+	GameState.set_setting("colorblind_palette", "invalid_palette_test")
+	var pal_fallback_ok: bool = GameState.colorblind_palette == GameState.COLORBLIND_PALETTE_DEFAULT
+	GameState.set_setting("colorblind_palette", GameState.COLORBLIND_PALETTE_OKABE_ITO)
+	var okabe_active := UiThemeFactory.resolve_semantic_color("active", "okabe_ito")
+	var def_active := UiThemeFactory.resolve_semantic_color("active", "default")
+	var okabe_inactive := UiThemeFactory.resolve_semantic_color("inactive", "okabe_ito")
+	var pal_set_ok: bool = (
+		pal_fallback_ok
+		and GameState.colorblind_palette == GameState.COLORBLIND_PALETTE_OKABE_ITO
+		and UiThemeFactory.is_colorblind_palette_active()
+		and okabe_active != def_active
+		and okabe_inactive != okabe_active
+	)
 	GameState.set_setting("ui_text_scale", 1.5)
 	_check(
 		(
 			is_equal_approx(GameState.screen_shake_percent, 0.25)
 			and GameState.reduce_flash_enabled
 			and GameState.high_contrast_enabled
+			and pal_set_ok
 		),
-		"Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, high_contrast_enabled) OK"
+		"Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, high_contrast_enabled, colorblind_palette) OK"
 	)
 	var scale_ok: bool = (
 		is_equal_approx(GameState.ui_text_scale, 1.5)
@@ -1330,6 +1345,7 @@ func _ready() -> void:
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
 	GameState.high_contrast_enabled = false
+	GameState.colorblind_palette = GameState.COLORBLIND_PALETTE_DEFAULT
 	GameState.ui_text_scale = 1.0
 	GameState.load_data()
 	var roundtrip_ok: bool = (
@@ -1338,6 +1354,7 @@ func _ready() -> void:
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
 		and GameState.high_contrast_enabled
+		and GameState.colorblind_palette == GameState.COLORBLIND_PALETTE_OKABE_ITO
 		and is_equal_approx(GameState.ui_text_scale, 1.5)
 	)
 	_check(
@@ -1350,6 +1367,7 @@ func _ready() -> void:
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
 	GameState.high_contrast_enabled = old_hc
+	GameState.colorblind_palette = old_palette
 	GameState.ui_text_scale = old_text_scale
 	if not temp_uid_v14.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
@@ -1374,6 +1392,32 @@ func _ready() -> void:
 	var hud_active_toast := hud_v16.is_processing()
 	hud_v16._process(GameState.get_toast_duration(0.2) + 0.1)
 	var hud_idle_after := not hud_v16.is_processing()
+	hud_v16.update_energy(0.65)
+	var energy_lbl: Label = hud_v16.find_child("EnergyValueLabel", true, false) as Label
+	var energy_cue_ok: bool = energy_lbl != null and energy_lbl.text.contains("65%")
+	(
+		hud_v16
+		. start_dialogue(
+			[
+				{"speaker": "TEST", "tone": "dreamcore", "text": "A"},
+				{"speaker": "TEST", "tone": "alert", "text": "B"},
+				{"speaker": "TEST", "tone": "normal", "text": "C"},
+			]
+		)
+	)
+	var spk_dream := hud_v16._dialogue_speaker.text
+	hud_v16.advance_dialogue()
+	var spk_alert := hud_v16._dialogue_speaker.text
+	hud_v16.advance_dialogue()
+	var spk_norm := hud_v16._dialogue_speaker.text
+	var tone_cues_ok: bool = (
+		spk_dream != spk_alert
+		and spk_alert != spk_norm
+		and spk_dream != spk_norm
+		and spk_dream.contains("SEGNALE")
+		and spk_alert.contains("ALLERTA")
+		and spk_norm.contains("COMM")
+	)
 	hud_v16.free()
 	_check(
 		hud_idle_boot and hud_active_toast and hud_idle_after,
@@ -1382,6 +1426,7 @@ func _ready() -> void:
 			% [str(hud_idle_boot), str(hud_active_toast), str(hud_idle_after)]
 		)
 	)
+	_check(energy_cue_ok and tone_cues_ok, "GameHud indicatori ridondanti (energia numerica + badge tono dialogo) OK")
 
 	var gkeys := ["kbm", "kbm_only", "ps", "xbox", "switch", "steam_deck", "gamepad"]
 	var glyphs_ok := true
@@ -5822,6 +5867,7 @@ func _ready() -> void:
 			t_acc.find_child("CaptionsEnabledChk", true, false) != null
 			and t_acc.find_child("SfxCaptionsEnabledChk", true, false) != null
 			and t_acc.find_child("CaptionScaleSlider", true, false) != null
+			and t_acc.find_child("ColorblindPaletteOption", true, false) != null
 		)
 		t_acc._close_modal()
 		t_acc.free()

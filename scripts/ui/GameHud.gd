@@ -21,6 +21,7 @@ var _points_label: Label
 var _energy_title_label: Label
 var _energy_bar: UiThemeFactory.SegmentedBar
 var _energy_value_label: Label
+var _energy_ratio: float = 1.0
 var _relay_bar: UiThemeFactory.SegmentedBar
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
@@ -38,6 +39,7 @@ var _dialogue_text: Label
 var _dialogue_next_btn: Button
 var _dialogue_queue: Array[Dictionary] = []
 var _dialogue_callback: Callable = Callable()
+var _last_dialogue_tone: String = "normal"
 
 var _overlay_layer: Control
 var _overlay_title: Label
@@ -96,6 +98,23 @@ func _on_settings_changed() -> void:
 	if _root and is_instance_valid(_root):
 		UiThemeFactory.apply_shared_theme(_root)
 	UiThemeFactory.refresh_node_high_contrast(self)
+	_refresh_palette_colors()
+
+
+func _refresh_palette_colors() -> void:
+	var ch := GameDatabase.get_character(_last_char_id)
+	var fallback_acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+	var resolved_acc := UiThemeFactory.resolve_fighter_accent(_last_char_id, fallback_acc)
+	if _energy_bar:
+		_energy_bar.fill_color = resolved_acc
+		_energy_bar.queue_redraw()
+	if _energy_value_label:
+		UiThemeFactory.set_text_color(_energy_value_label, resolved_acc.lightened(0.22))
+	if _relay_bar:
+		_relay_bar.fill_color = UiThemeFactory.resolve_semantic_color("accent")
+		_relay_bar.queue_redraw()
+	if _dialogue_panel and _dialogue_panel.visible:
+		_apply_dialogue_tone_style(_last_dialogue_tone)
 
 
 func _on_locale_changed(_new_locale: String) -> void:
@@ -241,12 +260,12 @@ func _build_ui() -> void:
 	energy_row.add_child(_energy_title_label)
 
 	_energy_bar = UiThemeFactory.SegmentedBar.new(
-		16, UiThemeFactory.COL_ACCENT, Vector2(200, 12), "Energia combattente"
+		16, UiThemeFactory.resolve_semantic_color("accent"), Vector2(200, 12), "Energia combattente"
 	)
 	_energy_bar.name = "EnergyBar"
 	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_energy_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_energy_bar.ratio = 1.0
+	_energy_bar.ratio = _energy_ratio
 	energy_row.add_child(_energy_bar)
 
 	_energy_value_label = UiThemeFactory.make_label(
@@ -319,12 +338,14 @@ func _build_ui() -> void:
 	)
 	_status_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tr_hdr.add_child(_status_title_label)
-	var status_pill := UiThemeFactory.make_status_pill("FILE #00", UiThemeFactory.COL_CYAN)
+	var status_pill := UiThemeFactory.make_status_pill(
+		"FILE #00", UiThemeFactory.resolve_semantic_color("cyan"), "cyan"
+	)
 	_status_pill_label = status_pill.get_child(0) as Label
 	tr_hdr.add_child(status_pill)
 
 	_relay_bar = UiThemeFactory.SegmentedBar.new(
-		12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari"
+		12, UiThemeFactory.resolve_semantic_color("accent"), Vector2(300, 12), "Progresso Radio-Fari"
 	)
 	_relay_bar.ratio = 0.0
 	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
@@ -505,7 +526,8 @@ func update_active_character(char_id: String) -> void:
 	var ch := GameDatabase.get_character(char_id)
 	if ch.is_empty():
 		return
-	var acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+	var raw_acc: Color = ch.get("accent_color", UiThemeFactory.COL_ACCENT)
+	var acc: Color = UiThemeFactory.resolve_fighter_accent(char_id, raw_acc)
 	if _active_portrait_slot != null:
 		for c in _active_portrait_slot.get_children():
 			c.queue_free()
@@ -518,6 +540,8 @@ func update_active_character(char_id: String) -> void:
 	if _energy_bar:
 		_energy_bar.fill_color = acc
 		_energy_bar.queue_redraw()
+	if _energy_value_label:
+		UiThemeFactory.set_text_color(_energy_value_label, acc.lightened(0.22))
 	_sync_energy_display()
 	for cid in _party_buttons.keys():
 		var b: Button = _party_buttons[cid]
@@ -545,19 +569,24 @@ func update_active_character(char_id: String) -> void:
 
 
 func set_energy_ratio(ratio: float) -> void:
+	_energy_ratio = clampf(ratio, 0.0, 1.0)
 	if _energy_bar:
-		_energy_bar.ratio = clampf(ratio, 0.0, 1.0)
+		_energy_bar.ratio = _energy_ratio
 	_sync_energy_display()
 
 
 func _sync_energy_display() -> void:
-	var ratio_val: float = _energy_bar.ratio if _energy_bar else 1.0
+	var ratio_val: float = _energy_bar.ratio if _energy_bar else _energy_ratio
 	var pct: int = int(roundf(clampf(ratio_val, 0.0, 1.0) * 100.0))
 	var pct_str := "%d%%" % pct
 	if _energy_value_label:
 		_energy_value_label.text = pct_str
 	if _energy_bar:
 		_energy_bar.set_accessible_value("Energia combattente", pct_str)
+
+
+func update_energy(ratio: float) -> void:
+	set_energy_ratio(ratio)
 
 
 func update_objectives(relays_on: int, relays_total: int, dossiers_on: int, dossiers_total: int) -> void:
@@ -676,14 +705,33 @@ func start_dialogue(lines: Array[Dictionary], on_complete: Callable = Callable()
 	_show_current_dialogue()
 
 
-static func format_dialogue_speaker(speaker: String, tone: String) -> String:
+static func _dialogue_tone_prefix(tone: String) -> String:
 	match tone:
 		"dreamcore":
-			return "◆ [DREAMCORE] %s" % speaker
+			return "[✦ SEGNALE]"
 		"alert":
-			return "▲ [ALERT] %s" % speaker
+			return "[▲ ALLERTA]"
 		_:
-			return "● [INFO] %s" % speaker
+			return "[● COMM]"
+
+
+static func format_dialogue_speaker(speaker: String, tone: String) -> String:
+	return "%s  %s" % [_dialogue_tone_prefix(tone), speaker]
+
+
+func _apply_dialogue_tone_style(tone: String) -> void:
+	if _dialogue_speaker == null:
+		return
+	var sem_role := "accent"
+	match tone:
+		"dreamcore":
+			sem_role = "danger"
+		"alert":
+			sem_role = "warn"
+		_:
+			sem_role = "accent"
+	var col := UiThemeFactory.resolve_semantic_color(sem_role)
+	UiThemeFactory.set_text_color(_dialogue_speaker, col.lightened(0.16))
 
 
 func _show_current_dialogue() -> void:
@@ -695,16 +743,11 @@ func _show_current_dialogue() -> void:
 			cb.call()
 		return
 	var line: Dictionary = _dialogue_queue[0]
-	var speaker_raw: String = tr(str(line.get("speaker", "HUD_SPEAKER_TERMINAL")))
+	var speaker_txt: String = tr(str(line.get("speaker", "HUD_SPEAKER_TERMINAL")))
 	var tone: String = str(line.get("tone", "normal"))
-	_dialogue_speaker.text = format_dialogue_speaker(speaker_raw, tone)
-	match tone:
-		"dreamcore":
-			UiThemeFactory.set_text_color(_dialogue_speaker, Color("#FF6B6B"))
-		"alert":
-			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_WARN)
-		_:
-			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_ACCENT)
+	_last_dialogue_tone = tone
+	_dialogue_speaker.text = format_dialogue_speaker(speaker_txt, tone)
+	_apply_dialogue_tone_style(tone)
 	_dialogue_text.text = InputPromptManager.format_tokens(tr(str(line.get("text", ""))))
 
 

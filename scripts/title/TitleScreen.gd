@@ -2016,6 +2016,27 @@ func _build_settings_accessibility_tab() -> void:
 	)
 	tab_root.add_child(hc_chk)
 
+	var pal_row := _add_settings_row(tr("SETTINGS_ACCESS_COLORBLIND_PALETTE"))
+	var pal_opt := OptionButton.new()
+	pal_opt.name = "ColorblindPaletteOption"
+	pal_opt.custom_minimum_size = Vector2(280, 32)
+	var pal_sel := 0
+	for i in range(GameState.COLORBLIND_PALETTE_OPTIONS.size()):
+		var p_entry: Dictionary = GameState.COLORBLIND_PALETTE_OPTIONS[i]
+		pal_opt.add_item(tr(str(p_entry["label_key"])), i)
+		if str(p_entry["id"]) == GameState.colorblind_palette:
+			pal_sel = i
+	pal_opt.selected = pal_sel
+	pal_opt.item_selected.connect(
+		func(idx: int) -> void:
+			if idx < 0 or idx >= GameState.COLORBLIND_PALETTE_OPTIONS.size():
+				return
+			var chosen_id := str(GameState.COLORBLIND_PALETTE_OPTIONS[idx]["id"])
+			GameState.set_setting("colorblind_palette", chosen_id)
+			AudioManager.play_sfx("ui_select")
+	)
+	pal_row.add_child(pal_opt)
+
 	var notif_dur_chk := CheckButton.new()
 	notif_dur_chk.name = "ExtendedNotificationDurationChk"
 	notif_dur_chk.text = tr("SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS")

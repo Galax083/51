@@ -20,8 +20,7 @@ var _airlock_door: Node3D
 var _airlock_open: bool = false
 var _occult_runes: Array[Node3D] = []
 var _relay_lamps: Dictionary = {}
-var _relay_labels: Dictionary = {}
-var _relay_rings: Dictionary = {}
+var _relay_visuals: Dictionary = {}
 var _interactables: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _ring_vfx: Array[Dictionary] = []
@@ -32,9 +31,9 @@ var _mokujin_pos := Vector3(20.5, 0.0, -19.0)
 var _mokujin_hit_timer: float = 0.0
 var _combo_count: int = 0
 var _combo_decay: float = 0.0
-var _plasma_target: Node3D
-var _plasma_target_label: Label3D
+var _plasma_target: MeshInstance3D
 var _plasma_target_ring: MeshInstance3D
+var _plasma_target_label: Label3D
 var _karma_triggered: bool = false
 var _active_interactable: Dictionary = {}
 var _time_acc: float = 0.0
@@ -44,15 +43,15 @@ var _interact_timer: float = 0.0
 var _last_prompt_sent: String = ""
 var _strager_events: Dictionary = {}
 var _strager_radio_lamp: MeshInstance3D
-var _strager_radio_label: Label3D
 var _strager_radio_ring: MeshInstance3D
+var _strager_radio_label: Label3D
 var _strager_runes: Array[Node3D] = []
 var _strager_shrine_on: bool = false
 var _exterior_snow_fx: GPUParticles3D
 var _strager_flicker_lights: Array[Dictionary] = []
 var _strager_tape_lamp: MeshInstance3D
-var _strager_tape_label: Label3D
 var _strager_tape_ring: MeshInstance3D
+var _strager_tape_label: Label3D
 var _strager_shrine_light: OmniLight3D
 var _ambient_timer: float = 0.0
 var _ambient_weights_cur: Dictionary = {"strager_wind": 0.0, "strager_tape": 0.0, "strager_shrine": 0.0}
@@ -106,6 +105,9 @@ func _ready() -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	UiThemeFactory.refresh_node_typography(self)
+	UiThemeFactory.refresh_node_high_contrast(self)
+	_refresh_all_indicator_visuals()
 
 
 func _build_environment() -> void:
@@ -206,50 +208,156 @@ func _add_dossier_pickup(parent: Node3D, dossier_id: String, pos: Vector3) -> vo
 	)
 
 
-func _make_world_state_label(
-	parent: Node3D,
-	node_name: String,
-	pos: Vector3,
-	text: String,
-	color: Color,
-	max_range: float = 18.0,
-	font_sz: int = 30
-) -> Label3D:
-	var lbl := Label3D.new()
-	lbl.name = node_name
-	lbl.text = text
-	lbl.position = pos
-	lbl.modulate = color
-	lbl.font_size = font_sz
-	lbl.outline_size = 10
-	lbl.outline_modulate = Color("#050a06")
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.visibility_range_end = max_range
-	lbl.visibility_range_end_margin = 3.0
-	parent.add_child(lbl)
-	return lbl
+func _relay_display_name(key: String) -> String:
+	match key:
+		"platform":
+			return "PIATTAFORME"
+		"plasma":
+			return "PLASMA"
+		"occult":
+			return "OCCULTO"
+		_:
+			return key.to_upper()
+
+
+func _refresh_relay_visual(key: String) -> void:
+	var done: bool = bool(_relays_done.get(key, false))
+	var col := UiThemeFactory.resolve_semantic_color("active" if done else "inactive")
+	var vis: Dictionary = _relay_visuals.get(key, {})
+	var lamp: MeshInstance3D = _relay_lamps.get(key) as MeshInstance3D
+	if lamp != null and is_instance_valid(lamp):
+		if done:
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.24
+			cm.bottom_radius = 0.24
+			cm.height = 0.52
+			lamp.mesh = cm
+		else:
+			var sm := SphereMesh.new()
+			sm.radius = 0.22
+			sm.height = 0.44
+			lamp.mesh = sm
+		lamp.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.2, 0.3, false, col, 3.4 if done else 2.6)
+	var ring: MeshInstance3D = vis.get("ring") as MeshInstance3D
+	if ring != null and is_instance_valid(ring):
+		ring.visible = done
+		ring.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.16, 0.25, false, col, 3.2)
+	var lbl: Label3D = vis.get("label") as Label3D
+	if lbl != null and is_instance_valid(lbl):
+		var title := _relay_display_name(key)
+		var txt := ("[✓] RELAY %s: ON" % title) if done else ("[○] RELAY %s: OFF" % title)
+		UiThemeFactory.configure_world_badge_label(lbl, txt, col, 28.0, 38, 0.009)
+
+
+func _refresh_plasma_target_visual() -> void:
+	if _plasma_target == null or not is_instance_valid(_plasma_target):
+		return
+	var done: bool = bool(_relays_done.get("plasma", false))
+	var col := UiThemeFactory.resolve_semantic_color("active" if done else "plasma")
+	if done:
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.86, 0.86, 0.86)
+		_plasma_target.mesh = bm
+		_plasma_target.rotation_degrees = Vector3(45.0, 45.0, 0.0)
+	else:
+		var tm := SphereMesh.new()
+		tm.radius = 0.55
+		tm.height = 1.1
+		_plasma_target.mesh = tm
+		_plasma_target.rotation_degrees = Vector3.ZERO
+	_plasma_target.material_override = CharacterModelBuilder.make_pbr_mat(
+		col, 0.14, 0.2 if done else 0.4, not done, col, 3.6 if done else 3.4
+	)
+	if _plasma_target_ring != null and is_instance_valid(_plasma_target_ring):
+		_plasma_target_ring.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.15, 0.2, false, col, 3.2)
+		_plasma_target_ring.rotation_degrees = Vector3(0.0, 0.0, 0.0) if done else Vector3(90.0, 0.0, 0.0)
+	if _plasma_target_label != null and is_instance_valid(_plasma_target_label):
+		var txt := "[✓] BERSAGLIO PLASMA\nATTIVO" if done else "[◎] BERSAGLIO PLASMA\nCOLPISCI [3] ALEDEZ"
+		UiThemeFactory.configure_world_badge_label(_plasma_target_label, txt, col, 30.0, 38, 0.009)
+
+
+func _refresh_strager_radio_visual() -> void:
+	if _strager_radio_lamp == null or not is_instance_valid(_strager_radio_lamp):
+		return
+	var active: bool = bool(_strager_events.get("strager_radio", false))
+	var col := UiThemeFactory.resolve_semantic_color("active" if active else "inactive")
+	if active:
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.22
+		cm.bottom_radius = 0.22
+		cm.height = 0.54
+		_strager_radio_lamp.mesh = cm
+	else:
+		var sm := SphereMesh.new()
+		sm.radius = 0.22
+		sm.height = 0.44
+		_strager_radio_lamp.mesh = sm
+	_strager_radio_lamp.material_override = CharacterModelBuilder.make_pbr_mat(
+		col, 0.2, 0.2, false, col, 3.6 if active else 3.2
+	)
+	if _strager_radio_ring != null and is_instance_valid(_strager_radio_ring):
+		_strager_radio_ring.visible = active
+		_strager_radio_ring.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.16, 0.2, false, col, 3.4)
+	if _strager_radio_label != null and is_instance_valid(_strager_radio_label):
+		var txt := "[✓] RADIO EMERGENZA\nONLINE" if active else "[✕] RADIO EMERGENZA\nOFFLINE"
+		UiThemeFactory.configure_world_badge_label(_strager_radio_label, txt, col, 28.0, 38, 0.009)
+
+
+func _refresh_strager_tape_visual() -> void:
+	if _strager_tape_lamp == null or not is_instance_valid(_strager_tape_lamp):
+		return
+	var active: bool = bool(_strager_events.get("strager_tape", false))
+	var col := UiThemeFactory.resolve_semantic_color("tape_active" if active else "tape_idle")
+	if active:
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.34, 0.34, 0.34)
+		_strager_tape_lamp.mesh = pm
+	else:
+		var sm := SphereMesh.new()
+		sm.radius = 0.14
+		sm.height = 0.28
+		_strager_tape_lamp.mesh = sm
+	_strager_tape_lamp.material_override = CharacterModelBuilder.make_pbr_mat(
+		col, 0.16 if active else 0.2, 0.2, false, col, 3.8 if active else 3.0
+	)
+	if _strager_tape_ring != null and is_instance_valid(_strager_tape_ring):
+		_strager_tape_ring.visible = active
+		_strager_tape_ring.material_override = CharacterModelBuilder.make_pbr_mat(col, 0.16, 0.2, false, col, 3.4)
+	if _strager_tape_label != null and is_instance_valid(_strager_tape_label):
+		var txt := "[▶] NASTRO INVERSO\nIN RIPRODUZIONE" if active else "[■] NASTRO INVERSO\nIN ATTESA"
+		UiThemeFactory.configure_world_badge_label(_strager_tape_label, txt, col, 26.0, 36, 0.0085)
+
+
+func _refresh_all_indicator_visuals() -> void:
+	for key in _relay_lamps.keys():
+		_refresh_relay_visual(str(key))
+	_refresh_plasma_target_visual()
+	_refresh_strager_radio_visual()
+	_refresh_strager_tape_visual()
 
 
 func _add_relay_indicator(parent: Node3D, key: String, pos: Vector3) -> void:
-	var mat := CharacterModelBuilder.make_pbr_mat(Color("#ff3044"), 0.2, 0.3, false, Color("#ff3044"), 2.6)
+	var col := UiThemeFactory.resolve_semantic_color("inactive")
+	var mat := CharacterModelBuilder.make_pbr_mat(col, 0.2, 0.3, false, col, 2.6)
 	var sm := SphereMesh.new()
 	sm.radius = 0.22
 	sm.height = 0.44
 	var lamp := _add_mesh(parent, sm, mat, pos)
 	lamp.name = "RelayLamp_" + key
-	_relay_lamps[key] = lamp
 	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.28
-	ring_mesh.outer_radius = 0.36
-	var ring_mat := CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.16, 0.2, false, Color("#39ff6d"), 3.2)
-	var ring := _add_mesh(parent, ring_mesh, ring_mat, pos)
+	ring_mesh.inner_radius = 0.34
+	ring_mesh.outer_radius = 0.44
+	var ring := _add_mesh(parent, ring_mesh, mat, pos)
 	ring.name = "RelayRing_" + key
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.visible = false
-	_relay_rings[key] = ring
-	_relay_labels[key] = _make_world_state_label(
-		parent, "RelayLabel_" + key, pos + Vector3(0.0, 0.52, 0.0), "○ RELAY: OFF", Color("#ffd6dc"), 18.0, 30
-	)
+	var lbl := Label3D.new()
+	lbl.name = "RelayLabel_" + key
+	lbl.position = pos + Vector3(0.0, 0.62, 0.0)
+	parent.add_child(lbl)
+	_relay_lamps[key] = lamp
+	_relay_visuals[key] = {"ring": ring, "label": lbl}
+	_refresh_relay_visual(key)
 
 
 func _mark_relay_done(key: String) -> void:
@@ -257,19 +365,7 @@ func _mark_relay_done(key: String) -> void:
 		return
 	_relays_done[key] = true
 	AudioManager.play_sfx("relay_on")
-	var lamp: MeshInstance3D = _relay_lamps.get(key)
-	if lamp:
-		lamp.material_override = CharacterModelBuilder.make_pbr_mat(
-			Color("#39ff6d"), 0.2, 0.3, false, Color("#39ff6d"), 3.4
-		)
-		lamp.scale = Vector3.ONE * 1.25
-	var ring: MeshInstance3D = _relay_rings.get(key)
-	if ring and is_instance_valid(ring):
-		ring.visible = true
-	var lbl: Label3D = _relay_labels.get(key)
-	if lbl and is_instance_valid(lbl):
-		lbl.text = "✓ RELAY: ON"
-		lbl.modulate = Color("#d8ffbf")
+	_refresh_relay_visual(key)
 	var count := _count_relays()
 	_hud.show_toast("RELAY ATTIVO! (%d/3)" % count)
 	_refresh_objectives()
@@ -280,19 +376,8 @@ func _mark_relay_done(key: String) -> void:
 func _mark_plasma_target_hit() -> void:
 	_mark_relay_done("plasma")
 	if _plasma_target and is_instance_valid(_plasma_target):
-		_plasma_target.material_override = CharacterModelBuilder.make_pbr_mat(
-			Color("#39ff6d"), 0.14, 0.2, false, Color("#39ff6d"), 3.6
-		)
 		_plasma_target.position.y = 4.3
-		_plasma_target.scale = Vector3.ONE * 0.88
-	if _plasma_target_ring and is_instance_valid(_plasma_target_ring):
-		_plasma_target_ring.rotation_degrees = Vector3(0.0, 0.0, 0.0)
-		_plasma_target_ring.material_override = CharacterModelBuilder.make_pbr_mat(
-			Color("#39ff6d"), 0.14, 0.2, false, Color("#39ff6d"), 3.4
-		)
-	if _plasma_target_label and is_instance_valid(_plasma_target_label):
-		_plasma_target_label.text = "✓ BERSAGLIO PLASMA [COLPITO]"
-		_plasma_target_label.modulate = Color("#d8ffbf")
+	_refresh_plasma_target_visual()
 
 
 func _count_relays() -> int:
@@ -537,27 +622,24 @@ func _build_sector_2_generators() -> void:
 	)
 	_add_dossier_pickup(sec, "slaughterhouse_research", Vector3(7.4, 3.8, -19.8))
 
-	var target_mat := CharacterModelBuilder.make_pbr_mat(Color("#d066ff"), 0.14, 0.4, true, Color("#d066ff"), 3.4)
+	var plasma_col := UiThemeFactory.resolve_semantic_color("plasma")
+	var target_mat := CharacterModelBuilder.make_pbr_mat(plasma_col, 0.14, 0.4, true, plasma_col, 3.4)
 	var tm := SphereMesh.new()
 	tm.radius = 0.55
 	tm.height = 1.1
 	_plasma_target = _add_mesh(sec, tm, target_mat, Vector3(-7.6, 4.3, -22.2))
 	_plasma_target.name = "PlasmaTarget"
 	var pt_ring_mesh := TorusMesh.new()
-	pt_ring_mesh.inner_radius = 0.70
-	pt_ring_mesh.outer_radius = 0.80
+	pt_ring_mesh.inner_radius = 0.72
+	pt_ring_mesh.outer_radius = 0.84
 	_plasma_target_ring = _add_mesh(_plasma_target, pt_ring_mesh, target_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
 	_plasma_target_ring.name = "PlasmaTargetRing"
 	_plasma_target_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_plasma_target_label = _make_world_state_label(
-		_plasma_target,
-		"PlasmaTargetLabel",
-		Vector3(0.0, -0.82, 0.0),
-		"◎ BERSAGLIO PLASMA [DA COLPIRE]",
-		Color("#f3d4ff"),
-		20.0,
-		28
-	)
+	_plasma_target_label = Label3D.new()
+	_plasma_target_label.name = "PlasmaTargetLabel"
+	_plasma_target_label.position = Vector3(-7.6, 3.35, -22.2)
+	sec.add_child(_plasma_target_label)
+	_refresh_plasma_target_visual()
 	_add_relay_indicator(sec, "plasma", Vector3(-7.6, 5.6, -22.2))
 	(
 		_interactables
@@ -566,7 +648,7 @@ func _build_sector_2_generators() -> void:
 				"id": "plasma_hint",
 				"pos": Vector3(-5.2, 0.0, -22.2),
 				"radius": 3.0,
-				"prompt": "[3] Aledez + {LIGHT} Colpo Plasma verso il bersaglio sferico sospeso sul lato ovest",
+				"prompt": "[3] Aledez + {LIGHT} Colpo Plasma verso il Bersaglio Plasma [◎] sulla parete Ovest in alto",
 				"type": "hint",
 			}
 		)
@@ -585,7 +667,7 @@ func _build_sector_2_generators() -> void:
 				"id": "occult_hint",
 				"pos": Vector3(0.0, 0.0, -16.8),
 				"radius": 2.6,
-				"prompt": "[4] Manuelito + {LIGHT}/{HEAVY} Sigillo Occulto sulla console occulta al centro sala",
+				"prompt": "[4] Manuelito + {LIGHT}/{HEAVY} Sigillo Occulto sulla Console Occulta centrale [○]",
 				"type": "hint",
 			}
 		)
@@ -870,29 +952,22 @@ func _build_sector_4_exterior() -> void:
 	var rl_mesh := SphereMesh.new()
 	rl_mesh.radius = 0.22
 	rl_mesh.height = 0.44
-	_strager_radio_lamp = _add_mesh(
-		sec,
-		rl_mesh,
-		CharacterModelBuilder.make_pbr_mat(Color("#ff3044"), 0.2, 0.2, false, Color("#ff3044"), 3.2),
-		Vector3(7.2, 2.35, -35.8)
-	)
+	var radio_col := UiThemeFactory.resolve_semantic_color("inactive")
+	var radio_mat := CharacterModelBuilder.make_pbr_mat(radio_col, 0.2, 0.2, false, radio_col, 3.2)
+	_strager_radio_lamp = _add_mesh(sec, rl_mesh, radio_mat, Vector3(7.2, 2.35, -35.8))
 	_strager_radio_lamp.name = "StragerRadioLamp"
 	_strager_radio_lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sr_ring_mesh := TorusMesh.new()
-	sr_ring_mesh.inner_radius = 0.30
-	sr_ring_mesh.outer_radius = 0.38
-	_strager_radio_ring = _add_mesh(
-		sec,
-		sr_ring_mesh,
-		CharacterModelBuilder.make_pbr_mat(Color("#39ff6d"), 0.16, 0.2, false, Color("#39ff6d"), 3.4),
-		Vector3(7.2, 2.35, -35.8)
-	)
+	var rr_mesh := TorusMesh.new()
+	rr_mesh.inner_radius = 0.34
+	rr_mesh.outer_radius = 0.44
+	_strager_radio_ring = _add_mesh(sec, rr_mesh, radio_mat, Vector3(7.2, 2.35, -35.8))
 	_strager_radio_ring.name = "StragerRadioRing"
 	_strager_radio_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_strager_radio_ring.visible = false
-	_strager_radio_label = _make_world_state_label(
-		sec, "StragerRadioLabel", Vector3(7.2, 2.85, -35.8), "○ RADIO EMERGENZA [OFF]", Color("#ffd6dc"), 20.0, 28
-	)
+	_strager_radio_label = Label3D.new()
+	_strager_radio_label.name = "StragerRadioLabel"
+	_strager_radio_label.position = Vector3(7.2, 3.05, -35.8)
+	sec.add_child(_strager_radio_label)
+	_refresh_strager_radio_visual()
 	(
 		_interactables
 		. append(
@@ -1023,29 +1098,22 @@ func _build_sector_4_exterior() -> void:
 	var tl_mesh := SphereMesh.new()
 	tl_mesh.radius = 0.14
 	tl_mesh.height = 0.28
-	_strager_tape_lamp = _add_mesh(
-		sec,
-		tl_mesh,
-		CharacterModelBuilder.make_pbr_mat(Color("#ff9d3b"), 0.2, 0.2, false, Color("#ff9d3b"), 3.0),
-		Vector3(7.2, 1.55, -53.0)
-	)
+	var tape_col := UiThemeFactory.resolve_semantic_color("tape_idle")
+	var tape_mat := CharacterModelBuilder.make_pbr_mat(tape_col, 0.2, 0.2, false, tape_col, 3.0)
+	_strager_tape_lamp = _add_mesh(sec, tl_mesh, tape_mat, Vector3(7.2, 1.55, -53.0))
 	_strager_tape_lamp.name = "StragerTapeLamp"
 	_strager_tape_lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var st_ring_mesh := TorusMesh.new()
-	st_ring_mesh.inner_radius = 0.20
-	st_ring_mesh.outer_radius = 0.27
-	_strager_tape_ring = _add_mesh(
-		sec,
-		st_ring_mesh,
-		CharacterModelBuilder.make_pbr_mat(Color("#b466ff"), 0.16, 0.2, false, Color("#b466ff"), 3.4),
-		Vector3(7.2, 1.55, -53.0)
-	)
+	var tr_mesh := TorusMesh.new()
+	tr_mesh.inner_radius = 0.24
+	tr_mesh.outer_radius = 0.32
+	_strager_tape_ring = _add_mesh(sec, tr_mesh, tape_mat, Vector3(7.2, 1.55, -53.0))
 	_strager_tape_ring.name = "StragerTapeRing"
 	_strager_tape_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_strager_tape_ring.visible = false
-	_strager_tape_label = _make_world_state_label(
-		sec, "StragerTapeLabel", Vector3(7.2, 2.02, -53.0), "■ NASTRO INVERSO [FERMO]", Color("#fff1cc"), 18.0, 28
-	)
+	_strager_tape_label = Label3D.new()
+	_strager_tape_label.name = "StragerTapeLabel"
+	_strager_tape_label.position = Vector3(7.2, 2.15, -53.0)
+	sec.add_child(_strager_tape_label)
+	_refresh_strager_tape_visual()
 	(
 		_interactables
 		. append(
@@ -1689,16 +1757,7 @@ func _execute_interaction() -> void:
 			_strager_events["strager_radio"] = true
 			GameState.add_combo_points(2)
 			AudioManager.play_sfx("radio_static")
-			if _strager_radio_lamp and is_instance_valid(_strager_radio_lamp):
-				_strager_radio_lamp.material_override = CharacterModelBuilder.make_pbr_mat(
-					Color("#39ff6d"), 0.2, 0.2, false, Color("#39ff6d"), 3.6
-				)
-				_strager_radio_lamp.scale = Vector3.ONE * 1.25
-			if _strager_radio_ring and is_instance_valid(_strager_radio_ring):
-				_strager_radio_ring.visible = true
-			if _strager_radio_label and is_instance_valid(_strager_radio_label):
-				_strager_radio_label.text = "★ RADIO EMERGENZA [ONLINE]"
-				_strager_radio_label.modulate = Color("#d8ffbf")
+			_refresh_strager_radio_visual()
 			_hud.show_toast("RADIO EMERGENZA ONLINE (+2 PT)")
 			(
 				_hud
@@ -1759,15 +1818,7 @@ func _execute_interaction() -> void:
 			_strager_events["strager_tape"] = true
 			GameState.add_combo_points(2)
 			AudioManager.play_sfx("tape_reverse")
-			if _strager_tape_lamp and is_instance_valid(_strager_tape_lamp):
-				_strager_tape_lamp.material_override = CharacterModelBuilder.make_pbr_mat(
-					Color("#b466ff"), 0.16, 0.2, false, Color("#b466ff"), 3.8
-				)
-			if _strager_tape_ring and is_instance_valid(_strager_tape_ring):
-				_strager_tape_ring.visible = true
-			if _strager_tape_label and is_instance_valid(_strager_tape_label):
-				_strager_tape_label.text = "▶ NASTRO INVERSO [IN PLAY]"
-				_strager_tape_label.modulate = Color("#e8ccff")
+			_refresh_strager_tape_visual()
 			_hud.show_toast("NASTRO INVERSO RIPRODOTTO (+2 PT)")
 			(
 				_hud

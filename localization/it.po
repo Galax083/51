@@ -2560,6 +2560,10 @@ msgid "Ruggito Kyokushin"
 msgstr "Ruggito Kyokushin"
 
 #: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_COLORBLIND_PALETTE"
+msgstr "Palette Colori (Daltonismo / Contrasto)"
+
+#: scripts/title/TitleScreen.gd
 #: scripts/ui/GameHud.gd
 msgid "SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS"
 msgstr "Durata Estesa Banner e Notifiche (2x)"
@@ -2571,6 +2575,14 @@ msgstr "Modalità Alto Contrasto (WCAG AAA — superfici opache, zero blur, bord
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_NOTE"
 msgstr "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi, dimezzano le scintille e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_PALETTE_DEFAULT"
+msgstr "Predefinita (Standard)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_PALETTE_OKABE_ITO"
+msgstr "Daltonismo — Okabe-Ito Alto Contrasto"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_REDUCE_FLASH"

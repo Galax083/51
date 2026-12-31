@@ -31,6 +31,12 @@ const UI_TEXT_SCALE_STEP: float = 0.05
 const CAPTION_SCALE_MIN: float = 0.75
 const CAPTION_SCALE_MAX: float = 2.0
 const CAPTION_SCALE_STEP: float = 0.05
+const COLORBLIND_PALETTE_DEFAULT: String = "default"
+const COLORBLIND_PALETTE_OKABE_ITO: String = "okabe_ito"
+const COLORBLIND_PALETTE_OPTIONS: Array[Dictionary] = [
+	{"id": COLORBLIND_PALETTE_DEFAULT, "label_key": "SETTINGS_ACCESS_PALETTE_DEFAULT"},
+	{"id": COLORBLIND_PALETTE_OKABE_ITO, "label_key": "SETTINGS_ACCESS_PALETTE_OKABE_ITO"},
+]
 const TOAST_MIN_DURATION: float = 3.5
 const BANNER_MIN_DURATION: float = 2.0
 const EXTENDED_NOTIFICATION_MULTIPLIER: float = 2.0
@@ -183,6 +189,7 @@ var locale_is_auto: bool = true
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
 var high_contrast_enabled: bool = false
+var colorblind_palette: String = COLORBLIND_PALETTE_DEFAULT
 var ui_text_scale: float = 1.0
 var captions_enabled: bool = false
 var sfx_captions_enabled: bool = true
@@ -204,6 +211,13 @@ var _progress_disk_writes: int = 0
 var _pending_recovery_uid: String = ""
 var _pending_recovery_is_legacy: bool = false
 var _pending_failed_profile_args: Dictionary = {}
+
+
+static func normalize_colorblind_palette(raw: Variant) -> String:
+	var val: String = str(raw).strip_edges().to_lower()
+	if val == COLORBLIND_PALETTE_OKABE_ITO:
+		return COLORBLIND_PALETTE_OKABE_ITO
+	return COLORBLIND_PALETTE_DEFAULT
 
 
 func _p_settings() -> String:
@@ -1228,6 +1242,9 @@ func _load_settings_cfg(path: String) -> void:
 	)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
 	high_contrast_enabled = bool(cfg.get_value("accessibility", "high_contrast_enabled", high_contrast_enabled))
+	colorblind_palette = normalize_colorblind_palette(
+		cfg.get_value("accessibility", "colorblind_palette", colorblind_palette)
+	)
 	ui_text_scale = clampf(
 		float(cfg.get_value("accessibility", "ui_text_scale", ui_text_scale)), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX
 	)
@@ -1393,6 +1410,7 @@ func save_settings(emit_failure: bool = true) -> Error:
 	cfg.set_value("accessibility", "screen_shake_percent", screen_shake_percent)
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
 	cfg.set_value("accessibility", "high_contrast_enabled", high_contrast_enabled)
+	cfg.set_value("accessibility", "colorblind_palette", colorblind_palette)
 	cfg.set_value("accessibility", "ui_text_scale", ui_text_scale)
 	cfg.set_value("accessibility", "captions_enabled", captions_enabled)
 	cfg.set_value("accessibility", "sfx_captions_enabled", sfx_captions_enabled)
@@ -2523,6 +2541,8 @@ func set_setting(key: String, value: Variant) -> void:
 			return
 		"high_contrast_enabled":
 			high_contrast_enabled = bool(value)
+		"colorblind_palette":
+			colorblind_palette = normalize_colorblind_palette(value)
 		"ui_text_scale":
 			ui_text_scale = clampf(float(value), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX)
 		"captions_enabled":

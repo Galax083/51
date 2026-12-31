@@ -2560,6 +2560,10 @@ msgid "Ruggito Kyokushin"
 msgstr "Kyokushin Roar"
 
 #: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_COLORBLIND_PALETTE"
+msgstr "Color Palette (Colorblind-Safe / Contrast)"
+
+#: scripts/title/TitleScreen.gd
 #: scripts/ui/GameHud.gd
 msgid "SETTINGS_ACCESS_EXTENDED_NOTIFICATIONS"
 msgstr "Extended Banner & Toast Duration (2x)"
@@ -2571,6 +2575,14 @@ msgstr "High Contrast Mode (WCAG AAA — opaque surfaces, zero blur, crisp borde
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_NOTE"
 msgstr "Accessibility options immediately reduce camera shake, hit-flash and OmniLight3D impact intensity, halve spark particles, and enable high-contrast opaque surfaces across all menus and HUD."
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_PALETTE_DEFAULT"
+msgstr "Default (Standard)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_PALETTE_OKABE_ITO"
+msgstr "Colorblind-Safe — Okabe-Ito High Contrast"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_REDUCE_FLASH"

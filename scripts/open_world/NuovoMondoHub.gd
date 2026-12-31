@@ -17,9 +17,7 @@ var _in_vehicle: bool = false
 var _interactables: Array[Dictionary] = []
 var _active_interactable: Dictionary = {}
 var _beacon_beams: Dictionary = {}
-var _beacon_labels: Dictionary = {}
-var _beacon_halos: Dictionary = {}
-var _beacon_names: Dictionary = {}
+var _beacon_visuals: Dictionary = {}
 var _projectiles: Array[Dictionary] = []
 var _vfx_list: Array[Dictionary] = []
 var _vfx_pool: VfxPool = null
@@ -59,6 +57,41 @@ func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
 	UiThemeFactory.refresh_node_high_contrast(self)
+	_refresh_all_beacon_visuals()
+
+
+func _refresh_beacon_visual(bid: String) -> void:
+	var vis: Dictionary = _beacon_visuals.get(bid, {})
+	if vis.is_empty():
+		return
+	var active := GameState.beacons_activated.has(bid)
+	var bcol := UiThemeFactory.resolve_semantic_color("beacon_active" if active else "beacon_inactive")
+	var beam: MeshInstance3D = vis.get("beam") as MeshInstance3D
+	if beam != null and is_instance_valid(beam):
+		beam.material_override = CharacterModelBuilder.make_pbr_mat(bcol, 0.1, 0.0, false, bcol, 4.0 if active else 3.8)
+		beam.scale = Vector3(1.45, 1.0, 1.45) if active else Vector3(0.75, 1.0, 0.75)
+	var inactive_shape: MeshInstance3D = vis.get("inactive_shape") as MeshInstance3D
+	if inactive_shape != null and is_instance_valid(inactive_shape):
+		inactive_shape.visible = not active
+		inactive_shape.material_override = CharacterModelBuilder.make_pbr_mat(bcol, 0.18, 0.25, false, bcol, 3.2)
+	var active_ring_h: MeshInstance3D = vis.get("active_ring_h") as MeshInstance3D
+	if active_ring_h != null and is_instance_valid(active_ring_h):
+		active_ring_h.visible = active
+		active_ring_h.material_override = CharacterModelBuilder.make_pbr_mat(bcol, 0.14, 0.2, false, bcol, 3.6)
+	var active_ring_v: MeshInstance3D = vis.get("active_ring_v") as MeshInstance3D
+	if active_ring_v != null and is_instance_valid(active_ring_v):
+		active_ring_v.visible = active
+		active_ring_v.material_override = CharacterModelBuilder.make_pbr_mat(bcol, 0.14, 0.2, false, bcol, 3.6)
+	var lbl: Label3D = vis.get("label") as Label3D
+	if lbl != null and is_instance_valid(lbl):
+		var bname := str(vis.get("name", bid))
+		var status_txt := ("[✓] %s\nATTIVO" % bname) if active else ("[▲] %s\nINATTIVO" % bname)
+		UiThemeFactory.configure_world_badge_label(lbl, status_txt, bcol, 95.0, 56, 0.018)
+
+
+func _refresh_all_beacon_visuals() -> void:
+	for bid in _beacon_visuals.keys():
+		_refresh_beacon_visual(str(bid))
 
 
 func _add_cylinder_collider(
@@ -88,59 +121,6 @@ func _add_box_collider(parent: Node3D, node_name: String, pos: Vector3, size: Ve
 	sb.add_child(col)
 	parent.add_child(sb)
 	return sb
-
-
-func _make_beacon_state_label(node_name: String, pos: Vector3) -> Label3D:
-	var lbl := Label3D.new()
-	lbl.name = node_name
-	lbl.position = pos
-	lbl.font_size = 44
-	lbl.outline_size = 12
-	lbl.outline_modulate = Color("#050a06")
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.visibility_range_end = 42.0
-	lbl.visibility_range_end_margin = 5.0
-	add_child(lbl)
-	return lbl
-
-
-func _make_beacon_active_halo(node_name: String, pos: Vector3) -> Node3D:
-	var halo := Node3D.new()
-	halo.name = node_name
-	halo.position = pos
-	var halo_mat := CharacterModelBuilder.make_pbr_mat(Color("#66ff33"), 0.12, 0.2, false, Color("#66ff33"), 3.6)
-	var ring_a := TorusMesh.new()
-	ring_a.inner_radius = 1.05
-	ring_a.outer_radius = 1.32
-	var mi_a := _add_mesh(halo, ring_a, halo_mat, Vector3.ZERO)
-	mi_a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var ring_b := TorusMesh.new()
-	ring_b.inner_radius = 0.72
-	ring_b.outer_radius = 0.94
-	var mi_b := _add_mesh(halo, ring_b, halo_mat, Vector3(0.0, 0.45, 0.0), Vector3(68.0, 0.0, 28.0))
-	mi_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(halo)
-	return halo
-
-
-func _apply_beacon_visual_state(bid: String, active: bool) -> void:
-	var bcol := Color("#66ff33") if active else Color("#ff2b4a")
-	var bm: MeshInstance3D = _beacon_beams.get(bid)
-	if bm and is_instance_valid(bm):
-		bm.material_override = CharacterModelBuilder.make_pbr_mat(bcol, 0.1, 0.0, false, bcol, 4.0 if active else 3.8)
-		bm.scale = Vector3(1.45, 1.0, 1.45) if active else Vector3(0.75, 1.0, 0.75)
-	var halo: Node3D = _beacon_halos.get(bid)
-	if halo and is_instance_valid(halo):
-		halo.visible = active
-	var lbl: Label3D = _beacon_labels.get(bid)
-	if lbl and is_instance_valid(lbl):
-		var bname := str(_beacon_names.get(bid, bid)).to_upper()
-		if active:
-			lbl.text = "★ %s\n[ATTIVO]" % bname
-			lbl.modulate = Color("#d8ffbf")
-		else:
-			lbl.text = "○ %s\n[INATTIVO]" % bname
-			lbl.modulate = Color("#ffd6dc")
 
 
 func _add_mesh(
@@ -484,26 +464,65 @@ func _build_world() -> void:
 	beam_mesh.top_radius = 0.22
 	beam_mesh.bottom_radius = 0.22
 	beam_mesh.height = 46.0
+	var inactive_diamond_mesh := BoxMesh.new()
+	inactive_diamond_mesh.size = Vector3(1.15, 1.15, 1.15)
+	var active_halo_mesh := TorusMesh.new()
+	active_halo_mesh.inner_radius = 0.95
+	active_halo_mesh.outer_radius = 1.35
 	for bd in beacon_defs:
 		var bid := str(bd["id"])
+		var bname := str(bd["name"])
 		var bx := float(bd["x"])
 		var bz := float(bd["z"])
 		var by := TerrainBuilder.get_height_at(bx, bz)
 		var bpos := Vector3(bx, by, bz)
 		var active := GameState.beacons_activated.has(bid)
-		var bcol := Color("#66ff33") if active else Color("#ff2b4a")
+		var bcol := UiThemeFactory.resolve_semantic_color("beacon_active" if active else "beacon_inactive")
 		_place_prop("radio_beacon", bid + "_Tower", bx, bz, 1.0, 0.0)
 		_add_cylinder_collider(self, bid + "_Col", bpos, 0.92, 8.5)
 		var beam_mat := CharacterModelBuilder.make_pbr_mat(bcol, 0.1, 0.0, false, bcol, 3.8)
 		var beam := _add_mesh(self, beam_mesh, beam_mat, bpos + Vector3(0, 32.0, 0))
 		beam.name = bid + "_Beam"
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var crown_pos := bpos + Vector3(0.0, 7.8, 0.0)
+		var inactive_shape := _add_mesh(
+			self,
+			inactive_diamond_mesh,
+			CharacterModelBuilder.make_pbr_mat(bcol, 0.18, 0.25, false, bcol, 3.2),
+			crown_pos,
+			Vector3(45.0, 45.0, 0.0)
+		)
+		inactive_shape.name = bid + "_InactiveDiamond"
+		inactive_shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var active_ring_h := _add_mesh(
+			self, active_halo_mesh, CharacterModelBuilder.make_pbr_mat(bcol, 0.14, 0.2, false, bcol, 3.6), crown_pos
+		)
+		active_ring_h.name = bid + "_ActiveHaloH"
+		active_ring_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var active_ring_v := _add_mesh(
+			self,
+			active_halo_mesh,
+			CharacterModelBuilder.make_pbr_mat(bcol, 0.14, 0.2, false, bcol, 3.6),
+			crown_pos,
+			Vector3(90.0, 0.0, 0.0)
+		)
+		active_ring_v.name = bid + "_ActiveHaloV"
+		active_ring_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var badge := Label3D.new()
+		badge.name = bid + "_StatusLabel"
+		badge.position = bpos + Vector3(0.0, 10.2, 0.0)
+		add_child(badge)
 		_beacon_beams[bid] = beam
-		_beacon_names[bid] = str(bd["name"])
-		_beacon_labels[bid] = _make_beacon_state_label(bid + "_StateLabel", bpos + Vector3(0.0, 9.6, 0.0))
-		_beacon_halos[bid] = _make_beacon_active_halo(bid + "_ActiveHalo", bpos + Vector3(0.0, 8.2, 0.0))
-		_apply_beacon_visual_state(bid, active)
-		_beacon_targets.append({"id": bid, "name": str(bd["name"]), "pos": bpos})
+		_beacon_visuals[bid] = {
+			"beam": beam,
+			"inactive_shape": inactive_shape,
+			"active_ring_h": active_ring_h,
+			"active_ring_v": active_ring_v,
+			"label": badge,
+			"name": bname,
+		}
+		_refresh_beacon_visual(bid)
+		_beacon_targets.append({"id": bid, "name": bname, "pos": bpos})
 		(
 			_interactables
 			. append(
@@ -511,7 +530,7 @@ func _build_world() -> void:
 					"id": bid,
 					"pos": bpos,
 					"radius": 4.8,
-					"prompt": "{INTERACT} Attiva %s" % str(bd["name"]),
+					"prompt": "{INTERACT} Attiva %s" % bname,
 					"type": "beacon",
 					"beacon_id": bid,
 				}
@@ -1101,14 +1120,14 @@ func _process(delta: float) -> void:
 		if is_instance_valid(fl) and fl.global_position.distance_squared_to(focus_pos) < 55.0 * 55.0:
 			fl.light_energy = float(fl_info["base"]) + sin(_time_acc * 7.5 + float(fl_info["phase"])) * 0.6
 
-	for halo_node in _beacon_halos.values():
-		var halo: Node3D = halo_node
-		if (
-			is_instance_valid(halo)
-			and halo.visible
-			and halo.global_position.distance_squared_to(focus_pos) < 65.0 * 65.0
-		):
-			halo.rotation.y += delta * 1.15
+	for vis in _beacon_visuals.values():
+		var ring_h: MeshInstance3D = vis.get("active_ring_h") as MeshInstance3D
+		if ring_h != null and is_instance_valid(ring_h) and ring_h.visible:
+			if ring_h.global_position.distance_squared_to(focus_pos) < 65.0 * 65.0:
+				ring_h.rotation.y += delta * 1.15
+				var ring_v: MeshInstance3D = vis.get("active_ring_v") as MeshInstance3D
+				if ring_v != null and is_instance_valid(ring_v):
+					ring_v.rotation.y += delta * 1.15
 
 	if _mokujin_rig and (_mokujin_hit_timer > 0.0 or focus_pos.distance_squared_to(_mokujin_pos) < 42.0 * 42.0):
 		if _mokujin_hit_timer > 0.0:
@@ -1261,6 +1280,6 @@ func _unhandled_input(event: InputEvent) -> void:
 					var bid := str(_active_interactable["beacon_id"])
 					if GameState.unlock_beacon(bid):
 						AudioManager.play_sfx("relay_on")
-						_apply_beacon_visual_state(bid, true)
+						_refresh_beacon_visual(bid)
 						_hud.show_toast("RADIO-FARO ATTIVO! +3 PT COMBO", 2.2)
 						_refresh_status()
