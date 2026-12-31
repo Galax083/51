@@ -9,13 +9,93 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ZERO_SHA = "0" * 40
 USER_AGENT = "TheSlaughterOut-PushChangelog/1.0"
+ALLOWED_DISCORD_WEBHOOK_HOSTS = frozenset(
+    {
+        "discord.com",
+        "discordapp.com",
+        "ptb.discord.com",
+        "canary.discord.com",
+    }
+)
+DISCORD_WEBHOOK_PATH_RE = re.compile(r"^/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$")
+_TELEGRAM_BOT_PATH_RE = re.compile(r"/bot([^/]+)/")
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise HTTPError(req.full_url, code, f"HTTP redirect ({code}) is not allowed", headers, fp)
+
+    def http_error_302(self, req, fp, code, msg, headers):
+        raise HTTPError(req.full_url, code, f"HTTP redirect ({code}) is not allowed", headers, fp)
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+
+_NO_REDIRECT_OPENER = build_opener(_NoRedirectHandler())
+
+
+def urlopen(request: Request, timeout: float = 20):
+    return _NO_REDIRECT_OPENER.open(request, timeout=timeout)
+
+
+def validate_discord_webhook_url(url: str) -> str:
+    if not url or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+        raise ValueError("Invalid DISCORD_WEBHOOK_URL: must be an HTTPS Discord webhook URL")
+    parsed = urlsplit(url)
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ValueError("Invalid DISCORD_WEBHOOK_URL: must be an HTTPS Discord webhook URL") from None
+    if (
+        parsed.scheme != "https"
+        or parsed.username is not None
+        or parsed.password is not None
+        or "@" in parsed.netloc
+        or port is not None
+        or parsed.hostname not in ALLOWED_DISCORD_WEBHOOK_HOSTS
+        or not DISCORD_WEBHOOK_PATH_RE.fullmatch(parsed.path)
+    ):
+        raise ValueError("Invalid DISCORD_WEBHOOK_URL: must be an HTTPS Discord webhook URL")
+    return url
+
+
+def _redact_secrets(text: str, secrets: Iterable[str]) -> str:
+    out = text
+    for secret in sorted({s for s in secrets if s}, key=len, reverse=True):
+        if secret in out:
+            out = out.replace(secret, "***REDACTED***")
+    return out
+
+
+def _collect_secrets(*extra: str) -> list[str]:
+    secrets: list[str] = []
+    candidates = [
+        *extra,
+        os.environ.get("DISCORD_WEBHOOK_URL", ""),
+        os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+    ]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        secrets.append(candidate)
+        parsed = urlsplit(candidate)
+        if "/api/webhooks/" in parsed.path:
+            parts = [part for part in parsed.path.split("/") if part]
+            if len(parts) >= 4 and parts[-1]:
+                secrets.append(parts[-1])
+        bot_match = _TELEGRAM_BOT_PATH_RE.search(parsed.path)
+        if bot_match and bot_match.group(1):
+            secrets.append(bot_match.group(1))
+    return secrets
 
 
 def git_output(*args: str) -> str:
@@ -121,17 +201,22 @@ def split_message(message: str, limit: int) -> list[str]:
 
 
 def post_json(url: str, payload: dict[str, object], service: str) -> None:
-    request = Request(
-        url,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "User-Agent": USER_AGENT,
-        },
-        method="POST",
-    )
+    if service == "Discord":
+        validate_discord_webhook_url(url)
+    secrets = _collect_secrets(url)
     try:
+        request = Request(
+            url,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": USER_AGENT,
+            },
+            method="POST",
+        )
         with urlopen(request, timeout=20) as response:
+            if 300 <= response.status < 400:
+                raise RuntimeError(f"{service} redirect rejected (HTTP {response.status})")
             if response.status < 200 or response.status >= 300:
                 raise RuntimeError(f"{service} returned HTTP {response.status}")
             if service == "Telegram":
@@ -139,9 +224,17 @@ def post_json(url: str, payload: dict[str, object], service: str) -> None:
                 if not isinstance(result, dict) or result.get("ok") is not True:
                     raise RuntimeError("Telegram rejected the message")
     except HTTPError as exc:
-        raise RuntimeError(f"{service} returned HTTP {exc.code}") from None
+        code = exc.code
+        exc.close()
+        if 300 <= code < 400:
+            raise RuntimeError(f"{service} redirect rejected (HTTP {code})") from None
+        raise RuntimeError(f"{service} returned HTTP {code}") from None
     except URLError as exc:
-        raise RuntimeError(f"{service} request failed: {exc.reason}") from None
+        reason = _redact_secrets(str(exc.reason), secrets)
+        raise RuntimeError(f"{service} request failed: {reason}") from None
+    except (ValueError, OSError) as exc:
+        reason = _redact_secrets(str(exc), secrets)
+        raise RuntimeError(f"{service} request failed: {reason}") from None
 
 
 def send_notifications(message: str) -> None:
@@ -163,6 +256,7 @@ def send_notifications(message: str) -> None:
         raise ValueError(f"Missing GitHub Actions secrets: {', '.join(missing)}")
     if not telegram_chat_id.lstrip("-").isdigit() or not telegram_thread_id.isdigit():
         raise ValueError("TELEGRAM_CHAT_ID and TELEGRAM_MESSAGE_THREAD_ID must be numeric")
+    validate_discord_webhook_url(discord_url)
 
     failures = []
     for chunk in split_message(message, 1900):
@@ -230,7 +324,8 @@ def main(argv: list[str] | None = None) -> int:
             send_notifications(args.message_file.read_text(encoding="utf-8"))
             print("Update sent to Discord and Telegram.")
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
-        print(f"::error::{exc}", file=sys.stderr)
+        redacted = _redact_secrets(str(exc), _collect_secrets())
+        print(f"::error::{redacted}", file=sys.stderr)
         return 1
     return 0
 
