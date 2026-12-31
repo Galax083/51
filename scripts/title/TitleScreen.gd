@@ -2047,6 +2047,47 @@ func _build_settings_accessibility_tab() -> void:
 	text_scale_row.add_child(text_scale_sl)
 	text_scale_row.add_child(text_scale_lbl)
 
+	var dur_row: HBoxContainer = _add_settings_row("Durata Notifiche, Toast e Banner (WCAG 2.2)")
+	var dur_opt: OptionButton = OptionButton.new()
+	dur_opt.name = "NotificationDurationOption"
+	dur_opt.custom_minimum_size = Vector2(300, 32)
+	var selected_dur_idx: int = 0
+	for i in range(GameState.NOTIFICATION_DURATION_OPTIONS.size()):
+		var scale_val: float = GameState.NOTIFICATION_DURATION_OPTIONS[i]
+		dur_opt.add_item(GameState.get_notification_duration_label(scale_val), i)
+		if is_equal_approx(GameState.notification_duration_scale, scale_val):
+			selected_dur_idx = i
+	dur_opt.select(selected_dur_idx)
+	dur_opt.item_selected.connect(
+		func(idx: int) -> void:
+			if idx >= 0 and idx < GameState.NOTIFICATION_DURATION_OPTIONS.size():
+				GameState.set_setting("notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx])
+				AudioManager.play_sfx("ui_beep")
+	)
+	dur_row.add_child(dur_opt)
+
+	var manual_round_chk: CheckButton = CheckButton.new()
+	manual_round_chk.name = "ManualRoundAdvanceChk"
+	manual_round_chk.text = "Avanzamento Round Manuale (attendi conferma tra i round del Torneo)"
+	manual_round_chk.button_pressed = GameState.manual_round_advance_enabled
+	manual_round_chk.toggled.connect(
+		func(pressed: bool) -> void:
+			GameState.set_setting("manual_round_advance_enabled", pressed)
+			AudioManager.play_sfx("ui_beep")
+	)
+	tab_root.add_child(manual_round_chk)
+
+	var disable_timer_chk: CheckButton = CheckButton.new()
+	disable_timer_chk.name = "DisableMatchTimerChk"
+	disable_timer_chk.text = "Disattiva Timer Round (Torneo Single-Player / Training)"
+	disable_timer_chk.button_pressed = GameState.disable_match_timer_enabled
+	disable_timer_chk.toggled.connect(
+		func(pressed: bool) -> void:
+			GameState.set_setting("disable_match_timer_enabled", pressed)
+			AudioManager.play_sfx("ui_beep")
+	)
+	tab_root.add_child(disable_timer_chk)
+
 	var captions_chk := CheckButton.new()
 	captions_chk.name = "CaptionsEnabledChk"
 	captions_chk.text = "Sottotitoli (Closed Captions — Annunciatore e Monitor Video)"

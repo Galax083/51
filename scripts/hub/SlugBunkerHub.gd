@@ -151,6 +151,9 @@ var _interact_prompt_lbl: Label = null
 var _toast_panel: PanelContainer = null
 var _toast_lbl: Label = null
 var _toast_timer: float = 0.0
+var _toast_sticky: bool = false
+var _log_overlay: NotificationLogOverlay = null
+var _log_overlay_open: bool = false
 var _tutorial_banner: PanelContainer = null
 var _tutorial_banner_title_lbl: Label = null
 var _tutorial_banner_desc_lbl: Label = null
@@ -235,6 +238,9 @@ func _ready() -> void:
 	_build_quick_menu()
 	_build_sealed_popup()
 	_build_exit_modal()
+	_log_overlay = NotificationLogOverlay.new()
+	_log_overlay.closed.connect(_on_log_overlay_closed)
+	_hud_layer.add_child(_log_overlay)
 	_build_save_recovery_modal()
 
 	RenderPipeline2026.configure_viewport(get_viewport())
@@ -1517,6 +1523,21 @@ func _build_quick_menu() -> void:
 	)
 	right_col.add_child(settings_btn)
 
+	var log_btn := _make_multi_menu_button(
+		"QuickNotificationLogBtn",
+		"REGISTRO NOTIFICHE [N]",
+		"Notifiche e combattimento",
+		UiThemeFactory.COL_CYAN,
+		false,
+		46.0
+	)
+	log_btn.pressed.connect(
+		func() -> void:
+			toggle_quick_menu(false)
+			toggle_notification_log(true)
+	)
+	right_col.add_child(log_btn)
+
 	var exit_btn := _make_multi_menu_button(
 		"QuickExitGameBtn", "DISCONNETTI / ESCI", "", UiThemeFactory.COL_DANGER, false, 42.0
 	)
@@ -2025,6 +2046,7 @@ func _has_any_modal_open() -> bool:
 		or _bunker_file_open
 		or _sealed_popup_open
 		or _exit_modal_open
+		or _log_overlay_open
 	)
 
 
@@ -2115,16 +2137,68 @@ func _close_exit_modal() -> void:
 	ensure_camera_active()
 
 
-func show_toast(msg: String, duration: float = 2.4) -> void:
+func show_toast(msg: String, duration: float = 2.4, category: String = "hub") -> void:
+	var low_msg: String = msg.to_lower()
+	var eff_cat: String = category
+	if (
+		eff_cat == "hub"
+		and (
+			low_msg.contains("errore")
+			or low_msg.contains("negato")
+			or low_msg.contains("fallit")
+			or low_msg.contains("non valid")
+		)
+	):
+		eff_cat = "error"
+	GameState.log_notification(msg, eff_cat, "SlugBunkerHub")
 	if _toast_panel == null or _toast_lbl == null:
 		return
-	_toast_lbl.text = msg
+	var eff_dur: float = GameState.get_scaled_notification_duration(GameState.get_toast_duration(duration))
+	_toast_sticky = eff_dur < 0.0
+	_toast_lbl.text = ("%s  [B: Chiudi]" % msg) if _toast_sticky else msg
 	_toast_panel.visible = true
-	_toast_timer = GameState.get_toast_duration(duration)
-	set_process(true)
+	if _toast_sticky:
+		_toast_timer = 0.0
+		set_process(false)
+	else:
+		_toast_timer = eff_dur
+		set_process(true)
+
+
+func dismiss_toast() -> void:
+	_toast_sticky = false
+	_toast_timer = 0.0
+	if _toast_panel != null:
+		_toast_panel.visible = false
+	set_process(false)
+
+
+func toggle_notification_log(force_state: Variant = null) -> void:
+	if _log_overlay == null:
+		return
+	var next: bool = (not _log_overlay_open) if force_state == null else bool(force_state)
+	_log_overlay_open = next
+	if next:
+		if _quick_menu_open:
+			toggle_quick_menu(false)
+		_log_overlay.open_log()
+		if _player != null:
+			_sync_player_modal_lock()
+			_player.set_mouse_capture(false)
+	else:
+		_log_overlay.close_log()
+
+
+func _on_log_overlay_closed() -> void:
+	_log_overlay_open = false
+	_sync_player_modal_lock()
+	ensure_camera_active()
 
 
 func _process(delta: float) -> void:
+	if _toast_sticky:
+		set_process(false)
+		return
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
@@ -2137,6 +2211,10 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _save_recovery_open and _save_recovery_modal != null and _save_recovery_modal.visible:
 		if _save_recovery_focus_scope.handle_input(event):
+			return
+	if _log_overlay_open and _log_overlay != null:
+		if _log_overlay.handle_overlay_input(event):
+			get_viewport().set_input_as_handled()
 			return
 	if _exit_modal_open and _exit_modal != null and _exit_modal.visible:
 		if _exit_modal_focus_scope.handle_input(event):
@@ -2158,9 +2236,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		):
 			get_viewport().set_input_as_handled()
 		return
-
+	if _log_overlay_open and _log_overlay != null:
+		if _log_overlay.handle_overlay_input(event):
+			get_viewport().set_input_as_handled()
+		return
 	if _id_me_open:
 		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			if ke.physical_keycode == KEY_N and not _overlay_open and not _sealed_popup_open and not _exit_modal_open:
+				toggle_notification_log()
+				get_viewport().set_input_as_handled()
+				return
+			if ke.physical_keycode == KEY_B and _toast_sticky:
+				dismiss_toast()
+				get_viewport().set_input_as_handled()
+				return
 
 	if _sealed_popup_open:
 		if (

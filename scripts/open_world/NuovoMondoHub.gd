@@ -725,7 +725,7 @@ func _spawn_actors() -> void:
 	_player.auto_cam_changed.connect(
 		func(on: bool):
 			if _hud:
-				_hud.show_toast("AUTO-CAM: %s" % ("ATTIVA" if on else "DISATTIVA"), 1.6)
+				_hud.show_toast("AUTO-CAM: %s" % ("ATTIVA" if on else "DISATTIVA"), 1.6, "world", "NuovoMondoHub")
 	)
 	add_child(_player)
 
@@ -745,7 +745,10 @@ func _on_player_attack(char_id: String, move_info: Dictionary, origin: Vector3, 
 	if not mname.is_empty() and _hud:
 		var slbl := str(move_info.get("step_label", ""))
 		_hud.show_toast(
-			("» %s [%s]" % [mname.to_upper(), slbl]) if not slbl.is_empty() else ("» %s" % mname.to_upper()), 1.1
+			("» %s [%s]" % [mname.to_upper(), slbl]) if not slbl.is_empty() else ("» %s" % mname.to_upper()),
+			1.1,
+			"combat",
+			"NuovoMondoHub"
 		)
 
 	var proj_count := int(move_info.get("proj_count", 0))
@@ -1093,9 +1096,10 @@ func _update_compass(focus_pos: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	if _hud != null and _hud.is_blocking_input():
+		return
 	_time_acc += delta
 	var focus_pos: Vector3 = _buggy.global_position if _in_vehicle else _player.global_position
-
 	for fl_info in _flicker_lights:
 		var fl: OmniLight3D = fl_info["light"]
 		if is_instance_valid(fl) and fl.global_position.distance_squared_to(focus_pos) < 55.0 * 55.0:
@@ -1256,11 +1260,11 @@ func _unhandled_input(event: InputEvent) -> void:
 							break
 					AudioManager.play_music(str(tracks[idx]["id"]))
 					AudioManager.play_sfx("relay_on")
-					_hud.show_toast("JUKEBOX: %s" % str(tracks[idx]["title"]), 2.2)
+					_hud.show_toast("JUKEBOX: %s" % str(tracks[idx]["title"]), 2.2, "world", "NuovoMondoHub")
 				"beacon":
 					var bid := str(_active_interactable["beacon_id"])
 					if GameState.unlock_beacon(bid):
 						AudioManager.play_sfx("relay_on")
 						_apply_beacon_visual_state(bid, true)
-						_hud.show_toast("RADIO-FARO ATTIVO! +3 PT COMBO", 2.2)
+						_hud.show_toast("RADIO-FARO ATTIVO! +3 PT COMBO", 2.2, "world", "NuovoMondoHub")
 						_refresh_status()

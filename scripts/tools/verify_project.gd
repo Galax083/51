@@ -1254,10 +1254,25 @@ func _ready() -> void:
 	var old_flash := GameState.reduce_flash_enabled
 	var old_hc := GameState.high_contrast_enabled
 	var old_text_scale: float = GameState.ui_text_scale
+	var old_notif_scale: float = GameState.notification_duration_scale
+	var old_manual_round: bool = GameState.manual_round_advance_enabled
+	var old_disable_timer: bool = GameState.disable_match_timer_enabled
+	var defaults_timing_ok: bool = (
+		is_equal_approx(old_notif_scale, 1.0) and not old_manual_round and not old_disable_timer
+	)
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
 	GameState.set_setting("high_contrast_enabled", true)
 	GameState.set_setting("ui_text_scale", 1.5)
+	GameState.set_setting("notification_duration_scale", 2.0)
+	var scale_2x_ok: bool = is_equal_approx(GameState.get_scaled_notification_duration(1.5), 3.0)
+	GameState.set_setting("notification_duration_scale", 3.0)
+	var scale_3x_ok: bool = is_equal_approx(GameState.get_scaled_notification_duration(1.5), 4.5)
+	GameState.set_setting("notification_duration_scale", 0.0)
+	var sticky_ok: bool = GameState.is_notification_sticky() and GameState.get_scaled_notification_duration(1.5) < 0.0
+	GameState.set_setting("notification_duration_scale", 2.0)
+	GameState.set_setting("manual_round_advance_enabled", true)
+	GameState.set_setting("disable_match_timer_enabled", true)
 	_check(
 		(
 			is_equal_approx(GameState.screen_shake_percent, 0.25)
@@ -1266,6 +1281,37 @@ func _ready() -> void:
 		),
 		"Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, high_contrast_enabled) OK"
 	)
+	_check(
+		(
+			defaults_timing_ok
+			and scale_2x_ok
+			and scale_3x_ok
+			and sticky_ok
+			and GameState.manual_round_advance_enabled
+			and GameState.disable_match_timer_enabled
+		),
+		(
+			"Accessibilità timing WCAG 2.2 (notification_duration_scale 1x/2x/3x/Sticky, "
+			+ "manual_round_advance_enabled, disable_match_timer_enabled) OK"
+		)
+	)
+
+	# Shared Notification & Combat Log ring buffer (cap 100, reverse chronological, structured announcement)
+	GameState.clear_message_log()
+	for msg_idx in range(115):
+		GameState.log_notification("MSG_%d" % msg_idx, "combat", "VerifyProject")
+	var log_rev: Array[Dictionary] = GameState.get_message_log(true)
+	var msg_log_ok: bool = (
+		log_rev.size() == GameState.MESSAGE_LOG_MAX_ENTRIES
+		and str(log_rev[0].get("message", "")) == "MSG_114"
+		and str(log_rev[log_rev.size() - 1].get("message", "")) == "MSG_15"
+		and GameState.get_last_status_announcement().contains("[VerifyProject | COMBAT] MSG_114")
+	)
+	_check(
+		msg_log_ok,
+		"Registro Notifiche condiviso (ring buffer cap 100, ordine cronologico inverso, annuncio strutturato WCAG 4.1.3) OK"
+	)
+	GameState.clear_message_log()
 	var scale_ok: bool = (
 		is_equal_approx(GameState.ui_text_scale, 1.5)
 		and UiThemeFactory.scaled_font_size(10) >= 21
@@ -1331,6 +1377,9 @@ func _ready() -> void:
 	GameState.reduce_flash_enabled = false
 	GameState.high_contrast_enabled = false
 	GameState.ui_text_scale = 1.0
+	GameState.notification_duration_scale = 1.0
+	GameState.manual_round_advance_enabled = false
+	GameState.disable_match_timer_enabled = false
 	GameState.load_data()
 	var roundtrip_ok: bool = (
 		GameState.agent_tag == "TEST-V14"
@@ -1339,6 +1388,9 @@ func _ready() -> void:
 		and GameState.reduce_flash_enabled
 		and GameState.high_contrast_enabled
 		and is_equal_approx(GameState.ui_text_scale, 1.5)
+		and is_equal_approx(GameState.notification_duration_scale, 2.0)
+		and GameState.manual_round_advance_enabled
+		and GameState.disable_match_timer_enabled
 	)
 	_check(
 		files_exist and json_ok and cfg_ok and no_tmp and roundtrip_ok,
@@ -1351,6 +1403,9 @@ func _ready() -> void:
 	GameState.reduce_flash_enabled = old_flash
 	GameState.high_contrast_enabled = old_hc
 	GameState.ui_text_scale = old_text_scale
+	GameState.notification_duration_scale = old_notif_scale
+	GameState.manual_round_advance_enabled = old_manual_round
+	GameState.disable_match_timer_enabled = old_disable_timer
 	if not temp_uid_v14.is_empty():
 		_remove_dir_recursive("%s/%s" % [GameState.PROFILES_DIR, temp_uid_v14])
 		_restore_active_profile_cfg(had_active_cfg_v14, prev_active_cfg_v14)
@@ -1374,6 +1429,17 @@ func _ready() -> void:
 	var hud_active_toast := hud_v16.is_processing()
 	hud_v16._process(GameState.get_toast_duration(0.2) + 0.1)
 	var hud_idle_after := not hud_v16.is_processing()
+	GameState.notification_duration_scale = 0.0
+	hud_v16.show_toast("STICKY TEST", 0.2)
+	hud_v16._process(5.0)
+	var hud_sticky_held: bool = hud_v16._toast_label.visible and hud_v16._toast_sticky
+	hud_v16.dismiss_toast()
+	var hud_sticky_dismissed: bool = not hud_v16._toast_label.visible and not hud_v16._toast_sticky
+	hud_v16.toggle_notification_log(true)
+	var hud_log_open: bool = hud_v16._log_overlay != null and hud_v16._log_overlay.visible and hud_v16._paused
+	hud_v16.toggle_notification_log(false)
+	var hud_log_closed: bool = hud_v16._log_overlay != null and not hud_v16._log_overlay.visible and not hud_v16._paused
+	GameState.notification_duration_scale = 1.0
 	hud_v16.free()
 	_check(
 		hud_idle_boot and hud_active_toast and hud_idle_after,
@@ -1381,6 +1447,10 @@ func _ready() -> void:
 			"GameHud idle _process fix OK (boot=%s active=%s after=%s)"
 			% [str(hud_idle_boot), str(hud_active_toast), str(hud_idle_after)]
 		)
+	)
+	_check(
+		hud_sticky_held and hud_sticky_dismissed and hud_log_open and hud_log_closed,
+		"GameHud Sticky Toast & NotificationLogOverlay pause/resume OK"
 	)
 
 	var gkeys := ["kbm", "kbm_only", "ps", "xbox", "switch", "steam_deck", "gamepad"]
@@ -1685,6 +1755,42 @@ func _ready() -> void:
 		_check(
 			slowmo_on and slowmo_off and dbl_ko and to_ok and rematch_ok,
 			"Round State Machine: KO slow-mo, Double KO, Time Over e Rivincita Istantanea OK"
+		)
+
+		# Accessibility timing in TournamentMatch: timer disable, manual round advance, sticky banner
+		GameState.disable_match_timer_enabled = true
+		GameState.manual_round_advance_enabled = true
+		GameState.notification_duration_scale = 0.0
+		mv16._phase = "fight"
+		mv16._round_timer = 0.2
+		mv16._process(1.0)
+		var timer_disabled_ok: bool = mv16._phase == "fight" and mv16._timer_lbl.text == "∞"
+		mv16._flash_banner("GUARD BREAK!", 0.65)
+		var sticky_banner_ok: bool = (
+			mv16._flash_sticky and mv16._banner_lbl.visible and mv16._banner_lbl.offset_top >= 100
+		)
+		mv16.dismiss_sticky_banners()
+		var sticky_banner_dismiss_ok: bool = not mv16._flash_sticky and not mv16._banner_lbl.visible
+		mv16._phase = "round_end"
+		mv16._phase_timer = 0.1
+		mv16._process(2.0)
+		var manual_round_paused_ok: bool = mv16._phase == "round_end" and mv16._awaiting_manual_round_advance
+		var manual_round_advanced_ok: bool = mv16.advance_round_manually() and mv16._phase != "round_end"
+		GameState.disable_match_timer_enabled = false
+		GameState.manual_round_advance_enabled = false
+		GameState.notification_duration_scale = 1.0
+		_check(
+			(
+				timer_disabled_ok
+				and sticky_banner_ok
+				and sticky_banner_dismiss_ok
+				and manual_round_paused_ok
+				and manual_round_advanced_ok
+			),
+			(
+				"TournamentMatch WCAG 2.2: disable_match_timer_enabled, "
+				+ "manual_round_advance_enabled e sticky top-edge banner OK"
+			)
 		)
 		mv16.free()
 

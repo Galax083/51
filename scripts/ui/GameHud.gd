@@ -31,6 +31,8 @@ var _combo_tween: Tween
 var _rank_label: Label
 var _toast_label: Label
 var _toast_timer: float = 0.0
+var _toast_sticky: bool = false
+var _log_overlay: NotificationLogOverlay = null
 
 var _dialogue_panel: PanelContainer
 var _dialogue_speaker: Label
@@ -153,21 +155,34 @@ func _refresh_device_ui() -> void:
 
 
 func _process(delta: float) -> void:
-	if _toast_timer <= 0.0:
+	if _toast_sticky or _toast_timer <= 0.0:
 		set_process(false)
 		return
 	_toast_timer -= delta
 	if _toast_timer <= 0.0:
+		_toast_timer = 0.0
+		_hide_toast_visual()
+		set_process(false)
+
+
+func _hide_toast_visual() -> void:
+	if _toast_label:
 		_toast_label.visible = false
 		if _toast_label.has_meta("island_panel"):
 			var ip: PanelContainer = _toast_label.get_meta("island_panel")
 			if is_instance_valid(ip):
 				ip.visible = false
-		set_process(false)
+
+
+func dismiss_toast() -> void:
+	_toast_sticky = false
+	_toast_timer = 0.0
+	_hide_toast_visual()
+	set_process(false)
 
 
 func is_blocking_input() -> bool:
-	return _dialogue_panel.visible or _overlay_layer.visible
+	return _dialogue_panel.visible or _overlay_layer.visible or (_log_overlay != null and _log_overlay.visible)
 
 
 func _build_ui() -> void:
@@ -499,6 +514,10 @@ func _build_ui() -> void:
 	_overlay_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_overlay_scroll.add_child(_overlay_body)
 
+	_log_overlay = NotificationLogOverlay.new()
+	_log_overlay.closed.connect(_on_log_overlay_closed)
+	_root.add_child(_log_overlay)
+
 
 func update_active_character(char_id: String) -> void:
 	_last_char_id = char_id
@@ -633,8 +652,14 @@ func set_prompt(text: String) -> void:
 	_prompt_label.text = formatted
 
 
-func show_toast(text: String, duration: float = 2.6) -> void:
-	_toast_label.text = InputPromptManager.format_tokens(text)
+func show_toast(
+	text: String, duration: float = 2.6, category: String = "prologue", source: String = "BunkerPrologue"
+) -> void:
+	var formatted: String = InputPromptManager.format_tokens(text)
+	GameState.log_notification(formatted, category, source)
+	var eff_dur: float = GameState.get_scaled_notification_duration(GameState.get_toast_duration(duration))
+	_toast_sticky = eff_dur < 0.0
+	_toast_label.text = ("%s  [B: Chiudi]" % formatted) if _toast_sticky else formatted
 	_toast_label.visible = true
 	if _toast_label.has_meta("island_panel"):
 		var ip: PanelContainer = _toast_label.get_meta("island_panel")
@@ -645,8 +670,43 @@ func show_toast(text: String, duration: float = 2.6) -> void:
 				ip.scale = Vector2(0.88, 0.88)
 				var tw := create_tween()
 				tw.tween_property(ip, "scale", Vector2.ONE, 0.16)
-	_toast_timer = GameState.get_toast_duration(duration)
-	set_process(true)
+	if _toast_sticky:
+		_toast_timer = 0.0
+		set_process(false)
+	else:
+		_toast_timer = eff_dur
+		set_process(true)
+
+
+func toggle_notification_log(force_state: Variant = null) -> void:
+	if _log_overlay == null or _overlay_kind == "karma":
+		return
+	var next: bool = (not _log_overlay.visible) if force_state == null else bool(force_state)
+	if next:
+		var was_blocking: bool = is_blocking_input()
+		if _overlay_layer != null and _overlay_layer.visible:
+			_overlay_layer.visible = false
+			_overlay_kind = ""
+			_overlay_focus_scope.close(false)
+		_paused = true
+		pause_toggled.emit(true)
+		_log_overlay.open_log()
+		if _prompt_panel:
+			_prompt_panel.visible = not _last_prompt_raw.is_empty() and not is_blocking_input()
+		if not was_blocking:
+			overlay_visibility_changed.emit(true)
+	else:
+		_log_overlay.close_log()
+
+
+func _on_log_overlay_closed() -> void:
+	if _prompt_panel:
+		_prompt_panel.visible = not _last_prompt_raw.is_empty() and not is_blocking_input()
+	if _paused and (_overlay_layer == null or not _overlay_layer.visible):
+		_paused = false
+		pause_toggled.emit(false)
+	if not is_blocking_input():
+		overlay_visibility_changed.emit(false)
 
 
 func show_combo(count: int, finisher_text: String = "") -> void:
@@ -734,6 +794,8 @@ func _set_overlay_open(is_open: bool) -> void:
 func close_overlay() -> void:
 	if _overlay_kind == "karma":
 		return
+	if _log_overlay != null and _log_overlay.visible:
+		_log_overlay.close_log()
 	_overlay_kind = ""
 	_overlay_focus_scope.close(true)
 	if _paused:
@@ -982,6 +1044,50 @@ func show_pause() -> void:
 	notif_dur_chk.toggled.connect(func(v: bool): GameState.set_setting("extended_notification_duration_enabled", v))
 	_overlay_body.add_child(notif_dur_chk)
 
+	var dur_row := UiThemeFactory.make_hbox(10)
+	_overlay_body.add_child(dur_row)
+	var dur_lbl := Label.new()
+	dur_lbl.text = "Durata Notifiche / Banner:"
+	dur_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_label(dur_lbl)
+	dur_row.add_child(dur_lbl)
+	var dur_opt := OptionButton.new()
+	dur_opt.name = "PauseNotificationDurationOption"
+	dur_opt.custom_minimum_size = Vector2(260, 30)
+	var sel_idx: int = 0
+	for i in range(GameState.NOTIFICATION_DURATION_OPTIONS.size()):
+		var sc: float = GameState.NOTIFICATION_DURATION_OPTIONS[i]
+		dur_opt.add_item(GameState.get_notification_duration_label(sc), i)
+		if is_equal_approx(GameState.notification_duration_scale, sc):
+			sel_idx = i
+	dur_opt.select(sel_idx)
+	dur_opt.item_selected.connect(
+		func(idx: int) -> void:
+			if idx >= 0 and idx < GameState.NOTIFICATION_DURATION_OPTIONS.size():
+				GameState.set_setting("notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx])
+	)
+	dur_row.add_child(dur_opt)
+
+	var manual_round_chk := CheckButton.new()
+	manual_round_chk.name = "PauseManualRoundAdvanceChk"
+	manual_round_chk.text = "Avanzamento Round Manuale (Torneo)"
+	manual_round_chk.button_pressed = GameState.manual_round_advance_enabled
+	manual_round_chk.toggled.connect(func(v: bool) -> void: GameState.set_setting("manual_round_advance_enabled", v))
+	_overlay_body.add_child(manual_round_chk)
+
+	var disable_timer_chk := CheckButton.new()
+	disable_timer_chk.name = "PauseDisableMatchTimerChk"
+	disable_timer_chk.text = "Disattiva Timer Round (Torneo SP / Training)"
+	disable_timer_chk.button_pressed = GameState.disable_match_timer_enabled
+	disable_timer_chk.toggled.connect(func(v: bool) -> void: GameState.set_setting("disable_match_timer_enabled", v))
+	_overlay_body.add_child(disable_timer_chk)
+
+	var log_btn := Button.new()
+	log_btn.name = "PauseNotificationLogBtn"
+	log_btn.text = "REGISTRO NOTIFICHE E COMBATTIMENTO [N]"
+	log_btn.pressed.connect(func() -> void: toggle_notification_log(true))
+	_overlay_body.add_child(log_btn)
+
 	var res_btn := Button.new()
 	res_btn.name = "PauseResumeBtn"
 	res_btn.text = tr("HUD_BTN_RESUME")
@@ -1036,12 +1142,31 @@ func show_karma_choice() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _log_overlay != null and _log_overlay.visible:
+		if _log_overlay.handle_overlay_input(event):
+			get_viewport().set_input_as_handled()
+			return
 	if _overlay_layer != null and _overlay_layer.visible:
 		if _overlay_focus_scope.handle_input(event, _overlay_scroll):
 			return
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _log_overlay != null and _log_overlay.visible:
+		if _log_overlay.handle_overlay_input(event):
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			if ke.physical_keycode == KEY_N and _overlay_kind != "karma":
+				toggle_notification_log()
+				get_viewport().set_input_as_handled()
+				return
+			if ke.physical_keycode == KEY_B and _toast_sticky:
+				dismiss_toast()
+				get_viewport().set_input_as_handled()
+				return
 	if (
 		_overlay_layer != null
 		and _overlay_layer.visible

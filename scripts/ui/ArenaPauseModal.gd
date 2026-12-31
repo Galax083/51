@@ -9,6 +9,7 @@ signal mode_action_requested
 signal training_panel_requested
 signal tutorial_skip_requested
 signal return_to_hub_requested
+signal notification_log_requested
 
 var _focus_scope: UiFocusManager.UiFocusScope = UiFocusManager.UiFocusScope.new()
 var _modal_panel: PanelContainer = null
@@ -19,6 +20,7 @@ var _mode_badge_lbl: Label = null
 var _main_content: HBoxContainer = null
 var _resume_btn: Button = null
 var _movelist_btn: Button = null
+var _notif_log_btn: Button = null
 var _training_panel_btn: Button = null
 var _tutorial_skip_btn: Button = null
 var _mode_action_btn: Button = null
@@ -31,6 +33,7 @@ var _forfeit_confirm_btn: Button = null
 
 var _settings_checks: Dictionary = {}
 var _preset_chk: CheckButton = null
+var _notif_dur_opt: OptionButton = null
 
 var _movelist_view: VBoxContainer = null
 var _movelist_scroll: ScrollContainer = null
@@ -157,6 +160,13 @@ func _build_ui() -> void:
 	_movelist_btn.pressed.connect(_open_movelist_view)
 	actions_col.add_child(_movelist_btn)
 
+	_notif_log_btn = Button.new()
+	_notif_log_btn.name = "TournamentPauseLogBtn"
+	_notif_log_btn.text = "REGISTRO NOTIFICHE E COMBATTIMENTO [N]"
+	_notif_log_btn.custom_minimum_size = Vector2(0, 40)
+	_notif_log_btn.pressed.connect(_on_notification_log_pressed)
+	actions_col.add_child(_notif_log_btn)
+
 	_training_panel_btn = Button.new()
 	_training_panel_btn.name = "TrainingPanelButton"
 	_training_panel_btn.text = "PANNELLO ALLENAMENTO"
@@ -254,6 +264,8 @@ func _build_ui() -> void:
 		{"key": "volumetric_fog_enabled", "label": "Nebbia Volumetrica"},
 		{"key": "outline_enabled", "label": "Contorni 3D Stilizzati"},
 		{"key": "gore_enabled", "label": "Gore / Fatality Splatter"},
+		{"key": "manual_round_advance_enabled", "label": "Avanzamento Round Manuale"},
+		{"key": "disable_match_timer_enabled", "label": "Disattiva Timer Round (SP / Training)"},
 	]
 	_settings_checks.clear()
 	for td: Dictionary in toggle_defs:
@@ -264,6 +276,22 @@ func _build_ui() -> void:
 		chk.toggled.connect(_on_setting_toggled.bind(setting_key))
 		settings_col.add_child(chk)
 		_settings_checks[setting_key] = chk
+
+	var dur_row := UiThemeFactory.make_hbox(8)
+	settings_col.add_child(dur_row)
+	var dur_lbl := Label.new()
+	dur_lbl.text = "Durata Avvisi:"
+	dur_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiThemeFactory.apply_body(dur_lbl, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	dur_row.add_child(dur_lbl)
+	_notif_dur_opt = OptionButton.new()
+	_notif_dur_opt.name = "TournamentPauseDurationOption"
+	_notif_dur_opt.custom_minimum_size = Vector2(210, 28)
+	for i in range(GameState.NOTIFICATION_DURATION_OPTIONS.size()):
+		var sc: float = GameState.NOTIFICATION_DURATION_OPTIONS[i]
+		_notif_dur_opt.add_item(GameState.get_notification_duration_label(sc), i)
+	_notif_dur_opt.item_selected.connect(_on_notification_duration_selected)
+	dur_row.add_child(_notif_dur_opt)
 
 	_preset_chk = CheckButton.new()
 	_preset_chk.name = "SettingToggle_input_preset"
@@ -422,11 +450,24 @@ func _sync_settings_from_state() -> void:
 			chk.set_pressed_no_signal(bool(gs.get(setting_key)))
 	if _preset_chk != null and is_instance_valid(_preset_chk) and "input_preset" in gs:
 		_preset_chk.set_pressed_no_signal(str(gs.get("input_preset")) == "keyboard_only")
+	if _notif_dur_opt != null and is_instance_valid(_notif_dur_opt) and "notification_duration_scale" in gs:
+		var cur_scale: float = float(gs.get("notification_duration_scale"))
+		for i in range(GameState.NOTIFICATION_DURATION_OPTIONS.size()):
+			if is_equal_approx(cur_scale, GameState.NOTIFICATION_DURATION_OPTIONS[i]):
+				_notif_dur_opt.select(i)
+				break
 
 
 func _on_setting_toggled(enabled: bool, setting_key: String) -> void:
 	if has_node("/root/GameState"):
 		get_node("/root/GameState").call("set_setting", setting_key, enabled)
+
+
+func _on_notification_duration_selected(idx: int) -> void:
+	if has_node("/root/GameState") and idx >= 0 and idx < GameState.NOTIFICATION_DURATION_OPTIONS.size():
+		get_node("/root/GameState").call(
+			"set_setting", "notification_duration_scale", GameState.NOTIFICATION_DURATION_OPTIONS[idx]
+		)
 
 
 func _on_input_preset_toggled(keyboard_only: bool) -> void:
@@ -438,6 +479,10 @@ func _on_input_preset_toggled(keyboard_only: bool) -> void:
 
 func _on_resume_pressed() -> void:
 	resume_requested.emit()
+
+
+func _on_notification_log_pressed() -> void:
+	notification_log_requested.emit()
 
 
 func _on_mode_action_pressed() -> void:
