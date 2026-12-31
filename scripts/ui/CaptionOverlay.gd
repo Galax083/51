@@ -10,10 +10,19 @@ signal caption_displayed(entry: Dictionary)
 const MAX_VISIBLE_CAPTIONS: int = 3
 const BASE_FONT_SIZE: int = 17
 const DEFAULT_DURATION: float = 2.4
+const DEFAULT_BOTTOM_INSET: float = 78.0
+const DEFAULT_BAND_HEIGHT: float = 162.0
+const TOP_SAFE_FALLBACK_MARGIN: float = 20.0
+const VIEWPORT_EDGE_MARGIN: float = 16.0
 
 var _root: Control = null
+var _anchor_box: MarginContainer = null
+var _center: CenterContainer = null
 var _stack: VBoxContainer = null
 var _entries: Array[Dictionary] = []
+var _bottom_blockers: Array[Control] = []
+var _using_top_fallback: bool = false
+var _layout_refresh_queued: bool = false
 
 
 func _ready() -> void:
@@ -22,11 +31,13 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	_connect_signals()
+	refresh_safe_band()
 	set_process(false)
 
 
 func _exit_tree() -> void:
 	_disconnect_signals()
+	_clear_bottom_blockers()
 	clear_captions()
 
 
@@ -41,6 +52,11 @@ func _connect_signals() -> void:
 		var cb_set := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb_set):
 			gs.connect("settings_changed", cb_set)
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var cb_vp := Callable(self, "_on_blocker_changed")
+		if vp.has_signal("size_changed") and not vp.is_connected("size_changed", cb_vp):
+			vp.connect("size_changed", cb_vp)
 
 
 func _disconnect_signals() -> void:
@@ -54,6 +70,11 @@ func _disconnect_signals() -> void:
 		var cb_set := Callable(self, "_on_settings_changed")
 		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb_set):
 			gs.disconnect("settings_changed", cb_set)
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var cb_vp := Callable(self, "_on_blocker_changed")
+		if vp.has_signal("size_changed") and vp.is_connected("size_changed", cb_vp):
+			vp.disconnect("size_changed", cb_vp)
 
 
 func _build_ui() -> void:
@@ -64,27 +85,212 @@ func _build_ui() -> void:
 	UiThemeFactory.apply_shared_theme(_root)
 	add_child(_root)
 
-	var anchor_box := UiThemeFactory.make_margin(64, 0, 64, 0)
-	anchor_box.name = "CaptionAnchorMargin"
-	anchor_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	anchor_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	anchor_box.offset_top = -240.0
-	anchor_box.offset_bottom = -78.0
-	anchor_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(anchor_box)
+	_anchor_box = UiThemeFactory.make_margin(64, 0, 64, 0)
+	_anchor_box.name = "CaptionAnchorMargin"
+	_anchor_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_anchor_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_anchor_box.offset_top = -(DEFAULT_BOTTOM_INSET + DEFAULT_BAND_HEIGHT)
+	_anchor_box.offset_bottom = -DEFAULT_BOTTOM_INSET
+	_anchor_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_anchor_box)
 
-	var center := CenterContainer.new()
-	center.name = "CaptionCenter"
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_SHRINK_END
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	anchor_box.add_child(center)
+	_center = CenterContainer.new()
+	_center.name = "CaptionCenter"
+	_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_center.size_flags_vertical = Control.SIZE_SHRINK_END
+	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anchor_box.add_child(_center)
 
 	_stack = UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
 	_stack.name = "CaptionStack"
 	_stack.alignment = BoxContainer.ALIGNMENT_END
 	_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(_stack)
+	_center.add_child(_stack)
+
+
+func register_bottom_blocker(ctrl: Control) -> void:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
+	_prune_invalid_blockers()
+	if _bottom_blockers.has(ctrl):
+		_schedule_safe_band_refresh()
+		return
+	_bottom_blockers.append(ctrl)
+	var cb_changed := Callable(self, "_on_blocker_changed")
+	if not ctrl.is_connected("visibility_changed", cb_changed):
+		ctrl.connect("visibility_changed", cb_changed)
+	if not ctrl.is_connected("resized", cb_changed):
+		ctrl.connect("resized", cb_changed)
+	var cb_exit := Callable(self, "_on_blocker_tree_exiting").bind(ctrl)
+	if not ctrl.is_connected("tree_exiting", cb_exit):
+		ctrl.connect("tree_exiting", cb_exit)
+	refresh_safe_band()
+	_schedule_safe_band_refresh()
+
+
+func unregister_bottom_blocker(ctrl: Control) -> void:
+	if ctrl != null and is_instance_valid(ctrl):
+		var cb_changed := Callable(self, "_on_blocker_changed")
+		if ctrl.is_connected("visibility_changed", cb_changed):
+			ctrl.disconnect("visibility_changed", cb_changed)
+		if ctrl.is_connected("resized", cb_changed):
+			ctrl.disconnect("resized", cb_changed)
+		var cb_exit := Callable(self, "_on_blocker_tree_exiting").bind(ctrl)
+		if ctrl.is_connected("tree_exiting", cb_exit):
+			ctrl.disconnect("tree_exiting", cb_exit)
+	var idx: int = _bottom_blockers.find(ctrl)
+	if idx >= 0:
+		_bottom_blockers.remove_at(idx)
+	_prune_invalid_blockers()
+	refresh_safe_band()
+	_schedule_safe_band_refresh()
+
+
+func _clear_bottom_blockers() -> void:
+	var copy: Array[Control] = _bottom_blockers.duplicate()
+	for ctrl: Control in copy:
+		unregister_bottom_blocker(ctrl)
+	_bottom_blockers.clear()
+
+
+func _prune_invalid_blockers() -> void:
+	for i in range(_bottom_blockers.size() - 1, -1, -1):
+		var ctrl: Control = _bottom_blockers[i]
+		if ctrl == null or not is_instance_valid(ctrl):
+			_bottom_blockers.remove_at(i)
+
+
+func _on_blocker_changed() -> void:
+	refresh_safe_band()
+	_schedule_safe_band_refresh()
+
+
+func _on_blocker_tree_exiting(ctrl: Control) -> void:
+	unregister_bottom_blocker(ctrl)
+
+
+func _schedule_safe_band_refresh() -> void:
+	if _layout_refresh_queued:
+		return
+	_layout_refresh_queued = true
+	call_deferred("_run_deferred_safe_band_refresh")
+
+
+func _run_deferred_safe_band_refresh() -> void:
+	_layout_refresh_queued = false
+	refresh_safe_band()
+
+
+func is_using_top_fallback() -> bool:
+	return _using_top_fallback
+
+
+func _get_viewport_size() -> Vector2:
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var sz: Vector2 = vp.get_visible_rect().size
+		if sz.x > 0.0 and sz.y > 0.0:
+			return sz
+	return Vector2(1280.0, 720.0)
+
+
+func _get_viewport_height() -> float:
+	return _get_viewport_size().y
+
+
+func _get_caption_card_width() -> float:
+	var vp_w: float = _get_viewport_size().x
+	return clampf(vp_w - 180.0, 260.0, 740.0)
+
+
+func _estimate_caption_capacity_height() -> float:
+	var font_px: float = float(_get_caption_font_size())
+	var per_card_h: float = font_px * 1.6 + 20.0
+	return per_card_h * float(MAX_VISIBLE_CAPTIONS) + float(UiThemeFactory.SPACE_SM) * float(MAX_VISIBLE_CAPTIONS - 1)
+
+
+func _estimate_required_caption_height() -> float:
+	var stack_h: float = 0.0
+	if _stack != null and is_instance_valid(_stack):
+		stack_h = _stack.get_combined_minimum_size().y
+	var font_px: float = float(_get_caption_font_size())
+	var per_card_h: float = font_px * 1.45 + 18.0
+	var count: int = maxi(1, _entries.size())
+	var est_h: float = per_card_h * float(count) + float(UiThemeFactory.SPACE_SM) * float(maxi(0, count - 1))
+	return maxf(stack_h, est_h)
+
+
+func refresh_safe_band() -> void:
+	if _anchor_box == null or not is_instance_valid(_anchor_box):
+		return
+	_prune_invalid_blockers()
+	var card_w: float = _get_caption_card_width()
+	for entry: Dictionary in _entries:
+		var card: PanelContainer = entry.get("panel", null) as PanelContainer
+		var lbl: Label = entry.get("label", null) as Label
+		if card != null and is_instance_valid(card):
+			card.custom_minimum_size = Vector2(card_w, 0.0)
+		if lbl != null and is_instance_valid(lbl):
+			lbl.custom_minimum_size = Vector2(maxf(220.0, card_w - 36.0), 0.0)
+	var vp_h: float = _get_viewport_height()
+	var clearance: float = float(UiThemeFactory.SPACE_MD)
+	var max_blocker_bottom_occupied: float = 0.0
+	for ctrl: Control in _bottom_blockers:
+		if ctrl == null or not is_instance_valid(ctrl):
+			continue
+		if not ctrl.is_inside_tree() or not ctrl.is_visible_in_tree():
+			continue
+		var rect: Rect2 = ctrl.get_global_rect()
+		var occupied: float = 0.0
+		if rect.size.y > 0.0:
+			occupied = clampf(vp_h - rect.position.y, 0.0, vp_h)
+		else:
+			var min_h: float = ctrl.get_combined_minimum_size().y
+			var bottom_gap: float = maxf(0.0, -ctrl.offset_bottom)
+			occupied = clampf(bottom_gap + min_h, 0.0, vp_h)
+		if occupied > max_blocker_bottom_occupied:
+			max_blocker_bottom_occupied = occupied
+
+	var target_bottom_inset: float = DEFAULT_BOTTOM_INSET
+	if max_blocker_bottom_occupied > 0.0:
+		target_bottom_inset = maxf(DEFAULT_BOTTOM_INSET, max_blocker_bottom_occupied + clearance)
+
+	var needed_h: float = _estimate_required_caption_height()
+	var capacity_h: float = maxf(needed_h, _estimate_caption_capacity_height())
+	var available_above: float = vp_h - target_bottom_inset - TOP_SAFE_FALLBACK_MARGIN
+	var use_top: bool = max_blocker_bottom_occupied > 0.0 and available_above < capacity_h
+	_using_top_fallback = use_top
+
+	if use_top:
+		while _entries.size() > 1 and _estimate_required_caption_height() > available_above:
+			_remove_entry_at(0)
+		needed_h = _estimate_required_caption_height()
+		_anchor_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		_anchor_box.grow_vertical = Control.GROW_DIRECTION_END
+		_anchor_box.offset_left = 0.0
+		_anchor_box.offset_right = 0.0
+		_anchor_box.offset_top = TOP_SAFE_FALLBACK_MARGIN
+		var max_top_bottom: float = maxf(TOP_SAFE_FALLBACK_MARGIN + 40.0, vp_h - target_bottom_inset)
+		_anchor_box.offset_bottom = minf(max_top_bottom, TOP_SAFE_FALLBACK_MARGIN + needed_h)
+		if _center != null and is_instance_valid(_center):
+			_center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		if _stack != null and is_instance_valid(_stack):
+			_stack.alignment = BoxContainer.ALIGNMENT_BEGIN
+		return
+
+	var band_h: float = minf(
+		maxf(DEFAULT_BAND_HEIGHT, needed_h), maxf(40.0, vp_h - target_bottom_inset - VIEWPORT_EDGE_MARGIN)
+	)
+	_anchor_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_anchor_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_anchor_box.offset_left = 0.0
+	_anchor_box.offset_right = 0.0
+	_anchor_box.offset_bottom = -target_bottom_inset
+	_anchor_box.offset_top = -(target_bottom_inset + band_h)
+	if _center != null and is_instance_valid(_center):
+		_center.size_flags_vertical = Control.SIZE_SHRINK_END
+	if _stack != null and is_instance_valid(_stack):
+		_stack.alignment = BoxContainer.ALIGNMENT_END
 
 
 func _on_audio_caption_emitted(
@@ -104,6 +310,8 @@ func _on_settings_changed() -> void:
 			_remove_entry_at(i)
 		else:
 			_style_entry(_entries[i])
+	refresh_safe_band()
+	_schedule_safe_band_refresh()
 
 
 func _is_captions_enabled() -> bool:
@@ -233,10 +441,11 @@ func push_caption(
 	while _entries.size() >= MAX_VISIBLE_CAPTIONS:
 		_remove_entry_at(0)
 
+	var card_w: float = _get_caption_card_width()
 	var card := PanelContainer.new()
 	card.name = "CaptionCard_" + cue_id
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.custom_minimum_size = Vector2(260, 0)
+	card.custom_minimum_size = Vector2(card_w, 0)
 
 	var margin := UiThemeFactory.make_margin(14, 6, 14, 6)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -247,7 +456,7 @@ func push_caption(
 	lbl.text = display_text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.custom_minimum_size = Vector2(220, 0)
+	lbl.custom_minimum_size = Vector2(maxf(220.0, card_w - 36.0), 0)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(lbl)
 
@@ -265,6 +474,8 @@ func push_caption(
 	}
 	_style_entry(entry)
 	_entries.append(entry)
+	refresh_safe_band()
+	_schedule_safe_band_refresh()
 	set_process(true)
 	(
 		caption_displayed
@@ -316,6 +527,7 @@ func _remove_entry_at(idx: int) -> void:
 		card.queue_free()
 	if _entries.is_empty():
 		set_process(false)
+	_schedule_safe_band_refresh()
 
 
 func clear_captions() -> void:

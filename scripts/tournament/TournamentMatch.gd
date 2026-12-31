@@ -161,6 +161,7 @@ var _movelist_panel: PanelContainer
 var _movelist_body: Label
 var _movelist_slot: int = 1
 var _pause_overlay: MatchPauseOverlay = null
+var _controls_dock_panel: PanelContainer = null
 var _pause_hold_panel: PanelContainer = null
 var _pause_hold_bar: UiThemeFactory.SegmentedBar = null
 var _pause_hold_lbl: Label = null
@@ -190,6 +191,7 @@ var _last_round_sec: int = -1
 
 # Training Room (04) state & UI
 var _training_panel: PanelContainer
+var _training_scroll: ScrollContainer = null
 var _training_first_focus: Control = null
 var _training_panel_hdr: Label = null
 var _drill_retry_btn: Button = null
@@ -268,6 +270,12 @@ var _tutorial_exit_btn: Button = null
 
 func _exit_tree() -> void:
 	_cancel_pause_hold()
+	if has_node("/root/CaptionOverlay"):
+		var cap: Node = get_node("/root/CaptionOverlay")
+		if _controls_dock_panel != null and is_instance_valid(_controls_dock_panel):
+			cap.call("unregister_bottom_blocker", _controls_dock_panel)
+		if _pause_hold_panel != null and is_instance_valid(_pause_hold_panel):
+			cap.call("unregister_bottom_blocker", _pause_hold_panel)
 	_clear_callout_lanes()
 	if _pause_overlay != null and is_instance_valid(_pause_overlay):
 		_pause_overlay.close_immediate(false)
@@ -1059,6 +1067,7 @@ func _build_hud(arena_id: String) -> void:
 	hud_vbox.add_child(mid_row)
 
 	var left_col := UiThemeFactory.make_vbox(4)
+	left_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid_row.add_child(left_col)
 
@@ -1170,6 +1179,9 @@ func _build_hud(arena_id: String) -> void:
 	dock_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_vbox.add_child(dock_panel)
+	_controls_dock_panel = dock_panel
+	if has_node("/root/CaptionOverlay"):
+		get_node("/root/CaptionOverlay").call("register_bottom_blocker", _controls_dock_panel)
 
 	var dock_row := UiThemeFactory.make_hbox(10)
 	dock_row.name = "ControlsDockRow"
@@ -1304,10 +1316,13 @@ func _build_hud(arena_id: String) -> void:
 	_pause_hold_panel = PanelContainer.new()
 	_pause_hold_panel.name = "PauseHoldBadge"
 	_pause_hold_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_pause_hold_panel.offset_left = -310
+	_pause_hold_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_pause_hold_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_pause_hold_panel.offset_left = -20
 	_pause_hold_panel.offset_right = -20
-	_pause_hold_panel.offset_top = -84
+	_pause_hold_panel.offset_top = -20
 	_pause_hold_panel.offset_bottom = -20
+	_pause_hold_panel.custom_minimum_size = Vector2(290, 0)
 	_pause_hold_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiThemeFactory.apply_panel_style(
 		_pause_hold_panel,
@@ -1315,6 +1330,8 @@ func _build_hud(arena_id: String) -> void:
 	)
 	_pause_hold_panel.visible = false
 	root.add_child(_pause_hold_panel)
+	if has_node("/root/CaptionOverlay"):
+		get_node("/root/CaptionOverlay").call("register_bottom_blocker", _pause_hold_panel)
 
 	var hold_vb := UiThemeFactory.make_vbox(5)
 	hold_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1325,11 +1342,12 @@ func _build_hud(arena_id: String) -> void:
 		"caption",
 		UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else UiThemeFactory.COL_TEXT,
 		UiThemeFactory.HUD_MAX_TEXT_SCALE,
-		false
+		true
 	)
 	hold_vb.add_child(_pause_hold_lbl)
 
 	_pause_hold_bar = UiThemeFactory.SegmentedBar.new(12, Color("#39ff14"), Vector2(250, 10))
+	_pause_hold_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pause_hold_bar.ratio = 0.0
 	hold_vb.add_child(_pause_hold_bar)
 
@@ -1365,21 +1383,21 @@ func _build_training_controls(parent: Control) -> void:
 		UiThemeFactory.make_dark_glass_panel_style(UiThemeFactory.COL_ACCENT, Color(0.025, 0.045, 0.038, 0.88), 1)
 	)
 	_training_panel.name = "TrainingControlPanel"
-	_training_panel.custom_minimum_size = Vector2(262, 0)
+	_training_panel.custom_minimum_size = Vector2(276, 0)
 	_training_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(_training_panel)
 
-	var sc := ScrollContainer.new()
-	sc.name = "TrainingControlScroll"
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.follow_focus = true
-	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_training_panel.add_child(sc)
+	_training_scroll = ScrollContainer.new()
+	_training_scroll.name = "TrainingControlScroll"
+	_training_scroll.follow_focus = true
+	_training_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_training_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_training_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_training_panel.add_child(_training_scroll)
 
 	var vb := UiThemeFactory.make_vbox(5)
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(vb)
+	_training_scroll.add_child(vb)
 
 	_training_panel_hdr = UiThemeFactory.make_label(
 		InputPromptManager.format_tokens("04 STANZA ALLENAMENTO {TRAINING_PANEL}"),
@@ -1607,33 +1625,31 @@ func _build_training_controls(parent: Control) -> void:
 	hb_chk.toggled.connect(toggle_debug_boxes)
 	vb.add_child(hb_chk)
 
-	var training_focusables: Array[Control] = [
-		p_opt,
-		d_opt,
-		m_opt,
-		_training_rec_btn,
-		_training_play_btn,
-	]
+	var slot_btns_row: Array = []
 	for s_btn: Button in _training_slot_btns:
-		training_focusables.append(s_btn)
-	training_focusables.append_array(
-		[
-			_training_slot_toggle_btn,
-			_training_slot_random_btn,
-			rev_opt,
-			_training_save_state_btn,
-			_training_load_state_btn,
-			_training_pos_left_btn,
-			_training_pos_center_btn,
-			_training_pos_right_btn,
-			_training_reset_btn,
-			_training_regen_hp_btn,
-			_training_regen_sp_btn,
-			_training_regen_jp_btn,
-			_training_regen_sub_btn,
-			tel_chk,
-			hb_chk
-		]
+		slot_btns_row.append(s_btn)
+	var training_rows: Array = [
+		[p_opt],
+		[d_opt],
+		[m_opt],
+		[_training_rec_btn, _training_play_btn],
+	]
+	if not slot_btns_row.is_empty():
+		training_rows.append(slot_btns_row)
+	(
+		training_rows
+		. append_array(
+			[
+				[_training_slot_toggle_btn, _training_slot_random_btn],
+				[rev_opt],
+				[_training_save_state_btn, _training_load_state_btn],
+				[_training_pos_left_btn, _training_pos_center_btn, _training_pos_right_btn],
+				[_training_reset_btn],
+				[_training_regen_hp_btn, _training_regen_sp_btn, _training_regen_jp_btn, _training_regen_sub_btn],
+				[tel_chk],
+				[hb_chk],
+			]
+		)
 	)
 	if _arena_id_cached == "owl_cave_arena":
 		var cage_chk := CheckButton.new()
@@ -1643,9 +1659,9 @@ func _build_training_controls(parent: Control) -> void:
 		cage_chk.button_pressed = GameState.owl_cave_cage_enabled
 		cage_chk.toggled.connect(func(on: bool) -> void: set_owl_cave_cage_enabled(on))
 		vb.add_child(cage_chk)
-		training_focusables.append(cage_chk)
+		training_rows.append([cage_chk])
 	_training_first_focus = p_opt
-	_wire_vertical_focus_chain(training_focusables)
+	UiFocusManager.wire_row_matrix(training_rows, true)
 
 	_refresh_training_panel_buttons()
 
@@ -4383,7 +4399,7 @@ func _input(event: InputEvent) -> void:
 				if vp_tr != null:
 					vp_tr.set_input_as_handled()
 				return
-		if _training_focus_scope.handle_input(event):
+		if _training_focus_scope.handle_input(event, _training_scroll):
 			return
 	if _is_training and not _is_pause_or_movelist_open() and (_reconnect_modal == null or not _reconnect_modal.visible):
 		if _handle_training_shortcut_event(event):
@@ -5038,6 +5054,7 @@ func _set_training_panel_open(open: bool) -> void:
 			if (_training_first_focus != null and UiFocusManager.is_control_focusable(_training_first_focus))
 			else UiFocusManager.find_first_focusable(_training_panel)
 		)
+		_training_focus_scope.set_scroll_container(_training_scroll)
 		_training_focus_scope.open(_training_panel, initial_ctrl, initial_ctrl)
 		if initial_ctrl != null:
 			UiFocusManager.safe_grab_focus(initial_ctrl)

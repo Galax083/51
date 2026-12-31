@@ -8,6 +8,7 @@ signal overlay_visibility_changed(is_open: bool)
 signal party_character_selected(char_id: String)
 
 var _root: Control
+var _party_grid: GridContainer
 var _party_buttons: Dictionary = {}
 var _active_portrait_slot: Control
 var _active_label: Label
@@ -34,6 +35,7 @@ var _toast_timer: float = 0.0
 
 var _dialogue_panel: PanelContainer
 var _dialogue_speaker: Label
+var _dialogue_scroll: ScrollContainer
 var _dialogue_text: Label
 var _dialogue_next_btn: Button
 var _dialogue_queue: Array[Dictionary] = []
@@ -76,12 +78,24 @@ func _ready() -> void:
 		GameState.locale_changed.connect(_on_locale_changed)
 	if not GameState.settings_changed.is_connected(_on_settings_changed):
 		GameState.settings_changed.connect(_on_settings_changed)
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.has_signal("size_changed") and not vp.is_connected("size_changed", _on_viewport_size_changed):
+		vp.connect("size_changed", _on_viewport_size_changed)
 	_refresh_device_ui()
 	set_process(false)
 
 
 func _exit_tree() -> void:
 	_overlay_focus_scope.close(false)
+	if has_node("/root/CaptionOverlay"):
+		var cap: Node = get_node("/root/CaptionOverlay")
+		if _prompt_panel != null and is_instance_valid(_prompt_panel):
+			cap.call("unregister_bottom_blocker", _prompt_panel)
+		if _dialogue_panel != null and is_instance_valid(_dialogue_panel):
+			cap.call("unregister_bottom_blocker", _dialogue_panel)
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.has_signal("size_changed") and vp.is_connected("size_changed", _on_viewport_size_changed):
+		vp.disconnect("size_changed", _on_viewport_size_changed)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
 		var cb := Callable(self, "_on_settings_changed")
@@ -92,10 +106,60 @@ func _exit_tree() -> void:
 			gs.disconnect("locale_changed", cb_loc)
 
 
+func _on_viewport_size_changed() -> void:
+	_update_dialogue_panel_height()
+
+
 func _on_settings_changed() -> void:
 	if _root and is_instance_valid(_root):
 		UiThemeFactory.apply_shared_theme(_root)
 	UiThemeFactory.refresh_node_high_contrast(self)
+	_update_party_grid_columns()
+	_update_dialogue_panel_height()
+	call_deferred("_update_dialogue_panel_height")
+
+
+func _update_party_grid_columns() -> void:
+	if _party_grid == null or not is_instance_valid(_party_grid):
+		return
+	var text_scale: float = clampf(float(GameState.ui_text_scale), 1.0, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	var full_cols: int = maxi(1, GameDatabase.PLAYABLE_PROLOGUE_IDS.size())
+	_party_grid.columns = 2 if text_scale > 1.2 else full_cols
+
+
+func _update_dialogue_panel_height() -> void:
+	if _dialogue_panel == null or not is_instance_valid(_dialogue_panel):
+		return
+	if _dialogue_scroll == null or not is_instance_valid(_dialogue_scroll):
+		return
+	var vp: Viewport = get_viewport()
+	var vp_h: float = vp.get_visible_rect().size.y if (vp != null and vp.get_visible_rect().size.y > 0.0) else 720.0
+	var max_panel_h: float = clampf(vp_h * 0.36, 150.0, 280.0)
+	var speaker_h: float = (
+		_dialogue_speaker.get_combined_minimum_size().y
+		if (_dialogue_speaker != null and is_instance_valid(_dialogue_speaker))
+		else 22.0
+	)
+	var btn_h: float = (
+		_dialogue_next_btn.get_combined_minimum_size().y
+		if (_dialogue_next_btn != null and is_instance_valid(_dialogue_next_btn))
+		else 34.0
+	)
+	var chrome_h: float = speaker_h + btn_h + float(UiThemeFactory.SPACE_SM) * 2.0 + 36.0
+	var max_scroll_h: float = maxf(48.0, max_panel_h - chrome_h)
+	var desired_text_h: float = 48.0
+	if _dialogue_text != null and is_instance_valid(_dialogue_text):
+		var text_min_h: float = _dialogue_text.get_combined_minimum_size().y
+		var line_count: int = maxi(1, _dialogue_text.get_line_count())
+		var font_px: float = float(
+			UiThemeFactory.scaled_font_size(UiThemeFactory.FONT_SUBHEADING, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+		)
+		var line_h: float = font_px * 1.38
+		desired_text_h = maxf(text_min_h, float(line_count) * line_h + 8.0)
+	var scroll_h: float = clampf(desired_text_h, 48.0, max_scroll_h)
+	_dialogue_scroll.custom_minimum_size = Vector2(0.0, scroll_h)
+	var target_panel_h: float = clampf(chrome_h + scroll_h, 132.0, max_panel_h)
+	_dialogue_panel.offset_top = _dialogue_panel.offset_bottom - target_panel_h
 
 
 func _on_locale_changed(_new_locale: String) -> void:
@@ -185,11 +249,27 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
+	# Width-aware top layout band (Top-left fighter card | DynamicIslandToast | Top-right protocol card)
+	var top_margin := UiThemeFactory.make_margin(20, 18, 20, 0)
+	top_margin.name = "TopHudSafeMargin"
+	top_margin.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_margin.grow_vertical = Control.GROW_DIRECTION_END
+	top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(top_margin)
+
+	var top_band := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_MD)
+	top_band.name = "TopHudBand"
+	top_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_margin.add_child(top_band)
+
 	# Top-left CRT fighter card
 	var top_left := UiThemeFactory.make_panel("default", Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1)
-	top_left.position = Vector2(20, 18)
-	top_left.custom_minimum_size = Vector2(390, 0)
-	_root.add_child(top_left)
+	top_left.name = "TopLeftHudCard"
+	top_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_left.size_flags_stretch_ratio = 1.15
+	top_left.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	top_left.custom_minimum_size = Vector2(300, 0)
+	top_band.add_child(top_left)
 	UiThemeFactory.add_corner_brackets(top_left, UiThemeFactory.COL_ACCENT, 18.0, 1.2)
 
 	var tl_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
@@ -241,7 +321,7 @@ func _build_ui() -> void:
 	energy_row.add_child(_energy_title_label)
 
 	_energy_bar = UiThemeFactory.SegmentedBar.new(
-		16, UiThemeFactory.COL_ACCENT, Vector2(200, 12), "Energia combattente"
+		16, UiThemeFactory.COL_ACCENT, Vector2(120, 12), "Energia combattente"
 	)
 	_energy_bar.name = "EnergyBar"
 	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -271,8 +351,11 @@ func _build_ui() -> void:
 	)
 	UiThemeFactory.apply_panel_style(seg_wrap, seg_sb)
 	tl_vb.add_child(seg_wrap)
-	var party_row := UiThemeFactory.make_hbox(UiThemeFactory.SPACE_XS)
-	seg_wrap.add_child(party_row)
+	_party_grid = UiThemeFactory.make_grid(4, UiThemeFactory.SPACE_XS, UiThemeFactory.SPACE_XS)
+	_party_grid.name = "PartyRowGrid"
+	_party_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seg_wrap.add_child(_party_grid)
+	_update_party_grid_columns()
 
 	for i in range(GameDatabase.PLAYABLE_PROLOGUE_IDS.size()):
 		var cid := GameDatabase.PLAYABLE_PROLOGUE_IDS[i]
@@ -294,19 +377,43 @@ func _build_ui() -> void:
 				party_character_selected.emit(cid)
 				btn.set_pressed_no_signal(cid == _last_char_id)
 		)
-		party_row.add_child(btn)
+		_party_grid.add_child(btn)
 		_party_buttons[cid] = btn
+
+	# Dynamic Island toast (top-center slot inside width-aware top band)
+	var top_center := VBoxContainer.new()
+	top_center.name = "TopCenterSlot"
+	top_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_center.size_flags_stretch_ratio = 1.0
+	top_center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	top_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_band.add_child(top_center)
+
+	var island := UiThemeFactory.make_panel("island", UiThemeFactory.COL_ACCENT)
+	island.name = "DynamicIslandToast"
+	island.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	island.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	island.custom_minimum_size = Vector2(0, 0)
+	island.visible = false
+	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_center.add_child(island)
+	_toast_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiThemeFactory.set_accessible_label(_toast_label, "Notifica HUD")
+	UiThemeFactory.set_accessibility_live(_toast_label, AccessibilityServer.LIVE_POLITE)
+	_toast_label.visible = false
+	island.add_child(_toast_label)
+	_toast_label.set_meta("island_panel", island)
 
 	# Top-right protocol card
 	var top_right := UiThemeFactory.make_panel("default", Color(1.0, 1.0, 1.0, 0.22), UiThemeFactory.COL_BG, 1)
-	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_right.offset_left = -360
-	top_right.offset_right = -20
-	top_right.offset_top = 18
-	top_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	top_right.grow_vertical = Control.GROW_DIRECTION_END
-	top_right.custom_minimum_size = Vector2(340, 0)
-	_root.add_child(top_right)
+	top_right.name = "TopRightHudCard"
+	top_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_right.size_flags_stretch_ratio = 1.0
+	top_right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	top_right.custom_minimum_size = Vector2(280, 0)
+	top_band.add_child(top_right)
 	UiThemeFactory.add_corner_brackets(top_right, UiThemeFactory.COL_CYAN, 18.0, 1.2)
 
 	var tr_vb := UiThemeFactory.make_vbox(UiThemeFactory.SPACE_SM)
@@ -324,8 +431,9 @@ func _build_ui() -> void:
 	tr_hdr.add_child(status_pill)
 
 	_relay_bar = UiThemeFactory.SegmentedBar.new(
-		12, UiThemeFactory.COL_ACCENT, Vector2(300, 12), "Progresso Radio-Fari"
+		12, UiThemeFactory.COL_ACCENT, Vector2(180, 12), "Progresso Radio-Fari"
 	)
+	_relay_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_relay_bar.ratio = 0.0
 	_relay_bar.set_accessible_value("Progresso Radio-Fari", "0 su %d" % _last_relays_total)
 	tr_vb.add_child(_relay_bar)
@@ -359,28 +467,6 @@ func _build_ui() -> void:
 	_combo_label.visible = false
 	_root.add_child(_combo_label)
 
-	# Dynamic Island toast (top-center)
-	var island := UiThemeFactory.make_panel("island", UiThemeFactory.COL_ACCENT)
-	island.name = "DynamicIslandToast"
-	island.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	island.offset_left = -220
-	island.offset_right = 220
-	island.offset_top = 18
-	island.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	island.grow_vertical = Control.GROW_DIRECTION_END
-	island.custom_minimum_size = Vector2(420, 0)
-	island.visible = false
-	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(island)
-	_toast_label = UiThemeFactory.make_label("", "label", UiThemeFactory.COL_TEXT, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiThemeFactory.set_accessible_label(_toast_label, "Notifica HUD")
-	UiThemeFactory.set_accessibility_live(_toast_label, AccessibilityServer.LIVE_POLITE)
-	_toast_label.visible = false
-	island.add_child(_toast_label)
-	_toast_label.set_meta("island_panel", island)
-
 	# Optional bottom-right speedometer pill (hidden by default)
 	_speed_pill = PanelContainer.new()
 	_speed_pill.name = "SpeedometerPill"
@@ -404,6 +490,7 @@ func _build_ui() -> void:
 
 	# Context prompt pill
 	_prompt_panel = UiThemeFactory.make_panel("island", UiThemeFactory.COL_ACCENT)
+	_prompt_panel.name = "InteractionPromptPanel"
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -300
 	_prompt_panel.offset_right = 300
@@ -423,6 +510,7 @@ func _build_ui() -> void:
 
 	# Dialogue sheet
 	_dialogue_panel = UiThemeFactory.make_panel("default", Color(1.0, 1.0, 1.0, 0.24), UiThemeFactory.COL_BG_SOLID, 1)
+	_dialogue_panel.name = "DialoguePanel"
 	_dialogue_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_dialogue_panel.offset_left = 110
 	_dialogue_panel.offset_right = -110
@@ -441,16 +529,31 @@ func _build_ui() -> void:
 	)
 	d_vb.add_child(_dialogue_speaker)
 
+	_dialogue_scroll = ScrollContainer.new()
+	_dialogue_scroll.name = "DialogueTextScroll"
+	_dialogue_scroll.follow_focus = true
+	_dialogue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_dialogue_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dialogue_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_dialogue_scroll.custom_minimum_size = Vector2(0, 48)
+	d_vb.add_child(_dialogue_scroll)
+
 	_dialogue_text = Label.new()
 	_dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialogue_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiThemeFactory.apply_subheading(_dialogue_text, UiThemeFactory.HUD_MAX_TEXT_SCALE)
-	d_vb.add_child(_dialogue_text)
+	_dialogue_scroll.add_child(_dialogue_text)
 
 	_dialogue_next_btn = Button.new()
 	_dialogue_next_btn.text = InputPromptManager.format_tokens(tr("HUD_DIALOGUE_NEXT"))
 	_dialogue_next_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_dialogue_next_btn.pressed.connect(advance_dialogue)
 	d_vb.add_child(_dialogue_next_btn)
+
+	if has_node("/root/CaptionOverlay"):
+		var cap: Node = get_node("/root/CaptionOverlay")
+		cap.call("register_bottom_blocker", _prompt_panel)
+		cap.call("register_bottom_blocker", _dialogue_panel)
 
 	# Modal overlay sheet (Dossier / Lista Mosse / Comandi / Pausa / Karma)
 	_overlay_layer = Control.new()
@@ -706,6 +809,10 @@ func _show_current_dialogue() -> void:
 		_:
 			UiThemeFactory.set_text_color(_dialogue_speaker, UiThemeFactory.COL_ACCENT)
 	_dialogue_text.text = InputPromptManager.format_tokens(tr(str(line.get("text", ""))))
+	if _dialogue_scroll != null and is_instance_valid(_dialogue_scroll):
+		_dialogue_scroll.scroll_vertical = 0
+	_update_dialogue_panel_height()
+	call_deferred("_update_dialogue_panel_height")
 
 
 func advance_dialogue() -> void:
