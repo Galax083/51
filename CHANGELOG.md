@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-31 — Integrazione su main
+
+<!-- push:8794a696bb774fd0f8ea1da486c523767ff3373b -->
+✨ The Slaughter~out!? — Nuovo aggiornamento
+🗓️ 2026-12-31 15:57 UTC  |  Integrazioni: 1
+✅ Controlli superati: progetto Godot 4.8 e strumenti Python.
+👤 Integrato da: Galax083
+
+📦 Cosa è arrivato:
+• chore(release): finalize Alpha 0.7 archived/deprecated project snapshot (https://github.com/Galax083/51/commit/8794a696bb774fd0f8ea1da486c523767ff3373b)
+
+🔎 Confronta le modifiche: https://github.com/Galax083/51/compare/7007b23d4b281d550451363e16acb41a64a92f58...8794a696bb774fd0f8ea1da486c523767ff3373b
+🧪 Dettagli compilazione e controlli: https://github.com/Galax083/51/actions/runs/52994739196
+
 ## 2026-12-29 — Integrazione su main
 
 <!-- push:66d6098357e03c237de229348242a160d15e0cc7 -->
