@@ -226,7 +226,7 @@ static func spawn_bolt_node(
 	if dir.length_squared() > 0.001:
 		bolt.look_at(pos + dir, Vector3.UP)
 		bolt.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-	if with_light:
+	if with_light and not GameState.reduce_flash_enabled:
 		var pl := OmniLight3D.new()
 		pl.light_color = color
 		pl.light_energy = 3.2
@@ -384,16 +384,18 @@ static func update_vfx_list(vfx_list: Array[Dictionary], delta: float, vfx_pool:
 				(n as Node3D).position += vel * delta
 			expired = float(entry["life"]) <= 0.0
 		elif kind == "flash":
-			entry["t"] = float(entry.get("t", 0.0)) + delta
-			var dur := maxf(0.001, float(entry.get("dur", 0.001)))
-			var prog := clampf(float(entry["t"]) / dur, 0.0, 1.0)
-			if is_instance_valid(n) and n is OmniLight3D:
-				if GameState.reduce_flash_enabled:
+			if GameState.reduce_flash_enabled:
+				if is_instance_valid(n) and n is OmniLight3D:
 					(n as OmniLight3D).light_energy = 0.0
-				else:
+				expired = true
+			else:
+				entry["t"] = float(entry.get("t", 0.0)) + delta
+				var dur := maxf(0.001, float(entry.get("dur", 0.001)))
+				var prog := clampf(float(entry["t"]) / dur, 0.0, 1.0)
+				if is_instance_valid(n) and n is OmniLight3D:
 					var base_e := float(entry.get("base_energy", 7.5))
 					(n as OmniLight3D).light_energy = lerpf(base_e, 0.0, prog)
-			expired = prog >= 1.0
+				expired = prog >= 1.0
 		elif kind == "beam":
 			entry["t"] = float(entry.get("t", 0.0)) + delta
 			var dur := maxf(0.001, float(entry.get("dur", 0.001)))

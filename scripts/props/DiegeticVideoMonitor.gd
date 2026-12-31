@@ -101,9 +101,8 @@ func _ready() -> void:
 		visibility_changed.connect(_sync_viewport_update_mode)
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_sync_caption_visibility")
-		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", cb):
-			gs.connect("settings_changed", cb)
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", _on_settings_changed):
+			gs.connect("settings_changed", _on_settings_changed)
 	_sync_caption_visibility()
 	_sync_viewport_update_mode()
 
@@ -111,9 +110,17 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if has_node("/root/GameState"):
 		var gs: Node = get_node("/root/GameState")
-		var cb := Callable(self, "_sync_caption_visibility")
-		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", cb):
-			gs.disconnect("settings_changed", cb)
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", _on_settings_changed):
+			gs.disconnect("settings_changed", _on_settings_changed)
+
+
+func _is_reduce_motion_enabled() -> bool:
+	return has_node("/root/GameState") and bool(get_node("/root/GameState").get("reduce_motion_enabled"))
+
+
+func _on_settings_changed() -> void:
+	_sync_caption_visibility()
+	_sync_viewport_update_mode()
 
 
 func set_monitor_active(active: bool) -> void:
@@ -130,7 +137,7 @@ func set_paused(paused: bool) -> void:
 		return
 	_is_paused = paused
 	if _video_player != null and is_instance_valid(_video_player):
-		_video_player.paused = _is_paused
+		_video_player.paused = _is_paused or _is_reduce_motion_enabled()
 	_sync_viewport_update_mode()
 	pause_state_changed.emit(_is_paused)
 
@@ -142,13 +149,42 @@ func toggle_paused() -> bool:
 
 func _sync_viewport_update_mode() -> void:
 	var live: bool = _monitor_active and is_visible_in_tree()
+	var reduce_motion: bool = _is_reduce_motion_enabled()
 	var anim_live: bool = live and not _is_paused
 	var need_caption_poll: bool = anim_live and caption_enabled and not caption_text.strip_edges().is_empty()
-	set_process((anim_live and _is_using_fallback) or need_caption_poll)
+	set_process((anim_live and _is_using_fallback and not reduce_motion) or need_caption_poll)
+	if _video_player != null and is_instance_valid(_video_player):
+		if _is_paused or reduce_motion or not live:
+			_video_player.paused = true
+		else:
+			_video_player.paused = false
+			if not _video_player.is_playing():
+				_video_player.play()
+	if _is_using_fallback and reduce_motion:
+		_apply_static_fallback_frame()
 	if _sub_viewport != null and is_instance_valid(_sub_viewport):
-		_sub_viewport.render_target_update_mode = (
-			SubViewport.UPDATE_WHEN_VISIBLE if live else SubViewport.UPDATE_DISABLED
-		)
+		if not live:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		elif reduce_motion or _is_paused:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		else:
+			_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+func _apply_static_fallback_frame() -> void:
+	if _signal_fill != null:
+		_signal_fill.scale.x = 0.65
+		var c: Color = _signal_fill.color
+		c.a = 0.90
+		_signal_fill.color = c
+	if _status_label != null:
+		var lbl_mod: Color = _status_label.modulate
+		lbl_mod.a = 0.92
+		_status_label.modulate = lbl_mod
+	if _rec_dot != null:
+		var dot_mod: Color = _rec_dot.modulate
+		dot_mod.a = 0.95
+		_rec_dot.modulate = dot_mod
 
 
 func _process(delta: float) -> void:
@@ -156,7 +192,7 @@ func _process(delta: float) -> void:
 		return
 	if caption_enabled and not caption_text.strip_edges().is_empty():
 		_tick_caption_overlay(delta)
-	if not _is_using_fallback:
+	if not _is_using_fallback or _is_reduce_motion_enabled():
 		return
 	_anim_time += delta
 	if _anim_time > 1000.0:
@@ -429,7 +465,7 @@ func _mount_video_player(stream: VideoStream) -> void:
 	_video_player.autoplay = true
 	_video_player.expand = true
 	_video_player.volume_db = -80.0
-	_video_player.paused = _is_paused
+	_video_player.paused = _is_paused or _is_reduce_motion_enabled()
 	_video_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_sub_viewport.add_child(_video_player)
 

@@ -45,7 +45,42 @@ func _ready() -> void:
 	_ensure_holo_marker()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
-	set_process(is_sealed)
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if gs.has_signal("settings_changed") and not gs.is_connected("settings_changed", _on_settings_changed):
+			gs.connect("settings_changed", _on_settings_changed)
+	_apply_motion_state()
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		var gs: Node = get_node("/root/GameState")
+		if gs.has_signal("settings_changed") and gs.is_connected("settings_changed", _on_settings_changed):
+			gs.disconnect("settings_changed", _on_settings_changed)
+
+
+func _is_reduce_motion_enabled() -> bool:
+	return has_node("/root/GameState") and bool(get_node("/root/GameState").get("reduce_motion_enabled"))
+
+
+func _on_settings_changed() -> void:
+	_apply_motion_state()
+
+
+func _apply_motion_state() -> void:
+	var reduce_motion: bool = _is_reduce_motion_enabled()
+	if reduce_motion:
+		if _warn_beacon != null and is_instance_valid(_warn_beacon):
+			_warn_beacon.light_energy = 0.35
+		if _crt_mat != null:
+			_crt_mat.uv1_offset = Vector3.ZERO
+		if _rim_light != null and is_instance_valid(_rim_light):
+			_rim_light.light_energy = 2.1 if is_active else 0.0
+		if _holo_marker != null and is_instance_valid(_holo_marker):
+			_holo_marker.position.y = _holo_base_y
+		set_process(false)
+	else:
+		set_process(is_active or is_sealed)
 
 
 func _ensure_trigger_shape() -> void:
@@ -105,13 +140,14 @@ func set_sealed_visuals(shake_target: Node3D, warn_beacon: OmniLight3D, crt_mat:
 		_shake_base_pos = _shake_target.position
 	_warn_beacon = warn_beacon
 	_crt_mat = crt_mat
-	if is_sealed:
-		set_process(true)
+	_apply_motion_state()
 
 
 func play_denied_feedback() -> void:
 	if has_node("/root/AudioManager"):
 		get_node("/root/AudioManager").call("play_sfx", "glitch")
+	if _is_reduce_motion_enabled():
+		return
 	if _shake_target == null or not is_instance_valid(_shake_target):
 		return
 	if _shake_tween != null and is_instance_valid(_shake_tween):
@@ -137,10 +173,13 @@ func _set_visual_active(active: bool) -> void:
 		_holo_marker.visible = active
 		if not active:
 			_holo_marker.position.y = _holo_base_y
-	set_process(active or is_sealed)
+	_apply_motion_state()
 
 
 func _process(delta: float) -> void:
+	if _is_reduce_motion_enabled():
+		set_process(false)
+		return
 	if is_active:
 		_pulse_time += delta
 		if _rim_light != null:

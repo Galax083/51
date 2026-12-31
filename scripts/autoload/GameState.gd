@@ -182,6 +182,7 @@ var locale_is_auto: bool = true
 # Accessibilità (v1.4)
 var screen_shake_percent: float = 1.0
 var reduce_flash_enabled: bool = false
+var reduce_motion_enabled: bool = false
 var high_contrast_enabled: bool = false
 var ui_text_scale: float = 1.0
 var captions_enabled: bool = false
@@ -1227,6 +1228,7 @@ func _load_settings_cfg(path: String) -> void:
 		float(cfg.get_value("accessibility", "screen_shake_percent", screen_shake_percent)), 0.0, 1.0
 	)
 	reduce_flash_enabled = bool(cfg.get_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled))
+	reduce_motion_enabled = bool(cfg.get_value("accessibility", "reduce_motion_enabled", reduce_motion_enabled))
 	high_contrast_enabled = bool(cfg.get_value("accessibility", "high_contrast_enabled", high_contrast_enabled))
 	ui_text_scale = clampf(
 		float(cfg.get_value("accessibility", "ui_text_scale", ui_text_scale)), UI_TEXT_SCALE_MIN, UI_TEXT_SCALE_MAX
@@ -1392,6 +1394,7 @@ func save_settings(emit_failure: bool = true) -> Error:
 
 	cfg.set_value("accessibility", "screen_shake_percent", screen_shake_percent)
 	cfg.set_value("accessibility", "reduce_flash_enabled", reduce_flash_enabled)
+	cfg.set_value("accessibility", "reduce_motion_enabled", reduce_motion_enabled)
 	cfg.set_value("accessibility", "high_contrast_enabled", high_contrast_enabled)
 	cfg.set_value("accessibility", "ui_text_scale", ui_text_scale)
 	cfg.set_value("accessibility", "captions_enabled", captions_enabled)
@@ -2518,6 +2521,8 @@ func set_setting(key: String, value: Variant) -> void:
 			screen_shake_percent = clampf(float(value), 0.0, 1.0)
 		"reduce_flash_enabled":
 			reduce_flash_enabled = bool(value)
+		"reduce_motion_enabled":
+			reduce_motion_enabled = bool(value)
 		"locale":
 			set_locale(str(value), true)
 			return

@@ -1252,19 +1252,22 @@ func _ready() -> void:
 	# Accessibilità
 	var old_shake := GameState.screen_shake_percent
 	var old_flash := GameState.reduce_flash_enabled
+	var old_motion := GameState.reduce_motion_enabled
 	var old_hc := GameState.high_contrast_enabled
 	var old_text_scale: float = GameState.ui_text_scale
 	GameState.set_setting("screen_shake_percent", 0.25)
 	GameState.set_setting("reduce_flash_enabled", true)
+	GameState.set_setting("reduce_motion_enabled", true)
 	GameState.set_setting("high_contrast_enabled", true)
 	GameState.set_setting("ui_text_scale", 1.5)
 	_check(
 		(
 			is_equal_approx(GameState.screen_shake_percent, 0.25)
 			and GameState.reduce_flash_enabled
+			and GameState.reduce_motion_enabled
 			and GameState.high_contrast_enabled
 		),
-		"Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, high_contrast_enabled) OK"
+		"Opzioni accessibilità (screen_shake_percent, reduce_flash_enabled, reduce_motion_enabled, high_contrast_enabled) OK"
 	)
 	var scale_ok: bool = (
 		is_equal_approx(GameState.ui_text_scale, 1.5)
@@ -1329,6 +1332,7 @@ func _ready() -> void:
 	GameState.scaling_3d_scale = 1.0
 	GameState.screen_shake_percent = 1.0
 	GameState.reduce_flash_enabled = false
+	GameState.reduce_motion_enabled = false
 	GameState.high_contrast_enabled = false
 	GameState.ui_text_scale = 1.0
 	GameState.load_data()
@@ -1337,6 +1341,7 @@ func _ready() -> void:
 		and is_equal_approx(GameState.scaling_3d_scale, 0.75)
 		and is_equal_approx(GameState.screen_shake_percent, 0.25)
 		and GameState.reduce_flash_enabled
+		and GameState.reduce_motion_enabled
 		and GameState.high_contrast_enabled
 		and is_equal_approx(GameState.ui_text_scale, 1.5)
 	)
@@ -1349,6 +1354,7 @@ func _ready() -> void:
 	GameState.scaling_3d_scale = old_scale
 	GameState.screen_shake_percent = old_shake
 	GameState.reduce_flash_enabled = old_flash
+	GameState.reduce_motion_enabled = old_motion
 	GameState.high_contrast_enabled = old_hc
 	GameState.ui_text_scale = old_text_scale
 	if not temp_uid_v14.is_empty():
@@ -2337,6 +2343,25 @@ func _ready() -> void:
 	_check(
 		patto_ok and not m110._patto_overlay.visible,
 		"v1.10: filtro Patto col diavolo (manuelito) attivo e nascosto a fine cut"
+	)
+	var old_rf_patto := GameState.reduce_flash_enabled
+	GameState.reduce_flash_enabled = true
+	var old_fid_patto: String = pf110.fighter_id
+	pf110.fighter_id = "manuelito"
+	m110.trigger_camera_cut(pf110, ef110, "jankie_link", 0.5)
+	var patto_safe_ind_ok: bool = (
+		m110._patto_overlay != null
+		and not m110._patto_overlay.visible
+		and m110._patto_safe_indicator != null
+		and m110._patto_safe_indicator.visible
+	)
+	m110._end_camera_cut()
+	var patto_safe_ind_hidden: bool = m110._patto_safe_indicator != null and not m110._patto_safe_indicator.visible
+	pf110.fighter_id = old_fid_patto
+	GameState.reduce_flash_enabled = old_rf_patto
+	_check(
+		patto_safe_ind_ok and patto_safe_ind_hidden,
+		"Accessibilità: Patto col diavolo usa indicatore statico quando reduce_flash_enabled = true"
 	)
 	var mv110 := {"dmg": 120.0, "kind": "melee"}
 	m110._on_attack_landed(pf110, ef110, 120.0, mv110, false, false, "")
@@ -5559,7 +5584,7 @@ func _ready() -> void:
 
 		VfxFactory.update_vfx_list(vfx_entries, 0.06)
 		var expected_fallback_mid: float = 0.0 if reduce_state else lerpf(7.5, 0.0, 0.5)
-		var flash_mid_ok: bool = true
+		var flash_mid_ok: bool = fallback_flash.is_queued_for_deletion() if reduce_state else false
 		if not reduce_state:
 			flash_mid_ok = (
 				flash_node != null

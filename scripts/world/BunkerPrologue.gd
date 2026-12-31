@@ -62,6 +62,8 @@ var _phys_props_refresh: float = 0.0
 
 
 func _exit_tree() -> void:
+	if has_node("/root/GameState") and GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
 	if is_instance_valid(AudioManager):
 		AudioManager.stop_all_ambient()
 		AudioManager.set_music_duck(0.0)
@@ -100,12 +102,60 @@ func _ready() -> void:
 	_spawn_player_and_hud()
 
 	_refresh_objectives()
+	_apply_accessibility_settings()
 	_hud.start_dialogue(GameDatabase.INTRO_DIALOGUE)
 
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	_apply_accessibility_settings()
+
+
+func _apply_accessibility_settings() -> void:
+	if GameState.reduce_motion_enabled:
+		if _flicker_light and is_instance_valid(_flicker_light):
+			_flicker_light.light_energy = 4.2
+		for fl_info in _strager_flicker_lights:
+			var fl: OmniLight3D = fl_info["light"]
+			if is_instance_valid(fl):
+				fl.light_energy = float(fl_info["base"])
+		if _strager_runes.size() >= 2 and is_instance_valid(_strager_runes[1]):
+			_strager_runes[1].position.y = 3.3
+		if _strager_shrine_light and is_instance_valid(_strager_shrine_light):
+			_strager_shrine_light.light_energy = 4.2 if _strager_shrine_on else 0.35
+		if _strager_tape_lamp and is_instance_valid(_strager_tape_lamp):
+			_strager_tape_lamp.scale = Vector3.ONE
+		if _plasma_target and is_instance_valid(_plasma_target):
+			_plasma_target.position.y = 4.3
+		if _exterior_snow_fx and is_instance_valid(_exterior_snow_fx):
+			if _exterior_snow_fx.is_inside_tree():
+				_exterior_snow_fx.restart()
+			_exterior_snow_fx.emitting = false
+			_exterior_snow_fx.visible = false
+	else:
+		if _exterior_snow_fx and is_instance_valid(_exterior_snow_fx):
+			_exterior_snow_fx.visible = true
+			if _player and is_instance_valid(_player):
+				_exterior_snow_fx.emitting = _player.global_position.z < -25.0
+	if GameState.reduce_flash_enabled:
+		for i in range(_ring_vfx.size() - 1, -1, -1):
+			var r: Dictionary = _ring_vfx[i]
+			if str(r.get("kind", "")) == "flash":
+				var node: Node = r["node"]
+				if bool(r.get("pooled", false)):
+					if is_instance_valid(node):
+						if _vfx_pool != null:
+							_vfx_pool.release_node(node)
+						elif node is OmniLight3D:
+							(node as OmniLight3D).light_energy = 0.0
+							(node as OmniLight3D).visible = false
+				elif is_instance_valid(node):
+					node.queue_free()
+				var last_idx := _ring_vfx.size() - 1
+				if i != last_idx:
+					_ring_vfx[i] = _ring_vfx[last_idx]
+				_ring_vfx.pop_back()
 
 
 func _build_environment() -> void:
@@ -1396,15 +1446,27 @@ func _process(delta: float) -> void:
 	if _player and _hud:
 		_player.movement_locked = _hud.is_blocking_input()
 
-	if _ceiling_fan and is_instance_valid(_ceiling_fan):
-		_ceiling_fan.rotation.y += delta * 2.2
-	if _flicker_light and is_instance_valid(_flicker_light):
-		_flicker_light.light_energy = 4.2 + sin(_time_acc * 9.0) * 0.18 + (-1.6 if fmod(_time_acc, 5.3) < 0.06 else 0.0)
+	if not GameState.reduce_motion_enabled:
+		if _ceiling_fan and is_instance_valid(_ceiling_fan):
+			_ceiling_fan.rotation.y += delta * 2.2
+		if _flicker_light and is_instance_valid(_flicker_light):
+			_flicker_light.light_energy = (
+				4.2 + sin(_time_acc * 9.0) * 0.18 + (-1.6 if fmod(_time_acc, 5.3) < 0.06 else 0.0)
+			)
 	if _exterior_snow_fx and is_instance_valid(_exterior_snow_fx) and _player:
-		var want_snow := _player.global_position.z < -25.0
-		if _exterior_snow_fx.emitting != want_snow:
-			_exterior_snow_fx.emitting = want_snow
-	if _player and _player.global_position.z < -24.0:
+		if GameState.reduce_motion_enabled:
+			if _exterior_snow_fx.emitting or _exterior_snow_fx.visible:
+				if _exterior_snow_fx.is_inside_tree():
+					_exterior_snow_fx.restart()
+				_exterior_snow_fx.emitting = false
+				_exterior_snow_fx.visible = false
+		else:
+			var want_snow := _player.global_position.z < -25.0
+			if not _exterior_snow_fx.visible:
+				_exterior_snow_fx.visible = true
+			if _exterior_snow_fx.emitting != want_snow:
+				_exterior_snow_fx.emitting = want_snow
+	if not GameState.reduce_motion_enabled and _player and _player.global_position.z < -24.0:
 		for fl_info in _strager_flicker_lights:
 			var fl: OmniLight3D = fl_info["light"]
 			if is_instance_valid(fl):
@@ -1428,7 +1490,12 @@ func _process(delta: float) -> void:
 		_ambient_timer = 0.06
 		_update_strager_ambient(0.06)
 
-	if _plasma_target and is_instance_valid(_plasma_target) and not _relays_done["plasma"]:
+	if (
+		not GameState.reduce_motion_enabled
+		and _plasma_target
+		and is_instance_valid(_plasma_target)
+		and not _relays_done["plasma"]
+	):
 		_plasma_target.position.y = 4.3 + sin(_time_acc * 2.5) * 0.25
 
 	if (

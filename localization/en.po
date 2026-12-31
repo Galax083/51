@@ -2570,11 +2570,15 @@ msgstr "High Contrast Mode (WCAG AAA — opaque surfaces, zero blur, crisp borde
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_NOTE"
-msgstr "Accessibility options immediately reduce camera shake, hit-flash and OmniLight3D impact intensity, halve spark particles, and enable high-contrast opaque surfaces across all menus and HUD."
+msgstr "Accessibility options immediately adjust UI text scale (up to 200%), reduce camera shake, disable OmniLight3D flashes and full-screen red filters, stop flickering lights, looping monitors, snow, and decorative rotations, and enable high-contrast opaque surfaces across all menus and HUD."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_REDUCE_FLASH"
 msgstr "Reduce Visual Flashes & Strobes (Photosensitivity)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_REDUCE_MOTION"
+msgstr "Reduce Motion & Ambient Animations (Vestibular)"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_SHAKE"

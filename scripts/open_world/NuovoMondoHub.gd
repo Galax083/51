@@ -24,6 +24,7 @@ var _projectiles: Array[Dictionary] = []
 var _vfx_list: Array[Dictionary] = []
 var _vfx_pool: VfxPool = null
 var _flicker_lights: Array[Dictionary] = []
+var _snow_particles: GPUParticles3D = null
 
 var _mokujin_rig: Node3D
 var _mokujin_pos := Vector3(19.0, 0.0, -14.0)
@@ -53,12 +54,55 @@ func _ready() -> void:
 	_build_world()
 	_spawn_actors()
 	_spawn_hud()
+	_apply_accessibility_settings()
+
+
+func _exit_tree() -> void:
+	if has_node("/root/GameState"):
+		if GameState.settings_changed.is_connected(_on_settings_changed):
+			GameState.settings_changed.disconnect(_on_settings_changed)
 
 
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	_apply_accessibility_settings()
 	UiThemeFactory.refresh_node_high_contrast(self)
+
+
+func _apply_accessibility_settings() -> void:
+	if _snow_particles != null and is_instance_valid(_snow_particles):
+		if GameState.reduce_motion_enabled:
+			if _snow_particles.is_inside_tree():
+				_snow_particles.restart()
+			_snow_particles.emitting = false
+			_snow_particles.visible = false
+		else:
+			_snow_particles.visible = true
+			_snow_particles.emitting = true
+	if GameState.reduce_motion_enabled:
+		for fl_info in _flicker_lights:
+			var fl: OmniLight3D = fl_info["light"]
+			if is_instance_valid(fl):
+				fl.light_energy = float(fl_info["base"])
+	if GameState.reduce_flash_enabled:
+		for i in range(_vfx_list.size() - 1, -1, -1):
+			var v: Dictionary = _vfx_list[i]
+			if str(v.get("kind", "")) == "flash":
+				var n: Node = v["node"]
+				if bool(v.get("pooled", false)):
+					if is_instance_valid(n):
+						if _vfx_pool != null:
+							_vfx_pool.release_node(n)
+						elif n is OmniLight3D:
+							(n as OmniLight3D).light_energy = 0.0
+							(n as OmniLight3D).visible = false
+				elif is_instance_valid(n):
+					n.queue_free()
+				var last_idx := _vfx_list.size() - 1
+				if i != last_idx:
+					_vfx_list[i] = _vfx_list[last_idx]
+				_vfx_list.pop_back()
 
 
 func _add_cylinder_collider(
@@ -669,6 +713,7 @@ func _build_world() -> void:
 	snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	snow.draw_pass_1 = flake
 	add_child(snow)
+	_snow_particles = snow
 
 
 func _build_mountain_ring(rng: RandomNumberGenerator, snow_mat: Material) -> void:
@@ -1096,10 +1141,11 @@ func _process(delta: float) -> void:
 	_time_acc += delta
 	var focus_pos: Vector3 = _buggy.global_position if _in_vehicle else _player.global_position
 
-	for fl_info in _flicker_lights:
-		var fl: OmniLight3D = fl_info["light"]
-		if is_instance_valid(fl) and fl.global_position.distance_squared_to(focus_pos) < 55.0 * 55.0:
-			fl.light_energy = float(fl_info["base"]) + sin(_time_acc * 7.5 + float(fl_info["phase"])) * 0.6
+	if not GameState.reduce_motion_enabled:
+		for fl_info in _flicker_lights:
+			var fl: OmniLight3D = fl_info["light"]
+			if is_instance_valid(fl) and fl.global_position.distance_squared_to(focus_pos) < 55.0 * 55.0:
+				fl.light_energy = float(fl_info["base"]) + sin(_time_acc * 7.5 + float(fl_info["phase"])) * 0.6
 
 	for halo_node in _beacon_halos.values():
 		var halo: Node3D = halo_node

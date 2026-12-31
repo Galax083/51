@@ -956,6 +956,11 @@ func show_pause() -> void:
 			"label": tr("SETTINGS_ACCESS_REDUCE_FLASH"),
 			"val": GameState.reduce_flash_enabled
 		},
+		{
+			"key": "reduce_motion_enabled",
+			"label": tr("SETTINGS_ACCESS_REDUCE_MOTION"),
+			"val": GameState.reduce_motion_enabled
+		},
 	]:
 		var chk := CheckButton.new()
 		chk.name = "PauseToggle_" + str(t["key"])

@@ -61,6 +61,7 @@ var _flash_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _vfx_pool: VfxPool = null
 var _patto_overlay: ColorRect = null
+var _patto_safe_indicator: Control = null
 var _patto_safe_banner: PanelContainer = null
 var _cam_orbit_held: bool = false
 var _vfx_list: Array[Dictionary] = []
@@ -706,6 +707,49 @@ func _connect_fighter_vfx(f: FighterActor) -> void:
 func _on_settings_changed() -> void:
 	CharacterModelBuilder.apply_environment_settings(_env)
 	CharacterModelBuilder.apply_outline_setting(self, GameState.outline_enabled)
+	if GameState.reduce_flash_enabled:
+		for i in range(_vfx_list.size() - 1, -1, -1):
+			var p: Dictionary = _vfx_list[i]
+			if str(p.get("kind", "")) == "flash":
+				var n: Node = p["node"]
+				if bool(p.get("pooled", false)):
+					if is_instance_valid(n):
+						if _vfx_pool != null:
+							_vfx_pool.release_node(n)
+						elif n is OmniLight3D:
+							(n as OmniLight3D).light_energy = 0.0
+							(n as OmniLight3D).visible = false
+				elif is_instance_valid(n):
+					n.queue_free()
+				var last_idx := _vfx_list.size() - 1
+				if i != last_idx:
+					_vfx_list[i] = _vfx_list[last_idx]
+				_vfx_list.pop_back()
+	var patto_cut_active := (
+		_arena_cam != null
+		and _arena_cam._cut_timer > 0.0
+		and _arena_cam._cut_kind == "jankie_link"
+		and _arena_cam._cut_focus_attacker != null
+		and _arena_cam._cut_focus_attacker.fighter_id == "manuelito"
+	)
+	if patto_cut_active:
+		if GameState.reduce_flash_enabled:
+			if _patto_overlay != null:
+				_patto_overlay.visible = false
+			if _patto_safe_indicator != null:
+				_patto_safe_indicator.visible = true
+			if _patto_safe_banner != null:
+				_patto_safe_banner.visible = true
+		else:
+			if _patto_overlay != null:
+				_patto_overlay.visible = true
+				(_patto_overlay.material as ShaderMaterial).set_shader_parameter("intensity", 0.92)
+			if _patto_safe_indicator != null:
+				_patto_safe_indicator.visible = false
+			if _patto_safe_banner != null:
+				_patto_safe_banner.visible = false
+	elif GameState.reduce_flash_enabled and _patto_overlay != null:
+		_patto_overlay.visible = false
 	if _hud_root and is_instance_valid(_hud_root):
 		UiThemeFactory.apply_shared_theme(_hud_root)
 	if _movelist_overlay and is_instance_valid(_movelist_overlay):
@@ -3425,6 +3469,25 @@ func _build_patto_overlay() -> void:
 	_patto_overlay.visible = false
 	layer.add_child(_patto_overlay)
 
+	# Indicatore statico a basso contrasto per fotosensibilità (alternativa a _patto_overlay)
+	_patto_safe_indicator = Control.new()
+	_patto_safe_indicator.name = "PattoSafeIndicator"
+	_patto_safe_indicator.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_patto_safe_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_patto_safe_indicator.visible = false
+	layer.add_child(_patto_safe_indicator)
+
+	var frame := PanelContainer.new()
+	frame.name = "PattoSafeBorder"
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var border_style := UiThemeFactory.make_mutable_panel_style(
+		Color(0.66, 0.48, 0.52, 0.65), Color(0.0, 0.0, 0.0, 0.0), 4, 0, 0
+	)
+	border_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	UiThemeFactory.apply_panel_style(frame, border_style)
+	_patto_safe_indicator.add_child(frame)
+
 	_patto_safe_banner = PanelContainer.new()
 	_patto_safe_banner.name = "PattoSafeBanner"
 	_patto_safe_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3446,9 +3509,10 @@ func _build_patto_overlay() -> void:
 	UiThemeFactory.set_text_color(
 		safe_lbl, UiThemeFactory.COL_HC_TEXT if UiThemeFactory.is_high_contrast() else Color(0.95, 0.86, 0.88, 1.0)
 	)
+	safe_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_patto_safe_banner.add_child(safe_lbl)
 	_patto_safe_banner.visible = false
-	layer.add_child(_patto_safe_banner)
+	_patto_safe_indicator.add_child(_patto_safe_banner)
 
 
 func _on_substitution_triggered(actor: FighterActor) -> void:
@@ -3603,7 +3667,7 @@ func _on_projectile_requested(attacker: FighterActor, mv: Dictionary, origin: Ve
 		mi.material_override = mat
 		mi.position = origin + dir * (float(b) * 0.45)
 		add_child(mi)
-		if b == 0:
+		if b == 0 and not GameState.reduce_flash_enabled:
 			var pl := OmniLight3D.new()
 			pl.light_color = col
 			pl.light_energy = 2.8
@@ -3991,9 +4055,13 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 			if GameState.reduce_flash_enabled:
 				if _patto_overlay != null:
 					_patto_overlay.visible = false
+				if _patto_safe_indicator != null:
+					_patto_safe_indicator.visible = true
 				if _patto_safe_banner != null:
 					_patto_safe_banner.visible = true
 			else:
+				if _patto_safe_indicator != null:
+					_patto_safe_indicator.visible = false
 				if _patto_safe_banner != null:
 					_patto_safe_banner.visible = false
 				if _patto_overlay != null:
@@ -4005,6 +4073,8 @@ func trigger_camera_cut(attacker: FighterActor, victim: FighterActor, cut_kind: 
 func _end_camera_cut() -> void:
 	if _patto_overlay != null:
 		_patto_overlay.visible = false
+	if _patto_safe_indicator != null:
+		_patto_safe_indicator.visible = false
 	if _patto_safe_banner != null:
 		_patto_safe_banner.visible = false
 	if _arena_cam != null:

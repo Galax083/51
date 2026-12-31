@@ -2570,11 +2570,15 @@ msgstr "Modalità Alto Contrasto (WCAG AAA — superfici opache, zero blur, bord
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_NOTE"
-msgstr "Le opzioni di accessibilità riducono istantaneamente la vibrazione telecamera, l'intensità di hit-flash e luci OmniLight3D dei colpi, dimezzano le scintille e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
+msgstr "Le opzioni di accessibilità regolano istantaneamente la scala testo (fino al 200%), riducono la vibrazione telecamera, disattivano flash OmniLight3D e filtri rossi a schermo intero, fermano luci tremolanti, monitor in loop, neve e rotazioni decorative, e attivano superfici opache ad alto contrasto su tutti i menu e HUD."
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_REDUCE_FLASH"
 msgstr "Riduci Flash e Lampi Visivi (fotosensibilità)"
+
+#: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_REDUCE_MOTION"
+msgstr "Riduci Movimento e Animazioni Ambientali (vestibolare)"
 
 #: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_SHAKE"

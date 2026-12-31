@@ -233,9 +233,7 @@ func spawn_flash(
 	omni_range: float = 8.0,
 	dur: float = 0.12
 ) -> OmniLight3D:
-	if GameState.reduce_flash_enabled:
-		return null
-	if _flashes.is_empty():
+	if GameState.reduce_flash_enabled or _flashes.is_empty():
 		return null
 	var fl: OmniLight3D = _flashes[_flash_cursor]
 	_flash_cursor = (_flash_cursor + 1) % _flashes.size()

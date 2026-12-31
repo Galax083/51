@@ -191,13 +191,13 @@ func _on_input_device_changed(_dev: String) -> void:
 
 func _sync_process_state() -> void:
 	var has_preview := _preview_rig != null and is_instance_valid(_preview_rig)
-	set_process(_loading_active or has_preview)
+	set_process(_loading_active or (has_preview and not GameState.reduce_motion_enabled))
 
 
 func _process(delta: float) -> void:
 	if _loading_active:
 		_poll_async_loading()
-	if _preview_rig and is_instance_valid(_preview_rig):
+	if _preview_rig and is_instance_valid(_preview_rig) and not GameState.reduce_motion_enabled:
 		_time_acc += delta
 		_preview_rig.rotation.y += delta * 0.55
 		CharacterModelBuilder.animate_rig(_preview_rig, "idle", _time_acc, _preview_idle_style, 0.5, delta)
@@ -302,6 +302,7 @@ func _on_settings_changed() -> void:
 	RenderPipeline2026.configure_viewport(get_viewport())
 	if _preview_rig and is_instance_valid(_preview_rig):
 		CharacterModelBuilder.apply_outline_setting(_preview_rig, GameState.outline_enabled)
+	_sync_process_state()
 	_terminal_theme = UiThemeFactory.get_shared_theme()
 	if _ui_root and is_instance_valid(_ui_root):
 		_ui_root.theme = _terminal_theme
@@ -2004,6 +2005,16 @@ func _build_settings_accessibility_tab() -> void:
 			AudioManager.play_sfx("ui_beep")
 	)
 	tab_root.add_child(flash_chk)
+
+	var motion_chk := CheckButton.new()
+	motion_chk.text = tr("SETTINGS_ACCESS_REDUCE_MOTION")
+	motion_chk.button_pressed = GameState.reduce_motion_enabled
+	motion_chk.toggled.connect(
+		func(pressed: bool):
+			GameState.set_setting("reduce_motion_enabled", pressed)
+			AudioManager.play_sfx("ui_beep")
+	)
+	tab_root.add_child(motion_chk)
 
 	var hc_chk := CheckButton.new()
 	hc_chk.name = "HighContrastChk"

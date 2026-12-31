@@ -2456,6 +2456,10 @@ msgid "SETTINGS_ACCESS_REDUCE_FLASH"
 msgstr ""
 
 #: scripts/title/TitleScreen.gd
+msgid "SETTINGS_ACCESS_REDUCE_MOTION"
+msgstr ""
+
+#: scripts/title/TitleScreen.gd
 msgid "SETTINGS_ACCESS_SHAKE"
 msgstr ""
 
